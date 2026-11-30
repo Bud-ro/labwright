@@ -17,8 +17,24 @@ const semantic: Grade = .{ .tier = .semantic };
 const value_kind_known: Grade = .{ .tier = .value_kind_known };
 const framed: Grade = .{ .tier = .framed };
 
+noinline fn recordLen(body: []const u8, offset: usize) ?usize {
+    return @call(.always_inline, heap.recordLen, .{ body, offset });
+}
+
+noinline fn headerLen(body: []const u8, offset: usize) usize {
+    return @call(.always_inline, heap.headerLen, .{ body, offset });
+}
+
+noinline fn typedListLen(body: []const u8, offset: usize) ?usize {
+    return @call(.always_inline, heap.typedListLen, .{ body, offset });
+}
+
+noinline fn decodeAttr(body: []const u8, offset: usize) ?heap.Attr {
+    return @call(.always_inline, heap.decodeAttr, .{ body, offset });
+}
+
 pub fn isObjectHeader(body: []const u8, offset: usize) bool {
-    return body[offset] >= heap.lead.open_first and body[offset] <= heap.lead.header_last and heap.headerLen(body, offset) != 0;
+    return body[offset] >= heap.lead.open_first and body[offset] <= heap.lead.header_last and headerLen(body, offset) != 0;
 }
 
 pub fn isGroupOpen(body: []const u8, offset: usize) bool {
@@ -58,7 +74,7 @@ fn propertyToken(body: []const u8, offset: usize) ?catalogue.HeapPropertyToken {
     const token: catalogue.HeapPropertyToken = @fromBackingInt(@as(u16, body[offset]) << 8 | body[offset + 1]);
     const form = token.form() orelse return null;
     if (form == .selector) return token;
-    if (!hasTypeTag(body, offset) or heap.typedListLen(body, offset) == null) return null;
+    if (!hasTypeTag(body, offset) or typedListLen(body, offset) == null) return null;
     return token;
 }
 
@@ -80,7 +96,7 @@ pub fn grade(body: []const u8, offset: usize, enclosing_class: ?u16) Grade {
         const opcode = recordOpcode(body, offset) orelse return framed;
         return if (opcode.isDecoded()) semantic else value_kind_known;
     }
-    if (heap.decodeAttr(body, offset)) |attr| {
+    if (decodeAttr(body, offset)) |attr| {
         const id: heap.RawId = @fromBackingInt(attr.raw);
         if (id.confidence() == .kind_only) return value_kind_known;
         if (attr.width == .container) return .{ .tier = .semantic, .kind_only_bytes = attr.flat.?.len };
@@ -91,7 +107,7 @@ pub fn grade(body: []const u8, offset: usize, enclosing_class: ?u16) Grade {
         return semantic;
     }
     if (propertyToken(body, offset)) |token| return if (token.confidence().? == .kind_only) value_kind_known else semantic;
-    if (lead_byte >> 4 == 1 and heap.recordLen(body, offset) == heap.pair_len) return value_kind_known;
+    if (lead_byte >> 4 == 1 and recordLen(body, offset) == heap.pair_len) return value_kind_known;
     return framed;
 }
 
@@ -113,7 +129,7 @@ pub fn frameHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
         var value_kind_bytes: u32 = 0;
         var offset: usize = heap.first_record;
         while (offset < body.len) {
-            const len = heap.recordLen(body, offset) orelse break;
+            const len = recordLen(body, offset) orelse break;
             if (offset + len > body.len) break;
             var graded = semantic;
             if (isObjectHeader(body, offset)) {
