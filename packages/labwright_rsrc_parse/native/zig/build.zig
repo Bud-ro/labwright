@@ -41,6 +41,23 @@ pub fn build(b: *std.Build) void {
         const run_bench = b.addRunArtifact(bench);
         run_bench.addPassthruArgs();
         b.step("bench", "Parse a directory of VIs and report the throughput").dependOn(&run_bench.step);
+        const fuzz = b.addExecutable(.{
+            .name = "lw-fuzz",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/fuzz.zig"),
+                .target = target,
+                .optimize = .ReleaseSafe,
+                .link_libc = true,
+                .imports = &.{.{
+                    .name = "labwright_rsrc",
+                    .module = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = .ReleaseSafe }),
+                }},
+            }),
+        });
+        const run_fuzz = b.addRunArtifact(fuzz);
+        run_fuzz.addPassthruArgs();
+        b.step("fuzz", "Parse, walk, inflate and emit mutations of a directory of VIs with safety checks on").dependOn(&run_fuzz.step);
+        b.step("fuzz-exe", "Build the fuzzer alone").dependOn(&b.addInstallArtifact(fuzz, .{}).step);
     }
 
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });

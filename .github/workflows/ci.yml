@@ -109,6 +109,11 @@ jobs:
       - name: fetch the corpora
         run: dart run tool/fetch_corpus.dart
 
+      - name: fuzz the Zig parser over the corpus
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/zig
+        run: zig build fuzz -- ../../../../corpus/vi 2
+
       - name: corpus tests
         shell: bash
         run: |

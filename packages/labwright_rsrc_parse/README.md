@@ -19,7 +19,9 @@ binds it over FFI. `dart run`, `dart test`, `dart build` and `flutter` run the h
 exe` does not bundle the library. The optimize mode is the `optimize` user-define of the hook
 (`ReleaseFast` unless set). `zig build test` runs the library's own tests, `zig build wasm`
 builds it for `wasm32-freestanding`, and `zig build bench -- <directory> [passes]` times it
-over a directory of VIs.
+over a directory of VIs. `zig build fuzz -- <directory> [rounds] [seed] [stride]` parses, walks,
+inflates and re-emits mutations of every VI in a `ReleaseSafe` build, where an out-of-bounds
+index or an overflow stops the run with the file and round it happened on.
 
 `test/doc_digests.txt` pins what the library produces: one line per corpus VI, in the order of
 `listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI exposes, or
