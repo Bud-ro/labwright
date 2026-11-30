@@ -158,4 +158,5 @@ test {
     _ = @import("bytes.zig");
     _ = @import("tests.zig");
     _ = inflate;
+    _ = @import("raw_inflate.zig");
 }

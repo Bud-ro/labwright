@@ -15,8 +15,8 @@ const wide_copy = 8;
 const litlen_bits = 9;
 const distance_bits = 6;
 const code_length_bits = 7;
-const litlen_table_len = (1 << litlen_bits) + max_litlen_symbols * (1 << (max_code_len - litlen_bits));
-const distance_table_len = (1 << distance_bits) + max_distance_symbols * (1 << (max_code_len - distance_bits));
+const litlen_table_len = 852;
+const distance_table_len = 592;
 
 const BlockType = enum(u2) { stored, fixed, dynamic, reserved };
 
@@ -118,9 +118,11 @@ fn build(comptime root_bits: u4, comptime entryOf: fn (usize) Entry, comptime va
     for (longest, 0..) |len, prefix| {
         if (len == 0) continue;
         const bits: u4 = @intCast(len - root_bits);
+        const size = @as(usize, 1) << bits;
+        if (size > table.len - free) return null;
         table[prefix] = .{ .kind = .subtable, .extra = bits, .value = @intCast(free) };
-        @memset(table[free..][0 .. @as(usize, 1) << bits], .{});
-        free += @as(usize, 1) << bits;
+        @memset(table[free..][0..size], .{});
+        free += size;
     }
     for (lens, 0..) |len, symbol| {
         if (len <= root_bits) continue;
@@ -324,4 +326,46 @@ pub fn inflate(deflated: []const u8, out: []u8) ?Inflated {
         }
         if (final) return .{ .len = end, .consumed = b.pos - (b.count >> 3) };
     }
+}
+
+fn largestTable(comptime symbols: usize, comptime root_bits: u4, memo: *[max_code_len + 1][symbols / 2 + 1][symbols + 1]?usize, depth: usize, open: usize, unused: usize) ?usize {
+    const cached = &memo[depth][open][unused];
+    if (cached.*) |known| return if (known == 0) null else known;
+    const subtables = std.math.divCeil(usize, open, @as(usize, 1) << @intCast(depth - 1 - root_bits)) catch unreachable;
+    const size = @as(usize, 1) << @intCast(depth - root_bits);
+    var best: ?usize = null;
+    if (2 * open <= unused) best = subtables * size;
+    if (depth < max_code_len) {
+        var leaves: usize = 0;
+        while (leaves < 2 * open and leaves <= unused) : (leaves += 1) {
+            const still_open = 2 * open - leaves;
+            if (2 * still_open > unused - leaves) continue;
+            const deeper = largestTable(symbols, root_bits, memo, depth + 1, still_open, unused - leaves) orelse continue;
+            const deeper_subtables = std.math.divCeil(usize, still_open, size) catch unreachable;
+            best = @max(best orelse 0, (subtables - deeper_subtables) * size + deeper);
+        }
+    }
+    cached.* = best orelse 0;
+    return best;
+}
+
+fn enough(comptime symbols: usize, comptime root_bits: u4) !usize {
+    const Memo = [max_code_len + 1][symbols / 2 + 1][symbols + 1]?usize;
+    const memo = try std.testing.allocator.create(Memo);
+    defer std.testing.allocator.destroy(memo);
+    for (memo) |*by_open| for (by_open) |*by_unused| @memset(by_unused, null);
+    const root_len = @as(usize, 1) << root_bits;
+    var best = root_len;
+    var open: usize = 1;
+    while (open <= root_len) : (open += 1) {
+        const short_codes = @popCount(root_len - open);
+        if (short_codes + 2 * open > symbols) break;
+        if (largestTable(symbols, root_bits, memo, root_bits + 1, open, symbols - short_codes)) |sub| best = @max(best, root_len + sub);
+    }
+    return best;
+}
+
+test "the tables hold the largest complete code of their alphabet" {
+    try std.testing.expectEqual(litlen_table_len, try enough(first_length_symbol + length_symbol_count, litlen_bits));
+    try std.testing.expectEqual(distance_table_len, try enough(distance_symbol_count, distance_bits));
 }
