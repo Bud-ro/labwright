@@ -51,6 +51,9 @@ The RSRC reader and TestStand readers are most pressing here.
   and `lib/src/generated/block_docs.dart` are generated from each file's layout
   classes by `tool/gen_block_docs.dart`; run it after editing a layout or a
   field's doc comment, CI fails if the output differs.
+  `lib/src/generated/doc_tables.dart` and `native/labwright_rsrc.h` are generated
+  from `tool/doc_schema.dart` by `tool/gen_doc_tables.dart`; run it after editing
+  the schema, CI fails if the output differs.
   Prefer small, reviewable PRs over large unfocused pushes. Keep note of test
   run times, and do not allow them to balloon.
 

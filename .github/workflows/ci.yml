@@ -32,6 +32,11 @@ jobs:
         run: |
           dart run packages/labwright_rsrc_parse/tool/gen_block_docs.dart
           git diff --exit-code
+      - name: check generated document tables
+        shell: bash
+        run: |
+          dart run packages/labwright_rsrc_parse/tool/gen_doc_tables.dart
+          git diff --exit-code
       - run: dart analyze --fatal-infos
       - name: test all packages
         shell: bash
