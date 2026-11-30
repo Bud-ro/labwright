@@ -131,9 +131,9 @@ Map<int, DfdsContext> dataSpaceContexts(Iterable<ViSection> sections) {
       case 'vers':
         version ??= ViVersBlock(section.stored).versionWord;
       case 'VCTP':
-        pool ??= ViTypePool(inflateHeapPayload(section.stored) ?? section.stored);
+        pool ??= ViTypePool(section.bytes);
       case 'TM80':
-        maps[section.index] = ViTypeMap(inflateHeapPayload(section.stored) ?? section.stored);
+        maps[section.index] = ViTypeMap(section.bytes);
       case 'DFDS':
         dataSpaces.add(section.index);
     }

@@ -34,11 +34,16 @@ bool? reDeflatePreservesContent(Uint8List payload) {
 /// The file re-emitted with every compressed section replaced by its inflated payload.
 Uint8List contentNormalizeVi(Uint8List viBytes) {
   final doc = ViDoc.parse(viBytes, heaps: false);
+  final sectionBySecRel = <int, ViSection>{};
+  for (final section in doc.sections) {
+    sectionBySecRel.putIfAbsent(section.secRel, () => section);
+  }
   return doc.emit(
     payloadBySecRel: {
       for (final segment in doc.dataSegments)
         if (segment is ViSectionData)
-          if (inflateHeapPayload(segment.bytes) case final inflated?) segment.secRel: inflated,
+          if (sectionBySecRel[segment.secRel] case final section? when section.compressed)
+            segment.secRel: section.bytes,
     },
     realign: false,
   );
