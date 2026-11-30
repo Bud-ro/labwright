@@ -15,6 +15,9 @@ package body Lw.Octets is
       or Shift_Left (U32 (B (At_Offset + 2)), U8_Bits)
       or U32 (B (At_Offset + 3)));
 
+   function Be64 (B : Bytes; At_Offset : Position) return U64 is
+     (Shift_Left (U64 (Be32 (B, At_Offset)), U32'Size) or U64 (Be32 (B, At_Offset + Be32_Size)));
+
    function Word (B : Bytes; At_Offset : Position) return Offset is (Offset (Be32 (B, At_Offset)));
 
    procedure Put_Be32 (B : in out Bytes; At_Offset : Position; Value : U32) is
@@ -74,6 +77,18 @@ package body Lw.Octets is
       end loop;
       return True;
    end All_Printable;
+
+   function Count_Printable (B : Bytes; At_Offset : Offset; Count : Offset) return Offset is
+      Printable : Offset := 0;
+   begin
+      for I in At_Offset .. At_Offset + Count - 1 loop
+         pragma Loop_Invariant (Printable <= I - At_Offset);
+         if Is_Printable (B (I)) then
+            Printable := Printable + 1;
+         end if;
+      end loop;
+      return Printable;
+   end Count_Printable;
 
    function Trailing_Pascal_Start (B : Bytes; From : Offset; To : Offset) return Optional_Offset is
       Extent  : constant Offset := To - From;

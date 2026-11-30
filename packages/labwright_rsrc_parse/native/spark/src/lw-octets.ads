@@ -5,6 +5,7 @@ is
 
    Be16_Size : constant := 2;
    Be32_Size : constant := 4;
+   Be64_Size : constant := 8;
    U16_Size : constant := 2;
    U32_Size : constant := 4;
    U64_Size : constant := 8;
@@ -12,17 +13,23 @@ is
    Printable_First : constant U8 := 16#20#;
    Printable_End : constant U8 := 16#7f#;
    Max_Pascal_Length : constant := 16#ff#;
+   Printable_Share_Numerator : constant := 9;
+   Printable_Share_Denominator : constant := 10;
 
    function Fits (B : Bytes; At_Offset : Offset; Count : Offset) return Boolean is
      (Count <= B'Length and then At_Offset <= B'Length - Count);
 
    function Be16 (B : Bytes; At_Offset : Position) return U16 with
-     Pre => Fits (B, At_Offset, Be16_Size);
+     Inline, Pre => Fits (B, At_Offset, Be16_Size);
 
    function Be32 (B : Bytes; At_Offset : Position) return U32 with
-     Pre => Fits (B, At_Offset, Be32_Size);
+     Inline, Pre => Fits (B, At_Offset, Be32_Size);
+
+   function Be64 (B : Bytes; At_Offset : Position) return U64 with
+     Inline, Pre => Fits (B, At_Offset, Be64_Size);
 
    function Word (B : Bytes; At_Offset : Position) return Offset with
+     Inline,
      Pre  => Fits (B, At_Offset, Be32_Size),
      Post => Word'Result <= U32_Last and then U32 (Word'Result) = Be32 (B, At_Offset);
 
@@ -56,13 +63,15 @@ is
      Pre => Fits (B, At_Offset, U64_Size);
 
    procedure Put_Host_U16 (B : in out Bytes; At_Offset : Position; Value : U16) with
-     Pre => Fits (B, At_Offset, U16_Size);
+     Inline, Pre => Fits (B, At_Offset, U16_Size);
 
    procedure Put_Host_U32 (B : in out Bytes; At_Offset : Position; Value : U32) with
+     Inline,
      Pre  => Fits (B, At_Offset, U32_Size),
      Post => Unchanged_Outside (B'Old, B, At_Offset, U32_Size);
 
    procedure Put_Host_U64 (B : in out Bytes; At_Offset : Position; Value : U64) with
+     Inline,
      Pre  => Fits (B, At_Offset, U64_Size),
      Post => Unchanged_Outside (B'Old, B, At_Offset, U64_Size);
 
@@ -71,6 +80,10 @@ is
 
    function All_Printable (B : Bytes; At_Offset : Offset; Count : Offset) return Boolean with
      Pre => Fits (B, At_Offset, Count);
+
+   function Count_Printable (B : Bytes; At_Offset : Offset; Count : Offset) return Offset with
+     Pre  => Fits (B, At_Offset, Count),
+     Post => Count_Printable'Result <= Count;
 
    function Trailing_Pascal_Start (B : Bytes; From : Offset; To : Offset) return Optional_Offset with
      Pre  => From <= To and then To <= B'Length,
