@@ -4,6 +4,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
     const wasm = target.result.cpu.arch.isWasm();
+    const libc = !wasm and !target.result.abi.isAndroid();
 
     const core = b.addModule("labwright_rsrc", .{
         .root_source_file = b.path("src/root.zig"),
@@ -15,7 +16,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/c_abi.zig"),
         .target = target,
         .optimize = optimize,
-        .link_libc = !wasm,
+        .link_libc = libc,
         .imports = &.{.{ .name = "labwright_rsrc", .module = core }},
     });
     if (wasm) {

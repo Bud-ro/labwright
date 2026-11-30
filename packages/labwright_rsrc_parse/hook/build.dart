@@ -26,7 +26,6 @@ String _zigTarget(OS os, Architecture architecture) {
     OS.macOS => 'macos',
     OS.windows => 'windows-gnu',
     OS.android => architecture == Architecture.arm ? 'linux-androideabi' : 'linux-android',
-    OS.iOS => 'ios',
     _ => null,
   };
   if (cpu == null || system == null) throw UnsupportedError('no Zig target for $os on $architecture');

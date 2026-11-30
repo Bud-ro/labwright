@@ -49,6 +49,8 @@ jobs:
           zig fmt --check .
           zig build test
           zig build wasm
+          zig build fuzz-exe
+          zig build lib -Dtarget=aarch64-linux-android
       - name: test all packages
         shell: bash
         run: |

@@ -3,7 +3,12 @@ const builtin = @import("builtin");
 const lw = @import("labwright_rsrc");
 const t = lw.tables;
 
-const allocator: std.mem.Allocator = if (builtin.cpu.arch.isWasm()) std.heap.wasm_allocator else std.heap.c_allocator;
+const allocator: std.mem.Allocator = if (builtin.cpu.arch.isWasm())
+    std.heap.wasm_allocator
+else if (builtin.link_libc)
+    std.heap.c_allocator
+else
+    std.heap.smp_allocator;
 
 const Handle = struct {
     references: std.atomic.Value(u32),
