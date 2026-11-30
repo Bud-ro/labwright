@@ -9,7 +9,28 @@
 extern "C" {
 #endif
 
-typedef enum lw_status { LW_OK, LW_FORMAT_ERROR, LW_OUT_OF_MEMORY } lw_status;
+/* What a call returns; the text is the message, `{detail}` the value the call reports with it. */
+typedef enum lw_status {
+  LW_OK, /* no error */
+  LW_OUT_OF_MEMORY, /* out of memory */
+  LW_TOO_LARGE, /* larger than the 32-bit offsets of the container reach */
+  LW_TOO_SMALL, /* too small to be an RSRC file */
+  LW_BAD_MAGIC, /* not an RSRC/.vi file (bad magic) */
+  LW_INFO_OFFSET_OUT_OF_RANGE, /* info section offset {detail} out of range */
+  LW_TRUNCATED_WORD, /* truncated u32 at {detail} */
+  LW_IMPLAUSIBLE_BLOCK_COUNT, /* implausible block count {detail} */
+  LW_BAD_SECTION_SPAN, /* loose section {detail} lies outside the bytes it names */
+  LW_NO_CONTAINER, /* the document was built without a file to write into */
+  LW_FILE_MISMATCH, /* the bytes are not the file the document was parsed from */
+  LW_REGION_ORDER, /* unexpected region order of the data and info areas */
+  LW_INFO_TOO_SMALL, /* info area too small for a subheader */
+  LW_IMPLAUSIBLE_BLOCK_LIST_REL, /* implausible blockListRel {detail} */
+  LW_BLOCK_LIST_OUT_OF_RANGE, /* block list out of range */
+  LW_BLOCK_ENTRIES_OUT_OF_RANGE, /* block list entries out of range */
+  LW_DUPLICATE_EDIT, /* two edits of the section at secRel {detail} */
+  LW_NO_SECTION_TO_EDIT, /* no section at secRel {detail} to edit */
+  LW_UNACCOUNTED_MOVE, /* section at {detail} moved but no descriptor accounts for it */
+} lw_status;
 
 typedef enum lw_scalar {
   LW_U8, /* uint8_t */
@@ -19,6 +40,18 @@ typedef enum lw_scalar {
   LW_I32, /* int32_t */
   LW_F64, /* double */
 } lw_scalar;
+
+typedef enum lw_parse_flag {
+  LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
+} lw_parse_flag;
+
+typedef enum lw_emit_flag {
+  LW_EMIT_REALIGN = 1 << 0, /* Pad the sections after one that changed length to four-byte offsets. */
+} lw_emit_flag;
+
+typedef enum lw_edit_flag {
+  LW_EDIT_DEFLATE = 1 << 0, /* The payload is the inflated body; it is stored in the compressed envelope. */
+} lw_edit_flag;
 
 /* Which block list a section belongs to. */
 typedef enum lw_section_space {
@@ -97,6 +130,14 @@ typedef enum lw_fp_numeric_range_field {
   LW_FP_NUMERIC_RANGE_FIELD_MIN = 1 << 0, /* `min`. */
   LW_FP_NUMERIC_RANGE_FIELD_MAX = 1 << 1, /* `max`. */
 } lw_fp_numeric_range_field;
+
+/* The allocations a document keeps its columns in. */
+typedef enum lw_buffer_id {
+  LW_BUFFER_OBJECT, /* The columns of `object`. */
+  LW_BUFFER_TABLES, /* The columns of every other table, then `strings`. */
+  LW_BUFFER_INFLATED, /* The `inflated` arena. */
+  LW_BUFFER_COUNT
+} lw_buffer_id;
 
 /* One id per column, in schema order, then one per arena. The columns of a table are equally long;
    an arena is a column of uint8_t. */
@@ -266,31 +307,100 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U32, LW_U32, LW_U8, LW_U8,
 };
 
-/* A column: `len` elements of its scalar type at `ptr`, owned by the document. */
-typedef struct lw_column {
-  const void *ptr;
-  size_t len;
-} lw_column;
+static const uint8_t lw_column_buffer[LW_COLUMN_COUNT] = {
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
+  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_INFLATED, LW_BUFFER_TABLES,
+};
 
-/* Gives the section at `sec_rel` the payload `payload[0..len)`. */
+/* Where the columns of a document lie: each buffer, then each column as a byte offset into the
+   buffer `lw_column_buffer` names and a count of elements of its `lw_column_scalar`. */
+typedef struct lw_layout {
+  uint64_t buffer_address[LW_BUFFER_COUNT];
+  uint64_t buffer_size[LW_BUFFER_COUNT];
+  uint64_t column_offset[LW_COLUMN_COUNT];
+  uint64_t column_len[LW_COLUMN_COUNT];
+} lw_layout;
+
+/* A section given without a container: `stored` lies in the file bytes, `body` in the inflated
+   bytes when `compressed`, else in the file bytes. */
+typedef struct lw_loose_section {
+  uint32_t tag;
+  uint32_t index;
+  uint32_t sec_rel;
+  uint32_t stored_at;
+  uint32_t stored_len;
+  uint32_t body_at;
+  uint32_t body_len;
+  uint32_t compressed;
+} lw_loose_section;
+
+/* Gives the own section at `sec_rel` the next `len` bytes of the edit payloads; `flags` are
+   `lw_edit_flag` bits. */
 typedef struct lw_edit {
   uint32_t sec_rel;
-  const uint8_t *payload;
-  size_t len;
+  uint32_t len;
+  uint32_t flags;
 } lw_edit;
 
+/* A reference-counted document; a parse returns one reference. */
 typedef struct lw_doc lw_doc;
 
-/* Parses a file into a document; `bytes` must outlive it. */
-lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **out);
+/* Parses a file into a document. `flags` are `lw_parse_flag` bits. The document keeps no pointer
+   to `bytes`. On an error `*detail` receives the value the message names. */
+lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **out, uint64_t *detail);
 
-/* Fills `out[LW_COLUMN_COUNT]` with every column of the document. */
-void lw_columns(const lw_doc *doc, lw_column *out);
+/* Builds a document of `n` loose sections, without a container. `inflated` is copied; the
+   document keeps no pointer to `file`. */
+lw_status lw_parse_sections(const uint8_t *file, size_t file_len, const uint8_t *inflated,
+                            size_t inflated_len, const lw_loose_section *sections, size_t n,
+                            uint32_t flags, lw_doc **out, uint64_t *detail);
 
-/* Re-emits the file with `edits` applied; `*out` is released by lw_free of the document. */
-lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, uint8_t **out, size_t *len);
+/* Says where every column of the document lies; the memory is the document's and writable. */
+void lw_columns(const lw_doc *doc, lw_layout *out);
 
-void lw_free(lw_doc *doc);
+/* Re-emits `file`, the bytes the document was parsed from, with `edits` applied; their payloads
+   lie back to back in `payloads`. `flags` are `lw_emit_flag` bits. `*out` is released by
+   lw_bytes_free. */
+lw_status lw_emit(const lw_doc *doc, const uint8_t *file, size_t file_len, const lw_edit *edits,
+                  size_t n, const uint8_t *payloads, size_t payloads_len, uint32_t flags,
+                  uint8_t **out, size_t *out_len, uint64_t *detail);
+
+void lw_bytes_free(uint8_t *bytes);
+
+/* Adds a reference to the document. */
+void lw_retain(lw_doc *doc);
+
+/* Drops a reference; the last one frees the document and its buffers. */
+void lw_release(lw_doc *doc);
 
 #ifdef __cplusplus
 }

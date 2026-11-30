@@ -1,0 +1,679 @@
+const std = @import("std");
+const testing = std.testing;
+const bytes = @import("bytes.zig");
+const container = @import("container.zig");
+const heap = @import("heap.zig");
+const inflate = @import("inflate.zig");
+const lw = @import("root.zig");
+const t = @import("tables.zig");
+
+const gpa = testing.allocator;
+
+const Block = struct {
+    tag: *const [4]u8,
+    sections: []const []const u8,
+    embedded: bool = false,
+};
+
+const fixture_name = "fixture.vi";
+const block_list_rel = container.info.min_name_offset;
+
+fn appendBe32(list: *std.ArrayList(u8), value: usize) !void {
+    var word: [4]u8 = undefined;
+    std.mem.writeInt(u32, &word, @intCast(value), .big);
+    try list.appendSlice(gpa, &word);
+}
+
+fn appendHeader(list: *std.ArrayList(u8), data_len: usize, info_len: usize) !void {
+    try list.appendSlice(gpa, container.magic);
+    try list.appendSlice(gpa, &.{ 0, 3 });
+    try list.appendSlice(gpa, "LVINLBVW");
+    try appendBe32(list, container.header_size + data_len);
+    try appendBe32(list, info_len);
+    try appendBe32(list, container.header_size);
+    try appendBe32(list, data_len);
+}
+
+fn buildRsrc(blocks: []const Block) ![]u8 {
+    var data: std.ArrayList(u8) = .empty;
+    defer data.deinit(gpa);
+    var sec_rels: std.ArrayList(usize) = .empty;
+    defer sec_rels.deinit(gpa);
+    var any_embedded = false;
+    for (blocks) |block| {
+        any_embedded = any_embedded or block.embedded;
+        for (block.sections) |section| {
+            while (data.items.len % 4 != 0) try data.append(gpa, 0);
+            try sec_rels.append(gpa, data.items.len);
+            try appendBe32(&data, section.len);
+            try data.appendSlice(gpa, section);
+        }
+    }
+    const descriptors_at = block_list_rel + container.word_size + blocks.len * container.block_entry.size + container.pre_gap_size;
+    const described = if (blocks.len == 0) 0 else sec_rels.items.len - 1;
+    const name_table_at = descriptors_at + described * container.descriptor.size;
+    const name_at = name_table_at + container.name_table.header_size;
+    const info_len = name_at + 1 + fixture_name.len;
+
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    try appendHeader(&out, data.items.len, info_len);
+    try out.appendSlice(gpa, data.items);
+    try appendHeader(&out, data.items.len, info_len);
+    try appendBe32(&out, 0);
+    try appendBe32(&out, 0);
+    try appendBe32(&out, container.header_size);
+    try appendBe32(&out, block_list_rel);
+    try appendBe32(&out, name_at);
+    try appendBe32(&out, blocks.len -| 1);
+    var desc_rel = descriptors_at - (block_list_rel + container.descriptors_after_block_list);
+    for (blocks) |block| {
+        try out.appendSlice(gpa, block.tag);
+        try appendBe32(&out, block.sections.len - 1);
+        try appendBe32(&out, desc_rel);
+        desc_rel += block.sections.len * container.descriptor.size;
+    }
+    try appendBe32(&out, 0);
+    try appendBe32(&out, if (any_embedded) container.spaceWord(.own) else 0);
+    var section: usize = 0;
+    for (blocks[0..blocks.len -| 1]) |block| {
+        for (block.sections) |_| {
+            try appendBe32(&out, 0);
+            try appendBe32(&out, sec_rels.items[section]);
+            try appendBe32(&out, 0);
+            try appendBe32(&out, 0);
+            try appendBe32(&out, container.spaceWord(if (block.embedded) .embedded else .own));
+            section += 1;
+        }
+    }
+    try appendBe32(&out, 0);
+    try appendBe32(&out, if (blocks.len == 0) 0 else sec_rels.items[sec_rels.items.len - 1]);
+    try appendBe32(&out, 0);
+    try out.append(gpa, fixture_name.len);
+    try out.appendSlice(gpa, fixture_name);
+    return out.toOwnedSlice(gpa);
+}
+
+fn fixture(embedded: bool) ![]u8 {
+    return buildRsrc(&.{
+        .{ .tag = "LVSR", .sections = &.{ &.{ 1, 2, 3, 4 }, &.{ 5, 6 } } },
+        .{ .tag = "LIBN", .sections = &.{"My.lvlib"}, .embedded = embedded },
+        .{ .tag = "FTAB", .sections = &.{&.{ 9, 9, 9 }} },
+    });
+}
+
+fn tagWord(tag: *const [4]u8) u32 {
+    return std.mem.readInt(u32, tag, .big);
+}
+
+test "a container parses into its header, blocks and sections, and re-emits itself" {
+    const file = try fixture(false);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    const rows = doc.tables.container;
+    try testing.expectEqual(1, rows.len);
+    try testing.expectEqual(3, rows.items(.format_version)[0]);
+    try testing.expectEqual(tagWord("LVIN"), rows.items(.file_type)[0]);
+    try testing.expectEqual(tagWord("LBVW"), rows.items(.creator)[0]);
+    try testing.expectEqual(container.header_size, rows.items(.data_offset)[0]);
+    try testing.expectEqual(rows.items(.info_offset)[0], rows.items(.data_offset)[0] + rows.items(.data_size)[0]);
+    try testing.expectEqualStrings(fixture_name, doc.name().?);
+
+    const blocks = doc.tables.block;
+    try testing.expectEqualSlices(u32, &.{ tagWord("LVSR"), tagWord("LIBN"), tagWord("FTAB") }, blocks.items(.tag));
+    try testing.expectEqualSlices(u32, &.{ 1, 0, 0 }, blocks.items(.section_count_minus1));
+    try testing.expectEqualSlices(u32, &.{ 0x28, 0x28 + 40, 0x28 + 60 }, blocks.items(.desc_rel));
+
+    const sections = doc.tables.section;
+    try testing.expectEqual(4, rows.items(.own_sections)[0]);
+    try testing.expectEqualSlices(u32, &.{ 0, 8, 16, 28 }, sections.items(.sec_rel));
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 0, 0 }, sections.items(.index));
+    try testing.expectEqualStrings("My.lvlib", doc.stored(@fromBackingInt(@intCast(2))));
+    try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, doc.body(@fromBackingInt(@intCast(3))));
+    try testing.expectEqual(0, doc.tables.heap.len);
+
+    const emitted = try doc.emit(gpa, &.{}, .{});
+    defer gpa.free(emitted);
+    try testing.expectEqualSlices(u8, file, emitted);
+}
+
+test "embedded sections follow the own ones" {
+    const file = try fixture(true);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    const sections = doc.tables.section;
+    try testing.expectEqual(3, doc.tables.container.items(.own_sections)[0]);
+    try testing.expectEqualSlices(u32, &.{ tagWord("LVSR"), tagWord("LVSR"), tagWord("FTAB"), tagWord("LIBN") }, sections.items(.tag));
+    try testing.expectEqualSlices(t.SectionSpace, &.{ .own, .own, .own, .embedded }, sections.items(.space));
+}
+
+test "a file that is not a container is refused with what is wrong" {
+    var diagnostic: lw.Diagnostic = .{};
+    try testing.expectError(error.TooSmall, lw.Doc.parse(gpa, &@as([10]u8, @splat(0)), .{}));
+    try testing.expectError(error.BadMagic, lw.Doc.parse(gpa, &@as([64]u8, @splat(0)), .{}));
+
+    const file = try fixture(false);
+    defer gpa.free(file);
+    const info_offset = bytes.be32(file, container.header.info_offset);
+
+    const far = try gpa.dupe(u8, file);
+    defer gpa.free(far);
+    bytes.putBe32(far, container.header.info_offset, @intCast(file.len));
+    try testing.expectError(error.InfoOffsetOutOfRange, lw.Doc.parse(gpa, far, .{ .diagnostic = &diagnostic }));
+    try testing.expectEqual(file.len, diagnostic.detail);
+
+    const counted = try gpa.dupe(u8, file);
+    defer gpa.free(counted);
+    bytes.putBe32(counted, info_offset + block_list_rel, container.max_block_count + 1);
+    try testing.expectError(error.ImplausibleBlockCount, lw.Doc.parse(gpa, counted, .{ .diagnostic = &diagnostic }));
+    try testing.expectEqual(container.max_block_count + 1, diagnostic.detail);
+
+    const listed = try gpa.dupe(u8, file);
+    defer gpa.free(listed);
+    bytes.putBe32(listed, info_offset + container.info.block_list_rel, @intCast(file.len));
+    try testing.expectError(error.TruncatedWord, lw.Doc.parse(gpa, listed, .{}));
+
+    const swapped = try gpa.dupe(u8, file);
+    defer gpa.free(swapped);
+    bytes.putBe32(swapped, container.header.info_offset, 8);
+    try testing.expectError(error.TruncatedWord, lw.Doc.parse(gpa, swapped, .{}));
+    try testing.expectError(error.RegionOrder, container.InfoLayout.parse(swapped, &diagnostic));
+    try testing.expectError(error.TooSmall, container.InfoLayout.parse(file[0..10], &diagnostic));
+
+    const unstamped = try gpa.dupe(u8, file);
+    defer gpa.free(unstamped);
+    unstamped[info_offset] = 0;
+    try testing.expectError(error.BadMagic, container.InfoLayout.parse(unstamped, &diagnostic));
+    bytes.putBe32(unstamped, info_offset + container.info.block_list_rel, 0x99999);
+    try testing.expectError(error.ImplausibleBlockListRel, container.InfoLayout.parse(unstamped, &diagnostic));
+    try testing.expectEqual(0x99999, diagnostic.detail);
+}
+
+test "an edit moves the sections after it and rebinds their descriptors" {
+    const file = try fixture(false);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+
+    const grown = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &@as([8]u8, @splat(7)) }}, .{ .realign = false });
+    defer gpa.free(grown);
+    const moved = try lw.Doc.parse(gpa, grown, .{});
+    defer moved.deinit();
+    try testing.expectEqualSlices(u32, &.{ 0, 12, 20, 32 }, moved.tables.section.items(.sec_rel));
+    try testing.expectEqualSlices(u8, &@as([8]u8, @splat(7)), moved.stored(@fromBackingInt(@intCast(0))));
+    try testing.expectEqualSlices(u8, &.{ 5, 6 }, moved.stored(@fromBackingInt(@intCast(1))));
+    try testing.expectEqualStrings("My.lvlib", moved.stored(@fromBackingInt(@intCast(2))));
+    try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, moved.stored(@fromBackingInt(@intCast(3))));
+    try testing.expectEqual(doc.tables.container.items(.data_size)[0] + 4, moved.tables.container.items(.data_size)[0]);
+    var diagnostic: lw.Diagnostic = .{};
+    const layout = try container.InfoLayout.parse(grown, &diagnostic);
+    try testing.expectEqual(32, layout.finalEntrySecRel());
+
+    const shrunk = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &.{7} }}, .{});
+    defer gpa.free(shrunk);
+    const realigned = try lw.Doc.parse(gpa, shrunk, .{});
+    defer realigned.deinit();
+    try testing.expectEqualSlices(u32, &.{ 0, 8, 16, 28 }, realigned.tables.section.items(.sec_rel));
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 1, 7, 0, 0, 0 }, shrunk[container.header_size..][0..8]);
+
+    const same = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &.{ 1, 2, 3, 4 } }}, .{});
+    defer gpa.free(same);
+    try testing.expectEqualSlices(u8, file, same);
+}
+
+test "an edit that names no section, or one twice, is refused" {
+    const file = try fixture(false);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    var diagnostic: lw.Diagnostic = .{};
+    try testing.expectError(error.NoSectionToEdit, doc.emit(gpa, &.{.{ .sec_rel = 4, .payload = &.{9} }}, .{ .diagnostic = &diagnostic }));
+    try testing.expectEqual(4, diagnostic.detail);
+    const twice = [_]lw.Edit{ .{ .sec_rel = 8, .payload = &.{9} }, .{ .sec_rel = 8, .payload = &.{8} } };
+    try testing.expectError(error.DuplicateEdit, doc.emit(gpa, &twice, .{ .diagnostic = &diagnostic }));
+    try testing.expectEqual(8, diagnostic.detail);
+}
+
+test "a section no descriptor accounts for cannot move" {
+    const file = try fixture(false);
+    defer gpa.free(file);
+    var diagnostic: lw.Diagnostic = .{};
+    const layout = try container.InfoLayout.parse(file, &diagnostic);
+    const info_at = bytes.be32(file, container.header.info_offset);
+    const final_entry = info_at + block_list_rel + container.word_size + 2 * container.block_entry.size;
+    const libn_descriptor = layout.descriptorsAt() + 2 * container.descriptor.size;
+    bytes.putBe32(file, final_entry + container.block_entry.desc_rel, @intCast(libn_descriptor + 8 - (block_list_rel + container.descriptors_after_block_list)));
+    bytes.putBe32(file, info_at + libn_descriptor + 12, 28);
+    try testing.expectEqual(null, (try container.InfoLayout.parse(file, &diagnostic)).finalEntrySecRel());
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    const unchanged = try doc.emit(gpa, &.{}, .{});
+    defer gpa.free(unchanged);
+    try testing.expectEqualSlices(u8, file, unchanged);
+    try testing.expectError(error.UnaccountedMove, doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &@as([8]u8, @splat(7)) }}, .{ .realign = false }));
+}
+
+test "a compressed section inflates into the arena and an edit deflates back into an envelope" {
+    var body: [2000]u8 = undefined;
+    for (&body, 0..) |*byte, i| byte.* = @truncate(i * 7 % 251);
+    var envelope: std.Io.Writer.Allocating = .init(gpa);
+    defer envelope.deinit();
+    try inflate.deflate(gpa, &envelope, &body);
+    const corrupt = [_]u8{ 0, 0, 0, 99, 0x78, 0x9c, 1, 2, 3, 4 };
+    const file = try buildRsrc(&.{
+        .{ .tag = "BDEx", .sections = &.{ envelope.written(), &corrupt } },
+        .{ .tag = "CONP", .sections = &.{&.{ 1, 2, 3, 4, 5 }} },
+    });
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    try testing.expectEqualSlices(u8, &.{ 1, 0, 0 }, doc.tables.section.items(.compressed));
+    try testing.expectEqualSlices(u8, &body, doc.body(@fromBackingInt(@intCast(0))));
+    try testing.expectEqualSlices(u8, &body, doc.tables.inflated);
+    try testing.expectEqualSlices(u8, &corrupt, doc.body(@fromBackingInt(@intCast(1))));
+
+    var edited = body;
+    edited[0] ^= 0xff;
+    const emitted = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &edited, .deflate = true }}, .{});
+    defer gpa.free(emitted);
+    const again = try lw.Doc.parse(gpa, emitted, .{});
+    defer again.deinit();
+    try testing.expectEqualSlices(u8, &.{ 1, 0, 0 }, again.tables.section.items(.compressed));
+    try testing.expectEqualSlices(u8, &edited, again.body(@fromBackingInt(@intCast(0))));
+    try testing.expectEqualSlices(u8, &corrupt, again.body(@fromBackingInt(@intCast(1))));
+}
+
+const Records = struct {
+    list: std.ArrayList(u8) = .empty,
+
+    fn deinit(r: *Records) void {
+        r.list.deinit(gpa);
+    }
+
+    fn add(r: *Records, raw: []const u8) !void {
+        try r.list.appendSlice(gpa, raw);
+    }
+
+    fn open(r: *Records, class: u16, oid: u16) !void {
+        try r.add(&.{ 0x10, heap.GroupTag.entry, 0x02, 0xfe, @intCast(class >> 8), @truncate(class), 0xfd, @intCast(oid >> 8), @truncate(oid) });
+    }
+
+    fn close(r: *Records) !void {
+        try r.add(&.{ heap.lead.close_first, heap.GroupTag.entry });
+    }
+
+    fn group(r: *Records, tag: u8) !void {
+        try r.add(&.{ heap.lead.open_first, tag, 0, heap.type_tag.short });
+    }
+
+    fn record(r: *Records, opcode: heap.Opcode, payload: []const u8) !void {
+        try r.add(&.{ heap.lead.record, @backingInt(opcode), @intCast(payload.len) });
+        try r.add(payload);
+    }
+
+    fn bounds(r: *Records, top: i16, left: i16, bottom: i16, right: i16) !void {
+        var payload: [8]u8 = undefined;
+        for ([_]i16{ top, left, bottom, right }, 0..) |edge, i| std.mem.writeInt(i16, payload[2 * i ..][0..2], edge, .big);
+        try r.record(.bounds, &payload);
+    }
+
+    fn childRef(r: *Records, oid: u16) !void {
+        try r.add(&.{ heap.lead.ref, 0x19, 0x01, heap.type_tag.oid, @intCast(oid >> 8), @truncate(oid) });
+    }
+
+    fn attr8(r: *Records, raw: u16, value: u8) !void {
+        try r.add(&.{ 0x24 | @as(u8, @intCast(raw >> 8)), @truncate(raw), value });
+    }
+
+    fn attr16(r: *Records, raw: u16, value: u16) !void {
+        try r.add(&.{ 0x44 | @as(u8, @intCast(raw >> 8)), @truncate(raw), @intCast(value >> 8), @truncate(value) });
+    }
+
+    fn attr32(r: *Records, raw: u16, value: u32) !void {
+        var word: [4]u8 = undefined;
+        std.mem.writeInt(u32, &word, value, .big);
+        try r.add(&.{ 0x84 | @as(u8, @intCast(raw >> 8)), @truncate(raw) });
+        try r.add(&word);
+    }
+
+    fn body(r: *Records) ![]u8 {
+        const out = try gpa.alloc(u8, heap.first_record + r.list.items.len);
+        std.mem.writeInt(u32, out[0..4], @intCast(r.list.items.len), .big);
+        @memcpy(out[heap.first_record..], r.list.items);
+        return out;
+    }
+};
+
+fn parseHeap(kind: *const [4]u8, body: []const u8) !lw.Doc {
+    const section = [_]lw.LooseSection{.{
+        .tag = tagWord(kind),
+        .index = 0,
+        .sec_rel = 0,
+        .stored_at = 0,
+        .stored_len = @intCast(body.len),
+        .body_at = 0,
+        .body_len = @intCast(body.len),
+        .compressed = 0,
+    }};
+    return lw.Doc.ofSections(gpa, body, &.{}, &section, .{});
+}
+
+test "a block diagram heap walks into objects, bounds, labels and grouped references" {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.open(0x00a8, 1);
+    try r.bounds(10, 20, 110, 220);
+    try r.childRef(3);
+    try r.open(heap.BdClass.primitive, 2);
+    try r.bounds(5, 6, 25, 46);
+    try r.attr16(heap.Raw.prim_res_id, 0x1234);
+    try r.attr8(heap.Raw.type_desc_index, 7);
+    try r.childRef(9);
+    try r.open(heap.BdClass.text_label, 3);
+    try r.record(.caption, "line\r\nnext\rlast");
+    try r.attr32(heap.Raw.cosm_color_b, 0x00800020);
+    try r.close();
+    try r.close();
+    try r.record(.size, &@as([8]u8, @splat(0)));
+    try r.childRef(2);
+    try r.attr32(heap.Raw.background_color, 0x00112233);
+    try r.attr32(heap.Raw.fg_color, 0x01000000);
+    try r.close();
+    const body = try r.body();
+    defer gpa.free(body);
+    const doc = try parseHeap("BDHb", body);
+    defer doc.deinit();
+
+    const heaps = doc.tables.heap;
+    try testing.expectEqual(1, heaps.len);
+    try testing.expectEqual(t.HeapKind.block_diagram, heaps.items(.kind)[0]);
+    try testing.expectEqual(3, heaps.items(.objects_count)[0]);
+    const o = doc.tables.object;
+    try testing.expectEqualSlices(u32, &.{ 1, 2, 3 }, o.items(.oid));
+    try testing.expectEqualSlices(u16, &.{ 0x00a8, heap.BdClass.primitive, heap.BdClass.text_label }, o.items(.class_code));
+    try testing.expectEqualSlices(t.OptionalObjectId, &.{ .none, @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(1)) }, o.items(.parent));
+    try testing.expectEqualSlices(i32, &.{ -1, 0, -1 }, o.items(.payload));
+    try testing.expectEqualSlices(i32, &.{ 10, 15, 0 }, o.items(.abs_bounds_top));
+    try testing.expectEqualSlices(i32, &.{ 20, 26, 0 }, o.items(.abs_bounds_left));
+    try testing.expectEqualSlices(i32, &.{ 110, 35, 0 }, o.items(.abs_bounds_bottom));
+    try testing.expectEqualSlices(i32, &.{ 220, 66, 0 }, o.items(.abs_bounds_right));
+    try testing.expect(o.items(.present)[0].bounds and o.items(.present)[1].abs_bounds and !o.items(.present)[2].bounds);
+    try testing.expectEqual(heap.first_record, o.items(.offset)[0]);
+    try testing.expectEqual(body.len, o.items(.end)[0]);
+    try testing.expectEqual(1, o.items(.term_count)[0]);
+    try testing.expectEqual(0x112233, o.items(.bg_rgb)[0]);
+    try testing.expect(o.items(.present)[0].bg_rgb and !o.items(.present)[0].fg_rgb);
+    try testing.expectEqual(7, o.items(.type_desc_idx)[1]);
+    try testing.expectEqual(0x1234, doc.tables.bd_primitive.items(.prim_res_id)[0]);
+    try testing.expectEqualStrings("line\nnext\nlast", doc.text(o.items(.label_at)[2], o.items(.label_len)[2]));
+    try testing.expectEqual(0x00800020, o.items(.label_mode_word)[2]);
+
+    try testing.expectEqualSlices(u32, &.{ 0, 2, 3 }, o.items(.refs_first));
+    try testing.expectEqualSlices(u32, &.{ 2, 1, 0 }, o.items(.refs_count));
+    const refs = doc.tables.ref;
+    try testing.expectEqualSlices(t.ObjectId, &.{ @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(1)) }, refs.items(.owner));
+    try testing.expectEqualSlices(u32, &.{ 3, 2, 9 }, refs.items(.target));
+    try testing.expectEqualSlices(u16, &.{ 0x019, 0x019, 0x019 }, refs.items(.kind));
+}
+
+test "font runs, selector ranges and string pools are captured for their owner" {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.open(heap.BdClass.case_structure, 1);
+    try r.attr8(heap.Raw.d_idx, 2);
+    try r.add(&.{ 0x26, @truncate(heap.Raw.select_default_case), 1 });
+    try r.group(heap.GroupTag.selector_range_list);
+    try r.group(heap.GroupTag.entry);
+    try r.attr8(heap.Raw.selector_low, 0xfe);
+    try r.attr16(heap.Raw.selector_high, 300);
+    try r.attr8(heap.Raw.selector_low_bound, 1);
+    try r.attr8(heap.Raw.selector_high_bound, 1);
+    try r.attr8(heap.Raw.selector_frame, 1);
+    try r.close();
+    try r.close();
+    try r.group(heap.GroupTag.selector_string_pool);
+    try r.record(@fromBackingInt(@intCast(0x00)), "alpha");
+    try r.attr16(0x000, 0x0062);
+    try r.close();
+    try r.group(heap.GroupTag.font_run_list);
+    try r.group(heap.GroupTag.entry);
+    try r.attr8(heap.Raw.font_run_start, 4);
+    try r.attr8(heap.Raw.font_run_font_id, 2);
+    try r.close();
+    try r.close();
+    try r.group(heap.GroupTag.font_run_list);
+    try r.close();
+    try r.close();
+    const body = try r.body();
+    defer gpa.free(body);
+    const doc = try parseHeap("BDHb", body);
+    defer doc.deinit();
+
+    const frames = doc.tables.bd_frames;
+    try testing.expectEqual(1, frames.len);
+    try testing.expectEqual(2, frames.items(.d_idx)[0]);
+    try testing.expectEqual(1, frames.items(.default_frame)[0]);
+    try testing.expectEqual(1, frames.items(.selector_ranges_count)[0]);
+    const ranges = doc.tables.selector_range;
+    try testing.expectEqual(-2, ranges.items(.low)[0]);
+    try testing.expectEqual(300, ranges.items(.high)[0]);
+    try testing.expectEqual(1, ranges.items(.frame)[0]);
+    try testing.expectEqual(2, frames.items(.selector_strings_count)[0]);
+    const pool = doc.tables.selector_string;
+    try testing.expectEqualStrings("alpha", doc.text(pool.items(.text_at)[0], pool.items(.text_len)[0]));
+    try testing.expectEqualStrings("b", doc.text(pool.items(.text_at)[1], pool.items(.text_len)[1]));
+    try testing.expectEqual(1, doc.tables.object.items(.text_runs_count)[0]);
+    try testing.expectEqualSlices(u32, &.{4}, doc.tables.text_run.items(.start));
+    try testing.expectEqualSlices(u32, &.{2}, doc.tables.text_run.items(.font_id));
+}
+
+test "a front panel heap reads items, help text, numeric ranges and plots" {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.open(heap.FpClass.enum_ring, 1);
+    try r.record(.string_table, &.{ 3, 'O', 'n', 'e', 0, 3, 'T', 'w', 'o' });
+    try r.record(.description, "  help me \n");
+    try r.record(.format_string, "%5.2d");
+    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.Raw.std_num_min), 8, 0x40, 0x09, 0x21, 0xfb, 0x54, 0x44, 0x2d, 0x18 });
+    try r.close();
+    try r.open(heap.FpClass.graph, 2);
+    try r.record(.plot_name, "Plot 0");
+    try r.attr32(heap.Raw.plot_color, 0x00ff0000);
+    try r.record(.plot_name, "Plot 1");
+    try r.close();
+    try r.open(heap.FpClass.dco, 3);
+    try r.attr8(heap.Raw.con_num, 5);
+    try r.attr32(heap.Raw.short_text, 0x41424344);
+    try r.attr8(heap.Raw.format_style, '%');
+    try r.close();
+    const body = try r.body();
+    defer gpa.free(body);
+    const doc = try parseHeap("FPHb", body);
+    defer doc.deinit();
+
+    const o = doc.tables.object;
+    try testing.expectEqual(t.HeapKind.front_panel, doc.tables.heap.items(.kind)[0]);
+    try testing.expectEqual(2, o.items(.items_count)[0]);
+    const items = doc.tables.item;
+    try testing.expectEqualStrings("One", doc.text(items.items(.text_at)[0], items.items(.text_len)[0]));
+    try testing.expectEqualStrings("Two", doc.text(items.items(.text_at)[1], items.items(.text_len)[1]));
+    try testing.expectEqualStrings("help me", doc.text(o.items(.help_text_at)[0], o.items(.help_text_len)[0]));
+    try testing.expectEqual(t.TypeEvidence{ .enum_ring = true, .numeric = true, .integer_format = true }, o.items(.type_evidence)[0]);
+    const range = doc.tables.fp_numeric_range;
+    try testing.expect(range.items(.present)[0].min and !range.items(.present)[0].max);
+    try testing.expectEqual(std.math.pi, range.items(.min)[0]);
+    const graph = doc.tables.fp_graph;
+    try testing.expectEqual(2, graph.items(.plot_names_count)[0]);
+    try testing.expectEqual(1, graph.items(.plot_colors_count)[0]);
+    const names = doc.tables.plot_name;
+    try testing.expectEqualStrings("Plot 1", doc.text(names.items(.text_at)[1], names.items(.text_len)[1]));
+    try testing.expectEqualSlices(u32, &.{0xff0000}, doc.tables.plot_color.items(.rgb));
+    try testing.expectEqual(5, o.items(.con_num)[2]);
+    try testing.expectEqualStrings("ABCD", doc.text(o.items(.label_at)[2], o.items(.label_len)[2]));
+    try testing.expect(o.items(.present)[2].label and !o.items(.present)[2].label_record);
+    try testing.expectEqualStrings("%", doc.text(o.items(.display_format_at)[2], o.items(.display_format_len)[2]));
+}
+
+test "a constant keeps the flat bytes and the text of its value" {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.open(heap.BdClass.constant, 1);
+    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.Raw.const_value), 9, 0, 0, 0, 5, 'h', 'e', 'l', 'l', 'o' });
+    try r.close();
+    try r.open(heap.BdClass.constant, 2);
+    try r.add(&.{ 0x46, @truncate(heap.Raw.const_value), 0x12, 0x34 });
+    try r.close();
+    const body = try r.body();
+    defer gpa.free(body);
+    const doc = try parseHeap("BDHb", body);
+    defer doc.deinit();
+    const constant = doc.tables.bd_constant;
+    try testing.expectEqualSlices(u8, &.{ 0, 1 }, constant.items(.scalar));
+    try testing.expectEqualStrings("hello", doc.text(constant.items(.text_at)[0], constant.items(.text_len)[0]));
+    try testing.expectEqual(9, constant.items(.raw_len)[0]);
+    try testing.expect(constant.items(.present)[1].raw and !constant.items(.present)[1].text);
+    try testing.expectEqualSlices(u8, &.{ 0x12, 0x34 }, body[constant.items(.raw_at)[1]..][0..constant.items(.raw_len)[1]]);
+}
+
+test "every record family is sized and an unknown lead stops the walk" {
+    try testing.expectEqual(9, heap.recordLen(&.{ 0x10, 0x19, 0x02, 0xfe, 0, 0x2f, 0xfd, 0, 1 }, 0));
+    try testing.expectEqual(13, heap.recordLen(&.{ 0x10, 0x19, 0x02, 0xfe, 0, 0x2f, 0xfd, 0x80, 0, 0, 0, 0, 1 }, 0));
+    try testing.expectEqual(6, heap.recordLen(&.{ 0x10, 0x25, 1, 0xfb, 0, 1 }, 0));
+    try testing.expectEqual(2, heap.recordLen(&.{ 0x08, 0x19 }, 0));
+    try testing.expectEqual(5, heap.recordLen(&.{ 0xc4, 0x22, 2, 'a', 'b' }, 0));
+    try testing.expectEqual(5 + 0x0102, heap.recordLen(&.{ 0xc4, 0x22, 0xff, 1, 2 }, 0));
+    try testing.expectEqual(6, heap.recordLen(&.{ 0x14, 0x19, 1, 0xfd, 0, 1 }, 0));
+    try testing.expectEqual(10, heap.recordLen(&.{ 0x14, 0x19, 1, 0xfd, 0x80, 0, 0, 0, 0, 1 }, 0));
+    try testing.expectEqual(null, heap.recordLen(&.{ 0x14, 0x19, 2, 0xfd, 0, 1 }, 0));
+    try testing.expectEqual(3, heap.recordLen(&.{ 0x24, 1, 2 }, 0));
+    try testing.expectEqual(6, heap.recordLen(&.{ 0x85, 1, 2, 3, 4, 5 }, 0));
+    try testing.expectEqual(2, heap.recordLen(&.{ 0xe4, 1 }, 0));
+    try testing.expectEqual(7, heap.recordLen(&.{ 0x02, 0xfe }, 0));
+    try testing.expectEqual(null, heap.recordLen(&.{ 0x02, 0x00 }, 0));
+    try testing.expectEqual(null, heap.recordLen(&.{ 0x34, 0 }, 0));
+    try testing.expectEqual(null, heap.recordLen(&.{0xc4}, 0));
+    try testing.expectEqual(null, heap.recordLen(&.{}, 0));
+}
+
+fn checkedParse(file: []const u8) !void {
+    const doc = lw.Doc.parse(gpa, file, .{}) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => return,
+    };
+    defer doc.deinit();
+    const tables = doc.tables;
+    for (0..tables.section.len) |row| _ = doc.body(@fromBackingInt(@intCast(row)));
+    for (tables.object.items(.label_at), tables.object.items(.label_len)) |at, len| _ = doc.text(at, len);
+    const emitted = doc.emit(gpa, &.{}, .{}) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => return,
+    };
+    gpa.free(emitted);
+}
+
+fn heapFixture() ![]u8 {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.open(heap.BdClass.case_structure, 1);
+    try r.bounds(1, 2, 3, 4);
+    try r.record(.caption, "Case");
+    try r.group(heap.GroupTag.selector_range_list);
+    try r.group(heap.GroupTag.entry);
+    try r.attr8(heap.Raw.selector_low, 1);
+    try r.close();
+    try r.close();
+    try r.open(heap.BdClass.constant, 2);
+    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.Raw.const_value), 9, 0, 0, 0, 5, 'h', 'e', 'l', 'l', 'o' });
+    try r.childRef(1);
+    try r.close();
+    try r.close();
+    const body = try r.body();
+    defer gpa.free(body);
+    var envelope: std.Io.Writer.Allocating = .init(gpa);
+    defer envelope.deinit();
+    try inflate.deflate(gpa, &envelope, body);
+    return buildRsrc(&.{
+        .{ .tag = "BDHb", .sections = &.{ body, envelope.written() } },
+        .{ .tag = "FPHb", .sections = &.{body} },
+        .{ .tag = "vers", .sections = &.{&.{ 1, 2 }} },
+    });
+}
+
+test "a file cut at every length, or with any byte damaged, parses or is refused" {
+    const file = try heapFixture();
+    defer gpa.free(file);
+    {
+        const doc = try lw.Doc.parse(gpa, file, .{});
+        defer doc.deinit();
+        try testing.expectEqual(3, doc.tables.heap.len);
+        try testing.expectEqual(6, doc.tables.object.len);
+    }
+    for (0..file.len + 1) |len| try checkedParse(file[0..len]);
+    const damaged = try gpa.dupe(u8, file);
+    defer gpa.free(damaged);
+    for (0..file.len) |at| {
+        for ([_]u8{ 0x01, 0x80, 0xff }) |flip| {
+            damaged[at] ^= flip;
+            try checkedParse(damaged);
+            damaged[at] ^= flip;
+        }
+    }
+}
+
+test "random bytes behind the magic, and random heap bodies, parse or are refused" {
+    var random: std.Random.DefaultPrng = .init(4);
+    var buffer: [container.header_size + 512]u8 = undefined;
+    for (0..2000) |_| {
+        const file = buffer[0 .. container.header_size + random.random().uintLessThan(usize, 512)];
+        random.random().bytes(file);
+        @memcpy(file[0..container.magic.len], container.magic);
+        try checkedParse(file);
+    }
+    const leads = [_]u8{ 0xc4, 0xc5, 0xc6, 0xff, 0xfd, 0xfe, 0xfb, 0x10, 0x11, 0x08, 0x14, 0x00, 0x80, 0x25, 0x19, 0x58, 0x56, 0x24, 0x84 };
+    for (0..2000) |_| {
+        const body = buffer[0..random.random().uintLessThan(usize, 300)];
+        for (body) |*byte| {
+            byte.* = if (random.random().boolean()) leads[random.random().uintLessThan(usize, leads.len)] else random.random().int(u8);
+        }
+        for ([_]*const [4]u8{ "BDHb", "FPHb" }) |kind| {
+            const doc = try parseHeap(kind, body);
+            doc.deinit();
+        }
+    }
+}
+
+test "a loose section must lie inside the bytes it names" {
+    var diagnostic: lw.Diagnostic = .{};
+    const section = [_]lw.LooseSection{.{ .tag = tagWord("vers"), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = 3, .body_at = 0, .body_len = 3, .compressed = 0 }};
+    try testing.expectError(error.BadSectionSpan, lw.Doc.ofSections(gpa, &.{ 1, 2 }, &.{}, &section, .{ .diagnostic = &diagnostic }));
+    const doc = try lw.Doc.ofSections(gpa, &.{ 1, 2, 3 }, &.{}, &section, .{});
+    defer doc.deinit();
+    try testing.expectEqual(0, doc.tables.container.len);
+    try testing.expectEqualSlices(u8, &.{ 1, 2, 3 }, doc.stored(@fromBackingInt(@intCast(0))));
+    try testing.expectError(error.NoContainer, doc.emit(gpa, &.{}, .{}));
+}
+
+test "the layout names every column inside its buffer" {
+    const file = try heapFixture();
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    const layout = doc.layout();
+    for (layout.column_offset, layout.column_len, t.column_scalars, t.column_buffers) |offset, len, scalar, buffer| {
+        const size: u64 = switch (scalar) {
+            .u8 => 1,
+            .u16, .i16 => 2,
+            .u32, .i32 => 4,
+            .f64 => 8,
+        };
+        try testing.expect(offset % size == 0);
+        try testing.expect(offset + len * size <= layout.buffer_size[@backingInt(buffer)]);
+    }
+    const oid = @backingInt(t.ColumnId.object_oid);
+    try testing.expectEqual(doc.tables.object.len, layout.column_len[oid]);
+    const address: usize = @intCast(layout.buffer_address[@backingInt(t.BufferId.object)] + layout.column_offset[oid]);
+    try testing.expectEqual(@intFromPtr(doc.tables.object.items(.oid).ptr), address);
+    try testing.expectEqual(doc.tables.inflated.len, layout.column_len[@backingInt(t.ColumnId.arena_inflated)]);
+}

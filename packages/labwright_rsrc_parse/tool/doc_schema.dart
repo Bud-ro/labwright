@@ -23,14 +23,15 @@ enum Shape {
 }
 
 class Col {
-  const Col(this.name, this.type, this.doc) : shape = Shape.scalar;
-  const Col.rect(this.name, this.type, this.doc) : shape = Shape.rect;
-  const Col.range(this.name, this.doc) : shape = Shape.range, type = Scalar.u32;
-  const Col.span(this.name, this.doc) : shape = Shape.span, type = Scalar.u32;
+  const Col(this.name, this.type, this.doc, {this.of}) : shape = Shape.scalar;
+  const Col.rect(this.name, this.type, this.doc) : shape = Shape.rect, of = null;
+  const Col.range(this.name, this.doc) : shape = Shape.range, type = Scalar.u32, of = null;
+  const Col.span(this.name, this.doc) : shape = Shape.span, type = Scalar.u32, of = null;
   final String name;
   final Scalar type;
   final String doc;
   final Shape shape;
+  final String? of;
 }
 
 class Enumeration {
@@ -42,22 +43,78 @@ class Enumeration {
 }
 
 class Tab {
-  const Tab(this.name, this.doc, this.columns, {this.present});
+  const Tab(this.name, this.doc, this.columns, {this.present, this.buffer = 'tables'});
   final String name;
   final String doc;
   final List<Col> columns;
   final List<String>? present;
+  final String buffer;
 }
 
 class Arena {
-  const Arena(this.name, this.doc);
+  const Arena(this.name, this.doc, this.buffer);
+  final String name;
+  final String doc;
+  final String buffer;
+}
+
+class Buffer {
+  const Buffer(this.name, this.doc);
   final String name;
   final String doc;
 }
 
+class Status {
+  const Status(this.name, this.message);
+  final String name;
+  final String message;
+}
+
+class Flag {
+  const Flag(this.name, this.doc);
+  final String name;
+  final String doc;
+}
+
+const buffers = [
+  Buffer('object', 'The columns of `object`.'),
+  Buffer('tables', 'The columns of every other table, then `strings`.'),
+  Buffer('inflated', 'The `inflated` arena.'),
+];
+
 const arenas = [
-  Arena('inflated', 'The inflated payloads of the compressed sections, back to back.'),
-  Arena('strings', 'The text the parser derives from records, one byte per character.'),
+  Arena('inflated', 'The inflated payloads of the compressed sections, back to back.', 'inflated'),
+  Arena('strings', 'The text the parser derives from records, one byte per character.', 'tables'),
+];
+
+const statuses = [
+  Status('ok', 'no error'),
+  Status('outOfMemory', 'out of memory'),
+  Status('tooLarge', 'larger than the 32-bit offsets of the container reach'),
+  Status('tooSmall', 'too small to be an RSRC file'),
+  Status('badMagic', 'not an RSRC/.vi file (bad magic)'),
+  Status('infoOffsetOutOfRange', 'info section offset {detail} out of range'),
+  Status('truncatedWord', 'truncated u32 at {detail}'),
+  Status('implausibleBlockCount', 'implausible block count {detail}'),
+  Status('badSectionSpan', 'loose section {detail} lies outside the bytes it names'),
+  Status('noContainer', 'the document was built without a file to write into'),
+  Status('fileMismatch', 'the bytes are not the file the document was parsed from'),
+  Status('regionOrder', 'unexpected region order of the data and info areas'),
+  Status('infoTooSmall', 'info area too small for a subheader'),
+  Status('implausibleBlockListRel', 'implausible blockListRel {detail}'),
+  Status('blockListOutOfRange', 'block list out of range'),
+  Status('blockEntriesOutOfRange', 'block list entries out of range'),
+  Status('duplicateEdit', 'two edits of the section at secRel {detail}'),
+  Status('noSectionToEdit', 'no section at secRel {detail} to edit'),
+  Status('unaccountedMove', 'section at {detail} moved but no descriptor accounts for it'),
+];
+
+const parseFlags = [Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.')];
+
+const emitFlags = [Flag('realign', 'Pad the sections after one that changed length to four-byte offsets.')];
+
+const editFlags = [
+  Flag('deflate', 'The payload is the inflated body; it is stored in the compressed envelope.'),
 ];
 
 const enumerations = [
@@ -98,15 +155,15 @@ const tables = [
   Tab('section', 'Every section whose payload lies in the file: the own namespace in block order, then the embedded.', [
     Col('tag', Scalar.u32, 'The 4CC of the block, big-endian.'),
     Col('index', Scalar.u32, "Position among the block's sections."),
-    Col('space', Scalar.u8, 'A `SectionSpace`.'),
+    Col('space', Scalar.u8, 'A `SectionSpace`.', of: 'SectionSpace'),
     Col('secRel', Scalar.u32, "Offset of the section's length word within the data area."),
     Col.span('stored', 'The payload as stored, after its length word, within the file.'),
     Col.span('body', 'The payload inflated: within `inflated` when `compressed`, else the stored span.'),
     Col('compressed', Scalar.u8, 'Whether the stored payload is a verified compressed envelope.'),
   ]),
   Tab('heap', 'One row per `BDHb` or `FPHb` section of at least six bytes, block diagrams first.', [
-    Col('section', Scalar.u32, 'The row of `section` the heap was read from.'),
-    Col('kind', Scalar.u8, 'A `HeapKind`.'),
+    Col('section', Scalar.u32, 'The row of `section` the heap was read from.', of: 'section'),
+    Col('kind', Scalar.u8, 'A `HeapKind`.', of: 'HeapKind'),
     Col.range('objects', "The heap's rows of `object`"),
   ]),
   Tab(
@@ -116,10 +173,10 @@ const tables = [
     [
       Col('oid', Scalar.u32, 'The object id the header declares.'),
       Col('classCode', Scalar.u16, 'The class code the header declares.'),
-      Col('parent', Scalar.i32, 'The row of the enclosing object, -1 for a root.'),
+      Col('parent', Scalar.i32, 'The row of the enclosing object, -1 for a root.', of: 'object'),
       Col('offset', Scalar.u32, 'Offset of the object header.'),
       Col('end', Scalar.u32, "Where the object's records end."),
-      Col('typeEvidence', Scalar.u8, '`TypeEvidence` bits.'),
+      Col('typeEvidence', Scalar.u8, '`TypeEvidence` bits.', of: 'TypeEvidence'),
       Col('termCount', Scalar.u32, 'The number of size records.'),
       Col.rect('bounds', Scalar.i16, "The bounds record, relative to the parent's origin:"),
       Col.rect('absBounds', Scalar.i32, "The bounds shifted by every ancestor's origin:"),
@@ -165,9 +222,10 @@ const tables = [
       'chromeRgb',
       'conNum',
     ],
+    buffer: 'object',
   ),
   Tab('ref', "Every reference record, grouped by owner in owner order, each owner's in record order.", [
-    Col('owner', Scalar.u32, 'The row of `object` that carries the reference.'),
+    Col('owner', Scalar.u32, 'The row of `object` that carries the reference.', of: 'object'),
     Col('kind', Scalar.u16, 'The reference id, `(lead & 3) << 8 | id`.'),
     Col('target', Scalar.u32, 'The oid the reference names.'),
   ]),
@@ -187,11 +245,11 @@ const tables = [
     Col.span('text', 'The string, within `strings`'),
   ]),
   Tab('plot_name', "Graphs' plot-name records, grouped by owner.", [
-    Col('owner', Scalar.u32, 'The row of `fp_graph`.'),
+    Col('owner', Scalar.u32, 'The row of `fp_graph`.', of: 'fp_graph'),
     Col.span('text', 'The name, within `strings`'),
   ]),
   Tab('plot_color', "Graphs' `plotColor` attributes, grouped by owner.", [
-    Col('owner', Scalar.u32, 'The row of `fp_graph`.'),
+    Col('owner', Scalar.u32, 'The row of `fp_graph`.', of: 'fp_graph'),
     Col('rgb', Scalar.u32, 'The colour as `0xRRGGBB`.'),
   ]),
   Tab(

@@ -1,0 +1,64 @@
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const wasm = target.result.cpu.arch.isWasm();
+
+    const core = b.addModule("labwright_rsrc", .{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const abi = b.createModule(.{
+        .root_source_file = b.path("src/c_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = !wasm,
+        .imports = &.{.{ .name = "labwright_rsrc", .module = core }},
+    });
+    if (wasm) {
+        const module = b.addExecutable(.{ .name = "labwright_rsrc", .root_module = abi });
+        module.entry = .disabled;
+        module.rdynamic = true;
+        b.installArtifact(module);
+    } else {
+        b.installArtifact(b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = abi }));
+        const bench = b.addExecutable(.{
+            .name = "lw-bench",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("src/bench.zig"),
+                .target = target,
+                .optimize = optimize,
+                .link_libc = true,
+                .imports = &.{.{ .name = "labwright_rsrc", .module = core }},
+            }),
+        });
+        b.installArtifact(bench);
+        const run_bench = b.addRunArtifact(bench);
+        run_bench.addPassthruArgs();
+        b.step("bench", "Parse a directory of VIs and report the throughput").dependOn(&run_bench.step);
+    }
+
+    const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+    const wasm_abi = b.createModule(.{
+        .root_source_file = b.path("src/c_abi.zig"),
+        .target = wasm_target,
+        .optimize = .ReleaseSmall,
+        .imports = &.{.{
+            .name = "labwright_rsrc",
+            .module = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = wasm_target, .optimize = .ReleaseSmall }),
+        }},
+    });
+    const wasm_module = b.addExecutable(.{ .name = "labwright_rsrc", .root_module = wasm_abi });
+    wasm_module.entry = .disabled;
+    wasm_module.rdynamic = true;
+    b.step("wasm", "Build the wasm32-freestanding module").dependOn(&b.addInstallArtifact(wasm_module, .{}).step);
+
+    const tests = b.addTest(.{ .root_module = core });
+    const abi_tests = b.addTest(.{ .root_module = abi });
+    const test_step = b.step("test", "Run the unit tests");
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+}

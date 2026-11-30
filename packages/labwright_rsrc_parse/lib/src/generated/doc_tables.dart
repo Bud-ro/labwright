@@ -197,7 +197,8 @@ final class ContainerTable {
       nameLen = Uint32List(capacity),
       ownSections = Uint32List(capacity);
 
-  ContainerTable._(
+  /// A table of [length] rows over the given columns.
+  ContainerTable.of(
     this.length,
     this.formatVersion,
     this.fileType,
@@ -266,7 +267,7 @@ final class ContainerTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  ContainerTable slice(int firstRow, int endRow) => ContainerTable._(
+  ContainerTable slice(int firstRow, int endRow) => ContainerTable.of(
     endRow - firstRow,
     Uint16List.sublistView(formatVersion, firstRow, endRow),
     Uint32List.sublistView(fileType, firstRow, endRow),
@@ -289,7 +290,8 @@ final class BlockTable {
       sectionCountMinus1 = Uint32List(capacity),
       descRel = Uint32List(capacity);
 
-  BlockTable._(this.length, this.tag, this.sectionCountMinus1, this.descRel);
+  /// A table of [length] rows over the given columns.
+  BlockTable.of(this.length, this.tag, this.sectionCountMinus1, this.descRel);
 
   /// The number of rows.
   int length;
@@ -318,7 +320,7 @@ final class BlockTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BlockTable slice(int firstRow, int endRow) => BlockTable._(
+  BlockTable slice(int firstRow, int endRow) => BlockTable.of(
     endRow - firstRow,
     Uint32List.sublistView(tag, firstRow, endRow),
     Uint32List.sublistView(sectionCountMinus1, firstRow, endRow),
@@ -340,7 +342,8 @@ final class SectionTable {
       bodyLen = Uint32List(capacity),
       compressed = Uint8List(capacity);
 
-  SectionTable._(
+  /// A table of [length] rows over the given columns.
+  SectionTable.of(
     this.length,
     this.tag,
     this.index,
@@ -404,7 +407,7 @@ final class SectionTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  SectionTable slice(int firstRow, int endRow) => SectionTable._(
+  SectionTable slice(int firstRow, int endRow) => SectionTable.of(
     endRow - firstRow,
     Uint32List.sublistView(tag, firstRow, endRow),
     Uint32List.sublistView(index, firstRow, endRow),
@@ -427,7 +430,8 @@ final class HeapTable {
       objectsFirst = Uint32List(capacity),
       objectsCount = Uint32List(capacity);
 
-  HeapTable._(this.length, this.section, this.kind, this.objectsFirst, this.objectsCount);
+  /// A table of [length] rows over the given columns.
+  HeapTable.of(this.length, this.section, this.kind, this.objectsFirst, this.objectsCount);
 
   /// The number of rows.
   int length;
@@ -460,7 +464,7 @@ final class HeapTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  HeapTable slice(int firstRow, int endRow) => HeapTable._(
+  HeapTable slice(int firstRow, int endRow) => HeapTable.of(
     endRow - firstRow,
     Uint32List.sublistView(section, firstRow, endRow),
     Uint8List.sublistView(kind, firstRow, endRow),
@@ -520,7 +524,8 @@ final class ObjectTable {
       conNum = Uint32List(capacity),
       payload = Int32List(capacity);
 
-  ObjectTable._(
+  /// A table of [length] rows over the given columns.
+  ObjectTable.of(
     this.length,
     this.present,
     this.oid,
@@ -769,7 +774,7 @@ final class ObjectTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  ObjectTable slice(int firstRow, int endRow) => ObjectTable._(
+  ObjectTable slice(int firstRow, int endRow) => ObjectTable.of(
     endRow - firstRow,
     Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(oid, firstRow, endRow),
@@ -828,7 +833,8 @@ final class RefTable {
       kind = Uint16List(capacity),
       target = Uint32List(capacity);
 
-  RefTable._(this.length, this.owner, this.kind, this.target);
+  /// A table of [length] rows over the given columns.
+  RefTable.of(this.length, this.owner, this.kind, this.target);
 
   /// The number of rows.
   int length;
@@ -857,7 +863,7 @@ final class RefTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  RefTable slice(int firstRow, int endRow) => RefTable._(
+  RefTable slice(int firstRow, int endRow) => RefTable.of(
     endRow - firstRow,
     Uint32List.sublistView(owner, firstRow, endRow),
     Uint16List.sublistView(kind, firstRow, endRow),
@@ -869,7 +875,8 @@ final class RefTable {
 final class TextRunTable {
   TextRunTable([int capacity = 0]) : length = 0, start = Uint32List(capacity), fontId = Uint32List(capacity);
 
-  TextRunTable._(this.length, this.start, this.fontId);
+  /// A table of [length] rows over the given columns.
+  TextRunTable.of(this.length, this.start, this.fontId);
 
   /// The number of rows.
   int length;
@@ -894,7 +901,7 @@ final class TextRunTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  TextRunTable slice(int firstRow, int endRow) => TextRunTable._(
+  TextRunTable slice(int firstRow, int endRow) => TextRunTable.of(
     endRow - firstRow,
     Uint32List.sublistView(start, firstRow, endRow),
     Uint32List.sublistView(fontId, firstRow, endRow),
@@ -905,7 +912,8 @@ final class TextRunTable {
 final class ItemTable {
   ItemTable([int capacity = 0]) : length = 0, textAt = Uint32List(capacity), textLen = Uint32List(capacity);
 
-  ItemTable._(this.length, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns.
+  ItemTable.of(this.length, this.textAt, this.textLen);
 
   /// The number of rows.
   int length;
@@ -930,7 +938,7 @@ final class ItemTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  ItemTable slice(int firstRow, int endRow) => ItemTable._(
+  ItemTable slice(int firstRow, int endRow) => ItemTable.of(
     endRow - firstRow,
     Uint32List.sublistView(textAt, firstRow, endRow),
     Uint32List.sublistView(textLen, firstRow, endRow),
@@ -947,7 +955,8 @@ final class SelectorRangeTable {
       highBound = Uint32List(capacity),
       frame = Uint32List(capacity);
 
-  SelectorRangeTable._(this.length, this.low, this.high, this.lowBound, this.highBound, this.frame);
+  /// A table of [length] rows over the given columns.
+  SelectorRangeTable.of(this.length, this.low, this.high, this.lowBound, this.highBound, this.frame);
 
   /// The number of rows.
   int length;
@@ -984,7 +993,7 @@ final class SelectorRangeTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  SelectorRangeTable slice(int firstRow, int endRow) => SelectorRangeTable._(
+  SelectorRangeTable slice(int firstRow, int endRow) => SelectorRangeTable.of(
     endRow - firstRow,
     Int32List.sublistView(low, firstRow, endRow),
     Int32List.sublistView(high, firstRow, endRow),
@@ -998,7 +1007,8 @@ final class SelectorRangeTable {
 final class SelectorStringTable {
   SelectorStringTable([int capacity = 0]) : length = 0, textAt = Uint32List(capacity), textLen = Uint32List(capacity);
 
-  SelectorStringTable._(this.length, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns.
+  SelectorStringTable.of(this.length, this.textAt, this.textLen);
 
   /// The number of rows.
   int length;
@@ -1023,7 +1033,7 @@ final class SelectorStringTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  SelectorStringTable slice(int firstRow, int endRow) => SelectorStringTable._(
+  SelectorStringTable slice(int firstRow, int endRow) => SelectorStringTable.of(
     endRow - firstRow,
     Uint32List.sublistView(textAt, firstRow, endRow),
     Uint32List.sublistView(textLen, firstRow, endRow),
@@ -1038,7 +1048,8 @@ final class PlotNameTable {
       textAt = Uint32List(capacity),
       textLen = Uint32List(capacity);
 
-  PlotNameTable._(this.length, this.owner, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns.
+  PlotNameTable.of(this.length, this.owner, this.textAt, this.textLen);
 
   /// The number of rows.
   int length;
@@ -1067,7 +1078,7 @@ final class PlotNameTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  PlotNameTable slice(int firstRow, int endRow) => PlotNameTable._(
+  PlotNameTable slice(int firstRow, int endRow) => PlotNameTable.of(
     endRow - firstRow,
     Uint32List.sublistView(owner, firstRow, endRow),
     Uint32List.sublistView(textAt, firstRow, endRow),
@@ -1079,7 +1090,8 @@ final class PlotNameTable {
 final class PlotColorTable {
   PlotColorTable([int capacity = 0]) : length = 0, owner = Uint32List(capacity), rgb = Uint32List(capacity);
 
-  PlotColorTable._(this.length, this.owner, this.rgb);
+  /// A table of [length] rows over the given columns.
+  PlotColorTable.of(this.length, this.owner, this.rgb);
 
   /// The number of rows.
   int length;
@@ -1104,7 +1116,7 @@ final class PlotColorTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  PlotColorTable slice(int firstRow, int endRow) => PlotColorTable._(
+  PlotColorTable slice(int firstRow, int endRow) => PlotColorTable.of(
     endRow - firstRow,
     Uint32List.sublistView(owner, firstRow, endRow),
     Uint32List.sublistView(rgb, firstRow, endRow),
@@ -1122,7 +1134,8 @@ final class BdConstantTable {
       textAt = Uint32List(capacity),
       textLen = Uint32List(capacity);
 
-  BdConstantTable._(this.length, this.present, this.rawAt, this.rawLen, this.scalar, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns.
+  BdConstantTable.of(this.length, this.present, this.rawAt, this.rawLen, this.scalar, this.textAt, this.textLen);
 
   /// The number of rows.
   int length;
@@ -1163,7 +1176,7 @@ final class BdConstantTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdConstantTable slice(int firstRow, int endRow) => BdConstantTable._(
+  BdConstantTable slice(int firstRow, int endRow) => BdConstantTable.of(
     endRow - firstRow,
     Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(rawAt, firstRow, endRow),
@@ -1186,7 +1199,8 @@ final class BdFramesTable {
       selectorStringsFirst = Uint32List(capacity),
       selectorStringsCount = Uint32List(capacity);
 
-  BdFramesTable._(
+  /// A table of [length] rows over the given columns.
+  BdFramesTable.of(
     this.length,
     this.present,
     this.dIdx,
@@ -1240,7 +1254,7 @@ final class BdFramesTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdFramesTable slice(int firstRow, int endRow) => BdFramesTable._(
+  BdFramesTable slice(int firstRow, int endRow) => BdFramesTable.of(
     endRow - firstRow,
     Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(dIdx, firstRow, endRow),
@@ -1261,7 +1275,8 @@ final class BdSignalTable {
       wireTableLen = Uint32List(capacity),
       lastSignalKind = Uint16List(capacity);
 
-  BdSignalTable._(this.length, this.present, this.wireTableAt, this.wireTableLen, this.lastSignalKind);
+  /// A table of [length] rows over the given columns.
+  BdSignalTable.of(this.length, this.present, this.wireTableAt, this.wireTableLen, this.lastSignalKind);
 
   /// The number of rows.
   int length;
@@ -1294,7 +1309,7 @@ final class BdSignalTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdSignalTable slice(int firstRow, int endRow) => BdSignalTable._(
+  BdSignalTable slice(int firstRow, int endRow) => BdSignalTable.of(
     endRow - firstRow,
     Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(wireTableAt, firstRow, endRow),
@@ -1307,7 +1322,8 @@ final class BdSignalTable {
 final class BdPrimitiveTable {
   BdPrimitiveTable([int capacity = 0]) : length = 0, present = Uint32List(capacity), primResId = Uint16List(capacity);
 
-  BdPrimitiveTable._(this.length, this.present, this.primResId);
+  /// A table of [length] rows over the given columns.
+  BdPrimitiveTable.of(this.length, this.present, this.primResId);
 
   /// The number of rows.
   int length;
@@ -1332,7 +1348,7 @@ final class BdPrimitiveTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdPrimitiveTable slice(int firstRow, int endRow) => BdPrimitiveTable._(
+  BdPrimitiveTable slice(int firstRow, int endRow) => BdPrimitiveTable.of(
     endRow - firstRow,
     Uint32List.sublistView(present, firstRow, endRow),
     Uint16List.sublistView(primResId, firstRow, endRow),
@@ -1349,7 +1365,8 @@ final class BdForeignCallTable {
       entryPointAt = Uint32List(capacity),
       entryPointLen = Uint32List(capacity);
 
-  BdForeignCallTable._(
+  /// A table of [length] rows over the given columns.
+  BdForeignCallTable.of(
     this.length,
     this.present,
     this.libraryPathAt,
@@ -1393,7 +1410,7 @@ final class BdForeignCallTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdForeignCallTable slice(int firstRow, int endRow) => BdForeignCallTable._(
+  BdForeignCallTable slice(int firstRow, int endRow) => BdForeignCallTable.of(
     endRow - firstRow,
     Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(libraryPathAt, firstRow, endRow),
@@ -1411,7 +1428,8 @@ final class FpNumericRangeTable {
       min = Float64List(capacity),
       max = Float64List(capacity);
 
-  FpNumericRangeTable._(this.length, this.present, this.min, this.max);
+  /// A table of [length] rows over the given columns.
+  FpNumericRangeTable.of(this.length, this.present, this.min, this.max);
 
   /// The number of rows.
   int length;
@@ -1440,7 +1458,7 @@ final class FpNumericRangeTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  FpNumericRangeTable slice(int firstRow, int endRow) => FpNumericRangeTable._(
+  FpNumericRangeTable slice(int firstRow, int endRow) => FpNumericRangeTable.of(
     endRow - firstRow,
     Uint32List.sublistView(present, firstRow, endRow),
     Float64List.sublistView(min, firstRow, endRow),
@@ -1457,7 +1475,8 @@ final class FpGraphTable {
       plotColorsFirst = Uint32List(capacity),
       plotColorsCount = Uint32List(capacity);
 
-  FpGraphTable._(this.length, this.plotNamesFirst, this.plotNamesCount, this.plotColorsFirst, this.plotColorsCount);
+  /// A table of [length] rows over the given columns.
+  FpGraphTable.of(this.length, this.plotNamesFirst, this.plotNamesCount, this.plotColorsFirst, this.plotColorsCount);
 
   /// The number of rows.
   int length;
@@ -1490,7 +1509,7 @@ final class FpGraphTable {
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
-  FpGraphTable slice(int firstRow, int endRow) => FpGraphTable._(
+  FpGraphTable slice(int firstRow, int endRow) => FpGraphTable.of(
     endRow - firstRow,
     Uint32List.sublistView(plotNamesFirst, firstRow, endRow),
     Uint32List.sublistView(plotNamesCount, firstRow, endRow),
@@ -1501,73 +1520,125 @@ final class FpGraphTable {
 
 /// Every table and arena of one parsed document.
 final class DocTables {
-  DocTables(this.file);
+  DocTables(this.file)
+    : owner = null,
+      inflated = Uint8List(0),
+      strings = Uint8List(0),
+      container = ContainerTable(),
+      block = BlockTable(),
+      section = SectionTable(),
+      heap = HeapTable(),
+      object = ObjectTable(),
+      ref = RefTable(),
+      textRun = TextRunTable(),
+      item = ItemTable(),
+      selectorRange = SelectorRangeTable(),
+      selectorString = SelectorStringTable(),
+      plotName = PlotNameTable(),
+      plotColor = PlotColorTable(),
+      bdConstant = BdConstantTable(),
+      bdFrames = BdFramesTable(),
+      bdSignal = BdSignalTable(),
+      bdPrimitive = BdPrimitiveTable(),
+      bdForeignCall = BdForeignCallTable(),
+      fpNumericRange = FpNumericRangeTable(),
+      fpGraph = FpGraphTable();
+
+  /// The tables of [file] over the given columns; [owner] keeps their memory alive.
+  DocTables.of(
+    this.file, {
+    required this.owner,
+    required this.inflated,
+    required this.strings,
+    required this.container,
+    required this.block,
+    required this.section,
+    required this.heap,
+    required this.object,
+    required this.ref,
+    required this.textRun,
+    required this.item,
+    required this.selectorRange,
+    required this.selectorString,
+    required this.plotName,
+    required this.plotColor,
+    required this.bdConstant,
+    required this.bdFrames,
+    required this.bdSignal,
+    required this.bdPrimitive,
+    required this.bdForeignCall,
+    required this.fpNumericRange,
+    required this.fpGraph,
+  });
 
   /// The bytes the document was parsed from.
   final Uint8List file;
 
+  /// What owns the memory of the columns; null for tables built in Dart.
+  final Object? owner;
+
   /// The inflated payloads of the compressed sections, back to back.
-  Uint8List inflated = Uint8List(0);
+  Uint8List inflated;
 
   /// The text the parser derives from records, one byte per character.
-  Uint8List strings = Uint8List(0);
+  Uint8List strings;
 
   /// The file header and VI name; one row, none for a document built from loose sections.
-  final ContainerTable container = ContainerTable();
+  final ContainerTable container;
 
   /// One row per block-list entry present in the file, the entry past the stored count included.
-  final BlockTable block = BlockTable();
+  final BlockTable block;
 
   /// Every section whose payload lies in the file: the own namespace in block order, then the embedded.
-  final SectionTable section = SectionTable();
+  final SectionTable section;
 
   /// One row per `BDHb` or `FPHb` section of at least six bytes, block diagrams first.
-  final HeapTable heap = HeapTable();
+  final HeapTable heap;
 
   /// One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body.
-  final ObjectTable object = ObjectTable();
+  final ObjectTable object;
 
   /// Every reference record, grouped by owner in owner order, each owner's in record order.
-  final RefTable ref = RefTable();
+  final RefTable ref;
 
   /// The font runs of objects' text.
-  final TextRunTable textRun = TextRunTable();
+  final TextRunTable textRun;
 
   /// Enum and ring item names, from string table records.
-  final ItemTable item = ItemTable();
+  final ItemTable item;
 
   /// The entries of case structures' selector range lists.
-  final SelectorRangeTable selectorRange = SelectorRangeTable();
+  final SelectorRangeTable selectorRange;
 
   /// The entries of case structures' selector string pools.
-  final SelectorStringTable selectorString = SelectorStringTable();
+  final SelectorStringTable selectorString;
 
   /// Graphs' plot-name records, grouped by owner.
-  final PlotNameTable plotName = PlotNameTable();
+  final PlotNameTable plotName;
 
   /// Graphs' `plotColor` attributes, grouped by owner.
-  final PlotColorTable plotColor = PlotColorTable();
+  final PlotColorTable plotColor;
 
   /// The payload of a block-diagram constant.
-  final BdConstantTable bdConstant = BdConstantTable();
+  final BdConstantTable bdConstant;
 
   /// The payload of a case, disable, event or stacked sequence structure.
-  final BdFramesTable bdFrames = BdFramesTable();
+  final BdFramesTable bdFrames;
 
   /// The payload of a signal.
-  final BdSignalTable bdSignal = BdSignalTable();
+  final BdSignalTable bdSignal;
 
   /// The payload of a primitive node.
-  final BdPrimitiveTable bdPrimitive = BdPrimitiveTable();
+  final BdPrimitiveTable bdPrimitive;
 
   /// The payload of a Call Library Function node.
-  final BdForeignCallTable bdForeignCall = BdForeignCallTable();
+  final BdForeignCallTable bdForeignCall;
 
   /// The payload of a front-panel numeric or enum control.
-  final FpNumericRangeTable fpNumericRange = FpNumericRangeTable();
+  final FpNumericRangeTable fpNumericRange;
 
   /// The payload of a front-panel graph or chart.
-  final FpGraphTable fpGraph = FpGraphTable();
+  final FpGraphTable fpGraph;
 
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);

@@ -14,7 +14,7 @@ String _screaming(String name) =>
 
 String _snake(String name) => _screaming(name).toLowerCase();
 
-typedef _Column = ({String name, Scalar type, String doc});
+typedef _Column = ({String name, Scalar type, String doc, String? of});
 
 List<_Column> _columns(Tab table) => [
   if (table.present != null)
@@ -22,10 +22,16 @@ List<_Column> _columns(Tab table) => [
       name: 'present',
       type: Scalar.u32,
       doc: 'The `${_fieldsEnum(table)}` bits of the optional fields the row carries.',
+      of: null,
     ),
   for (final column in table.columns)
     for (var i = 0; i < column.shape.suffixes.length; i++)
-      (name: column.name + column.shape.suffixes[i], type: column.type, doc: column.doc + column.shape.docSuffixes[i]),
+      (
+        name: column.name + column.shape.suffixes[i],
+        type: column.type,
+        doc: column.doc + column.shape.docSuffixes[i],
+        of: column.of,
+      ),
 ];
 
 String _fieldsEnum(Tab table) => '${_pascal(table.name)}Field';
@@ -40,6 +46,15 @@ List<Enumeration> get _allEnumerations => [
         [for (final field in present) (field, '`$field`.')],
         bits: true,
       ),
+];
+
+typedef _FlatColumn = ({String id, Scalar type, String buffer});
+
+List<_FlatColumn> get _allColumns => [
+  for (final table in tables)
+    for (final column in _columns(table))
+      (id: '${table.name.toUpperCase()}_${_screaming(column.name)}', type: column.type, buffer: table.buffer),
+  for (final arena in arenas) (id: 'ARENA_${_screaming(arena.name)}', type: Scalar.u8, buffer: arena.buffer),
 ];
 
 String _dart() {
@@ -83,7 +98,8 @@ String _dart() {
     }
     out
       ..writeln()
-      ..writeln('  $name._(this.length, ${columns.map((column) => 'this.${column.name}').join(', ')});')
+      ..writeln('  /// A table of [length] rows over the given columns.')
+      ..writeln('  $name.of(this.length, ${columns.map((column) => 'this.${column.name}').join(', ')});')
       ..writeln()
       ..writeln('  /// The number of rows.')
       ..writeln('  int length;');
@@ -111,7 +127,7 @@ String _dart() {
       ..writeln('  }')
       ..writeln()
       ..writeln('  /// The rows from [firstRow] to [endRow] as views of the same columns.')
-      ..writeln('  $name slice(int firstRow, int endRow) => $name._(')
+      ..writeln('  $name slice(int firstRow, int endRow) => $name.of(')
       ..writeln('    endRow - firstRow,');
     for (final column in columns) {
       out.writeln('    ${column.type.dartList}.sublistView(${column.name}, firstRow, endRow),');
@@ -124,21 +140,45 @@ String _dart() {
     ..writeln()
     ..writeln('/// Every table and arena of one parsed document.')
     ..writeln('final class DocTables {')
-    ..writeln('  DocTables(this.file);')
+    ..writeln('  DocTables(this.file)')
+    ..writeln('    : owner = null,');
+  for (final arena in arenas) {
+    out.writeln('      ${arena.name} = Uint8List(0),');
+  }
+  for (final (i, table) in tables.indexed) {
+    out.writeln('      ${_camel(table.name)} = ${_pascal(table.name)}Table()${i == tables.length - 1 ? ';' : ','}');
+  }
+  out
+    ..writeln()
+    ..writeln('  /// The tables of [file] over the given columns; [owner] keeps their memory alive.')
+    ..writeln('  DocTables.of(')
+    ..writeln('    this.file, {')
+    ..writeln('    required this.owner,');
+  for (final arena in arenas) {
+    out.writeln('    required this.${arena.name},');
+  }
+  for (final table in tables) {
+    out.writeln('    required this.${_camel(table.name)},');
+  }
+  out
+    ..writeln('  });')
     ..writeln()
     ..writeln('  /// The bytes the document was parsed from.')
-    ..writeln('  final Uint8List file;');
+    ..writeln('  final Uint8List file;')
+    ..writeln()
+    ..writeln('  /// What owns the memory of the columns; null for tables built in Dart.')
+    ..writeln('  final Object? owner;');
   for (final arena in arenas) {
     out
       ..writeln()
       ..writeln('  /// ${arena.doc}')
-      ..writeln('  Uint8List ${arena.name} = Uint8List(0);');
+      ..writeln('  Uint8List ${arena.name};');
   }
   for (final table in tables) {
     out
       ..writeln()
       ..writeln('  /// ${table.doc}')
-      ..writeln('  final ${_pascal(table.name)}Table ${_camel(table.name)} = ${_pascal(table.name)}Table();');
+      ..writeln('  final ${_pascal(table.name)}Table ${_camel(table.name)};');
   }
   out
     ..writeln()
@@ -146,6 +186,16 @@ String _dart() {
     ..writeln('  String text(int at, int length) => String.fromCharCodes(strings, at, at + length);')
     ..writeln('}');
   return out.toString();
+}
+
+void _cFlags(StringBuffer out, String name, List<Flag> flags) {
+  out
+    ..writeln()
+    ..writeln('typedef enum lw_${name}_flag {');
+  for (final (i, flag) in flags.indexed) {
+    out.writeln('  LW_${name.toUpperCase()}_${_screaming(flag.name)} = 1 << $i, /* ${flag.doc} */');
+  }
+  out.writeln('} lw_${name}_flag;');
 }
 
 String _header() {
@@ -161,13 +211,22 @@ String _header() {
     ..writeln('extern "C" {')
     ..writeln('#endif')
     ..writeln()
-    ..writeln('typedef enum lw_status { LW_OK, LW_FORMAT_ERROR, LW_OUT_OF_MEMORY } lw_status;')
+    ..writeln('/* What a call returns; the text is the message, `{detail}` the value the call reports with it. */')
+    ..writeln('typedef enum lw_status {');
+  for (final status in statuses) {
+    out.writeln('  LW_${_screaming(status.name)}, /* ${status.message} */');
+  }
+  out
+    ..writeln('} lw_status;')
     ..writeln()
     ..writeln('typedef enum lw_scalar {');
   for (final scalar in Scalar.values) {
     out.writeln('  LW_${scalar.name.toUpperCase()}, /* ${scalar.cType} */');
   }
   out.writeln('} lw_scalar;');
+  _cFlags(out, 'parse', parseFlags);
+  _cFlags(out, 'emit', emitFlags);
+  _cFlags(out, 'edit', editFlags);
   for (final enumeration in _allEnumerations) {
     final prefix = 'LW_${_screaming(enumeration.name)}';
     out
@@ -181,57 +240,107 @@ String _header() {
   }
   out
     ..writeln()
+    ..writeln('/* The allocations a document keeps its columns in. */')
+    ..writeln('typedef enum lw_buffer_id {');
+  for (final buffer in buffers) {
+    out.writeln('  LW_BUFFER_${buffer.name.toUpperCase()}, /* ${buffer.doc} */');
+  }
+  out
+    ..writeln('  LW_BUFFER_COUNT')
+    ..writeln('} lw_buffer_id;')
+    ..writeln()
     ..writeln('/* One id per column, in schema order, then one per arena. The columns of a table are equally long;')
     ..writeln('   an arena is a column of uint8_t. */')
     ..writeln('typedef enum lw_column_id {');
-  final types = <String>[];
   for (final table in tables) {
     out.writeln('  /* ${table.name}: ${table.doc} */');
     for (final column in _columns(table)) {
       out.writeln('  LW_${table.name.toUpperCase()}_${_screaming(column.name)}, /* ${column.doc} */');
-      types.add('LW_${column.type.name.toUpperCase()}');
     }
   }
   for (final arena in arenas) {
     out.writeln('  LW_ARENA_${_screaming(arena.name)}, /* ${arena.doc} */');
-    types.add('LW_U8');
   }
+  final scalars = [for (final column in _allColumns) 'LW_${column.type.name.toUpperCase()}'];
+  final columnBuffers = [for (final column in _allColumns) 'LW_BUFFER_${column.buffer.toUpperCase()}'];
   out
     ..writeln('  LW_COLUMN_COUNT')
     ..writeln('} lw_column_id;')
     ..writeln()
     ..writeln('static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {');
-  for (var i = 0; i < types.length; i += 8) {
-    out.writeln('  ${types.skip(i).take(8).join(', ')},');
+  for (var i = 0; i < scalars.length; i += 8) {
+    out.writeln('  ${scalars.skip(i).take(8).join(', ')},');
   }
   out
     ..writeln('};')
     ..writeln()
-    ..writeln('/* A column: `len` elements of its scalar type at `ptr`, owned by the document. */')
-    ..writeln('typedef struct lw_column {')
-    ..writeln('  const void *ptr;')
-    ..writeln('  size_t len;')
-    ..writeln('} lw_column;')
+    ..writeln('static const uint8_t lw_column_buffer[LW_COLUMN_COUNT] = {');
+  for (var i = 0; i < columnBuffers.length; i += 4) {
+    out.writeln('  ${columnBuffers.skip(i).take(4).join(', ')},');
+  }
+  out
+    ..writeln('};')
     ..writeln()
-    ..writeln('/* Gives the section at `sec_rel` the payload `payload[0..len)`. */')
+    ..writeln('/* Where the columns of a document lie: each buffer, then each column as a byte offset into the')
+    ..writeln('   buffer `lw_column_buffer` names and a count of elements of its `lw_column_scalar`. */')
+    ..writeln('typedef struct lw_layout {')
+    ..writeln('  uint64_t buffer_address[LW_BUFFER_COUNT];')
+    ..writeln('  uint64_t buffer_size[LW_BUFFER_COUNT];')
+    ..writeln('  uint64_t column_offset[LW_COLUMN_COUNT];')
+    ..writeln('  uint64_t column_len[LW_COLUMN_COUNT];')
+    ..writeln('} lw_layout;')
+    ..writeln()
+    ..writeln('/* A section given without a container: `stored` lies in the file bytes, `body` in the inflated')
+    ..writeln('   bytes when `compressed`, else in the file bytes. */')
+    ..writeln('typedef struct lw_loose_section {')
+    ..writeln('  uint32_t tag;')
+    ..writeln('  uint32_t index;')
+    ..writeln('  uint32_t sec_rel;')
+    ..writeln('  uint32_t stored_at;')
+    ..writeln('  uint32_t stored_len;')
+    ..writeln('  uint32_t body_at;')
+    ..writeln('  uint32_t body_len;')
+    ..writeln('  uint32_t compressed;')
+    ..writeln('} lw_loose_section;')
+    ..writeln()
+    ..writeln('/* Gives the own section at `sec_rel` the next `len` bytes of the edit payloads; `flags` are')
+    ..writeln('   `lw_edit_flag` bits. */')
     ..writeln('typedef struct lw_edit {')
     ..writeln('  uint32_t sec_rel;')
-    ..writeln('  const uint8_t *payload;')
-    ..writeln('  size_t len;')
+    ..writeln('  uint32_t len;')
+    ..writeln('  uint32_t flags;')
     ..writeln('} lw_edit;')
     ..writeln()
+    ..writeln('/* A reference-counted document; a parse returns one reference. */')
     ..writeln('typedef struct lw_doc lw_doc;')
     ..writeln()
-    ..writeln('/* Parses a file into a document; `bytes` must outlive it. */')
-    ..writeln('lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **out);')
+    ..writeln('/* Parses a file into a document. `flags` are `lw_parse_flag` bits. The document keeps no pointer')
+    ..writeln('   to `bytes`. On an error `*detail` receives the value the message names. */')
+    ..writeln('lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **out, uint64_t *detail);')
     ..writeln()
-    ..writeln('/* Fills `out[LW_COLUMN_COUNT]` with every column of the document. */')
-    ..writeln('void lw_columns(const lw_doc *doc, lw_column *out);')
+    ..writeln('/* Builds a document of `n` loose sections, without a container. `inflated` is copied; the')
+    ..writeln('   document keeps no pointer to `file`. */')
+    ..writeln('lw_status lw_parse_sections(const uint8_t *file, size_t file_len, const uint8_t *inflated,')
+    ..writeln('                            size_t inflated_len, const lw_loose_section *sections, size_t n,')
+    ..writeln('                            uint32_t flags, lw_doc **out, uint64_t *detail);')
     ..writeln()
-    ..writeln('/* Re-emits the file with `edits` applied; `*out` is released by lw_free of the document. */')
-    ..writeln('lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, uint8_t **out, size_t *len);')
+    ..writeln("/* Says where every column of the document lies; the memory is the document's and writable. */")
+    ..writeln('void lw_columns(const lw_doc *doc, lw_layout *out);')
     ..writeln()
-    ..writeln('void lw_free(lw_doc *doc);')
+    ..writeln('/* Re-emits `file`, the bytes the document was parsed from, with `edits` applied; their payloads')
+    ..writeln('   lie back to back in `payloads`. `flags` are `lw_emit_flag` bits. `*out` is released by')
+    ..writeln('   lw_bytes_free. */')
+    ..writeln('lw_status lw_emit(const lw_doc *doc, const uint8_t *file, size_t file_len, const lw_edit *edits,')
+    ..writeln('                  size_t n, const uint8_t *payloads, size_t payloads_len, uint32_t flags,')
+    ..writeln('                  uint8_t **out, size_t *out_len, uint64_t *detail);')
+    ..writeln()
+    ..writeln('void lw_bytes_free(uint8_t *bytes);')
+    ..writeln()
+    ..writeln('/* Adds a reference to the document. */')
+    ..writeln('void lw_retain(lw_doc *doc);')
+    ..writeln()
+    ..writeln('/* Drops a reference; the last one frees the document and its buffers. */')
+    ..writeln('void lw_release(lw_doc *doc);')
     ..writeln()
     ..writeln('#ifdef __cplusplus')
     ..writeln('}')
@@ -241,11 +350,395 @@ String _header() {
   return out.toString();
 }
 
+String _zigType(Scalar scalar) => scalar.name;
+
+int _zigSize(Scalar scalar) => switch (scalar) {
+  Scalar.f64 => 8,
+  Scalar.u32 || Scalar.i32 => 4,
+  Scalar.u16 || Scalar.i16 => 2,
+  Scalar.u8 => 1,
+};
+
+String _errorName(Status status) => status.name[0].toUpperCase() + status.name.substring(1);
+
+String _zigColumnType(Tab table, _Column column) {
+  if (column.name == 'present' && table.present != null) return '${_pascal(table.name)}Fields';
+  final of = column.of;
+  if (of == null) return _zigType(column.type);
+  if (enumerations.any((enumeration) => enumeration.name == of)) return of;
+  return column.type == Scalar.i32 ? 'Optional${_pascal(of)}Id' : '${_pascal(of)}Id';
+}
+
+void _zigBits(StringBuffer out, String name, int width, List<String> fields) {
+  out
+    ..writeln()
+    ..writeln('pub const $name = packed struct(u$width) {');
+  for (final field in fields) {
+    out.writeln('    ${_snake(field)}: bool = false,');
+  }
+  if (fields.length < width) out.writeln('    _: u${width - fields.length} = 0,');
+  out.writeln('};');
+}
+
+String _zig() {
+  final out = StringBuffer()
+    ..writeln('// Generated by tool/gen_doc_tables.dart from tool/doc_schema.dart; do not edit.')
+    ..writeln('const std = @import("std");')
+    ..writeln()
+    ..writeln('pub const Status = enum(c_int) {');
+  for (final status in statuses) {
+    out.writeln('    ${_snake(status.name)},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const Error = error{');
+  for (final status in statuses.skip(1)) {
+    out.writeln('    ${_errorName(status)},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub fn statusOf(err: Error) Status {')
+    ..writeln('    return switch (err) {');
+  for (final status in statuses.skip(1)) {
+    out.writeln('        error.${_errorName(status)} => .${_snake(status.name)},');
+  }
+  out
+    ..writeln('    };')
+    ..writeln('}')
+    ..writeln()
+    ..writeln('pub const Scalar = enum(u8) {');
+  for (final scalar in Scalar.values) {
+    out.writeln('    ${_zigType(scalar)},');
+  }
+  out.writeln('};');
+  _zigBits(out, 'ParseFlags', 32, [for (final flag in parseFlags) flag.name]);
+  _zigBits(out, 'EmitFlags', 32, [for (final flag in emitFlags) flag.name]);
+  _zigBits(out, 'EditFlags', 32, [for (final flag in editFlags) flag.name]);
+  for (final enumeration in enumerations) {
+    if (enumeration.bits) {
+      _zigBits(out, enumeration.name, 8, [for (final (name, _) in enumeration.values) name]);
+    } else {
+      out
+        ..writeln()
+        ..writeln('pub const ${enumeration.name} = enum(u8) {');
+      for (final (name, _) in enumeration.values) {
+        out.writeln('    ${_snake(name)},');
+      }
+      out.writeln('};');
+    }
+  }
+  for (final table in tables) {
+    if (table.present case final present?) _zigBits(out, '${_pascal(table.name)}Fields', 32, present);
+  }
+  for (final table in tables) {
+    out
+      ..writeln()
+      ..writeln('pub const ${_pascal(table.name)}Id = enum(u32) { _ };');
+    final optional = tables.any(
+      (other) => other.columns.any((column) => column.of == table.name && column.type == Scalar.i32),
+    );
+    if (optional) out.writeln('pub const Optional${_pascal(table.name)}Id = enum(i32) { none = -1, _ };');
+  }
+  for (final table in tables) {
+    out
+      ..writeln()
+      ..writeln('pub const ${_pascal(table.name)} = struct {');
+    final columns = _columns(table);
+    final widestFirst = [
+      for (final size in [8, 4, 2, 1]) ...columns.where((column) => _zigSize(column.type) == size),
+    ];
+    for (final column in widestFirst) {
+      out.writeln('    ${_snake(column.name)}: ${_zigColumnType(table, column)},');
+    }
+    out.writeln('};');
+  }
+  out
+    ..writeln()
+    ..writeln('pub const Lists = struct {');
+  for (final table in tables) {
+    out.writeln('    ${table.name}: std.MultiArrayList(${_pascal(table.name)}) = .empty,');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const rows = .{');
+  for (final table in tables) {
+    out.writeln('    .${table.name} = ${_pascal(table.name)},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const Tables = struct {');
+  for (final table in tables) {
+    out.writeln('    ${table.name}: std.MultiArrayList(${_pascal(table.name)}).Slice = .empty,');
+  }
+  for (final arena in arenas) {
+    out.writeln('    ${arena.name}: []u8 = &.{},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const BufferId = enum(u8) {');
+  for (final buffer in buffers) {
+    out.writeln('    ${buffer.name},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const buffer_count = ${buffers.length};')
+    ..writeln()
+    ..writeln('pub const table_buffers = .{');
+  for (final table in tables) {
+    out.writeln('    .${table.name} = BufferId.${table.buffer},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const arena_buffers = .{');
+  for (final arena in arenas) {
+    out.writeln('    .${arena.name} = BufferId.${arena.buffer},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const ColumnId = enum(u32) {');
+  for (final column in _allColumns) {
+    out.writeln('    ${column.id.toLowerCase()},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const column_count = ${_allColumns.length};')
+    ..writeln()
+    ..writeln('pub const column_scalars = [column_count]Scalar{');
+  for (final column in _allColumns) {
+    out.writeln('    .${_zigType(column.type)},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const column_buffers = [column_count]BufferId{');
+  for (final column in _allColumns) {
+    out.writeln('    .${column.buffer},');
+  }
+  out
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const Layout = extern struct {')
+    ..writeln('    buffer_address: [buffer_count]u64,')
+    ..writeln('    buffer_size: [buffer_count]u64,')
+    ..writeln('    column_offset: [column_count]u64,')
+    ..writeln('    column_len: [column_count]u64,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const LooseSection = extern struct {')
+    ..writeln('    tag: u32,')
+    ..writeln('    index: u32,')
+    ..writeln('    sec_rel: u32,')
+    ..writeln('    stored_at: u32,')
+    ..writeln('    stored_len: u32,')
+    ..writeln('    body_at: u32,')
+    ..writeln('    body_len: u32,')
+    ..writeln('    compressed: u32,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const FlatEdit = extern struct {')
+    ..writeln('    sec_rel: u32,')
+    ..writeln('    len: u32,')
+    ..writeln('    flags: EditFlags,')
+    ..writeln('};');
+  return out.toString();
+}
+
+String _dartFlags(String name, List<Flag> flags) {
+  final out = StringBuffer()
+    ..writeln()
+    ..writeln('abstract final class $name {');
+  for (final (i, flag) in flags.indexed) {
+    out.writeln('  static const int ${flag.name} = ${1 << i};');
+  }
+  out.writeln('}');
+  return out.toString();
+}
+
+String _native() {
+  final out = StringBuffer()
+    ..writeln('// Generated by tool/gen_doc_tables.dart from tool/doc_schema.dart; do not edit.')
+    ..writeln()
+    ..writeln("@DefaultAsset('package:labwright_rsrc_parse/labwright_rsrc')")
+    ..writeln('library;')
+    ..writeln()
+    ..writeln("import 'dart:ffi';")
+    ..writeln("import 'dart:typed_data';")
+    ..writeln()
+    ..writeln("import 'doc_tables.dart';")
+    ..writeln()
+    ..writeln('enum NativeStatus {');
+  for (final (i, status) in statuses.indexed) {
+    out.writeln("  ${status.name}('${status.message}')${i == statuses.length - 1 ? ';' : ','}");
+  }
+  out
+    ..writeln()
+    ..writeln('  const NativeStatus(this.message);')
+    ..writeln('  final String message;')
+    ..writeln("  String describe(int detail) => message.replaceFirst('{detail}', '\$detail');")
+    ..writeln('}')
+    ..write(_dartFlags('ParseFlag', parseFlags))
+    ..write(_dartFlags('EmitFlag', emitFlags))
+    ..write(_dartFlags('EditFlag', editFlags))
+    ..writeln()
+    ..writeln('const int looseSectionWords = 8;')
+    ..writeln('const int editWords = 3;')
+    ..writeln('const int _bufferCount = ${buffers.length};')
+    ..writeln('const int _columnCount = ${_allColumns.length};')
+    ..writeln('const int _bufferSizeAt = _bufferCount;')
+    ..writeln('const int _columnOffsetAt = 2 * _bufferCount;')
+    ..writeln('const int _columnLenAt = 2 * _bufferCount + _columnCount;')
+    ..writeln('const int _layoutWords = 2 * _bufferCount + 2 * _columnCount;')
+    ..writeln()
+    ..writeln('@Native<Int32 Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint64>, Pointer<Uint64>)>(')
+    ..writeln("  symbol: 'lw_parse',")
+    ..writeln('  isLeaf: true,')
+    ..writeln(')')
+    ..writeln(
+      'external int lwParse(Pointer<Uint8> bytes, int len, int flags, Pointer<Uint64> out, Pointer<Uint64> detail);',
+    )
+    ..writeln()
+    ..writeln('@Native<')
+    ..writeln('  Int32 Function(')
+    ..writeln('    Pointer<Uint8>,')
+    ..writeln('    Size,')
+    ..writeln('    Pointer<Uint8>,')
+    ..writeln('    Size,')
+    ..writeln('    Pointer<Uint32>,')
+    ..writeln('    Size,')
+    ..writeln('    Uint32,')
+    ..writeln('    Pointer<Uint64>,')
+    ..writeln('    Pointer<Uint64>,')
+    ..writeln('  )')
+    ..writeln(">(symbol: 'lw_parse_sections', isLeaf: true)")
+    ..writeln('external int lwParseSections(')
+    ..writeln('  Pointer<Uint8> file,')
+    ..writeln('  int fileLen,')
+    ..writeln('  Pointer<Uint8> inflated,')
+    ..writeln('  int inflatedLen,')
+    ..writeln('  Pointer<Uint32> sections,')
+    ..writeln('  int n,')
+    ..writeln('  int flags,')
+    ..writeln('  Pointer<Uint64> out,')
+    ..writeln('  Pointer<Uint64> detail,')
+    ..writeln(');')
+    ..writeln()
+    ..writeln("@Native<Void Function(Pointer<Void>, Pointer<Uint64>)>(symbol: 'lw_columns', isLeaf: true)")
+    ..writeln('external void lwColumns(Pointer<Void> doc, Pointer<Uint64> out);')
+    ..writeln()
+    ..writeln('@Native<')
+    ..writeln('  Int32 Function(')
+    ..writeln('    Pointer<Void>,')
+    ..writeln('    Pointer<Uint8>,')
+    ..writeln('    Size,')
+    ..writeln('    Pointer<Uint32>,')
+    ..writeln('    Size,')
+    ..writeln('    Pointer<Uint8>,')
+    ..writeln('    Size,')
+    ..writeln('    Uint32,')
+    ..writeln('    Pointer<Uint64>,')
+    ..writeln('    Pointer<Uint64>,')
+    ..writeln('    Pointer<Uint64>,')
+    ..writeln('  )')
+    ..writeln(">(symbol: 'lw_emit', isLeaf: true)")
+    ..writeln('external int lwEmit(')
+    ..writeln('  Pointer<Void> doc,')
+    ..writeln('  Pointer<Uint8> file,')
+    ..writeln('  int fileLen,')
+    ..writeln('  Pointer<Uint32> edits,')
+    ..writeln('  int n,')
+    ..writeln('  Pointer<Uint8> payloads,')
+    ..writeln('  int payloadsLen,')
+    ..writeln('  int flags,')
+    ..writeln('  Pointer<Uint64> out,')
+    ..writeln('  Pointer<Uint64> outLen,')
+    ..writeln('  Pointer<Uint64> detail,')
+    ..writeln(');')
+    ..writeln()
+    ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_bytes_free', isLeaf: true)")
+    ..writeln('external void lwBytesFree(Pointer<Void> bytes);')
+    ..writeln()
+    ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_retain', isLeaf: true)")
+    ..writeln('external void lwRetain(Pointer<Void> doc);')
+    ..writeln()
+    ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_release', isLeaf: true)")
+    ..writeln('external void lwRelease(Pointer<Void> doc);')
+    ..writeln()
+    ..writeln('final class NativeDoc implements Finalizable {')
+    ..writeln('  NativeDoc(this.pointer, this.buffers);')
+    ..writeln('  final Pointer<Void> pointer;')
+    ..writeln('  final List<ByteBuffer?> buffers;')
+    ..writeln('}');
+  for (final scalar in Scalar.values) {
+    final list = scalar.dartList;
+    out
+      ..writeln()
+      ..writeln('$list _${scalar.name}(ByteBuffer? buffer, Uint64List layout, int column) {')
+      ..writeln('  final length = layout[_columnLenAt + column];')
+      ..writeln('  return length == 0 ? $list(0) : buffer!.as$list(layout[_columnOffsetAt + column], length);')
+      ..writeln('}');
+  }
+  out
+    ..writeln()
+    ..writeln('DocTables bindTables(Uint8List file, Pointer<Void> doc) {')
+    ..writeln('  final layout = Uint64List(_layoutWords);')
+    ..writeln('  lwColumns(doc, layout.address);')
+    ..writeln('  final release = Native.addressOf<NativeFunction<Void Function(Pointer<Void>)>>(lwRelease);')
+    ..writeln('  final buffers = List<ByteBuffer?>.filled(_bufferCount, null);')
+    ..writeln('  for (var buffer = 0; buffer < _bufferCount; buffer++) {')
+    ..writeln('    final size = layout[_bufferSizeAt + buffer];')
+    ..writeln('    if (size == 0) continue;')
+    ..writeln('    lwRetain(doc);')
+    ..writeln('    buffers[buffer] = Pointer<Uint8>.fromAddress(')
+    ..writeln('      layout[buffer],')
+    ..writeln('    ).asTypedList(size, finalizer: release.cast(), token: doc).buffer;')
+    ..writeln('  }')
+    ..writeln('  lwRelease(doc);');
+  var index = 0;
+  final tableLines = <String>[];
+  for (final table in tables) {
+    final first = index;
+    final arguments = [
+      for (final column in _columns(table)) '_${column.type.name}(${table.buffer}, layout, ${index++})',
+    ];
+    tableLines.add(
+      '    ${_camel(table.name)}: ${_pascal(table.name)}Table.of(layout[_columnLenAt + $first], '
+      '${arguments.join(', ')}),',
+    );
+  }
+  final arenaLines = [for (final arena in arenas) '    ${arena.name}: _u8(${arena.buffer}, layout, ${index++}),'];
+  for (final (i, buffer) in buffers.indexed) {
+    out.writeln('  final ${buffer.name} = buffers[$i];');
+  }
+  out
+    ..writeln('  return DocTables.of(')
+    ..writeln('    file,')
+    ..writeln('    owner: NativeDoc(doc, buffers),');
+  arenaLines.forEach(out.writeln);
+  tableLines.forEach(out.writeln);
+  out
+    ..writeln('  );')
+    ..writeln('}');
+  return out.toString();
+}
+
 void main() {
   final package = File.fromUri(Platform.script).parent.parent.path;
   final dart = File('$package/lib/src/generated/doc_tables.dart')..writeAsStringSync(_dart());
-  Process.runSync('dart', ['format', dart.path]);
+  final native = File('$package/lib/src/generated/doc_native.dart')..writeAsStringSync(_native());
+  Process.runSync('dart', ['format', dart.path, native.path]);
   File('$package/native/labwright_rsrc.h')
     ..createSync(recursive: true)
     ..writeAsStringSync(_header());
+  File('$package/native/zig/src/tables.zig')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(_zig());
 }
