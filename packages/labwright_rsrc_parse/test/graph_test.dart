@@ -1468,28 +1468,28 @@ void resolveTypesTests() {
   });
 
   test('type-kind evidence: record bits, format conversion characters, strongest kind wins', () {
-    const e = ViTypeKindEvidence.values;
-    expect([0xc4, 0xa4, 0x2e, 0x74, 0x2d].map(ViTypeKindEvidence.ofOpcode), [
-      ViTypeKindEvidence.clnNode.bit,
-      ViTypeKindEvidence.path.bit,
-      ViTypeKindEvidence.enumRing.bit,
+    const e = TypeEvidence.values;
+    expect([0xc4, 0xa4, 0x2e, 0x74, 0x2d].map(typeEvidenceOfOpcode), [
+      TypeEvidence.clnNode.bit,
+      TypeEvidence.path.bit,
+      TypeEvidence.enumRing.bit,
       0,
       0,
     ]);
-    final numeric = ViTypeKindEvidence.numeric.bit, integer = ViTypeKindEvidence.integerFormat.bit;
-    expect(['%d', '%x', '%.3f', '%e', 'abc'].map((f) => ViTypeKindEvidence.ofFormat(f.codeUnits)), [
+    final numeric = TypeEvidence.numeric.bit, integer = TypeEvidence.integerFormat.bit;
+    expect(['%d', '%x', '%.3f', '%e', 'abc'].map((f) => typeEvidenceOfFormat(f.codeUnits)), [
       numeric | integer,
       numeric | integer,
       numeric,
       numeric,
       numeric,
     ]);
-    final rows = <(List<ViTypeKindEvidence>, ViTypeKind)>[
+    final rows = <(List<TypeEvidence>, ViTypeKind)>[
       (e, ViTypeKind.clnNode),
-      ([ViTypeKindEvidence.path, ViTypeKindEvidence.enumRing, ViTypeKindEvidence.numeric], ViTypeKind.path),
-      ([ViTypeKindEvidence.enumRing, ViTypeKindEvidence.numeric], ViTypeKind.enumRing),
-      ([ViTypeKindEvidence.numeric, ViTypeKindEvidence.integerFormat], ViTypeKind.numericInt),
-      ([ViTypeKindEvidence.numeric], ViTypeKind.numericFloat),
+      ([TypeEvidence.path, TypeEvidence.enumRing, TypeEvidence.numeric], ViTypeKind.path),
+      ([TypeEvidence.enumRing, TypeEvidence.numeric], ViTypeKind.enumRing),
+      ([TypeEvidence.numeric, TypeEvidence.integerFormat], ViTypeKind.numericInt),
+      ([TypeEvidence.numeric], ViTypeKind.numericFloat),
       ([], ViTypeKind.unknown),
     ];
     for (final (evidence, want) in rows) {

@@ -24,7 +24,7 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../viparse.dart' show ViSection;
+import '../doc/vi_doc.dart' show ViSection;
 
 /// The three bitmap layouts, by bits per pixel.
 enum LegacyIconDepth {
@@ -108,8 +108,8 @@ ViLegacyIcon? legacyIconFromSections(Iterable<ViSection> sections) {
   ViLegacyIcon? best;
   for (final section in sections) {
     final depth = LegacyIconDepth.forTag(section.tag);
-    if (depth == null || section.bytes.length != depth.byteLength) continue;
-    if (best == null || depth.bits > best.depth.bits) best = ViLegacyIcon(section.bytes, depth);
+    if (depth == null || section.stored.length != depth.byteLength) continue;
+    if (best == null || depth.bits > best.depth.bits) best = ViLegacyIcon(section.stored, depth);
   }
   return best;
 }

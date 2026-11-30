@@ -5,6 +5,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../generated/doc_tables.dart';
 import '../heap/heap.dart';
 import '../heap/heap_object.dart';
 import '../heap/object_class.dart';
@@ -101,27 +102,79 @@ class ViSelectorRange {
   bool get isClosed => lowBound == ViSelectorBound.inclusive && highBound == ViSelectorBound.inclusive;
 }
 
-/// What an object's class adds to the shared fields; [BdPayload.forClass] picks the payload a
-/// class carries.
+/// What an object's class adds to the shared fields: a view of the row of the table the
+/// class selects, with what the passes after the walk add.
 sealed class BdPayload {
-  BdPayload();
+  /// Whether objects of [classCode] carry a [BdFrames].
+  static bool hasFrames(int classCode) =>
+      classCode == BdObjectClass.caseStructure.code ||
+      classCode == BdObjectClass.disableStructure.code ||
+      classCode == BdObjectClass.eventStructure.code ||
+      classCode == BdObjectClass.stackedSequence.code;
 
-  /// The payload objects of [objectClass] carry, or null for a class with none.
-  static BdPayload? forClass(BdObjectClass objectClass) => switch (objectClass) {
-    BdObjectClass.constant => BdConstant(),
-    BdObjectClass.caseStructure => BdCaseFrames(),
-    BdObjectClass.disableStructure || BdObjectClass.eventStructure || BdObjectClass.stackedSequence => BdFrames(),
-    BdObjectClass.signal => BdSignal(),
-    BdObjectClass.primitive => BdPrimitive(),
-    BdObjectClass.callLibrary => BdForeignCall(),
-    BdObjectClass.panelTerminal => BdPanelTerminal(),
-    _ => null,
+  /// Appends the row objects of [objectClass] carry to its table in [tables] and returns its
+  /// index; -1 for a class without one.
+  static int allocate(DocTables tables, BdObjectClass objectClass) => switch (objectClass) {
+    BdObjectClass.constant => tables.bdConstant.add(),
+    BdObjectClass.caseStructure ||
+    BdObjectClass.disableStructure ||
+    BdObjectClass.eventStructure ||
+    BdObjectClass.stackedSequence => tables.bdFrames.add(),
+    BdObjectClass.signal => tables.bdSignal.add(),
+    BdObjectClass.primitive => tables.bdPrimitive.add(),
+    BdObjectClass.callLibrary => tables.bdForeignCall.add(),
+    _ => -1,
   };
+
+  /// The payload [object] carries, read from its row; null for a class with none.
+  static BdPayload? of(BdObject object) {
+    final tables = object.tables, row = tables.object.payload[object.row];
+    return switch (object.objectClass) {
+      BdObjectClass.constant => BdConstant._(tables, row, object.row),
+      BdObjectClass.caseStructure => BdCaseFrames._(tables, row),
+      BdObjectClass.disableStructure ||
+      BdObjectClass.eventStructure ||
+      BdObjectClass.stackedSequence => BdFrames._(tables, row),
+      BdObjectClass.signal => BdSignal._(tables, row, object.row),
+      BdObjectClass.primitive => BdPrimitive._(tables, row),
+      BdObjectClass.callLibrary => BdForeignCall._(tables, row),
+      BdObjectClass.panelTerminal => BdPanelTerminal(),
+      _ => null,
+    };
+  }
+}
+
+/// The [length] bytes at [at] of the body of the heap that holds the object at [objectRow].
+Uint8List heapBodyBytes(DocTables tables, int objectRow, int at, int length) {
+  final heaps = tables.heap, sections = tables.section;
+  var heap = 0;
+  while (heap + 1 < heaps.length && heaps.objectsFirst[heap + 1] <= objectRow) {
+    heap++;
+  }
+  final section = heaps.section[heap];
+  final start = sections.bodyAt[section] + at;
+  return Uint8List.sublistView(
+    sections.compressed[section] != 0 ? tables.inflated : tables.file,
+    start,
+    start + length,
+  );
 }
 
 /// A constant's value: the flat bytes of its `constValue` attribute and what
 /// [decodeBdConstValues] reads out of them.
 final class BdConstant extends BdPayload {
+  BdConstant._(DocTables tables, int row, int objectRow) {
+    final constant = tables.bdConstant;
+    final present = constant.present[row];
+    scalar = constant.scalar[row] != 0;
+    if (present & BdConstantField.raw.bit != 0) {
+      raw = heapBodyBytes(tables, objectRow, constant.rawAt[row], constant.rawLen[row]);
+    }
+    if (present & BdConstantField.text.bit != 0) {
+      text = String.fromCharCodes(tables.strings, constant.textAt[row], constant.textAt[row] + constant.textLen[row]);
+    }
+  }
+
   /// The flat bytes of the `constValue` attribute.
   Uint8List? raw;
 
@@ -147,6 +200,9 @@ final class BdConstant extends BdPayload {
 
 /// A structure that holds one frame per case, event or sequence step and shows one at a time.
 class BdFrames extends BdPayload {
+  BdFrames._(DocTables tables, int row)
+    : dIdx = tables.bdFrames.present[row] & BdFramesField.dIdx.bit != 0 ? tables.bdFrames.dIdx[row] : null;
+
   /// The `dIdx` attribute.
   int? dIdx;
 
@@ -156,6 +212,26 @@ class BdFrames extends BdPayload {
 
 /// A case structure: its frames and the selector that picks one.
 final class BdCaseFrames extends BdFrames {
+  BdCaseFrames._(DocTables tables, int row) : super._(tables, row) {
+    final frames = tables.bdFrames, ranges = tables.selectorRange, strings = tables.selectorString;
+    if (frames.present[row] & BdFramesField.defaultFrame.bit != 0) defaultFrameIndex = frames.defaultFrame[row];
+    final firstRange = frames.selectorRangesFirst[row], firstString = frames.selectorStringsFirst[row];
+    selectorRanges = [
+      for (var at = firstRange; at < firstRange + frames.selectorRangesCount[row]; at++)
+        ViSelectorRange(
+          low: ranges.low[at],
+          high: ranges.high[at],
+          lowBound: ViSelectorBound.ofCode(ranges.lowBound[at]),
+          highBound: ViSelectorBound.ofCode(ranges.highBound[at]),
+          frame: ranges.frame[at],
+        ),
+    ];
+    selectorStrings = [
+      for (var at = firstString; at < firstString + frames.selectorStringsCount[row]; at++)
+        String.fromCharCodes(tables.strings, strings.textAt[at], strings.textAt[at] + strings.textLen[at]),
+    ];
+  }
+
   List<ViSelectorRange> selectorRanges = const [];
 
   List<String> selectorStrings = const [];
@@ -166,6 +242,15 @@ final class BdCaseFrames extends BdFrames {
 
 /// A signal: the packed wire route and type word of the wire it draws.
 final class BdSignal extends BdPayload {
+  BdSignal._(DocTables tables, int row, int objectRow) {
+    final signal = tables.bdSignal;
+    final present = signal.present[row];
+    if (present & BdSignalField.wireTable.bit != 0) {
+      wireTableRaw = heapBodyBytes(tables, objectRow, signal.wireTableAt[row], signal.wireTableLen[row]);
+    }
+    if (present & BdSignalField.lastSignalKind.bit != 0) lastSignalKind = signal.lastSignalKind[row];
+  }
+
   /// The `compressedWireTable` attribute, decoded by [decodeWireRoute] and
   /// [decodeWireBranchRoute].
   Uint8List? wireTableRaw;
@@ -176,6 +261,9 @@ final class BdSignal extends BdPayload {
 
 /// A primitive node: which operation it performs.
 final class BdPrimitive extends BdPayload {
+  BdPrimitive._(DocTables tables, int row)
+    : primResId = tables.bdPrimitive.present[row] != 0 ? tables.bdPrimitive.primResId[row] : null;
+
   /// The `primResID` attribute; [PrimOp] names the ids.
   int? primResId;
 
@@ -187,6 +275,25 @@ final class BdPrimitive extends BdPayload {
 
 /// A Call Library Function node: the library and symbol it calls.
 final class BdForeignCall extends BdPayload {
+  BdForeignCall._(DocTables tables, int row) {
+    final call = tables.bdForeignCall;
+    final present = call.present[row];
+    if (present & BdForeignCallField.libraryPath.bit != 0) {
+      libraryPath = String.fromCharCodes(
+        tables.strings,
+        call.libraryPathAt[row],
+        call.libraryPathAt[row] + call.libraryPathLen[row],
+      );
+    }
+    if (present & BdForeignCallField.entryPoint.bit != 0) {
+      entryPoint = String.fromCharCodes(
+        tables.strings,
+        call.entryPointAt[row],
+        call.entryPointAt[row] + call.entryPointLen[row],
+      );
+    }
+  }
+
   /// The library path record.
   String? libraryPath;
 
@@ -204,9 +311,17 @@ final class BdPanelTerminal extends BdPayload {
 
 /// One object of a block-diagram heap.
 class BdObject extends HeapObject {
+  BdObject.row(super.tables, super.row)
+    : objectClass = BdObjectClass.fromCode(tables.object.classCode[row]),
+      category = BdObjectClass.fromCode(tables.object.classCode[row]).category,
+      super.row();
+
+  /// An object of its own, outside any heap.
   BdObject({required super.oid, required super.kind, required super.offset})
     : objectClass = BdObjectClass.fromCode(kind),
-      category = BdObjectClass.fromCode(kind).category;
+      category = BdObjectClass.fromCode(kind).category {
+    tables.object.payload[row] = BdPayload.allocate(tables, objectClass);
+  }
 
   final BdObjectClass objectClass;
 
@@ -214,8 +329,8 @@ class BdObject extends HeapObject {
   /// terminal cluster or an unknown class that looks like a node to a node.
   BdObjectKind category;
 
-  /// The class's payload, see [BdPayload.forClass].
-  late final BdPayload? payload = BdPayload.forClass(objectClass);
+  /// The class's payload, see [BdPayload.of].
+  late final BdPayload? payload = BdPayload.of(this);
 
   T? _as<T extends BdPayload>() {
     final payload = this.payload;
@@ -236,15 +351,28 @@ class BdObject extends HeapObject {
 
   BdPanelTerminal? get panelTerminal => _as();
 
+  bool get hasTermBounds => tables.object.present[row] & ObjectField.termBounds.bit != 0;
+
   /// The `termBounds` attribute: a terminal's box relative to the nearest bounded ancestor's
   /// origin.
-  HeapRect? termBounds;
+  HeapRect? get termBounds {
+    final o = tables.object;
+    return hasTermBounds
+        ? HeapRect(
+            top: o.termBoundsTop[row],
+            left: o.termBoundsLeft[row],
+            bottom: o.termBoundsBottom[row],
+            right: o.termBoundsRight[row],
+          )
+        : null;
+  }
 
   /// The `termBMPs` attribute: which glyph the terminal draws.
-  int? termBmp;
+  int? get termBmp => tables.object.present[row] & ObjectField.termBmp.bit != 0 ? tables.object.termBmp[row] : null;
 
   /// The `structColor` attribute as `0xRRGGBB`; null when absent or transparent.
-  int? structRgb;
+  int? get structRgb => chromeRgb;
+  set structRgb(int? rgb) => chromeRgb = rgb;
 
   @override
   bool get isTextLabel => objectClass == BdObjectClass.textLabel;

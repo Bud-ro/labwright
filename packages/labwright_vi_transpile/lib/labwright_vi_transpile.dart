@@ -1,6 +1,6 @@
 export 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
     show
-        DecodedSection,
+        ViSection,
         HeapRefKind,
         TypeCode,
         ViDataType,

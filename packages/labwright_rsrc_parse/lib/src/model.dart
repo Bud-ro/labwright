@@ -12,7 +12,7 @@ class ViModel {
     required this.title,
     required this.components,
     this.sections = const <ViSectionBuffer>[],
-    Uint8List? file,
+    this.doc,
     this.blockDiagrams = const <BdDiagram>[],
     this.frontPanels = const <FpPanel>[],
     this.subViNames = const <String>[],
@@ -20,7 +20,7 @@ class ViModel {
     this.connectorPaneType,
     this.paneTerminals = const <FpObject?>[],
     this.fontTable,
-  }) : _fileBytes = file {
+  }) {
     for (final section in sections) {
       section.onEdit = _record;
     }
@@ -37,13 +37,9 @@ class ViModel {
   /// The file's own sections, in file order, each holding its inflated payload.
   final List<ViSectionBuffer> sections;
 
-  final Uint8List? _fileBytes;
-
-  ViVi? _file;
-
-  /// The container the sections were loaded from, parsed when first needed; null for a model
-  /// built without a file.
-  ViVi? get file => _fileBytes == null ? null : _file ??= ViVi.parse(_fileBytes);
+  /// The document the model was built from, whose file [serialize] writes into; null for a
+  /// model built without one.
+  final ViDoc? doc;
 
   /// The section of [tag] at [index] among the block's sections, or null when the file has
   /// none.
@@ -116,13 +112,24 @@ class ViModel {
   /// The file with every edited section written back: a section that was stored compressed
   /// is deflated again, the rest are copied as loaded.
   Uint8List serialize() {
-    final file = this.file;
-    if (file == null) throw StateError('the model was built without a file to write into');
-    return file.withSectionPayloads({
+    final doc = this.doc;
+    if (doc == null || !doc.hasContainer) throw StateError('the model was built without a file to write into');
+    final edited = [
       for (final section in sections)
-        if (section.edited && section.secRel != null)
-          section.secRel!: section.compressed ? deflateHeapPayload(section.bytes) : section.bytes,
-    }).serialize();
+        if (section.edited && section.secRel != null) section,
+    ];
+    if (edited.isEmpty) return doc.emit();
+    final stored = {
+      for (final segment in doc.dataSegments)
+        if (segment is ViSectionData) segment.secRel,
+    };
+    return doc.emit(
+      payloadBySecRel: {
+        for (final section in edited)
+          if (stored.contains(section.secRel))
+            section.secRel!: section.compressed ? deflateHeapPayload(section.bytes) : section.bytes,
+      },
+    );
   }
 
   /// One diagram per `BDHb` section.
@@ -331,32 +338,30 @@ void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
 /// Decodes every section of a VI and builds its [ViModel], which [ViModel.serialize] writes
 /// back into [viBytes]'s container.
 ViModel buildViModel(Uint8List viBytes) {
-  final sections = readViSections(viBytes);
-  return buildViModelFromDecoded(
-    [for (final section in sections) inflateSection(section)],
-    subViNames: subViNamesOf(sections, viBytes),
-    file: viBytes,
-  );
+  final doc = ViDoc.parse(viBytes);
+  return viModelOf(doc, subViNames: subViNamesOf(doc.sections, viBytes));
 }
 
-/// The model over [decoded]; with [file], the bytes they were read from, the model also holds
-/// the container that [ViModel.serialize] writes into.
-ViModel buildViModelFromDecoded(
-  Iterable<DecodedSection> decoded, {
-  List<String> subViNames = const <String>[],
-  Uint8List? file,
-}) {
-  final list = decoded is List<DecodedSection> ? decoded : decoded.toList();
-  final sections = list.map((d) => d.section).toList();
+/// The model over [decoded], see [ViDoc.ofSections].
+ViModel buildViModelFromDecoded(Iterable<ViSection> decoded, {List<String> subViNames = const <String>[]}) =>
+    viModelOf(ViDoc.ofSections(decoded), subViNames: subViNames);
+
+/// The model over [doc], whose heap tables the model's objects read and write from here on.
+ViModel viModelOf(ViDoc doc, {List<String> subViNames = const <String>[]}) {
+  if (doc.modelled) throw StateError('the document already has a model');
+  doc.modelled = true;
+  final tables = doc.tables, sections = doc.sections;
   final ver = versionFromSections(sections);
-  Iterable<DecodedSection> heapsOf(BlockTag heap) => list.where((s) => s.tag == heap.tag && s.bytes.length >= 6);
-  final blockDiagrams = [
-    for (final s in heapsOf(BlockTag.bdhb)) buildBlockDiagram(s.bytes, version: ver.version, sectionIndex: s.index),
-  ];
-  final frontPanels = [
-    for (final s in heapsOf(BlockTag.fphb)) buildFrontPanel(s.bytes, version: ver.version, sectionIndex: s.index),
-  ];
-  final ftab = list.where((s) => s.tag == 'FTAB').map((s) => s.bytes).firstOrNull;
+  final blockDiagrams = <BdDiagram>[], frontPanels = <FpPanel>[];
+  for (var heap = 0; heap < tables.heap.length; heap++) {
+    switch (HeapKind.of(tables.heap.kind[heap])) {
+      case HeapKind.blockDiagram:
+        blockDiagrams.add(blockDiagramOfHeap(tables, heap, version: ver.version));
+      case HeapKind.frontPanel:
+        frontPanels.add(frontPanelOfHeap(tables, heap, version: ver.version));
+    }
+  }
+  final ftab = sections.where((s) => s.tag == 'FTAB').map((s) => s.bytes).firstOrNull;
   final fontTable = ftab == null ? null : ViFontTable(ftab);
   if (fontTable != null) {
     for (final heap in <HeapObjectTree>[...blockDiagrams, ...frontPanels]) {
@@ -365,21 +370,21 @@ ViModel buildViModelFromDecoded(
   }
   return ViModel(
     sections: [
-      for (final section in list)
+      for (final section in sections)
         ViSectionBuffer(
           section.tag,
           section.index,
           section.bytes,
-          compressed: section.wasCompressed,
-          secRel: section.section.dataOffset,
+          compressed: section.compressed,
+          secRel: section.secRel,
         ),
     ],
-    file: file,
+    doc: doc,
     subViNames: subViNames,
     fontTable: fontTable,
     version: ver.version,
     title: ver.title,
-    components: componentsFromDecoded(list),
+    components: componentsFromDecoded(sections),
     blockDiagrams: blockDiagrams,
     frontPanels: frontPanels,
   )..reloadTypes();
@@ -392,7 +397,7 @@ H? largestHeap<H extends HeapObjectTree>(List<H> heaps) {
   for (final heap in heaps) {
     var count = 0;
     for (final object in heap.objects) {
-      if (object.absBounds != null) count++;
+      if (object.hasAbsBounds) count++;
     }
     if (count > bestCount) {
       best = heap;

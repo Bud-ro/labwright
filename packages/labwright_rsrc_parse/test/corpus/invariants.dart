@@ -29,7 +29,7 @@ List<Object?> _summarize(CorpusVi vi) {
 
   if (secs != null) {
     final lvsr = secs.where((section) => section.tag == 'LVSR').firstOrNull;
-    if (lvsr != null && ViSaveRecord(lvsr.bytes).versionWord.releaseStage == null) bad('stageUnnamed');
+    if (lvsr != null && ViSaveRecord(lvsr.stored).versionWord.releaseStage == null) bad('stageUnnamed');
   }
 
   final m = vi.model;
@@ -64,7 +64,7 @@ List<Object?> _summarize(CorpusVi vi) {
     }
   }
 
-  for (final s in dsecs ?? const <DecodedSection>[]) {
+  for (final s in dsecs ?? const <ViSection>[]) {
     if (!(BlockTag.of(s.tag)?.isRecordHeap ?? false)) continue;
     headTags.add(s.tag);
     if (!_structuralHeap(s.bytes)) bad('catHeapNotStructural');

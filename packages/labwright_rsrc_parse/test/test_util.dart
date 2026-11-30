@@ -22,10 +22,10 @@ Matcher viewOf(Uint8List bytes) => predicate<Uint8List>(
 
 List<int> pascal(String s) => [s.length, ...s.codeUnits];
 
-ViSection sec(String tag, List<int> bytes) => ViSection(tag: tag, index: 0, dataOffset: 0, bytes: u8(bytes));
+ViSection sec(String tag, List<int> bytes) => ViSection.loose(tag, u8(bytes));
 
-DecodedSection dsec(List<int> bytes, {String tag = 'BDEx', bool comp = false}) =>
-    DecodedSection(section: sec(tag, bytes), bytes: u8(bytes), wasCompressed: comp);
+ViSection dsec(List<int> bytes, {String tag = 'BDEx', bool comp = false}) =>
+    ViSection.loose(tag, u8(bytes), compressed: comp);
 
 Uint8List heapBody(List<int> records) => u8([0, 0, 0, records.length, ...records]);
 

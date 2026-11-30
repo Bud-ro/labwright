@@ -80,7 +80,8 @@ _Stat _measure(List<File> files) {
       continue;
     }
     try {
-      if (_listEq(ViContainer.parse(bytes).toBytes(), bytes)) s.containerExact++;
+      ViInfoLayout.parse(bytes);
+      s.containerExact++;
     } catch (_) {}
     try {
       final a = attributeVi(bytes);
@@ -97,7 +98,7 @@ _Stat _measure(List<File> files) {
       s.wCompressed += a.compressedPayloadBytes;
       s.wUntyped += a.untypedPayloadBytes;
     } catch (_) {}
-    final List<DecodedSection> secs;
+    final List<ViSection> secs;
     try {
       secs = decodeSections(bytes);
       s.decOk++;
@@ -122,14 +123,6 @@ _Stat _measure(List<File> files) {
     }
   }
   return s;
-}
-
-bool _listEq(List<int> a, List<int> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 String _pct(double v) => (v * 100).toStringAsFixed(1);

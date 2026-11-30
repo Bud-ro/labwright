@@ -3,6 +3,7 @@
 /// per-class payloads ([FpPayload]).
 library;
 
+import '../generated/doc_tables.dart';
 import '../heap/heap_object.dart';
 import '../heap/obj_flags.dart';
 import '../heap/object_class.dart';
@@ -31,22 +32,40 @@ enum FpObjectKind {
   unknown,
 }
 
-/// What an object's class adds to the shared fields; [FpPayload.forClass] picks the payload a
-/// class carries.
+/// What an object's class adds to the shared fields, read from the row of the table the class
+/// selects.
 sealed class FpPayload {
-  FpPayload();
+  /// Whether objects of [classCode] carry an [FpNumericRange].
+  static bool hasNumericRange(int classCode) =>
+      classCode == FpObjectClass.numeric.code || classCode == FpObjectClass.enumRing.code;
 
-  /// The payload objects of [objectClass] carry, or null for a class with none.
-  static FpPayload? forClass(FpObjectClass objectClass) => switch (objectClass) {
-    FpObjectClass.dco => FpDataObject(),
-    FpObjectClass.numeric || FpObjectClass.enumRing => FpNumericRange(),
-    FpObjectClass.graph => FpGraph(),
-    _ => null,
+  /// Appends the row objects of [objectClass] carry to its table in [tables] and returns its
+  /// index; -1 for a class without one.
+  static int allocate(DocTables tables, FpObjectClass objectClass) => switch (objectClass) {
+    FpObjectClass.numeric || FpObjectClass.enumRing => tables.fpNumericRange.add(),
+    FpObjectClass.graph => tables.fpGraph.add(),
+    _ => -1,
   };
+
+  /// The payload [object] carries, or null for a class with none.
+  static FpPayload? of(FpObject object) {
+    final tables = object.tables, row = tables.object.payload[object.row];
+    return switch (object.objectClass) {
+      FpObjectClass.dco => FpDataObject._(object),
+      FpObjectClass.numeric || FpObjectClass.enumRing => FpNumericRange._(tables, row),
+      FpObjectClass.graph => FpGraph._(tables, row),
+      _ => null,
+    };
+  }
 }
 
 /// A control's data object: where it sits on the connector pane.
 final class FpDataObject extends FpPayload {
+  FpDataObject._(FpObject object)
+    : conNum = object.tables.object.present[object.row] & ObjectField.conNum.bit != 0
+          ? object.tables.object.conNum[object.row]
+          : null;
+
   /// The `conNum` attribute: the control's connector-pane terminal, [kViNotOnPane] off the
   /// pane; a control saved without it sits on terminal 0.
   int? conNum;
@@ -54,6 +73,12 @@ final class FpDataObject extends FpPayload {
 
 /// A numeric control's range.
 final class FpNumericRange extends FpPayload {
+  FpNumericRange._(DocTables tables, int row) {
+    final range = tables.fpNumericRange;
+    if (range.present[row] & FpNumericRangeField.min.bit != 0) min = range.min[row];
+    if (range.present[row] & FpNumericRangeField.max.bit != 0) max = range.max[row];
+  }
+
   /// The `stdNumMin` attribute.
   double? min;
 
@@ -63,6 +88,16 @@ final class FpNumericRange extends FpPayload {
 
 /// A graph or chart: its plots.
 final class FpGraph extends FpPayload {
+  FpGraph._(DocTables tables, int row) {
+    final graph = tables.fpGraph, names = tables.plotName, colors = tables.plotColor;
+    final firstName = graph.plotNamesFirst[row], firstColor = graph.plotColorsFirst[row];
+    plotNames = [
+      for (var at = firstName; at < firstName + graph.plotNamesCount[row]; at++)
+        String.fromCharCodes(tables.strings, names.textAt[at], names.textAt[at] + names.textLen[at]),
+    ];
+    plotColors = [for (var at = firstColor; at < firstColor + graph.plotColorsCount[row]; at++) colors.rgb[at]];
+  }
+
   /// One name per plot-name record.
   List<String> plotNames = const [];
 
@@ -77,16 +112,23 @@ const int kViNotOnPane = 0xff;
 
 /// One object of a front-panel heap.
 class FpObject extends HeapObject {
+  FpObject.row(super.tables, super.row)
+    : objectClass = FpObjectClass.fromCode(tables.object.classCode[row]),
+      super.row();
+
+  /// An object of its own, outside any heap.
   FpObject({required super.oid, required super.kind, required super.offset})
-    : objectClass = FpObjectClass.fromCode(kind);
+    : objectClass = FpObjectClass.fromCode(kind) {
+    tables.object.payload[row] = FpPayload.allocate(tables, objectClass);
+  }
 
   final FpObjectClass objectClass;
 
   /// The class's role; any object with a size record is a terminal cluster.
   FpObjectKind get category => termCount >= 1 ? FpObjectKind.terminalCluster : objectClass.category;
 
-  /// The class's payload, see [FpPayload.forClass].
-  late final FpPayload? payload = FpPayload.forClass(objectClass);
+  /// The class's payload, see [FpPayload.of].
+  late final FpPayload? payload = FpPayload.of(this);
 
   T? _as<T extends FpPayload>() {
     final payload = this.payload;
@@ -104,7 +146,7 @@ class FpObject extends HeapObject {
   bool? get isIndicator => dataObject == null || typeDescIdx == null ? null : hasFlag(ViObjFlag.indicator);
 
   /// The `borderColor` attribute as `0xRRGGBB`; null when absent or transparent.
-  int? borderRgb;
+  int? get borderRgb => chromeRgb;
 
   @override
   bool get isTextLabel => objectClass == FpObjectClass.textLabel;

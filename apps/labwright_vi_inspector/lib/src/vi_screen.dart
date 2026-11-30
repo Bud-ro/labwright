@@ -73,7 +73,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
   ViVersionInfo? _version;
   List<BlockComponent> _components = const [];
   ViModel? _model;
-  List<DecodedSection> _sections = const [];
+  List<ViSection> _sections = const [];
   List<String> _libraryNames = const [];
   List<ViEmbeddedVi> _embeddedVis = const [];
   WriterAttribution? _attribution;
@@ -133,7 +133,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     ViVersionInfo? version;
     var components = const <BlockComponent>[];
     ViModel? model;
-    var sections = const <DecodedSection>[];
+    var sections = const <ViSection>[];
     var libraryNames = const <String>[];
     var embeddedVis = const <ViEmbeddedVi>[];
     WriterAttribution? attribution;
@@ -580,7 +580,7 @@ class _SummaryView extends StatefulWidget {
   final String source;
   final ViVersionInfo? version;
   final List<BlockComponent> components;
-  final List<DecodedSection> sections;
+  final List<ViSection> sections;
 
   final ViModel? model;
 
@@ -925,9 +925,9 @@ class _HexDialog extends StatefulWidget {
     this.allSections = const [],
   });
   final String tag;
-  final List<DecodedSection> sections;
+  final List<ViSection> sections;
 
-  final List<DecodedSection> allSections;
+  final List<ViSection> allSections;
 
   @override
   State<_HexDialog> createState() => _HexDialogState();

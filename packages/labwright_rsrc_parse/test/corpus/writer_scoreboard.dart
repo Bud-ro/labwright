@@ -58,8 +58,8 @@ Map<String, int> _violations(CorpusVi vi) {
 
   final seenHeap = <int>{};
   for (final s in secs) {
-    if (!isCompressedHeapPayload(s.bytes) || !seenHeap.add(s.dataOffset)) continue;
-    final inflated = inflateHeapPayload(s.bytes);
+    if (!isCompressedHeapPayload(s.stored) || !seenHeap.add(s.secRel)) continue;
+    final inflated = inflateHeapPayload(s.stored);
     if (inflated == null) continue;
     final split = attributeHeapBody(inflated, s.tag);
     if (split.modelBytes + split.copiedBytes != inflated.length || split.modelBugs != 0) bad('heapExact');
@@ -70,8 +70,8 @@ Map<String, int> _violations(CorpusVi vi) {
   final contexts = dataSpaceContexts(secs);
   final seenDfds = <int>{};
   for (final s in secs) {
-    if (s.tag != 'DFDS' || !seenDfds.add(s.dataOffset)) continue;
-    final body = inflateHeapPayload(s.bytes) ?? s.bytes;
+    if (s.tag != 'DFDS' || !seenDfds.add(s.secRel)) continue;
+    final body = inflateHeapPayload(s.stored) ?? s.stored;
     final ctx = contexts[s.index];
     if (ctx == null) {
       bad('dfdsContext');
@@ -87,15 +87,15 @@ Map<String, int> _violations(CorpusVi vi) {
 
   final seenBlock = <int>{};
   for (final s in secs) {
-    if (!seenBlock.add(s.dataOffset)) continue;
+    if (!seenBlock.add(s.secRel)) continue;
     final tag = BlockTag.of(s.tag);
-    final inflated = inflateHeapPayload(s.bytes);
+    final inflated = inflateHeapPayload(s.stored);
     if (inflated != null && !(tag?.isEnveloped ?? false)) bad('enveloped');
     if (inflated == null && tag != null && tag.isEnveloped && !_alsoPlain.contains(tag)) bad('plain');
     if (tag == null || !tag.hasWriter) continue;
     Uint8List? modeled;
     try {
-      modeled = serializeBlockPayload(s.tag, inflated ?? s.bytes);
+      modeled = serializeBlockPayload(s.tag, inflated ?? s.stored);
     } on AssertionError {
       modeled = null;
     }
@@ -104,11 +104,11 @@ Map<String, int> _violations(CorpusVi vi) {
 
   final seenImage = <int>{};
   for (final s in secs) {
-    if ((s.tag != 'DSIM' && s.tag != 'MNGI') || !seenImage.add(s.dataOffset)) continue;
+    if ((s.tag != 'DSIM' && s.tag != 'MNGI') || !seenImage.add(s.secRel)) continue;
     final ViPngStream png;
     if (s.tag == 'MNGI') {
-      png = ViPngStream(s.bytes);
-    } else if (ViDataSpaceImage(s.bytes) case ViDataSpacePng(png: final stream)) {
+      png = ViPngStream(s.stored);
+    } else if (ViDataSpaceImage(s.stored) case ViDataSpacePng(png: final stream)) {
       png = stream;
     } else {
       continue;
@@ -121,9 +121,9 @@ Map<String, int> _violations(CorpusVi vi) {
 
   final seenMeta = <int>{};
   for (final s in secs) {
-    if ((s.tag != 'PICT' && s.tag != 'WEMF') || !seenMeta.add(s.dataOffset)) continue;
-    final meta = metafileFrame(s.tag, s.bytes)!;
-    if (meta.modelBytes + meta.copiedBytes != s.bytes.length) bad('metafileExact');
+    if ((s.tag != 'PICT' && s.tag != 'WEMF') || !seenMeta.add(s.secRel)) continue;
+    final meta = metafileFrame(s.tag, s.stored)!;
+    if (meta.modelBytes + meta.copiedBytes != s.stored.length) bad('metafileExact');
   }
   return c;
 }
@@ -155,25 +155,23 @@ void writerScoreboardTests() {
     var checked = 0;
     for (final f in all.take(15)) {
       final bytes = readCorpusVi(f);
-      final vi = ViVi.parse(bytes);
-      var changed = false;
-      final segs = <ViDataSegment>[];
+      final vi = ViDoc.parse(bytes);
+      final redeflated = <int, Uint8List>{};
       for (final seg in vi.dataSegments) {
-        if (seg is ViSectionData && isCompressedHeapPayload(seg.payload)) {
-          final inflated = inflateHeapPayload(seg.payload);
-          if (inflated != null) {
-            changed = true;
-            segs.add(ViSectionData(secRel: seg.secRel, payload: deflateHeapPayload(inflated)));
-            continue;
-          }
+        if (seg is ViSectionData && isCompressedHeapPayload(seg.bytes)) {
+          final inflated = inflateHeapPayload(seg.bytes);
+          if (inflated != null) redeflated[seg.secRel] = deflateHeapPayload(inflated);
         }
-        segs.add(seg);
       }
-      if (!changed) continue;
+      if (redeflated.isEmpty) continue;
       checked++;
-      expect(viContentExact(bytes, vi.serialize()), isTrue, reason: 'identity serialize not content-exact: ${f.path}');
-      final reBytes = ViVi(header: vi.header, dataSegments: segs, infoArea: vi.infoArea).serialize();
-      expect(() => ViVi.parse(reBytes), returnsNormally, reason: 're-deflated container did not re-parse: ${f.path}');
+      expect(viContentExact(bytes, vi.emit()), isTrue, reason: 'identity serialize not content-exact: ${f.path}');
+      final reBytes = vi.emit(payloadBySecRel: redeflated, realign: false);
+      expect(
+        () => ViDoc.parse(reBytes).emit(),
+        returnsNormally,
+        reason: 're-deflated container did not re-parse: ${f.path}',
+      );
       expect(viContentExact(bytes, reBytes), isTrue, reason: 're-deflated container not content-exact: ${f.path}');
     }
     expect(checked, greaterThan(0));

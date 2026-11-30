@@ -26,9 +26,9 @@ void main() {
     ]);
     final secs = readViSections(rsrc);
     expect(secs.map((s) => '${s.tag}#${s.index}'), ['vers#0', 'vers#1', 'BDHb#0']);
-    expect(secs[0].bytes, [1, 2, 3, 4]);
-    expect(secs[1].bytes, [9, 9]);
-    expect(secs[2].bytes, [0xde, 0xad, 0xbe, 0xef, 0x10]);
+    expect(secs[0].stored, [1, 2, 3, 4]);
+    expect(secs[1].stored, [9, 9]);
+    expect(secs[2].stored, [0xde, 0xad, 0xbe, 0xef, 0x10]);
     expect(readViSections(buildRsrc(const [])), isEmpty);
   });
 
@@ -63,10 +63,10 @@ void main() {
     expect(readViSections(rsrc).map((s) => s.tag), ['vers', 'FTAB'], reason: 'primary reader sees only own data');
     final emb = readEmbeddedSections(rsrc);
     expect(emb.map((s) => '${s.tag}#${s.index}'), ['LIBN#0', 'VINS#0']);
-    expect(String.fromCharCodes(emb[0].bytes), 'My.lvlib');
-    expect(emb[1].bytes.sublist(0, 4), [0x52, 0x53, 0x52, 0x43]);
-    expect(String.fromCharCodes(emb[1].bytes.sublist(8, 12)), 'LVIN');
-    expect(ViContainer.parse(emb[1].bytes).parsedHeader.fileType, 'LVIN');
+    expect(String.fromCharCodes(emb[0].stored), 'My.lvlib');
+    expect(emb[1].stored.sublist(0, 4), [0x52, 0x53, 0x52, 0x43]);
+    expect(String.fromCharCodes(emb[1].stored.sublist(8, 12)), 'LVIN');
+    expect(ViDoc.parse(emb[1].stored).fileType, 'LVIN');
   });
 
   test('readViSections returns bytes as-stored — inflation happens later in videcode', () {
@@ -76,26 +76,26 @@ void main() {
         (tag: 'BDEx', sections: [payload]),
       ]),
     );
-    expect(secs.single.bytes, payload, reason: 'a zlib-looking payload is returned untouched');
+    expect(secs.single.stored, payload, reason: 'a zlib-looking payload is returned untouched');
   });
 
   group('inflateSection', () {
     test('inflates a [size][zlib] heap section back to the original bytes', () {
       final payload = List<int>.generate(2000, (i) => (i * 7) % 251);
       final dec = inflateSection(sec('BDEx', compressedSection(payload)));
-      expect((dec.wasCompressed, dec.tag), (true, 'BDEx'));
+      expect((dec.compressed, dec.tag), (true, 'BDEx'));
       expect(dec.bytes, payload);
     });
 
     test('uncompressed passes through; corrupt zlib and size-mismatch fall back to raw, never throw', () {
       final raw = u8([1, 2, 3, 4, 5]);
       final dec = inflateSection(sec('CONP', raw));
-      expect(dec.wasCompressed, isFalse);
+      expect(dec.compressed, isFalse);
       expect(dec.bytes, raw);
 
       final corrupt = u8([0, 0, 0, 99, 0x78, 0x9c, 1, 2, 3]);
-      final c = inflateSection(sec('X', corrupt));
-      expect(c.wasCompressed, isFalse);
+      final c = inflateSection(sec('XXXX', corrupt));
+      expect(c.compressed, isFalse);
       expect(c.bytes, corrupt);
 
       final wrongSize = u8([
@@ -105,13 +105,13 @@ void main() {
         0xe7,
         ...const ZLibEncoder().encode([1, 2, 3]),
       ]);
-      expect(inflateSection(sec('Y', wrongSize)).wasCompressed, isFalse, reason: 'declared 999 != inflated 3');
+      expect(inflateSection(sec('YYYY', wrongSize)).compressed, isFalse, reason: 'declared 999 != inflated 3');
     });
   });
 
   test('readViSections and decodeSections are total over arbitrary and RSRC-magic-prefixed bytes', () {
     expectTotal(17, 5000, 256, (b) => expect(readViSections(b), isA<List<ViSection>>()));
-    expectTotal(3, 3000, 300, (b) => expect(decodeSections(b), isA<List<DecodedSection>>()));
+    expectTotal(3, 3000, 300, (b) => expect(decodeSections(b), isA<List<ViSection>>()));
     final rng = Random(4);
     for (var i = 0; i < 5000; i++) {
       final b = Uint8List(32 + rng.nextInt(512));

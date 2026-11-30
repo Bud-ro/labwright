@@ -37,7 +37,7 @@ class ViDiagramView extends StatefulWidget {
   /// The icons of the diagram's sub-VIs by file name, as [resolveSubViIcons] reads them.
   final Map<String, ViLegacyIcon> subViIcons;
 
-  final List<DecodedSection> sections;
+  final List<ViSection> sections;
 
   @override
   State<ViDiagramView> createState() => _ViDiagramViewState();
@@ -901,7 +901,7 @@ Future<ui.Image> decodeImage(Uint8List bytes) {
 }
 
 Future<Map<int, ui.Image>> xnodeFacadesFromSections(
-  List<DecodedSection> sections,
+  List<ViSection> sections,
   BdDiagram diagram,
 ) async {
   final xnodes = [
@@ -948,7 +948,7 @@ Future<Map<int, ui.Image>> loadXnodeFacades(
   )) {
     return const {};
   }
-  List<DecodedSection> sections;
+  List<ViSection> sections;
   try {
     sections = decodeSections(viBytes);
   } catch (_) {

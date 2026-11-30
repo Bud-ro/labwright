@@ -2,24 +2,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
-import '../labwright_rsrc_parse.dart';
-
-/// A section with its payload inflated when it carried the compressed envelope.
-class DecodedSection {
-  DecodedSection({required this.section, required this.bytes, required this.wasCompressed});
-
-  final ViSection section;
-
-  final Uint8List bytes;
-
-  final bool wasCompressed;
-
-  String get tag => section.tag;
-
-  int get index => section.index;
-
-  int get length => bytes.length;
-}
+import 'doc/vi_doc.dart';
 
 bool _looksCompressed(Uint8List bytes) => bytes.length >= 6 && bytes[4] == 0x78;
 
@@ -36,22 +19,27 @@ Uint8List? inflateHeapPayload(Uint8List payload) {
   final declared = ByteData.sublistView(payload).getUint32(0);
   if (declared > _maxDecompressed) return null;
   try {
-    final out = const ZLibDecoder().decodeBytes(payload.sublist(4), verify: true);
+    final out = const ZLibDecoder().decodeBytes(Uint8List.sublistView(payload, 4), verify: true);
     return out.length == declared ? out : null;
   } catch (_) {
     return null;
   }
 }
 
-DecodedSection inflateSection(ViSection section) {
-  final bytes = section.bytes;
-  final out = inflateHeapPayload(bytes);
+/// [section] with its stored payload inflated when it carries the compressed envelope.
+ViSection inflateSection(ViSection section) {
+  final out = section.compressed ? null : inflateHeapPayload(section.stored);
   return out == null
-      ? DecodedSection(section: section, bytes: bytes, wasCompressed: false)
-      : DecodedSection(section: section, bytes: out, wasCompressed: true);
+      ? section
+      : ViSection.loose(
+          section.tag,
+          out,
+          index: section.index,
+          secRel: section.secRel,
+          stored: section.stored,
+          compressed: true,
+        );
 }
 
 /// The file's own sections, each inflated when compressed.
-List<DecodedSection> decodeSections(Uint8List viBytes) => [
-  for (final section in readViSections(viBytes)) inflateSection(section),
-];
+List<ViSection> decodeSections(Uint8List viBytes) => ViDoc.parse(viBytes).sections;

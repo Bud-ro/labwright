@@ -31,11 +31,11 @@ Map<String, int> _census(CorpusVi vi) {
           section.tag,
           section.index,
           section.bytes,
-          compressed: section.wasCompressed,
-          secRel: section.section.dataOffset,
+          compressed: section.compressed,
+          secRel: section.secRel,
         ),
     ],
-    file: vi.bytes,
+    doc: vi.model!.doc,
   );
   if (model.section(BlockTag.muid.tag) case final muid?) {
     final before = ViMaxUid(muid.bytes).maxUid;
@@ -51,7 +51,7 @@ Map<String, int> _census(CorpusVi vi) {
   for (final section in model.sections) {
     section.replace(section.bytes);
   }
-  final List<DecodedSection> again;
+  final List<ViSection> again;
   try {
     again = decodeSections(model.serialize());
   } catch (_) {
@@ -65,7 +65,7 @@ Map<String, int> _census(CorpusVi vi) {
   for (var i = 0; i < again.length; i++) {
     final before = model.sections[i], after = again[i];
     if (after.tag != before.tag || after.index != before.index) bad('tag');
-    if (after.wasCompressed != before.compressed) bad('envelope');
+    if (after.compressed != before.compressed) bad('envelope');
     if (!_same(after.bytes, before.bytes)) bad('payload');
   }
 
@@ -73,9 +73,9 @@ Map<String, int> _census(CorpusVi vi) {
   final length = first.length;
   first.splice(length, length, const [0, 0, 0]);
   final grown = readViSections(model.serialize());
-  if (grown.length != model.sections.length || grown.first.bytes.length != length + 3) bad('grown');
+  if (grown.length != model.sections.length || grown.first.stored.length != length + 3) bad('grown');
   for (final section in grown) {
-    if (section.dataOffset & 3 != 0) bad('aligned');
+    if (section.secRel & 3 != 0) bad('aligned');
   }
   return c;
 }

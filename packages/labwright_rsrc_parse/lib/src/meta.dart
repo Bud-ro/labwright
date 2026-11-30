@@ -21,10 +21,11 @@ ViVersionInfo versionFromSections(Iterable<ViSection> sections) {
   String? version, title;
   for (final section in sections) {
     if (section.tag != 'vers') continue;
-    for (final str in _pascalStrings(section.bytes)) {
+    final bytes = section.stored;
+    for (final str in _pascalStrings(bytes)) {
       if (version == null && _versionPattern.hasMatch(str)) version = str;
     }
-    title ??= _vidsTitle(section.bytes);
+    title ??= _vidsTitle(bytes);
   }
   return ViVersionInfo(version: version, title: title);
 }
@@ -54,19 +55,19 @@ class BlockComponent {
 /// The per-tag totals of a VI, largest inflated size first.
 List<BlockComponent> blockComponents(Uint8List viBytes) => componentsFromDecoded(decodeSections(viBytes));
 
-List<BlockComponent> componentsFromDecoded(Iterable<DecodedSection> decoded) {
-  final byTag = <String, List<DecodedSection>>{};
+List<BlockComponent> componentsFromDecoded(Iterable<ViSection> decoded) {
+  final byTag = <String, List<ViSection>>{};
   for (final decodedSection in decoded) {
-    (byTag[decodedSection.tag] ??= <DecodedSection>[]).add(decodedSection);
+    (byTag[decodedSection.tag] ??= <ViSection>[]).add(decodedSection);
   }
   final out = [
     for (final entry in byTag.entries)
       BlockComponent(
         tag: entry.key,
         sectionCount: entry.value.length,
-        rawBytes: entry.value.fold<int>(0, (a, d) => a + d.section.bytes.length),
-        decompressedBytes: entry.value.fold<int>(0, (a, d) => a + d.bytes.length),
-        compressed: entry.value.any((d) => d.wasCompressed),
+        rawBytes: entry.value.fold<int>(0, (a, d) => a + d.stored.length),
+        decompressedBytes: entry.value.fold<int>(0, (a, d) => a + d.length),
+        compressed: entry.value.any((d) => d.compressed),
       ),
   ];
   out.sort((a, b) => b.decompressedBytes.compareTo(a.decompressedBytes));

@@ -37,7 +37,7 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../decode.dart' show DecodedSection;
+import '../doc/vi_doc.dart' show ViSection;
 import 'MNGI_png_image.dart';
 
 sealed class ViDataSpaceImage extends ByteRecord {
@@ -156,7 +156,7 @@ final class ViDataSpaceHeaderOnly extends ViDataSpaceImage {
 }
 
 /// The first 24-bit raster among the `DSIM` sections, the picture a VI stores of itself.
-ViDataSpaceRaster? rgbIconFromSections(Iterable<DecodedSection> sections) {
+ViDataSpaceRaster? rgbIconFromSections(Iterable<ViSection> sections) {
   for (final section in sections) {
     if (section.tag != 'DSIM') continue;
     if (ViDataSpaceImage(section.bytes) case ViDataSpaceRaster(depth: 24) && final raster) return raster;

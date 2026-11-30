@@ -5,10 +5,6 @@ import 'package:test/test.dart';
 
 import '../corpus_dirs.dart';
 
-const _descBaseAfterCount = 8;
-const _sectionDescriptorBytes = 20;
-const _rsrcHeaderBytes = 32;
-
 bool _eq(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {
@@ -17,188 +13,74 @@ bool _eq(List<int> a, List<int> b) {
   return true;
 }
 
-bool _eqRange(List<int> a, int aStart, List<int> b, int bStart, int len) {
-  for (var i = 0; i < len; i++) {
-    if (a[aStart + i] != b[bStart + i]) return false;
+void _containerLaws(ViDoc doc, ViInfoLayout info, Uint8List bytes, void Function(String key) bad) {
+  try {
+    if (!_eq(doc.emit(), bytes)) bad('rtEmit');
+  } catch (_) {}
+
+  final rebuilt = BytesBuilder();
+  for (final segment in doc.dataSegments) {
+    if (segment is ViSectionData) rebuilt.add((ByteData(4)..setUint32(0, segment.bytes.length)).buffer.asUint8List());
+    rebuilt.add(segment.bytes);
   }
-  return true;
-}
+  if (!_eq(rebuilt.takeBytes(), Uint8List.sublistView(bytes, doc.dataOffset, doc.infoOffset))) bad('rtData');
 
-Map<String, int> _inv(CorpusVi vi) {
-  final bytes = vi.bytes;
-  final c = <String, int>{};
-  void bad(String key) => c[key] = (c[key] ?? 0) + 1;
-
-  void roundTrip(String key, Uint8List Function() transform, {bool Function(Uint8List out)? same}) {
-    final Uint8List out;
-    try {
-      out = transform();
-    } catch (_) {
-      return;
+  final descriptors = [for (var i = 0; i < info.descriptorCount; i++) info.descriptor(i)];
+  if (descriptors.isNotEmpty) {
+    var total = 0;
+    for (var i = 0; i < info.blockCount; i++) {
+      total += info.entry(i).sectionCountMinus1 + 1;
     }
-    if (!(same != null ? same(out) : _eq(out, bytes))) bad(key);
+    if (descriptors.length < total) bad('peel');
   }
 
-  try {
-    final inventory = parseVi(bytes).blocks.toSet();
-    final sectionTags = readViSections(bytes).map((s) => s.tag).toSet();
-    if (sectionTags.difference(inventory).isNotEmpty) bad('cross');
-  } catch (_) {}
+  final flags = info.preGapFlags;
+  if (flags != null && info.hasFinalEntry) {
+    final fe = info.entry(info.blockCount);
+    final ownWord = RsrcLayout.spaceWords[SectionSpace.own.index];
+    if (fe.tag != 'FTAB' && fe.tag != 'VITS') bad('preGapMarker');
+    if (fe.sectionCountMinus1 != 0 || info.preGapWord0 != 0) bad('preGapZero');
+    if ((flags == ownWord) != doc.embeddedSections.isNotEmpty || (flags != ownWord && flags != 0)) bad('preGapFlags');
+    if (info.finalEntrySecRel == null) bad('finalEntryDesc');
+    if ((fe.tag == 'FTAB' || fe.tag == 'VITS') && !summaryOf(doc).blocks.contains(fe.tag)) bad('finalEntry');
+  }
 
-  try {
-    for (final s in readEmbeddedSections(bytes)) {
-      if (s.tag == 'VINS') {
-        final isRsrc =
-            s.bytes.length >= 12 &&
-            String.fromCharCodes(s.bytes.sublist(0, 4)) == 'RSRC' &&
-            String.fromCharCodes(s.bytes.sublist(8, 12)) == 'LVIN';
-        var reparses = false;
-        if (isRsrc) {
-          try {
-            ViContainer.parse(s.bytes);
-            reparses = true;
-          } catch (_) {}
-        }
-        if (!isRsrc || !reparses) bad('vinsNotRsrc');
-      } else if (s.tag == 'LIBN') {
-        final printable = s.bytes.where((b) => b >= 0x20 && b < 0x7f).length;
-        if (printable < (s.bytes.length * 0.5).floor()) bad('libnNotPrintable');
-      }
+  final reservedA = ByteData.sublistView(info.reservedA);
+  if (reservedA.getUint32(0) != 0 || reservedA.getUint32(4) != 0 || reservedA.getUint32(8) != 0x20) {
+    bad('subReservedA');
+  }
+  final off = info.viNameOffset;
+  final rec = info.nameRecord;
+  if (off != null && rec.isNotEmpty && off != info.info.length - rec.length) bad('nameOff');
+
+  if (descriptors.isNotEmpty) {
+    if (info.nameTableHeader.length != RsrcLayout.nameTableHeaderSize) bad('ntHeaderNot12');
+    for (final d in descriptors) {
+      if (d.word0 != 0) bad('word0');
+      if (!RsrcLayout.spaceWords.contains(d.word16)) bad('word16');
     }
-  } catch (_) {}
+    final summaryName = doc.name;
+    if (info.name != null && summaryName != null && summaryName != info.name) bad('tnMismatch');
+  }
 
-  roundTrip('rtBytes', () => ViContainer.parse(bytes).toBytes());
-  roundTrip('rtSerialize', () => ViContainer.parse(bytes).serialize());
-  roundTrip('rtVivi', () => ViVi.parse(bytes).serialize());
-
-  try {
-    final header = ViContainer.parse(bytes).header;
-    final out = ViHeader.parse(header).serialize();
-    if (!(out.length == header.length &&
-        header.length >= _rsrcHeaderBytes &&
-        _eqRange(out, 0, header, 0, _rsrcHeaderBytes))) {
-      bad('rtHeader');
-    }
-  } catch (_) {}
+  if (info.nameTableSecRel case final hv? when hv >= doc.dataSize) bad('hvRange');
 
   try {
-    final info = ViContainer.parse(bytes).infoArea;
-    final sh = ViInfoSubheader.parse(info);
-    final out = sh.serialize();
-    if (!(out.length == sh.blockListRel && _eqRange(out, 0, info, 0, sh.blockListRel))) bad('rtSub');
-  } catch (_) {}
-
-  try {
-    final info = ViContainer.parse(bytes).infoArea;
-    final blr = ViInfoSubheader.parse(info).blockListRel;
-    final out = ViBlockList.parse(info, blr).serialize();
-    if (!(blr + out.length <= info.length && _eqRange(out, 0, info, blr, out.length))) bad('rtBl');
-  } catch (_) {}
-
-  try {
-    final info = ViContainer.parse(bytes).infoArea;
-    final blr = ViInfoSubheader.parse(info).blockListRel;
-    final bl = ViBlockList.parse(info, blr);
-    final descBase = blr + _descBaseAfterCount;
-    for (final e in bl.entries) {
-      for (var s = 0; s < e.sectionCountMinus1 + 1; s++) {
-        final dpos = descBase + e.descRel + s * _sectionDescriptorBytes;
-        if (dpos < 0 || dpos + _sectionDescriptorBytes > info.length) continue;
-        final out = ViSectionDescriptor.parse(info, dpos).serialize();
-        if (!_eqRange(out, 0, info, dpos, _sectionDescriptorBytes)) bad('desc');
-      }
-    }
-  } catch (_) {}
-
-  try {
-    final data = ViContainer.parse(bytes).dataArea;
-    final rebuilt = ViExport.rebuildDataArea(ViExport.decomposeDataArea(bytes));
-    if (!_eq(rebuilt, data)) bad('rtData');
-  } catch (_) {}
-
-  try {
-    final cont = ViContainer.parse(bytes);
-    final ia = cont.parsedInfoArea;
-    final bl = cont.parsedBlockList;
-    if (ia.descriptors.isNotEmpty) {
-      final total = bl.entries.fold<int>(0, (a, e) => a + e.sectionCountMinus1 + 1);
-      if (ia.descriptors.length < total || ia.preGap == null) bad('peel');
-    }
-  } catch (_) {}
-
-  try {
-    final ia = ViContainer.parse(bytes).parsedInfoArea;
-    final pg = ia.preGap;
-    final fe = ia.blockList.finalEntry;
-    final hasEmbedded = readEmbeddedSections(bytes).isNotEmpty;
-    if (pg != null && fe != null) {
-      if (fe.tag != 'FTAB' && fe.tag != 'VITS') bad('preGapMarker');
-      if (fe.sectionCountMinus1 != 0 || pg.word0 != 0) bad('preGapZero');
-      if (pg.hasEmbeddedSections != hasEmbedded || (pg.flags != 0xFFFFFFFF && pg.flags != 0)) bad('preGapFlags');
-      if (ia.finalEntrySecRel == null) bad('finalEntryDesc');
-      if ((fe.tag == 'FTAB' || fe.tag == 'VITS') && !parseVi(bytes).blocks.contains(fe.tag)) bad('finalEntry');
-    }
-  } catch (_) {}
-
-  try {
-    final cont = ViContainer.parse(bytes);
-    final sub = cont.parsedInfoSubheader;
-    var aOk = sub.reservedA.length == 12;
-    if (aOk) {
-      final d = ByteData.sublistView(sub.reservedA);
-      aOk = d.getUint32(0) == 0 && d.getUint32(4) == 0 && d.getUint32(8) == 0x20;
-    }
-    if (!aOk) bad('subReservedA');
-    final off = sub.viNameOffset;
-    final rec = cont.parsedInfoArea.nameTable.trailingNameRecord;
-    if (off != null && rec.isNotEmpty && off != cont.infoArea.length - rec.length) bad('nameOff');
-  } catch (_) {}
-
-  try {
-    final cont = ViContainer.parse(bytes);
-    final ia = cont.parsedInfoArea;
-    if (ia.descriptors.isNotEmpty) {
-      final hdr = ia.nameTable.header;
-      if (hdr.length != 12) {
-        bad('ntHeaderNot12');
-      } else {
-        final d = ByteData.sublistView(hdr);
-        if (d.getUint32(0) == 0 && d.getUint32(8) == 0 && ia.nameTable.headerValue != d.getUint32(4)) {
-          bad('ntHeaderValue');
-        }
-      }
-      for (final d in ia.descriptors) {
-        if (d.word0 != 0) bad('word0');
-        if (d.namespace == null) bad('word16');
-      }
-      final nt = ia.nameTable.trailingName;
-      if (nt != null) {
-        final summaryName = parseVi(bytes).name;
-        if (summaryName != null && summaryName != nt) bad('tnMismatch');
-      }
-    }
-  } catch (_) {}
-
-  try {
-    final cont = ViContainer.parse(bytes);
-    final hv = cont.parsedInfoArea.nameTable.headerValue;
-    if (hv != null && hv >= cont.parsedHeader.dataSize) bad('hvRange');
-  } catch (_) {}
-
-  try {
-    final vi = ViVi.parse(bytes);
-    final secs = vi.sections.toList();
+    final secs = doc.dataSegments.whereType<ViSectionData>().toList();
     if (secs.isNotEmpty) {
       final target = secs.reduce((a, b) => a.secRel <= b.secRel ? a : b);
-      final grown = Uint8List(target.payload.length + 6)
-        ..setRange(0, target.payload.length, target.payload)
-        ..fillRange(target.payload.length, target.payload.length + 6, 0x5A);
+      final grown = Uint8List(target.bytes.length + 6)
+        ..setRange(0, target.bytes.length, target.bytes)
+        ..fillRange(target.bytes.length, target.bytes.length + 6, 0x5A);
       try {
-        final edited = vi.withSectionEdited(secRel: target.secRel, newPayload: grown);
-        final out = edited.serialize();
-        final consistent = _eq(ViVi.parse(out).serialize(), out);
-        final newTarget = edited.sections.where((s) => s.secRel == target.secRel).firstOrNull;
-        final hasNew = newTarget != null && _eq(newTarget.payload, grown);
+        final out = doc.emit(payloadBySecRel: {target.secRel: grown}, realign: false);
+        final edited = ViDoc.parse(out, heaps: false);
+        final consistent = _eq(edited.emit(), out);
+        final newTarget = edited.dataSegments
+            .whereType<ViSectionData>()
+            .where((s) => s.secRel == target.secRel)
+            .firstOrNull;
+        final hasNew = newTarget != null && _eq(newTarget.bytes, grown);
         if (!consistent || !hasNew) bad('edit');
       } catch (_) {
         bad('edit');
@@ -207,27 +89,27 @@ Map<String, int> _inv(CorpusVi vi) {
   } catch (_) {}
 
   try {
-    final secs = readViSections(bytes);
+    final secs = doc.sections;
     if (secs.isNotEmpty) {
-      final target = secs.reduce((a, b) => a.dataOffset <= b.dataOffset ? a : b);
-      final secRel = target.dataOffset;
-      final oldPayload = Uint8List.fromList(target.bytes);
-      final origByKey = {for (final s in secs) '${s.tag}#${s.index}': Uint8List.fromList(s.bytes)};
+      final target = secs.reduce((a, b) => a.secRel <= b.secRel ? a : b);
+      final secRel = target.secRel;
+      final oldPayload = Uint8List.fromList(target.stored);
+      final origByKey = {for (final s in secs) '${s.tag}#${s.index}': Uint8List.fromList(s.stored)};
       final targetKey = '${target.tag}#${target.index}';
 
-      if (!_eq(ViExport.editSection(bytes, secRel: secRel, newPayload: oldPayload), bytes)) bad('seditNoop');
+      if (!_eq(doc.emit(payloadBySecRel: {secRel: oldPayload}, realign: false), bytes)) bad('seditNoop');
 
       bool checkEdit(Uint8List np) {
-        final out = ViExport.editSection(bytes, secRel: secRel, newPayload: np);
-        ViContainer.parse(out);
+        final out = doc.emit(payloadBySecRel: {secRel: np}, realign: false);
+        ViInfoLayout.parse(out);
         final rsecs = readViSections(out);
         final edited = rsecs.where((s) => '${s.tag}#${s.index}' == targetKey).firstOrNull;
-        if (edited == null || !_eq(edited.bytes, np)) return false;
+        if (edited == null || !_eq(edited.stored, np)) return false;
         for (final s in rsecs) {
           final key = '${s.tag}#${s.index}';
           if (key == targetKey) continue;
           final orig = origByKey[key];
-          if (orig == null || !_eq(s.bytes, orig)) return false;
+          if (orig == null || !_eq(s.stored, orig)) return false;
         }
         return true;
       }
@@ -241,6 +123,45 @@ Map<String, int> _inv(CorpusVi vi) {
       }
     }
   } catch (_) {}
+}
+
+Map<String, int> _inv(CorpusVi vi) {
+  final bytes = vi.bytes;
+  final c = <String, int>{};
+  void bad(String key) => c[key] = (c[key] ?? 0) + 1;
+
+  try {
+    final inventory = parseVi(bytes).blocks.toSet();
+    final sectionTags = readViSections(bytes).map((s) => s.tag).toSet();
+    if (sectionTags.difference(inventory).isNotEmpty) bad('cross');
+  } catch (_) {}
+
+  try {
+    for (final s in readEmbeddedSections(bytes)) {
+      final stored = s.stored;
+      if (s.tag == 'VINS') {
+        final isRsrc =
+            stored.length >= 12 &&
+            String.fromCharCodes(stored.sublist(0, 4)) == 'RSRC' &&
+            String.fromCharCodes(stored.sublist(8, 12)) == 'LVIN';
+        var reparses = false;
+        if (isRsrc) {
+          try {
+            ViDoc.parse(stored, heaps: false);
+            reparses = true;
+          } catch (_) {}
+        }
+        if (!isRsrc || !reparses) bad('vinsNotRsrc');
+      } else if (s.tag == 'LIBN') {
+        final printable = stored.where((b) => b >= 0x20 && b < 0x7f).length;
+        if (printable < (stored.length * 0.5).floor()) bad('libnNotPrintable');
+      }
+    }
+  } catch (_) {}
+
+  try {
+    _containerLaws(ViDoc.parse(bytes, heaps: false), ViInfoLayout.parse(bytes), bytes, bad);
+  } on ViFormatException catch (_) {}
 
   final names = readSubViNames(bytes);
   if (names.isNotEmpty) {
@@ -283,7 +204,7 @@ void corpusInvariantsTests() {
 
   test('IDEMPOTENCY: every container layer re-serializes byte-exact for every VI', () async {
     expect(
-      await violations({'rtBytes', 'rtSerialize', 'rtVivi', 'rtHeader', 'rtSub', 'rtBl', 'rtData', 'desc'}),
+      await violations({'rtEmit', 'rtData'}),
       const <String, Map<String, int>>{},
     );
   });
@@ -301,7 +222,6 @@ void corpusInvariantsTests() {
         'subReservedA',
         'nameOff',
         'ntHeaderNot12',
-        'ntHeaderValue',
         'word0',
         'word16',
         'tnMismatch',

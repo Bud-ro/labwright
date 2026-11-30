@@ -86,13 +86,15 @@ void main() {
     expect((model.allocateUid(), model.allocateUid()), (8, 9));
     expect((muid.edited, ViMaxUid(muid.bytes).maxUid), (true, 9));
     expect(model.sections.where((s) => s.edited).map((s) => s.tag), ['MUID']);
-    expect(readViSections(bytes).firstWhere((s) => s.tag == 'MUID').bytes, be32(7));
+    expect(readViSections(bytes).firstWhere((s) => s.tag == 'MUID').stored, be32(7));
     expect(ViMaxUid(buildViModel(model.serialize()).section('MUID')!.bytes).maxUid, 9);
   });
 
   test('a model built without a file has nothing to write into', () {
-    final model = buildViModelFromDecoded(decodeSections(_file()));
-    expect(model.file, isNull);
+    final model = buildViModelFromDecoded([
+      for (final section in decodeSections(_file())) ViSection.loose(section.tag, section.bytes, index: section.index),
+    ]);
+    expect(model.doc!.hasContainer, isFalse);
     expect(model.serialize, throwsStateError);
   });
 }

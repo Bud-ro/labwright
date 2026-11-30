@@ -42,11 +42,11 @@ List<ViEmbeddedVi> readEmbeddedVis(Uint8List viBytes) {
     if (section.tag != 'VINS') continue;
     String? name;
     try {
-      name = decodeEmbeddedVi(section.bytes).name;
+      name = decodeEmbeddedVi(section.stored).name;
     } on ViFormatException {
       name = null;
     }
-    out.add(ViEmbeddedVi(name: name, sizeBytes: section.bytes.length, bytes: section.bytes));
+    out.add(ViEmbeddedVi(name: name, sizeBytes: section.stored.length, bytes: section.stored));
   }
   return out;
 }

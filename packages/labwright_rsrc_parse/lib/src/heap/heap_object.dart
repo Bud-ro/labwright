@@ -1,5 +1,5 @@
-/// What every object of a C4 record heap carries whichever heap it sits in: [HeapObject] holds
-/// the fields the shared walk fills ([walkHeap]), [HeapObjectTree] indexes a heap's objects by
+/// What every object of a C4 record heap carries whichever heap it sits in: [HeapObject] reads
+/// the columns the heap walk fills ([produceHeaps]), [HeapObjectTree] indexes a heap's objects by
 /// oid and parent, [ViTypeKind] is the drawing kind of an object's data and [ViResolvedType]
 /// its type once the data-space type map is joined.
 library;
@@ -8,6 +8,8 @@ import 'dart:typed_data';
 
 import '../blocks/FTAB_font_table.dart';
 import '../blocks/VCTP_type_pool.dart';
+import '../doc/produce_heap.dart';
+import '../generated/doc_tables.dart';
 import '../viparse.dart';
 import 'heap.dart';
 import 'obj_flags.dart';
@@ -77,57 +79,38 @@ ViTypeKind? typeKindOfDataType(ViDataType type) => switch (type) {
 
 const _intConvChars = {0x62, 0x64, 0x6f, 0x78, 0x58};
 
-int? _formatConvChar(List<int> payload) {
-  final pct = payload.indexOf(0x25);
-  if (pct < 0) return null;
-  for (final byte in payload.skip(pct + 1)) {
-    if ((byte >= 0x41 && byte <= 0x5a) || (byte >= 0x61 && byte <= 0x7a)) return byte;
-  }
-  return null;
+/// The [TypeEvidence] bit a record with [opcode] carries on its own; a format string needs
+/// [typeEvidenceOfFormat].
+int typeEvidenceOfOpcode(int opcode) {
+  if (opcode == HeapOpcode.symbolName.byte) return TypeEvidence.clnNode.bit;
+  if (opcode == HeapOpcode.path.byte) return TypeEvidence.path.bit;
+  if (opcode == HeapOpcode.stringTable.byte) return TypeEvidence.enumRing.bit;
+  return 0;
 }
 
-/// What an object's C4 records say about its [ViTypeKind]; [inferTypeKind] reads a set of these
-/// as the bits [bit] names.
-enum ViTypeKindEvidence {
-  /// A `symbolName` record: a Call Library node.
-  clnNode,
-
-  /// A `path` record.
-  path,
-
-  /// A `stringTable` record: an enum or ring.
-  enumRing,
-
-  /// A `formatString` record: a number.
-  numeric,
-
-  /// The format string's conversion character is `b`, `d`, `o`, `x` or `X`: an integer.
-  integerFormat;
-
-  int get bit => 1 << index;
-
-  /// The bit a record with [opcode] carries on its own; a format string needs [ofFormat].
-  static int ofOpcode(int opcode) {
-    if (opcode == HeapOpcode.symbolName.byte) return clnNode.bit;
-    if (opcode == HeapOpcode.path.byte) return path.bit;
-    if (opcode == HeapOpcode.stringTable.byte) return enumRing.bit;
-    return 0;
+/// The [TypeEvidence] bits the `formatString` payload at [start]..[end] of [bytes] carries.
+int typeEvidenceOfFormat(List<int> bytes, [int start = 0, int? end]) {
+  end ??= bytes.length;
+  var at = start;
+  while (at < end && bytes[at] != 0x25) {
+    at++;
   }
-
-  /// The bits a `formatString` record's [payload] carries.
-  static int ofFormat(List<int> payload) {
-    final conv = _formatConvChar(payload);
-    return numeric.bit | (conv != null && _intConvChars.contains(conv) ? integerFormat.bit : 0);
+  for (at++; at < end; at++) {
+    final byte = bytes[at];
+    if ((byte >= 0x41 && byte <= 0x5a) || (byte >= 0x61 && byte <= 0x7a)) {
+      return TypeEvidence.numeric.bit | (_intConvChars.contains(byte) ? TypeEvidence.integerFormat.bit : 0);
+    }
   }
+  return TypeEvidence.numeric.bit;
 }
 
-/// The type kind the [ViTypeKindEvidence] bits in [evidence] support, strongest first.
+/// The type kind the [TypeEvidence] bits in [evidence] support, strongest first.
 ViTypeKind inferTypeKind(int evidence) {
-  if (evidence & ViTypeKindEvidence.clnNode.bit != 0) return ViTypeKind.clnNode;
-  if (evidence & ViTypeKindEvidence.path.bit != 0) return ViTypeKind.path;
-  if (evidence & ViTypeKindEvidence.enumRing.bit != 0) return ViTypeKind.enumRing;
-  if (evidence & ViTypeKindEvidence.numeric.bit != 0) {
-    return evidence & ViTypeKindEvidence.integerFormat.bit != 0 ? ViTypeKind.numericInt : ViTypeKind.numericFloat;
+  if (evidence & TypeEvidence.clnNode.bit != 0) return ViTypeKind.clnNode;
+  if (evidence & TypeEvidence.path.bit != 0) return ViTypeKind.path;
+  if (evidence & TypeEvidence.enumRing.bit != 0) return ViTypeKind.enumRing;
+  if (evidence & TypeEvidence.numeric.bit != 0) {
+    return evidence & TypeEvidence.integerFormat.bit != 0 ? ViTypeKind.numericInt : ViTypeKind.numericFloat;
   }
   return ViTypeKind.unknown;
 }
@@ -205,54 +188,191 @@ class ViResolvedType {
   }
 }
 
-/// One object of a record heap with the fields every heap's walk decodes from its records;
-/// unset fields are null, zero or empty. Coordinates are in pixels; [bounds] is relative to
-/// the parent's origin and [absBounds] to the heap's.
+/// One object of a record heap: a view of row [row] of [tables]' `object` table, with what the
+/// passes after the walk add. Unset fields are null, zero or empty. Coordinates are in pixels;
+/// [bounds] is relative to the parent's origin and [absBounds] to the heap's.
 abstract class HeapObject {
-  HeapObject({required this.oid, required this.kind, required this.offset});
+  HeapObject.row(this.tables, this.row);
+
+  /// An object of its own, outside any heap.
+  HeapObject({required int oid, required int kind, required int offset}) : tables = DocTables(Uint8List(0)), row = 0 {
+    final o = tables.object..add();
+    o.oid[0] = oid;
+    o.classCode[0] = kind;
+    o.offset[0] = offset;
+    o.parent[0] = -1;
+    o.payload[0] = -1;
+  }
+
+  final DocTables tables;
+
+  final int row;
 
   /// Position in the heap's object list, heap order; the tree assigns it.
   int index = 0;
 
+  bool _has(ObjectField field) => tables.object.present[row] & field.bit != 0;
+
+  int? _get(ObjectField field, Uint32List column) => _has(field) ? column[row] : null;
+
+  void _set(ObjectField field, Uint32List column, int? value) {
+    if (value == null) {
+      tables.object.present[row] &= ~field.bit;
+    } else {
+      column[row] = value;
+      tables.object.present[row] |= field.bit;
+    }
+  }
+
+  String _string(int at, int length) => String.fromCharCodes(tables.strings, at, at + length);
+
   /// The object id the header declares; references name objects by it.
-  final int oid;
+  int get oid => tables.object.oid[row];
 
   /// The class code the header declares, also when no class names it.
-  final int kind;
+  int get kind => tables.object.classCode[row];
 
   /// Byte offset of the object header in the heap body.
-  int offset;
+  int get offset => tables.object.offset[row];
+  set offset(int value) => tables.object.offset[row] = value;
 
   /// Where the object's records end: after its closing group, or the body's end when the walk
   /// left it open.
-  int end = 0;
+  int get end => tables.object.end[row];
+  set end(int value) => tables.object.end[row] = value;
 
   /// Offset of the bounds record's payload, its four `i16`s, when the object has one.
-  int? boundsOffset;
+  int? get boundsOffset => _get(ObjectField.boundsRecord, tables.object.boundsOffset);
+  set boundsOffset(int? value) => _set(ObjectField.boundsRecord, tables.object.boundsOffset, value);
 
   /// Offset of the label record, header included, when the object has one, and its length.
-  int? labelOffset;
+  int? get labelOffset => _get(ObjectField.labelRecord, tables.object.labelOffset);
+  set labelOffset(int? value) => _set(ObjectField.labelRecord, tables.object.labelOffset, value);
 
-  int labelLength = 0;
+  int get labelLength => tables.object.labelLength[row];
+  set labelLength(int value) => tables.object.labelLength[row] = value;
 
   /// The bounds record, relative to the parent object's origin.
-  HeapRect? bounds;
+  HeapRect? get bounds {
+    final o = tables.object;
+    return _has(ObjectField.bounds)
+        ? HeapRect(
+            top: o.boundsTop[row],
+            left: o.boundsLeft[row],
+            bottom: o.boundsBottom[row],
+            right: o.boundsRight[row],
+          )
+        : null;
+  }
+
+  set bounds(HeapRect? rect) {
+    final o = tables.object;
+    if (rect == null) {
+      o.present[row] &= ~ObjectField.bounds.bit;
+      return;
+    }
+    o.boundsTop[row] = rect.top;
+    o.boundsLeft[row] = rect.left;
+    o.boundsBottom[row] = rect.bottom;
+    o.boundsRight[row] = rect.right;
+    o.present[row] |= ObjectField.bounds.bit;
+  }
+
+  bool get hasAbsBounds => _has(ObjectField.absBounds);
 
   /// [bounds] shifted by every ancestor's origin; null for objects without a bounds record.
-  HeapRect? absBounds;
+  HeapRect? get absBounds {
+    final o = tables.object;
+    return _has(ObjectField.absBounds)
+        ? HeapRect(
+            top: o.absBoundsTop[row],
+            left: o.absBoundsLeft[row],
+            bottom: o.absBoundsBottom[row],
+            right: o.absBoundsRight[row],
+          )
+        : null;
+  }
+
+  set absBounds(HeapRect? rect) {
+    final o = tables.object;
+    if (rect == null) {
+      o.present[row] &= ~ObjectField.absBounds.bit;
+      return;
+    }
+    o.absBoundsTop[row] = rect.top;
+    o.absBoundsLeft[row] = rect.left;
+    o.absBoundsBottom[row] = rect.bottom;
+    o.absBoundsRight[row] = rect.right;
+    o.present[row] |= ObjectField.absBounds.bit;
+  }
+
+  /// Moves [absBounds], when the object has them, down by [dTop] and right by [dLeft].
+  void shiftAbsBounds(int dTop, int dLeft) {
+    final o = tables.object;
+    o.absBoundsTop[row] += dTop;
+    o.absBoundsBottom[row] += dTop;
+    o.absBoundsLeft[row] += dLeft;
+    o.absBoundsRight[row] += dLeft;
+  }
 
   /// The enclosing object, null for a root.
-  int? parentOid;
+  int? get parentOid {
+    final parent = tables.object.parent[row];
+    return parent < 0 ? null : tables.object.oid[parent];
+  }
+
+  /// Names the enclosing object through a row of its own that carries only [oid].
+  set parentOid(int? oid) {
+    final o = tables.object;
+    if (oid == null) {
+      o.parent[row] = -1;
+      return;
+    }
+    final stub = o.add();
+    o.oid[stub] = oid;
+    o.parent[row] = stub;
+  }
+
+  static const int _labelRead = 1, _helpTextRead = 2, _itemsRead = 4, _textRunsRead = 8;
+
+  int _read = 0;
+
+  String? _label;
 
   /// The caption record, else the `shortText` attribute, else for a node the first child label.
-  String? label;
+  String? get label {
+    if (_read & _labelRead == 0) {
+      _read |= _labelRead;
+      final o = tables.object;
+      if (_has(ObjectField.label)) _label = _string(o.labelAt[row], o.labelLen[row]);
+    }
+    return _label;
+  }
+
+  set label(String? text) {
+    _read |= _labelRead;
+    _label = text;
+  }
 
   List<List<int>?>? _refsByKind;
 
+  bool _refsRead = false;
+
+  List<List<int>?>? get _refs {
+    if (_refsRead) return _refsByKind;
+    _refsRead = true;
+    final o = tables.object, ref = tables.ref;
+    for (var at = o.refsFirst[row], end = at + o.refsCount[row]; at < end; at++) {
+      addRef(HeapRefKind.fromRaw(ref.kind[at]), ref.target[at]);
+    }
+    return _refsByKind;
+  }
+
   /// Targets of the object's references of [kind], in record order; null when it has none.
-  List<int>? refsOf(HeapRefKind kind) => _refsByKind?[kind.index];
+  List<int>? refsOf(HeapRefKind kind) => _refs?[kind.index];
 
   void addRef(HeapRefKind kind, int target) {
+    _refsRead = true;
     final byKind = _refsByKind ??= List<List<int>?>.filled(HeapRefKind.values.length, null);
     (byKind[kind.index] ??= <int>[]).add(target);
   }
@@ -264,29 +384,79 @@ abstract class HeapObject {
   Iterable<int> get memberOids => <int>{...?refsOf(HeapRefKind.childRef), ...?refsOf(HeapRefKind.dcoRef)};
 
   /// The number of size records ([HeapOpcode.size]) the object carries.
-  int termCount = 0;
+  int get termCount => tables.object.termCount[row];
+  set termCount(int value) => tables.object.termCount[row] = value;
+
+  List<({int start, int fontId})> _textStyleRuns = const [];
 
   // TODO: a font run's colour record (raw 0x029) is not captured.
   /// The font runs of the object's text: each starts at a character index and names an `FTAB`
   /// font id.
-  List<({int start, int fontId})> textStyleRuns = const [];
+  List<({int start, int fontId})> get textStyleRuns {
+    if (_read & _textRunsRead == 0) {
+      _read |= _textRunsRead;
+      final o = tables.object, runs = tables.textRun;
+      final first = o.textRunsFirst[row], count = o.textRunsCount[row];
+      if (count != 0) {
+        _textStyleRuns = [
+          for (var at = first; at < first + count; at++) (start: runs.start[at], fontId: runs.fontId[at]),
+        ];
+      }
+    }
+    return _textStyleRuns;
+  }
 
   /// The `FTAB` entry of the label's first font run, set by the model once the font table is read.
   ViFontEntry? labelFont;
 
   bool get labelIsBold => labelFont?.isBold ?? false;
 
-  ViTypeKind typeKind = ViTypeKind.unknown;
+  ViTypeKind? _typeKind;
+
+  /// What the object's records say of its data, until the data-space join names its type.
+  ViTypeKind get typeKind => _typeKind ?? inferTypeKind(tables.object.typeEvidence[row]);
+  set typeKind(ViTypeKind kind) => _typeKind = kind;
+
+  List<String> _items = const [];
 
   /// Enum or ring item names from the string table record, copied up to the owning control.
-  List<String> items = const [];
+  List<String> get items {
+    if (_read & _itemsRead == 0) {
+      _read |= _itemsRead;
+      final o = tables.object, items = tables.item;
+      final first = o.itemsFirst[row], count = o.itemsCount[row];
+      if (count != 0) {
+        _items = [for (var at = first; at < first + count; at++) _string(items.textAt[at], items.textLen[at])];
+      }
+    }
+    return _items;
+  }
+
+  set items(List<String> names) {
+    _read |= _itemsRead;
+    _items = names;
+  }
+
+  String? _helpText;
 
   /// The description record, copied up to the nearest bounded ancestor when the object has no bounds.
-  String? helpText;
+  String? get helpText {
+    if (_read & _helpTextRead == 0) {
+      _read |= _helpTextRead;
+      final o = tables.object;
+      if (_has(ObjectField.helpText)) _helpText = _string(o.helpTextAt[row], o.helpTextLen[row]);
+    }
+    return _helpText;
+  }
+
+  set helpText(String? text) {
+    _read |= _helpTextRead;
+    _helpText = text;
+  }
 
   /// The `cosmColorB` word of a label, read as a mode word: `0x20` centres the text, `0x800000`
   /// widens the text inset.
-  int? labelModeWord;
+  int? get labelModeWord => _get(ObjectField.labelModeWord, tables.object.labelModeWord);
 
   bool get labelJustifyCenter => ((labelModeWord ?? 0) & 0x20) != 0;
 
@@ -294,28 +464,41 @@ abstract class HeapObject {
   int get labelTextInset => ((labelModeWord ?? 0) & 0x800000) != 0 ? 2 : 1;
 
   /// The displayed element index of an array container, from its array index group.
-  int? arrayIndex;
+  int? get arrayIndex => _get(ObjectField.arrayIndex, tables.object.arrayIndex);
 
   /// The `formatStyle` attribute of a numeric display, a `%` format string.
-  String? displayFormat;
+  String? get displayFormat {
+    final o = tables.object;
+    return _has(ObjectField.displayFormat) ? _string(o.displayFormatAt[row], o.displayFormatLen[row]) : null;
+  }
 
   /// The `backgroundColor` attribute as `0xRRGGBB`; null when absent or transparent.
-  int? bgRgb;
+  int? get bgRgb => _get(ObjectField.bgRgb, tables.object.bgRgb);
+  set bgRgb(int? rgb) => _set(ObjectField.bgRgb, tables.object.bgRgb, rgb);
 
   /// The `fgColor` attribute as `0xRRGGBB`; null when absent or transparent.
-  int? fgRgb;
+  int? get fgRgb => _get(ObjectField.fgRgb, tables.object.fgRgb);
+  set fgRgb(int? rgb) => _set(ObjectField.fgRgb, tables.object.fgRgb, rgb);
 
   /// The `contentColor` attribute as `0xRRGGBB`; null when absent or transparent.
-  int? contentRgb;
+  int? get contentRgb => _get(ObjectField.contentRgb, tables.object.contentRgb);
+  set contentRgb(int? rgb) => _set(ObjectField.contentRgb, tables.object.contentRgb, rgb);
+
+  /// The `structColor` attribute of a block-diagram object or the `borderColor` attribute of a
+  /// front-panel one, as `0xRRGGBB`; null when absent or transparent.
+  int? get chromeRgb => _get(ObjectField.chromeRgb, tables.object.chromeRgb);
+  set chromeRgb(int? rgb) => _set(ObjectField.chromeRgb, tables.object.chromeRgb, rgb);
 
   /// The `objFlags` attribute; [ViObjFlag] names the decoded bits.
-  int? objFlags;
+  int? get objFlags => _get(ObjectField.objFlags, tables.object.objFlags);
+  set objFlags(int? flags) => _set(ObjectField.objFlags, tables.object.objFlags, flags);
 
   /// Whether every bit of [flag] is set in [objFlags].
   bool hasFlag(ViObjFlag flag) => ((objFlags ?? 0) & flag.mask) == flag.mask;
 
   /// The `typeDescIndex` attribute: an index into the data-space type map.
-  int? typeDescIdx;
+  int? get typeDescIdx => _get(ObjectField.typeDescIdx, tables.object.typeDescIdx);
+  set typeDescIdx(int? index) => _set(ObjectField.typeDescIdx, tables.object.typeDescIdx, index);
 
   /// The pool type [typeDescIdx] resolves to, else the one of the object's `dcoRef` target.
   ViResolvedType? resolvedType;
@@ -410,10 +593,16 @@ abstract class HeapObjectTree<T extends HeapObject> {
   /// The nearest of [start] and its ancestors with absolute bounds.
   T? boundedOwnerOf(T start) {
     for (T? object = start; object != null; object = parentOf(object)) {
-      if (object.absBounds != null) return object;
+      if (object.hasAbsBounds) return object;
     }
     return null;
   }
+}
+
+/// The views of heap [heapRow]'s objects, in heap order.
+List<T> heapObjects<T extends HeapObject>(DocTables tables, int heapRow, T Function(DocTables tables, int row) view) {
+  final first = tables.heap.objectsFirst[heapRow];
+  return List<T>.generate(tables.heap.objectsCount[heapRow], (i) => view(tables, first + i), growable: false);
 }
 
 /// Help text without its `<tag>` markup and runs of spaces.

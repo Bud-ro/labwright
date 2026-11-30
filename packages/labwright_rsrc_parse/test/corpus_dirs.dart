@@ -26,7 +26,7 @@ class CorpusVi {
 
   final List<ViSection>? sections;
 
-  final List<DecodedSection>? decoded;
+  final List<ViSection>? decoded;
 
   final ViModel? model;
 
@@ -38,17 +38,16 @@ CorpusVi parseCorpusVi(File file) {
   final png = isPngBytes(raw) ? raw : null;
   final bytes = png == null ? raw : extractSnippetVi(raw) ?? raw;
   List<ViSection>? sections;
-  List<DecodedSection>? decoded;
   ViModel? model;
   Object? error;
   try {
-    sections = readViSections(bytes);
-    decoded = [for (final section in sections) inflateSection(section)];
-    model = buildViModelFromDecoded(decoded, subViNames: subViNamesOf(sections, bytes), file: bytes);
+    final doc = ViDoc.parse(bytes);
+    sections = doc.sections;
+    model = viModelOf(doc, subViNames: subViNamesOf(sections, bytes));
   } catch (e) {
     error = e;
   }
-  return CorpusVi(file.path, bytes, png: png, sections: sections, decoded: decoded, model: model, error: error);
+  return CorpusVi(file.path, bytes, png: png, sections: sections, decoded: sections, model: model, error: error);
 }
 
 /// A law over the corpus: a top-level function applied to every VI, named for the timing table

@@ -77,7 +77,7 @@ class LvViUnit {
     };
   }
 
-  static LvViUnit? fromSections(Iterable<DecodedSection> sections, {required String fileName, String? path}) {
+  static LvViUnit? fromSections(Iterable<ViSection> sections, {required String fileName, String? path}) {
     final model = buildViModelFromDecoded(sections);
     final diagram = lvBlockDiagramOf(model);
     if (diagram == null) return null;
@@ -94,8 +94,8 @@ class LvViUnit {
 }
 
 /// The block diagram's sub-VI link entries, in link order.
-List<ViLinkEntryFramed> lvSubViLinks(Iterable<DecodedSection> sections) {
-  DecodedSection? libd, vers;
+List<ViLinkEntryFramed> lvSubViLinks(Iterable<ViSection> sections) {
+  ViSection? libd, vers;
   for (final section in sections) {
     if (section.tag == 'LIbd') libd ??= section;
     if (section.tag == 'vers') vers ??= section;

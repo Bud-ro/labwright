@@ -6,16 +6,8 @@ import 'package:labwright_vi_inspector/src/hex_view.dart';
 
 import 'util.dart';
 
-DecodedSection raw(String tag, List<int> bytes) => DecodedSection(
-  section: ViSection(
-    tag: tag,
-    index: 0,
-    dataOffset: 0,
-    bytes: Uint8List.fromList(bytes),
-  ),
-  bytes: Uint8List.fromList(bytes),
-  wasCompressed: false,
-);
+ViSection raw(String tag, List<int> bytes) =>
+    ViSection.loose(tag, Uint8List.fromList(bytes));
 
 class HexCase {
   const HexCase(
@@ -28,7 +20,7 @@ class HexCase {
     this.taps = const [],
   });
   final String name;
-  final DecodedSection sec;
+  final ViSection sec;
   final List<String> one, some, never, exact;
   final List<(String, String, bool)> taps;
 }
@@ -323,11 +315,7 @@ void main() {
     'a compressed NON-heap block (VCTP) is not mis-walked as a heap',
     (tester) async {
       final body = Uint8List.fromList([0, 0, 0, 0xee, 0xc4, 1, 2, 3, 4, 5]);
-      final vctp = DecodedSection(
-        section: ViSection(tag: 'VCTP', index: 0, dataOffset: 0, bytes: body),
-        bytes: body,
-        wasCompressed: true,
-      );
+      final vctp = ViSection.loose('VCTP', body, compressed: true);
       await pumpBody(tester, BlockHexView(section: vctp));
       expect(find.textContaining('Heap content length'), findsNothing);
       expect(find.textContaining('Unframed tail'), findsNothing);

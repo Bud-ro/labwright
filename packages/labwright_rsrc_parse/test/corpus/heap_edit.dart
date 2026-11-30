@@ -42,7 +42,7 @@ Map<String, int> _census(CorpusVi vi) {
     }
   }
 
-  final edited = buildViModelFromDecoded(vi.decoded!, file: vi.bytes);
+  final edited = buildViModelFromDecoded(vi.decoded!);
   final primary = edited.primaryBlockDiagram;
   if (primary == null) return c;
   var diagram = primary;

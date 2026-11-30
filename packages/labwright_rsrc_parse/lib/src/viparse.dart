@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'block_tag.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/vers_version.dart';
-import 'container.dart' show SectionNamespace;
-import 'decode.dart';
+import 'doc/produce_doc.dart' show allPrintable, trailingPascalStart;
+import 'doc/vi_doc.dart';
 import 'pth0.dart';
 
 /// Thrown when bytes do not hold an RSRC container this package can read.
@@ -100,30 +100,6 @@ class ViSummary {
   }
 }
 
-/// One section of a block: its payload as a view into the file at [dataOffset] + 4.
-class ViSection {
-  ViSection({required this.tag, required this.index, required this.dataOffset, required this.bytes});
-
-  final String tag;
-
-  /// Position among the block's sections.
-  final int index;
-
-  /// The section's `secRel`: the offset of its length word within the data area.
-  final int dataOffset;
-
-  final Uint8List bytes;
-}
-
-const List<int> _magic = [0x52, 0x53, 0x52, 0x43, 0x0d, 0x0a];
-
-bool _allPrintable(Uint8List bytes, int start, int end) {
-  for (var i = start; i < end; i++) {
-    if (bytes[i] < 0x20 || bytes[i] >= 0x7f) return false;
-  }
-  return true;
-}
-
 final _pathSep = RegExp(r'[\\/]');
 
 String _baseName(String path) => path.split(_pathSep).last;
@@ -137,146 +113,32 @@ List<ViSection> embeddedSectionsOrEmpty(Uint8List bytes) {
   }
 }
 
-void _checkRsrcMagic(Uint8List bytes) {
-  if (bytes.length < 32) throw ViFormatException('too small to be an RSRC file');
-  for (var i = 0; i < _magic.length; i++) {
-    if (bytes[i] != _magic[i]) throw ViFormatException('not an RSRC/.vi file (bad magic)');
-  }
-}
-
-({int countPos, int count}) _locateBlockList(int Function(int) u32, int infoOffset) {
-  final countPos = infoOffset + u32(infoOffset + 0x2c);
-  final count = u32(countPos);
-  if (count > 100000) throw ViFormatException('implausible block count $count');
-  return (countPos: countPos, count: count);
-}
-
 /// The file's own sections, in block-list order.
-List<ViSection> readViSections(Uint8List bytes) => _readSections(bytes, SectionNamespace.own);
+List<ViSection> readViSections(Uint8List bytes) => ViDoc.parse(bytes, heaps: false).sections;
 
 /// The sections of embedded resources (`LIBN`, `VINS`).
-List<ViSection> readEmbeddedSections(Uint8List bytes) => _readSections(bytes, SectionNamespace.embedded);
-
-List<ViSection> _readSections(Uint8List bytes, SectionNamespace namespace) {
-  final view = ByteData.sublistView(bytes);
-
-  int u32(int at) {
-    if (at < 0 || at + 4 > bytes.length) throw ViFormatException('truncated u32 at $at');
-    return view.getUint32(at);
-  }
-
-  String tag(int at) => String.fromCharCodes(bytes.sublist(at, at + 4));
-
-  _checkRsrcMagic(bytes);
-
-  final infoOffset = u32(16);
-  final dataOffset = u32(24);
-  final dataSize = u32(28);
-  if (infoOffset + 0x30 > bytes.length) throw ViFormatException('info section offset out of range');
-
-  final (:countPos, :count) = _locateBlockList(u32, infoOffset);
-
-  const descSize = 20;
-  const finalDescSize = 12;
-  final descBase = countPos + 8;
-  final sections = <ViSection>[];
-  var entry = countPos + 4;
-  // The stored block count is one less than the number of entries.
-  for (var i = 0; i <= count && entry + 12 <= bytes.length; i++) {
-    final finalEntry = i == count;
-    final tagText = tag(entry);
-    final sectionCount = u32(entry + 4) + 1;
-    final descRel = u32(entry + 8);
-    entry += 12;
-    if (!_printableTag(tagText)) continue;
-    if (finalEntry && namespace != SectionNamespace.own) continue;
-    for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++) {
-      final dpos = descBase + descRel + sectionIndex * descSize;
-      if (dpos + (finalEntry ? finalDescSize : descSize) > bytes.length) break;
-      if (!finalEntry && view.getUint32(dpos + 16) != namespace.word) continue;
-      final secRel = view.getUint32(dpos + 4);
-      final pos = dataOffset + secRel;
-      if (pos + 4 > bytes.length) continue;
-      final len = view.getUint32(pos);
-      if (len > dataSize || pos + 4 + len > bytes.length) continue;
-      sections.add(
-        ViSection(
-          tag: tagText,
-          index: sectionIndex,
-          dataOffset: secRel,
-          bytes: Uint8List.sublistView(bytes, pos + 4, pos + 4 + len),
-        ),
-      );
-    }
-  }
-  return sections;
-}
+List<ViSection> readEmbeddedSections(Uint8List bytes) => ViDoc.parse(bytes, heaps: false).embeddedSections;
 
 /// Reads the header and block list; throws [ViFormatException] when they are not an RSRC.
-ViSummary parseVi(Uint8List bytes) {
-  final view = ByteData.sublistView(bytes);
+ViSummary parseVi(Uint8List bytes) => summaryOf(ViDoc.parse(bytes, heaps: false));
 
-  int u16(int at) {
-    if (at + 2 > bytes.length) throw ViFormatException('truncated u16 at $at');
-    return view.getUint16(at);
-  }
-
-  int u32(int at) {
-    if (at < 0 || at + 4 > bytes.length) throw ViFormatException('truncated u32 at $at');
-    return view.getUint32(at);
-  }
-
-  String tag(int at) {
-    if (at + 4 > bytes.length) throw ViFormatException('truncated tag at $at');
-    return String.fromCharCodes(bytes.sublist(at, at + 4));
-  }
-
-  _checkRsrcMagic(bytes);
-
-  final formatVersion = u16(6);
-  final fileType = tag(8);
-  final creator = tag(12);
-  final infoOffset = u32(16);
-  if (infoOffset + 0x30 > bytes.length) {
-    throw ViFormatException('info section offset $infoOffset out of range');
-  }
-
-  final (:countPos, :count) = _locateBlockList(u32, infoOffset);
-
+/// What [doc]'s header and block list say; the blocks are the tags up to the first one that
+/// is not printable.
+ViSummary summaryOf(ViDoc doc) {
   final blocks = <String>[];
   final seen = <String>{};
-  var entry = countPos + 4;
-  for (var i = 0; i <= count && entry + 12 <= bytes.length; i++) {
-    final tagText = tag(entry);
-    if (!_printableTag(tagText)) break;
-    if (seen.add(tagText)) blocks.add(tagText);
-    entry += 12;
+  for (final block in doc.blocks) {
+    if (!allPrintable(Uint8List.fromList(block.tag.codeUnits), 0, 4)) break;
+    if (seen.add(block.tag)) blocks.add(block.tag);
   }
-
   return ViSummary(
-    fileType: fileType,
-    creator: creator,
-    formatVersion: formatVersion,
+    fileType: doc.fileType,
+    creator: doc.creator,
+    formatVersion: doc.formatVersion,
     blocks: blocks,
-    name: _viName(bytes, infoOffset),
+    name: doc.name,
   );
 }
-
-String? _viName(Uint8List bytes, int infoOffset) {
-  if (infoOffset + 0x34 <= bytes.length) {
-    final rel = ByteData.sublistView(bytes).getUint32(infoOffset + 0x30);
-    final at = infoOffset + rel;
-    if (rel >= 0x34 && at < bytes.length) {
-      final len = bytes[at];
-      if (len > 0 && at + 1 + len <= bytes.length && _allPrintable(bytes, at + 1, at + 1 + len)) {
-        return String.fromCharCodes(bytes.sublist(at + 1, at + 1 + len));
-      }
-    }
-  }
-  return _trailingName(bytes);
-}
-
-bool _printableTag(String tag) => tag.length == 4 && tag.codeUnits.every((c) => c >= 0x20 && c < 0x7f);
 
 List<String> readSubViNames(Uint8List bytes) {
   List<ViSection> sections;
@@ -292,7 +154,7 @@ List<String> readSubViNames(Uint8List bytes) {
 List<String> subViNamesOf(List<ViSection> sections, Uint8List bytes) {
   Uint8List? sectionBytes(String tag) {
     for (final section in sections) {
-      if (section.tag == tag) return section.bytes;
+      if (section.tag == tag) return section.stored;
     }
     return null;
   }
@@ -337,9 +199,9 @@ List<ViLinkEntryFramed> readSubViLinks(Uint8List bytes) {
     if (section.tag == 'vers') vers ??= section;
   }
   if (libd == null) return const [];
-  final version = vers == null ? null : ViVersBlock(inflateSection(vers).bytes).versionWord;
+  final version = vers == null ? null : ViVersBlock(vers.bytes).versionWord;
   return [
-    for (final entry in ViLinkInfo(inflateSection(libd).bytes, version: version).entries)
+    for (final entry in ViLinkInfo(libd.bytes, version: version).entries)
       if (entry is ViLinkEntryFramed && entry.kind == 'IUVI') entry,
   ];
 }
@@ -354,7 +216,7 @@ List<ViPath> readSubViPaths(Uint8List bytes) {
   Uint8List? libd;
   for (final section in secs) {
     if (section.tag == 'LIbd') {
-      libd = section.bytes;
+      libd = section.stored;
       break;
     }
   }
@@ -379,7 +241,7 @@ List<String> _pascalViNames(Uint8List bytes) {
     final end = i + 1 + len;
     if (len < 4 || end > bytes.length) continue;
     if (bytes[end - 3] != 0x2e || bytes[end - 2] | 0x20 != 0x76 || bytes[end - 1] | 0x20 != 0x69) continue;
-    if (!_allPrintable(bytes, i + 1, end)) continue;
+    if (!allPrintable(bytes, i + 1, end)) continue;
     out.add(String.fromCharCodes(bytes, i + 1, end));
     i += len;
   }
@@ -387,11 +249,6 @@ List<String> _pascalViNames(Uint8List bytes) {
 }
 
 String? _trailingName(Uint8List bytes) {
-  final maxLen = (bytes.length - 1).clamp(0, 255);
-  for (var len = maxLen; len >= 1; len--) {
-    final lenPos = bytes.length - 1 - len;
-    if (bytes[lenPos] != len) continue;
-    if (_allPrintable(bytes, lenPos + 1, bytes.length)) return String.fromCharCodes(bytes, lenPos + 1);
-  }
-  return null;
+  final at = trailingPascalStart(bytes);
+  return at == null ? null : String.fromCharCodes(bytes, at + 1);
 }

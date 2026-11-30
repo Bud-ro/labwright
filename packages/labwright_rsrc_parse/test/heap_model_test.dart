@@ -196,11 +196,8 @@ void main() {
     });
 
     test('componentsFromDecoded summarizes per-block sizes, largest first', () {
-      DecodedSection d(String tag, int rawLen, int decLen, bool comp) => DecodedSection(
-        section: ViSection(tag: tag, index: 0, dataOffset: 0, bytes: Uint8List(rawLen)),
-        bytes: Uint8List(decLen),
-        wasCompressed: comp,
-      );
+      ViSection d(String tag, int rawLen, int decLen, bool comp) =>
+          ViSection.loose(tag, Uint8List(decLen), stored: Uint8List(rawLen), compressed: comp);
       final comps = componentsFromDecoded([
         d('FPHb', 100, 100, false),
         d('BDEx', 50, 5000, true),

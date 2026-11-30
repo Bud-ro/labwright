@@ -44,7 +44,7 @@ String? _fromHex(String label) {
 String _canonical(String label) =>
     label.replaceAll(RegExp(r'\s*,\s*'), ', ').replaceAll(RegExp(r'\s*\.\.\s*'), '..').trim();
 
-Map<int, int> _statedCounts(List<DecodedSection> sections) {
+Map<int, int> _statedCounts(List<ViSection> sections) {
   final stated = <int, int>{};
   for (final section in sections) {
     if (!(BlockTag.of(section.tag)?.isRecordHeap ?? false)) continue;

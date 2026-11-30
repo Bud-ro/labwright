@@ -97,17 +97,13 @@ List<int> enum2e(List<String> items) {
 List<int> childRef(int oid) => [0x14, 0x19, 0x01, 0xfd, oid >> 8, oid & 0xff];
 List<int> memberRef(int oid) => [0x14, 0x4f, 0x01, 0xfd, oid >> 8, oid & 0xff];
 
-DecodedSection heapSection(
+ViSection heapSection(
   List<int> records, {
   String tag = 'BDHb',
   bool compressed = false,
 }) {
   final body = Uint8List.fromList([0, 0, 0, records.length, ...records]);
-  return DecodedSection(
-    section: ViSection(tag: tag, index: 0, dataOffset: 0, bytes: body),
-    bytes: body,
-    wasCompressed: compressed,
-  );
+  return ViSection.loose(tag, body, compressed: compressed);
 }
 
 ViModel modelFromRecords(List<int> records) =>

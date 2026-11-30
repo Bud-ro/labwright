@@ -49,7 +49,7 @@ List<String> readOwningLibraryNames(Uint8List viBytes) {
   final out = <String>[];
   for (final section in embeddedSectionsOrEmpty(viBytes)) {
     if (section.tag != 'LIBN') continue;
-    final names = ViLibraryNames(section.bytes);
+    final names = ViLibraryNames(section.stored);
     for (var i = 0; i < names.length; i++) {
       if (!out.contains(names[i])) out.add(names[i]);
     }

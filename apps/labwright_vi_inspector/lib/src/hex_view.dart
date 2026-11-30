@@ -11,9 +11,9 @@ class BlockHexView extends StatefulWidget {
     this.siblings = const [],
   });
 
-  final DecodedSection section;
+  final ViSection section;
 
-  final List<DecodedSection> siblings;
+  final List<ViSection> siblings;
 
   @override
   State<BlockHexView> createState() => _BlockHexViewState();
@@ -129,7 +129,7 @@ class _BlockHexViewState extends State<BlockHexView> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${_fmt(bytes.length)} ${widget.section.wasCompressed ? '(inflated)' : ''} · '
+                  '${_fmt(bytes.length)} ${widget.section.compressed ? '(inflated)' : ''} · '
                   '${_records.isEmpty ? 'raw bytes (no record framing)' : '${_records.length} records'}'
                   '${_walk != null && !_walk!.complete ? ' · walk stopped at 0x${_walk!.stoppedAtOffset!.toRadixString(16)} (lead 0x${_walk!.stoppedLead!.toRadixString(16)}), ${(_walk!.coverage * 100).toStringAsFixed(0)}% framed' : ''}'
                   '${fieldCov != null ? ' · ${(fieldCov * 100).toStringAsFixed(0)}% framed' : ''}',

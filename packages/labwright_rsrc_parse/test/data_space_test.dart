@@ -149,8 +149,7 @@ void main() {
 
   test('dataSpaceContexts pairs each DFDS with the TM80 of its index and needs a version word', () {
     final vers = u8([0x20, 0x00, 0x80, 0x00, 0, 0, 3, ...'20.0'.codeUnits.take(3), 0]);
-    ViSection section(String tag, int index, Uint8List bytes) =>
-        ViSection(tag: tag, index: index, dataOffset: 0, bytes: bytes);
+    ViSection section(String tag, int index, Uint8List bytes) => ViSection.loose(tag, bytes, index: index);
     final tm80 = u8(hx('0001 0001 2000'));
     final contexts = dataSpaceContexts([
       section('vers', 0, vers),

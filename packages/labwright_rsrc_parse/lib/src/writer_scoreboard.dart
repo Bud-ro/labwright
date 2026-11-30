@@ -11,8 +11,9 @@ import 'blocks/PICT_picture.dart';
 import 'blocks/WEMF_metafile.dart';
 import 'container.dart';
 import 'decode.dart' show inflateHeapPayload, isCompressedHeapPayload;
+import 'doc/produce_doc.dart' show RsrcLayout;
+import 'doc/vi_doc.dart';
 import 'heap/heap_writer.dart' show attributeHeapBody;
-import 'viparse.dart' show readViSections;
 
 /// Where every byte of a file goes when the writer re-emits it: bytes emitted from a typed
 /// model versus bytes copied verbatim, by region.
@@ -94,15 +95,15 @@ class WriterAttribution {
 const int _maxEmbedDepth = 8;
 
 WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
-  final vi = ViVi.parse(bytes);
-  final info = vi.infoArea;
+  final info = ViInfoLayout.parse(bytes);
+  final doc = ViDoc.parse(bytes, heaps: false);
 
-  final sections = readViSections(bytes);
+  final sections = doc.sections;
   final tagBySecRel = <int, String>{};
   final secIndexBySecRel = <int, int>{};
   for (final s in sections) {
-    tagBySecRel[s.dataOffset] = s.tag;
-    secIndexBySecRel[s.dataOffset] = s.index;
+    tagBySecRel[s.secRel] = s.tag;
+    secIndexBySecRel[s.secRel] = s.index;
   }
 
   final dfdsContexts = dataSpaceContexts(sections);
@@ -112,21 +113,17 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
   var infoStruct =
       32 +
       4 +
-      info.blockList.byteLength +
-      (info.preGap == null ? 0 : ViInfoPreGap.byteSize) +
-      20 * info.descriptors.length +
-      info.nameTable.trailingNameRecord.length;
-  var infoRaw =
-      info.subheader.reservedA.length +
-      info.subheader.reservedB.length +
-      info.nameTable.header.length +
-      info.nameTable.rest.length;
+      info.blockListLength +
+      (info.preGapAt == null ? 0 : RsrcLayout.preGapSize) +
+      RsrcLayout.descriptorSize * info.descriptorCount +
+      info.nameRecord.length;
+  var infoRaw = info.reservedA.length + info.reservedB.length + info.nameTableHeader.length + info.nameTableRest.length;
   var sectionPrefix = 0, typedPayload = 0, alignPad = 0, gaps = 0, compressed = 0, untyped = 0;
   var inflatedContent = 0, heapModel = 0, heapCopied = 0, heapBugs = 0;
   var imageCompressed = 0, imageInflated = 0, imageInflatedModel = 0, imageInflatedCopied = 0;
 
   var dataPos = 0;
-  final segs = vi.dataSegments;
+  final segs = doc.dataSegments;
   for (var i = 0; i < segs.length; i++) {
     final seg = segs[i];
     switch (seg) {
@@ -138,7 +135,7 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
           gaps += bytes.length;
         }
         dataPos += bytes.length;
-      case ViSectionData(:final secRel, :final payload):
+      case ViSectionData(:final secRel, bytes: final payload):
         dataPos += 4 + payload.length;
         sectionPrefix += 4;
         final tag = tagBySecRel[secRel];
@@ -198,7 +195,7 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
 
   final attribution = WriterAttribution(
     fileLength: bytes.length,
-    byteExact: _eq(vi.serialize(), bytes),
+    byteExact: _eq(doc.emit(), bytes),
     headerBytes: header,
     infoStructBytes: infoStruct,
     sectionPrefixBytes: sectionPrefix,

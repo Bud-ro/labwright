@@ -15,14 +15,7 @@ final Uint8List _png1x1 = Uint8List.fromList(const [
   0x42, 0x60, 0x82,
 ]);
 
-DecodedSection _section(String tag, List<int> body) {
-  final bytes = Uint8List.fromList(body);
-  return DecodedSection(
-    section: ViSection(tag: tag, index: 0, dataOffset: 0, bytes: bytes),
-    bytes: bytes,
-    wasCompressed: false,
-  );
-}
+ViSection _section(String tag, List<int> body) => ViSection.loose(tag, Uint8List.fromList(body));
 
 Uint8List _dsimHeader(int pngLength) =>
     (ByteData(46)

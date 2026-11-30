@@ -55,7 +55,7 @@ import 'dart:typed_data';
 import '../byte_layout.dart';
 import '../byte_record.dart';
 import '../decode.dart' show inflateHeapPayload;
-import '../viparse.dart' show ViSection;
+import '../doc/vi_doc.dart' show ViSection;
 import 'TM80_type_map.dart';
 import 'VCTP_type_pool.dart';
 import 'vers_version.dart';
@@ -129,11 +129,11 @@ Map<int, DfdsContext> dataSpaceContexts(Iterable<ViSection> sections) {
   for (final section in sections) {
     switch (section.tag) {
       case 'vers':
-        version ??= ViVersBlock(section.bytes).versionWord;
+        version ??= ViVersBlock(section.stored).versionWord;
       case 'VCTP':
-        pool ??= ViTypePool(inflateHeapPayload(section.bytes) ?? section.bytes);
+        pool ??= ViTypePool(inflateHeapPayload(section.stored) ?? section.stored);
       case 'TM80':
-        maps[section.index] = ViTypeMap(inflateHeapPayload(section.bytes) ?? section.bytes);
+        maps[section.index] = ViTypeMap(inflateHeapPayload(section.stored) ?? section.stored);
       case 'DFDS':
         dataSpaces.add(section.index);
     }

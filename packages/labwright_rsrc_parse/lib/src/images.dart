@@ -10,7 +10,7 @@ import 'blocks/DSIM_data_space_image.dart';
 import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/icl8_icl4_ICON_icon.dart';
-import 'decode.dart';
+import 'doc/vi_doc.dart';
 
 /// A PNG stream and the section it came from.
 final class EmbeddedPng {
@@ -59,7 +59,7 @@ final class ViImages {
 /// Collects the pictures of [sections]: a legacy icon section whose payload has the depth's
 /// exact length, a `PICT` whose picture holds an uncompressed QuickTime raster, an `MNGI`
 /// PNG stream, and a `DSIM` that carries a PNG after its raster header.
-ViImages viImagesOf(Iterable<DecodedSection> sections) {
+ViImages viImagesOf(Iterable<ViSection> sections) {
   final pngs = <EmbeddedPng>[];
   final icons = <ViLegacyIcon>[];
   final rasters = <EmbeddedRaster>[];

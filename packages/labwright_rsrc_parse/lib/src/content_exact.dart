@@ -7,6 +7,7 @@ import 'package:archive/archive.dart';
 
 import 'container.dart';
 import 'decode.dart';
+import 'doc/vi_doc.dart';
 
 /// Wraps [inflated] in the compressed envelope.
 Uint8List deflateHeapPayload(Uint8List inflated) {
@@ -32,17 +33,15 @@ bool? reDeflatePreservesContent(Uint8List payload) {
 
 /// The file re-emitted with every compressed section replaced by its inflated payload.
 Uint8List contentNormalizeVi(Uint8List viBytes) {
-  final vi = ViVi.parse(viBytes);
-  final segs = [
-    for (final seg in vi.dataSegments)
-      if (seg is ViSectionData) _normalizeSection(seg) else seg,
-  ];
-  return ViVi(header: vi.header, dataSegments: segs, infoArea: vi.infoArea).serialize();
-}
-
-ViDataSegment _normalizeSection(ViSectionData seg) {
-  final inflated = inflateHeapPayload(seg.payload);
-  return inflated == null ? seg : ViSectionData(secRel: seg.secRel, payload: inflated);
+  final doc = ViDoc.parse(viBytes, heaps: false);
+  return doc.emit(
+    payloadBySecRel: {
+      for (final segment in doc.dataSegments)
+        if (segment is ViSectionData)
+          if (inflateHeapPayload(segment.bytes) case final inflated?) segment.secRel: inflated,
+    },
+    realign: false,
+  );
 }
 
 /// Whether two VIs are identical once their compressed sections are inflated.

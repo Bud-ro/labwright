@@ -1,26 +1,14 @@
-/// Builds a [BdDiagram] from a `BDHb` body: [buildBlockDiagram] runs the shared heap walk
-/// with the block diagram's own records and attributes, then the passes that depend on the
-/// finished tree. [decodeBdConstValues] runs once the data-space join has resolved each
-/// constant's type.
-///
-/// Which records feed which block-diagram fields, beyond the shared ones:
-///
-/// ```text
-/// record                                   field
-/// C4 path (0xa4), symbolName (0xc4)        BdForeignCall.libraryPath, entryPoint
-/// attributes                               BdConstant.raw and text, termBounds, termBmp,
-///                                          BdPrimitive.primResId, BdFrames.dIdx,
-///                                          BdSignal.wireTableRaw and lastSignalKind,
-///                                          BdCaseFrames.defaultFrameIndex, structRgb
-/// case selector groups                     BdCaseFrames.selectorRanges, selectorStrings
-/// array index group                        arrayIndex
-/// ```
+/// Builds a [BdDiagram] from the block-diagram rows the heap walk filled: [buildBlockDiagram]
+/// and [blockDiagramOfHeap] run the passes that depend on the finished tree, and
+/// [decodeBdConstValues] runs once the data-space join has resolved each constant's type.
 library;
 
 import 'dart:typed_data';
 
+import '../block_tag.dart';
 import '../blocks/VCTP_type_pool.dart';
-import '../heap/heap.dart';
+import '../doc/produce_doc.dart';
+import '../generated/doc_tables.dart';
 import '../heap/heap_object.dart';
 import '../heap/heap_walk.dart';
 import 'bd_diagram.dart';
@@ -28,185 +16,30 @@ import 'bd_object.dart';
 
 const int _structureAreaCap = 20000;
 
-int _signedAtWidth(int value, HeapAttrWidth width) => switch (width) {
-  HeapAttrWidth.u8 => value.toSigned(8),
-  HeapAttrWidth.u16 => value.toSigned(16),
-  HeapAttrWidth.u24 => value.toSigned(24),
-  HeapAttrWidth.rgb => value.toSigned(32),
-  _ => value,
-};
+/// The tables of one heap section of [tag] with [body] as its payload.
+DocTables looseHeapTables(String tag, Uint8List body, {int sectionIndex = 0}) =>
+    produceLoose([(tag: tag, index: sectionIndex, secRel: 0, stored: body, bytes: body, compressed: false)]);
 
-String? _selectorPoolString(Uint8List body, int offset, int lead, int span) {
-  if (lead == kHeapRecordPrefix) {
-    if (offset + 3 > body.length) return null;
-    final count = body[offset + 2];
-    if (3 + count > span || offset + 3 + count > body.length) return null;
-    return String.fromCharCodes(body.sublist(offset + 3, offset + 3 + count));
-  }
-  final attr = decodeHeapAttr(body, offset);
-  final value = attr?.asInt;
-  if (attr == null || value == null) return null;
-  final bytes = heapAttrScalarBytes(attr.width) ?? 0;
-  final chars = [for (var i = bytes - 1; i >= 0; i--) (value >> (8 * i)) & 0xff];
-  return String.fromCharCodes(chars.skipWhile((char) => char == 0));
-}
-
-/// A case structure's selector range list or string pool.
-class _SelectorCapture extends HeapGroupCapture {
-  _SelectorCapture(super.owner, this.frames, {required this.inPool});
-
-  final BdCaseFrames frames;
-  final bool inPool;
-  final List<ViSelectorRange> _ranges = [];
-  final List<String> _strings = [];
-  bool _entryOpen = false;
-  int _low = 0, _high = 0, _lowBound = 0, _highBound = 0, _frame = 0;
-
-  @override
-  void openGroup(int tag) {
-    if (tag == HeapGroupTag.selectorRange.tag && depth == 2 && !inPool) {
-      _entryOpen = true;
-      _low = _high = _lowBound = _highBound = _frame = 0;
-    }
-  }
-
-  @override
-  void closeGroup() {
-    if (_entryOpen && depth == 1) {
-      _ranges.add(
-        ViSelectorRange(
-          low: _low,
-          high: _high,
-          lowBound: ViSelectorBound.ofCode(_lowBound),
-          highBound: ViSelectorBound.ofCode(_highBound),
-          frame: _frame,
-        ),
-      );
-      _entryOpen = false;
-    }
-    if (depth != 0) return;
-    if (inPool) {
-      if (frames.selectorStrings.isEmpty) frames.selectorStrings = _strings;
-    } else if (frames.selectorRanges.isEmpty) {
-      frames.selectorRanges = _ranges;
-    }
-  }
-
-  @override
-  bool record(Uint8List body, ByteData view, int offset, int lead, int length) {
-    if (inPool) {
-      final value = _selectorPoolString(body, offset, lead, length);
-      if (value == null) return false;
-      _strings.add(value);
-      return true;
-    }
-    if (!_entryOpen) return false;
-    final attr = decodeHeapAttrIn(view, body, offset);
-    final value = attr?.asInt;
-    if (attr == null || value == null) return false;
-    final tag = attr.rawTag;
-    if (tag == SelectorRangeAttr.low.raw) {
-      _low = _signedAtWidth(value, attr.width);
-    } else if (tag == SelectorRangeAttr.high.raw) {
-      _high = _signedAtWidth(value, attr.width);
-    } else if (tag == SelectorRangeAttr.lowBound.raw) {
-      _lowBound = value;
-    } else if (tag == SelectorRangeAttr.highBound.raw) {
-      _highBound = value;
-    } else if (tag == SelectorRangeAttr.frame.raw) {
-      _frame = value;
-    } else {
-      return false;
-    }
-    return true;
-  }
-}
-
-class _BdWalk extends HeapWalkListener<BdObject> {
-  @override
-  BdObject createObject({required int oid, required int kind, required int offset}) =>
-      BdObject(oid: oid, kind: kind, offset: offset);
-
-  @override
-  HeapGroupCapture? captureGroup(BdObject owner, int tag) {
-    if (owner.caseFrames case final frames? when kViSelectorGroupTags.contains(tag)) {
-      return _SelectorCapture(owner, frames, inPool: tag == HeapGroupTag.selectorStringPool.tag);
-    }
-    if (tag == HeapGroupTag.arrayIndex.tag && owner.objectClass == BdObjectClass.array) {
-      return ArrayIndexCapture(owner);
-    }
-    return null;
-  }
-
-  @override
-  Set<HeapAttribute> get attributes => const {
-    HeapAttribute.compressedWireTable,
-    HeapAttribute.constValue,
-    HeapAttribute.dIdx,
-    HeapAttribute.lastSignalKind,
-    HeapAttribute.primResID,
-    HeapAttribute.selectDefaultCase,
-    HeapAttribute.structColor,
-    HeapAttribute.termBMPs,
-    HeapAttribute.termBounds,
-  };
-
-  @override
-  void onRecord(BdObject cur, int opcode, Uint8List body, int start, int end) {
-    final call = cur.foreignCall;
-    if (call == null) return;
-    if (opcode == HeapOpcode.path.byte) {
-      call.libraryPath ??= heapRecordPath(Uint8List.sublistView(body, start, end));
-    } else if (opcode == HeapOpcode.symbolName.byte) {
-      call.entryPoint ??= heapRecordText(Uint8List.sublistView(body, start, end));
-    }
-  }
-
-  @override
-  void onAttribute(BdObject cur, HeapAttrReading attr) {
-    switch (attr.attribute) {
-      case HeapAttribute.constValue:
-        final constant = cur.constant;
-        if (constant == null) return;
-        if (attr.asString case final text? when text.isNotEmpty) constant.text ??= text;
-        if (constant.raw == null) {
-          constant.raw = attr.flatBytes;
-          constant.scalar = attr.scalarBytes != null;
-        }
-      case HeapAttribute.termBounds:
-        cur.termBounds ??= attr.asRect;
-      case HeapAttribute.termBMPs:
-        cur.termBmp ??= attr.asInt;
-      case HeapAttribute.primResID:
-        if (cur.primitive case final primitive? when attr.scalarBytes == 2) primitive.primResId ??= attr.asInt;
-      case HeapAttribute.dIdx:
-        cur.frames?.dIdx ??= attr.asInt;
-      case HeapAttribute.compressedWireTable:
-        cur.signal?.wireTableRaw ??= attr.flatBytes;
-      case HeapAttribute.selectDefaultCase:
-        final frame = attr.asInt;
-        if (cur.caseFrames case final frames? when frame != null && frame != kViNoDefaultFrame) {
-          frames.defaultFrameIndex ??= frame;
-        }
-      case HeapAttribute.lastSignalKind:
-        final word = attr.asInt;
-        if (cur.signal case final signal? when word != null && word <= 0xffff) signal.lastSignalKind ??= word;
-      case HeapAttribute.structColor:
-        cur.structRgb ??= attr.rgb;
-      default:
-        break;
-    }
-  }
-}
-
-/// Builds the object tree of a `BDHb` body (the section payload including its length word).
-/// After the walk, label bounds are re-based on their owner, flat-sequence frames are shifted
-/// to their declared offsets, objects with size records become terminal clusters, items and
-/// help text bubble up to the owning control, unknown classes that look like nodes become
-/// nodes, unlabelled nodes take their first child label, and controls under a scrolled viewport
-/// are re-anchored.
+/// Builds the object tree of a `BDHb` body (the section payload including its length word),
+/// see [blockDiagramOfHeap].
 BdDiagram buildBlockDiagram(Uint8List body, {String? version, int sectionIndex = 0}) {
-  final diagram = BdDiagram(objects: walkHeap(body, _BdWalk()), version: version, sectionIndex: sectionIndex);
+  final tables = looseHeapTables(BlockTag.bdhb.tag, body, sectionIndex: sectionIndex);
+  return tables.heap.length == 0
+      ? BdDiagram(objects: [], version: version, sectionIndex: sectionIndex)
+      : blockDiagramOfHeap(tables, 0, version: version);
+}
+
+/// The object tree of the block-diagram heap at [heapRow]. After the walk, label bounds are
+/// re-based on their owner, flat-sequence frames are shifted to their declared offsets, objects
+/// with size records become terminal clusters, items and help text bubble up to the owning
+/// control, unknown classes that look like nodes become nodes, unlabelled nodes take their
+/// first child label, and controls under a scrolled viewport are re-anchored.
+BdDiagram blockDiagramOfHeap(DocTables tables, int heapRow, {String? version}) {
+  final diagram = BdDiagram(
+    objects: heapObjects(tables, heapRow, BdObject.row),
+    version: version,
+    sectionIndex: tables.section.index[tables.heap.section[heapRow]],
+  );
   rebaseLabelBounds(diagram);
   _shiftFlatSequenceFrames(diagram);
   for (final object in diagram.objects) {
@@ -222,7 +55,7 @@ BdDiagram buildBlockDiagram(Uint8List body, {String? version, int sectionIndex =
 
 void _shiftFlatSequenceFrames(BdDiagram diagram) {
   for (final object in diagram.objects) {
-    if (object.objectClass != BdObjectClass.flatSequence || object.absBounds == null) continue;
+    if (object.objectClass != BdObjectClass.flatSequence || !object.hasAbsBounds) continue;
     for (final frame in diagram.childrenOf(object)) {
       final local = frame.bounds;
       final abs = frame.absBounds;

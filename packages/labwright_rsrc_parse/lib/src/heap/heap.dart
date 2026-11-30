@@ -45,6 +45,7 @@ library;
 import 'dart:typed_data';
 
 import '../decode.dart';
+import '../doc/vi_doc.dart';
 
 /// Lead byte of a C4 record.
 const int kHeapRecordPrefix = 0xc4;
@@ -146,12 +147,15 @@ enum HeapOpcode {
 
   final bool isDecoded;
 
-  static final Map<int, HeapOpcode> _byByte = {
-    for (final op in values)
-      if (op != unknown) op.byte: op,
-  };
+  static final List<HeapOpcode> _byByte = () {
+    final table = List<HeapOpcode>.filled(0x100, unknown);
+    for (final op in values) {
+      if (op != unknown) table[op.byte] = op;
+    }
+    return table;
+  }();
 
-  static HeapOpcode fromByte(int opByte) => _byByte[opByte] ?? unknown;
+  static HeapOpcode fromByte(int opByte) => opByte >= 0 && opByte < _byByte.length ? _byByte[opByte] : unknown;
 }
 
 /// What a C4 record payload holds.
@@ -252,6 +256,16 @@ enum HeapAttrWidth {
   /// A counted payload of nested records.
   container,
 }
+
+/// The bytes a scalar attribute of [width] carries; null for a container or point.
+int? heapAttrScalarBytes(HeapAttrWidth width) => switch (width) {
+  HeapAttrWidth.flag => 0,
+  HeapAttrWidth.u8 => 1,
+  HeapAttrWidth.u16 => 2,
+  HeapAttrWidth.u24 => 3,
+  HeapAttrWidth.rgb => 4,
+  _ => null,
+};
 
 /// How far an attribute, token or reference name is established.
 enum AttrConfidence {
@@ -1140,7 +1154,7 @@ class HeapRect {
 List<HeapRecord> heapC4Records(Uint8List viBytes) => heapC4RecordsFromDecoded(decodeSections(viBytes));
 
 /// The C4 records of the given sections.
-List<HeapRecord> heapC4RecordsFromDecoded(Iterable<DecodedSection> decoded) => [
+List<HeapRecord> heapC4RecordsFromDecoded(Iterable<ViSection> decoded) => [
   for (final decodedSection in decoded) ...scanC4Records(decodedSection.bytes, decodedSection.tag),
 ];
 
