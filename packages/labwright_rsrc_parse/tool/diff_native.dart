@@ -15,6 +15,18 @@ const String _seedFlag = '--seed';
 const String _editEveryFlag = '--edit-every';
 const String _onlyMutationsFlag = '--only-mutations';
 const String _corpusFlag = '--corpus';
+const String _noHeapsFlag = '--no-heaps';
+const String _heapBodyKind = 'heap body';
+const int _bdhbTag = 0x42444862;
+const int _fphbTag = 0x46504862;
+const List<int> _recordLeads = [
+  0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x14, 0x19, 0x25, 0x56, //
+  0x58, 0x7f, 0x80, 0xc4, 0xc5, 0xc6, 0xfb, 0xfd, 0xfe, 0xff,
+];
+const int _maxHeapChanges = 4;
+const int _maxHeapFill = 8;
+const int _maxHeapCopy = 64;
+const int _cutHeapEvery = 5;
 const int _defaultMutations = 4000;
 const int _defaultSeed = 1;
 const int _defaultEditEvery = 25;
@@ -56,9 +68,10 @@ typedef _Outcome = ({int status, int detail, Uint8List? block});
 typedef _Edit = ({int secRel, Uint8List payload, bool deflate});
 
 final class _Native {
-  _Native(this.directory) : _library = DynamicLibrary.open('$directory/$_libraryFile');
+  _Native(this.directory, this.flags) : _library = DynamicLibrary.open('$directory/$_libraryFile');
 
   final String directory;
+  final int flags;
   final DynamicLibrary _library;
   final Stopwatch parsing = Stopwatch();
   final _Buffer _out = _Buffer(Uint64List.bytesPerElement);
@@ -146,7 +159,7 @@ final class _Native {
 
   _Outcome parse(_Buffer file, int length) {
     parsing.start();
-    final status = _parse(file.pointer, length, 0, _out.pointer.cast(), _detail.pointer.cast());
+    final status = _parse(file.pointer, length, flags, _out.pointer.cast(), _detail.pointer.cast());
     parsing.stop();
     return _take(status);
   }
@@ -161,7 +174,7 @@ final class _Native {
       inflated.length,
       rowBuffer.pointer.cast(),
       rows.length ~/ looseSectionWords,
-      0,
+      flags,
       _out.pointer.cast(),
       _detail.pointer.cast(),
     );
@@ -243,6 +256,7 @@ final class _Differ {
   int emittedUnedited = 0;
   int refused = 0;
   int compressedSections = 0;
+  int heapObjects = 0;
 
   void _count(String check) => checks[check] = (checks[check] ?? 0) + 1;
 
@@ -347,6 +361,15 @@ final class _Differ {
     emitEdited(where, doc, [twice], realign: true, payloadBytes: twice.payload.length - 1);
   }
 
+  void heapBody(String where, int tag, Uint8List body) {
+    final rows = Uint32List.fromList([tag, 0, 0, 0, body.length, 0, body.length, 0]);
+    final empty = Uint8List(0);
+    final left = reference.parseSections(body, empty, rows), right = candidate.parseSections(body, empty, rows);
+    if (_agree('parse of mutated heap body', where, left, right) && left.block != null) {
+      heapObjects += bindTables(left.block!).object.length;
+    }
+  }
+
   void loose(String where, Uint8List doc) {
     final tables = bindTables(doc);
     final section = tables.section;
@@ -387,7 +410,38 @@ final class _Mutator {
 
   final Random random;
 
-  static const List<String> kinds = ['truncate', 'flip', 'header', 'info', 'info word', 'envelope'];
+  static const List<String> kinds = ['truncate', 'flip', 'header', 'info', 'info word', 'envelope', _heapBodyKind];
+
+  Uint8List heapBody(Uint8List body, int round) {
+    final data = Uint8List.fromList(body);
+    if (data.isEmpty) return data;
+    final changes = 1 + random.nextInt(_maxHeapChanges);
+    for (var change = 0; change < changes; change++) {
+      final at = random.nextInt(data.length);
+      switch (random.nextInt(6)) {
+        case 0:
+          data[at] ^= 1 << random.nextInt(_bitsPerByte);
+        case 1:
+          data[at] = _recordLeads[random.nextInt(_recordLeads.length)];
+        case 2:
+          data[at] = random.nextInt(1 << _bitsPerByte);
+        case 3:
+          final run = min(data.length - at, 1 + random.nextInt(_maxHeapFill));
+          data.fillRange(at, at + run, _recordLeads[random.nextInt(_recordLeads.length)]);
+        case 4:
+          final run = min(data.length - at, 1 + random.nextInt(_maxHeapCopy));
+          final from = random.nextInt(data.length - run + 1);
+          data.setRange(at, at + run, Uint8List.fromList(Uint8List.sublistView(data, from, from + run)));
+        default:
+          final run = min(data.length - at, _wordSize);
+          for (var i = 0; i < run; i++) {
+            data[at + i] = random.nextInt(1 << _bitsPerByte);
+          }
+      }
+    }
+    final cut = round % _cutHeapEvery == _cutHeapEvery - 1;
+    return cut ? Uint8List.sublistView(data, 0, random.nextInt(data.length + 1)) : data;
+  }
 
   int _within(int from, int to) => to <= from ? from : from + random.nextInt(to - from);
 
@@ -464,11 +518,13 @@ void main(List<String> args) {
   if (args.length < 2) {
     stderr.writeln(
       'usage: diff_native.dart <reference library directory> <candidate library directory> '
-      '[$_mutationsFlag n] [$_seedFlag n] [$_editEveryFlag n] [$_onlyMutationsFlag] [$_corpusFlag directory]',
+      '[$_mutationsFlag n] [$_seedFlag n] [$_editEveryFlag n] [$_onlyMutationsFlag] [$_corpusFlag directory] '
+      '[$_noHeapsFlag]',
     );
     exit(2);
   }
-  final differ = _Differ(_Native(args[0]), _Native(args[1]));
+  final flags = args.contains(_noHeapsFlag) ? 0 : ParseFlag.heaps;
+  final differ = _Differ(_Native(args[0], flags), _Native(args[1], flags));
   final mutations = _option(args, _mutationsFlag, _defaultMutations);
   final editEvery = _option(args, _editEveryFlag, _defaultEditEvery);
   final onlyMutations = args.contains(_onlyMutationsFlag);
@@ -476,6 +532,7 @@ void main(List<String> args) {
   final corpusAt = args.indexOf(_corpusFlag);
   final files = listCorpusVis(corpusAt < 0 ? corpusVi : Directory(args[corpusAt + 1]));
   final every = max(1, files.length ~/ max(1, mutations ~/ _Mutator.kinds.length));
+  final rounds = max(1, (mutations / ((files.length / every).ceil() * _Mutator.kinds.length)).ceil());
   var mutated = 0;
   for (final (i, file) in files.indexed) {
     final bytes = readCorpusVi(file);
@@ -494,13 +551,33 @@ void main(List<String> args) {
       }
       if (mutates) {
         final tables = doc == null ? null : bindTables(doc);
-        for (final kind in _Mutator.kinds) {
-          buffer.view.setAll(0, bytes);
-          final length = mutator.mutate(kind, buffer.view, tables);
-          mutated++;
-          final damaged = differ.parse('parse mutated ($kind)', '$where #$mutated', buffer, length);
-          final damagedDoc = damaged?.block;
-          if (damagedDoc != null) differ.emitUnedited('emit of mutated ($kind)', '$where #$mutated', damagedDoc, null);
+        final heaps = [
+          if (tables != null)
+            for (var row = 0; row < tables.section.length; row++)
+              if ((tables.section.tag[row] == _bdhbTag || tables.section.tag[row] == _fphbTag) &&
+                  tables.section.bodyLen[row] != 0)
+                row,
+        ];
+        for (var round = 0; round < rounds; round++) {
+          for (final kind in _Mutator.kinds) {
+            mutated++;
+            if (kind == _heapBodyKind && heaps.isNotEmpty) {
+              final row = heaps[mutator.random.nextInt(heaps.length)];
+              differ.heapBody(
+                '$where #$mutated',
+                tables!.section.tag[row],
+                mutator.heapBody(_body(tables, row), round),
+              );
+              continue;
+            }
+            buffer.view.setAll(0, bytes);
+            final length = mutator.mutate(kind == _heapBodyKind ? 'flip' : kind, buffer.view, tables);
+            final damaged = differ.parse('parse mutated ($kind)', '$where #$mutated', buffer, length);
+            final damagedDoc = damaged?.block;
+            if (damagedDoc != null) {
+              differ.emitUnedited('emit of mutated ($kind)', '$where #$mutated', damagedDoc, null);
+            }
+          }
         }
       }
     }
@@ -512,7 +589,8 @@ void main(List<String> args) {
   stdout.writeln(
     'files=${files.length} mutated=$mutated unedited_emits=${differ.emittedUnedited} '
     'equal_to_file=${differ.emittedEqualToFile} refused_parses=${differ.refused} '
-    'compressed_sections=${differ.compressedSections} differences=${differ.differences} '
+    'compressed_sections=${differ.compressedSections} mutated_heap_objects=${differ.heapObjects} '
+    'differences=${differ.differences} '
     'reference_parse_s=${(differ.reference.parsing.elapsedMicroseconds / 1e6).toStringAsFixed(3)} '
     'candidate_parse_s=${(differ.candidate.parsing.elapsedMicroseconds / 1e6).toStringAsFixed(3)}',
   );
