@@ -1,3 +1,5 @@
+with Lw.Records;
+
 package body Lw.Document is
 
    use Lw.Octets;
@@ -132,6 +134,7 @@ package body Lw.Document is
    end Recall_Placed;
 
    procedure Put_U8 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U8) with
+     Inline,
      Pre => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_U8 and then Row < L.Lengths (Column)
    is
    begin
@@ -140,7 +143,11 @@ package body Lw.Document is
    end Put_U8;
 
    procedure Put_U16 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U16) with
-     Pre => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_U16 and then Row < L.Lengths (Column)
+     Inline,
+     Pre =>
+       Sealable (L, Block)
+       and then Column_Scalar (Column) in Scalar_U16 | Scalar_I16
+       and then Row < L.Lengths (Column)
    is
    begin
       Recall_Placed (L, Column);
@@ -148,12 +155,25 @@ package body Lw.Document is
    end Put_U16;
 
    procedure Put_U32 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U32) with
-     Pre => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_U32 and then Row < L.Lengths (Column)
+     Inline,
+     Pre =>
+       Sealable (L, Block)
+       and then Column_Scalar (Column) in Scalar_U32 | Scalar_I32
+       and then Row < L.Lengths (Column)
    is
    begin
       Recall_Placed (L, Column);
       Put_Host_U32 (Block, L.Offsets (Column) + U32_Size * Row, Value);
    end Put_U32;
+
+   procedure Put_U64 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U64) with
+     Inline,
+     Pre => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_F64 and then Row < L.Lengths (Column)
+   is
+   begin
+      Recall_Placed (L, Column);
+      Put_Host_U64 (Block, L.Offsets (Column) + U64_Size * Row, Value);
+   end Put_U64;
 
    procedure Write_Header (Block : in out Bytes; L : Layout) with
      Pre => Sealable (L, Block)
@@ -236,29 +256,334 @@ package body Lw.Document is
       end loop;
    end Write_Sections;
 
-   function Own_Rows (Rows : Container.Section_Table) return Offset with
-     Post => Own_Rows'Result <= Rows'Length
+   procedure Write_Heaps (Block : in out Bytes; L : Layout; Rows : Heap.Heap_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Heap_Section .. Col_Heap_Objects_Count => L.Lengths (C) = Rows'Length)
    is
-      Own : Offset := 0;
    begin
       for Row in Rows'Range loop
-         pragma Loop_Invariant (Own <= Row);
-         if Rows (Row).Space = Section_Space'Pos (Tables.Own) then
-            Own := Own + 1;
-         end if;
+         Put_U32 (Block, L, Col_Heap_Section, Row, Rows (Row).Section);
+         Put_U8 (Block, L, Col_Heap_Kind, Row, Rows (Row).Kind);
+         Put_U32 (Block, L, Col_Heap_Objects_First, Row, Rows (Row).Objects_First);
+         Put_U32 (Block, L, Col_Heap_Objects_Count, Row, Rows (Row).Objects_Count);
       end loop;
-      return Own;
-   end Own_Rows;
+   end Write_Heaps;
+
+   procedure Write_Objects (Block : in out Bytes; L : Layout; Rows : Heap.Object_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Object_Present .. Col_Object_Detail => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Object_Present, Row, Rows (Row).Present);
+         Put_U32 (Block, L, Col_Object_Oid, Row, Rows (Row).Oid);
+         Put_U16 (Block, L, Col_Object_Class_Code, Row, Rows (Row).Class_Code);
+         Put_U32 (Block, L, Col_Object_Parent, Row, Records.To_U32 (Rows (Row).Parent));
+         Put_U32 (Block, L, Col_Object_Offset, Row, Rows (Row).Offset);
+         Put_U32 (Block, L, Col_Object_End, Row, Rows (Row).End_Field);
+         Put_U8 (Block, L, Col_Object_Type_Evidence, Row, Rows (Row).Type_Evidence);
+         Put_U32 (Block, L, Col_Object_Term_Count, Row, Rows (Row).Term_Count);
+         Put_U32 (Block, L, Col_Object_Obj_Flags, Row, Rows (Row).Obj_Flags);
+         Put_U32 (Block, L, Col_Object_Type_Desc_Idx, Row, Rows (Row).Type_Desc_Idx);
+         Put_U16 (Block, L, Col_Object_Term_Bounds_Top, Row, Records.To_U16 (Rows (Row).Term_Bounds_Top));
+         Put_U16 (Block, L, Col_Object_Term_Bounds_Left, Row, Records.To_U16 (Rows (Row).Term_Bounds_Left));
+         Put_U16 (Block, L, Col_Object_Term_Bounds_Bottom, Row, Records.To_U16 (Rows (Row).Term_Bounds_Bottom));
+         Put_U16 (Block, L, Col_Object_Term_Bounds_Right, Row, Records.To_U16 (Rows (Row).Term_Bounds_Right));
+         Put_U32 (Block, L, Col_Object_Refs_End, Row, Rows (Row).Refs_End);
+         Put_U32 (Block, L, Col_Object_Payload, Row, Records.To_U32 (Rows (Row).Payload));
+         Put_U32 (Block, L, Col_Object_Bounds, Row, Records.To_U32 (Rows (Row).Bounds));
+         Put_U32 (Block, L, Col_Object_Color, Row, Records.To_U32 (Rows (Row).Color));
+         Put_U32 (Block, L, Col_Object_Detail, Row, Records.To_U32 (Rows (Row).Detail));
+      end loop;
+   end Write_Objects;
+
+   procedure Write_Bounds (Block : in out Bytes; L : Layout; Rows : Heap.Bounds_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Object_Bounds_Bounds_Top .. Col_Object_Bounds_Offset => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U16 (Block, L, Col_Object_Bounds_Bounds_Top, Row, Records.To_U16 (Rows (Row).Bounds_Top));
+         Put_U16 (Block, L, Col_Object_Bounds_Bounds_Left, Row, Records.To_U16 (Rows (Row).Bounds_Left));
+         Put_U16 (Block, L, Col_Object_Bounds_Bounds_Bottom, Row, Records.To_U16 (Rows (Row).Bounds_Bottom));
+         Put_U16 (Block, L, Col_Object_Bounds_Bounds_Right, Row, Records.To_U16 (Rows (Row).Bounds_Right));
+         Put_U32 (Block, L, Col_Object_Bounds_Abs_Bounds_Top, Row, Records.To_U32 (Rows (Row).Abs_Bounds_Top));
+         Put_U32 (Block, L, Col_Object_Bounds_Abs_Bounds_Left, Row, Records.To_U32 (Rows (Row).Abs_Bounds_Left));
+         Put_U32 (Block, L, Col_Object_Bounds_Abs_Bounds_Bottom, Row, Records.To_U32 (Rows (Row).Abs_Bounds_Bottom));
+         Put_U32 (Block, L, Col_Object_Bounds_Abs_Bounds_Right, Row, Records.To_U32 (Rows (Row).Abs_Bounds_Right));
+         Put_U32 (Block, L, Col_Object_Bounds_Offset, Row, Rows (Row).Offset);
+      end loop;
+   end Write_Bounds;
+
+   procedure Write_Colors (Block : in out Bytes; L : Layout; Rows : Heap.Color_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Object_Color_Present .. Col_Object_Color_Chrome_Rgb => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Object_Color_Present, Row, Rows (Row).Present);
+         Put_U32 (Block, L, Col_Object_Color_Bg_Rgb, Row, Rows (Row).Bg_Rgb);
+         Put_U32 (Block, L, Col_Object_Color_Fg_Rgb, Row, Rows (Row).Fg_Rgb);
+         Put_U32 (Block, L, Col_Object_Color_Content_Rgb, Row, Rows (Row).Content_Rgb);
+         Put_U32 (Block, L, Col_Object_Color_Chrome_Rgb, Row, Rows (Row).Chrome_Rgb);
+      end loop;
+   end Write_Colors;
+
+   procedure Write_Details (Block : in out Bytes; L : Layout; Rows : Heap.Detail_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Object_Detail_Present .. Col_Object_Detail_Con_Num => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Object_Detail_Present, Row, Rows (Row).Present);
+         Put_U32 (Block, L, Col_Object_Detail_Label_Offset, Row, Rows (Row).Label_Offset);
+         Put_U32 (Block, L, Col_Object_Detail_Label_Length, Row, Rows (Row).Label_Length);
+         Put_U32 (Block, L, Col_Object_Detail_Label_At, Row, Rows (Row).Label_At);
+         Put_U32 (Block, L, Col_Object_Detail_Label_Len, Row, Rows (Row).Label_Len);
+         Put_U32 (Block, L, Col_Object_Detail_Help_Text_At, Row, Rows (Row).Help_Text_At);
+         Put_U32 (Block, L, Col_Object_Detail_Help_Text_Len, Row, Rows (Row).Help_Text_Len);
+         Put_U32 (Block, L, Col_Object_Detail_Display_Format_At, Row, Rows (Row).Display_Format_At);
+         Put_U32 (Block, L, Col_Object_Detail_Display_Format_Len, Row, Rows (Row).Display_Format_Len);
+         Put_U32 (Block, L, Col_Object_Detail_Label_Mode_Word, Row, Rows (Row).Label_Mode_Word);
+         Put_U32 (Block, L, Col_Object_Detail_Array_Index, Row, Rows (Row).Array_Index);
+         Put_U32 (Block, L, Col_Object_Detail_Text_Runs_First, Row, Rows (Row).Text_Runs_First);
+         Put_U32 (Block, L, Col_Object_Detail_Text_Runs_Count, Row, Rows (Row).Text_Runs_Count);
+         Put_U32 (Block, L, Col_Object_Detail_Items_First, Row, Rows (Row).Items_First);
+         Put_U32 (Block, L, Col_Object_Detail_Items_Count, Row, Rows (Row).Items_Count);
+         Put_U32 (Block, L, Col_Object_Detail_Term_Bmp, Row, Rows (Row).Term_Bmp);
+         Put_U32 (Block, L, Col_Object_Detail_Con_Num, Row, Rows (Row).Con_Num);
+      end loop;
+   end Write_Details;
+
+   procedure Write_Refs (Block : in out Bytes; L : Layout; Rows : Heap.Ref_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Ref_Owner .. Col_Ref_Target => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Ref_Owner, Row, Rows (Row).Owner);
+         Put_U16 (Block, L, Col_Ref_Kind, Row, Rows (Row).Kind);
+         Put_U32 (Block, L, Col_Ref_Target, Row, Rows (Row).Target);
+      end loop;
+   end Write_Refs;
+
+   procedure Write_Text_Runs (Block : in out Bytes; L : Layout; Rows : Heap.Text_Run_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Text_Run_Start .. Col_Text_Run_Font_Id => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Text_Run_Start, Row, Rows (Row).Start);
+         Put_U32 (Block, L, Col_Text_Run_Font_Id, Row, Rows (Row).Font_Id);
+      end loop;
+   end Write_Text_Runs;
+
+   procedure Write_Items (Block : in out Bytes; L : Layout; Rows : Heap.Item_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Item_Text_At .. Col_Item_Text_Len => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Item_Text_At, Row, Rows (Row).Text_At);
+         Put_U32 (Block, L, Col_Item_Text_Len, Row, Rows (Row).Text_Len);
+      end loop;
+   end Write_Items;
+
+   procedure Write_Selector_Ranges (Block : in out Bytes; L : Layout; Rows : Heap.Selector_Range_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Selector_Range_Low .. Col_Selector_Range_Frame => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Selector_Range_Low, Row, Records.To_U32 (Rows (Row).Low));
+         Put_U32 (Block, L, Col_Selector_Range_High, Row, Records.To_U32 (Rows (Row).High));
+         Put_U32 (Block, L, Col_Selector_Range_Low_Bound, Row, Rows (Row).Low_Bound);
+         Put_U32 (Block, L, Col_Selector_Range_High_Bound, Row, Rows (Row).High_Bound);
+         Put_U32 (Block, L, Col_Selector_Range_Frame, Row, Rows (Row).Frame);
+      end loop;
+   end Write_Selector_Ranges;
+
+   procedure Write_Selector_Strings (Block : in out Bytes; L : Layout; Rows : Heap.Selector_String_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then
+         (for all C in Col_Selector_String_Text_At .. Col_Selector_String_Text_Len => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Selector_String_Text_At, Row, Rows (Row).Text_At);
+         Put_U32 (Block, L, Col_Selector_String_Text_Len, Row, Rows (Row).Text_Len);
+      end loop;
+   end Write_Selector_Strings;
+
+   procedure Write_Plot_Names (Block : in out Bytes; L : Layout; Rows : Heap.Plot_Name_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Plot_Name_Owner .. Col_Plot_Name_Text_Len => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Plot_Name_Owner, Row, Rows (Row).Owner);
+         Put_U32 (Block, L, Col_Plot_Name_Text_At, Row, Rows (Row).Text_At);
+         Put_U32 (Block, L, Col_Plot_Name_Text_Len, Row, Rows (Row).Text_Len);
+      end loop;
+   end Write_Plot_Names;
+
+   procedure Write_Plot_Colors (Block : in out Bytes; L : Layout; Rows : Heap.Plot_Color_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Plot_Color_Owner .. Col_Plot_Color_Rgb => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Plot_Color_Owner, Row, Rows (Row).Owner);
+         Put_U32 (Block, L, Col_Plot_Color_Rgb, Row, Rows (Row).Rgb);
+      end loop;
+   end Write_Plot_Colors;
+
+   procedure Write_Constants (Block : in out Bytes; L : Layout; Rows : Heap.Constant_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Bd_Constant_Present .. Col_Bd_Constant_Text_Len => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Bd_Constant_Present, Row, Rows (Row).Present);
+         Put_U32 (Block, L, Col_Bd_Constant_Raw_At, Row, Rows (Row).Raw_At);
+         Put_U32 (Block, L, Col_Bd_Constant_Raw_Len, Row, Rows (Row).Raw_Len);
+         Put_U8 (Block, L, Col_Bd_Constant_Scalar, Row, Rows (Row).Scalar);
+         Put_U32 (Block, L, Col_Bd_Constant_Text_At, Row, Rows (Row).Text_At);
+         Put_U32 (Block, L, Col_Bd_Constant_Text_Len, Row, Rows (Row).Text_Len);
+      end loop;
+   end Write_Constants;
+
+   procedure Write_Frame_Rows (Block : in out Bytes; L : Layout; Rows : Heap.Frames_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then
+         (for all C in Col_Bd_Frames_Present .. Col_Bd_Frames_Selector_Strings_Count => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Bd_Frames_Present, Row, Rows (Row).Present);
+         Put_U32 (Block, L, Col_Bd_Frames_D_Idx, Row, Rows (Row).D_Idx);
+         Put_U32 (Block, L, Col_Bd_Frames_Default_Frame, Row, Rows (Row).Default_Frame);
+         Put_U32 (Block, L, Col_Bd_Frames_Selector_Ranges_First, Row, Rows (Row).Selector_Ranges_First);
+         Put_U32 (Block, L, Col_Bd_Frames_Selector_Ranges_Count, Row, Rows (Row).Selector_Ranges_Count);
+         Put_U32 (Block, L, Col_Bd_Frames_Selector_Strings_First, Row, Rows (Row).Selector_Strings_First);
+         Put_U32 (Block, L, Col_Bd_Frames_Selector_Strings_Count, Row, Rows (Row).Selector_Strings_Count);
+      end loop;
+   end Write_Frame_Rows;
+
+   procedure Write_Signals (Block : in out Bytes; L : Layout; Rows : Heap.Signal_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Bd_Signal_Present .. Col_Bd_Signal_Last_Signal_Kind => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Bd_Signal_Present, Row, Rows (Row).Present);
+         Put_U32 (Block, L, Col_Bd_Signal_Wire_Table_At, Row, Rows (Row).Wire_Table_At);
+         Put_U32 (Block, L, Col_Bd_Signal_Wire_Table_Len, Row, Rows (Row).Wire_Table_Len);
+         Put_U16 (Block, L, Col_Bd_Signal_Last_Signal_Kind, Row, Rows (Row).Last_Signal_Kind);
+      end loop;
+   end Write_Signals;
+
+   procedure Write_Primitives (Block : in out Bytes; L : Layout; Rows : Heap.Primitive_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Bd_Primitive_Present .. Col_Bd_Primitive_Prim_Res_Id => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Bd_Primitive_Present, Row, Rows (Row).Present);
+         Put_U16 (Block, L, Col_Bd_Primitive_Prim_Res_Id, Row, Rows (Row).Prim_Res_Id);
+      end loop;
+   end Write_Primitives;
+
+   procedure Write_Calls (Block : in out Bytes; L : Layout; Rows : Heap.Foreign_Call_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then
+         (for all C in Col_Bd_Foreign_Call_Present .. Col_Bd_Foreign_Call_Entry_Point_Len =>
+            L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Bd_Foreign_Call_Present, Row, Rows (Row).Present);
+         Put_U32 (Block, L, Col_Bd_Foreign_Call_Library_Path_At, Row, Rows (Row).Library_Path_At);
+         Put_U32 (Block, L, Col_Bd_Foreign_Call_Library_Path_Len, Row, Rows (Row).Library_Path_Len);
+         Put_U32 (Block, L, Col_Bd_Foreign_Call_Entry_Point_At, Row, Rows (Row).Entry_Point_At);
+         Put_U32 (Block, L, Col_Bd_Foreign_Call_Entry_Point_Len, Row, Rows (Row).Entry_Point_Len);
+      end loop;
+   end Write_Calls;
+
+   procedure Write_Numerics (Block : in out Bytes; L : Layout; Rows : Heap.Numeric_Range_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then (for all C in Col_Fp_Numeric_Range_Present .. Col_Fp_Numeric_Range_Max => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U8 (Block, L, Col_Fp_Numeric_Range_Present, Row, Rows (Row).Present);
+         Put_U64 (Block, L, Col_Fp_Numeric_Range_Min, Row, Rows (Row).Min_Bits);
+         Put_U64 (Block, L, Col_Fp_Numeric_Range_Max, Row, Rows (Row).Max_Bits);
+      end loop;
+   end Write_Numerics;
+
+   procedure Write_Graphs (Block : in out Bytes; L : Layout; Rows : Heap.Graph_Table) with
+     Pre =>
+       Sealable (L, Block)
+       and then
+         (for all C in Col_Fp_Graph_Plot_Names_First .. Col_Fp_Graph_Plot_Colors_Count => L.Lengths (C) = Rows'Length)
+   is
+   begin
+      for Row in Rows'Range loop
+         Put_U32 (Block, L, Col_Fp_Graph_Plot_Names_First, Row, Rows (Row).Plot_Names_First);
+         Put_U32 (Block, L, Col_Fp_Graph_Plot_Names_Count, Row, Rows (Row).Plot_Names_Count);
+         Put_U32 (Block, L, Col_Fp_Graph_Plot_Colors_First, Row, Rows (Row).Plot_Colors_First);
+         Put_U32 (Block, L, Col_Fp_Graph_Plot_Colors_Count, Row, Rows (Row).Plot_Colors_Count);
+      end loop;
+   end Write_Graphs;
 
    procedure Seal
-     (File            : Bytes;
-      H               : Container.Header;
-      Has_Container   : Boolean;
-      Rows            : Container.Section_Table;
-      Inflated        : Bytes;
-      Inflated_Length : Offset;
-      Block           : in out Bytes;
-      Sealed          : out Boolean)
+     (File             : Bytes;
+      H                : Container.Header;
+      Has_Container    : Boolean;
+      Rows             : Container.Section_Table;
+      Inflated         : Bytes;
+      Inflated_Length  : Offset;
+      Heaps            : Heap.Heap_Table;
+      Objects          : Heap.Object_Table;
+      Bounds           : Heap.Bounds_Table;
+      Colors           : Heap.Color_Table;
+      Details          : Heap.Detail_Table;
+      Refs             : Heap.Ref_Table;
+      Text_Runs        : Heap.Text_Run_Table;
+      Items            : Heap.Item_Table;
+      Selector_Ranges  : Heap.Selector_Range_Table;
+      Selector_Strings : Heap.Selector_String_Table;
+      Plot_Names       : Heap.Plot_Name_Table;
+      Plot_Colors      : Heap.Plot_Color_Table;
+      Constants        : Heap.Constant_Table;
+      Frame_Rows       : Heap.Frames_Table;
+      Signals          : Heap.Signal_Table;
+      Primitives       : Heap.Primitive_Table;
+      Calls            : Heap.Foreign_Call_Table;
+      Numerics         : Heap.Numeric_Range_Table;
+      Graphs           : Heap.Graph_Table;
+      Strings          : Bytes;
+      Block            : in out Bytes;
+      Sealed           : out Boolean)
    is
       L    : Layout;
       Fits : Boolean;
@@ -268,10 +593,31 @@ package body Lw.Document is
          return;
       end if;
       Compute
-        ((if Has_Container then Parsed_Counts (H.Block_Count, Rows'Length) else Loose_Counts (Rows'Length)),
+        ([Container_Table        => (if Has_Container then 1 else 0),
+          Block_Table            => (if Has_Container then H.Block_Count else 0),
+          Section_Table          => Rows'Length,
+          Heap_Table             => Heaps'Length,
+          Object_Table           => Objects'Length,
+          Object_Bounds_Table    => Bounds'Length,
+          Object_Color_Table     => Colors'Length,
+          Object_Detail_Table    => Details'Length,
+          Ref_Table              => Refs'Length,
+          Text_Run_Table         => Text_Runs'Length,
+          Item_Table             => Items'Length,
+          Selector_Range_Table   => Selector_Ranges'Length,
+          Selector_String_Table  => Selector_Strings'Length,
+          Plot_Name_Table        => Plot_Names'Length,
+          Plot_Color_Table       => Plot_Colors'Length,
+          Bd_Constant_Table      => Constants'Length,
+          Bd_Frames_Table        => Frame_Rows'Length,
+          Bd_Signal_Table        => Signals'Length,
+          Bd_Primitive_Table     => Primitives'Length,
+          Bd_Foreign_Call_Table  => Calls'Length,
+          Fp_Numeric_Range_Table => Numerics'Length,
+          Fp_Graph_Table         => Graphs'Length],
          File'Length,
          Inflated_Length,
-         0,
+         Strings'Length,
          L,
          Fits);
       if not Fits or else L.Size /= Block'Length then
@@ -280,14 +626,35 @@ package body Lw.Document is
       Write_Header (Block, L);
       Zero_Gaps (Block, L);
       if Has_Container then
-         Write_Container (Block, L, File, H, Own_Rows (Rows));
+         Write_Container (Block, L, File, H, Container.Own_Rows (Rows));
          Write_Blocks (Block, L, File, H);
       end if;
       Write_Sections (Block, L, Rows);
+      Write_Heaps (Block, L, Heaps);
+      Write_Objects (Block, L, Objects);
+      Write_Bounds (Block, L, Bounds);
+      Write_Colors (Block, L, Colors);
+      Write_Details (Block, L, Details);
+      Write_Refs (Block, L, Refs);
+      Write_Text_Runs (Block, L, Text_Runs);
+      Write_Items (Block, L, Items);
+      Write_Selector_Ranges (Block, L, Selector_Ranges);
+      Write_Selector_Strings (Block, L, Selector_Strings);
+      Write_Plot_Names (Block, L, Plot_Names);
+      Write_Plot_Colors (Block, L, Plot_Colors);
+      Write_Constants (Block, L, Constants);
+      Write_Frame_Rows (Block, L, Frame_Rows);
+      Write_Signals (Block, L, Signals);
+      Write_Primitives (Block, L, Primitives);
+      Write_Calls (Block, L, Calls);
+      Write_Numerics (Block, L, Numerics);
+      Write_Graphs (Block, L, Graphs);
       Recall_Placed (L, Col_Arena_File);
       Copy (File, 0, Block, L.Offsets (Col_Arena_File), File'Length);
       Recall_Placed (L, Col_Arena_Inflated);
       Copy (Inflated, 0, Block, L.Offsets (Col_Arena_Inflated), Inflated_Length);
+      Recall_Placed (L, Col_Arena_Strings);
+      Copy (Strings, 0, Block, L.Offsets (Col_Arena_Strings), Strings'Length);
       Sealed := True;
    end Seal;
 

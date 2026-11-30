@@ -1,3 +1,4 @@
+with Lw.Consistency;
 with Lw.Document;
 with Lw.Inflate;
 
@@ -75,7 +76,7 @@ package body Lw.Api is
          Report (Output, Result, 0);
          return;
       end if;
-      Document.Compute (Document.Parsed_Counts (H.Block_Count, Count), File'Length, Used, 0, L, Fits);
+      Document.Compute (Document.Counts (1, H.Block_Count, Count, Heap.No_Rows), File'Length, Used, 0, L, Fits);
       if not Fits then
          Report (Output, Out_Of_Memory, 0);
          return;
@@ -119,7 +120,7 @@ package body Lw.Api is
             Space      => Section_Space'Pos (Own),
             Compressed => (if Loose (Row).Compressed /= 0 then 1 else 0));
       end loop;
-      Document.Compute (Document.Loose_Counts (Loose'Length), File'Length, Inflated'Length, 0, L, Fits);
+      Document.Compute (Document.Counts (0, 0, Loose'Length, Heap.No_Rows), File'Length, Inflated'Length, 0, L, Fits);
       if not Fits then
          Report (Output, Out_Of_Memory, 0);
          return;
@@ -128,14 +129,253 @@ package body Lw.Api is
       Report (Output, Ok, 0);
    end Sections_Build;
 
+   procedure Need (Needed : in out Scratch_Words; Target : Scratch; Value : Offset) is
+   begin
+      Needed (Scratch'Pos (Target)) := U64 (Value);
+   end Need;
+
+   procedure Heap_Sizes (Sizes : in out Scratch_Words) is
+   begin
+      Need (Sizes, Stack_Scratch, Heap.Frame'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Heap_Scratch, Heap_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Object_Scratch, Object_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Bounds_Scratch, Object_Bounds_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Color_Scratch, Object_Color_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Detail_Scratch, Object_Detail_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Ref_Scratch, Ref_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Text_Run_Scratch, Text_Run_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Item_Scratch, Item_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Selector_Range_Scratch, Selector_Range_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Selector_String_Scratch, Selector_String_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Name_Scratch, Plot_Name_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Color_Scratch, Plot_Color_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Constant_Scratch, Bd_Constant_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Frames_Scratch, Bd_Frames_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Signal_Scratch, Bd_Signal_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Primitive_Scratch, Bd_Primitive_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Foreign_Call_Scratch, Bd_Foreign_Call_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Numeric_Range_Scratch, Heap.Numeric_Range_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Graph_Scratch, Fp_Graph_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Strings_Scratch, 1);
+      Need (Sizes, Ref_Source_Scratch, Ref_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Name_Source_Scratch, Plot_Name_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Color_Source_Scratch, Plot_Color_Row'Object_Size / Storage_Unit_Bits);
+   end Heap_Sizes;
+
+   procedure Need_Rows (Needed : in out Scratch_Words; C : Heap.Tally) is
+   begin
+      Need (Needed, Heap_Scratch, C.Heaps);
+      Need (Needed, Object_Scratch, C.Objects);
+      Need (Needed, Bounds_Scratch, C.Bounds);
+      Need (Needed, Color_Scratch, C.Colors);
+      Need (Needed, Detail_Scratch, C.Details);
+      Need (Needed, Ref_Scratch, C.Refs);
+      Need (Needed, Text_Run_Scratch, C.Text_Runs);
+      Need (Needed, Item_Scratch, C.Items);
+      Need (Needed, Selector_Range_Scratch, C.Selector_Ranges);
+      Need (Needed, Selector_String_Scratch, C.Selector_Strings);
+      Need (Needed, Plot_Name_Scratch, C.Plot_Names);
+      Need (Needed, Plot_Color_Scratch, C.Plot_Colors);
+      Need (Needed, Constant_Scratch, C.Constants);
+      Need (Needed, Frames_Scratch, C.Frame_Rows);
+      Need (Needed, Signal_Scratch, C.Signals);
+      Need (Needed, Primitive_Scratch, C.Primitives);
+      Need (Needed, Foreign_Call_Scratch, C.Calls);
+      Need (Needed, Numeric_Range_Scratch, C.Numerics);
+      Need (Needed, Graph_Scratch, C.Graphs);
+      Need (Needed, Strings_Scratch, C.Strings);
+      Need (Needed, Ref_Source_Scratch, C.Refs);
+      Need (Needed, Plot_Name_Source_Scratch, C.Plot_Names);
+      Need (Needed, Plot_Color_Source_Scratch, C.Plot_Colors);
+   end Need_Rows;
+
+   procedure Heap_Estimate
+     (File_Length : U64; Rows : Container.Section_Table; Inflated_Length : U64; Needed : in out Scratch_Words)
+   is
+      Heap_Bytes : Heap.Total;
+      Sections   : Offset;
+   begin
+      if File_Length > Max_File_Bytes or else Inflated_Length > Max_Inflated_Bytes or else Rows'Length > Heap.Max_Rows
+      then
+         Need (Needed, Stack_Scratch, 0);
+         Need_Rows (Needed, Heap.No_Rows);
+         return;
+      end if;
+      Heap.Measure
+        (Rows, Heap.Walk_Budget (Offset (File_Length), Offset (Inflated_Length)), Heap_Bytes, Sections);
+      Need (Needed, Stack_Scratch, Offset'Min (Heap.Stack_Bound (Rows), Heap.First_Stack_Depth));
+      Need_Rows (Needed, Heap.Estimate (Heap_Bytes, Sections));
+   end Heap_Estimate;
+
+   procedure Heap_Walk
+     (File              : Bytes;
+      Rows              : Container.Section_Table;
+      Inflated          : Bytes;
+      Inflated_Length   : U64;
+      Has_Container     : U64;
+      Stack             : in out Heap.Frame_Stack;
+      Heaps             : in out Heap.Heap_Table;
+      Objects           : in out Heap.Object_Table;
+      Bounds            : in out Heap.Bounds_Table;
+      Colors            : in out Heap.Color_Table;
+      Details           : in out Heap.Detail_Table;
+      Refs              : in out Heap.Ref_Table;
+      Text_Runs         : in out Heap.Text_Run_Table;
+      Items             : in out Heap.Item_Table;
+      Selector_Ranges   : in out Heap.Selector_Range_Table;
+      Selector_Strings  : in out Heap.Selector_String_Table;
+      Plot_Names        : in out Heap.Plot_Name_Table;
+      Plot_Colors       : in out Heap.Plot_Color_Table;
+      Constants         : in out Heap.Constant_Table;
+      Frame_Rows        : in out Heap.Frames_Table;
+      Signals           : in out Heap.Signal_Table;
+      Primitives        : in out Heap.Primitive_Table;
+      Calls             : in out Heap.Foreign_Call_Table;
+      Numerics          : in out Heap.Numeric_Range_Table;
+      Graphs            : in out Heap.Graph_Table;
+      Strings           : in out Bytes;
+      Ref_Source        : in out Heap.Ref_Table;
+      Plot_Name_Source  : in out Heap.Plot_Name_Table;
+      Plot_Color_Source : in out Heap.Plot_Color_Table;
+      Needed            : in out Scratch_Words;
+      Output            : in out Results)
+   is
+      H        : Container.Header := (others => 0);
+      C        : Heap.Tally;
+      Overflow : Boolean;
+      Result   : Status;
+      Detail   : U64;
+      L        : Document.Layout;
+      Fits     : Boolean;
+   begin
+      Set (Output, Done_Slot, False_Word);
+      if Has_Container /= False_Word then
+         Container.Read_Header (File, H, Result, Detail);
+         if Result /= Ok then
+            Report (Output, Result, Detail);
+            return;
+         end if;
+      end if;
+      if File'Length > Max_File_Bytes
+        or else Rows'Length > Heap.Max_Rows
+        or else Inflated_Length > Max_Inflated_Bytes
+        or else Inflated_Length > U64 (Inflated'Length)
+      then
+         Report (Output, Out_Of_Memory, 0);
+         return;
+      end if;
+      Heap.Walk
+        (File,
+         Rows,
+         Inflated,
+         Offset (Inflated_Length),
+         Stack,
+         Heaps,
+         Objects,
+         Bounds,
+         Colors,
+         Details,
+         Ref_Source,
+         Text_Runs,
+         Items,
+         Selector_Ranges,
+         Selector_Strings,
+         Plot_Name_Source,
+         Plot_Color_Source,
+         Constants,
+         Frame_Rows,
+         Signals,
+         Primitives,
+         Calls,
+         Numerics,
+         Graphs,
+         Strings,
+         C,
+         Overflow);
+      Need (Needed, Stack_Scratch, (if Overflow then Heap.Stack_Bound (Rows) else Stack'Length));
+      Need_Rows (Needed, C);
+      Report (Output, Ok, 0);
+      if Overflow
+        or else C.Heaps > Heaps'Length
+        or else C.Objects > Objects'Length
+        or else C.Bounds > Bounds'Length
+        or else C.Colors > Colors'Length
+        or else C.Details > Details'Length
+        or else C.Refs > Refs'Length
+        or else C.Refs > Ref_Source'Length
+        or else C.Text_Runs > Text_Runs'Length
+        or else C.Items > Items'Length
+        or else C.Selector_Ranges > Selector_Ranges'Length
+        or else C.Selector_Strings > Selector_Strings'Length
+        or else C.Plot_Names > Plot_Names'Length
+        or else C.Plot_Names > Plot_Name_Source'Length
+        or else C.Plot_Colors > Plot_Colors'Length
+        or else C.Plot_Colors > Plot_Color_Source'Length
+        or else C.Constants > Constants'Length
+        or else C.Frame_Rows > Frame_Rows'Length
+        or else C.Signals > Signals'Length
+        or else C.Primitives > Primitives'Length
+        or else C.Calls > Calls'Length
+        or else C.Numerics > Numerics'Length
+        or else C.Graphs > Graphs'Length
+        or else C.Strings > Strings'Length
+      then
+         return;
+      end if;
+      Heap.Group_Refs (Objects (0 .. C.Objects - 1), Ref_Source (0 .. C.Refs - 1), Refs (0 .. C.Refs - 1));
+      Heap.Group_Plot_Names
+        (Graphs (0 .. C.Graphs - 1), Plot_Name_Source (0 .. C.Plot_Names - 1), Plot_Names (0 .. C.Plot_Names - 1));
+      Heap.Group_Plot_Colors
+        (Graphs (0 .. C.Graphs - 1),
+         Plot_Color_Source (0 .. C.Plot_Colors - 1),
+         Plot_Colors (0 .. C.Plot_Colors - 1));
+      Document.Compute
+        (Document.Counts
+           ((if Has_Container /= False_Word then 1 else 0),
+            (if Has_Container /= False_Word then H.Block_Count else 0),
+            Rows'Length,
+            C),
+         File'Length,
+         Offset (Inflated_Length),
+         C.Strings,
+         L,
+         Fits);
+      if not Fits then
+         Report (Output, Out_Of_Memory, 0);
+         return;
+      end if;
+      Set (Output, Block_Size_Slot, U64 (L.Size));
+      Set (Output, Done_Slot, True_Word);
+   end Heap_Walk;
+
    procedure Seal
-     (File            : Bytes;
-      Rows            : Container.Section_Table;
-      Inflated        : Bytes;
-      Inflated_Length : U64;
-      Has_Container   : U64;
-      Block           : in out Bytes;
-      Output          : in out Results)
+     (File             : Bytes;
+      Rows             : Container.Section_Table;
+      Inflated         : Bytes;
+      Inflated_Length  : U64;
+      Has_Container    : U64;
+      Heaps            : Heap.Heap_Table;
+      Objects          : Heap.Object_Table;
+      Bounds           : Heap.Bounds_Table;
+      Colors           : Heap.Color_Table;
+      Details          : Heap.Detail_Table;
+      Refs             : Heap.Ref_Table;
+      Text_Runs        : Heap.Text_Run_Table;
+      Items            : Heap.Item_Table;
+      Selector_Ranges  : Heap.Selector_Range_Table;
+      Selector_Strings : Heap.Selector_String_Table;
+      Plot_Names       : Heap.Plot_Name_Table;
+      Plot_Colors      : Heap.Plot_Color_Table;
+      Constants        : Heap.Constant_Table;
+      Frame_Rows       : Heap.Frames_Table;
+      Signals          : Heap.Signal_Table;
+      Primitives       : Heap.Primitive_Table;
+      Calls            : Heap.Foreign_Call_Table;
+      Numerics         : Heap.Numeric_Range_Table;
+      Graphs           : Heap.Graph_Table;
+      Strings          : Bytes;
+      Block            : in out Bytes;
+      Output           : in out Results)
    is
       H      : Container.Header := (others => 0);
       Sealed : Boolean := False;
@@ -145,9 +385,61 @@ package body Lw.Api is
       if Has_Container /= False_Word then
          Container.Read_Header (File, H, Result, Detail);
       end if;
-      if Result = Ok and then Inflated_Length <= Max_Offset then
+      if Result = Ok
+        and then Inflated_Length <= Max_Offset
+        and then
+          Consistency.Holds
+            (Rows,
+             Heaps,
+             Objects,
+             Bounds,
+             Colors,
+             Details,
+             Refs,
+             Text_Runs,
+             Items,
+             Selector_Ranges,
+             Selector_Strings,
+             Plot_Names,
+             Plot_Colors,
+             Constants,
+             Frame_Rows,
+             Signals,
+             Primitives,
+             Calls,
+             Numerics,
+             Graphs,
+             Strings'Length)
+      then
          Document.Seal
-           (File, H, Has_Container /= False_Word, Rows, Inflated, Offset (Inflated_Length), Block, Sealed);
+           (File,
+            H,
+            Has_Container /= False_Word,
+            Rows,
+            Inflated,
+            Offset (Inflated_Length),
+            Heaps,
+            Objects,
+            Bounds,
+            Colors,
+            Details,
+            Refs,
+            Text_Runs,
+            Items,
+            Selector_Ranges,
+            Selector_Strings,
+            Plot_Names,
+            Plot_Colors,
+            Constants,
+            Frame_Rows,
+            Signals,
+            Primitives,
+            Calls,
+            Numerics,
+            Graphs,
+            Strings,
+            Block,
+            Sealed);
       end if;
       Set (Output, Done_Slot, (if Sealed then True_Word else False_Word));
       Report (Output, Result, Detail);

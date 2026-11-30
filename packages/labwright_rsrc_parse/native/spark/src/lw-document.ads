@@ -1,4 +1,6 @@
+with Lw.Consistency;
 with Lw.Container;
+with Lw.Heap;
 with Lw.Octets;
 with Lw.Tables;
 
@@ -73,26 +75,86 @@ is
           and then L.Lengths (Tables.Col_Arena_Inflated) = Inflated_Length
           and then L.Lengths (Tables.Col_Arena_Strings) = Strings_Length);
 
-   function Parsed_Counts (Block_Count : Offset; Section_Count : Offset) return Table_Counts is
-     ([Tables.Container_Table => 1,
-       Tables.Block_Table     => Block_Count,
-       Tables.Section_Table   => Section_Count,
-       others                 => 0]);
-
-   function Loose_Counts (Section_Count : Offset) return Table_Counts is
-     ([Tables.Section_Table => Section_Count, others => 0]);
+   function Counts
+     (Containers : Offset; Blocks : Offset; Sections : Offset; Walked : Heap.Tally) return Table_Counts
+   is ([Tables.Container_Table        => Containers,
+        Tables.Block_Table            => Blocks,
+        Tables.Section_Table          => Sections,
+        Tables.Heap_Table             => Walked.Heaps,
+        Tables.Object_Table           => Walked.Objects,
+        Tables.Object_Bounds_Table    => Walked.Bounds,
+        Tables.Object_Color_Table     => Walked.Colors,
+        Tables.Object_Detail_Table    => Walked.Details,
+        Tables.Ref_Table              => Walked.Refs,
+        Tables.Text_Run_Table         => Walked.Text_Runs,
+        Tables.Item_Table             => Walked.Items,
+        Tables.Selector_Range_Table   => Walked.Selector_Ranges,
+        Tables.Selector_String_Table  => Walked.Selector_Strings,
+        Tables.Plot_Name_Table        => Walked.Plot_Names,
+        Tables.Plot_Color_Table       => Walked.Plot_Colors,
+        Tables.Bd_Constant_Table      => Walked.Constants,
+        Tables.Bd_Frames_Table        => Walked.Frame_Rows,
+        Tables.Bd_Signal_Table        => Walked.Signals,
+        Tables.Bd_Primitive_Table     => Walked.Primitives,
+        Tables.Bd_Foreign_Call_Table  => Walked.Calls,
+        Tables.Fp_Numeric_Range_Table => Walked.Numerics,
+        Tables.Fp_Graph_Table         => Walked.Graphs]);
 
    procedure Seal
-     (File            : Bytes;
-      H               : Container.Header;
-      Has_Container   : Boolean;
-      Rows            : Container.Section_Table;
-      Inflated        : Bytes;
-      Inflated_Length : Offset;
-      Block           : in out Bytes;
-      Sealed          : out Boolean)
+     (File             : Bytes;
+      H                : Container.Header;
+      Has_Container    : Boolean;
+      Rows             : Container.Section_Table;
+      Inflated         : Bytes;
+      Inflated_Length  : Offset;
+      Heaps            : Heap.Heap_Table;
+      Objects          : Heap.Object_Table;
+      Bounds           : Heap.Bounds_Table;
+      Colors           : Heap.Color_Table;
+      Details          : Heap.Detail_Table;
+      Refs             : Heap.Ref_Table;
+      Text_Runs        : Heap.Text_Run_Table;
+      Items            : Heap.Item_Table;
+      Selector_Ranges  : Heap.Selector_Range_Table;
+      Selector_Strings : Heap.Selector_String_Table;
+      Plot_Names       : Heap.Plot_Name_Table;
+      Plot_Colors      : Heap.Plot_Color_Table;
+      Constants        : Heap.Constant_Table;
+      Frame_Rows       : Heap.Frames_Table;
+      Signals          : Heap.Signal_Table;
+      Primitives       : Heap.Primitive_Table;
+      Calls            : Heap.Foreign_Call_Table;
+      Numerics         : Heap.Numeric_Range_Table;
+      Graphs           : Heap.Graph_Table;
+      Strings          : Bytes;
+      Block            : in out Bytes;
+      Sealed           : out Boolean)
    with
-     Pre => (if Has_Container then Container.Valid_Header (File, H));
+     Pre =>
+       (if Has_Container then Container.Valid_Header (File, H))
+       and then
+         Consistency.Holds
+           (Rows,
+            Heaps,
+            Objects,
+            Bounds,
+            Colors,
+            Details,
+            Refs,
+            Text_Runs,
+            Items,
+            Selector_Ranges,
+            Selector_Strings,
+            Plot_Names,
+            Plot_Colors,
+            Constants,
+            Frame_Rows,
+            Signals,
+            Primitives,
+            Calls,
+            Numerics,
+            Graphs,
+            Strings'Length);
 
    type View is record
       File_At     : Offset;

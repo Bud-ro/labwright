@@ -253,6 +253,18 @@ package body Lw.Container is
       Count := Cursor.Yielded;
    end Read_Sections;
 
+   function Own_Rows (Rows : Section_Table) return Offset is
+      Own_Count : Offset := 0;
+   begin
+      for Row in Rows'Range loop
+         pragma Loop_Invariant (Own_Count <= Row);
+         if Rows (Row).Space = Section_Space'Pos (Own) then
+            Own_Count := Own_Count + 1;
+         end if;
+      end loop;
+      return Own_Count;
+   end Own_Rows;
+
    procedure Vi_Name (File : Bytes; Info_Offset : Offset; Name_At : out Offset; Name_Length : out Offset) is
       Length   : constant Offset := File'Length;
       Rel      : Offset;

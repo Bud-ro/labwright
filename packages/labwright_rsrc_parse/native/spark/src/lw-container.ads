@@ -102,6 +102,9 @@ is
      Pre  => Valid_Header (File, H),
      Post => Count <= Max_Section_Rows (File) and then Rows_Stored (Rows, Count, File'Length);
 
+   function Own_Rows (Rows : Section_Table) return Offset with
+     Post => Own_Rows'Result <= Rows'Length;
+
    procedure Vi_Name (File : Bytes; Info_Offset : Offset; Name_At : out Offset; Name_Length : out Offset) with
      Pre  => File'Length <= Tables.Max_File_Bytes and then Info_Offset <= U32_Last,
      Post => Name_Length <= Octets.Max_Pascal_Length and then Octets.Fits (File, Name_At, Name_Length);
