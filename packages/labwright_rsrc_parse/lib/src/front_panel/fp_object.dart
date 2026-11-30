@@ -35,10 +35,9 @@ enum FpObjectKind {
 /// What an object's class adds to the shared fields, read from the row of the table the class
 /// selects.
 sealed class FpPayload {
-  static int allocate(DocTables tables, FpObjectClass objectClass) => switch (objectClass) {
-    FpObjectClass.numeric || FpObjectClass.enumRing => tables.fpNumericRange.add(),
-    FpObjectClass.graph => tables.fpGraph.add(),
-    _ => -1,
+  static bool hasRow(FpObjectClass objectClass) => switch (objectClass) {
+    FpObjectClass.numeric || FpObjectClass.enumRing || FpObjectClass.graph => true,
+    _ => false,
   };
   static FpPayload? of(FpObject object) {
     final tables = object.tables, row = tables.object.payload[object.row];
@@ -53,10 +52,12 @@ sealed class FpPayload {
 
 /// A control's data object: where it sits on the connector pane.
 final class FpDataObject extends FpPayload {
-  FpDataObject._(FpObject object)
-    : conNum = object.tables.object.present[object.row] & ObjectField.conNum.bit != 0
-          ? object.tables.object.conNum[object.row]
-          : null;
+  FpDataObject._(FpObject object) {
+    final tables = object.tables, detail = tables.object.detail[object.row];
+    if (detail >= 0 && tables.objectDetail.present[detail] & ObjectDetailField.conNum.bit != 0) {
+      conNum = tables.objectDetail.conNum[detail];
+    }
+  }
 
   /// The `conNum` attribute: the control's connector-pane terminal, [kViNotOnPane] off the
   /// pane; a control saved without it sits on terminal 0.
@@ -109,7 +110,7 @@ class FpObject extends HeapObject {
       super.row();
   FpObject({required super.oid, required super.kind, required super.offset})
     : objectClass = FpObjectClass.fromCode(kind) {
-    tables.object.payload[row] = FpPayload.allocate(tables, objectClass);
+    if (FpPayload.hasRow(objectClass)) tables.object.payload[row] = 0;
   }
   final FpObjectClass objectClass;
 

@@ -16,11 +16,19 @@ String _snake(String name) => _screaming(name).toLowerCase();
 
 typedef _Column = ({String name, Scalar type, String doc, String? of});
 
+Scalar _presentScalar(List<String> present) => switch (present.length) {
+  <= 8 => Scalar.u8,
+  <= 16 => Scalar.u16,
+  _ => Scalar.u32,
+};
+
+int _bitsOf(Scalar scalar) => 8 * _zigSize(scalar);
+
 List<_Column> _columns(Tab table) => [
-  if (table.present != null)
+  if (table.present case final present?)
     (
       name: 'present',
-      type: Scalar.u32,
+      type: _presentScalar(present),
       doc: 'The `${_fieldsEnum(table)}` bits of the optional fields the row carries.',
       of: null,
     ),
@@ -48,13 +56,13 @@ List<Enumeration> get _allEnumerations => [
       ),
 ];
 
-typedef _FlatColumn = ({String id, Scalar type, String buffer});
+typedef _FlatColumn = ({String id, Scalar type});
 
 List<_FlatColumn> get _allColumns => [
   for (final table in tables)
     for (final column in _columns(table))
-      (id: '${table.name.toUpperCase()}_${_screaming(column.name)}', type: column.type, buffer: table.buffer),
-  for (final arena in arenas) (id: 'ARENA_${_screaming(arena.name)}', type: Scalar.u8, buffer: arena.buffer),
+      (id: '${table.name.toUpperCase()}_${_screaming(column.name)}', type: column.type),
+  for (final arena in arenas) (id: 'ARENA_${_screaming(arena.name)}', type: Scalar.u8),
 ];
 
 String _dart() {
@@ -86,23 +94,28 @@ String _dart() {
   for (final table in tables) {
     final name = '${_pascal(table.name)}Table';
     final columns = _columns(table);
-    final first = columns.first.name;
     out
       ..writeln()
       ..writeln('/// ${table.doc}')
       ..writeln('final class $name {')
-      ..writeln('  $name([int capacity = 0])')
-      ..writeln('    : length = 0,');
+      ..writeln('  /// A table of [length] zeroed rows in Dart memory.')
+      ..writeln('  $name(this.length)')
+      ..writeln('    : detached = true,');
     for (final (i, column) in columns.indexed) {
-      out.writeln('      ${column.name} = ${column.type.dartList}(capacity)${i == columns.length - 1 ? ';' : ','}');
+      out.writeln('      ${column.name} = ${column.type.dartList}(length)${i == columns.length - 1 ? ';' : ','}');
     }
     out
       ..writeln()
-      ..writeln('  /// A table of [length] rows over the given columns.')
-      ..writeln('  $name.of(this.length, ${columns.map((column) => 'this.${column.name}').join(', ')});')
+      ..writeln('  /// A table of [length] rows over the given columns, which are not written until [detach].')
+      ..writeln(
+        '  $name.of(this.length, ${columns.map((column) => 'this.${column.name}').join(', ')}) : detached = false;',
+      )
       ..writeln()
       ..writeln('  /// The number of rows.')
-      ..writeln('  int length;');
+      ..writeln('  final int length;')
+      ..writeln()
+      ..writeln('  /// Whether the columns are in Dart memory of their own, where they may be written.')
+      ..writeln('  bool detached;');
     for (final column in columns) {
       out
         ..writeln()
@@ -111,68 +124,42 @@ String _dart() {
     }
     out
       ..writeln()
-      ..writeln('  /// Appends a row and returns its index; a fresh row is all zero.')
-      ..writeln('  int add() {')
-      ..writeln('    if (length == $first.length) reserve(length < 8 ? 16 : length * 2);')
-      ..writeln('    return length++;')
-      ..writeln('  }')
-      ..writeln()
-      ..writeln('  /// Makes room for [capacity] rows without changing [length].')
-      ..writeln('  void reserve(int capacity) {')
-      ..writeln('    if (capacity <= $first.length) return;');
+      ..writeln('  /// Copies the columns into Dart memory of their own, once.')
+      ..writeln('  void detach() {')
+      ..writeln('    if (detached) return;')
+      ..writeln('    detached = true;');
     for (final column in columns) {
-      out.writeln('    ${column.name} = ${column.type.dartList}(capacity)..setRange(0, length, ${column.name});');
+      out.writeln('    ${column.name} = ${column.type.dartList}.fromList(${column.name});');
     }
     out
       ..writeln('  }')
       ..writeln()
-      ..writeln('  /// The rows from [firstRow] to [endRow] as views of the same columns.')
-      ..writeln('  $name slice(int firstRow, int endRow) => $name.of(')
-      ..writeln('    endRow - firstRow,');
-    for (final column in columns) {
-      out.writeln('    ${column.type.dartList}.sublistView(${column.name}, firstRow, endRow),');
-    }
-    out
-      ..writeln('  );')
+      ..writeln('  /// The same rows as a table of its own, whose [detach] leaves this one as it is.')
+      ..writeln('  $name fork() => $name.of(length, ${columns.map((column) => column.name).join(', ')});')
       ..writeln('}');
   }
   out
     ..writeln()
-    ..writeln('/// Every table and arena of one parsed document.')
+    ..writeln('/// Every table and arena of one parsed document; a table or arena left out is empty.')
     ..writeln('final class DocTables {')
-    ..writeln('  DocTables(this.file)')
-    ..writeln('    : owner = null,');
+    ..writeln('  DocTables({');
   for (final arena in arenas) {
-    out.writeln('      ${arena.name} = Uint8List(0),');
-  }
-  for (final (i, table) in tables.indexed) {
-    out.writeln('      ${_camel(table.name)} = ${_pascal(table.name)}Table()${i == tables.length - 1 ? ';' : ','}');
-  }
-  out
-    ..writeln()
-    ..writeln('  /// The tables of [file] over the given columns; [owner] keeps their memory alive.')
-    ..writeln('  DocTables.of(')
-    ..writeln('    this.file, {')
-    ..writeln('    required this.owner,');
-  for (final arena in arenas) {
-    out.writeln('    required this.${arena.name},');
+    out.writeln('    Uint8List? ${arena.name},');
   }
   for (final table in tables) {
-    out.writeln('    required this.${_camel(table.name)},');
+    out.writeln('    ${_pascal(table.name)}Table? ${_camel(table.name)},');
   }
-  out
-    ..writeln('  });')
-    ..writeln()
-    ..writeln('  /// The bytes the document was parsed from.')
-    ..writeln('  final Uint8List file;')
-    ..writeln()
-    ..writeln('  /// What owns the memory of the columns; null for tables built in Dart.')
-    ..writeln('  final Object? owner;');
+  out.write('  }) : ');
+  final initializers = [
+    for (final arena in arenas) '${arena.name} = ${arena.name} ?? Uint8List(0)',
+    for (final table in tables) '${_camel(table.name)} = ${_camel(table.name)} ?? ${_pascal(table.name)}Table(0)',
+  ];
+  out.writeln('${initializers.join(',\n       ')};');
   for (final arena in arenas) {
     out
       ..writeln()
       ..writeln('  /// ${arena.doc}')
-      ..writeln('  Uint8List ${arena.name};');
+      ..writeln('  final Uint8List ${arena.name};');
   }
   for (final table in tables) {
     out
@@ -184,16 +171,24 @@ String _dart() {
     ..writeln()
     ..writeln('  /// The [length] characters at [at] of [strings].')
     ..writeln('  String text(int at, int length) => String.fromCharCodes(strings, at, at + length);')
+    ..writeln()
+    ..writeln('  /// The same document under tables of their own, see each table\'s `fork`.')
+    ..writeln('  DocTables fork() => DocTables(');
+  for (final arena in arenas) {
+    out.writeln('    ${arena.name}: ${arena.name},');
+  }
+  for (final table in tables) {
+    out.writeln('    ${_camel(table.name)}: ${_camel(table.name)}.fork(),');
+  }
+  out
+    ..writeln('  );')
     ..writeln('}')
     ..writeln()
     ..writeln('void visitColumns(DocTables tables, void Function(String name, TypedData column) visit) {');
   for (final table in tables) {
     final field = _camel(table.name);
     for (final column in _columns(table)) {
-      out.writeln(
-        "  visit('${table.name}.${_snake(column.name)}', "
-        '${column.type.dartList}.sublistView(tables.$field.${column.name}, 0, tables.$field.length));',
-      );
+      out.writeln("  visit('${table.name}.${_snake(column.name)}', tables.$field.${column.name});");
     }
   }
   for (final arena in arenas) {
@@ -226,6 +221,12 @@ String _header() {
     ..writeln('extern "C" {')
     ..writeln('#endif')
     ..writeln()
+    ..writeln('/* The bounds a document keeps to. */');
+  for (final limit in limits) {
+    out.writeln('#define LW_${_screaming(limit.name)} ${limit.value}u /* ${limit.doc} */');
+  }
+  out
+    ..writeln()
     ..writeln('/* What a call returns; the text is the message, `{detail}` the value the call reports with it. */')
     ..writeln('typedef enum lw_status {');
   for (final status in statuses) {
@@ -255,15 +256,6 @@ String _header() {
   }
   out
     ..writeln()
-    ..writeln('/* The allocations a document keeps its columns in. */')
-    ..writeln('typedef enum lw_buffer_id {');
-  for (final buffer in buffers) {
-    out.writeln('  LW_BUFFER_${buffer.name.toUpperCase()}, /* ${buffer.doc} */');
-  }
-  out
-    ..writeln('  LW_BUFFER_COUNT')
-    ..writeln('} lw_buffer_id;')
-    ..writeln()
     ..writeln('/* One id per column, in schema order, then one per arena. The columns of a table are equally long;')
     ..writeln('   an arena is a column of uint8_t. */')
     ..writeln('typedef enum lw_column_id {');
@@ -277,7 +269,6 @@ String _header() {
     out.writeln('  LW_ARENA_${_screaming(arena.name)}, /* ${arena.doc} */');
   }
   final scalars = [for (final column in _allColumns) 'LW_${column.type.name.toUpperCase()}'];
-  final columnBuffers = [for (final column in _allColumns) 'LW_BUFFER_${column.buffer.toUpperCase()}'];
   out
     ..writeln('  LW_COLUMN_COUNT')
     ..writeln('} lw_column_id;')
@@ -289,21 +280,31 @@ String _header() {
   out
     ..writeln('};')
     ..writeln()
-    ..writeln('static const uint8_t lw_column_buffer[LW_COLUMN_COUNT] = {');
-  for (var i = 0; i < columnBuffers.length; i += 4) {
-    out.writeln('  ${columnBuffers.skip(i).take(4).join(', ')},');
-  }
-  out
-    ..writeln('};')
+    ..writeln('/* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that')
+    ..writeln('   begins with its own size in bytes; lw_free releases it, once, and nothing else is ever owned.')
+    ..writeln('   A block refers to no memory outside itself: every argument is read during the call only and')
+    ..writeln('   may be released or changed once it returns. A block is never written after the call that')
+    ..writeln('   made it returns, by the library or by the caller, so it may be read from any thread. A call')
+    ..writeln('   that fails stores a null block and, where its message names one, a value in `*detail`;')
+    ..writeln('   `detail` may be null. The library keeps no state between calls and calls nothing back. */')
     ..writeln()
-    ..writeln('/* Where the columns of a document lie: each buffer, then each column as a byte offset into the')
-    ..writeln('   buffer `lw_column_buffer` names and a count of elements of its `lw_column_scalar`. */')
-    ..writeln('typedef struct lw_layout {')
-    ..writeln('  uint64_t buffer_address[LW_BUFFER_COUNT];')
-    ..writeln('  uint64_t buffer_size[LW_BUFFER_COUNT];')
+    ..writeln('/* A document: the header, then the columns it places. Column `c` is `column_len[c]` elements of')
+    ..writeln('   `lw_column_scalar[c]` at `column_offset[c]` bytes from the start of the block, aligned to its')
+    ..writeln('   scalar, in host byte order. The block is aligned to uint64_t. The input bounds every column:')
+    ..writeln('   `file` is the bytes given and `inflated` what lw_parse inflates, at most LW_MAX_INFLATED_BYTES,')
+    ..writeln('   or the bytes given to lw_parse_sections; the heap bodies walked sum to at most the two')
+    ..writeln('   together, and n bytes of them give at most n / LW_MIN_OBJECT_BYTES rows of `object`,')
+    ..writeln('   n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, and n bytes of `strings`. */')
+    ..writeln('typedef struct lw_doc {')
+    ..writeln('  uint64_t size;')
     ..writeln('  uint64_t column_offset[LW_COLUMN_COUNT];')
     ..writeln('  uint64_t column_len[LW_COLUMN_COUNT];')
-    ..writeln('} lw_layout;')
+    ..writeln('} lw_doc;')
+    ..writeln()
+    ..writeln('/* An emitted file: `size - sizeof(lw_bytes)` bytes follow the header. */')
+    ..writeln('typedef struct lw_bytes {')
+    ..writeln('  uint64_t size;')
+    ..writeln('} lw_bytes;')
     ..writeln()
     ..writeln('/* A section given without a container: `stored` lies in the file bytes, `body` in the inflated')
     ..writeln('   bytes when `compressed`, else in the file bytes. */')
@@ -326,36 +327,22 @@ String _header() {
     ..writeln('  uint32_t flags;')
     ..writeln('} lw_edit;')
     ..writeln()
-    ..writeln('/* A reference-counted document; a parse returns one reference. */')
-    ..writeln('typedef struct lw_doc lw_doc;')
-    ..writeln()
-    ..writeln('/* Parses a file into a document. `flags` are `lw_parse_flag` bits. The document keeps no pointer')
-    ..writeln('   to `bytes`. On an error `*detail` receives the value the message names. */')
+    ..writeln('/* Parses the `len` bytes of a file into a document. `flags` are `lw_parse_flag` bits. */')
     ..writeln('lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **out, uint64_t *detail);')
     ..writeln()
-    ..writeln('/* Builds a document of `n` loose sections, without a container. `inflated` is copied; the')
-    ..writeln('   document keeps no pointer to `file`. */')
+    ..writeln('/* Builds a document of `n` loose sections, without a container; its `file` and `inflated`')
+    ..writeln('   arenas are copies of the bytes given. */')
     ..writeln('lw_status lw_parse_sections(const uint8_t *file, size_t file_len, const uint8_t *inflated,')
     ..writeln('                            size_t inflated_len, const lw_loose_section *sections, size_t n,')
     ..writeln('                            uint32_t flags, lw_doc **out, uint64_t *detail);')
     ..writeln()
-    ..writeln("/* Says where every column of the document lies; the memory is the document's and writable. */")
-    ..writeln('void lw_columns(const lw_doc *doc, lw_layout *out);')
+    ..writeln("/* Re-emits the document's file with `edits` applied; their payloads lie back to back in")
+    ..writeln('   `payloads`. `flags` are `lw_emit_flag` bits. */')
+    ..writeln('lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, const uint8_t *payloads,')
+    ..writeln('                  size_t payloads_len, uint32_t flags, lw_bytes **out, uint64_t *detail);')
     ..writeln()
-    ..writeln('/* Re-emits `file`, the bytes the document was parsed from, with `edits` applied; their payloads')
-    ..writeln('   lie back to back in `payloads`. `flags` are `lw_emit_flag` bits. `*out` is released by')
-    ..writeln('   lw_bytes_free. */')
-    ..writeln('lw_status lw_emit(const lw_doc *doc, const uint8_t *file, size_t file_len, const lw_edit *edits,')
-    ..writeln('                  size_t n, const uint8_t *payloads, size_t payloads_len, uint32_t flags,')
-    ..writeln('                  uint8_t **out, size_t *out_len, uint64_t *detail);')
-    ..writeln()
-    ..writeln('void lw_bytes_free(uint8_t *bytes);')
-    ..writeln()
-    ..writeln('/* Adds a reference to the document. */')
-    ..writeln('void lw_retain(lw_doc *doc);')
-    ..writeln()
-    ..writeln('/* Drops a reference; the last one frees the document and its buffers. */')
-    ..writeln('void lw_release(lw_doc *doc);')
+    ..writeln('/* Releases a block a call returned; a null block is ignored. */')
+    ..writeln('void lw_free(void *block);')
     ..writeln()
     ..writeln('#ifdef __cplusplus')
     ..writeln('}')
@@ -385,6 +372,7 @@ String _zigColumnType(Tab table, _Column column) {
 }
 
 void _zigBits(StringBuffer out, String name, int width, List<String> fields) {
+  assert(fields.length <= width, '$name has more fields than bits');
   out
     ..writeln()
     ..writeln('pub const $name = packed struct(u$width) {');
@@ -422,6 +410,11 @@ String _zig() {
   out
     ..writeln('    };')
     ..writeln('}')
+    ..writeln();
+  for (final limit in limits) {
+    out.writeln('pub const ${_snake(limit.name)} = ${limit.value};');
+  }
+  out
     ..writeln()
     ..writeln('pub const Scalar = enum(u8) {');
   for (final scalar in Scalar.values) {
@@ -445,7 +438,9 @@ String _zig() {
     }
   }
   for (final table in tables) {
-    if (table.present case final present?) _zigBits(out, '${_pascal(table.name)}Fields', 32, present);
+    if (table.present case final present?) {
+      _zigBits(out, '${_pascal(table.name)}Fields', _bitsOf(_presentScalar(present)), present);
+    }
   }
   for (final table in tables) {
     out
@@ -490,30 +485,14 @@ String _zig() {
     out.writeln('    ${table.name}: std.MultiArrayList(${_pascal(table.name)}).Slice = .empty,');
   }
   for (final arena in arenas) {
-    out.writeln('    ${arena.name}: []u8 = &.{},');
+    out.writeln('    ${arena.name}: []const u8 = &.{},');
   }
   out
     ..writeln('};')
     ..writeln()
-    ..writeln('pub const BufferId = enum(u8) {');
-  for (final buffer in buffers) {
-    out.writeln('    ${buffer.name},');
-  }
-  out
-    ..writeln('};')
-    ..writeln()
-    ..writeln('pub const buffer_count = ${buffers.length};')
-    ..writeln()
-    ..writeln('pub const table_buffers = .{');
-  for (final table in tables) {
-    out.writeln('    .${table.name} = BufferId.${table.buffer},');
-  }
-  out
-    ..writeln('};')
-    ..writeln()
-    ..writeln('pub const arena_buffers = .{');
+    ..writeln('pub const arena_names = .{');
   for (final arena in arenas) {
-    out.writeln('    .${arena.name} = BufferId.${arena.buffer},');
+    out.writeln('    "${arena.name}",');
   }
   out
     ..writeln('};')
@@ -534,18 +513,14 @@ String _zig() {
   out
     ..writeln('};')
     ..writeln()
-    ..writeln('pub const column_buffers = [column_count]BufferId{');
-  for (final column in _allColumns) {
-    out.writeln('    .${column.buffer},');
-  }
-  out
-    ..writeln('};')
-    ..writeln()
-    ..writeln('pub const Layout = extern struct {')
-    ..writeln('    buffer_address: [buffer_count]u64,')
-    ..writeln('    buffer_size: [buffer_count]u64,')
+    ..writeln('pub const Header = extern struct {')
+    ..writeln('    size: u64,')
     ..writeln('    column_offset: [column_count]u64,')
     ..writeln('    column_len: [column_count]u64,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const BytesHeader = extern struct {')
+    ..writeln('    size: u64,')
     ..writeln('};')
     ..writeln()
     ..writeln('pub const LooseSection = extern struct {')
@@ -606,12 +581,11 @@ String _native() {
     ..writeln()
     ..writeln('const int looseSectionWords = 8;')
     ..writeln('const int editWords = 3;')
-    ..writeln('const int _bufferCount = ${buffers.length};')
+    ..writeln('const int blockSizeBytes = Uint64List.bytesPerElement;')
     ..writeln('const int _columnCount = ${_allColumns.length};')
-    ..writeln('const int _bufferSizeAt = _bufferCount;')
-    ..writeln('const int _columnOffsetAt = 2 * _bufferCount;')
-    ..writeln('const int _columnLenAt = 2 * _bufferCount + _columnCount;')
-    ..writeln('const int _layoutWords = 2 * _bufferCount + 2 * _columnCount;')
+    ..writeln('const int _columnOffsetAt = 1;')
+    ..writeln('const int _columnLenAt = _columnOffsetAt + _columnCount;')
+    ..writeln('const int _headerWords = _columnLenAt + _columnCount;')
     ..writeln()
     ..writeln('@Native<Int32 Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint64>, Pointer<Uint64>)>(')
     ..writeln("  symbol: 'lw_parse',")
@@ -646,14 +620,9 @@ String _native() {
     ..writeln('  Pointer<Uint64> detail,')
     ..writeln(');')
     ..writeln()
-    ..writeln("@Native<Void Function(Pointer<Void>, Pointer<Uint64>)>(symbol: 'lw_columns', isLeaf: true)")
-    ..writeln('external void lwColumns(Pointer<Void> doc, Pointer<Uint64> out);')
-    ..writeln()
     ..writeln('@Native<')
     ..writeln('  Int32 Function(')
-    ..writeln('    Pointer<Void>,')
     ..writeln('    Pointer<Uint8>,')
-    ..writeln('    Size,')
     ..writeln('    Pointer<Uint32>,')
     ..writeln('    Size,')
     ..writeln('    Pointer<Uint8>,')
@@ -661,90 +630,45 @@ String _native() {
     ..writeln('    Uint32,')
     ..writeln('    Pointer<Uint64>,')
     ..writeln('    Pointer<Uint64>,')
-    ..writeln('    Pointer<Uint64>,')
     ..writeln('  )')
     ..writeln(">(symbol: 'lw_emit', isLeaf: true)")
     ..writeln('external int lwEmit(')
-    ..writeln('  Pointer<Void> doc,')
-    ..writeln('  Pointer<Uint8> file,')
-    ..writeln('  int fileLen,')
+    ..writeln('  Pointer<Uint8> doc,')
     ..writeln('  Pointer<Uint32> edits,')
     ..writeln('  int n,')
     ..writeln('  Pointer<Uint8> payloads,')
     ..writeln('  int payloadsLen,')
     ..writeln('  int flags,')
     ..writeln('  Pointer<Uint64> out,')
-    ..writeln('  Pointer<Uint64> outLen,')
     ..writeln('  Pointer<Uint64> detail,')
     ..writeln(');')
     ..writeln()
-    ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_bytes_free', isLeaf: true)")
-    ..writeln('external void lwBytesFree(Pointer<Void> bytes);')
-    ..writeln()
-    ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_retain', isLeaf: true)")
-    ..writeln('external void lwRetain(Pointer<Void> doc);')
-    ..writeln()
-    ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_release', isLeaf: true)")
-    ..writeln('external void lwRelease(Pointer<Void> doc);')
-    ..writeln()
-    ..writeln('final class NativeDoc implements Finalizable {')
-    ..writeln('  NativeDoc(this.pointer, this.buffers);')
-    ..writeln('  final Pointer<Void> pointer;')
-    ..writeln('  final List<ByteBuffer?> buffers;')
-    ..writeln('}')
-    ..writeln()
-    ..writeln('final Pointer<NativeFinalizerFunction> _release = Native.addressOf<')
-    ..writeln('  NativeFunction<Void Function(Pointer<Void>)>')
-    ..writeln('>(lwRelease).cast();')
-    ..writeln('final NativeFinalizer _docFinalizer = NativeFinalizer(_release);')
-    ..writeln('final Uint64List _layout = Uint64List(_layoutWords);');
+    ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_free', isLeaf: true)")
+    ..writeln('external void lwFree(Pointer<Void> block);');
   for (final scalar in Scalar.values) {
     final list = scalar.dartList;
     out
       ..writeln()
-      ..writeln('$list _${scalar.name}(ByteBuffer? buffer, Uint64List layout, int column) {')
-      ..writeln('  final length = layout[_columnLenAt + column];')
-      ..writeln('  return length == 0 ? $list(0) : buffer!.as$list(layout[_columnOffsetAt + column], length);')
-      ..writeln('}');
+      ..writeln('$list _${scalar.name}(ByteBuffer block, Uint64List header, int column) =>')
+      ..writeln('    block.as$list(header[_columnOffsetAt + column], header[_columnLenAt + column]);');
   }
   out
     ..writeln()
-    ..writeln('DocTables bindTables(Uint8List file, Pointer<Void> doc) {')
-    ..writeln('  final layout = _layout;')
-    ..writeln('  lwColumns(doc, layout.address);')
-    ..writeln('  final buffers = List<ByteBuffer?>.filled(_bufferCount, null);')
-    ..writeln('  var owned = false;')
-    ..writeln('  for (var buffer = 0; buffer < _bufferCount; buffer++) {')
-    ..writeln('    final size = layout[_bufferSizeAt + buffer];')
-    ..writeln('    if (size == 0) continue;')
-    ..writeln('    if (owned) lwRetain(doc);')
-    ..writeln('    owned = true;')
-    ..writeln('    buffers[buffer] = Pointer<Uint8>.fromAddress(')
-    ..writeln('      layout[buffer],')
-    ..writeln('    ).asTypedList(size, finalizer: _release, token: doc).buffer;')
-    ..writeln('  }')
-    ..writeln('  final native = NativeDoc(doc, buffers);')
-    ..writeln('  if (!owned) _docFinalizer.attach(native, doc);');
+    ..writeln('DocTables bindTables(Uint8List document) {')
+    ..writeln('  final block = document.buffer;')
+    ..writeln('  final header = block.asUint64List(0, _headerWords);');
   var index = 0;
   final tableLines = <String>[];
   for (final table in tables) {
     final first = index;
-    final arguments = [
-      for (final column in _columns(table)) '_${column.type.name}(${table.buffer}, layout, ${index++})',
-    ];
+    final arguments = [for (final column in _columns(table)) '_${column.type.name}(block, header, ${index++})'];
     tableLines.add(
-      '    ${_camel(table.name)}: ${_pascal(table.name)}Table.of(layout[_columnLenAt + $first], '
+      '    ${_camel(table.name)}: ${_pascal(table.name)}Table.of(header[_columnLenAt + $first], '
       '${arguments.join(', ')}),',
     );
   }
-  final arenaLines = [for (final arena in arenas) '    ${arena.name}: _u8(${arena.buffer}, layout, ${index++}),'];
-  for (final (i, buffer) in buffers.indexed) {
-    out.writeln('  final ${buffer.name} = buffers[$i];');
-  }
-  out
-    ..writeln('  return DocTables.of(')
-    ..writeln('    file,')
-    ..writeln('    owner: native,');
+  final arenaLines = [for (final arena in arenas) '    ${arena.name}: _u8(block, header, ${index++}),'];
+  out.writeln('  return DocTables(');
   arenaLines.forEach(out.writeln);
   tableLines.forEach(out.writeln);
   out

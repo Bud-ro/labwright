@@ -9,6 +9,12 @@
 extern "C" {
 #endif
 
+/* The bounds a document keeps to. */
+#define LW_MAX_FILE_BYTES 4294967295u /* The longest file a parse accepts: the offsets of the container are 32 bits. */
+#define LW_MAX_INFLATED_BYTES 67108864u /* The most bytes `inflated` holds; an envelope that would pass it stays stored. */
+#define LW_MIN_OBJECT_BYTES 9u /* The shortest object header: no heap body holds more objects than its bytes over this. */
+#define LW_MIN_RECORD_BYTES 2u /* The shortest record: no heap body gives a table more rows than its bytes over this. */
+
 /* What a call returns; the text is the message, `{detail}` the value the call reports with it. */
 typedef enum lw_status {
   LW_OK, /* no error */
@@ -21,7 +27,7 @@ typedef enum lw_status {
   LW_IMPLAUSIBLE_BLOCK_COUNT, /* implausible block count {detail} */
   LW_BAD_SECTION_SPAN, /* loose section {detail} lies outside the bytes it names */
   LW_NO_CONTAINER, /* the document was built without a file to write into */
-  LW_FILE_MISMATCH, /* the bytes are not the file the document was parsed from */
+  LW_EDIT_PAYLOAD_OUT_OF_RANGE, /* edit {detail} takes more payload bytes than were given */
   LW_REGION_ORDER, /* unexpected region order of the data and info areas */
   LW_INFO_TOO_SMALL, /* info area too small for a subheader */
   LW_IMPLAUSIBLE_BLOCK_LIST_REL, /* implausible blockListRel {detail} */
@@ -77,25 +83,30 @@ typedef enum lw_type_evidence {
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
 typedef enum lw_object_field {
-  LW_OBJECT_FIELD_BOUNDS = 1 << 0, /* `bounds`. */
-  LW_OBJECT_FIELD_BOUNDS_RECORD = 1 << 1, /* `boundsRecord`. */
-  LW_OBJECT_FIELD_ABS_BOUNDS = 1 << 2, /* `absBounds`. */
-  LW_OBJECT_FIELD_LABEL_RECORD = 1 << 3, /* `labelRecord`. */
-  LW_OBJECT_FIELD_LABEL = 1 << 4, /* `label`. */
-  LW_OBJECT_FIELD_HELP_TEXT = 1 << 5, /* `helpText`. */
-  LW_OBJECT_FIELD_DISPLAY_FORMAT = 1 << 6, /* `displayFormat`. */
-  LW_OBJECT_FIELD_OBJ_FLAGS = 1 << 7, /* `objFlags`. */
-  LW_OBJECT_FIELD_TYPE_DESC_IDX = 1 << 8, /* `typeDescIdx`. */
-  LW_OBJECT_FIELD_BG_RGB = 1 << 9, /* `bgRgb`. */
-  LW_OBJECT_FIELD_FG_RGB = 1 << 10, /* `fgRgb`. */
-  LW_OBJECT_FIELD_CONTENT_RGB = 1 << 11, /* `contentRgb`. */
-  LW_OBJECT_FIELD_LABEL_MODE_WORD = 1 << 12, /* `labelModeWord`. */
-  LW_OBJECT_FIELD_ARRAY_INDEX = 1 << 13, /* `arrayIndex`. */
-  LW_OBJECT_FIELD_TERM_BOUNDS = 1 << 14, /* `termBounds`. */
-  LW_OBJECT_FIELD_TERM_BMP = 1 << 15, /* `termBmp`. */
-  LW_OBJECT_FIELD_CHROME_RGB = 1 << 16, /* `chromeRgb`. */
-  LW_OBJECT_FIELD_CON_NUM = 1 << 17, /* `conNum`. */
+  LW_OBJECT_FIELD_OBJ_FLAGS = 1 << 0, /* `objFlags`. */
+  LW_OBJECT_FIELD_TYPE_DESC_IDX = 1 << 1, /* `typeDescIdx`. */
+  LW_OBJECT_FIELD_TERM_BOUNDS = 1 << 2, /* `termBounds`. */
 } lw_object_field;
+
+/* The optional fields of a `object_color` row, one bit each of its `present` column. */
+typedef enum lw_object_color_field {
+  LW_OBJECT_COLOR_FIELD_BG_RGB = 1 << 0, /* `bgRgb`. */
+  LW_OBJECT_COLOR_FIELD_FG_RGB = 1 << 1, /* `fgRgb`. */
+  LW_OBJECT_COLOR_FIELD_CONTENT_RGB = 1 << 2, /* `contentRgb`. */
+  LW_OBJECT_COLOR_FIELD_CHROME_RGB = 1 << 3, /* `chromeRgb`. */
+} lw_object_color_field;
+
+/* The optional fields of a `object_detail` row, one bit each of its `present` column. */
+typedef enum lw_object_detail_field {
+  LW_OBJECT_DETAIL_FIELD_LABEL_RECORD = 1 << 0, /* `labelRecord`. */
+  LW_OBJECT_DETAIL_FIELD_LABEL = 1 << 1, /* `label`. */
+  LW_OBJECT_DETAIL_FIELD_HELP_TEXT = 1 << 2, /* `helpText`. */
+  LW_OBJECT_DETAIL_FIELD_DISPLAY_FORMAT = 1 << 3, /* `displayFormat`. */
+  LW_OBJECT_DETAIL_FIELD_LABEL_MODE_WORD = 1 << 4, /* `labelModeWord`. */
+  LW_OBJECT_DETAIL_FIELD_ARRAY_INDEX = 1 << 5, /* `arrayIndex`. */
+  LW_OBJECT_DETAIL_FIELD_TERM_BMP = 1 << 6, /* `termBmp`. */
+  LW_OBJECT_DETAIL_FIELD_CON_NUM = 1 << 7, /* `conNum`. */
+} lw_object_detail_field;
 
 /* The optional fields of a `bd_constant` row, one bit each of its `present` column. */
 typedef enum lw_bd_constant_field {
@@ -131,14 +142,6 @@ typedef enum lw_fp_numeric_range_field {
   LW_FP_NUMERIC_RANGE_FIELD_MIN = 1 << 0, /* `min`. */
   LW_FP_NUMERIC_RANGE_FIELD_MAX = 1 << 1, /* `max`. */
 } lw_fp_numeric_range_field;
-
-/* The allocations a document keeps its columns in. */
-typedef enum lw_buffer_id {
-  LW_BUFFER_OBJECT, /* The columns of `object`. */
-  LW_BUFFER_TABLES, /* The columns of every other table, then `strings`. */
-  LW_BUFFER_INFLATED, /* The `inflated` arena. */
-  LW_BUFFER_COUNT
-} lw_buffer_id;
 
 /* One id per column, in schema order, then one per arena. The columns of a table are equally long;
    an arena is a column of uint8_t. */
@@ -182,44 +185,51 @@ typedef enum lw_column_id {
   LW_OBJECT_END, /* Where the object's records end. */
   LW_OBJECT_TYPE_EVIDENCE, /* `TypeEvidence` bits. */
   LW_OBJECT_TERM_COUNT, /* The number of size records. */
-  LW_OBJECT_BOUNDS_TOP, /* The bounds record, relative to the parent's origin: top edge */
-  LW_OBJECT_BOUNDS_LEFT, /* The bounds record, relative to the parent's origin: left edge */
-  LW_OBJECT_BOUNDS_BOTTOM, /* The bounds record, relative to the parent's origin: bottom edge */
-  LW_OBJECT_BOUNDS_RIGHT, /* The bounds record, relative to the parent's origin: right edge */
-  LW_OBJECT_ABS_BOUNDS_TOP, /* The bounds shifted by every ancestor's origin: top edge */
-  LW_OBJECT_ABS_BOUNDS_LEFT, /* The bounds shifted by every ancestor's origin: left edge */
-  LW_OBJECT_ABS_BOUNDS_BOTTOM, /* The bounds shifted by every ancestor's origin: bottom edge */
-  LW_OBJECT_ABS_BOUNDS_RIGHT, /* The bounds shifted by every ancestor's origin: right edge */
-  LW_OBJECT_BOUNDS_OFFSET, /* Offset of the bounds record's payload. */
-  LW_OBJECT_LABEL_OFFSET, /* Offset of the caption record, header included. */
-  LW_OBJECT_LABEL_LENGTH, /* Byte length of the caption record. */
-  LW_OBJECT_LABEL_AT, /* The caption, else the `shortText` attribute, within `strings`: the offset of the first byte */
-  LW_OBJECT_LABEL_LEN, /* The caption, else the `shortText` attribute, within `strings`: the number of bytes */
-  LW_OBJECT_HELP_TEXT_AT, /* The description record, within `strings`: the offset of the first byte */
-  LW_OBJECT_HELP_TEXT_LEN, /* The description record, within `strings`: the number of bytes */
-  LW_OBJECT_DISPLAY_FORMAT_AT, /* The `formatStyle` attribute, within `strings`: the offset of the first byte */
-  LW_OBJECT_DISPLAY_FORMAT_LEN, /* The `formatStyle` attribute, within `strings`: the number of bytes */
   LW_OBJECT_OBJ_FLAGS, /* The `objFlags` attribute. */
   LW_OBJECT_TYPE_DESC_IDX, /* The `typeDescIndex` attribute. */
-  LW_OBJECT_BG_RGB, /* The `backgroundColor` attribute as `0xRRGGBB`. */
-  LW_OBJECT_FG_RGB, /* The `fgColor` attribute as `0xRRGGBB`. */
-  LW_OBJECT_CONTENT_RGB, /* The `contentColor` attribute as `0xRRGGBB`. */
-  LW_OBJECT_LABEL_MODE_WORD, /* The `cosmColorB` word of a label. */
-  LW_OBJECT_ARRAY_INDEX, /* The displayed element index of an array container. */
-  LW_OBJECT_REFS_FIRST, /* The object's rows of `ref`: the first row */
-  LW_OBJECT_REFS_COUNT, /* The object's rows of `ref`: the number of rows */
-  LW_OBJECT_TEXT_RUNS_FIRST, /* The object's rows of `text_run`: the first row */
-  LW_OBJECT_TEXT_RUNS_COUNT, /* The object's rows of `text_run`: the number of rows */
-  LW_OBJECT_ITEMS_FIRST, /* The object's rows of `item`: the first row */
-  LW_OBJECT_ITEMS_COUNT, /* The object's rows of `item`: the number of rows */
   LW_OBJECT_TERM_BOUNDS_TOP, /* The `termBounds` attribute of a block-diagram object: top edge */
   LW_OBJECT_TERM_BOUNDS_LEFT, /* The `termBounds` attribute of a block-diagram object: left edge */
   LW_OBJECT_TERM_BOUNDS_BOTTOM, /* The `termBounds` attribute of a block-diagram object: bottom edge */
   LW_OBJECT_TERM_BOUNDS_RIGHT, /* The `termBounds` attribute of a block-diagram object: right edge */
-  LW_OBJECT_TERM_BMP, /* The `termBMPs` attribute of a block-diagram object. */
-  LW_OBJECT_CHROME_RGB, /* The `structColor` (block diagram) or `borderColor` (front panel) attribute. */
-  LW_OBJECT_CON_NUM, /* The `conNum` attribute of a front-panel data object. */
+  LW_OBJECT_REFS_END, /* One past the object's last row of `ref`; its first is the previous object's end, 0 for the first object. */
   LW_OBJECT_PAYLOAD, /* The row of the table the object's class selects, -1 for a class with none. */
+  LW_OBJECT_BOUNDS, /* The object's row of `object_bounds`, -1 without a bounds record. */
+  LW_OBJECT_COLOR, /* The object's row of `object_color`, -1 without a colour. */
+  LW_OBJECT_DETAIL, /* The object's row of `object_detail`, -1 without one. */
+  /* object_bounds: One row per object with a bounds record, in the order of the records. */
+  LW_OBJECT_BOUNDS_BOUNDS_TOP, /* The bounds record, relative to the parent's origin: top edge */
+  LW_OBJECT_BOUNDS_BOUNDS_LEFT, /* The bounds record, relative to the parent's origin: left edge */
+  LW_OBJECT_BOUNDS_BOUNDS_BOTTOM, /* The bounds record, relative to the parent's origin: bottom edge */
+  LW_OBJECT_BOUNDS_BOUNDS_RIGHT, /* The bounds record, relative to the parent's origin: right edge */
+  LW_OBJECT_BOUNDS_ABS_BOUNDS_TOP, /* The bounds shifted by every ancestor's origin: top edge */
+  LW_OBJECT_BOUNDS_ABS_BOUNDS_LEFT, /* The bounds shifted by every ancestor's origin: left edge */
+  LW_OBJECT_BOUNDS_ABS_BOUNDS_BOTTOM, /* The bounds shifted by every ancestor's origin: bottom edge */
+  LW_OBJECT_BOUNDS_ABS_BOUNDS_RIGHT, /* The bounds shifted by every ancestor's origin: right edge */
+  LW_OBJECT_BOUNDS_OFFSET, /* Offset of the bounds record's payload. */
+  /* object_color: One row per object with a colour attribute that is not transparent, in the order the records first give one. */
+  LW_OBJECT_COLOR_PRESENT, /* The `ObjectColorField` bits of the optional fields the row carries. */
+  LW_OBJECT_COLOR_BG_RGB, /* The `backgroundColor` attribute as `0xRRGGBB`. */
+  LW_OBJECT_COLOR_FG_RGB, /* The `fgColor` attribute as `0xRRGGBB`. */
+  LW_OBJECT_COLOR_CONTENT_RGB, /* The `contentColor` attribute as `0xRRGGBB`. */
+  LW_OBJECT_COLOR_CHROME_RGB, /* The `structColor` (block diagram) or `borderColor` (front panel) attribute. */
+  /* object_detail: One row per object with any of these fields, text runs or items, in the order the records first give one. */
+  LW_OBJECT_DETAIL_PRESENT, /* The `ObjectDetailField` bits of the optional fields the row carries. */
+  LW_OBJECT_DETAIL_LABEL_OFFSET, /* Offset of the caption record, header included. */
+  LW_OBJECT_DETAIL_LABEL_LENGTH, /* Byte length of the caption record. */
+  LW_OBJECT_DETAIL_LABEL_AT, /* The caption, else the `shortText` attribute, within `strings`: the offset of the first byte */
+  LW_OBJECT_DETAIL_LABEL_LEN, /* The caption, else the `shortText` attribute, within `strings`: the number of bytes */
+  LW_OBJECT_DETAIL_HELP_TEXT_AT, /* The description record, within `strings`: the offset of the first byte */
+  LW_OBJECT_DETAIL_HELP_TEXT_LEN, /* The description record, within `strings`: the number of bytes */
+  LW_OBJECT_DETAIL_DISPLAY_FORMAT_AT, /* The `formatStyle` attribute, within `strings`: the offset of the first byte */
+  LW_OBJECT_DETAIL_DISPLAY_FORMAT_LEN, /* The `formatStyle` attribute, within `strings`: the number of bytes */
+  LW_OBJECT_DETAIL_LABEL_MODE_WORD, /* The `cosmColorB` word of a label. */
+  LW_OBJECT_DETAIL_ARRAY_INDEX, /* The displayed element index of an array container. */
+  LW_OBJECT_DETAIL_TEXT_RUNS_FIRST, /* The object's rows of `text_run`: the first row */
+  LW_OBJECT_DETAIL_TEXT_RUNS_COUNT, /* The object's rows of `text_run`: the number of rows */
+  LW_OBJECT_DETAIL_ITEMS_FIRST, /* The object's rows of `item`: the first row */
+  LW_OBJECT_DETAIL_ITEMS_COUNT, /* The object's rows of `item`: the number of rows */
+  LW_OBJECT_DETAIL_TERM_BMP, /* The `termBMPs` attribute of a block-diagram object. */
+  LW_OBJECT_DETAIL_CON_NUM, /* The `conNum` attribute of a front-panel data object. */
   /* ref: Every reference record, grouped by owner in owner order, each owner's in record order. */
   LW_REF_OWNER, /* The row of `object` that carries the reference. */
   LW_REF_KIND, /* The reference id, `(lead & 3) << 8 | id`. */
@@ -284,6 +294,7 @@ typedef enum lw_column_id {
   LW_FP_GRAPH_PLOT_NAMES_COUNT, /* The graph's rows of `plot_name`: the number of rows */
   LW_FP_GRAPH_PLOT_COLORS_FIRST, /* The graph's rows of `plot_color`: the first row */
   LW_FP_GRAPH_PLOT_COLORS_COUNT, /* The graph's rows of `plot_color`: the number of rows */
+  LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
   LW_COLUMN_COUNT
@@ -293,63 +304,47 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32,
-  LW_U8, LW_U32, LW_I16, LW_I16, LW_I16, LW_I16, LW_I32, LW_I32,
-  LW_I32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U8, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32,
+  LW_U8, LW_U32, LW_U32, LW_U32, LW_I16, LW_I16, LW_I16, LW_I16,
+  LW_U32, LW_I32, LW_I32, LW_I32, LW_I32, LW_I16, LW_I16, LW_I16,
+  LW_I16, LW_I32, LW_I32, LW_I32, LW_I32, LW_U32, LW_U8, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_I16, LW_I16, LW_I16, LW_I16, LW_U32, LW_U32, LW_U32, LW_I32,
-  LW_U32, LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_I32,
-  LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U16, LW_U32, LW_U16, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_F64, LW_F64, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U8, LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U16, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_I32, LW_I32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
+  LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U16,
+  LW_U8, LW_U16, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
+  LW_F64, LW_F64, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
+  LW_U8,
 };
 
-static const uint8_t lw_column_buffer[LW_COLUMN_COUNT] = {
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT, LW_BUFFER_OBJECT,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_TABLES,
-  LW_BUFFER_TABLES, LW_BUFFER_TABLES, LW_BUFFER_INFLATED, LW_BUFFER_TABLES,
-};
+/* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that
+   begins with its own size in bytes; lw_free releases it, once, and nothing else is ever owned.
+   A block refers to no memory outside itself: every argument is read during the call only and
+   may be released or changed once it returns. A block is never written after the call that
+   made it returns, by the library or by the caller, so it may be read from any thread. A call
+   that fails stores a null block and, where its message names one, a value in `*detail`;
+   `detail` may be null. The library keeps no state between calls and calls nothing back. */
 
-/* Where the columns of a document lie: each buffer, then each column as a byte offset into the
-   buffer `lw_column_buffer` names and a count of elements of its `lw_column_scalar`. */
-typedef struct lw_layout {
-  uint64_t buffer_address[LW_BUFFER_COUNT];
-  uint64_t buffer_size[LW_BUFFER_COUNT];
+/* A document: the header, then the columns it places. Column `c` is `column_len[c]` elements of
+   `lw_column_scalar[c]` at `column_offset[c]` bytes from the start of the block, aligned to its
+   scalar, in host byte order. The block is aligned to uint64_t. The input bounds every column:
+   `file` is the bytes given and `inflated` what lw_parse inflates, at most LW_MAX_INFLATED_BYTES,
+   or the bytes given to lw_parse_sections; the heap bodies walked sum to at most the two
+   together, and n bytes of them give at most n / LW_MIN_OBJECT_BYTES rows of `object`,
+   n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, and n bytes of `strings`. */
+typedef struct lw_doc {
+  uint64_t size;
   uint64_t column_offset[LW_COLUMN_COUNT];
   uint64_t column_len[LW_COLUMN_COUNT];
-} lw_layout;
+} lw_doc;
+
+/* An emitted file: `size - sizeof(lw_bytes)` bytes follow the header. */
+typedef struct lw_bytes {
+  uint64_t size;
+} lw_bytes;
 
 /* A section given without a container: `stored` lies in the file bytes, `body` in the inflated
    bytes when `compressed`, else in the file bytes. */
@@ -372,36 +367,22 @@ typedef struct lw_edit {
   uint32_t flags;
 } lw_edit;
 
-/* A reference-counted document; a parse returns one reference. */
-typedef struct lw_doc lw_doc;
-
-/* Parses a file into a document. `flags` are `lw_parse_flag` bits. The document keeps no pointer
-   to `bytes`. On an error `*detail` receives the value the message names. */
+/* Parses the `len` bytes of a file into a document. `flags` are `lw_parse_flag` bits. */
 lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **out, uint64_t *detail);
 
-/* Builds a document of `n` loose sections, without a container. `inflated` is copied; the
-   document keeps no pointer to `file`. */
+/* Builds a document of `n` loose sections, without a container; its `file` and `inflated`
+   arenas are copies of the bytes given. */
 lw_status lw_parse_sections(const uint8_t *file, size_t file_len, const uint8_t *inflated,
                             size_t inflated_len, const lw_loose_section *sections, size_t n,
                             uint32_t flags, lw_doc **out, uint64_t *detail);
 
-/* Says where every column of the document lies; the memory is the document's and writable. */
-void lw_columns(const lw_doc *doc, lw_layout *out);
+/* Re-emits the document's file with `edits` applied; their payloads lie back to back in
+   `payloads`. `flags` are `lw_emit_flag` bits. */
+lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, const uint8_t *payloads,
+                  size_t payloads_len, uint32_t flags, lw_bytes **out, uint64_t *detail);
 
-/* Re-emits `file`, the bytes the document was parsed from, with `edits` applied; their payloads
-   lie back to back in `payloads`. `flags` are `lw_emit_flag` bits. `*out` is released by
-   lw_bytes_free. */
-lw_status lw_emit(const lw_doc *doc, const uint8_t *file, size_t file_len, const lw_edit *edits,
-                  size_t n, const uint8_t *payloads, size_t payloads_len, uint32_t flags,
-                  uint8_t **out, size_t *out_len, uint64_t *detail);
-
-void lw_bytes_free(uint8_t *bytes);
-
-/* Adds a reference to the document. */
-void lw_retain(lw_doc *doc);
-
-/* Drops a reference; the last one frees the document and its buffers. */
-void lw_release(lw_doc *doc);
+/* Releases a block a call returned; a null block is ignored. */
+void lw_free(void *block);
 
 #ifdef __cplusplus
 }

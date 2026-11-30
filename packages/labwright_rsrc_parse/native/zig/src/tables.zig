@@ -12,7 +12,7 @@ pub const Status = enum(c_int) {
     implausible_block_count,
     bad_section_span,
     no_container,
-    file_mismatch,
+    edit_payload_out_of_range,
     region_order,
     info_too_small,
     implausible_block_list_rel,
@@ -34,7 +34,7 @@ pub const Error = error{
     ImplausibleBlockCount,
     BadSectionSpan,
     NoContainer,
-    FileMismatch,
+    EditPayloadOutOfRange,
     RegionOrder,
     InfoTooSmall,
     ImplausibleBlockListRel,
@@ -57,7 +57,7 @@ pub fn statusOf(err: Error) Status {
         error.ImplausibleBlockCount => .implausible_block_count,
         error.BadSectionSpan => .bad_section_span,
         error.NoContainer => .no_container,
-        error.FileMismatch => .file_mismatch,
+        error.EditPayloadOutOfRange => .edit_payload_out_of_range,
         error.RegionOrder => .region_order,
         error.InfoTooSmall => .info_too_small,
         error.ImplausibleBlockListRel => .implausible_block_list_rel,
@@ -69,6 +69,11 @@ pub fn statusOf(err: Error) Status {
         error.TooManyDescriptors => .too_many_descriptors,
     };
 }
+
+pub const max_file_bytes = 4294967295;
+pub const max_inflated_bytes = 67108864;
+pub const min_object_bytes = 9;
+pub const min_record_bytes = 2;
 
 pub const Scalar = enum(u8) {
     u8,
@@ -113,61 +118,65 @@ pub const TypeEvidence = packed struct(u8) {
     _: u3 = 0,
 };
 
-pub const ObjectFields = packed struct(u32) {
-    bounds: bool = false,
-    bounds_record: bool = false,
-    abs_bounds: bool = false,
+pub const ObjectFields = packed struct(u8) {
+    obj_flags: bool = false,
+    type_desc_idx: bool = false,
+    term_bounds: bool = false,
+    _: u5 = 0,
+};
+
+pub const ObjectColorFields = packed struct(u8) {
+    bg_rgb: bool = false,
+    fg_rgb: bool = false,
+    content_rgb: bool = false,
+    chrome_rgb: bool = false,
+    _: u4 = 0,
+};
+
+pub const ObjectDetailFields = packed struct(u8) {
     label_record: bool = false,
     label: bool = false,
     help_text: bool = false,
     display_format: bool = false,
-    obj_flags: bool = false,
-    type_desc_idx: bool = false,
-    bg_rgb: bool = false,
-    fg_rgb: bool = false,
-    content_rgb: bool = false,
     label_mode_word: bool = false,
     array_index: bool = false,
-    term_bounds: bool = false,
     term_bmp: bool = false,
-    chrome_rgb: bool = false,
     con_num: bool = false,
-    _: u14 = 0,
 };
 
-pub const BdConstantFields = packed struct(u32) {
+pub const BdConstantFields = packed struct(u8) {
     raw: bool = false,
     text: bool = false,
-    _: u30 = 0,
+    _: u6 = 0,
 };
 
-pub const BdFramesFields = packed struct(u32) {
+pub const BdFramesFields = packed struct(u8) {
     d_idx: bool = false,
     default_frame: bool = false,
-    _: u30 = 0,
+    _: u6 = 0,
 };
 
-pub const BdSignalFields = packed struct(u32) {
+pub const BdSignalFields = packed struct(u8) {
     wire_table: bool = false,
     last_signal_kind: bool = false,
-    _: u30 = 0,
+    _: u6 = 0,
 };
 
-pub const BdPrimitiveFields = packed struct(u32) {
+pub const BdPrimitiveFields = packed struct(u8) {
     prim_res_id: bool = false,
-    _: u31 = 0,
+    _: u7 = 0,
 };
 
-pub const BdForeignCallFields = packed struct(u32) {
+pub const BdForeignCallFields = packed struct(u8) {
     library_path: bool = false,
     entry_point: bool = false,
-    _: u30 = 0,
+    _: u6 = 0,
 };
 
-pub const FpNumericRangeFields = packed struct(u32) {
+pub const FpNumericRangeFields = packed struct(u8) {
     min: bool = false,
     max: bool = false,
-    _: u30 = 0,
+    _: u6 = 0,
 };
 
 pub const ContainerId = enum(u32) { _ };
@@ -180,6 +189,15 @@ pub const HeapId = enum(u32) { _ };
 
 pub const ObjectId = enum(u32) { _ };
 pub const OptionalObjectId = enum(i32) { none = -1, _ };
+
+pub const ObjectBoundsId = enum(u32) { _ };
+pub const OptionalObjectBoundsId = enum(i32) { none = -1, _ };
+
+pub const ObjectColorId = enum(u32) { _ };
+pub const OptionalObjectColorId = enum(i32) { none = -1, _ };
+
+pub const ObjectDetailId = enum(u32) { _ };
+pub const OptionalObjectDetailId = enum(i32) { none = -1, _ };
 
 pub const RefId = enum(u32) { _ };
 
@@ -248,17 +266,48 @@ pub const Heap = struct {
 };
 
 pub const Object = struct {
-    present: ObjectFields,
     oid: u32,
     parent: OptionalObjectId,
     offset: u32,
     end: u32,
     term_count: u32,
+    obj_flags: u32,
+    type_desc_idx: u32,
+    refs_end: u32,
+    payload: i32,
+    bounds: OptionalObjectBoundsId,
+    color: OptionalObjectColorId,
+    detail: OptionalObjectDetailId,
+    class_code: u16,
+    term_bounds_top: i16,
+    term_bounds_left: i16,
+    term_bounds_bottom: i16,
+    term_bounds_right: i16,
+    present: ObjectFields,
+    type_evidence: TypeEvidence,
+};
+
+pub const ObjectBounds = struct {
     abs_bounds_top: i32,
     abs_bounds_left: i32,
     abs_bounds_bottom: i32,
     abs_bounds_right: i32,
-    bounds_offset: u32,
+    offset: u32,
+    bounds_top: i16,
+    bounds_left: i16,
+    bounds_bottom: i16,
+    bounds_right: i16,
+};
+
+pub const ObjectColor = struct {
+    bg_rgb: u32,
+    fg_rgb: u32,
+    content_rgb: u32,
+    chrome_rgb: u32,
+    present: ObjectColorFields,
+};
+
+pub const ObjectDetail = struct {
     label_offset: u32,
     label_length: u32,
     label_at: u32,
@@ -267,33 +316,15 @@ pub const Object = struct {
     help_text_len: u32,
     display_format_at: u32,
     display_format_len: u32,
-    obj_flags: u32,
-    type_desc_idx: u32,
-    bg_rgb: u32,
-    fg_rgb: u32,
-    content_rgb: u32,
     label_mode_word: u32,
     array_index: u32,
-    refs_first: u32,
-    refs_count: u32,
     text_runs_first: u32,
     text_runs_count: u32,
     items_first: u32,
     items_count: u32,
     term_bmp: u32,
-    chrome_rgb: u32,
     con_num: u32,
-    payload: i32,
-    class_code: u16,
-    bounds_top: i16,
-    bounds_left: i16,
-    bounds_bottom: i16,
-    bounds_right: i16,
-    term_bounds_top: i16,
-    term_bounds_left: i16,
-    term_bounds_bottom: i16,
-    term_bounds_right: i16,
-    type_evidence: TypeEvidence,
+    present: ObjectDetailFields,
 };
 
 pub const Ref = struct {
@@ -337,42 +368,42 @@ pub const PlotColor = struct {
 };
 
 pub const BdConstant = struct {
-    present: BdConstantFields,
     raw_at: u32,
     raw_len: u32,
     text_at: u32,
     text_len: u32,
+    present: BdConstantFields,
     scalar: u8,
 };
 
 pub const BdFrames = struct {
-    present: BdFramesFields,
     d_idx: u32,
     default_frame: u32,
     selector_ranges_first: u32,
     selector_ranges_count: u32,
     selector_strings_first: u32,
     selector_strings_count: u32,
+    present: BdFramesFields,
 };
 
 pub const BdSignal = struct {
-    present: BdSignalFields,
     wire_table_at: u32,
     wire_table_len: u32,
     last_signal_kind: u16,
+    present: BdSignalFields,
 };
 
 pub const BdPrimitive = struct {
-    present: BdPrimitiveFields,
     prim_res_id: u16,
+    present: BdPrimitiveFields,
 };
 
 pub const BdForeignCall = struct {
-    present: BdForeignCallFields,
     library_path_at: u32,
     library_path_len: u32,
     entry_point_at: u32,
     entry_point_len: u32,
+    present: BdForeignCallFields,
 };
 
 pub const FpNumericRange = struct {
@@ -394,6 +425,9 @@ pub const Lists = struct {
     section: std.MultiArrayList(Section) = .empty,
     heap: std.MultiArrayList(Heap) = .empty,
     object: std.MultiArrayList(Object) = .empty,
+    object_bounds: std.MultiArrayList(ObjectBounds) = .empty,
+    object_color: std.MultiArrayList(ObjectColor) = .empty,
+    object_detail: std.MultiArrayList(ObjectDetail) = .empty,
     ref: std.MultiArrayList(Ref) = .empty,
     text_run: std.MultiArrayList(TextRun) = .empty,
     item: std.MultiArrayList(Item) = .empty,
@@ -416,6 +450,9 @@ pub const rows = .{
     .section = Section,
     .heap = Heap,
     .object = Object,
+    .object_bounds = ObjectBounds,
+    .object_color = ObjectColor,
+    .object_detail = ObjectDetail,
     .ref = Ref,
     .text_run = TextRun,
     .item = Item,
@@ -438,6 +475,9 @@ pub const Tables = struct {
     section: std.MultiArrayList(Section).Slice = .empty,
     heap: std.MultiArrayList(Heap).Slice = .empty,
     object: std.MultiArrayList(Object).Slice = .empty,
+    object_bounds: std.MultiArrayList(ObjectBounds).Slice = .empty,
+    object_color: std.MultiArrayList(ObjectColor).Slice = .empty,
+    object_detail: std.MultiArrayList(ObjectDetail).Slice = .empty,
     ref: std.MultiArrayList(Ref).Slice = .empty,
     text_run: std.MultiArrayList(TextRun).Slice = .empty,
     item: std.MultiArrayList(Item).Slice = .empty,
@@ -452,43 +492,15 @@ pub const Tables = struct {
     bd_foreign_call: std.MultiArrayList(BdForeignCall).Slice = .empty,
     fp_numeric_range: std.MultiArrayList(FpNumericRange).Slice = .empty,
     fp_graph: std.MultiArrayList(FpGraph).Slice = .empty,
-    inflated: []u8 = &.{},
-    strings: []u8 = &.{},
+    file: []const u8 = &.{},
+    inflated: []const u8 = &.{},
+    strings: []const u8 = &.{},
 };
 
-pub const BufferId = enum(u8) {
-    object,
-    tables,
-    inflated,
-};
-
-pub const buffer_count = 3;
-
-pub const table_buffers = .{
-    .container = BufferId.tables,
-    .block = BufferId.tables,
-    .section = BufferId.tables,
-    .heap = BufferId.tables,
-    .object = BufferId.object,
-    .ref = BufferId.tables,
-    .text_run = BufferId.tables,
-    .item = BufferId.tables,
-    .selector_range = BufferId.tables,
-    .selector_string = BufferId.tables,
-    .plot_name = BufferId.tables,
-    .plot_color = BufferId.tables,
-    .bd_constant = BufferId.tables,
-    .bd_frames = BufferId.tables,
-    .bd_signal = BufferId.tables,
-    .bd_primitive = BufferId.tables,
-    .bd_foreign_call = BufferId.tables,
-    .fp_numeric_range = BufferId.tables,
-    .fp_graph = BufferId.tables,
-};
-
-pub const arena_buffers = .{
-    .inflated = BufferId.inflated,
-    .strings = BufferId.tables,
+pub const arena_names = .{
+    "file",
+    "inflated",
+    "strings",
 };
 
 pub const ColumnId = enum(u32) {
@@ -526,44 +538,48 @@ pub const ColumnId = enum(u32) {
     object_end,
     object_type_evidence,
     object_term_count,
-    object_bounds_top,
-    object_bounds_left,
-    object_bounds_bottom,
-    object_bounds_right,
-    object_abs_bounds_top,
-    object_abs_bounds_left,
-    object_abs_bounds_bottom,
-    object_abs_bounds_right,
-    object_bounds_offset,
-    object_label_offset,
-    object_label_length,
-    object_label_at,
-    object_label_len,
-    object_help_text_at,
-    object_help_text_len,
-    object_display_format_at,
-    object_display_format_len,
     object_obj_flags,
     object_type_desc_idx,
-    object_bg_rgb,
-    object_fg_rgb,
-    object_content_rgb,
-    object_label_mode_word,
-    object_array_index,
-    object_refs_first,
-    object_refs_count,
-    object_text_runs_first,
-    object_text_runs_count,
-    object_items_first,
-    object_items_count,
     object_term_bounds_top,
     object_term_bounds_left,
     object_term_bounds_bottom,
     object_term_bounds_right,
-    object_term_bmp,
-    object_chrome_rgb,
-    object_con_num,
+    object_refs_end,
     object_payload,
+    object_bounds,
+    object_color,
+    object_detail,
+    object_bounds_bounds_top,
+    object_bounds_bounds_left,
+    object_bounds_bounds_bottom,
+    object_bounds_bounds_right,
+    object_bounds_abs_bounds_top,
+    object_bounds_abs_bounds_left,
+    object_bounds_abs_bounds_bottom,
+    object_bounds_abs_bounds_right,
+    object_bounds_offset,
+    object_color_present,
+    object_color_bg_rgb,
+    object_color_fg_rgb,
+    object_color_content_rgb,
+    object_color_chrome_rgb,
+    object_detail_present,
+    object_detail_label_offset,
+    object_detail_label_length,
+    object_detail_label_at,
+    object_detail_label_len,
+    object_detail_help_text_at,
+    object_detail_help_text_len,
+    object_detail_display_format_at,
+    object_detail_display_format_len,
+    object_detail_label_mode_word,
+    object_detail_array_index,
+    object_detail_text_runs_first,
+    object_detail_text_runs_count,
+    object_detail_items_first,
+    object_detail_items_count,
+    object_detail_term_bmp,
+    object_detail_con_num,
     ref_owner,
     ref_kind,
     ref_target,
@@ -614,11 +630,12 @@ pub const ColumnId = enum(u32) {
     fp_graph_plot_names_count,
     fp_graph_plot_colors_first,
     fp_graph_plot_colors_count,
+    arena_file,
     arena_inflated,
     arena_strings,
 };
 
-pub const column_count = 124;
+pub const column_count = 129;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -647,7 +664,7 @@ pub const column_scalars = [column_count]Scalar{
     .u8,
     .u32,
     .u32,
-    .u32,
+    .u8,
     .u32,
     .u16,
     .i32,
@@ -655,6 +672,17 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u8,
     .u32,
+    .u32,
+    .u32,
+    .i16,
+    .i16,
+    .i16,
+    .i16,
+    .u32,
+    .i32,
+    .i32,
+    .i32,
+    .i32,
     .i16,
     .i16,
     .i16,
@@ -664,53 +692,7 @@ pub const column_scalars = [column_count]Scalar{
     .i32,
     .i32,
     .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .i16,
-    .i16,
-    .i16,
-    .i16,
-    .u32,
-    .u32,
-    .u32,
-    .i32,
-    .u32,
-    .u16,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .i32,
-    .i32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
-    .u32,
+    .u8,
     .u32,
     .u32,
     .u32,
@@ -728,15 +710,54 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u32,
     .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
     .u16,
     .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .i32,
+    .i32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u32,
+    .u32,
+    .u8,
+    .u32,
+    .u32,
+    .u8,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u32,
+    .u32,
     .u16,
+    .u8,
+    .u16,
+    .u8,
     .u32,
     .u32,
     .u32,
     .u32,
-    .u32,
-    .u32,
+    .u8,
     .f64,
     .f64,
     .u32,
@@ -745,140 +766,17 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u8,
     .u8,
+    .u8,
 };
 
-pub const column_buffers = [column_count]BufferId{
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .object,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .tables,
-    .inflated,
-    .tables,
-};
-
-pub const Layout = extern struct {
-    buffer_address: [buffer_count]u64,
-    buffer_size: [buffer_count]u64,
+pub const Header = extern struct {
+    size: u64,
     column_offset: [column_count]u64,
     column_len: [column_count]u64,
+};
+
+pub const BytesHeader = extern struct {
+    size: u64,
 };
 
 pub const LooseSection = extern struct {

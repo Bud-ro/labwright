@@ -23,6 +23,15 @@ over a directory of VIs. `zig build fuzz -- <directory> [rounds] [seed] [stride]
 inflates and re-emits mutations of every VI in a `ReleaseSafe` build, where an out-of-bounds
 index or an overflow stops the run with the file and round it happened on.
 
+`native/labwright_rsrc.h` is the whole contract, generated from `tool/doc_schema.dart`: a few
+entry points, no callbacks and no state between calls. A parse returns one block, a single
+allocation that holds a copy of the file, the inflated sections and every table, and `lw_free`
+releases it; the block is never written after the parse returns. On the Dart side every column
+is a view of that block, which is released once no view of it is reachable. `ViDoc.dispose()`
+and `ViModel.dispose()` release it at once instead, after which the document, its model and
+every list read from either must not be touched. A model edits copies: `DocTables.fork()` gives
+it tables of its own and a table is copied into Dart memory (`detach()`) before its first write.
+
 `test/doc_digests.txt` pins what the library produces: one line per corpus VI, in the order of
 `listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI exposes, or
 `refused`. The corpus suite checks it, so any implementation of `native/labwright_rsrc.h` can be

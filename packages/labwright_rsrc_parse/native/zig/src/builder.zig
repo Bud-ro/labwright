@@ -50,25 +50,36 @@ fn RowOf(comptime name: []const u8) type {
     return @field(t.rows, name);
 }
 
-fn columnAlign(comptime Field: type) usize {
-    return @max(@alignOf(Field), 1);
+fn columnOf(comptime table: []const u8, comptime field: []const u8) usize {
+    return @backingInt(@field(t.ColumnId, table ++ "_" ++ field));
 }
 
-pub const Sealed = struct {
-    tables: t.Tables,
-    object: std.MultiArrayList(t.Object),
-    storage: []align(storage_align) u8,
-    inflated: []u8,
+fn arenaOf(comptime name: []const u8) usize {
+    return @backingInt(@field(t.ColumnId, "arena_" ++ name));
+}
 
-    pub const storage_align = @alignOf(u64);
+pub const block_alignment: std.mem.Alignment = .of(t.Header);
+pub const Block = []align(block_alignment.toByteUnits()) u8;
 
-    pub fn deinit(sealed: *Sealed, gpa: Allocator) void {
-        sealed.object.deinit(gpa);
-        gpa.free(sealed.storage);
-        gpa.free(sealed.inflated);
-        sealed.* = undefined;
+pub fn view(block: []align(block_alignment.toByteUnits()) const u8) t.Tables {
+    const header: *const t.Header = @ptrCast(block.ptr);
+    var tables: t.Tables = .{};
+    inline for (comptime fieldNames(t.Lists)) |name| {
+        var slice: @FieldType(t.Tables, name) = .{ .ptrs = undefined, .len = 0, .capacity = 0 };
+        inline for (comptime fieldNames(RowOf(name)), 0..) |field, i| {
+            const column = columnOf(name, field);
+            slice.ptrs[i] = @constCast(block.ptr + @as(usize, @intCast(header.column_offset[column])));
+            slice.len = @intCast(header.column_len[column]);
+        }
+        slice.capacity = slice.len;
+        @field(tables, name) = slice;
     }
-};
+    inline for (t.arena_names) |name| {
+        const column = arenaOf(name);
+        @field(tables, name) = block[@intCast(header.column_offset[column])..][0..@intCast(header.column_len[column])];
+    }
+    return tables;
+}
 
 pub const Builder = struct {
     gpa: Allocator,
@@ -83,46 +94,43 @@ pub const Builder = struct {
         b.* = undefined;
     }
 
-    pub fn seal(b: *Builder) Allocator.Error!Sealed {
-        var size: usize = 0;
+    pub fn seal(b: *const Builder, file: []const u8) Allocator.Error!Block {
+        var header: t.Header = std.mem.zeroes(t.Header);
+        var size: usize = @sizeOf(t.Header);
         inline for (comptime fieldNames(t.Lists)) |name| {
-            if (comptime @field(t.table_buffers, name) == .tables) {
-                const len = @field(b.lists, name).len;
-                inline for (comptime fieldTypes(RowOf(name))) |Column| {
-                    size = std.mem.alignForward(usize, size, columnAlign(Column)) + len * @sizeOf(Column);
-                }
+            const len = @field(b.lists, name).len;
+            inline for (comptime fieldNames(RowOf(name)), comptime fieldTypes(RowOf(name))) |field, Column| {
+                size = std.mem.alignForward(usize, size, @alignOf(Column));
+                header.column_offset[columnOf(name, field)] = size;
+                header.column_len[columnOf(name, field)] = len;
+                size += len * @sizeOf(Column);
             }
         }
-        size += b.strings.items.len;
-        const storage = try b.gpa.alignedAlloc(u8, .fromByteUnits(Sealed.storage_align), size);
-        var tables: t.Tables = .{};
-        var at: usize = 0;
+        const arenas = .{ .file = file, .inflated = b.inflated, .strings = b.strings.items };
+        inline for (t.arena_names) |name| {
+            header.column_offset[arenaOf(name)] = size;
+            header.column_len[arenaOf(name)] = @field(arenas, name).len;
+            size += @field(arenas, name).len;
+        }
+        header.size = size;
+        const block = try b.gpa.alignedAlloc(u8, block_alignment, size);
+        @memcpy(block[0..@sizeOf(t.Header)], std.mem.asBytes(&header));
+        var at: usize = @sizeOf(t.Header);
         inline for (comptime fieldNames(t.Lists)) |name| {
-            const list = &@field(b.lists, name);
-            if (comptime @field(t.table_buffers, name) == .tables) {
-                const from = list.slice();
-                var to: @FieldType(t.Tables, name) = .{ .ptrs = undefined, .len = list.len, .capacity = list.len };
-                inline for (comptime fieldTypes(RowOf(name)), 0..) |Column, i| {
-                    const bytes = list.len * @sizeOf(Column);
-                    at = std.mem.alignForward(usize, at, columnAlign(Column));
-                    if (bytes != 0) @memcpy(storage[at..][0..bytes], from.ptrs[i][0..bytes]);
-                    to.ptrs[i] = storage[at..].ptr;
-                    at += bytes;
-                }
-                @field(tables, name) = to;
-                list.deinit(b.gpa);
-                list.* = .empty;
+            const from = @field(b.lists, name).slice();
+            inline for (comptime fieldNames(RowOf(name)), comptime fieldTypes(RowOf(name)), 0..) |field, Column, i| {
+                const start: usize = @intCast(header.column_offset[columnOf(name, field)]);
+                const len = from.len * @sizeOf(Column);
+                @memset(block[at..start], 0);
+                if (len != 0) @memcpy(block[start..][0..len], from.ptrs[i][0..len]);
+                at = start + len;
             }
         }
-        @memcpy(storage[at..][0..b.strings.items.len], b.strings.items);
-        tables.strings = storage[at..][0..b.strings.items.len];
-        b.strings.deinit(b.gpa);
-        b.strings = .empty;
-        tables.object = b.lists.object.slice();
-        tables.inflated = b.inflated;
-        const sealed: Sealed = .{ .tables = tables, .object = b.lists.object, .storage = storage, .inflated = b.inflated };
-        b.lists.object = .empty;
-        b.inflated = &.{};
-        return sealed;
+        inline for (t.arena_names) |name| {
+            const source: []const u8 = @field(arenas, name);
+            @memcpy(block[at..][0..source.len], source);
+            at += source.len;
+        }
+        return block;
     }
 };

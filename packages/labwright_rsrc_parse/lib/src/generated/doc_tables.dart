@@ -48,61 +48,66 @@ enum TypeEvidence {
 
 /// The optional fields of a `object` row, one bit each of its `present` column.
 enum ObjectField {
-  /// `bounds`.
-  bounds(1),
-
-  /// `boundsRecord`.
-  boundsRecord(2),
-
-  /// `absBounds`.
-  absBounds(4),
-
-  /// `labelRecord`.
-  labelRecord(8),
-
-  /// `label`.
-  label(16),
-
-  /// `helpText`.
-  helpText(32),
-
-  /// `displayFormat`.
-  displayFormat(64),
-
   /// `objFlags`.
-  objFlags(128),
+  objFlags(1),
 
   /// `typeDescIdx`.
-  typeDescIdx(256),
-
-  /// `bgRgb`.
-  bgRgb(512),
-
-  /// `fgRgb`.
-  fgRgb(1024),
-
-  /// `contentRgb`.
-  contentRgb(2048),
-
-  /// `labelModeWord`.
-  labelModeWord(4096),
-
-  /// `arrayIndex`.
-  arrayIndex(8192),
+  typeDescIdx(2),
 
   /// `termBounds`.
-  termBounds(16384),
-
-  /// `termBmp`.
-  termBmp(32768),
-
-  /// `chromeRgb`.
-  chromeRgb(65536),
-
-  /// `conNum`.
-  conNum(131072);
+  termBounds(4);
 
   const ObjectField(this.bit);
+
+  final int bit;
+}
+
+/// The optional fields of a `object_color` row, one bit each of its `present` column.
+enum ObjectColorField {
+  /// `bgRgb`.
+  bgRgb(1),
+
+  /// `fgRgb`.
+  fgRgb(2),
+
+  /// `contentRgb`.
+  contentRgb(4),
+
+  /// `chromeRgb`.
+  chromeRgb(8);
+
+  const ObjectColorField(this.bit);
+
+  final int bit;
+}
+
+/// The optional fields of a `object_detail` row, one bit each of its `present` column.
+enum ObjectDetailField {
+  /// `labelRecord`.
+  labelRecord(1),
+
+  /// `label`.
+  label(2),
+
+  /// `helpText`.
+  helpText(4),
+
+  /// `displayFormat`.
+  displayFormat(8),
+
+  /// `labelModeWord`.
+  labelModeWord(16),
+
+  /// `arrayIndex`.
+  arrayIndex(32),
+
+  /// `termBmp`.
+  termBmp(64),
+
+  /// `conNum`.
+  conNum(128);
+
+  const ObjectDetailField(this.bit);
 
   final int bit;
 }
@@ -184,20 +189,21 @@ enum FpNumericRangeField {
 
 /// The file header and VI name; one row, none for a document built from loose sections.
 final class ContainerTable {
-  ContainerTable([int capacity = 0])
-    : length = 0,
-      formatVersion = Uint16List(capacity),
-      fileType = Uint32List(capacity),
-      creator = Uint32List(capacity),
-      infoOffset = Uint32List(capacity),
-      infoSize = Uint32List(capacity),
-      dataOffset = Uint32List(capacity),
-      dataSize = Uint32List(capacity),
-      nameAt = Uint32List(capacity),
-      nameLen = Uint32List(capacity),
-      ownSections = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  ContainerTable(this.length)
+    : detached = true,
+      formatVersion = Uint16List(length),
+      fileType = Uint32List(length),
+      creator = Uint32List(length),
+      infoOffset = Uint32List(length),
+      infoSize = Uint32List(length),
+      dataOffset = Uint32List(length),
+      dataSize = Uint32List(length),
+      nameAt = Uint32List(length),
+      nameLen = Uint32List(length),
+      ownSections = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
+  /// A table of [length] rows over the given columns, which are not written until [detach].
   ContainerTable.of(
     this.length,
     this.formatVersion,
@@ -210,10 +216,13 @@ final class ContainerTable {
     this.nameAt,
     this.nameLen,
     this.ownSections,
-  );
+  ) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `u16` at 6.
   Uint16List formatVersion;
@@ -245,56 +254,55 @@ final class ContainerTable {
   /// How many rows of `section`, from the first, are the own namespace.
   Uint32List ownSections;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == formatVersion.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    formatVersion = Uint16List.fromList(formatVersion);
+    fileType = Uint32List.fromList(fileType);
+    creator = Uint32List.fromList(creator);
+    infoOffset = Uint32List.fromList(infoOffset);
+    infoSize = Uint32List.fromList(infoSize);
+    dataOffset = Uint32List.fromList(dataOffset);
+    dataSize = Uint32List.fromList(dataSize);
+    nameAt = Uint32List.fromList(nameAt);
+    nameLen = Uint32List.fromList(nameLen);
+    ownSections = Uint32List.fromList(ownSections);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= formatVersion.length) return;
-    formatVersion = Uint16List(capacity)..setRange(0, length, formatVersion);
-    fileType = Uint32List(capacity)..setRange(0, length, fileType);
-    creator = Uint32List(capacity)..setRange(0, length, creator);
-    infoOffset = Uint32List(capacity)..setRange(0, length, infoOffset);
-    infoSize = Uint32List(capacity)..setRange(0, length, infoSize);
-    dataOffset = Uint32List(capacity)..setRange(0, length, dataOffset);
-    dataSize = Uint32List(capacity)..setRange(0, length, dataSize);
-    nameAt = Uint32List(capacity)..setRange(0, length, nameAt);
-    nameLen = Uint32List(capacity)..setRange(0, length, nameLen);
-    ownSections = Uint32List(capacity)..setRange(0, length, ownSections);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  ContainerTable slice(int firstRow, int endRow) => ContainerTable.of(
-    endRow - firstRow,
-    Uint16List.sublistView(formatVersion, firstRow, endRow),
-    Uint32List.sublistView(fileType, firstRow, endRow),
-    Uint32List.sublistView(creator, firstRow, endRow),
-    Uint32List.sublistView(infoOffset, firstRow, endRow),
-    Uint32List.sublistView(infoSize, firstRow, endRow),
-    Uint32List.sublistView(dataOffset, firstRow, endRow),
-    Uint32List.sublistView(dataSize, firstRow, endRow),
-    Uint32List.sublistView(nameAt, firstRow, endRow),
-    Uint32List.sublistView(nameLen, firstRow, endRow),
-    Uint32List.sublistView(ownSections, firstRow, endRow),
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  ContainerTable fork() => ContainerTable.of(
+    length,
+    formatVersion,
+    fileType,
+    creator,
+    infoOffset,
+    infoSize,
+    dataOffset,
+    dataSize,
+    nameAt,
+    nameLen,
+    ownSections,
   );
 }
 
 /// One row per block-list entry present in the file, the entry past the stored count included.
 final class BlockTable {
-  BlockTable([int capacity = 0])
-    : length = 0,
-      tag = Uint32List(capacity),
-      sectionCountMinus1 = Uint32List(capacity),
-      descRel = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  BlockTable(this.length)
+    : detached = true,
+      tag = Uint32List(length),
+      sectionCountMinus1 = Uint32List(length),
+      descRel = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  BlockTable.of(this.length, this.tag, this.sectionCountMinus1, this.descRel);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  BlockTable.of(this.length, this.tag, this.sectionCountMinus1, this.descRel) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The 4CC, big-endian.
   Uint32List tag;
@@ -305,44 +313,35 @@ final class BlockTable {
   /// Offset of the block's descriptors, counted from the block list plus 8.
   Uint32List descRel;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == tag.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    tag = Uint32List.fromList(tag);
+    sectionCountMinus1 = Uint32List.fromList(sectionCountMinus1);
+    descRel = Uint32List.fromList(descRel);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= tag.length) return;
-    tag = Uint32List(capacity)..setRange(0, length, tag);
-    sectionCountMinus1 = Uint32List(capacity)..setRange(0, length, sectionCountMinus1);
-    descRel = Uint32List(capacity)..setRange(0, length, descRel);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BlockTable slice(int firstRow, int endRow) => BlockTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(tag, firstRow, endRow),
-    Uint32List.sublistView(sectionCountMinus1, firstRow, endRow),
-    Uint32List.sublistView(descRel, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BlockTable fork() => BlockTable.of(length, tag, sectionCountMinus1, descRel);
 }
 
 /// Every section whose payload lies in the file: the own namespace in block order, then the embedded.
 final class SectionTable {
-  SectionTable([int capacity = 0])
-    : length = 0,
-      tag = Uint32List(capacity),
-      index = Uint32List(capacity),
-      space = Uint8List(capacity),
-      secRel = Uint32List(capacity),
-      storedAt = Uint32List(capacity),
-      storedLen = Uint32List(capacity),
-      bodyAt = Uint32List(capacity),
-      bodyLen = Uint32List(capacity),
-      compressed = Uint8List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  SectionTable(this.length)
+    : detached = true,
+      tag = Uint32List(length),
+      index = Uint32List(length),
+      space = Uint8List(length),
+      secRel = Uint32List(length),
+      storedAt = Uint32List(length),
+      storedLen = Uint32List(length),
+      bodyAt = Uint32List(length),
+      bodyLen = Uint32List(length),
+      compressed = Uint8List(length);
 
-  /// A table of [length] rows over the given columns.
+  /// A table of [length] rows over the given columns, which are not written until [detach].
   SectionTable.of(
     this.length,
     this.tag,
@@ -354,10 +353,13 @@ final class SectionTable {
     this.bodyAt,
     this.bodyLen,
     this.compressed,
-  );
+  ) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The 4CC of the block, big-endian.
   Uint32List tag;
@@ -386,55 +388,44 @@ final class SectionTable {
   /// Whether the stored payload is a verified compressed envelope.
   Uint8List compressed;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == tag.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    tag = Uint32List.fromList(tag);
+    index = Uint32List.fromList(index);
+    space = Uint8List.fromList(space);
+    secRel = Uint32List.fromList(secRel);
+    storedAt = Uint32List.fromList(storedAt);
+    storedLen = Uint32List.fromList(storedLen);
+    bodyAt = Uint32List.fromList(bodyAt);
+    bodyLen = Uint32List.fromList(bodyLen);
+    compressed = Uint8List.fromList(compressed);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= tag.length) return;
-    tag = Uint32List(capacity)..setRange(0, length, tag);
-    index = Uint32List(capacity)..setRange(0, length, index);
-    space = Uint8List(capacity)..setRange(0, length, space);
-    secRel = Uint32List(capacity)..setRange(0, length, secRel);
-    storedAt = Uint32List(capacity)..setRange(0, length, storedAt);
-    storedLen = Uint32List(capacity)..setRange(0, length, storedLen);
-    bodyAt = Uint32List(capacity)..setRange(0, length, bodyAt);
-    bodyLen = Uint32List(capacity)..setRange(0, length, bodyLen);
-    compressed = Uint8List(capacity)..setRange(0, length, compressed);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  SectionTable slice(int firstRow, int endRow) => SectionTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(tag, firstRow, endRow),
-    Uint32List.sublistView(index, firstRow, endRow),
-    Uint8List.sublistView(space, firstRow, endRow),
-    Uint32List.sublistView(secRel, firstRow, endRow),
-    Uint32List.sublistView(storedAt, firstRow, endRow),
-    Uint32List.sublistView(storedLen, firstRow, endRow),
-    Uint32List.sublistView(bodyAt, firstRow, endRow),
-    Uint32List.sublistView(bodyLen, firstRow, endRow),
-    Uint8List.sublistView(compressed, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  SectionTable fork() =>
+      SectionTable.of(length, tag, index, space, secRel, storedAt, storedLen, bodyAt, bodyLen, compressed);
 }
 
 /// One row per `BDHb` or `FPHb` section of at least six bytes, block diagrams first.
 final class HeapTable {
-  HeapTable([int capacity = 0])
-    : length = 0,
-      section = Uint32List(capacity),
-      kind = Uint8List(capacity),
-      objectsFirst = Uint32List(capacity),
-      objectsCount = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  HeapTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      kind = Uint8List(length),
+      objectsFirst = Uint32List(length),
+      objectsCount = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  HeapTable.of(this.length, this.section, this.kind, this.objectsFirst, this.objectsCount);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  HeapTable.of(this.length, this.section, this.kind, this.objectsFirst, this.objectsCount) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The row of `section` the heap was read from.
   Uint32List section;
@@ -448,83 +439,46 @@ final class HeapTable {
   /// The heap's rows of `object`: the number of rows
   Uint32List objectsCount;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == section.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    kind = Uint8List.fromList(kind);
+    objectsFirst = Uint32List.fromList(objectsFirst);
+    objectsCount = Uint32List.fromList(objectsCount);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= section.length) return;
-    section = Uint32List(capacity)..setRange(0, length, section);
-    kind = Uint8List(capacity)..setRange(0, length, kind);
-    objectsFirst = Uint32List(capacity)..setRange(0, length, objectsFirst);
-    objectsCount = Uint32List(capacity)..setRange(0, length, objectsCount);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  HeapTable slice(int firstRow, int endRow) => HeapTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(section, firstRow, endRow),
-    Uint8List.sublistView(kind, firstRow, endRow),
-    Uint32List.sublistView(objectsFirst, firstRow, endRow),
-    Uint32List.sublistView(objectsCount, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  HeapTable fork() => HeapTable.of(length, section, kind, objectsFirst, objectsCount);
 }
 
 /// One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body.
 final class ObjectTable {
-  ObjectTable([int capacity = 0])
-    : length = 0,
-      present = Uint32List(capacity),
-      oid = Uint32List(capacity),
-      classCode = Uint16List(capacity),
-      parent = Int32List(capacity),
-      offset = Uint32List(capacity),
-      end = Uint32List(capacity),
-      typeEvidence = Uint8List(capacity),
-      termCount = Uint32List(capacity),
-      boundsTop = Int16List(capacity),
-      boundsLeft = Int16List(capacity),
-      boundsBottom = Int16List(capacity),
-      boundsRight = Int16List(capacity),
-      absBoundsTop = Int32List(capacity),
-      absBoundsLeft = Int32List(capacity),
-      absBoundsBottom = Int32List(capacity),
-      absBoundsRight = Int32List(capacity),
-      boundsOffset = Uint32List(capacity),
-      labelOffset = Uint32List(capacity),
-      labelLength = Uint32List(capacity),
-      labelAt = Uint32List(capacity),
-      labelLen = Uint32List(capacity),
-      helpTextAt = Uint32List(capacity),
-      helpTextLen = Uint32List(capacity),
-      displayFormatAt = Uint32List(capacity),
-      displayFormatLen = Uint32List(capacity),
-      objFlags = Uint32List(capacity),
-      typeDescIdx = Uint32List(capacity),
-      bgRgb = Uint32List(capacity),
-      fgRgb = Uint32List(capacity),
-      contentRgb = Uint32List(capacity),
-      labelModeWord = Uint32List(capacity),
-      arrayIndex = Uint32List(capacity),
-      refsFirst = Uint32List(capacity),
-      refsCount = Uint32List(capacity),
-      textRunsFirst = Uint32List(capacity),
-      textRunsCount = Uint32List(capacity),
-      itemsFirst = Uint32List(capacity),
-      itemsCount = Uint32List(capacity),
-      termBoundsTop = Int16List(capacity),
-      termBoundsLeft = Int16List(capacity),
-      termBoundsBottom = Int16List(capacity),
-      termBoundsRight = Int16List(capacity),
-      termBmp = Uint32List(capacity),
-      chromeRgb = Uint32List(capacity),
-      conNum = Uint32List(capacity),
-      payload = Int32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  ObjectTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      oid = Uint32List(length),
+      classCode = Uint16List(length),
+      parent = Int32List(length),
+      offset = Uint32List(length),
+      end = Uint32List(length),
+      typeEvidence = Uint8List(length),
+      termCount = Uint32List(length),
+      objFlags = Uint32List(length),
+      typeDescIdx = Uint32List(length),
+      termBoundsTop = Int16List(length),
+      termBoundsLeft = Int16List(length),
+      termBoundsBottom = Int16List(length),
+      termBoundsRight = Int16List(length),
+      refsEnd = Uint32List(length),
+      payload = Int32List(length),
+      bounds = Int32List(length),
+      color = Int32List(length),
+      detail = Int32List(length);
 
-  /// A table of [length] rows over the given columns.
+  /// A table of [length] rows over the given columns, which are not written until [detach].
   ObjectTable.of(
     this.length,
     this.present,
@@ -535,51 +489,27 @@ final class ObjectTable {
     this.end,
     this.typeEvidence,
     this.termCount,
-    this.boundsTop,
-    this.boundsLeft,
-    this.boundsBottom,
-    this.boundsRight,
-    this.absBoundsTop,
-    this.absBoundsLeft,
-    this.absBoundsBottom,
-    this.absBoundsRight,
-    this.boundsOffset,
-    this.labelOffset,
-    this.labelLength,
-    this.labelAt,
-    this.labelLen,
-    this.helpTextAt,
-    this.helpTextLen,
-    this.displayFormatAt,
-    this.displayFormatLen,
     this.objFlags,
     this.typeDescIdx,
-    this.bgRgb,
-    this.fgRgb,
-    this.contentRgb,
-    this.labelModeWord,
-    this.arrayIndex,
-    this.refsFirst,
-    this.refsCount,
-    this.textRunsFirst,
-    this.textRunsCount,
-    this.itemsFirst,
-    this.itemsCount,
     this.termBoundsTop,
     this.termBoundsLeft,
     this.termBoundsBottom,
     this.termBoundsRight,
-    this.termBmp,
-    this.chromeRgb,
-    this.conNum,
+    this.refsEnd,
     this.payload,
-  );
+    this.bounds,
+    this.color,
+    this.detail,
+  ) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `ObjectField` bits of the optional fields the row carries.
-  Uint32List present;
+  Uint8List present;
 
   /// The object id the header declares.
   Uint32List oid;
@@ -601,6 +531,124 @@ final class ObjectTable {
 
   /// The number of size records.
   Uint32List termCount;
+
+  /// The `objFlags` attribute.
+  Uint32List objFlags;
+
+  /// The `typeDescIndex` attribute.
+  Uint32List typeDescIdx;
+
+  /// The `termBounds` attribute of a block-diagram object: top edge
+  Int16List termBoundsTop;
+
+  /// The `termBounds` attribute of a block-diagram object: left edge
+  Int16List termBoundsLeft;
+
+  /// The `termBounds` attribute of a block-diagram object: bottom edge
+  Int16List termBoundsBottom;
+
+  /// The `termBounds` attribute of a block-diagram object: right edge
+  Int16List termBoundsRight;
+
+  /// One past the object's last row of `ref`; its first is the previous object's end, 0 for the first object.
+  Uint32List refsEnd;
+
+  /// The row of the table the object's class selects, -1 for a class with none.
+  Int32List payload;
+
+  /// The object's row of `object_bounds`, -1 without a bounds record.
+  Int32List bounds;
+
+  /// The object's row of `object_color`, -1 without a colour.
+  Int32List color;
+
+  /// The object's row of `object_detail`, -1 without one.
+  Int32List detail;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    oid = Uint32List.fromList(oid);
+    classCode = Uint16List.fromList(classCode);
+    parent = Int32List.fromList(parent);
+    offset = Uint32List.fromList(offset);
+    end = Uint32List.fromList(end);
+    typeEvidence = Uint8List.fromList(typeEvidence);
+    termCount = Uint32List.fromList(termCount);
+    objFlags = Uint32List.fromList(objFlags);
+    typeDescIdx = Uint32List.fromList(typeDescIdx);
+    termBoundsTop = Int16List.fromList(termBoundsTop);
+    termBoundsLeft = Int16List.fromList(termBoundsLeft);
+    termBoundsBottom = Int16List.fromList(termBoundsBottom);
+    termBoundsRight = Int16List.fromList(termBoundsRight);
+    refsEnd = Uint32List.fromList(refsEnd);
+    payload = Int32List.fromList(payload);
+    bounds = Int32List.fromList(bounds);
+    color = Int32List.fromList(color);
+    detail = Int32List.fromList(detail);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  ObjectTable fork() => ObjectTable.of(
+    length,
+    present,
+    oid,
+    classCode,
+    parent,
+    offset,
+    end,
+    typeEvidence,
+    termCount,
+    objFlags,
+    typeDescIdx,
+    termBoundsTop,
+    termBoundsLeft,
+    termBoundsBottom,
+    termBoundsRight,
+    refsEnd,
+    payload,
+    bounds,
+    color,
+    detail,
+  );
+}
+
+/// One row per object with a bounds record, in the order of the records.
+final class ObjectBoundsTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  ObjectBoundsTable(this.length)
+    : detached = true,
+      boundsTop = Int16List(length),
+      boundsLeft = Int16List(length),
+      boundsBottom = Int16List(length),
+      boundsRight = Int16List(length),
+      absBoundsTop = Int32List(length),
+      absBoundsLeft = Int32List(length),
+      absBoundsBottom = Int32List(length),
+      absBoundsRight = Int32List(length),
+      offset = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  ObjectBoundsTable.of(
+    this.length,
+    this.boundsTop,
+    this.boundsLeft,
+    this.boundsBottom,
+    this.boundsRight,
+    this.absBoundsTop,
+    this.absBoundsLeft,
+    this.absBoundsBottom,
+    this.absBoundsRight,
+    this.offset,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The bounds record, relative to the parent's origin: top edge
   Int16List boundsTop;
@@ -627,7 +675,142 @@ final class ObjectTable {
   Int32List absBoundsRight;
 
   /// Offset of the bounds record's payload.
-  Uint32List boundsOffset;
+  Uint32List offset;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    boundsTop = Int16List.fromList(boundsTop);
+    boundsLeft = Int16List.fromList(boundsLeft);
+    boundsBottom = Int16List.fromList(boundsBottom);
+    boundsRight = Int16List.fromList(boundsRight);
+    absBoundsTop = Int32List.fromList(absBoundsTop);
+    absBoundsLeft = Int32List.fromList(absBoundsLeft);
+    absBoundsBottom = Int32List.fromList(absBoundsBottom);
+    absBoundsRight = Int32List.fromList(absBoundsRight);
+    offset = Uint32List.fromList(offset);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  ObjectBoundsTable fork() => ObjectBoundsTable.of(
+    length,
+    boundsTop,
+    boundsLeft,
+    boundsBottom,
+    boundsRight,
+    absBoundsTop,
+    absBoundsLeft,
+    absBoundsBottom,
+    absBoundsRight,
+    offset,
+  );
+}
+
+/// One row per object with a colour attribute that is not transparent, in the order the records first give one.
+final class ObjectColorTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  ObjectColorTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      bgRgb = Uint32List(length),
+      fgRgb = Uint32List(length),
+      contentRgb = Uint32List(length),
+      chromeRgb = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  ObjectColorTable.of(this.length, this.present, this.bgRgb, this.fgRgb, this.contentRgb, this.chromeRgb)
+    : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The `ObjectColorField` bits of the optional fields the row carries.
+  Uint8List present;
+
+  /// The `backgroundColor` attribute as `0xRRGGBB`.
+  Uint32List bgRgb;
+
+  /// The `fgColor` attribute as `0xRRGGBB`.
+  Uint32List fgRgb;
+
+  /// The `contentColor` attribute as `0xRRGGBB`.
+  Uint32List contentRgb;
+
+  /// The `structColor` (block diagram) or `borderColor` (front panel) attribute.
+  Uint32List chromeRgb;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    bgRgb = Uint32List.fromList(bgRgb);
+    fgRgb = Uint32List.fromList(fgRgb);
+    contentRgb = Uint32List.fromList(contentRgb);
+    chromeRgb = Uint32List.fromList(chromeRgb);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  ObjectColorTable fork() => ObjectColorTable.of(length, present, bgRgb, fgRgb, contentRgb, chromeRgb);
+}
+
+/// One row per object with any of these fields, text runs or items, in the order the records first give one.
+final class ObjectDetailTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  ObjectDetailTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      labelOffset = Uint32List(length),
+      labelLength = Uint32List(length),
+      labelAt = Uint32List(length),
+      labelLen = Uint32List(length),
+      helpTextAt = Uint32List(length),
+      helpTextLen = Uint32List(length),
+      displayFormatAt = Uint32List(length),
+      displayFormatLen = Uint32List(length),
+      labelModeWord = Uint32List(length),
+      arrayIndex = Uint32List(length),
+      textRunsFirst = Uint32List(length),
+      textRunsCount = Uint32List(length),
+      itemsFirst = Uint32List(length),
+      itemsCount = Uint32List(length),
+      termBmp = Uint32List(length),
+      conNum = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  ObjectDetailTable.of(
+    this.length,
+    this.present,
+    this.labelOffset,
+    this.labelLength,
+    this.labelAt,
+    this.labelLen,
+    this.helpTextAt,
+    this.helpTextLen,
+    this.displayFormatAt,
+    this.displayFormatLen,
+    this.labelModeWord,
+    this.arrayIndex,
+    this.textRunsFirst,
+    this.textRunsCount,
+    this.itemsFirst,
+    this.itemsCount,
+    this.termBmp,
+    this.conNum,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The `ObjectDetailField` bits of the optional fields the row carries.
+  Uint8List present;
 
   /// Offset of the caption record, header included.
   Uint32List labelOffset;
@@ -653,32 +836,11 @@ final class ObjectTable {
   /// The `formatStyle` attribute, within `strings`: the number of bytes
   Uint32List displayFormatLen;
 
-  /// The `objFlags` attribute.
-  Uint32List objFlags;
-
-  /// The `typeDescIndex` attribute.
-  Uint32List typeDescIdx;
-
-  /// The `backgroundColor` attribute as `0xRRGGBB`.
-  Uint32List bgRgb;
-
-  /// The `fgColor` attribute as `0xRRGGBB`.
-  Uint32List fgRgb;
-
-  /// The `contentColor` attribute as `0xRRGGBB`.
-  Uint32List contentRgb;
-
   /// The `cosmColorB` word of a label.
   Uint32List labelModeWord;
 
   /// The displayed element index of an array container.
   Uint32List arrayIndex;
-
-  /// The object's rows of `ref`: the first row
-  Uint32List refsFirst;
-
-  /// The object's rows of `ref`: the number of rows
-  Uint32List refsCount;
 
   /// The object's rows of `text_run`: the first row
   Uint32List textRunsFirst;
@@ -692,152 +854,75 @@ final class ObjectTable {
   /// The object's rows of `item`: the number of rows
   Uint32List itemsCount;
 
-  /// The `termBounds` attribute of a block-diagram object: top edge
-  Int16List termBoundsTop;
-
-  /// The `termBounds` attribute of a block-diagram object: left edge
-  Int16List termBoundsLeft;
-
-  /// The `termBounds` attribute of a block-diagram object: bottom edge
-  Int16List termBoundsBottom;
-
-  /// The `termBounds` attribute of a block-diagram object: right edge
-  Int16List termBoundsRight;
-
   /// The `termBMPs` attribute of a block-diagram object.
   Uint32List termBmp;
-
-  /// The `structColor` (block diagram) or `borderColor` (front panel) attribute.
-  Uint32List chromeRgb;
 
   /// The `conNum` attribute of a front-panel data object.
   Uint32List conNum;
 
-  /// The row of the table the object's class selects, -1 for a class with none.
-  Int32List payload;
-
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    labelOffset = Uint32List.fromList(labelOffset);
+    labelLength = Uint32List.fromList(labelLength);
+    labelAt = Uint32List.fromList(labelAt);
+    labelLen = Uint32List.fromList(labelLen);
+    helpTextAt = Uint32List.fromList(helpTextAt);
+    helpTextLen = Uint32List.fromList(helpTextLen);
+    displayFormatAt = Uint32List.fromList(displayFormatAt);
+    displayFormatLen = Uint32List.fromList(displayFormatLen);
+    labelModeWord = Uint32List.fromList(labelModeWord);
+    arrayIndex = Uint32List.fromList(arrayIndex);
+    textRunsFirst = Uint32List.fromList(textRunsFirst);
+    textRunsCount = Uint32List.fromList(textRunsCount);
+    itemsFirst = Uint32List.fromList(itemsFirst);
+    itemsCount = Uint32List.fromList(itemsCount);
+    termBmp = Uint32List.fromList(termBmp);
+    conNum = Uint32List.fromList(conNum);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= present.length) return;
-    present = Uint32List(capacity)..setRange(0, length, present);
-    oid = Uint32List(capacity)..setRange(0, length, oid);
-    classCode = Uint16List(capacity)..setRange(0, length, classCode);
-    parent = Int32List(capacity)..setRange(0, length, parent);
-    offset = Uint32List(capacity)..setRange(0, length, offset);
-    end = Uint32List(capacity)..setRange(0, length, end);
-    typeEvidence = Uint8List(capacity)..setRange(0, length, typeEvidence);
-    termCount = Uint32List(capacity)..setRange(0, length, termCount);
-    boundsTop = Int16List(capacity)..setRange(0, length, boundsTop);
-    boundsLeft = Int16List(capacity)..setRange(0, length, boundsLeft);
-    boundsBottom = Int16List(capacity)..setRange(0, length, boundsBottom);
-    boundsRight = Int16List(capacity)..setRange(0, length, boundsRight);
-    absBoundsTop = Int32List(capacity)..setRange(0, length, absBoundsTop);
-    absBoundsLeft = Int32List(capacity)..setRange(0, length, absBoundsLeft);
-    absBoundsBottom = Int32List(capacity)..setRange(0, length, absBoundsBottom);
-    absBoundsRight = Int32List(capacity)..setRange(0, length, absBoundsRight);
-    boundsOffset = Uint32List(capacity)..setRange(0, length, boundsOffset);
-    labelOffset = Uint32List(capacity)..setRange(0, length, labelOffset);
-    labelLength = Uint32List(capacity)..setRange(0, length, labelLength);
-    labelAt = Uint32List(capacity)..setRange(0, length, labelAt);
-    labelLen = Uint32List(capacity)..setRange(0, length, labelLen);
-    helpTextAt = Uint32List(capacity)..setRange(0, length, helpTextAt);
-    helpTextLen = Uint32List(capacity)..setRange(0, length, helpTextLen);
-    displayFormatAt = Uint32List(capacity)..setRange(0, length, displayFormatAt);
-    displayFormatLen = Uint32List(capacity)..setRange(0, length, displayFormatLen);
-    objFlags = Uint32List(capacity)..setRange(0, length, objFlags);
-    typeDescIdx = Uint32List(capacity)..setRange(0, length, typeDescIdx);
-    bgRgb = Uint32List(capacity)..setRange(0, length, bgRgb);
-    fgRgb = Uint32List(capacity)..setRange(0, length, fgRgb);
-    contentRgb = Uint32List(capacity)..setRange(0, length, contentRgb);
-    labelModeWord = Uint32List(capacity)..setRange(0, length, labelModeWord);
-    arrayIndex = Uint32List(capacity)..setRange(0, length, arrayIndex);
-    refsFirst = Uint32List(capacity)..setRange(0, length, refsFirst);
-    refsCount = Uint32List(capacity)..setRange(0, length, refsCount);
-    textRunsFirst = Uint32List(capacity)..setRange(0, length, textRunsFirst);
-    textRunsCount = Uint32List(capacity)..setRange(0, length, textRunsCount);
-    itemsFirst = Uint32List(capacity)..setRange(0, length, itemsFirst);
-    itemsCount = Uint32List(capacity)..setRange(0, length, itemsCount);
-    termBoundsTop = Int16List(capacity)..setRange(0, length, termBoundsTop);
-    termBoundsLeft = Int16List(capacity)..setRange(0, length, termBoundsLeft);
-    termBoundsBottom = Int16List(capacity)..setRange(0, length, termBoundsBottom);
-    termBoundsRight = Int16List(capacity)..setRange(0, length, termBoundsRight);
-    termBmp = Uint32List(capacity)..setRange(0, length, termBmp);
-    chromeRgb = Uint32List(capacity)..setRange(0, length, chromeRgb);
-    conNum = Uint32List(capacity)..setRange(0, length, conNum);
-    payload = Int32List(capacity)..setRange(0, length, payload);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  ObjectTable slice(int firstRow, int endRow) => ObjectTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(present, firstRow, endRow),
-    Uint32List.sublistView(oid, firstRow, endRow),
-    Uint16List.sublistView(classCode, firstRow, endRow),
-    Int32List.sublistView(parent, firstRow, endRow),
-    Uint32List.sublistView(offset, firstRow, endRow),
-    Uint32List.sublistView(end, firstRow, endRow),
-    Uint8List.sublistView(typeEvidence, firstRow, endRow),
-    Uint32List.sublistView(termCount, firstRow, endRow),
-    Int16List.sublistView(boundsTop, firstRow, endRow),
-    Int16List.sublistView(boundsLeft, firstRow, endRow),
-    Int16List.sublistView(boundsBottom, firstRow, endRow),
-    Int16List.sublistView(boundsRight, firstRow, endRow),
-    Int32List.sublistView(absBoundsTop, firstRow, endRow),
-    Int32List.sublistView(absBoundsLeft, firstRow, endRow),
-    Int32List.sublistView(absBoundsBottom, firstRow, endRow),
-    Int32List.sublistView(absBoundsRight, firstRow, endRow),
-    Uint32List.sublistView(boundsOffset, firstRow, endRow),
-    Uint32List.sublistView(labelOffset, firstRow, endRow),
-    Uint32List.sublistView(labelLength, firstRow, endRow),
-    Uint32List.sublistView(labelAt, firstRow, endRow),
-    Uint32List.sublistView(labelLen, firstRow, endRow),
-    Uint32List.sublistView(helpTextAt, firstRow, endRow),
-    Uint32List.sublistView(helpTextLen, firstRow, endRow),
-    Uint32List.sublistView(displayFormatAt, firstRow, endRow),
-    Uint32List.sublistView(displayFormatLen, firstRow, endRow),
-    Uint32List.sublistView(objFlags, firstRow, endRow),
-    Uint32List.sublistView(typeDescIdx, firstRow, endRow),
-    Uint32List.sublistView(bgRgb, firstRow, endRow),
-    Uint32List.sublistView(fgRgb, firstRow, endRow),
-    Uint32List.sublistView(contentRgb, firstRow, endRow),
-    Uint32List.sublistView(labelModeWord, firstRow, endRow),
-    Uint32List.sublistView(arrayIndex, firstRow, endRow),
-    Uint32List.sublistView(refsFirst, firstRow, endRow),
-    Uint32List.sublistView(refsCount, firstRow, endRow),
-    Uint32List.sublistView(textRunsFirst, firstRow, endRow),
-    Uint32List.sublistView(textRunsCount, firstRow, endRow),
-    Uint32List.sublistView(itemsFirst, firstRow, endRow),
-    Uint32List.sublistView(itemsCount, firstRow, endRow),
-    Int16List.sublistView(termBoundsTop, firstRow, endRow),
-    Int16List.sublistView(termBoundsLeft, firstRow, endRow),
-    Int16List.sublistView(termBoundsBottom, firstRow, endRow),
-    Int16List.sublistView(termBoundsRight, firstRow, endRow),
-    Uint32List.sublistView(termBmp, firstRow, endRow),
-    Uint32List.sublistView(chromeRgb, firstRow, endRow),
-    Uint32List.sublistView(conNum, firstRow, endRow),
-    Int32List.sublistView(payload, firstRow, endRow),
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  ObjectDetailTable fork() => ObjectDetailTable.of(
+    length,
+    present,
+    labelOffset,
+    labelLength,
+    labelAt,
+    labelLen,
+    helpTextAt,
+    helpTextLen,
+    displayFormatAt,
+    displayFormatLen,
+    labelModeWord,
+    arrayIndex,
+    textRunsFirst,
+    textRunsCount,
+    itemsFirst,
+    itemsCount,
+    termBmp,
+    conNum,
   );
 }
 
 /// Every reference record, grouped by owner in owner order, each owner's in record order.
 final class RefTable {
-  RefTable([int capacity = 0])
-    : length = 0,
-      owner = Uint32List(capacity),
-      kind = Uint16List(capacity),
-      target = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  RefTable(this.length)
+    : detached = true,
+      owner = Uint32List(length),
+      kind = Uint16List(length),
+      target = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  RefTable.of(this.length, this.owner, this.kind, this.target);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  RefTable.of(this.length, this.owner, this.kind, this.target) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The row of `object` that carries the reference.
   Uint32List owner;
@@ -848,38 +933,32 @@ final class RefTable {
   /// The oid the reference names.
   Uint32List target;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == owner.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    owner = Uint32List.fromList(owner);
+    kind = Uint16List.fromList(kind);
+    target = Uint32List.fromList(target);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= owner.length) return;
-    owner = Uint32List(capacity)..setRange(0, length, owner);
-    kind = Uint16List(capacity)..setRange(0, length, kind);
-    target = Uint32List(capacity)..setRange(0, length, target);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  RefTable slice(int firstRow, int endRow) => RefTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(owner, firstRow, endRow),
-    Uint16List.sublistView(kind, firstRow, endRow),
-    Uint32List.sublistView(target, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  RefTable fork() => RefTable.of(length, owner, kind, target);
 }
 
 /// The font runs of objects' text.
 final class TextRunTable {
-  TextRunTable([int capacity = 0]) : length = 0, start = Uint32List(capacity), fontId = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  TextRunTable(this.length) : detached = true, start = Uint32List(length), fontId = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  TextRunTable.of(this.length, this.start, this.fontId);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TextRunTable.of(this.length, this.start, this.fontId) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The character index the run starts at.
   Uint32List start;
@@ -887,36 +966,31 @@ final class TextRunTable {
   /// The `FTAB` font id.
   Uint32List fontId;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == start.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    start = Uint32List.fromList(start);
+    fontId = Uint32List.fromList(fontId);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= start.length) return;
-    start = Uint32List(capacity)..setRange(0, length, start);
-    fontId = Uint32List(capacity)..setRange(0, length, fontId);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  TextRunTable slice(int firstRow, int endRow) => TextRunTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(start, firstRow, endRow),
-    Uint32List.sublistView(fontId, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TextRunTable fork() => TextRunTable.of(length, start, fontId);
 }
 
 /// Enum and ring item names, from string table records.
 final class ItemTable {
-  ItemTable([int capacity = 0]) : length = 0, textAt = Uint32List(capacity), textLen = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  ItemTable(this.length) : detached = true, textAt = Uint32List(length), textLen = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  ItemTable.of(this.length, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  ItemTable.of(this.length, this.textAt, this.textLen) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The name, within `strings`: the offset of the first byte
   Uint32List textAt;
@@ -924,42 +998,37 @@ final class ItemTable {
   /// The name, within `strings`: the number of bytes
   Uint32List textLen;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == textAt.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    textAt = Uint32List.fromList(textAt);
+    textLen = Uint32List.fromList(textLen);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= textAt.length) return;
-    textAt = Uint32List(capacity)..setRange(0, length, textAt);
-    textLen = Uint32List(capacity)..setRange(0, length, textLen);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  ItemTable slice(int firstRow, int endRow) => ItemTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(textAt, firstRow, endRow),
-    Uint32List.sublistView(textLen, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  ItemTable fork() => ItemTable.of(length, textAt, textLen);
 }
 
 /// The entries of case structures' selector range lists.
 final class SelectorRangeTable {
-  SelectorRangeTable([int capacity = 0])
-    : length = 0,
-      low = Int32List(capacity),
-      high = Int32List(capacity),
-      lowBound = Uint32List(capacity),
-      highBound = Uint32List(capacity),
-      frame = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  SelectorRangeTable(this.length)
+    : detached = true,
+      low = Int32List(length),
+      high = Int32List(length),
+      lowBound = Uint32List(length),
+      highBound = Uint32List(length),
+      frame = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  SelectorRangeTable.of(this.length, this.low, this.high, this.lowBound, this.highBound, this.frame);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  SelectorRangeTable.of(this.length, this.low, this.high, this.lowBound, this.highBound, this.frame) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The low end.
   Int32List low;
@@ -976,42 +1045,34 @@ final class SelectorRangeTable {
   /// The index of the frame the range selects.
   Uint32List frame;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == low.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    low = Int32List.fromList(low);
+    high = Int32List.fromList(high);
+    lowBound = Uint32List.fromList(lowBound);
+    highBound = Uint32List.fromList(highBound);
+    frame = Uint32List.fromList(frame);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= low.length) return;
-    low = Int32List(capacity)..setRange(0, length, low);
-    high = Int32List(capacity)..setRange(0, length, high);
-    lowBound = Uint32List(capacity)..setRange(0, length, lowBound);
-    highBound = Uint32List(capacity)..setRange(0, length, highBound);
-    frame = Uint32List(capacity)..setRange(0, length, frame);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  SelectorRangeTable slice(int firstRow, int endRow) => SelectorRangeTable.of(
-    endRow - firstRow,
-    Int32List.sublistView(low, firstRow, endRow),
-    Int32List.sublistView(high, firstRow, endRow),
-    Uint32List.sublistView(lowBound, firstRow, endRow),
-    Uint32List.sublistView(highBound, firstRow, endRow),
-    Uint32List.sublistView(frame, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  SelectorRangeTable fork() => SelectorRangeTable.of(length, low, high, lowBound, highBound, frame);
 }
 
 /// The entries of case structures' selector string pools.
 final class SelectorStringTable {
-  SelectorStringTable([int capacity = 0]) : length = 0, textAt = Uint32List(capacity), textLen = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  SelectorStringTable(this.length) : detached = true, textAt = Uint32List(length), textLen = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  SelectorStringTable.of(this.length, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  SelectorStringTable.of(this.length, this.textAt, this.textLen) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The string, within `strings`: the offset of the first byte
   Uint32List textAt;
@@ -1019,40 +1080,35 @@ final class SelectorStringTable {
   /// The string, within `strings`: the number of bytes
   Uint32List textLen;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == textAt.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    textAt = Uint32List.fromList(textAt);
+    textLen = Uint32List.fromList(textLen);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= textAt.length) return;
-    textAt = Uint32List(capacity)..setRange(0, length, textAt);
-    textLen = Uint32List(capacity)..setRange(0, length, textLen);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  SelectorStringTable slice(int firstRow, int endRow) => SelectorStringTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(textAt, firstRow, endRow),
-    Uint32List.sublistView(textLen, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  SelectorStringTable fork() => SelectorStringTable.of(length, textAt, textLen);
 }
 
 /// Graphs' plot-name records, grouped by owner.
 final class PlotNameTable {
-  PlotNameTable([int capacity = 0])
-    : length = 0,
-      owner = Uint32List(capacity),
-      textAt = Uint32List(capacity),
-      textLen = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  PlotNameTable(this.length)
+    : detached = true,
+      owner = Uint32List(length),
+      textAt = Uint32List(length),
+      textLen = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  PlotNameTable.of(this.length, this.owner, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  PlotNameTable.of(this.length, this.owner, this.textAt, this.textLen) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The row of `fp_graph`.
   Uint32List owner;
@@ -1063,38 +1119,32 @@ final class PlotNameTable {
   /// The name, within `strings`: the number of bytes
   Uint32List textLen;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == owner.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    owner = Uint32List.fromList(owner);
+    textAt = Uint32List.fromList(textAt);
+    textLen = Uint32List.fromList(textLen);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= owner.length) return;
-    owner = Uint32List(capacity)..setRange(0, length, owner);
-    textAt = Uint32List(capacity)..setRange(0, length, textAt);
-    textLen = Uint32List(capacity)..setRange(0, length, textLen);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  PlotNameTable slice(int firstRow, int endRow) => PlotNameTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(owner, firstRow, endRow),
-    Uint32List.sublistView(textAt, firstRow, endRow),
-    Uint32List.sublistView(textLen, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  PlotNameTable fork() => PlotNameTable.of(length, owner, textAt, textLen);
 }
 
 /// Graphs' `plotColor` attributes, grouped by owner.
 final class PlotColorTable {
-  PlotColorTable([int capacity = 0]) : length = 0, owner = Uint32List(capacity), rgb = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  PlotColorTable(this.length) : detached = true, owner = Uint32List(length), rgb = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  PlotColorTable.of(this.length, this.owner, this.rgb);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  PlotColorTable.of(this.length, this.owner, this.rgb) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The row of `fp_graph`.
   Uint32List owner;
@@ -1102,46 +1152,42 @@ final class PlotColorTable {
   /// The colour as `0xRRGGBB`.
   Uint32List rgb;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == owner.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    owner = Uint32List.fromList(owner);
+    rgb = Uint32List.fromList(rgb);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= owner.length) return;
-    owner = Uint32List(capacity)..setRange(0, length, owner);
-    rgb = Uint32List(capacity)..setRange(0, length, rgb);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  PlotColorTable slice(int firstRow, int endRow) => PlotColorTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(owner, firstRow, endRow),
-    Uint32List.sublistView(rgb, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  PlotColorTable fork() => PlotColorTable.of(length, owner, rgb);
 }
 
 /// The payload of a block-diagram constant.
 final class BdConstantTable {
-  BdConstantTable([int capacity = 0])
-    : length = 0,
-      present = Uint32List(capacity),
-      rawAt = Uint32List(capacity),
-      rawLen = Uint32List(capacity),
-      scalar = Uint8List(capacity),
-      textAt = Uint32List(capacity),
-      textLen = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  BdConstantTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      rawAt = Uint32List(length),
+      rawLen = Uint32List(length),
+      scalar = Uint8List(length),
+      textAt = Uint32List(length),
+      textLen = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  BdConstantTable.of(this.length, this.present, this.rawAt, this.rawLen, this.scalar, this.textAt, this.textLen);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  BdConstantTable.of(this.length, this.present, this.rawAt, this.rawLen, this.scalar, this.textAt, this.textLen)
+    : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `BdConstantField` bits of the optional fields the row carries.
-  Uint32List present;
+  Uint8List present;
 
   /// The flat bytes of the `constValue` attribute, within the heap's body: the offset of the first byte
   Uint32List rawAt;
@@ -1158,48 +1204,36 @@ final class BdConstantTable {
   /// The attribute's string form, within `strings`: the number of bytes
   Uint32List textLen;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    rawAt = Uint32List.fromList(rawAt);
+    rawLen = Uint32List.fromList(rawLen);
+    scalar = Uint8List.fromList(scalar);
+    textAt = Uint32List.fromList(textAt);
+    textLen = Uint32List.fromList(textLen);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= present.length) return;
-    present = Uint32List(capacity)..setRange(0, length, present);
-    rawAt = Uint32List(capacity)..setRange(0, length, rawAt);
-    rawLen = Uint32List(capacity)..setRange(0, length, rawLen);
-    scalar = Uint8List(capacity)..setRange(0, length, scalar);
-    textAt = Uint32List(capacity)..setRange(0, length, textAt);
-    textLen = Uint32List(capacity)..setRange(0, length, textLen);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdConstantTable slice(int firstRow, int endRow) => BdConstantTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(present, firstRow, endRow),
-    Uint32List.sublistView(rawAt, firstRow, endRow),
-    Uint32List.sublistView(rawLen, firstRow, endRow),
-    Uint8List.sublistView(scalar, firstRow, endRow),
-    Uint32List.sublistView(textAt, firstRow, endRow),
-    Uint32List.sublistView(textLen, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BdConstantTable fork() => BdConstantTable.of(length, present, rawAt, rawLen, scalar, textAt, textLen);
 }
 
 /// The payload of a case, disable, event or stacked sequence structure.
 final class BdFramesTable {
-  BdFramesTable([int capacity = 0])
-    : length = 0,
-      present = Uint32List(capacity),
-      dIdx = Uint32List(capacity),
-      defaultFrame = Uint32List(capacity),
-      selectorRangesFirst = Uint32List(capacity),
-      selectorRangesCount = Uint32List(capacity),
-      selectorStringsFirst = Uint32List(capacity),
-      selectorStringsCount = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  BdFramesTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      dIdx = Uint32List(length),
+      defaultFrame = Uint32List(length),
+      selectorRangesFirst = Uint32List(length),
+      selectorRangesCount = Uint32List(length),
+      selectorStringsFirst = Uint32List(length),
+      selectorStringsCount = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
+  /// A table of [length] rows over the given columns, which are not written until [detach].
   BdFramesTable.of(
     this.length,
     this.present,
@@ -1209,13 +1243,16 @@ final class BdFramesTable {
     this.selectorRangesCount,
     this.selectorStringsFirst,
     this.selectorStringsCount,
-  );
+  ) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `BdFramesField` bits of the optional fields the row carries.
-  Uint32List present;
+  Uint8List present;
 
   /// The `dIdx` attribute.
   Uint32List dIdx;
@@ -1235,54 +1272,54 @@ final class BdFramesTable {
   /// A case structure's rows of `selector_string`: the number of rows
   Uint32List selectorStringsCount;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    dIdx = Uint32List.fromList(dIdx);
+    defaultFrame = Uint32List.fromList(defaultFrame);
+    selectorRangesFirst = Uint32List.fromList(selectorRangesFirst);
+    selectorRangesCount = Uint32List.fromList(selectorRangesCount);
+    selectorStringsFirst = Uint32List.fromList(selectorStringsFirst);
+    selectorStringsCount = Uint32List.fromList(selectorStringsCount);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= present.length) return;
-    present = Uint32List(capacity)..setRange(0, length, present);
-    dIdx = Uint32List(capacity)..setRange(0, length, dIdx);
-    defaultFrame = Uint32List(capacity)..setRange(0, length, defaultFrame);
-    selectorRangesFirst = Uint32List(capacity)..setRange(0, length, selectorRangesFirst);
-    selectorRangesCount = Uint32List(capacity)..setRange(0, length, selectorRangesCount);
-    selectorStringsFirst = Uint32List(capacity)..setRange(0, length, selectorStringsFirst);
-    selectorStringsCount = Uint32List(capacity)..setRange(0, length, selectorStringsCount);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdFramesTable slice(int firstRow, int endRow) => BdFramesTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(present, firstRow, endRow),
-    Uint32List.sublistView(dIdx, firstRow, endRow),
-    Uint32List.sublistView(defaultFrame, firstRow, endRow),
-    Uint32List.sublistView(selectorRangesFirst, firstRow, endRow),
-    Uint32List.sublistView(selectorRangesCount, firstRow, endRow),
-    Uint32List.sublistView(selectorStringsFirst, firstRow, endRow),
-    Uint32List.sublistView(selectorStringsCount, firstRow, endRow),
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BdFramesTable fork() => BdFramesTable.of(
+    length,
+    present,
+    dIdx,
+    defaultFrame,
+    selectorRangesFirst,
+    selectorRangesCount,
+    selectorStringsFirst,
+    selectorStringsCount,
   );
 }
 
 /// The payload of a signal.
 final class BdSignalTable {
-  BdSignalTable([int capacity = 0])
-    : length = 0,
-      present = Uint32List(capacity),
-      wireTableAt = Uint32List(capacity),
-      wireTableLen = Uint32List(capacity),
-      lastSignalKind = Uint16List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  BdSignalTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      wireTableAt = Uint32List(length),
+      wireTableLen = Uint32List(length),
+      lastSignalKind = Uint16List(length);
 
-  /// A table of [length] rows over the given columns.
-  BdSignalTable.of(this.length, this.present, this.wireTableAt, this.wireTableLen, this.lastSignalKind);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  BdSignalTable.of(this.length, this.present, this.wireTableAt, this.wireTableLen, this.lastSignalKind)
+    : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `BdSignalField` bits of the optional fields the row carries.
-  Uint32List present;
+  Uint8List present;
 
   /// The `compressedWireTable` attribute's flat bytes, within the heap's body: the offset of the first byte
   Uint32List wireTableAt;
@@ -1293,79 +1330,64 @@ final class BdSignalTable {
   /// The `lastSignalKind` attribute.
   Uint16List lastSignalKind;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    wireTableAt = Uint32List.fromList(wireTableAt);
+    wireTableLen = Uint32List.fromList(wireTableLen);
+    lastSignalKind = Uint16List.fromList(lastSignalKind);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= present.length) return;
-    present = Uint32List(capacity)..setRange(0, length, present);
-    wireTableAt = Uint32List(capacity)..setRange(0, length, wireTableAt);
-    wireTableLen = Uint32List(capacity)..setRange(0, length, wireTableLen);
-    lastSignalKind = Uint16List(capacity)..setRange(0, length, lastSignalKind);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdSignalTable slice(int firstRow, int endRow) => BdSignalTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(present, firstRow, endRow),
-    Uint32List.sublistView(wireTableAt, firstRow, endRow),
-    Uint32List.sublistView(wireTableLen, firstRow, endRow),
-    Uint16List.sublistView(lastSignalKind, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BdSignalTable fork() => BdSignalTable.of(length, present, wireTableAt, wireTableLen, lastSignalKind);
 }
 
 /// The payload of a primitive node.
 final class BdPrimitiveTable {
-  BdPrimitiveTable([int capacity = 0]) : length = 0, present = Uint32List(capacity), primResId = Uint16List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  BdPrimitiveTable(this.length) : detached = true, present = Uint8List(length), primResId = Uint16List(length);
 
-  /// A table of [length] rows over the given columns.
-  BdPrimitiveTable.of(this.length, this.present, this.primResId);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  BdPrimitiveTable.of(this.length, this.present, this.primResId) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `BdPrimitiveField` bits of the optional fields the row carries.
-  Uint32List present;
+  Uint8List present;
 
   /// The `primResID` attribute.
   Uint16List primResId;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    primResId = Uint16List.fromList(primResId);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= present.length) return;
-    present = Uint32List(capacity)..setRange(0, length, present);
-    primResId = Uint16List(capacity)..setRange(0, length, primResId);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdPrimitiveTable slice(int firstRow, int endRow) => BdPrimitiveTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(present, firstRow, endRow),
-    Uint16List.sublistView(primResId, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BdPrimitiveTable fork() => BdPrimitiveTable.of(length, present, primResId);
 }
 
 /// The payload of a Call Library Function node.
 final class BdForeignCallTable {
-  BdForeignCallTable([int capacity = 0])
-    : length = 0,
-      present = Uint32List(capacity),
-      libraryPathAt = Uint32List(capacity),
-      libraryPathLen = Uint32List(capacity),
-      entryPointAt = Uint32List(capacity),
-      entryPointLen = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  BdForeignCallTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      libraryPathAt = Uint32List(length),
+      libraryPathLen = Uint32List(length),
+      entryPointAt = Uint32List(length),
+      entryPointLen = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
+  /// A table of [length] rows over the given columns, which are not written until [detach].
   BdForeignCallTable.of(
     this.length,
     this.present,
@@ -1373,13 +1395,16 @@ final class BdForeignCallTable {
     this.libraryPathLen,
     this.entryPointAt,
     this.entryPointLen,
-  );
+  ) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `BdForeignCallField` bits of the optional fields the row carries.
-  Uint32List present;
+  Uint8List present;
 
   /// The path record's components joined by `/`, within `strings`: the offset of the first byte
   Uint32List libraryPathAt;
@@ -1393,49 +1418,42 @@ final class BdForeignCallTable {
   /// The symbol name record, within `strings`: the number of bytes
   Uint32List entryPointLen;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    libraryPathAt = Uint32List.fromList(libraryPathAt);
+    libraryPathLen = Uint32List.fromList(libraryPathLen);
+    entryPointAt = Uint32List.fromList(entryPointAt);
+    entryPointLen = Uint32List.fromList(entryPointLen);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= present.length) return;
-    present = Uint32List(capacity)..setRange(0, length, present);
-    libraryPathAt = Uint32List(capacity)..setRange(0, length, libraryPathAt);
-    libraryPathLen = Uint32List(capacity)..setRange(0, length, libraryPathLen);
-    entryPointAt = Uint32List(capacity)..setRange(0, length, entryPointAt);
-    entryPointLen = Uint32List(capacity)..setRange(0, length, entryPointLen);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  BdForeignCallTable slice(int firstRow, int endRow) => BdForeignCallTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(present, firstRow, endRow),
-    Uint32List.sublistView(libraryPathAt, firstRow, endRow),
-    Uint32List.sublistView(libraryPathLen, firstRow, endRow),
-    Uint32List.sublistView(entryPointAt, firstRow, endRow),
-    Uint32List.sublistView(entryPointLen, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BdForeignCallTable fork() =>
+      BdForeignCallTable.of(length, present, libraryPathAt, libraryPathLen, entryPointAt, entryPointLen);
 }
 
 /// The payload of a front-panel numeric or enum control.
 final class FpNumericRangeTable {
-  FpNumericRangeTable([int capacity = 0])
-    : length = 0,
-      present = Uint32List(capacity),
-      min = Float64List(capacity),
-      max = Float64List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  FpNumericRangeTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      min = Float64List(length),
+      max = Float64List(length);
 
-  /// A table of [length] rows over the given columns.
-  FpNumericRangeTable.of(this.length, this.present, this.min, this.max);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  FpNumericRangeTable.of(this.length, this.present, this.min, this.max) : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The `FpNumericRangeField` bits of the optional fields the row carries.
-  Uint32List present;
+  Uint8List present;
 
   /// The `stdNumMin` attribute.
   Float64List min;
@@ -1443,43 +1461,38 @@ final class FpNumericRangeTable {
   /// The `stdNumMax` attribute.
   Float64List max;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    min = Float64List.fromList(min);
+    max = Float64List.fromList(max);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= present.length) return;
-    present = Uint32List(capacity)..setRange(0, length, present);
-    min = Float64List(capacity)..setRange(0, length, min);
-    max = Float64List(capacity)..setRange(0, length, max);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  FpNumericRangeTable slice(int firstRow, int endRow) => FpNumericRangeTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(present, firstRow, endRow),
-    Float64List.sublistView(min, firstRow, endRow),
-    Float64List.sublistView(max, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  FpNumericRangeTable fork() => FpNumericRangeTable.of(length, present, min, max);
 }
 
 /// The payload of a front-panel graph or chart.
 final class FpGraphTable {
-  FpGraphTable([int capacity = 0])
-    : length = 0,
-      plotNamesFirst = Uint32List(capacity),
-      plotNamesCount = Uint32List(capacity),
-      plotColorsFirst = Uint32List(capacity),
-      plotColorsCount = Uint32List(capacity);
+  /// A table of [length] zeroed rows in Dart memory.
+  FpGraphTable(this.length)
+    : detached = true,
+      plotNamesFirst = Uint32List(length),
+      plotNamesCount = Uint32List(length),
+      plotColorsFirst = Uint32List(length),
+      plotColorsCount = Uint32List(length);
 
-  /// A table of [length] rows over the given columns.
-  FpGraphTable.of(this.length, this.plotNamesFirst, this.plotNamesCount, this.plotColorsFirst, this.plotColorsCount);
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  FpGraphTable.of(this.length, this.plotNamesFirst, this.plotNamesCount, this.plotColorsFirst, this.plotColorsCount)
+    : detached = false;
 
   /// The number of rows.
-  int length;
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
 
   /// The graph's rows of `plot_name`: the first row
   Uint32List plotNamesFirst;
@@ -1493,95 +1506,82 @@ final class FpGraphTable {
   /// The graph's rows of `plot_color`: the number of rows
   Uint32List plotColorsCount;
 
-  /// Appends a row and returns its index; a fresh row is all zero.
-  int add() {
-    if (length == plotNamesFirst.length) reserve(length < 8 ? 16 : length * 2);
-    return length++;
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    plotNamesFirst = Uint32List.fromList(plotNamesFirst);
+    plotNamesCount = Uint32List.fromList(plotNamesCount);
+    plotColorsFirst = Uint32List.fromList(plotColorsFirst);
+    plotColorsCount = Uint32List.fromList(plotColorsCount);
   }
 
-  /// Makes room for [capacity] rows without changing [length].
-  void reserve(int capacity) {
-    if (capacity <= plotNamesFirst.length) return;
-    plotNamesFirst = Uint32List(capacity)..setRange(0, length, plotNamesFirst);
-    plotNamesCount = Uint32List(capacity)..setRange(0, length, plotNamesCount);
-    plotColorsFirst = Uint32List(capacity)..setRange(0, length, plotColorsFirst);
-    plotColorsCount = Uint32List(capacity)..setRange(0, length, plotColorsCount);
-  }
-
-  /// The rows from [firstRow] to [endRow] as views of the same columns.
-  FpGraphTable slice(int firstRow, int endRow) => FpGraphTable.of(
-    endRow - firstRow,
-    Uint32List.sublistView(plotNamesFirst, firstRow, endRow),
-    Uint32List.sublistView(plotNamesCount, firstRow, endRow),
-    Uint32List.sublistView(plotColorsFirst, firstRow, endRow),
-    Uint32List.sublistView(plotColorsCount, firstRow, endRow),
-  );
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  FpGraphTable fork() => FpGraphTable.of(length, plotNamesFirst, plotNamesCount, plotColorsFirst, plotColorsCount);
 }
 
-/// Every table and arena of one parsed document.
+/// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
-  DocTables(this.file)
-    : owner = null,
-      inflated = Uint8List(0),
-      strings = Uint8List(0),
-      container = ContainerTable(),
-      block = BlockTable(),
-      section = SectionTable(),
-      heap = HeapTable(),
-      object = ObjectTable(),
-      ref = RefTable(),
-      textRun = TextRunTable(),
-      item = ItemTable(),
-      selectorRange = SelectorRangeTable(),
-      selectorString = SelectorStringTable(),
-      plotName = PlotNameTable(),
-      plotColor = PlotColorTable(),
-      bdConstant = BdConstantTable(),
-      bdFrames = BdFramesTable(),
-      bdSignal = BdSignalTable(),
-      bdPrimitive = BdPrimitiveTable(),
-      bdForeignCall = BdForeignCallTable(),
-      fpNumericRange = FpNumericRangeTable(),
-      fpGraph = FpGraphTable();
+  DocTables({
+    Uint8List? file,
+    Uint8List? inflated,
+    Uint8List? strings,
+    ContainerTable? container,
+    BlockTable? block,
+    SectionTable? section,
+    HeapTable? heap,
+    ObjectTable? object,
+    ObjectBoundsTable? objectBounds,
+    ObjectColorTable? objectColor,
+    ObjectDetailTable? objectDetail,
+    RefTable? ref,
+    TextRunTable? textRun,
+    ItemTable? item,
+    SelectorRangeTable? selectorRange,
+    SelectorStringTable? selectorString,
+    PlotNameTable? plotName,
+    PlotColorTable? plotColor,
+    BdConstantTable? bdConstant,
+    BdFramesTable? bdFrames,
+    BdSignalTable? bdSignal,
+    BdPrimitiveTable? bdPrimitive,
+    BdForeignCallTable? bdForeignCall,
+    FpNumericRangeTable? fpNumericRange,
+    FpGraphTable? fpGraph,
+  }) : file = file ?? Uint8List(0),
+       inflated = inflated ?? Uint8List(0),
+       strings = strings ?? Uint8List(0),
+       container = container ?? ContainerTable(0),
+       block = block ?? BlockTable(0),
+       section = section ?? SectionTable(0),
+       heap = heap ?? HeapTable(0),
+       object = object ?? ObjectTable(0),
+       objectBounds = objectBounds ?? ObjectBoundsTable(0),
+       objectColor = objectColor ?? ObjectColorTable(0),
+       objectDetail = objectDetail ?? ObjectDetailTable(0),
+       ref = ref ?? RefTable(0),
+       textRun = textRun ?? TextRunTable(0),
+       item = item ?? ItemTable(0),
+       selectorRange = selectorRange ?? SelectorRangeTable(0),
+       selectorString = selectorString ?? SelectorStringTable(0),
+       plotName = plotName ?? PlotNameTable(0),
+       plotColor = plotColor ?? PlotColorTable(0),
+       bdConstant = bdConstant ?? BdConstantTable(0),
+       bdFrames = bdFrames ?? BdFramesTable(0),
+       bdSignal = bdSignal ?? BdSignalTable(0),
+       bdPrimitive = bdPrimitive ?? BdPrimitiveTable(0),
+       bdForeignCall = bdForeignCall ?? BdForeignCallTable(0),
+       fpNumericRange = fpNumericRange ?? FpNumericRangeTable(0),
+       fpGraph = fpGraph ?? FpGraphTable(0);
 
-  /// The tables of [file] over the given columns; [owner] keeps their memory alive.
-  DocTables.of(
-    this.file, {
-    required this.owner,
-    required this.inflated,
-    required this.strings,
-    required this.container,
-    required this.block,
-    required this.section,
-    required this.heap,
-    required this.object,
-    required this.ref,
-    required this.textRun,
-    required this.item,
-    required this.selectorRange,
-    required this.selectorString,
-    required this.plotName,
-    required this.plotColor,
-    required this.bdConstant,
-    required this.bdFrames,
-    required this.bdSignal,
-    required this.bdPrimitive,
-    required this.bdForeignCall,
-    required this.fpNumericRange,
-    required this.fpGraph,
-  });
-
-  /// The bytes the document was parsed from.
+  /// A copy of the bytes the document was parsed from.
   final Uint8List file;
 
-  /// What owns the memory of the columns; null for tables built in Dart.
-  final Object? owner;
-
   /// The inflated payloads of the compressed sections, back to back.
-  Uint8List inflated;
+  final Uint8List inflated;
 
   /// The text the parser derives from records, one byte per character.
-  Uint8List strings;
+  final Uint8List strings;
 
   /// The file header and VI name; one row, none for a document built from loose sections.
   final ContainerTable container;
@@ -1597,6 +1597,15 @@ final class DocTables {
 
   /// One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body.
   final ObjectTable object;
+
+  /// One row per object with a bounds record, in the order of the records.
+  final ObjectBoundsTable objectBounds;
+
+  /// One row per object with a colour attribute that is not transparent, in the order the records first give one.
+  final ObjectColorTable objectColor;
+
+  /// One row per object with any of these fields, text runs or items, in the order the records first give one.
+  final ObjectDetailTable objectDetail;
 
   /// Every reference record, grouped by owner in owner order, each owner's in record order.
   final RefTable ref;
@@ -1642,176 +1651,165 @@ final class DocTables {
 
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
+
+  /// The same document under tables of their own, see each table's `fork`.
+  DocTables fork() => DocTables(
+    file: file,
+    inflated: inflated,
+    strings: strings,
+    container: container.fork(),
+    block: block.fork(),
+    section: section.fork(),
+    heap: heap.fork(),
+    object: object.fork(),
+    objectBounds: objectBounds.fork(),
+    objectColor: objectColor.fork(),
+    objectDetail: objectDetail.fork(),
+    ref: ref.fork(),
+    textRun: textRun.fork(),
+    item: item.fork(),
+    selectorRange: selectorRange.fork(),
+    selectorString: selectorString.fork(),
+    plotName: plotName.fork(),
+    plotColor: plotColor.fork(),
+    bdConstant: bdConstant.fork(),
+    bdFrames: bdFrames.fork(),
+    bdSignal: bdSignal.fork(),
+    bdPrimitive: bdPrimitive.fork(),
+    bdForeignCall: bdForeignCall.fork(),
+    fpNumericRange: fpNumericRange.fork(),
+    fpGraph: fpGraph.fork(),
+  );
 }
 
 void visitColumns(DocTables tables, void Function(String name, TypedData column) visit) {
-  visit('container.format_version', Uint16List.sublistView(tables.container.formatVersion, 0, tables.container.length));
-  visit('container.file_type', Uint32List.sublistView(tables.container.fileType, 0, tables.container.length));
-  visit('container.creator', Uint32List.sublistView(tables.container.creator, 0, tables.container.length));
-  visit('container.info_offset', Uint32List.sublistView(tables.container.infoOffset, 0, tables.container.length));
-  visit('container.info_size', Uint32List.sublistView(tables.container.infoSize, 0, tables.container.length));
-  visit('container.data_offset', Uint32List.sublistView(tables.container.dataOffset, 0, tables.container.length));
-  visit('container.data_size', Uint32List.sublistView(tables.container.dataSize, 0, tables.container.length));
-  visit('container.name_at', Uint32List.sublistView(tables.container.nameAt, 0, tables.container.length));
-  visit('container.name_len', Uint32List.sublistView(tables.container.nameLen, 0, tables.container.length));
-  visit('container.own_sections', Uint32List.sublistView(tables.container.ownSections, 0, tables.container.length));
-  visit('block.tag', Uint32List.sublistView(tables.block.tag, 0, tables.block.length));
-  visit('block.section_count_minus1', Uint32List.sublistView(tables.block.sectionCountMinus1, 0, tables.block.length));
-  visit('block.desc_rel', Uint32List.sublistView(tables.block.descRel, 0, tables.block.length));
-  visit('section.tag', Uint32List.sublistView(tables.section.tag, 0, tables.section.length));
-  visit('section.index', Uint32List.sublistView(tables.section.index, 0, tables.section.length));
-  visit('section.space', Uint8List.sublistView(tables.section.space, 0, tables.section.length));
-  visit('section.sec_rel', Uint32List.sublistView(tables.section.secRel, 0, tables.section.length));
-  visit('section.stored_at', Uint32List.sublistView(tables.section.storedAt, 0, tables.section.length));
-  visit('section.stored_len', Uint32List.sublistView(tables.section.storedLen, 0, tables.section.length));
-  visit('section.body_at', Uint32List.sublistView(tables.section.bodyAt, 0, tables.section.length));
-  visit('section.body_len', Uint32List.sublistView(tables.section.bodyLen, 0, tables.section.length));
-  visit('section.compressed', Uint8List.sublistView(tables.section.compressed, 0, tables.section.length));
-  visit('heap.section', Uint32List.sublistView(tables.heap.section, 0, tables.heap.length));
-  visit('heap.kind', Uint8List.sublistView(tables.heap.kind, 0, tables.heap.length));
-  visit('heap.objects_first', Uint32List.sublistView(tables.heap.objectsFirst, 0, tables.heap.length));
-  visit('heap.objects_count', Uint32List.sublistView(tables.heap.objectsCount, 0, tables.heap.length));
-  visit('object.present', Uint32List.sublistView(tables.object.present, 0, tables.object.length));
-  visit('object.oid', Uint32List.sublistView(tables.object.oid, 0, tables.object.length));
-  visit('object.class_code', Uint16List.sublistView(tables.object.classCode, 0, tables.object.length));
-  visit('object.parent', Int32List.sublistView(tables.object.parent, 0, tables.object.length));
-  visit('object.offset', Uint32List.sublistView(tables.object.offset, 0, tables.object.length));
-  visit('object.end', Uint32List.sublistView(tables.object.end, 0, tables.object.length));
-  visit('object.type_evidence', Uint8List.sublistView(tables.object.typeEvidence, 0, tables.object.length));
-  visit('object.term_count', Uint32List.sublistView(tables.object.termCount, 0, tables.object.length));
-  visit('object.bounds_top', Int16List.sublistView(tables.object.boundsTop, 0, tables.object.length));
-  visit('object.bounds_left', Int16List.sublistView(tables.object.boundsLeft, 0, tables.object.length));
-  visit('object.bounds_bottom', Int16List.sublistView(tables.object.boundsBottom, 0, tables.object.length));
-  visit('object.bounds_right', Int16List.sublistView(tables.object.boundsRight, 0, tables.object.length));
-  visit('object.abs_bounds_top', Int32List.sublistView(tables.object.absBoundsTop, 0, tables.object.length));
-  visit('object.abs_bounds_left', Int32List.sublistView(tables.object.absBoundsLeft, 0, tables.object.length));
-  visit('object.abs_bounds_bottom', Int32List.sublistView(tables.object.absBoundsBottom, 0, tables.object.length));
-  visit('object.abs_bounds_right', Int32List.sublistView(tables.object.absBoundsRight, 0, tables.object.length));
-  visit('object.bounds_offset', Uint32List.sublistView(tables.object.boundsOffset, 0, tables.object.length));
-  visit('object.label_offset', Uint32List.sublistView(tables.object.labelOffset, 0, tables.object.length));
-  visit('object.label_length', Uint32List.sublistView(tables.object.labelLength, 0, tables.object.length));
-  visit('object.label_at', Uint32List.sublistView(tables.object.labelAt, 0, tables.object.length));
-  visit('object.label_len', Uint32List.sublistView(tables.object.labelLen, 0, tables.object.length));
-  visit('object.help_text_at', Uint32List.sublistView(tables.object.helpTextAt, 0, tables.object.length));
-  visit('object.help_text_len', Uint32List.sublistView(tables.object.helpTextLen, 0, tables.object.length));
-  visit('object.display_format_at', Uint32List.sublistView(tables.object.displayFormatAt, 0, tables.object.length));
-  visit('object.display_format_len', Uint32List.sublistView(tables.object.displayFormatLen, 0, tables.object.length));
-  visit('object.obj_flags', Uint32List.sublistView(tables.object.objFlags, 0, tables.object.length));
-  visit('object.type_desc_idx', Uint32List.sublistView(tables.object.typeDescIdx, 0, tables.object.length));
-  visit('object.bg_rgb', Uint32List.sublistView(tables.object.bgRgb, 0, tables.object.length));
-  visit('object.fg_rgb', Uint32List.sublistView(tables.object.fgRgb, 0, tables.object.length));
-  visit('object.content_rgb', Uint32List.sublistView(tables.object.contentRgb, 0, tables.object.length));
-  visit('object.label_mode_word', Uint32List.sublistView(tables.object.labelModeWord, 0, tables.object.length));
-  visit('object.array_index', Uint32List.sublistView(tables.object.arrayIndex, 0, tables.object.length));
-  visit('object.refs_first', Uint32List.sublistView(tables.object.refsFirst, 0, tables.object.length));
-  visit('object.refs_count', Uint32List.sublistView(tables.object.refsCount, 0, tables.object.length));
-  visit('object.text_runs_first', Uint32List.sublistView(tables.object.textRunsFirst, 0, tables.object.length));
-  visit('object.text_runs_count', Uint32List.sublistView(tables.object.textRunsCount, 0, tables.object.length));
-  visit('object.items_first', Uint32List.sublistView(tables.object.itemsFirst, 0, tables.object.length));
-  visit('object.items_count', Uint32List.sublistView(tables.object.itemsCount, 0, tables.object.length));
-  visit('object.term_bounds_top', Int16List.sublistView(tables.object.termBoundsTop, 0, tables.object.length));
-  visit('object.term_bounds_left', Int16List.sublistView(tables.object.termBoundsLeft, 0, tables.object.length));
-  visit('object.term_bounds_bottom', Int16List.sublistView(tables.object.termBoundsBottom, 0, tables.object.length));
-  visit('object.term_bounds_right', Int16List.sublistView(tables.object.termBoundsRight, 0, tables.object.length));
-  visit('object.term_bmp', Uint32List.sublistView(tables.object.termBmp, 0, tables.object.length));
-  visit('object.chrome_rgb', Uint32List.sublistView(tables.object.chromeRgb, 0, tables.object.length));
-  visit('object.con_num', Uint32List.sublistView(tables.object.conNum, 0, tables.object.length));
-  visit('object.payload', Int32List.sublistView(tables.object.payload, 0, tables.object.length));
-  visit('ref.owner', Uint32List.sublistView(tables.ref.owner, 0, tables.ref.length));
-  visit('ref.kind', Uint16List.sublistView(tables.ref.kind, 0, tables.ref.length));
-  visit('ref.target', Uint32List.sublistView(tables.ref.target, 0, tables.ref.length));
-  visit('text_run.start', Uint32List.sublistView(tables.textRun.start, 0, tables.textRun.length));
-  visit('text_run.font_id', Uint32List.sublistView(tables.textRun.fontId, 0, tables.textRun.length));
-  visit('item.text_at', Uint32List.sublistView(tables.item.textAt, 0, tables.item.length));
-  visit('item.text_len', Uint32List.sublistView(tables.item.textLen, 0, tables.item.length));
-  visit('selector_range.low', Int32List.sublistView(tables.selectorRange.low, 0, tables.selectorRange.length));
-  visit('selector_range.high', Int32List.sublistView(tables.selectorRange.high, 0, tables.selectorRange.length));
-  visit(
-    'selector_range.low_bound',
-    Uint32List.sublistView(tables.selectorRange.lowBound, 0, tables.selectorRange.length),
-  );
-  visit(
-    'selector_range.high_bound',
-    Uint32List.sublistView(tables.selectorRange.highBound, 0, tables.selectorRange.length),
-  );
-  visit('selector_range.frame', Uint32List.sublistView(tables.selectorRange.frame, 0, tables.selectorRange.length));
-  visit(
-    'selector_string.text_at',
-    Uint32List.sublistView(tables.selectorString.textAt, 0, tables.selectorString.length),
-  );
-  visit(
-    'selector_string.text_len',
-    Uint32List.sublistView(tables.selectorString.textLen, 0, tables.selectorString.length),
-  );
-  visit('plot_name.owner', Uint32List.sublistView(tables.plotName.owner, 0, tables.plotName.length));
-  visit('plot_name.text_at', Uint32List.sublistView(tables.plotName.textAt, 0, tables.plotName.length));
-  visit('plot_name.text_len', Uint32List.sublistView(tables.plotName.textLen, 0, tables.plotName.length));
-  visit('plot_color.owner', Uint32List.sublistView(tables.plotColor.owner, 0, tables.plotColor.length));
-  visit('plot_color.rgb', Uint32List.sublistView(tables.plotColor.rgb, 0, tables.plotColor.length));
-  visit('bd_constant.present', Uint32List.sublistView(tables.bdConstant.present, 0, tables.bdConstant.length));
-  visit('bd_constant.raw_at', Uint32List.sublistView(tables.bdConstant.rawAt, 0, tables.bdConstant.length));
-  visit('bd_constant.raw_len', Uint32List.sublistView(tables.bdConstant.rawLen, 0, tables.bdConstant.length));
-  visit('bd_constant.scalar', Uint8List.sublistView(tables.bdConstant.scalar, 0, tables.bdConstant.length));
-  visit('bd_constant.text_at', Uint32List.sublistView(tables.bdConstant.textAt, 0, tables.bdConstant.length));
-  visit('bd_constant.text_len', Uint32List.sublistView(tables.bdConstant.textLen, 0, tables.bdConstant.length));
-  visit('bd_frames.present', Uint32List.sublistView(tables.bdFrames.present, 0, tables.bdFrames.length));
-  visit('bd_frames.d_idx', Uint32List.sublistView(tables.bdFrames.dIdx, 0, tables.bdFrames.length));
-  visit('bd_frames.default_frame', Uint32List.sublistView(tables.bdFrames.defaultFrame, 0, tables.bdFrames.length));
-  visit(
-    'bd_frames.selector_ranges_first',
-    Uint32List.sublistView(tables.bdFrames.selectorRangesFirst, 0, tables.bdFrames.length),
-  );
-  visit(
-    'bd_frames.selector_ranges_count',
-    Uint32List.sublistView(tables.bdFrames.selectorRangesCount, 0, tables.bdFrames.length),
-  );
-  visit(
-    'bd_frames.selector_strings_first',
-    Uint32List.sublistView(tables.bdFrames.selectorStringsFirst, 0, tables.bdFrames.length),
-  );
-  visit(
-    'bd_frames.selector_strings_count',
-    Uint32List.sublistView(tables.bdFrames.selectorStringsCount, 0, tables.bdFrames.length),
-  );
-  visit('bd_signal.present', Uint32List.sublistView(tables.bdSignal.present, 0, tables.bdSignal.length));
-  visit('bd_signal.wire_table_at', Uint32List.sublistView(tables.bdSignal.wireTableAt, 0, tables.bdSignal.length));
-  visit('bd_signal.wire_table_len', Uint32List.sublistView(tables.bdSignal.wireTableLen, 0, tables.bdSignal.length));
-  visit(
-    'bd_signal.last_signal_kind',
-    Uint16List.sublistView(tables.bdSignal.lastSignalKind, 0, tables.bdSignal.length),
-  );
-  visit('bd_primitive.present', Uint32List.sublistView(tables.bdPrimitive.present, 0, tables.bdPrimitive.length));
-  visit('bd_primitive.prim_res_id', Uint16List.sublistView(tables.bdPrimitive.primResId, 0, tables.bdPrimitive.length));
-  visit(
-    'bd_foreign_call.present',
-    Uint32List.sublistView(tables.bdForeignCall.present, 0, tables.bdForeignCall.length),
-  );
-  visit(
-    'bd_foreign_call.library_path_at',
-    Uint32List.sublistView(tables.bdForeignCall.libraryPathAt, 0, tables.bdForeignCall.length),
-  );
-  visit(
-    'bd_foreign_call.library_path_len',
-    Uint32List.sublistView(tables.bdForeignCall.libraryPathLen, 0, tables.bdForeignCall.length),
-  );
-  visit(
-    'bd_foreign_call.entry_point_at',
-    Uint32List.sublistView(tables.bdForeignCall.entryPointAt, 0, tables.bdForeignCall.length),
-  );
-  visit(
-    'bd_foreign_call.entry_point_len',
-    Uint32List.sublistView(tables.bdForeignCall.entryPointLen, 0, tables.bdForeignCall.length),
-  );
-  visit(
-    'fp_numeric_range.present',
-    Uint32List.sublistView(tables.fpNumericRange.present, 0, tables.fpNumericRange.length),
-  );
-  visit('fp_numeric_range.min', Float64List.sublistView(tables.fpNumericRange.min, 0, tables.fpNumericRange.length));
-  visit('fp_numeric_range.max', Float64List.sublistView(tables.fpNumericRange.max, 0, tables.fpNumericRange.length));
-  visit('fp_graph.plot_names_first', Uint32List.sublistView(tables.fpGraph.plotNamesFirst, 0, tables.fpGraph.length));
-  visit('fp_graph.plot_names_count', Uint32List.sublistView(tables.fpGraph.plotNamesCount, 0, tables.fpGraph.length));
-  visit('fp_graph.plot_colors_first', Uint32List.sublistView(tables.fpGraph.plotColorsFirst, 0, tables.fpGraph.length));
-  visit('fp_graph.plot_colors_count', Uint32List.sublistView(tables.fpGraph.plotColorsCount, 0, tables.fpGraph.length));
+  visit('container.format_version', tables.container.formatVersion);
+  visit('container.file_type', tables.container.fileType);
+  visit('container.creator', tables.container.creator);
+  visit('container.info_offset', tables.container.infoOffset);
+  visit('container.info_size', tables.container.infoSize);
+  visit('container.data_offset', tables.container.dataOffset);
+  visit('container.data_size', tables.container.dataSize);
+  visit('container.name_at', tables.container.nameAt);
+  visit('container.name_len', tables.container.nameLen);
+  visit('container.own_sections', tables.container.ownSections);
+  visit('block.tag', tables.block.tag);
+  visit('block.section_count_minus1', tables.block.sectionCountMinus1);
+  visit('block.desc_rel', tables.block.descRel);
+  visit('section.tag', tables.section.tag);
+  visit('section.index', tables.section.index);
+  visit('section.space', tables.section.space);
+  visit('section.sec_rel', tables.section.secRel);
+  visit('section.stored_at', tables.section.storedAt);
+  visit('section.stored_len', tables.section.storedLen);
+  visit('section.body_at', tables.section.bodyAt);
+  visit('section.body_len', tables.section.bodyLen);
+  visit('section.compressed', tables.section.compressed);
+  visit('heap.section', tables.heap.section);
+  visit('heap.kind', tables.heap.kind);
+  visit('heap.objects_first', tables.heap.objectsFirst);
+  visit('heap.objects_count', tables.heap.objectsCount);
+  visit('object.present', tables.object.present);
+  visit('object.oid', tables.object.oid);
+  visit('object.class_code', tables.object.classCode);
+  visit('object.parent', tables.object.parent);
+  visit('object.offset', tables.object.offset);
+  visit('object.end', tables.object.end);
+  visit('object.type_evidence', tables.object.typeEvidence);
+  visit('object.term_count', tables.object.termCount);
+  visit('object.obj_flags', tables.object.objFlags);
+  visit('object.type_desc_idx', tables.object.typeDescIdx);
+  visit('object.term_bounds_top', tables.object.termBoundsTop);
+  visit('object.term_bounds_left', tables.object.termBoundsLeft);
+  visit('object.term_bounds_bottom', tables.object.termBoundsBottom);
+  visit('object.term_bounds_right', tables.object.termBoundsRight);
+  visit('object.refs_end', tables.object.refsEnd);
+  visit('object.payload', tables.object.payload);
+  visit('object.bounds', tables.object.bounds);
+  visit('object.color', tables.object.color);
+  visit('object.detail', tables.object.detail);
+  visit('object_bounds.bounds_top', tables.objectBounds.boundsTop);
+  visit('object_bounds.bounds_left', tables.objectBounds.boundsLeft);
+  visit('object_bounds.bounds_bottom', tables.objectBounds.boundsBottom);
+  visit('object_bounds.bounds_right', tables.objectBounds.boundsRight);
+  visit('object_bounds.abs_bounds_top', tables.objectBounds.absBoundsTop);
+  visit('object_bounds.abs_bounds_left', tables.objectBounds.absBoundsLeft);
+  visit('object_bounds.abs_bounds_bottom', tables.objectBounds.absBoundsBottom);
+  visit('object_bounds.abs_bounds_right', tables.objectBounds.absBoundsRight);
+  visit('object_bounds.offset', tables.objectBounds.offset);
+  visit('object_color.present', tables.objectColor.present);
+  visit('object_color.bg_rgb', tables.objectColor.bgRgb);
+  visit('object_color.fg_rgb', tables.objectColor.fgRgb);
+  visit('object_color.content_rgb', tables.objectColor.contentRgb);
+  visit('object_color.chrome_rgb', tables.objectColor.chromeRgb);
+  visit('object_detail.present', tables.objectDetail.present);
+  visit('object_detail.label_offset', tables.objectDetail.labelOffset);
+  visit('object_detail.label_length', tables.objectDetail.labelLength);
+  visit('object_detail.label_at', tables.objectDetail.labelAt);
+  visit('object_detail.label_len', tables.objectDetail.labelLen);
+  visit('object_detail.help_text_at', tables.objectDetail.helpTextAt);
+  visit('object_detail.help_text_len', tables.objectDetail.helpTextLen);
+  visit('object_detail.display_format_at', tables.objectDetail.displayFormatAt);
+  visit('object_detail.display_format_len', tables.objectDetail.displayFormatLen);
+  visit('object_detail.label_mode_word', tables.objectDetail.labelModeWord);
+  visit('object_detail.array_index', tables.objectDetail.arrayIndex);
+  visit('object_detail.text_runs_first', tables.objectDetail.textRunsFirst);
+  visit('object_detail.text_runs_count', tables.objectDetail.textRunsCount);
+  visit('object_detail.items_first', tables.objectDetail.itemsFirst);
+  visit('object_detail.items_count', tables.objectDetail.itemsCount);
+  visit('object_detail.term_bmp', tables.objectDetail.termBmp);
+  visit('object_detail.con_num', tables.objectDetail.conNum);
+  visit('ref.owner', tables.ref.owner);
+  visit('ref.kind', tables.ref.kind);
+  visit('ref.target', tables.ref.target);
+  visit('text_run.start', tables.textRun.start);
+  visit('text_run.font_id', tables.textRun.fontId);
+  visit('item.text_at', tables.item.textAt);
+  visit('item.text_len', tables.item.textLen);
+  visit('selector_range.low', tables.selectorRange.low);
+  visit('selector_range.high', tables.selectorRange.high);
+  visit('selector_range.low_bound', tables.selectorRange.lowBound);
+  visit('selector_range.high_bound', tables.selectorRange.highBound);
+  visit('selector_range.frame', tables.selectorRange.frame);
+  visit('selector_string.text_at', tables.selectorString.textAt);
+  visit('selector_string.text_len', tables.selectorString.textLen);
+  visit('plot_name.owner', tables.plotName.owner);
+  visit('plot_name.text_at', tables.plotName.textAt);
+  visit('plot_name.text_len', tables.plotName.textLen);
+  visit('plot_color.owner', tables.plotColor.owner);
+  visit('plot_color.rgb', tables.plotColor.rgb);
+  visit('bd_constant.present', tables.bdConstant.present);
+  visit('bd_constant.raw_at', tables.bdConstant.rawAt);
+  visit('bd_constant.raw_len', tables.bdConstant.rawLen);
+  visit('bd_constant.scalar', tables.bdConstant.scalar);
+  visit('bd_constant.text_at', tables.bdConstant.textAt);
+  visit('bd_constant.text_len', tables.bdConstant.textLen);
+  visit('bd_frames.present', tables.bdFrames.present);
+  visit('bd_frames.d_idx', tables.bdFrames.dIdx);
+  visit('bd_frames.default_frame', tables.bdFrames.defaultFrame);
+  visit('bd_frames.selector_ranges_first', tables.bdFrames.selectorRangesFirst);
+  visit('bd_frames.selector_ranges_count', tables.bdFrames.selectorRangesCount);
+  visit('bd_frames.selector_strings_first', tables.bdFrames.selectorStringsFirst);
+  visit('bd_frames.selector_strings_count', tables.bdFrames.selectorStringsCount);
+  visit('bd_signal.present', tables.bdSignal.present);
+  visit('bd_signal.wire_table_at', tables.bdSignal.wireTableAt);
+  visit('bd_signal.wire_table_len', tables.bdSignal.wireTableLen);
+  visit('bd_signal.last_signal_kind', tables.bdSignal.lastSignalKind);
+  visit('bd_primitive.present', tables.bdPrimitive.present);
+  visit('bd_primitive.prim_res_id', tables.bdPrimitive.primResId);
+  visit('bd_foreign_call.present', tables.bdForeignCall.present);
+  visit('bd_foreign_call.library_path_at', tables.bdForeignCall.libraryPathAt);
+  visit('bd_foreign_call.library_path_len', tables.bdForeignCall.libraryPathLen);
+  visit('bd_foreign_call.entry_point_at', tables.bdForeignCall.entryPointAt);
+  visit('bd_foreign_call.entry_point_len', tables.bdForeignCall.entryPointLen);
+  visit('fp_numeric_range.present', tables.fpNumericRange.present);
+  visit('fp_numeric_range.min', tables.fpNumericRange.min);
+  visit('fp_numeric_range.max', tables.fpNumericRange.max);
+  visit('fp_graph.plot_names_first', tables.fpGraph.plotNamesFirst);
+  visit('fp_graph.plot_names_count', tables.fpGraph.plotNamesCount);
+  visit('fp_graph.plot_colors_first', tables.fpGraph.plotColorsFirst);
+  visit('fp_graph.plot_colors_count', tables.fpGraph.plotColorsCount);
+  visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);
 }

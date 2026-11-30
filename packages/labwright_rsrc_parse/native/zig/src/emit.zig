@@ -16,7 +16,7 @@ pub const Options = struct {
     diagnostic: ?*container.Diagnostic = null,
 };
 
-pub const Error = container.InfoLayout.Error || error{ OutOfMemory, TooLarge, NoContainer, FileMismatch, DuplicateEdit, NoSectionToEdit, UnaccountedMove };
+pub const Error = container.InfoLayout.Error || error{ OutOfMemory, TooLarge, NoContainer, DuplicateEdit, NoSectionToEdit, UnaccountedMove };
 
 const alignment = 4;
 const no_edit = std.math.maxInt(u32);
@@ -47,21 +47,16 @@ const Keyed = struct {
     }
 };
 
-pub fn emit(gpa: Allocator, tables: *const t.Tables, file: []const u8, edits: []const Edit, options: Options) Error![]u8 {
-    return emitAfter(gpa, 0, tables, file, edits, options);
-}
-
-pub fn emitAfter(gpa: Allocator, prefix: usize, tables: *const t.Tables, file: []const u8, edits: []const Edit, options: Options) Error![]u8 {
+pub fn emit(gpa: Allocator, tables: *const t.Tables, edits: []const Edit, options: Options) Error![]u8 {
     var scratch: container.Diagnostic = .{};
     const diagnostic = options.diagnostic orelse &scratch;
     if (tables.container.len == 0) return error.NoContainer;
+    const file = tables.file;
     const layout = try container.InfoLayout.parse(file, diagnostic);
     const data_offset: usize = tables.container.items(.data_offset)[0];
     const info_offset: usize = tables.container.items(.info_offset)[0];
-    if (data_offset > info_offset or info_offset > file.len) return error.FileMismatch;
     const data = file[data_offset..info_offset];
     const own: usize = tables.container.items(.own_sections)[0];
-    if (own > tables.section.len) return error.FileMismatch;
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
@@ -158,9 +153,8 @@ pub fn emitAfter(gpa: Allocator, prefix: usize, tables: *const t.Tables, file: [
     std.mem.sort(Keyed, descriptors, {}, Keyed.lessThan);
     const final_sec_rel = layout.finalEntrySecRel();
 
-    const whole = try gpa.alloc(u8, prefix + out_len);
-    errdefer gpa.free(whole);
-    const out = whole[prefix..];
+    const out = try gpa.alloc(u8, out_len);
+    errdefer gpa.free(out);
     @memcpy(out[0..data_offset], file[0..data_offset]);
     bytes.putBe32(out, container.header.info_offset, @intCast(info_at));
     bytes.putBe32(out, container.header.data_size, @intCast(pos));
@@ -187,5 +181,5 @@ pub fn emitAfter(gpa: Allocator, prefix: usize, tables: *const t.Tables, file: [
         @memcpy(out[at..][0..segment.source.len], segment.source);
         at += segment.source.len;
     }
-    return whole;
+    return out;
 }

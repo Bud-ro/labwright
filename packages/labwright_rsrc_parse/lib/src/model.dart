@@ -41,6 +41,8 @@ class ViModel {
   /// model built without one.
   final ViDoc? doc;
 
+  void dispose() => doc?.dispose();
+
   /// The section of [tag] at [index] among the block's sections, or null when the file has
   /// none.
   ViSectionBuffer? section(String tag, [int index = 0]) {
@@ -286,10 +288,7 @@ class ViModel {
   void _shiftHeap(HeapObjectTree heap, int at, int delta) {
     if (delta == 0) return;
     for (final object in heap.objects) {
-      if (object.offset > at) object.offset += delta;
-      if (object.end > at) object.end += delta;
-      if (object.boundsOffset case final bounds? when bounds > at) object.boundsOffset = bounds + delta;
-      if (object.labelOffset case final label? when label > at) object.labelOffset = label + delta;
+      object.shiftOffsets(at, delta);
     }
   }
 
@@ -332,7 +331,9 @@ class ViModel {
 }
 
 void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
-  for (final object in heap.whereRow((o, row) => o.textRunsCount[row] != 0)) {
+  for (final object in heap.whereRow(
+    (t, row) => t.object.detail[row] >= 0 && t.objectDetail.textRunsCount[t.object.detail[row]] != 0,
+  )) {
     object.labelFont = fonts.entryForRunFontId(object.textStyleRuns.first.fontId);
   }
 }
@@ -349,9 +350,7 @@ ViModel buildViModelFromDecoded(Iterable<ViSection> decoded, {List<String> subVi
     viModelOf(ViDoc.ofSections(decoded), subViNames: subViNames);
 
 ViModel viModelOf(ViDoc doc, {List<String> subViNames = const <String>[]}) {
-  if (doc.modelled) throw StateError('the document already has a model');
-  doc.modelled = true;
-  final tables = doc.tables, sections = doc.sections;
+  final tables = doc.tables.fork(), sections = doc.sections;
   final ver = versionFromSections(sections);
   final blockDiagrams = <BdDiagram>[], frontPanels = <FpPanel>[];
   for (var heap = 0; heap < tables.heap.length; heap++) {

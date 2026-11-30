@@ -47,7 +47,8 @@ final class ViSection {
 }
 
 final class ViDoc {
-  ViDoc._(this.tables, {bool heapsWalked = true}) : _heapsWalked = heapsWalked;
+  ViDoc._(this._native, {bool heapsWalked = true}) : _heapsWalked = heapsWalked;
+  final NativeDoc _native;
   final bool _heapsWalked;
   factory ViDoc.parse(Uint8List bytes, {bool heaps = true}) =>
       ViDoc._(parseNative(bytes, heaps: heaps), heapsWalked: heaps);
@@ -60,7 +61,7 @@ final class ViDoc {
       for (var i = 0; same && i < own.length; i++) {
         same = identical(own[i], list[i]);
       }
-      if (same && doc._heapsWalked && !doc.modelled) return doc;
+      if (same && doc._heapsWalked) return doc;
       if (same && doc.hasContainer) return ViDoc.parse(doc.file);
     }
     return ViDoc._(
@@ -77,8 +78,9 @@ final class ViDoc {
       ], heaps: true),
     );
   }
-  final DocTables tables;
-  bool modelled = false;
+  DocTables get tables => _native.tables;
+  void dispose() => _native.dispose();
+  bool get isDisposed => _native.isDisposed;
   Uint8List get file => tables.file;
   bool get hasContainer => tables.container.length != 0;
   int get formatVersion => tables.container.formatVersion[0];
@@ -112,6 +114,6 @@ final class ViDoc {
     Map<int, Uint8List> payloadBySecRel = const {},
     Map<int, Uint8List> inflatedBySecRel = const {},
     bool realign = true,
-  }) => emitNative(tables, stored: payloadBySecRel, inflated: inflatedBySecRel, realign: realign);
+  }) => emitNative(_native, stored: payloadBySecRel, inflated: inflatedBySecRel, realign: realign);
   late final List<ViDataSegment> dataSegments = List.unmodifiable(dataSegmentsOf(tables));
 }

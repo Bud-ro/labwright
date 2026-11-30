@@ -58,7 +58,7 @@ pub fn main(init: std.process.Init) !void {
                     continue;
                 },
             };
-            defer doc.deinit();
+            defer doc.deinit(gpa);
             objects += doc.tables.object.len;
         }
     }

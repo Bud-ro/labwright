@@ -43,24 +43,23 @@ class Enumeration {
 }
 
 class Tab {
-  const Tab(this.name, this.doc, this.columns, {this.present, this.buffer = 'tables'});
+  const Tab(this.name, this.doc, this.columns, {this.present});
   final String name;
   final String doc;
   final List<Col> columns;
   final List<String>? present;
-  final String buffer;
 }
 
 class Arena {
-  const Arena(this.name, this.doc, this.buffer);
+  const Arena(this.name, this.doc);
   final String name;
   final String doc;
-  final String buffer;
 }
 
-class Buffer {
-  const Buffer(this.name, this.doc);
+class Limit {
+  const Limit(this.name, this.value, this.doc);
   final String name;
+  final int value;
   final String doc;
 }
 
@@ -76,15 +75,21 @@ class Flag {
   final String doc;
 }
 
-const buffers = [
-  Buffer('object', 'The columns of `object`.'),
-  Buffer('tables', 'The columns of every other table, then `strings`.'),
-  Buffer('inflated', 'The `inflated` arena.'),
+const arenas = [
+  Arena('file', 'A copy of the bytes the document was parsed from.'),
+  Arena('inflated', 'The inflated payloads of the compressed sections, back to back.'),
+  Arena('strings', 'The text the parser derives from records, one byte per character.'),
 ];
 
-const arenas = [
-  Arena('inflated', 'The inflated payloads of the compressed sections, back to back.', 'inflated'),
-  Arena('strings', 'The text the parser derives from records, one byte per character.', 'tables'),
+const limits = [
+  Limit('maxFileBytes', 0xffffffff, 'The longest file a parse accepts: the offsets of the container are 32 bits.'),
+  Limit(
+    'maxInflatedBytes',
+    64 * 1024 * 1024,
+    'The most bytes `inflated` holds; an envelope that would pass it stays stored.',
+  ),
+  Limit('minObjectBytes', 9, 'The shortest object header: no heap body holds more objects than its bytes over this.'),
+  Limit('minRecordBytes', 2, 'The shortest record: no heap body gives a table more rows than its bytes over this.'),
 ];
 
 const statuses = [
@@ -98,7 +103,7 @@ const statuses = [
   Status('implausibleBlockCount', 'implausible block count {detail}'),
   Status('badSectionSpan', 'loose section {detail} lies outside the bytes it names'),
   Status('noContainer', 'the document was built without a file to write into'),
-  Status('fileMismatch', 'the bytes are not the file the document was parsed from'),
+  Status('editPayloadOutOfRange', 'edit {detail} takes more payload bytes than were given'),
   Status('regionOrder', 'unexpected region order of the data and info areas'),
   Status('infoTooSmall', 'info area too small for a subheader'),
   Status('implausibleBlockListRel', 'implausible blockListRel {detail}'),
@@ -179,51 +184,59 @@ const tables = [
       Col('end', Scalar.u32, "Where the object's records end."),
       Col('typeEvidence', Scalar.u8, '`TypeEvidence` bits.', of: 'TypeEvidence'),
       Col('termCount', Scalar.u32, 'The number of size records.'),
-      Col.rect('bounds', Scalar.i16, "The bounds record, relative to the parent's origin:"),
-      Col.rect('absBounds', Scalar.i32, "The bounds shifted by every ancestor's origin:"),
-      Col('boundsOffset', Scalar.u32, "Offset of the bounds record's payload."),
+      Col('objFlags', Scalar.u32, 'The `objFlags` attribute.'),
+      Col('typeDescIdx', Scalar.u32, 'The `typeDescIndex` attribute.'),
+      Col.rect('termBounds', Scalar.i16, 'The `termBounds` attribute of a block-diagram object:'),
+      Col(
+        'refsEnd',
+        Scalar.u32,
+        "One past the object's last row of `ref`; its first is the previous object's end, 0 for the first object.",
+      ),
+      Col('payload', Scalar.i32, "The row of the table the object's class selects, -1 for a class with none."),
+      Col(
+        'bounds',
+        Scalar.i32,
+        "The object's row of `object_bounds`, -1 without a bounds record.",
+        of: 'object_bounds',
+      ),
+      Col('color', Scalar.i32, "The object's row of `object_color`, -1 without a colour.", of: 'object_color'),
+      Col('detail', Scalar.i32, "The object's row of `object_detail`, -1 without one.", of: 'object_detail'),
+    ],
+    present: ['objFlags', 'typeDescIdx', 'termBounds'],
+  ),
+  Tab('object_bounds', "One row per object with a bounds record, in the order of the records.", [
+    Col.rect('bounds', Scalar.i16, "The bounds record, relative to the parent's origin:"),
+    Col.rect('absBounds', Scalar.i32, "The bounds shifted by every ancestor's origin:"),
+    Col('offset', Scalar.u32, "Offset of the bounds record's payload."),
+  ]),
+  Tab(
+    'object_color',
+    'One row per object with a colour attribute that is not transparent, in the order the records first give one.',
+    [
+      Col('bgRgb', Scalar.u32, 'The `backgroundColor` attribute as `0xRRGGBB`.'),
+      Col('fgRgb', Scalar.u32, 'The `fgColor` attribute as `0xRRGGBB`.'),
+      Col('contentRgb', Scalar.u32, 'The `contentColor` attribute as `0xRRGGBB`.'),
+      Col('chromeRgb', Scalar.u32, 'The `structColor` (block diagram) or `borderColor` (front panel) attribute.'),
+    ],
+    present: ['bgRgb', 'fgRgb', 'contentRgb', 'chromeRgb'],
+  ),
+  Tab(
+    'object_detail',
+    'One row per object with any of these fields, text runs or items, in the order the records first give one.',
+    [
       Col('labelOffset', Scalar.u32, 'Offset of the caption record, header included.'),
       Col('labelLength', Scalar.u32, 'Byte length of the caption record.'),
       Col.span('label', 'The caption, else the `shortText` attribute, within `strings`'),
       Col.span('helpText', 'The description record, within `strings`'),
       Col.span('displayFormat', 'The `formatStyle` attribute, within `strings`'),
-      Col('objFlags', Scalar.u32, 'The `objFlags` attribute.'),
-      Col('typeDescIdx', Scalar.u32, 'The `typeDescIndex` attribute.'),
-      Col('bgRgb', Scalar.u32, 'The `backgroundColor` attribute as `0xRRGGBB`.'),
-      Col('fgRgb', Scalar.u32, 'The `fgColor` attribute as `0xRRGGBB`.'),
-      Col('contentRgb', Scalar.u32, 'The `contentColor` attribute as `0xRRGGBB`.'),
       Col('labelModeWord', Scalar.u32, 'The `cosmColorB` word of a label.'),
       Col('arrayIndex', Scalar.u32, 'The displayed element index of an array container.'),
-      Col.range('refs', "The object's rows of `ref`"),
       Col.range('textRuns', "The object's rows of `text_run`"),
       Col.range('items', "The object's rows of `item`"),
-      Col.rect('termBounds', Scalar.i16, 'The `termBounds` attribute of a block-diagram object:'),
       Col('termBmp', Scalar.u32, 'The `termBMPs` attribute of a block-diagram object.'),
-      Col('chromeRgb', Scalar.u32, 'The `structColor` (block diagram) or `borderColor` (front panel) attribute.'),
       Col('conNum', Scalar.u32, 'The `conNum` attribute of a front-panel data object.'),
-      Col('payload', Scalar.i32, "The row of the table the object's class selects, -1 for a class with none."),
     ],
-    present: [
-      'bounds',
-      'boundsRecord',
-      'absBounds',
-      'labelRecord',
-      'label',
-      'helpText',
-      'displayFormat',
-      'objFlags',
-      'typeDescIdx',
-      'bgRgb',
-      'fgRgb',
-      'contentRgb',
-      'labelModeWord',
-      'arrayIndex',
-      'termBounds',
-      'termBmp',
-      'chromeRgb',
-      'conNum',
-    ],
-    buffer: 'object',
+    present: ['labelRecord', 'label', 'helpText', 'displayFormat', 'labelModeWord', 'arrayIndex', 'termBmp', 'conNum'],
   ),
   Tab('ref', "Every reference record, grouped by owner in owner order, each owner's in record order.", [
     Col('owner', Scalar.u32, 'The row of `object` that carries the reference.', of: 'object'),

@@ -111,7 +111,7 @@ test "a container parses into its header, blocks and sections, and re-emits itse
     const file = try fixture(false);
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     const rows = doc.tables.container;
     try testing.expectEqual(1, rows.len);
     try testing.expectEqual(3, rows.items(.format_version)[0]);
@@ -143,7 +143,7 @@ test "embedded sections follow the own ones" {
     const file = try fixture(true);
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     const sections = doc.tables.section;
     try testing.expectEqual(3, doc.tables.container.items(.own_sections)[0]);
     try testing.expectEqualSlices(u32, &.{ tagWord("LVSR"), tagWord("LVSR"), tagWord("FTAB"), tagWord("LIBN") }, sections.items(.tag));
@@ -196,12 +196,12 @@ test "an edit moves the sections after it and rebinds their descriptors" {
     const file = try fixture(false);
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
 
     const grown = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &@as([8]u8, @splat(7)) }}, .{ .realign = false });
     defer gpa.free(grown);
     const moved = try lw.Doc.parse(gpa, grown, .{});
-    defer moved.deinit();
+    defer moved.deinit(gpa);
     try testing.expectEqualSlices(u32, &.{ 0, 12, 20, 32 }, moved.tables.section.items(.sec_rel));
     try testing.expectEqualSlices(u8, &@as([8]u8, @splat(7)), moved.stored(@fromBackingInt(@intCast(0))));
     try testing.expectEqualSlices(u8, &.{ 5, 6 }, moved.stored(@fromBackingInt(@intCast(1))));
@@ -215,7 +215,7 @@ test "an edit moves the sections after it and rebinds their descriptors" {
     const shrunk = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &.{7} }}, .{});
     defer gpa.free(shrunk);
     const realigned = try lw.Doc.parse(gpa, shrunk, .{});
-    defer realigned.deinit();
+    defer realigned.deinit(gpa);
     try testing.expectEqualSlices(u32, &.{ 0, 8, 16, 28 }, realigned.tables.section.items(.sec_rel));
     try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 1, 7, 0, 0, 0 }, shrunk[container.header_size..][0..8]);
 
@@ -228,7 +228,7 @@ test "an edit that names no section, or one twice, is refused" {
     const file = try fixture(false);
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     var diagnostic: lw.Diagnostic = .{};
     try testing.expectError(error.NoSectionToEdit, doc.emit(gpa, &.{.{ .sec_rel = 4, .payload = &.{9} }}, .{ .diagnostic = &diagnostic }));
     try testing.expectEqual(4, diagnostic.detail);
@@ -241,7 +241,7 @@ test "edits that outgrow the offsets of a container are refused" {
     const file = try fixture(false);
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     const unread: [*]const u8 = file.ptr;
     const huge = unread[0 .. container.max_file_len / 2];
     const edits = [_]lw.Edit{ .{ .sec_rel = 0, .payload = huge }, .{ .sec_rel = 8, .payload = huge }, .{ .sec_rel = 16, .payload = huge } };
@@ -261,7 +261,7 @@ test "a section no descriptor accounts for cannot move" {
     bytes.putBe32(file, info_at + libn_descriptor + 12, 28);
     try testing.expectEqual(null, (try container.InfoLayout.parse(file, &diagnostic)).finalEntrySecRel());
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     const unchanged = try doc.emit(gpa, &.{}, .{});
     defer gpa.free(unchanged);
     try testing.expectEqualSlices(u8, file, unchanged);
@@ -281,7 +281,7 @@ test "a compressed section inflates into the arena and an edit deflates back int
     });
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     try testing.expectEqualSlices(u8, &.{ 1, 0, 0 }, doc.tables.section.items(.compressed));
     try testing.expectEqualSlices(u8, &body, doc.body(@fromBackingInt(@intCast(0))));
     try testing.expectEqualSlices(u8, &body, doc.tables.inflated);
@@ -292,7 +292,7 @@ test "a compressed section inflates into the arena and an edit deflates back int
     const emitted = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &edited, .deflate = true }}, .{});
     defer gpa.free(emitted);
     const again = try lw.Doc.parse(gpa, emitted, .{});
-    defer again.deinit();
+    defer again.deinit(gpa);
     try testing.expectEqualSlices(u8, &.{ 1, 0, 0 }, again.tables.section.items(.compressed));
     try testing.expectEqualSlices(u8, &edited, again.body(@fromBackingInt(@intCast(0))));
     try testing.expectEqualSlices(u8, &corrupt, again.body(@fromBackingInt(@intCast(1))));
@@ -397,7 +397,7 @@ test "a block diagram heap walks into objects, bounds, labels and grouped refere
     const body = try r.body();
     defer gpa.free(body);
     const doc = try parseHeap("BDHb", body);
-    defer doc.deinit();
+    defer doc.deinit(gpa);
 
     const heaps = doc.tables.heap;
     try testing.expectEqual(1, heaps.len);
@@ -408,23 +408,27 @@ test "a block diagram heap walks into objects, bounds, labels and grouped refere
     try testing.expectEqualSlices(u16, &.{ 0x00a8, heap.BdClass.primitive, heap.BdClass.text_label }, o.items(.class_code));
     try testing.expectEqualSlices(t.OptionalObjectId, &.{ .none, @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(1)) }, o.items(.parent));
     try testing.expectEqualSlices(i32, &.{ -1, 0, -1 }, o.items(.payload));
-    try testing.expectEqualSlices(i32, &.{ 10, 15, 0 }, o.items(.abs_bounds_top));
-    try testing.expectEqualSlices(i32, &.{ 20, 26, 0 }, o.items(.abs_bounds_left));
-    try testing.expectEqualSlices(i32, &.{ 110, 35, 0 }, o.items(.abs_bounds_bottom));
-    try testing.expectEqualSlices(i32, &.{ 220, 66, 0 }, o.items(.abs_bounds_right));
-    try testing.expect(o.items(.present)[0].bounds and o.items(.present)[1].abs_bounds and !o.items(.present)[2].bounds);
+    const placed = doc.tables.object_bounds;
+    try testing.expectEqualSlices(t.OptionalObjectBoundsId, &.{ @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(1)), .none }, o.items(.bounds));
+    try testing.expectEqualSlices(i32, &.{ 10, 15 }, placed.items(.abs_bounds_top));
+    try testing.expectEqualSlices(i32, &.{ 20, 26 }, placed.items(.abs_bounds_left));
+    try testing.expectEqualSlices(i32, &.{ 110, 35 }, placed.items(.abs_bounds_bottom));
+    try testing.expectEqualSlices(i32, &.{ 220, 66 }, placed.items(.abs_bounds_right));
     try testing.expectEqual(heap.first_record, o.items(.offset)[0]);
     try testing.expectEqual(body.len, o.items(.end)[0]);
     try testing.expectEqual(1, o.items(.term_count)[0]);
-    try testing.expectEqual(0x112233, o.items(.bg_rgb)[0]);
-    try testing.expect(o.items(.present)[0].bg_rgb and !o.items(.present)[0].fg_rgb);
+    const colors = doc.tables.object_color;
+    try testing.expectEqualSlices(t.OptionalObjectColorId, &.{ @fromBackingInt(@intCast(0)), .none, .none }, o.items(.color));
+    try testing.expectEqual(0x112233, colors.items(.bg_rgb)[0]);
+    try testing.expect(colors.items(.present)[0].bg_rgb and !colors.items(.present)[0].fg_rgb);
     try testing.expectEqual(7, o.items(.type_desc_idx)[1]);
     try testing.expectEqual(0x1234, doc.tables.bd_primitive.items(.prim_res_id)[0]);
-    try testing.expectEqualStrings("line\nnext\nlast", doc.text(o.items(.label_at)[2], o.items(.label_len)[2]));
-    try testing.expectEqual(0x00800020, o.items(.label_mode_word)[2]);
+    const details = doc.tables.object_detail;
+    try testing.expectEqualSlices(t.OptionalObjectDetailId, &.{ .none, .none, @fromBackingInt(@intCast(0)) }, o.items(.detail));
+    try testing.expectEqualStrings("line\nnext\nlast", doc.text(details.items(.label_at)[0], details.items(.label_len)[0]));
+    try testing.expectEqual(0x00800020, details.items(.label_mode_word)[0]);
 
-    try testing.expectEqualSlices(u32, &.{ 0, 2, 3 }, o.items(.refs_first));
-    try testing.expectEqualSlices(u32, &.{ 2, 1, 0 }, o.items(.refs_count));
+    try testing.expectEqualSlices(u32, &.{ 2, 3, 3 }, o.items(.refs_end));
     const refs = doc.tables.ref;
     try testing.expectEqualSlices(t.ObjectId, &.{ @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(1)) }, refs.items(.owner));
     try testing.expectEqualSlices(u32, &.{ 3, 2, 9 }, refs.items(.target));
@@ -462,7 +466,7 @@ test "font runs, selector ranges and string pools are captured for their owner" 
     const body = try r.body();
     defer gpa.free(body);
     const doc = try parseHeap("BDHb", body);
-    defer doc.deinit();
+    defer doc.deinit(gpa);
 
     const frames = doc.tables.bd_frames;
     try testing.expectEqual(1, frames.len);
@@ -477,7 +481,7 @@ test "font runs, selector ranges and string pools are captured for their owner" 
     const pool = doc.tables.selector_string;
     try testing.expectEqualStrings("alpha", doc.text(pool.items(.text_at)[0], pool.items(.text_len)[0]));
     try testing.expectEqualStrings("b", doc.text(pool.items(.text_at)[1], pool.items(.text_len)[1]));
-    try testing.expectEqual(1, doc.tables.object.items(.text_runs_count)[0]);
+    try testing.expectEqual(1, doc.tables.object_detail.items(.text_runs_count)[0]);
     try testing.expectEqualSlices(u32, &.{4}, doc.tables.text_run.items(.start));
     try testing.expectEqualSlices(u32, &.{2}, doc.tables.text_run.items(.font_id));
 }
@@ -504,15 +508,17 @@ test "a front panel heap reads items, help text, numeric ranges and plots" {
     const body = try r.body();
     defer gpa.free(body);
     const doc = try parseHeap("FPHb", body);
-    defer doc.deinit();
+    defer doc.deinit(gpa);
 
     const o = doc.tables.object;
     try testing.expectEqual(t.HeapKind.front_panel, doc.tables.heap.items(.kind)[0]);
-    try testing.expectEqual(2, o.items(.items_count)[0]);
+    const details = doc.tables.object_detail;
+    try testing.expectEqualSlices(t.OptionalObjectDetailId, &.{ @fromBackingInt(@intCast(0)), .none, @fromBackingInt(@intCast(1)) }, o.items(.detail));
+    try testing.expectEqual(2, details.items(.items_count)[0]);
     const items = doc.tables.item;
     try testing.expectEqualStrings("One", doc.text(items.items(.text_at)[0], items.items(.text_len)[0]));
     try testing.expectEqualStrings("Two", doc.text(items.items(.text_at)[1], items.items(.text_len)[1]));
-    try testing.expectEqualStrings("help me", doc.text(o.items(.help_text_at)[0], o.items(.help_text_len)[0]));
+    try testing.expectEqualStrings("help me", doc.text(details.items(.help_text_at)[0], details.items(.help_text_len)[0]));
     try testing.expectEqual(t.TypeEvidence{ .enum_ring = true, .numeric = true, .integer_format = true }, o.items(.type_evidence)[0]);
     const range = doc.tables.fp_numeric_range;
     try testing.expect(range.items(.present)[0].min and !range.items(.present)[0].max);
@@ -523,10 +529,10 @@ test "a front panel heap reads items, help text, numeric ranges and plots" {
     const names = doc.tables.plot_name;
     try testing.expectEqualStrings("Plot 1", doc.text(names.items(.text_at)[1], names.items(.text_len)[1]));
     try testing.expectEqualSlices(u32, &.{0xff0000}, doc.tables.plot_color.items(.rgb));
-    try testing.expectEqual(5, o.items(.con_num)[2]);
-    try testing.expectEqualStrings("ABCD", doc.text(o.items(.label_at)[2], o.items(.label_len)[2]));
-    try testing.expect(o.items(.present)[2].label and !o.items(.present)[2].label_record);
-    try testing.expectEqualStrings("%", doc.text(o.items(.display_format_at)[2], o.items(.display_format_len)[2]));
+    try testing.expectEqual(5, details.items(.con_num)[1]);
+    try testing.expectEqualStrings("ABCD", doc.text(details.items(.label_at)[1], details.items(.label_len)[1]));
+    try testing.expect(details.items(.present)[1].label and !details.items(.present)[1].label_record);
+    try testing.expectEqualStrings("%", doc.text(details.items(.display_format_at)[1], details.items(.display_format_len)[1]));
 }
 
 test "a diagram heap reads wide ids, an array index, a signal, terminals, a frame colour and a foreign call" {
@@ -556,28 +562,30 @@ test "a diagram heap reads wide ids, an array index, a signal, terminals, a fram
     const body = try r.body();
     defer gpa.free(body);
     const doc = try parseHeap("BDHb", body);
-    defer doc.deinit();
+    defer doc.deinit(gpa);
 
     const o = doc.tables.object;
     try testing.expectEqualSlices(u32, &.{ 100000, 2, 3, 4 }, o.items(.oid));
     try testing.expectEqualSlices(u32, &.{100001}, doc.tables.ref.items(.target));
-    try testing.expect(o.items(.present)[0].array_index);
-    try testing.expectEqual(7, o.items(.array_index)[0]);
+    const details = doc.tables.object_detail;
+    try testing.expectEqualSlices(t.OptionalObjectDetailId, &.{ @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(1)), @fromBackingInt(@intCast(2)), .none }, o.items(.detail));
+    try testing.expect(details.items(.present)[0].array_index);
+    try testing.expectEqual(7, details.items(.array_index)[0]);
 
     const signal = doc.tables.bd_signal;
     try testing.expectEqual(0x1234, signal.items(.last_signal_kind)[0]);
     try testing.expectEqualSlices(u8, &.{ 0xaa, 0xbb, 0xcc }, body[signal.items(.wire_table_at)[0]..][0..signal.items(.wire_table_len)[0]]);
-    try testing.expect(o.items(.present)[1].term_bounds and o.items(.present)[1].term_bmp);
+    try testing.expect(o.items(.present)[1].term_bounds and details.items(.present)[1].term_bmp);
     try testing.expectEqual(-2, o.items(.term_bounds_top)[1]);
     try testing.expectEqual(3, o.items(.term_bounds_left)[1]);
     try testing.expectEqual(14, o.items(.term_bounds_bottom)[1]);
     try testing.expectEqual(19, o.items(.term_bounds_right)[1]);
-    try testing.expectEqual(0x0102, o.items(.term_bmp)[1]);
+    try testing.expectEqual(0x0102, details.items(.term_bmp)[1]);
 
-    try testing.expectEqual(0xa1b2c3, o.items(.chrome_rgb)[2]);
-    try testing.expectEqualStrings("wide", doc.text(o.items(.label_at)[2], o.items(.label_len)[2]));
-    try testing.expectEqual(heap.escaped_header_len + 4, o.items(.label_length)[2]);
-    try testing.expectEqualStrings("wide", body[o.items(.label_offset)[2] + heap.escaped_header_len ..][0..4]);
+    try testing.expectEqual(0xa1b2c3, doc.tables.object_color.items(.chrome_rgb)[0]);
+    try testing.expectEqualStrings("wide", doc.text(details.items(.label_at)[2], details.items(.label_len)[2]));
+    try testing.expectEqual(heap.escaped_header_len + 4, details.items(.label_length)[2]);
+    try testing.expectEqualStrings("wide", body[details.items(.label_offset)[2] + heap.escaped_header_len ..][0..4]);
 
     const call = doc.tables.bd_foreign_call;
     try testing.expectEqualStrings("lib/a.dll", doc.text(call.items(.library_path_at)[0], call.items(.library_path_len)[0]));
@@ -597,7 +605,7 @@ test "a constant keeps the flat bytes and the text of its value" {
     const body = try r.body();
     defer gpa.free(body);
     const doc = try parseHeap("BDHb", body);
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     const constant = doc.tables.bd_constant;
     try testing.expectEqualSlices(u8, &.{ 0, 1 }, constant.items(.scalar));
     try testing.expectEqualStrings("hello", doc.text(constant.items(.text_at)[0], constant.items(.text_len)[0]));
@@ -643,10 +651,10 @@ fn checkedParse(file: []const u8) !void {
         error.OutOfMemory => return err,
         else => return,
     };
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     const tables = doc.tables;
     for (0..tables.section.len) |row| _ = doc.body(@fromBackingInt(@intCast(row)));
-    for (tables.object.items(.label_at), tables.object.items(.label_len)) |at, len| _ = doc.text(at, len);
+    for (tables.object_detail.items(.label_at), tables.object_detail.items(.label_len)) |at, len| _ = doc.text(at, len);
     const emitted = doc.emit(gpa, &.{}, .{}) catch |err| switch (err) {
         error.OutOfMemory => return err,
         else => return,
@@ -687,7 +695,7 @@ test "a file cut at every length, or with any byte damaged, parses or is refused
     defer gpa.free(file);
     {
         const doc = try lw.Doc.parse(gpa, file, .{});
-        defer doc.deinit();
+        defer doc.deinit(gpa);
         try testing.expectEqual(3, doc.tables.heap.len);
         try testing.expectEqual(6, doc.tables.object.len);
     }
@@ -720,7 +728,7 @@ test "random bytes behind the magic, and random heap bodies, parse or are refuse
         }
         for ([_]*const [4]u8{ "BDHb", "FPHb" }) |kind| {
             const doc = try parseHeap(kind, body);
-            doc.deinit();
+            doc.deinit(gpa);
         }
     }
 }
@@ -762,7 +770,7 @@ test "sections that share one envelope inflate no more of it than the file holds
     const file = try aliasedSections("BDEx", envelope.written(), copies);
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     const stored_len = doc.tables.section.items(.stored_len)[0..copies];
     try testing.expectEqualSlices(u32, &@as([copies]u32, @splat(@intCast(envelope.written().len))), stored_len);
     const inflated = file.len / envelope.written().len;
@@ -787,7 +795,7 @@ test "heap sections that share one body are walked no further than the file hold
     const file = try aliasedSections("BDHb", body, copies);
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     try testing.expectEqual(copies + 1, doc.tables.section.len);
     const walked = file.len / body.len;
     try testing.expect(walked >= 1 and walked < copies);
@@ -800,19 +808,20 @@ test "a loose section must lie inside the bytes it names" {
     const section = [_]lw.LooseSection{.{ .tag = tagWord("vers"), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = 3, .body_at = 0, .body_len = 3, .compressed = 0 }};
     try testing.expectError(error.BadSectionSpan, lw.Doc.ofSections(gpa, &.{ 1, 2 }, &.{}, &section, .{ .diagnostic = &diagnostic }));
     const doc = try lw.Doc.ofSections(gpa, &.{ 1, 2, 3 }, &.{}, &section, .{});
-    defer doc.deinit();
+    defer doc.deinit(gpa);
     try testing.expectEqual(0, doc.tables.container.len);
     try testing.expectEqualSlices(u8, &.{ 1, 2, 3 }, doc.stored(@fromBackingInt(@intCast(0))));
     try testing.expectError(error.NoContainer, doc.emit(gpa, &.{}, .{}));
 }
 
-test "the layout names every column inside its buffer" {
+test "the header places every column inside the block, aligned to its scalar" {
     const file = try heapFixture();
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit();
-    const layout = doc.layout();
-    for (layout.column_offset, layout.column_len, t.column_scalars, t.column_buffers) |offset, len, scalar, buffer| {
+    defer doc.deinit(gpa);
+    const header: *const t.Header = @ptrCast(doc.block.ptr);
+    try testing.expectEqual(doc.block.len, header.size);
+    for (header.column_offset, header.column_len, t.column_scalars) |offset, len, scalar| {
         const size: u64 = switch (scalar) {
             .u8 => 1,
             .u16, .i16 => 2,
@@ -820,13 +829,16 @@ test "the layout names every column inside its buffer" {
             .f64 => 8,
         };
         try testing.expect(offset % size == 0);
-        try testing.expect(offset + len * size <= layout.buffer_size[@backingInt(buffer)]);
+        try testing.expect(offset >= @sizeOf(t.Header) and offset + len * size <= header.size);
     }
     const oid = @backingInt(t.ColumnId.object_oid);
-    try testing.expectEqual(doc.tables.object.len, layout.column_len[oid]);
-    const address: usize = @intCast(layout.buffer_address[@backingInt(t.BufferId.object)] + layout.column_offset[oid]);
-    try testing.expectEqual(@intFromPtr(doc.tables.object.items(.oid).ptr), address);
-    try testing.expectEqual(doc.tables.inflated.len, layout.column_len[@backingInt(t.ColumnId.arena_inflated)]);
+    try testing.expectEqual(doc.tables.object.len, header.column_len[oid]);
+    try testing.expectEqual(@intFromPtr(doc.tables.object.items(.oid).ptr), @intFromPtr(doc.block.ptr) + header.column_offset[oid]);
+    try testing.expectEqualSlices(u8, file, doc.tables.file);
+    try testing.expect(doc.tables.file.ptr != file.ptr);
+    const again: lw.Doc = .ofBlock(doc.block);
+    try testing.expectEqualSlices(u32, doc.tables.object.items(.oid), again.tables.object.items(.oid));
+    try testing.expectEqualSlices(u8, doc.tables.inflated, again.tables.inflated);
 }
 
 fn fillCompressible(random: std.Random, data: []u8) void {

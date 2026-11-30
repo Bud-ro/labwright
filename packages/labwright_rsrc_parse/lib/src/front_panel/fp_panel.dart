@@ -28,7 +28,7 @@ class FpPanel extends HeapObjectTree<FpObject> {
 
   /// The panel's top-level controls and indicators: the data objects with a type index.
   List<FpObject> get controls => [
-    for (final object in whereRow((o, row) => o.present[row] & ObjectField.typeDescIdx.bit != 0))
+    for (final object in whereRow((t, row) => t.object.present[row] & ObjectField.typeDescIdx.bit != 0))
       if (object.dataObject != null) object,
   ];
 }

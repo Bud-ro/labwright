@@ -71,7 +71,7 @@ void resolveDataSpaceTypes(List<BdDiagram> diagrams, List<FpPanel> panels, ViDat
 
   if (types.resolvable) {
     for (final heap in <HeapObjectTree>[...panels, ...diagrams]) {
-      for (final object in heap.whereRow((o, row) => o.present[row] & ObjectField.typeDescIdx.bit != 0)) {
+      for (final object in heap.whereRow((t, row) => t.object.present[row] & ObjectField.typeDescIdx.bit != 0)) {
         _resolveOwn(object, types);
       }
     }

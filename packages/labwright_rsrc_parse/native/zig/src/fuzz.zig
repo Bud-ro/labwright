@@ -13,7 +13,7 @@ const random_prefix = 64;
 const cut_file_every = 7;
 const cut_heap_every = 5;
 const cut_stream_every = 5;
-const stale_edit_odds = 8;
+const stray_edit_odds = 8;
 
 const Change = enum { flip_bit, interesting_byte, random_byte, fill, copy, random_word };
 const heap_tags = [_]u32{ std.mem.readInt(u32, "BDHb", .big), std.mem.readInt(u32, "FPHb", .big) };
@@ -22,7 +22,7 @@ var current_file: usize = 0;
 var current_round: usize = 0;
 var current_stage: Stage = .file;
 
-const Stage = enum { file, heap, stream, emit, stale_emit };
+const Stage = enum { file, heap, stream, emit };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -72,9 +72,10 @@ fn mutateInfo(random: std.Random, data: []u8) void {
 }
 
 fn checkDoc(doc: *const lw.Doc) void {
-    const layout = doc.layout();
+    const header: *const lw.tables.Header = @ptrCast(doc.block.ptr);
+    if (header.size != doc.block.len) @panic("the header misstates the block");
     var sum: u64 = 0;
-    for (layout.column_offset, layout.column_len, lw.tables.column_scalars, lw.tables.column_buffers) |offset, len, scalar, buffer| {
+    for (header.column_offset, header.column_len, lw.tables.column_scalars) |offset, len, scalar| {
         const size: u64 = switch (scalar) {
             .u8 => 1,
             .u16, .i16 => 2,
@@ -82,31 +83,41 @@ fn checkDoc(doc: *const lw.Doc) void {
             .f64 => 8,
         };
         const bytes = len * size;
-        if (offset + bytes > layout.buffer_size[@backingInt(buffer)]) @panic("a column leaves its buffer");
-        if (bytes == 0) continue;
-        const address: usize = @intCast(layout.buffer_address[@backingInt(buffer)] + offset);
-        const column: [*]const u8 = @ptrFromInt(address);
-        for (column[0..@intCast(bytes)]) |byte| sum +%= byte;
+        if (offset % size != 0) @panic("a column is misaligned");
+        if (offset + bytes > doc.block.len) @panic("a column leaves the block");
+        for (doc.block[@intCast(offset)..][0..@intCast(bytes)]) |byte| sum +%= byte;
     }
     std.mem.doNotOptimizeAway(sum);
     const tables = &doc.tables;
     const sections = tables.section;
     for (sections.items(.stored_at), sections.items(.stored_len), sections.items(.body_at), sections.items(.body_len), sections.items(.compressed)) |stored_at, stored_len, body_at, body_len, compressed| {
-        if (doc.file.len != 0 and @as(u64, stored_at) + stored_len > doc.file.len) @panic("a stored span leaves the file");
-        const arena_len = if (compressed != 0) tables.inflated.len else doc.file.len;
+        if (@as(u64, stored_at) + stored_len > tables.file.len) @panic("a stored span leaves the file");
+        const arena_len = if (compressed != 0) tables.inflated.len else tables.file.len;
         if (@as(u64, body_at) + body_len > arena_len) @panic("a body span leaves its arena");
     }
+    if (tables.inflated.len > lw.tables.max_inflated_bytes) @panic("the inflated arena passes its bound");
     const objects = tables.object;
     const strings: u64 = tables.strings.len;
-    for (objects.items(.label_at), objects.items(.label_len), objects.items(.help_text_at), objects.items(.help_text_len), objects.items(.display_format_at), objects.items(.display_format_len)) |label_at, label_len, help_at, help_len, format_at, format_len| {
+    const details = tables.object_detail;
+    for (details.items(.label_at), details.items(.label_len), details.items(.help_text_at), details.items(.help_text_len), details.items(.display_format_at), details.items(.display_format_len)) |label_at, label_len, help_at, help_len, format_at, format_len| {
         if (@as(u64, label_at) + label_len > strings or @as(u64, help_at) + help_len > strings or @as(u64, format_at) + format_len > strings) @panic("a text span leaves the strings");
     }
-    for (objects.items(.refs_first), objects.items(.refs_count), objects.items(.text_runs_first), objects.items(.text_runs_count), objects.items(.items_first), objects.items(.items_count), objects.items(.parent), 0..) |refs_first, refs_count, runs_first, runs_count, items_first, items_count, parent, row| {
-        if (@as(u64, refs_first) + refs_count > tables.ref.len) @panic("a ref range leaves the table");
+    for (details.items(.text_runs_first), details.items(.text_runs_count), details.items(.items_first), details.items(.items_count)) |runs_first, runs_count, items_first, items_count| {
         if (@as(u64, runs_first) + runs_count > tables.text_run.len) @panic("a text run range leaves the table");
         if (@as(u64, items_first) + items_count > tables.item.len) @panic("an item range leaves the table");
-        if (@backingInt(parent) >= @as(i64, @intCast(row))) @panic("a parent does not precede its child");
     }
+    var refs: u32 = 0;
+    for (objects.items(.refs_end), objects.items(.parent), objects.items(.bounds), objects.items(.color), objects.items(.detail), 0..) |refs_end, parent, bounds, color, detail, row| {
+        if (refs_end < refs or refs_end > tables.ref.len) @panic("a ref range leaves the table");
+        refs = refs_end;
+        if (@backingInt(parent) >= @as(i64, @intCast(row))) @panic("a parent does not precede its child");
+        if (@backingInt(bounds) >= @as(i64, @intCast(tables.object_bounds.len))) @panic("a bounds row leaves the table");
+        if (@backingInt(color) >= @as(i64, @intCast(tables.object_color.len))) @panic("a colour row leaves the table");
+        if (@backingInt(detail) >= @as(i64, @intCast(details.len))) @panic("a detail row leaves the table");
+    }
+    if (refs != tables.ref.len) @panic("the objects do not account for every ref");
+    if (tables.strings.len > @as(u64, tables.file.len) + tables.inflated.len) @panic("the strings outgrow the heaps");
+    if (objects.len > (@as(u64, tables.file.len) + tables.inflated.len) / lw.tables.min_object_bytes) @panic("the objects outgrow the heaps");
     for (tables.heap.items(.objects_first), tables.heap.items(.objects_count)) |first, count| {
         if (@as(u64, first) + count > objects.len) @panic("a heap's objects leave the table");
     }
@@ -129,19 +140,19 @@ fn checkDoc(doc: *const lw.Doc) void {
     }
 }
 
-fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, file: []const u8, payload: []u8) !void {
+fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, payload: []u8) !void {
     var edits: [max_edits]lw.Edit = undefined;
     const own: usize = if (doc.tables.container.len == 0) 0 else doc.tables.container.items(.own_sections)[0];
     const count = random.uintLessThan(usize, max_edits + 1);
     for (edits[0..count]) |*edit| {
-        const sec_rel = if (own != 0 and random.uintLessThan(u8, stale_edit_odds) != 0)
+        const sec_rel = if (own != 0 and random.uintLessThan(u8, stray_edit_odds) != 0)
             doc.tables.section.items(.sec_rel)[random.uintLessThan(usize, own)]
         else
             random.int(u32);
         random.bytes(payload[0..random_prefix]);
         edit.* = .{ .sec_rel = sec_rel, .payload = payload[0..random.uintLessThan(usize, payload.len)], .deflate = random.boolean() };
     }
-    const emitted = lw.emitAfter(gpa, 0, &doc.tables, file, edits[0..count], .{ .realign = random.boolean() }) catch |err| switch (err) {
+    const emitted = doc.emit(gpa, edits[0..count], .{ .realign = random.boolean() }) catch |err| switch (err) {
         error.OutOfMemory => return err,
         else => return,
     };
@@ -150,7 +161,7 @@ fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, file
         error.OutOfMemory => return err,
         else => return,
     };
-    defer again.deinit();
+    defer again.deinit(gpa);
     checkDoc(&again);
 }
 
@@ -202,7 +213,7 @@ pub fn main(init: std.process.Init) !void {
             error.OutOfMemory => return err,
             else => continue,
         };
-        defer whole.deinit();
+        defer whole.deinit(gpa);
         checkDoc(&whole);
         for (0..rounds) |round| {
             current_round = round;
@@ -212,13 +223,11 @@ pub fn main(init: std.process.Init) !void {
             if (round % 2 == 0) mutateInfo(random, scratch.items) else mutate(random, scratch.items);
             if (round % cut_file_every == cut_file_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
             if (lw.Doc.parse(gpa, scratch.items, .{})) |doc| {
-                defer doc.deinit();
+                defer doc.deinit(gpa);
                 checkDoc(&doc);
                 parsed += 1;
                 current_stage = .emit;
-                try fuzzEmit(gpa, random, &doc, scratch.items, payload);
-                current_stage = .stale_emit;
-                try fuzzEmit(gpa, random, &whole, scratch.items, payload);
+                try fuzzEmit(gpa, random, &doc, payload);
             } else |err| switch (err) {
                 error.OutOfMemory => return err,
                 else => refused += 1,
@@ -236,7 +245,7 @@ pub fn main(init: std.process.Init) !void {
                     if (round % cut_heap_every == cut_heap_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
                     const loose = [_]lw.LooseSection{.{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(scratch.items.len), .body_at = 0, .body_len = @intCast(scratch.items.len), .compressed = 0 }};
                     const doc = try lw.Doc.ofSections(gpa, scratch.items, &.{}, &loose, .{});
-                    defer doc.deinit();
+                    defer doc.deinit(gpa);
                     checkDoc(&doc);
                     walked += 1;
                 }

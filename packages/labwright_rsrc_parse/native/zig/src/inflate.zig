@@ -6,7 +6,7 @@ const builder = @import("builder.zig");
 const raw_inflate = @import("raw_inflate.zig");
 const t = @import("tables.zig");
 
-pub const max_inflated = 64 * 1024 * 1024;
+pub const max_inflated = t.max_inflated_bytes;
 pub const max_expansion = 1032;
 pub const checksum_len = 4;
 pub const min_stream_len = envelope.header_len + checksum_len;
@@ -69,7 +69,7 @@ pub fn inflateSections(b: *builder.Builder, file: []const u8) Allocator.Error!vo
         to_len.* = len;
         flag.* = 0;
         const declared = declaredLen(payload) orelse continue;
-        if (len > envelope_budget or declared > std.math.maxInt(u32) - arena.items.len) continue;
+        if (len > envelope_budget or declared > max_inflated - arena.items.len) continue;
         envelope_budget -= len;
         try arena.ensureUnusedCapacity(gpa, declared);
         const inflated = inflateInto(payload, arena.unusedCapacitySlice()[0..declared]) orelse continue;

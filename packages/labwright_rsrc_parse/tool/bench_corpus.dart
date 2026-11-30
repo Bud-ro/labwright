@@ -20,6 +20,7 @@ void main(List<String> args) {
         for (final heap in model.heaps) {
           objects += heap.objects.length;
         }
+        model.dispose();
       } catch (_) {
         failures++;
       }

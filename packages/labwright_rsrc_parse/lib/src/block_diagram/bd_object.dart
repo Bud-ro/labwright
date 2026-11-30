@@ -97,16 +97,16 @@ class ViSelectorRange {
 /// What an object's class adds to the shared fields: a view of the row of the table the
 /// class selects, with what the passes after the walk add.
 sealed class BdPayload {
-  static int allocate(DocTables tables, BdObjectClass objectClass) => switch (objectClass) {
-    BdObjectClass.constant => tables.bdConstant.add(),
+  static bool hasRow(BdObjectClass objectClass) => switch (objectClass) {
+    BdObjectClass.constant ||
     BdObjectClass.caseStructure ||
     BdObjectClass.disableStructure ||
     BdObjectClass.eventStructure ||
-    BdObjectClass.stackedSequence => tables.bdFrames.add(),
-    BdObjectClass.signal => tables.bdSignal.add(),
-    BdObjectClass.primitive => tables.bdPrimitive.add(),
-    BdObjectClass.callLibrary => tables.bdForeignCall.add(),
-    _ => -1,
+    BdObjectClass.stackedSequence ||
+    BdObjectClass.signal ||
+    BdObjectClass.primitive ||
+    BdObjectClass.callLibrary => true,
+    _ => false,
   };
   static BdPayload? of(BdObject object) {
     final tables = object.tables, row = tables.object.payload[object.row];
@@ -285,7 +285,7 @@ class BdObject extends HeapObject {
   BdObject({required super.oid, required super.kind, required super.offset})
     : objectClass = BdObjectClass.fromCode(kind),
       category = BdObjectClass.fromCode(kind).category {
-    tables.object.payload[row] = BdPayload.allocate(tables, objectClass);
+    if (BdPayload.hasRow(objectClass)) tables.object.payload[row] = 0;
   }
   final BdObjectClass objectClass;
 
@@ -310,7 +310,12 @@ class BdObject extends HeapObject {
   bool get hasTermBounds => tables.object.present[row] & ObjectField.termBounds.bit != 0;
 
   /// The `termBMPs` attribute: which glyph the terminal draws.
-  int? get termBmp => tables.object.present[row] & ObjectField.termBmp.bit != 0 ? tables.object.termBmp[row] : null;
+  int? get termBmp {
+    final detail = tables.object.detail[row];
+    return detail >= 0 && tables.objectDetail.present[detail] & ObjectDetailField.termBmp.bit != 0
+        ? tables.objectDetail.termBmp[detail]
+        : null;
+  }
 
   /// The `structColor` attribute as `0xRRGGBB`; null when absent or transparent.
   int? get structRgb => chromeRgb;

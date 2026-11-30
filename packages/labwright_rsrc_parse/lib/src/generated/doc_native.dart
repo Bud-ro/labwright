@@ -19,7 +19,7 @@ enum NativeStatus {
   implausibleBlockCount('implausible block count {detail}'),
   badSectionSpan('loose section {detail} lies outside the bytes it names'),
   noContainer('the document was built without a file to write into'),
-  fileMismatch('the bytes are not the file the document was parsed from'),
+  editPayloadOutOfRange('edit {detail} takes more payload bytes than were given'),
   regionOrder('unexpected region order of the data and info areas'),
   infoTooSmall('info area too small for a subheader'),
   implausibleBlockListRel('implausible blockListRel {detail}'),
@@ -49,12 +49,11 @@ abstract final class EditFlag {
 
 const int looseSectionWords = 8;
 const int editWords = 3;
-const int _bufferCount = 3;
-const int _columnCount = 124;
-const int _bufferSizeAt = _bufferCount;
-const int _columnOffsetAt = 2 * _bufferCount;
-const int _columnLenAt = 2 * _bufferCount + _columnCount;
-const int _layoutWords = 2 * _bufferCount + 2 * _columnCount;
+const int blockSizeBytes = Uint64List.bytesPerElement;
+const int _columnCount = 129;
+const int _columnOffsetAt = 1;
+const int _columnLenAt = _columnOffsetAt + _columnCount;
+const int _headerWords = _columnLenAt + _columnCount;
 
 @Native<Int32 Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint64>, Pointer<Uint64>)>(
   symbol: 'lw_parse',
@@ -87,14 +86,9 @@ external int lwParseSections(
   Pointer<Uint64> detail,
 );
 
-@Native<Void Function(Pointer<Void>, Pointer<Uint64>)>(symbol: 'lw_columns', isLeaf: true)
-external void lwColumns(Pointer<Void> doc, Pointer<Uint64> out);
-
 @Native<
   Int32 Function(
-    Pointer<Void>,
     Pointer<Uint8>,
-    Size,
     Pointer<Uint32>,
     Size,
     Pointer<Uint8>,
@@ -102,260 +96,218 @@ external void lwColumns(Pointer<Void> doc, Pointer<Uint64> out);
     Uint32,
     Pointer<Uint64>,
     Pointer<Uint64>,
-    Pointer<Uint64>,
   )
 >(symbol: 'lw_emit', isLeaf: true)
 external int lwEmit(
-  Pointer<Void> doc,
-  Pointer<Uint8> file,
-  int fileLen,
+  Pointer<Uint8> doc,
   Pointer<Uint32> edits,
   int n,
   Pointer<Uint8> payloads,
   int payloadsLen,
   int flags,
   Pointer<Uint64> out,
-  Pointer<Uint64> outLen,
   Pointer<Uint64> detail,
 );
 
-@Native<Void Function(Pointer<Void>)>(symbol: 'lw_bytes_free', isLeaf: true)
-external void lwBytesFree(Pointer<Void> bytes);
+@Native<Void Function(Pointer<Void>)>(symbol: 'lw_free', isLeaf: true)
+external void lwFree(Pointer<Void> block);
 
-@Native<Void Function(Pointer<Void>)>(symbol: 'lw_retain', isLeaf: true)
-external void lwRetain(Pointer<Void> doc);
+Uint8List _u8(ByteBuffer block, Uint64List header, int column) =>
+    block.asUint8List(header[_columnOffsetAt + column], header[_columnLenAt + column]);
 
-@Native<Void Function(Pointer<Void>)>(symbol: 'lw_release', isLeaf: true)
-external void lwRelease(Pointer<Void> doc);
+Uint16List _u16(ByteBuffer block, Uint64List header, int column) =>
+    block.asUint16List(header[_columnOffsetAt + column], header[_columnLenAt + column]);
 
-final class NativeDoc implements Finalizable {
-  NativeDoc(this.pointer, this.buffers);
-  final Pointer<Void> pointer;
-  final List<ByteBuffer?> buffers;
-}
+Int16List _i16(ByteBuffer block, Uint64List header, int column) =>
+    block.asInt16List(header[_columnOffsetAt + column], header[_columnLenAt + column]);
 
-final Pointer<NativeFinalizerFunction> _release = Native.addressOf<NativeFunction<Void Function(Pointer<Void>)>>(
-  lwRelease,
-).cast();
-final NativeFinalizer _docFinalizer = NativeFinalizer(_release);
-final Uint64List _layout = Uint64List(_layoutWords);
+Uint32List _u32(ByteBuffer block, Uint64List header, int column) =>
+    block.asUint32List(header[_columnOffsetAt + column], header[_columnLenAt + column]);
 
-Uint8List _u8(ByteBuffer? buffer, Uint64List layout, int column) {
-  final length = layout[_columnLenAt + column];
-  return length == 0 ? Uint8List(0) : buffer!.asUint8List(layout[_columnOffsetAt + column], length);
-}
+Int32List _i32(ByteBuffer block, Uint64List header, int column) =>
+    block.asInt32List(header[_columnOffsetAt + column], header[_columnLenAt + column]);
 
-Uint16List _u16(ByteBuffer? buffer, Uint64List layout, int column) {
-  final length = layout[_columnLenAt + column];
-  return length == 0 ? Uint16List(0) : buffer!.asUint16List(layout[_columnOffsetAt + column], length);
-}
+Float64List _f64(ByteBuffer block, Uint64List header, int column) =>
+    block.asFloat64List(header[_columnOffsetAt + column], header[_columnLenAt + column]);
 
-Int16List _i16(ByteBuffer? buffer, Uint64List layout, int column) {
-  final length = layout[_columnLenAt + column];
-  return length == 0 ? Int16List(0) : buffer!.asInt16List(layout[_columnOffsetAt + column], length);
-}
-
-Uint32List _u32(ByteBuffer? buffer, Uint64List layout, int column) {
-  final length = layout[_columnLenAt + column];
-  return length == 0 ? Uint32List(0) : buffer!.asUint32List(layout[_columnOffsetAt + column], length);
-}
-
-Int32List _i32(ByteBuffer? buffer, Uint64List layout, int column) {
-  final length = layout[_columnLenAt + column];
-  return length == 0 ? Int32List(0) : buffer!.asInt32List(layout[_columnOffsetAt + column], length);
-}
-
-Float64List _f64(ByteBuffer? buffer, Uint64List layout, int column) {
-  final length = layout[_columnLenAt + column];
-  return length == 0 ? Float64List(0) : buffer!.asFloat64List(layout[_columnOffsetAt + column], length);
-}
-
-DocTables bindTables(Uint8List file, Pointer<Void> doc) {
-  final layout = _layout;
-  lwColumns(doc, layout.address);
-  final buffers = List<ByteBuffer?>.filled(_bufferCount, null);
-  var owned = false;
-  for (var buffer = 0; buffer < _bufferCount; buffer++) {
-    final size = layout[_bufferSizeAt + buffer];
-    if (size == 0) continue;
-    if (owned) lwRetain(doc);
-    owned = true;
-    buffers[buffer] = Pointer<Uint8>.fromAddress(
-      layout[buffer],
-    ).asTypedList(size, finalizer: _release, token: doc).buffer;
-  }
-  final native = NativeDoc(doc, buffers);
-  if (!owned) _docFinalizer.attach(native, doc);
-  final object = buffers[0];
-  final tables = buffers[1];
-  final inflated = buffers[2];
-  return DocTables.of(
-    file,
-    owner: native,
-    inflated: _u8(inflated, layout, 122),
-    strings: _u8(tables, layout, 123),
+DocTables bindTables(Uint8List document) {
+  final block = document.buffer;
+  final header = block.asUint64List(0, _headerWords);
+  return DocTables(
+    file: _u8(block, header, 126),
+    inflated: _u8(block, header, 127),
+    strings: _u8(block, header, 128),
     container: ContainerTable.of(
-      layout[_columnLenAt + 0],
-      _u16(tables, layout, 0),
-      _u32(tables, layout, 1),
-      _u32(tables, layout, 2),
-      _u32(tables, layout, 3),
-      _u32(tables, layout, 4),
-      _u32(tables, layout, 5),
-      _u32(tables, layout, 6),
-      _u32(tables, layout, 7),
-      _u32(tables, layout, 8),
-      _u32(tables, layout, 9),
+      header[_columnLenAt + 0],
+      _u16(block, header, 0),
+      _u32(block, header, 1),
+      _u32(block, header, 2),
+      _u32(block, header, 3),
+      _u32(block, header, 4),
+      _u32(block, header, 5),
+      _u32(block, header, 6),
+      _u32(block, header, 7),
+      _u32(block, header, 8),
+      _u32(block, header, 9),
     ),
     block: BlockTable.of(
-      layout[_columnLenAt + 10],
-      _u32(tables, layout, 10),
-      _u32(tables, layout, 11),
-      _u32(tables, layout, 12),
+      header[_columnLenAt + 10],
+      _u32(block, header, 10),
+      _u32(block, header, 11),
+      _u32(block, header, 12),
     ),
     section: SectionTable.of(
-      layout[_columnLenAt + 13],
-      _u32(tables, layout, 13),
-      _u32(tables, layout, 14),
-      _u8(tables, layout, 15),
-      _u32(tables, layout, 16),
-      _u32(tables, layout, 17),
-      _u32(tables, layout, 18),
-      _u32(tables, layout, 19),
-      _u32(tables, layout, 20),
-      _u8(tables, layout, 21),
+      header[_columnLenAt + 13],
+      _u32(block, header, 13),
+      _u32(block, header, 14),
+      _u8(block, header, 15),
+      _u32(block, header, 16),
+      _u32(block, header, 17),
+      _u32(block, header, 18),
+      _u32(block, header, 19),
+      _u32(block, header, 20),
+      _u8(block, header, 21),
     ),
     heap: HeapTable.of(
-      layout[_columnLenAt + 22],
-      _u32(tables, layout, 22),
-      _u8(tables, layout, 23),
-      _u32(tables, layout, 24),
-      _u32(tables, layout, 25),
+      header[_columnLenAt + 22],
+      _u32(block, header, 22),
+      _u8(block, header, 23),
+      _u32(block, header, 24),
+      _u32(block, header, 25),
     ),
     object: ObjectTable.of(
-      layout[_columnLenAt + 26],
-      _u32(object, layout, 26),
-      _u32(object, layout, 27),
-      _u16(object, layout, 28),
-      _i32(object, layout, 29),
-      _u32(object, layout, 30),
-      _u32(object, layout, 31),
-      _u8(object, layout, 32),
-      _u32(object, layout, 33),
-      _i16(object, layout, 34),
-      _i16(object, layout, 35),
-      _i16(object, layout, 36),
-      _i16(object, layout, 37),
-      _i32(object, layout, 38),
-      _i32(object, layout, 39),
-      _i32(object, layout, 40),
-      _i32(object, layout, 41),
-      _u32(object, layout, 42),
-      _u32(object, layout, 43),
-      _u32(object, layout, 44),
-      _u32(object, layout, 45),
-      _u32(object, layout, 46),
-      _u32(object, layout, 47),
-      _u32(object, layout, 48),
-      _u32(object, layout, 49),
-      _u32(object, layout, 50),
-      _u32(object, layout, 51),
-      _u32(object, layout, 52),
-      _u32(object, layout, 53),
-      _u32(object, layout, 54),
-      _u32(object, layout, 55),
-      _u32(object, layout, 56),
-      _u32(object, layout, 57),
-      _u32(object, layout, 58),
-      _u32(object, layout, 59),
-      _u32(object, layout, 60),
-      _u32(object, layout, 61),
-      _u32(object, layout, 62),
-      _u32(object, layout, 63),
-      _i16(object, layout, 64),
-      _i16(object, layout, 65),
-      _i16(object, layout, 66),
-      _i16(object, layout, 67),
-      _u32(object, layout, 68),
-      _u32(object, layout, 69),
-      _u32(object, layout, 70),
-      _i32(object, layout, 71),
+      header[_columnLenAt + 26],
+      _u8(block, header, 26),
+      _u32(block, header, 27),
+      _u16(block, header, 28),
+      _i32(block, header, 29),
+      _u32(block, header, 30),
+      _u32(block, header, 31),
+      _u8(block, header, 32),
+      _u32(block, header, 33),
+      _u32(block, header, 34),
+      _u32(block, header, 35),
+      _i16(block, header, 36),
+      _i16(block, header, 37),
+      _i16(block, header, 38),
+      _i16(block, header, 39),
+      _u32(block, header, 40),
+      _i32(block, header, 41),
+      _i32(block, header, 42),
+      _i32(block, header, 43),
+      _i32(block, header, 44),
+    ),
+    objectBounds: ObjectBoundsTable.of(
+      header[_columnLenAt + 45],
+      _i16(block, header, 45),
+      _i16(block, header, 46),
+      _i16(block, header, 47),
+      _i16(block, header, 48),
+      _i32(block, header, 49),
+      _i32(block, header, 50),
+      _i32(block, header, 51),
+      _i32(block, header, 52),
+      _u32(block, header, 53),
+    ),
+    objectColor: ObjectColorTable.of(
+      header[_columnLenAt + 54],
+      _u8(block, header, 54),
+      _u32(block, header, 55),
+      _u32(block, header, 56),
+      _u32(block, header, 57),
+      _u32(block, header, 58),
+    ),
+    objectDetail: ObjectDetailTable.of(
+      header[_columnLenAt + 59],
+      _u8(block, header, 59),
+      _u32(block, header, 60),
+      _u32(block, header, 61),
+      _u32(block, header, 62),
+      _u32(block, header, 63),
+      _u32(block, header, 64),
+      _u32(block, header, 65),
+      _u32(block, header, 66),
+      _u32(block, header, 67),
+      _u32(block, header, 68),
+      _u32(block, header, 69),
+      _u32(block, header, 70),
+      _u32(block, header, 71),
+      _u32(block, header, 72),
+      _u32(block, header, 73),
+      _u32(block, header, 74),
+      _u32(block, header, 75),
     ),
     ref: RefTable.of(
-      layout[_columnLenAt + 72],
-      _u32(tables, layout, 72),
-      _u16(tables, layout, 73),
-      _u32(tables, layout, 74),
+      header[_columnLenAt + 76],
+      _u32(block, header, 76),
+      _u16(block, header, 77),
+      _u32(block, header, 78),
     ),
-    textRun: TextRunTable.of(layout[_columnLenAt + 75], _u32(tables, layout, 75), _u32(tables, layout, 76)),
-    item: ItemTable.of(layout[_columnLenAt + 77], _u32(tables, layout, 77), _u32(tables, layout, 78)),
+    textRun: TextRunTable.of(header[_columnLenAt + 79], _u32(block, header, 79), _u32(block, header, 80)),
+    item: ItemTable.of(header[_columnLenAt + 81], _u32(block, header, 81), _u32(block, header, 82)),
     selectorRange: SelectorRangeTable.of(
-      layout[_columnLenAt + 79],
-      _i32(tables, layout, 79),
-      _i32(tables, layout, 80),
-      _u32(tables, layout, 81),
-      _u32(tables, layout, 82),
-      _u32(tables, layout, 83),
+      header[_columnLenAt + 83],
+      _i32(block, header, 83),
+      _i32(block, header, 84),
+      _u32(block, header, 85),
+      _u32(block, header, 86),
+      _u32(block, header, 87),
     ),
-    selectorString: SelectorStringTable.of(
-      layout[_columnLenAt + 84],
-      _u32(tables, layout, 84),
-      _u32(tables, layout, 85),
-    ),
+    selectorString: SelectorStringTable.of(header[_columnLenAt + 88], _u32(block, header, 88), _u32(block, header, 89)),
     plotName: PlotNameTable.of(
-      layout[_columnLenAt + 86],
-      _u32(tables, layout, 86),
-      _u32(tables, layout, 87),
-      _u32(tables, layout, 88),
+      header[_columnLenAt + 90],
+      _u32(block, header, 90),
+      _u32(block, header, 91),
+      _u32(block, header, 92),
     ),
-    plotColor: PlotColorTable.of(layout[_columnLenAt + 89], _u32(tables, layout, 89), _u32(tables, layout, 90)),
+    plotColor: PlotColorTable.of(header[_columnLenAt + 93], _u32(block, header, 93), _u32(block, header, 94)),
     bdConstant: BdConstantTable.of(
-      layout[_columnLenAt + 91],
-      _u32(tables, layout, 91),
-      _u32(tables, layout, 92),
-      _u32(tables, layout, 93),
-      _u8(tables, layout, 94),
-      _u32(tables, layout, 95),
-      _u32(tables, layout, 96),
+      header[_columnLenAt + 95],
+      _u8(block, header, 95),
+      _u32(block, header, 96),
+      _u32(block, header, 97),
+      _u8(block, header, 98),
+      _u32(block, header, 99),
+      _u32(block, header, 100),
     ),
     bdFrames: BdFramesTable.of(
-      layout[_columnLenAt + 97],
-      _u32(tables, layout, 97),
-      _u32(tables, layout, 98),
-      _u32(tables, layout, 99),
-      _u32(tables, layout, 100),
-      _u32(tables, layout, 101),
-      _u32(tables, layout, 102),
-      _u32(tables, layout, 103),
+      header[_columnLenAt + 101],
+      _u8(block, header, 101),
+      _u32(block, header, 102),
+      _u32(block, header, 103),
+      _u32(block, header, 104),
+      _u32(block, header, 105),
+      _u32(block, header, 106),
+      _u32(block, header, 107),
     ),
     bdSignal: BdSignalTable.of(
-      layout[_columnLenAt + 104],
-      _u32(tables, layout, 104),
-      _u32(tables, layout, 105),
-      _u32(tables, layout, 106),
-      _u16(tables, layout, 107),
+      header[_columnLenAt + 108],
+      _u8(block, header, 108),
+      _u32(block, header, 109),
+      _u32(block, header, 110),
+      _u16(block, header, 111),
     ),
-    bdPrimitive: BdPrimitiveTable.of(layout[_columnLenAt + 108], _u32(tables, layout, 108), _u16(tables, layout, 109)),
+    bdPrimitive: BdPrimitiveTable.of(header[_columnLenAt + 112], _u8(block, header, 112), _u16(block, header, 113)),
     bdForeignCall: BdForeignCallTable.of(
-      layout[_columnLenAt + 110],
-      _u32(tables, layout, 110),
-      _u32(tables, layout, 111),
-      _u32(tables, layout, 112),
-      _u32(tables, layout, 113),
-      _u32(tables, layout, 114),
+      header[_columnLenAt + 114],
+      _u8(block, header, 114),
+      _u32(block, header, 115),
+      _u32(block, header, 116),
+      _u32(block, header, 117),
+      _u32(block, header, 118),
     ),
     fpNumericRange: FpNumericRangeTable.of(
-      layout[_columnLenAt + 115],
-      _u32(tables, layout, 115),
-      _f64(tables, layout, 116),
-      _f64(tables, layout, 117),
+      header[_columnLenAt + 119],
+      _u8(block, header, 119),
+      _f64(block, header, 120),
+      _f64(block, header, 121),
     ),
     fpGraph: FpGraphTable.of(
-      layout[_columnLenAt + 118],
-      _u32(tables, layout, 118),
-      _u32(tables, layout, 119),
-      _u32(tables, layout, 120),
-      _u32(tables, layout, 121),
+      header[_columnLenAt + 122],
+      _u32(block, header, 122),
+      _u32(block, header, 123),
+      _u32(block, header, 124),
+      _u32(block, header, 125),
     ),
   );
 }

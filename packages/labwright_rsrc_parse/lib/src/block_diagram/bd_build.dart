@@ -19,7 +19,7 @@ const int _structureAreaCap = 20000;
 
 DocTables looseHeapTables(String tag, Uint8List body, {int sectionIndex = 0}) => parseLooseNative([
   (tag: fourCcWord(tag), index: sectionIndex, secRel: 0, stored: body, bytes: body, compressed: false),
-], heaps: true);
+], heaps: true).tables;
 
 /// Builds the object tree of a `BDHb` body (the section payload including its length word),
 /// see [blockDiagramOfHeap].
@@ -48,7 +48,7 @@ BdDiagram blockDiagramOfHeap(DocTables tables, int heapRow, {String? version}) {
 
 void _shiftFlatSequenceFrames(BdDiagram diagram) {
   final sequences = diagram.whereRow(
-    (o, row) => o.classCode[row] == BdObjectClass.flatSequence.code && o.present[row] & ObjectField.absBounds.bit != 0,
+    (t, row) => t.object.classCode[row] == BdObjectClass.flatSequence.code && t.object.bounds[row] >= 0,
   );
   for (final object in sequences) {
     for (final frame in diagram.childrenOf(object)) {
@@ -64,12 +64,13 @@ void _shiftFlatSequenceFrames(BdDiagram diagram) {
 }
 
 List<int> _promoteUnknownNodes(BdDiagram diagram) {
-  final o = diagram.rows!.object, first = diagram.firstRow;
+  final o = diagram.rows!.object, b = diagram.rows!.objectBounds, first = diagram.firstRow;
   final promoted = <int>[];
   for (var row = first; row < first + diagram.objects.length; row++) {
-    if (o.termCount[row] != 0 || o.present[row] & ObjectField.absBounds.bit == 0) continue;
+    final at = o.bounds[row];
+    if (o.termCount[row] != 0 || at < 0) continue;
     if (BdObjectClass.fromCode(o.classCode[row]).category != BdObjectKind.unknown) continue;
-    final width = o.absBoundsRight[row] - o.absBoundsLeft[row], height = o.absBoundsBottom[row] - o.absBoundsTop[row];
+    final width = b.absBoundsRight[at] - b.absBoundsLeft[at], height = b.absBoundsBottom[at] - b.absBoundsTop[at];
     if (width <= 0 || height <= 0 || width * height >= _structureAreaCap) continue;
     final parent = o.parent[row];
     if (parent < first || o.classCode[parent] != BdObjectClass.frame.code) continue;
@@ -86,14 +87,13 @@ List<int> _promoteUnknownNodes(BdDiagram diagram) {
 }
 
 void _labelNodesFromChildren(BdDiagram diagram, List<int> promoted) {
-  final o = diagram.rows!.object, first = diagram.firstRow;
+  final o = diagram.rows!.object, details = diagram.rows!.objectDetail, first = diagram.firstRow;
+  bool hasLabel(int row) => o.detail[row] >= 0 && details.present[o.detail[row]] & ObjectDetailField.label.bit != 0;
   void labelFromChildren(int row) {
-    if (o.present[row] & ObjectField.label.bit != 0) return;
+    if (hasLabel(row)) return;
     for (final child in diagram.childIndexesOf(row - first)) {
       final childRow = first + child;
-      if (o.classCode[childRow] != BdObjectClass.textLabel.code || o.present[childRow] & ObjectField.label.bit == 0) {
-        continue;
-      }
+      if (o.classCode[childRow] != BdObjectClass.textLabel.code || !hasLabel(childRow)) continue;
       final caption = diagram.objects[child].label?.trim();
       if (caption == null || caption.isEmpty) continue;
       diagram.objects[row - first].label = caption;
@@ -301,7 +301,7 @@ void decodeBdConstValues(BdDiagram diagram) {
     return false;
   }
 
-  for (final object in diagram.whereRow((o, row) => o.classCode[row] == BdObjectClass.constant.code)) {
+  for (final object in diagram.whereRow((t, row) => t.object.classCode[row] == BdObjectClass.constant.code)) {
     final constant = object.constant;
     if (constant == null || constant.raw == null) continue;
     if (object.resolvedType case final resolved?) _typedConstDecode(constant, resolved);

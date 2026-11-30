@@ -9,7 +9,7 @@ pub const Diagnostic = struct { detail: u64 = 0 };
 pub const magic = "RSRC\r\n";
 pub const header_size = 32;
 pub const max_block_count = 100000;
-pub const max_file_len = std.math.maxInt(u32);
+pub const max_file_len = t.max_file_bytes;
 
 pub const header = struct {
     pub const format_version = 6;

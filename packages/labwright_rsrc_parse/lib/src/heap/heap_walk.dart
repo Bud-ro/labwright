@@ -11,25 +11,29 @@ import 'heap_object.dart';
 /// relative to the owner rather than the enclosing origin.
 void rebaseLabelBounds<T extends HeapObject>(HeapObjectTree<T> tree) {
   final o = tree.rows!.object, first = tree.firstRow, end = first + tree.objects.length;
+  final b = tree.rows!.objectBounds..detach();
   final label = tree.textLabelCode;
   for (var row = first; row < end; row++) {
-    if (o.classCode[row] != label || o.present[row] & ObjectField.bounds.bit == 0) continue;
-    final owner = o.parent[row];
-    if (owner < first || o.present[owner] & ObjectField.absBounds.bit == 0) continue;
-    final top = o.absBoundsTop[owner], left = o.absBoundsLeft[owner];
-    o.absBoundsTop[row] = o.boundsTop[row] + top;
-    o.absBoundsLeft[row] = o.boundsLeft[row] + left;
-    o.absBoundsBottom[row] = o.boundsBottom[row] + top;
-    o.absBoundsRight[row] = o.boundsRight[row] + left;
-    o.present[row] |= ObjectField.absBounds.bit;
+    if (o.classCode[row] != label) continue;
+    final at = o.bounds[row], owner = o.parent[row];
+    if (at < 0 || owner < first) continue;
+    final ownerAt = o.bounds[owner];
+    if (ownerAt < 0) continue;
+    final top = b.absBoundsTop[ownerAt], left = b.absBoundsLeft[ownerAt];
+    b.absBoundsTop[at] = b.boundsTop[at] + top;
+    b.absBoundsLeft[at] = b.boundsLeft[at] + left;
+    b.absBoundsBottom[at] = b.boundsBottom[at] + top;
+    b.absBoundsRight[at] = b.boundsRight[at] + left;
   }
 }
 
 /// Copies enum and ring items up to the nearest control terminal, at most twelve levels up.
 void bubbleItemsToControls<T extends HeapObject>(HeapObjectTree<T> tree) {
   final o = tree.rows!.object, first = tree.firstRow, end = first + tree.objects.length;
+  final details = tree.rows!.objectDetail;
   for (var row = first; row < end; row++) {
-    if (o.itemsCount[row] == 0) continue;
+    final detail = o.detail[row];
+    if (detail < 0 || details.itemsCount[detail] == 0) continue;
     var depth = 0;
     for (var owner = o.parent[row]; owner >= first && depth < 12; owner = o.parent[owner], depth++) {
       if (tree.isControlTerminalCode(o.classCode[owner])) {
@@ -44,12 +48,14 @@ void bubbleItemsToControls<T extends HeapObject>(HeapObjectTree<T> tree) {
 /// Copies an unbounded object's help text up to its nearest bounded ancestor.
 void bubbleHelpText<T extends HeapObject>(HeapObjectTree<T> tree) {
   final o = tree.rows!.object, first = tree.firstRow, end = first + tree.objects.length;
+  final details = tree.rows!.objectDetail;
   for (var row = first; row < end; row++) {
-    if (o.present[row] & (ObjectField.helpText.bit | ObjectField.absBounds.bit) != ObjectField.helpText.bit) continue;
+    final detail = o.detail[row];
+    if (detail < 0 || o.bounds[row] >= 0 || details.present[detail] & ObjectDetailField.helpText.bit == 0) continue;
     final helpText = tree.objects[row - first].helpText;
     if (helpText == null || helpText.isEmpty) continue;
     for (var owner = o.parent[row]; owner >= first; owner = o.parent[owner]) {
-      if (o.present[owner] & ObjectField.absBounds.bit != 0) {
+      if (o.bounds[owner] >= 0) {
         tree.objects[owner - first].helpText ??= helpText;
         break;
       }
@@ -72,34 +78,37 @@ void shiftSubtree<T extends HeapObject>(HeapObjectTree<T> tree, T root, {require
 /// origin.
 void reanchorScrolledControls<T extends HeapObject>(HeapObjectTree<T> tree) {
   final o = tree.rows!.object, first = tree.firstRow, end = first + tree.objects.length;
-  final placed = ObjectField.bounds.bit | ObjectField.absBounds.bit;
 
   int paneOf(int row) {
     for (var owner = o.parent[row]; owner >= first; owner = o.parent[owner]) {
       final classCode = o.classCode[owner];
       if (classCode == tree.paneCode) return owner;
-      if (tree.isControlTerminalCode(classCode) || o.present[owner] & ObjectField.bounds.bit != 0) return -1;
+      if (tree.isControlTerminalCode(classCode) || o.bounds[owner] >= 0) return -1;
     }
     return -1;
   }
 
   final groups = <int, List<int>>{};
   for (var row = first; row < end; row++) {
-    if (o.present[row] & placed != placed || !tree.isControlTerminalCode(o.classCode[row])) continue;
+    if (o.bounds[row] < 0 || !tree.isControlTerminalCode(o.classCode[row])) continue;
     final pane = paneOf(row);
     if (pane >= 0) (groups[pane] ??= <int>[]).add(row);
   }
 
   for (final MapEntry(key: pane, value: controls) in groups.entries) {
-    if (o.present[pane] & ObjectField.absBounds.bit == 0) continue;
-    var minTop = o.boundsTop[controls.first], minLeft = o.boundsLeft[controls.first];
+    final paneAt = o.bounds[pane];
+    if (paneAt < 0) continue;
+    final b = tree.rows!.objectBounds..detach();
+    var minTop = b.boundsTop[o.bounds[controls.first]], minLeft = b.boundsLeft[o.bounds[controls.first]];
     for (final control in controls) {
-      if (o.boundsTop[control] < minTop) minTop = o.boundsTop[control];
-      if (o.boundsLeft[control] < minLeft) minLeft = o.boundsLeft[control];
+      final at = o.bounds[control];
+      if (b.boundsTop[at] < minTop) minTop = b.boundsTop[at];
+      if (b.boundsLeft[at] < minLeft) minLeft = b.boundsLeft[at];
     }
     for (final control in controls) {
-      final dTop = o.absBoundsTop[pane] + o.boundsTop[control] - minTop - o.absBoundsTop[control];
-      final dLeft = o.absBoundsLeft[pane] + o.boundsLeft[control] - minLeft - o.absBoundsLeft[control];
+      final at = o.bounds[control];
+      final dTop = b.absBoundsTop[paneAt] + b.boundsTop[at] - minTop - b.absBoundsTop[at];
+      final dLeft = b.absBoundsLeft[paneAt] + b.boundsLeft[at] - minLeft - b.absBoundsLeft[at];
       if (dTop != 0 || dLeft != 0) shiftSubtree(tree, tree.objects[control - first], dTop: dTop, dLeft: dLeft);
     }
   }

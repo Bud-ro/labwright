@@ -50,13 +50,13 @@ pub const escaped_len = 0xff;
 pub const wide_bit = 0x80;
 pub const marker_tag = 0xfe;
 pub const marker_len = 7;
-pub const pair_len = 2;
+pub const pair_len = t.min_record_bytes;
 pub const counted_header_len = 3;
 pub const escaped_header_len = 5;
 pub const raw_id_count = 0x400;
 
 pub const header = struct {
-    pub const len = 9;
+    pub const len = t.min_object_bytes;
     pub const wide_len = 13;
     pub const item_count_at = 2;
     pub const item_count = 0x02;
@@ -686,8 +686,55 @@ pub const Walk = struct {
             list.items(.text_len)[row] = @intCast(len);
             i += len;
         }
-        o.items(.items_first)[cur] = @intCast(first_item);
-        o.items(.items_count)[cur] = @intCast(list.len - first_item);
+        if (list.len == first_item) return;
+        const detail = try walk.detailRow(o, cur);
+        const details = walk.b.lists.object_detail.slice();
+        details.items(.items_first)[detail] = @intCast(first_item);
+        details.items(.items_count)[detail] = @intCast(list.len - first_item);
+    }
+
+    fn rowOf(id: anytype) ?usize {
+        return if (id == .none) null else @intCast(@backingInt(id));
+    }
+
+    fn boundsRow(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, row: usize) Allocator.Error!usize {
+        const at = try builder.add(t.ObjectBounds, &walk.b.lists.object_bounds, walk.b.gpa);
+        o.items(.bounds)[row] = @fromBackingInt(@intCast(at));
+        return at;
+    }
+
+    fn colorRow(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, row: usize) Allocator.Error!usize {
+        if (rowOf(o.items(.color)[row])) |at| return at;
+        const at = try builder.add(t.ObjectColor, &walk.b.lists.object_color, walk.b.gpa);
+        o.items(.color)[row] = @fromBackingInt(@intCast(at));
+        return at;
+    }
+
+    fn colorFields(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, row: usize) t.ObjectColorFields {
+        const at = rowOf(o.items(.color)[row]) orelse return .{};
+        return walk.b.lists.object_color.items(.present)[at];
+    }
+
+    fn detailRow(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, row: usize) Allocator.Error!usize {
+        if (rowOf(o.items(.detail)[row])) |at| return at;
+        const at = try builder.add(t.ObjectDetail, &walk.b.lists.object_detail, walk.b.gpa);
+        o.items(.detail)[row] = @fromBackingInt(@intCast(at));
+        return at;
+    }
+
+    fn detailFields(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, row: usize) t.ObjectDetailFields {
+        const at = rowOf(o.items(.detail)[row]) orelse return .{};
+        return walk.b.lists.object_detail.items(.present)[at];
+    }
+
+    fn hasTextRuns(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, row: usize) bool {
+        const at = rowOf(o.items(.detail)[row]) orelse return false;
+        return walk.b.lists.object_detail.items(.text_runs_count)[at] != 0;
+    }
+
+    fn hasItems(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, row: usize) bool {
+        const at = rowOf(o.items(.detail)[row]) orelse return false;
+        return walk.b.lists.object_detail.items(.items_count)[at] != 0;
     }
 
     fn capture(walk: *Walk, kind: CaptureKind) *Capture {
@@ -725,7 +772,7 @@ pub const Walk = struct {
         }
     }
 
-    fn closeCapture(walk: *Walk, kind: CaptureKind, o: *const std.MultiArrayList(t.Object).Slice) void {
+    fn closeCapture(walk: *Walk, kind: CaptureKind, o: *const std.MultiArrayList(t.Object).Slice) Allocator.Error!void {
         const c = walk.capture(kind);
         if (c.depth == 1) c.entry = no_row;
         if (c.depth != 0) return;
@@ -733,9 +780,11 @@ pub const Walk = struct {
         switch (kind) {
             .font_runs => {
                 const len = walk.b.lists.text_run.len;
-                if (len == c.first or o.items(.text_runs_count)[owner] != 0) return walk.abandon(kind);
-                o.items(.text_runs_first)[owner] = @intCast(c.first);
-                o.items(.text_runs_count)[owner] = @intCast(len - c.first);
+                if (len == c.first or walk.hasTextRuns(o, owner)) return walk.abandon(kind);
+                const detail = try walk.detailRow(o, owner);
+                const details = walk.b.lists.object_detail.slice();
+                details.items(.text_runs_first)[detail] = @intCast(c.first);
+                details.items(.text_runs_count)[detail] = @intCast(len - c.first);
             },
             .selector => {
                 const frames = walk.b.lists.bd_frames.slice();
@@ -786,8 +835,10 @@ pub const Walk = struct {
             .array_index => {
                 if (raw != Raw.array_elem_value) return false;
                 const owner: usize = @intCast(c.owner);
-                o.items(.array_index)[owner] = number;
-                o.items(.present)[owner].array_index = true;
+                const detail = try walk.detailRow(o, owner);
+                const details = walk.b.lists.object_detail.slice();
+                details.items(.array_index)[detail] = number;
+                details.items(.present)[detail].array_index = true;
             },
             .font_runs => {
                 const entry: usize = @intCast(c.entry);
@@ -875,6 +926,9 @@ pub const Walk = struct {
                     o.items(.offset)[row] = @intCast(offset);
                     o.items(.parent)[row] = @fromBackingInt(@intCast(cur));
                     o.items(.payload)[row] = try walk.payloadOf(kind, class);
+                    o.items(.bounds)[row] = .none;
+                    o.items(.color)[row] = .none;
+                    o.items(.detail)[row] = .none;
                     const origin: [2]i32 = if (cur < 0) .{ 0, 0 } else origin: {
                         const owner = walk.scopes.items[walk.scopes.items[depth - 1].object];
                         break :origin .{ owner.top, owner.left };
@@ -924,7 +978,7 @@ pub const Walk = struct {
                     const active = walk.active[i];
                     const c = walk.capture(active);
                     c.depth -= 1;
-                    walk.closeCapture(active, &o);
+                    try walk.closeCapture(active, &o);
                     if (c.depth == 0) {
                         c.owner = no_row;
                         std.mem.copyForwards(CaptureKind, walk.active[i .. walk.active_len - 1], walk.active[i + 1 .. walk.active_len]);
@@ -950,40 +1004,40 @@ pub const Walk = struct {
             if (lead_byte == lead.record) {
                 const start = offset + @as(usize, if (body[offset + 2] == escaped_len) escaped_header_len else counted_header_len);
                 const payload = body[start..next];
-                const present = &o.items(.present)[row];
                 const evidence = &o.items(.type_evidence)[row];
                 const class = o.items(.class_code)[row];
                 const opcode: Opcode = @fromBackingInt(@intCast(body[offset + 1]));
                 switch (opcode) {
-                    .bounds => if (!present.bounds and payload.len == rect_payload_len) {
+                    .bounds => if (o.items(.bounds)[row] == .none and payload.len == rect_payload_len) {
                         const top: i16 = @bitCast(bytes.be16(payload, 0));
                         const left: i16 = @bitCast(bytes.be16(payload, 2));
                         const bottom: i16 = @bitCast(bytes.be16(payload, 4));
                         const right: i16 = @bitCast(bytes.be16(payload, 6));
-                        o.items(.bounds_top)[row] = top;
-                        o.items(.bounds_left)[row] = left;
-                        o.items(.bounds_bottom)[row] = bottom;
-                        o.items(.bounds_right)[row] = right;
-                        o.items(.bounds_offset)[row] = @intCast(start);
+                        const at = try walk.boundsRow(&o, row);
+                        const placed = lists.object_bounds.slice();
+                        placed.items(.bounds_top)[at] = top;
+                        placed.items(.bounds_left)[at] = left;
+                        placed.items(.bounds_bottom)[at] = bottom;
+                        placed.items(.bounds_right)[at] = right;
+                        placed.items(.offset)[at] = @intCast(start);
                         const owner = &walk.scopes.items[walk.scopes.items[depth - 1].object];
                         owner.top +%= top;
                         owner.left +%= left;
-                        o.items(.abs_bounds_top)[row] = owner.top;
-                        o.items(.abs_bounds_left)[row] = owner.left;
-                        o.items(.abs_bounds_bottom)[row] = owner.top +% bottom -% top;
-                        o.items(.abs_bounds_right)[row] = owner.left +% right -% left;
-                        present.bounds = true;
-                        present.bounds_record = true;
-                        present.abs_bounds = true;
+                        placed.items(.abs_bounds_top)[at] = owner.top;
+                        placed.items(.abs_bounds_left)[at] = owner.left;
+                        placed.items(.abs_bounds_bottom)[at] = owner.top +% bottom -% top;
+                        placed.items(.abs_bounds_right)[at] = owner.left +% right -% left;
                     },
-                    .caption => if (!present.label) {
+                    .caption => if (!walk.detailFields(&o, row).label) {
                         if (try walk.putText(payload)) |text| {
-                            o.items(.label_at)[row] = text.at;
-                            o.items(.label_len)[row] = text.len;
-                            o.items(.label_offset)[row] = @intCast(offset);
-                            o.items(.label_length)[row] = @intCast(step);
-                            present.label = true;
-                            present.label_record = true;
+                            const at = try walk.detailRow(&o, row);
+                            const details = lists.object_detail.slice();
+                            details.items(.label_at)[at] = text.at;
+                            details.items(.label_len)[at] = text.len;
+                            details.items(.label_offset)[at] = @intCast(offset);
+                            details.items(.label_length)[at] = @intCast(step);
+                            details.items(.present)[at].label = true;
+                            details.items(.present)[at].label_record = true;
                         }
                     },
                     .size => o.items(.term_count)[row] += 1,
@@ -994,13 +1048,15 @@ pub const Walk = struct {
                     },
                     .string_table => {
                         evidence.enum_ring = true;
-                        if (o.items(.items_count)[row] == 0) try walk.items(&o, row, payload);
+                        if (!walk.hasItems(&o, row)) try walk.items(&o, row, payload);
                     },
-                    .description => if (!present.help_text) {
+                    .description => if (!walk.detailFields(&o, row).help_text) {
                         if (try walk.putDescription(payload)) |text| {
-                            o.items(.help_text_at)[row] = text.at;
-                            o.items(.help_text_len)[row] = text.len;
-                            present.help_text = true;
+                            const at = try walk.detailRow(&o, row);
+                            const details = lists.object_detail.slice();
+                            details.items(.help_text_at)[at] = text.at;
+                            details.items(.help_text_len)[at] = text.len;
+                            details.items(.present)[at].help_text = true;
                         }
                     },
                     .path => {
@@ -1058,7 +1114,7 @@ pub const Walk = struct {
                             bytes.be32(body, offset + reference.wide_oid_at)
                         else
                             bytes.be16(body, offset + reference.oid_at);
-                        o.items(.refs_count)[row] += 1;
+                        o.items(.refs_end)[row] += 1;
                     }
                 }
             } else if (offset + 1 < body.len) {
@@ -1100,40 +1156,70 @@ pub const Walk = struct {
                 present.obj_flags = true;
                 o.items(.obj_flags)[row] = value;
             },
-            .background_color => if (attr.rgb()) |value| if (!present.bg_rgb) {
-                present.bg_rgb = true;
-                o.items(.bg_rgb)[row] = value;
-            },
-            .fg_color => if (attr.rgb()) |value| if (!present.fg_rgb) {
-                present.fg_rgb = true;
-                o.items(.fg_rgb)[row] = value;
-            },
-            .content_color => if (attr.rgb()) |value| if (!present.content_rgb) {
-                present.content_rgb = true;
-                o.items(.content_rgb)[row] = value;
-            },
-            .cosm_color_b => if (class == if (bd) BdClass.text_label else FpClass.text_label) {
-                if (attr.int) |value| if (!present.label_mode_word) {
-                    present.label_mode_word = true;
-                    o.items(.label_mode_word)[row] = value;
+            .background_color, .fg_color, .content_color, .chrome_color => {
+                const value = attr.rgb() orelse return;
+                const fields = walk.colorFields(o, row);
+                const known = switch (which) {
+                    .background_color => fields.bg_rgb,
+                    .fg_color => fields.fg_rgb,
+                    .content_color => fields.content_rgb,
+                    else => fields.chrome_rgb,
                 };
+                if (known) return;
+                const at = try walk.colorRow(o, row);
+                const colors = lists.object_color.slice();
+                const set = &colors.items(.present)[at];
+                switch (which) {
+                    .background_color => {
+                        set.bg_rgb = true;
+                        colors.items(.bg_rgb)[at] = value;
+                    },
+                    .fg_color => {
+                        set.fg_rgb = true;
+                        colors.items(.fg_rgb)[at] = value;
+                    },
+                    .content_color => {
+                        set.content_rgb = true;
+                        colors.items(.content_rgb)[at] = value;
+                    },
+                    else => {
+                        set.chrome_rgb = true;
+                        colors.items(.chrome_rgb)[at] = value;
+                    },
+                }
+            },
+            .cosm_color_b => {
+                const value = attr.int orelse return;
+                if (class != if (bd) BdClass.text_label else FpClass.text_label) return;
+                if (walk.detailFields(o, row).label_mode_word) return;
+                const at = try walk.detailRow(o, row);
+                const details = lists.object_detail.slice();
+                details.items(.present)[at].label_mode_word = true;
+                details.items(.label_mode_word)[at] = value;
             },
             .short_text => {
                 const flat = attr.flat orelse return;
                 if (attr.int == null or attr.width.scalarBytes() == null) return;
                 const text = body[flat.at..][0..flat.len];
-                if (!bytes.allPrintable(text) or present.label) return;
-                present.label = true;
-                o.items(.label_at)[row] = try walk.putBytes(text);
-                o.items(.label_len)[row] = flat.len;
+                if (!bytes.allPrintable(text) or walk.detailFields(o, row).label) return;
+                const at = try walk.detailRow(o, row);
+                const put = try walk.putBytes(text);
+                const details = lists.object_detail.slice();
+                details.items(.present)[at].label = true;
+                details.items(.label_at)[at] = put;
+                details.items(.label_len)[at] = flat.len;
             },
             .format_style => {
                 const flat = attr.flat orelse return;
                 const text = body[flat.at..][0..flat.len];
-                if (text.len == 0 or text[0] != format_marker or !bytes.allPrintable(text) or present.display_format) return;
-                present.display_format = true;
-                o.items(.display_format_at)[row] = try walk.putBytes(text);
-                o.items(.display_format_len)[row] = flat.len;
+                if (text.len == 0 or text[0] != format_marker or !bytes.allPrintable(text)) return;
+                if (walk.detailFields(o, row).display_format) return;
+                const at = try walk.detailRow(o, row);
+                const put = try walk.putBytes(text);
+                const details = lists.object_detail.slice();
+                details.items(.present)[at].display_format = true;
+                details.items(.display_format_at)[at] = put;
+                details.items(.display_format_len)[at] = flat.len;
             },
             .term_bounds => if (attr.width == .rect and !present.term_bounds) {
                 present.term_bounds = true;
@@ -1142,19 +1228,21 @@ pub const Walk = struct {
                 o.items(.term_bounds_bottom)[row] = attr.rect[2];
                 o.items(.term_bounds_right)[row] = attr.rect[3];
             },
-            .term_bmps => if (attr.int) |value| if (!present.term_bmp) {
-                present.term_bmp = true;
-                o.items(.term_bmp)[row] = value;
+            .term_bmps => {
+                const value = attr.int orelse return;
+                if (walk.detailFields(o, row).term_bmp) return;
+                const at = try walk.detailRow(o, row);
+                const details = lists.object_detail.slice();
+                details.items(.present)[at].term_bmp = true;
+                details.items(.term_bmp)[at] = value;
             },
-            .chrome_color => if (attr.rgb()) |value| if (!present.chrome_rgb) {
-                present.chrome_rgb = true;
-                o.items(.chrome_rgb)[row] = value;
-            },
-            .con_num => if (class == FpClass.dco) {
-                if (attr.int) |value| if (!present.con_num) {
-                    present.con_num = true;
-                    o.items(.con_num)[row] = value;
-                };
+            .con_num => {
+                const value = attr.int orelse return;
+                if (class != FpClass.dco or walk.detailFields(o, row).con_num) return;
+                const at = try walk.detailRow(o, row);
+                const details = lists.object_detail.slice();
+                details.items(.present)[at].con_num = true;
+                details.items(.con_num)[at] = value;
             },
             .const_value => {
                 if (class != BdClass.constant) return;
@@ -1280,12 +1368,36 @@ fn group(comptime Row: type, comptime Owner: type, gpa: Allocator, list: *std.Mu
     list.* = grouped;
 }
 
+fn groupRefs(gpa: Allocator, list: *std.MultiArrayList(t.Ref), ends: []u32) Allocator.Error!void {
+    var at: u32 = 0;
+    for (ends) |*end| {
+        const count = end.*;
+        end.* = at;
+        at += count;
+    }
+    if (list.len == 0) return;
+    var grouped: std.MultiArrayList(t.Ref) = .empty;
+    try grouped.setCapacity(gpa, list.len);
+    grouped.len = list.len;
+    const from = list.slice();
+    const to = grouped.slice();
+    for (from.items(.owner), from.items(.kind), from.items(.target)) |owner, kind, target| {
+        const slot = &ends[@backingInt(owner)];
+        to.items(.owner)[slot.*] = owner;
+        to.items(.kind)[slot.*] = kind;
+        to.items(.target)[slot.*] = target;
+        slot.* += 1;
+    }
+    list.deinit(gpa);
+    list.* = grouped;
+}
+
 pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const lists = &b.lists;
     const sections = lists.section.slice();
     const own: usize = if (lists.container.len == 0) sections.len else lists.container.items(.own_sections)[0];
     const kinds = [_]t.HeapKind{ .block_diagram, .front_panel };
-    var budget: u64 = @as(u64, file.len) + b.inflated.len;
+    var budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
     var heap_bytes: usize = 0;
     var object_estimate: usize = 0;
     for (kinds) |kind| {
@@ -1311,8 +1423,7 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
             try walk.heap(arena[sections.items(.body_at)[row]..][0..len], kind, row);
         }
     }
-    const objects = lists.object.slice();
-    try group(t.Ref, t.ObjectId, b.gpa, &lists.ref, objects.items(.refs_first), objects.items(.refs_count));
+    try groupRefs(b.gpa, &lists.ref, lists.object.items(.refs_end));
     const graphs = lists.fp_graph.slice();
     try group(t.PlotName, t.FpGraphId, b.gpa, &lists.plot_name, graphs.items(.plot_names_first), graphs.items(.plot_names_count));
     try group(t.PlotColor, t.FpGraphId, b.gpa, &lists.plot_color, graphs.items(.plot_colors_first), graphs.items(.plot_colors_count));
