@@ -253,13 +253,17 @@ const Tables = struct {
             at += repeat;
         }
         if (lens[end_of_block] == 0) return null;
-        const litlen_shape = build(litlen_bits, litlenEntry, first_length_symbol + length_symbol_count, &tables.litlen, lens[0..litlen_count]) orelse return null;
-        if (litlen_shape != .complete) return null;
+        _ = build(litlen_bits, litlenEntry, first_length_symbol + length_symbol_count, &tables.litlen, lens[0..litlen_count]) orelse return null;
         tables.distance_shape = build(distance_bits, distanceEntry, distance_symbol_count, &tables.distance, lens[litlen_count..total]) orelse return null;
     }
 };
 
-pub fn inflate(deflated: []const u8, out: []u8) ?usize {
+pub const Inflated = struct {
+    len: usize,
+    consumed: usize,
+};
+
+pub fn inflate(deflated: []const u8, out: []u8) ?Inflated {
     var b: Bits = .{ .in = deflated };
     var built: Tables = undefined;
     var end: usize = 0;
@@ -279,7 +283,7 @@ pub fn inflate(deflated: []const u8, out: []u8) ?usize {
                 @memcpy(out[end..][0..len], b.in[b.pos..][0..len]);
                 b.pos += len;
                 end += len;
-                if (final) return end;
+                if (final) return .{ .len = end, .consumed = b.pos };
                 continue;
             },
             .fixed => &Tables.fixed,
@@ -318,6 +322,6 @@ pub fn inflate(deflated: []const u8, out: []u8) ?usize {
                 .subtable => unreachable,
             }
         }
-        if (final) return end;
+        if (final) return .{ .len = end, .consumed = b.pos - (b.count >> 3) };
     }
 }

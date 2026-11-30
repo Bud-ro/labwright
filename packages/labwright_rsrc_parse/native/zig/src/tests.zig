@@ -2,7 +2,7 @@ const std = @import("std");
 const testing = std.testing;
 const bytes = @import("bytes.zig");
 const container = @import("container.zig");
-const fast_inflate = @import("fast_inflate.zig");
+const raw_inflate = @import("raw_inflate.zig");
 const heap = @import("heap.zig");
 const inflate = @import("inflate.zig");
 const lw = @import("root.zig");
@@ -780,7 +780,14 @@ fn fillCompressible(random: std.Random, data: []u8) void {
     }
 }
 
-test "the fast inflate agrees with the reference decoder on whole and damaged streams" {
+fn referenceInflate(deflated: []const u8, out: []u8) ?usize {
+    var in: std.Io.Reader = .fixed(deflated);
+    var decompress: std.compress.flate.Decompress = .init(&in, .raw, &.{});
+    var writer: std.Io.Writer = .fixed(out);
+    return decompress.reader.streamRemaining(&writer) catch null;
+}
+
+test "the inflater agrees with the reference decoder on whole and damaged streams" {
     const flate = std.compress.flate;
     var random_state: std.Random.DefaultPrng = .init(11);
     const random = random_state.random();
@@ -790,9 +797,9 @@ test "the fast inflate agrees with the reference decoder on whole and damaged st
     defer gpa.destroy(compress);
     const data = try gpa.alloc(u8, 70000);
     defer gpa.free(data);
-    const fast = try gpa.alloc(u8, data.len + inflate.output_slack);
+    const fast = try gpa.alloc(u8, data.len);
     defer gpa.free(fast);
-    const slow = try gpa.alloc(u8, data.len + inflate.output_slack);
+    const slow = try gpa.alloc(u8, data.len);
     defer gpa.free(slow);
     const levels = [_]flate.Compress.Options{ .level_1, .level_4, .level_6, .level_9 };
     var accepted_damaged: usize = 0;
@@ -822,28 +829,41 @@ test "the fast inflate agrees with the reference decoder on whole and damaged st
         }
         const stream = out.written();
         const deflated = stream[inflate.envelope.header_len..];
-        try testing.expectEqual(len, fast_inflate.inflate(deflated, fast[0 .. len + inflate.output_slack]));
+        const whole = raw_inflate.inflate(deflated, fast[0..len]).?;
+        try testing.expectEqual(len, whole.len);
+        try testing.expectEqual(deflated.len - inflate.checksum_len, whole.consumed);
         try testing.expectEqualSlices(u8, body, fast[0..len]);
-        if (len != 0) try testing.expectEqual(null, fast_inflate.inflate(deflated, fast[0 .. len - 1]));
+        if (len != 0) try testing.expectEqual(null, raw_inflate.inflate(deflated, fast[0 .. len - 1]));
 
-        const damaged = try gpa.dupe(u8, stream);
+        const damaged = try gpa.dupe(u8, deflated);
         defer gpa.free(damaged);
         for (0..150) |_| {
-            const at = inflate.envelope.header_len + random.uintLessThan(usize, damaged.len - inflate.envelope.header_len);
+            const at = random.uintLessThan(usize, damaged.len);
             const flip = @as(u8, 1) << random.int(u3);
             damaged[at] ^= flip;
             const cut = if (random.boolean()) damaged.len else at + random.uintLessThan(usize, damaged.len - at);
-            if (fast_inflate.inflate(damaged[inflate.envelope.header_len..cut], fast[0 .. len + inflate.output_slack])) |fast_len| {
+            const reference = referenceInflate(damaged[0..cut], slow);
+            if (raw_inflate.inflate(damaged[0..cut], fast)) |inflated| {
                 accepted_damaged += 1;
-                const reference: usize = switch (inflate.inflateStream(damaged[0..cut], slow[0 .. len + inflate.output_slack])) {
-                    .complete, .truncated => |slow_len| slow_len,
-                    else => return error.TestUnexpectedResult,
-                };
-                try testing.expectEqual(reference, fast_len);
-                try testing.expectEqualSlices(u8, slow[0..reference], fast[0..fast_len]);
+                try testing.expectEqual(reference, inflated.len);
+                try testing.expectEqualSlices(u8, slow[0..inflated.len], fast[0..inflated.len]);
+            } else {
+                try testing.expectEqual(null, reference);
             }
             damaged[at] ^= flip;
         }
     }
     try testing.expect(accepted_damaged != 0);
+}
+
+test "a block whose only code ends it decodes, and the code it leaves unused is refused" {
+    var out: [1]u8 = undefined;
+    const end_only = [_]u8{ 0x05, 0xc0, 0x81, 0x08, 0x00, 0x00, 0x00, 0x00, 0x20, 0x7f, 0xeb, 0x03 };
+    const inflated = raw_inflate.inflate(&end_only, &out).?;
+    try testing.expectEqual(0, inflated.len);
+    try testing.expectEqual(end_only.len, inflated.consumed);
+    try testing.expectEqual(0, referenceInflate(&end_only, &out));
+    const unused = end_only[0 .. end_only.len - 1] ++ [_]u8{0x0b};
+    try testing.expectEqual(null, raw_inflate.inflate(unused, &out));
+    try testing.expectEqual(null, referenceInflate(unused, &out));
 }

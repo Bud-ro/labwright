@@ -247,7 +247,7 @@ pub fn main(init: std.process.Init) !void {
                     try scratch.appendSlice(gpa, stored);
                     mutate(random, scratch.items[lw.inflate.envelope.header_len + lw.inflate.envelope.stream_at ..]);
                     if (round % cut_stream_every == 0) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
-                    try out.resize(gpa, body.len + lw.inflate.output_slack);
+                    try out.resize(gpa, body.len);
                     if (lw.inflate.inflateInto(scratch.items, out.items)) |len| {
                         opened += 1;
                         var reference: std.Io.Reader = .fixed(scratch.items[lw.inflate.envelope.stream_at + lw.inflate.envelope.header_len ..]);
