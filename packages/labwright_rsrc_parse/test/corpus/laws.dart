@@ -5,6 +5,7 @@ import 'const_value_census.dart';
 import 'corpus_coverage.dart';
 import 'corpus_invariants.dart';
 import 'corpus_snapshot.dart';
+import 'doc_digest.dart';
 import 'heap_edit.dart';
 import 'invariants.dart';
 import 'ir_json.dart';
@@ -27,6 +28,7 @@ const List<CorpusLaw<Object?>> corpusLaws = [
   corpusCoverageLaw,
   corpusInvariantsLaw,
   corpusSnapshotLaw,
+  docDigestLaw,
   heapEditLaw,
   invariantsLaw,
   irJsonLaw,

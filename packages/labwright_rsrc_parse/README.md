@@ -21,6 +21,12 @@ exe` does not bundle the library. The optimize mode is the `optimize` user-defin
 builds it for `wasm32-freestanding`, and `zig build bench -- <directory> [passes]` times it
 over a directory of VIs.
 
+`test/doc_digests.txt` pins what the library produces: one line per corpus VI, in the order of
+`listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI exposes, or
+`refused`. The corpus suite checks it, so any implementation of `native/labwright_rsrc.h` can be
+held to it. `dart run tool/doc_digest.dart` rewrites the file and `dart run tool/doc_digest.dart
+--columns <file>` prints one digest per column of a single VI.
+
 ## Trademarks
 
 LabVIEW™ is a trademark of National Instruments. Neither Labwright, nor any software programs

@@ -1643,3 +1643,175 @@ final class DocTables {
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 }
+
+void visitColumns(DocTables tables, void Function(String name, TypedData column) visit) {
+  visit('container.format_version', Uint16List.sublistView(tables.container.formatVersion, 0, tables.container.length));
+  visit('container.file_type', Uint32List.sublistView(tables.container.fileType, 0, tables.container.length));
+  visit('container.creator', Uint32List.sublistView(tables.container.creator, 0, tables.container.length));
+  visit('container.info_offset', Uint32List.sublistView(tables.container.infoOffset, 0, tables.container.length));
+  visit('container.info_size', Uint32List.sublistView(tables.container.infoSize, 0, tables.container.length));
+  visit('container.data_offset', Uint32List.sublistView(tables.container.dataOffset, 0, tables.container.length));
+  visit('container.data_size', Uint32List.sublistView(tables.container.dataSize, 0, tables.container.length));
+  visit('container.name_at', Uint32List.sublistView(tables.container.nameAt, 0, tables.container.length));
+  visit('container.name_len', Uint32List.sublistView(tables.container.nameLen, 0, tables.container.length));
+  visit('container.own_sections', Uint32List.sublistView(tables.container.ownSections, 0, tables.container.length));
+  visit('block.tag', Uint32List.sublistView(tables.block.tag, 0, tables.block.length));
+  visit('block.section_count_minus1', Uint32List.sublistView(tables.block.sectionCountMinus1, 0, tables.block.length));
+  visit('block.desc_rel', Uint32List.sublistView(tables.block.descRel, 0, tables.block.length));
+  visit('section.tag', Uint32List.sublistView(tables.section.tag, 0, tables.section.length));
+  visit('section.index', Uint32List.sublistView(tables.section.index, 0, tables.section.length));
+  visit('section.space', Uint8List.sublistView(tables.section.space, 0, tables.section.length));
+  visit('section.sec_rel', Uint32List.sublistView(tables.section.secRel, 0, tables.section.length));
+  visit('section.stored_at', Uint32List.sublistView(tables.section.storedAt, 0, tables.section.length));
+  visit('section.stored_len', Uint32List.sublistView(tables.section.storedLen, 0, tables.section.length));
+  visit('section.body_at', Uint32List.sublistView(tables.section.bodyAt, 0, tables.section.length));
+  visit('section.body_len', Uint32List.sublistView(tables.section.bodyLen, 0, tables.section.length));
+  visit('section.compressed', Uint8List.sublistView(tables.section.compressed, 0, tables.section.length));
+  visit('heap.section', Uint32List.sublistView(tables.heap.section, 0, tables.heap.length));
+  visit('heap.kind', Uint8List.sublistView(tables.heap.kind, 0, tables.heap.length));
+  visit('heap.objects_first', Uint32List.sublistView(tables.heap.objectsFirst, 0, tables.heap.length));
+  visit('heap.objects_count', Uint32List.sublistView(tables.heap.objectsCount, 0, tables.heap.length));
+  visit('object.present', Uint32List.sublistView(tables.object.present, 0, tables.object.length));
+  visit('object.oid', Uint32List.sublistView(tables.object.oid, 0, tables.object.length));
+  visit('object.class_code', Uint16List.sublistView(tables.object.classCode, 0, tables.object.length));
+  visit('object.parent', Int32List.sublistView(tables.object.parent, 0, tables.object.length));
+  visit('object.offset', Uint32List.sublistView(tables.object.offset, 0, tables.object.length));
+  visit('object.end', Uint32List.sublistView(tables.object.end, 0, tables.object.length));
+  visit('object.type_evidence', Uint8List.sublistView(tables.object.typeEvidence, 0, tables.object.length));
+  visit('object.term_count', Uint32List.sublistView(tables.object.termCount, 0, tables.object.length));
+  visit('object.bounds_top', Int16List.sublistView(tables.object.boundsTop, 0, tables.object.length));
+  visit('object.bounds_left', Int16List.sublistView(tables.object.boundsLeft, 0, tables.object.length));
+  visit('object.bounds_bottom', Int16List.sublistView(tables.object.boundsBottom, 0, tables.object.length));
+  visit('object.bounds_right', Int16List.sublistView(tables.object.boundsRight, 0, tables.object.length));
+  visit('object.abs_bounds_top', Int32List.sublistView(tables.object.absBoundsTop, 0, tables.object.length));
+  visit('object.abs_bounds_left', Int32List.sublistView(tables.object.absBoundsLeft, 0, tables.object.length));
+  visit('object.abs_bounds_bottom', Int32List.sublistView(tables.object.absBoundsBottom, 0, tables.object.length));
+  visit('object.abs_bounds_right', Int32List.sublistView(tables.object.absBoundsRight, 0, tables.object.length));
+  visit('object.bounds_offset', Uint32List.sublistView(tables.object.boundsOffset, 0, tables.object.length));
+  visit('object.label_offset', Uint32List.sublistView(tables.object.labelOffset, 0, tables.object.length));
+  visit('object.label_length', Uint32List.sublistView(tables.object.labelLength, 0, tables.object.length));
+  visit('object.label_at', Uint32List.sublistView(tables.object.labelAt, 0, tables.object.length));
+  visit('object.label_len', Uint32List.sublistView(tables.object.labelLen, 0, tables.object.length));
+  visit('object.help_text_at', Uint32List.sublistView(tables.object.helpTextAt, 0, tables.object.length));
+  visit('object.help_text_len', Uint32List.sublistView(tables.object.helpTextLen, 0, tables.object.length));
+  visit('object.display_format_at', Uint32List.sublistView(tables.object.displayFormatAt, 0, tables.object.length));
+  visit('object.display_format_len', Uint32List.sublistView(tables.object.displayFormatLen, 0, tables.object.length));
+  visit('object.obj_flags', Uint32List.sublistView(tables.object.objFlags, 0, tables.object.length));
+  visit('object.type_desc_idx', Uint32List.sublistView(tables.object.typeDescIdx, 0, tables.object.length));
+  visit('object.bg_rgb', Uint32List.sublistView(tables.object.bgRgb, 0, tables.object.length));
+  visit('object.fg_rgb', Uint32List.sublistView(tables.object.fgRgb, 0, tables.object.length));
+  visit('object.content_rgb', Uint32List.sublistView(tables.object.contentRgb, 0, tables.object.length));
+  visit('object.label_mode_word', Uint32List.sublistView(tables.object.labelModeWord, 0, tables.object.length));
+  visit('object.array_index', Uint32List.sublistView(tables.object.arrayIndex, 0, tables.object.length));
+  visit('object.refs_first', Uint32List.sublistView(tables.object.refsFirst, 0, tables.object.length));
+  visit('object.refs_count', Uint32List.sublistView(tables.object.refsCount, 0, tables.object.length));
+  visit('object.text_runs_first', Uint32List.sublistView(tables.object.textRunsFirst, 0, tables.object.length));
+  visit('object.text_runs_count', Uint32List.sublistView(tables.object.textRunsCount, 0, tables.object.length));
+  visit('object.items_first', Uint32List.sublistView(tables.object.itemsFirst, 0, tables.object.length));
+  visit('object.items_count', Uint32List.sublistView(tables.object.itemsCount, 0, tables.object.length));
+  visit('object.term_bounds_top', Int16List.sublistView(tables.object.termBoundsTop, 0, tables.object.length));
+  visit('object.term_bounds_left', Int16List.sublistView(tables.object.termBoundsLeft, 0, tables.object.length));
+  visit('object.term_bounds_bottom', Int16List.sublistView(tables.object.termBoundsBottom, 0, tables.object.length));
+  visit('object.term_bounds_right', Int16List.sublistView(tables.object.termBoundsRight, 0, tables.object.length));
+  visit('object.term_bmp', Uint32List.sublistView(tables.object.termBmp, 0, tables.object.length));
+  visit('object.chrome_rgb', Uint32List.sublistView(tables.object.chromeRgb, 0, tables.object.length));
+  visit('object.con_num', Uint32List.sublistView(tables.object.conNum, 0, tables.object.length));
+  visit('object.payload', Int32List.sublistView(tables.object.payload, 0, tables.object.length));
+  visit('ref.owner', Uint32List.sublistView(tables.ref.owner, 0, tables.ref.length));
+  visit('ref.kind', Uint16List.sublistView(tables.ref.kind, 0, tables.ref.length));
+  visit('ref.target', Uint32List.sublistView(tables.ref.target, 0, tables.ref.length));
+  visit('text_run.start', Uint32List.sublistView(tables.textRun.start, 0, tables.textRun.length));
+  visit('text_run.font_id', Uint32List.sublistView(tables.textRun.fontId, 0, tables.textRun.length));
+  visit('item.text_at', Uint32List.sublistView(tables.item.textAt, 0, tables.item.length));
+  visit('item.text_len', Uint32List.sublistView(tables.item.textLen, 0, tables.item.length));
+  visit('selector_range.low', Int32List.sublistView(tables.selectorRange.low, 0, tables.selectorRange.length));
+  visit('selector_range.high', Int32List.sublistView(tables.selectorRange.high, 0, tables.selectorRange.length));
+  visit(
+    'selector_range.low_bound',
+    Uint32List.sublistView(tables.selectorRange.lowBound, 0, tables.selectorRange.length),
+  );
+  visit(
+    'selector_range.high_bound',
+    Uint32List.sublistView(tables.selectorRange.highBound, 0, tables.selectorRange.length),
+  );
+  visit('selector_range.frame', Uint32List.sublistView(tables.selectorRange.frame, 0, tables.selectorRange.length));
+  visit(
+    'selector_string.text_at',
+    Uint32List.sublistView(tables.selectorString.textAt, 0, tables.selectorString.length),
+  );
+  visit(
+    'selector_string.text_len',
+    Uint32List.sublistView(tables.selectorString.textLen, 0, tables.selectorString.length),
+  );
+  visit('plot_name.owner', Uint32List.sublistView(tables.plotName.owner, 0, tables.plotName.length));
+  visit('plot_name.text_at', Uint32List.sublistView(tables.plotName.textAt, 0, tables.plotName.length));
+  visit('plot_name.text_len', Uint32List.sublistView(tables.plotName.textLen, 0, tables.plotName.length));
+  visit('plot_color.owner', Uint32List.sublistView(tables.plotColor.owner, 0, tables.plotColor.length));
+  visit('plot_color.rgb', Uint32List.sublistView(tables.plotColor.rgb, 0, tables.plotColor.length));
+  visit('bd_constant.present', Uint32List.sublistView(tables.bdConstant.present, 0, tables.bdConstant.length));
+  visit('bd_constant.raw_at', Uint32List.sublistView(tables.bdConstant.rawAt, 0, tables.bdConstant.length));
+  visit('bd_constant.raw_len', Uint32List.sublistView(tables.bdConstant.rawLen, 0, tables.bdConstant.length));
+  visit('bd_constant.scalar', Uint8List.sublistView(tables.bdConstant.scalar, 0, tables.bdConstant.length));
+  visit('bd_constant.text_at', Uint32List.sublistView(tables.bdConstant.textAt, 0, tables.bdConstant.length));
+  visit('bd_constant.text_len', Uint32List.sublistView(tables.bdConstant.textLen, 0, tables.bdConstant.length));
+  visit('bd_frames.present', Uint32List.sublistView(tables.bdFrames.present, 0, tables.bdFrames.length));
+  visit('bd_frames.d_idx', Uint32List.sublistView(tables.bdFrames.dIdx, 0, tables.bdFrames.length));
+  visit('bd_frames.default_frame', Uint32List.sublistView(tables.bdFrames.defaultFrame, 0, tables.bdFrames.length));
+  visit(
+    'bd_frames.selector_ranges_first',
+    Uint32List.sublistView(tables.bdFrames.selectorRangesFirst, 0, tables.bdFrames.length),
+  );
+  visit(
+    'bd_frames.selector_ranges_count',
+    Uint32List.sublistView(tables.bdFrames.selectorRangesCount, 0, tables.bdFrames.length),
+  );
+  visit(
+    'bd_frames.selector_strings_first',
+    Uint32List.sublistView(tables.bdFrames.selectorStringsFirst, 0, tables.bdFrames.length),
+  );
+  visit(
+    'bd_frames.selector_strings_count',
+    Uint32List.sublistView(tables.bdFrames.selectorStringsCount, 0, tables.bdFrames.length),
+  );
+  visit('bd_signal.present', Uint32List.sublistView(tables.bdSignal.present, 0, tables.bdSignal.length));
+  visit('bd_signal.wire_table_at', Uint32List.sublistView(tables.bdSignal.wireTableAt, 0, tables.bdSignal.length));
+  visit('bd_signal.wire_table_len', Uint32List.sublistView(tables.bdSignal.wireTableLen, 0, tables.bdSignal.length));
+  visit(
+    'bd_signal.last_signal_kind',
+    Uint16List.sublistView(tables.bdSignal.lastSignalKind, 0, tables.bdSignal.length),
+  );
+  visit('bd_primitive.present', Uint32List.sublistView(tables.bdPrimitive.present, 0, tables.bdPrimitive.length));
+  visit('bd_primitive.prim_res_id', Uint16List.sublistView(tables.bdPrimitive.primResId, 0, tables.bdPrimitive.length));
+  visit(
+    'bd_foreign_call.present',
+    Uint32List.sublistView(tables.bdForeignCall.present, 0, tables.bdForeignCall.length),
+  );
+  visit(
+    'bd_foreign_call.library_path_at',
+    Uint32List.sublistView(tables.bdForeignCall.libraryPathAt, 0, tables.bdForeignCall.length),
+  );
+  visit(
+    'bd_foreign_call.library_path_len',
+    Uint32List.sublistView(tables.bdForeignCall.libraryPathLen, 0, tables.bdForeignCall.length),
+  );
+  visit(
+    'bd_foreign_call.entry_point_at',
+    Uint32List.sublistView(tables.bdForeignCall.entryPointAt, 0, tables.bdForeignCall.length),
+  );
+  visit(
+    'bd_foreign_call.entry_point_len',
+    Uint32List.sublistView(tables.bdForeignCall.entryPointLen, 0, tables.bdForeignCall.length),
+  );
+  visit(
+    'fp_numeric_range.present',
+    Uint32List.sublistView(tables.fpNumericRange.present, 0, tables.fpNumericRange.length),
+  );
+  visit('fp_numeric_range.min', Float64List.sublistView(tables.fpNumericRange.min, 0, tables.fpNumericRange.length));
+  visit('fp_numeric_range.max', Float64List.sublistView(tables.fpNumericRange.max, 0, tables.fpNumericRange.length));
+  visit('fp_graph.plot_names_first', Uint32List.sublistView(tables.fpGraph.plotNamesFirst, 0, tables.fpGraph.length));
+  visit('fp_graph.plot_names_count', Uint32List.sublistView(tables.fpGraph.plotNamesCount, 0, tables.fpGraph.length));
+  visit('fp_graph.plot_colors_first', Uint32List.sublistView(tables.fpGraph.plotColorsFirst, 0, tables.fpGraph.length));
+  visit('fp_graph.plot_colors_count', Uint32List.sublistView(tables.fpGraph.plotColorsCount, 0, tables.fpGraph.length));
+  visit('inflated', tables.inflated);
+  visit('strings', tables.strings);
+}

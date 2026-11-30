@@ -184,7 +184,22 @@ String _dart() {
     ..writeln()
     ..writeln('  /// The [length] characters at [at] of [strings].')
     ..writeln('  String text(int at, int length) => String.fromCharCodes(strings, at, at + length);')
-    ..writeln('}');
+    ..writeln('}')
+    ..writeln()
+    ..writeln('void visitColumns(DocTables tables, void Function(String name, TypedData column) visit) {');
+  for (final table in tables) {
+    final field = _camel(table.name);
+    for (final column in _columns(table)) {
+      out.writeln(
+        "  visit('${table.name}.${_snake(column.name)}', "
+        '${column.type.dartList}.sublistView(tables.$field.${column.name}, 0, tables.$field.length));',
+      );
+    }
+  }
+  for (final arena in arenas) {
+    out.writeln("  visit('${arena.name}', tables.${arena.name});");
+  }
+  out.writeln('}');
   return out.toString();
 }
 

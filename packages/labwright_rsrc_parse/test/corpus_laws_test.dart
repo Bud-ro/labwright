@@ -8,6 +8,7 @@ import 'corpus/const_value_census.dart';
 import 'corpus/corpus_coverage.dart';
 import 'corpus/corpus_invariants.dart';
 import 'corpus/corpus_snapshot.dart';
+import 'corpus/doc_digest.dart';
 import 'corpus/heap_edit.dart';
 import 'corpus/invariants.dart';
 import 'corpus/ir_json.dart';
@@ -35,6 +36,7 @@ void main() {
   group('invariants', invariantsTests);
   group('heap_edit', heapEditTests);
   group('corpus_snapshot', corpusSnapshotTests);
+  group('doc_digest', docDigestTests);
   group('ir_json', irJsonTests);
   group('model_serialize', modelSerializeTests);
   group('writer_scoreboard', writerScoreboardTests);
