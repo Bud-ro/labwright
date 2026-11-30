@@ -105,3 +105,32 @@ test "a snippet gives up the VI in its chunk, and nothing when the chunk is abse
     try std.testing.expect(!isPng(vi));
     try std.testing.expect(!isPng(&@as([4]u8, @splat(0))));
 }
+
+test "a damaged snippet gives up a VI inside its bytes or nothing" {
+    const gpa = std.testing.allocator;
+    const vi = container.magic ++ [_]u8{ 0, 3, 1, 2, 3, 4 };
+    const whole = try buildPng(gpa, &.{
+        .{ .kind = "IHDR", .data = &@as([13]u8, @splat(0)) },
+        .{ .kind = vi_chunk, .data = vi },
+        .{ .kind = end_chunk, .data = "" },
+    });
+    defer gpa.free(whole);
+    const damaged = try gpa.alloc(u8, whole.len);
+    defer gpa.free(damaged);
+    var state: std.Random.DefaultPrng = .init(7);
+    const random = state.random();
+    var found: usize = 0;
+    for (0..20000) |_| {
+        @memcpy(damaged, whole);
+        for (0..1 + random.uintLessThan(usize, 3)) |_| {
+            const at = signature.len + random.uintLessThan(usize, damaged.len - signature.len);
+            if (random.boolean()) damaged[at] = random.int(u8) else damaged[at] ^= @as(u8, 1) << random.int(u3);
+        }
+        const cut = damaged[0 .. damaged.len - random.uintLessThan(usize, 4)];
+        const embedded = embeddedVi(cut) orelse continue;
+        found += 1;
+        try std.testing.expect(container.hasMagic(embedded));
+        try std.testing.expect(@intFromPtr(embedded.ptr) >= @intFromPtr(cut.ptr) and @intFromPtr(embedded.ptr) + embedded.len <= @intFromPtr(cut.ptr) + cut.len);
+    }
+    try std.testing.expect(found != 0);
+}
