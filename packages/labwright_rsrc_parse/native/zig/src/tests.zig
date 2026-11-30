@@ -529,6 +529,62 @@ test "a front panel heap reads items, help text, numeric ranges and plots" {
     try testing.expectEqualStrings("%", doc.text(o.items(.display_format_at)[2], o.items(.display_format_len)[2]));
 }
 
+test "a diagram heap reads wide ids, an array index, a signal, terminals, a frame colour and a foreign call" {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.add(&.{ heap.lead.open_first, heap.GroupTag.entry, heap.header.item_count, heap.type_tag.long, 0, @truncate(heap.BdClass.array), heap.type_tag.oid, heap.wide_bit, 0, 0x00, 0x01, 0x86, 0xa0 });
+    try r.add(&.{ heap.lead.ref, 0x19, heap.reference.item_count, heap.type_tag.oid, heap.wide_bit, 0, 0x00, 0x01, 0x86, 0xa1 });
+    try r.group(heap.GroupTag.array_index);
+    try r.attr8(heap.Raw.array_elem_value, 7);
+    try r.close();
+    try r.attr8(heap.Raw.array_elem_value, 9);
+    try r.close();
+    try r.open(heap.BdClass.signal, 2);
+    try r.attr16(heap.Raw.last_signal_kind, 0x1234);
+    try r.add(&.{ heap.lead.counted, @truncate(heap.Raw.compressed_wire_table), 3, 0xaa, 0xbb, 0xcc });
+    try r.add(&.{ heap.lead.counted, @truncate(heap.Raw.term_bounds), heap.rect_payload_len, 0xff, 0xfe, 0, 3, 0, 14, 0, 19 });
+    try r.attr16(heap.Raw.term_bmps, 0x0102);
+    try r.close();
+    try r.open(heap.BdClass.case_structure, 3);
+    try r.attr32(heap.Raw.struct_color, 0x00a1b2c3);
+    try r.add(&.{ heap.lead.record, @backingInt(heap.Opcode.caption), heap.escaped_len, 0, 4, 'w', 'i', 'd', 'e' });
+    try r.close();
+    try r.open(heap.BdClass.call_library, 4);
+    try r.record(.path, heap.path_magic ++ [_]u8{ 0, 0, 0, 0, 0, 0, 0, 2, 3, 'l', 'i', 'b', 5, 'a', '.', 'd', 'l', 'l' });
+    try r.record(.symbol_name, "entry");
+    try r.close();
+    const body = try r.body();
+    defer gpa.free(body);
+    const doc = try parseHeap("BDHb", body);
+    defer doc.deinit();
+
+    const o = doc.tables.object;
+    try testing.expectEqualSlices(u32, &.{ 100000, 2, 3, 4 }, o.items(.oid));
+    try testing.expectEqualSlices(u32, &.{100001}, doc.tables.ref.items(.target));
+    try testing.expect(o.items(.present)[0].array_index);
+    try testing.expectEqual(7, o.items(.array_index)[0]);
+
+    const signal = doc.tables.bd_signal;
+    try testing.expectEqual(0x1234, signal.items(.last_signal_kind)[0]);
+    try testing.expectEqualSlices(u8, &.{ 0xaa, 0xbb, 0xcc }, body[signal.items(.wire_table_at)[0]..][0..signal.items(.wire_table_len)[0]]);
+    try testing.expect(o.items(.present)[1].term_bounds and o.items(.present)[1].term_bmp);
+    try testing.expectEqual(-2, o.items(.term_bounds_top)[1]);
+    try testing.expectEqual(3, o.items(.term_bounds_left)[1]);
+    try testing.expectEqual(14, o.items(.term_bounds_bottom)[1]);
+    try testing.expectEqual(19, o.items(.term_bounds_right)[1]);
+    try testing.expectEqual(0x0102, o.items(.term_bmp)[1]);
+
+    try testing.expectEqual(0xa1b2c3, o.items(.chrome_rgb)[2]);
+    try testing.expectEqualStrings("wide", doc.text(o.items(.label_at)[2], o.items(.label_len)[2]));
+    try testing.expectEqual(heap.escaped_header_len + 4, o.items(.label_length)[2]);
+    try testing.expectEqualStrings("wide", body[o.items(.label_offset)[2] + heap.escaped_header_len ..][0..4]);
+
+    const call = doc.tables.bd_foreign_call;
+    try testing.expectEqualStrings("lib/a.dll", doc.text(call.items(.library_path_at)[0], call.items(.library_path_len)[0]));
+    try testing.expectEqualStrings("entry", doc.text(call.items(.entry_point_at)[0], call.items(.entry_point_len)[0]));
+    try testing.expect(o.items(.type_evidence)[3].path and o.items(.type_evidence)[3].cln_node);
+}
+
 test "a constant keeps the flat bytes and the text of its value" {
     var r: Records = .{};
     defer r.deinit();

@@ -145,3 +145,29 @@ test "a document is parsed, laid out, edited and released through the C ABI" {
     lw_release(doc);
     lw_release(doc);
 }
+
+test "loose sections become a document through the C ABI, or name the one out of range" {
+    const stored = [_]u8{ 1, 2, 3 };
+    const inflated = [_]u8{ 4, 5 };
+    var sections = [_]t.LooseSection{
+        .{ .tag = 1, .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = 3, .body_at = 0, .body_len = 3, .compressed = 0 },
+        .{ .tag = 2, .index = 1, .sec_rel = 8, .stored_at = 1, .stored_len = 2, .body_at = 0, .body_len = 2, .compressed = 1 },
+    };
+    var handle: ?*Handle = null;
+    var detail: u64 = 0;
+    try std.testing.expectEqual(t.Status.ok, lw_parse_sections(&stored, stored.len, &inflated, inflated.len, &sections, sections.len, .{ .heaps = true }, &handle, &detail));
+    var layout: t.Layout = undefined;
+    lw_columns(handle.?, &layout);
+    try std.testing.expectEqual(2, layout.column_len[@backingInt(t.ColumnId.section_tag)]);
+    try std.testing.expectEqual(0, layout.column_len[@backingInt(t.ColumnId.container_data_size)]);
+    try std.testing.expectEqual(inflated.len, layout.buffer_size[@backingInt(t.BufferId.inflated)]);
+    const copied: [*]const u8 = @ptrFromInt(@as(usize, @intCast(layout.buffer_address[@backingInt(t.BufferId.inflated)])));
+    try std.testing.expectEqualSlices(u8, &inflated, copied[0..inflated.len]);
+    try std.testing.expect(copied != @as([*]const u8, &inflated));
+    lw_release(handle.?);
+
+    sections[1].body_len = 3;
+    try std.testing.expectEqual(t.Status.bad_section_span, lw_parse_sections(&stored, stored.len, &inflated, inflated.len, &sections, sections.len, .{}, &handle, &detail));
+    try std.testing.expectEqual(null, handle);
+    try std.testing.expectEqual(1, detail);
+}
