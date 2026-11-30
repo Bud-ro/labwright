@@ -13,10 +13,12 @@ the top of the file. The end goal is a decoder for _every_ resource type.
 
 ## Native parser
 
-The container, the sections, inflation and the heap walk are a Zig library in `native/zig`;
-`hook/build.dart` builds it with `zig build` (Zig 0.17.1 as `zig` on `PATH`) and the Dart side
-binds it over FFI. `dart run`, `dart test`, `dart build` and `flutter` run the hook; `dart compile
-exe` does not bundle the library. The hook reads the user-defines of this package from the
+The container, the sections and the heap walk are a SPARK library in `native/spark`, which
+inflates and deflates through the system zlib; `hook/build.dart` builds it with `gprbuild`
+(found on `PATH`, else through `alr exec`, with the GNAT 16.1.0 and GPRbuild 26.0.1 pinned in
+`native/spark/alire.toml`) and the Dart side binds it over FFI. `dart run`, `dart test`,
+`dart build` and `flutter` run the hook; `dart compile exe` does not bundle the library. The
+hook builds for the host only, and reads the user-defines of this package from the
 `pubspec.yaml` of the workspace or app being built; it sees no environment variable but `PATH`
 and the few others the hook runner lets through.
 
@@ -24,18 +26,16 @@ and the few others the hook runner lets through.
 hooks:
   user_defines:
     labwright_rsrc_parse:
-      optimize: ReleaseSafe             # the Zig optimize mode, ReleaseFast unless set
-      zig: /opt/zig/zig                 # the Zig executable, `zig` unless set
+      optimize: checked                 # `release` unless set; `checked` keeps the run-time checks
       implementation: build/other/lib   # a directory holding another build of the library
 ```
 
-`implementation` skips Zig altogether and bundles the `liblabwright_rsrc.so` (or `.dylib`, or
-`labwright_rsrc.dll`) found in that directory, so any implementation of the C ABI can be run
-through the same binding, tests and benchmarks. A relative path counts from that `pubspec.yaml`. `zig build test` runs the library's own tests, `zig build wasm`
-builds it for `wasm32-freestanding`, and `zig build bench -- <directory> [passes]` times it
-over a directory of VIs. `zig build fuzz -- <directory> [rounds] [seed] [stride]` parses, walks,
-inflates and re-emits mutations of every VI in a `ReleaseSafe` build, where an out-of-bounds
-index or an overflow stops the run with the file and round it happened on.
+`implementation` skips the build altogether and bundles the `liblabwright_rsrc.so` (or
+`.dylib`, or `labwright_rsrc.dll`) found in that directory, so any implementation of the C ABI
+can be run through the same binding, tests and benchmarks; `tool/diff_native.dart` compares two
+such directories over the corpus and its mutations. A relative path counts from that
+`pubspec.yaml`. `native/spark/README.md` gives the proof command (`./prove.sh`), the library's
+own tests, fuzzer, digest checker and bench, and what the proof assumes of the C around it.
 
 `native/labwright_rsrc.h` is the whole contract, generated from `tool/doc_schema.dart`: a few
 entry points, no callbacks and no state between calls. A parse returns one block, a single

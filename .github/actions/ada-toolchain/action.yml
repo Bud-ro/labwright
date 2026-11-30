@@ -1,0 +1,31 @@
+name: Ada toolchain
+description: >-
+  Installs the GNAT, GPRbuild and GNATprove releases pinned in
+  packages/labwright_rsrc_parse/native/spark/alire.toml through Alire, puts them on PATH and
+  installs the zlib headers the SPARK parser links against.
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.local/share/alire
+          ~/.config/alire
+          packages/labwright_rsrc_parse/native/spark/alire
+        key: alire-${{ runner.os }}-${{ hashFiles('packages/labwright_rsrc_parse/native/spark/alire.toml') }}
+
+    - uses: alire-project/setup-alire@v4
+      with:
+        version: 2.1.1
+        toolchain: --disable-assistant
+
+    - name: install zlib
+      shell: bash
+      run: sudo apt-get install -y zlib1g-dev
+
+    - name: put the pinned toolchain on PATH
+      shell: bash
+      working-directory: packages/labwright_rsrc_parse/native/spark
+      run: |
+        alr -n toolchain --select gnat_native=16.1.0 gprbuild=26.0.1
+        alr -n exec -- sh -c 'for tool in gnat gprbuild gnatprove; do dirname "$(command -v $tool)"; done' >> "$GITHUB_PATH"

@@ -11,9 +11,6 @@ doc/api/
 .init_tmp/
 .hot_tmp/
 
-# Zig
-zig-out/
-.zig-cache/
 
 # Native build artifacts
 *.o

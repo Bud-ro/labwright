@@ -1,7 +1,0 @@
-.{
-    .name = .labwright_rsrc,
-    .version = "0.0.1",
-    .fingerprint = 0xa34e9ac0cca741b9,
-    .minimum_zig_version = "0.17.1",
-    .paths = .{ "build.zig", "build.zig.zon", "src" },
-}

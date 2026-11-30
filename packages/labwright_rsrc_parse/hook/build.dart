@@ -4,34 +4,23 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
 const _library = 'labwright_rsrc';
-const _buildStep = 'lib';
+const _project = 'labwright_rsrc.gpr';
 const _implementationDefine = 'implementation';
-const _zigDefine = 'zig';
-const _defaultZig = 'zig';
 const _optimizeDefine = 'optimize';
-const _defaultOptimize = 'ReleaseFast';
-const _optimizeModes = {'Debug', 'ReleaseSafe', 'ReleaseFast', 'ReleaseSmall'};
+const _defaultOptimize = 'release';
+const _optimizeModes = {'release', 'checked'};
+const _gprbuild = 'gprbuild';
+const _alire = 'alr';
+const _alireExec = ['-n', 'exec', '--'];
+const _sourceFolders = ['src/', 'c/'];
+const _projectFiles = [_project, 'spark.adc', '../labwright_rsrc.h'];
 
-final _zigArchitectures = {
-  Architecture.arm: 'arm',
-  Architecture.arm64: 'aarch64',
-  Architecture.ia32: 'x86',
-  Architecture.riscv32: 'riscv32',
-  Architecture.riscv64: 'riscv64',
-  Architecture.x64: 'x86_64',
-};
-
-String _zigTarget(OS os, Architecture architecture) {
-  final cpu = _zigArchitectures[architecture];
-  final system = switch (os) {
-    OS.linux => architecture == Architecture.arm ? 'linux-gnueabihf' : 'linux-gnu',
-    OS.macOS => 'macos',
-    OS.windows => 'windows-gnu',
-    OS.android => architecture == Architecture.arm ? 'linux-androideabi' : 'linux-android',
-    _ => null,
-  };
-  if (cpu == null || system == null) throw UnsupportedError('no Zig target for $os on $architecture');
-  return '$cpu-$system';
+Future<ProcessResult?> _start(String executable, List<String> arguments, Directory source) async {
+  try {
+    return await Process.run(executable, arguments, workingDirectory: source.path);
+  } on ProcessException {
+    return null;
+  }
 }
 
 void main(List<String> args) async {
@@ -57,43 +46,53 @@ void main(List<String> args) async {
     if (!_optimizeModes.contains(optimize)) {
       throw ArgumentError.value(optimize, _optimizeDefine, 'not one of ${_optimizeModes.join(', ')}');
     }
-    final zig = input.userDefines[_zigDefine] as String? ?? _defaultZig;
-    final source = Directory.fromUri(input.packageRoot.resolve('native/zig/'));
-    final prefix = input.outputDirectory.resolve('zig-out/');
+    if (code.targetOS != OS.current || code.targetArchitecture != Architecture.current) {
+      throw UnsupportedError(
+        'labwright_rsrc_parse builds its parser with the native GNAT toolchain, which targets '
+        '${OS.current} on ${Architecture.current}, not ${code.targetOS} on ${code.targetArchitecture}. '
+        'Name a directory holding a prebuilt $library in the `$_implementationDefine` user-define of this package.',
+      );
+    }
+    final source = Directory.fromUri(input.packageRoot.resolve('native/spark/'));
+    final tree = input.outputDirectoryShared.resolve('spark/');
     final arguments = [
-      'build',
-      _buildStep,
-      '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
-      '-Doptimize=$optimize',
-      '--prefix',
-      prefix.toFilePath(),
-      '--cache-dir',
-      input.outputDirectoryShared.resolve('zig-cache/').toFilePath(),
+      '-q',
+      '-j0',
+      '-P',
+      _project,
+      '-XLW_MODE=$optimize',
+      '--relocate-build-tree=${tree.toFilePath()}',
     ];
-    final ProcessResult result;
-    try {
-      result = await Process.run(zig, arguments, workingDirectory: source.path);
-    } on ProcessException catch (error) {
+    var command = [_gprbuild, ...arguments];
+    var result = await _start(command.first, arguments, source);
+    if (result == null) {
+      command = [_alire, ..._alireExec, ...command];
+      result = await _start(command.first, command.sublist(1), source);
+    }
+    if (result == null) {
       throw StateError(
-        'labwright_rsrc_parse builds its parser with Zig 0.17.1 and `$zig` did not start (${error.message}). '
-        'Put `zig` on PATH, or name the executable in the `$_zigDefine` user-define of this package.',
+        'labwright_rsrc_parse builds its parser with GNAT and neither `$_gprbuild` nor `$_alire` started. '
+        'Put the `gprbuild` and `gnat_native` of ${source.path}alire.toml on PATH, or install Alire.',
       );
     }
     if (result.exitCode != 0) {
-      throw StateError('`$zig ${arguments.join(' ')}` failed in ${source.path}:\n${result.stdout}\n${result.stderr}');
+      throw StateError(
+        '`${command.join(' ')}` failed in ${source.path}:\n${result.stdout}\n${result.stderr}',
+      );
     }
-    final folder = code.targetOS == OS.windows ? 'bin/' : 'lib/';
     output.assets.code.add(
       CodeAsset(
         package: input.packageName,
         name: _library,
         linkMode: DynamicLoadingBundled(),
-        file: prefix.resolve(folder).resolve(library),
+        file: tree.resolve('lib/$optimize/').resolve(library),
       ),
     );
     output.dependencies.addAll([
-      for (final entity in source.listSync(recursive: true))
-        if (entity is File && !entity.path.contains('zig-out') && !entity.path.contains('.zig-cache')) entity.uri,
+      for (final file in _projectFiles) source.uri.resolve(file),
+      for (final folder in _sourceFolders)
+        for (final entity in Directory.fromUri(source.uri.resolve(folder)).listSync(recursive: true))
+          if (entity is File) entity.uri,
     ]);
   });
 }

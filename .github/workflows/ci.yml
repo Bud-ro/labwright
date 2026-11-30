@@ -6,12 +6,8 @@ on:
 
 jobs:
   dart:
-    name: dart (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    name: dart
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -23,9 +19,7 @@ jobs:
         with:
           sdk: 3.13.4
 
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.1
+      - uses: ./.github/actions/ada-toolchain
 
       - run: dart pub get
       - name: check formatting
@@ -42,15 +36,6 @@ jobs:
           dart run packages/labwright_rsrc_parse/tool/gen_doc_tables.dart
           git diff --exit-code
       - run: dart analyze --fatal-infos
-      - name: check, test and cross-build the Zig parser
-        shell: bash
-        working-directory: packages/labwright_rsrc_parse/native/zig
-        run: |
-          zig fmt --check .
-          zig build test
-          zig build wasm
-          zig build fuzz-exe
-          zig build lib -Dtarget=aarch64-linux-android
       - name: test all packages
         shell: bash
         run: |
@@ -60,6 +45,37 @@ jobs:
               ( cd "$p" && dart test -x corpus ) || exit 1
             fi
           done
+
+  spark:
+    name: spark parser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/ada-toolchain
+
+      - name: check the ban list
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/spark
+        run: |
+          ./check_bans.sh
+          ./check_bans.sh --self-test
+
+      - name: build and test the release and checked libraries
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/spark
+        run: |
+          for mode in release checked; do
+            gprbuild -q -j0 -P labwright_rsrc.gpr -XLW_MODE=$mode
+            gprbuild -q -j0 -P tests/tests.gpr -XLW_MODE=$mode
+            LD_LIBRARY_PATH=lib/$mode obj/tests/lw_tests
+          done
+          gprbuild -q -P bench/bench.gpr
+
+      - name: prove
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/spark
+        run: ./prove.sh
 
   flutter:
     name: flutter apps
@@ -71,9 +87,7 @@ jobs:
         with:
           channel: stable
 
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.1
+      - uses: ./.github/actions/ada-toolchain
 
       - name: analyze + test apps
         shell: bash
@@ -95,9 +109,7 @@ jobs:
         with:
           channel: stable
 
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.1
+      - uses: ./.github/actions/ada-toolchain
 
       - run: dart pub get
 
@@ -111,10 +123,13 @@ jobs:
       - name: fetch the corpora
         run: dart run tool/fetch_corpus.dart
 
-      - name: fuzz the Zig parser over the corpus
+      - name: fuzz the checked SPARK parser and check its digests over the corpus
         shell: bash
-        working-directory: packages/labwright_rsrc_parse/native/zig
-        run: zig build fuzz -- ../../../../corpus/vi 2
+        working-directory: packages/labwright_rsrc_parse/native/spark
+        run: |
+          gprbuild -q -j0 -P tests/tests.gpr -XLW_MODE=checked
+          LD_LIBRARY_PATH=lib/checked obj/tests/lw_fuzz ../../../../corpus/vi 2
+          LD_LIBRARY_PATH=lib/checked obj/tests/lw_digest ../../../../corpus/vi ../../test/doc_digests.txt
 
       - name: corpus tests
         shell: bash
