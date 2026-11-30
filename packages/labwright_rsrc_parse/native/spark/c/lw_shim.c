@@ -73,13 +73,17 @@ extern void lw_spark_sections_build(const uint8_t *file, uint64_t file_count, co
 extern void lw_spark_heap_sizes(uint64_t *sizes);
 extern void lw_spark_heap_estimate(uint64_t file_length, const void *rows, uint64_t rows_count,
                                    uint64_t inflated_length, uint64_t *needed);
+extern void lw_spark_block_capacity(const uint8_t *file, uint64_t file_count, const void *rows, uint64_t rows_count,
+                                    uint64_t inflated_length, uint64_t has_container, const uint64_t *capacities,
+                                    uint64_t *output);
 extern void lw_spark_heap_walk(const uint8_t *file, uint64_t file_count, const void *rows, uint64_t rows_count,
                                const uint8_t *inflated, uint64_t inflated_count, uint64_t inflated_length,
-                               uint64_t has_container, void *stack, uint64_t stack_count, void *heaps,
-                               uint64_t heaps_count, void *objects, uint64_t objects_count, void *bounds,
-                               uint64_t bounds_count, void *colors, uint64_t colors_count, void *details,
-                               uint64_t details_count, void *refs, uint64_t refs_count, void *text_runs,
-                               uint64_t text_runs_count, void *items, uint64_t items_count, void *selector_ranges,
+                               uint64_t has_container, uint64_t walk_heaps, void *stack, uint64_t stack_count,
+                               void *heaps, uint64_t heaps_count, void *objects, uint64_t objects_count,
+                               void *bounds, uint64_t bounds_count, void *colors, uint64_t colors_count,
+                               void *details, uint64_t details_count, void *refs, uint64_t refs_count,
+                               void *text_runs, uint64_t text_runs_count, void *items, uint64_t items_count,
+                               void *selector_ranges,
                                uint64_t selector_ranges_count, void *selector_strings,
                                uint64_t selector_strings_count, void *plot_names, uint64_t plot_names_count,
                                void *plot_colors, uint64_t plot_colors_count, void *constants,
@@ -88,23 +92,8 @@ extern void lw_spark_heap_walk(const uint8_t *file, uint64_t file_count, const v
                                uint64_t calls_count, void *numerics, uint64_t numerics_count, void *graphs,
                                uint64_t graphs_count, uint8_t *strings, uint64_t strings_count, void *ref_source,
                                uint64_t ref_source_count, void *plot_name_source, uint64_t plot_name_source_count,
-                               void *plot_color_source, uint64_t plot_color_source_count, uint64_t *needed,
-                               uint64_t *output);
-extern void lw_spark_seal(const uint8_t *file, uint64_t file_count, const void *rows, uint64_t rows_count,
-                          const uint8_t *inflated, uint64_t inflated_count, uint64_t inflated_length,
-                          uint64_t has_container, const void *heaps, uint64_t heaps_count, const void *objects,
-                          uint64_t objects_count, const void *bounds, uint64_t bounds_count, const void *colors,
-                          uint64_t colors_count, const void *details, uint64_t details_count, const void *refs,
-                          uint64_t refs_count, const void *text_runs, uint64_t text_runs_count, const void *items,
-                          uint64_t items_count, const void *selector_ranges, uint64_t selector_ranges_count,
-                          const void *selector_strings, uint64_t selector_strings_count, const void *plot_names,
-                          uint64_t plot_names_count, const void *plot_colors, uint64_t plot_colors_count,
-                          const void *constants, uint64_t constants_count, const void *frame_rows,
-                          uint64_t frame_rows_count, const void *signals, uint64_t signals_count,
-                          const void *primitives, uint64_t primitives_count, const void *calls,
-                          uint64_t calls_count, const void *numerics, uint64_t numerics_count, const void *graphs,
-                          uint64_t graphs_count, const uint8_t *strings, uint64_t strings_count, uint8_t *block,
-                          uint64_t block_count, uint64_t *output);
+                               void *plot_color_source, uint64_t plot_color_source_count, uint8_t *block,
+                               uint64_t block_count, uint64_t *needed, uint64_t *output);
 extern void lw_spark_emit_open(const uint8_t *doc, uint64_t doc_count, const lw_edit *edits, uint64_t edits_count,
                                const uint8_t *payloads, uint64_t payloads_count, uint64_t *output);
 extern void lw_spark_emit_measure(const uint8_t *file, uint64_t file_count, const lw_edit *edits,
@@ -213,61 +202,47 @@ static int lw_scratch_reserve(lw_scratch *scratch) {
 
 static lw_status lw_walk(const uint8_t *file, uint64_t file_count, const void *rows, uint64_t rows_count,
                          const uint8_t *inflated, uint64_t inflated_count, uint64_t inflated_length,
-                         uint64_t has_container, uint64_t *slots, lw_scratch *scratch) {
+                         uint64_t has_container, uint64_t walk_heaps, uint64_t *slots, lw_scratch *scratch,
+                         lw_doc **out) {
+  uint64_t block_capacity = 0;
   lw_spark_heap_sizes(scratch->size);
-  lw_spark_heap_estimate(file_count, rows, rows_count, inflated_length, scratch->capacity);
+  if (walk_heaps != 0) lw_spark_heap_estimate(file_count, rows, rows_count, inflated_length, scratch->capacity);
   for (int walk = 0; walk < LW_SHIM_MAX_WALKS; walk++) {
     if (!lw_scratch_reserve(scratch)) return LW_OUT_OF_MEMORY;
-    lw_spark_heap_walk(file, file_count, rows, rows_count, inflated, inflated_count, inflated_length,
-                       has_container, LW_TABLE(scratch, LW_SCRATCH_STACK), LW_TABLE(scratch, LW_SCRATCH_HEAP),
-                       LW_TABLE(scratch, LW_SCRATCH_OBJECT), LW_TABLE(scratch, LW_SCRATCH_BOUNDS),
-                       LW_TABLE(scratch, LW_SCRATCH_COLOR), LW_TABLE(scratch, LW_SCRATCH_DETAIL),
-                       LW_TABLE(scratch, LW_SCRATCH_REF), LW_TABLE(scratch, LW_SCRATCH_TEXT_RUN),
-                       LW_TABLE(scratch, LW_SCRATCH_ITEM), LW_TABLE(scratch, LW_SCRATCH_SELECTOR_RANGE),
-                       LW_TABLE(scratch, LW_SCRATCH_SELECTOR_STRING), LW_TABLE(scratch, LW_SCRATCH_PLOT_NAME),
-                       LW_TABLE(scratch, LW_SCRATCH_PLOT_COLOR), LW_TABLE(scratch, LW_SCRATCH_CONSTANT),
-                       LW_TABLE(scratch, LW_SCRATCH_FRAMES), LW_TABLE(scratch, LW_SCRATCH_SIGNAL),
-                       LW_TABLE(scratch, LW_SCRATCH_PRIMITIVE), LW_TABLE(scratch, LW_SCRATCH_FOREIGN_CALL),
-                       LW_TABLE(scratch, LW_SCRATCH_NUMERIC_RANGE), LW_TABLE(scratch, LW_SCRATCH_GRAPH),
-                       LW_TABLE(scratch, LW_SCRATCH_STRINGS), LW_TABLE(scratch, LW_SCRATCH_REF_SOURCE),
-                       LW_TABLE(scratch, LW_SCRATCH_PLOT_NAME_SOURCE),
-                       LW_TABLE(scratch, LW_SCRATCH_PLOT_COLOR_SOURCE), scratch->needed, slots);
+    lw_spark_block_capacity(file, file_count, rows, rows_count, inflated_length, has_container, scratch->capacity,
+                            slots);
     if (slots[LW_SLOT_STATUS] != LW_OK) return (lw_status)slots[LW_SLOT_STATUS];
-    if (slots[LW_SLOT_DONE] != 0) {
-      for (int i = 0; i < LW_SCRATCH_COUNT; i++) scratch->count[i] = scratch->needed[i];
+    if (slots[LW_SLOT_BLOCK_SIZE] > block_capacity) block_capacity = slots[LW_SLOT_BLOCK_SIZE];
+    uint8_t *block = lw_allocate(block_capacity, 1);
+    if (block == NULL) return LW_OUT_OF_MEMORY;
+    lw_spark_heap_walk(file, file_count, rows, rows_count, inflated, inflated_count, inflated_length,
+                       has_container, walk_heaps, LW_TABLE(scratch, LW_SCRATCH_STACK),
+                       LW_TABLE(scratch, LW_SCRATCH_HEAP), LW_TABLE(scratch, LW_SCRATCH_OBJECT),
+                       LW_TABLE(scratch, LW_SCRATCH_BOUNDS), LW_TABLE(scratch, LW_SCRATCH_COLOR),
+                       LW_TABLE(scratch, LW_SCRATCH_DETAIL), LW_TABLE(scratch, LW_SCRATCH_REF),
+                       LW_TABLE(scratch, LW_SCRATCH_TEXT_RUN), LW_TABLE(scratch, LW_SCRATCH_ITEM),
+                       LW_TABLE(scratch, LW_SCRATCH_SELECTOR_RANGE), LW_TABLE(scratch, LW_SCRATCH_SELECTOR_STRING),
+                       LW_TABLE(scratch, LW_SCRATCH_PLOT_NAME), LW_TABLE(scratch, LW_SCRATCH_PLOT_COLOR),
+                       LW_TABLE(scratch, LW_SCRATCH_CONSTANT), LW_TABLE(scratch, LW_SCRATCH_FRAMES),
+                       LW_TABLE(scratch, LW_SCRATCH_SIGNAL), LW_TABLE(scratch, LW_SCRATCH_PRIMITIVE),
+                       LW_TABLE(scratch, LW_SCRATCH_FOREIGN_CALL), LW_TABLE(scratch, LW_SCRATCH_NUMERIC_RANGE),
+                       LW_TABLE(scratch, LW_SCRATCH_GRAPH), LW_TABLE(scratch, LW_SCRATCH_STRINGS),
+                       LW_TABLE(scratch, LW_SCRATCH_REF_SOURCE), LW_TABLE(scratch, LW_SCRATCH_PLOT_NAME_SOURCE),
+                       LW_TABLE(scratch, LW_SCRATCH_PLOT_COLOR_SOURCE), block, block_capacity, scratch->needed,
+                       slots);
+    if (slots[LW_SLOT_STATUS] == LW_OK && slots[LW_SLOT_DONE] != 0) {
+      uint8_t *fitted = realloc(block, (size_t)slots[LW_SLOT_BLOCK_SIZE]);
+      *out = (lw_doc *)(fitted != NULL ? fitted : block);
       return LW_OK;
     }
+    free(block);
+    if (slots[LW_SLOT_STATUS] != LW_OK) return (lw_status)slots[LW_SLOT_STATUS];
+    if (slots[LW_SLOT_BLOCK_SIZE] > block_capacity) block_capacity = slots[LW_SLOT_BLOCK_SIZE];
     for (int i = 0; i < LW_SCRATCH_COUNT; i++) {
       if (scratch->needed[i] > scratch->capacity[i]) scratch->capacity[i] = scratch->needed[i];
     }
   }
   return LW_OUT_OF_MEMORY;
-}
-
-static lw_status lw_seal(const uint8_t *file, uint64_t file_count, const void *rows, uint64_t rows_count,
-                         const uint8_t *inflated, uint64_t inflated_count, uint64_t inflated_length,
-                         uint64_t has_container, const lw_scratch *scratch, uint64_t *slots, lw_doc **out) {
-  const uint64_t block_size = slots[LW_SLOT_BLOCK_SIZE];
-  uint8_t *block = lw_allocate(block_size, 1);
-  if (block == NULL) return LW_OUT_OF_MEMORY;
-  lw_spark_seal(file, file_count, rows, rows_count, inflated, inflated_count, inflated_length, has_container,
-                LW_TABLE(scratch, LW_SCRATCH_HEAP), LW_TABLE(scratch, LW_SCRATCH_OBJECT),
-                LW_TABLE(scratch, LW_SCRATCH_BOUNDS), LW_TABLE(scratch, LW_SCRATCH_COLOR),
-                LW_TABLE(scratch, LW_SCRATCH_DETAIL), LW_TABLE(scratch, LW_SCRATCH_REF),
-                LW_TABLE(scratch, LW_SCRATCH_TEXT_RUN), LW_TABLE(scratch, LW_SCRATCH_ITEM),
-                LW_TABLE(scratch, LW_SCRATCH_SELECTOR_RANGE), LW_TABLE(scratch, LW_SCRATCH_SELECTOR_STRING),
-                LW_TABLE(scratch, LW_SCRATCH_PLOT_NAME), LW_TABLE(scratch, LW_SCRATCH_PLOT_COLOR),
-                LW_TABLE(scratch, LW_SCRATCH_CONSTANT), LW_TABLE(scratch, LW_SCRATCH_FRAMES),
-                LW_TABLE(scratch, LW_SCRATCH_SIGNAL), LW_TABLE(scratch, LW_SCRATCH_PRIMITIVE),
-                LW_TABLE(scratch, LW_SCRATCH_FOREIGN_CALL), LW_TABLE(scratch, LW_SCRATCH_NUMERIC_RANGE),
-                LW_TABLE(scratch, LW_SCRATCH_GRAPH), LW_TABLE(scratch, LW_SCRATCH_STRINGS), block, block_size,
-                slots);
-  if (slots[LW_SLOT_DONE] == 0) {
-    free(block);
-    return LW_OUT_OF_MEMORY;
-  }
-  *out = (lw_doc *)block;
-  return LW_OK;
 }
 
 LW_EXPORT lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **out, uint64_t *detail) {
@@ -292,12 +267,9 @@ LW_EXPORT lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, l
     if (stream.state != NULL) inflateEnd(&stream);
     status = (lw_status)slots[LW_SLOT_STATUS];
     const uint64_t inflated_length = slots[LW_SLOT_INFLATED_LENGTH];
-    if (status == LW_OK && (flags & LW_PARSE_HEAPS) != 0) {
-      status = lw_walk(bytes, len, rows, rows_count, inflated, inflated_count, inflated_length, 1, slots, &scratch);
-    }
     if (status == LW_OK) {
-      status = lw_seal(bytes, len, rows, rows_count, inflated, inflated_count, inflated_length, 1, &scratch, slots,
-                       out);
+      status = lw_walk(bytes, len, rows, rows_count, inflated, inflated_count, inflated_length, 1,
+                       flags & LW_PARSE_HEAPS, slots, &scratch, out);
     }
   }
   free(scratch.arena);
@@ -322,11 +294,9 @@ LW_EXPORT lw_status lw_parse_sections(const uint8_t *file, size_t file_len, cons
   if (rows != NULL) {
     lw_spark_sections_build(file, file_len, inflated, inflated_len, sections, n, rows, n, slots);
     status = (lw_status)slots[LW_SLOT_STATUS];
-    if (status == LW_OK && (flags & LW_PARSE_HEAPS) != 0) {
-      status = lw_walk(file, file_len, rows, n, inflated, inflated_len, inflated_len, 0, slots, &scratch);
-    }
     if (status == LW_OK) {
-      status = lw_seal(file, file_len, rows, n, inflated, inflated_len, inflated_len, 0, &scratch, slots, out);
+      status = lw_walk(file, file_len, rows, n, inflated, inflated_len, inflated_len, 0, flags & LW_PARSE_HEAPS,
+                       slots, &scratch, out);
     }
   }
   free(scratch.arena);

@@ -95,6 +95,7 @@ is
       Inflated          : Bytes;
       Inflated_Length   : U64;
       Has_Container     : U64;
+      Walk_Heaps        : U64;
       Stack             : in out Heap.Frame_Stack;
       Heaps             : in out Heap.Heap_Table;
       Objects           : in out Heap.Object_Table;
@@ -119,37 +120,17 @@ is
       Ref_Source        : in out Heap.Ref_Table;
       Plot_Name_Source  : in out Heap.Plot_Name_Table;
       Plot_Color_Source : in out Heap.Plot_Color_Table;
+      Block             : in out Bytes;
       Needed            : in out Scratch_Words;
       Output            : in out Results);
 
-   procedure Seal
-     (File             : Bytes;
-      Rows             : Container.Section_Table;
-      Inflated         : Bytes;
-      Inflated_Length  : U64;
-      Has_Container    : U64;
-      Heaps            : Heap.Heap_Table;
-      Objects          : Heap.Object_Table;
-      Bounds           : Heap.Bounds_Table;
-      Colors           : Heap.Color_Table;
-      Details          : Heap.Detail_Table;
-      Refs             : Heap.Ref_Table;
-      Text_Runs        : Heap.Text_Run_Table;
-      Items            : Heap.Item_Table;
-      Selector_Ranges  : Heap.Selector_Range_Table;
-      Selector_Strings : Heap.Selector_String_Table;
-      Plot_Names       : Heap.Plot_Name_Table;
-      Plot_Colors      : Heap.Plot_Color_Table;
-      Constants        : Heap.Constant_Table;
-      Frame_Rows       : Heap.Frames_Table;
-      Signals          : Heap.Signal_Table;
-      Primitives       : Heap.Primitive_Table;
-      Calls            : Heap.Foreign_Call_Table;
-      Numerics         : Heap.Numeric_Range_Table;
-      Graphs           : Heap.Graph_Table;
-      Strings          : Bytes;
-      Block            : in out Bytes;
-      Output           : in out Results);
+   procedure Block_Capacity
+     (File            : Bytes;
+      Rows            : Container.Section_Table;
+      Inflated_Length : U64;
+      Has_Container   : U64;
+      Capacities      : Scratch_Words;
+      Output          : in out Results);
 
    procedure Emit_Open (Doc : Bytes; Edits : Emit.Edit_Table; Payloads : Bytes; Output : in out Results);
 

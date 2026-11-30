@@ -55,21 +55,48 @@ outside the source directories, or a project file that no longer applies `spark.
 - Termination of every subprogram (`Always_Terminates` on each package).
 - A heap walk leaves at most one `object` row per `Min_Object_Bytes` walked, one row of any
   other heap table per `Min_Record_Bytes`, and one byte of `strings` per byte (`Lw.Heap.Within`).
+- A heap walk never opens more frames than `Lw.Heap.Stack_Bound` gives for its sections: a
+  walk over a stack that long is proved not to overflow. The shim first walks with
+  `First_Stack_Depth` frames and walks again with the bound when that overflowed, so the
+  overflow status is what selects the second walk, and the second walk cannot overflow.
+- The owner of a selector capture has a frames payload, so `End_Selector_Ranges` and
+  `End_Selector_Strings` take that as a precondition and no longer test it.
+- Of `Lw.Consistency.Holds`, as postconditions of `Lw.Heap.Walk` (`Lw.Consistency.Walked`):
+  the heaps tile the objects and name a section and a kind in range (`Heaps_Tiled`), every
+  item's text lies inside the strings (`Items_Placed`), and so does every selector string's
+  (`Selector_Strings_Placed`).
 - An emit without edits plans segments that tile the data area and fills a block of the file's
-  length whose every byte outside the data size word is the file's (`Lw.Emit`).
+  length whose every byte outside the data size word is the file's; the data size word reads
+  the distance from the data area to the info area, and the block is the file byte for byte
+  when the file's own word reads the same (`Lw.Emit.Fill`, `Canonical`, `Identical`). The plan
+  and the fill are two calls of the shim, so the two statements are joined by assumption 1.
 
-Checked when a document is sealed, not proved: `Lw.Consistency.Holds`, the precondition of
-`Lw.Document.Seal` (parents, sparse rows, payload rows by class, reference ends, references and
-plots grouped by owner, heaps tiling the objects, spans inside heap bodies and the strings,
-ranges inside their tables). `Lw.Api.Seal` evaluates it over the rows and refuses the document
-when it fails.
+`Lw.Consistency.Holds` is the precondition of `Lw.Document.Seal`, and walking, grouping,
+checking and sealing happen inside one call (`lw_spark_heap_walk`), so every document the
+library seals satisfies it. The part not listed above is `Lw.Consistency.Checked`, which that
+call evaluates over the rows before sealing, refusing the document when it fails; it is
+checked, not proved: parents and sparse rows of the objects, reference ends, references
+grouped by owner and owned by an object, objects, bounds, labels and payloads placed inside
+their heap body and payload table by class, label, help and format spans inside the strings,
+text run and item ranges, constant text, selector ranges of frames, foreign call text, and
+plot names and colours tiled and grouped by graph.
+
+Not stated: what the sealed block holds. `Lw.Document.Seal` is proved free of run-time errors,
+so every write lies inside the block, but it has no postcondition: that a cell read back
+equals the row field it was written from is not yet stated or proved.
+
+Kept as run-time tests of what the shim hands back between calls: a section row whose body
+does not lie inside its bytes is skipped by the walk, and table counts are compared with the
+lengths given.
 
 ## Trust boundary
 
 The proof covers the Ada of `src`. It does not cover, and therefore assumes:
 
 1. **The shim.** `c/lw_shim.c` is C: it sizes and allocates every buffer from the counts the
-   Ada reports, calls the entry points of `Lw.Abi` in order, and frees. Nothing in it is proved.
+   Ada reports, calls the entry points of `Lw.Abi` in order with the buffers of the calls
+   before, shrinks a sealed block to its size with `realloc`, and frees. Nothing in it is
+   proved.
 2. **Arrays from C.** Every array crosses as a pointer to its first element and an element
    count. On the Ada side the parameter is a constrained array over the whole index range with
    convention C, which the language passes as that pointer (Ada RM B.3(70)); `Lw.Abi` slices

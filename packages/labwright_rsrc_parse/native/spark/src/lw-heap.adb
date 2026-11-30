@@ -1,8 +1,10 @@
 with Lw.Octets;
+with Lw.Records;
 with Lw.Texts;
 
 package body Lw.Heap is
 
+   use Lw.Consistency;
    use Lw.Octets;
    use Lw.Records;
    use Lw.Tables;
@@ -179,10 +181,13 @@ package body Lw.Heap is
       Count := Count + 1;
    end Add;
 
+   function Same_Class (Before : Object_State; After : Object_State) return Boolean is
+     (After.Payload.Class = Before.Payload.Class and then After.Object.Class_Code = Before.Object.Class_Code);
+
    procedure Ensure_Detail (F : in out Object_State; Count : in out Total) with
      Inline,
      Pre  => Count < Max_Rows,
-     Post => Count in Count'Old .. Count'Old + 1 and then F.Payload.Class = F.Payload.Class'Old
+     Post => Count in Count'Old .. Count'Old + 1 and then Same_Class (F'Old, F)
    is
       Row : Offset;
    begin
@@ -195,7 +200,7 @@ package body Lw.Heap is
    procedure Ensure_Color (F : in out Object_State; Count : in out Total) with
      Inline,
      Pre  => Count < Max_Rows,
-     Post => Count in Count'Old .. Count'Old + 1 and then F.Payload.Class = F.Payload.Class'Old
+     Post => Count in Count'Old .. Count'Old + 1 and then Same_Class (F'Old, F)
    is
       Row : Offset;
    begin
@@ -204,6 +209,16 @@ package body Lw.Heap is
          F.Object.Color := I32 (Row);
       end if;
    end Ensure_Color;
+
+   function Items_Within (Items : Item_Table; Count : Offset; Used : Offset) return Boolean is
+     (for all R in 0 .. Offset'Min (Count, Items'Length) - 1 =>
+        Span_Within (Items (R).Text_At, Items (R).Text_Len, Used));
+
+   function Pool_Within (Rows : Selector_String_Table; Count : Offset; Used : Offset) return Boolean is
+     (for all R in 0 .. Offset'Min (Count, Rows'Length) - 1 => Span_Within (Rows (R).Text_At, Rows (R).Text_Len, Used));
+
+   function Texts_Placed (Items : Item_Table; Selector_Strings : Selector_String_Table; C : Tally) return Boolean is
+     (Items_Within (Items, C.Items, C.Strings) and then Pool_Within (Selector_Strings, C.Selector_Strings, C.Strings));
 
    procedure Store_Payload
      (S          : Object_State;
@@ -296,13 +311,15 @@ package body Lw.Heap is
        and then Length <= Max_Record_Length
        and then Min_Record_Bytes * Count <= Max_Walked - Length - Min_Record_Bytes
        and then Used <= Max_Walked - Length
-       and then Detail < Max_Rows,
+       and then Detail < Max_Rows
+       and then Items_Within (Items, Count, Used),
      Post =>
-       Count >= Count'Old
+       Items_Within (Items, Count, Used)
+       and then Count >= Count'Old
        and then Min_Record_Bytes * (Count - Count'Old) <= Length
        and then Used in Used'Old .. Used'Old + Length
        and then Detail in Detail'Old .. Detail'Old + 1
-       and then F.Payload.Class = F.Payload.Class'Old
+       and then Same_Class (F'Old, F)
    is
       Finish     : constant Offset := Start + Length;
       First_Item : constant Offset := Count;
@@ -315,6 +332,9 @@ package body Lw.Heap is
          pragma Loop_Invariant (I >= Start);
          pragma Loop_Invariant (Count >= First_Item and then Min_Record_Bytes * (Count - First_Item) <= I - Start);
          pragma Loop_Invariant (Used >= First_Byte and then Used - First_Byte <= I - Start);
+         pragma Loop_Invariant (Items_Within (Items, Count, Used));
+         pragma Loop_Invariant
+           (for all R in 0 .. Offset'Min (First_Item, Items'Length) - 1 => Items (R) = Items'Loop_Entry (R));
          pragma Loop_Variant (Increases => I);
          Size := Offset (A (I));
          I := I + 1;
@@ -343,7 +363,7 @@ package body Lw.Heap is
    procedure End_Font_Runs (F : in out Object_State; First : Total; Count : in out Total; Detail : in out Total)
    with
      Pre  => First <= Count and then Detail < Max_Rows,
-     Post => Count <= Count'Old and then Detail in Detail'Old .. Detail'Old + 1
+     Post => Count <= Count'Old and then Detail in Detail'Old .. Detail'Old + 1 and then Same_Class (F'Old, F)
    is
    begin
       if Count = First or else F.Detail.Text_Runs_Count /= 0 then
@@ -356,11 +376,11 @@ package body Lw.Heap is
    end End_Font_Runs;
 
    procedure End_Selector_Strings (F : in out Object_State; First : Total; Count : in out Total) with
-     Pre  => First <= Count,
-     Post => Count <= Count'Old
+     Pre  => First <= Count and then F.Payload.Class = Frames_Payload,
+     Post => Count <= Count'Old and then Same_Class (F'Old, F)
    is
    begin
-      if F.Payload.Class /= Frames_Payload or else F.Payload.Frames.Selector_Strings_Count /= 0 then
+      if F.Payload.Frames.Selector_Strings_Count /= 0 then
          Count := First;
       else
          F.Payload.Frames.Selector_Strings_First := U32 (First);
@@ -369,11 +389,11 @@ package body Lw.Heap is
    end End_Selector_Strings;
 
    procedure End_Selector_Ranges (F : in out Object_State; First : Total; Count : in out Total) with
-     Pre  => First <= Count,
-     Post => Count <= Count'Old
+     Pre  => First <= Count and then F.Payload.Class = Frames_Payload,
+     Post => Count <= Count'Old and then Same_Class (F'Old, F)
    is
    begin
-      if F.Payload.Class /= Frames_Payload or else F.Payload.Frames.Selector_Ranges_Count /= 0 then
+      if F.Payload.Frames.Selector_Ranges_Count /= 0 then
          Count := First;
       else
          F.Payload.Frames.Selector_Ranges_First := U32 (First);
@@ -386,10 +406,8 @@ package body Lw.Heap is
       Lo               : Offset;
       Hi               : Offset;
       Kind             : Heap_Kind;
-      Section          : Offset;
       Walked           : Offset;
       Stack            : in out Frame_Stack;
-      Heaps            : in out Heap_Table;
       Objects          : in out Object_Table;
       Bounds           : in out Bounds_Table;
       Colors           : in out Color_Table;
@@ -418,9 +436,13 @@ package body Lw.Heap is
        and then Hi - Lo >= Min_Body_Length
        and then Walked <= Max_Walked
        and then Hi - Lo <= Max_Walked - Walked
-       and then Section <= U32_Last
-       and then Within (C, Walked),
-     Post => Within (C, Walked + (Hi - Lo))
+       and then Within (C, Walked)
+       and then Texts_Placed (Items, Selector_Strings, C),
+     Post =>
+       Within (C, Walked + (Hi - Lo))
+       and then C.Objects >= C.Objects'Old
+       and then Texts_Placed (Items, Selector_Strings, C)
+       and then (if Stack'Length > (Hi - Lo) / Min_Object_Bytes then Stack_Overflow = Stack_Overflow'Old)
    is
       Bd           : constant Boolean := Kind = Block_Diagram;
       First_Object : constant Offset := C.Objects;
@@ -429,7 +451,6 @@ package body Lw.Heap is
       Step         : Offset;
       Lead         : U8;
       Header       : Offset;
-      Row          : Offset;
       Depth        : Offset := 0;
       Groups       : Offset := 0;
       Caps         : Capture_Set := [others => Idle];
@@ -456,7 +477,13 @@ package body Lw.Heap is
          and then (for all J in 1 .. Depth - 1 => Stack (J - 1).Row < Stack (J).Row)
          and then
            (if Depth > 0
-            then Stack (Depth - 1).Base_Groups <= Groups and then Stack (Depth - 1).Row < C.Objects));
+            then Stack (Depth - 1).Base_Groups <= Groups and then Stack (Depth - 1).Row < C.Objects)
+         and then
+           (for all J in 0 .. Depth - 1 =>
+              Stack (J).State.Payload.Class = Payload_Of (Bd, Stack (J).State.Object.Class_Code))
+         and then
+           (if Caps (Selector).Live and then Caps (Selector).Owner < Depth
+            then Stack (Caps (Selector).Owner).State.Object.Class_Code = Bd_Class_Case_Structure and then Bd));
 
       function Held (Kind : Capture_Kind) return Boolean is
         (if Caps (Kind).Live
@@ -480,21 +507,33 @@ package body Lw.Heap is
       function Captures_Valid return Boolean is
         (Owned (Font_Runs) and then Owned (Array_Index) and then Owned (Selector) and then Firsts_Valid);
 
+      function Placed return Boolean is (Texts_Placed (Items, Selector_Strings, C));
+
+      function Counted (Upto : Offset) return Boolean is
+        (C.Objects >= First_Object
+         and then Depth <= C.Objects - First_Object
+         and then Min_Object_Bytes * (C.Objects - First_Object) <= Upto - Lo - First_Record);
+
+      function Roomy return Boolean is (Stack'Length > (Hi - Lo) / Min_Object_Bytes);
+
       procedure Open_Object with
         Pre  =>
-          Framed
+          Placed
+          and then Framed
           and then Header in Header_Length_Narrow | Header_Length_Wide
           and then Header <= Hi - P
           and then Next - P >= Header_Length_Narrow
           and then Within (C, Before)
           and then Ordered
           and then Captures_Valid
-          and then C.Objects >= First_Object,
+          and then Counted (P),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then Ordered
           and then Captures_Valid
-          and then C.Objects >= First_Object
+          and then Counted (Next)
+          and then (if Roomy then Stack_Overflow = Stack_Overflow'Old)
       is
          Class       : constant U16 := Be16 (A, P + Header_Kind_At);
          Oid         : constant U32 :=
@@ -565,13 +604,15 @@ package body Lw.Heap is
 
       procedure Open_Group with
         Pre  =>
-          Framed
+          Placed
+          and then Framed
           and then Within (C, Before)
           and then Ordered
           and then Captures_Valid
           and then Groups <= P - Lo,
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then Ordered
           and then Captures_Valid
           and then Groups <= Next - Lo
@@ -638,12 +679,13 @@ package body Lw.Heap is
 
       procedure Close_Object with
         Pre  =>
-          Framed
+          Placed
+          and then Framed
           and then Ordered
           and then Captures_Valid
           and then Depth > 0
           and then Groups = Stack (Depth - 1).Base_Groups,
-        Post => Ordered and then Captures_Valid
+        Post => Placed and then Ordered and then Captures_Valid and then Depth = Depth'Old - 1
       is
       begin
          Stack (Depth - 1).State.Object.End_Field := U32 (Next - Lo);
@@ -654,14 +696,16 @@ package body Lw.Heap is
 
       procedure Finish_Font_Runs with
         Pre  =>
-          Ordered
+          Placed
+          and then Ordered
           and then Held (Font_Runs)
           and then Held (Array_Index)
           and then Held (Selector)
           and then Firsts_Valid
           and then C.Details < Max_Rows,
         Post =>
-          Ordered
+          Placed
+          and then Ordered
           and then Owned (Font_Runs)
           and then Held (Array_Index)
           and then Held (Selector)
@@ -687,13 +731,15 @@ package body Lw.Heap is
 
       procedure Finish_Selector with
         Pre  =>
-          Ordered
+          Placed
+          and then Ordered
           and then Held (Font_Runs)
           and then Held (Array_Index)
           and then Held (Selector)
           and then Firsts_Valid,
         Post =>
-          Ordered
+          Placed
+          and then Ordered
           and then Owned (Selector)
           and then Held (Array_Index)
           and then Held (Font_Runs)
@@ -725,14 +771,16 @@ package body Lw.Heap is
 
       procedure Close_Group with
         Pre  =>
-          Framed
+          Placed
+          and then Framed
           and then Within (C, Before)
           and then Ordered
           and then Captures_Valid
           and then Groups > 0
           and then (if Depth > 0 then Groups /= Stack (Depth - 1).Base_Groups),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then Ordered
           and then Captures_Valid
           and then Groups = Groups'Old - 1
@@ -749,17 +797,20 @@ package body Lw.Heap is
 
       procedure Close_Scope with
         Pre  =>
-          Framed
+          Placed
+          and then Framed
           and then Within (C, Before)
           and then Ordered
           and then Captures_Valid
           and then Groups <= P - Lo,
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then Ordered
           and then Captures_Valid
           and then Groups <= Next - Lo
           and then C.Objects = C.Objects'Old
+          and then Depth <= Depth'Old
       is
       begin
          if Depth > 0 and then Groups = Stack (Depth - 1).Base_Groups then
@@ -770,14 +821,16 @@ package body Lw.Heap is
       end Close_Scope;
 
       procedure Capture_Record (Kind : Capture_Kind; F : in out Object_State; Consumed : out Boolean) with
-        Pre  => Framed and then Within (C, Before),
+        Pre  => Placed and then Framed and then Within (C, Before),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then (if not Consumed then C = C'Old)
           and then C.Objects = C.Objects'Old
           and then C.Text_Runs = C.Text_Runs'Old
           and then C.Selector_Ranges = C.Selector_Ranges'Old
           and then C.Selector_Strings >= C.Selector_Strings'Old
+          and then Same_Class (F'Old, F)
       is
          Cap         : constant Capture := Caps (Kind);
          Pool        : constant Boolean := Kind = Selector and then Cap.In_Pool;
@@ -872,14 +925,16 @@ package body Lw.Heap is
       end Capture_Record;
 
       procedure Try_Captures (F : in out Object_State; Consumed : out Boolean) with
-        Pre  => Framed and then Depth > 0 and then Within (C, Before),
+        Pre  => Placed and then Framed and then Depth > 0 and then Within (C, Before),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then (if not Consumed then C = C'Old)
           and then C.Objects = C.Objects'Old
           and then C.Text_Runs = C.Text_Runs'Old
           and then C.Selector_Ranges = C.Selector_Ranges'Old
           and then C.Selector_Strings >= C.Selector_Strings'Old
+          and then Same_Class (F'Old, F)
       is
          Last     : Optional_Offset := None;
          Best     : Capture_Kind := Capture_Kind'First;
@@ -888,6 +943,8 @@ package body Lw.Heap is
          Consumed := False;
          for Rank in Capture_Kind loop
             pragma Loop_Invariant (not Consumed and then C = C'Loop_Entry);
+            pragma Loop_Invariant (Placed);
+            pragma Loop_Invariant (Same_Class (F'Loop_Entry, F));
             Has_Best := False;
             for K in Capture_Kind loop
                if Caps (K).Live
@@ -907,13 +964,15 @@ package body Lw.Heap is
       end Try_Captures;
 
       procedure Record_Opcode (F : in out Object_State) with
-        Pre  => Framed and then A (P) = Lead_Record and then Within (C, Before),
+        Pre  => Placed and then Framed and then A (P) = Lead_Record and then Within (C, Before),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then C.Objects = C.Objects'Old
           and then C.Text_Runs = C.Text_Runs'Old
           and then C.Selector_Ranges = C.Selector_Ranges'Old
           and then C.Selector_Strings = C.Selector_Strings'Old
+          and then Same_Class (F'Old, F)
       is
          Start    : constant Offset := P + Record_Header_Length (A, P);
          Length   : constant Offset := Next - Start;
@@ -1039,13 +1098,15 @@ package body Lw.Heap is
       end Record_Opcode;
 
       procedure Reference (F : in out Object_State; Owner : Row_Index) with
-        Pre  => Framed and then Within (C, Before),
+        Pre  => Placed and then Framed and then Within (C, Before),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then C.Objects = C.Objects'Old
           and then C.Text_Runs = C.Text_Runs'Old
           and then C.Selector_Ranges = C.Selector_Ranges'Old
           and then C.Selector_Strings = C.Selector_Strings'Old
+          and then Same_Class (F'Old, F)
       is
          Wide  : Boolean;
          Added : Offset;
@@ -1073,17 +1134,20 @@ package body Lw.Heap is
 
       procedure Apply (F : in out Object_State; Which : Attribute; R : Attr) with
         Pre  =>
-          Framed
+          Placed
+          and then Framed
           and then Within (C, Before)
           and then R.Found
           and then Inside (R, P, Hi)
           and then (if R.Has_Flat then R.Flat_At + R.Flat_Length <= Next),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then C.Objects = C.Objects'Old
           and then C.Text_Runs = C.Text_Runs'Old
           and then C.Selector_Ranges = C.Selector_Ranges'Old
           and then C.Selector_Strings = C.Selector_Strings'Old
+          and then Same_Class (F'Old, F)
       is
          At_Text : constant Offset := C.Strings;
          Bit     : U8;
@@ -1300,13 +1364,15 @@ package body Lw.Heap is
       end Apply;
 
       procedure Plain_Record (F : in out Object_State; Owner : Row_Index) with
-        Pre  => Framed and then Depth > 0 and then Within (C, Before),
+        Pre  => Placed and then Framed and then Depth > 0 and then Within (C, Before),
         Post =>
-          Within (C, After)
+          Placed
+          and then Within (C, After)
           and then C.Objects = C.Objects'Old
           and then C.Text_Runs = C.Text_Runs'Old
           and then C.Selector_Ranges = C.Selector_Ranges'Old
           and then C.Selector_Strings >= C.Selector_Strings'Old
+          and then Same_Class (F'Old, F)
       is
          Consumed : Boolean := False;
          Which    : Attribute;
@@ -1338,8 +1404,10 @@ package body Lw.Heap is
          pragma Loop_Invariant (Next >= Lo + First_Record);
          pragma Loop_Invariant (Within (C, Walked + (Next - Lo - First_Record)));
          pragma Loop_Invariant (Ordered and then Captures_Valid);
+         pragma Loop_Invariant (Placed);
          pragma Loop_Invariant (Groups <= Next - Lo);
-         pragma Loop_Invariant (C.Objects >= First_Object);
+         pragma Loop_Invariant (Counted (Next));
+         pragma Loop_Invariant (if Roomy then Stack_Overflow = Stack_Overflow'Loop_Entry);
          pragma Loop_Variant (Increases => Next);
          P := Next;
          Step := Record_Length (A, P, Hi);
@@ -1381,14 +1449,6 @@ package body Lw.Heap is
          Store_Object (Stack (J), Objects, Colors, Details);
          Store_Payload (Stack (J).State, Constants, Frame_Rows, Signals, Primitives, Calls, Numerics, Graphs);
       end loop;
-      Add (C.Heaps, Row);
-      if Row < Heaps'Length then
-         Heaps (Row) :=
-           (Section       => U32 (Section),
-            Objects_First => U32 (First_Object),
-            Objects_Count => U32 (C.Objects - First_Object),
-            Kind          => Heap_Kind'Pos (Kind));
-      end if;
    end Walk_Heap;
 
    procedure Measure (Rows : Container.Section_Table; Budget : Total; Heap_Bytes : out Total; Sections : out Offset)
@@ -1405,17 +1465,90 @@ package body Lw.Heap is
       end loop;
    end Measure;
 
-   function Stack_Bound (Rows : Container.Section_Table) return Offset is
+   function Heaps_So_Far (Heaps : Heap_Table; Count : Offset; Objects : Offset; Sections : Offset) return Boolean is
+     (if Count <= Heaps'Length
+      then
+        (for all R in 0 .. Count - 1 =>
+           Offset (Heaps (R).Section) < Sections
+           and then Heaps (R).Kind <= Heap_Kind'Pos (Heap_Kind'Last)
+           and then Heap_First (Heaps, R) = (if R = 0 then 0 else Heap_End (Heaps, R - 1)))
+        and then (if Count = 0 then Objects = 0 else Heap_End (Heaps, Count - 1) = Objects));
+
+   procedure Add_Heap
+     (Heaps    : in out Heap_Table;
+      Count    : in out Offset;
+      Section  : Offset;
+      Kind     : Heap_Kind;
+      First    : Offset;
+      Objects  : Offset;
+      Sections : Offset)
+   with
+     Pre  =>
+       Count <= Max_Walked
+       and then Section < Sections
+       and then Sections <= Max_Rows
+       and then First <= Objects
+       and then Objects <= Max_Walked
+       and then Heaps_So_Far (Heaps, Count, First, Sections),
+     Post => Count = Count'Old + 1 and then Heaps_So_Far (Heaps, Count, Objects, Sections)
+   is
+      Before : constant Heap_Table := Heaps with Ghost;
+   begin
+      if Count < Heaps'Length then
+         Heaps (Count) :=
+           (Section       => U32 (Section),
+            Objects_First => U32 (First),
+            Objects_Count => U32 (Objects - First),
+            Kind          => Heap_Kind'Pos (Kind));
+         pragma Assert (for all R in 0 .. Count - 1 => Heaps (R) = Before (R));
+         pragma Assert (Heap_First (Heaps, Count) = First);
+         pragma Assert (Heap_End (Heaps, Count) = Objects);
+         pragma Assert (if Count > 0 then Heap_End (Heaps, Count - 1) = First);
+         pragma Assert
+           (for all R in 0 .. Count - 1 =>
+              Heap_First (Heaps, R) = (if R = 0 then 0 else Heap_End (Heaps, R - 1)));
+      end if;
+      Count := Count + 1;
+   end Add_Heap;
+
+   procedure Heaps_Are_Tiled (Heaps : Heap_Table; Count : Offset; Objects : Offset; Sections : Offset) with
+     Ghost,
+     Pre  => Count <= Heaps'Length and then Heaps_So_Far (Heaps, Count, Objects, Sections),
+     Post => Heaps_Tiled (Heaps (0 .. Count - 1), Objects, Sections)
+   is
+      Part : constant Heap_Table := Heaps (0 .. Count - 1);
+   begin
+      pragma Assert (for all R in 0 .. Count - 1 => Part (R) = Heaps (R));
+      pragma Assert (for all R in 0 .. Count - 1 => Heap_First (Part, R) = Heap_First (Heaps, R));
+      pragma Assert (for all R in 0 .. Count - 1 => Heap_End (Part, R) = Heap_End (Heaps, R));
+      pragma Assert
+        (for all R in Part'Range => Heap_First (Part, R) = (if R = 0 then 0 else Heap_End (Part, R - 1)));
+      pragma Assert (Heaps_Tiled (Part, Objects, Sections));
+   end Heaps_Are_Tiled;
+
+   function Longest_Heap (Rows : Container.Section_Table) return Offset with
+     Post =>
+       Longest_Heap'Result <= U32_Last
+       and then
+         (for all Row in Rows'Range =>
+            (if Rows (Row).Tag in Bd_Tag | Fp_Tag then Offset (Rows (Row).Body_Len) <= Longest_Heap'Result))
+   is
       Longest : Offset := 0;
    begin
       for Row in Rows'Range loop
          pragma Loop_Invariant (Longest <= U32_Last);
+         pragma Loop_Invariant
+           (for all R in 0 .. Row - 1 =>
+              (if Rows (R).Tag in Bd_Tag | Fp_Tag then Offset (Rows (R).Body_Len) <= Longest));
          if Rows (Row).Tag in Bd_Tag | Fp_Tag then
             Longest := Offset'Max (Longest, Offset (Rows (Row).Body_Len));
          end if;
       end loop;
-      return Longest / Min_Object_Bytes + 1;
-   end Stack_Bound;
+      return Longest;
+   end Longest_Heap;
+
+   function Stack_Bound (Rows : Container.Section_Table) return Offset is
+     (Longest_Heap (Rows) / Min_Object_Bytes + 1);
 
    procedure Walk
      (File             : Bytes;
@@ -1450,30 +1583,42 @@ package body Lw.Heap is
       Own    : constant Offset := Container.Own_Rows (Rows);
       Budget : Offset := Total;
       Walked : Offset := 0;
+      Count  : Offset := 0;
       Lo     : Offset;
       Length : Offset;
+      First  : Offset;
+      Found  : Boolean;
    begin
       C := No_Rows;
       Stack_Overflow := False;
       for Kind in Heap_Kind loop
          pragma Loop_Invariant (Within (C, Walked) and then Walked + Budget = Total and then not Stack_Overflow);
+         pragma Loop_Invariant (Min_Record_Bytes * Count <= Walked);
+         pragma Loop_Invariant (Heaps_So_Far (Heaps, Count, C.Objects, Rows'Length));
+         pragma Loop_Invariant (Texts_Placed (Items, Selector_Strings, C));
          for Row in 0 .. Own - 1 loop
             pragma Loop_Invariant (Within (C, Walked) and then Walked + Budget = Total and then not Stack_Overflow);
+            pragma Loop_Invariant (Min_Record_Bytes * Count <= Walked);
+            pragma Loop_Invariant (Heaps_So_Far (Heaps, Count, C.Objects, Rows'Length));
+            pragma Loop_Invariant (Texts_Placed (Items, Selector_Strings, C));
             Lo := Offset (Rows (Row).Body_At);
             Length := Offset (Rows (Row).Body_Len);
             if Rows (Row).Tag = Tag_Word (Kind) and then Length >= Min_Body_Length and then Length <= Budget then
+               pragma Assert (Length <= Longest_Heap (Rows));
+               pragma Assert (if Stack'Length >= Stack_Bound (Rows) then Stack'Length > Length / Min_Object_Bytes);
                Budget := Budget - Length;
+               First := C.Objects;
+               Found := False;
                if Rows (Row).Compressed /= 0 then
                   if Lo <= Inflated_Length and then Length <= Inflated_Length - Lo then
+                     Found := True;
                      Walk_Heap
                        (Inflated,
                         Lo,
                         Lo + Length,
                         Kind,
-                        Row,
                         Walked,
                         Stack,
-                        Heaps,
                         Objects,
                         Bounds,
                         Colors,
@@ -1497,15 +1642,14 @@ package body Lw.Heap is
                         Stack_Overflow);
                   end if;
                elsif Lo <= File'Length and then Length <= File'Length - Lo then
+                  Found := True;
                   Walk_Heap
                     (File,
                      Lo,
                      Lo + Length,
                      Kind,
-                     Row,
                      Walked,
                      Stack,
-                     Heaps,
                      Objects,
                      Bounds,
                      Colors,
@@ -1530,11 +1674,19 @@ package body Lw.Heap is
                end if;
                Walked := Walked + Length;
                if Stack_Overflow then
+                  C.Heaps := Count;
                   return;
+               end if;
+               if Found then
+                  Add_Heap (Heaps, Count, Row, Kind, First, C.Objects, Rows'Length);
                end if;
             end if;
          end loop;
       end loop;
+      C.Heaps := Count;
+      if Count <= Heaps'Length then
+         Heaps_Are_Tiled (Heaps, Count, C.Objects, Rows'Length);
+      end if;
    end Walk;
 
    procedure Group_Refs (Objects : in out Object_Table; Source : Ref_Table; Target : in out Ref_Table) is

@@ -1,5 +1,5 @@
 with Lw.Container;
-with Lw.Heap;
+with Lw.Heap_Rows;
 with Lw.Records;
 with Lw.Tables;
 
@@ -8,7 +8,7 @@ package Lw.Consistency with
   Always_Terminates
 is
 
-   use Lw.Heap;
+   use Lw.Heap_Rows;
    use type Lw.Tables.Heap_Kind;
 
    function Span_Within (At_Field : U32; Length : U32; Limit : Offset) return Boolean is
@@ -242,6 +242,64 @@ is
        and then Details_Placed (Details, Strings, Text_Runs'Length, Items'Length)
        and then Items_Placed (Items, Strings)
        and then Selector_Strings_Placed (Selector_Strings, Strings)
+       and then Constants_Placed (Constants, Strings)
+       and then Frames_Placed (Frame_Rows, Selector_Ranges'Length, Selector_Strings'Length)
+       and then Calls_Placed (Calls, Strings)
+       and then Graphs_Tiled (Graphs, Plot_Names'Length, Plot_Colors'Length)
+       and then Plot_Names_Grouped (Graphs, Plot_Names, Strings)
+       and then Plot_Colors_Grouped (Graphs, Plot_Colors));
+
+   function Walked
+     (Sections         : Offset;
+      Heaps            : Heap_Table;
+      Objects          : Offset;
+      Items            : Item_Table;
+      Selector_Strings : Selector_String_Table;
+      Strings          : Offset) return Boolean
+   is (Heaps_Tiled (Heaps, Objects, Sections)
+       and then Items_Placed (Items, Strings)
+       and then Selector_Strings_Placed (Selector_Strings, Strings));
+
+   function Checked
+     (Sections         : Container.Section_Table;
+      Heaps            : Heap_Table;
+      Objects          : Object_Table;
+      Bounds           : Bounds_Table;
+      Colors           : Color_Table;
+      Details          : Detail_Table;
+      Refs             : Ref_Table;
+      Text_Runs        : Text_Run_Table;
+      Items            : Item_Table;
+      Selector_Ranges  : Selector_Range_Table;
+      Selector_Strings : Selector_String_Table;
+      Plot_Names       : Plot_Name_Table;
+      Plot_Colors      : Plot_Color_Table;
+      Constants        : Constant_Table;
+      Frame_Rows       : Frames_Table;
+      Signals          : Signal_Table;
+      Primitives       : Primitive_Table;
+      Calls            : Foreign_Call_Table;
+      Numerics         : Numeric_Range_Table;
+      Graphs           : Graph_Table;
+      Strings          : Offset) return Boolean
+   is (Objects_Linked (Objects, Bounds'Length, Colors'Length, Details'Length, Refs'Length)
+       and then Refs_Grouped (Objects, Refs)
+       and then Refs_Owned (Refs, Objects'Length)
+       and then
+         Heap_Objects_Placed
+           (Sections,
+            Heaps,
+            Objects,
+            Bounds,
+            Details,
+            Constants,
+            Frame_Rows'Length,
+            Signals,
+            Primitives'Length,
+            Calls'Length,
+            Numerics'Length,
+            Graphs'Length)
+       and then Details_Placed (Details, Strings, Text_Runs'Length, Items'Length)
        and then Constants_Placed (Constants, Strings)
        and then Frames_Placed (Frame_Rows, Selector_Ranges'Length, Selector_Strings'Length)
        and then Calls_Placed (Calls, Strings)
