@@ -25,6 +25,11 @@ package body Lw.Octets is
       B (At_Offset + 3) := U8 (Value and U32 (U8'Last));
    end Put_Be32;
 
+   procedure Same_Word_Same_Bytes (Source : Bytes; From : Position; Target : Bytes; To : Position) is
+   begin
+      null;
+   end Same_Word_Same_Bytes;
+
    function Host_At (Size : Offset; Significance : Offset) return Offset is
      (if Little_Endian then Significance else Size - 1 - Significance);
 

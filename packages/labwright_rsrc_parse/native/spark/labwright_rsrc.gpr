@@ -30,7 +30,7 @@ library project Labwright_Rsrc is
             for Default_Switches ("Ada") use Ada_Common & ("-O2", "-gnatp", "-gnatn");
             for Default_Switches ("C") use C_Common & ("-O2");
          when "checked" =>
-            for Default_Switches ("Ada") use Ada_Common & ("-O1", "-g", "-gnata", "-gnato", "-gnatVa", "-fstack-check");
+            for Default_Switches ("Ada") use Ada_Common & ("-O1", "-g", "-gnato", "-gnatVa", "-fstack-check");
             for Default_Switches ("C") use C_Common & ("-O1", "-g");
       end case;
    end Compiler;

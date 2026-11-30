@@ -1,5 +1,6 @@
 with Lw.Container;
 with Lw.Keyed;
+with Lw.Octets;
 with Lw.Tables;
 
 package Lw.Emit with
@@ -15,8 +16,8 @@ is
    Plan_Used : constant U64 := 2 ** 1;
 
    type Plan is record
-      Source_At : U64;
-      Length    : U64;
+      Source_At : I64;
+      Length    : I64;
       Flags     : U64;
    end record;
 
@@ -60,8 +61,8 @@ is
    Segment_Deflated : constant U32 := 4;
 
    type Segment is record
-      Source_At : U64;
-      Length    : U64;
+      Source_At : I64;
+      Length    : I64;
       Sec_Rel   : U32;
       Kind      : U32;
    end record;
@@ -72,6 +73,45 @@ is
      Predicate => Segments'First = 0;
 
    Segments_Per_Section : constant := 3;
+
+   function Carries_Section (Piece : Segment) return Boolean is (Piece.Kind >= Segment_Stored);
+
+   function From_File (Piece : Segment) return Boolean is
+     (Piece.Kind in Segment_Gap | Segment_Stored
+      and then Piece.Source_At in 0 .. Tables.Max_File_Bytes
+      and then Piece.Length in 0 .. Tables.Max_File_Bytes);
+
+   function First_At (Piece : Segment) return I64 is
+     (Piece.Source_At - (if Carries_Section (Piece) then Container.Word_Size else 0))
+   with Pre => From_File (Piece);
+
+   function End_At (Piece : Segment) return Offset is (Piece.Source_At + Piece.Length) with
+     Pre => From_File (Piece);
+
+   function Tiles_Data
+     (File : Bytes; L : Container.Info_Layout; Pieces : Segments; Count : Offset) return Boolean
+   is (Count <= Pieces'Length
+       and then (for all I in 0 .. Count - 1 => From_File (Pieces (I)))
+       and then
+         (for all I in 0 .. Count - 1 =>
+            First_At (Pieces (I)) = (if I = 0 then L.Data_Offset else End_At (Pieces (I - 1)))
+            and then End_At (Pieces (I)) <= L.Info_At
+            and then
+              (if Carries_Section (Pieces (I))
+               then
+                 Offset (Pieces (I).Sec_Rel) = First_At (Pieces (I)) - L.Data_Offset
+                 and then Pieces (I).Length = Octets.Word (File, First_At (Pieces (I)))))
+       and then (if Count = 0 then L.Info_At = L.Data_Offset else End_At (Pieces (Count - 1)) = L.Info_At))
+   with Ghost, Pre => Container.Valid_Layout (File, L);
+
+   function Agrees_At (File : Bytes; Block : Bytes; At_Offset : Offset) return Boolean is
+     (At_Offset in Container.Data_Size_At .. Container.Data_Size_At + Container.Word_Size - 1
+      or else Block (Bytes_Header_Size + At_Offset) = File (At_Offset))
+   with Ghost, Pre => At_Offset < File'Length and then File'Length <= Block'Length - Bytes_Header_Size;
+
+   function Agrees (File : Bytes; Block : Bytes; From : Offset; To : Offset) return Boolean is
+     (for all K in From .. To - 1 => Agrees_At (File, Block, K))
+   with Ghost, Pre => To <= File'Length and then File'Length <= Block'Length - Bytes_Header_Size;
 
    function Segment_Capacity (Own : Offset) return Offset is (Segments_Per_Section * Own + 1) with
      Pre => Own <= U32_Last;
@@ -92,7 +132,9 @@ is
       Detail      : out U64)
    with
      Pre  => Container.Valid_Layout (File, L),
-     Post => Count <= Pieces'Length;
+     Post =>
+       Count <= Pieces'Length
+       and then (if Result = Tables.Ok and then Order'Length = 0 then Tiles_Data (File, L, Pieces, Count));
 
    procedure Fill
      (File        : Bytes;
@@ -104,6 +146,9 @@ is
       Block       : in out Bytes;
       Filled      : out Boolean)
    with
-     Pre => Container.Valid_Layout (File, L);
+     Pre  => Container.Valid_Layout (File, L),
+     Post =>
+       (if Filled and then Tiles_Data (File, L, Pieces, Pieces'Length)
+        then Block'Length = Bytes_Header_Size + File'Length and then Agrees (File, Block, 0, File'Length));
 
 end Lw.Emit;

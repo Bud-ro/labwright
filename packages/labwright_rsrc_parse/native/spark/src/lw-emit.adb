@@ -1,5 +1,4 @@
 with Lw.Envelope;
-with Lw.Octets;
 with Lw.Zlib;
 
 package body Lw.Emit is
@@ -111,10 +110,10 @@ package body Lw.Emit is
             end if;
             Put_Be32 (Deflated, Used, Edits (I).Len);
             Edit_Plans (I) :=
-              (Source_At => U64 (Used), Length => U64 (Envelope.Stream_At + Produced), Flags => Plan_Deflated);
+              (Source_At => Used, Length => Envelope.Stream_At + Produced, Flags => Plan_Deflated);
             Used := Used + Envelope.Stream_At + Produced;
          else
-            Edit_Plans (I) := (Source_At => U64 (Taken), Length => U64 (Length), Flags => 0);
+            Edit_Plans (I) := (Source_At => Taken, Length => Length, Flags => 0);
          end if;
          Taken := Taken + Length;
       end loop;
@@ -132,8 +131,6 @@ package body Lw.Emit is
       Result := Ok;
    end Prepare;
 
-   function Carries_Section (Piece : Segment) return Boolean is (Piece.Kind >= Segment_Stored);
-
    procedure Advance (Position : in out Offset; Piece : Segment; Fits : out Boolean) with
      Pre  => Position <= Max_File_Bytes,
      Post =>
@@ -142,19 +139,18 @@ package body Lw.Emit is
        and then
          (if Fits
           then
-            Piece.Length <= Max_File_Bytes
+            Piece.Length in 0 .. Max_File_Bytes
             and then
-              Position
-              = Position'Old + Offset (Piece.Length) + (if Carries_Section (Piece) then Container.Word_Size else 0)
+              Position = Position'Old + Piece.Length + (if Carries_Section (Piece) then Container.Word_Size else 0)
           else Position = Position'Old)
    is
       Step : Offset;
    begin
       Fits := False;
-      if Piece.Length > Max_File_Bytes then
+      if Piece.Length not in 0 .. Max_File_Bytes then
          return;
       end if;
-      Step := Offset (Piece.Length) + (if Carries_Section (Piece) then Container.Word_Size else 0);
+      Step := Piece.Length + (if Carries_Section (Piece) then Container.Word_Size else 0);
       if Step > Max_File_Bytes - Position then
          return;
       end if;
@@ -173,7 +169,20 @@ package body Lw.Emit is
 
    procedure Append (Pieces : in out Segments; State : in out Cursor; Piece : Segment) with
      Pre  => Steady (State, Pieces),
-     Post => Steady (State, Pieces)
+     Post =>
+       Steady (State, Pieces)
+       and then (if State.Overflow'Old then State.Overflow)
+       and then (for all I in 0 .. State.Count'Old - 1 => Pieces (I) = Pieces'Old (I))
+       and then
+         (if not State.Overflow
+          then
+            State.Count = State.Count'Old + 1
+            and then Pieces (State.Count'Old) = Piece
+            and then Piece.Length in 0 .. Max_File_Bytes
+            and then
+              State.Position
+              = State.Position'Old + Piece.Length + (if Carries_Section (Piece) then Container.Word_Size else 0)
+          else State.Count = State.Count'Old)
    is
       Fits : Boolean;
    begin
@@ -193,11 +202,158 @@ package body Lw.Emit is
       State.Count := State.Count + 1;
    end Append;
 
+   function Tiles_So_Far
+     (File : Bytes; L : Container.Info_Layout; Pieces : Segments; Count : Offset; Read : Offset) return Boolean
+   is (Count <= Pieces'Length
+       and then L.Data_Offset + Read <= L.Info_At
+       and then (for all I in 0 .. Count - 1 => From_File (Pieces (I)))
+       and then
+         (for all I in 0 .. Count - 1 =>
+            First_At (Pieces (I)) = (if I = 0 then L.Data_Offset else End_At (Pieces (I - 1)))
+            and then End_At (Pieces (I)) <= L.Info_At
+            and then
+              (if Carries_Section (Pieces (I))
+               then
+                 Offset (Pieces (I).Sec_Rel) = First_At (Pieces (I)) - L.Data_Offset
+                 and then Pieces (I).Length = Word (File, First_At (Pieces (I)))))
+       and then (if Count = 0 then Read = 0 else End_At (Pieces (Count - 1)) = L.Data_Offset + Read))
+   with Ghost, Pre => Container.Valid_Layout (File, L);
+
+   procedure Append_Tile
+     (File   : Bytes;
+      L      : Container.Info_Layout;
+      Pieces : in out Segments;
+      State  : in out Cursor;
+      Piece  : Segment;
+      Read   : Offset;
+      Next   : Offset)
+   with
+     Pre  =>
+       Container.Valid_Layout (File, L)
+       and then Steady (State, Pieces)
+       and then Read <= Next
+       and then L.Data_Offset + Next <= L.Info_At
+       and then From_File (Piece)
+       and then First_At (Piece) = L.Data_Offset + Read
+       and then End_At (Piece) = L.Data_Offset + Next
+       and then
+         (if Carries_Section (Piece)
+          then
+            Offset (Piece.Sec_Rel) = Read
+            and then Piece.Length = Word (File, L.Data_Offset + Read)),
+     Post =>
+       Steady (State, Pieces)
+       and then (if State.Overflow'Old then State.Overflow)
+       and then
+         (if not State.Overflow
+          then
+            State.Position = State.Position'Old + (Next - Read)
+            and then
+              (if Tiles_So_Far (File, L, Pieces'Old, State.Count'Old, Read)
+               then Tiles_So_Far (File, L, Pieces, State.Count, Next)))
+   is
+   begin
+      Append (Pieces, State, Piece);
+   end Append_Tile;
+
    function Described (Descriptors : Keyed.Pairs; Key : U32) return Boolean is
       Found : constant Offset := Keyed.Lower_Bound (Descriptors, Key);
    begin
       return Found < Descriptors'Length and then Descriptors (Found).Key = Key;
    end Described;
+
+   procedure Visit
+     (File       : Bytes;
+      L          : Container.Info_Layout;
+      Order      : Keyed.Pairs;
+      Realign    : Boolean;
+      Key        : U32;
+      Edit_Plans : in out Plans;
+      Pieces     : in out Segments;
+      State      : in out Cursor;
+      Read       : in out Offset;
+      Shifted    : in out Boolean;
+      Stop       : out Boolean)
+   with
+     Pre  =>
+       Container.Valid_Layout (File, L) and then Steady (State, Pieces) and then Read <= L.Info_At - L.Data_Offset,
+     Post =>
+       Steady (State, Pieces)
+       and then Read <= L.Info_At - L.Data_Offset
+       and then (if State.Overflow'Old then State.Overflow)
+       and then
+         (if Order'Length = 0
+            and then not State.Overflow
+            and then not Shifted'Old
+            and then State.Position'Old = Read'Old
+          then
+            not Shifted
+            and then State.Position = Read
+            and then
+              (if Tiles_So_Far (File, L, Pieces'Old, State.Count'Old, Read'Old)
+               then Tiles_So_Far (File, L, Pieces, State.Count, Read)))
+   is
+      Data_At   : constant Offset := L.Data_Offset;
+      Data_Size : constant Offset := L.Info_At - L.Data_Offset;
+      Sec_Rel   : constant Offset := Offset (Key);
+      Stored    : Offset;
+      Piece     : Segment;
+      Found     : Offset;
+      Chosen    : Offset;
+   begin
+      Stop := False;
+      if Sec_Rel < Read or else Sec_Rel > Data_Size - Container.Word_Size then
+         return;
+      end if;
+      Stored := Word (File, Data_At + Sec_Rel);
+      if Read < Sec_Rel and then not (Shifted and then Realign) then
+         Append_Tile
+           (File,
+            L,
+            Pieces,
+            State,
+            (Source_At => Data_At + Read, Length => Sec_Rel - Read, Sec_Rel => 0, Kind => Segment_Gap),
+            Read,
+            Sec_Rel);
+      end if;
+      Read := Sec_Rel;
+      if Stored > Data_Size - Container.Word_Size - Sec_Rel then
+         Stop := True;
+         return;
+      end if;
+      if Shifted and then Realign and then State.Position mod Alignment /= 0 then
+         Append
+           (Pieces,
+            State,
+            (Source_At => 0,
+             Length    => Alignment - State.Position mod Alignment,
+             Sec_Rel   => 0,
+             Kind      => Segment_Padding));
+      end if;
+      Piece :=
+        (Source_At => Data_At + Sec_Rel + Container.Word_Size,
+         Length    => Stored,
+         Sec_Rel   => Key,
+         Kind      => Segment_Stored);
+      Found := Keyed.Lower_Bound (Order, Key);
+      if Found < Order'Length and then Order (Found).Key = Key then
+         Chosen := Offset (Order (Found).Value);
+         if Chosen < Edit_Plans'Length then
+            Edit_Plans (Chosen).Flags := Edit_Plans (Chosen).Flags or Plan_Used;
+            Piece.Source_At := Edit_Plans (Chosen).Source_At;
+            Piece.Length := Edit_Plans (Chosen).Length;
+            Piece.Kind :=
+              (if (Edit_Plans (Chosen).Flags and Plan_Deflated) /= 0 then Segment_Deflated else Segment_Payload);
+         end if;
+         Append (Pieces, State, Piece);
+      else
+         Append_Tile (File, L, Pieces, State, Piece, Sec_Rel, Sec_Rel + Container.Word_Size + Stored);
+      end if;
+      if Piece.Length /= Stored then
+         Shifted := True;
+      end if;
+      Read := Sec_Rel + Container.Word_Size + Stored;
+   end Visit;
 
    procedure Plan_Segments
      (File        : Bytes;
@@ -214,7 +370,6 @@ package body Lw.Emit is
       Result      : out Tables.Status;
       Detail      : out U64)
    is
-      Data_At       : constant Offset := L.Data_Offset;
       Data_Size     : constant Offset := L.Info_At - L.Data_Offset;
       Final_Sec_Rel : constant Optional_Offset := Container.Final_Entry_Sec_Rel (File, L);
       State         : Cursor := (Position => 0, Count => 0, Overflow => False);
@@ -223,11 +378,7 @@ package body Lw.Emit is
       Have_Previous : Boolean := False;
       Previous      : U32 := 0;
       Key           : U32;
-      Sec_Rel       : Offset;
-      Stored        : Offset;
-      Piece         : Segment;
-      Found         : Offset;
-      Chosen        : Offset;
+      Stop          : Boolean;
       Moved         : Offset := 0;
       Fits          : Boolean;
    begin
@@ -238,64 +389,38 @@ package body Lw.Emit is
       end loop;
       for I in Sorted'Range loop
          pragma Loop_Invariant (Steady (State, Pieces) and then Read <= Data_Size);
+         pragma Loop_Invariant
+           (if Order'Length = 0 and then not State.Overflow
+            then
+              not Shifted
+              and then State.Position = Read
+              and then Tiles_So_Far (File, L, Pieces, State.Count, Read));
          Key := Sorted (I).Key;
-         Sec_Rel := Offset (Key);
          if not (Have_Previous and then Previous = Key) then
             Have_Previous := True;
             Previous := Key;
-            if Sec_Rel >= Read and then Sec_Rel <= Data_Size - Container.Word_Size then
-               Stored := Word (File, Data_At + Sec_Rel);
-               if Read < Sec_Rel and then not (Shifted and then Realign) then
-                  Append
-                    (Pieces,
-                     State,
-                     (Source_At => U64 (Data_At + Read), Length => U64 (Sec_Rel - Read), Sec_Rel => 0, Kind => Segment_Gap));
-               end if;
-               if Stored > Data_Size - Container.Word_Size - Sec_Rel then
-                  Read := Sec_Rel;
-                  exit;
-               end if;
-               if Shifted and then Realign and then State.Position mod Alignment /= 0 then
-                  Append
-                    (Pieces,
-                     State,
-                     (Source_At => 0,
-                      Length    => U64 (Alignment - State.Position mod Alignment),
-                      Sec_Rel   => 0,
-                      Kind      => Segment_Padding));
-               end if;
-               Piece :=
-                 (Source_At => U64 (Data_At + Sec_Rel + Container.Word_Size),
-                  Length    => U64 (Stored),
-                  Sec_Rel   => Key,
-                  Kind      => Segment_Stored);
-               Found := Keyed.Lower_Bound (Order, Key);
-               if Found < Order'Length and then Order (Found).Key = Key then
-                  Chosen := Offset (Order (Found).Value);
-                  if Chosen < Edit_Plans'Length then
-                     Edit_Plans (Chosen).Flags := Edit_Plans (Chosen).Flags or Plan_Used;
-                     Piece.Source_At := Edit_Plans (Chosen).Source_At;
-                     Piece.Length := Edit_Plans (Chosen).Length;
-                     Piece.Kind :=
-                       (if (Edit_Plans (Chosen).Flags and Plan_Deflated) /= 0
-                        then Segment_Deflated
-                        else Segment_Payload);
-                  end if;
-               end if;
-               if Piece.Length /= U64 (Stored) then
-                  Shifted := True;
-               end if;
-               Append (Pieces, State, Piece);
-               Read := Sec_Rel + Container.Word_Size + Stored;
-            end if;
+            Visit (File, L, Order, Realign, Key, Edit_Plans, Pieces, State, Read, Shifted, Stop);
+            exit when Stop;
          end if;
       end loop;
+      pragma Assert
+        (if Order'Length = 0 and then not State.Overflow
+         then not Shifted and then Tiles_So_Far (File, L, Pieces, State.Count, Read));
       if Read < Data_Size and then not (Shifted and then Realign) then
-         Append
-           (Pieces,
+         Append_Tile
+           (File,
+            L,
+            Pieces,
             State,
-            (Source_At => U64 (Data_At + Read), Length => U64 (Data_Size - Read), Sec_Rel => 0, Kind => Segment_Gap));
+            (Source_At => L.Data_Offset + Read, Length => Data_Size - Read, Sec_Rel => 0, Kind => Segment_Gap),
+            Read,
+            Data_Size);
+         Read := Data_Size;
       end if;
+      pragma Assert (if Order'Length = 0 and then not State.Overflow then Read = Data_Size);
+      pragma Assert
+        (if Order'Length = 0 and then not State.Overflow
+         then Tiles_So_Far (File, L, Pieces, State.Count, Data_Size));
       Count := State.Count;
       for I in Edits'Range loop
          if I >= Edit_Plans'Length or else (Edit_Plans (I).Flags and Plan_Used) = 0 then
@@ -308,6 +433,7 @@ package body Lw.Emit is
          Result := Too_Large;
          return;
       end if;
+      pragma Assert (if Order'Length = 0 then Tiles_Data (File, L, Pieces, Count));
       for I in 0 .. Count - 1 loop
          pragma Loop_Invariant (Moved <= Max_File_Bytes);
          if Carries_Section (Pieces (I))
@@ -329,12 +455,122 @@ package body Lw.Emit is
       Result := Ok;
    end Plan_Segments;
 
-   procedure Patch (Target : in out Bytes; At_Offset : Offset; Value : U32) is
+   procedure Patch (Target : in out Bytes; At_Offset : Offset; Value : U32) with
+     Post =>
+       (if Fits (Target, At_Offset, Be32_Size)
+        then Be32 (Target, At_Offset) = Value and then Unchanged_Outside (Target'Old, Target, At_Offset, Be32_Size)
+        else Target = Target'Old)
+   is
    begin
       if Fits (Target, At_Offset, Be32_Size) then
          Put_Be32 (Target, At_Offset, Value);
       end if;
    end Patch;
+
+   function Mirrors (File : Bytes; L : Container.Info_Layout; Info_Out_At : Offset; Block : Bytes) return Boolean is
+     (Info_Out_At = Bytes_Header_Size + L.Info_At and then Block'Length = Bytes_Header_Size + File'Length)
+   with Ghost;
+
+   function Keeps_Agreement (File : Bytes; Before : Bytes; After : Bytes) return Boolean is
+     (Before'Length = After'Length
+      and then (for all K in File'Range => (if Agrees_At (File, Before, K) then Agrees_At (File, After, K))))
+   with Ghost, Pre => Before'Length = Bytes_Header_Size + File'Length;
+
+   procedure Agreement_Kept
+     (File : Bytes; Before : Bytes; After : Bytes; From : Offset; To : Offset; Applies : Boolean)
+   with
+     Ghost,
+     Pre  =>
+       (if Applies
+        then
+          To <= File'Length
+          and then Before'Length = Bytes_Header_Size + File'Length
+          and then Keeps_Agreement (File, Before, After)
+          and then Agrees (File, Before, From, To)),
+     Post => (if Applies then Agrees (File, After, From, To))
+   is
+   begin
+      null;
+   end Agreement_Kept;
+
+   procedure Agreement_Untouched
+     (File      : Bytes;
+      Before    : Bytes;
+      After     : Bytes;
+      From      : Offset;
+      To        : Offset;
+      At_Offset : Offset;
+      Count     : Offset;
+      Applies   : Boolean)
+   with
+     Ghost,
+     Pre  =>
+       (if Applies
+        then
+          To <= File'Length
+          and then Before'Length = Bytes_Header_Size + File'Length
+          and then Fits (File, At_Offset, Count)
+          and then At_Offset + Count <= From
+          and then Unchanged_Outside (Before, After, Bytes_Header_Size + At_Offset, Count)
+          and then Agrees (File, Before, From, To)),
+     Post => (if Applies then Agrees (File, After, From, To))
+   is
+   begin
+      null;
+   end Agreement_Untouched;
+
+   procedure Agreement_Extended
+     (File : Bytes; Before : Bytes; After : Bytes; Upto : Offset; Count : Offset; Applies : Boolean)
+   with
+     Ghost,
+     Pre  =>
+       (if Applies
+        then
+          Fits (File, Upto, Count)
+          and then Before'Length = Bytes_Header_Size + File'Length
+          and then After'Length = Before'Length
+          and then Agrees (File, Before, 0, Upto)
+          and then Unchanged_Outside (Before, After, Bytes_Header_Size + Upto, Count)
+          and then Same_Bytes (File, Upto, After, Bytes_Header_Size + Upto, Count)),
+     Post => (if Applies then Agrees (File, After, 0, Upto + Count))
+   is
+   begin
+      if Applies then
+         for K in Upto .. Upto + Count - 1 loop
+            pragma Assert (After (Bytes_Header_Size + Upto + (K - Upto)) = File (Upto + (K - Upto)));
+            pragma Loop_Invariant (for all J in Upto .. K => Agrees_At (File, After, J));
+         end loop;
+      end if;
+   end Agreement_Extended;
+
+   procedure Word_Agrees
+     (File : Bytes; From : Offset; Before : Bytes; After : Bytes; Value : U32; Applies : Boolean)
+   with
+     Ghost,
+     Pre  =>
+       (if Applies
+        then
+          Fits (File, From, Be32_Size)
+          and then Before'Length = Bytes_Header_Size + File'Length
+          and then After'Length = Before'Length
+          and then Be32 (File, From) = Value
+          and then Be32 (After, Bytes_Header_Size + From) = Value
+          and then Unchanged_Outside (Before, After, Bytes_Header_Size + From, Be32_Size)),
+     Post =>
+       (if Applies
+        then
+          Keeps_Agreement (File, Before, After)
+          and then Same_Bytes (File, From, After, Bytes_Header_Size + From, Be32_Size))
+   is
+   begin
+      if Applies then
+         Same_Word_Same_Bytes (File, From, After, Bytes_Header_Size + From);
+         for K in From .. From + Be32_Size - 1 loop
+            pragma Assert (After (Bytes_Header_Size + From + (K - From)) = File (From + (K - From)));
+            pragma Loop_Invariant (for all J in From .. K => Agrees_At (File, After, J));
+         end loop;
+      end if;
+   end Word_Agrees;
 
    procedure Rebind
      (File        : Bytes;
@@ -345,24 +581,46 @@ package body Lw.Emit is
       Info_Out_At : Offset;
       Block       : in out Bytes)
    with
-     Pre => Container.Valid_Layout (File, L) and then Info_Out_At <= Max_Target_At
+     Pre  => Container.Valid_Layout (File, L) and then Info_Out_At <= Max_Target_At,
+     Post =>
+       (for all J in Block'Range => (if J < Info_Out_At then Block (J) = Block'Old (J)))
+       and then
+         (if Mirrors (File, L, Info_Out_At, Block) and then Moved = Key
+          then Keeps_Agreement (File, Block'Old, Block))
    is
       Described     : Offset := Keyed.Lower_Bound (Descriptors, Key);
       Descriptor_At : Offset;
+      Sec_Rel_At    : Offset;
+      Same          : constant Boolean := Mirrors (File, L, Info_Out_At, Block) and then Moved = Key with Ghost;
    begin
       while Described < Descriptors'Length and then Descriptors (Described).Key = Key loop
+         pragma Loop_Invariant (for all J in Block'Range => (if J < Info_Out_At then Block (J) = Block'Loop_Entry (J)));
+         pragma Loop_Invariant (if Same then Keeps_Agreement (File, Block'Loop_Entry, Block));
          pragma Loop_Variant (Increases => Described);
          Descriptor_At := Offset (Descriptors (Described).Value);
-         if Descriptor_At <= L.Info_Length - Container.Descriptor_Size
-           and then
-             Be32 (File, L.Info_At + Descriptor_At + Container.Descriptor_Space_At) = Container.Own_Space_Word
-         then
-            Patch (Block, Info_Out_At + Descriptor_At + Container.Descriptor_Sec_Rel_At, Moved);
+         if Descriptor_At <= L.Info_Length - Container.Descriptor_Size then
+            Sec_Rel_At := L.Info_At + Descriptor_At + Container.Descriptor_Sec_Rel_At;
+            if Be32 (File, L.Info_At + Descriptor_At + Container.Descriptor_Space_At) = Container.Own_Space_Word
+              and then Be32 (File, Sec_Rel_At) = Key
+            then
+               declare
+                  Before : constant Bytes := Block with Ghost;
+               begin
+                  Patch (Block, Info_Out_At + Descriptor_At + Container.Descriptor_Sec_Rel_At, Moved);
+                  Word_Agrees (File, Sec_Rel_At, Before, Block, Moved, Same);
+               end;
+            end if;
          end if;
          Described := Described + 1;
       end loop;
       if Container.Final_Entry_Sec_Rel (File, L) = Offset (Key) then
-         Patch (Block, Info_Out_At + L.Name_Table_At + Container.Name_Table_Sec_Rel_At, Moved);
+         declare
+            Before : constant Bytes := Block with Ghost;
+         begin
+            Patch (Block, Info_Out_At + L.Name_Table_At + Container.Name_Table_Sec_Rel_At, Moved);
+            Word_Agrees
+              (File, L.Info_At + L.Name_Table_At + Container.Name_Table_Sec_Rel_At, Before, Block, Moved, Same);
+         end;
       end if;
    end Rebind;
 
@@ -375,9 +633,17 @@ package body Lw.Emit is
       At_Offset : Offset;
       Written   : out Boolean)
    with
-     Pre => At_Offset <= Max_Target_At and then Piece.Length <= Max_File_Bytes
+     Pre  => At_Offset <= Max_Target_At and then Piece.Length in 0 .. Max_File_Bytes,
+     Post =>
+       Unchanged_Outside (Block'Old, Block, At_Offset, Piece.Length)
+       and then
+         (if Written and then From_File (Piece)
+          then
+            Fits (File, Piece.Source_At, Piece.Length)
+            and then Fits (Block, At_Offset, Piece.Length)
+            and then Same_Bytes (File, Piece.Source_At, Block, At_Offset, Piece.Length))
    is
-      Length : constant Offset := Offset (Piece.Length);
+      Length : constant Offset := Piece.Length;
       From   : Offset;
    begin
       Written := False;
@@ -389,10 +655,10 @@ package body Lw.Emit is
          Written := True;
          return;
       end if;
-      if Piece.Source_At > Max_Offset then
+      if Piece.Source_At not in 0 .. Max_Offset then
          return;
       end if;
-      From := Offset (Piece.Source_At);
+      From := Piece.Source_At;
       if Piece.Kind = Segment_Payload then
          if Fits (Payloads, From, Length) then
             Copy (Payloads, From, Block, At_Offset, Length);
@@ -409,6 +675,16 @@ package body Lw.Emit is
       end if;
    end Put_Piece;
 
+   function Reaches (L : Container.Info_Layout; Pieces : Segments; Index : Offset; Moved : Offset) return Boolean is
+     (L.Data_Offset + Moved = (if Index = 0 then L.Data_Offset else End_At (Pieces (Index - 1))))
+   with
+     Ghost,
+     Pre =>
+       Index <= Pieces'Length
+       and then Moved <= Max_File_Bytes
+       and then L.Data_Offset <= U32_Last
+       and then (if Index > 0 then From_File (Pieces (Index - 1)));
+
    procedure Fill
      (File        : Bytes;
       L           : Container.Info_Layout;
@@ -420,6 +696,7 @@ package body Lw.Emit is
       Filled      : out Boolean)
    is
       Data_At  : constant Offset := Bytes_Header_Size + L.Data_Offset;
+      Tiled    : constant Boolean := Tiles_Data (File, L, Pieces, Pieces'Length) with Ghost;
       Total    : Offset := 0;
       Moved    : Offset := 0;
       Start    : Offset;
@@ -430,11 +707,13 @@ package body Lw.Emit is
       Filled := False;
       for I in Pieces'Range loop
          pragma Loop_Invariant (Total <= Max_File_Bytes);
+         pragma Loop_Invariant (if Tiled then Reaches (L, Pieces, I, Total));
          Advance (Total, Pieces (I), Fits);
          if not Fits then
             return;
          end if;
       end loop;
+      pragma Assert (if Tiled then L.Data_Offset + Total = L.Info_At);
       if L.Data_Offset + Total + L.Info_Length > Max_File_Bytes
         or else Block'Length /= Bytes_Header_Size + L.Data_Offset + Total + L.Info_Length
       then
@@ -443,26 +722,77 @@ package body Lw.Emit is
       Info_Out := L.Data_Offset + Total;
       Put_Host_U64 (Block, 0, U64 (Block'Length));
       Copy (File, 0, Block, Bytes_Header_Size, L.Data_Offset);
-      Put_Be32 (Block, Bytes_Header_Size + Container.Info_Offset_At, U32 (Info_Out));
+      pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
+      declare
+         Before : constant Bytes := Block with Ghost;
+      begin
+         Put_Be32 (Block, Bytes_Header_Size + Container.Info_Offset_At, U32 (Info_Out));
+         Word_Agrees (File, Container.Info_Offset_At, Before, Block, U32 (Info_Out), Tiled);
+      end;
+      pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
       Put_Be32 (Block, Bytes_Header_Size + Container.Data_Size_At, U32 (Total));
+      pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
       Copy (File, L.Info_At, Block, Bytes_Header_Size + Info_Out, L.Info_Length);
+      pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
+      pragma Assert (if Tiled then Agrees (File, Block, L.Info_At, File'Length));
       for I in Pieces'Range loop
          pragma Loop_Invariant (Moved <= Max_File_Bytes);
+         pragma Loop_Invariant
+           (if Tiled
+            then
+              Reaches (L, Pieces, I, Moved)
+              and then Agrees (File, Block, 0, L.Data_Offset + Moved)
+              and then Agrees (File, Block, L.Info_At, File'Length));
          Start := Moved;
          Advance (Moved, Pieces (I), Fits);
          if not Fits then
             return;
          end if;
+         pragma Assert
+           (if Tiled
+            then
+              First_At (Pieces (I)) = L.Data_Offset + Start
+              and then End_At (Pieces (I)) = L.Data_Offset + Moved);
          if Carries_Section (Pieces (I)) then
-            Rebind
-              (File, L, Descriptors, Pieces (I).Sec_Rel, U32 (Start), Bytes_Header_Size + Info_Out, Block);
-            Patch (Block, Data_At + Start, U32 (Pieces (I).Length));
+            pragma Assert (if Tiled then Offset (Pieces (I).Sec_Rel) = Start);
+            pragma Assert (if Tiled then U32 (Start) = Pieces (I).Sec_Rel);
+            pragma Assert (if Tiled then Mirrors (File, L, Bytes_Header_Size + Info_Out, Block));
+            declare
+               Before : constant Bytes := Block with Ghost;
+            begin
+               Rebind
+                 (File, L, Descriptors, Pieces (I).Sec_Rel, U32 (Start), Bytes_Header_Size + Info_Out, Block);
+               Agreement_Kept (File, Before, Block, 0, L.Data_Offset + Start, Tiled);
+               Agreement_Kept (File, Before, Block, L.Info_At, File'Length, Tiled);
+            end;
+            declare
+               Before : constant Bytes := Block with Ghost;
+            begin
+               Patch (Block, Data_At + Start, U32 (Pieces (I).Length));
+               Word_Agrees (File, L.Data_Offset + Start, Before, Block, U32 (Pieces (I).Length), Tiled);
+               Agreement_Extended (File, Before, Block, L.Data_Offset + Start, Container.Word_Size, Tiled);
+               Agreement_Untouched
+                 (File, Before, Block, L.Info_At, File'Length, L.Data_Offset + Start, Container.Word_Size, Tiled);
+            end;
             Start := Start + Container.Word_Size;
          end if;
-         Put_Piece (File, Payloads, Deflated, Pieces (I), Block, Data_At + Start, Written);
-         if not Written then
-            return;
-         end if;
+         pragma Assert
+           (if Tiled
+            then
+              Pieces (I).Source_At = L.Data_Offset + Start
+              and then Agrees (File, Block, 0, L.Data_Offset + Start)
+              and then Agrees (File, Block, L.Info_At, File'Length));
+         declare
+            Before : constant Bytes := Block with Ghost;
+         begin
+            Put_Piece (File, Payloads, Deflated, Pieces (I), Block, Data_At + Start, Written);
+            if not Written then
+               return;
+            end if;
+            Agreement_Extended (File, Before, Block, L.Data_Offset + Start, Pieces (I).Length, Tiled);
+            Agreement_Untouched
+              (File, Before, Block, L.Info_At, File'Length, L.Data_Offset + Start, Pieces (I).Length, Tiled);
+         end;
       end loop;
       Filled := Moved = Total;
    end Fill;

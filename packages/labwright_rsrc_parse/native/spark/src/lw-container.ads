@@ -129,6 +129,7 @@ is
       and then L.Data_Offset >= Header_Size
       and then L.Data_Offset <= L.Info_At
       and then L.Info_At <= File'Length
+      and then L.Info_At = Octets.Word (File, Info_Offset_At)
       and then L.Info_Length = File'Length - L.Info_At
       and then L.Block_List_Rel >= Vi_Name_Offset_At
       and then L.Block_List_Rel <= U32_Last
@@ -145,12 +146,19 @@ is
    procedure Read_Info_Layout (File : Bytes; L : out Info_Layout; Result : out Tables.Status; Detail : out U64) with
      Post => (if Result = Tables.Ok then Valid_Layout (File, L));
 
+   function Names_Sec_Rel (File : Bytes; L : Info_Layout; Sec_Rel : Optional_Offset) return Boolean is
+     (Sec_Rel = None
+      or else
+        (L.Name_At - L.Name_Table_At = Name_Table_Header_Size
+         and then Sec_Rel = Octets.Word (File, L.Info_At + L.Name_Table_At + Name_Table_Sec_Rel_At)))
+   with Pre => Valid_Layout (File, L);
+
    function Name_Table_Sec_Rel (File : Bytes; L : Info_Layout) return Optional_Offset with
      Pre  => Valid_Layout (File, L),
-     Post => Name_Table_Sec_Rel'Result <= U32_Last;
+     Post => Name_Table_Sec_Rel'Result <= U32_Last and then Names_Sec_Rel (File, L, Name_Table_Sec_Rel'Result);
 
    function Final_Entry_Sec_Rel (File : Bytes; L : Info_Layout) return Optional_Offset with
      Pre  => Valid_Layout (File, L),
-     Post => Final_Entry_Sec_Rel'Result <= U32_Last;
+     Post => Final_Entry_Sec_Rel'Result <= U32_Last and then Names_Sec_Rel (File, L, Final_Entry_Sec_Rel'Result);
 
 end Lw.Container;

@@ -24,10 +24,30 @@ is
 
    function Word (B : Bytes; At_Offset : Position) return Offset with
      Pre  => Fits (B, At_Offset, Be32_Size),
-     Post => Word'Result <= U32_Last;
+     Post => Word'Result <= U32_Last and then U32 (Word'Result) = Be32 (B, At_Offset);
+
+   function Unchanged_Outside (Before : Bytes; After : Bytes; At_Offset : Offset; Count : Offset) return Boolean is
+     (Before'Length = After'Length
+      and then
+        (for all I in After'Range => (if I < At_Offset or else I - At_Offset >= Count then After (I) = Before (I))))
+   with Ghost;
+
+   function Same_Bytes
+     (Source : Bytes; From : Offset; Target : Bytes; To : Offset; Count : Offset) return Boolean
+   is (for all I in 0 .. Count - 1 => Target (To + I) = Source (From + I))
+   with Ghost, Pre => Fits (Source, From, Count) and then Fits (Target, To, Count);
 
    procedure Put_Be32 (B : in out Bytes; At_Offset : Position; Value : U32) with
-     Pre => Fits (B, At_Offset, Be32_Size);
+     Pre  => Fits (B, At_Offset, Be32_Size),
+     Post => Be32 (B, At_Offset) = Value and then Unchanged_Outside (B'Old, B, At_Offset, Be32_Size);
+
+   procedure Same_Word_Same_Bytes (Source : Bytes; From : Position; Target : Bytes; To : Position) with
+     Ghost,
+     Pre  =>
+       Fits (Source, From, Be32_Size)
+       and then Fits (Target, To, Be32_Size)
+       and then Be32 (Source, From) = Be32 (Target, To),
+     Post => Same_Bytes (Source, From, Target, To, Be32_Size);
 
    function Host_U32 (B : Bytes; At_Offset : Position) return U32 with
      Pre => Fits (B, At_Offset, U32_Size);
@@ -39,10 +59,12 @@ is
      Pre => Fits (B, At_Offset, U16_Size);
 
    procedure Put_Host_U32 (B : in out Bytes; At_Offset : Position; Value : U32) with
-     Pre => Fits (B, At_Offset, U32_Size);
+     Pre  => Fits (B, At_Offset, U32_Size),
+     Post => Unchanged_Outside (B'Old, B, At_Offset, U32_Size);
 
    procedure Put_Host_U64 (B : in out Bytes; At_Offset : Position; Value : U64) with
-     Pre => Fits (B, At_Offset, U64_Size);
+     Pre  => Fits (B, At_Offset, U64_Size),
+     Post => Unchanged_Outside (B'Old, B, At_Offset, U64_Size);
 
    function Is_Printable (Value : U8) return Boolean is
      (Value >= Printable_First and then Value < Printable_End);
@@ -60,9 +82,11 @@ is
           and then Offset (B (Trailing_Pascal_Start'Result)) = To - 1 - Trailing_Pascal_Start'Result);
 
    procedure Copy (Source : Bytes; From : Offset; Target : in out Bytes; To : Offset; Count : Offset) with
-     Pre => Fits (Source, From, Count) and then Fits (Target, To, Count);
+     Pre  => Fits (Source, From, Count) and then Fits (Target, To, Count),
+     Post => Same_Bytes (Source, From, Target, To, Count) and then Unchanged_Outside (Target'Old, Target, To, Count);
 
    procedure Fill_Zero (Target : in out Bytes; To : Offset; Count : Offset) with
-     Pre => Fits (Target, To, Count);
+     Pre  => Fits (Target, To, Count),
+     Post => Unchanged_Outside (Target'Old, Target, To, Count);
 
 end Lw.Octets;
