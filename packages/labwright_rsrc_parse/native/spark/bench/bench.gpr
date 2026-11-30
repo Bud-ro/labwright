@@ -1,0 +1,22 @@
+project Bench is
+
+   for Languages use ("C");
+   for Source_Dirs use (".");
+   for Object_Dir use "../obj/bench";
+   for Exec_Dir use "../obj/bench";
+   for Main use ("lw_bench.c");
+
+   package Builder is
+      for Executable ("lw_bench.c") use "lw-bench";
+   end Builder;
+
+   package Compiler is
+      for Default_Switches ("C") use
+        ("-std=c11", "-Wall", "-Wextra", "-Werror", "-O2", "-I" & Project'Project_Dir & "../..");
+   end Compiler;
+
+   package Linker is
+      for Default_Switches ("C") use ("-ldl");
+   end Linker;
+
+end Bench;
