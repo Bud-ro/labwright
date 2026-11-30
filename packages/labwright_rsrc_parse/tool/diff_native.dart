@@ -14,6 +14,7 @@ const String _mutationsFlag = '--mutations';
 const String _seedFlag = '--seed';
 const String _editEveryFlag = '--edit-every';
 const String _onlyMutationsFlag = '--only-mutations';
+const String _corpusFlag = '--corpus';
 const int _defaultMutations = 4000;
 const int _defaultSeed = 1;
 const int _defaultEditEvery = 25;
@@ -240,6 +241,8 @@ final class _Differ {
   int differences = 0;
   int emittedEqualToFile = 0;
   int emittedUnedited = 0;
+  int refused = 0;
+  int compressedSections = 0;
 
   void _count(String check) => checks[check] = (checks[check] ?? 0) + 1;
 
@@ -260,7 +263,14 @@ final class _Differ {
 
   _Outcome? parse(String check, String where, _Buffer file, int length) {
     final left = reference.parse(file, length), right = candidate.parse(file, length);
-    return _agree(check, where, left, right) ? left : null;
+    if (!_agree(check, where, left, right)) return null;
+    final doc = left.block;
+    if (doc == null) {
+      refused++;
+    } else {
+      compressedSections += bindTables(doc).section.compressed.where((flag) => flag != 0).length;
+    }
+    return left;
   }
 
   void emitUnedited(String check, String where, Uint8List doc, Uint8List? file) {
@@ -454,7 +464,7 @@ void main(List<String> args) {
   if (args.length < 2) {
     stderr.writeln(
       'usage: diff_native.dart <reference library directory> <candidate library directory> '
-      '[$_mutationsFlag n] [$_seedFlag n] [$_editEveryFlag n] [$_onlyMutationsFlag]',
+      '[$_mutationsFlag n] [$_seedFlag n] [$_editEveryFlag n] [$_onlyMutationsFlag] [$_corpusFlag directory]',
     );
     exit(2);
   }
@@ -463,7 +473,8 @@ void main(List<String> args) {
   final editEvery = _option(args, _editEveryFlag, _defaultEditEvery);
   final onlyMutations = args.contains(_onlyMutationsFlag);
   final mutator = _Mutator(Random(_option(args, _seedFlag, _defaultSeed)));
-  final files = listCorpusVis(corpusVi);
+  final corpusAt = args.indexOf(_corpusFlag);
+  final files = listCorpusVis(corpusAt < 0 ? corpusVi : Directory(args[corpusAt + 1]));
   final every = max(1, files.length ~/ max(1, mutations ~/ _Mutator.kinds.length));
   var mutated = 0;
   for (final (i, file) in files.indexed) {
@@ -500,7 +511,8 @@ void main(List<String> args) {
   }
   stdout.writeln(
     'files=${files.length} mutated=$mutated unedited_emits=${differ.emittedUnedited} '
-    'equal_to_file=${differ.emittedEqualToFile} differences=${differ.differences} '
+    'equal_to_file=${differ.emittedEqualToFile} refused_parses=${differ.refused} '
+    'compressed_sections=${differ.compressedSections} differences=${differ.differences} '
     'reference_parse_s=${(differ.reference.parsing.elapsedMicroseconds / 1e6).toStringAsFixed(3)} '
     'candidate_parse_s=${(differ.candidate.parsing.elapsedMicroseconds / 1e6).toStringAsFixed(3)}',
   );
