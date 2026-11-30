@@ -64,7 +64,6 @@ export 'src/byte_layout.dart';
 export 'src/byte_record.dart';
 export 'src/connector_pane_terminals.dart';
 export 'src/container.dart';
-export 'src/content_exact.dart';
 export 'src/data_space_types.dart';
 export 'src/decode.dart';
 export 'src/doc/vi_doc.dart';

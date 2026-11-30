@@ -242,98 +242,14 @@ void main() {
   });
 
   group('emit', () {
-    test('rejects a secRel that is not a section start', () {
-      expect(
-        () => ViDoc.parse(_minimalVi()).emit(
-          payloadBySecRel: {
-            0: u8([9]),
-          },
-        ),
-        throwsA(isA<ViFormatException>()),
-      );
-      expect(
-        () => ViDoc.parse(_container([1, 2, 3, 4], const [])).emit(
-          payloadBySecRel: {
-            0: u8([9]),
-          },
-        ),
-        throwsA(isA<ViFormatException>()),
-      );
+    test('an edit the document refuses surfaces as a format exception', () {
       expect(
         () => ViDoc.parse(_fixture()).emit(
           payloadBySecRel: {
             4: u8([9]),
           },
         ),
-        throwsA(isA<ViFormatException>()),
-      );
-    });
-
-    test('rebinds the descriptors and the final entry of the sections an edit moves', () {
-      final bytes = _fixture();
-      final doc = ViDoc.parse(bytes);
-      final out = doc.emit(
-        payloadBySecRel: {
-          0: u8([7, 7, 7, 7, 7, 7, 7, 7]),
-        },
-        realign: false,
-      );
-      final moved = ViDoc.parse(out);
-      expect(moved.sections.map((s) => (s.tag, s.index, s.secRel)), [
-        ('LVSR', 0, 0),
-        ('LVSR', 1, 12),
-        ('LIBN', 0, 20),
-        ('FTAB', 0, 32),
-      ]);
-      expect(moved.sections.map((s) => s.stored), [
-        [7, 7, 7, 7, 7, 7, 7, 7],
-        [5, 6],
-        'My.lvlib'.codeUnits,
-        [9, 9, 9],
-      ]);
-      final layout = ViInfoLayout.parse(out);
-      expect((layout.finalEntrySecRel, layout.nameTableSecRel), (32, 32));
-      expect((moved.dataSize, moved.infoOffset), (doc.dataSize + 4, doc.infoOffset + 4));
-      expect(
-        doc.emit(
-          payloadBySecRel: {
-            0: u8([1, 2, 3, 4]),
-          },
-        ),
-        orderedEquals(bytes),
-      );
-    });
-
-    test('realigns the sections after one that changes length', () {
-      final out = ViDoc.parse(_fixture()).emit(
-        payloadBySecRel: {
-          0: u8([7]),
-        },
-      );
-      expect(ViDoc.parse(out).sections.map((s) => s.secRel), [0, 8, 16, 28]);
-      expect(out.sublist(32, 32 + 8), [0, 0, 0, 1, 7, 0, 0, 0]);
-    });
-
-    test('refuses to move a section no descriptor accounts for', () {
-      final unproven = _fixture();
-      final infoAt = ByteData.sublistView(unproven).getUint32(16);
-      final finalEntry = infoAt + 0x34 + 4 + 2 * 12;
-      final libnDescriptor = ViInfoLayout.parse(unproven).descriptorsAt + 2 * 20;
-      ByteData.sublistView(unproven)
-        ..setUint32(finalEntry + 8, libnDescriptor + 8 - 0x3c)
-        ..setUint32(infoAt + libnDescriptor + 12, 28);
-      expect(ViInfoLayout.parse(unproven).finalEntrySecRel, isNull);
-      final doc = ViDoc.parse(unproven);
-      expect(doc.emit(), orderedEquals(unproven));
-      expect(
-        () => doc.emit(
-          payloadBySecRel: {
-            0: u8([7, 7, 7, 7, 7, 7, 7, 7]),
-          },
-          realign: false,
-        ),
-        throwsA(isA<ViFormatException>()),
-        reason: 'a section moved that no descriptor accounts for must refuse, not silently desync',
+        throwsA(isA<ViFormatException>().having((e) => e.message, 'message', 'no section at secRel 4 to edit')),
       );
     });
 

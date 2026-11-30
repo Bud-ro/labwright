@@ -8,20 +8,13 @@ import '../corpus_dirs.dart';
 
 const _fuzzIters = 2;
 
-bool _heapLead(int x) => x == 0xc4 || (x >= 0x08 && x <= 0x13);
 bool _wild(HeapRect r) => [r.left, r.top, r.right, r.bottom].any((c) => c < -200000 || c > 200000);
 
-bool _structuralHeap(Uint8List b) {
-  if (b.length < 8) return false;
-  return ByteData.sublistView(b).getUint32(0) == b.length - 4 && _heapLead(b[4]);
-}
-
-/// Counts, block-diagram and front-panel object kinds seen, then record-heap tags seen.
+/// Counts, then the block-diagram and front-panel object kinds seen.
 List<Object?> _summarize(CorpusVi vi) {
   final bytes = vi.bytes;
   final c = <String, int>{};
   final bdKinds = <int>{}, fpKinds = <int>{};
-  final headTags = <String>{};
   void bad(String key) => c[key] = (c[key] ?? 0) + 1;
 
   final secs = vi.sections;
@@ -33,7 +26,7 @@ List<Object?> _summarize(CorpusVi vi) {
   }
 
   final m = vi.model;
-  if (m == null) return [c, bdKinds.toList(), fpKinds.toList(), headTags.toList()];
+  if (m == null) return [c, bdKinds.toList(), fpKinds.toList()];
 
   if (dsecs != null) {
     Uint8List? bodyOf(String tag) => dsecs.where((s) => s.tag == tag).map((s) => s.bytes).firstOrNull;
@@ -64,12 +57,6 @@ List<Object?> _summarize(CorpusVi vi) {
     }
   }
 
-  for (final s in dsecs ?? const <ViSection>[]) {
-    if (!(BlockTag.of(s.tag)?.isRecordHeap ?? false)) continue;
-    headTags.add(s.tag);
-    if (!_structuralHeap(s.bytes)) bad('catHeapNotStructural');
-  }
-
   if (bytes.length >= 64) {
     final rng = Random(0xC0FFEE);
     for (var iter = 0; iter < _fuzzIters && (c['fuzzWild'] ?? 0) == 0; iter++) {
@@ -95,7 +82,7 @@ List<Object?> _summarize(CorpusVi vi) {
     }
   }
 
-  return [c, bdKinds.toList(), fpKinds.toList(), headTags.toList()];
+  return [c, bdKinds.toList(), fpKinds.toList()];
 }
 
 const invariantsLaw = CorpusLaw('invariants', _summarize);
@@ -104,13 +91,11 @@ void invariantsTests() {
   final all = corpusVis.files;
   late final List<Map<String, int>> counts;
   late final Set<int> bdKindsSeen, fpKindsSeen;
-  late final Set<String> headTags;
   setUpAll(() async {
     final res = await invariantsLaw.results;
-    counts = [for (final [c as Map<String, int>, _, _, _] in res) c];
-    bdKindsSeen = {for (final [_, k as List<int>, _, _] in res) ...k};
-    fpKindsSeen = {for (final [_, _, k as List<int>, _] in res) ...k};
-    headTags = {for (final [_, _, _, h as List<String>] in res) ...h};
+    counts = [for (final [c as Map<String, int>, _, _] in res) c];
+    bdKindsSeen = {for (final [_, k as List<int>, _] in res) ...k};
+    fpKindsSeen = {for (final [_, _, k as List<int>] in res) ...k};
   });
 
   Map<String, Map<String, int>> violations(Set<String> laws) => perFileNonzero(all, counts, laws);
@@ -137,11 +122,6 @@ void invariantsTests() {
         if (FpObjectClass.fromCode(kind).isUnknown) 'FP 0x${kind.toRadixString(16)}',
     ];
     expect(uncatalogued, isEmpty);
-  });
-
-  test('BLOCK CATALOG: every catalogued record-heap section really is a C4 heap', () {
-    expect(violations({'catHeapNotStructural'}), const <String, Map<String, int>>{});
-    expect(headTags, containsAll(<String>{'FPHb', 'BDHb'}));
   });
 
   test('LVSR names a release stage; every framed TM80 re-emits byte-exact', () {

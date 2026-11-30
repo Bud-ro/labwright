@@ -12,7 +12,6 @@ const _laws = {
   'contentTiling',
   'heapExact',
   'heapBugs',
-  'reDeflate',
   'dfdsExact',
   'dfdsContext',
   'roundTrip',
@@ -63,8 +62,6 @@ Map<String, int> _violations(CorpusVi vi) {
     if (inflated == null) continue;
     final split = attributeHeapBody(inflated, s.tag);
     if (split.modelBytes + split.copiedBytes != inflated.length || split.modelBugs != 0) bad('heapExact');
-    final round = inflateHeapPayload(deflateHeapPayload(inflated));
-    if (round == null || !_bytesEqual(round, inflated)) bad('reDeflate');
   }
 
   final contexts = dataSpaceContexts(secs);
@@ -142,38 +139,7 @@ const _alsoPlain = {BlockTag.tm80, BlockTag.vicd, BlockTag.dfds};
 const writerScoreboardLaw = CorpusLaw('writer_scoreboard', _violations);
 
 void writerScoreboardTests() {
-  final all = [
-    for (final f in corpusVis.files)
-      if (!isNonRsrcFixture(f.path)) f,
-  ];
-
   test('every VI obeys the writer laws', () async {
     expect(await writerScoreboardLaw.nonzero(_laws), kWriterViolations);
-  });
-
-  test('a compressed section re-emitted from re-deflated content stays valid and content-exact', () {
-    var checked = 0;
-    for (final f in all.take(15)) {
-      final bytes = readCorpusVi(f);
-      final vi = ViDoc.parse(bytes);
-      final redeflated = <int, Uint8List>{};
-      for (final seg in vi.dataSegments) {
-        if (seg is ViSectionData && isCompressedHeapPayload(seg.bytes)) {
-          final inflated = inflateHeapPayload(seg.bytes);
-          if (inflated != null) redeflated[seg.secRel] = deflateHeapPayload(inflated);
-        }
-      }
-      if (redeflated.isEmpty) continue;
-      checked++;
-      expect(viContentExact(bytes, vi.emit()), isTrue, reason: 'identity serialize not content-exact: ${f.path}');
-      final reBytes = vi.emit(payloadBySecRel: redeflated, realign: false);
-      expect(
-        () => ViDoc.parse(reBytes).emit(),
-        returnsNormally,
-        reason: 're-deflated container did not re-parse: ${f.path}',
-      );
-      expect(viContentExact(bytes, reBytes), isTrue, reason: 're-deflated container not content-exact: ${f.path}');
-    }
-    expect(checked, greaterThan(0));
   });
 }

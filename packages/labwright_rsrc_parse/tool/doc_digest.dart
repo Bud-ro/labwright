@@ -60,7 +60,6 @@ void main(List<String> args) {
     }
     return;
   }
-  final digests = [for (final file in listCorpusVis(corpusVi)) digestOfVi(readCorpusVi(file))];
-  docDigestsFile().writeAsStringSync('${digests.join('\n')}\n');
-  stdout.writeln('doc digests: ${digests.length} VIs');
+  stderr.writeln('usage: doc_digest.dart $_columnsFlag <vi>');
+  exitCode = 64;
 }

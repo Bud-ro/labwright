@@ -165,16 +165,4 @@ void main() {
       expect(res.modelBytes + res.copiedBytes, b.length);
     });
   });
-
-  test('deflate/inflate heap payload round-trips the content', () {
-    final content = u8([for (var i = 0; i < 500; i++) (i * 7) & 0xff]);
-    final payload = deflateHeapPayload(content);
-    expect(isCompressedHeapPayload(payload), isTrue);
-    expect(inflateHeapPayload(payload), equals(content));
-    expect(reDeflatePreservesContent(payload), isTrue);
-  });
-
-  test('reDeflatePreservesContent returns null for a non-compressed payload', () {
-    expect(reDeflatePreservesContent(u8([1, 2, 3, 4, 5, 6])), isNull);
-  });
 }

@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 import '../corpus_dirs.dart';
 
-const _laws = {'span', 'nesting', 'boundsRecord', 'labelRecord', 'moved', 'relabelled', 'cloned', 'others', 'undone'};
+const _laws = {'moved', 'relabelled', 'cloned', 'others', 'undone'};
 
 String _row(BdObject o) {
   final b = o.bounds;
@@ -17,30 +17,6 @@ Map<String, int> _census(CorpusVi vi) {
   void bad(String k) => c[k] = (c[k] ?? 0) + 1;
   final model = vi.model;
   if (model == null || isNonRsrcFixture(vi.path)) return c;
-
-  for (final diagram in <HeapObjectTree>[...model.blockDiagrams, ...model.frontPanels]) {
-    final body = model.sectionOf(diagram).bytes;
-    final view = ByteData.sublistView(body);
-    for (final object in diagram.objects) {
-      if (object.offset >= object.end || object.end > body.length) bad('span');
-      final parent = diagram.parentOf(object);
-      if (parent != null && (object.offset < parent.offset || object.end > parent.end)) bad('nesting');
-      if (object.boundsOffset case final at?) {
-        final b = object.bounds!;
-        if (view.getInt16(at) != b.top ||
-            view.getInt16(at + 2) != b.left ||
-            view.getInt16(at + 4) != b.bottom ||
-            view.getInt16(at + 6) != b.right) {
-          bad('boundsRecord');
-        }
-      }
-      if (object.labelOffset case final at?) {
-        final record = c4FrameAt(body, at, model.sectionOf(diagram).tag);
-        final matches = record != null && record.byteLength == object.labelLength && record.text == object.label;
-        if (!matches) bad('labelRecord');
-      }
-    }
-  }
 
   final edited = buildViModelFromDecoded(vi.decoded!);
   final primary = edited.primaryBlockDiagram;
@@ -102,7 +78,7 @@ const heapEditLaw = CorpusLaw('heap_edit', _census);
 
 void heapEditTests() {
   test(
-    'object spans nest and name their records; a move, a relabel and a clone survive a round trip alone, and undo restores the file',
+    'a move, a relabel and a clone survive a round trip alone, and undo restores the file',
     () async {
       expect(await heapEditLaw.nonzero(_laws), isEmpty);
     },

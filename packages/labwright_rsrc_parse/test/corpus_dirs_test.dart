@@ -3,6 +3,7 @@ library;
 
 import 'package:test/test.dart';
 
+import '../tool/doc_digest.dart';
 import 'corpus_dirs.dart';
 
 void main() {
@@ -16,5 +17,14 @@ void main() {
     ];
     expect(duplicates, isEmpty, reason: 'symlink-duplicated corpus entries: ${duplicates.take(5).toList()}');
     expect(canonical.length, all.length);
+  });
+
+  test('the columns a document binds digest to what the native laws pin', () {
+    const stride = 61;
+    final pinned = docDigestsFile().readAsLinesSync();
+    expect(pinned, hasLength(all.length));
+    for (var i = 0; i < all.length; i += stride) {
+      expect(digestOfVi(readCorpusVi(all[i])), pinned[i], reason: all[i].path);
+    }
   });
 }
