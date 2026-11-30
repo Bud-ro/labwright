@@ -79,22 +79,29 @@ void main() {
     expect(secs.single.stored, payload, reason: 'a zlib-looking payload is returned untouched');
   });
 
-  group('inflateSection', () {
+  group('decodeSections', () {
+    ViSection decoded(String tag, List<int> stored) => decodeSections(
+      buildRsrc([
+        (tag: tag, sections: [stored]),
+      ]),
+    ).single;
+
     test('inflates a [size][zlib] heap section back to the original bytes', () {
       final payload = List<int>.generate(2000, (i) => (i * 7) % 251);
-      final dec = inflateSection(sec('BDEx', compressedSection(payload)));
+      final dec = decoded('BDEx', compressedSection(payload));
       expect((dec.compressed, dec.tag), (true, 'BDEx'));
       expect(dec.bytes, payload);
+      expect(dec.stored, compressedSection(payload));
     });
 
     test('uncompressed passes through; corrupt zlib and size-mismatch fall back to raw, never throw', () {
       final raw = u8([1, 2, 3, 4, 5]);
-      final dec = inflateSection(sec('CONP', raw));
+      final dec = decoded('CONP', raw);
       expect(dec.compressed, isFalse);
       expect(dec.bytes, raw);
 
       final corrupt = u8([0, 0, 0, 99, 0x78, 0x9c, 1, 2, 3]);
-      final c = inflateSection(sec('XXXX', corrupt));
+      final c = decoded('XXXX', corrupt);
       expect(c.compressed, isFalse);
       expect(c.bytes, corrupt);
 
@@ -105,7 +112,7 @@ void main() {
         0xe7,
         ...const ZLibEncoder().encode([1, 2, 3]),
       ]);
-      expect(inflateSection(sec('YYYY', wrongSize)).compressed, isFalse, reason: 'declared 999 != inflated 3');
+      expect(decoded('YYYY', wrongSize).compressed, isFalse, reason: 'declared 999 != inflated 3');
     });
   });
 

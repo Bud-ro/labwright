@@ -296,7 +296,7 @@ class ViModel {
     final pool = _decode(BlockTag.vctp, ViTypePool.new);
     types = pool?.types ?? const <ViType>[];
     for (final heap in heaps) {
-      for (final object in heap.objects) {
+      for (final object in heap.madeObjects) {
         object.resolvedType = null;
       }
     }
@@ -329,8 +329,7 @@ class ViModel {
 }
 
 void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
-  for (final object in heap.objects) {
-    if (object.textStyleRuns.isEmpty) continue;
+  for (final object in heap.whereRow((o, row) => o.textRunsCount[row] != 0)) {
     object.labelFont = fonts.entryForRunFontId(object.textStyleRuns.first.fontId);
   }
 }
@@ -346,7 +345,6 @@ ViModel buildViModel(Uint8List viBytes) {
 ViModel buildViModelFromDecoded(Iterable<ViSection> decoded, {List<String> subViNames = const <String>[]}) =>
     viModelOf(ViDoc.ofSections(decoded), subViNames: subViNames);
 
-/// The model over [doc], whose heap tables the model's objects read and write from here on.
 ViModel viModelOf(ViDoc doc, {List<String> subViNames = const <String>[]}) {
   if (doc.modelled) throw StateError('the document already has a model');
   doc.modelled = true;

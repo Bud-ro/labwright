@@ -35,19 +35,13 @@ enum FpObjectKind {
 /// What an object's class adds to the shared fields, read from the row of the table the class
 /// selects.
 sealed class FpPayload {
-  /// Whether objects of [classCode] carry an [FpNumericRange].
   static bool hasNumericRange(int classCode) =>
       classCode == FpObjectClass.numeric.code || classCode == FpObjectClass.enumRing.code;
-
-  /// Appends the row objects of [objectClass] carry to its table in [tables] and returns its
-  /// index; -1 for a class without one.
   static int allocate(DocTables tables, FpObjectClass objectClass) => switch (objectClass) {
     FpObjectClass.numeric || FpObjectClass.enumRing => tables.fpNumericRange.add(),
     FpObjectClass.graph => tables.fpGraph.add(),
     _ => -1,
   };
-
-  /// The payload [object] carries, or null for a class with none.
   static FpPayload? of(FpObject object) {
     final tables = object.tables, row = tables.object.payload[object.row];
     return switch (object.objectClass) {
@@ -93,7 +87,7 @@ final class FpGraph extends FpPayload {
     final firstName = graph.plotNamesFirst[row], firstColor = graph.plotColorsFirst[row];
     plotNames = [
       for (var at = firstName; at < firstName + graph.plotNamesCount[row]; at++)
-        String.fromCharCodes(tables.strings, names.textAt[at], names.textAt[at] + names.textLen[at]),
+        tables.text(names.textAt[at], names.textLen[at]),
     ];
     plotColors = [for (var at = firstColor; at < firstColor + graph.plotColorsCount[row]; at++) colors.rgb[at]];
   }
@@ -115,13 +109,10 @@ class FpObject extends HeapObject {
   FpObject.row(super.tables, super.row)
     : objectClass = FpObjectClass.fromCode(tables.object.classCode[row]),
       super.row();
-
-  /// An object of its own, outside any heap.
   FpObject({required super.oid, required super.kind, required super.offset})
     : objectClass = FpObjectClass.fromCode(kind) {
     tables.object.payload[row] = FpPayload.allocate(tables, objectClass);
   }
-
   final FpObjectClass objectClass;
 
   /// The class's role; any object with a size record is a terminal cluster.
@@ -129,16 +120,13 @@ class FpObject extends HeapObject {
 
   /// The class's payload, see [FpPayload.of].
   late final FpPayload? payload = FpPayload.of(this);
-
   T? _as<T extends FpPayload>() {
     final payload = this.payload;
     return payload is T ? payload : null;
   }
 
   FpDataObject? get dataObject => _as();
-
   FpNumericRange? get numericRange => _as();
-
   FpGraph? get graph => _as();
 
   /// Whether a typed data object is an indicator, from its [ViObjFlag.indicator] bit; null for
@@ -147,13 +135,10 @@ class FpObject extends HeapObject {
 
   /// The `borderColor` attribute as `0xRRGGBB`; null when absent or transparent.
   int? get borderRgb => chromeRgb;
-
   @override
   bool get isTextLabel => objectClass == FpObjectClass.textLabel;
-
   @override
   bool get isControlTerminal => objectClass.isControlTerminal;
-
   @override
   bool get isPane => objectClass == FpObjectClass.pane;
 }

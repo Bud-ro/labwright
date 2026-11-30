@@ -9,12 +9,15 @@ import 'block_diagram/bd_diagram.dart';
 import 'blocks/VCTP_type_pool.dart';
 import 'front_panel/fp_object.dart';
 import 'front_panel/fp_panel.dart';
+import 'generated/doc_tables.dart';
 import 'heap/heap.dart';
 import 'heap/heap_object.dart';
 
 /// The data-space type map over a pool: resolves a `typeDescIndex` to its pool type.
 class ViDataSpaceTypes {
-  const ViDataSpaceTypes({required this.pool, required this.table, required this.typeIndexBase});
+  ViDataSpaceTypes({required this.pool, required this.table, required this.typeIndexBase});
+
+  final Map<int, ViResolvedType> _resolved = {};
 
   final List<ViType> pool;
 
@@ -33,7 +36,7 @@ class ViDataSpaceTypes {
     final ti = base + typeDescIdx;
     if (ti < 0 || ti >= table.length) return null;
     final pi = table[ti];
-    return pi >= 0 && pi < pool.length ? ViResolvedType.inPool(pool[pi], pool) : null;
+    return pi >= 0 && pi < pool.length ? _resolved[pi] ??= ViResolvedType.inPool(pool[pi], pool) : null;
   }
 }
 
@@ -68,24 +71,22 @@ void resolveDataSpaceTypes(List<BdDiagram> diagrams, List<FpPanel> panels, ViDat
 
   if (types.resolvable) {
     for (final heap in <HeapObjectTree>[...panels, ...diagrams]) {
-      for (final object in heap.objects) {
+      for (final object in heap.whereRow((o, row) => o.present[row] & ObjectField.typeDescIdx.bit != 0)) {
         _resolveOwn(object, types);
       }
     }
   }
   for (final diagram in diagrams) {
-    for (final object in diagram.objects) {
-      final dcoRefs = object.refsOf(HeapRefKind.dcoRef);
-      if (dcoRefs == null || dcoRefs.isEmpty) continue;
-      final dco = findDco(diagram, dcoRefs.first);
-      if (dco == null) continue;
+    diagram.forEachFirstRef(HeapRefKind.dcoRef, (object, dcoRef) {
+      final dco = findDco(diagram, dcoRef);
+      if (dco == null) return;
       if (object.panelTerminal case final terminal? when dco is FpObject) {
         terminal.isIndicator ??= dco.isIndicator;
       }
-      if (!types.resolvable || object.typeDescIdx != null) continue;
+      if (!types.resolvable || object.typeDescIdx != null) return;
       if (dco.typeKind != ViTypeKind.unknown) object.typeKind = dco.typeKind;
       object.resolvedType ??= dco.resolvedType;
-    }
+    });
   }
   for (final diagram in diagrams) {
     decodeBdConstValues(diagram);

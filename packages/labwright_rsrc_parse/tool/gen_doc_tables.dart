@@ -1,8 +1,3 @@
-/// Renders `doc_schema.dart` into `lib/src/generated/doc_tables.dart`, one class of typed-list
-/// columns per table, and `native/labwright_rsrc.h`, the C ABI a native parser implements.
-/// Run: `dart run tool/gen_doc_tables.dart`; CI fails if the output differs.
-library;
-
 import 'dart:io';
 
 import 'doc_schema.dart';
@@ -22,6 +17,12 @@ String _snake(String name) => _screaming(name).toLowerCase();
 typedef _Column = ({String name, Scalar type, String doc});
 
 List<_Column> _columns(Tab table) => [
+  if (table.present != null)
+    (
+      name: 'present',
+      type: Scalar.u32,
+      doc: 'The `${_fieldsEnum(table)}` bits of the optional fields the row carries.',
+    ),
   for (final column in table.columns)
     for (var i = 0; i < column.shape.suffixes.length; i++)
       (name: column.name + column.shape.suffixes[i], type: column.type, doc: column.doc + column.shape.docSuffixes[i]),
@@ -36,7 +37,7 @@ List<Enumeration> get _allEnumerations => [
       Enumeration(
         _fieldsEnum(table),
         'The optional fields of a `${table.name}` row, one bit each of its `present` column.',
-        present,
+        [for (final field in present) (field, '`$field`.')],
         bits: true,
       ),
 ];
@@ -96,12 +97,13 @@ String _dart() {
       ..writeln()
       ..writeln('  /// Appends a row and returns its index; a fresh row is all zero.')
       ..writeln('  int add() {')
-      ..writeln('    if (length == $first.length) _grow();')
+      ..writeln('    if (length == $first.length) reserve(length < 8 ? 16 : length * 2);')
       ..writeln('    return length++;')
       ..writeln('  }')
       ..writeln()
-      ..writeln('  void _grow() {')
-      ..writeln('    final capacity = length < 8 ? 16 : length * 2;');
+      ..writeln('  /// Makes room for [capacity] rows without changing [length].')
+      ..writeln('  void reserve(int capacity) {')
+      ..writeln('    if (capacity <= $first.length) return;');
     for (final column in columns) {
       out.writeln('    ${column.name} = ${column.type.dartList}(capacity)..setRange(0, length, ${column.name});');
     }
@@ -138,7 +140,11 @@ String _dart() {
       ..writeln('  /// ${table.doc}')
       ..writeln('  final ${_pascal(table.name)}Table ${_camel(table.name)} = ${_pascal(table.name)}Table();');
   }
-  out.writeln('}');
+  out
+    ..writeln()
+    ..writeln('  /// The [length] characters at [at] of [strings].')
+    ..writeln('  String text(int at, int length) => String.fromCharCodes(strings, at, at + length);')
+    ..writeln('}');
   return out.toString();
 }
 

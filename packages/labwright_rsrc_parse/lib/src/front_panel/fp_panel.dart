@@ -15,10 +15,21 @@ import 'fp_object.dart';
 class FpPanel extends HeapObjectTree<FpObject> {
   FpPanel({required super.objects, super.version, super.sectionIndex});
 
+  FpPanel.ofHeap(DocTables tables, int heapRow, {super.version}) : super.ofHeap(tables, heapRow, FpObject.row);
+
+  @override
+  int get textLabelCode => FpObjectClass.textLabel.code;
+
+  @override
+  int get paneCode => FpObjectClass.pane.code;
+
+  @override
+  bool isControlTerminalCode(int classCode) => FpObjectClass.fromCode(classCode).isControlTerminal;
+
   /// The panel's top-level controls and indicators: the data objects with a type index.
   List<FpObject> get controls => [
-    for (final object in objects)
-      if (object.dataObject != null && object.typeDescIdx != null) object,
+    for (final object in whereRow((o, row) => o.present[row] & ObjectField.typeDescIdx.bit != 0))
+      if (object.dataObject != null) object,
   ];
 }
 
@@ -35,11 +46,7 @@ FpPanel buildFrontPanel(Uint8List body, {String? version, int sectionIndex = 0})
 /// re-based on their owner, items and help text bubble up to the owning control, and controls
 /// under a scrolled pane are re-anchored.
 FpPanel frontPanelOfHeap(DocTables tables, int heapRow, {String? version}) {
-  final panel = FpPanel(
-    objects: heapObjects(tables, heapRow, FpObject.row),
-    version: version,
-    sectionIndex: tables.section.index[tables.heap.section[heapRow]],
-  );
+  final panel = FpPanel.ofHeap(tables, heapRow, version: version);
   rebaseLabelBounds(panel);
   bubbleItemsToControls(panel);
   bubbleHelpText(panel);

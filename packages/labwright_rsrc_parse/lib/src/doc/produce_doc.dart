@@ -1,8 +1,3 @@
-/// The pure-Dart producer of a document's container tables: the header, the block list, the
-/// sections of both namespaces and their inflated payloads. [produceHeaps] then fills the heap
-/// tables.
-library;
-
 import 'dart:typed_data';
 
 import '../block_tag.dart';
@@ -11,7 +6,6 @@ import '../generated/doc_tables.dart';
 import '../viparse.dart' show ViFormatException;
 import 'produce_heap.dart';
 
-/// The fixed offsets and sizes of the RSRC header and info area.
 abstract final class RsrcLayout {
   static const magic = [0x52, 0x53, 0x52, 0x43, 0x0d, 0x0a];
   static const headerSize = 32;
@@ -35,10 +29,7 @@ abstract final class RsrcLayout {
   static const nameTableHeaderSize = 12;
   static const nameTableSecRel = 4;
   static const maxBlockCount = 100000;
-
-  /// The descriptor word of each [SectionSpace].
   static const spaceWords = [0xFFFFFFFF, 0];
-
   static void requireMagic(Uint8List bytes, [int at = 0]) {
     for (var i = 0; i < magic.length; i++) {
       if (bytes[at + i] != magic[i]) throw ViFormatException('not an RSRC/.vi file (bad magic)');
@@ -55,12 +46,10 @@ bool allPrintable(Uint8List bytes, int start, int end) {
   return true;
 }
 
-/// A growing run of bytes; [add] returns where the bytes went.
 final class ByteArena {
-  Uint8List _bytes = Uint8List(0);
-
+  ByteArena([int capacity = 0]) : _bytes = Uint8List(capacity);
+  Uint8List _bytes;
   int length = 0;
-
   void _reserve(int extra) {
     if (length + extra <= _bytes.length) return;
     final capacity = (length + extra) * 2 < 256 ? 256 : (length + extra) * 2;
@@ -83,8 +72,6 @@ final class ByteArena {
   Uint8List take() => Uint8List.sublistView(_bytes, 0, length);
 }
 
-/// Parses [bytes] into a document's tables; throws [ViFormatException] when they do not hold
-/// an RSRC header and block list. [heaps] false leaves the heap tables empty.
 DocTables produceDoc(Uint8List bytes, {bool heaps = true}) {
   final t = DocTables(bytes);
   final view = ByteData.sublistView(bytes);
@@ -168,8 +155,6 @@ DocTables produceDoc(Uint8List bytes, {bool heaps = true}) {
   return t;
 }
 
-/// Where the VI name's Pascal string starts: at the info area's name offset when a printable
-/// string sits there, else the last printable Pascal string that ends the file.
 int? _viName(Uint8List bytes, ByteData view, int infoOffset) {
   if (infoOffset + RsrcLayout.minNameOffset <= bytes.length) {
     final rel = view.getUint32(infoOffset + RsrcLayout.viNameOffset);
@@ -182,7 +167,6 @@ int? _viName(Uint8List bytes, ByteData view, int infoOffset) {
   return trailingPascalStart(bytes);
 }
 
-/// Where the longest printable Pascal string that ends [bytes] starts.
 int? trailingPascalStart(Uint8List bytes) {
   final maxLen = (bytes.length - 1).clamp(0, 255);
   for (var len = maxLen; len >= 1; len--) {
@@ -192,31 +176,31 @@ int? trailingPascalStart(Uint8List bytes) {
   return null;
 }
 
+const int _maxDeflateExpansion = 1032;
+
 void _inflate(DocTables t) {
-  final sections = t.section;
-  final inflated = List<Uint8List?>.filled(sections.length, null);
-  var total = 0;
+  final sections = t.section, view = ByteData.sublistView(t.file);
+  var declared = 0;
   for (var row = 0; row < sections.length; row++) {
     final at = sections.storedAt[row], len = sections.storedLen[row];
-    final out = inflated[row] = inflateHeapPayload(Uint8List.sublistView(t.file, at, at + len));
-    sections.bodyAt[row] = out == null ? at : total;
-    sections.bodyLen[row] = out == null ? len : out.length;
-    if (out == null) continue;
-    sections.compressed[row] = 1;
-    total += out.length;
+    if (isCompressedHeapPayload(Uint8List.sublistView(t.file, at, at + len))) {
+      final word = view.getUint32(at);
+      if (word <= len * _maxDeflateExpansion) declared += word;
+    }
   }
-  if (total == 0) return;
-  final arena = t.inflated = Uint8List(total);
+  final arena = ByteArena(declared < maxInflatedBytes ? declared : maxInflatedBytes);
   for (var row = 0; row < sections.length; row++) {
-    if (inflated[row] case final out?) arena.setRange(sections.bodyAt[row], sections.bodyAt[row] + out.length, out);
+    final at = sections.storedAt[row], len = sections.storedLen[row];
+    final out = inflateHeapPayload(Uint8List.sublistView(t.file, at, at + len));
+    sections.bodyAt[row] = out == null ? at : arena.add(out);
+    sections.bodyLen[row] = out == null ? len : out.length;
+    sections.compressed[row] = out == null ? 0 : 1;
   }
+  t.inflated = arena.take();
 }
 
-/// One section outside a file: its stored payload and, when [compressed], the payload it
-/// inflates to.
 typedef LooseSection = ({String tag, int index, int secRel, Uint8List stored, Uint8List bytes, bool compressed});
 
-/// The tables of a document over [loose] sections, all in the own namespace, with no container.
 DocTables produceLoose(List<LooseSection> loose, {bool heaps = true}) {
   final file = ByteArena(), inflated = ByteArena();
   final storedAt = [for (final section in loose) file.add(section.stored)];
@@ -240,14 +224,11 @@ DocTables produceLoose(List<LooseSection> loose, {bool heaps = true}) {
   return t;
 }
 
-/// The `BDHb` and `FPHb` tags as section-table words, by [HeapKind].
 final List<int> heapTagWords = [fourCcWord(BlockTag.bdhb.tag), fourCcWord(BlockTag.fphb.tag)];
 
-/// A four-character tag as its big-endian word.
 int fourCcWord(String tag) {
   if (tag.length != 4) throw ArgumentError.value(tag, 'tag', 'not four characters');
-  return tag.codeUnitAt(0) << 24 | tag.codeUnitAt(1) << 16 | tag.codeUnitAt(2) << 8 | tag.codeUnitAt(3);
+  return ByteData.sublistView(Uint8List.fromList(tag.codeUnits)).getUint32(0);
 }
 
-/// The four characters of a big-endian tag word.
-String fourCcText(int word) => String.fromCharCodes([word >> 24, word >> 16 & 0xff, word >> 8 & 0xff, word & 0xff]);
+String fourCcText(int word) => String.fromCharCodes((ByteData(4)..setUint32(0, word)).buffer.asUint8List());

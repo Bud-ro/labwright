@@ -1,7 +1,3 @@
-/// The pure-Dart writer of a document: [dataSegmentsOf] splits the data area into sections and
-/// the gaps between them, and [emitDoc] re-emits the file around edited sections.
-library;
-
 import 'dart:typed_data';
 
 import '../container.dart';
@@ -9,9 +5,6 @@ import '../generated/doc_tables.dart';
 import '../viparse.dart' show ViFormatException;
 import 'produce_doc.dart';
 
-/// The data area of [t]'s file as its own sections in `secRel` order and the bytes between
-/// them. A section that starts inside the one before it, or whose length word is not inside the
-/// data area, is left to the gaps; one that runs past the data area ends the split.
 List<ViDataSegment> dataSegmentsOf(DocTables t) {
   final container = t.container, sections = t.section;
   final data = Uint8List.sublistView(t.file, container.dataOffset[0], container.infoOffset[0]);
@@ -35,8 +28,6 @@ List<ViDataSegment> dataSegmentsOf(DocTables t) {
   return segments;
 }
 
-/// The file of [t] with the sections at [payloadBySecRel]'s keys carrying those payloads, see
-/// `ViDoc.emit`.
 Uint8List emitDoc(DocTables t, Map<int, Uint8List> payloadBySecRel, {required bool realign}) {
   if (t.container.length == 0) throw StateError('the document was built without a file to write into');
   final layout = ViInfoLayout.parse(t.file);

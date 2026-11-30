@@ -3,6 +3,7 @@
 /// decoded route.
 library;
 
+import '../generated/doc_tables.dart';
 import '../heap/heap.dart';
 import '../heap/heap_object.dart';
 import '../heap/obj_flags.dart';
@@ -25,6 +26,17 @@ bool _predatesFrameRelativeTermBounds(String? version) {
 /// its signals.
 class BdDiagram extends HeapObjectTree<BdObject> {
   BdDiagram({required super.objects, super.version, super.sectionIndex});
+
+  BdDiagram.ofHeap(DocTables tables, int heapRow, {super.version}) : super.ofHeap(tables, heapRow, BdObject.row);
+
+  @override
+  int get textLabelCode => BdObjectClass.textLabel.code;
+
+  @override
+  int get paneCode => BdObjectClass.pane.code;
+
+  @override
+  bool isControlTerminalCode(int classCode) => BdObjectClass.fromCode(classCode).isControlTerminal;
 
   late final bool _predatesFrameRelativeTerms = _predatesFrameRelativeTermBounds(version);
 

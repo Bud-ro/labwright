@@ -4,6 +4,7 @@
 /// its type once the data-space type map is joined.
 library;
 
+import 'dart:collection';
 import 'dart:typed_data';
 
 import '../blocks/FTAB_font_table.dart';
@@ -78,15 +79,6 @@ ViTypeKind? typeKindOfDataType(ViDataType type) => switch (type) {
 };
 
 const _intConvChars = {0x62, 0x64, 0x6f, 0x78, 0x58};
-
-/// The [TypeEvidence] bit a record with [opcode] carries on its own; a format string needs
-/// [typeEvidenceOfFormat].
-int typeEvidenceOfOpcode(int opcode) {
-  if (opcode == HeapOpcode.symbolName.byte) return TypeEvidence.clnNode.bit;
-  if (opcode == HeapOpcode.path.byte) return TypeEvidence.path.bit;
-  if (opcode == HeapOpcode.stringTable.byte) return TypeEvidence.enumRing.bit;
-  return 0;
-}
 
 /// The [TypeEvidence] bits the `formatString` payload at [start]..[end] of [bytes] carries.
 int typeEvidenceOfFormat(List<int> bytes, [int start = 0, int? end]) {
@@ -193,8 +185,6 @@ class ViResolvedType {
 /// [bounds] is relative to the parent's origin and [absBounds] to the heap's.
 abstract class HeapObject {
   HeapObject.row(this.tables, this.row);
-
-  /// An object of its own, outside any heap.
   HeapObject({required int oid, required int kind, required int offset}) : tables = DocTables(Uint8List(0)), row = 0 {
     final o = tables.object..add();
     o.oid[0] = oid;
@@ -203,18 +193,13 @@ abstract class HeapObject {
     o.parent[0] = -1;
     o.payload[0] = -1;
   }
-
   final DocTables tables;
-
   final int row;
 
   /// Position in the heap's object list, heap order; the tree assigns it.
   int index = 0;
-
   bool _has(ObjectField field) => tables.object.present[row] & field.bit != 0;
-
   int? _get(ObjectField field, Uint32List column) => _has(field) ? column[row] : null;
-
   void _set(ObjectField field, Uint32List column, int? value) {
     if (value == null) {
       tables.object.present[row] &= ~field.bit;
@@ -223,8 +208,6 @@ abstract class HeapObject {
       tables.object.present[row] |= field.bit;
     }
   }
-
-  String _string(int at, int length) => String.fromCharCodes(tables.strings, at, at + length);
 
   /// The object id the header declares; references name objects by it.
   int get oid => tables.object.oid[row];
@@ -248,34 +231,32 @@ abstract class HeapObject {
   /// Offset of the label record, header included, when the object has one, and its length.
   int? get labelOffset => _get(ObjectField.labelRecord, tables.object.labelOffset);
   set labelOffset(int? value) => _set(ObjectField.labelRecord, tables.object.labelOffset, value);
-
   int get labelLength => tables.object.labelLength[row];
   set labelLength(int value) => tables.object.labelLength[row] = value;
+
+  HeapRect? _rect(ObjectField field, List<int> top, List<int> left, List<int> bottom, List<int> right) =>
+      _has(field) ? HeapRect(top: top[row], left: left[row], bottom: bottom[row], right: right[row]) : null;
+  void _setRect(ObjectField f, List<int> top, List<int> left, List<int> bottom, List<int> right, HeapRect? rect) {
+    if (rect == null) {
+      tables.object.present[row] &= ~f.bit;
+      return;
+    }
+    top[row] = rect.top;
+    left[row] = rect.left;
+    bottom[row] = rect.bottom;
+    right[row] = rect.right;
+    tables.object.present[row] |= f.bit;
+  }
 
   /// The bounds record, relative to the parent object's origin.
   HeapRect? get bounds {
     final o = tables.object;
-    return _has(ObjectField.bounds)
-        ? HeapRect(
-            top: o.boundsTop[row],
-            left: o.boundsLeft[row],
-            bottom: o.boundsBottom[row],
-            right: o.boundsRight[row],
-          )
-        : null;
+    return _rect(ObjectField.bounds, o.boundsTop, o.boundsLeft, o.boundsBottom, o.boundsRight);
   }
 
   set bounds(HeapRect? rect) {
     final o = tables.object;
-    if (rect == null) {
-      o.present[row] &= ~ObjectField.bounds.bit;
-      return;
-    }
-    o.boundsTop[row] = rect.top;
-    o.boundsLeft[row] = rect.left;
-    o.boundsBottom[row] = rect.bottom;
-    o.boundsRight[row] = rect.right;
-    o.present[row] |= ObjectField.bounds.bit;
+    _setRect(ObjectField.bounds, o.boundsTop, o.boundsLeft, o.boundsBottom, o.boundsRight, rect);
   }
 
   bool get hasAbsBounds => _has(ObjectField.absBounds);
@@ -283,30 +264,21 @@ abstract class HeapObject {
   /// [bounds] shifted by every ancestor's origin; null for objects without a bounds record.
   HeapRect? get absBounds {
     final o = tables.object;
-    return _has(ObjectField.absBounds)
-        ? HeapRect(
-            top: o.absBoundsTop[row],
-            left: o.absBoundsLeft[row],
-            bottom: o.absBoundsBottom[row],
-            right: o.absBoundsRight[row],
-          )
-        : null;
+    return _rect(ObjectField.absBounds, o.absBoundsTop, o.absBoundsLeft, o.absBoundsBottom, o.absBoundsRight);
   }
 
   set absBounds(HeapRect? rect) {
     final o = tables.object;
-    if (rect == null) {
-      o.present[row] &= ~ObjectField.absBounds.bit;
-      return;
-    }
-    o.absBoundsTop[row] = rect.top;
-    o.absBoundsLeft[row] = rect.left;
-    o.absBoundsBottom[row] = rect.bottom;
-    o.absBoundsRight[row] = rect.right;
-    o.present[row] |= ObjectField.absBounds.bit;
+    _setRect(ObjectField.absBounds, o.absBoundsTop, o.absBoundsLeft, o.absBoundsBottom, o.absBoundsRight, rect);
   }
 
-  /// Moves [absBounds], when the object has them, down by [dTop] and right by [dLeft].
+  /// The `termBounds` attribute of a block-diagram object: a terminal's box relative to the
+  /// nearest bounded ancestor's origin.
+  HeapRect? get termBounds {
+    final o = tables.object;
+    return _rect(ObjectField.termBounds, o.termBoundsTop, o.termBoundsLeft, o.termBoundsBottom, o.termBoundsRight);
+  }
+
   void shiftAbsBounds(int dTop, int dLeft) {
     final o = tables.object;
     o.absBoundsTop[row] += dTop;
@@ -321,7 +293,6 @@ abstract class HeapObject {
     return parent < 0 ? null : tables.object.oid[parent];
   }
 
-  /// Names the enclosing object through a row of its own that carries only [oid].
   set parentOid(int? oid) {
     final o = tables.object;
     if (oid == null) {
@@ -333,48 +304,40 @@ abstract class HeapObject {
     o.parent[row] = stub;
   }
 
-  static const int _labelRead = 1, _helpTextRead = 2, _itemsRead = 4, _textRunsRead = 8;
-
-  int _read = 0;
-
-  String? _label;
-
   /// The caption record, else the `shortText` attribute, else for a node the first child label.
-  String? get label {
-    if (_read & _labelRead == 0) {
-      _read |= _labelRead;
-      final o = tables.object;
-      if (_has(ObjectField.label)) _label = _string(o.labelAt[row], o.labelLen[row]);
-    }
-    return _label;
-  }
-
-  set label(String? text) {
-    _read |= _labelRead;
-    _label = text;
-  }
-
-  List<List<int>?>? _refsByKind;
-
-  bool _refsRead = false;
-
-  List<List<int>?>? get _refs {
-    if (_refsRead) return _refsByKind;
-    _refsRead = true;
+  late String? label = _has(ObjectField.label)
+      ? tables.text(tables.object.labelAt[row], tables.object.labelLen[row])
+      : null;
+  late List<List<int>?>? _refsByKind = _readRefs();
+  List<List<int>?>? _readRefs() {
     final o = tables.object, ref = tables.ref;
+    if (o.refsCount[row] == 0) return null;
+    final byKind = List<List<int>?>.filled(HeapRefKind.values.length, null);
     for (var at = o.refsFirst[row], end = at + o.refsCount[row]; at < end; at++) {
-      addRef(HeapRefKind.fromRaw(ref.kind[at]), ref.target[at]);
+      (byKind[HeapRefKind.fromRaw(ref.kind[at]).index] ??= <int>[]).add(ref.target[at]);
     }
-    return _refsByKind;
+    return byKind;
   }
 
   /// Targets of the object's references of [kind], in record order; null when it has none.
-  List<int>? refsOf(HeapRefKind kind) => _refs?[kind.index];
+  List<int>? refsOf(HeapRefKind kind) => _refsByKind?[kind.index];
+  int? firstRefOf(HeapRefKind kind) {
+    final o = tables.object, ref = tables.ref;
+    for (var at = o.refsFirst[row], end = at + o.refsCount[row]; at < end; at++) {
+      if (HeapRefKind.fromRaw(ref.kind[at]) == kind) return ref.target[at];
+    }
+    return null;
+  }
 
   void addRef(HeapRefKind kind, int target) {
-    _refsRead = true;
-    final byKind = _refsByKind ??= List<List<int>?>.filled(HeapRefKind.values.length, null);
-    (byKind[kind.index] ??= <int>[]).add(target);
+    final ref = tables.ref;
+    if (tables.heap.length != 0) throw StateError('object $oid belongs to a heap');
+    final at = ref.add();
+    ref.owner[at] = row;
+    ref.kind[at] = kind.raw;
+    ref.target[at] = target;
+    tables.object.refsCount[row]++;
+    _refsByKind = _readRefs();
   }
 
   /// Targets of the object's `childRef` references, in record order; a signal's are its endpoints.
@@ -387,77 +350,37 @@ abstract class HeapObject {
   int get termCount => tables.object.termCount[row];
   set termCount(int value) => tables.object.termCount[row] = value;
 
-  List<({int start, int fontId})> _textStyleRuns = const [];
-
   // TODO: a font run's colour record (raw 0x029) is not captured.
   /// The font runs of the object's text: each starts at a character index and names an `FTAB`
   /// font id.
-  List<({int start, int fontId})> get textStyleRuns {
-    if (_read & _textRunsRead == 0) {
-      _read |= _textRunsRead;
-      final o = tables.object, runs = tables.textRun;
-      final first = o.textRunsFirst[row], count = o.textRunsCount[row];
-      if (count != 0) {
-        _textStyleRuns = [
-          for (var at = first; at < first + count; at++) (start: runs.start[at], fontId: runs.fontId[at]),
+  late final List<({int start, int fontId})> textStyleRuns = tables.object.textRunsCount[row] == 0
+      ? const []
+      : [
+          for (var at = tables.object.textRunsFirst[row], end = at + tables.object.textRunsCount[row]; at < end; at++)
+            (start: tables.textRun.start[at], fontId: tables.textRun.fontId[at]),
         ];
-      }
-    }
-    return _textStyleRuns;
-  }
 
   /// The `FTAB` entry of the label's first font run, set by the model once the font table is read.
   ViFontEntry? labelFont;
-
   bool get labelIsBold => labelFont?.isBold ?? false;
-
-  ViTypeKind? _typeKind;
-
-  /// What the object's records say of its data, until the data-space join names its type.
-  ViTypeKind get typeKind => _typeKind ?? inferTypeKind(tables.object.typeEvidence[row]);
-  set typeKind(ViTypeKind kind) => _typeKind = kind;
-
-  List<String> _items = const [];
+  late ViTypeKind typeKind = inferTypeKind(tables.object.typeEvidence[row]);
 
   /// Enum or ring item names from the string table record, copied up to the owning control.
-  List<String> get items {
-    if (_read & _itemsRead == 0) {
-      _read |= _itemsRead;
-      final o = tables.object, items = tables.item;
-      final first = o.itemsFirst[row], count = o.itemsCount[row];
-      if (count != 0) {
-        _items = [for (var at = first; at < first + count; at++) _string(items.textAt[at], items.textLen[at])];
-      }
-    }
-    return _items;
-  }
-
-  set items(List<String> names) {
-    _read |= _itemsRead;
-    _items = names;
-  }
-
-  String? _helpText;
+  late List<String> items = tables.object.itemsCount[row] == 0
+      ? const []
+      : [
+          for (var at = tables.object.itemsFirst[row], end = at + tables.object.itemsCount[row]; at < end; at++)
+            tables.text(tables.item.textAt[at], tables.item.textLen[at]),
+        ];
 
   /// The description record, copied up to the nearest bounded ancestor when the object has no bounds.
-  String? get helpText {
-    if (_read & _helpTextRead == 0) {
-      _read |= _helpTextRead;
-      final o = tables.object;
-      if (_has(ObjectField.helpText)) _helpText = _string(o.helpTextAt[row], o.helpTextLen[row]);
-    }
-    return _helpText;
-  }
-
-  set helpText(String? text) {
-    _read |= _helpTextRead;
-    _helpText = text;
-  }
+  late String? helpText = _has(ObjectField.helpText)
+      ? tables.text(tables.object.helpTextAt[row], tables.object.helpTextLen[row])
+      : null;
 
   /// The `cosmColorB` word of a label, read as a mode word: `0x20` centres the text, `0x800000`
   /// widens the text inset.
   int? get labelModeWord => _get(ObjectField.labelModeWord, tables.object.labelModeWord);
-
   bool get labelJustifyCenter => ((labelModeWord ?? 0) & 0x20) != 0;
 
   /// The inset between a label's box and its text, in pixels.
@@ -469,7 +392,7 @@ abstract class HeapObject {
   /// The `formatStyle` attribute of a numeric display, a `%` format string.
   String? get displayFormat {
     final o = tables.object;
-    return _has(ObjectField.displayFormat) ? _string(o.displayFormatAt[row], o.displayFormatLen[row]) : null;
+    return _has(ObjectField.displayFormat) ? tables.text(o.displayFormatAt[row], o.displayFormatLen[row]) : null;
   }
 
   /// The `backgroundColor` attribute as `0xRRGGBB`; null when absent or transparent.
@@ -502,9 +425,7 @@ abstract class HeapObject {
 
   /// The pool type [typeDescIdx] resolves to, else the one of the object's `dcoRef` target.
   ViResolvedType? resolvedType;
-
   ViDataType? get dataType => resolvedType?.kind;
-
   String? get typeName => resolvedType?.name;
 
   /// Whether the object is a text label.
@@ -515,33 +436,31 @@ abstract class HeapObject {
 
   /// Whether the object is a pane: a scrolled viewport whose controls are placed relative to it.
   bool get isPane;
-
   bool get isLabelHidden => isTextLabel && hasFlag(ViObjFlag.labelHidden);
 }
 
 /// Every object of a heap by oid; a heap declares each oid once.
 class HeapObjectsByOid<T extends HeapObject> {
-  HeapObjectsByOid(this._objects) : _slotByOid = Int32List(_oidCount(_objects)) {
-    for (var i = 0; i < _objects.length; i++) {
-      final oid = _objects[i].oid;
-      if (_slotByOid[oid] != 0) throw ViFormatException('heap declares oid $oid twice');
-      _slotByOid[oid] = i + 1;
-    }
-  }
-
-  static int _oidCount(List<HeapObject> objects) {
+  HeapObjectsByOid(this._objects, {Uint32List? oids, int firstRow = 0}) : _slotByOid = _slots(oids, firstRow, _objects);
+  static Int32List _slots(Uint32List? oids, int firstRow, List<HeapObject> objects) {
+    int oidAt(int i) => oids == null ? objects[i].oid : oids[firstRow + i];
     var top = -1;
-    for (final object in objects) {
-      if (object.oid > top) top = object.oid;
+    for (var i = 0; i < objects.length; i++) {
+      if (oidAt(i) > top) top = oidAt(i);
     }
-    return top + 1;
+    final slots = Int32List(top + 1);
+    for (var i = 0; i < objects.length; i++) {
+      final oid = oidAt(i);
+      if (slots[oid] != 0) throw ViFormatException('heap declares oid $oid twice');
+      slots[oid] = i + 1;
+    }
+    return slots;
   }
 
   final List<T> _objects;
 
   /// One past the object's position in [_objects]; zero where no object has the oid.
   final Int32List _slotByOid;
-
   T? operator [](int? oid) {
     if (oid == null || oid < 0 || oid >= _slotByOid.length) return null;
     final slot = _slotByOid[oid];
@@ -549,19 +468,53 @@ class HeapObjectsByOid<T extends HeapObject> {
   }
 }
 
+final class _RowViews<T extends HeapObject> extends ListBase<T> {
+  _RowViews(this._tables, this._firstRow, int count, this._view) : _views = List<T?>.filled(count, null);
+  final DocTables _tables;
+  final int _firstRow;
+  final T Function(DocTables tables, int row) _view;
+  final List<T?> _views;
+  @override
+  int get length => _views.length;
+  @override
+  set length(int length) => throw UnsupportedError('a heap keeps its objects');
+  @override
+  T operator [](int index) {
+    final made = _views[index];
+    if (made != null) return made;
+    final view = _view(_tables, _firstRow + index)..index = index;
+    _views[index] = view;
+    return view;
+  }
+
+  @override
+  void operator []=(int index, T object) => throw UnsupportedError('a heap keeps its objects');
+  Iterable<T> get made => _views.whereType<T>();
+}
+
 /// The objects of one heap section, indexed by oid and parent.
 abstract class HeapObjectTree<T extends HeapObject> {
   HeapObjectTree({required this.objects, this.version, this.sectionIndex = 0})
     : byId = HeapObjectsByOid(objects),
-      _childrenOf = List<List<T>?>.filled(objects.length, null) {
+      rows = null,
+      firstRow = 0 {
     for (var i = 0; i < objects.length; i++) {
       objects[i].index = i;
     }
-    for (final object in objects) {
-      final parent = parentOf(object);
-      if (parent != null) (_childrenOf[parent.index] ??= <T>[]).add(object);
-    }
   }
+  HeapObjectTree.ofHeap(DocTables tables, int heapRow, T Function(DocTables tables, int row) view, {String? version})
+    : this._ofRows(
+        tables,
+        tables.section.index[tables.heap.section[heapRow]],
+        _RowViews(tables, tables.heap.objectsFirst[heapRow], tables.heap.objectsCount[heapRow], view),
+        tables.heap.objectsFirst[heapRow],
+        version,
+      );
+  HeapObjectTree._ofRows(DocTables tables, this.sectionIndex, this.objects, this.firstRow, this.version)
+    : rows = tables,
+      byId = HeapObjectsByOid(objects, oids: tables.object.oid, firstRow: firstRow);
+  final DocTables? rows;
+  final int firstRow;
 
   /// The section's index among its block's sections.
   final int sectionIndex;
@@ -571,19 +524,51 @@ abstract class HeapObjectTree<T extends HeapObject> {
 
   /// Every object in heap order.
   final List<T> objects;
-
   final HeapObjectsByOid<T> byId;
-
-  final List<List<T>?> _childrenOf;
+  late final Int32List _parentIndex = () {
+    final parents = Int32List(objects.length);
+    final rows = this.rows;
+    for (var i = 0; i < parents.length; i++) {
+      final parent = rows == null
+          ? byId[objects[i].parentOid]?.index ?? -1
+          : rows.object.parent[firstRow + i] - firstRow;
+      parents[i] = parent >= 0 && parent < parents.length ? parent : -1;
+    }
+    return parents;
+  }();
+  late final Int32List _childStart = () {
+    final start = Int32List(objects.length + 1);
+    for (final parent in _parentIndex) {
+      if (parent >= 0) start[parent + 1]++;
+    }
+    for (var i = 0; i < objects.length; i++) {
+      start[i + 1] += start[i];
+    }
+    return start;
+  }();
+  late final Int32List _childIndex = () {
+    final next = Int32List.fromList(_childStart);
+    final children = Int32List(next.last);
+    for (var i = 0; i < _parentIndex.length; i++) {
+      final parent = _parentIndex[i];
+      if (parent >= 0) children[next[parent]++] = i;
+    }
+    return children;
+  }();
+  late final List<List<T>?> _childrenOf = List.filled(objects.length, null);
 
   /// The object [object]'s [HeapObject.parentOid] names, null for a root.
   T? parentOf(T object) {
-    final parentOid = object.parentOid;
-    return parentOid == null ? null : byId[parentOid];
+    final parent = _parentIndex[object.index];
+    return parent < 0 ? null : objects[parent];
   }
 
   /// The objects whose [HeapObject.parentOid] is [object]'s oid, in heap order.
-  List<T> childrenOf(T object) => _childrenOf[object.index] ?? const [];
+  List<T> childrenOf(T object) {
+    final index = object.index, start = _childStart[index], end = _childStart[index + 1];
+    if (start == end) return const [];
+    return _childrenOf[index] ??= List.generate(end - start, (i) => objects[_childIndex[start + i]], growable: false);
+  }
 
   List<T> children(int oid) {
     final object = byId[oid];
@@ -597,12 +582,44 @@ abstract class HeapObjectTree<T extends HeapObject> {
     }
     return null;
   }
-}
 
-/// The views of heap [heapRow]'s objects, in heap order.
-List<T> heapObjects<T extends HeapObject>(DocTables tables, int heapRow, T Function(DocTables tables, int row) view) {
-  final first = tables.heap.objectsFirst[heapRow];
-  return List<T>.generate(tables.heap.objectsCount[heapRow], (i) => view(tables, first + i), growable: false);
+  List<T> whereRow(bool Function(ObjectTable object, int row) test) {
+    final rows = this.rows, passed = <T>[];
+    for (var i = 0; i < objects.length; i++) {
+      if (rows == null ? test(objects[i].tables.object, objects[i].row) : test(rows.object, firstRow + i)) {
+        passed.add(objects[i]);
+      }
+    }
+    return passed;
+  }
+
+  void forEachFirstRef(HeapRefKind kind, void Function(T object, int target) action) {
+    final rows = this.rows;
+    if (rows == null) {
+      for (final object in objects) {
+        if (object.firstRefOf(kind) case final target?) action(object, target);
+      }
+      return;
+    }
+    final o = rows.object, ref = rows.ref, last = firstRow + objects.length - 1;
+    if (last < firstRow) return;
+    var seen = -1;
+    for (var at = o.refsFirst[firstRow], end = o.refsFirst[last] + o.refsCount[last]; at < end; at++) {
+      final owner = ref.owner[at];
+      if (owner == seen || HeapRefKind.fromRaw(ref.kind[at]) != kind) continue;
+      seen = owner;
+      action(objects[owner - firstRow], ref.target[at]);
+    }
+  }
+
+  Iterable<T> get madeObjects => switch (objects) {
+    final _RowViews<T> views => views.made,
+    _ => objects,
+  };
+  Int32List childIndexesOf(int index) => Int32List.sublistView(_childIndex, _childStart[index], _childStart[index + 1]);
+  int get textLabelCode;
+  int get paneCode;
+  bool isControlTerminalCode(int classCode);
 }
 
 /// Help text without its `<tag>` markup and runs of spaces.

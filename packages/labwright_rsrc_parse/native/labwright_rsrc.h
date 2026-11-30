@@ -44,9 +44,9 @@ typedef enum lw_type_evidence {
 /* The optional fields of a `object` row, one bit each of its `present` column. */
 typedef enum lw_object_field {
   LW_OBJECT_FIELD_BOUNDS = 1 << 0, /* `bounds`. */
-  LW_OBJECT_FIELD_BOUNDS_RECORD = 1 << 1, /* `boundsOffset`. */
+  LW_OBJECT_FIELD_BOUNDS_RECORD = 1 << 1, /* `boundsRecord`. */
   LW_OBJECT_FIELD_ABS_BOUNDS = 1 << 2, /* `absBounds`. */
-  LW_OBJECT_FIELD_LABEL_RECORD = 1 << 3, /* A caption record: `labelOffset` and `labelLength`. */
+  LW_OBJECT_FIELD_LABEL_RECORD = 1 << 3, /* `labelRecord`. */
   LW_OBJECT_FIELD_LABEL = 1 << 4, /* `label`. */
   LW_OBJECT_FIELD_HELP_TEXT = 1 << 5, /* `helpText`. */
   LW_OBJECT_FIELD_DISPLAY_FORMAT = 1 << 6, /* `displayFormat`. */
@@ -132,12 +132,12 @@ typedef enum lw_column_id {
   LW_HEAP_OBJECTS_FIRST, /* The heap's rows of `object`: the first row */
   LW_HEAP_OBJECTS_COUNT, /* The heap's rows of `object`: the number of rows */
   /* object: One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body. */
+  LW_OBJECT_PRESENT, /* The `ObjectField` bits of the optional fields the row carries. */
   LW_OBJECT_OID, /* The object id the header declares. */
   LW_OBJECT_CLASS_CODE, /* The class code the header declares. */
   LW_OBJECT_PARENT, /* The row of the enclosing object, -1 for a root. */
   LW_OBJECT_OFFSET, /* Offset of the object header. */
   LW_OBJECT_END, /* Where the object's records end. */
-  LW_OBJECT_PRESENT, /* The `ObjectField` bits of the optional fields the row carries. */
   LW_OBJECT_TYPE_EVIDENCE, /* `TypeEvidence` bits. */
   LW_OBJECT_TERM_COUNT, /* The number of size records. */
   LW_OBJECT_BOUNDS_TOP, /* The bounds record, relative to the parent's origin: top edge */
@@ -205,14 +205,14 @@ typedef enum lw_column_id {
   LW_PLOT_COLOR_OWNER, /* The row of `fp_graph`. */
   LW_PLOT_COLOR_RGB, /* The colour as `0xRRGGBB`. */
   /* bd_constant: The payload of a block-diagram constant. */
-  LW_BD_CONSTANT_PRESENT, /* `BdConstantField` bits. */
+  LW_BD_CONSTANT_PRESENT, /* The `BdConstantField` bits of the optional fields the row carries. */
   LW_BD_CONSTANT_RAW_AT, /* The flat bytes of the `constValue` attribute, within the heap's body: the offset of the first byte */
   LW_BD_CONSTANT_RAW_LEN, /* The flat bytes of the `constValue` attribute, within the heap's body: the number of bytes */
   LW_BD_CONSTANT_SCALAR, /* Whether the attribute is a scalar width rather than a counted payload. */
   LW_BD_CONSTANT_TEXT_AT, /* The attribute's string form, within `strings`: the offset of the first byte */
   LW_BD_CONSTANT_TEXT_LEN, /* The attribute's string form, within `strings`: the number of bytes */
   /* bd_frames: The payload of a case, disable, event or stacked sequence structure. */
-  LW_BD_FRAMES_PRESENT, /* `BdFramesField` bits. */
+  LW_BD_FRAMES_PRESENT, /* The `BdFramesField` bits of the optional fields the row carries. */
   LW_BD_FRAMES_D_IDX, /* The `dIdx` attribute. */
   LW_BD_FRAMES_DEFAULT_FRAME, /* The `selectDefaultCase` attribute of a case structure with a default frame. */
   LW_BD_FRAMES_SELECTOR_RANGES_FIRST, /* A case structure's rows of `selector_range`: the first row */
@@ -220,21 +220,21 @@ typedef enum lw_column_id {
   LW_BD_FRAMES_SELECTOR_STRINGS_FIRST, /* A case structure's rows of `selector_string`: the first row */
   LW_BD_FRAMES_SELECTOR_STRINGS_COUNT, /* A case structure's rows of `selector_string`: the number of rows */
   /* bd_signal: The payload of a signal. */
-  LW_BD_SIGNAL_PRESENT, /* `BdSignalField` bits. */
+  LW_BD_SIGNAL_PRESENT, /* The `BdSignalField` bits of the optional fields the row carries. */
   LW_BD_SIGNAL_WIRE_TABLE_AT, /* The `compressedWireTable` attribute's flat bytes, within the heap's body: the offset of the first byte */
   LW_BD_SIGNAL_WIRE_TABLE_LEN, /* The `compressedWireTable` attribute's flat bytes, within the heap's body: the number of bytes */
   LW_BD_SIGNAL_LAST_SIGNAL_KIND, /* The `lastSignalKind` attribute. */
   /* bd_primitive: The payload of a primitive node. */
-  LW_BD_PRIMITIVE_PRESENT, /* `BdPrimitiveField` bits. */
+  LW_BD_PRIMITIVE_PRESENT, /* The `BdPrimitiveField` bits of the optional fields the row carries. */
   LW_BD_PRIMITIVE_PRIM_RES_ID, /* The `primResID` attribute. */
   /* bd_foreign_call: The payload of a Call Library Function node. */
-  LW_BD_FOREIGN_CALL_PRESENT, /* `BdForeignCallField` bits. */
+  LW_BD_FOREIGN_CALL_PRESENT, /* The `BdForeignCallField` bits of the optional fields the row carries. */
   LW_BD_FOREIGN_CALL_LIBRARY_PATH_AT, /* The path record's components joined by `/`, within `strings`: the offset of the first byte */
   LW_BD_FOREIGN_CALL_LIBRARY_PATH_LEN, /* The path record's components joined by `/`, within `strings`: the number of bytes */
   LW_BD_FOREIGN_CALL_ENTRY_POINT_AT, /* The symbol name record, within `strings`: the offset of the first byte */
   LW_BD_FOREIGN_CALL_ENTRY_POINT_LEN, /* The symbol name record, within `strings`: the number of bytes */
   /* fp_numeric_range: The payload of a front-panel numeric or enum control. */
-  LW_FP_NUMERIC_RANGE_PRESENT, /* `FpNumericRangeField` bits. */
+  LW_FP_NUMERIC_RANGE_PRESENT, /* The `FpNumericRangeField` bits of the optional fields the row carries. */
   LW_FP_NUMERIC_RANGE_MIN, /* The `stdNumMin` attribute. */
   LW_FP_NUMERIC_RANGE_MAX, /* The `stdNumMax` attribute. */
   /* fp_graph: The payload of a front-panel graph or chart. */
@@ -251,7 +251,7 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32,
   LW_U8, LW_U32, LW_I16, LW_I16, LW_I16, LW_I16, LW_I32, LW_I32,
   LW_I32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
@@ -259,10 +259,10 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_I16, LW_I16, LW_I16, LW_I16, LW_U32, LW_U32, LW_U32, LW_I32,
   LW_U32, LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_I32,
   LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32,
-  LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U8, LW_U32, LW_U32, LW_U16, LW_U8, LW_U16, LW_U8, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U8, LW_F64, LW_F64, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U16, LW_U32, LW_U16, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_F64, LW_F64, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U8, LW_U8,
 };
 

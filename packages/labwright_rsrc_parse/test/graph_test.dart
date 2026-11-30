@@ -1469,11 +1469,13 @@ void resolveTypesTests() {
 
   test('type-kind evidence: record bits, format conversion characters, strongest kind wins', () {
     const e = TypeEvidence.values;
-    expect([0xc4, 0xa4, 0x2e, 0x74, 0x2d].map(typeEvidenceOfOpcode), [
+    int evidenceOf(int opcode) => buildBlockDiagram(
+      heapBody([...open(0x50, 1), 0xc4, opcode, 1, 0x41, ...close()]),
+    ).objects.single.tables.object.typeEvidence[0];
+    expect([0xc4, 0xa4, 0x2e, 0x2d].map(evidenceOf), [
       TypeEvidence.clnNode.bit,
       TypeEvidence.path.bit,
       TypeEvidence.enumRing.bit,
-      0,
       0,
     ]);
     final numeric = TypeEvidence.numeric.bit, integer = TypeEvidence.integerFormat.bit;

@@ -51,13 +51,13 @@ enum ObjectField {
   /// `bounds`.
   bounds(1),
 
-  /// `boundsOffset`.
+  /// `boundsRecord`.
   boundsRecord(2),
 
   /// `absBounds`.
   absBounds(4),
 
-  /// A caption record: `labelOffset` and `labelLength`.
+  /// `labelRecord`.
   labelRecord(8),
 
   /// `label`.
@@ -246,12 +246,13 @@ final class ContainerTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == formatVersion.length) _grow();
+    if (length == formatVersion.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= formatVersion.length) return;
     formatVersion = Uint16List(capacity)..setRange(0, length, formatVersion);
     fileType = Uint32List(capacity)..setRange(0, length, fileType);
     creator = Uint32List(capacity)..setRange(0, length, creator);
@@ -304,12 +305,13 @@ final class BlockTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == tag.length) _grow();
+    if (length == tag.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= tag.length) return;
     tag = Uint32List(capacity)..setRange(0, length, tag);
     sectionCountMinus1 = Uint32List(capacity)..setRange(0, length, sectionCountMinus1);
     descRel = Uint32List(capacity)..setRange(0, length, descRel);
@@ -383,12 +385,13 @@ final class SectionTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == tag.length) _grow();
+    if (length == tag.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= tag.length) return;
     tag = Uint32List(capacity)..setRange(0, length, tag);
     index = Uint32List(capacity)..setRange(0, length, index);
     space = Uint8List(capacity)..setRange(0, length, space);
@@ -443,12 +446,13 @@ final class HeapTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == section.length) _grow();
+    if (length == section.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= section.length) return;
     section = Uint32List(capacity)..setRange(0, length, section);
     kind = Uint8List(capacity)..setRange(0, length, kind);
     objectsFirst = Uint32List(capacity)..setRange(0, length, objectsFirst);
@@ -469,12 +473,12 @@ final class HeapTable {
 final class ObjectTable {
   ObjectTable([int capacity = 0])
     : length = 0,
+      present = Uint32List(capacity),
       oid = Uint32List(capacity),
       classCode = Uint16List(capacity),
       parent = Int32List(capacity),
       offset = Uint32List(capacity),
       end = Uint32List(capacity),
-      present = Uint32List(capacity),
       typeEvidence = Uint8List(capacity),
       termCount = Uint32List(capacity),
       boundsTop = Int16List(capacity),
@@ -518,12 +522,12 @@ final class ObjectTable {
 
   ObjectTable._(
     this.length,
+    this.present,
     this.oid,
     this.classCode,
     this.parent,
     this.offset,
     this.end,
-    this.present,
     this.typeEvidence,
     this.termCount,
     this.boundsTop,
@@ -569,6 +573,9 @@ final class ObjectTable {
   /// The number of rows.
   int length;
 
+  /// The `ObjectField` bits of the optional fields the row carries.
+  Uint32List present;
+
   /// The object id the header declares.
   Uint32List oid;
 
@@ -583,9 +590,6 @@ final class ObjectTable {
 
   /// Where the object's records end.
   Uint32List end;
-
-  /// The `ObjectField` bits of the optional fields the row carries.
-  Uint32List present;
 
   /// `TypeEvidence` bits.
   Uint8List typeEvidence;
@@ -709,18 +713,19 @@ final class ObjectTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == oid.length) _grow();
+    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= present.length) return;
+    present = Uint32List(capacity)..setRange(0, length, present);
     oid = Uint32List(capacity)..setRange(0, length, oid);
     classCode = Uint16List(capacity)..setRange(0, length, classCode);
     parent = Int32List(capacity)..setRange(0, length, parent);
     offset = Uint32List(capacity)..setRange(0, length, offset);
     end = Uint32List(capacity)..setRange(0, length, end);
-    present = Uint32List(capacity)..setRange(0, length, present);
     typeEvidence = Uint8List(capacity)..setRange(0, length, typeEvidence);
     termCount = Uint32List(capacity)..setRange(0, length, termCount);
     boundsTop = Int16List(capacity)..setRange(0, length, boundsTop);
@@ -766,12 +771,12 @@ final class ObjectTable {
   /// The rows from [firstRow] to [endRow] as views of the same columns.
   ObjectTable slice(int firstRow, int endRow) => ObjectTable._(
     endRow - firstRow,
+    Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(oid, firstRow, endRow),
     Uint16List.sublistView(classCode, firstRow, endRow),
     Int32List.sublistView(parent, firstRow, endRow),
     Uint32List.sublistView(offset, firstRow, endRow),
     Uint32List.sublistView(end, firstRow, endRow),
-    Uint32List.sublistView(present, firstRow, endRow),
     Uint8List.sublistView(typeEvidence, firstRow, endRow),
     Uint32List.sublistView(termCount, firstRow, endRow),
     Int16List.sublistView(boundsTop, firstRow, endRow),
@@ -839,12 +844,13 @@ final class RefTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == owner.length) _grow();
+    if (length == owner.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= owner.length) return;
     owner = Uint32List(capacity)..setRange(0, length, owner);
     kind = Uint16List(capacity)..setRange(0, length, kind);
     target = Uint32List(capacity)..setRange(0, length, target);
@@ -876,12 +882,13 @@ final class TextRunTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == start.length) _grow();
+    if (length == start.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= start.length) return;
     start = Uint32List(capacity)..setRange(0, length, start);
     fontId = Uint32List(capacity)..setRange(0, length, fontId);
   }
@@ -911,12 +918,13 @@ final class ItemTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == textAt.length) _grow();
+    if (length == textAt.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= textAt.length) return;
     textAt = Uint32List(capacity)..setRange(0, length, textAt);
     textLen = Uint32List(capacity)..setRange(0, length, textLen);
   }
@@ -961,12 +969,13 @@ final class SelectorRangeTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == low.length) _grow();
+    if (length == low.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= low.length) return;
     low = Int32List(capacity)..setRange(0, length, low);
     high = Int32List(capacity)..setRange(0, length, high);
     lowBound = Uint32List(capacity)..setRange(0, length, lowBound);
@@ -1002,12 +1011,13 @@ final class SelectorStringTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == textAt.length) _grow();
+    if (length == textAt.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= textAt.length) return;
     textAt = Uint32List(capacity)..setRange(0, length, textAt);
     textLen = Uint32List(capacity)..setRange(0, length, textLen);
   }
@@ -1044,12 +1054,13 @@ final class PlotNameTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == owner.length) _grow();
+    if (length == owner.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= owner.length) return;
     owner = Uint32List(capacity)..setRange(0, length, owner);
     textAt = Uint32List(capacity)..setRange(0, length, textAt);
     textLen = Uint32List(capacity)..setRange(0, length, textLen);
@@ -1081,12 +1092,13 @@ final class PlotColorTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == owner.length) _grow();
+    if (length == owner.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= owner.length) return;
     owner = Uint32List(capacity)..setRange(0, length, owner);
     rgb = Uint32List(capacity)..setRange(0, length, rgb);
   }
@@ -1103,7 +1115,7 @@ final class PlotColorTable {
 final class BdConstantTable {
   BdConstantTable([int capacity = 0])
     : length = 0,
-      present = Uint8List(capacity),
+      present = Uint32List(capacity),
       rawAt = Uint32List(capacity),
       rawLen = Uint32List(capacity),
       scalar = Uint8List(capacity),
@@ -1115,8 +1127,8 @@ final class BdConstantTable {
   /// The number of rows.
   int length;
 
-  /// `BdConstantField` bits.
-  Uint8List present;
+  /// The `BdConstantField` bits of the optional fields the row carries.
+  Uint32List present;
 
   /// The flat bytes of the `constValue` attribute, within the heap's body: the offset of the first byte
   Uint32List rawAt;
@@ -1135,13 +1147,14 @@ final class BdConstantTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == present.length) _grow();
+    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
-    present = Uint8List(capacity)..setRange(0, length, present);
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= present.length) return;
+    present = Uint32List(capacity)..setRange(0, length, present);
     rawAt = Uint32List(capacity)..setRange(0, length, rawAt);
     rawLen = Uint32List(capacity)..setRange(0, length, rawLen);
     scalar = Uint8List(capacity)..setRange(0, length, scalar);
@@ -1152,7 +1165,7 @@ final class BdConstantTable {
   /// The rows from [firstRow] to [endRow] as views of the same columns.
   BdConstantTable slice(int firstRow, int endRow) => BdConstantTable._(
     endRow - firstRow,
-    Uint8List.sublistView(present, firstRow, endRow),
+    Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(rawAt, firstRow, endRow),
     Uint32List.sublistView(rawLen, firstRow, endRow),
     Uint8List.sublistView(scalar, firstRow, endRow),
@@ -1165,7 +1178,7 @@ final class BdConstantTable {
 final class BdFramesTable {
   BdFramesTable([int capacity = 0])
     : length = 0,
-      present = Uint8List(capacity),
+      present = Uint32List(capacity),
       dIdx = Uint32List(capacity),
       defaultFrame = Uint32List(capacity),
       selectorRangesFirst = Uint32List(capacity),
@@ -1187,8 +1200,8 @@ final class BdFramesTable {
   /// The number of rows.
   int length;
 
-  /// `BdFramesField` bits.
-  Uint8List present;
+  /// The `BdFramesField` bits of the optional fields the row carries.
+  Uint32List present;
 
   /// The `dIdx` attribute.
   Uint32List dIdx;
@@ -1210,13 +1223,14 @@ final class BdFramesTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == present.length) _grow();
+    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
-    present = Uint8List(capacity)..setRange(0, length, present);
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= present.length) return;
+    present = Uint32List(capacity)..setRange(0, length, present);
     dIdx = Uint32List(capacity)..setRange(0, length, dIdx);
     defaultFrame = Uint32List(capacity)..setRange(0, length, defaultFrame);
     selectorRangesFirst = Uint32List(capacity)..setRange(0, length, selectorRangesFirst);
@@ -1228,7 +1242,7 @@ final class BdFramesTable {
   /// The rows from [firstRow] to [endRow] as views of the same columns.
   BdFramesTable slice(int firstRow, int endRow) => BdFramesTable._(
     endRow - firstRow,
-    Uint8List.sublistView(present, firstRow, endRow),
+    Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(dIdx, firstRow, endRow),
     Uint32List.sublistView(defaultFrame, firstRow, endRow),
     Uint32List.sublistView(selectorRangesFirst, firstRow, endRow),
@@ -1242,7 +1256,7 @@ final class BdFramesTable {
 final class BdSignalTable {
   BdSignalTable([int capacity = 0])
     : length = 0,
-      present = Uint8List(capacity),
+      present = Uint32List(capacity),
       wireTableAt = Uint32List(capacity),
       wireTableLen = Uint32List(capacity),
       lastSignalKind = Uint16List(capacity);
@@ -1252,8 +1266,8 @@ final class BdSignalTable {
   /// The number of rows.
   int length;
 
-  /// `BdSignalField` bits.
-  Uint8List present;
+  /// The `BdSignalField` bits of the optional fields the row carries.
+  Uint32List present;
 
   /// The `compressedWireTable` attribute's flat bytes, within the heap's body: the offset of the first byte
   Uint32List wireTableAt;
@@ -1266,13 +1280,14 @@ final class BdSignalTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == present.length) _grow();
+    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
-    present = Uint8List(capacity)..setRange(0, length, present);
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= present.length) return;
+    present = Uint32List(capacity)..setRange(0, length, present);
     wireTableAt = Uint32List(capacity)..setRange(0, length, wireTableAt);
     wireTableLen = Uint32List(capacity)..setRange(0, length, wireTableLen);
     lastSignalKind = Uint16List(capacity)..setRange(0, length, lastSignalKind);
@@ -1281,7 +1296,7 @@ final class BdSignalTable {
   /// The rows from [firstRow] to [endRow] as views of the same columns.
   BdSignalTable slice(int firstRow, int endRow) => BdSignalTable._(
     endRow - firstRow,
-    Uint8List.sublistView(present, firstRow, endRow),
+    Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(wireTableAt, firstRow, endRow),
     Uint32List.sublistView(wireTableLen, firstRow, endRow),
     Uint16List.sublistView(lastSignalKind, firstRow, endRow),
@@ -1290,35 +1305,36 @@ final class BdSignalTable {
 
 /// The payload of a primitive node.
 final class BdPrimitiveTable {
-  BdPrimitiveTable([int capacity = 0]) : length = 0, present = Uint8List(capacity), primResId = Uint16List(capacity);
+  BdPrimitiveTable([int capacity = 0]) : length = 0, present = Uint32List(capacity), primResId = Uint16List(capacity);
 
   BdPrimitiveTable._(this.length, this.present, this.primResId);
 
   /// The number of rows.
   int length;
 
-  /// `BdPrimitiveField` bits.
-  Uint8List present;
+  /// The `BdPrimitiveField` bits of the optional fields the row carries.
+  Uint32List present;
 
   /// The `primResID` attribute.
   Uint16List primResId;
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == present.length) _grow();
+    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
-    present = Uint8List(capacity)..setRange(0, length, present);
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= present.length) return;
+    present = Uint32List(capacity)..setRange(0, length, present);
     primResId = Uint16List(capacity)..setRange(0, length, primResId);
   }
 
   /// The rows from [firstRow] to [endRow] as views of the same columns.
   BdPrimitiveTable slice(int firstRow, int endRow) => BdPrimitiveTable._(
     endRow - firstRow,
-    Uint8List.sublistView(present, firstRow, endRow),
+    Uint32List.sublistView(present, firstRow, endRow),
     Uint16List.sublistView(primResId, firstRow, endRow),
   );
 }
@@ -1327,7 +1343,7 @@ final class BdPrimitiveTable {
 final class BdForeignCallTable {
   BdForeignCallTable([int capacity = 0])
     : length = 0,
-      present = Uint8List(capacity),
+      present = Uint32List(capacity),
       libraryPathAt = Uint32List(capacity),
       libraryPathLen = Uint32List(capacity),
       entryPointAt = Uint32List(capacity),
@@ -1345,8 +1361,8 @@ final class BdForeignCallTable {
   /// The number of rows.
   int length;
 
-  /// `BdForeignCallField` bits.
-  Uint8List present;
+  /// The `BdForeignCallField` bits of the optional fields the row carries.
+  Uint32List present;
 
   /// The path record's components joined by `/`, within `strings`: the offset of the first byte
   Uint32List libraryPathAt;
@@ -1362,13 +1378,14 @@ final class BdForeignCallTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == present.length) _grow();
+    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
-    present = Uint8List(capacity)..setRange(0, length, present);
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= present.length) return;
+    present = Uint32List(capacity)..setRange(0, length, present);
     libraryPathAt = Uint32List(capacity)..setRange(0, length, libraryPathAt);
     libraryPathLen = Uint32List(capacity)..setRange(0, length, libraryPathLen);
     entryPointAt = Uint32List(capacity)..setRange(0, length, entryPointAt);
@@ -1378,7 +1395,7 @@ final class BdForeignCallTable {
   /// The rows from [firstRow] to [endRow] as views of the same columns.
   BdForeignCallTable slice(int firstRow, int endRow) => BdForeignCallTable._(
     endRow - firstRow,
-    Uint8List.sublistView(present, firstRow, endRow),
+    Uint32List.sublistView(present, firstRow, endRow),
     Uint32List.sublistView(libraryPathAt, firstRow, endRow),
     Uint32List.sublistView(libraryPathLen, firstRow, endRow),
     Uint32List.sublistView(entryPointAt, firstRow, endRow),
@@ -1390,7 +1407,7 @@ final class BdForeignCallTable {
 final class FpNumericRangeTable {
   FpNumericRangeTable([int capacity = 0])
     : length = 0,
-      present = Uint8List(capacity),
+      present = Uint32List(capacity),
       min = Float64List(capacity),
       max = Float64List(capacity);
 
@@ -1399,8 +1416,8 @@ final class FpNumericRangeTable {
   /// The number of rows.
   int length;
 
-  /// `FpNumericRangeField` bits.
-  Uint8List present;
+  /// The `FpNumericRangeField` bits of the optional fields the row carries.
+  Uint32List present;
 
   /// The `stdNumMin` attribute.
   Float64List min;
@@ -1410,13 +1427,14 @@ final class FpNumericRangeTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == present.length) _grow();
+    if (length == present.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
-    present = Uint8List(capacity)..setRange(0, length, present);
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= present.length) return;
+    present = Uint32List(capacity)..setRange(0, length, present);
     min = Float64List(capacity)..setRange(0, length, min);
     max = Float64List(capacity)..setRange(0, length, max);
   }
@@ -1424,7 +1442,7 @@ final class FpNumericRangeTable {
   /// The rows from [firstRow] to [endRow] as views of the same columns.
   FpNumericRangeTable slice(int firstRow, int endRow) => FpNumericRangeTable._(
     endRow - firstRow,
-    Uint8List.sublistView(present, firstRow, endRow),
+    Uint32List.sublistView(present, firstRow, endRow),
     Float64List.sublistView(min, firstRow, endRow),
     Float64List.sublistView(max, firstRow, endRow),
   );
@@ -1458,12 +1476,13 @@ final class FpGraphTable {
 
   /// Appends a row and returns its index; a fresh row is all zero.
   int add() {
-    if (length == plotNamesFirst.length) _grow();
+    if (length == plotNamesFirst.length) reserve(length < 8 ? 16 : length * 2);
     return length++;
   }
 
-  void _grow() {
-    final capacity = length < 8 ? 16 : length * 2;
+  /// Makes room for [capacity] rows without changing [length].
+  void reserve(int capacity) {
+    if (capacity <= plotNamesFirst.length) return;
     plotNamesFirst = Uint32List(capacity)..setRange(0, length, plotNamesFirst);
     plotNamesCount = Uint32List(capacity)..setRange(0, length, plotNamesCount);
     plotColorsFirst = Uint32List(capacity)..setRange(0, length, plotColorsFirst);
@@ -1549,4 +1568,7 @@ final class DocTables {
 
   /// The payload of a front-panel graph or chart.
   final FpGraphTable fpGraph = FpGraphTable();
+
+  /// The [length] characters at [at] of [strings].
+  String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 }

@@ -17,7 +17,7 @@
 ///
 /// ```text
 /// offset  size   field           type      meaning
-/// 0       32     headerCopy      ViHeader  repeats the file header
+/// 0       32     headerCopy      header    repeats the file header
 /// 32      12     TODO            u32[3]    the third word is a marker; roles TODO
 /// 44      4      blockListRel    u32       offset of the block list within the info area
 /// 48      4      viNameOffset    u32       offset of the trailing VI name, when the block list starts at 52
@@ -42,7 +42,6 @@ import 'doc/produce_doc.dart';
 import 'generated/doc_tables.dart';
 import 'viparse.dart' show ViFormatException;
 
-/// Where the parts of a file's info area lie. Offsets are within [info], the info area.
 final class ViInfoLayout {
   ViInfoLayout._(
     this.info, {
@@ -54,9 +53,6 @@ final class ViInfoLayout {
     required this.nameAt,
     required this.nameEnd,
   });
-
-  /// Locates the info area of [file]; throws [ViFormatException] when the header, the info
-  /// area's copy of it or the block list is not in range.
   factory ViInfoLayout.parse(Uint8List file) {
     if (file.length < RsrcLayout.headerSize) throw ViFormatException('too small to be an RSRC file');
     RsrcLayout.requireMagic(file);
@@ -131,29 +127,13 @@ final class ViInfoLayout {
       nameEnd: nameEnd,
     );
   }
-
   final Uint8List info;
-
-  /// Offset of the block list.
   final int blockListRel;
-
-  /// The stored block count: one less than the entries when [hasFinalEntry].
   final int blockCount;
-
-  /// Whether a printable entry follows the counted ones; its descriptor lives in the name-table
-  /// header.
   final bool hasFinalEntry;
-
-  /// How many 20-byte descriptors sit cleanly between the pre-gap and the name table; zero
-  /// when the descriptor run does not, and then [nameTableAt] is the end of the block list.
   final int descriptorCount;
-
-  /// Where the bytes after the descriptors start.
   final int nameTableAt;
-
-  /// The VI name's Pascal string, [nameAt] to [nameEnd]; empty when the info area has none.
   final int nameAt, nameEnd;
-
   late final ByteData _view = ByteData.sublistView(info);
 
   /// The 12 bytes at 32; the third word is a marker, roles TODO.
@@ -161,12 +141,8 @@ final class ViInfoLayout {
 
   /// The bytes between offset 48 and the block list.
   Uint8List get reservedB => Uint8List.sublistView(info, RsrcLayout.viNameOffset, blockListRel);
-
   int? get viNameOffset => reservedB.length == 4 ? _view.getUint32(RsrcLayout.viNameOffset) : null;
-
   int get blockListLength => 4 + (blockCount + (hasFinalEntry ? 1 : 0)) * RsrcLayout.blockEntrySize;
-
-  /// The tag, stored section count and descriptor offset of block-list entry [index].
   ({String tag, int sectionCountMinus1, int descRel}) entry(int index) {
     final at = blockListRel + 4 + index * RsrcLayout.blockEntrySize;
     return (
@@ -176,7 +152,6 @@ final class ViInfoLayout {
     );
   }
 
-  /// Where the 8-byte pre-gap starts; null without a clean descriptor run.
   int? get preGapAt => descriptorCount == 0 ? null : blockListRel + blockListLength;
 
   /// The pre-gap's first word. TODO: not decoded.
@@ -185,7 +160,6 @@ final class ViInfoLayout {
   /// The pre-gap's second word: [SectionSpace.own]'s word when the file carries embedded
   /// sections, else 0.
   int? get preGapFlags => preGapAt == null ? null : _view.getUint32(preGapAt! + 4);
-
   int get descriptorsAt => blockListRel + blockListLength + RsrcLayout.preGapSize;
 
   /// The five words of descriptor [index]: TODO, `secRel`, TODO, the name reference (TODO: the
@@ -201,24 +175,15 @@ final class ViInfoLayout {
     );
   }
 
-  /// The bytes between the descriptors and the VI name.
   Uint8List get nameTableHeader => Uint8List.sublistView(info, nameTableAt, nameAt);
-
-  /// The VI name's Pascal string, length byte included.
   Uint8List get nameRecord => Uint8List.sublistView(info, nameAt, nameEnd);
 
   /// The bytes after the name record, which an XControl facade's name table carries.
   Uint8List get nameTableRest => Uint8List.sublistView(info, nameEnd);
-
   String? get name => nameAt == nameEnd ? null : String.fromCharCodes(info, nameAt + 1, nameEnd);
-
-  /// The second word of a 12-byte name-table header.
   int? get nameTableSecRel => nameAt - nameTableAt == RsrcLayout.nameTableHeaderSize
       ? _view.getUint32(nameTableAt + RsrcLayout.nameTableSecRel)
       : null;
-
-  /// The final entry's `secRel`, which is [nameTableSecRel] when the entry's descriptor offset
-  /// names the name-table header.
   int? get finalEntrySecRel =>
       hasFinalEntry &&
           descriptorCount != 0 &&
@@ -230,7 +195,6 @@ final class ViInfoLayout {
 /// One run of the data area: either a section or the bytes between sections.
 sealed class ViDataSegment {
   const ViDataSegment(this.bytes);
-
   final Uint8List bytes;
 }
 
@@ -242,6 +206,5 @@ final class ViGap extends ViDataSegment {
 /// A section's stored payload at [secRel], behind its length word.
 final class ViSectionData extends ViDataSegment {
   const ViSectionData(this.secRel, super.bytes);
-
   final int secRel;
 }

@@ -39,22 +39,13 @@ import 'produce_doc.dart';
 
 /// A group of records the walk routes to one owner object until the group closes.
 final class _Capture {
-  /// The owner's row, -1 while no such group is open.
   int owner = -1;
 
   /// How many groups are open inside the capture, its own included.
   int depth = 0;
-
-  /// The side-table length when the capture opened.
   int first = 0;
-
-  /// Whether a font run or selector range entry is open.
-  bool entryOpen = false;
-
-  /// Whether a selector capture reads the string pool rather than a range list.
+  int entry = -1;
   bool inPool = false;
-
-  int a = 0, b = 0, c = 0, d = 0, e = 0;
 }
 
 /// One attribute record as the walk read it: a scalar word taken straight from the bytes, or
@@ -64,7 +55,6 @@ final class _AttrReading {
   int _scalarBytes = 0;
   int _offset = 0;
   HeapAttr? _decoded;
-
   void scalar(int value, int bytes, int offset) {
     _scalar = value;
     _scalarBytes = bytes;
@@ -78,20 +68,13 @@ final class _AttrReading {
   }
 
   int? get asInt => _decoded == null ? _scalar : _decoded!.asInt;
-
   double? get asDouble => _decoded?.asDouble;
-
   String? get asString => _decoded?.asString;
-
   String? get asciiText => _decoded?.asciiText;
-
   HeapRect? get asRect => _decoded?.asRect;
 
   /// The bytes of a scalar payload; null for a container or point.
   int? get scalarBytes => _decoded == null ? _scalarBytes : heapAttrScalarBytes(_decoded!.width);
-
-  /// Where the payload's flat bytes start in [body], a container's raw bytes or a scalar's
-  /// value bytes; -1 when it has none.
   int flatStart(Uint8List body) {
     final decoded = _decoded;
     if (decoded == null) return _offset + 2;
@@ -166,11 +149,18 @@ int _signedAtWidth(int value, HeapAttrWidth width) => switch (width) {
   _ => value,
 };
 
-/// Walks every own `BDHb` then `FPHb` section of at least six bytes into [t]'s heap tables.
+const int _bytesPerObjectEstimate = 40, _bytesPerRefEstimate = 80;
+
 void produceHeaps(DocTables t) {
   final sections = t.section;
   final own = t.container.length == 0 ? sections.length : t.container.ownSections[0];
   final walk = _HeapWalk(t);
+  var heapBytes = 0;
+  for (var row = 0; row < own; row++) {
+    if (heapTagWords.contains(sections.tag[row])) heapBytes += sections.bodyLen[row];
+  }
+  t.object.reserve(heapBytes ~/ _bytesPerObjectEstimate);
+  t.ref.reserve(heapBytes ~/ _bytesPerRefEstimate);
   for (final kind in HeapKind.values) {
     for (var row = 0; row < own; row++) {
       if (sections.tag[row] != heapTagWords[kind.index] || sections.bodyLen[row] < 6) continue;
@@ -184,17 +174,14 @@ void produceHeaps(DocTables t) {
 
 final class _HeapWalk {
   _HeapWalk(this.t);
-
   final DocTables t;
   final ByteArena _strings = ByteArena();
   final _AttrReading _reading = _AttrReading();
   final _Capture _fontRuns = _Capture(), _arrayIndex = _Capture(), _selector = _Capture();
   final List<_Capture> _active = [];
-  Int32List _originTop = Int32List(256), _originLeft = Int32List(256);
+  Int32List _originTop = Int32List(0), _originLeft = Int32List(0);
   Int32List _scopeRow = Int32List(64), _scopeTag = Int32List(64);
-
   static const int _objectScope = -1;
-
   void finish() {
     t.strings = _strings.take();
     final ref = t.ref;
@@ -219,9 +206,6 @@ final class _HeapWalk {
     }
   }
 
-  /// Where each of the first [n] rows goes once the rows are grouped by [owner], owners
-  /// ascending and each owner's rows in their current order; [count] holds each owner's row
-  /// count and [first] receives where its group starts.
   static Uint32List _grouped(Uint32List owner, int n, Uint32List first, Uint32List count) {
     var at = 0;
     for (var i = 0; i < first.length; i++) {
@@ -254,30 +238,23 @@ final class _HeapWalk {
     _scopeTag[depth] = tag;
   }
 
-  int _putString(String text) {
-    final at = _strings.length;
-    for (var i = 0; i < text.length; i++) {
-      _strings.addByte(text.codeUnitAt(i));
-    }
-    return at;
-  }
-
-  /// Appends a string-shaped payload with its line ends normalised and returns where it went;
-  /// -1, with nothing appended, when the payload is empty or a byte is not text.
+  int _putString(String text) => _strings.add(Uint8List.fromList(text.codeUnits));
   int _putText(Uint8List body, int start, int end) {
     if (start == end) return -1;
-    final at = _strings.length;
+    var returns = false;
     for (var i = start; i < end; i++) {
       final byte = body[i];
       if (byte == 0x0d) {
-        _strings.addByte(0x0a);
-        if (i + 1 < end && body[i + 1] == 0x0a) i++;
+        returns = true;
       } else if ((byte < 0x20 && byte != 0x09 && byte != 0x0a) || byte >= 0x7f) {
-        _strings.length = at;
         return -1;
-      } else {
-        _strings.addByte(byte);
       }
+    }
+    if (!returns) return _strings.add(body, start, end);
+    final at = _strings.length;
+    for (var i = start; i < end; i++) {
+      if (body[i] == 0x0d && i + 1 < end && body[i + 1] == 0x0a) i++;
+      _strings.addByte(body[i] == 0x0d ? 0x0a : body[i]);
     }
     return at;
   }
@@ -304,59 +281,31 @@ final class _HeapWalk {
 
   void _openCapture(_Capture capture, int tag) {
     if (capture.depth != 2 || identical(capture, _arrayIndex) || capture.inPool) return;
-    if (tag != (identical(capture, _fontRuns) ? HeapGroupTag.fontRun : HeapGroupTag.selectorRange).tag) return;
-    capture
-      ..entryOpen = true
-      ..a = 0
-      ..b = 0
-      ..c = 0
-      ..d = 0
-      ..e = 0;
+    if (identical(capture, _fontRuns) && tag == HeapGroupTag.fontRun.tag) {
+      capture.entry = t.textRun.add();
+      t.textRun.start[capture.entry] = t.textRun.fontId[capture.entry] = 0;
+    } else if (identical(capture, _selector) && tag == HeapGroupTag.selectorRange.tag) {
+      final ranges = t.selectorRange, row = capture.entry = ranges.add();
+      ranges.low[row] = ranges.high[row] = ranges.lowBound[row] = ranges.highBound[row] = ranges.frame[row] = 0;
+    }
   }
 
   void _closeCapture(_Capture capture) {
-    final closing = capture.depth == 0;
+    if (capture.depth == 1) capture.entry = -1;
+    if (capture.depth != 0) return;
+    final o = t.object, frames = t.bdFrames, owner = capture.owner, first = capture.first;
     if (identical(capture, _fontRuns)) {
-      final runs = t.textRun;
-      if (capture.entryOpen && capture.depth == 1) {
-        final row = runs.add();
-        runs.start[row] = capture.a;
-        runs.fontId[row] = capture.b;
-        capture.entryOpen = false;
-      }
-      if (!closing) return;
-      if (runs.length != capture.first && t.object.textRunsCount[capture.owner] == 0) {
-        t.object.textRunsFirst[capture.owner] = capture.first;
-        t.object.textRunsCount[capture.owner] = runs.length - capture.first;
-      } else {
-        runs.length = capture.first;
-      }
+      if (t.textRun.length == first || o.textRunsCount[owner] != 0) return _abandon(capture);
+      o.textRunsFirst[owner] = first;
+      o.textRunsCount[owner] = t.textRun.length - first;
+    } else if (identical(capture, _selector) && capture.inPool) {
+      if (frames.selectorStringsCount[o.payload[owner]] != 0) return _abandon(capture);
+      frames.selectorStringsFirst[o.payload[owner]] = first;
+      frames.selectorStringsCount[o.payload[owner]] = t.selectorString.length - first;
     } else if (identical(capture, _selector)) {
-      final ranges = t.selectorRange, strings = t.selectorString, frames = t.bdFrames;
-      if (capture.entryOpen && capture.depth == 1) {
-        final row = ranges.add();
-        ranges.low[row] = capture.a;
-        ranges.high[row] = capture.b;
-        ranges.lowBound[row] = capture.c;
-        ranges.highBound[row] = capture.d;
-        ranges.frame[row] = capture.e;
-        capture.entryOpen = false;
-      }
-      if (!closing) return;
-      final payload = t.object.payload[capture.owner];
-      if (capture.inPool) {
-        if (frames.selectorStringsCount[payload] == 0) {
-          frames.selectorStringsFirst[payload] = capture.first;
-          frames.selectorStringsCount[payload] = strings.length - capture.first;
-        } else {
-          strings.length = capture.first;
-        }
-      } else if (frames.selectorRangesCount[payload] == 0) {
-        frames.selectorRangesFirst[payload] = capture.first;
-        frames.selectorRangesCount[payload] = ranges.length - capture.first;
-      } else {
-        ranges.length = capture.first;
-      }
+      if (frames.selectorRangesCount[o.payload[owner]] != 0) return _abandon(capture);
+      frames.selectorRangesFirst[o.payload[owner]] = first;
+      frames.selectorRangesCount[o.payload[owner]] = t.selectorRange.length - first;
     }
   }
 
@@ -364,66 +313,50 @@ final class _HeapWalk {
     if (identical(capture, _fontRuns)) t.textRun.length = capture.first;
     if (identical(capture, _selector) && capture.inPool) t.selectorString.length = capture.first;
     if (identical(capture, _selector) && !capture.inPool) t.selectorRange.length = capture.first;
-    capture.owner = -1;
   }
 
   /// Whether [capture] consumed the record at [offset].
   bool _captured(_Capture capture, Uint8List body, ByteData view, int offset, int lead, int recordLength) {
-    if (identical(capture, _selector) && capture.inPool) {
-      final strings = t.selectorString;
-      int at, len;
-      if (lead == kHeapRecordPrefix) {
-        if (offset + 3 > body.length) return false;
-        len = body[offset + 2];
-        if (3 + len > recordLength || offset + 3 + len > body.length) return false;
-        at = _strings.add(body, offset + 3, offset + 3 + len);
+    final poolRecord = identical(capture, _selector) && capture.inPool && lead == kHeapRecordPrefix;
+    final attr = poolRecord ? null : decodeHeapAttrIn(view, body, offset);
+    final value = attr?.asInt;
+    if (poolRecord || (identical(capture, _selector) && capture.inPool)) {
+      var from = offset + (poolRecord ? 3 : 2), to = from;
+      if (poolRecord) {
+        if (from > body.length) return false;
+        to = from + body[offset + 2];
+        if (to - offset > recordLength || to > body.length) return false;
       } else {
-        final attr = decodeHeapAttrIn(view, body, offset);
-        final value = attr?.asInt;
         if (attr == null || value == null) return false;
-        final bytes = heapAttrScalarBytes(attr.width) ?? 0;
-        var skip = 0;
-        while (skip < bytes && (value >> (8 * (bytes - 1 - skip))) & 0xff == 0) {
-          skip++;
-        }
-        at = _strings.length;
-        len = bytes - skip;
-        for (var i = len - 1; i >= 0; i--) {
-          _strings.addByte((value >> (8 * i)) & 0xff);
+        to = from + (heapAttrScalarBytes(attr.width) ?? 0);
+        while (from < to && body[from] == 0) {
+          from++;
         }
       }
-      final row = strings.add();
-      strings.textAt[row] = at;
-      strings.textLen[row] = len;
+      final row = t.selectorString.add();
+      t.selectorString.textAt[row] = _strings.add(body, from, to);
+      t.selectorString.textLen[row] = to - from;
       return true;
     }
-    if (!identical(capture, _arrayIndex) && !capture.entryOpen) return false;
-    final attr = decodeHeapAttrIn(view, body, offset);
-    final value = attr?.asInt;
-    if (attr == null || value == null) return false;
-    final tag = attr.rawTag;
+    if (attr == null || value == null || (!identical(capture, _arrayIndex) && capture.entry < 0)) return false;
+    final tag = attr.rawTag, entry = capture.entry;
     if (identical(capture, _arrayIndex)) {
       if (tag != HeapAttribute.arrayElemValue.raw) return false;
       t.object.arrayIndex[capture.owner] = value;
       t.object.present[capture.owner] |= ObjectField.arrayIndex.bit;
     } else if (identical(capture, _fontRuns)) {
-      if (tag == FontRunAttr.start.raw) {
-        capture.a = value;
-      } else if (tag == FontRunAttr.fontId.raw) {
-        capture.b = value;
-      } else {
-        return false;
-      }
+      if (tag != FontRunAttr.start.raw && tag != FontRunAttr.fontId.raw) return false;
+      (tag == FontRunAttr.start.raw ? t.textRun.start : t.textRun.fontId)[entry] = value;
     } else if (tag == SelectorRangeAttr.low.raw) {
-      capture.a = _signedAtWidth(value, attr.width);
+      t.selectorRange.low[entry] = _signedAtWidth(value, attr.width);
     } else if (tag == SelectorRangeAttr.high.raw) {
-      capture.b = _signedAtWidth(value, attr.width);
+      t.selectorRange.high[entry] = _signedAtWidth(value, attr.width);
     } else if (tag == SelectorRangeAttr.lowBound.raw) {
-      capture.c = value;
+      t.selectorRange.lowBound[entry] = value;
     } else if (tag == SelectorRangeAttr.highBound.raw) {
-      capture.d = value;
+      t.selectorRange.highBound[entry] = value;
     } else if (tag == SelectorRangeAttr.frame.raw) {
-      capture.e = value;
+      t.selectorRange.frame[entry] = value;
     } else {
       return false;
     }
@@ -460,9 +393,9 @@ final class _HeapWalk {
         o.payload[row] = bd
             ? BdPayload.allocate(t, BdObjectClass.fromCode(classCode))
             : FpPayload.allocate(t, FpObjectClass.fromCode(classCode));
-        if (row == _originTop.length) {
-          _originTop = Int32List(row * 2)..setRange(0, row, _originTop);
-          _originLeft = Int32List(row * 2)..setRange(0, row, _originLeft);
+        if (row >= _originTop.length) {
+          _originTop = Int32List(o.oid.length)..setRange(0, row, _originTop);
+          _originLeft = Int32List(o.oid.length)..setRange(0, row, _originLeft);
         }
         _originTop[row] = cur < 0 ? 0 : _originTop[cur];
         _originLeft[row] = cur < 0 ? 0 : _originLeft[cur];
@@ -493,7 +426,7 @@ final class _HeapWalk {
         capture
           ..owner = cur
           ..depth = 1
-          ..entryOpen = false
+          ..entry = -1
           ..inPool = inPool
           ..first = identical(capture, _fontRuns)
               ? t.textRun.length
@@ -660,8 +593,9 @@ final class _HeapWalk {
       }
     }
 
-    for (var i = 0; i < active.length; i++) {
-      _abandon(active[i]);
+    for (final capture in active) {
+      _abandon(capture);
+      capture.owner = -1;
     }
     active.clear();
     for (var row = firstObject; row < o.length; row++) {
@@ -674,11 +608,14 @@ final class _HeapWalk {
     heaps.objectsCount[heapRow] = o.length - firstObject;
   }
 
+  static bool _claim(Uint32List present, int row, int bit) {
+    if (present[row] & bit != 0) return false;
+    present[row] |= bit;
+    return true;
+  }
+
   void _optional(Uint32List column, int cur, ObjectField field, int? value) {
-    final o = t.object;
-    if (value == null || o.present[cur] & field.bit != 0) return;
-    column[cur] = value;
-    o.present[cur] |= field.bit;
+    if (value != null && _claim(t.object.present, cur, field.bit)) column[cur] = value;
   }
 
   void _attribute(int cur, HeapAttribute attribute, _AttrReading reading, Uint8List body, bool bd) {
@@ -701,29 +638,24 @@ final class _HeapWalk {
         if (textLabel) _optional(o.labelModeWord, cur, ObjectField.labelModeWord, reading.asInt);
       case HeapAttribute.shortText:
         final text = reading.asciiText;
-        if (text != null && text.length == reading.scalarBytes && o.present[cur] & ObjectField.label.bit == 0) {
+        if (text != null && text.length == reading.scalarBytes && _claim(o.present, cur, ObjectField.label.bit)) {
           o.labelAt[cur] = _putString(text);
           o.labelLen[cur] = text.length;
-          o.present[cur] |= ObjectField.label.bit;
         }
       case HeapAttribute.formatStyle:
         final at = reading.flatStart(body), len = at < 0 ? 0 : reading.flatLength;
-        if (len != 0 &&
-            body[at] == 0x25 &&
-            allPrintable(body, at, at + len) &&
-            o.present[cur] & ObjectField.displayFormat.bit == 0) {
+        if (len != 0 && body[at] == 0x25 && allPrintable(body, at, at + len)) {
+          if (!_claim(o.present, cur, ObjectField.displayFormat.bit)) return;
           o.displayFormatAt[cur] = _strings.add(body, at, at + len);
           o.displayFormatLen[cur] = len;
-          o.present[cur] |= ObjectField.displayFormat.bit;
         }
       case HeapAttribute.termBounds:
         final rect = reading.asRect;
-        if (rect != null && o.present[cur] & ObjectField.termBounds.bit == 0) {
+        if (rect != null && _claim(o.present, cur, ObjectField.termBounds.bit)) {
           o.termBoundsTop[cur] = rect.top;
           o.termBoundsLeft[cur] = rect.left;
           o.termBoundsBottom[cur] = rect.bottom;
           o.termBoundsRight[cur] = rect.right;
-          o.present[cur] |= ObjectField.termBounds.bit;
         }
       case HeapAttribute.termBMPs:
         _optional(o.termBmp, cur, ObjectField.termBmp, reading.asInt);
@@ -733,85 +665,53 @@ final class _HeapWalk {
         if (classCode == FpObjectClass.dco.code) _optional(o.conNum, cur, ObjectField.conNum, reading.asInt);
       case HeapAttribute.constValue:
         if (classCode != BdObjectClass.constant.code) return;
-        final constant = t.bdConstant;
-        final text = reading.asString;
-        if (text != null && text.isNotEmpty && constant.present[payload] & BdConstantField.text.bit == 0) {
+        final constant = t.bdConstant, text = reading.asString;
+        if (text != null && text.isNotEmpty && _claim(constant.present, payload, BdConstantField.text.bit)) {
           constant.textAt[payload] = _putString(text);
           constant.textLen[payload] = text.length;
-          constant.present[payload] |= BdConstantField.text.bit;
         }
-        if (constant.present[payload] & BdConstantField.raw.bit == 0) {
-          final at = reading.flatStart(body);
-          if (at >= 0) {
-            constant.rawAt[payload] = at;
-            constant.rawLen[payload] = reading.flatLength;
-            constant.present[payload] |= BdConstantField.raw.bit;
-          }
-          constant.scalar[payload] = reading.scalarBytes != null ? 1 : 0;
-        }
+        if (constant.present[payload] & BdConstantField.raw.bit != 0) return;
+        constant.scalar[payload] = reading.scalarBytes != null ? 1 : 0;
+        if (reading.flatStart(body) < 0) return;
+        constant.rawAt[payload] = reading.flatStart(body);
+        constant.rawLen[payload] = reading.flatLength;
+        constant.present[payload] |= BdConstantField.raw.bit;
       case HeapAttribute.primResID:
-        final primitive = t.bdPrimitive;
-        final id = reading.asInt;
-        if (classCode == BdObjectClass.primitive.code &&
-            reading.scalarBytes == 2 &&
-            id != null &&
-            primitive.present[payload] == 0) {
-          primitive.primResId[payload] = id;
-          primitive.present[payload] = BdPrimitiveField.primResId.bit;
-        }
+        final primitive = t.bdPrimitive, id = reading.asInt;
+        if (classCode != BdObjectClass.primitive.code || reading.scalarBytes != 2 || id == null) return;
+        if (_claim(primitive.present, payload, BdPrimitiveField.primResId.bit)) primitive.primResId[payload] = id;
       case HeapAttribute.dIdx:
-        final frames = t.bdFrames;
-        final index = reading.asInt;
-        if (BdPayload.hasFrames(classCode) && index != null && frames.present[payload] & BdFramesField.dIdx.bit == 0) {
-          frames.dIdx[payload] = index;
-          frames.present[payload] |= BdFramesField.dIdx.bit;
-        }
+        final frames = t.bdFrames, index = reading.asInt;
+        if (!BdPayload.hasFrames(classCode) || index == null) return;
+        if (_claim(frames.present, payload, BdFramesField.dIdx.bit)) frames.dIdx[payload] = index;
       case HeapAttribute.selectDefaultCase:
-        final frames = t.bdFrames;
-        final frame = reading.asInt;
-        if (classCode == BdObjectClass.caseStructure.code &&
-            frame != null &&
-            frame != kViNoDefaultFrame &&
-            frames.present[payload] & BdFramesField.defaultFrame.bit == 0) {
-          frames.defaultFrame[payload] = frame;
-          frames.present[payload] |= BdFramesField.defaultFrame.bit;
-        }
+        final frames = t.bdFrames, frame = reading.asInt;
+        if (classCode != BdObjectClass.caseStructure.code || frame == null || frame == kViNoDefaultFrame) return;
+        if (_claim(frames.present, payload, BdFramesField.defaultFrame.bit)) frames.defaultFrame[payload] = frame;
       case HeapAttribute.compressedWireTable:
-        final signal = t.bdSignal;
-        final at = reading.flatStart(body);
-        if (classCode == BdObjectClass.signal.code &&
-            at >= 0 &&
-            signal.present[payload] & BdSignalField.wireTable.bit == 0) {
-          signal.wireTableAt[payload] = at;
-          signal.wireTableLen[payload] = reading.flatLength;
-          signal.present[payload] |= BdSignalField.wireTable.bit;
-        }
+        final signal = t.bdSignal, at = reading.flatStart(body);
+        if (classCode != BdObjectClass.signal.code || at < 0) return;
+        if (!_claim(signal.present, payload, BdSignalField.wireTable.bit)) return;
+        signal.wireTableAt[payload] = at;
+        signal.wireTableLen[payload] = reading.flatLength;
       case HeapAttribute.lastSignalKind:
-        final signal = t.bdSignal;
-        final word = reading.asInt;
-        if (classCode == BdObjectClass.signal.code &&
-            word != null &&
-            word <= 0xffff &&
-            signal.present[payload] & BdSignalField.lastSignalKind.bit == 0) {
-          signal.lastSignalKind[payload] = word;
-          signal.present[payload] |= BdSignalField.lastSignalKind.bit;
-        }
+        final signal = t.bdSignal, word = reading.asInt;
+        if (classCode != BdObjectClass.signal.code || word == null || word > 0xffff) return;
+        if (_claim(signal.present, payload, BdSignalField.lastSignalKind.bit)) signal.lastSignalKind[payload] = word;
       case HeapAttribute.stdNumMin || HeapAttribute.stdNumMax:
-        final range = t.fpNumericRange;
-        final value = reading.asDouble;
-        final field = attribute == HeapAttribute.stdNumMin ? FpNumericRangeField.min : FpNumericRangeField.max;
-        if (FpPayload.hasNumericRange(classCode) && value != null && range.present[payload] & field.bit == 0) {
-          (field == FpNumericRangeField.min ? range.min : range.max)[payload] = value;
-          range.present[payload] |= field.bit;
+        final range = t.fpNumericRange, value = reading.asDouble;
+        final min = attribute == HeapAttribute.stdNumMin;
+        if (!FpPayload.hasNumericRange(classCode) || value == null) return;
+        if (_claim(range.present, payload, (min ? FpNumericRangeField.min : FpNumericRangeField.max).bit)) {
+          (min ? range.min : range.max)[payload] = value;
         }
       case HeapAttribute.plotColor:
         final rgb = reading.rgb;
-        if (classCode == FpObjectClass.graph.code && rgb != null) {
-          final colors = t.plotColor, row = colors.add();
-          colors.owner[row] = payload;
-          colors.rgb[row] = rgb;
-          t.fpGraph.plotColorsCount[payload]++;
-        }
+        if (classCode != FpObjectClass.graph.code || rgb == null) return;
+        final colors = t.plotColor, row = colors.add();
+        colors.owner[row] = payload;
+        colors.rgb[row] = rgb;
+        t.fpGraph.plotColorsCount[payload]++;
       default:
         break;
     }

@@ -122,8 +122,6 @@ List<ViSection> readEmbeddedSections(Uint8List bytes) => ViDoc.parse(bytes, heap
 /// Reads the header and block list; throws [ViFormatException] when they are not an RSRC.
 ViSummary parseVi(Uint8List bytes) => summaryOf(ViDoc.parse(bytes, heaps: false));
 
-/// What [doc]'s header and block list say; the blocks are the tags up to the first one that
-/// is not printable.
 ViSummary summaryOf(ViDoc doc) {
   final blocks = <String>[];
   final seen = <String>{};

@@ -16,7 +16,6 @@ import 'bd_object.dart';
 
 const int _structureAreaCap = 20000;
 
-/// The tables of one heap section of [tag] with [body] as its payload.
 DocTables looseHeapTables(String tag, Uint8List body, {int sectionIndex = 0}) =>
     produceLoose([(tag: tag, index: sectionIndex, secRel: 0, stored: body, bytes: body, compressed: false)]);
 
@@ -30,32 +29,26 @@ BdDiagram buildBlockDiagram(Uint8List body, {String? version, int sectionIndex =
 }
 
 /// The object tree of the block-diagram heap at [heapRow]. After the walk, label bounds are
-/// re-based on their owner, flat-sequence frames are shifted to their declared offsets, objects
-/// with size records become terminal clusters, items and help text bubble up to the owning
-/// control, unknown classes that look like nodes become nodes, unlabelled nodes take their
-/// first child label, and controls under a scrolled viewport are re-anchored.
+/// re-based on their owner, flat-sequence frames are shifted to their declared offsets, items
+/// and help text bubble up to the owning control, unknown classes that look like nodes become
+/// nodes, unlabelled nodes take their first child label, and controls under a scrolled viewport
+/// are re-anchored.
 BdDiagram blockDiagramOfHeap(DocTables tables, int heapRow, {String? version}) {
-  final diagram = BdDiagram(
-    objects: heapObjects(tables, heapRow, BdObject.row),
-    version: version,
-    sectionIndex: tables.section.index[tables.heap.section[heapRow]],
-  );
+  final diagram = BdDiagram.ofHeap(tables, heapRow, version: version);
   rebaseLabelBounds(diagram);
   _shiftFlatSequenceFrames(diagram);
-  for (final object in diagram.objects) {
-    if (object.termCount >= 1) object.category = BdObjectKind.terminalCluster;
-  }
   bubbleItemsToControls(diagram);
   bubbleHelpText(diagram);
-  _promoteUnknownNodes(diagram);
-  _labelNodesFromChildren(diagram);
+  _labelNodesFromChildren(diagram, _promoteUnknownNodes(diagram));
   reanchorScrolledControls(diagram);
   return diagram;
 }
 
 void _shiftFlatSequenceFrames(BdDiagram diagram) {
-  for (final object in diagram.objects) {
-    if (object.objectClass != BdObjectClass.flatSequence || !object.hasAbsBounds) continue;
+  final sequences = diagram.whereRow(
+    (o, row) => o.classCode[row] == BdObjectClass.flatSequence.code && o.present[row] & ObjectField.absBounds.bit != 0,
+  );
+  for (final object in sequences) {
     for (final frame in diagram.childrenOf(object)) {
       final local = frame.bounds;
       final abs = frame.absBounds;
@@ -68,32 +61,50 @@ void _shiftFlatSequenceFrames(BdDiagram diagram) {
   }
 }
 
-void _promoteUnknownNodes(BdDiagram diagram) {
-  for (final object in diagram.objects) {
-    if (object.category != BdObjectKind.unknown) continue;
-    final bounds = object.absBounds;
-    if (bounds == null || bounds.width <= 0 || bounds.height <= 0) continue;
-    if (bounds.width * bounds.height >= _structureAreaCap) continue;
-    if (diagram.parentOf(object)?.objectClass != BdObjectClass.frame) continue;
-    final cs = diagram.childrenOf(object);
-    if (cs.isEmpty) continue;
-    final hasStructural = cs.any((c) => c.objectClass == BdObjectClass.terminalHolder);
-    final hasConnector = cs.any((c) => c.objectClass == BdObjectClass.connectorTerminal);
+List<int> _promoteUnknownNodes(BdDiagram diagram) {
+  final o = diagram.rows!.object, first = diagram.firstRow;
+  final promoted = <int>[];
+  for (var row = first; row < first + diagram.objects.length; row++) {
+    if (o.termCount[row] != 0 || o.present[row] & ObjectField.absBounds.bit == 0) continue;
+    if (BdObjectClass.fromCode(o.classCode[row]).category != BdObjectKind.unknown) continue;
+    final width = o.absBoundsRight[row] - o.absBoundsLeft[row], height = o.absBoundsBottom[row] - o.absBoundsTop[row];
+    if (width <= 0 || height <= 0 || width * height >= _structureAreaCap) continue;
+    final parent = o.parent[row];
+    if (parent < first || o.classCode[parent] != BdObjectClass.frame.code) continue;
+    var hasStructural = false, hasConnector = false;
+    for (final child in diagram.childIndexesOf(row - first)) {
+      hasStructural = hasStructural || o.classCode[first + child] == BdObjectClass.terminalHolder.code;
+      hasConnector = hasConnector || o.classCode[first + child] == BdObjectClass.connectorTerminal.code;
+    }
     if (!hasStructural || hasConnector) continue;
-    object.category = BdObjectKind.node;
+    diagram.objects[row - first].category = BdObjectKind.node;
+    promoted.add(row);
   }
+  return promoted;
 }
 
-void _labelNodesFromChildren(BdDiagram diagram) {
-  for (final object in diagram.objects) {
-    if (object.category != BdObjectKind.node || object.label != null) continue;
-    final caps = diagram
-        .childrenOf(object)
-        .where((c) => c.isTextLabel)
-        .map((c) => c.label?.trim())
-        .where((cap) => cap != null && cap.isNotEmpty);
-    if (caps.isNotEmpty) object.label = caps.first;
+void _labelNodesFromChildren(BdDiagram diagram, List<int> promoted) {
+  final o = diagram.rows!.object, first = diagram.firstRow;
+  void labelFromChildren(int row) {
+    if (o.present[row] & ObjectField.label.bit != 0) return;
+    for (final child in diagram.childIndexesOf(row - first)) {
+      final childRow = first + child;
+      if (o.classCode[childRow] != BdObjectClass.textLabel.code || o.present[childRow] & ObjectField.label.bit == 0) {
+        continue;
+      }
+      final caption = diagram.objects[child].label?.trim();
+      if (caption == null || caption.isEmpty) continue;
+      diagram.objects[row - first].label = caption;
+      return;
+    }
   }
+
+  for (var row = first; row < first + diagram.objects.length; row++) {
+    if (o.termCount[row] == 0 && BdObjectClass.fromCode(o.classCode[row]).category == BdObjectKind.node) {
+      labelFromChildren(row);
+    }
+  }
+  promoted.forEach(labelFromChildren);
 }
 
 const int _intCertainCeil = 0x800000;
@@ -288,7 +299,7 @@ void decodeBdConstValues(BdDiagram diagram) {
     return false;
   }
 
-  for (final object in diagram.objects) {
+  for (final object in diagram.whereRow((o, row) => o.classCode[row] == BdObjectClass.constant.code)) {
     final constant = object.constant;
     if (constant == null || constant.raw == null) continue;
     if (object.resolvedType case final resolved?) _typedConstDecode(constant, resolved);

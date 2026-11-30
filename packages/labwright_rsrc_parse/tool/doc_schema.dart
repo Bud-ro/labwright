@@ -1,10 +1,3 @@
-/// The tables of a parsed document: the single description `gen_doc_tables.dart` renders into
-/// `lib/src/generated/doc_tables.dart` and `native/labwright_rsrc.h`, and the one a native
-/// parser fills. Every table is a set of equally long fixed-width columns; text and byte runs
-/// live in arenas and are named by an offset column and a length column; an optional value is
-/// a bit of the table's `present` column; a cross-reference is a row index.
-library;
-
 enum Scalar {
   u8('Uint8List', 'uint8_t'),
   u16('Uint16List', 'uint16_t'),
@@ -14,84 +7,51 @@ enum Scalar {
   f64('Float64List', 'double');
 
   const Scalar(this.dartList, this.cType);
-
   final String dartList;
-
   final String cType;
 }
 
-/// How a schema column expands into table columns.
 enum Shape {
-  /// One column.
   scalar([''], ['']),
-
-  /// Four edges.
   rect(['Top', 'Left', 'Bottom', 'Right'], [' top edge', ' left edge', ' bottom edge', ' right edge']),
-
-  /// A run of rows of another table.
   range(['First', 'Count'], [': the first row', ': the number of rows']),
-
-  /// A run of bytes in an arena.
   span(['At', 'Len'], [': the offset of the first byte', ': the number of bytes']);
 
   const Shape(this.suffixes, this.docSuffixes);
-
   final List<String> suffixes;
-
   final List<String> docSuffixes;
 }
 
 class Col {
   const Col(this.name, this.type, this.doc) : shape = Shape.scalar;
-
   const Col.rect(this.name, this.type, this.doc) : shape = Shape.rect;
-
   const Col.range(this.name, this.doc) : shape = Shape.range, type = Scalar.u32;
-
   const Col.span(this.name, this.doc) : shape = Shape.span, type = Scalar.u32;
-
   final String name;
-
   final Scalar type;
-
   final String doc;
-
   final Shape shape;
 }
 
-/// A set of named values a `u8` column holds, or of bits a `present` column holds.
 class Enumeration {
   const Enumeration(this.name, this.doc, this.values, {this.bits = false});
-
   final String name;
-
   final String doc;
-
-  /// Each value's name and doc string, in value order.
   final List<(String, String)> values;
-
-  /// Whether each value is one bit, `1 << index`, rather than the index itself.
   final bool bits;
 }
 
 class Tab {
   const Tab(this.name, this.doc, this.columns, {this.present});
-
   final String name;
-
   final String doc;
-
   final List<Col> columns;
-
-  /// The optional fields of a row, one bit each in its `present` column.
-  final List<(String, String)>? present;
+  final List<String>? present;
 }
 
 class Arena {
   const Arena(this.name, this.doc);
-
   final String name;
-
   final String doc;
 }
 
@@ -159,7 +119,6 @@ const tables = [
       Col('parent', Scalar.i32, 'The row of the enclosing object, -1 for a root.'),
       Col('offset', Scalar.u32, 'Offset of the object header.'),
       Col('end', Scalar.u32, "Where the object's records end."),
-      Col('present', Scalar.u32, 'The `ObjectField` bits of the optional fields the row carries.'),
       Col('typeEvidence', Scalar.u8, '`TypeEvidence` bits.'),
       Col('termCount', Scalar.u32, 'The number of size records.'),
       Col.rect('bounds', Scalar.i16, "The bounds record, relative to the parent's origin:"),
@@ -187,24 +146,24 @@ const tables = [
       Col('payload', Scalar.i32, "The row of the table the object's class selects, -1 for a class with none."),
     ],
     present: [
-      ('bounds', '`bounds`.'),
-      ('boundsRecord', '`boundsOffset`.'),
-      ('absBounds', '`absBounds`.'),
-      ('labelRecord', 'A caption record: `labelOffset` and `labelLength`.'),
-      ('label', '`label`.'),
-      ('helpText', '`helpText`.'),
-      ('displayFormat', '`displayFormat`.'),
-      ('objFlags', '`objFlags`.'),
-      ('typeDescIdx', '`typeDescIdx`.'),
-      ('bgRgb', '`bgRgb`.'),
-      ('fgRgb', '`fgRgb`.'),
-      ('contentRgb', '`contentRgb`.'),
-      ('labelModeWord', '`labelModeWord`.'),
-      ('arrayIndex', '`arrayIndex`.'),
-      ('termBounds', '`termBounds`.'),
-      ('termBmp', '`termBmp`.'),
-      ('chromeRgb', '`chromeRgb`.'),
-      ('conNum', '`conNum`.'),
+      'bounds',
+      'boundsRecord',
+      'absBounds',
+      'labelRecord',
+      'label',
+      'helpText',
+      'displayFormat',
+      'objFlags',
+      'typeDescIdx',
+      'bgRgb',
+      'fgRgb',
+      'contentRgb',
+      'labelModeWord',
+      'arrayIndex',
+      'termBounds',
+      'termBmp',
+      'chromeRgb',
+      'conNum',
     ],
   ),
   Tab('ref', "Every reference record, grouped by owner in owner order, each owner's in record order.", [
@@ -239,63 +198,57 @@ const tables = [
     'bd_constant',
     'The payload of a block-diagram constant.',
     [
-      Col('present', Scalar.u8, '`BdConstantField` bits.'),
       Col.span('raw', "The flat bytes of the `constValue` attribute, within the heap's body"),
       Col('scalar', Scalar.u8, 'Whether the attribute is a scalar width rather than a counted payload.'),
       Col.span('text', "The attribute's string form, within `strings`"),
     ],
-    present: [('raw', '`raw`.'), ('text', '`text`.')],
+    present: ['raw', 'text'],
   ),
   Tab(
     'bd_frames',
     'The payload of a case, disable, event or stacked sequence structure.',
     [
-      Col('present', Scalar.u8, '`BdFramesField` bits.'),
       Col('dIdx', Scalar.u32, 'The `dIdx` attribute.'),
       Col('defaultFrame', Scalar.u32, 'The `selectDefaultCase` attribute of a case structure with a default frame.'),
       Col.range('selectorRanges', "A case structure's rows of `selector_range`"),
       Col.range('selectorStrings', "A case structure's rows of `selector_string`"),
     ],
-    present: [('dIdx', '`dIdx`.'), ('defaultFrame', '`defaultFrame`.')],
+    present: ['dIdx', 'defaultFrame'],
   ),
   Tab(
     'bd_signal',
     'The payload of a signal.',
     [
-      Col('present', Scalar.u8, '`BdSignalField` bits.'),
       Col.span('wireTable', "The `compressedWireTable` attribute's flat bytes, within the heap's body"),
       Col('lastSignalKind', Scalar.u16, 'The `lastSignalKind` attribute.'),
     ],
-    present: [('wireTable', '`wireTable`.'), ('lastSignalKind', '`lastSignalKind`.')],
+    present: ['wireTable', 'lastSignalKind'],
   ),
   Tab(
     'bd_primitive',
     'The payload of a primitive node.',
     [
-      Col('present', Scalar.u8, '`BdPrimitiveField` bits.'),
       Col('primResId', Scalar.u16, 'The `primResID` attribute.'),
     ],
-    present: [('primResId', '`primResId`.')],
+    present: ['primResId'],
   ),
   Tab(
     'bd_foreign_call',
     'The payload of a Call Library Function node.',
     [
-      Col('present', Scalar.u8, '`BdForeignCallField` bits.'),
       Col.span('libraryPath', "The path record's components joined by `/`, within `strings`"),
       Col.span('entryPoint', 'The symbol name record, within `strings`'),
     ],
-    present: [('libraryPath', '`libraryPath`.'), ('entryPoint', '`entryPoint`.')],
+    present: ['libraryPath', 'entryPoint'],
   ),
   Tab(
     'fp_numeric_range',
     'The payload of a front-panel numeric or enum control.',
     [
-      Col('present', Scalar.u8, '`FpNumericRangeField` bits.'),
       Col('min', Scalar.f64, 'The `stdNumMin` attribute.'),
       Col('max', Scalar.f64, 'The `stdNumMax` attribute.'),
     ],
-    present: [('min', '`min`.'), ('max', '`max`.')],
+    present: ['min', 'max'],
   ),
   Tab('fp_graph', 'The payload of a front-panel graph or chart.', [
     Col.range('plotNames', "The graph's rows of `plot_name`"),
