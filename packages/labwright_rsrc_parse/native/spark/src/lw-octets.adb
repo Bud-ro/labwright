@@ -1,0 +1,105 @@
+with System;
+
+package body Lw.Octets is
+
+   use type System.Bit_Order;
+
+   Little_Endian : constant Boolean := System.Default_Bit_Order = System.Low_Order_First;
+
+   function Be16 (B : Bytes; At_Offset : Position) return U16 is
+     (Shift_Left (U16 (B (At_Offset)), U8_Bits) or U16 (B (At_Offset + 1)));
+
+   function Be32 (B : Bytes; At_Offset : Position) return U32 is
+     (Shift_Left (U32 (B (At_Offset)), 3 * U8_Bits)
+      or Shift_Left (U32 (B (At_Offset + 1)), 2 * U8_Bits)
+      or Shift_Left (U32 (B (At_Offset + 2)), U8_Bits)
+      or U32 (B (At_Offset + 3)));
+
+   function Word (B : Bytes; At_Offset : Position) return Offset is (Offset (Be32 (B, At_Offset)));
+
+   procedure Put_Be32 (B : in out Bytes; At_Offset : Position; Value : U32) is
+   begin
+      B (At_Offset) := U8 (Shift_Right (Value, 3 * U8_Bits));
+      B (At_Offset + 1) := U8 (Shift_Right (Value, 2 * U8_Bits) and U32 (U8'Last));
+      B (At_Offset + 2) := U8 (Shift_Right (Value, U8_Bits) and U32 (U8'Last));
+      B (At_Offset + 3) := U8 (Value and U32 (U8'Last));
+   end Put_Be32;
+
+   function Host_At (Size : Offset; Significance : Offset) return Offset is
+     (if Little_Endian then Significance else Size - 1 - Significance);
+
+   function Host_U32 (B : Bytes; At_Offset : Position) return U32 is
+     (Shift_Left (U32 (B (At_Offset + Host_At (U32_Size, 3))), 3 * U8_Bits)
+      or Shift_Left (U32 (B (At_Offset + Host_At (U32_Size, 2))), 2 * U8_Bits)
+      or Shift_Left (U32 (B (At_Offset + Host_At (U32_Size, 1))), U8_Bits)
+      or U32 (B (At_Offset + Host_At (U32_Size, 0))));
+
+   function Host_U64 (B : Bytes; At_Offset : Position) return U64 is
+     (Shift_Left (U64 (Host_U32 (B, At_Offset + Host_At (U64_Size, U32_Size) - Host_At (U32_Size, 0))), U32'Size)
+      or U64 (Host_U32 (B, At_Offset + Host_At (U64_Size, 0) - Host_At (U32_Size, 0))));
+
+   procedure Put_Host_U16 (B : in out Bytes; At_Offset : Position; Value : U16) is
+   begin
+      B (At_Offset + Host_At (U16_Size, 0)) := U8 (Value and U16 (U8'Last));
+      B (At_Offset + Host_At (U16_Size, 1)) := U8 (Shift_Right (Value, U8_Bits));
+   end Put_Host_U16;
+
+   procedure Put_Host_U32 (B : in out Bytes; At_Offset : Position; Value : U32) is
+   begin
+      B (At_Offset + Host_At (U32_Size, 0)) := U8 (Value and U32 (U8'Last));
+      B (At_Offset + Host_At (U32_Size, 1)) := U8 (Shift_Right (Value, U8_Bits) and U32 (U8'Last));
+      B (At_Offset + Host_At (U32_Size, 2)) := U8 (Shift_Right (Value, 2 * U8_Bits) and U32 (U8'Last));
+      B (At_Offset + Host_At (U32_Size, 3)) := U8 (Shift_Right (Value, 3 * U8_Bits));
+   end Put_Host_U32;
+
+   procedure Put_Host_U64 (B : in out Bytes; At_Offset : Position; Value : U64) is
+   begin
+      Put_Host_U32
+        (B, At_Offset + Host_At (U64_Size, 0) - Host_At (U32_Size, 0), U32 (Value and U64 (U32'Last)));
+      Put_Host_U32
+        (B, At_Offset + Host_At (U64_Size, U32_Size) - Host_At (U32_Size, 0), U32 (Shift_Right (Value, U32'Size)));
+   end Put_Host_U64;
+
+   function All_Printable (B : Bytes; At_Offset : Offset; Count : Offset) return Boolean is
+   begin
+      for I in At_Offset .. At_Offset + Count - 1 loop
+         if not Is_Printable (B (I)) then
+            return False;
+         end if;
+      end loop;
+      return True;
+   end All_Printable;
+
+   function Trailing_Pascal_Start (B : Bytes; From : Offset; To : Offset) return Optional_Offset is
+      Extent  : constant Offset := To - From;
+      Longest : Offset;
+      Start   : Offset;
+   begin
+      if Extent < 2 then
+         return None;
+      end if;
+      Longest := Offset'Min (Extent - 1, Max_Pascal_Length);
+      for Length in reverse 1 .. Longest loop
+         Start := To - 1 - Length;
+         if Offset (B (Start)) = Length and then All_Printable (B, Start + 1, Length) then
+            return Start;
+         end if;
+      end loop;
+      return None;
+   end Trailing_Pascal_Start;
+
+   procedure Copy (Source : Bytes; From : Offset; Target : in out Bytes; To : Offset; Count : Offset) is
+   begin
+      if Count > 0 then
+         Target (To .. To + Count - 1) := Source (From .. From + Count - 1);
+      end if;
+   end Copy;
+
+   procedure Fill_Zero (Target : in out Bytes; To : Offset; Count : Offset) is
+   begin
+      if Count > 0 then
+         Target (To .. To + Count - 1) := [others => 0];
+      end if;
+   end Fill_Zero;
+
+end Lw.Octets;
