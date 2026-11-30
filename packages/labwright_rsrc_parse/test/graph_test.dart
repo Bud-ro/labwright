@@ -1479,7 +1479,10 @@ void resolveTypesTests() {
       0,
     ]);
     final numeric = TypeEvidence.numeric.bit, integer = TypeEvidence.integerFormat.bit;
-    expect(['%d', '%x', '%.3f', '%e', 'abc'].map((f) => typeEvidenceOfFormat(f.codeUnits)), [
+    int formatEvidence(String format) => buildBlockDiagram(
+      heapBody([...open(0x50, 1), 0xc4, 0x74, format.length, ...format.codeUnits, ...close()]),
+    ).objects.single.tables.object.typeEvidence[0];
+    expect(['%d', '%x', '%.3f', '%e', 'abc'].map(formatEvidence), [
       numeric | integer,
       numeric | integer,
       numeric,

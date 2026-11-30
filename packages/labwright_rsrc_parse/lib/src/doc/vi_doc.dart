@@ -3,8 +3,6 @@ import 'dart:typed_data';
 import '../container.dart';
 import '../generated/doc_tables.dart';
 import 'native_doc.dart';
-import 'produce_doc.dart' show fourCcText, fourCcWord;
-import 'produce_emit.dart' show dataSegmentsOf;
 
 final class ViSection {
   ViSection._(this.doc, this.row);

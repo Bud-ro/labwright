@@ -67,7 +67,6 @@ export 'src/container.dart';
 export 'src/content_exact.dart';
 export 'src/data_space_types.dart';
 export 'src/decode.dart';
-export 'src/doc/produce_doc.dart' show RsrcLayout;
 export 'src/doc/vi_doc.dart';
 export 'src/front_panel/fp_object.dart';
 export 'src/front_panel/fp_panel.dart';

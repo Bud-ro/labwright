@@ -1,5 +1,5 @@
 /// What every object of a C4 record heap carries whichever heap it sits in: [HeapObject] reads
-/// the columns the heap walk fills ([produceHeaps]), [HeapObjectTree] indexes a heap's objects by
+/// the columns the heap walk fills, [HeapObjectTree] indexes a heap's objects by
 /// oid and parent, [ViTypeKind] is the drawing kind of an object's data and [ViResolvedType]
 /// its type once the data-space type map is joined.
 library;
@@ -9,7 +9,6 @@ import 'dart:typed_data';
 
 import '../blocks/FTAB_font_table.dart';
 import '../blocks/VCTP_type_pool.dart';
-import '../doc/produce_heap.dart';
 import '../generated/doc_tables.dart';
 import '../viparse.dart';
 import 'heap.dart';
@@ -77,24 +76,6 @@ ViTypeKind? typeKindOfDataType(ViDataType type) => switch (type) {
   ViDataType.refnum => ViTypeKind.refnum,
   _ => null,
 };
-
-const _intConvChars = {0x62, 0x64, 0x6f, 0x78, 0x58};
-
-/// The [TypeEvidence] bits the `formatString` payload at [start]..[end] of [bytes] carries.
-int typeEvidenceOfFormat(List<int> bytes, [int start = 0, int? end]) {
-  end ??= bytes.length;
-  var at = start;
-  while (at < end && bytes[at] != 0x25) {
-    at++;
-  }
-  for (at++; at < end; at++) {
-    final byte = bytes[at];
-    if ((byte >= 0x41 && byte <= 0x5a) || (byte >= 0x61 && byte <= 0x7a)) {
-      return TypeEvidence.numeric.bit | (_intConvChars.contains(byte) ? TypeEvidence.integerFormat.bit : 0);
-    }
-  }
-  return TypeEvidence.numeric.bit;
-}
 
 /// The type kind the [TypeEvidence] bits in [evidence] support, strongest first.
 ViTypeKind inferTypeKind(int evidence) {

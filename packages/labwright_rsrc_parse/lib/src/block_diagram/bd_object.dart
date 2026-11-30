@@ -6,7 +6,6 @@ library;
 import 'dart:typed_data';
 
 import '../generated/doc_tables.dart';
-import '../heap/heap.dart';
 import '../heap/heap_object.dart';
 import '../heap/object_class.dart';
 import 'prim_ops.dart';
@@ -43,13 +42,6 @@ const int kViNoDefaultFrame = 255;
 
 /// The frame index a case structure without a `selectDefaultCase` attribute defaults to.
 const int kViFirstFrameIsDefault = 0;
-
-/// Group tags that open a case structure's selector data: the range lists and the string pool.
-final Set<int> kViSelectorGroupTags = {
-  HeapGroupTag.selectorRangeList.tag,
-  HeapGroupTag.selectorRangeListAlt.tag,
-  HeapGroupTag.selectorStringPool.tag,
-};
 
 /// How one end of a case-selector range is bounded.
 enum ViSelectorBound {
@@ -105,11 +97,6 @@ class ViSelectorRange {
 /// What an object's class adds to the shared fields: a view of the row of the table the
 /// class selects, with what the passes after the walk add.
 sealed class BdPayload {
-  static bool hasFrames(int classCode) =>
-      classCode == BdObjectClass.caseStructure.code ||
-      classCode == BdObjectClass.disableStructure.code ||
-      classCode == BdObjectClass.eventStructure.code ||
-      classCode == BdObjectClass.stackedSequence.code;
   static int allocate(DocTables tables, BdObjectClass objectClass) => switch (objectClass) {
     BdObjectClass.constant => tables.bdConstant.add(),
     BdObjectClass.caseStructure ||

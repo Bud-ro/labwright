@@ -7,7 +7,8 @@ import 'dart:typed_data';
 
 import '../block_tag.dart';
 import '../blocks/VCTP_type_pool.dart';
-import '../doc/produce_doc.dart';
+import '../container.dart' show fourCcWord;
+import '../doc/native_doc.dart';
 import '../generated/doc_tables.dart';
 import '../heap/heap_object.dart';
 import '../heap/heap_walk.dart';
@@ -16,8 +17,9 @@ import 'bd_object.dart';
 
 const int _structureAreaCap = 20000;
 
-DocTables looseHeapTables(String tag, Uint8List body, {int sectionIndex = 0}) =>
-    produceLoose([(tag: tag, index: sectionIndex, secRel: 0, stored: body, bytes: body, compressed: false)]);
+DocTables looseHeapTables(String tag, Uint8List body, {int sectionIndex = 0}) => parseLooseNative([
+  (tag: fourCcWord(tag), index: sectionIndex, secRel: 0, stored: body, bytes: body, compressed: false),
+], heaps: true);
 
 /// Builds the object tree of a `BDHb` body (the section payload including its length word),
 /// see [blockDiagramOfHeap].

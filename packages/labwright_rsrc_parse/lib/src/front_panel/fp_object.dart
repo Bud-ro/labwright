@@ -35,8 +35,6 @@ enum FpObjectKind {
 /// What an object's class adds to the shared fields, read from the row of the table the class
 /// selects.
 sealed class FpPayload {
-  static bool hasNumericRange(int classCode) =>
-      classCode == FpObjectClass.numeric.code || classCode == FpObjectClass.enumRing.code;
   static int allocate(DocTables tables, FpObjectClass objectClass) => switch (objectClass) {
     FpObjectClass.numeric || FpObjectClass.enumRing => tables.fpNumericRange.add(),
     FpObjectClass.graph => tables.fpGraph.add(),

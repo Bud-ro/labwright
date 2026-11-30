@@ -38,9 +38,64 @@ library;
 
 import 'dart:typed_data';
 
-import 'doc/produce_doc.dart';
 import 'generated/doc_tables.dart';
 import 'viparse.dart' show ViFormatException;
+
+abstract final class RsrcLayout {
+  static const magic = [0x52, 0x53, 0x52, 0x43, 0x0d, 0x0a];
+  static const headerSize = 32;
+  static const formatVersion = 6;
+  static const fileType = 8;
+  static const creator = 12;
+  static const infoOffset = 16;
+  static const infoSize = 20;
+  static const dataOffset = 24;
+  static const dataSize = 28;
+  static const reservedA = 32;
+  static const blockListRel = 0x2c;
+  static const viNameOffset = 0x30;
+  static const minNameOffset = 0x34;
+  static const blockEntrySize = 12;
+  static const descriptorsAfterBlockList = 8;
+  static const preGapSize = 8;
+  static const descriptorSize = 20;
+  static const descriptorSecRel = 4;
+  static const descriptorSpace = 16;
+  static const nameTableHeaderSize = 12;
+  static const nameTableSecRel = 4;
+  static const maxBlockCount = 100000;
+  static const spaceWords = [0xFFFFFFFF, 0];
+  static void requireMagic(Uint8List bytes, [int at = 0]) {
+    for (var i = 0; i < magic.length; i++) {
+      if (bytes[at + i] != magic[i]) throw ViFormatException('not an RSRC/.vi file (bad magic)');
+    }
+  }
+}
+
+bool isPrintableAscii(int byte) => byte >= 0x20 && byte < 0x7f;
+
+bool allPrintable(Uint8List bytes, int start, int end) {
+  for (var i = start; i < end; i++) {
+    if (!isPrintableAscii(bytes[i])) return false;
+  }
+  return true;
+}
+
+int? trailingPascalStart(Uint8List bytes) {
+  final maxLen = (bytes.length - 1).clamp(0, 255);
+  for (var len = maxLen; len >= 1; len--) {
+    final at = bytes.length - 1 - len;
+    if (bytes[at] == len && allPrintable(bytes, at + 1, bytes.length)) return at;
+  }
+  return null;
+}
+
+int fourCcWord(String tag) {
+  if (tag.length != 4) throw ArgumentError.value(tag, 'tag', 'not four characters');
+  return ByteData.sublistView(Uint8List.fromList(tag.codeUnits)).getUint32(0);
+}
+
+String fourCcText(int word) => String.fromCharCodes((ByteData(4)..setUint32(0, word)).buffer.asUint8List());
 
 final class ViInfoLayout {
   ViInfoLayout._(
@@ -207,4 +262,27 @@ final class ViGap extends ViDataSegment {
 final class ViSectionData extends ViDataSegment {
   const ViSectionData(this.secRel, super.bytes);
   final int secRel;
+}
+
+List<ViDataSegment> dataSegmentsOf(DocTables t) {
+  final container = t.container, sections = t.section;
+  final data = Uint8List.sublistView(t.file, container.dataOffset[0], container.infoOffset[0]);
+  final view = ByteData.sublistView(data);
+  final secRels = <int>{for (var row = 0; row < container.ownSections[0]; row++) sections.secRel[row]}.toList()..sort();
+  final segments = <ViDataSegment>[];
+  var pos = 0;
+  for (final secRel in secRels) {
+    if (secRel < pos || secRel + 4 > data.length) continue;
+    if (secRel > pos) segments.add(ViGap(Uint8List.sublistView(data, pos, secRel)));
+    final end = secRel + 4 + view.getUint32(secRel);
+    if (end > data.length) {
+      segments.add(ViGap(Uint8List.sublistView(data, secRel)));
+      pos = data.length;
+      break;
+    }
+    segments.add(ViSectionData(secRel, Uint8List.sublistView(data, secRel + 4, end)));
+    pos = end;
+  }
+  if (pos < data.length) segments.add(ViGap(Uint8List.sublistView(data, pos)));
+  return segments;
 }

@@ -537,6 +537,18 @@ test "a constant keeps the flat bytes and the text of its value" {
     try testing.expectEqualSlices(u8, &.{ 0x12, 0x34 }, body[constant.items(.raw_at)[1]..][0..constant.items(.raw_len)[1]]);
 }
 
+test "a format string is a number, an integer by its conversion character" {
+    const integer: t.TypeEvidence = .{ .numeric = true, .integer_format = true };
+    const float: t.TypeEvidence = .{ .numeric = true };
+    try testing.expectEqual(integer, heap.formatEvidence("%d"));
+    try testing.expectEqual(integer, heap.formatEvidence("%x"));
+    try testing.expectEqual(integer, heap.formatEvidence("%#04X"));
+    try testing.expectEqual(float, heap.formatEvidence("%.3f"));
+    try testing.expectEqual(float, heap.formatEvidence("%e"));
+    try testing.expectEqual(float, heap.formatEvidence("abc"));
+    try testing.expectEqual(float, heap.formatEvidence(""));
+}
+
 test "every record family is sized and an unknown lead stops the walk" {
     try testing.expectEqual(9, heap.recordLen(&.{ 0x10, 0x19, 0x02, 0xfe, 0, 0x2f, 0xfd, 0, 1 }, 0));
     try testing.expectEqual(13, heap.recordLen(&.{ 0x10, 0x19, 0x02, 0xfe, 0, 0x2f, 0xfd, 0x80, 0, 0, 0, 0, 1 }, 0));

@@ -257,16 +257,6 @@ enum HeapAttrWidth {
   container,
 }
 
-/// The bytes a scalar attribute of [width] carries; null for a container or point.
-int? heapAttrScalarBytes(HeapAttrWidth width) => switch (width) {
-  HeapAttrWidth.flag => 0,
-  HeapAttrWidth.u8 => 1,
-  HeapAttrWidth.u16 => 2,
-  HeapAttrWidth.u24 => 3,
-  HeapAttrWidth.rgb => 4,
-  _ => null,
-};
-
 /// How far an attribute, token or reference name is established.
 enum AttrConfidence {
   /// Established by a test against the corpus.
@@ -761,12 +751,9 @@ int? _attrNibbleValueBytes(int nibble) => switch (nibble) {
 };
 
 /// The attribute record at [offset], or null when the bytes there are not one.
-HeapAttr? decodeHeapAttr(Uint8List body, int offset) => decodeHeapAttrIn(ByteData.sublistView(body), body, offset);
-
-/// [decodeHeapAttr] with the caller's [ByteData] view of [body].
-HeapAttr? decodeHeapAttrIn(ByteData view, Uint8List body, int offset) {
-  assert(view.offsetInBytes == body.offsetInBytes && view.lengthInBytes == body.lengthInBytes);
+HeapAttr? decodeHeapAttr(Uint8List body, int offset) {
   if (offset + 2 > body.length) return null;
+  final view = ByteData.sublistView(body);
   final op = body[offset];
   final id = body[offset + 1];
   final raw = heapRawId(op, id);
@@ -1287,69 +1274,6 @@ enum HeapPropertyToken {
   };
 
   static HeapPropertyToken? lookup(int op, int subop) => _byKey[(op << 8) | subop];
-}
-
-/// The tag byte of a group-open record.
-enum HeapGroupTag {
-  /// List of font runs.
-  fontRunList(0x25),
-
-  /// One font run.
-  fontRun(0x19),
-
-  /// Array index.
-  arrayIndex(0x15),
-
-  /// List of case-selector ranges.
-  selectorRangeList(0x56),
-
-  /// List of case-selector ranges, alternate tag.
-  selectorRangeListAlt(0x57),
-
-  /// One case-selector range.
-  selectorRange(0x19),
-
-  /// Case-selector string pool.
-  selectorStringPool(0x58);
-
-  const HeapGroupTag(this.tag);
-
-  final int tag;
-}
-
-/// TODO: raw tag `0x029` inside a font run is not decoded.
-enum FontRunAttr {
-  /// Character offset where the run starts.
-  start(0x027),
-
-  /// Font id the run uses, resolved through the `FTAB` table.
-  fontId(0x028);
-
-  const FontRunAttr(this.raw);
-
-  final int raw;
-}
-
-/// Attribute ids inside a case-selector range group.
-enum SelectorRangeAttr {
-  /// Low end of the range.
-  low(0x01f),
-
-  /// High end of the range.
-  high(0x020),
-
-  /// Whether the low end is bounded.
-  lowBound(0x021),
-
-  /// Whether the high end is bounded.
-  highBound(0x022),
-
-  /// Frame the range selects.
-  frame(0x023);
-
-  const SelectorRangeAttr(this.raw);
-
-  final int raw;
 }
 
 /// Whether [op] is the type-descriptor token lead.

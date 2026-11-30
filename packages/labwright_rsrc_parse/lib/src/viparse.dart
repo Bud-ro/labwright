@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'block_tag.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/vers_version.dart';
-import 'doc/produce_doc.dart' show allPrintable, trailingPascalStart;
+import 'container.dart' show allPrintable, trailingPascalStart;
 import 'doc/vi_doc.dart';
 import 'pth0.dart';
 

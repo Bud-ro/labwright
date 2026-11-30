@@ -11,7 +11,6 @@ import 'blocks/PICT_picture.dart';
 import 'blocks/WEMF_metafile.dart';
 import 'container.dart';
 import 'decode.dart' show inflateHeapPayload, isCompressedHeapPayload;
-import 'doc/produce_doc.dart' show RsrcLayout;
 import 'doc/vi_doc.dart';
 import 'heap/heap_writer.dart' show attributeHeapBody;
 
