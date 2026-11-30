@@ -1,10 +1,19 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const lw = @import("labwright_rsrc");
 
 const extensions = [_][]const u8{ ".vi", ".ctl", ".vim", ".vit", ".ctt" };
 const max_file_bytes = lw.container.max_file_len;
-const kib_per_mb = 1000.0;
+const bytes_per_kib = 1024;
 const bytes_per_mb = 1e6;
+
+fn peakRssBytes() usize {
+    return switch (builtin.os.tag) {
+        .linux => @as(usize, @intCast(std.posix.getrusage(std.posix.rusage.SELF).maxrss)) * bytes_per_kib,
+        .macos => @intCast(std.posix.getrusage(std.posix.rusage.SELF).maxrss),
+        else => 0,
+    };
+}
 
 fn isVi(path: []const u8) bool {
     for (extensions) |extension| {
@@ -56,13 +65,12 @@ pub fn main(init: std.process.Init) !void {
     const nanoseconds = start.durationTo(std.Io.Timestamp.now(io, .awake)).toNanoseconds();
     const seconds = @as(f64, @floatFromInt(nanoseconds)) / std.time.ns_per_s;
     const megabytes = @as(f64, @floatFromInt(total_bytes * passes)) / bytes_per_mb;
-    const max_rss_kib = std.posix.getrusage(std.posix.rusage.SELF).maxrss;
 
     var buffer: [256]u8 = undefined;
     var stdout: std.Io.File.Writer = .init(.stdout(), io, &buffer);
     try stdout.interface.print(
         "files={d} passes={d} bytes={d} failures={d} objects={d} seconds={d:.3} mb_per_s={d:.1} max_rss_mb={d:.0}\n",
-        .{ files.items.len, passes, total_bytes, failures, objects, seconds, megabytes / seconds, @as(f64, @floatFromInt(max_rss_kib)) / kib_per_mb },
+        .{ files.items.len, passes, total_bytes, failures, objects, seconds, megabytes / seconds, @as(f64, @floatFromInt(peakRssBytes())) / bytes_per_mb },
     );
     try stdout.interface.flush();
 }

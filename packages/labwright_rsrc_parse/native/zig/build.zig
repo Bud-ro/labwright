@@ -24,7 +24,9 @@ pub fn build(b: *std.Build) void {
         module.rdynamic = true;
         b.installArtifact(module);
     } else {
-        b.installArtifact(b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = abi }));
+        const library = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = abi });
+        b.installArtifact(library);
+        b.step("lib", "Build the shared library alone").dependOn(&b.addInstallArtifact(library, .{}).step);
         const bench = b.addExecutable(.{
             .name = "lw-bench",
             .root_module = b.createModule(.{

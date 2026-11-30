@@ -23,6 +23,10 @@ jobs:
         with:
           sdk: 3.13.4
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - run: dart pub get
       - name: check formatting
         shell: bash
@@ -38,6 +42,13 @@ jobs:
           dart run packages/labwright_rsrc_parse/tool/gen_doc_tables.dart
           git diff --exit-code
       - run: dart analyze --fatal-infos
+      - name: check, test and cross-build the Zig parser
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/zig
+        run: |
+          zig fmt --check .
+          zig build test
+          zig build wasm
       - name: test all packages
         shell: bash
         run: |
@@ -58,6 +69,10 @@ jobs:
         with:
           channel: stable
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - name: analyze + test apps
         shell: bash
         run: |
@@ -77,6 +92,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
 
       - run: dart pub get
 

@@ -4,6 +4,7 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
 const _library = 'labwright_rsrc';
+const _buildStep = 'lib';
 const _zigVariable = 'ZIG';
 const _optimizeDefine = 'optimize';
 const _defaultOptimize = 'ReleaseFast';
@@ -45,6 +46,7 @@ void main(List<String> args) async {
     final prefix = input.outputDirectory.resolve('zig-out/');
     final arguments = [
       'build',
+      _buildStep,
       '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
       '-Doptimize=$optimize',
       '--prefix',
@@ -57,8 +59,8 @@ void main(List<String> args) async {
       result = await Process.run(zig, arguments, workingDirectory: source.path);
     } on ProcessException catch (error) {
       throw StateError(
-        'labwright_rsrc_parse builds its parser with Zig 0.17.1, and `$zig` did not start (${error.message}). '
-        'Put `zig` on PATH or point the $_zigVariable environment variable at it.',
+        'labwright_rsrc_parse builds its parser with Zig 0.17.1 and `$zig` did not start (${error.message}). '
+        'Put `zig` on PATH; the $_zigVariable environment variable names another executable where hooks see it.',
       );
     }
     if (result.exitCode != 0) {

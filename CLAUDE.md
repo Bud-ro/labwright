@@ -70,6 +70,11 @@ For the pub workspace you can `dart analyze packages` and `dart test packages`.
 You can also specify a specific package. The apps aren't under the workspace so
 you'll need to analyze/test them separately.
 
+`labwright_rsrc_parse` parses through a Zig library its build hook compiles, so
+running or testing anything that depends on it needs **Zig 0.17.1** as `zig` on
+`PATH`. The library has its own suite: `zig build test` in
+`packages/labwright_rsrc_parse/native/zig`.
+
 Tests that read fetched data are tagged `corpus` and assume the data is there:
 run `dart run tool/fetch_corpus.dart` (checks out the corpus repositories
 pinned in `corpus/repos.json` into the gitignored `corpus/vi` and `corpus/seq`)
