@@ -46,11 +46,18 @@ and `ViModel.dispose()` release it at once instead, after which the document, it
 every list read from either must not be touched. A model edits copies: `DocTables.fork()` gives
 it tables of its own and a table is copied into Dart memory (`detach()`) before its first write.
 
-`test/doc_digests.txt` pins what the library produces: one line per corpus VI, in the order of
-`listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI exposes, or
-`refused`. The corpus suite checks it, so any implementation of `native/labwright_rsrc.h` can be
-held to it. `dart run tool/doc_digest.dart` rewrites the file and `dart run tool/doc_digest.dart
---columns <file>` prints one digest per column of a single VI.
+The library's corpus laws run in Zig: `zig build laws -- <corpus directory> [law]` parses every
+VI and snippet under the directory once, across the machine's cores, and holds each to the laws
+in `native/zig/src/laws`, printing the first violations with their file, law, expected and
+actual values, then the CPU seconds each law took. Three files under `test/` pin what the laws
+compare against, and `--update` rewrites them: `doc_digests.txt` has one line per corpus VI, in
+the order of `listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI
+exposes, or `refused`; `corpus_snapshot.json` groups the VIs by block set with their heap object
+counts; `law_violations.txt` lists the violations a law is known to count. `--counts` prints
+every count of every VI. `dart run tool/doc_digest.dart --columns <file>` prints one digest per
+column of a single VI through the Dart binding, and the corpus suite checks a sample of the
+digest file the same way, so the columns Dart binds are the ones the laws read. The Dart tests
+otherwise cover the binding and the layers above the library.
 
 ## Trademarks
 

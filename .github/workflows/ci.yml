@@ -111,6 +111,11 @@ jobs:
       - name: fetch the corpora
         run: dart run tool/fetch_corpus.dart
 
+      - name: hold the Zig parser to the corpus laws
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/zig
+        run: zig build laws -- ../../../../corpus/vi
+
       - name: fuzz the Zig parser over the corpus
         shell: bash
         working-directory: packages/labwright_rsrc_parse/native/zig
