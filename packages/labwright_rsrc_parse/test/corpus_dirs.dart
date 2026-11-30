@@ -178,8 +178,6 @@ final corpusVis = CorpusVis();
 
 File corpusSnapshotFile() => File('${repoRoot().path}/packages/labwright_rsrc_parse/test/corpus_snapshot.json');
 
-const snapshotRegenCommand = 'dart run packages/labwright_rsrc_parse/tool/snapshot.dart';
-
 String corpusRelativePath(String path) {
   final root = '${corpusViDir.path}/';
   final normalized = path.replaceAll(r'\', '/');

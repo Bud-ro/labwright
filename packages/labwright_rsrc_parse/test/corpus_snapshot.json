@@ -1,5 +1,5 @@
 {
-  "generatedBy": "packages/labwright_rsrc_parse/tool/snapshot.dart",
+  "generatedBy": "zig build laws -- <corpus> --update",
   "groups": [
     {
       "blocks": ["BDEx","BDHb","BDPW","BDSE","BDTS","BFAL","BNID","CCST","CNST","CONP","CPC2","CPMp","DFDS","DLDR","DSIM","DTHP","FPEx","FPHb","FPSE","FPTD","FPTS","FTAB","GCPR","GTMI","HIST","ICON","LIbd","LIds","LIfp","LIvi","LPIN","LVSR","MUID","NUID","PICC","RTSG","SCSR","SUID","TM80","VCTP","VICD","VITS","VPDP","icl8","vers"],
@@ -9591,6 +9591,12 @@
       ]
     },
     {
+      "blocks": ["BDHP","BDPW","CPMp","CPST","CPTM","DFDS","DLDR","DSIM","DSTM","DTHP","FPHP","FPTD","FTAB","HIST","ICON","LIbd","LIds","LIfp","LIvi","LVSR","OMId","RSID","STR ","STRG","TRec","VICD","VITS","icl8","vers"],
+      "files": [
+        {"name":"vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi","fp":0,"bd":0}
+      ]
+    },
+    {
       "blocks": ["BDHb","BDPW","BDSE","BDTS","BFAL","BKMK","CCST","CNST","CONP","CPC2","CPMp","DFDS","DLDR","DTHP","FPHb","FPSE","FPTD","FPTS","FTAB","GCPR","HIST","ICON","LIbd","LIds","LIfp","LIvi","LPIN","LVSR","MUID","PICC","RTSG","SCSR","TITL","TM80","VCTP","VICD","VINS","VITS","VPDP","icl8","vers"],
       "files": [
         {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/_TEST/test quick start same name  module.vi","fp":63,"bd":768}
@@ -15333,7 +15339,6 @@
     }
   ],
   "errors": [
-    {"name":"vi-corpus/sources/G-CLI__G-CLI/rust-proxy/test_data/test.vi","error":"ViFormatException: too small to be an RSRC file"},
-    {"name":"vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi","error":"RangeError (byteOffset): Index out of range: index should be less than 235: 235"}
+    {"name":"vi-corpus/sources/G-CLI__G-CLI/rust-proxy/test_data/test.vi","error":"too small to be an RSRC file"}
   ]
 }

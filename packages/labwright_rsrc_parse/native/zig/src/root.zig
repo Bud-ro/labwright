@@ -2,10 +2,12 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const builder = @import("builder.zig");
 const emit_file = @import("emit.zig");
-const heap = @import("heap.zig");
 
+pub const bytes = @import("bytes.zig");
 pub const container = @import("container.zig");
+pub const heap = @import("heap.zig");
 pub const inflate = @import("inflate.zig");
+pub const snippet = @import("snippet.zig");
 pub const tables = @import("tables.zig");
 
 pub const Block = builder.Block;
@@ -108,8 +110,9 @@ pub const Doc = struct {
 };
 
 test {
-    _ = @import("bytes.zig");
+    _ = bytes;
     _ = @import("tests.zig");
     _ = inflate;
+    _ = snippet;
     _ = @import("raw_inflate.zig");
 }

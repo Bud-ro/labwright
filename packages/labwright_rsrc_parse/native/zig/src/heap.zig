@@ -154,16 +154,36 @@ pub const BdClass = struct {
     pub const text_label: u16 = 0x000a;
     pub const constant: u16 = 0x0013;
     pub const signal: u16 = 0x0017;
+    pub const for_loop: u16 = 0x0020;
+    pub const while_loop: u16 = 0x0021;
     pub const stacked_sequence: u16 = 0x0029;
     pub const case_structure: u16 = 0x002c;
     pub const primitive: u16 = 0x002f;
     pub const array: u16 = 0x0052;
+    pub const cluster: u16 = 0x0053;
+    pub const type_definition: u16 = 0x0064;
     pub const call_library: u16 = 0x006a;
+    pub const root: u16 = 0x007e;
+    pub const flat_sequence: u16 = 0x00ca;
     pub const disable_structure: u16 = 0x00cd;
     pub const event_structure: u16 = 0x00d5;
+    pub const timed_loop: u16 = 0x00fb;
+    pub const pane: u16 = 0x011c;
+    pub const sequence_frame: u16 = 0x0121;
+    pub const mathscript_node: u16 = 0x012a;
+    pub const in_place_element_structure: u16 = 0x014d;
+
+    pub const structures = [_]u16{
+        for_loop,      while_loop,        stacked_sequence, case_structure, array, cluster,        type_definition, root,
+        flat_sequence, disable_structure, event_structure,  timed_loop,     pane,  sequence_frame, mathscript_node, in_place_element_structure,
+    };
 
     pub fn hasFrames(class: u16) bool {
         return class == case_structure or class == disable_structure or class == event_structure or class == stacked_sequence;
+    }
+
+    pub fn isStructure(class: u16) bool {
+        return std.mem.indexOfScalar(u16, &structures, class) != null;
     }
 };
 

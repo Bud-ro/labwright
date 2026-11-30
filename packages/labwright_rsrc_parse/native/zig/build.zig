@@ -5,6 +5,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const wasm = target.result.cpu.arch.isWasm();
     const libc = !wasm and !target.result.abi.isAndroid();
+    const test_step = b.step("test", "Run the unit tests");
 
     const core = b.addModule("labwright_rsrc", .{
         .root_source_file = b.path("src/root.zig"),
@@ -59,6 +60,13 @@ pub fn build(b: *std.Build) void {
         run_fuzz.addPassthruArgs();
         b.step("fuzz", "Parse, walk, inflate and emit mutations of a directory of VIs with safety checks on").dependOn(&run_fuzz.step);
         b.step("fuzz-exe", "Build the fuzzer alone").dependOn(&b.addInstallArtifact(fuzz, .{}).step);
+        const laws = b.addExecutable(.{ .name = "lw-laws", .root_module = lawsModule(b, target) });
+        const run_laws = b.addRunArtifact(laws);
+        run_laws.addDirectoryArg(b.path(goldens_dir));
+        run_laws.addPassthruArgs();
+        b.step("laws", "Hold a directory of VIs to the corpus laws and their committed snapshots").dependOn(&run_laws.step);
+        b.step("laws-exe", "Build the law harness alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = lawsModule(b, target) })).step);
     }
 
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
@@ -76,9 +84,21 @@ pub fn build(b: *std.Build) void {
     wasm_module.rdynamic = true;
     b.step("wasm", "Build the wasm32-freestanding module").dependOn(&b.addInstallArtifact(wasm_module, .{}).step);
 
-    const tests = b.addTest(.{ .root_module = core });
-    const abi_tests = b.addTest(.{ .root_module = abi });
-    const test_step = b.step("test", "Run the unit tests");
-    test_step.dependOn(&b.addRunArtifact(tests).step);
-    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi })).step);
+}
+
+const goldens_dir = "../../test";
+
+fn lawsModule(b: *std.Build, target: std.Build.ResolvedTarget) *std.Build.Module {
+    return b.createModule(.{
+        .root_source_file = b.path("src/laws/main.zig"),
+        .target = target,
+        .optimize = .ReleaseSafe,
+        .link_libc = true,
+        .imports = &.{.{
+            .name = "labwright_rsrc",
+            .module = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = .ReleaseSafe }),
+        }},
+    });
 }

@@ -410,6 +410,17 @@ String _zig() {
   out
     ..writeln('    };')
     ..writeln('}')
+    ..writeln()
+    ..writeln('pub const detail_marker = "{detail}";')
+    ..writeln()
+    ..writeln('pub fn messageOf(status: Status) []const u8 {')
+    ..writeln('    return switch (status) {');
+  for (final status in statuses) {
+    out.writeln('        .${_snake(status.name)} => "${status.message}",');
+  }
+  out
+    ..writeln('    };')
+    ..writeln('}')
     ..writeln();
   for (final limit in limits) {
     out.writeln('pub const ${_snake(limit.name)} = ${limit.value};');

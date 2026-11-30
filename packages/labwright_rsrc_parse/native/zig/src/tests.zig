@@ -207,10 +207,14 @@ test "an edit moves the sections after it and rebinds their descriptors" {
     try testing.expectEqualSlices(u8, &.{ 5, 6 }, moved.stored(@fromBackingInt(@intCast(1))));
     try testing.expectEqualStrings("My.lvlib", moved.stored(@fromBackingInt(@intCast(2))));
     try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, moved.stored(@fromBackingInt(@intCast(3))));
+    try testing.expectEqualSlices(u32, doc.tables.section.items(.tag), moved.tables.section.items(.tag));
+    try testing.expectEqualSlices(u32, doc.tables.section.items(.index), moved.tables.section.items(.index));
     try testing.expectEqual(doc.tables.container.items(.data_size)[0] + 4, moved.tables.container.items(.data_size)[0]);
+    try testing.expectEqual(doc.tables.container.items(.info_offset)[0] + 4, moved.tables.container.items(.info_offset)[0]);
     var diagnostic: lw.Diagnostic = .{};
     const layout = try container.InfoLayout.parse(grown, &diagnostic);
     try testing.expectEqual(32, layout.finalEntrySecRel());
+    try testing.expectEqual(32, layout.nameTableSecRel());
 
     const shrunk = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &.{7} }}, .{});
     defer gpa.free(shrunk);
@@ -286,6 +290,18 @@ test "a compressed section inflates into the arena and an edit deflates back int
     try testing.expectEqualSlices(u8, &body, doc.body(@fromBackingInt(@intCast(0))));
     try testing.expectEqualSlices(u8, &body, doc.tables.inflated);
     try testing.expectEqualSlices(u8, &corrupt, doc.body(@fromBackingInt(@intCast(1))));
+
+    const misdeclared = try gpa.dupe(u8, envelope.written());
+    defer gpa.free(misdeclared);
+    bytes.putBe32(misdeclared, 0, body.len - 1);
+    const unopened = try buildRsrc(&.{.{ .tag = "BDEx", .sections = &.{misdeclared} }});
+    defer gpa.free(unopened);
+    const stored = try lw.Doc.parse(gpa, unopened, .{});
+    defer stored.deinit(gpa);
+    try testing.expectEqualSlices(u8, &.{0}, stored.tables.section.items(.compressed));
+    try testing.expectEqualSlices(u8, misdeclared, stored.body(@fromBackingInt(@intCast(0))));
+    try testing.expectEqualSlices(u8, misdeclared, stored.stored(@fromBackingInt(@intCast(0))));
+    try testing.expectEqual(0, stored.tables.inflated.len);
 
     var edited = body;
     edited[0] ^= 0xff;
@@ -731,6 +747,62 @@ test "random bytes behind the magic, and random heap bodies, parse or are refuse
             doc.deinit(gpa);
         }
     }
+}
+
+test "random bytes, and a container with words overwritten at random or with extremes, parse or are refused" {
+    var state: std.Random.DefaultPrng = .init(99);
+    const random = state.random();
+    var buffer: [4096]u8 = undefined;
+    for (0..4000) |round| {
+        const junk = buffer[0..random.uintLessThan(usize, if (round < 200) 40 else buffer.len)];
+        random.bytes(junk);
+        try checkedParse(junk);
+    }
+    const file = try heapFixture();
+    defer gpa.free(file);
+    const damaged = try gpa.alloc(u8, file.len);
+    defer gpa.free(damaged);
+    const extremes = [_]u32{ 0, 1, 2, 0x20, 0x7f, 0x80, 0xffff, 0x7fffffff, 0xfffffffe, 0xffffffff };
+    for (0..4000) |_| {
+        @memcpy(damaged, file);
+        for (0..1 + random.uintLessThan(usize, 6)) |_| {
+            if (random.boolean()) {
+                bytes.putBe32(damaged, random.uintLessThan(usize, damaged.len - 3), random.int(u32));
+            } else {
+                damaged[random.uintLessThan(usize, damaged.len)] = random.int(u8);
+            }
+        }
+        try checkedParse(damaged);
+        @memcpy(damaged, file);
+        bytes.putBe32(damaged, container.header.info_offset, extremes[random.uintLessThan(usize, extremes.len)]);
+        for (0..3) |_| {
+            const at = container.word_size * random.uintLessThan(usize, damaged.len / container.word_size);
+            bytes.putBe32(damaged, at, extremes[random.uintLessThan(usize, extremes.len)]);
+        }
+        try checkedParse(damaged);
+    }
+}
+
+test "thousands of blocks ahead of megabytes of trailing bytes parse into every block" {
+    const block_count = 5000;
+    const trailing = 2 * 1024 * 1024;
+    var tags: [100][4]u8 = undefined;
+    for (&tags, 0..) |*tag, i| _ = try std.fmt.bufPrint(tag, "B{d:0>3}", .{i});
+    const blocks = try gpa.alloc(Block, block_count);
+    defer gpa.free(blocks);
+    for (blocks, 0..) |*block, i| block.* = .{ .tag = &tags[i % tags.len], .sections = &.{""} };
+    const file = try buildRsrc(blocks);
+    defer gpa.free(file);
+    const grown = try gpa.alloc(u8, file.len + trailing);
+    defer gpa.free(grown);
+    @memcpy(grown[0..file.len], file);
+    var state: std.Random.DefaultPrng = .init(13);
+    state.random().bytes(grown[file.len..]);
+    const doc = try lw.Doc.parse(gpa, grown, .{});
+    defer doc.deinit(gpa);
+    try testing.expectEqual(block_count, doc.tables.block.len);
+    try testing.expectEqual(block_count, doc.tables.section.len);
+    try checkedParse(grown);
 }
 
 fn aliasedSections(tag: *const [4]u8, shared: []const u8, comptime copies: usize) ![]u8 {

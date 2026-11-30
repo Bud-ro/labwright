@@ -1,0 +1,101 @@
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const lw = @import("labwright_rsrc");
+const common = @import("vi.zig");
+const Report = @import("report.zig").Report;
+const Vi = common.Vi;
+
+pub const name = "reemit";
+
+pub const Key = enum { redeflate, reencoded, realigned, grown, aligned };
+
+pub const Row = common.Counts(Key);
+
+pub const empty: Row = .initFill(0);
+
+const growth: [3]u8 = @splat(0);
+const alignment = 4;
+
+fn isSegment(list: []const common.Segment, sec_rel: u32) bool {
+    for (list) |segment| {
+        if (segment.sec_rel == sec_rel) return true;
+    }
+    return false;
+}
+
+fn enveloped(arena: Allocator, body: []const u8) Allocator.Error![]const u8 {
+    var out: std.Io.Writer.Allocating = .init(arena);
+    try lw.inflate.deflate(arena, &out, body);
+    return out.written();
+}
+
+fn opens(arena: Allocator, payload: []const u8, body: []const u8) Allocator.Error!bool {
+    const back = try arena.alloc(u8, body.len);
+    const len = lw.inflate.inflateInto(payload, back) orelse return false;
+    return len == body.len and std.mem.eql(u8, back, body);
+}
+
+fn sameContent(doc: *const lw.Doc, again: *const lw.Doc) bool {
+    const own = common.ownSections(doc);
+    if (common.ownSections(again) != own) return false;
+    const a = doc.tables.section;
+    const b = again.tables.section;
+    for (0..own) |row| {
+        if (a.items(.tag)[row] != b.items(.tag)[row] or a.items(.index)[row] != b.items(.index)[row] or
+            a.items(.compressed)[row] != b.items(.compressed)[row] or
+            !std.mem.eql(u8, doc.body(common.sectionId(row)), again.body(common.sectionId(row)))) return false;
+    }
+    return true;
+}
+
+fn holds(arena: Allocator, doc: *const lw.Doc, realign: bool, edits: []const lw.Edit) Allocator.Error!bool {
+    const out = try common.emitted(arena, doc, realign, edits) orelse return false;
+    const again = try common.parsed(arena, out) orelse return false;
+    return sameContent(doc, &again);
+}
+
+pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
+    const doc = vi.doc orelse return;
+    var arena_state: std.heap.ArenaAllocator = .init(vi.gpa);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const list = try common.segments(arena, doc) orelse return;
+    const sections = doc.tables.section;
+    const own = common.ownSections(doc);
+    if (own == 0) return;
+
+    var edits: std.ArrayList(lw.Edit) = .empty;
+    for (sections.items(.sec_rel)[0..own], sections.items(.compressed)[0..own], 0..) |sec_rel, compressed, section| {
+        if (std.mem.indexOfScalar(u32, sections.items(.sec_rel)[0..section], sec_rel) != null or !isSegment(list, sec_rel)) continue;
+        if (compressed == 0) {
+            try edits.append(arena, .{ .sec_rel = sec_rel, .payload = doc.stored(common.sectionId(section)) });
+            continue;
+        }
+        const body = doc.body(common.sectionId(section));
+        const payload = try enveloped(arena, body);
+        if (!try opens(arena, payload, body)) row.getPtr(.redeflate).* += 1;
+        try edits.append(arena, .{ .sec_rel = sec_rel, .payload = payload });
+    }
+    if (!try holds(arena, doc, false, edits.items)) row.getPtr(.reencoded).* += 1;
+    if (!try holds(arena, doc, true, edits.items)) row.getPtr(.realigned).* += 1;
+
+    const first = common.sectionId(0);
+    const compressed = sections.items(.compressed)[0] != 0;
+    const grown = try std.mem.concat(arena, u8, &.{ doc.body(first), &growth });
+    const edit: lw.Edit = .{ .sec_rel = sections.items(.sec_rel)[0], .payload = grown, .deflate = compressed };
+    const out = try common.emitted(arena, doc, true, &.{edit});
+    const again = if (out) |file| try common.parsed(arena, file) else null;
+    const regrown = if (again) |*edited| common.ownSections(edited) == own and std.mem.eql(u8, edited.body(first), grown) and
+        edited.tables.section.items(.compressed)[0] == sections.items(.compressed)[0] else false;
+    if (!regrown) {
+        row.getPtr(.grown).* += 1;
+        return;
+    }
+    for (again.?.tables.section.items(.sec_rel)[0..own]) |sec_rel| {
+        if (sec_rel % alignment != 0) row.getPtr(.aligned).* += 1;
+    }
+}
+
+pub fn finish(report: *Report, paths: []const []const u8, rows: []const Row) !void {
+    try common.pin(Key, report, name, paths, rows, std.enums.values(Key));
+}

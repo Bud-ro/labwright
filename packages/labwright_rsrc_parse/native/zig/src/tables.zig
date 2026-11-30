@@ -70,6 +70,33 @@ pub fn statusOf(err: Error) Status {
     };
 }
 
+pub const detail_marker = "{detail}";
+
+pub fn messageOf(status: Status) []const u8 {
+    return switch (status) {
+        .ok => "no error",
+        .out_of_memory => "out of memory",
+        .too_large => "larger than the 32-bit offsets of the container reach",
+        .too_small => "too small to be an RSRC file",
+        .bad_magic => "not an RSRC/.vi file (bad magic)",
+        .info_offset_out_of_range => "info section offset {detail} out of range",
+        .truncated_word => "truncated u32 at {detail}",
+        .implausible_block_count => "implausible block count {detail}",
+        .bad_section_span => "loose section {detail} lies outside the bytes it names",
+        .no_container => "the document was built without a file to write into",
+        .edit_payload_out_of_range => "edit {detail} takes more payload bytes than were given",
+        .region_order => "unexpected region order of the data and info areas",
+        .info_too_small => "info area too small for a subheader",
+        .implausible_block_list_rel => "implausible blockListRel {detail}",
+        .block_list_out_of_range => "block list out of range",
+        .block_entries_out_of_range => "block list entries out of range",
+        .duplicate_edit => "two edits of the section at secRel {detail}",
+        .no_section_to_edit => "no section at secRel {detail} to edit",
+        .unaccounted_move => "section at {detail} moved but no descriptor accounts for it",
+        .too_many_descriptors => "the block list reads {detail} section descriptors, more than the file holds",
+    };
+}
+
 pub const max_file_bytes = 4294967295;
 pub const max_inflated_bytes = 67108864;
 pub const min_object_bytes = 9;
