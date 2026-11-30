@@ -79,6 +79,7 @@ const arenas = [
   Arena('file', 'A copy of the bytes the document was parsed from.'),
   Arena('inflated', 'The inflated payloads of the compressed sections, back to back.'),
   Arena('strings', 'The text the parser derives from records, one byte per character.'),
+  Arena('spanStrings', 'The text of the rows of `span_text`, one byte per character.'),
 ];
 
 const limits = [
@@ -117,7 +118,7 @@ const statuses = [
 
 const parseFlags = [
   Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.'),
-  Flag('spans', 'Frame every record of the walked heaps into `span` and grade how far each is decoded.'),
+  Flag('spans', 'Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded.'),
 ];
 
 const emitFlags = [Flag('realign', 'Pad the sections after one that changed length to four-byte offsets.')];
@@ -146,6 +147,31 @@ const enumerations = [
     ('semantic', "The record's meaning and value are decoded."),
     ('valueKindKnown', "The record's shape is known but not its meaning."),
     ('framed', 'The record is only sized.'),
+  ]),
+  Enumeration('HeapSpanKind', 'The record family a framed record of a heap belongs to.', [
+    ('objectOpen', 'An object header: `id` is the class code, `value` the object id.'),
+    ('reference', 'A reference to another object: `id` is the reference id, `value` the object id it names.'),
+    (
+      'property',
+      'A property token: `id` is `op << 8 | subop`, `value` the first item of its typed list when `width` is not `none`.',
+    ),
+    ('groupOpen', 'A group open, a lead of `10`–`13` with a type tag at byte 3: `id` is the group tag.'),
+    ('groupClose', 'A group close, a lead of `08`–`0b`: `id` is the group tag.'),
+    ('record', 'A `c4` record: `id` is the opcode.'),
+    ('attribute', 'An attribute: `id` is the attribute id, `(lead & 3) << 8 | id`.'),
+    ('other', 'A framed record of no decoded family.'),
+  ]),
+  Enumeration('HeapValueWidth', 'How the value of a framed record is stored.', [
+    ('none', 'No value is decoded.'),
+    ('u8', 'One byte, in `value`.'),
+    ('u16', 'Two bytes, in `value`.'),
+    ('u24', 'Three bytes, in `value`.'),
+    ('u32', 'Four bytes, in `value`.'),
+    ('flag', 'No bytes: `value` is 1 or 0 by the lead of the attribute.'),
+    ('f64', 'An eight-byte float, the payload.'),
+    ('text', "Text, the record's row of `span_text`."),
+    ('rect', 'Four signed 16-bit edges, the payload.'),
+    ('counted', 'A counted payload that is not decoded further; `value` is its first byte, 0 when it is empty.'),
   ]),
 ];
 
@@ -199,6 +225,25 @@ const tables = [
   Tab('span', 'One row per framed record of each heap whose spans the parse framed, in body order.', [
     Col.span('bytes', "The record, within the heap's body"),
     Col('tier', Scalar.u8, 'A `HeapDecodeTier`.', of: 'HeapDecodeTier'),
+    Col('kind', Scalar.u8, 'A `HeapSpanKind`.', of: 'HeapSpanKind'),
+    Col('width', Scalar.u8, 'A `HeapValueWidth`.', of: 'HeapValueWidth'),
+    Col('headerLen', Scalar.u8, 'The bytes of the record ahead of its payload.'),
+    Col('id', Scalar.u16, 'What the record is among its kind, see `HeapSpanKind`.'),
+    Col(
+      'object',
+      Scalar.i32,
+      'The row of the object a header opens, else of the innermost object open at the record; -1 outside every object.',
+      of: 'object',
+    ),
+    Col('value', Scalar.u32, 'The value, where `width` stores it here.'),
+  ]),
+  Tab('span_text', 'The text of the framed records that carry one, in `span` order.', [
+    Col('span', Scalar.u32, 'The row of `span`.', of: 'span'),
+    Col.span(
+      'text',
+      'The text of a `c4` record or a string attribute, or the bytes of an integer attribute read as characters, '
+          'within `spanStrings`',
+    ),
   ]),
   Tab(
     'object',

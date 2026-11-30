@@ -46,3 +46,5 @@ heap_tiers framed_only 8 vi-snippets/ni-kb/Save_a_Subsection_of_an_Image_in_LabV
 heap_tiers incomplete 1 vi-snippets/ni-kb/Save_a_Subsection_of_an_Image_in_LabVIEW.png
 heap_tiers incomplete 1 vi-snippets/stackoverflow/48375096_LaIbB.png
 heap_tiers incomplete 1 vi-snippets/stackoverflow/68005472_b9Hm2.png
+signal_type depth_out_of_range 1 vi-corpus/sources/LabVIEW-DCAF__calcs/src/editor node/Main Editor UI.vi
+signal_type depth_out_of_range 1 vi-corpus/sources/LabVIEW-DCAF__calcs/src/editor node/Node Change Event.vi

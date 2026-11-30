@@ -47,9 +47,13 @@ every list read from either must not be touched. A model edits copies: `DocTable
 it tables of its own and a table is copied into Dart memory (`detach()`) before its first write.
 
 A parse fills the `span` table only when asked (`LW_PARSE_SPANS`, `ViDoc.parse(bytes, spans:
-true)`): one row per framed record of each heap with the tier it is decoded to, and on the heap's
-row where the framing stopped and the bytes graded `semantic` and `valueKindKnown`. The rows
+true)`): one row per framed record of each heap with the family it belongs to, its id among
+that family, the object it lies in, the value it decodes to and the tier it is decoded to; the
+text of the records that carry one is in `span_text`, and the heap's row says where the framing
+stopped and the bytes graded `semantic` and `valueKindKnown`. A row is 22 bytes and the rows
 outnumber the objects about nine to one, so a parse that does not ask for them pays nothing.
+`HeapSpans` reads the rows of one heap, each as a `HeapSpanInfo` with the names the catalogues
+give it.
 The heap, attribute, class and block-tag catalogues in `lib/src/generated/catalogue.dart` and
 `native/zig/src/catalogue.zig` are generated from `tool/catalogue_schema.dart` by the same
 `tool/gen_doc_tables.dart`.

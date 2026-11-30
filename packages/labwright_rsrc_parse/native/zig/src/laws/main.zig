@@ -10,11 +10,16 @@ pub const laws = struct {
     pub const doc_digest = @import("doc_digest.zig");
     pub const corpus_snapshot = @import("corpus_snapshot.zig");
     pub const container = @import("container.zig");
+    pub const const_value = @import("const_value.zig");
+    pub const heap_records = @import("heap_records.zig");
     pub const heap_spans = @import("heap_spans.zig");
     pub const heap_structure = @import("heap_structure.zig");
     pub const heap_tiers = @import("heap_tiers.zig");
+    pub const object_classes = @import("object_classes.zig");
     pub const object_color = @import("object_color.zig");
     pub const reemit = @import("reemit.zig");
+    pub const selector_range = @import("selector_range.zig");
+    pub const signal_type = @import("signal_type.zig");
 };
 
 const law_names = @typeInfo(laws).@"struct".decl_names;

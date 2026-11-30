@@ -13,18 +13,24 @@ final class ViSection {
     int secRel = 0,
     Uint8List? stored,
     bool compressed = false,
+    bool spans = false,
   }) => ViDoc._(
-    parseLooseNative([
-      (
-        tag: fourCcWord(tag),
-        index: index,
-        secRel: secRel,
-        stored: stored ?? bytes,
-        bytes: bytes,
-        compressed: compressed,
-      ),
-    ], heaps: false),
-    heapsWalked: false,
+    parseLooseNative(
+      [
+        (
+          tag: fourCcWord(tag),
+          index: index,
+          secRel: secRel,
+          stored: stored ?? bytes,
+          bytes: bytes,
+          compressed: compressed,
+        ),
+      ],
+      heaps: spans,
+      spans: spans,
+    ),
+    heapsWalked: spans,
+    spansFramed: spans,
   ).sections.single;
   final ViDoc doc;
   final int row;
@@ -50,13 +56,47 @@ final class ViSection {
 }
 
 final class ViDoc {
-  ViDoc._(this._native, {bool heapsWalked = true}) : _heapsWalked = heapsWalked;
+  ViDoc._(this._native, {bool heapsWalked = true, bool spansFramed = false})
+    : _heapsWalked = heapsWalked,
+      _spansFramed = spansFramed;
   final NativeDoc _native;
   final bool _heapsWalked;
+  final bool _spansFramed;
   factory ViDoc.parse(Uint8List bytes, {bool heaps = true, bool spans = false}) => ViDoc._(
     parseNative(bytes, heaps: heaps, spans: spans),
     heapsWalked: heaps,
+    spansFramed: heaps && spans,
   );
+  ViDoc framed() {
+    if (_spansFramed) return this;
+    if (hasContainer) return ViDoc.parse(file, spans: true);
+    return ViDoc._(_parseLoose([...sections, ...embeddedSections], spans: true), spansFramed: true);
+  }
+
+  int? heapOf(ViSection section) {
+    final heaps = tables.heap;
+    for (var heap = 0; heap < heaps.length; heap++) {
+      if (heaps.section[heap] == section.row) return heap;
+    }
+    return null;
+  }
+
+  static NativeDoc _parseLoose(List<ViSection> list, {bool spans = false}) => parseLooseNative(
+    [
+      for (final section in list)
+        (
+          tag: section.tagWord,
+          index: section.index,
+          secRel: section.secRel,
+          stored: section.stored,
+          bytes: section.bytes,
+          compressed: section.compressed,
+        ),
+    ],
+    heaps: true,
+    spans: spans,
+  );
+
   static T read<T>(Uint8List bytes, T Function(ViDoc doc) body, {bool heaps = true, bool spans = false}) {
     final doc = ViDoc.parse(bytes, heaps: heaps, spans: spans);
     try {
@@ -78,19 +118,7 @@ final class ViDoc {
       if (same && doc._heapsWalked) return doc;
       if (same && doc.hasContainer) return ViDoc.parse(doc.file);
     }
-    return ViDoc._(
-      parseLooseNative([
-        for (final section in list)
-          (
-            tag: section.tagWord,
-            index: section.index,
-            secRel: section.secRel,
-            stored: section.stored,
-            bytes: section.bytes,
-            compressed: section.compressed,
-          ),
-      ], heaps: true),
-    );
+    return ViDoc._(_parseLoose(list));
   }
   DocTables get tables => _native.tables;
   void dispose() => _native.dispose();

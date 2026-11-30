@@ -85,11 +85,13 @@ pub const Builder = struct {
     gpa: Allocator,
     lists: t.Lists = .{},
     strings: std.ArrayList(u8) = .empty,
+    span_strings: std.ArrayList(u8) = .empty,
     inflated: []u8 = &.{},
 
     pub fn deinit(b: *Builder) void {
         inline for (comptime fieldNames(t.Lists)) |name| @field(b.lists, name).deinit(b.gpa);
         b.strings.deinit(b.gpa);
+        b.span_strings.deinit(b.gpa);
         b.gpa.free(b.inflated);
         b.* = undefined;
     }
@@ -106,7 +108,7 @@ pub const Builder = struct {
                 size += len * @sizeOf(Column);
             }
         }
-        const arenas = .{ .file = file, .inflated = b.inflated, .strings = b.strings.items };
+        const arenas = .{ .file = file, .inflated = b.inflated, .strings = b.strings.items, .span_strings = b.span_strings.items };
         inline for (t.arena_names) |name| {
             header.column_offset[arenaOf(name)] = size;
             header.column_len[arenaOf(name)] = @field(arenas, name).len;

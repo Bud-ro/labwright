@@ -10,11 +10,9 @@ const _fuzzIters = 2;
 
 bool _wild(HeapRect r) => [r.left, r.top, r.right, r.bottom].any((c) => c < -200000 || c > 200000);
 
-/// Counts, then the block-diagram and front-panel object kinds seen.
-List<Object?> _summarize(CorpusVi vi) {
+Map<String, int> _summarize(CorpusVi vi) {
   final bytes = vi.bytes;
   final c = <String, int>{};
-  final bdKinds = <int>{}, fpKinds = <int>{};
   void bad(String key) => c[key] = (c[key] ?? 0) + 1;
 
   final secs = vi.sections;
@@ -26,7 +24,7 @@ List<Object?> _summarize(CorpusVi vi) {
   }
 
   final m = vi.model;
-  if (m == null) return [c, bdKinds.toList(), fpKinds.toList()];
+  if (m == null) return c;
 
   if (dsecs != null) {
     Uint8List? bodyOf(String tag) => dsecs.where((s) => s.tag == tag).map((s) => s.bytes).firstOrNull;
@@ -49,9 +47,7 @@ List<Object?> _summarize(CorpusVi vi) {
   }
 
   for (final d in <HeapObjectTree>[...m.blockDiagrams, ...m.frontPanels]) {
-    final kinds = d is FpPanel ? fpKinds : bdKinds;
     for (final o in d.objects) {
-      kinds.add(o.kind);
       final r = o.absBounds;
       if (r != null && _wild(r)) bad('wildBounds');
     }
@@ -82,7 +78,7 @@ List<Object?> _summarize(CorpusVi vi) {
     }
   }
 
-  return [c, bdKinds.toList(), fpKinds.toList()];
+  return c;
 }
 
 const invariantsLaw = CorpusLaw('invariants', _summarize);
@@ -90,38 +86,12 @@ const invariantsLaw = CorpusLaw('invariants', _summarize);
 void invariantsTests() {
   final all = corpusVis.files;
   late final List<Map<String, int>> counts;
-  late final Set<int> bdKindsSeen, fpKindsSeen;
-  setUpAll(() async {
-    final res = await invariantsLaw.results;
-    counts = [for (final [c as Map<String, int>, _, _] in res) c];
-    bdKindsSeen = {for (final [_, k as List<int>, _] in res) ...k};
-    fpKindsSeen = {for (final [_, _, k as List<int>] in res) ...k};
-  });
+  setUpAll(() async => counts = await invariantsLaw.results);
 
   Map<String, Map<String, int>> violations(Set<String> laws) => perFileNonzero(all, counts, laws);
 
   test('STRUCTURAL INVARIANT: no decoded object has wild bounds, even under byte-flip fuzzing', () {
     expect(violations({'wildBounds', 'fuzzWild'}), const <String, Map<String, int>>{});
-  });
-
-  test('CATALOG INTEGRITY: every catalogued object class occurs in its heap in the corpus', () {
-    final missing = [
-      for (final c in BdObjectClass.values)
-        if (!c.isUnknown && !bdKindsSeen.contains(c.code)) 'BD ${c.name}',
-      for (final c in FpObjectClass.values)
-        if (!c.isUnknown && !fpKindsSeen.contains(c.code)) 'FP ${c.name}',
-    ];
-    expect(missing, isEmpty);
-  });
-
-  test('CATALOG COMPLETENESS: every object class in the corpus is catalogued for its heap', () {
-    final uncatalogued = [
-      for (final kind in bdKindsSeen)
-        if (BdObjectClass.fromCode(kind).isUnknown) 'BD 0x${kind.toRadixString(16)}',
-      for (final kind in fpKindsSeen)
-        if (FpObjectClass.fromCode(kind).isUnknown) 'FP 0x${kind.toRadixString(16)}',
-    ];
-    expect(uncatalogued, isEmpty);
   });
 
   test('LVSR names a release stage; every framed TM80 re-emits byte-exact', () {

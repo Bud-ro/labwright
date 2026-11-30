@@ -50,7 +50,7 @@ typedef enum lw_scalar {
 
 typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
-  LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span` and grade how far each is decoded. */
+  LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded. */
 } lw_parse_flag;
 
 typedef enum lw_emit_flag {
@@ -88,6 +88,32 @@ typedef enum lw_heap_decode_tier {
   LW_HEAP_DECODE_TIER_VALUE_KIND_KNOWN = 1, /* The record's shape is known but not its meaning. */
   LW_HEAP_DECODE_TIER_FRAMED = 2, /* The record is only sized. */
 } lw_heap_decode_tier;
+
+/* The record family a framed record of a heap belongs to. */
+typedef enum lw_heap_span_kind {
+  LW_HEAP_SPAN_KIND_OBJECT_OPEN = 0, /* An object header: `id` is the class code, `value` the object id. */
+  LW_HEAP_SPAN_KIND_REFERENCE = 1, /* A reference to another object: `id` is the reference id, `value` the object id it names. */
+  LW_HEAP_SPAN_KIND_PROPERTY = 2, /* A property token: `id` is `op << 8 | subop`, `value` the first item of its typed list when `width` is not `none`. */
+  LW_HEAP_SPAN_KIND_GROUP_OPEN = 3, /* A group open, a lead of `10`–`13` with a type tag at byte 3: `id` is the group tag. */
+  LW_HEAP_SPAN_KIND_GROUP_CLOSE = 4, /* A group close, a lead of `08`–`0b`: `id` is the group tag. */
+  LW_HEAP_SPAN_KIND_RECORD = 5, /* A `c4` record: `id` is the opcode. */
+  LW_HEAP_SPAN_KIND_ATTRIBUTE = 6, /* An attribute: `id` is the attribute id, `(lead & 3) << 8 | id`. */
+  LW_HEAP_SPAN_KIND_OTHER = 7, /* A framed record of no decoded family. */
+} lw_heap_span_kind;
+
+/* How the value of a framed record is stored. */
+typedef enum lw_heap_value_width {
+  LW_HEAP_VALUE_WIDTH_NONE = 0, /* No value is decoded. */
+  LW_HEAP_VALUE_WIDTH_U8 = 1, /* One byte, in `value`. */
+  LW_HEAP_VALUE_WIDTH_U16 = 2, /* Two bytes, in `value`. */
+  LW_HEAP_VALUE_WIDTH_U24 = 3, /* Three bytes, in `value`. */
+  LW_HEAP_VALUE_WIDTH_U32 = 4, /* Four bytes, in `value`. */
+  LW_HEAP_VALUE_WIDTH_FLAG = 5, /* No bytes: `value` is 1 or 0 by the lead of the attribute. */
+  LW_HEAP_VALUE_WIDTH_F64 = 6, /* An eight-byte float, the payload. */
+  LW_HEAP_VALUE_WIDTH_TEXT = 7, /* Text, the record's row of `span_text`. */
+  LW_HEAP_VALUE_WIDTH_RECT = 8, /* Four signed 16-bit edges, the payload. */
+  LW_HEAP_VALUE_WIDTH_COUNTED = 9, /* A counted payload that is not decoded further; `value` is its first byte, 0 when it is empty. */
+} lw_heap_value_width;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
 typedef enum lw_object_field {
@@ -193,6 +219,16 @@ typedef enum lw_column_id {
   LW_SPAN_BYTES_AT, /* The record, within the heap's body: the offset of the first byte */
   LW_SPAN_BYTES_LEN, /* The record, within the heap's body: the number of bytes */
   LW_SPAN_TIER, /* A `HeapDecodeTier`. */
+  LW_SPAN_KIND, /* A `HeapSpanKind`. */
+  LW_SPAN_WIDTH, /* A `HeapValueWidth`. */
+  LW_SPAN_HEADER_LEN, /* The bytes of the record ahead of its payload. */
+  LW_SPAN_ID, /* What the record is among its kind, see `HeapSpanKind`. */
+  LW_SPAN_OBJECT, /* The row of the object a header opens, else of the innermost object open at the record; -1 outside every object. */
+  LW_SPAN_VALUE, /* The value, where `width` stores it here. */
+  /* span_text: The text of the framed records that carry one, in `span` order. */
+  LW_SPAN_TEXT_SPAN, /* The row of `span`. */
+  LW_SPAN_TEXT_TEXT_AT, /* The text of a `c4` record or a string attribute, or the bytes of an integer attribute read as characters, within `spanStrings`: the offset of the first byte */
+  LW_SPAN_TEXT_TEXT_LEN, /* The text of a `c4` record or a string attribute, or the bytes of an integer attribute read as characters, within `spanStrings`: the number of bytes */
   /* object: One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body. */
   LW_OBJECT_PRESENT, /* The `ObjectField` bits of the optional fields the row carries. */
   LW_OBJECT_OID, /* The object id the header declares. */
@@ -314,6 +350,7 @@ typedef enum lw_column_id {
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
+  LW_ARENA_SPAN_STRINGS, /* The text of the rows of `span_text`, one byte per character. */
   LW_COLUMN_COUNT
 } lw_column_id;
 
@@ -322,20 +359,21 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U8, LW_U8, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32,
-  LW_U8, LW_U32, LW_U32, LW_U32, LW_I16, LW_I16, LW_I16, LW_I16,
-  LW_U32, LW_I32, LW_I32, LW_I32, LW_I32, LW_I16, LW_I16, LW_I16,
-  LW_I16, LW_I32, LW_I32, LW_I32, LW_I32, LW_U32, LW_U8, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U8, LW_U8, LW_U8, LW_U8, LW_U16, LW_I32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U16, LW_I32, LW_U32,
+  LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_I16, LW_I16, LW_I16,
+  LW_I16, LW_U32, LW_I32, LW_I32, LW_I32, LW_I32, LW_I16, LW_I16,
+  LW_I16, LW_I16, LW_I32, LW_I32, LW_I32, LW_I32, LW_U32, LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U16, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_I32, LW_I32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U16,
-  LW_U8, LW_U16, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
-  LW_F64, LW_F64, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
-  LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U16, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_I32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U8, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32,
+  LW_U16, LW_U8, LW_U16, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U8, LW_F64, LW_F64, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
+  LW_U8, LW_U8, LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that
@@ -352,7 +390,8 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
    `file` is the bytes given and `inflated` what lw_parse inflates, at most LW_MAX_INFLATED_BYTES,
    or the bytes given to lw_parse_sections; the heap bodies walked sum to at most the two
    together, and n bytes of them give at most n / LW_MIN_OBJECT_BYTES rows of `object`,
-   n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, and n bytes of `strings`. */
+   n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, n bytes of `strings` and n
+   bytes of `span_strings`. */
 typedef struct lw_doc {
   uint64_t size;
   uint64_t column_offset[LW_COLUMN_COUNT];

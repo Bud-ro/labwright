@@ -42,31 +42,30 @@ Map<String, int> _censusSnippet(CorpusVi entry) {
   final hdrOf = <int, String>{};
   final bodies = [
     for (final d in decoded)
-      if (const {'BDHb', 'BDHP', 'BDEx'}.contains(d.tag) && d.bytes.length >= 6) d.bytes,
+      if (const {'BDHb', 'BDHP', 'BDEx'}.contains(d.tag) && d.bytes.length >= 6) d,
   ];
   if (bdIndex >= bodies.length) {
     bump('body_index_mismatch');
     return c;
   }
-  final body = bodies[bdIndex];
-  walkHeapObjects<(int, int)>(
-    body,
-    onObjectOpen: (offset, kind, oid, parent) {
-      if (kind == 0x17) heapOff[oid] = offset;
-      return (kind, oid);
-    },
-    onRecord: (offset, length, lead, cur) {
-      if (cur == null || cur.$1 != 0x17) return;
-      if (lead == kHeapRecordPrefix || lead == 0x14) return;
-      final attr = decodeHeapAttr(body, offset);
-      if (attr == null) return;
-      final v = attr.value;
-      if (attr.rawTag == 0x115 && v is int) state[cur.$2] ??= v;
-      if (attr.rawTag == 0x1e7 && attr.width != HeapAttrWidth.container && v is int) {
-        hdrOf[cur.$2] ??= 'h${(v & 0xff).toRadixString(16)}';
+  final spans = HeapSpans.of(bodies[bdIndex]);
+  if (spans != null) {
+    final objects = spans.tables.object;
+    for (final span in spans.all) {
+      final row = span.objectRow;
+      if (row < 0 || objects.classCode[row] != BdObjectClass.signal.code) continue;
+      final oid = objects.oid[row];
+      if (span.kind == HeapSpanKind.objectOpen) heapOff[oid] = span.offset;
+      if (span.kind != HeapSpanKind.attribute) continue;
+      if (span.id == HeapAttribute.signalState.raw && (span.isScalar || span.width == HeapValueWidth.counted)) {
+        state[oid] ??= span.number;
       }
-    },
-  );
+      if (span.id == HeapAttribute.compressedWireTable.raw && span.isScalar) {
+        hdrOf[oid] ??= 'h${(span.number & 0xff).toRadixString(16)}';
+      }
+    }
+    spans.dispose();
+  }
 
   String? selectorLabel(int structOid) {
     for (final o in bd.objects) {

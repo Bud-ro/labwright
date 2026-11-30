@@ -484,6 +484,101 @@ pub fn formatEvidence(format: []const u8) t.TypeEvidence {
     return .{ .numeric = true };
 }
 
+pub fn printableInto(strings: *std.ArrayList(u8), gpa: Allocator, text: []const u8) Allocator.Error!Span {
+    const at = strings.items.len;
+    try strings.ensureUnusedCapacity(gpa, text.len);
+    for (text) |byte| {
+        if (bytes.isPrintable(byte)) strings.appendAssumeCapacity(byte);
+    }
+    return span(at, strings.items.len - at);
+}
+
+pub fn textInto(strings: *std.ArrayList(u8), gpa: Allocator, text: []const u8) Allocator.Error!?Span {
+    if (text.len == 0) return null;
+    var returns = false;
+    for (text) |byte| {
+        if (byte == '\r') {
+            returns = true;
+        } else if ((byte < bytes.printable_first and byte != '\t' and byte != '\n') or byte >= bytes.printable_end) {
+            return null;
+        }
+    }
+    const at = strings.items.len;
+    if (!returns) {
+        try strings.appendSlice(gpa, text);
+        return span(at, text.len);
+    }
+    try strings.ensureUnusedCapacity(gpa, text.len);
+    var i: usize = 0;
+    while (i < text.len) : (i += 1) {
+        if (text[i] == '\r' and i + 1 < text.len and text[i + 1] == '\n') i += 1;
+        strings.appendAssumeCapacity(if (text[i] == '\r') '\n' else text[i]);
+    }
+    return span(at, strings.items.len - at);
+}
+
+pub fn descriptionInto(strings: *std.ArrayList(u8), gpa: Allocator, payload: []const u8) Allocator.Error!?Span {
+    const at = strings.items.len;
+    if (payload.len != 0) {
+        var printable: usize = 0;
+        for (payload) |byte| printable += @intFromBool(isDescriptionByte(byte));
+        if (printable * 10 >= payload.len * 9) {
+            try strings.ensureUnusedCapacity(gpa, payload.len);
+            var leading = true;
+            for (payload) |byte| {
+                if (!isDescriptionByte(byte) or (leading and isTrimmed(byte))) continue;
+                leading = false;
+                strings.appendAssumeCapacity(byte);
+            }
+            while (strings.items.len > at and isTrimmed(strings.items[strings.items.len - 1])) strings.items.len -= 1;
+            return span(at, strings.items.len - at);
+        }
+    }
+    var runs: usize = 0;
+    var i: usize = 0;
+    while (i < payload.len) {
+        const len: usize = payload[i];
+        if (len >= description_run_min and i + 1 + len <= payload.len and allDescription(payload[i + 1 ..][0..len])) {
+            try strings.ensureUnusedCapacity(gpa, len + 1);
+            if (runs != 0) strings.appendAssumeCapacity('\n');
+            strings.appendSliceAssumeCapacity(payload[i + 1 ..][0..len]);
+            runs += 1;
+            i += 1 + len;
+        } else {
+            i += 1;
+        }
+    }
+    return if (runs == 0) null else span(at, strings.items.len - at);
+}
+
+fn allDescription(text: []const u8) bool {
+    for (text) |byte| {
+        if (!isDescriptionByte(byte)) return false;
+    }
+    return true;
+}
+
+pub fn pathInto(strings: *std.ArrayList(u8), gpa: Allocator, payload: []const u8) Allocator.Error!?Span {
+    if (payload.len < path_components_at or !std.mem.eql(u8, payload[0..path_magic.len], path_magic)) return null;
+    const at = strings.items.len;
+    const count = bytes.be16(payload, path_count_at);
+    var parts: usize = 0;
+    var i: usize = path_components_at;
+    var component: usize = 0;
+    while (component < count and i < payload.len) : (component += 1) {
+        const len: usize = payload[i];
+        if (i + 1 + len > payload.len) break;
+        const part = payload[i + 1 ..][0..len];
+        if (!bytes.allPrintable(part)) break;
+        try strings.ensureUnusedCapacity(gpa, len + 1);
+        if (parts != 0) strings.appendAssumeCapacity('/');
+        strings.appendSliceAssumeCapacity(part);
+        parts += 1;
+        i += 1 + len;
+    }
+    return if (parts == 0) null else span(at, strings.items.len - at);
+}
+
 pub const Walk = struct {
     b: *builder.Builder,
     scopes: std.ArrayList(Scope) = .empty,
@@ -505,103 +600,19 @@ pub const Walk = struct {
     }
 
     fn putPrintable(walk: *Walk, text: []const u8) Allocator.Error!Span {
-        const strings = &walk.b.strings;
-        const at = strings.items.len;
-        try strings.ensureUnusedCapacity(walk.b.gpa, text.len);
-        for (text) |byte| {
-            if (bytes.isPrintable(byte)) strings.appendAssumeCapacity(byte);
-        }
-        return span(at, strings.items.len - at);
+        return @call(.always_inline, printableInto, .{ &walk.b.strings, walk.b.gpa, text });
     }
 
     fn putText(walk: *Walk, text: []const u8) Allocator.Error!?Span {
-        if (text.len == 0) return null;
-        var returns = false;
-        for (text) |byte| {
-            if (byte == '\r') {
-                returns = true;
-            } else if ((byte < bytes.printable_first and byte != '\t' and byte != '\n') or byte >= bytes.printable_end) {
-                return null;
-            }
-        }
-        const strings = &walk.b.strings;
-        const at = strings.items.len;
-        if (!returns) {
-            try strings.appendSlice(walk.b.gpa, text);
-            return span(at, text.len);
-        }
-        try strings.ensureUnusedCapacity(walk.b.gpa, text.len);
-        var i: usize = 0;
-        while (i < text.len) : (i += 1) {
-            if (text[i] == '\r' and i + 1 < text.len and text[i + 1] == '\n') i += 1;
-            strings.appendAssumeCapacity(if (text[i] == '\r') '\n' else text[i]);
-        }
-        return span(at, strings.items.len - at);
+        return @call(.always_inline, textInto, .{ &walk.b.strings, walk.b.gpa, text });
     }
 
     fn putDescription(walk: *Walk, payload: []const u8) Allocator.Error!?Span {
-        const strings = &walk.b.strings;
-        const gpa = walk.b.gpa;
-        const at = strings.items.len;
-        if (payload.len != 0) {
-            var printable: usize = 0;
-            for (payload) |byte| printable += @intFromBool(isDescriptionByte(byte));
-            if (printable * 10 >= payload.len * 9) {
-                try strings.ensureUnusedCapacity(gpa, payload.len);
-                var leading = true;
-                for (payload) |byte| {
-                    if (!isDescriptionByte(byte) or (leading and isTrimmed(byte))) continue;
-                    leading = false;
-                    strings.appendAssumeCapacity(byte);
-                }
-                while (strings.items.len > at and isTrimmed(strings.items[strings.items.len - 1])) strings.items.len -= 1;
-                return span(at, strings.items.len - at);
-            }
-        }
-        var runs: usize = 0;
-        var i: usize = 0;
-        while (i < payload.len) {
-            const len: usize = payload[i];
-            if (len >= description_run_min and i + 1 + len <= payload.len and allDescription(payload[i + 1 ..][0..len])) {
-                try strings.ensureUnusedCapacity(gpa, len + 1);
-                if (runs != 0) strings.appendAssumeCapacity('\n');
-                strings.appendSliceAssumeCapacity(payload[i + 1 ..][0..len]);
-                runs += 1;
-                i += 1 + len;
-            } else {
-                i += 1;
-            }
-        }
-        return if (runs == 0) null else span(at, strings.items.len - at);
-    }
-
-    fn allDescription(text: []const u8) bool {
-        for (text) |byte| {
-            if (!isDescriptionByte(byte)) return false;
-        }
-        return true;
+        return @call(.always_inline, descriptionInto, .{ &walk.b.strings, walk.b.gpa, payload });
     }
 
     fn putPath(walk: *Walk, payload: []const u8) Allocator.Error!?Span {
-        if (payload.len < path_components_at or !std.mem.eql(u8, payload[0..path_magic.len], path_magic)) return null;
-        const strings = &walk.b.strings;
-        const at = strings.items.len;
-        const count = bytes.be16(payload, path_count_at);
-        var parts: usize = 0;
-        var i: usize = path_components_at;
-        var component: usize = 0;
-        while (component < count and i < payload.len) : (component += 1) {
-            const len: usize = payload[i];
-            if (i + 1 + len > payload.len) break;
-            const part = payload[i + 1 ..][0..len];
-            if (!bytes.allPrintable(part)) break;
-            try strings.ensureUnusedCapacity(walk.b.gpa, len + 1);
-            if (parts != 0) strings.appendAssumeCapacity('/');
-            strings.appendSliceAssumeCapacity(part);
-            parts += 1;
-            i += 1 + len;
-        }
-        return if (parts == 0) null else span(at, strings.items.len - at);
+        return @call(.always_inline, pathInto, .{ &walk.b.strings, walk.b.gpa, payload });
     }
 
     fn items(walk: *Walk, o: *const std.MultiArrayList(t.Object).Slice, cur: usize, table: []const u8) Allocator.Error!void {

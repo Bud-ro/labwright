@@ -664,6 +664,18 @@ test "every record family is sized and an unknown lead stops the walk" {
     try testing.expectEqual(null, heap.recordLen(&.{ 0x34, 0 }, 0));
     try testing.expectEqual(null, heap.recordLen(&.{0xc4}, 0));
     try testing.expectEqual(null, heap.recordLen(&.{}, 0));
+    try testing.expectEqual(9, heap.recordLen(&.{ 0x10, 0x18, 0x02, 0xfe, 0, 0, 0, 0, 0 }, 0));
+    try testing.expectEqual(10, heap.recordLen(&.{ 0x10, 0x19, 1, 0xfd, 0x80, 0, 0, 1, 0x36, 0xde }, 0));
+    try testing.expectEqual(4, heap.recordLen(&.{ 0x45, 0xe7, 2, 8 }, 0));
+    try testing.expectEqual(5, heap.recordLen(&.{ 0x64, 0xcb, 0x26, 0x84, 0x20 }, 0));
+    try testing.expectEqual(6, heap.recordLen(&.{ 0x86, 0x20, 0, 0, 0, 0 }, 0));
+    try testing.expectEqual(2, heap.recordLen(&.{ 0x04, 0x59 }, 0));
+    try testing.expectEqual(null, heap.recordLen(&.{ 0x99, 0, 0 }, 0));
+    try testing.expectEqual(3, heap.recordLen(&.{ 0x25, 0x2d, 3, 8, 0x19 }, 0));
+    try testing.expectEqual(9, heap.recordLen(&.{ 0xc6, 0x5a, 0xff, 0, 4, 1, 2, 3, 4 }, 0));
+    try testing.expectEqual(8, heap.recordLen(&.{ 0xc6, 0x31, 5, 'S', 'c', 'a', 'l', 'e' }, 0));
+    try testing.expectEqual(6, heap.recordLen(&.{ 0x05, 0x71, 1, 0xfd, 0, 7 }, 0));
+    try testing.expectEqual(2, heap.recordLen(&.{ 0x05, 0x71, 0x24, 0xdf }, 0));
 }
 
 test "spans frame every record, grade it under its enclosing class and stop at a record that overruns" {
@@ -709,6 +721,48 @@ test "spans frame every record, grade it under its enclosing class and stop at a
     try testing.expectEqualSlices(u32, &.{0}, plain.tables.heap.items(.framed_end));
     try testing.expectEqualSlices(t.ObjectId, doc.tables.ref.items(.owner), plain.tables.ref.items(.owner));
     try testing.expectEqualSlices(u32, doc.tables.object.items(.oid), plain.tables.object.items(.oid));
+}
+
+test "spans thread the innermost object through groups and carry what each record decodes to" {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.open(0x7e, 1);
+    try r.add(&.{ 0x10, 0x55, 0x01, 0xfb, 0x00, 0x02 });
+    try r.childRef(9);
+    try r.add(&.{ 0x10, 0x1a, 0x02, 0xfe, 0x00, 0x50, 0xfd, 0x00, 0x02 });
+    try r.attr8(heap.RawId.obj_flags.raw(), 1);
+    try r.add(&.{ heap.lead.close_first, 0x1a });
+    try r.add(&.{ heap.lead.close_first, 0x55 });
+    try r.close();
+    try r.record(.caption, "Knob");
+    try r.close();
+    try r.add(&.{0x99});
+    const body = try r.body();
+    defer gpa.free(body);
+
+    const doc = try parseHeapWith("BDHb", body, .{ .spans = true });
+    defer doc.deinit(gpa);
+    const spans = doc.tables.span;
+    const K = t.HeapSpanKind;
+    const W = t.HeapValueWidth;
+    try testing.expectEqualSlices(K, &.{ .object_open, .property, .reference, .object_open, .attribute, .group_close, .group_close, .group_close, .record, .group_close }, spans.items(.kind));
+    try testing.expectEqualSlices(W, &.{ .u16, .u16, .u16, .u16, .u8, .none, .none, .none, .text, .none }, spans.items(.width));
+    try testing.expectEqualSlices(u16, &.{ 0x7e, 0x1055, 0x019, 0x50, heap.RawId.obj_flags.raw(), 0x1a, 0x55, 0x19, @backingInt(heap.Opcode.caption), 0x19 }, spans.items(.id));
+    try testing.expectEqualSlices(u32, &.{ 1, 2, 9, 2, 1, 0, 0, 0, 0, 0 }, spans.items(.value));
+    try testing.expectEqualSlices(u8, &.{ 9, 3, 6, 9, 2, 2, 2, 2, 3, 2 }, spans.items(.header_len));
+    const objects: []const i32 = @ptrCast(spans.items(.object));
+    try testing.expectEqualSlices(i32, &.{ 0, 0, 0, 1, 1, 1, 0, 0, -1, -1 }, objects);
+    try testing.expectEqualSlices(u32, &.{@intCast(body.len - 1)}, doc.tables.heap.items(.framed_end));
+    const texts = doc.tables.span_text;
+    try testing.expectEqualSlices(u32, &.{8}, @as([]const u32, @ptrCast(texts.items(.span))));
+    try testing.expectEqualStrings("Knob", doc.tables.span_strings[texts.items(.text_at)[0]..][0..texts.items(.text_len)[0]]);
+    try testing.expectEqual(4, doc.tables.span_strings.len);
+
+    const plain = try parseHeap("BDHb", body);
+    defer plain.deinit(gpa);
+    try testing.expectEqual(0, plain.tables.span_text.len);
+    try testing.expectEqual(0, plain.tables.span_strings.len);
+    try testing.expectEqualStrings(doc.tables.strings, plain.tables.strings);
 }
 
 fn checkedParse(file: []const u8) !void {

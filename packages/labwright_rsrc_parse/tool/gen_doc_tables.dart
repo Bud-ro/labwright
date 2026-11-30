@@ -193,7 +193,7 @@ String _dart() {
     }
   }
   for (final arena in arenas) {
-    out.writeln("  visit('${arena.name}', tables.${arena.name});");
+    out.writeln("  visit('${_snake(arena.name)}', tables.${arena.name});");
   }
   out.writeln('}');
   return out.toString();
@@ -295,7 +295,8 @@ String _header() {
     ..writeln('   `file` is the bytes given and `inflated` what lw_parse inflates, at most LW_MAX_INFLATED_BYTES,')
     ..writeln('   or the bytes given to lw_parse_sections; the heap bodies walked sum to at most the two')
     ..writeln('   together, and n bytes of them give at most n / LW_MIN_OBJECT_BYTES rows of `object`,')
-    ..writeln('   n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, and n bytes of `strings`. */')
+    ..writeln('   n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, n bytes of `strings` and n')
+    ..writeln('   bytes of `span_strings`. */')
     ..writeln('typedef struct lw_doc {')
     ..writeln('  uint64_t size;')
     ..writeln('  uint64_t column_offset[LW_COLUMN_COUNT];')
@@ -497,14 +498,14 @@ String _zig() {
     out.writeln('    ${table.name}: std.MultiArrayList(${_pascal(table.name)}).Slice = .empty,');
   }
   for (final arena in arenas) {
-    out.writeln('    ${arena.name}: []const u8 = &.{},');
+    out.writeln('    ${_snake(arena.name)}: []const u8 = &.{},');
   }
   out
     ..writeln('};')
     ..writeln()
     ..writeln('pub const arena_names = .{');
   for (final arena in arenas) {
-    out.writeln('    "${arena.name}",');
+    out.writeln('    "${_snake(arena.name)}",');
   }
   out
     ..writeln('};')

@@ -25,7 +25,8 @@ class _BlockHexViewState extends State<BlockHexView> {
   late final List<SpanInfo> _records;
   late final List<int> _byteToRecord;
   Widget? _preview;
-  HeapWalk? _walk;
+  bool _isHeap = false;
+  int _framedEnd = 0;
   int _selected = -1;
 
   @override
@@ -46,15 +47,20 @@ class _BlockHexViewState extends State<BlockHexView> {
   void _buildModel() {
     final bytes = widget.section.bytes;
     _preview = iconPreview(widget.section.tag, bytes);
-    final isHeap = BlockTag.of(widget.section.tag)?.isRecordHeap ?? false;
-    if (isHeap) {
+    _isHeap = BlockTag.of(widget.section.tag)?.isRecordHeap ?? false;
+    if (_isHeap) {
       try {
-        _walk = walkHeapBody(bytes);
+        final spans = HeapSpans.of(widget.section);
+        _framedEnd =
+            spans?.framedEnd ?? bytes.length.clamp(0, kHeapLengthWordBytes);
         _records = [
-          for (final info in describeHeapBody(bytes, widget.section.tag))
-            spanInfoOf(info),
+          if (bytes.length >= kHeapLengthWordBytes) heapLengthSpanInfo(bytes),
+          if (spans != null)
+            for (final info in spans.all) spanInfoOf(info),
+          if (_framedEnd < bytes.length) unframedSpanInfo(bytes, _framedEnd),
         ];
       } catch (_) {
+        _framedEnd = bytes.length;
         _records = const [];
       }
     } else {
@@ -76,6 +82,13 @@ class _BlockHexViewState extends State<BlockHexView> {
       }
     }
   }
+
+  bool _walkStopped(Uint8List bytes) => _isHeap && _framedEnd < bytes.length;
+
+  double _heapCoverage(Uint8List bytes) => bytes.length <= kHeapLengthWordBytes
+      ? 1.0
+      : (_framedEnd - kHeapLengthWordBytes) /
+            (bytes.length - kHeapLengthWordBytes);
 
   @override
   void dispose() {
@@ -131,13 +144,13 @@ class _BlockHexViewState extends State<BlockHexView> {
                 child: Text(
                   '${_fmt(bytes.length)} ${widget.section.compressed ? '(inflated)' : ''} · '
                   '${_records.isEmpty ? 'raw bytes (no record framing)' : '${_records.length} records'}'
-                  '${_walk != null && !_walk!.complete ? ' · walk stopped at 0x${_walk!.stoppedAtOffset!.toRadixString(16)} (lead 0x${_walk!.stoppedLead!.toRadixString(16)}), ${(_walk!.coverage * 100).toStringAsFixed(0)}% framed' : ''}'
+                  '${_walkStopped(bytes) ? ' · walk stopped at 0x${_framedEnd.toRadixString(16)} (lead 0x${bytes[_framedEnd].toRadixString(16)}), ${(_heapCoverage(bytes) * 100).toStringAsFixed(0)}% framed' : ''}'
                   '${fieldCov != null ? ' · ${(fieldCov * 100).toStringAsFixed(0)}% framed' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color:
-                        (_walk != null && !_walk!.complete) ||
+                        _walkStopped(bytes) ||
                             (fieldCov != null && fieldCov < 1.0)
                         ? Colors.orange
                         : Colors.grey,
@@ -384,7 +397,7 @@ class _BlockHexViewState extends State<BlockHexView> {
   }
 
   double? _fieldCoverage() {
-    if (_walk != null || _records.isEmpty) return null;
+    if (_isHeap || _records.isEmpty) return null;
     final total = widget.section.bytes.length;
     if (total == 0) return null;
     var framed = 0;
@@ -501,7 +514,7 @@ class _BlockHexViewState extends State<BlockHexView> {
   ];
 
   bool get _showSummary =>
-      _walk == null &&
+      !_isHeap &&
       (_preview != null ||
           widget.section.tag == 'VCTP' ||
           LegacyIconDepth.forTag(widget.section.tag) != null ||

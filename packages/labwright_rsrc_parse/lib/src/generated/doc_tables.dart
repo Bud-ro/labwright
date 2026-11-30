@@ -60,6 +60,70 @@ enum HeapDecodeTier {
   static HeapDecodeTier of(int value) => values[value];
 }
 
+/// The record family a framed record of a heap belongs to.
+enum HeapSpanKind {
+  /// An object header: `id` is the class code, `value` the object id.
+  objectOpen,
+
+  /// A reference to another object: `id` is the reference id, `value` the object id it names.
+  reference,
+
+  /// A property token: `id` is `op << 8 | subop`, `value` the first item of its typed list when `width` is not `none`.
+  property,
+
+  /// A group open, a lead of `10`–`13` with a type tag at byte 3: `id` is the group tag.
+  groupOpen,
+
+  /// A group close, a lead of `08`–`0b`: `id` is the group tag.
+  groupClose,
+
+  /// A `c4` record: `id` is the opcode.
+  record,
+
+  /// An attribute: `id` is the attribute id, `(lead & 3) << 8 | id`.
+  attribute,
+
+  /// A framed record of no decoded family.
+  other;
+
+  static HeapSpanKind of(int value) => values[value];
+}
+
+/// How the value of a framed record is stored.
+enum HeapValueWidth {
+  /// No value is decoded.
+  none,
+
+  /// One byte, in `value`.
+  u8,
+
+  /// Two bytes, in `value`.
+  u16,
+
+  /// Three bytes, in `value`.
+  u24,
+
+  /// Four bytes, in `value`.
+  u32,
+
+  /// No bytes: `value` is 1 or 0 by the lead of the attribute.
+  flag,
+
+  /// An eight-byte float, the payload.
+  f64,
+
+  /// Text, the record's row of `span_text`.
+  text,
+
+  /// Four signed 16-bit edges, the payload.
+  rect,
+
+  /// A counted payload that is not decoded further; `value` is its first byte, 0 when it is empty.
+  counted;
+
+  static HeapValueWidth of(int value) => values[value];
+}
+
 /// The optional fields of a `object` row, one bit each of its `present` column.
 enum ObjectField {
   /// `objFlags`.
@@ -521,10 +585,27 @@ final class SpanTable {
     : detached = true,
       bytesAt = Uint32List(length),
       bytesLen = Uint32List(length),
-      tier = Uint8List(length);
+      tier = Uint8List(length),
+      kind = Uint8List(length),
+      width = Uint8List(length),
+      headerLen = Uint8List(length),
+      id = Uint16List(length),
+      object = Int32List(length),
+      value = Uint32List(length);
 
   /// A table of [length] rows over the given columns, which are not written until [detach].
-  SpanTable.of(this.length, this.bytesAt, this.bytesLen, this.tier) : detached = false;
+  SpanTable.of(
+    this.length,
+    this.bytesAt,
+    this.bytesLen,
+    this.tier,
+    this.kind,
+    this.width,
+    this.headerLen,
+    this.id,
+    this.object,
+    this.value,
+  ) : detached = false;
 
   /// The number of rows.
   final int length;
@@ -541,6 +622,24 @@ final class SpanTable {
   /// A `HeapDecodeTier`.
   Uint8List tier;
 
+  /// A `HeapSpanKind`.
+  Uint8List kind;
+
+  /// A `HeapValueWidth`.
+  Uint8List width;
+
+  /// The bytes of the record ahead of its payload.
+  Uint8List headerLen;
+
+  /// What the record is among its kind, see `HeapSpanKind`.
+  Uint16List id;
+
+  /// The row of the object a header opens, else of the innermost object open at the record; -1 outside every object.
+  Int32List object;
+
+  /// The value, where `width` stores it here.
+  Uint32List value;
+
   /// Copies the columns into Dart memory of their own, once.
   void detach() {
     if (detached) return;
@@ -548,10 +647,56 @@ final class SpanTable {
     bytesAt = Uint32List.fromList(bytesAt);
     bytesLen = Uint32List.fromList(bytesLen);
     tier = Uint8List.fromList(tier);
+    kind = Uint8List.fromList(kind);
+    width = Uint8List.fromList(width);
+    headerLen = Uint8List.fromList(headerLen);
+    id = Uint16List.fromList(id);
+    object = Int32List.fromList(object);
+    value = Uint32List.fromList(value);
   }
 
   /// The same rows as a table of its own, whose [detach] leaves this one as it is.
-  SpanTable fork() => SpanTable.of(length, bytesAt, bytesLen, tier);
+  SpanTable fork() => SpanTable.of(length, bytesAt, bytesLen, tier, kind, width, headerLen, id, object, value);
+}
+
+/// The text of the framed records that carry one, in `span` order.
+final class SpanTextTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  SpanTextTable(this.length)
+    : detached = true,
+      span = Uint32List(length),
+      textAt = Uint32List(length),
+      textLen = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  SpanTextTable.of(this.length, this.span, this.textAt, this.textLen) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `span`.
+  Uint32List span;
+
+  /// The text of a `c4` record or a string attribute, or the bytes of an integer attribute read as characters, within `spanStrings`: the offset of the first byte
+  Uint32List textAt;
+
+  /// The text of a `c4` record or a string attribute, or the bytes of an integer attribute read as characters, within `spanStrings`: the number of bytes
+  Uint32List textLen;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    span = Uint32List.fromList(span);
+    textAt = Uint32List.fromList(textAt);
+    textLen = Uint32List.fromList(textLen);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  SpanTextTable fork() => SpanTextTable.of(length, span, textAt, textLen);
 }
 
 /// One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body.
@@ -1627,11 +1772,13 @@ final class DocTables {
     Uint8List? file,
     Uint8List? inflated,
     Uint8List? strings,
+    Uint8List? spanStrings,
     ContainerTable? container,
     BlockTable? block,
     SectionTable? section,
     HeapTable? heap,
     SpanTable? span,
+    SpanTextTable? spanText,
     ObjectTable? object,
     ObjectBoundsTable? objectBounds,
     ObjectColorTable? objectColor,
@@ -1653,11 +1800,13 @@ final class DocTables {
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
+       spanStrings = spanStrings ?? Uint8List(0),
        container = container ?? ContainerTable(0),
        block = block ?? BlockTable(0),
        section = section ?? SectionTable(0),
        heap = heap ?? HeapTable(0),
        span = span ?? SpanTable(0),
+       spanText = spanText ?? SpanTextTable(0),
        object = object ?? ObjectTable(0),
        objectBounds = objectBounds ?? ObjectBoundsTable(0),
        objectColor = objectColor ?? ObjectColorTable(0),
@@ -1686,6 +1835,9 @@ final class DocTables {
   /// The text the parser derives from records, one byte per character.
   final Uint8List strings;
 
+  /// The text of the rows of `span_text`, one byte per character.
+  final Uint8List spanStrings;
+
   /// The file header and VI name; one row, none for a document built from loose sections.
   final ContainerTable container;
 
@@ -1700,6 +1852,9 @@ final class DocTables {
 
   /// One row per framed record of each heap whose spans the parse framed, in body order.
   final SpanTable span;
+
+  /// The text of the framed records that carry one, in `span` order.
+  final SpanTextTable spanText;
 
   /// One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body.
   final ObjectTable object;
@@ -1763,11 +1918,13 @@ final class DocTables {
     file: file,
     inflated: inflated,
     strings: strings,
+    spanStrings: spanStrings,
     container: container.fork(),
     block: block.fork(),
     section: section.fork(),
     heap: heap.fork(),
     span: span.fork(),
+    spanText: spanText.fork(),
     object: object.fork(),
     objectBounds: objectBounds.fork(),
     objectColor: objectColor.fork(),
@@ -1824,6 +1981,15 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('span.bytes_at', tables.span.bytesAt);
   visit('span.bytes_len', tables.span.bytesLen);
   visit('span.tier', tables.span.tier);
+  visit('span.kind', tables.span.kind);
+  visit('span.width', tables.span.width);
+  visit('span.header_len', tables.span.headerLen);
+  visit('span.id', tables.span.id);
+  visit('span.object', tables.span.object);
+  visit('span.value', tables.span.value);
+  visit('span_text.span', tables.spanText.span);
+  visit('span_text.text_at', tables.spanText.textAt);
+  visit('span_text.text_len', tables.spanText.textLen);
   visit('object.present', tables.object.present);
   visit('object.oid', tables.object.oid);
   visit('object.class_code', tables.object.classCode);
@@ -1927,4 +2093,5 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);
+  visit('span_strings', tables.spanStrings);
 }

@@ -31,23 +31,6 @@ class HeapWriteResult {
   int get bodyBytes => modelBytes + copiedBytes;
 }
 
-void _putU16(Uint8List b, int at, int v) {
-  b[at] = (v >> 8) & 0xff;
-  b[at + 1] = v & 0xff;
-}
-
-void _putS16(Uint8List b, int at, int v) {
-  b[at] = (v >> 8) & 0xff;
-  b[at + 1] = v & 0xff;
-}
-
-void _putU32(Uint8List b, int at, int v) {
-  b[at] = (v >> 24) & 0xff;
-  b[at + 1] = (v >> 16) & 0xff;
-  b[at + 2] = (v >> 8) & 0xff;
-  b[at + 3] = v & 0xff;
-}
-
 class _Modeled {
   const _Modeled(this.prefix, this.length, {this.expected = false, this.retained = 0});
 
@@ -67,161 +50,222 @@ bool _c4RetainsInterior(HeapShape shape) => switch (shape) {
   HeapShape.rectangle || HeapShape.none => false,
 };
 
-_Modeled _modelRecord(Uint8List body, int offset, int lead, int spanLength) {
-  final header = heapObjectHeaderAt(body, offset);
-  if (header != null) {
-    if (header.length == 13) {
-      final out = Uint8List(13);
-      out[0] = body[offset];
-      out[1] = body[offset + 1];
-      out[2] = 0x02;
-      out[3] = 0xfe;
-      _putU16(out, 4, header.kind);
-      out[6] = 0xfd;
-      out[7] = 0x80;
-      out[8] = 0x00;
-      _putU32(out, 9, header.oid);
-      return _Modeled(out, 13, expected: true);
+bool _isObjectHeaderLead(int lead) => lead >= 0x10 && lead <= 0x12;
+
+bool _isGroupOpenLead(int lead) => lead >= 0x10 && lead <= 0x13;
+
+bool _isGroupCloseLead(int lead) => lead >= 0x08 && lead <= 0x0b;
+
+bool _isTypeTag(int tagByte) => tagByte == 0xfb || tagByte == 0xfe || tagByte == 0xfd;
+
+int _objectHeaderLength(Uint8List body, int offset) {
+  if (offset + 9 > body.length ||
+      !_isObjectHeaderLead(body[offset]) ||
+      body[offset + 2] != 0x02 ||
+      body[offset + 3] != 0xfe ||
+      body[offset + 6] != 0xfd) {
+    return 0;
+  }
+  return (body[offset + 7] & 0x80) != 0 && offset + 13 <= body.length ? 13 : 9;
+}
+
+int _referenceLength(Uint8List body, int offset) {
+  if (offset + 6 > body.length) return 0;
+  final lead = body[offset];
+  if (lead < 0x14 || lead > 0x17 || body[offset + 2] != 0x01 || body[offset + 3] != 0xfd) return 0;
+  if ((body[offset + 4] & 0x80) == 0) return 6;
+  return offset + 10 > body.length ? 0 : 10;
+}
+
+int _c4HeaderLength(Uint8List body, int offset) {
+  final length = body.length;
+  if (offset + 3 > length) return 0;
+  if (body[offset + 2] != 0xff) return offset + 3 + body[offset + 2] > length ? 0 : 3;
+  if (offset + 5 > length) return 0;
+  return offset + 5 + (body[offset + 3] << 8 | body[offset + 4]) > length ? 0 : 5;
+}
+
+int? _attrNibbleValueBytes(int nibble) => switch (nibble) {
+  0x0 || 0xe => 0,
+  0x2 => 1,
+  0x4 => 2,
+  0x6 => 3,
+  0x8 => 4,
+  _ => null,
+};
+
+int _attributeLength(Uint8List body, int offset) {
+  final length = body.length;
+  if (offset + 2 > length) return 0;
+  final op = body[offset];
+  if (op == 0xc5 || op == 0xc6) {
+    if (offset + 3 > length) return 0;
+    var headerLen = 3;
+    var len = body[offset + 2];
+    if (op == 0xc6 && len == 0xff) {
+      if (offset + 5 > length) return 0;
+      headerLen = 5;
+      len = body[offset + 3] << 8 | body[offset + 4];
     }
-    final out = Uint8List(9);
+    return offset + headerLen + len > length ? 0 : headerLen + len;
+  }
+  final lo = op & 0xf, hi = op >> 4;
+  if (lo != 4 && lo != 5 && lo != 6) return 0;
+  final valueBytes = _attrNibbleValueBytes(hi);
+  if (valueBytes == null) return 0;
+  if (hi == 0x0 && op != 0x04 && offset + 4 <= length && _isTypeTag(body[offset + 3])) return 0;
+  return offset + 2 + valueBytes > length ? 0 : 2 + valueBytes;
+}
+
+int? _typedList(Uint8List body, int offset) {
+  final length = body.length;
+  if (offset + 4 > length) return null;
+  final count = body[offset + 2];
+  final tag = body[offset + 3];
+  if (tag == 0xfb) {
+    final end = offset + 4 + 2 * count;
+    return end <= length ? end - offset : null;
+  }
+  if (tag == 0xfe || tag == 0xfd) {
+    var pos = offset + 3;
+    for (var itemIndex = 0; itemIndex < count; itemIndex++) {
+      final isEscape = pos + 1 < length && body[pos] == 0xfd && (body[pos + 1] & 0x80) != 0;
+      final step = isEscape ? 7 : 3;
+      if (pos + step > length) return null;
+      pos += step;
+    }
+    return pos - offset;
+  }
+  return null;
+}
+
+int? _recordSkip(Uint8List body, int offset) {
+  final length = body.length;
+  if (offset >= length) return null;
+  final op = body[offset];
+  final lo = op & 0x0f, hi = op >> 4;
+  switch (op) {
+    case 0xc4:
+      if (offset + 3 > length) return null;
+      final lenByte = body[offset + 2];
+      if (lenByte == 0xff) {
+        if (offset + 5 > length) return null;
+        return 5 + (body[offset + 3] << 8 | body[offset + 4]);
+      }
+      return 3 + lenByte;
+    case 0x14:
+      return (offset + 4 <= length && body[offset + 2] == 1 && (body[offset + 3] == 0xfd || body[offset + 3] == 0xfe))
+          ? _typedList(body, offset)
+          : null;
+    case 0x08:
+    case 0x09:
+    case 0x04:
+      return 2;
+    case 0x02:
+      return (offset + 2 <= length && body[offset + 1] == 0xfe) ? 7 : null;
+    case 0xc6:
+      if (offset + 3 <= length && body[offset + 2] == 0xff) {
+        return (offset + 5 <= length) ? 5 + (body[offset + 3] << 8 | body[offset + 4]) : null;
+      }
+  }
+  if ((lo == 4 || lo == 5 || lo == 6) && hi != 0) {
+    if (hi == 0xc) return (offset + 3 <= length) ? 3 + body[offset + 2] : null;
+    final valueBytes = _attrNibbleValueBytes(hi);
+    if (valueBytes != null) return 2 + valueBytes;
+  }
+  if (hi == 0 || hi == 1) {
+    return (offset + 4 <= length && _isTypeTag(body[offset + 3])) ? _typedList(body, offset) : 2;
+  }
+  return null;
+}
+
+typedef _Span = ({int offset, int length});
+
+({List<_Span> spans, int end}) _frame(Uint8List body) {
+  final spans = <_Span>[];
+  var offset = 4;
+  while (offset < body.length) {
+    final step = _recordSkip(body, offset);
+    if (step == null || offset + step > body.length) break;
+    spans.add((offset: offset, length: step));
+    offset += step;
+  }
+  return (spans: spans, end: offset);
+}
+
+_Modeled _modelRecord(Uint8List body, int offset, int spanLength) {
+  final lead = body[offset];
+  final headerLength = _objectHeaderLength(body, offset);
+  if (headerLength != 0) {
+    final out = Uint8List(headerLength);
     out[0] = body[offset];
     out[1] = body[offset + 1];
     out[2] = 0x02;
     out[3] = 0xfe;
-    _putU16(out, 4, header.kind);
+    out[4] = body[offset + 4];
+    out[5] = body[offset + 5];
     out[6] = 0xfd;
-    _putU16(out, 7, header.oid);
-    return _Modeled(out, 9, expected: true);
+    if (headerLength == 13) {
+      out[7] = 0x80;
+      out.setRange(9, 13, body, offset + 9);
+    } else {
+      out.setRange(7, 9, body, offset + 7);
+    }
+    return _Modeled(out, headerLength, expected: true);
   }
 
-  final ref = decodeHeapRef(body, offset);
-  if (ref != null) {
-    if (ref.length == 10) {
-      final out = Uint8List(10);
-      out[0] = body[offset];
-      out[1] = body[offset + 1];
-      out[2] = 0x01;
-      out[3] = 0xfd;
-      out[4] = 0x80;
-      out[5] = 0x00;
-      _putU32(out, 6, ref.targetOid);
-      return _Modeled(out, 10, expected: true);
-    }
-    final out = Uint8List(6);
+  final referenceLength = _referenceLength(body, offset);
+  if (referenceLength != 0) {
+    final out = Uint8List(referenceLength);
     out[0] = body[offset];
     out[1] = body[offset + 1];
     out[2] = 0x01;
     out[3] = 0xfd;
-    _putU16(out, 4, ref.targetOid);
-    return _Modeled(out, 6, expected: true);
+    if (referenceLength == 10) {
+      out[4] = 0x80;
+      out.setRange(6, 10, body, offset + 6);
+    } else {
+      out.setRange(4, 6, body, offset + 4);
+    }
+    return _Modeled(out, referenceLength, expected: true);
   }
 
-  if (isHeapGroupCloseLead(lead) && spanLength == 2) {
-    return _Modeled(Uint8List.fromList([body[offset], body[offset + 1]]), 2, expected: true);
+  if (_isGroupCloseLead(lead) && spanLength == 2) {
+    return _Modeled(Uint8List.sublistView(body, offset, offset + 2), 2, expected: true);
   }
 
   if (lead == kHeapRecordPrefix) {
-    final rec = c4FrameAt(body, offset, '');
-    if (rec != null) {
-      final headerLen = rec.headerLength;
-      if (rec.kind.shape == HeapShape.rectangle && rec.payload.length == 8) {
-        final rect = HeapRect.fromPayload(rec.payload);
-        if (rect != null) {
-          final out = Uint8List(11);
-          out[0] = kHeapRecordPrefix;
-          out[1] = rec.opcode;
-          out[2] = 0x08;
-          _putS16(out, 3, rect.top);
-          _putS16(out, 5, rect.left);
-          _putS16(out, 7, rect.bottom);
-          _putS16(out, 9, rect.right);
-          return _Modeled(out, 11, expected: true);
-        }
-      }
-      final out = Uint8List(headerLen);
+    final headerLen = _c4HeaderLength(body, offset);
+    if (headerLen == 0) return _nothing;
+    final shape = HeapOpcode.fromByte(body[offset + 1]).shape;
+    final payloadLength = spanLength - headerLen;
+    if (shape == HeapShape.rectangle && payloadLength == 8) {
+      final out = Uint8List(11);
       out[0] = kHeapRecordPrefix;
-      out[1] = rec.opcode;
-      if (headerLen == 5) {
-        out[2] = 0xff;
-        _putU16(out, 3, rec.payload.length);
-      } else {
-        out[2] = rec.payload.length;
-      }
-      final retained = _c4RetainsInterior(rec.kind.shape) ? rec.payload.length : 0;
-      return _Modeled(out, headerLen, expected: true, retained: retained);
+      out[1] = body[offset + 1];
+      out[2] = 0x08;
+      out.setRange(3, 11, body, offset + headerLen);
+      return _Modeled(out, 11, expected: true);
     }
-    return _nothing;
+    return _Modeled(
+      Uint8List.sublistView(body, offset, offset + headerLen),
+      headerLen,
+      expected: true,
+      retained: _c4RetainsInterior(shape) ? payloadLength : 0,
+    );
   }
 
-  final attr = decodeHeapAttr(body, offset);
-  if (attr != null) {
-    switch (attr.width) {
-      case HeapAttrWidth.flag:
-        return _Modeled(Uint8List.fromList([body[offset], body[offset + 1]]), 2, expected: true);
-      case HeapAttrWidth.u8:
-      case HeapAttrWidth.u16:
-      case HeapAttrWidth.u24:
-      case HeapAttrWidth.rgb:
-        final value = attr.value;
-        if (value is! int) return _nothing;
-        final valueBytes = attr.length - 2;
-        final out = Uint8List(attr.length);
-        out[0] = body[offset];
-        out[1] = body[offset + 1];
-        for (var i = 0; i < valueBytes; i++) {
-          out[2 + i] = (value >> (8 * (valueBytes - 1 - i))) & 0xff;
-        }
-        return _Modeled(out, attr.length, expected: true);
-      case HeapAttrWidth.rect:
-        final rect = attr.value;
-        if (rect is! HeapRect) return _nothing;
-        final out = Uint8List(11);
-        out[0] = body[offset];
-        out[1] = body[offset + 1];
-        out[2] = 0x08;
-        _putS16(out, 3, rect.top);
-        _putS16(out, 5, rect.left);
-        _putS16(out, 7, rect.bottom);
-        _putS16(out, 9, rect.right);
-        return _Modeled(out, 11, expected: true);
-      case HeapAttrWidth.f64:
-        return _Modeled(
-          Uint8List.fromList([body[offset], body[offset + 1], 0x08]),
-          3,
-          expected: true,
-          retained: 8,
-        );
-      case HeapAttrWidth.blob:
-      case HeapAttrWidth.container:
-        if (body[offset] == 0xc6 && offset + 2 < body.length && body[offset + 2] == 0xff) {
-          final len = attr.length - 5;
-          final out = Uint8List(5);
-          out[0] = body[offset];
-          out[1] = body[offset + 1];
-          out[2] = 0xff;
-          _putU16(out, 3, len);
-          return _Modeled(out, 5, expected: true, retained: len);
-        }
-        return _Modeled(
-          Uint8List.fromList([body[offset], body[offset + 1], attr.length - 3]),
-          3,
-          expected: true,
-          retained: attr.length - 3,
-        );
-    }
+  final attributeLength = _attributeLength(body, offset);
+  if (attributeLength != 0) {
+    return _Modeled(Uint8List.sublistView(body, offset, offset + attributeLength), attributeLength, expected: true);
   }
 
-  if (isHeapGroupOpenLead(lead)) {
-    if (spanLength >= 4 && isHeapTypeTag(body[offset + 3])) {
-      return _Modeled(
-        Uint8List.fromList([body[offset], body[offset + 1], body[offset + 2]]),
-        3,
-        expected: true,
-        retained: spanLength - 3,
-      );
+  if (_isGroupOpenLead(lead)) {
+    if (spanLength >= 4 && _isTypeTag(body[offset + 3])) {
+      return _Modeled(Uint8List.sublistView(body, offset, offset + 3), 3, expected: true, retained: spanLength - 3);
     }
     if (spanLength == 2) {
-      return _Modeled(Uint8List.fromList([body[offset], body[offset + 1]]), 2, expected: true);
+      return _Modeled(Uint8List.sublistView(body, offset, offset + 2), 2, expected: true);
     }
   }
 
@@ -252,16 +296,15 @@ HeapContentSplit attributeHeapBody(Uint8List body, [String? sectionTag, DfdsCont
   var model = 0;
   var copied = 4;
   var bugs = 0;
-  final walk = walkHeapBody(body);
-  for (final span in walk.spans) {
-    final m = _modelRecord(body, span.offset, span.lead, span.length);
+  final framed = _frame(body);
+  for (final span in framed.spans) {
+    final m = _modelRecord(body, span.offset, span.length);
     final modelLen = _verifiedModelLength(body, span.offset, m);
     if (m.length > 0 && modelLen == 0 && m.expected) bugs++;
     model += modelLen;
     copied += span.length - modelLen;
   }
-  final coveredEnd = 4 + walk.coveredBytes;
-  if (coveredEnd < body.length) copied += body.length - coveredEnd;
+  copied += body.length - framed.end;
   return HeapContentSplit(modelBytes: model, copiedBytes: copied, modelBugs: bugs);
 }
 
@@ -297,10 +340,10 @@ HeapWriteResult serializeHeapBody(Uint8List body, [String? sectionTag, DfdsConte
   out.add(Uint8List.sublistView(body, 0, 4));
   copied += 4;
 
-  final walk = walkHeapBody(body);
-  for (final span in walk.spans) {
+  final framed = _frame(body);
+  for (final span in framed.spans) {
     final offset = span.offset;
-    final m = _modelRecord(body, offset, span.lead, span.length);
+    final m = _modelRecord(body, offset, span.length);
     final modelLen = _verifiedModelLength(body, offset, m);
     if (m.length > 0 && modelLen == 0 && m.expected) bugs++;
 
@@ -318,10 +361,9 @@ HeapWriteResult serializeHeapBody(Uint8List body, [String? sectionTag, DfdsConte
     }
   }
 
-  final coveredEnd = 4 + walk.coveredBytes;
-  if (coveredEnd < body.length) {
-    out.add(Uint8List.sublistView(body, coveredEnd));
-    copied += body.length - coveredEnd;
+  if (framed.end < body.length) {
+    out.add(Uint8List.sublistView(body, framed.end));
+    copied += body.length - framed.end;
   }
 
   return HeapWriteResult(bytes: out.toBytes(), modelBytes: model, copiedBytes: copied, modelBugs: bugs);

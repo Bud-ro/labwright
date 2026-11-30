@@ -47,81 +47,96 @@ const spanColorAttr = Color(0xFFE8A33A);
 const spanColorRef = Color(0xFF49C4D8);
 const spanColorOther = Color(0xFFB0B0B0);
 
-Color spanColorFor(HeapSpanKind kind) => switch (kind) {
-  HeapSpanKind.header => spanColorHeader,
-  HeapSpanKind.unframed => spanColorUnframed,
+const int kHeapLengthWordBytes = 4;
+
+Color spanColorOf(HeapSpanInfo info) => switch (info.kind) {
   HeapSpanKind.objectOpen => spanColorObject,
   HeapSpanKind.groupOpen || HeapSpanKind.groupClose => spanColorGroup,
-  HeapSpanKind.rectangle => spanColorRect,
-  HeapSpanKind.text => spanColorString,
-  HeapSpanKind.container => spanColorContainer,
-  HeapSpanKind.property ||
-  HeapSpanKind.color ||
-  HeapSpanKind.attribute => spanColorAttr,
   HeapSpanKind.reference => spanColorRef,
-  HeapSpanKind.record ||
-  HeapSpanKind.typeToken ||
+  HeapSpanKind.property => spanColorAttr,
   HeapSpanKind.other => spanColorOther,
+  HeapSpanKind.record => switch (info.width) {
+    HeapValueWidth.rect => spanColorRect,
+    HeapValueWidth.text => spanColorString,
+    _ =>
+      info.opcode.shape == HeapShape.container
+          ? spanColorContainer
+          : spanColorOther,
+  },
+  HeapSpanKind.attribute => switch (info.attrKind) {
+    HeapAttrKind.rectangle => spanColorRect,
+    HeapAttrKind.stringBlob => spanColorString,
+    HeapAttrKind.container => spanColorContainer,
+    _ => spanColorAttr,
+  },
 };
+
+SpanInfo heapLengthSpanInfo(Uint8List body) {
+  final length = readU32be(body, 0);
+  return SpanInfo(
+    offset: 0,
+    length: kHeapLengthWordBytes,
+    lead: body[0],
+    color: spanColorHeader,
+    title: 'Heap content length (u32)',
+    detail:
+        'Size of the record stream that follows, whose walk begins at offset 4: = $length bytes.',
+    inlinePreview: '$length B',
+  );
+}
+
+SpanInfo unframedSpanInfo(Uint8List body, int stopped) {
+  final length = body.length - stopped;
+  return SpanInfo(
+    offset: stopped,
+    length: length,
+    lead: body[stopped],
+    color: spanColorUnframed,
+    title: 'Unframed tail (lead 0x${body[stopped].toRadixString(16)})',
+    detail:
+        'The record walk stopped here: this lead byte\'s record family is not yet decoded. = $length bytes.',
+    inlinePreview: '$length B',
+  );
+}
 
 SpanInfo spanInfoOf(HeapSpanInfo info) {
   final confidence = info.confidence == null ? '' : ' (${info.confidence})';
-  final (detail, swatch, display, inlinePreview) = switch (info.value) {
+  final (detail, swatch, display) = switch (info.value) {
     HeapRectValue(:final rect) => (
       '${info.detail} top ${rect.top}, left ${rect.left}, bottom ${rect.bottom}, right ${rect.right}  '
           '(${rect.width}×${rect.height}).',
       null,
       RectPreview(rect),
-      null,
     ),
-    HeapTextValue(:final text) => (
-      info.detail,
-      null,
-      StringPreview(text),
-      null,
-    ),
+    HeapTextValue(:final text) => (info.detail, null, StringPreview(text)),
     HeapColorValue(:final rgb) => (
       rgb == null
           ? 'Colour: transparent.'
           : 'Colour #${rgb.toRadixString(16).padLeft(6, '0')}.',
       rgb == null ? null : Color(0xFF000000 | rgb),
       rgb == null ? null : ColorPreview(Color(0xFF000000 | rgb), rgb),
-      null,
     ),
-    HeapDoubleValue(:final value) => (
-      '${info.detail} = $value',
-      null,
-      null,
-      null,
-    ),
-    HeapByteCountValue(:final bytes) => (
-      '${info.detail} = $bytes bytes.',
-      null,
-      null,
-      '$bytes B',
-    ),
+    HeapDoubleValue(:final value) => ('${info.detail} = $value', null, null),
     HeapNumberValue(:final value, :final ascii) => switch (info.kind) {
       HeapSpanKind.objectOpen ||
-      HeapSpanKind.reference => ('${info.detail}$confidence', null, null, null),
+      HeapSpanKind.reference => ('${info.detail}$confidence', null, null),
       _ => (
         '${info.detail} = $value${ascii != null ? ' — ASCII "$ascii"' : ''}$confidence',
         null,
         null,
-        null,
       ),
     },
-    null => ('${info.detail}$confidence', null, null, null),
+    null => ('${info.detail}$confidence', null, null),
   };
   return SpanInfo(
     offset: info.offset,
     length: info.length,
     lead: info.lead,
-    color: spanColorFor(info.kind),
+    color: spanColorOf(info),
     title: info.title,
     detail: detail,
     swatch: swatch,
-    display: display,
-    inlinePreview: inlinePreview,
+    display: display as Widget?,
   );
 }
 

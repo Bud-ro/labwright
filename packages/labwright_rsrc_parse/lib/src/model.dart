@@ -232,33 +232,38 @@ class ViModel {
   ({H heap, T clone}) cloneObject<H extends HeapObjectTree<T>, T extends HeapObject>(H heap, T object) {
     final section = sectionOf(heap);
     final body = section.bytes;
-    final view = ByteData.sublistView(body);
+    final framed = HeapSpans.ofBody(section.tag, body);
+    final spans = framed == null
+        ? const <HeapSpanInfo>[]
+        : [
+            for (var index = framed.indexAt(object.offset), end = framed.indexAt(object.end); index < end; index++)
+              framed[index],
+          ];
+    if (spans.isEmpty || spans.last.offset + spans.last.length != object.end) {
+      framed?.dispose();
+      throw StateError('object ${object.oid} is not framed to its end');
+    }
     final ids = <int, int>{};
     final rebuilt = transact(() {
-      for (var at = object.offset; at < object.end; at += recordSkip(body, at)!) {
-        final header = isHeapObjectHeaderLead(body[at]) ? heapObjectHeaderLength(body, at) : 0;
-        if (header != 0) ids[heapObjectHeaderOid(body, at, header)] = allocateUid();
+      for (final span in spans) {
+        if (span.kind == HeapSpanKind.objectOpen) ids[span.number] = allocateUid();
       }
       final copy = BytesBuilder(copy: false);
-      for (var at = object.offset; at < object.end;) {
-        final step = recordSkip(body, at)!;
-        final lead = body[at];
-        final header = isHeapObjectHeaderLead(lead) ? heapObjectHeaderLength(body, at) : 0;
-        final ref = header != 0 ? null : decodeHeapRefIn(view, body, at);
-        final target = ref == null ? null : ids[ref.targetOid];
-        if (header != 0) {
-          final fresh = ids[heapObjectHeaderOid(body, at, header)]!;
-          copy.add(encodeHeapObjectHeader(lead, body[at + 1], heapObjectHeaderKind(body, at), fresh));
+      for (final span in spans) {
+        final at = span.offset;
+        final target = span.kind == HeapSpanKind.reference ? ids[span.number] : null;
+        if (span.kind == HeapSpanKind.objectOpen) {
+          copy.add(encodeHeapObjectHeader(span.lead, body[at + 1], span.id, ids[span.number]!));
         } else if (target != null) {
-          copy.add(encodeHeapRef(lead, body[at + 1], target));
+          copy.add(encodeHeapRef(span.lead, body[at + 1], target));
         } else {
-          copy.add(Uint8List.sublistView(body, at, at + step));
+          copy.add(Uint8List.sublistView(body, at, at + span.length));
         }
-        at += step;
       }
       section.splice(object.end, object.end, copy.takeBytes());
       return reloadHeap(heap);
     });
+    framed!.dispose();
     return (heap: rebuilt, clone: rebuilt.byId[ids[object.oid]!]!);
   }
 

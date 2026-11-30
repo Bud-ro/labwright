@@ -134,6 +134,29 @@ fn checkDoc(doc: *const lw.Doc) void {
         if (@as(u64, ranges_first) + ranges_count > tables.selector_range.len) @panic("a selector range leaves the table");
         if (@as(u64, strings_first) + strings_count > tables.selector_string.len) @panic("a selector string range leaves the table");
     }
+    var spans: u64 = 0;
+    for (tables.heap.items(.spans_first), tables.heap.items(.spans_count), tables.heap.items(.section), tables.heap.items(.framed_end)) |first, count, section, framed_end| {
+        if (first != spans or spans + count > tables.span.len) @panic("a heap's spans leave the table");
+        spans += count;
+        if (framed_end > sections.items(.body_len)[@backingInt(section)]) @panic("a heap is framed past its body");
+        for (tables.span.items(.bytes_at)[first..][0..count], tables.span.items(.bytes_len)[first..][0..count], tables.span.items(.header_len)[first..][0..count]) |at, len, header_len| {
+            if (@as(u64, at) + len > framed_end or header_len > len) @panic("a span leaves its heap");
+        }
+    }
+    if (spans != tables.span.len) @panic("the heaps do not account for every span");
+    for (tables.span.items(.object)) |object| {
+        if (@backingInt(object) >= @as(i64, @intCast(objects.len))) @panic("a span's object leaves the table");
+    }
+    var span_text: u64 = 0;
+    var texted: u64 = 0;
+    for (tables.span_text.items(.span), tables.span_text.items(.text_at), tables.span_text.items(.text_len)) |span, at, len| {
+        if (@backingInt(span) < texted or @backingInt(span) >= tables.span.len) @panic("a span text names no span in order");
+        texted = @as(u64, @backingInt(span)) + 1;
+        if (at != span_text) @panic("the span texts do not lie back to back");
+        span_text += len;
+    }
+    if (span_text != tables.span_strings.len) @panic("the span texts do not account for the span strings");
+    if (tables.span_strings.len > @as(u64, tables.file.len) + tables.inflated.len) @panic("the span strings outgrow the heaps");
     for (tables.fp_graph.items(.plot_names_first), tables.fp_graph.items(.plot_names_count), tables.fp_graph.items(.plot_colors_first), tables.fp_graph.items(.plot_colors_count)) |names_first, names_count, colors_first, colors_count| {
         if (@as(u64, names_first) + names_count > tables.plot_name.len) @panic("a plot name range leaves the table");
         if (@as(u64, colors_first) + colors_count > tables.plot_color.len) @panic("a plot color range leaves the table");
@@ -244,7 +267,7 @@ pub fn main(init: std.process.Init) !void {
                     mutate(random, scratch.items);
                     if (round % cut_heap_every == cut_heap_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
                     const loose = [_]lw.LooseSection{.{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(scratch.items.len), .body_at = 0, .body_len = @intCast(scratch.items.len), .compressed = 0 }};
-                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{});
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{ .spans = true });
                     defer doc.deinit(gpa);
                     checkDoc(&doc);
                     walked += 1;

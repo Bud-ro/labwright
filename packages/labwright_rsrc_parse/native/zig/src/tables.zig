@@ -152,6 +152,30 @@ pub const HeapDecodeTier = enum(u8) {
     framed,
 };
 
+pub const HeapSpanKind = enum(u8) {
+    object_open,
+    reference,
+    property,
+    group_open,
+    group_close,
+    record,
+    attribute,
+    other,
+};
+
+pub const HeapValueWidth = enum(u8) {
+    none,
+    u8,
+    u16,
+    u24,
+    u32,
+    flag,
+    f64,
+    text,
+    rect,
+    counted,
+};
+
 pub const ObjectFields = packed struct(u8) {
     obj_flags: bool = false,
     type_desc_idx: bool = false,
@@ -222,6 +246,8 @@ pub const SectionId = enum(u32) { _ };
 pub const HeapId = enum(u32) { _ };
 
 pub const SpanId = enum(u32) { _ };
+
+pub const SpanTextId = enum(u32) { _ };
 
 pub const ObjectId = enum(u32) { _ };
 pub const OptionalObjectId = enum(i32) { none = -1, _ };
@@ -309,7 +335,19 @@ pub const Heap = struct {
 pub const Span = struct {
     bytes_at: u32,
     bytes_len: u32,
+    object: OptionalObjectId,
+    value: u32,
+    id: u16,
     tier: HeapDecodeTier,
+    kind: HeapSpanKind,
+    width: HeapValueWidth,
+    header_len: u8,
+};
+
+pub const SpanText = struct {
+    span: SpanId,
+    text_at: u32,
+    text_len: u32,
 };
 
 pub const Object = struct {
@@ -472,6 +510,7 @@ pub const Lists = struct {
     section: std.MultiArrayList(Section) = .empty,
     heap: std.MultiArrayList(Heap) = .empty,
     span: std.MultiArrayList(Span) = .empty,
+    span_text: std.MultiArrayList(SpanText) = .empty,
     object: std.MultiArrayList(Object) = .empty,
     object_bounds: std.MultiArrayList(ObjectBounds) = .empty,
     object_color: std.MultiArrayList(ObjectColor) = .empty,
@@ -498,6 +537,7 @@ pub const rows = .{
     .section = Section,
     .heap = Heap,
     .span = Span,
+    .span_text = SpanText,
     .object = Object,
     .object_bounds = ObjectBounds,
     .object_color = ObjectColor,
@@ -524,6 +564,7 @@ pub const Tables = struct {
     section: std.MultiArrayList(Section).Slice = .empty,
     heap: std.MultiArrayList(Heap).Slice = .empty,
     span: std.MultiArrayList(Span).Slice = .empty,
+    span_text: std.MultiArrayList(SpanText).Slice = .empty,
     object: std.MultiArrayList(Object).Slice = .empty,
     object_bounds: std.MultiArrayList(ObjectBounds).Slice = .empty,
     object_color: std.MultiArrayList(ObjectColor).Slice = .empty,
@@ -545,12 +586,14 @@ pub const Tables = struct {
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
+    span_strings: []const u8 = &.{},
 };
 
 pub const arena_names = .{
     "file",
     "inflated",
     "strings",
+    "span_strings",
 };
 
 pub const ColumnId = enum(u32) {
@@ -588,6 +631,15 @@ pub const ColumnId = enum(u32) {
     span_bytes_at,
     span_bytes_len,
     span_tier,
+    span_kind,
+    span_width,
+    span_header_len,
+    span_id,
+    span_object,
+    span_value,
+    span_text_span,
+    span_text_text_at,
+    span_text_text_len,
     object_present,
     object_oid,
     object_class_code,
@@ -691,9 +743,10 @@ pub const ColumnId = enum(u32) {
     arena_file,
     arena_inflated,
     arena_strings,
+    arena_span_strings,
 };
 
-pub const column_count = 137;
+pub const column_count = 147;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -731,6 +784,15 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u8,
     .u8,
+    .u8,
+    .u8,
+    .u16,
+    .i32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
     .u32,
     .u16,
     .i32,
@@ -830,6 +892,7 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u32,
     .u32,
+    .u8,
     .u8,
     .u8,
     .u8,
