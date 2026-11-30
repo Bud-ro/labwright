@@ -525,28 +525,42 @@ abstract class HeapObject {
 
 /// Every object of a heap by oid; a heap declares each oid once.
 class HeapObjectsByOid<T extends HeapObject> {
-  HeapObjectsByOid(this._objects, {Uint32List? oids, int firstRow = 0}) : _slotByOid = _slots(oids, firstRow, _objects);
-  static Int32List _slots(Uint32List? oids, int firstRow, List<HeapObject> objects) {
+  HeapObjectsByOid._(this._objects, this._slotByOid, this._sparseSlotByOid);
+  factory HeapObjectsByOid(List<T> objects, {Uint32List? oids, int firstRow = 0}) {
     int oidAt(int i) => oids == null ? objects[i].oid : oids[firstRow + i];
     var top = -1;
     for (var i = 0; i < objects.length; i++) {
       if (oidAt(i) > top) top = oidAt(i);
     }
-    final slots = Int32List(top + 1);
+    final dense = top < _denseOidFloor || top < objects.length * _denseOidsPerObject;
+    final slots = dense ? Int32List(top + 1) : null, sparse = dense ? null : <int, int>{};
     for (var i = 0; i < objects.length; i++) {
       final oid = oidAt(i);
-      if (slots[oid] != 0) throw ViFormatException('heap declares oid $oid twice');
-      slots[oid] = i + 1;
+      final taken = slots == null ? sparse!.containsKey(oid) : slots[oid] != 0;
+      if (taken) throw ViFormatException('heap declares oid $oid twice');
+      if (slots == null) {
+        sparse![oid] = i + 1;
+      } else {
+        slots[oid] = i + 1;
+      }
     }
-    return slots;
+    return HeapObjectsByOid._(objects, slots ?? Int32List(0), sparse);
   }
-
+  static const int _denseOidFloor = 1 << 20;
+  static const int _denseOidsPerObject = 64;
   final List<T> _objects;
 
   /// One past the object's position in [_objects]; zero where no object has the oid.
   final Int32List _slotByOid;
+  final Map<int, int>? _sparseSlotByOid;
   T? operator [](int? oid) {
-    if (oid == null || oid < 0 || oid >= _slotByOid.length) return null;
+    if (oid == null) return null;
+    final sparse = _sparseSlotByOid;
+    if (sparse != null) {
+      final slot = sparse[oid];
+      return slot == null ? null : _objects[slot - 1];
+    }
+    if (oid < 0 || oid >= _slotByOid.length) return null;
     final slot = _slotByOid[oid];
     return slot == 0 ? null : _objects[slot - 1];
   }

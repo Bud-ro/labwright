@@ -210,6 +210,28 @@ void main() {
     });
   });
 
+  test('objects whose ids lie far apart are found by id without a slot per id between them', () {
+    const far = 0xfffffffe;
+    final body = heapBody([
+      ...open(0x2f, 3),
+      ...close(),
+      ...[0x10, 0x19, 0x02, 0xfe, 0x00, 0x0a, 0xfd, 0x80, 0x00, ...be32(far)],
+      ...close(),
+    ]);
+    final diagram = buildBlockDiagram(body);
+    expect(diagram.objects.map((object) => object.oid), [3, far]);
+    expect(diagram.byId[far], same(diagram.objects[1]));
+    expect(diagram.byId[3], same(diagram.objects[0]));
+    expect(diagram.byId[4], isNull);
+    final twice = heapBody([
+      ...[0x10, 0x19, 0x02, 0xfe, 0x00, 0x0a, 0xfd, 0x80, 0x00, ...be32(far)],
+      ...close(),
+      ...[0x10, 0x19, 0x02, 0xfe, 0x00, 0x0a, 0xfd, 0x80, 0x00, ...be32(far)],
+      ...close(),
+    ]);
+    expect(() => buildBlockDiagram(twice), throwsA(isA<ViFormatException>()));
+  });
+
   test('heap scanners and model builders are total over arbitrary bytes and stay in-bounds', () {
     expectTotal(5, 3000, 250, (b) {
       for (final r in heapC4RecordsFromDecoded([dsec(b)])) {
