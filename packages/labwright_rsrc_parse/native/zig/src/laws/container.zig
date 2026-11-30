@@ -44,10 +44,10 @@ const reserved = struct {
     const marker = c.header_size;
 };
 const pre_gap_space_at = c.word_size;
-const font_table = common.fourCc("FTAB");
-const tag_store = common.fourCc("VITS");
-const embedded_vis = common.fourCc("VINS");
-const library_names = common.fourCc("LIBN");
+const font_table = lw.catalogue.BlockTag.ftab.word();
+const tag_store = lw.catalogue.BlockTag.vits.word();
+const embedded_vis = lw.catalogue.BlockTag.vins.word();
+const library_names = lw.catalogue.BlockTag.libn.word();
 const resource_magic = "RSRC";
 const vi_file_type = "LVIN";
 const segment_growth: [6]u8 = @splat(0x5a);

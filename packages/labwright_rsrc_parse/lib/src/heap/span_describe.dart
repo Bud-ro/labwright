@@ -4,10 +4,9 @@ library;
 
 import 'dart:typed_data';
 
-import '../block_diagram/bd_object.dart' show BdObjectClass;
+import '../block_diagram/bd_object.dart' show BdObjectClass, ClassConfidence;
 import '../front_panel/fp_object.dart' show FpObjectClass;
 import 'heap.dart';
-import 'object_class.dart';
 
 /// The record family a heap span belongs to.
 enum HeapSpanKind {

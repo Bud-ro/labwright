@@ -61,11 +61,9 @@ class ViSummary {
   bool get isVi => kind == ViFileType.vi;
   bool get isControl => kind == ViFileType.control;
 
-  bool _hasAny(Set<BlockTag> tags) => blocks.any((tag) => tags.contains(BlockTag.of(tag)));
+  bool get hasBlockDiagram => blocks.any((tag) => BlockTag.of(tag)?.isBlockDiagramHeap ?? false);
 
-  bool get hasBlockDiagram => _hasAny(BlockTag.blockDiagramHeaps);
-
-  bool get hasFrontPanel => _hasAny(BlockTag.frontPanelHeaps);
+  bool get hasFrontPanel => blocks.any((tag) => BlockTag.of(tag)?.isFrontPanelHeap ?? false);
 
   bool get hasConnectorPane => blocks.contains('CONP');
 

@@ -326,11 +326,11 @@ const Records = struct {
     }
 
     fn open(r: *Records, class: u16, oid: u16) !void {
-        try r.add(&.{ 0x10, heap.GroupTag.entry, 0x02, 0xfe, @intCast(class >> 8), @truncate(class), 0xfd, @intCast(oid >> 8), @truncate(oid) });
+        try r.add(&.{ 0x10, heap.GroupTag.entry.byte(), 0x02, 0xfe, @intCast(class >> 8), @truncate(class), 0xfd, @intCast(oid >> 8), @truncate(oid) });
     }
 
     fn close(r: *Records) !void {
-        try r.add(&.{ heap.lead.close_first, heap.GroupTag.entry });
+        try r.add(&.{ heap.lead.close_first, heap.GroupTag.entry.byte() });
     }
 
     fn group(r: *Records, tag: u8) !void {
@@ -395,20 +395,20 @@ test "a block diagram heap walks into objects, bounds, labels and grouped refere
     try r.open(0x00a8, 1);
     try r.bounds(10, 20, 110, 220);
     try r.childRef(3);
-    try r.open(heap.BdClass.primitive, 2);
+    try r.open(heap.BdClass.primitive.code(), 2);
     try r.bounds(5, 6, 25, 46);
-    try r.attr16(heap.Raw.prim_res_id, 0x1234);
-    try r.attr8(heap.Raw.type_desc_index, 7);
+    try r.attr16(heap.RawId.prim_res_id.raw(), 0x1234);
+    try r.attr8(heap.RawId.type_desc_index.raw(), 7);
     try r.childRef(9);
-    try r.open(heap.BdClass.text_label, 3);
+    try r.open(heap.BdClass.text_label.code(), 3);
     try r.record(.caption, "line\r\nnext\rlast");
-    try r.attr32(heap.Raw.cosm_color_b, 0x00800020);
+    try r.attr32(heap.RawId.cosm_color_b.raw(), 0x00800020);
     try r.close();
     try r.close();
     try r.record(.size, &@as([8]u8, @splat(0)));
     try r.childRef(2);
-    try r.attr32(heap.Raw.background_color, 0x00112233);
-    try r.attr32(heap.Raw.fg_color, 0x01000000);
+    try r.attr32(heap.RawId.background_color.raw(), 0x00112233);
+    try r.attr32(heap.RawId.fg_color.raw(), 0x01000000);
     try r.close();
     const body = try r.body();
     defer gpa.free(body);
@@ -421,7 +421,7 @@ test "a block diagram heap walks into objects, bounds, labels and grouped refere
     try testing.expectEqual(3, heaps.items(.objects_count)[0]);
     const o = doc.tables.object;
     try testing.expectEqualSlices(u32, &.{ 1, 2, 3 }, o.items(.oid));
-    try testing.expectEqualSlices(u16, &.{ 0x00a8, heap.BdClass.primitive, heap.BdClass.text_label }, o.items(.class_code));
+    try testing.expectEqualSlices(u16, &.{ 0x00a8, heap.BdClass.primitive.code(), heap.BdClass.text_label.code() }, o.items(.class_code));
     try testing.expectEqualSlices(t.OptionalObjectId, &.{ .none, @fromBackingInt(@intCast(0)), @fromBackingInt(@intCast(1)) }, o.items(.parent));
     try testing.expectEqualSlices(i32, &.{ -1, 0, -1 }, o.items(.payload));
     const placed = doc.tables.object_bounds;
@@ -454,29 +454,29 @@ test "a block diagram heap walks into objects, bounds, labels and grouped refere
 test "font runs, selector ranges and string pools are captured for their owner" {
     var r: Records = .{};
     defer r.deinit();
-    try r.open(heap.BdClass.case_structure, 1);
-    try r.attr8(heap.Raw.d_idx, 2);
-    try r.add(&.{ 0x26, @truncate(heap.Raw.select_default_case), 1 });
-    try r.group(heap.GroupTag.selector_range_list);
-    try r.group(heap.GroupTag.entry);
-    try r.attr8(heap.Raw.selector_low, 0xfe);
-    try r.attr16(heap.Raw.selector_high, 300);
-    try r.attr8(heap.Raw.selector_low_bound, 1);
-    try r.attr8(heap.Raw.selector_high_bound, 1);
-    try r.attr8(heap.Raw.selector_frame, 1);
+    try r.open(heap.BdClass.case_structure.code(), 1);
+    try r.attr8(heap.RawId.d_idx.raw(), 2);
+    try r.add(&.{ 0x26, @truncate(heap.RawId.select_default_case.raw()), 1 });
+    try r.group(heap.GroupTag.selector_range_list.byte());
+    try r.group(heap.GroupTag.entry.byte());
+    try r.attr8(heap.SelectorRangeField.low.raw(), 0xfe);
+    try r.attr16(heap.SelectorRangeField.high.raw(), 300);
+    try r.attr8(heap.SelectorRangeField.low_bound.raw(), 1);
+    try r.attr8(heap.SelectorRangeField.high_bound.raw(), 1);
+    try r.attr8(heap.SelectorRangeField.frame.raw(), 1);
     try r.close();
     try r.close();
-    try r.group(heap.GroupTag.selector_string_pool);
+    try r.group(heap.GroupTag.selector_string_pool.byte());
     try r.record(@fromBackingInt(@intCast(0x00)), "alpha");
     try r.attr16(0x000, 0x0062);
     try r.close();
-    try r.group(heap.GroupTag.font_run_list);
-    try r.group(heap.GroupTag.entry);
-    try r.attr8(heap.Raw.font_run_start, 4);
-    try r.attr8(heap.Raw.font_run_font_id, 2);
+    try r.group(heap.GroupTag.font_run_list.byte());
+    try r.group(heap.GroupTag.entry.byte());
+    try r.attr8(heap.FontRunField.start.raw(), 4);
+    try r.attr8(heap.FontRunField.font_id.raw(), 2);
     try r.close();
     try r.close();
-    try r.group(heap.GroupTag.font_run_list);
+    try r.group(heap.GroupTag.font_run_list.byte());
     try r.close();
     try r.close();
     const body = try r.body();
@@ -505,21 +505,21 @@ test "font runs, selector ranges and string pools are captured for their owner" 
 test "a front panel heap reads items, help text, numeric ranges and plots" {
     var r: Records = .{};
     defer r.deinit();
-    try r.open(heap.FpClass.enum_ring, 1);
+    try r.open(heap.FpClass.enum_ring.code(), 1);
     try r.record(.string_table, &.{ 3, 'O', 'n', 'e', 0, 3, 'T', 'w', 'o' });
     try r.record(.description, "  help me \n");
     try r.record(.format_string, "%5.2d");
-    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.Raw.std_num_min), 8, 0x40, 0x09, 0x21, 0xfb, 0x54, 0x44, 0x2d, 0x18 });
+    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.RawId.std_num_min.raw()), 8, 0x40, 0x09, 0x21, 0xfb, 0x54, 0x44, 0x2d, 0x18 });
     try r.close();
-    try r.open(heap.FpClass.graph, 2);
+    try r.open(heap.FpClass.graph.code(), 2);
     try r.record(.plot_name, "Plot 0");
-    try r.attr32(heap.Raw.plot_color, 0x00ff0000);
+    try r.attr32(heap.RawId.plot_color.raw(), 0x00ff0000);
     try r.record(.plot_name, "Plot 1");
     try r.close();
-    try r.open(heap.FpClass.dco, 3);
-    try r.attr8(heap.Raw.con_num, 5);
-    try r.attr32(heap.Raw.short_text, 0x41424344);
-    try r.attr8(heap.Raw.format_style, '%');
+    try r.open(heap.FpClass.dco.code(), 3);
+    try r.attr8(heap.RawId.con_num.raw(), 5);
+    try r.attr32(heap.RawId.short_text.raw(), 0x41424344);
+    try r.attr8(heap.RawId.format_style.raw(), '%');
     try r.close();
     const body = try r.body();
     defer gpa.free(body);
@@ -554,24 +554,24 @@ test "a front panel heap reads items, help text, numeric ranges and plots" {
 test "a diagram heap reads wide ids, an array index, a signal, terminals, a frame colour and a foreign call" {
     var r: Records = .{};
     defer r.deinit();
-    try r.add(&.{ heap.lead.open_first, heap.GroupTag.entry, heap.header.item_count, heap.type_tag.long, 0, @truncate(heap.BdClass.array), heap.type_tag.oid, heap.wide_bit, 0, 0x00, 0x01, 0x86, 0xa0 });
+    try r.add(&.{ heap.lead.open_first, heap.GroupTag.entry.byte(), heap.header.item_count, heap.type_tag.long, 0, @truncate(heap.BdClass.array.code()), heap.type_tag.oid, heap.wide_bit, 0, 0x00, 0x01, 0x86, 0xa0 });
     try r.add(&.{ heap.lead.ref, 0x19, heap.reference.item_count, heap.type_tag.oid, heap.wide_bit, 0, 0x00, 0x01, 0x86, 0xa1 });
-    try r.group(heap.GroupTag.array_index);
-    try r.attr8(heap.Raw.array_elem_value, 7);
+    try r.group(heap.GroupTag.array_index.byte());
+    try r.attr8(heap.RawId.array_elem_value.raw(), 7);
     try r.close();
-    try r.attr8(heap.Raw.array_elem_value, 9);
+    try r.attr8(heap.RawId.array_elem_value.raw(), 9);
     try r.close();
-    try r.open(heap.BdClass.signal, 2);
-    try r.attr16(heap.Raw.last_signal_kind, 0x1234);
-    try r.add(&.{ heap.lead.counted, @truncate(heap.Raw.compressed_wire_table), 3, 0xaa, 0xbb, 0xcc });
-    try r.add(&.{ heap.lead.counted, @truncate(heap.Raw.term_bounds), heap.rect_payload_len, 0xff, 0xfe, 0, 3, 0, 14, 0, 19 });
-    try r.attr16(heap.Raw.term_bmps, 0x0102);
+    try r.open(heap.BdClass.signal.code(), 2);
+    try r.attr16(heap.RawId.last_signal_kind.raw(), 0x1234);
+    try r.add(&.{ heap.lead.counted, @truncate(heap.RawId.compressed_wire_table.raw()), 3, 0xaa, 0xbb, 0xcc });
+    try r.add(&.{ heap.lead.counted, @truncate(heap.RawId.term_bounds.raw()), heap.rect_payload_len, 0xff, 0xfe, 0, 3, 0, 14, 0, 19 });
+    try r.attr16(heap.RawId.term_bmps.raw(), 0x0102);
     try r.close();
-    try r.open(heap.BdClass.case_structure, 3);
-    try r.attr32(heap.Raw.struct_color, 0x00a1b2c3);
+    try r.open(heap.BdClass.case_structure.code(), 3);
+    try r.attr32(heap.RawId.struct_color.raw(), 0x00a1b2c3);
     try r.add(&.{ heap.lead.record, @backingInt(heap.Opcode.caption), heap.escaped_len, 0, 4, 'w', 'i', 'd', 'e' });
     try r.close();
-    try r.open(heap.BdClass.call_library, 4);
+    try r.open(heap.BdClass.call_library.code(), 4);
     try r.record(.path, heap.path_magic ++ [_]u8{ 0, 0, 0, 0, 0, 0, 0, 2, 3, 'l', 'i', 'b', 5, 'a', '.', 'd', 'l', 'l' });
     try r.record(.symbol_name, "entry");
     try r.close();
@@ -612,11 +612,11 @@ test "a diagram heap reads wide ids, an array index, a signal, terminals, a fram
 test "a constant keeps the flat bytes and the text of its value" {
     var r: Records = .{};
     defer r.deinit();
-    try r.open(heap.BdClass.constant, 1);
-    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.Raw.const_value), 9, 0, 0, 0, 5, 'h', 'e', 'l', 'l', 'o' });
+    try r.open(heap.BdClass.constant.code(), 1);
+    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.RawId.const_value.raw()), 9, 0, 0, 0, 5, 'h', 'e', 'l', 'l', 'o' });
     try r.close();
-    try r.open(heap.BdClass.constant, 2);
-    try r.add(&.{ 0x46, @truncate(heap.Raw.const_value), 0x12, 0x34 });
+    try r.open(heap.BdClass.constant.code(), 2);
+    try r.add(&.{ 0x46, @truncate(heap.RawId.const_value.raw()), 0x12, 0x34 });
     try r.close();
     const body = try r.body();
     defer gpa.free(body);
@@ -681,16 +681,16 @@ fn checkedParse(file: []const u8) !void {
 fn heapFixture() ![]u8 {
     var r: Records = .{};
     defer r.deinit();
-    try r.open(heap.BdClass.case_structure, 1);
+    try r.open(heap.BdClass.case_structure.code(), 1);
     try r.bounds(1, 2, 3, 4);
     try r.record(.caption, "Case");
-    try r.group(heap.GroupTag.selector_range_list);
-    try r.group(heap.GroupTag.entry);
-    try r.attr8(heap.Raw.selector_low, 1);
+    try r.group(heap.GroupTag.selector_range_list.byte());
+    try r.group(heap.GroupTag.entry.byte());
+    try r.attr8(heap.SelectorRangeField.low.raw(), 1);
     try r.close();
     try r.close();
-    try r.open(heap.BdClass.constant, 2);
-    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.Raw.const_value), 9, 0, 0, 0, 5, 'h', 'e', 'l', 'l', 'o' });
+    try r.open(heap.BdClass.constant.code(), 2);
+    try r.add(&.{ heap.lead.counted_wide, @truncate(heap.RawId.const_value.raw()), 9, 0, 0, 0, 5, 'h', 'e', 'l', 'l', 'o' });
     try r.childRef(1);
     try r.close();
     try r.close();
@@ -858,7 +858,7 @@ test "sections that share one envelope inflate no more of it than the file holds
 test "heap sections that share one body are walked no further than the file holds" {
     var r: Records = .{};
     defer r.deinit();
-    try r.open(heap.BdClass.primitive, 1);
+    try r.open(heap.BdClass.primitive.code(), 1);
     for (0..8) |_| try r.record(.description, &@as([200]u8, @splat('d')));
     try r.close();
     const body = try r.body();

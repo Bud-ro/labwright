@@ -758,7 +758,7 @@ void main() {
     });
 
     test('the C4 record-heap set is exactly FPHb and BDHb', () {
-      expect(BlockTag.recordHeaps, {BlockTag.fphb, BlockTag.bdhb});
+      expect(BlockTag.values.where((tag) => tag.isRecordHeap), [BlockTag.fphb, BlockTag.bdhb]);
       for (final t in [BlockTag.fphc, BlockTag.bdhc, BlockTag.fphp, BlockTag.bdhp, BlockTag.dthp, BlockTag.vctp]) {
         expect(t.isRecordHeap, isFalse, reason: '${t.tag} must not be walked as a heap');
       }

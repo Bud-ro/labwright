@@ -8,6 +8,8 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc_parse/src/byte_layout.dart';
 
+import 'catalogue_schema.dart';
+
 const _fenceOpen = '/// ```text';
 const _fenceClose = '/// ```';
 const _minOffsetWidth = 7;
@@ -309,11 +311,17 @@ List<String> _splitArgs(String text) {
 /// The `BlockTag` members naming each layout class, in enum order, as (member, tag) pairs.
 Map<String, List<(String, String)>> _tagsByClass(File blockTag, Map<String, _LayoutClass> classes) {
   final out = <String, List<(String, String)>>{};
-  final row = RegExp(r"(\w+)\(\s*'([^']*)',\s*'[^']*',\s*(?:[\w.]+|null),\s*(\w+)\.(\w+),?\s*\)");
-  for (final m in row.allMatches(blockTag.readAsStringSync())) {
-    final className = m.group(4) == 'layout' ? m.group(3)! : '${m.group(3)}.${m.group(4)}';
+  final source = blockTag.readAsStringSync();
+  final start = source.indexOf('ByteLayout? _layoutOf(');
+  final layouts = source.substring(start, source.indexOf('};', start));
+  final tagOf = {
+    for (final entry in catalogues.singleWhere((catalogue) => catalogue.name == 'BlockTag').entries)
+      entry.name: entry.key! as String,
+  };
+  for (final m in RegExp(r'BlockTag\.(\w+) => (\w+)\.(\w+),').allMatches(layouts)) {
+    final className = m.group(3) == 'layout' ? m.group(2)! : '${m.group(2)}.${m.group(3)}';
     if (!classes.containsKey(className)) throw StateError('BlockTag.${m.group(1)} names no layout class $className');
-    (out[className] ??= []).add((m.group(1)!, m.group(2)!));
+    (out[className] ??= []).add((m.group(1)!, tagOf[m.group(1)]!));
   }
   return out;
 }

@@ -2,6 +2,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const bytes = @import("bytes.zig");
 const builder = @import("builder.zig");
+const catalogue = @import("catalogue.zig");
 const t = @import("tables.zig");
 
 pub const min_body_len = 6;
@@ -11,8 +12,8 @@ pub const bytes_per_ref_estimate = 80;
 
 pub fn tagWord(kind: t.HeapKind) u32 {
     return switch (kind) {
-        .block_diagram => std.mem.readInt(u32, "BDHb", .big),
-        .front_panel => std.mem.readInt(u32, "FPHb", .big),
+        .block_diagram => catalogue.BlockTag.bdhb.word(),
+        .front_panel => catalogue.BlockTag.fphb.word(),
     };
 }
 
@@ -86,118 +87,36 @@ pub const typed_list = struct {
     pub const wide_item_len = 7;
 };
 
-pub const Opcode = enum(u8) {
-    description = 0x19,
-    size = 0x1f,
-    caption = 0x22,
-    plot_name = 0x27,
-    bounds = 0x2d,
-    string_table = 0x2e,
-    format_string = 0x74,
-    path = 0xa4,
-    symbol_name = 0xc4,
-    _,
+pub const Opcode = catalogue.HeapOpcode;
+pub const GroupTag = catalogue.HeapGroupTag;
+pub const RawId = catalogue.HeapAttribute;
+pub const FontRunField = catalogue.HeapFontRunField;
+pub const SelectorRangeField = catalogue.HeapSelectorRangeField;
+pub const BdClass = catalogue.BdObjectClass;
+pub const FpClass = catalogue.FpObjectClass;
+
+pub const structures = [_]BdClass{
+    .for_loop,      .while_loop,        .stacked_sequence, .case_structure, .array, .cluster,        .type_definition,  .root,
+    .flat_sequence, .disable_structure, .event_structure,  .timed_loop,     .pane,  .sequence_frame, .math_script_node, .in_place_element_structure,
 };
 
-pub const GroupTag = struct {
-    pub const array_index = 0x15;
-    pub const entry = 0x19;
-    pub const font_run_list = 0x25;
-    pub const selector_range_list = 0x56;
-    pub const selector_range_list_alt = 0x57;
-    pub const selector_string_pool = 0x58;
-};
-
-pub const Raw = struct {
-    pub const array_elem_value = 0x019;
-    pub const cosm_color_b = 0x021;
-    pub const short_text = 0x022;
-    pub const content_color = 0x024;
-    pub const background_color = 0x028;
-    pub const plot_color = 0x02a;
-    pub const border_color = 0x02b;
-    pub const con_num = 0x044;
-    pub const d_idx = 0x04d;
-    pub const fg_color = 0x06f;
-    pub const format_style = 0x074;
-    pub const last_signal_kind = 0x09f;
-    pub const node_name = 0x0c4;
-    pub const obj_flags = 0x0cb;
-    pub const prim_res_id = 0x0ea;
-    pub const struct_color = 0x119;
-    pub const term_bmps = 0x128;
-    pub const term_bounds = 0x129;
-    pub const type_desc_index = 0x13a;
-    pub const total_bounds = 0x163;
-    pub const src_rect = 0x164;
-    pub const compressed_wire_table = 0x1e7;
-    pub const scale_first = 0x1f5;
-    pub const scale_last = 0x1fa;
-    pub const std_num_min = 0x220;
-    pub const std_num_max = 0x221;
-    pub const std_num_inc = 0x222;
-    pub const prop_item_name = 0x231;
-    pub const select_default_case = 0x254;
-    pub const const_value = 0x26c;
-    pub const saved_size = 0x275;
-
-    pub const font_run_start = 0x027;
-    pub const font_run_font_id = 0x028;
-    pub const selector_low = 0x01f;
-    pub const selector_high = 0x020;
-    pub const selector_low_bound = 0x021;
-    pub const selector_high_bound = 0x022;
-    pub const selector_frame = 0x023;
-};
-
-pub const BdClass = struct {
-    pub const text_label: u16 = 0x000a;
-    pub const constant: u16 = 0x0013;
-    pub const signal: u16 = 0x0017;
-    pub const for_loop: u16 = 0x0020;
-    pub const while_loop: u16 = 0x0021;
-    pub const stacked_sequence: u16 = 0x0029;
-    pub const case_structure: u16 = 0x002c;
-    pub const primitive: u16 = 0x002f;
-    pub const array: u16 = 0x0052;
-    pub const cluster: u16 = 0x0053;
-    pub const type_definition: u16 = 0x0064;
-    pub const call_library: u16 = 0x006a;
-    pub const root: u16 = 0x007e;
-    pub const flat_sequence: u16 = 0x00ca;
-    pub const disable_structure: u16 = 0x00cd;
-    pub const event_structure: u16 = 0x00d5;
-    pub const timed_loop: u16 = 0x00fb;
-    pub const pane: u16 = 0x011c;
-    pub const sequence_frame: u16 = 0x0121;
-    pub const mathscript_node: u16 = 0x012a;
-    pub const in_place_element_structure: u16 = 0x014d;
-
-    pub const structures = [_]u16{
-        for_loop,      while_loop,        stacked_sequence, case_structure, array, cluster,        type_definition, root,
-        flat_sequence, disable_structure, event_structure,  timed_loop,     pane,  sequence_frame, mathscript_node, in_place_element_structure,
+pub fn hasFrames(class: u16) bool {
+    return switch (@as(BdClass, @fromBackingInt(class))) {
+        .case_structure, .disable_structure, .event_structure, .stacked_sequence => true,
+        else => false,
     };
+}
 
-    pub fn hasFrames(class: u16) bool {
-        return class == case_structure or class == disable_structure or class == event_structure or class == stacked_sequence;
-    }
+pub fn isStructure(class: u16) bool {
+    return std.mem.indexOfScalar(BdClass, &structures, @fromBackingInt(class)) != null;
+}
 
-    pub fn isStructure(class: u16) bool {
-        return std.mem.indexOfScalar(u16, &structures, class) != null;
-    }
-};
-
-pub const FpClass = struct {
-    pub const text_label: u16 = 0x000a;
-    pub const dco: u16 = 0x0012;
-    pub const numeric: u16 = 0x0050;
-    pub const enum_ring: u16 = 0x0057;
-    pub const graph: u16 = 0x005e;
-
-    pub fn hasNumericRange(class: u16) bool {
-        return class == numeric or class == enum_ring;
-    }
-};
+pub fn hasNumericRange(class: u16) bool {
+    return switch (@as(FpClass, @fromBackingInt(class))) {
+        .numeric, .enum_ring => true,
+        else => false,
+    };
+}
 
 pub const no_default_frame = 255;
 pub const rect_payload_len = 8;
@@ -369,11 +288,11 @@ const Attr = struct {
 };
 
 fn isRectRaw(raw: u16) bool {
-    return raw == Raw.term_bounds or raw == Raw.total_bounds or raw == Raw.src_rect or raw == Raw.saved_size;
+    return raw == RawId.term_bounds.raw() or raw == RawId.total_bounds.raw() or raw == RawId.src_rect.raw() or raw == RawId.saved_size.raw();
 }
 
 fn isFloatRaw(raw: u16) bool {
-    return (raw >= Raw.scale_first and raw <= Raw.scale_last) or (raw >= Raw.std_num_min and raw <= Raw.std_num_inc);
+    return (raw >= RawId.scale_dmin.raw() and raw <= RawId.scale_dmultiplier.raw()) or (raw >= RawId.std_num_min.raw() and raw <= RawId.std_num_inc.raw());
 }
 
 fn span(at: usize, len: usize) Span {
@@ -386,7 +305,7 @@ fn decodeAttr(body: []const u8, offset: usize) ?Attr {
     const raw = rawId(op, body[offset + 1]);
     const counted = op == lead.counted or op == lead.counted_wide;
 
-    if (op == lead.counted_wide and offset + counted_header_len <= body.len and raw == Raw.prop_item_name and body[offset + 2] != escaped_len) {
+    if (op == lead.counted_wide and offset + counted_header_len <= body.len and raw == RawId.prop_item_name.raw() and body[offset + 2] != escaped_len) {
         const len: usize = body[offset + 2];
         if (offset + counted_header_len + len <= body.len) {
             const payload = span(offset + counted_header_len, len);
@@ -421,7 +340,7 @@ fn decodeAttr(body: []const u8, offset: usize) ?Attr {
         }
     }
 
-    if (op == lead.counted_wide and offset + counted_header_len <= body.len and raw == Raw.const_value) {
+    if (op == lead.counted_wide and offset + counted_header_len <= body.len and raw == RawId.const_value.raw()) {
         const len: usize = body[offset + 2];
         if (len != escaped_len and len != rect_payload_len and len >= 5 and offset + counted_header_len + len <= body.len) {
             const at = offset + counted_header_len;
@@ -495,30 +414,30 @@ const Attribute = enum(u8) {
 
 const attributes_of: [2][raw_id_count]Attribute = tables: {
     var shared: [raw_id_count]Attribute = @splat(.none);
-    shared[Raw.background_color] = .background_color;
-    shared[Raw.content_color] = .content_color;
-    shared[Raw.cosm_color_b] = .cosm_color_b;
-    shared[Raw.fg_color] = .fg_color;
-    shared[Raw.format_style] = .format_style;
-    shared[Raw.obj_flags] = .obj_flags;
-    shared[Raw.short_text] = .short_text;
-    shared[Raw.type_desc_index] = .type_desc_index;
+    shared[RawId.background_color.raw()] = .background_color;
+    shared[RawId.content_color.raw()] = .content_color;
+    shared[RawId.cosm_color_b.raw()] = .cosm_color_b;
+    shared[RawId.fg_color.raw()] = .fg_color;
+    shared[RawId.format_style.raw()] = .format_style;
+    shared[RawId.obj_flags.raw()] = .obj_flags;
+    shared[RawId.short_text.raw()] = .short_text;
+    shared[RawId.type_desc_index.raw()] = .type_desc_index;
     var diagram = shared;
-    diagram[Raw.compressed_wire_table] = .compressed_wire_table;
-    diagram[Raw.const_value] = .const_value;
-    diagram[Raw.d_idx] = .d_idx;
-    diagram[Raw.last_signal_kind] = .last_signal_kind;
-    diagram[Raw.prim_res_id] = .prim_res_id;
-    diagram[Raw.select_default_case] = .select_default_case;
-    diagram[Raw.struct_color] = .chrome_color;
-    diagram[Raw.term_bmps] = .term_bmps;
-    diagram[Raw.term_bounds] = .term_bounds;
+    diagram[RawId.compressed_wire_table.raw()] = .compressed_wire_table;
+    diagram[RawId.const_value.raw()] = .const_value;
+    diagram[RawId.d_idx.raw()] = .d_idx;
+    diagram[RawId.last_signal_kind.raw()] = .last_signal_kind;
+    diagram[RawId.prim_res_id.raw()] = .prim_res_id;
+    diagram[RawId.select_default_case.raw()] = .select_default_case;
+    diagram[RawId.struct_color.raw()] = .chrome_color;
+    diagram[RawId.term_bmps.raw()] = .term_bmps;
+    diagram[RawId.term_bounds.raw()] = .term_bounds;
     var panel = shared;
-    panel[Raw.border_color] = .chrome_color;
-    panel[Raw.con_num] = .con_num;
-    panel[Raw.plot_color] = .plot_color;
-    panel[Raw.std_num_max] = .std_num_max;
-    panel[Raw.std_num_min] = .std_num_min;
+    panel[RawId.border_color.raw()] = .chrome_color;
+    panel[RawId.con_num.raw()] = .con_num;
+    panel[RawId.plot_color.raw()] = .plot_color;
+    panel[RawId.std_num_max.raw()] = .std_num_max;
+    panel[RawId.std_num_min.raw()] = .std_num_min;
     break :tables .{ diagram, panel };
 };
 
@@ -771,7 +690,7 @@ pub const Walk = struct {
 
     fn openCapture(walk: *Walk, kind: CaptureKind, tag: u8) Allocator.Error!void {
         const c = walk.capture(kind);
-        if (c.depth != 2 or kind == .array_index or c.in_pool or tag != GroupTag.entry) return;
+        if (c.depth != 2 or kind == .array_index or c.in_pool or tag != GroupTag.entry.byte()) return;
         const gpa = walk.b.gpa;
         c.entry = @intCast(switch (kind) {
             .font_runs => try builder.add(t.TextRun, &walk.b.lists.text_run, gpa),
@@ -853,7 +772,7 @@ pub const Walk = struct {
         const raw = attr.?.raw;
         switch (kind) {
             .array_index => {
-                if (raw != Raw.array_elem_value) return false;
+                if (raw != RawId.array_elem_value.raw()) return false;
                 const owner = rowOf(c.owner).?;
                 const detail = try walk.detailRow(o, owner);
                 const details = walk.b.lists.object_detail.slice();
@@ -864,8 +783,8 @@ pub const Walk = struct {
                 const entry: usize = @intCast(c.entry);
                 const runs = walk.b.lists.text_run.slice();
                 switch (raw) {
-                    Raw.font_run_start => runs.items(.start)[entry] = number,
-                    Raw.font_run_font_id => runs.items(.font_id)[entry] = number,
+                    FontRunField.start.raw() => runs.items(.start)[entry] = number,
+                    FontRunField.font_id.raw() => runs.items(.font_id)[entry] = number,
                     else => return false,
                 }
             },
@@ -873,11 +792,11 @@ pub const Walk = struct {
                 const entry: usize = @intCast(c.entry);
                 const ranges = walk.b.lists.selector_range.slice();
                 switch (raw) {
-                    Raw.selector_low => ranges.items(.low)[entry] = attr.?.width.signed(number),
-                    Raw.selector_high => ranges.items(.high)[entry] = attr.?.width.signed(number),
-                    Raw.selector_low_bound => ranges.items(.low_bound)[entry] = number,
-                    Raw.selector_high_bound => ranges.items(.high_bound)[entry] = number,
-                    Raw.selector_frame => ranges.items(.frame)[entry] = number,
+                    SelectorRangeField.low.raw() => ranges.items(.low)[entry] = attr.?.width.signed(number),
+                    SelectorRangeField.high.raw() => ranges.items(.high)[entry] = attr.?.width.signed(number),
+                    SelectorRangeField.low_bound.raw() => ranges.items(.low_bound)[entry] = number,
+                    SelectorRangeField.high_bound.raw() => ranges.items(.high_bound)[entry] = number,
+                    SelectorRangeField.frame.raw() => ranges.items(.frame)[entry] = number,
                     else => return false,
                 }
             },
@@ -890,16 +809,16 @@ pub const Walk = struct {
         const gpa = walk.b.gpa;
         const row = switch (kind) {
             .block_diagram => switch (class) {
-                BdClass.constant => try builder.add(t.BdConstant, &lists.bd_constant, gpa),
-                BdClass.case_structure, BdClass.disable_structure, BdClass.event_structure, BdClass.stacked_sequence => try builder.add(t.BdFrames, &lists.bd_frames, gpa),
-                BdClass.signal => try builder.add(t.BdSignal, &lists.bd_signal, gpa),
-                BdClass.primitive => try builder.add(t.BdPrimitive, &lists.bd_primitive, gpa),
-                BdClass.call_library => try builder.add(t.BdForeignCall, &lists.bd_foreign_call, gpa),
+                BdClass.constant.code() => try builder.add(t.BdConstant, &lists.bd_constant, gpa),
+                BdClass.case_structure.code(), BdClass.disable_structure.code(), BdClass.event_structure.code(), BdClass.stacked_sequence.code() => try builder.add(t.BdFrames, &lists.bd_frames, gpa),
+                BdClass.signal.code() => try builder.add(t.BdSignal, &lists.bd_signal, gpa),
+                BdClass.primitive.code() => try builder.add(t.BdPrimitive, &lists.bd_primitive, gpa),
+                BdClass.call_library.code() => try builder.add(t.BdForeignCall, &lists.bd_foreign_call, gpa),
                 else => return no_row,
             },
             .front_panel => switch (class) {
-                FpClass.numeric, FpClass.enum_ring => try builder.add(t.FpNumericRange, &lists.fp_numeric_range, gpa),
-                FpClass.graph => try builder.add(t.FpGraph, &lists.fp_graph, gpa),
+                FpClass.numeric.code(), FpClass.enum_ring.code() => try builder.add(t.FpNumericRange, &lists.fp_numeric_range, gpa),
+                FpClass.graph.code() => try builder.add(t.FpGraph, &lists.fp_graph, gpa),
                 else => return no_row,
             },
         };
@@ -966,14 +885,14 @@ pub const Walk = struct {
                     }
                     const class = o.items(.class_code)[rowOf(cur) orelse continue];
                     var in_pool = false;
-                    const chosen: CaptureKind = if (group_tag == GroupTag.font_run_list)
+                    const chosen: CaptureKind = if (group_tag == GroupTag.font_run_list.byte())
                         .font_runs
-                    else if (bd and class == BdClass.case_structure and (group_tag == GroupTag.selector_range_list or
-                        group_tag == GroupTag.selector_range_list_alt or group_tag == GroupTag.selector_string_pool))
+                    else if (bd and class == BdClass.case_structure.code() and (group_tag == GroupTag.selector_range_list.byte() or
+                        group_tag == GroupTag.selector_range_list_alt.byte() or group_tag == GroupTag.selector_string_pool.byte()))
                     selector: {
-                        in_pool = group_tag == GroupTag.selector_string_pool;
+                        in_pool = group_tag == GroupTag.selector_string_pool.byte();
                         break :selector .selector;
-                    } else if (bd and group_tag == GroupTag.array_index and class == BdClass.array)
+                    } else if (bd and group_tag == GroupTag.array_index.byte() and class == BdClass.array.code())
                         .array_index
                     else
                         continue;
@@ -1079,7 +998,7 @@ pub const Walk = struct {
                     },
                     .path => {
                         evidence.path = true;
-                        if (bd and class == BdClass.call_library) {
+                        if (bd and class == BdClass.call_library.code()) {
                             const call = lists.bd_foreign_call.slice();
                             const at: usize = @intCast(o.items(.payload)[row]);
                             if (!call.items(.present)[at].library_path) {
@@ -1093,7 +1012,7 @@ pub const Walk = struct {
                     },
                     .symbol_name => {
                         evidence.cln_node = true;
-                        if (bd and class == BdClass.call_library) {
+                        if (bd and class == BdClass.call_library.code()) {
                             const call = lists.bd_foreign_call.slice();
                             const at: usize = @intCast(o.items(.payload)[row]);
                             if (!call.items(.present)[at].entry_point) {
@@ -1105,7 +1024,7 @@ pub const Walk = struct {
                             }
                         }
                     },
-                    .plot_name => if (!bd and class == FpClass.graph) {
+                    .plot_name => if (!bd and class == FpClass.graph.code()) {
                         if (try walk.putText(payload)) |text| {
                             const graph: u32 = @intCast(o.items(.payload)[row]);
                             const names = &lists.plot_name;
@@ -1116,7 +1035,7 @@ pub const Walk = struct {
                             lists.fp_graph.items(.plot_names_count)[graph] += 1;
                         }
                     },
-                    _ => {},
+                    else => {},
                 }
             } else if (lead_byte & lead.ref_mask == lead.ref) {
                 if (offset + reference.len <= body.len and body[offset + reference.item_count_at] == reference.item_count and
@@ -1208,7 +1127,7 @@ pub const Walk = struct {
             },
             .cosm_color_b => {
                 const value = attr.int orelse return;
-                if (class != if (bd) BdClass.text_label else FpClass.text_label) return;
+                if (class != if (bd) BdClass.text_label.code() else FpClass.text_label.code()) return;
                 if (walk.detailFields(o, row).label_mode_word) return;
                 const at = try walk.detailRow(o, row);
                 const details = lists.object_detail.slice();
@@ -1256,14 +1175,14 @@ pub const Walk = struct {
             },
             .con_num => {
                 const value = attr.int orelse return;
-                if (class != FpClass.dco or walk.detailFields(o, row).con_num) return;
+                if (class != FpClass.dco.code() or walk.detailFields(o, row).con_num) return;
                 const at = try walk.detailRow(o, row);
                 const details = lists.object_detail.slice();
                 details.items(.present)[at].con_num = true;
                 details.items(.con_num)[at] = value;
             },
             .const_value => {
-                if (class != BdClass.constant) return;
+                if (class != BdClass.constant.code()) return;
                 const at: usize = @intCast(payload_row);
                 const constant = lists.bd_constant.slice();
                 const fields = &constant.items(.present)[at];
@@ -1285,7 +1204,7 @@ pub const Walk = struct {
             },
             .prim_res_id => {
                 const value = attr.int orelse return;
-                if (class != BdClass.primitive or attr.width != .u16) return;
+                if (class != BdClass.primitive.code() or attr.width != .u16) return;
                 const at: usize = @intCast(payload_row);
                 const primitive = lists.bd_primitive.slice();
                 if (primitive.items(.present)[at].prim_res_id) return;
@@ -1294,7 +1213,7 @@ pub const Walk = struct {
             },
             .d_idx => {
                 const value = attr.int orelse return;
-                if (!BdClass.hasFrames(class)) return;
+                if (!hasFrames(class)) return;
                 const at: usize = @intCast(payload_row);
                 const frames = lists.bd_frames.slice();
                 if (frames.items(.present)[at].d_idx) return;
@@ -1303,7 +1222,7 @@ pub const Walk = struct {
             },
             .select_default_case => {
                 const value = attr.int orelse return;
-                if (class != BdClass.case_structure or value == no_default_frame) return;
+                if (class != BdClass.case_structure.code() or value == no_default_frame) return;
                 const at: usize = @intCast(payload_row);
                 const frames = lists.bd_frames.slice();
                 if (frames.items(.present)[at].default_frame) return;
@@ -1312,7 +1231,7 @@ pub const Walk = struct {
             },
             .compressed_wire_table => {
                 const flat = attr.flat orelse return;
-                if (class != BdClass.signal) return;
+                if (class != BdClass.signal.code()) return;
                 const at: usize = @intCast(payload_row);
                 const signal = lists.bd_signal.slice();
                 if (signal.items(.present)[at].wire_table) return;
@@ -1322,7 +1241,7 @@ pub const Walk = struct {
             },
             .last_signal_kind => {
                 const value = attr.int orelse return;
-                if (class != BdClass.signal or value > std.math.maxInt(u16)) return;
+                if (class != BdClass.signal.code() or value > std.math.maxInt(u16)) return;
                 const at: usize = @intCast(payload_row);
                 const signal = lists.bd_signal.slice();
                 if (signal.items(.present)[at].last_signal_kind) return;
@@ -1330,7 +1249,7 @@ pub const Walk = struct {
                 signal.items(.last_signal_kind)[at] = @intCast(value);
             },
             .std_num_min, .std_num_max => {
-                if (!FpClass.hasNumericRange(class) or attr.width != .f64) return;
+                if (!hasNumericRange(class) or attr.width != .f64) return;
                 const at: usize = @intCast(payload_row);
                 const range = lists.fp_numeric_range.slice();
                 const fields = &range.items(.present)[at];
@@ -1346,7 +1265,7 @@ pub const Walk = struct {
             },
             .plot_color => {
                 const value = attr.rgb() orelse return;
-                if (class != FpClass.graph) return;
+                if (class != FpClass.graph.code()) return;
                 const graph: u32 = @intCast(payload_row);
                 const colors = &lists.plot_color;
                 const at = try builder.add(t.PlotColor, colors, walk.b.gpa);

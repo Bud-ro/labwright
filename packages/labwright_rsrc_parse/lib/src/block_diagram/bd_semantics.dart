@@ -8,7 +8,6 @@ import 'dart:math' show max, min;
 import '../heap/heap.dart' show HeapRect;
 import '../heap/heap_object.dart';
 import '../heap/obj_flags.dart';
-import '../heap/object_class.dart';
 import 'bd_diagram.dart';
 import 'bd_object.dart';
 import 'prim_ops.dart';

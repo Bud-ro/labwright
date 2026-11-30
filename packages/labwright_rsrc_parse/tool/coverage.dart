@@ -199,7 +199,7 @@ void main() {
     ..writeln(
       '- **heapFramed/heapSemantic/heapComplete%** — heap body framing / meaning-and-value-decoded / walked-to-EOF.',
     )
-    ..writeln('- Heaps measured: ${BlockTag.recordHeaps.map((t) => t.tag).join(', ')}.')
+    ..writeln('- Heaps measured: ${BlockTag.values.where((tag) => tag.isRecordHeap).map((tag) => tag.tag).join(', ')}.')
     ..writeln()
     ..writeln(md.toString().trimRight())
     ..writeln()

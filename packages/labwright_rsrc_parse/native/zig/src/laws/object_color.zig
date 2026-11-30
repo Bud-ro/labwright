@@ -90,12 +90,12 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
                         .block_diagram => {
                             add(row, .structure, 1);
                             add(row, .structure_bounded, @intFromBool(bounded));
-                            add(row, .structure_on_structure, @intFromBool(heap.BdClass.isStructure(class)));
+                            add(row, .structure_on_structure, @intFromBool(heap.isStructure(class)));
                         },
                     }
                 }
             }
-            if (kind != .front_panel or class != heap.FpClass.graph) continue;
+            if (kind != .front_panel or class != heap.FpClass.graph.code()) continue;
             const graph: usize = @intCast(objects.items(.payload)[object]);
             const plot_colors = graphs.items(.plot_colors_count)[graph];
             if (plot_colors == 0) continue;

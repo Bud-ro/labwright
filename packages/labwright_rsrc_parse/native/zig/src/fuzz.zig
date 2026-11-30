@@ -16,7 +16,7 @@ const cut_stream_every = 5;
 const stray_edit_odds = 8;
 
 const Change = enum { flip_bit, interesting_byte, random_byte, fill, copy, random_word };
-const heap_tags = [_]u32{ std.mem.readInt(u32, "BDHb", .big), std.mem.readInt(u32, "FPHb", .big) };
+const heap_tags = [_]u32{ lw.heap.tagWord(.block_diagram), lw.heap.tagWord(.front_panel) };
 
 var current_file: usize = 0;
 var current_round: usize = 0;

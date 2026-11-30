@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'doc_schema.dart';
+import 'gen_catalogue.dart';
 
 String _pascal(String snake) => snake.split('_').map((part) => part[0].toUpperCase() + part.substring(1)).join();
 
@@ -692,7 +693,9 @@ void main() {
   final package = File.fromUri(Platform.script).parent.parent.path;
   final dart = File('$package/lib/src/generated/doc_tables.dart')..writeAsStringSync(_dart());
   final native = File('$package/lib/src/generated/doc_native.dart')..writeAsStringSync(_native());
-  Process.runSync('dart', ['format', dart.path, native.path]);
+  final catalogue = File('$package/lib/src/generated/catalogue.dart')..writeAsStringSync(catalogueDart());
+  Process.runSync('dart', ['format', dart.path, native.path, catalogue.path]);
+  File('$package/native/zig/src/catalogue.zig').writeAsStringSync(catalogueZig());
   File('$package/native/labwright_rsrc.h')
     ..createSync(recursive: true)
     ..writeAsStringSync(_header());
