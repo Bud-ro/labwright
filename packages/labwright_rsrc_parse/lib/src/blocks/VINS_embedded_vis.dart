@@ -14,6 +14,7 @@ library;
 import 'dart:typed_data';
 
 import '../byte_layout.dart';
+import '../doc/vi_doc.dart';
 import '../viparse.dart';
 
 /// The fields of a `VINS` payload.
@@ -36,9 +37,11 @@ class ViEmbeddedVi {
   final Uint8List? bytes;
 }
 
-List<ViEmbeddedVi> readEmbeddedVis(Uint8List viBytes) {
+List<ViEmbeddedVi> readEmbeddedVis(Uint8List viBytes) => embeddedVisOf(embeddedSectionsOrEmpty(viBytes));
+
+List<ViEmbeddedVi> embeddedVisOf(Iterable<ViSection> embeddedSections) {
   final out = <ViEmbeddedVi>[];
-  for (final section in embeddedSectionsOrEmpty(viBytes)) {
+  for (final section in embeddedSections) {
     if (section.tag != 'VINS') continue;
     String? name;
     try {

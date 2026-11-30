@@ -56,18 +56,31 @@ class BlockComponent {
 List<BlockComponent> blockComponents(Uint8List viBytes) => componentsFromDecoded(decodeSections(viBytes));
 
 List<BlockComponent> componentsFromDecoded(Iterable<ViSection> decoded) {
-  final byTag = <String, List<ViSection>>{};
-  for (final decodedSection in decoded) {
-    (byTag[decodedSection.tag] ??= <ViSection>[]).add(decodedSection);
+  final slotOfTag = <int, int>{};
+  final tags = <String>[], counts = <int>[], rawBytes = <int>[], decompressedBytes = <int>[], compressed = <bool>[];
+  for (final section in decoded) {
+    var slot = slotOfTag[section.tagWord];
+    if (slot == null) {
+      slot = slotOfTag[section.tagWord] = tags.length;
+      tags.add(section.tag);
+      counts.add(0);
+      rawBytes.add(0);
+      decompressedBytes.add(0);
+      compressed.add(false);
+    }
+    counts[slot]++;
+    rawBytes[slot] += section.storedLength;
+    decompressedBytes[slot] += section.length;
+    if (section.compressed) compressed[slot] = true;
   }
   final out = [
-    for (final entry in byTag.entries)
+    for (var slot = 0; slot < tags.length; slot++)
       BlockComponent(
-        tag: entry.key,
-        sectionCount: entry.value.length,
-        rawBytes: entry.value.fold<int>(0, (a, d) => a + d.stored.length),
-        decompressedBytes: entry.value.fold<int>(0, (a, d) => a + d.length),
-        compressed: entry.value.any((d) => d.compressed),
+        tag: tags[slot],
+        sectionCount: counts[slot],
+        rawBytes: rawBytes[slot],
+        decompressedBytes: decompressedBytes[slot],
+        compressed: compressed[slot],
       ),
   ];
   out.sort((a, b) => b.decompressedBytes.compareTo(a.decompressedBytes));

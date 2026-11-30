@@ -28,7 +28,9 @@ final class ViSection {
   ).sections.single;
   final ViDoc doc;
   final int row;
-  late final String tag = fourCcText(doc.tables.section.tag[row]);
+  static final Map<int, String> _tagOfWord = {};
+  int get tagWord => doc.tables.section.tag[row];
+  late final String tag = _tagOfWord[tagWord] ??= fourCcText(tagWord);
   int get index => doc.tables.section.index[row];
   SectionSpace get space => SectionSpace.of(doc.tables.section.space[row]);
   int get secRel => doc.tables.section.secRel[row];
@@ -37,6 +39,7 @@ final class ViSection {
     return Uint8List.sublistView(doc.tables.file, at, at + doc.tables.section.storedLen[row]);
   }
 
+  int get storedLength => doc.tables.section.storedLen[row];
   bool get compressed => doc.tables.section.compressed[row] != 0;
   Uint8List get bytes {
     final at = doc.tables.section.bodyAt[row];
@@ -68,7 +71,7 @@ final class ViDoc {
       parseLooseNative([
         for (final section in list)
           (
-            tag: section.doc.tables.section.tag[section.row],
+            tag: section.tagWord,
             index: section.index,
             secRel: section.secRel,
             stored: section.stored,

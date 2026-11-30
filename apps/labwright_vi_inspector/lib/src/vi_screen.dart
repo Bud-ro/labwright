@@ -129,7 +129,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       bytes = embedded;
       source = 'snippet: $source';
     }
-    final load = summarize(bytes);
+    final (:load, :doc) = parseAndSummarize(bytes);
     ViVersionInfo? version;
     var components = const <BlockComponent>[];
     ViModel? model;
@@ -138,17 +138,14 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     var embeddedVis = const <ViEmbeddedVi>[];
     WriterAttribution? attribution;
     var images = const ViImages();
-    if (load.isOk) {
+    if (doc != null) {
       try {
-        sections = decodeSections(bytes);
-        model = buildViModelFromDecoded(
-          sections,
-          subViNames: readSubViNames(bytes),
-        );
+        sections = doc.sections;
+        model = viModelOf(doc, subViNames: subViNamesOf(sections, bytes));
         components = model.components;
-        version = decodeVersion(bytes);
-        libraryNames = readOwningLibraryNames(bytes);
-        embeddedVis = readEmbeddedVis(bytes);
+        version = versionFromSections(sections);
+        libraryNames = owningLibraryNamesOf(doc.embeddedSections);
+        embeddedVis = embeddedVisOf(doc.embeddedSections);
       } catch (_) {
         sections = const [];
         model = null;

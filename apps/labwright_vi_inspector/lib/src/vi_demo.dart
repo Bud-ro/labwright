@@ -12,12 +12,18 @@ class ViLoad {
   bool get isOk => summary != null;
 }
 
-ViLoad summarize(Uint8List bytes) {
+ViLoad summarize(Uint8List bytes) => parseAndSummarize(bytes).load;
+
+({ViLoad load, ViDoc? doc}) parseAndSummarize(Uint8List bytes) {
   try {
-    return ViLoad.ok(parseVi(bytes));
+    final doc = ViDoc.parse(bytes);
+    return (load: ViLoad.ok(summaryOf(doc)), doc: doc);
   } on ViFormatException catch (e) {
-    return ViLoad.failed('Not a LabVIEW RSRC (.vi/.ctl) file: ${e.message}');
+    return (
+      load: ViLoad.failed('Not a LabVIEW RSRC (.vi/.ctl) file: ${e.message}'),
+      doc: null,
+    );
   } catch (e) {
-    return ViLoad.failed('Could not parse this file: $e');
+    return (load: ViLoad.failed('Could not parse this file: $e'), doc: null);
   }
 }
