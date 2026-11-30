@@ -15,7 +15,8 @@ final RegExp _versionPattern = RegExp(r'^\d{1,2}\.\d');
 
 /// Reads the first `vers` string that looks like a version and the title that follows a
 /// `VIDS` marker.
-ViVersionInfo decodeVersion(Uint8List viBytes) => versionFromSections(readViSections(viBytes));
+ViVersionInfo decodeVersion(Uint8List viBytes) =>
+    ViDoc.read(viBytes, (doc) => versionFromSections(doc.sections), heaps: false);
 
 ViVersionInfo versionFromSections(Iterable<ViSection> sections) {
   String? version, title;
@@ -53,7 +54,8 @@ class BlockComponent {
 }
 
 /// The per-tag totals of a VI, largest inflated size first.
-List<BlockComponent> blockComponents(Uint8List viBytes) => componentsFromDecoded(decodeSections(viBytes));
+List<BlockComponent> blockComponents(Uint8List viBytes) =>
+    ViDoc.read(viBytes, (doc) => componentsFromDecoded(doc.sections), heaps: false);
 
 List<BlockComponent> componentsFromDecoded(Iterable<ViSection> decoded) {
   final slotOfTag = <int, int>{};

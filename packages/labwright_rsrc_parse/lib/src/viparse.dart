@@ -120,7 +120,7 @@ List<ViSection> readViSections(Uint8List bytes) => ViDoc.parse(bytes, heaps: fal
 List<ViSection> readEmbeddedSections(Uint8List bytes) => ViDoc.parse(bytes, heaps: false).embeddedSections;
 
 /// Reads the header and block list; throws [ViFormatException] when they are not an RSRC.
-ViSummary parseVi(Uint8List bytes) => summaryOf(ViDoc.parse(bytes, heaps: false));
+ViSummary parseVi(Uint8List bytes) => ViDoc.read(bytes, summaryOf, heaps: false);
 
 ViSummary summaryOf(ViDoc doc) {
   final blocks = <String>[];
@@ -139,13 +139,17 @@ ViSummary summaryOf(ViDoc doc) {
 }
 
 List<String> readSubViNames(Uint8List bytes) {
-  List<ViSection> sections;
+  final ViDoc doc;
   try {
-    sections = readViSections(bytes);
+    doc = ViDoc.parse(bytes, heaps: false);
   } catch (_) {
     return const [];
   }
-  return subViNamesOf(sections, bytes);
+  try {
+    return subViNamesOf(doc.sections, bytes);
+  } finally {
+    doc.dispose();
+  }
 }
 
 /// [readSubViNames] over the [sections] already read from [bytes].

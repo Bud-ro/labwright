@@ -55,6 +55,15 @@ final class ViDoc {
   final bool _heapsWalked;
   factory ViDoc.parse(Uint8List bytes, {bool heaps = true}) =>
       ViDoc._(parseNative(bytes, heaps: heaps), heapsWalked: heaps);
+  static T read<T>(Uint8List bytes, T Function(ViDoc doc) body, {bool heaps = true}) {
+    final doc = ViDoc.parse(bytes, heaps: heaps);
+    try {
+      return body(doc);
+    } finally {
+      doc.dispose();
+    }
+  }
+
   factory ViDoc.ofSections(Iterable<ViSection> sections) {
     final list = sections is List<ViSection> ? sections : sections.toList();
     final doc = list.isEmpty ? null : list.first.doc;
