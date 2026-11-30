@@ -174,18 +174,18 @@ DocTables bindTables(Uint8List file, Pointer<Void> doc) {
   final layout = _layout;
   lwColumns(doc, layout.address);
   final buffers = List<ByteBuffer?>.filled(_bufferCount, null);
-  var externalSize = 0;
+  var owned = false;
   for (var buffer = 0; buffer < _bufferCount; buffer++) {
     final size = layout[_bufferSizeAt + buffer];
     if (size == 0) continue;
-    lwRetain(doc);
-    externalSize += size;
+    if (owned) lwRetain(doc);
+    owned = true;
     buffers[buffer] = Pointer<Uint8>.fromAddress(
       layout[buffer],
     ).asTypedList(size, finalizer: _release, token: doc).buffer;
   }
   final native = NativeDoc(doc, buffers);
-  _docFinalizer.attach(native, doc, externalSize: externalSize);
+  if (!owned) _docFinalizer.attach(native, doc);
   final object = buffers[0];
   final tables = buffers[1];
   final inflated = buffers[2];

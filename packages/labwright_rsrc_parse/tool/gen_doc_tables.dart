@@ -713,18 +713,18 @@ String _native() {
     ..writeln('  final layout = _layout;')
     ..writeln('  lwColumns(doc, layout.address);')
     ..writeln('  final buffers = List<ByteBuffer?>.filled(_bufferCount, null);')
-    ..writeln('  var externalSize = 0;')
+    ..writeln('  var owned = false;')
     ..writeln('  for (var buffer = 0; buffer < _bufferCount; buffer++) {')
     ..writeln('    final size = layout[_bufferSizeAt + buffer];')
     ..writeln('    if (size == 0) continue;')
-    ..writeln('    lwRetain(doc);')
-    ..writeln('    externalSize += size;')
+    ..writeln('    if (owned) lwRetain(doc);')
+    ..writeln('    owned = true;')
     ..writeln('    buffers[buffer] = Pointer<Uint8>.fromAddress(')
     ..writeln('      layout[buffer],')
     ..writeln('    ).asTypedList(size, finalizer: _release, token: doc).buffer;')
     ..writeln('  }')
     ..writeln('  final native = NativeDoc(doc, buffers);')
-    ..writeln('  _docFinalizer.attach(native, doc, externalSize: externalSize);');
+    ..writeln('  if (!owned) _docFinalizer.attach(native, doc);');
   var index = 0;
   final tableLines = <String>[];
   for (final table in tables) {
