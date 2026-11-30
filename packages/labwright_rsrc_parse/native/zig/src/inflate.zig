@@ -40,7 +40,7 @@ pub fn declaredLen(payload: []const u8) ?usize {
     return declared;
 }
 
-pub fn inflateInto(payload: []const u8, out: []u8) ?usize {
+pub noinline fn inflateInto(payload: []const u8, out: []u8) ?usize {
     if (!hasStreamHeader(payload)) return null;
     const deflated = payload[envelope.stream_at + envelope.header_len ..];
     const inflated = raw_inflate.inflate(deflated, out) orelse return null;

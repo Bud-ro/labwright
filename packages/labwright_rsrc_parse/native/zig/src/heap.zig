@@ -6,14 +6,22 @@ const t = @import("tables.zig");
 
 pub const min_body_len = 6;
 pub const first_record = 4;
-pub const bytes_per_object_estimate = 32;
 pub const zeroed_rows_ahead = 64;
 pub const bytes_per_ref_estimate = 80;
 
-pub const tag_word = struct {
-    pub const block_diagram = std.mem.readInt(u32, "BDHb", .big);
-    pub const front_panel = std.mem.readInt(u32, "FPHb", .big);
-};
+pub fn tagWord(kind: t.HeapKind) u32 {
+    return switch (kind) {
+        .block_diagram => std.mem.readInt(u32, "BDHb", .big),
+        .front_panel => std.mem.readInt(u32, "FPHb", .big),
+    };
+}
+
+pub fn bytesPerObjectEstimate(kind: t.HeapKind) usize {
+    return switch (kind) {
+        .block_diagram => 32,
+        .front_panel => 64,
+    };
+}
 
 pub const lead = struct {
     pub const marker = 0x02;
@@ -1276,22 +1284,28 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const lists = &b.lists;
     const sections = lists.section.slice();
     const own: usize = if (lists.container.len == 0) sections.len else lists.container.items(.own_sections)[0];
+    const kinds = [_]t.HeapKind{ .block_diagram, .front_panel };
     var budget: u64 = @as(u64, file.len) + b.inflated.len;
     var heap_bytes: usize = 0;
-    for (sections.items(.tag)[0..own], sections.items(.body_len)[0..own]) |tag, len| {
-        if (tag == tag_word.block_diagram or tag == tag_word.front_panel) heap_bytes +|= len;
+    var object_estimate: usize = 0;
+    for (kinds) |kind| {
+        var kind_bytes: usize = 0;
+        for (sections.items(.tag)[0..own], sections.items(.body_len)[0..own]) |tag, len| {
+            if (tag == tagWord(kind)) kind_bytes +|= len;
+        }
+        kind_bytes = @intCast(@min(kind_bytes, budget));
+        heap_bytes +|= kind_bytes;
+        object_estimate +|= kind_bytes / bytesPerObjectEstimate(kind);
     }
-    heap_bytes = @intCast(@min(heap_bytes, budget));
     if (heap_bytes == 0) return;
-    try builder.grow(t.Object, &lists.object, b.gpa, heap_bytes / bytes_per_object_estimate);
+    try builder.grow(t.Object, &lists.object, b.gpa, object_estimate);
     try builder.reserve(t.Ref, &lists.ref, b.gpa, heap_bytes / bytes_per_ref_estimate);
     var walk: Walk = .{ .b = b };
     defer walk.deinit();
-    for ([_]t.HeapKind{ .block_diagram, .front_panel }) |kind| {
-        const wanted: u32 = if (kind == .block_diagram) tag_word.block_diagram else tag_word.front_panel;
+    for (kinds) |kind| {
         for (0..own) |row| {
             const len = sections.items(.body_len)[row];
-            if (sections.items(.tag)[row] != wanted or len < min_body_len or len > budget) continue;
+            if (sections.items(.tag)[row] != tagWord(kind) or len < min_body_len or len > budget) continue;
             budget -= len;
             const arena = if (sections.items(.compressed)[row] != 0) b.inflated else file;
             try walk.heap(arena[sections.items(.body_at)[row]..][0..len], kind, row);
