@@ -237,6 +237,18 @@ test "an edit that names no section, or one twice, is refused" {
     try testing.expectEqual(8, diagnostic.detail);
 }
 
+test "edits that outgrow the offsets of a container are refused" {
+    const file = try fixture(false);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    const unread: [*]const u8 = file.ptr;
+    const huge = unread[0 .. container.max_file_len / 2];
+    const edits = [_]lw.Edit{ .{ .sec_rel = 0, .payload = huge }, .{ .sec_rel = 8, .payload = huge }, .{ .sec_rel = 16, .payload = huge } };
+    try testing.expectError(error.TooLarge, doc.emit(gpa, &edits, .{}));
+    try testing.expectError(error.TooLarge, doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = unread[0 .. container.max_file_len + 1] }}, .{}));
+}
+
 test "a section no descriptor accounts for cannot move" {
     const file = try fixture(false);
     defer gpa.free(file);

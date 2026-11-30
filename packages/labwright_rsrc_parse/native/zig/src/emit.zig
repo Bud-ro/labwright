@@ -96,7 +96,7 @@ pub fn emitAfter(gpa: Allocator, prefix: usize, tables: *const t.Tables, file: [
     var segments: std.ArrayList(Segment) = .empty;
     try segments.ensureTotalCapacity(arena, 3 * sec_rels.len + 1);
     var read: usize = 0;
-    var pos: usize = 0;
+    var pos: u64 = 0;
     var shifted = false;
     var previous: ?u32 = null;
     const padding: [alignment]u8 = @splat(0);
@@ -119,7 +119,7 @@ pub fn emitAfter(gpa: Allocator, prefix: usize, tables: *const t.Tables, file: [
             pos += gap.len;
         }
         if (shifted and options.realign and pos % alignment != 0) {
-            const pad = padding[0 .. alignment - pos % alignment];
+            const pad = padding[0..@intCast(alignment - pos % alignment)];
             segments.appendAssumeCapacity(.{ .sec_rel = null, .source = pad });
             pos += pad.len;
         }
@@ -146,9 +146,9 @@ pub fn emitAfter(gpa: Allocator, prefix: usize, tables: *const t.Tables, file: [
         }
     }
 
-    const info_at = data_offset + pos;
+    if (data_offset + pos + layout.info.len > container.max_file_len) return error.TooLarge;
+    const info_at: usize = @intCast(data_offset + pos);
     const out_len = info_at + layout.info.len;
-    if (out_len > container.max_file_len) return error.TooLarge;
 
     const descriptors = try arena.alloc(Keyed, layout.descriptor_count);
     for (descriptors, 0..) |*keyed, i| {
