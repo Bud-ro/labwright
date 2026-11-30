@@ -5,7 +5,9 @@ import 'package:hooks/hooks.dart';
 
 const _library = 'labwright_rsrc';
 const _buildStep = 'lib';
-const _zigVariable = 'ZIG';
+const _implementationDefine = 'implementation';
+const _zigDefine = 'zig';
+const _defaultZig = 'zig';
 const _optimizeDefine = 'optimize';
 const _defaultOptimize = 'ReleaseFast';
 const _optimizeModes = {'Debug', 'ReleaseSafe', 'ReleaseFast', 'ReleaseSmall'};
@@ -36,11 +38,26 @@ void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
     final code = input.config.code;
+    final library = code.targetOS.dylibFileName(_library);
+    if (input.userDefines.path(_implementationDefine) case final implementation?) {
+      final prebuilt = Directory.fromUri(implementation).uri.resolve(library);
+      if (!File.fromUri(prebuilt).existsSync()) {
+        throw StateError(
+          'the `$_implementationDefine` user-define of labwright_rsrc_parse names ${implementation.toFilePath()}, '
+          'which holds no $library',
+        );
+      }
+      output.assets.code.add(
+        CodeAsset(package: input.packageName, name: _library, linkMode: DynamicLoadingBundled(), file: prebuilt),
+      );
+      output.dependencies.add(prebuilt);
+      return;
+    }
     final optimize = input.userDefines[_optimizeDefine] as String? ?? _defaultOptimize;
     if (!_optimizeModes.contains(optimize)) {
       throw ArgumentError.value(optimize, _optimizeDefine, 'not one of ${_optimizeModes.join(', ')}');
     }
-    final zig = Platform.environment[_zigVariable] ?? 'zig';
+    final zig = input.userDefines[_zigDefine] as String? ?? _defaultZig;
     final source = Directory.fromUri(input.packageRoot.resolve('native/zig/'));
     final prefix = input.outputDirectory.resolve('zig-out/');
     final arguments = [
@@ -59,7 +76,7 @@ void main(List<String> args) async {
     } on ProcessException catch (error) {
       throw StateError(
         'labwright_rsrc_parse builds its parser with Zig 0.17.1 and `$zig` did not start (${error.message}). '
-        'Put `zig` on PATH; the $_zigVariable environment variable names another executable where hooks see it.',
+        'Put `zig` on PATH, or name the executable in the `$_zigDefine` user-define of this package.',
       );
     }
     if (result.exitCode != 0) {
@@ -71,7 +88,7 @@ void main(List<String> args) async {
         package: input.packageName,
         name: _library,
         linkMode: DynamicLoadingBundled(),
-        file: prefix.resolve(folder).resolve(code.targetOS.dylibFileName(_library)),
+        file: prefix.resolve(folder).resolve(library),
       ),
     );
     output.dependencies.addAll([

@@ -16,8 +16,22 @@ the top of the file. The end goal is a decoder for _every_ resource type.
 The container, the sections, inflation and the heap walk are a Zig library in `native/zig`;
 `hook/build.dart` builds it with `zig build` (Zig 0.17.1 as `zig` on `PATH`) and the Dart side
 binds it over FFI. `dart run`, `dart test`, `dart build` and `flutter` run the hook; `dart compile
-exe` does not bundle the library. The optimize mode is the `optimize` user-define of the hook
-(`ReleaseFast` unless set). `zig build test` runs the library's own tests, `zig build wasm`
+exe` does not bundle the library. The hook reads the user-defines of this package from the
+`pubspec.yaml` of the workspace or app being built; it sees no environment variable but `PATH`
+and the few others the hook runner lets through.
+
+```yaml
+hooks:
+  user_defines:
+    labwright_rsrc_parse:
+      optimize: ReleaseSafe             # the Zig optimize mode, ReleaseFast unless set
+      zig: /opt/zig/zig                 # the Zig executable, `zig` unless set
+      implementation: build/other/lib   # a directory holding another build of the library
+```
+
+`implementation` skips Zig altogether and bundles the `liblabwright_rsrc.so` (or `.dylib`, or
+`labwright_rsrc.dll`) found in that directory, so any implementation of the C ABI can be run
+through the same binding, tests and benchmarks. A relative path counts from that `pubspec.yaml`. `zig build test` runs the library's own tests, `zig build wasm`
 builds it for `wasm32-freestanding`, and `zig build bench -- <directory> [passes]` times it
 over a directory of VIs. `zig build fuzz -- <directory> [rounds] [seed] [stride]` parses, walks,
 inflates and re-emits mutations of every VI in a `ReleaseSafe` build, where an out-of-bounds
