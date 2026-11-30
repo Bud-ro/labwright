@@ -1,7 +1,9 @@
 with Lw.Container;
 with Lw.Tables;
 
-package Lw.Inflate is
+package Lw.Inflate with
+  Always_Terminates
+is
 
    use type Lw.Tables.Status;
 

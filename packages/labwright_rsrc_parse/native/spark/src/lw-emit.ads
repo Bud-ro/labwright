@@ -2,7 +2,9 @@ with Lw.Container;
 with Lw.Keyed;
 with Lw.Tables;
 
-package Lw.Emit is
+package Lw.Emit with
+  Always_Terminates
+is
 
    use type Lw.Tables.Status;
 

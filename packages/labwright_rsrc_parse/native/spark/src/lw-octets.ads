@@ -1,5 +1,6 @@
 package Lw.Octets with
-  Pure
+  Pure,
+  Always_Terminates
 is
 
    Be16_Size : constant := 2;

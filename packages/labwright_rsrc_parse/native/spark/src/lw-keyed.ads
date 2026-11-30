@@ -1,5 +1,6 @@
 package Lw.Keyed with
-  Pure
+  Pure,
+  Always_Terminates
 is
 
    type Pair is record

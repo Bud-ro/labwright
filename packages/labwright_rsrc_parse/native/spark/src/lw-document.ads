@@ -3,7 +3,8 @@ with Lw.Octets;
 with Lw.Tables;
 
 package Lw.Document with
-  Pure
+  Pure,
+  Always_Terminates
 is
 
    use type Lw.Tables.Column_Id;

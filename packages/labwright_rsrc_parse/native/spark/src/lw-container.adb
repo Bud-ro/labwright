@@ -88,6 +88,13 @@ package body Lw.Container is
       and then Cursor.Yielded <= (if Cursor.Space = Own then 0 else Max_Descriptor_Reads (File)) + Cursor.Reads)
    with Pre => Valid_Header (File, H);
 
+   function Follows (Next : Section_Cursor; Previous : Section_Cursor) return Boolean is
+     (Next.Space > Previous.Space
+      or else
+        (Next.Space = Previous.Space
+         and then
+           (Next.Block > Previous.Block or else (Next.Block = Previous.Block and then Next.Index > Previous.Index))));
+
    procedure Next_Section
      (File   : Bytes;
       H      : Header;
@@ -106,6 +113,7 @@ package body Lw.Container is
             Result = Ok
             and then Stored_In_File (Row, File'Length)
             and then Cursor.Yielded = Cursor.Yielded'Old + 1
+            and then Follows (Cursor, Cursor'Old)
           else Cursor.Yielded = Cursor.Yielded'Old)
    is
       Length         : constant Offset := File'Length;
@@ -127,6 +135,7 @@ package body Lw.Container is
       loop
          pragma Loop_Invariant (Valid_Cursor (File, H, Cursor));
          pragma Loop_Invariant (Cursor.Yielded = Cursor.Yielded'Loop_Entry);
+         pragma Loop_Invariant (Cursor = Cursor'Loop_Entry or else Follows (Cursor, Cursor'Loop_Entry));
          pragma Loop_Variant
            (Increases => Section_Space'Pos (Cursor.Space), Increases => Cursor.Block, Increases => Cursor.Index);
          if Cursor.Block = H.Block_Count then
@@ -198,6 +207,8 @@ package body Lw.Container is
       Declared := 0;
       loop
          pragma Loop_Invariant (Valid_Cursor (File, H, Cursor) and then Declared <= Max_Inflated_Bytes);
+         pragma Loop_Variant
+           (Increases => Section_Space'Pos (Cursor.Space), Increases => Cursor.Block, Increases => Cursor.Index);
          Next_Section (File, H, Cursor, Row, Found, Result, Detail);
          exit when not Found;
          Envelope := Lw.Envelope.Declared_Length (File, Offset (Row.Stored_At), Offset (Row.Stored_Len));
@@ -233,6 +244,8 @@ package body Lw.Container is
       loop
          pragma Loop_Invariant (Valid_Cursor (File, H, Cursor));
          pragma Loop_Invariant (Rows_Stored (Rows, Cursor.Yielded, File'Length));
+         pragma Loop_Variant
+           (Increases => Section_Space'Pos (Cursor.Space), Increases => Cursor.Block, Increases => Cursor.Index);
          Next_Section (File, H, Cursor, Row, Found, Result, Detail);
          exit when not Found;
          Store (Rows, Cursor.Yielded - 1, File'Length, Row);

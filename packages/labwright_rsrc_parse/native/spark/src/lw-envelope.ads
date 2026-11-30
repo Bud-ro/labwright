@@ -2,7 +2,8 @@ with Lw.Octets;
 with Lw.Tables;
 
 package Lw.Envelope with
-  Pure
+  Pure,
+  Always_Terminates
 is
 
    Stream_At : constant := 4;

@@ -3,7 +3,9 @@ with Lw.Emit;
 with Lw.Keyed;
 with Lw.Tables;
 
-package Lw.Api is
+package Lw.Api with
+  Always_Terminates
+is
 
    type Slot is
      (Status_Slot,
