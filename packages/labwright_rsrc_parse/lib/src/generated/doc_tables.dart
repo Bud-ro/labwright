@@ -707,7 +707,7 @@ final class ObjectBoundsTable {
   );
 }
 
-/// One row per object with a colour attribute that is not transparent, in the order the records first give one.
+/// One row per object with a colour attribute that is not transparent, in the order of the first such record of each.
 final class ObjectColorTable {
   /// A table of [length] zeroed rows in Dart memory.
   ObjectColorTable(this.length)
@@ -758,7 +758,7 @@ final class ObjectColorTable {
   ObjectColorTable fork() => ObjectColorTable.of(length, present, bgRgb, fgRgb, contentRgb, chromeRgb);
 }
 
-/// One row per object with any of these fields, text runs or items, in the order the records first give one.
+/// One row per object with any of these fields, in the order the first of each is set: a field by its record, text runs by the close of their group.
 final class ObjectDetailTable {
   /// A table of [length] zeroed rows in Dart memory.
   ObjectDetailTable(this.length)
@@ -1601,10 +1601,10 @@ final class DocTables {
   /// One row per object with a bounds record, in the order of the records.
   final ObjectBoundsTable objectBounds;
 
-  /// One row per object with a colour attribute that is not transparent, in the order the records first give one.
+  /// One row per object with a colour attribute that is not transparent, in the order of the first such record of each.
   final ObjectColorTable objectColor;
 
-  /// One row per object with any of these fields, text runs or items, in the order the records first give one.
+  /// One row per object with any of these fields, in the order the first of each is set: a field by its record, text runs by the close of their group.
   final ObjectDetailTable objectDetail;
 
   /// Every reference record, grouped by owner in owner order, each owner's in record order.

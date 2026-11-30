@@ -206,13 +206,13 @@ typedef enum lw_column_id {
   LW_OBJECT_BOUNDS_ABS_BOUNDS_BOTTOM, /* The bounds shifted by every ancestor's origin: bottom edge */
   LW_OBJECT_BOUNDS_ABS_BOUNDS_RIGHT, /* The bounds shifted by every ancestor's origin: right edge */
   LW_OBJECT_BOUNDS_OFFSET, /* Offset of the bounds record's payload. */
-  /* object_color: One row per object with a colour attribute that is not transparent, in the order the records first give one. */
+  /* object_color: One row per object with a colour attribute that is not transparent, in the order of the first such record of each. */
   LW_OBJECT_COLOR_PRESENT, /* The `ObjectColorField` bits of the optional fields the row carries. */
   LW_OBJECT_COLOR_BG_RGB, /* The `backgroundColor` attribute as `0xRRGGBB`. */
   LW_OBJECT_COLOR_FG_RGB, /* The `fgColor` attribute as `0xRRGGBB`. */
   LW_OBJECT_COLOR_CONTENT_RGB, /* The `contentColor` attribute as `0xRRGGBB`. */
   LW_OBJECT_COLOR_CHROME_RGB, /* The `structColor` (block diagram) or `borderColor` (front panel) attribute. */
-  /* object_detail: One row per object with any of these fields, text runs or items, in the order the records first give one. */
+  /* object_detail: One row per object with any of these fields, in the order the first of each is set: a field by its record, text runs by the close of their group. */
   LW_OBJECT_DETAIL_PRESENT, /* The `ObjectDetailField` bits of the optional fields the row carries. */
   LW_OBJECT_DETAIL_LABEL_OFFSET, /* Offset of the caption record, header included. */
   LW_OBJECT_DETAIL_LABEL_LENGTH, /* Byte length of the caption record. */

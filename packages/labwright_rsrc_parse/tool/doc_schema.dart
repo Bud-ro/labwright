@@ -211,7 +211,7 @@ const tables = [
   ]),
   Tab(
     'object_color',
-    'One row per object with a colour attribute that is not transparent, in the order the records first give one.',
+    'One row per object with a colour attribute that is not transparent, in the order of the first such record of each.',
     [
       Col('bgRgb', Scalar.u32, 'The `backgroundColor` attribute as `0xRRGGBB`.'),
       Col('fgRgb', Scalar.u32, 'The `fgColor` attribute as `0xRRGGBB`.'),
@@ -222,7 +222,8 @@ const tables = [
   ),
   Tab(
     'object_detail',
-    'One row per object with any of these fields, text runs or items, in the order the records first give one.',
+    'One row per object with any of these fields, in the order the first of each is set: a field by its record, '
+        'text runs by the close of their group.',
     [
       Col('labelOffset', Scalar.u32, 'Offset of the caption record, header included.'),
       Col('labelLength', Scalar.u32, 'Byte length of the caption record.'),
