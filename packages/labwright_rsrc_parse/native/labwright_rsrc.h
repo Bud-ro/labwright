@@ -50,6 +50,7 @@ typedef enum lw_scalar {
 
 typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
+  LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span` and grade how far each is decoded. */
 } lw_parse_flag;
 
 typedef enum lw_emit_flag {
@@ -80,6 +81,13 @@ typedef enum lw_type_evidence {
   LW_TYPE_EVIDENCE_NUMERIC = 1 << 3, /* A `formatString` record: a number. */
   LW_TYPE_EVIDENCE_INTEGER_FORMAT = 1 << 4, /* The format string's conversion character is `b`, `d`, `o`, `x` or `X`. */
 } lw_type_evidence;
+
+/* How much of a framed record of a heap is understood. */
+typedef enum lw_heap_decode_tier {
+  LW_HEAP_DECODE_TIER_SEMANTIC = 0, /* The record's meaning and value are decoded. */
+  LW_HEAP_DECODE_TIER_VALUE_KIND_KNOWN = 1, /* The record's shape is known but not its meaning. */
+  LW_HEAP_DECODE_TIER_FRAMED = 2, /* The record is only sized. */
+} lw_heap_decode_tier;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
 typedef enum lw_object_field {
@@ -176,6 +184,15 @@ typedef enum lw_column_id {
   LW_HEAP_KIND, /* A `HeapKind`. */
   LW_HEAP_OBJECTS_FIRST, /* The heap's rows of `object`: the first row */
   LW_HEAP_OBJECTS_COUNT, /* The heap's rows of `object`: the number of rows */
+  LW_HEAP_SPANS_FIRST, /* The heap's rows of `span`, none unless the parse framed spans: the first row */
+  LW_HEAP_SPANS_COUNT, /* The heap's rows of `span`, none unless the parse framed spans: the number of rows */
+  LW_HEAP_FRAMED_END, /* Where the framing of records stopped within the body: its length when every record framed. Set with the spans. */
+  LW_HEAP_SEMANTIC_BYTES, /* The bytes graded `semantic`: the records of that tier less the payloads of their counted attributes. */
+  LW_HEAP_VALUE_KIND_BYTES, /* The bytes graded `valueKindKnown`: the records of that tier and the payloads of `semantic` counted attributes. */
+  /* span: One row per framed record of each heap whose spans the parse framed, in body order. */
+  LW_SPAN_BYTES_AT, /* The record, within the heap's body: the offset of the first byte */
+  LW_SPAN_BYTES_LEN, /* The record, within the heap's body: the number of bytes */
+  LW_SPAN_TIER, /* A `HeapDecodeTier`. */
   /* object: One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body. */
   LW_OBJECT_PRESENT, /* The `ObjectField` bits of the optional fields the row carries. */
   LW_OBJECT_OID, /* The object id the header declares. */
@@ -304,7 +321,8 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U8, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U8, LW_U8, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32,
   LW_U8, LW_U32, LW_U32, LW_U32, LW_I16, LW_I16, LW_I16, LW_I16,
   LW_U32, LW_I32, LW_I32, LW_I32, LW_I32, LW_I16, LW_I16, LW_I16,
   LW_I16, LW_I32, LW_I32, LW_I32, LW_I32, LW_U32, LW_U8, LW_U32,

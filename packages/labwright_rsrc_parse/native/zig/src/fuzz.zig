@@ -157,7 +157,7 @@ fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, payl
         else => return,
     };
     defer gpa.free(emitted);
-    const again = lw.Doc.parse(gpa, emitted, .{}) catch |err| switch (err) {
+    const again = lw.Doc.parse(gpa, emitted, .{ .spans = true }) catch |err| switch (err) {
         error.OutOfMemory => return err,
         else => return,
     };
@@ -222,7 +222,7 @@ pub fn main(init: std.process.Init) !void {
             try scratch.appendSlice(gpa, file);
             if (round % 2 == 0) mutateInfo(random, scratch.items) else mutate(random, scratch.items);
             if (round % cut_file_every == cut_file_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
-            if (lw.Doc.parse(gpa, scratch.items, .{})) |doc| {
+            if (lw.Doc.parse(gpa, scratch.items, .{ .spans = true })) |doc| {
                 defer doc.deinit(gpa);
                 checkDoc(&doc);
                 parsed += 1;

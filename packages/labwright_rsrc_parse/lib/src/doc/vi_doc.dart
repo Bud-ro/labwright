@@ -53,10 +53,12 @@ final class ViDoc {
   ViDoc._(this._native, {bool heapsWalked = true}) : _heapsWalked = heapsWalked;
   final NativeDoc _native;
   final bool _heapsWalked;
-  factory ViDoc.parse(Uint8List bytes, {bool heaps = true}) =>
-      ViDoc._(parseNative(bytes, heaps: heaps), heapsWalked: heaps);
-  static T read<T>(Uint8List bytes, T Function(ViDoc doc) body, {bool heaps = true}) {
-    final doc = ViDoc.parse(bytes, heaps: heaps);
+  factory ViDoc.parse(Uint8List bytes, {bool heaps = true, bool spans = false}) => ViDoc._(
+    parseNative(bytes, heaps: heaps, spans: spans),
+    heapsWalked: heaps,
+  );
+  static T read<T>(Uint8List bytes, T Function(ViDoc doc) body, {bool heaps = true, bool spans = false}) {
+    final doc = ViDoc.parse(bytes, heaps: heaps, spans: spans);
     try {
       return body(doc);
     } finally {

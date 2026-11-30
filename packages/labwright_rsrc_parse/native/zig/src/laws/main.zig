@@ -12,6 +12,7 @@ pub const laws = struct {
     pub const container = @import("container.zig");
     pub const heap_spans = @import("heap_spans.zig");
     pub const heap_structure = @import("heap_structure.zig");
+    pub const heap_tiers = @import("heap_tiers.zig");
     pub const object_color = @import("object_color.zig");
     pub const reemit = @import("reemit.zig");
 };
@@ -71,7 +72,7 @@ const Pass = struct {
         defer pass.gpa.free(file);
         var vi: common.Vi = .{ .gpa = pass.gpa, .path = pass.paths[at], .bytes = lw.snippet.viBytes(file), .doc = null, .status = .ok, .detail = 0 };
         var diagnostic: lw.Diagnostic = .{};
-        var parsed: ?lw.Doc = lw.Doc.parse(pass.gpa, vi.bytes, .{ .diagnostic = &diagnostic }) catch |err| refused: {
+        var parsed: ?lw.Doc = lw.Doc.parse(pass.gpa, vi.bytes, .{ .spans = true, .diagnostic = &diagnostic }) catch |err| refused: {
             if (err == error.OutOfMemory) return error.OutOfMemory;
             vi.status = lw.tables.statusOf(err);
             vi.detail = diagnostic.detail;

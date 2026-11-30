@@ -5,7 +5,6 @@ import 'package:test/test.dart';
 
 import 'corpus/aux_blocks.dart';
 import 'corpus/const_value_census.dart';
-import 'corpus/corpus_coverage.dart';
 import 'corpus/corpus_snapshot.dart';
 import 'corpus/heap_edit.dart';
 import 'corpus/invariants.dart';
@@ -42,7 +41,6 @@ void main() {
   group('signal_type_census', signalTypeCensusTests);
   group('type_reencode', typeReencodeTests);
   group('const_value_census', constValueCensusTests);
-  group('corpus_coverage', corpusCoverageTests);
   group('selector_range_census', selectorRangeCensusTests);
   group('aux_blocks', auxBlocksTests);
   group('sub_vi_census', subViCensusTests);

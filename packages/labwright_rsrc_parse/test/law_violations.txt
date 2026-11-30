@@ -8,3 +8,41 @@ container descriptor_space 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabV
 container name_offset 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-XListGraph/src/Ability/Facade.vi
 container descriptor_space 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTriPhaseGraph/Facade.vi
 container name_offset 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTriPhaseGraph/Facade.vi
+heap_tiers incomplete 1 vi-corpus/sources/EliMattingly22__Simple_Impedance_Analyzer/LabView/CurveTrace_Single.vi
+heap_tiers framed_only 1 vi-corpus/sources/EliMattingly22__Simple_Impedance_Analyzer/LabView/Impedance_Analyzer_Main.vi
+heap_tiers incomplete 1 vi-corpus/sources/EliMattingly22__Simple_Impedance_Analyzer/LabView/Impedance_Analyzer_Main.vi
+heap_tiers framed_only 1 vi-corpus/sources/EliMattingly22__Simple_Impedance_Analyzer/LabView/Impedance_Sweep_Freq.vi
+heap_tiers incomplete 1 vi-corpus/sources/EliMattingly22__Simple_Impedance_Analyzer/LabView/Impedance_Sweep_Freq.vi
+heap_tiers incomplete 1 vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_scripts/FixJKIHelper.vi
+heap_tiers incomplete 1 vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/testcases/_previous/testcase-documentation/_support/Check Path Length.vi
+heap_tiers incomplete 1 vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/testcases/_previous/testcase-miscellaneous/_support/Check Path Length.vi
+heap_tiers framed_only 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-XListGraph/src/_Test/UI-XListGraph-Example.vi
+heap_tiers incomplete 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-XListGraph/src/_Test/UI-XListGraph-Example.vi
+heap_tiers incomplete 1 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/00 - Simple Debugging.vi
+heap_tiers incomplete 2 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/03 - Calling MATLAB.vi
+heap_tiers framed_only 1 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/WebVideoGuide.vi
+heap_tiers incomplete 1 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/WebVideoGuide.vi
+heap_tiers incomplete 1 vi-corpus/sources/PRIrvin__XY-Utilities/src/Test Dataset.vi
+heap_tiers incomplete 2 vi-corpus/sources/PRIrvin__XY-Utilities/tests/CISS Data.vi
+heap_tiers incomplete 1 vi-corpus/sources/danielcoons__tsc-pop-up/Popup/Protected Functions/Convert Enum to Image.vi
+heap_tiers incomplete 2 vi-corpus/sources/danielcoons__tsc-pop-up/Theme Definer UI.vi
+heap_tiers incomplete 1 vi-corpus/sources/opengds__OpenGDS/resource/Framework/Providers/Open_GDS/ClassProviders/Provider_LvNativeClass/ClassWriterNative_class/private/GetMethodImage.vi
+heap_tiers incomplete 1 vi-corpus/sources/opengds__OpenGDS/resource/Framework/Providers/Open_GDS/SubVIs/GOOP_DrawWirePreview.vi
+heap_tiers incomplete 1 vi-corpus/sources/opengds__OpenGDS/resource/Framework/Providers/Open_GDS/UML/ContextHelp/ContextHelp_HelpTexts.vi
+heap_tiers incomplete 1 vi-corpus/sources/opengds__OpenGDS/resource/Framework/Providers/Open_GDS/UML/DqmhModuleDiagramGraph_class/GetButtonHelpText.vi
+heap_tiers incomplete 1 vi-corpus/sources/opengds__OpenGDS/resource/Framework/Providers/Open_GDS/UML/UMLEditor/UMLEditor printHtmlFile.vi
+heap_tiers framed_only 1 vi-snippets/ni-kb/Continuous_Data_Acquisition_Using_NI_SCOPE_With_External_Start_Trigger.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/Continuous_Data_Acquisition_Using_NI_SCOPE_With_External_Start_Trigger.png
+heap_tiers framed_only 1 vi-snippets/ni-kb/Error_1074115985_When_Using_NI_FGEN_Function_Calls.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/Error_1074115985_When_Using_NI_FGEN_Function_Calls.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/How_to_Get_Sequence_File_Version_Programmatically_in_LabVIEW.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/LabVIEW_UI.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/NI_9203_Generates_Internal_Noise_When_Acquiring_Data.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/Programmatically_Set_Plot_Image_on_Several_Plot_Areas_of_a_Mixed_Signa.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/Programmatically_Set_Plot_Image_on_Several_Plot_Areas_of_a_Mixed_Signa_3.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/Programmatically_Set_Plot_Image_on_Several_Plot_Areas_of_a_Mixed_Signa_5.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/Programmatically_Set_Plot_Image_on_Several_Plot_Areas_of_a_Mixed_Signa_6.png
+heap_tiers framed_only 8 vi-snippets/ni-kb/Save_a_Subsection_of_an_Image_in_LabVIEW.png
+heap_tiers incomplete 1 vi-snippets/ni-kb/Save_a_Subsection_of_an_Image_in_LabVIEW.png
+heap_tiers incomplete 1 vi-snippets/stackoverflow/48375096_LaIbB.png
+heap_tiers incomplete 1 vi-snippets/stackoverflow/68005472_b9Hm2.png

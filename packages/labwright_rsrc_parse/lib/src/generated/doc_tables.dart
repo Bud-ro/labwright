@@ -46,6 +46,20 @@ enum TypeEvidence {
   final int bit;
 }
 
+/// How much of a framed record of a heap is understood.
+enum HeapDecodeTier {
+  /// The record's meaning and value are decoded.
+  semantic,
+
+  /// The record's shape is known but not its meaning.
+  valueKindKnown,
+
+  /// The record is only sized.
+  framed;
+
+  static HeapDecodeTier of(int value) => values[value];
+}
+
 /// The optional fields of a `object` row, one bit each of its `present` column.
 enum ObjectField {
   /// `objFlags`.
@@ -416,10 +430,26 @@ final class HeapTable {
       section = Uint32List(length),
       kind = Uint8List(length),
       objectsFirst = Uint32List(length),
-      objectsCount = Uint32List(length);
+      objectsCount = Uint32List(length),
+      spansFirst = Uint32List(length),
+      spansCount = Uint32List(length),
+      framedEnd = Uint32List(length),
+      semanticBytes = Uint32List(length),
+      valueKindBytes = Uint32List(length);
 
   /// A table of [length] rows over the given columns, which are not written until [detach].
-  HeapTable.of(this.length, this.section, this.kind, this.objectsFirst, this.objectsCount) : detached = false;
+  HeapTable.of(
+    this.length,
+    this.section,
+    this.kind,
+    this.objectsFirst,
+    this.objectsCount,
+    this.spansFirst,
+    this.spansCount,
+    this.framedEnd,
+    this.semanticBytes,
+    this.valueKindBytes,
+  ) : detached = false;
 
   /// The number of rows.
   final int length;
@@ -439,6 +469,21 @@ final class HeapTable {
   /// The heap's rows of `object`: the number of rows
   Uint32List objectsCount;
 
+  /// The heap's rows of `span`, none unless the parse framed spans: the first row
+  Uint32List spansFirst;
+
+  /// The heap's rows of `span`, none unless the parse framed spans: the number of rows
+  Uint32List spansCount;
+
+  /// Where the framing of records stopped within the body: its length when every record framed. Set with the spans.
+  Uint32List framedEnd;
+
+  /// The bytes graded `semantic`: the records of that tier less the payloads of their counted attributes.
+  Uint32List semanticBytes;
+
+  /// The bytes graded `valueKindKnown`: the records of that tier and the payloads of `semantic` counted attributes.
+  Uint32List valueKindBytes;
+
   /// Copies the columns into Dart memory of their own, once.
   void detach() {
     if (detached) return;
@@ -447,10 +492,66 @@ final class HeapTable {
     kind = Uint8List.fromList(kind);
     objectsFirst = Uint32List.fromList(objectsFirst);
     objectsCount = Uint32List.fromList(objectsCount);
+    spansFirst = Uint32List.fromList(spansFirst);
+    spansCount = Uint32List.fromList(spansCount);
+    framedEnd = Uint32List.fromList(framedEnd);
+    semanticBytes = Uint32List.fromList(semanticBytes);
+    valueKindBytes = Uint32List.fromList(valueKindBytes);
   }
 
   /// The same rows as a table of its own, whose [detach] leaves this one as it is.
-  HeapTable fork() => HeapTable.of(length, section, kind, objectsFirst, objectsCount);
+  HeapTable fork() => HeapTable.of(
+    length,
+    section,
+    kind,
+    objectsFirst,
+    objectsCount,
+    spansFirst,
+    spansCount,
+    framedEnd,
+    semanticBytes,
+    valueKindBytes,
+  );
+}
+
+/// One row per framed record of each heap whose spans the parse framed, in body order.
+final class SpanTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  SpanTable(this.length)
+    : detached = true,
+      bytesAt = Uint32List(length),
+      bytesLen = Uint32List(length),
+      tier = Uint8List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  SpanTable.of(this.length, this.bytesAt, this.bytesLen, this.tier) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The record, within the heap's body: the offset of the first byte
+  Uint32List bytesAt;
+
+  /// The record, within the heap's body: the number of bytes
+  Uint32List bytesLen;
+
+  /// A `HeapDecodeTier`.
+  Uint8List tier;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    bytesAt = Uint32List.fromList(bytesAt);
+    bytesLen = Uint32List.fromList(bytesLen);
+    tier = Uint8List.fromList(tier);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  SpanTable fork() => SpanTable.of(length, bytesAt, bytesLen, tier);
 }
 
 /// One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body.
@@ -1530,6 +1631,7 @@ final class DocTables {
     BlockTable? block,
     SectionTable? section,
     HeapTable? heap,
+    SpanTable? span,
     ObjectTable? object,
     ObjectBoundsTable? objectBounds,
     ObjectColorTable? objectColor,
@@ -1555,6 +1657,7 @@ final class DocTables {
        block = block ?? BlockTable(0),
        section = section ?? SectionTable(0),
        heap = heap ?? HeapTable(0),
+       span = span ?? SpanTable(0),
        object = object ?? ObjectTable(0),
        objectBounds = objectBounds ?? ObjectBoundsTable(0),
        objectColor = objectColor ?? ObjectColorTable(0),
@@ -1594,6 +1697,9 @@ final class DocTables {
 
   /// One row per `BDHb` or `FPHb` section of at least six bytes, block diagrams first.
   final HeapTable heap;
+
+  /// One row per framed record of each heap whose spans the parse framed, in body order.
+  final SpanTable span;
 
   /// One row per heap object, every heap in `heap` order and each heap in record order. Offsets are within the heap's body.
   final ObjectTable object;
@@ -1661,6 +1767,7 @@ final class DocTables {
     block: block.fork(),
     section: section.fork(),
     heap: heap.fork(),
+    span: span.fork(),
     object: object.fork(),
     objectBounds: objectBounds.fork(),
     objectColor: objectColor.fork(),
@@ -1709,6 +1816,14 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('heap.kind', tables.heap.kind);
   visit('heap.objects_first', tables.heap.objectsFirst);
   visit('heap.objects_count', tables.heap.objectsCount);
+  visit('heap.spans_first', tables.heap.spansFirst);
+  visit('heap.spans_count', tables.heap.spansCount);
+  visit('heap.framed_end', tables.heap.framedEnd);
+  visit('heap.semantic_bytes', tables.heap.semanticBytes);
+  visit('heap.value_kind_bytes', tables.heap.valueKindBytes);
+  visit('span.bytes_at', tables.span.bytesAt);
+  visit('span.bytes_len', tables.span.bytesLen);
+  visit('span.tier', tables.span.tier);
   visit('object.present', tables.object.present);
   visit('object.oid', tables.object.oid);
   visit('object.class_code', tables.object.classCode);

@@ -376,6 +376,10 @@ const Records = struct {
 };
 
 fn parseHeap(kind: *const [4]u8, body: []const u8) !lw.Doc {
+    return parseHeapWith(kind, body, .{});
+}
+
+fn parseHeapWith(kind: *const [4]u8, body: []const u8, options: lw.ParseOptions) !lw.Doc {
     const section = [_]lw.LooseSection{.{
         .tag = tagWord(kind),
         .index = 0,
@@ -386,7 +390,7 @@ fn parseHeap(kind: *const [4]u8, body: []const u8) !lw.Doc {
         .body_len = @intCast(body.len),
         .compressed = 0,
     }};
-    return lw.Doc.fromSections(gpa, body, &.{}, &section, .{});
+    return lw.Doc.fromSections(gpa, body, &.{}, &section, options);
 }
 
 test "a block diagram heap walks into objects, bounds, labels and grouped references" {
@@ -660,6 +664,51 @@ test "every record family is sized and an unknown lead stops the walk" {
     try testing.expectEqual(null, heap.recordLen(&.{ 0x34, 0 }, 0));
     try testing.expectEqual(null, heap.recordLen(&.{0xc4}, 0));
     try testing.expectEqual(null, heap.recordLen(&.{}, 0));
+}
+
+test "spans frame every record, grade it under its enclosing class and stop at a record that overruns" {
+    var r: Records = .{};
+    defer r.deinit();
+    const cosm = heap.RawId.cosm_fg_color.raw();
+    try r.open(heap.BdClass.terminal_cluster.code(), 1);
+    try r.attr32(cosm, 0x00101010);
+    try r.group(heap.GroupTag.entry.byte());
+    try r.attr32(cosm, 0x00101010);
+    try r.close();
+    try r.open(heap.BdClass.text_label.code(), 2);
+    try r.attr32(cosm, 0x00101010);
+    try r.close();
+    try r.attr32(cosm, 0x00101010);
+    try r.close();
+    try r.attr32(cosm, 0x00101010);
+    try r.add(&.{ heap.lead.counted, @truncate(heap.RawId.compressed_wire_table.raw()), 2, 0xaa, 0xbb });
+    try r.add(&.{ heap.lead.marker, heap.marker_tag, 0, 0, 0, 0, 0 });
+    try r.add(&.{ heap.lead.record, @backingInt(heap.Opcode.caption), 9, 'a' });
+    const body = try r.body();
+    defer gpa.free(body);
+
+    const doc = try parseHeapWith("BDHb", body, .{ .spans = true });
+    defer doc.deinit(gpa);
+    const heaps = doc.tables.heap;
+    const spans = doc.tables.span;
+    try testing.expectEqualSlices(u32, &.{0}, heaps.items(.spans_first));
+    try testing.expectEqualSlices(u32, &.{13}, heaps.items(.spans_count));
+    try testing.expectEqualSlices(u32, &.{ 4, 13, 19, 23, 29, 31, 40, 46, 48, 54, 56, 62, 67 }, spans.items(.bytes_at));
+    try testing.expectEqualSlices(u32, &.{ 9, 6, 4, 6, 2, 9, 6, 2, 6, 2, 6, 5, 7 }, spans.items(.bytes_len));
+    const s: t.HeapDecodeTier = .semantic;
+    const k: t.HeapDecodeTier = .value_kind_known;
+    try testing.expectEqualSlices(t.HeapDecodeTier, &.{ s, s, s, s, s, s, k, s, s, s, k, s, .framed }, spans.items(.tier));
+    try testing.expectEqualSlices(u32, &.{74}, heaps.items(.framed_end));
+    try testing.expectEqualSlices(u32, &.{49}, heaps.items(.semantic_bytes));
+    try testing.expectEqualSlices(u32, &.{14}, heaps.items(.value_kind_bytes));
+
+    const plain = try parseHeap("BDHb", body);
+    defer plain.deinit(gpa);
+    try testing.expectEqual(0, plain.tables.span.len);
+    try testing.expectEqualSlices(u32, &.{0}, plain.tables.heap.items(.spans_count));
+    try testing.expectEqualSlices(u32, &.{0}, plain.tables.heap.items(.framed_end));
+    try testing.expectEqualSlices(t.ObjectId, doc.tables.ref.items(.owner), plain.tables.ref.items(.owner));
+    try testing.expectEqualSlices(u32, doc.tables.object.items(.oid), plain.tables.object.items(.oid));
 }
 
 fn checkedParse(file: []const u8) !void {

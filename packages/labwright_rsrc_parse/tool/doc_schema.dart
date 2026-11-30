@@ -115,7 +115,10 @@ const statuses = [
   Status('tooManyDescriptors', 'the block list reads {detail} section descriptors, more than the file holds'),
 ];
 
-const parseFlags = [Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.')];
+const parseFlags = [
+  Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.'),
+  Flag('spans', 'Frame every record of the walked heaps into `span` and grade how far each is decoded.'),
+];
 
 const emitFlags = [Flag('realign', 'Pad the sections after one that changed length to four-byte offsets.')];
 
@@ -139,6 +142,11 @@ const enumerations = [
     ('numeric', 'A `formatString` record: a number.'),
     ('integerFormat', "The format string's conversion character is `b`, `d`, `o`, `x` or `X`."),
   ], bits: true),
+  Enumeration('HeapDecodeTier', 'How much of a framed record of a heap is understood.', [
+    ('semantic', "The record's meaning and value are decoded."),
+    ('valueKindKnown', "The record's shape is known but not its meaning."),
+    ('framed', 'The record is only sized.'),
+  ]),
 ];
 
 const tables = [
@@ -171,6 +179,26 @@ const tables = [
     Col('section', Scalar.u32, 'The row of `section` the heap was read from.', of: 'section'),
     Col('kind', Scalar.u8, 'A `HeapKind`.', of: 'HeapKind'),
     Col.range('objects', "The heap's rows of `object`"),
+    Col.range('spans', "The heap's rows of `span`, none unless the parse framed spans"),
+    Col(
+      'framedEnd',
+      Scalar.u32,
+      'Where the framing of records stopped within the body: its length when every record framed. Set with the spans.',
+    ),
+    Col(
+      'semanticBytes',
+      Scalar.u32,
+      'The bytes graded `semantic`: the records of that tier less the payloads of their counted attributes.',
+    ),
+    Col(
+      'valueKindBytes',
+      Scalar.u32,
+      'The bytes graded `valueKindKnown`: the records of that tier and the payloads of `semantic` counted attributes.',
+    ),
+  ]),
+  Tab('span', 'One row per framed record of each heap whose spans the parse framed, in body order.', [
+    Col.span('bytes', "The record, within the heap's body"),
+    Col('tier', Scalar.u8, 'A `HeapDecodeTier`.', of: 'HeapDecodeTier'),
   ]),
   Tab(
     'object',

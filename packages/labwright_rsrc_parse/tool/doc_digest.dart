@@ -44,7 +44,7 @@ String docDigest(DocTables tables) {
 
 String digestOfVi(Uint8List bytes) {
   try {
-    return ViDoc.read(bytes, (doc) => docDigest(doc.tables));
+    return ViDoc.read(bytes, (doc) => docDigest(doc.tables), spans: true);
   } on ViFormatException {
     return refusedDigest;
   }
@@ -54,7 +54,7 @@ File docDigestsFile() => File('${repoRoot().path}/packages/labwright_rsrc_parse/
 
 void main(List<String> args) {
   if (args case [_columnsFlag, final path]) {
-    final digests = ViDoc.read(readCorpusVi(File(path)), (doc) => columnDigests(doc.tables));
+    final digests = ViDoc.read(readCorpusVi(File(path)), (doc) => columnDigests(doc.tables), spans: true);
     for (final MapEntry(key: name, value: digest) in digests.entries) {
       stdout.writeln('$digest $name');
     }

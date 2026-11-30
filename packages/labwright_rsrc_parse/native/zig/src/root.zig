@@ -9,6 +9,7 @@ pub const container = @import("container.zig");
 pub const heap = @import("heap.zig");
 pub const inflate = @import("inflate.zig");
 pub const snippet = @import("snippet.zig");
+pub const spans = @import("spans.zig");
 pub const tables = @import("tables.zig");
 
 pub const Block = builder.Block;
@@ -24,6 +25,7 @@ pub const Tables = tables.Tables;
 
 pub const ParseOptions = struct {
     heaps: bool = true,
+    spans: bool = false,
     diagnostic: ?*Diagnostic = null,
 };
 
@@ -38,6 +40,7 @@ pub const Doc = struct {
         try container.parse(&b, file, options.diagnostic orelse &scratch);
         try inflate.inflateSections(&b, file);
         if (options.heaps) try heap.walkHeaps(&b, file);
+        if (options.spans) try spans.frameHeaps(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
@@ -67,6 +70,7 @@ pub const Doc = struct {
         }
         b.inflated = try gpa.dupe(u8, inflated);
         if (options.heaps) try heap.walkHeaps(&b, file);
+        if (options.spans) try spans.frameHeaps(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
@@ -115,5 +119,6 @@ test {
     _ = @import("tests.zig");
     _ = inflate;
     _ = snippet;
+    _ = spans;
     _ = @import("raw_inflate.zig");
 }

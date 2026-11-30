@@ -46,13 +46,21 @@ and `ViModel.dispose()` release it at once instead, after which the document, it
 every list read from either must not be touched. A model edits copies: `DocTables.fork()` gives
 it tables of its own and a table is copied into Dart memory (`detach()`) before its first write.
 
+A parse fills the `span` table only when asked (`LW_PARSE_SPANS`, `ViDoc.parse(bytes, spans:
+true)`): one row per framed record of each heap with the tier it is decoded to, and on the heap's
+row where the framing stopped and the bytes graded `semantic` and `valueKindKnown`. The rows
+outnumber the objects about nine to one, so a parse that does not ask for them pays nothing.
+The heap, attribute, class and block-tag catalogues in `lib/src/generated/catalogue.dart` and
+`native/zig/src/catalogue.zig` are generated from `tool/catalogue_schema.dart` by the same
+`tool/gen_doc_tables.dart`.
+
 The library's corpus laws run in Zig: `zig build laws -- <corpus directory> [law]` parses every
 VI and snippet under the directory once, across the machine's cores, and holds each to the laws
 in `native/zig/src/laws`, printing the first violations with their file, law, expected and
 actual values, then the CPU seconds each law took. Three files under `test/` pin what the laws
 compare against, and `--update` rewrites them: `doc_digests.txt` has one line per corpus VI, in
 the order of `listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI
-exposes, or `refused`; `corpus_snapshot.json` groups the VIs by block set with their heap object
+exposes for a parse with spans, or `refused`; `corpus_snapshot.json` groups the VIs by block set with their heap object
 counts; `law_violations.txt` lists the violations a law is known to count. `--counts` prints
 every count of every VI. `dart run tool/doc_digest.dart --columns <file>` prints one digest per
 column of a single VI through the Dart binding, and the corpus suite checks a sample of the

@@ -169,7 +169,7 @@ const fixed_record_len: [256]u8 = table: {
     break :table lens;
 };
 
-fn typedListLen(body: []const u8, offset: usize) ?usize {
+pub fn typedListLen(body: []const u8, offset: usize) ?usize {
     if (offset + typed_list.items_at > body.len) return null;
     const count: usize = body[offset + typed_list.count_at];
     const tag = body[offset + typed_list.tag_at];
@@ -228,14 +228,14 @@ pub fn recordLen(body: []const u8, offset: usize) ?usize {
     return null;
 }
 
-fn headerLen(body: []const u8, offset: usize) usize {
+pub fn headerLen(body: []const u8, offset: usize) usize {
     if (offset + header.len > body.len) return 0;
     if (body[offset + header.item_count_at] != header.item_count or body[offset + header.kind_tag_at] != type_tag.long or
         body[offset + header.oid_tag_at] != type_tag.oid) return 0;
     return if (body[offset + header.oid_at] & wide_bit != 0 and offset + header.wide_len <= body.len) header.wide_len else header.len;
 }
 
-const Width = enum {
+pub const Width = enum {
     u8,
     u16,
     u24,
@@ -267,9 +267,9 @@ const Width = enum {
     }
 };
 
-const Span = struct { at: u32, len: u32 };
+pub const Span = struct { at: u32, len: u32 };
 
-const Attr = struct {
+pub const Attr = struct {
     raw: u16,
     width: Width,
     int: ?u32 = null,
@@ -299,7 +299,7 @@ fn span(at: usize, len: usize) Span {
     return .{ .at = @intCast(at), .len = @intCast(len) };
 }
 
-fn decodeAttr(body: []const u8, offset: usize) ?Attr {
+pub fn decodeAttr(body: []const u8, offset: usize) ?Attr {
     if (offset + pair_len > body.len) return null;
     const op = body[offset];
     const raw = rawId(op, body[offset + 1]);

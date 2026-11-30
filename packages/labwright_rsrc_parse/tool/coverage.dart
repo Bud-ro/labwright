@@ -98,29 +98,31 @@ _Stat _measure(List<File> files) {
       s.wCompressed += a.compressedPayloadBytes;
       s.wUntyped += a.untypedPayloadBytes;
     } catch (_) {}
-    final List<ViSection> secs;
+    final ViDoc doc;
     try {
-      secs = decodeSections(bytes);
+      doc = ViDoc.parse(bytes, spans: true);
       s.decOk++;
     } catch (_) {
       continue;
     }
-    for (final sec in secs) {
+    for (final sec in doc.sections) {
       s.blockInstances++;
       final tag = BlockTag.of(sec.tag);
       if (tag != null) s.blocksIdentified++;
       s.blockBytes += sec.bytes.length;
       if (tag != null && tag.isDecoded) s.blockBytesDecoded += sec.bytes.length;
-
-      if (tag == null || !tag.isRecordHeap || sec.bytes.length < 6) continue;
-      final tiers = measureHeapTiers(sec.bytes, sec.tag);
-      s.framed += tiers.walk.coveredBytes;
-      s.body += tiers.walk.bodyBytes;
-      s.heaps++;
-      if (tiers.walk.complete) s.fullHeaps++;
-      s.semantic += tiers.semanticBytes;
-      s.valueKind += tiers.valueKindBytes;
     }
+    final heaps = doc.tables.heap;
+    for (var heap = 0; heap < heaps.length; heap++) {
+      final bodyLength = doc.tables.section.bodyLen[heaps.section[heap]];
+      s.framed += heaps.framedEnd[heap] - Bdhb.records.offset;
+      s.body += bodyLength - Bdhb.records.offset;
+      s.heaps++;
+      if (heaps.framedEnd[heap] == bodyLength) s.fullHeaps++;
+      s.semantic += heaps.semanticBytes[heap];
+      s.valueKind += heaps.valueKindBytes[heap];
+    }
+    doc.dispose();
   }
   return s;
 }

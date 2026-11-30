@@ -38,8 +38,8 @@
 /// ```
 ///
 /// [walkHeapBody] frames the body into [HeapSpan]s; [walkHeapObjects] replays it as an object
-/// tree; [scanC4Records] collects the C4 records; [measureHeapTiers] grades every span by
-/// [HeapDecodeTier].
+/// tree; [scanC4Records] collects the C4 records; a document parsed with spans grades every
+/// record by [HeapDecodeTier] in its `span` table.
 library;
 
 import 'dart:typed_data';
@@ -814,131 +814,6 @@ HeapRef? decodeHeapRefIn(ByteData view, Uint8List body, int offset) {
     return HeapRef(kind: HeapRefKind.fromRaw(raw), targetOid: view.getUint32(offset + 6), length: 10);
   }
   return HeapRef(kind: HeapRefKind.fromRaw(raw), targetOid: view.getUint16(offset + 4), length: 6);
-}
-
-/// How much of a span is understood.
-enum HeapDecodeTier {
-  /// The record's meaning and value are decoded.
-  semantic,
-
-  /// The record's shape is known but not its meaning.
-  valueKindKnown,
-
-  /// The record is only sized.
-  framed,
-}
-
-/// A span's tier; [valueKindPayloadBytes] is the part of a semantic span that is only value-kind known.
-class HeapTierGrade {
-  const HeapTierGrade(this.tier, {this.valueKindPayloadBytes = 0});
-
-  final HeapDecodeTier tier;
-
-  final int valueKindPayloadBytes;
-}
-
-/// Object kinds whose cosmetic colours [heapDecodeTier] counts as decoded.
-const Set<int> kCosmClassKinds = {0x09, 0x0b, 0x0c};
-
-/// Grades the span at [offset]; [enclosingKind] is the class code of the innermost open object,
-/// null when none is open.
-HeapTierGrade heapDecodeTier(Uint8List body, int offset, int lead, String sectionTag, {int? enclosingKind}) {
-  const semantic = HeapTierGrade(HeapDecodeTier.semantic);
-  const valueKindKnown = HeapTierGrade(HeapDecodeTier.valueKindKnown);
-  const framed = HeapTierGrade(HeapDecodeTier.framed);
-  if (_isObjectHeader(body, offset)) return semantic;
-  if (isHeapGroupCloseLead(lead)) return semantic;
-  if (isHeapGroupOpenLead(lead) && offset + 4 <= body.length && isHeapTypeTag(body[offset + 3])) {
-    return semantic;
-  }
-  if (lead >= 0x14 && lead <= 0x17) {
-    if (decodeHeapRef(body, offset) != null) return semantic;
-    if (offset + 4 <= body.length && isHeapTypeTag(body[offset + 3])) return valueKindKnown;
-  }
-  if (lead == kHeapRecordPrefix) {
-    final rec = c4FrameAt(body, offset, sectionTag);
-    if (rec == null) return framed;
-    if (rec.kind.isDecoded) return semantic;
-    return valueKindKnown;
-  }
-  final attr = decodeHeapAttr(body, offset);
-  if (attr != null) {
-    if (attr.width == HeapAttrWidth.container) {
-      if (attr.attribute.confidence == AttrConfidence.kindOnly) return valueKindKnown;
-      final headerLen = body[offset] == 0xc6 && body[offset + 2] == 0xff ? 5 : 3;
-      return HeapTierGrade(HeapDecodeTier.semantic, valueKindPayloadBytes: attr.length - headerLen);
-    }
-    if (attr.attribute == HeapAttribute.unknown) return valueKindKnown;
-    if (attr.attribute.confidence == AttrConfidence.kindOnly) return valueKindKnown;
-    if (attr.attribute.kind == HeapAttrKind.color) {
-      if (attr.width != HeapAttrWidth.rgb && attr.width != HeapAttrWidth.f64) {
-        return valueKindKnown;
-      }
-      if ((attr.rawTag == 0x020 || attr.rawTag == 0x021) && !kCosmClassKinds.contains(enclosingKind)) {
-        return valueKindKnown;
-      }
-    }
-    return semantic;
-  }
-  final pv = decodeHeapPropertyToken(body, offset);
-  if (pv != null) {
-    return pv.token.confidence == AttrConfidence.kindOnly ? valueKindKnown : semantic;
-  }
-  if (lead >> 4 == 1 && recordSkip(body, offset) == 2) return valueKindKnown;
-  return framed;
-}
-
-/// Bytes of a heap body per tier, with the walk that framed them.
-class HeapTierTotals {
-  const HeapTierTotals({required this.walk, required this.semanticBytes, required this.valueKindBytes});
-
-  final HeapWalk walk;
-
-  final int semanticBytes;
-
-  final int valueKindBytes;
-}
-
-/// Walks [body] and totals the bytes per [HeapDecodeTier].
-HeapTierTotals measureHeapTiers(Uint8List body, String sectionTag) {
-  final walk = walkHeapBody(body);
-  final length = body.length;
-  var semantic = 0, valueKind = 0;
-  final enclosingBeforeOpen = <int?>[];
-  int? innermost;
-
-  for (final span in walk.spans) {
-    final offset = span.offset;
-    final lead = span.lead;
-    final header = heapObjectHeaderAt(body, offset);
-    if (header != null) {
-      enclosingBeforeOpen.add(innermost);
-      innermost = header.kind;
-      semantic += span.length;
-      continue;
-    }
-    if (isHeapGroupOpenLead(lead) && offset + 4 <= length && isHeapTypeTag(body[offset + 3])) {
-      enclosingBeforeOpen.add(innermost);
-      semantic += span.length;
-      continue;
-    }
-    if (isHeapGroupCloseLead(lead)) {
-      if (enclosingBeforeOpen.isNotEmpty) innermost = enclosingBeforeOpen.removeLast();
-      semantic += span.length;
-      continue;
-    }
-    final grade = heapDecodeTier(body, offset, lead, sectionTag, enclosingKind: innermost);
-    switch (grade.tier) {
-      case HeapDecodeTier.semantic:
-        semantic += span.length - grade.valueKindPayloadBytes;
-        valueKind += grade.valueKindPayloadBytes;
-      case HeapDecodeTier.valueKindKnown:
-        valueKind += span.length;
-      case HeapDecodeTier.framed:
-        break;
-    }
-  }
-  return HeapTierTotals(walk: walk, semanticBytes: semantic, valueKindBytes: valueKind);
 }
 
 /// Record header: `byte0 = sizeSpec(3b)<<5 | hasAttrList(1b)<<4 | scope(2b)<<2 | tagHi(2b)`, `byte1 = tagLo`.

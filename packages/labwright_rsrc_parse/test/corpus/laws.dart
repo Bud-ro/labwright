@@ -2,7 +2,6 @@ import '../corpus_dirs.dart';
 
 import 'aux_blocks.dart';
 import 'const_value_census.dart';
-import 'corpus_coverage.dart';
 import 'corpus_snapshot.dart';
 import 'heap_edit.dart';
 import 'invariants.dart';
@@ -23,7 +22,6 @@ import 'writer_scoreboard.dart';
 const List<CorpusLaw<Object?>> corpusLaws = [
   auxBlocksLaw,
   constValueCensusLaw,
-  corpusCoverageLaw,
   corpusSnapshotLaw,
   heapEditLaw,
   invariantsLaw,

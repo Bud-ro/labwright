@@ -113,7 +113,8 @@ pub const Scalar = enum(u8) {
 
 pub const ParseFlags = packed struct(u32) {
     heaps: bool = false,
-    _: u31 = 0,
+    spans: bool = false,
+    _: u30 = 0,
 };
 
 pub const EmitFlags = packed struct(u32) {
@@ -143,6 +144,12 @@ pub const TypeEvidence = packed struct(u8) {
     numeric: bool = false,
     integer_format: bool = false,
     _: u3 = 0,
+};
+
+pub const HeapDecodeTier = enum(u8) {
+    semantic,
+    value_kind_known,
+    framed,
 };
 
 pub const ObjectFields = packed struct(u8) {
@@ -213,6 +220,8 @@ pub const BlockId = enum(u32) { _ };
 pub const SectionId = enum(u32) { _ };
 
 pub const HeapId = enum(u32) { _ };
+
+pub const SpanId = enum(u32) { _ };
 
 pub const ObjectId = enum(u32) { _ };
 pub const OptionalObjectId = enum(i32) { none = -1, _ };
@@ -289,7 +298,18 @@ pub const Heap = struct {
     section: SectionId,
     objects_first: u32,
     objects_count: u32,
+    spans_first: u32,
+    spans_count: u32,
+    framed_end: u32,
+    semantic_bytes: u32,
+    value_kind_bytes: u32,
     kind: HeapKind,
+};
+
+pub const Span = struct {
+    bytes_at: u32,
+    bytes_len: u32,
+    tier: HeapDecodeTier,
 };
 
 pub const Object = struct {
@@ -451,6 +471,7 @@ pub const Lists = struct {
     block: std.MultiArrayList(Block) = .empty,
     section: std.MultiArrayList(Section) = .empty,
     heap: std.MultiArrayList(Heap) = .empty,
+    span: std.MultiArrayList(Span) = .empty,
     object: std.MultiArrayList(Object) = .empty,
     object_bounds: std.MultiArrayList(ObjectBounds) = .empty,
     object_color: std.MultiArrayList(ObjectColor) = .empty,
@@ -476,6 +497,7 @@ pub const rows = .{
     .block = Block,
     .section = Section,
     .heap = Heap,
+    .span = Span,
     .object = Object,
     .object_bounds = ObjectBounds,
     .object_color = ObjectColor,
@@ -501,6 +523,7 @@ pub const Tables = struct {
     block: std.MultiArrayList(Block).Slice = .empty,
     section: std.MultiArrayList(Section).Slice = .empty,
     heap: std.MultiArrayList(Heap).Slice = .empty,
+    span: std.MultiArrayList(Span).Slice = .empty,
     object: std.MultiArrayList(Object).Slice = .empty,
     object_bounds: std.MultiArrayList(ObjectBounds).Slice = .empty,
     object_color: std.MultiArrayList(ObjectColor).Slice = .empty,
@@ -557,6 +580,14 @@ pub const ColumnId = enum(u32) {
     heap_kind,
     heap_objects_first,
     heap_objects_count,
+    heap_spans_first,
+    heap_spans_count,
+    heap_framed_end,
+    heap_semantic_bytes,
+    heap_value_kind_bytes,
+    span_bytes_at,
+    span_bytes_len,
+    span_tier,
     object_present,
     object_oid,
     object_class_code,
@@ -662,7 +693,7 @@ pub const ColumnId = enum(u32) {
     arena_strings,
 };
 
-pub const column_count = 129;
+pub const column_count = 137;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -691,6 +722,14 @@ pub const column_scalars = [column_count]Scalar{
     .u8,
     .u32,
     .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
     .u8,
     .u32,
     .u16,
