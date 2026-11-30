@@ -685,6 +685,50 @@ package body Lw.Emit is
        and then L.Data_Offset <= U32_Last
        and then (if Index > 0 then From_File (Pieces (Index - 1)));
 
+   procedure Size_Word_Kept
+     (File : Bytes; L : Container.Info_Layout; Sized : Bytes; Block : Bytes; Total : U32; Applies : Boolean)
+   with
+     Ghost,
+     Pre  =>
+       Container.Valid_Layout (File, L)
+       and then
+         (if Applies
+          then
+            Block'Length = Bytes_Header_Size + File'Length
+            and then Sized'Length = Block'Length
+            and then Offset (Total) = L.Info_At - L.Data_Offset
+            and then Be32 (Sized, Bytes_Header_Size + Container.Data_Size_At) = Total
+            and then
+              Unchanged_Outside
+                (Sized, Block, Bytes_Header_Size + L.Data_Offset, Block'Length - Bytes_Header_Size - L.Data_Offset)
+            and then Agrees (File, Block, 0, File'Length)),
+     Post =>
+       (if Applies
+        then
+          Word (Block, Bytes_Header_Size + Container.Data_Size_At) = L.Info_At - L.Data_Offset
+          and then (if Canonical (File, L) then Identical (File, Block)))
+   is
+      Word_At : constant Offset := Bytes_Header_Size + Container.Data_Size_At;
+   begin
+      if Applies then
+         pragma Assert (Same_Bytes (Sized, Word_At, Block, Word_At, Be32_Size));
+         Same_Bytes_Same_Word (Sized, Word_At, Block, Word_At);
+         pragma Assert (Be32 (Block, Word_At) = Total);
+         pragma Assert (U32 (Word (Block, Word_At)) = Total);
+         pragma Assert (Word (Block, Word_At) = Offset (Total));
+         if Canonical (File, L) then
+            Same_Word_Same_Bytes (File, Container.Data_Size_At, Block, Word_At);
+            pragma Assert
+              (for all I in Offset range 0 .. Be32_Size - 1 =>
+                 Block (Word_At + I) = File (Container.Data_Size_At + I));
+            pragma Assert
+              (for all K in Offset range Container.Data_Size_At .. Container.Data_Size_At + Be32_Size - 1 =>
+                 Block (Word_At + (K - Container.Data_Size_At)) = File (Container.Data_Size_At + (K - Container.Data_Size_At)));
+            pragma Assert (for all K in File'Range => Agrees_At (File, Block, K));
+         end if;
+      end if;
+   end Size_Word_Kept;
+
    procedure Fill
      (File        : Bytes;
       L           : Container.Info_Layout;
@@ -703,6 +747,7 @@ package body Lw.Emit is
       Info_Out : Offset;
       Fits     : Boolean;
       Written  : Boolean;
+      Sized    : Bytes (Block'Range) with Ghost;
    begin
       Filled := False;
       for I in Pieces'Range loop
@@ -732,11 +777,13 @@ package body Lw.Emit is
       pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
       Put_Be32 (Block, Bytes_Header_Size + Container.Data_Size_At, U32 (Total));
       pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
+      Sized := Block;
       Copy (File, L.Info_At, Block, Bytes_Header_Size + Info_Out, L.Info_Length);
       pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
       pragma Assert (if Tiled then Agrees (File, Block, L.Info_At, File'Length));
       for I in Pieces'Range loop
          pragma Loop_Invariant (Moved <= Max_File_Bytes);
+         pragma Loop_Invariant (Unchanged_Outside (Sized, Block, Data_At, Block'Length - Data_At));
          pragma Loop_Invariant
            (if Tiled
             then
@@ -795,6 +842,7 @@ package body Lw.Emit is
          end;
       end loop;
       Filled := Moved = Total;
+      Size_Word_Kept (File, L, Sized, Block, U32 (Total), Tiled and then Filled);
    end Fill;
 
 end Lw.Emit;

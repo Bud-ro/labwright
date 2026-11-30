@@ -56,6 +56,14 @@ is
        and then Be32 (Source, From) = Be32 (Target, To),
      Post => Same_Bytes (Source, From, Target, To, Be32_Size);
 
+   procedure Same_Bytes_Same_Word (Source : Bytes; From : Position; Target : Bytes; To : Position) with
+     Ghost,
+     Pre  =>
+       Fits (Source, From, Be32_Size)
+       and then Fits (Target, To, Be32_Size)
+       and then Same_Bytes (Source, From, Target, To, Be32_Size),
+     Post => Be32 (Source, From) = Be32 (Target, To);
+
    function Host_U32 (B : Bytes; At_Offset : Position) return U32 with
      Pre => Fits (B, At_Offset, U32_Size);
 

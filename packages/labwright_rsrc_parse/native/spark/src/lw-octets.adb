@@ -33,6 +33,14 @@ package body Lw.Octets is
       null;
    end Same_Word_Same_Bytes;
 
+   procedure Same_Bytes_Same_Word (Source : Bytes; From : Position; Target : Bytes; To : Position) is
+   begin
+      pragma Assert (Target (To) = Source (From));
+      pragma Assert (Target (To + 1) = Source (From + 1));
+      pragma Assert (Target (To + 2) = Source (From + 2));
+      pragma Assert (Target (To + 3) = Source (From + 3));
+   end Same_Bytes_Same_Word;
+
    function Host_At (Size : Offset; Significance : Offset) return Offset is
      (if Little_Endian then Significance else Size - 1 - Significance);
 

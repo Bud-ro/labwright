@@ -113,6 +113,14 @@ is
      (for all K in From .. To - 1 => Agrees_At (File, Block, K))
    with Ghost, Pre => To <= File'Length and then File'Length <= Block'Length - Bytes_Header_Size;
 
+   function Identical (File : Bytes; Block : Bytes) return Boolean is
+     (for all K in File'Range => Block (Bytes_Header_Size + K) = File (K))
+   with Ghost, Pre => File'Length <= Block'Length - Bytes_Header_Size;
+
+   function Canonical (File : Bytes; L : Container.Info_Layout) return Boolean is
+     (Octets.Word (File, Container.Data_Size_At) = L.Info_At - L.Data_Offset)
+   with Ghost, Pre => Container.Valid_Layout (File, L);
+
    function Segment_Capacity (Own : Offset) return Offset is (Segments_Per_Section * Own + 1) with
      Pre => Own <= U32_Last;
 
@@ -149,6 +157,10 @@ is
      Pre  => Container.Valid_Layout (File, L),
      Post =>
        (if Filled and then Tiles_Data (File, L, Pieces, Pieces'Length)
-        then Block'Length = Bytes_Header_Size + File'Length and then Agrees (File, Block, 0, File'Length));
+        then
+          Block'Length = Bytes_Header_Size + File'Length
+          and then Agrees (File, Block, 0, File'Length)
+          and then Octets.Word (Block, Bytes_Header_Size + Container.Data_Size_At) = L.Info_At - L.Data_Offset
+          and then (if Canonical (File, L) then Identical (File, Block)));
 
 end Lw.Emit;
