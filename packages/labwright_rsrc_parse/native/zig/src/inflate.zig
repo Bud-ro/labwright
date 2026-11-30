@@ -3,6 +3,7 @@ const Allocator = std.mem.Allocator;
 const flate = std.compress.flate;
 const bytes = @import("bytes.zig");
 const builder = @import("builder.zig");
+const fast_inflate = @import("fast_inflate.zig");
 const t = @import("tables.zig");
 
 pub const max_inflated = 64 * 1024 * 1024;
@@ -17,6 +18,7 @@ pub const envelope = struct {
     pub const stream_at = 4;
     pub const flags_at = 5;
     pub const min_len = 6;
+    pub const header_len = 2;
     pub const method_and_window = 0x78;
     pub const check_modulus = 31;
     pub const preset_dictionary = 0x20;
@@ -26,25 +28,29 @@ pub fn isEnvelope(payload: []const u8) bool {
     return payload.len >= envelope.min_len and payload[envelope.stream_at] == envelope.method_and_window;
 }
 
-pub fn declaredLen(payload: []const u8) ?usize {
-    if (!isEnvelope(payload) or payload.len - envelope.stream_at < min_stream_len) return null;
-    const declared: usize = bytes.be32(payload, 0);
-    if (declared > max_inflated) return null;
+fn hasStreamHeader(payload: []const u8) bool {
+    if (!isEnvelope(payload) or payload.len - envelope.stream_at < min_stream_len) return false;
     const flags = payload[envelope.flags_at];
     const check = @as(u16, envelope.method_and_window) << 8 | flags;
-    if (check % envelope.check_modulus != 0 or flags & envelope.preset_dictionary != 0) return null;
+    return check % envelope.check_modulus == 0 and flags & envelope.preset_dictionary == 0;
+}
+
+pub fn declaredLen(payload: []const u8) ?usize {
+    if (!hasStreamHeader(payload)) return null;
+    const declared: usize = bytes.be32(payload, 0);
+    if (declared > max_inflated) return null;
     if (declared / max_expansion > payload.len - envelope.stream_at) return null;
     return declared;
 }
 
-const Inflated = union(enum) {
+pub const Inflated = union(enum) {
     complete: usize,
     truncated: usize,
     damaged,
     overflow,
 };
 
-fn inflateStream(stream: []const u8, out: []u8) Inflated {
+pub fn inflateStream(stream: []const u8, out: []u8) Inflated {
     var in: std.Io.Reader = .fixed(stream);
     var decompress: flate.Decompress = .init(&in, .zlib, &.{});
     var writer: std.Io.Writer = .fixed(out);
@@ -68,9 +74,9 @@ fn checksumInTail(stream: []const u8, checksum: u32) bool {
 }
 
 pub fn inflateInto(payload: []const u8, out: []u8) ?usize {
+    if (!hasStreamHeader(payload)) return null;
     const stream = payload[envelope.stream_at..];
-    if (stream.len < min_stream_len) return null;
-    const len = switch (inflateStream(stream, out)) {
+    const len = fast_inflate.inflate(stream[envelope.header_len..], out) orelse switch (inflateStream(stream, out)) {
         .complete, .truncated => |len| len,
         .overflow => return null,
         .damaged => switch (inflateStream(stream[0 .. stream.len - checksum_len], out)) {

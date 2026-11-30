@@ -2,6 +2,7 @@ const std = @import("std");
 const testing = std.testing;
 const bytes = @import("bytes.zig");
 const container = @import("container.zig");
+const fast_inflate = @import("fast_inflate.zig");
 const heap = @import("heap.zig");
 const inflate = @import("inflate.zig");
 const lw = @import("root.zig");
@@ -688,4 +689,91 @@ test "the layout names every column inside its buffer" {
     const address: usize = @intCast(layout.buffer_address[@backingInt(t.BufferId.object)] + layout.column_offset[oid]);
     try testing.expectEqual(@intFromPtr(doc.tables.object.items(.oid).ptr), address);
     try testing.expectEqual(doc.tables.inflated.len, layout.column_len[@backingInt(t.ColumnId.arena_inflated)]);
+}
+
+fn fillCompressible(random: std.Random, data: []u8) void {
+    var at: usize = 0;
+    while (at < data.len) {
+        const run = @min(data.len - at, 1 + random.uintLessThan(usize, 300));
+        switch (random.uintLessThan(u8, 4)) {
+            0 => random.bytes(data[at..][0..run]),
+            1 => @memset(data[at..][0..run], random.int(u8)),
+            2 => for (data[at..][0..run], 0..) |*byte, i| {
+                byte.* = "the quick brown fox "[i % 20];
+            },
+            else => {
+                const back = if (at == 0) 0 else 1 + random.uintLessThan(usize, @min(at, 40000));
+                for (data[at..][0..run], 0..) |*byte, i| byte.* = if (back == 0) 0 else data[at + i - back];
+            },
+        }
+        at += run;
+    }
+}
+
+test "the fast inflate agrees with the reference decoder on whole and damaged streams" {
+    const flate = std.compress.flate;
+    var random_state: std.Random.DefaultPrng = .init(11);
+    const random = random_state.random();
+    const window = try gpa.alloc(u8, flate.max_window_len);
+    defer gpa.free(window);
+    const compress = try gpa.create(flate.Compress);
+    defer gpa.destroy(compress);
+    const data = try gpa.alloc(u8, 70000);
+    defer gpa.free(data);
+    const fast = try gpa.alloc(u8, data.len + inflate.output_slack);
+    defer gpa.free(fast);
+    const slow = try gpa.alloc(u8, data.len + inflate.output_slack);
+    defer gpa.free(slow);
+    const levels = [_]flate.Compress.Options{ .level_1, .level_4, .level_6, .level_9 };
+    var accepted_damaged: usize = 0;
+    for (0..36) |round| {
+        const len = if (round < 6) round else random.uintLessThan(usize, if (round % 3 == 0) data.len else 3000);
+        const body = data[0..len];
+        fillCompressible(random, body);
+        var out: std.Io.Writer.Allocating = .init(gpa);
+        defer out.deinit();
+        try out.ensureUnusedCapacity(flate.history_len);
+        switch (round % 6) {
+            4 => {
+                var huffman: flate.Compress.Huffman = try .init(&out.writer, window, .zlib);
+                try huffman.writer.writeAll(body);
+                try huffman.finish();
+            },
+            5 => {
+                var stored: flate.Compress.Raw = try .init(&out.writer, window, .zlib);
+                try stored.writer.writeAll(body);
+                try stored.finish();
+            },
+            else => |level| {
+                compress.* = try .init(&out.writer, window, .zlib, levels[level]);
+                try compress.writer.writeAll(body);
+                try compress.finish();
+            },
+        }
+        const stream = out.written();
+        const deflated = stream[inflate.envelope.header_len..];
+        try testing.expectEqual(len, fast_inflate.inflate(deflated, fast[0 .. len + inflate.output_slack]));
+        try testing.expectEqualSlices(u8, body, fast[0..len]);
+        if (len != 0) try testing.expectEqual(null, fast_inflate.inflate(deflated, fast[0 .. len - 1]));
+
+        const damaged = try gpa.dupe(u8, stream);
+        defer gpa.free(damaged);
+        for (0..150) |_| {
+            const at = inflate.envelope.header_len + random.uintLessThan(usize, damaged.len - inflate.envelope.header_len);
+            const flip = @as(u8, 1) << random.int(u3);
+            damaged[at] ^= flip;
+            const cut = if (random.boolean()) damaged.len else at + random.uintLessThan(usize, damaged.len - at);
+            if (fast_inflate.inflate(damaged[inflate.envelope.header_len..cut], fast[0 .. len + inflate.output_slack])) |fast_len| {
+                accepted_damaged += 1;
+                const reference: usize = switch (inflate.inflateStream(damaged[0..cut], slow[0 .. len + inflate.output_slack])) {
+                    .complete, .truncated => |slow_len| slow_len,
+                    else => return error.TestUnexpectedResult,
+                };
+                try testing.expectEqual(reference, fast_len);
+                try testing.expectEqualSlices(u8, slow[0..reference], fast[0..fast_len]);
+            }
+            damaged[at] ^= flip;
+        }
+    }
+    try testing.expect(accepted_damaged != 0);
 }
