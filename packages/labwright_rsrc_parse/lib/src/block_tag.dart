@@ -49,7 +49,7 @@ import 'blocks/icl8_icl4_ICON_icon.dart';
 import 'blocks/vers_version.dart';
 import 'byte_layout.dart';
 import 'byte_record.dart';
-import 'decode.dart' show inflateHeapPayload;
+import 'doc/vi_doc.dart' show ViSection;
 import 'pth0.dart';
 
 /// Every section tag this package knows, with its display name and payload
@@ -550,7 +550,7 @@ enum BlockTag {
   };
 
   /// Tags whose payload may be stored in the zlib envelope, a `u32` inflated length followed by
-  /// a zlib stream that [inflateHeapPayload] opens; [tm80], [vicd] and [dfds] payloads also occur
+  /// a zlib stream that [ViSection.bytes] opens; [tm80], [vicd] and [dfds] payloads also occur
   /// without it.
   static const Set<BlockTag> enveloped = {fphb, bdhb, fphc, bdhc, dfds, gcdi, tm80, vctp, vicd};
 

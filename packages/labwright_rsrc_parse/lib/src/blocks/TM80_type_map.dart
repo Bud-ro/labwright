@@ -5,7 +5,7 @@
 /// type pool existed hold the types inline instead: a zero word, a count, that many
 /// descriptors in the `VCTP` grammar, then the map itself as a count of (type index, flags)
 /// word pairs. The section usually stores the payload in the zlib envelope that
-/// [inflateHeapPayload] opens, and sometimes plain; the layout is the inflated body.
+/// [ViSection.bytes] opens, and sometimes plain; the layout is the inflated body.
 ///
 /// ```text
 /// TM80:
@@ -36,7 +36,7 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../decode.dart' show inflateHeapPayload;
+import '../doc/vi_doc.dart' show ViSection;
 import 'VCTP_type_pool.dart';
 
 /// Bits of a flag word that decide what the default data space (`DFDS`) stores for the

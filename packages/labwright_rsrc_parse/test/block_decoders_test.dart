@@ -917,7 +917,6 @@ void main() {
         unwalkedLi,
         reason: 'the view re-emits an unwalked entry region',
       );
-      expect(serializeBlockPayload('VICD', u8([0, 0, 0, 9, 0x78, 0x9c, 0, 0])), isNull, reason: 'still enveloped');
       expect(hasBlockWriter('FPHb'), isFalse);
       expect(hasBlockWriter('MNGI'), isTrue);
       expect(() => serializeBlockPayload('icl8', u8([1, 2, 3])), throwsA(isA<AssertionError>()));

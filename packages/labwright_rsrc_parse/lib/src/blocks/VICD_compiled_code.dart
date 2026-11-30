@@ -6,7 +6,7 @@
 /// `0x3`), at 28. A 64-bit architecture (`wx64`, `mx64`, `AM64`) puts it 4 bytes later in both
 /// layouts. The `CODE` chunk is bare (20 bytes for 32-bit code, 40 for 64-bit) or carries
 /// `count` length-prefixed names padded to 4 bytes. The section usually stores the payload
-/// in the zlib envelope that [inflateHeapPayload] opens, and sometimes plain; the layout is
+/// in the zlib envelope that [ViSection.bytes] opens, and sometimes plain; the layout is
 /// the inflated body.
 ///
 /// ```text
@@ -54,7 +54,7 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../decode.dart' show inflateHeapPayload;
+import '../doc/vi_doc.dart' show ViSection;
 
 /// The bare `CODE` chunk of 32-bit code.
 abstract final class VicdChunk32 {

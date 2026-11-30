@@ -1,7 +1,7 @@
 /// `BDHb` / `BDHc` / `BDHP` - Block-Diagram Heap
 ///
 /// The block-diagram object heap: a length word and a stream of records, stored in the zlib
-/// envelope that [inflateHeapPayload] opens; the layout is the inflated body. `BDHb` is the C4
+/// envelope that [ViSection.bytes] opens; the layout is the inflated body. `BDHb` is the C4
 /// record heap that [walkHeapBody] frames and [decodeBlockDiagram] turns into a [BdDiagram]
 /// through [buildBlockDiagram]; the `c` and `P` encodings are not decoded.
 ///
@@ -17,7 +17,7 @@ import 'dart:typed_data';
 import '../block_diagram/bd_build.dart';
 import '../block_diagram/bd_diagram.dart';
 import '../byte_layout.dart';
-import '../decode.dart' show inflateHeapPayload;
+import '../doc/vi_doc.dart' show ViSection;
 import '../heap/heap.dart';
 
 /// The fields of a `BDHb` payload.

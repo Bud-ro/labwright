@@ -57,18 +57,16 @@ Map<String, int> _violations(CorpusVi vi) {
 
   final seenHeap = <int>{};
   for (final s in secs) {
-    if (!isCompressedHeapPayload(s.stored) || !seenHeap.add(s.secRel)) continue;
-    final inflated = inflateHeapPayload(s.stored);
-    if (inflated == null) continue;
-    final split = attributeHeapBody(inflated, s.tag);
-    if (split.modelBytes + split.copiedBytes != inflated.length || split.modelBugs != 0) bad('heapExact');
+    if (!s.compressed || !seenHeap.add(s.secRel)) continue;
+    final split = attributeHeapBody(s.bytes, s.tag);
+    if (split.modelBytes + split.copiedBytes != s.length || split.modelBugs != 0) bad('heapExact');
   }
 
   final contexts = dataSpaceContexts(secs);
   final seenDfds = <int>{};
   for (final s in secs) {
     if (s.tag != 'DFDS' || !seenDfds.add(s.secRel)) continue;
-    final body = inflateHeapPayload(s.stored) ?? s.stored;
+    final body = s.bytes;
     final ctx = contexts[s.index];
     if (ctx == null) {
       bad('dfdsContext');
@@ -86,13 +84,12 @@ Map<String, int> _violations(CorpusVi vi) {
   for (final s in secs) {
     if (!seenBlock.add(s.secRel)) continue;
     final tag = BlockTag.of(s.tag);
-    final inflated = inflateHeapPayload(s.stored);
-    if (inflated != null && !(tag?.isEnveloped ?? false)) bad('enveloped');
-    if (inflated == null && tag != null && tag.isEnveloped && !_alsoPlain.contains(tag)) bad('plain');
+    if (s.compressed && !(tag?.isEnveloped ?? false)) bad('enveloped');
+    if (!s.compressed && tag != null && tag.isEnveloped && !_alsoPlain.contains(tag)) bad('plain');
     if (tag == null || !tag.hasWriter) continue;
     Uint8List? modeled;
     try {
-      modeled = serializeBlockPayload(s.tag, inflated ?? s.stored);
+      modeled = serializeBlockPayload(s.tag, s.bytes);
     } on AssertionError {
       modeled = null;
     }

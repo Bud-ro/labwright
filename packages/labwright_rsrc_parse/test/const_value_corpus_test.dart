@@ -58,7 +58,7 @@ void main() {
 
     final sections = readViSections(bytes);
     final dfdsSection = sections.firstWhere((s) => s.tag == 'DFDS');
-    final dfds = inflateHeapPayload(dfdsSection.stored)!;
+    final dfds = dfdsSection.bytes;
     final slots = ViDataSpace(dfds, dataSpaceContexts(sections)[dfdsSection.index]!).slots;
     expect(slots, hasLength(37));
     final strSlot = slots.singleWhere((DataSpaceSlot s) => s.offset == 1947);

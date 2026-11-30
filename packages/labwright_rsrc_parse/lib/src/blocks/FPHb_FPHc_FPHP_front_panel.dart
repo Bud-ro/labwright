@@ -1,7 +1,7 @@
 /// `FPHb` / `FPHc` / `FPHP` - Front-Panel Heap
 ///
 /// The front-panel object heap: a length word and a stream of records, stored in the zlib
-/// envelope that [inflateHeapPayload] opens; the layout is the inflated body. `FPHb` is the C4
+/// envelope that [ViSection.bytes] opens; the layout is the inflated body. `FPHb` is the C4
 /// record heap that [walkHeapBody] frames and [decodeFrontPanel] turns into a [FpPanel]
 /// through [buildFrontPanel]; the `c` and `P` encodings are not decoded.
 ///
@@ -15,7 +15,7 @@ library;
 import 'dart:typed_data';
 
 import '../byte_layout.dart';
-import '../decode.dart' show inflateHeapPayload;
+import '../doc/vi_doc.dart' show ViSection;
 import '../front_panel/fp_panel.dart';
 import '../heap/heap.dart';
 

@@ -8,7 +8,7 @@
 /// [TypeMapFlag.unstored11] store nothing, and a cluster entry with
 /// [TypeMapFlag.frontPanelOperation], [TypeMapFlag.chartHistory], [TypeMapFlag.member3Stored]
 /// or [TypeMapFlag.member2Stored] stores only the members that flag names. The section
-/// usually stores the payload in the zlib envelope that [inflateHeapPayload] opens, and
+/// usually stores the payload in the zlib envelope that [ViSection.bytes] opens, and
 /// sometimes plain; the layout is the inflated body.
 ///
 /// A value is flattened by its type, big-endian:
@@ -54,7 +54,6 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../decode.dart' show inflateHeapPayload;
 import '../doc/vi_doc.dart' show ViSection;
 import 'TM80_type_map.dart';
 import 'VCTP_type_pool.dart';

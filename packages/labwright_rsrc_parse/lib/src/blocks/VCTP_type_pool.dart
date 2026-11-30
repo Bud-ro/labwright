@@ -5,7 +5,7 @@
 /// code, a body whose shape the code selects, and, when [ViTypeFlag.label] is set, a Pascal
 /// label padded to an even length; the same grammar appears inline in `TM80` and `DTHP` and
 /// inside typedefs, where it predates the type pool and omits the property byte of numerics
-/// and enums. The section stores the payload in the zlib envelope that [inflateHeapPayload]
+/// and enums. The section stores the payload in the zlib envelope that [ViSection.bytes]
 /// opens; the layout is the inflated body.
 ///
 /// ```text
@@ -29,7 +29,7 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../decode.dart' show inflateHeapPayload;
+import '../doc/vi_doc.dart' show ViSection;
 import '../viparse.dart';
 
 /// One type descriptor, the grammar `TM80` and `DTHP` reuse inline.

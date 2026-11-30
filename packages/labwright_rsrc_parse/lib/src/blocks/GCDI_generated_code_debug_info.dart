@@ -1,6 +1,6 @@
 /// `GCDI` - Generated-Code Debug Info: [ViGcdiRecord]
 ///
-/// A record count and a run of records, always in the zlib envelope that [inflateHeapPayload]
+/// A record count and a run of records, always in the zlib envelope that [ViSection.bytes]
 /// opens; the layout is the inflated body. Each record starts with a kind byte, and the first is
 /// kind 1 in every file. Reading kinds 1 and 2 as a u32 and kind 3 as a byte then a u32 tiles the
 /// 422 single-record bodies with the count; the other 570 bodies hold further kinds, 0 and 0xaf
@@ -18,7 +18,7 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../decode.dart' show inflateHeapPayload;
+import '../doc/vi_doc.dart' show ViSection;
 
 final class ViGcdiRecord extends ByteRecord {
   ViGcdiRecord(Uint8List bytes) : super(bytes, layout) {

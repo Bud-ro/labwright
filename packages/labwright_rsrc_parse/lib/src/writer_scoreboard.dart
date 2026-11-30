@@ -10,7 +10,6 @@ import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/WEMF_metafile.dart';
 import 'container.dart';
-import 'decode.dart' show inflateHeapPayload, isCompressedHeapPayload;
 import 'doc/vi_doc.dart';
 import 'heap/heap_writer.dart' show attributeHeapBody;
 
@@ -98,15 +97,10 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
   final doc = ViDoc.parse(bytes, heaps: false);
 
   final sections = doc.sections;
-  final tagBySecRel = <int, String>{};
-  final secIndexBySecRel = <int, int>{};
-  for (final s in sections) {
-    tagBySecRel[s.secRel] = s.tag;
-    secIndexBySecRel[s.secRel] = s.index;
-  }
+  final sectionBySecRel = <int, ViSection>{for (final section in sections) section.secRel: section};
 
   final dfdsContexts = dataSpaceContexts(sections);
-  DfdsContext? dfdsContextFor(int secRel) => dfdsContexts[secIndexBySecRel[secRel]];
+  DfdsContext? dfdsContextFor(int secRel) => dfdsContexts[sectionBySecRel[secRel]?.index];
 
   var header = 32;
   var infoStruct =
@@ -137,7 +131,9 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
       case ViSectionData(:final secRel, bytes: final payload):
         dataPos += 4 + payload.length;
         sectionPrefix += 4;
-        final tag = tagBySecRel[secRel];
+        final section = sectionBySecRel[secRel];
+        final tag = section?.tag;
+        final inflated = section != null && section.compressed ? section.bytes : null;
         final sub = tag == 'VINS' && depth < _maxEmbedDepth ? _attributeEmbedded(payload, depth + 1) : null;
         if (sub != null) {
           header += sub.headerBytes;
@@ -158,7 +154,8 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
           imageInflatedModel += sub.imageInflatedModelBytes;
           imageInflatedCopied += sub.imageInflatedCopiedBytes;
         } else {
-          final modeled = tag == null ? null : serializeBlockPayload(tag, payload);
+          final enveloped = inflated != null && (BlockTag.of(tag!)?.isEnveloped ?? false);
+          final modeled = tag == null || enveloped ? null : serializeBlockPayload(tag, payload);
           final image = tag == null ? null : imageAccounting(tag, payload);
           final meta = tag == null ? null : metafileFrame(tag, payload);
           if (modeled != null) {
@@ -172,19 +169,13 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
             imageCompressed += image.compressedContentBytes;
             imageInflated += image.inflatedContentBytes;
             imageInflatedModel += image.inflatedContentBytes;
-          } else if (isCompressedHeapPayload(payload)) {
+          } else if (inflated != null) {
             compressed += payload.length;
-            final inflated = inflateHeapPayload(payload);
-            if (inflated != null) {
-              final res = attributeHeapBody(inflated, tag, tag == 'DFDS' ? dfdsContextFor(secRel) : null);
-              inflatedContent += inflated.length;
-              heapModel += res.modelBytes;
-              heapCopied += res.copiedBytes;
-              heapBugs += res.modelBugs;
-            } else {
-              inflatedContent += payload.length;
-              heapCopied += payload.length;
-            }
+            final res = attributeHeapBody(inflated, tag, tag == 'DFDS' ? dfdsContextFor(secRel) : null);
+            inflatedContent += inflated.length;
+            heapModel += res.modelBytes;
+            heapCopied += res.copiedBytes;
+            heapBugs += res.modelBugs;
           } else {
             untyped += payload.length;
           }
