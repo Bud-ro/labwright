@@ -10,18 +10,19 @@ else if (builtin.link_libc)
 else
     std.heap.smp_allocator;
 
-fn finish(result: anyerror!lw.Doc, out: *?*t.Header, diagnostic: lw.Diagnostic, detail: ?*u64) t.Status {
+fn report(detail: ?*u64, diagnostic: lw.Diagnostic, status: t.Status) t.Status {
     if (detail) |to| to.* = diagnostic.detail;
-    const doc = result catch |err| return t.statusOf(@errorCast(err));
-    out.* = @ptrCast(doc.block.ptr);
-    return .ok;
+    return status;
 }
 
 export fn lw_parse(file: [*]const u8, len: usize, flags: t.ParseFlags, out: *?*t.Header, detail: ?*u64) t.Status {
     var diagnostic: lw.Diagnostic = .{};
     out.* = null;
-    const result = lw.Doc.parse(allocator, file[0..len], .{ .heaps = flags.heaps, .diagnostic = &diagnostic });
-    return finish(result, out, diagnostic, detail);
+    const doc = lw.Doc.parse(allocator, file[0..len], .{ .heaps = flags.heaps, .diagnostic = &diagnostic }) catch |err| {
+        return report(detail, diagnostic, t.statusOf(err));
+    };
+    out.* = @ptrCast(doc.block.ptr);
+    return report(detail, diagnostic, .ok);
 }
 
 export fn lw_parse_sections(
@@ -37,11 +38,12 @@ export fn lw_parse_sections(
 ) t.Status {
     var diagnostic: lw.Diagnostic = .{};
     out.* = null;
-    const result = lw.Doc.ofSections(allocator, file[0..file_len], inflated[0..inflated_len], sections[0..n], .{
+    const doc = lw.Doc.fromSections(allocator, file[0..file_len], inflated[0..inflated_len], sections[0..n], .{
         .heaps = flags.heaps,
         .diagnostic = &diagnostic,
-    });
-    return finish(result, out, diagnostic, detail);
+    }) catch |err| return report(detail, diagnostic, t.statusOf(err));
+    out.* = @ptrCast(doc.block.ptr);
+    return report(detail, diagnostic, .ok);
 }
 
 fn blockOf(header: *const t.Header) lw.Block {
@@ -61,30 +63,29 @@ export fn lw_emit(
 ) t.Status {
     out.* = null;
     var diagnostic: lw.Diagnostic = .{};
-    defer if (detail) |to| {
-        to.* = diagnostic.detail;
-    };
-    const list = allocator.alloc(lw.Edit, n) catch return .out_of_memory;
+    const list = allocator.alloc(lw.Edit, n) catch return report(detail, diagnostic, .out_of_memory);
     defer allocator.free(list);
     var at: usize = 0;
     for (list, edits[0..n], 0..) |*edit, flat, i| {
         if (flat.len > payloads_len - at) {
             diagnostic.detail = i;
-            return .edit_payload_out_of_range;
+            return report(detail, diagnostic, .edit_payload_out_of_range);
         }
         edit.* = .{ .sec_rel = flat.sec_rel, .payload = payloads[at..][0..flat.len], .deflate = flat.flags.deflate };
         at += flat.len;
     }
-    const doc: lw.Doc = .ofBlock(blockOf(header));
-    const emitted = doc.emit(allocator, list, .{ .realign = flags.realign, .diagnostic = &diagnostic }) catch |err| return t.statusOf(@errorCast(err));
+    const doc: lw.Doc = .fromBlock(blockOf(header));
+    const emitted = doc.emit(allocator, list, .{ .realign = flags.realign, .diagnostic = &diagnostic }) catch |err| {
+        return report(detail, diagnostic, t.statusOf(err));
+    };
     defer allocator.free(emitted);
     const size = @sizeOf(t.BytesHeader) + emitted.len;
-    const block = allocator.alignedAlloc(u8, lw.block_alignment, size) catch return .out_of_memory;
+    const block = allocator.alignedAlloc(u8, lw.block_alignment, size) catch return report(detail, diagnostic, .out_of_memory);
     const bytes: *t.BytesHeader = @ptrCast(block.ptr);
     bytes.size = size;
     @memcpy(block[@sizeOf(t.BytesHeader)..], emitted);
     out.* = bytes;
-    return .ok;
+    return report(detail, diagnostic, .ok);
 }
 
 export fn lw_free(block: ?*align(lw.block_alignment.toByteUnits()) anyopaque) void {

@@ -370,7 +370,7 @@ fn parseHeap(kind: *const [4]u8, body: []const u8) !lw.Doc {
         .body_len = @intCast(body.len),
         .compressed = 0,
     }};
-    return lw.Doc.ofSections(gpa, body, &.{}, &section, .{});
+    return lw.Doc.fromSections(gpa, body, &.{}, &section, .{});
 }
 
 test "a block diagram heap walks into objects, bounds, labels and grouped references" {
@@ -574,7 +574,7 @@ test "a diagram heap reads wide ids, an array index, a signal, terminals, a fram
 
     const signal = doc.tables.bd_signal;
     try testing.expectEqual(0x1234, signal.items(.last_signal_kind)[0]);
-    try testing.expectEqualSlices(u8, &.{ 0xaa, 0xbb, 0xcc }, body[signal.items(.wire_table_at)[0]..][0..signal.items(.wire_table_len)[0]]);
+    try testing.expectEqualSlices(u8, &.{ 0xaa, 0xbb, 0xcc }, doc.heapBody(@fromBackingInt(@intCast(0)))[signal.items(.wire_table_at)[0]..][0..signal.items(.wire_table_len)[0]]);
     try testing.expect(o.items(.present)[1].term_bounds and details.items(.present)[1].term_bmp);
     try testing.expectEqual(-2, o.items(.term_bounds_top)[1]);
     try testing.expectEqual(3, o.items(.term_bounds_left)[1]);
@@ -806,8 +806,8 @@ test "heap sections that share one body are walked no further than the file hold
 test "a loose section must lie inside the bytes it names" {
     var diagnostic: lw.Diagnostic = .{};
     const section = [_]lw.LooseSection{.{ .tag = tagWord("vers"), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = 3, .body_at = 0, .body_len = 3, .compressed = 0 }};
-    try testing.expectError(error.BadSectionSpan, lw.Doc.ofSections(gpa, &.{ 1, 2 }, &.{}, &section, .{ .diagnostic = &diagnostic }));
-    const doc = try lw.Doc.ofSections(gpa, &.{ 1, 2, 3 }, &.{}, &section, .{});
+    try testing.expectError(error.BadSectionSpan, lw.Doc.fromSections(gpa, &.{ 1, 2 }, &.{}, &section, .{ .diagnostic = &diagnostic }));
+    const doc = try lw.Doc.fromSections(gpa, &.{ 1, 2, 3 }, &.{}, &section, .{});
     defer doc.deinit(gpa);
     try testing.expectEqual(0, doc.tables.container.len);
     try testing.expectEqualSlices(u8, &.{ 1, 2, 3 }, doc.stored(@fromBackingInt(@intCast(0))));
@@ -836,7 +836,7 @@ test "the header places every column inside the block, aligned to its scalar" {
     try testing.expectEqual(@intFromPtr(doc.tables.object.items(.oid).ptr), @intFromPtr(doc.block.ptr) + header.column_offset[oid]);
     try testing.expectEqualSlices(u8, file, doc.tables.file);
     try testing.expect(doc.tables.file.ptr != file.ptr);
-    const again: lw.Doc = .ofBlock(doc.block);
+    const again: lw.Doc = .fromBlock(doc.block);
     try testing.expectEqualSlices(u32, doc.tables.object.items(.oid), again.tables.object.items(.oid));
     try testing.expectEqualSlices(u8, doc.tables.inflated, again.tables.inflated);
 }

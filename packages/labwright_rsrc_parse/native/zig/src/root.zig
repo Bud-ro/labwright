@@ -35,10 +35,10 @@ pub const Doc = struct {
         try container.parse(&b, file, options.diagnostic orelse &scratch);
         try inflate.inflateSections(&b, file);
         if (options.heaps) try heap.walkHeaps(&b, file);
-        return .ofBlock(try b.seal(file));
+        return .fromBlock(try b.seal(file));
     }
 
-    pub fn ofSections(gpa: Allocator, file: []const u8, inflated: []const u8, sections: []const LooseSection, options: ParseOptions) SectionsError!Doc {
+    pub fn fromSections(gpa: Allocator, file: []const u8, inflated: []const u8, sections: []const LooseSection, options: ParseOptions) SectionsError!Doc {
         var scratch: Diagnostic = .{};
         const diagnostic = options.diagnostic orelse &scratch;
         var b: builder.Builder = .{ .gpa = gpa };
@@ -64,10 +64,10 @@ pub const Doc = struct {
         }
         b.inflated = try gpa.dupe(u8, inflated);
         if (options.heaps) try heap.walkHeaps(&b, file);
-        return .ofBlock(try b.seal(file));
+        return .fromBlock(try b.seal(file));
     }
 
-    pub fn ofBlock(block: Block) Doc {
+    pub fn fromBlock(block: Block) Doc {
         return .{ .block = block, .tables = builder.view(block) };
     }
 
@@ -90,6 +90,10 @@ pub const Doc = struct {
         const row = @backingInt(section);
         const sections = doc.tables.section;
         return doc.tables.file[sections.items(.stored_at)[row]..][0..sections.items(.stored_len)[row]];
+    }
+
+    pub fn heapBody(doc: *const Doc, heap_row: tables.HeapId) []const u8 {
+        return doc.body(doc.tables.heap.items(.section)[@backingInt(heap_row)]);
     }
 
     pub fn text(doc: *const Doc, at: u32, len: u32) []const u8 {

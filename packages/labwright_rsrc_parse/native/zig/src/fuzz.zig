@@ -244,7 +244,7 @@ pub fn main(init: std.process.Init) !void {
                     mutate(random, scratch.items);
                     if (round % cut_heap_every == cut_heap_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
                     const loose = [_]lw.LooseSection{.{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(scratch.items.len), .body_at = 0, .body_len = @intCast(scratch.items.len), .compressed = 0 }};
-                    const doc = try lw.Doc.ofSections(gpa, scratch.items, &.{}, &loose, .{});
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{});
                     defer doc.deinit(gpa);
                     checkDoc(&doc);
                     walked += 1;

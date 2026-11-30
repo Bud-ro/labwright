@@ -506,7 +506,7 @@ const object_scope = -1;
 const no_row = -1;
 
 const Scope = struct {
-    row: i32,
+    row: t.OptionalObjectId,
     tag: i16,
     object: u32,
     top: i32,
@@ -516,7 +516,7 @@ const Scope = struct {
 const CaptureKind = enum(u8) { font_runs, array_index, selector };
 
 const Capture = struct {
-    owner: i32 = no_row,
+    owner: t.OptionalObjectId = .none,
     depth: u32 = 0,
     first: usize = 0,
     entry: i32 = no_row,
@@ -776,7 +776,7 @@ pub const Walk = struct {
         const c = walk.capture(kind);
         if (c.depth == 1) c.entry = no_row;
         if (c.depth != 0) return;
-        const owner: usize = @intCast(c.owner);
+        const owner = rowOf(c.owner).?;
         switch (kind) {
             .font_runs => {
                 const len = walk.b.lists.text_run.len;
@@ -834,7 +834,7 @@ pub const Walk = struct {
         switch (kind) {
             .array_index => {
                 if (raw != Raw.array_elem_value) return false;
-                const owner: usize = @intCast(c.owner);
+                const owner = rowOf(c.owner).?;
                 const detail = try walk.detailRow(o, owner);
                 const details = walk.b.lists.object_detail.slice();
                 details.items(.array_index)[detail] = number;
@@ -902,7 +902,7 @@ pub const Walk = struct {
             next = offset + step;
             const lead_byte = body[offset];
             const depth = walk.scopes.items.len;
-            const cur: i32 = if (depth == 0) no_row else walk.scopes.items[depth - 1].row;
+            const cur: t.OptionalObjectId = if (depth == 0) .none else walk.scopes.items[depth - 1].row;
             if (lead_byte >= lead.open_first and lead_byte <= lead.open_last) {
                 const header_len = if (lead_byte <= lead.header_last) headerLen(body, offset) else 0;
                 if (header_len != 0) {
@@ -924,16 +924,16 @@ pub const Walk = struct {
                         bytes.be16(body, offset + header.oid_at);
                     o.items(.class_code)[row] = class;
                     o.items(.offset)[row] = @intCast(offset);
-                    o.items(.parent)[row] = @fromBackingInt(@intCast(cur));
+                    o.items(.parent)[row] = cur;
                     o.items(.payload)[row] = try walk.payloadOf(kind, class);
                     o.items(.bounds)[row] = .none;
                     o.items(.color)[row] = .none;
                     o.items(.detail)[row] = .none;
-                    const origin: [2]i32 = if (cur < 0) .{ 0, 0 } else origin: {
+                    const origin: [2]i32 = if (cur == .none) .{ 0, 0 } else origin: {
                         const owner = walk.scopes.items[walk.scopes.items[depth - 1].object];
                         break :origin .{ owner.top, owner.left };
                     };
-                    try walk.scopes.append(gpa, .{ .row = @intCast(row), .tag = object_scope, .object = @intCast(depth), .top = origin[0], .left = origin[1] });
+                    try walk.scopes.append(gpa, .{ .row = @fromBackingInt(@intCast(row)), .tag = object_scope, .object = @intCast(depth), .top = origin[0], .left = origin[1] });
                     continue;
                 }
                 if (offset + typed_list.items_at <= body.len and isTypeTag(body[offset + typed_list.tag_at])) {
@@ -944,8 +944,7 @@ pub const Walk = struct {
                         walk.capture(active).depth += 1;
                         try walk.openCapture(active, group_tag);
                     }
-                    if (cur < 0) continue;
-                    const class = o.items(.class_code)[@intCast(cur)];
+                    const class = o.items(.class_code)[rowOf(cur) orelse continue];
                     var in_pool = false;
                     const chosen: CaptureKind = if (group_tag == GroupTag.font_run_list)
                         .font_runs
@@ -959,7 +958,7 @@ pub const Walk = struct {
                     else
                         continue;
                     const c = walk.capture(chosen);
-                    if (c.owner >= 0) continue;
+                    if (c.owner != .none) continue;
                     c.* = .{ .owner = cur, .depth = 1, .entry = no_row, .in_pool = in_pool, .first = walk.captureLen(chosen, in_pool) };
                     walk.active[walk.active_len] = chosen;
                     walk.active_len += 1;
@@ -970,7 +969,7 @@ pub const Walk = struct {
                 if (depth == 0) continue;
                 const closed = walk.scopes.pop().?;
                 if (closed.tag == object_scope) {
-                    o.items(.end)[@intCast(closed.row)] = @intCast(next);
+                    o.items(.end)[rowOf(closed.row).?] = @intCast(next);
                     continue;
                 }
                 var i: usize = 0;
@@ -980,7 +979,7 @@ pub const Walk = struct {
                     c.depth -= 1;
                     try walk.closeCapture(active, &o);
                     if (c.depth == 0) {
-                        c.owner = no_row;
+                        c.owner = .none;
                         std.mem.copyForwards(CaptureKind, walk.active[i .. walk.active_len - 1], walk.active[i + 1 .. walk.active_len]);
                         walk.active_len -= 1;
                     } else {
@@ -989,8 +988,7 @@ pub const Walk = struct {
                 }
                 continue;
             }
-            if (cur < 0) continue;
-            const row: usize = @intCast(cur);
+            const row = rowOf(cur) orelse continue;
             if (walk.active_len != 0) {
                 var consumed = false;
                 for (walk.active[0..walk.active_len]) |active| {
@@ -1127,7 +1125,7 @@ pub const Walk = struct {
 
         for (walk.active[0..walk.active_len]) |active| {
             walk.abandon(active);
-            walk.capture(active).owner = no_row;
+            walk.capture(active).owner = .none;
         }
         walk.active_len = 0;
         for (o.items(.end)[first_object..]) |*end| {
