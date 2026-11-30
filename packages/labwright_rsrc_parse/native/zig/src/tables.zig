@@ -21,6 +21,7 @@ pub const Status = enum(c_int) {
     duplicate_edit,
     no_section_to_edit,
     unaccounted_move,
+    too_many_descriptors,
 };
 
 pub const Error = error{
@@ -42,6 +43,7 @@ pub const Error = error{
     DuplicateEdit,
     NoSectionToEdit,
     UnaccountedMove,
+    TooManyDescriptors,
 };
 
 pub fn statusOf(err: Error) Status {
@@ -64,6 +66,7 @@ pub fn statusOf(err: Error) Status {
         error.DuplicateEdit => .duplicate_edit,
         error.NoSectionToEdit => .no_section_to_edit,
         error.UnaccountedMove => .unaccounted_move,
+        error.TooManyDescriptors => .too_many_descriptors,
     };
 }
 

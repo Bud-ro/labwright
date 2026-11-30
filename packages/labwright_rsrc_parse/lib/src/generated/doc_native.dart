@@ -27,7 +27,8 @@ enum NativeStatus {
   blockEntriesOutOfRange('block list entries out of range'),
   duplicateEdit('two edits of the section at secRel {detail}'),
   noSectionToEdit('no section at secRel {detail} to edit'),
-  unaccountedMove('section at {detail} moved but no descriptor accounts for it');
+  unaccountedMove('section at {detail} moved but no descriptor accounts for it'),
+  tooManyDescriptors('the block list reads {detail} section descriptors, more than the file holds');
 
   const NativeStatus(this.message);
   final String message;

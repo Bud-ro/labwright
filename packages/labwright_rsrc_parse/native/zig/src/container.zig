@@ -61,7 +61,7 @@ pub fn hasMagic(file: []const u8) bool {
     return file.len >= magic.len and std.mem.eql(u8, file[0..magic.len], magic);
 }
 
-pub const ParseError = error{ OutOfMemory, TooLarge, TooSmall, BadMagic, InfoOffsetOutOfRange, TruncatedWord, ImplausibleBlockCount };
+pub const ParseError = error{ OutOfMemory, TooLarge, TooSmall, BadMagic, InfoOffsetOutOfRange, TruncatedWord, ImplausibleBlockCount, TooManyDescriptors };
 
 pub fn parse(b: *builder.Builder, file: []const u8, diagnostic: *Diagnostic) ParseError!void {
     const gpa = b.gpa;
@@ -101,8 +101,10 @@ pub fn parse(b: *builder.Builder, file: []const u8, diagnostic: *Diagnostic) Par
 
     const sections = &b.lists.section;
     const desc_base = count_pos + descriptors_after_block_list;
+    const max_reads = length / descriptor.size + 1;
     var own_sections: usize = 0;
     for ([_]t.SectionSpace{ .own, .embedded }) |space| {
+        var reads: u64 = 0;
         for (0..block_count) |block| {
             const final_entry = block == count;
             if (final_entry and space != .own) continue;
@@ -115,6 +117,11 @@ pub fn parse(b: *builder.Builder, file: []const u8, diagnostic: *Diagnostic) Par
             while (index < section_count) : (index += 1) {
                 const at = first + index * descriptor.size;
                 if (at + descriptor_end > length) break;
+                reads += 1;
+                if (reads > max_reads) {
+                    diagnostic.detail = reads;
+                    return error.TooManyDescriptors;
+                }
                 if (!final_entry and bytes.be32(file, @intCast(at + descriptor.space)) != spaceWord(space)) continue;
                 const sec_rel = bytes.be32(file, @intCast(at + descriptor.sec_rel));
                 const pos = data_offset + sec_rel;
@@ -206,15 +213,17 @@ pub const InfoLayout = struct {
         var run_start: u64 = area.len;
         var run_end: u64 = 0;
         var clean = true;
+        var reads: u64 = 0;
         var block: usize = 0;
         while (clean and block < block_count) : (block += 1) {
             const entry = entries + block * block_entry.size;
             const section_count: u64 = @as(u64, bytes.be32(area, entry + block_entry.section_count_minus1)) + 1;
             const first = desc_base + bytes.be32(area, entry + block_entry.desc_rel);
             var index: u64 = 0;
-            while (index < section_count and index <= max_records) : (index += 1) {
+            while (index < section_count) : (index += 1) {
                 const at = first + index * descriptor.size;
-                if (at + descriptor.size > area.len) {
+                reads += 1;
+                if (at + descriptor.size > area.len or reads > max_records) {
                     clean = false;
                     break;
                 }

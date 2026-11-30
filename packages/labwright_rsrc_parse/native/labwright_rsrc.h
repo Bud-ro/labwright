@@ -30,6 +30,7 @@ typedef enum lw_status {
   LW_DUPLICATE_EDIT, /* two edits of the section at secRel {detail} */
   LW_NO_SECTION_TO_EDIT, /* no section at secRel {detail} to edit */
   LW_UNACCOUNTED_MOVE, /* section at {detail} moved but no descriptor accounts for it */
+  LW_TOO_MANY_DESCRIPTORS, /* the block list reads {detail} section descriptors, more than the file holds */
 } lw_status;
 
 typedef enum lw_scalar {

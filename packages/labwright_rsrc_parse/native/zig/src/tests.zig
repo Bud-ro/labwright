@@ -657,6 +657,76 @@ test "random bytes behind the magic, and random heap bodies, parse or are refuse
     }
 }
 
+fn aliasedSections(tag: *const [4]u8, shared: []const u8, comptime copies: usize) ![]u8 {
+    const sections = [_][]const u8{shared} ++ @as([copies - 1][]const u8, @splat(&.{0}));
+    const file = try buildRsrc(&.{
+        .{ .tag = tag, .sections = &sections },
+        .{ .tag = "vers", .sections = &.{&.{ 1, 2 }} },
+    });
+    var diagnostic: lw.Diagnostic = .{};
+    const layout = try container.InfoLayout.parse(file, &diagnostic);
+    const descriptors = bytes.be32(file, container.header.info_offset) + layout.descriptorsAt();
+    for (1..copies) |copy| bytes.putBe32(file, descriptors + copy * container.descriptor.size + container.descriptor.sec_rel, 0);
+    return file;
+}
+
+test "a block list that reads more descriptors than the file holds is refused" {
+    const file = try fixture(false);
+    defer gpa.free(file);
+    const entries = bytes.be32(file, container.header.info_offset) + block_list_rel + container.word_size;
+    for (0..3) |block| {
+        const entry = entries + block * container.block_entry.size;
+        bytes.putBe32(file, entry + container.block_entry.section_count_minus1, std.math.maxInt(u32));
+        bytes.putBe32(file, entry + container.block_entry.desc_rel, 0);
+    }
+    var diagnostic: lw.Diagnostic = .{};
+    try testing.expectError(error.TooManyDescriptors, lw.Doc.parse(gpa, file, .{ .diagnostic = &diagnostic }));
+    try testing.expectEqual(file.len / container.descriptor.size + 2, diagnostic.detail);
+}
+
+test "sections that share one envelope inflate no more of it than the file holds" {
+    var body: [3000]u8 = undefined;
+    for (&body, 0..) |*byte, i| byte.* = @truncate(i * 7 % 251);
+    var envelope: std.Io.Writer.Allocating = .init(gpa);
+    defer envelope.deinit();
+    try inflate.deflate(gpa, &envelope, &body);
+    const copies = 24;
+    const file = try aliasedSections("BDEx", envelope.written(), copies);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    const stored_len = doc.tables.section.items(.stored_len)[0..copies];
+    try testing.expectEqualSlices(u32, &@as([copies]u32, @splat(@intCast(envelope.written().len))), stored_len);
+    const inflated = file.len / envelope.written().len;
+    try testing.expect(inflated >= 1 and inflated < copies);
+    try testing.expectEqual(inflated * body.len, doc.tables.inflated.len);
+    for (doc.tables.section.items(.compressed)[0..copies], 0..) |compressed, row| {
+        try testing.expectEqual(@intFromBool(row < inflated), compressed);
+        const want: []const u8 = if (row < inflated) &body else envelope.written();
+        try testing.expectEqualSlices(u8, want, doc.body(@fromBackingInt(@intCast(row))));
+    }
+}
+
+test "heap sections that share one body are walked no further than the file holds" {
+    var r: Records = .{};
+    defer r.deinit();
+    try r.open(heap.BdClass.primitive, 1);
+    for (0..8) |_| try r.record(.description, &@as([200]u8, @splat('d')));
+    try r.close();
+    const body = try r.body();
+    defer gpa.free(body);
+    const copies = 24;
+    const file = try aliasedSections("BDHb", body, copies);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit();
+    try testing.expectEqual(copies + 1, doc.tables.section.len);
+    const walked = file.len / body.len;
+    try testing.expect(walked >= 1 and walked < copies);
+    try testing.expectEqual(walked, doc.tables.heap.len);
+    try testing.expectEqual(walked, doc.tables.object.len);
+}
+
 test "a loose section must lie inside the bytes it names" {
     var diagnostic: lw.Diagnostic = .{};
     const section = [_]lw.LooseSection{.{ .tag = tagWord("vers"), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = 3, .body_at = 0, .body_len = 3, .compressed = 0 }};

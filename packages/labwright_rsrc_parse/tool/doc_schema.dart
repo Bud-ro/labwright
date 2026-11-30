@@ -107,6 +107,7 @@ const statuses = [
   Status('duplicateEdit', 'two edits of the section at secRel {detail}'),
   Status('noSectionToEdit', 'no section at secRel {detail} to edit'),
   Status('unaccountedMove', 'section at {detail} moved but no descriptor accounts for it'),
+  Status('tooManyDescriptors', 'the block list reads {detail} section descriptors, more than the file holds'),
 ];
 
 const parseFlags = [Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.')];

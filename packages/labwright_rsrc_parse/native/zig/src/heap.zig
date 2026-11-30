@@ -1276,10 +1276,12 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const lists = &b.lists;
     const sections = lists.section.slice();
     const own: usize = if (lists.container.len == 0) sections.len else lists.container.items(.own_sections)[0];
+    var budget: u64 = @as(u64, file.len) + b.inflated.len;
     var heap_bytes: usize = 0;
     for (sections.items(.tag)[0..own], sections.items(.body_len)[0..own]) |tag, len| {
-        if (tag == tag_word.block_diagram or tag == tag_word.front_panel) heap_bytes += len;
+        if (tag == tag_word.block_diagram or tag == tag_word.front_panel) heap_bytes +|= len;
     }
+    heap_bytes = @intCast(@min(heap_bytes, budget));
     if (heap_bytes == 0) return;
     try builder.grow(t.Object, &lists.object, b.gpa, heap_bytes / bytes_per_object_estimate);
     try builder.reserve(t.Ref, &lists.ref, b.gpa, heap_bytes / bytes_per_ref_estimate);
@@ -1289,7 +1291,8 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
         const wanted: u32 = if (kind == .block_diagram) tag_word.block_diagram else tag_word.front_panel;
         for (0..own) |row| {
             const len = sections.items(.body_len)[row];
-            if (sections.items(.tag)[row] != wanted or len < min_body_len) continue;
+            if (sections.items(.tag)[row] != wanted or len < min_body_len or len > budget) continue;
+            budget -= len;
             const arena = if (sections.items(.compressed)[row] != 0) b.inflated else file;
             try walk.heap(arena[sections.items(.body_at)[row]..][0..len], kind, row);
         }
