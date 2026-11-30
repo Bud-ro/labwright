@@ -126,8 +126,11 @@ class ViModel {
     return doc.emit(
       payloadBySecRel: {
         for (final section in edited)
-          if (stored.contains(section.secRel))
-            section.secRel!: section.compressed ? deflateHeapPayload(section.bytes) : section.bytes,
+          if (stored.contains(section.secRel) && !section.compressed) section.secRel!: section.bytes,
+      },
+      inflatedBySecRel: {
+        for (final section in edited)
+          if (stored.contains(section.secRel) && section.compressed) section.secRel!: section.bytes,
       },
     );
   }

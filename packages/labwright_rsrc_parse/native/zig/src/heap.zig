@@ -6,7 +6,8 @@ const t = @import("tables.zig");
 
 pub const min_body_len = 6;
 pub const first_record = 4;
-pub const bytes_per_object_estimate = 40;
+pub const bytes_per_object_estimate = 32;
+pub const zeroed_rows_ahead = 64;
 pub const bytes_per_ref_estimate = 80;
 
 pub const tag_word = struct {
@@ -542,6 +543,7 @@ pub const Walk = struct {
     captures: [3]Capture = @splat(.{}),
     active: [3]CaptureKind = undefined,
     active_len: usize = 0,
+    zeroed_objects: usize = 0,
 
     pub fn deinit(walk: *Walk) void {
         walk.scopes.deinit(walk.b.gpa);
@@ -845,11 +847,15 @@ pub const Walk = struct {
             if (lead_byte >= lead.open_first and lead_byte <= lead.open_last) {
                 const header_len = if (lead_byte <= lead.header_last) headerLen(body, offset) else 0;
                 if (header_len != 0) {
-                    if (lists.object.len == lists.object.capacity) {
-                        try builder.reserve(t.Object, &lists.object, gpa, 1);
-                        o = lists.object.slice();
-                    }
                     const row = lists.object.len;
+                    if (row == walk.zeroed_objects) {
+                        if (row == lists.object.capacity) {
+                            try builder.grow(t.Object, &lists.object, gpa, 1);
+                            o = lists.object.slice();
+                        }
+                        walk.zeroed_objects = @min(row + zeroed_rows_ahead, lists.object.capacity);
+                        builder.zeroRows(t.Object, &lists.object, row, walk.zeroed_objects);
+                    }
                     lists.object.len = row + 1;
                     o.len = row + 1;
                     const class = bytes.be16(body, offset + header.kind_at);
@@ -1275,7 +1281,7 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
         if (tag == tag_word.block_diagram or tag == tag_word.front_panel) heap_bytes += len;
     }
     if (heap_bytes == 0) return;
-    try builder.reserve(t.Object, &lists.object, b.gpa, heap_bytes / bytes_per_object_estimate);
+    try builder.grow(t.Object, &lists.object, b.gpa, heap_bytes / bytes_per_object_estimate);
     try builder.reserve(t.Ref, &lists.ref, b.gpa, heap_bytes / bytes_per_ref_estimate);
     var walk: Walk = .{ .b = b };
     defer walk.deinit();

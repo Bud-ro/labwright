@@ -133,6 +133,12 @@ final class NativeDoc implements Finalizable {
   final List<ByteBuffer?> buffers;
 }
 
+final Pointer<NativeFinalizerFunction> _release = Native.addressOf<NativeFunction<Void Function(Pointer<Void>)>>(
+  lwRelease,
+).cast();
+final NativeFinalizer _docFinalizer = NativeFinalizer(_release);
+final Uint64List _layout = Uint64List(_layoutWords);
+
 Uint8List _u8(ByteBuffer? buffer, Uint64List layout, int column) {
   final length = layout[_columnLenAt + column];
   return length == 0 ? Uint8List(0) : buffer!.asUint8List(layout[_columnOffsetAt + column], length);
@@ -164,25 +170,27 @@ Float64List _f64(ByteBuffer? buffer, Uint64List layout, int column) {
 }
 
 DocTables bindTables(Uint8List file, Pointer<Void> doc) {
-  final layout = Uint64List(_layoutWords);
+  final layout = _layout;
   lwColumns(doc, layout.address);
-  final release = Native.addressOf<NativeFunction<Void Function(Pointer<Void>)>>(lwRelease);
   final buffers = List<ByteBuffer?>.filled(_bufferCount, null);
+  var externalSize = 0;
   for (var buffer = 0; buffer < _bufferCount; buffer++) {
     final size = layout[_bufferSizeAt + buffer];
     if (size == 0) continue;
     lwRetain(doc);
+    externalSize += size;
     buffers[buffer] = Pointer<Uint8>.fromAddress(
       layout[buffer],
-    ).asTypedList(size, finalizer: release.cast(), token: doc).buffer;
+    ).asTypedList(size, finalizer: _release, token: doc).buffer;
   }
-  lwRelease(doc);
+  final native = NativeDoc(doc, buffers);
+  _docFinalizer.attach(native, doc, externalSize: externalSize);
   final object = buffers[0];
   final tables = buffers[1];
   final inflated = buffers[2];
   return DocTables.of(
     file,
-    owner: NativeDoc(doc, buffers),
+    owner: native,
     inflated: _u8(inflated, layout, 122),
     strings: _u8(tables, layout, 123),
     container: ContainerTable.of(

@@ -1,0 +1,81 @@
+import 'dart:io';
+
+import 'package:code_assets/code_assets.dart';
+import 'package:hooks/hooks.dart';
+
+const _library = 'labwright_rsrc';
+const _zigVariable = 'ZIG';
+const _optimizeDefine = 'optimize';
+const _defaultOptimize = 'ReleaseFast';
+const _optimizeModes = {'Debug', 'ReleaseSafe', 'ReleaseFast', 'ReleaseSmall'};
+
+final _zigArchitectures = {
+  Architecture.arm: 'arm',
+  Architecture.arm64: 'aarch64',
+  Architecture.ia32: 'x86',
+  Architecture.riscv32: 'riscv32',
+  Architecture.riscv64: 'riscv64',
+  Architecture.x64: 'x86_64',
+};
+
+String _zigTarget(OS os, Architecture architecture) {
+  final cpu = _zigArchitectures[architecture];
+  final system = switch (os) {
+    OS.linux => architecture == Architecture.arm ? 'linux-gnueabihf' : 'linux-gnu',
+    OS.macOS => 'macos',
+    OS.windows => 'windows-gnu',
+    OS.android => architecture == Architecture.arm ? 'linux-androideabi' : 'linux-android',
+    OS.iOS => 'ios',
+    _ => null,
+  };
+  if (cpu == null || system == null) throw UnsupportedError('no Zig target for $os on $architecture');
+  return '$cpu-$system';
+}
+
+void main(List<String> args) async {
+  await build(args, (input, output) async {
+    if (!input.config.buildCodeAssets) return;
+    final code = input.config.code;
+    final optimize = input.userDefines[_optimizeDefine] as String? ?? _defaultOptimize;
+    if (!_optimizeModes.contains(optimize)) {
+      throw ArgumentError.value(optimize, _optimizeDefine, 'not one of ${_optimizeModes.join(', ')}');
+    }
+    final zig = Platform.environment[_zigVariable] ?? 'zig';
+    final source = Directory.fromUri(input.packageRoot.resolve('native/zig/'));
+    final prefix = input.outputDirectory.resolve('zig-out/');
+    final arguments = [
+      'build',
+      '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
+      '-Doptimize=$optimize',
+      '--prefix',
+      prefix.toFilePath(),
+      '--cache-dir',
+      input.outputDirectoryShared.resolve('zig-cache/').toFilePath(),
+    ];
+    final ProcessResult result;
+    try {
+      result = await Process.run(zig, arguments, workingDirectory: source.path);
+    } on ProcessException catch (error) {
+      throw StateError(
+        'labwright_rsrc_parse builds its parser with Zig 0.17.1, and `$zig` did not start (${error.message}). '
+        'Put `zig` on PATH or point the $_zigVariable environment variable at it.',
+      );
+    }
+    if (result.exitCode != 0) {
+      throw StateError('`$zig ${arguments.join(' ')}` failed in ${source.path}:\n${result.stdout}\n${result.stderr}');
+    }
+    final folder = code.targetOS == OS.windows ? 'bin/' : 'lib/';
+    output.assets.code.add(
+      CodeAsset(
+        package: input.packageName,
+        name: _library,
+        linkMode: DynamicLoadingBundled(),
+        file: prefix.resolve(folder).resolve(code.targetOS.dylibFileName(_library)),
+      ),
+    );
+    output.dependencies.addAll([
+      for (final entity in source.listSync(recursive: true))
+        if (entity is File && !entity.path.contains('zig-out') && !entity.path.contains('.zig-cache')) entity.uri,
+    ]);
+  });
+}

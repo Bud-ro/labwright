@@ -2,18 +2,27 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const t = @import("tables.zig");
 
-pub fn zeroTail(comptime Row: type, list: *std.MultiArrayList(Row), from: usize) void {
+pub fn zeroRows(comptime Row: type, list: *std.MultiArrayList(Row), from: usize, to: usize) void {
     const slice = list.slice();
     inline for (comptime fieldTypes(Row), 0..) |Field, i| {
         const size = @sizeOf(Field);
-        @memset(slice.ptrs[i][from * size .. list.capacity * size], 0);
+        @memset(slice.ptrs[i][from * size .. to * size], 0);
+    }
+}
+
+pub fn grow(comptime Row: type, list: *std.MultiArrayList(Row), gpa: Allocator, additional: usize) Allocator.Error!void {
+    if (list.capacity - list.len >= additional) return;
+    if (list.capacity == 0) {
+        try list.setCapacity(gpa, additional);
+    } else {
+        try list.ensureUnusedCapacity(gpa, additional);
     }
 }
 
 pub fn reserve(comptime Row: type, list: *std.MultiArrayList(Row), gpa: Allocator, additional: usize) Allocator.Error!void {
     if (list.capacity - list.len >= additional) return;
-    try list.ensureUnusedCapacity(gpa, additional);
-    zeroTail(Row, list, list.len);
+    try grow(Row, list, gpa, additional);
+    zeroRows(Row, list, list.len, list.capacity);
 }
 
 pub fn add(comptime Row: type, list: *std.MultiArrayList(Row), gpa: Allocator) Allocator.Error!usize {
@@ -26,11 +35,7 @@ pub fn add(comptime Row: type, list: *std.MultiArrayList(Row), gpa: Allocator) A
 pub fn truncate(comptime Row: type, list: *std.MultiArrayList(Row), len: usize) void {
     const dirty = list.len;
     list.len = len;
-    const slice = list.slice();
-    inline for (comptime fieldTypes(Row), 0..) |Field, i| {
-        const size = @sizeOf(Field);
-        @memset(slice.ptrs[i][len * size .. dirty * size], 0);
-    }
+    zeroRows(Row, list, len, dirty);
 }
 
 pub fn fieldNames(comptime Struct: type) []const [:0]const u8 {

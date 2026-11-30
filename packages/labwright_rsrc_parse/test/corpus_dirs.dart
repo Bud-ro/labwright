@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:frontend_server_client/frontend_server_client.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
 import '../../../tool/corpus.dart';
@@ -95,14 +96,20 @@ class CorpusVis {
   Future<CorpusPass> _run() async {
     final test = Directory('${repoRoot().path}/packages/labwright_rsrc_parse/test');
     final dill = File('${Directory.systemTemp.createTempSync('corpus_worker').path}/corpus_worker.dill');
-    final compiled = await Process.run(Platform.resolvedExecutable, [
-      'compile',
-      'kernel',
+    final nativeAssets = File('${repoRoot().path}/.dart_tool/native_assets.yaml');
+    final compiler = await FrontendServerClient.start(
       '${test.path}/corpus_worker.dart',
-      '-o',
       dill.path,
-    ]);
-    if (compiled.exitCode != 0) throw StateError('corpus worker failed to compile:\n${compiled.stderr}');
+      'lib/_internal/vm_platform_strong.dill',
+      packagesJson: '${repoRoot().path}/.dart_tool/package_config.json',
+      nativeAssets: nativeAssets.existsSync() ? nativeAssets.path : null,
+      printIncrementalDependencies: false,
+    );
+    final compiled = await compiler.compile();
+    await compiler.shutdown();
+    if (compiled.errorCount != 0) {
+      throw StateError('corpus worker failed to compile:\n${compiled.compilerOutputLines.join('\n')}');
+    }
     final n = _workerCount < files.length ? _workerCount : files.length;
     final chunks = List.generate(n, (_) => <String>[]);
     for (var i = 0; i < files.length; i++) {

@@ -676,7 +676,13 @@ String _native() {
     ..writeln('  NativeDoc(this.pointer, this.buffers);')
     ..writeln('  final Pointer<Void> pointer;')
     ..writeln('  final List<ByteBuffer?> buffers;')
-    ..writeln('}');
+    ..writeln('}')
+    ..writeln()
+    ..writeln('final Pointer<NativeFinalizerFunction> _release = Native.addressOf<')
+    ..writeln('  NativeFunction<Void Function(Pointer<Void>)>')
+    ..writeln('>(lwRelease).cast();')
+    ..writeln('final NativeFinalizer _docFinalizer = NativeFinalizer(_release);')
+    ..writeln('final Uint64List _layout = Uint64List(_layoutWords);');
   for (final scalar in Scalar.values) {
     final list = scalar.dartList;
     out
@@ -689,19 +695,21 @@ String _native() {
   out
     ..writeln()
     ..writeln('DocTables bindTables(Uint8List file, Pointer<Void> doc) {')
-    ..writeln('  final layout = Uint64List(_layoutWords);')
+    ..writeln('  final layout = _layout;')
     ..writeln('  lwColumns(doc, layout.address);')
-    ..writeln('  final release = Native.addressOf<NativeFunction<Void Function(Pointer<Void>)>>(lwRelease);')
     ..writeln('  final buffers = List<ByteBuffer?>.filled(_bufferCount, null);')
+    ..writeln('  var externalSize = 0;')
     ..writeln('  for (var buffer = 0; buffer < _bufferCount; buffer++) {')
     ..writeln('    final size = layout[_bufferSizeAt + buffer];')
     ..writeln('    if (size == 0) continue;')
     ..writeln('    lwRetain(doc);')
+    ..writeln('    externalSize += size;')
     ..writeln('    buffers[buffer] = Pointer<Uint8>.fromAddress(')
     ..writeln('      layout[buffer],')
-    ..writeln('    ).asTypedList(size, finalizer: release.cast(), token: doc).buffer;')
+    ..writeln('    ).asTypedList(size, finalizer: _release, token: doc).buffer;')
     ..writeln('  }')
-    ..writeln('  lwRelease(doc);');
+    ..writeln('  final native = NativeDoc(doc, buffers);')
+    ..writeln('  _docFinalizer.attach(native, doc, externalSize: externalSize);');
   var index = 0;
   final tableLines = <String>[];
   for (final table in tables) {
@@ -721,7 +729,7 @@ String _native() {
   out
     ..writeln('  return DocTables.of(')
     ..writeln('    file,')
-    ..writeln('    owner: NativeDoc(doc, buffers),');
+    ..writeln('    owner: native,');
   arenaLines.forEach(out.writeln);
   tableLines.forEach(out.writeln);
   out

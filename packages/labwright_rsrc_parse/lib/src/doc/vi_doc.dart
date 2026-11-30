@@ -2,8 +2,9 @@ import 'dart:typed_data';
 
 import '../container.dart';
 import '../generated/doc_tables.dart';
-import 'produce_doc.dart';
-import 'produce_emit.dart';
+import 'native_doc.dart';
+import 'produce_doc.dart' show fourCcText, fourCcWord;
+import 'produce_emit.dart' show dataSegmentsOf;
 
 final class ViSection {
   ViSection._(this.doc, this.row);
@@ -15,8 +16,15 @@ final class ViSection {
     Uint8List? stored,
     bool compressed = false,
   }) => ViDoc._(
-    produceLoose([
-      (tag: tag, index: index, secRel: secRel, stored: stored ?? bytes, bytes: bytes, compressed: compressed),
+    parseLooseNative([
+      (
+        tag: fourCcWord(tag),
+        index: index,
+        secRel: secRel,
+        stored: stored ?? bytes,
+        bytes: bytes,
+        compressed: compressed,
+      ),
     ], heaps: false),
     heapsWalked: false,
   ).sections.single;
@@ -44,7 +52,7 @@ final class ViDoc {
   ViDoc._(this.tables, {bool heapsWalked = true}) : _heapsWalked = heapsWalked;
   final bool _heapsWalked;
   factory ViDoc.parse(Uint8List bytes, {bool heaps = true}) =>
-      ViDoc._(produceDoc(bytes, heaps: heaps), heapsWalked: heaps);
+      ViDoc._(parseNative(bytes, heaps: heaps), heapsWalked: heaps);
   factory ViDoc.ofSections(Iterable<ViSection> sections) {
     final list = sections is List<ViSection> ? sections : sections.toList();
     final doc = list.isEmpty ? null : list.first.doc;
@@ -58,17 +66,17 @@ final class ViDoc {
       if (same && doc.hasContainer) return ViDoc.parse(doc.file);
     }
     return ViDoc._(
-      produceLoose([
+      parseLooseNative([
         for (final section in list)
           (
-            tag: section.tag,
+            tag: section.doc.tables.section.tag[section.row],
             index: section.index,
             secRel: section.secRel,
             stored: section.stored,
             bytes: section.bytes,
             compressed: section.compressed,
           ),
-      ]),
+      ], heaps: true),
     );
   }
   final DocTables tables;
@@ -102,7 +110,10 @@ final class ViDoc {
   late final List<ViSection> embeddedSections = List.unmodifiable([
     for (var row = _ownSections; row < tables.section.length; row++) ViSection._(this, row),
   ]);
-  Uint8List emit({Map<int, Uint8List> payloadBySecRel = const {}, bool realign = true}) =>
-      emitDoc(tables, payloadBySecRel, realign: realign);
+  Uint8List emit({
+    Map<int, Uint8List> payloadBySecRel = const {},
+    Map<int, Uint8List> inflatedBySecRel = const {},
+    bool realign = true,
+  }) => emitNative(tables, stored: payloadBySecRel, inflated: inflatedBySecRel, realign: realign);
   late final List<ViDataSegment> dataSegments = List.unmodifiable(dataSegmentsOf(tables));
 }
