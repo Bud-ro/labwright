@@ -37,23 +37,21 @@ is
    subtype Loose_Table is Tables.Loose_Sections with
      Predicate => Loose_Table'First = 0;
 
-   procedure Sizes (Output : in out Results) with
-     Export, External_Name => "lw_spark_sizes";
+   procedure Refuse (Output : in out Results);
 
-   procedure Parse_Measure (File : Bytes; Output : in out Results) with
-     Export, External_Name => "lw_spark_parse_measure";
+   procedure Sizes (Output : in out Results);
+
+   procedure Parse_Measure (File : Bytes; Output : in out Results);
 
    procedure Parse_Build
-     (File : Bytes; Rows : in out Container.Section_Table; Inflated : in out Bytes; Output : in out Results)
-   with Export, External_Name => "lw_spark_parse_build";
+     (File : Bytes; Rows : in out Container.Section_Table; Inflated : in out Bytes; Output : in out Results);
 
    procedure Sections_Build
      (File     : Bytes;
       Inflated : Bytes;
       Loose    : Loose_Table;
       Rows     : in out Container.Section_Table;
-      Output   : in out Results)
-   with Export, External_Name => "lw_spark_sections_build";
+      Output   : in out Results);
 
    type Scratch is
      (Stack_Scratch,
@@ -86,12 +84,10 @@ is
    subtype Scratch_Words is Words with
      Predicate => Scratch_Words'Length = Scratch_Count;
 
-   procedure Heap_Sizes (Sizes : in out Scratch_Words) with
-     Export, External_Name => "lw_spark_heap_sizes";
+   procedure Heap_Sizes (Sizes : in out Scratch_Words);
 
    procedure Heap_Estimate
-     (File_Length : U64; Rows : Container.Section_Table; Inflated_Length : U64; Needed : in out Scratch_Words)
-   with Export, External_Name => "lw_spark_heap_estimate";
+     (File_Length : U64; Rows : Container.Section_Table; Inflated_Length : U64; Needed : in out Scratch_Words);
 
    procedure Heap_Walk
      (File              : Bytes;
@@ -124,8 +120,7 @@ is
       Plot_Name_Source  : in out Heap.Plot_Name_Table;
       Plot_Color_Source : in out Heap.Plot_Color_Table;
       Needed            : in out Scratch_Words;
-      Output            : in out Results)
-   with Export, External_Name => "lw_spark_heap_walk";
+      Output            : in out Results);
 
    procedure Seal
      (File             : Bytes;
@@ -154,14 +149,11 @@ is
       Graphs           : Heap.Graph_Table;
       Strings          : Bytes;
       Block            : in out Bytes;
-      Output           : in out Results)
-   with Export, External_Name => "lw_spark_seal";
+      Output           : in out Results);
 
-   procedure Emit_Open (Doc : Bytes; Edits : Emit.Edit_Table; Payloads : Bytes; Output : in out Results) with
-     Export, External_Name => "lw_spark_emit_open";
+   procedure Emit_Open (Doc : Bytes; Edits : Emit.Edit_Table; Payloads : Bytes; Output : in out Results);
 
-   procedure Emit_Measure (File : Bytes; Edits : Emit.Edit_Table; Output : in out Results) with
-     Export, External_Name => "lw_spark_emit_measure";
+   procedure Emit_Measure (File : Bytes; Edits : Emit.Edit_Table; Output : in out Results);
 
    procedure Emit_Plan
      (File        : Bytes;
@@ -175,8 +167,7 @@ is
       Descriptors : in out Keyed.Pairs;
       Deflated    : in out Bytes;
       Pieces      : in out Emit.Segments;
-      Output      : in out Results)
-   with Export, External_Name => "lw_spark_emit_plan";
+      Output      : in out Results);
 
    procedure Emit_Fill
      (File        : Bytes;
@@ -185,7 +176,6 @@ is
       Deflated    : Bytes;
       Pieces      : Emit.Segments;
       Block       : in out Bytes;
-      Output      : in out Results)
-   with Export, External_Name => "lw_spark_emit_fill";
+      Output      : in out Results);
 
 end Lw.Api;

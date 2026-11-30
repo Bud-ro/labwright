@@ -20,14 +20,20 @@ package body Lw.Api is
       Set (Output, Detail_Slot, Detail);
    end Report;
 
+   procedure Refuse (Output : in out Results) is
+   begin
+      Set (Output, Done_Slot, False_Word);
+      Report (Output, Out_Of_Memory, 0);
+   end Refuse;
+
    Storage_Unit_Bits : constant := 8;
 
    procedure Sizes (Output : in out Results) is
    begin
-      Set (Output, Section_Row_Size_Slot, Section_Row'Object_Size / Storage_Unit_Bits);
-      Set (Output, Pair_Size_Slot, Keyed.Pair'Object_Size / Storage_Unit_Bits);
-      Set (Output, Plan_Size_Slot, Emit.Plan'Object_Size / Storage_Unit_Bits);
-      Set (Output, Segment_Size_Slot, Emit.Segment'Object_Size / Storage_Unit_Bits);
+      Set (Output, Section_Row_Size_Slot, Section_Rows'Component_Size / Storage_Unit_Bits);
+      Set (Output, Pair_Size_Slot, Keyed.Pair_Array'Component_Size / Storage_Unit_Bits);
+      Set (Output, Plan_Size_Slot, Emit.Plan_Array'Component_Size / Storage_Unit_Bits);
+      Set (Output, Segment_Size_Slot, Emit.Segment_Array'Component_Size / Storage_Unit_Bits);
    end Sizes;
 
    procedure Parse_Measure (File : Bytes; Output : in out Results) is
@@ -136,30 +142,30 @@ package body Lw.Api is
 
    procedure Heap_Sizes (Sizes : in out Scratch_Words) is
    begin
-      Need (Sizes, Stack_Scratch, Heap.Frame'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Heap_Scratch, Heap_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Object_Scratch, Object_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Bounds_Scratch, Object_Bounds_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Color_Scratch, Object_Color_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Detail_Scratch, Object_Detail_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Ref_Scratch, Ref_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Text_Run_Scratch, Text_Run_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Item_Scratch, Item_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Selector_Range_Scratch, Selector_Range_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Selector_String_Scratch, Selector_String_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Plot_Name_Scratch, Plot_Name_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Plot_Color_Scratch, Plot_Color_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Constant_Scratch, Bd_Constant_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Frames_Scratch, Bd_Frames_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Signal_Scratch, Bd_Signal_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Primitive_Scratch, Bd_Primitive_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Foreign_Call_Scratch, Bd_Foreign_Call_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Numeric_Range_Scratch, Heap.Numeric_Range_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Graph_Scratch, Fp_Graph_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Stack_Scratch, Heap.Frame_Array'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Heap_Scratch, Heap_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Object_Scratch, Object_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Bounds_Scratch, Object_Bounds_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Color_Scratch, Object_Color_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Detail_Scratch, Object_Detail_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Ref_Scratch, Ref_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Text_Run_Scratch, Text_Run_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Item_Scratch, Item_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Selector_Range_Scratch, Selector_Range_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Selector_String_Scratch, Selector_String_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Name_Scratch, Plot_Name_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Color_Scratch, Plot_Color_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Constant_Scratch, Bd_Constant_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Frames_Scratch, Bd_Frames_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Signal_Scratch, Bd_Signal_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Primitive_Scratch, Bd_Primitive_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Foreign_Call_Scratch, Bd_Foreign_Call_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Numeric_Range_Scratch, Heap.Numeric_Range_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Graph_Scratch, Fp_Graph_Rows'Component_Size / Storage_Unit_Bits);
       Need (Sizes, Strings_Scratch, 1);
-      Need (Sizes, Ref_Source_Scratch, Ref_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Plot_Name_Source_Scratch, Plot_Name_Row'Object_Size / Storage_Unit_Bits);
-      Need (Sizes, Plot_Color_Source_Scratch, Plot_Color_Row'Object_Size / Storage_Unit_Bits);
+      Need (Sizes, Ref_Source_Scratch, Ref_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Name_Source_Scratch, Plot_Name_Rows'Component_Size / Storage_Unit_Bits);
+      Need (Sizes, Plot_Color_Source_Scratch, Plot_Color_Rows'Component_Size / Storage_Unit_Bits);
    end Heap_Sizes;
 
    procedure Need_Rows (Needed : in out Scratch_Words; C : Heap.Tally) is

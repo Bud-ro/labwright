@@ -11,7 +11,7 @@ library project Labwright_Rsrc is
    for Library_Kind use "relocatable";
    for Library_Standalone use "encapsulated";
    for Library_Interface use
-     ("Lw", "Lw.Api", "Lw.Consistency", "Lw.Container", "Lw.Document", "Lw.Emit", "Lw.Envelope", "Lw.Heap",
+     ("Lw", "Lw.Abi", "Lw.Api", "Lw.Consistency", "Lw.Container", "Lw.Document", "Lw.Emit", "Lw.Envelope", "Lw.Heap",
       "Lw.Inflate", "Lw.Keyed", "Lw.Octets", "Lw.Records", "Lw.Tables", "Lw.Texts", "Lw.Zlib");
    for Library_Symbol_Policy use "unrestricted";
    for Library_Auto_Init use "true";
