@@ -1,0 +1,352 @@
+with Interfaces.C;
+
+with Lw.Container;
+with Lw.Document;
+with Lw.Emit;
+with Lw.Octets;
+
+package body Harness is
+
+   use type Interfaces.C.int;
+   use type Interfaces.C.unsigned_long;
+   use type System.Address;
+
+   function Lw_Parse
+     (Data : System.Address; Length : Interfaces.C.size_t; Flags : U32; Doc : out System.Address; Detail : System.Address)
+      return Interfaces.C.int
+   with Import, Convention => C, External_Name => "lw_parse";
+
+   function Lw_Parse_Sections
+     (File            : System.Address;
+      File_Length     : Interfaces.C.size_t;
+      Inflated        : System.Address;
+      Inflated_Length : Interfaces.C.size_t;
+      Loose           : System.Address;
+      Count           : Interfaces.C.size_t;
+      Flags           : U32;
+      Doc             : out System.Address;
+      Detail          : out U64) return Interfaces.C.int
+   with Import, Convention => C, External_Name => "lw_parse_sections";
+
+   function Lw_Emit
+     (Doc             : System.Address;
+      Edits           : System.Address;
+      Count           : Interfaces.C.size_t;
+      Payloads        : System.Address;
+      Payloads_Length : Interfaces.C.size_t;
+      Flags           : U32;
+      Block           : out System.Address;
+      Detail          : out U64) return Interfaces.C.int
+   with Import, Convention => C, External_Name => "lw_emit";
+
+   procedure Lw_Free (Block : System.Address) with
+     Import, Convention => C, External_Name => "lw_free";
+
+   function Compress2
+     (Target        : System.Address;
+      Target_Length : in out Interfaces.C.unsigned_long;
+      Source        : System.Address;
+      Source_Length : Interfaces.C.unsigned_long;
+      Level         : Interfaces.C.int) return Interfaces.C.int
+   with Import, Convention => C, External_Name => "compress2";
+
+   Default_Compression : constant Interfaces.C.int := -1;
+   Deflate_Slack : constant := 64;
+
+   procedure Append (Target : in out Byte_Vectors.Vector; Source : Bytes) is
+   begin
+      for Value of Source loop
+         Target.Append (Value);
+      end loop;
+   end Append;
+
+   procedure Append_Be32 (Target : in out Byte_Vectors.Vector; Value : Offset) is
+      Word : Bytes (0 .. Octets.Be32_Size - 1) := [others => 0];
+   begin
+      Octets.Put_Be32 (Word, 0, U32 (Value));
+      Append (Target, Word);
+   end Append_Be32;
+
+   function To_Bytes (Source : Byte_Vectors.Vector) return Bytes is
+      Result : Bytes (0 .. Offset (Source.Length) - 1);
+   begin
+      for I in Result'Range loop
+         Result (I) := Source (Natural (I));
+      end loop;
+      return Result;
+   end To_Bytes;
+
+   function Text (Value : String) return Bytes is
+      Result : Bytes (0 .. Value'Length - 1);
+   begin
+      for I in Result'Range loop
+         Result (I) := Character'Pos (Value (Value'First + Natural (I)));
+      end loop;
+      return Result;
+   end Text;
+
+   function Tag_Word (Tag : Tag_Text) return U32 is (Octets.Be32 (Text (Tag), 0));
+
+   procedure Append_Header (Target : in out Byte_Vectors.Vector; Data_Length : Offset; Info_Length : Offset) is
+   begin
+      Append (Target, Text ("RSRC" & ASCII.CR & ASCII.LF));
+      Append (Target, [0, 3]);
+      Append (Target, Text ("LVINLBVW"));
+      Append_Be32 (Target, Container.Header_Size + Data_Length);
+      Append_Be32 (Target, Info_Length);
+      Append_Be32 (Target, Container.Header_Size);
+      Append_Be32 (Target, Data_Length);
+   end Append_Header;
+
+   function Build_Rsrc (Blocks : Block_Vectors.Vector) return Bytes is
+      package Offset_Vectors is new Ada.Containers.Vectors (Natural, Offset);
+      Block_List_Rel : constant Offset := Container.Min_Name_Offset;
+      Block_Count    : constant Offset := Offset (Blocks.Length);
+      Data           : Byte_Vectors.Vector;
+      Sec_Rels       : Offset_Vectors.Vector;
+      Any_Embedded   : Boolean := False;
+      Result         : Byte_Vectors.Vector;
+      Descriptors_At : Offset;
+      Described      : Offset;
+      Name_At        : Offset;
+      Info_Length    : Offset;
+      Desc_Rel       : Offset;
+      Section        : Natural := 0;
+   begin
+      for Item of Blocks loop
+         Any_Embedded := Any_Embedded or else Item.Embedded;
+         for Payload of Item.Sections loop
+            while Offset (Data.Length) mod Lw.Emit.Alignment /= 0 loop
+               Data.Append (0);
+            end loop;
+            Sec_Rels.Append (Offset (Data.Length));
+            Append_Be32 (Data, Payload'Length);
+            Append (Data, Payload);
+         end loop;
+      end loop;
+      Descriptors_At :=
+        Block_List_Rel + Container.Word_Size + Block_Count * Container.Block_Entry_Size + Container.Pre_Gap_Size;
+      Described := (if Block_Count = 0 then 0 else Offset (Sec_Rels.Length) - 1);
+      Name_At := Descriptors_At + Described * Container.Descriptor_Size + Container.Name_Table_Header_Size;
+      Info_Length := Name_At + 1 + Fixture_Name'Length;
+      Append_Header (Result, Offset (Data.Length), Info_Length);
+      Append (Result, To_Bytes (Data));
+      Append_Header (Result, Offset (Data.Length), Info_Length);
+      Append_Be32 (Result, 0);
+      Append_Be32 (Result, 0);
+      Append_Be32 (Result, Container.Header_Size);
+      Append_Be32 (Result, Block_List_Rel);
+      Append_Be32 (Result, Name_At);
+      Append_Be32 (Result, Offset'Max (Block_Count, 1) - 1);
+      Desc_Rel := Descriptors_At - (Block_List_Rel + Container.Descriptors_After_Block_List);
+      for Item of Blocks loop
+         Append (Result, Text (Item.Tag));
+         Append_Be32 (Result, Offset (Item.Sections.Length) - 1);
+         Append_Be32 (Result, Desc_Rel);
+         Desc_Rel := Desc_Rel + Offset (Item.Sections.Length) * Container.Descriptor_Size;
+      end loop;
+      Append_Be32 (Result, 0);
+      Append_Be32 (Result, (if Any_Embedded then Offset (Container.Own_Space_Word) else 0));
+      for Index in 1 .. Natural (Block_Count) - 1 loop
+         for Unused of Blocks (Index).Sections loop
+            Append_Be32 (Result, 0);
+            Append_Be32 (Result, Sec_Rels (Section));
+            Append_Be32 (Result, 0);
+            Append_Be32 (Result, 0);
+            Append_Be32
+              (Result,
+               Offset
+                 (if Blocks (Index).Embedded then Container.Embedded_Space_Word else Container.Own_Space_Word));
+            Section := Section + 1;
+         end loop;
+      end loop;
+      Append_Be32 (Result, 0);
+      Append_Be32 (Result, (if Block_Count = 0 then 0 else Sec_Rels.Last_Element));
+      Append_Be32 (Result, 0);
+      Result.Append (Fixture_Name'Length);
+      Append (Result, Text (Fixture_Name));
+      return To_Bytes (Result);
+   end Build_Rsrc;
+
+   function Fixture (Embedded : Boolean) return Bytes is
+      use Block_Vectors;
+      use Section_Vectors;
+   begin
+      return
+        Build_Rsrc
+          (Block ("LVSR", Byte_Array'[1, 2, 3, 4] & Byte_Array'[5, 6])
+           & Block ("LIBN", To_Vector (Text ("My.lvlib"), 1), Embedded)
+           & Block ("FTAB", To_Vector (Byte_Array'[9, 9, 9], 1)));
+   end Fixture;
+
+   function Deflated (Body_Bytes : Bytes) return Bytes is
+      Capacity : constant Offset := 2 * Body_Bytes'Length + Deflate_Slack;
+      Result   : Bytes (0 .. Octets.Be32_Size + Capacity - 1) := [others => 0];
+      Length   : Interfaces.C.unsigned_long := Interfaces.C.unsigned_long (Capacity);
+   begin
+      Octets.Put_Be32 (Result, 0, U32 (Body_Bytes'Length));
+      if Compress2
+           (Result (Octets.Be32_Size)'Address,
+            Length,
+            Body_Bytes'Address,
+            Interfaces.C.unsigned_long (Body_Bytes'Length),
+            Default_Compression)
+        /= 0
+      then
+         raise Program_Error with "compress2 failed";
+      end if;
+      return Result (0 .. Octets.Be32_Size + Offset (Length) - 1);
+   end Deflated;
+
+   function Pattern (Length : Offset) return Bytes is
+      Result : Bytes (0 .. Length - 1);
+   begin
+      for I in Result'Range loop
+         Result (I) := U8 (I * 7 mod 251);
+      end loop;
+      return Result;
+   end Pattern;
+
+   function Parse (File : Bytes; Length : Offset; Flags : U32 := 0) return Outcome is
+      Result : Outcome := (Result => Ok, Detail => 0, Block => System.Null_Address);
+      Code   : constant Interfaces.C.int :=
+        Lw_Parse (File'Address, Interfaces.C.size_t (Length), Flags, Result.Block, Result.Detail'Address);
+   begin
+      Result.Result := Status'Val (Code);
+      return Result;
+   end Parse;
+
+   function Parse_Without_Detail (File : Bytes) return Status is
+      Doc  : System.Address;
+      Code : constant Interfaces.C.int :=
+        Lw_Parse (File'Address, Interfaces.C.size_t (File'Length), 0, Doc, System.Null_Address);
+   begin
+      Lw_Free (Doc);
+      return Status'Val (Code);
+   end Parse_Without_Detail;
+
+   function Parse_Sections (File : Bytes; Inflated : Bytes; Loose : Loose_Sections) return Outcome is
+      Result : Outcome := (Result => Ok, Detail => 0, Block => System.Null_Address);
+      Code   : constant Interfaces.C.int :=
+        Lw_Parse_Sections
+          (File'Address,
+           Interfaces.C.size_t (File'Length),
+           Inflated'Address,
+           Interfaces.C.size_t (Inflated'Length),
+           Loose'Address,
+           Interfaces.C.size_t (Loose'Length),
+           0,
+           Result.Block,
+           Result.Detail);
+   begin
+      Result.Result := Status'Val (Code);
+      return Result;
+   end Parse_Sections;
+
+   function Emit
+     (Doc : System.Address; Edits : Tables.Edits; Payloads : Bytes; Payloads_Length : U64; Flags : U32)
+      return Outcome
+   is
+      Result : Outcome := (Result => Ok, Detail => 0, Block => System.Null_Address);
+      Code   : constant Interfaces.C.int :=
+        Lw_Emit
+          (Doc,
+           Edits'Address,
+           Interfaces.C.size_t (Edits'Length),
+           Payloads'Address,
+           Interfaces.C.size_t (Payloads_Length),
+           Flags,
+           Result.Block,
+           Result.Detail);
+   begin
+      Result.Result := Status'Val (Code);
+      return Result;
+   end Emit;
+
+   procedure Free (Block : System.Address) is
+   begin
+      Lw_Free (Block);
+   end Free;
+
+   function Block_Size (Block : System.Address) return Offset is
+      Size : constant U64 with Import, Address => Block;
+   begin
+      return Offset (Size);
+   end Block_Size;
+
+   function Contents (Block : System.Address) return Bytes is
+      View : constant Bytes (0 .. Block_Size (Block) - 1) with Import, Address => Block;
+   begin
+      return View;
+   end Contents;
+
+   function Emitted (Block : System.Address) return Bytes is
+      Whole : constant Bytes := Contents (Block);
+      Rest  : constant Bytes (0 .. Whole'Length - Lw.Emit.Bytes_Header_Size - 1) :=
+        Whole (Lw.Emit.Bytes_Header_Size .. Whole'Last);
+   begin
+      return Rest;
+   end Emitted;
+
+   function Column_At (Doc : Bytes; Column : Column_Id) return Offset is
+     (Offset (Octets.Host_U64 (Doc, Document.Column_Offsets_At + Octets.U64_Size * Column_Id'Pos (Column))));
+
+   function Column_Length (Doc : Bytes; Column : Column_Id) return Offset is
+     (Offset (Octets.Host_U64 (Doc, Document.Column_Lengths_At + Octets.U64_Size * Column_Id'Pos (Column))));
+
+   Little_Endian : constant Boolean := System."=" (System.Default_Bit_Order, System.Low_Order_First);
+
+   function Host_U16 (Doc : Bytes; At_Offset : Offset) return U32 is
+     (if Little_Endian
+      then U32 (Doc (At_Offset)) + Shift_Left (U32 (Doc (At_Offset + 1)), U8_Bits)
+      else Shift_Left (U32 (Doc (At_Offset)), U8_Bits) + U32 (Doc (At_Offset + 1)));
+
+   function Cell (Doc : Bytes; Column : Column_Id; Row : Offset) return U32 is
+      Start : constant Offset := Column_At (Doc, Column);
+   begin
+      pragma Assert (Row < Column_Length (Doc, Column));
+      return
+        (case Column_Scalar (Column) is
+           when Scalar_U8 => U32 (Doc (Start + Row)),
+           when Scalar_U16 | Scalar_I16 => Host_U16 (Doc, Start + Octets.U16_Size * Row),
+           when Scalar_U32 | Scalar_I32 => Octets.Host_U32 (Doc, Start + Octets.U32_Size * Row),
+           when Scalar_F64 => raise Program_Error);
+   end Cell;
+
+   function Cells (Doc : Bytes; Column : Column_Id) return Word_List is
+      Result : Word_List (0 .. Column_Length (Doc, Column) - 1);
+   begin
+      for Row in Result'Range loop
+         Result (Row) := Cell (Doc, Column, Row);
+      end loop;
+      return Result;
+   end Cells;
+
+   function Slice (Source : Bytes; At_Offset : Offset; Length : Offset) return Bytes is
+      Result : constant Bytes (0 .. Length - 1) := Source (At_Offset .. At_Offset + Length - 1);
+   begin
+      return Result;
+   end Slice;
+
+   function Arena (Doc : Bytes; Column : Arena_Column_Id) return Bytes is
+     (Slice (Doc, Column_At (Doc, Column), Column_Length (Doc, Column)));
+
+   function Name (Doc : Bytes) return Bytes is
+     (Slice
+        (Arena (Doc, Col_Arena_File),
+         Offset (Cell (Doc, Col_Container_Name_At, 0)),
+         Offset (Cell (Doc, Col_Container_Name_Len, 0))));
+
+   function Stored (Doc : Bytes; Row : Offset) return Bytes is
+     (Slice
+        (Arena (Doc, Col_Arena_File),
+         Offset (Cell (Doc, Col_Section_Stored_At, Row)),
+         Offset (Cell (Doc, Col_Section_Stored_Len, Row))));
+
+   function Section_Body (Doc : Bytes; Row : Offset) return Bytes is
+     (Slice
+        (Arena (Doc, (if Cell (Doc, Col_Section_Compressed, Row) /= 0 then Col_Arena_Inflated else Col_Arena_File)),
+         Offset (Cell (Doc, Col_Section_Body_At, Row)),
+         Offset (Cell (Doc, Col_Section_Body_Len, Row))));
+
+end Harness;
