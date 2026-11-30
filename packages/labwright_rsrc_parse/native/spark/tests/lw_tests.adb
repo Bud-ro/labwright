@@ -9,7 +9,9 @@ with Lw.Container;
 with Lw.Document;
 with Lw.Envelope;
 with Lw.Octets;
+with Lw.Records;
 with Lw.Tables;     use Lw.Tables;
+with Lw.Texts;
 
 procedure Lw_Tests is
 
@@ -634,6 +636,594 @@ procedure Lw_Tests is
       Expect (Octets.Trailing_Pascal_Start ([0 => 1], 0, 1) = None, "a lone byte");
    end Trailing_Pascal_Start_Finds_The_Name;
 
+   Minus_One : constant U32 := U32'Last;
+
+   type Tag_List is array (Positive range <>) of Tag_Text;
+   Line_Feed : constant Character := ASCII.LF;
+
+   function Label (Doc : Bytes; Row : Offset) return Bytes is
+     (Strings_Text
+        (Doc, Cell (Doc, Col_Object_Detail_Label_At, Row), Cell (Doc, Col_Object_Detail_Label_Len, Row)));
+
+   procedure Diagram_Heap_Walks is
+      R : Byte_Vectors.Vector;
+   begin
+      Open (R, 16#00a8#, 1);
+      Bounds (R, 10, 20, 110, 220);
+      Child_Ref (R, 3);
+      Open (R, Records.Bd_Class_Primitive, 2);
+      Bounds (R, 5, 6, 25, 46);
+      Attr16 (R, Records.Raw_Prim_Res_Id, 16#1234#);
+      Attr8 (R, Records.Raw_Type_Desc_Index, 7);
+      Child_Ref (R, 9);
+      Open (R, Records.Class_Text_Label, 3);
+      Counted (R, Records.Opcode_Caption, Text ("line" & ASCII.CR & ASCII.LF & "next" & ASCII.CR & "last"));
+      Attr32 (R, Records.Raw_Cosm_Color_B, 16#0080_0020#);
+      Close (R);
+      Close (R);
+      Counted (R, Records.Opcode_Size, Repeated (0, 8));
+      Child_Ref (R, 2);
+      Attr32 (R, Records.Raw_Background_Color, 16#0011_2233#);
+      Attr32 (R, Records.Raw_Fg_Color, 16#0100_0000#);
+      Close (R);
+      declare
+         Content : constant Bytes := Heap_Body (R);
+         Doc     : constant Bytes := Parse_Heap ("BDHb", Content);
+      begin
+         Expect (Cells (Doc, Col_Heap_Kind) = [Heap_Kind'Pos (Block_Diagram)], "one diagram heap");
+         Expect (Cells (Doc, Col_Heap_Objects_Count) = [3], "objects of the heap");
+         Expect (Cells (Doc, Col_Object_Oid) = [1, 2, 3], "oids");
+         Expect
+           (Cells (Doc, Col_Object_Class_Code)
+            = [16#00a8#, U32 (Records.Bd_Class_Primitive), U32 (Records.Class_Text_Label)],
+            "classes");
+         Expect (Cells (Doc, Col_Object_Parent) = [Minus_One, 0, 1], "parents");
+         Expect (Cells (Doc, Col_Object_Payload) = [Minus_One, 0, Minus_One], "payloads");
+         Expect (Cells (Doc, Col_Object_Bounds) = [0, 1, Minus_One], "bounds rows");
+         Expect (Cells (Doc, Col_Object_Bounds_Abs_Bounds_Top) = [10, 15], "absolute tops");
+         Expect (Cells (Doc, Col_Object_Bounds_Abs_Bounds_Left) = [20, 26], "absolute lefts");
+         Expect (Cells (Doc, Col_Object_Bounds_Abs_Bounds_Bottom) = [110, 35], "absolute bottoms");
+         Expect (Cells (Doc, Col_Object_Bounds_Abs_Bounds_Right) = [220, 66], "absolute rights");
+         Expect (Cell (Doc, Col_Object_Offset, 0) = Records.First_Record, "the first object starts the records");
+         Expect (Offset (Cell (Doc, Col_Object_End, 0)) = Content'Length, "the first object ends the body");
+         Expect (Cell (Doc, Col_Object_Term_Count, 0) = 1, "size records");
+         Expect (Cells (Doc, Col_Object_Color) = [0, Minus_One, Minus_One], "colour rows");
+         Expect (Cell (Doc, Col_Object_Color_Bg_Rgb, 0) = 16#11_2233#, "background");
+         Expect
+           (Cell (Doc, Col_Object_Color_Present, 0) = Object_Color_Field_Bg_Rgb, "a transparent colour is absent");
+         Expect (Cell (Doc, Col_Object_Type_Desc_Idx, 1) = 7, "type descriptor index");
+         Expect (Cell (Doc, Col_Bd_Primitive_Prim_Res_Id, 0) = 16#1234#, "primitive resource");
+         Expect (Cells (Doc, Col_Object_Detail) = [Minus_One, Minus_One, 0], "detail rows");
+         Expect (Label (Doc, 0) = Text ("line" & Line_Feed & "next" & Line_Feed & "last"), "caption");
+         Expect (Cell (Doc, Col_Object_Detail_Label_Mode_Word, 0) = 16#0080_0020#, "label mode word");
+         Expect (Cells (Doc, Col_Object_Refs_End) = [2, 3, 3], "reference ends");
+         Expect (Cells (Doc, Col_Ref_Owner) = [0, 0, 1], "reference owners");
+         Expect (Cells (Doc, Col_Ref_Target) = [3, 2, 9], "reference targets");
+         Expect (Cells (Doc, Col_Ref_Kind) = [16#019#, 16#019#, 16#019#], "reference kinds");
+      end;
+   end Diagram_Heap_Walks;
+
+   procedure Captures_Belong_To_Their_Owner is
+      R : Byte_Vectors.Vector;
+   begin
+      Open (R, Records.Bd_Class_Case_Structure, 1);
+      Attr8 (R, Records.Raw_D_Idx, 2);
+      Attr8 (R, Records.Raw_Select_Default_Case, 1);
+      Group (R, Records.Group_Selector_Range_List);
+      Group (R, Records.Group_Entry);
+      Attr8 (R, Records.Raw_Selector_Low, 16#fe#);
+      Attr16 (R, Records.Raw_Selector_High, 300);
+      Attr8 (R, Records.Raw_Selector_Low_Bound, 1);
+      Attr8 (R, Records.Raw_Selector_High_Bound, 1);
+      Attr8 (R, Records.Raw_Selector_Frame, 1);
+      Close (R);
+      Close (R);
+      Group (R, Records.Group_Selector_String_Pool);
+      Counted (R, 0, Text ("alpha"));
+      Attr16 (R, 0, 16#0062#);
+      Close (R);
+      Group (R, Records.Group_Font_Run_List);
+      Group (R, Records.Group_Entry);
+      Attr8 (R, Records.Raw_Font_Run_Start, 4);
+      Attr8 (R, Records.Raw_Font_Run_Font_Id, 2);
+      Close (R);
+      Close (R);
+      Group (R, Records.Group_Font_Run_List);
+      Close (R);
+      Close (R);
+      declare
+         Doc : constant Bytes := Parse_Heap ("BDHb", Heap_Body (R));
+      begin
+         Expect (Cells (Doc, Col_Bd_Frames_D_Idx) = [2], "one frames row");
+         Expect (Cell (Doc, Col_Bd_Frames_Default_Frame, 0) = 1, "default frame");
+         Expect (Cell (Doc, Col_Bd_Frames_Selector_Ranges_Count, 0) = 1, "selector ranges");
+         Expect (Cell (Doc, Col_Selector_Range_Low, 0) = Minus_One - 1, "a signed low end");
+         Expect (Cell (Doc, Col_Selector_Range_High, 0) = 300, "high end");
+         Expect (Cell (Doc, Col_Selector_Range_Frame, 0) = 1, "frame");
+         Expect (Cell (Doc, Col_Bd_Frames_Selector_Strings_Count, 0) = 2, "selector strings");
+         Expect
+           (Strings_Text
+              (Doc, Cell (Doc, Col_Selector_String_Text_At, 0), Cell (Doc, Col_Selector_String_Text_Len, 0))
+            = Text ("alpha"),
+            "a pooled record");
+         Expect
+           (Strings_Text
+              (Doc, Cell (Doc, Col_Selector_String_Text_At, 1), Cell (Doc, Col_Selector_String_Text_Len, 1))
+            = Text ("b"),
+            "a pooled scalar");
+         Expect (Cell (Doc, Col_Object_Detail_Text_Runs_Count, 0) = 1, "text runs of the owner");
+         Expect (Cells (Doc, Col_Text_Run_Start) = [4], "run starts");
+         Expect (Cells (Doc, Col_Text_Run_Font_Id) = [2], "run fonts");
+      end;
+   end Captures_Belong_To_Their_Owner;
+
+   procedure Panel_Heap_Walks is
+      R : Byte_Vectors.Vector;
+   begin
+      Open (R, Records.Fp_Class_Enum_Ring, 1);
+      Counted
+        (R,
+         Records.Opcode_String_Table,
+         Byte_Array'[0 => 3] & Text ("One") & Byte_Array'[0, 3] & Text ("Two"));
+      Counted (R, Records.Opcode_Description, Text ("  help me " & Line_Feed));
+      Counted (R, Records.Opcode_Format_String, Text ("%5.2d"));
+      Add
+        (R,
+         [Records.Lead_Counted_Wide,
+          U8 (Records.Raw_Std_Num_Min and 16#ff#),
+          8,
+          16#40#,
+          16#09#,
+          16#21#,
+          16#fb#,
+          16#54#,
+          16#44#,
+          16#2d#,
+          16#18#]);
+      Close (R);
+      Open (R, Records.Fp_Class_Graph, 2);
+      Counted (R, Records.Opcode_Plot_Name, Text ("Plot 0"));
+      Attr32 (R, Records.Raw_Plot_Color, 16#00ff_0000#);
+      Counted (R, Records.Opcode_Plot_Name, Text ("Plot 1"));
+      Close (R);
+      Open (R, Records.Fp_Class_Dco, 3);
+      Attr8 (R, Records.Raw_Con_Num, 5);
+      Attr32 (R, Records.Raw_Short_Text, 16#4142_4344#);
+      Attr8 (R, Records.Raw_Format_Style, Character'Pos ('%'));
+      Close (R);
+      declare
+         Doc : constant Bytes := Parse_Heap ("FPHb", Heap_Body (R));
+      begin
+         Expect (Cells (Doc, Col_Heap_Kind) = [Heap_Kind'Pos (Front_Panel)], "one panel heap");
+         Expect (Cells (Doc, Col_Object_Detail) = [0, Minus_One, 1], "detail rows");
+         Expect (Cell (Doc, Col_Object_Detail_Items_Count, 0) = 2, "items");
+         Expect
+           (Strings_Text (Doc, Cell (Doc, Col_Item_Text_At, 0), Cell (Doc, Col_Item_Text_Len, 0)) = Text ("One"),
+            "first item");
+         Expect
+           (Strings_Text (Doc, Cell (Doc, Col_Item_Text_At, 1), Cell (Doc, Col_Item_Text_Len, 1)) = Text ("Two"),
+            "second item");
+         Expect
+           (Strings_Text
+              (Doc,
+               Cell (Doc, Col_Object_Detail_Help_Text_At, 0),
+               Cell (Doc, Col_Object_Detail_Help_Text_Len, 0))
+            = Text ("help me"),
+            "trimmed help text");
+         Expect
+           (Cell (Doc, Col_Object_Type_Evidence, 0)
+            = Type_Evidence_Enum_Ring + Type_Evidence_Numeric + Type_Evidence_Integer_Format,
+            "type evidence");
+         Expect (Cell (Doc, Col_Fp_Numeric_Range_Present, 0) = Fp_Numeric_Range_Field_Min, "a minimum alone");
+         Expect (Bits (Doc, Col_Fp_Numeric_Range_Min, 0) = 16#4009_21fb_5444_2d18#, "the bits of pi");
+         Expect (Cell (Doc, Col_Fp_Graph_Plot_Names_Count, 0) = 2, "plot names");
+         Expect (Cell (Doc, Col_Fp_Graph_Plot_Colors_Count, 0) = 1, "plot colours");
+         Expect
+           (Strings_Text (Doc, Cell (Doc, Col_Plot_Name_Text_At, 1), Cell (Doc, Col_Plot_Name_Text_Len, 1))
+            = Text ("Plot 1"),
+            "second plot name");
+         Expect (Cells (Doc, Col_Plot_Color_Rgb) = [16#ff_0000#], "plot colour");
+         Expect (Cell (Doc, Col_Object_Detail_Con_Num, 1) = 5, "connector number");
+         Expect (Label (Doc, 1) = Text ("ABCD"), "short text");
+         Expect (Cell (Doc, Col_Object_Detail_Present, 1) mod 2 = 0, "a short text is no caption record");
+         Expect
+           (Strings_Text
+              (Doc,
+               Cell (Doc, Col_Object_Detail_Display_Format_At, 1),
+               Cell (Doc, Col_Object_Detail_Display_Format_Len, 1))
+            = Text ("%"),
+            "display format");
+      end;
+   end Panel_Heap_Walks;
+
+   procedure Diagram_Heap_Reads_Its_Payloads is
+      R : Byte_Vectors.Vector;
+   begin
+      Add
+        (R,
+         [Records.Lead_Open_First,
+          Records.Group_Entry,
+          Records.Header_Item_Count,
+          Records.Type_Tag_Long,
+          0,
+          U8 (Records.Bd_Class_Array),
+          Records.Type_Tag_Oid,
+          Records.Wide_Bit,
+          0,
+          16#00#,
+          16#01#,
+          16#86#,
+          16#a0#]);
+      Add
+        (R,
+         [Records.Lead_Ref,
+          Records.Group_Entry,
+          Records.Reference_Item_Count,
+          Records.Type_Tag_Oid,
+          Records.Wide_Bit,
+          0,
+          16#00#,
+          16#01#,
+          16#86#,
+          16#a1#]);
+      Group (R, Records.Group_Array_Index);
+      Attr8 (R, Records.Raw_Array_Elem_Value, 7);
+      Close (R);
+      Attr8 (R, Records.Raw_Array_Elem_Value, 9);
+      Close (R);
+      Open (R, Records.Bd_Class_Signal, 2);
+      Attr16 (R, Records.Raw_Last_Signal_Kind, 16#1234#);
+      Add
+        (R,
+         [Records.Lead_Counted, U8 (Records.Raw_Compressed_Wire_Table and 16#ff#), 3, 16#aa#, 16#bb#, 16#cc#]);
+      Add
+        (R,
+         [Records.Lead_Counted,
+          U8 (Records.Raw_Term_Bounds and 16#ff#),
+          Records.Rect_Payload_Length,
+          16#ff#,
+          16#fe#,
+          0,
+          3,
+          0,
+          14,
+          0,
+          19]);
+      Attr16 (R, Records.Raw_Term_Bmps, 16#0102#);
+      Close (R);
+      Open (R, Records.Bd_Class_Case_Structure, 3);
+      Attr32 (R, Records.Raw_Struct_Color, 16#00a1_b2c3#);
+      Add (R, [Records.Lead_Record, Records.Opcode_Caption, Records.Escaped_Length, 0, 4]);
+      Add (R, Text ("wide"));
+      Close (R);
+      Open (R, Records.Bd_Class_Call_Library, 4);
+      Counted
+        (R,
+         Records.Opcode_Path,
+         Text ("PTH0") & Byte_Array'[0, 0, 0, 0, 0, 0, 0, 2, 3] & Text ("lib") & Byte_Array'[0 => 5] & Text ("a.dll"));
+      Counted (R, Records.Opcode_Symbol_Name, Text ("entry"));
+      Close (R);
+      declare
+         Content : constant Bytes := Heap_Body (R);
+         Doc     : constant Bytes := Parse_Heap ("BDHb", Content);
+         Wire_At : constant Offset := Offset (Cell (Doc, Col_Bd_Signal_Wire_Table_At, 0));
+         Caption : constant Offset := Offset (Cell (Doc, Col_Object_Detail_Label_Offset, 2));
+      begin
+         Expect (Cells (Doc, Col_Object_Oid) = [100_000, 2, 3, 4], "a wide oid");
+         Expect (Cells (Doc, Col_Ref_Target) = [100_001], "a wide reference");
+         Expect (Cells (Doc, Col_Object_Detail) = [0, 1, 2, Minus_One], "detail rows");
+         Expect
+           (Cell (Doc, Col_Object_Detail_Present, 0) = Object_Detail_Field_Array_Index, "the array index is present");
+         Expect (Cell (Doc, Col_Object_Detail_Array_Index, 0) = 7, "the index inside its group");
+         Expect (Cell (Doc, Col_Bd_Signal_Last_Signal_Kind, 0) = 16#1234#, "signal kind");
+         Expect (Cell (Doc, Col_Bd_Signal_Wire_Table_Len, 0) = 3, "wire table length");
+         Expect (Content (Wire_At .. Wire_At + 2) = [16#aa#, 16#bb#, 16#cc#], "wire table bytes");
+         Expect (Cell (Doc, Col_Object_Present, 1) = Object_Field_Term_Bounds, "terminal bounds are present");
+         Expect (Cell (Doc, Col_Object_Detail_Present, 1) = Object_Detail_Field_Term_Bmp, "terminal bitmap");
+         Expect (Cell (Doc, Col_Object_Term_Bounds_Top, 1) = 16#fffe#, "a signed top edge");
+         Expect (Cell (Doc, Col_Object_Term_Bounds_Left, 1) = 3, "left edge");
+         Expect (Cell (Doc, Col_Object_Term_Bounds_Bottom, 1) = 14, "bottom edge");
+         Expect (Cell (Doc, Col_Object_Term_Bounds_Right, 1) = 19, "right edge");
+         Expect (Cell (Doc, Col_Object_Detail_Term_Bmp, 1) = 16#0102#, "terminal bitmap value");
+         Expect (Cell (Doc, Col_Object_Color_Chrome_Rgb, 0) = 16#a1_b2c3#, "frame colour");
+         Expect (Label (Doc, 2) = Text ("wide"), "an escaped caption");
+         Expect
+           (Cell (Doc, Col_Object_Detail_Label_Length, 2) = Records.Escaped_Header_Length + 4, "caption length");
+         Expect
+           (Content (Caption + Records.Escaped_Header_Length .. Caption + Records.Escaped_Header_Length + 3)
+            = Text ("wide"),
+            "caption offset");
+         Expect
+           (Strings_Text
+              (Doc,
+               Cell (Doc, Col_Bd_Foreign_Call_Library_Path_At, 0),
+               Cell (Doc, Col_Bd_Foreign_Call_Library_Path_Len, 0))
+            = Text ("lib/a.dll"),
+            "library path");
+         Expect
+           (Strings_Text
+              (Doc,
+               Cell (Doc, Col_Bd_Foreign_Call_Entry_Point_At, 0),
+               Cell (Doc, Col_Bd_Foreign_Call_Entry_Point_Len, 0))
+            = Text ("entry"),
+            "entry point");
+         Expect
+           (Cell (Doc, Col_Object_Type_Evidence, 3) = Type_Evidence_Path + Type_Evidence_Cln_Node, "call evidence");
+      end;
+   end Diagram_Heap_Reads_Its_Payloads;
+
+   procedure Constant_Keeps_Bytes_And_Text is
+      R : Byte_Vectors.Vector;
+   begin
+      Open (R, Records.Bd_Class_Constant, 1);
+      Add (R, [Records.Lead_Counted_Wide, U8 (Records.Raw_Const_Value and 16#ff#), 9, 0, 0, 0, 5]);
+      Add (R, Text ("hello"));
+      Close (R);
+      Open (R, Records.Bd_Class_Constant, 2);
+      Add (R, [16#46#, U8 (Records.Raw_Const_Value and 16#ff#), 16#12#, 16#34#]);
+      Close (R);
+      declare
+         Content : constant Bytes := Heap_Body (R);
+         Doc     : constant Bytes := Parse_Heap ("BDHb", Content);
+         Raw_At  : constant Offset := Offset (Cell (Doc, Col_Bd_Constant_Raw_At, 1));
+      begin
+         Expect (Cells (Doc, Col_Bd_Constant_Scalar) = [0, 1], "scalar flags");
+         Expect
+           (Strings_Text (Doc, Cell (Doc, Col_Bd_Constant_Text_At, 0), Cell (Doc, Col_Bd_Constant_Text_Len, 0))
+            = Text ("hello"),
+            "text");
+         Expect (Cell (Doc, Col_Bd_Constant_Raw_Len, 0) = 9, "flat length");
+         Expect (Cell (Doc, Col_Bd_Constant_Present, 1) = Bd_Constant_Field_Raw, "a scalar has no text");
+         Expect (Cell (Doc, Col_Bd_Constant_Raw_Len, 1) = 2, "scalar length");
+         Expect (Content (Raw_At .. Raw_At + 1) = [16#12#, 16#34#], "scalar bytes");
+      end;
+   end Constant_Keeps_Bytes_And_Text;
+
+   procedure Format_String_Is_A_Number is
+      function Integer_Format (Format : String) return Boolean is
+        (Texts.Has_Integer_Format (Text (Format), 0, Format'Length));
+   begin
+      Expect (Integer_Format ("%d"), "decimal");
+      Expect (Integer_Format ("%x"), "hexadecimal");
+      Expect (Integer_Format ("%#04X"), "padded hexadecimal");
+      Expect (not Integer_Format ("%.3f"), "fixed point");
+      Expect (not Integer_Format ("%e"), "exponent");
+      Expect (not Integer_Format ("abc"), "no conversion");
+      Expect (not Integer_Format (""), "empty");
+   end Format_String_Is_A_Number;
+
+   procedure Record_Families_Are_Sized is
+      function Length (Content : Bytes) return Offset is (Records.Record_Length (Content, 0, Content'Length));
+   begin
+      Expect (Length ([16#10#, 16#19#, 16#02#, 16#fe#, 0, 16#2f#, 16#fd#, 0, 1]) = 9, "an object header");
+      Expect
+        (Length ([16#10#, 16#19#, 16#02#, 16#fe#, 0, 16#2f#, 16#fd#, 16#80#, 0, 0, 0, 0, 1]) = 13, "a wide header");
+      Expect (Length ([16#10#, 16#25#, 1, 16#fb#, 0, 1]) = 6, "a short list");
+      Expect (Length ([16#08#, 16#19#]) = 2, "a close");
+      Expect (Length ([16#c4#, 16#22#, 2, 97, 98]) = 5, "a record");
+      Expect (Length ([16#c4#, 16#22#, 16#ff#, 1, 2]) = 5 + 16#0102#, "an escaped record");
+      Expect (Length ([16#14#, 16#19#, 1, 16#fd#, 0, 1]) = 6, "a reference");
+      Expect (Length ([16#14#, 16#19#, 1, 16#fd#, 16#80#, 0, 0, 0, 0, 1]) = 10, "a wide reference");
+      Expect (Length ([16#14#, 16#19#, 2, 16#fd#, 0, 1]) = 0, "a reference of two items");
+      Expect (Length ([16#24#, 1, 2]) = 3, "a byte attribute");
+      Expect (Length ([16#85#, 1, 2, 3, 4, 5]) = 6, "a word attribute");
+      Expect (Length ([16#e4#, 1]) = 2, "a flag");
+      Expect (Length ([16#02#, 16#fe#]) = 7, "a marker");
+      Expect (Length ([16#02#, 16#00#]) = 0, "a marker without its tag");
+      Expect (Length ([16#34#, 0]) = 0, "an unknown lead");
+      Expect (Length ([0 => 16#c4#]) = 0, "a cut record");
+      Expect (Length (No_Bytes) = 0, "nothing");
+   end Record_Families_Are_Sized;
+
+   function Heap_Fixture return Bytes is
+      R : Byte_Vectors.Vector;
+   begin
+      Open (R, Records.Bd_Class_Case_Structure, 1);
+      Bounds (R, 1, 2, 3, 4);
+      Counted (R, Records.Opcode_Caption, Text ("Case"));
+      Group (R, Records.Group_Selector_Range_List);
+      Group (R, Records.Group_Entry);
+      Attr8 (R, Records.Raw_Selector_Low, 1);
+      Close (R);
+      Close (R);
+      Open (R, Records.Bd_Class_Constant, 2);
+      Add (R, [Records.Lead_Counted_Wide, U8 (Records.Raw_Const_Value and 16#ff#), 9, 0, 0, 0, 5]);
+      Add (R, Text ("hello"));
+      Child_Ref (R, 1);
+      Close (R);
+      Close (R);
+      declare
+         Content : constant Bytes := Heap_Body (R);
+      begin
+         return
+           Build_Rsrc
+             (Block ("BDHb", Content & Deflated (Content))
+              & Block ("FPHb", To_Vector (Content, 1))
+              & Block ("vers", To_Vector (Byte_Array'[1, 2], 1)));
+      end;
+   end Heap_Fixture;
+
+   procedure Checked_Walk (File : Bytes; Length : Offset) is
+      Doc : constant Outcome := Parse (File, Length, Parse_Flag_Heaps);
+   begin
+      Expect ((Doc.Block = System.Null_Address) = (Doc.Result /= Ok), "a block comes with success alone");
+      if Doc.Result /= Ok then
+         return;
+      end if;
+      declare
+         Whole   : constant Bytes := Contents (Doc.Block);
+         Objects : constant Offset := Column_Length (Whole, Col_Object_Oid);
+         Strings : constant Offset := Column_Length (Whole, Col_Arena_Strings);
+         Refs    : U32 := 0;
+      begin
+         for Row in 0 .. Objects - 1 loop
+            Expect
+              (Cell (Whole, Col_Object_Parent, Row) = Minus_One
+               or else Offset (Cell (Whole, Col_Object_Parent, Row)) < Row,
+               "a parent precedes its child");
+            Expect (Cell (Whole, Col_Object_Refs_End, Row) >= Refs, "reference ends rise");
+            Refs := Cell (Whole, Col_Object_Refs_End, Row);
+         end loop;
+         Expect (Offset (Refs) = Column_Length (Whole, Col_Ref_Owner), "the objects account for every reference");
+         for Row in 0 .. Column_Length (Whole, Col_Object_Detail_Present) - 1 loop
+            Expect
+              (Offset (Cell (Whole, Col_Object_Detail_Label_At, Row))
+               + Offset (Cell (Whole, Col_Object_Detail_Label_Len, Row))
+               <= Strings,
+               "a label lies in the strings");
+         end loop;
+      end;
+      Free (Doc.Block);
+   end Checked_Walk;
+
+   procedure Cut_Or_Damaged_Heaps_Walk_Or_Are_Refused is
+      File    : constant Bytes := Heap_Fixture;
+      Damaged : Bytes := File;
+      Flips   : constant Bytes := [16#01#, 16#80#, 16#ff#];
+      Whole   : constant Outcome := Parse (File, Flags => Parse_Flag_Heaps);
+   begin
+      Expect (Whole.Result = Ok, "the fixture parses");
+      Expect (Column_Length (Contents (Whole.Block), Col_Heap_Section) = 3, "three heaps");
+      Expect (Column_Length (Contents (Whole.Block), Col_Object_Oid) = 6, "six objects");
+      Free (Whole.Block);
+      for Length in Offset range 0 .. File'Length loop
+         Checked_Walk (File, Length);
+      end loop;
+      for At_Offset in Damaged'Range loop
+         for Flip of Flips loop
+            Damaged (At_Offset) := Damaged (At_Offset) xor Flip;
+            Checked_Walk (Damaged, Damaged'Length);
+            Damaged (At_Offset) := Damaged (At_Offset) xor Flip;
+         end loop;
+      end loop;
+   end Cut_Or_Damaged_Heaps_Walk_Or_Are_Refused;
+
+   procedure Random_Heap_Bodies_Walk is
+      Multiplier : constant U64 := 6364136223846793005;
+      Increment  : constant U64 := 1442695040888963407;
+      State      : U64 := 4;
+      Leads      : constant Bytes :=
+        [16#c4#,
+         16#c5#,
+         16#c6#,
+         16#ff#,
+         16#fd#,
+         16#fe#,
+         16#fb#,
+         16#10#,
+         16#11#,
+         16#08#,
+         16#14#,
+         16#00#,
+         16#80#,
+         16#25#,
+         16#19#,
+         16#58#,
+         16#56#,
+         16#24#,
+         16#84#];
+      Buffer     : Bytes (0 .. 299) := [others => 0];
+      Length     : Offset;
+      Result     : Outcome;
+
+      function Next return U64 is
+      begin
+         State := State * Multiplier + Increment;
+         return Shift_Right (State, 33);
+      end Next;
+   begin
+      for Round in 1 .. 2000 loop
+         Length := Offset (Next mod 300);
+         for I in 0 .. Length - 1 loop
+            Buffer (I) := (if Next mod 2 = 0 then Leads (Offset (Next mod Leads'Length)) else U8 (Next mod 256));
+         end loop;
+         for Tag of Tag_List'("BDHb", "FPHb") loop
+            Result := Parse_Sections (Buffer (0 .. Length - 1), No_Bytes, Loose_Heap (Tag, Length), Parse_Flag_Heaps);
+            Expect (Result.Result = Ok, "a heap body walks");
+            Free (Result.Block);
+         end loop;
+      end loop;
+   end Random_Heap_Bodies_Walk;
+
+   procedure Shared_Heap_Body_Walks_Within_Budget is
+      R      : Byte_Vectors.Vector;
+      Copies : constant := 24;
+   begin
+      Open (R, Records.Bd_Class_Primitive, 1);
+      for Unused in 1 .. 8 loop
+         Counted (R, Records.Opcode_Description, Repeated (Character'Pos ('d'), 200));
+      end loop;
+      Close (R);
+      declare
+         Content : constant Bytes := Heap_Body (R);
+         File    : constant Bytes := Aliased_Sections ("BDHb", Content, Copies);
+         Result  : constant Outcome := Parse (File, Flags => Parse_Flag_Heaps);
+         Walked  : constant Offset := File'Length / Content'Length;
+      begin
+         Expect (Result.Result = Ok, "the file parses");
+         Expect (Column_Length (Contents (Result.Block), Col_Section_Tag) = Copies + 1, "every copy is a section");
+         Expect (Walked >= 1 and then Walked < Copies, "the budget cuts the copies short");
+         Expect (Column_Length (Contents (Result.Block), Col_Heap_Section) = Walked, "heaps within the budget");
+         Expect (Column_Length (Contents (Result.Block), Col_Object_Oid) = Walked, "objects within the budget");
+         Free (Result.Block);
+      end;
+   end Shared_Heap_Body_Walks_Within_Budget;
+
+   procedure Deep_Nesting_Walks is
+      R     : Byte_Vectors.Vector;
+      Depth : constant := 500;
+   begin
+      for Level in 1 .. Depth loop
+         Open (R, Records.Bd_Class_Primitive, U16 (Level));
+      end loop;
+      for Level in 1 .. Depth - 1 loop
+         Close (R);
+      end loop;
+      declare
+         Content : constant Bytes := Heap_Body (R);
+         Doc     : constant Bytes := Parse_Heap ("BDHb", Content);
+      begin
+         Expect (Column_Length (Doc, Col_Object_Oid) = Depth, "every level is an object");
+         Expect (Column_Length (Doc, Col_Bd_Primitive_Present) = Depth, "every object has its payload");
+         for Row in Offset range 0 .. Depth - 1 loop
+            Expect (Cell (Doc, Col_Object_Parent, Row) = U32 (Row) - 1, "each level is the child of the one before");
+            Expect (Cell (Doc, Col_Object_Payload, Row) = U32 (Row), "payload rows follow the objects");
+         end loop;
+         Expect (Offset (Cell (Doc, Col_Object_End, 0)) = Content'Length, "an object left open ends the body");
+         Expect
+           (Offset (Cell (Doc, Col_Object_End, Depth - 1))
+            = Records.First_Record + Depth * Records.Header_Length_Narrow + Records.Pair_Length,
+            "the innermost object closes first");
+      end;
+   end Deep_Nesting_Walks;
+
+   procedure Dense_Tables_Walk is
+      R     : Byte_Vectors.Vector;
+      Table : Byte_Vectors.Vector;
+      Count : constant := 120;
+   begin
+      for Unused in 1 .. Count loop
+         Table.Append (1);
+         Table.Append (Character'Pos ('x'));
+      end loop;
+      Open (R, Records.Fp_Class_Enum_Ring, 1);
+      Add (R, [Records.Lead_Record, Records.Opcode_String_Table, U8 (Table.Length)]);
+      for Value of Table loop
+         R.Append (Value);
+      end loop;
+      Close (R);
+      declare
+         Doc : constant Bytes := Parse_Heap ("FPHb", Heap_Body (R));
+      begin
+         Expect (Column_Length (Doc, Col_Item_Text_At) = Count, "every item is a row");
+         Expect (Cell (Doc, Col_Object_Detail_Items_Count, 0) = Count, "the object owns every item");
+         Expect (Column_Length (Doc, Col_Arena_Strings) = Count, "one byte of text an item");
+         for Row in Offset range 0 .. Count - 1 loop
+            Expect (Cell (Doc, Col_Item_Text_At, Row) = U32 (Row), "items lie back to back");
+         end loop;
+      end;
+   end Dense_Tables_Walk;
+
 begin
    Run ("a container parses into its header, blocks and sections, and re-emits itself",
         Container_Parses_And_Re_Emits'Access);
@@ -664,6 +1254,22 @@ begin
    Run ("a block whose only code ends it decodes, and the code it leaves unused is refused",
         End_Only_Block_Decodes'Access);
    Run ("the start of a trailing Pascal string is found", Trailing_Pascal_Start_Finds_The_Name'Access);
+   Run ("a block diagram heap walks into objects, bounds, labels and grouped references", Diagram_Heap_Walks'Access);
+   Run ("font runs, selector ranges and string pools are captured for their owner",
+        Captures_Belong_To_Their_Owner'Access);
+   Run ("a front panel heap reads items, help text, numeric ranges and plots", Panel_Heap_Walks'Access);
+   Run ("a diagram heap reads wide ids, an array index, a signal, terminals, a frame colour and a foreign call",
+        Diagram_Heap_Reads_Its_Payloads'Access);
+   Run ("a constant keeps the flat bytes and the text of its value", Constant_Keeps_Bytes_And_Text'Access);
+   Run ("a format string is a number, an integer by its conversion character", Format_String_Is_A_Number'Access);
+   Run ("every record family is sized and an unknown lead stops the walk", Record_Families_Are_Sized'Access);
+   Run ("a file of heaps cut at every length, or with any byte damaged, walks or is refused",
+        Cut_Or_Damaged_Heaps_Walk_Or_Are_Refused'Access);
+   Run ("random heap bodies walk", Random_Heap_Bodies_Walk'Access);
+   Run ("heap sections that share one body are walked no further than the file holds",
+        Shared_Heap_Body_Walks_Within_Budget'Access);
+   Run ("objects nested deeper than the first stack walk into the same rows", Deep_Nesting_Walks'Access);
+   Run ("a heap denser than the first estimate of its tables walks into the same rows", Dense_Tables_Walk'Access);
    Ada.Text_IO.Put_Line ("passed" & Passed'Image & " failed" & Failed'Image);
    if Failed /= 0 then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);

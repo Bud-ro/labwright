@@ -42,7 +42,7 @@ package Harness is
    function Parse (File : Bytes; Length : Offset; Flags : U32 := 0) return Outcome;
    function Parse (File : Bytes; Flags : U32 := 0) return Outcome is (Parse (File, File'Length, Flags));
    function Parse_Without_Detail (File : Bytes) return Status;
-   function Parse_Sections (File : Bytes; Inflated : Bytes; Loose : Loose_Sections) return Outcome;
+   function Parse_Sections (File : Bytes; Inflated : Bytes; Loose : Loose_Sections; Flags : U32 := 0) return Outcome;
    function Emit
      (Doc : System.Address; Edits : Tables.Edits; Payloads : Bytes; Payloads_Length : U64; Flags : U32)
       return Outcome;
@@ -65,6 +65,23 @@ package Harness is
    type Word_List is array (Offset range <>) of U32;
 
    function Cells (Doc : Bytes; Column : Column_Id) return Word_List;
+
+   function Bits (Doc : Bytes; Column : Column_Id; Row : Offset) return U64;
+   function Strings_Text (Doc : Bytes; At_Offset : U32; Length : U32) return Bytes;
+
+   procedure Add (Records : in out Byte_Vectors.Vector; Raw : Bytes);
+   procedure Open (Records : in out Byte_Vectors.Vector; Class : U16; Oid : U16);
+   procedure Close (Records : in out Byte_Vectors.Vector);
+   procedure Group (Records : in out Byte_Vectors.Vector; Tag : U8);
+   procedure Counted (Records : in out Byte_Vectors.Vector; Opcode : U8; Payload : Bytes);
+   procedure Bounds (Records : in out Byte_Vectors.Vector; Top : I16; Left : I16; Bottom : I16; Right : I16);
+   procedure Child_Ref (Records : in out Byte_Vectors.Vector; Oid : U16);
+   procedure Attr8 (Records : in out Byte_Vectors.Vector; Raw : U16; Value : U8);
+   procedure Attr16 (Records : in out Byte_Vectors.Vector; Raw : U16; Value : U16);
+   procedure Attr32 (Records : in out Byte_Vectors.Vector; Raw : U16; Value : U32);
+   function Heap_Body (Records : Byte_Vectors.Vector) return Bytes;
+   function Loose_Heap (Tag : Tag_Text; Length : Offset) return Loose_Sections;
+   function Parse_Heap (Tag : Tag_Text; Content : Bytes) return Bytes;
 
    No_Edits : constant Tables.Edits (0 .. -1) := [others => (Sec_Rel => 0, Len => 0, Flags => 0)];
    No_Bytes : constant Bytes (0 .. -1) := [others => 0];
