@@ -1,9 +1,9 @@
 /// `LIBN` - Library Names: [ViLibraryNames]
 ///
 /// The names of the libraries owning the VI, outermost first: one `.lvlib`, `.lvclass` or
-/// `.xnode`, or a library followed by the class it contains. Stored in the embedded section
-/// namespace, once per VI; [readOwningLibraryNames] collects them from a whole VI. Files
-/// outside any library have no `LIBN`.
+/// `.xnode`, or a library followed by the class it contains. Stored once per VI;
+/// [readOwningLibraryNames] collects them from a whole VI. Files outside any library have no
+/// `LIBN`.
 ///
 /// ```text
 /// offset  size  field    type        meaning
@@ -47,7 +47,13 @@ final class ViLibraryNames extends ByteRecord {
 /// Every distinct library name in the VI's `LIBN` sections, in section order.
 List<String> readOwningLibraryNames(Uint8List viBytes) {
   final out = <String>[];
-  for (final section in embeddedSectionsOrEmpty(viBytes)) {
+  final List<ViSection> sections;
+  try {
+    sections = readViSections(viBytes);
+  } catch (_) {
+    return out;
+  }
+  for (final section in sections) {
     if (section.tag != 'LIBN') continue;
     final names = ViLibraryNames(section.bytes);
     for (var i = 0; i < names.length; i++) {

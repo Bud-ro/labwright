@@ -106,7 +106,7 @@ void main() {
 
   test('a block list whose entries share one descriptor run is refused, not expanded', () {
     const entries = 1000, descriptors = 1000, infoAt = 40, blockListRel = 0x34;
-    const descriptorsAt = blockListRel + 4 + entries * 12 + 8;
+    const descriptorsAt = blockListRel + 4 + entries * 12;
     final file = Uint8List(infoAt + descriptorsAt + descriptors * 20);
     final view = ByteData.sublistView(file);
     file.setRange(0, 6, 'RSRC\r\n'.codeUnits);
@@ -123,10 +123,7 @@ void main() {
       file.setRange(at, at + 4, 'vers'.codeUnits);
       view
         ..setUint32(at + 4, descriptors - 1)
-        ..setUint32(at + 8, descriptorsAt - blockListRel - 8);
-    }
-    for (var i = 0; i < descriptors; i++) {
-      view.setUint32(infoAt + descriptorsAt + i * 20 + 16, 0xFFFFFFFF);
+        ..setUint32(at + 8, descriptorsAt - blockListRel);
     }
     expect(() => readViSections(file), throwsA(isA<ViFormatException>()));
     expect(ViInfoArea.parse(Uint8List.sublistView(file, infoAt)).descriptors, isEmpty);

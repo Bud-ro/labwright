@@ -1,9 +1,11 @@
 /// `VINS` - VI Instances
 ///
-/// A complete VI file stored in the embedded section namespace, one section per instance,
-/// parsed like the VI that embeds it: the instance VIs of the caller's Express VIs, named by a
-/// number and owned by a library called `Instance`, with their own diagram, panel and compiled
-/// code but never an embedded VI of their own. [readEmbeddedVis] lists them as [ViEmbeddedVi].
+/// The instance VIs of the caller's Express VIs. The first section is their directory: a
+/// `u32` count, then one 256-byte slot per instance holding its name as a Pascal string padded
+/// with zeros. Each later section is one instance, in directory order: a complete VI file
+/// parsed like the VI that embeds it, with its own diagram, panel and compiled code but never
+/// an embedded VI of its own. [readEmbeddedVis] lists the instances as [ViEmbeddedVi].
+/// TODO: the directory section has no layout class; the layout below is an instance's.
 ///
 /// ```text
 /// offset  size  field    type   meaning
@@ -25,6 +27,8 @@ abstract final class Vins {
 
 ViSummary decodeEmbeddedVi(Uint8List bytes) => parseVi(bytes);
 
+const int vinsDirectoryIndex = 0;
+
 /// One embedded VI: its name when the payload parses, its size, and its bytes.
 class ViEmbeddedVi {
   ViEmbeddedVi({required this.name, required this.sizeBytes, this.bytes});
@@ -38,8 +42,14 @@ class ViEmbeddedVi {
 
 List<ViEmbeddedVi> readEmbeddedVis(Uint8List viBytes) {
   final out = <ViEmbeddedVi>[];
-  for (final section in embeddedSectionsOrEmpty(viBytes)) {
-    if (section.tag != 'VINS') continue;
+  final List<ViSection> sections;
+  try {
+    sections = readViSections(viBytes);
+  } catch (_) {
+    return out;
+  }
+  for (final section in sections) {
+    if (section.tag != 'VINS' || section.index == vinsDirectoryIndex) continue;
     String? name;
     try {
       name = decodeEmbeddedVi(section.bytes).name;

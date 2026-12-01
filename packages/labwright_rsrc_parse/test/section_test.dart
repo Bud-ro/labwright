@@ -32,7 +32,7 @@ void main() {
     expect(readViSections(buildRsrc(const [])), isEmpty);
   });
 
-  test('readEmbeddedSections returns LIBN/VINS (word16==0); readViSections excludes them', () {
+  test('LIBN and VINS are sections like any other, whichever section carries the name', () {
     final nested = buildRsrc([
       (
         tag: 'vers',
@@ -41,32 +41,77 @@ void main() {
         ],
       ),
     ]);
+    final rsrc = buildRsrc([
+      (
+        tag: 'vers',
+        sections: [
+          [1, 2, 3, 4],
+        ],
+      ),
+      (
+        tag: 'LIBN',
+        sections: [
+          [0, 0, 0, 1, ...pascal('My.lvlib')],
+        ],
+      ),
+      (
+        tag: 'VINS',
+        sections: [
+          [0, 0, 0, 2, ...List.filled(512, 0)],
+          nested,
+          nested,
+        ],
+      ),
+      (
+        tag: 'LVSR',
+        sections: [
+          [0, 0],
+        ],
+      ),
+    ]);
+    expect(readViSections(rsrc).map((s) => '${s.tag}#${s.index}'), [
+      'vers#0',
+      'LIBN#0',
+      'VINS#0',
+      'VINS#1',
+      'VINS#2',
+      'LVSR#0',
+    ]);
+    expect(readOwningLibraryNames(rsrc), ['My.lvlib']);
+    expect(readEmbeddedVis(rsrc).map((vi) => (vi.name, vi.sizeBytes)), List.filled(2, ('fixture.vi', nested.length)));
+    final info = ViContainer.parse(rsrc).parsedInfoArea;
+    expect(info.descriptors.map(info.nameOf), [null, null, null, null, null, 'fixture.vi']);
+  });
+
+  test('the section before one named past the start of the name table is listed', () {
     final rsrc = buildRsrc(
       [
         (
-          tag: 'vers',
+          tag: 'LVSR',
           sections: [
-            [1, 2, 3, 4],
+            [1],
           ],
         ),
-        (tag: 'LIBN', sections: ['My.lvlib'.codeUnits]),
-        (tag: 'VINS', sections: [nested]),
         (
-          tag: 'FTAB',
+          tag: 'CONP',
           sections: [
-            [0, 0],
+            [2],
+          ],
+        ),
+        (
+          tag: 'FPRT',
+          sections: [
+            [3],
           ],
         ),
       ],
-      embeddedTags: {'LIBN', 'VINS'},
+      name: 'Facade.vi',
+      alsoNamed: {'FPRT': 'FP Rect'},
     );
-    expect(readViSections(rsrc).map((s) => s.tag), ['vers', 'FTAB'], reason: 'primary reader sees only own data');
-    final emb = readEmbeddedSections(rsrc);
-    expect(emb.map((s) => '${s.tag}#${s.index}'), ['LIBN#0', 'VINS#0']);
-    expect(String.fromCharCodes(emb[0].bytes), 'My.lvlib');
-    expect(emb[1].bytes.sublist(0, 4), [0x52, 0x53, 0x52, 0x43]);
-    expect(String.fromCharCodes(emb[1].bytes.sublist(8, 12)), 'LVIN');
-    expect(ViContainer.parse(emb[1].bytes).parsedHeader.fileType, 'LVIN');
+    expect(readViSections(rsrc).map((s) => (s.tag, s.bytes.single)), [('LVSR', 1), ('CONP', 2), ('FPRT', 3)]);
+    final info = ViContainer.parse(rsrc).parsedInfoArea;
+    expect(info.descriptors.map(info.nameOf), ['Facade.vi', null, 'FP Rect']);
+    expect(info.descriptors.last.nameOffset, 10);
   });
 
   test('readViSections returns bytes as-stored — inflation happens later in videcode', () {
@@ -124,7 +169,8 @@ void main() {
         ..setUint32(28, 4 + envelope.length)
         ..setUint32(32, envelope.length)
         ..setUint32(infoAt + 0x2c, blockListRel)
-        ..setUint32(infoAt + blockListRel + 8, aliases - 1);
+        ..setUint32(infoAt + blockListRel + 8, aliases - 1)
+        ..setUint32(infoAt + blockListRel + 12, 4 + 12);
       file
         ..setRange(36, 36 + envelope.length, envelope)
         ..setRange(infoAt + blockListRel + 4, infoAt + blockListRel + 8, 'BDHb'.codeUnits);

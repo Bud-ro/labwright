@@ -5,8 +5,8 @@ import 'package:test/test.dart';
 
 import '../corpus_dirs.dart';
 
-const _descBaseAfterCount = 8;
 const _sectionDescriptorBytes = 20;
+const _vinsNameSlotBytes = 256;
 const _rsrcHeaderBytes = 32;
 
 bool _eq(List<int> a, List<int> b) {
@@ -46,21 +46,34 @@ Map<String, int> _inv(CorpusVi vi) {
   } catch (_) {}
 
   try {
-    for (final s in readEmbeddedSections(bytes)) {
-      if (s.tag == 'VINS') {
-        final isRsrc =
-            s.bytes.length >= 12 &&
-            String.fromCharCodes(s.bytes.sublist(0, 4)) == 'RSRC' &&
-            String.fromCharCodes(s.bytes.sublist(8, 12)) == 'LVIN';
-        var reparses = false;
-        if (isRsrc) {
-          try {
-            ViContainer.parse(s.bytes);
-            reparses = true;
-          } catch (_) {}
+    final sections = readViSections(bytes);
+    final vins = [
+      for (final s in sections)
+        if (s.tag == 'VINS') s.bytes,
+    ];
+    if (vins.isNotEmpty) {
+      final directory = vins.first;
+      final instances = vins.sublist(1);
+      var listed = directory.length == 4 + _vinsNameSlotBytes * instances.length;
+      listed = listed && ByteData.sublistView(directory).getUint32(0) == instances.length;
+      for (var i = 0; listed && i < instances.length; i++) {
+        final slot = Uint8List.sublistView(directory, 4 + _vinsNameSlotBytes * i, 4 + _vinsNameSlotBytes * (i + 1));
+        final name = String.fromCharCodes(slot, 1, 1 + slot[0]);
+        listed = slot.skip(1 + slot[0]).every((b) => b == 0);
+        try {
+          final embedded = ViContainer.parse(instances[i]).parsedHeader;
+          if (embedded.fileType != 'LVIN') bad('vinsNotRsrc');
+          listed = listed && parseVi(instances[i]).name == name;
+        } catch (_) {
+          bad('vinsNotRsrc');
         }
-        if (!isRsrc || !reparses) bad('vinsNotRsrc');
-      } else if (s.tag == 'LIBN') {
+      }
+      if (!listed) bad('vinsDirectory');
+      final embeddedNames = readEmbeddedVis(bytes).map((vi) => vi.name).toList();
+      if (embeddedNames.length != instances.length || embeddedNames.contains(null)) bad('vinsDirectory');
+    }
+    for (final s in sections) {
+      if (s.tag == 'LIBN') {
         final printable = s.bytes.where((b) => b >= 0x20 && b < 0x7f).length;
         if (printable < (s.bytes.length * 0.5).floor()) bad('libnNotPrintable');
       }
@@ -99,10 +112,9 @@ Map<String, int> _inv(CorpusVi vi) {
     final info = ViContainer.parse(bytes).infoArea;
     final blr = ViInfoSubheader.parse(info).blockListRel;
     final bl = ViBlockList.parse(info, blr);
-    final descBase = blr + _descBaseAfterCount;
     for (final e in bl.entries) {
       for (var s = 0; s < e.sectionCountMinus1 + 1; s++) {
-        final dpos = descBase + e.descRel + s * _sectionDescriptorBytes;
+        final dpos = blr + e.descRel + s * _sectionDescriptorBytes;
         if (dpos < 0 || dpos + _sectionDescriptorBytes > info.length) continue;
         final out = ViSectionDescriptor.parse(info, dpos).serialize();
         if (!_eqRange(out, 0, info, dpos, _sectionDescriptorBytes)) bad('desc');
@@ -119,71 +131,51 @@ Map<String, int> _inv(CorpusVi vi) {
   try {
     final cont = ViContainer.parse(bytes);
     final ia = cont.parsedInfoArea;
-    final bl = cont.parsedBlockList;
-    if (ia.descriptors.isNotEmpty) {
-      final total = bl.entries.fold<int>(0, (a, e) => a + e.sectionCountMinus1 + 1);
-      if (ia.descriptors.length < total || ia.preGap == null) bad('peel');
-    }
-  } catch (_) {}
-
-  try {
-    final ia = ViContainer.parse(bytes).parsedInfoArea;
-    final pg = ia.preGap;
-    final fe = ia.blockList.finalEntry;
-    final hasEmbedded = readEmbeddedSections(bytes).isNotEmpty;
-    if (pg != null && fe != null) {
-      if (fe.tag != 'FTAB' && fe.tag != 'VITS') bad('preGapMarker');
-      if (fe.sectionCountMinus1 != 0 || pg.word0 != 0) bad('preGapZero');
-      if (pg.hasEmbeddedSections != hasEmbedded || (pg.flags != 0xFFFFFFFF && pg.flags != 0)) bad('preGapFlags');
-      if (ia.finalEntrySecRel == null) bad('finalEntryDesc');
-      if ((fe.tag == 'FTAB' || fe.tag == 'VITS') && !parseVi(bytes).blocks.contains(fe.tag)) bad('finalEntry');
-    }
-  } catch (_) {}
-
-  try {
-    final cont = ViContainer.parse(bytes);
-    final sub = cont.parsedInfoSubheader;
+    final bl = ia.blockList;
+    final sub = ia.subheader;
+    final total = bl.entries.fold<int>(0, (a, e) => a + e.sectionCountMinus1 + 1);
+    if (ia.descriptors.length != total) bad('peel');
+    if (bl.entries.length != bl.storedCount + 1) bad('blockCount');
     var aOk = sub.reservedA.length == 12;
     if (aOk) {
       final d = ByteData.sublistView(sub.reservedA);
       aOk = d.getUint32(0) == 0 && d.getUint32(4) == 0 && d.getUint32(8) == 0x20;
     }
     if (!aOk) bad('subReservedA');
-    final off = sub.viNameOffset;
-    final rec = cont.parsedInfoArea.nameTable.trailingNameRecord;
-    if (off != null && rec.isNotEmpty && off != cont.infoArea.length - rec.length) bad('nameOff');
-  } catch (_) {}
+    final namesAt = sub.blockListRel + bl.byteLength + ia.descriptors.length * _sectionDescriptorBytes;
+    if (sub.nameTableRel != namesAt) bad('nameTableRel');
 
-  try {
-    final cont = ViContainer.parse(bytes);
-    final ia = cont.parsedInfoArea;
-    if (ia.descriptors.isNotEmpty) {
-      final hdr = ia.nameTable.header;
-      if (hdr.length != 12) {
-        bad('ntHeaderNot12');
-      } else {
-        final d = ByteData.sublistView(hdr);
-        if (d.getUint32(0) == 0 && d.getUint32(8) == 0 && ia.nameTable.headerValue != d.getUint32(4)) {
-          bad('ntHeaderValue');
-        }
-      }
-      for (final d in ia.descriptors) {
-        if (d.word0 != 0) bad('word0');
-        if (d.namespace == null) bad('word16');
-      }
-      final nt = ia.nameTable.trailingName;
-      if (nt != null) {
-        final summaryName = parseVi(bytes).name;
-        if (summaryName != null && summaryName != nt) bad('tnMismatch');
+    var next = 0;
+    for (final e in bl.entries) {
+      int? previous;
+      for (var s = 0; s < e.sectionCountMinus1 + 1; s++) {
+        final id = ia.descriptors[next++].sectionId;
+        if (previous != null && id <= previous) bad('sectionIds');
+        previous = id;
       }
     }
-  } catch (_) {}
 
-  try {
-    final cont = ViContainer.parse(bytes);
-    final hv = cont.parsedInfoArea.nameTable.headerValue;
-    if (hv != null && hv >= cont.parsedHeader.dataSize) bad('hvRange');
-  } catch (_) {}
+    final names = ia.nameTable.bytes;
+    final starts = <int>{};
+    var at = 0;
+    while (at < names.length) {
+      starts.add(at);
+      at += 1 + names[at];
+    }
+    final named = <int>{};
+    for (final d in ia.descriptors) {
+      if (d.word8 != 0) bad('word8');
+      if (!d.isNamed) continue;
+      named.add(d.nameOffset);
+      if (!starts.contains(d.nameOffset) || ia.nameOf(d) == null) bad('nameOffset');
+    }
+    if (at != names.length || named.length != starts.length) bad('nameTiling');
+    final viName = ia.nameTable.nameAt(0);
+    final summaryName = parseVi(bytes).name;
+    if (viName == null || summaryName != null && summaryName != viName) bad('viName');
+  } catch (_) {
+    if (!isNonRsrcFixture(vi.path)) bad('infoArea');
+  }
 
   try {
     final vi = ViVi.parse(bytes);
@@ -243,15 +235,13 @@ Map<String, int> _inv(CorpusVi vi) {
   } catch (_) {}
 
   try {
-    final own = readViSections(bytes);
-    final embedded = readEmbeddedSections(bytes);
-    if (own.isNotEmpty) {
-      final all = [...own, ...embedded];
+    final all = readViSections(bytes);
+    if (all.isNotEmpty) {
       bool keepsOthers(ViSection target, Uint8List payload, Uint8List Function(int secRel) edit) {
         final List<ViSection> again;
         try {
           final out = edit(target.dataOffset);
-          again = [...readViSections(out), ...readEmbeddedSections(out)];
+          again = readViSections(out);
         } catch (_) {
           return false;
         }
@@ -265,7 +255,7 @@ Map<String, int> _inv(CorpusVi vi) {
 
       Uint8List grown(ViSection section) =>
           Uint8List(section.bytes.length + 5)..setRange(0, section.bytes.length, section.bytes);
-      final lowest = own.reduce((a, b) => a.dataOffset <= b.dataOffset ? a : b);
+      final lowest = all.reduce((a, b) => a.dataOffset <= b.dataOffset ? a : b);
       final longer = grown(lowest);
       final halved = Uint8List.sublistView(lowest.bytes, 0, lowest.bytes.length ~/ 2);
       Uint8List packed(Uint8List payload, int secRel) =>
@@ -275,9 +265,9 @@ Map<String, int> _inv(CorpusVi vi) {
       if (!keepsOthers(lowest, longer, (secRel) => packed(longer, secRel))) bad('grownPacked');
       if (!keepsOthers(lowest, longer, (secRel) => realigned(longer, secRel))) bad('grownRealigned');
       if (!keepsOthers(lowest, halved, (secRel) => realigned(halved, secRel))) bad('halved');
-      for (final section in embedded) {
+      for (final section in all.where((s) => s.tag == 'LIBN' || s.tag == 'VINS' || s.tag == 'FPRT')) {
         final payload = grown(section);
-        if (!keepsOthers(section, payload, (secRel) => realigned(payload, secRel))) bad('embeddedGrown');
+        if (!keepsOthers(section, payload, (secRel) => realigned(payload, secRel))) bad('otherGrown');
       }
     }
   } catch (_) {}
@@ -317,8 +307,11 @@ void corpusInvariantsTests() {
     expect(await violations({'cross'}), const <String, Map<String, int>>{});
   });
 
-  test('SECTION: recovered VINS re-parse as VIs and LIBN carries printable names', () async {
-    expect(await violations({'vinsNotRsrc', 'libnNotPrintable'}), const <String, Map<String, int>>{});
+  test('SECTION: the first VINS names the VIs the others hold, and LIBN carries printable names', () async {
+    expect(
+      await violations({'vinsNotRsrc', 'vinsDirectory', 'libnNotPrintable'}),
+      const <String, Map<String, int>>{},
+    );
   });
 
   test('IDEMPOTENCY: every container layer re-serializes byte-exact for every VI', () async {
@@ -328,47 +321,21 @@ void corpusInvariantsTests() {
     );
   });
 
-  // TODO: XControl facade VIs lay out the info area and section edits differently.
-  test('INFO-AREA: descriptor peel, final entry, subheader, name table and trailing name laws', () async {
+  test('INFO-AREA: the descriptors and the name table tile the info area after the block list', () async {
     expect(
       await violations({
+        'infoArea',
         'peel',
-        'preGapMarker',
-        'preGapZero',
-        'preGapFlags',
-        'finalEntry',
-        'finalEntryDesc',
+        'blockCount',
         'subReservedA',
-        'nameOff',
-        'ntHeaderNot12',
-        'ntHeaderValue',
-        'word0',
-        'word16',
-        'tnMismatch',
-        'hvRange',
+        'nameTableRel',
+        'sectionIds',
+        'word8',
+        'nameOffset',
+        'nameTiling',
+        'viName',
       }),
-      const <String, Map<String, int>>{
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-DateTimeSelector/UI_TimeSelector/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-DisplayTable/UI-DisplayTable/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-GaussfitGraph/GaussfitGraph/Ability/decade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-XListGraph/src/Ability/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTriPhaseGraph/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-      },
+      const <String, Map<String, int>>{},
     );
   });
 
@@ -376,9 +343,9 @@ void corpusInvariantsTests() {
     expect(await violations({'edit', 'seditNoop', 'seditGrow', 'seditShrink'}), const <String, Map<String, int>>{});
   });
 
-  test('EDIT: a grown or halved section leaves every other section of both namespaces as it was', () async {
+  test('EDIT: a grown or halved section leaves every other section as it was', () async {
     expect(
-      await violations({'grownPacked', 'grownRealigned', 'halved', 'embeddedGrown'}),
+      await violations({'grownPacked', 'grownRealigned', 'halved', 'otherGrown'}),
       const <String, Map<String, int>>{},
     );
   });

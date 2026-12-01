@@ -227,10 +227,10 @@ enum BlockTag {
   /// Ids of the loop-invariant objects: constants inside loops, nodes fed only by them, and their wires.
   lpin('LPIN', 'Loop-invariant-node UID set', ViNodeUidSet.new, ViNodeUidSet.layout),
 
-  /// Names of the libraries owning the VI, stored in the embedded section namespace.
+  /// Names of the libraries owning the VI.
   libn('LIBN', 'Library names', ViLibraryNames.new, ViLibraryNames.layout),
 
-  /// An embedded VI, itself a complete RSRC file, stored in the embedded section namespace.
+  /// An embedded VI, itself a complete RSRC file.
   vins('VINS', 'Embedded VI', decodeEmbeddedVi, Vins.layout),
 
   /// VI description text.
