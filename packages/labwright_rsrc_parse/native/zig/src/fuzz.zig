@@ -638,25 +638,15 @@ pub fn main(init: std.process.Init) !void {
                 members += 1;
             } else if (round % 2 == 0) mutateInfo(random, scratch.items) else mutate(random, scratch.items);
             if (round % cut_file_every == cut_file_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
-            const probed = if (whole.tables.section.len == 0) lw.catalogue.BlockTag.vers.word() else whole.tables.section.items(.tag)[random.uintLessThan(usize, whole.tables.section.len)];
-            const first_stored = lw.container.firstStored(scratch.items, probed);
             if (lw.Doc.parse(gpa, scratch.items, .{ .spans = true })) |doc| {
                 defer doc.deinit(gpa);
                 checkDoc(&doc);
-                const listed: ?[]const u8 = if (std.mem.indexOfScalar(u32, doc.tables.section.items(.tag), probed)) |row| doc.stored(@fromBackingInt(@intCast(row))) else null;
-                if ((listed == null) != (first_stored == null)) @panic("the first stored section of a tag is not the one a parse lists");
-                if (listed) |stored| {
-                    if (stored.len != first_stored.?.len or stored.ptr - doc.tables.file.ptr != first_stored.?.ptr - scratch.items.ptr) @panic("the first stored section of a tag is not the one a parse lists");
-                }
                 parsed += 1;
                 current_stage = .emit;
                 try fuzzEmit(gpa, random, &doc, payload);
             } else |err| switch (err) {
                 error.OutOfMemory => return err,
-                else => {
-                    if (first_stored != null) @panic("a file a parse refuses has a first stored section");
-                    refused += 1;
-                },
+                else => refused += 1,
             }
 
             current_stage = .lattice;

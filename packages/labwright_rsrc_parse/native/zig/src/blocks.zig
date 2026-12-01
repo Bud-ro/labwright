@@ -581,7 +581,14 @@ const Versions = struct {
                     continue;
                 }
                 budget -= len;
-                const word = if (container.firstStored(file[at..][0..len], catalogue.BlockTag.vers.word())) |stored| data_space.versionWord(stored) else null;
+                var member: builder.Builder = .{ .gpa = b.gpa };
+                defer member.deinit();
+                var unreported: container.Diagnostic = .{};
+                const stored = file[at..][0..len];
+                const word = if (container.parse(&member, stored, &unreported)) |_| data_space.fileVersion(&member, stored) else |err| switch (err) {
+                    error.OutOfMemory => return error.OutOfMemory,
+                    else => null,
+                };
                 try versions.members.append(b.gpa, .{ .id = id, .governing = .{ .version = if (word) |saved| .of(saved) else null } });
             }
             std.mem.sort(Member, versions.members.items, {}, Member.before);

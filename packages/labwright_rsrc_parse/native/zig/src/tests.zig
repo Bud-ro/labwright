@@ -2467,21 +2467,6 @@ test "a pane of a library is read by the version of the member with its section 
     try testing.expectEqual(3, @backingInt(doc.tables.type_pool.items(.section)[1]));
 }
 
-test "the first stored section of a tag is the one a parse lists first" {
-    const file = try fixture();
-    defer gpa.free(file);
-    try testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, container.firstStored(file, tagWord("LVSR")).?);
-    try testing.expectEqualStrings("My.lvlib", container.firstStored(file, tagWord("LIBN")).?);
-    try testing.expectEqual(null, container.firstStored(file, tagWord("vers")));
-    try testing.expectEqual(null, container.firstStored(file[0 .. file.len / 2], tagWord("LVSR")));
-    try testing.expectEqual(null, container.firstStored("RSRC", tagWord("LVSR")));
-    const cut = try gpa.dupe(u8, file);
-    defer gpa.free(cut);
-    const data_offset = bytes.be32(cut, container.header.data_offset);
-    std.mem.writeInt(u32, cut[data_offset..][0..4], 0x7fffffff, .big);
-    try testing.expectEqualSlices(u8, &.{ 5, 6 }, container.firstStored(cut, tagWord("LVSR")).?);
-}
-
 test "an icon is the bytes of its depth and no other count" {
     inline for (.{ .{ "icl8", t.BlockLayout.icon8, 1024 }, .{ "icl4", t.BlockLayout.icon4, 512 }, .{ "ICON", t.BlockLayout.icon1, 128 } }) |icon| {
         var grown: [icon[2] + 1]u8 = @splat(0);
