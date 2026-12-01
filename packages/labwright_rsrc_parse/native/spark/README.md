@@ -12,8 +12,10 @@ A SPARK client that brings its own storage calls the units of `src` directly; ev
 its arrays from the caller and allocates nothing. `Lw.Container` reads the header and the
 sections, `Lw.Inflate` the compressed ones, `Lw.Heap.Walk` fills the typed tables of
 `Lw.Tables` (`Lw.Heap.Estimate` and `Stack_Bound` size them, and the walk reports the counts
-it needs when they were too small), `Lw.Document.Compute` and `Seal` lay the rows out as one
-block, and `Lw.Emit.Write` re-emits a file with edits. `Lw.Api` is the same calls with their results flattened to slots,
+it needs when they were too small), `Lw.Groups.Group_Refs` and `Group_Plots` order the
+references by owner and the plot rows by graph, `Lw.Document.Compute` and `Seal` lay the rows
+out as one block, and `Lw.Emit.Write` re-emits a file with edits. `Lw.Counting` is the
+counting theory the grouping is proved with. `Lw.Api` is the same calls with their results flattened to slots,
 and `Lw.Abi` is `Lw.Api` over pointers and counts, for the shim. `Lw.Reader` reads a sealed
 block: `Check` decides `Readable`, and `Rows`, `Byte_Cell`, `Half_Cell`, `Word_Cell` and
 `Double_Cell` take it as their precondition together with the scalar of the column and the row
@@ -54,8 +56,8 @@ the 9182 files of the corpus to the same documents (`lw_digest`), and 108 875 pa
 files with bytes of a compressed stream flipped gave the same status and the same block under
 both. They differ on one crafted stream of `lw_tests`: a dynamic block whose code leaves a
 codeword unused, and uses it. zlib refuses it and the section stays stored; libdeflate 1.19
-decodes it and the section is compressed. `lw_tests` therefore passes 35 of 35 with zlib and
-34 of 35 with libdeflate, and zlib is the default. Two passes over the 8375 VIs of the corpus
+decodes it and the section is compressed. `lw_tests` therefore passes 36 of 36 with zlib and
+35 of 36 with libdeflate, and zlib is the default. Two passes over the 8375 VIs of the corpus
 take 2.7 s with zlib and 1.7 s with libdeflate.
 
 A test executable is linked against the library of its `LW_MODE` and finds it through its run
@@ -109,7 +111,10 @@ to the `gprbuild` of `tests/tests.gpr`; `lw_oom` replaces `malloc` and is not bu
 - an array of `lw-abi.adb` used other than as `Name (0 .. Last_Of (Name_Count))`, anything
   declared in `lw-abi.adb` beside its exported procedures (a local object, a renaming, a
   block, a nested subprogram, an instance), and an array parameter of `lw-abi.ads` that its
-  own `_Count : U64` does not follow;
+  own `_Count : U64` does not follow; a `Counted`, `Last_Of`, `Last_Index` or `Max_Offset`
+  other than the pinned definitions, or an `All_*` array that does not span `0 .. Last_Index`;
+  an entry point whose parameters in `c/lw_shim.c` are not, name for name and in order, those
+  `lw-abi.ads` exports;
 - a `prove.sh` that is not the one pinned `gnatprove` command, and any other mention of a
   switch that limits, replays or weakens a proof (`--mode`, `--level` other than 2,
   `--steps` other than 200000, `--timeout` other than 120, `--prover`, `--memlimit`,
@@ -164,28 +169,42 @@ a check no prover finishes inside them is reported unproved, and unproved checks
 - `Lw.Reader.Check` returns exactly `Readable`: every column of the block lies inside it at the
   length its header gives. The cell readers index inside the block under that precondition.
 
+- Of `Lw.Consistency.Holds`, as postconditions of `Lw.Groups.Group_Refs` and `Group_Plots`:
+  the reference ends rise from zero to the number of references (`Refs_Tiled`), the references
+  between two ends have that object as owner (`Refs_Grouped`), every grouped reference has an
+  object as owner (`Refs_Owned`), the plot names and colours tile the graphs (`Graphs_Tiled`)
+  and those of a graph have it as owner, the names with their text inside the strings
+  (`Plot_Names_Grouped`, `Plot_Colors_Grouped`). Each grouping counts its rows by owner itself
+  and is proved against `Lw.Counting`: `Count` and `Below` are the numbers of rows with one
+  owner and with a lower owner, and a bucket starts at `Below`. These hold under a
+  precondition the walk does not yet prove and `Lw.Api.Heap_Walk` therefore evaluates before
+  it groups: every walked reference names an object, and every walked plot name and colour a
+  graph, the names with their text inside the strings (`Refs_Owned`, `Plot_Names_Owned` and
+  `Plot_Colors_Owned` of the rows as walked).
+
 `Lw.Consistency.Holds` is the precondition of `Lw.Document.Seal`, and walking, grouping,
 checking and sealing happen inside one call (`lw_spark_heap_walk`), so every document the
-library seals satisfies it. The part not listed above is `Lw.Consistency.Checked`, which that
-call evaluates over the rows before sealing, refusing the document when it fails; it is
-checked, not proved: parents and sparse rows of the objects, reference ends, references
-grouped by owner and owned by an object, objects, bounds, labels and payloads placed inside
-their heap body and payload table by class, label, help and format spans inside the strings,
-text run and item ranges, constant text, selector ranges of frames, foreign call text, and
-plot names and colours tiled and grouped by graph. A document refused there is reported as
-`LW_INTERNAL_FAULT` with the detail `LW_FAULT_INCONSISTENT_ROWS`. Evaluating it
-costs less than the spread between two runs of the bench.
+library seals satisfies it. What is evaluated at run time, not proved, is the three facts of
+the walked rows above and `Lw.Consistency.Checked` over the rows before sealing: parents and
+sparse rows of the objects (`Rows_Linked`), objects, bounds, labels and payloads placed inside
+their heap body and payload table by class (`Heap_Objects_Placed`), label, help and format
+spans inside the strings and text run and item ranges (`Details_Placed`), constant text
+(`Constants_Placed`), selector ranges of frames (`Frames_Placed`) and foreign call text
+(`Calls_Placed`). A document refused by either is reported as `LW_INTERNAL_FAULT` with the
+detail `LW_FAULT_INCONSISTENT_ROWS`.
 
 `LW_INTERNAL_FAULT` is what the library returns when it refuses a result of its own; its
 detail is an `lw_fault`. `LW_FAULT_BAD_COUNTS`: a count the shim passed does not match the
 arrays or the counts of the call before (`Lw.Abi`, `Lw.Api`, `Lw.Emit.Prepare` and `Write`).
-`LW_FAULT_INCONSISTENT_ROWS`: `Lw.Consistency.Checked` failed. `LW_FAULT_DEFLATE_FAILED`: the
+`LW_FAULT_INCONSISTENT_ROWS`: `Lw.Consistency.Checked` or the check of the walked rows before
+grouping failed. `LW_FAULT_DEFLATE_FAILED`: the
 compressor failed inside the bound it gave. `LW_FAULT_WALKS_EXHAUSTED` and
 `LW_FAULT_WRITES_EXHAUSTED`: the shim's last retry still asked for more room, or a write
 reported its block neither filled nor too small. None is reachable from a file unless the
 library is wrong; the proof does not show that, because the shim is not proved and
 `Checked` is evaluated. `LW_OUT_OF_MEMORY` remains for a refused allocation and for a document
-or a deflate bound too large to size.
+or a deflate bound too large to size. Loose sections over a file past `LW_MAX_FILE_BYTES` or
+an inflated arena past `LW_MAX_INFLATED_BYTES` are `LW_TOO_LARGE`.
 
 Not stated: what the sealed block holds as a whole. That the columns of a layout do not
 overlap is not yet stated, so the facts of the cell writers are not yet carried to "every cell
@@ -208,7 +227,8 @@ The proof covers the Ada of `src`. It does not cover, and therefore assumes:
    again with the sizes a call reports when its buffers were too small, shrinks a block to its
    size with `realloc`, and frees. Nothing in it is proved; `lw_oom`, the sanitizers and the
    fuzzer test it. Its slot and scratch indices come from `c/lw_api.h`, generated from the
-   enumerations of `Lw.Api`; CI fails when the generator leaves a difference.
+   enumerations of `Lw.Api`; CI fails when the generator leaves a difference. `check_bans.sh`
+   fails when the entry points it declares do not have the parameters `lw-abi.ads` exports.
 2. **Arrays from C.** Every array crosses as a pointer to its first element and an element
    count. On the Ada side the parameter is a constrained array over the whole index range with
    convention C, which the language passes as that pointer (Ada RM B.3(70)); `Lw.Abi` passes on

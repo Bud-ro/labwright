@@ -25,17 +25,22 @@ is
    function Refs_End (Objects : Object_Table; Row : Offset) return Offset is (Offset (Objects (Row).Refs_End)) with
      Pre => Row in Objects'Range;
 
+   function Rows_Linked (Objects : Object_Table; Bounds : Offset; Colors : Offset; Details : Offset) return Boolean
+   is (for all Row in Objects'Range =>
+         Objects (Row).Parent >= None
+         and then I64 (Objects (Row).Parent) < Row
+         and then Optional_Row (Objects (Row).Bounds, Bounds)
+         and then Optional_Row (Objects (Row).Color, Colors)
+         and then Optional_Row (Objects (Row).Detail, Details));
+
+   function Refs_Tiled (Objects : Object_Table; Refs : Offset) return Boolean is
+     ((for all Row in Objects'Range =>
+         Refs_First (Objects, Row) <= Refs_End (Objects, Row) and then Refs_End (Objects, Row) <= Refs)
+      and then (if Objects'Length = 0 then Refs = 0 else Refs_End (Objects, Objects'Last) = Refs));
+
    function Objects_Linked
      (Objects : Object_Table; Bounds : Offset; Colors : Offset; Details : Offset; Refs : Offset) return Boolean
-   is ((for all Row in Objects'Range =>
-          Objects (Row).Parent >= None
-          and then I64 (Objects (Row).Parent) < Row
-          and then Optional_Row (Objects (Row).Bounds, Bounds)
-          and then Optional_Row (Objects (Row).Color, Colors)
-          and then Optional_Row (Objects (Row).Detail, Details)
-          and then Refs_First (Objects, Row) <= Refs_End (Objects, Row)
-          and then Refs_End (Objects, Row) <= Refs)
-       and then (if Objects'Length = 0 then Refs = 0 else Refs_End (Objects, Objects'Last) = Refs));
+   is (Rows_Linked (Objects, Bounds, Colors, Details) and then Refs_Tiled (Objects, Refs));
 
    function Refs_Grouped (Objects : Object_Table; Refs : Ref_Table) return Boolean is
      (for all Row in Objects'Range =>
@@ -178,14 +183,26 @@ is
      (Offset (Graphs (Row).Plot_Colors_First) + Offset (Graphs (Row).Plot_Colors_Count))
    with Pre => Row in Graphs'Range;
 
-   function Graphs_Tiled (Graphs : Graph_Table; Plot_Names : Offset; Plot_Colors : Offset) return Boolean is
+   function Names_Tiled (Graphs : Graph_Table; Plot_Names : Offset) return Boolean is
      ((for all Row in Graphs'Range =>
-          Names_First (Graphs, Row) = (if Row = 0 then 0 else Names_End (Graphs, Row - 1))
-          and then Colors_First (Graphs, Row) = (if Row = 0 then 0 else Colors_End (Graphs, Row - 1)))
-       and then
-         (if Graphs'Length = 0
-          then Plot_Names = 0 and then Plot_Colors = 0
-          else Names_End (Graphs, Graphs'Last) = Plot_Names and then Colors_End (Graphs, Graphs'Last) = Plot_Colors));
+         Names_First (Graphs, Row) = (if Row = 0 then 0 else Names_End (Graphs, Row - 1)))
+      and then (if Graphs'Length = 0 then Plot_Names = 0 else Names_End (Graphs, Graphs'Last) = Plot_Names));
+
+   function Colors_Tiled (Graphs : Graph_Table; Plot_Colors : Offset) return Boolean is
+     ((for all Row in Graphs'Range =>
+         Colors_First (Graphs, Row) = (if Row = 0 then 0 else Colors_End (Graphs, Row - 1)))
+      and then (if Graphs'Length = 0 then Plot_Colors = 0 else Colors_End (Graphs, Graphs'Last) = Plot_Colors));
+
+   function Graphs_Tiled (Graphs : Graph_Table; Plot_Names : Offset; Plot_Colors : Offset) return Boolean is
+     (Names_Tiled (Graphs, Plot_Names) and then Colors_Tiled (Graphs, Plot_Colors));
+
+   function Plot_Names_Owned (Plot_Names : Plot_Name_Table; Graphs : Offset; Strings : Offset) return Boolean is
+     (for all Row in Plot_Names'Range =>
+        Offset (Plot_Names (Row).Owner) < Graphs
+        and then Span_Within (Plot_Names (Row).Text_At, Plot_Names (Row).Text_Len, Strings));
+
+   function Plot_Colors_Owned (Plot_Colors : Plot_Color_Table; Graphs : Offset) return Boolean is
+     (for all Row in Plot_Colors'Range => Offset (Plot_Colors (Row).Owner) < Graphs);
 
    function Plot_Names_Grouped (Graphs : Graph_Table; Plot_Names : Plot_Name_Table; Strings : Offset) return Boolean
    is (for all Row in Graphs'Range =>
@@ -252,13 +269,23 @@ is
    function Walked
      (Sections         : Offset;
       Heaps            : Heap_Table;
-      Objects          : Offset;
+      Objects          : Object_Table;
+      Refs             : Ref_Table;
       Items            : Item_Table;
       Selector_Strings : Selector_String_Table;
+      Plot_Names       : Plot_Name_Table;
+      Plot_Colors      : Plot_Color_Table;
+      Graphs           : Graph_Table;
       Strings          : Offset) return Boolean
-   is (Heaps_Tiled (Heaps, Objects, Sections)
+   is (Heaps_Tiled (Heaps, Objects'Length, Sections)
+       and then Refs_Tiled (Objects, Refs'Length)
+       and then Refs_Grouped (Objects, Refs)
+       and then Refs_Owned (Refs, Objects'Length)
        and then Items_Placed (Items, Strings)
-       and then Selector_Strings_Placed (Selector_Strings, Strings));
+       and then Selector_Strings_Placed (Selector_Strings, Strings)
+       and then Graphs_Tiled (Graphs, Plot_Names'Length, Plot_Colors'Length)
+       and then Plot_Names_Grouped (Graphs, Plot_Names, Strings)
+       and then Plot_Colors_Grouped (Graphs, Plot_Colors));
 
    function Checked
      (Sections         : Container.Section_Table;
@@ -267,13 +294,10 @@ is
       Bounds           : Bounds_Table;
       Colors           : Color_Table;
       Details          : Detail_Table;
-      Refs             : Ref_Table;
       Text_Runs        : Text_Run_Table;
       Items            : Item_Table;
       Selector_Ranges  : Selector_Range_Table;
       Selector_Strings : Selector_String_Table;
-      Plot_Names       : Plot_Name_Table;
-      Plot_Colors      : Plot_Color_Table;
       Constants        : Constant_Table;
       Frame_Rows       : Frames_Table;
       Signals          : Signal_Table;
@@ -282,9 +306,7 @@ is
       Numerics         : Numeric_Range_Table;
       Graphs           : Graph_Table;
       Strings          : Offset) return Boolean
-   is (Objects_Linked (Objects, Bounds'Length, Colors'Length, Details'Length, Refs'Length)
-       and then Refs_Grouped (Objects, Refs)
-       and then Refs_Owned (Refs, Objects'Length)
+   is (Rows_Linked (Objects, Bounds'Length, Colors'Length, Details'Length)
        and then
          Heap_Objects_Placed
            (Sections,
@@ -302,9 +324,6 @@ is
        and then Details_Placed (Details, Strings, Text_Runs'Length, Items'Length)
        and then Constants_Placed (Constants, Strings)
        and then Frames_Placed (Frame_Rows, Selector_Ranges'Length, Selector_Strings'Length)
-       and then Calls_Placed (Calls, Strings)
-       and then Graphs_Tiled (Graphs, Plot_Names'Length, Plot_Colors'Length)
-       and then Plot_Names_Grouped (Graphs, Plot_Names, Strings)
-       and then Plot_Colors_Grouped (Graphs, Plot_Colors));
+       and then Calls_Placed (Calls, Strings));
 
 end Lw.Consistency;

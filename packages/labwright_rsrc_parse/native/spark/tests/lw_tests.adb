@@ -1,6 +1,7 @@
 with Ada.Command_Line;
 with Ada.Exceptions;
 with Ada.Text_IO;
+with Ada.Unchecked_Deallocation;
 with System;
 
 with Harness;       use Harness;
@@ -312,6 +313,17 @@ procedure Lw_Tests is
          = Too_Large,
          "too large");
    end Outgrown_Edits_Are_Refused;
+
+   procedure Oversized_Loose_Arena_Is_Too_Large is
+      type Bytes_Access is access Bytes;
+      procedure Release is new Ada.Unchecked_Deallocation (Bytes, Bytes_Access);
+      Arena  : Bytes_Access := new Bytes'(0 .. Max_Inflated_Bytes => 0);
+      Loose  : constant Loose_Sections (1 .. 0) := [];
+      Result : constant Outcome := Parse_Sections (No_Bytes, Arena.all, Loose);
+   begin
+      Expect (Result.Result = Too_Large and then Result.Block = System.Null_Address, "inflated arena past the limit");
+      Release (Arena);
+   end Oversized_Loose_Arena_Is_Too_Large;
 
    procedure Unaccounted_Section_Cannot_Move is
       File            : Bytes := Fixture (False);
@@ -1316,6 +1328,8 @@ begin
         Shared_Heap_Body_Walks_Within_Budget'Access);
    Run ("objects nested deeper than the first stack walk into the same rows", Deep_Nesting_Walks'Access);
    Run ("a heap denser than the first estimate of its tables walks into the same rows", Dense_Tables_Walk'Access);
+   Run ("loose sections over more inflated bytes than a document holds are too large",
+        Oversized_Loose_Arena_Is_Too_Large'Access);
    Ada.Text_IO.Put_Line ("passed" & Passed'Image & " failed" & Failed'Image);
    if Failed /= 0 then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);

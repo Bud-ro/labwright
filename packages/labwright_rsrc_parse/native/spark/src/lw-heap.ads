@@ -236,11 +236,4 @@ is
           then
             Consistency.Selector_Strings_Placed (Selector_Strings (0 .. C.Selector_Strings - 1), C.Strings));
 
-   procedure Group_Refs (Objects : in out Object_Table; Source : Ref_Table; Target : in out Ref_Table);
-
-   procedure Group_Plot_Names (Graphs : in out Graph_Table; Source : Plot_Name_Table; Target : in out Plot_Name_Table);
-
-   procedure Group_Plot_Colors
-     (Graphs : in out Graph_Table; Source : Plot_Color_Table; Target : in out Plot_Color_Table);
-
 end Lw.Heap;

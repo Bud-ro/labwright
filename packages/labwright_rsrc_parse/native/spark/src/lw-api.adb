@@ -1,5 +1,6 @@
 with Lw.Consistency;
 with Lw.Document;
+with Lw.Groups;
 with Lw.Inflate;
 
 package body Lw.Api is
@@ -9,12 +10,16 @@ package body Lw.Api is
    True_Word : constant U64 := 1;
    False_Word : constant U64 := 0;
 
-   procedure Set (Output : in out Results; Target : Slot; Value : U64) is
+   procedure Set (Output : in out Results; Target : Slot; Value : U64) with
+     Post => Output (Slot'Pos (Target)) = Value
+   is
    begin
       Output (Slot'Pos (Target)) := Value;
    end Set;
 
-   procedure Report (Output : in out Results; Result : Status; Detail : U64) is
+   procedure Report (Output : in out Results; Result : Status; Detail : U64) with
+     Post => Output (Slot'Pos (Detail_Slot)) = Detail
+   is
    begin
       Set (Output, Status_Slot, Status'Pos (Result));
       Set (Output, Detail_Slot, Detail);
@@ -107,6 +112,10 @@ package body Lw.Api is
          Report (Output, Internal_Fault, Fault'Pos (Bad_Counts));
          return;
       end if;
+      if File'Length > Max_File_Bytes or else Inflated'Length > Max_Inflated_Bytes then
+         Report (Output, Too_Large, 0);
+         return;
+      end if;
       for Row in Loose'Range loop
          Arena_Length := (if Loose (Row).Compressed /= 0 then Inflated'Length else File'Length);
          if Offset (Loose (Row).Stored_At) + Offset (Loose (Row).Stored_Len) > File'Length
@@ -135,7 +144,9 @@ package body Lw.Api is
       Report (Output, Ok, 0);
    end Sections_Build;
 
-   procedure Need (Needed : in out Scratch_Words; Target : Scratch; Value : Offset) is
+   procedure Need (Needed : in out Scratch_Words; Target : Scratch; Value : Offset) with
+     Post => Needed (Scratch'Pos (Target)) = U64 (Value)
+   is
    begin
       Needed (Scratch'Pos (Target)) := U64 (Value);
    end Need;
@@ -168,7 +179,9 @@ package body Lw.Api is
       Need (Sizes, Plot_Color_Source_Scratch, Plot_Color_Rows'Component_Size / Storage_Unit_Bits);
    end Heap_Sizes;
 
-   procedure Need_Rows (Needed : in out Scratch_Words; C : Heap.Tally) is
+   procedure Need_Rows (Needed : in out Scratch_Words; C : Heap.Tally) with
+     Post => Needed (Scratch'Pos (Plot_Color_Source_Scratch)) = U64 (C.Plot_Colors)
+   is
    begin
       Need (Needed, Heap_Scratch, C.Heaps);
       Need (Needed, Object_Scratch, C.Objects);
@@ -245,7 +258,9 @@ package body Lw.Api is
    with
      Pre =>
        (if Has_Container then Container.Valid_Header (File, H))
-       and then Consistency.Walked (Rows'Length, Heaps, Objects'Length, Items, Selector_Strings, Strings'Length)
+       and then
+         Consistency.Walked
+           (Rows'Length, Heaps, Objects, Refs, Items, Selector_Strings, Plot_Names, Plot_Colors, Graphs, Strings'Length)
    is
       Sealed : Boolean;
    begin
@@ -256,13 +271,10 @@ package body Lw.Api is
            Bounds,
            Colors,
            Details,
-           Refs,
            Text_Runs,
            Items,
            Selector_Ranges,
            Selector_Strings,
-           Plot_Names,
-           Plot_Colors,
            Constants,
            Frame_Rows,
            Signals,
@@ -316,26 +328,31 @@ package body Lw.Api is
       Plot_Names        : in out Heap.Plot_Name_Table;
       Plot_Color_Source : Heap.Plot_Color_Table;
       Plot_Colors       : in out Heap.Plot_Color_Table;
-      C                 : Heap.Tally)
+      Strings           : Offset)
    with
-     Pre =>
-       C.Objects <= Objects'Length
-       and then C.Graphs <= Graphs'Length
-       and then C.Refs <= Refs'Length
-       and then C.Refs <= Ref_Source'Length
-       and then C.Plot_Names <= Plot_Names'Length
-       and then C.Plot_Names <= Plot_Name_Source'Length
-       and then C.Plot_Colors <= Plot_Colors'Length
-       and then C.Plot_Colors <= Plot_Color_Source'Length
+     Pre  =>
+       Objects'Length <= U32_Last
+       and then Graphs'Length <= U32_Last
+       and then Refs'Length <= U32_Last
+       and then Ref_Source'Length = Refs'Length
+       and then Plot_Names'Length <= U32_Last
+       and then Plot_Name_Source'Length = Plot_Names'Length
+       and then Plot_Colors'Length <= U32_Last
+       and then Plot_Color_Source'Length = Plot_Colors'Length
+       and then Consistency.Refs_Owned (Ref_Source, Objects'Length)
+       and then Consistency.Plot_Names_Owned (Plot_Name_Source, Graphs'Length, Strings)
+       and then Consistency.Plot_Colors_Owned (Plot_Color_Source, Graphs'Length),
+     Post =>
+       Consistency.Refs_Tiled (Objects, Refs'Length)
+       and then Consistency.Refs_Grouped (Objects, Refs)
+       and then Consistency.Refs_Owned (Refs, Objects'Length)
+       and then Consistency.Graphs_Tiled (Graphs, Plot_Names'Length, Plot_Colors'Length)
+       and then Consistency.Plot_Names_Grouped (Graphs, Plot_Names, Strings)
+       and then Consistency.Plot_Colors_Grouped (Graphs, Plot_Colors)
    is
    begin
-      Heap.Group_Refs (Objects (0 .. C.Objects - 1), Ref_Source (0 .. C.Refs - 1), Refs (0 .. C.Refs - 1));
-      Heap.Group_Plot_Names
-        (Graphs (0 .. C.Graphs - 1), Plot_Name_Source (0 .. C.Plot_Names - 1), Plot_Names (0 .. C.Plot_Names - 1));
-      Heap.Group_Plot_Colors
-        (Graphs (0 .. C.Graphs - 1),
-         Plot_Color_Source (0 .. C.Plot_Colors - 1),
-         Plot_Colors (0 .. C.Plot_Colors - 1));
+      Groups.Group_Refs (Objects, Ref_Source, Refs);
+      Groups.Group_Plots (Graphs, Plot_Name_Source, Plot_Names, Plot_Color_Source, Plot_Colors, Strings);
    end Group_Tables;
 
    procedure Seal_Tables
@@ -398,9 +415,13 @@ package body Lw.Api is
          Consistency.Walked
            (Rows'Length,
             Heaps (0 .. C.Heaps - 1),
-            C.Objects,
+            Objects (0 .. C.Objects - 1),
+            Refs (0 .. C.Refs - 1),
             Items (0 .. C.Items - 1),
             Selector_Strings (0 .. C.Selector_Strings - 1),
+            Plot_Names (0 .. C.Plot_Names - 1),
+            Plot_Colors (0 .. C.Plot_Colors - 1),
+            Graphs (0 .. C.Graphs - 1),
             C.Strings)
    is
       L    : Document.Layout;
@@ -573,8 +594,25 @@ package body Lw.Api is
       if Overflow or else not Room then
          return;
       end if;
+      if not
+          (Consistency.Refs_Owned (Ref_Source (0 .. C.Refs - 1), C.Objects)
+           and then
+             Consistency.Plot_Names_Owned (Plot_Name_Source (0 .. C.Plot_Names - 1), C.Graphs, C.Strings)
+           and then Consistency.Plot_Colors_Owned (Plot_Color_Source (0 .. C.Plot_Colors - 1), C.Graphs))
+      then
+         Report (Output, Internal_Fault, Fault'Pos (Inconsistent_Rows));
+         return;
+      end if;
       Group_Tables
-        (Objects, Graphs, Ref_Source, Refs, Plot_Name_Source, Plot_Names, Plot_Color_Source, Plot_Colors, C);
+        (Objects (0 .. C.Objects - 1),
+         Graphs (0 .. C.Graphs - 1),
+         Ref_Source (0 .. C.Refs - 1),
+         Refs (0 .. C.Refs - 1),
+         Plot_Name_Source (0 .. C.Plot_Names - 1),
+         Plot_Names (0 .. C.Plot_Names - 1),
+         Plot_Color_Source (0 .. C.Plot_Colors - 1),
+         Plot_Colors (0 .. C.Plot_Colors - 1),
+         C.Strings);
       Seal_Tables
         (File,
          H,
