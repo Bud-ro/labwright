@@ -242,6 +242,46 @@ Map<String, int> _inv(CorpusVi vi) {
     }
   } catch (_) {}
 
+  try {
+    final own = readViSections(bytes);
+    final embedded = readEmbeddedSections(bytes);
+    if (own.isNotEmpty) {
+      final all = [...own, ...embedded];
+      bool keepsOthers(ViSection target, Uint8List payload, Uint8List Function(int secRel) edit) {
+        final List<ViSection> again;
+        try {
+          final out = edit(target.dataOffset);
+          again = [...readViSections(out), ...readEmbeddedSections(out)];
+        } catch (_) {
+          return false;
+        }
+        if (again.length != all.length) return false;
+        for (var i = 0; i < all.length; i++) {
+          if (again[i].tag != all[i].tag || again[i].index != all[i].index) return false;
+          if (!_eq(again[i].bytes, identical(all[i], target) ? payload : all[i].bytes)) return false;
+        }
+        return true;
+      }
+
+      Uint8List grown(ViSection section) =>
+          Uint8List(section.bytes.length + 5)..setRange(0, section.bytes.length, section.bytes);
+      final lowest = own.reduce((a, b) => a.dataOffset <= b.dataOffset ? a : b);
+      final longer = grown(lowest);
+      final halved = Uint8List.sublistView(lowest.bytes, 0, lowest.bytes.length ~/ 2);
+      Uint8List packed(Uint8List payload, int secRel) =>
+          ViExport.editSection(bytes, secRel: secRel, newPayload: payload);
+      Uint8List realigned(Uint8List payload, int secRel) =>
+          ViVi.parse(bytes).withSectionPayloads({secRel: payload}).serialize();
+      if (!keepsOthers(lowest, longer, (secRel) => packed(longer, secRel))) bad('grownPacked');
+      if (!keepsOthers(lowest, longer, (secRel) => realigned(longer, secRel))) bad('grownRealigned');
+      if (!keepsOthers(lowest, halved, (secRel) => realigned(halved, secRel))) bad('halved');
+      for (final section in embedded) {
+        final payload = grown(section);
+        if (!keepsOthers(section, payload, (secRel) => realigned(payload, secRel))) bad('embeddedGrown');
+      }
+    }
+  } catch (_) {}
+
   final names = readSubViNames(bytes);
   if (names.isNotEmpty) {
     String? self;
@@ -334,6 +374,13 @@ void corpusInvariantsTests() {
 
   test('EDIT: typed and raw section edits stay coherent for every VI', () async {
     expect(await violations({'edit', 'seditNoop', 'seditGrow', 'seditShrink'}), const <String, Map<String, int>>{});
+  });
+
+  test('EDIT: a grown or halved section leaves every other section of both namespaces as it was', () async {
+    expect(
+      await violations({'grownPacked', 'grownRealigned', 'halved', 'embeddedGrown'}),
+      const <String, Map<String, int>>{},
+    );
   });
 
   test('SUBVI: names and paths are clean, deduped and plausible', () async {

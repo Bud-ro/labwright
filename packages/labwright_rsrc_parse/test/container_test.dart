@@ -295,6 +295,45 @@ void main() {
       expect(() => unproven.withRemappedSecRels({0x200: 0x240}), throwsA(isA<ViFormatException>()));
     });
 
+    test('an edit that moves data keeps the embedded sections after it, and can name one', () {
+      final rsrc = buildRsrc(
+        [
+          (
+            tag: 'vers',
+            sections: [
+              [1, 2, 3],
+            ],
+          ),
+          (tag: 'LIBN', sections: ['My.lvlib'.codeUnits]),
+          (
+            tag: 'FTAB',
+            sections: [
+              [7, 7],
+            ],
+          ),
+        ],
+        embeddedTags: {'LIBN'},
+      );
+      List<List<int>> payloads(Uint8List file) => [
+        for (final section in [...readViSections(file), ...readEmbeddedSections(file)]) section.bytes,
+      ];
+      final versAt = readViSections(rsrc).first.dataOffset;
+      final libnAt = readEmbeddedSections(rsrc).single.dataOffset;
+      final grown = u8([1, 2, 3, 4, 5, 6, 7, 8]);
+      final expected = [
+        grown,
+        [7, 7],
+        'My.lvlib'.codeUnits,
+      ];
+      expect(payloads(ViExport.editSection(rsrc, secRel: versAt, newPayload: grown)), expected);
+      expect(payloads(ViVi.parse(rsrc).withSectionPayloads({versAt: grown}).serialize()), expected);
+      expect(payloads(ViVi.parse(rsrc).withSectionPayloads({libnAt: u8('Other.lvlib'.codeUnits)}).serialize()), [
+        [1, 2, 3],
+        [7, 7],
+        'Other.lvlib'.codeUnits,
+      ]);
+    });
+
     test('rebuildDataArea serializes sections as [u32 len][payload] and gaps verbatim', () {
       final out = ViExport.rebuildDataArea([
         ViSectionData(secRel: 0, payload: u8([1, 2, 3])),

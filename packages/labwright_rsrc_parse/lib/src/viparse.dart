@@ -157,7 +157,9 @@ List<ViSection> readViSections(Uint8List bytes) => _readSections(bytes, SectionN
 /// The sections of embedded resources (`LIBN`, `VINS`).
 List<ViSection> readEmbeddedSections(Uint8List bytes) => _readSections(bytes, SectionNamespace.embedded);
 
-List<ViSection> _readSections(Uint8List bytes, SectionNamespace namespace) {
+List<ViSection> readSectionsOfEveryNamespace(Uint8List bytes) => _readSections(bytes, null);
+
+List<ViSection> _readSections(Uint8List bytes, SectionNamespace? namespace) {
   final view = ByteData.sublistView(bytes);
 
   int u32(int at) {
@@ -189,11 +191,11 @@ List<ViSection> _readSections(Uint8List bytes, SectionNamespace namespace) {
     final descRel = u32(entry + 8);
     entry += 12;
     if (!_printableTag(tagText)) continue;
-    if (finalEntry && namespace != SectionNamespace.own) continue;
+    if (finalEntry && namespace == SectionNamespace.embedded) continue;
     for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++) {
       final dpos = descBase + descRel + sectionIndex * descSize;
       if (dpos + (finalEntry ? finalDescSize : descSize) > bytes.length) break;
-      if (!finalEntry && view.getUint32(dpos + 16) != namespace.word) continue;
+      if (!finalEntry && namespace != null && view.getUint32(dpos + 16) != namespace.word) continue;
       final secRel = view.getUint32(dpos + 4);
       final pos = dataOffset + secRel;
       if (pos + 4 > bytes.length) continue;

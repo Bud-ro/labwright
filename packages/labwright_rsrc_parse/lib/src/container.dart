@@ -38,7 +38,7 @@ library;
 
 import 'dart:typed_data';
 
-import 'viparse.dart' show ViFormatException, readViSections;
+import 'viparse.dart' show ViFormatException, readSectionsOfEveryNamespace;
 
 const _maxPlausibleBlockCount = 100000;
 
@@ -562,10 +562,7 @@ class ViInfoArea {
       preGap: preGap,
       descriptors: [
         for (final descriptor in descriptors)
-          if (newSecRelByOld[descriptor.secRel] case final newSecRel? when descriptor.namespace == SectionNamespace.own)
-            descriptor.withSecRel(newSecRel)
-          else
-            descriptor,
+          if (newSecRelByOld[descriptor.secRel] case final newSecRel?) descriptor.withSecRel(newSecRel) else descriptor,
       ],
       nameTable: newFinalSecRel == null ? nameTable : nameTable.withHeaderValue(newFinalSecRel),
     );
@@ -734,7 +731,9 @@ abstract final class ViExport {
     final container = ViContainer.parse(viBytes);
     final data = container.dataArea;
     final bd = ByteData.sublistView(data);
-    final secRels = <int>{for (final section in readViSections(viBytes)) section.dataOffset}.toList()..sort();
+    final secRels = <int>{
+      for (final section in readSectionsOfEveryNamespace(viBytes)) section.dataOffset,
+    }.toList()..sort();
     final segs = <ViDataSegment>[];
     var pos = 0;
     for (final secRel in secRels) {
