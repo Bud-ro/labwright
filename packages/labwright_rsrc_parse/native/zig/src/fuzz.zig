@@ -165,11 +165,11 @@ fn checkDoc(doc: *const lw.Doc) void {
 
 fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, payload: []u8) !void {
     var edits: [max_edits]lw.Edit = undefined;
-    const own: usize = if (doc.tables.container.len == 0) 0 else doc.tables.container.items(.own_sections)[0];
+    const sections = doc.tables.section.len;
     const count = random.uintLessThan(usize, max_edits + 1);
     for (edits[0..count]) |*edit| {
-        const sec_rel = if (own != 0 and random.uintLessThan(u8, stray_edit_odds) != 0)
-            doc.tables.section.items(.sec_rel)[random.uintLessThan(usize, own)]
+        const sec_rel = if (sections != 0 and random.uintLessThan(u8, stray_edit_odds) != 0)
+            doc.tables.section.items(.sec_rel)[random.uintLessThan(usize, sections)]
         else
             random.int(u32);
         random.bytes(payload[0..random_prefix]);
