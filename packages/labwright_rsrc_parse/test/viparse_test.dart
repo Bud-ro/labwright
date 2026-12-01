@@ -104,6 +104,34 @@ void main() {
     expect(sw.elapsedMilliseconds, lessThan(2000), reason: 'parser should not hang on big files');
   });
 
+  test('a block list whose entries share one descriptor run is refused, not expanded', () {
+    const entries = 1000, descriptors = 1000, infoAt = 40, blockListRel = 0x34;
+    const descriptorsAt = blockListRel + 4 + entries * 12 + 8;
+    final file = Uint8List(infoAt + descriptorsAt + descriptors * 20);
+    final view = ByteData.sublistView(file);
+    file.setRange(0, 6, 'RSRC\r\n'.codeUnits);
+    view
+      ..setUint32(16, infoAt)
+      ..setUint32(20, file.length - infoAt)
+      ..setUint32(24, 32)
+      ..setUint32(28, 8)
+      ..setUint32(infoAt + 0x2c, blockListRel)
+      ..setUint32(infoAt + blockListRel, entries - 1);
+    file.setRange(infoAt, infoAt + 32, file);
+    for (var i = 0; i < entries; i++) {
+      final at = infoAt + blockListRel + 4 + i * 12;
+      file.setRange(at, at + 4, 'vers'.codeUnits);
+      view
+        ..setUint32(at + 4, descriptors - 1)
+        ..setUint32(at + 8, descriptorsAt - blockListRel - 8);
+    }
+    for (var i = 0; i < descriptors; i++) {
+      view.setUint32(infoAt + descriptorsAt + i * 20 + 16, 0xFFFFFFFF);
+    }
+    expect(() => readViSections(file), throwsA(isA<ViFormatException>()));
+    expect(ViInfoArea.parse(Uint8List.sublistView(file, infoAt)).descriptors, isEmpty);
+  });
+
   test('every truncation of a valid VI fails cleanly', () {
     final valid = minimalViBytes(blocks: const ['CONP', 'BDHb', 'vers']);
     for (var cut = 0; cut <= valid.length; cut++) {

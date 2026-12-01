@@ -480,12 +480,13 @@ class ViInfoArea {
     int restStart,
   ) {
     final maxRecords = infoArea.length ~/ ViSectionDescriptor.byteSize;
-    var minStart = infoArea.length, maxEnd = 0;
+    var minStart = infoArea.length, maxEnd = 0, descriptorReads = 0;
     for (final entry in blockList.entries) {
       final sectionCount = entry.sectionCountMinus1 + 1;
       for (var sectionIndex = 0; sectionIndex < sectionCount && sectionIndex <= maxRecords; sectionIndex++) {
         final dpos = descBase + entry.descRel + sectionIndex * ViSectionDescriptor.byteSize;
         if (dpos + ViSectionDescriptor.byteSize > infoArea.length) return null;
+        if (++descriptorReads > maxRecords) return null;
         if (dpos < minStart) minStart = dpos;
         if (dpos + ViSectionDescriptor.byteSize > maxEnd) maxEnd = dpos + ViSectionDescriptor.byteSize;
       }

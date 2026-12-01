@@ -181,6 +181,8 @@ List<ViSection> _readSections(Uint8List bytes, SectionNamespace? namespace) {
   const descSize = 20;
   const finalDescSize = 12;
   final descBase = countPos + 8;
+  final maxDescriptorReads = bytes.length ~/ descSize + 1;
+  var descriptorReads = 0;
   final sections = <ViSection>[];
   var entry = countPos + 4;
   // The stored block count is one less than the number of entries.
@@ -195,6 +197,9 @@ List<ViSection> _readSections(Uint8List bytes, SectionNamespace? namespace) {
     for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++) {
       final dpos = descBase + descRel + sectionIndex * descSize;
       if (dpos + (finalEntry ? finalDescSize : descSize) > bytes.length) break;
+      if (++descriptorReads > maxDescriptorReads) {
+        throw ViFormatException('the block list names more section descriptors than the file holds');
+      }
       if (!finalEntry && namespace != null && view.getUint32(dpos + 16) != namespace.word) continue;
       final secRel = view.getUint32(dpos + 4);
       final pos = dataOffset + secRel;
