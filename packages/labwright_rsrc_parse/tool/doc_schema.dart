@@ -148,6 +148,10 @@ const editFlags = [
   Flag('deflate', 'The payload is the inflated body; it is stored in the compressed envelope.'),
 ];
 
+const checkFlags = [
+  Flag('versioned', 'The body is read by the version word given; without it there is no version to go by.'),
+];
+
 const enumerations = [
   Enumeration('HeapKind', 'Which heap a section holds.', [
     ('blockDiagram', 'A `BDHb` section.'),

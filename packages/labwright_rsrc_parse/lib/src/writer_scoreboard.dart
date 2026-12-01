@@ -9,9 +9,12 @@ import 'blocks/DSIM_data_space_image.dart';
 import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/WEMF_metafile.dart';
+import 'blocks/vers_version.dart';
 import 'container.dart';
 import 'doc/vi_doc.dart';
+import 'generated/block_views.dart';
 import 'heap/heap_writer.dart' show attributeHeapBody;
+import 'viparse.dart' show ViFormatException;
 
 /// Where every byte of a file goes when the writer re-emits it: bytes emitted from a typed
 /// model versus bytes copied verbatim, by region.
@@ -92,6 +95,15 @@ class WriterAttribution {
 
 const int _maxEmbedDepth = 8;
 
+ViVersionWord? _versionOf(ViDoc doc) {
+  final vers = doc.sections.where((section) => section.tag == BlockTag.vers.tag).firstOrNull;
+  try {
+    return vers == null ? null : ViVersBlock.ofSection(vers).versionWord;
+  } on ViFormatException {
+    return null;
+  }
+}
+
 WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
   final info = ViInfoLayout.parse(bytes);
   final doc = ViDoc.parse(bytes, heaps: false);
@@ -101,6 +113,7 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
 
   final dfdsContexts = dataSpaceContexts(sections);
   DfdsContext? dfdsContextFor(int secRel) => dfdsContexts[sectionBySecRel[secRel]?.index];
+  final version = _versionOf(doc);
 
   var header = 32;
   final namesAreTyped = info.descriptorCount != 0;
@@ -158,7 +171,7 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
           final modeled = section == null || enveloped
               ? null
               : section.compressed
-              ? serializeBlockPayload(section.tag, payload)
+              ? serializeBlockPayload(section.tag, payload, version: version)
               : serializeSection(section);
           final image = tag == null ? null : imageAccounting(tag, payload);
           final meta = tag == null ? null : metafileFrame(tag, payload);
@@ -175,7 +188,7 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
             imageInflatedModel += image.inflatedContentBytes;
           } else if (inflated != null) {
             compressed += payload.length;
-            final res = attributeHeapBody(inflated, tag, tag == 'DFDS' ? dfdsContextFor(secRel) : null);
+            final res = attributeHeapBody(inflated, tag, tag == 'DFDS' ? dfdsContextFor(secRel) : null, version);
             inflatedContent += inflated.length;
             heapModel += res.modelBytes;
             heapCopied += res.copiedBytes;

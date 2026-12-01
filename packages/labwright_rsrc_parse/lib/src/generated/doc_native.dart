@@ -54,9 +54,14 @@ abstract final class EditFlag {
   static const int deflate = 1;
 }
 
+abstract final class CheckFlag {
+  static const int versioned = 1;
+}
+
 const int looseSectionWords = 8;
 const int editWords = 3;
 const int typeSpecWords = 7;
+const int blockCheckWords = 5;
 const int blockSizeBytes = Uint64List.bytesPerElement;
 const int _columnCount = 217;
 const int _columnOffsetAt = 1;
@@ -170,6 +175,12 @@ external int lwEditTypes(
   Pointer<Uint64> out,
   Pointer<Uint64> detail,
 );
+
+@Native<Int32 Function(Uint32, Pointer<Uint8>, Size, Uint32, Uint32, Pointer<Uint32>)>(
+  symbol: 'lw_check_block',
+  isLeaf: true,
+)
+external int lwCheckBlock(int tag, Pointer<Uint8> bytes, int len, int version, int flags, Pointer<Uint32> out);
 
 @Native<Void Function(Pointer<Void>)>(symbol: 'lw_free', isLeaf: true)
 external void lwFree(Pointer<Void> block);

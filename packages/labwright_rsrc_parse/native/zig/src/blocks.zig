@@ -491,6 +491,7 @@ fn decodeTypes(b: *builder.Builder, pooled: Pooled, body: []const u8, section: u
 }
 
 pub fn check(gpa: Allocator, layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!Decoded {
+    if (layout == .none) return .{};
     var starts: [layouts.max_fields + 1]u32 = undefined;
     const decoded = try decodeInto(null, layouts.fieldsOf(layout), body, &starts, .{ .gpa = gpa, .version = version }, 0);
     const pooled = pooledOf(layouts.fieldsOf(layout)) orelse return decoded;

@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
 import 'block_tag.dart';
+import 'blocks/vers_version.dart';
+import 'container.dart';
+import 'doc/native_doc.dart';
 import 'doc/vi_doc.dart';
 import 'generated/doc_tables.dart';
 import 'viparse.dart' show ViFormatException;
@@ -9,10 +12,18 @@ import 'viparse.dart' show ViFormatException;
 bool hasBlockWriter(String tag) => BlockTag.of(tag)?.hasWriter ?? false;
 
 /// The inflated payload re-emitted through the tag's model, or null when the tag has no writer
-/// or the re-emitted bytes differ.
-Uint8List? serializeBlockPayload(String tag, Uint8List payload) {
+/// or the re-emitted bytes differ. A tag with a declared layout is held to it without building
+/// a document, by [version] where the layout reads by one.
+Uint8List? serializeBlockPayload(String tag, Uint8List payload, {ViVersionWord? version}) {
   final blockTag = BlockTag.of(tag);
   if (blockTag == null || !blockTag.hasWriter) return null;
+  final checked = checkBlockNative(fourCcWord(tag), payload, version: version?.word);
+  if (checked.layout != BlockLayout.none) {
+    if (checked.fault != BlockFault.none) {
+      throw ViFormatException('$tag: ${checked.fault.name} at ${checked.faultAt}');
+    }
+    return payload;
+  }
   final out = blockTag.decodeRecord(payload)!.serialize();
   if (out.length != payload.length) return null;
   for (var i = 0; i < out.length; i++) {

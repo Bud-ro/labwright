@@ -70,6 +70,10 @@ typedef enum lw_edit_flag {
   LW_EDIT_DEFLATE = 1 << 0, /* The payload is the inflated body; it is stored in the compressed envelope. */
 } lw_edit_flag;
 
+typedef enum lw_check_flag {
+  LW_CHECK_VERSIONED = 1 << 0, /* The body is read by the version word given; without it there is no version to go by. */
+} lw_check_flag;
+
 /* Which heap a section holds. */
 typedef enum lw_heap_kind {
   LW_HEAP_KIND_BLOCK_DIAGRAM = 0, /* A `BDHb` section. */
@@ -726,6 +730,24 @@ lw_status lw_edit_types(const uint8_t *bytes, size_t len, uint32_t edit, uint32_
    ignore. A run that does not decode still gives a document, whose row names the fault. */
 lw_status lw_parse_types(const uint8_t *bytes, size_t len, uint32_t frame, uint32_t at,
                          uint32_t count, lw_doc **out, uint64_t *detail);
+
+/* What a body is to the layout its tag declares, in the terms of a row of `block_decode`:
+   `layout` is an `lw_block_layout` and `fault` an `lw_block_fault`. */
+typedef struct lw_block_check {
+  uint32_t layout;
+  uint32_t fault;
+  uint32_t fault_at;
+  uint32_t end;
+  uint32_t undecoded;
+} lw_block_check;
+
+/* Holds the `len` bytes of a section body to the layout the tag declares for them and writes
+   the answer to `*out`, the row a parse would give the section. No document is built and no
+   block handed over. `flags` are `lw_check_flag` bits; `version` is the version word the body
+   is read by, the first `vers` word of its file or, in a library, of its member. A tag with no
+   declared layout gives LW_BLOCK_LAYOUT_NONE and no fault. */
+lw_status lw_check_block(uint32_t tag, const uint8_t *bytes, size_t len, uint32_t version,
+                         uint32_t flags, lw_block_check *out);
 
 /* Re-emits the document's file with `edits` applied; their payloads lie back to back in
    `payloads`. `flags` are `lw_emit_flag` bits. A section of either space whose data moves has

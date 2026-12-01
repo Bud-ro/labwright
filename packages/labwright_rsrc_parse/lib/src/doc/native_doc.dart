@@ -122,6 +122,22 @@ Uint8List editTypePoolNative(
   return _adoptBytes(out[0]);
 }
 
+typedef BlockCheck = ({BlockLayout layout, BlockFault fault, int faultAt, int end, int undecoded});
+
+BlockCheck checkBlockNative(int tag, Uint8List body, {int? version}) {
+  final out = Uint32List(blockCheckWords);
+  final flags = version == null ? 0 : CheckFlag.versioned;
+  final status = lwCheckBlock(tag, body.address, body.length, version ?? 0, flags, out.address);
+  if (status != NativeStatus.ok.index) _fail(status, 0);
+  return (
+    layout: BlockLayout.of(out[0]),
+    fault: BlockFault.of(out[1]),
+    faultAt: out[2],
+    end: out[3],
+    undecoded: out[4],
+  );
+}
+
 Uint8List _adoptBytes(int address) {
   final block = Pointer<Uint64>.fromAddress(address);
   return Uint8List.sublistView(block.cast<Uint8>().asTypedList(block.value, finalizer: _free), blockSizeBytes);

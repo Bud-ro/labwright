@@ -254,6 +254,7 @@ String _header() {
   _cFlags(out, 'parse', parseFlags);
   _cFlags(out, 'emit', emitFlags);
   _cFlags(out, 'edit', editFlags);
+  _cFlags(out, 'check', checkFlags);
   for (final enumeration in _allEnumerations) {
     final prefix = 'LW_${_screaming(enumeration.name)}';
     out
@@ -391,6 +392,24 @@ String _header() {
     ..writeln('lw_status lw_parse_types(const uint8_t *bytes, size_t len, uint32_t frame, uint32_t at,')
     ..writeln('                         uint32_t count, lw_doc **out, uint64_t *detail);')
     ..writeln()
+    ..writeln('/* What a body is to the layout its tag declares, in the terms of a row of `block_decode`:')
+    ..writeln('   `layout` is an `lw_block_layout` and `fault` an `lw_block_fault`. */')
+    ..writeln('typedef struct lw_block_check {')
+    ..writeln('  uint32_t layout;')
+    ..writeln('  uint32_t fault;')
+    ..writeln('  uint32_t fault_at;')
+    ..writeln('  uint32_t end;')
+    ..writeln('  uint32_t undecoded;')
+    ..writeln('} lw_block_check;')
+    ..writeln()
+    ..writeln('/* Holds the `len` bytes of a section body to the layout the tag declares for them and writes')
+    ..writeln('   the answer to `*out`, the row a parse would give the section. No document is built and no')
+    ..writeln('   block handed over. `flags` are `lw_check_flag` bits; `version` is the version word the body')
+    ..writeln('   is read by, the first `vers` word of its file or, in a library, of its member. A tag with no')
+    ..writeln('   declared layout gives LW_BLOCK_LAYOUT_NONE and no fault. */')
+    ..writeln('lw_status lw_check_block(uint32_t tag, const uint8_t *bytes, size_t len, uint32_t version,')
+    ..writeln('                         uint32_t flags, lw_block_check *out);')
+    ..writeln()
     ..writeln("/* Re-emits the document's file with `edits` applied; their payloads lie back to back in")
     ..writeln('   `payloads`. `flags` are `lw_emit_flag` bits. A section of either space whose data moves has')
     ..writeln('   every descriptor at its old `sec_rel` rebound to the new one. */')
@@ -491,6 +510,7 @@ String _zig() {
   _zigBits(out, 'ParseFlags', 32, [for (final flag in parseFlags) flag.name]);
   _zigBits(out, 'EmitFlags', 32, [for (final flag in emitFlags) flag.name]);
   _zigBits(out, 'EditFlags', 32, [for (final flag in editFlags) flag.name]);
+  _zigBits(out, 'CheckFlags', 32, [for (final flag in checkFlags) flag.name]);
   for (final enumeration in _declaredEnumerations) {
     if (enumeration.bits) {
       _zigBits(out, enumeration.name, 8, [for (final (name, _) in enumeration.values) name]);
@@ -615,6 +635,14 @@ String _zig() {
     ..writeln('    sec_rel: u32,')
     ..writeln('    len: u32,')
     ..writeln('    flags: EditFlags,')
+    ..writeln('};')
+    ..writeln()
+    ..writeln('pub const BlockCheck = extern struct {')
+    ..writeln('    layout: u32,')
+    ..writeln('    fault: u32,')
+    ..writeln('    fault_at: u32,')
+    ..writeln('    end: u32,')
+    ..writeln('    undecoded: u32,')
     ..writeln('};');
   return out.toString();
 }
@@ -655,10 +683,12 @@ String _native() {
     ..write(_dartFlags('ParseFlag', parseFlags))
     ..write(_dartFlags('EmitFlag', emitFlags))
     ..write(_dartFlags('EditFlag', editFlags))
+    ..write(_dartFlags('CheckFlag', checkFlags))
     ..writeln()
     ..writeln('const int looseSectionWords = 8;')
     ..writeln('const int editWords = 3;')
     ..writeln('const int typeSpecWords = 7;')
+    ..writeln('const int blockCheckWords = 5;')
     ..writeln('const int blockSizeBytes = Uint64List.bytesPerElement;')
     ..writeln('const int _columnCount = ${_allColumns.length};')
     ..writeln('const int _columnOffsetAt = 1;')
@@ -774,6 +804,14 @@ String _native() {
     ..writeln('  Pointer<Uint64> out,')
     ..writeln('  Pointer<Uint64> detail,')
     ..writeln(');')
+    ..writeln()
+    ..writeln("@Native<Int32 Function(Uint32, Pointer<Uint8>, Size, Uint32, Uint32, Pointer<Uint32>)>(")
+    ..writeln("  symbol: 'lw_check_block',")
+    ..writeln('  isLeaf: true,')
+    ..writeln(')')
+    ..writeln(
+      'external int lwCheckBlock(int tag, Pointer<Uint8> bytes, int len, int version, int flags, Pointer<Uint32> out);',
+    )
     ..writeln()
     ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_free', isLeaf: true)")
     ..writeln('external void lwFree(Pointer<Void> block);');

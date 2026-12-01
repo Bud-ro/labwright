@@ -148,6 +148,11 @@ pub const EditFlags = packed struct(u32) {
     _: u31 = 0,
 };
 
+pub const CheckFlags = packed struct(u32) {
+    versioned: bool = false,
+    _: u31 = 0,
+};
+
 pub const HeapKind = enum(u8) {
     block_diagram,
     front_panel,
@@ -1397,4 +1402,12 @@ pub const FlatEdit = extern struct {
     sec_rel: u32,
     len: u32,
     flags: EditFlags,
+};
+
+pub const BlockCheck = extern struct {
+    layout: u32,
+    fault: u32,
+    fault_at: u32,
+    end: u32,
+    undecoded: u32,
 };

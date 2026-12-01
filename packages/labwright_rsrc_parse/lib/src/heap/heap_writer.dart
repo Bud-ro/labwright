@@ -5,9 +5,9 @@ library;
 
 import 'dart:typed_data';
 
-import '../block_tag.dart';
+import '../block_writer.dart';
 import '../blocks/DFDS_default_data_space.dart' show DfdsContext, ViDataSpace;
-import '../byte_record.dart';
+import '../blocks/vers_version.dart';
 import 'heap.dart';
 
 /// A re-emitted heap body and how many of its bytes came from the model versus verbatim copies.
@@ -286,8 +286,13 @@ class HeapContentSplit {
 /// Counts the bytes of [body] the model re-emits without writing them; a `DFDS` with its
 /// context and every tag with a writer ([BlockTag.hasWriter]) are whole-block models, any
 /// other body is walked record by record.
-HeapContentSplit attributeHeapBody(Uint8List body, [String? sectionTag, DfdsContext? dfdsContext]) {
-  if (_wholeBlockRecord(sectionTag, body, dfdsContext) != null) {
+HeapContentSplit attributeHeapBody(
+  Uint8List body, [
+  String? sectionTag,
+  DfdsContext? dfdsContext,
+  ViVersionWord? version,
+]) {
+  if (_wholeBlockBytes(sectionTag, body, dfdsContext, version) != null) {
     return HeapContentSplit(modelBytes: body.length, copiedBytes: 0, modelBugs: 0);
   }
   if (body.length < 4) {
@@ -308,9 +313,9 @@ HeapContentSplit attributeHeapBody(Uint8List body, [String? sectionTag, DfdsCont
   return HeapContentSplit(modelBytes: model, copiedBytes: copied, modelBugs: bugs);
 }
 
-ByteRecord? _wholeBlockRecord(String? sectionTag, Uint8List body, DfdsContext? dfdsContext) {
-  if (sectionTag == 'DFDS') return dfdsContext == null ? null : ViDataSpace(body, dfdsContext);
-  return sectionTag == null ? null : BlockTag.of(sectionTag)?.decodeRecord(body);
+Uint8List? _wholeBlockBytes(String? sectionTag, Uint8List body, DfdsContext? dfdsContext, ViVersionWord? version) {
+  if (sectionTag == 'DFDS') return dfdsContext == null ? null : ViDataSpace(body, dfdsContext).serialize();
+  return sectionTag == null ? null : serializeBlockPayload(sectionTag, body, version: version);
 }
 
 int _verifiedModelLength(Uint8List body, int offset, _Modeled m) {
@@ -322,9 +327,14 @@ int _verifiedModelLength(Uint8List body, int offset, _Modeled m) {
 }
 
 /// Re-emits [body]: modelled records from their fields, everything else copied verbatim.
-HeapWriteResult serializeHeapBody(Uint8List body, [String? sectionTag, DfdsContext? dfdsContext]) {
-  if (_wholeBlockRecord(sectionTag, body, dfdsContext) case final record?) {
-    return HeapWriteResult(bytes: record.serialize(), modelBytes: body.length, copiedBytes: 0, modelBugs: 0);
+HeapWriteResult serializeHeapBody(
+  Uint8List body, [
+  String? sectionTag,
+  DfdsContext? dfdsContext,
+  ViVersionWord? version,
+]) {
+  if (_wholeBlockBytes(sectionTag, body, dfdsContext, version) case final bytes?) {
+    return HeapWriteResult(bytes: bytes, modelBytes: body.length, copiedBytes: 0, modelBugs: 0);
   }
 
   final out = BytesBuilder(copy: false);

@@ -24,6 +24,18 @@ void main() {
     expect(() => dldr[7], throwsRangeError);
   });
 
+  test('loose bytes are held to the layout of their tag without a document, by a version where one is read', () {
+    final tagged = u8([0, 0, 0, 1, 0, 0, 0, 1, 0x41, 0, 0, 0, 0]);
+    const version = ViVersionWord(major: 20, minor: 0, patch: 0, stage: 0x80, build: 0);
+    expect(serializeBlockPayload('VITS', tagged, version: version), tagged);
+    expect(() => serializeBlockPayload('VITS', tagged), throwsA(isA<ViFormatException>()));
+    expect(serializeBlockPayload('VITS', u8([0, 0, 0, 0])), [0, 0, 0, 0]);
+    expect(() => serializeBlockPayload('MUID', u8([0, 0, 0, 5, 7])), throwsA(isA<ViFormatException>()));
+    expect(serializeBlockPayload('ZZZZ', u8([1])), isNull);
+    expect(serializeHeapBody(tagged, 'VITS', null, version).copiedBytes, 0);
+    expect(attributeHeapBody(tagged, 'VITS', null, version).modelBytes, tagged.length);
+  });
+
   test('a view of a parsed section reads the row the parse gave it; another tag is decoded as loose bytes', () {
     final doc = ViDoc.loose([
       (tag: 'TITL', bytes: u8([2, 0x48, 0x69])),

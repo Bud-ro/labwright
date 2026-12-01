@@ -95,6 +95,13 @@ export fn lw_edit_types(
     return report(detail, diagnostic, .ok);
 }
 
+export fn lw_check_block(tag: u32, body: [*]const u8, len: usize, version: u32, flags: t.CheckFlags, out: *t.BlockCheck) t.Status {
+    const layout = lw.block_layouts.layoutOf(tag, body[0..len]);
+    const checked = lw.blocks.check(allocator, layout, body[0..len], if (flags.versioned) .of(version) else null) catch return .out_of_memory;
+    out.* = .{ .layout = @backingInt(layout), .fault = @backingInt(checked.fault), .fault_at = checked.fault_at, .end = checked.end, .undecoded = checked.undecoded };
+    return .ok;
+}
+
 fn bytesBlock(data: []const u8) std.mem.Allocator.Error!*t.BytesHeader {
     const size = @sizeOf(t.BytesHeader) + data.len;
     const block = try allocator.alignedAlloc(u8, lw.block_alignment, size);
@@ -269,4 +276,33 @@ test "a type pool is edited through the C ABI, or the edit it does not know is n
     const unknown_edit = std.enums.values(t.TypeEdit).len;
     try std.testing.expectEqual(t.Status.bad_type_edit, lw_edit_types(&pool, pool.len, unknown_edit, 0, &descriptor, descriptor.len, &[_]u32{}, 0, &out, &detail));
     try std.testing.expectEqual(unknown_edit, detail);
+}
+
+test "a body is held to the layout of its tag through the C ABI, by a version or without one" {
+    const tag = struct {
+        fn word(comptime text: *const [4]u8) u32 {
+            return std.mem.readInt(u32, text, .big);
+        }
+    };
+    var out: t.BlockCheck = undefined;
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("MUID"), &[_]u8{ 0, 0, 0, 7 }, 4, 0, .{}, &out));
+    try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.max_uid), .fault = @backingInt(t.BlockFault.none), .fault_at = 0, .end = 4, .undecoded = 0 }, out);
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("MUID"), &[_]u8{ 0, 0, 0, 7, 9 }, 5, 0, .{}, &out));
+    try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.max_uid), .fault = @backingInt(t.BlockFault.tail), .fault_at = 4, .end = 4, .undecoded = 0 }, out);
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("GCPR"), &@as([13]u8, @splat(0)), 13, 0, .{}, &out));
+    try std.testing.expectEqual(13, out.undecoded);
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("ZZZZ"), &[_]u8{1}, 1, 0, .{}, &out));
+    try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.none), .fault = @backingInt(t.BlockFault.none), .fault_at = 0, .end = 0, .undecoded = 0 }, out);
+    const store = [_]u8{ 0, 0, 0, 1, 0, 0, 0, 1, 'A', 0, 0, 0, 0 };
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("VITS"), &store, store.len, 0x20008000, .{ .versioned = true }, &out));
+    try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.tag_store), .fault = @backingInt(t.BlockFault.none), .fault_at = 0, .end = store.len, .undecoded = 0 }, out);
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("VITS"), &store, store.len, 0x20008000, .{}, &out));
+    try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.tag_store), .fault = @backingInt(t.BlockFault.version), .fault_at = 9, .end = 9, .undecoded = 0 }, out);
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("VITS"), &store, store.len, 0x12008000, .{ .versioned = true }, &out));
+    try std.testing.expectEqual(@backingInt(t.BlockFault.variant), out.fault);
+    const pane = [_]u8{ 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1, 0, 0 };
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("CONP"), &pane, pane.len, 0x20008000, .{ .versioned = true }, &out));
+    try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.connector_pane_inline), .fault = @backingInt(t.BlockFault.none), .fault_at = 0, .end = pane.len, .undecoded = 0 }, out);
+    try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("CONP"), &pane, pane.len, 0, .{}, &out));
+    try std.testing.expectEqual(@backingInt(t.BlockFault.version), out.fault);
 }
