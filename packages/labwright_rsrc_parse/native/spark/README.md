@@ -127,9 +127,9 @@ to the `gprbuild` of `tests/tests.gpr`; `lw_oom` replaces `malloc` and is not bu
   `spark.adc`.
 
 A prover stops at 200 000 steps, which are counted the same on any machine, or at 120 s. In
-the last full run (6081 checks, none unproved, 22 minutes on sixteen busy cores) the most
-steps a successful proof used was 94 049 and the slowest check took 14 s, so each is proved
-inside half the step limit and an eighth of the time limit. Both limits only bound the search:
+the last full run (7932 checks, none unproved, 25 minutes on sixteen busy cores, `Lw.Heap`
+alone taking all of them) the most steps a successful proof used was 94 049, so each is proved
+inside half the step limit. Both limits only bound the search:
 a check no prover finishes inside them is reported unproved, and unproved checks are errors.
 
 ## What is proved
