@@ -19,6 +19,8 @@ pub const Check = enum {
     wide_escape_differs,
     sections_faulted,
     instance_files_refused,
+    compressed_not_enveloped,
+    enveloped_stored_plain,
 };
 
 pub const TagTotal = struct {
@@ -41,7 +43,11 @@ pub const Row = struct {
 
 pub const empty: Row = .{ .totals = .initFill(0), .checks = .initFill(0), .tags = &.{} };
 
-const zero = [_]Check{ .file_untiled, .inflated_untiled, .image_content_outside_undecoded, .wide_escape_differs, .instance_files_refused };
+const zero = [_]Check{ .file_untiled, .inflated_untiled, .image_content_outside_undecoded, .wide_escape_differs, .instance_files_refused, .compressed_not_enveloped, .enveloped_stored_plain };
+
+const Tag = lw.catalogue.BlockTag;
+
+pub const also_stored_plain = [_]Tag{ .tm80, .vicd, .dfds };
 
 const pinned = [_]Check{.sections_faulted};
 
@@ -98,6 +104,12 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     row.checks.set(.image_content_outside_undecoded, @intFromBool(totals.get(.image_compressed) > totals.get(.undecoded) + totals.get(.inflated_undecoded)));
     row.checks.set(.sections_faulted, tags.faulted);
     row.checks.set(.instance_files_refused, @intCast(totals.get(.instance_files_refused)));
+    for (doc.tables.section.items(.tag), doc.tables.section.items(.compressed)) |word, compressed| {
+        const tag: Tag = @fromBackingInt(word);
+        const enveloped = tag.isEnveloped() orelse false;
+        row.checks.getPtr(.compressed_not_enveloped).* += @intFromBool(compressed != 0 and !enveloped);
+        row.checks.getPtr(.enveloped_stored_plain).* += @intFromBool(compressed == 0 and enveloped and std.mem.indexOfScalar(Tag, &also_stored_plain, tag) == null);
+    }
     const heaps = doc.tables.heap;
     const spans = doc.tables.span;
     for (0..heaps.len) |heap_row| {
