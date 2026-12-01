@@ -55,8 +55,6 @@ Uint8List _pictWithRawQuickTime(int w, int h, int depth) {
   return out;
 }
 
-List<int> _le32(int v) => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff];
-
 Uint8List _pict() => u8([
   ..._be16(0), // size
   ..._be16(0), ..._be16(0), ..._be16(0x0100), ..._be16(0x0100), // picFrame rect
@@ -66,23 +64,6 @@ Uint8List _pict() => u8([
   ..._be16(0x00a1), ..._be16(0), ..._be16(3), 0x61, 0x62, 0x63, 0x00, // LongComment "abc" + pad
   ..._be16(0x00ff), // OpEndPic
 ]);
-
-Uint8List _emf() {
-  final header = <int>[
-    ..._le32(1), // iType = EMR_HEADER
-    ..._le32(48), // nSize
-    ...List<int>.filled(40, 0), // params (40 bytes → record is 48 B)
-  ];
-  header.setRange(40, 44, const [0x20, 0x45, 0x4d, 0x46]); // " EMF" signature @40
-  header.setRange(16, 20, _le32(640));
-  header.setRange(20, 24, _le32(480));
-  final eof = <int>[
-    ..._le32(14), // iType = EMR_EOF
-    ..._le32(20), // nSize
-    ...List<int>.filled(12, 0), // nPalEntries, offPalEntries, sizeLast
-  ];
-  return u8([...header, ...eof]);
-}
 
 void main() {
   group('PICT v2', () {
@@ -127,24 +108,6 @@ void main() {
       final pict = ViPictPicture(q);
       expect(pict.frame.copiedBytes, greaterThan(100));
       expect(pict.quickTimeRaster, isNull);
-    });
-  });
-
-  group('EMF', () {
-    test('decodes the bounds and accounts for the records to EMR_EOF', () {
-      final e = _emf();
-      final emf = ViEmfMetafile(e);
-      expect(emf.serialize(), viewOf(e));
-      expect((emf.boundsRight, emf.boundsBottom), (640, 480));
-      expect(emf.frame.modelBytes + emf.frame.copiedBytes, e.length);
-      expect(emf.frame.elementCount, 2);
-      expect(metafileFrame('WEMF', e)?.elementCount, 2);
-    });
-
-    test('rejects a missing signature, a bad record size, and a stream past EMR_EOF', () {
-      expect(() => ViEmfMetafile(Uint8List.fromList(_emf())..[40] = 0), throwsA(isA<AssertionError>()));
-      expect(() => ViEmfMetafile(Uint8List.fromList(_emf())..[48 + 4] = 21), throwsA(isA<AssertionError>()));
-      expect(() => ViEmfMetafile(u8([..._emf(), 0, 0, 0, 0])), throwsA(isA<AssertionError>()));
     });
   });
 }

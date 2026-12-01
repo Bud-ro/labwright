@@ -66,6 +66,12 @@ pub const png_chunk = [_]Field{
     .{ .name = "crc", .kind = .{ .int = .{ .word = .u32 } } },
 };
 
+pub const emf_record = [_]Field{
+    .{ .name = "type", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "size", .kind = .{ .int = .{ .word = .u32, .endian = .little } }, .multiple_of = 4 },
+    .{ .name = "parameters", .kind = .{ .bytes = .{ .sized = 1 } } },
+};
+
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
 };
@@ -457,6 +463,34 @@ pub const path = [_]Field{
     .{ .name = "components", .kind = .{ .pstrs = .{ .counted = 3 } } },
 };
 
+pub const emf_metafile = [_]Field{
+    .{ .name = "header_type", .kind = .{ .constant = "\x01\x00\x00\x00" } },
+    .{ .name = "header_size", .kind = .{ .int = .{ .word = .u32, .endian = .little } }, .multiple_of = 4 },
+    .{ .name = "bounds_left", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "bounds_top", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "bounds_right", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "bounds_bottom", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "frame_left", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "frame_top", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "frame_right", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "frame_bottom", .kind = .{ .int = .{ .word = .i32, .endian = .little } } },
+    .{ .name = "signature", .kind = .{ .constant = " EMF" } },
+    .{ .name = "version", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "file_bytes", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "record_count", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "handle_count", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "reserved", .kind = .{ .int = .{ .word = .u16, .endian = .little } }, .of = &.{0} },
+    .{ .name = "description_length", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "description_offset", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "palette_entries", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "device_width", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "device_height", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "device_width_mm", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "device_height_mm", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "header_rest", .kind = .{ .unknown = .{ .extent = .{ .sized = 1 } } } },
+    .{ .name = "records", .kind = .{ .records = .{ .fields = &emf_record, .extent = .{ .until = .{ .field = 0, .last = @backingInt(catalogue.EmfRecordType.eof) } } } } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -508,6 +542,7 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .data_space_padded_png => &data_space_padded_png,
         .data_space_raster => &data_space_raster,
         .path => &path,
+        .emf_metafile => &emf_metafile,
     };
 }
 
@@ -554,6 +589,7 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.mngi) => if (blocks.holdsBytes(body, 0, "\x89PNG\x0d\x0a\x1a\x0a")) .png_stream else .mng_stream,
         @backingInt(Tag.dsim) => if (body.len == 16) .data_space_header_only else if (blocks.holdsBytes(body, 46, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_png else if (blocks.holdsBytes(body, 48, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_padded_png else .data_space_raster,
         @backingInt(Tag.hlpp), @backingInt(Tag.dllp) => .path,
+        @backingInt(Tag.wemf) => .emf_metafile,
         else => .none,
     };
 }

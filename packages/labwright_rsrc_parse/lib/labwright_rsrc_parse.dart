@@ -26,7 +26,6 @@ export 'src/blocks/TM80_type_map.dart';
 export 'src/blocks/VCTP_type_pool.dart';
 export 'src/blocks/VICD_compiled_code.dart';
 export 'src/blocks/VINS_embedded_vis.dart';
-export 'src/blocks/WEMF_metafile.dart';
 export 'src/blocks/icl8_icl4_ICON_icon.dart';
 export 'src/blocks/vers_version.dart';
 export 'src/byte_layout.dart';

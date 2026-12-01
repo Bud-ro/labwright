@@ -548,7 +548,10 @@ enum BlockLayout {
   dataSpaceRaster,
 
   /// `ViPath`, the body of `HLPP`, `DLLP`.
-  path;
+  path,
+
+  /// `ViEmfMetafile`, the body of `WEMF`.
+  emfMetafile;
 
   static BlockLayout of(int value) => values[value];
 }

@@ -358,6 +358,7 @@ pub const BlockLayout = enum(u8) {
     data_space_padded_png,
     data_space_raster,
     path,
+    emf_metafile,
 };
 
 pub const ObjectFields = packed struct(u8) {

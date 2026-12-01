@@ -1812,6 +1812,34 @@ const catalogues = [
     ],
   ),
   Catalogue(
+    'EmfRecordType',
+    'The type word of a record of a `WEMF` metafile, named as the published format names it. The members are '
+        'the types the corpus stores; the format defines more.',
+    KeyForm.code,
+    [
+      Entry('header', 1, 'EMR_HEADER: the first record.'),
+      Entry('setWindowExtEx', 9, 'EMR_SETWINDOWEXTEX.'),
+      Entry('setWindowOrgEx', 10, 'EMR_SETWINDOWORGEX.'),
+      Entry('setViewportExtEx', 11, 'EMR_SETVIEWPORTEXTEX.'),
+      Entry('eof', 14, 'EMR_EOF: the last record, which carries the palette.'),
+      Entry('setMapMode', 17, 'EMR_SETMAPMODE.'),
+      Entry('setBkMode', 18, 'EMR_SETBKMODE.'),
+      Entry('setPolyFillMode', 19, 'EMR_SETPOLYFILLMODE.'),
+      Entry('setRop2', 20, 'EMR_SETROP2.'),
+      Entry('setTextColor', 24, 'EMR_SETTEXTCOLOR.'),
+      Entry('setBkColor', 25, 'EMR_SETBKCOLOR.'),
+      Entry('selectObject', 37, 'EMR_SELECTOBJECT.'),
+      Entry('createPen', 38, 'EMR_CREATEPEN.'),
+      Entry('selectPalette', 48, 'EMR_SELECTPALETTE.'),
+      Entry('createPalette', 49, 'EMR_CREATEPALETTE.'),
+      Entry('realizePalette', 52, 'EMR_REALIZEPALETTE.'),
+      Entry('gdiComment', 70, 'EMR_GDICOMMENT.'),
+      Entry('extSelectClipRgn', 75, 'EMR_EXTSELECTCLIPRGN.'),
+      Entry('bitBlt', 76, 'EMR_BITBLT.'),
+      Entry('stretchDiBits', 81, 'EMR_STRETCHDIBITS.'),
+    ],
+  ),
+  Catalogue(
     'ViPathType',
     'The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form '
         'spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and '

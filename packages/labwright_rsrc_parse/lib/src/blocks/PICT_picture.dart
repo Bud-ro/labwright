@@ -24,7 +24,6 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import 'WEMF_metafile.dart' show ViMetafileFrame;
 
 /// One QuickDraw opcode.
 abstract final class PictOpcode {
@@ -39,6 +38,20 @@ const int _pictVersion2 = 0x02FF;
 const int _pictOpEndPic = 0x00FF;
 const int _compressedQuickTime = 0x8200;
 const int _qtRawCodec = 0x72617720;
+
+/// Byte accounting of a metafile's opcode or record stream.
+class ViMetafileFrame {
+  const ViMetafileFrame({required this.modelBytes, required this.copiedBytes, required this.elementCount});
+
+  /// Bytes the model derives: framing plus the parameters it names.
+  final int modelBytes;
+
+  /// Parameter bytes retained opaque.
+  final int copiedBytes;
+
+  /// Opcodes or records in the stream.
+  final int elementCount;
+}
 
 final class ViPictPicture extends ByteRecord {
   ViPictPicture(Uint8List bytes) : super(bytes, layout) {

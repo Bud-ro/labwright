@@ -114,6 +114,9 @@ final class _FieldDecl {
   /// The identifier of the field holding the count of a counted run.
   String? countName;
 
+  /// The identifier of the field holding the length of the record a sized run ends.
+  String? sizedName;
+
   String get type {
     final base = switch (field) {
       Entries(:final length) => '$entryClass[${length ?? countName ?? ''}]',
@@ -264,6 +267,11 @@ Field _evaluate(_FieldDecl decl, Map<String, Field> siblings, Map<String, _Layou
     decl.countName = name.startsWith('_') ? name.substring(1) : name;
     count = siblings[name] as Scalar? ?? (throw StateError('${decl.name}: count `$name` is not a scalar field'));
   }
+  Scalar? sized;
+  if (named case {'sized': final name}) {
+    decl.sizedName = name.startsWith('_') ? name.substring(1) : name;
+    sized = siblings[name] as Scalar? ?? (throw StateError('${decl.name}: size `$name` is not a scalar field'));
+  }
   final size = named['size'] == null ? null : int.parse(named['size']!);
   final length = named['length'] == null ? null : int.parse(named['length']!);
   ByteLayout entryLayout() {
@@ -284,8 +292,8 @@ Field _evaluate(_FieldDecl decl, Map<String, Field> siblings, Map<String, _Layou
     'PackedWord' => PackedWord(offset, optional: optional),
     'FourCc' => FourCc(offset, optional: optional),
     'PStr' => PStr(offset, optional: optional),
-    'Bytes' => Bytes(offset, size: size, count: count, optional: optional),
-    'Unknown' => Unknown(offset, size: size, optional: optional),
+    'Bytes' => Bytes(offset, size: size, count: count, sized: sized, optional: optional),
+    'Unknown' => Unknown(offset, size: size, sized: sized, optional: optional),
     'U16List' => U16List(offset, endian: endian, length: length, count: count, optional: optional),
     'U32List' => U32List(offset, endian: endian, length: length, count: count, optional: optional),
     'PackedWordList' => PackedWordList(offset, length: length, count: count, optional: optional),
@@ -363,7 +371,7 @@ List<String> _render(_LayoutClass c, Map<String, _LayoutClass> classes) {
         at = at.after(entrySize);
       }
     }
-    pos = pos.after(size);
+    pos = decl.sizedName == null ? pos.after(size) : _Pos(0, [decl.sizedName!]);
   }
   final widths = _Widths(
     offset: rows.fold(_minOffsetWidth, (w, r) => r.$1.length > w ? r.$1.length : w),
@@ -409,6 +417,7 @@ String _sizeExpr(_FieldDecl decl) {
   final field = decl.field;
   if (field.size case final int size) return '$size';
   final count = decl.countName;
+  if (decl.sizedName case final sized?) return '$sized-${field.offset}';
   return switch (field) {
     Bytes() when count != null => count,
     WordList(:final wordSize) when count != null => '$wordSize·$count',
@@ -572,10 +581,30 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
       }
     }
     if (extent?.until case final until?) {
+      final member = extent!.lastMember?.split('.');
+      final listed =
+          member != null &&
+          member.length == 2 &&
+          catalogues.any(
+            (catalogue) =>
+                catalogue.name == member.first &&
+                catalogue.form == KeyForm.code &&
+                catalogue.entries.any((entry) => entry.name == member.last),
+          );
       if (field is! schema.Records ||
           field.record.fields.where((f) => f.name == until).firstOrNull is! schema.Int ||
-          extent!.last!.length != schema.Word.u32.size) {
-        throw StateError('$where: a run ends at the record whose integer field holds a four-character code');
+          !(listed || extent.last?.length == schema.Word.u32.size)) {
+        throw StateError(
+          '$where: a run ends at the record whose integer field holds a four-character code or a catalogued code',
+        );
+      }
+    }
+    if (extent?.sized case final sized?) {
+      final holder = fields.takeWhile((f) => f != field).where((f) => f.name == sized).firstOrNull;
+      if (holder is! schema.Int ||
+          !fields.takeWhile((f) => f != field).every(_isFixed) ||
+          field is! schema.Bytes && field is! schema.Unknown) {
+        throw StateError('$where: bytes run to the end a length field among the fixed fields before them states');
       }
     }
     rest = extent != null && extent.isRest;
@@ -627,6 +656,7 @@ String _initializer(schema.Fld field, int offset, List<schema.Fld> fields) {
   void extent(schema.Extent extent, String fixed) {
     if (extent.length case final length?) args.add('$fixed: $length');
     if (extent.count case final count?) args.add('count: _$count');
+    if (extent.sized case final sized?) args.add('sized: _$sized');
     if (extent.run != null) args.add('count: _${_runOf(extent, fields).extent.count}');
   }
 
@@ -1194,9 +1224,13 @@ String _zigExtent(schema.Extent extent, List<schema.Fld> fields) {
   if (extent.count case final count?) return '.{ .counted = ${fields.indexWhere((f) => f.name == count)} }';
   if (extent.until case final until?) {
     final record = fields.whereType<schema.Records>().singleWhere((run) => identical(run.extent, extent)).record;
-    return '.{ .until = .{ .field = ${record.fields.indexWhere((f) => f.name == until)}, '
-        '.last = blocks.fourCc(${_zigBytes(extent.last!.codeUnits)}) } }';
+    final last = switch (extent.lastMember?.split('.')) {
+      [final catalogue, final member] => '@backingInt(catalogue.$catalogue.${_snakeCase(member)})',
+      _ => 'blocks.fourCc(${_zigBytes(extent.last!.codeUnits)})',
+    };
+    return '.{ .until = .{ .field = ${record.fields.indexWhere((f) => f.name == until)}, .last = $last } }';
   }
+  if (extent.sized case final sized?) return '.{ .sized = ${fields.indexWhere((f) => f.name == sized)} }';
   if (extent.offset case final offset?) {
     final run = _runOf(extent, fields);
     return '.{ .located = .{ .run = ${fields.indexOf(run)}, '
@@ -1263,6 +1297,7 @@ void _zigFields(StringBuffer out, String name, List<schema.Fld> fields) {
       schema.Int(:final schema.Product product) =>
         ', .product = .{ .factors = &.{ ${product.factors.map(indexOf).join(', ')} }, .over = ${product.over} }',
       schema.Int(spansRest: true) => ', .spans_rest = true',
+      schema.Int(:final int multipleOf) => ', .multiple_of = $multipleOf',
       _ => '',
     };
     out.writeln(

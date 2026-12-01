@@ -6,7 +6,6 @@ import 'block_tag.dart';
 import 'block_writer.dart';
 import 'blocks/DFDS_default_data_space.dart' show DfdsContext, dataSpaceContexts;
 import 'blocks/PICT_picture.dart';
-import 'blocks/WEMF_metafile.dart';
 import 'blocks/vers_version.dart';
 import 'container.dart';
 import 'doc/native_doc.dart' show ImageAccounting, accountImageNative;
@@ -266,6 +265,16 @@ ImageAccounting? imageAccounting(String tag, Uint8List payload) {
 /// Byte accounting of a metafile block, or null for any other tag.
 ViMetafileFrame? metafileFrame(String tag, Uint8List payload) => switch (BlockTag.of(tag)) {
   BlockTag.pict => ViPictPicture(payload).frame,
-  BlockTag.wemf => ViEmfMetafile(payload).frame,
+  BlockTag.wemf => _emfFrame(ViEmfMetafile(payload)),
   _ => null,
 };
+
+ViMetafileFrame _emfFrame(ViEmfMetafile metafile) {
+  final records = metafile.records;
+  final copied = records.fold(metafile.headerRest.length, (sum, record) => sum + record.parameters.length);
+  return ViMetafileFrame(
+    modelBytes: metafile.view.lengthInBytes - copied,
+    copiedBytes: copied,
+    elementCount: 1 + records.length,
+  );
+}

@@ -16,11 +16,14 @@ field docs (`lib/src/generated/block_docs.dart`) and the layout the native decod
 layout its tag declares, whether the fields tile the body and where they stop if not. A
 declaration can also say that a field holds one value (`equals:`), repeats an earlier field
 (`repeats:`) or is the product of earlier ones (`product:`), that bytes are constant (`Const`),
-that a run of records ends at the one whose field holds a four-character code (`Extent.until`),
+that a run of records ends at the one whose field holds a four-character code (`Extent.until`)
+or a member of a catalogue (`Extent.untilMember`),
 that a length word states the bytes after it to the end of its record (`spansRest:`),
+that bytes run to the end a length field states from the start of its record (`Extent.sized`),
+that a word is a multiple of a unit (`multipleOf:`),
 and that a form applies when the body holds a signature at an offset (`SignatureAt`); `MNGI` and
-`DSIM` are declared that way, each PNG or MNG chunk a record, and so is the `PTH0` path of `HLPP`
-and `DLLP`. A block whose Dart view is hand-written (`handView:`) generates its layout alone:
+`DSIM` are declared that way, each PNG or MNG chunk a record, and so are the `PTH0` path of `HLPP`
+and `DLLP` and the records of a `WEMF` metafile. A block whose Dart view is hand-written (`handView:`) generates its layout alone:
 `ViPath` in `lib/src/pth0.dart` reads the components of bytes `lw_check_block` has held to the
 declaration, without building a document, so a path embedded in another block costs one call.
 The link info of `LIvi`, `LIbd`, `LIfp` and `LIds` is a grammar, not a layout: entries carry no

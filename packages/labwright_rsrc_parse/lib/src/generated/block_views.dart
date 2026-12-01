@@ -237,6 +237,26 @@ final class PngChunk extends ByteRecord {
   static const layout = ByteLayout([_length, _type, _data, _crc]);
 }
 
+/// One metafile record.
+final class EmfRecord extends ByteRecord {
+  EmfRecord._(super.bytes) : super.decoded();
+
+  /// The record type, an [EmfRecordType] code.
+  int get type => _type.read(view);
+
+  /// Bytes of the record from its type word.
+  int get size => _size.read(view);
+
+  /// The parameters of the record; not decoded.
+  Uint8List get parameters => _parameters.read(view);
+
+  static const _type = U32(0, endian: Endian.little);
+  static const _size = U32(4, endian: Endian.little);
+  static const _parameters = Bytes(8, sized: _size);
+
+  static const layout = ByteLayout([_type, _size, _parameters]);
+}
+
 /// `CONP` / `CPC2`: the form the body of a section takes, [ViConnectorPaneIndex], [ViConnectorPaneInline].
 sealed class ViConnectorPane extends BlockView {
   ViConnectorPane._(super.layout, super.tag, super.bytes);
@@ -2816,6 +2836,185 @@ abstract final class ViPathLayout {
   static const layout = ByteLayout([magic, length, pathType, componentCount, components]);
 }
 
+/// `WEMF` - Windows Enhanced Metafile: [ViEmfMetafile]
+///
+/// A picture as an enhanced metafile, little-endian: a header record, then records to the one of
+/// type [EmfRecordType.eof], which ends the body. Every record starts with its type and its size,
+/// which counts the record from its type word and is a multiple of 4. The header is laid out as the
+/// published format names it; in every corpus section `fileBytes` is the length of the body,
+/// `recordCount` the number of records with the header, and `version` 0x10000. The parameters of
+/// the records are not decoded.
+///
+/// ```text
+/// offset     size          field             type        meaning
+/// 0          4             headerType        u8[4]       EmfRecordType.header.
+/// 4          4             headerSize        u32le       Bytes of the header record.
+/// 8          4             boundsLeft        i32le       Left of the inclusive bounds rectangle, in device
+///                                                        units.
+/// 12         4             boundsTop         i32le       Top of the bounds rectangle.
+/// 16         4             boundsRight       i32le       Right of the bounds rectangle.
+/// 20         4             boundsBottom      i32le       Bottom of the bounds rectangle.
+/// 24         4             frameLeft         i32le       Left of the frame rectangle, in hundredths of a
+///                                                        millimetre.
+/// 28         4             frameTop          i32le       Top of the frame rectangle.
+/// 32         4             frameRight        i32le       Right of the frame rectangle.
+/// 36         4             frameBottom       i32le       Bottom of the frame rectangle.
+/// 40         4             signature         u8[4]       " EMF".
+/// 44         4             version           u32le       The format version, 0x10000.
+/// 48         4             fileBytes         u32le       Bytes of the metafile.
+/// 52         4             recordCount       u32le       Records in the metafile, the header among them.
+/// 56         2             handleCount       u16le       Graphics objects the records create, and one.
+/// 58         2             reserved          u16le       Zero.
+/// 60         4             descriptionLength u32le       UTF-16 units of the description, 0 without one.
+/// 64         4             descriptionOffset u32le       Where in the header the description starts, 0
+///                                                        without one.
+/// 68         4             paletteEntries    u32le       Entries of the palette the last record carries.
+/// 72         4             deviceWidth       u32le       Width of the reference device in pixels.
+/// 76         4             deviceHeight      u32le       Height of the reference device in pixels.
+/// 80         4             deviceWidthMm     u32le       Width of the reference device in millimetres.
+/// 84         4             deviceHeightMm    u32le       Height of the reference device in millimetres.
+/// 88         headerSize-88 headerRest                    The rest of the header record: 20 bytes in every
+///                                                        corpus section, then the description; layout TODO.
+/// headerSize rest          records           EmfRecord[] The records after the header, to the one of type
+///                                                        EmfRecordType.eof.
+///   +0       4             type              u32le       The record type, an EmfRecordType code.
+///   +4       4             size              u32le       Bytes of the record from its type word.
+///   +8       size-8        parameters        u8[]        The parameters of the record; not decoded.
+/// ```
+final class ViEmfMetafile extends BlockView {
+  /// The view of [bytes] decoded as a loose `WEMF` section.
+  ViEmfMetafile(Uint8List bytes) : super(BlockLayout.emfMetafile, BlockTag.wemf, bytes);
+
+  /// The view of a parsed [section].
+  ViEmfMetafile.ofSection(ViSection section) : super.ofSection(BlockLayout.emfMetafile, BlockTag.wemf, section);
+
+  int get _recordsFirst => 1;
+
+  /// Bytes of the header record.
+  int get headerSize => _headerSize.read(view);
+
+  /// Left of the inclusive bounds rectangle, in device units.
+  int get boundsLeft => _boundsLeft.read(view);
+
+  /// Top of the bounds rectangle.
+  int get boundsTop => _boundsTop.read(view);
+
+  /// Right of the bounds rectangle.
+  int get boundsRight => _boundsRight.read(view);
+
+  /// Bottom of the bounds rectangle.
+  int get boundsBottom => _boundsBottom.read(view);
+
+  /// Left of the frame rectangle, in hundredths of a millimetre.
+  int get frameLeft => _frameLeft.read(view);
+
+  /// Top of the frame rectangle.
+  int get frameTop => _frameTop.read(view);
+
+  /// Right of the frame rectangle.
+  int get frameRight => _frameRight.read(view);
+
+  /// Bottom of the frame rectangle.
+  int get frameBottom => _frameBottom.read(view);
+
+  /// The format version, 0x10000.
+  int get version => _version.read(view);
+
+  /// Bytes of the metafile.
+  int get fileBytes => _fileBytes.read(view);
+
+  /// Records in the metafile, the header among them.
+  int get recordCount => _recordCount.read(view);
+
+  /// Graphics objects the records create, and one.
+  int get handleCount => _handleCount.read(view);
+
+  /// UTF-16 units of the description, 0 without one.
+  int get descriptionLength => _descriptionLength.read(view);
+
+  /// Where in the header the description starts, 0 without one.
+  int get descriptionOffset => _descriptionOffset.read(view);
+
+  /// Entries of the palette the last record carries.
+  int get paletteEntries => _paletteEntries.read(view);
+
+  /// Width of the reference device in pixels.
+  int get deviceWidth => _deviceWidth.read(view);
+
+  /// Height of the reference device in pixels.
+  int get deviceHeight => _deviceHeight.read(view);
+
+  /// Width of the reference device in millimetres.
+  int get deviceWidthMm => _deviceWidthMm.read(view);
+
+  /// Height of the reference device in millimetres.
+  int get deviceHeightMm => _deviceHeightMm.read(view);
+
+  /// The rest of the header record: 20 bytes in every corpus section, then the description; layout
+  /// TODO.
+  Uint8List get headerRest => _headerRest.read(view);
+
+  /// The records after the header, to the one of type [EmfRecordType.eof].
+  List<EmfRecord> get records => [
+    for (var i = 0; i < itemCount - _recordsFirst; i++)
+      EmfRecord._(Uint8List.sublistView(view, itemAt(_recordsFirst + i))),
+  ];
+
+  static const _headerType = Bytes(0, size: 4);
+  static const _headerSize = U32(4, endian: Endian.little);
+  static const _boundsLeft = I32(8, endian: Endian.little);
+  static const _boundsTop = I32(12, endian: Endian.little);
+  static const _boundsRight = I32(16, endian: Endian.little);
+  static const _boundsBottom = I32(20, endian: Endian.little);
+  static const _frameLeft = I32(24, endian: Endian.little);
+  static const _frameTop = I32(28, endian: Endian.little);
+  static const _frameRight = I32(32, endian: Endian.little);
+  static const _frameBottom = I32(36, endian: Endian.little);
+  static const _signature = Bytes(40, size: 4);
+  static const _version = U32(44, endian: Endian.little);
+  static const _fileBytes = U32(48, endian: Endian.little);
+  static const _recordCount = U32(52, endian: Endian.little);
+  static const _handleCount = U16(56, endian: Endian.little);
+  static const _reserved = U16(58, endian: Endian.little);
+  static const _descriptionLength = U32(60, endian: Endian.little);
+  static const _descriptionOffset = U32(64, endian: Endian.little);
+  static const _paletteEntries = U32(68, endian: Endian.little);
+  static const _deviceWidth = U32(72, endian: Endian.little);
+  static const _deviceHeight = U32(76, endian: Endian.little);
+  static const _deviceWidthMm = U32(80, endian: Endian.little);
+  static const _deviceHeightMm = U32(84, endian: Endian.little);
+  static const _headerRest = Unknown(88, sized: _headerSize);
+  static const _records = Entries(88, EmfRecord.layout);
+
+  static const layout = ByteLayout([
+    _headerType,
+    _headerSize,
+    _boundsLeft,
+    _boundsTop,
+    _boundsRight,
+    _boundsBottom,
+    _frameLeft,
+    _frameTop,
+    _frameRight,
+    _frameBottom,
+    _signature,
+    _version,
+    _fileBytes,
+    _recordCount,
+    _handleCount,
+    _reserved,
+    _descriptionLength,
+    _descriptionOffset,
+    _paletteEntries,
+    _deviceWidth,
+    _deviceHeight,
+    _deviceWidthMm,
+    _deviceHeightMm,
+    _headerRest,
+    _records,
+  ]);
+}
+
 /// The decoder of each tag with a declared layout.
 ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -2869,6 +3068,7 @@ ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) 
   BlockTag.dsim => ViDataSpaceImage.new,
   BlockTag.hlpp => ViPath.new,
   BlockTag.dllp => ViPath.new,
+  BlockTag.wemf => ViEmfMetafile.new,
   _ => null,
 };
 
@@ -2925,5 +3125,6 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.dsim => ViDataSpaceHeaderOnly.layout,
   BlockTag.hlpp => ViPathLayout.layout,
   BlockTag.dllp => ViPathLayout.layout,
+  BlockTag.wemf => ViEmfMetafile.layout,
   _ => null,
 };

@@ -14,18 +14,69 @@ enum Word {
 enum Access { none, read, write }
 
 class Extent {
-  const Extent.length(int this.length) : count = null, run = null, offset = null, until = null, last = null;
-  const Extent.count(String this.count) : length = null, run = null, offset = null, until = null, last = null;
-  const Extent.rest() : length = null, count = null, run = null, offset = null, until = null, last = null;
-  const Extent.located(String this.run, String this.offset) : length = null, count = null, until = null, last = null;
-  const Extent.until(String this.until, String this.last) : length = null, count = null, run = null, offset = null;
+  const Extent.length(int this.length)
+    : count = null,
+      run = null,
+      offset = null,
+      until = null,
+      last = null,
+      lastMember = null,
+      sized = null;
+  const Extent.count(String this.count)
+    : length = null,
+      run = null,
+      offset = null,
+      until = null,
+      last = null,
+      lastMember = null,
+      sized = null;
+  const Extent.rest()
+    : length = null,
+      count = null,
+      run = null,
+      offset = null,
+      until = null,
+      last = null,
+      lastMember = null,
+      sized = null;
+  const Extent.located(String this.run, String this.offset)
+    : length = null,
+      count = null,
+      until = null,
+      last = null,
+      lastMember = null,
+      sized = null;
+  const Extent.until(String this.until, String this.last)
+    : length = null,
+      count = null,
+      run = null,
+      offset = null,
+      lastMember = null,
+      sized = null;
+  const Extent.untilMember(String this.until, String this.lastMember)
+    : length = null,
+      count = null,
+      run = null,
+      offset = null,
+      last = null,
+      sized = null;
+  const Extent.sized(String this.sized)
+    : length = null,
+      count = null,
+      run = null,
+      offset = null,
+      until = null,
+      last = null,
+      lastMember = null;
   final int? length;
   final String? count;
   final String? run;
   final String? offset;
   final String? until;
   final String? last;
-  bool get isRest => length == null && count == null && run == null && until == null;
+  final String? lastMember;
+  final String? sized;
+  bool get isRest => length == null && count == null && run == null && until == null && sized == null;
 }
 
 class Product {
@@ -55,6 +106,7 @@ final class Int extends Fld {
     this.repeats,
     this.product,
     this.spansRest = false,
+    this.multipleOf,
     super.as,
     super.access,
     super.optional,
@@ -67,6 +119,7 @@ final class Int extends Fld {
   final String? repeats;
   final Product? product;
   final bool spansRest;
+  final int? multipleOf;
 }
 
 final class Const extends Fld {
@@ -1256,8 +1309,61 @@ const blocks = [
     ],
     handView: 'pth0.dart',
   ),
+  Block(
+    'ViEmfMetafile',
+    ['WEMF'],
+    'Windows Enhanced Metafile',
+    'A picture as an enhanced metafile, little-endian: a header record, then records to the one of type '
+        '[EmfRecordType.eof], which ends the body. Every record starts with its type and its size, which counts '
+        'the record from its type word and is a multiple of 4. The header is laid out as the published format '
+        'names it; in every corpus section `fileBytes` is the length of the body, `recordCount` the number of '
+        'records with the header, and `version` 0x10000. The parameters of the records are not decoded.',
+    [
+      Const('headerType', [1, 0, 0, 0], '[EmfRecordType.header].'),
+      Int('headerSize', Word.u32, 'Bytes of the header record.', little: true, multipleOf: 4),
+      Int('boundsLeft', Word.i32, 'Left of the inclusive bounds rectangle, in device units.', little: true),
+      Int('boundsTop', Word.i32, 'Top of the bounds rectangle.', little: true),
+      Int('boundsRight', Word.i32, 'Right of the bounds rectangle.', little: true),
+      Int('boundsBottom', Word.i32, 'Bottom of the bounds rectangle.', little: true),
+      Int('frameLeft', Word.i32, 'Left of the frame rectangle, in hundredths of a millimetre.', little: true),
+      Int('frameTop', Word.i32, 'Top of the frame rectangle.', little: true),
+      Int('frameRight', Word.i32, 'Right of the frame rectangle.', little: true),
+      Int('frameBottom', Word.i32, 'Bottom of the frame rectangle.', little: true),
+      Const.text('signature', ' EMF', '" EMF".'),
+      Int('version', Word.u32, 'The format version, 0x10000.', little: true),
+      Int('fileBytes', Word.u32, 'Bytes of the metafile.', little: true),
+      Int('recordCount', Word.u32, 'Records in the metafile, the header among them.', little: true),
+      Int('handleCount', Word.u16, 'Graphics objects the records create, and one.', little: true),
+      Int('reserved', Word.u16, 'Zero.', little: true, equals: 0, access: Access.none),
+      Int('descriptionLength', Word.u32, 'UTF-16 units of the description, 0 without one.', little: true),
+      Int('descriptionOffset', Word.u32, 'Where in the header the description starts, 0 without one.', little: true),
+      Int('paletteEntries', Word.u32, 'Entries of the palette the last record carries.', little: true),
+      Int('deviceWidth', Word.u32, 'Width of the reference device in pixels.', little: true),
+      Int('deviceHeight', Word.u32, 'Height of the reference device in pixels.', little: true),
+      Int('deviceWidthMm', Word.u32, 'Width of the reference device in millimetres.', little: true),
+      Int('deviceHeightMm', Word.u32, 'Height of the reference device in millimetres.', little: true),
+      Unknown(
+        'headerRest',
+        'The rest of the header record: 20 bytes in every corpus section, then the description; layout TODO.',
+        Extent.sized('headerSize'),
+        access: Access.read,
+      ),
+      Records(
+        'records',
+        _emfRecord,
+        'The records after the header, to the one of type [EmfRecordType.eof].',
+        Extent.untilMember('type', 'EmfRecordType.eof'),
+        access: Access.read,
+      ),
+    ],
+  ),
 ];
 
+const _emfRecord = Rec('EmfRecord', 'One metafile record.', [
+  Int('type', Word.u32, 'The record type, an [EmfRecordType] code.', little: true),
+  Int('size', Word.u32, 'Bytes of the record from its type word.', little: true, multipleOf: 4),
+  Bytes('parameters', 'The parameters of the record; not decoded.', Extent.sized('size')),
+]);
 const _pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const _pngChunk = Rec('PngChunk', 'One PNG or MNG chunk.', [
   Int('length', Word.u32, 'Bytes of data.'),

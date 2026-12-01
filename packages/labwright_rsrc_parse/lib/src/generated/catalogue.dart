@@ -2601,6 +2601,77 @@ enum LinkKind {
   static LinkKind? of(String text) => _byKey[text];
 }
 
+/// The type word of a record of a `WEMF` metafile, named as the published format names it. The members are the types the corpus stores; the format defines more.
+enum EmfRecordType {
+  /// EMR_HEADER: the first record.
+  header(1),
+
+  /// EMR_SETWINDOWEXTEX.
+  setWindowExtEx(9),
+
+  /// EMR_SETWINDOWORGEX.
+  setWindowOrgEx(10),
+
+  /// EMR_SETVIEWPORTEXTEX.
+  setViewportExtEx(11),
+
+  /// EMR_EOF: the last record, which carries the palette.
+  eof(14),
+
+  /// EMR_SETMAPMODE.
+  setMapMode(17),
+
+  /// EMR_SETBKMODE.
+  setBkMode(18),
+
+  /// EMR_SETPOLYFILLMODE.
+  setPolyFillMode(19),
+
+  /// EMR_SETROP2.
+  setRop2(20),
+
+  /// EMR_SETTEXTCOLOR.
+  setTextColor(24),
+
+  /// EMR_SETBKCOLOR.
+  setBkColor(25),
+
+  /// EMR_SELECTOBJECT.
+  selectObject(37),
+
+  /// EMR_CREATEPEN.
+  createPen(38),
+
+  /// EMR_SELECTPALETTE.
+  selectPalette(48),
+
+  /// EMR_CREATEPALETTE.
+  createPalette(49),
+
+  /// EMR_REALIZEPALETTE.
+  realizePalette(52),
+
+  /// EMR_GDICOMMENT.
+  gdiComment(70),
+
+  /// EMR_EXTSELECTCLIPRGN.
+  extSelectClipRgn(75),
+
+  /// EMR_BITBLT.
+  bitBlt(76),
+
+  /// EMR_STRETCHDIBITS.
+  stretchDiBits(81);
+
+  const EmfRecordType(this.code);
+
+  final int code;
+
+  static final Map<int, EmfRecordType> _byKey = {for (final value in values) value.code: value};
+
+  static EmfRecordType? fromCode(int code) => _byKey[code];
+}
+
 /// The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and relative.
 enum ViPathType {
   absolute(0),

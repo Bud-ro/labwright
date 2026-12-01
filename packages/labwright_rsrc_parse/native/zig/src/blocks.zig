@@ -131,6 +131,7 @@ pub const Extent = union(enum) {
     rest,
     located: Located,
     until: Until,
+    sized: u8,
 };
 
 pub const Product = struct {
@@ -170,6 +171,7 @@ pub const Field = struct {
     repeats: ?u8 = null,
     product: ?Product = null,
     spans_rest: bool = false,
+    multiple_of: ?u32 = null,
 };
 
 pub fn fixedLen(field: Field) ?usize {
@@ -198,7 +200,7 @@ pub fn fixedLenOf(list: []const Field) ?usize {
 fn fixedCount(extent: Extent) ?usize {
     return switch (extent) {
         .fixed => |count| count,
-        .counted, .rest, .located, .until => null,
+        .counted, .rest, .located, .until, .sized => null,
     };
 }
 
@@ -305,6 +307,12 @@ const Walk = struct {
                 if (left % unit != 0) return w.fail(.tail, w.body.len - left % unit);
                 return left / unit;
             },
+            .sized => |index| {
+                const stated = list[index].kind.int.bits(w.body, starts[index]);
+                const held = at - starts[0];
+                if (stated < held or stated - held > left) return w.fail(.extent, starts[index]);
+                return stated - held;
+            },
             .located, .until => unreachable,
         }
     }
@@ -313,6 +321,9 @@ const Walk = struct {
         const field = list[index];
         if (field.of) |codes| {
             if (std.mem.indexOfScalar(i64, codes, scalar.code(value)) == null) return false;
+        }
+        if (field.multiple_of) |unit| {
+            if (value % unit != 0) return false;
         }
         if (field.repeats) |first| {
             if (list[first].kind.int.bits(w.body, starts[first]) != value) return false;

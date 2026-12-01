@@ -2957,3 +2957,83 @@ test "a file saved inside a library before LabVIEW 14 names itself before the co
     const past = [_]u8{ 0, 1 } ++ "LVIN" ++ [_]u8{1} ++ "A" ++ [_]u8{ 0xff, 0xff, 0, 0, 0, 0, 0, 3 };
     try expectLinks(.walked, .aligned, 14, 14, &.{}, &lv13, past);
 }
+
+const emf_header_len = 88;
+
+fn le32(comptime value: u32) [4]u8 {
+    var word: [4]u8 = undefined;
+    std.mem.writeInt(u32, &word, value, .little);
+    return word;
+}
+
+fn emfHeader(comptime size: u32, comptime rest: []const u8) []const u8 {
+    var header: [emf_header_len]u8 = @splat(0);
+    lw.blocks.put(.emf_metafile, "header_size", &header, size);
+    lw.blocks.put(.emf_metafile, "bounds_right", &header, 640);
+    lw.blocks.put(.emf_metafile, "bounds_bottom", &header, -480);
+    const whole = le32(1) ++ header[4..40] ++ " EMF" ++ header[44..] ++ rest;
+    return whole;
+}
+
+fn emfRecord(comptime kind: lw.catalogue.EmfRecordType, comptime parameters: []const u8) []const u8 {
+    return le32(@intCast(kind.code())) ++ le32(@intCast(8 + parameters.len)) ++ parameters;
+}
+
+test "a metafile is a header record that states its size, then records that state theirs, to the end record" {
+    const select = comptime emfRecord(.select_object, &le32(7));
+    const end = comptime emfRecord(.eof, &(le32(0) ++ le32(16) ++ le32(20)));
+    const body = comptime emfHeader(96, &@as([8]u8, @splat(0xee))) ++ select ++ end;
+    try expectBlock(.none, 0, "WEMF", body);
+    try expectItems(&.{ 96, 96, 108 }, "WEMF", body);
+    try expectUndecoded(8, "WEMF", body);
+    const view = lw.blocks.View(.emf_metafile).init(body).?;
+    try testing.expectEqual(640, view.get("bounds_right"));
+    try testing.expectEqual(-480, view.get("bounds_bottom"));
+    try testing.expectEqualSlices(u8, &@as([8]u8, @splat(0xee)), view.get("header_rest"));
+    var records = view.get("records");
+    const first = (try records.next()).?;
+    try testing.expectEqual(lw.catalogue.EmfRecordType.select_object, first.named("type", lw.catalogue.EmfRecordType));
+    try testing.expectEqualSlices(u8, &le32(7), first.get("parameters"));
+    const last = (try records.next()).?;
+    try testing.expectEqual(20, last.get("size"));
+    try testing.expectEqual(12, last.get("parameters").len);
+    try testing.expectEqual(null, try records.next());
+    try expectBlock(.none, 0, "WEMF", comptime emfHeader(88, "") ++ end);
+}
+
+test "a metafile whose signature, sizes or end do not hold faults where it breaks" {
+    const end = comptime emfRecord(.eof, &@as([12]u8, @splat(0)));
+    const body = comptime emfHeader(88, "") ++ emfRecord(.set_map_mode, &le32(8)) ++ end;
+    var damaged: [body.len]u8 = body[0..body.len].*;
+    damaged[40] = 0;
+    try expectBlock(.value, 40, "WEMF", &damaged);
+    damaged = body[0..body.len].*;
+    damaged[0] = 2;
+    try expectBlock(.value, 0, "WEMF", &damaged);
+    damaged = body[0..body.len].*;
+    damaged[58] = 1;
+    try expectBlock(.value, 58, "WEMF", &damaged);
+    damaged = body[0..body.len].*;
+    damaged[4] = 90;
+    try expectBlock(.value, 4, "WEMF", &damaged);
+    damaged[4] = 84;
+    try expectBlock(.extent, 4, "WEMF", &damaged);
+    damaged = body[0..body.len].*;
+    damaged[5] = 0x7f;
+    try expectBlock(.extent, 4, "WEMF", &damaged);
+    damaged = body[0..body.len].*;
+    damaged[88 + 4] = 13;
+    try expectBlock(.value, 88 + 4, "WEMF", &damaged);
+    damaged[88 + 4] = 4;
+    try expectBlock(.extent, 88 + 4, "WEMF", &damaged);
+    damaged[88 + 4] = 40;
+    try expectBlock(.extent, 88 + 4, "WEMF", &damaged);
+    damaged = body[0..body.len].*;
+    damaged[100 + 4] = 21;
+    try expectBlock(.value, 100 + 4, "WEMF", &damaged);
+    try expectBlock(.tail, body.len, "WEMF", body ++ [_]u8{ 0, 0, 0, 0 });
+    try expectBlock(.truncated, 100, "WEMF", body[0..100]);
+    try expectBlock(.truncated, 104, "WEMF", body[0..104]);
+    try expectBlock(.truncated, 44, "WEMF", body[0..47]);
+    try expectBlock(.truncated, 0, "WEMF", "");
+}

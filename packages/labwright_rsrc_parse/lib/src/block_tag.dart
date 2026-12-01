@@ -10,7 +10,6 @@ import 'blocks/TM80_type_map.dart';
 import 'blocks/VCTP_type_pool.dart';
 import 'blocks/VICD_compiled_code.dart';
 import 'blocks/VINS_embedded_vis.dart';
-import 'blocks/WEMF_metafile.dart';
 import 'byte_layout.dart';
 import 'byte_record.dart';
 import 'generated/block_views.dart';
@@ -26,7 +25,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.dthp => ViDataTypeHeap.new,
   BlockTag.vicd => ViCompiledCode.new,
   BlockTag.pict => ViPictPicture.new,
-  BlockTag.wemf => ViEmfMetafile.new,
   BlockTag.livi => ViLinkInfo.new,
   BlockTag.lifp => ViLinkInfo.new,
   BlockTag.libd => ViLinkInfo.new,
@@ -44,7 +42,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.vicd => ViCompiledCode.layout,
   BlockTag.dfds => ViDataSpace.layout,
   BlockTag.pict => ViPictPicture.layout,
-  BlockTag.wemf => ViEmfMetafile.layout,
   BlockTag.livi => ViLinkInfo.layout,
   BlockTag.lifp => ViLinkInfo.layout,
   BlockTag.libd => ViLinkInfo.layout,

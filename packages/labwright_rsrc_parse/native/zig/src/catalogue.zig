@@ -3550,6 +3550,55 @@ pub const LinkKind = enum(u32) {
     }
 };
 
+/// The type word of a record of a `WEMF` metafile, named as the published format names it. The members are the types the corpus stores; the format defines more.
+pub const EmfRecordType = enum(i32) {
+    /// EMR_HEADER: the first record.
+    header = 1,
+    /// EMR_SETWINDOWEXTEX.
+    set_window_ext_ex = 9,
+    /// EMR_SETWINDOWORGEX.
+    set_window_org_ex = 10,
+    /// EMR_SETVIEWPORTEXTEX.
+    set_viewport_ext_ex = 11,
+    /// EMR_EOF: the last record, which carries the palette.
+    eof = 14,
+    /// EMR_SETMAPMODE.
+    set_map_mode = 17,
+    /// EMR_SETBKMODE.
+    set_bk_mode = 18,
+    /// EMR_SETPOLYFILLMODE.
+    set_poly_fill_mode = 19,
+    /// EMR_SETROP2.
+    set_rop2 = 20,
+    /// EMR_SETTEXTCOLOR.
+    set_text_color = 24,
+    /// EMR_SETBKCOLOR.
+    set_bk_color = 25,
+    /// EMR_SELECTOBJECT.
+    select_object = 37,
+    /// EMR_CREATEPEN.
+    create_pen = 38,
+    /// EMR_SELECTPALETTE.
+    select_palette = 48,
+    /// EMR_CREATEPALETTE.
+    create_palette = 49,
+    /// EMR_REALIZEPALETTE.
+    realize_palette = 52,
+    /// EMR_GDICOMMENT.
+    gdi_comment = 70,
+    /// EMR_EXTSELECTCLIPRGN.
+    ext_select_clip_rgn = 75,
+    /// EMR_BITBLT.
+    bit_blt = 76,
+    /// EMR_STRETCHDIBITS.
+    stretch_di_bits = 81,
+    _,
+
+    pub fn code(self: EmfRecordType) i32 {
+        return @backingInt(self);
+    }
+};
+
 /// The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and relative.
 pub const ViPathType = enum(i32) {
     absolute = 0,

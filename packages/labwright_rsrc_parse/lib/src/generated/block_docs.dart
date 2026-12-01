@@ -180,19 +180,38 @@ const _viPngStream = <FieldDoc>[
 ];
 
 const _viEmfMetafile = <FieldDoc>[
-  FieldDoc('iType', 'u32le', 'EMR_HEADER = 1.'),
-  FieldDoc('nSize', 'u32le', 'Bytes of the header record.'),
-  FieldDoc('boundsLeft', 'i32le', 'Left of the inclusive bounds rectangle.'),
+  FieldDoc('headerType', 'u8[4]', 'EmfRecordType.header.'),
+  FieldDoc('headerSize', 'u32le', 'Bytes of the header record.'),
+  FieldDoc('boundsLeft', 'i32le', 'Left of the inclusive bounds rectangle, in device units.'),
   FieldDoc('boundsTop', 'i32le', 'Top of the bounds rectangle.'),
   FieldDoc('boundsRight', 'i32le', 'Right of the bounds rectangle.'),
   FieldDoc('boundsBottom', 'i32le', 'Bottom of the bounds rectangle.'),
-  FieldDoc('unknown24', '', 'Four i32le words: two zero, two that vary; roles TODO.'),
-  FieldDoc('signature', '4cc', '" EMF".'),
-  FieldDoc('headerRest', '', 'not decoded'),
-  FieldDoc('records', 'EmfRecord[]', 'Records from the header to EMR_EOF.', [
-    FieldDoc('iType', 'u32le', 'Record type; EMR_EOF = 14 last.'),
-    FieldDoc('nSize', 'u32le', 'Bytes of the record, a multiple of 4.'),
-    FieldDoc('params', 'u8[]', 'Record parameters, nSize - 8 bytes.'),
+  FieldDoc('frameLeft', 'i32le', 'Left of the frame rectangle, in hundredths of a millimetre.'),
+  FieldDoc('frameTop', 'i32le', 'Top of the frame rectangle.'),
+  FieldDoc('frameRight', 'i32le', 'Right of the frame rectangle.'),
+  FieldDoc('frameBottom', 'i32le', 'Bottom of the frame rectangle.'),
+  FieldDoc('signature', 'u8[4]', '" EMF".'),
+  FieldDoc('version', 'u32le', 'The format version, 0x10000.'),
+  FieldDoc('fileBytes', 'u32le', 'Bytes of the metafile.'),
+  FieldDoc('recordCount', 'u32le', 'Records in the metafile, the header among them.'),
+  FieldDoc('handleCount', 'u16le', 'Graphics objects the records create, and one.'),
+  FieldDoc('reserved', 'u16le', 'Zero.'),
+  FieldDoc('descriptionLength', 'u32le', 'UTF-16 units of the description, 0 without one.'),
+  FieldDoc('descriptionOffset', 'u32le', 'Where in the header the description starts, 0 without one.'),
+  FieldDoc('paletteEntries', 'u32le', 'Entries of the palette the last record carries.'),
+  FieldDoc('deviceWidth', 'u32le', 'Width of the reference device in pixels.'),
+  FieldDoc('deviceHeight', 'u32le', 'Height of the reference device in pixels.'),
+  FieldDoc('deviceWidthMm', 'u32le', 'Width of the reference device in millimetres.'),
+  FieldDoc('deviceHeightMm', 'u32le', 'Height of the reference device in millimetres.'),
+  FieldDoc(
+    'headerRest',
+    '',
+    'The rest of the header record: 20 bytes in every corpus section, then the description; layout TODO.',
+  ),
+  FieldDoc('records', 'EmfRecord[]', 'The records after the header, to the one of type EmfRecordType.eof.', [
+    FieldDoc('type', 'u32le', 'The record type, an EmfRecordType code.'),
+    FieldDoc('size', 'u32le', 'Bytes of the record from its type word.'),
+    FieldDoc('parameters', 'u8[]', 'The parameters of the record; not decoded.'),
   ]),
 ];
 

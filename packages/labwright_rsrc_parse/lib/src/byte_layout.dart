@@ -229,15 +229,18 @@ final class PStr extends Field {
 
 /// A run of bytes: [size] of them, or as many as [count] holds, or to the end of the payload.
 final class Bytes extends Field {
-  const Bytes(super.offset, {this.size, this.count, super.optional});
+  const Bytes(super.offset, {this.size, this.count, this.sized, super.optional});
 
   @override
   final int? size;
 
   final Scalar? count;
 
+  final Scalar? sized;
+
   @override
-  int endIn(ByteData view) => size != null ? end : offset + (count?.read(view) ?? view.lengthInBytes - offset);
+  int endIn(ByteData view) =>
+      size != null ? end : sized?.read(view) ?? offset + (count?.read(view) ?? view.lengthInBytes - offset);
 
   Uint8List read(ByteData view) => Uint8List.sublistView(view, offset, endIn(view));
 
@@ -248,10 +251,15 @@ final class Bytes extends Field {
 /// Bytes whose role is not decoded, retained verbatim; to the end of the payload when [size]
 /// is null.
 final class Unknown extends Field {
-  const Unknown(super.offset, {this.size, super.optional});
+  const Unknown(super.offset, {this.size, this.sized, super.optional});
 
   @override
   final int? size;
+
+  final Scalar? sized;
+
+  @override
+  int endIn(ByteData view) => sized?.read(view) ?? super.endIn(view);
 
   Uint8List read(ByteData view) => Uint8List.sublistView(view, offset, endIn(view));
 
