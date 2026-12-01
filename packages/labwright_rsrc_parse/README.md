@@ -14,7 +14,7 @@ the top of the file. The end goal is a decoder for _every_ resource type.
 ## Native parser
 
 The container, the sections and the heap walk are a SPARK library in `native/spark`, which
-inflates and deflates through the system zlib; `hook/build.dart` builds it with `gprbuild`
+inflates and deflates through the system zlib, or through libdeflate when asked; `hook/build.dart` builds it with `gprbuild`
 (found on `PATH`, else through `alr exec`, with the GNAT 16.1.0 and GPRbuild 26.0.1 pinned in
 `native/spark/alire.toml`) and the Dart side binds it over FFI. `dart run`, `dart test`,
 `dart build` and `flutter` run the hook; `dart compile exe` does not bundle the library. The
@@ -27,6 +27,7 @@ hooks:
   user_defines:
     labwright_rsrc_parse:
       optimize: checked                 # `release` unless set; `checked` keeps the run-time checks
+      codec: libdeflate                 # `zlib` unless set; `libdeflate` links the system libdeflate instead
       implementation: build/other/lib   # a directory holding another build of the library
 ```
 

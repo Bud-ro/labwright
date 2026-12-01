@@ -42,17 +42,18 @@ is
    procedure Deflate_Capacity (Edits : Edit_Table; Capacity : out Offset; Result : out Tables.Status) with
      Post => Capacity <= Max_Deflate_Capacity;
 
-   function Block_Capacity (File_Length : Offset; Own : Offset; Payloads_Length : Offset; Deflated : Offset) return Offset
+   function Block_Capacity
+     (File_Length : Offset; Sections : Offset; Payloads_Length : Offset; Deflated : Offset) return Offset
    is (Bytes_Header_Size
        + Offset'Min
            (File_Length
-            + Max_Padding * Own
+            + Max_Padding * Sections
             + Offset'Min (Payloads_Length, Tables.Max_File_Bytes)
             + Deflated,
             Tables.Max_File_Bytes))
    with
      Pre =>
-       File_Length <= Tables.Max_File_Bytes and then Own <= U32_Last and then Deflated <= Max_Deflate_Capacity;
+       File_Length <= Tables.Max_File_Bytes and then Sections <= U32_Last and then Deflated <= Max_Deflate_Capacity;
 
    procedure Prepare
      (File        : Bytes;
@@ -137,8 +138,8 @@ is
      (Octets.Word (File, Container.Data_Size_At) = L.Info_At - L.Data_Offset)
    with Ghost, Pre => Container.Valid_Layout (File, L);
 
-   function Segment_Capacity (Own : Offset) return Offset is (Segments_Per_Section * Own + 1) with
-     Pre => Own <= U32_Last;
+   function Segment_Capacity (Sections : Offset) return Offset is (Segments_Per_Section * Sections + 1) with
+     Pre => Sections <= U32_Last;
 
    procedure Plan_Segments
      (File        : Bytes;

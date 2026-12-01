@@ -28,7 +28,8 @@ enum NativeStatus {
   duplicateEdit('two edits of the section at secRel {detail}'),
   noSectionToEdit('no section at secRel {detail} to edit'),
   unaccountedMove('section at {detail} moved but no descriptor accounts for it'),
-  tooManyDescriptors('the block list reads {detail} section descriptors, more than the file holds');
+  tooManyDescriptors('the block list reads {detail} section descriptors, more than the file holds'),
+  internalFault('the parser refused a result of its own (fault {detail})');
 
   const NativeStatus(this.message);
   final String message;

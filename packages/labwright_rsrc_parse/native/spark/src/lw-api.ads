@@ -18,7 +18,7 @@ is
       File_At_Slot,
       File_Length_Slot,
       Sec_Rels_At_Slot,
-      Own_Sections_Slot,
+      Sections_Slot,
       Descriptor_Count_Slot,
       Deflate_Capacity_Slot,
       Done_Slot,
@@ -136,7 +136,7 @@ is
    procedure Emit_Open (Doc : Bytes; Edits : Emit.Edit_Table; Payloads : Bytes; Output : in out Results);
 
    procedure Emit_Measure
-     (File : Bytes; Edits : Emit.Edit_Table; Own : U64; Payloads_Length : U64; Output : in out Results);
+     (File : Bytes; Edits : Emit.Edit_Table; Sections : U64; Payloads_Length : U64; Output : in out Results);
 
    procedure Emit_Write
      (File        : Bytes;

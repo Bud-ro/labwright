@@ -678,10 +678,8 @@ package body Lw.Document is
       Length         : constant Offset := Doc'Length;
       File_At        : U64;
       File_Length    : U64;
-      Own_At         : U64;
       Sec_Rels_At    : U64;
       Sec_Rels_Count : U64;
-      Own            : Offset;
    begin
       V := (others => 0);
       Valid := False;
@@ -690,29 +688,24 @@ package body Lw.Document is
       end if;
       File_At := Header_Word (Doc, Column_Offsets_At, Col_Arena_File);
       File_Length := Header_Word (Doc, Column_Lengths_At, Col_Arena_File);
-      Own_At := Header_Word (Doc, Column_Offsets_At, Col_Container_Own_Sections);
       Sec_Rels_At := Header_Word (Doc, Column_Offsets_At, Col_Section_Sec_Rel);
       Sec_Rels_Count := Header_Word (Doc, Column_Lengths_At, Col_Section_Sec_Rel);
       if Header_Word (Doc, Column_Lengths_At, Col_Container_Own_Sections) = 0
         or else File_Length > Max_File_Bytes
         or else File_At > U64 (Length)
         or else File_Length > U64 (Length) - File_At
-        or else Own_At > U64 (Length - U32_Size)
         or else Sec_Rels_At > U64 (Length)
         or else Sec_Rels_At mod U32_Size /= 0
         or else Sec_Rels_Count > (U64 (Length) - Sec_Rels_At) / U32_Size
+        or else Sec_Rels_Count > U32_Last
       then
-         return;
-      end if;
-      Own := Offset (Host_U32 (Doc, Offset (Own_At)));
-      if U64 (Own) > Sec_Rels_Count then
          return;
       end if;
       V :=
         (File_At     => Offset (File_At),
          File_Length => Offset (File_Length),
          Sec_Rels_At => Offset (Sec_Rels_At),
-         Own         => Own);
+         Sections    => Offset (Sec_Rels_Count));
       Valid := True;
    end Open;
 

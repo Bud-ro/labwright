@@ -179,15 +179,15 @@ is
       File_At     : Offset;
       File_Length : Offset;
       Sec_Rels_At : Offset;
-      Own         : Offset;
+      Sections    : Offset;
    end record;
 
    function Valid_View (Doc : Bytes; V : View) return Boolean is
      (V.File_Length <= Tables.Max_File_Bytes
       and then Octets.Fits (Doc, V.File_At, V.File_Length)
-      and then V.Own <= U32_Last
+      and then V.Sections <= U32_Last
       and then V.Sec_Rels_At <= Doc'Length
-      and then Octets.U32_Size * V.Own <= Doc'Length - V.Sec_Rels_At);
+      and then Octets.U32_Size * V.Sections <= Doc'Length - V.Sec_Rels_At);
 
    procedure Open (Doc : Bytes; V : out View; Valid : out Boolean) with
      Post => (if Valid then Valid_View (Doc, V));

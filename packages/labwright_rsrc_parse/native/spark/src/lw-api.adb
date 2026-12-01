@@ -23,7 +23,7 @@ package body Lw.Api is
    procedure Refuse (Output : in out Results) is
    begin
       Set (Output, Done_Slot, False_Word);
-      Report (Output, Out_Of_Memory, 0);
+      Report (Output, Internal_Fault, Fault'Pos (Bad_Counts));
    end Refuse;
 
    Storage_Unit_Bits : constant := 8;
@@ -74,7 +74,7 @@ package body Lw.Api is
          return;
       end if;
       if Count /= Rows'Length then
-         Report (Output, Out_Of_Memory, 0);
+         Report (Output, Internal_Fault, Fault'Pos (Bad_Counts));
          return;
       end if;
       Inflate.Inflate_Sections (File, Rows, Inflated, Used, Result);
@@ -104,7 +104,7 @@ package body Lw.Api is
       Fits         : Boolean;
    begin
       if Rows'Length /= Loose'Length then
-         Report (Output, Out_Of_Memory, 0);
+         Report (Output, Internal_Fault, Fault'Pos (Bad_Counts));
          return;
       end if;
       for Row in Loose'Range loop
@@ -272,7 +272,7 @@ package body Lw.Api is
            Graphs,
            Strings'Length)
       then
-         Report (Output, Out_Of_Memory, 0);
+         Report (Output, Internal_Fault, Fault'Pos (Inconsistent_Rows));
          return;
       end if;
       Document.Seal
@@ -306,6 +306,151 @@ package body Lw.Api is
          Sealed);
       Set (Output, Done_Slot, (if Sealed then True_Word else False_Word));
    end Seal_Rows;
+
+   procedure Group_Tables
+     (Objects           : in out Heap.Object_Table;
+      Graphs            : in out Heap.Graph_Table;
+      Ref_Source        : Heap.Ref_Table;
+      Refs              : in out Heap.Ref_Table;
+      Plot_Name_Source  : Heap.Plot_Name_Table;
+      Plot_Names        : in out Heap.Plot_Name_Table;
+      Plot_Color_Source : Heap.Plot_Color_Table;
+      Plot_Colors       : in out Heap.Plot_Color_Table;
+      C                 : Heap.Tally)
+   with
+     Pre =>
+       C.Objects <= Objects'Length
+       and then C.Graphs <= Graphs'Length
+       and then C.Refs <= Refs'Length
+       and then C.Refs <= Ref_Source'Length
+       and then C.Plot_Names <= Plot_Names'Length
+       and then C.Plot_Names <= Plot_Name_Source'Length
+       and then C.Plot_Colors <= Plot_Colors'Length
+       and then C.Plot_Colors <= Plot_Color_Source'Length
+   is
+   begin
+      Heap.Group_Refs (Objects (0 .. C.Objects - 1), Ref_Source (0 .. C.Refs - 1), Refs (0 .. C.Refs - 1));
+      Heap.Group_Plot_Names
+        (Graphs (0 .. C.Graphs - 1), Plot_Name_Source (0 .. C.Plot_Names - 1), Plot_Names (0 .. C.Plot_Names - 1));
+      Heap.Group_Plot_Colors
+        (Graphs (0 .. C.Graphs - 1),
+         Plot_Color_Source (0 .. C.Plot_Colors - 1),
+         Plot_Colors (0 .. C.Plot_Colors - 1));
+   end Group_Tables;
+
+   procedure Seal_Tables
+     (File             : Bytes;
+      H                : Container.Header;
+      Has_Container    : Boolean;
+      Rows             : Container.Section_Table;
+      Inflated         : Bytes;
+      Inflated_Length  : Offset;
+      Heaps            : Heap.Heap_Table;
+      Objects          : Heap.Object_Table;
+      Bounds           : Heap.Bounds_Table;
+      Colors           : Heap.Color_Table;
+      Details          : Heap.Detail_Table;
+      Refs             : Heap.Ref_Table;
+      Text_Runs        : Heap.Text_Run_Table;
+      Items            : Heap.Item_Table;
+      Selector_Ranges  : Heap.Selector_Range_Table;
+      Selector_Strings : Heap.Selector_String_Table;
+      Plot_Names       : Heap.Plot_Name_Table;
+      Plot_Colors      : Heap.Plot_Color_Table;
+      Constants        : Heap.Constant_Table;
+      Frame_Rows       : Heap.Frames_Table;
+      Signals          : Heap.Signal_Table;
+      Primitives       : Heap.Primitive_Table;
+      Calls            : Heap.Foreign_Call_Table;
+      Numerics         : Heap.Numeric_Range_Table;
+      Graphs           : Heap.Graph_Table;
+      Strings          : Bytes;
+      C                : Heap.Tally;
+      Block            : in out Bytes;
+      Output           : in out Results)
+   with
+     Pre =>
+       (if Has_Container then Container.Valid_Header (File, H))
+       and then File'Length <= Max_File_Bytes
+       and then Rows'Length <= Heap.Max_Rows
+       and then Inflated_Length <= Max_Inflated_Bytes
+       and then C.Heaps <= Heaps'Length
+       and then C.Objects <= Objects'Length
+       and then C.Bounds <= Bounds'Length
+       and then C.Colors <= Colors'Length
+       and then C.Details <= Details'Length
+       and then C.Refs <= Refs'Length
+       and then C.Text_Runs <= Text_Runs'Length
+       and then C.Items <= Items'Length
+       and then C.Selector_Ranges <= Selector_Ranges'Length
+       and then C.Selector_Strings <= Selector_Strings'Length
+       and then C.Plot_Names <= Plot_Names'Length
+       and then C.Plot_Colors <= Plot_Colors'Length
+       and then C.Constants <= Constants'Length
+       and then C.Frame_Rows <= Frame_Rows'Length
+       and then C.Signals <= Signals'Length
+       and then C.Primitives <= Primitives'Length
+       and then C.Calls <= Calls'Length
+       and then C.Numerics <= Numerics'Length
+       and then C.Graphs <= Graphs'Length
+       and then C.Strings <= Strings'Length
+       and then
+         Consistency.Walked
+           (Rows'Length,
+            Heaps (0 .. C.Heaps - 1),
+            C.Objects,
+            Items (0 .. C.Items - 1),
+            Selector_Strings (0 .. C.Selector_Strings - 1),
+            C.Strings)
+   is
+      L    : Document.Layout;
+      Fits : Boolean;
+   begin
+      Document.Compute
+        (Document.Counts ((if Has_Container then 1 else 0), (if Has_Container then H.Block_Count else 0), Rows'Length, C),
+         File'Length,
+         Inflated_Length,
+         C.Strings,
+         L,
+         Fits);
+      if not Fits then
+         Report (Output, Out_Of_Memory, 0);
+         return;
+      end if;
+      Set (Output, Block_Size_Slot, U64 (L.Size));
+      if L.Size > Block'Length then
+         return;
+      end if;
+      Seal_Rows
+        (File,
+         H,
+         Has_Container,
+         Rows,
+         Inflated,
+         Inflated_Length,
+         Heaps (0 .. C.Heaps - 1),
+         Objects (0 .. C.Objects - 1),
+         Bounds (0 .. C.Bounds - 1),
+         Colors (0 .. C.Colors - 1),
+         Details (0 .. C.Details - 1),
+         Refs (0 .. C.Refs - 1),
+         Text_Runs (0 .. C.Text_Runs - 1),
+         Items (0 .. C.Items - 1),
+         Selector_Ranges (0 .. C.Selector_Ranges - 1),
+         Selector_Strings (0 .. C.Selector_Strings - 1),
+         Plot_Names (0 .. C.Plot_Names - 1),
+         Plot_Colors (0 .. C.Plot_Colors - 1),
+         Constants (0 .. C.Constants - 1),
+         Frame_Rows (0 .. C.Frame_Rows - 1),
+         Signals (0 .. C.Signals - 1),
+         Primitives (0 .. C.Primitives - 1),
+         Calls (0 .. C.Calls - 1),
+         Numerics (0 .. C.Numerics - 1),
+         Graphs (0 .. C.Graphs - 1),
+         Strings (0 .. C.Strings - 1),
+         Block (0 .. L.Size - 1),
+         Output);
+   end Seal_Tables;
 
    procedure Heap_Walk
      (File              : Bytes;
@@ -347,8 +492,6 @@ package body Lw.Api is
       Overflow : Boolean;
       Result   : Status;
       Detail   : U64;
-      L        : Document.Layout;
-      Fits     : Boolean;
       Room     : Boolean;
    begin
       Set (Output, Done_Slot, False_Word);
@@ -359,12 +502,12 @@ package body Lw.Api is
             return;
          end if;
       end if;
-      if File'Length > Max_File_Bytes
-        or else Rows'Length > Heap.Max_Rows
-        or else Inflated_Length > Max_Inflated_Bytes
-        or else Inflated_Length > U64 (Inflated'Length)
-      then
-         Report (Output, Out_Of_Memory, 0);
+      if File'Length > Max_File_Bytes or else Rows'Length > Heap.Max_Rows then
+         Report (Output, Too_Large, 0);
+         return;
+      end if;
+      if Inflated_Length > Max_Inflated_Bytes or else Inflated_Length > U64 (Inflated'Length) then
+         Report (Output, Internal_Fault, Fault'Pos (Bad_Counts));
          return;
       end if;
       if Walk_Heaps /= False_Word then
@@ -430,60 +573,37 @@ package body Lw.Api is
       if Overflow or else not Room then
          return;
       end if;
-      Heap.Group_Refs (Objects (0 .. C.Objects - 1), Ref_Source (0 .. C.Refs - 1), Refs (0 .. C.Refs - 1));
-      Heap.Group_Plot_Names
-        (Graphs (0 .. C.Graphs - 1), Plot_Name_Source (0 .. C.Plot_Names - 1), Plot_Names (0 .. C.Plot_Names - 1));
-      Heap.Group_Plot_Colors
-        (Graphs (0 .. C.Graphs - 1),
-         Plot_Color_Source (0 .. C.Plot_Colors - 1),
-         Plot_Colors (0 .. C.Plot_Colors - 1));
-      Document.Compute
-        (Document.Counts
-           ((if Has_Container /= False_Word then 1 else 0),
-            (if Has_Container /= False_Word then H.Block_Count else 0),
-            Rows'Length,
-            C),
-         File'Length,
-         Offset (Inflated_Length),
-         C.Strings,
-         L,
-         Fits);
-      if not Fits then
-         Report (Output, Out_Of_Memory, 0);
-         return;
-      end if;
-      Set (Output, Block_Size_Slot, U64 (L.Size));
-      if L.Size > Block'Length then
-         return;
-      end if;
-      Seal_Rows
+      Group_Tables
+        (Objects, Graphs, Ref_Source, Refs, Plot_Name_Source, Plot_Names, Plot_Color_Source, Plot_Colors, C);
+      Seal_Tables
         (File,
          H,
          Has_Container /= False_Word,
          Rows,
          Inflated,
          Offset (Inflated_Length),
-         Heaps (0 .. C.Heaps - 1),
-         Objects (0 .. C.Objects - 1),
-         Bounds (0 .. C.Bounds - 1),
-         Colors (0 .. C.Colors - 1),
-         Details (0 .. C.Details - 1),
-         Refs (0 .. C.Refs - 1),
-         Text_Runs (0 .. C.Text_Runs - 1),
-         Items (0 .. C.Items - 1),
-         Selector_Ranges (0 .. C.Selector_Ranges - 1),
-         Selector_Strings (0 .. C.Selector_Strings - 1),
-         Plot_Names (0 .. C.Plot_Names - 1),
-         Plot_Colors (0 .. C.Plot_Colors - 1),
-         Constants (0 .. C.Constants - 1),
-         Frame_Rows (0 .. C.Frame_Rows - 1),
-         Signals (0 .. C.Signals - 1),
-         Primitives (0 .. C.Primitives - 1),
-         Calls (0 .. C.Calls - 1),
-         Numerics (0 .. C.Numerics - 1),
-         Graphs (0 .. C.Graphs - 1),
-         Strings (0 .. C.Strings - 1),
-         Block (0 .. L.Size - 1),
+         Heaps,
+         Objects,
+         Bounds,
+         Colors,
+         Details,
+         Refs,
+         Text_Runs,
+         Items,
+         Selector_Ranges,
+         Selector_Strings,
+         Plot_Names,
+         Plot_Colors,
+         Constants,
+         Frame_Rows,
+         Signals,
+         Primitives,
+         Calls,
+         Numerics,
+         Graphs,
+         Strings,
+         C,
+         Block,
          Output);
    end Heap_Walk;
 
@@ -516,7 +636,7 @@ package body Lw.Api is
          end if;
       end if;
       if Inflated_Length > Max_Inflated_Bytes or else not Counted (Capacities) then
-         Report (Output, Out_Of_Memory, 0);
+         Report (Output, Internal_Fault, Fault'Pos (Bad_Counts));
          return;
       end if;
       Document.Compute
@@ -576,13 +696,13 @@ package body Lw.Api is
       Set (Output, File_At_Slot, U64 (V.File_At));
       Set (Output, File_Length_Slot, U64 (V.File_Length));
       Set (Output, Sec_Rels_At_Slot, U64 (V.Sec_Rels_At));
-      Set (Output, Own_Sections_Slot, U64 (V.Own));
-      Set (Output, Segment_Capacity_Slot, U64 (Emit.Segment_Capacity (V.Own)));
+      Set (Output, Sections_Slot, U64 (V.Sections));
+      Set (Output, Segment_Capacity_Slot, U64 (Emit.Segment_Capacity (V.Sections)));
       Report (Output, Ok, 0);
    end Emit_Open;
 
    procedure Emit_Measure
-     (File : Bytes; Edits : Emit.Edit_Table; Own : U64; Payloads_Length : U64; Output : in out Results)
+     (File : Bytes; Edits : Emit.Edit_Table; Sections : U64; Payloads_Length : U64; Output : in out Results)
    is
       L        : Container.Info_Layout;
       Capacity : Offset;
@@ -594,7 +714,7 @@ package body Lw.Api is
          Report (Output, Result, Detail);
          return;
       end if;
-      if Own > U32_Last or else Payloads_Length > Max_Offset then
+      if Sections > U32_Last or else Payloads_Length > Max_Offset then
          Report (Output, Too_Large, 0);
          return;
       end if;
@@ -604,7 +724,7 @@ package body Lw.Api is
       Set
         (Output,
          Block_Capacity_Slot,
-         U64 (Emit.Block_Capacity (File'Length, Offset (Own), Offset (Payloads_Length), Capacity)));
+         U64 (Emit.Block_Capacity (File'Length, Offset (Sections), Offset (Payloads_Length), Capacity)));
       Report (Output, Result, 0);
    end Emit_Measure;
 

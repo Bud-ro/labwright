@@ -113,6 +113,7 @@ const statuses = [
   Status('noSectionToEdit', 'no section at secRel {detail} to edit'),
   Status('unaccountedMove', 'section at {detail} moved but no descriptor accounts for it'),
   Status('tooManyDescriptors', 'the block list reads {detail} section descriptors, more than the file holds'),
+  Status('internalFault', 'the parser refused a result of its own (fault {detail})'),
 ];
 
 const parseFlags = [Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.')];
@@ -124,6 +125,13 @@ const editFlags = [
 ];
 
 const enumerations = [
+  Enumeration('Fault', 'Why a call returns `internalFault`; its detail is one of these.', [
+    ('badCounts', 'A count the library handed itself does not match the arrays it describes.'),
+    ('inconsistentRows', 'The walked rows fail a consistency check that is evaluated, not proved.'),
+    ('deflateFailed', 'The compressor failed inside the bound it gave.'),
+    ('walksExhausted', 'The heap walk still asked for more room after its last retry.'),
+    ('writesExhausted', 'The emit still asked for more room after its last retry.'),
+  ]),
   Enumeration('SectionSpace', 'Which block list a section belongs to.', [
     ('own', "The file's own sections."),
     ('embedded', 'Sections of embedded resources (`LIBN`, `VINS`).'),

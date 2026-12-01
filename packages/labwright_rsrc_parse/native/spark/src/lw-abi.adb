@@ -287,7 +287,7 @@ package body Lw.Abi is
       File_Count      : U64;
       Edits           : All_Edits;
       Edits_Count     : U64;
-      Own             : U64;
+      Sections        : U64;
       Payloads_Length : U64;
       Output          : in out Slots)
    is
@@ -302,7 +302,7 @@ package body Lw.Abi is
       Api.Emit_Measure
         (File (0 .. Last_Of (File_Count)),
          Edits (0 .. Last_Of (Edits_Count)),
-         Own,
+         Sections,
          Payloads_Length,
          Output);
    end Emit_Measure;

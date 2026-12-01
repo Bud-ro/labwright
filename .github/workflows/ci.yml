@@ -73,6 +73,8 @@ jobs:
             gprbuild -q -j0 -P tests/oom/oom.gpr -XLW_MODE=$mode
             obj/oom/$mode/lw_oom
           done
+          gprbuild -q -j0 -P tests/oom/oom.gpr -XLW_MODE=checked -XLW_CODEC=libdeflate
+          obj/oom/checked-libdeflate/lw_oom
           gprbuild -q -P bench/bench.gpr
 
       - name: prove
@@ -134,6 +136,8 @@ jobs:
           obj/tests/checked/lw_fuzz ../../../../corpus/vi 3
           obj/tests/checked/lw_digest ../../../../corpus/vi ../../test/doc_digests.txt
           obj/tests/checked/lw_laws ../../../../corpus/vi ../../test/corpus_snapshot.json
+          gprbuild -q -j0 -P tests/tests.gpr -XLW_MODE=checked -XLW_CODEC=libdeflate
+          obj/tests/checked-libdeflate/lw_digest ../../../../corpus/vi ../../test/doc_digests.txt
 
       - name: corpus tests
         shell: bash

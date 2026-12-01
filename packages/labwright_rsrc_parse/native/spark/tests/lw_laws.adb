@@ -64,9 +64,10 @@ procedure Lw_Laws is
    Parsed        : Natural := 0;
    Refused       : Natural := 0;
    Non_Canonical : Natural := 0;
-   Edited        : Natural := 0;
+   Edits_Applied : Natural := 0;
+   Stale_Descriptors : Natural := 0;
+   Stale_Files   : Natural := 0;
    Edit_Refused  : Natural := 0;
-   Embedded_Lost : Natural := 0;
    Snapshotted   : Natural := 0;
    Objects       : Natural := 0;
    Color_Rows    : Natural := 0;
@@ -305,9 +306,10 @@ procedure Lw_Laws is
       Snapshotted := Snapshotted + 1;
    end Snapshot_Laws;
 
-   function Emit_Bytes (Doc : System.Address; Edits : Tables.Edits; Payloads : Bytes; Result : out Status) return Bytes
+   function Emit_Bytes
+     (Doc : System.Address; Edits : Tables.Edits; Payloads : Bytes; Flags : U32; Result : out Status) return Bytes
    is
-      Outcome : constant Harness.Outcome := Emit (Doc, Edits, Payloads, 0);
+      Outcome : constant Harness.Outcome := Emit (Doc, Edits, Payloads, Flags);
    begin
       Result := Outcome.Result;
       if Outcome.Result /= Ok then
@@ -319,12 +321,109 @@ procedure Lw_Laws is
       end return;
    end Emit_Bytes;
 
+   function Described_Span (File : Bytes; L : Container.Info_Layout; Descriptor : Offset) return Bytes is
+      Sec_Rel : constant Offset :=
+        Octets.Word
+          (File,
+           L.Info_At + L.Descriptors_At + Descriptor * Container.Descriptor_Size + Container.Descriptor_Sec_Rel_At);
+      Data_At : constant Offset := L.Data_Offset + Sec_Rel;
+   begin
+      if Data_At > L.Info_At - Container.Word_Size
+        or else Octets.Word (File, Data_At) > L.Info_At - Container.Word_Size - Data_At
+      then
+         return No_Bytes;
+      end if;
+      return Span : constant Bytes (0 .. Octets.Word (File, Data_At) - 1) :=
+        File (Data_At + Container.Word_Size .. Data_At + Container.Word_Size + Octets.Word (File, Data_At) - 1);
+   end Described_Span;
+
+   procedure Count_Stale_Descriptors (File : Bytes; Moved : Bytes; Edited_Sec_Rel : U32) is
+      Before : Container.Info_Layout;
+      After  : Container.Info_Layout;
+      Result : Status;
+      Detail : U64;
+      Stale  : Boolean := False;
+   begin
+      Container.Read_Info_Layout (File, Before, Result, Detail);
+      Law (Result = Ok, "a file that emits has an info layout");
+      Container.Read_Info_Layout (Moved, After, Result, Detail);
+      Law (Result = Ok, "an edited file has an info layout");
+      Law (After.Descriptor_Count = Before.Descriptor_Count and then After.Descriptors_At = Before.Descriptors_At,
+           "an edit keeps the descriptors where they were in the info area");
+      for Descriptor in 0 .. Before.Descriptor_Count - 1 loop
+         declare
+            Descriptor_At : constant Offset :=
+              Before.Info_At + Before.Descriptors_At + Descriptor * Container.Descriptor_Size;
+            Space         : constant U32 := Octets.Be32 (File, Descriptor_At + Container.Descriptor_Space_At);
+            Kept          : constant Boolean :=
+              Octets.Be32 (File, Descriptor_At + Container.Descriptor_Sec_Rel_At) = Edited_Sec_Rel
+              or else Described_Span (Moved, After, Descriptor) = Described_Span (File, Before, Descriptor);
+         begin
+            if Space in Container.Own_Space_Word | Container.Embedded_Space_Word then
+               Law (Kept, "a descriptor of the own or the embedded space names the same bytes after an edit");
+            elsif not Kept then
+               Stale_Descriptors := Stale_Descriptors + 1;
+               Stale := True;
+            end if;
+         end;
+      end loop;
+      if Stale then
+         Stale_Files := Stale_Files + 1;
+      end if;
+   end Count_Stale_Descriptors;
+
+   procedure Edit_Laws
+     (File : Bytes; Block : System.Address; Doc : Bytes; Edited : Offset; Payload : Bytes; Flags : U32)
+   is
+      Sec_Rel : constant U32 := Cell (Doc, Col_Section_Sec_Rel, Edited);
+      Result  : Status;
+      Moved   : constant Bytes :=
+        Emit_Bytes (Block, [(Sec_Rel => Sec_Rel, Len => U32 (Payload'Length), Flags => 0)], Payload, Flags, Result);
+      Again   : Outcome;
+   begin
+      if Result /= Ok then
+         Law (Result in Unaccounted_Move | Too_Large, "an edit is applied or its move is unaccounted");
+         Edit_Refused := Edit_Refused + 1;
+         return;
+      end if;
+      Edits_Applied := Edits_Applied + 1;
+      if Flags = 0 then
+         Law (Moved'Length = File'Length + Payload'Length - Value (Doc, Col_Section_Stored_Len, Edited),
+              "an edit without realignment changes the length of the file by what it adds");
+      end if;
+      Count_Stale_Descriptors (File, Moved, Sec_Rel);
+      Again := Parse (Moved, Flags => Parse_Flag_Heaps);
+      Law (Again.Result = Ok, "an edited file parses");
+      declare
+         After : constant Bytes (0 .. Block_Size (Again.Block) - 1) with Import, Address => Again.Block;
+         Round : constant Bytes := Emit_Bytes (Again.Block, No_Edits, No_Bytes, 0, Result);
+      begin
+         Law (Result = Ok and then Round = Moved, "an edited file re-emits as itself");
+         Law (Value (After, Col_Container_Own_Sections, 0) = Value (Doc, Col_Container_Own_Sections, 0),
+              "an edit keeps every own section");
+         Law (Rows (After, Col_Section_Tag) = Rows (Doc, Col_Section_Tag),
+              "an edit keeps every section of both spaces");
+         for Row in 0 .. Rows (Doc, Col_Section_Tag) - 1 loop
+            Law (Cell (After, Col_Section_Tag, Row) = Cell (Doc, Col_Section_Tag, Row)
+                 and then Cell (After, Col_Section_Index, Row) = Cell (Doc, Col_Section_Index, Row)
+                 and then Cell (After, Col_Section_Space, Row) = Cell (Doc, Col_Section_Space, Row),
+                 "an edit keeps the order of the sections");
+            if Cell (Doc, Col_Section_Sec_Rel, Row) = Sec_Rel then
+               Law (Stored (After, Row) = Payload, "the edited section holds the payload");
+            else
+               Law (Stored (After, Row) = Stored (Doc, Row), "an edit leaves the other sections' bytes alone");
+            end if;
+         end loop;
+      end;
+      Free (Again.Block);
+   end Edit_Laws;
+
    procedure Emit_Laws (File : Bytes; Block : System.Address; Doc : Bytes) is
       Canonical : constant Boolean :=
         Octets.Word (File, Container.Data_Size_At)
         = Value (Doc, Col_Container_Info_Offset, 0) - Value (Doc, Col_Container_Data_Offset, 0);
       Result    : Status;
-      Same      : constant Bytes := Emit_Bytes (Block, No_Edits, No_Bytes, Result);
+      Same      : constant Bytes := Emit_Bytes (Block, No_Edits, No_Bytes, 0, Result);
    begin
       Law (Result = Ok, "a document with a container emits");
       Law (Same'Length = File'Length, "an emit without edits is as long as the file");
@@ -341,54 +440,45 @@ procedure Lw_Laws is
               = Value (Doc, Col_Container_Info_Offset, 0) - Value (Doc, Col_Container_Data_Offset, 0),
               "an emit writes the data size the areas imply");
       end if;
+      Law (Emit_Bytes (Block, No_Edits, No_Bytes, Emit_Flag_Realign, Result) = Same and then Result = Ok,
+           "an emit without edits is the same with and without realignment");
       if Value (Doc, Col_Container_Own_Sections, 0) = 0 then
          return;
       end if;
       declare
-         Sec_Rel : constant U32 := Cell (Doc, Col_Section_Sec_Rel, 0);
-         Before  : constant Bytes := Stored (Doc, 0);
-         Grown   : constant Bytes (0 .. Before'Length + Grown_By - 1) := Before & [0 .. Grown_By - 1 => 0];
-         Kept    : constant Bytes :=
-           Emit_Bytes (Block, [(Sec_Rel => Sec_Rel, Len => U32 (Before'Length), Flags => 0)], Before, Result);
+         Own    : constant Offset := Value (Doc, Col_Container_Own_Sections, 0);
+         Lowest : Offset := 0;
       begin
-         Law (Result = Ok and then Kept = Same, "an edit that writes a section's own bytes changes nothing");
-         declare
-            Moved : constant Bytes :=
-              Emit_Bytes (Block, [(Sec_Rel => Sec_Rel, Len => U32 (Grown'Length), Flags => 0)], Grown, Result);
-            Again : Outcome;
-         begin
-            if Result /= Ok then
-               Law (Result in Unaccounted_Move | Too_Large, "a growing edit is applied or its move is unaccounted");
-               Edit_Refused := Edit_Refused + 1;
-               return;
+         for Row in 1 .. Own - 1 loop
+            if Cell (Doc, Col_Section_Sec_Rel, Row) < Cell (Doc, Col_Section_Sec_Rel, Lowest) then
+               Lowest := Row;
             end if;
-            Edited := Edited + 1;
-            Law (Moved'Length = Same'Length + Grown_By, "a growing edit lengthens the file by what it adds");
-            Again := Parse (Moved, Flags => Parse_Flag_Heaps);
-            Law (Again.Result = Ok, "an edited file parses");
-            declare
-               After : constant Bytes (0 .. Block_Size (Again.Block) - 1) with Import, Address => Again.Block;
-               Round : constant Bytes := Emit_Bytes (Again.Block, No_Edits, No_Bytes, Result);
-            begin
-               Law (Result = Ok and then Round = Moved, "an edited file re-emits as itself");
-               Law (Value (After, Col_Container_Own_Sections, 0) = Value (Doc, Col_Container_Own_Sections, 0),
-                    "an edit keeps every own section");
-               if Rows (After, Col_Section_Tag) /= Rows (Doc, Col_Section_Tag) then
-                  Embedded_Lost := Embedded_Lost + 1;
-               end if;
-               for Row in 0 .. Value (Doc, Col_Container_Own_Sections, 0) - 1 loop
-                  Law (Cell (After, Col_Section_Tag, Row) = Cell (Doc, Col_Section_Tag, Row)
-                       and then Cell (After, Col_Section_Index, Row) = Cell (Doc, Col_Section_Index, Row),
-                       "an edit keeps the order of the sections");
-                  if Cell (Doc, Col_Section_Sec_Rel, Row) = Sec_Rel then
-                     Law (Stored (After, Row) = Grown, "the edited section holds the payload");
-                  else
-                     Law (Stored (After, Row) = Stored (Doc, Row), "an edit leaves the other sections' bytes alone");
-                  end if;
-               end loop;
-            end;
-            Free (Again.Block);
+         end loop;
+         declare
+            Before : constant Bytes := Stored (Doc, Lowest);
+            Grown  : constant Bytes (0 .. Before'Length + Grown_By - 1) := Before & [0 .. Grown_By - 1 => 0];
+            Halved : constant Bytes (0 .. Before'Length / 2 - 1) := Before (0 .. Before'Length / 2 - 1);
+            Kept   : constant Bytes :=
+              Emit_Bytes
+                (Block,
+                 [(Sec_Rel => Cell (Doc, Col_Section_Sec_Rel, Lowest), Len => U32 (Before'Length), Flags => 0)],
+                 Before,
+                 0,
+                 Result);
+         begin
+            Law (Result = Ok and then Kept = Same, "an edit that writes a section's own bytes changes nothing");
+            Edit_Laws (File, Block, Doc, Lowest, Grown, 0);
+            Edit_Laws (File, Block, Doc, Lowest, Grown, Emit_Flag_Realign);
+            Edit_Laws (File, Block, Doc, Lowest, Halved, Emit_Flag_Realign);
          end;
+         for Row in Own .. Rows (Doc, Col_Section_Tag) - 1 loop
+            declare
+               Before : constant Bytes := Stored (Doc, Row);
+               Grown  : constant Bytes (0 .. Before'Length + Grown_By - 1) := Before & [0 .. Grown_By - 1 => 0];
+            begin
+               Edit_Laws (File, Block, Doc, Row, Grown, 0);
+            end;
+         end loop;
       end;
    end Emit_Laws;
 
@@ -442,8 +532,8 @@ begin
    end;
    Ada.Text_IO.Put_Line
      ("files=" & Files'Image & " parsed=" & Parsed'Image & " refused=" & Refused'Image & " non_canonical="
-      & Non_Canonical'Image & " edited=" & Edited'Image & " edit_refused=" & Edit_Refused'Image & " embedded_lost="
-      & Embedded_Lost'Image & " snapshotted=" & Snapshotted'Image & " of" & Snapshots.Length'Image);
+      & Non_Canonical'Image & " edits=" & Edits_Applied'Image & " edit_refused=" & Edit_Refused'Image & " stale_other_space_descriptors="
+      & Stale_Descriptors'Image & " in_files=" & Stale_Files'Image & " snapshotted=" & Snapshotted'Image & " of" & Snapshots.Length'Image);
    Ada.Text_IO.Put_Line
      ("objects=" & Objects'Image & " color_rows=" & Color_Rows'Image & " background=" & Colors (Background)'Image
       & " foreground=" & Colors (Foreground)'Image & " content=" & Colors (Content)'Image & " chrome="

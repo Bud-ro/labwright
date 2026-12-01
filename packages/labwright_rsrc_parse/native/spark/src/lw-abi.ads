@@ -178,7 +178,7 @@ is
       File_Count      : U64;
       Edits           : All_Edits;
       Edits_Count     : U64;
-      Own             : U64;
+      Sections        : U64;
       Payloads_Length : U64;
       Output          : in out Slots)
    with Export, Convention => C, External_Name => "lw_spark_emit_measure";

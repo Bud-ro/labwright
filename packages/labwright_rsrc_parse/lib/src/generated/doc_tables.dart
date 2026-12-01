@@ -2,6 +2,26 @@
 
 import 'dart:typed_data';
 
+/// Why a call returns `internalFault`; its detail is one of these.
+enum Fault {
+  /// A count the library handed itself does not match the arrays it describes.
+  badCounts,
+
+  /// The walked rows fail a consistency check that is evaluated, not proved.
+  inconsistentRows,
+
+  /// The compressor failed inside the bound it gave.
+  deflateFailed,
+
+  /// The heap walk still asked for more room after its last retry.
+  walksExhausted,
+
+  /// The emit still asked for more room after its last retry.
+  writesExhausted;
+
+  static Fault of(int value) => values[value];
+}
+
 /// Which block list a section belongs to.
 enum SectionSpace {
   /// The file's own sections.

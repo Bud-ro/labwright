@@ -10,6 +10,7 @@ typedef LooseSection = ({int tag, int index, int secRel, Uint8List stored, Uint8
 Never _fail(int status, int detail) {
   final failure = NativeStatus.values[status];
   if (failure == NativeStatus.outOfMemory) throw const OutOfMemoryError();
+  if (failure == NativeStatus.internalFault) throw StateError(failure.describe(detail));
   throw ViFormatException(failure.describe(detail));
 }
 

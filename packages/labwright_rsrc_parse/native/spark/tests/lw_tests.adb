@@ -223,6 +223,27 @@ procedure Lw_Tests is
       Expect (Same = File, "an edit of equal bytes changes nothing");
    end Edit_Moves_Sections;
 
+   procedure Edit_Keeps_Embedded_Sections is
+      File     : constant Bytes := Fixture (True);
+      Sevens   : constant Bytes := Repeated (7, 8);
+      Before   : constant Bytes := Parsed (File);
+      Grown    : constant Bytes := Parsed (Emit_Of (File, [(Sec_Rel => 0, Len => 8, Flags => 0)], Sevens, 0));
+      Aligned  : constant Bytes :=
+        Parsed (Emit_Of (File, [(Sec_Rel => 0, Len => 8, Flags => 0)], Sevens, Emit_Flag_Realign));
+      Embedded : constant Bytes := Parsed (Emit_Of (File, [(Sec_Rel => 16, Len => 8, Flags => 0)], Sevens, 0));
+   begin
+      Expect (Cells (Before, Col_Section_Sec_Rel) = [0, 8, 28, 16], "offsets");
+      Expect (Cells (Grown, Col_Section_Sec_Rel) = [0, 12, 32, 20], "moved offsets");
+      Expect (Cells (Grown, Col_Section_Tag) = Cells (Before, Col_Section_Tag), "tags");
+      Expect (Cells (Grown, Col_Section_Space) = Cells (Before, Col_Section_Space), "spaces");
+      Expect (Stored (Grown, 3) = Text ("My.lvlib"), "the embedded section moves with the data");
+      Expect (Cells (Aligned, Col_Section_Sec_Rel) = [0, 12, 32, 20], "realigned offsets");
+      Expect (Stored (Aligned, 3) = Text ("My.lvlib"), "the embedded section is kept when gaps are dropped");
+      Expect (Cells (Embedded, Col_Section_Tag) = Cells (Before, Col_Section_Tag), "tags after an embedded edit");
+      Expect (Stored (Embedded, 3) = Sevens, "an edit names an embedded section");
+      Expect (Stored (Embedded, 2) = [9, 9, 9], "the section after an embedded edit");
+   end Edit_Keeps_Embedded_Sections;
+
    procedure Bad_Edits_Are_Refused is
       File   : constant Bytes := Fixture (False);
       Detail : U64;
@@ -1230,6 +1251,7 @@ begin
    Run ("embedded sections follow the own ones", Embedded_Sections_Follow_Own'Access);
    Run ("a file that is not a container is refused with what is wrong", Not_A_Container_Is_Refused'Access);
    Run ("an edit moves the sections after it and rebinds their descriptors", Edit_Moves_Sections'Access);
+   Run ("an edit keeps and edits the embedded sections", Edit_Keeps_Embedded_Sections'Access);
    Run ("an edit that names no section, or one twice, is refused", Bad_Edits_Are_Refused'Access);
    Run ("edits that outgrow the offsets of a container are refused", Outgrown_Edits_Are_Refused'Access);
    Run ("a section no descriptor accounts for cannot move", Unaccounted_Section_Cannot_Move'Access);

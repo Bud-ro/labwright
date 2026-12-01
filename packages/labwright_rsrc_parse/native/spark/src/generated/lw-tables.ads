@@ -34,7 +34,8 @@ is
       Duplicate_Edit,
       No_Section_To_Edit,
       Unaccounted_Move,
-      Too_Many_Descriptors
+      Too_Many_Descriptors,
+      Internal_Fault
      );
 
    type Scalar is (Scalar_U8, Scalar_U16, Scalar_I16, Scalar_U32, Scalar_I32, Scalar_F64);
@@ -47,6 +48,9 @@ is
 
    --  The payload is the inflated body; it is stored in the compressed envelope.
    Edit_Flag_Deflate : constant := 2 ** 0;
+
+   --  Why a call returns `internalFault`; its detail is one of these.
+   type Fault is (Bad_Counts, Inconsistent_Rows, Deflate_Failed, Walks_Exhausted, Writes_Exhausted);
 
    --  Which block list a section belongs to.
    type Section_Space is (Own, Embedded);

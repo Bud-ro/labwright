@@ -37,6 +37,7 @@ typedef enum lw_status {
   LW_NO_SECTION_TO_EDIT, /* no section at secRel {detail} to edit */
   LW_UNACCOUNTED_MOVE, /* section at {detail} moved but no descriptor accounts for it */
   LW_TOO_MANY_DESCRIPTORS, /* the block list reads {detail} section descriptors, more than the file holds */
+  LW_INTERNAL_FAULT, /* the parser refused a result of its own (fault {detail}) */
 } lw_status;
 
 typedef enum lw_scalar {
@@ -59,6 +60,15 @@ typedef enum lw_emit_flag {
 typedef enum lw_edit_flag {
   LW_EDIT_DEFLATE = 1 << 0, /* The payload is the inflated body; it is stored in the compressed envelope. */
 } lw_edit_flag;
+
+/* Why a call returns `internalFault`; its detail is one of these. */
+typedef enum lw_fault {
+  LW_FAULT_BAD_COUNTS = 0, /* A count the library handed itself does not match the arrays it describes. */
+  LW_FAULT_INCONSISTENT_ROWS = 1, /* The walked rows fail a consistency check that is evaluated, not proved. */
+  LW_FAULT_DEFLATE_FAILED = 2, /* The compressor failed inside the bound it gave. */
+  LW_FAULT_WALKS_EXHAUSTED = 3, /* The heap walk still asked for more room after its last retry. */
+  LW_FAULT_WRITES_EXHAUSTED = 4, /* The emit still asked for more room after its last retry. */
+} lw_fault;
 
 /* Which block list a section belongs to. */
 typedef enum lw_section_space {

@@ -73,7 +73,8 @@ package body Lw.Emit is
         or else Sorted'Length /= Sec_Rels'Length
         or else Descriptors'Length /= L.Descriptor_Count
       then
-         Result := Out_Of_Memory;
+         Detail := Fault'Pos (Bad_Counts);
+         Result := Internal_Fault;
          return;
       end if;
       for I in Edits'Range loop
@@ -98,13 +99,19 @@ package body Lw.Emit is
          if Deflates (Edits (I)) then
             Capacity := Deflated'Length - Used;
             if Capacity < Envelope.Stream_At then
-               Result := Out_Of_Memory;
+               Detail := Fault'Pos (Bad_Counts);
+               Result := Internal_Fault;
                return;
             end if;
             Capacity := Capacity - Envelope.Stream_At;
             Zlib.Deflate (Payloads, Taken, Length, Deflated, Used + Envelope.Stream_At, Capacity, Produced);
-            if Produced < 0 or else Produced > Capacity then
+            if Produced = Zlib.Out_Of_Memory then
                Result := Out_Of_Memory;
+               return;
+            end if;
+            if Produced < 0 or else Produced > Capacity then
+               Detail := Fault'Pos (Deflate_Failed);
+               Result := Internal_Fault;
                return;
             end if;
             Put_Be32 (Deflated, Used, Edits (I).Len);
@@ -542,6 +549,25 @@ package body Lw.Emit is
       end if;
    end Agreement_Extended;
 
+   procedure Agreement_Copied (File : Bytes; Block : Bytes; From : Offset; Count : Offset; Applies : Boolean) with
+     Ghost,
+     Pre  =>
+       (if Applies
+        then
+          Fits (File, From, Count)
+          and then Block'Length = Bytes_Header_Size + File'Length
+          and then Same_Bytes (File, From, Block, Bytes_Header_Size + From, Count)),
+     Post => (if Applies then Agrees (File, Block, From, From + Count))
+   is
+   begin
+      if Applies then
+         for K in From .. From + Count - 1 loop
+            pragma Assert (Block (Bytes_Header_Size + From + (K - From)) = File (From + (K - From)));
+            pragma Loop_Invariant (for all J in From .. K => Agrees_At (File, Block, J));
+         end loop;
+      end if;
+   end Agreement_Copied;
+
    procedure Word_Agrees
      (File : Bytes; From : Offset; Before : Bytes; After : Bytes; Value : U32; Applies : Boolean)
    with
@@ -599,9 +625,7 @@ package body Lw.Emit is
          Descriptor_At := Offset (Descriptors (Described).Value);
          if Descriptor_At <= L.Info_Length - Container.Descriptor_Size then
             Sec_Rel_At := L.Info_At + Descriptor_At + Container.Descriptor_Sec_Rel_At;
-            if Be32 (File, L.Info_At + Descriptor_At + Container.Descriptor_Space_At) = Container.Own_Space_Word
-              and then Be32 (File, Sec_Rel_At) = Key
-            then
+            if Be32 (File, Sec_Rel_At) = Key then
                declare
                   Before : constant Bytes := Block with Ghost;
                begin
@@ -779,6 +803,7 @@ package body Lw.Emit is
       Sized := Block;
       Copy (File, L.Info_At, Block, Bytes_Header_Size + Info_Out, L.Info_Length);
       pragma Assert (if Tiled then Agrees (File, Block, 0, L.Data_Offset));
+      Agreement_Copied (File, Block, L.Info_At, L.Info_Length, Tiled);
       pragma Assert (if Tiled then Agrees (File, Block, L.Info_At, File'Length));
       for I in Pieces'Range loop
          pragma Loop_Invariant (Moved <= Max_File_Bytes);
@@ -894,9 +919,9 @@ package body Lw.Emit is
    begin
       Size := 0;
       Filled := False;
-      Detail := 0;
       if Order'Length /= Edits'Length then
-         Result := Out_Of_Memory;
+         Detail := Fault'Pos (Bad_Counts);
+         Result := Internal_Fault;
          return;
       end if;
       Prepare (File, L, Sec_Rels, Edits, Payloads, Sorted, Order, Edit_Plans, Descriptors, Deflated, Result, Detail);

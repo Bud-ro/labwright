@@ -1,9 +1,15 @@
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
+
+#ifdef LW_LIBDEFLATE
+#include <libdeflate.h>
+#else
 #include <zlib.h>
+#endif
 
 #include "labwright_rsrc.h"
+#include "lw_api.h"
 
 #define LW_EXPORT __attribute__((visibility("default")))
 #define LW_SHIM_MAX_COUNT ((uint64_t)1 << 62)
@@ -12,57 +18,7 @@
 #define LW_SHIM_ROW_ALIGNMENT 16u
 #define LW_SHIM_MAX_WALKS 4
 #define LW_SHIM_MAX_WRITES 2
-
-enum {
-  LW_SLOT_STATUS,
-  LW_SLOT_DETAIL,
-  LW_SLOT_SECTION_ROWS,
-  LW_SLOT_INFLATED_CAPACITY,
-  LW_SLOT_INFLATED_LENGTH,
-  LW_SLOT_BLOCK_SIZE,
-  LW_SLOT_FILE_AT,
-  LW_SLOT_FILE_LENGTH,
-  LW_SLOT_SEC_RELS_AT,
-  LW_SLOT_OWN_SECTIONS,
-  LW_SLOT_DESCRIPTOR_COUNT,
-  LW_SLOT_DEFLATE_CAPACITY,
-  LW_SLOT_DONE,
-  LW_SLOT_SECTION_ROW_SIZE,
-  LW_SLOT_PAIR_SIZE,
-  LW_SLOT_PLAN_SIZE,
-  LW_SLOT_SEGMENT_SIZE,
-  LW_SLOT_SEGMENT_CAPACITY,
-  LW_SLOT_BLOCK_CAPACITY,
-  LW_SLOT_COUNT
-};
-
-enum {
-  LW_SCRATCH_STACK,
-  LW_SCRATCH_HEAP,
-  LW_SCRATCH_OBJECT,
-  LW_SCRATCH_BOUNDS,
-  LW_SCRATCH_COLOR,
-  LW_SCRATCH_DETAIL,
-  LW_SCRATCH_REF,
-  LW_SCRATCH_TEXT_RUN,
-  LW_SCRATCH_ITEM,
-  LW_SCRATCH_SELECTOR_RANGE,
-  LW_SCRATCH_SELECTOR_STRING,
-  LW_SCRATCH_PLOT_NAME,
-  LW_SCRATCH_PLOT_COLOR,
-  LW_SCRATCH_CONSTANT,
-  LW_SCRATCH_FRAMES,
-  LW_SCRATCH_SIGNAL,
-  LW_SCRATCH_PRIMITIVE,
-  LW_SCRATCH_FOREIGN_CALL,
-  LW_SCRATCH_NUMERIC_RANGE,
-  LW_SCRATCH_GRAPH,
-  LW_SCRATCH_STRINGS,
-  LW_SCRATCH_REF_SOURCE,
-  LW_SCRATCH_PLOT_NAME_SOURCE,
-  LW_SCRATCH_PLOT_COLOR_SOURCE,
-  LW_SCRATCH_COUNT
-};
+#define LW_SHIM_DEFLATE_LEVEL 6
 
 extern void lw_spark_sizes(uint64_t *output);
 extern void lw_spark_parse_measure(const uint8_t *file, uint64_t file_count, uint64_t *output);
@@ -124,43 +80,108 @@ static lw_status lw_finish(const uint64_t *slots, lw_status status, uint64_t *de
   return status;
 }
 
-static _Thread_local z_stream *lw_shared_stream;
-
-static int lw_stream_ready(z_stream *stream) {
-  if (stream->state != NULL) return inflateReset(stream);
-  return inflateInit2(stream, MAX_WBITS);
+static lw_status lw_refuse(uint64_t *slots, lw_fault fault) {
+  slots[LW_SLOT_STATUS] = LW_INTERNAL_FAULT;
+  slots[LW_SLOT_DETAIL] = fault;
+  return LW_INTERNAL_FAULT;
 }
 
-void lw_shim_inflate(const uint8_t *source, int64_t source_at, int64_t source_length, uint8_t *target,
-                     int64_t target_at, int64_t target_length, int64_t *produced) {
-  z_stream own = {0};
-  z_stream *stream = lw_shared_stream != NULL ? lw_shared_stream : &own;
-  uint8_t unused = 0;
-  *produced = LW_SHIM_FAILED;
-  if (source_length > UINT_MAX || target_length > UINT_MAX) return;
-  if (lw_stream_ready(stream) != Z_OK) {
-    *produced = LW_SHIM_OUT_OF_MEMORY;
-    return;
-  }
-  stream->next_in = (Bytef *)(source + source_at);
+#ifdef LW_LIBDEFLATE
+
+typedef struct lw_inflater {
+  struct libdeflate_decompressor *state;
+} lw_inflater;
+
+static int lw_inflater_ready(lw_inflater *inflater) {
+  if (inflater->state == NULL) inflater->state = libdeflate_alloc_decompressor();
+  return inflater->state != NULL;
+}
+
+static void lw_inflater_close(lw_inflater *inflater) {
+  if (inflater->state != NULL) libdeflate_free_decompressor(inflater->state);
+  inflater->state = NULL;
+}
+
+static int64_t lw_inflater_run(lw_inflater *inflater, const uint8_t *source, size_t source_length, uint8_t *target,
+                               size_t target_length) {
+  size_t written = 0;
+  const enum libdeflate_result code =
+      libdeflate_zlib_decompress(inflater->state, source, source_length, target, target_length, &written);
+  return code == LIBDEFLATE_SUCCESS ? (int64_t)written : LW_SHIM_FAILED;
+}
+
+void lw_shim_deflate(const uint8_t *source, int64_t source_at, int64_t source_length, uint8_t *target,
+                     int64_t target_at, int64_t target_capacity, int64_t *produced) {
+  struct libdeflate_compressor *deflater = libdeflate_alloc_compressor(LW_SHIM_DEFLATE_LEVEL);
+  *produced = LW_SHIM_OUT_OF_MEMORY;
+  if (deflater == NULL) return;
+  const size_t length = libdeflate_zlib_compress(deflater, source + source_at, (size_t)source_length,
+                                                 target + target_at, (size_t)target_capacity);
+  libdeflate_free_compressor(deflater);
+  *produced = length != 0 ? (int64_t)length : LW_SHIM_FAILED;
+}
+
+int64_t lw_shim_deflate_bound(int64_t source_length) {
+  return (int64_t)libdeflate_zlib_compress_bound(NULL, (size_t)source_length);
+}
+
+#else
+
+typedef struct lw_inflater {
+  z_stream state;
+} lw_inflater;
+
+static int lw_inflater_ready(lw_inflater *inflater) {
+  if (inflater->state.state != NULL) return inflateReset(&inflater->state) == Z_OK;
+  return inflateInit2(&inflater->state, MAX_WBITS) == Z_OK;
+}
+
+static void lw_inflater_close(lw_inflater *inflater) {
+  if (inflater->state.state != NULL) inflateEnd(&inflater->state);
+  inflater->state.state = NULL;
+}
+
+static int64_t lw_inflater_run(lw_inflater *inflater, const uint8_t *source, size_t source_length, uint8_t *target,
+                               size_t target_length) {
+  z_stream *stream = &inflater->state;
+  stream->next_in = (Bytef *)source;
   stream->avail_in = (uInt)source_length;
-  stream->next_out = target_length != 0 ? target + target_at : &unused;
+  stream->next_out = target;
   stream->avail_out = (uInt)target_length;
   const int code = inflate(stream, Z_FINISH);
-  if (code == Z_STREAM_END) *produced = (int64_t)stream->total_out;
-  if (code == Z_MEM_ERROR) *produced = LW_SHIM_OUT_OF_MEMORY;
-  if (stream == &own) inflateEnd(&own);
+  if (code == Z_STREAM_END) return (int64_t)stream->total_out;
+  return code == Z_MEM_ERROR ? LW_SHIM_OUT_OF_MEMORY : LW_SHIM_FAILED;
 }
 
 void lw_shim_deflate(const uint8_t *source, int64_t source_at, int64_t source_length, uint8_t *target,
                      int64_t target_at, int64_t target_capacity, int64_t *produced) {
   uLongf length = (uLongf)target_capacity;
   const int code = compress2(target + target_at, &length, source + source_at, (uLong)source_length,
-                             Z_DEFAULT_COMPRESSION);
+                             LW_SHIM_DEFLATE_LEVEL);
   *produced = code == Z_OK ? (int64_t)length : code == Z_MEM_ERROR ? LW_SHIM_OUT_OF_MEMORY : LW_SHIM_FAILED;
 }
 
 int64_t lw_shim_deflate_bound(int64_t source_length) { return (int64_t)compressBound((uLong)source_length); }
+
+#endif
+
+static _Thread_local lw_inflater *lw_shared_inflater;
+
+void lw_shim_inflate(const uint8_t *source, int64_t source_at, int64_t source_length, uint8_t *target,
+                     int64_t target_at, int64_t target_length, int64_t *produced) {
+  lw_inflater own = {0};
+  lw_inflater *inflater = lw_shared_inflater != NULL ? lw_shared_inflater : &own;
+  uint8_t unused = 0;
+  *produced = LW_SHIM_FAILED;
+  if (source_length > UINT_MAX || target_length > UINT_MAX) return;
+  if (!lw_inflater_ready(inflater)) {
+    *produced = LW_SHIM_OUT_OF_MEMORY;
+  } else {
+    *produced = lw_inflater_run(inflater, source + source_at, (size_t)source_length,
+                                target_length != 0 ? target + target_at : &unused, (size_t)target_length);
+  }
+  if (inflater == &own) lw_inflater_close(&own);
+}
 
 typedef struct lw_scratch {
   void *arena;
@@ -246,7 +267,7 @@ static lw_status lw_walk(const uint8_t *file, uint64_t file_count, const void *r
       if (scratch->needed[i] > scratch->capacity[i]) scratch->capacity[i] = scratch->needed[i];
     }
   }
-  return LW_OUT_OF_MEMORY;
+  return lw_refuse(slots, LW_FAULT_WALKS_EXHAUSTED);
 }
 
 LW_EXPORT lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **out, uint64_t *detail) {
@@ -264,11 +285,11 @@ LW_EXPORT lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, l
   lw_status status = LW_OUT_OF_MEMORY;
   lw_scratch_start(&scratch);
   if (rows != NULL && inflated != NULL) {
-    z_stream stream = {0};
-    lw_shared_stream = &stream;
+    lw_inflater inflater = {0};
+    lw_shared_inflater = &inflater;
     lw_spark_parse_build(bytes, len, rows, rows_count, inflated, inflated_count, slots);
-    lw_shared_stream = NULL;
-    if (stream.state != NULL) inflateEnd(&stream);
+    lw_shared_inflater = NULL;
+    lw_inflater_close(&inflater);
     status = (lw_status)slots[LW_SLOT_STATUS];
     const uint64_t inflated_length = slots[LW_SLOT_INFLATED_LENGTH];
     if (status == LW_OK) {
@@ -289,7 +310,7 @@ LW_EXPORT lw_status lw_parse_sections(const uint8_t *file, size_t file_len, cons
   lw_scratch scratch;
   *out = NULL;
   if (file_len > LW_SHIM_MAX_COUNT || inflated_len > LW_SHIM_MAX_COUNT || n > LW_SHIM_MAX_COUNT) {
-    return lw_finish(slots, LW_OUT_OF_MEMORY, detail);
+    return lw_finish(slots, LW_TOO_LARGE, detail);
   }
   lw_spark_sizes(slots);
   void *rows = lw_allocate(n, slots[LW_SLOT_SECTION_ROW_SIZE]);
@@ -313,22 +334,22 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, c
   uint64_t slots[LW_SLOT_COUNT] = {0};
   *out = NULL;
   if (doc->size > LW_SHIM_MAX_COUNT || n > LW_SHIM_MAX_COUNT || payloads_len > LW_SHIM_MAX_COUNT) {
-    return lw_finish(slots, LW_OUT_OF_MEMORY, detail);
+    return lw_finish(slots, LW_TOO_LARGE, detail);
   }
   lw_spark_sizes(slots);
   lw_spark_emit_open((const uint8_t *)doc, doc->size, edits, n, payloads, payloads_len, slots);
   if (slots[LW_SLOT_STATUS] != LW_OK) return lw_finish(slots, (lw_status)slots[LW_SLOT_STATUS], detail);
   const uint64_t file_count = slots[LW_SLOT_FILE_LENGTH];
-  const uint64_t own_count = slots[LW_SLOT_OWN_SECTIONS];
+  const uint64_t sections_count = slots[LW_SLOT_SECTIONS];
   const uint8_t *file = (const uint8_t *)doc + slots[LW_SLOT_FILE_AT];
   const uint32_t *sec_rels = (const uint32_t *)((const uint8_t *)doc + slots[LW_SLOT_SEC_RELS_AT]);
-  lw_spark_emit_measure(file, file_count, edits, n, own_count, payloads_len, slots);
+  lw_spark_emit_measure(file, file_count, edits, n, sections_count, payloads_len, slots);
   if (slots[LW_SLOT_STATUS] != LW_OK) return lw_finish(slots, (lw_status)slots[LW_SLOT_STATUS], detail);
   const uint64_t descriptor_count = slots[LW_SLOT_DESCRIPTOR_COUNT];
   const uint64_t deflated_count = slots[LW_SLOT_DEFLATE_CAPACITY];
   const uint64_t segment_capacity = slots[LW_SLOT_SEGMENT_CAPACITY];
   uint64_t block_capacity = slots[LW_SLOT_BLOCK_CAPACITY];
-  void *sorted = lw_allocate(own_count, slots[LW_SLOT_PAIR_SIZE]);
+  void *sorted = lw_allocate(sections_count, slots[LW_SLOT_PAIR_SIZE]);
   void *order = lw_allocate(n, slots[LW_SLOT_PAIR_SIZE]);
   void *plans = lw_allocate(n, slots[LW_SLOT_PLAN_SIZE]);
   void *descriptors = lw_allocate(descriptor_count, slots[LW_SLOT_PAIR_SIZE]);
@@ -341,8 +362,8 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, c
       uint8_t *block = lw_allocate(block_capacity, 1);
       status = LW_OUT_OF_MEMORY;
       if (block == NULL) break;
-      lw_spark_emit_write(file, file_count, sec_rels, own_count, edits, n, payloads, payloads_len, flags, sorted,
-                          own_count, order, n, plans, n, descriptors, descriptor_count, deflated, deflated_count,
+      lw_spark_emit_write(file, file_count, sec_rels, sections_count, edits, n, payloads, payloads_len, flags, sorted,
+                          sections_count, order, n, plans, n, descriptors, descriptor_count, deflated, deflated_count,
                           segments, segment_capacity, block, block_capacity, slots);
       status = (lw_status)slots[LW_SLOT_STATUS];
       if (status == LW_OK && slots[LW_SLOT_DONE] != 0) {
@@ -351,7 +372,7 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, c
       }
       free(block);
       if (status != LW_OK) break;
-      status = LW_OUT_OF_MEMORY;
+      status = lw_refuse(slots, LW_FAULT_WRITES_EXHAUSTED);
       if (slots[LW_SLOT_BLOCK_SIZE] <= block_capacity) break;
       block_capacity = slots[LW_SLOT_BLOCK_SIZE];
     }
