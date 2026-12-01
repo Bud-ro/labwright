@@ -635,6 +635,9 @@ package body Lw.Heap is
          Entered : Offset;
       begin
          Groups := Groups + 1;
+         pragma Assert (Owned (Font_Runs));
+         pragma Assert (Owned (Array_Index));
+         pragma Assert (Owned (Selector));
          if Tag = Group_Entry then
             if Caps (Font_Runs).Live and then Groups - Caps (Font_Runs).Base = Entry_Depth then
                Add (C.Text_Runs, Entered);
@@ -674,6 +677,8 @@ package body Lw.Heap is
          if Caps (Chosen).Live then
             return;
          end if;
+         pragma Assert (Owned (Font_Runs) and then Owned (Array_Index) and then Owned (Selector));
+         pragma Assert (Stack (Depth - 1)'Initialized and then Stack (Depth - 1).Base_Groups <= Groups - 1);
          Caps (Chosen) :=
            (Live      => True,
             In_Pool   => In_Pool,
