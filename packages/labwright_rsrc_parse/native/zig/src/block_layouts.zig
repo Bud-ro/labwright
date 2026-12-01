@@ -5,7 +5,13 @@ const t = @import("tables.zig");
 const Field = blocks.Field;
 const Tag = catalogue.BlockTag;
 
-pub const max_fields = 2;
+pub const max_fields = 24;
+
+pub const align_entry = [_]Field{
+    .{ .name = "unknown0", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+    .{ .name = "unknown4", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+    .{ .name = "unknown8", .kind = .{ .unknown = .{ .extent = .{ .fixed = 1 } } } },
+};
 
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
@@ -32,6 +38,124 @@ pub const dldr_record = [_]Field{
     .{ .name = "slots", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .{ .fixed = 7 } } } },
 };
 
+pub const link_entry_words = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "words", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .{ .counted = 0 } } } },
+};
+
+pub const string_block = [_]Field{
+    .{ .name = "length", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "text", .kind = .{ .bytes = .{ .counted = 0 } } },
+};
+
+pub const gcdi_record = [_]Field{
+    .{ .name = "record_count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "records", .kind = .{ .unknown = .{ .extent = .rest, .lead = 1 } } },
+};
+
+pub const cout_record = [_]Field{
+    .{ .name = "one", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "timestamp", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "unknown8", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+};
+
+pub const section_entry = [_]Field{
+    .{ .name = "value", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "extra", .kind = .{ .int = .{ .word = .u32 } }, .optional = true },
+};
+
+pub const picc_record = [_]Field{
+    .{ .name = "kind", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "flags", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "top", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "left", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "bottom", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "right", .kind = .{ .int = .{ .word = .i16 } } },
+};
+
+pub const history = [_]Field{
+    .{ .name = "format_version", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "flags", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "revision_number", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "reserved12", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "unknown16", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+    .{ .name = "top", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "left", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "bottom", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "right", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "reserved28", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .{ .fixed = 2 } } } },
+    .{ .name = "unknown36", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+};
+
+pub const id_table = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "ids", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .{ .counted = 0 } } } },
+};
+
+pub const uid_value_table = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "words", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .{ .counted = 0 }, .stride = 2 } } },
+};
+
+pub const align_table = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "entries", .kind = .{ .records = .{ .fields = &align_entry, .extent = .{ .counted = 0 } } } },
+};
+
+pub const print_record = [_]Field{
+    .{ .name = "zero0", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "one4", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "unknown8", .kind = .{ .unknown = .{ .extent = .{ .fixed = 8 } } } },
+    .{ .name = "zero16", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "printable_height_pixels", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "printable_width_pixels", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "zero24", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "printable_height_points", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "printable_width_points", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "pixels_per_point", .kind = .{ .float = .little } },
+    .{ .name = "unknown36", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+    .{ .name = "unknown40", .kind = .{ .unknown = .{ .extent = .{ .fixed = 8 } } } },
+    .{ .name = "zero48", .kind = .{ .unknown = .{ .extent = .{ .fixed = 28 } } } },
+    .{ .name = "unknown76", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } } },
+    .{ .name = "margin_top", .kind = .{ .float = .little } },
+    .{ .name = "margin_left", .kind = .{ .float = .little } },
+    .{ .name = "margin_bottom", .kind = .{ .float = .little } },
+    .{ .name = "margin_right", .kind = .{ .float = .little } },
+    .{ .name = "unknown108", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+    .{ .name = "printable_height_points_again", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "printable_width_points_again", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "half116", .kind = .{ .float = .little } },
+    .{ .name = "zero120", .kind = .{ .unknown = .{ .extent = .{ .fixed = 8 } } } },
+    .{ .name = "extra", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .rest } } },
+};
+
+pub const gcpr_record = [_]Field{
+    .{ .name = "gcpr_body", .kind = .{ .unknown = .{ .extent = .{ .fixed = 13 } } } },
+};
+
+pub const vpdp_record = [_]Field{
+    .{ .name = "vpdp_word", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+};
+
+pub const offset_table = [_]Field{
+    .{ .name = "offsets", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .rest, .rising = true } } },
+};
+
+pub const node_uid_set = [_]Field{
+    .{ .name = "ids", .kind = .{ .words = .{ .scalar = .{ .word = .u32 }, .extent = .rest, .rising = true } } },
+};
+
+pub const password_record = [_]Field{
+    .{ .name = "password_digest", .kind = .{ .bytes = .{ .fixed = 16 } } },
+    .{ .name = "digest2", .kind = .{ .bytes = .{ .fixed = 16 } } },
+    .{ .name = "digest3", .kind = .{ .bytes = .{ .fixed = 16 } }, .optional = true },
+};
+
+pub const connector_pane_map = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u16, .endian = .little } } },
+    .{ .name = "terminals", .kind = .{ .words = .{ .scalar = .{ .word = .u16, .endian = .little }, .extent = .{ .counted = 0 } } } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -41,6 +165,23 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .signature => &signature,
         .source_signature => &source_signature,
         .dldr_record => &dldr_record,
+        .link_entry_words => &link_entry_words,
+        .string_block => &string_block,
+        .gcdi_record => &gcdi_record,
+        .cout_record => &cout_record,
+        .section_entry => &section_entry,
+        .picc_record => &picc_record,
+        .history => &history,
+        .id_table => &id_table,
+        .uid_value_table => &uid_value_table,
+        .align_table => &align_table,
+        .print_record => &print_record,
+        .gcpr_record => &gcpr_record,
+        .vpdp_record => &vpdp_record,
+        .offset_table => &offset_table,
+        .node_uid_set => &node_uid_set,
+        .password_record => &password_record,
+        .connector_pane_map => &connector_pane_map,
     };
 }
 
@@ -52,6 +193,23 @@ pub fn layoutOf(tag: u32) t.BlockLayout {
         @backingInt(Tag.rtsg), @backingInt(Tag.obsg), @backingInt(Tag.ccsg) => .signature,
         @backingInt(Tag.scsr) => .source_signature,
         @backingInt(Tag.dldr) => .dldr_record,
+        @backingInt(Tag.fpex), @backingInt(Tag.bdex) => .link_entry_words,
+        @backingInt(Tag.strg), @backingInt(Tag.hlpt) => .string_block,
+        @backingInt(Tag.gcdi) => .gcdi_record,
+        @backingInt(Tag.cout) => .cout_record,
+        @backingInt(Tag.fpse), @backingInt(Tag.bdse) => .section_entry,
+        @backingInt(Tag.picc) => .picc_record,
+        @backingInt(Tag.hist) => .history,
+        @backingInt(Tag.nuid) => .id_table,
+        @backingInt(Tag.suid), @backingInt(Tag.bnid) => .uid_value_table,
+        @backingInt(Tag.bfal) => .align_table,
+        @backingInt(Tag.prt) => .print_record,
+        @backingInt(Tag.gcpr) => .gcpr_record,
+        @backingInt(Tag.vpdp) => .vpdp_record,
+        @backingInt(Tag.ipsr) => .offset_table,
+        @backingInt(Tag.cnst), @backingInt(Tag.lpin) => .node_uid_set,
+        @backingInt(Tag.bdpw) => .password_record,
+        @backingInt(Tag.cpmp) => .connector_pane_map,
         else => .none,
     };
 }

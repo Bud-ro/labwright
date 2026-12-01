@@ -92,6 +92,8 @@ Map<String, int> _violations(CorpusVi vi) {
       modeled = serializeBlockPayload(s.tag, s.bytes);
     } on AssertionError {
       modeled = null;
+    } on ViFormatException {
+      modeled = null;
     }
     if (modeled == null) bad('roundTrip');
   }

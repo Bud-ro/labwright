@@ -3,6 +3,7 @@ import 'blocks/FPTD_front_panel_datalog_type.dart';
 import 'blocks/VCTP_type_pool.dart';
 import 'front_panel/fp_object.dart';
 import 'front_panel/fp_panel.dart';
+import 'generated/block_views.dart';
 
 /// The panel control behind each connector-pane terminal, in pane order, null where the terminal
 /// is unwired or no control answers for it.

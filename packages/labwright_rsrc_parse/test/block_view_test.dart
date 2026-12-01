@@ -54,4 +54,38 @@ void main() {
       ('digest', 'u8[16]'),
     ]);
   });
+
+  test('the derived getters of the views read their fields', () {
+    expect(ViStringBlock(u8([0, 0, 0, 3, 0x61, 0xe9, 0x93])).text, 'a\u00e9\u0093');
+    expect(() => ViStringBlock(u8([0, 0, 0, 6, 0x41])), throwsA(isA<ViFormatException>()));
+    final cout = ViCoutRecord(u8([0, 0, 0, 1, 0xe2, 0x4d, 0x4e, 0x32, 0xb4, 0x55, 0xad, 0xf7]));
+    expect((cout.timestamp, cout.time), (0xe24d4e32, DateTime.utc(2024, 4, 23, 11, 38, 26)));
+    final digests = Uint8List.fromList([for (var i = 0; i < 48; i++) i]);
+    final password = ViPasswordRecord(digests);
+    expect((password.digest2[0], password.digest3![0], password.isUnprotected), (16, 32, false));
+    expect(ViPasswordRecord(Uint8List.sublistView(digests, 0, 32)).digest3, isNull);
+    expect(ViPasswordRecord(u8([...emptyPasswordDigest, ...emptyPasswordDigest])).isUnprotected, isTrue);
+    final ids = ViNodeUidSet(u8([0, 0, 3, 0xae, 0, 0, 3, 0xc4, 0, 0, 5, 9]));
+    expect((ids.length, ids[0], ids.contains(0x3c4), ids.contains(0x3c5)), (3, 0x3ae, true, false));
+    final pairs = ViUidValueTable(u8([0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 8]));
+    expect((pairs.pairCount, pairs[1].uid, pairs[1].value), (2, 7, 8));
+    final entry = ViAlignTable(u8([0, 0, 0, 1, 0, 0, 0, 0x41, 0, 0, 0, 9, 1]))[0];
+    expect((entry.unknown0.last, entry.unknown4.last, entry.unknown8.single), (0x41, 9, 1));
+    final page = ByteData(132)
+      ..setUint16(28, 767, Endian.little)
+      ..setUint16(30, 587, Endian.little)
+      ..setFloat32(92, 0.25, Endian.little)
+      ..setFloat32(96, 0.25, Endian.little)
+      ..setFloat32(100, 0.25, Endian.little)
+      ..setFloat32(104, 0.25, Endian.little)
+      ..setUint32(128, 7, Endian.little);
+    final print = ViPrintRecord(page.buffer.asUint8List());
+    expect(
+      (print.length, print[32], print.printablePoints, print.margins),
+      (33, 7, (767, 587), (0.25, 0.25, 0.25, 0.25)),
+    );
+    expect(print.paperInches, (587 / 72 + 0.5, 767 / 72 + 0.5));
+    final entries = ViSectionEntry(u8([0, 0, 0, 5]));
+    expect((entries.value, entries.extra, ViSectionEntry(u8([0, 0, 0, 5, 0, 0, 0, 7])).extra), (5, null, 7));
+  });
 }

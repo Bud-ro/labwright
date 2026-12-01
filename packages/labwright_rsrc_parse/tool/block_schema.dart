@@ -181,4 +181,381 @@ const blocks = [
       ),
     ],
   ),
+  Block(
+    'ViLinkEntryWords',
+    ['FPEx', 'BDEx'],
+    'Front-Panel and Block-Diagram Link Extras',
+    "One u32 per entry of the section's link info, `LIfp` for `FPEx` and `LIbd` for `BDEx`: the count"
+        " repeats the link info's entry count in every one of the 4783 corpus files that carry the pair, "
+        'and every word is zero. Every file saved by LabVIEW 2019 or later carries both blocks; earlier '
+        'files rarely do.',
+    [
+      Int('count', Word.u32, "The link info's entry count."),
+      Words('words', Word.u32, "The entry's word, zero in every corpus file.", Extent.count('count'), indexed: true),
+    ],
+  ),
+  Block(
+    'ViStringBlock',
+    ['STRG', 'HLPT'],
+    'VI Description and Help Tag',
+    'The two text fields of VI Properties » Documentation: `STRG` is the VI description, `HLPT` the '
+        "help tag that names the VI's topic in the help file `HLPP` points at. The text is 8-bit in the "
+        "saving platform's code page, Windows-1252 in the corpus, never UTF-8; line breaks are CR LF, CR "
+        'or LF.',
+    [
+      Int('length', Word.u32, 'Bytes of text.', access: Access.none),
+      Bytes('text', 'The text bytes.', Extent.count('length'), as: 'body'),
+    ],
+  ),
+  Block(
+    'ViGcdiRecord',
+    ['GCDI'],
+    'Generated-Code Debug Info',
+    'A record count and a run of records, always in the zlib envelope that `ViSection.bytes` opens; '
+        'the layout is the inflated body. Each record starts with a kind byte, and the first is kind 1 in'
+        ' every file. Reading kinds 1 and 2 as a u32 and kind 3 as a byte then a u32 tiles the 422 '
+        'single-record bodies with the count; the other 570 bodies hold further kinds, 0 and 0xaf among '
+        'them, of sizes not decoded. Present in 992 files from LabVIEW 8 to 25.',
+    [
+      Int('recordCount', Word.u32, 'Number of records; 1 in 422 files, up to 263.'),
+      Unknown(
+        'records',
+        'Records led by a kind byte: 1 and 2 take a u32, 3 a byte and a u32, others TODO.',
+        Extent.rest(),
+        lead: 1,
+        access: Access.read,
+      ),
+    ],
+  ),
+  Block(
+    'ViCoutRecord',
+    ['COUT'],
+    'COUT Record',
+    'Three u32 words carried by seven LabVIEW 2020 files of one project, none of which has an '
+        'embedded VI or an owning library: a constant 1, a timestamp, and a third word that is the same '
+        'for the five dialog VIs of one directory across a 2020 batch save and a 2021 re-save, and '
+        'another for the two error VIs of a second directory saved in 2024. The third word occurs in no '
+        'other block of any corpus file, and neither the name of the tag nor its expansion is attested '
+        'anywhere public.',
+    [
+      Int('one', Word.u32, 'Always 1.', access: Access.none),
+      Int(
+        'timestamp',
+        Word.u32,
+        'Seconds since 1904-01-01 UTC, the Mac epoch; 2020 to 2024 in the corpus, five files stamped within 44 '
+            'seconds of one another.',
+      ),
+      Unknown(
+        'unknown8',
+        'One value per directory, kept across re-saves, found nowhere else; role TODO.',
+        Extent.length(4),
+      ),
+    ],
+  ),
+  Block(
+    'ViSectionEntry',
+    ['FPSE', 'BDSE'],
+    'Front-Panel and Block-Diagram Section Entries',
+    'One u32 per heap section, present in every corpus file. It is never zero and matches no size or '
+        'count of any block; `FPSE` never exceeds `MUID` but `BDSE` does in 133 files. It names an object'
+        ' id of its own heap in a fifth of the files, and the values cluster on a few numbers that many '
+        'unrelated files share. Files saved by LabVIEW 8.0 to 8.5 add a second word. Role TODO.',
+    [
+      Int(
+        'value',
+        Word.u32,
+        "Never zero; an object id of this section's heap in a fifth of the corpus; role TODO.",
+      ),
+      Int(
+        'extra',
+        Word.u32,
+        'The LabVIEW 8.0 to 8.5 word: zero in 31 of the 49 files that carry it; null otherwise.',
+        optional: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViPiccRecord',
+    ['PICC'],
+    'Kind and Rectangle Records',
+    'One section per record, up to 28 in a VI: a kind word, a flag word and four i16 coordinates. '
+        'Kind 3 comes with horizontal spans two or four pixels wide, kind 12 with vertical ones, and '
+        'kinds 146 and 2 with free rectangles, not always normalised. The coordinates fall inside a label'
+        " or chrome object of the front panel or block diagram in half the records and match no object's "
+        'bounds. What the records place is TODO.',
+    [
+      Int('kind', Word.u16, '146, 3, 12, 2, 1 or 0 in the corpus.'),
+      Int('flags', Word.u16, '2306 with kind 146, 1 with kinds 3 and 12, 257 with kind 2; role TODO.'),
+      Int('top', Word.i16, ''),
+      Int('left', Word.i16, ''),
+      Int('bottom', Word.i16, 'Below [top] in most records, above it in some.'),
+      Int('right', Word.i16, 'Right of [left] in most records, left of it in some.'),
+    ],
+  ),
+  Block(
+    'ViHistory',
+    ['HIST'],
+    'Revision History',
+    "The VI's revision number and history settings in a fixed 40-byte record; every corpus file has "
+        'one. Words 4 to 6 and 9 are zero except in 175 files, where they hold a rectangle about 390 by '
+        "280 pixels and two small counts, the natural reading being the History window's bounds.",
+    [
+      Int('formatVersion', Word.u32, 'Always 2.'),
+      Int(
+        'flags',
+        Word.u32,
+        'History settings: bit 10 is set in all but 5 files, bit 8 in 34, bits 2 and 5 once each; roles TODO.',
+      ),
+      Int('revisionNumber', Word.u32, 'The revision number the History window shows, 1 to 2597 in the corpus.'),
+      Int('reserved12', Word.u32, 'Zero.'),
+      Unknown('unknown16', 'Zero, or 3, 4 or 5 when the rectangle is set; role TODO.', Extent.length(4)),
+      Int('top', Word.i16, _historyBounds),
+      Int('left', Word.i16, _historyBounds),
+      Int('bottom', Word.i16, _historyBounds),
+      Int('right', Word.i16, _historyBounds),
+      Words('reserved28', Word.u32, 'Zero.', Extent.length(2)),
+      Unknown('unknown36', 'Zero, or 2 to 14 when the rectangle is set; role TODO.', Extent.length(4)),
+    ],
+  ),
+  Block(
+    'ViIdTable',
+    ['NUID'],
+    'New UID Table',
+    'A counted u32 run about block-diagram objects: a list of object ids led by a zero. The first id '
+        'is a wire and the rest are diagram objects of many classes, unsorted, about 6% of the diagram.',
+    [
+      Int('count', Word.u32, 'Number of ids.'),
+      Words(
+        'ids',
+        Word.u32,
+        'Object ids; the first is always zero and the second a wire.',
+        Extent.count('count'),
+        indexed: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViUidValueTable',
+    ['SUID', 'BNID'],
+    'Saved and Block-Name UID Tables',
+    "Counted u32 runs about block-diagram objects: lists of (uid, value) pairs led by (0, 0). `SUID`'s "
+        'uids are terminal objects (kinds 0x15 and 0x16) and every terminal of one wire or node carries '
+        "the same value; `BNID`'s uids are wires sitting directly in a frame and its values are distinct "
+        'within a table. The values are small integers whose role is TODO. `SUID` and `BNID` always '
+        'travel together.',
+    [
+      Int('count', Word.u32, 'Number of words, twice the number of pairs.'),
+      Words(
+        'words',
+        Word.u32,
+        '(uid, value) pairs; the first pair is (0, 0).',
+        Extent.count('count'),
+        stride: 2,
+        access: Access.read,
+      ),
+    ],
+  ),
+  Block(
+    'ViAlignTable',
+    ['BFAL'],
+    'Align Table',
+    'A counted run of 9-byte entries pairing a rising heap offset with a value and a kind byte. The '
+        "name reads the tag letters as \"BF align\"; nothing external attests it, and the entries' roles "
+        'are not decoded.',
+    [
+      Int('count', Word.u32, 'Number of entries.'),
+      Records(
+        'entries',
+        Rec('ViAlignEntry', 'One entry of a [ViAlignTable]; the names are working guesses.', [
+          Unknown(
+            'unknown0',
+            "offset? Always rises and always <= BD's inflated heap size.",
+            Extent.length(4),
+            access: Access.read,
+          ),
+          Unknown('unknown4', 'value? A u32, never zero.', Extent.length(4), access: Access.read),
+          Unknown(
+            'unknown8',
+            'kind? Odd in 96% of entries, so possibly a bitmap.',
+            Extent.length(1),
+            access: Access.read,
+          ),
+        ]),
+        'Entries of 9 bytes.',
+        Extent.count('count'),
+        indexed: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViPrintRecord',
+    ['PRT '],
+    'Print Settings',
+    'The page setup the VI was last printed or saved with, a little-endian record of 128 bytes (one '
+        'or two more words in 103 LabVIEW 2012 files): the printable area in printer pixels and in '
+        "points, the printer's pixels per point, and the four margins in inches, which with the printable"
+        ' area add up to Letter in 2074 files and A4 in about 1100. The remaining words are mostly zero; '
+        'roles TODO.',
+    [
+      Int('zero0', Word.u32, 'Zero.', little: true, access: Access.none),
+      Int('one4', Word.u32, 'Always 1.', little: true, access: Access.none),
+      Unknown('unknown8', 'Two words, zero in all but 37 files; roles TODO.', Extent.length(8)),
+      Int('zero16', Word.u32, 'Zero.', little: true, access: Access.none),
+      Int('printableHeightPixels', Word.u16, _printablePixels, little: true),
+      Int('printableWidthPixels', Word.u16, _printablePixels, little: true),
+      Int('zero24', Word.u32, 'Zero.', little: true, access: Access.none),
+      Int('printableHeightPoints', Word.u16, _printablePoints, little: true),
+      Int('printableWidthPoints', Word.u16, _printablePoints, little: true),
+      Float(
+        'pixelsPerPoint',
+        'Printer pixels per point: 8.333 for 600 dpi, 4.167 for 300, 1.0 for 72.',
+        little: true,
+      ),
+      Unknown('unknown36', '00 4e 00 08 in 2111 files, 00 4e 00 09 in 667; role TODO.', Extent.length(4)),
+      Unknown('unknown40', 'A big-endian 2, 8 or 16, then 0 or 1; roles TODO.', Extent.length(8)),
+      Unknown('zero48', 'Zero.', Extent.length(28)),
+      Unknown('unknown76', 'Zero, or the f32s 2.0, 1.0, 1.0, 1.0 in 11 files; roles TODO.', Extent.length(16)),
+      Float('marginTop', _margins, little: true),
+      Float('marginLeft', _margins, little: true),
+      Float('marginBottom', _margins, little: true),
+      Float('marginRight', _margins, little: true),
+      Unknown('unknown108', 'Zero in all but one file.', Extent.length(4)),
+      Int(
+        'printableHeightPointsAgain',
+        Word.u16,
+        'Repeats the height at 28 in all but one file.',
+        little: true,
+        access: Access.none,
+      ),
+      Int(
+        'printableWidthPointsAgain',
+        Word.u16,
+        'Repeats the width at 30 in all but one file.',
+        little: true,
+        access: Access.none,
+      ),
+      Float('half116', '0.5 in every file.', little: true, access: Access.none),
+      Unknown('zero120', 'Zero.', Extent.length(8)),
+      Words(
+        'extra',
+        Word.u32,
+        'One or two words in 103 LabVIEW 2012 files; roles TODO.',
+        Extent.rest(),
+        optional: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViGcprRecord',
+    ['GCPR'],
+    'Generated-Code Properties',
+    'A fixed record that carries almost nothing: 13 zero bytes in all 3835 files that have it '
+        '(LabVIEW 11 and later).',
+    [Unknown('gcprBody', 'Zero in every file; roles TODO.', Extent.length(13), as: 'body', access: Access.read)],
+  ),
+  Block(
+    'ViVpdpRecord',
+    ['VPDP'],
+    'VI Property Data',
+    'A 4-byte word, present in every file from LabVIEW 14 on, zero in all but 15 web-snippet PNGs '
+        'where it is 1.',
+    [
+      Unknown(
+        'vpdpWord',
+        'Zero, or 1 in 15 snippet PNGs; role TODO.',
+        Extent.length(4),
+        as: 'word',
+        access: Access.read,
+      ),
+    ],
+  ),
+  Block(
+    'ViOffsetTable',
+    ['IPSR'],
+    'Code Offset Table',
+    "A strictly rising run of byte offsets into the VI's compiled code: every one of 12875 offsets in"
+        ' 686 files lies below the `VICD` code size but one, and every file that has the table has '
+        '`VICD`. Saved by LabVIEW 9 to 13 only. The tag letters suggest an instruction-pointer source '
+        'record; what each offset marks is not decoded.',
+    [
+      Words(
+        'offsets',
+        Word.u32,
+        'Rising byte offsets below the VICD code size; targets TODO.',
+        Extent.rest(),
+        rising: true,
+        indexed: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViNodeUidSet',
+    ['CNST', 'LPIN'],
+    'Constant-Node and Loop-Invariant-Node UID Sets',
+    'These are both lists of object IDs. They are likely used to perform constant folding, or '
+        'optimize loop runs.\n'
+        '  - `CNST` contains the list of constant nodes, wires, or nodes only fed by constant nodes.\n'
+        '  - `LPIN` contains the list of nodes/wires inside loops that never change value between iterations.\n\n'
+        'The exception to both of these are cases and sequences. Objects in those structures are exempted'
+        ' from `CNST` and `LPIN` presumably because a frame/case may never run.',
+    [
+      Words('ids', Word.u32, 'Block-diagram object ids, rising.', Extent.rest(), rising: true, indexed: true),
+    ],
+  ),
+  Block(
+    'ViPasswordRecord',
+    ['BDPW'],
+    'Block-Diagram Password',
+    'The MD5 digest of the block-diagram password and two additional unknown digests. Can be 2 or 3 '
+        'digests (32/48) bytes.',
+    [
+      Bytes('passwordDigest', 'MD5 of the password, MD5("") when unprotected.', Extent.length(16)),
+      Bytes('digest2', 'Derived digest; derivation TODO.', Extent.length(16)),
+      Bytes(
+        'digest3',
+        'Derived digest; derivation TODO; null in the 32-byte form.',
+        Extent.length(16),
+        optional: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViConnectorPaneMap',
+    ['CPMp'],
+    'Connector Pane Map',
+    'Which front-panel data item each connector-pane terminal is wired to.\n\n'
+        "TODO: It's worth pointing this to our code that does pane terminal ordering once we have it. "
+        '`terminals` follows pane order (see: https://labviewwiki.org/wiki/Connector_pane). `0xFFFF` '
+        'means that terminal is unwired. Files saved without this block (4,244 of 7,470) bind each '
+        "terminal through the control's own `conNum` attribute instead; `connectorPaneTerminals` reads "
+        'both.\n\n'
+        "`count` equals `ViFunctionType.parameterCount` of the pane's type (`CONP`) in every one of the "
+        "4127 files that have both, so terminal `i` pairs with parameter `i`. A wired terminal's word is "
+        "a 0-based index into the panel's data-item cluster, `ViFrontPanelType.panelItemsIn` from `FPTD`:"
+        ' `items.memberIndexAt(word)` is the descriptor of the control or indicator the terminal is wired'
+        ' to, the same descriptor as the parameter in 17954 of 18076 wired terminals and one sharing its '
+        "label in the other 6. The 116 remaining words, always the first terminal's, are stored "
+        'big-endian (`00 01` where every other word is `01 00`); read as written they index nothing, read'
+        ' swapped they obey the law. Which saves do that is TODO. The cluster lists every data item, '
+        'wired or not, in tabbing order; the panel heap stores the same top-level controls last-first, '
+        'which is why their reversed heap order agrees with the cluster in 4086 of 4106 panels and '
+        'differs in dialogs with tab controls or several panes.',
+    [
+      Int('count', Word.u16, 'Number of pane terminals.', little: true, as: 'length'),
+      Words(
+        'terminals',
+        Word.u16,
+        '0-based member of the FPTD data-item cluster, 0xFFFF when unwired.',
+        Extent.count('count'),
+        little: true,
+        access: Access.read,
+      ),
+    ],
+  ),
 ];
+
+const _historyBounds =
+    'The rectangle words 5 and 6 hold, as top, left, bottom and right; all zero in all but 175 files.';
+const _printablePixels = 'Printable height and width in printer pixels, 6392 by 4892 for Letter at 600 dpi.';
+const _printablePoints = 'Printable height and width in points, 767 by 587 for Letter with 0.18-inch margins.';
+const _margins = 'Margins in inches: top, left, bottom, right.';

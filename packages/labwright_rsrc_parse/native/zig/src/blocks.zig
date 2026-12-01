@@ -435,7 +435,10 @@ fn Value(comptime field: Field) type {
     return if (field.optional) ?T else T;
 }
 
+const name_lookup_branches = 1 << 16;
+
 fn indexOf(comptime list: []const Field, comptime name: []const u8) usize {
+    @setEvalBranchQuota(name_lookup_branches);
     for (list, 0..) |field, index| {
         if (std.mem.eql(u8, field.name, name)) return index;
     }

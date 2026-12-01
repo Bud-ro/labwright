@@ -393,7 +393,7 @@ const _viSourceSignature = <FieldDoc>[
   FieldDoc('digest', 'u8[16]', 'The digest; what it signs is not decoded.'),
 ];
 
-const _viConstantRecordGcprLayout = <FieldDoc>[
+const _viGcprRecord = <FieldDoc>[
   FieldDoc('gcprBody', '', 'Zero in every file; roles TODO.'),
 ];
 
@@ -430,7 +430,7 @@ const _viDiagramTagStore = <FieldDoc>[
   ]),
 ];
 
-const _viConstantRecordVpdpLayout = <FieldDoc>[
+const _viVpdpRecord = <FieldDoc>[
   FieldDoc('vpdpWord', '', 'Zero, or 1 in 15 snippet PNGs; role TODO.'),
 ];
 
@@ -608,14 +608,14 @@ const Map<BlockTag, List<FieldDoc>> blockFieldDocs = {
   BlockTag.obsg: _viSignature,
   BlockTag.ccsg: _viSignature,
   BlockTag.scsr: _viSourceSignature,
-  BlockTag.gcpr: _viConstantRecordGcprLayout,
+  BlockTag.gcpr: _viGcprRecord,
   BlockTag.gcdi: _viGcdiRecord,
   BlockTag.fpse: _viSectionEntry,
   BlockTag.bdse: _viSectionEntry,
   BlockTag.fpex: _viLinkEntryWords,
   BlockTag.bdex: _viLinkEntryWords,
   BlockTag.bdts: _viDiagramTagStore,
-  BlockTag.vpdp: _viConstantRecordVpdpLayout,
+  BlockTag.vpdp: _viVpdpRecord,
   BlockTag.prt: _viPrintRecord,
   BlockTag.dldr: _viDldrRecord,
   BlockTag.trec: _viTextRecord,

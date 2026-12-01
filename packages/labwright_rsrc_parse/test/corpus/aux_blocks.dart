@@ -6,39 +6,19 @@ import 'package:test/test.dart';
 import '../corpus_dirs.dart';
 
 const _probes = <String, List<(String, bool Function(Uint8List))>>{
-  'CPMp': [('CPMp', _cpmp)],
-  'IPSR': [('IPSR', _ipsr)],
-  'GCDI': [('GCDI', _gcdi)],
   'BKMK': [('BKMK', _bkmk)],
   'VITS': [('VITS', _vits)],
   'VICD': [('VICD', _vicd)],
   'DSIM': [('DSIM', _dsim)],
   'MNGI': [('MNGI', _mngi)],
-  'BDPW': [('BDPW', _bdpw)],
-  'PICC': [('PICC', _picc)],
-  'PRT ': [('PRT ', _prt)],
-  'BDSE': [('xxSE', _sectionMarker)],
-  'FPSE': [('xxSE', _sectionMarker)],
-  'BDEx': [('xxEx', _extendedState)],
-  'FPEx': [('xxEx', _extendedState)],
-  'GCPR': [('GCPR', _gcpr)],
   'TRec': [('TRec', _trec)],
 };
 
-bool _cpmp(Uint8List b) => ViConnectorPaneMap(b).length >= 0;
-bool _ipsr(Uint8List b) => ViOffsetTable(b).serialize().length == b.length;
-bool _gcdi(Uint8List b) => ViGcdiRecord(b).recordCount >= 0;
 bool _bkmk(Uint8List b) => ViBookmarkList(b).serialize().length == b.length;
 bool _vits(Uint8List b) => ViTagStore(b).entries.length == ViTagStore(b).declaredCount;
 bool _vicd(Uint8List b) => ViCompiledCode(b).codeSize >= 0;
 bool _dsim(Uint8List b) => ViDataSpaceImage(b).width >= 0;
 bool _mngi(Uint8List b) => ViPngStream(b).chunkCount > 0;
-bool _bdpw(Uint8List b) => ViPasswordRecord(b).passwordDigest.length == 16;
-bool _picc(Uint8List b) => ViPiccRecord(b).serialize().length == 12;
-bool _prt(Uint8List b) => ViPrintRecord(b).length >= 32;
-bool _sectionMarker(Uint8List b) => ViSectionEntry(b).value >= 0;
-bool _extendedState(Uint8List b) => ViLinkEntryWords(b).count >= 0;
-bool _gcpr(Uint8List b) => ViConstantRecord.gcpr(b).isZero;
 bool _trec(Uint8List b) => ViTextRecord(b).runCount >= 0;
 
 const _linkInfoTags = {'LIvi', 'LIbd', 'LIfp', 'LIds'};

@@ -2113,3 +2113,151 @@ test "block sections that share one body are read no further than the file holds
     try testing.expectEqual(read, std.mem.count(t.BlockFault, rows.items(.fault), &.{.tail}));
     try testing.expectEqual(copies - read, std.mem.count(t.BlockFault, rows.items(.fault), &.{.unread}));
 }
+
+fn idWords(comptime ids: []const u32) [4 * ids.len]u8 {
+    return if (ids.len == 0) .{} else word32(ids[0]) ++ idWords(ids[1..]);
+}
+
+fn idTable(comptime ids: []const u32) [4 * (ids.len + 1)]u8 {
+    return word32(ids.len) ++ idWords(ids);
+}
+
+fn expectUndecoded(expected: u32, comptime tag: *const [4]u8, body: []const u8) !void {
+    try expectBlock(.none, 0, tag, body);
+    try testing.expectEqual(expected, lw.blocks.decode(lw.block_layouts.layoutOf(tagWord(tag)), body).undecoded);
+}
+
+test "a counted run holds as many elements as its count says, and the count fits the body" {
+    inline for (.{ "STRG", "HLPT" }) |tag| {
+        try expectBlock(.none, 0, tag, &countedText("This VI does X"));
+        try expectBlock(.none, 0, tag, &countedText(""));
+        try expectBlock(.none, 0, tag, &.{ 0, 0, 0, 1, 0xff });
+        try expectBlock(.extent, 0, tag, &.{ 0, 0, 0, 6, 0x41, 0x42, 0x43 });
+        try expectBlock(.truncated, 0, tag, &.{ 0, 0, 0 });
+        try expectBlock(.tail, 4, tag, &.{ 0, 0, 0, 0, 1 });
+    }
+    try testing.expectEqualStrings("x", lw.blocks.View(.string_block).init(&countedText("x")).?.get("text"));
+    const ids = comptime idTable(&.{ 0x1234, 0, 7 });
+    try expectBlock(.none, 0, "NUID", &ids);
+    const table = lw.blocks.View(.id_table).init(&ids).?;
+    try testing.expectEqual(3, table.get("count"));
+    try testing.expectEqual(0x1234, table.get("ids").at(0));
+    try testing.expectEqual(7, table.get("ids").at(2));
+    try expectBlock(.none, 0, "NUID", &idTable(&.{}));
+    try expectBlock(.extent, 0, "NUID", &(word32(9999) ++ @as([8]u8, @splat(0))));
+    try expectBlock(.truncated, 0, "NUID", &.{ 0, 1 });
+    try expectBlock(.tail, 8, "NUID", &(idTable(&.{5}) ++ [_]u8{ 0xff, 0xff }));
+    inline for (.{ "FPEx", "BDEx" }) |tag| {
+        try expectBlock(.none, 0, tag, &idTable(&.{ 0, 0 }));
+        try expectBlock(.extent, 0, tag, &idTable(&.{ 0, 0 })[0..11].*);
+    }
+    inline for (.{ "SUID", "BNID" }) |tag| {
+        try expectBlock(.none, 0, tag, &idTable(&.{ 0, 0, 7, 8 }));
+        try expectBlock(.value, 4, tag, &idTable(&.{ 1, 2, 3 }));
+    }
+    const pane = [_]u8{ 3, 0, 2, 0, 0xff, 0xff, 0, 0 };
+    try expectBlock(.none, 0, "CPMp", &pane);
+    const terminals = lw.blocks.View(.connector_pane_map).init(&pane).?.get("terminals");
+    try testing.expectEqual(3, terminals.len());
+    try testing.expectEqual(2, terminals.at(0));
+    try testing.expectEqual(0xffff, terminals.at(1));
+    try expectBlock(.extent, 0, "CPMp", &.{ 2, 0, 0, 0 });
+}
+
+test "a counted run of records gives each record its fields" {
+    const body = word32(2) ++ [_]u8{ 0, 0, 0, 0x41, 0, 0, 0, 9, 1 } ++ [_]u8{ 0, 0, 1, 0x18, 0, 0, 0, 0x10, 3 };
+    try expectUndecoded(18, "BFAL", &body);
+    var entries = lw.blocks.View(.align_table).init(&body).?.get("entries");
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0x41 }, entries.next().?.get("unknown0"));
+    const second = entries.next().?;
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0x10 }, second.get("unknown4"));
+    try testing.expectEqualSlices(u8, &.{3}, second.get("unknown8"));
+    try testing.expectEqual(null, entries.next());
+    var lying: [13]u8 = @splat(0);
+    lying[3] = 99;
+    try expectBlock(.extent, 0, "BFAL", &lying);
+    try expectBlock(.truncated, 0, "BFAL", &.{ 0, 1 });
+    try expectBlock(.tail, 13, "BFAL", &(word32(1) ++ @as([10]u8, @splat(0))));
+}
+
+test "a run to the end of the body is whole words, and a rising run rises" {
+    const offsets = word32(1) ++ word32(2) ++ word32(9);
+    try expectBlock(.none, 0, "IPSR", &offsets);
+    try testing.expectEqual(9, lw.blocks.View(.offset_table).init(&offsets).?.get("offsets").at(2));
+    try expectBlock(.order, 4, "IPSR", &(word32(2) ++ word32(2)));
+    try expectBlock(.order, 8, "IPSR", &(word32(2) ++ word32(3) ++ word32(1)));
+    inline for (.{ "CNST", "LPIN" }) |tag| {
+        try expectBlock(.none, 0, tag, &(word32(0x3ae) ++ word32(0x3c4) ++ word32(0x509)));
+        try expectBlock(.none, 0, tag, &.{});
+        try expectBlock(.tail, 0, tag, &.{ 1, 2, 3 });
+        try expectBlock(.tail, 4, tag, &.{ 0, 0, 0, 1, 2 });
+        try expectBlock(.order, 4, tag, &(word32(7) ++ word32(6)));
+    }
+    const page: [136]u8 = @splat(0);
+    try expectUndecoded(76, "PRT ", page[0..128]);
+    try expectUndecoded(76, "PRT ", &page);
+    try expectBlock(.tail, 128, "PRT ", page[0..130]);
+    try expectBlock(.truncated, 120, "PRT ", page[0..124]);
+}
+
+test "an optional field ends the body or is whole" {
+    inline for (.{ "FPSE", "BDSE" }) |tag| {
+        try expectBlock(.none, 0, tag, &word32(5));
+        try expectBlock(.none, 0, tag, &(word32(5) ++ word32(7)));
+        try expectBlock(.truncated, 4, tag, &(word32(5) ++ [_]u8{ 0, 0 }));
+        try expectBlock(.tail, 8, tag, &(word32(5) ++ word32(7) ++ [_]u8{0}));
+    }
+    try testing.expectEqual(null, lw.blocks.View(.section_entry).init(&word32(5)).?.get("extra"));
+    try testing.expectEqual(7, lw.blocks.View(.section_entry).init(&(word32(5) ++ word32(7))).?.get("extra"));
+    var digests: [48]u8 = undefined;
+    for (&digests, 0..) |*byte, index| byte.* = @intCast(index);
+    try expectBlock(.none, 0, "BDPW", &digests);
+    try expectBlock(.none, 0, "BDPW", digests[0..32]);
+    try expectBlock(.truncated, 0, "BDPW", digests[0..4]);
+    try expectBlock(.truncated, 32, "BDPW", digests[0..40]);
+    const three = lw.blocks.View(.password_record).init(&digests).?;
+    try testing.expectEqual(16, three.get("digest2")[0]);
+    try testing.expectEqual(32, three.get("digest3").?[0]);
+    try testing.expectEqual(null, lw.blocks.View(.password_record).init(digests[0..32]).?.get("digest3"));
+}
+
+test "the bytes of an undecoded range are counted, and one that names its lead byte holds it" {
+    const debug = [_]u8{ 0, 0, 0, 3, 1, 0xaa, 0xbb };
+    try expectUndecoded(3, "GCDI", &debug);
+    const record = lw.blocks.View(.gcdi_record).init(&debug).?;
+    try testing.expectEqual(3, record.get("record_count"));
+    try testing.expectEqualSlices(u8, &.{ 1, 0xaa, 0xbb }, record.get("records"));
+    try expectBlock(.value, 4, "GCDI", &.{ 0, 0, 0, 3, 2 });
+    try expectBlock(.value, 4, "GCDI", &.{ 0, 0, 0, 3 });
+    try expectUndecoded(4, "COUT", &.{ 0, 0, 0, 1, 0xe2, 0x4d, 0x4e, 0x32, 0xb4, 0x55, 0xad, 0xf7 });
+    try expectBlock(.truncated, 4, "COUT", &word32(1));
+    try expectUndecoded(13, "GCPR", &@as([13]u8, @splat(0)));
+    try expectUndecoded(4, "VPDP", &word32(1));
+    try expectBlock(.tail, 4, "VPDP", &(word32(1) ++ [_]u8{0}));
+    const history = word32(2) ++ word32(0x400) ++ word32(11) ++ @as([28]u8, @splat(0));
+    try expectUndecoded(8, "HIST", &history);
+    const revisions = lw.blocks.View(.history).init(&history).?;
+    try testing.expectEqual(2, revisions.get("format_version"));
+    try testing.expectEqual(0x400, revisions.get("flags"));
+    try testing.expectEqual(11, revisions.get("revision_number"));
+    try testing.expectEqual(0, revisions.get("reserved12"));
+    try expectBlock(.truncated, 20, "HIST", history[0..20]);
+    const placed = [_]u8{ 0, 0x92, 0x09, 0x02, 0, 0x2a, 0, 0x47, 0, 0xaa, 0xff, 0xa6 };
+    try expectBlock(.none, 0, "PICC", &placed);
+    const placement = lw.blocks.View(.picc_record).init(&placed).?;
+    try testing.expectEqual(0x92, placement.get("kind"));
+    try testing.expectEqual(0x2a, placement.get("top"));
+    try testing.expectEqual(0x47, placement.get("left"));
+    try testing.expectEqual(0xaa, placement.get("bottom"));
+    try testing.expectEqual(-90, placement.get("right"));
+}
+
+test "a float field is read in its byte order" {
+    var page: [128]u8 = @splat(0);
+    page[32..36].* = .{ 0x55, 0x55, 0x05, 0x41 };
+    page[92..96].* = .{ 0, 0, 0x80, 0x3e };
+    const settings = lw.blocks.View(.print_record).init(&page).?;
+    try testing.expectApproxEqAbs(8.3333, settings.get("pixels_per_point"), 0.0001);
+    try testing.expectEqual(0.25, settings.get("margin_top"));
+    try testing.expectEqual(0, settings.get("extra").len());
+}

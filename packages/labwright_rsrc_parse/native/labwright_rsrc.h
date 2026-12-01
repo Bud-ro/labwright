@@ -237,6 +237,23 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_SIGNATURE = 4, /* `ViSignature`, the body of `RTSG`, `OBSG`, `CCSG`. */
   LW_BLOCK_LAYOUT_SOURCE_SIGNATURE = 5, /* `ViSourceSignature`, the body of `SCSR`. */
   LW_BLOCK_LAYOUT_DLDR_RECORD = 6, /* `ViDldrRecord`, the body of `DLDR`. */
+  LW_BLOCK_LAYOUT_LINK_ENTRY_WORDS = 7, /* `ViLinkEntryWords`, the body of `FPEx`, `BDEx`. */
+  LW_BLOCK_LAYOUT_STRING_BLOCK = 8, /* `ViStringBlock`, the body of `STRG`, `HLPT`. */
+  LW_BLOCK_LAYOUT_GCDI_RECORD = 9, /* `ViGcdiRecord`, the body of `GCDI`. */
+  LW_BLOCK_LAYOUT_COUT_RECORD = 10, /* `ViCoutRecord`, the body of `COUT`. */
+  LW_BLOCK_LAYOUT_SECTION_ENTRY = 11, /* `ViSectionEntry`, the body of `FPSE`, `BDSE`. */
+  LW_BLOCK_LAYOUT_PICC_RECORD = 12, /* `ViPiccRecord`, the body of `PICC`. */
+  LW_BLOCK_LAYOUT_HISTORY = 13, /* `ViHistory`, the body of `HIST`. */
+  LW_BLOCK_LAYOUT_ID_TABLE = 14, /* `ViIdTable`, the body of `NUID`. */
+  LW_BLOCK_LAYOUT_UID_VALUE_TABLE = 15, /* `ViUidValueTable`, the body of `SUID`, `BNID`. */
+  LW_BLOCK_LAYOUT_ALIGN_TABLE = 16, /* `ViAlignTable`, the body of `BFAL`. */
+  LW_BLOCK_LAYOUT_PRINT_RECORD = 17, /* `ViPrintRecord`, the body of `PRT `. */
+  LW_BLOCK_LAYOUT_GCPR_RECORD = 18, /* `ViGcprRecord`, the body of `GCPR`. */
+  LW_BLOCK_LAYOUT_VPDP_RECORD = 19, /* `ViVpdpRecord`, the body of `VPDP`. */
+  LW_BLOCK_LAYOUT_OFFSET_TABLE = 20, /* `ViOffsetTable`, the body of `IPSR`. */
+  LW_BLOCK_LAYOUT_NODE_UID_SET = 21, /* `ViNodeUidSet`, the body of `CNST`, `LPIN`. */
+  LW_BLOCK_LAYOUT_PASSWORD_RECORD = 22, /* `ViPasswordRecord`, the body of `BDPW`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_MAP = 23, /* `ViConnectorPaneMap`, the body of `CPMp`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */

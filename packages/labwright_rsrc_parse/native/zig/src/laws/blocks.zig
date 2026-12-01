@@ -51,8 +51,10 @@ fn viewTiles(layout: Layout, body: []const u8) bool {
                 const value = view.get(field.name);
                 switch (field.kind) {
                     .bytes, .unknown => {
-                        const held: []const u8 = if (field.optional) value orelse &.{} else value;
-                        if (held.ptr != body.ptr + view.starts[index]) return false;
+                        const held: ?[]const u8 = value;
+                        if (held) |run_bytes| {
+                            if (run_bytes.ptr != body.ptr + view.starts[index]) return false;
+                        } else if (view.starts[index] != body.len) return false;
                     },
                     else => {},
                 }

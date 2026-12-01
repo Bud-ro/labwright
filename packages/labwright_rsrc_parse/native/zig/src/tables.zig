@@ -299,6 +299,23 @@ pub const BlockLayout = enum(u8) {
     signature,
     source_signature,
     dldr_record,
+    link_entry_words,
+    string_block,
+    gcdi_record,
+    cout_record,
+    section_entry,
+    picc_record,
+    history,
+    id_table,
+    uid_value_table,
+    align_table,
+    print_record,
+    gcpr_record,
+    vpdp_record,
+    offset_table,
+    node_uid_set,
+    password_record,
+    connector_pane_map,
 };
 
 pub const ObjectFields = packed struct(u8) {

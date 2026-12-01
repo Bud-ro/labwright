@@ -4,9 +4,30 @@ import 'dart:typed_data';
 
 import '../block_view.dart';
 import '../byte_layout.dart';
+import '../byte_record.dart';
 import '../doc/vi_doc.dart';
 import 'catalogue.dart';
 import 'doc_tables.dart';
+
+/// One entry of a [ViAlignTable]; the names are working guesses.
+final class ViAlignEntry extends ByteRecord {
+  ViAlignEntry._(super.bytes) : super.decoded();
+
+  /// offset? Always rises and always <= BD's inflated heap size.
+  Uint8List get unknown0 => _unknown0.read(view);
+
+  /// value? A u32, never zero.
+  Uint8List get unknown4 => _unknown4.read(view);
+
+  /// kind? Odd in 96% of entries, so possibly a bitmap.
+  Uint8List get unknown8 => _unknown8.read(view);
+
+  static const _unknown0 = Unknown(0, size: 4);
+  static const _unknown4 = Unknown(4, size: 4);
+  static const _unknown8 = Unknown(8, size: 1);
+
+  static const layout = ByteLayout([_unknown0, _unknown4, _unknown8]);
+}
 
 /// `MUID` - Maximum UID: [ViMaxUid]
 ///
@@ -177,6 +198,728 @@ final class ViDldrRecord extends BlockView {
   static const layout = ByteLayout([_slots]);
 }
 
+/// `FPEx` / `BDEx` - Front-Panel and Block-Diagram Link Extras: [ViLinkEntryWords]
+///
+/// One u32 per entry of the section's link info, `LIfp` for `FPEx` and `LIbd` for `BDEx`: the count
+/// repeats the link info's entry count in every one of the 4783 corpus files that carry the pair,
+/// and every word is zero. Every file saved by LabVIEW 2019 or later carries both blocks; earlier
+/// files rarely do.
+///
+/// ```text
+/// offset  size    field    type       meaning
+/// 0       4       count    u32        The link info's entry count.
+/// 4       4·count words    u32[count] The entry's word, zero in every corpus file.
+/// ```
+final class ViLinkEntryWords extends BlockView {
+  /// The view of [bytes] decoded as a loose `FPEx` section.
+  ViLinkEntryWords(Uint8List bytes) : super(BlockLayout.linkEntryWords, BlockTag.fpex, bytes);
+
+  /// The view of a parsed [section].
+  ViLinkEntryWords.ofSection(ViSection section) : super.ofSection(BlockLayout.linkEntryWords, BlockTag.fpex, section);
+
+  /// The link info's entry count.
+  int get count => _count.read(view);
+
+  int get length => _words.lengthIn(view);
+
+  /// The entry's word, zero in every corpus file.
+  int operator [](int index) => _words.at(view, RangeError.checkValidIndex(index, this, null, length));
+
+  static const _count = U32(0);
+  static const _words = U32List(4, count: _count);
+
+  static const layout = ByteLayout([_count, _words]);
+}
+
+/// `STRG` / `HLPT` - VI Description and Help Tag: [ViStringBlock]
+///
+/// The two text fields of VI Properties » Documentation: `STRG` is the VI description, `HLPT` the
+/// help tag that names the VI's topic in the help file `HLPP` points at. The text is 8-bit in the
+/// saving platform's code page, Windows-1252 in the corpus, never UTF-8; line breaks are CR LF, CR
+/// or LF.
+///
+/// ```text
+/// offset  size   field    type       meaning
+/// 0       4      length   u32        Bytes of text.
+/// 4       length text     u8[length] The text bytes.
+/// ```
+final class ViStringBlock extends BlockView {
+  /// The view of [bytes] decoded as a loose `STRG` section.
+  ViStringBlock(Uint8List bytes) : super(BlockLayout.stringBlock, BlockTag.strg, bytes);
+
+  /// The view of a parsed [section].
+  ViStringBlock.ofSection(ViSection section) : super.ofSection(BlockLayout.stringBlock, BlockTag.strg, section);
+
+  /// The text bytes.
+  Uint8List get body => _text.read(view);
+
+  static const _length = U32(0);
+  static const _text = Bytes(4, count: _length);
+
+  static const layout = ByteLayout([_length, _text]);
+}
+
+/// `GCDI` - Generated-Code Debug Info: [ViGcdiRecord]
+///
+/// A record count and a run of records, always in the zlib envelope that `ViSection.bytes` opens;
+/// the layout is the inflated body. Each record starts with a kind byte, and the first is kind 1 in
+/// every file. Reading kinds 1 and 2 as a u32 and kind 3 as a byte then a u32 tiles the 422
+/// single-record bodies with the count; the other 570 bodies hold further kinds, 0 and 0xaf among
+/// them, of sizes not decoded. Present in 992 files from LabVIEW 8 to 25.
+///
+/// ```text
+/// offset  size  field       type   meaning
+/// 0       4     recordCount u32    Number of records; 1 in 422 files, up to 263.
+/// 4       rest  records            Records led by a kind byte: 1 and 2 take a u32, 3 a byte and a u32,
+///                                  others TODO.
+/// ```
+final class ViGcdiRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `GCDI` section.
+  ViGcdiRecord(Uint8List bytes) : super(BlockLayout.gcdiRecord, BlockTag.gcdi, bytes);
+
+  /// The view of a parsed [section].
+  ViGcdiRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.gcdiRecord, BlockTag.gcdi, section);
+
+  /// Number of records; 1 in 422 files, up to 263.
+  int get recordCount => _recordCount.read(view);
+
+  /// Records led by a kind byte: 1 and 2 take a u32, 3 a byte and a u32, others TODO.
+  Uint8List get records => _records.read(view);
+
+  static const _recordCount = U32(0);
+  static const _records = Unknown(4);
+
+  static const layout = ByteLayout([_recordCount, _records]);
+}
+
+/// `COUT` - COUT Record: [ViCoutRecord]
+///
+/// Three u32 words carried by seven LabVIEW 2020 files of one project, none of which has an
+/// embedded VI or an owning library: a constant 1, a timestamp, and a third word that is the same
+/// for the five dialog VIs of one directory across a 2020 batch save and a 2021 re-save, and
+/// another for the two error VIs of a second directory saved in 2024. The third word occurs in no
+/// other block of any corpus file, and neither the name of the tag nor its expansion is attested
+/// anywhere public.
+///
+/// ```text
+/// offset  size  field     type   meaning
+/// 0       4     one       u32    Always 1.
+/// 4       4     timestamp u32    Seconds since 1904-01-01 UTC, the Mac epoch; 2020 to 2024 in the corpus,
+///                                five files stamped within 44 seconds of one another.
+/// 8       4     unknown8         One value per directory, kept across re-saves, found nowhere else; role
+///                                TODO.
+/// ```
+final class ViCoutRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `COUT` section.
+  ViCoutRecord(Uint8List bytes) : super(BlockLayout.coutRecord, BlockTag.cout, bytes);
+
+  /// The view of a parsed [section].
+  ViCoutRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.coutRecord, BlockTag.cout, section);
+
+  /// Seconds since 1904-01-01 UTC, the Mac epoch; 2020 to 2024 in the corpus, five files stamped
+  /// within 44 seconds of one another.
+  int get timestamp => _timestamp.read(view);
+
+  static const _one = U32(0);
+  static const _timestamp = U32(4);
+  static const _unknown8 = Unknown(8, size: 4);
+
+  static const layout = ByteLayout([_one, _timestamp, _unknown8]);
+}
+
+/// `FPSE` / `BDSE` - Front-Panel and Block-Diagram Section Entries: [ViSectionEntry]
+///
+/// One u32 per heap section, present in every corpus file. It is never zero and matches no size or
+/// count of any block; `FPSE` never exceeds `MUID` but `BDSE` does in 133 files. It names an object
+/// id of its own heap in a fifth of the files, and the values cluster on a few numbers that many
+/// unrelated files share. Files saved by LabVIEW 8.0 to 8.5 add a second word. Role TODO.
+///
+/// ```text
+/// offset  size  field    type   meaning
+/// 0       4     value    u32    Never zero; an object id of this section's heap in a fifth of the corpus;
+///                               role TODO.
+/// 4       4     extra    u32?   The LabVIEW 8.0 to 8.5 word: zero in 31 of the 49 files that carry it; null
+///                               otherwise.
+/// ```
+final class ViSectionEntry extends BlockView {
+  /// The view of [bytes] decoded as a loose `FPSE` section.
+  ViSectionEntry(Uint8List bytes) : super(BlockLayout.sectionEntry, BlockTag.fpse, bytes);
+
+  /// The view of a parsed [section].
+  ViSectionEntry.ofSection(ViSection section) : super.ofSection(BlockLayout.sectionEntry, BlockTag.fpse, section);
+
+  /// Never zero; an object id of this section's heap in a fifth of the corpus; role TODO.
+  int get value => _value.read(view);
+
+  /// The LabVIEW 8.0 to 8.5 word: zero in 31 of the 49 files that carry it; null otherwise.
+  int? get extra => _extra.isIn(view) ? _extra.read(view) : null;
+
+  static const _value = U32(0);
+  static const _extra = U32(4, optional: true);
+
+  static const layout = ByteLayout([_value, _extra]);
+}
+
+/// `PICC` - Kind and Rectangle Records: [ViPiccRecord]
+///
+/// One section per record, up to 28 in a VI: a kind word, a flag word and four i16 coordinates.
+/// Kind 3 comes with horizontal spans two or four pixels wide, kind 12 with vertical ones, and
+/// kinds 146 and 2 with free rectangles, not always normalised. The coordinates fall inside a label
+/// or chrome object of the front panel or block diagram in half the records and match no object's
+/// bounds. What the records place is TODO.
+///
+/// ```text
+/// offset  size  field    type   meaning
+/// 0       2     kind     u16    146, 3, 12, 2, 1 or 0 in the corpus.
+/// 2       2     flags    u16    2306 with kind 146, 1 with kinds 3 and 12, 257 with kind 2; role TODO.
+/// 4       2     top      i16
+/// 6       2     left     i16
+/// 8       2     bottom   i16    Below top in most records, above it in some.
+/// 10      2     right    i16    Right of left in most records, left of it in some.
+/// ```
+final class ViPiccRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `PICC` section.
+  ViPiccRecord(Uint8List bytes) : super(BlockLayout.piccRecord, BlockTag.picc, bytes);
+
+  /// The view of a parsed [section].
+  ViPiccRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.piccRecord, BlockTag.picc, section);
+
+  /// 146, 3, 12, 2, 1 or 0 in the corpus.
+  int get kind => _kind.read(view);
+
+  /// 2306 with kind 146, 1 with kinds 3 and 12, 257 with kind 2; role TODO.
+  int get flags => _flags.read(view);
+
+  int get top => _top.read(view);
+
+  int get left => _left.read(view);
+
+  /// Below [top] in most records, above it in some.
+  int get bottom => _bottom.read(view);
+
+  /// Right of [left] in most records, left of it in some.
+  int get right => _right.read(view);
+
+  static const _kind = U16(0);
+  static const _flags = U16(2);
+  static const _top = I16(4);
+  static const _left = I16(6);
+  static const _bottom = I16(8);
+  static const _right = I16(10);
+
+  static const layout = ByteLayout([_kind, _flags, _top, _left, _bottom, _right]);
+}
+
+/// `HIST` - Revision History: [ViHistory]
+///
+/// The VI's revision number and history settings in a fixed 40-byte record; every corpus file has
+/// one. Words 4 to 6 and 9 are zero except in 175 files, where they hold a rectangle about 390 by
+/// 280 pixels and two small counts, the natural reading being the History window's bounds.
+///
+/// ```text
+/// offset  size  field          type   meaning
+/// 0       4     formatVersion  u32    Always 2.
+/// 4       4     flags          u32    History settings: bit 10 is set in all but 5 files, bit 8 in 34, bits
+///                                     2 and 5 once each; roles TODO.
+/// 8       4     revisionNumber u32    The revision number the History window shows, 1 to 2597 in the corpus.
+/// 12      4     reserved12     u32    Zero.
+/// 16      4     unknown16             Zero, or 3, 4 or 5 when the rectangle is set; role TODO.
+/// 20      2     top            i16    The rectangle words 5 and 6 hold, as top, left, bottom and right; all
+///                                     zero in all but 175 files.
+/// 22      2     left           i16    The rectangle words 5 and 6 hold, as top, left, bottom and right; all
+///                                     zero in all but 175 files.
+/// 24      2     bottom         i16    The rectangle words 5 and 6 hold, as top, left, bottom and right; all
+///                                     zero in all but 175 files.
+/// 26      2     right          i16    The rectangle words 5 and 6 hold, as top, left, bottom and right; all
+///                                     zero in all but 175 files.
+/// 28      8     reserved28     u32[2] Zero.
+/// 36      4     unknown36             Zero, or 2 to 14 when the rectangle is set; role TODO.
+/// ```
+final class ViHistory extends BlockView {
+  /// The view of [bytes] decoded as a loose `HIST` section.
+  ViHistory(Uint8List bytes) : super(BlockLayout.history, BlockTag.hist, bytes);
+
+  /// The view of a parsed [section].
+  ViHistory.ofSection(ViSection section) : super.ofSection(BlockLayout.history, BlockTag.hist, section);
+
+  /// Always 2.
+  int get formatVersion => _formatVersion.read(view);
+
+  /// History settings: bit 10 is set in all but 5 files, bit 8 in 34, bits 2 and 5 once each; roles
+  /// TODO.
+  int get flags => _flags.read(view);
+
+  /// The revision number the History window shows, 1 to 2597 in the corpus.
+  int get revisionNumber => _revisionNumber.read(view);
+
+  /// Zero.
+  int get reserved12 => _reserved12.read(view);
+
+  /// The rectangle words 5 and 6 hold, as top, left, bottom and right; all zero in all but 175
+  /// files.
+  int get top => _top.read(view);
+
+  /// The rectangle words 5 and 6 hold, as top, left, bottom and right; all zero in all but 175
+  /// files.
+  int get left => _left.read(view);
+
+  /// The rectangle words 5 and 6 hold, as top, left, bottom and right; all zero in all but 175
+  /// files.
+  int get bottom => _bottom.read(view);
+
+  /// The rectangle words 5 and 6 hold, as top, left, bottom and right; all zero in all but 175
+  /// files.
+  int get right => _right.read(view);
+
+  static const _formatVersion = U32(0);
+  static const _flags = U32(4);
+  static const _revisionNumber = U32(8);
+  static const _reserved12 = U32(12);
+  static const _unknown16 = Unknown(16, size: 4);
+  static const _top = I16(20);
+  static const _left = I16(22);
+  static const _bottom = I16(24);
+  static const _right = I16(26);
+  static const _reserved28 = U32List(28, length: 2);
+  static const _unknown36 = Unknown(36, size: 4);
+
+  static const layout = ByteLayout([
+    _formatVersion,
+    _flags,
+    _revisionNumber,
+    _reserved12,
+    _unknown16,
+    _top,
+    _left,
+    _bottom,
+    _right,
+    _reserved28,
+    _unknown36,
+  ]);
+}
+
+/// `NUID` - New UID Table: [ViIdTable]
+///
+/// A counted u32 run about block-diagram objects: a list of object ids led by a zero. The first id
+/// is a wire and the rest are diagram objects of many classes, unsorted, about 6% of the diagram.
+///
+/// ```text
+/// offset  size    field    type       meaning
+/// 0       4       count    u32        Number of ids.
+/// 4       4·count ids      u32[count] Object ids; the first is always zero and the second a wire.
+/// ```
+final class ViIdTable extends BlockView {
+  /// The view of [bytes] decoded as a loose `NUID` section.
+  ViIdTable(Uint8List bytes) : super(BlockLayout.idTable, BlockTag.nuid, bytes);
+
+  /// The view of a parsed [section].
+  ViIdTable.ofSection(ViSection section) : super.ofSection(BlockLayout.idTable, BlockTag.nuid, section);
+
+  /// Number of ids.
+  int get count => _count.read(view);
+
+  int get length => _ids.lengthIn(view);
+
+  /// Object ids; the first is always zero and the second a wire.
+  int operator [](int index) => _ids.at(view, RangeError.checkValidIndex(index, this, null, length));
+
+  static const _count = U32(0);
+  static const _ids = U32List(4, count: _count);
+
+  static const layout = ByteLayout([_count, _ids]);
+}
+
+/// `SUID` / `BNID` - Saved and Block-Name UID Tables: [ViUidValueTable]
+///
+/// Counted u32 runs about block-diagram objects: lists of (uid, value) pairs led by (0, 0).
+/// `SUID`'s uids are terminal objects (kinds 0x15 and 0x16) and every terminal of one wire or node
+/// carries the same value; `BNID`'s uids are wires sitting directly in a frame and its values are
+/// distinct within a table. The values are small integers whose role is TODO. `SUID` and `BNID`
+/// always travel together.
+///
+/// ```text
+/// offset  size    field    type       meaning
+/// 0       4       count    u32        Number of words, twice the number of pairs.
+/// 4       4·count words    u32[count] (uid, value) pairs; the first pair is (0, 0).
+/// ```
+final class ViUidValueTable extends BlockView {
+  /// The view of [bytes] decoded as a loose `SUID` section.
+  ViUidValueTable(Uint8List bytes) : super(BlockLayout.uidValueTable, BlockTag.suid, bytes);
+
+  /// The view of a parsed [section].
+  ViUidValueTable.ofSection(ViSection section) : super.ofSection(BlockLayout.uidValueTable, BlockTag.suid, section);
+
+  /// Number of words, twice the number of pairs.
+  int get count => _count.read(view);
+
+  int get wordCount => _words.lengthIn(view);
+
+  /// (uid, value) pairs; the first pair is (0, 0).
+  int wordAt(int index) => _words.at(view, RangeError.checkValidIndex(index, this, null, wordCount));
+
+  static const _count = U32(0);
+  static const _words = U32List(4, count: _count);
+
+  static const layout = ByteLayout([_count, _words]);
+}
+
+/// `BFAL` - Align Table: [ViAlignTable]
+///
+/// A counted run of 9-byte entries pairing a rising heap offset with a value and a kind byte. The
+/// name reads the tag letters as "BF align"; nothing external attests it, and the entries' roles
+/// are not decoded.
+///
+/// ```text
+/// offset  size    field    type                meaning
+/// 0       4       count    u32                 Number of entries.
+/// 4       9·count entries  ViAlignEntry[count] Entries of 9 bytes.
+///   +0    4       unknown0                     offset? Always rises and always <= BD's inflated heap size.
+///   +4    4       unknown4                     value? A u32, never zero.
+///   +8    1       unknown8                     kind? Odd in 96% of entries, so possibly a bitmap.
+/// ```
+final class ViAlignTable extends BlockView {
+  /// The view of [bytes] decoded as a loose `BFAL` section.
+  ViAlignTable(Uint8List bytes) : super(BlockLayout.alignTable, BlockTag.bfal, bytes);
+
+  /// The view of a parsed [section].
+  ViAlignTable.ofSection(ViSection section) : super.ofSection(BlockLayout.alignTable, BlockTag.bfal, section);
+
+  /// Number of entries.
+  int get count => _count.read(view);
+
+  int get length => _count.read(view);
+
+  /// Entries of 9 bytes.
+  ViAlignEntry operator [](int index) {
+    final at = _entries.offset + ViAlignEntry.layout.size! * RangeError.checkValidIndex(index, this, null, length);
+    return ViAlignEntry._(Uint8List.sublistView(view, at, at + ViAlignEntry.layout.size!));
+  }
+
+  static const _count = U32(0);
+  static const _entries = Entries(4, ViAlignEntry.layout, count: _count);
+
+  static const layout = ByteLayout([_count, _entries]);
+}
+
+/// `PRT ` - Print Settings: [ViPrintRecord]
+///
+/// The page setup the VI was last printed or saved with, a little-endian record of 128 bytes (one
+/// or two more words in 103 LabVIEW 2012 files): the printable area in printer pixels and in
+/// points, the printer's pixels per point, and the four margins in inches, which with the printable
+/// area add up to Letter in 2074 files and A4 in about 1100. The remaining words are mostly zero;
+/// roles TODO.
+///
+/// ```text
+/// offset  size  field                      type   meaning
+/// 0       4     zero0                      u32le  Zero.
+/// 4       4     one4                       u32le  Always 1.
+/// 8       8     unknown8                          Two words, zero in all but 37 files; roles TODO.
+/// 16      4     zero16                     u32le  Zero.
+/// 20      2     printableHeightPixels      u16le  Printable height and width in printer pixels, 6392 by 4892
+///                                                 for Letter at 600 dpi.
+/// 22      2     printableWidthPixels       u16le  Printable height and width in printer pixels, 6392 by 4892
+///                                                 for Letter at 600 dpi.
+/// 24      4     zero24                     u32le  Zero.
+/// 28      2     printableHeightPoints      u16le  Printable height and width in points, 767 by 587 for
+///                                                 Letter with 0.18-inch margins.
+/// 30      2     printableWidthPoints       u16le  Printable height and width in points, 767 by 587 for
+///                                                 Letter with 0.18-inch margins.
+/// 32      4     pixelsPerPoint             f32le  Printer pixels per point: 8.333 for 600 dpi, 4.167 for
+///                                                 300, 1.0 for 72.
+/// 36      4     unknown36                         00 4e 00 08 in 2111 files, 00 4e 00 09 in 667; role TODO.
+/// 40      8     unknown40                         A big-endian 2, 8 or 16, then 0 or 1; roles TODO.
+/// 48      28    zero48                            Zero.
+/// 76      16    unknown76                         Zero, or the f32s 2.0, 1.0, 1.0, 1.0 in 11 files; roles
+///                                                 TODO.
+/// 92      4     marginTop                  f32le  Margins in inches: top, left, bottom, right.
+/// 96      4     marginLeft                 f32le  Margins in inches: top, left, bottom, right.
+/// 100     4     marginBottom               f32le  Margins in inches: top, left, bottom, right.
+/// 104     4     marginRight                f32le  Margins in inches: top, left, bottom, right.
+/// 108     4     unknown108                        Zero in all but one file.
+/// 112     2     printableHeightPointsAgain u16le  Repeats the height at 28 in all but one file.
+/// 114     2     printableWidthPointsAgain  u16le  Repeats the width at 30 in all but one file.
+/// 116     4     half116                    f32le  0.5 in every file.
+/// 120     8     zero120                           Zero.
+/// 128     rest  extra                      u32[]? One or two words in 103 LabVIEW 2012 files; roles TODO.
+/// ```
+final class ViPrintRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `PRT ` section.
+  ViPrintRecord(Uint8List bytes) : super(BlockLayout.printRecord, BlockTag.prt, bytes);
+
+  /// The view of a parsed [section].
+  ViPrintRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.printRecord, BlockTag.prt, section);
+
+  /// Printable height and width in printer pixels, 6392 by 4892 for Letter at 600 dpi.
+  int get printableHeightPixels => _printableHeightPixels.read(view);
+
+  /// Printable height and width in printer pixels, 6392 by 4892 for Letter at 600 dpi.
+  int get printableWidthPixels => _printableWidthPixels.read(view);
+
+  /// Printable height and width in points, 767 by 587 for Letter with 0.18-inch margins.
+  int get printableHeightPoints => _printableHeightPoints.read(view);
+
+  /// Printable height and width in points, 767 by 587 for Letter with 0.18-inch margins.
+  int get printableWidthPoints => _printableWidthPoints.read(view);
+
+  /// Printer pixels per point: 8.333 for 600 dpi, 4.167 for 300, 1.0 for 72.
+  double get pixelsPerPoint => _pixelsPerPoint.read(view);
+
+  /// Margins in inches: top, left, bottom, right.
+  double get marginTop => _marginTop.read(view);
+
+  /// Margins in inches: top, left, bottom, right.
+  double get marginLeft => _marginLeft.read(view);
+
+  /// Margins in inches: top, left, bottom, right.
+  double get marginBottom => _marginBottom.read(view);
+
+  /// Margins in inches: top, left, bottom, right.
+  double get marginRight => _marginRight.read(view);
+
+  static const _zero0 = U32(0, endian: Endian.little);
+  static const _one4 = U32(4, endian: Endian.little);
+  static const _unknown8 = Unknown(8, size: 8);
+  static const _zero16 = U32(16, endian: Endian.little);
+  static const _printableHeightPixels = U16(20, endian: Endian.little);
+  static const _printableWidthPixels = U16(22, endian: Endian.little);
+  static const _zero24 = U32(24, endian: Endian.little);
+  static const _printableHeightPoints = U16(28, endian: Endian.little);
+  static const _printableWidthPoints = U16(30, endian: Endian.little);
+  static const _pixelsPerPoint = F32(32, endian: Endian.little);
+  static const _unknown36 = Unknown(36, size: 4);
+  static const _unknown40 = Unknown(40, size: 8);
+  static const _zero48 = Unknown(48, size: 28);
+  static const _unknown76 = Unknown(76, size: 16);
+  static const _marginTop = F32(92, endian: Endian.little);
+  static const _marginLeft = F32(96, endian: Endian.little);
+  static const _marginBottom = F32(100, endian: Endian.little);
+  static const _marginRight = F32(104, endian: Endian.little);
+  static const _unknown108 = Unknown(108, size: 4);
+  static const _printableHeightPointsAgain = U16(112, endian: Endian.little);
+  static const _printableWidthPointsAgain = U16(114, endian: Endian.little);
+  static const _half116 = F32(116, endian: Endian.little);
+  static const _zero120 = Unknown(120, size: 8);
+  static const _extra = U32List(128, optional: true);
+
+  static const layout = ByteLayout([
+    _zero0,
+    _one4,
+    _unknown8,
+    _zero16,
+    _printableHeightPixels,
+    _printableWidthPixels,
+    _zero24,
+    _printableHeightPoints,
+    _printableWidthPoints,
+    _pixelsPerPoint,
+    _unknown36,
+    _unknown40,
+    _zero48,
+    _unknown76,
+    _marginTop,
+    _marginLeft,
+    _marginBottom,
+    _marginRight,
+    _unknown108,
+    _printableHeightPointsAgain,
+    _printableWidthPointsAgain,
+    _half116,
+    _zero120,
+    _extra,
+  ]);
+}
+
+/// `GCPR` - Generated-Code Properties: [ViGcprRecord]
+///
+/// A fixed record that carries almost nothing: 13 zero bytes in all 3835 files that have it
+/// (LabVIEW 11 and later).
+///
+/// ```text
+/// offset  size  field    type   meaning
+/// 0       13    gcprBody        Zero in every file; roles TODO.
+/// ```
+final class ViGcprRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `GCPR` section.
+  ViGcprRecord(Uint8List bytes) : super(BlockLayout.gcprRecord, BlockTag.gcpr, bytes);
+
+  /// The view of a parsed [section].
+  ViGcprRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.gcprRecord, BlockTag.gcpr, section);
+
+  /// Zero in every file; roles TODO.
+  Uint8List get body => _gcprBody.read(view);
+
+  static const _gcprBody = Unknown(0, size: 13);
+
+  static const layout = ByteLayout([_gcprBody]);
+}
+
+/// `VPDP` - VI Property Data: [ViVpdpRecord]
+///
+/// A 4-byte word, present in every file from LabVIEW 14 on, zero in all but 15 web-snippet PNGs
+/// where it is 1.
+///
+/// ```text
+/// offset  size  field    type   meaning
+/// 0       4     vpdpWord        Zero, or 1 in 15 snippet PNGs; role TODO.
+/// ```
+final class ViVpdpRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `VPDP` section.
+  ViVpdpRecord(Uint8List bytes) : super(BlockLayout.vpdpRecord, BlockTag.vpdp, bytes);
+
+  /// The view of a parsed [section].
+  ViVpdpRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.vpdpRecord, BlockTag.vpdp, section);
+
+  /// Zero, or 1 in 15 snippet PNGs; role TODO.
+  Uint8List get word => _vpdpWord.read(view);
+
+  static const _vpdpWord = Unknown(0, size: 4);
+
+  static const layout = ByteLayout([_vpdpWord]);
+}
+
+/// `IPSR` - Code Offset Table: [ViOffsetTable]
+///
+/// A strictly rising run of byte offsets into the VI's compiled code: every one of 12875 offsets in
+/// 686 files lies below the `VICD` code size but one, and every file that has the table has `VICD`.
+/// Saved by LabVIEW 9 to 13 only. The tag letters suggest an instruction-pointer source record;
+/// what each offset marks is not decoded.
+///
+/// ```text
+/// offset  size  field    type   meaning
+/// 0       rest  offsets  u32[]  Rising byte offsets below the VICD code size; targets TODO.
+/// ```
+final class ViOffsetTable extends BlockView {
+  /// The view of [bytes] decoded as a loose `IPSR` section.
+  ViOffsetTable(Uint8List bytes) : super(BlockLayout.offsetTable, BlockTag.ipsr, bytes);
+
+  /// The view of a parsed [section].
+  ViOffsetTable.ofSection(ViSection section) : super.ofSection(BlockLayout.offsetTable, BlockTag.ipsr, section);
+
+  int get length => _offsets.lengthIn(view);
+
+  /// Rising byte offsets below the VICD code size; targets TODO.
+  int operator [](int index) => _offsets.at(view, RangeError.checkValidIndex(index, this, null, length));
+
+  static const _offsets = U32List(0);
+
+  static const layout = ByteLayout([_offsets]);
+}
+
+/// `CNST` / `LPIN` - Constant-Node and Loop-Invariant-Node UID Sets: [ViNodeUidSet]
+///
+/// These are both lists of object IDs. They are likely used to perform constant folding, or
+/// optimize loop runs.
+///   - `CNST` contains the list of constant nodes, wires, or nodes only fed by constant nodes.
+///   - `LPIN` contains the list of nodes/wires inside loops that never change value between
+/// iterations.
+///
+/// The exception to both of these are cases and sequences. Objects in those structures are exempted
+/// from `CNST` and `LPIN` presumably because a frame/case may never run.
+///
+/// ```text
+/// offset  size  field    type   meaning
+/// 0       rest  ids      u32[]  Block-diagram object ids, rising.
+/// ```
+final class ViNodeUidSet extends BlockView {
+  /// The view of [bytes] decoded as a loose `CNST` section.
+  ViNodeUidSet(Uint8List bytes) : super(BlockLayout.nodeUidSet, BlockTag.cnst, bytes);
+
+  /// The view of a parsed [section].
+  ViNodeUidSet.ofSection(ViSection section) : super.ofSection(BlockLayout.nodeUidSet, BlockTag.cnst, section);
+
+  int get length => _ids.lengthIn(view);
+
+  /// Block-diagram object ids, rising.
+  int operator [](int index) => _ids.at(view, RangeError.checkValidIndex(index, this, null, length));
+
+  static const _ids = U32List(0);
+
+  static const layout = ByteLayout([_ids]);
+}
+
+/// `BDPW` - Block-Diagram Password: [ViPasswordRecord]
+///
+/// The MD5 digest of the block-diagram password and two additional unknown digests. Can be 2 or 3
+/// digests (32/48) bytes.
+///
+/// ```text
+/// offset  size  field          type    meaning
+/// 0       16    passwordDigest u8[16]  MD5 of the password, MD5("") when unprotected.
+/// 16      16    digest2        u8[16]  Derived digest; derivation TODO.
+/// 32      16    digest3        u8[16]? Derived digest; derivation TODO; null in the 32-byte form.
+/// ```
+final class ViPasswordRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `BDPW` section.
+  ViPasswordRecord(Uint8List bytes) : super(BlockLayout.passwordRecord, BlockTag.bdpw, bytes);
+
+  /// The view of a parsed [section].
+  ViPasswordRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.passwordRecord, BlockTag.bdpw, section);
+
+  /// MD5 of the password, MD5("") when unprotected.
+  Uint8List get passwordDigest => _passwordDigest.read(view);
+
+  /// Derived digest; derivation TODO.
+  Uint8List get digest2 => _digest2.read(view);
+
+  /// Derived digest; derivation TODO; null in the 32-byte form.
+  Uint8List? get digest3 => _digest3.isIn(view) ? _digest3.read(view) : null;
+
+  static const _passwordDigest = Bytes(0, size: 16);
+  static const _digest2 = Bytes(16, size: 16);
+  static const _digest3 = Bytes(32, size: 16, optional: true);
+
+  static const layout = ByteLayout([_passwordDigest, _digest2, _digest3]);
+}
+
+/// `CPMp` - Connector Pane Map: [ViConnectorPaneMap]
+///
+/// Which front-panel data item each connector-pane terminal is wired to.
+///
+/// TODO: It's worth pointing this to our code that does pane terminal ordering once we have it.
+/// `terminals` follows pane order (see: https://labviewwiki.org/wiki/Connector_pane). `0xFFFF`
+/// means that terminal is unwired. Files saved without this block (4,244 of 7,470) bind each
+/// terminal through the control's own `conNum` attribute instead; `connectorPaneTerminals` reads
+/// both.
+///
+/// `count` equals `ViFunctionType.parameterCount` of the pane's type (`CONP`) in every one of the
+/// 4127 files that have both, so terminal `i` pairs with parameter `i`. A wired terminal's word is
+/// a 0-based index into the panel's data-item cluster, `ViFrontPanelType.panelItemsIn` from `FPTD`:
+/// `items.memberIndexAt(word)` is the descriptor of the control or indicator the terminal is wired
+/// to, the same descriptor as the parameter in 17954 of 18076 wired terminals and one sharing its
+/// label in the other 6. The 116 remaining words, always the first terminal's, are stored
+/// big-endian (`00 01` where every other word is `01 00`); read as written they index nothing, read
+/// swapped they obey the law. Which saves do that is TODO. The cluster lists every data item, wired
+/// or not, in tabbing order; the panel heap stores the same top-level controls last-first, which is
+/// why their reversed heap order agrees with the cluster in 4086 of 4106 panels and differs in
+/// dialogs with tab controls or several panes.
+///
+/// ```text
+/// offset  size    field     type         meaning
+/// 0       2       count     u16le        Number of pane terminals.
+/// 2       2·count terminals u16le[count] 0-based member of the FPTD data-item cluster, 0xFFFF when unwired.
+/// ```
+final class ViConnectorPaneMap extends BlockView {
+  /// The view of [bytes] decoded as a loose `CPMp` section.
+  ViConnectorPaneMap(Uint8List bytes) : super(BlockLayout.connectorPaneMap, BlockTag.cpmp, bytes);
+
+  /// The view of a parsed [section].
+  ViConnectorPaneMap.ofSection(ViSection section)
+    : super.ofSection(BlockLayout.connectorPaneMap, BlockTag.cpmp, section);
+
+  /// Number of pane terminals.
+  int get length => _count.read(view);
+
+  int get terminalCount => _terminals.lengthIn(view);
+
+  /// 0-based member of the FPTD data-item cluster, 0xFFFF when unwired.
+  int terminalAt(int index) => _terminals.at(view, RangeError.checkValidIndex(index, this, null, terminalCount));
+
+  static const _count = U16(0, endian: Endian.little);
+  static const _terminals = U16List(2, endian: Endian.little, count: _count);
+
+  static const layout = ByteLayout([_count, _terminals]);
+}
+
 /// The decoder of each tag with a declared layout.
 BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -187,6 +930,28 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.ccsg => ViSignature.new,
   BlockTag.scsr => ViSourceSignature.new,
   BlockTag.dldr => ViDldrRecord.new,
+  BlockTag.fpex => ViLinkEntryWords.new,
+  BlockTag.bdex => ViLinkEntryWords.new,
+  BlockTag.strg => ViStringBlock.new,
+  BlockTag.hlpt => ViStringBlock.new,
+  BlockTag.gcdi => ViGcdiRecord.new,
+  BlockTag.cout => ViCoutRecord.new,
+  BlockTag.fpse => ViSectionEntry.new,
+  BlockTag.bdse => ViSectionEntry.new,
+  BlockTag.picc => ViPiccRecord.new,
+  BlockTag.hist => ViHistory.new,
+  BlockTag.nuid => ViIdTable.new,
+  BlockTag.suid => ViUidValueTable.new,
+  BlockTag.bnid => ViUidValueTable.new,
+  BlockTag.bfal => ViAlignTable.new,
+  BlockTag.prt => ViPrintRecord.new,
+  BlockTag.gcpr => ViGcprRecord.new,
+  BlockTag.vpdp => ViVpdpRecord.new,
+  BlockTag.ipsr => ViOffsetTable.new,
+  BlockTag.cnst => ViNodeUidSet.new,
+  BlockTag.lpin => ViNodeUidSet.new,
+  BlockTag.bdpw => ViPasswordRecord.new,
+  BlockTag.cpmp => ViConnectorPaneMap.new,
   _ => null,
 };
 
@@ -200,5 +965,27 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.ccsg => ViSignature.layout,
   BlockTag.scsr => ViSourceSignature.layout,
   BlockTag.dldr => ViDldrRecord.layout,
+  BlockTag.fpex => ViLinkEntryWords.layout,
+  BlockTag.bdex => ViLinkEntryWords.layout,
+  BlockTag.strg => ViStringBlock.layout,
+  BlockTag.hlpt => ViStringBlock.layout,
+  BlockTag.gcdi => ViGcdiRecord.layout,
+  BlockTag.cout => ViCoutRecord.layout,
+  BlockTag.fpse => ViSectionEntry.layout,
+  BlockTag.bdse => ViSectionEntry.layout,
+  BlockTag.picc => ViPiccRecord.layout,
+  BlockTag.hist => ViHistory.layout,
+  BlockTag.nuid => ViIdTable.layout,
+  BlockTag.suid => ViUidValueTable.layout,
+  BlockTag.bnid => ViUidValueTable.layout,
+  BlockTag.bfal => ViAlignTable.layout,
+  BlockTag.prt => ViPrintRecord.layout,
+  BlockTag.gcpr => ViGcprRecord.layout,
+  BlockTag.vpdp => ViVpdpRecord.layout,
+  BlockTag.ipsr => ViOffsetTable.layout,
+  BlockTag.cnst => ViNodeUidSet.layout,
+  BlockTag.lpin => ViNodeUidSet.layout,
+  BlockTag.bdpw => ViPasswordRecord.layout,
+  BlockTag.cpmp => ViConnectorPaneMap.layout,
   _ => null,
 };

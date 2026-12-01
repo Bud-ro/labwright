@@ -1,15 +1,9 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:test/test.dart';
 
 import 'test_util.dart';
-
-Uint8List _strg(String text) {
-  final body = utf8.encode(text);
-  return u8([0, 0, 0, body.length, ...body]);
-}
 
 Uint8List _lvsr(int len, {int b0 = 0x20, int b1 = 0, int statusFlags = 0, int priority = 1, int kind = 2}) {
   final b = Uint8List(len);
@@ -30,14 +24,6 @@ Uint8List _pth0(List<String> comps, {int type = 0}) {
   return u8([...'PTH0'.codeUnits, 0, 0, 0, 4 + body.length, type >> 8, type & 0xff, 0, comps.length, ...body]);
 }
 
-Uint8List _idtab(List<int> entries) {
-  final b = ByteData(4 * (entries.length + 1))..setUint32(0, entries.length);
-  for (var i = 0; i < entries.length; i++) {
-    b.setUint32(4 * (i + 1), entries[i]);
-  }
-  return b.buffer.asUint8List();
-}
-
 Uint8List _iconSection(List<int> pixels) {
   final b = Uint8List(46 + pixels.length);
   b[5] = 2;
@@ -52,17 +38,6 @@ Uint8List _iconSection(List<int> pixels) {
 }
 
 void main() {
-  test('decodeStringBlock (STRG/HLPT): [u32 len][text] filling the payload, lenient UTF-8', () {
-    expect(ViStringBlock(_strg('This VI does X')).text, 'This VI does X');
-    expect(ViStringBlock(_strg('')).text, '');
-    expect(ViStringBlock(_strg('### Foo.vi')).text, '### Foo.vi', reason: 'HLPT reuses the STRG layout');
-    expect(ViStringBlock(u8([0, 0, 0, 1, 0xff])).text, isNotEmpty, reason: 'bad UTF-8 -> replacement, no throw');
-    final body = _strg('x');
-    expect(ViStringBlock(body).serialize(), viewOf(body));
-    expect(() => ViStringBlock(u8([0, 0, 0, 6, 0x41, 0x42, 0x43])), throwsA(isA<AssertionError>()));
-    expect(() => ViStringBlock(u8([0, 0, 0])), throwsA(isA<AssertionError>()));
-  });
-
   test('decodeCompiledCode (VICD): header, code-end pointer per layout word, bare or symbol-table CODE chunk', () {
     Uint8List vicd({required int layoutWord, required int codeEndAt, List<String> names = const []}) {
       final head = Uint8List(codeEndAt)
@@ -106,21 +81,6 @@ void main() {
       throwsA(isA<AssertionError>()),
     );
     expect(() => ViCompiledCode(Uint8List(20)), throwsA(isA<AssertionError>()));
-  });
-
-  test('decodeHistory: 40-byte record fields and the reserved-zero check', () {
-    final b = Uint8List(40);
-    ByteData.sublistView(b)
-      ..setUint32(0, 2)
-      ..setUint32(4, 0x400)
-      ..setUint32(8, 11);
-    final h = ViHistory(b);
-    expect((h.formatVersion, h.flags, h.revisionNumber), (2, 0x400, 11));
-    expect(h.reservedAreZero, isTrue);
-    expect(h.serialize(), viewOf(b));
-    ByteData.sublistView(b).setUint32(12, 7);
-    expect(ViHistory(b).reservedAreZero, isFalse, reason: 'offset 12 is a reserved word');
-    expect(() => ViHistory(Uint8List(20)), throwsA(isA<AssertionError>()));
   });
 
   test('decodeFontTable: 8-byte header, 16-byte records naming packed Pascal names', () {
@@ -507,7 +467,7 @@ void main() {
     expect(map.assignedCount, 2);
     expect(map.terminals, hasLength(3));
     expect(map.serialize(), viewOf(body));
-    expect(() => ViConnectorPaneMap(u8([2, 0, 0, 0])), throwsA(isA<AssertionError>()));
+    expect(() => ViConnectorPaneMap(u8([2, 0, 0, 0])), throwsA(isA<ViFormatException>()));
   });
 
   test('decodeHelpPath (HLPP): a PTH0 whose components tile the payload', () {
@@ -549,33 +509,6 @@ void main() {
     expect(ViPath.extentAt(u8([0, 0, ...body, 9, 9]), 2), body.length, reason: 'extent inside a larger buffer');
   });
 
-  test('decodeIdTable (NUID/SUID/BNID): [u32 count][count u32] tiling the payload', () {
-    final body = _idtab([0x1234, 0, 0x7]);
-    final t = ViIdTable(body);
-    expect((t.count, t[0], t[1], t[2]), (3, 0x1234, 0, 0x7));
-    expect(t.serialize(), viewOf(body));
-    expect(ViIdTable(_idtab([])).count, 0);
-    final lying = Uint8List(12);
-    ByteData.sublistView(lying).setUint32(0, 9999);
-    expect(() => ViIdTable(lying), throwsA(isA<AssertionError>()), reason: 'count must tile');
-    expect(() => ViIdTable(u8([0, 1])), throwsA(isA<AssertionError>()));
-  });
-
-  test('decodeAlignTable (BFAL): [u32 count][count × 9B entry] tiling the payload', () {
-    final body = u8([
-      0, 0, 0, 2, // count = 2
-      0, 0, 0, 0x41, 0, 0, 0, 9, 1, // offset 0x41, value 9, kind 1
-      0, 0, 1, 0x18, 0, 0, 0, 0x10, 3, // offset 0x118, value 0x10, kind 3
-    ]);
-    final t = ViAlignTable(body);
-    expect(t.count, 2);
-    expect((t[0].offset, t[0].value, t[0].kind), (0x41, 9, 1));
-    expect((t[1].offset, t[1].value, t[1].kind), (0x118, 0x10, 3));
-    expect(t.serialize(), viewOf(body));
-    expect(() => ViAlignTable(Uint8List(4 + 9)..[3] = 99), throwsA(isA<AssertionError>()));
-    expect(() => ViAlignTable(u8([0, 1])), throwsA(isA<AssertionError>()));
-  });
-
   test('tables with variable entries record where each entry starts', () {
     final ccst = u8([0, 0, 0, 2, 0, 0, 0, 1, 0x41, 0, 0, 0, 2, 0x42, 0x43, 0, 0, 0, 0, 0, 0, 0, 1, 0x44]);
     final symbols = ViConditionalSymbols(ccst);
@@ -604,13 +537,6 @@ void main() {
     expect(record.runAt(0), [0x58, 0x59]);
     expect(ViTextRecord(Uint8List(72)).runCount, 0);
     expect(() => ViTextRecord(Uint8List(70)), throwsA(isA<AssertionError>()));
-    final ipsr = u8([0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 9]);
-    expect(ViOffsetTable(ipsr)[2], 9);
-    expect(() => ViOffsetTable(u8([0, 0, 0, 2, 0, 0, 0, 2])), throwsA(isA<AssertionError>()), reason: 'not rising');
-    final gcdi = u8([0, 0, 0, 3, 1, 0xaa, 0xbb]);
-    expect(ViGcdiRecord(gcdi).recordCount, 3);
-    expect(ViGcdiRecord(gcdi).records, [1, 0xaa, 0xbb]);
-    expect(() => ViGcdiRecord(u8([0, 0, 0, 3, 2])), throwsA(isA<AssertionError>()));
   });
 
   group('icons', () {
@@ -758,9 +684,7 @@ void main() {
 
   test('every fixed-block decoder returns or rejects its precondition over random small buffers', () {
     final decoders = <String, Object? Function(Uint8List)>{
-      'ViStringBlock': ViStringBlock.new,
       'ViPath': ViPath.new,
-      'ViHistory': ViHistory.new,
       'ViFontTable': ViFontTable.new,
       'ViLibraryNames': ViLibraryNames.new,
       'ViDataTypeHeap': ViDataTypeHeap.new,
@@ -768,8 +692,6 @@ void main() {
       'ViSaveRecord': ViSaveRecord.new,
       'ViTypeMap': ViTypeMap.new,
       'ViConnectorPane': ViConnectorPane.new,
-      'ViIdTable': ViIdTable.new,
-      'ViAlignTable': ViAlignTable.new,
       'ViDataSpaceImage': ViDataSpaceImage.new,
       'ViLegacyIcon.icl8': ViLegacyIcon.icl8,
       'ViLegacyIcon.icl4': ViLegacyIcon.icl4,
@@ -777,23 +699,10 @@ void main() {
       'ViPngStream': ViPngStream.new,
       'ViPictPicture': ViPictPicture.new,
       'ViEmfMetafile': ViEmfMetafile.new,
-      'ViConnectorPaneMap': ViConnectorPaneMap.new,
-      'ViOffsetTable': ViOffsetTable.new,
-      'ViGcdiRecord': ViGcdiRecord.new,
       'ViBookmarkList': ViBookmarkList.new,
       'ViTagStore': ViTagStore.new,
       'ViCompiledCode': ViCompiledCode.new,
       'ViLinkInfo': ViLinkInfo.new,
-      'ViPasswordRecord': ViPasswordRecord.new,
-      'ViPiccRecord': ViPiccRecord.new,
-      'ViPrintRecord': ViPrintRecord.new,
-      'ViSectionEntry': ViSectionEntry.new,
-      'ViLinkEntryWords': ViLinkEntryWords.new,
-      'ViUidValueTable': ViUidValueTable.new,
-      'ViConstantRecord.gcpr': ViConstantRecord.gcpr,
-      'ViConstantRecord.vpdp': ViConstantRecord.vpdp,
-      'ViNodeUidSet': ViNodeUidSet.new,
-      'ViCoutRecord': ViCoutRecord.new,
       'ViFrontPanelType': ViFrontPanelType.new,
       'ViTextRecord': ViTextRecord.new,
       'ViVersionWord.at': (bytes) => ViVersionWord.at(ByteData.sublistView(bytes), 0),
@@ -825,58 +734,22 @@ void main() {
       expect(ViLegacyIcon.icon1(icon).serialize(), viewOf(icon));
     });
 
-    test('ViIdTable.serialize returns the backing [u32 count][entries] bytes', () {
-      final body = _idtab([1, 2, 0xDEADBEEF, 0]);
-      expect(ViIdTable(body).serialize(), viewOf(body));
-      final empty = _idtab([]);
-      expect(ViIdTable(empty).serialize(), viewOf(empty));
-    });
-
-    test('fixed records are views: serialize returns the backing bytes', () {
+    test('a save record of each corpus length re-emits its bytes', () {
       for (final len in [160, 137, 136, 144, 120, 96, 116]) {
         final body = _lvsr(len);
         expect(ViSaveRecord(body).serialize(), viewOf(body), reason: 'len $len');
       }
-      final grid = u8([0, 0, 3, 0xae, 0, 0, 3, 0xc4, 0, 0, 5, 9]);
-      final words = ViNodeUidSet(grid);
-      expect((words.length, words[0], words[2]), (3, 0x3ae, 0x509));
-      expect(() => ViNodeUidSet(u8([1, 2, 3])), throwsA(isA<AssertionError>()));
-      expect(ViNodeUidSet(u8([])).length, 0);
-      expect(ViConstantRecord.vpdp(u8([0, 0, 0, 0])).isZero, isTrue);
-      expect(ViConstantRecord.vpdp(u8([0, 0, 0, 1])).isZero, isFalse);
-      final picc = u8([0, 0x92, 0x09, 0x02, 0, 0x2a, 0, 0x47, 0, 0xaa, 0xff, 0xa6]);
-      final placement = ViPiccRecord(picc);
-      expect((placement.top, placement.left, placement.bottom, placement.right), (0x2a, 0x47, 0xaa, -90));
-      final fpse = u8([0, 0, 0, 5]);
-      expect((ViSectionEntry(fpse).value, ViSectionEntry(fpse).extra), (5, null));
-      expect(ViSectionEntry(u8([0, 0, 0, 5, 0, 0, 0, 7])).extra, 7);
-      final bdpw = Uint8List.fromList([for (var i = 0; i < 48; i++) i]);
-      final pw = ViPasswordRecord(bdpw);
-      expect((pw.passwordDigest.length, pw.digest2[0], pw.digest3![0], pw.isUnprotected), (16, 16, 32, false));
-      expect(ViPasswordRecord(Uint8List.sublistView(bdpw, 0, 32)).digest3, isNull);
-      expect(ViPasswordRecord(u8([...emptyPasswordDigest, ...emptyPasswordDigest])).isUnprotected, isTrue);
-      final cout = u8([0, 0, 0, 1, 0xe2, 0x4d, 0x4e, 0x32, 0xb4, 0x55, 0xad, 0xf7]);
-      expect(serializeBlockPayload('COUT', cout), cout);
-      expect(() => serializeBlockPayload('COUT', u8([0, 0, 0, 1])), throwsA(isA<AssertionError>()));
     });
 
     test('serializeBlockPayload: model-sources covered tags, null otherwise', () {
       final icl8 = Uint8List.fromList([for (var i = 0; i < 1024; i++) (i * 3) & 0xff]);
       expect(serializeBlockPayload('icl8', icl8), icl8);
-      final nuid = _idtab([7, 8, 9]);
-      expect(serializeBlockPayload('NUID', nuid), nuid);
-      final suid = _idtab([0, 0, 7, 8]);
-      expect(serializeBlockPayload('SUID', suid), suid);
-      expect(() => serializeBlockPayload('BNID', _idtab([1, 2, 3])), throwsA(isA<AssertionError>()));
       expect(hasBlockWriter('BNID'), isTrue);
       expect(hasBlockWriter('LVSR'), isTrue);
       final lvsr = _lvsr(96);
       expect(serializeBlockPayload('LVSR', lvsr), lvsr);
       expect(() => serializeBlockPayload('LVSR', _lvsr(95)), throwsA(isA<AssertionError>()));
       expect(hasBlockWriter('BDPW'), isTrue);
-      final bdpw = Uint8List.fromList([for (var i = 0; i < 48; i++) (i * 5) & 0xff]);
-      expect(serializeBlockPayload('BDPW', bdpw), bdpw);
-      expect(() => serializeBlockPayload('BDPW', u8([1, 2, 3, 4])), throwsA(isA<AssertionError>()));
       final emptyLi = u8([0, 1, ...'LVIN'.codeUnits, 0, 0, 0, 0, 0, 3]);
       expect(serializeBlockPayload('LIvi', emptyLi), emptyLi);
       final unwalkedLi = u8([0, 1, ...'LVIN'.codeUnits, 0, 0, 0, 2, 0, 3]);
@@ -888,10 +761,6 @@ void main() {
       expect(hasBlockWriter('FPHb'), isFalse);
       expect(hasBlockWriter('MNGI'), isTrue);
       expect(() => serializeBlockPayload('icl8', u8([1, 2, 3])), throwsA(isA<AssertionError>()));
-      expect(
-        () => serializeBlockPayload('NUID', u8([0, 0, 0, 1, 0, 0, 0, 5, 0xFF, 0xFF])),
-        throwsA(isA<AssertionError>()),
-      );
     });
   });
 }

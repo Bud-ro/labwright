@@ -605,7 +605,8 @@ int _offsetOf(List<schema.Fld> fields, schema.Fld field) => _minSizeOf(fields.ta
 
 _LayoutClass _declaredClass(String name, List<schema.Fld> fields) {
   final decls = [
-    for (final field in fields) _FieldDecl('_${field.name}', field.doc, _initializer(field, _offsetOf(fields, field))),
+    for (final field in fields)
+      _FieldDecl('_${field.name}', _docText([field.doc]), _initializer(field, _offsetOf(fields, field))),
   ];
   return _LayoutClass(name, decls, [for (final decl in decls) decl.name]);
 }
@@ -642,21 +643,26 @@ List<_LayoutClass> _declaredClasses() {
 }
 
 List<String> _wrapDoc(String text, {String indent = ''}) {
+  if (text.isEmpty) return const [];
   final lines = <String>[];
   for (final paragraph in text.split('\n\n')) {
     if (lines.isNotEmpty) lines.add('$indent///');
-    var line = StringBuffer('$indent///');
-    for (final word in paragraph.split(' ')) {
-      if (line.length > indent.length + 3 && line.length + 1 + word.length > _proseWidth) {
-        lines.add(line.toString());
-        line = StringBuffer('$indent///');
+    for (final hardLine in paragraph.split('\n')) {
+      var line = StringBuffer('$indent///');
+      for (final word in hardLine.split(' ')) {
+        if (line.length > indent.length + 3 && line.length + 1 + word.length > _proseWidth) {
+          lines.add(line.toString());
+          line = StringBuffer('$indent///');
+        }
+        line.write(' $word');
       }
-      line.write(' $word');
+      lines.add(line.toString());
     }
-    lines.add(line.toString());
   }
   return lines;
 }
+
+String _singular(String name) => name.endsWith('s') ? name.substring(0, name.length - 1) : name;
 
 void _dartMembers(StringBuffer out, List<schema.Fld> fields) {
   for (final field in fields) {
@@ -680,13 +686,37 @@ void _dartMembers(StringBuffer out, List<schema.Fld> fields) {
       case schema.PStr():
         getter('String', '$at.read(view)');
       case schema.Words(:final indexed):
-        if (!indexed) continue;
-        out.writeln('  int get length => $at.lengthIn(view);\n');
+        if (indexed) {
+          out.writeln('  int get length => $at.lengthIn(view);\n');
+          _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+          out.writeln(
+            '  int operator [](int index) => $at.at(view, RangeError.checkValidIndex(index, this, null, length));\n',
+          );
+        } else if (field.access != schema.Access.none) {
+          final one = _singular(name);
+          out.writeln('  int get ${one}Count => $at.lengthIn(view);\n');
+          _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+          out.writeln(
+            '  int ${one}At(int index) => $at.at(view, RangeError.checkValidIndex(index, this, null, ${one}Count));\n',
+          );
+        }
+      case schema.Records(:final record, :final extent, :final indexed):
+        final count = extent.count;
+        if (!indexed || count == null || !record.fields.every(_isFixed)) {
+          throw StateError('${field.name}: only a counted run of fixed records has a generated accessor');
+        }
+        out.writeln('  int get length => _$count.read(view);\n');
         _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
-        out.writeln(
-          '  int operator [](int index) => $at.at(view, RangeError.checkValidIndex(index, this, null, length));\n',
-        );
-      case schema.PStrs() || schema.Records():
+        out
+          ..writeln('  ${record.name} operator [](int index) {')
+          ..writeln(
+            '    final at = $at.offset + ${record.name}.layout.size! * RangeError.checkValidIndex(index, this, null, length);',
+          )
+          ..writeln(
+            '    return ${record.name}._(Uint8List.sublistView(view, at, at + ${record.name}.layout.size!));',
+          )
+          ..writeln('  }\n');
+      case schema.PStrs():
         throw StateError('${field.name}: a run the data sizes has no generated accessor');
     }
   }
@@ -704,9 +734,19 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     ..writeln()
     ..writeln("import '../block_view.dart';")
     ..writeln("import '../byte_layout.dart';")
+    ..writeln("import '../byte_record.dart';")
     ..writeln("import '../doc/vi_doc.dart';")
     ..writeln("import 'catalogue.dart';")
     ..writeln("import 'doc_tables.dart';");
+  for (final record in _declaredRecords) {
+    out.writeln();
+    _wrapDoc(record.doc).forEach(out.writeln);
+    out
+      ..writeln('final class ${record.name} extends ByteRecord {')
+      ..writeln('  ${record.name}._(super.bytes) : super.decoded();\n');
+    _dartMembers(out, record.fields);
+    out.writeln('}');
+  }
   for (final block in schema.blocks) {
     final tags = block.tags.map((tag) => '`$tag`').join(' / ');
     final names = 'BlockLayout.${block.layout}, BlockTag.${_tagMember(block.tags.first)}';

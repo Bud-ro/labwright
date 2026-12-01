@@ -387,7 +387,58 @@ enum BlockLayout {
   sourceSignature,
 
   /// `ViDldrRecord`, the body of `DLDR`.
-  dldrRecord;
+  dldrRecord,
+
+  /// `ViLinkEntryWords`, the body of `FPEx`, `BDEx`.
+  linkEntryWords,
+
+  /// `ViStringBlock`, the body of `STRG`, `HLPT`.
+  stringBlock,
+
+  /// `ViGcdiRecord`, the body of `GCDI`.
+  gcdiRecord,
+
+  /// `ViCoutRecord`, the body of `COUT`.
+  coutRecord,
+
+  /// `ViSectionEntry`, the body of `FPSE`, `BDSE`.
+  sectionEntry,
+
+  /// `ViPiccRecord`, the body of `PICC`.
+  piccRecord,
+
+  /// `ViHistory`, the body of `HIST`.
+  history,
+
+  /// `ViIdTable`, the body of `NUID`.
+  idTable,
+
+  /// `ViUidValueTable`, the body of `SUID`, `BNID`.
+  uidValueTable,
+
+  /// `ViAlignTable`, the body of `BFAL`.
+  alignTable,
+
+  /// `ViPrintRecord`, the body of `PRT `.
+  printRecord,
+
+  /// `ViGcprRecord`, the body of `GCPR`.
+  gcprRecord,
+
+  /// `ViVpdpRecord`, the body of `VPDP`.
+  vpdpRecord,
+
+  /// `ViOffsetTable`, the body of `IPSR`.
+  offsetTable,
+
+  /// `ViNodeUidSet`, the body of `CNST`, `LPIN`.
+  nodeUidSet,
+
+  /// `ViPasswordRecord`, the body of `BDPW`.
+  passwordRecord,
+
+  /// `ViConnectorPaneMap`, the body of `CPMp`.
+  connectorPaneMap;
 
   static BlockLayout of(int value) => values[value];
 }
