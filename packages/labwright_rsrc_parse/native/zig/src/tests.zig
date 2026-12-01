@@ -2051,10 +2051,6 @@ fn expectBlock(expected: t.BlockFault, at: u32, comptime tag: *const [4]u8, body
     try testing.expectEqual(at, rows.items(.fault_at)[0]);
     try testing.expectEqual(if (expected == .none) body.len else at, rows.items(.end)[0]);
     try testing.expectEqual(lw.blocks.decode(layout, body).fault, expected);
-    var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(gpa);
-    try testing.expectEqual(expected, try lw.blocks.encode(gpa, &out, layout, body, null));
-    if (expected == .none) try testing.expectEqualSlices(u8, body, out.items);
 }
 
 test "a fixed layout tiles a body of its size and no other" {
@@ -2617,10 +2613,6 @@ fn expectStore(fault: t.BlockFault, at: u32, items: []const u32, version: ?[]con
     const checked = try lw.blocks.check(gpa, layout, body, saved);
     try testing.expectEqual(fault, checked.fault);
     try testing.expectEqual(at, checked.fault_at);
-    var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(gpa);
-    try testing.expectEqual(fault, try lw.blocks.encode(gpa, &out, layout, body, saved));
-    if (fault == .none) try testing.expectEqualSlices(u8, body, out.items);
 }
 
 test "the framing of a tag value follows the version: an inclusive length, bare, then a length" {

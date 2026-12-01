@@ -268,13 +268,11 @@ fn touchRecord(comptime list: []const lw.blocks.Field, record: *const lw.blocks.
     return total;
 }
 
-fn fuzzBlock(gpa: std.mem.Allocator, out: *std.ArrayList(u8), layout: lw.tables.BlockLayout, body: []const u8, version: ?lw.blocks.Version) !bool {
+fn fuzzBlock(gpa: std.mem.Allocator, layout: lw.tables.BlockLayout, body: []const u8, version: ?lw.blocks.Version) !bool {
     const context: lw.blocks.Context = .{ .gpa = gpa, .version = version };
     const reads_version = lw.blocks.readsVersion(lw.block_layouts.fieldsOf(layout));
     const decoded = if (reads_version) try lw.blocks.check(gpa, layout, body, version) else lw.blocks.decode(layout, body);
-    out.clearRetainingCapacity();
-    const fault = try lw.blocks.encode(gpa, out, layout, body, version);
-    if (fault != decoded.fault) @panic("the decoder and the encoder of a block disagree on its fault");
+    const fault = decoded.fault;
     if (decoded.fault_at > body.len or decoded.end > body.len or decoded.undecoded > decoded.end) @panic("a decoded block leaves its body");
     switch (layout) {
         .none => unreachable,
@@ -286,9 +284,7 @@ fn fuzzBlock(gpa: std.mem.Allocator, out: *std.ArrayList(u8), layout: lw.tables.
             }
         },
     }
-    if (fault != .none) return false;
-    if (!std.mem.eql(u8, out.items, body)) @panic("a block that tiles does not re-encode to its bytes");
-    return true;
+    return fault == .none;
 }
 
 fn checkTypes(doc: *const lw.Doc) void {
@@ -719,7 +715,7 @@ pub fn main(init: std.process.Init) !void {
                     const layout = lw.block_layouts.layoutOf(tag, mutated);
                     blocks += 1;
                     const version: ?lw.blocks.Version = if (versioned) .of(std.mem.readInt(u32, scratch.items[0..word_len], .big)) else null;
-                    block_faults += @intFromBool(!try fuzzBlock(gpa, &out, layout, mutated, version));
+                    block_faults += @intFromBool(!try fuzzBlock(gpa, layout, mutated, version));
                     const loose = [_]lw.LooseSection{
                         .{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = @intCast(start), .stored_len = @intCast(mutated.len), .body_at = @intCast(start), .body_len = @intCast(mutated.len), .compressed = 0 },
                         .{ .tag = lw.catalogue.BlockTag.vers.word(), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(start), .body_at = 0, .body_len = @intCast(start), .compressed = 0 },

@@ -14,7 +14,6 @@ pub const Measure = enum {
     faulted,
     unread,
     end_differs,
-    reencode_differs,
     view_differs,
     item_differs,
     bytes,
@@ -30,7 +29,7 @@ pub const Row = struct {
 
 pub const empty: Row = .{ .layouts = .initFill(.initFill(0)), .rows_differ = 0, .layout_differs = 0 };
 
-const zero = [_]Measure{ .unread, .end_differs, .reencode_differs, .view_differs, .item_differs };
+const zero = [_]Measure{ .unread, .end_differs, .view_differs, .item_differs };
 
 const pinned = [_]Measure{.faulted};
 
@@ -116,8 +115,6 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         row.rows_differ += 1;
         return;
     }
-    var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(vi.gpa);
     const library = tables.container.len != 0 and tables.container.items(.file_type)[0] == @backingInt(lw.container.FileType.library);
     const version: ?lw.blocks.Version = if (library) null else if (std.mem.indexOfScalar(u32, tables.section.items(.tag), lw.catalogue.BlockTag.vers.word())) |vers| saved: {
         break :saved if (lw.data_space.versionWord(doc.stored(common.sectionId(vers)))) |word| .of(word) else null;
@@ -143,9 +140,6 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         }
         add(counts, .undecoded, rows.items(.undecoded)[section]);
         add(counts, .end_differs, @intFromBool(rows.items(.end)[section] != body.len));
-        out.clearRetainingCapacity();
-        const fault = try lw.blocks.encode(vi.gpa, &out, layout, body, version);
-        add(counts, .reencode_differs, @intFromBool(fault != .none or !std.mem.eql(u8, out.items, body)));
         const first = rows.items(.items_first)[section];
         const count = rows.items(.items_count)[section];
         add(counts, .items, count);

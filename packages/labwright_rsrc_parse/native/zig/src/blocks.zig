@@ -63,15 +63,6 @@ pub const Scalar = struct {
             inline else => |w| @as(w.Int(), @bitCast(@as(@Int(.unsigned, @bitSizeOf(w.Int())), @truncate(value)))),
         };
     }
-
-    pub fn putBits(scalar: Scalar, out: []u8, value: u32) void {
-        switch (scalar.word) {
-            inline else => |w| {
-                const U = @Int(.unsigned, @bitSizeOf(w.Int()));
-                std.mem.writeInt(U, out[0..@sizeOf(U)], @truncate(value), scalar.endian);
-            },
-        }
-    }
 };
 
 pub fn holdsLength(scalar: Scalar, body: []const u8, at: usize) bool {
@@ -234,211 +225,210 @@ pub fn readsVersion(list: []const Field) bool {
     return false;
 }
 
-fn Walk(comptime Visitor: type) type {
-    return struct {
-        body: []const u8,
-        visitor: *Visitor,
-        context: ?Context = null,
-        types: ?*builder.Builder = null,
-        section: usize = 0,
-        steps: *u64,
-        fault: t.BlockFault = .none,
-        fault_at: usize = 0,
+const Walk = struct {
+    body: []const u8,
+    context: ?Context = null,
+    types: ?*builder.Builder = null,
+    items_first: usize = 0,
+    section: usize = 0,
+    steps: *u64,
+    undecoded: usize = 0,
+    fault: t.BlockFault = .none,
+    fault_at: usize = 0,
 
-        const Self = @This();
-        const Error = error{Fault} || Allocator.Error || Visitor.Error;
+    const Error = error{Fault} || Allocator.Error;
 
-        fn flattened(w: *Self, context: Context, version: Version, at: usize) Error!usize {
-            var scratch: builder.Builder = .{ .gpa = context.gpa };
-            defer scratch.deinit();
-            const walked = try data_space.flattenedEnd(w.types orelse &scratch, w.body, w.section, version, at, w.steps);
-            return walked.end orelse w.fail(.variant, walked.fault_at);
+    fn item(w: *Walk, at: usize) Allocator.Error!void {
+        const b = w.types orelse return;
+        const row = try builder.add(t.BlockItem, &b.lists.block_item, b.gpa);
+        b.lists.block_item.items(.at)[row] = @intCast(at);
+    }
+
+    fn mark(w: *Walk, slot: usize, at: usize) void {
+        const b = w.types orelse return;
+        b.lists.block_item.items(.at)[w.items_first + slot] = @intCast(at);
+    }
+
+    fn flattened(w: *Walk, context: Context, version: Version, at: usize) Error!usize {
+        var scratch: builder.Builder = .{ .gpa = context.gpa };
+        defer scratch.deinit();
+        const walked = try data_space.flattenedEnd(w.types orelse &scratch, w.body, w.section, version, at, w.steps);
+        return walked.end orelse w.fail(.variant, walked.fault_at);
+    }
+
+    fn fail(w: *Walk, fault: t.BlockFault, at: usize) error{Fault} {
+        w.fault = fault;
+        w.fault_at = @min(at, w.body.len);
+        return error.Fault;
+    }
+
+    fn elements(w: *Walk, extent: Extent, list: []const Field, starts: []const u32, at: usize, unit: usize) Error!?usize {
+        const left = w.body.len - at;
+        switch (extent) {
+            .fixed => |count| {
+                if (count > left / @max(unit, 1)) return w.fail(.truncated, at);
+                return count;
+            },
+            .counted => |index| {
+                const count = list[index].kind.int.bits(w.body, starts[index]);
+                if (count > left / @max(unit, 1)) return w.fail(.extent, starts[index]);
+                return count;
+            },
+            .rest => {
+                if (unit == 0) return null;
+                if (left % unit != 0) return w.fail(.tail, w.body.len - left % unit);
+                return left / unit;
+            },
+            .located => unreachable,
         }
+    }
 
-        fn fail(w: *Self, fault: t.BlockFault, at: usize) error{Fault} {
-            w.fault = fault;
-            w.fault_at = @min(at, w.body.len);
-            return error.Fault;
+    fn locatedStrings(w: *Walk, located: Located, list: []const Field, starts: []const u32, at: usize) Error!usize {
+        const record = list[located.run].kind.records.fields;
+        const size = fixedLenOf(record).?;
+        const scalar = record[located.offset].kind.int;
+        var holder = starts[located.run] + fixedOffset(record, located.offset);
+        var end = at;
+        while (holder < starts[located.run + 1]) : (holder += size) {
+            const stated = scalar.bits(w.body, holder);
+            if (stated == Located.unlocated) continue;
+            if (stated != end) return w.fail(.value, holder);
+            try w.item(end);
+            end = try w.pascal(end);
         }
+        return end;
+    }
 
-        fn elements(w: *Self, extent: Extent, list: []const Field, starts: []const u32, at: usize, unit: usize) Error!?usize {
-            const left = w.body.len - at;
-            switch (extent) {
-                .fixed => |count| {
-                    if (count > left / @max(unit, 1)) return w.fail(.truncated, at);
-                    return count;
-                },
-                .counted => |index| {
-                    const count = list[index].kind.int.bits(w.body, starts[index]);
-                    if (count > left / @max(unit, 1)) return w.fail(.extent, starts[index]);
-                    return count;
-                },
-                .rest => {
-                    if (unit == 0) return null;
-                    if (left % unit != 0) return w.fail(.tail, w.body.len - left % unit);
-                    return left / unit;
-                },
-                .located => unreachable,
-            }
-        }
+    fn pascal(w: *Walk, at: usize) Error!usize {
+        if (at >= w.body.len) return w.fail(.truncated, at);
+        const end = at + pascal_length_len + w.body[at];
+        if (end > w.body.len) return w.fail(.extent, at);
+        return end;
+    }
 
-        fn locatedStrings(w: *Self, located: Located, list: []const Field, starts: []const u32, at: usize) Error!usize {
-            const record = list[located.run].kind.records.fields;
-            const size = fixedLenOf(record).?;
-            const scalar = record[located.offset].kind.int;
-            var holder = starts[located.run] + fixedOffset(record, located.offset);
-            var end = at;
-            while (holder < starts[located.run + 1]) : (holder += size) {
-                const stated = scalar.bits(w.body, holder);
-                if (stated == Located.unlocated) continue;
-                if (stated != end) return w.fail(.value, holder);
-                try w.visitor.item(end);
-                end = try w.pascal(end);
-            }
-            return end;
-        }
-
-        fn pascal(w: *Self, at: usize) Error!usize {
-            if (at >= w.body.len) return w.fail(.truncated, at);
-            const end = at + pascal_length_len + w.body[at];
-            if (end > w.body.len) return w.fail(.extent, at);
-            try w.visitor.pstr(w.body[at + pascal_length_len .. end]);
-            return end;
-        }
-
-        fn one(w: *Self, list: []const Field, starts: []const u32, index: usize, at: usize) Error!usize {
-            const body = w.body;
-            switch (list[index].kind) {
-                .int => |scalar| {
-                    const end = at + scalar.word.len();
-                    if (end > body.len) return w.fail(.truncated, at);
-                    const value = scalar.bits(body, at);
-                    if (list[index].of) |codes| {
-                        if (std.mem.indexOfScalar(i64, codes, scalar.code(value)) == null) return w.fail(.value, at);
-                    }
-                    try w.visitor.int(scalar, value);
-                    return end;
-                },
-                .version => {
-                    const end = at + version_scalar.word.len();
-                    if (end > body.len) return w.fail(.truncated, at);
-                    try w.visitor.int(version_scalar, version_scalar.bits(body, at));
-                    return end;
-                },
-                .float => |endian| {
-                    const end = at + float_len;
-                    if (end > body.len) return w.fail(.truncated, at);
-                    try w.visitor.int(.{ .word = .u32, .endian = endian }, std.mem.readInt(u32, body[at..][0..float_len], endian));
-                    return end;
-                },
-                .bytes => |extent| {
-                    const count = (try w.elements(extent, list, starts, at, 1)).?;
-                    try w.visitor.bytes(body[at..][0..count], false);
-                    return at + count;
-                },
-                .unknown => |unknown| {
-                    const count = (try w.elements(unknown.extent, list, starts, at, 1)).?;
-                    if (unknown.lead) |lead| {
-                        if (count == 0 or body[at] != lead) return w.fail(.value, at);
-                    }
-                    try w.visitor.bytes(body[at..][0..count], true);
-                    return at + count;
-                },
-                .words => |words| {
-                    const size = words.scalar.word.len();
-                    const count = (try w.elements(words.extent, list, starts, at, size)).?;
-                    if (count % words.stride != 0) return w.fail(.value, at);
+    fn one(w: *Walk, list: []const Field, starts: []const u32, index: usize, at: usize) Error!usize {
+        const body = w.body;
+        switch (list[index].kind) {
+            .int => |scalar| {
+                const end = at + scalar.word.len();
+                if (end > body.len) return w.fail(.truncated, at);
+                const value = scalar.bits(body, at);
+                if (list[index].of) |codes| {
+                    if (std.mem.indexOfScalar(i64, codes, scalar.code(value)) == null) return w.fail(.value, at);
+                }
+                return end;
+            },
+            .version => {
+                const end = at + version_scalar.word.len();
+                if (end > body.len) return w.fail(.truncated, at);
+                return end;
+            },
+            .float => {
+                const end = at + float_len;
+                if (end > body.len) return w.fail(.truncated, at);
+                return end;
+            },
+            .bytes => |extent| {
+                const count = (try w.elements(extent, list, starts, at, 1)).?;
+                return at + count;
+            },
+            .unknown => |unknown| {
+                const count = (try w.elements(unknown.extent, list, starts, at, 1)).?;
+                if (unknown.lead) |lead| {
+                    if (count == 0 or body[at] != lead) return w.fail(.value, at);
+                }
+                w.undecoded += count;
+                return at + count;
+            },
+            .words => |words| {
+                const size = words.scalar.word.len();
+                const count = (try w.elements(words.extent, list, starts, at, size)).?;
+                if (count % words.stride != 0) return w.fail(.value, at);
+                if (words.rising) {
                     var previous: ?u32 = null;
                     for (0..count) |word| {
                         const value = words.scalar.bits(body, at + word * size);
-                        if (words.rising) {
-                            if (previous) |before| {
-                                if (value <= before) return w.fail(.order, at + word * size);
-                            }
-                            previous = value;
+                        if (previous) |before| {
+                            if (value <= before) return w.fail(.order, at + word * size);
                         }
-                        try w.visitor.int(words.scalar, value);
+                        previous = value;
                     }
-                    return at + count * size;
-                },
-                .pstr => return w.pascal(at),
-                .pstrs => |extent| {
-                    if (extent == .located) return w.locatedStrings(extent.located, list, starts, at);
-                    const count = try w.elements(extent, list, starts, at, if (extent == .rest) 0 else pascal_length_len);
-                    var end = at;
-                    var done: usize = 0;
-                    while (if (count) |limit| done < limit else end < body.len) : (done += 1) {
-                        try w.visitor.item(end);
-                        end = try w.pascal(end);
-                    }
-                    return end;
-                },
-                .records => |records| {
-                    const fixed = fixedLenOf(records.fields);
-                    const unit = fixed orelse if (records.extent == .rest) 0 else minLenOf(records.fields);
-                    const count = try w.elements(records.extent, list, starts, at, unit);
-                    var end = at;
-                    var done: usize = 0;
-                    while (if (count) |limit| done < limit else end < body.len) : (done += 1) {
-                        if (fixed == null) try w.visitor.item(end);
-                        end = try w.fields(records.fields, end, null);
-                    }
-                    return end;
-                },
-                .variant => |framings| {
-                    const context = w.context orelse return w.fail(.version, at);
-                    const version = context.version orelse return w.fail(.version, at);
-                    const framing = framings.of(version);
-                    var value = at;
-                    var end: usize = undefined;
-                    if (framing == .bare) {
-                        end = try w.flattened(context, version, at);
-                    } else {
-                        const size = length_scalar.word.len();
-                        if (size > body.len - at) return w.fail(.truncated, at);
-                        const stated: usize = length_scalar.bits(body, at);
-                        value = at + size;
-                        const held = if (framing == .inclusive) std.math.sub(usize, stated, size) catch return w.fail(.extent, at) else stated;
-                        if (held > body.len - value) return w.fail(.extent, at);
-                        end = value + held;
-                    }
-                    try w.visitor.item(value);
-                    try w.visitor.variant(framing, body[value..end]);
-                    return end;
-                },
-                .types => {
-                    try w.visitor.bytes(body[at..], false);
-                    return body.len;
-                },
-            }
-        }
-
-        fn fields(w: *Self, list: []const Field, start: usize, top: ?[]u32) Error!usize {
-            var own: [layouts.max_fields]u32 = undefined;
-            const starts: []u32 = top orelse &own;
-            var at = start;
-            var variable = false;
-            var slot: usize = 0;
-            for (list, 0..) |field, index| {
-                starts[index] = @intCast(at);
-                if (top != null and variable) {
-                    try w.visitor.mark(slot, at);
-                    slot += 1;
                 }
-                variable = variable or fixedLen(field) == null;
-                if (field.optional and at == w.body.len) continue;
-                at = try w.one(list, starts, index, at);
-            }
-            if (top != null) starts[list.len] = @intCast(at);
-            return at;
+                return at + count * size;
+            },
+            .pstr => return w.pascal(at),
+            .pstrs => |extent| {
+                if (extent == .located) return w.locatedStrings(extent.located, list, starts, at);
+                const count = try w.elements(extent, list, starts, at, if (extent == .rest) 0 else pascal_length_len);
+                var end = at;
+                var done: usize = 0;
+                while (if (count) |limit| done < limit else end < body.len) : (done += 1) {
+                    try w.item(end);
+                    end = try w.pascal(end);
+                }
+                return end;
+            },
+            .records => |records| {
+                const fixed = fixedLenOf(records.fields);
+                const unit = fixed orelse if (records.extent == .rest) 0 else minLenOf(records.fields);
+                const count = try w.elements(records.extent, list, starts, at, unit);
+                var end = at;
+                var done: usize = 0;
+                while (if (count) |limit| done < limit else end < body.len) : (done += 1) {
+                    if (fixed == null) try w.item(end);
+                    end = try w.fields(records.fields, end, null);
+                }
+                return end;
+            },
+            .variant => |framings| {
+                const context = w.context orelse return w.fail(.version, at);
+                const version = context.version orelse return w.fail(.version, at);
+                const framing = framings.of(version);
+                var value = at;
+                var end: usize = undefined;
+                if (framing == .bare) {
+                    end = try w.flattened(context, version, at);
+                } else {
+                    const size = length_scalar.word.len();
+                    if (size > body.len - at) return w.fail(.truncated, at);
+                    const stated: usize = length_scalar.bits(body, at);
+                    value = at + size;
+                    const held = if (framing == .inclusive) std.math.sub(usize, stated, size) catch return w.fail(.extent, at) else stated;
+                    if (held > body.len - value) return w.fail(.extent, at);
+                    end = value + held;
+                }
+                try w.item(value);
+                return end;
+            },
+            .types => return body.len,
         }
+    }
 
-        fn run(w: *Self, list: []const Field, starts: []u32) Error!void {
-            const end = try w.fields(list, 0, starts);
-            if (end != w.body.len) return w.fail(.tail, end);
+    fn fields(w: *Walk, list: []const Field, start: usize, top: ?[]u32) Error!usize {
+        var own: [layouts.max_fields]u32 = undefined;
+        const starts: []u32 = top orelse &own;
+        var at = start;
+        var variable = false;
+        var slot: usize = 0;
+        for (list, 0..) |field, index| {
+            starts[index] = @intCast(at);
+            if (top != null and variable) {
+                w.mark(slot, at);
+                slot += 1;
+            }
+            variable = variable or fixedLen(field) == null;
+            if (field.optional and at == w.body.len) continue;
+            at = try w.one(list, starts, index, at);
         }
-    };
-}
+        if (top != null) starts[list.len] = @intCast(at);
+        return at;
+    }
+
+    fn run(w: *Walk, list: []const Field, starts: []u32) Error!void {
+        const end = try w.fields(list, 0, starts);
+        if (end != w.body.len) return w.fail(.tail, end);
+    }
+};
 
 pub const Decoded = struct {
     fault: t.BlockFault = .none,
@@ -447,53 +437,23 @@ pub const Decoded = struct {
     undecoded: u32 = 0,
 };
 
-const Sink = struct {
-    undecoded: usize = 0,
-    b: ?*builder.Builder = null,
-    first: usize = 0,
-
-    const Error = Allocator.Error;
-
-    fn int(_: *Sink, _: Scalar, _: u32) Error!void {}
-
-    fn pstr(_: *Sink, _: []const u8) Error!void {}
-
-    fn bytes(sink: *Sink, run: []const u8, undecoded: bool) Error!void {
-        if (undecoded) sink.undecoded += run.len;
-    }
-
-    fn variant(_: *Sink, _: Framing, _: []const u8) Error!void {}
-
-    fn item(sink: *Sink, at: usize) Error!void {
-        const b = sink.b orelse return;
-        const row = try builder.add(t.BlockItem, &b.lists.block_item, b.gpa);
-        b.lists.block_item.items(.at)[row] = @intCast(at);
-    }
-
-    fn mark(sink: *Sink, slot: usize, at: usize) Error!void {
-        const b = sink.b orelse return;
-        b.lists.block_item.items(.at)[sink.first + slot] = @intCast(at);
-    }
-};
-
 fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, starts: []u32, context: ?Context, section: usize, steps: *u64) Allocator.Error!Decoded {
-    var sink: Sink = .{ .b = b };
+    var walk: Walk = .{ .body = body, .context = context, .types = b, .section = section, .steps = steps };
     if (b) |into| {
         const items = &into.lists.block_item;
         const slots = markSlots(list);
-        sink.first = items.len;
+        walk.items_first = items.len;
         try builder.reserve(t.BlockItem, items, into.gpa, slots);
         items.len += slots;
     }
-    var walk: Walk(Sink) = .{ .body = body, .visitor = &sink, .context = context, .types = b, .section = section, .steps = steps };
     walk.run(list, starts) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Fault => {
-            if (b) |into| builder.truncate(t.BlockItem, &into.lists.block_item, sink.first);
-            return .{ .fault = walk.fault, .fault_at = @intCast(walk.fault_at), .end = @intCast(walk.fault_at), .undecoded = @intCast(sink.undecoded) };
+            if (b) |into| builder.truncate(t.BlockItem, &into.lists.block_item, walk.items_first);
+            return .{ .fault = walk.fault, .fault_at = @intCast(walk.fault_at), .end = @intCast(walk.fault_at), .undecoded = @intCast(walk.undecoded) };
         },
     };
-    return .{ .end = @intCast(body.len), .undecoded = @intCast(sink.undecoded) };
+    return .{ .end = @intCast(body.len), .undecoded = @intCast(walk.undecoded) };
 }
 
 pub fn decode(layout: t.BlockLayout, body: []const u8) Decoded {
@@ -599,51 +559,6 @@ const Versions = struct {
     }
 };
 
-const Encoder = struct {
-    gpa: Allocator,
-    out: *std.ArrayList(u8),
-
-    const Error = Allocator.Error;
-
-    fn int(encoder: *Encoder, scalar: Scalar, value: u32) Error!void {
-        scalar.putBits(try encoder.out.addManyAsSlice(encoder.gpa, scalar.word.len()), value);
-    }
-
-    fn pstr(encoder: *Encoder, text: []const u8) Error!void {
-        try encoder.out.append(encoder.gpa, @intCast(text.len));
-        try encoder.out.appendSlice(encoder.gpa, text);
-    }
-
-    fn bytes(encoder: *Encoder, run: []const u8, _: bool) Error!void {
-        try encoder.out.appendSlice(encoder.gpa, run);
-    }
-
-    fn variant(encoder: *Encoder, framing: Framing, value: []const u8) Error!void {
-        switch (framing) {
-            .bare => {},
-            .length_prefixed => try encoder.int(length_scalar, @intCast(value.len)),
-            .inclusive => try encoder.int(length_scalar, @intCast(value.len + length_scalar.word.len())),
-        }
-        try encoder.out.appendSlice(encoder.gpa, value);
-    }
-
-    fn item(_: *Encoder, _: usize) Error!void {}
-
-    fn mark(_: *Encoder, _: usize, _: usize) Error!void {}
-};
-
-pub fn encode(gpa: Allocator, out: *std.ArrayList(u8), layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!t.BlockFault {
-    var encoder: Encoder = .{ .gpa = gpa, .out = out };
-    var steps = data_space.stepsOver(body.len);
-    var walk: Walk(Encoder) = .{ .body = body, .visitor = &encoder, .context = .{ .gpa = gpa, .version = version }, .steps = &steps };
-    var starts: [layouts.max_fields + 1]u32 = undefined;
-    walk.run(layouts.fieldsOf(layout), &starts) catch |err| switch (err) {
-        error.OutOfMemory => return error.OutOfMemory,
-        error.Fault => return walk.fault,
-    };
-    return .none;
-}
-
 pub fn Words(comptime scalar: Scalar) type {
     return struct {
         bytes: []const u8,
@@ -708,22 +623,6 @@ fn indexOf(comptime list: []const Field, comptime name: []const u8) usize {
     @compileError("the layout has no field " ++ name);
 }
 
-const Skip = struct {
-    const Error = error{};
-
-    fn int(_: *Skip, _: Scalar, _: u32) Error!void {}
-
-    fn pstr(_: *Skip, _: []const u8) Error!void {}
-
-    fn bytes(_: *Skip, _: []const u8, _: bool) Error!void {}
-
-    fn variant(_: *Skip, _: Framing, _: []const u8) Error!void {}
-
-    fn item(_: *Skip, _: usize) Error!void {}
-
-    fn mark(_: *Skip, _: usize, _: usize) Error!void {}
-};
-
 pub fn Record(comptime list: []const Field) type {
     return struct {
         body: []const u8,
@@ -747,9 +646,8 @@ pub fn Record(comptime list: []const Field) type {
 
         fn at(body: []const u8, start: usize, context: ?Context) Allocator.Error!Self {
             var record: Self = .{ .body = body, .starts = undefined, .context = context };
-            var skip: Skip = .{};
             var steps = data_space.stepsOver(body.len);
-            var walk: Walk(Skip) = .{ .body = body, .visitor = &skip, .context = context, .steps = &steps };
+            var walk: Walk = .{ .body = body, .context = context, .steps = &steps };
             _ = walk.fields(list, start, &record.starts) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 error.Fault => unreachable,
