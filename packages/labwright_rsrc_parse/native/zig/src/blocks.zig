@@ -148,6 +148,7 @@ pub const Kind = union(enum) {
     unknown: struct { extent: Extent, lead: ?u8 = null },
     words: struct { scalar: Scalar, extent: Extent, rising: bool = false, stride: u32 = 1 },
     pstr,
+    slot_pstr: u32,
     pstrs: Extent,
     records: struct { fields: []const Field, extent: Extent },
     variant: Framings,
@@ -180,6 +181,7 @@ pub fn fixedLen(field: Field) ?usize {
         .version => version_scalar.word.len(),
         .float => float_len,
         .constant => |bytes| bytes.len,
+        .slot_pstr => |slot| slot,
         .bytes => |extent| fixedCount(extent),
         .unknown => |unknown| fixedCount(unknown.extent),
         .words => |words| if (fixedCount(words.extent)) |count| count * words.scalar.word.len() else null,
@@ -223,6 +225,7 @@ pub fn minLenOf(list: []const Field) usize {
             .unknown => |unknown| fixedCount(unknown.extent) orelse @intFromBool(unknown.lead != null),
             .words => |words| (fixedCount(words.extent) orelse 0) * words.scalar.word.len(),
             .pstr => pascal_length_len,
+            .slot_pstr => |slot| slot,
             .pstrs => |extent| (fixedCount(extent) orelse 0) * pascal_length_len,
             .records => |records| (fixedCount(records.extent) orelse 0) * minLenOf(records.fields),
             .variant => length_scalar.word.len(),
@@ -423,6 +426,13 @@ const Walk = struct {
                 return at + count * size;
             },
             .pstr => return w.pascal(at),
+            .slot_pstr => |slot| {
+                if (slot > body.len - at) return w.fail(.truncated, at);
+                const text_end = @as(usize, pascal_length_len) + body[at];
+                if (text_end > slot) return w.fail(.extent, at);
+                if (std.mem.indexOfNone(u8, body[at + text_end .. at + slot], &.{0})) |filled| return w.fail(.value, at + text_end + filled);
+                return at + slot;
+            },
             .pstrs => |extent| {
                 if (extent == .located) return w.locatedStrings(extent.located, list, starts, at);
                 const count = try w.elements(extent, list, starts, at, if (extent == .rest) 0 else pascal_length_len);
@@ -676,7 +686,7 @@ fn Value(comptime field: Field) type {
         .int => |scalar| scalar.word.Int(),
         .version => VersionWord,
         .float => f32,
-        .constant, .bytes, .unknown, .pstr, .variant, .types => []const u8,
+        .constant, .bytes, .unknown, .pstr, .slot_pstr, .variant, .types => []const u8,
         .words => |words| Words(words.scalar),
         .pstrs => PStrs,
         .records => |records| Records(records.fields),
@@ -741,6 +751,7 @@ pub fn Record(comptime list: []const Field) type {
                 .float => |endian| @bitCast(std.mem.readInt(u32, body[start..][0..float_len], endian)),
                 .constant, .bytes, .unknown, .types => body[start..end],
                 .pstr => body[start + pascal_length_len .. end],
+                .slot_pstr => body[start + pascal_length_len ..][0..body[start]],
                 .words => .{ .bytes = body[start..end] },
                 .pstrs => .{ .bytes = body[start..end] },
                 .records => .{ .body = body, .at = start, .end = end, .context = record.context },

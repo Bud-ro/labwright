@@ -9,7 +9,6 @@ import 'blocks/PICT_picture.dart';
 import 'blocks/TM80_type_map.dart';
 import 'blocks/VCTP_type_pool.dart';
 import 'blocks/VICD_compiled_code.dart';
-import 'blocks/VINS_embedded_vis.dart';
 import 'byte_layout.dart';
 import 'byte_record.dart';
 import 'generated/block_views.dart';
@@ -29,7 +28,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.lifp => ViLinkInfo.new,
   BlockTag.libd => ViLinkInfo.new,
   BlockTag.lids => ViLinkInfo.new,
-  BlockTag.vins => decodeEmbeddedVi,
   _ => declaredDecoderOf(tag),
 };
 
@@ -46,7 +44,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.lifp => ViLinkInfo.layout,
   BlockTag.libd => ViLinkInfo.layout,
   BlockTag.lids => ViLinkInfo.layout,
-  BlockTag.vins => Vins.layout,
   _ => declaredLayoutOf(tag),
 };
 

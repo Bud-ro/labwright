@@ -72,6 +72,10 @@ pub const emf_record = [_]Field{
     .{ .name = "parameters", .kind = .{ .bytes = .{ .sized = 1 } } },
 };
 
+pub const instance_slot = [_]Field{
+    .{ .name = "name", .kind = .{ .slot_pstr = 256 } },
+};
+
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
 };
@@ -491,6 +495,16 @@ pub const emf_metafile = [_]Field{
     .{ .name = "records", .kind = .{ .records = .{ .fields = &emf_record, .extent = .{ .until = .{ .field = 0, .last = @backingInt(catalogue.EmfRecordType.eof) } } } } },
 };
 
+pub const instance_file = [_]Field{
+    .{ .name = "signature", .kind = .{ .constant = "RSRC" } },
+    .{ .name = "rest", .kind = .{ .bytes = .rest } },
+};
+
+pub const instance_directory = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "slots", .kind = .{ .records = .{ .fields = &instance_slot, .extent = .{ .counted = 0 } } } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -543,6 +557,8 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .data_space_raster => &data_space_raster,
         .path => &path,
         .emf_metafile => &emf_metafile,
+        .instance_file => &instance_file,
+        .instance_directory => &instance_directory,
     };
 }
 
@@ -590,6 +606,7 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.dsim) => if (body.len == 16) .data_space_header_only else if (blocks.holdsBytes(body, 46, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_png else if (blocks.holdsBytes(body, 48, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_padded_png else .data_space_raster,
         @backingInt(Tag.hlpp), @backingInt(Tag.dllp) => .path,
         @backingInt(Tag.wemf) => .emf_metafile,
+        @backingInt(Tag.vins) => if (blocks.holdsBytes(body, 0, "RSRC")) .instance_file else .instance_directory,
         else => .none,
     };
 }

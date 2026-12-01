@@ -3037,3 +3037,65 @@ test "a metafile whose signature, sizes or end do not hold faults where it break
     try expectBlock(.truncated, 44, "WEMF", body[0..47]);
     try expectBlock(.truncated, 0, "WEMF", "");
 }
+
+const instance_file = "RSRC\r\n\x00\x03LVINLBVW";
+
+fn instanceSlot(comptime text: []const u8) [lw.instances.slot_len]u8 {
+    var slot: [lw.instances.slot_len]u8 = @splat(0);
+    slot[0] = text.len;
+    @memcpy(slot[1..][0..text.len], text);
+    return slot;
+}
+
+test "an instance directory is a count and that many slots, each a name and zeros" {
+    const body = word32(2) ++ instanceSlot("one.vi") ++ instanceSlot("two.vi");
+    try expectBlock(.none, 0, "VINS", &body);
+    const view = lw.blocks.View(.instance_directory).init(&body).?;
+    try testing.expectEqual(2, view.get("count"));
+    var slots = view.get("slots");
+    try testing.expectEqualStrings("one.vi", (try slots.next()).?.get("name"));
+    try testing.expectEqualStrings("two.vi", (try slots.next()).?.get("name"));
+    try testing.expectEqual(null, try slots.next());
+    try testing.expectEqualStrings("two.vi", lw.instances.name(&body, lw.instances.slotAt(2, 1)));
+    try testing.expectEqual(lw.instances.unlisted, lw.instances.slotAt(2, 2));
+    try expectBlock(.none, 0, "VINS", &word32(0));
+    try expectBlock(.none, 0, "VINS", &(word32(1) ++ instanceSlot(&@as([255]u8, @splat(0x78)))));
+    try expectBlock(.extent, 0, "VINS", &(word32(3) ++ instanceSlot("one.vi") ++ instanceSlot("two.vi")));
+    try expectBlock(.tail, 4 + lw.instances.slot_len, "VINS", &(word32(1) ++ instanceSlot("one.vi") ++ instanceSlot("two.vi")));
+    try expectBlock(.extent, 0, "VINS", body[0 .. body.len - 1]);
+    try expectBlock(.truncated, 0, "VINS", &.{ 0, 0 });
+    var filled = body;
+    filled[4 + 1 + "one.vi".len + 3] = 1;
+    try expectBlock(.value, 4 + 1 + "one.vi".len + 3, "VINS", &filled);
+    filled = body;
+    filled[body.len - 1] = 0x20;
+    try expectBlock(.value, body.len - 1, "VINS", &filled);
+}
+
+test "a section that begins with the container signature is an instance file, and any other a directory" {
+    try testing.expectEqual(t.BlockLayout.instance_file, lw.block_layouts.layoutOf(tagWord("VINS"), instance_file));
+    try testing.expectEqual(t.BlockLayout.instance_directory, lw.block_layouts.layoutOf(tagWord("VINS"), "RSR"));
+    try expectBlock(.none, 0, "VINS", instance_file);
+    try expectBlock(.none, 0, "VINS", "RSRC");
+}
+
+fn expectInstances(sections: []const u32, directories: []const u32, slots: []const u32, parts: []const Part) !void {
+    const doc = try looseDoc(parts);
+    defer doc.deinit(gpa);
+    const rows = doc.tables.instance;
+    try testing.expectEqualSlices(u32, sections, @ptrCast(rows.items(.section)));
+    try testing.expectEqualSlices(u32, directories, @ptrCast(rows.items(.directory)));
+    try testing.expectEqualSlices(u32, slots, rows.items(.slot_at));
+}
+
+test "each instance file of a block takes the slot of its position in the directory before it" {
+    const directory = word32(2) ++ instanceSlot("one.vi") ++ instanceSlot("two.vi");
+    const second = 4 + lw.instances.slot_len;
+    try expectInstances(&.{ 2, 3 }, &.{ 1, 1 }, &.{ 4, second }, &.{ .{ .tag = "MUID", .body = &word32(1) }, .{ .tag = "VINS", .body = &directory }, .{ .tag = "VINS", .index = 1, .body = instance_file }, .{ .tag = "VINS", .index = 2, .body = instance_file } });
+    try expectInstances(&.{ 1, 2, 3 }, &.{ 0, 0, 0 }, &.{ 4, second, 0 }, &.{ .{ .tag = "VINS", .body = &directory }, .{ .tag = "VINS", .index = 1, .body = instance_file }, .{ .tag = "VINS", .index = 2, .body = instance_file }, .{ .tag = "VINS", .index = 3, .body = instance_file } });
+    try expectInstances(&.{ 0, 1 }, &.{ 0, 0 }, &.{ 0, 0 }, &.{ .{ .tag = "VINS", .body = instance_file }, .{ .tag = "VINS", .index = 1, .body = instance_file } });
+    try expectInstances(&.{1}, &.{0}, &.{0}, &.{ .{ .tag = "VINS", .body = directory[0 .. directory.len - 1] }, .{ .tag = "VINS", .index = 1, .body = instance_file } });
+    try expectInstances(&.{ 1, 3 }, &.{ 0, 0 }, &.{ 4, 0 }, &.{ .{ .tag = "VINS", .body = &directory }, .{ .tag = "VINS", .index = 1, .body = instance_file }, .{ .tag = "VINS", .body = &word32(0) }, .{ .tag = "VINS", .index = 1, .body = instance_file } });
+    try expectInstances(&.{}, &.{}, &.{}, &.{ .{ .tag = "VINS", .body = &directory }, .{ .tag = "VINS", .index = 1, .body = &.{ 1, 2 } } });
+    try expectInstances(&.{}, &.{}, &.{}, &.{.{ .tag = "LVSR", .body = instance_file }});
+}

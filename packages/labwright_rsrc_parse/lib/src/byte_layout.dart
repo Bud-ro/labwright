@@ -203,12 +203,14 @@ final class FourCc extends Field {
   String get typeName => '4cc';
 }
 
-/// A Pascal string: a length byte and that many bytes.
+/// A Pascal string: a length byte and that many bytes, in a [slot] of fixed size when it has one.
 final class PStr extends Field {
-  const PStr(super.offset, {super.optional});
+  const PStr(super.offset, {this.slot, super.optional});
+
+  final int? slot;
 
   @override
-  int? get size => null;
+  int? get size => slot;
 
   static int endAt(ByteData view, int offset) => offset + 1 + view.getUint8(offset);
 
@@ -216,7 +218,7 @@ final class PStr extends Field {
   bool isIn(ByteData view) => offset < view.lengthInBytes;
 
   @override
-  int endIn(ByteData view) => endAt(view, offset);
+  int endIn(ByteData view) => slot == null ? endAt(view, offset) : offset + slot!;
 
   static String readAt(ByteData view, int offset) =>
       String.fromCharCodes(Uint8List.sublistView(view, offset + 1, endAt(view, offset)));
@@ -224,7 +226,7 @@ final class PStr extends Field {
   String read(ByteData view) => readAt(view, offset);
 
   @override
-  String get typeName => 'pstr';
+  String get typeName => slot == null ? 'pstr' : 'pstr[$slot]';
 }
 
 /// A run of bytes: [size] of them, or as many as [count] holds, or to the end of the payload.

@@ -20,6 +20,7 @@ pub const laws = struct {
     pub const heap_structure = @import("heap_structure.zig");
     pub const heap_tiers = @import("heap_tiers.zig");
     pub const images = @import("images.zig");
+    pub const instances = @import("instances.zig");
     pub const links = @import("links.zig");
     pub const metafile = @import("metafile.zig");
     pub const object_classes = @import("object_classes.zig");

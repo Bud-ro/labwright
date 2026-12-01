@@ -12,6 +12,7 @@ pub const data_space = @import("data_space.zig");
 pub const heap = @import("heap.zig");
 pub const images = @import("images.zig");
 pub const inflate = @import("inflate.zig");
+pub const instances = @import("instances.zig");
 pub const links = @import("links.zig");
 pub const snippet = @import("snippet.zig");
 pub const spans = @import("spans.zig");
@@ -52,6 +53,7 @@ pub const Doc = struct {
         if (options.spans) try spans.frameHeaps(&b, file);
         try types.decodeSections(&b, file);
         try blocks.decodeSections(&b, file);
+        try instances.pair(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
@@ -85,6 +87,7 @@ pub const Doc = struct {
         if (options.spans) try spans.frameHeaps(&b, file);
         try types.decodeSections(&b, file);
         try blocks.decodeSections(&b, file);
+        try instances.pair(&b, file);
         return .fromBlock(try b.seal(file));
     }
 

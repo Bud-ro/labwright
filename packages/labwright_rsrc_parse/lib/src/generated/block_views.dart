@@ -257,6 +257,18 @@ final class EmfRecord extends ByteRecord {
   static const layout = ByteLayout([_type, _size, _parameters]);
 }
 
+/// The slot of one instance.
+final class ViInstanceSlot extends ByteRecord {
+  ViInstanceSlot._(super.bytes) : super.decoded();
+
+  /// The file name of the instance, zero to the end of the slot.
+  String get name => _name.read(view);
+
+  static const _name = PStr(0, slot: 256);
+
+  static const layout = ByteLayout([_name]);
+}
+
 /// `CONP` / `CPC2`: the form the body of a section takes, [ViConnectorPaneIndex], [ViConnectorPaneInline].
 sealed class ViConnectorPane extends BlockView {
   ViConnectorPane._(super.layout, super.tag, super.bytes);
@@ -345,6 +357,24 @@ sealed class ViDataSpaceImage extends BlockView {
         BlockLayout.dataSpacePaddedPng => ViDataSpacePaddedPng.ofSection(section),
         BlockLayout.dataSpaceRaster => ViDataSpaceRaster.ofSection(section),
         _ => throw StateError('${section.tag} is not one of `DSIM`'),
+      };
+}
+
+/// `VINS`: the form the body of a section takes, [ViInstanceFile], [ViInstanceDirectory].
+sealed class ViInstances extends BlockView {
+  ViInstances._(super.layout, super.tag, super.bytes);
+
+  ViInstances._ofSection(super.layout, super.tag, super.section) : super.ofSection();
+
+  /// The view of [bytes] decoded as a loose `VINS` section.
+  factory ViInstances(Uint8List bytes) => ViInstances.ofSection(ViSection.loose(BlockTag.vins.tag, bytes));
+
+  /// The view of a parsed [section], in the form its body takes.
+  factory ViInstances.ofSection(ViSection section) =>
+      switch (BlockLayout.of(section.doc.tables.blockDecode.layout[section.row])) {
+        BlockLayout.instanceFile => ViInstanceFile.ofSection(section),
+        BlockLayout.instanceDirectory => ViInstanceDirectory.ofSection(section),
+        _ => throw StateError('${section.tag} is not one of `VINS`'),
       };
 }
 
@@ -3015,6 +3045,69 @@ final class ViEmfMetafile extends BlockView {
   ]);
 }
 
+/// `VINS` - VI Instance: [ViInstanceFile]
+///
+/// One instance VI of an Express VI of the caller: a whole VI file, parsed like the VI that embeds
+/// it, with its own diagram, panel and compiled code, and in two corpus files instances of its own.
+/// A section that does not begin with the `RSRC` signature is the directory, [ViInstanceDirectory].
+/// In every corpus block the directory is the first section and the instances follow in directory
+/// order; a parse pairs them in the `instance` table.
+///
+/// ```text
+/// offset  size  field     type   meaning
+/// 0       4     signature u8[4]  "RSRC", the first bytes of the file.
+/// 4       rest  rest      u8[]   The file after its signature.
+/// ```
+final class ViInstanceFile extends ViInstances {
+  /// The view of [bytes] decoded as a loose `VINS` section.
+  ViInstanceFile(Uint8List bytes) : super._(BlockLayout.instanceFile, BlockTag.vins, bytes);
+
+  /// The view of a parsed [section].
+  ViInstanceFile.ofSection(ViSection section) : super._ofSection(BlockLayout.instanceFile, BlockTag.vins, section);
+
+  static const _signature = Bytes(0, size: 4);
+  static const _rest = Bytes(4);
+
+  static const layout = ByteLayout([_signature, _rest]);
+}
+
+/// `VINS` - VI Instance Directory: [ViInstanceDirectory]
+///
+/// The names of the instances the later sections of the block hold: a count, then one 256-byte slot
+/// per instance.
+///
+/// ```text
+/// offset  size      field    type                  meaning
+/// 0       4         count    u32                   Number of instances.
+/// 4       256·count slots    ViInstanceSlot[count] One slot per instance, in section order.
+///   +0    256       name     pstr[256]             The file name of the instance, zero to the end of the
+///                                                  slot.
+/// ```
+final class ViInstanceDirectory extends ViInstances {
+  /// The view of [bytes] decoded as a loose `VINS` section.
+  ViInstanceDirectory(Uint8List bytes) : super._(BlockLayout.instanceDirectory, BlockTag.vins, bytes);
+
+  /// The view of a parsed [section].
+  ViInstanceDirectory.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.instanceDirectory, BlockTag.vins, section);
+
+  /// Number of instances.
+  int get count => _count.read(view);
+
+  int get length => _count.read(view);
+
+  /// One slot per instance, in section order.
+  ViInstanceSlot operator [](int index) {
+    final at = _slots.offset + ViInstanceSlot.layout.size! * RangeError.checkValidIndex(index, this, null, length);
+    return ViInstanceSlot._(Uint8List.sublistView(view, at, at + ViInstanceSlot.layout.size!));
+  }
+
+  static const _count = U32(0);
+  static const _slots = Entries(4, ViInstanceSlot.layout, count: _count);
+
+  static const layout = ByteLayout([_count, _slots]);
+}
+
 /// The decoder of each tag with a declared layout.
 ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -3069,6 +3162,7 @@ ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) 
   BlockTag.hlpp => ViPath.new,
   BlockTag.dllp => ViPath.new,
   BlockTag.wemf => ViEmfMetafile.new,
+  BlockTag.vins => ViInstances.new,
   _ => null,
 };
 
@@ -3126,5 +3220,6 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.hlpp => ViPathLayout.layout,
   BlockTag.dllp => ViPathLayout.layout,
   BlockTag.wemf => ViEmfMetafile.layout,
+  BlockTag.vins => ViInstanceFile.layout,
   _ => null,
 };

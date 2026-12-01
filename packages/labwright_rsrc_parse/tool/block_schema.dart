@@ -172,7 +172,8 @@ final class Words extends Fld {
 }
 
 final class PStr extends Fld {
-  const PStr(super.name, super.doc, {super.as, super.access, super.optional});
+  const PStr(super.name, super.doc, {this.slot, super.as, super.access, super.optional});
+  final int? slot;
 }
 
 final class PStrs extends Fld {
@@ -1357,8 +1358,38 @@ const blocks = [
       ),
     ],
   ),
+  Block(
+    'ViInstanceFile',
+    ['VINS'],
+    'VI Instance',
+    'One instance VI of an Express VI of the caller: a whole VI file, parsed like the VI that embeds it, with '
+        'its own diagram, panel and compiled code, and in two corpus files instances of its own. A section that does not begin with the `RSRC` signature is '
+        'the directory, [ViInstanceDirectory]. In every corpus block the directory is the first section and '
+        'the instances follow in directory order; a parse pairs them in the `instance` table.',
+    [
+      Const.text('signature', 'RSRC', '"RSRC", the first bytes of the file.'),
+      Bytes('rest', 'The file after its signature.', Extent.rest(), access: Access.none),
+    ],
+    family: 'ViInstances',
+    form: SignatureAt(0, [0x52, 0x53, 0x52, 0x43]),
+  ),
+  Block(
+    'ViInstanceDirectory',
+    ['VINS'],
+    'VI Instance Directory',
+    'The names of the instances the later sections of the block hold: a count, then one 256-byte slot per '
+        'instance.',
+    [
+      Int('count', Word.u32, 'Number of instances.'),
+      Records('slots', _instanceSlot, 'One slot per instance, in section order.', Extent.count('count'), indexed: true),
+    ],
+    family: 'ViInstances',
+  ),
 ];
 
+const _instanceSlot = Rec('ViInstanceSlot', 'The slot of one instance.', [
+  PStr('name', 'The file name of the instance, zero to the end of the slot.', slot: 256),
+]);
 const _emfRecord = Rec('EmfRecord', 'One metafile record.', [
   Int('type', Word.u32, 'The record type, an [EmfRecordType] code.', little: true),
   Int('size', Word.u32, 'Bytes of the record from its type word.', little: true, multipleOf: 4),

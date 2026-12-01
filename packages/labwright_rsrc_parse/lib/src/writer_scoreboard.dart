@@ -167,7 +167,7 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
           imageInflatedCopied += sub.imageInflatedCopiedBytes;
         } else {
           final enveloped = inflated != null && (BlockTag.of(tag!)?.isEnveloped ?? false);
-          final modeled = section == null || enveloped
+          final modeled = section == null || enveloped || tag == 'VINS' && _isRsrc(payload)
               ? null
               : section.compressed
               ? serializeBlockPayload(section.tag, payload, version: version)
@@ -223,10 +223,11 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
   return attribution;
 }
 
+bool _isRsrc(Uint8List payload) =>
+    payload.length >= 4 && payload[0] == 0x52 && payload[1] == 0x53 && payload[2] == 0x52 && payload[3] == 0x43;
+
 WriterAttribution? _attributeEmbedded(Uint8List payload, int depth) {
-  if (payload.length < 4 || payload[0] != 0x52 || payload[1] != 0x53 || payload[2] != 0x52 || payload[3] != 0x43) {
-    return null;
-  }
+  if (!_isRsrc(payload)) return null;
   try {
     final sub = attributeVi(payload, depth: depth);
     return sub.byteExact ? sub : null;

@@ -749,4 +749,25 @@ const tables = [
           'decode as a path.',
     ),
   ]),
+  Tab(
+    'instance',
+    'One row per section of a `VINS` block that holds a VI file, in section order: the instance VIs of the '
+        "caller's Express VIs. The file is the stored payload of `section`, a whole VI the caller may parse.",
+    [
+      Col('section', Scalar.u32, 'The row of `section` that holds the file.', of: 'section'),
+      Col(
+        'directory',
+        Scalar.u32,
+        'The row of `section` of the directory of the block, the section before the files that decodes as one; '
+            'meaningful when `slotAt` is not 0.',
+        of: 'section',
+      ),
+      Col(
+        'slotAt',
+        Scalar.u32,
+        "Where the slot of the instance starts within the directory's body: the slot of its position among the "
+            'files of the block; 0 when the block has no directory or the directory lists fewer.',
+      ),
+    ],
+  ),
 ];

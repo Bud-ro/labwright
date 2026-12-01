@@ -32,7 +32,10 @@ saving version. `native/zig/src/links.zig` walks it during a parse into a row of
 section (which of the three places of the first entry walked, how far the walk went, and where
 the bytes that are not decoded start) and a row of `link_entry` per walked entry (its extent,
 kind, and where the qualified name and the path of what it links lie). `ViLinkInfo` reads the
-rows. What takes more than a layout is
+rows. A `VINS` block is declared as its two forms, the directory of 256-byte name slots
+(`PStr(slot:)`) and a whole VI file; `native/zig/src/instances.zig` pairs each file with its slot
+in a row of `instance`, and the caller parses the stored bytes of the section. What takes more
+than a layout is
 hand-written beside it: `native/zig/src/images.zig` verifies the CRC-32 of every chunk and
 inflates the image data of each embedded image and the compressed ancillary chunks, and
 `lw_account_image` counts the bytes of a picture body that are modelled and the ones copied. The

@@ -159,7 +159,7 @@ void main() {
           ],
         ),
       ]);
-      expect(readEmbeddedVis(unlisted).map((vi) => vi.name), ['own.vi', null]);
+      expect(readEmbeddedVis(unlisted).map((vi) => vi.name), ['own.vi']);
     });
   });
 

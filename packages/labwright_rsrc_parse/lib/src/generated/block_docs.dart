@@ -236,8 +236,9 @@ const _viLibraryNames = <FieldDoc>[
   FieldDoc('names', 'pstr[count]', 'Library names such as `Caraya.lvlib`, a class after its library.'),
 ];
 
-const _vins = <FieldDoc>[
-  FieldDoc('file', 'u8[]', 'A whole VI file, parsed like the VI that embeds it.'),
+const _viInstanceFile = <FieldDoc>[
+  FieldDoc('signature', 'u8[4]', '"RSRC", the first bytes of the file.'),
+  FieldDoc('rest', 'u8[]', 'The file after its signature.'),
 ];
 
 const _viStringBlock = <FieldDoc>[
@@ -627,7 +628,7 @@ const Map<BlockTag, List<FieldDoc>> blockFieldDocs = {
   BlockTag.lpin: _viNodeUidSet,
   BlockTag.cnst: _viNodeUidSet,
   BlockTag.libn: _viLibraryNames,
-  BlockTag.vins: _vins,
+  BlockTag.vins: _viInstanceFile,
   BlockTag.strg: _viStringBlock,
   BlockTag.hlpt: _viStringBlock,
   BlockTag.titl: _viTitle,

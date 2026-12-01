@@ -44,6 +44,7 @@ var pictures_inflated: usize = 0;
 var links_checked: usize = 0;
 var links_stopped: usize = 0;
 var link_entries: usize = 0;
+var instances_paired: usize = 0;
 
 const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks, links, lattice };
 
@@ -148,8 +149,30 @@ fn checkLinks(doc: *const lw.Doc) void {
     if (next != entries.len) @panic("the link infos do not account for every entry");
 }
 
+fn checkInstances(doc: *const lw.Doc) void {
+    const tables = &doc.tables;
+    const rows = tables.instance;
+    var before: ?u32 = null;
+    for (rows.items(.section), rows.items(.directory), rows.items(.slot_at)) |section_id, directory_id, slot_at| {
+        const section = @backingInt(section_id);
+        if (section >= tables.section.len or tables.block_decode.items(.layout)[section] != .instance_file) @panic("an instance names no instance file");
+        if (before) |last| {
+            if (section <= last) @panic("the instances are out of section order");
+        }
+        before = section;
+        instances_paired += @intFromBool(slot_at != lw.instances.unlisted);
+        if (slot_at == lw.instances.unlisted) continue;
+        const directory = @backingInt(directory_id);
+        if (directory >= section or tables.block_decode.items(.layout)[directory] != .instance_directory) @panic("an instance names no directory before it");
+        const body = doc.body(directory_id);
+        if (@as(u64, slot_at) + lw.instances.slot_len > body.len) @panic("the slot of an instance leaves its directory");
+        if (lw.instances.name(body, slot_at).len >= lw.instances.slot_len) @panic("the name of an instance leaves its slot");
+    }
+}
+
 fn checkDoc(doc: *const lw.Doc) void {
     checkLinks(doc);
+    checkInstances(doc);
     const header: *const lw.tables.Header = @ptrCast(doc.block.ptr);
     if (header.size != doc.block.len) @panic("the header misstates the block");
     var sum: u64 = 0;
@@ -281,7 +304,7 @@ fn touch(comptime field: lw.blocks.Field, value: anytype) std.mem.Allocator.Erro
     return switch (field.kind) {
         .int, .float => @sizeOf(@TypeOf(value)),
         .version => lw.blocks.version_scalar.word.len(),
-        .constant, .bytes, .unknown, .pstr, .variant, .types => value.len,
+        .constant, .bytes, .unknown, .pstr, .slot_pstr, .variant, .types => value.len,
         .words => |words| sum: {
             var total: usize = 0;
             for (0..value.len()) |index| total += @sizeOf(@TypeOf(value.at(index)));
@@ -310,7 +333,7 @@ fn touchRecord(comptime list: []const lw.blocks.Field, record: *const lw.blocks.
             if (value) |held| total += try touch(field, held);
         } else total += try touch(field, value);
         if (field.kind == .pstr) total += lw.blocks.pascal_length_len;
-        if (field.kind == .variant) total += record.starts[index + 1] - record.starts[index] - value.len;
+        if (field.kind == .variant or field.kind == .slot_pstr) total += record.starts[index + 1] - record.starts[index] - value.len;
     }
     return total;
 }
@@ -856,5 +879,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired });
 }

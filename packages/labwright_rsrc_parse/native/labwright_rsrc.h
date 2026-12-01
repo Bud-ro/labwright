@@ -297,6 +297,8 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_DATA_SPACE_RASTER = 47, /* `ViDataSpaceRaster`, the body of `DSIM`. */
   LW_BLOCK_LAYOUT_PATH = 48, /* `ViPath`, the body of `HLPP`, `DLLP`. */
   LW_BLOCK_LAYOUT_EMF_METAFILE = 49, /* `ViEmfMetafile`, the body of `WEMF`. */
+  LW_BLOCK_LAYOUT_INSTANCE_FILE = 50, /* `ViInstanceFile`, the body of `VINS`. */
+  LW_BLOCK_LAYOUT_INSTANCE_DIRECTORY = 51, /* `ViInstanceDirectory`, the body of `VINS`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
@@ -634,6 +636,10 @@ typedef enum lw_column_id {
   LW_LINK_ENTRY_QUALIFIED_NAME_AT, /* Where the qualified name of the linked resource starts, a u32 count and that many Pascal strings; 0 for a kind that names none. */
   LW_LINK_ENTRY_PATH_AT, /* Where the path record of the linked resource starts; 0 for a kind that carries none. */
   LW_LINK_ENTRY_PATH_LEN, /* The bytes of the `PTH0` path at `pathAt`; 0 when the record is empty, of another form or does not decode as a path. */
+  /* instance: One row per section of a `VINS` block that holds a VI file, in section order: the instance VIs of the caller's Express VIs. The file is the stored payload of `section`, a whole VI the caller may parse. */
+  LW_INSTANCE_SECTION, /* The row of `section` that holds the file. */
+  LW_INSTANCE_DIRECTORY, /* The row of `section` of the directory of the block, the section before the files that decodes as one; meaningful when `slotAt` is not 0. */
+  LW_INSTANCE_SLOT_AT, /* Where the slot of the instance starts within the directory's body: the slot of its position among the files of the block; 0 when the block has no directory or the directory lists fewer. */
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
@@ -670,7 +676,8 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U8, LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
+  LW_U8, LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that

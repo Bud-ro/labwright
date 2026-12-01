@@ -551,7 +551,13 @@ enum BlockLayout {
   path,
 
   /// `ViEmfMetafile`, the body of `WEMF`.
-  emfMetafile;
+  emfMetafile,
+
+  /// `ViInstanceFile`, the body of `VINS`.
+  instanceFile,
+
+  /// `ViInstanceDirectory`, the body of `VINS`.
+  instanceDirectory;
 
   static BlockLayout of(int value) => values[value];
 }
@@ -3078,6 +3084,46 @@ final class LinkEntryTable {
   LinkEntryTable fork() => LinkEntryTable.of(length, at, end, kind, qualifiedNameAt, pathAt, pathLen);
 }
 
+/// One row per section of a `VINS` block that holds a VI file, in section order: the instance VIs of the caller's Express VIs. The file is the stored payload of `section`, a whole VI the caller may parse.
+final class InstanceTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  InstanceTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      directory = Uint32List(length),
+      slotAt = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  InstanceTable.of(this.length, this.section, this.directory, this.slotAt) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `section` that holds the file.
+  Uint32List section;
+
+  /// The row of `section` of the directory of the block, the section before the files that decodes as one; meaningful when `slotAt` is not 0.
+  Uint32List directory;
+
+  /// Where the slot of the instance starts within the directory's body: the slot of its position among the files of the block; 0 when the block has no directory or the directory lists fewer.
+  Uint32List slotAt;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    directory = Uint32List.fromList(directory);
+    slotAt = Uint32List.fromList(slotAt);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  InstanceTable fork() => InstanceTable.of(length, section, directory, slotAt);
+}
+
 /// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
   DocTables({
@@ -3122,6 +3168,7 @@ final class DocTables {
     BlockItemTable? blockItem,
     LinkInfoTable? linkInfo,
     LinkEntryTable? linkEntry,
+    InstanceTable? instance,
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
@@ -3162,7 +3209,8 @@ final class DocTables {
        blockDecode = blockDecode ?? BlockDecodeTable(0),
        blockItem = blockItem ?? BlockItemTable(0),
        linkInfo = linkInfo ?? LinkInfoTable(0),
-       linkEntry = linkEntry ?? LinkEntryTable(0);
+       linkEntry = linkEntry ?? LinkEntryTable(0),
+       instance = instance ?? InstanceTable(0);
 
   /// A copy of the bytes the document was parsed from.
   final Uint8List file;
@@ -3287,6 +3335,9 @@ final class DocTables {
   /// Every walked entry of a link info, grouped by section in body order.
   final LinkEntryTable linkEntry;
 
+  /// One row per section of a `VINS` block that holds a VI file, in section order: the instance VIs of the caller's Express VIs. The file is the stored payload of `section`, a whole VI the caller may parse.
+  final InstanceTable instance;
+
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 
@@ -3333,6 +3384,7 @@ final class DocTables {
     blockItem: blockItem.fork(),
     linkInfo: linkInfo.fork(),
     linkEntry: linkEntry.fork(),
+    instance: instance.fork(),
   );
 }
 
@@ -3564,6 +3616,9 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('link_entry.qualified_name_at', tables.linkEntry.qualifiedNameAt);
   visit('link_entry.path_at', tables.linkEntry.pathAt);
   visit('link_entry.path_len', tables.linkEntry.pathLen);
+  visit('instance.section', tables.instance.section);
+  visit('instance.directory', tables.instance.directory);
+  visit('instance.slot_at', tables.instance.slotAt);
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);

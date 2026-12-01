@@ -62,7 +62,7 @@ const int typeSpecWords = 7;
 const int blockCheckWords = 5;
 const int imageAccountingWords = 8;
 const int blockSizeBytes = Uint64List.bytesPerElement;
-const int _columnCount = 231;
+const int _columnCount = 234;
 const int _columnOffsetAt = 1;
 const int _columnLenAt = _columnOffsetAt + _columnCount;
 const int _headerWords = _columnLenAt + _columnCount;
@@ -209,10 +209,10 @@ DocTables bindTables(Uint8List document) {
   final block = document.buffer;
   final header = block.asUint64List(0, _headerWords);
   return DocTables(
-    file: _u8(block, header, 227),
-    inflated: _u8(block, header, 228),
-    strings: _u8(block, header, 229),
-    spanStrings: _u8(block, header, 230),
+    file: _u8(block, header, 230),
+    inflated: _u8(block, header, 231),
+    strings: _u8(block, header, 232),
+    spanStrings: _u8(block, header, 233),
     container: ContainerTable.of(
       header[_columnLenAt + 0],
       _u16(block, header, 0),
@@ -520,6 +520,12 @@ DocTables bindTables(Uint8List document) {
       _u32(block, header, 224),
       _u32(block, header, 225),
       _u32(block, header, 226),
+    ),
+    instance: InstanceTable.of(
+      header[_columnLenAt + 227],
+      _u32(block, header, 227),
+      _u32(block, header, 228),
+      _u32(block, header, 229),
     ),
   );
 }

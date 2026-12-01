@@ -359,6 +359,8 @@ pub const BlockLayout = enum(u8) {
     data_space_raster,
     path,
     emf_metafile,
+    instance_file,
+    instance_directory,
 };
 
 pub const ObjectFields = packed struct(u8) {
@@ -508,6 +510,8 @@ pub const BlockItemId = enum(u32) { _ };
 pub const LinkInfoId = enum(u32) { _ };
 
 pub const LinkEntryId = enum(u32) { _ };
+
+pub const InstanceId = enum(u32) { _ };
 
 pub const Container = struct {
     file_type: u32,
@@ -847,6 +851,12 @@ pub const LinkEntry = struct {
     path_len: u32,
 };
 
+pub const Instance = struct {
+    section: SectionId,
+    directory: SectionId,
+    slot_at: u32,
+};
+
 pub const Lists = struct {
     container: std.MultiArrayList(Container) = .empty,
     block: std.MultiArrayList(Block) = .empty,
@@ -885,6 +895,7 @@ pub const Lists = struct {
     block_item: std.MultiArrayList(BlockItem) = .empty,
     link_info: std.MultiArrayList(LinkInfo) = .empty,
     link_entry: std.MultiArrayList(LinkEntry) = .empty,
+    instance: std.MultiArrayList(Instance) = .empty,
 };
 
 pub const rows = .{
@@ -925,6 +936,7 @@ pub const rows = .{
     .block_item = BlockItem,
     .link_info = LinkInfo,
     .link_entry = LinkEntry,
+    .instance = Instance,
 };
 
 pub const Tables = struct {
@@ -965,6 +977,7 @@ pub const Tables = struct {
     block_item: std.MultiArrayList(BlockItem).Slice = .empty,
     link_info: std.MultiArrayList(LinkInfo).Slice = .empty,
     link_entry: std.MultiArrayList(LinkEntry).Slice = .empty,
+    instance: std.MultiArrayList(Instance).Slice = .empty,
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
@@ -1206,13 +1219,16 @@ pub const ColumnId = enum(u32) {
     link_entry_qualified_name_at,
     link_entry_path_at,
     link_entry_path_len,
+    instance_section,
+    instance_directory,
+    instance_slot_at,
     arena_file,
     arena_inflated,
     arena_strings,
     arena_span_strings,
 };
 
-pub const column_count = 231;
+pub const column_count = 234;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -1431,6 +1447,9 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u8,
     .u8,
+    .u32,
+    .u32,
+    .u32,
     .u32,
     .u32,
     .u32,

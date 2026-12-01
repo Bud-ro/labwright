@@ -291,7 +291,7 @@ Field _evaluate(_FieldDecl decl, Map<String, Field> siblings, Map<String, _Layou
     'F32' => F32(offset, endian: endian, optional: optional),
     'PackedWord' => PackedWord(offset, optional: optional),
     'FourCc' => FourCc(offset, optional: optional),
-    'PStr' => PStr(offset, optional: optional),
+    'PStr' => PStr(offset, slot: named['slot'] == null ? null : int.parse(named['slot']!), optional: optional),
     'Bytes' => Bytes(offset, size: size, count: count, sized: sized, optional: optional),
     'Unknown' => Unknown(offset, size: size, sized: sized, optional: optional),
     'U16List' => U16List(offset, endian: endian, length: length, count: count, optional: optional),
@@ -519,7 +519,7 @@ int _minSize(schema.Fld field) => switch (field) {
   schema.Const(:final value) => value.length,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) => extent.length ?? 0,
   schema.Words(:final word, :final extent) => (extent.length ?? 0) * word.size,
-  schema.PStr() => _pascalLengthSize,
+  schema.PStr(:final slot) => slot ?? _pascalLengthSize,
   schema.PStrs(:final extent) => (extent.length ?? 0) * _pascalLengthSize,
   schema.Records(:final record, :final extent) => (extent.length ?? 0) * _minSizeOf(record.fields),
   schema.Variant() => schema.Word.u32.size,
@@ -529,7 +529,7 @@ int _minSize(schema.Fld field) => switch (field) {
 int _minSizeOf(Iterable<schema.Fld> fields) => fields.fold(0, (sum, field) => sum + _minSize(field));
 
 bool _isFixed(schema.Fld field) => switch (field) {
-  schema.Int() || schema.VersionWord() || schema.Float() || schema.Const() => true,
+  schema.Int() || schema.VersionWord() || schema.Float() || schema.Const() || schema.PStr(slot: _?) => true,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) || schema.Words(:final extent) => extent.length != null,
   schema.PStr() || schema.PStrs() || schema.Variant() || schema.Types() => false,
   schema.Records(:final record, :final extent) => extent.length != null && record.fields.every(_isFixed),
@@ -684,7 +684,8 @@ String _initializer(schema.Fld field, int offset, List<schema.Fld> fields) {
       if (little) args.add('endian: Endian.little');
       extent(field.extent, 'length');
       ctor = '${word.dartField}List';
-    case schema.PStr():
+    case schema.PStr(:final slot):
+      if (slot != null) args.add('slot: $slot');
       ctor = 'PStr';
     case schema.PStrs():
       extent(field.extent, 'length');
@@ -1262,6 +1263,7 @@ String _zigKind(schema.Fld field, List<schema.Fld> fields) => switch (field) {
   schema.Words(:final word, :final little, :final extent, :final rising, :final stride) =>
     '.{ .words = .{ .scalar = ${_zigScalar(word, little)}, .extent = ${_zigExtent(extent, fields)}'
         '${rising ? ', .rising = true' : ''}${stride == 1 ? '' : ', .stride = $stride'} } }',
+  schema.PStr(:final int slot) => '.{ .slot_pstr = $slot }',
   schema.PStr() => '.pstr',
   schema.PStrs(:final extent) => '.{ .pstrs = ${_zigExtent(extent, fields)} }',
   schema.Records(:final record, :final extent) =>
