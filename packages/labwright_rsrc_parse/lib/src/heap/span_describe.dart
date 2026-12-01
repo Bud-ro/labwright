@@ -274,15 +274,15 @@ HeapSpanInfo describeHeapSpan(Uint8List body, HeapSpan span, String sectionTag) 
     switch (attr.kind) {
       case HeapAttrKind.color:
         return make(HeapSpanKind.color, title, 'Colour.', value: HeapColorValue(attr.isTransparent ? null : attr.rgb));
-      case HeapAttrKind.controlParam:
+      case HeapAttrKind.controlParam when attr.asDouble != null:
         return make(
           HeapSpanKind.attribute,
           title,
           'Numeric-control parameter (f64).',
-          value: HeapDoubleValue(attr.asDouble ?? 0),
+          value: HeapDoubleValue(attr.asDouble!),
         );
-      case HeapAttrKind.stringBlob:
-        return make(HeapSpanKind.text, title, 'String/blob.', value: HeapTextValue(attr.asString ?? ''));
+      case HeapAttrKind.stringBlob when attr.asString != null:
+        return make(HeapSpanKind.text, title, 'String/blob.', value: HeapTextValue(attr.asString!));
       case HeapAttrKind.rectangle:
         final rect = attr.asRect;
         return make(

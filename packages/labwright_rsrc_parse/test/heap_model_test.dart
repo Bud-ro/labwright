@@ -224,6 +224,20 @@ void main() {
     }
   });
 
+  test('a scalar attribute catalogued as a control parameter or a string is described by its scalar', () {
+    final spans = describeHeapBody(heapBody([0x26, 0x20, 0x07, 0x46, 0x6c, 0x01, 0x02]), 'FPHb');
+    expect(
+      [
+        for (final span in spans.skip(1))
+          switch (span.value) {
+            HeapNumberValue(:final value, :final width) => (span.title, value, width),
+            final other => other,
+          },
+      ],
+      [('26 · stdNumMin', 7, HeapAttrWidth.u8), ('46 · constValue', 0x0102, HeapAttrWidth.u16)],
+    );
+  });
+
   test('heap scanners and model builders are total over arbitrary bytes and stay in-bounds', () {
     expectTotal(5, 3000, 250, (b) {
       for (final r in heapC4RecordsFromDecoded([dsec(b)])) {
