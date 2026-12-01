@@ -163,6 +163,19 @@ void main() {
     expect(g.undecoded, [5, 6]);
   });
 
+  test('a refnum has a client list only where its kind carries one and the descriptor has room', () {
+    final pool = ViTypePool(
+      poolOf([
+        descriptor(TypeCode.refnum, [0, ViRefnumKind.queue.code, 0, 1, 0, 5]),
+        descriptor(TypeCode.refnum, [0, ViRefnumKind.visa.code, 0, 5, ...'Instr'.codeUnits, 0]),
+        descriptor(TypeCode.refnum, [0, ViRefnumKind.lvObjectControl.code]),
+      ]),
+    );
+    final queue = pool[0] as ViRefnumType;
+    expect((queue.clientCount, queue.clientIndexAt(0)), (1, 5));
+    expect([(pool[1] as ViRefnumType).clientCount, (pool[2] as ViRefnumType).clientCount], [null, null]);
+  });
+
   test('serializedDefaultSize: fixed-width leaves, cluster is the member sum, variable/unknown are null', () {
     final pool = ViTypePool(
       poolOf([

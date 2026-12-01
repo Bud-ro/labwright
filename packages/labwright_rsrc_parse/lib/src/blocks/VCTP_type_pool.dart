@@ -612,17 +612,28 @@ enum ViMeasureDataFlavor {
   static ViMeasureDataFlavor? ofCode(int code) => _byCode[code];
 }
 
-/// `0x70`: a reference with a kind word, a client count and one pool index per client, then
-/// a body not decoded.
+/// `0x70`: a reference with a kind word and, for a kind whose [ViRefnumKind.hasClientList] is
+/// set, a client count and one pool index per client. TODO: the bytes after the kind word of
+/// the other kinds, and the bytes after a client list, are not decoded.
 final class ViRefnumType extends ViType {
   ViRefnumType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._(exact: false);
 
   int get refKind => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead);
 
-  /// Types the reference is parameterised by: one, the record cluster, for a datalog.
-  int get clientCount => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + 2);
+  /// Types the reference is parameterised by: one, the record cluster, for a datalog. Null for
+  /// a kind that carries no client list, and where the descriptor has no room for the count.
+  int? get clientCount {
+    if (!(refnumKind?.hasClientList ?? false)) return null;
+    final at = offset + _descriptorHead + _clientCountAfterHead;
+    return at + 2 <= _labelStart ? ByteData.sublistView(bytes).getUint16(at) : null;
+  }
 
-  int clientIndexAt(int index) => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + 4 + 2 * index);
+  int clientIndexAt(int index) =>
+      ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + _clientsAfterHead + 2 * index);
+
+  static const int _clientCountAfterHead = 2;
+
+  static const int _clientsAfterHead = 4;
 
   /// Null for a code [ViRefnumKind] does not name.
   ViRefnumKind? get refnumKind => ViRefnumKind.ofCode(refKind);
@@ -632,8 +643,9 @@ final class ViRefnumType extends ViType {
   /// padded to an even length (`Option Parser.lvlib`, `Option.lvclass`); the root class is the
   /// bare text `LabVIEW Object`. Empty for any other kind.
   List<String> get classQualifiedName {
-    if (refnumKind != ViRefnumKind.classInstance) return const [];
-    final at = offset + _descriptorHead + 4 + 2 * clientCount;
+    final clients = clientCount;
+    if (refnumKind != ViRefnumKind.classInstance || clients == null) return const [];
+    final at = offset + _descriptorHead + _clientsAfterHead + 2 * clients;
     if (at >= end) return const [];
     final count = bytes[at];
     final limit = at + 1 + count;
@@ -658,13 +670,13 @@ final class ViRefnumType extends ViType {
 /// where a member says otherwise.
 enum ViRefnumKind {
   generic(0),
-  dataLog(1),
+  dataLog(1, hasClientList: true),
   byteStream(2),
   device(3),
   occurrence(4),
   tcpConnection(5),
   autoRef(7),
-  lvObjectControl(8),
+  lvObjectControl(8, hasClientList: true),
   menu(9),
 
   /// Flattened as `[u32 length][name]`.
@@ -677,8 +689,8 @@ enum ViRefnumKind {
   /// Flattened as `[u32 length][resource name]`.
   ivi(15),
   udpConnection(16),
-  notifier(17),
-  queue(18),
+  notifier(17, hasClientList: true),
+  queue(18, hasClientList: true),
   irdaConnection(19),
   userDefined(20),
 
@@ -686,7 +698,7 @@ enum ViRefnumKind {
   userDefinedTag(21),
   eventRegistration(23),
   dotNet(24),
-  userEvent(25),
+  userEvent(25, hasClientList: true),
   callback(27),
 
   /// Flattened as `[u32 length][tag]`, then two more length-prefixed strings, a `u32` and a
@@ -696,15 +708,17 @@ enum ViRefnumKind {
   /// Flattened as `[u32 levels]`, then a Pascal library name padded to four bytes, four `u16`
   /// version words per level and, unless the single level is version zero, one
   /// `[u32 length][bytes]` per level.
-  classInstance(30),
+  classInstance(30, hasClientList: true),
   bluetoothConnection(31),
-  dataValueReference(32),
-  fifo(33),
+  dataValueReference(32, hasClientList: true),
+  fifo(33, hasClientList: true),
   tdmsFile(34);
 
-  const ViRefnumKind(this.code);
+  const ViRefnumKind(this.code, {this.hasClientList = false});
 
   final int code;
+
+  final bool hasClientList;
 
   static final Map<int, ViRefnumKind> _byCode = {for (final kind in values) kind.code: kind};
 

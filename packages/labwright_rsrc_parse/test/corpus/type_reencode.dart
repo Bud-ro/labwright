@@ -63,7 +63,15 @@ const _laws = {
 
 Map<String, int> _census(CorpusVi vi) {
   final c = <String, int>{};
-  for (final type in vi.model?.types ?? const <ViType>[]) {
+  final types = vi.model?.types ?? const <ViType>[];
+  for (final type in types) {
+    if (type case ViRefnumType(:final clientCount?)) {
+      var fits = 2 + 2 * clientCount <= type.undecoded.length;
+      for (var i = 0; fits && i < clientCount; i++) {
+        fits = type.clientIndexAt(i) < types.length;
+      }
+      if (!fits) c['refnumClients'] = (c['refnumClients'] ?? 0) + 1;
+    }
     final reencoded = _reencoded(type);
     if (reencoded == null) continue;
     final (kind, bytes) = reencoded;
@@ -81,6 +89,10 @@ Map<String, int> _census(CorpusVi vi) {
 const typeReencodeLaw = CorpusLaw('type_reencode', _census);
 
 void typeReencodeTests() {
+  test('every refnum client list lies inside its descriptor and names pool types', () async {
+    expect(await typeReencodeLaw.nonzero(const {'refnumClients'}), isEmpty);
+  });
+
   test('every descriptor of a kind with an encoder re-encodes to its own bytes', () async {
     expect(await typeReencodeLaw.nonzero(_laws), isEmpty);
   });
