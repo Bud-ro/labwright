@@ -416,8 +416,8 @@ typedef struct lw_loose_section {
   uint32_t compressed;
 } lw_loose_section;
 
-/* Gives the own section at `sec_rel` the next `len` bytes of the edit payloads; `flags` are
-   `lw_edit_flag` bits. */
+/* Gives the section at `sec_rel`, of either space, the next `len` bytes of the edit payloads;
+   `flags` are `lw_edit_flag` bits. */
 typedef struct lw_edit {
   uint32_t sec_rel;
   uint32_t len;
@@ -434,7 +434,8 @@ lw_status lw_parse_sections(const uint8_t *file, size_t file_len, const uint8_t 
                             uint32_t flags, lw_doc **out, uint64_t *detail);
 
 /* Re-emits the document's file with `edits` applied; their payloads lie back to back in
-   `payloads`. `flags` are `lw_emit_flag` bits. */
+   `payloads`. `flags` are `lw_emit_flag` bits. A section of either space whose data moves has
+   every descriptor at its old `sec_rel` rebound to the new one. */
 lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, const uint8_t *payloads,
                   size_t payloads_len, uint32_t flags, lw_bytes **out, uint64_t *detail);
 

@@ -7,7 +7,7 @@ const Vi = common.Vi;
 
 pub const name = "reemit";
 
-pub const Key = enum { redeflate, reencoded, realigned, grown, aligned };
+pub const Key = enum { redeflate, reencoded, realigned, grown, aligned, moved_packed, moved_realigned, moved_shrunk, embedded_edit };
 
 pub const Row = common.Counts(Key);
 
@@ -15,6 +15,8 @@ pub const empty: Row = .initFill(0);
 
 const growth: [3]u8 = @splat(0);
 const alignment = 4;
+const stored_growth: [5]u8 = @splat(0xc3);
+const min_shrinkable = 2;
 
 fn isSegment(list: []const common.Segment, sec_rel: u32) bool {
     for (list) |segment| {
@@ -54,6 +56,43 @@ fn holds(arena: Allocator, doc: *const lw.Doc, realign: bool, edits: []const lw.
     return sameContent(doc, &again);
 }
 
+fn onlyPayloadChanged(arena: Allocator, doc: *const lw.Doc, target: usize, payload: []const u8, realign: bool) Allocator.Error!bool {
+    const before = doc.tables.section;
+    const edit: lw.Edit = .{ .sec_rel = before.items(.sec_rel)[target], .payload = payload };
+    const out = try common.emitted(arena, doc, realign, &.{edit}) orelse return false;
+    const again = try common.parsed(arena, out) orelse return false;
+    const after = again.tables.section;
+    if (after.len != before.len or common.ownSections(&again) != common.ownSections(doc)) return false;
+    for (0..before.len) |row| {
+        if (before.items(.tag)[row] != after.items(.tag)[row] or before.items(.index)[row] != after.items(.index)[row] or
+            before.items(.space)[row] != after.items(.space)[row]) return false;
+        const want = if (row == target) payload else doc.stored(common.sectionId(row));
+        if (!std.mem.eql(u8, again.stored(common.sectionId(row)), want)) return false;
+    }
+    return true;
+}
+
+fn movingEdits(arena: Allocator, doc: *const lw.Doc, list: []const common.Segment, row: *Row) Allocator.Error!void {
+    const sections = doc.tables.section;
+    const own = common.ownSections(doc);
+    var lowest: ?usize = null;
+    for (sections.items(.sec_rel)[0..own], 0..) |sec_rel, at| {
+        if (isSegment(list, sec_rel) and (lowest == null or sec_rel < sections.items(.sec_rel)[lowest.?])) lowest = at;
+    }
+    if (lowest) |target| {
+        const stored = doc.stored(common.sectionId(target));
+        const grown = try std.mem.concat(arena, u8, &.{ stored, &stored_growth });
+        if (!try onlyPayloadChanged(arena, doc, target, grown, false)) row.getPtr(.moved_packed).* += 1;
+        if (!try onlyPayloadChanged(arena, doc, target, grown, true)) row.getPtr(.moved_realigned).* += 1;
+        if (stored.len >= min_shrinkable and !try onlyPayloadChanged(arena, doc, target, stored[0 .. stored.len / 2], true)) row.getPtr(.moved_shrunk).* += 1;
+    }
+    for (own..sections.len) |target| {
+        if (!isSegment(list, sections.items(.sec_rel)[target])) continue;
+        const grown = try std.mem.concat(arena, u8, &.{ doc.stored(common.sectionId(target)), &stored_growth });
+        if (!try onlyPayloadChanged(arena, doc, target, grown, true)) row.getPtr(.embedded_edit).* += 1;
+    }
+}
+
 pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     const doc = vi.doc orelse return;
     var arena_state: std.heap.ArenaAllocator = .init(vi.gpa);
@@ -62,6 +101,7 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     const list = try common.segments(arena, doc) orelse return;
     const sections = doc.tables.section;
     const own = common.ownSections(doc);
+    try movingEdits(arena, doc, list, row);
     if (own == 0) return;
 
     var edits: std.ArrayList(lw.Edit) = .empty;

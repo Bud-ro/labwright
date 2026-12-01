@@ -81,7 +81,7 @@ pub fn segments(arena: Allocator, doc: *const lw.Doc) Allocator.Error!?[]const S
     const info_offset = tables.container.items(.info_offset)[0];
     if (data_offset > info_offset or info_offset > tables.file.len) return null;
     const data = tables.file[data_offset..info_offset];
-    const sec_rels = try arena.dupe(u32, tables.section.items(.sec_rel)[0..ownSections(doc)]);
+    const sec_rels = try arena.dupe(u32, tables.section.items(.sec_rel));
     std.mem.sort(u32, sec_rels, {}, std.sort.asc(u32));
     var list: std.ArrayList(Segment) = .empty;
     var pos: usize = 0;

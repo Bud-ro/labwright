@@ -56,13 +56,12 @@ pub fn emit(gpa: Allocator, tables: *const t.Tables, edits: []const Edit, option
     const data_offset: usize = tables.container.items(.data_offset)[0];
     const info_offset: usize = tables.container.items(.info_offset)[0];
     const data = file[data_offset..info_offset];
-    const own: usize = tables.container.items(.own_sections)[0];
 
     var arena_state: std.heap.ArenaAllocator = .init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
-    const sec_rels = try arena.dupe(u32, tables.section.items(.sec_rel)[0..own]);
+    const sec_rels = try arena.dupe(u32, tables.section.items(.sec_rel));
     std.mem.sortUnstable(u32, sec_rels, {}, std.sort.asc(u32));
 
     const sorted_edits = try arena.alloc(Keyed, edits.len);
@@ -169,11 +168,7 @@ pub fn emit(gpa: Allocator, tables: *const t.Tables, edits: []const Edit, option
                 diagnostic.detail = sec_rel;
                 return error.UnaccountedMove;
             }
-            for (described) |keyed| {
-                if (bytes.be32(layout.info, keyed.at + container.descriptor.space) == container.spaceWord(.own)) {
-                    bytes.putBe32(info_out, keyed.at + container.descriptor.sec_rel, moved);
-                }
-            }
+            for (described) |keyed| bytes.putBe32(info_out, keyed.at + container.descriptor.sec_rel, moved);
             if (final_sec_rel == sec_rel) bytes.putBe32(info_out, layout.name_table_at + container.name_table.sec_rel, moved);
             bytes.putBe32(out, at, @intCast(segment.source.len));
             at += container.word_size;

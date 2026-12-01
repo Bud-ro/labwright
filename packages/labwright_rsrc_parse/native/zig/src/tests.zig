@@ -228,6 +228,35 @@ test "an edit moves the sections after it and rebinds their descriptors" {
     try testing.expectEqualSlices(u8, file, same);
 }
 
+test "an edit moves an embedded section with the own ones and may replace one" {
+    const file = try fixture(true);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(u32, &.{ 0, 8, 28, 16 }, doc.tables.section.items(.sec_rel));
+
+    for ([_]bool{ false, true }) |realign| {
+        const grown = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &@as([9]u8, @splat(7)) }}, .{ .realign = realign });
+        defer gpa.free(grown);
+        const moved = try lw.Doc.parse(gpa, grown, .{});
+        defer moved.deinit(gpa);
+        const sec_rels: []const u32 = if (realign) &.{ 0, 16, 36, 24 } else &.{ 0, 13, 33, 21 };
+        try testing.expectEqualSlices(u32, sec_rels, moved.tables.section.items(.sec_rel));
+        try testing.expectEqualSlices(t.SectionSpace, &.{ .own, .own, .own, .embedded }, moved.tables.section.items(.space));
+        try testing.expectEqualSlices(u8, &.{ 5, 6 }, moved.stored(@fromBackingInt(@intCast(1))));
+        try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, moved.stored(@fromBackingInt(@intCast(2))));
+        try testing.expectEqualStrings("My.lvlib", moved.stored(@fromBackingInt(@intCast(3))));
+    }
+
+    const renamed = try doc.emit(gpa, &.{.{ .sec_rel = 16, .payload = "Another.lvlib" }}, .{});
+    defer gpa.free(renamed);
+    const edited = try lw.Doc.parse(gpa, renamed, .{});
+    defer edited.deinit(gpa);
+    try testing.expectEqualSlices(u32, &.{ 0, 8, 36, 16 }, edited.tables.section.items(.sec_rel));
+    try testing.expectEqualStrings("Another.lvlib", edited.stored(@fromBackingInt(@intCast(3))));
+    try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, edited.stored(@fromBackingInt(@intCast(2))));
+}
+
 test "an edit that names no section, or one twice, is refused" {
     const file = try fixture(false);
     defer gpa.free(file);
