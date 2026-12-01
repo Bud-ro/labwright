@@ -9,6 +9,7 @@ with Lw.Container;
 with Lw.Document;
 with Lw.Envelope;
 with Lw.Octets;
+with Lw.Reader;
 with Lw.Records;
 with Lw.Tables;     use Lw.Tables;
 with Lw.Texts;
@@ -243,6 +244,28 @@ procedure Lw_Tests is
       Expect (Stored (Embedded, 3) = Sevens, "an edit names an embedded section");
       Expect (Stored (Embedded, 2) = [9, 9, 9], "the section after an embedded edit");
    end Edit_Keeps_Embedded_Sections;
+
+   procedure Reader_Reads_The_Cells is
+      Doc   : constant Bytes := Parsed (Fixture (True));
+      Valid : Boolean;
+   begin
+      Reader.Check (Doc, Valid);
+      Expect (Valid, "a sealed block is readable");
+      for Column in Column_Id loop
+         Expect (Reader.Rows (Doc, Column) = Column_Length (Doc, Column), "rows of a column");
+         if Reader.Is_Word (Column) then
+            for Row in 0 .. Reader.Rows (Doc, Column) - 1 loop
+               Expect (Reader.Word_Cell (Doc, Column, Row) = Cell (Doc, Column, Row), "a word cell");
+            end loop;
+         end if;
+      end loop;
+      Expect
+        (Reader.Byte_Cell (Doc, Col_Section_Space, 3) = Section_Space'Pos (Embedded), "a byte cell");
+      Reader.Check (Doc (0 .. Doc'Last - 1), Valid);
+      Expect (not Valid, "a block cut short is not readable");
+      Reader.Check (Doc (0 .. 7), Valid);
+      Expect (not Valid, "a block without its header is not readable");
+   end Reader_Reads_The_Cells;
 
    procedure Bad_Edits_Are_Refused is
       File   : constant Bytes := Fixture (False);
@@ -1252,6 +1275,7 @@ begin
    Run ("a file that is not a container is refused with what is wrong", Not_A_Container_Is_Refused'Access);
    Run ("an edit moves the sections after it and rebinds their descriptors", Edit_Moves_Sections'Access);
    Run ("an edit keeps and edits the embedded sections", Edit_Keeps_Embedded_Sections'Access);
+   Run ("the typed reader reads the cells of a sealed block", Reader_Reads_The_Cells'Access);
    Run ("an edit that names no section, or one twice, is refused", Bad_Edits_Are_Refused'Access);
    Run ("edits that outgrow the offsets of a container are refused", Outgrown_Edits_Are_Refused'Access);
    Run ("a section no descriptor accounts for cannot move", Unaccounted_Section_Cannot_Move'Access);

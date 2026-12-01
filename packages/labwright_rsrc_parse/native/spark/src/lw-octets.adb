@@ -51,14 +51,6 @@ package body Lw.Octets is
       or Shift_Left (U32 (B (At_Offset + 1)), U8_Bits)
       or U32 (B (At_Offset)));
 
-   procedure Same_Bytes_Same_Host_U32 (Source : Bytes; From : Position; Target : Bytes; To : Position) is
-   begin
-      pragma Assert (Target (To) = Source (From));
-      pragma Assert (Target (To + 1) = Source (From + 1));
-      pragma Assert (Target (To + 2) = Source (From + 2));
-      pragma Assert (Target (To + 3) = Source (From + 3));
-   end Same_Bytes_Same_Host_U32;
-
    function Host_U64 (B : Bytes; At_Offset : Position) return U64 is
      (Shift_Left (U64 (Host_U32 (B, At_Offset + U32_Size)), U32'Size) or U64 (Host_U32 (B, At_Offset)));
 

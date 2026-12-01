@@ -73,14 +73,6 @@ is
    function Host_U64 (B : Bytes; At_Offset : Position) return U64 with
      Pre => Fits (B, At_Offset, U64_Size);
 
-   procedure Same_Bytes_Same_Host_U32 (Source : Bytes; From : Position; Target : Bytes; To : Position) with
-     Ghost,
-     Pre  =>
-       Fits (Source, From, U32_Size)
-       and then Fits (Target, To, U32_Size)
-       and then Same_Bytes (Source, From, Target, To, U32_Size),
-     Post => Host_U32 (Source, From) = Host_U32 (Target, To);
-
    procedure Put_Host_U16 (B : in out Bytes; At_Offset : Position; Value : U16) with
      Inline,
      Pre  => Fits (B, At_Offset, U16_Size),

@@ -156,25 +156,6 @@ is
             Graphs,
             Strings'Length);
 
-   function Is_Word (Kind : Tables.Scalar) return Boolean is (Kind in Tables.Scalar_U32 | Tables.Scalar_I32);
-
-   procedure Other_Row_Kept
-     (Before : Bytes; After : Bytes; L : Layout; Column : Tables.Column_Id; Row : Offset; Other : Offset)
-   with
-     Ghost,
-     Pre  =>
-       Well_Formed (L)
-       and then L.Size = Before'Length
-       and then Is_Word (Tables.Column_Scalar (Column))
-       and then Row < L.Lengths (Column)
-       and then Other < L.Lengths (Column)
-       and then Other /= Row
-       and then
-         Octets.Unchanged_Outside (Before, After, L.Offsets (Column) + Octets.U32_Size * Row, Octets.U32_Size),
-     Post =>
-       Octets.Host_U32 (After, L.Offsets (Column) + Octets.U32_Size * Other)
-       = Octets.Host_U32 (Before, L.Offsets (Column) + Octets.U32_Size * Other);
-
    type View is record
       File_At     : Offset;
       File_Length : Offset;

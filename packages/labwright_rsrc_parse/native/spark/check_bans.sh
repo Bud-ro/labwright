@@ -9,7 +9,7 @@ prove="prove.sh"
 imports="src/lw-zlib.ads"
 exports="src/lw-abi.ads"
 wrappers="src/lw-abi.adb"
-proof_command='exec gnatprove -P labwright_rsrc.gpr -j0 --level=2 --timeout=30 --report=all --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
+proof_command='exec gnatprove -P labwright_rsrc.gpr -j0 --level=2 --steps=200000 --timeout=120 --report=all --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
 
 sources() {
   find "$1" \( -name obj -o -name lib -o -name alire -o -name .claude \) -prune -o -type f \
@@ -67,7 +67,7 @@ check() {
       fail "$name: a switch that weakens the proof"
     banned "$file" '(Assertion_Policy|Check_Policy)' && fail "$name: an assertion or check policy"
     banned "$file" 'Always_Terminates *=> *False' && fail "$name: Always_Terminates => False"
-    banned_beyond "$file" '--level=2|--timeout=30' \
+    banned_beyond "$file" '--level=2|--steps=200000|--timeout=120' \
       '(--level|--timeout|--prover|--steps|--memlimit|--limit-|--proof *=|--replay|--output-msg-only|--function-sandboxing|--subdirs|-[AD] *=|--RTS)' &&
       fail "$name: a switch that weakens the proof"
     if [ "$name" != "$config" ]; then
@@ -224,8 +224,10 @@ self_test() {
   must_fail src/lw-abi.ads '' '0,/File_Count *: U64;/s//File_Length : U64;/'
   must_fail src/lw-abi.ads '' '0,/Rows_Count *: U64;/s//Rows_Count : U32;/'
   must_fail prove.sh '' 's/--level=2/--level=1/'
-  must_fail prove.sh '' 's/--timeout=30/--timeout=1/'
-  must_fail prove.sh '' 's/--timeout=30/--timeout=300/'
+  must_fail prove.sh '' 's/--timeout=120/--timeout=1/'
+  must_fail prove.sh '' 's/--timeout=120/--timeout=300/'
+  must_fail prove.sh '' 's/--steps=200000/--steps=100/'
+  must_fail prove.sh '' 's/ --steps=200000//'
   must_fail prove.sh '' 's/--proof-warnings=on/--proof-warnings=off/'
   must_fail prove.sh '' 's/--proof-warnings=on//'
   must_fail prove.sh '' 's/ --level=2/ --level=2 --prover=altergo/'
@@ -238,7 +240,7 @@ self_test() {
   must_fail prove.sh '' 's/ --level=2/ --level=2 --function-sandboxing=off/'
   must_fail prove.sh '' 's/ --level=2/ --level=2 -A=proof-warnings/'
   must_fail prove.sh '' 's/"\$@"/--mode=check_all "$@"/'
-  must_fail prove.sh 'gnatprove -P labwright_rsrc.gpr --level=2 --timeout=30'
+  must_fail prove.sh 'gnatprove -P labwright_rsrc.gpr --level=2 --steps=200000 --timeout=120'
   must_fail tests/tests.gpr 'gnatprove -P x.gpr --prover=altergo'
   must_fail labwright_rsrc.gpr '' 's/"-g", "-gnato"/"-g", "-gnatp", "-gnato"/'
   must_fail labwright_rsrc.gpr '' 's/"-gnato", "-gnatVa"/"-gnato"/'

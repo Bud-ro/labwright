@@ -709,16 +709,4 @@ package body Lw.Document is
       Valid := True;
    end Open;
 
-   procedure Other_Row_Kept
-     (Before : Bytes; After : Bytes; L : Layout; Column : Column_Id; Row : Offset; Other : Offset)
-   is
-      At_Row   : constant Offset := L.Offsets (Column) + U32_Size * Row;
-      At_Other : constant Offset := L.Offsets (Column) + U32_Size * Other;
-   begin
-      Recall_Placed (L, Column);
-      pragma Assert (At_Other + U32_Size <= At_Row or else At_Row + U32_Size <= At_Other);
-      pragma Assert (Same_Bytes (Before, At_Other, After, At_Other, U32_Size));
-      Same_Bytes_Same_Host_U32 (Before, At_Other, After, At_Other);
-   end Other_Row_Kept;
-
 end Lw.Document;
