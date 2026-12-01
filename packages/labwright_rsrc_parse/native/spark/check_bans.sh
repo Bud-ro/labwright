@@ -6,6 +6,10 @@ self="$(basename "$0")"
 config="spark.adc"
 project="labwright_rsrc.gpr"
 prove="prove.sh"
+imports="src/lw-zlib.ads"
+exports="src/lw-abi.ads"
+wrappers="src/lw-abi.adb"
+proof_command='exec gnatprove -P labwright_rsrc.gpr -j"${LW_PROVE_JOBS:-8}" --level=2 --timeout=30 --report=all --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
 
 sources() {
   find "$1" \( -name obj -o -name lib -o -name alire -o -name .claude \) -prune -o -type f \
@@ -18,6 +22,19 @@ flat() {
 
 banned() {
   flat "$1" | grep -E -i -q -e "$2"
+}
+
+banned_beyond() {
+  flat "$1" | sed -E "s/$2//g" | grep -E -i -q -e "$3"
+}
+
+unsliced() {
+  for table in $(grep -E -o '[A-Za-z_]+_Count +: +U64' "$1" | sed -E 's/_Count.*//' | sort -u); do
+    flat "$1" | tr -s ' ' |
+      sed -E "s/$table \\(0 \\.\\. Last_Of \\(${table}_Count\\)\\)//g; s/${table}_Count//g; s/$table : //g" |
+      grep -E -q -e "(^|[^A-Za-z_.])$table([^A-Za-z_]|$)" && return 0
+  done
+  return 1
 }
 
 check() {
@@ -36,9 +53,41 @@ check() {
     banned "$file" 'SPARK_Mode *(=> *Off|\( *Off *\))' && fail "$name: SPARK_Mode Off"
     banned "$file" '(--mode *= *(check|flow|stone|bronze)|--no-[a-z]|--proof-warnings *= *off|--checks-as-errors *= *off)' &&
       fail "$name: a switch that weakens the proof"
+    banned "$file" '(Assertion_Policy|Check_Policy)' && fail "$name: an assertion or check policy"
+    banned "$file" 'Always_Terminates *=> *False' && fail "$name: Always_Terminates => False"
+    banned_beyond "$file" '--level=2|--timeout=30' \
+      '(--level|--timeout|--prover|--steps|--memlimit|--limit-|--proof *=|--replay|--output-msg-only|--function-sandboxing|--subdirs|-[AD] *=|--RTS)' &&
+      fail "$name: a switch that weakens the proof"
     if [ "$name" != "$config" ]; then
       banned "$file" 'SPARK_Mode' && fail "$name: SPARK_Mode outside $config"
     fi
+    case "$name" in
+      *.gpr)
+        case "$name" in
+          "$project" | tests/tests.gpr | tests/oom/oom.gpr | bench/bench.gpr) ;;
+          *) fail "$name: a project file beside the library, its tests and its bench" ;;
+        esac
+        banned "$file" '(Source_Files|Source_List_File|Excluded_|Locally_Removed|Ignore_Source_Sub_Dirs|package +Naming|extends|Externally_Built|package +Prove|Local_Configuration_Pragmas)' &&
+          fail "$name: a project that excludes, renames or exempts sources"
+        ;;
+      *.adc)
+        [ "$name" = "$config" ] || fail "$name: a configuration pragma file beside $config"
+        ;;
+      src/*)
+        banned "$file" 'pragma +(Suppress|Unsuppress)' && fail "$name: pragma Suppress or Unsuppress"
+        banned "$file" \
+          "(Unchecked_|'Address|Address *=>|Storage_Elements|Address_To_Access|for +[A-Za-z_.]+'Address|'Access)" &&
+          fail "$name: an unchecked conversion, an address or an access"
+        if [ "$name" != "$imports" ]; then
+          banned "$file" '(Import|Interface) *(=>|,|\(|;| with| is)|pragma +(Import|Interface)' &&
+            fail "$name: an imported subprogram outside $imports"
+        fi
+        if [ "$name" != "$imports" ] && [ "$name" != "$exports" ]; then
+          banned "$file" '(External_Name|Link_Name|Export *(=>|,|;)|pragma +Export)' &&
+            fail "$name: a foreign name outside $imports and $exports"
+        fi
+        ;;
+    esac
     case "$name" in
       *.ads | *.adb)
         case "$name" in
@@ -57,17 +106,24 @@ check() {
     fail "$project does not name $config as its configuration pragmas"
   banned "$root/$project" 'for +Source_Dirs +use +\("src", *"src/generated", *"c"\) *;' ||
     fail "$project does not build src and src/generated"
-  banned "$root/$project" '(package +Prove|Local_Configuration_Pragmas|Excluded_Source)' &&
-    fail "$project overrides the proof or the configuration of a unit"
-  for switch in '--level=2' '--timeout=30' '--checks-as-errors=on' '--warnings=error'; do
-    grep -q -e "$switch" "$root/$prove" || fail "$prove lacks $switch"
+  [ "$(grep -c -e gnatprove "$root/$prove")" = 1 ] && grep -q -x -F -e "$proof_command" "$root/$prove" ||
+    fail "$prove does not run the one pinned proof command"
+  [ "$(grep -E -c -i 'Import( *=>|,)' "$root/$imports")" = 3 ] ||
+    fail "$imports does not import exactly the three subprograms of the shim"
+  flat "$root/$project" | sed -E 's/.*when "checked" =>//; s/end case.*//' | grep -q -e '-gnatp' &&
+    fail "$project compiles the checked library without its checks"
+  for switch in '"-gnato"' '"-gnatVa"'; do
+    flat "$root/$project" | sed -E 's/.*when "checked" =>//; s/end case.*//' | grep -q -e "$switch" ||
+      fail "$project compiles the checked library without $switch"
   done
+  [ "$(grep -c -e '-gnatp' "$root/$project")" = 1 ] || fail "$project names -gnatp other than for the release library"
+  unsliced "$root/$wrappers" && fail "$wrappers uses an array other than through its counted slice"
   [ "$failures" -eq 0 ]
 }
 
 inject() {
   copy="$(mktemp -d)"
-  cp -R "$here/src" "$here/tests" "$here/$config" "$here/$project" "$here/$prove" "$copy"
+  cp -R "$here/src" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
   if [ -n "$2" ]; then
     printf '%s\n' "$2" >>"$copy/$1"
   fi
@@ -127,14 +183,77 @@ self_test() {
   must_fail labwright_rsrc.gpr '' 's/"spark.adc"/"other.adc"/'
   must_fail labwright_rsrc.gpr '' 's/package Builder is/package Prove is for Proof_Switches ("Ada") use ("--level=0"); end Prove; package Builder is/'
   must_fail labwright_rsrc.gpr '' 's/"src", "src\/generated", "c"/"src", "c"/'
+  must_fail src/lw-heap.adb 'pragma Suppress (All_Checks);'
+  must_fail src/lw-heap.adb 'pragma Unsuppress (Range_Check);'
+  must_fail src/lw-heap.adb 'pragma Assertion_Policy (Ignore);'
+  must_fail src/lw-heap.adb 'pragma Assertion_Policy (Pre => Ignore, Post => Ignore);'
+  must_fail src/lw-heap.adb 'pragma Check_Policy (Assert, Ignore);'
+  must_fail tests/harness.adb 'pragma Assertion_Policy (Ignore);'
+  must_fail src/lw-heap.adb 'procedure P with Import, Convention => C, External_Name => "p";'
+  must_fail src/lw-heap.adb 'procedure P with Import => True;'
+  must_fail src/lw-heap.adb 'pragma Import (C, P, "p");'
+  must_fail src/lw-heap.adb 'procedure P with Export, Convention => C;'
+  must_fail src/lw-heap.adb 'procedure P with Convention => C, External_Name => "lw_walk";'
+  must_fail src/lw-zlib.ads 'procedure P with Import, Convention => C, External_Name => "p";'
+  must_fail src/lw-heap.adb 'function To is new Ada.Unchecked_Conversion (U32, I32);'
+  must_fail src/lw-heap.adb 'procedure Free is new Ada.Unchecked_Deallocation (Bytes, Bytes_Access);'
+  must_fail src/lw-heap.adb "X : U8 with Address => Y'Address;"
+  must_fail src/lw-heap.adb "for X'Address use Y;"
+  must_fail src/lw-heap.adb 'with System.Storage_Elements;'
+  must_fail src/lw-heap.adb "P : access U8 := X'Access;"
+  must_fail src/lw-heap.adb 'procedure P with Always_Terminates => False;'
+  must_fail src/lw-abi.adb '' '0,/File (0 \.\. Last_Of (File_Count))/s//File/'
+  must_fail src/lw-abi.adb '' '0,/Rows (0 \.\. Last_Of (Rows_Count))/s//Rows (0 .. Last_Index)/'
+  must_fail prove.sh '' 's/--level=2/--level=1/'
+  must_fail prove.sh '' 's/--timeout=30/--timeout=1/'
+  must_fail prove.sh '' 's/--timeout=30/--timeout=300/'
+  must_fail prove.sh '' 's/--proof-warnings=on/--proof-warnings=off/'
+  must_fail prove.sh '' 's/--proof-warnings=on//'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 --prover=altergo/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 --steps=1/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 --memlimit=1/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 -u lw.ads/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 --limit-subp=lw-heap.adb:1/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 --replay/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 --output-msg-only/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 --function-sandboxing=off/'
+  must_fail prove.sh '' 's/ --level=2/ --level=2 -A=proof-warnings/'
+  must_fail prove.sh '' 's/"\$@"/--mode=check_all "$@"/'
+  must_fail prove.sh 'gnatprove -P labwright_rsrc.gpr --level=2 --timeout=30'
+  must_fail tests/tests.gpr 'gnatprove -P x.gpr --prover=altergo'
+  must_fail labwright_rsrc.gpr '' 's/"-g", "-gnato"/"-g", "-gnatp", "-gnato"/'
+  must_fail labwright_rsrc.gpr '' 's/"-gnato", "-gnatVa"/"-gnato"/'
+  must_fail labwright_rsrc.gpr '' 's/Ada_Common := (/Ada_Common := ("-gnatp", /'
+  must_fail labwright_rsrc.gpr '' 's/package Builder is/for Excluded_Source_Files use ("lw-heap.adb"); package Builder is/'
+  must_fail labwright_rsrc.gpr '' 's/package Builder is/for Source_Files use ("lw.ads"); package Builder is/'
+  must_fail labwright_rsrc.gpr '' 's/package Builder is/for Source_List_File use "sources.txt"; package Builder is/'
+  must_fail labwright_rsrc.gpr '' 's/package Builder is/package Naming is for Body ("Lw.Heap") use "other.adb"; end Naming; package Builder is/'
+  must_fail labwright_rsrc.gpr '' 's/package Builder is/for Externally_Built use "true"; package Builder is/'
+  stray_file other.gpr 'project Other is end Other;'
+  stray_file src/other.gpr 'project Other extends "../labwright_rsrc.gpr" is end Other;'
+  stray_file gnat.adc 'pragma Suppress (All_Checks);'
+  stray_file src/gnat.adc 'pragma Warnings (Off);'
   stray_source extra
   stray_source src/extra
   echo "check_bans: self test passed"
 }
 
+stray_file() {
+  copy="$(mktemp -d)"
+  cp -R "$here/src" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
+  printf '%s\n' "$2" >"$copy/$1"
+  status=0
+  check "$copy" >/dev/null || status=$?
+  rm -rf "$copy"
+  if [ "$status" -eq 0 ]; then
+    echo "check_bans: self test: not caught: a file $1"
+    exit 1
+  fi
+}
+
 stray_source() {
   copy="$(mktemp -d)"
-  cp -R "$here/src" "$here/tests" "$here/$config" "$here/$project" "$here/$prove" "$copy"
+  cp -R "$here/src" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
   mkdir "$copy/$1"
   printf 'package Extra is\nend Extra;\n' >"$copy/$1/extra.ads"
   status=0
