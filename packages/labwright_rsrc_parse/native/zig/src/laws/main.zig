@@ -31,6 +31,7 @@ pub const laws = struct {
     pub const save_record = @import("save_record.zig");
     pub const selector_range = @import("selector_range.zig");
     pub const signal_type = @import("signal_type.zig");
+    pub const sub_vis = @import("sub_vis.zig");
     pub const tag_store = @import("tag_store.zig");
     pub const type_map = @import("type_map.zig");
     pub const type_pool = @import("type_pool.zig");

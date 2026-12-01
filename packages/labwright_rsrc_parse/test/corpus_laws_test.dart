@@ -9,7 +9,6 @@ import 'corpus/invariants.dart';
 import 'corpus/ir_json.dart';
 import 'corpus/model_serialize.dart';
 import 'corpus/pane_terminal_census.dart';
-import 'corpus/sub_vi_census.dart';
 import 'corpus/wire_branch_oracle.dart';
 import 'corpus/wire_one_anchored_oracle.dart';
 import 'corpus/wire_render_style_census.dart';
@@ -33,7 +32,6 @@ void main() {
   group('writer_scoreboard', writerScoreboardTests);
   group('wire_route_census', wireRouteCensusTests);
   group('pane_terminal_census', paneTerminalCensusTests);
-  group('sub_vi_census', subViCensusTests);
   group('wire_render_style_census', wireRenderStyleCensusTests);
   group('wire_one_anchored_oracle', wireOneAnchoredOracleTests);
   group('wire_branch_oracle', wireBranchOracleTests);

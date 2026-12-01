@@ -80,6 +80,14 @@ links stopped 1 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evalua
 links stopped 3 vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi
 signal_type depth_out_of_range 1 vi-corpus/sources/LabVIEW-DCAF__calcs/src/editor node/Main Editor UI.vi
 signal_type depth_out_of_range 1 vi-corpus/sources/LabVIEW-DCAF__calcs/src/editor node/Node Change Event.vi
+sub_vis instance_unlisted 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTriPhaseGraph/_test/_TestMain.vi
+sub_vis instance_unlisted 1 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/01 - Acquire Analyze Present (Sequential).vi
+sub_vis instance_unlisted 1 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/01 - Acquire Analyze Present.vi
+sub_vis instance_unlisted 1 vi-corpus/sources/danielcoons__tsc-pop-up/Theme Definer UI.vi
+sub_vis instance_unlisted 1 vi-corpus/sources/ha7ilm__sdrlab/mod_toolkit_example.vi
+sub_vis instance_unlisted 1 vi-corpus/sources/picotech__picosdk-ni-labview-examples/usbtc08/USBTC08ExampleMultiUnitSelect.vi
+sub_vis instance_unlisted 1 vi-corpus/sources/rtoenniges__LabVNA/02_get_load_save.vi
+sub_vis instance_unlisted 1 vi-corpus/sources/vipm-io__caraya/src/classes/Basic Test Manager/Process.vi
 type_map dthp_run_not_at_tail 1 vi-corpus/sources/dnattinger__GoCommando/GoCommando Main.vi
 type_map dthp_run_not_at_tail 1 vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/abort.vi
 type_map dthp_run_not_at_tail 1 vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/add.vi

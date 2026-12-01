@@ -97,10 +97,6 @@ class ViSummary {
   }
 }
 
-final _pathSep = RegExp(r'[\\/]');
-
-String _baseName(String path) => path.split(_pathSep).last;
-
 bool _allPrintable(Uint8List bytes, int start, int end) {
   for (var i = start; i < end; i++) {
     if (bytes[i] < 0x20 || bytes[i] >= 0x7f) return false;
@@ -139,53 +135,32 @@ ViSummary summaryOf(ViDoc doc) {
   );
 }
 
-List<String> readSubViNames(Uint8List bytes) {
-  final ViDoc doc;
-  try {
-    doc = ViDoc.parse(bytes, heaps: false);
-  } catch (_) {
-    return const [];
-  }
-  try {
-    return subViNamesOf(doc.sections);
-  } finally {
-    doc.dispose();
-  }
-}
+/// [subViNamesOf] over the sections of [bytes]; empty when the file does not parse.
+List<String> readSubViNames(Uint8List bytes) => subViNamesOf(sectionsOrEmpty(bytes));
 
-/// [readSubViNames] over the [sections] of one document.
+/// The names of the sub-VIs the block diagram calls: the last component of the qualified name
+/// of each [_calledSubVis] entry, the first of each name in link order, compared without case.
+/// A VI that calls itself is listed. Of an `LIbd` whose walk stopped ([ViLinkInfo.walk]), only
+/// the entries before the stop are.
 List<String> subViNamesOf(List<ViSection> sections) {
-  Uint8List? sectionBytes(String tag) {
-    for (final section in sections) {
-      if (section.tag == tag) return section.stored;
-    }
-    return null;
-  }
-
-  final libd = sectionBytes('LIbd');
-  if (libd == null || libd.isEmpty) return const [];
-
-  final self = <String>{};
-  final livi = sectionBytes('LIvi');
-  if (livi != null) {
-    final names = _pascalViNames(livi);
-    if (names.isNotEmpty) self.add(_baseName(names.first).toLowerCase());
-  }
-  final own = sections.first.doc.name;
-  if (own != null && own.toLowerCase().endsWith('.vi')) {
-    self.add(_baseName(own).toLowerCase());
-  }
-
   final seen = <String>{};
-  final out = <String>[];
-  for (final name in _pascalViNames(libd)) {
-    final base = _baseName(name);
-    final key = base.toLowerCase();
-    if (self.contains(key)) continue;
-    if (seen.add(key)) out.add(base);
-  }
-  return out;
+  return [
+    for (final entry in _calledSubVis(sections))
+      if (seen.add(entry.qualifiedName.last.toLowerCase())) entry.qualifiedName.last,
+  ];
 }
+
+const _instanceQualifier = 'Instance';
+
+/// The `IUVI` entries of `LIbd` that name a VI: not the ones without a qualified name, and not
+/// the ones qualified `Instance` and a number, which link the VI's own instance VIs.
+Iterable<ViLinkEntryFramed> _calledSubVis(Iterable<ViSection> sections) => subViLinksOf(sections).where(
+  (entry) => switch (entry.qualifiedName) {
+    [] => false,
+    [_instanceQualifier, final index] => int.tryParse(index) == null,
+    _ => true,
+  },
+);
 
 /// The block diagram's sub-VI link entries (`LIbd` kind `IUVI`), in link order: each callee's
 /// library-qualified name and path record.
@@ -215,44 +190,12 @@ List<ViLinkEntryFramed> subViLinksOf(Iterable<ViSection> sections) {
   ];
 }
 
+/// The path of each sub-VI the block diagram calls, the first of each file name in link order,
+/// compared without case; see [subViNamesOf].
 List<ViPath> readSubViPaths(Uint8List bytes) {
-  List<ViSection> secs;
-  try {
-    secs = readViSections(bytes);
-  } catch (_) {
-    return const [];
-  }
-  Uint8List? libd;
-  for (final section in secs) {
-    if (section.tag == 'LIbd') {
-      libd = section.stored;
-      break;
-    }
-  }
-  if (libd == null || libd.isEmpty) return const [];
-
-  final out = <ViPath>[];
   final seen = <String>{};
-  for (var i = 0; i + 12 <= libd.length; i++) {
-    final extent = ViPath.extentAt(libd, i);
-    if (extent == null) continue;
-    final path = ViPath(Uint8List.sublistView(libd, i, i + extent));
-    if (path.fileName.isEmpty) continue;
-    if (seen.add(path.fileName.toLowerCase())) out.add(path);
-  }
-  return out;
-}
-
-List<String> _pascalViNames(Uint8List bytes) {
-  final out = <String>[];
-  for (var i = 0; i + 1 < bytes.length; i++) {
-    final len = bytes[i];
-    final end = i + 1 + len;
-    if (len < 4 || end > bytes.length) continue;
-    if (bytes[end - 3] != 0x2e || bytes[end - 2] | 0x20 != 0x76 || bytes[end - 1] | 0x20 != 0x69) continue;
-    if (!_allPrintable(bytes, i + 1, end)) continue;
-    out.add(String.fromCharCodes(bytes, i + 1, end));
-    i += len;
-  }
-  return out;
+  return [
+    for (final entry in _calledSubVis(sectionsOrEmpty(bytes)))
+      if (entry.path case final path? when path.fileName.isNotEmpty && seen.add(path.fileName.toLowerCase())) path,
+  ];
 }
