@@ -511,7 +511,10 @@ enum BlockLayout {
   dataSpacePaddedPng,
 
   /// `ViDataSpaceRaster`, the body of `DSIM`.
-  dataSpaceRaster;
+  dataSpaceRaster,
+
+  /// `ViPath`, the body of `HLPP`, `DLLP`.
+  path;
 
   static BlockLayout of(int value) => values[value];
 }

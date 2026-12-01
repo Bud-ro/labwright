@@ -15,7 +15,6 @@ import 'byte_layout.dart';
 import 'byte_record.dart';
 import 'generated/block_views.dart';
 import 'generated/catalogue.dart';
-import 'pth0.dart';
 
 export 'generated/catalogue.dart' show BlockTag;
 
@@ -33,8 +32,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.libd => ViLinkInfo.new,
   BlockTag.lids => ViLinkInfo.new,
   BlockTag.vins => decodeEmbeddedVi,
-  BlockTag.hlpp => ViPath.new,
-  BlockTag.dllp => ViPath.new,
   _ => declaredDecoderOf(tag),
 };
 
@@ -53,8 +50,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.libd => ViLinkInfo.layout,
   BlockTag.lids => ViLinkInfo.layout,
   BlockTag.vins => Vins.layout,
-  BlockTag.hlpp => ViPath.layout,
-  BlockTag.dllp => ViPath.layout,
   _ => declaredLayoutOf(tag),
 };
 

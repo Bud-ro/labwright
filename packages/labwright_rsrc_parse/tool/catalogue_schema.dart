@@ -1756,6 +1756,24 @@ const catalogues = [
     ],
   ),
   Catalogue(
+    'ViPathType',
+    'The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form '
+        'spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and '
+        'relative.',
+    KeyForm.code,
+    [
+      Entry('absolute', 0, ''),
+      Entry('relative', 1, 'Relative to the file that holds the path; each empty component climbs one level.'),
+      Entry(
+        'notAPath',
+        2,
+        'Never stored in the corpus: an unset help path is a relative path whose one component reads '
+            '`<Not A Path>`.',
+      ),
+      Entry('unc', 3, 'Not in the corpus.'),
+    ],
+  ),
+  Catalogue(
     'ViPriority',
     'The `priority` word. The corpus carries normal, aboveNormal, timeCritical and subroutine.',
     KeyForm.code,

@@ -168,6 +168,7 @@ pub const Field = struct {
     of: ?[]const i64 = null,
     repeats: ?u8 = null,
     product: ?Product = null,
+    spans_rest: bool = false,
 };
 
 pub fn fixedLen(field: Field) ?usize {
@@ -464,8 +465,10 @@ const Walk = struct {
         var at = start;
         var variable = false;
         var slot: usize = 0;
+        var spanning: ?usize = null;
         for (list, 0..) |field, index| {
             starts[index] = @intCast(at);
+            if (field.spans_rest) spanning = index;
             if (top and variable) {
                 w.mark(slot, at);
                 slot += 1;
@@ -475,6 +478,10 @@ const Walk = struct {
             at = try w.one(list, starts, index, at);
         }
         if (given != null) starts[list.len] = @intCast(at);
+        if (spanning) |index| {
+            const scalar = list[index].kind.int;
+            if (scalar.bits(w.body, starts[index]) != at - starts[index] - scalar.word.len()) return w.fail(.extent, starts[index]);
+        }
         return at;
     }
 

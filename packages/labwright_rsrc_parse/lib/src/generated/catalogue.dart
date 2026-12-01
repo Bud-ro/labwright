@@ -2492,6 +2492,28 @@ enum ViStateFlag {
   int get mask => 1 << bit;
 }
 
+/// The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and relative.
+enum ViPathType {
+  absolute(0),
+
+  /// Relative to the file that holds the path; each empty component climbs one level.
+  relative(1),
+
+  /// Never stored in the corpus: an unset help path is a relative path whose one component reads `<Not A Path>`.
+  notAPath(2),
+
+  /// Not in the corpus.
+  unc(3);
+
+  const ViPathType(this.code);
+
+  final int code;
+
+  static final Map<int, ViPathType> _byKey = {for (final value in values) value.code: value};
+
+  static ViPathType? fromCode(int code) => _byKey[code];
+}
+
 /// The `priority` word. The corpus carries normal, aboveNormal, timeCritical and subroutine.
 enum ViPriority {
   background(0),

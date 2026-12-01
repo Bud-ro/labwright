@@ -449,6 +449,14 @@ pub const data_space_raster = [_]Field{
     .{ .name = "trailer", .kind = .{ .unknown = .{ .extent = .rest } } },
 };
 
+pub const path = [_]Field{
+    .{ .name = "magic", .kind = .{ .constant = "PTH0" } },
+    .{ .name = "length", .kind = .{ .int = .{ .word = .u32 } }, .spans_rest = true },
+    .{ .name = "path_type", .kind = .{ .int = .{ .word = .u16 } }, .of = blocks.codesOf(catalogue.ViPathType) },
+    .{ .name = "component_count", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "components", .kind = .{ .pstrs = .{ .counted = 3 } } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -499,6 +507,7 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .data_space_png => &data_space_png,
         .data_space_padded_png => &data_space_padded_png,
         .data_space_raster => &data_space_raster,
+        .path => &path,
     };
 }
 
@@ -544,6 +553,7 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.icon) => .icon1,
         @backingInt(Tag.mngi) => if (blocks.holdsBytes(body, 0, "\x89PNG\x0d\x0a\x1a\x0a")) .png_stream else .mng_stream,
         @backingInt(Tag.dsim) => if (body.len == 16) .data_space_header_only else if (blocks.holdsBytes(body, 46, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_png else if (blocks.holdsBytes(body, 48, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_padded_png else .data_space_raster,
+        @backingInt(Tag.hlpp), @backingInt(Tag.dllp) => .path,
         else => .none,
     };
 }

@@ -842,6 +842,15 @@ void _itemRun(
     ..writeln('  }\n');
 }
 
+void _layoutHolder(StringBuffer out, List<schema.Fld> fields) {
+  for (final field in fields) {
+    final initializer = _initializer(field, _offsetOf(fields, field), fields).replaceAll('count: _', 'count: ');
+    _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+    out.writeln('  static const ${field.name} = $initializer;\n');
+  }
+  out.writeln('  static const layout = ByteLayout([${fields.map((field) => field.name).join(', ')}]);');
+}
+
 void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {required bool block}) {
   final firstVariable = fields.indexWhere((field) => !_isFixed(field));
   final slots = firstVariable < 0 ? 0 : fields.length - firstVariable - 1;
@@ -1054,6 +1063,7 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     ..writeln("import '../byte_layout.dart';")
     ..writeln("import '../byte_record.dart';")
     ..writeln("import '../doc/vi_doc.dart';")
+    ..writeln("import '../pth0.dart';")
     ..writeln("import 'catalogue.dart';")
     ..writeln("import 'doc_tables.dart';");
   for (final record in _declaredRecords) {
@@ -1129,7 +1139,14 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
       ..writeln('///')
       ..writeln(_fenceOpen)
       ..writeln(_render(classes[block.name]!, classes).join('\n'))
-      ..writeln(_fenceClose)
+      ..writeln(_fenceClose);
+    if (block.handView != null) {
+      out.writeln('abstract final class ${block.name}Layout {');
+      _layoutHolder(out, block.fields);
+      out.writeln('}');
+      continue;
+    }
+    out
       ..writeln('final class ${block.name} extends $base {')
       ..writeln('  /// The view of [bytes] decoded as a loose `${block.tags.first}` section.')
       ..writeln('  ${block.name}(Uint8List bytes) : $loose($names, bytes);\n')
@@ -1143,7 +1160,8 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
       ..writeln('\n/// $doc')
       ..writeln('$signature => switch (tag) {');
     for (final forms in _blocksByTags) {
-      final owner = member == 'new' && forms.length > 1 ? forms.first.family! : forms.first.name;
+      final hand = forms.first.handView != null && member == 'layout' ? 'Layout' : '';
+      final owner = member == 'new' && forms.length > 1 ? forms.first.family! : '${forms.first.name}$hand';
       for (final tag in forms.first.tags) {
         out.writeln('  BlockTag.${_tagMember(tag)} => $owner.$member,');
       }
@@ -1155,7 +1173,7 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
 
   registry(
     'The decoder of each tag with a declared layout.',
-    'BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag)',
+    'ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag)',
     'new',
   );
   registry(
@@ -1244,6 +1262,7 @@ void _zigFields(StringBuffer out, String name, List<schema.Fld> fields) {
       schema.Int(:final String repeats) => ', .repeats = ${indexOf(repeats)}',
       schema.Int(:final schema.Product product) =>
         ', .product = .{ .factors = &.{ ${product.factors.map(indexOf).join(', ')} }, .over = ${product.over} }',
+      schema.Int(spansRest: true) => ', .spans_rest = true',
       _ => '',
     };
     out.writeln(

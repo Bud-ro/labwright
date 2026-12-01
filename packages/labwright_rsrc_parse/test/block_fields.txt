@@ -197,3 +197,6 @@ data_space_raster.width2 2507 000000000000d3e9
 data_space_raster.height2 2507 000000000000e129
 data_space_raster.depth2 2507 000000000000eab8
 data_space_raster.zero36 2507 0000000000000000
+path.length 68 00000000000006ee
+path.path_type 68 000000000000001c
+path.component_count 68 00000000000000a3

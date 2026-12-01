@@ -17,8 +17,12 @@ layout its tag declares, whether the fields tile the body and where they stop if
 declaration can also say that a field holds one value (`equals:`), repeats an earlier field
 (`repeats:`) or is the product of earlier ones (`product:`), that bytes are constant (`Const`),
 that a run of records ends at the one whose field holds a four-character code (`Extent.until`),
+that a length word states the bytes after it to the end of its record (`spansRest:`),
 and that a form applies when the body holds a signature at an offset (`SignatureAt`); `MNGI` and
-`DSIM` are declared that way, each PNG or MNG chunk a record. What takes more than a layout is
+`DSIM` are declared that way, each PNG or MNG chunk a record, and so is the `PTH0` path of `HLPP`
+and `DLLP`. A block whose Dart view is hand-written (`handView:`) generates its layout alone:
+`ViPath` in `lib/src/pth0.dart` reads the components of bytes `lw_check_block` has held to the
+declaration, without building a document, so a path embedded in another block costs one call. What takes more than a layout is
 hand-written beside it: `native/zig/src/images.zig` verifies the CRC-32 of every chunk and
 inflates the image data of each embedded image and the compressed ancillary chunks, and
 `lw_account_image` counts the bytes of a picture body that are modelled and the ones copied. The

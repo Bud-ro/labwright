@@ -54,6 +54,7 @@ final class Int extends Fld {
     this.equals,
     this.repeats,
     this.product,
+    this.spansRest = false,
     super.as,
     super.access,
     super.optional,
@@ -65,6 +66,7 @@ final class Int extends Fld {
   final int? equals;
   final String? repeats;
   final Product? product;
+  final bool spansRest;
 }
 
 final class Const extends Fld {
@@ -188,7 +190,7 @@ final class SignatureAt extends Form {
 }
 
 class Block {
-  const Block(this.name, this.tags, this.title, this.doc, this.fields, {this.family, this.form});
+  const Block(this.name, this.tags, this.title, this.doc, this.fields, {this.family, this.form, this.handView});
   final String name;
   final List<String> tags;
   final String title;
@@ -196,6 +198,7 @@ class Block {
   final List<Fld> fields;
   final String? family;
   final Form? form;
+  final String? handView;
   String get layout => name[2].toLowerCase() + name.substring(3);
 }
 
@@ -1234,6 +1237,24 @@ const blocks = [
       _dsimTrailer,
     ],
     family: 'ViDataSpaceImage',
+  ),
+  Block(
+    'ViPath',
+    ['HLPP', 'DLLP'],
+    'Help and DLL Paths',
+    'One `PTH0` path filling the body; `ViPath` in `pth0.dart` reads it and says what its components spell. '
+        "`HLPP` is the VI's context-help document: an absolute path from the `<helpdir>` symbolic root, or the "
+        'relative path `<Not A Path>` when none is set. `DLLP` is the path of a DLL the VI links; the corpus '
+        'holds one, a relative path climbing six directories. The same record lies inside link-info entries and '
+        'heap records.',
+    [
+      Const.text('magic', 'PTH0', '"PTH0".'),
+      Int('length', Word.u32, 'Bytes that follow this word.', spansRest: true, access: Access.none),
+      Int('pathType', Word.u16, 'The [ViPathType] code.', of: 'ViPathType', as: 'type'),
+      Int('componentCount', Word.u16, 'Number of components.'),
+      PStrs('components', 'The path components.', Extent.count('componentCount')),
+    ],
+    handView: 'pth0.dart',
   ),
 ];
 

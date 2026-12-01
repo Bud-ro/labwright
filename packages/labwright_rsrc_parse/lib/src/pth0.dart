@@ -12,6 +12,9 @@
 /// - A one component relative path to a .NET assembly or DLL (e.g. mscorlib or user32.dll)
 /// - A URL (absolute path)
 ///
+/// The byte layout is declared as `ViPath` in `tool/block_schema.dart` and held natively; this view
+/// reads the components of bytes the library has checked.
+///
 /// The kind of path is determined by the [ViPathType] and the components: [ViPath.form] names
 /// the five cases and [ViPath.text] spells each.
 ///
@@ -23,29 +26,30 @@
 /// - `["<vilib>", "Utility", "file.llb", "Read From Spreadsheet File.vi"]` => `<vilib>\Utility\file.llb\Read From Spreadsheet File.vi`
 ///
 /// No corpus path has the [ViPathType.unc] type.
-///
-/// ```text
-/// offset  size  field          type                 meaning
-/// 0       4     magic          4cc                  "PTH0".
-/// 4       4     length         u32                  Bytes that follow this word.
-/// 8       2     pathType       u16                  The ViPathType code.
-/// 10      2     componentCount u16                  Number of components.
-/// 12      …     components     pstr[componentCount] The path components.
-/// ```
 library;
 
 import 'dart:typed_data';
 
 import 'byte_layout.dart';
 import 'byte_record.dart';
+import 'container.dart' show fourCcWord;
+import 'doc/native_doc.dart' show checkBlockNative;
+import 'generated/block_views.dart' show ViPathLayout;
+import 'generated/catalogue.dart';
+import 'generated/doc_tables.dart' show BlockFault;
+import 'viparse.dart' show ViFormatException;
+
+final int _pathTag = fourCcWord(BlockTag.hlpp.tag);
 
 final class ViPath extends ByteRecord {
-  ViPath(Uint8List bytes) : super(bytes, layout) {
-    assert(isPth0(bytes), 'a PTH0 path: magic, length word, and components tiling the bytes');
-    assert(ViPathType.of(_pathType.read(view)) != null, 'the path type word is a known type');
-    final count = _componentCount.read(view);
+  ViPath(Uint8List bytes) : super.decoded(bytes) {
+    final checked = checkBlockNative(_pathTag, bytes);
+    if (checked.fault != BlockFault.none) {
+      throw ViFormatException('PTH0: ${checked.fault.name} at ${checked.faultAt}');
+    }
+    final count = ViPathLayout.componentCount.read(view);
     _componentOffsets = List<int>.filled(count, 0);
-    var pos = _components.offset;
+    var pos = ViPathLayout.components.offset;
     for (var i = 0; i < count; i++) {
       _componentOffsets[i] = pos;
       pos = PStr.endAt(view, pos);
@@ -53,9 +57,9 @@ final class ViPath extends ByteRecord {
   }
 
   /// The [ViPathType] code.
-  int get pathType => _pathType.read(view);
+  int get pathType => ViPathLayout.pathType.read(view);
 
-  ViPathType get type => ViPathType.of(pathType)!;
+  ViPathType get type => ViPathType.fromCode(pathType)!;
 
   /// What the components spell, decided from [type] and the components alone.
   ViPathForm get form {
@@ -135,60 +139,25 @@ final class ViPath extends ByteRecord {
   /// The byte extent of a `PTH0` whose magic sits at [at] in [bytes], or null when the bytes
   /// there do not hold a complete path.
   static int? extentAt(Uint8List bytes, int at) {
-    if (at + _components.offset > bytes.length) return null;
-    final view = ByteData.sublistView(bytes);
-    if (_magic.read(ByteData.sublistView(bytes, at, at + _magic.end)) != 'PTH0') return null;
-    if (ViPathType.of(view.getUint16(at + _pathType.offset)) == null) return null;
-    final end = at + _length.end + view.getUint32(at + _length.offset);
-    if (end > bytes.length) return null;
-    var pos = at + _components.offset;
-    for (var i = view.getUint16(at + _componentCount.offset); i > 0; i--) {
-      if (pos >= end) return null;
-      pos = PStr.endAt(view, pos);
+    final framed = at + ViPathLayout.length.end;
+    if (at < 0 || framed > bytes.length) return null;
+    final view = ByteData.sublistView(bytes, at);
+    for (var i = 0; i < _magic.length; i++) {
+      if (view.getUint8(i) != _magic[i]) return null;
     }
-    return pos == end ? end - at : null;
+    final end = framed + ViPathLayout.length.read(view);
+    if (end > bytes.length) return null;
+    return checkBlockNative(_pathTag, Uint8List.sublistView(bytes, at, end)).fault == BlockFault.none ? end - at : null;
   }
 
   late final List<int> _componentOffsets;
 
-  static const _magic = FourCc(0); // "PTH0".
-  static const _length = U32(4); // Bytes that follow this word.
-  static const _pathType = U16(8);
-  static const _componentCount = U16(10);
-  static const _components = PStrList(12, count: _componentCount);
+  static final List<int> _magic = 'PTH0'.codeUnits;
 
-  static const layout = ByteLayout([_magic, _length, _pathType, _componentCount, _components]);
+  static const layout = ViPathLayout.layout;
 }
 
 bool isPth0(Uint8List bytes) => ViPath.extentAt(bytes, 0) == bytes.length;
-
-/// The path type word, numbered as LabVIEW's Path Type function reports it; the `PTH2` form
-/// spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only 0
-/// and 1.
-enum ViPathType {
-  absolute(0),
-
-  /// Relative to the file that holds the path; each empty component climbs one level.
-  relative(1),
-
-  /// Never stored in the corpus: an unset help path is a [relative] path whose one component
-  /// reads `<Not A Path>`.
-  notAPath(2),
-
-  /// Not in the corpus.
-  unc(3);
-
-  const ViPathType(this.code);
-
-  final int code;
-
-  static ViPathType? of(int code) {
-    for (final type in values) {
-      if (type.code == code) return type;
-    }
-    return null;
-  }
-}
 
 /// What a [ViPath] spells, see [ViPath.form].
 enum ViPathForm {

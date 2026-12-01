@@ -318,6 +318,27 @@ test "image data inflates to the raster, in one chunk or split over three" {
     }
 }
 
+test "each image of an MNG stream is inflated by itself" {
+    var raster: [(1 + 4 * 3) * 4]u8 = undefined;
+    for (&raster, 0..) |*byte, i| byte.* = @truncate(i * 11 + 1);
+    const stream_bytes = try zlibOf(&raster);
+    defer testing.allocator.free(stream_bytes);
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(testing.allocator);
+    try out.appendSlice(testing.allocator, mng_signature);
+    try appendChunk(&out, "MHDR", &frame_9x7);
+    for (0..2) |_| {
+        try appendChunk(&out, "IHDR", &header_4x4);
+        try appendChunk(&out, "IDAT", stream_bytes);
+        try appendChunk(&out, "IEND", "");
+    }
+    try appendChunk(&out, "MEND", "");
+    const total = try accounted(mngi, out.items);
+    try testing.expectEqual(8, total.chunks);
+    try testing.expectEqual(2 * stream_bytes.len, total.compressed_content_bytes);
+    try testing.expectEqual(2 * raster.len, total.inflated_content_bytes);
+}
+
 test "a zlib stream of any window inflates, and one with a dictionary or a wrong check does not" {
     const stored = [_]u8{ 0x01, 0x03, 0x00, 0xfc, 0xff, 'a', 'b', 'c', 0x02, 0x4d, 0x01, 0x27 };
     for ([_][2]u8{ .{ 0x78, 0x9c }, .{ 0x08, 0x1d }, .{ 0x48, 0x0d } }) |header| {

@@ -231,7 +231,7 @@ const _viTitle = <FieldDoc>[
 ];
 
 const _viPath = <FieldDoc>[
-  FieldDoc('magic', '4cc', '"PTH0".'),
+  FieldDoc('magic', 'u8[4]', '"PTH0".'),
   FieldDoc('length', 'u32', 'Bytes that follow this word.'),
   FieldDoc('pathType', 'u16', 'The ViPathType code.'),
   FieldDoc('componentCount', 'u16', 'Number of components.'),

@@ -3445,6 +3445,22 @@ pub const ViStateFlag = enum(u5) {
     }
 };
 
+/// The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and relative.
+pub const ViPathType = enum(i32) {
+    absolute = 0,
+    /// Relative to the file that holds the path; each empty component climbs one level.
+    relative = 1,
+    /// Never stored in the corpus: an unset help path is a relative path whose one component reads `<Not A Path>`.
+    not_apath = 2,
+    /// Not in the corpus.
+    unc = 3,
+    _,
+
+    pub fn code(self: ViPathType) i32 {
+        return @backingInt(self);
+    }
+};
+
 /// The `priority` word. The corpus carries normal, aboveNormal, timeCritical and subroutine.
 pub const ViPriority = enum(i32) {
     background = 0,

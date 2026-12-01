@@ -435,7 +435,7 @@ void main() {
     expect(up.upLevels, 1);
     expect(up.segments, ['Sub', 'x.vi']);
     expect(up.fileName, 'x.vi');
-    expect(() => ViPath(_pth0(['a'], type: 7)), throwsA(isA<AssertionError>()), reason: 'unknown type');
+    expect(() => ViPath(_pth0(['a'], type: 7)), throwsA(isA<ViFormatException>()), reason: 'unknown type');
     expect(isPth0(_pth0(['a'], type: 7)), isFalse, reason: 'the gate agrees with the constructor');
     final bare = ViPath(_pth0([]));
     expect((bare.form, bare.text), (ViPathForm.empty, ''));
@@ -445,7 +445,7 @@ void main() {
     final lying = _pth0(['a']);
     ByteData.sublistView(lying).setUint16(10, 9999);
     expect(isPth0(lying), isFalse, reason: 'count overruns the length');
-    expect(() => ViPath(lying), throwsA(isA<AssertionError>()));
+    expect(() => ViPath(lying), throwsA(isA<ViFormatException>()));
     expect(ViPath.extentAt(u8([0, 0, ...body, 9, 9]), 2), body.length, reason: 'extent inside a larger buffer');
   });
 

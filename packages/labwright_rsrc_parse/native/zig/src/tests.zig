@@ -2813,3 +2813,43 @@ test "the members of a library that share one body are listed no further than th
     defer doc.deinit(gpa);
     try testing.expectEqualSlices(t.BlockFault, &.{ .none, .unread }, doc.tables.block_decode.items(.fault)[copies..]);
 }
+
+fn pathOf(comptime kind: u16, comptime components: []const []const u8) []const u8 {
+    comptime var packed_components: []const u8 = &.{};
+    inline for (components) |component| packed_components = packed_components ++ [_]u8{component.len} ++ component;
+    const framed = [_]u8{ 0, @intCast(kind), 0, @intCast(components.len) } ++ packed_components;
+    return "PTH0" ++ word32(framed.len) ++ framed;
+}
+
+test "a path is its magic, the length of what follows, a known type and its counted components" {
+    const body = comptime pathOf(0, &.{ "<helpdir>", "JKI", "README.html" });
+    try expectBlock(.none, 0, "HLPP", body);
+    try expectBlock(.none, 0, "DLLP", comptime pathOf(1, &.{ "", "", "user32.dll" }));
+    try expectBlock(.none, 0, "HLPP", comptime pathOf(3, &.{}));
+    const view = lw.blocks.View(.path).init(body).?;
+    try testing.expectEqual(lw.catalogue.ViPathType.absolute, view.named("path_type", lw.catalogue.ViPathType));
+    try testing.expectEqual(3, view.get("component_count"));
+    var components = view.get("components");
+    try testing.expectEqualStrings("<helpdir>", components.next().?);
+    try testing.expectEqualStrings("JKI", components.next().?);
+    try testing.expectEqualStrings("README.html", components.next().?);
+    try testing.expectEqual(null, components.next());
+    try expectItems(&.{ 12, 22, 26 }, "HLPP", body);
+    try expectBlock(.value, 8, "HLPP", comptime pathOf(7, &.{"a"}));
+    try expectBlock(.value, 0, "HLPP", &@as([16]u8, @splat(0x41)));
+    try expectBlock(.value, 0, "HLPP", &@as([8]u8, @splat(0)));
+    try expectBlock(.truncated, 8, "HLPP", "PTH0\x00\x00\x00\x04");
+    try expectBlock(.truncated, 0, "HLPP", "PT");
+    var lying: [body.len]u8 = body[0..body.len].*;
+    lying[10] = 0x27;
+    try expectBlock(.extent, 10, "HLPP", &lying);
+    lying = body[0..body.len].*;
+    lying[7] += 1;
+    try expectBlock(.extent, 4, "HLPP", &lying);
+    try expectBlock(.tail, body.len, "HLPP", body ++ [_]u8{0});
+    try expectBlock(.extent, 26, "HLPP", body[0 .. body.len - 1]);
+    lying = body[0..body.len].*;
+    lying[11] = 2;
+    lying[7] -= 12;
+    try expectBlock(.tail, 26, "HLPP", &lying);
+}

@@ -8,6 +8,7 @@ import '../blocks/vers_version.dart';
 import '../byte_layout.dart';
 import '../byte_record.dart';
 import '../doc/vi_doc.dart';
+import '../pth0.dart';
 import 'catalogue.dart';
 import 'doc_tables.dart';
 
@@ -2780,8 +2781,43 @@ final class ViDataSpaceRaster extends ViDataSpaceImage {
   ]);
 }
 
+/// `HLPP` / `DLLP` - Help and DLL Paths: [ViPath]
+///
+/// One `PTH0` path filling the body; `ViPath` in `pth0.dart` reads it and says what its components
+/// spell. `HLPP` is the VI's context-help document: an absolute path from the `<helpdir>` symbolic
+/// root, or the relative path `<Not A Path>` when none is set. `DLLP` is the path of a DLL the VI
+/// links; the corpus holds one, a relative path climbing six directories. The same record lies
+/// inside link-info entries and heap records.
+///
+/// ```text
+/// offset  size  field          type                 meaning
+/// 0       4     magic          u8[4]                "PTH0".
+/// 4       4     length         u32                  Bytes that follow this word.
+/// 8       2     pathType       u16                  The ViPathType code.
+/// 10      2     componentCount u16                  Number of components.
+/// 12      …     components     pstr[componentCount] The path components.
+/// ```
+abstract final class ViPathLayout {
+  /// "PTH0".
+  static const magic = Bytes(0, size: 4);
+
+  /// Bytes that follow this word.
+  static const length = U32(4);
+
+  /// The [ViPathType] code.
+  static const pathType = U16(8);
+
+  /// Number of components.
+  static const componentCount = U16(10);
+
+  /// The path components.
+  static const components = PStrList(12, count: componentCount);
+
+  static const layout = ByteLayout([magic, length, pathType, componentCount, components]);
+}
+
 /// The decoder of each tag with a declared layout.
-BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
+ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
   BlockTag.cpd2 => ViConnectorPaneData.new,
   BlockTag.titl => ViTitle.new,
@@ -2831,6 +2867,8 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.icon => ViIcon1.new,
   BlockTag.mngi => ViChunkStream.new,
   BlockTag.dsim => ViDataSpaceImage.new,
+  BlockTag.hlpp => ViPath.new,
+  BlockTag.dllp => ViPath.new,
   _ => null,
 };
 
@@ -2885,5 +2923,7 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.icon => ViIcon1.layout,
   BlockTag.mngi => ViPngStream.layout,
   BlockTag.dsim => ViDataSpaceHeaderOnly.layout,
+  BlockTag.hlpp => ViPathLayout.layout,
+  BlockTag.dllp => ViPathLayout.layout,
   _ => null,
 };

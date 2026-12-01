@@ -279,6 +279,7 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_DATA_SPACE_PNG = 45, /* `ViDataSpacePng`, the body of `DSIM`. */
   LW_BLOCK_LAYOUT_DATA_SPACE_PADDED_PNG = 46, /* `ViDataSpacePaddedPng`, the body of `DSIM`. */
   LW_BLOCK_LAYOUT_DATA_SPACE_RASTER = 47, /* `ViDataSpaceRaster`, the body of `DSIM`. */
+  LW_BLOCK_LAYOUT_PATH = 48, /* `ViPath`, the body of `HLPP`, `DLLP`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
