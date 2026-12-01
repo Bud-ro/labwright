@@ -148,43 +148,48 @@ pub fn fileVersion(b: *const builder.Builder, file: []const u8) ?u32 {
     return versionWord(file[sections.items(.stored_at)[row]..][0..sections.items(.stored_len)[row]]);
 }
 
-pub fn contextOf(b: *const builder.Builder, file: []const u8, section: usize) Context {
-    const sections = b.lists.section.slice();
-    var context: Context = .{};
-    const version = fileVersion(b, file);
-    const pool_section = std.mem.indexOfScalar(u32, sections.items(.tag), Tag.vctp.word());
-    context.version = version orelse 0;
-    if (version == null) context.fault = .no_version;
-    const maps = b.lists.type_map.slice();
-    const index = sections.items(.index)[section];
-    var first: ?usize = null;
-    var matching: ?usize = null;
-    for (maps.items(.section), 0..) |map_section, map| {
-        if (first == null) first = map;
-        if (sections.items(.index)[@backingInt(map_section)] == index) matching = map;
-    }
-    context.map = matching orelse first;
-    const map = context.map orelse {
-        if (context.fault == .none) context.fault = .no_map;
-        return context;
-    };
-    if (maps.items(.form)[map] == .inlined) {
-        const pool = @backingInt(maps.items(.pool)[map]);
-        if (pool >= 0) context.pool = @intCast(pool);
-    } else if (pool_section) |row| {
+const Contexts = struct {
+    version: ?u32,
+    pool_section: bool,
+    pool: ?usize = null,
+    last_of_index: std.AutoHashMapUnmanaged(u32, usize) = .empty,
+
+    fn init(b: *const builder.Builder, file: []const u8) Allocator.Error!Contexts {
+        const sections = b.lists.section.slice();
+        const pool_section = std.mem.indexOfScalar(u32, sections.items(.tag), Tag.vctp.word());
+        var contexts: Contexts = .{ .version = fileVersion(b, file), .pool_section = pool_section != null };
+        errdefer contexts.last_of_index.deinit(b.gpa);
         const pools = b.lists.type_pool.slice();
-        for (pools.items(.section), pools.items(.frame), 0..) |held, frame, pool| {
-            if (@backingInt(held) == row and frame == .pool) context.pool = pool;
-        }
+        if (pool_section) |row| for (pools.items(.section), pools.items(.frame), 0..) |held, frame, pool| {
+            if (@backingInt(held) == row and frame == .pool) contexts.pool = pool;
+        };
+        for (b.lists.type_map.items(.section), 0..) |section, map| try contexts.last_of_index.put(b.gpa, sections.items(.index)[@backingInt(section)], map);
+        return contexts;
     }
-    if (context.fault != .none) return context;
-    if (maps.items(.fault)[map] != .none) {
-        context.fault = .context;
-    } else if (context.pool) |pool| {
-        if (b.lists.type_pool.items(.fault)[pool] != .none) context.fault = .context;
-    } else context.fault = if (pool_section == null) .no_pool else .context;
-    return context;
-}
+
+    fn of(contexts: *const Contexts, b: *const builder.Builder, section: usize) Context {
+        var context: Context = .{ .version = contexts.version orelse 0 };
+        if (contexts.version == null) context.fault = .no_version;
+        const maps = b.lists.type_map.slice();
+        if (maps.len == 0) {
+            if (context.fault == .none) context.fault = .no_map;
+            return context;
+        }
+        const map = contexts.last_of_index.get(b.lists.section.items(.index)[section]) orelse 0;
+        context.map = map;
+        if (maps.items(.form)[map] == .inlined) {
+            const pool = @backingInt(maps.items(.pool)[map]);
+            if (pool >= 0) context.pool = @intCast(pool);
+        } else context.pool = contexts.pool;
+        if (context.fault != .none) return context;
+        if (maps.items(.fault)[map] != .none) {
+            context.fault = .context;
+        } else if (context.pool) |pool| {
+            if (b.lists.type_pool.items(.fault)[pool] != .none) context.fault = .context;
+        } else context.fault = if (contexts.pool_section) .context else .no_pool;
+        return context;
+    }
+};
 
 const Scope = struct {
     first: usize,
@@ -216,6 +221,7 @@ const Walk = struct {
     section: usize,
     version: Version,
     scope: Scope,
+    steps: *u64,
     top_level_first: usize = 0,
     top_level_count: ?usize = null,
     flattened: bool = false,
@@ -273,6 +279,8 @@ const Walk = struct {
 
     fn valueEnd(w: *Walk, scope: Scope, row: usize, start: usize, depth: usize) Error!usize {
         if (depth > t.max_value_depth) return w.fail(.depth, start);
+        if (w.steps.* == 0) return w.fail(.work, start);
+        w.steps.* -= 1;
         const lists = &w.b.lists;
         const code: Code = @fromBackingInt(lists.type.items(.code)[row]);
         const value = lists.type.items(.value)[row];
@@ -500,8 +508,12 @@ pub const Flattened = struct {
     fault_at: usize = 0,
 };
 
-pub fn flattenedEnd(b: *builder.Builder, data: []const u8, section: usize, version: Version, at: usize) Allocator.Error!Flattened {
-    var walk: Walk = .{ .b = b, .data = data, .section = section, .version = version, .scope = .{ .first = 0, .count = 0, .data = data }, .flattened = true };
+pub fn stepsOver(len: u64) u64 {
+    return t.value_steps_per_byte * len;
+}
+
+pub fn flattenedEnd(b: *builder.Builder, data: []const u8, section: usize, version: Version, at: usize, steps: *u64) Allocator.Error!Flattened {
+    var walk: Walk = .{ .b = b, .data = data, .section = section, .version = version, .scope = .{ .first = 0, .count = 0, .data = data }, .steps = steps, .flattened = true };
     const end = walk.variantEnd(at, 0) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Fault => return .{ .end = null, .fault_at = walk.fault_at },
@@ -509,7 +521,7 @@ pub fn flattenedEnd(b: *builder.Builder, data: []const u8, section: usize, versi
     return .{ .end = end };
 }
 
-pub fn decode(b: *builder.Builder, data: []const u8, pool_data: []const u8, section: usize, context: Context) Allocator.Error!void {
+pub fn decode(b: *builder.Builder, data: []const u8, pool_data: []const u8, section: usize, context: Context, steps: *u64) Allocator.Error!void {
     const lists = &b.lists;
     const slots = lists.data_space_slot.len;
     var decoded: t.DataSpace = .{
@@ -531,6 +543,7 @@ pub fn decode(b: *builder.Builder, data: []const u8, pool_data: []const u8, sect
             .section = section,
             .version = .of(context.version),
             .scope = .{ .first = pools.items(.types_first)[pool], .count = pools.items(.types_count)[pool], .data = pool_data },
+            .steps = steps,
         };
         if (pools.items(.frame)[pool] == .pool) {
             walk.top_level_first = pools.items(.top_level_first)[pool];
@@ -552,17 +565,21 @@ pub fn decode(b: *builder.Builder, data: []const u8, pool_data: []const u8, sect
 
 pub fn decodeSpaces(b: *builder.Builder, file: []const u8, budget: *u64) Allocator.Error!void {
     var slot_budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
+    var steps = b.valueSteps(file);
+    defer b.value_steps = steps;
+    var contexts: Contexts = try .init(b, file);
+    defer contexts.last_of_index.deinit(b.gpa);
     for (0..b.lists.section.len) |row| {
         const sections = b.lists.section.slice();
         if (sections.items(.tag)[row] != Tag.dfds.word()) continue;
-        const context = contextOf(b, file, row);
+        const context = contexts.of(b, row);
         const len = sections.items(.body_len)[row];
         const entries: u64 = if (context.map) |map| b.lists.type_map.items(.entries_count)[map] else 0;
         if (len > budget.* or entries > slot_budget) continue;
         budget.* -= len;
         slot_budget -= entries;
         const held: usize = if (context.pool) |pool| @backingInt(b.lists.type_pool.items(.section)[pool]) else row;
-        try decode(b, bodyOf(b, file, row), bodyOf(b, file, held), row, context);
+        try decode(b, bodyOf(b, file, row), bodyOf(b, file, held), row, context, &steps);
     }
 }
 

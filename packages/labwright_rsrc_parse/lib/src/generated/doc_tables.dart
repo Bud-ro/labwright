@@ -274,7 +274,10 @@ enum DataSpaceFault {
   depth,
 
   /// The stored values stop short of the end of the body.
-  tail;
+  tail,
+
+  /// The values of the file are more than `valueStepsPerByte` allows.
+  work;
 
   static DataSpaceFault of(int value) => values[value];
 }
@@ -305,10 +308,10 @@ enum BlockFault {
   /// The type descriptors do not decode; the row of `type_pool` for the section says why.
   types,
 
-  /// A value stored bare does not walk as a flattened variant; `faultAt` is where the walk stops.
+  /// A value stored bare does not walk as a flattened variant, or the values of the file are more than `valueStepsPerByte` allows; `faultAt` is where the walk stops.
   variant,
 
-  /// The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read.
+  /// The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold, or the members of the library before the one that governs this section took as many as the file; the body was not read.
   unread;
 
   static BlockFault of(int value) => values[value];

@@ -241,6 +241,7 @@ fn Walk(comptime Visitor: type) type {
         context: ?Context = null,
         types: ?*builder.Builder = null,
         section: usize = 0,
+        steps: *u64,
         fault: t.BlockFault = .none,
         fault_at: usize = 0,
 
@@ -250,7 +251,7 @@ fn Walk(comptime Visitor: type) type {
         fn flattened(w: *Self, context: Context, version: Version, at: usize) Error!usize {
             var scratch: builder.Builder = .{ .gpa = context.gpa };
             defer scratch.deinit();
-            const walked = try data_space.flattenedEnd(w.types orelse &scratch, w.body, w.section, version, at);
+            const walked = try data_space.flattenedEnd(w.types orelse &scratch, w.body, w.section, version, at, w.steps);
             return walked.end orelse w.fail(.variant, walked.fault_at);
         }
 
@@ -475,7 +476,7 @@ const Sink = struct {
     }
 };
 
-fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, starts: []u32, context: ?Context, section: usize) Allocator.Error!Decoded {
+fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, starts: []u32, context: ?Context, section: usize, steps: *u64) Allocator.Error!Decoded {
     var sink: Sink = .{ .b = b };
     if (b) |into| {
         const items = &into.lists.block_item;
@@ -484,7 +485,7 @@ fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, start
         try builder.reserve(t.BlockItem, items, into.gpa, slots);
         items.len += slots;
     }
-    var walk: Walk(Sink) = .{ .body = body, .visitor = &sink, .context = context, .types = b, .section = section };
+    var walk: Walk(Sink) = .{ .body = body, .visitor = &sink, .context = context, .types = b, .section = section, .steps = steps };
     walk.run(list, starts) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Fault => {
@@ -497,7 +498,8 @@ fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, start
 
 pub fn decode(layout: t.BlockLayout, body: []const u8) Decoded {
     var starts: [layouts.max_fields + 1]u32 = undefined;
-    return decodeInto(null, layouts.fieldsOf(layout), body, &starts, null, 0) catch |err| switch (err) {
+    var steps = data_space.stepsOver(body.len);
+    return decodeInto(null, layouts.fieldsOf(layout), body, &starts, null, 0, &steps) catch |err| switch (err) {
         error.OutOfMemory => unreachable,
     };
 }
@@ -525,13 +527,19 @@ fn decodeTypes(b: *builder.Builder, pooled: Pooled, body: []const u8, section: u
 pub fn check(gpa: Allocator, layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!Decoded {
     if (layout == .none) return .{};
     var starts: [layouts.max_fields + 1]u32 = undefined;
-    const decoded = try decodeInto(null, layouts.fieldsOf(layout), body, &starts, .{ .gpa = gpa, .version = version }, 0);
+    var steps = data_space.stepsOver(body.len);
+    const decoded = try decodeInto(null, layouts.fieldsOf(layout), body, &starts, .{ .gpa = gpa, .version = version }, 0, &steps);
     const pooled = pooledOf(layouts.fieldsOf(layout)) orelse return decoded;
     if (decoded.fault != .none) return decoded;
     var b: builder.Builder = .{ .gpa = gpa };
     defer b.deinit();
     return decodeTypes(&b, pooled, body, 0, version);
 }
+
+const Governing = union(enum) {
+    version: ?Version,
+    unread,
+};
 
 const Versions = struct {
     own: ?Version,
@@ -541,7 +549,7 @@ const Versions = struct {
 
     const Member = struct {
         id: i32,
-        version: ?Version,
+        governing: Governing,
 
         fn before(_: void, a: Member, b: Member) bool {
             return a.id < b.id;
@@ -560,21 +568,27 @@ const Versions = struct {
         };
     }
 
-    fn of(versions: *Versions, b: *const builder.Builder, file: []const u8, section: usize) Allocator.Error!?Version {
-        if (!versions.library) return versions.own;
+    fn of(versions: *Versions, b: *const builder.Builder, file: []const u8, section: usize) Allocator.Error!Governing {
+        if (!versions.library) return .{ .version = versions.own };
         const sections = b.lists.section.slice();
         if (!versions.listed) {
             versions.listed = true;
+            var budget: u64 = file.len;
             for (sections.items(.tag), sections.items(.section_id), sections.items(.stored_at), sections.items(.stored_len)) |tag, id, at, len| {
                 if (tag != catalogue.BlockTag.ucrf.word()) continue;
+                if (len > budget) {
+                    try versions.members.append(b.gpa, .{ .id = id, .governing = .unread });
+                    continue;
+                }
+                budget -= len;
                 const word = if (container.firstStored(file[at..][0..len], catalogue.BlockTag.vers.word())) |stored| data_space.versionWord(stored) else null;
-                try versions.members.append(b.gpa, .{ .id = id, .version = if (word) |saved| .of(saved) else null });
+                try versions.members.append(b.gpa, .{ .id = id, .governing = .{ .version = if (word) |saved| .of(saved) else null } });
             }
             std.mem.sort(Member, versions.members.items, {}, Member.before);
         }
         const member = std.sort.lowerBound(Member, versions.members.items, sections.items(.section_id)[section], Member.order);
-        if (member == versions.members.items.len or versions.members.items[member].id != sections.items(.section_id)[section]) return null;
-        return versions.members.items[member].version;
+        if (member == versions.members.items.len or versions.members.items[member].id != sections.items(.section_id)[section]) return .{ .version = null };
+        return versions.members.items[member].governing;
     }
 };
 
@@ -613,7 +627,8 @@ const Encoder = struct {
 
 pub fn encode(gpa: Allocator, out: *std.ArrayList(u8), layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!t.BlockFault {
     var encoder: Encoder = .{ .gpa = gpa, .out = out };
-    var walk: Walk(Encoder) = .{ .body = body, .visitor = &encoder, .context = .{ .gpa = gpa, .version = version } };
+    var steps = data_space.stepsOver(body.len);
+    var walk: Walk(Encoder) = .{ .body = body, .visitor = &encoder, .context = .{ .gpa = gpa, .version = version }, .steps = &steps };
     var starts: [layouts.max_fields + 1]u32 = undefined;
     walk.run(layouts.fieldsOf(layout), &starts) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -718,14 +733,16 @@ pub fn Record(comptime list: []const Field) type {
 
         pub fn initIn(context: ?Context, body: []const u8) Allocator.Error!?Self {
             var record: Self = .{ .body = body, .starts = undefined, .context = context };
-            const decoded = try decodeInto(null, list, body, &record.starts, context, 0);
+            var steps = data_space.stepsOver(body.len);
+            const decoded = try decodeInto(null, list, body, &record.starts, context, 0, &steps);
             return if (decoded.fault == .none) record else null;
         }
 
         fn at(body: []const u8, start: usize, context: ?Context) Allocator.Error!Self {
             var record: Self = .{ .body = body, .starts = undefined, .context = context };
             var skip: Skip = .{};
-            var walk: Walk(Skip) = .{ .body = body, .visitor = &skip, .context = context };
+            var steps = data_space.stepsOver(body.len);
+            var walk: Walk(Skip) = .{ .body = body, .visitor = &skip, .context = context, .steps = &steps };
             _ = walk.fields(list, start, &record.starts) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 error.Fault => unreachable,
@@ -786,6 +803,8 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
     var starts: [layouts.max_fields + 1]u32 = undefined;
     var versions: Versions = .init(b, file);
     defer versions.members.deinit(b.gpa);
+    var steps = b.valueSteps(file);
+    defer b.value_steps = steps;
     for (0..sections.len) |section| {
         const len = sections.items(.body_len)[section];
         const arena = if (sections.items(.compressed)[section] != 0) b.inflated else file;
@@ -798,17 +817,24 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
             } else {
                 budget -= len;
                 const list = layouts.fieldsOf(layout);
-                const context: ?Context = if (readsVersion(list)) .{ .gpa = b.gpa, .version = try versions.of(b, file, section) } else null;
-                var decoded = try decodeInto(b, list, body, &starts, context, section);
-                if (decoded.fault == .none) if (pooledOf(list)) |pooled| {
-                    const left = b.typeBudget(file);
-                    if (len > left) {
-                        decoded = .{ .fault = .unread };
-                    } else {
-                        b.type_budget = left - len;
-                        decoded = try decodeTypes(b, pooled, body, section, try versions.of(b, file, section));
-                    }
-                };
+                const pooled = pooledOf(list);
+                const governing: Governing = if (pooled != null or readsVersion(list)) try versions.of(b, file, section) else .{ .version = null };
+                var decoded: Decoded = .{ .fault = .unread };
+                switch (governing) {
+                    .unread => {},
+                    .version => |version| {
+                        decoded = try decodeInto(b, list, body, &starts, if (readsVersion(list)) .{ .gpa = b.gpa, .version = version } else null, section, &steps);
+                        if (decoded.fault == .none) if (pooled) |pool| {
+                            const left = b.typeBudget(file);
+                            if (len > left) {
+                                decoded = .{ .fault = .unread };
+                            } else {
+                                b.type_budget = left - len;
+                                decoded = try decodeTypes(b, pool, body, section, version);
+                            }
+                        };
+                    },
+                }
                 row.fault = decoded.fault;
                 row.fault_at = decoded.fault_at;
                 row.end = decoded.end;

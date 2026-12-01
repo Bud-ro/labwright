@@ -25,6 +25,13 @@ const intact_block_odds = 4;
 const unversioned_block_odds = 8;
 const legacy_version = [_]u8{ 8, 0, 0x80, 0 };
 const max_grow = 8;
+const max_lattice_types = 40;
+const max_lattice_members = 3;
+const max_lattice_data = 48;
+const max_lattice_reach = 2;
+const lattice_cycle_odds = 64;
+const lattice_cluster_odds = 16;
+const bare_version = [_]u8{ 0x12, 0, 0x80, 0 };
 
 const Change = enum { flip_bit, interesting_byte, random_byte, fill, copy, random_word };
 const heap_tags = [_]u32{ lw.heap.tagWord(.block_diagram), lw.heap.tagWord(.front_panel) };
@@ -33,7 +40,7 @@ var current_file: usize = 0;
 var current_round: usize = 0;
 var current_stage: Stage = .file;
 
-const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks };
+const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks, lattice };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -461,6 +468,69 @@ fn fuzzTypeEdits(gpa: std.mem.Allocator, random: std.Random, body: []const u8, p
     if (encoded and edit != .top_level and framed.tables.type_pool.items(.fault)[0] == .none and doc.tables.type_pool.items(.fault)[0] != .none) @panic("an encoded descriptor broke a pool that decoded");
 }
 
+fn appendBe(comptime T: type, gpa: std.mem.Allocator, list: *std.ArrayList(u8), value: T) !void {
+    std.mem.writeInt(T, try list.addManyAsArray(gpa, @sizeOf(T)), value, .big);
+}
+
+fn fuzzLattice(gpa: std.mem.Allocator, random: std.Random, descriptors: *std.ArrayList(u8), scratch: *std.ArrayList(u8)) !lw.tables.DataSpaceFault {
+    const count = 1 + random.uintLessThan(u16, max_lattice_types);
+    descriptors.clearRetainingCapacity();
+    for (0..count) |index| {
+        const row: u16 = @intCast(index);
+        var members: [max_lattice_members]u16 = undefined;
+        for (&members) |*member| member.* = if (row + 1 == count or random.uintLessThan(u8, lattice_cycle_odds) == 0) random.uintLessThan(u16, count) else row + 1 + random.uintLessThan(u16, @min(count - row - 1, max_lattice_reach));
+        try lw.types.encode(gpa, descriptors, switch (if (row + 1 == count) 1 else random.uintLessThan(u8, lattice_cluster_odds)) {
+            0 => if (random.boolean()) .{ .code = .boolean } else .{ .code = .array, .body = .{ .array = .{ .dimensions = &.{lw.types.unbounded_length}, .element = members[0] } } },
+            1, 2 => .{ .code = .void_type },
+            else => .{ .code = .cluster, .body = .{ .cluster = members[0 .. max_lattice_members - random.uintLessThan(usize, 2)] } },
+        });
+    }
+    var data: [max_lattice_data]u8 = undefined;
+    const held = data[0..random.uintLessThan(usize, max_lattice_data + 1)];
+    for (held) |*byte| byte.* = random.uintLessThan(u8, 3);
+
+    scratch.clearRetainingCapacity();
+    var loose: [4]lw.LooseSection = undefined;
+    var starts: [5]u32 = undefined;
+    try scratch.appendSlice(gpa, &bare_version);
+    starts[1] = @intCast(scratch.items.len);
+    try appendBe(u32, gpa, scratch, count);
+    try scratch.appendSlice(gpa, descriptors.items);
+    try appendBe(u16, gpa, scratch, 1);
+    try appendBe(u16, gpa, scratch, if (random.boolean()) 0 else random.uintLessThan(u16, count));
+    starts[2] = @intCast(scratch.items.len);
+    try appendBe(u16, gpa, scratch, 1);
+    try appendBe(u16, gpa, scratch, 1);
+    try appendBe(u16, gpa, scratch, @intCast(lw.catalogue.TypeMapFlag.has_save_data.code()));
+    starts[3] = @intCast(scratch.items.len);
+    try scratch.appendSlice(gpa, held);
+    starts[4] = @intCast(scratch.items.len);
+    starts[0] = 0;
+    for (&loose, [_]lw.catalogue.BlockTag{ .vers, .vctp, .tm80, .dfds }, 0..) |*section, tag, part| {
+        section.* = .{ .tag = tag.word(), .index = 0, .sec_rel = 0, .stored_at = starts[part], .stored_len = starts[part + 1] - starts[part], .body_at = starts[part], .body_len = starts[part + 1] - starts[part], .compressed = 0 };
+    }
+    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{ .heaps = false });
+    defer doc.deinit(gpa);
+    checkDoc(&doc);
+    const fault = doc.tables.data_space.items(.fault)[0];
+
+    scratch.clearRetainingCapacity();
+    try appendBe(u32, gpa, scratch, 1);
+    try appendBe(u32, gpa, scratch, 1);
+    try scratch.append(gpa, 'A');
+    try scratch.appendSlice(gpa, &bare_version);
+    try appendBe(u32, gpa, scratch, count);
+    try scratch.appendSlice(gpa, descriptors.items);
+    try appendBe(u16, gpa, scratch, 1);
+    try appendBe(u16, gpa, scratch, random.uintLessThan(u16, count));
+    try scratch.appendSlice(gpa, held);
+    try appendBe(u32, gpa, scratch, 0);
+    const version: lw.blocks.Version = .of(std.mem.readInt(u32, &bare_version, .big));
+    const checked = try lw.blocks.check(gpa, .tag_store, scratch.items, version);
+    if (checked.fault_at > scratch.items.len) @panic("a bare value of a lattice of types faults outside its body");
+    return fault;
+}
+
 fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, payload: []u8) !void {
     var edits: [max_edits]lw.Edit = undefined;
     const sections = doc.tables.section.len;
@@ -538,6 +608,10 @@ pub fn main(init: std.process.Init) !void {
     var typed_blocks: usize = 0;
     var members: usize = 0;
     var typed_block_faults: usize = 0;
+    var lattices: usize = 0;
+    var lattice_overworked: usize = 0;
+    var lattice_descriptors: std.ArrayList(u8) = .empty;
+    defer lattice_descriptors.deinit(gpa);
     var index: usize = seed % stride;
     while (index < files.items.len) : (index += stride) {
         const file = files.items[index];
@@ -584,6 +658,10 @@ pub fn main(init: std.process.Init) !void {
                     refused += 1;
                 },
             }
+
+            current_stage = .lattice;
+            lattices += 1;
+            lattice_overworked += @intFromBool(try fuzzLattice(gpa, random, &lattice_descriptors, &scratch) == .work);
 
             const sections = whole.tables.section;
             for (0..sections.len) |row| {
@@ -721,5 +799,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked });
 }

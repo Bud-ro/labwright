@@ -120,6 +120,7 @@ pub const min_record_bytes = 2;
 pub const min_descriptor_bytes = 4;
 pub const min_packed_word_bytes = 2;
 pub const max_value_depth = 128;
+pub const value_steps_per_byte = 16;
 
 pub const Scalar = enum(u8) {
     u8,
@@ -261,6 +262,7 @@ pub const DataSpaceFault = enum(u8) {
     unstored_type,
     depth,
     tail,
+    work,
 };
 
 pub const BlockFault = enum(u8) {

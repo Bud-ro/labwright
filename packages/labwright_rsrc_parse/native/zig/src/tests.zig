@@ -2773,3 +2773,64 @@ test "a record whose offset is zero has no name, and every other offset is where
     try expectNoItems(.extent, 6, "FTAB", &(fontHeader(2) ++ fontRecord(24)));
     try expectNoItems(.truncated, 6, "FTAB", &.{ 0, 1, 0, 2, 0, 3 });
 }
+
+test "clusters that share a member down a chain of no bytes are walked within the steps their bytes allow" {
+    const levels = 48;
+    comptime var chain: []const u8 = &.{};
+    inline for (0..levels) |level| chain = chain ++ comptime bare(.cluster, &.{ 0, 2, 0, level + 1, 0, level + 1 });
+    const descriptors = comptime chain ++ bare(.void_type, &.{});
+    const shared = comptime poolOf(levels + 1, descriptors, &.{0});
+    const doc = try looseDoc(&.{ .{ .tag = "vers", .body = &lv20 }, .{ .tag = "VCTP", .body = shared }, .{ .tag = "TM80", .body = &indexedMap(&.{0x2000}) }, .{ .tag = "DFDS", .body = &.{} } });
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.work}, doc.tables.data_space.items(.fault));
+    const value = comptime lv12 ++ word32(levels + 1) ++ descriptors ++ [_]u8{ 0, 1, 0, 0 } ++ word32(0);
+    const store = comptime word32(1) ++ tagEntry("A", value);
+    try expectStore(.variant, store.len - 4, &.{}, &lv12, "VITS", &store);
+    const view = try lw.blocks.View(.tag_store).initIn(.{ .gpa = gpa, .version = .of(0x12008000) }, &store);
+    try testing.expectEqual(null, view);
+    const shallow = comptime word32(1) ++ tagEntry("A", &(lv12 ++ word32(2) ++ bare(.cluster, &.{ 0, 2, 0, 1, 0, 1 }) ++ bare(.void_type, &.{}) ++ [_]u8{ 0, 1, 0, 0 } ++ word32(0)));
+    try expectStore(.none, 0, &.{ 4, 9 }, &lv12, "VITS", &shallow);
+}
+
+test "every data space of a file of thousands of maps is paired with the map of its index" {
+    const count = 20000;
+    const empties = try gpa.alloc([]const u8, count);
+    defer gpa.free(empties);
+    @memset(empties, &.{});
+    const file = try buildRsrc(&.{ .{ .tag = "TM80", .sections = empties }, .{ .tag = "DFDS", .sections = empties } });
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{ .heaps = false });
+    defer doc.deinit(gpa);
+    const maps = doc.tables.data_space.items(.map);
+    try testing.expectEqual(count, maps.len);
+    for (maps, 0..) |map, space| try testing.expectEqual(@as(i64, @intCast(space)), @backingInt(map));
+}
+
+test "the members of a library that share one body are listed no further than the file holds" {
+    const strays = 20000;
+    const stray_blocks = try gpa.alloc(Block, strays + 1);
+    defer gpa.free(stray_blocks);
+    @memset(stray_blocks, .{ .tag = "\x01\x01\x01\x01", .sections = &.{&.{}} });
+    stray_blocks[0] = .{ .tag = "vers", .sections = &.{&lv20} };
+    const member = try buildRsrc(stray_blocks);
+    defer gpa.free(member);
+    const copies = 20000;
+    const members = try gpa.alloc([]const u8, copies);
+    defer gpa.free(members);
+    @memset(members, &.{});
+    members[0] = member;
+    const file = try buildRsrc(&.{
+        .{ .tag = "UCRF", .sections = members },
+        .{ .tag = "CONP", .sections = &.{pane_pool}, .first_id = 0 },
+        .{ .tag = "CPC2", .sections = &.{pane_pool}, .first_id = copies - 1 },
+    });
+    defer gpa.free(file);
+    asLibrary(file);
+    var diagnostic: lw.Diagnostic = .{};
+    const layout = try container.InfoLayout.parse(file, &diagnostic);
+    const descriptors = bytes.be32(file, container.header.info_offset) + layout.descriptorsAt();
+    for (1..copies) |copy| bytes.putBe32(file, descriptors + copy * container.descriptor.size + container.descriptor.sec_rel, 0);
+    const doc = try lw.Doc.parse(gpa, file, .{ .heaps = false });
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(t.BlockFault, &.{ .none, .unread }, doc.tables.block_decode.items(.fault)[copies..]);
+}
