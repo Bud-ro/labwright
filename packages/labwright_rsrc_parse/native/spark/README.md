@@ -75,8 +75,6 @@ to the `gprbuild` of `tests/tests.gpr`; `lw_oom` replaces `malloc` and is not bu
 ./check_bans.sh --self-test
 ```
 
-`LW_PROVE_JOBS` sets the number of provers run at once, eight when unset.
-
 `spark.adc` puts every unit of the project under `SPARK_Mode (On)`. `check_bans.sh` fails on
 
 - `pragma Assume`, any `SPARK_Mode` other than that one pragma, `Annotate (GNATprove, ...)`,

@@ -9,7 +9,7 @@ prove="prove.sh"
 imports="src/lw-zlib.ads"
 exports="src/lw-abi.ads"
 wrappers="src/lw-abi.adb"
-proof_command='exec gnatprove -P labwright_rsrc.gpr -j"${LW_PROVE_JOBS:-8}" --level=2 --timeout=30 --report=all --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
+proof_command='exec gnatprove -P labwright_rsrc.gpr -j0 --level=2 --timeout=30 --report=all --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
 
 sources() {
   find "$1" \( -name obj -o -name lib -o -name alire -o -name .claude \) -prune -o -type f \

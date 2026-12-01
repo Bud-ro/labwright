@@ -78,7 +78,7 @@ jobs:
       - name: prove
         shell: bash
         working-directory: packages/labwright_rsrc_parse/native/spark
-        run: LW_PROVE_JOBS=$(nproc) ./prove.sh
+        run: ./prove.sh
 
   flutter:
     name: flutter apps
