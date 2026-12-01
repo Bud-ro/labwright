@@ -137,15 +137,6 @@ const statuses = [
 const parseFlags = [
   Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.'),
   Flag('spans', 'Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded.'),
-  Flag(
-    'types',
-    'Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, '
-        'every `DTHP` section into `type_heap` and every `DFDS` section into `data_space`.',
-  ),
-  Flag(
-    'blocks',
-    'Decode the body of every section whose tag has a declared layout into `block_decode`, a row per section.',
-  ),
 ];
 
 const emitFlags = [Flag('realign', 'Pad the sections after one that changed length to four-byte offsets.')];

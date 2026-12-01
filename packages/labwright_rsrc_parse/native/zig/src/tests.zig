@@ -1483,9 +1483,6 @@ test "a parse decodes every VCTP section, and a faulted pool leaves the rows of 
     try testing.expectEqual(6, doc.tables.type_word.len);
     try testing.expectEqual(0, doc.tables.type_text.len);
     for (pools.items(.section)) |section| try testing.expectEqual(lw.catalogue.BlockTag.vctp.word(), doc.tables.section.items(.tag)[@backingInt(section)]);
-    const untyped = try lw.Doc.parse(gpa, file, .{ .types = false });
-    defer untyped.deinit(gpa);
-    try testing.expectEqual(0, untyped.tables.type_pool.len + untyped.tables.type.len);
 }
 
 fn expectEncoded(expected: []const u8, given: types.Descriptor) !void {
@@ -1829,9 +1826,6 @@ test "a parse decodes the pools, then the type maps, then the data-type heap tab
     try testing.expectEqualSlices(t.OptionalTypePoolId, &.{ @fromBackingInt(2), .none }, tables.type_heap.items(.pool));
     for (tables.type_map.items(.section)) |section| try testing.expectEqual(lw.catalogue.BlockTag.tm80.word(), tables.section.items(.tag)[@backingInt(section)]);
     for (tables.type_heap.items(.section)) |section| try testing.expectEqual(lw.catalogue.BlockTag.dthp.word(), tables.section.items(.tag)[@backingInt(section)]);
-    const untyped = try lw.Doc.parse(gpa, file, .{ .types = false });
-    defer untyped.deinit(gpa);
-    try testing.expectEqual(0, untyped.tables.type_map.len + untyped.tables.type_heap.len + untyped.tables.type_map_entry.len);
 }
 
 test "type map sections that share one body are decoded no further than the file holds" {
@@ -2109,9 +2103,6 @@ test "a parse gives every section a row of block_decode, and only a declared tag
     try testing.expectEqualSlices(u32, &.{ 4, 0, 0, 2 }, rows.items(.end));
     try testing.expectEqualSlices(u32, &.{ 0, 0, 0, 0 }, rows.items(.undecoded));
     try testing.expectEqual(0, doc.tables.block_item.len);
-    const undecoded = try parseHeapWith("MUID", &word32(5), .{ .heaps = false, .blocks = false });
-    defer undecoded.deinit(gpa);
-    try testing.expectEqual(0, undecoded.tables.block_decode.len);
 }
 
 test "block sections that share one body are read no further than the file holds" {
@@ -2499,10 +2490,6 @@ test "a pane that shares the body of a type pool is not decoded past the bytes t
     defer doc.deinit(gpa);
     try testing.expectEqualSlices(t.BlockFault, &.{ .none, .unread }, doc.tables.block_decode.items(.fault)[0..2]);
     try testing.expectEqualSlices(t.TypeFault, &.{.none}, doc.tables.type_pool.items(.fault));
-    const alone = try lw.Doc.parse(gpa, file, .{ .types = false });
-    defer alone.deinit(gpa);
-    try testing.expectEqualSlices(t.BlockFault, &.{ .none, .none }, alone.tables.block_decode.items(.fault)[0..2]);
-    try testing.expectEqual(voids, alone.tables.type_pool.items(.types_count)[0]);
 }
 
 const SaveRecord = lw.blocks.View(.save_record);

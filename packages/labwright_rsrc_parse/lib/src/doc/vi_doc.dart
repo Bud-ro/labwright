@@ -69,8 +69,8 @@ final class ViDoc {
   final NativeDoc _native;
   final bool _heapsWalked;
   final bool _spansFramed;
-  factory ViDoc.parse(Uint8List bytes, {bool heaps = true, bool spans = false, bool types = true}) => ViDoc._(
-    parseNative(bytes, heaps: heaps, spans: spans, types: types),
+  factory ViDoc.parse(Uint8List bytes, {bool heaps = true, bool spans = false}) => ViDoc._(
+    parseNative(bytes, heaps: heaps, spans: spans),
     heapsWalked: heaps,
     spansFramed: heaps && spans,
   );

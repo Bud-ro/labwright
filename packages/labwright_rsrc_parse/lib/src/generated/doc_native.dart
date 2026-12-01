@@ -42,8 +42,6 @@ enum NativeStatus {
 abstract final class ParseFlag {
   static const int heaps = 1;
   static const int spans = 2;
-  static const int types = 4;
-  static const int blocks = 8;
 }
 
 abstract final class EmitFlag {

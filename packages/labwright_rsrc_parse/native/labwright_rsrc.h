@@ -59,8 +59,6 @@ typedef enum lw_scalar {
 typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
   LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded. */
-  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, every `DTHP` section into `type_heap` and every `DFDS` section into `data_space`. */
-  LW_PARSE_BLOCKS = 1 << 3, /* Decode the body of every section whose tag has a declared layout into `block_decode`, a row per section. */
 } lw_parse_flag;
 
 typedef enum lw_emit_flag {

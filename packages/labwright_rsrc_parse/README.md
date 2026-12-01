@@ -71,8 +71,7 @@ stopped and the bytes graded `semantic` and `valueKindKnown`. A row is 22 bytes 
 outnumber the objects about nine to one, so a parse that does not ask for them pays nothing.
 `HeapSpans` reads the rows of one heap, each as a `HeapSpanInfo` with the names the catalogues
 give it.
-A parse decodes the type descriptors of every `VCTP` section unless told not to
-(`LW_PARSE_TYPES`, `ViDoc.parse(bytes, types: false)`): a row of `type_pool` per section, a row
+A parse decodes the type descriptors of every `VCTP` section: a row of `type_pool` per section, a row
 of `type` per descriptor with the word and the ranges of `type_word` and `type_text` its body
 grammar gives, and after the rows an index names, a row per inline base of a typedef. A pool that
 does not decode keeps its row, which names the fault and where it lies, and has no other rows.
@@ -82,7 +81,7 @@ bytes between a decoded body and its label are `ViType.undecoded`.
 `lw_encode_type` writes the descriptor of a code with an encoder and `lw_edit_types` appends or
 replaces a descriptor of a pool or rewrites its top-level list; the `encode` builders of the
 `ViType` classes and `ViModel.addType`, `replaceType` and `setTopLevelTypes` call them.
-The same flag decodes every `TM80` section into a row of `type_map` with its entries in
+A parse decodes every `TM80` section into a row of `type_map` with its entries in
 `type_map_entry`, and every `DTHP` section into a row of `type_heap`. The inline forms of
 LabVIEW 8.5 and older hold their descriptors in the section: those are a further row of
 `type_pool` each, after the rows of the `VCTP` sections, which the row of the map or the heap
@@ -95,6 +94,10 @@ values of a variant saved before LabVIEW 8.6 are walked through the descriptors 
 carries, which leave no rows. The values of one parse are walked within an allowance of
 `LW_VALUE_STEPS_PER_BYTE` visits per byte of the file and its inflated payloads, which a pool
 whose clusters share members cannot outgrow; a data space past it has the fault `work`.
+Every stage draws what it reads from one meter on the builder (`builder.Draw`): stored
+envelopes and library members from the length of the file; heap bodies, type bodies, data-space
+slots and block bodies each from the length of the file and its inflated payloads; value
+visits from that length times the allowance. Sections that share bytes are read no further.
 `ViDataSpace` reads the rows when it is given the bytes of the
 parsed section and the context `dataSpaceContexts` made for it, and parses a body given with
 any other context as loose sections. The map flags and the measurement flavours are catalogues.

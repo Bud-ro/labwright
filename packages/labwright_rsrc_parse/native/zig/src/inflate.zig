@@ -62,15 +62,13 @@ pub fn inflateSections(b: *builder.Builder, file: []const u8) Allocator.Error!vo
     var arena: std.ArrayList(u8) = .empty;
     errdefer arena.deinit(gpa);
     if (total != 0) try arena.ensureTotalCapacityPrecise(gpa, @min(total, max_inflated));
-    var envelope_budget: usize = file.len;
     for (stored_at, stored_len, body_at, body_len, compressed) |at, len, *to_at, *to_len, *flag| {
         const payload = file[at..][0..len];
         to_at.* = at;
         to_len.* = len;
         flag.* = 0;
         const declared = declaredLen(payload) orelse continue;
-        if (len > envelope_budget or declared > max_inflated - arena.items.len) continue;
-        envelope_budget -= len;
+        if (declared > max_inflated - arena.items.len or !b.take(file, .envelopes, len)) continue;
         try arena.ensureUnusedCapacity(gpa, declared);
         const inflated = inflateInto(payload, arena.unusedCapacitySlice()[0..declared]) orelse continue;
         if (inflated != declared) continue;

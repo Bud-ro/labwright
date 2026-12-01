@@ -1344,7 +1344,7 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const lists = &b.lists;
     const sections = lists.section.slice();
     const kinds = [_]t.HeapKind{ .block_diagram, .front_panel };
-    var budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
+    const budget = b.left(file, .heap_bodies).*;
     var heap_bytes: usize = 0;
     var object_estimate: usize = 0;
     for (kinds) |kind| {
@@ -1364,8 +1364,7 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     for (kinds) |kind| {
         for (0..sections.len) |row| {
             const len = sections.items(.body_len)[row];
-            if (sections.items(.tag)[row] != tagWord(kind) or len < min_body_len or len > budget) continue;
-            budget -= len;
+            if (sections.items(.tag)[row] != tagWord(kind) or len < min_body_len or !b.take(file, .heap_bodies, len)) continue;
             const arena = if (sections.items(.compressed)[row] != 0) b.inflated else file;
             try walk.heap(arena[sections.items(.body_at)[row]..][0..len], kind, row);
         }

@@ -399,12 +399,10 @@ const typed_tags = [_]catalogue.BlockTag{ .vctp, .tm80, .dthp };
 
 pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const sections = b.lists.section.slice();
-    var budget = b.typeBudget(file);
     for (typed_tags) |tag| {
         for (0..sections.len) |row| {
             const len = sections.items(.body_len)[row];
-            if (sections.items(.tag)[row] != tag.word() or len > budget) continue;
-            budget -= len;
+            if (sections.items(.tag)[row] != tag.word() or !b.take(file, .type_bodies, len)) continue;
             const arena = if (sections.items(.compressed)[row] != 0) b.inflated else file;
             const data = arena[sections.items(.body_at)[row]..][0..len];
             switch (tag) {
@@ -415,8 +413,7 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
             }
         }
     }
-    try data_space.decodeSpaces(b, file, &budget);
-    b.type_budget = budget;
+    try data_space.decodeSpaces(b, file);
 }
 
 pub fn framesPool(data: []const u8) bool {

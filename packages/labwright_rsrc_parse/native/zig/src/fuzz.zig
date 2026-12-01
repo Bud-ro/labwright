@@ -720,7 +720,7 @@ pub fn main(init: std.process.Init) !void {
                         .{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = @intCast(start), .stored_len = @intCast(mutated.len), .body_at = @intCast(start), .body_len = @intCast(mutated.len), .compressed = 0 },
                         .{ .tag = lw.catalogue.BlockTag.vers.word(), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(start), .body_at = 0, .body_len = @intCast(start), .compressed = 0 },
                     };
-                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, loose[0 .. @as(usize, 1) + @intFromBool(versioned)], .{ .heaps = false, .types = false });
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, loose[0 .. @as(usize, 1) + @intFromBool(versioned)], .{ .heaps = false });
                     defer doc.deinit(gpa);
                     checkDoc(&doc);
                     const checked = try lw.blocks.check(gpa, layout, mutated, version);

@@ -33,8 +33,6 @@ pub const Tables = tables.Tables;
 pub const ParseOptions = struct {
     heaps: bool = true,
     spans: bool = false,
-    types: bool = true,
-    blocks: bool = true,
     diagnostic: ?*Diagnostic = null,
 };
 
@@ -50,8 +48,8 @@ pub const Doc = struct {
         try inflate.inflateSections(&b, file);
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
-        if (options.types) try types.decodeSections(&b, file);
-        if (options.blocks) try blocks.decodeSections(&b, file);
+        try types.decodeSections(&b, file);
+        try blocks.decodeSections(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
@@ -83,8 +81,8 @@ pub const Doc = struct {
         b.inflated = try gpa.dupe(u8, inflated);
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
-        if (options.types) try types.decodeSections(&b, file);
-        if (options.blocks) try blocks.decodeSections(&b, file);
+        try types.decodeSections(&b, file);
+        try blocks.decodeSections(&b, file);
         return .fromBlock(try b.seal(file));
     }
 

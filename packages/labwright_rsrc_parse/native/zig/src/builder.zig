@@ -81,21 +81,46 @@ pub fn view(block: []align(block_alignment.toByteUnits()) const u8) t.Tables {
     return tables;
 }
 
+pub const Draw = enum {
+    envelopes,
+    heap_bodies,
+    type_bodies,
+    slots,
+    block_bodies,
+    members,
+    value_steps,
+
+    fn allowance(draw: Draw, file_len: u64, inflated_len: u64) u64 {
+        const read = @min(file_len + inflated_len, t.max_file_bytes);
+        return switch (draw) {
+            .envelopes, .members => file_len,
+            .heap_bodies, .type_bodies, .slots, .block_bodies => read,
+            .value_steps => t.value_steps_per_byte * read,
+        };
+    }
+};
+
 pub const Builder = struct {
     gpa: Allocator,
     lists: t.Lists = .{},
     strings: std.ArrayList(u8) = .empty,
     span_strings: std.ArrayList(u8) = .empty,
     inflated: []u8 = &.{},
-    type_budget: ?u64 = null,
-    value_steps: ?u64 = null,
+    meter: [draws.len]?u64 = @splat(null),
 
-    pub fn typeBudget(b: *const Builder, file: []const u8) u64 {
-        return b.type_budget orelse @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
+    const draws = @typeInfo(Draw).@"enum".field_values;
+
+    pub fn left(b: *Builder, file: []const u8, draw: Draw) *u64 {
+        const allowance = &b.meter[@backingInt(draw)];
+        if (allowance.* == null) allowance.* = draw.allowance(file.len, b.inflated.len);
+        return &allowance.*.?;
     }
 
-    pub fn valueSteps(b: *const Builder, file: []const u8) u64 {
-        return b.value_steps orelse t.value_steps_per_byte * @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
+    pub fn take(b: *Builder, file: []const u8, draw: Draw, amount: u64) bool {
+        const allowance = b.left(file, draw);
+        if (amount > allowance.*) return false;
+        allowance.* -= amount;
+        return true;
     }
 
     pub fn deinit(b: *Builder) void {

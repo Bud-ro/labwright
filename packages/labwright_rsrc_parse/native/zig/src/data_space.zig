@@ -563,10 +563,8 @@ pub fn decode(b: *builder.Builder, data: []const u8, pool_data: []const u8, sect
     lists.data_space.set(row, decoded);
 }
 
-pub fn decodeSpaces(b: *builder.Builder, file: []const u8, budget: *u64) Allocator.Error!void {
-    var slot_budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
-    var steps = b.valueSteps(file);
-    defer b.value_steps = steps;
+pub fn decodeSpaces(b: *builder.Builder, file: []const u8) Allocator.Error!void {
+    const steps = b.left(file, .value_steps);
     var contexts: Contexts = try .init(b, file);
     defer contexts.last_of_index.deinit(b.gpa);
     for (0..b.lists.section.len) |row| {
@@ -575,11 +573,10 @@ pub fn decodeSpaces(b: *builder.Builder, file: []const u8, budget: *u64) Allocat
         const context = contexts.of(b, row);
         const len = sections.items(.body_len)[row];
         const entries: u64 = if (context.map) |map| b.lists.type_map.items(.entries_count)[map] else 0;
-        if (len > budget.* or entries > slot_budget) continue;
-        budget.* -= len;
-        slot_budget -= entries;
+        if (len > b.left(file, .type_bodies).* or !b.take(file, .slots, entries)) continue;
+        b.left(file, .type_bodies).* -= len;
         const held: usize = if (context.pool) |pool| @backingInt(b.lists.type_pool.items(.section)[pool]) else row;
-        try decode(b, bodyOf(b, file, row), bodyOf(b, file, held), row, context, &steps);
+        try decode(b, bodyOf(b, file, row), bodyOf(b, file, held), row, context, steps);
     }
 }
 

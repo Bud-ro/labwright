@@ -134,9 +134,7 @@ pub const Scalar = enum(u8) {
 pub const ParseFlags = packed struct(u32) {
     heaps: bool = false,
     spans: bool = false,
-    types: bool = false,
-    blocks: bool = false,
-    _: u28 = 0,
+    _: u30 = 0,
 };
 
 pub const EmitFlags = packed struct(u32) {

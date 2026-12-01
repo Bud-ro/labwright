@@ -528,19 +528,17 @@ const Versions = struct {
         };
     }
 
-    fn of(versions: *Versions, b: *const builder.Builder, file: []const u8, section: usize) Allocator.Error!Governing {
+    fn of(versions: *Versions, b: *builder.Builder, file: []const u8, section: usize) Allocator.Error!Governing {
         if (!versions.library) return .{ .version = versions.own };
         const sections = b.lists.section.slice();
         if (!versions.listed) {
             versions.listed = true;
-            var budget: u64 = file.len;
             for (sections.items(.tag), sections.items(.section_id), sections.items(.stored_at), sections.items(.stored_len)) |tag, id, at, len| {
                 if (tag != catalogue.BlockTag.ucrf.word()) continue;
-                if (len > budget) {
+                if (!b.take(file, .members, len)) {
                     try versions.members.append(b.gpa, .{ .id = id, .governing = .unread });
                     continue;
                 }
-                budget -= len;
                 var member: builder.Builder = .{ .gpa = b.gpa };
                 defer member.deinit();
                 var unreported: container.Diagnostic = .{};
@@ -704,12 +702,10 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
     const sections = b.lists.section.slice();
     const rows = &b.lists.block_decode;
     try builder.reserve(t.BlockDecode, rows, b.gpa, sections.len);
-    var budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
     var starts: [layouts.max_fields + 1]u32 = undefined;
     var versions: Versions = .init(b, file);
     defer versions.members.deinit(b.gpa);
-    var steps = b.valueSteps(file);
-    defer b.value_steps = steps;
+    const steps = b.left(file, .value_steps);
     for (0..sections.len) |section| {
         const len = sections.items(.body_len)[section];
         const arena = if (sections.items(.compressed)[section] != 0) b.inflated else file;
@@ -717,10 +713,9 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
         const layout = layouts.layoutOf(sections.items(.tag)[section], body);
         var row: t.BlockDecode = .{ .fault_at = 0, .end = 0, .undecoded = 0, .items_first = @intCast(b.lists.block_item.len), .items_count = 0, .layout = layout, .fault = .none };
         if (layout != .none) {
-            if (len > budget) {
+            if (!b.take(file, .block_bodies, len)) {
                 row.fault = .unread;
             } else {
-                budget -= len;
                 const list = layouts.fieldsOf(layout);
                 const pooled = pooledOf(list);
                 const governing: Governing = if (pooled != null or readsVersion(list)) try versions.of(b, file, section) else .{ .version = null };
@@ -728,15 +723,9 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
                 switch (governing) {
                     .unread => {},
                     .version => |version| {
-                        decoded = try decodeInto(b, list, body, &starts, if (readsVersion(list)) .{ .gpa = b.gpa, .version = version } else null, section, &steps);
+                        decoded = try decodeInto(b, list, body, &starts, if (readsVersion(list)) .{ .gpa = b.gpa, .version = version } else null, section, steps);
                         if (decoded.fault == .none) if (pooled) |pool| {
-                            const left = b.typeBudget(file);
-                            if (len > left) {
-                                decoded = .{ .fault = .unread };
-                            } else {
-                                b.type_budget = left - len;
-                                decoded = try decodeTypes(b, pool, body, section, version);
-                            }
+                            decoded = if (b.take(file, .type_bodies, len)) try decodeTypes(b, pool, body, section, version) else .{ .fault = .unread };
                         };
                     },
                 }
