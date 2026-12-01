@@ -64,24 +64,37 @@ is
        and then Same_Bytes (Source, From, Target, To, Be32_Size),
      Post => Be32 (Source, From) = Be32 (Target, To);
 
+   function Host_U16 (B : Bytes; At_Offset : Position) return U16 with
+     Pre => Fits (B, At_Offset, U16_Size);
+
    function Host_U32 (B : Bytes; At_Offset : Position) return U32 with
      Pre => Fits (B, At_Offset, U32_Size);
 
    function Host_U64 (B : Bytes; At_Offset : Position) return U64 with
      Pre => Fits (B, At_Offset, U64_Size);
 
+   procedure Same_Bytes_Same_Host_U32 (Source : Bytes; From : Position; Target : Bytes; To : Position) with
+     Ghost,
+     Pre  =>
+       Fits (Source, From, U32_Size)
+       and then Fits (Target, To, U32_Size)
+       and then Same_Bytes (Source, From, Target, To, U32_Size),
+     Post => Host_U32 (Source, From) = Host_U32 (Target, To);
+
    procedure Put_Host_U16 (B : in out Bytes; At_Offset : Position; Value : U16) with
-     Inline, Pre => Fits (B, At_Offset, U16_Size);
+     Inline,
+     Pre  => Fits (B, At_Offset, U16_Size),
+     Post => Host_U16 (B, At_Offset) = Value and then Unchanged_Outside (B'Old, B, At_Offset, U16_Size);
 
    procedure Put_Host_U32 (B : in out Bytes; At_Offset : Position; Value : U32) with
      Inline,
      Pre  => Fits (B, At_Offset, U32_Size),
-     Post => Unchanged_Outside (B'Old, B, At_Offset, U32_Size);
+     Post => Host_U32 (B, At_Offset) = Value and then Unchanged_Outside (B'Old, B, At_Offset, U32_Size);
 
    procedure Put_Host_U64 (B : in out Bytes; At_Offset : Position; Value : U64) with
      Inline,
      Pre  => Fits (B, At_Offset, U64_Size),
-     Post => Unchanged_Outside (B'Old, B, At_Offset, U64_Size);
+     Post => Host_U64 (B, At_Offset) = Value and then Unchanged_Outside (B'Old, B, At_Offset, U64_Size);
 
    function Is_Printable (Value : U8) return Boolean is
      (Value >= Printable_First and then Value < Printable_End);

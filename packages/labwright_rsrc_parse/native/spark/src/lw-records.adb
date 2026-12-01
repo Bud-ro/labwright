@@ -69,7 +69,6 @@ package body Lw.Records is
       High  : U8;
       Fixed : Offset;
       Size  : Offset;
-      Value : Value_Size;
    begin
       if P >= Hi then
          return 0;
@@ -120,10 +119,6 @@ package body Lw.Records is
                return Counted_Header_Length + Offset (A (P + Length_At));
             end if;
             return 0;
-         end if;
-         Value := Value_Bytes (High);
-         if Value /= None then
-            return Pair_Length + Value;
          end if;
       end if;
       if High = High_Flag_Clear or else High = High_Open then

@@ -135,7 +135,10 @@ package body Lw.Document is
 
    procedure Put_U8 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U8) with
      Inline,
-     Pre => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_U8 and then Row < L.Lengths (Column)
+     Pre  => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_U8 and then Row < L.Lengths (Column),
+     Post =>
+       Block (L.Offsets (Column) + Row) = Value
+       and then Unchanged_Outside (Block'Old, Block, L.Offsets (Column) + Row, 1)
    is
    begin
       Recall_Placed (L, Column);
@@ -144,10 +147,13 @@ package body Lw.Document is
 
    procedure Put_U16 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U16) with
      Inline,
-     Pre =>
+     Pre  =>
        Sealable (L, Block)
        and then Column_Scalar (Column) in Scalar_U16 | Scalar_I16
-       and then Row < L.Lengths (Column)
+       and then Row < L.Lengths (Column),
+     Post =>
+       Host_U16 (Block, L.Offsets (Column) + U16_Size * Row) = Value
+       and then Unchanged_Outside (Block'Old, Block, L.Offsets (Column) + U16_Size * Row, U16_Size)
    is
    begin
       Recall_Placed (L, Column);
@@ -156,10 +162,13 @@ package body Lw.Document is
 
    procedure Put_U32 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U32) with
      Inline,
-     Pre =>
+     Pre  =>
        Sealable (L, Block)
        and then Column_Scalar (Column) in Scalar_U32 | Scalar_I32
-       and then Row < L.Lengths (Column)
+       and then Row < L.Lengths (Column),
+     Post =>
+       Host_U32 (Block, L.Offsets (Column) + U32_Size * Row) = Value
+       and then Unchanged_Outside (Block'Old, Block, L.Offsets (Column) + U32_Size * Row, U32_Size)
    is
    begin
       Recall_Placed (L, Column);
@@ -168,7 +177,10 @@ package body Lw.Document is
 
    procedure Put_U64 (Block : in out Bytes; L : Layout; Column : Column_Id; Row : Offset; Value : U64) with
      Inline,
-     Pre => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_F64 and then Row < L.Lengths (Column)
+     Pre  => Sealable (L, Block) and then Column_Scalar (Column) = Scalar_F64 and then Row < L.Lengths (Column),
+     Post =>
+       Host_U64 (Block, L.Offsets (Column) + U64_Size * Row) = Value
+       and then Unchanged_Outside (Block'Old, Block, L.Offsets (Column) + U64_Size * Row, U64_Size)
    is
    begin
       Recall_Placed (L, Column);
@@ -703,5 +715,17 @@ package body Lw.Document is
          Own         => Own);
       Valid := True;
    end Open;
+
+   procedure Other_Row_Kept
+     (Before : Bytes; After : Bytes; L : Layout; Column : Column_Id; Row : Offset; Other : Offset)
+   is
+      At_Row   : constant Offset := L.Offsets (Column) + U32_Size * Row;
+      At_Other : constant Offset := L.Offsets (Column) + U32_Size * Other;
+   begin
+      Recall_Placed (L, Column);
+      pragma Assert (At_Other + U32_Size <= At_Row or else At_Row + U32_Size <= At_Other);
+      pragma Assert (Same_Bytes (Before, At_Other, After, At_Other, U32_Size));
+      Same_Bytes_Same_Host_U32 (Before, At_Other, After, At_Other);
+   end Other_Row_Kept;
 
 end Lw.Document;
