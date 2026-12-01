@@ -41,8 +41,11 @@ var current_round: usize = 0;
 var current_stage: Stage = .file;
 var pictures_counted: usize = 0;
 var pictures_inflated: usize = 0;
+var links_checked: usize = 0;
+var links_stopped: usize = 0;
+var link_entries: usize = 0;
 
-const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks, lattice };
+const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks, links, lattice };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -104,7 +107,49 @@ fn mutateInfo(random: std.Random, data: []u8) void {
     mutate(random, if (random.boolean()) data[0..lw.container.header_size] else data[info_offset..]);
 }
 
+fn checkLinks(doc: *const lw.Doc) void {
+    const tables = &doc.tables;
+    const infos = tables.link_info;
+    const entries = tables.link_entry;
+    var next: u64 = 0;
+    for (0..infos.len) |info| {
+        const section = @backingInt(infos.items(.section)[info]);
+        if (section >= tables.section.len or !lw.links.holds(tables.section.items(.tag)[section])) @panic("a link info names no link section");
+        const first = infos.items(.entries_first)[info];
+        const count = infos.items(.entries_count)[info];
+        if (first != next) @panic("the link entries of the sections do not lie back to back");
+        next += count;
+        if (next > entries.len) @panic("the entries of a link info leave the table");
+        const walk = infos.items(.walk)[info];
+        links_checked += 1;
+        links_stopped += @intFromBool(walk == .stopped);
+        link_entries += count;
+        if (walk == .short or walk == .unread) {
+            if (count != 0) @panic("an unwalked link info has entries");
+            continue;
+        }
+        const terminator = tables.section.items(.body_len)[section] - lw.links.header.terminator_len;
+        var at = infos.items(.entries_at)[info];
+        if (at > terminator) @panic("the entries of a link info start past its terminator");
+        for (first..first + count) |entry| {
+            const end = entries.items(.end)[entry];
+            if (entries.items(.at)[entry] != at or end < at + lw.links.entry.head_len or end > terminator) @panic("the link entries do not tile");
+            const name_at = entries.items(.qualified_name_at)[entry];
+            const path_at = entries.items(.path_at)[entry];
+            if (name_at != 0 and (name_at < at or name_at > end)) @panic("a qualified name lies outside its entry");
+            if (path_at != 0 and (path_at < at or @as(u64, path_at) + entries.items(.path_len)[entry] > end)) @panic("a path lies outside its entry");
+            if (path_at == 0 and entries.items(.path_len)[entry] != 0) @panic("a path has a length and no place");
+            at = end;
+        }
+        if (infos.items(.undecoded_at)[info] != at and count != 0) @panic("the walk of a link info does not stop where its entries end");
+        if (walk == .walked and infos.items(.undecoded_at)[info] != terminator) @panic("a walked link info stops short of its terminator");
+        if (walk == .unversioned and count != 0) @panic("a link info without a version has entries");
+    }
+    if (next != entries.len) @panic("the link infos do not account for every entry");
+}
+
 fn checkDoc(doc: *const lw.Doc) void {
+    checkLinks(doc);
     const header: *const lw.tables.Header = @ptrCast(doc.block.ptr);
     if (header.size != doc.block.len) @panic("the header misstates the block");
     var sum: u64 = 0;
@@ -709,6 +754,23 @@ pub fn main(init: std.process.Init) !void {
                     for (doc.tables.type_heap.items(.fault)) |fault| map_faults += @intFromBool(fault != .none);
                     for (doc.tables.type_heap.items(.form)) |form| retained += @intFromBool(form == .retained);
                 }
+                if (lw.links.holds(tag)) {
+                    current_stage = .links;
+                    scratch.clearRetainingCapacity();
+                    random.bytes(try scratch.addManyAsSlice(gpa, word_len));
+                    if (random.boolean()) @memcpy(scratch.items[0..word_len], whole_version orelse &legacy_version);
+                    try scratch.appendSlice(gpa, body);
+                    if (random.uintLessThan(u8, intact_block_odds) != 0) mutate(random, scratch.items[word_len..]);
+                    if (random.uintLessThan(u8, cut_block_odds) == 0) scratch.items.len = word_len + random.uintLessThan(usize, scratch.items.len - word_len + 1);
+                    const len = scratch.items.len - word_len;
+                    const loose = [_]lw.LooseSection{
+                        .{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = word_len, .stored_len = @intCast(len), .body_at = word_len, .body_len = @intCast(len), .compressed = 0 },
+                        .{ .tag = lw.catalogue.BlockTag.vers.word(), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = word_len, .body_at = 0, .body_len = word_len, .compressed = 0 },
+                    };
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, loose[0 .. @as(usize, 1) + @intFromBool(random.uintLessThan(u8, unversioned_block_odds) != 0)], .{ .heaps = false });
+                    defer doc.deinit(gpa);
+                    checkDoc(&doc);
+                }
                 if (lw.block_layouts.layoutOf(tag, body) != .none) {
                     current_stage = .blocks;
                     scratch.clearRetainingCapacity();
@@ -794,5 +856,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries });
 }

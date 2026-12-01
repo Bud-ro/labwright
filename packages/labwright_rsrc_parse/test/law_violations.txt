@@ -68,6 +68,13 @@ heap_tiers framed_only 8 vi-snippets/ni-kb/Save_a_Subsection_of_an_Image_in_LabV
 heap_tiers incomplete 1 vi-snippets/ni-kb/Save_a_Subsection_of_an_Image_in_LabVIEW.png
 heap_tiers incomplete 1 vi-snippets/stackoverflow/48375096_LaIbB.png
 heap_tiers incomplete 1 vi-snippets/stackoverflow/68005472_b9Hm2.png
+links stopped 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-GaussfitGraph/GaussfitGraph/_test/Demo.vi
+links stopped 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-XListGraph/src/_Test/UI-XListGraph-Example.vi
+links stopped 1 vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTriPhaseGraph/_test/_TestMain.vi
+links stopped 2 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/01 - Calling NET.vi
+links stopped 2 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/NETCallback FileWatcher Broadcast.vi
+links stopped 1 vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/WebVideoGuide.vi
+links stopped 3 vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi
 signal_type depth_out_of_range 1 vi-corpus/sources/LabVIEW-DCAF__calcs/src/editor node/Main Editor UI.vi
 signal_type depth_out_of_range 1 vi-corpus/sources/LabVIEW-DCAF__calcs/src/editor node/Node Change Event.vi
 type_map dthp_run_not_at_tail 1 vi-corpus/sources/dnattinger__GoCommando/GoCommando Main.vi

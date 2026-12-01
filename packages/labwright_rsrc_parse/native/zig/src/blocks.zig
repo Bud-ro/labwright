@@ -8,6 +8,7 @@ const container = @import("container.zig");
 const data_space = @import("data_space.zig");
 const types = @import("types.zig");
 const layouts = @import("block_layouts.zig");
+const links = @import("links.zig");
 const t = @import("tables.zig");
 
 pub const Word = enum {
@@ -557,13 +558,13 @@ pub fn check(gpa: Allocator, layout: t.BlockLayout, body: []const u8, version: ?
     return decodeTypes(&b, pooled, body, 0, version);
 }
 
-const Governing = union(enum) {
-    version: ?Version,
+pub const Governing = union(enum) {
+    word: ?u32,
     unread,
 };
 
 const Versions = struct {
-    own: ?Version,
+    own: ?u32,
     library: bool,
     members: std.ArrayList(Member) = .empty,
     listed: bool = false,
@@ -584,13 +585,13 @@ const Versions = struct {
     fn init(b: *const builder.Builder, file: []const u8) Versions {
         const rows = b.lists.container.slice();
         return .{
-            .own = if (data_space.fileVersion(b, file)) |word| .of(word) else null,
+            .own = data_space.fileVersion(b, file),
             .library = rows.len != 0 and rows.items(.file_type)[0] == @backingInt(container.FileType.library),
         };
     }
 
     fn of(versions: *Versions, b: *builder.Builder, file: []const u8, section: usize) Allocator.Error!Governing {
-        if (!versions.library) return .{ .version = versions.own };
+        if (!versions.library) return .{ .word = versions.own };
         const sections = b.lists.section.slice();
         if (!versions.listed) {
             versions.listed = true;
@@ -608,12 +609,12 @@ const Versions = struct {
                     error.OutOfMemory => return error.OutOfMemory,
                     else => null,
                 };
-                try versions.members.append(b.gpa, .{ .id = id, .governing = .{ .version = if (word) |saved| .of(saved) else null } });
+                try versions.members.append(b.gpa, .{ .id = id, .governing = .{ .word = word } });
             }
             std.mem.sort(Member, versions.members.items, {}, Member.before);
         }
         const member = std.sort.lowerBound(Member, versions.members.items, sections.items(.section_id)[section], Member.order);
-        if (member == versions.members.items.len or versions.members.items[member].id != sections.items(.section_id)[section]) return .{ .version = null };
+        if (member == versions.members.items.len or versions.members.items[member].id != sections.items(.section_id)[section]) return .{ .word = null };
         return versions.members.items[member].governing;
     }
 };
@@ -771,7 +772,9 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
         const len = sections.items(.body_len)[section];
         const arena = if (sections.items(.compressed)[section] != 0) b.inflated else file;
         const body = arena[sections.items(.body_at)[section]..][0..len];
-        const layout = layouts.layoutOf(sections.items(.tag)[section], body);
+        const tag = sections.items(.tag)[section];
+        const layout = layouts.layoutOf(tag, body);
+        if (links.holds(tag)) try links.decode(b, file, section, body, try versions.of(b, file, section));
         var row: t.BlockDecode = .{ .fault_at = 0, .end = 0, .undecoded = 0, .items_first = @intCast(b.lists.block_item.len), .items_count = 0, .layout = layout, .fault = .none };
         if (layout != .none) {
             if (!b.take(file, .block_bodies, len)) {
@@ -779,11 +782,12 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
             } else {
                 const list = layouts.fieldsOf(layout);
                 const pooled = pooledOf(list);
-                const governing: Governing = if (pooled != null or readsVersion(list)) try versions.of(b, file, section) else .{ .version = null };
+                const governing: Governing = if (pooled != null or readsVersion(list)) try versions.of(b, file, section) else .{ .word = null };
                 var decoded: Decoded = .{ .fault = .unread };
                 switch (governing) {
                     .unread => {},
-                    .version => |version| {
+                    .word => |word| {
+                        const version: ?Version = if (word) |saved| .of(saved) else null;
                         decoded = try decodeInto(b, list, body, &starts, if (readsVersion(list)) .{ .gpa = b.gpa, .version = version } else null, section, steps);
                         if (decoded.fault == .none) if (pooled) |pool| {
                             decoded = if (b.take(file, .type_bodies, len)) try decodeTypes(b, pool, body, section, version) else .{ .fault = .unread };

@@ -87,6 +87,7 @@ pub const Draw = enum {
     type_bodies,
     slots,
     block_bodies,
+    link_bodies,
     members,
     value_steps,
 
@@ -94,7 +95,7 @@ pub const Draw = enum {
         const read = @min(file_len + inflated_len, t.max_file_bytes);
         return switch (draw) {
             .envelopes, .members => file_len,
-            .heap_bodies, .type_bodies, .slots, .block_bodies => read,
+            .heap_bodies, .type_bodies, .slots, .block_bodies, .link_bodies => read,
             .value_steps => t.value_steps_per_byte * read,
         };
     }

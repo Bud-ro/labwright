@@ -294,6 +294,26 @@ const enumerations = [
           'body was not read.',
     ),
   ]),
+  Enumeration('LinkWalk', 'How far the entries of a link info were walked.', [
+    ('walked', 'Every entry is walked and the last one ends at the terminator.'),
+    (
+      'stopped',
+      'The walk stops at `undecodedAt`: at an entry of a kind or a shape the grammar does not know, or because '
+          'no place of the first entry walks. The bytes from there to the terminator are not decoded.',
+    ),
+    ('unversioned', 'There is no version to read the entries by; none is walked.'),
+    ('short', 'The body is shorter than a header, a count and a terminator.'),
+    ('unread', 'The bodies before this one took as many bytes as the file and its inflated payloads hold.'),
+  ]),
+  Enumeration('LinkStart', 'Where the first entry of a link info lies.', [
+    ('plain', 'After the count word at offset 6.'),
+    (
+      'library',
+      'After a qualified name padded to an even length, a counted run of u16 words and the count word: the form '
+          'of a file saved inside a library before LabVIEW 14.',
+    ),
+    ('aligned', 'After a qualified name padded to four bytes, two bytes and the count word.'),
+  ]),
   Enumeration('TypeShape', 'The body grammar a type code selects.', [
     ('empty', 'No body: void, boolean, C string, variant and the bare pointer.'),
     ('numeric', 'A property byte, absent in the inline grammar: `value` when `property` is present.'),
@@ -696,5 +716,37 @@ const tables = [
   ]),
   Tab('block_item', 'Where the fields and run elements the data places lie, grouped by section.', [
     Col('at', Scalar.u32, "The offset of the field or element within the section's body."),
+  ]),
+  Tab('link_info', 'One row per `LIvi`, `LIbd`, `LIfp` and `LIds` section, in `section` order.', [
+    Col('section', Scalar.u32, 'The row of `section` the link info was read from.', of: 'section'),
+    Col('walk', Scalar.u8, 'A `LinkWalk`: how far the entries were walked.', of: 'LinkWalk'),
+    Col('start', Scalar.u8, 'A `LinkStart`: which place of the first entry the walk took.', of: 'LinkStart'),
+    Col('entriesAt', Scalar.u32, 'Where the first entry starts within the body, after the count word.'),
+    Col('entryCount', Scalar.u32, 'The entries the count word states.'),
+    Col(
+      'undecodedAt',
+      Scalar.u32,
+      'Where the walk stops: the offset of the terminator when every entry is walked, else the start of the '
+          'bytes up to the terminator that are not decoded.',
+    ),
+    Col.range('entries', "The section's rows of `link_entry`, the entries walked"),
+  ]),
+  Tab('link_entry', 'Every walked entry of a link info, grouped by section in body order.', [
+    Col('at', Scalar.u32, "Where the entry starts within the section's body."),
+    Col('end', Scalar.u32, 'Where the entry ends.'),
+    Col('kind', Scalar.u32, 'The four-character kind, a `LinkKind` tag.'),
+    Col(
+      'qualifiedNameAt',
+      Scalar.u32,
+      'Where the qualified name of the linked resource starts, a u32 count and that many Pascal strings; 0 for '
+          'a kind that names none.',
+    ),
+    Col('pathAt', Scalar.u32, 'Where the path record of the linked resource starts; 0 for a kind that carries none.'),
+    Col(
+      'pathLen',
+      Scalar.u32,
+      'The bytes of the `PTH0` path at `pathAt`; 0 when the record is empty, of another form or does not '
+          'decode as a path.',
+    ),
   ]),
 ];

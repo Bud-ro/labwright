@@ -11,39 +11,19 @@ const _probes = <String, List<(String, bool Function(Uint8List))>>{
 
 bool _vicd(Uint8List b) => ViCompiledCode(b).codeSize >= 0;
 
-const _linkInfoTags = {'LIvi', 'LIbd', 'LIfp', 'LIds'};
-
 Map<String, int> _undecoded(CorpusVi vi) {
   final c = <String, int>{};
   final sections = vi.decoded;
   if (sections == null) return c;
-  final vers = sections.where((section) => section.tag == 'vers').firstOrNull;
-  final version = vers == null ? null : ViVersBlock(vers.bytes).versionWord;
   for (final section in sections) {
     for (final (key, probe) in _probes[section.tag] ?? const <(String, bool Function(Uint8List))>[]) {
       if (!probe(section.bytes)) c[key] = (c[key] ?? 0) + 1;
-    }
-    if (_linkInfoTags.contains(section.tag) && !ViLinkInfo(section.bytes, version: version).isWalked) {
-      c['LI**'] = (c['LI**'] ?? 0) + 1;
     }
   }
   return c;
 }
 
-// TODO: link-info walks stop early in XControl test VIs, .NET-calling VIs and the LabVIEW 7.0 save.
-const kUndecodedAuxSections = <String, Map<String, int>>{
-  'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-GaussfitGraph/GaussfitGraph/_test/Demo.vi': {'LI**': 1},
-  'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-XListGraph/src/_Test/UI-XListGraph-Example.vi': {
-    'LI**': 1,
-  },
-  'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTriPhaseGraph/_test/_TestMain.vi': {'LI**': 1},
-  'vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/01 - Calling NET.vi': {'LI**': 2},
-  'vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/NETCallback FileWatcher Broadcast.vi': {
-    'LI**': 2,
-  },
-  'vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Evaluate LabVIEW/WebVideoGuide.vi': {'LI**': 1},
-  'vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi': {'LI**': 3},
-};
+const kUndecodedAuxSections = <String, Map<String, int>>{};
 
 const auxBlocksLaw = CorpusLaw('aux_blocks', _undecoded);
 
@@ -52,7 +32,6 @@ void auxBlocksTests() {
     final keys = {
       for (final probes in _probes.values)
         for (final (key, _) in probes) key,
-      'LI**',
     };
     expect(await auxBlocksLaw.nonzero(keys), kUndecodedAuxSections);
   });

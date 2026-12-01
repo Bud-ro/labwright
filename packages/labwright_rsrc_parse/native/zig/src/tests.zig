@@ -2853,3 +2853,107 @@ test "a path is its magic, the length of what follows, a known type and its coun
     lying[7] -= 12;
     try expectBlock(.tail, 26, "HLPP", &lying);
 }
+
+const links = lw.links;
+const lv13 = [_]u8{ 0x13, 0, 0x80, 0 };
+const lv8_2 = [_]u8{ 0x08, 0x20, 0x80, 0 };
+const zero4 = [_]u8{ 0, 0, 0, 0 };
+const empty_path = "PTH0" ++ zero4;
+const basic_link = zero4 ++ empty_path ++ zero4 ++ zero4;
+
+fn linkInfo(comptime count: u32, comptime entries: []const u8) []const u8 {
+    return [_]u8{ 0, 1 } ++ "BDHP" ++ word32(count) ++ entries ++ [_]u8{ 0, 3 };
+}
+
+fn linkEntry(comptime kind: *const [4]u8, comptime body: []const u8) []const u8 {
+    return [_]u8{ 0, 2 } ++ kind ++ body;
+}
+
+fn expectLinks(walk: t.LinkWalk, start: t.LinkStart, entries_at: u32, undecoded_at: u32, kinds: []const u32, version: ?[]const u8, body: []const u8) !void {
+    const doc = if (version) |word| try looseDoc(&.{ .{ .tag = "LIbd", .body = body }, .{ .tag = "vers", .body = word } }) else try looseDoc(&.{.{ .tag = "LIbd", .body = body }});
+    defer doc.deinit(gpa);
+    const rows = doc.tables.link_info;
+    try testing.expectEqualSlices(t.LinkWalk, &.{walk}, rows.items(.walk));
+    try testing.expectEqualSlices(t.LinkStart, &.{start}, rows.items(.start));
+    try testing.expectEqual(entries_at, rows.items(.entries_at)[0]);
+    try testing.expectEqual(undecoded_at, rows.items(.undecoded_at)[0]);
+    try testing.expectEqualSlices(u32, kinds, doc.tables.link_entry.items(.kind));
+    try testing.expectEqual(kinds.len, rows.items(.entries_count)[0]);
+}
+
+test "a link info is its header, its count and its terminator, walked by a version and not without one" {
+    const none = comptime linkInfo(0, "");
+    try expectLinks(.walked, .plain, 10, 10, &.{}, &lv20, none);
+    try expectLinks(.walked, .plain, 10, 10, &.{}, null, none);
+    const unknown = comptime linkInfo(1, linkEntry("ZZZZ", &.{ 1, 2, 3, 4 }));
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, unknown);
+    try expectLinks(.unversioned, .plain, 10, 10, &.{}, null, unknown);
+    try expectLinks(.short, .plain, 0, 0, &.{}, &lv20, &.{ 0, 1, 2, 3 });
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, comptime linkInfo(0, &.{9}));
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, comptime linkInfo(links.limit.entries + 1, linkEntry("VILB", basic_link)));
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, comptime linkInfo(1, [_]u8{ 0, 1 } ++ "VILB" ++ basic_link));
+}
+
+test "each kind of link entry is walked to the terminator by the version that saved it" {
+    const api_cache = zero4 ++ zero4 ++ [_]u8{ 0, 0, 0 } ++ zero4;
+    const class_chain = [_]u8{ 0, 0, 0, 1, 1, 'A' } ++ empty_path ++ zero4 ++ [_]u8{ 0, 0, 0, 1, 0, 0, 0, 1, 1, 'B' } ++ empty_path ++ zero4;
+    const typed = basic_link ++ [_]u8{ 0, 0, 0x42 } ++ zero4 ++ zero4;
+    const Case = struct { version: []const u8, kind: *const [4]u8, body: []const u8 };
+    const cases = comptime [_]Case{
+        .{ .version = &lv20, .kind = "TCPI", .body = basic_link ++ api_cache ++ zero4 ++ [_]u8{ 0, 0, 0, 0, 1 } ++ class_chain ++ zero4 },
+        .{ .version = &lv20, .kind = "AXVT", .body = basic_link ++ [_]u8{ 0, 0, 0 } ++ zero4 ++ zero4 ++ @as([40]u8, @splat(0)) },
+        .{ .version = &lv13, .kind = "RCFL", .body = basic_link ++ zero4 ++ zero4 ++ zero4 ++ [_]u8{ 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0, 0x20, 0, 1, 0, 0 } ++ zero4 },
+        .{ .version = &lv13, .kind = "RVPI", .body = basic_link ++ api_cache },
+        .{ .version = &lv20, .kind = "DNVA", .body = basic_link ++ empty_path ++ zero4 },
+        .{ .version = &lv20, .kind = "DSVr", .body = typed },
+        .{ .version = &lv20, .kind = "XNVI", .body = typed ++ empty_path ++ zero4 ++ [_]u8{ 0, 0, 0, 1, 'A' } },
+        .{ .version = &lv20, .kind = "VIGV", .body = basic_link ++ [_]u8{ 0, 0, 0x42 } ++ zero4 ++ @as([36]u8, @splat('0')) },
+        .{ .version = &lv20, .kind = "EiVr", .body = basic_link ++ [_]u8{ 0, 0, 0, 1, '0' } ++ zero4 ++ zero4 ++ zero4 ++ [_]u8{0} },
+        .{ .version = &lv8_2, .kind = "DNDA", .body = zero4 ++ empty_path ++ zero4 ++ [_]u8{ 0, 0 } ++ @as([24]u8, @splat(0)) ++ zero4 ++ zero4 ++ [_]u8{ 1, 'a', 1, 'b', 1, 'c', 1, 'd' } ++ zero4 },
+    };
+    inline for (cases) |case| {
+        const body = comptime linkInfo(1, linkEntry(case.kind, case.body));
+        try expectLinks(.walked, .plain, 10, body.len - 2, &.{lw.blocks.fourCc(case.kind)}, case.version, body);
+    }
+    inline for ([_][]const u8{ &.{ 2, 'a', 'b', 0 }, &.{ 3, 'a', 'b', 'c' } }) |name| {
+        const sub_vi = comptime linkInfo(1, linkEntry("IUVI", typed ++ empty_path ++ zero4 ++ name));
+        try expectLinks(.walked, .plain, 10, sub_vi.len - 2, &.{lw.blocks.fourCc("IUVI")}, &lv20, sub_vi);
+    }
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, comptime linkInfo(1, linkEntry("IUVI", typed ++ empty_path ++ zero4 ++ [_]u8{ 2, 'a', 'b' })));
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, comptime linkInfo(2, linkEntry("VILB", basic_link[0 .. basic_link.len - 2])));
+    const two = comptime linkInfo(2, linkEntry("VILB", basic_link) ++ linkEntry("DSVr", [_]u8{ 0, 0 } ++ typed));
+    try expectLinks(.walked, .plain, 10, two.len - 2, &.{ lw.blocks.fourCc("VILB"), lw.blocks.fourCc("DSVr") }, &lv20, two);
+    const second_at = 10 + 6 + basic_link.len;
+    try expectLinks(.stopped, .plain, 10, second_at, &.{lw.blocks.fourCc("VILB")}, &lv20, comptime linkInfo(2, linkEntry("VILB", basic_link) ++ linkEntry("ZZZZ", typed)));
+    try expectLinks(.stopped, .plain, 10, second_at, &.{lw.blocks.fourCc("VILB")}, &lv20, comptime linkInfo(2, linkEntry("VILB", basic_link) ++ linkEntry("DSVr", [_]u8{ 0, 0 } ++ typed) ++ [_]u8{7}));
+    try expectLinks(.stopped, .plain, 10, second_at, &.{lw.blocks.fourCc("VILB")}, &lv20, comptime linkInfo(3, linkEntry("VILB", basic_link)));
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, comptime linkInfo(1, linkEntry("VILB", basic_link) ++ [_]u8{7}));
+}
+
+test "a walked entry places the name and the path of what it links" {
+    const linked_path = comptime pathOf(1, &.{ "", "Parent", "Child.ctl" });
+    const names = [_]u8{ 0, 0, 0, 2, 9 } ++ "Lib.lvlib" ++ [_]u8{9} ++ "Child.ctl";
+    const body = comptime linkInfo(1, linkEntry("VILB", names ++ linked_path ++ zero4));
+    const doc = try looseDoc(&.{ .{ .tag = "LIvi", .body = body }, .{ .tag = "vers", .body = &lv20 } });
+    defer doc.deinit(gpa);
+    const entries = doc.tables.link_entry;
+    try testing.expectEqualSlices(t.LinkWalk, &.{.walked}, doc.tables.link_info.items(.walk));
+    try testing.expectEqualSlices(u32, &.{10}, entries.items(.at));
+    try testing.expectEqualSlices(u32, &.{@intCast(body.len - 2)}, entries.items(.end));
+    try testing.expectEqualSlices(u32, &.{16}, entries.items(.qualified_name_at));
+    try testing.expectEqualSlices(u32, &.{16 + names.len}, entries.items(.path_at));
+    try testing.expectEqualSlices(u32, &.{linked_path.len}, entries.items(.path_len));
+    try testing.expectEqual(linked_path.len, links.pathLen(body, 16 + names.len));
+    try testing.expectEqual(0, links.pathLen(comptime linkInfo(1, linkEntry("VILB", basic_link)), 20));
+    try testing.expectEqual(0, links.pathLen("PTH0", 0));
+}
+
+test "a file saved inside a library before LabVIEW 14 names itself before the count" {
+    const named = [_]u8{ 0, 1 } ++ "LVIN" ++ [_]u8{5} ++ "A.lvl" ++ [_]u8{ 0, 1, 0, 9 } ++ word32(1) ++ comptime linkEntry("VILB", [_]u8{ 0, 0 } ++ basic_link) ++ [_]u8{ 0, 3 };
+    try expectLinks(.walked, .library, 20, named.len - 2, &.{lw.blocks.fourCc("VILB")}, &lv13, named);
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, named);
+    const aligned = [_]u8{ 0, 1 } ++ "LVIN" ++ [_]u8{4} ++ "A.lv" ++ [_]u8{ 0, 0, 0 } ++ word32(1) ++ comptime linkEntry("VILB", basic_link) ++ [_]u8{ 0, 3 };
+    try expectLinks(.walked, .aligned, 18, aligned.len - 2, &.{lw.blocks.fourCc("VILB")}, &lv20, aligned);
+    const past = [_]u8{ 0, 1 } ++ "LVIN" ++ [_]u8{1} ++ "A" ++ [_]u8{ 0xff, 0xff, 0, 0, 0, 0, 0, 3 };
+    try expectLinks(.walked, .aligned, 14, 14, &.{}, &lv13, past);
+}

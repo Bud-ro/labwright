@@ -2492,6 +2492,115 @@ enum ViStateFlag {
   int get mask => 1 << bit;
 }
 
+/// The four-character kind of a link-info entry whose grammar is known. What most kinds link is not documented here: only the grammar of each is.
+enum LinkKind {
+  /// A library the VI belongs to or uses.
+  vilb('VILB'),
+
+  /// A sub-VI the block diagram calls.
+  iuvi('IUVI'),
+
+  vivi('VIVI'),
+
+  vicc('VICC'),
+
+  vipv('VIPV'),
+
+  vipr('VIPR'),
+
+  viav('VIAV'),
+
+  bsvr('BSVR'),
+
+  tdcc('TDCC'),
+
+  pupv('PUPV'),
+
+  svvi('SVVI'),
+
+  xnvi('XNVI'),
+
+  viiv('VIIV'),
+
+  iuiv('IUIV'),
+
+  v2cc('V2CC'),
+
+  h2cc('H2CC'),
+
+  dssv('DSSV'),
+
+  dsds('DSDS'),
+
+  dsef('DSEF'),
+
+  nexf('NEXF'),
+
+  xnxi('XNXI'),
+
+  vixn('VIXN'),
+
+  vixc('VIXC'),
+
+  xcxi('XCXI'),
+
+  vigv('VIGV'),
+
+  gugv('GUGV'),
+
+  eivr('EiVr'),
+
+  hper('HpEr'),
+
+  fppi('FPPI'),
+
+  ddpi('DDPI'),
+
+  vrpi('VRPI'),
+
+  tcpi('TCPI'),
+
+  dyom('DyOM'),
+
+  pnom('PNOM'),
+
+  drpi('DRPI'),
+
+  dopi('DOPI'),
+
+  vipi('VIPI'),
+
+  rvpi('RVPI'),
+
+  rcfl('RCFL'),
+
+  axvt('AXVT'),
+
+  axdt('AXDT'),
+
+  dnda('DNDA'),
+
+  dnva('DNVA'),
+
+  dsvr('DSVr'),
+
+  dssc('DSSC'),
+
+  nscr('NSCR'),
+
+  vivr('VIVr'),
+
+  hpvr('HpVr');
+
+  const LinkKind(this.tag);
+
+  final String tag;
+
+  static final Map<String, LinkKind> _byKey = {for (final value in values) value.tag: value};
+
+  static LinkKind? of(String text) => _byKey[text];
+}
+
 /// The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and relative.
 enum ViPathType {
   absolute(0),

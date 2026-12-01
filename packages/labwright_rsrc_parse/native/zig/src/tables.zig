@@ -276,6 +276,20 @@ pub const BlockFault = enum(u8) {
     unread,
 };
 
+pub const LinkWalk = enum(u8) {
+    walked,
+    stopped,
+    unversioned,
+    short,
+    unread,
+};
+
+pub const LinkStart = enum(u8) {
+    plain,
+    library,
+    aligned,
+};
+
 pub const TypeShape = enum(u8) {
     empty,
     numeric,
@@ -489,6 +503,10 @@ pub const DataSpaceSlotId = enum(u32) { _ };
 pub const BlockDecodeId = enum(u32) { _ };
 
 pub const BlockItemId = enum(u32) { _ };
+
+pub const LinkInfoId = enum(u32) { _ };
+
+pub const LinkEntryId = enum(u32) { _ };
 
 pub const Container = struct {
     file_type: u32,
@@ -808,6 +826,26 @@ pub const BlockItem = struct {
     at: u32,
 };
 
+pub const LinkInfo = struct {
+    section: SectionId,
+    entries_at: u32,
+    entry_count: u32,
+    undecoded_at: u32,
+    entries_first: u32,
+    entries_count: u32,
+    walk: LinkWalk,
+    start: LinkStart,
+};
+
+pub const LinkEntry = struct {
+    at: u32,
+    end: u32,
+    kind: u32,
+    qualified_name_at: u32,
+    path_at: u32,
+    path_len: u32,
+};
+
 pub const Lists = struct {
     container: std.MultiArrayList(Container) = .empty,
     block: std.MultiArrayList(Block) = .empty,
@@ -844,6 +882,8 @@ pub const Lists = struct {
     data_space_slot: std.MultiArrayList(DataSpaceSlot) = .empty,
     block_decode: std.MultiArrayList(BlockDecode) = .empty,
     block_item: std.MultiArrayList(BlockItem) = .empty,
+    link_info: std.MultiArrayList(LinkInfo) = .empty,
+    link_entry: std.MultiArrayList(LinkEntry) = .empty,
 };
 
 pub const rows = .{
@@ -882,6 +922,8 @@ pub const rows = .{
     .data_space_slot = DataSpaceSlot,
     .block_decode = BlockDecode,
     .block_item = BlockItem,
+    .link_info = LinkInfo,
+    .link_entry = LinkEntry,
 };
 
 pub const Tables = struct {
@@ -920,6 +962,8 @@ pub const Tables = struct {
     data_space_slot: std.MultiArrayList(DataSpaceSlot).Slice = .empty,
     block_decode: std.MultiArrayList(BlockDecode).Slice = .empty,
     block_item: std.MultiArrayList(BlockItem).Slice = .empty,
+    link_info: std.MultiArrayList(LinkInfo).Slice = .empty,
+    link_entry: std.MultiArrayList(LinkEntry).Slice = .empty,
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
@@ -1147,13 +1191,27 @@ pub const ColumnId = enum(u32) {
     block_decode_items_first,
     block_decode_items_count,
     block_item_at,
+    link_info_section,
+    link_info_walk,
+    link_info_start,
+    link_info_entries_at,
+    link_info_entry_count,
+    link_info_undecoded_at,
+    link_info_entries_first,
+    link_info_entries_count,
+    link_entry_at,
+    link_entry_end,
+    link_entry_kind,
+    link_entry_qualified_name_at,
+    link_entry_path_at,
+    link_entry_path_len,
     arena_file,
     arena_inflated,
     arena_strings,
     arena_span_strings,
 };
 
-pub const column_count = 217;
+pub const column_count = 231;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -1363,6 +1421,20 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u8,
     .u8,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u8,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
     .u32,
     .u32,
     .u32,

@@ -5,13 +5,16 @@
 /// saved inside a library before LabVIEW 14 puts its own qualified name between the root kind
 /// and the entry count, the [ViLinkInfo.libraryLayout] form. Entries carry no length of their
 /// own, so an entry whose kind the grammar does not know ends the walk and the rest of the
-/// region up to the terminator is retained as one [ViLinkEntryUnwalked].
+/// region up to the terminator is retained as one [ViLinkEntryUnwalked]. The grammar is
+/// `native/zig/src/links.zig`; a parse walks every section into the `link_info` and
+/// `link_entry` tables, which this view reads.
 ///
 /// ```text
 /// LIvi / LIfp / LIbd / LIds:
 /// offset  size  field      type                      meaning
 /// 0       2     version    u16                       Link-info format version, 1.
-/// 2       4     rootKind   4cc                       The linking resource: LVIN, BDHP, FPHP or VIDS.
+/// 2       4     rootKind   4cc                       The linking resource: LVIN, or LVCC in a control, BDHP,
+///                                                    FPHP or VIDS.
 /// 6       4     entryCount u32                       Number of entries.
 /// 10      …     entries    LinkInfoEntry[entryCount]
 ///   +0    2     version    u16                       Entry format version, 2.
@@ -21,8 +24,8 @@
 /// ViLinkInfo.libraryLayout:
 /// offset  size        field         type                      meaning
 /// 0       2           version       u16                       Link-info format version, 1.
-/// 2       4           rootKind      4cc                       The linking resource: LVIN, BDHP, FPHP or
-///                                                             VIDS.
+/// 2       4           rootKind      4cc                       The linking resource: LVIN, or LVCC in a
+///                                                             control, BDHP, FPHP or VIDS.
 /// 6       …           qualifiedName pstr                      The VI's library-qualified name, padded to an
 ///                                                             even length.
 /// …       2           wordCount     u16                       After the padded name; role TODO.
@@ -42,7 +45,12 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
+import '../container.dart' show fourCcText;
+import '../doc/vi_doc.dart';
+import '../generated/catalogue.dart';
+import '../generated/doc_tables.dart';
 import '../pth0.dart';
+import '../viparse.dart' show ViFormatException;
 import 'vers_version.dart';
 
 /// One link entry.
@@ -85,21 +93,54 @@ final class ViLinkEntryUnwalked extends ViLinkEntry {
 }
 
 final class ViLinkInfo extends ByteRecord {
-  ViLinkInfo(Uint8List bytes, {ViVersionWord? version}) : super(bytes, layout) {
-    assert(bytes.length >= _entries.offset + _terminator.size, 'link info holds a header, a count and a terminator');
-    final termOff = bytes.length - _terminator.size;
-    for (final start in _entriesStarts(bytes, view, version)) {
-      final count = view.getUint32(start - _entryCount.size);
-      final walked = _walk(bytes, version, count, start, termOff);
-      if (walked != null) {
-        entriesOffset = start;
-        entries = walked;
-        return;
-      }
+  /// The view of [bytes] decoded as a loose `LIvi` section of a file saved by [version].
+  ViLinkInfo(Uint8List bytes, {ViVersionWord? version}) : this._(_loose(bytes, version), bytes);
+
+  /// The view of a parsed [section], read by the version of its file.
+  ViLinkInfo.ofSection(ViSection section) : this._(section, section.bytes);
+
+  ViLinkInfo._(ViSection section, Uint8List bytes) : super.decoded(bytes) {
+    final tables = section.doc.tables;
+    final rows = tables.linkInfo;
+    final row = rows.section.indexOf(section.row);
+    if (row < 0) throw StateError('${section.tag} is not a link info');
+    walk = LinkWalk.of(rows.walk[row]);
+    if (walk == LinkWalk.short || walk == LinkWalk.unread) {
+      throw ViFormatException('${section.tag}: ${walk.name}');
     }
-    entriesOffset = _entries.offset;
-    entries = [ViLinkEntryUnwalked(_entries.offset, termOff)];
+    start = LinkStart.of(rows.start[row]);
+    entriesOffset = rows.entriesAt[row];
+    final links = tables.linkEntry;
+    final first = rows.entriesFirst[row];
+    entries = [
+      for (var entry = first; entry < first + rows.entriesCount[row]; entry++)
+        ViLinkEntryFramed(
+          links.at[entry],
+          links.end[entry],
+          fourCcText(links.kind[entry]),
+          qualifiedName: links.qualifiedNameAt[entry] == 0
+              ? const []
+              : _qualifiedNameAt(bytes, links.qualifiedNameAt[entry]),
+          path: links.pathLen[entry] == 0
+              ? null
+              : ViPath.checked(
+                  Uint8List.sublistView(bytes, links.pathAt[entry], links.pathAt[entry] + links.pathLen[entry]),
+                ),
+        ),
+      if (walk != LinkWalk.walked) ViLinkEntryUnwalked(rows.undecodedAt[row], bytes.length - _terminator.size),
+    ];
   }
+
+  static ViSection _loose(Uint8List bytes, ViVersionWord? version) => ViDoc.loose([
+    (tag: BlockTag.livi.tag, bytes: bytes),
+    if (version != null) (tag: BlockTag.vers.tag, bytes: Uint8List(4)..buffer.asByteData().setUint32(0, version.word)),
+  ]).sections.first;
+
+  /// How far the entries were walked.
+  late final LinkWalk walk;
+
+  /// Which place of the first entry the walk took.
+  late final LinkStart start;
 
   /// Where the entries start: after the count word, itself after the qualified name in the
   /// library form.
@@ -110,7 +151,7 @@ final class ViLinkInfo extends ByteRecord {
   /// Link-info format version, 1.
   int get version => _version.read(view);
 
-  /// The linking resource: LVIN, BDHP, FPHP or VIDS.
+  /// The linking resource: LVIN, or LVCC in a control, BDHP, FPHP or VIDS.
   String get rootKind => _rootKind.read(view);
 
   /// Number of entries.
@@ -176,32 +217,6 @@ final class ViLinkInfo extends ByteRecord {
 
 final _linkedFile = RegExp(r'\.(vi|vim|vit|ctl|ctt|lvclass|lvlib|llb)$', caseSensitive: false);
 
-/// Candidate offsets of the first entry, each preceded by its count word.
-Iterable<int> _entriesStarts(Uint8List bytes, ByteData view, ViVersionWord? version) sync* {
-  if (version != null && version.major < 14) {
-    final nameLen = bytes[ViLinkInfo._qualifiedName.offset];
-    var pos = ViLinkInfo._qualifiedName.offset + 1 + nameLen;
-    if ((nameLen + 1).isOdd) pos += 1;
-    if (pos + 6 <= bytes.length) yield pos + 2 + 2 * view.getUint16(pos) + 4;
-  }
-  yield ViLinkInfo._entries.offset;
-  if (bytes[ViLinkInfo._qualifiedName.offset] != 0) {
-    var pos = ViLinkInfo._qualifiedName.offset + 1 + bytes[ViLinkInfo._qualifiedName.offset];
-    if (pos % 4 != 0) pos += 4 - pos % 4;
-    pos += 2;
-    if (pos + 4 <= bytes.length) yield pos + 4;
-  }
-}
-
-/// Whether a `PTH0` record with components starts at [at]; a link may also carry an empty
-/// record or a `PTH1`/`PTH2`, which [ViPath] does not model.
-bool _framesPath(Uint8List bytes, ByteData view, int at) {
-  if (at + 8 > bytes.length) return false;
-  final length = view.getUint32(at + 4);
-  if (length < 4 || at + 8 + length > bytes.length) return false;
-  return isPth0(Uint8List.sublistView(bytes, at, at + 8 + length));
-}
-
 List<String> _qualifiedNameAt(Uint8List bytes, int at) {
   final count = ByteData.sublistView(bytes).getUint32(at);
   final names = <String>[];
@@ -212,544 +227,4 @@ List<String> _qualifiedNameAt(Uint8List bytes, int at) {
     pos += 1 + length;
   }
   return names;
-}
-
-List<ViLinkEntry>? _walk(Uint8List bytes, ViVersionWord? version, int count, int start, int termOff) {
-  if (start > termOff || count > 0x10000) return null;
-  if (count == 0) return start == termOff ? const [] : null;
-  final entries = <ViLinkEntry>[];
-  if (version == null) return [ViLinkEntryUnwalked(start, termOff)];
-  final c = _LiCursor(bytes, version.major, version.minor, version.patch)..p = start;
-  for (var i = 0; i < count; i++) {
-    final at = c.p;
-    c.qualifiedNameAt = null;
-    c.pathAt = null;
-    final kind = at + 6 <= termOff && c.u16() == 2 ? c.tag4() : '';
-    if (kind.isNotEmpty) {
-      c.skip(4);
-      _liEntry(c, kind);
-    }
-    if (kind.isEmpty || !c.ok || c.p > termOff) {
-      return entries.isEmpty ? null : (entries..add(ViLinkEntryUnwalked(at, termOff)));
-    }
-    entries.add(
-      ViLinkEntryFramed(
-        at,
-        c.p,
-        kind,
-        qualifiedName: switch (c.qualifiedNameAt) {
-          final at? => _qualifiedNameAt(bytes, at),
-          null => const [],
-        },
-        path: switch (c.pathAt) {
-          final at? when _framesPath(bytes, c.view, at) => ViPath(
-            Uint8List.sublistView(bytes, at, at + 8 + c.view.getUint32(at + 4)),
-          ),
-          _ => null,
-        },
-      ),
-    );
-  }
-  if (c.p != termOff) {
-    final last = entries.removeLast();
-    entries.add(ViLinkEntryUnwalked(last.offset, termOff));
-  }
-  return entries;
-}
-
-class _LiCursor {
-  _LiCursor(this.b, this.major, this.minor, this.patch) : view = ByteData.sublistView(b);
-  final Uint8List b;
-  final ByteData view;
-  final int major, minor, patch;
-  int p = 0;
-  bool ok = true;
-
-  /// Where the entry's first qualified name and path record start: the linked resource's.
-  int? qualifiedNameAt, pathAt;
-
-  bool ge(int a, int c, int d) {
-    if (major != a) return major > a;
-    if (minor != c) return minor > c;
-    return patch >= d;
-  }
-
-  int u8() {
-    if (p + 1 > b.length) {
-      ok = false;
-      return 0;
-    }
-    return b[p++];
-  }
-
-  int u16() {
-    if (p + 2 > b.length) {
-      ok = false;
-      return 0;
-    }
-    final v = view.getUint16(p);
-    p += 2;
-    return v;
-  }
-
-  int u32() {
-    if (p + 4 > b.length) {
-      ok = false;
-      return 0;
-    }
-    final v = view.getUint32(p);
-    p += 4;
-    return v;
-  }
-
-  void skip(int n) {
-    if (n < 0 || p + n > b.length) {
-      ok = false;
-      return;
-    }
-    p += n;
-  }
-
-  void pad(int align) {
-    final m = p % align;
-    if (m > 0) skip(align - m);
-  }
-
-  String tag4() {
-    if (p + 4 > b.length) {
-      ok = false;
-      return '';
-    }
-    return String.fromCharCodes(b, p, p + 4);
-  }
-}
-
-void _liQualName(_LiCursor c) {
-  final count = c.u32();
-  if (!c.ok || count > 4096) {
-    c.ok = false;
-    return;
-  }
-  for (var i = 0; i < count; i++) {
-    c.skip(c.u8());
-    if (!c.ok) return;
-  }
-}
-
-void _liPathRef(_LiCursor c) {
-  final id = c.tag4();
-  if (!c.ok) return;
-  if (id != 'PTH0' && id != 'PTH1' && id != 'PTH2') {
-    c.ok = false;
-    return;
-  }
-  c.skip(4);
-  final len = c.u32();
-  c.skip(len);
-  if (len == 0) c.skip(4);
-}
-
-void _liPStr(_LiCursor c) {
-  final n = c.u8();
-  c.skip(n);
-  if ((n + 1).isOdd) c.skip(1);
-}
-
-void _liLStr(_LiCursor c) {
-  final n = c.u32();
-  if (!c.ok || n > 0x20000000) {
-    c.ok = false;
-    return;
-  }
-  c.skip(n);
-}
-
-void _liU2p2(_LiCursor c) {
-  if ((c.u16() & 0x8000) != 0) c.u16();
-}
-
-void _liBasic(_LiCursor c) {
-  c.pad(4);
-  c.qualifiedNameAt ??= c.p;
-  _liQualName(c);
-  if (!c.ok) return;
-  c.pad(2);
-  c.pathAt ??= c.p;
-  _liPathRef(c);
-  if (!c.ok) return;
-  if (c.ge(8, 6, 0)) {
-    c.skip(4);
-  } else if (c.ge(8, 5, 0)) {
-    c.skip(1);
-  }
-}
-
-void _liViLinkRef(_LiCursor c) {
-  var flagBt = 0xff;
-  if (c.ge(14, 0, 0)) flagBt = c.u8();
-  if (!c.ok || flagBt != 0xff) return;
-  if (c.ge(8, 0, 0)) c.skip(12);
-  if (c.ge(6, 0, 0)) c.skip(12);
-}
-
-void _liTyped(_LiCursor c) {
-  if (!c.ge(8, 0, 0)) {
-    c.ok = false;
-    return;
-  }
-  _liBasic(c);
-  if (!c.ok) return;
-  _liU2p2(c);
-  if (!c.ok) return;
-  _liViLinkRef(c);
-  if (!c.ok) return;
-  if (c.ge(12, 0, 0)) c.skip(4);
-}
-
-void _liOffList(_LiCursor c) {
-  final n = c.u32();
-  if (!c.ok || n > 1 << 20) {
-    c.ok = false;
-    return;
-  }
-  c.skip(4 * n);
-}
-
-void _liOffsetSave(_LiCursor c) {
-  _liTyped(c);
-  if (!c.ok) return;
-  if (c.ge(8, 2, 0)) _liOffList(c);
-}
-
-void _liHeapToVi(_LiCursor c) {
-  _liOffsetSave(c);
-  if (!c.ok) return;
-  if (!c.ge(8, 6, 0)) _liOffList(c);
-  if (!c.ok) return;
-  if (c.ge(8, 2, 0)) _liPathRef(c);
-}
-
-void _liUdApiCache(_LiCursor c) {
-  c.pad(4);
-  c.skip(c.ge(8, 0, 0) ? 8 : 4);
-  if (!c.ge(8, 0, 4)) c.skip(4);
-  c.skip(1);
-  if (c.ge(8, 1, 0)) c.skip(1);
-  if (c.ge(9, 0, 0)) c.skip(1);
-  _liLStr(c);
-  if (c.major >= 16) {
-    final count = c.u32();
-    if (!c.ok || count > 4096) {
-      c.ok = false;
-      return;
-    }
-    for (var i = 0; i < count; i++) {
-      _liQualName(c);
-      if (!c.ok) return;
-      _liPathRef(c);
-      if (!c.ok) return;
-      c.skip(1);
-    }
-    c.skip(1);
-  }
-  if (c.major >= 20) _liClassChain(c);
-}
-
-void _liClassChain(_LiCursor c) {
-  final count = c.u32();
-  if (!c.ok || count > 4096) {
-    c.ok = false;
-    return;
-  }
-  for (var i = 0; i < count; i++) {
-    _liQualName(c);
-    if (!c.ok) return;
-    _liPathRef(c);
-    if (!c.ok) return;
-    final ancestors = c.u32();
-    if (!c.ok || ancestors > 4096) {
-      c.ok = false;
-      return;
-    }
-    for (var j = 0; j < ancestors; j++) {
-      _liQualName(c);
-      if (!c.ok) return;
-      _liPathRef(c);
-      if (!c.ok) return;
-    }
-  }
-}
-
-void _liTypeDescriptors(_LiCursor c) {
-  final count = c.u32();
-  if (!c.ok || count > 4096) {
-    c.ok = false;
-    return;
-  }
-  for (var i = 0; i < count; i++) {
-    final length = c.u16();
-    if (!c.ok || length < 4) {
-      c.ok = false;
-      return;
-    }
-    c.skip(length - 2);
-    if (!c.ok) return;
-  }
-  final hasTopType = c.u16();
-  if ((hasTopType & 0x8000) != 0) c.u16();
-  if (hasTopType != 0) _liU2p2(c);
-}
-
-void _liHeapToFile(_LiCursor c) {
-  _liBasic(c);
-  if (!c.ok) return;
-  _liLStr(c);
-  if (!c.ok) return;
-  c.pad(4);
-  c.skip(4);
-  _liOffList(c);
-}
-
-void _liHeapToRcFile(_LiCursor c) {
-  _liHeapToFile(c);
-  if (!c.ok) return;
-  final count = c.u32();
-  if (!c.ok || count > 4096) {
-    c.ok = false;
-    return;
-  }
-  for (var i = 0; i < count; i++) {
-    _liTypeDescriptors(c);
-    if (!c.ok) return;
-    c.skip(4);
-  }
-}
-
-void _liActiveXTypeLib(_LiCursor c) {
-  _liOffsetSave(c);
-  if (!c.ok) return;
-  c.skip(40);
-}
-
-void _liHeapToAssembly(_LiCursor c) {
-  _liOffsetSave(c);
-  if (!c.ok) return;
-  if (c.ge(8, 5, 0)) {
-    _liAssemblyPath(c);
-    return;
-  }
-  c.skip(4);
-  for (var i = 0; i < 4; i++) {
-    c.skip(c.u8());
-    if (!c.ok) return;
-  }
-  c.skip(4);
-}
-
-void _liViToAssembly(_LiCursor c) {
-  _liBasic(c);
-  if (!c.ok) return;
-  _liAssemblyPath(c);
-}
-
-void _liAssemblyPath(_LiCursor c) {
-  if (!c.ge(10, 0, 0)) return;
-  c.pad(2);
-  _liPathRef(c);
-}
-
-void _liEio(_LiCursor c, {required bool heap}) {
-  _liBasic(c);
-  if (!c.ok) return;
-  _liLStr(c);
-  if (!c.ok) return;
-  c.skip(4);
-  _liLStr(c);
-  if (!c.ok) return;
-  if (heap) _liOffList(c);
-  if (!c.ok) return;
-  _liLStr(c);
-  if (!c.ok) return;
-  _liBool(c);
-}
-
-void _liVariable(_LiCursor c, {required bool heap}) {
-  _liBasic(c);
-  if (!c.ok) return;
-  for (var i = 0; i < 3; i++) {
-    _liLStr(c);
-    if (!c.ok) return;
-  }
-  if (heap) _liOffList(c);
-  if (!c.ok) return;
-  _liLStr(c);
-  if (!c.ok) return;
-  c.skip(4);
-  _liLStr(c);
-  if (!c.ok) return;
-  c.skip(16);
-  _liLStr(c);
-  if (!c.ok) return;
-  c.skip(4);
-}
-
-void _liUdHeapApi(_LiCursor c) {
-  _liBasic(c);
-  if (!c.ok) return;
-  if (c.ge(8, 0, 3)) _liUdApiCache(c);
-  if (!c.ok) return;
-  c.pad(4);
-  _liOffList(c);
-}
-
-void _liUdViApi(_LiCursor c) {
-  _liBasic(c);
-  if (!c.ok) return;
-  _liUdApiCache(c);
-}
-
-void _liBool(_LiCursor c) => c.skip(c.ge(4, 5, 0) ? 1 : 2);
-
-void _liCcSymbol(_LiCursor c) {
-  _liLStr(c);
-  if (!c.ok) return;
-  _liLStr(c);
-  if (!c.ok) return;
-  _liBool(c);
-}
-
-void _liExtFunc(_LiCursor c) {
-  if (c.ge(8, 0, 3)) {
-    _liBasic(c);
-    if (!c.ok) return;
-    _liOffList(c);
-    if (!c.ok) return;
-    _liPStr(c);
-    if (!c.ok) return;
-    c.skip(2);
-    if (c.ge(11, 0, 3)) _liBool(c);
-  } else {
-    _liOffsetSave(c);
-  }
-}
-
-void _liGiSave(_LiCursor c) {
-  c.ge(8, 0, 0) ? _liBasic(c) : _liOffsetSave(c);
-  if (!c.ok) return;
-  c.skip(12);
-}
-
-void _liEntry(_LiCursor c, String kind) {
-  switch (kind) {
-    case 'VILB':
-      _liBasic(c);
-    case 'IUVI':
-      c.ge(8, 2, 0) ? _liHeapToVi(c) : _liOffsetSave(c);
-      if (!c.ok) return;
-      if (c.ge(8, 0, 0)) _liPStr(c);
-    case 'VIVI':
-      _liTyped(c);
-      if (!c.ok) return;
-      if (c.ge(10, 0, 0) && c.u8() != 0) c.skip(36);
-    case 'VICC':
-    case 'VIPV':
-    case 'VIPR':
-    case 'VIAV':
-      _liTyped(c);
-    case 'BSVR':
-      _liTyped(c);
-      if (!c.ok) return;
-      c.skip(4);
-    case 'TDCC':
-    case 'PUPV':
-    case 'SVVI':
-      _liHeapToVi(c);
-    case 'XNVI':
-      _liHeapToVi(c);
-      if (!c.ok) return;
-      _liLStr(c);
-    case 'VIIV':
-      _liTyped(c);
-      if (!c.ok) return;
-      _liQualName(c);
-      if (!c.ok) return;
-      _liPathRef(c);
-      if (!c.ok) return;
-      _liBool(c);
-    case 'IUIV':
-      _liHeapToVi(c);
-      if (!c.ok) return;
-      c.skip(2);
-    case 'V2CC':
-      _liBasic(c);
-      if (!c.ok) return;
-      _liCcSymbol(c);
-    case 'H2CC':
-      _liOffsetSave(c);
-      if (!c.ok) return;
-      _liCcSymbol(c);
-    case 'DSSV':
-      _liOffsetSave(c);
-    case 'DSDS':
-      _liOffsetSave(c);
-      if (!c.ok) return;
-      if (c.ge(8, 6, 0)) _liOffList(c);
-    case 'DSEF':
-    case 'NEXF':
-      _liExtFunc(c);
-    case 'XNXI':
-      _liOffsetSave(c);
-      if (!c.ok) return;
-      if (c.ge(8, 6, 0)) c.skip(12);
-    case 'VIXN':
-    case 'VIXC':
-      _liGiSave(c);
-    case 'XCXI':
-      _liOffsetSave(c);
-      if (!c.ok) return;
-      if (c.ge(8, 6, 0)) c.skip(12);
-    case 'VIGV':
-      _liTyped(c);
-      if (!c.ok) return;
-      c.skip(36);
-    case 'GUGV':
-      _liHeapToVi(c);
-      if (!c.ok) return;
-      c.skip(38);
-    case 'EiVr':
-      _liEio(c, heap: false);
-    case 'HpEr':
-      _liEio(c, heap: true);
-    case 'FPPI':
-    case 'DDPI':
-    case 'VRPI':
-    case 'TCPI':
-    case 'DyOM':
-    case 'PNOM':
-    case 'DRPI':
-    case 'DOPI':
-      _liUdHeapApi(c);
-    case 'VIPI':
-    case 'RVPI':
-      _liUdViApi(c);
-    case 'RCFL':
-      _liHeapToRcFile(c);
-    case 'AXVT':
-    case 'AXDT':
-      _liActiveXTypeLib(c);
-    case 'DNDA':
-      _liHeapToAssembly(c);
-    case 'DNVA':
-      _liViToAssembly(c);
-    case 'DSVr':
-    case 'DSSC':
-    case 'NSCR':
-      _liOffsetSave(c);
-    case 'VIVr':
-      _liVariable(c, heap: false);
-    case 'HpVr':
-      _liVariable(c, heap: true);
-    default:
-      c.ok = false;
-  }
 }

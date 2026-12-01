@@ -22,7 +22,14 @@ and that a form applies when the body holds a signature at an offset (`Signature
 `DSIM` are declared that way, each PNG or MNG chunk a record, and so is the `PTH0` path of `HLPP`
 and `DLLP`. A block whose Dart view is hand-written (`handView:`) generates its layout alone:
 `ViPath` in `lib/src/pth0.dart` reads the components of bytes `lw_check_block` has held to the
-declaration, without building a document, so a path embedded in another block costs one call. What takes more than a layout is
+declaration, without building a document, so a path embedded in another block costs one call.
+The link info of `LIvi`, `LIbd`, `LIfp` and `LIds` is a grammar, not a layout: entries carry no
+length and their shape follows their four-character kind (the `LinkKind` catalogue) and the
+saving version. `native/zig/src/links.zig` walks it during a parse into a row of `link_info` per
+section (which of the three places of the first entry walked, how far the walk went, and where
+the bytes that are not decoded start) and a row of `link_entry` per walked entry (its extent,
+kind, and where the qualified name and the path of what it links lie). `ViLinkInfo` reads the
+rows. What takes more than a layout is
 hand-written beside it: `native/zig/src/images.zig` verifies the CRC-32 of every chunk and
 inflates the image data of each embedded image and the compressed ancillary chunks, and
 `lw_account_image` counts the bytes of a picture body that are modelled and the ones copied. The
@@ -108,7 +115,7 @@ carries, which leave no rows. The values of one parse are walked within an allow
 whose clusters share members cannot outgrow; a data space past it has the fault `work`.
 Every stage draws what it reads from one meter on the builder (`builder.Draw`): stored
 envelopes and library members from the length of the file; heap bodies, type bodies, data-space
-slots and block bodies each from the length of the file and its inflated payloads; value
+slots, block bodies and link-info bodies each from the length of the file and its inflated payloads; value
 visits from that length times the allowance. Sections that share bytes are read no further.
 `ViDataSpace` reads the rows when it is given the bytes of the
 parsed section and the context `dataSpaceContexts` made for it, and parses a body given with

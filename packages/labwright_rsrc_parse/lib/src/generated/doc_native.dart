@@ -62,7 +62,7 @@ const int typeSpecWords = 7;
 const int blockCheckWords = 5;
 const int imageAccountingWords = 8;
 const int blockSizeBytes = Uint64List.bytesPerElement;
-const int _columnCount = 217;
+const int _columnCount = 231;
 const int _columnOffsetAt = 1;
 const int _columnLenAt = _columnOffsetAt + _columnCount;
 const int _headerWords = _columnLenAt + _columnCount;
@@ -209,10 +209,10 @@ DocTables bindTables(Uint8List document) {
   final block = document.buffer;
   final header = block.asUint64List(0, _headerWords);
   return DocTables(
-    file: _u8(block, header, 213),
-    inflated: _u8(block, header, 214),
-    strings: _u8(block, header, 215),
-    spanStrings: _u8(block, header, 216),
+    file: _u8(block, header, 227),
+    inflated: _u8(block, header, 228),
+    strings: _u8(block, header, 229),
+    spanStrings: _u8(block, header, 230),
     container: ContainerTable.of(
       header[_columnLenAt + 0],
       _u16(block, header, 0),
@@ -501,5 +501,25 @@ DocTables bindTables(Uint8List document) {
       _u32(block, header, 211),
     ),
     blockItem: BlockItemTable.of(header[_columnLenAt + 212], _u32(block, header, 212)),
+    linkInfo: LinkInfoTable.of(
+      header[_columnLenAt + 213],
+      _u32(block, header, 213),
+      _u8(block, header, 214),
+      _u8(block, header, 215),
+      _u32(block, header, 216),
+      _u32(block, header, 217),
+      _u32(block, header, 218),
+      _u32(block, header, 219),
+      _u32(block, header, 220),
+    ),
+    linkEntry: LinkEntryTable.of(
+      header[_columnLenAt + 221],
+      _u32(block, header, 221),
+      _u32(block, header, 222),
+      _u32(block, header, 223),
+      _u32(block, header, 224),
+      _u32(block, header, 225),
+      _u32(block, header, 226),
+    ),
   );
 }

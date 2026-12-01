@@ -198,7 +198,7 @@ const _viEmfMetafile = <FieldDoc>[
 
 const _viLinkInfo = <FieldDoc>[
   FieldDoc('version', 'u16', 'Link-info format version, 1.'),
-  FieldDoc('rootKind', '4cc', 'The linking resource: LVIN, BDHP, FPHP or VIDS.'),
+  FieldDoc('rootKind', '4cc', 'The linking resource: LVIN, or LVCC in a control, BDHP, FPHP or VIDS.'),
   FieldDoc('entryCount', 'u32', 'Number of entries.'),
   FieldDoc('entries', 'LinkInfoEntry[entryCount]', '', [
     FieldDoc('version', 'u16', 'Entry format version, 2.'),

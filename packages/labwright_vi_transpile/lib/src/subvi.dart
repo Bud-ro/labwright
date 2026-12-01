@@ -94,19 +94,7 @@ class LvViUnit {
 }
 
 /// The block diagram's sub-VI link entries, in link order.
-List<ViLinkEntryFramed> lvSubViLinks(Iterable<ViSection> sections) {
-  ViSection? libd, vers;
-  for (final section in sections) {
-    if (section.tag == 'LIbd') libd ??= section;
-    if (section.tag == 'vers') vers ??= section;
-  }
-  if (libd == null) return const [];
-  final version = vers == null ? null : ViVersBlock(vers.bytes).versionWord;
-  return [
-    for (final entry in ViLinkInfo(libd.bytes, version: version).entries)
-      if (entry is ViLinkEntryFramed && entry.kind == 'IUVI') entry,
-  ];
-}
+List<ViLinkEntryFramed> lvSubViLinks(Iterable<ViSection> sections) => subViLinksOf(sections);
 
 Map<int, BdObject> lvTerminalsOfDataItems(BdDiagram diagram) => {
   for (final object in diagram.objects)

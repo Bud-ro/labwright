@@ -317,6 +317,40 @@ enum BlockFault {
   static BlockFault of(int value) => values[value];
 }
 
+/// How far the entries of a link info were walked.
+enum LinkWalk {
+  /// Every entry is walked and the last one ends at the terminator.
+  walked,
+
+  /// The walk stops at `undecodedAt`: at an entry of a kind or a shape the grammar does not know, or because no place of the first entry walks. The bytes from there to the terminator are not decoded.
+  stopped,
+
+  /// There is no version to read the entries by; none is walked.
+  unversioned,
+
+  /// The body is shorter than a header, a count and a terminator.
+  short,
+
+  /// The bodies before this one took as many bytes as the file and its inflated payloads hold.
+  unread;
+
+  static LinkWalk of(int value) => values[value];
+}
+
+/// Where the first entry of a link info lies.
+enum LinkStart {
+  /// After the count word at offset 6.
+  plain,
+
+  /// After a qualified name padded to an even length, a counted run of u16 words and the count word: the form of a file saved inside a library before LabVIEW 14.
+  library,
+
+  /// After a qualified name padded to four bytes, two bytes and the count word.
+  aligned;
+
+  static LinkStart of(int value) => values[value];
+}
+
 /// The body grammar a type code selects.
 enum TypeShape {
   /// No body: void, boolean, C string, variant and the bare pointer.
@@ -2909,6 +2943,138 @@ final class BlockItemTable {
   BlockItemTable fork() => BlockItemTable.of(length, at);
 }
 
+/// One row per `LIvi`, `LIbd`, `LIfp` and `LIds` section, in `section` order.
+final class LinkInfoTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  LinkInfoTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      walk = Uint8List(length),
+      start = Uint8List(length),
+      entriesAt = Uint32List(length),
+      entryCount = Uint32List(length),
+      undecodedAt = Uint32List(length),
+      entriesFirst = Uint32List(length),
+      entriesCount = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  LinkInfoTable.of(
+    this.length,
+    this.section,
+    this.walk,
+    this.start,
+    this.entriesAt,
+    this.entryCount,
+    this.undecodedAt,
+    this.entriesFirst,
+    this.entriesCount,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `section` the link info was read from.
+  Uint32List section;
+
+  /// A `LinkWalk`: how far the entries were walked.
+  Uint8List walk;
+
+  /// A `LinkStart`: which place of the first entry the walk took.
+  Uint8List start;
+
+  /// Where the first entry starts within the body, after the count word.
+  Uint32List entriesAt;
+
+  /// The entries the count word states.
+  Uint32List entryCount;
+
+  /// Where the walk stops: the offset of the terminator when every entry is walked, else the start of the bytes up to the terminator that are not decoded.
+  Uint32List undecodedAt;
+
+  /// The section's rows of `link_entry`, the entries walked: the first row
+  Uint32List entriesFirst;
+
+  /// The section's rows of `link_entry`, the entries walked: the number of rows
+  Uint32List entriesCount;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    walk = Uint8List.fromList(walk);
+    start = Uint8List.fromList(start);
+    entriesAt = Uint32List.fromList(entriesAt);
+    entryCount = Uint32List.fromList(entryCount);
+    undecodedAt = Uint32List.fromList(undecodedAt);
+    entriesFirst = Uint32List.fromList(entriesFirst);
+    entriesCount = Uint32List.fromList(entriesCount);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  LinkInfoTable fork() =>
+      LinkInfoTable.of(length, section, walk, start, entriesAt, entryCount, undecodedAt, entriesFirst, entriesCount);
+}
+
+/// Every walked entry of a link info, grouped by section in body order.
+final class LinkEntryTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  LinkEntryTable(this.length)
+    : detached = true,
+      at = Uint32List(length),
+      end = Uint32List(length),
+      kind = Uint32List(length),
+      qualifiedNameAt = Uint32List(length),
+      pathAt = Uint32List(length),
+      pathLen = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  LinkEntryTable.of(this.length, this.at, this.end, this.kind, this.qualifiedNameAt, this.pathAt, this.pathLen)
+    : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// Where the entry starts within the section's body.
+  Uint32List at;
+
+  /// Where the entry ends.
+  Uint32List end;
+
+  /// The four-character kind, a `LinkKind` tag.
+  Uint32List kind;
+
+  /// Where the qualified name of the linked resource starts, a u32 count and that many Pascal strings; 0 for a kind that names none.
+  Uint32List qualifiedNameAt;
+
+  /// Where the path record of the linked resource starts; 0 for a kind that carries none.
+  Uint32List pathAt;
+
+  /// The bytes of the `PTH0` path at `pathAt`; 0 when the record is empty, of another form or does not decode as a path.
+  Uint32List pathLen;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    at = Uint32List.fromList(at);
+    end = Uint32List.fromList(end);
+    kind = Uint32List.fromList(kind);
+    qualifiedNameAt = Uint32List.fromList(qualifiedNameAt);
+    pathAt = Uint32List.fromList(pathAt);
+    pathLen = Uint32List.fromList(pathLen);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  LinkEntryTable fork() => LinkEntryTable.of(length, at, end, kind, qualifiedNameAt, pathAt, pathLen);
+}
+
 /// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
   DocTables({
@@ -2951,6 +3117,8 @@ final class DocTables {
     DataSpaceSlotTable? dataSpaceSlot,
     BlockDecodeTable? blockDecode,
     BlockItemTable? blockItem,
+    LinkInfoTable? linkInfo,
+    LinkEntryTable? linkEntry,
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
@@ -2989,7 +3157,9 @@ final class DocTables {
        dataSpace = dataSpace ?? DataSpaceTable(0),
        dataSpaceSlot = dataSpaceSlot ?? DataSpaceSlotTable(0),
        blockDecode = blockDecode ?? BlockDecodeTable(0),
-       blockItem = blockItem ?? BlockItemTable(0);
+       blockItem = blockItem ?? BlockItemTable(0),
+       linkInfo = linkInfo ?? LinkInfoTable(0),
+       linkEntry = linkEntry ?? LinkEntryTable(0);
 
   /// A copy of the bytes the document was parsed from.
   final Uint8List file;
@@ -3108,6 +3278,12 @@ final class DocTables {
   /// Where the fields and run elements the data places lie, grouped by section.
   final BlockItemTable blockItem;
 
+  /// One row per `LIvi`, `LIbd`, `LIfp` and `LIds` section, in `section` order.
+  final LinkInfoTable linkInfo;
+
+  /// Every walked entry of a link info, grouped by section in body order.
+  final LinkEntryTable linkEntry;
+
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 
@@ -3152,6 +3328,8 @@ final class DocTables {
     dataSpaceSlot: dataSpaceSlot.fork(),
     blockDecode: blockDecode.fork(),
     blockItem: blockItem.fork(),
+    linkInfo: linkInfo.fork(),
+    linkEntry: linkEntry.fork(),
   );
 }
 
@@ -3369,6 +3547,20 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('block_decode.items_first', tables.blockDecode.itemsFirst);
   visit('block_decode.items_count', tables.blockDecode.itemsCount);
   visit('block_item.at', tables.blockItem.at);
+  visit('link_info.section', tables.linkInfo.section);
+  visit('link_info.walk', tables.linkInfo.walk);
+  visit('link_info.start', tables.linkInfo.start);
+  visit('link_info.entries_at', tables.linkInfo.entriesAt);
+  visit('link_info.entry_count', tables.linkInfo.entryCount);
+  visit('link_info.undecoded_at', tables.linkInfo.undecodedAt);
+  visit('link_info.entries_first', tables.linkInfo.entriesFirst);
+  visit('link_info.entries_count', tables.linkInfo.entriesCount);
+  visit('link_entry.at', tables.linkEntry.at);
+  visit('link_entry.end', tables.linkEntry.end);
+  visit('link_entry.kind', tables.linkEntry.kind);
+  visit('link_entry.qualified_name_at', tables.linkEntry.qualifiedNameAt);
+  visit('link_entry.path_at', tables.linkEntry.pathAt);
+  visit('link_entry.path_len', tables.linkEntry.pathLen);
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'block_tag.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'doc/vi_doc.dart';
-import 'generated/block_views.dart';
+import 'generated/catalogue.dart' show LinkKind;
 import 'pth0.dart';
 
 /// Thrown when bytes do not hold an RSRC container this package can read.
@@ -196,16 +196,22 @@ List<ViLinkEntryFramed> readSubViLinks(Uint8List bytes) {
   } catch (_) {
     return const [];
   }
-  ViSection? libd, vers;
-  for (final section in sections) {
-    if (section.tag == 'LIbd') libd ??= section;
-    if (section.tag == 'vers') vers ??= section;
-  }
+  return subViLinksOf(sections);
+}
+
+/// [readSubViLinks] over the [sections] of one document.
+List<ViLinkEntryFramed> subViLinksOf(Iterable<ViSection> sections) {
+  final libd = sections.where((section) => section.tag == BlockTag.libd.tag).firstOrNull;
   if (libd == null) return const [];
-  final version = vers == null ? null : ViVersBlock.ofSection(vers).versionWord;
+  final ViLinkInfo info;
+  try {
+    info = ViLinkInfo.ofSection(libd);
+  } on ViFormatException {
+    return const [];
+  }
   return [
-    for (final entry in ViLinkInfo(libd.bytes, version: version).entries)
-      if (entry is ViLinkEntryFramed && entry.kind == 'IUVI') entry,
+    for (final entry in info.entries)
+      if (entry is ViLinkEntryFramed && entry.kind == LinkKind.iuvi.tag) entry,
   ];
 }
 

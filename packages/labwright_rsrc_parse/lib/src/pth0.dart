@@ -47,14 +47,20 @@ final class ViPath extends ByteRecord {
     if (checked.fault != BlockFault.none) {
       throw ViFormatException('PTH0: ${checked.fault.name} at ${checked.faultAt}');
     }
-    final count = ViPathLayout.componentCount.read(view);
-    _componentOffsets = List<int>.filled(count, 0);
+  }
+
+  /// A view of bytes the library has already held to the declaration.
+  ViPath.checked(super.bytes) : super.decoded();
+
+  late final List<int> _componentOffsets = () {
+    final offsets = List<int>.filled(ViPathLayout.componentCount.read(view), 0);
     var pos = ViPathLayout.components.offset;
-    for (var i = 0; i < count; i++) {
-      _componentOffsets[i] = pos;
+    for (var i = 0; i < offsets.length; i++) {
+      offsets[i] = pos;
       pos = PStr.endAt(view, pos);
     }
-  }
+    return offsets;
+  }();
 
   /// The [ViPathType] code.
   int get pathType => ViPathLayout.pathType.read(view);
@@ -149,8 +155,6 @@ final class ViPath extends ByteRecord {
     if (end > bytes.length) return null;
     return checkBlockNative(_pathTag, Uint8List.sublistView(bytes, at, end)).fault == BlockFault.none ? end - at : null;
   }
-
-  late final List<int> _componentOffsets;
 
   static final List<int> _magic = 'PTH0'.codeUnits;
 

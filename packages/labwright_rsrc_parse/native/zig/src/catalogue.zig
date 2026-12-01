@@ -3445,6 +3445,111 @@ pub const ViStateFlag = enum(u5) {
     }
 };
 
+/// The four-character kind of a link-info entry whose grammar is known. What most kinds link is not documented here: only the grammar of each is.
+pub const LinkKind = enum(u32) {
+    /// `VILB`: A library the VI belongs to or uses.
+    vilb = 0x56494c42,
+    /// `IUVI`: A sub-VI the block diagram calls.
+    iuvi = 0x49555649,
+    /// `VIVI`:
+    vivi = 0x56495649,
+    /// `VICC`:
+    vicc = 0x56494343,
+    /// `VIPV`:
+    vipv = 0x56495056,
+    /// `VIPR`:
+    vipr = 0x56495052,
+    /// `VIAV`:
+    viav = 0x56494156,
+    /// `BSVR`:
+    bsvr = 0x42535652,
+    /// `TDCC`:
+    tdcc = 0x54444343,
+    /// `PUPV`:
+    pupv = 0x50555056,
+    /// `SVVI`:
+    svvi = 0x53565649,
+    /// `XNVI`:
+    xnvi = 0x584e5649,
+    /// `VIIV`:
+    viiv = 0x56494956,
+    /// `IUIV`:
+    iuiv = 0x49554956,
+    /// `V2CC`:
+    v2cc = 0x56324343,
+    /// `H2CC`:
+    h2cc = 0x48324343,
+    /// `DSSV`:
+    dssv = 0x44535356,
+    /// `DSDS`:
+    dsds = 0x44534453,
+    /// `DSEF`:
+    dsef = 0x44534546,
+    /// `NEXF`:
+    nexf = 0x4e455846,
+    /// `XNXI`:
+    xnxi = 0x584e5849,
+    /// `VIXN`:
+    vixn = 0x5649584e,
+    /// `VIXC`:
+    vixc = 0x56495843,
+    /// `XCXI`:
+    xcxi = 0x58435849,
+    /// `VIGV`:
+    vigv = 0x56494756,
+    /// `GUGV`:
+    gugv = 0x47554756,
+    /// `EiVr`:
+    eivr = 0x45695672,
+    /// `HpEr`:
+    hper = 0x48704572,
+    /// `FPPI`:
+    fppi = 0x46505049,
+    /// `DDPI`:
+    ddpi = 0x44445049,
+    /// `VRPI`:
+    vrpi = 0x56525049,
+    /// `TCPI`:
+    tcpi = 0x54435049,
+    /// `DyOM`:
+    dyom = 0x44794f4d,
+    /// `PNOM`:
+    pnom = 0x504e4f4d,
+    /// `DRPI`:
+    drpi = 0x44525049,
+    /// `DOPI`:
+    dopi = 0x444f5049,
+    /// `VIPI`:
+    vipi = 0x56495049,
+    /// `RVPI`:
+    rvpi = 0x52565049,
+    /// `RCFL`:
+    rcfl = 0x5243464c,
+    /// `AXVT`:
+    axvt = 0x41585654,
+    /// `AXDT`:
+    axdt = 0x41584454,
+    /// `DNDA`:
+    dnda = 0x444e4441,
+    /// `DNVA`:
+    dnva = 0x444e5641,
+    /// `DSVr`:
+    dsvr = 0x44535672,
+    /// `DSSC`:
+    dssc = 0x44535343,
+    /// `NSCR`:
+    nscr = 0x4e534352,
+    /// `VIVr`:
+    vivr = 0x56495672,
+    /// `HpVr`:
+    hpvr = 0x48705672,
+    _,
+
+    pub fn word(self: LinkKind) u32 {
+        return @backingInt(self);
+    }
+};
+
 /// The path type word of a `PTH0` path, numbered as the Path Type function reports it; the `PTH2` form spells the same four kinds as `abs `, `rel `, `!pth` and `unc `. The corpus stores only absolute and relative.
 pub const ViPathType = enum(i32) {
     absolute = 0,

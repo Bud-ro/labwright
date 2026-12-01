@@ -210,6 +210,22 @@ typedef enum lw_block_fault {
   LW_BLOCK_FAULT_UNREAD = 9, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold, or the members of the library before the one that governs this section took as many as the file; the body was not read. */
 } lw_block_fault;
 
+/* How far the entries of a link info were walked. */
+typedef enum lw_link_walk {
+  LW_LINK_WALK_WALKED = 0, /* Every entry is walked and the last one ends at the terminator. */
+  LW_LINK_WALK_STOPPED = 1, /* The walk stops at `undecodedAt`: at an entry of a kind or a shape the grammar does not know, or because no place of the first entry walks. The bytes from there to the terminator are not decoded. */
+  LW_LINK_WALK_UNVERSIONED = 2, /* There is no version to read the entries by; none is walked. */
+  LW_LINK_WALK_SHORT = 3, /* The body is shorter than a header, a count and a terminator. */
+  LW_LINK_WALK_UNREAD = 4, /* The bodies before this one took as many bytes as the file and its inflated payloads hold. */
+} lw_link_walk;
+
+/* Where the first entry of a link info lies. */
+typedef enum lw_link_start {
+  LW_LINK_START_PLAIN = 0, /* After the count word at offset 6. */
+  LW_LINK_START_LIBRARY = 1, /* After a qualified name padded to an even length, a counted run of u16 words and the count word: the form of a file saved inside a library before LabVIEW 14. */
+  LW_LINK_START_ALIGNED = 2, /* After a qualified name padded to four bytes, two bytes and the count word. */
+} lw_link_start;
+
 /* The body grammar a type code selects. */
 typedef enum lw_type_shape {
   LW_TYPE_SHAPE_EMPTY = 0, /* No body: void, boolean, C string, variant and the bare pointer. */
@@ -601,6 +617,22 @@ typedef enum lw_column_id {
   LW_BLOCK_DECODE_ITEMS_COUNT, /* The section's rows of `block_item`: one per field that follows a field the data sizes, then one per element of each run of elements the data sizes, in body order: the number of rows */
   /* block_item: Where the fields and run elements the data places lie, grouped by section. */
   LW_BLOCK_ITEM_AT, /* The offset of the field or element within the section's body. */
+  /* link_info: One row per `LIvi`, `LIbd`, `LIfp` and `LIds` section, in `section` order. */
+  LW_LINK_INFO_SECTION, /* The row of `section` the link info was read from. */
+  LW_LINK_INFO_WALK, /* A `LinkWalk`: how far the entries were walked. */
+  LW_LINK_INFO_START, /* A `LinkStart`: which place of the first entry the walk took. */
+  LW_LINK_INFO_ENTRIES_AT, /* Where the first entry starts within the body, after the count word. */
+  LW_LINK_INFO_ENTRY_COUNT, /* The entries the count word states. */
+  LW_LINK_INFO_UNDECODED_AT, /* Where the walk stops: the offset of the terminator when every entry is walked, else the start of the bytes up to the terminator that are not decoded. */
+  LW_LINK_INFO_ENTRIES_FIRST, /* The section's rows of `link_entry`, the entries walked: the first row */
+  LW_LINK_INFO_ENTRIES_COUNT, /* The section's rows of `link_entry`, the entries walked: the number of rows */
+  /* link_entry: Every walked entry of a link info, grouped by section in body order. */
+  LW_LINK_ENTRY_AT, /* Where the entry starts within the section's body. */
+  LW_LINK_ENTRY_END, /* Where the entry ends. */
+  LW_LINK_ENTRY_KIND, /* The four-character kind, a `LinkKind` tag. */
+  LW_LINK_ENTRY_QUALIFIED_NAME_AT, /* Where the qualified name of the linked resource starts, a u32 count and that many Pascal strings; 0 for a kind that names none. */
+  LW_LINK_ENTRY_PATH_AT, /* Where the path record of the linked resource starts; 0 for a kind that carries none. */
+  LW_LINK_ENTRY_PATH_LEN, /* The bytes of the `PTH0` path at `pathAt`; 0 when the record is empty, of another form or does not decode as a path. */
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
@@ -635,8 +667,9 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U32, LW_U32, LW_U32,
   LW_I32, LW_U32, LW_U8, LW_U32, LW_I32, LW_I32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U8,
-  LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U8, LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that
