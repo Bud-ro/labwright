@@ -49,6 +49,7 @@ jobs:
   spark:
     name: spark parser
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
 
@@ -68,14 +69,16 @@ jobs:
           for mode in release checked; do
             gprbuild -q -j0 -P labwright_rsrc.gpr -XLW_MODE=$mode
             gprbuild -q -j0 -P tests/tests.gpr -XLW_MODE=$mode
-            LD_LIBRARY_PATH=lib/$mode obj/tests/lw_tests
+            obj/tests/$mode/lw_tests
+            gprbuild -q -j0 -P tests/oom/oom.gpr -XLW_MODE=$mode
+            obj/oom/$mode/lw_oom
           done
           gprbuild -q -P bench/bench.gpr
 
       - name: prove
         shell: bash
         working-directory: packages/labwright_rsrc_parse/native/spark
-        run: ./prove.sh
+        run: LW_PROVE_JOBS=$(nproc) ./prove.sh
 
   flutter:
     name: flutter apps
@@ -123,13 +126,14 @@ jobs:
       - name: fetch the corpora
         run: dart run tool/fetch_corpus.dart
 
-      - name: fuzz the checked SPARK parser and check its digests over the corpus
+      - name: fuzz the checked SPARK parser and check its digests and laws over the corpus
         shell: bash
         working-directory: packages/labwright_rsrc_parse/native/spark
         run: |
           gprbuild -q -j0 -P tests/tests.gpr -XLW_MODE=checked
-          LD_LIBRARY_PATH=lib/checked obj/tests/lw_fuzz ../../../../corpus/vi 2
-          LD_LIBRARY_PATH=lib/checked obj/tests/lw_digest ../../../../corpus/vi ../../test/doc_digests.txt
+          obj/tests/checked/lw_fuzz ../../../../corpus/vi 3
+          obj/tests/checked/lw_digest ../../../../corpus/vi ../../test/doc_digests.txt
+          obj/tests/checked/lw_laws ../../../../corpus/vi ../../test/corpus_snapshot.json
 
       - name: corpus tests
         shell: bash
