@@ -9,6 +9,7 @@ prove="prove.sh"
 imports="src/lw-zlib.ads"
 exports="src/lw-abi.ads"
 wrappers="src/lw-abi.adb"
+shim="c/lw_shim.c"
 proof_command='exec gnatprove -P labwright_rsrc.gpr -j0 --level=2 --steps=200000 --timeout=120 --report=all --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
 
 sources() {
@@ -42,6 +43,48 @@ uncounted() {
   paired="$(flat "$1" | tr -s ' ' |
     grep -E -o '([A-Za-z_]+) : (in out )?All_[A-Za-z0-9_]+; \1_Count : U64[;)]' | wc -l)"
   [ "$params" -ne "$paired" ]
+}
+
+unpinned() {
+  spec="$(flat "$1" | tr -s ' ')"
+  for pinned in 'Last_Index : constant := Max_Offset - 1;' \
+    'function Counted (Count : U64) return Boolean is (Count <= Max_Offset);' \
+    'function Last_Of (Count : U64) return I64 is (I64 (Count) - 1) with Pre => Counted (Count);'; do
+    printf '%s' "$spec" | grep -q -F -e "$pinned" || return 0
+  done
+  flat "$2" | tr -s ' ' | grep -q -F -e 'Max_Offset : constant := 2 ** 62;' || return 0
+  whole="$(printf '%s' "$spec" | grep -E -o 'subtype All_[A-Za-z0-9_]+ is' | wc -l)"
+  ranged="$(printf '%s' "$spec" | grep -E -o 'subtype All_[A-Za-z0-9_]+ is [A-Za-z0-9_.]+ \(0 \.\. Last_Index\);' | wc -l)"
+  [ "$whole" -ne "$ranged" ]
+}
+
+exported() {
+  flat "$1" | tr -s ' ' | grep -E -o 'procedure [A-Za-z_]+ \([^)]*\) with[^;]*External_Name => "[a-z_]+"' |
+    sed -E 's/^procedure [A-Za-z_]+ \(([^)]*)\).*External_Name => "([a-z_]+)"$/\2 \1/' |
+    sed -E 's/ : [^;]*(;|$)/,/g; s/, */,/g; s/,$//' | tr 'A-Z' 'a-z' | sort
+}
+
+declared() {
+  flat "$1" | tr -s ' ' | grep -E -o 'extern void lw_spark_[a-z_]+\([^)]*\)' |
+    awk '{
+      name = $3
+      sub(/\(.*/, "", name)
+      line = $0
+      sub(/^[^(]*\(/, "", line)
+      sub(/\)$/, "", line)
+      count = split(line, parts, ",")
+      names = ""
+      for (i = 1; i <= count; i++) {
+        part = parts[i]
+        sub(/^.*[ *]/, "", part)
+        names = names (i > 1 ? "," : "") part
+      }
+      print name " " names
+    }' | sort
+}
+
+mismatched() {
+  [ "$(exported "$1")" != "$(declared "$2")" ]
 }
 
 declares() {
@@ -132,12 +175,16 @@ check() {
   unsliced "$root/$wrappers" && fail "$wrappers uses an array other than through its counted slice"
   declares "$root/$wrappers" && fail "$wrappers declares something beside its exported procedures"
   uncounted "$root/$exports" && fail "$exports has an array parameter that its count does not follow"
+  unpinned "$root/$exports" "$root/src/lw.ads" &&
+    fail "$exports no longer spans its arrays by the pinned count and last index"
+  mismatched "$root/$exports" "$root/$shim" &&
+    fail "$shim declares an entry point with other parameters than $exports exports"
   [ "$failures" -eq 0 ]
 }
 
 inject() {
   copy="$(mktemp -d)"
-  cp -R "$here/src" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
+  cp -R "$here/src" "$here/c" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
   if [ -n "$2" ]; then
     printf '%s\n' "$2" >>"$copy/$1"
   fi
@@ -223,6 +270,14 @@ self_test() {
   must_fail src/lw-abi.adb '' '0,/   begin/s//      Whole : All_Bytes renames File;\n   begin/'
   must_fail src/lw-abi.ads '' '0,/File_Count *: U64;/s//File_Length : U64;/'
   must_fail src/lw-abi.ads '' '0,/Rows_Count *: U64;/s//Rows_Count : U32;/'
+  must_fail src/lw-abi.ads '' 's/is (I64 (Count) - 1) with/is (I64 (Count)) with/'
+  must_fail src/lw-abi.ads '' 's/is (Count <= Max_Offset);/is (True);/'
+  must_fail src/lw-abi.ads '' 's/Last_Index : constant := Max_Offset - 1;/Last_Index : constant := Max_Offset;/'
+  must_fail src/lw-abi.ads '' '0,/(0 \.\. Last_Index);/s//(1 .. Last_Index);/'
+  must_fail src/lw.ads '' 's/Max_Offset : constant := 2 \*\* 62;/Max_Offset : constant := 2 ** 63 - 1;/'
+  must_fail c/lw_shim.c '' '0,/void \*rows, uint64_t rows_count,/s//uint64_t rows_count, void *rows,/'
+  must_fail c/lw_shim.c '' 's/void \*objects, uint64_t objects_count,/void *bounds, uint64_t objects_count,/'
+  must_fail src/lw-abi.ads '' '0,/Inflated_Length : U64;/s//Inflated_Size : U64;/'
   must_fail prove.sh '' 's/--level=2/--level=1/'
   must_fail prove.sh '' 's/--timeout=120/--timeout=1/'
   must_fail prove.sh '' 's/--timeout=120/--timeout=300/'
@@ -261,7 +316,7 @@ self_test() {
 
 stray_file() {
   copy="$(mktemp -d)"
-  cp -R "$here/src" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
+  cp -R "$here/src" "$here/c" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
   printf '%s\n' "$2" >"$copy/$1"
   status=0
   check "$copy" >/dev/null || status=$?
@@ -274,7 +329,7 @@ stray_file() {
 
 stray_source() {
   copy="$(mktemp -d)"
-  cp -R "$here/src" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
+  cp -R "$here/src" "$here/c" "$here/tests" "$here/bench" "$here/$config" "$here/$project" "$here/$prove" "$copy"
   mkdir "$copy/$1"
   printf 'package Extra is\nend Extra;\n' >"$copy/$1/extra.ads"
   status=0

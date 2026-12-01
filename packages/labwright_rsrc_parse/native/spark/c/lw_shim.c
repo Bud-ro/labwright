@@ -54,7 +54,7 @@ extern void lw_spark_heap_walk(const uint8_t *file, uint64_t file_count, const v
 extern void lw_spark_emit_open(const uint8_t *doc, uint64_t doc_count, const lw_edit *edits, uint64_t edits_count,
                                const uint8_t *payloads, uint64_t payloads_count, uint64_t *output);
 extern void lw_spark_emit_measure(const uint8_t *file, uint64_t file_count, const lw_edit *edits,
-                                  uint64_t edits_count, uint64_t own, uint64_t payloads_length, uint64_t *output);
+                                  uint64_t edits_count, uint64_t sections, uint64_t payloads_length, uint64_t *output);
 extern void lw_spark_emit_write(const uint8_t *file, uint64_t file_count, const uint32_t *sec_rels,
                                 uint64_t sec_rels_count, const lw_edit *edits, uint64_t edits_count,
                                 const uint8_t *payloads, uint64_t payloads_count, uint64_t flags, void *sorted,
