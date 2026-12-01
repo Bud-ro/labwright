@@ -185,6 +185,21 @@ is
          Graphs           => Heap_Bytes / Bytes_Per_Graph + Row_Slack,
          Strings          => Heap_Bytes));
 
+   function Sources_Owned
+     (Refs : Ref_Table; Plot_Names : Plot_Name_Table; Plot_Colors : Plot_Color_Table; C : Tally) return Boolean
+   with
+     Ghost,
+     Post =>
+       Sources_Owned'Result
+       = ((for all R in 0 .. Offset'Min (C.Refs, Refs'Length) - 1 => Offset (Refs (R).Owner) < C.Objects)
+          and then
+            (for all R in 0 .. Offset'Min (C.Plot_Names, Plot_Names'Length) - 1 =>
+               Offset (Plot_Names (R).Owner) < C.Graphs
+               and then Consistency.Span_Within (Plot_Names (R).Text_At, Plot_Names (R).Text_Len, C.Strings))
+          and then
+            (for all R in 0 .. Offset'Min (C.Plot_Colors, Plot_Colors'Length) - 1 =>
+               Offset (Plot_Colors (R).Owner) < C.Graphs));
+
    function Stack_Bound (Rows : Container.Section_Table) return Offset with
      Post => Stack_Bound'Result in 1 .. U32_Last / Tables.Min_Object_Bytes + 1;
 
@@ -234,6 +249,30 @@ is
        and then
          (if C.Selector_Strings <= Selector_Strings'Length
           then
-            Consistency.Selector_Strings_Placed (Selector_Strings (0 .. C.Selector_Strings - 1), C.Strings));
+            Consistency.Selector_Strings_Placed (Selector_Strings (0 .. C.Selector_Strings - 1), C.Strings))
+       and then
+         (if not Stack_Overflow and then C.Objects <= Objects'Length
+          then Consistency.Rows_Linked (Objects (0 .. C.Objects - 1), C.Bounds, C.Colors, C.Details))
+       and then
+         (if not Stack_Overflow and then C.Constants <= Constants'Length
+          then Consistency.Constants_Placed (Constants (0 .. C.Constants - 1), C.Strings))
+       and then
+         (if not Stack_Overflow and then C.Calls <= Calls'Length
+          then Consistency.Calls_Placed (Calls (0 .. C.Calls - 1), C.Strings))
+       and then Sources_Owned (Refs, Plot_Names, Plot_Colors, C);
+
+   procedure Sources_Are_Owned
+     (Refs : Ref_Table; Plot_Names : Plot_Name_Table; Plot_Colors : Plot_Color_Table; C : Tally)
+   with
+     Ghost,
+     Pre  =>
+       C.Refs <= Refs'Length
+       and then C.Plot_Names <= Plot_Names'Length
+       and then C.Plot_Colors <= Plot_Colors'Length
+       and then Sources_Owned (Refs, Plot_Names, Plot_Colors, C),
+     Post =>
+       Consistency.Refs_Owned (Refs (0 .. C.Refs - 1), C.Objects)
+       and then Consistency.Plot_Names_Owned (Plot_Names (0 .. C.Plot_Names - 1), C.Graphs, C.Strings)
+       and then Consistency.Plot_Colors_Owned (Plot_Colors (0 .. C.Plot_Colors - 1), C.Graphs);
 
 end Lw.Heap;

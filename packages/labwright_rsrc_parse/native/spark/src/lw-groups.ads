@@ -37,6 +37,13 @@ is
        and then Consistency.Refs_Owned (Target, Objects'Length)
        and then Objects_Kept (Objects'Old, Objects);
 
+   procedure Links_Kept
+     (Before : Object_Table; After : Object_Table; Bounds : Offset; Colors : Offset; Details : Offset)
+   with
+     Ghost,
+     Pre  => Objects_Kept (Before, After) and then Consistency.Rows_Linked (Before, Bounds, Colors, Details),
+     Post => Consistency.Rows_Linked (After, Bounds, Colors, Details);
+
    procedure Group_Plots
      (Graphs       : in out Graph_Table;
       Name_Source  : Plot_Name_Table;

@@ -12,7 +12,8 @@ A SPARK client that brings its own storage calls the units of `src` directly; ev
 its arrays from the caller and allocates nothing. `Lw.Container` reads the header and the
 sections, `Lw.Inflate` the compressed ones, `Lw.Heap.Walk` fills the typed tables of
 `Lw.Tables` (`Lw.Heap.Estimate` and `Stack_Bound` size them, and the walk reports the counts
-it needs when they were too small), `Lw.Groups.Group_Refs` and `Group_Plots` order the
+it needs when they were too small; `Lw.Heap_Section` walks one section over its stack of open
+objects and `Lw.Heap_Records` reads one record into the object on top of it), `Lw.Groups.Group_Refs` and `Group_Plots` order the
 references by owner and the plot rows by graph, `Lw.Document.Compute` and `Seal` lay the rows
 out as one block, and `Lw.Emit.Write` re-emits a file with edits. `Lw.Counting` is the
 counting theory the grouping is proved with. `Lw.Api` is the same calls with their results flattened to slots,
@@ -58,7 +59,7 @@ both. They differ on one crafted stream of `lw_tests`: a dynamic block whose cod
 codeword unused, and uses it. zlib refuses it and the section stays stored; libdeflate 1.19
 decodes it and the section is compressed. `lw_tests` therefore passes 34 of 34 with zlib and
 33 of 34 with libdeflate, and zlib is the default. Two passes over the 8375 VIs of the corpus
-take 2.7 s with zlib and 1.7 s with libdeflate.
+take 2.8 s with zlib and 1.8 s with libdeflate.
 
 A test executable is linked against the library of its `LW_MODE` and finds it through its run
 path, so `obj/tests/release` and `obj/tests/checked` run different libraries.
@@ -135,9 +136,11 @@ to the `gprbuild` of `tests/tests.gpr`; `lw_oom` replaces `malloc` and is not bu
   `spark.adc`.
 
 A prover stops at 200 000 steps, which are counted the same on any machine, or at 120 s. In
-the last full run (7932 checks, none unproved, 25 minutes on sixteen busy cores, `Lw.Heap`
-alone taking all of them) the most steps a successful proof used was 94 049, so each is proved
-inside half the step limit. Both limits only bound the search:
+the last full run (9263 checks, none unproved, 39 minutes on sixteen busy cores) the most
+steps a successful proof used was 94 049, so each is proved inside half the step limit. The
+longest took 155 s of wall time on the busy machine, the postcondition of
+`Lw.Heap_Section.Top_Plain`, which one prover finds in 64 132 steps and the other two do not
+find: it is the check to restructure first. Both limits only bound the search:
 a check no prover finishes inside them is reported unproved, and unproved checks are errors.
 
 ## What is proved
@@ -163,7 +166,15 @@ a check no prover finishes inside them is reported unproved, and unproved checks
 - Of `Lw.Consistency.Holds`, as postconditions of `Lw.Heap.Walk` (`Lw.Consistency.Walked`):
   the heaps tile the objects and name a section and a kind in range (`Heaps_Tiled`), every
   item's text lies inside the strings (`Items_Placed`), and so does every selector string's
-  (`Selector_Strings_Placed`).
+  (`Selector_Strings_Placed`), every constant's (`Constants_Placed`) and every foreign call's
+  library path and entry point (`Calls_Placed`); the parent of an object is an earlier row or
+  none, and its bounds, colour and detail rows are none or lie inside their tables
+  (`Rows_Linked`). The walk also proves of the rows as it leaves them, before they are
+  grouped, that every reference names an object and every plot name and colour a graph, the
+  names with their text inside the strings (`Lw.Heap.Sources_Owned`). The walk carries these
+  as invariants of its tables and of its stack: every open object's rows are linked and its
+  texts placed (`Frame_Sound`), and the link fields and text spans of a row are written when
+  its object opens, so the tables hold them before the object closes.
 - An emit is one call (`Lw.Emit.Write`: sort, deflate, plan, fill, over the info area
   `Lw.Api.Emit_Write` read in the same call). When it
   reports the block filled and there are no edits, the block holds the file's length of bytes
@@ -184,28 +195,25 @@ a check no prover finishes inside them is reported unproved, and unproved checks
   and those of a graph have it as owner, the names with their text inside the strings
   (`Plot_Names_Grouped`, `Plot_Colors_Grouped`). Each grouping counts its rows by owner itself
   and is proved against `Lw.Counting`: `Count` and `Below` are the numbers of rows with one
-  owner and with a lower owner, and a bucket starts at `Below`. These hold under a
-  precondition the walk does not yet prove and `Lw.Api.Heap_Walk` therefore evaluates before
-  it groups: every walked reference names an object, and every walked plot name and colour a
-  graph, the names with their text inside the strings (`Refs_Owned`, `Plot_Names_Owned` and
-  `Plot_Colors_Owned` of the rows as walked).
+  owner and with a lower owner, and a bucket starts at `Below`. Their precondition, that
+  every walked reference names an object and every walked plot name and colour a graph, is the
+  postcondition of the walk above (`Lw.Heap.Sources_Are_Owned` restates it over the rows
+  `Lw.Api.Heap_Walk` hands to the grouping), so the six are proved of every document the
+  library seals and nothing of them is evaluated.
 
 `Lw.Consistency.Holds` is the precondition of `Lw.Document.Seal`, and walking, grouping,
 checking and sealing happen inside one call (`lw_spark_heap_walk`), so every document the
-library seals satisfies it. What is evaluated at run time, not proved, is the three facts of
-the walked rows above and `Lw.Consistency.Checked` over the rows before sealing: parents and
-sparse rows of the objects (`Rows_Linked`), objects, bounds, labels and payloads placed inside
-their heap body and payload table by class (`Heap_Objects_Placed`), label, help and format
-spans inside the strings and text run and item ranges (`Details_Placed`), constant text
-(`Constants_Placed`), selector ranges of frames (`Frames_Placed`) and foreign call text
-(`Calls_Placed`). A document refused by either is reported as `LW_INTERNAL_FAULT` with the
-detail `LW_FAULT_INCONSISTENT_ROWS`.
+library seals satisfies it. What is evaluated at run time, not proved, is
+`Lw.Consistency.Checked` over the rows before sealing: objects, bounds, labels and payloads
+placed inside their heap body and payload table by class (`Heap_Objects_Placed`), label, help
+and format spans inside the strings and text run and item ranges (`Details_Placed`), and
+selector ranges of frames (`Frames_Placed`). A document it refuses is reported as
+`LW_INTERNAL_FAULT` with the detail `LW_FAULT_INCONSISTENT_ROWS`.
 
 `LW_INTERNAL_FAULT` is what the library returns when it refuses a result of its own; its
 detail is an `lw_fault`. `LW_FAULT_BAD_COUNTS`: a count the shim passed does not match the
 arrays or the counts of the call before (`Lw.Abi`, `Lw.Api`, `Lw.Emit.Prepare` and `Write`).
-`LW_FAULT_INCONSISTENT_ROWS`: `Lw.Consistency.Checked` or the check of the walked rows before
-grouping failed. `LW_FAULT_DEFLATE_FAILED`: the
+`LW_FAULT_INCONSISTENT_ROWS`: `Lw.Consistency.Checked` failed. `LW_FAULT_DEFLATE_FAILED`: the
 compressor failed inside the bound it gave. `LW_FAULT_WALKS_EXHAUSTED` and
 `LW_FAULT_WRITES_EXHAUSTED`: the shim's last retry still asked for more room, or a write
 reported its block neither filled nor too small. None is reachable from a file unless the

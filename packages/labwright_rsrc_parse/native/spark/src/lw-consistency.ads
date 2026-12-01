@@ -270,14 +270,20 @@ is
      (Sections         : Offset;
       Heaps            : Heap_Table;
       Objects          : Object_Table;
+      Bounds           : Offset;
+      Colors           : Offset;
+      Details          : Offset;
       Refs             : Ref_Table;
       Items            : Item_Table;
       Selector_Strings : Selector_String_Table;
       Plot_Names       : Plot_Name_Table;
       Plot_Colors      : Plot_Color_Table;
       Graphs           : Graph_Table;
+      Constants        : Constant_Table;
+      Calls            : Foreign_Call_Table;
       Strings          : Offset) return Boolean
    is (Heaps_Tiled (Heaps, Objects'Length, Sections)
+       and then Rows_Linked (Objects, Bounds, Colors, Details)
        and then Refs_Tiled (Objects, Refs'Length)
        and then Refs_Grouped (Objects, Refs)
        and then Refs_Owned (Refs, Objects'Length)
@@ -285,14 +291,15 @@ is
        and then Selector_Strings_Placed (Selector_Strings, Strings)
        and then Graphs_Tiled (Graphs, Plot_Names'Length, Plot_Colors'Length)
        and then Plot_Names_Grouped (Graphs, Plot_Names, Strings)
-       and then Plot_Colors_Grouped (Graphs, Plot_Colors));
+       and then Plot_Colors_Grouped (Graphs, Plot_Colors)
+       and then Constants_Placed (Constants, Strings)
+       and then Calls_Placed (Calls, Strings));
 
    function Checked
      (Sections         : Container.Section_Table;
       Heaps            : Heap_Table;
       Objects          : Object_Table;
       Bounds           : Bounds_Table;
-      Colors           : Color_Table;
       Details          : Detail_Table;
       Text_Runs        : Text_Run_Table;
       Items            : Item_Table;
@@ -306,24 +313,20 @@ is
       Numerics         : Numeric_Range_Table;
       Graphs           : Graph_Table;
       Strings          : Offset) return Boolean
-   is (Rows_Linked (Objects, Bounds'Length, Colors'Length, Details'Length)
-       and then
-         Heap_Objects_Placed
-           (Sections,
-            Heaps,
-            Objects,
-            Bounds,
-            Details,
-            Constants,
-            Frame_Rows'Length,
-            Signals,
-            Primitives'Length,
-            Calls'Length,
-            Numerics'Length,
-            Graphs'Length)
+   is (Heap_Objects_Placed
+         (Sections,
+          Heaps,
+          Objects,
+          Bounds,
+          Details,
+          Constants,
+          Frame_Rows'Length,
+          Signals,
+          Primitives'Length,
+          Calls'Length,
+          Numerics'Length,
+          Graphs'Length)
        and then Details_Placed (Details, Strings, Text_Runs'Length, Items'Length)
-       and then Constants_Placed (Constants, Strings)
-       and then Frames_Placed (Frame_Rows, Selector_Ranges'Length, Selector_Strings'Length)
-       and then Calls_Placed (Calls, Strings));
+       and then Frames_Placed (Frame_Rows, Selector_Ranges'Length, Selector_Strings'Length));
 
 end Lw.Consistency;

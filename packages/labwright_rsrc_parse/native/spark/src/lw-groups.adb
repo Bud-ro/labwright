@@ -297,6 +297,12 @@ package body Lw.Groups is
       pragma Assert (Refs_Grouped (Objects, Target));
    end Refs_Are_Grouped;
 
+   procedure Links_Kept
+     (Before : Object_Table; After : Object_Table; Bounds : Offset; Colors : Offset; Details : Offset) is
+   begin
+      null;
+   end Links_Kept;
+
    procedure Group_Refs (Objects : in out Object_Table; Source : Ref_Table; Target : in out Ref_Table) is
    begin
       Tally_Refs (Objects, Source);
