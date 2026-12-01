@@ -6,6 +6,7 @@ pub fn build(b: *std.Build) void {
     const wasm = target.result.cpu.arch.isWasm();
     const libc = !wasm and !target.result.abi.isAndroid();
     const test_step = b.step("test", "Run the unit tests");
+    const laws_optimize = b.option(std.builtin.Optimize, "laws-optimize", "How the law harness and the parser under it are compiled (default safe)") orelse .safe;
 
     const core = b.addModule("labwright_rsrc", .{
         .root_source_file = b.path("src/root.zig"),
@@ -60,13 +61,13 @@ pub fn build(b: *std.Build) void {
         run_fuzz.addPassthruArgs();
         b.step("fuzz", "Parse, walk, inflate and emit mutations of a directory of VIs with safety checks on").dependOn(&run_fuzz.step);
         b.step("fuzz-exe", "Build the fuzzer alone").dependOn(&b.addInstallArtifact(fuzz, .{}).step);
-        const laws = b.addExecutable(.{ .name = "lw-laws", .root_module = lawsModule(b, target) });
+        const laws = b.addExecutable(.{ .name = "lw-laws", .root_module = lawsModule(b, target, laws_optimize) });
         const run_laws = b.addRunArtifact(laws);
         run_laws.addDirectoryArg(b.path(goldens_dir));
         run_laws.addPassthruArgs();
         b.step("laws", "Hold a directory of VIs to the corpus laws and their committed snapshots").dependOn(&run_laws.step);
         b.step("laws-exe", "Build the law harness alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = lawsModule(b, target) })).step);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = lawsModule(b, target, .safe) })).step);
     }
 
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
@@ -90,15 +91,15 @@ pub fn build(b: *std.Build) void {
 
 const goldens_dir = "../../test";
 
-fn lawsModule(b: *std.Build, target: std.Build.ResolvedTarget) *std.Build.Module {
+fn lawsModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize) *std.Build.Module {
     return b.createModule(.{
         .root_source_file = b.path("src/laws/main.zig"),
         .target = target,
-        .optimize = .ReleaseSafe,
+        .optimize = optimize,
         .link_libc = true,
         .imports = &.{.{
             .name = "labwright_rsrc",
-            .module = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = .ReleaseSafe }),
+            .module = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize }),
         }},
     });
 }

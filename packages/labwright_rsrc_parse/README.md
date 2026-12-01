@@ -71,6 +71,11 @@ column of a single VI through the Dart binding, and the corpus suite checks a sa
 digest file the same way, so the columns Dart binds are the ones the laws read. The Dart tests
 otherwise cover the binding and the layers above the library.
 
+The harness is compiled optimised with safety checks, which takes far longer than the run it
+buys. While a law is being written, `zig build laws -Dlaws-optimize=debug -- <corpus directory>
+<law>` compiles in about a second and runs several times slower, which is the shorter loop; the
+default mode is the one CI holds the corpus to.
+
 ## Trademarks
 
 LabVIEW™ is a trademark of National Instruments. Neither Labwright, nor any software programs
