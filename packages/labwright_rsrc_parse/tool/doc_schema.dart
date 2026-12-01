@@ -116,6 +116,9 @@ const statuses = [
   Status('unaccountedMove', 'section at {detail} moved but no descriptor accounts for it'),
   Status('tooManyDescriptors', 'the block list reads {detail} section descriptors, more than the file holds'),
   Status('badTypeFrame', '{detail} names no frame of type descriptors'),
+  Status('badTypeSpec', 'type code {detail} has no encoder for the words and texts given'),
+  Status('typeTooLong', 'the descriptor, its label or an item of type code {detail} is longer than its length holds'),
+  Status('badTypeEdit', 'the bytes do not frame a type pool, or edit {detail} names what it does not hold'),
 ];
 
 const parseFlags = [
@@ -184,6 +187,11 @@ const enumerations = [
           'numerics and enumerations.',
     ),
     ('inlineRun', 'A counted run of descriptors in the inline grammar inside other bytes; what follows is not read.'),
+  ]),
+  Enumeration('TypeEdit', 'A change to the body of a type pool.', [
+    ('append', 'Adds a descriptor after the last and counts it.'),
+    ('replace', 'Puts a descriptor in place of the one at an index.'),
+    ('topLevel', 'Replaces the top-level list.'),
   ]),
   Enumeration('TypeFault', 'Why a run of type descriptors was not decoded; a faulted run has no rows.', [
     ('none', 'The run decoded.'),

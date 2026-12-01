@@ -1502,3 +1502,164 @@ test "a descriptor is encoded as its length word, flags, code, body and padded l
     try testing.expectError(error.TooLong, types.encode(gpa, &out, .{ .code = .cluster, .body = .{ .cluster = &many } }));
     try testing.expectEqual(0, out.items.len);
 }
+
+fn expectSpec(expected: types.SpecError![]const u8, spec: t.TypeSpec, words: []const u32, blob: []const u8) !void {
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    const result = types.encodeSpec(gpa, &out, spec, words, blob);
+    if (expected) |encoded| {
+        try result;
+        try testing.expectEqualSlices(u8, encoded, out.items);
+    } else |err| {
+        try testing.expectError(err, result);
+        try testing.expectEqual(0, out.items.len);
+    }
+}
+
+fn specOf(code: Code) t.TypeSpec {
+    return .{ .code = code.byte(), .flags = 0, .value = 0, .words = 0, .texts = 0, .labelled = 0, .trailer_len = 0 };
+}
+
+test "a flat spec encodes the descriptor of its code, and one its code cannot take is refused" {
+    var spec = specOf(.i32);
+    spec.value = 7;
+    spec.labelled = 1;
+    spec.flags = 1;
+    try expectSpec(&descriptor(Code.i32.byte(), 0x41, &([_]u8{7} ++ pascal("x"))), spec, &.{}, &.{ 1, 'x' });
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{ 2, 'x' });
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{ 1, 'x', 0 });
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{});
+    spec.flags = types.flag.label;
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{ 1, 'x' });
+    spec = specOf(.i32);
+    spec.value = 0x100;
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{});
+    spec = specOf(.i32);
+    spec.words = 1;
+    try expectSpec(error.BadTypeSpec, spec, &.{0}, &.{});
+    try expectSpec(&bare(.boolean, &.{}), specOf(.boolean), &.{}, &.{});
+    spec = specOf(.boolean);
+    spec.value = 1;
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{});
+    spec = specOf(.string);
+    spec.value = types.unbounded_length;
+    try expectSpec(&bare(.string, &unbounded), spec, &.{}, &.{});
+    spec = specOf(.enum_u16);
+    spec.texts = 2;
+    spec.value = 5;
+    spec.labelled = 1;
+    try expectSpec(&labelled(.enum_u16, &([_]u8{ 0, 2, 6 } ++ "Rising".* ++ [_]u8{7} ++ "Falling".* ++ [_]u8{ 0, 5 }), "Edge"), spec, &.{}, &([_]u8{6} ++ "Rising".* ++ [_]u8{7} ++ "Falling".* ++ [_]u8{4} ++ "Edge".*));
+    spec = specOf(.array);
+    spec.words = 2;
+    spec.value = 1;
+    try expectSpec(&bare(.array, &([_]u8{ 0, 2 } ++ unbounded ++ [_]u8{ 0, 0, 0, 3, 0, 1 })), spec, &.{ types.unbounded_length, 3 }, &.{});
+    spec.value = 0x10000;
+    try expectSpec(error.BadTypeSpec, spec, &.{ 1, 3 }, &.{});
+    spec = specOf(.cluster);
+    spec.words = 2;
+    try expectSpec(&bare(.cluster, &.{ 0, 2, 0, 0, 0, 1 }), spec, &.{ 0, 1 }, &.{});
+    try expectSpec(error.BadTypeSpec, spec, &.{ 0, 0x10000 }, &.{});
+    try expectSpec(error.BadTypeSpec, spec, &.{0}, &.{});
+    spec = specOf(.function);
+    spec.words = 2;
+    spec.trailer_len = 2;
+    try expectSpec(&bare(.function, &.{ 0, 2, 0, 1, 0, 0, 9, 8 }), spec, &.{ 1, 0 }, &.{ 9, 8 });
+    spec = specOf(.cluster);
+    spec.trailer_len = 1;
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{9});
+    for ([_]Code{ .refnum, .type_def, .tag, .unit_dbl, .measure_data, .ptr_to, .poly_vi, .fixed_point }) |code| try expectSpec(error.BadTypeSpec, specOf(code), &.{}, &.{});
+    spec = specOf(.cluster);
+    spec.words = std.math.maxInt(u16) / 2;
+    const many: [std.math.maxInt(u16) / 2]u32 = @splat(0);
+    try expectSpec(error.TypeTooLong, spec, &many, &.{});
+    spec = specOf(.cluster);
+    spec.code = 0x150;
+    try expectSpec(error.BadTypeSpec, spec, &.{}, &.{});
+}
+
+fn expectEdit(expected: types.EditError![]const u8, data: []const u8, edit: types.PoolEdit) !void {
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    const result = types.editPool(gpa, &out, data, edit);
+    if (expected) |edited| {
+        try result;
+        try testing.expectEqualSlices(u8, edited, out.items);
+    } else |err| {
+        try testing.expectError(err, result);
+        try testing.expectEqual(0, out.items.len);
+    }
+}
+
+test "a pool edit appends or replaces a descriptor or rewrites the top-level list, and refuses what does not fit" {
+    const one = comptime bare(.boolean, &.{});
+    const two = comptime labelled(.i32, &.{0}, "n");
+    const three = comptime bare(.cluster, &.{ 0, 1, 0, 0 });
+    const before = comptime poolOf(2, &(one ++ two), &.{ 1, 0 });
+    try expectEdit(poolOf(3, &(one ++ two ++ three), &.{ 1, 0 }), before, .{ .append = &three });
+    try expectEdit(poolOf(2, &(three ++ two), &.{ 1, 0 }), before, .{ .replace = .{ .index = 0, .descriptor = &three } });
+    try expectEdit(poolOf(2, &(one ++ one), &.{ 1, 0 }), before, .{ .replace = .{ .index = 1, .descriptor = &one } });
+    try expectEdit(poolOf(2, &(one ++ two), &.{ 0, 1, 1 }), before, .{ .top_level = &.{ 0, 1, 1 } });
+    try expectEdit(poolOf(2, &(one ++ two), &.{}), before, .{ .top_level = &.{} });
+    try expectEdit(poolOf(1, &three, &.{}), poolOf(0, &.{}, &.{}), .{ .append = &three });
+    try expectEdit(error.BadTypeEdit, before, .{ .replace = .{ .index = 2, .descriptor = &three } });
+    try expectEdit(error.BadTypeEdit, before, .{ .append = three[0 .. three.len - 1] });
+    try expectEdit(error.BadTypeEdit, before, .{ .append = &.{ 0, 3, 0 } });
+    try expectEdit(error.BadTypeEdit, before, .{ .top_level = &.{std.math.maxInt(u16) + 1} });
+    try expectEdit(error.BadTypeEdit, before[0 .. before.len - 1], .{ .append = &three });
+    try expectEdit(error.BadTypeEdit, &.{ 0, 0, 0, 9, 0, 0 }, .{ .top_level = &.{} });
+    try expectEdit(error.BadTypeEdit, &.{ 0, 0, 0, 1, 0, 3, 0, 0, 0, 0 }, .{ .top_level = &.{} });
+    try expectEdit(error.BadTypeEdit, &.{ 0, 0, 0 }, .{ .top_level = &.{} });
+}
+
+test "every encoder writes the descriptor the decoder reads back from a pool it was appended to" {
+    const given = [_]types.Descriptor{
+        .{ .code = .boolean, .label = "status" },
+        .{ .code = .i32, .label = "code", .body = .{ .numeric = 0 } },
+        .{ .code = .string, .label = "source", .body = .{ .string = types.unbounded_length } },
+        .{ .code = .cluster, .label = "error out", .body = .{ .cluster = &.{ 0, 1, 2 } } },
+        .{ .code = .enum_u32, .label = "location", .body = .{ .enumeration = .{ .items = &.{ "both", "start", "end" } } } },
+        .{ .code = .array, .body = .{ .array = .{ .dimensions = &.{ types.unbounded_length, 3 }, .element = 1 } } },
+        .{ .code = .void_type },
+        .{ .code = .function, .body = .{ .function = .{ .parameters = &.{ 3, 4, 5, 6 }, .trailer = &.{ 3, 0, 0, 0x78 } } } },
+        .{ .code = .variant },
+        .{ .code = .path, .label = "where", .body = .{ .string = types.unbounded_length } },
+        .{ .code = .c_string },
+        .{ .code = .u8, .flags = 0x80, .body = .{ .numeric = 1 } },
+    };
+    var body: std.ArrayList(u8) = .empty;
+    defer body.deinit(gpa);
+    try body.appendSlice(gpa, poolOf(0, &.{}, &.{}));
+    var one: std.ArrayList(u8) = .empty;
+    defer one.deinit(gpa);
+    var next: std.ArrayList(u8) = .empty;
+    defer next.deinit(gpa);
+    for (given) |each| {
+        one.clearRetainingCapacity();
+        next.clearRetainingCapacity();
+        try types.encode(gpa, &one, each);
+        try types.editPool(gpa, &next, body.items, .{ .append = one.items });
+        std.mem.swap(std.ArrayList(u8), &body, &next);
+    }
+    next.clearRetainingCapacity();
+    try types.editPool(gpa, &next, body.items, .{ .top_level = &.{7} });
+    const view: TypeView = try .pool(next.items);
+    defer view.deinit();
+    try testing.expectEqual(t.TypeFault.none, view.fault());
+    try testing.expectEqualSlices(u32, &.{7}, view.topLevel());
+    try testing.expectEqual(given.len, view.doc.tables.type.len);
+    for (given, 0..) |each, row| {
+        try testing.expectEqual(each.code.byte(), view.column(.code)[row]);
+        try testing.expectEqual(each.flags | if (each.label == null) @as(u8, 0) else types.flag.label, view.column(.flags)[row]);
+        if (each.label) |label| try testing.expectEqualStrings(label, view.label(row).?) else try testing.expectEqual(null, view.label(row));
+    }
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 2 }, view.words(3));
+    try testing.expectEqualStrings("start", view.text(4, 1));
+    try testing.expectEqualSlices(u32, &.{ types.unbounded_length, 3 }, view.words(5));
+    try testing.expectEqual(1, view.column(.value)[5]);
+    try testing.expectEqualSlices(u32, &.{ 3, 4, 5, 6 }, view.words(7));
+    try testing.expectEqualSlices(u8, &.{ 3, 0, 0, 0x78 }, view.undecoded(7));
+    try testing.expectEqual(1, view.column(.value)[11]);
+    for (0..given.len) |row| {
+        if (row != 7) try testing.expectEqual(0, view.undecoded(row).len);
+    }
+}

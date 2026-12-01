@@ -58,6 +58,51 @@ export fn lw_parse_types(data: [*]const u8, len: usize, frame: u32, at: u32, cou
     return report(detail, .{}, .ok);
 }
 
+export fn lw_encode_type(spec: *const t.TypeSpec, words: [*]const u32, texts: [*]const u8, texts_len: usize, out: *?*t.BytesHeader, detail: ?*u64) t.Status {
+    out.* = null;
+    const diagnostic: lw.Diagnostic = .{ .detail = spec.code };
+    var encoded: std.ArrayList(u8) = .empty;
+    defer encoded.deinit(allocator);
+    lw.types.encodeSpec(allocator, &encoded, spec.*, words[0..spec.words], texts[0..texts_len]) catch |err| return report(detail, diagnostic, t.statusOf(err));
+    out.* = bytesBlock(encoded.items) catch return report(detail, diagnostic, .out_of_memory);
+    return report(detail, diagnostic, .ok);
+}
+
+export fn lw_edit_types(
+    data: [*]const u8,
+    len: usize,
+    edit: u32,
+    index: u32,
+    descriptor: [*]const u8,
+    descriptor_len: usize,
+    indices: [*]const u32,
+    n: usize,
+    out: *?*t.BytesHeader,
+    detail: ?*u64,
+) t.Status {
+    out.* = null;
+    const diagnostic: lw.Diagnostic = .{ .detail = edit };
+    const named = std.enums.fromInt(t.TypeEdit, edit) orelse return report(detail, diagnostic, .bad_type_edit);
+    var edited: std.ArrayList(u8) = .empty;
+    defer edited.deinit(allocator);
+    lw.types.editPool(allocator, &edited, data[0..len], switch (named) {
+        .append => .{ .append = descriptor[0..descriptor_len] },
+        .replace => .{ .replace = .{ .index = index, .descriptor = descriptor[0..descriptor_len] } },
+        .top_level => .{ .top_level = indices[0..n] },
+    }) catch |err| return report(detail, diagnostic, t.statusOf(err));
+    out.* = bytesBlock(edited.items) catch return report(detail, diagnostic, .out_of_memory);
+    return report(detail, diagnostic, .ok);
+}
+
+fn bytesBlock(data: []const u8) std.mem.Allocator.Error!*t.BytesHeader {
+    const size = @sizeOf(t.BytesHeader) + data.len;
+    const block = try allocator.alignedAlloc(u8, lw.block_alignment, size);
+    const bytes: *t.BytesHeader = @ptrCast(block.ptr);
+    bytes.size = size;
+    @memcpy(block[@sizeOf(t.BytesHeader)..], data);
+    return bytes;
+}
+
 fn blockOf(header: *const t.Header) lw.Block {
     const start: [*]align(lw.block_alignment.toByteUnits()) u8 = @ptrCast(@constCast(header));
     return start[0..@intCast(header.size)];
@@ -91,12 +136,7 @@ export fn lw_emit(
         return report(detail, diagnostic, t.statusOf(err));
     };
     defer allocator.free(emitted);
-    const size = @sizeOf(t.BytesHeader) + emitted.len;
-    const block = allocator.alignedAlloc(u8, lw.block_alignment, size) catch return report(detail, diagnostic, .out_of_memory);
-    const bytes: *t.BytesHeader = @ptrCast(block.ptr);
-    bytes.size = size;
-    @memcpy(block[@sizeOf(t.BytesHeader)..], emitted);
-    out.* = bytes;
+    out.* = bytesBlock(emitted) catch return report(detail, diagnostic, .out_of_memory);
     return report(detail, diagnostic, .ok);
 }
 
@@ -192,4 +232,38 @@ test "a run of type descriptors becomes a document through the C ABI, or names t
     try std.testing.expectEqual(t.Status.bad_type_frame, lw_parse_types(&pool, pool.len, unknown_frame, 0, 0, &doc, &detail));
     try std.testing.expectEqual(null, doc);
     try std.testing.expectEqual(unknown_frame, detail);
+}
+
+test "a type descriptor is encoded through the C ABI, or the code it cannot encode is named" {
+    var out: ?*t.BytesHeader = null;
+    var detail: u64 = 0;
+    var spec: t.TypeSpec = .{ .code = lw.types.Code.cluster.byte(), .flags = 0, .value = 0, .words = 2, .texts = 0, .labelled = 1, .trailer_len = 0 };
+    try std.testing.expectEqual(t.Status.ok, lw_encode_type(&spec, &[_]u32{ 0, 1 }, "\x02ab", 3, &out, &detail));
+    const encoded: [*]const u8 = @ptrCast(out.?);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 14, 0x40, 0x50, 0, 2, 0, 0, 0, 1, 2, 'a', 'b', 0 }, encoded[@sizeOf(t.BytesHeader)..@intCast(out.?.size)]);
+    lw_free(out);
+    spec.code = lw.types.Code.refnum.byte();
+    try std.testing.expectEqual(t.Status.bad_type_spec, lw_encode_type(&spec, &[_]u32{ 0, 1 }, "\x02ab", 3, &out, &detail));
+    try std.testing.expectEqual(null, out);
+    try std.testing.expectEqual(lw.types.Code.refnum.byte(), detail);
+}
+
+test "a type pool is edited through the C ABI, or the edit it does not know is named" {
+    const pool = [_]u8{ 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1, 0, 0 };
+    const descriptor = [_]u8{ 0, 4, 0, 0x53 };
+    var out: ?*t.BytesHeader = null;
+    var detail: u64 = 0;
+    try std.testing.expectEqual(t.Status.ok, lw_edit_types(&pool, pool.len, @backingInt(t.TypeEdit.append), 0, &descriptor, descriptor.len, &[_]u32{}, 0, &out, &detail));
+    const appended: [*]const u8 = @ptrCast(out.?);
+    try std.testing.expectEqualSlices(u8, &.{ 0, 0, 0, 2, 0, 4, 0, 0x21, 0, 4, 0, 0x53, 0, 1, 0, 0 }, appended[@sizeOf(t.BytesHeader)..@intCast(out.?.size)]);
+    lw_free(out);
+    try std.testing.expectEqual(t.Status.ok, lw_edit_types(&pool, pool.len, @backingInt(t.TypeEdit.top_level), 0, &descriptor, 0, &[_]u32{ 0, 0 }, 2, &out, &detail));
+    try std.testing.expectEqual(@sizeOf(t.BytesHeader) + pool.len + 2, out.?.size);
+    lw_free(out);
+    try std.testing.expectEqual(t.Status.bad_type_edit, lw_edit_types(&pool, pool.len, @backingInt(t.TypeEdit.replace), 1, &descriptor, descriptor.len, &[_]u32{}, 0, &out, &detail));
+    try std.testing.expectEqual(null, out);
+    try std.testing.expectEqual(@backingInt(t.TypeEdit.replace), detail);
+    const unknown_edit = std.enums.values(t.TypeEdit).len;
+    try std.testing.expectEqual(t.Status.bad_type_edit, lw_edit_types(&pool, pool.len, unknown_edit, 0, &descriptor, descriptor.len, &[_]u32{}, 0, &out, &detail));
+    try std.testing.expectEqual(unknown_edit, detail);
 }

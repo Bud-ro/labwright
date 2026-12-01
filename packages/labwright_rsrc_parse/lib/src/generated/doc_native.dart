@@ -29,7 +29,10 @@ enum NativeStatus {
   noSectionToEdit('no section at secRel {detail} to edit'),
   unaccountedMove('section at {detail} moved but no descriptor accounts for it'),
   tooManyDescriptors('the block list reads {detail} section descriptors, more than the file holds'),
-  badTypeFrame('{detail} names no frame of type descriptors');
+  badTypeFrame('{detail} names no frame of type descriptors'),
+  badTypeSpec('type code {detail} has no encoder for the words and texts given'),
+  typeTooLong('the descriptor, its label or an item of type code {detail} is longer than its length holds'),
+  badTypeEdit('the bytes do not frame a type pool, or edit {detail} names what it does not hold');
 
   const NativeStatus(this.message);
   final String message;
@@ -52,6 +55,7 @@ abstract final class EditFlag {
 
 const int looseSectionWords = 8;
 const int editWords = 3;
+const int typeSpecWords = 7;
 const int blockSizeBytes = Uint64List.bytesPerElement;
 const int _columnCount = 177;
 const int _columnOffsetAt = 1;
@@ -122,6 +126,46 @@ external int lwEmit(
   Pointer<Uint8> payloads,
   int payloadsLen,
   int flags,
+  Pointer<Uint64> out,
+  Pointer<Uint64> detail,
+);
+
+@Native<Int32 Function(Pointer<Uint32>, Pointer<Uint32>, Pointer<Uint8>, Size, Pointer<Uint64>, Pointer<Uint64>)>(
+  symbol: 'lw_encode_type',
+  isLeaf: true,
+)
+external int lwEncodeType(
+  Pointer<Uint32> spec,
+  Pointer<Uint32> words,
+  Pointer<Uint8> texts,
+  int textsLen,
+  Pointer<Uint64> out,
+  Pointer<Uint64> detail,
+);
+
+@Native<
+  Int32 Function(
+    Pointer<Uint8>,
+    Size,
+    Uint32,
+    Uint32,
+    Pointer<Uint8>,
+    Size,
+    Pointer<Uint32>,
+    Size,
+    Pointer<Uint64>,
+    Pointer<Uint64>,
+  )
+>(symbol: 'lw_edit_types', isLeaf: true)
+external int lwEditTypes(
+  Pointer<Uint8> bytes,
+  int len,
+  int edit,
+  int index,
+  Pointer<Uint8> descriptor,
+  int descriptorLen,
+  Pointer<Uint32> indices,
+  int n,
   Pointer<Uint64> out,
   Pointer<Uint64> detail,
 );

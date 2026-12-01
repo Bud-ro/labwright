@@ -65,6 +65,68 @@ NativeDoc parseTypesNative(Uint8List bytes, TypeFrame frame, {int at = 0, int co
   return NativeDoc._adopt(out[0]);
 }
 
+Uint8List encodeTypeNative(
+  int code, {
+  int flags = 0,
+  int value = 0,
+  List<int> words = const [],
+  List<String> texts = const [],
+  String? label,
+  List<int> trailer = const [],
+}) {
+  final spec = Uint32List(typeSpecWords)
+    ..setAll(0, [code, flags, value, words.length, texts.length, label == null ? 0 : 1, trailer.length]);
+  final blob = BytesBuilder(copy: false);
+  for (final text in [...texts, ?label]) {
+    blob
+      ..addByte(text.length)
+      ..add(text.codeUnits);
+  }
+  blob.add(trailer);
+  final blobBytes = blob.takeBytes(), wordList = Uint32List.fromList(words);
+  final out = Uint64List(1), detail = Uint64List(1);
+  final status = lwEncodeType(
+    spec.address,
+    wordList.address,
+    blobBytes.address,
+    blobBytes.length,
+    out.address,
+    detail.address,
+  );
+  if (status != NativeStatus.ok.index) _fail(status, detail[0]);
+  return _adoptBytes(out[0]);
+}
+
+Uint8List editTypePoolNative(
+  Uint8List pool,
+  TypeEdit edit, {
+  int index = 0,
+  Uint8List? descriptor,
+  List<int> indices = const [],
+}) {
+  final given = descriptor ?? Uint8List(0), indexList = Uint32List.fromList(indices);
+  final out = Uint64List(1), detail = Uint64List(1);
+  final status = lwEditTypes(
+    pool.address,
+    pool.length,
+    edit.index,
+    index,
+    given.address,
+    given.length,
+    indexList.address,
+    indexList.length,
+    out.address,
+    detail.address,
+  );
+  if (status != NativeStatus.ok.index) _fail(status, detail[0]);
+  return _adoptBytes(out[0]);
+}
+
+Uint8List _adoptBytes(int address) {
+  final block = Pointer<Uint64>.fromAddress(address);
+  return Uint8List.sublistView(block.cast<Uint8>().asTypedList(block.value, finalizer: _free), blockSizeBytes);
+}
+
 NativeDoc parseLooseNative(List<LooseSection> loose, {required bool heaps, bool spans = false, bool types = true}) {
   final file = BytesBuilder(copy: false), inflated = BytesBuilder(copy: false);
   final rows = Uint32List(loose.length * looseSectionWords);
@@ -133,6 +195,5 @@ Uint8List emitNative(
     detail.address,
   );
   if (status != NativeStatus.ok.index) _fail(status, detail[0]);
-  final emitted = Pointer<Uint64>.fromAddress(out[0]);
-  return Uint8List.sublistView(emitted.cast<Uint8>().asTypedList(emitted.value, finalizer: _free), blockSizeBytes);
+  return _adoptBytes(out[0]);
 }

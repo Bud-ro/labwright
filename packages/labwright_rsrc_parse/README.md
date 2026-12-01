@@ -62,6 +62,9 @@ does not decode keeps its row, which names the fault and where it lies, and has 
 `lw_parse_types` decodes a run of descriptors that is not a section of a file, in the inline
 grammar of LabVIEW 8.5 and older too. `ViTypePool`, `ViTypeRun` and `ViType` read the rows; the
 bytes between a decoded body and its label are `ViType.undecoded`.
+`lw_encode_type` writes the descriptor of a code with an encoder and `lw_edit_types` appends or
+replaces a descriptor of a pool or rewrites its top-level list; the `encode` builders of the
+`ViType` classes and `ViModel.addType`, `replaceType` and `setTopLevelTypes` call them.
 The heap, attribute, class, block-tag, type-code and refnum-kind catalogues in `lib/src/generated/catalogue.dart` and
 `native/zig/src/catalogue.zig` are generated from `tool/catalogue_schema.dart` by the same
 `tool/gen_doc_tables.dart`.

@@ -138,6 +138,20 @@ enum TypeFrame {
   static TypeFrame of(int value) => values[value];
 }
 
+/// A change to the body of a type pool.
+enum TypeEdit {
+  /// Adds a descriptor after the last and counts it.
+  append,
+
+  /// Puts a descriptor in place of the one at an index.
+  replace,
+
+  /// Replaces the top-level list.
+  topLevel;
+
+  static TypeEdit of(int value) => values[value];
+}
+
 /// Why a run of type descriptors was not decoded; a faulted run has no rows.
 enum TypeFault {
   /// The run decoded.

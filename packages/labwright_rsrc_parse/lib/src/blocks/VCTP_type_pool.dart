@@ -29,6 +29,7 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
+import '../doc/native_doc.dart' show encodeTypeNative;
 import '../doc/vi_doc.dart' show ViDoc, ViSection;
 import '../generated/catalogue.dart';
 import '../generated/doc_tables.dart';
@@ -83,8 +84,6 @@ ViDataType? dataTypeOfCode(int code) => switch (ViTypeCode.fromByte(code).kind) 
   ViDataType.unknown => null,
   final kind => kind,
 };
-
-const int _descriptorHead = 4;
 
 /// The length word of a string, path or array dimension whose size is not fixed.
 const int kViUnboundedLength = 0xffffffff;
@@ -218,23 +217,6 @@ sealed class ViType {
   }
 
   int? get _property => _types.present[_row] & TypeField.property.bit != 0 ? _value : null;
-
-  /// A descriptor of [code] over [body]: the length word, [flags] with the label bit set when
-  /// [label] is given, the code, the body, then the Pascal label padded to an even length.
-  static Uint8List descriptor(int code, List<int> body, {String? label, int flags = 0}) {
-    final labelBytes = label == null ? const <int>[] : [label.length, ...label.codeUnits, if (label.length.isEven) 0];
-    final out = Uint8List(_descriptorHead + body.length + labelBytes.length);
-    ByteData.sublistView(out).setUint16(VctpDescriptor.length.offset, out.length);
-    out[VctpDescriptor.flags.offset] = flags | (label == null ? 0 : ViTypeFlag.label.mask);
-    out[VctpDescriptor.typeCode.offset] = code;
-    out.setAll(_descriptorHead, body);
-    out.setAll(_descriptorHead + body.length, labelBytes);
-    return out;
-  }
-
-  static List<int> _u16(int value) => [(value >> 8) & 0xff, value & 0xff];
-
-  static List<int> _u32(int value) => [..._u16(value >> 16), ..._u16(value)];
 }
 
 /// `0x00`: no body.
@@ -242,7 +224,7 @@ final class ViVoidType extends ViType {
   ViVoidType._(super.run, super.row) : super._();
 
   static Uint8List encode({String? label, int flags = 0}) =>
-      ViType.descriptor(TypeCode.voidType, const [], label: label, flags: flags);
+      encodeTypeNative(TypeCode.voidType, label: label, flags: flags);
 }
 
 /// `0x01`–`0x0e`: a numeric scalar with one property byte, absent in the inline grammar.
@@ -254,7 +236,7 @@ final class ViNumericType extends ViType {
 
   /// A numeric of [code], `TypeCode.i8` to `TypeCode.complexExt`.
   static Uint8List encode(int code, {String? label, int property = 0, int flags = 0}) =>
-      ViType.descriptor(code, [property], label: label, flags: flags);
+      encodeTypeNative(code, value: property, label: label, flags: flags);
 
   /// Bytes of one flattened value: `1` for the 8-bit integers up to `32` for an extended
   /// complex.
@@ -284,13 +266,8 @@ final class ViEnumType extends ViType {
 
   /// An enumeration of [code], `TypeCode.enumU8` to `TypeCode.enumU32`, over [items] in ring
   /// order.
-  static Uint8List encode(int code, List<String> items, {String? label, int property = 0, int flags = 0}) {
-    final body = [
-      ...ViType._u16(items.length),
-      for (final item in items) ...[item.length, ...item.codeUnits],
-    ];
-    return ViType.descriptor(code, [...body, if (body.length.isOdd) 0, property], label: label, flags: flags);
-  }
+  static Uint8List encode(int code, List<String> items, {String? label, int property = 0, int flags = 0}) =>
+      encodeTypeNative(code, texts: items, value: property, label: label, flags: flags);
 
   /// Bytes of one flattened value: the item index as a `u8`, `u16` or `u32`.
   int get width => switch (code) {
@@ -321,7 +298,7 @@ final class ViBooleanType extends ViType {
   int get width => code == TypeCode.booleanU16 ? 2 : 1;
 
   static Uint8List encode({int code = TypeCode.boolean, String? label, int flags = 0}) =>
-      ViType.descriptor(code, const [], label: label, flags: flags);
+      encodeTypeNative(code, label: label, flags: flags);
 }
 
 /// `0x30` string, `0x32` path, `0x33` picture, `0x3f` substring: a maximum length word;
@@ -339,8 +316,7 @@ final class ViStringType extends ViType {
     int maxLength = kViUnboundedLength,
     String? label,
     int flags = 0,
-  }) =>
-      ViType.descriptor(code, code == TypeCode.cString ? const [] : ViType._u32(maxLength), label: label, flags: flags);
+  }) => encodeTypeNative(code, value: code == TypeCode.cString ? 0 : maxLength, label: label, flags: flags);
 }
 
 /// `0x37`: a tag: a maximum length word and a tag kind, then a body not decoded.
@@ -369,12 +345,7 @@ final class ViArrayType extends ViType {
     int code = TypeCode.array,
     String? label,
     int flags = 0,
-  }) => ViType.descriptor(
-    code,
-    [...ViType._u16(dimSizes.length), for (final size in dimSizes) ...ViType._u32(size), ...ViType._u16(element)],
-    label: label,
-    flags: flags,
-  );
+  }) => encodeTypeNative(code, words: dimSizes, value: element, label: label, flags: flags);
 }
 
 /// `0x50`: a cluster: a member count and one pool index per member.
@@ -387,12 +358,8 @@ final class ViClusterType extends ViType {
 
   List<int> get memberIndices => [for (var i = 0; i < memberCount; i++) memberIndexAt(i)];
 
-  static Uint8List encode(List<int> members, {String? label, int flags = 0}) => ViType.descriptor(
-    TypeCode.cluster,
-    [...ViType._u16(members.length), for (final member in members) ...ViType._u16(member)],
-    label: label,
-    flags: flags,
-  );
+  static Uint8List encode(List<int> members, {String? label, int flags = 0}) =>
+      encodeTypeNative(TypeCode.cluster, words: members, label: label, flags: flags);
 }
 
 /// `0x53`: no body.
@@ -400,7 +367,7 @@ final class ViVariantType extends ViType {
   ViVariantType._(super.run, super.row) : super._();
 
   static Uint8List encode({String? label, int flags = 0}) =>
-      ViType.descriptor(TypeCode.variant, const [], label: label, flags: flags);
+      encodeTypeNative(TypeCode.variant, label: label, flags: flags);
 }
 
 /// `0x54`: measurement data with a flavor word.
@@ -501,11 +468,7 @@ final class ViFunctionType extends ViType {
   /// A function over the descriptors at [parameters], a connector pane's type; [trailer] is
   /// the bytes after the parameter list, which are not decoded.
   static Uint8List encode(List<int> parameters, {List<int> trailer = const [], int flags = 0}) =>
-      ViType.descriptor(TypeCode.function, [
-        ...ViType._u16(parameters.length),
-        for (final parameter in parameters) ...ViType._u16(parameter),
-        ...trailer,
-      ], flags: flags);
+      encodeTypeNative(TypeCode.function, words: parameters, trailer: trailer, flags: flags);
 }
 
 /// `0xf1`: a typedef: an id word, a count of Pascal path components, then the base

@@ -23,6 +23,9 @@ pub const Status = enum(c_int) {
     unaccounted_move,
     too_many_descriptors,
     bad_type_frame,
+    bad_type_spec,
+    type_too_long,
+    bad_type_edit,
 };
 
 pub const Error = error{
@@ -46,6 +49,9 @@ pub const Error = error{
     UnaccountedMove,
     TooManyDescriptors,
     BadTypeFrame,
+    BadTypeSpec,
+    TypeTooLong,
+    BadTypeEdit,
 };
 
 pub fn statusOf(err: Error) Status {
@@ -70,6 +76,9 @@ pub fn statusOf(err: Error) Status {
         error.UnaccountedMove => .unaccounted_move,
         error.TooManyDescriptors => .too_many_descriptors,
         error.BadTypeFrame => .bad_type_frame,
+        error.BadTypeSpec => .bad_type_spec,
+        error.TypeTooLong => .type_too_long,
+        error.BadTypeEdit => .bad_type_edit,
     };
 }
 
@@ -98,6 +107,9 @@ pub fn messageOf(status: Status) []const u8 {
         .unaccounted_move => "section at {detail} moved but no descriptor accounts for it",
         .too_many_descriptors => "the block list reads {detail} section descriptors, more than the file holds",
         .bad_type_frame => "{detail} names no frame of type descriptors",
+        .bad_type_spec => "type code {detail} has no encoder for the words and texts given",
+        .type_too_long => "the descriptor, its label or an item of type code {detail} is longer than its length holds",
+        .bad_type_edit => "the bytes do not frame a type pool, or edit {detail} names what it does not hold",
     };
 }
 
@@ -186,6 +198,12 @@ pub const TypeFrame = enum(u8) {
     pool,
     inline_pool,
     inline_run,
+};
+
+pub const TypeEdit = enum(u8) {
+    append,
+    replace,
+    top_level,
 };
 
 pub const TypeFault = enum(u8) {
@@ -1088,6 +1106,16 @@ pub const LooseSection = extern struct {
     body_at: u32,
     body_len: u32,
     compressed: u32,
+};
+
+pub const TypeSpec = extern struct {
+    code: u32,
+    flags: u32,
+    value: u32,
+    words: u32,
+    texts: u32,
+    labelled: u32,
+    trailer_len: u32,
 };
 
 pub const FlatEdit = extern struct {

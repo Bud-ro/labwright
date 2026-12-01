@@ -499,3 +499,121 @@ pub fn encode(gpa: Allocator, out: *std.ArrayList(u8), descriptor: Descriptor) E
         if (label.len & 1 == 0) out.appendAssumeCapacity(0);
     }
 }
+
+pub const SpecError = Allocator.Error || error{ BadTypeSpec, TypeTooLong };
+
+fn counted(blob: []const u8, at: *usize) error{BadTypeSpec}![]const u8 {
+    if (at.* >= blob.len) return error.BadTypeSpec;
+    const len: usize = blob[at.*];
+    if (len > blob.len - at.* - 1) return error.BadTypeSpec;
+    defer at.* += 1 + len;
+    return blob[at.* + 1 ..][0..len];
+}
+
+pub fn encodeSpec(gpa: Allocator, out: *std.ArrayList(u8), spec: t.TypeSpec, words: []const u32, blob: []const u8) SpecError!void {
+    const code = std.math.cast(u8, spec.code) orelse return error.BadTypeSpec;
+    const flags = std.math.cast(u8, spec.flags) orelse return error.BadTypeSpec;
+    const shape = shapeOf(@fromBackingInt(code));
+    const takes_words = shape == .array or shape == .cluster or shape == .function;
+    if (flags & flag.label != 0 or spec.labelled > 1 or words.len != spec.words) return error.BadTypeSpec;
+    if ((!takes_words and spec.words != 0) or (shape != .enumeration and spec.texts != 0) or (shape != .function and spec.trailer_len != 0)) return error.BadTypeSpec;
+    const items = try gpa.alloc([]const u8, spec.texts);
+    defer gpa.free(items);
+    const narrow = try gpa.alloc(u16, if (shape == .array) 0 else words.len);
+    defer gpa.free(narrow);
+    for (narrow, words[0..narrow.len]) |*to, from| to.* = std.math.cast(u16, from) orelse return error.BadTypeSpec;
+    var at: usize = 0;
+    for (items) |*item| item.* = try counted(blob, &at);
+    const label = if (spec.labelled != 0) try counted(blob, &at) else null;
+    if (blob.len - at != spec.trailer_len) return error.BadTypeSpec;
+    const small = std.math.cast(u8, spec.value);
+    const described: Body = switch (shape) {
+        .empty => .empty,
+        .numeric => .{ .numeric = small orelse return error.BadTypeSpec },
+        .enumeration => .{ .enumeration = .{ .items = items, .property = small orelse return error.BadTypeSpec } },
+        .string => .{ .string = spec.value },
+        .array => .{ .array = .{ .dimensions = words, .element = std.math.cast(u16, spec.value) orelse return error.BadTypeSpec } },
+        .cluster => .{ .cluster = narrow },
+        .function => .{ .function = .{ .parameters = narrow, .trailer = blob[at..] } },
+        else => return error.BadTypeSpec,
+    };
+    if (shape != .numeric and shape != .enumeration and shape != .string and shape != .array and spec.value != 0) return error.BadTypeSpec;
+    encode(gpa, out, .{ .code = @fromBackingInt(code), .flags = flags, .label = label, .body = described }) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.TooLong => return error.TypeTooLong,
+    };
+}
+
+pub const PoolEdit = union(t.TypeEdit) {
+    append: []const u8,
+    replace: struct { index: u32, descriptor: []const u8 },
+    top_level: []const u32,
+};
+
+pub const EditError = Allocator.Error || error{BadTypeEdit};
+
+const PoolFrame = struct {
+    count: u32,
+    descriptors_end: usize,
+    replaced_at: usize,
+    replaced_len: usize,
+};
+
+fn framePool(data: []const u8, replaced: ?usize) error{BadTypeEdit}!PoolFrame {
+    if (data.len < pool.descriptors + pool.top_level_count_len) return error.BadTypeEdit;
+    const count = bytes.be32(data, pool.count);
+    var frame: PoolFrame = .{ .count = count, .descriptors_end = pool.descriptors, .replaced_at = 0, .replaced_len = 0 };
+    if (count > (data.len - pool.descriptors) / head.len) return error.BadTypeEdit;
+    for (0..count) |index| {
+        const at = frame.descriptors_end;
+        if (at + head.len > data.len) return error.BadTypeEdit;
+        const len: usize = bytes.be16(data, at + head.length);
+        if (len < head.len or at + len > data.len) return error.BadTypeEdit;
+        if (replaced == index) {
+            frame.replaced_at = at;
+            frame.replaced_len = len;
+        }
+        frame.descriptors_end = at + len;
+    }
+    const list = frame.descriptors_end + pool.top_level_count_len;
+    if (list > data.len or list + pool.index_len * @as(usize, bytes.be16(data, frame.descriptors_end)) != data.len) return error.BadTypeEdit;
+    return frame;
+}
+
+fn isDescriptor(data: []const u8) bool {
+    return data.len >= head.len and bytes.be16(data, head.length) == data.len;
+}
+
+pub fn editPool(gpa: Allocator, out: *std.ArrayList(u8), data: []const u8, edit: PoolEdit) EditError!void {
+    switch (edit) {
+        .append => |descriptor| {
+            const frame = try framePool(data, null);
+            if (!isDescriptor(descriptor) or frame.count == std.math.maxInt(u32)) return error.BadTypeEdit;
+            try out.ensureUnusedCapacity(gpa, data.len + descriptor.len);
+            const start = out.items.len;
+            out.appendSliceAssumeCapacity(data[0..frame.descriptors_end]);
+            out.appendSliceAssumeCapacity(descriptor);
+            out.appendSliceAssumeCapacity(data[frame.descriptors_end..]);
+            bytes.putBe32(out.items[start..], pool.count, frame.count + 1);
+        },
+        .replace => |replace| {
+            const frame = try framePool(data, replace.index);
+            if (!isDescriptor(replace.descriptor) or replace.index >= frame.count) return error.BadTypeEdit;
+            try out.ensureUnusedCapacity(gpa, data.len - frame.replaced_len + replace.descriptor.len);
+            out.appendSliceAssumeCapacity(data[0..frame.replaced_at]);
+            out.appendSliceAssumeCapacity(replace.descriptor);
+            out.appendSliceAssumeCapacity(data[frame.replaced_at + frame.replaced_len ..]);
+        },
+        .top_level => |indices| {
+            const frame = try framePool(data, null);
+            if (indices.len > std.math.maxInt(u16)) return error.BadTypeEdit;
+            for (indices) |index| {
+                if (index > std.math.maxInt(u16)) return error.BadTypeEdit;
+            }
+            try out.ensureUnusedCapacity(gpa, frame.descriptors_end + pool.top_level_count_len + pool.index_len * indices.len);
+            out.appendSliceAssumeCapacity(data[0..frame.descriptors_end]);
+            putBe16(out, @intCast(indices.len));
+            for (indices) |index| putBe16(out, @intCast(index));
+        },
+    }
+}

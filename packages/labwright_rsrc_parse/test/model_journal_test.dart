@@ -44,7 +44,7 @@ void main() {
       model.allocateUid();
       model.addType(ViBooleanType.encode(label: 'b'));
     });
-    expect(model.journal.map((g) => g.length), [1, 1, 3]);
+    expect(model.journal.map((g) => g.length), [1, 1, 2]);
     expect(model.journal.map((g) => g.map((e) => e.section.tag).toSet()), [
       {'BDHb'},
       {'BDHb'},

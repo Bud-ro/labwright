@@ -39,6 +39,9 @@ typedef enum lw_status {
   LW_UNACCOUNTED_MOVE, /* section at {detail} moved but no descriptor accounts for it */
   LW_TOO_MANY_DESCRIPTORS, /* the block list reads {detail} section descriptors, more than the file holds */
   LW_BAD_TYPE_FRAME, /* {detail} names no frame of type descriptors */
+  LW_BAD_TYPE_SPEC, /* type code {detail} has no encoder for the words and texts given */
+  LW_TYPE_TOO_LONG, /* the descriptor, its label or an item of type code {detail} is longer than its length holds */
+  LW_BAD_TYPE_EDIT, /* the bytes do not frame a type pool, or edit {detail} names what it does not hold */
 } lw_status;
 
 typedef enum lw_scalar {
@@ -124,6 +127,13 @@ typedef enum lw_type_frame {
   LW_TYPE_FRAME_INLINE_POOL = 1, /* The frame of `pool` in the inline grammar of LabVIEW 8.5 and older, which omits the property byte of numerics and enumerations. */
   LW_TYPE_FRAME_INLINE_RUN = 2, /* A counted run of descriptors in the inline grammar inside other bytes; what follows is not read. */
 } lw_type_frame;
+
+/* A change to the body of a type pool. */
+typedef enum lw_type_edit {
+  LW_TYPE_EDIT_APPEND = 0, /* Adds a descriptor after the last and counts it. */
+  LW_TYPE_EDIT_REPLACE = 1, /* Puts a descriptor in place of the one at an index. */
+  LW_TYPE_EDIT_TOP_LEVEL = 2, /* Replaces the top-level list. */
+} lw_type_edit;
 
 /* Why a run of type descriptors was not decoded; a faulted run has no rows. */
 typedef enum lw_type_fault {
@@ -520,6 +530,37 @@ lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **ou
 lw_status lw_parse_sections(const uint8_t *file, size_t file_len, const uint8_t *inflated,
                             size_t inflated_len, const lw_loose_section *sections, size_t n,
                             uint32_t flags, lw_doc **out, uint64_t *detail);
+
+/* A type descriptor to encode, in the terms of a row of `type`: `value` is the property of a
+   numeric or an enumeration, the maximum length of a string or the element of an array;
+   `words` counts the dimensions of an array, the members of a cluster or the parameters of a
+   function; `texts` counts the items of an enumeration; `labelled` is 1 for a label; `trailer_len`
+   counts the bytes after the parameters of a function. `flags` leaves the label bit out. */
+typedef struct lw_type_spec {
+  uint32_t code;
+  uint32_t flags;
+  uint32_t value;
+  uint32_t words;
+  uint32_t texts;
+  uint32_t labelled;
+  uint32_t trailer_len;
+} lw_type_spec;
+
+/* Encodes one type descriptor. `words` holds `spec->words` words; `texts` holds each item and
+   then the label as a length byte and its characters, then the trailer. The codes with an
+   encoder are those of the shapes empty, numeric, enumeration, string, array, cluster and
+   function. */
+lw_status lw_encode_type(const lw_type_spec *spec, const uint32_t *words, const uint8_t *texts,
+                         size_t texts_len, lw_bytes **out, uint64_t *detail);
+
+/* Applies one `lw_type_edit` to the `len` bytes of a type pool and gives the new body. An append
+   or a replace takes the `descriptor_len` bytes of a descriptor whose length word spans them,
+   a replace the `index` of the descriptor it takes the place of, and a top-level edit the `n`
+   pool indices of the new list. The pool need only frame: its count, length words and
+   top-level list tile the bytes. */
+lw_status lw_edit_types(const uint8_t *bytes, size_t len, uint32_t edit, uint32_t index,
+                        const uint8_t *descriptor, size_t descriptor_len, const uint32_t *indices,
+                        size_t n, lw_bytes **out, uint64_t *detail);
 
 /* Builds a document of one loose section, a copy of the `len` bytes given, and the one row of
    `type_pool` the run of descriptors in them decodes to. `frame` is an `lw_type_frame`; an

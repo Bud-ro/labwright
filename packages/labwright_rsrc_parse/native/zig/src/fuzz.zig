@@ -16,6 +16,7 @@ const cut_stream_every = 5;
 const stray_edit_odds = 8;
 const cut_types_every = 5;
 const wild_run_odds = 4;
+const max_spec_words = 6;
 
 const Change = enum { flip_bit, interesting_byte, random_byte, fill, copy, random_word };
 const heap_tags = [_]u32{ lw.heap.tagWord(.block_diagram), lw.heap.tagWord(.front_panel) };
@@ -222,6 +223,50 @@ fn checkTypes(doc: *const lw.Doc) void {
     if (rows.len > bound or tables.type_word.len > bound or tables.type_text.len > bodies) @panic("the type tables outgrow their bodies");
 }
 
+fn fuzzTypeEdits(gpa: std.mem.Allocator, random: std.Random, body: []const u8, payload: []u8) !void {
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    var words: [max_spec_words]u32 = undefined;
+    for (&words) |*word| word.* = if (random.boolean()) random.int(u16) else random.int(u32);
+    const blob = payload[0..random.uintLessThan(usize, random_prefix)];
+    random.bytes(blob);
+    const spec: lw.tables.TypeSpec = .{
+        .code = random.int(u8),
+        .flags = random.int(u8) & ~@as(u8, lw.types.flag.label),
+        .value = if (random.boolean()) random.int(u8) else random.int(u32),
+        .words = random.uintLessThan(u32, max_spec_words + 1),
+        .texts = random.uintLessThan(u32, max_spec_words),
+        .labelled = random.uintLessThan(u32, 2),
+        .trailer_len = random.uintLessThan(u32, max_spec_words),
+    };
+    const encoded = if (lw.types.encodeSpec(gpa, &out, spec, words[0..spec.words], blob)) true else |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => false,
+    };
+    if (encoded and (out.items.len < lw.types.head.len or std.mem.readInt(u16, out.items[0..2], .big) != out.items.len)) @panic("an encoded descriptor misstates its length");
+    const descriptor = if (encoded) out.items else blob;
+    var edited: std.ArrayList(u8) = .empty;
+    defer edited.deinit(gpa);
+    const edit: lw.types.PoolEdit = switch (random.enumValue(lw.tables.TypeEdit)) {
+        .append => .{ .append = descriptor },
+        .replace => .{ .replace = .{ .index = random.uintLessThan(u32, max_spec_words), .descriptor = descriptor } },
+        .top_level => .{ .top_level = words[0..spec.words] },
+    };
+    lw.types.editPool(gpa, &edited, body, edit) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        error.BadTypeEdit => return,
+    };
+    const doc = try lw.Doc.fromTypes(gpa, edited.items, .{ .frame = .pool });
+    defer doc.deinit(gpa);
+    checkDoc(&doc);
+    const framed = lw.Doc.fromTypes(gpa, body, .{ .frame = .pool }) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        error.TooLarge => return,
+    };
+    defer framed.deinit(gpa);
+    if (encoded and edit != .top_level and framed.tables.type_pool.items(.fault)[0] == .none and doc.tables.type_pool.items(.fault)[0] != .none) @panic("an encoded descriptor broke a pool that decoded");
+}
+
 fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, payload: []u8) !void {
     var edits: [max_edits]lw.Edit = undefined;
     const sections = doc.tables.section.len;
@@ -350,6 +395,7 @@ pub fn main(init: std.process.Init) !void {
                     defer doc.deinit(gpa);
                     checkDoc(&doc);
                     typed += 1;
+                    try fuzzTypeEdits(gpa, random, if (random.boolean()) body else scratch.items, payload);
                     faulted += @intFromBool(doc.tables.type_pool.items(.fault)[0] != .none);
                 }
                 if (sections.items(.compressed)[row] != 0) {

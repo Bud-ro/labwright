@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../labwright_rsrc_parse.dart';
+import 'doc/native_doc.dart' show editTypePoolNative;
 
 /// Everything decoded from one VI that the inspector and transpiler consume: the version and
 /// title, per-block component totals, the block diagrams and front panels, the type pool, the
@@ -160,35 +161,22 @@ class ViModel {
 
   /// Appends [descriptor] to the type pool and returns its index.
   int addType(Uint8List descriptor) {
-    final vctp = section(BlockTag.vctp.tag)!;
-    final pool = ViTypePool(vctp.bytes);
-    final index = pool.length;
-    transact(() {
-      vctp.splice(pool.descriptorsEnd, pool.descriptorsEnd, descriptor);
-      vctp.edit((bytes) => ViTypePool.count.write(ByteData.sublistView(bytes), index + 1));
-    });
-    reloadTypes();
+    final index = types.length;
+    _editTypes(TypeEdit.append, descriptor: descriptor);
     return index;
   }
 
   /// Replaces the descriptor at [index] with [descriptor].
-  void replaceType(int index, Uint8List descriptor) {
-    final type = types[index];
-    transact(() => section(BlockTag.vctp.tag)!.splice(type.offset, type.end, descriptor));
-    reloadTypes();
-  }
+  void replaceType(int index, Uint8List descriptor) =>
+      _editTypes(TypeEdit.replace, index: index, descriptor: descriptor);
 
   /// Makes [indices] the pool's top-level types, in that order.
-  void setTopLevelTypes(List<int> indices) {
+  void setTopLevelTypes(List<int> indices) => _editTypes(TypeEdit.topLevel, indices: indices);
+
+  void _editTypes(TypeEdit edit, {int index = 0, Uint8List? descriptor, List<int> indices = const []}) {
     final vctp = section(BlockTag.vctp.tag)!;
-    final pool = ViTypePool(vctp.bytes);
-    transact(
-      () => vctp.splice(pool.descriptorsEnd, vctp.length, [
-        indices.length >> 8 & 0xff,
-        indices.length & 0xff,
-        for (final index in indices) ...[index >> 8 & 0xff, index & 0xff],
-      ]),
-    );
+    final edited = editTypePoolNative(vctp.bytes, edit, index: index, descriptor: descriptor, indices: indices);
+    transact(() => vctp.replace(edited));
     reloadTypes();
   }
 
