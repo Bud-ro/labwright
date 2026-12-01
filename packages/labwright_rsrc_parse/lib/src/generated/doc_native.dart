@@ -60,6 +60,7 @@ const int looseSectionWords = 8;
 const int editWords = 3;
 const int typeSpecWords = 7;
 const int blockCheckWords = 5;
+const int imageAccountingWords = 8;
 const int blockSizeBytes = Uint64List.bytesPerElement;
 const int _columnCount = 217;
 const int _columnOffsetAt = 1;
@@ -179,6 +180,9 @@ external int lwEditTypes(
   isLeaf: true,
 )
 external int lwCheckBlock(int tag, Pointer<Uint8> bytes, int len, int version, int flags, Pointer<Uint32> out);
+
+@Native<Int32 Function(Uint32, Pointer<Uint8>, Size, Pointer<Uint32>)>(symbol: 'lw_account_image', isLeaf: true)
+external int lwAccountImage(int tag, Pointer<Uint8> bytes, int len, Pointer<Uint32> out);
 
 @Native<Void Function(Pointer<Void>)>(symbol: 'lw_free', isLeaf: true)
 external void lwFree(Pointer<Void> block);

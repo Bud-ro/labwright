@@ -5,6 +5,18 @@ import 'package:test/test.dart';
 
 Uint8List u8(List<int> bytes) => Uint8List.fromList(bytes);
 
+final Uint8List _png1x1 = Uint8List.fromList(const [
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, //
+  0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+  0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+  0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+  0x42, 0x60, 0x82,
+]);
+
 void main() {
   test('a view of loose bytes reads and writes its fields in place, and a body that does not fit throws', () {
     final bytes = u8([0, 0, 0, 5]);
@@ -53,6 +65,39 @@ void main() {
     final loose = ViConnectorPaneData.ofSection(doc.sections[1]);
     expect((loose.typeIndex, identical(loose.section, doc.sections[1])), (7, false));
     expect(() => ViConnectorPaneData.ofSection(doc.sections[2]), throwsA(isA<ViFormatException>()));
+  });
+
+  test('a picture is viewed in the form its body takes, and counted through the library', () {
+    final header =
+        (ByteData(46)
+              ..setUint16(4, 1)
+              ..setUint16(6, 1)
+              ..setUint16(8, 24)
+              ..setInt32(22, -1)
+              ..setUint16(30, 1)
+              ..setUint16(32, 1)
+              ..setUint16(34, 24))
+            .buffer
+            .asUint8List();
+    final stream = ViChunkStream(_png1x1);
+    expect(stream, isA<ViPngStream>());
+    expect((stream.width, stream.height), (1, 1));
+    final chunks = (stream as ViPngStream).chunks;
+    expect([for (final chunk in chunks) fourCcText(chunk.type)], ['IDAT', 'IEND']);
+    expect((chunks[0].length, chunks[0].data.length, chunks[1].crc), (10, 10, 0xae426082));
+    final image = ViDataSpaceImage(u8([...header, ..._png1x1, 0xaa]));
+    expect(image, isA<ViDataSpacePng>());
+    expect((image.width, image.depth, image.pngOffset), (1, 24, 46));
+    expect(image.png, _png1x1);
+    expect(image.trailer, [0xaa]);
+    expect(ViDataSpaceImage(u8([...header, 0, 0, ..._png1x1])).pngOffset, 48);
+    final counted = imageAccounting('DSIM', u8([...header, ..._png1x1, 0xaa]))!;
+    expect((counted.modelBytes, counted.copiedBytes), (46 + _png1x1.length - 10, 10 + 1));
+    expect((counted.chunkCount, counted.crcVerified), (3, 3));
+    expect((counted.compressedContentBytes, counted.inflatedContentBytes), (10, 5));
+    expect(imageAccounting('MUID', u8([0, 0, 0, 1])), isNull);
+    expect(() => imageAccounting('MNGI', u8([1, 2, 3])), throwsA(isA<ViFormatException>()));
+    expect(() => ViChunkStream(u8([..._png1x1, 0])), throwsA(isA<ViFormatException>()));
   });
 
   test('a declared tag has its view as decoder, its layout and a docs row per field', () {

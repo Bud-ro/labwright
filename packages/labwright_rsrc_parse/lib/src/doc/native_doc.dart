@@ -138,6 +138,33 @@ BlockCheck checkBlockNative(int tag, Uint8List body, {int? version}) {
   );
 }
 
+typedef ImageAccounting = ({
+  BlockLayout layout,
+  BlockFault fault,
+  int modelBytes,
+  int copiedBytes,
+  int chunkCount,
+  int crcVerified,
+  int compressedContentBytes,
+  int inflatedContentBytes,
+});
+
+ImageAccounting accountImageNative(int tag, Uint8List body) {
+  final out = Uint32List(imageAccountingWords);
+  final status = lwAccountImage(tag, body.address, body.length, out.address);
+  if (status != NativeStatus.ok.index) _fail(status, 0);
+  return (
+    layout: BlockLayout.of(out[0]),
+    fault: BlockFault.of(out[1]),
+    modelBytes: out[2],
+    copiedBytes: out[3],
+    chunkCount: out[4],
+    crcVerified: out[5],
+    compressedContentBytes: out[6],
+    inflatedContentBytes: out[7],
+  );
+}
+
 Uint8List _adoptBytes(int address) {
   final block = Pointer<Uint64>.fromAddress(address);
   return Uint8List.sublistView(block.cast<Uint8>().asTypedList(block.value, finalizer: _free), blockSizeBytes);

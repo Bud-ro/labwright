@@ -493,7 +493,25 @@ enum BlockLayout {
   icon4,
 
   /// `ViIcon1`, the body of `ICON`.
-  icon1;
+  icon1,
+
+  /// `ViPngStream`, the body of `MNGI`.
+  pngStream,
+
+  /// `ViMngStream`, the body of `MNGI`.
+  mngStream,
+
+  /// `ViDataSpaceHeaderOnly`, the body of `DSIM`.
+  dataSpaceHeaderOnly,
+
+  /// `ViDataSpacePng`, the body of `DSIM`.
+  dataSpacePng,
+
+  /// `ViDataSpacePaddedPng`, the body of `DSIM`.
+  dataSpacePaddedPng,
+
+  /// `ViDataSpaceRaster`, the body of `DSIM`.
+  dataSpaceRaster;
 
   static BlockLayout of(int value) => values[value];
 }

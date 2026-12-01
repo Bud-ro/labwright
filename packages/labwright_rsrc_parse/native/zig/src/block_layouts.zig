@@ -59,6 +59,13 @@ pub const font_entry = [_]Field{
     .{ .name = "metric_b", .kind = .{ .int = .{ .word = .u16 } } },
 };
 
+pub const png_chunk = [_]Field{
+    .{ .name = "length", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "type", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "data", .kind = .{ .bytes = .{ .counted = 0 } } },
+    .{ .name = "crc", .kind = .{ .int = .{ .word = .u32 } } },
+};
+
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
 };
@@ -330,6 +337,118 @@ pub const icon1 = [_]Field{
     .{ .name = "pixels", .kind = .{ .bytes = .{ .fixed = 128 } } },
 };
 
+pub const png_stream = [_]Field{
+    .{ .name = "signature", .kind = .{ .constant = "\x89PNG\x0d\x0a\x1a\x0a" } },
+    .{ .name = "header_length", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{13} },
+    .{ .name = "header_type", .kind = .{ .constant = "IHDR" } },
+    .{ .name = "image_width", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "image_height", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "bit_depth", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "colour_type", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "compression", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "filter", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "interlace", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "header_crc", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "chunks", .kind = .{ .records = .{ .fields = &png_chunk, .extent = .{ .until = .{ .field = 1, .last = blocks.fourCc("IEND") } } } } },
+};
+
+pub const mng_stream = [_]Field{
+    .{ .name = "signature", .kind = .{ .constant = "\x8aMNG\x0d\x0a\x1a\x0a" } },
+    .{ .name = "header_length", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{28} },
+    .{ .name = "header_type", .kind = .{ .constant = "MHDR" } },
+    .{ .name = "frame_width", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "frame_height", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "ticks_per_second", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "layer_count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "frame_count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "play_time", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "simplicity_profile", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "header_crc", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "chunks", .kind = .{ .records = .{ .fields = &png_chunk, .extent = .{ .until = .{ .field = 1, .last = blocks.fourCc("MEND") } } } } },
+};
+
+pub const data_space_header_only = [_]Field{
+    .{ .name = "zero0", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "width", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "height", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "depth", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "unknown10", .kind = .{ .unknown = .{ .extent = .{ .fixed = 6 } } } },
+};
+
+pub const data_space_png = [_]Field{
+    .{ .name = "zero0", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "width", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "height", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "depth", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "unknown10", .kind = .{ .unknown = .{ .extent = .{ .fixed = 12 } } } },
+    .{ .name = "pixel_bytes", .kind = .{ .int = .{ .word = .i32 } } },
+    .{ .name = "zero26", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "width2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 1 },
+    .{ .name = "height2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 2 },
+    .{ .name = "depth2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 3 },
+    .{ .name = "zero36", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "unknown40", .kind = .{ .unknown = .{ .extent = .{ .fixed = 6 } } } },
+    .{ .name = "signature", .kind = .{ .constant = "\x89PNG\x0d\x0a\x1a\x0a" } },
+    .{ .name = "header_length", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{13} },
+    .{ .name = "header_type", .kind = .{ .constant = "IHDR" } },
+    .{ .name = "image_width", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "image_height", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "bit_depth", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "colour_type", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "compression", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "filter", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "interlace", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "header_crc", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "chunks", .kind = .{ .records = .{ .fields = &png_chunk, .extent = .{ .until = .{ .field = 1, .last = blocks.fourCc("IEND") } } } } },
+    .{ .name = "trailer", .kind = .{ .unknown = .{ .extent = .rest } } },
+};
+
+pub const data_space_padded_png = [_]Field{
+    .{ .name = "zero0", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "width", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "height", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "depth", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "unknown10", .kind = .{ .unknown = .{ .extent = .{ .fixed = 12 } } } },
+    .{ .name = "pixel_bytes", .kind = .{ .int = .{ .word = .i32 } } },
+    .{ .name = "zero26", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "width2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 1 },
+    .{ .name = "height2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 2 },
+    .{ .name = "depth2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 3 },
+    .{ .name = "zero36", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "unknown40", .kind = .{ .unknown = .{ .extent = .{ .fixed = 6 } } } },
+    .{ .name = "unknown46", .kind = .{ .unknown = .{ .extent = .{ .fixed = 2 } } } },
+    .{ .name = "signature", .kind = .{ .constant = "\x89PNG\x0d\x0a\x1a\x0a" } },
+    .{ .name = "header_length", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{13} },
+    .{ .name = "header_type", .kind = .{ .constant = "IHDR" } },
+    .{ .name = "image_width", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "image_height", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "bit_depth", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "colour_type", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "compression", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "filter", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "interlace", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "header_crc", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "chunks", .kind = .{ .records = .{ .fields = &png_chunk, .extent = .{ .until = .{ .field = 1, .last = blocks.fourCc("IEND") } } } } },
+    .{ .name = "trailer", .kind = .{ .unknown = .{ .extent = .rest } } },
+};
+
+pub const data_space_raster = [_]Field{
+    .{ .name = "zero0", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "width", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "height", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "depth", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "unknown10", .kind = .{ .unknown = .{ .extent = .{ .fixed = 12 } } } },
+    .{ .name = "pixel_bytes", .kind = .{ .int = .{ .word = .i32 } }, .product = .{ .factors = &.{ 1, 2, 3 }, .over = 8 } },
+    .{ .name = "zero26", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "width2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 1 },
+    .{ .name = "height2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 2 },
+    .{ .name = "depth2", .kind = .{ .int = .{ .word = .u16 } }, .repeats = 3 },
+    .{ .name = "zero36", .kind = .{ .int = .{ .word = .u32 } }, .of = &.{0} },
+    .{ .name = "unknown40", .kind = .{ .unknown = .{ .extent = .{ .fixed = 6 } } } },
+    .{ .name = "pixels", .kind = .{ .bytes = .{ .counted = 5 } } },
+    .{ .name = "trailer", .kind = .{ .unknown = .{ .extent = .rest } } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -374,6 +493,12 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .icon8 => &icon8,
         .icon4 => &icon4,
         .icon1 => &icon1,
+        .png_stream => &png_stream,
+        .mng_stream => &mng_stream,
+        .data_space_header_only => &data_space_header_only,
+        .data_space_png => &data_space_png,
+        .data_space_padded_png => &data_space_padded_png,
+        .data_space_raster => &data_space_raster,
     };
 }
 
@@ -417,6 +542,8 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.icl8) => .icon8,
         @backingInt(Tag.icl4) => .icon4,
         @backingInt(Tag.icon) => .icon1,
+        @backingInt(Tag.mngi) => if (blocks.holdsBytes(body, 0, "\x89PNG\x0d\x0a\x1a\x0a")) .png_stream else .mng_stream,
+        @backingInt(Tag.dsim) => if (body.len == 16) .data_space_header_only else if (blocks.holdsBytes(body, 46, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_png else if (blocks.holdsBytes(body, 48, "\x89PNG\x0d\x0a\x1a\x0a")) .data_space_padded_png else .data_space_raster,
         else => .none,
     };
 }

@@ -49,6 +49,42 @@ pub noinline fn inflateInto(payload: []const u8, out: []u8) ?usize {
     return if (bytes.be32(trailer, 0) == std.hash.Adler32.hash(out[0..inflated.len])) inflated.len else null;
 }
 
+pub const zlib = struct {
+    pub const header_len = 2;
+    pub const method_mask = 0x0f;
+    pub const deflate_method = 8;
+    pub const window_shift = 4;
+    pub const max_window = 7;
+    pub const first_capacity = 256;
+    pub const first_expansion = 4;
+};
+
+pub fn zlibAlloc(gpa: Allocator, stream: []const u8) Allocator.Error!?[]u8 {
+    if (stream.len < min_stream_len) return null;
+    const method = stream[0];
+    const flags = stream[1];
+    if (method & zlib.method_mask != zlib.deflate_method or method >> zlib.window_shift > zlib.max_window) return null;
+    if ((@as(u16, method) << 8 | flags) % envelope.check_modulus != 0 or flags & envelope.preset_dictionary != 0) return null;
+    const deflated = stream[zlib.header_len..];
+    const limit: usize = @min(max_inflated, deflated.len *| max_expansion);
+    var capacity: usize = @min(limit, @max(zlib.first_capacity, deflated.len *| zlib.first_expansion));
+    while (true) {
+        const out = try gpa.alloc(u8, capacity);
+        errdefer gpa.free(out);
+        if (raw_inflate.inflate(deflated, out)) |inflated| {
+            const trailer = deflated[inflated.consumed..];
+            if (trailer.len == checksum_len and bytes.be32(trailer, 0) == std.hash.Adler32.hash(out[0..inflated.len])) {
+                return try gpa.realloc(out, inflated.len);
+            }
+            gpa.free(out);
+            return null;
+        }
+        gpa.free(out);
+        if (capacity == limit) return null;
+        capacity = @min(limit, capacity * 2);
+    }
+}
+
 pub fn inflateSections(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const gpa = b.gpa;
     const sections = b.lists.section.slice();

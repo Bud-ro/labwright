@@ -69,6 +69,14 @@ pub fn holdsLength(scalar: Scalar, body: []const u8, at: usize) bool {
     return at + scalar.word.len() <= body.len and scalar.bits(body, at) == body.len;
 }
 
+pub fn holdsBytes(body: []const u8, at: usize, bytes: []const u8) bool {
+    return at <= body.len and std.mem.startsWith(u8, body[at..], bytes);
+}
+
+pub fn fourCc(comptime text: *const [4]u8) u32 {
+    return std.mem.readInt(u32, text, .big);
+}
+
 pub const Version = data_space.Version;
 pub const VersionWord = data_space.VersionWord;
 
@@ -111,17 +119,29 @@ pub const Located = struct {
     pub const unlocated = 0;
 };
 
+pub const Until = struct {
+    field: u8,
+    last: u32,
+};
+
 pub const Extent = union(enum) {
     fixed: u32,
     counted: u8,
     rest,
     located: Located,
+    until: Until,
+};
+
+pub const Product = struct {
+    factors: []const u8,
+    over: u32,
 };
 
 pub const Kind = union(enum) {
     int: Scalar,
     version,
     float: Endian,
+    constant: []const u8,
     bytes: Extent,
     unknown: struct { extent: Extent, lead: ?u8 = null },
     words: struct { scalar: Scalar, extent: Extent, rising: bool = false, stride: u32 = 1 },
@@ -146,6 +166,8 @@ pub const Field = struct {
     kind: Kind,
     optional: bool = false,
     of: ?[]const i64 = null,
+    repeats: ?u8 = null,
+    product: ?Product = null,
 };
 
 pub fn fixedLen(field: Field) ?usize {
@@ -153,6 +175,7 @@ pub fn fixedLen(field: Field) ?usize {
         .int => |scalar| scalar.word.len(),
         .version => version_scalar.word.len(),
         .float => float_len,
+        .constant => |bytes| bytes.len,
         .bytes => |extent| fixedCount(extent),
         .unknown => |unknown| fixedCount(unknown.extent),
         .words => |words| if (fixedCount(words.extent)) |count| count * words.scalar.word.len() else null,
@@ -173,7 +196,7 @@ pub fn fixedLenOf(list: []const Field) ?usize {
 fn fixedCount(extent: Extent) ?usize {
     return switch (extent) {
         .fixed => |count| count,
-        .counted, .rest, .located => null,
+        .counted, .rest, .located, .until => null,
     };
 }
 
@@ -191,6 +214,7 @@ pub fn minLenOf(list: []const Field) usize {
             .int => |scalar| scalar.word.len(),
             .version => version_scalar.word.len(),
             .float => float_len,
+            .constant => |bytes| bytes.len,
             .bytes => |extent| fixedCount(extent) orelse 0,
             .unknown => |unknown| fixedCount(unknown.extent) orelse @intFromBool(unknown.lead != null),
             .words => |words| (fixedCount(words.extent) orelse 0) * words.scalar.word.len(),
@@ -279,8 +303,24 @@ const Walk = struct {
                 if (left % unit != 0) return w.fail(.tail, w.body.len - left % unit);
                 return left / unit;
             },
-            .located => unreachable,
+            .located, .until => unreachable,
         }
+    }
+
+    fn agrees(w: *Walk, list: []const Field, starts: []const u32, index: usize, scalar: Scalar, value: u32) bool {
+        const field = list[index];
+        if (field.of) |codes| {
+            if (std.mem.indexOfScalar(i64, codes, scalar.code(value)) == null) return false;
+        }
+        if (field.repeats) |first| {
+            if (list[first].kind.int.bits(w.body, starts[first]) != value) return false;
+        }
+        if (field.product) |product| {
+            var total: u64 = 1;
+            for (product.factors) |factor| total *= list[factor].kind.int.bits(w.body, starts[factor]);
+            if (scalar.code(value) != total / product.over) return false;
+        }
+        return true;
     }
 
     fn locatedStrings(w: *Walk, located: Located, list: []const Field, starts: []const u32, at: usize) Error!usize {
@@ -299,6 +339,17 @@ const Walk = struct {
         return end;
     }
 
+    fn until(w: *Walk, record: []const Field, ending: Until, at: usize) Error!usize {
+        var inner: [layouts.max_fields + 1]u32 = undefined;
+        var end = at;
+        while (true) {
+            if (end == w.body.len) return w.fail(.truncated, end);
+            try w.item(end);
+            end = try w.fields(record, end, &inner, false);
+            if (record[ending.field].kind.int.bits(w.body, inner[ending.field]) == ending.last) return end;
+        }
+    }
+
     fn pascal(w: *Walk, at: usize) Error!usize {
         if (at >= w.body.len) return w.fail(.truncated, at);
         const end = at + pascal_length_len + w.body[at];
@@ -312,10 +363,7 @@ const Walk = struct {
             .int => |scalar| {
                 const end = at + scalar.word.len();
                 if (end > body.len) return w.fail(.truncated, at);
-                const value = scalar.bits(body, at);
-                if (list[index].of) |codes| {
-                    if (std.mem.indexOfScalar(i64, codes, scalar.code(value)) == null) return w.fail(.value, at);
-                }
+                if (!w.agrees(list, starts, index, scalar, scalar.bits(body, at))) return w.fail(.value, at);
                 return end;
             },
             .version => {
@@ -327,6 +375,11 @@ const Walk = struct {
                 const end = at + float_len;
                 if (end > body.len) return w.fail(.truncated, at);
                 return end;
+            },
+            .constant => |bytes| {
+                if (bytes.len > body.len - at) return w.fail(.truncated, at);
+                if (!std.mem.eql(u8, body[at..][0..bytes.len], bytes)) return w.fail(.value, at);
+                return at + bytes.len;
             },
             .bytes => |extent| {
                 const count = (try w.elements(extent, list, starts, at, 1)).?;
@@ -369,6 +422,7 @@ const Walk = struct {
                 return end;
             },
             .records => |records| {
+                if (records.extent == .until) return w.until(records.fields, records.extent.until, at);
                 const fixed = fixedLenOf(records.fields);
                 const unit = fixed orelse if (records.extent == .rest) 0 else minLenOf(records.fields);
                 const count = try w.elements(records.extent, list, starts, at, unit);
@@ -376,7 +430,7 @@ const Walk = struct {
                 var done: usize = 0;
                 while (if (count) |limit| done < limit else end < body.len) : (done += 1) {
                     if (fixed == null) try w.item(end);
-                    end = try w.fields(records.fields, end, null);
+                    end = try w.fields(records.fields, end, null, false);
                 }
                 return end;
             },
@@ -404,15 +458,15 @@ const Walk = struct {
         }
     }
 
-    fn fields(w: *Walk, list: []const Field, start: usize, top: ?[]u32) Error!usize {
+    fn fields(w: *Walk, list: []const Field, start: usize, given: ?[]u32, top: bool) Error!usize {
         var own: [layouts.max_fields]u32 = undefined;
-        const starts: []u32 = top orelse &own;
+        const starts: []u32 = given orelse &own;
         var at = start;
         var variable = false;
         var slot: usize = 0;
         for (list, 0..) |field, index| {
             starts[index] = @intCast(at);
-            if (top != null and variable) {
+            if (top and variable) {
                 w.mark(slot, at);
                 slot += 1;
             }
@@ -420,12 +474,12 @@ const Walk = struct {
             if (field.optional and at == w.body.len) continue;
             at = try w.one(list, starts, index, at);
         }
-        if (top != null) starts[list.len] = @intCast(at);
+        if (given != null) starts[list.len] = @intCast(at);
         return at;
     }
 
     fn run(w: *Walk, list: []const Field, starts: []u32) Error!void {
-        const end = try w.fields(list, 0, starts);
+        const end = try w.fields(list, 0, starts, true);
         if (end != w.body.len) return w.fail(.tail, end);
     }
 };
@@ -603,7 +657,7 @@ fn Value(comptime field: Field) type {
         .int => |scalar| scalar.word.Int(),
         .version => VersionWord,
         .float => f32,
-        .bytes, .unknown, .pstr, .variant, .types => []const u8,
+        .constant, .bytes, .unknown, .pstr, .variant, .types => []const u8,
         .words => |words| Words(words.scalar),
         .pstrs => PStrs,
         .records => |records| Records(records.fields),
@@ -642,11 +696,11 @@ pub fn Record(comptime list: []const Field) type {
             return if (decoded.fault == .none) record else null;
         }
 
-        fn at(body: []const u8, start: usize, context: ?Context) Allocator.Error!Self {
+        pub fn at(body: []const u8, start: usize, context: ?Context) Allocator.Error!Self {
             var record: Self = .{ .body = body, .starts = undefined, .context = context };
             var steps = data_space.stepsOver(body.len);
             var walk: Walk = .{ .body = body, .context = context, .steps = &steps };
-            _ = walk.fields(list, start, &record.starts) catch |err| switch (err) {
+            _ = walk.fields(list, start, &record.starts, false) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
                 error.Fault => unreachable,
             };
@@ -666,7 +720,7 @@ pub fn Record(comptime list: []const Field) type {
                 .int => |scalar| scalar.get(body, start),
                 .version => .of(version_scalar.get(body, start)),
                 .float => |endian| @bitCast(std.mem.readInt(u32, body[start..][0..float_len], endian)),
-                .bytes, .unknown, .types => body[start..end],
+                .constant, .bytes, .unknown, .types => body[start..end],
                 .pstr => body[start + pascal_length_len .. end],
                 .words => .{ .bytes = body[start..end] },
                 .pstrs => .{ .bytes = body[start..end] },

@@ -2,11 +2,9 @@ import 'dart:typed_data';
 
 import 'blocks/BDHb_BDHc_BDHP_block_diagram.dart';
 import 'blocks/DFDS_default_data_space.dart';
-import 'blocks/DSIM_data_space_image.dart';
 import 'blocks/DTHP_data_type_heap.dart';
 import 'blocks/FPHb_FPHc_FPHP_front_panel.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
-import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/TM80_type_map.dart';
 import 'blocks/VCTP_type_pool.dart';
@@ -28,9 +26,7 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.tm80 => ViTypeMap.new,
   BlockTag.dthp => ViDataTypeHeap.new,
   BlockTag.vicd => ViCompiledCode.new,
-  BlockTag.dsim => ViDataSpaceImage.new,
   BlockTag.pict => ViPictPicture.new,
-  BlockTag.mngi => ViPngStream.new,
   BlockTag.wemf => ViEmfMetafile.new,
   BlockTag.livi => ViLinkInfo.new,
   BlockTag.lifp => ViLinkInfo.new,
@@ -50,9 +46,7 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.dthp => ViDataTypeHeapCompact.layout,
   BlockTag.vicd => ViCompiledCode.layout,
   BlockTag.dfds => ViDataSpace.layout,
-  BlockTag.dsim => ViDataSpaceImage.layout,
   BlockTag.pict => ViPictPicture.layout,
-  BlockTag.mngi => ViPngStream.layout,
   BlockTag.wemf => ViEmfMetafile.layout,
   BlockTag.livi => ViLinkInfo.layout,
   BlockTag.lifp => ViLinkInfo.layout,

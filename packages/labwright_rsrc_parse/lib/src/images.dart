@@ -5,29 +5,33 @@ library;
 
 import 'dart:typed_data';
 
+import 'block_derived.dart';
 import 'block_tag.dart';
-import 'blocks/DSIM_data_space_image.dart';
-import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/icl8_icl4_ICON_icon.dart';
 import 'doc/vi_doc.dart';
 import 'generated/block_views.dart';
+import 'viparse.dart' show ViFormatException;
 
 /// A PNG stream and the section it came from.
 final class EmbeddedPng {
-  const EmbeddedPng({required this.tag, required this.index, required this.stream});
+  const EmbeddedPng({
+    required this.tag,
+    required this.index,
+    required this.bytes,
+    required this.width,
+    required this.height,
+  });
 
   final String tag;
 
   final int index;
 
-  final ViPngStream stream;
+  final Uint8List bytes;
 
-  int get width => stream.width;
+  final int width;
 
-  int get height => stream.height;
-
-  Uint8List get bytes => stream.serialize();
+  final int height;
 }
 
 /// A QuickTime raster and the section it came from.
@@ -75,13 +79,23 @@ ViImages viImagesOf(Iterable<ViSection> sections) {
           rasters.add(EmbeddedRaster(tag: section.tag, raster: raster));
         }
       case BlockTag.mngi:
-        final stream = ViPngStream(payload);
-        if (stream.kind == ChunkStreamKind.png) {
-          pngs.add(EmbeddedPng(tag: section.tag, index: section.index, stream: stream));
+        if (_decoded(() => ViChunkStream.ofSection(section)) case ViPngStream(:final imageWidth, :final imageHeight)) {
+          pngs.add(
+            EmbeddedPng(tag: section.tag, index: section.index, bytes: payload, width: imageWidth, height: imageHeight),
+          );
         }
       case BlockTag.dsim:
-        if (ViDataSpaceImage(payload) case ViDataSpacePng(png: final stream)) {
-          pngs.add(EmbeddedPng(tag: section.tag, index: section.index, stream: stream));
+        final image = _decoded(() => ViDataSpaceImage.ofSection(section));
+        if (image?.png case final png?) {
+          pngs.add(
+            EmbeddedPng(
+              tag: section.tag,
+              index: section.index,
+              bytes: png,
+              width: image!.pngWidth!,
+              height: image.pngHeight!,
+            ),
+          );
         }
       default:
         break;
@@ -89,4 +103,12 @@ ViImages viImagesOf(Iterable<ViSection> sections) {
   }
   icons.sort((a, b) => b.depth.bits.compareTo(a.depth.bits));
   return ViImages(pngs: pngs, icons: icons, rasters: rasters);
+}
+
+T? _decoded<T>(T Function() view) {
+  try {
+    return view();
+  } on ViFormatException {
+    return null;
+  }
 }

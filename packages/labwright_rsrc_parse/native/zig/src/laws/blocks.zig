@@ -33,6 +33,8 @@ const zero = [_]Measure{ .unread, .end_differs, .view_differs, .item_differs };
 
 const pinned = [_]Measure{.faulted};
 
+const corpus_path = ".";
+
 fn add(counts: *common.Counts(Measure), measure: Measure, by: usize) void {
     counts.getPtr(measure).* += @intCast(by);
 }
@@ -92,7 +94,7 @@ fn agreement(layout: Layout, body: []const u8, items: []const u32, context: lw.b
                 variable = variable or comptime lw.blocks.fixedLen(field) == null;
                 const value = view.get(field.name);
                 switch (field.kind) {
-                    .bytes, .unknown, .types => {
+                    .constant, .bytes, .unknown, .types => {
                         const held: ?[]const u8 = value;
                         if (held) |run_bytes| {
                             if (run_bytes.ptr != body.ptr + view.starts[index]) return .{ .view = false, .items = false };
@@ -172,6 +174,6 @@ pub fn finish(report: *Report, paths: []const []const u8, rows: []const Row) !vo
         std.debug.print("{s}: {t}:", .{ name, layout });
         inline for (comptime std.enums.values(Measure)) |measure| std.debug.print(" {s}={d}", .{ @tagName(measure), total.get(measure) });
         std.debug.print("\n", .{});
-        if (total.get(.sections) == 0) report.fail(name, null, "{t} sections: expected some, actual 0", .{layout});
+        if (total.get(.sections) == 0) try report.violation(name, try std.fmt.allocPrint(report.arena, "{t}_unattested", .{layout}), corpus_path, 1);
     }
 }

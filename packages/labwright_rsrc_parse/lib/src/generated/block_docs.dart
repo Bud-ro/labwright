@@ -99,20 +99,12 @@ const _viDataSpace = <FieldDoc>[
   ]),
 ];
 
-const _viDataSpaceImage = <FieldDoc>[
+const _viDataSpaceHeaderOnly = <FieldDoc>[
   FieldDoc('zero0', 'u32', 'Zero.'),
   FieldDoc('width', 'u16', 'Pixels per row.'),
   FieldDoc('height', 'u16', 'Rows.'),
-  FieldDoc('depth', 'u16', 'Bits per pixel: 1, 8, 24 or 32.'),
-  FieldDoc('unknown10', '', 'Three u32 words; roles TODO.'),
-  FieldDoc('pixelBytes', 'i32', 'width × height × depth / 8; negative for a PNG body, role TODO.'),
-  FieldDoc('zero26', 'u32', 'Zero.'),
-  FieldDoc('width2', 'u16', 'Repeats width.'),
-  FieldDoc('height2', 'u16', 'Repeats height.'),
-  FieldDoc('depth2', 'u16', 'Repeats depth.'),
-  FieldDoc('zero36', 'u32', 'Zero.'),
-  FieldDoc('unknown40', '', 'Three u16 words: 0x00FF, 0xFFFF, then 0 or 0x00FF; roles TODO.'),
-  FieldDoc('body', 'u8[]', 'Packed pixels, or a PNG stream at 46 or 48; any bytes after it are retained.'),
+  FieldDoc('depth', 'u16', 'Bits per pixel.'),
+  FieldDoc('unknown10', '', 'Three u16 words; roles TODO.'),
 ];
 
 const _viConnectorPaneIndex = <FieldDoc>[
@@ -164,12 +156,26 @@ const _viPictPicture = <FieldDoc>[
 ];
 
 const _viPngStream = <FieldDoc>[
-  FieldDoc('signature', 'u8[8]', '89 "PNG" 0d 0a 1a 0a, or 8a "MNG" 0d 0a 1a 0a.'),
-  FieldDoc('chunks', 'PngChunk[]', 'Chunks to the end chunk.', [
+  FieldDoc('signature', 'u8[8]', '89 "PNG" 0d 0a 1a 0a.'),
+  FieldDoc('headerLength', 'u32', 'Bytes of `IHDR` data: 13.'),
+  FieldDoc('headerType', 'u8[4]', '`IHDR`.'),
+  FieldDoc('imageWidth', 'u32', 'Image width in pixels.'),
+  FieldDoc('imageHeight', 'u32', 'Image height in pixels.'),
+  FieldDoc('bitDepth', 'u8', 'Bits per sample or per palette index.'),
+  FieldDoc(
+    'colourType',
+    'u8',
+    '0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6 truecolour with alpha.',
+  ),
+  FieldDoc('compression', 'u8', 'Compression method: 0, deflate.'),
+  FieldDoc('filter', 'u8', 'Filter method: 0.'),
+  FieldDoc('interlace', 'u8', '0 for none, 1 for Adam7.'),
+  FieldDoc('headerCrc', 'u32', 'CRC-32 of the type and data of `IHDR`.'),
+  FieldDoc('chunks', 'PngChunk[]', 'The chunks after `IHDR`, to `IEND`.', [
     FieldDoc('length', 'u32', 'Bytes of data.'),
-    FieldDoc('type', '4cc', 'Chunk type; IHDR or MHDR first, IEND or MEND last.'),
-    FieldDoc('data', 'u8[length]', ''),
-    FieldDoc('crc', 'u32', 'CRC-32 of type and data, after data.'),
+    FieldDoc('type', 'u32', 'The chunk type, four characters.'),
+    FieldDoc('data', 'u8[length]', 'The data.'),
+    FieldDoc('crc', 'u32', 'CRC-32 of the type and the data.'),
   ]),
 ];
 
@@ -583,7 +589,7 @@ const Map<BlockTag, List<FieldDoc>> blockFieldDocs = {
   BlockTag.fptd: _viFrontPanelTypeIndex,
   BlockTag.vicd: _viCompiledCode,
   BlockTag.dfds: _viDataSpace,
-  BlockTag.dsim: _viDataSpaceImage,
+  BlockTag.dsim: _viDataSpaceHeaderOnly,
   BlockTag.conp: _viConnectorPaneIndex,
   BlockTag.cpc2: _viConnectorPaneIndex,
   BlockTag.cpmp: _viConnectorPaneMap,

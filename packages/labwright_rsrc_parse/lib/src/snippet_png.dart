@@ -3,13 +3,32 @@ library;
 
 import 'dart:typed_data';
 
-import 'blocks/MNGI_png_image.dart' show crc32;
-
 const List<int> _pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 const List<int> _rsrcMagic = [0x52, 0x53, 0x52, 0x43, 0x0d, 0x0a];
 
 const String _niViChunkType = 'niVI';
+
+final Uint32List _crcTable = () {
+  final t = Uint32List(256);
+  for (var n = 0; n < 256; n++) {
+    var c = n;
+    for (var k = 0; k < 8; k++) {
+      c = (c & 1) != 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    t[n] = c;
+  }
+  return t;
+}();
+
+/// The PNG CRC-32 of `bytes[start, end)`.
+int crc32(Uint8List bytes, int start, int end) {
+  var c = 0xffffffff;
+  for (var i = start; i < end; i++) {
+    c = _crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) & 0xffffffff;
+}
 
 /// Whether the bytes start with the PNG signature.
 bool isPngBytes(Uint8List bytes) {

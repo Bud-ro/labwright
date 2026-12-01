@@ -39,6 +39,8 @@ const heap_tags = [_]u32{ lw.heap.tagWord(.block_diagram), lw.heap.tagWord(.fron
 var current_file: usize = 0;
 var current_round: usize = 0;
 var current_stage: Stage = .file;
+var pictures_counted: usize = 0;
+var pictures_inflated: usize = 0;
 
 const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks, lattice };
 
@@ -234,7 +236,7 @@ fn touch(comptime field: lw.blocks.Field, value: anytype) std.mem.Allocator.Erro
     return switch (field.kind) {
         .int, .float => @sizeOf(@TypeOf(value)),
         .version => lw.blocks.version_scalar.word.len(),
-        .bytes, .unknown, .pstr, .variant, .types => value.len,
+        .constant, .bytes, .unknown, .pstr, .variant, .types => value.len,
         .words => |words| sum: {
             var total: usize = 0;
             for (0..value.len()) |index| total += @sizeOf(@TypeOf(value.at(index)));
@@ -283,6 +285,13 @@ fn fuzzBlock(gpa: std.mem.Allocator, layout: lw.tables.BlockLayout, body: []cons
                 if (try touchRecord(comptime lw.block_layouts.fieldsOf(declared), &record) != body.len) @panic("the fields of a view do not account for its body");
             }
         },
+    }
+    if (try lw.images.account(gpa, layout, body)) |counted| {
+        if (fault != .none) @panic("a faulted picture is counted");
+        pictures_counted += 1;
+        pictures_inflated += @intFromBool(counted.inflated_content_bytes != 0);
+        if (@as(u64, counted.model_bytes) + counted.copied_bytes != body.len) @panic("the count of a picture does not tile its body");
+        if (counted.crc_verified > counted.chunks or counted.compressed_content_bytes > counted.copied_bytes) @panic("a picture counts more than it holds");
     }
     return fault == .none;
 }
@@ -785,5 +794,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated });
 }

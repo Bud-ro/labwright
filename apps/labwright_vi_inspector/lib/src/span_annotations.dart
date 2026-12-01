@@ -189,8 +189,14 @@ class ColorPreview extends StatelessWidget {
 }
 
 Widget? iconPreview(String tag, Uint8List bytes) {
-  if (tag != BlockTag.dsim.tag || bytes.length < 46) return null;
-  if (ViDataSpaceImage(bytes) case ViDataSpaceRaster(depth: 24) && final icon) {
+  if (tag != BlockTag.dsim.tag) return null;
+  final ViDataSpaceImage image;
+  try {
+    image = ViDataSpaceImage(bytes);
+  } on ViFormatException {
+    return null;
+  }
+  if (image case ViDataSpaceRaster(depth: 24) && final icon) {
     return IconView(
       caption: '${icon.width}×${icon.height} · embedded 24-bit RGB picture',
       child: ViIconImage(icon: icon),

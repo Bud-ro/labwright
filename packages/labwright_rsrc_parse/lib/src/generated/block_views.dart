@@ -212,6 +212,30 @@ final class ViFontEntry extends ByteRecord {
   ]);
 }
 
+/// One PNG or MNG chunk.
+final class PngChunk extends ByteRecord {
+  PngChunk._(super.bytes) : super.decoded();
+
+  /// Bytes of data.
+  int get length => _length.read(view);
+
+  /// The chunk type, four characters.
+  int get type => _type.read(view);
+
+  /// The data.
+  Uint8List get data => _data.read(view);
+
+  /// CRC-32 of the type and the data.
+  int get crc => _crc.read(ByteData.sublistView(view, _length.read(view)));
+
+  static const _length = U32(0);
+  static const _type = U32(4);
+  static const _data = Bytes(8, count: _length);
+  static const _crc = U32(8);
+
+  static const layout = ByteLayout([_length, _type, _data, _crc]);
+}
+
 /// `CONP` / `CPC2`: the form the body of a section takes, [ViConnectorPaneIndex], [ViConnectorPaneInline].
 sealed class ViConnectorPane extends BlockView {
   ViConnectorPane._(super.layout, super.tag, super.bytes);
@@ -262,6 +286,44 @@ sealed class ViLegacyIcon extends BlockView {
         BlockLayout.icon4 => ViIcon4.ofSection(section),
         BlockLayout.icon1 => ViIcon1.ofSection(section),
         _ => throw StateError('${section.tag} is not one of `icl8` / `icl4` / `ICON`'),
+      };
+}
+
+/// `MNGI`: the form the body of a section takes, [ViPngStream], [ViMngStream].
+sealed class ViChunkStream extends BlockView {
+  ViChunkStream._(super.layout, super.tag, super.bytes);
+
+  ViChunkStream._ofSection(super.layout, super.tag, super.section) : super.ofSection();
+
+  /// The view of [bytes] decoded as a loose `MNGI` section.
+  factory ViChunkStream(Uint8List bytes) => ViChunkStream.ofSection(ViSection.loose(BlockTag.mngi.tag, bytes));
+
+  /// The view of a parsed [section], in the form its body takes.
+  factory ViChunkStream.ofSection(ViSection section) =>
+      switch (BlockLayout.of(section.doc.tables.blockDecode.layout[section.row])) {
+        BlockLayout.pngStream => ViPngStream.ofSection(section),
+        BlockLayout.mngStream => ViMngStream.ofSection(section),
+        _ => throw StateError('${section.tag} is not one of `MNGI`'),
+      };
+}
+
+/// `DSIM`: the form the body of a section takes, [ViDataSpaceHeaderOnly], [ViDataSpacePng], [ViDataSpacePaddedPng], [ViDataSpaceRaster].
+sealed class ViDataSpaceImage extends BlockView {
+  ViDataSpaceImage._(super.layout, super.tag, super.bytes);
+
+  ViDataSpaceImage._ofSection(super.layout, super.tag, super.section) : super.ofSection();
+
+  /// The view of [bytes] decoded as a loose `DSIM` section.
+  factory ViDataSpaceImage(Uint8List bytes) => ViDataSpaceImage.ofSection(ViSection.loose(BlockTag.dsim.tag, bytes));
+
+  /// The view of a parsed [section], in the form its body takes.
+  factory ViDataSpaceImage.ofSection(ViSection section) =>
+      switch (BlockLayout.of(section.doc.tables.blockDecode.layout[section.row])) {
+        BlockLayout.dataSpaceHeaderOnly => ViDataSpaceHeaderOnly.ofSection(section),
+        BlockLayout.dataSpacePng => ViDataSpacePng.ofSection(section),
+        BlockLayout.dataSpacePaddedPng => ViDataSpacePaddedPng.ofSection(section),
+        BlockLayout.dataSpaceRaster => ViDataSpaceRaster.ofSection(section),
+        _ => throw StateError('${section.tag} is not one of `DSIM`'),
       };
 }
 
@@ -2106,6 +2168,618 @@ final class ViIcon1 extends ViLegacyIcon {
   static const layout = ByteLayout([_pixels]);
 }
 
+/// `MNGI` - PNG Image: [ViPngStream]
+///
+/// A picture as a bare PNG stream, run to its `IEND` chunk, which ends the body; a body that does
+/// not begin with the PNG signature is an MNG stream, [ViMngStream]. The `IHDR` chunk is 13 bytes
+/// in every corpus stream, and every chunk carries the CRC-32 of its type and data. `images.zig`
+/// measures how much of a stream is accounted for byte by byte.
+///
+/// ```text
+/// offset      size   field        type       meaning
+/// 0           8      signature    u8[8]      89 "PNG" 0d 0a 1a 0a.
+/// 8           4      headerLength u32        Bytes of `IHDR` data: 13.
+/// 12          4      headerType   u8[4]      `IHDR`.
+/// 16          4      imageWidth   u32        Image width in pixels.
+/// 20          4      imageHeight  u32        Image height in pixels.
+/// 24          1      bitDepth     u8         Bits per sample or per palette index.
+/// 25          1      colourType   u8         0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6
+///                                            truecolour with alpha.
+/// 26          1      compression  u8         Compression method: 0, deflate.
+/// 27          1      filter       u8         Filter method: 0.
+/// 28          1      interlace    u8         0 for none, 1 for Adam7.
+/// 29          4      headerCrc    u32        CRC-32 of the type and data of `IHDR`.
+/// 33          rest   chunks       PngChunk[] The chunks after `IHDR`, to `IEND`.
+///   +0        4      length       u32        Bytes of data.
+///   +4        4      type         u32        The chunk type, four characters.
+///   +8        length data         u8[length] The data.
+///   +8+length 4      crc          u32        CRC-32 of the type and the data.
+/// ```
+final class ViPngStream extends ViChunkStream {
+  /// The view of [bytes] decoded as a loose `MNGI` section.
+  ViPngStream(Uint8List bytes) : super._(BlockLayout.pngStream, BlockTag.mngi, bytes);
+
+  /// The view of a parsed [section].
+  ViPngStream.ofSection(ViSection section) : super._ofSection(BlockLayout.pngStream, BlockTag.mngi, section);
+
+  int get _chunksFirst => 0;
+
+  /// Image width in pixels.
+  int get imageWidth => _imageWidth.read(view);
+
+  /// Image height in pixels.
+  int get imageHeight => _imageHeight.read(view);
+
+  /// Bits per sample or per palette index.
+  int get bitDepth => _bitDepth.read(view);
+
+  /// 0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6 truecolour with alpha.
+  int get colourType => _colourType.read(view);
+
+  /// Compression method: 0, deflate.
+  int get compression => _compression.read(view);
+
+  /// Filter method: 0.
+  int get filter => _filter.read(view);
+
+  /// 0 for none, 1 for Adam7.
+  int get interlace => _interlace.read(view);
+
+  /// CRC-32 of the type and data of `IHDR`.
+  int get headerCrc => _headerCrc.read(view);
+
+  /// The chunks after `IHDR`, to `IEND`.
+  List<PngChunk> get chunks => [
+    for (var i = 0; i < itemCount - _chunksFirst; i++)
+      PngChunk._(Uint8List.sublistView(view, itemAt(_chunksFirst + i))),
+  ];
+
+  static const _signature = Bytes(0, size: 8);
+  static const _headerLength = U32(8);
+  static const _headerType = Bytes(12, size: 4);
+  static const _imageWidth = U32(16);
+  static const _imageHeight = U32(20);
+  static const _bitDepth = U8(24);
+  static const _colourType = U8(25);
+  static const _compression = U8(26);
+  static const _filter = U8(27);
+  static const _interlace = U8(28);
+  static const _headerCrc = U32(29);
+  static const _chunks = Entries(33, PngChunk.layout);
+
+  static const layout = ByteLayout([
+    _signature,
+    _headerLength,
+    _headerType,
+    _imageWidth,
+    _imageHeight,
+    _bitDepth,
+    _colourType,
+    _compression,
+    _filter,
+    _interlace,
+    _headerCrc,
+    _chunks,
+  ]);
+}
+
+/// `MNGI` - MNG Animation: [ViMngStream]
+///
+/// An animation as a bare MNG stream, run to its `MEND` chunk, which ends the body: an `MHDR` chunk
+/// of 28 bytes in every corpus stream, then chunks that embed the `IHDR` to `IEND` chunks of each
+/// frame.
+///
+/// ```text
+/// offset      size   field             type       meaning
+/// 0           8      signature         u8[8]      8a "MNG" 0d 0a 1a 0a.
+/// 8           4      headerLength      u32        Bytes of `MHDR` data: 28.
+/// 12          4      headerType        u8[4]      `MHDR`.
+/// 16          4      frameWidth        u32        Frame width in pixels.
+/// 20          4      frameHeight       u32        Frame height in pixels.
+/// 24          4      ticksPerSecond    u32        Ticks per second.
+/// 28          4      layerCount        u32        Nominal layer count.
+/// 32          4      frameCount        u32        Nominal frame count.
+/// 36          4      playTime          u32        Nominal play time in ticks.
+/// 40          4      simplicityProfile u32        The simplicity profile bits.
+/// 44          4      headerCrc         u32        CRC-32 of the type and data of `MHDR`.
+/// 48          rest   chunks            PngChunk[] The chunks after `MHDR`, to `MEND`.
+///   +0        4      length            u32        Bytes of data.
+///   +4        4      type              u32        The chunk type, four characters.
+///   +8        length data              u8[length] The data.
+///   +8+length 4      crc               u32        CRC-32 of the type and the data.
+/// ```
+final class ViMngStream extends ViChunkStream {
+  /// The view of [bytes] decoded as a loose `MNGI` section.
+  ViMngStream(Uint8List bytes) : super._(BlockLayout.mngStream, BlockTag.mngi, bytes);
+
+  /// The view of a parsed [section].
+  ViMngStream.ofSection(ViSection section) : super._ofSection(BlockLayout.mngStream, BlockTag.mngi, section);
+
+  int get _chunksFirst => 0;
+
+  /// Frame width in pixels.
+  int get frameWidth => _frameWidth.read(view);
+
+  /// Frame height in pixels.
+  int get frameHeight => _frameHeight.read(view);
+
+  /// Ticks per second.
+  int get ticksPerSecond => _ticksPerSecond.read(view);
+
+  /// Nominal layer count.
+  int get layerCount => _layerCount.read(view);
+
+  /// Nominal frame count.
+  int get frameCount => _frameCount.read(view);
+
+  /// Nominal play time in ticks.
+  int get playTime => _playTime.read(view);
+
+  /// The simplicity profile bits.
+  int get simplicityProfile => _simplicityProfile.read(view);
+
+  /// CRC-32 of the type and data of `MHDR`.
+  int get headerCrc => _headerCrc.read(view);
+
+  /// The chunks after `MHDR`, to `MEND`.
+  List<PngChunk> get chunks => [
+    for (var i = 0; i < itemCount - _chunksFirst; i++)
+      PngChunk._(Uint8List.sublistView(view, itemAt(_chunksFirst + i))),
+  ];
+
+  static const _signature = Bytes(0, size: 8);
+  static const _headerLength = U32(8);
+  static const _headerType = Bytes(12, size: 4);
+  static const _frameWidth = U32(16);
+  static const _frameHeight = U32(20);
+  static const _ticksPerSecond = U32(24);
+  static const _layerCount = U32(28);
+  static const _frameCount = U32(32);
+  static const _playTime = U32(36);
+  static const _simplicityProfile = U32(40);
+  static const _headerCrc = U32(44);
+  static const _chunks = Entries(48, PngChunk.layout);
+
+  static const layout = ByteLayout([
+    _signature,
+    _headerLength,
+    _headerType,
+    _frameWidth,
+    _frameHeight,
+    _ticksPerSecond,
+    _layerCount,
+    _frameCount,
+    _playTime,
+    _simplicityProfile,
+    _headerCrc,
+    _chunks,
+  ]);
+}
+
+/// `DSIM` - Data-Space Image Header: [ViDataSpaceHeaderOnly]
+///
+/// A 16-byte body carrying only the geometry. No corpus section has this form.
+///
+/// ```text
+/// offset  size  field     type   meaning
+/// 0       4     zero0     u32    Zero.
+/// 4       2     width     u16    Pixels per row.
+/// 6       2     height    u16    Rows.
+/// 8       2     depth     u16    Bits per pixel.
+/// 10      6     unknown10        Three u16 words; roles TODO.
+/// ```
+final class ViDataSpaceHeaderOnly extends ViDataSpaceImage {
+  /// The view of [bytes] decoded as a loose `DSIM` section.
+  ViDataSpaceHeaderOnly(Uint8List bytes) : super._(BlockLayout.dataSpaceHeaderOnly, BlockTag.dsim, bytes);
+
+  /// The view of a parsed [section].
+  ViDataSpaceHeaderOnly.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.dataSpaceHeaderOnly, BlockTag.dsim, section);
+
+  /// Pixels per row.
+  int get width => _width.read(view);
+
+  /// Rows.
+  int get height => _height.read(view);
+
+  /// Bits per pixel.
+  int get depth => _depth.read(view);
+
+  static const _zero0 = U32(0);
+  static const _width = U16(4);
+  static const _height = U16(6);
+  static const _depth = U16(8);
+  static const _unknown10 = Unknown(10, size: 6);
+
+  static const layout = ByteLayout([_zero0, _width, _height, _depth, _unknown10]);
+}
+
+/// `DSIM` - Data-Space Image: [ViDataSpacePng]
+///
+/// A raster header followed by a PNG stream at 46 ([ViDataSpacePng]), by two bytes and a PNG stream
+/// at 48 ([ViDataSpacePaddedPng]) or by the packed pixels ([ViDataSpaceRaster]); a 16-byte body is
+/// [ViDataSpaceHeaderOnly]. The header repeats its geometry, which must agree. The bytes after the
+/// stream or the pixels are retained: 6 or 7 after most streams, none after most rasters; their
+/// layout is TODO.
+///
+/// ```text
+/// offset      size   field        type       meaning
+/// 0           4      zero0        u32        Zero.
+/// 4           2      width        u16        Pixels per row.
+/// 6           2      height       u16        Rows.
+/// 8           2      depth        u16        Bits per pixel: 8, 24 or 32.
+/// 10          12     unknown10               Three u32 words; roles TODO.
+/// 22          4      pixelBytes   i32        Negative before a PNG stream; role TODO.
+/// 26          4      zero26       u32        Zero.
+/// 30          2      width2       u16        Repeats width.
+/// 32          2      height2      u16        Repeats height.
+/// 34          2      depth2       u16        Repeats depth.
+/// 36          4      zero36       u32        Zero.
+/// 40          6      unknown40               Three u16 words: 0x00FF, 0xFFFF, then 0 or 0x00FF; roles TODO.
+/// 46          8      signature    u8[8]      89 "PNG" 0d 0a 1a 0a.
+/// 54          4      headerLength u32        Bytes of `IHDR` data: 13.
+/// 58          4      headerType   u8[4]      `IHDR`.
+/// 62          4      imageWidth   u32        Image width in pixels.
+/// 66          4      imageHeight  u32        Image height in pixels.
+/// 70          1      bitDepth     u8         Bits per sample or per palette index.
+/// 71          1      colourType   u8         0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6
+///                                            truecolour with alpha.
+/// 72          1      compression  u8         Compression method: 0, deflate.
+/// 73          1      filter       u8         Filter method: 0.
+/// 74          1      interlace    u8         0 for none, 1 for Adam7.
+/// 75          4      headerCrc    u32        CRC-32 of the type and data of `IHDR`.
+/// 79          rest   chunks       PngChunk[] The chunks after `IHDR`, to `IEND`.
+///   +0        4      length       u32        Bytes of data.
+///   +4        4      type         u32        The chunk type, four characters.
+///   +8        length data         u8[length] The data.
+///   +8+length 4      crc          u32        CRC-32 of the type and the data.
+/// …           rest   trailer                 The bytes after the stream or the pixels, retained; layout
+///                                            TODO.
+/// ```
+final class ViDataSpacePng extends ViDataSpaceImage {
+  /// The view of [bytes] decoded as a loose `DSIM` section.
+  ViDataSpacePng(Uint8List bytes) : super._(BlockLayout.dataSpacePng, BlockTag.dsim, bytes);
+
+  /// The view of a parsed [section].
+  ViDataSpacePng.ofSection(ViSection section) : super._ofSection(BlockLayout.dataSpacePng, BlockTag.dsim, section);
+
+  int get _chunksFirst => 1;
+
+  /// Pixels per row.
+  int get width => _width.read(view);
+
+  /// Rows.
+  int get height => _height.read(view);
+
+  /// Bits per pixel: 8, 24 or 32.
+  int get depth => _depth.read(view);
+
+  /// Negative before a PNG stream; role TODO.
+  int get pixelBytes => _pixelBytes.read(view);
+
+  /// Image width in pixels.
+  int get imageWidth => _imageWidth.read(view);
+
+  /// Image height in pixels.
+  int get imageHeight => _imageHeight.read(view);
+
+  /// Bits per sample or per palette index.
+  int get bitDepth => _bitDepth.read(view);
+
+  /// 0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6 truecolour with alpha.
+  int get colourType => _colourType.read(view);
+
+  /// Compression method: 0, deflate.
+  int get compression => _compression.read(view);
+
+  /// Filter method: 0.
+  int get filter => _filter.read(view);
+
+  /// 0 for none, 1 for Adam7.
+  int get interlace => _interlace.read(view);
+
+  /// CRC-32 of the type and data of `IHDR`.
+  int get headerCrc => _headerCrc.read(view);
+
+  /// The chunks after `IHDR`, to `IEND`.
+  List<PngChunk> get chunks => [
+    for (var i = 0; i < itemCount - _chunksFirst; i++)
+      PngChunk._(Uint8List.sublistView(view, itemAt(_chunksFirst + i))),
+  ];
+
+  /// The bytes after the stream or the pixels, retained; layout TODO.
+  Uint8List get trailer => _trailer.read(placed(_trailer, 0));
+
+  static const _zero0 = U32(0);
+  static const _width = U16(4);
+  static const _height = U16(6);
+  static const _depth = U16(8);
+  static const _unknown10 = Unknown(10, size: 12);
+  static const _pixelBytes = I32(22);
+  static const _zero26 = U32(26);
+  static const _width2 = U16(30);
+  static const _height2 = U16(32);
+  static const _depth2 = U16(34);
+  static const _zero36 = U32(36);
+  static const _unknown40 = Unknown(40, size: 6);
+  static const _signature = Bytes(46, size: 8);
+  static const _headerLength = U32(54);
+  static const _headerType = Bytes(58, size: 4);
+  static const _imageWidth = U32(62);
+  static const _imageHeight = U32(66);
+  static const _bitDepth = U8(70);
+  static const _colourType = U8(71);
+  static const _compression = U8(72);
+  static const _filter = U8(73);
+  static const _interlace = U8(74);
+  static const _headerCrc = U32(75);
+  static const _chunks = Entries(79, PngChunk.layout);
+  static const _trailer = Unknown(79);
+
+  static const layout = ByteLayout([
+    _zero0,
+    _width,
+    _height,
+    _depth,
+    _unknown10,
+    _pixelBytes,
+    _zero26,
+    _width2,
+    _height2,
+    _depth2,
+    _zero36,
+    _unknown40,
+    _signature,
+    _headerLength,
+    _headerType,
+    _imageWidth,
+    _imageHeight,
+    _bitDepth,
+    _colourType,
+    _compression,
+    _filter,
+    _interlace,
+    _headerCrc,
+    _chunks,
+    _trailer,
+  ]);
+}
+
+/// `DSIM` - Data-Space Image with a Word before its PNG: [ViDataSpacePaddedPng]
+///
+/// The form of [ViDataSpacePng] whose stream starts at 48: every corpus section of it is 8 bits
+/// deep with a palette, and the last word of `unknown40` is 0x00FF.
+///
+/// ```text
+/// offset      size   field        type       meaning
+/// 0           4      zero0        u32        Zero.
+/// 4           2      width        u16        Pixels per row.
+/// 6           2      height       u16        Rows.
+/// 8           2      depth        u16        Bits per pixel: 8, 24 or 32.
+/// 10          12     unknown10               Three u32 words; roles TODO.
+/// 22          4      pixelBytes   i32        Negative before a PNG stream; role TODO.
+/// 26          4      zero26       u32        Zero.
+/// 30          2      width2       u16        Repeats width.
+/// 32          2      height2      u16        Repeats height.
+/// 34          2      depth2       u16        Repeats depth.
+/// 36          4      zero36       u32        Zero.
+/// 40          6      unknown40               Three u16 words: 0x00FF, 0xFFFF, then 0 or 0x00FF; roles TODO.
+/// 46          2      unknown46               A u16: 0, or 0x8000 in four corpus sections; role TODO.
+/// 48          8      signature    u8[8]      89 "PNG" 0d 0a 1a 0a.
+/// 56          4      headerLength u32        Bytes of `IHDR` data: 13.
+/// 60          4      headerType   u8[4]      `IHDR`.
+/// 64          4      imageWidth   u32        Image width in pixels.
+/// 68          4      imageHeight  u32        Image height in pixels.
+/// 72          1      bitDepth     u8         Bits per sample or per palette index.
+/// 73          1      colourType   u8         0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6
+///                                            truecolour with alpha.
+/// 74          1      compression  u8         Compression method: 0, deflate.
+/// 75          1      filter       u8         Filter method: 0.
+/// 76          1      interlace    u8         0 for none, 1 for Adam7.
+/// 77          4      headerCrc    u32        CRC-32 of the type and data of `IHDR`.
+/// 81          rest   chunks       PngChunk[] The chunks after `IHDR`, to `IEND`.
+///   +0        4      length       u32        Bytes of data.
+///   +4        4      type         u32        The chunk type, four characters.
+///   +8        length data         u8[length] The data.
+///   +8+length 4      crc          u32        CRC-32 of the type and the data.
+/// …           rest   trailer                 The bytes after the stream or the pixels, retained; layout
+///                                            TODO.
+/// ```
+final class ViDataSpacePaddedPng extends ViDataSpaceImage {
+  /// The view of [bytes] decoded as a loose `DSIM` section.
+  ViDataSpacePaddedPng(Uint8List bytes) : super._(BlockLayout.dataSpacePaddedPng, BlockTag.dsim, bytes);
+
+  /// The view of a parsed [section].
+  ViDataSpacePaddedPng.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.dataSpacePaddedPng, BlockTag.dsim, section);
+
+  int get _chunksFirst => 1;
+
+  /// Pixels per row.
+  int get width => _width.read(view);
+
+  /// Rows.
+  int get height => _height.read(view);
+
+  /// Bits per pixel: 8, 24 or 32.
+  int get depth => _depth.read(view);
+
+  /// Negative before a PNG stream; role TODO.
+  int get pixelBytes => _pixelBytes.read(view);
+
+  /// Image width in pixels.
+  int get imageWidth => _imageWidth.read(view);
+
+  /// Image height in pixels.
+  int get imageHeight => _imageHeight.read(view);
+
+  /// Bits per sample or per palette index.
+  int get bitDepth => _bitDepth.read(view);
+
+  /// 0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6 truecolour with alpha.
+  int get colourType => _colourType.read(view);
+
+  /// Compression method: 0, deflate.
+  int get compression => _compression.read(view);
+
+  /// Filter method: 0.
+  int get filter => _filter.read(view);
+
+  /// 0 for none, 1 for Adam7.
+  int get interlace => _interlace.read(view);
+
+  /// CRC-32 of the type and data of `IHDR`.
+  int get headerCrc => _headerCrc.read(view);
+
+  /// The chunks after `IHDR`, to `IEND`.
+  List<PngChunk> get chunks => [
+    for (var i = 0; i < itemCount - _chunksFirst; i++)
+      PngChunk._(Uint8List.sublistView(view, itemAt(_chunksFirst + i))),
+  ];
+
+  /// The bytes after the stream or the pixels, retained; layout TODO.
+  Uint8List get trailer => _trailer.read(placed(_trailer, 0));
+
+  static const _zero0 = U32(0);
+  static const _width = U16(4);
+  static const _height = U16(6);
+  static const _depth = U16(8);
+  static const _unknown10 = Unknown(10, size: 12);
+  static const _pixelBytes = I32(22);
+  static const _zero26 = U32(26);
+  static const _width2 = U16(30);
+  static const _height2 = U16(32);
+  static const _depth2 = U16(34);
+  static const _zero36 = U32(36);
+  static const _unknown40 = Unknown(40, size: 6);
+  static const _unknown46 = Unknown(46, size: 2);
+  static const _signature = Bytes(48, size: 8);
+  static const _headerLength = U32(56);
+  static const _headerType = Bytes(60, size: 4);
+  static const _imageWidth = U32(64);
+  static const _imageHeight = U32(68);
+  static const _bitDepth = U8(72);
+  static const _colourType = U8(73);
+  static const _compression = U8(74);
+  static const _filter = U8(75);
+  static const _interlace = U8(76);
+  static const _headerCrc = U32(77);
+  static const _chunks = Entries(81, PngChunk.layout);
+  static const _trailer = Unknown(81);
+
+  static const layout = ByteLayout([
+    _zero0,
+    _width,
+    _height,
+    _depth,
+    _unknown10,
+    _pixelBytes,
+    _zero26,
+    _width2,
+    _height2,
+    _depth2,
+    _zero36,
+    _unknown40,
+    _unknown46,
+    _signature,
+    _headerLength,
+    _headerType,
+    _imageWidth,
+    _imageHeight,
+    _bitDepth,
+    _colourType,
+    _compression,
+    _filter,
+    _interlace,
+    _headerCrc,
+    _chunks,
+    _trailer,
+  ]);
+}
+
+/// `DSIM` - Data-Space Raster: [ViDataSpaceRaster]
+///
+/// The form of [ViDataSpacePng] whose body is the packed pixels, `depth` bits each: 24 bits in all
+/// but eight corpus sections. The 24-bit raster is the picture a VI stores of itself.
+///
+/// ```text
+/// offset        size       field      type           meaning
+/// 0             4          zero0      u32            Zero.
+/// 4             2          width      u16            Pixels per row.
+/// 6             2          height     u16            Rows.
+/// 8             2          depth      u16            Bits per pixel: 8, 24 or 32.
+/// 10            12         unknown10                 Three u32 words; roles TODO.
+/// 22            4          pixelBytes i32            width × height × depth / 8.
+/// 26            4          zero26     u32            Zero.
+/// 30            2          width2     u16            Repeats width.
+/// 32            2          height2    u16            Repeats height.
+/// 34            2          depth2     u16            Repeats depth.
+/// 36            4          zero36     u32            Zero.
+/// 40            6          unknown40                 Three u16 words: 0x00FF, 0xFFFF, then 0 or 0x00FF;
+///                                                    roles TODO.
+/// 46            pixelBytes pixels     u8[pixelBytes] The packed pixels, rows top to bottom.
+/// 46+pixelBytes rest       trailer                   The bytes after the stream or the pixels, retained;
+///                                                    layout TODO.
+/// ```
+final class ViDataSpaceRaster extends ViDataSpaceImage {
+  /// The view of [bytes] decoded as a loose `DSIM` section.
+  ViDataSpaceRaster(Uint8List bytes) : super._(BlockLayout.dataSpaceRaster, BlockTag.dsim, bytes);
+
+  /// The view of a parsed [section].
+  ViDataSpaceRaster.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.dataSpaceRaster, BlockTag.dsim, section);
+
+  /// Pixels per row.
+  int get width => _width.read(view);
+
+  /// Rows.
+  int get height => _height.read(view);
+
+  /// Bits per pixel: 8, 24 or 32.
+  int get depth => _depth.read(view);
+
+  /// width × height × depth / 8.
+  int get pixelBytes => _pixelBytes.read(view);
+
+  /// The packed pixels, rows top to bottom.
+  Uint8List get pixels => _pixels.read(view);
+
+  /// The bytes after the stream or the pixels, retained; layout TODO.
+  Uint8List get trailer => _trailer.read(placed(_trailer, 0));
+
+  static const _zero0 = U32(0);
+  static const _width = U16(4);
+  static const _height = U16(6);
+  static const _depth = U16(8);
+  static const _unknown10 = Unknown(10, size: 12);
+  static const _pixelBytes = I32(22);
+  static const _zero26 = U32(26);
+  static const _width2 = U16(30);
+  static const _height2 = U16(32);
+  static const _depth2 = U16(34);
+  static const _zero36 = U32(36);
+  static const _unknown40 = Unknown(40, size: 6);
+  static const _pixels = Bytes(46, count: _pixelBytes);
+  static const _trailer = Unknown(46);
+
+  static const layout = ByteLayout([
+    _zero0,
+    _width,
+    _height,
+    _depth,
+    _unknown10,
+    _pixelBytes,
+    _zero26,
+    _width2,
+    _height2,
+    _depth2,
+    _zero36,
+    _unknown40,
+    _pixels,
+    _trailer,
+  ]);
+}
+
 /// The decoder of each tag with a declared layout.
 BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -2155,6 +2829,8 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.icl8 => ViIcon8.new,
   BlockTag.icl4 => ViIcon4.new,
   BlockTag.icon => ViIcon1.new,
+  BlockTag.mngi => ViChunkStream.new,
+  BlockTag.dsim => ViDataSpaceImage.new,
   _ => null,
 };
 
@@ -2207,5 +2883,7 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.icl8 => ViIcon8.layout,
   BlockTag.icl4 => ViIcon4.layout,
   BlockTag.icon => ViIcon1.layout,
+  BlockTag.mngi => ViPngStream.layout,
+  BlockTag.dsim => ViDataSpaceHeaderOnly.layout,
   _ => null,
 };

@@ -507,6 +507,7 @@ int _minSize(schema.Fld field) => switch (field) {
   schema.Int(:final word) => word.size,
   schema.VersionWord() => schema.Word.u32.size,
   schema.Float() => _floatSize,
+  schema.Const(:final value) => value.length,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) => extent.length ?? 0,
   schema.Words(:final word, :final extent) => (extent.length ?? 0) * word.size,
   schema.PStr() => _pascalLengthSize,
@@ -519,7 +520,7 @@ int _minSize(schema.Fld field) => switch (field) {
 int _minSizeOf(Iterable<schema.Fld> fields) => fields.fold(0, (sum, field) => sum + _minSize(field));
 
 bool _isFixed(schema.Fld field) => switch (field) {
-  schema.Int() || schema.VersionWord() || schema.Float() => true,
+  schema.Int() || schema.VersionWord() || schema.Float() || schema.Const() => true,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) || schema.Words(:final extent) => extent.length != null,
   schema.PStr() || schema.PStrs() || schema.Variant() || schema.Types() => false,
   schema.Records(:final record, :final extent) => extent.length != null && record.fields.every(_isFixed),
@@ -531,7 +532,13 @@ schema.Extent? _extentOf(schema.Fld field) => switch (field) {
   schema.Words(:final extent) ||
   schema.PStrs(:final extent) ||
   schema.Records(:final extent) => extent,
-  schema.Int() || schema.VersionWord() || schema.Float() || schema.PStr() || schema.Variant() || schema.Types() => null,
+  schema.Int() ||
+  schema.VersionWord() ||
+  schema.Float() ||
+  schema.Const() ||
+  schema.PStr() ||
+  schema.Variant() ||
+  schema.Types() => null,
 };
 
 void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
@@ -564,6 +571,13 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
         );
       }
     }
+    if (extent?.until case final until?) {
+      if (field is! schema.Records ||
+          field.record.fields.where((f) => f.name == until).firstOrNull is! schema.Int ||
+          extent!.last!.length != schema.Word.u32.size) {
+        throw StateError('$where: a run ends at the record whose integer field holds a four-character code');
+      }
+    }
     rest = extent != null && extent.isRest;
     if (field is schema.Types && (!top || fields.length != 1)) {
       throw StateError('$where: the type decoder takes the whole body of a block');
@@ -576,6 +590,17 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
     if (field case schema.Records(:final record)) {
       if (_minSizeOf(record.fields) == 0) throw StateError('$where: a record takes at least one byte');
       _validate(record.name, record.fields, top: false);
+    }
+    if (field case schema.Int(:final equals, :final repeats, :final product)) {
+      final before = fields.takeWhile((f) => f != field);
+      if (equals != null && (field.of != null || field.flags != null)) {
+        throw StateError('$where holds one value or the values of a catalogue, not both');
+      }
+      for (final name in [?repeats, ...?product?.factors]) {
+        if (before.where((f) => f.name == name).firstOrNull is! schema.Int) {
+          throw StateError('$where: `$name` is not an integer field before it');
+        }
+      }
     }
     if (field case schema.Int(:final of, :final flags)) {
       if (of != null && flags != null) throw StateError('$where names its values or its bits, not both');
@@ -615,6 +640,9 @@ String _initializer(schema.Fld field, int offset, List<schema.Fld> fields) {
     case schema.Float(:final little):
       if (little) args.add('endian: Endian.little');
       ctor = 'F32';
+    case schema.Const(:final value):
+      args.add('size: ${value.length}');
+      ctor = 'Bytes';
     case schema.Bytes():
       extent(field.extent, 'size');
       ctor = 'Bytes';
@@ -820,7 +848,17 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
   String viewOf(schema.Fld field) {
     final index = fields.indexOf(field);
     if (firstVariable < 0 || index <= firstVariable) return 'view';
-    if (!block) throw StateError('$owner.${field.name}: a record places no field after one the data sizes');
+    if (!block) {
+      final sized = [
+        for (final before in fields.sublist(firstVariable, index))
+          if (!_isFixed(before))
+            switch (before) {
+              schema.Bytes(extent: schema.Extent(:final count?)) => '_$count.read(view)',
+              _ => throw StateError('$owner.${field.name}: a record places a field after counted bytes only'),
+            },
+      ];
+      return 'ByteData.sublistView(view, ${sized.join(' + ')})';
+    }
     if (field.optional) throw StateError('$owner.${field.name}: an optional field follows one the data sizes');
     if (_extentOf(field)?.count != null && field is! schema.Records && field is! schema.PStrs) {
       throw StateError('$owner.${field.name}: a counted run of bytes or words follows a field the data sizes');
@@ -910,6 +948,8 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
         out.writeln('  ViVersionWord get $name => ViVersionWord.at(${viewOf(field)}, $at.offset);\n');
       case schema.Float():
         getter('double');
+      case schema.Const():
+        break;
       case schema.Bytes() || schema.Unknown():
         getter('Uint8List');
       case schema.PStr():
@@ -1134,6 +1174,11 @@ String _zigName(String className) => _snakeCase(className.startsWith('Vi') ? cla
 String _zigExtent(schema.Extent extent, List<schema.Fld> fields) {
   if (extent.length case final length?) return '.{ .fixed = $length }';
   if (extent.count case final count?) return '.{ .counted = ${fields.indexWhere((f) => f.name == count)} }';
+  if (extent.until case final until?) {
+    final record = fields.whereType<schema.Records>().singleWhere((run) => identical(run.extent, extent)).record;
+    return '.{ .until = .{ .field = ${record.fields.indexWhere((f) => f.name == until)}, '
+        '.last = blocks.fourCc(${_zigBytes(extent.last!.codeUnits)}) } }';
+  }
   if (extent.offset case final offset?) {
     final run = _runOf(extent, fields);
     return '.{ .located = .{ .run = ${fields.indexOf(run)}, '
@@ -1142,12 +1187,23 @@ String _zigExtent(schema.Extent extent, List<schema.Fld> fields) {
   return '.rest';
 }
 
+String _zigBytes(List<int> bytes) {
+  const printableFirst = 0x20, printableLast = 0x7e;
+  final text = bytes.map((byte) {
+    final char = String.fromCharCode(byte);
+    final plain = byte >= printableFirst && byte <= printableLast && char != '"' && char != r'\';
+    return plain ? char : '\\x${byte.toRadixString(16).padLeft(2, '0')}';
+  }).join();
+  return '"$text"';
+}
+
 String _zigScalar(schema.Word word, bool little) => '.{ .word = .${word.name}${little ? ', .endian = .little' : ''} }';
 
 String _zigKind(schema.Fld field, List<schema.Fld> fields) => switch (field) {
   schema.Int(:final word, :final little) => '.{ .int = ${_zigScalar(word, little)} }',
   schema.VersionWord() => '.version',
   schema.Float(:final little) => '.{ .float = .${little ? 'little' : 'big'} }',
+  schema.Const(:final value) => '.{ .constant = ${_zigBytes(value)} }',
   schema.Bytes(:final extent) => '.{ .bytes = ${_zigExtent(extent, fields)} }',
   schema.Unknown(:final extent, :final lead) =>
     '.{ .unknown = .{ .extent = ${_zigExtent(extent, fields)}${lead == null ? '' : ', .lead = $lead'} } }',
@@ -1171,17 +1227,28 @@ String _zigForm(schema.Block block) => switch (block.form!) {
     final holder = block.fields.firstWhere((f) => f.name == field) as schema.Int;
     return 'blocks.holdsLength(${_zigScalar(holder.word, holder.little)}, body, ${_offsetOf(block.fields, holder)})';
   }(),
+  schema.SignatureAt(:final offset, :final bytes) => 'blocks.holdsBytes(body, $offset, ${_zigBytes(bytes)})',
 };
 
 void _zigFields(StringBuffer out, String name, List<schema.Fld> fields) {
   out.writeln('pub const $name = [_]Field{');
   for (final field in fields) {
     final optional = field.optional && _isFixed(field) ? ', .optional = true' : '';
+    int indexOf(String name) => fields.indexWhere((f) => f.name == name);
     final of = switch (field) {
       schema.Int(:final String of) => ', .of = blocks.codesOf(catalogue.$of)',
+      schema.Int(:final int equals) => ', .of = &.{$equals}',
       _ => '',
     };
-    out.writeln('    .{ .name = "${_snakeCase(field.name)}", .kind = ${_zigKind(field, fields)}$optional$of },');
+    final agrees = switch (field) {
+      schema.Int(:final String repeats) => ', .repeats = ${indexOf(repeats)}',
+      schema.Int(:final schema.Product product) =>
+        ', .product = .{ .factors = &.{ ${product.factors.map(indexOf).join(', ')} }, .over = ${product.over} }',
+      _ => '',
+    };
+    out.writeln(
+      '    .{ .name = "${_snakeCase(field.name)}", .kind = ${_zigKind(field, fields)}$optional$of$agrees },',
+    );
   }
   out.writeln('};\n');
 }

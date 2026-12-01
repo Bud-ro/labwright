@@ -17,10 +17,6 @@ const _laws = {
   'roundTrip',
   'enveloped',
   'plain',
-  'imageExact',
-  'ancillary',
-  'raster',
-  'pngCrc',
   'rasterCopied',
   'rasterModel',
   'metafileExact',
@@ -96,23 +92,6 @@ Map<String, int> _violations(CorpusVi vi) {
       modeled = null;
     }
     if (modeled == null) bad('roundTrip');
-  }
-
-  final seenImage = <int>{};
-  for (final s in secs) {
-    if ((s.tag != 'DSIM' && s.tag != 'MNGI') || !seenImage.add(s.secRel)) continue;
-    final ViPngStream png;
-    if (s.tag == 'MNGI') {
-      png = ViPngStream(s.stored);
-    } else if (ViDataSpaceImage(s.stored) case ViDataSpacePng(png: final stream)) {
-      png = stream;
-    } else {
-      continue;
-    }
-    bad('pngCrc', png.accounting().chunkCount - png.accounting().crcVerified);
-    final anc = png.ancillaryRoundTrips();
-    bad('ancillary', anc.count - anc.ok);
-    if (png.rasterRoundTrips() == false) bad('raster');
   }
 
   final seenMeta = <int>{};

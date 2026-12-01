@@ -100,6 +100,14 @@ export fn lw_check_block(tag: u32, body: [*]const u8, len: usize, version: u32, 
     return .ok;
 }
 
+export fn lw_account_image(tag: u32, body: [*]const u8, len: usize, out: *t.ImageAccounting) t.Status {
+    const layout = lw.block_layouts.layoutOf(tag, body[0..len]);
+    const counted = lw.images.account(allocator, layout, body[0..len]) catch return .out_of_memory;
+    const checked = if (counted == null) lw.blocks.check(allocator, layout, body[0..len], null) catch return .out_of_memory else lw.blocks.Decoded{};
+    out.* = counted orelse .{ .layout = @backingInt(layout), .fault = @backingInt(checked.fault) };
+    return .ok;
+}
+
 fn bytesBlock(data: []const u8) std.mem.Allocator.Error!*t.BytesHeader {
     const size = @sizeOf(t.BytesHeader) + data.len;
     const block = try allocator.alignedAlloc(u8, lw.block_alignment, size);

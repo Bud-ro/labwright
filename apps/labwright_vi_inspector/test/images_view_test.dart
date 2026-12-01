@@ -151,7 +151,9 @@ void main() {
     tester,
   ) async {
     final images = ViImages(
-      pngs: [EmbeddedPng(tag: 'MNGI', index: 0, stream: ViPngStream(_png1x1))],
+      pngs: [
+        EmbeddedPng(tag: 'MNGI', index: 0, bytes: _png1x1, width: 1, height: 1),
+      ],
       icons: [ViIcon8(Uint8List.fromList(List<int>.filled(1024, 3)))],
     );
     await _pump(tester, ViImagesView(images: images));
@@ -179,7 +181,13 @@ void main() {
           initialSource: 'test',
           initialImages: ViImages(
             pngs: [
-              EmbeddedPng(tag: 'DSIM', index: 0, stream: ViPngStream(_png1x1)),
+              EmbeddedPng(
+                tag: 'DSIM',
+                index: 0,
+                bytes: _png1x1,
+                width: 1,
+                height: 1,
+              ),
             ],
           ),
         ),
@@ -206,7 +214,13 @@ void main() {
       final clip = _FakeImageClipboard();
       final images = ViImages(
         pngs: [
-          EmbeddedPng(tag: 'MNGI', index: 0, stream: ViPngStream(_png1x1)),
+          EmbeddedPng(
+            tag: 'MNGI',
+            index: 0,
+            bytes: _png1x1,
+            width: 1,
+            height: 1,
+          ),
         ],
       );
       await _pump(tester, ViImagesView(images: images, clipboard: clip));

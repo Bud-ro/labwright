@@ -93,7 +93,8 @@ to one of them.
 The native parser in `packages/labwright_rsrc_parse/native/zig` is tested where it lives:
 `zig build test` runs its unit tests and `zig build laws -- <repo>/corpus/vi` holds every
 corpus VI to its laws and to the snapshots they pin (`test/doc_digests.txt`,
-`test/corpus_snapshot.json`, `test/block_fields.txt`, `test/law_violations.txt`; `--update`
+`test/corpus_snapshot.json`, `test/block_fields.txt`, `test/image_accounting.txt`,
+`test/law_violations.txt`; `--update`
 rewrites them). A law of
 native code belongs in `native/zig/src/laws`; the Dart tests cover the binding and the layers
 that are still Dart.

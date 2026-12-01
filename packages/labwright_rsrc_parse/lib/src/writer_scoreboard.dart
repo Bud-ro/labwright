@@ -5,14 +5,14 @@ import 'dart:typed_data';
 import 'block_tag.dart';
 import 'block_writer.dart';
 import 'blocks/DFDS_default_data_space.dart' show DfdsContext, dataSpaceContexts;
-import 'blocks/DSIM_data_space_image.dart';
-import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/WEMF_metafile.dart';
 import 'blocks/vers_version.dart';
 import 'container.dart';
+import 'doc/native_doc.dart' show ImageAccounting, accountImageNative;
 import 'doc/vi_doc.dart';
 import 'generated/block_views.dart';
+import 'generated/doc_tables.dart' show BlockFault;
 import 'heap/heap_writer.dart' show attributeHeapBody;
 import 'viparse.dart' show ViFormatException;
 
@@ -255,11 +255,13 @@ bool _eq(Uint8List a, Uint8List b) {
 }
 
 /// Byte accounting of a picture block, or null for any other tag.
-ViImageAccounting? imageAccounting(String tag, Uint8List payload) => switch (BlockTag.of(tag)) {
-  BlockTag.mngi => ViPngStream(payload).accounting(),
-  BlockTag.dsim => ViDataSpaceImage(payload).accounting,
-  _ => null,
-};
+ImageAccounting? imageAccounting(String tag, Uint8List payload) {
+  final blockTag = BlockTag.of(tag);
+  if (blockTag != BlockTag.mngi && blockTag != BlockTag.dsim) return null;
+  final counted = accountImageNative(fourCcWord(tag), payload);
+  if (counted.fault != BlockFault.none) throw ViFormatException('$tag: ${counted.fault.name}');
+  return counted;
+}
 
 /// Byte accounting of a metafile block, or null for any other tag.
 ViMetafileFrame? metafileFrame(String tag, Uint8List payload) => switch (BlockTag.of(tag)) {

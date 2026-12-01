@@ -489,9 +489,9 @@ void main() {
       expect((raster.width, raster.height, raster.depth), (2, 2, 24));
       expect((raster as ViDataSpaceRaster).pixels, px);
       expect(raster.serialize(), raster.serialize());
-      expect(() => ViDataSpaceImage(_iconSection(px)..[31] = 9), throwsA(isA<AssertionError>()));
-      expect(() => ViDataSpaceImage(_iconSection(px)..[0] = 1), throwsA(isA<AssertionError>()));
-      expect(() => ViDataSpaceImage(Uint8List(10)), throwsA(isA<AssertionError>()));
+      expect(() => ViDataSpaceImage(_iconSection(px)..[31] = 9), throwsA(isA<ViFormatException>()));
+      expect(() => ViDataSpaceImage(_iconSection(px)..[0] = 1), throwsA(isA<ViFormatException>()));
+      expect(() => ViDataSpaceImage(Uint8List(10)), throwsA(isA<ViFormatException>()));
       expect(
         ViDataSpaceImage(
           Uint8List(16)
@@ -635,7 +635,7 @@ void main() {
       'ViIcon8.new': ViIcon8.new,
       'ViIcon4.new': ViIcon4.new,
       'ViIcon1.new': ViIcon1.new,
-      'ViPngStream': ViPngStream.new,
+      'ViChunkStream': ViChunkStream.new,
       'ViPictPicture': ViPictPicture.new,
       'ViEmfMetafile': ViEmfMetafile.new,
       'ViTagStore': ViTagStore.new,

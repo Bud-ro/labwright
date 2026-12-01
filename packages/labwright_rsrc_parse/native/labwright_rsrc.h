@@ -273,6 +273,12 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_ICON8 = 39, /* `ViIcon8`, the body of `icl8`. */
   LW_BLOCK_LAYOUT_ICON4 = 40, /* `ViIcon4`, the body of `icl4`. */
   LW_BLOCK_LAYOUT_ICON1 = 41, /* `ViIcon1`, the body of `ICON`. */
+  LW_BLOCK_LAYOUT_PNG_STREAM = 42, /* `ViPngStream`, the body of `MNGI`. */
+  LW_BLOCK_LAYOUT_MNG_STREAM = 43, /* `ViMngStream`, the body of `MNGI`. */
+  LW_BLOCK_LAYOUT_DATA_SPACE_HEADER_ONLY = 44, /* `ViDataSpaceHeaderOnly`, the body of `DSIM`. */
+  LW_BLOCK_LAYOUT_DATA_SPACE_PNG = 45, /* `ViDataSpacePng`, the body of `DSIM`. */
+  LW_BLOCK_LAYOUT_DATA_SPACE_PADDED_PNG = 46, /* `ViDataSpacePaddedPng`, the body of `DSIM`. */
+  LW_BLOCK_LAYOUT_DATA_SPACE_RASTER = 47, /* `ViDataSpaceRaster`, the body of `DSIM`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
@@ -749,6 +755,29 @@ typedef struct lw_block_check {
    declared layout gives LW_BLOCK_LAYOUT_NONE and no fault. */
 lw_status lw_check_block(uint32_t tag, const uint8_t *bytes, size_t len, uint32_t version,
                          uint32_t flags, lw_block_check *out);
+
+/* How many bytes of a picture body its layout accounts for. `layout` is an `lw_block_layout`
+   and `fault` an `lw_block_fault`; the counts are zero when the body faults or its tag declares
+   no picture. `model_bytes` are the header, the framing of every chunk, each checksum that
+   verifies, the data of chunks that are not compressed and the pixels of a raster;
+   `copied_bytes` are the compressed data, the checksums that do not verify and the trailer.
+   `compressed_content_bytes` of the compressed data inflate, to `inflated_content_bytes`. */
+typedef struct lw_image_accounting {
+  uint32_t layout;
+  uint32_t fault;
+  uint32_t model_bytes;
+  uint32_t copied_bytes;
+  uint32_t chunks;
+  uint32_t crc_verified;
+  uint32_t compressed_content_bytes;
+  uint32_t inflated_content_bytes;
+} lw_image_accounting;
+
+/* Holds the `len` bytes of an `MNGI` or `DSIM` body to the layout the tag declares, verifies
+   the checksum of every chunk, inflates the compressed ones and writes the count to `*out`.
+   No document is built and no block handed over. */
+lw_status lw_account_image(uint32_t tag, const uint8_t *bytes, size_t len,
+                           lw_image_accounting *out);
 
 /* Re-emits the document's file with `edits` applied; their payloads lie back to back in
    `payloads`. `flags` are `lw_emit_flag` bits. A section of either space whose data moves has

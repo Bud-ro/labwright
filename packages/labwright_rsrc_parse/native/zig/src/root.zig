@@ -10,6 +10,7 @@ pub const catalogue = @import("catalogue.zig");
 pub const container = @import("container.zig");
 pub const data_space = @import("data_space.zig");
 pub const heap = @import("heap.zig");
+pub const images = @import("images.zig");
 pub const inflate = @import("inflate.zig");
 pub const snippet = @import("snippet.zig");
 pub const spans = @import("spans.zig");
@@ -148,6 +149,7 @@ pub const Doc = struct {
 test {
     _ = bytes;
     _ = @import("tests.zig");
+    _ = images;
     _ = inflate;
     _ = snippet;
     _ = spans;

@@ -915,16 +915,20 @@ Future<Map<int, ui.Image>> xnodeFacadesFromSections(
   ];
   final out = <int, ui.Image>{};
   for (var k = 0; k < xnodes.length && k < dsims.length; k++) {
-    final payload = dsims[k].bytes;
-    if (payload.length < 46) continue;
-    final image = ViDataSpaceImage(payload);
-    if (image is! ViDataSpacePng) continue;
-    final png = image.png;
-    final b = xnodes[k].absBounds!;
-    if (png.width != b.right - b.left || png.height != b.bottom - b.top) {
+    final ViDataSpaceImage image;
+    try {
+      image = ViDataSpaceImage.ofSection(dsims[k]);
+    } on ViFormatException {
       continue;
     }
-    final codec = await ui.instantiateImageCodec(png.serialize());
+    final png = image.png;
+    final width = image.pngWidth, height = image.pngHeight;
+    if (png == null || width == null || height == null) continue;
+    final b = xnodes[k].absBounds!;
+    if (width != b.right - b.left || height != b.bottom - b.top) {
+      continue;
+    }
+    final codec = await ui.instantiateImageCodec(png);
     final frame = await codec.getNextFrame();
     final data = await frame.image.toByteData();
     frame.image.dispose();
@@ -934,7 +938,7 @@ Future<Map<int, ui.Image>> xnodeFacadesFromSections(
       final magenta = px[i] == 255 && px[i + 1] == 0 && px[i + 2] == 255;
       px[i + 3] = magenta ? 0 : 255 - px[i + 3];
     }
-    out[xnodes[k].oid] = await imageFromRgba(px, png.width, png.height);
+    out[xnodes[k].oid] = await imageFromRgba(px, width, height);
   }
   return out;
 }

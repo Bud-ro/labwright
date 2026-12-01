@@ -337,6 +337,12 @@ pub const BlockLayout = enum(u8) {
     icon8,
     icon4,
     icon1,
+    png_stream,
+    mng_stream,
+    data_space_header_only,
+    data_space_png,
+    data_space_padded_png,
+    data_space_raster,
 };
 
 pub const ObjectFields = packed struct(u8) {
@@ -1411,4 +1417,15 @@ pub const BlockCheck = extern struct {
     fault_at: u32,
     end: u32,
     undecoded: u32,
+};
+
+pub const ImageAccounting = extern struct {
+    layout: u32 = 0,
+    fault: u32 = 0,
+    model_bytes: u32 = 0,
+    copied_bytes: u32 = 0,
+    chunks: u32 = 0,
+    crc_verified: u32 = 0,
+    compressed_content_bytes: u32 = 0,
+    inflated_content_bytes: u32 = 0,
 };

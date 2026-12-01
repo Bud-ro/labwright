@@ -14,15 +14,24 @@ enum Word {
 enum Access { none, read, write }
 
 class Extent {
-  const Extent.length(int this.length) : count = null, run = null, offset = null;
-  const Extent.count(String this.count) : length = null, run = null, offset = null;
-  const Extent.rest() : length = null, count = null, run = null, offset = null;
-  const Extent.located(String this.run, String this.offset) : length = null, count = null;
+  const Extent.length(int this.length) : count = null, run = null, offset = null, until = null, last = null;
+  const Extent.count(String this.count) : length = null, run = null, offset = null, until = null, last = null;
+  const Extent.rest() : length = null, count = null, run = null, offset = null, until = null, last = null;
+  const Extent.located(String this.run, String this.offset) : length = null, count = null, until = null, last = null;
+  const Extent.until(String this.until, String this.last) : length = null, count = null, run = null, offset = null;
   final int? length;
   final String? count;
   final String? run;
   final String? offset;
-  bool get isRest => length == null && count == null && run == null;
+  final String? until;
+  final String? last;
+  bool get isRest => length == null && count == null && run == null && until == null;
+}
+
+class Product {
+  const Product(this.factors, {required this.over});
+  final List<String> factors;
+  final int over;
 }
 
 sealed class Fld {
@@ -42,6 +51,9 @@ final class Int extends Fld {
     this.little = false,
     this.of,
     this.flags,
+    this.equals,
+    this.repeats,
+    this.product,
     super.as,
     super.access,
     super.optional,
@@ -50,6 +62,17 @@ final class Int extends Fld {
   final bool little;
   final String? of;
   final String? flags;
+  final int? equals;
+  final String? repeats;
+  final Product? product;
+}
+
+final class Const extends Fld {
+  const Const(super.name, this.bytes, super.doc) : text = null, super(access: Access.none);
+  const Const.text(super.name, String this.text, super.doc) : bytes = null, super(access: Access.none);
+  final List<int>? bytes;
+  final String? text;
+  List<int> get value => bytes ?? text!.codeUnits;
 }
 
 final class VersionWord extends Fld {
@@ -156,6 +179,12 @@ final class BodyLength extends Form {
 final class LengthField extends Form {
   const LengthField(this.field);
   final String field;
+}
+
+final class SignatureAt extends Form {
+  const SignatureAt(this.offset, this.bytes);
+  final int offset;
+  final List<int> bytes;
 }
 
 class Block {
@@ -1102,7 +1131,161 @@ const blocks = [
     ],
     family: 'ViLegacyIcon',
   ),
+  Block(
+    'ViPngStream',
+    ['MNGI'],
+    'PNG Image',
+    'A picture as a bare PNG stream, run to its `IEND` chunk, which ends the body; a body that does not begin '
+        'with the PNG signature is an MNG stream, [ViMngStream]. The `IHDR` chunk is 13 bytes in every corpus '
+        'stream, and every chunk carries the CRC-32 of its type and data. `images.zig` measures how much of a '
+        'stream is accounted for byte by byte.',
+    _pngStream,
+    family: 'ViChunkStream',
+    form: SignatureAt(0, _pngSignature),
+  ),
+  Block(
+    'ViMngStream',
+    ['MNGI'],
+    'MNG Animation',
+    'An animation as a bare MNG stream, run to its `MEND` chunk, which ends the body: an `MHDR` chunk of 28 '
+        'bytes in every corpus stream, then chunks that embed the `IHDR` to `IEND` chunks of each frame.',
+    [
+      Const('signature', [0x8a, 0x4d, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], '8a "MNG" 0d 0a 1a 0a.'),
+      Int('headerLength', Word.u32, 'Bytes of `MHDR` data: 28.', equals: 28, access: Access.none),
+      Const.text('headerType', 'MHDR', '`MHDR`.'),
+      Int('frameWidth', Word.u32, 'Frame width in pixels.'),
+      Int('frameHeight', Word.u32, 'Frame height in pixels.'),
+      Int('ticksPerSecond', Word.u32, 'Ticks per second.'),
+      Int('layerCount', Word.u32, 'Nominal layer count.'),
+      Int('frameCount', Word.u32, 'Nominal frame count.'),
+      Int('playTime', Word.u32, 'Nominal play time in ticks.'),
+      Int('simplicityProfile', Word.u32, 'The simplicity profile bits.'),
+      Int('headerCrc', Word.u32, 'CRC-32 of the type and data of `MHDR`.'),
+      Records(
+        'chunks',
+        _pngChunk,
+        'The chunks after `MHDR`, to `MEND`.',
+        Extent.until('type', 'MEND'),
+        access: Access.read,
+      ),
+    ],
+    family: 'ViChunkStream',
+  ),
+  Block(
+    'ViDataSpaceHeaderOnly',
+    ['DSIM'],
+    'Data-Space Image Header',
+    'A 16-byte body carrying only the geometry. No corpus section has this form.',
+    [
+      Int('zero0', Word.u32, 'Zero.', equals: 0, access: Access.none),
+      Int('width', Word.u16, 'Pixels per row.'),
+      Int('height', Word.u16, 'Rows.'),
+      Int('depth', Word.u16, 'Bits per pixel.'),
+      Unknown('unknown10', 'Three u16 words; roles TODO.', Extent.length(6)),
+    ],
+    family: 'ViDataSpaceImage',
+    form: BodyLength(16),
+  ),
+  Block(
+    'ViDataSpacePng',
+    ['DSIM'],
+    'Data-Space Image',
+    'A raster header followed by a PNG stream at 46 ([ViDataSpacePng]), by two bytes and a PNG stream at 48 '
+        '([ViDataSpacePaddedPng]) or by the packed pixels ([ViDataSpaceRaster]); a 16-byte body is '
+        '[ViDataSpaceHeaderOnly]. The header repeats its geometry, which must agree. The bytes after the stream '
+        'or the pixels are retained: 6 or 7 after most streams, none after most rasters; their layout is TODO.',
+    [..._dsimGeometry, _dsimPixelBytes, ..._dsimRepeat, ..._pngStream, _dsimTrailer],
+    family: 'ViDataSpaceImage',
+    form: SignatureAt(46, _pngSignature),
+  ),
+  Block(
+    'ViDataSpacePaddedPng',
+    ['DSIM'],
+    'Data-Space Image with a Word before its PNG',
+    'The form of [ViDataSpacePng] whose stream starts at 48: every corpus section of it is 8 bits deep with a '
+        'palette, and the last word of `unknown40` is 0x00FF.',
+    [
+      ..._dsimGeometry,
+      _dsimPixelBytes,
+      ..._dsimRepeat,
+      Unknown('unknown46', 'A u16: 0, or 0x8000 in four corpus sections; role TODO.', Extent.length(2)),
+      ..._pngStream,
+      _dsimTrailer,
+    ],
+    family: 'ViDataSpaceImage',
+    form: SignatureAt(48, _pngSignature),
+  ),
+  Block(
+    'ViDataSpaceRaster',
+    ['DSIM'],
+    'Data-Space Raster',
+    'The form of [ViDataSpacePng] whose body is the packed pixels, `depth` bits each: 24 bits in all but eight '
+        'corpus sections. The 24-bit raster is the picture a VI stores of itself.',
+    [
+      ..._dsimGeometry,
+      Int(
+        'pixelBytes',
+        Word.i32,
+        'width × height × depth / 8.',
+        product: Product(['width', 'height', 'depth'], over: 8),
+      ),
+      ..._dsimRepeat,
+      Bytes('pixels', 'The packed pixels, rows top to bottom.', Extent.count('pixelBytes')),
+      _dsimTrailer,
+    ],
+    family: 'ViDataSpaceImage',
+  ),
 ];
+
+const _pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const _pngChunk = Rec('PngChunk', 'One PNG or MNG chunk.', [
+  Int('length', Word.u32, 'Bytes of data.'),
+  Int('type', Word.u32, 'The chunk type, four characters.'),
+  Bytes('data', 'The data.', Extent.count('length')),
+  Int('crc', Word.u32, 'CRC-32 of the type and the data.'),
+]);
+const _pngStream = <Fld>[
+  Const('signature', _pngSignature, '89 "PNG" 0d 0a 1a 0a.'),
+  Int('headerLength', Word.u32, 'Bytes of `IHDR` data: 13.', equals: 13, access: Access.none),
+  Const.text('headerType', 'IHDR', '`IHDR`.'),
+  Int('imageWidth', Word.u32, 'Image width in pixels.'),
+  Int('imageHeight', Word.u32, 'Image height in pixels.'),
+  Int('bitDepth', Word.u8, 'Bits per sample or per palette index.'),
+  Int('colourType', Word.u8, '0 greyscale, 2 truecolour, 3 indexed, 4 greyscale with alpha, 6 truecolour with alpha.'),
+  Int('compression', Word.u8, 'Compression method: 0, deflate.'),
+  Int('filter', Word.u8, 'Filter method: 0.'),
+  Int('interlace', Word.u8, '0 for none, 1 for Adam7.'),
+  Int('headerCrc', Word.u32, 'CRC-32 of the type and data of `IHDR`.'),
+  Records(
+    'chunks',
+    _pngChunk,
+    'The chunks after `IHDR`, to `IEND`.',
+    Extent.until('type', 'IEND'),
+    access: Access.read,
+  ),
+];
+const _dsimGeometry = <Fld>[
+  Int('zero0', Word.u32, 'Zero.', equals: 0, access: Access.none),
+  Int('width', Word.u16, 'Pixels per row.'),
+  Int('height', Word.u16, 'Rows.'),
+  Int('depth', Word.u16, 'Bits per pixel: 8, 24 or 32.'),
+  Unknown('unknown10', 'Three u32 words; roles TODO.', Extent.length(12)),
+];
+const _dsimPixelBytes = Int('pixelBytes', Word.i32, 'Negative before a PNG stream; role TODO.');
+const _dsimRepeat = <Fld>[
+  Int('zero26', Word.u32, 'Zero.', equals: 0, access: Access.none),
+  Int('width2', Word.u16, 'Repeats width.', repeats: 'width', access: Access.none),
+  Int('height2', Word.u16, 'Repeats height.', repeats: 'height', access: Access.none),
+  Int('depth2', Word.u16, 'Repeats depth.', repeats: 'depth', access: Access.none),
+  Int('zero36', Word.u32, 'Zero.', equals: 0, access: Access.none),
+  Unknown('unknown40', 'Three u16 words: 0x00FF, 0xFFFF, then 0 or 0x00FF; roles TODO.', Extent.length(6)),
+];
+const _dsimTrailer = Unknown(
+  'trailer',
+  'The bytes after the stream or the pixels, retained; layout TODO.',
+  Extent.rest(),
+  access: Access.read,
+);
 
 const _ownPool =
     'A type pool of its own, with one top-level type. The descriptors are in the grammar of `VCTP` when the '

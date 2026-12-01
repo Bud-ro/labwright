@@ -7,13 +7,9 @@ import '../corpus_dirs.dart';
 
 const _probes = <String, List<(String, bool Function(Uint8List))>>{
   'VICD': [('VICD', _vicd)],
-  'DSIM': [('DSIM', _dsim)],
-  'MNGI': [('MNGI', _mngi)],
 };
 
 bool _vicd(Uint8List b) => ViCompiledCode(b).codeSize >= 0;
-bool _dsim(Uint8List b) => ViDataSpaceImage(b).width >= 0;
-bool _mngi(Uint8List b) => ViPngStream(b).chunkCount > 0;
 
 const _linkInfoTags = {'LIvi', 'LIbd', 'LIfp', 'LIds'};
 

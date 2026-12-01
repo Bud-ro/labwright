@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'block_view.dart';
+import 'doc/vi_doc.dart';
 import 'generated/block_views.dart';
 import 'generated/catalogue.dart';
+import 'viparse.dart' show ViFormatException;
 
 const List<int> emptyPasswordDigest = [
   0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, //
@@ -18,6 +20,75 @@ const int _autoHandlesMenusMask = 1 << 2;
 const int _predefinedFontSlots = 3;
 const int _boldWeight = 1000;
 const int _firstSlotDigit = 0x30;
+
+const int _rgbDepth = 24;
+
+extension ViChunkStreamFrame on ViChunkStream {
+  int get width => switch (this) {
+    ViPngStream(:final imageWidth) => imageWidth,
+    ViMngStream(:final frameWidth) => frameWidth,
+  };
+  int get height => switch (this) {
+    ViPngStream(:final imageHeight) => imageHeight,
+    ViMngStream(:final frameHeight) => frameHeight,
+  };
+}
+
+extension ViDataSpaceImageBody on ViDataSpaceImage {
+  int get width => switch (this) {
+    ViDataSpaceHeaderOnly(:final width) ||
+    ViDataSpacePng(:final width) ||
+    ViDataSpacePaddedPng(:final width) ||
+    ViDataSpaceRaster(:final width) => width,
+  };
+  int get height => switch (this) {
+    ViDataSpaceHeaderOnly(:final height) ||
+    ViDataSpacePng(:final height) ||
+    ViDataSpacePaddedPng(:final height) ||
+    ViDataSpaceRaster(:final height) => height,
+  };
+  int get depth => switch (this) {
+    ViDataSpaceHeaderOnly(:final depth) ||
+    ViDataSpacePng(:final depth) ||
+    ViDataSpacePaddedPng(:final depth) ||
+    ViDataSpaceRaster(:final depth) => depth,
+  };
+  int? get pngOffset => switch (this) {
+    ViDataSpacePng() => ViDataSpacePng.layout.minSize - ViPngStream.layout.minSize,
+    ViDataSpacePaddedPng() => ViDataSpacePaddedPng.layout.minSize - ViPngStream.layout.minSize,
+    ViDataSpaceHeaderOnly() || ViDataSpaceRaster() => null,
+  };
+  Uint8List get trailer => switch (this) {
+    ViDataSpacePng(:final trailer) ||
+    ViDataSpacePaddedPng(:final trailer) ||
+    ViDataSpaceRaster(:final trailer) => trailer,
+    ViDataSpaceHeaderOnly() => Uint8List(0),
+  };
+  Uint8List? get png => switch (pngOffset) {
+    final at? => Uint8List.sublistView(view, at, view.lengthInBytes - trailer.length),
+    null => null,
+  };
+  int? get pngWidth => switch (this) {
+    ViDataSpacePng(:final imageWidth) || ViDataSpacePaddedPng(:final imageWidth) => imageWidth,
+    ViDataSpaceHeaderOnly() || ViDataSpaceRaster() => null,
+  };
+  int? get pngHeight => switch (this) {
+    ViDataSpacePng(:final imageHeight) || ViDataSpacePaddedPng(:final imageHeight) => imageHeight,
+    ViDataSpaceHeaderOnly() || ViDataSpaceRaster() => null,
+  };
+}
+
+ViDataSpaceRaster? rgbIconFromSections(Iterable<ViSection> sections) {
+  for (final section in sections) {
+    if (section.tag != BlockTag.dsim.tag) continue;
+    try {
+      if (ViDataSpaceImage.ofSection(section) case ViDataSpaceRaster(depth: _rgbDepth) && final raster) return raster;
+    } on ViFormatException {
+      continue;
+    }
+  }
+  return null;
+}
 
 extension ViFontTableEntries on ViFontTable {
   int get nameTableOffset => ViFontTable.layout.minSize + ViFontEntry.layout.size! * fontCount;
