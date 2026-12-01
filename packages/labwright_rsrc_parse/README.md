@@ -43,7 +43,8 @@ through the same binding, tests and benchmarks. A relative path counts from that
 builds it for `wasm32-freestanding`, and `zig build bench -- <directory> [passes]` times it
 over a directory of VIs. `zig build fuzz -- <directory> [rounds] [seed] [stride]` parses, walks,
 inflates, decodes the types of and re-emits mutations of every VI in a `ReleaseSafe` build, where an out-of-bounds
-index or an overflow stops the run with the file and round it happened on.
+index or an overflow stops the run with the file and round it happened on. Each round also lays
+a data space and a bare tag value out by a random lattice of types that share members.
 
 `native/labwright_rsrc.h` is the whole contract, generated from `tool/doc_schema.dart`: a few
 entry points, no callbacks and no state between calls. A parse returns one block, a single
@@ -91,7 +92,10 @@ given alone.
 Every `DFDS` section is laid out too: a row of `data_space` names the map, the pool and
 the version word it was laid out by, and `data_space_slot` has a row per stored value. The
 values of a variant saved before LabVIEW 8.6 are walked through the descriptors the variant
-carries, which leave no rows. `ViDataSpace` reads the rows when it is given the bytes of the
+carries, which leave no rows. The values of one parse are walked within an allowance of
+`LW_VALUE_STEPS_PER_BYTE` visits per byte of the file and its inflated payloads, which a pool
+whose clusters share members cannot outgrow; a data space past it has the fault `work`.
+`ViDataSpace` reads the rows when it is given the bytes of the
 parsed section and the context `dataSpaceContexts` made for it, and parses a body given with
 any other context as loose sections. The map flags and the measurement flavours are catalogues.
 The heap, attribute, class, block-tag, type-code, refnum-kind, measurement-flavour and map-flag catalogues in `lib/src/generated/catalogue.dart` and
