@@ -51,11 +51,33 @@ const Placement = struct {
 
 const Agreement = struct { view: bool, items: bool };
 
-fn agreement(layout: Layout, body: []const u8, items: []const u32) Agreement {
+fn placeRecord(comptime list: []const lw.blocks.Field, record: *const lw.blocks.Record(list), elements: *Placement) Allocator.Error!bool {
+    var placed = true;
+    inline for (list) |field| {
+        switch (field.kind) {
+            .variant => placed = elements.take(record.get(field.name).ptr - record.body.ptr) and placed,
+            .pstrs => {
+                var strings = record.get(field.name);
+                while (strings.next()) |text| placed = elements.take(text.ptr - record.body.ptr - lw.blocks.pascal_length_len) and placed;
+            },
+            .records => |records| if (comptime lw.blocks.fixedLenOf(records.fields) == null) {
+                var entries = record.get(field.name);
+                while (try entries.next()) |entry| {
+                    placed = elements.take(entry.starts[0]) and placed;
+                    placed = try placeRecord(records.fields, &entry, elements) and placed;
+                }
+            },
+            else => {},
+        }
+    }
+    return placed;
+}
+
+fn agreement(layout: Layout, body: []const u8, items: []const u32, context: lw.blocks.Context) Allocator.Error!Agreement {
     switch (layout) {
         .none => return .{ .view = true, .items = items.len == 0 },
         inline else => |declared| {
-            const view = lw.blocks.View(declared).init(body) orelse return .{ .view = false, .items = false };
+            const view = try lw.blocks.View(declared).initIn(context, body) orelse return .{ .view = false, .items = false };
             const list = comptime lw.block_layouts.fieldsOf(declared);
             const slots = comptime lw.blocks.markSlots(list);
             if (items.len < slots) return .{ .view = true, .items = false };
@@ -77,17 +99,10 @@ fn agreement(layout: Layout, body: []const u8, items: []const u32) Agreement {
                             if (run_bytes.ptr != body.ptr + view.starts[index]) return .{ .view = false, .items = false };
                         } else if (view.starts[index] != body.len) return .{ .view = false, .items = false };
                     },
-                    .pstrs => {
-                        var strings = value;
-                        while (strings.next()) |text| placed = elements.take(text.ptr - body.ptr - lw.blocks.pascal_length_len) and placed;
-                    },
-                    .records => |records| if (comptime lw.blocks.fixedLenOf(records.fields) == null) {
-                        var entries = value;
-                        while (entries.next()) |entry| placed = elements.take(entry.starts[0]) and placed;
-                    },
                     else => {},
                 }
             }
+            placed = try placeRecord(list, &view, &elements) and placed;
             return .{ .view = at == body.len, .items = placed and fields.next == fields.items.len and elements.next == elements.items.len };
         },
     }
@@ -103,6 +118,10 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     }
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(vi.gpa);
+    const library = tables.container.len != 0 and tables.container.items(.file_type)[0] == @backingInt(lw.container.FileType.library);
+    const version: ?lw.blocks.Version = if (library) null else if (std.mem.indexOfScalar(u32, tables.section.items(.tag), lw.catalogue.BlockTag.vers.word())) |vers| saved: {
+        break :saved if (lw.data_space.versionWord(doc.stored(common.sectionId(vers)))) |word| .of(word) else null;
+    } else null;
     for (tables.section.items(.tag), 0..) |tag, section| {
         const layout = rows.items(.layout)[section];
         const body = doc.body(common.sectionId(section));
@@ -125,12 +144,12 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         add(counts, .undecoded, rows.items(.undecoded)[section]);
         add(counts, .end_differs, @intFromBool(rows.items(.end)[section] != body.len));
         out.clearRetainingCapacity();
-        const fault = try lw.blocks.encode(vi.gpa, &out, layout, body);
+        const fault = try lw.blocks.encode(vi.gpa, &out, layout, body, version);
         add(counts, .reencode_differs, @intFromBool(fault != .none or !std.mem.eql(u8, out.items, body)));
         const first = rows.items(.items_first)[section];
         const count = rows.items(.items_count)[section];
         add(counts, .items, count);
-        const agreed = agreement(layout, body, tables.block_item.items(.at)[first..][0..count]);
+        const agreed = try agreement(layout, body, tables.block_item.items(.at)[first..][0..count], .{ .gpa = vi.gpa, .version = version });
         add(counts, .view_differs, @intFromBool(!agreed.view));
         add(counts, .item_differs, @intFromBool(!agreed.items));
     }

@@ -267,6 +267,7 @@ pub const BlockFault = enum(u8) {
     value,
     version,
     types,
+    variant,
     unread,
 };
 
@@ -320,6 +321,8 @@ pub const BlockLayout = enum(u8) {
     bookmark_list,
     vers_block,
     save_record,
+    tag_store,
+    diagram_tag_store,
     connector_pane_index,
     connector_pane_inline,
     front_panel_type_index,

@@ -305,6 +305,9 @@ enum BlockFault {
   /// The type descriptors do not decode; the row of `type_pool` for the section says why.
   types,
 
+  /// A value stored bare does not walk as a flattened variant; `faultAt` is where the walk stops.
+  variant,
+
   /// The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read.
   unread;
 
@@ -455,6 +458,12 @@ enum BlockLayout {
 
   /// `ViSaveRecord`, the body of `LVSR`.
   saveRecord,
+
+  /// `ViTagStore`, the body of `VITS`.
+  tagStore,
+
+  /// `ViDiagramTagStore`, the body of `BDTS`.
+  diagramTagStore,
 
   /// `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`.
   connectorPaneIndex,

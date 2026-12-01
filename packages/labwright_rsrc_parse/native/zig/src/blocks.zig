@@ -94,6 +94,25 @@ pub fn codesOf(comptime Catalogue: type) []const i64 {
 pub const float_len = @sizeOf(f32);
 pub const pascal_length_len = @sizeOf(u8);
 
+pub const length_scalar: Scalar = .{ .word = .u32 };
+
+pub const Framing = enum { inclusive, bare, length_prefixed };
+
+pub const Framings = struct {
+    bare_from: Version,
+    length_prefixed_from: Version,
+
+    pub fn of(framings: Framings, version: Version) Framing {
+        if (version.isAtLeast(framings.length_prefixed_from)) return .length_prefixed;
+        return if (version.isAtLeast(framings.bare_from)) .bare else .inclusive;
+    }
+};
+
+pub const Context = struct {
+    gpa: Allocator,
+    version: ?Version,
+};
+
 pub const Extent = union(enum) {
     fixed: u32,
     counted: u8,
@@ -110,6 +129,7 @@ pub const Kind = union(enum) {
     pstr,
     pstrs: Extent,
     records: struct { fields: []const Field, extent: Extent },
+    variant: Framings,
     types: Pooled,
 };
 
@@ -137,7 +157,7 @@ pub fn fixedLen(field: Field) ?usize {
         .bytes => |extent| fixedCount(extent),
         .unknown => |unknown| fixedCount(unknown.extent),
         .words => |words| if (fixedCount(words.extent)) |count| count * words.scalar.word.len() else null,
-        .pstr, .pstrs, .types => null,
+        .pstr, .pstrs, .variant, .types => null,
         .records => |records| if (fixedCount(records.extent)) |count| count * (fixedLenOf(records.fields) orelse return null) else null,
     };
 }
@@ -172,6 +192,7 @@ pub fn minLenOf(list: []const Field) usize {
             .pstr => pascal_length_len,
             .pstrs => |extent| (fixedCount(extent) orelse 0) * pascal_length_len,
             .records => |records| (fixedCount(records.extent) orelse 0) * minLenOf(records.fields),
+            .variant => length_scalar.word.len(),
             .types => 0,
         };
     }
@@ -188,15 +209,36 @@ pub fn markSlots(list: []const Field) usize {
     return slots;
 }
 
+pub fn readsVersion(list: []const Field) bool {
+    for (list) |field| {
+        switch (field.kind) {
+            .variant => return true,
+            .records => |records| if (readsVersion(records.fields)) return true,
+            else => {},
+        }
+    }
+    return false;
+}
+
 fn Walk(comptime Visitor: type) type {
     return struct {
         body: []const u8,
         visitor: *Visitor,
+        context: ?Context = null,
+        types: ?*builder.Builder = null,
+        section: usize = 0,
         fault: t.BlockFault = .none,
         fault_at: usize = 0,
 
         const Self = @This();
-        const Error = error{Fault} || Visitor.Error;
+        const Error = error{Fault} || Allocator.Error || Visitor.Error;
+
+        fn flattened(w: *Self, context: Context, version: Version, at: usize) Error!usize {
+            var scratch: builder.Builder = .{ .gpa = context.gpa };
+            defer scratch.deinit();
+            const walked = try data_space.flattenedEnd(w.types orelse &scratch, w.body, w.section, version, at);
+            return walked.end orelse w.fail(.variant, walked.fault_at);
+        }
 
         fn fail(w: *Self, fault: t.BlockFault, at: usize) error{Fault} {
             w.fault = fault;
@@ -310,6 +352,27 @@ fn Walk(comptime Visitor: type) type {
                     }
                     return end;
                 },
+                .variant => |framings| {
+                    const context = w.context orelse return w.fail(.version, at);
+                    const version = context.version orelse return w.fail(.version, at);
+                    const framing = framings.of(version);
+                    var value = at;
+                    var end: usize = undefined;
+                    if (framing == .bare) {
+                        end = try w.flattened(context, version, at);
+                    } else {
+                        const size = length_scalar.word.len();
+                        if (size > body.len - at) return w.fail(.truncated, at);
+                        const stated: usize = length_scalar.bits(body, at);
+                        value = at + size;
+                        const held = if (framing == .inclusive) std.math.sub(usize, stated, size) catch return w.fail(.extent, at) else stated;
+                        if (held > body.len - value) return w.fail(.extent, at);
+                        end = value + held;
+                    }
+                    try w.visitor.item(value);
+                    try w.visitor.variant(framing, body[value..end]);
+                    return end;
+                },
                 .types => {
                     try w.visitor.bytes(body[at..], false);
                     return body.len;
@@ -366,6 +429,8 @@ const Sink = struct {
         if (undecoded) sink.undecoded += run.len;
     }
 
+    fn variant(_: *Sink, _: Framing, _: []const u8) Error!void {}
+
     fn item(sink: *Sink, at: usize) Error!void {
         const b = sink.b orelse return;
         const row = try builder.add(t.BlockItem, &b.lists.block_item, b.gpa);
@@ -378,7 +443,7 @@ const Sink = struct {
     }
 };
 
-fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, starts: []u32) Allocator.Error!Decoded {
+fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, starts: []u32, context: ?Context, section: usize) Allocator.Error!Decoded {
     var sink: Sink = .{ .b = b };
     if (b) |into| {
         const items = &into.lists.block_item;
@@ -387,7 +452,7 @@ fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, start
         try builder.reserve(t.BlockItem, items, into.gpa, slots);
         items.len += slots;
     }
-    var walk: Walk(Sink) = .{ .body = body, .visitor = &sink };
+    var walk: Walk(Sink) = .{ .body = body, .visitor = &sink, .context = context, .types = b, .section = section };
     walk.run(list, starts) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Fault => {
@@ -400,7 +465,7 @@ fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, start
 
 pub fn decode(layout: t.BlockLayout, body: []const u8) Decoded {
     var starts: [layouts.max_fields + 1]u32 = undefined;
-    return decodeInto(null, layouts.fieldsOf(layout), body, &starts) catch |err| switch (err) {
+    return decodeInto(null, layouts.fieldsOf(layout), body, &starts, null, 0) catch |err| switch (err) {
         error.OutOfMemory => unreachable,
     };
 }
@@ -426,7 +491,8 @@ fn decodeTypes(b: *builder.Builder, pooled: Pooled, body: []const u8, section: u
 }
 
 pub fn check(gpa: Allocator, layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!Decoded {
-    const decoded = decode(layout, body);
+    var starts: [layouts.max_fields + 1]u32 = undefined;
+    const decoded = try decodeInto(null, layouts.fieldsOf(layout), body, &starts, .{ .gpa = gpa, .version = version }, 0);
     const pooled = pooledOf(layouts.fieldsOf(layout)) orelse return decoded;
     if (decoded.fault != .none) return decoded;
     var b: builder.Builder = .{ .gpa = gpa };
@@ -498,14 +564,23 @@ const Encoder = struct {
         try encoder.out.appendSlice(encoder.gpa, run);
     }
 
+    fn variant(encoder: *Encoder, framing: Framing, value: []const u8) Error!void {
+        switch (framing) {
+            .bare => {},
+            .length_prefixed => try encoder.int(length_scalar, @intCast(value.len)),
+            .inclusive => try encoder.int(length_scalar, @intCast(value.len + length_scalar.word.len())),
+        }
+        try encoder.out.appendSlice(encoder.gpa, value);
+    }
+
     fn item(_: *Encoder, _: usize) Error!void {}
 
     fn mark(_: *Encoder, _: usize, _: usize) Error!void {}
 };
 
-pub fn encode(gpa: Allocator, out: *std.ArrayList(u8), layout: t.BlockLayout, body: []const u8) Allocator.Error!t.BlockFault {
+pub fn encode(gpa: Allocator, out: *std.ArrayList(u8), layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!t.BlockFault {
     var encoder: Encoder = .{ .gpa = gpa, .out = out };
-    var walk: Walk(Encoder) = .{ .body = body, .visitor = &encoder };
+    var walk: Walk(Encoder) = .{ .body = body, .visitor = &encoder, .context = .{ .gpa = gpa, .version = version } };
     var starts: [layouts.max_fields + 1]u32 = undefined;
     walk.run(layouts.fieldsOf(layout), &starts) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
@@ -544,10 +619,11 @@ pub fn Records(comptime list: []const Field) type {
         body: []const u8,
         at: usize,
         end: usize,
+        context: ?Context,
 
-        pub fn next(records: *@This()) ?Record(list) {
+        pub fn next(records: *@This()) Allocator.Error!?Record(list) {
             if (records.at >= records.end) return null;
-            const record = Record(list).at(records.body, records.at);
+            const record = try Record(list).at(records.body, records.at, records.context);
             records.at = record.starts[list.len];
             return record;
         }
@@ -559,7 +635,7 @@ fn Value(comptime field: Field) type {
         .int => |scalar| scalar.word.Int(),
         .version => VersionWord,
         .float => f32,
-        .bytes, .unknown, .pstr, .types => []const u8,
+        .bytes, .unknown, .pstr, .variant, .types => []const u8,
         .words => |words| Words(words.scalar),
         .pstrs => PStrs,
         .records => |records| Records(records.fields),
@@ -586,6 +662,8 @@ const Skip = struct {
 
     fn bytes(_: *Skip, _: []const u8, _: bool) Error!void {}
 
+    fn variant(_: *Skip, _: Framing, _: []const u8) Error!void {}
+
     fn item(_: *Skip, _: usize) Error!void {}
 
     fn mark(_: *Skip, _: usize, _: usize) Error!void {}
@@ -595,22 +673,28 @@ pub fn Record(comptime list: []const Field) type {
     return struct {
         body: []const u8,
         starts: [list.len + 1]u32,
+        context: ?Context,
 
         const Self = @This();
 
         pub fn init(body: []const u8) ?Self {
-            var record: Self = .{ .body = body, .starts = undefined };
-            const decoded = decodeInto(null, list, body, &record.starts) catch |err| switch (err) {
+            return initIn(null, body) catch |err| switch (err) {
                 error.OutOfMemory => unreachable,
             };
+        }
+
+        pub fn initIn(context: ?Context, body: []const u8) Allocator.Error!?Self {
+            var record: Self = .{ .body = body, .starts = undefined, .context = context };
+            const decoded = try decodeInto(null, list, body, &record.starts, context, 0);
             return if (decoded.fault == .none) record else null;
         }
 
-        fn at(body: []const u8, start: usize) Self {
-            var record: Self = .{ .body = body, .starts = undefined };
+        fn at(body: []const u8, start: usize, context: ?Context) Allocator.Error!Self {
+            var record: Self = .{ .body = body, .starts = undefined, .context = context };
             var skip: Skip = .{};
-            var walk: Walk(Skip) = .{ .body = body, .visitor = &skip };
+            var walk: Walk(Skip) = .{ .body = body, .visitor = &skip, .context = context };
             _ = walk.fields(list, start, &record.starts) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
                 error.Fault => unreachable,
             };
             return record;
@@ -633,7 +717,8 @@ pub fn Record(comptime list: []const Field) type {
                 .pstr => body[start + pascal_length_len .. end],
                 .words => .{ .bytes = body[start..end] },
                 .pstrs => .{ .bytes = body[start..end] },
-                .records => .{ .body = body, .at = start, .end = end },
+                .records => .{ .body = body, .at = start, .end = end, .context = record.context },
+                .variant => |framings| body[if (framings.of(record.context.?.version.?) == .bare) start else start + length_scalar.word.len()..end],
             };
         }
 
@@ -680,7 +765,8 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
             } else {
                 budget -= len;
                 const list = layouts.fieldsOf(layout);
-                var decoded = try decodeInto(b, list, body, &starts);
+                const context: ?Context = if (readsVersion(list)) .{ .gpa = b.gpa, .version = try versions.of(b, file, section) } else null;
+                var decoded = try decodeInto(b, list, body, &starts, context, section);
                 if (decoded.fault == .none) if (pooledOf(list)) |pooled| {
                     const left = b.typeBudget(file);
                     if (len > left) {

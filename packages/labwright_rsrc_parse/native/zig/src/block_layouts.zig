@@ -36,6 +36,18 @@ pub const bookmark_entry_b = [_]Field{
     .{ .name = "text", .kind = .{ .bytes = .{ .counted = 1 } } },
 };
 
+pub const tag_entry = [_]Field{
+    .{ .name = "name_length", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "name", .kind = .{ .bytes = .{ .counted = 0 } } },
+    .{ .name = "value", .kind = .{ .variant = .{ .bare_from = .{ .major = 8, .minor = 0 }, .length_prefixed_from = .{ .major = 15, .minor = 0 } } } },
+};
+
+pub const diagram_tag_object = [_]Field{
+    .{ .name = "oid", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "tag_count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "tags", .kind = .{ .records = .{ .fields = &tag_entry, .extent = .{ .counted = 1 } } } },
+};
+
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
 };
@@ -255,6 +267,16 @@ pub const save_record = [_]Field{
     .{ .name = "unknown144", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } }, .optional = true },
 };
 
+pub const tag_store = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "entries", .kind = .{ .records = .{ .fields = &tag_entry, .extent = .{ .counted = 0 } } } },
+};
+
+pub const diagram_tag_store = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "objects", .kind = .{ .records = .{ .fields = &diagram_tag_object, .extent = .{ .counted = 0 } } } },
+};
+
 pub const connector_pane_index = [_]Field{
     .{ .name = "type_index", .kind = .{ .int = .{ .word = .u16 } } },
 };
@@ -321,6 +343,8 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .bookmark_list => &bookmark_list,
         .vers_block => &vers_block,
         .save_record => &save_record,
+        .tag_store => &tag_store,
+        .diagram_tag_store => &diagram_tag_store,
         .connector_pane_index => &connector_pane_index,
         .connector_pane_inline => &connector_pane_inline,
         .front_panel_type_index => &front_panel_type_index,
@@ -364,6 +388,8 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.bkmk) => .bookmark_list,
         @backingInt(Tag.vers) => .vers_block,
         @backingInt(Tag.lvsr) => .save_record,
+        @backingInt(Tag.vits) => .tag_store,
+        @backingInt(Tag.bdts) => .diagram_tag_store,
         @backingInt(Tag.conp), @backingInt(Tag.cpc2) => if (body.len == 2) .connector_pane_index else .connector_pane_inline,
         @backingInt(Tag.fptd) => if (body.len == 2) .front_panel_type_index else if (blocks.holdsLength(.{ .word = .u16 }, body, 0)) .front_panel_type_labview7 else .front_panel_type_inline,
         @backingInt(Tag.icl8) => .icon8,

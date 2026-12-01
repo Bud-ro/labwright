@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'blocks/BDHb_BDHc_BDHP_block_diagram.dart';
-import 'blocks/BDTS_diagram_tag_store.dart';
 import 'blocks/DFDS_default_data_space.dart';
 import 'blocks/DSIM_data_space_image.dart';
 import 'blocks/DTHP_data_type_heap.dart';
@@ -14,7 +13,6 @@ import 'blocks/TM80_type_map.dart';
 import 'blocks/VCTP_type_pool.dart';
 import 'blocks/VICD_compiled_code.dart';
 import 'blocks/VINS_embedded_vis.dart';
-import 'blocks/VITS_tag_store.dart';
 import 'blocks/WEMF_metafile.dart';
 import 'byte_layout.dart';
 import 'byte_record.dart';
@@ -43,8 +41,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.hlpp => ViPath.new,
   BlockTag.dllp => ViPath.new,
   BlockTag.ftab => ViFontTable.new,
-  BlockTag.vits => ViTagStore.new,
-  BlockTag.bdts => ViDiagramTagStore.new,
   _ => declaredDecoderOf(tag),
 };
 
@@ -68,8 +64,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.hlpp => ViPath.layout,
   BlockTag.dllp => ViPath.layout,
   BlockTag.ftab => ViFontTable.layout,
-  BlockTag.vits => ViTagStore.layout,
-  BlockTag.bdts => ViDiagramTagStore.layout,
   _ => declaredLayoutOf(tag),
 };
 

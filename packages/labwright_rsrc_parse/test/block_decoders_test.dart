@@ -141,23 +141,19 @@ void main() {
     expect(() => ViFontTable(Uint8List(6)), throwsA(isA<AssertionError>()));
   });
 
-  test('decodeDiagramTagStore: objects with their VITS-framed tags tile the payload', () {
-    const boolVariant = [0x20, 0x00, 0x80, 0x00, 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1, 0, 0, 1, 0, 0, 0, 0];
-    final tag = [0, 0, 0, 3, ...'SIM'.codeUnits, 0, 0, 0, boolVariant.length, ...boolVariant];
-    final payload = u8([0, 0, 0, 2, 0, 0, 0, 0x42, 0, 0, 0, 1, ...tag, 0, 0, 0x05, 0x59, 0, 0, 0, 0]);
-    final store = ViDiagramTagStore(payload);
-    expect(store.declaredCount, 2);
-    expect(store.objects.map((o) => (o.oid, o.tags.length)), [(0x42, 1), (0x559, 0)]);
-    expect(store.objects.first.tags.single.name, 'SIM');
-    expect(store.objects.first.tags.single.value, boolVariant);
-    expect(store.serialize(), viewOf(payload));
-    expect(() => ViDiagramTagStore(u8([0, 0, 0, 1, 0, 0, 0, 0x42])), throwsA(isA<AssertionError>()));
-  });
-
-  test('decodeTagStore: length-prefixed, bare and LabVIEW 7 inclusive-length values', () {
+  test('tag store views list the entries the parse placed, framed by the version of the file', () {
     Uint8List entry(String name, List<int> value) => u8([0, 0, 0, name.length, ...name.codeUnits, ...value]);
     const version20 = [0x20, 0x00, 0x80, 0x00];
     const boolVariant = [...version20, 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1, 0, 0, 1, 0, 0, 0, 0];
+    T inFile<T>(String tag, List<int> version, Uint8List body, T Function(ViSection section) read) {
+      final doc = ViDoc.loose([(tag: tag, bytes: body), (tag: 'vers', bytes: u8(version))]);
+      try {
+        return read(doc.sections.first);
+      } finally {
+        doc.dispose();
+      }
+    }
+
     final prefixed = u8([
       0,
       0,
@@ -165,29 +161,19 @@ void main() {
       1,
       ...entry('NI.LV.All.SourceOnly', [0, 0, 0, boolVariant.length, ...boolVariant]),
     ]);
-    final store = ViTagStore(prefixed);
-    expect((store.declaredCount, store.entries.length), (1, 1));
-    expect(
-      (store.entries.single.name, store.entries.single.framing),
-      ('NI.LV.All.SourceOnly', ViTagValueFraming.lengthPrefixed),
-    );
-    expect(store.entries.single.value, boolVariant);
-    expect(store.serialize(), viewOf(prefixed));
-
-    const strings = [
-      0x12, 0x00, 0x80, 0x04, 0, 0, 0, 2, // version 12, two type descriptors
-      0, 8, 0, 0x30, 0xff, 0xff, 0xff, 0xff, // string
-      0, 12, 0, 0x40, 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0, // 1-d array of the string
-      0, 1, 0, 1, // has value, of type 1
-      0, 0, 0, 2, 0, 0, 0, 4, 0x44, 0x66, 0x6c, 0x74, 0, 0, 0, 3, 0x4d, 0x61, 0x63, // ["Dflt", "Mac"]
-      0, 0, 0, 0, // no attributes
-    ];
-    final bare = u8([0, 0, 0, 2, ...entry('NI.LV.ALL.goodSyntaxTargets', strings), ...entry('B', boolVariant)]);
-    final bareStore = ViTagStore(bare);
-    expect(bareStore.entries.map((e) => e.framing), [ViTagValueFraming.bare, ViTagValueFraming.bare]);
-    expect(bareStore.entries[0].value, strings);
-    expect(bareStore.entries[1].name, 'B');
-
+    inFile('VITS', version20, prefixed, (section) {
+      final store = ViTagStore.ofSection(section);
+      expect((store.declaredCount, store.entries.length), (1, 1));
+      expect(store.entries.single.name, 'NI.LV.All.SourceOnly');
+      expect(store.entries.single.value, boolVariant);
+      expect(store.serialize(), prefixed);
+    });
+    final bare = u8([0, 0, 0, 2, ...entry('A', boolVariant), ...entry('B', boolVariant)]);
+    inFile('VITS', [0x12, 0x00, 0x80, 0x04], bare, (section) {
+      final store = ViTagStore.ofSection(section);
+      expect([for (final e in store.entries) e.name], ['A', 'B']);
+      expect([for (final e in store.entries) e.value], [boolVariant, boolVariant]);
+    });
     const lv7 = [0, 4, 0, 0x21, 1, 0, 0, 0, 0];
     final inclusive = u8([
       0,
@@ -196,23 +182,26 @@ void main() {
       1,
       ...entry('NI.VI.HiddenNSLibOutOfDate', [0, 0, 0, lv7.length + 4, ...lv7]),
     ]);
-    final old = ViTagStore(inclusive);
-    expect(old.entries.single.framing, ViTagValueFraming.lengthPrefixedInclusive);
-    expect(old.entries.single.value, lv7);
-
-    expect(() => ViTagStore(u8([0, 0, 0, 1, 0, 0, 0, 1, 0x41, 0, 0, 0, 9])), throwsA(isA<AssertionError>()));
+    inFile('VITS', [0x07, 0x10, 0x80, 0x00], inclusive, (section) {
+      expect(ViTagStore.ofSection(section).entries.single.value, lv7);
+    });
+    expect(() => ViTagStore(prefixed), throwsA(isA<ViFormatException>()), reason: 'no version to go by');
     expect(
-      () => ViTagStore(
-        u8([
-          0,
-          0,
-          0,
-          2,
-          ...entry('A', [0, 0, 0, 0]),
-        ]),
-      ),
-      throwsA(isA<AssertionError>()),
+      () => inFile('VITS', version20, u8([0, 0, 0, 1, 0, 0, 0, 1, 0x41, 0, 0, 0, 9]), ViTagStore.ofSection),
+      throwsA(isA<ViFormatException>()),
     );
+
+    final tag = [0, 0, 0, 3, ...'SIM'.codeUnits, 0, 0, 0, boolVariant.length, ...boolVariant];
+    final diagram = u8([0, 0, 0, 2, 0, 0, 0, 0x42, 0, 0, 0, 1, ...tag, 0, 0, 0x05, 0x59, 0, 0, 0, 0]);
+    inFile('BDTS', version20, diagram, (section) {
+      final store = ViDiagramTagStore.ofSection(section);
+      expect(store.declaredCount, 2);
+      expect(store.objects.map((o) => (o.oid, o.tags.length)), [(0x42, 1), (0x559, 0)]);
+      expect(store.objects.first.tags.single.name, 'SIM');
+      expect(store.objects.first.tags.single.value, boolVariant);
+      expect(store.serialize(), diagram);
+    });
+    expect(() => ViDiagramTagStore(u8([0, 0, 0, 1, 0, 0, 0, 0x42])), throwsA(isA<ViFormatException>()));
   });
 
   test('decodeLinkInfo: header, count, terminator; entries walk with a version and stay unwalked without one', () {

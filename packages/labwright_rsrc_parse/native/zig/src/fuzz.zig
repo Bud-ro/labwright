@@ -223,11 +223,11 @@ fn checkBlocks(doc: *const lw.Doc) void {
     if (bodies > @as(u64, tables.file.len) + tables.inflated.len) @panic("the bodies read for blocks outgrow the bytes");
 }
 
-fn touch(comptime field: lw.blocks.Field, value: anytype) usize {
+fn touch(comptime field: lw.blocks.Field, value: anytype) std.mem.Allocator.Error!usize {
     return switch (field.kind) {
         .int, .float => @sizeOf(@TypeOf(value)),
         .version => lw.blocks.version_scalar.word.len(),
-        .bytes, .unknown, .pstr, .types => value.len,
+        .bytes, .unknown, .pstr, .variant, .types => value.len,
         .words => |words| sum: {
             var total: usize = 0;
             for (0..value.len()) |index| total += @sizeOf(@TypeOf(value.at(index)));
@@ -242,37 +242,40 @@ fn touch(comptime field: lw.blocks.Field, value: anytype) usize {
         .records => |records| sum: {
             var run = value;
             var total: usize = 0;
-            while (run.next()) |record| total += touchRecord(records.fields, &record);
+            while (try run.next()) |record| total += try touchRecord(records.fields, &record);
             break :sum total;
         },
     };
 }
 
-fn touchRecord(comptime list: []const lw.blocks.Field, record: *const lw.blocks.Record(list)) usize {
+fn touchRecord(comptime list: []const lw.blocks.Field, record: *const lw.blocks.Record(list)) std.mem.Allocator.Error!usize {
     var total: usize = 0;
-    inline for (list) |field| {
+    inline for (list, 0..) |field, index| {
         const value = record.get(field.name);
         if (field.optional) {
-            if (value) |held| total += touch(field, held);
-        } else total += touch(field, value);
+            if (value) |held| total += try touch(field, held);
+        } else total += try touch(field, value);
         if (field.kind == .pstr) total += lw.blocks.pascal_length_len;
+        if (field.kind == .variant) total += record.starts[index + 1] - record.starts[index] - value.len;
     }
     return total;
 }
 
-fn fuzzBlock(gpa: std.mem.Allocator, out: *std.ArrayList(u8), layout: lw.tables.BlockLayout, body: []const u8) !bool {
-    const decoded = lw.blocks.decode(layout, body);
+fn fuzzBlock(gpa: std.mem.Allocator, out: *std.ArrayList(u8), layout: lw.tables.BlockLayout, body: []const u8, version: ?lw.blocks.Version) !bool {
+    const context: lw.blocks.Context = .{ .gpa = gpa, .version = version };
+    const reads_version = lw.blocks.readsVersion(lw.block_layouts.fieldsOf(layout));
+    const decoded = if (reads_version) try lw.blocks.check(gpa, layout, body, version) else lw.blocks.decode(layout, body);
     out.clearRetainingCapacity();
-    const fault = try lw.blocks.encode(gpa, out, layout, body);
+    const fault = try lw.blocks.encode(gpa, out, layout, body, version);
     if (fault != decoded.fault) @panic("the decoder and the encoder of a block disagree on its fault");
     if (decoded.fault_at > body.len or decoded.end > body.len or decoded.undecoded > decoded.end) @panic("a decoded block leaves its body");
     switch (layout) {
         .none => unreachable,
         inline else => |declared| {
-            const view = lw.blocks.View(declared).init(body);
+            const view = try lw.blocks.View(declared).initIn(context, body);
             if ((view == null) != (fault != .none)) @panic("the view and the decoder of a block disagree");
             if (view) |record| {
-                if (touchRecord(comptime lw.block_layouts.fieldsOf(declared), &record) != body.len) @panic("the fields of a view do not account for its body");
+                if (try touchRecord(comptime lw.block_layouts.fieldsOf(declared), &record) != body.len) @panic("the fields of a view do not account for its body");
             }
         },
     }
@@ -647,7 +650,8 @@ pub fn main(init: std.process.Init) !void {
                     const mutated = scratch.items[start..];
                     const layout = lw.block_layouts.layoutOf(tag, mutated);
                     blocks += 1;
-                    block_faults += @intFromBool(!try fuzzBlock(gpa, &out, layout, mutated));
+                    const version: ?lw.blocks.Version = if (versioned) .of(std.mem.readInt(u32, scratch.items[0..word_len], .big)) else null;
+                    block_faults += @intFromBool(!try fuzzBlock(gpa, &out, layout, mutated, version));
                     const loose = [_]lw.LooseSection{
                         .{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = @intCast(start), .stored_len = @intCast(mutated.len), .body_at = @intCast(start), .body_len = @intCast(mutated.len), .compressed = 0 },
                         .{ .tag = lw.catalogue.BlockTag.vers.word(), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(start), .body_at = 0, .body_len = @intCast(start), .compressed = 0 },
@@ -655,7 +659,6 @@ pub fn main(init: std.process.Init) !void {
                     const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, loose[0 .. @as(usize, 1) + @intFromBool(versioned)], .{ .heaps = false, .types = false });
                     defer doc.deinit(gpa);
                     checkDoc(&doc);
-                    const version: ?lw.blocks.Version = if (versioned) .of(std.mem.readInt(u32, scratch.items[0..word_len], .big)) else null;
                     const checked = try lw.blocks.check(gpa, layout, mutated, version);
                     const decoded = doc.tables.block_decode;
                     if (decoded.items(.fault)[0] != checked.fault or decoded.items(.fault_at)[0] != checked.fault_at or decoded.items(.end)[0] != checked.end) @panic("a parse and a check of one block disagree");

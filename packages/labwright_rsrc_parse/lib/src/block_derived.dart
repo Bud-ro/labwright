@@ -14,6 +14,10 @@ const int _pointsPerInch = 72;
 const int _printWordBytes = 4;
 const int _autoHandlesMenusMask = 1 << 2;
 
+extension ViTagEntryName on ViTagEntry {
+  String get name => String.fromCharCodes(nameBytes);
+}
+
 extension ViSaveRecordFlags on ViSaveRecord {
   bool get rendersWatermark =>
       statusFlagWord & (ViStatusFlag.evaluationWatermark.mask | ViStatusFlag.studentWatermark.mask) != 0;

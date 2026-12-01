@@ -340,15 +340,14 @@ const _viFontTable = <FieldDoc>[
 
 const _viTagStore = <FieldDoc>[
   FieldDoc('count', 'u32', 'Number of tags.'),
-  FieldDoc('entries', 'VitsEntry[count]', '', [
+  FieldDoc('entries', 'ViTagEntry[count]', 'The tags.', [
     FieldDoc('nameLength', 'u32', ''),
     FieldDoc('name', 'u8[nameLength]', 'Tag name such as `NI.LV.All.SourceOnly`.'),
     FieldDoc(
-      'valueLength',
-      'u32',
-      'Bytes of value, after name; absent in LabVIEW 8 to 14 files, counts itself in LabVIEW 7 files.',
+      'value',
+      'u8[]',
+      'The value, a flattened variant: behind a u32 of its length from LabVIEW 15, bare from LabVIEW 8, and before that behind a u32 that counts itself too.',
     ),
-    FieldDoc('value', 'u8[]', 'Flattened variant, after name.'),
   ]),
 ];
 
@@ -430,18 +429,17 @@ const _viLinkEntryWords = <FieldDoc>[
 
 const _viDiagramTagStore = <FieldDoc>[
   FieldDoc('count', 'u32', 'Number of tagged objects.'),
-  FieldDoc('objects', 'BdtsObject[count]', '', [
+  FieldDoc('objects', 'ViDiagramTagObject[count]', 'The tagged objects.', [
     FieldDoc('oid', 'u32', 'Object id.'),
     FieldDoc('tagCount', 'u32', 'Tags that follow.'),
-    FieldDoc('tags', 'VitsEntry[tagCount]', 'The object\'s tags, as `VITS` entries.', [
+    FieldDoc('tags', 'ViTagEntry[tagCount]', 'The object\'s tags, as `VITS` entries.', [
       FieldDoc('nameLength', 'u32', ''),
       FieldDoc('name', 'u8[nameLength]', 'Tag name such as `NI.LV.All.SourceOnly`.'),
       FieldDoc(
-        'valueLength',
-        'u32',
-        'Bytes of value, after name; absent in LabVIEW 8 to 14 files, counts itself in LabVIEW 7 files.',
+        'value',
+        'u8[]',
+        'The value, a flattened variant: behind a u32 of its length from LabVIEW 15, bare from LabVIEW 8, and before that behind a u32 that counts itself too.',
       ),
-      FieldDoc('value', 'u8[]', 'Flattened variant, after name.'),
     ]),
   ]),
 ];

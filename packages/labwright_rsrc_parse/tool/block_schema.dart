@@ -115,6 +115,19 @@ final class Records extends Fld {
   final bool indexed;
 }
 
+final class Variant extends Fld {
+  const Variant(
+    super.name,
+    super.doc, {
+    required this.bareFrom,
+    required this.lengthPrefixedFrom,
+    super.as,
+    super.access,
+  });
+  final (int major, int minor) bareFrom;
+  final (int major, int minor) lengthPrefixedFrom;
+}
+
 final class Types extends Fld {
   const Types(super.name, super.doc, {required this.pooledFrom, required this.topLevel}) : super(access: Access.none);
   final (int major, int minor) pooledFrom;
@@ -855,6 +868,62 @@ const blocks = [
     ],
   ),
   Block(
+    'ViTagStore',
+    ['VITS'],
+    'VI Tag Store',
+    "The VI's persistent tags: (name, variant) pairs that VI Server's `Set Tag` attaches to the VI and that "
+        "LabVIEW's own tools use for their bookkeeping; the corpus holds 20 names, led by `NI.LV.All.SourceOnly`, "
+        '`NI_IconEditor`, `_ni_LastKnownOwningLVClassCluster`, `NI.LV.ALL.VILastSavedTarget`, '
+        '`NI.LV.ALL.goodSyntaxTargets`, `Localized` and `_OriginalInstancePath`. Names are free strings, so no '
+        'closed set exists; `BDTS` holds the tags of diagram objects the same way. How a value is framed follows '
+        'the version of the file, in a library that of the member: files saved by LabVIEW 15 and later prefix each '
+        'value with its byte length (16051 entries of the corpus); LabVIEW 8.5 through 14 store the variant bare '
+        '(3456 entries), so its extent comes from walking it; the LabVIEW 7 files prefix a length that counts its '
+        'own four bytes and store the variant without a version word or type count (2 entries). No corpus file '
+        'saved between LabVIEW 7.1 and 8.5 carries a tag, so the version at which the bare form starts is taken to '
+        'be 8.0 and is not attested. A flattened variant is `[u32 version][u32 typeCount][typeCount type '
+        'descriptors][u2p2 hasValue][u2p2 typeIndex][value][u32 attributeCount][attributes]`, an attribute being a '
+        'length-prefixed name and another flattened variant; it carries its descriptors at every version, where a '
+        'variant of the data space names a type of `VCTP` from LabVIEW 8.6.',
+    [
+      Int('count', Word.u32, 'Number of tags.', as: 'declaredCount'),
+      Records('entries', _tagEntry, 'The tags.', Extent.count('count'), access: Access.read),
+    ],
+  ),
+  Block(
+    'ViDiagramTagStore',
+    ['BDTS'],
+    'Block-Diagram Tag Store',
+    'The persistent tags of block-diagram objects.\n\n'
+        "A tag is a (name, variant) pair that VI Server's `Set Tag` method attaches to any object and `Get Tag` "
+        'reads back. A tag set with `Is Persistent?` true is saved with the VI, in `VITS` when it belongs to the '
+        'VI and here when it belongs to a diagram object.\n\n'
+        'Names are free strings chosen by whoever sets them, so no closed set exists. The corpus has one tag, '
+        '`SIM Discrete Run`, on a simulation node.\n\n'
+        '34 files carry the block, 23 of them naming no object; the others name 14 objects, 13 of which have no '
+        'tags left. Entries are framed as in `VITS`.',
+    [
+      Int('count', Word.u32, 'Number of tagged objects.', as: 'declaredCount'),
+      Records(
+        'objects',
+        Rec('ViDiagramTagObject', 'One tagged object.', [
+          Int('oid', Word.u32, 'Object id.'),
+          Int('tagCount', Word.u32, 'Tags that follow.', access: Access.none),
+          Records(
+            'tags',
+            _tagEntry,
+            "The object's tags, as `VITS` entries.",
+            Extent.count('tagCount'),
+            access: Access.read,
+          ),
+        ]),
+        'The tagged objects.',
+        Extent.count('count'),
+        access: Access.read,
+      ),
+    ],
+  ),
+  Block(
     'ViConnectorPaneIndex',
     ['CONP', 'CPC2'],
     'Connector Pane',
@@ -978,6 +1047,17 @@ const _printablePixels = 'Printable height and width in printer pixels, 6392 by 
 const _printablePoints = 'Printable height and width in points, 767 by 587 for Letter with 0.18-inch margins.';
 const _margins = 'Margins in inches: top, left, bottom, right.';
 const _textBounds = "The text's bounds as top, left, bottom, right; 15 pixels tall for one line.";
+const _tagEntry = Rec('ViTagEntry', 'One tag: a length-prefixed name and its value.', [
+  Int('nameLength', Word.u32, '', access: Access.none),
+  Bytes('name', 'Tag name such as `NI.LV.All.SourceOnly`.', Extent.count('nameLength'), as: 'nameBytes'),
+  Variant(
+    'value',
+    'The value, a flattened variant: behind a u32 of its length from LabVIEW 15, bare from LabVIEW 8, and before '
+        'that behind a u32 that counts itself too.',
+    bareFrom: (8, 0),
+    lengthPrefixedFrom: (15, 0),
+  ),
+]);
 const _ccstString = Rec('CcstString', 'One length-prefixed string.', [
   Int('length', Word.u32, '', access: Access.none),
   Bytes('text', '', Extent.count('length')),

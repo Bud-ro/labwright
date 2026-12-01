@@ -218,6 +218,7 @@ const Walk = struct {
     scope: Scope,
     top_level_first: usize = 0,
     top_level_count: ?usize = null,
+    flattened: bool = false,
     fault: t.DataSpaceFault = .none,
     fault_at: usize = 0,
 
@@ -336,7 +337,7 @@ const Walk = struct {
         const saved: Version = .of(try w.word(start));
         if (!saved.isAtLeast(.variant_first)) return w.fail(.value, start);
         var at = start + Version.word_len;
-        if (saved.isAtLeast(.pooled_variant)) {
+        if (!w.flattened and saved.isAtLeast(.pooled_variant)) {
             const named = try w.packedWord(at);
             at = named.end;
             if (named.value != 0) {
@@ -493,6 +494,20 @@ const Walk = struct {
         if (at != w.data.len) return w.fail(.tail, at);
     }
 };
+
+pub const Flattened = struct {
+    end: ?usize,
+    fault_at: usize = 0,
+};
+
+pub fn flattenedEnd(b: *builder.Builder, data: []const u8, section: usize, version: Version, at: usize) Allocator.Error!Flattened {
+    var walk: Walk = .{ .b = b, .data = data, .section = section, .version = version, .scope = .{ .first = 0, .count = 0, .data = data }, .flattened = true };
+    const end = walk.variantEnd(at, 0) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Fault => return .{ .end = null, .fault_at = walk.fault_at },
+    };
+    return .{ .end = end };
+}
 
 pub fn decode(b: *builder.Builder, data: []const u8, pool_data: []const u8, section: usize, context: Context) Allocator.Error!void {
     const lists = &b.lists;

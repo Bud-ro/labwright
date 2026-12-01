@@ -202,7 +202,8 @@ typedef enum lw_block_fault {
   LW_BLOCK_FAULT_VALUE = 5, /* A field holds a value its layout excludes. */
   LW_BLOCK_FAULT_VERSION = 6, /* The layout reads by the version of the file, or of the member of a library, and there is none. */
   LW_BLOCK_FAULT_TYPES = 7, /* The type descriptors do not decode; the row of `type_pool` for the section says why. */
-  LW_BLOCK_FAULT_UNREAD = 8, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read. */
+  LW_BLOCK_FAULT_VARIANT = 8, /* A value stored bare does not walk as a flattened variant; `faultAt` is where the walk stops. */
+  LW_BLOCK_FAULT_UNREAD = 9, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read. */
 } lw_block_fault;
 
 /* The body grammar a type code selects. */
@@ -257,14 +258,16 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_BOOKMARK_LIST = 28, /* `ViBookmarkList`, the body of `BKMK`. */
   LW_BLOCK_LAYOUT_VERS_BLOCK = 29, /* `ViVersBlock`, the body of `vers`. */
   LW_BLOCK_LAYOUT_SAVE_RECORD = 30, /* `ViSaveRecord`, the body of `LVSR`. */
-  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INDEX = 31, /* `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`. */
-  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INLINE = 32, /* `ViConnectorPaneInline`, the body of `CONP`, `CPC2`. */
-  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INDEX = 33, /* `ViFrontPanelTypeIndex`, the body of `FPTD`. */
-  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_LABVIEW7 = 34, /* `ViFrontPanelTypeLabview7`, the body of `FPTD`. */
-  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INLINE = 35, /* `ViFrontPanelTypeInline`, the body of `FPTD`. */
-  LW_BLOCK_LAYOUT_ICON8 = 36, /* `ViIcon8`, the body of `icl8`. */
-  LW_BLOCK_LAYOUT_ICON4 = 37, /* `ViIcon4`, the body of `icl4`. */
-  LW_BLOCK_LAYOUT_ICON1 = 38, /* `ViIcon1`, the body of `ICON`. */
+  LW_BLOCK_LAYOUT_TAG_STORE = 31, /* `ViTagStore`, the body of `VITS`. */
+  LW_BLOCK_LAYOUT_DIAGRAM_TAG_STORE = 32, /* `ViDiagramTagStore`, the body of `BDTS`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INDEX = 33, /* `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INLINE = 34, /* `ViConnectorPaneInline`, the body of `CONP`, `CPC2`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INDEX = 35, /* `ViFrontPanelTypeIndex`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_LABVIEW7 = 36, /* `ViFrontPanelTypeLabview7`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INLINE = 37, /* `ViFrontPanelTypeInline`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_ICON8 = 38, /* `ViIcon8`, the body of `icl8`. */
+  LW_BLOCK_LAYOUT_ICON4 = 39, /* `ViIcon4`, the body of `icl4`. */
+  LW_BLOCK_LAYOUT_ICON1 = 40, /* `ViIcon1`, the body of `ICON`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */

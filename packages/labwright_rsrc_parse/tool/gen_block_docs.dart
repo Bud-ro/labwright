@@ -512,6 +512,7 @@ int _minSize(schema.Fld field) => switch (field) {
   schema.PStr() => _pascalLengthSize,
   schema.PStrs(:final extent) => (extent.length ?? 0) * _pascalLengthSize,
   schema.Records(:final record, :final extent) => (extent.length ?? 0) * _minSizeOf(record.fields),
+  schema.Variant() => schema.Word.u32.size,
   schema.Types() => 0,
 };
 
@@ -520,7 +521,7 @@ int _minSizeOf(Iterable<schema.Fld> fields) => fields.fold(0, (sum, field) => su
 bool _isFixed(schema.Fld field) => switch (field) {
   schema.Int() || schema.VersionWord() || schema.Float() => true,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) || schema.Words(:final extent) => extent.length != null,
-  schema.PStr() || schema.PStrs() || schema.Types() => false,
+  schema.PStr() || schema.PStrs() || schema.Variant() || schema.Types() => false,
   schema.Records(:final record, :final extent) => extent.length != null && record.fields.every(_isFixed),
 };
 
@@ -530,7 +531,7 @@ schema.Extent? _extentOf(schema.Fld field) => switch (field) {
   schema.Words(:final extent) ||
   schema.PStrs(:final extent) ||
   schema.Records(:final extent) => extent,
-  schema.Int() || schema.VersionWord() || schema.Float() || schema.PStr() || schema.Types() => null,
+  schema.Int() || schema.VersionWord() || schema.Float() || schema.PStr() || schema.Variant() || schema.Types() => null,
 };
 
 void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
@@ -556,6 +557,10 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
       throw StateError('$where: the type decoder takes the whole body of a block');
     }
     if (field.optional && !rest && !_isFixed(field)) throw StateError('$where: an optional field has a fixed size');
+    if ((field is schema.Variant || !top && _isPlacedRun(field)) && field != fields.last) {
+      throw StateError('$where: a framed variant, or a run of elements the data sizes, ends its record');
+    }
+    if (field is schema.Variant && top) throw StateError('$where: a framed variant is a field of a record');
     if (field case schema.Records(:final record)) {
       if (_minSizeOf(record.fields) == 0) throw StateError('$where: a record takes at least one byte');
       _validate(record.name, record.fields, top: false);
@@ -614,6 +619,8 @@ String _initializer(schema.Fld field, int offset) {
       args.add('${record.name}.layout');
       extent(field.extent, 'length');
       ctor = 'Entries';
+    case schema.Variant():
+      ctor = 'Bytes';
     case schema.Types():
       args.add('ViTypePool.layout');
       ctor = 'Struct';
@@ -731,6 +738,53 @@ bool _isPlacedRun(schema.Fld field) => switch (field) {
   _ => false,
 };
 
+bool _holdsItems(schema.Rec record) => record.fields.any((field) => field is schema.Variant || _isPlacedRun(field));
+
+String _itemSpan(schema.Rec record) {
+  final terms = <String>['1'];
+  for (final field in record.fields) {
+    switch (field) {
+      case schema.Variant():
+        terms.add('1');
+      case schema.Records(record: final nested, :final extent) when _isPlacedRun(field):
+        final count = extent.count;
+        if (count == null || nested.fields.any(_isPlacedRun)) {
+          throw StateError(
+            '${record.name}.${field.name}: a run inside a record is counted, of records that hold no run',
+          );
+        }
+        terms.add('_$count.read(ByteData.sublistView(view, at)) * (${_itemSpan(nested)})');
+      default:
+    }
+  }
+  return terms.join(' + ');
+}
+
+void _itemRun(
+  StringBuffer out,
+  schema.Fld field,
+  schema.Rec record, {
+  required String owner,
+  required String first,
+  required String length,
+  required String end,
+}) {
+  final at = owner == 'this' ? 'itemAt' : '$owner.itemAt';
+  final view = owner == 'this' ? 'view' : '$owner.view';
+  _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+  out
+    ..writeln('  List<${record.name}> get ${field.as ?? field.name} {')
+    ..writeln('    final out = <${record.name}>[];')
+    ..writeln('    var item = $first;')
+    ..writeln('    for (var i = 0, n = $length; i < n; i++) {')
+    ..writeln('      final next = item + ${record.name}._span($view, $at(item));')
+    ..writeln('      out.add(${record.name}._($owner, item, i + 1 < n ? $at(next) : $end));')
+    ..writeln('      item = next;')
+    ..writeln('    }')
+    ..writeln('    return out;')
+    ..writeln('  }\n');
+}
+
 void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {required bool block}) {
   final firstVariable = fields.indexWhere((field) => !_isFixed(field));
   final slots = firstVariable < 0 ? 0 : fields.length - firstVariable - 1;
@@ -745,8 +799,10 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
     return 'placed(_${field.name}, ${index - firstVariable - 1})';
   }
 
-  final runs = fields.where(_isPlacedRun).toList();
-  if (runs.isNotEmpty && !block) throw StateError('$owner: a record holds no run of elements the data sizes');
+  final runs = block ? fields.where(_isPlacedRun).toList() : const <schema.Fld>[];
+  bool ofItems(schema.Fld run) => run is schema.Records && _holdsItems(run.record);
+  String endOf(schema.Fld run) =>
+      run == fields.last ? 'view.lengthInBytes' : 'itemAt(${fields.indexOf(run) - firstVariable})';
   String lengthOf(schema.Fld run) => switch (_extentOf(run)!) {
     schema.Extent(:final length?) => '$length',
     schema.Extent(:final count?) => () {
@@ -756,6 +812,9 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
     _ => 'itemCount - _${run.name}First',
   };
   for (final run in runs) {
+    if (runs.takeWhile((other) => other != run).any(ofItems) || ofItems(run) && _extentOf(run)!.count == null) {
+      throw StateError('$owner.${run.name}: a run of records that hold items is counted and the last run');
+    }
     final before = runs.takeWhile((other) => other != run).map((other) => ' + ${lengthOf(other)}').join();
     out.writeln('  int get _${run.name}First => $slots$before;\n');
   }
@@ -839,9 +898,35 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
         }
       case schema.PStrs():
         run('String', (at) => 'PStr.readAt(view, $at)');
+      case schema.Variant():
+        if (field.access == schema.Access.none) continue;
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        out.writeln('  Uint8List get $name => Uint8List.sublistView(_owner.view, _owner.itemAt(_item + 1), _end);\n');
       case schema.Types():
         _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
         out.writeln('  late final ViTypePool $name = ViTypePool.ofBlock(section);\n');
+      case schema.Records(:final record, :final extent) when !block:
+        if (field.access == schema.Access.none) continue;
+        _itemRun(
+          out,
+          field,
+          record,
+          owner: '_owner',
+          first: '_item + 1',
+          length: '_${extent.count}.read(view)',
+          end: '_end',
+        );
+      case schema.Records(:final record) when ofItems(field):
+        if (field.access == schema.Access.none) continue;
+        _itemRun(
+          out,
+          field,
+          record,
+          owner: 'this',
+          first: '_${field.name}First',
+          length: lengthOf(field),
+          end: endOf(field),
+        );
       case schema.Records(:final record, :final indexed) when _isPlacedRun(field):
         if (!indexed && field.access == schema.Access.none) continue;
         run(record.name, (at) => '${record.name}._(Uint8List.sublistView(view, $at))');
@@ -886,9 +971,18 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
   for (final record in _declaredRecords) {
     out.writeln();
     _wrapDoc(record.doc).forEach(out.writeln);
-    out
-      ..writeln('final class ${record.name} extends ByteRecord {')
-      ..writeln('  ${record.name}._(super.bytes) : super.decoded();\n');
+    out.writeln('final class ${record.name} extends ByteRecord {');
+    if (_holdsItems(record)) {
+      out
+        ..writeln('  ${record.name}._(this._owner, this._item, this._end)')
+        ..writeln('    : super.decoded(Uint8List.sublistView(_owner.view, _owner.itemAt(_item), _end));\n')
+        ..writeln('  final BlockView _owner;\n')
+        ..writeln('  final int _item;\n')
+        ..writeln('  final int _end;\n')
+        ..writeln('  static int _span(ByteData view, int at) => ${_itemSpan(record)};\n');
+    } else {
+      out.writeln('  ${record.name}._(super.bytes) : super.decoded();\n');
+    }
     _dartMembers(out, record.name, record.fields, block: false);
     out.writeln('}');
   }
@@ -998,6 +1092,9 @@ String _zigKind(schema.Fld field, List<schema.Fld> fields) => switch (field) {
   schema.PStrs(:final extent) => '.{ .pstrs = ${_zigExtent(extent, fields)} }',
   schema.Records(:final record, :final extent) =>
     '.{ .records = .{ .fields = &${_zigName(record.name)}, .extent = ${_zigExtent(extent, fields)} } }',
+  schema.Variant(bareFrom: (final bareMajor, final bareMinor), lengthPrefixedFrom: (final major, final minor)) =>
+    '.{ .variant = .{ .bare_from = .{ .major = $bareMajor, .minor = $bareMinor }, '
+        '.length_prefixed_from = .{ .major = $major, .minor = $minor } } }',
   schema.Types(pooledFrom: (final major, final minor), :final topLevel) =>
     '.{ .types = .{ .pooled_from = .{ .major = $major, .minor = $minor }, .top_level = $topLevel } }',
 };

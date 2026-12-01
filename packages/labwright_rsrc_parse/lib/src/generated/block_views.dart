@@ -91,6 +91,68 @@ final class ViBookmarkEntryB extends ByteRecord {
   static const layout = ByteLayout([_wordB, _textLength, _text]);
 }
 
+/// One tag: a length-prefixed name and its value.
+final class ViTagEntry extends ByteRecord {
+  ViTagEntry._(this._owner, this._item, this._end)
+    : super.decoded(Uint8List.sublistView(_owner.view, _owner.itemAt(_item), _end));
+
+  final BlockView _owner;
+
+  final int _item;
+
+  final int _end;
+
+  static int _span(ByteData view, int at) => 1 + 1;
+
+  /// Tag name such as `NI.LV.All.SourceOnly`.
+  Uint8List get nameBytes => _name.read(view);
+
+  /// The value, a flattened variant: behind a u32 of its length from LabVIEW 15, bare from LabVIEW
+  /// 8, and before that behind a u32 that counts itself too.
+  Uint8List get value => Uint8List.sublistView(_owner.view, _owner.itemAt(_item + 1), _end);
+
+  static const _nameLength = U32(0);
+  static const _name = Bytes(4, count: _nameLength);
+  static const _value = Bytes(4);
+
+  static const layout = ByteLayout([_nameLength, _name, _value]);
+}
+
+/// One tagged object.
+final class ViDiagramTagObject extends ByteRecord {
+  ViDiagramTagObject._(this._owner, this._item, this._end)
+    : super.decoded(Uint8List.sublistView(_owner.view, _owner.itemAt(_item), _end));
+
+  final BlockView _owner;
+
+  final int _item;
+
+  final int _end;
+
+  static int _span(ByteData view, int at) => 1 + _tagCount.read(ByteData.sublistView(view, at)) * (1 + 1);
+
+  /// Object id.
+  int get oid => _oid.read(view);
+
+  /// The object's tags, as `VITS` entries.
+  List<ViTagEntry> get tags {
+    final out = <ViTagEntry>[];
+    var item = _item + 1;
+    for (var i = 0, n = _tagCount.read(view); i < n; i++) {
+      final next = item + ViTagEntry._span(_owner.view, _owner.itemAt(item));
+      out.add(ViTagEntry._(_owner, item, i + 1 < n ? _owner.itemAt(next) : _end));
+      item = next;
+    }
+    return out;
+  }
+
+  static const _oid = U32(0);
+  static const _tagCount = U32(4);
+  static const _tags = Entries(8, ViTagEntry.layout, count: _tagCount);
+
+  static const layout = ByteLayout([_oid, _tagCount, _tags]);
+}
+
 /// `CONP` / `CPC2`: the form the body of a section takes, [ViConnectorPaneIndex], [ViConnectorPaneInline].
 sealed class ViConnectorPane extends BlockView {
   ViConnectorPane._(super.layout, super.tag, super.bytes);
@@ -1552,6 +1614,118 @@ final class ViSaveRecord extends BlockView {
   ]);
 }
 
+/// `VITS` - VI Tag Store: [ViTagStore]
+///
+/// The VI's persistent tags: (name, variant) pairs that VI Server's `Set Tag` attaches to the VI
+/// and that LabVIEW's own tools use for their bookkeeping; the corpus holds 20 names, led by
+/// `NI.LV.All.SourceOnly`, `NI_IconEditor`, `_ni_LastKnownOwningLVClassCluster`,
+/// `NI.LV.ALL.VILastSavedTarget`, `NI.LV.ALL.goodSyntaxTargets`, `Localized` and
+/// `_OriginalInstancePath`. Names are free strings, so no closed set exists; `BDTS` holds the tags
+/// of diagram objects the same way. How a value is framed follows the version of the file, in a
+/// library that of the member: files saved by LabVIEW 15 and later prefix each value with its byte
+/// length (16051 entries of the corpus); LabVIEW 8.5 through 14 store the variant bare (3456
+/// entries), so its extent comes from walking it; the LabVIEW 7 files prefix a length that counts
+/// its own four bytes and store the variant without a version word or type count (2 entries). No
+/// corpus file saved between LabVIEW 7.1 and 8.5 carries a tag, so the version at which the bare
+/// form starts is taken to be 8.0 and is not attested. A flattened variant is `[u32 version][u32
+/// typeCount][typeCount type descriptors][u2p2 hasValue][u2p2 typeIndex][value][u32
+/// attributeCount][attributes]`, an attribute being a length-prefixed name and another flattened
+/// variant; it carries its descriptors at every version, where a variant of the data space names a
+/// type of `VCTP` from LabVIEW 8.6.
+///
+/// ```text
+/// offset          size       field      type              meaning
+/// 0               4          count      u32               Number of tags.
+/// 4               …          entries    ViTagEntry[count] The tags.
+///   +0            4          nameLength u32
+///   +4            nameLength name       u8[nameLength]    Tag name such as `NI.LV.All.SourceOnly`.
+///   +4+nameLength rest       value      u8[]              The value, a flattened variant: behind a u32 of
+///                                                         its length from LabVIEW 15, bare from LabVIEW 8,
+///                                                         and before that behind a u32 that counts itself
+///                                                         too.
+/// ```
+final class ViTagStore extends BlockView {
+  /// The view of [bytes] decoded as a loose `VITS` section.
+  ViTagStore(Uint8List bytes) : super(BlockLayout.tagStore, BlockTag.vits, bytes);
+
+  /// The view of a parsed [section].
+  ViTagStore.ofSection(ViSection section) : super.ofSection(BlockLayout.tagStore, BlockTag.vits, section);
+
+  int get _entriesFirst => 0;
+
+  /// Number of tags.
+  int get declaredCount => _count.read(view);
+
+  /// The tags.
+  List<ViTagEntry> get entries {
+    final out = <ViTagEntry>[];
+    var item = _entriesFirst;
+    for (var i = 0, n = _count.read(view); i < n; i++) {
+      final next = item + ViTagEntry._span(view, itemAt(item));
+      out.add(ViTagEntry._(this, item, i + 1 < n ? itemAt(next) : view.lengthInBytes));
+      item = next;
+    }
+    return out;
+  }
+
+  static const _count = U32(0);
+  static const _entries = Entries(4, ViTagEntry.layout, count: _count);
+
+  static const layout = ByteLayout([_count, _entries]);
+}
+
+/// `BDTS` - Block-Diagram Tag Store: [ViDiagramTagStore]
+///
+/// The persistent tags of block-diagram objects.
+///
+/// A tag is a (name, variant) pair that VI Server's `Set Tag` method attaches to any object and
+/// `Get Tag` reads back. A tag set with `Is Persistent?` true is saved with the VI, in `VITS` when
+/// it belongs to the VI and here when it belongs to a diagram object.
+///
+/// Names are free strings chosen by whoever sets them, so no closed set exists. The corpus has one
+/// tag, `SIM Discrete Run`, on a simulation node.
+///
+/// 34 files carry the block, 23 of them naming no object; the others name 14 objects, 13 of which
+/// have no tags left. Entries are framed as in `VITS`.
+///
+/// ```text
+/// offset  size  field    type                      meaning
+/// 0       4     count    u32                       Number of tagged objects.
+/// 4       …     objects  ViDiagramTagObject[count] The tagged objects.
+///   +0    4     oid      u32                       Object id.
+///   +4    4     tagCount u32                       Tags that follow.
+///   +8    …     tags     ViTagEntry[tagCount]      The object's tags, as `VITS` entries.
+/// ```
+final class ViDiagramTagStore extends BlockView {
+  /// The view of [bytes] decoded as a loose `BDTS` section.
+  ViDiagramTagStore(Uint8List bytes) : super(BlockLayout.diagramTagStore, BlockTag.bdts, bytes);
+
+  /// The view of a parsed [section].
+  ViDiagramTagStore.ofSection(ViSection section) : super.ofSection(BlockLayout.diagramTagStore, BlockTag.bdts, section);
+
+  int get _objectsFirst => 0;
+
+  /// Number of tagged objects.
+  int get declaredCount => _count.read(view);
+
+  /// The tagged objects.
+  List<ViDiagramTagObject> get objects {
+    final out = <ViDiagramTagObject>[];
+    var item = _objectsFirst;
+    for (var i = 0, n = _count.read(view); i < n; i++) {
+      final next = item + ViDiagramTagObject._span(view, itemAt(item));
+      out.add(ViDiagramTagObject._(this, item, i + 1 < n ? itemAt(next) : view.lengthInBytes));
+      item = next;
+    }
+    return out;
+  }
+
+  static const _count = U32(0);
+  static const _objects = Entries(4, ViDiagramTagObject.layout, count: _count);
+
+  static const layout = ByteLayout([_count, _objects]);
+}
+
 /// `CONP` / `CPC2` - Connector Pane: [ViConnectorPaneIndex]
 ///
 /// The connection points a VI has when used as a sub-VI, as a type. A body of two bytes is the
@@ -1829,6 +2003,8 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.bkmk => ViBookmarkList.new,
   BlockTag.vers => ViVersBlock.new,
   BlockTag.lvsr => ViSaveRecord.new,
+  BlockTag.vits => ViTagStore.new,
+  BlockTag.bdts => ViDiagramTagStore.new,
   BlockTag.conp => ViConnectorPane.new,
   BlockTag.cpc2 => ViConnectorPane.new,
   BlockTag.fptd => ViFrontPanelType.new,
@@ -1878,6 +2054,8 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.bkmk => ViBookmarkList.layout,
   BlockTag.vers => ViVersBlock.layout,
   BlockTag.lvsr => ViSaveRecord.layout,
+  BlockTag.vits => ViTagStore.layout,
+  BlockTag.bdts => ViDiagramTagStore.layout,
   BlockTag.conp => ViConnectorPaneIndex.layout,
   BlockTag.cpc2 => ViConnectorPaneIndex.layout,
   BlockTag.fptd => ViFrontPanelTypeIndex.layout,

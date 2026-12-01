@@ -2038,7 +2038,7 @@ fn expectBlock(expected: t.BlockFault, at: u32, comptime tag: *const [4]u8, body
     try testing.expectEqual(lw.blocks.decode(layout, body).fault, expected);
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(gpa);
-    try testing.expectEqual(expected, try lw.blocks.encode(gpa, &out, layout, body));
+    try testing.expectEqual(expected, try lw.blocks.encode(gpa, &out, layout, body, null));
     if (expected == .none) try testing.expectEqualSlices(u8, body, out.items);
 }
 
@@ -2172,11 +2172,11 @@ test "a counted run of records gives each record its fields" {
     const body = word32(2) ++ [_]u8{ 0, 0, 0, 0x41, 0, 0, 0, 9, 1 } ++ [_]u8{ 0, 0, 1, 0x18, 0, 0, 0, 0x10, 3 };
     try expectUndecoded(18, "BFAL", &body);
     var entries = lw.blocks.View(.align_table).init(&body).?.get("entries");
-    try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0x41 }, entries.next().?.get("unknown0"));
-    const second = entries.next().?;
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0x41 }, (try entries.next()).?.get("unknown0"));
+    const second = (try entries.next()).?;
     try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0x10 }, second.get("unknown4"));
     try testing.expectEqualSlices(u8, &.{3}, second.get("unknown8"));
-    try testing.expectEqual(null, entries.next());
+    try testing.expectEqual(null, try entries.next());
     var lying: [13]u8 = @splat(0);
     lying[3] = 99;
     try expectBlock(.extent, 0, "BFAL", &lying);
@@ -2304,12 +2304,12 @@ test "a field after one the data sizes is placed, then each element of a run of 
     try expectItems(&.{ 15, 4, 9, 15, 19 }, "CCST", &symbols);
     const view = lw.blocks.View(.conditional_symbols).init(&symbols).?;
     var names = view.get("names");
-    try testing.expectEqualStrings("A", names.next().?.get("text"));
-    try testing.expectEqualStrings("BC", names.next().?.get("text"));
-    try testing.expectEqual(null, names.next());
+    try testing.expectEqualStrings("A", (try names.next()).?.get("text"));
+    try testing.expectEqualStrings("BC", (try names.next()).?.get("text"));
+    try testing.expectEqual(null, try names.next());
     var values = view.get("values");
-    try testing.expectEqualStrings("", values.next().?.get("text"));
-    const last = values.next().?;
+    try testing.expectEqualStrings("", (try values.next()).?.get("text"));
+    const last = (try values.next()).?;
     try testing.expectEqual(1, last.get("length"));
     try testing.expectEqualStrings("D", last.get("text"));
     try expectNoItems(.extent, 4, "CCST", &(word32(1) ++ word32(9)));
@@ -2319,13 +2319,13 @@ test "a field after one the data sizes is placed, then each element of a run of 
     try expectItems(&.{ 18, 22, 4, 22 }, "BKMK", &marks);
     const list = lw.blocks.View(.bookmark_list).init(&marks).?;
     var table_a = list.get("table_a");
-    const first = table_a.next().?;
+    const first = (try table_a.next()).?;
     try testing.expectEqual(7, first.get("word_a"));
     try testing.expectEqual(9, first.get("word_b"));
     try testing.expectEqualStrings("AB", first.get("text"));
     try testing.expectEqual(1, list.get("count_b"));
     var table_b = list.get("table_b");
-    const other = table_b.next().?;
+    const other = (try table_b.next()).?;
     try testing.expectEqual(5, other.get("word_b"));
     try testing.expectEqualStrings("C", other.get("text"));
     try expectItems(&.{ 4, 8 }, "BKMK", &(word32(0) ++ word32(0)));
@@ -2338,9 +2338,9 @@ test "a run of records to the end of the body places each record" {
     const text = header ++ countedText("XY") ++ countedText("");
     try expectItems(&.{ 72, 78 }, "TRec", &text);
     var runs = lw.blocks.View(.text_record).init(&text).?.get("runs");
-    try testing.expectEqualStrings("XY", runs.next().?.get("text"));
-    try testing.expectEqualStrings("", runs.next().?.get("text"));
-    try testing.expectEqual(null, runs.next());
+    try testing.expectEqualStrings("XY", (try runs.next()).?.get("text"));
+    try testing.expectEqualStrings("", (try runs.next()).?.get("text"));
+    try testing.expectEqual(null, try runs.next());
     try expectItems(&.{}, "TRec", &header);
     try expectNoItems(.truncated, 44, "TRec", header[0..70]);
     try expectNoItems(.truncated, 72, "TRec", &(header ++ [_]u8{ 0, 0 }));
@@ -2588,4 +2588,128 @@ test "the words of a save record are bit sets whose members name their masks" {
     try testing.expectEqual(1 << 7, lw.catalogue.ViToolbarButton.abort.mask());
     try testing.expectEqual(1 << 9, lw.catalogue.ViWindowFlag.floating9.mask());
     try testing.expectEqual(1 << 31, lw.catalogue.ViOptionFlag.suppress_instance_halo.mask());
+}
+
+const lv7_1 = [_]u8{ 0x07, 0x10, 0x80, 0x00 };
+const lv12 = [_]u8{ 0x12, 0x00, 0x80, 0x04 };
+const flag_variant = lv20 ++ word32(1) ++ bare(.boolean, &.{}) ++ [_]u8{ 0, 1, 0, 0, 1 } ++ word32(0);
+const names_variant = lv12 ++ word32(2) ++ bare(.string, &unbounded) ++ bare(.array, &([_]u8{ 0, 1 } ++ unbounded ++ [_]u8{ 0, 0 })) ++
+    [_]u8{ 0, 1, 0, 1 } ++ word32(2) ++ countedText("Dflt") ++ countedText("Mac") ++ word32(0);
+const legacy_variant = bare(.boolean, &.{}) ++ [_]u8{1} ++ word32(0);
+
+fn tagEntry(comptime text: []const u8, comptime framed: []const u8) [4 + text.len + framed.len]u8 {
+    return countedText(text) ++ framed[0..framed.len].*;
+}
+
+fn expectStore(fault: t.BlockFault, at: u32, items: []const u32, version: ?[]const u8, comptime tag: *const [4]u8, body: []const u8) !void {
+    const doc = if (version) |word| try looseDoc(&.{ .{ .tag = tag, .body = body }, .{ .tag = "vers", .body = word } }) else try looseDoc(&.{.{ .tag = tag, .body = body }});
+    defer doc.deinit(gpa);
+    const rows = doc.tables.block_decode;
+    const layout = lw.block_layouts.layoutOf(tagWord(tag), body);
+    try testing.expectEqual(layout, rows.items(.layout)[0]);
+    try testing.expectEqual(fault, rows.items(.fault)[0]);
+    try testing.expectEqual(at, rows.items(.fault_at)[0]);
+    try testing.expectEqual(if (fault == .none) body.len else at, rows.items(.end)[0]);
+    try testing.expectEqualSlices(u32, items, doc.tables.block_item.items(.at)[0..rows.items(.items_count)[0]]);
+    try testing.expectEqual(0, doc.tables.type_pool.len);
+    try testing.expectEqual(0, doc.tables.type.len);
+    const saved: ?lw.blocks.Version = if (data_space.versionWord(version orelse &.{})) |word| .of(word) else null;
+    const checked = try lw.blocks.check(gpa, layout, body, saved);
+    try testing.expectEqual(fault, checked.fault);
+    try testing.expectEqual(at, checked.fault_at);
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    try testing.expectEqual(fault, try lw.blocks.encode(gpa, &out, layout, body, saved));
+    if (fault == .none) try testing.expectEqualSlices(u8, body, out.items);
+}
+
+test "the framing of a tag value follows the version: an inclusive length, bare, then a length" {
+    const framings = lw.block_layouts.tag_entry[2].kind.variant;
+    try testing.expectEqual(.inclusive, framings.of(.of(0x07108000)));
+    try testing.expectEqual(.bare, framings.of(.of(0x08008000)));
+    try testing.expectEqual(.bare, framings.of(.of(0x14008000)));
+    try testing.expectEqual(.length_prefixed, framings.of(.of(0x15008000)));
+    try testing.expectEqual(.length_prefixed, framings.of(.of(0x26308000)));
+}
+
+test "a tag store of LabVIEW 15 or later prefixes each value with its length" {
+    const body = word32(1) ++ tagEntry("NI.LV.All.SourceOnly", &(word32(flag_variant.len) ++ flag_variant));
+    try expectStore(.none, 0, &.{ 4, 32 }, &lv20, "VITS", &body);
+    const view = (try lw.blocks.View(.tag_store).initIn(.{ .gpa = gpa, .version = .of(0x20008000) }, &body)).?;
+    try testing.expectEqual(1, view.get("count"));
+    var entries = view.get("entries");
+    const only = (try entries.next()).?;
+    try testing.expectEqualStrings("NI.LV.All.SourceOnly", only.get("name"));
+    try testing.expectEqualSlices(u8, &flag_variant, only.get("value"));
+    try testing.expectEqual(null, try entries.next());
+    try expectStore(.none, 0, &.{}, &lv20, "VITS", &word32(0));
+    try expectStore(.extent, 9, &.{}, &lv20, "VITS", &(word32(1) ++ tagEntry("A", &word32(9))));
+    try expectStore(.extent, 0, &.{}, &lv20, "VITS", &(word32(1) ++ tagEntry("A", &.{ 0, 0 })));
+    try expectStore(.truncated, 10, &.{}, &lv20, "VITS", &(word32(1) ++ tagEntry("AB", &.{ 0, 0 })));
+    try expectStore(.extent, 0, &.{}, &lv20, "VITS", &(word32(2) ++ tagEntry("A", &word32(0))));
+    try expectStore(.tail, 13, &.{}, &lv20, "VITS", &(word32(1) ++ tagEntry("A", &word32(0)) ++ [_]u8{7}));
+    try expectStore(.extent, 4, &.{}, &lv20, "VITS", &(word32(1) ++ word32(9) ++ [_]u8{0x41} ++ word32(0)));
+    try expectStore(.truncated, 0, &.{}, &lv20, "VITS", &.{ 0, 0 });
+}
+
+test "a tag store with no version to go by is not decoded" {
+    const body = word32(1) ++ tagEntry("A", &(word32(flag_variant.len) ++ flag_variant));
+    try expectStore(.version, 9, &.{}, null, "VITS", &body);
+    try expectStore(.version, 9, &.{}, &.{ 0x20, 0x00 }, "VITS", &body);
+    try expectStore(.none, 0, &.{}, null, "VITS", &word32(0));
+    try testing.expectEqual(.version, lw.blocks.decode(.tag_store, &body).fault);
+    try testing.expectEqual(null, lw.blocks.View(.tag_store).init(&body));
+}
+
+test "a tag store of LabVIEW 8 to 14 holds each value bare, and a flattened variant carries its descriptors at any version" {
+    const body = word32(2) ++ tagEntry("NI.LV.ALL.goodSyntaxTargets", &names_variant) ++ tagEntry("B", &flag_variant);
+    const second = 4 + 4 + 27 + names_variant.len;
+    try expectStore(.none, 0, &.{ 4, 35, second, second + 5 }, &lv12, "VITS", &body);
+    const view = (try lw.blocks.View(.tag_store).initIn(.{ .gpa = gpa, .version = .of(0x12008004) }, &body)).?;
+    var entries = view.get("entries");
+    try testing.expectEqualSlices(u8, &names_variant, (try entries.next()).?.get("value"));
+    const last = (try entries.next()).?;
+    try testing.expectEqualStrings("B", last.get("name"));
+    try testing.expectEqualSlices(u8, &flag_variant, last.get("value"));
+    try expectStore(.variant, body.len - 4, &.{}, &lv12, "VITS", body[0 .. body.len - 2]);
+    try expectStore(.tail, body.len, &.{}, &lv12, "VITS", &(body ++ [_]u8{0}));
+    const unknown_type = word32(1) ++ tagEntry("A", &(lv12 ++ word32(1) ++ bare(.function, &.{ 0, 0, 0, 0 }) ++ [_]u8{ 0, 1, 0, 0 } ++ word32(0)));
+    try expectStore(.variant, 29, &.{}, &lv12, "VITS", &unknown_type);
+    const before_variants = word32(1) ++ tagEntry("A", &(lv7_1 ++ word32(0) ++ [_]u8{ 0, 0 } ++ word32(0)));
+    try expectStore(.variant, 9, &.{}, &lv12, "VITS", &before_variants);
+}
+
+test "a tag store of LabVIEW 7 prefixes each value with a length that counts itself" {
+    const body = word32(1) ++ tagEntry("NI.VI.HiddenNSLibOutOfDate", &(word32(legacy_variant.len + 4) ++ legacy_variant));
+    try expectStore(.none, 0, &.{ 4, 38 }, &lv7_1, "VITS", &body);
+    const view = (try lw.blocks.View(.tag_store).initIn(.{ .gpa = gpa, .version = .of(0x07108000) }, &body)).?;
+    var entries = view.get("entries");
+    try testing.expectEqualSlices(u8, &legacy_variant, (try entries.next()).?.get("value"));
+    try expectStore(.extent, 9, &.{}, &lv7_1, "VITS", &(word32(1) ++ tagEntry("A", &word32(3))));
+    try expectStore(.none, 0, &.{ 4, 13 }, &lv7_1, "VITS", &(word32(1) ++ tagEntry("A", &word32(4))));
+    try expectStore(.extent, 9, &.{}, &lv7_1, "VITS", &(word32(1) ++ tagEntry("A", &word32(5))));
+}
+
+test "a diagram tag store lists objects, each with its tags framed as in a tag store" {
+    const tag = tagEntry("SIM", &(word32(flag_variant.len) ++ flag_variant));
+    const body = word32(2) ++ word32(0x42) ++ word32(1) ++ tag ++ word32(0x559) ++ word32(0);
+    try expectStore(.none, 0, &.{ 4, 12, 23, 12 + tag.len }, &lv20, "BDTS", &body);
+    const view = (try lw.blocks.View(.diagram_tag_store).initIn(.{ .gpa = gpa, .version = .of(0x20008000) }, &body)).?;
+    var objects = view.get("objects");
+    const first = (try objects.next()).?;
+    try testing.expectEqual(0x42, first.get("oid"));
+    var tags = first.get("tags");
+    const only = (try tags.next()).?;
+    try testing.expectEqualStrings("SIM", only.get("name"));
+    try testing.expectEqualSlices(u8, &flag_variant, only.get("value"));
+    try testing.expectEqual(null, try tags.next());
+    const second = (try objects.next()).?;
+    try testing.expectEqual(0x559, second.get("oid"));
+    var none = second.get("tags");
+    try testing.expectEqual(null, try none.next());
+    try testing.expectEqual(null, try objects.next());
+    try expectStore(.extent, 0, &.{}, &lv20, "BDTS", &(word32(1) ++ word32(0x42)));
+    try expectStore(.extent, 8, &.{}, &lv20, "BDTS", &(word32(1) ++ word32(0x42) ++ word32(1)));
+    try expectStore(.version, 19, &.{}, null, "BDTS", &body);
+    try expectStore(.none, 0, &.{4}, null, "BDTS", &(word32(1) ++ word32(0x559) ++ word32(0)));
 }
