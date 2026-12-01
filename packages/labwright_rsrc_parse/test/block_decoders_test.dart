@@ -396,6 +396,18 @@ void main() {
     expect(() => ViLibraryNames(u8([0, 0, 0, 1, 9, 0x41])), throwsA(isA<AssertionError>()));
   });
 
+  test('the VINS directory: [u32 count][count × 256-byte zero-padded Pascal name]', () {
+    final bytes = Uint8List(4 + 2 * 256)
+      ..[3] = 2
+      ..setAll(4, [4, ...'a.vi'.codeUnits])
+      ..setAll(4 + 256, [5, ...'bb.vi'.codeUnits]);
+    final directory = ViEmbeddedViDirectory(bytes);
+    expect(directory.count, 2);
+    expect(directory.names, ['a.vi', 'bb.vi']);
+    expect(directory.serialize(), bytes);
+    expect(() => ViEmbeddedViDirectory(Uint8List.sublistView(bytes, 0, 4 + 256)), throwsA(isA<AssertionError>()));
+  });
+
   test('decodeVersionWord: [BCD major][minor<<4|patch][stage][build]', () {
     const rows = <(String, int, int, int, String)>[
       ('08508002', 8, 5, 0, '8.5'),

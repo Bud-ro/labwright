@@ -6,7 +6,6 @@ import 'package:test/test.dart';
 import '../corpus_dirs.dart';
 
 const _sectionDescriptorBytes = 20;
-const _vinsNameSlotBytes = 256;
 const _rsrcHeaderBytes = 32;
 
 bool _eq(List<int> a, List<int> b) {
@@ -47,31 +46,8 @@ Map<String, int> _inv(CorpusVi vi) {
 
   try {
     final sections = readViSections(bytes);
-    final vins = [
-      for (final s in sections)
-        if (s.tag == 'VINS') s.bytes,
-    ];
-    if (vins.isNotEmpty) {
-      final directory = vins.first;
-      final instances = vins.sublist(1);
-      var listed = directory.length == 4 + _vinsNameSlotBytes * instances.length;
-      listed = listed && ByteData.sublistView(directory).getUint32(0) == instances.length;
-      for (var i = 0; listed && i < instances.length; i++) {
-        final slot = Uint8List.sublistView(directory, 4 + _vinsNameSlotBytes * i, 4 + _vinsNameSlotBytes * (i + 1));
-        final name = String.fromCharCodes(slot, 1, 1 + slot[0]);
-        listed = slot.skip(1 + slot[0]).every((b) => b == 0);
-        try {
-          final embedded = ViContainer.parse(instances[i]).parsedHeader;
-          if (embedded.fileType != 'LVIN') bad('vinsNotRsrc');
-          listed = listed && parseVi(instances[i]).name == name;
-        } catch (_) {
-          bad('vinsNotRsrc');
-        }
-      }
-      if (!listed) bad('vinsDirectory');
-      final embeddedNames = readEmbeddedVis(bytes).map((vi) => vi.name).toList();
-      if (embeddedNames.length != instances.length || embeddedNames.contains(null)) bad('vinsDirectory');
-    }
+    _checkEmbeddedVis(sections, bad);
+    if (readEmbeddedVis(bytes).any((vi) => vi.name == null)) bad('vinsDirectory');
     for (final s in sections) {
       if (s.tag == 'LIBN') {
         final printable = s.bytes.where((b) => b >= 0x20 && b < 0x7f).length;
@@ -296,6 +272,36 @@ Map<String, int> _inv(CorpusVi vi) {
   }
 
   return c;
+}
+
+void _checkEmbeddedVis(List<ViSection> sections, void Function(String) bad) {
+  final vins = [
+    for (final s in sections)
+      if (s.tag == 'VINS') s.bytes,
+  ];
+  if (vins.isEmpty) return;
+  final instances = vins.sublist(1);
+  try {
+    final directory = ViEmbeddedViDirectory(vins.first);
+    final slotSize = VinsDirectorySlot.layout.size!;
+    var listed = directory.count == instances.length;
+    for (var i = 0; listed && i < instances.length; i++) {
+      final at = ViEmbeddedViDirectory.layout.minSize + i * slotSize;
+      final slot = Uint8List.sublistView(directory.view, at, at + slotSize);
+      listed = slot.skip(1 + slot[0]).every((b) => b == 0) && directory.nameAt(i) == parseVi(instances[i]).name;
+    }
+    if (!listed) bad('vinsDirectory');
+  } catch (_) {
+    bad('vinsDirectory');
+  }
+  for (final instance in instances) {
+    try {
+      if (ViContainer.parse(instance).parsedHeader.fileType != 'LVIN') bad('vinsNotRsrc');
+      _checkEmbeddedVis(readViSections(instance), bad);
+    } catch (_) {
+      bad('vinsNotRsrc');
+    }
+  }
 }
 
 const corpusInvariantsLaw = CorpusLaw('corpus_invariants', _inv);
