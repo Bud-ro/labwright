@@ -294,7 +294,11 @@ const _viFontTable = <FieldDoc>[
   FieldDoc('predefinedSlots', 'u16', 'Always 3: the predefined slots that lead the table.'),
   FieldDoc('fontCount', 'u16', 'Number of fonts, 4 to 14, the first three being the predefined slots.'),
   FieldDoc('records', 'ViFontEntry[fontCount]', 'fontCount records of 16 bytes.', [
-    FieldDoc('nameOffset', 'u32', 'Offset of the name within the payload.'),
+    FieldDoc(
+      'nameOffset',
+      'u32',
+      'Offset of the name within the payload; zero in a record of sixteen zero bytes, which has no name.',
+    ),
     FieldDoc(
       'size',
       'u16',
@@ -319,7 +323,11 @@ const _viFontTable = <FieldDoc>[
       'Rises with the pixel size, 212 for Segoe UI at 15 pixels; 1 in the unresolved entries; role TODO.',
     ),
   ]),
-  FieldDoc('names', 'pstr[fontCount]', 'Font names, packed, in record order.'),
+  FieldDoc(
+    'names',
+    'pstr[fontCount]',
+    'Font names, packed, in record order, one per record whose nameOffset is not zero.',
+  ),
 ];
 
 const _viTagStore = <FieldDoc>[

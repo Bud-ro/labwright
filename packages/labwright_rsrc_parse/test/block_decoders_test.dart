@@ -162,6 +162,19 @@ void main() {
     ]);
     final pair = ViFontTable(two);
     expect((pair.entries[0].isPredefinedRef, pair.entries[1].name), (true, 'Tahoma'));
+    final sparse = u8([
+      0, 1, 0, 2, 0, 3, 0, 3, //
+      0, 0, 0, 56, ...List.filled(12, 0),
+      ...List.filled(16, 0),
+      0, 0, 0, 58, ...List.filled(12, 0),
+      ...pascal('0'),
+      ...pascal('Tahoma'),
+    ]);
+    expect(ViFontTable(sparse).entries.map((e) => (e.hasName, e.name, e.isPredefinedRef)), [
+      (true, '0', true),
+      (false, null, false),
+      (true, 'Tahoma', false),
+    ]);
     final bogus = Uint8List(24)..[7] = 1;
     ByteData.sublistView(bogus).setUint32(8, 9999);
     expect(() => ViFontTable(bogus), throwsA(isA<AssertionError>()), reason: 'record must name the packed table');
