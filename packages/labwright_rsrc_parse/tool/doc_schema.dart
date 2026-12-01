@@ -221,7 +221,11 @@ const enumerations = [
     ('descriptorExtent', 'A length word is shorter than a descriptor head or passes the end of the bytes.'),
     ('body', "A body passes the end of its descriptor."),
     ('bodyTail', 'An unlabelled descriptor of a fully decoded code continues past its body.'),
-    ('label', 'A labelled descriptor does not end with its Pascal label, or a typedef carries one.'),
+    (
+      'label',
+      'A labelled descriptor does not end with its Pascal label, padded with a zero byte to an even length, or a '
+          'typedef carries one.',
+    ),
     ('typedefComponents', 'A typedef names more path components than its bytes hold.'),
     ('topLevelList', 'The top-level list does not end the bytes.'),
   ]),

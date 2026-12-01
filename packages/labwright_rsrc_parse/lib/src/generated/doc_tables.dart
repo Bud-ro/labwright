@@ -161,7 +161,7 @@ enum TypeFault {
   /// An unlabelled descriptor of a fully decoded code continues past its body.
   bodyTail,
 
-  /// A labelled descriptor does not end with its Pascal label, or a typedef carries one.
+  /// A labelled descriptor does not end with its Pascal label, padded with a zero byte to an even length, or a typedef carries one.
   label,
 
   /// A typedef names more path components than its bytes hold.

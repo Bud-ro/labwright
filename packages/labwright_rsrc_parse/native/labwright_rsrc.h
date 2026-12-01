@@ -145,7 +145,7 @@ typedef enum lw_type_fault {
   LW_TYPE_FAULT_DESCRIPTOR_EXTENT = 3, /* A length word is shorter than a descriptor head or passes the end of the bytes. */
   LW_TYPE_FAULT_BODY = 4, /* A body passes the end of its descriptor. */
   LW_TYPE_FAULT_BODY_TAIL = 5, /* An unlabelled descriptor of a fully decoded code continues past its body. */
-  LW_TYPE_FAULT_LABEL = 6, /* A labelled descriptor does not end with its Pascal label, or a typedef carries one. */
+  LW_TYPE_FAULT_LABEL = 6, /* A labelled descriptor does not end with its Pascal label, padded with a zero byte to an even length, or a typedef carries one. */
   LW_TYPE_FAULT_TYPEDEF_COMPONENTS = 7, /* A typedef names more path components than its bytes hold. */
   LW_TYPE_FAULT_TOP_LEVEL_LIST = 8, /* The top-level list does not end the bytes. */
 } lw_type_fault;

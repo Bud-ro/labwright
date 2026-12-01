@@ -1297,6 +1297,16 @@ test "a label is searched from the end of a descriptor whose body is not decoded
     try expectFault(.label, 8, poolOf(1, &descriptor(0x31, types.flag.label, &.{ 9, 9, 9 }), &.{}), .{ .frame = .pool });
 }
 
+test "the byte that pads a label is zero, so a label is not taken to start at a space inside it" {
+    const name = "RPC Messages Folder (ProjectItem) out";
+    const view: TypeView = try .pool(poolOf(1, &labelled(.refnum, &.{ 0, 0 }, name), &.{}));
+    defer view.deinit();
+    try testing.expectEqualStrings(name, view.label(0).?);
+    try testing.expectEqualSlices(u8, &.{}, view.undecoded(0));
+    try expectFault(.label, 9, poolOf(1, &descriptor(Code.i16.byte(), types.flag.label, &.{ 0, 2, 'a', 'b', 7 }), &.{}), .{ .frame = .pool });
+    try expectFault(.label, 10, poolOf(1, &descriptor(Code.refnum.byte(), types.flag.label, &.{ 0, 0, 2, 'a', 'b', 7 }), &.{}), .{ .frame = .pool });
+}
+
 test "clusters and functions list pool indices; arrays their dimension sizes and element" {
     const view: TypeView = try .pool(poolOf(6, &(bare(.boolean, &.{}) ++ labelled(.i32, &.{0}, "handle") ++ labelled(.cluster, &.{ 0, 2, 0, 0, 0, 1 }, "pair") ++
         bare(.array, &([_]u8{ 0, 1 } ++ unbounded ++ [_]u8{ 0, 0 })) ++ labelled(.array, &.{ 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 1 }, "grid") ++

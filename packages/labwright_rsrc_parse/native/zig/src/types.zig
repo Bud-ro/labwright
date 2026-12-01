@@ -86,7 +86,8 @@ fn pascalPadded(len: usize) usize {
 }
 
 fn labelEndsAt(data: []const u8, at: usize, end: usize) bool {
-    return at + pascalPadded(data[at]) == end;
+    const len: usize = data[at];
+    return at + pascalPadded(len) == end and (len & 1 != 0 or data[end - 1] == 0);
 }
 
 const Framed = struct {
