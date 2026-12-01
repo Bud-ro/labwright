@@ -210,10 +210,9 @@ void main() {
     ..writeln('## Writer scoreboard (byte-exact `.vi` writer)')
     ..writeln()
     ..writeln(
-      'Whole-file byte attribution from `attributeVi`: every byte is either '
-      '**model** (emitted from a typed field) or **copied** (verbatim). '
-      '`modelBytes + copiedBytes == fileLength` for every file, and '
-      '`byteExact == parseable` (the writer re-emits every `.vi` exactly).',
+      'Whole-file byte attribution from `attributeVi`, the counts of `lw_account`: every byte is either '
+      '**model** (a part of the container a parse reads, or a payload byte a decoder accounts for) or '
+      '**copied** (retained). `modelBytes + copiedBytes == fileLength` for every file.',
     )
     ..writeln()
     ..writeln('- byte-exact re-serialization: ${overall.writerExact}/${overall.writerFiles} files.')

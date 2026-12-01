@@ -86,11 +86,6 @@ void main() {
       expect(() => ViPictPicture(u8([..._pict(), 0x00, 0x00])), throwsA(isA<AssertionError>()));
     });
 
-    test('metafileFrame dispatches by tag', () {
-      expect(metafileFrame('PICT', _pict())?.elementCount, 4);
-      expect(metafileFrame('XXXX', _pict()), isNull);
-    });
-
     test('a CompressedQuickTime raw image is fully modelled and exposes its pixels', () {
       final p = _pictWithRawQuickTime(3, 2, 24);
       final pict = ViPictPicture(p);

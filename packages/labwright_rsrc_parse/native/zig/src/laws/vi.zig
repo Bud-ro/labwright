@@ -63,39 +63,6 @@ pub fn sectionId(row: usize) t.SectionId {
     return @fromBackingInt(@intCast(row));
 }
 
-const c = lw.container;
-
-pub const Segment = struct {
-    sec_rel: ?u32,
-    bytes: []const u8,
-};
-
-pub fn segments(arena: Allocator, doc: *const lw.Doc) Allocator.Error!?[]const Segment {
-    const tables = &doc.tables;
-    const data_offset = tables.container.items(.data_offset)[0];
-    const info_offset = tables.container.items(.info_offset)[0];
-    if (data_offset > info_offset or info_offset > tables.file.len) return null;
-    const data = tables.file[data_offset..info_offset];
-    const sec_rels = try arena.dupe(u32, tables.section.items(.sec_rel));
-    std.mem.sort(u32, sec_rels, {}, std.sort.asc(u32));
-    var list: std.ArrayList(Segment) = .empty;
-    var pos: usize = 0;
-    for (sec_rels) |sec_rel| {
-        if (sec_rel < pos or @as(u64, sec_rel) + c.word_size > data.len) continue;
-        if (sec_rel > pos) try list.append(arena, .{ .sec_rel = null, .bytes = data[pos..sec_rel] });
-        const end = @as(u64, sec_rel) + c.word_size + lw.bytes.be32(data, sec_rel);
-        if (end > data.len) {
-            try list.append(arena, .{ .sec_rel = null, .bytes = data[sec_rel..] });
-            pos = data.len;
-            break;
-        }
-        try list.append(arena, .{ .sec_rel = sec_rel, .bytes = data[sec_rel + c.word_size .. @intCast(end)] });
-        pos = @intCast(end);
-    }
-    if (pos < data.len) try list.append(arena, .{ .sec_rel = null, .bytes = data[pos..] });
-    return list.items;
-}
-
 pub fn emitted(arena: Allocator, doc: *const lw.Doc, realign: bool, edits: []const lw.Edit) Allocator.Error!?[]u8 {
     return doc.emit(arena, edits, .{ .realign = realign }) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,

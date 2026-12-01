@@ -165,6 +165,13 @@ ImageAccounting accountImageNative(int tag, Uint8List body) {
   );
 }
 
+Uint64List accountNative(Uint8List file) {
+  final out = Uint64List(AccountKey.values.length), detail = Uint64List(1);
+  final status = lwAccount(file.address, file.length, out.address, detail.address);
+  if (status != NativeStatus.ok.index) _fail(status, detail[0]);
+  return out;
+}
+
 Uint8List _adoptBytes(int address) {
   final block = Pointer<Uint64>.fromAddress(address);
   return Uint8List.sublistView(block.cast<Uint8>().asTypedList(block.value, finalizer: _free), blockSizeBytes);

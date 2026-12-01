@@ -433,6 +433,10 @@ String _header() {
     ..writeln('lw_status lw_account_image(uint32_t tag, const uint8_t *bytes, size_t len,')
     ..writeln('                           lw_image_accounting *out);')
     ..writeln()
+    ..writeln('/* Parses the `len` bytes of a file and writes one count per `lw_account_key`, in the order of')
+    ..writeln('   the enumeration, to the words at `out`. No block is handed over. */')
+    ..writeln('lw_status lw_account(const uint8_t *bytes, size_t len, uint64_t *out, uint64_t *detail);')
+    ..writeln()
     ..writeln("/* Re-emits the document's file with `edits` applied; their payloads lie back to back in")
     ..writeln('   `payloads`. `flags` are `lw_emit_flag` bits. A section of either space whose data moves has')
     ..writeln('   every descriptor at its old `sec_rel` rebound to the new one. */')
@@ -852,6 +856,11 @@ String _native() {
       "@Native<Int32 Function(Uint32, Pointer<Uint8>, Size, Pointer<Uint32>)>(symbol: 'lw_account_image', isLeaf: true)",
     )
     ..writeln('external int lwAccountImage(int tag, Pointer<Uint8> bytes, int len, Pointer<Uint32> out);')
+    ..writeln()
+    ..writeln(
+      "@Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Uint64>, Pointer<Uint64>)>(symbol: 'lw_account', isLeaf: true)",
+    )
+    ..writeln('external int lwAccount(Pointer<Uint8> bytes, int len, Pointer<Uint64> out, Pointer<Uint64> detail);')
     ..writeln()
     ..writeln("@Native<Void Function(Pointer<Void>)>(symbol: 'lw_free', isLeaf: true)")
     ..writeln('external void lwFree(Pointer<Void> block);');

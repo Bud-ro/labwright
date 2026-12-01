@@ -1,0 +1,111 @@
+file 288134473
+header 315072
+info 12080425
+info_retained 157536
+section_lengths 1517616
+alignment 270781
+gaps 20121
+decoded 98794874
+undecoded 47094361
+compressed 127883687
+inflated 431688082
+inflated_decoded 344660246
+inflated_undecoded 87027836
+image_compressed 32789338
+image_inflated 204783862
+sections 379404
+instance_files 595
+instance_files_refused 0
+tag ADir 41446972 sections 34 bytes 22684 decoded 0 faulted 0
+tag BDEx 42444578 sections 6561 bytes 115132 decoded 115132 faulted 0
+tag BDHP 42444850 sections 1 bytes 2087604 decoded 0 faulted 0
+tag BDHb 42444862 sections 9696 bytes 205098592 decoded 180645481 faulted 0
+tag BDHc 42444863 sections 79 bytes 868829 decoded 0 faulted 0
+tag BDPW 42445057 sections 8908 bytes 427536 decoded 427536 faulted 0
+tag BDSE 42445345 sections 9775 bytes 39624 decoded 39624 faulted 0
+tag BDTS 42445453 sections 34 bytes 541 decoded 541 faulted 0
+tag BFAL 4246414c sections 3195 bytes 1669536 decoded 12780 faulted 0
+tag BKMK 424b4d4b sections 949 bytes 483288 decoded 483288 faulted 0
+tag BNID 424e4944 sections 3032 bytes 212680 decoded 212680 faulted 0
+tag CCSG 43435347 sections 135 bytes 2160 decoded 2160 faulted 0
+tag CCST 43435354 sections 4739 bytes 20129 decoded 20129 faulted 0
+tag CNST 434e5354 sections 1253 bytes 33992 decoded 33992 faulted 0
+tag CONP 434f4e50 sections 10143 bytes 183810 decoded 163096 faulted 0
+tag COUT 434f5554 sections 21 bytes 252 decoded 168 faulted 0
+tag CPC2 43504332 sections 9716 bytes 175001 decoded 154643 faulted 0
+tag CPD2 43504432 sections 66 bytes 132 decoded 132 faulted 0
+tag CPMp 43504d70 sections 4513 bytes 135294 decoded 135294 faulted 0
+tag CPSP 43505350 sections 66 bytes 2054 decoded 2054 faulted 0
+tag CPST 43505354 sections 220 bytes 25513 decoded 25431 faulted 2
+tag CPTM 4350544d sections 1 bytes 14 decoded 0 faulted 0
+tag DFDS 44464453 sections 5405 bytes 17685104 decoded 17638048 faulted 1
+tag DLDR 444c4452 sections 4513 bytes 126364 decoded 126364 faulted 0
+tag DLLP 444c4c50 sections 1 bytes 46 decoded 46 faulted 0
+tag DSIM 4453494d sections 18461 bytes 29159330 decoded 13822486 faulted 0
+tag DSTM 4453544d sections 1 bytes 88290 decoded 0 faulted 0
+tag DTHP 44544850 sections 9776 bytes 114466 decoded 81416 faulted 0
+tag FLAG 464c4147 sections 46 bytes 46 decoded 0 faulted 0
+tag FPEx 46504578 sections 6561 bytes 68300 decoded 68300 faulted 0
+tag FPHP 46504850 sections 1 bytes 95732 decoded 0 faulted 0
+tag FPHb 46504862 sections 9696 bytes 132681068 decoded 122855179 faulted 0
+tag FPHc 46504863 sections 79 bytes 481823 decoded 0 faulted 0
+tag FPRT 46505254 sections 5 bytes 60 decoded 0 faulted 0
+tag FPSE 46505345 sections 9775 bytes 39624 decoded 39624 faulted 0
+tag FPTD 46505444 sections 4513 bytes 26730 decoded 24086 faulted 0
+tag FPTS 46505453 sections 34 bytes 5780 decoded 0 faulted 0
+tag FTAB 46544142 sections 9776 bytes 1241525 decoded 1241525 faulted 0
+tag GCDI 47434449 sections 1495 bytes 778732 decoded 5980 faulted 0
+tag GCPR 47435052 sections 4870 bytes 63310 decoded 0 faulted 0
+tag GTMI 47544d49 sections 48 bytes 832 decoded 0 faulted 0
+tag HBIN 4842494e sections 22 bytes 5136 decoded 0 faulted 0
+tag HBUF 48425546 sections 22 bytes 6362 decoded 0 faulted 0
+tag HIST 48495354 sections 9776 bytes 391040 decoded 312832 faulted 0
+tag HLPP 484c5050 sections 309 bytes 10579 decoded 10579 faulted 0
+tag HLPT 484c5054 sections 436 bytes 13585 decoded 13585 faulted 0
+tag HLPU 484c5055 sections 100 bytes 400 decoded 0 faulted 0
+tag HLPW 484c5057 sections 98 bytes 6632 decoded 0 faulted 0
+tag HLPX 484c5058 sections 158 bytes 632 decoded 0 faulted 0
+tag ICON 49434f4e sections 9695 bytes 1240960 decoded 1240960 faulted 0
+tag IPSR 49505352 sections 206 bytes 18640 decoded 18640 faulted 0
+tag LIBN 4c49424e sections 6389 bytes 216645 decoded 216645 faulted 0
+tag LIbd 4c496264 sections 9776 bytes 6632134 decoded 6629367 faulted 7
+tag LIds 4c496473 sections 5405 bytes 822372 decoded 822276 faulted 1
+tag LIfp 4c496670 sections 9776 bytes 2358247 decoded 2358247 faulted 0
+tag LIvi 4c497669 sections 9776 bytes 6316050 decoded 6082276 faulted 598
+tag LPIN 4c50494e sections 905 bytes 30196 decoded 30196 faulted 0
+tag LPTH 4c505448 sections 46 bytes 4226 decoded 0 faulted 0
+tag LST# 4c535423 sections 1 bytes 8 decoded 0 faulted 0
+tag LVSR 4c565352 sections 9776 bytes 1527888 decoded 629418 faulted 0
+tag MNGI 4d4e4749 sections 3533 bytes 18494974 decoded 926686 faulted 0
+tag MUID 4d554944 sections 9775 bytes 39100 decoded 39100 faulted 0
+tag NUID 4e554944 sections 3509 bytes 445720 decoded 445720 faulted 0
+tag OBSG 4f425347 sections 272 bytes 4352 decoded 4352 faulted 0
+tag OMId 4f4d4964 sections 6 bytes 216 decoded 0 faulted 0
+tag PALM 50414c4d sections 54 bytes 216 decoded 0 faulted 0
+tag PATH 50415448 sections 17 bytes 293 decoded 0 faulted 0
+tag PICC 50494343 sections 4829 bytes 57948 decoded 57948 faulted 0
+tag PLM2 504c4d32 sections 114 bytes 12436 decoded 0 faulted 0
+tag PRT  50525420 sections 3948 bytes 505352 decoded 205304 faulted 0
+tag RSID 52534944 sections 1 bytes 4 decoded 0 faulted 0
+tag RTMP 52544d50 sections 3 bytes 106 decoded 0 faulted 0
+tag RTSG 52545347 sections 9775 bytes 156400 decoded 156400 faulted 0
+tag SCSR 53435352 sections 3634 bytes 72680 decoded 72680 faulted 0
+tag STR  53545220 sections 538 bytes 73836 decoded 0 faulted 0
+tag STR# 53545223 sections 71 bytes 1181 decoded 0 faulted 0
+tag STRG 53545247 sections 3541 bytes 920126 decoded 900062 faulted 64
+tag SUID 53554944 sections 3032 bytes 1372632 decoded 1372632 faulted 0
+tag TITL 5449544c sections 1205 bytes 33435 decoded 33435 faulted 0
+tag TM80 544d3830 sections 10575 bytes 2154186 decoded 2153628 faulted 0
+tag TRec 54526563 sections 4540 bytes 370343 decoded 134263 faulted 0
+tag UCRF 55435246 sections 403 bytes 6671314 decoded 0 faulted 0
+tag VCTP 56435450 sections 9737 bytes 24695742 decoded 20510434 faulted 0
+tag VICD 56494344 sections 10084 bytes 47798360 decoded 929080 faulted 0
+tag VIMS 56494d53 sections 22 bytes 224 decoded 0 faulted 0
+tag VIMV 56494d56 sections 9 bytes 6906 decoded 0 faulted 0
+tag VINS 56494e53 sections 337 bytes 153668 decoded 153668 faulted 0
+tag VITS 56495453 sections 8883 bytes 44744421 decoded 44733029 faulted 16
+tag VPDP 56504450 sections 8227 bytes 32908 decoded 0 faulted 0
+tag WEMF 57454d46 sections 11 bytes 1013276 decoded 2792 faulted 0
+tag icl4 69636c34 sections 5849 bytes 2994688 decoded 2994688 faulted 0
+tag icl8 69636c38 sections 10256 bytes 10502144 decoded 10502144 faulted 0
+tag vers 76657273 sections 31154 bytes 384839 decoded 384839 faulted 0

@@ -106,7 +106,7 @@ fn add(row: *Row, key: Key, by: usize) void {
     row.getPtr(key).* += @intCast(by);
 }
 
-fn tiles(data: []const u8, list: []const common.Segment) bool {
+fn tiles(data: []const u8, list: []const lw.accounting.Segment) bool {
     var at: usize = 0;
     for (list) |segment| {
         if (segment.sec_rel != null) {
@@ -119,8 +119,8 @@ fn tiles(data: []const u8, list: []const common.Segment) bool {
     return at == data.len;
 }
 
-fn firstSection(list: []const common.Segment) ?common.Segment {
-    var found: ?common.Segment = null;
+fn firstSection(list: []const lw.accounting.Segment) ?lw.accounting.Segment {
+    var found: ?lw.accounting.Segment = null;
     for (list) |segment| {
         const sec_rel = segment.sec_rel orelse continue;
         if (found == null or sec_rel < found.?.sec_rel.?) found = segment;
@@ -128,13 +128,13 @@ fn firstSection(list: []const common.Segment) ?common.Segment {
     return found;
 }
 
-fn segmentEditHolds(arena: Allocator, doc: *const lw.Doc, target: common.Segment) Allocator.Error!bool {
+fn segmentEditHolds(arena: Allocator, doc: *const lw.Doc, target: lw.accounting.Segment) Allocator.Error!bool {
     const grown = try std.mem.concat(arena, u8, &.{ target.bytes, &segment_growth });
     const out = try common.emitted(arena, doc, false, &.{.{ .sec_rel = target.sec_rel.?, .payload = grown }}) orelse return false;
     const edited = try common.parsed(arena, out) orelse return false;
     const again = try common.emitted(arena, &edited, true, &.{}) orelse return false;
     if (!std.mem.eql(u8, again, out)) return false;
-    const list = try common.segments(arena, &edited) orelse return false;
+    const list = try lw.accounting.segments(arena, &edited.tables) orelse return false;
     for (list) |segment| {
         if (segment.sec_rel == target.sec_rel) return std.mem.eql(u8, segment.bytes, grown);
     }
@@ -292,7 +292,7 @@ fn layoutLaws(arena: Allocator, vi: *const Vi, doc: *const lw.Doc, layout: c.Inf
     const whole = try common.emitted(arena, doc, true, &.{});
     if (whole == null or !std.mem.eql(u8, whole.?, vi.bytes)) add(row, .emit_identity, 1);
 
-    const list = try common.segments(arena, doc);
+    const list = try lw.accounting.segments(arena, &doc.tables);
     const data = vi.bytes[tables.container.items(.data_offset)[0]..tables.container.items(.info_offset)[0]];
     if (list == null or !tiles(data, list.?)) add(row, .data_tiling, 1);
 

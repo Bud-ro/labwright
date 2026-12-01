@@ -169,7 +169,7 @@ pub fn checkPool(arena: Allocator, doc: *const lw.Doc, pool: usize, row: *Row) A
             add(row, .labelled, 1);
             if (!lw.bytes.allPrintable(data[rows.items(.label_at)[type_row]..][0..rows.items(.label_len)[type_row]])) add(row, .label_unprintable, 1);
         }
-        add(row, undecodedKey(shape), label_start - rows.items(.body_end)[type_row]);
+        add(row, undecodedKey(shape), types.undecodedTail(tables, type_row));
         const texts_first = rows.items(.texts_first)[type_row];
         const texts_count = rows.items(.texts_count)[type_row];
         for (tables.type_text.items(.text_at)[texts_first..][0..texts_count], tables.type_text.items(.text_len)[texts_first..][0..texts_count]) |text_at, text_len| {

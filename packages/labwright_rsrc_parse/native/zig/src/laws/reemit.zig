@@ -18,7 +18,7 @@ const alignment = 4;
 const stored_growth: [5]u8 = @splat(0xc3);
 const min_shrinkable = 2;
 
-fn isSegment(list: []const common.Segment, sec_rel: u32) bool {
+fn isSegment(list: []const lw.accounting.Segment, sec_rel: u32) bool {
     for (list) |segment| {
         if (segment.sec_rel == sec_rel) return true;
     }
@@ -72,7 +72,7 @@ fn onlyPayloadChanged(arena: Allocator, doc: *const lw.Doc, target: usize, paylo
     return true;
 }
 
-fn movingEdits(arena: Allocator, doc: *const lw.Doc, list: []const common.Segment, row: *Row) Allocator.Error!void {
+fn movingEdits(arena: Allocator, doc: *const lw.Doc, list: []const lw.accounting.Segment, row: *Row) Allocator.Error!void {
     const sections = doc.tables.section;
     var lowest: ?usize = null;
     var highest: ?usize = null;
@@ -99,7 +99,7 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     var arena_state: std.heap.ArenaAllocator = .init(vi.gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const list = try common.segments(arena, doc) orelse return;
+    const list = try lw.accounting.segments(arena, &doc.tables) orelse return;
     const sections = doc.tables.section;
     const own = sections.len;
     try movingEdits(arena, doc, list, row);

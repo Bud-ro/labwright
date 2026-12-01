@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc_parse/src/doc/native_doc.dart' show checkBlockNative;
 import 'package:test/test.dart';
 
 Uint8List u8(List<int> bytes) => Uint8List.fromList(bytes);
@@ -25,9 +26,8 @@ void main() {
     muid.maxUid = 9;
     expect(bytes, [0, 0, 0, 9]);
     expect(muid.serialize(), bytes);
-    expect(serializeBlockPayload('MUID', bytes), bytes);
     expect(() => ViMaxUid(u8([0, 0, 5])), throwsA(isA<ViFormatException>()));
-    expect(() => serializeBlockPayload('OBSG', u8([1, 2, 3])), throwsA(isA<ViFormatException>()));
+    expect(() => ViSignature(u8([1, 2, 3])), throwsA(isA<ViFormatException>()));
     expect(ViTitle(u8([2, 0x48, 0x69])).text, 'Hi');
     final scsr = ViSourceSignature(u8([9, 0, 0, 0, for (var i = 0; i < 16; i++) i]));
     expect((scsr.version, scsr.digest.first, scsr.digest.length), (9, 0, 16));
@@ -39,13 +39,16 @@ void main() {
   test('loose bytes are held to the layout of their tag without a document, by a version where one is read', () {
     final tagged = u8([0, 0, 0, 1, 0, 0, 0, 1, 0x41, 0, 0, 0, 0]);
     const version = ViVersionWord(major: 20, minor: 0, patch: 0, stage: 0x80, build: 0);
-    expect(serializeBlockPayload('VITS', tagged, version: version), tagged);
-    expect(() => serializeBlockPayload('VITS', tagged), throwsA(isA<ViFormatException>()));
-    expect(serializeBlockPayload('VITS', u8([0, 0, 0, 0])), [0, 0, 0, 0]);
-    expect(() => serializeBlockPayload('MUID', u8([0, 0, 0, 5, 7])), throwsA(isA<ViFormatException>()));
-    expect(serializeBlockPayload('ZZZZ', u8([1])), isNull);
-    expect(serializeHeapBody(tagged, 'VITS', null, version).copiedBytes, 0);
-    expect(attributeHeapBody(tagged, 'VITS', null, version).modelBytes, tagged.length);
+    (BlockLayout, BlockFault) held(String tag, Uint8List body, {ViVersionWord? version}) {
+      final checked = checkBlockNative(fourCcWord(tag), body, version: version?.word);
+      return (checked.layout, checked.fault);
+    }
+
+    expect(held('VITS', tagged, version: version), (BlockLayout.tagStore, BlockFault.none));
+    expect(held('VITS', tagged), (BlockLayout.tagStore, BlockFault.version));
+    expect(held('VITS', u8([0, 0, 0, 0])), (BlockLayout.tagStore, BlockFault.none));
+    expect(held('MUID', u8([0, 0, 0, 5, 7])), (BlockLayout.maxUid, BlockFault.tail));
+    expect(held('ZZZZ', u8([1])), (BlockLayout.none, BlockFault.none));
   });
 
   test('a view of a parsed section reads the row the parse gave it; another tag is decoded as loose bytes', () {
@@ -103,8 +106,8 @@ void main() {
   test('a declared tag has its view as decoder, its layout and a docs row per field', () {
     expect(BlockTag.rtsg.decode!(Uint8List(16)), isA<ViSignature>());
     expect(
-      (BlockTag.ccsg.hasWriter, BlockTag.obsg.layout, BlockTag.muid.layout),
-      (true, ViSignature.layout, ViMaxUid.layout),
+      (BlockTag.obsg.layout, BlockTag.muid.layout),
+      (ViSignature.layout, ViMaxUid.layout),
     );
     expect(blockFieldDocs[BlockTag.scsr]!.map((doc) => (doc.name, doc.type)), [
       ('version', 'u32le'),

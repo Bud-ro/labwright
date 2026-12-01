@@ -9,7 +9,6 @@ import 'blocks/PICT_picture.dart';
 import 'blocks/TM80_type_map.dart';
 import 'blocks/VCTP_type_pool.dart';
 import 'byte_layout.dart';
-import 'byte_record.dart';
 import 'generated/block_views.dart';
 import 'generated/catalogue.dart';
 
@@ -60,13 +59,4 @@ extension BlockTagDecoder on BlockTag {
   /// Whether the payload has a model: a [decode] function, or for [BlockTag.dfds] the
   /// context-taking `ViDataSpace.new`.
   bool get isDecoded => decode != null || this == BlockTag.dfds;
-
-  /// Whether [decode] yields a [ByteRecord], so the payload can be re-emitted through the model.
-  bool get hasWriter => decode is ByteRecord Function(Uint8List);
-
-  /// Decodes [payload] when the tag [hasWriter], else null.
-  ByteRecord? decodeRecord(Uint8List payload) => switch (decode) {
-    final ByteRecord Function(Uint8List) decode => decode(payload),
-    _ => null,
-  };
 }

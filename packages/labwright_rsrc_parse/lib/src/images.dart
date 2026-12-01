@@ -9,8 +9,11 @@ import 'block_derived.dart';
 import 'block_tag.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/icl8_icl4_ICON_icon.dart';
+import 'container.dart' show fourCcWord;
+import 'doc/native_doc.dart' show ImageAccounting, accountImageNative;
 import 'doc/vi_doc.dart';
 import 'generated/block_views.dart';
+import 'generated/doc_tables.dart' show BlockFault;
 import 'viparse.dart' show ViFormatException;
 
 /// A PNG stream and the section it came from.
@@ -111,4 +114,13 @@ T? _decoded<T>(T Function() view) {
   } on ViFormatException {
     return null;
   }
+}
+
+/// Byte accounting of a picture block, or null for any other tag.
+ImageAccounting? imageAccounting(String tag, Uint8List payload) {
+  final blockTag = BlockTag.of(tag);
+  if (blockTag != BlockTag.mngi && blockTag != BlockTag.dsim) return null;
+  final counted = accountImageNative(fourCcWord(tag), payload);
+  if (counted.fault != BlockFault.none) throw ViFormatException('$tag: ${counted.fault.name}');
+  return counted;
 }

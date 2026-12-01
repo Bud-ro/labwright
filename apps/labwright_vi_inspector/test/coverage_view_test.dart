@@ -10,28 +10,24 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
 }
 
-WriterAttribution _attr({bool byteExact = true, int bugs = 0}) =>
-    WriterAttribution(
-      fileLength: 100,
-      byteExact: byteExact,
-      headerBytes: 32,
-      infoStructBytes: 10,
-      sectionPrefixBytes: 4,
-      typedPayloadBytes: 4,
-      alignPadBytes: 0,
-      infoRawBytes: 6,
-      gapBytes: 4,
-      compressedPayloadBytes: 20,
-      untypedPayloadBytes: 20,
-      inflatedContentBytes: 80,
-      heapModelBytes: 60,
-      heapCopiedBytes: 20,
-      imageCompressedBytes: 0,
-      imageInflatedBytes: 0,
-      imageInflatedModelBytes: 0,
-      imageInflatedCopiedBytes: 0,
-      heapModelBugs: bugs,
-    );
+WriterAttribution _attr({bool byteExact = true}) => WriterAttribution(
+  fileLength: 100,
+  byteExact: byteExact,
+  headerBytes: 32,
+  infoStructBytes: 10,
+  sectionPrefixBytes: 4,
+  typedPayloadBytes: 4,
+  alignPadBytes: 0,
+  infoRawBytes: 6,
+  gapBytes: 4,
+  compressedPayloadBytes: 20,
+  untypedPayloadBytes: 20,
+  inflatedContentBytes: 80,
+  heapModelBytes: 60,
+  heapCopiedBytes: 20,
+  imageCompressedBytes: 0,
+  imageInflatedBytes: 0,
+);
 
 void main() {
   testWidgets('null attribution shows an honest empty state', (tester) async {
@@ -55,10 +51,5 @@ void main() {
     await _pump(tester, ViCoverageView(attribution: _attr(byteExact: false)));
     expect(find.text('differs'), findsOneWidget);
     expect(find.text('byte-exact'), findsNothing);
-  });
-
-  testWidgets('heap model bugs surface as a loud warning', (tester) async {
-    await _pump(tester, ViCoverageView(attribution: _attr(bugs: 3)));
-    expect(find.textContaining('3 heap record'), findsOneWidget);
   });
 }

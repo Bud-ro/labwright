@@ -7,6 +7,7 @@ const common = @import("vi.zig");
 const Report = @import("report.zig").Report;
 
 pub const laws = struct {
+    pub const accounting = @import("accounting.zig");
     pub const doc_digest = @import("doc_digest.zig");
     pub const corpus_snapshot = @import("corpus_snapshot.zig");
     pub const block_fields = @import("block_fields.zig");

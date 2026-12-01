@@ -12,6 +12,7 @@ extern "C" {
 /* The bounds a document keeps to. */
 #define LW_MAX_FILE_BYTES 4294967295u /* The longest file a parse accepts: the offsets of the container are 32 bits. */
 #define LW_MAX_INFLATED_BYTES 67108864u /* The most bytes `inflated` holds; an envelope that would pass it stays stored. */
+#define LW_MAX_INSTANCE_DEPTH 8u /* How deep `lw_account` follows instance files that hold instance files. */
 #define LW_MIN_OBJECT_BYTES 9u /* The shortest object header: no heap body holds more objects than its bytes over this. */
 #define LW_MIN_RECORD_BYTES 2u /* The shortest record: no heap body gives a table more rows than its bytes over this. */
 #define LW_MIN_DESCRIPTOR_BYTES 4u /* The head of a type descriptor: its length word, flag byte and type code. */
@@ -231,6 +232,28 @@ typedef enum lw_code_chunk {
   LW_CODE_CHUNK_TABLE32 = 2, /* `CodeTableHead32` and its names. */
   LW_CODE_CHUNK_TABLE64 = 3, /* `CodeTableHead64` and its names. */
 } lw_code_chunk;
+
+/* What `lw_account` counts of a file: where every byte of it goes, then how much of what its payloads hold a decoder accounts for. `header` through `compressed` sum to `file`; `inflatedDecoded` and `inflatedUndecoded` sum to `inflated`. The file of an instance in `VINS` is counted by its own parts in place of its payload. */
+typedef enum lw_account_key {
+  LW_ACCOUNT_KEY_FILE = 0, /* Bytes of the file. */
+  LW_ACCOUNT_KEY_HEADER = 1, /* The 32-byte header of the file and of each instance file counted inside it. */
+  LW_ACCOUNT_KEY_INFO = 2, /* The info area a parse reads: its copy of the header, the block list, and the descriptors and the names when the descriptors follow the block list back to back. */
+  LW_ACCOUNT_KEY_INFO_RETAINED = 3, /* The rest of the info area: the words between the header copy and the block list, and the bytes after the block list when no descriptor run follows it. */
+  LW_ACCOUNT_KEY_SECTION_LENGTHS = 4, /* The length word before each section payload. */
+  LW_ACCOUNT_KEY_ALIGNMENT = 5, /* Zero bytes that pad the data area to a multiple of four before a section. */
+  LW_ACCOUNT_KEY_GAPS = 6, /* Other bytes of the data area that no section holds. */
+  LW_ACCOUNT_KEY_DECODED = 7, /* Bytes of payloads stored plain that a decoder accounts for: the declared fields of a layout but the ranges it declares undecoded, the walked entries of a link info, the descriptors of a type pool but their undecoded tails, a type map, a data space laid out without a fault, the chunk of compiled code, the framing and checksums of a picture. */
+  LW_ACCOUNT_KEY_UNDECODED = 8, /* The other bytes of payloads stored plain. */
+  LW_ACCOUNT_KEY_COMPRESSED = 9, /* Stored bytes of the payloads in a compressed envelope; what they hold is counted inflated. */
+  LW_ACCOUNT_KEY_INFLATED = 10, /* Bytes the compressed payloads inflate to. */
+  LW_ACCOUNT_KEY_INFLATED_DECODED = 11, /* Bytes of inflated payloads a decoder accounts for, as `decoded`; of a heap, the bytes its framed records grade `semantic` or `valueKindKnown`. */
+  LW_ACCOUNT_KEY_INFLATED_UNDECODED = 12, /* The other bytes of inflated payloads. */
+  LW_ACCOUNT_KEY_IMAGE_COMPRESSED = 13, /* Bytes of the zlib streams of pictures that inflate, counted in `undecoded` or `inflatedUndecoded`. */
+  LW_ACCOUNT_KEY_IMAGE_INFLATED = 14, /* Bytes those streams inflate to. */
+  LW_ACCOUNT_KEY_SECTIONS = 15, /* Section payloads counted, the ones of instance files among them. */
+  LW_ACCOUNT_KEY_INSTANCE_FILES = 16, /* Instance files counted by their own parts. */
+  LW_ACCOUNT_KEY_INSTANCE_FILES_REFUSED = 17, /* Instance files that do not parse or lie deeper than `maxInstanceDepth`, counted `undecoded`. */
+} lw_account_key;
 
 /* How far the entries of a link info were walked. */
 typedef enum lw_link_walk {
@@ -855,6 +878,10 @@ typedef struct lw_image_accounting {
    No document is built and no block handed over. */
 lw_status lw_account_image(uint32_t tag, const uint8_t *bytes, size_t len,
                            lw_image_accounting *out);
+
+/* Parses the `len` bytes of a file and writes one count per `lw_account_key`, in the order of
+   the enumeration, to the words at `out`. No block is handed over. */
+lw_status lw_account(const uint8_t *bytes, size_t len, uint64_t *out, uint64_t *detail);
 
 /* Re-emits the document's file with `edits` applied; their payloads lie back to back in
    `payloads`. `flags` are `lw_emit_flag` bits. A section of either space whose data moves has

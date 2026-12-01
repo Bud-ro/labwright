@@ -115,6 +115,7 @@ pub fn messageOf(status: Status) []const u8 {
 
 pub const max_file_bytes = 4294967295;
 pub const max_inflated_bytes = 67108864;
+pub const max_instance_depth = 8;
 pub const min_object_bytes = 9;
 pub const min_record_bytes = 2;
 pub const min_descriptor_bytes = 4;
@@ -294,6 +295,27 @@ pub const CodeChunk = enum(u8) {
     bare64,
     table32,
     table64,
+};
+
+pub const AccountKey = enum(u8) {
+    file,
+    header,
+    info,
+    info_retained,
+    section_lengths,
+    alignment,
+    gaps,
+    decoded,
+    undecoded,
+    compressed,
+    inflated,
+    inflated_decoded,
+    inflated_undecoded,
+    image_compressed,
+    image_inflated,
+    sections,
+    instance_files,
+    instance_files_refused,
 };
 
 pub const LinkWalk = enum(u8) {

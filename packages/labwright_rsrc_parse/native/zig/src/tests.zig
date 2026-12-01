@@ -3184,3 +3184,77 @@ test "a symbol table is a head, a count and that many names padded to four bytes
     lying[48 + 24] = 47;
     try expectCode(.self_offset, 48 + 24, .table64, &.{}, &lying);
 }
+
+const accounting = lw.accounting;
+
+fn accountOf(file: []const u8) !accounting.Totals {
+    var diagnostic: lw.Diagnostic = .{};
+    return accounting.account(gpa, file, &diagnostic);
+}
+
+fn expectTiled(totals: *const accounting.Totals, file_len: usize) !void {
+    var parts: u64 = 0;
+    for (accounting.file_parts) |key| parts += totals.get(key);
+    try testing.expectEqual(file_len, totals.get(.file));
+    try testing.expectEqual(file_len, parts);
+    try testing.expectEqual(totals.get(.inflated), totals.get(.inflated_decoded) + totals.get(.inflated_undecoded));
+}
+
+test "a file is counted by its container, its section lengths, its padding and what its payloads decode to" {
+    const title = [_]u8{ 2, 'H', 'i' };
+    const cout = word32(1) ++ word32(2) ++ word32(3);
+    const file = try buildRsrc(&.{ .{ .tag = "TITL", .sections = &.{&title} }, .{ .tag = "MUID", .sections = &.{&word32(7)} }, .{ .tag = "ZZZZ", .sections = &.{&.{ 1, 2, 3, 4, 5 }} }, .{ .tag = "OBSG", .sections = &.{&.{ 1, 2, 3 }} }, .{ .tag = "COUT", .sections = &.{&cout} } });
+    defer gpa.free(file);
+    const totals = try accountOf(file);
+    try expectTiled(&totals, file.len);
+    try testing.expectEqual(container.header_size, totals.get(.header));
+    try testing.expectEqual(5, totals.get(.sections));
+    try testing.expectEqual(5 * container.word_size, totals.get(.section_lengths));
+    try testing.expectEqual(1 + 3 + 1, totals.get(.alignment));
+    try testing.expectEqual(0, totals.get(.gaps));
+    const cout_undecoded = lw.blocks.decode(.cout_record, &cout).undecoded;
+    try testing.expect(cout_undecoded != 0);
+    try testing.expectEqual(title.len + 4 + cout.len - cout_undecoded, totals.get(.decoded));
+    try testing.expectEqual(5 + 3 + cout_undecoded, totals.get(.undecoded));
+    try testing.expectEqual(container.info.block_list_rel - container.header_size + container.info.min_block_list_rel - container.info.name_table_rel, totals.get(.info_retained));
+    try testing.expectEqual(0, totals.get(.compressed) + totals.get(.inflated) + totals.get(.instance_files));
+}
+
+test "a file whose data area does not lie between its header and its info area is counted as a gap" {
+    const file = try buildRsrc(&.{.{ .tag = "MUID", .sections = &.{&word32(7)} }});
+    defer gpa.free(file);
+    const whole = try accountOf(file);
+    try expectTiled(&whole, file.len);
+    try testing.expectEqual(4, whole.get(.decoded));
+    std.mem.writeInt(u32, file[container.header.data_offset..][0..4], 8, .big);
+    if (accountOf(file)) |damaged| {
+        try expectTiled(&damaged, file.len);
+        try testing.expectEqual(0, damaged.get(.decoded) + damaged.get(.section_lengths));
+        try testing.expectEqual(8, damaged.get(.gaps));
+    } else |err| try testing.expect(err != error.OutOfMemory);
+}
+
+test "an instance file is counted by its own parts in place of its payload, and one that does not parse is not decoded" {
+    const inner = try buildRsrc(&.{.{ .tag = "MUID", .sections = &.{&word32(7)} }});
+    defer gpa.free(inner);
+    const directory = word32(1) ++ instanceSlot("inner.vi");
+    const file = try buildRsrc(&.{.{ .tag = "VINS", .sections = &.{ &directory, inner, "RSRC\r\n" } }});
+    defer gpa.free(file);
+    const totals = try accountOf(file);
+    try expectTiled(&totals, file.len);
+    try testing.expectEqual(1, totals.get(.instance_files));
+    try testing.expectEqual(1, totals.get(.instance_files_refused));
+    try testing.expectEqual(2 * container.header_size, totals.get(.header));
+    try testing.expectEqual(directory.len + 4, totals.get(.decoded));
+    try testing.expectEqual(6, totals.get(.undecoded));
+    try testing.expectEqual(4, totals.get(.sections));
+}
+
+test "a gap is alignment when it is the zero bytes that reach a multiple of four before a section" {
+    try testing.expect(accounting.isAlignment(&.{ 0, 0, 0 }, 5, true));
+    try testing.expect(!accounting.isAlignment(&.{ 0, 0, 0 }, 5, false));
+    try testing.expect(!accounting.isAlignment(&.{ 0, 1, 0 }, 5, true));
+    try testing.expect(!accounting.isAlignment(&.{ 0, 0 }, 5, true));
+    try testing.expect(!accounting.isAlignment(&.{}, 8, true));
+    try testing.expect(!accounting.isAlignment(&.{ 0, 0, 0, 0 }, 8, true));
+}

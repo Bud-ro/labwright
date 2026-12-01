@@ -89,6 +89,7 @@ const limits = [
     64 * 1024 * 1024,
     'The most bytes `inflated` holds; an envelope that would pass it stays stored.',
   ),
+  Limit('maxInstanceDepth', 8, 'How deep `lw_account` follows instance files that hold instance files.'),
   Limit('minObjectBytes', 9, 'The shortest object header: no heap body holds more objects than its bytes over this.'),
   Limit('minRecordBytes', 2, 'The shortest record: no heap body gives a table more rows than its bytes over this.'),
   Limit('minDescriptorBytes', 4, 'The head of a type descriptor: its length word, flag byte and type code.'),
@@ -312,6 +313,57 @@ const enumerations = [
     ('table32', '`CodeTableHead32` and its names.'),
     ('table64', '`CodeTableHead64` and its names.'),
   ]),
+  Enumeration(
+    'AccountKey',
+    'What `lw_account` counts of a file: where every byte of it goes, then how much of what its payloads hold a '
+        'decoder accounts for. `header` through `compressed` sum to `file`; `inflatedDecoded` and '
+        '`inflatedUndecoded` sum to `inflated`. The file of an instance in `VINS` is counted by its own parts in '
+        'place of its payload.',
+    [
+      ('file', 'Bytes of the file.'),
+      ('header', 'The 32-byte header of the file and of each instance file counted inside it.'),
+      (
+        'info',
+        'The info area a parse reads: its copy of the header, the block list, and the descriptors and the names '
+            'when the descriptors follow the block list back to back.',
+      ),
+      (
+        'infoRetained',
+        'The rest of the info area: the words between the header copy and the block list, and the '
+            'bytes after the block list when no descriptor run follows it.',
+      ),
+      ('sectionLengths', 'The length word before each section payload.'),
+      ('alignment', 'Zero bytes that pad the data area to a multiple of four before a section.'),
+      ('gaps', 'Other bytes of the data area that no section holds.'),
+      (
+        'decoded',
+        'Bytes of payloads stored plain that a decoder accounts for: the declared fields of a layout but the '
+            'ranges it declares undecoded, the walked entries of a link info, the descriptors of a type pool '
+            'but their undecoded tails, a type map, a data space laid out without a fault, the chunk of '
+            'compiled code, the framing and checksums of a picture.',
+      ),
+      ('undecoded', 'The other bytes of payloads stored plain.'),
+      ('compressed', 'Stored bytes of the payloads in a compressed envelope; what they hold is counted inflated.'),
+      ('inflated', 'Bytes the compressed payloads inflate to.'),
+      (
+        'inflatedDecoded',
+        'Bytes of inflated payloads a decoder accounts for, as `decoded`; of a heap, the bytes its framed records '
+            'grade `semantic` or `valueKindKnown`.',
+      ),
+      ('inflatedUndecoded', 'The other bytes of inflated payloads.'),
+      (
+        'imageCompressed',
+        'Bytes of the zlib streams of pictures that inflate, counted in `undecoded` or `inflatedUndecoded`.',
+      ),
+      ('imageInflated', 'Bytes those streams inflate to.'),
+      ('sections', 'Section payloads counted, the ones of instance files among them.'),
+      ('instanceFiles', 'Instance files counted by their own parts.'),
+      (
+        'instanceFilesRefused',
+        'Instance files that do not parse or lie deeper than `maxInstanceDepth`, counted `undecoded`.',
+      ),
+    ],
+  ),
   Enumeration('LinkWalk', 'How far the entries of a link info were walked.', [
     ('walked', 'Every entry is walked and the last one ends at the terminator.'),
     (

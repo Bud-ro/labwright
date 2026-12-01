@@ -46,8 +46,9 @@ var links_stopped: usize = 0;
 var link_entries: usize = 0;
 var instances_paired: usize = 0;
 var code_located: usize = 0;
+var accounted: u64 = 0;
 
-const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks, links, lattice };
+const Stage = enum { file, account, heap, stream, emit, types, maps, spaces, blocks, links, lattice };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -201,6 +202,17 @@ fn checkCode(doc: *const lw.Doc) void {
         if (at != body.len) @panic("a located code chunk does not end its body");
     }
     if (next != tables.code_symbol.len) @panic("the code sections do not account for every symbol");
+}
+
+fn checkAccount(gpa: std.mem.Allocator, doc: *const lw.Doc) !void {
+    const totals = try lw.accounting.accountDoc(gpa, doc, 0, null);
+    var parts: u64 = 0;
+    for (lw.accounting.file_parts) |key| parts += totals.get(key);
+    if (parts != totals.get(.file) or totals.get(.file) != doc.tables.file.len) @panic("the parts of a file do not sum to it");
+    var inflated: u64 = 0;
+    for (lw.accounting.inflated_parts) |key| inflated += totals.get(key);
+    if (inflated != totals.get(.inflated)) @panic("the parts of the inflated payloads do not sum to them");
+    accounted += totals.get(.sections);
 }
 
 fn checkDoc(doc: *const lw.Doc) void {
@@ -749,6 +761,8 @@ pub fn main(init: std.process.Init) !void {
                 defer doc.deinit(gpa);
                 checkDoc(&doc);
                 parsed += 1;
+                current_stage = .account;
+                try checkAccount(gpa, &doc);
                 current_stage = .emit;
                 try fuzzEmit(gpa, random, &doc, payload);
             } else |err| switch (err) {
@@ -913,5 +927,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d} code_located={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired, code_located });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d} code_located={d} sections_accounted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired, code_located, accounted });
 }

@@ -108,6 +108,13 @@ export fn lw_account_image(tag: u32, body: [*]const u8, len: usize, out: *t.Imag
     return .ok;
 }
 
+export fn lw_account(file: [*]const u8, len: usize, out: [*]u64, detail: ?*u64) t.Status {
+    var diagnostic: lw.Diagnostic = .{};
+    const totals = lw.accounting.account(allocator, file[0..len], &diagnostic) catch |err| return report(detail, diagnostic, t.statusOf(err));
+    @memcpy(out, &totals.values);
+    return report(detail, diagnostic, .ok);
+}
+
 fn bytesBlock(data: []const u8) std.mem.Allocator.Error!*t.BytesHeader {
     const size = @sizeOf(t.BytesHeader) + data.len;
     const block = try allocator.alignedAlloc(u8, lw.block_alignment, size);

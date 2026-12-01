@@ -41,7 +41,12 @@ in one of four forms declared as records that belong to no field (`located` in t
 `code_symbol` per name. What takes more than a layout is
 hand-written beside it: `native/zig/src/images.zig` verifies the CRC-32 of every chunk and
 inflates the image data of each embedded image and the compressed ancillary chunks, and
-`lw_account_image` counts the bytes of a picture body that are modelled and the ones copied. The
+`lw_account_image` counts the bytes of a picture body that are modelled and the ones copied.
+`lw_account` (`native/zig/src/accounting.zig`) counts a whole file from the rows of a parse, one
+count per `AccountKey`: the container's parts, then for every payload the bytes a decoder accounts
+for, of a heap the records graded `semantic` or `valueKindKnown`; the file of an instance in
+`VINS` is counted by its own parts. `attributeVi`, `tool/coverage.dart` and the inspector's
+coverage view read those counts. The
 blocks that take more than a layout live in `lib/src/blocks/<TAG>_<name>.dart` as views over
 the section bytes with their byte layout at the top of the file. The end goal is a decoder for
 _every_ resource type.
@@ -136,7 +141,7 @@ The heap, attribute, class, block-tag, type-code, refnum-kind, measurement-flavo
 The library's corpus laws run in Zig: `zig build laws -- <corpus directory> [law]` parses every
 VI, snippet, library (`.llb`) and palette menu (`.mnu`) under the directory once, across the machine's cores, and holds each to the laws
 in `native/zig/src/laws`, printing the first violations with their file, law, expected and
-actual values, then the CPU seconds each law took. Five files under `test/` pin what the laws
+actual values, then the CPU seconds each law took. Six files under `test/` pin what the laws
 compare against, and `--update` rewrites them: `doc_digests.txt` has one line per corpus file, in
 the order of `listCorpusVis` with its libraries, with a 64-bit FNV-1a digest of every column and arena the C ABI
 exposes for a parse with spans, or `refused`; `corpus_snapshot.json` groups the VIs by block set with their heap object
@@ -144,7 +149,10 @@ counts; `block_fields.txt` has one line per integer field of the declared layout
 values the corpus holds of it and their sum as the declaration reads them, so a field read in
 another width or byte order changes its line; `image_accounting.txt` has the corpus totals of the
 `images` law, the chunks, verified checksums and modelled, copied, compressed and inflated bytes
-of every `MNGI` and `DSIM` section; `law_violations.txt` lists the violations a law is
+of every `MNGI` and `DSIM` section; `accounting.txt` has the corpus totals of `lw_account`, where
+every byte of a file goes and how much of its payloads a decoder accounts for, then one line per
+block tag with its sections, bytes, decoded bytes and sections whose decoder faults;
+`law_violations.txt` lists the violations a law is
 known to count, and the declared layouts no corpus section has. `--counts` prints
 every count of every VI. `dart run tool/doc_digest.dart --columns <file>` prints one digest per
 column of a single VI through the Dart binding, and the corpus suite checks a sample of the

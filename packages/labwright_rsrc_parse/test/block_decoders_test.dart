@@ -621,27 +621,5 @@ void main() {
         expect(ViSaveRecord(body).serialize(), viewOf(body), reason: 'len $len');
       }
     });
-
-    test('serializeBlockPayload: model-sources covered tags, null otherwise', () {
-      final icl8 = Uint8List.fromList([for (var i = 0; i < 1024; i++) (i * 3) & 0xff]);
-      expect(serializeBlockPayload('icl8', icl8), icl8);
-      expect(hasBlockWriter('BNID'), isTrue);
-      expect(hasBlockWriter('LVSR'), isTrue);
-      final lvsr = _lvsr(96);
-      expect(serializeBlockPayload('LVSR', lvsr), lvsr);
-      expect(() => serializeBlockPayload('LVSR', _lvsr(95)), throwsA(isA<ViFormatException>()));
-      expect(hasBlockWriter('BDPW'), isTrue);
-      final emptyLi = u8([0, 1, ...'LVIN'.codeUnits, 0, 0, 0, 0, 0, 3]);
-      expect(serializeBlockPayload('LIvi', emptyLi), emptyLi);
-      final unwalkedLi = u8([0, 1, ...'LVIN'.codeUnits, 0, 0, 0, 2, 0, 3]);
-      expect(
-        serializeBlockPayload('LIvi', unwalkedLi),
-        unwalkedLi,
-        reason: 'the view re-emits an unwalked entry region',
-      );
-      expect(hasBlockWriter('FPHb'), isFalse);
-      expect(hasBlockWriter('MNGI'), isTrue);
-      expect(() => serializeBlockPayload('icl8', u8([1, 2, 3])), throwsA(isA<ViFormatException>()));
-    });
   });
 }

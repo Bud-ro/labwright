@@ -369,6 +369,65 @@ enum CodeChunk {
   static CodeChunk of(int value) => values[value];
 }
 
+/// What `lw_account` counts of a file: where every byte of it goes, then how much of what its payloads hold a decoder accounts for. `header` through `compressed` sum to `file`; `inflatedDecoded` and `inflatedUndecoded` sum to `inflated`. The file of an instance in `VINS` is counted by its own parts in place of its payload.
+enum AccountKey {
+  /// Bytes of the file.
+  file,
+
+  /// The 32-byte header of the file and of each instance file counted inside it.
+  header,
+
+  /// The info area a parse reads: its copy of the header, the block list, and the descriptors and the names when the descriptors follow the block list back to back.
+  info,
+
+  /// The rest of the info area: the words between the header copy and the block list, and the bytes after the block list when no descriptor run follows it.
+  infoRetained,
+
+  /// The length word before each section payload.
+  sectionLengths,
+
+  /// Zero bytes that pad the data area to a multiple of four before a section.
+  alignment,
+
+  /// Other bytes of the data area that no section holds.
+  gaps,
+
+  /// Bytes of payloads stored plain that a decoder accounts for: the declared fields of a layout but the ranges it declares undecoded, the walked entries of a link info, the descriptors of a type pool but their undecoded tails, a type map, a data space laid out without a fault, the chunk of compiled code, the framing and checksums of a picture.
+  decoded,
+
+  /// The other bytes of payloads stored plain.
+  undecoded,
+
+  /// Stored bytes of the payloads in a compressed envelope; what they hold is counted inflated.
+  compressed,
+
+  /// Bytes the compressed payloads inflate to.
+  inflated,
+
+  /// Bytes of inflated payloads a decoder accounts for, as `decoded`; of a heap, the bytes its framed records grade `semantic` or `valueKindKnown`.
+  inflatedDecoded,
+
+  /// The other bytes of inflated payloads.
+  inflatedUndecoded,
+
+  /// Bytes of the zlib streams of pictures that inflate, counted in `undecoded` or `inflatedUndecoded`.
+  imageCompressed,
+
+  /// Bytes those streams inflate to.
+  imageInflated,
+
+  /// Section payloads counted, the ones of instance files among them.
+  sections,
+
+  /// Instance files counted by their own parts.
+  instanceFiles,
+
+  /// Instance files that do not parse or lie deeper than `maxInstanceDepth`, counted `undecoded`.
+  instanceFilesRefused;
+
+  static AccountKey of(int value) => values[value];
+}
+
 /// How far the entries of a link info were walked.
 enum LinkWalk {
   /// Every entry is walked and the last one ends at the terminator.

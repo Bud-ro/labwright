@@ -635,3 +635,9 @@ pub fn editPool(gpa: Allocator, out: *std.ArrayList(u8), data: []const u8, edit:
         },
     }
 }
+
+pub fn undecodedTail(tables: *const t.Tables, at: usize) usize {
+    const rows = tables.type;
+    const label_start = if (rows.items(.flags)[at] & flag.label == 0) rows.items(.bytes_at)[at] + rows.items(.bytes_len)[at] else rows.items(.label_at)[at] - 1;
+    return label_start - rows.items(.body_end)[at];
+}

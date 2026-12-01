@@ -13,7 +13,6 @@ import 'corpus/wire_branch_oracle.dart';
 import 'corpus/wire_one_anchored_oracle.dart';
 import 'corpus/wire_render_style_census.dart';
 import 'corpus/wire_route_census.dart';
-import 'corpus/writer_scoreboard.dart';
 import 'corpus_dirs.dart';
 
 void main() {
@@ -29,7 +28,6 @@ void main() {
   group('corpus_snapshot', corpusSnapshotTests);
   group('ir_json', irJsonTests);
   group('model_serialize', modelSerializeTests);
-  group('writer_scoreboard', writerScoreboardTests);
   group('wire_route_census', wireRouteCensusTests);
   group('pane_terminal_census', paneTerminalCensusTests);
   group('wire_render_style_census', wireRenderStyleCensusTests);

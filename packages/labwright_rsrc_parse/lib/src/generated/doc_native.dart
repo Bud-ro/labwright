@@ -184,6 +184,9 @@ external int lwCheckBlock(int tag, Pointer<Uint8> bytes, int len, int version, i
 @Native<Int32 Function(Uint32, Pointer<Uint8>, Size, Pointer<Uint32>)>(symbol: 'lw_account_image', isLeaf: true)
 external int lwAccountImage(int tag, Pointer<Uint8> bytes, int len, Pointer<Uint32> out);
 
+@Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Uint64>, Pointer<Uint64>)>(symbol: 'lw_account', isLeaf: true)
+external int lwAccount(Pointer<Uint8> bytes, int len, Pointer<Uint64> out, Pointer<Uint64> detail);
+
 @Native<Void Function(Pointer<Void>)>(symbol: 'lw_free', isLeaf: true)
 external void lwFree(Pointer<Void> block);
 

@@ -82,28 +82,6 @@ class ViCoverageView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        if (attr.heapModelBugs > 0)
-          Card(
-            color: Colors.red.shade900,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${attr.heapModelBugs} heap record(s) the model expected to '
-                      'reconstruct losslessly but did not.',
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (attr.heapModelBugs > 0) const SizedBox(height: 12),
-
         const Text(
           'Model bytes (emitted from a typed field)',
           style: TextStyle(fontWeight: FontWeight.bold),
