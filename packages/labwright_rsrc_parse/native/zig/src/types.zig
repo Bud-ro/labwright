@@ -537,6 +537,7 @@ pub fn encodeSpec(gpa: Allocator, out: *std.ArrayList(u8), spec: t.TypeSpec, wor
     const takes_words = shape == .array or shape == .cluster or shape == .function;
     if (flags & flag.label != 0 or spec.labelled > 1 or words.len != spec.words) return error.BadTypeSpec;
     if ((!takes_words and spec.words != 0) or (shape != .enumeration and spec.texts != 0) or (shape != .function and spec.trailer_len != 0)) return error.BadTypeSpec;
+    if (spec.texts > blob.len) return error.BadTypeSpec;
     const items = try gpa.alloc([]const u8, spec.texts);
     defer gpa.free(items);
     const narrow = try gpa.alloc(u16, if (shape == .array) 0 else words.len);

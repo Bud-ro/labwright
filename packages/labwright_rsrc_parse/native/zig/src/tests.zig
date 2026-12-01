@@ -1589,6 +1589,11 @@ test "a flat spec encodes the descriptor of its code, and one its code cannot ta
     spec = specOf(.cluster);
     spec.code = 0x150;
     try expectSpec(error.BadTypeSpec, spec, &.{}, &.{});
+    spec = specOf(.enum_u16);
+    spec.texts = std.math.maxInt(u32);
+    var none: testing.FailingAllocator = .init(gpa, .{ .fail_index = 0 });
+    var unwritten: std.ArrayList(u8) = .empty;
+    try testing.expectError(error.BadTypeSpec, types.encodeSpec(none.allocator(), &unwritten, spec, &.{}, &.{ 1, 'a' }));
 }
 
 fn expectEdit(expected: types.EditError![]const u8, data: []const u8, edit: types.PoolEdit) !void {
