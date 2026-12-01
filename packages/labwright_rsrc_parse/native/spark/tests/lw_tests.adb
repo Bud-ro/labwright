@@ -26,7 +26,7 @@ procedure Lw_Tests is
    Passed : Natural := 0;
    Failed : Natural := 0;
 
-   Block_List_Rel : constant Offset := Container.Min_Name_Offset;
+   Block_List_Rel : constant Offset := Container.Min_Block_List_Rel;
 
    procedure Expect (Condition : Boolean; What : String) is
    begin
@@ -128,7 +128,7 @@ procedure Lw_Tests is
    end Repeated;
 
    procedure Container_Parses_And_Re_Emits is
-      File : constant Bytes := Fixture (False);
+      File : constant Bytes := Fixture;
       Doc  : constant Bytes := Parsed (File);
    begin
       Expect (Column_Length (Doc, Col_Container_Format_Version) = 1, "one container row");
@@ -144,30 +144,55 @@ procedure Lw_Tests is
       Expect (Cells (Doc, Col_Block_Tag) = [Tag_Word ("LVSR"), Tag_Word ("LIBN"), Tag_Word ("FTAB")], "block tags");
       Expect (Cells (Doc, Col_Block_Section_Count_Minus1) = [1, 0, 0], "block counts");
       Expect (Cells (Doc, Col_Block_Desc_Rel) = [16#28#, 16#28# + 40, 16#28# + 60], "block descriptors");
-      Expect (Cell (Doc, Col_Container_Own_Sections, 0) = 4, "own sections");
+      Expect
+        (Cells (Doc, Col_Section_Tag) = [Tag_Word ("LVSR"), Tag_Word ("LVSR"), Tag_Word ("LIBN"), Tag_Word ("FTAB")],
+         "section tags");
       Expect (Cells (Doc, Col_Section_Sec_Rel) = [0, 8, 16, 28], "section offsets");
       Expect (Cells (Doc, Col_Section_Index) = [0, 1, 0, 0], "section indexes");
+      Expect (Cells (Doc, Col_Section_Section_Id) = [0, 1, Library_Id, 0], "section ids");
+      Expect
+        (Cells (Doc, Col_Section_Name_Offset) = [0, Container.Unnamed, 1 + Fixture_Name'Length, Container.Unnamed],
+         "name offsets");
+      Expect (Cells (Doc, Col_Section_Word16) = [0, 0, Library_Word16, 0], "last words");
+      Expect (Section_Name (Doc, 0) = Text (Fixture_Name), "the first section carries the container name");
+      Expect (Section_Name (Doc, 1) = No_Bytes, "a section without a name");
+      Expect (Section_Name (Doc, 2) = Text (Library_Name), "a named section");
+      Expect (Section_Name (Doc, 3) = No_Bytes, "the last section without a name");
       Expect (Stored (Doc, 2) = Text ("My.lvlib"), "stored bytes");
       Expect (Section_Body (Doc, 3) = [9, 9, 9], "body bytes");
       Expect (Column_Length (Doc, Col_Heap_Section) = 0, "no heap rows");
       Expect (Emit_Of (File, No_Edits, No_Bytes, Emit_Flag_Realign) = File, "re-emits itself");
    end Container_Parses_And_Re_Emits;
 
-   procedure Embedded_Sections_Follow_Own is
-      Doc : constant Bytes := Parsed (Fixture (True));
+   procedure Unplaced_Names_Are_Empty is
+      File        : Bytes := Fixture;
+      Info        : constant Offset := Info_At (File);
+      L           : constant Container.Info_Layout := Layout_Of (File);
+      Descriptors : constant Offset := Info + L.Descriptors_At;
+      Names_At    : constant Offset := L.Descriptors_At + L.Descriptor_Count * Container.Descriptor_Size;
+      Names       : constant Offset := L.Info_Length - Names_At;
    begin
-      Expect (Cell (Doc, Col_Container_Own_Sections, 0) = 3, "own sections");
-      Expect
-        (Cells (Doc, Col_Section_Tag) = [Tag_Word ("LVSR"), Tag_Word ("LVSR"), Tag_Word ("FTAB"), Tag_Word ("LIBN")],
-         "tags");
-      Expect
-        (Cells (Doc, Col_Section_Space)
-         = [Section_Space'Pos (Own), Section_Space'Pos (Own), Section_Space'Pos (Own), Section_Space'Pos (Embedded)],
-         "spaces");
-   end Embedded_Sections_Follow_Own;
+      Octets.Put_Be32 (File, Descriptors + Container.Descriptor_Name_Offset_At, U32 (Names));
+      Octets.Put_Be32
+        (File, Descriptors + Container.Descriptor_Size + Container.Descriptor_Name_Offset_At, U32 (Names - 1));
+      File (File'Last) := 1;
+      declare
+         Doc : constant Bytes := Parsed (File);
+      begin
+         Expect (Cells (Doc, Col_Section_Name_Len) = [0, 0, Library_Name'Length, 0], "names that do not fit");
+         Expect (Name (Doc) = Text (Fixture_Name), "the container name");
+      end;
+      Octets.Put_Be32 (File, Info + Container.Name_Table_Rel_At, Container.Min_Block_List_Rel - 1);
+      declare
+         Doc : constant Bytes := Parsed (File);
+      begin
+         Expect (Cells (Doc, Col_Section_Name_Len) = [0, 0, 0, 0], "no names without a table");
+         Expect (Name (Doc) = No_Bytes, "no container name without a table");
+      end;
+   end Unplaced_Names_Are_Empty;
 
    procedure Not_A_Container_Is_Refused is
-      File     : constant Bytes := Fixture (False);
+      File     : constant Bytes := Fixture;
       Info     : constant Offset := Info_At (File);
       Zeros    : constant Bytes := Repeated (0, 64);
       Far      : constant Bytes := With_Word (File, Container.Info_Offset_At, File'Length);
@@ -201,7 +226,7 @@ procedure Lw_Tests is
    end Not_A_Container_Is_Refused;
 
    procedure Edit_Moves_Sections is
-      File      : constant Bytes := Fixture (False);
+      File      : constant Bytes := Fixture;
       Sevens    : constant Bytes := Repeated (7, 8);
       Grown     : constant Bytes := Emit_Of (File, [(Sec_Rel => 0, Len => 8, Flags => 0)], Sevens, 0);
       Moved     : constant Bytes := Parsed (Grown);
@@ -218,36 +243,16 @@ procedure Lw_Tests is
       Expect
         (Cell (Moved, Col_Container_Data_Size, 0) = Cell (Parsed (File), Col_Container_Data_Size, 0) + 4,
          "data size grows");
-      Expect (Container.Final_Entry_Sec_Rel (Grown, Layout_Of (Grown)) = 32, "final entry rebinds");
+      Expect (Cells (Moved, Col_Section_Name_Offset) = Cells (Parsed (File), Col_Section_Name_Offset), "name offsets");
+      Expect (Section_Name (Moved, 2) = Text (Library_Name), "a moved section keeps its name");
       Expect (Cells (Realigned, Col_Section_Sec_Rel) = [0, 8, 16, 28], "realigned offsets");
       Expect
         (Shrunk (Container.Header_Size .. Container.Header_Size + 7) = [0, 0, 0, 1, 7, 0, 0, 0], "padding is zero");
       Expect (Same = File, "an edit of equal bytes changes nothing");
    end Edit_Moves_Sections;
 
-   procedure Edit_Keeps_Embedded_Sections is
-      File     : constant Bytes := Fixture (True);
-      Sevens   : constant Bytes := Repeated (7, 8);
-      Before   : constant Bytes := Parsed (File);
-      Grown    : constant Bytes := Parsed (Emit_Of (File, [(Sec_Rel => 0, Len => 8, Flags => 0)], Sevens, 0));
-      Aligned  : constant Bytes :=
-        Parsed (Emit_Of (File, [(Sec_Rel => 0, Len => 8, Flags => 0)], Sevens, Emit_Flag_Realign));
-      Embedded : constant Bytes := Parsed (Emit_Of (File, [(Sec_Rel => 16, Len => 8, Flags => 0)], Sevens, 0));
-   begin
-      Expect (Cells (Before, Col_Section_Sec_Rel) = [0, 8, 28, 16], "offsets");
-      Expect (Cells (Grown, Col_Section_Sec_Rel) = [0, 12, 32, 20], "moved offsets");
-      Expect (Cells (Grown, Col_Section_Tag) = Cells (Before, Col_Section_Tag), "tags");
-      Expect (Cells (Grown, Col_Section_Space) = Cells (Before, Col_Section_Space), "spaces");
-      Expect (Stored (Grown, 3) = Text ("My.lvlib"), "the embedded section moves with the data");
-      Expect (Cells (Aligned, Col_Section_Sec_Rel) = [0, 12, 32, 20], "realigned offsets");
-      Expect (Stored (Aligned, 3) = Text ("My.lvlib"), "the embedded section is kept when gaps are dropped");
-      Expect (Cells (Embedded, Col_Section_Tag) = Cells (Before, Col_Section_Tag), "tags after an embedded edit");
-      Expect (Stored (Embedded, 3) = Sevens, "an edit names an embedded section");
-      Expect (Stored (Embedded, 2) = [9, 9, 9], "the section after an embedded edit");
-   end Edit_Keeps_Embedded_Sections;
-
    procedure Reader_Reads_The_Cells is
-      Doc   : constant Bytes := Parsed (Fixture (True));
+      Doc   : constant Bytes := Parsed (Fixture);
       Valid : Boolean;
    begin
       Reader.Check (Doc, Valid);
@@ -260,8 +265,7 @@ procedure Lw_Tests is
             end loop;
          end if;
       end loop;
-      Expect
-        (Reader.Byte_Cell (Doc, Col_Section_Space, 3) = Section_Space'Pos (Embedded), "a byte cell");
+      Expect (Reader.Byte_Cell (Doc, Col_Section_Compressed, 3) = 0, "a byte cell");
       Reader.Check (Doc (0 .. Doc'Last - 1), Valid);
       Expect (not Valid, "a block cut short is not readable");
       Reader.Check (Doc (0 .. 7), Valid);
@@ -269,7 +273,7 @@ procedure Lw_Tests is
    end Reader_Reads_The_Cells;
 
    procedure Bad_Edits_Are_Refused is
-      File   : constant Bytes := Fixture (False);
+      File   : constant Bytes := Fixture;
       Detail : U64;
    begin
       Expect
@@ -296,7 +300,7 @@ procedure Lw_Tests is
    end Bad_Edits_Are_Refused;
 
    procedure Outgrown_Edits_Are_Refused is
-      File   : constant Bytes := Fixture (False);
+      File   : constant Bytes := Fixture;
       Half   : constant := Max_File_Bytes / 2;
       Detail : U64;
    begin
@@ -325,26 +329,39 @@ procedure Lw_Tests is
       Release (Arena);
    end Oversized_Loose_Arena_Is_Too_Large;
 
-   procedure Unaccounted_Section_Cannot_Move is
-      File            : Bytes := Fixture (False);
-      Info            : constant Offset := Info_At (File);
-      L               : constant Container.Info_Layout := Layout_Of (File);
-      Final_Entry     : constant Offset :=
-        Info + Block_List_Rel + Container.Word_Size + 2 * Container.Block_Entry_Size;
-      Libn_Descriptor : constant Offset := L.Descriptors_At + 2 * Container.Descriptor_Size;
-      Detail          : U64;
+   procedure Unlocated_Descriptors_Cannot_Move is
+      Whole    : constant Bytes := Fixture;
+      Info     : constant Offset := Info_At (Whole);
+      Entries  : constant Offset := Info + Block_List_Rel + Container.Word_Size;
+      L        : constant Container.Info_Layout := Layout_Of (Whole);
+      Names_At : constant Offset := L.Descriptors_At + L.Descriptor_Count * Container.Descriptor_Size;
+      Detail   : U64;
+
+      procedure Damaged (At_Offset : Offset; Value : Offset) is
+         File : constant Bytes := With_Word (Whole, At_Offset, Value);
+      begin
+         Expect (Layout_Of (File).Descriptor_Count = 0, "no descriptor is located");
+         Expect (Emit_Of (File, No_Edits, No_Bytes, Emit_Flag_Realign) = File, "unchanged");
+         Expect
+           (Emit_Status (File, [(Sec_Rel => 0, Len => 8, Flags => 0)], Repeated (7, 8), 8, 0, Detail)
+            = Unaccounted_Move,
+            "unaccounted move");
+      end Damaged;
    begin
-      Octets.Put_Be32
-        (File,
-         Final_Entry + Container.Block_Desc_Rel_At,
-         U32 (Libn_Descriptor + 8 - (Block_List_Rel + Container.Descriptors_After_Block_List)));
-      Octets.Put_Be32 (File, Info + Libn_Descriptor + 12, 28);
-      Expect (Container.Final_Entry_Sec_Rel (File, Layout_Of (File)) = None, "no final entry");
-      Expect (Emit_Of (File, No_Edits, No_Bytes, Emit_Flag_Realign) = File, "unchanged");
+      Expect (L.Descriptor_Count = 4, "every descriptor is located");
+      Damaged (Info + Container.Name_Table_Rel_At, Names_At + 1);
+      Damaged
+        (Entries + Container.Block_Entry_Size + Container.Block_Desc_Rel_At,
+         L.Descriptors_At - Block_List_Rel + 3 * Container.Descriptor_Size);
+      Damaged (Entries + 2 * Container.Block_Entry_Size + Container.Block_Section_Count_Minus1_At, 1);
       Expect
-        (Emit_Status (File, [(Sec_Rel => 0, Len => 8, Flags => 0)], Repeated (7, 8), 8, 0, Detail) = Unaccounted_Move,
-         "unaccounted move");
-   end Unaccounted_Section_Cannot_Move;
+        (Layout_Of (With_Word (Whole, Entries - Container.Word_Size, 3)).Descriptor_Count = 0,
+         "a longer block list locates nothing");
+      Expect
+        (Layout_Status (With_Word (Whole, Entries - Container.Word_Size, Whole'Length), Detail)
+         = Block_Entries_Out_Of_Range,
+         "a block list past the info area");
+   end Unlocated_Descriptors_Cannot_Move;
 
    procedure Compressed_Section_Round_Trips is
       Content : constant Bytes := Pattern (2000);
@@ -458,7 +475,7 @@ procedure Lw_Tests is
    end Aliased_Sections;
 
    procedure Too_Many_Descriptors_Are_Refused is
-      File    : Bytes := Fixture (False);
+      File    : Bytes := Fixture;
       Entries : constant Offset := Info_At (File) + Block_List_Rel + Container.Word_Size;
       Result  : Outcome;
    begin
@@ -558,24 +575,30 @@ procedure Lw_Tests is
    end Loose_Sections_Through_The_Abi;
 
    procedure Document_Through_The_Abi is
-      File   : constant Bytes :=
+      Header : constant Bytes :=
         Text ("RSRC" & ASCII.CR & ASCII.LF)
         & [0, 3]
         & Text ("LVINLBVW")
-        & [0, 0, 0, 16#24#, 0, 0, 0, 16#3f#, 0, 0, 0, 16#20#, 0, 0, 0, 4, 1, 2, 3, 4]
-        & Text ("RSRC" & ASCII.CR & ASCII.LF)
-        & [0, 3]
-        & Text ("LVINLBVW")
-        & [0, 0, 0, 16#24#, 0, 0, 0, 16#3f#, 0, 0, 0, 16#20#, 0, 0, 0, 4]
+        & [0, 0, 0, 16#28#, 0, 0, 0, 16#5b#, 0, 0, 0, 16#20#, 0, 0, 0, 8];
+      File   : constant Bytes :=
+        Header
+        & [0, 0, 0, 4, 1, 2, 3, 4]
+        & Header
         & Repeated (0, 12)
-        & [0, 0, 0, 16#34#, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]
+        & [0, 0, 0, 16#34#, 0, 0, 0, 16#58#, 0, 0, 0, 0]
+        & Text ("LVSR")
+        & [0, 0, 0, 0, 0, 0, 0, 16#10#]
+        & Repeated (0, Container.Descriptor_Size)
+        & [2]
         & Text ("hi");
       Doc    : constant Outcome := Parse (File, Flags => Parse_Flag_Heaps);
       Result : Outcome;
    begin
       Expect (Parse (File, Length => 10, Flags => Parse_Flag_Heaps).Result = Too_Small, "too small");
       Expect (Doc.Result = Ok, "parse");
-      Expect (Cells (Contents (Doc.Block), Col_Container_Data_Size) = [4], "data size");
+      Expect (Cells (Contents (Doc.Block), Col_Container_Data_Size) = [8], "data size");
+      Expect (Cells (Contents (Doc.Block), Col_Section_Stored_Len) = [4], "stored length");
+      Expect (Cells (Contents (Doc.Block), Col_Section_Name_Len) = [2], "name length");
       Expect (Arena (Contents (Doc.Block), Col_Arena_File) = File, "file arena");
       Result := Emit (Doc.Block, [(Sec_Rel => 9, Len => 1, Flags => 0)], [Character'Pos ('x')], 0);
       Expect (Result.Result = No_Section_To_Edit and then Result.Detail = 9, "no section to edit");
@@ -683,14 +706,6 @@ procedure Lw_Tests is
       Expect (Accepts (Head & [16#03#, 16#00#] & Empty_Checksum), "an empty fixed block");
       Expect (not Accepts (Head & [16#03#, 16#00#] & [0, 0, 0, 2]), "a wrong checksum of nothing");
    end End_Only_Block_Decodes;
-
-   procedure Trailing_Pascal_Start_Finds_The_Name is
-   begin
-      Expect (Octets.Trailing_Pascal_Start ([0, 1, 2, 3, 2, 97, 98], 0, 7) = 4, "a trailing name");
-      Expect (Octets.Trailing_Pascal_Start ([5, 16#ff#, 16#fe#, 0], 0, 4) = None, "no printable name");
-      Expect (Octets.Trailing_Pascal_Start (No_Bytes, 0, 0) = None, "nothing");
-      Expect (Octets.Trailing_Pascal_Start ([0 => 1], 0, 1) = None, "a lone byte");
-   end Trailing_Pascal_Start_Finds_The_Name;
 
    Minus_One : constant U32 := U32'Last;
 
@@ -1283,14 +1298,15 @@ procedure Lw_Tests is
 begin
    Run ("a container parses into its header, blocks and sections, and re-emits itself",
         Container_Parses_And_Re_Emits'Access);
-   Run ("embedded sections follow the own ones", Embedded_Sections_Follow_Own'Access);
+   Run ("a name offset with no string of the file at it, or a name table placed inside the subheader, leaves no name",
+        Unplaced_Names_Are_Empty'Access);
    Run ("a file that is not a container is refused with what is wrong", Not_A_Container_Is_Refused'Access);
    Run ("an edit moves the sections after it and rebinds their descriptors", Edit_Moves_Sections'Access);
-   Run ("an edit keeps and edits the embedded sections", Edit_Keeps_Embedded_Sections'Access);
    Run ("the typed reader reads the cells of a sealed block", Reader_Reads_The_Cells'Access);
    Run ("an edit that names no section, or one twice, is refused", Bad_Edits_Are_Refused'Access);
    Run ("edits that outgrow the offsets of a container are refused", Outgrown_Edits_Are_Refused'Access);
-   Run ("a section no descriptor accounts for cannot move", Unaccounted_Section_Cannot_Move'Access);
+   Run ("a section cannot move when the descriptors do not run from the block list to the name table",
+        Unlocated_Descriptors_Cannot_Move'Access);
    Run ("a compressed section inflates into the arena and an edit deflates back into an envelope",
         Compressed_Section_Round_Trips'Access);
    Run ("a file cut at every length, or with any byte damaged, parses or is refused",
@@ -1311,7 +1327,6 @@ begin
    Run ("a stream that stops before its final block is refused", Unfinished_Stream_Is_Refused'Access);
    Run ("a block whose only code ends it decodes, and the code it leaves unused is refused",
         End_Only_Block_Decodes'Access);
-   Run ("the start of a trailing Pascal string is found", Trailing_Pascal_Start_Finds_The_Name'Access);
    Run ("a block diagram heap walks into objects, bounds, labels and grouped references", Diagram_Heap_Walks'Access);
    Run ("font runs, selector ranges and string pools are captured for their owner",
         Captures_Belong_To_Their_Owner'Access);

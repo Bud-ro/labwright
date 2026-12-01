@@ -151,10 +151,10 @@ procedure Lw_Fuzz is
 
    procedure Fuzz_Emit (Doc : Bytes; Block : System.Address) is
       Count    : constant Offset := Below (Max_Edits + 1);
-      Own      : constant Offset :=
-        (if Harness.Column_Length (Doc, Col_Container_Own_Sections) = 0
+      Sections : constant Offset :=
+        (if Harness.Column_Length (Doc, Col_Container_Format_Version) = 0
          then 0
-         else Offset (Harness.Cell (Doc, Col_Container_Own_Sections, 0)));
+         else Harness.Column_Length (Doc, Col_Section_Sec_Rel));
       Edits    : Tables.Edits (0 .. Count - 1);
       Payloads : Bytes (0 .. Max_Edits * Max_Edit_Payload - 1) := [others => 0];
       Used     : Offset := 0;
@@ -168,8 +168,8 @@ procedure Lw_Fuzz is
          end loop;
          Edit :=
            (Sec_Rel =>
-              (if Own /= 0 and then Below (Stray_Edit_Odds) /= 0
-               then Harness.Cell (Doc, Col_Section_Sec_Rel, Below (Own))
+              (if Sections /= 0 and then Below (Stray_Edit_Odds) /= 0
+               then Harness.Cell (Doc, Col_Section_Sec_Rel, Below (Sections))
                else U32 (Next mod 2 ** 32)),
             Len     => U32 (Length),
             Flags   => (if Coin then Edit_Flag_Deflate else 0));

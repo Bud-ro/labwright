@@ -132,10 +132,6 @@ const enumerations = [
     ('walksExhausted', 'The heap walk still asked for more room after its last retry.'),
     ('writesExhausted', 'The emit still asked for more room after its last retry.'),
   ]),
-  Enumeration('SectionSpace', 'Which block list a section belongs to.', [
-    ('own', "The file's own sections."),
-    ('embedded', 'Sections of embedded resources (`LIBN`, `VINS`).'),
-  ]),
   Enumeration('HeapKind', 'Which heap a section holds.', [
     ('blockDiagram', 'A `BDHb` section.'),
     ('frontPanel', 'An `FPHb` section.'),
@@ -159,17 +155,27 @@ const tables = [
     Col('dataOffset', Scalar.u32, 'Start of the data area within the file.'),
     Col('dataSize', Scalar.u32, 'The `u32` at 28.'),
     Col.span('name', 'The VI name within the file; empty when the info area carries none.'),
-    Col('ownSections', Scalar.u32, 'How many rows of `section`, from the first, are the own namespace.'),
   ]),
-  Tab('block', 'One row per block-list entry present in the file, the entry past the stored count included.', [
+  Tab('block', 'One row per block-list entry present in the file: one more than the stored count.', [
     Col('tag', Scalar.u32, 'The 4CC, big-endian.'),
     Col('sectionCountMinus1', Scalar.u32, 'The stored count word: one less than the sections.'),
-    Col('descRel', Scalar.u32, "Offset of the block's descriptors, counted from the block list plus 8."),
+    Col('descRel', Scalar.u32, "Offset of the block's first descriptor, counted from the block list."),
   ]),
-  Tab('section', 'Every section whose payload lies in the file: the own namespace in block order, then the embedded.', [
+  Tab('section', 'Every section whose payload lies in the file, in block order and descriptor order within a block.', [
     Col('tag', Scalar.u32, 'The 4CC of the block, big-endian.'),
-    Col('index', Scalar.u32, "Position among the block's sections."),
-    Col('space', Scalar.u8, 'A `SectionSpace`.', of: 'SectionSpace'),
+    Col('index', Scalar.u32, "Position among the block's descriptors."),
+    Col('sectionId', Scalar.i32, "The `i32` at 0 of the descriptor: the section's id, rising along a block."),
+    Col(
+      'nameOffset',
+      Scalar.u32,
+      "The `u32` at 4 of the descriptor: where the section's name starts in the name table, `0xFFFFFFFF` without one.",
+    ),
+    Col.span(
+      'name',
+      'The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a '
+          'section without a name or when no string fits there',
+    ),
+    Col('word16', Scalar.u32, 'The `u32` at 16 of the descriptor; not yet decoded.'),
     Col('secRel', Scalar.u32, "Offset of the section's length word within the data area."),
     Col.span('stored', 'The payload as stored, after its length word, within the file.'),
     Col.span('body', 'The payload inflated: within `inflated` when `compressed`, else the stored span.'),

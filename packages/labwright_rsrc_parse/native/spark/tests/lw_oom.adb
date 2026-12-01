@@ -143,8 +143,7 @@ procedure Lw_Oom is
    end Dense_Heap;
 
 begin
-   Inject_File (Fixture (Embedded => False));
-   Inject_File (Fixture (Embedded => True));
+   Inject_File (Fixture);
    Inject_File
      (Build_Rsrc
         (Block ("BDHb", To_Vector (Deflated (Deep_Heap), 1))

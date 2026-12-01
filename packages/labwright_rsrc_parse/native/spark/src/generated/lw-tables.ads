@@ -52,9 +52,6 @@ is
    --  Why a call returns `internalFault`; its detail is one of these.
    type Fault is (Bad_Counts, Inconsistent_Rows, Deflate_Failed, Walks_Exhausted, Writes_Exhausted);
 
-   --  Which block list a section belongs to.
-   type Section_Space is (Own, Embedded);
-
    --  Which heap a section holds.
    type Heap_Kind is (Block_Diagram, Front_Panel);
 
@@ -186,20 +183,26 @@ is
       Col_Container_Name_At,
      --  The VI name within the file; empty when the info area carries none.: the number of bytes
       Col_Container_Name_Len,
-     --  How many rows of `section`, from the first, are the own namespace.
-      Col_Container_Own_Sections,
      --  The 4CC, big-endian.
       Col_Block_Tag,
      --  The stored count word: one less than the sections.
       Col_Block_Section_Count_Minus1,
-     --  Offset of the block's descriptors, counted from the block list plus 8.
+     --  Offset of the block's first descriptor, counted from the block list.
       Col_Block_Desc_Rel,
      --  The 4CC of the block, big-endian.
       Col_Section_Tag,
-     --  Position among the block's sections.
+     --  Position among the block's descriptors.
       Col_Section_Index,
-     --  A `SectionSpace`.
-      Col_Section_Space,
+     --  The `i32` at 0 of the descriptor: the section's id, rising along a block.
+      Col_Section_Section_Id,
+     --  The `u32` at 4 of the descriptor: where the section's name starts in the name table, `0xFFFFFFFF` without one.
+      Col_Section_Name_Offset,
+     --  The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the offset of the first byte
+      Col_Section_Name_At,
+     --  The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the number of bytes
+      Col_Section_Name_Len,
+     --  The `u32` at 16 of the descriptor; not yet decoded.
+      Col_Section_Word16,
      --  Offset of the section's length word within the data area.
       Col_Section_Sec_Rel,
      --  The payload as stored, after its length word, within the file.: the offset of the first byte
@@ -428,7 +431,7 @@ is
       Col_Arena_Strings
      );
 
-   Column_Count : constant := 129;
+   Column_Count : constant := 132;
 
    subtype Table_Column_Id is Column_Id range Col_Container_Format_Version .. Col_Fp_Graph_Plot_Colors_Count;
    subtype Arena_Column_Id is Column_Id range Col_Arena_File .. Col_Arena_Strings;
@@ -443,13 +446,16 @@ is
       Col_Container_Data_Size => Scalar_U32,
       Col_Container_Name_At => Scalar_U32,
       Col_Container_Name_Len => Scalar_U32,
-      Col_Container_Own_Sections => Scalar_U32,
       Col_Block_Tag => Scalar_U32,
       Col_Block_Section_Count_Minus1 => Scalar_U32,
       Col_Block_Desc_Rel => Scalar_U32,
       Col_Section_Tag => Scalar_U32,
       Col_Section_Index => Scalar_U32,
-      Col_Section_Space => Scalar_U8,
+      Col_Section_Section_Id => Scalar_I32,
+      Col_Section_Name_Offset => Scalar_U32,
+      Col_Section_Name_At => Scalar_U32,
+      Col_Section_Name_Len => Scalar_U32,
+      Col_Section_Word16 => Scalar_U32,
       Col_Section_Sec_Rel => Scalar_U32,
       Col_Section_Stored_At => Scalar_U32,
       Col_Section_Stored_Len => Scalar_U32,
@@ -575,13 +581,16 @@ is
       Col_Container_Data_Size => Container_Table,
       Col_Container_Name_At => Container_Table,
       Col_Container_Name_Len => Container_Table,
-      Col_Container_Own_Sections => Container_Table,
       Col_Block_Tag => Block_Table,
       Col_Block_Section_Count_Minus1 => Block_Table,
       Col_Block_Desc_Rel => Block_Table,
       Col_Section_Tag => Section_Table,
       Col_Section_Index => Section_Table,
-      Col_Section_Space => Section_Table,
+      Col_Section_Section_Id => Section_Table,
+      Col_Section_Name_Offset => Section_Table,
+      Col_Section_Name_At => Section_Table,
+      Col_Section_Name_Len => Section_Table,
+      Col_Section_Word16 => Section_Table,
       Col_Section_Sec_Rel => Section_Table,
       Col_Section_Stored_At => Section_Table,
       Col_Section_Stored_Len => Section_Table,
@@ -704,13 +713,12 @@ is
       Data_Size : U32;
       Name_At : U32;
       Name_Len : U32;
-      Own_Sections : U32;
       Format_Version : U16;
    end record;
 
    type Container_Rows is array (Position range <>) of Container_Row;
 
-   --  One row per block-list entry present in the file, the entry past the stored count included.
+   --  One row per block-list entry present in the file: one more than the stored count.
    type Block_Row is record
       Tag : U32;
       Section_Count_Minus1 : U32;
@@ -719,16 +727,20 @@ is
 
    type Block_Rows is array (Position range <>) of Block_Row;
 
-   --  Every section whose payload lies in the file: the own namespace in block order, then the embedded.
+   --  Every section whose payload lies in the file, in block order and descriptor order within a block.
    type Section_Row is record
       Tag : U32;
       Index : U32;
+      Section_Id : I32;
+      Name_Offset : U32;
+      Name_At : U32;
+      Name_Len : U32;
+      Word16 : U32;
       Sec_Rel : U32;
       Stored_At : U32;
       Stored_Len : U32;
       Body_At : U32;
       Body_Len : U32;
-      Space : U8;
       Compressed : U8;
    end record;
 

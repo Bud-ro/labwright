@@ -96,24 +96,6 @@ package body Lw.Octets is
       return Printable;
    end Count_Printable;
 
-   function Trailing_Pascal_Start (B : Bytes; From : Offset; To : Offset) return Optional_Offset is
-      Extent  : constant Offset := To - From;
-      Longest : Offset;
-      Start   : Offset;
-   begin
-      if Extent < 2 then
-         return None;
-      end if;
-      Longest := Offset'Min (Extent - 1, Max_Pascal_Length);
-      for Length in reverse 1 .. Longest loop
-         Start := To - 1 - Length;
-         if Offset (B (Start)) = Length and then All_Printable (B, Start + 1, Length) then
-            return Start;
-         end if;
-      end loop;
-      return None;
-   end Trailing_Pascal_Start;
-
    procedure Copy (Source : Bytes; From : Offset; Target : in out Bytes; To : Offset; Count : Offset) is
    begin
       if Count > 0 then

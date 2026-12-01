@@ -1,4 +1,5 @@
 with Harness;   use Harness;
+with Lw.Container;
 with Lw.Octets;
 with Lw.Tables; use Lw.Tables;
 
@@ -66,6 +67,17 @@ package body Checks is
            (Value (Doc, Col_Section_Body_At, Row) + Value (Doc, Col_Section_Body_Len, Row)
             <= (if Cell (Doc, Col_Section_Compressed, Row) /= 0 then Inflated_Length else File_Length),
             "a body span leaves its arena");
+      end loop;
+      Spans_Within (Doc, Col_Section_Name_At, Col_Section_Name_Len, File_Length, "a section name leaves the file");
+      for Row in 0 .. Rows (Doc, Col_Section_Name_Len) - 1 loop
+         if Cell (Doc, Col_Section_Name_Len, Row) /= 0 then
+            Require
+              (Cell (Doc, Col_Section_Name_Offset, Row) /= Container.Unnamed
+               and then
+                 U32 (Arena (Doc, Col_Arena_File) (Value (Doc, Col_Section_Name_At, Row) - 1))
+                 = Cell (Doc, Col_Section_Name_Len, Row),
+               "a section name is not the string its descriptor names");
+         end if;
       end loop;
       Require (Inflated_Length <= Max_Inflated_Bytes, "the inflated arena passes its bound");
       Spans_Within

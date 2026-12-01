@@ -52,12 +52,12 @@ gprbuild -P labwright_rsrc.gpr -XLW_MODE=release -XLW_CODEC=libdeflate   # lib/r
 
 `LW_CODEC` is `zlib` unless set. With `libdeflate` every directory above carries the suffix
 `-libdeflate` (`lib/checked-libdeflate`, `obj/tests/checked-libdeflate`, ...). The two inflate
-the 9182 files of the corpus to the same documents (`lw_digest`), and 108 875 parses of corpus
+the 9252 files of the corpus to the same documents (`lw_digest`), and 108 875 parses of corpus
 files with bytes of a compressed stream flipped gave the same status and the same block under
 both. They differ on one crafted stream of `lw_tests`: a dynamic block whose code leaves a
 codeword unused, and uses it. zlib refuses it and the section stays stored; libdeflate 1.19
-decodes it and the section is compressed. `lw_tests` therefore passes 36 of 36 with zlib and
-35 of 36 with libdeflate, and zlib is the default. Two passes over the 8375 VIs of the corpus
+decodes it and the section is compressed. `lw_tests` therefore passes 34 of 34 with zlib and
+33 of 34 with libdeflate, and zlib is the default. Two passes over the 8375 VIs of the corpus
 take 2.7 s with zlib and 1.7 s with libdeflate.
 
 A test executable is linked against the library of its `LW_MODE` and finds it through its run
@@ -67,21 +67,29 @@ path, so `obj/tests/release` and `obj/tests/checked` run different libraries.
 directory (whole files, heap bodies as loose sections, compressed streams in place, random
 edits re-emitted and re-parsed), checks every document it gets back, and exits with a failure
 status on an inconsistency or an escaped exception; run it against the `checked` build.
-`lw_digest` computes the digest of `tool/doc_digest.dart` for every VI under a directory,
-snippet PNGs included, and fails when a line of the digest file differs. `lw_laws` checks laws
-over every VI of a directory and exits with a failure status naming the first one broken:
-the container and its sections lie where the header says, an emit without edits is the file
+`lw_digest` computes the digest of `tool/doc_digest.dart` for every VI, library (`.llb`) and
+palette menu (`.mnu`) under a directory, snippet PNGs included, and fails when a line of the
+digest file differs. `lw_laws` checks laws over the same files and exits with a failure status
+naming the first one broken. Of the container: the header, the data area and the info area
+follow one another, the info area opens with a copy of the header, the block list follows the
+subheader and every one of its entries is listed, the descriptor runs lie back to back from
+the end of the block list to the name table, which starts at the offset the subheader stores,
+every descriptor names a section inside the file and every section row is its descriptor,
+section ids rise along a block, the third word of a descriptor is zero, every name offset
+starts a string of the Pascal strings that tile the name table and every string is named, the
+save record is named at offset 0 and the container name is that string, and a `VINS` directory
+counts its instances and names each in order. Of an emit: one without edits is the file
 (outside its data size word when that word is not the distance between the areas), an edit
-that writes a section's own bytes changes nothing, an edit (the lowest own section grown by
-five bytes packed and realigned and halved realigned, and each embedded section grown by five
-bytes) re-parses to the same rows of both spaces with the same tag, index, space and stored
-bytes outside the edited row and re-emits as itself, every descriptor of the own or the
-embedded space names the same bytes after it, object spans nest inside their parents and their
-heap body, references are grouped by owner, colours are 24 bits, and block sets and object
-counts are those of the snapshot when one is given. It also counts, without failing, the
-descriptors of any other space word that stop naming their bytes after an edit: the reader
-lists no section for them, so an emit does not carry them (20 files of the corpus under these
-edits). `lw_oom` refuses each allocation of a
+that writes a section's own bytes changes nothing, and an edit (the lowest section grown by
+five bytes packed and realigned and halved realigned, the highest grown realigned) re-parses
+to the same rows with the same tag, index, id, name offset, name and last word, the same
+stored bytes outside the edited row, re-emits as itself, and leaves every descriptor naming
+the same bytes. Of the heaps: object spans nest inside their parents and their heap body,
+references are grouped by owner, colours are 24 bits, and block sets and object counts are
+those of the snapshot when one is given. Two exceptions are pinned and counted in its report:
+the words after the header copy differ from 0, 0 and 32 only in libraries (28 files), and the
+last word of a descriptor, not yet decoded, is non-zero only in the one LabVIEW 7.0 file
+(1876 descriptors). `lw_oom` refuses each allocation of a
 parse, a loose parse and an emit in turn, through a `malloc` that replaces the C library's in
 that executable alone, and fails unless the call returns `LW_OUT_OF_MEMORY` or absorbs the
 refusal, with nothing left allocated. The tests and tools are ordinary Ada and C, outside the

@@ -98,15 +98,6 @@ is
      Pre  => Fits (B, At_Offset, Count),
      Post => Count_Printable'Result <= Count;
 
-   function Trailing_Pascal_Start (B : Bytes; From : Offset; To : Offset) return Optional_Offset with
-     Pre  => From <= To and then To <= B'Length,
-     Post =>
-       Trailing_Pascal_Start'Result = None
-       or else
-         (Trailing_Pascal_Start'Result >= From
-          and then Trailing_Pascal_Start'Result < To - 1
-          and then Offset (B (Trailing_Pascal_Start'Result)) = To - 1 - Trailing_Pascal_Start'Result);
-
    procedure Copy (Source : Bytes; From : Offset; Target : in out Bytes; To : Offset; Count : Offset) with
      Pre  => Fits (Source, From, Count) and then Fits (Target, To, Count),
      Post => Same_Bytes (Source, From, Target, To, Count) and then Unchanged_Outside (Target'Old, Target, To, Count);

@@ -70,12 +70,6 @@ typedef enum lw_fault {
   LW_FAULT_WRITES_EXHAUSTED = 4, /* The emit still asked for more room after its last retry. */
 } lw_fault;
 
-/* Which block list a section belongs to. */
-typedef enum lw_section_space {
-  LW_SECTION_SPACE_OWN = 0, /* The file's own sections. */
-  LW_SECTION_SPACE_EMBEDDED = 1, /* Sections of embedded resources (`LIBN`, `VINS`). */
-} lw_section_space;
-
 /* Which heap a section holds. */
 typedef enum lw_heap_kind {
   LW_HEAP_KIND_BLOCK_DIAGRAM = 0, /* A `BDHb` section. */
@@ -166,15 +160,18 @@ typedef enum lw_column_id {
   LW_CONTAINER_DATA_SIZE, /* The `u32` at 28. */
   LW_CONTAINER_NAME_AT, /* The VI name within the file; empty when the info area carries none.: the offset of the first byte */
   LW_CONTAINER_NAME_LEN, /* The VI name within the file; empty when the info area carries none.: the number of bytes */
-  LW_CONTAINER_OWN_SECTIONS, /* How many rows of `section`, from the first, are the own namespace. */
-  /* block: One row per block-list entry present in the file, the entry past the stored count included. */
+  /* block: One row per block-list entry present in the file: one more than the stored count. */
   LW_BLOCK_TAG, /* The 4CC, big-endian. */
   LW_BLOCK_SECTION_COUNT_MINUS1, /* The stored count word: one less than the sections. */
-  LW_BLOCK_DESC_REL, /* Offset of the block's descriptors, counted from the block list plus 8. */
-  /* section: Every section whose payload lies in the file: the own namespace in block order, then the embedded. */
+  LW_BLOCK_DESC_REL, /* Offset of the block's first descriptor, counted from the block list. */
+  /* section: Every section whose payload lies in the file, in block order and descriptor order within a block. */
   LW_SECTION_TAG, /* The 4CC of the block, big-endian. */
-  LW_SECTION_INDEX, /* Position among the block's sections. */
-  LW_SECTION_SPACE, /* A `SectionSpace`. */
+  LW_SECTION_INDEX, /* Position among the block's descriptors. */
+  LW_SECTION_SECTION_ID, /* The `i32` at 0 of the descriptor: the section's id, rising along a block. */
+  LW_SECTION_NAME_OFFSET, /* The `u32` at 4 of the descriptor: where the section's name starts in the name table, `0xFFFFFFFF` without one. */
+  LW_SECTION_NAME_AT, /* The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the offset of the first byte */
+  LW_SECTION_NAME_LEN, /* The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the number of bytes */
+  LW_SECTION_WORD16, /* The `u32` at 16 of the descriptor; not yet decoded. */
   LW_SECTION_SEC_REL, /* Offset of the section's length word within the data area. */
   LW_SECTION_STORED_AT, /* The payload as stored, after its length word, within the file.: the offset of the first byte */
   LW_SECTION_STORED_LEN, /* The payload as stored, after its length word, within the file.: the number of bytes */
@@ -312,22 +309,22 @@ typedef enum lw_column_id {
 
 static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U8, LW_U32, LW_U16, LW_I32, LW_U32, LW_U32,
-  LW_U8, LW_U32, LW_U32, LW_U32, LW_I16, LW_I16, LW_I16, LW_I16,
-  LW_U32, LW_I32, LW_I32, LW_I32, LW_I32, LW_I16, LW_I16, LW_I16,
-  LW_I16, LW_I32, LW_I32, LW_I32, LW_I32, LW_U32, LW_U8, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U16, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_I32, LW_I32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
+  LW_U8, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32, LW_U16,
+  LW_I32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_I16,
+  LW_I16, LW_I16, LW_I16, LW_U32, LW_I32, LW_I32, LW_I32, LW_I32,
+  LW_I16, LW_I16, LW_I16, LW_I16, LW_I32, LW_I32, LW_I32, LW_I32,
+  LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_I32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U16,
-  LW_U8, LW_U16, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
-  LW_F64, LW_F64, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
-  LW_U8,
+  LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
+  LW_U32, LW_U32, LW_U16, LW_U8, LW_U16, LW_U8, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U8, LW_F64, LW_F64, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U8, LW_U8, LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that

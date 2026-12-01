@@ -109,14 +109,14 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
   DfdsContext? dfdsContextFor(int secRel) => dfdsContexts[secIndexBySecRel[secRel]];
 
   var header = 32;
+  final namesAreTyped = info.descriptorCount != 0;
   var infoStruct =
       32 +
       4 +
       info.blockListLength +
-      (info.preGapAt == null ? 0 : RsrcLayout.preGapSize) +
       RsrcLayout.descriptorSize * info.descriptorCount +
-      info.nameRecord.length;
-  var infoRaw = info.reservedA.length + info.reservedB.length + info.nameTableHeader.length + info.nameTableRest.length;
+      (namesAreTyped ? info.nameTable.length : 0);
+  var infoRaw = info.reservedA.length + info.reservedB.length + (namesAreTyped ? 0 : info.nameTable.length);
   var sectionPrefix = 0, typedPayload = 0, alignPad = 0, gaps = 0, compressed = 0, untyped = 0;
   var inflatedContent = 0, heapModel = 0, heapCopied = 0, heapBugs = 0;
   var imageCompressed = 0, imageInflated = 0, imageInflatedModel = 0, imageInflatedCopied = 0;

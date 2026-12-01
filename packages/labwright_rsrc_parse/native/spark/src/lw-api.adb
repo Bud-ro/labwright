@@ -125,15 +125,19 @@ package body Lw.Api is
             return;
          end if;
          Rows (Row) :=
-           (Tag        => Loose (Row).Tag,
-            Index      => Loose (Row).Index,
-            Sec_Rel    => Loose (Row).Sec_Rel,
-            Stored_At  => Loose (Row).Stored_At,
-            Stored_Len => Loose (Row).Stored_Len,
-            Body_At    => Loose (Row).Body_At,
-            Body_Len   => Loose (Row).Body_Len,
-            Space      => Section_Space'Pos (Own),
-            Compressed => (if Loose (Row).Compressed /= 0 then 1 else 0));
+           (Tag         => Loose (Row).Tag,
+            Index       => Loose (Row).Index,
+            Section_Id  => 0,
+            Name_Offset => Container.Unnamed,
+            Name_At     => 0,
+            Name_Len    => 0,
+            Word16      => 0,
+            Sec_Rel     => Loose (Row).Sec_Rel,
+            Stored_At   => Loose (Row).Stored_At,
+            Stored_Len  => Loose (Row).Stored_Len,
+            Body_At     => Loose (Row).Body_At,
+            Body_Len    => Loose (Row).Body_Len,
+            Compressed  => (if Loose (Row).Compressed /= 0 then 1 else 0));
       end loop;
       Document.Compute (Document.Counts (0, 0, Loose'Length, Heap.No_Rows), File'Length, Inflated'Length, 0, L, Fits);
       if not Fits then

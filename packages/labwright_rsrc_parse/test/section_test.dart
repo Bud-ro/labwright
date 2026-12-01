@@ -8,7 +8,7 @@ import 'package:test/test.dart';
 import 'test_util.dart';
 
 void main() {
-  test('extracts each block section with its exact bytes; empty container yields none', () {
+  test('extracts each block section with its exact bytes', () {
     final rsrc = buildRsrc([
       (
         tag: 'vers',
@@ -29,10 +29,9 @@ void main() {
     expect(secs[0].stored, [1, 2, 3, 4]);
     expect(secs[1].stored, [9, 9]);
     expect(secs[2].stored, [0xde, 0xad, 0xbe, 0xef, 0x10]);
-    expect(readViSections(buildRsrc(const [])), isEmpty);
   });
 
-  test('readEmbeddedSections returns LIBN/VINS (word16==0); readViSections excludes them', () {
+  test('readViSections lists the LIBN and VINS sections among the others, in block order', () {
     final nested = buildRsrc([
       (
         tag: 'vers',
@@ -41,32 +40,28 @@ void main() {
         ],
       ),
     ]);
-    final rsrc = buildRsrc(
-      [
-        (
-          tag: 'vers',
-          sections: [
-            [1, 2, 3, 4],
-          ],
-        ),
-        (tag: 'LIBN', sections: ['My.lvlib'.codeUnits]),
-        (tag: 'VINS', sections: [nested]),
-        (
-          tag: 'FTAB',
-          sections: [
-            [0, 0],
-          ],
-        ),
-      ],
-      embeddedTags: {'LIBN', 'VINS'},
-    );
-    expect(readViSections(rsrc).map((s) => s.tag), ['vers', 'FTAB'], reason: 'primary reader sees only own data');
-    final emb = readEmbeddedSections(rsrc);
-    expect(emb.map((s) => '${s.tag}#${s.index}'), ['LIBN#0', 'VINS#0']);
-    expect(String.fromCharCodes(emb[0].stored), 'My.lvlib');
-    expect(emb[1].stored.sublist(0, 4), [0x52, 0x53, 0x52, 0x43]);
-    expect(String.fromCharCodes(emb[1].stored.sublist(8, 12)), 'LVIN');
-    expect(ViDoc.parse(emb[1].stored).fileType, 'LVIN');
+    final rsrc = buildRsrc([
+      (
+        tag: 'vers',
+        sections: [
+          [1, 2, 3, 4],
+        ],
+      ),
+      (tag: 'LIBN', sections: ['My.lvlib'.codeUnits]),
+      (tag: 'VINS', sections: [nested]),
+      (
+        tag: 'FTAB',
+        sections: [
+          [0, 0],
+        ],
+      ),
+    ]);
+    final sections = readViSections(rsrc);
+    expect(sections.map((s) => '${s.tag}#${s.index}'), ['vers#0', 'LIBN#0', 'VINS#0', 'FTAB#0']);
+    expect(String.fromCharCodes(sections[1].stored), 'My.lvlib');
+    expect(sections[2].stored.sublist(0, 4), [0x52, 0x53, 0x52, 0x43]);
+    expect(String.fromCharCodes(sections[2].stored.sublist(8, 12)), 'LVIN');
+    expect(ViDoc.parse(sections[2].stored).fileType, 'LVIN');
   });
 
   test('readViSections returns bytes as-stored — inflation happens later in videcode', () {

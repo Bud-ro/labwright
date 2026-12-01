@@ -1803,7 +1803,6 @@ package body Lw.Heap is
       Stack_Overflow   : out Boolean)
    is
       Total  : constant Offset := Walk_Budget (File'Length, Inflated_Length);
-      Own    : constant Offset := Container.Own_Rows (Rows);
       Budget : Offset := Total;
       Walked : Offset := 0;
       Count  : Offset := 0;
@@ -1818,7 +1817,7 @@ package body Lw.Heap is
          pragma Loop_Invariant (Min_Record_Bytes * Count <= Walked);
          pragma Loop_Invariant (Heaps_So_Far (Heaps, Count, C.Objects, Rows'Length));
          pragma Loop_Invariant (Texts_Placed (Items, Selector_Strings, C));
-         for Row in 0 .. Own - 1 loop
+         for Row in Rows'Range loop
             pragma Loop_Invariant (Within (C, Walked) and then Walked + Budget = Total and then not Stack_Overflow);
             pragma Loop_Invariant (Min_Record_Bytes * Count <= Walked);
             pragma Loop_Invariant (Heaps_So_Far (Heaps, Count, C.Objects, Rows'Length));

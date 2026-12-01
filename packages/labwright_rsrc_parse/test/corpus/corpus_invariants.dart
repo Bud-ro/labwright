@@ -25,45 +25,35 @@ void _containerLaws(ViDoc doc, ViInfoLayout info, Uint8List bytes, void Function
   }
   if (!_eq(rebuilt.takeBytes(), Uint8List.sublistView(bytes, doc.dataOffset, doc.infoOffset))) bad('rtData');
 
-  final descriptors = [for (var i = 0; i < info.descriptorCount; i++) info.descriptor(i)];
-  if (descriptors.isNotEmpty) {
-    var total = 0;
-    for (var i = 0; i < info.blockCount; i++) {
-      total += info.entry(i).sectionCountMinus1 + 1;
-    }
-    if (descriptors.length < total) bad('peel');
+  var total = 0;
+  for (var i = 0; i < info.blockCount; i++) {
+    total += info.entry(i).sectionCountMinus1 + 1;
   }
-
-  final flags = info.preGapFlags;
-  if (flags != null && info.hasFinalEntry) {
-    final fe = info.entry(info.blockCount);
-    final ownWord = RsrcLayout.spaceWords[SectionSpace.own.index];
-    if (fe.tag != 'FTAB' && fe.tag != 'VITS') bad('preGapMarker');
-    if (fe.sectionCountMinus1 != 0 || info.preGapWord0 != 0) bad('preGapZero');
-    if ((flags == ownWord) != doc.embeddedSections.isNotEmpty || (flags != ownWord && flags != 0)) bad('preGapFlags');
-    if (info.finalEntrySecRel == null) bad('finalEntryDesc');
-    if ((fe.tag == 'FTAB' || fe.tag == 'VITS') && !summaryOf(doc).blocks.contains(fe.tag)) bad('finalEntry');
-  }
+  if (info.descriptorCount != total || doc.sections.length != total) bad('runs');
 
   final reservedA = ByteData.sublistView(info.reservedA);
-  if (reservedA.getUint32(0) != 0 || reservedA.getUint32(4) != 0 || reservedA.getUint32(8) != 0x20) {
+  if (reservedA.getUint32(0) != 0 || reservedA.getUint32(4) != 0 || reservedA.getUint32(8) != RsrcLayout.headerSize) {
     bad('subReservedA');
   }
-  final off = info.viNameOffset;
-  final rec = info.nameRecord;
-  if (off != null && rec.isNotEmpty && off != info.info.length - rec.length) bad('nameOff');
+  if (info.nameTableRel != info.nameTableAt) bad('nameOff');
 
-  if (descriptors.isNotEmpty) {
-    if (info.nameTableHeader.length != RsrcLayout.nameTableHeaderSize) bad('ntHeaderNot12');
-    for (final d in descriptors) {
-      if (d.word0 != 0) bad('word0');
-      if (!RsrcLayout.spaceWords.contains(d.word16)) bad('word16');
-    }
-    final summaryName = doc.name;
-    if (info.name != null && summaryName != null && summaryName != info.name) bad('tnMismatch');
+  final named = <int>{};
+  for (var i = 0; i < info.descriptorCount; i++) {
+    final d = info.descriptor(i);
+    if (d.word8 != 0) bad('word8');
+    if (d.word16 != 0) bad('word16');
+    if (d.nameOffset == RsrcLayout.unnamed) continue;
+    named.add(d.nameOffset);
+    if (info.nameAt(d.nameOffset) == null) bad('nameOffset');
   }
-
-  if (info.nameTableSecRel case final hv? when hv >= doc.dataSize) bad('hvRange');
+  final names = info.nameTable;
+  var at = 0;
+  while (at < names.length && at + 1 + names[at] <= names.length) {
+    if (!named.remove(at)) bad('nameTiling');
+    at += 1 + names[at];
+  }
+  if (at != names.length || named.isNotEmpty) bad('nameTiling');
+  if (info.descriptorCount != 0 && doc.name != info.name) bad('tnMismatch');
 
   try {
     final secs = doc.dataSegments.whereType<ViSectionData>().toList();
@@ -137,9 +127,9 @@ Map<String, int> _inv(CorpusVi vi) {
   } catch (_) {}
 
   try {
-    for (final s in readEmbeddedSections(bytes)) {
+    for (final s in readViSections(bytes)) {
       final stored = s.stored;
-      if (s.tag == 'VINS') {
+      if (s.tag == 'VINS' && s.index != 0) {
         final isRsrc =
             stored.length >= 12 &&
             String.fromCharCodes(stored.sublist(0, 4)) == 'RSRC' &&
@@ -209,47 +199,18 @@ void corpusInvariantsTests() {
     );
   });
 
-  // TODO: XControl facade VIs lay out the info area and section edits differently.
-  test('INFO-AREA: descriptor peel, final entry, subheader, name table and trailing name laws', () async {
+  test('INFO-AREA: descriptor runs, subheader words, name offsets and the tiling of the name table', () async {
     expect(
-      await violations({
-        'peel',
-        'preGapMarker',
-        'preGapZero',
-        'preGapFlags',
-        'finalEntry',
-        'finalEntryDesc',
-        'subReservedA',
-        'nameOff',
-        'ntHeaderNot12',
-        'word0',
-        'word16',
-        'tnMismatch',
-        'hvRange',
-      }),
-      const <String, Map<String, int>>{
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-DateTimeSelector/UI_TimeSelector/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-DisplayTable/UI-DisplayTable/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-GaussfitGraph/GaussfitGraph/Ability/decade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/LabVIEW-UI-XListGraph/src/Ability/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-        'vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTriPhaseGraph/Facade.vi': {
-          'nameOff': 1,
-          'word16': 1,
-        },
-      },
+      await violations({'runs', 'subReservedA', 'nameOff', 'word8', 'nameOffset', 'nameTiling', 'tnMismatch'}),
+      const <String, Map<String, int>>{},
     );
+  });
+
+  // TODO: the last word of a descriptor is not yet decoded; it is set in the one LabVIEW 7.0 save.
+  test('INFO-AREA: the last word of a descriptor is zero', () async {
+    expect(await violations({'word16'}), const <String, Map<String, int>>{
+      'vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi': {'word16': 1876},
+    });
   });
 
   test('EDIT: typed and raw section edits stay coherent for every VI', () async {

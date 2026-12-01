@@ -1,5 +1,6 @@
 with Ada.Containers.Indefinite_Vectors;
 with Ada.Containers.Vectors;
+with Ada.Strings.Unbounded;
 with System;
 
 with Lw;        use Lw;
@@ -13,9 +14,11 @@ package Harness is
    subtype Tag_Text is String (1 .. 4);
 
    type Block_Spec is record
-      Tag      : Tag_Text;
-      Sections : Section_Vectors.Vector;
-      Embedded : Boolean := False;
+      Tag       : Tag_Text;
+      Sections  : Section_Vectors.Vector;
+      First_Id  : I32 := 0;
+      Last_Name : Ada.Strings.Unbounded.Unbounded_String;
+      Word16    : U32 := 0;
    end record;
 
    package Block_Vectors is new Ada.Containers.Vectors (Positive, Block_Spec);
@@ -25,11 +28,21 @@ package Harness is
    function Text (Value : String) return Bytes;
    function Tag_Word (Tag : Tag_Text) return U32;
    function Sections (Items : Section_Vectors.Vector) return Section_Vectors.Vector is (Items);
-   function Block (Tag : Tag_Text; Items : Section_Vectors.Vector; Embedded : Boolean := False) return Block_Spec is
-     ((Tag => Tag, Sections => Items, Embedded => Embedded));
+   function Block
+     (Tag : Tag_Text; Items : Section_Vectors.Vector; First_Id : I32 := 0; Last_Name : String := ""; Word16 : U32 := 0)
+      return Block_Spec
+   is ((Tag       => Tag,
+        Sections  => Items,
+        First_Id  => First_Id,
+        Last_Name => Ada.Strings.Unbounded.To_Unbounded_String (Last_Name),
+        Word16    => Word16));
 
    function Build_Rsrc (Blocks : Block_Vectors.Vector) return Bytes;
-   function Fixture (Embedded : Boolean) return Bytes;
+   Library_Name : constant String := "library";
+   Library_Id : constant := 7;
+   Library_Word16 : constant := 9;
+
+   function Fixture return Bytes;
    function Deflated (Body_Bytes : Bytes) return Bytes;
    function Pattern (Length : Offset) return Bytes;
 
@@ -59,6 +72,7 @@ package Harness is
    function Cell (Doc : Bytes; Column : Column_Id; Row : Offset) return U32;
    function Arena (Doc : Bytes; Column : Arena_Column_Id) return Bytes;
    function Name (Doc : Bytes) return Bytes;
+   function Section_Name (Doc : Bytes; Row : Offset) return Bytes;
    function Stored (Doc : Bytes; Row : Offset) return Bytes;
    function Section_Body (Doc : Bytes; Row : Offset) return Bytes;
 

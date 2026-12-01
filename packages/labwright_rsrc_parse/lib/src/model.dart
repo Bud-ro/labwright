@@ -34,7 +34,7 @@ class ViModel {
 
   final List<BlockComponent> components;
 
-  /// The file's own sections, in file order, each holding its inflated payload.
+  /// The file's sections, in file order, each holding its inflated payload.
   final List<ViSectionBuffer> sections;
 
   /// The document the model was built from, whose file [serialize] writes into; null for a
@@ -342,7 +342,7 @@ void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
 /// back into [viBytes]'s container.
 ViModel buildViModel(Uint8List viBytes) {
   final doc = ViDoc.parse(viBytes);
-  return viModelOf(doc, subViNames: subViNamesOf(doc.sections, viBytes));
+  return viModelOf(doc, subViNames: subViNamesOf(doc.sections));
 }
 
 /// The model over [decoded], see [ViDoc.ofSections].

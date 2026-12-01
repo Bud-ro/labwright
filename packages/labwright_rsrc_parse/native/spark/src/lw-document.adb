@@ -208,16 +208,16 @@ package body Lw.Document is
       end loop;
    end Zero_Gaps;
 
-   procedure Write_Container (Block : in out Bytes; L : Layout; File : Bytes; H : Container.Header; Own : Offset) with
+   procedure Write_Container (Block : in out Bytes; L : Layout; File : Bytes; H : Container.Header) with
      Pre =>
        Sealable (L, Block)
        and then Container.Valid_Header (File, H)
-       and then (for all C in Col_Container_Format_Version .. Col_Container_Own_Sections => L.Lengths (C) = 1)
+       and then (for all C in Col_Container_Format_Version .. Col_Container_Name_Len => L.Lengths (C) = 1)
    is
       Name_At     : Offset;
       Name_Length : Offset;
    begin
-      Container.Vi_Name (File, H.Info_Offset, Name_At, Name_Length);
+      Container.Container_Name (File, H, Name_At, Name_Length);
       Put_U16 (Block, L, Col_Container_Format_Version, 0, Be16 (File, Container.Format_Version_At));
       Put_U32 (Block, L, Col_Container_File_Type, 0, Be32 (File, Container.File_Type_At));
       Put_U32 (Block, L, Col_Container_Creator, 0, Be32 (File, Container.Creator_At));
@@ -227,7 +227,6 @@ package body Lw.Document is
       Put_U32 (Block, L, Col_Container_Data_Size, 0, U32 (H.Data_Size));
       Put_U32 (Block, L, Col_Container_Name_At, 0, U32 (Name_At));
       Put_U32 (Block, L, Col_Container_Name_Len, 0, U32 (Name_Length));
-      Put_U32 (Block, L, Col_Container_Own_Sections, 0, U32 (Own mod (U32_Last + 1)));
    end Write_Container;
 
    procedure Write_Blocks (Block : in out Bytes; L : Layout; File : Bytes; H : Container.Header) with
@@ -258,7 +257,11 @@ package body Lw.Document is
       for Row in Rows'Range loop
          Put_U32 (Block, L, Col_Section_Tag, Row, Rows (Row).Tag);
          Put_U32 (Block, L, Col_Section_Index, Row, Rows (Row).Index);
-         Put_U8 (Block, L, Col_Section_Space, Row, Rows (Row).Space);
+         Put_U32 (Block, L, Col_Section_Section_Id, Row, Records.To_U32 (Rows (Row).Section_Id));
+         Put_U32 (Block, L, Col_Section_Name_Offset, Row, Rows (Row).Name_Offset);
+         Put_U32 (Block, L, Col_Section_Name_At, Row, Rows (Row).Name_At);
+         Put_U32 (Block, L, Col_Section_Name_Len, Row, Rows (Row).Name_Len);
+         Put_U32 (Block, L, Col_Section_Word16, Row, Rows (Row).Word16);
          Put_U32 (Block, L, Col_Section_Sec_Rel, Row, Rows (Row).Sec_Rel);
          Put_U32 (Block, L, Col_Section_Stored_At, Row, Rows (Row).Stored_At);
          Put_U32 (Block, L, Col_Section_Stored_Len, Row, Rows (Row).Stored_Len);
@@ -638,7 +641,7 @@ package body Lw.Document is
       Write_Header (Block, L);
       Zero_Gaps (Block, L);
       if Has_Container then
-         Write_Container (Block, L, File, H, Container.Own_Rows (Rows));
+         Write_Container (Block, L, File, H);
          Write_Blocks (Block, L, File, H);
       end if;
       Write_Sections (Block, L, Rows);
@@ -690,7 +693,7 @@ package body Lw.Document is
       File_Length := Header_Word (Doc, Column_Lengths_At, Col_Arena_File);
       Sec_Rels_At := Header_Word (Doc, Column_Offsets_At, Col_Section_Sec_Rel);
       Sec_Rels_Count := Header_Word (Doc, Column_Lengths_At, Col_Section_Sec_Rel);
-      if Header_Word (Doc, Column_Lengths_At, Col_Container_Own_Sections) = 0
+      if Header_Word (Doc, Column_Lengths_At, Col_Container_Format_Version) = 0
         or else File_Length > Max_File_Bytes
         or else File_At > U64 (Length)
         or else File_Length > U64 (Length) - File_At

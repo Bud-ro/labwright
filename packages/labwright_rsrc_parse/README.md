@@ -47,8 +47,17 @@ and `ViModel.dispose()` release it at once instead, after which the document, it
 every list read from either must not be touched. A model edits copies: `DocTables.fork()` gives
 it tables of its own and a table is copied into Dart memory (`detach()`) before its first write.
 
-`test/doc_digests.txt` pins what the library produces: one line per corpus VI, in the order of
-`listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI exposes, or
+A parse lists every section a descriptor of the info area places inside the file, in block
+order and descriptor order within a block. A row of `section` holds the descriptor's section
+id, its name offset and the span of the name it selects in the name table, the word of the
+descriptor that is not yet decoded, and the stored and inflated payloads; `ViSection` reads it.
+An edit rebinds the `secRel` of every descriptor whose section moved, and is refused when a
+section moves and the descriptors do not run back to back from the block list to the name
+table.
+
+`test/doc_digests.txt` pins what the library produces: one line per corpus VI, snippet, library
+(`.llb`) and palette menu (`.mnu`), in the order of `listCorpusVis` with its libraries, with a
+64-bit FNV-1a digest of every column and arena the C ABI exposes, or
 `refused`. The corpus suite checks it, so any implementation of `native/labwright_rsrc.h` can be
 held to it. `dart run tool/doc_digest.dart` rewrites the file and `dart run tool/doc_digest.dart
 --columns <file>` prints one digest per column of a single VI.

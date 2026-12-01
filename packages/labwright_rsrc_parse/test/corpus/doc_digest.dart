@@ -10,14 +10,18 @@ const docDigestLaw = CorpusLaw('doc_digest', _digest);
 const docDigestRegenCommand = 'dart run packages/labwright_rsrc_parse/tool/doc_digest.dart';
 
 void docDigestTests() {
-  test('every VI parses into the document tables its digest pins', () async {
+  test('every VI, library and menu parses into the document tables its digest pins', () async {
     final want = docDigestsFile().readAsLinesSync();
+    final containers = listCorpusVis(corpusViDir, libraries: true);
     final have = await docDigestLaw.results;
     final files = corpusVis.files;
+    final digestOf = {for (var i = 0; i < files.length; i++) files[i].path: have[i]};
+    String digestAt(int i) => digestOf[containers[i].path] ?? digestOfVi(readCorpusVi(containers[i]));
     final diffs = [
-      if (want.length != have.length) 'the digest file names ${want.length} VIs, the corpus has ${have.length}',
-      for (var i = 0; i < have.length && i < want.length; i++)
-        if (have[i] != want[i]) '${corpusRelativePath(files[i].path)}: ${want[i]} -> ${have[i]}',
+      if (want.length != containers.length)
+        'the digest file names ${want.length} containers, the corpus has ${containers.length}',
+      for (var i = 0; i < containers.length && i < want.length; i++)
+        if (digestAt(i) != want[i]) '${corpusRelativePath(containers[i].path)}: ${want[i]} -> ${digestAt(i)}',
     ];
     expect(
       diffs,

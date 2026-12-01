@@ -29,6 +29,8 @@ package body Corpus is
    Malleable_Extension : constant String := ".vim";
    Template_Extension : constant String := ".vit";
    Control_Template_Extension : constant String := ".ctt";
+   Library_Extension : constant String := ".llb";
+   Menu_Extension : constant String := ".mnu";
    Png_Extension : constant String := ".png";
 
    Png_Signature : constant Bytes (0 .. 7) := [16#89#, 16#50#, 16#4e#, 16#47#, 16#0d#, 16#0a#, 16#1a#, 16#0a#];
@@ -53,7 +55,9 @@ package body Corpus is
       or else Ends_With (Path, Control_Extension)
       or else Ends_With (Path, Malleable_Extension)
       or else Ends_With (Path, Template_Extension)
-      or else Ends_With (Path, Control_Template_Extension));
+      or else Ends_With (Path, Control_Template_Extension)
+      or else Ends_With (Path, Library_Extension)
+      or else Ends_With (Path, Menu_Extension));
 
    function Is_Png (Data : Bytes) return Boolean is
      (Data'Length >= Png_Signature'Length and then Data (0 .. Png_Signature'Last) = Png_Signature);

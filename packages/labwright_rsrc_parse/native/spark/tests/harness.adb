@@ -100,22 +100,23 @@ package body Harness is
    end Append_Header;
 
    function Build_Rsrc (Blocks : Block_Vectors.Vector) return Bytes is
+      use Ada.Strings.Unbounded;
       package Offset_Vectors is new Ada.Containers.Vectors (Natural, Offset);
-      Block_List_Rel : constant Offset := Container.Min_Name_Offset;
+      Block_List_Rel : constant Offset := Container.Min_Block_List_Rel;
       Block_Count    : constant Offset := Offset (Blocks.Length);
       Data           : Byte_Vectors.Vector;
       Sec_Rels       : Offset_Vectors.Vector;
-      Any_Embedded   : Boolean := False;
+      Names          : Byte_Vectors.Vector;
+      Info           : Byte_Vectors.Vector;
       Result         : Byte_Vectors.Vector;
       Descriptors_At : Offset;
-      Described      : Offset;
-      Name_At        : Offset;
-      Info_Length    : Offset;
       Desc_Rel       : Offset;
       Section        : Natural := 0;
+      Named          : Boolean;
    begin
+      Names.Append (Fixture_Name'Length);
+      Append (Names, Text (Fixture_Name));
       for Item of Blocks loop
-         Any_Embedded := Any_Embedded or else Item.Embedded;
          for Payload of Item.Sections loop
             while Offset (Data.Length) mod Lw.Emit.Alignment /= 0 loop
                Data.Append (0);
@@ -125,58 +126,58 @@ package body Harness is
             Append (Data, Payload);
          end loop;
       end loop;
-      Descriptors_At :=
-        Block_List_Rel + Container.Word_Size + Block_Count * Container.Block_Entry_Size + Container.Pre_Gap_Size;
-      Described := (if Block_Count = 0 then 0 else Offset (Sec_Rels.Length) - 1);
-      Name_At := Descriptors_At + Described * Container.Descriptor_Size + Container.Name_Table_Header_Size;
-      Info_Length := Name_At + 1 + Fixture_Name'Length;
-      Append_Header (Result, Offset (Data.Length), Info_Length);
-      Append (Result, To_Bytes (Data));
-      Append_Header (Result, Offset (Data.Length), Info_Length);
-      Append_Be32 (Result, 0);
-      Append_Be32 (Result, 0);
-      Append_Be32 (Result, Container.Header_Size);
-      Append_Be32 (Result, Block_List_Rel);
-      Append_Be32 (Result, Name_At);
-      Append_Be32 (Result, Offset'Max (Block_Count, 1) - 1);
-      Desc_Rel := Descriptors_At - (Block_List_Rel + Container.Descriptors_After_Block_List);
+      Descriptors_At := Block_List_Rel + Container.Word_Size + Block_Count * Container.Block_Entry_Size;
+      Append_Be32 (Info, 0);
+      Append_Be32 (Info, 0);
+      Append_Be32 (Info, Container.Header_Size);
+      Append_Be32 (Info, Block_List_Rel);
+      Append_Be32 (Info, Descriptors_At + Offset (Sec_Rels.Length) * Container.Descriptor_Size);
+      Append_Be32 (Info, Block_Count - 1);
+      Desc_Rel := Descriptors_At - Block_List_Rel;
       for Item of Blocks loop
-         Append (Result, Text (Item.Tag));
-         Append_Be32 (Result, Offset (Item.Sections.Length) - 1);
-         Append_Be32 (Result, Desc_Rel);
+         Append (Info, Text (Item.Tag));
+         Append_Be32 (Info, Offset (Item.Sections.Length) - 1);
+         Append_Be32 (Info, Desc_Rel);
          Desc_Rel := Desc_Rel + Offset (Item.Sections.Length) * Container.Descriptor_Size;
       end loop;
-      Append_Be32 (Result, 0);
-      Append_Be32 (Result, (if Any_Embedded then Offset (Container.Own_Space_Word) else 0));
-      for Index in 1 .. Natural (Block_Count) - 1 loop
-         for Unused of Blocks (Index).Sections loop
-            Append_Be32 (Result, 0);
-            Append_Be32 (Result, Sec_Rels (Section));
-            Append_Be32 (Result, 0);
-            Append_Be32 (Result, 0);
+      for Item of Blocks loop
+         for Index in 1 .. Natural (Item.Sections.Length) loop
+            Named := Index = Natural (Item.Sections.Length) and then Length (Item.Last_Name) /= 0 and then Section /= 0;
+            Append_Be32 (Info, Offset (Records.To_U32 (Item.First_Id)) + Offset (Index - 1));
             Append_Be32
-              (Result,
-               Offset
-                 (if Blocks (Index).Embedded then Container.Embedded_Space_Word else Container.Own_Space_Word));
+              (Info,
+               (if Section = 0 then 0 elsif Named then Offset (Names.Length) else Offset (Container.Unnamed)));
+            Append_Be32 (Info, 0);
+            Append_Be32 (Info, Sec_Rels (Section));
+            Append_Be32 (Info, Offset (Item.Word16));
+            if Named then
+               Names.Append (U8 (Length (Item.Last_Name)));
+               Append (Names, Text (To_String (Item.Last_Name)));
+            end if;
             Section := Section + 1;
          end loop;
       end loop;
-      Append_Be32 (Result, 0);
-      Append_Be32 (Result, (if Block_Count = 0 then 0 else Sec_Rels.Last_Element));
-      Append_Be32 (Result, 0);
-      Result.Append (Fixture_Name'Length);
-      Append (Result, Text (Fixture_Name));
+      Append (Info, To_Bytes (Names));
+      Append_Header (Result, Offset (Data.Length), Container.Header_Size + Offset (Info.Length));
+      Append (Result, To_Bytes (Data));
+      Append_Header (Result, Offset (Data.Length), Container.Header_Size + Offset (Info.Length));
+      Append (Result, To_Bytes (Info));
       return To_Bytes (Result);
    end Build_Rsrc;
 
-   function Fixture (Embedded : Boolean) return Bytes is
+   function Fixture return Bytes is
       use Block_Vectors;
       use Section_Vectors;
    begin
       return
         Build_Rsrc
           (Block ("LVSR", Byte_Array'[1, 2, 3, 4] & Byte_Array'[5, 6])
-           & Block ("LIBN", To_Vector (Text ("My.lvlib"), 1), Embedded)
+           & Block
+               ("LIBN",
+                To_Vector (Text ("My.lvlib"), 1),
+                First_Id  => Library_Id,
+                Last_Name => Library_Name,
+                Word16    => Library_Word16)
            & Block ("FTAB", To_Vector (Byte_Array'[9, 9, 9], 1)));
    end Fixture;
 
@@ -338,6 +339,12 @@ package body Harness is
         (Arena (Doc, Col_Arena_File),
          Offset (Cell (Doc, Col_Container_Name_At, 0)),
          Offset (Cell (Doc, Col_Container_Name_Len, 0))));
+
+   function Section_Name (Doc : Bytes; Row : Offset) return Bytes is
+     (Slice
+        (Arena (Doc, Col_Arena_File),
+         Offset (Cell (Doc, Col_Section_Name_At, Row)),
+         Offset (Cell (Doc, Col_Section_Name_Len, Row))));
 
    function Stored (Doc : Bytes; Row : Offset) return Bytes is
      (Slice

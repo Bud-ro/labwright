@@ -377,7 +377,6 @@ package body Lw.Emit is
       Detail      : out U64)
    is
       Data_Size     : constant Offset := L.Info_At - L.Data_Offset;
-      Final_Sec_Rel : constant Optional_Offset := Container.Final_Entry_Sec_Rel (File, L);
       State         : Cursor := (Position => 0, Count => 0, Overflow => False);
       Read          : Offset := 0;
       Shifted       : Boolean := False;
@@ -445,7 +444,6 @@ package body Lw.Emit is
          if Carries_Section (Pieces (I))
            and then Moved /= Offset (Pieces (I).Sec_Rel)
            and then not Described (Descriptors, Pieces (I).Sec_Rel)
-           and then Final_Sec_Rel /= Offset (Pieces (I).Sec_Rel)
          then
             Detail := U64 (Pieces (I).Sec_Rel);
             Result := Unaccounted_Move;
@@ -636,15 +634,6 @@ package body Lw.Emit is
          end if;
          Described := Described + 1;
       end loop;
-      if Container.Final_Entry_Sec_Rel (File, L) = Offset (Key) then
-         declare
-            Before : constant Bytes := Block with Ghost;
-         begin
-            Patch (Block, Info_Out_At + L.Name_Table_At + Container.Name_Table_Sec_Rel_At, Moved);
-            Word_Agrees
-              (File, L.Info_At + L.Name_Table_At + Container.Name_Table_Sec_Rel_At, Before, Block, Moved, Same);
-         end;
-      end if;
    end Rebind;
 
    procedure Put_Piece

@@ -141,11 +141,11 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     if (doc != null) {
       try {
         sections = doc.sections;
-        model = viModelOf(doc, subViNames: subViNamesOf(sections, bytes));
+        model = viModelOf(doc, subViNames: subViNamesOf(sections));
         components = model.components;
         version = versionFromSections(sections);
-        libraryNames = owningLibraryNamesOf(doc.embeddedSections);
-        embeddedVis = embeddedVisOf(doc.embeddedSections);
+        libraryNames = owningLibraryNamesOf(sections);
+        embeddedVis = embeddedVisOf(sections);
       } catch (_) {
         sections = const [];
         model = null;

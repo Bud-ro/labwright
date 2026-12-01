@@ -26,5 +26,5 @@ Uint8List? inflateHeapPayload(Uint8List payload) {
   }
 }
 
-/// The file's own sections, each inflated when compressed.
+/// The file's sections, each inflated when compressed.
 List<ViSection> decodeSections(Uint8List viBytes) => ViDoc.parse(viBytes).sections;

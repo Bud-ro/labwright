@@ -240,7 +240,7 @@ String _logical(DocTables tables) {
     for (final byte in body) {
       hash = (hash * 31 + byte) & _maxU32;
     }
-    out.writeln('${section.tag[row]} ${section.index[row]} ${section.space[row]} ${section.compressed[row]} $hash');
+    out.writeln('${section.tag[row]} ${section.index[row]} ${section.sectionId[row]} ${section.compressed[row]} $hash');
   }
   return out.toString();
 }
@@ -319,17 +319,17 @@ final class _Differ {
 
   void edits(String where, Uint8List doc) {
     final tables = bindTables(doc);
-    final own = tables.container.ownSections[0];
-    if (own == 0) return;
+    final rows = tables.section.length;
+    if (rows == 0) return;
     final section = tables.section;
     Uint8List stored(int row) =>
         Uint8List.sublistView(tables.file, section.storedAt[row], section.storedAt[row] + section.storedLen[row]);
     Uint8List grown(int row) => Uint8List.fromList([...stored(row), ...List.filled(_growBy, 0xa5)]);
     Uint8List shrunk(int row) => Uint8List.sublistView(stored(row), 0, section.storedLen[row] ~/ 2);
     Uint8List reversed(int row) => Uint8List.fromList(_body(tables, row).reversed.toList());
-    final first = 0, middle = own ~/ 2, last = own - 1;
+    final first = 0, middle = rows ~/ 2, last = rows - 1;
     var compressed = -1;
-    for (var row = 0; row < own && compressed < 0; row++) {
+    for (var row = 0; row < rows && compressed < 0; row++) {
       if (section.compressed[row] != 0) compressed = row;
     }
     for (final realign in [false, true]) {

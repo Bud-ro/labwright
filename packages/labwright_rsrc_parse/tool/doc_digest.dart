@@ -60,7 +60,9 @@ void main(List<String> args) {
     }
     return;
   }
-  final digests = [for (final file in listCorpusVis(corpusVi)) digestOfVi(readCorpusVi(file))];
+  final digests = [
+    for (final file in listCorpusVis(corpusVi, libraries: true)) digestOfVi(readCorpusVi(file)),
+  ];
   docDigestsFile().writeAsStringSync('${digests.join('\n')}\n');
-  stdout.writeln('doc digests: ${digests.length} VIs');
+  stdout.writeln('doc digests: ${digests.length} containers');
 }

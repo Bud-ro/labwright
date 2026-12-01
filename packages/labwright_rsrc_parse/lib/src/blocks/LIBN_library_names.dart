@@ -46,11 +46,11 @@ final class ViLibraryNames extends ByteRecord {
 }
 
 /// Every distinct library name in the VI's `LIBN` sections, in section order.
-List<String> readOwningLibraryNames(Uint8List viBytes) => owningLibraryNamesOf(embeddedSectionsOrEmpty(viBytes));
+List<String> readOwningLibraryNames(Uint8List viBytes) => owningLibraryNamesOf(sectionsOrEmpty(viBytes));
 
-List<String> owningLibraryNamesOf(Iterable<ViSection> embeddedSections) {
+List<String> owningLibraryNamesOf(Iterable<ViSection> sections) {
   final out = <String>[];
-  for (final section in embeddedSections) {
+  for (final section in sections) {
     if (section.tag != 'LIBN') continue;
     final names = ViLibraryNames(section.stored);
     for (var i = 0; i < names.length; i++) {
