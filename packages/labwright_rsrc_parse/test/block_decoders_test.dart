@@ -595,17 +595,17 @@ void main() {
         ],
         [LegacyIconDepth.eightBit, LegacyIconDepth.fourBit, LegacyIconDepth.mono, null],
       );
-      final mono = ViLegacyIcon.icon1(Uint8List(128)..[0] = 0xA0);
+      final mono = ViIcon1(Uint8List(128)..[0] = 0xA0);
       expect([for (var x = 0; x < 8; x++) mono.pixelAt(x, 0)], [1, 0, 1, 0, 0, 0, 0, 0], reason: 'MSB-first bits');
       expect((mono.argbAt(0, 0), mono.argbAt(1, 0)), (0xFF000000, 0xFFFFFFFF));
-      final nib = ViLegacyIcon.icl4(Uint8List(512)..[0] = 0x3C);
+      final nib = ViIcon4(Uint8List(512)..[0] = 0x3C);
       expect((nib.pixelAt(0, 0), nib.pixelAt(1, 0)), (3, 12), reason: 'two nibbles per byte');
       expect(nib.argbAt(0, 0), 0xFFDD0806);
-      final byte = ViLegacyIcon.icl8(Uint8List(1024)..[37] = 200);
+      final byte = ViIcon8(Uint8List(1024)..[37] = 200);
       expect((byte.pixelAt(5, 1), byte.argbAt(5, 1), byte.argbAt(0, 0)), (200, 0xFF006699, 0xFFFFFFFF));
       expect(byte.serialize(), byte.serialize());
-      expect(() => ViLegacyIcon.icon1(Uint8List(100)), throwsA(isA<AssertionError>()));
-      expect(() => ViLegacyIcon.icl4(Uint8List(1024)), throwsA(isA<AssertionError>()));
+      expect(() => ViIcon1(Uint8List(100)), throwsA(isA<ViFormatException>()));
+      expect(() => ViIcon4(Uint8List(1024)), throwsA(isA<ViFormatException>()));
     });
 
     test('macIconArgb maps the Mac 16- and 256-colour palettes', () {
@@ -710,9 +710,9 @@ void main() {
       'ViTypeMap': ViTypeMap.new,
       'ViConnectorPane': ViConnectorPane.new,
       'ViDataSpaceImage': ViDataSpaceImage.new,
-      'ViLegacyIcon.icl8': ViLegacyIcon.icl8,
-      'ViLegacyIcon.icl4': ViLegacyIcon.icl4,
-      'ViLegacyIcon.icon1': ViLegacyIcon.icon1,
+      'ViIcon8.new': ViIcon8.new,
+      'ViIcon4.new': ViIcon4.new,
+      'ViIcon1.new': ViIcon1.new,
       'ViPngStream': ViPngStream.new,
       'ViPictPicture': ViPictPicture.new,
       'ViEmfMetafile': ViEmfMetafile.new,
@@ -742,11 +742,11 @@ void main() {
   group('block-payload writers (byte-exact serialize inverses)', () {
     test('ViLegacyIcon.serialize re-packs 8/4/1 bpp exactly (inverse of decode)', () {
       final icl8 = Uint8List.fromList([for (var i = 0; i < 1024; i++) (i * 7) & 0xff]);
-      expect(ViLegacyIcon.icl8(icl8).serialize(), viewOf(icl8));
+      expect(ViIcon8(icl8).serialize(), viewOf(icl8));
       final icl4 = Uint8List.fromList([for (var i = 0; i < 512; i++) (i * 13) & 0xff]);
-      expect(ViLegacyIcon.icl4(icl4).serialize(), viewOf(icl4));
+      expect(ViIcon4(icl4).serialize(), viewOf(icl4));
       final icon = Uint8List.fromList([for (var i = 0; i < 128; i++) (i * 29) & 0xff]);
-      expect(ViLegacyIcon.icon1(icon).serialize(), viewOf(icon));
+      expect(ViIcon1(icon).serialize(), viewOf(icon));
     });
 
     test('a save record of each corpus length re-emits its bytes', () {
@@ -775,7 +775,7 @@ void main() {
       );
       expect(hasBlockWriter('FPHb'), isFalse);
       expect(hasBlockWriter('MNGI'), isTrue);
-      expect(() => serializeBlockPayload('icl8', u8([1, 2, 3])), throwsA(isA<AssertionError>()));
+      expect(() => serializeBlockPayload('icl8', u8([1, 2, 3])), throwsA(isA<ViFormatException>()));
     });
   });
 }

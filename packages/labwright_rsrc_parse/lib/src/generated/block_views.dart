@@ -127,6 +127,22 @@ sealed class ViFrontPanelType extends BlockView {
       };
 }
 
+/// `icl8` / `icl4` / `ICON`: the form the body of a section takes, [ViIcon8], [ViIcon4], [ViIcon1].
+sealed class ViLegacyIcon extends BlockView {
+  ViLegacyIcon._(super.layout, super.tag, super.bytes);
+
+  ViLegacyIcon._ofSection(super.layout, super.tag, super.section) : super.ofSection();
+
+  /// The view of a parsed [section], in the form its body takes.
+  factory ViLegacyIcon.ofSection(ViSection section) =>
+      switch (BlockLayout.of(section.doc.tables.blockDecode.layout[section.row])) {
+        BlockLayout.icon8 => ViIcon8.ofSection(section),
+        BlockLayout.icon4 => ViIcon4.ofSection(section),
+        BlockLayout.icon1 => ViIcon1.ofSection(section),
+        _ => throw StateError('${section.tag} is not one of `icl8` / `icl4` / `ICON`'),
+      };
+}
+
 /// `MUID` - Maximum UID: [ViMaxUid]
 ///
 /// The highest object id the VI's heaps use: equal to the largest `FPHb` or `BDHb` object id in
@@ -1506,6 +1522,79 @@ final class ViFrontPanelTypeInline extends ViFrontPanelType {
   static const layout = ByteLayout([_pool]);
 }
 
+/// `icl8` - Icon, 8 Bits per Pixel: [ViIcon8]
+///
+/// The VI icon as a 32×32 bitmap in the Mac icon-resource layout of its tag: one byte, one nibble
+/// (`icl4`, [ViIcon4]) or one bit (`ICON`, [ViIcon1]) per pixel, rows top to bottom, pixels left to
+/// right, indices into the Mac system palette. The shallower bitmaps are LabVIEW's own renderings,
+/// not reductions of `icl8`: `icl4` rarely equals the nearest 16-colour match and `ICON` matches a
+/// luminance threshold in only two of three VIs.
+///
+/// ```text
+/// offset  size  field    type     meaning
+/// 0       1024  pixels   u8[1024] Palette index per pixel, 32 rows of 32.
+/// ```
+final class ViIcon8 extends ViLegacyIcon {
+  /// The view of [bytes] decoded as a loose `icl8` section.
+  ViIcon8(Uint8List bytes) : super._(BlockLayout.icon8, BlockTag.icl8, bytes);
+
+  /// The view of a parsed [section].
+  ViIcon8.ofSection(ViSection section) : super._ofSection(BlockLayout.icon8, BlockTag.icl8, section);
+
+  /// Palette index per pixel, 32 rows of 32.
+  Uint8List get pixels => _pixels.read(view);
+
+  static const _pixels = Bytes(0, size: 1024);
+
+  static const layout = ByteLayout([_pixels]);
+}
+
+/// `icl4` - Icon, 4 Bits per Pixel: [ViIcon4]
+///
+/// The 16-colour icon, see [ViIcon8].
+///
+/// ```text
+/// offset  size  field    type    meaning
+/// 0       512   pixels   u8[512] Palette index per pixel, one nibble each, high nibble first.
+/// ```
+final class ViIcon4 extends ViLegacyIcon {
+  /// The view of [bytes] decoded as a loose `icl4` section.
+  ViIcon4(Uint8List bytes) : super._(BlockLayout.icon4, BlockTag.icl4, bytes);
+
+  /// The view of a parsed [section].
+  ViIcon4.ofSection(ViSection section) : super._ofSection(BlockLayout.icon4, BlockTag.icl4, section);
+
+  /// Palette index per pixel, one nibble each, high nibble first.
+  Uint8List get pixels => _pixels.read(view);
+
+  static const _pixels = Bytes(0, size: 512);
+
+  static const layout = ByteLayout([_pixels]);
+}
+
+/// `ICON` - Icon, 1 Bit per Pixel: [ViIcon1]
+///
+/// The black-and-white icon, see [ViIcon8].
+///
+/// ```text
+/// offset  size  field    type    meaning
+/// 0       128   pixels   u8[128] One bit per pixel, most significant bit first: 1 = black, 0 = white.
+/// ```
+final class ViIcon1 extends ViLegacyIcon {
+  /// The view of [bytes] decoded as a loose `ICON` section.
+  ViIcon1(Uint8List bytes) : super._(BlockLayout.icon1, BlockTag.icon, bytes);
+
+  /// The view of a parsed [section].
+  ViIcon1.ofSection(ViSection section) : super._ofSection(BlockLayout.icon1, BlockTag.icon, section);
+
+  /// One bit per pixel, most significant bit first: 1 = black, 0 = white.
+  Uint8List get pixels => _pixels.read(view);
+
+  static const _pixels = Bytes(0, size: 128);
+
+  static const layout = ByteLayout([_pixels]);
+}
+
 /// The decoder of each tag with a declared layout.
 BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -1548,6 +1637,9 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.conp => ViConnectorPane.new,
   BlockTag.cpc2 => ViConnectorPane.new,
   BlockTag.fptd => ViFrontPanelType.new,
+  BlockTag.icl8 => ViIcon8.new,
+  BlockTag.icl4 => ViIcon4.new,
+  BlockTag.icon => ViIcon1.new,
   _ => null,
 };
 
@@ -1593,5 +1685,8 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.conp => ViConnectorPaneIndex.layout,
   BlockTag.cpc2 => ViConnectorPaneIndex.layout,
   BlockTag.fptd => ViFrontPanelTypeIndex.layout,
+  BlockTag.icl8 => ViIcon8.layout,
+  BlockTag.icl4 => ViIcon4.layout,
+  BlockTag.icon => ViIcon1.layout,
   _ => null,
 };

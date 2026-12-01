@@ -466,7 +466,16 @@ enum BlockLayout {
   frontPanelTypeLabview7,
 
   /// `ViFrontPanelTypeInline`, the body of `FPTD`.
-  frontPanelTypeInline;
+  frontPanelTypeInline,
+
+  /// `ViIcon8`, the body of `icl8`.
+  icon8,
+
+  /// `ViIcon4`, the body of `icl4`.
+  icon4,
+
+  /// `ViIcon1`, the body of `ICON`.
+  icon1;
 
   static BlockLayout of(int value) => values[value];
 }

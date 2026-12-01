@@ -128,16 +128,16 @@ const _viConnectorPaneData = <FieldDoc>[
   FieldDoc('typeIndex', 'u16', '1-based index among the VCTP top-level types, the same as CPC2\'s.'),
 ];
 
-const _viLegacyIconIcl8Layout = <FieldDoc>[
-  FieldDoc('pixels8', 'u8[1024]', 'Palette index per pixel, 32 rows of 32.'),
+const _viIcon8 = <FieldDoc>[
+  FieldDoc('pixels', 'u8[1024]', 'Palette index per pixel, 32 rows of 32.'),
 ];
 
-const _viLegacyIconIcl4Layout = <FieldDoc>[
-  FieldDoc('pixels4', 'u8[512]', 'Palette index per pixel, one nibble each, high nibble first.'),
+const _viIcon4 = <FieldDoc>[
+  FieldDoc('pixels', 'u8[512]', 'Palette index per pixel, one nibble each, high nibble first.'),
 ];
 
-const _viLegacyIconIconLayout = <FieldDoc>[
-  FieldDoc('pixels1', 'u8[128]', 'One bit per pixel, most significant bit first: 1 = black, 0 = white.'),
+const _viIcon1 = <FieldDoc>[
+  FieldDoc('pixels', 'u8[128]', 'One bit per pixel, most significant bit first: 1 = black, 0 = white.'),
 ];
 
 const _viPiccRecord = <FieldDoc>[
@@ -586,9 +586,9 @@ const Map<BlockTag, List<FieldDoc>> blockFieldDocs = {
   BlockTag.cpc2: _viConnectorPaneIndex,
   BlockTag.cpmp: _viConnectorPaneMap,
   BlockTag.cpd2: _viConnectorPaneData,
-  BlockTag.icl8: _viLegacyIconIcl8Layout,
-  BlockTag.icl4: _viLegacyIconIcl4Layout,
-  BlockTag.icon: _viLegacyIconIconLayout,
+  BlockTag.icl8: _viIcon8,
+  BlockTag.icl4: _viIcon4,
+  BlockTag.icon: _viIcon1,
   BlockTag.picc: _viPiccRecord,
   BlockTag.pict: _viPictPicture,
   BlockTag.mngi: _viPngStream,

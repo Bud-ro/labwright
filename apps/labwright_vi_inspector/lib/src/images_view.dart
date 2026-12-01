@@ -30,7 +30,7 @@ Uint8List encodeQuickTimeRasterPng(
 }
 
 Uint8List encodeLegacyIconPng(ViLegacyIcon icon) {
-  const dim = ViLegacyIcon.width;
+  const dim = ViLegacyIconPixels.width;
   final image = img.Image(width: dim, height: dim);
   for (var y = 0; y < dim; y++) {
     for (var x = 0; x < dim; x++) {

@@ -324,6 +324,9 @@ pub const BlockLayout = enum(u8) {
     front_panel_type_index,
     front_panel_type_labview7,
     front_panel_type_inline,
+    icon8,
+    icon4,
+    icon1,
 };
 
 pub const ObjectFields = packed struct(u8) {

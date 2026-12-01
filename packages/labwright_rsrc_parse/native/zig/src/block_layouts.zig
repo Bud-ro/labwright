@@ -245,6 +245,18 @@ pub const front_panel_type_inline = [_]Field{
     .{ .name = "pool", .kind = .{ .types = .{ .pooled_from = .{ .major = 8, .minor = 6 }, .top_level = 1 } } },
 };
 
+pub const icon8 = [_]Field{
+    .{ .name = "pixels", .kind = .{ .bytes = .{ .fixed = 1024 } } },
+};
+
+pub const icon4 = [_]Field{
+    .{ .name = "pixels", .kind = .{ .bytes = .{ .fixed = 512 } } },
+};
+
+pub const icon1 = [_]Field{
+    .{ .name = "pixels", .kind = .{ .bytes = .{ .fixed = 128 } } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -282,6 +294,9 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .front_panel_type_index => &front_panel_type_index,
         .front_panel_type_labview7 => &front_panel_type_labview7,
         .front_panel_type_inline => &front_panel_type_inline,
+        .icon8 => &icon8,
+        .icon4 => &icon4,
+        .icon1 => &icon1,
     };
 }
 
@@ -318,6 +333,9 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.vers) => .vers_block,
         @backingInt(Tag.conp), @backingInt(Tag.cpc2) => if (body.len == 2) .connector_pane_index else .connector_pane_inline,
         @backingInt(Tag.fptd) => if (body.len == 2) .front_panel_type_index else if (blocks.holdsLength(.{ .word = .u16 }, body, 0)) .front_panel_type_labview7 else .front_panel_type_inline,
+        @backingInt(Tag.icl8) => .icon8,
+        @backingInt(Tag.icl4) => .icon4,
+        @backingInt(Tag.icon) => .icon1,
         else => .none,
     };
 }

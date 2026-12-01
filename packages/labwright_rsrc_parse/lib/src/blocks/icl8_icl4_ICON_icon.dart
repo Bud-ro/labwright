@@ -1,52 +1,30 @@
-/// `icl8` / `icl4` / `ICON` - Icon: [ViLegacyIcon]
-///
-/// The VI icon as a 32×32 bitmap in the Mac icon-resource layouts: one byte, one nibble or one
-/// bit per pixel, rows top to bottom, pixels left to right, indices into the Mac system
-/// palette. Every VI carries `icl8`, nearly every one `ICON`, about half `icl4`, one section
-/// each. The shallower bitmaps are LabVIEW's own renderings, not reductions of `icl8`: `icl4`
-/// rarely equals the nearest 16-colour match and `ICON` matches a luminance threshold in only
-/// two of three VIs. [legacyIconFromSections] picks the deepest icon a VI carries.
-///
-/// ```text
-/// icl8:
-/// offset  size  field    type     meaning
-/// 0       1024  pixels8  u8[1024] Palette index per pixel, 32 rows of 32.
-/// icl4:
-/// offset  size  field    type    meaning
-/// 0       512   pixels4  u8[512] Palette index per pixel, one nibble each, high nibble first.
-/// ICON:
-/// offset  size  field    type    meaning
-/// 0       128   pixels1  u8[128] One bit per pixel, most significant bit first: 1 = black, 0 = white.
-/// ```
-library;
-
 import 'dart:typed_data';
 
-import '../byte_layout.dart';
-import '../byte_record.dart';
 import '../doc/vi_doc.dart' show ViSection;
+import '../generated/block_views.dart';
+import '../generated/catalogue.dart';
 
 /// The three bitmap layouts, by bits per pixel.
 enum LegacyIconDepth {
   /// `ICON`: 1 bit per pixel, 128 bytes.
-  mono(1, 'ICON', ViLegacyIcon.iconLayout),
+  mono(1, BlockTag.icon, 128),
 
   /// `icl4`: 4 bits per pixel, 512 bytes.
-  fourBit(4, 'icl4', ViLegacyIcon.icl4Layout),
+  fourBit(4, BlockTag.icl4, 512),
 
   /// `icl8`: 8 bits per pixel, 1024 bytes.
-  eightBit(8, 'icl8', ViLegacyIcon.icl8Layout);
+  eightBit(8, BlockTag.icl8, 1024);
 
-  const LegacyIconDepth(this.bits, this.tag, this.layout);
+  const LegacyIconDepth(this.bits, this.blockTag, this.byteLength);
 
   final int bits;
 
+  final BlockTag blockTag;
+
+  final int byteLength;
+
   /// The section tag that stores this layout.
-  final String tag;
-
-  final ByteLayout layout;
-
-  int get byteLength => layout.size!;
+  String get tag => blockTag.tag;
 
   static LegacyIconDepth? forTag(String tag) {
     for (final depth in values) {
@@ -54,30 +32,32 @@ enum LegacyIconDepth {
     }
     return null;
   }
+
+  ViLegacyIcon decode(Uint8List bytes) => switch (this) {
+    LegacyIconDepth.mono => ViIcon1(bytes),
+    LegacyIconDepth.fourBit => ViIcon4(bytes),
+    LegacyIconDepth.eightBit => ViIcon8(bytes),
+  };
 }
 
-final class ViLegacyIcon extends ByteRecord {
-  ViLegacyIcon(Uint8List bytes, this.depth) : super(bytes, depth.layout);
-
-  ViLegacyIcon.icl8(Uint8List bytes) : this(bytes, LegacyIconDepth.eightBit);
-
-  ViLegacyIcon.icl4(Uint8List bytes) : this(bytes, LegacyIconDepth.fourBit);
-
-  ViLegacyIcon.icon1(Uint8List bytes) : this(bytes, LegacyIconDepth.mono);
-
+extension ViLegacyIconPixels on ViLegacyIcon {
   static const int width = 32;
 
   static const int height = 32;
 
-  final LegacyIconDepth depth;
+  LegacyIconDepth get depth => switch (this) {
+    ViIcon1() => LegacyIconDepth.mono,
+    ViIcon4() => LegacyIconDepth.fourBit,
+    ViIcon8() => LegacyIconDepth.eightBit,
+  };
 
   /// The palette index of the pixel at column [x], row [y].
   int pixelAt(int x, int y) {
     final pixel = y * width + x;
-    return switch (depth) {
-      LegacyIconDepth.eightBit => view.getUint8(pixel),
-      LegacyIconDepth.fourBit => (pixel & 1) == 0 ? view.getUint8(pixel >> 1) >> 4 : view.getUint8(pixel >> 1) & 0x0f,
-      LegacyIconDepth.mono => (view.getUint8(pixel >> 3) >> (7 - (pixel & 7))) & 1,
+    return switch (this) {
+      ViIcon8() => view.getUint8(pixel),
+      ViIcon4() => (pixel & 1) == 0 ? view.getUint8(pixel >> 1) >> 4 : view.getUint8(pixel >> 1) & 0x0f,
+      ViIcon1() => (view.getUint8(pixel >> 3) >> (7 - (pixel & 7))) & 1,
     };
   }
 
@@ -93,25 +73,19 @@ final class ViLegacyIcon extends ByteRecord {
     }
     return true;
   }
-
-  static const _pixels8 = Bytes(0, size: 1024); // Palette index per pixel, 32 rows of 32.
-  static const _pixels4 = Bytes(0, size: 512); // Palette index per pixel, one nibble each, high nibble first.
-  static const _pixels1 = Bytes(0, size: 128); // One bit per pixel, most significant bit first: 1 = black, 0 = white.
-
-  static const icl8Layout = ByteLayout([_pixels8]);
-  static const icl4Layout = ByteLayout([_pixels4]);
-  static const iconLayout = ByteLayout([_pixels1]);
 }
 
 /// The deepest icon among [sections]: `icl8`, else `icl4`, else `ICON`; null without any.
 ViLegacyIcon? legacyIconFromSections(Iterable<ViSection> sections) {
-  ViLegacyIcon? best;
+  ViSection? best;
+  var bits = 0;
   for (final section in sections) {
     final depth = LegacyIconDepth.forTag(section.tag);
-    if (depth == null || section.stored.length != depth.byteLength) continue;
-    if (best == null || depth.bits > best.depth.bits) best = ViLegacyIcon(section.stored, depth);
+    if (depth == null || section.stored.length != depth.byteLength || depth.bits <= bits) continue;
+    best = section;
+    bits = depth.bits;
   }
-  return best;
+  return best == null ? null : ViLegacyIcon.ofSection(best);
 }
 
 /// The Mac system palette entry for [index] at [depth], as `0xAARRGGBB`.

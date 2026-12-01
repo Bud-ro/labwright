@@ -296,7 +296,7 @@ class LegacyIconPainter extends CustomPainter {
 /// The pixels of [icon] that LabVIEW leaves transparent on a diagram: the white region
 /// reachable from the icon's edge. White pixels walled off by non-white ones stay opaque.
 List<bool> legacyIconTransparency(ViLegacyIcon icon) {
-  const dim = ViLegacyIcon.width;
+  const dim = ViLegacyIconPixels.width;
   final transparent = List<bool>.filled(dim * dim, false);
   final stack = <int>[];
   for (var i = 0; i < dim; i++) {
@@ -319,7 +319,7 @@ List<bool> legacyIconTransparency(ViLegacyIcon icon) {
 const int kLegacyIconWhite = 0xFFFFFFFF;
 
 void paintLegacyIcon(Canvas canvas, ViLegacyIcon icon, Rect rect) {
-  const dim = ViLegacyIcon.width;
+  const dim = ViLegacyIconPixels.width;
   final transparent = legacyIconTransparency(icon);
   final cw = rect.width / dim;
   final ch = rect.height / dim;

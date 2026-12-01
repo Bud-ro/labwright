@@ -842,6 +842,40 @@ const blocks = [
     [Types('pool', _pooledTypes, pooledFrom: (8, 6), topLevel: 1)],
     family: 'ViFrontPanelType',
   ),
+  Block(
+    'ViIcon8',
+    ['icl8'],
+    'Icon, 8 Bits per Pixel',
+    'The VI icon as a 32×32 bitmap in the Mac icon-resource layout of its tag: one byte, one nibble (`icl4`, '
+        '[ViIcon4]) or one bit (`ICON`, [ViIcon1]) per pixel, rows top to bottom, pixels left to right, indices '
+        "into the Mac system palette. The shallower bitmaps are LabVIEW's own renderings, not reductions of "
+        '`icl8`: `icl4` rarely equals the nearest 16-colour match and `ICON` matches a luminance threshold in '
+        'only two of three VIs.',
+    [Bytes('pixels', 'Palette index per pixel, 32 rows of 32.', Extent.length(1024))],
+    family: 'ViLegacyIcon',
+  ),
+  Block(
+    'ViIcon4',
+    ['icl4'],
+    'Icon, 4 Bits per Pixel',
+    'The 16-colour icon, see [ViIcon8].',
+    [Bytes('pixels', 'Palette index per pixel, one nibble each, high nibble first.', Extent.length(512))],
+    family: 'ViLegacyIcon',
+  ),
+  Block(
+    'ViIcon1',
+    ['ICON'],
+    'Icon, 1 Bit per Pixel',
+    'The black-and-white icon, see [ViIcon8].',
+    [
+      Bytes(
+        'pixels',
+        'One bit per pixel, most significant bit first: 1 = black, 0 = white.',
+        Extent.length(128),
+      ),
+    ],
+    family: 'ViLegacyIcon',
+  ),
 ];
 
 const _ownPool =

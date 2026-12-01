@@ -584,7 +584,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     final depth = LegacyIconDepth.forTag(widget.section.tag);
     if (depth != null) {
       if (widget.section.bytes.length == depth.byteLength) {
-        final icon = ViLegacyIcon(widget.section.bytes, depth);
+        final icon = ViLegacyIcon.ofSection(widget.section);
         return ListView(
           padding: const EdgeInsets.all(12),
           children: [

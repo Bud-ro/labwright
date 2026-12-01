@@ -11,6 +11,7 @@ import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/icl8_icl4_ICON_icon.dart';
 import 'doc/vi_doc.dart';
+import 'generated/block_views.dart';
 
 /// A PNG stream and the section it came from.
 final class EmbeddedPng {
@@ -68,7 +69,7 @@ ViImages viImagesOf(Iterable<ViSection> sections) {
     switch (BlockTag.of(section.tag)) {
       case BlockTag.icl8 || BlockTag.icl4 || BlockTag.icon:
         final depth = LegacyIconDepth.forTag(section.tag)!;
-        if (payload.length == depth.byteLength) icons.add(ViLegacyIcon(payload, depth));
+        if (payload.length == depth.byteLength) icons.add(ViLegacyIcon.ofSection(section));
       case BlockTag.pict:
         if (ViPictPicture(payload).quickTimeRaster case final raster?) {
           rasters.add(EmbeddedRaster(tag: section.tag, raster: raster));

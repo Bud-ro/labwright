@@ -17,7 +17,6 @@ import 'blocks/VICD_compiled_code.dart';
 import 'blocks/VINS_embedded_vis.dart';
 import 'blocks/VITS_tag_store.dart';
 import 'blocks/WEMF_metafile.dart';
-import 'blocks/icl8_icl4_ICON_icon.dart';
 import 'byte_layout.dart';
 import 'byte_record.dart';
 import 'generated/block_views.dart';
@@ -34,9 +33,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.dthp => ViDataTypeHeap.new,
   BlockTag.vicd => ViCompiledCode.new,
   BlockTag.dsim => ViDataSpaceImage.new,
-  BlockTag.icl8 => ViLegacyIcon.icl8,
-  BlockTag.icl4 => ViLegacyIcon.icl4,
-  BlockTag.icon => ViLegacyIcon.icon1,
   BlockTag.pict => ViPictPicture.new,
   BlockTag.mngi => ViPngStream.new,
   BlockTag.wemf => ViEmfMetafile.new,
@@ -63,9 +59,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.vicd => ViCompiledCode.layout,
   BlockTag.dfds => ViDataSpace.layout,
   BlockTag.dsim => ViDataSpaceImage.layout,
-  BlockTag.icl8 => ViLegacyIcon.icl8Layout,
-  BlockTag.icl4 => ViLegacyIcon.icl4Layout,
-  BlockTag.icon => ViLegacyIcon.iconLayout,
   BlockTag.pict => ViPictPicture.layout,
   BlockTag.mngi => ViPngStream.layout,
   BlockTag.wemf => ViEmfMetafile.layout,

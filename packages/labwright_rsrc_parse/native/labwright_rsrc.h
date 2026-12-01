@@ -261,6 +261,9 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INDEX = 32, /* `ViFrontPanelTypeIndex`, the body of `FPTD`. */
   LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_LABVIEW7 = 33, /* `ViFrontPanelTypeLabview7`, the body of `FPTD`. */
   LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INLINE = 34, /* `ViFrontPanelTypeInline`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_ICON8 = 35, /* `ViIcon8`, the body of `icl8`. */
+  LW_BLOCK_LAYOUT_ICON4 = 36, /* `ViIcon4`, the body of `icl4`. */
+  LW_BLOCK_LAYOUT_ICON1 = 37, /* `ViIcon1`, the body of `ICON`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */

@@ -2466,3 +2466,18 @@ test "the first stored section of a tag is the one a parse lists first" {
     std.mem.writeInt(u32, cut[data_offset..][0..4], 0x7fffffff, .big);
     try testing.expectEqualSlices(u8, &.{ 5, 6 }, container.firstStored(cut, tagWord("LVSR")).?);
 }
+
+test "an icon is the bytes of its depth and no other count" {
+    inline for (.{ .{ "icl8", t.BlockLayout.icon8, 1024 }, .{ "icl4", t.BlockLayout.icon4, 512 }, .{ "ICON", t.BlockLayout.icon1, 128 } }) |icon| {
+        var grown: [icon[2] + 1]u8 = @splat(0);
+        grown[icon[2] - 1] = 0xa5;
+        try expectBlock(.none, 0, icon[0], grown[0..icon[2]]);
+        try expectBlock(.truncated, 0, icon[0], grown[0 .. icon[2] - 1]);
+        try expectBlock(.truncated, 0, icon[0], &.{});
+        try expectBlock(.tail, icon[2], icon[0], &grown);
+        try testing.expectEqual(icon[1], lw.block_layouts.layoutOf(tagWord(icon[0]), &grown));
+        const pixels = lw.blocks.View(icon[1]).init(grown[0..icon[2]]).?.get("pixels");
+        try testing.expectEqual(icon[2], pixels.len);
+        try testing.expectEqual(0xa5, pixels[icon[2] - 1]);
+    }
+}
