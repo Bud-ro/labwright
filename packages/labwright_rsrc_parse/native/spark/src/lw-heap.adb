@@ -407,7 +407,7 @@ package body Lw.Heap is
       Hi               : Offset;
       Kind             : Heap_Kind;
       Walked           : Offset;
-      Stack            : in out Frame_Stack;
+      Stack            : in out Frame_Array;
       Objects          : in out Object_Table;
       Bounds           : in out Bounds_Table;
       Colors           : in out Color_Table;
@@ -430,8 +430,10 @@ package body Lw.Heap is
       C                : in out Tally;
       Stack_Overflow   : in out Boolean)
    with
+     Relaxed_Initialization => Stack,
      Pre  =>
-       Lo <= Hi
+       Stack'First = 0
+       and then Lo <= Hi
        and then Hi <= A'Length
        and then Hi - Lo >= Min_Body_Length
        and then Walked <= Max_Walked
@@ -472,7 +474,9 @@ package body Lw.Heap is
         Pre => Framed;
 
       function Ordered return Boolean is
-        (Depth <= Stack'Length
+        (Stack'First = 0
+         and then Depth <= Stack'Length
+         and then (for all J in 0 .. Depth - 1 => Stack (J)'Initialized)
          and then (for all J in 1 .. Depth - 1 => Stack (J - 1).Base_Groups <= Stack (J).Base_Groups)
          and then (for all J in 1 .. Depth - 1 => Stack (J - 1).Row < Stack (J).Row)
          and then
@@ -483,18 +487,23 @@ package body Lw.Heap is
               Stack (J).State.Payload.Class = Payload_Of (Bd, Stack (J).State.Object.Class_Code))
          and then
            (if Caps (Selector).Live and then Caps (Selector).Owner < Depth
-            then Stack (Caps (Selector).Owner).State.Object.Class_Code = Bd_Class_Case_Structure and then Bd));
+            then Stack (Caps (Selector).Owner).State.Object.Class_Code = Bd_Class_Case_Structure and then Bd))
+      with Ghost;
 
       function Held (Kind : Capture_Kind) return Boolean is
         (if Caps (Kind).Live
          then
-           Caps (Kind).Owner < Depth
+           Stack'First = 0
+           and then Caps (Kind).Owner < Depth
            and then Depth <= Stack'Length
+           and then Stack (Caps (Kind).Owner)'Initialized
            and then Stack (Caps (Kind).Owner).Base_Groups <= Caps (Kind).Base
-           and then Caps (Kind).Base <= Groups);
+           and then Caps (Kind).Base <= Groups)
+      with Ghost;
 
       function Owned (Kind : Capture_Kind) return Boolean is
-        (Held (Kind) and then (if Caps (Kind).Live then Caps (Kind).Base < Groups));
+        (Held (Kind) and then (if Caps (Kind).Live then Caps (Kind).Base < Groups))
+      with Ghost;
 
       function Firsts_Valid return Boolean is
         ((if Caps (Font_Runs).Live then Caps (Font_Runs).First <= C.Text_Runs)
@@ -505,7 +514,8 @@ package body Lw.Heap is
               <= (if Caps (Selector).In_Pool then C.Selector_Strings else C.Selector_Ranges)));
 
       function Captures_Valid return Boolean is
-        (Owned (Font_Runs) and then Owned (Array_Index) and then Owned (Selector) and then Firsts_Valid);
+        (Owned (Font_Runs) and then Owned (Array_Index) and then Owned (Selector) and then Firsts_Valid)
+      with Ghost;
 
       function Placed return Boolean is (Texts_Placed (Items, Selector_Strings, C));
 
@@ -1399,6 +1409,23 @@ package body Lw.Heap is
          end if;
       end Plain_Record;
 
+      procedure Top_Record with
+        Pre  =>
+          Placed and then Framed and then Within (C, Before) and then Ordered and then Captures_Valid and then Depth > 0,
+        Post =>
+          Placed
+          and then Within (C, After)
+          and then Ordered
+          and then Captures_Valid
+          and then C.Objects = C.Objects'Old
+          and then Depth = Depth'Old
+      is
+      begin
+         Plain_Record (Stack (Depth - 1).State, Stack (Depth - 1).Row);
+         pragma Assert (Stack (Depth - 1)'Initialized);
+         pragma Assert (for all J in 0 .. Depth - 1 => Stack (J)'Initialized);
+      end Top_Record;
+
    begin
       while Next < Hi loop
          pragma Loop_Invariant (Next >= Lo + First_Record);
@@ -1428,9 +1455,10 @@ package body Lw.Heap is
          elsif Lead in Lead_Close_First .. Lead_Close_Last then
             Close_Scope;
          elsif Depth > 0 then
-            Plain_Record (Stack (Depth - 1).State, Stack (Depth - 1).Row);
+            Top_Record;
          end if;
       end loop;
+      pragma Assert (Placed);
 
       if Caps (Font_Runs).Live then
          C.Text_Runs := Caps (Font_Runs).First;
@@ -1443,6 +1471,8 @@ package body Lw.Heap is
          end if;
       end if;
       for J in 0 .. Depth - 1 loop
+         pragma Loop_Invariant (for all K in 0 .. Depth - 1 => Stack (K)'Initialized);
+         pragma Loop_Invariant (Placed);
          if Stack (J).State.Object.End_Field = 0 then
             Stack (J).State.Object.End_Field := U32 (Hi - Lo);
          end if;
@@ -1555,7 +1585,7 @@ package body Lw.Heap is
       Rows             : Container.Section_Table;
       Inflated         : Bytes;
       Inflated_Length  : Offset;
-      Stack            : in out Frame_Stack;
+      Stack            : in out Frame_Array;
       Heaps            : in out Heap_Table;
       Objects          : in out Object_Table;
       Bounds           : in out Bounds_Table;

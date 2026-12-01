@@ -86,9 +86,6 @@ is
 
    type Frame_Array is array (Position range <>) of Frame;
 
-   subtype Frame_Stack is Frame_Array with
-     Predicate => Frame_Stack'First = 0;
-
    type Tally is record
       Heaps            : Total;
       Objects          : Total;
@@ -196,7 +193,7 @@ is
       Rows             : Container.Section_Table;
       Inflated         : Bytes;
       Inflated_Length  : Offset;
-      Stack            : in out Frame_Stack;
+      Stack            : in out Frame_Array;
       Heaps            : in out Heap_Table;
       Objects          : in out Object_Table;
       Bounds           : in out Bounds_Table;
@@ -220,8 +217,10 @@ is
       C                : out Tally;
       Stack_Overflow   : out Boolean)
    with
+     Relaxed_Initialization => Stack,
      Pre  =>
-       File'Length <= Tables.Max_File_Bytes
+       Stack'First = 0
+       and then File'Length <= Tables.Max_File_Bytes
        and then Rows'Length <= Max_Rows
        and then Inflated_Length <= Tables.Max_Inflated_Bytes
        and then Inflated_Length <= Inflated'Length,

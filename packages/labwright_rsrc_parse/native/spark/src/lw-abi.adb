@@ -283,11 +283,13 @@ package body Lw.Abi is
    end Emit_Open;
 
    procedure Emit_Measure
-     (File        : All_Bytes;
-      File_Count  : U64;
-      Edits       : All_Edits;
-      Edits_Count : U64;
-      Output      : in out Slots)
+     (File            : All_Bytes;
+      File_Count      : U64;
+      Edits           : All_Edits;
+      Edits_Count     : U64;
+      Own             : U64;
+      Payloads_Length : U64;
+      Output          : in out Slots)
    is
    begin
       if not
@@ -300,10 +302,12 @@ package body Lw.Abi is
       Api.Emit_Measure
         (File (0 .. Last_Of (File_Count)),
          Edits (0 .. Last_Of (Edits_Count)),
+         Own,
+         Payloads_Length,
          Output);
    end Emit_Measure;
 
-   procedure Emit_Plan
+   procedure Emit_Write
      (File              : All_Bytes;
       File_Count        : U64;
       Sec_Rels          : All_U32;
@@ -325,6 +329,8 @@ package body Lw.Abi is
       Deflated_Count    : U64;
       Pieces            : in out All_Segments;
       Pieces_Count      : U64;
+      Block             : in out All_Bytes;
+      Block_Count       : U64;
       Output            : in out Slots)
    is
    begin
@@ -338,12 +344,13 @@ package body Lw.Abi is
            and then Counted (Edit_Plans_Count)
            and then Counted (Descriptors_Count)
            and then Counted (Deflated_Count)
-           and then Counted (Pieces_Count))
+           and then Counted (Pieces_Count)
+           and then Counted (Block_Count))
       then
          Api.Refuse (Output);
          return;
       end if;
-      Api.Emit_Plan
+      Api.Emit_Write
         (File (0 .. Last_Of (File_Count)),
          Sec_Rels (0 .. Last_Of (Sec_Rels_Count)),
          Edits (0 .. Last_Of (Edits_Count)),
@@ -355,44 +362,8 @@ package body Lw.Abi is
          Descriptors (0 .. Last_Of (Descriptors_Count)),
          Deflated (0 .. Last_Of (Deflated_Count)),
          Pieces (0 .. Last_Of (Pieces_Count)),
-         Output);
-   end Emit_Plan;
-
-   procedure Emit_Fill
-     (File              : All_Bytes;
-      File_Count        : U64;
-      Payloads          : All_Bytes;
-      Payloads_Count    : U64;
-      Descriptors       : All_Pairs;
-      Descriptors_Count : U64;
-      Deflated          : All_Bytes;
-      Deflated_Count    : U64;
-      Pieces            : All_Segments;
-      Pieces_Count      : U64;
-      Block             : in out All_Bytes;
-      Block_Count       : U64;
-      Output            : in out Slots)
-   is
-   begin
-      if not
-          (Counted (File_Count)
-           and then Counted (Payloads_Count)
-           and then Counted (Descriptors_Count)
-           and then Counted (Deflated_Count)
-           and then Counted (Pieces_Count)
-           and then Counted (Block_Count))
-      then
-         Api.Refuse (Output);
-         return;
-      end if;
-      Api.Emit_Fill
-        (File (0 .. Last_Of (File_Count)),
-         Payloads (0 .. Last_Of (Payloads_Count)),
-         Descriptors (0 .. Last_Of (Descriptors_Count)),
-         Deflated (0 .. Last_Of (Deflated_Count)),
-         Pieces (0 .. Last_Of (Pieces_Count)),
          Block (0 .. Last_Of (Block_Count)),
          Output);
-   end Emit_Fill;
+   end Emit_Write;
 
 end Lw.Abi;

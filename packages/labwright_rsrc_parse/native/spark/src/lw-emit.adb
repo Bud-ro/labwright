@@ -7,7 +7,6 @@ package body Lw.Emit is
    use Lw.Tables;
 
    Max_Target_At : constant := 2 ** 34;
-   Max_Deflate_Capacity : constant := 2 ** 60;
 
    procedure Check_Edits (Edits : Edit_Table; Payloads_Length : Offset; Result : out Tables.Status; Detail : out U64)
    is
@@ -844,5 +843,78 @@ package body Lw.Emit is
       Filled := Moved = Total;
       Size_Word_Kept (File, L, Sized, Block, U32 (Total), Tiled and then Filled);
    end Fill;
+
+   procedure Tiles_Counted (File : Bytes; L : Container.Info_Layout; Pieces : Segments; Count : Offset) with
+     Ghost,
+     Pre  => Container.Valid_Layout (File, L) and then Tiles_Data (File, L, Pieces, Count),
+     Post => Tiles_Data (File, L, Pieces (0 .. Count - 1), Count)
+   is
+      Part : constant Segments := Pieces (0 .. Count - 1);
+   begin
+      pragma Assert (for all I in 0 .. Count - 1 => Part (I) = Pieces (I));
+      pragma Assert (for all I in 0 .. Count - 1 => From_File (Part (I)));
+      pragma Assert (for all I in 0 .. Count - 1 => First_At (Part (I)) = First_At (Pieces (I)));
+      pragma Assert (for all I in 0 .. Count - 1 => End_At (Part (I)) = End_At (Pieces (I)));
+      pragma Assert (Tiles_Data (File, L, Part, Count));
+   end Tiles_Counted;
+
+   procedure Word_Carried (Part : Bytes; Whole : Bytes; At_Offset : Position) with
+     Ghost,
+     Pre  =>
+       Fits (Part, At_Offset, Be32_Size)
+       and then Fits (Whole, At_Offset, Be32_Size)
+       and then Same_Bytes (Part, At_Offset, Whole, At_Offset, Be32_Size),
+     Post => Word (Whole, At_Offset) = Word (Part, At_Offset)
+   is
+   begin
+      Same_Bytes_Same_Word (Part, At_Offset, Whole, At_Offset);
+      pragma Assert (U32 (Word (Whole, At_Offset)) = U32 (Word (Part, At_Offset)));
+   end Word_Carried;
+
+   procedure Write
+     (File        : Bytes;
+      L           : Container.Info_Layout;
+      Sec_Rels    : U32_Table;
+      Edits       : Edit_Table;
+      Payloads    : Bytes;
+      Realign     : Boolean;
+      Sorted      : in out Keyed.Pairs;
+      Order       : in out Keyed.Pairs;
+      Edit_Plans  : in out Plans;
+      Descriptors : in out Keyed.Pairs;
+      Deflated    : in out Bytes;
+      Pieces      : in out Segments;
+      Block       : in out Bytes;
+      Size        : out Offset;
+      Filled      : out Boolean;
+      Result      : out Tables.Status;
+      Detail      : out U64)
+   is
+      Count : Offset;
+   begin
+      Size := 0;
+      Filled := False;
+      Detail := 0;
+      if Order'Length /= Edits'Length then
+         Result := Out_Of_Memory;
+         return;
+      end if;
+      Prepare (File, L, Sec_Rels, Edits, Payloads, Sorted, Order, Edit_Plans, Descriptors, Deflated, Result, Detail);
+      if Result /= Ok then
+         return;
+      end if;
+      Plan_Segments
+        (File, L, Sorted, Order, Edits, Edit_Plans, Descriptors, Realign, Pieces, Count, Size, Result, Detail);
+      if Result /= Ok or else Size > Block'Length then
+         return;
+      end if;
+      if Edits'Length = 0 then
+         Tiles_Counted (File, L, Pieces, Count);
+      end if;
+      Fill (File, L, Payloads, Deflated, Descriptors, Pieces (0 .. Count - 1), Block (0 .. Size - 1), Filled);
+      if Filled and then Edits'Length = 0 then
+         Word_Carried (Block (0 .. Size - 1), Block, Bytes_Header_Size + Container.Data_Size_At);
+      end if;
+   end Write;
 
 end Lw.Emit;

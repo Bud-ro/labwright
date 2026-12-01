@@ -11,6 +11,7 @@
 #define LW_SHIM_OUT_OF_MEMORY (-2)
 #define LW_SHIM_ROW_ALIGNMENT 16u
 #define LW_SHIM_MAX_WALKS 4
+#define LW_SHIM_MAX_WRITES 2
 
 enum {
   LW_SLOT_STATUS,
@@ -31,7 +32,7 @@ enum {
   LW_SLOT_PLAN_SIZE,
   LW_SLOT_SEGMENT_SIZE,
   LW_SLOT_SEGMENT_CAPACITY,
-  LW_SLOT_SEGMENT_COUNT,
+  LW_SLOT_BLOCK_CAPACITY,
   LW_SLOT_COUNT
 };
 
@@ -97,23 +98,25 @@ extern void lw_spark_heap_walk(const uint8_t *file, uint64_t file_count, const v
 extern void lw_spark_emit_open(const uint8_t *doc, uint64_t doc_count, const lw_edit *edits, uint64_t edits_count,
                                const uint8_t *payloads, uint64_t payloads_count, uint64_t *output);
 extern void lw_spark_emit_measure(const uint8_t *file, uint64_t file_count, const lw_edit *edits,
-                                  uint64_t edits_count, uint64_t *output);
-extern void lw_spark_emit_plan(const uint8_t *file, uint64_t file_count, const uint32_t *sec_rels,
-                               uint64_t sec_rels_count, const lw_edit *edits, uint64_t edits_count,
-                               const uint8_t *payloads, uint64_t payloads_count, uint64_t flags, void *sorted,
-                               uint64_t sorted_count, void *order, uint64_t order_count, void *edit_plans,
-                               uint64_t edit_plans_count, void *descriptors, uint64_t descriptors_count,
-                               uint8_t *deflated, uint64_t deflated_count, void *pieces, uint64_t pieces_count,
-                               uint64_t *output);
-extern void lw_spark_emit_fill(const uint8_t *file, uint64_t file_count, const uint8_t *payloads,
-                               uint64_t payloads_count, const void *descriptors, uint64_t descriptors_count,
-                               const uint8_t *deflated, uint64_t deflated_count, const void *pieces,
-                               uint64_t pieces_count, uint8_t *block, uint64_t block_count, uint64_t *output);
+                                  uint64_t edits_count, uint64_t own, uint64_t payloads_length, uint64_t *output);
+extern void lw_spark_emit_write(const uint8_t *file, uint64_t file_count, const uint32_t *sec_rels,
+                                uint64_t sec_rels_count, const lw_edit *edits, uint64_t edits_count,
+                                const uint8_t *payloads, uint64_t payloads_count, uint64_t flags, void *sorted,
+                                uint64_t sorted_count, void *order, uint64_t order_count, void *edit_plans,
+                                uint64_t edit_plans_count, void *descriptors, uint64_t descriptors_count,
+                                uint8_t *deflated, uint64_t deflated_count, void *pieces, uint64_t pieces_count,
+                                uint8_t *block, uint64_t block_count, uint64_t *output);
 
 static void *lw_allocate(uint64_t count, uint64_t size) {
   if (size != 0 && count > SIZE_MAX / size) return NULL;
   const size_t bytes = (size_t)(count * size);
   return malloc(bytes != 0 ? bytes : 1);
+}
+
+static void *lw_fitted(void *block, uint64_t capacity, uint64_t size) {
+  if (size == 0 || size >= capacity) return block;
+  void *fitted = realloc(block, (size_t)size);
+  return fitted != NULL ? fitted : block;
 }
 
 static lw_status lw_finish(const uint64_t *slots, lw_status status, uint64_t *detail) {
@@ -185,10 +188,12 @@ static int lw_scratch_reserve(lw_scratch *scratch) {
   uint64_t total = 0;
   for (int i = 0; i < LW_SCRATCH_COUNT; i++) {
     const uint64_t size = scratch->size[i];
-    if (scratch->capacity[i] > (LW_SHIM_MAX_COUNT - total) / size) return 0;
+    if (size == 0 || scratch->capacity[i] > (LW_SHIM_MAX_COUNT - LW_SHIM_ROW_ALIGNMENT) / size) return 0;
+    const uint64_t bytes = (scratch->capacity[i] * size + LW_SHIM_ROW_ALIGNMENT - 1) / LW_SHIM_ROW_ALIGNMENT *
+                           LW_SHIM_ROW_ALIGNMENT;
+    if (bytes > LW_SHIM_MAX_COUNT - total) return 0;
     at[i] = total;
-    total += (scratch->capacity[i] * size + LW_SHIM_ROW_ALIGNMENT - 1) / LW_SHIM_ROW_ALIGNMENT *
-             LW_SHIM_ROW_ALIGNMENT;
+    total += bytes;
   }
   free(scratch->arena);
   scratch->arena = lw_allocate(total, 1);
@@ -231,8 +236,7 @@ static lw_status lw_walk(const uint8_t *file, uint64_t file_count, const void *r
                        LW_TABLE(scratch, LW_SCRATCH_PLOT_COLOR_SOURCE), block, block_capacity, scratch->needed,
                        slots);
     if (slots[LW_SLOT_STATUS] == LW_OK && slots[LW_SLOT_DONE] != 0) {
-      uint8_t *fitted = realloc(block, (size_t)slots[LW_SLOT_BLOCK_SIZE]);
-      *out = (lw_doc *)(fitted != NULL ? fitted : block);
+      *out = (lw_doc *)lw_fitted(block, block_capacity, slots[LW_SLOT_BLOCK_SIZE]);
       return LW_OK;
     }
     free(block);
@@ -318,11 +322,12 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, c
   const uint64_t own_count = slots[LW_SLOT_OWN_SECTIONS];
   const uint8_t *file = (const uint8_t *)doc + slots[LW_SLOT_FILE_AT];
   const uint32_t *sec_rels = (const uint32_t *)((const uint8_t *)doc + slots[LW_SLOT_SEC_RELS_AT]);
-  lw_spark_emit_measure(file, file_count, edits, n, slots);
+  lw_spark_emit_measure(file, file_count, edits, n, own_count, payloads_len, slots);
   if (slots[LW_SLOT_STATUS] != LW_OK) return lw_finish(slots, (lw_status)slots[LW_SLOT_STATUS], detail);
   const uint64_t descriptor_count = slots[LW_SLOT_DESCRIPTOR_COUNT];
   const uint64_t deflated_count = slots[LW_SLOT_DEFLATE_CAPACITY];
   const uint64_t segment_capacity = slots[LW_SLOT_SEGMENT_CAPACITY];
+  uint64_t block_capacity = slots[LW_SLOT_BLOCK_CAPACITY];
   void *sorted = lw_allocate(own_count, slots[LW_SLOT_PAIR_SIZE]);
   void *order = lw_allocate(n, slots[LW_SLOT_PAIR_SIZE]);
   void *plans = lw_allocate(n, slots[LW_SLOT_PLAN_SIZE]);
@@ -332,24 +337,23 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, const lw_edit *edits, size_t n, c
   lw_status status = LW_OUT_OF_MEMORY;
   if (sorted != NULL && order != NULL && plans != NULL && descriptors != NULL && deflated != NULL &&
       segments != NULL) {
-    lw_spark_emit_plan(file, file_count, sec_rels, own_count, edits, n, payloads, payloads_len, flags, sorted,
-                       own_count, order, n, plans, n, descriptors, descriptor_count, deflated, deflated_count,
-                       segments, segment_capacity, slots);
-    status = (lw_status)slots[LW_SLOT_STATUS];
-    if (status == LW_OK) {
-      const uint64_t block_size = slots[LW_SLOT_BLOCK_SIZE];
-      uint8_t *block = lw_allocate(block_size, 1);
+    for (int write = 0; write < LW_SHIM_MAX_WRITES; write++) {
+      uint8_t *block = lw_allocate(block_capacity, 1);
       status = LW_OUT_OF_MEMORY;
-      if (block != NULL) {
-        lw_spark_emit_fill(file, file_count, payloads, payloads_len, descriptors, descriptor_count, deflated,
-                           deflated_count, segments, slots[LW_SLOT_SEGMENT_COUNT], block, block_size, slots);
-        if (slots[LW_SLOT_DONE] != 0) {
-          *out = (lw_bytes *)block;
-          status = LW_OK;
-        } else {
-          free(block);
-        }
+      if (block == NULL) break;
+      lw_spark_emit_write(file, file_count, sec_rels, own_count, edits, n, payloads, payloads_len, flags, sorted,
+                          own_count, order, n, plans, n, descriptors, descriptor_count, deflated, deflated_count,
+                          segments, segment_capacity, block, block_capacity, slots);
+      status = (lw_status)slots[LW_SLOT_STATUS];
+      if (status == LW_OK && slots[LW_SLOT_DONE] != 0) {
+        *out = (lw_bytes *)lw_fitted(block, block_capacity, slots[LW_SLOT_BLOCK_SIZE]);
+        break;
       }
+      free(block);
+      if (status != LW_OK) break;
+      status = LW_OUT_OF_MEMORY;
+      if (slots[LW_SLOT_BLOCK_SIZE] <= block_capacity) break;
+      block_capacity = slots[LW_SLOT_BLOCK_SIZE];
     }
   }
   free(sorted);

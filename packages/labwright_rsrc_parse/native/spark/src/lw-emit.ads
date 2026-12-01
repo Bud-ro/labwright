@@ -36,7 +36,23 @@ is
 
    procedure Check_Edits (Edits : Edit_Table; Payloads_Length : Offset; Result : out Tables.Status; Detail : out U64);
 
-   procedure Deflate_Capacity (Edits : Edit_Table; Capacity : out Offset; Result : out Tables.Status);
+   Max_Deflate_Capacity : constant := 2 ** 60;
+   Max_Padding : constant := Alignment - 1;
+
+   procedure Deflate_Capacity (Edits : Edit_Table; Capacity : out Offset; Result : out Tables.Status) with
+     Post => Capacity <= Max_Deflate_Capacity;
+
+   function Block_Capacity (File_Length : Offset; Own : Offset; Payloads_Length : Offset; Deflated : Offset) return Offset
+   is (Bytes_Header_Size
+       + Offset'Min
+           (File_Length
+            + Max_Padding * Own
+            + Offset'Min (Payloads_Length, Tables.Max_File_Bytes)
+            + Deflated,
+            Tables.Max_File_Bytes))
+   with
+     Pre =>
+       File_Length <= Tables.Max_File_Bytes and then Own <= U32_Last and then Deflated <= Max_Deflate_Capacity;
 
    procedure Prepare
      (File        : Bytes;
@@ -162,5 +178,35 @@ is
           and then Agrees (File, Block, 0, File'Length)
           and then Octets.Word (Block, Bytes_Header_Size + Container.Data_Size_At) = L.Info_At - L.Data_Offset
           and then (if Canonical (File, L) then Identical (File, Block)));
+
+   procedure Write
+     (File        : Bytes;
+      L           : Container.Info_Layout;
+      Sec_Rels    : U32_Table;
+      Edits       : Edit_Table;
+      Payloads    : Bytes;
+      Realign     : Boolean;
+      Sorted      : in out Keyed.Pairs;
+      Order       : in out Keyed.Pairs;
+      Edit_Plans  : in out Plans;
+      Descriptors : in out Keyed.Pairs;
+      Deflated    : in out Bytes;
+      Pieces      : in out Segments;
+      Block       : in out Bytes;
+      Size        : out Offset;
+      Filled      : out Boolean;
+      Result      : out Tables.Status;
+      Detail      : out U64)
+   with
+     Pre  => Container.Valid_Layout (File, L),
+     Post =>
+       (if Filled then Result = Tables.Ok and then Size <= Block'Length)
+       and then
+         (if Filled and then Edits'Length = 0
+          then
+            Size = Bytes_Header_Size + File'Length
+            and then Agrees (File, Block, 0, File'Length)
+            and then Octets.Word (Block, Bytes_Header_Size + Container.Data_Size_At) = L.Info_At - L.Data_Offset
+            and then (if Canonical (File, L) then Identical (File, Block)));
 
 end Lw.Emit;

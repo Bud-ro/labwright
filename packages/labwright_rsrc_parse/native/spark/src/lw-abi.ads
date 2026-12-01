@@ -20,7 +20,7 @@ is
    subtype All_Bytes is Bytes (0 .. Last_Index);
    subtype All_Sections is Container.Section_Table (0 .. Last_Index);
    subtype All_Loose is Api.Loose_Table (0 .. Last_Index);
-   subtype All_Frames is Heap.Frame_Stack (0 .. Last_Index);
+   subtype All_Frames is Heap.Frame_Array (0 .. Last_Index);
    subtype All_Heaps is Heap.Heap_Table (0 .. Last_Index);
    subtype All_Objects is Heap.Object_Table (0 .. Last_Index);
    subtype All_Bounds is Heap.Bounds_Table (0 .. Last_Index);
@@ -161,7 +161,7 @@ is
       Block_Count             : U64;
       Needed                  : in out Scratch_Slots;
       Output                  : in out Slots)
-   with Export, Convention => C, External_Name => "lw_spark_heap_walk";
+   with Export, Convention => C, External_Name => "lw_spark_heap_walk", Relaxed_Initialization => Stack;
 
    procedure Emit_Open
      (Doc            : All_Bytes;
@@ -174,14 +174,16 @@ is
    with Export, Convention => C, External_Name => "lw_spark_emit_open";
 
    procedure Emit_Measure
-     (File        : All_Bytes;
-      File_Count  : U64;
-      Edits       : All_Edits;
-      Edits_Count : U64;
-      Output      : in out Slots)
+     (File            : All_Bytes;
+      File_Count      : U64;
+      Edits           : All_Edits;
+      Edits_Count     : U64;
+      Own             : U64;
+      Payloads_Length : U64;
+      Output          : in out Slots)
    with Export, Convention => C, External_Name => "lw_spark_emit_measure";
 
-   procedure Emit_Plan
+   procedure Emit_Write
      (File              : All_Bytes;
       File_Count        : U64;
       Sec_Rels          : All_U32;
@@ -203,23 +205,9 @@ is
       Deflated_Count    : U64;
       Pieces            : in out All_Segments;
       Pieces_Count      : U64;
-      Output            : in out Slots)
-   with Export, Convention => C, External_Name => "lw_spark_emit_plan";
-
-   procedure Emit_Fill
-     (File              : All_Bytes;
-      File_Count        : U64;
-      Payloads          : All_Bytes;
-      Payloads_Count    : U64;
-      Descriptors       : All_Pairs;
-      Descriptors_Count : U64;
-      Deflated          : All_Bytes;
-      Deflated_Count    : U64;
-      Pieces            : All_Segments;
-      Pieces_Count      : U64;
       Block             : in out All_Bytes;
       Block_Count       : U64;
       Output            : in out Slots)
-   with Export, Convention => C, External_Name => "lw_spark_emit_fill";
+   with Export, Convention => C, External_Name => "lw_spark_emit_write";
 
 end Lw.Abi;

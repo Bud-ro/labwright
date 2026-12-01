@@ -27,7 +27,7 @@ is
       Plan_Size_Slot,
       Segment_Size_Slot,
       Segment_Capacity_Slot,
-      Segment_Count_Slot);
+      Block_Capacity_Slot);
 
    Slot_Count : constant := Slot'Pos (Slot'Last) + 1;
 
@@ -96,7 +96,7 @@ is
       Inflated_Length   : U64;
       Has_Container     : U64;
       Walk_Heaps        : U64;
-      Stack             : in out Heap.Frame_Stack;
+      Stack             : in out Heap.Frame_Array;
       Heaps             : in out Heap.Heap_Table;
       Objects           : in out Heap.Object_Table;
       Bounds            : in out Heap.Bounds_Table;
@@ -122,7 +122,8 @@ is
       Plot_Color_Source : in out Heap.Plot_Color_Table;
       Block             : in out Bytes;
       Needed            : in out Scratch_Words;
-      Output            : in out Results);
+      Output            : in out Results)
+   with Relaxed_Initialization => Stack, Pre => Stack'First = 0;
 
    procedure Block_Capacity
      (File            : Bytes;
@@ -134,9 +135,10 @@ is
 
    procedure Emit_Open (Doc : Bytes; Edits : Emit.Edit_Table; Payloads : Bytes; Output : in out Results);
 
-   procedure Emit_Measure (File : Bytes; Edits : Emit.Edit_Table; Output : in out Results);
+   procedure Emit_Measure
+     (File : Bytes; Edits : Emit.Edit_Table; Own : U64; Payloads_Length : U64; Output : in out Results);
 
-   procedure Emit_Plan
+   procedure Emit_Write
      (File        : Bytes;
       Sec_Rels    : Emit.U32_Table;
       Edits       : Emit.Edit_Table;
@@ -148,14 +150,6 @@ is
       Descriptors : in out Keyed.Pairs;
       Deflated    : in out Bytes;
       Pieces      : in out Emit.Segments;
-      Output      : in out Results);
-
-   procedure Emit_Fill
-     (File        : Bytes;
-      Payloads    : Bytes;
-      Descriptors : Keyed.Pairs;
-      Deflated    : Bytes;
-      Pieces      : Emit.Segments;
       Block       : in out Bytes;
       Output      : in out Results);
 

@@ -314,7 +314,7 @@ package body Lw.Api is
       Inflated_Length   : U64;
       Has_Container     : U64;
       Walk_Heaps        : U64;
-      Stack             : in out Heap.Frame_Stack;
+      Stack             : in out Heap.Frame_Array;
       Heaps             : in out Heap.Heap_Table;
       Objects           : in out Heap.Object_Table;
       Bounds            : in out Heap.Bounds_Table;
@@ -581,7 +581,9 @@ package body Lw.Api is
       Report (Output, Ok, 0);
    end Emit_Open;
 
-   procedure Emit_Measure (File : Bytes; Edits : Emit.Edit_Table; Output : in out Results) is
+   procedure Emit_Measure
+     (File : Bytes; Edits : Emit.Edit_Table; Own : U64; Payloads_Length : U64; Output : in out Results)
+   is
       L        : Container.Info_Layout;
       Capacity : Offset;
       Result   : Status;
@@ -592,13 +594,21 @@ package body Lw.Api is
          Report (Output, Result, Detail);
          return;
       end if;
+      if Own > U32_Last or else Payloads_Length > Max_Offset then
+         Report (Output, Too_Large, 0);
+         return;
+      end if;
       Emit.Deflate_Capacity (Edits, Capacity, Result);
       Set (Output, Descriptor_Count_Slot, U64 (L.Descriptor_Count));
       Set (Output, Deflate_Capacity_Slot, U64 (Capacity));
+      Set
+        (Output,
+         Block_Capacity_Slot,
+         U64 (Emit.Block_Capacity (File'Length, Offset (Own), Offset (Payloads_Length), Capacity)));
       Report (Output, Result, 0);
    end Emit_Measure;
 
-   procedure Emit_Plan
+   procedure Emit_Write
      (File        : Bytes;
       Sec_Rels    : Emit.U32_Table;
       Edits       : Emit.Edit_Table;
@@ -610,64 +620,42 @@ package body Lw.Api is
       Descriptors : in out Keyed.Pairs;
       Deflated    : in out Bytes;
       Pieces      : in out Emit.Segments;
-      Output      : in out Results)
-   is
-      L      : Container.Info_Layout;
-      Count  : Offset;
-      Size   : Offset;
-      Result : Status;
-      Detail : U64;
-   begin
-      Container.Read_Info_Layout (File, L, Result, Detail);
-      if Result /= Ok then
-         Report (Output, Result, Detail);
-         return;
-      end if;
-      Emit.Prepare
-        (File, L, Sec_Rels, Edits, Payloads, Sorted, Order, Edit_Plans, Descriptors, Deflated, Result, Detail);
-      if Result /= Ok then
-         Report (Output, Result, Detail);
-         return;
-      end if;
-      Emit.Plan_Segments
-        (File,
-         L,
-         Sorted,
-         Order,
-         Edits,
-         Edit_Plans,
-         Descriptors,
-         (Flags and Emit_Flag_Realign) /= 0,
-         Pieces,
-         Count,
-         Size,
-         Result,
-         Detail);
-      Set (Output, Segment_Count_Slot, U64 (Count));
-      Set (Output, Block_Size_Slot, U64 (Size));
-      Report (Output, Result, Detail);
-   end Emit_Plan;
-
-   procedure Emit_Fill
-     (File        : Bytes;
-      Payloads    : Bytes;
-      Descriptors : Keyed.Pairs;
-      Deflated    : Bytes;
-      Pieces      : Emit.Segments;
       Block       : in out Bytes;
       Output      : in out Results)
    is
       L      : Container.Info_Layout;
-      Filled : Boolean := False;
+      Size   : Offset;
+      Filled : Boolean;
       Result : Status;
       Detail : U64;
    begin
       Container.Read_Info_Layout (File, L, Result, Detail);
-      if Result = Ok then
-         Emit.Fill (File, L, Payloads, Deflated, Descriptors, Pieces, Block, Filled);
+      if Result /= Ok then
+         Set (Output, Done_Slot, False_Word);
+         Report (Output, Result, Detail);
+         return;
       end if;
+      Emit.Write
+        (File,
+         L,
+         Sec_Rels,
+         Edits,
+         Payloads,
+         (Flags and Emit_Flag_Realign) /= 0,
+         Sorted,
+         Order,
+         Edit_Plans,
+         Descriptors,
+         Deflated,
+         Pieces,
+         Block,
+         Size,
+         Filled,
+         Result,
+         Detail);
+      Set (Output, Block_Size_Slot, U64 (Size));
       Set (Output, Done_Slot, (if Filled then True_Word else False_Word));
       Report (Output, Result, Detail);
-   end Emit_Fill;
+   end Emit_Write;
 
 end Lw.Api;
