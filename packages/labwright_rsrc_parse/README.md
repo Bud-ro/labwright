@@ -20,7 +20,8 @@ _every_ resource type.
 
 ## Native parser
 
-The container, the sections, inflation and the heap walk are a Zig library in `native/zig`;
+The container, the sections, inflation, the heap walk, the type descriptors, the type maps, the
+default data space and the declared blocks are a Zig library in `native/zig`;
 `hook/build.dart` builds it with `zig build` (Zig 0.17.1 as `zig` on `PATH`) and the Dart side
 binds it over FFI. `dart run`, `dart test`, `dart build` and `flutter` run the hook; `dart compile
 exe` does not bundle the library. The hook reads the user-defines of this package from the
@@ -100,11 +101,14 @@ The heap, attribute, class, block-tag, type-code, refnum-kind, measurement-flavo
 The library's corpus laws run in Zig: `zig build laws -- <corpus directory> [law]` parses every
 VI, snippet, library (`.llb`) and palette menu (`.mnu`) under the directory once, across the machine's cores, and holds each to the laws
 in `native/zig/src/laws`, printing the first violations with their file, law, expected and
-actual values, then the CPU seconds each law took. Three files under `test/` pin what the laws
+actual values, then the CPU seconds each law took. Four files under `test/` pin what the laws
 compare against, and `--update` rewrites them: `doc_digests.txt` has one line per corpus file, in
 the order of `listCorpusVis` with its libraries, with a 64-bit FNV-1a digest of every column and arena the C ABI
 exposes for a parse with spans, or `refused`; `corpus_snapshot.json` groups the VIs by block set with their heap object
-counts; `law_violations.txt` lists the violations a law is known to count. `--counts` prints
+counts; `block_fields.txt` has one line per integer field of the declared layouts, with how many
+values the corpus holds of it and their sum as the declaration reads them, so a field read in
+another width or byte order changes its line; `law_violations.txt` lists the violations a law is
+known to count. `--counts` prints
 every count of every VI. `dart run tool/doc_digest.dart --columns <file>` prints one digest per
 column of a single VI through the Dart binding, and the corpus suite checks a sample of the
 digest file the same way, so the columns Dart binds are the ones the laws read. The Dart tests
