@@ -62,11 +62,13 @@ final class ViDoc {
   final NativeDoc _native;
   final bool _heapsWalked;
   final bool _spansFramed;
-  factory ViDoc.parse(Uint8List bytes, {bool heaps = true, bool spans = false}) => ViDoc._(
-    parseNative(bytes, heaps: heaps, spans: spans),
+  factory ViDoc.parse(Uint8List bytes, {bool heaps = true, bool spans = false, bool types = true}) => ViDoc._(
+    parseNative(bytes, heaps: heaps, spans: spans, types: types),
     heapsWalked: heaps,
     spansFramed: heaps && spans,
   );
+  factory ViDoc.ofTypes(Uint8List bytes, TypeFrame frame, {int at = 0, int count = 0}) =>
+      ViDoc._(parseTypesNative(bytes, frame, at: at, count: count), heapsWalked: false);
   ViDoc framed() {
     if (_spansFramed) return this;
     if (hasContainer) return ViDoc.parse(file, spans: true);

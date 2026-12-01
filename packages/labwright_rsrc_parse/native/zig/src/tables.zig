@@ -22,6 +22,7 @@ pub const Status = enum(c_int) {
     no_section_to_edit,
     unaccounted_move,
     too_many_descriptors,
+    bad_type_frame,
 };
 
 pub const Error = error{
@@ -44,6 +45,7 @@ pub const Error = error{
     NoSectionToEdit,
     UnaccountedMove,
     TooManyDescriptors,
+    BadTypeFrame,
 };
 
 pub fn statusOf(err: Error) Status {
@@ -67,6 +69,7 @@ pub fn statusOf(err: Error) Status {
         error.NoSectionToEdit => .no_section_to_edit,
         error.UnaccountedMove => .unaccounted_move,
         error.TooManyDescriptors => .too_many_descriptors,
+        error.BadTypeFrame => .bad_type_frame,
     };
 }
 
@@ -94,6 +97,7 @@ pub fn messageOf(status: Status) []const u8 {
         .no_section_to_edit => "no section at secRel {detail} to edit",
         .unaccounted_move => "section at {detail} moved but no descriptor accounts for it",
         .too_many_descriptors => "the block list reads {detail} section descriptors, more than the file holds",
+        .bad_type_frame => "{detail} names no frame of type descriptors",
     };
 }
 
@@ -101,6 +105,7 @@ pub const max_file_bytes = 4294967295;
 pub const max_inflated_bytes = 67108864;
 pub const min_object_bytes = 9;
 pub const min_record_bytes = 2;
+pub const min_descriptor_bytes = 4;
 
 pub const Scalar = enum(u8) {
     u8,
@@ -114,7 +119,8 @@ pub const Scalar = enum(u8) {
 pub const ParseFlags = packed struct(u32) {
     heaps: bool = false,
     spans: bool = false,
-    _: u30 = 0,
+    types: bool = false,
+    _: u29 = 0,
 };
 
 pub const EmitFlags = packed struct(u32) {
@@ -174,6 +180,42 @@ pub const HeapValueWidth = enum(u8) {
     text,
     rect,
     counted,
+};
+
+pub const TypeFrame = enum(u8) {
+    pool,
+    inline_pool,
+    inline_run,
+};
+
+pub const TypeFault = enum(u8) {
+    none,
+    truncated,
+    descriptor_count,
+    descriptor_extent,
+    body,
+    body_tail,
+    label,
+    typedef_components,
+    top_level_list,
+};
+
+pub const TypeShape = enum(u8) {
+    empty,
+    numeric,
+    enumeration,
+    unit,
+    string,
+    tag,
+    array,
+    cluster,
+    measure_data,
+    refnum,
+    pointer_to,
+    function,
+    typedef,
+    poly_vi,
+    unknown,
 };
 
 pub const ObjectFields = packed struct(u8) {
@@ -237,6 +279,12 @@ pub const FpNumericRangeFields = packed struct(u8) {
     _: u6 = 0,
 };
 
+pub const TypeFields = packed struct(u8) {
+    property: bool = false,
+    clients: bool = false,
+    _: u6 = 0,
+};
+
 pub const ContainerId = enum(u32) { _ };
 
 pub const BlockId = enum(u32) { _ };
@@ -288,6 +336,15 @@ pub const BdForeignCallId = enum(u32) { _ };
 pub const FpNumericRangeId = enum(u32) { _ };
 
 pub const FpGraphId = enum(u32) { _ };
+
+pub const TypePoolId = enum(u32) { _ };
+
+pub const TypeId = enum(u32) { _ };
+pub const OptionalTypeId = enum(i32) { none = -1, _ };
+
+pub const TypeWordId = enum(u32) { _ };
+
+pub const TypeTextId = enum(u32) { _ };
 
 pub const Container = struct {
     file_type: u32,
@@ -504,6 +561,48 @@ pub const FpGraph = struct {
     plot_colors_count: u32,
 };
 
+pub const TypePool = struct {
+    section: SectionId,
+    fault_at: u32,
+    types_first: u32,
+    types_count: u32,
+    bases_first: u32,
+    bases_count: u32,
+    descriptors_at: u32,
+    descriptors_len: u32,
+    top_level_first: u32,
+    top_level_count: u32,
+    frame: TypeFrame,
+    fault: TypeFault,
+};
+
+pub const Type = struct {
+    bytes_at: u32,
+    bytes_len: u32,
+    body_end: u32,
+    label_at: u32,
+    label_len: u32,
+    value: u32,
+    words_first: u32,
+    words_count: u32,
+    texts_first: u32,
+    texts_count: u32,
+    base: OptionalTypeId,
+    present: TypeFields,
+    code: u8,
+    flags: u8,
+    shape: TypeShape,
+};
+
+pub const TypeWord = struct {
+    value: u32,
+};
+
+pub const TypeText = struct {
+    text_at: u32,
+    text_len: u32,
+};
+
 pub const Lists = struct {
     container: std.MultiArrayList(Container) = .empty,
     block: std.MultiArrayList(Block) = .empty,
@@ -529,6 +628,10 @@ pub const Lists = struct {
     bd_foreign_call: std.MultiArrayList(BdForeignCall) = .empty,
     fp_numeric_range: std.MultiArrayList(FpNumericRange) = .empty,
     fp_graph: std.MultiArrayList(FpGraph) = .empty,
+    type_pool: std.MultiArrayList(TypePool) = .empty,
+    type: std.MultiArrayList(Type) = .empty,
+    type_word: std.MultiArrayList(TypeWord) = .empty,
+    type_text: std.MultiArrayList(TypeText) = .empty,
 };
 
 pub const rows = .{
@@ -556,6 +659,10 @@ pub const rows = .{
     .bd_foreign_call = BdForeignCall,
     .fp_numeric_range = FpNumericRange,
     .fp_graph = FpGraph,
+    .type_pool = TypePool,
+    .type = Type,
+    .type_word = TypeWord,
+    .type_text = TypeText,
 };
 
 pub const Tables = struct {
@@ -583,6 +690,10 @@ pub const Tables = struct {
     bd_foreign_call: std.MultiArrayList(BdForeignCall).Slice = .empty,
     fp_numeric_range: std.MultiArrayList(FpNumericRange).Slice = .empty,
     fp_graph: std.MultiArrayList(FpGraph).Slice = .empty,
+    type_pool: std.MultiArrayList(TypePool).Slice = .empty,
+    type: std.MultiArrayList(Type).Slice = .empty,
+    type_word: std.MultiArrayList(TypeWord).Slice = .empty,
+    type_text: std.MultiArrayList(TypeText).Slice = .empty,
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
@@ -740,13 +851,43 @@ pub const ColumnId = enum(u32) {
     fp_graph_plot_names_count,
     fp_graph_plot_colors_first,
     fp_graph_plot_colors_count,
+    type_pool_section,
+    type_pool_frame,
+    type_pool_fault,
+    type_pool_fault_at,
+    type_pool_types_first,
+    type_pool_types_count,
+    type_pool_bases_first,
+    type_pool_bases_count,
+    type_pool_descriptors_at,
+    type_pool_descriptors_len,
+    type_pool_top_level_first,
+    type_pool_top_level_count,
+    type_present,
+    type_bytes_at,
+    type_bytes_len,
+    type_code,
+    type_flags,
+    type_shape,
+    type_body_end,
+    type_label_at,
+    type_label_len,
+    type_value,
+    type_words_first,
+    type_words_count,
+    type_texts_first,
+    type_texts_count,
+    type_base,
+    type_word_value,
+    type_text_text_at,
+    type_text_text_len,
     arena_file,
     arena_inflated,
     arena_strings,
     arena_span_strings,
 };
 
-pub const column_count = 147;
+pub const column_count = 177;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -889,6 +1030,36 @@ pub const column_scalars = [column_count]Scalar{
     .f64,
     .f64,
     .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u8,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u32,
+    .u32,
+    .u8,
+    .u8,
+    .u8,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .i32,
     .u32,
     .u32,
     .u32,

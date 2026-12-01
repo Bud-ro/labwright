@@ -124,6 +124,102 @@ enum HeapValueWidth {
   static HeapValueWidth of(int value) => values[value];
 }
 
+/// How a run of type descriptors lies in the bytes that hold it.
+enum TypeFrame {
+  /// A `VCTP` body: a `u32` count, the descriptors, then the top-level list to the end.
+  pool,
+
+  /// The frame of `pool` in the inline grammar of LabVIEW 8.5 and older, which omits the property byte of numerics and enumerations.
+  inlinePool,
+
+  /// A counted run of descriptors in the inline grammar inside other bytes; what follows is not read.
+  inlineRun;
+
+  static TypeFrame of(int value) => values[value];
+}
+
+/// Why a run of type descriptors was not decoded; a faulted run has no rows.
+enum TypeFault {
+  /// The run decoded.
+  none,
+
+  /// The bytes end before the counts of a pool, or before a run starts.
+  truncated,
+
+  /// The count names more descriptors than the bytes after it hold.
+  descriptorCount,
+
+  /// A length word is shorter than a descriptor head or passes the end of the bytes.
+  descriptorExtent,
+
+  /// A body passes the end of its descriptor.
+  body,
+
+  /// An unlabelled descriptor of a fully decoded code continues past its body.
+  bodyTail,
+
+  /// A labelled descriptor does not end with its Pascal label, or a typedef carries one.
+  label,
+
+  /// A typedef names more path components than its bytes hold.
+  typedefComponents,
+
+  /// The top-level list does not end the bytes.
+  topLevelList;
+
+  static TypeFault of(int value) => values[value];
+}
+
+/// The body grammar a type code selects.
+enum TypeShape {
+  /// No body: void, boolean, C string, variant and the bare pointer.
+  empty,
+
+  /// A property byte, absent in the inline grammar: `value` when `property` is present.
+  numeric,
+
+  /// A count of Pascal items padded to an even length, the rows of `texts`, then a property byte as for a numeric.
+  enumeration,
+
+  /// A numeric with units; the body is not decoded.
+  unit,
+
+  /// A maximum length word, `value`: `0xFFFFFFFF` when unbounded.
+  string,
+
+  /// A maximum length word and a tag kind, `value`; the rest is not decoded.
+  tag,
+
+  /// A dimension count, one size per dimension, the rows of `words`, and the element's pool index, `value`.
+  array,
+
+  /// A member count and one pool index per member, the rows of `words`.
+  cluster,
+
+  /// A flavor word, `value`.
+  measureData,
+
+  /// A kind word, `value`, then a client count and one pool index per client, the rows of `words` when `clients` is present; the rest is not decoded, but for the qualified name of a class, the rows of `texts`.
+  refnum,
+
+  /// The pool index of the target, `value`.
+  pointerTo,
+
+  /// A parameter count and one pool index per parameter, the rows of `words`; the rest is not decoded.
+  function,
+
+  /// An id word, `value`, a count of Pascal path components, the rows of `texts`, then the base descriptor inline to the end, the row `base`.
+  typedef,
+
+  /// An id word, `value`.
+  polyVi,
+
+  /// A code whose body is not decoded.
+  unknown;
+
+  static TypeShape of(int value) => values[value];
+}
+
 /// The optional fields of a `object` row, one bit each of its `present` column.
 enum ObjectField {
   /// `objFlags`.
@@ -261,6 +357,19 @@ enum FpNumericRangeField {
   max(2);
 
   const FpNumericRangeField(this.bit);
+
+  final int bit;
+}
+
+/// The optional fields of a `type` row, one bit each of its `present` column.
+enum TypeField {
+  /// `property`.
+  property(1),
+
+  /// `clients`.
+  clients(2);
+
+  const TypeField(this.bit);
 
   final int bit;
 }
@@ -1766,6 +1875,313 @@ final class FpGraphTable {
   FpGraphTable fork() => FpGraphTable.of(length, plotNamesFirst, plotNamesCount, plotColorsFirst, plotColorsCount);
 }
 
+/// One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or the run a document was built from.
+final class TypePoolTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  TypePoolTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      frame = Uint8List(length),
+      fault = Uint8List(length),
+      faultAt = Uint32List(length),
+      typesFirst = Uint32List(length),
+      typesCount = Uint32List(length),
+      basesFirst = Uint32List(length),
+      basesCount = Uint32List(length),
+      descriptorsAt = Uint32List(length),
+      descriptorsLen = Uint32List(length),
+      topLevelFirst = Uint32List(length),
+      topLevelCount = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TypePoolTable.of(
+    this.length,
+    this.section,
+    this.frame,
+    this.fault,
+    this.faultAt,
+    this.typesFirst,
+    this.typesCount,
+    this.basesFirst,
+    this.basesCount,
+    this.descriptorsAt,
+    this.descriptorsLen,
+    this.topLevelFirst,
+    this.topLevelCount,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `section` whose body holds the run.
+  Uint32List section;
+
+  /// A `TypeFrame`.
+  Uint8List frame;
+
+  /// A `TypeFault`.
+  Uint8List fault;
+
+  /// Where in the body the fault lies; 0 without one.
+  Uint32List faultAt;
+
+  /// The descriptors an index names, in order: the run's first rows of `type`: the first row
+  Uint32List typesFirst;
+
+  /// The descriptors an index names, in order: the run's first rows of `type`: the number of rows
+  Uint32List typesCount;
+
+  /// The inline bases of the run's typedefs: the rows of `type` after `types`: the first row
+  Uint32List basesFirst;
+
+  /// The inline bases of the run's typedefs: the rows of `type` after `types`: the number of rows
+  Uint32List basesCount;
+
+  /// The descriptors, back to back, within the section's body: the offset of the first byte
+  Uint32List descriptorsAt;
+
+  /// The descriptors, back to back, within the section's body: the number of bytes
+  Uint32List descriptorsLen;
+
+  /// The top-level list of a pool, one pool index per row of `type_word`: the first row
+  Uint32List topLevelFirst;
+
+  /// The top-level list of a pool, one pool index per row of `type_word`: the number of rows
+  Uint32List topLevelCount;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    frame = Uint8List.fromList(frame);
+    fault = Uint8List.fromList(fault);
+    faultAt = Uint32List.fromList(faultAt);
+    typesFirst = Uint32List.fromList(typesFirst);
+    typesCount = Uint32List.fromList(typesCount);
+    basesFirst = Uint32List.fromList(basesFirst);
+    basesCount = Uint32List.fromList(basesCount);
+    descriptorsAt = Uint32List.fromList(descriptorsAt);
+    descriptorsLen = Uint32List.fromList(descriptorsLen);
+    topLevelFirst = Uint32List.fromList(topLevelFirst);
+    topLevelCount = Uint32List.fromList(topLevelCount);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TypePoolTable fork() => TypePoolTable.of(
+    length,
+    section,
+    frame,
+    fault,
+    faultAt,
+    typesFirst,
+    typesCount,
+    basesFirst,
+    basesCount,
+    descriptorsAt,
+    descriptorsLen,
+    topLevelFirst,
+    topLevelCount,
+  );
+}
+
+/// One row per type descriptor, grouped by run. Offsets are within the body of the run's section.
+final class TypeTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  TypeTable(this.length)
+    : detached = true,
+      present = Uint8List(length),
+      bytesAt = Uint32List(length),
+      bytesLen = Uint32List(length),
+      code = Uint8List(length),
+      flags = Uint8List(length),
+      shape = Uint8List(length),
+      bodyEnd = Uint32List(length),
+      labelAt = Uint32List(length),
+      labelLen = Uint32List(length),
+      value = Uint32List(length),
+      wordsFirst = Uint32List(length),
+      wordsCount = Uint32List(length),
+      textsFirst = Uint32List(length),
+      textsCount = Uint32List(length),
+      base = Int32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TypeTable.of(
+    this.length,
+    this.present,
+    this.bytesAt,
+    this.bytesLen,
+    this.code,
+    this.flags,
+    this.shape,
+    this.bodyEnd,
+    this.labelAt,
+    this.labelLen,
+    this.value,
+    this.wordsFirst,
+    this.wordsCount,
+    this.textsFirst,
+    this.textsCount,
+    this.base,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The `TypeField` bits of the optional fields the row carries.
+  Uint8List present;
+
+  /// The descriptor; an inline base runs to the end of its typedef whatever its length word says: the offset of the first byte
+  Uint32List bytesAt;
+
+  /// The descriptor; an inline base runs to the end of its typedef whatever its length word says: the number of bytes
+  Uint32List bytesLen;
+
+  /// The type code, see `ViTypeCode`.
+  Uint8List code;
+
+  /// The flag byte; `0x40` marks a label.
+  Uint8List flags;
+
+  /// A `TypeShape`.
+  Uint8List shape;
+
+  /// Where the decoded body ends; the bytes from here to the label are not decoded.
+  Uint32List bodyEnd;
+
+  /// The label's text; empty at the descriptor's end without one: the offset of the first byte
+  Uint32List labelAt;
+
+  /// The label's text; empty at the descriptor's end without one: the number of bytes
+  Uint32List labelLen;
+
+  /// The word the shape names, see `TypeShape`; 0 for a shape with none.
+  Uint32List value;
+
+  /// The descriptor's rows of `type_word`: the first row
+  Uint32List wordsFirst;
+
+  /// The descriptor's rows of `type_word`: the number of rows
+  Uint32List wordsCount;
+
+  /// The descriptor's rows of `type_text`: the first row
+  Uint32List textsFirst;
+
+  /// The descriptor's rows of `type_text`: the number of rows
+  Uint32List textsCount;
+
+  /// The row of a typedef's inline base, -1 for any other shape.
+  Int32List base;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    present = Uint8List.fromList(present);
+    bytesAt = Uint32List.fromList(bytesAt);
+    bytesLen = Uint32List.fromList(bytesLen);
+    code = Uint8List.fromList(code);
+    flags = Uint8List.fromList(flags);
+    shape = Uint8List.fromList(shape);
+    bodyEnd = Uint32List.fromList(bodyEnd);
+    labelAt = Uint32List.fromList(labelAt);
+    labelLen = Uint32List.fromList(labelLen);
+    value = Uint32List.fromList(value);
+    wordsFirst = Uint32List.fromList(wordsFirst);
+    wordsCount = Uint32List.fromList(wordsCount);
+    textsFirst = Uint32List.fromList(textsFirst);
+    textsCount = Uint32List.fromList(textsCount);
+    base = Int32List.fromList(base);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TypeTable fork() => TypeTable.of(
+    length,
+    present,
+    bytesAt,
+    bytesLen,
+    code,
+    flags,
+    shape,
+    bodyEnd,
+    labelAt,
+    labelLen,
+    value,
+    wordsFirst,
+    wordsCount,
+    textsFirst,
+    textsCount,
+    base,
+  );
+}
+
+/// The counted words of descriptors and the top-level lists of pools, in the order stored.
+final class TypeWordTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  TypeWordTable(this.length) : detached = true, value = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TypeWordTable.of(this.length, this.value) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// A pool index, or the size of an array dimension: `0xFFFFFFFF` when variable.
+  Uint32List value;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    value = Uint32List.fromList(value);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TypeWordTable fork() => TypeWordTable.of(length, value);
+}
+
+/// The counted texts of descriptors, in the order stored.
+final class TypeTextTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  TypeTextTable(this.length) : detached = true, textAt = Uint32List(length), textLen = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TypeTextTable.of(this.length, this.textAt, this.textLen) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// An enumeration item, a typedef path component or a component of a class name, within the body: the offset of the first byte
+  Uint32List textAt;
+
+  /// An enumeration item, a typedef path component or a component of a class name, within the body: the number of bytes
+  Uint32List textLen;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    textAt = Uint32List.fromList(textAt);
+    textLen = Uint32List.fromList(textLen);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TypeTextTable fork() => TypeTextTable.of(length, textAt, textLen);
+}
+
 /// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
   DocTables({
@@ -1797,6 +2213,10 @@ final class DocTables {
     BdForeignCallTable? bdForeignCall,
     FpNumericRangeTable? fpNumericRange,
     FpGraphTable? fpGraph,
+    TypePoolTable? typePool,
+    TypeTable? type,
+    TypeWordTable? typeWord,
+    TypeTextTable? typeText,
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
@@ -1824,7 +2244,11 @@ final class DocTables {
        bdPrimitive = bdPrimitive ?? BdPrimitiveTable(0),
        bdForeignCall = bdForeignCall ?? BdForeignCallTable(0),
        fpNumericRange = fpNumericRange ?? FpNumericRangeTable(0),
-       fpGraph = fpGraph ?? FpGraphTable(0);
+       fpGraph = fpGraph ?? FpGraphTable(0),
+       typePool = typePool ?? TypePoolTable(0),
+       type = type ?? TypeTable(0),
+       typeWord = typeWord ?? TypeWordTable(0),
+       typeText = typeText ?? TypeTextTable(0);
 
   /// A copy of the bytes the document was parsed from.
   final Uint8List file;
@@ -1910,6 +2334,18 @@ final class DocTables {
   /// The payload of a front-panel graph or chart.
   final FpGraphTable fpGraph;
 
+  /// One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or the run a document was built from.
+  final TypePoolTable typePool;
+
+  /// One row per type descriptor, grouped by run. Offsets are within the body of the run's section.
+  final TypeTable type;
+
+  /// The counted words of descriptors and the top-level lists of pools, in the order stored.
+  final TypeWordTable typeWord;
+
+  /// The counted texts of descriptors, in the order stored.
+  final TypeTextTable typeText;
+
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 
@@ -1943,6 +2379,10 @@ final class DocTables {
     bdForeignCall: bdForeignCall.fork(),
     fpNumericRange: fpNumericRange.fork(),
     fpGraph: fpGraph.fork(),
+    typePool: typePool.fork(),
+    type: type.fork(),
+    typeWord: typeWord.fork(),
+    typeText: typeText.fork(),
   );
 }
 
@@ -2090,6 +2530,36 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('fp_graph.plot_names_count', tables.fpGraph.plotNamesCount);
   visit('fp_graph.plot_colors_first', tables.fpGraph.plotColorsFirst);
   visit('fp_graph.plot_colors_count', tables.fpGraph.plotColorsCount);
+  visit('type_pool.section', tables.typePool.section);
+  visit('type_pool.frame', tables.typePool.frame);
+  visit('type_pool.fault', tables.typePool.fault);
+  visit('type_pool.fault_at', tables.typePool.faultAt);
+  visit('type_pool.types_first', tables.typePool.typesFirst);
+  visit('type_pool.types_count', tables.typePool.typesCount);
+  visit('type_pool.bases_first', tables.typePool.basesFirst);
+  visit('type_pool.bases_count', tables.typePool.basesCount);
+  visit('type_pool.descriptors_at', tables.typePool.descriptorsAt);
+  visit('type_pool.descriptors_len', tables.typePool.descriptorsLen);
+  visit('type_pool.top_level_first', tables.typePool.topLevelFirst);
+  visit('type_pool.top_level_count', tables.typePool.topLevelCount);
+  visit('type.present', tables.type.present);
+  visit('type.bytes_at', tables.type.bytesAt);
+  visit('type.bytes_len', tables.type.bytesLen);
+  visit('type.code', tables.type.code);
+  visit('type.flags', tables.type.flags);
+  visit('type.shape', tables.type.shape);
+  visit('type.body_end', tables.type.bodyEnd);
+  visit('type.label_at', tables.type.labelAt);
+  visit('type.label_len', tables.type.labelLen);
+  visit('type.value', tables.type.value);
+  visit('type.words_first', tables.type.wordsFirst);
+  visit('type.words_count', tables.type.wordsCount);
+  visit('type.texts_first', tables.type.textsFirst);
+  visit('type.texts_count', tables.type.textsCount);
+  visit('type.base', tables.type.base);
+  visit('type_word.value', tables.typeWord.value);
+  visit('type_text.text_at', tables.typeText.textAt);
+  visit('type_text.text_len', tables.typeText.textLen);
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);

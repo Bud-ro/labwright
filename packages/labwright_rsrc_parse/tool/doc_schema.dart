@@ -91,6 +91,7 @@ const limits = [
   ),
   Limit('minObjectBytes', 9, 'The shortest object header: no heap body holds more objects than its bytes over this.'),
   Limit('minRecordBytes', 2, 'The shortest record: no heap body gives a table more rows than its bytes over this.'),
+  Limit('minDescriptorBytes', 4, 'The head of a type descriptor: its length word, flag byte and type code.'),
 ];
 
 const statuses = [
@@ -114,11 +115,13 @@ const statuses = [
   Status('noSectionToEdit', 'no section at secRel {detail} to edit'),
   Status('unaccountedMove', 'section at {detail} moved but no descriptor accounts for it'),
   Status('tooManyDescriptors', 'the block list reads {detail} section descriptors, more than the file holds'),
+  Status('badTypeFrame', '{detail} names no frame of type descriptors'),
 ];
 
 const parseFlags = [
   Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.'),
   Flag('spans', 'Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded.'),
+  Flag('types', 'Decode the descriptors of every `VCTP` section into the type tables.'),
 ];
 
 const emitFlags = [Flag('realign', 'Pad the sections after one that changed length to four-byte offsets.')];
@@ -172,6 +175,57 @@ const enumerations = [
     ('text', "Text, the record's row of `span_text`."),
     ('rect', 'Four signed 16-bit edges, the payload.'),
     ('counted', 'A counted payload that is not decoded further; `value` is its first byte, 0 when it is empty.'),
+  ]),
+  Enumeration('TypeFrame', 'How a run of type descriptors lies in the bytes that hold it.', [
+    ('pool', 'A `VCTP` body: a `u32` count, the descriptors, then the top-level list to the end.'),
+    (
+      'inlinePool',
+      'The frame of `pool` in the inline grammar of LabVIEW 8.5 and older, which omits the property byte of '
+          'numerics and enumerations.',
+    ),
+    ('inlineRun', 'A counted run of descriptors in the inline grammar inside other bytes; what follows is not read.'),
+  ]),
+  Enumeration('TypeFault', 'Why a run of type descriptors was not decoded; a faulted run has no rows.', [
+    ('none', 'The run decoded.'),
+    ('truncated', 'The bytes end before the counts of a pool, or before a run starts.'),
+    ('descriptorCount', 'The count names more descriptors than the bytes after it hold.'),
+    ('descriptorExtent', 'A length word is shorter than a descriptor head or passes the end of the bytes.'),
+    ('body', "A body passes the end of its descriptor."),
+    ('bodyTail', 'An unlabelled descriptor of a fully decoded code continues past its body.'),
+    ('label', 'A labelled descriptor does not end with its Pascal label, or a typedef carries one.'),
+    ('typedefComponents', 'A typedef names more path components than its bytes hold.'),
+    ('topLevelList', 'The top-level list does not end the bytes.'),
+  ]),
+  Enumeration('TypeShape', 'The body grammar a type code selects.', [
+    ('empty', 'No body: void, boolean, C string, variant and the bare pointer.'),
+    ('numeric', 'A property byte, absent in the inline grammar: `value` when `property` is present.'),
+    (
+      'enumeration',
+      'A count of Pascal items padded to an even length, the rows of `texts`, then a property byte as for a numeric.',
+    ),
+    ('unit', 'A numeric with units; the body is not decoded.'),
+    ('string', 'A maximum length word, `value`: `0xFFFFFFFF` when unbounded.'),
+    ('tag', 'A maximum length word and a tag kind, `value`; the rest is not decoded.'),
+    (
+      'array',
+      'A dimension count, one size per dimension, the rows of `words`, and the element\'s pool index, `value`.',
+    ),
+    ('cluster', 'A member count and one pool index per member, the rows of `words`.'),
+    ('measureData', 'A flavor word, `value`.'),
+    (
+      'refnum',
+      'A kind word, `value`, then a client count and one pool index per client, the rows of `words` when `clients` '
+          'is present; the rest is not decoded, but for the qualified name of a class, the rows of `texts`.',
+    ),
+    ('pointerTo', 'The pool index of the target, `value`.'),
+    ('function', 'A parameter count and one pool index per parameter, the rows of `words`; the rest is not decoded.'),
+    (
+      'typedef',
+      'An id word, `value`, a count of Pascal path components, the rows of `texts`, then the base descriptor '
+          'inline to the end, the row `base`.',
+    ),
+    ('polyVi', 'An id word, `value`.'),
+    ('unknown', 'A code whose body is not decoded.'),
   ]),
 ];
 
@@ -399,5 +453,46 @@ const tables = [
   Tab('fp_graph', 'The payload of a front-panel graph or chart.', [
     Col.range('plotNames', "The graph's rows of `plot_name`"),
     Col.range('plotColors', "The graph's rows of `plot_color`"),
+  ]),
+  Tab(
+    'type_pool',
+    'One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or '
+        'the run a document was built from.',
+    [
+      Col('section', Scalar.u32, 'The row of `section` whose body holds the run.', of: 'section'),
+      Col('frame', Scalar.u8, 'A `TypeFrame`.', of: 'TypeFrame'),
+      Col('fault', Scalar.u8, 'A `TypeFault`.', of: 'TypeFault'),
+      Col('faultAt', Scalar.u32, 'Where in the body the fault lies; 0 without one.'),
+      Col.range('types', "The descriptors an index names, in order: the run's first rows of `type`"),
+      Col.range('bases', "The inline bases of the run's typedefs: the rows of `type` after `types`"),
+      Col.span('descriptors', "The descriptors, back to back, within the section's body"),
+      Col.range('topLevel', 'The top-level list of a pool, one pool index per row of `type_word`'),
+    ],
+  ),
+  Tab(
+    'type',
+    "One row per type descriptor, grouped by run. Offsets are within the body of the run's section.",
+    [
+      Col.span(
+        'bytes',
+        "The descriptor; an inline base runs to the end of its typedef whatever its length word says",
+      ),
+      Col('code', Scalar.u8, 'The type code, see `ViTypeCode`.'),
+      Col('flags', Scalar.u8, 'The flag byte; `0x40` marks a label.'),
+      Col('shape', Scalar.u8, 'A `TypeShape`.', of: 'TypeShape'),
+      Col('bodyEnd', Scalar.u32, 'Where the decoded body ends; the bytes from here to the label are not decoded.'),
+      Col.span('label', "The label's text; empty at the descriptor's end without one"),
+      Col('value', Scalar.u32, 'The word the shape names, see `TypeShape`; 0 for a shape with none.'),
+      Col.range('words', "The descriptor's rows of `type_word`"),
+      Col.range('texts', "The descriptor's rows of `type_text`"),
+      Col('base', Scalar.i32, "The row of a typedef's inline base, -1 for any other shape.", of: 'type'),
+    ],
+    present: ['property', 'clients'],
+  ),
+  Tab('type_word', 'The counted words of descriptors and the top-level lists of pools, in the order stored.', [
+    Col('value', Scalar.u32, 'A pool index, or the size of an array dimension: `0xFFFFFFFF` when variable.'),
+  ]),
+  Tab('type_text', 'The counted texts of descriptors, in the order stored.', [
+    Col.span('text', "An enumeration item, a typedef path component or a component of a class name, within the body"),
   ]),
 ];

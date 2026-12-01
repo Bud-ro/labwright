@@ -14,6 +14,7 @@ extern "C" {
 #define LW_MAX_INFLATED_BYTES 67108864u /* The most bytes `inflated` holds; an envelope that would pass it stays stored. */
 #define LW_MIN_OBJECT_BYTES 9u /* The shortest object header: no heap body holds more objects than its bytes over this. */
 #define LW_MIN_RECORD_BYTES 2u /* The shortest record: no heap body gives a table more rows than its bytes over this. */
+#define LW_MIN_DESCRIPTOR_BYTES 4u /* The head of a type descriptor: its length word, flag byte and type code. */
 
 /* What a call returns; the text is the message, `{detail}` the value the call reports with it. */
 typedef enum lw_status {
@@ -37,6 +38,7 @@ typedef enum lw_status {
   LW_NO_SECTION_TO_EDIT, /* no section at secRel {detail} to edit */
   LW_UNACCOUNTED_MOVE, /* section at {detail} moved but no descriptor accounts for it */
   LW_TOO_MANY_DESCRIPTORS, /* the block list reads {detail} section descriptors, more than the file holds */
+  LW_BAD_TYPE_FRAME, /* {detail} names no frame of type descriptors */
 } lw_status;
 
 typedef enum lw_scalar {
@@ -51,6 +53,7 @@ typedef enum lw_scalar {
 typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
   LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded. */
+  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables. */
 } lw_parse_flag;
 
 typedef enum lw_emit_flag {
@@ -115,6 +118,45 @@ typedef enum lw_heap_value_width {
   LW_HEAP_VALUE_WIDTH_COUNTED = 9, /* A counted payload that is not decoded further; `value` is its first byte, 0 when it is empty. */
 } lw_heap_value_width;
 
+/* How a run of type descriptors lies in the bytes that hold it. */
+typedef enum lw_type_frame {
+  LW_TYPE_FRAME_POOL = 0, /* A `VCTP` body: a `u32` count, the descriptors, then the top-level list to the end. */
+  LW_TYPE_FRAME_INLINE_POOL = 1, /* The frame of `pool` in the inline grammar of LabVIEW 8.5 and older, which omits the property byte of numerics and enumerations. */
+  LW_TYPE_FRAME_INLINE_RUN = 2, /* A counted run of descriptors in the inline grammar inside other bytes; what follows is not read. */
+} lw_type_frame;
+
+/* Why a run of type descriptors was not decoded; a faulted run has no rows. */
+typedef enum lw_type_fault {
+  LW_TYPE_FAULT_NONE = 0, /* The run decoded. */
+  LW_TYPE_FAULT_TRUNCATED = 1, /* The bytes end before the counts of a pool, or before a run starts. */
+  LW_TYPE_FAULT_DESCRIPTOR_COUNT = 2, /* The count names more descriptors than the bytes after it hold. */
+  LW_TYPE_FAULT_DESCRIPTOR_EXTENT = 3, /* A length word is shorter than a descriptor head or passes the end of the bytes. */
+  LW_TYPE_FAULT_BODY = 4, /* A body passes the end of its descriptor. */
+  LW_TYPE_FAULT_BODY_TAIL = 5, /* An unlabelled descriptor of a fully decoded code continues past its body. */
+  LW_TYPE_FAULT_LABEL = 6, /* A labelled descriptor does not end with its Pascal label, or a typedef carries one. */
+  LW_TYPE_FAULT_TYPEDEF_COMPONENTS = 7, /* A typedef names more path components than its bytes hold. */
+  LW_TYPE_FAULT_TOP_LEVEL_LIST = 8, /* The top-level list does not end the bytes. */
+} lw_type_fault;
+
+/* The body grammar a type code selects. */
+typedef enum lw_type_shape {
+  LW_TYPE_SHAPE_EMPTY = 0, /* No body: void, boolean, C string, variant and the bare pointer. */
+  LW_TYPE_SHAPE_NUMERIC = 1, /* A property byte, absent in the inline grammar: `value` when `property` is present. */
+  LW_TYPE_SHAPE_ENUMERATION = 2, /* A count of Pascal items padded to an even length, the rows of `texts`, then a property byte as for a numeric. */
+  LW_TYPE_SHAPE_UNIT = 3, /* A numeric with units; the body is not decoded. */
+  LW_TYPE_SHAPE_STRING = 4, /* A maximum length word, `value`: `0xFFFFFFFF` when unbounded. */
+  LW_TYPE_SHAPE_TAG = 5, /* A maximum length word and a tag kind, `value`; the rest is not decoded. */
+  LW_TYPE_SHAPE_ARRAY = 6, /* A dimension count, one size per dimension, the rows of `words`, and the element's pool index, `value`. */
+  LW_TYPE_SHAPE_CLUSTER = 7, /* A member count and one pool index per member, the rows of `words`. */
+  LW_TYPE_SHAPE_MEASURE_DATA = 8, /* A flavor word, `value`. */
+  LW_TYPE_SHAPE_REFNUM = 9, /* A kind word, `value`, then a client count and one pool index per client, the rows of `words` when `clients` is present; the rest is not decoded, but for the qualified name of a class, the rows of `texts`. */
+  LW_TYPE_SHAPE_POINTER_TO = 10, /* The pool index of the target, `value`. */
+  LW_TYPE_SHAPE_FUNCTION = 11, /* A parameter count and one pool index per parameter, the rows of `words`; the rest is not decoded. */
+  LW_TYPE_SHAPE_TYPEDEF = 12, /* An id word, `value`, a count of Pascal path components, the rows of `texts`, then the base descriptor inline to the end, the row `base`. */
+  LW_TYPE_SHAPE_POLY_VI = 13, /* An id word, `value`. */
+  LW_TYPE_SHAPE_UNKNOWN = 14, /* A code whose body is not decoded. */
+} lw_type_shape;
+
 /* The optional fields of a `object` row, one bit each of its `present` column. */
 typedef enum lw_object_field {
   LW_OBJECT_FIELD_OBJ_FLAGS = 1 << 0, /* `objFlags`. */
@@ -176,6 +218,12 @@ typedef enum lw_fp_numeric_range_field {
   LW_FP_NUMERIC_RANGE_FIELD_MIN = 1 << 0, /* `min`. */
   LW_FP_NUMERIC_RANGE_FIELD_MAX = 1 << 1, /* `max`. */
 } lw_fp_numeric_range_field;
+
+/* The optional fields of a `type` row, one bit each of its `present` column. */
+typedef enum lw_type_field {
+  LW_TYPE_FIELD_PROPERTY = 1 << 0, /* `property`. */
+  LW_TYPE_FIELD_CLIENTS = 1 << 1, /* `clients`. */
+} lw_type_field;
 
 /* One id per column, in schema order, then one per arena. The columns of a table are equally long;
    an arena is a column of uint8_t. */
@@ -347,6 +395,40 @@ typedef enum lw_column_id {
   LW_FP_GRAPH_PLOT_NAMES_COUNT, /* The graph's rows of `plot_name`: the number of rows */
   LW_FP_GRAPH_PLOT_COLORS_FIRST, /* The graph's rows of `plot_color`: the first row */
   LW_FP_GRAPH_PLOT_COLORS_COUNT, /* The graph's rows of `plot_color`: the number of rows */
+  /* type_pool: One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or the run a document was built from. */
+  LW_TYPE_POOL_SECTION, /* The row of `section` whose body holds the run. */
+  LW_TYPE_POOL_FRAME, /* A `TypeFrame`. */
+  LW_TYPE_POOL_FAULT, /* A `TypeFault`. */
+  LW_TYPE_POOL_FAULT_AT, /* Where in the body the fault lies; 0 without one. */
+  LW_TYPE_POOL_TYPES_FIRST, /* The descriptors an index names, in order: the run's first rows of `type`: the first row */
+  LW_TYPE_POOL_TYPES_COUNT, /* The descriptors an index names, in order: the run's first rows of `type`: the number of rows */
+  LW_TYPE_POOL_BASES_FIRST, /* The inline bases of the run's typedefs: the rows of `type` after `types`: the first row */
+  LW_TYPE_POOL_BASES_COUNT, /* The inline bases of the run's typedefs: the rows of `type` after `types`: the number of rows */
+  LW_TYPE_POOL_DESCRIPTORS_AT, /* The descriptors, back to back, within the section's body: the offset of the first byte */
+  LW_TYPE_POOL_DESCRIPTORS_LEN, /* The descriptors, back to back, within the section's body: the number of bytes */
+  LW_TYPE_POOL_TOP_LEVEL_FIRST, /* The top-level list of a pool, one pool index per row of `type_word`: the first row */
+  LW_TYPE_POOL_TOP_LEVEL_COUNT, /* The top-level list of a pool, one pool index per row of `type_word`: the number of rows */
+  /* type: One row per type descriptor, grouped by run. Offsets are within the body of the run's section. */
+  LW_TYPE_PRESENT, /* The `TypeField` bits of the optional fields the row carries. */
+  LW_TYPE_BYTES_AT, /* The descriptor; an inline base runs to the end of its typedef whatever its length word says: the offset of the first byte */
+  LW_TYPE_BYTES_LEN, /* The descriptor; an inline base runs to the end of its typedef whatever its length word says: the number of bytes */
+  LW_TYPE_CODE, /* The type code, see `ViTypeCode`. */
+  LW_TYPE_FLAGS, /* The flag byte; `0x40` marks a label. */
+  LW_TYPE_SHAPE, /* A `TypeShape`. */
+  LW_TYPE_BODY_END, /* Where the decoded body ends; the bytes from here to the label are not decoded. */
+  LW_TYPE_LABEL_AT, /* The label's text; empty at the descriptor's end without one: the offset of the first byte */
+  LW_TYPE_LABEL_LEN, /* The label's text; empty at the descriptor's end without one: the number of bytes */
+  LW_TYPE_VALUE, /* The word the shape names, see `TypeShape`; 0 for a shape with none. */
+  LW_TYPE_WORDS_FIRST, /* The descriptor's rows of `type_word`: the first row */
+  LW_TYPE_WORDS_COUNT, /* The descriptor's rows of `type_word`: the number of rows */
+  LW_TYPE_TEXTS_FIRST, /* The descriptor's rows of `type_text`: the first row */
+  LW_TYPE_TEXTS_COUNT, /* The descriptor's rows of `type_text`: the number of rows */
+  LW_TYPE_BASE, /* The row of a typedef's inline base, -1 for any other shape. */
+  /* type_word: The counted words of descriptors and the top-level lists of pools, in the order stored. */
+  LW_TYPE_WORD_VALUE, /* A pool index, or the size of an array dimension: `0xFFFFFFFF` when variable. */
+  /* type_text: The counted texts of descriptors, in the order stored. */
+  LW_TYPE_TEXT_TEXT_AT, /* An enumeration item, a typedef path component or a component of a class name, within the body: the offset of the first byte */
+  LW_TYPE_TEXT_TEXT_LEN, /* An enumeration item, a typedef path component or a component of a class name, within the body: the number of bytes */
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
@@ -372,8 +454,12 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U8, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32,
   LW_U16, LW_U8, LW_U16, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U8, LW_F64, LW_F64, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
-  LW_U8, LW_U8, LW_U8,
+  LW_U8, LW_F64, LW_F64, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U8,
+  LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U8,
+  LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that
@@ -391,7 +477,9 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
    or the bytes given to lw_parse_sections; the heap bodies walked sum to at most the two
    together, and n bytes of them give at most n / LW_MIN_OBJECT_BYTES rows of `object`,
    n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, n bytes of `strings` and n
-   bytes of `span_strings`. */
+   bytes of `span_strings`. The bodies decoded for types sum to at most the two together too,
+   and n bytes of them give at most 2 * n / LW_MIN_DESCRIPTOR_BYTES rows of `type` and as many
+   of `type_word`, and n rows of `type_text`. */
 typedef struct lw_doc {
   uint64_t size;
   uint64_t column_offset[LW_COLUMN_COUNT];
@@ -432,6 +520,13 @@ lw_status lw_parse(const uint8_t *bytes, size_t len, uint32_t flags, lw_doc **ou
 lw_status lw_parse_sections(const uint8_t *file, size_t file_len, const uint8_t *inflated,
                             size_t inflated_len, const lw_loose_section *sections, size_t n,
                             uint32_t flags, lw_doc **out, uint64_t *detail);
+
+/* Builds a document of one loose section, a copy of the `len` bytes given, and the one row of
+   `type_pool` the run of descriptors in them decodes to. `frame` is an `lw_type_frame`; an
+   LW_TYPE_FRAME_INLINE_RUN is `count` descriptors from offset `at`, which the other frames
+   ignore. A run that does not decode still gives a document, whose row names the fault. */
+lw_status lw_parse_types(const uint8_t *bytes, size_t len, uint32_t frame, uint32_t at,
+                         uint32_t count, lw_doc **out, uint64_t *detail);
 
 /* Re-emits the document's file with `edits` applied; their payloads lie back to back in
    `payloads`. `flags` are `lw_emit_flag` bits. A section of either space whose data moves has

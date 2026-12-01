@@ -432,7 +432,9 @@ class _BlockHexViewState extends State<BlockHexView> {
         ];
       case 'CONP':
       case 'CPC2':
-        if (bytes.length != 2 && !typePoolFrames(bytes)) return const [];
+        if (bytes.length != 2 && !typePoolFrames(bytes, legacy: true)) {
+          return const [];
+        }
         final pane = ViConnectorPane(bytes);
         final vctp = widget.siblings.where((s) => s.tag == 'VCTP').firstOrNull;
         final pool = switch (pane) {

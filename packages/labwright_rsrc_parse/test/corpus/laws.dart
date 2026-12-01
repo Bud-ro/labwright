@@ -8,7 +8,6 @@ import 'ir_json.dart';
 import 'model_serialize.dart';
 import 'pane_terminal_census.dart';
 import 'sub_vi_census.dart';
-import 'type_reencode.dart';
 import 'wire_branch_oracle.dart';
 import 'wire_one_anchored_oracle.dart';
 import 'wire_render_style_census.dart';
@@ -25,7 +24,6 @@ const List<CorpusLaw<Object?>> corpusLaws = [
   modelSerializeLaw,
   paneTerminalCensusLaw,
   subViCensusLaw,
-  typeReencodeLaw,
   wireBranchOracleLaw,
   wireOneAnchoredOracleLaw,
   wireRenderStyleCensusLaw,

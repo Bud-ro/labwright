@@ -1151,3 +1151,354 @@ test "a block whose only code ends it decodes, and the code it leaves unused is 
     try testing.expectEqual(null, raw_inflate.inflate(unused, &out));
     try testing.expectEqual(null, referenceInflate(unused, &out));
 }
+
+const types = @import("types.zig");
+const Code = types.Code;
+
+fn pascal(comptime text: []const u8) [1 + text.len + ((1 + text.len) & 1)]u8 {
+    var out: [1 + text.len + ((1 + text.len) & 1)]u8 = @splat(0);
+    out[0] = text.len;
+    @memcpy(out[1..][0..text.len], text);
+    return out;
+}
+
+fn descriptor(comptime code: u8, comptime flags: u8, comptime rest: []const u8) [types.head.len + rest.len]u8 {
+    const len = types.head.len + rest.len;
+    return [_]u8{ len >> 8, len & 0xff, flags, code } ++ rest[0..rest.len].*;
+}
+
+fn bare(comptime code: Code, comptime rest: []const u8) [types.head.len + rest.len]u8 {
+    return descriptor(code.byte(), 0, rest);
+}
+
+fn labelled(comptime code: Code, comptime rest: []const u8, comptime label: []const u8) [types.head.len + rest.len + pascal(label).len]u8 {
+    return descriptor(code.byte(), types.flag.label, rest ++ pascal(label));
+}
+
+fn poolOf(comptime count: u8, comptime descriptors: []const u8, comptime top_level: []const u8) []const u8 {
+    comptime var list: [types.pool.index_len * top_level.len]u8 = @splat(0);
+    inline for (top_level, 0..) |index, i| list[types.pool.index_len * i + 1] = index;
+    const tail = list;
+    return &([_]u8{ 0, 0, 0, count } ++ descriptors[0..descriptors.len].* ++ [_]u8{ 0, top_level.len } ++ tail);
+}
+
+const unbounded = [_]u8{ 0xff, 0xff, 0xff, 0xff };
+
+const TypeView = struct {
+    doc: lw.Doc,
+
+    fn decode(data: []const u8, run: lw.TypeRun) !TypeView {
+        return .{ .doc = try lw.Doc.fromTypes(gpa, data, run) };
+    }
+
+    fn pool(data: []const u8) !TypeView {
+        return decode(data, .{ .frame = .pool });
+    }
+
+    fn deinit(view: TypeView) void {
+        view.doc.deinit(gpa);
+    }
+
+    fn column(view: TypeView, comptime field: std.meta.FieldEnum(t.Type)) []const @FieldType(t.Type, @tagName(field)) {
+        return view.doc.tables.type.items(field);
+    }
+
+    fn payload(view: TypeView) []const u8 {
+        return view.doc.tables.file;
+    }
+
+    fn label(view: TypeView, row: usize) ?[]const u8 {
+        if (view.column(.flags)[row] & types.flag.label == 0) return null;
+        return view.payload()[view.column(.label_at)[row]..][0..view.column(.label_len)[row]];
+    }
+
+    fn undecoded(view: TypeView, row: usize) []const u8 {
+        const end = if (view.label(row) == null) view.column(.bytes_at)[row] + view.column(.bytes_len)[row] else view.column(.label_at)[row] - 1;
+        return view.payload()[view.column(.body_end)[row]..end];
+    }
+
+    fn words(view: TypeView, row: usize) []const u32 {
+        return view.doc.tables.type_word.items(.value)[view.column(.words_first)[row]..][0..view.column(.words_count)[row]];
+    }
+
+    fn text(view: TypeView, row: usize, index: usize) []const u8 {
+        const texts = view.doc.tables.type_text;
+        const at = view.column(.texts_first)[row] + index;
+        return view.payload()[texts.items(.text_at)[at]..][0..texts.items(.text_len)[at]];
+    }
+
+    fn fault(view: TypeView) t.TypeFault {
+        return view.doc.tables.type_pool.items(.fault)[0];
+    }
+
+    fn topLevel(view: TypeView) []const u32 {
+        const pools = view.doc.tables.type_pool;
+        return view.doc.tables.type_word.items(.value)[pools.items(.top_level_first)[0]..][0..pools.items(.top_level_count)[0]];
+    }
+};
+
+fn expectFault(expected: t.TypeFault, at: u32, data: []const u8, run: lw.TypeRun) !void {
+    const view: TypeView = try .decode(data, run);
+    defer view.deinit();
+    const tables = &view.doc.tables;
+    try testing.expectEqual(expected, view.fault());
+    try testing.expectEqual(at, tables.type_pool.items(.fault_at)[0]);
+    try testing.expectEqual(0, tables.type.len + tables.type_word.len + tables.type_text.len);
+    try testing.expectEqual(0, tables.type_pool.items(.types_count)[0] + tables.type_pool.items(.bases_count)[0] + tables.type_pool.items(.top_level_count)[0]);
+}
+
+test "every type code selects its shape and names its kind; an unlisted code is unknown and its body retained" {
+    const view: TypeView = try .pool(poolOf(9, &(bare(.boolean, &.{}) ++ bare(.i32, &.{0}) ++ bare(.u32, &.{0}) ++ bare(.dbl, &.{0}) ++
+        bare(.string, &unbounded) ++ bare(.path, &unbounded) ++ bare(.variant, &.{}) ++ bare(.ptr, &.{}) ++ descriptor(0x31, 0, &.{ 1, 2, 3 })), &.{}));
+    defer view.deinit();
+    try testing.expectEqual(t.TypeFault.none, view.fault());
+    try testing.expectEqualSlices(t.TypeShape, &.{ .empty, .numeric, .numeric, .numeric, .string, .string, .empty, .empty, .unknown }, view.column(.shape));
+    const kinds = [_]lw.catalogue.ViDataType{ .boolean, .i32, .u32, .dbl, .string, .path, .variant, .ptr, .unknown };
+    for (kinds, view.column(.code)) |kind, code| try testing.expectEqual(kind, @as(Code, @fromBackingInt(code)).kind());
+    try testing.expectEqual(null, view.label(0));
+    try testing.expectEqual(0, view.undecoded(0).len);
+    try testing.expectEqual(0x31, view.column(.code)[8]);
+    try testing.expectEqualSlices(u8, &.{ 1, 2, 3 }, view.undecoded(8));
+    try testing.expectEqualSlices(u32, &.{ types.unbounded_length, types.unbounded_length }, view.column(.value)[4..6]);
+    for ([_]Code{ .unit_sgl, .unit_complex_ext }) |code| try testing.expectEqual(t.TypeShape.unit, types.shapeOf(code));
+    for ([_]Code{ .boolean_u16, .c_string, .void_type }) |code| try testing.expectEqual(t.TypeShape.empty, types.shapeOf(code));
+    for ([_]Code{ .fixed_point, .block, .repeated_block, .pascal_string }) |code| try testing.expectEqual(t.TypeShape.unknown, types.shapeOf(code));
+}
+
+test "flag 0x40 marks a Pascal label after the body, padded to an even length, which must end the descriptor" {
+    const view: TypeView = try .pool(poolOf(5, &(labelled(.i16, &.{0}, "y") ++ labelled(.u32, &.{7}, "Time") ++ labelled(.boolean, &.{}, "status") ++
+        labelled(.variant, &.{}, "X") ++ bare(.i8, &.{0})), &.{}));
+    defer view.deinit();
+    for ([_]?[]const u8{ "y", "Time", "status", "X" }, 0..) |label, row| try testing.expectEqualStrings(label.?, view.label(row).?);
+    try testing.expectEqual(null, view.label(4));
+    try testing.expectEqual(7, view.column(.value)[1]);
+    try testing.expect(view.column(.present)[1].property);
+    try testing.expectEqual(view.column(.bytes_at)[4] + view.column(.bytes_len)[4], view.column(.label_at)[4]);
+    try expectFault(.label, 9, poolOf(1, &descriptor(Code.i16.byte(), types.flag.label, &.{ 0, 9 }), &.{}), .{ .frame = .pool });
+    try expectFault(.label, 9, poolOf(1, &descriptor(Code.i16.byte(), types.flag.label, &.{0}), &.{}), .{ .frame = .pool });
+    try expectFault(.body_tail, 9, poolOf(1, &bare(.i16, &.{ 0, 0 }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.i16, &.{}), &.{}), .{ .frame = .pool });
+}
+
+test "a label is searched from the end of a descriptor whose body is not decoded to its end" {
+    const view: TypeView = try .pool(poolOf(3, &(labelled(.refnum, &.{ 0, 4, 1, 'x' }, "ab") ++ labelled(.unit_dbl, &.{ 9, 9 }, "") ++
+        descriptor(0x31, types.flag.label, &.{ 2, 'a', 0, 0 })), &.{}));
+    defer view.deinit();
+    try testing.expectEqualStrings("ab", view.label(0).?);
+    try testing.expectEqualSlices(u8, &.{ 1, 'x' }, view.undecoded(0));
+    try testing.expectEqualStrings("", view.label(1).?);
+    try testing.expectEqualSlices(u8, &.{ 9, 9 }, view.undecoded(1));
+    try testing.expectEqualStrings("", view.label(2).?);
+    try testing.expectEqualSlices(u8, &.{ 2, 'a' }, view.undecoded(2));
+    try expectFault(.label, 8, poolOf(1, &descriptor(0x31, types.flag.label, &.{ 9, 9, 9 }), &.{}), .{ .frame = .pool });
+}
+
+test "clusters and functions list pool indices; arrays their dimension sizes and element" {
+    const view: TypeView = try .pool(poolOf(6, &(bare(.boolean, &.{}) ++ labelled(.i32, &.{0}, "handle") ++ labelled(.cluster, &.{ 0, 2, 0, 0, 0, 1 }, "pair") ++
+        bare(.array, &([_]u8{ 0, 1 } ++ unbounded ++ [_]u8{ 0, 0 })) ++ labelled(.array, &.{ 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 1 }, "grid") ++
+        bare(.function, &.{ 0, 2, 0, 1, 0, 0, 9, 9, 9, 9 })), &.{}));
+    defer view.deinit();
+    try testing.expectEqualSlices(u32, &.{ 0, 1 }, view.words(2));
+    try testing.expectEqualStrings("pair", view.label(2).?);
+    try testing.expectEqualSlices(u32, &.{types.unbounded_length}, view.words(3));
+    try testing.expectEqual(0, view.column(.value)[3]);
+    try testing.expectEqualSlices(u32, &.{ 3, 4 }, view.words(4));
+    try testing.expectEqual(1, view.column(.value)[4]);
+    try testing.expectEqualStrings("grid", view.label(4).?);
+    try testing.expectEqualSlices(u32, &.{ 1, 0 }, view.words(5));
+    try testing.expectEqualSlices(u8, &.{ 9, 9, 9, 9 }, view.undecoded(5));
+    try expectFault(.body, 8, poolOf(1, &bare(.cluster, &.{ 3, 0xe7 }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.cluster, &.{0}), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.array, &.{ 0, 2, 0, 0, 0, 3, 0, 1 }), &.{}), .{ .frame = .pool });
+    try expectFault(.body_tail, 12, poolOf(1, &bare(.cluster, &.{ 0, 1, 0, 0, 0 }), &.{}), .{ .frame = .pool });
+}
+
+test "enumerations list Pascal items padded to an even length, then a property byte the inline grammar omits" {
+    const items = comptime [_]u8{ 0, 2, 6 } ++ "Rising".* ++ [_]u8{7} ++ "Falling".*;
+    const view: TypeView = try .pool(poolOf(2, &(labelled(.enum_u16, &(items ++ [_]u8{ 0, 5 }), "Edge") ++ bare(.enum_u8, &.{ 0, 2, 2, 'F', 'P', 2, 'B', 'D', 3 })), &.{}));
+    defer view.deinit();
+    try testing.expectEqual(2, view.column(.texts_count)[0]);
+    try testing.expectEqualStrings("Rising", view.text(0, 0));
+    try testing.expectEqualStrings("Falling", view.text(0, 1));
+    try testing.expectEqualStrings("Edge", view.label(0).?);
+    try testing.expectEqual(5, view.column(.value)[0]);
+    try testing.expectEqualStrings("BD", view.text(1, 1));
+    try testing.expectEqual(3, view.column(.value)[1]);
+    const legacy: TypeView = try .decode(poolOf(2, &(labelled(.enum_u16, &(items ++ [_]u8{0}), "Edge") ++ bare(.u8, &.{})), &.{}), .{ .frame = .inline_pool });
+    defer legacy.deinit();
+    try testing.expectEqualStrings("Falling", legacy.text(0, 1));
+    try testing.expectEqualStrings("Edge", legacy.label(0).?);
+    try testing.expectEqualSlices(t.TypeFields, &.{ .{}, .{} }, legacy.column(.present));
+    try expectFault(.body, 8, poolOf(1, &bare(.enum_u8, &.{ 0, 9, 1, 'a' }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 12, poolOf(1, &bare(.enum_u8, &.{ 0, 2, 1, 'a' }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 12, poolOf(1, &bare(.enum_u8, &.{ 0, 1, 1, 'a' }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.enum_u8, &.{0}), &.{}), .{ .frame = .pool });
+}
+
+test "a typedef holds an id, path components and its base inline to the end; bases follow the indexable rows" {
+    const base = comptime descriptor(Code.cluster.byte(), types.flag.label, &([_]u8{ 0, 2, 0, 0, 0, 1 } ++ pascal("Pair")));
+    const shorter = comptime shortened: {
+        var copy = base;
+        copy[types.head.length + 1] -= 4;
+        break :shortened copy;
+    };
+    const inner = comptime bare(.type_def, &([_]u8{ 0, 0, 0, 9, 0, 0, 0, 0 } ++ bare(.boolean, &.{})));
+    const view: TypeView = try .pool(poolOf(4, &(bare(.boolean, &.{}) ++ bare(.i32, &.{0}) ++
+        bare(.type_def, &([_]u8{ 0, 0, 0, 7, 0, 0, 0, 2, 3 } ++ "Lib".* ++ [_]u8{5} ++ "Y.ctl".* ++ shorter)) ++
+        bare(.type_def, &([_]u8{ 0, 0, 0, 8, 0, 0, 0, 0 } ++ inner))), &.{ 0, 2 }));
+    defer view.deinit();
+    const pools = view.doc.tables.type_pool;
+    try testing.expectEqual(4, pools.items(.types_count)[0]);
+    try testing.expectEqual(4, pools.items(.bases_first)[0]);
+    try testing.expectEqual(3, pools.items(.bases_count)[0]);
+    try testing.expectEqualSlices(t.OptionalTypeId, &.{ .none, .none, @fromBackingInt(4), @fromBackingInt(5), .none, @fromBackingInt(6), .none }, view.column(.base));
+    try testing.expectEqualSlices(t.TypeShape, &.{ .empty, .numeric, .typedef, .typedef, .cluster, .typedef, .empty }, view.column(.shape));
+    try testing.expectEqualSlices(u32, &.{ 7, 8 }, view.column(.value)[2..4]);
+    try testing.expectEqualStrings("Lib", view.text(2, 0));
+    try testing.expectEqualStrings("Y.ctl", view.text(2, 1));
+    try testing.expectEqual(null, view.label(2));
+    try testing.expectEqualStrings("Pair", view.label(4).?);
+    try testing.expectEqualSlices(u32, &.{ 0, 1 }, view.words(4));
+    try testing.expectEqual(base.len, view.column(.bytes_len)[4]);
+    try testing.expectEqual(base.len - 4, bytes.be16(view.payload(), view.column(.bytes_at)[4]));
+    try testing.expectEqual(view.column(.bytes_at)[2] + view.column(.bytes_len)[2], view.column(.bytes_at)[4] + view.column(.bytes_len)[4]);
+    try testing.expectEqual(9, view.column(.value)[5]);
+    try testing.expectEqualSlices(u32, &.{ 0, 2 }, view.topLevel());
+    try expectFault(.typedef_components, 8, &.{ 0, 0x10, 0, 0xf1, 0, 0, 0, 1, 0x40, 0, 0, 0, 0, 0, 0, 0 }, .{ .frame = .inline_run, .count = 1 });
+    try expectFault(.body, 8, poolOf(1, &bare(.type_def, &.{ 0, 0, 0, 7, 0, 0, 0 }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 16, poolOf(1, &bare(.type_def, &.{ 0, 0, 0, 7, 0, 0, 0, 0, 0, 4, 0 }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 23, poolOf(1, &bare(.type_def, &([_]u8{ 0, 0, 0, 7, 0, 0, 0, 2, 6 } ++ "Rising".*)), &.{}), .{ .frame = .pool });
+    try expectFault(.label, 4, poolOf(1, &descriptor(Code.type_def.byte(), types.flag.label, &([_]u8{ 0, 0, 0, 7, 0, 0, 0, 0 } ++ bare(.boolean, &.{}))), &.{}), .{ .frame = .pool });
+    try expectFault(.body_tail, 20, poolOf(1, &bare(.type_def, &([_]u8{ 0, 0, 0, 7, 0, 0, 0, 0 } ++ bare(.boolean, &.{ 1, 2 }))), &.{}), .{ .frame = .pool });
+}
+
+test "a refnum of a kind with a client list gives its clients; a class gives its qualified name; other bodies are retained" {
+    const class = comptime [_]u8{ 0, 30, 0, 0, 16, 5 } ++ "A.lib".* ++ [_]u8{7} ++ "B.class".* ++ [_]u8{ 0, 0 };
+    const root = comptime [_]u8{ 0, 30, 0, 0, 14 } ++ "LabVIEW Object".* ++ [_]u8{0};
+    const view: TypeView = try .pool(poolOf(8, &(bare(.cluster, &.{ 0, 0 }) ++ labelled(.refnum, &.{ 0, 8, 0, 0, 0, 2, 0, 0 }, "This VI") ++
+        bare(.refnum, &.{ 0, 1, 0, 1, 0, 0 }) ++ labelled(.refnum, &.{ 0, 4 }, "occurrence") ++ bare(.refnum, &([_]u8{ 0, 14, 5 } ++ "Instr".*)) ++
+        bare(.refnum, &class) ++ bare(.refnum, &root) ++ bare(.refnum, &.{ 0, 1, 0, 9, 0, 0 })), &.{}));
+    defer view.deinit();
+    try testing.expectEqual(lw.types.RefnumKind.lv_object_control.code(), view.column(.value)[1]);
+    try testing.expectEqualStrings("This VI", view.label(1).?);
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 2, 0, 0 }, view.undecoded(1));
+    try testing.expect(view.column(.present)[1].clients);
+    try testing.expectEqual(0, view.words(1).len);
+    try testing.expectEqualSlices(u32, &.{0}, view.words(2));
+    try testing.expect(view.column(.present)[2].clients);
+    try testing.expect(!view.column(.present)[3].clients);
+    try testing.expectEqualStrings("occurrence", view.label(3).?);
+    try testing.expect(!view.column(.present)[4].clients);
+    try testing.expectEqual(0, view.words(4).len);
+    try testing.expectEqual(2, view.column(.texts_count)[5]);
+    try testing.expectEqualStrings("A.lib", view.text(5, 0));
+    try testing.expectEqualStrings("B.class", view.text(5, 1));
+    try testing.expectEqual(1, view.column(.texts_count)[6]);
+    try testing.expectEqualStrings("LabVIEW Object", view.text(6, 0));
+    try testing.expect(!view.column(.present)[7].clients);
+    try testing.expectEqual(0, view.words(7).len);
+    try expectFault(.body, 8, poolOf(1, &bare(.refnum, &.{0}), &.{}), .{ .frame = .pool });
+}
+
+test "tags, measurement data, pointers and polymorphic VIs give their word" {
+    const view: TypeView = try .pool(poolOf(5, &(bare(.tag, &(unbounded ++ [_]u8{ 0, 4, 5, 6 })) ++ bare(.measure_data, &.{ 0, 3 }) ++ bare(.ptr_to, &.{ 0, 1 }) ++
+        bare(.poly_vi, &.{ 0, 0, 1, 2 }) ++ bare(.c_string, &.{})), &.{}));
+    defer view.deinit();
+    try testing.expectEqualSlices(u32, &.{ 4, 3, 1, 0x102, 0 }, view.column(.value));
+    try testing.expectEqualSlices(u8, &.{ 5, 6 }, view.undecoded(0));
+    try expectFault(.body, 8, poolOf(1, &bare(.tag, &unbounded), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.measure_data, &.{0}), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.ptr_to, &.{}), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.poly_vi, &.{ 0, 0, 1 }), &.{}), .{ .frame = .pool });
+    try expectFault(.body, 8, poolOf(1, &bare(.string, &.{ 0, 1 }), &.{}), .{ .frame = .pool });
+}
+
+test "the top-level list follows the descriptors and must end the pool; the count and each length word must fit" {
+    const view: TypeView = try .pool(poolOf(2, &(bare(.string, &unbounded) ++ bare(.boolean, &.{})), &.{ 1, 0, 1 }));
+    defer view.deinit();
+    const pools = view.doc.tables.type_pool;
+    try testing.expectEqualSlices(u32, &.{ 1, 0, 1 }, view.topLevel());
+    try testing.expectEqual(types.pool.descriptors, pools.items(.descriptors_at)[0]);
+    try testing.expectEqual(12, pools.items(.descriptors_len)[0]);
+    try testing.expectEqual(t.TypeFrame.pool, pools.items(.frame)[0]);
+    try expectFault(.top_level_list, 8, &.{ 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1 }, .{ .frame = .pool });
+    try expectFault(.top_level_list, 8, &.{ 0, 0, 0, 1, 0, 4, 0, 0x21, 0 }, .{ .frame = .pool });
+    try expectFault(.top_level_list, 8, &.{ 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 0, 0 }, .{ .frame = .pool });
+    try expectFault(.truncated, 4, &.{ 0, 0, 0, 5 }, .{ .frame = .pool });
+    try expectFault(.truncated, 0, &.{}, .{ .frame = .inline_pool });
+    try expectFault(.descriptor_count, 4, &.{ 0x40, 0, 0, 0x10, 0, 0 }, .{ .frame = .pool });
+    try expectFault(.descriptor_count, 4, &.{ 0, 0, 0, 2, 0, 4, 0, 0 }, .{ .frame = .pool });
+    try expectFault(.descriptor_extent, 4, &.{ 0, 0, 0, 1, 0, 3, 0, 0, 0, 0 }, .{ .frame = .pool });
+    try expectFault(.descriptor_extent, 4, &.{ 0, 0, 0, 1, 0, 9, 0, 0, 0, 0 }, .{ .frame = .pool });
+    try expectFault(.descriptor_extent, 8, &.{ 0, 0, 0, 2, 0, 4, 0, 0x21, 0, 0, 0, 0 }, .{ .frame = .pool });
+}
+
+test "an inline run is counted descriptors from an offset in the inline grammar, and what follows is not read" {
+    const data = [_]u8{ 0xaa, 0xbb } ++ labelled(.boolean, &.{}, "Auto Stop") ++ bare(.u32, &.{}) ++ [_]u8{ 0xcc, 0xdd, 0xee };
+    const view: TypeView = try .decode(&data, .{ .frame = .inline_run, .at = 2, .count = 2 });
+    defer view.deinit();
+    const pools = view.doc.tables.type_pool;
+    try testing.expectEqual(t.TypeFault.none, view.fault());
+    try testing.expectEqual(2, pools.items(.descriptors_at)[0]);
+    try testing.expectEqual(data.len - 5, pools.items(.descriptors_len)[0]);
+    try testing.expectEqual(0, pools.items(.top_level_count)[0]);
+    try testing.expectEqualStrings("Auto Stop", view.label(0).?);
+    try testing.expect(!view.column(.present)[1].property);
+    const none: TypeView = try .decode(&data, .{ .frame = .inline_run, .at = data.len, .count = 0 });
+    defer none.deinit();
+    try testing.expectEqual(t.TypeFault.none, none.fault());
+    try testing.expectEqual(data.len, none.doc.tables.type_pool.items(.descriptors_at)[0]);
+    try expectFault(.truncated, data.len, &data, .{ .frame = .inline_run, .at = data.len + 1, .count = 0 });
+    try expectFault(.descriptor_count, 2, &data, .{ .frame = .inline_run, .at = 2, .count = 9 });
+    try expectFault(.body_tail, 8, poolOf(1, &bare(.u32, &.{0}), &.{}), .{ .frame = .inline_pool });
+}
+
+test "a parse decodes every VCTP section, and a faulted pool leaves the rows of the others as they were" {
+    const good = comptime poolOf(2, &(labelled(.i32, &.{0}, "n") ++ bare(.cluster, &.{ 0, 1, 0, 0 })), &.{ 0, 1 });
+    const bad = comptime poolOf(2, &(labelled(.enum_u8, &.{ 0, 1, 1, 'a', 0 }, "e") ++ bare(.cluster, &.{ 0, 1, 0, 0, 0 })), &.{});
+    const file = try buildRsrc(&.{ .{ .tag = "VCTP", .sections = &.{ good, bad, good } }, .{ .tag = "LVSR", .sections = &.{good} } });
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit(gpa);
+    const pools = doc.tables.type_pool;
+    try testing.expectEqualSlices(t.TypeFault, &.{ .none, .body_tail, .none }, pools.items(.fault));
+    try testing.expectEqualSlices(u32, &.{ 0, 2, 2 }, pools.items(.types_first));
+    try testing.expectEqualSlices(u32, &.{ 2, 0, 2 }, pools.items(.types_count));
+    try testing.expectEqualSlices(u32, &.{ 1, 3, 4 }, pools.items(.top_level_first));
+    try testing.expectEqual(4, doc.tables.type.len);
+    try testing.expectEqual(6, doc.tables.type_word.len);
+    try testing.expectEqual(0, doc.tables.type_text.len);
+    for (pools.items(.section)) |section| try testing.expectEqual(lw.catalogue.BlockTag.vctp.word(), doc.tables.section.items(.tag)[@backingInt(section)]);
+    const untyped = try lw.Doc.parse(gpa, file, .{ .types = false });
+    defer untyped.deinit(gpa);
+    try testing.expectEqual(0, untyped.tables.type_pool.len + untyped.tables.type.len);
+}
+
+fn expectEncoded(expected: []const u8, given: types.Descriptor) !void {
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    try out.append(gpa, 0xee);
+    try types.encode(gpa, &out, given);
+    try testing.expectEqualSlices(u8, expected, out.items[1..]);
+    try testing.expectEqual(expected.len, types.encodedLen(given));
+}
+
+test "a descriptor is encoded as its length word, flags, code, body and padded label" {
+    try expectEncoded(&bare(.void_type, &.{}), .{ .code = .void_type });
+    try expectEncoded(&labelled(.boolean, &.{}, "status"), .{ .code = .boolean, .label = "status" });
+    try expectEncoded(&descriptor(Code.i32.byte(), 0x41, &([_]u8{7} ++ pascal("x"))), .{ .code = .i32, .flags = 1, .label = "x", .body = .{ .numeric = 7 } });
+    try expectEncoded(&bare(.string, &unbounded), .{ .code = .string, .body = .{ .string = types.unbounded_length } });
+    try expectEncoded(&bare(.enum_u16, &([_]u8{ 0, 2, 6 } ++ "Rising".* ++ [_]u8{7} ++ "Falling".* ++ [_]u8{ 0, 5 })), .{ .code = .enum_u16, .body = .{ .enumeration = .{ .items = &.{ "Rising", "Falling" }, .property = 5 } } });
+    try expectEncoded(&bare(.enum_u8, &.{ 0, 1, 2, 'F', 'P', 0, 3 }), .{ .code = .enum_u8, .body = .{ .enumeration = .{ .items = &.{"FP"}, .property = 3 } } });
+    try expectEncoded(&labelled(.array, &.{ 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 1 }, "grid"), .{ .code = .array, .label = "grid", .body = .{ .array = .{ .dimensions = &.{ 3, 4 }, .element = 1 } } });
+    try expectEncoded(&labelled(.cluster, &.{ 0, 2, 0, 0, 0, 1 }, "pair"), .{ .code = .cluster, .label = "pair", .body = .{ .cluster = &.{ 0, 1 } } });
+    try expectEncoded(&bare(.function, &.{ 0, 2, 0, 1, 0, 0, 9, 9 }), .{ .code = .function, .body = .{ .function = .{ .parameters = &.{ 1, 0 }, .trailer = &.{ 9, 9 } } } });
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    const long: [bytes.max_pascal_len + 1]u8 = @splat('a');
+    try testing.expectError(error.TooLong, types.encode(gpa, &out, .{ .code = .boolean, .label = &long }));
+    try testing.expectError(error.TooLong, types.encode(gpa, &out, .{ .code = .enum_u8, .body = .{ .enumeration = .{ .items = &.{&long} } } }));
+    const many: [std.math.maxInt(u16) / 2]u16 = @splat(0);
+    try testing.expectError(error.TooLong, types.encode(gpa, &out, .{ .code = .cluster, .body = .{ .cluster = &many } }));
+    try testing.expectEqual(0, out.items.len);
+}

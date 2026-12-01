@@ -28,7 +28,8 @@ enum NativeStatus {
   duplicateEdit('two edits of the section at secRel {detail}'),
   noSectionToEdit('no section at secRel {detail} to edit'),
   unaccountedMove('section at {detail} moved but no descriptor accounts for it'),
-  tooManyDescriptors('the block list reads {detail} section descriptors, more than the file holds');
+  tooManyDescriptors('the block list reads {detail} section descriptors, more than the file holds'),
+  badTypeFrame('{detail} names no frame of type descriptors');
 
   const NativeStatus(this.message);
   final String message;
@@ -38,6 +39,7 @@ enum NativeStatus {
 abstract final class ParseFlag {
   static const int heaps = 1;
   static const int spans = 2;
+  static const int types = 4;
 }
 
 abstract final class EmitFlag {
@@ -51,7 +53,7 @@ abstract final class EditFlag {
 const int looseSectionWords = 8;
 const int editWords = 3;
 const int blockSizeBytes = Uint64List.bytesPerElement;
-const int _columnCount = 147;
+const int _columnCount = 177;
 const int _columnOffsetAt = 1;
 const int _columnLenAt = _columnOffsetAt + _columnCount;
 const int _headerWords = _columnLenAt + _columnCount;
@@ -83,6 +85,20 @@ external int lwParseSections(
   Pointer<Uint32> sections,
   int n,
   int flags,
+  Pointer<Uint64> out,
+  Pointer<Uint64> detail,
+);
+
+@Native<Int32 Function(Pointer<Uint8>, Size, Uint32, Uint32, Uint32, Pointer<Uint64>, Pointer<Uint64>)>(
+  symbol: 'lw_parse_types',
+  isLeaf: true,
+)
+external int lwParseTypes(
+  Pointer<Uint8> bytes,
+  int len,
+  int frame,
+  int at,
+  int count,
   Pointer<Uint64> out,
   Pointer<Uint64> detail,
 );
@@ -135,10 +151,10 @@ DocTables bindTables(Uint8List document) {
   final block = document.buffer;
   final header = block.asUint64List(0, _headerWords);
   return DocTables(
-    file: _u8(block, header, 143),
-    inflated: _u8(block, header, 144),
-    strings: _u8(block, header, 145),
-    spanStrings: _u8(block, header, 146),
+    file: _u8(block, header, 173),
+    inflated: _u8(block, header, 174),
+    strings: _u8(block, header, 175),
+    spanStrings: _u8(block, header, 176),
     container: ContainerTable.of(
       header[_columnLenAt + 0],
       _u16(block, header, 0),
@@ -338,5 +354,40 @@ DocTables bindTables(Uint8List document) {
       _u32(block, header, 141),
       _u32(block, header, 142),
     ),
+    typePool: TypePoolTable.of(
+      header[_columnLenAt + 143],
+      _u32(block, header, 143),
+      _u8(block, header, 144),
+      _u8(block, header, 145),
+      _u32(block, header, 146),
+      _u32(block, header, 147),
+      _u32(block, header, 148),
+      _u32(block, header, 149),
+      _u32(block, header, 150),
+      _u32(block, header, 151),
+      _u32(block, header, 152),
+      _u32(block, header, 153),
+      _u32(block, header, 154),
+    ),
+    type: TypeTable.of(
+      header[_columnLenAt + 155],
+      _u8(block, header, 155),
+      _u32(block, header, 156),
+      _u32(block, header, 157),
+      _u8(block, header, 158),
+      _u8(block, header, 159),
+      _u8(block, header, 160),
+      _u32(block, header, 161),
+      _u32(block, header, 162),
+      _u32(block, header, 163),
+      _u32(block, header, 164),
+      _u32(block, header, 165),
+      _u32(block, header, 166),
+      _u32(block, header, 167),
+      _u32(block, header, 168),
+      _i32(block, header, 169),
+    ),
+    typeWord: TypeWordTable.of(header[_columnLenAt + 170], _u32(block, header, 170)),
+    typeText: TypeTextTable.of(header[_columnLenAt + 171], _u32(block, header, 171), _u32(block, header, 172)),
   );
 }

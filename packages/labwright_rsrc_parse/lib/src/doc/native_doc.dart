@@ -47,18 +47,25 @@ final class NativeDoc {
   }
 }
 
-int _parseFlags({required bool heaps, required bool spans}) =>
-    (heaps ? ParseFlag.heaps : 0) | (spans ? ParseFlag.spans : 0);
+int _parseFlags({required bool heaps, required bool spans, required bool types}) =>
+    (heaps ? ParseFlag.heaps : 0) | (spans ? ParseFlag.spans : 0) | (types ? ParseFlag.types : 0);
 
-NativeDoc parseNative(Uint8List file, {required bool heaps, bool spans = false}) {
+NativeDoc parseNative(Uint8List file, {required bool heaps, bool spans = false, bool types = true}) {
   final out = Uint64List(1), detail = Uint64List(1);
-  final flags = _parseFlags(heaps: heaps, spans: spans);
+  final flags = _parseFlags(heaps: heaps, spans: spans, types: types);
   final status = lwParse(file.address, file.length, flags, out.address, detail.address);
   if (status != NativeStatus.ok.index) _fail(status, detail[0]);
   return NativeDoc._adopt(out[0]);
 }
 
-NativeDoc parseLooseNative(List<LooseSection> loose, {required bool heaps, bool spans = false}) {
+NativeDoc parseTypesNative(Uint8List bytes, TypeFrame frame, {int at = 0, int count = 0}) {
+  final out = Uint64List(1), detail = Uint64List(1);
+  final status = lwParseTypes(bytes.address, bytes.length, frame.index, at, count, out.address, detail.address);
+  if (status != NativeStatus.ok.index) _fail(status, detail[0]);
+  return NativeDoc._adopt(out[0]);
+}
+
+NativeDoc parseLooseNative(List<LooseSection> loose, {required bool heaps, bool spans = false, bool types = true}) {
   final file = BytesBuilder(copy: false), inflated = BytesBuilder(copy: false);
   final rows = Uint32List(loose.length * looseSectionWords);
   for (final (i, section) in loose.indexed) {
@@ -86,7 +93,7 @@ NativeDoc parseLooseNative(List<LooseSection> loose, {required bool heaps, bool 
     inflatedBytes.length,
     rows.address,
     loose.length,
-    _parseFlags(heaps: heaps, spans: spans),
+    _parseFlags(heaps: heaps, spans: spans, types: types),
     out.address,
     detail.address,
   );

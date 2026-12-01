@@ -300,7 +300,7 @@ class ViModel {
   /// Rebuilds what the type pool decides, after `VCTP` changed: [types], every heap object's
   /// resolved type, [connectorPaneType] and [paneTerminals].
   void reloadTypes() {
-    final pool = _decode(BlockTag.vctp, ViTypePool.new);
+    final pool = _typePool();
     types = pool?.types ?? const <ViType>[];
     for (final heap in heaps) {
       for (final object in heap.madeObjects) {
@@ -324,6 +324,17 @@ class ViModel {
       panelType: _decode(BlockTag.fptd, ViFrontPanelType.new),
       pool: pool,
     );
+  }
+
+  ViTypePool? _typePool() {
+    final buffer = section(BlockTag.vctp.tag);
+    if (buffer == null) return null;
+    if (buffer.isLoaded) {
+      for (final loaded in doc?.sections ?? const <ViSection>[]) {
+        if (loaded.tag == BlockTag.vctp.tag && loaded.index == buffer.index) return ViTypePool.ofSection(loaded);
+      }
+    }
+    return ViTypePool(buffer.bytes);
   }
 
   /// The block [tag]'s first section decoded by [decode], null without one.

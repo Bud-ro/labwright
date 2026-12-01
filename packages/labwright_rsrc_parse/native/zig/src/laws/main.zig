@@ -20,6 +20,7 @@ pub const laws = struct {
     pub const reemit = @import("reemit.zig");
     pub const selector_range = @import("selector_range.zig");
     pub const signal_type = @import("signal_type.zig");
+    pub const type_pool = @import("type_pool.zig");
 };
 
 const law_names = @typeInfo(laws).@"struct".decl_names;

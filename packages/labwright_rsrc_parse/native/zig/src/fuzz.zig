@@ -14,6 +14,8 @@ const cut_file_every = 7;
 const cut_heap_every = 5;
 const cut_stream_every = 5;
 const stray_edit_odds = 8;
+const cut_types_every = 5;
+const wild_run_odds = 4;
 
 const Change = enum { flip_bit, interesting_byte, random_byte, fill, copy, random_word };
 const heap_tags = [_]u32{ lw.heap.tagWord(.block_diagram), lw.heap.tagWord(.front_panel) };
@@ -22,7 +24,7 @@ var current_file: usize = 0;
 var current_round: usize = 0;
 var current_stage: Stage = .file;
 
-const Stage = enum { file, heap, stream, emit };
+const Stage = enum { file, heap, stream, emit, types };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -157,10 +159,67 @@ fn checkDoc(doc: *const lw.Doc) void {
     }
     if (span_text != tables.span_strings.len) @panic("the span texts do not account for the span strings");
     if (tables.span_strings.len > @as(u64, tables.file.len) + tables.inflated.len) @panic("the span strings outgrow the heaps");
+    checkTypes(doc);
     for (tables.fp_graph.items(.plot_names_first), tables.fp_graph.items(.plot_names_count), tables.fp_graph.items(.plot_colors_first), tables.fp_graph.items(.plot_colors_count)) |names_first, names_count, colors_first, colors_count| {
         if (@as(u64, names_first) + names_count > tables.plot_name.len) @panic("a plot name range leaves the table");
         if (@as(u64, colors_first) + colors_count > tables.plot_color.len) @panic("a plot color range leaves the table");
     }
+}
+
+fn checkTypes(doc: *const lw.Doc) void {
+    const tables = &doc.tables;
+    const pools = tables.type_pool;
+    const rows = tables.type;
+    var types: u64 = 0;
+    var words: u64 = 0;
+    var texts: u64 = 0;
+    var bodies: u64 = 0;
+    for (0..pools.len) |pool| {
+        const section = @backingInt(pools.items(.section)[pool]);
+        if (section >= tables.section.len) @panic("a type pool names no section");
+        const body_len: u64 = tables.section.items(.body_len)[section];
+        bodies += body_len;
+        const first = pools.items(.types_first)[pool];
+        const count = pools.items(.types_count)[pool];
+        const bases = pools.items(.bases_count)[pool];
+        if (first != types or pools.items(.bases_first)[pool] != types + count) @panic("the type rows of the pools do not lie back to back");
+        types += @as(u64, count) + bases;
+        if (types > rows.len) @panic("a pool's types leave the table");
+        if (@as(u64, pools.items(.descriptors_at)[pool]) + pools.items(.descriptors_len)[pool] > body_len) @panic("a pool's descriptors leave the body");
+        if (pools.items(.fault)[pool] != .none and (count != 0 or bases != 0 or pools.items(.top_level_count)[pool] != 0)) @panic("a faulted pool has rows");
+        if (pools.items(.fault_at)[pool] > body_len) @panic("a fault lies outside the body");
+        for (first..first + count + bases + 1) |row| {
+            if (row == first + count) {
+                if (pools.items(.top_level_first)[pool] != words) @panic("a top-level list does not follow the words of its descriptors");
+                words += pools.items(.top_level_count)[pool];
+                if (words > tables.type_word.len) @panic("a top-level list leaves the table");
+            }
+            if (row == first + count + bases) break;
+            const end = @as(u64, rows.items(.bytes_at)[row]) + rows.items(.bytes_len)[row];
+            if (rows.items(.bytes_len)[row] < lw.types.head.len or end > body_len) @panic("a descriptor leaves the body");
+            if (rows.items(.body_end)[row] < rows.items(.bytes_at)[row] + lw.types.head.len or rows.items(.body_end)[row] > end) @panic("a body end leaves its descriptor");
+            const label_end = @as(u64, rows.items(.label_at)[row]) + rows.items(.label_len)[row];
+            if (rows.items(.label_at)[row] < rows.items(.body_end)[row] or label_end > end) @panic("a label leaves its descriptor");
+            if (rows.items(.words_first)[row] != words) @panic("the type words do not lie back to back");
+            words += rows.items(.words_count)[row];
+            if (rows.items(.texts_first)[row] != texts) @panic("the type texts do not lie back to back");
+            const texts_count = rows.items(.texts_count)[row];
+            if (texts + texts_count > tables.type_text.len) @panic("a descriptor's texts leave the table");
+            for (tables.type_text.items(.text_at)[@intCast(texts)..][0..texts_count], tables.type_text.items(.text_len)[@intCast(texts)..][0..texts_count]) |at, len| {
+                if (at < rows.items(.bytes_at)[row] or @as(u64, at) + len > end) @panic("a type text leaves its descriptor");
+            }
+            texts += texts_count;
+            const base = @backingInt(rows.items(.base)[row]);
+            if ((rows.items(.shape)[row] == .typedef) != (base >= 0)) @panic("a base does not follow its typedef");
+            if (base >= 0 and (base <= row or base < first + count or base >= first + count + bases)) @panic("a base leaves the rows of its pool");
+        }
+    }
+    if (types != rows.len) @panic("the pools do not account for every type");
+    if (words != tables.type_word.len) @panic("the types do not account for every word");
+    if (texts != tables.type_text.len) @panic("the types do not account for every text");
+    if (bodies > @as(u64, tables.file.len) + tables.inflated.len) @panic("the bodies decoded for types outgrow the bytes");
+    const bound = 2 * bodies / lw.tables.min_descriptor_bytes;
+    if (rows.len > bound or tables.type_word.len > bound or tables.type_text.len > bodies) @panic("the type tables outgrow their bodies");
 }
 
 fn fuzzEmit(gpa: std.mem.Allocator, random: std.Random, doc: *const lw.Doc, payload: []u8) !void {
@@ -228,6 +287,8 @@ pub fn main(init: std.process.Init) !void {
     var refused: usize = 0;
     var walked: usize = 0;
     var opened: usize = 0;
+    var typed: usize = 0;
+    var faulted: usize = 0;
     var index: usize = seed % stride;
     while (index < files.items.len) : (index += stride) {
         const file = files.items[index];
@@ -272,6 +333,25 @@ pub fn main(init: std.process.Init) !void {
                     checkDoc(&doc);
                     walked += 1;
                 }
+                if (tag == lw.catalogue.BlockTag.vctp.word() and body.len >= word_len) {
+                    current_stage = .types;
+                    scratch.clearRetainingCapacity();
+                    try scratch.appendSlice(gpa, body);
+                    mutate(random, scratch.items);
+                    if (round % cut_types_every == cut_types_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
+                    const frame = if (random.boolean()) .pool else random.enumValue(lw.tables.TypeFrame);
+                    const wild = random.uintLessThan(u8, wild_run_odds) == 0;
+                    const run: lw.TypeRun = .{
+                        .frame = frame,
+                        .at = if (wild) random.int(u32) else lw.types.pool.descriptors,
+                        .count = if (wild) random.int(u32) else std.mem.readInt(u32, body[0..word_len], .big),
+                    };
+                    const doc = try lw.Doc.fromTypes(gpa, scratch.items, run);
+                    defer doc.deinit(gpa);
+                    checkDoc(&doc);
+                    typed += 1;
+                    faulted += @intFromBool(doc.tables.type_pool.items(.fault)[0] != .none);
+                }
                 if (sections.items(.compressed)[row] != 0) {
                     current_stage = .stream;
                     const stored = whole.stored(@fromBackingInt(@intCast(row)));
@@ -293,5 +373,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d}\n", .{ files.items.len, parsed, refused, walked, opened });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted });
 }

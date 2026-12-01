@@ -34,7 +34,7 @@ hooks:
 through the same binding, tests and benchmarks. A relative path counts from that `pubspec.yaml`. `zig build test` runs the library's own tests, `zig build wasm`
 builds it for `wasm32-freestanding`, and `zig build bench -- <directory> [passes]` times it
 over a directory of VIs. `zig build fuzz -- <directory> [rounds] [seed] [stride]` parses, walks,
-inflates and re-emits mutations of every VI in a `ReleaseSafe` build, where an out-of-bounds
+inflates, decodes the types of and re-emits mutations of every VI in a `ReleaseSafe` build, where an out-of-bounds
 index or an overflow stops the run with the file and round it happened on.
 
 `native/labwright_rsrc.h` is the whole contract, generated from `tool/doc_schema.dart`: a few
@@ -54,7 +54,15 @@ stopped and the bytes graded `semantic` and `valueKindKnown`. A row is 22 bytes 
 outnumber the objects about nine to one, so a parse that does not ask for them pays nothing.
 `HeapSpans` reads the rows of one heap, each as a `HeapSpanInfo` with the names the catalogues
 give it.
-The heap, attribute, class and block-tag catalogues in `lib/src/generated/catalogue.dart` and
+A parse decodes the type descriptors of every `VCTP` section unless told not to
+(`LW_PARSE_TYPES`, `ViDoc.parse(bytes, types: false)`): a row of `type_pool` per section, a row
+of `type` per descriptor with the word and the ranges of `type_word` and `type_text` its body
+grammar gives, and after the rows an index names, a row per inline base of a typedef. A pool that
+does not decode keeps its row, which names the fault and where it lies, and has no other rows.
+`lw_parse_types` decodes a run of descriptors that is not a section of a file, in the inline
+grammar of LabVIEW 8.5 and older too. `ViTypePool`, `ViTypeRun` and `ViType` read the rows; the
+bytes between a decoded body and its label are `ViType.undecoded`.
+The heap, attribute, class, block-tag, type-code and refnum-kind catalogues in `lib/src/generated/catalogue.dart` and
 `native/zig/src/catalogue.zig` are generated from `tool/catalogue_schema.dart` by the same
 `tool/gen_doc_tables.dart`.
 

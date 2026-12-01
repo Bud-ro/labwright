@@ -18,7 +18,7 @@ fn report(detail: ?*u64, diagnostic: lw.Diagnostic, status: t.Status) t.Status {
 export fn lw_parse(file: [*]const u8, len: usize, flags: t.ParseFlags, out: *?*t.Header, detail: ?*u64) t.Status {
     var diagnostic: lw.Diagnostic = .{};
     out.* = null;
-    const doc = lw.Doc.parse(allocator, file[0..len], .{ .heaps = flags.heaps, .spans = flags.spans, .diagnostic = &diagnostic }) catch |err| {
+    const doc = lw.Doc.parse(allocator, file[0..len], .{ .heaps = flags.heaps, .spans = flags.spans, .types = flags.types, .diagnostic = &diagnostic }) catch |err| {
         return report(detail, diagnostic, t.statusOf(err));
     };
     out.* = @ptrCast(doc.block.ptr);
@@ -41,10 +41,21 @@ export fn lw_parse_sections(
     const doc = lw.Doc.fromSections(allocator, file[0..file_len], inflated[0..inflated_len], sections[0..n], .{
         .heaps = flags.heaps,
         .spans = flags.spans,
+        .types = flags.types,
         .diagnostic = &diagnostic,
     }) catch |err| return report(detail, diagnostic, t.statusOf(err));
     out.* = @ptrCast(doc.block.ptr);
     return report(detail, diagnostic, .ok);
+}
+
+export fn lw_parse_types(data: [*]const u8, len: usize, frame: u32, at: u32, count: u32, out: *?*t.Header, detail: ?*u64) t.Status {
+    out.* = null;
+    const named = std.enums.fromInt(t.TypeFrame, frame) orelse return report(detail, .{ .detail = frame }, .bad_type_frame);
+    const doc = lw.Doc.fromTypes(allocator, data[0..len], .{ .frame = named, .at = at, .count = count }) catch |err| {
+        return report(detail, .{}, t.statusOf(err));
+    };
+    out.* = @ptrCast(doc.block.ptr);
+    return report(detail, .{}, .ok);
 }
 
 fn blockOf(header: *const t.Header) lw.Block {
@@ -153,4 +164,32 @@ test "loose sections become a document through the C ABI, or name the one out of
     try std.testing.expectEqual(t.Status.bad_section_span, lw_parse_sections(&stored, stored.len, &inflated, inflated.len, &sections, sections.len, .{}, &doc, &detail));
     try std.testing.expectEqual(null, doc);
     try std.testing.expectEqual(1, detail);
+}
+
+test "a run of type descriptors becomes a document through the C ABI, or names the frame it does not know" {
+    const pool = [_]u8{ 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1, 0, 0 };
+    var doc: ?*t.Header = null;
+    var detail: u64 = 0;
+    try std.testing.expectEqual(t.Status.ok, lw_parse_types(&pool, pool.len, @backingInt(t.TypeFrame.pool), 0, 0, &doc, &detail));
+    const header = doc.?;
+    try std.testing.expectEqualSlices(u32, &.{1}, column(u32, header, .type_pool_types_count));
+    try std.testing.expectEqualSlices(u8, &.{0x21}, column(u8, header, .type_code));
+    try std.testing.expectEqualSlices(u32, &.{0}, column(u32, header, .type_word_value));
+    try std.testing.expectEqualSlices(u32, &.{pool.len}, column(u32, header, .section_body_len));
+    try std.testing.expectEqualSlices(u8, &pool, column(u8, header, .arena_file));
+    lw_free(header);
+
+    try std.testing.expectEqual(t.Status.ok, lw_parse_types(&pool, pool.len - 1, @backingInt(t.TypeFrame.pool), 0, 0, &doc, null));
+    try std.testing.expectEqualSlices(u8, &.{@backingInt(t.TypeFault.top_level_list)}, column(u8, doc.?, .type_pool_fault));
+    try std.testing.expectEqual(0, column(u8, doc.?, .type_code).len);
+    lw_free(doc);
+
+    try std.testing.expectEqual(t.Status.ok, lw_parse_types(&pool, pool.len, @backingInt(t.TypeFrame.inline_run), 4, 1, &doc, null));
+    try std.testing.expectEqualSlices(u32, &.{ 4, 4 }, &.{ column(u32, doc.?, .type_pool_descriptors_at)[0], column(u32, doc.?, .type_pool_descriptors_len)[0] });
+    lw_free(doc);
+
+    const unknown_frame = std.enums.values(t.TypeFrame).len;
+    try std.testing.expectEqual(t.Status.bad_type_frame, lw_parse_types(&pool, pool.len, unknown_frame, 0, 0, &doc, &detail));
+    try std.testing.expectEqual(null, doc);
+    try std.testing.expectEqual(unknown_frame, detail);
 }

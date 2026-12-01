@@ -91,11 +91,7 @@ final class ViDataTypeHeapInline extends ViDataTypeHeap {
     final entryCountOffset = _entryCountOffsetIn(view);
     assert(entryCountOffset != null, 'the inline form tiles the payload');
     _entryCountOffset = entryCountOffset!;
-    final pool = Uint8List.sublistView(view);
-    types = [
-      for (final at in descriptorOffsets(pool, _descriptors.offset, _count.read(view)))
-        ViType.at(pool, at, view.getUint16(at), legacy: true),
-    ];
+    types = ViTypeRun.inline(Uint8List.sublistView(view), _descriptors.offset, _count.read(view)).types;
     assert(
       Iterable<int>.generate(count).every((i) => typeIndexAt(i) < types.length),
       'every entry indexes an inline type',

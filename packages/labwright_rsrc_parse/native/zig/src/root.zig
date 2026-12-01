@@ -11,6 +11,7 @@ pub const inflate = @import("inflate.zig");
 pub const snippet = @import("snippet.zig");
 pub const spans = @import("spans.zig");
 pub const tables = @import("tables.zig");
+pub const types = @import("types.zig");
 
 pub const Block = builder.Block;
 pub const block_alignment = builder.block_alignment;
@@ -21,11 +22,14 @@ pub const EmitOptions = emit_file.Options;
 pub const LooseSection = tables.LooseSection;
 pub const ParseError = container.ParseError;
 pub const SectionsError = error{ OutOfMemory, BadSectionSpan };
+pub const TypeRun = types.Run;
+pub const TypesError = error{ OutOfMemory, TooLarge };
 pub const Tables = tables.Tables;
 
 pub const ParseOptions = struct {
     heaps: bool = true,
     spans: bool = false,
+    types: bool = true,
     diagnostic: ?*Diagnostic = null,
 };
 
@@ -41,6 +45,7 @@ pub const Doc = struct {
         try inflate.inflateSections(&b, file);
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
+        if (options.types) try types.decodePools(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
@@ -71,7 +76,20 @@ pub const Doc = struct {
         b.inflated = try gpa.dupe(u8, inflated);
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
+        if (options.types) try types.decodePools(&b, file);
         return .fromBlock(try b.seal(file));
+    }
+
+    pub fn fromTypes(gpa: Allocator, data: []const u8, run: TypeRun) TypesError!Doc {
+        if (data.len > tables.max_file_bytes) return error.TooLarge;
+        var b: builder.Builder = .{ .gpa = gpa };
+        defer b.deinit();
+        const list = &b.lists.section;
+        const row = try builder.add(tables.Section, list, gpa);
+        list.items(.stored_len)[row] = @intCast(data.len);
+        list.items(.body_len)[row] = @intCast(data.len);
+        try types.decodeRun(&b, data, row, run);
+        return .fromBlock(try b.seal(data));
     }
 
     pub fn fromBlock(block: Block) Doc {

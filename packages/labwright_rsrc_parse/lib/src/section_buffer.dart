@@ -50,6 +50,8 @@ class ViSectionBuffer {
 
   int get length => _length;
 
+  bool get isLoaded => !_edited;
+
   /// Whether the payload differs from the one loaded.
   bool get edited {
     if (!_edited) return false;

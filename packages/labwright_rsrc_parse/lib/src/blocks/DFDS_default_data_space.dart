@@ -130,7 +130,7 @@ Map<int, DfdsContext> dataSpaceContexts(Iterable<ViSection> sections) {
       case 'vers':
         version ??= ViVersBlock(section.stored).versionWord;
       case 'VCTP':
-        pool ??= ViTypePool(section.bytes);
+        pool ??= ViTypePool.ofSection(section);
       case 'TM80':
         maps[section.index] = ViTypeMap(section.bytes);
       case 'DFDS':
@@ -376,12 +376,9 @@ final class _Walk {
     } else {
       final typeCount = _u32(at);
       at += 4;
-      final pool = Uint8List.sublistView(view);
-      final types = [
-        for (final offset in descriptorOffsets(pool, at, typeCount))
-          ViType.at(pool, offset, view.getUint16(offset), legacy: true),
-      ];
-      at = types.isEmpty ? at : types.last.end;
+      final run = ViTypeRun.inline(Uint8List.sublistView(view), at, typeCount);
+      final types = run.types;
+      at = run.end;
       final hasValue = _u2p2(at);
       at += hasValue.width;
       if (hasValue.value != 0) {

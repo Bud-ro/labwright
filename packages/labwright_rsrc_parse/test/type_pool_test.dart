@@ -6,62 +6,6 @@ import 'package:test/test.dart';
 import 'test_util.dart';
 
 void main() {
-  test('every type code decodes to its kind; an unlisted code is unknown and retained', () {
-    const rows = <(int, ViDataType)>[
-      (TypeCode.boolean, ViDataType.boolean),
-      (TypeCode.i32, ViDataType.i32),
-      (TypeCode.u32, ViDataType.u32),
-      (TypeCode.dbl, ViDataType.dbl),
-      (TypeCode.string, ViDataType.string),
-      (TypeCode.path, ViDataType.path),
-      (TypeCode.variant, ViDataType.variant),
-      (TypeCode.ptr, ViDataType.ptr),
-    ];
-    final pool = ViTypePool(
-      poolOf([
-        for (final (code, _) in rows)
-          switch (code) {
-            TypeCode.i32 || TypeCode.u32 || TypeCode.dbl => numeric(code),
-            TypeCode.string || TypeCode.path => descriptor(code, [0xff, 0xff, 0xff, 0xff]),
-            _ => descriptor(code, []),
-          },
-        descriptor(0x31, [1, 2, 3]),
-      ]),
-    );
-    expect(pool.types.map((t) => t.kind), [for (final (_, kind) in rows) kind, ViDataType.unknown]);
-    expect((pool[0].code, pool[0].label), (TypeCode.boolean, null));
-    expect(pool[0].undecoded, isEmpty);
-    final unknown = pool.types.last;
-    expect(unknown.code, 0x31);
-    expect(unknown.undecoded, [1, 2, 3]);
-    expect(pool.serialize(), pool.serialize());
-  });
-
-  test('labels: flag 0x40 marks a Pascal label after the body, padded to an even length', () {
-    final pool = ViTypePool(
-      poolOf([
-        numeric(TypeCode.i16, name: 'y'),
-        numeric(TypeCode.u32, name: 'Time'),
-        descriptor(TypeCode.boolean, [], name: 'status'),
-        descriptor(TypeCode.variant, [], name: 'X'),
-        numeric(TypeCode.i8),
-      ]),
-    );
-    expect(pool.types.map((t) => t.label), ['y', 'Time', 'status', 'X', null]);
-    expect(pool.types.map((t) => t.hasLabel), [true, true, true, true, false]);
-    expect((pool[1] as ViNumericType).property, 0);
-    expect(namedTypes(pool.types).map((t) => t.label), ['y', 'Time', 'status', 'X']);
-    expect(
-      () => ViTypePool(
-        poolOf([
-          u8([0, 6, 0x40, TypeCode.i16, 0, 9]),
-        ]),
-      ),
-      throwsA(isA<AssertionError>()),
-      reason: 'the label must end the descriptor',
-    );
-  });
-
   test('clusters index their members; fields resolve against the pool', () {
     final pool = ViTypePool(
       poolOf([
@@ -77,14 +21,40 @@ void main() {
     expect(fields.map((f) => f.kind), [ViDataType.boolean, ViDataType.i32]);
     expect(fields[1].label, 'handle');
     expect(clusterFields(pool[0], pool.types), isEmpty);
+    expect(namedTypes(pool.types).map((t) => t.label), ['handle', 'pair']);
+  });
+
+  test('a pool reads the rows of its section, or decodes loose bytes, and throws the fault of one that does not', () {
+    final bytes = poolOf(
+      [
+        descriptor(TypeCode.enumU16, [0, 2, 6, ...'Rising'.codeUnits, 7, ...'Falling'.codeUnits, 0, 0], name: 'Edge'),
+        descriptor(TypeCode.refnum, [0, 1, 0, 1, 0, 0]),
+        descriptor(TypeCode.function, [0, 1, 0, 0, 9, 9]),
+      ],
+      topLevel: [2, 0],
+    );
+    final section = ViSection.loose('VCTP', bytes);
+    for (final pool in [ViTypePool(bytes), ViTypePool.ofSection(section)]) {
+      final edge = pool[0] as ViEnumType;
+      expect(edge.items, ['Rising', 'Falling']);
+      expect((edge.label, edge.property, edge.kind), ('Edge', 0, ViDataType.enumU16));
+      final log = pool[1] as ViRefnumType;
+      expect((log.refnumKind, log.clientCount, log.clientIndexAt(0)), (ViRefnumKind.dataLog, 1, 0));
+      expect((pool[2] as ViFunctionType).undecoded, [9, 9]);
+      expect(pool.topLevelIndices, [2, 0]);
+      expect(pool.descriptorsEnd, bytes.length - 6);
+      expect(pool.serialize(), bytes);
+    }
+    expect(section.doc.tables.typePool.length, 1);
+    expect(typePoolFrames(bytes), isTrue);
+    expect(typePoolFrames(Uint8List.sublistView(bytes, 0, bytes.length - 1)), isFalse);
     expect(
       () => ViTypePool(
         poolOf([
           descriptor(TypeCode.cluster, [3, 0xe7]),
         ]),
       ),
-      throwsA(isA<AssertionError>()),
-      reason: 'a member count that overruns the descriptor',
+      throwsA(isA<ViFormatException>().having((e) => e.message, 'message', 'type descriptors: body at 8')),
     );
   });
 
@@ -109,19 +79,6 @@ void main() {
     expect((g.dimCount, g.dimSizeAt(1), g.elementIndex, g.label), (2, 4, 0, 'grid'));
   });
 
-  test('enums: Pascal items padded to an even length, then a property byte', () {
-    final pool = ViTypePool(
-      poolOf([
-        descriptor(TypeCode.enumU16, [0, 2, ...'Rising'.codeUnits, ...'Falling'.codeUnits, 0, 0], name: 'Edge'),
-        descriptor(TypeCode.enumU8, [0, 2, ...'FP'.codeUnits, ...'BD'.codeUnits, 0]),
-      ]),
-    );
-    final e = pool[0] as ViEnumType;
-    expect((e.itemCount, e.label, e.property), (2, 'Edge', 0));
-    expect(e.items, ['Rising', 'Falling']);
-    expect((pool[1] as ViEnumType).items, ['FP', 'BD']);
-  });
-
   test('typedefs: id, path components and the inline base to the end; the base carries the label', () {
     List<int> base(List<int> d) => [...d]..[1] += 4;
     final pool = ViTypePool(
@@ -142,25 +99,6 @@ void main() {
     expect(b.declaredLength - b.length, 4);
     expect(clusterFields(b, pool.types).map((f) => f.kind), [ViDataType.boolean, ViDataType.i32]);
     expect(serializedDefaultSize(t, pool.types), 5);
-  });
-
-  test('retained bodies: refnum kind, function parameters, and the rest as undecoded bytes', () {
-    final pool = ViTypePool(
-      poolOf([
-        descriptor(TypeCode.refnum, [0, 8, 0, 0, 0, 2, 0, 0], name: 'This VI'),
-        descriptor(TypeCode.function, [0, 2, 0, 0, 0, 0, 9, 9, 9, 9]),
-        descriptor(TypeCode.tag, [0xff, 0xff, 0xff, 0xff, 0, 4, 5, 6]),
-      ]),
-    );
-    final r = pool[0] as ViRefnumType;
-    expect((r.refKind, r.label), (8, 'This VI'));
-    expect(r.undecoded, [0, 0, 0, 2, 0, 0]);
-    final f = pool[1] as ViFunctionType;
-    expect((f.parameterCount, f.parameterIndexAt(1)), (2, 0));
-    expect(f.undecoded, [9, 9, 9, 9]);
-    final g = pool[2] as ViTagType;
-    expect(g.tagKind, 4);
-    expect(g.undecoded, [5, 6]);
   });
 
   test('serializedDefaultSize: fixed-width leaves, cluster is the member sum, variable/unknown are null', () {
@@ -191,23 +129,6 @@ void main() {
     expect([for (var i = 0; i < 13; i++) sz(i)], [0, 1, 2, 4, 8, 8, 16, 32, 1, 2, 4, 1, 4]);
     expect([for (var i = 13; i < 17; i++) sz(i)], [null, null, null, null]);
     expect((sz(17), sz(18)), (13, null));
-  });
-
-  test('the top-level list follows the descriptors and must tile the payload', () {
-    final pool = ViTypePool(
-      poolOf(
-        [
-          descriptor(TypeCode.string, [0xff, 0xff, 0xff, 0xff]),
-          descriptor(TypeCode.boolean, []),
-        ],
-        topLevel: [1, 0, 1],
-      ),
-    );
-    expect((pool.topLevelCount, pool.topLevelIndexAt(2)), (3, 1));
-    expect(pool.topLevelIndices, [1, 0, 1]);
-    expect(() => ViTypePool(u8([0, 0, 0, 1, 0, 4, 0, 0x30, 0, 1])), throwsA(isA<AssertionError>()));
-    expect(() => ViTypePool(u8([0, 0, 0, 5])), throwsA(isA<AssertionError>()));
-    expect(() => ViTypePool(Uint8List(0)), throwsA(isA<AssertionError>()));
   });
 
   test('typeKindHistogram counts kinds, most-frequent first', () {

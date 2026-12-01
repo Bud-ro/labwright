@@ -29,8 +29,12 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../doc/vi_doc.dart' show ViSection;
+import '../doc/vi_doc.dart' show ViDoc, ViSection;
+import '../generated/catalogue.dart';
+import '../generated/doc_tables.dart';
 import '../viparse.dart';
+
+export '../generated/catalogue.dart' show TypeCode, ViDataType, ViRefnumKind, ViTypeCode;
 
 /// One type descriptor, the grammar `TM80` and `DTHP` reuse inline.
 abstract final class VctpDescriptor {
@@ -53,244 +57,167 @@ enum ViTypeFlag {
   final int mask;
 }
 
-/// The data type a descriptor's type code names.
-enum ViDataType {
-  voidType,
-  i8,
-  i16,
-  i32,
-  i64,
-  u8,
-  u16,
-  u32,
-  u64,
-  sgl,
-  dbl,
-  ext,
-  complexSgl,
-  complexDbl,
-  complexExt,
-  enumU8,
-  enumU16,
-  enumU32,
-  boolean,
-  string,
-  cString,
-  pascalString,
-  subString,
-  path,
-  picture,
-  tag,
-  array,
-  arrayDataPointer,
-  subArray,
-  cluster,
-  variant,
-  measureData,
-  complexFixedPoint,
-  fixedPoint,
-  refnum,
-  block,
-  typeBlock,
-  voidBlock,
-  alignedBlock,
-  repeatedBlock,
-  alignmentMarker,
-  ptr,
-  ptrTo,
-  function,
-  typeDef,
-  polyVi,
-  unknown;
-
+extension ViDataTypeNumeric on ViDataType {
   /// Whether the type is an integer, float, complex or enum scalar.
   bool get isNumeric => switch (this) {
-    i8 || i16 || i32 || i64 || u8 || u16 || u32 || u64 => true,
-    sgl || dbl || ext || complexSgl || complexDbl || complexExt => true,
-    enumU8 || enumU16 || enumU32 => true,
+    ViDataType.i8 ||
+    ViDataType.i16 ||
+    ViDataType.i32 ||
+    ViDataType.i64 ||
+    ViDataType.u8 ||
+    ViDataType.u16 ||
+    ViDataType.u32 ||
+    ViDataType.u64 => true,
+    ViDataType.sgl ||
+    ViDataType.dbl ||
+    ViDataType.ext ||
+    ViDataType.complexSgl ||
+    ViDataType.complexDbl ||
+    ViDataType.complexExt => true,
+    ViDataType.enumU8 || ViDataType.enumU16 || ViDataType.enumU32 => true,
     _ => false,
   };
 }
 
-/// The type codes at descriptor offset 3.
-abstract final class TypeCode {
-  static const int voidType = 0x00;
-  static const int i8 = 0x01;
-  static const int i16 = 0x02;
-  static const int i32 = 0x03;
-  static const int i64 = 0x04;
-  static const int u8 = 0x05;
-  static const int u16 = 0x06;
-  static const int u32 = 0x07;
-  static const int u64 = 0x08;
-  static const int sgl = 0x09;
-  static const int dbl = 0x0a;
-  static const int ext = 0x0b;
-  static const int complexSgl = 0x0c;
-  static const int complexDbl = 0x0d;
-  static const int complexExt = 0x0e;
-  static const int enumU8 = 0x15;
-  static const int enumU16 = 0x16;
-  static const int enumU32 = 0x17;
-  static const int unitSgl = 0x19;
-  static const int unitDbl = 0x1a;
-  static const int unitExt = 0x1b;
-  static const int unitComplexSgl = 0x1c;
-  static const int unitComplexDbl = 0x1d;
-  static const int unitComplexExt = 0x1e;
-  static const int booleanU16 = 0x20;
-  static const int boolean = 0x21;
-  static const int string = 0x30;
-  static const int path = 0x32;
-  static const int picture = 0x33;
-  static const int cString = 0x34;
-  static const int pascalString = 0x35;
-  static const int tag = 0x37;
-  static const int subString = 0x3f;
-  static const int array = 0x40;
-  static const int arrayDataPointer = 0x41;
-  static const int subArray = 0x4f;
-  static const int cluster = 0x50;
-  static const int variant = 0x53;
-  static const int measureData = 0x54;
-  static const int complexFixedPoint = 0x5e;
-  static const int fixedPoint = 0x5f;
-  static const int block = 0x60;
-  static const int typeBlock = 0x61;
-  static const int voidBlock = 0x62;
-  static const int alignedBlock = 0x63;
-  static const int repeatedBlock = 0x64;
-  static const int alignmentMarker = 0x65;
-  static const int refnum = 0x70;
-  static const int ptr = 0x80;
-  static const int ptrTo = 0x83;
-  static const int function = 0xf0;
-  static const int typeDef = 0xf1;
-  static const int polyVi = 0xf2;
-}
-
-const Map<int, ViDataType> _typeCodes = {
-  TypeCode.voidType: ViDataType.voidType,
-  TypeCode.i8: ViDataType.i8,
-  TypeCode.i16: ViDataType.i16,
-  TypeCode.i32: ViDataType.i32,
-  TypeCode.i64: ViDataType.i64,
-  TypeCode.u8: ViDataType.u8,
-  TypeCode.u16: ViDataType.u16,
-  TypeCode.u32: ViDataType.u32,
-  TypeCode.u64: ViDataType.u64,
-  TypeCode.sgl: ViDataType.sgl,
-  TypeCode.dbl: ViDataType.dbl,
-  TypeCode.ext: ViDataType.ext,
-  TypeCode.complexSgl: ViDataType.complexSgl,
-  TypeCode.complexDbl: ViDataType.complexDbl,
-  TypeCode.complexExt: ViDataType.complexExt,
-  TypeCode.enumU8: ViDataType.enumU8,
-  TypeCode.enumU16: ViDataType.enumU16,
-  TypeCode.enumU32: ViDataType.enumU32,
-  TypeCode.boolean: ViDataType.boolean,
-  TypeCode.string: ViDataType.string,
-  TypeCode.path: ViDataType.path,
-  TypeCode.picture: ViDataType.picture,
-  TypeCode.cString: ViDataType.cString,
-  TypeCode.pascalString: ViDataType.pascalString,
-  TypeCode.tag: ViDataType.tag,
-  TypeCode.subString: ViDataType.subString,
-  TypeCode.array: ViDataType.array,
-  TypeCode.arrayDataPointer: ViDataType.arrayDataPointer,
-  TypeCode.subArray: ViDataType.subArray,
-  TypeCode.cluster: ViDataType.cluster,
-  TypeCode.variant: ViDataType.variant,
-  TypeCode.measureData: ViDataType.measureData,
-  TypeCode.complexFixedPoint: ViDataType.complexFixedPoint,
-  TypeCode.fixedPoint: ViDataType.fixedPoint,
-  TypeCode.block: ViDataType.block,
-  TypeCode.typeBlock: ViDataType.typeBlock,
-  TypeCode.voidBlock: ViDataType.voidBlock,
-  TypeCode.alignedBlock: ViDataType.alignedBlock,
-  TypeCode.repeatedBlock: ViDataType.repeatedBlock,
-  TypeCode.alignmentMarker: ViDataType.alignmentMarker,
-  TypeCode.refnum: ViDataType.refnum,
-  TypeCode.ptr: ViDataType.ptr,
-  TypeCode.ptrTo: ViDataType.ptrTo,
-  TypeCode.function: ViDataType.function,
-  TypeCode.typeDef: ViDataType.typeDef,
-  TypeCode.polyVi: ViDataType.polyVi,
+ViDataType? dataTypeOfCode(int code) => switch (ViTypeCode.fromByte(code).kind) {
+  ViDataType.unknown => null,
+  final kind => kind,
 };
-
-ViDataType? dataTypeOfCode(int code) => _typeCodes[code];
 
 const int _descriptorHead = 4;
 
 /// The length word of a string, path or array dimension whose size is not fixed.
 const int kViUnboundedLength = 0xffffffff;
 
+Never _faulted(DocTables tables, int pool) => throw ViFormatException(
+  'type descriptors: ${TypeFault.of(tables.typePool.fault[pool]).name} at ${tables.typePool.faultAt[pool]}',
+);
+
+final class ViTypeRun {
+  ViTypeRun._(this._doc, this._pool, this.bytes) {
+    if (_tables.typePool.fault[_pool] != TypeFault.none.index) _faulted(_tables, _pool);
+  }
+
+  factory ViTypeRun.inline(Uint8List bytes, int at, int count) =>
+      ViTypeRun._(ViDoc.ofTypes(bytes, TypeFrame.inlineRun, at: at, count: count), 0, bytes);
+
+  factory ViTypeRun._loose(Uint8List bytes, TypeFrame frame) => ViTypeRun._(ViDoc.ofTypes(bytes, frame), 0, bytes);
+
+  final ViDoc _doc;
+
+  late final DocTables _tables = _doc.tables;
+
+  final int _pool;
+
+  final Uint8List bytes;
+
+  late final List<ViType?> _rows = List<ViType?>.filled(
+    _tables.typePool.typesCount[_pool] + _tables.typePool.basesCount[_pool],
+    null,
+  );
+
+  ViType _typeAt(int row) => _rows[row - _tables.typePool.typesFirst[_pool]] ??= ViType._of(this, row);
+
+  late final List<ViType> types = List.unmodifiable([
+    for (var i = 0, first = _tables.typePool.typesFirst[_pool]; i < _tables.typePool.typesCount[_pool]; i++)
+      _typeAt(first + i),
+  ]);
+
+  int get end => _tables.typePool.descriptorsAt[_pool] + _tables.typePool.descriptorsLen[_pool];
+
+  int get _topLevelCount => _tables.typePool.topLevelCount[_pool];
+
+  int _topLevelIndexAt(int index) => _tables.typeWord.value[_tables.typePool.topLevelFirst[_pool] + index];
+}
+
 /// One type descriptor: a view over [bytes] from [offset] for [length] bytes.
 ///
 /// Subclasses expose the body their type code selects. Bytes between the decoded body and
 /// the label, or to the end for codes whose body is not decoded, are [undecoded].
 sealed class ViType {
-  ViType._(this.bytes, this.offset, this.length, int bodyEnd, {bool exact = true})
-    : _bodyEnd = bodyEnd,
-      _labelStart = _findLabel(bytes, offset, length, bodyEnd, exact),
-      kind = _typeCodes[bytes[offset + VctpDescriptor.typeCode.offset]] ?? ViDataType.unknown {
-    label = hasLabel ? String.fromCharCodes(bytes, _labelStart + 1, _labelStart + 1 + bytes[_labelStart]) : null;
+  ViType._(this._run, this._row) : kind = ViTypeCode.fromByte(_run._tables.type.code[_row]).kind;
+
+  factory ViType._of(ViTypeRun run, int row) {
+    final code = run._tables.type.code[row];
+    return switch (TypeShape.of(run._tables.type.shape[row])) {
+      TypeShape.empty => switch (code) {
+        TypeCode.voidType => ViVoidType._(run, row),
+        TypeCode.booleanU16 || TypeCode.boolean => ViBooleanType._(run, row),
+        TypeCode.cString => ViStringType._(run, row),
+        TypeCode.variant => ViVariantType._(run, row),
+        _ => ViPointerType._(run, row),
+      },
+      TypeShape.numeric => ViNumericType._(run, row),
+      TypeShape.enumeration => ViEnumType._(run, row),
+      TypeShape.unit => ViUnitType._(run, row),
+      TypeShape.string => ViStringType._(run, row),
+      TypeShape.tag => ViTagType._(run, row),
+      TypeShape.array => ViArrayType._(run, row),
+      TypeShape.cluster => ViClusterType._(run, row),
+      TypeShape.measureData => ViMeasureDataType._(run, row),
+      TypeShape.refnum => ViRefnumType._(run, row),
+      TypeShape.pointerTo => ViPointerType._(run, row),
+      TypeShape.function => ViFunctionType._(run, row),
+      TypeShape.typedef => ViTypedefType._(run, row),
+      TypeShape.polyVi => ViPolyViType._(run, row),
+      TypeShape.unknown => ViUnknownType._(run, row),
+    };
   }
 
-  final Uint8List bytes;
+  final ViTypeRun _run;
 
-  final int offset;
+  final int _row;
+
+  TypeTable get _types => _run._tables.type;
+
+  Uint8List get bytes => _run.bytes;
+
+  int get offset => _types.bytesAt[_row];
 
   /// The descriptor's extent; for a typedef's inline base this is the remaining bytes, not
   /// the base's own length word.
-  final int length;
-
-  final int _bodyEnd;
-
-  final int _labelStart;
+  int get length => _types.bytesLen[_row];
 
   int get end => offset + length;
 
   /// The length word at offset 0, which for a typedef's inline base differs from [length].
   int get declaredLength => ByteData.sublistView(bytes).getUint16(offset + VctpDescriptor.length.offset);
 
-  int get flags => bytes[offset + VctpDescriptor.flags.offset];
+  int get flags => _types.flags[_row];
 
-  int get code => bytes[offset + VctpDescriptor.typeCode.offset];
+  int get code => _types.code[_row];
 
   final ViDataType kind;
 
   bool get hasLabel => flags & ViTypeFlag.label.mask != 0;
 
-  late final String? label;
+  late final String? _ownLabel = hasLabel ? _text(_types.labelAt[_row], _types.labelLen[_row]) : null;
+
+  String? get label => _ownLabel;
+
+  int get _labelStart => hasLabel ? _types.labelAt[_row] - 1 : end;
 
   /// Bytes the grammar does not cover; empty for codes whose body is fully decoded.
-  Uint8List get undecoded => Uint8List.sublistView(bytes, _bodyEnd, _labelStart);
+  Uint8List get undecoded => Uint8List.sublistView(bytes, _types.bodyEnd[_row], _labelStart);
 
   Uint8List get descriptorBytes => Uint8List.sublistView(bytes, offset, end);
 
-  static bool _labelEndsAt(Uint8List bytes, int at, int end) {
-    final n = bytes[at];
-    return at + 1 + n + ((1 + n) & 1) == end;
+  int get _value => _types.value[_row];
+
+  int get _wordCount => _types.wordsCount[_row];
+
+  int _wordAt(int index) => _run._tables.typeWord.value[_types.wordsFirst[_row] + index];
+
+  int get _textCount => _types.textsCount[_row];
+
+  String _text(int at, int length) => String.fromCharCodes(bytes, at, at + length);
+
+  String _textAt(int index) {
+    final texts = _run._tables.typeText, row = _types.textsFirst[_row] + index;
+    return _text(texts.textAt[row], texts.textLen[row]);
   }
 
-  static int _findLabel(Uint8List bytes, int offset, int length, int bodyEnd, bool exact) {
-    final end = offset + length;
-    assert(bodyEnd <= end, 'the body lies inside the descriptor');
-    if (bytes[offset + VctpDescriptor.flags.offset] & ViTypeFlag.label.mask == 0) {
-      assert(!exact || bodyEnd == end, 'an unlabelled descriptor ends with its body');
-      return end;
-    }
-    if (exact) {
-      assert(bodyEnd < end && _labelEndsAt(bytes, bodyEnd, end), 'the label follows the body and ends the descriptor');
-      return bodyEnd;
-    }
-    for (var at = end - 1; at >= bodyEnd; at--) {
-      if (_labelEndsAt(bytes, at, end)) return at;
-    }
-    assert(false, 'a labelled descriptor ends with its Pascal label');
-    return end;
-  }
+  int? get _property => _types.present[_row] & TypeField.property.bit != 0 ? _value : null;
 
   /// A descriptor of [code] over [body]: the length word, [flags] with the label bit set when
   /// [label] is given, the code, the body, then the Pascal label padded to an even length.
@@ -308,59 +235,11 @@ sealed class ViType {
   static List<int> _u16(int value) => [(value >> 8) & 0xff, value & 0xff];
 
   static List<int> _u32(int value) => [..._u16(value >> 16), ..._u16(value)];
-
-  /// The descriptor at [offset] whose extent is [length]; [legacy] selects the inline grammar
-  /// of `TM80` and `DTHP`, without the property byte after numerics and enum items.
-  static ViType at(Uint8List bytes, int offset, int length, {bool legacy = false}) {
-    assert(length >= _descriptorHead && offset + length <= bytes.length, 'a descriptor has its head inside the bytes');
-    final view = ByteData.sublistView(bytes);
-    final body = offset + _descriptorHead;
-    switch (bytes[offset + VctpDescriptor.typeCode.offset]) {
-      case TypeCode.voidType:
-        return ViVoidType._(bytes, offset, length, body);
-      case >= TypeCode.i8 && <= TypeCode.complexExt:
-        return ViNumericType._(bytes, offset, length, legacy ? body : body + 1);
-      case >= TypeCode.enumU8 && <= TypeCode.enumU32:
-        return ViEnumType._(bytes, offset, length, view, hasProperty: !legacy);
-      case >= TypeCode.unitSgl && <= TypeCode.unitComplexExt:
-        return ViUnitType._(bytes, offset, length, body);
-      case TypeCode.booleanU16 || TypeCode.boolean:
-        return ViBooleanType._(bytes, offset, length, body);
-      case TypeCode.string || TypeCode.path || TypeCode.picture || TypeCode.subString:
-        return ViStringType._(bytes, offset, length, body + 4);
-      case TypeCode.cString:
-        return ViStringType._(bytes, offset, length, body);
-      case TypeCode.tag:
-        return ViTagType._(bytes, offset, length, body + 6);
-      case TypeCode.array || TypeCode.arrayDataPointer || TypeCode.subArray:
-        return ViArrayType._(bytes, offset, length, body + 4 + 4 * view.getUint16(body));
-      case TypeCode.cluster:
-        return ViClusterType._(bytes, offset, length, body + 2 + 2 * view.getUint16(body));
-      case TypeCode.variant:
-        return ViVariantType._(bytes, offset, length, body);
-      case TypeCode.measureData:
-        return ViMeasureDataType._(bytes, offset, length, body + 2);
-      case TypeCode.refnum:
-        return ViRefnumType._(bytes, offset, length, body + 2);
-      case TypeCode.ptr:
-        return ViPointerType._(bytes, offset, length, body);
-      case TypeCode.ptrTo:
-        return ViPointerType._(bytes, offset, length, body + 2);
-      case TypeCode.function:
-        return ViFunctionType._(bytes, offset, length, body + 2 + 2 * view.getUint16(body));
-      case TypeCode.typeDef:
-        return ViTypedefType._(bytes, offset, length, legacy: legacy);
-      case TypeCode.polyVi:
-        return ViPolyViType._(bytes, offset, length, body + 4);
-      default:
-        return ViUnknownType._(bytes, offset, length, body);
-    }
-  }
 }
 
 /// `0x00`: no body.
 final class ViVoidType extends ViType {
-  ViVoidType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViVoidType._(super.run, super.row) : super._();
 
   static Uint8List encode({String? label, int flags = 0}) =>
       ViType.descriptor(TypeCode.voidType, const [], label: label, flags: flags);
@@ -368,10 +247,10 @@ final class ViVoidType extends ViType {
 
 /// `0x01`–`0x0e`: a numeric scalar with one property byte, absent in the inline grammar.
 final class ViNumericType extends ViType {
-  ViNumericType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViNumericType._(super.run, super.row) : super._();
 
   /// The body byte; role TODO. Null in the inline grammar.
-  int? get property => _bodyEnd > offset + _descriptorHead ? bytes[offset + _descriptorHead] : null;
+  int? get property => _property;
 
   /// A numeric of [code], `TypeCode.i8` to `TypeCode.complexExt`.
   static Uint8List encode(int code, {String? label, int property = 0, int flags = 0}) =>
@@ -392,26 +271,16 @@ final class ViNumericType extends ViType {
 /// `0x15`–`0x17`: an enumeration: a count of Pascal items padded to an even length, then one
 /// property byte, absent in the inline grammar.
 final class ViEnumType extends ViType {
-  ViEnumType._(Uint8List bytes, int offset, int length, ByteData view, {required bool hasProperty})
-    : _itemOffsets = _items(bytes, offset, length, view),
-      _hasProperty = hasProperty,
-      super._(bytes, offset, length, _itemsEnd(bytes, offset, length, view) + (hasProperty ? 1 : 0));
+  ViEnumType._(super.run, super.row) : super._();
 
-  final List<int> _itemOffsets;
+  int get itemCount => _textCount;
 
-  final bool _hasProperty;
-
-  int get itemCount => _itemOffsets.length;
-
-  String itemAt(int index) {
-    final at = _itemOffsets[index];
-    return String.fromCharCodes(bytes, at + 1, at + 1 + bytes[at]);
-  }
+  String itemAt(int index) => _textAt(index);
 
   List<String> get items => [for (var i = 0; i < itemCount; i++) itemAt(i)];
 
   /// The byte after the items; role TODO. Null in the inline grammar.
-  int? get property => _hasProperty ? bytes[_bodyEnd - 1] : null;
+  int? get property => _property;
 
   /// An enumeration of [code], `TypeCode.enumU8` to `TypeCode.enumU32`, over [items] in ring
   /// order.
@@ -429,34 +298,11 @@ final class ViEnumType extends ViType {
     TypeCode.enumU16 => 2,
     _ => 4,
   };
-
-  static List<int> _items(Uint8List bytes, int offset, int length, ByteData view) {
-    final body = offset + _descriptorHead;
-    final count = view.getUint16(body);
-    assert(count <= length, 'the item count fits the descriptor');
-    final offsets = List<int>.filled(count, 0);
-    var at = body + 2;
-    for (var i = 0; i < count; i++) {
-      assert(at < offset + length, 'item $i has a length byte');
-      offsets[i] = at;
-      at += 1 + bytes[at];
-    }
-    return offsets;
-  }
-
-  static int _itemsEnd(Uint8List bytes, int offset, int length, ByteData view) {
-    final body = offset + _descriptorHead;
-    var at = body + 2;
-    for (var i = view.getUint16(body); i > 0; i--) {
-      at += 1 + bytes[at];
-    }
-    return at + ((at - body) & 1);
-  }
 }
 
 /// `0x19`–`0x1e`: a numeric with units; body not decoded.
 final class ViUnitType extends ViType {
-  ViUnitType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._(exact: false);
+  ViUnitType._(super.run, super.row) : super._();
 
   /// Bytes of one flattened value, as for the numeric the units qualify.
   int get width => switch (code) {
@@ -469,7 +315,7 @@ final class ViUnitType extends ViType {
 
 /// `0x20`, `0x21`: no body.
 final class ViBooleanType extends ViType {
-  ViBooleanType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViBooleanType._(super.run, super.row) : super._();
 
   /// Bytes of one flattened value: one, or two for the `0x20` form.
   int get width => code == TypeCode.booleanU16 ? 2 : 1;
@@ -481,11 +327,10 @@ final class ViBooleanType extends ViType {
 /// `0x30` string, `0x32` path, `0x33` picture, `0x3f` substring: a maximum length word;
 /// `0x34` C string: no body.
 final class ViStringType extends ViType {
-  ViStringType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViStringType._(super.run, super.row) : super._();
 
   /// `0xFFFFFFFF` when unbounded; null for a C string.
-  int? get maxLength =>
-      code == TypeCode.cString ? null : ByteData.sublistView(bytes).getUint32(offset + _descriptorHead);
+  int? get maxLength => code == TypeCode.cString ? null : _value;
 
   /// A string of [code], `TypeCode.string` unless given, [maxLength] long at most; a C string
   /// has no length word.
@@ -500,21 +345,21 @@ final class ViStringType extends ViType {
 
 /// `0x37`: a tag: a maximum length word and a tag kind, then a body not decoded.
 final class ViTagType extends ViType {
-  ViTagType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._(exact: false);
+  ViTagType._(super.run, super.row) : super._();
 
-  int get tagKind => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + 4);
+  int get tagKind => _value;
 }
 
 /// `0x40` array, `0x41` array data pointer, `0x4f` subarray: a dimension count, one size word
 /// per dimension (`0xFFFFFFFF` when variable) and the element's pool index.
 final class ViArrayType extends ViType {
-  ViArrayType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViArrayType._(super.run, super.row) : super._();
 
-  int get dimCount => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead);
+  int get dimCount => _wordCount;
 
-  int dimSizeAt(int dim) => ByteData.sublistView(bytes).getUint32(offset + _descriptorHead + 2 + 4 * dim);
+  int dimSizeAt(int dim) => _wordAt(dim);
 
-  int get elementIndex => ByteData.sublistView(bytes).getUint16(_bodyEnd - 2);
+  int get elementIndex => _value;
 
   /// An array of the descriptor at [element], one dimension per entry of [dimSizes]; [code]
   /// is `TypeCode.array` unless given.
@@ -534,11 +379,11 @@ final class ViArrayType extends ViType {
 
 /// `0x50`: a cluster: a member count and one pool index per member.
 final class ViClusterType extends ViType {
-  ViClusterType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViClusterType._(super.run, super.row) : super._();
 
-  int get memberCount => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead);
+  int get memberCount => _wordCount;
 
-  int memberIndexAt(int index) => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + 2 + 2 * index);
+  int memberIndexAt(int index) => _wordAt(index);
 
   List<int> get memberIndices => [for (var i = 0; i < memberCount; i++) memberIndexAt(i)];
 
@@ -552,7 +397,7 @@ final class ViClusterType extends ViType {
 
 /// `0x53`: no body.
 final class ViVariantType extends ViType {
-  ViVariantType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViVariantType._(super.run, super.row) : super._();
 
   static Uint8List encode({String? label, int flags = 0}) =>
       ViType.descriptor(TypeCode.variant, const [], label: label, flags: flags);
@@ -560,9 +405,9 @@ final class ViVariantType extends ViType {
 
 /// `0x54`: measurement data with a flavor word.
 final class ViMeasureDataType extends ViType {
-  ViMeasureDataType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViMeasureDataType._(super.run, super.row) : super._();
 
-  int get flavorCode => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead);
+  int get flavorCode => _value;
 
   /// Null for a code [ViMeasureDataFlavor] does not name.
   ViMeasureDataFlavor? get flavor => ViMeasureDataFlavor.ofCode(flavorCode);
@@ -612,122 +457,46 @@ enum ViMeasureDataFlavor {
   static ViMeasureDataFlavor? ofCode(int code) => _byCode[code];
 }
 
-/// `0x70`: a reference with a kind word, a client count and one pool index per client, then
-/// a body not decoded.
+/// `0x70`: a reference with a kind word, then a body its kind selects: for the kinds
+/// [ViRefnumKind.hasClients] marks, a client count and one pool index per client. The rest
+/// is not decoded.
 final class ViRefnumType extends ViType {
-  ViRefnumType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._(exact: false);
+  ViRefnumType._(super.run, super.row) : super._();
 
-  int get refKind => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead);
+  int get refKind => _value;
 
-  /// Types the reference is parameterised by: one, the record cluster, for a datalog.
-  int get clientCount => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + 2);
+  /// Types the reference is parameterised by: one, the record cluster, for a datalog; none
+  /// for a kind whose body is not a client list.
+  int get clientCount => _wordCount;
 
-  int clientIndexAt(int index) => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + 4 + 2 * index);
+  int clientIndexAt(int index) => _wordAt(index);
 
   /// Null for a code [ViRefnumKind] does not name.
-  ViRefnumKind? get refnumKind => ViRefnumKind.ofCode(refKind);
+  ViRefnumKind? get refnumKind => ViRefnumKind.fromCode(refKind);
 
   /// For a [ViRefnumKind.classInstance], the class's library-qualified name, outermost first:
   /// after the client words, a byte counting the rest, then the components as Pascal strings
   /// padded to an even length (`Option Parser.lvlib`, `Option.lvclass`); the root class is the
   /// bare text `LabVIEW Object`. Empty for any other kind.
-  List<String> get classQualifiedName {
-    if (refnumKind != ViRefnumKind.classInstance) return const [];
-    final at = offset + _descriptorHead + 4 + 2 * clientCount;
-    if (at >= end) return const [];
-    final count = bytes[at];
-    final limit = at + 1 + count;
-    if (limit > end) return const [];
-    final names = <String>[];
-    var pos = at + 1;
-    while (pos < limit) {
-      final length = bytes[pos];
-      if (length == 0) {
-        pos++;
-        continue;
-      }
-      if (pos + 1 + length > limit) return [String.fromCharCodes(bytes, at + 1, limit)];
-      names.add(String.fromCharCodes(bytes, pos + 1, pos + 1 + length));
-      pos += 1 + length;
-    }
-    return names;
-  }
-}
-
-/// What a `0x70` refnum refers to, by its kind word. A flattened refnum is a `u32` except
-/// where a member says otherwise.
-enum ViRefnumKind {
-  generic(0),
-  dataLog(1),
-  byteStream(2),
-  device(3),
-  occurrence(4),
-  tcpConnection(5),
-  autoRef(7),
-  lvObjectControl(8),
-  menu(9),
-
-  /// Flattened as `[u32 length][name]`.
-  imaq(11),
-  dataSocket(13),
-
-  /// Flattened as `[u32 length][resource name]`.
-  visa(14),
-
-  /// Flattened as `[u32 length][resource name]`.
-  ivi(15),
-  udpConnection(16),
-  notifier(17),
-  queue(18),
-  irdaConnection(19),
-  userDefined(20),
-
-  /// Flattened as `[u32 length][tag]`.
-  userDefinedTag(21),
-  eventRegistration(23),
-  dotNet(24),
-  userEvent(25),
-  callback(27),
-
-  /// Flattened as `[u32 length][tag]`, then two more length-prefixed strings, a `u32` and a
-  /// fourth length-prefixed string.
-  userDefinedTagFlattened(29),
-
-  /// Flattened as `[u32 levels]`, then a Pascal library name padded to four bytes, four `u16`
-  /// version words per level and, unless the single level is version zero, one
-  /// `[u32 length][bytes]` per level.
-  classInstance(30),
-  bluetoothConnection(31),
-  dataValueReference(32),
-  fifo(33),
-  tdmsFile(34);
-
-  const ViRefnumKind(this.code);
-
-  final int code;
-
-  static final Map<int, ViRefnumKind> _byCode = {for (final kind in values) kind.code: kind};
-
-  static ViRefnumKind? ofCode(int code) => _byCode[code];
+  late final List<String> classQualifiedName = List.unmodifiable([for (var i = 0; i < _textCount; i++) _textAt(i)]);
 }
 
 /// `0x80` pointer: no body; `0x83` pointer to a pool index.
 final class ViPointerType extends ViType {
-  ViPointerType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViPointerType._(super.run, super.row) : super._();
 
   /// Null for `0x80`.
-  int? get targetIndex =>
-      code == TypeCode.ptrTo ? ByteData.sublistView(bytes).getUint16(offset + _descriptorHead) : null;
+  int? get targetIndex => code == TypeCode.ptrTo ? _value : null;
 }
 
 /// `0xf0`: a function: a parameter count and one pool index per parameter, then a body not
 /// decoded.
 final class ViFunctionType extends ViType {
-  ViFunctionType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._(exact: false);
+  ViFunctionType._(super.run, super.row) : super._();
 
-  int get parameterCount => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead);
+  int get parameterCount => _wordCount;
 
-  int parameterIndexAt(int index) => ByteData.sublistView(bytes).getUint16(offset + _descriptorHead + 2 + 2 * index);
+  int parameterIndexAt(int index) => _wordAt(index);
 
   /// A function over the descriptors at [parameters], a connector pane's type; [trailer] is
   /// the bytes after the parameter list, which are not decoded.
@@ -742,116 +511,71 @@ final class ViFunctionType extends ViType {
 /// `0xf1`: a typedef: an id word, a count of Pascal path components, then the base
 /// descriptor inline to the end; its length word is not its extent.
 final class ViTypedefType extends ViType {
-  ViTypedefType._(Uint8List bytes, int offset, int length, {required bool legacy})
-    : _componentOffsets = _components(bytes, offset, length),
-      _legacy = legacy,
-      super._(bytes, offset, length, offset + length);
+  ViTypedefType._(super.run, super.row) : super._();
 
-  final List<int> _componentOffsets;
+  int get id => _value;
 
-  final bool _legacy;
+  int get componentCount => _textCount;
 
-  int get id => ByteData.sublistView(bytes).getUint32(offset + _descriptorHead);
+  String componentAt(int index) => _textAt(index);
 
-  int get componentCount => _componentOffsets.length;
-
-  String componentAt(int index) {
-    final at = _componentOffsets[index];
-    return String.fromCharCodes(bytes, at + 1, at + 1 + bytes[at]);
-  }
-
-  int get _baseOffset => _componentOffsets.isEmpty
-      ? offset + _descriptorHead + 8
-      : _componentOffsets.last + 1 + bytes[_componentOffsets.last];
-
-  ViType get base => ViType.at(bytes, _baseOffset, end - _baseOffset, legacy: _legacy);
+  ViType get base => _run._typeAt(_types.base[_row]);
 
   /// The base's label: a typedef carries no label of its own.
   @override
-  String? get label => hasLabel ? super.label : base.label;
-
-  static List<int> _components(Uint8List bytes, int offset, int length) {
-    final view = ByteData.sublistView(bytes);
-    assert(length >= _descriptorHead + 8, 'a typedef has its id and component count');
-    final count = view.getUint32(offset + _descriptorHead + 4);
-    if (count > length) throw ViFormatException('a typedef claims $count components in $length bytes');
-    final offsets = List<int>.filled(count, 0);
-    var at = offset + _descriptorHead + 8;
-    for (var i = 0; i < count; i++) {
-      assert(at < offset + length, 'component $i has a length byte');
-      offsets[i] = at;
-      at += 1 + bytes[at];
-    }
-    assert(at + _descriptorHead <= offset + length, 'the inline base follows the components');
-    return offsets;
-  }
+  String? get label => base.label;
 }
 
 /// `0xf2`: a polymorphic VI reference with an id word.
 final class ViPolyViType extends ViType {
-  ViPolyViType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._();
+  ViPolyViType._(super.run, super.row) : super._();
 
-  int get id => ByteData.sublistView(bytes).getUint32(offset + _descriptorHead);
+  int get id => _value;
 }
 
 /// A type code with no decoded body: fixed point, blocks and codes not named by [TypeCode].
 final class ViUnknownType extends ViType {
-  ViUnknownType._(super.bytes, super.offset, super.length, super.bodyEnd) : super._(exact: false);
-}
-
-/// The offsets of [count] consecutive descriptors starting at [start], each sized by its
-/// length word.
-List<int> descriptorOffsets(Uint8List bytes, int start, int count) {
-  final view = ByteData.sublistView(bytes);
-  if (count > (bytes.length - start) ~/ _descriptorHead) {
-    throw ViFormatException('a type pool claims $count descriptors in ${bytes.length - start} bytes');
-  }
-  final offsets = List<int>.filled(count, 0);
-  var at = start;
-  for (var i = 0; i < count; i++) {
-    assert(at + _descriptorHead <= bytes.length, 'descriptor $i has its head');
-    final length = view.getUint16(at + VctpDescriptor.length.offset);
-    assert(length >= _descriptorHead && at + length <= bytes.length, 'descriptor $i lies inside the bytes');
-    offsets[i] = at;
-    at += length;
-  }
-  return offsets;
+  ViUnknownType._(super.run, super.row) : super._();
 }
 
 final class ViTypePool extends ByteRecord {
   /// [legacy] selects the inline descriptor grammar of the pools LabVIEW 8.5 and older embed
   /// in other blocks.
-  ViTypePool(Uint8List bytes, {bool legacy = false}) : super(bytes, layout) {
-    assert(view.lengthInBytes >= count.end + 2, 'a type pool holds its count and the top-level count');
-    final pool = Uint8List.sublistView(view);
-    final offsets = descriptorOffsets(pool, _descriptors.offset, count.read(view));
-    types = [
-      for (final at in offsets) ViType.at(pool, at, view.getUint16(at + VctpDescriptor.length.offset), legacy: legacy),
-    ];
-    _topLevelOffset = offsets.isEmpty ? _descriptors.offset : types.last.end;
-    assert(_topLevelOffset + 2 <= view.lengthInBytes, 'the top-level count follows the descriptors');
-    assert(_topLevelOffset + 2 + 2 * topLevelCount == view.lengthInBytes, 'the top-level indices tile the payload');
+  ViTypePool(Uint8List bytes, {bool legacy = false})
+    : this._(bytes, ViTypeRun._loose(bytes, legacy ? TypeFrame.inlinePool : TypeFrame.pool));
+
+  ViTypePool._(Uint8List bytes, this._run) : super(bytes, layout);
+
+  factory ViTypePool.ofSection(ViSection section) {
+    final tables = section.doc.tables, pools = tables.typePool;
+    for (var pool = 0; pool < pools.length; pool++) {
+      if (pools.section[pool] == section.row && pools.frame[pool] == TypeFrame.pool.index) {
+        final bytes = section.bytes;
+        return ViTypePool._(bytes, ViTypeRun._(section.doc, pool, bytes));
+      }
+    }
+    return ViTypePool(section.bytes);
   }
 
+  final ViTypeRun _run;
+
   /// One view per descriptor, in pool order.
-  late final List<ViType> types;
+  List<ViType> get types => _run.types;
 
   int get length => types.length;
 
   ViType operator [](int index) => types[index];
 
   /// Number of top-level types, after the descriptors.
-  int get topLevelCount => view.getUint16(_topLevelOffset);
+  int get topLevelCount => _run._topLevelCount;
 
   /// Where the top-level list starts: the end of the last descriptor, where a new one goes.
-  int get descriptorsEnd => _topLevelOffset;
+  int get descriptorsEnd => _run.end;
 
   /// The pool index of the top-level type at [index].
-  int topLevelIndexAt(int index) => view.getUint16(_topLevelOffset + 2 + 2 * index);
+  int topLevelIndexAt(int index) => _run._topLevelIndexAt(index);
 
   List<int> get topLevelIndices => [for (var i = 0; i < topLevelCount; i++) topLevelIndexAt(i)];
-
-  late final int _topLevelOffset;
 
   static const count = U32(0); // Number of descriptors.
   static const _descriptors = Entries(4, VctpDescriptor.layout, count: count);
@@ -861,20 +585,14 @@ final class ViTypePool extends ByteRecord {
   static const layout = ByteLayout([count, _descriptors, _topLevelCount, _topLevelIndices]);
 }
 
-/// Whether [bytes] frame as a type pool: the count, each descriptor's length word and the
-/// top-level list tile the payload. [ViTypePool] additionally requires every descriptor
-/// body and label to be well formed.
-bool typePoolFrames(Uint8List bytes) {
-  if (bytes.length < ViTypePool.count.end + 2) return false;
-  final view = ByteData.sublistView(bytes);
-  var at = ViTypePool._descriptors.offset;
-  for (var i = ViTypePool.count.read(view); i > 0; i--) {
-    if (at + _descriptorHead > bytes.length) return false;
-    final length = view.getUint16(at + VctpDescriptor.length.offset);
-    if (length < _descriptorHead) return false;
-    at += length;
+/// Whether [bytes] decode as a type pool, in the inline grammar when [legacy].
+bool typePoolFrames(Uint8List bytes, {bool legacy = false}) {
+  final doc = ViDoc.ofTypes(bytes, legacy ? TypeFrame.inlinePool : TypeFrame.pool);
+  try {
+    return doc.tables.typePool.fault[0] == TypeFault.none.index;
+  } finally {
+    doc.dispose();
   }
-  return at + 2 <= bytes.length && at + 2 + 2 * view.getUint16(at) == bytes.length;
 }
 
 int? serializedDefaultSize(ViType t, List<ViType> pool, [int depth = 0]) {

@@ -198,6 +198,16 @@ void _dartCatalogue(StringBuffer out, Catalogue catalogue) {
       );
   }
   out.writeln('}');
+  if (catalogue.constants case final constants?) {
+    out
+      ..writeln()
+      ..writeln('/// The keys of [$name] as constants.')
+      ..writeln('abstract final class $constants {');
+    for (final entry in catalogue.entries) {
+      out.writeln('  static const int ${entry.name} = ${_dartKey(catalogue, entry)};');
+    }
+    out.writeln('}');
+  }
 }
 
 String catalogueDart() {

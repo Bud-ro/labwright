@@ -133,12 +133,9 @@ final class ViTypeMapIndexed extends ViTypeMap {
 /// entries that index them.
 final class ViTypeMapInline extends ViTypeMap {
   ViTypeMapInline(Uint8List bytes) : super._(bytes, layout) {
-    final pool = Uint8List.sublistView(view);
-    types = [
-      for (final at in descriptorOffsets(pool, _descriptors.offset, _count.read(view)))
-        ViType.at(pool, at, view.getUint16(at), legacy: true),
-    ];
-    final countOffset = types.isEmpty ? _descriptors.offset : types.last.end;
+    final run = ViTypeRun.inline(Uint8List.sublistView(view), _descriptors.offset, _count.read(view));
+    types = run.types;
+    final countOffset = run.end;
     assert(countOffset + 2 <= view.lengthInBytes, 'the entry count follows the descriptors');
     assert(_wordEnd(view, countOffset) <= view.lengthInBytes, 'the entry count lies inside the payload');
     final entryCount = PackedWord.readAt(view, countOffset);
