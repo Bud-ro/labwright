@@ -11,7 +11,8 @@
 /// LIvi / LIfp / LIbd / LIds:
 /// offset  size  field      type                      meaning
 /// 0       2     version    u16                       Link-info format version, 1.
-/// 2       4     rootKind   4cc                       The linking resource: LVIN, BDHP, FPHP or VIDS.
+/// 2       4     rootKind   4cc                       The linking resource: in LIvi the file type, LVIN or in
+///                                                    a control LVCC; else BDHP, FPHP or VIDS.
 /// 6       4     entryCount u32                       Number of entries.
 /// 10      …     entries    LinkInfoEntry[entryCount]
 ///   +0    2     version    u16                       Entry format version, 2.
@@ -21,7 +22,8 @@
 /// ViLinkInfo.libraryLayout:
 /// offset  size        field         type                      meaning
 /// 0       2           version       u16                       Link-info format version, 1.
-/// 2       4           rootKind      4cc                       The linking resource: LVIN, BDHP, FPHP or
+/// 2       4           rootKind      4cc                       The linking resource: in LIvi the file type,
+///                                                             LVIN or in a control LVCC; else BDHP, FPHP or
 ///                                                             VIDS.
 /// 6       …           qualifiedName pstr                      The VI's library-qualified name, padded to an
 ///                                                             even length.
@@ -110,7 +112,8 @@ final class ViLinkInfo extends ByteRecord {
   /// Link-info format version, 1.
   int get version => _version.read(view);
 
-  /// The linking resource: LVIN, BDHP, FPHP or VIDS.
+  /// The linking resource: in LIvi the file type, LVIN or in a control LVCC; else BDHP, FPHP
+  /// or VIDS.
   String get rootKind => _rootKind.read(view);
 
   /// Number of entries.
