@@ -162,44 +162,6 @@ final class ViLinkInfo extends ByteRecord {
 
   bool get isWalked => entries.every((e) => e is ViLinkEntryFramed);
 
-  /// Names ending in a LabVIEW file extension that appear as Pascal strings anywhere in
-  /// the entry region, in order of first appearance.
-  List<String> get linkedNames {
-    final bytes = Uint8List.sublistView(view);
-    final out = <String>[];
-    for (var pos = entriesOffset; pos < bytes.length - 4; pos++) {
-      final len = bytes[pos];
-      if (len < 4 || len > 120 || pos + 1 + len > bytes.length) continue;
-      if (!_printable(bytes, pos + 1, pos + 1 + len)) continue;
-      final text = String.fromCharCodes(bytes, pos + 1, pos + 1 + len);
-      if (_linkedFile.hasMatch(text)) {
-        if (!out.contains(text)) out.add(text);
-        pos += len;
-      }
-    }
-    return out;
-  }
-
-  /// `PTH0` path records anywhere in the entry region.
-  int get pathCount {
-    final bytes = Uint8List.sublistView(view);
-    var n = 0;
-    for (var pos = entriesOffset; pos + 4 <= bytes.length; pos++) {
-      if (bytes[pos] == 0x50 && bytes[pos + 1] == 0x54 && bytes[pos + 2] == 0x48 && bytes[pos + 3] == 0x30) {
-        n++;
-        pos += 3;
-      }
-    }
-    return n;
-  }
-
-  static bool _printable(Uint8List bytes, int start, int end) {
-    for (var i = start; i < end; i++) {
-      if (bytes[i] < 0x20 || bytes[i] >= 0x7f) return false;
-    }
-    return true;
-  }
-
   // dart format off
   static const _version = U16(0);
   static const _rootKind = FourCc(2);
@@ -214,8 +176,6 @@ final class ViLinkInfo extends ByteRecord {
   static const libraryLayout = ByteLayout([_version, _rootKind, _qualifiedName, _wordCount, _words, _entryCount, _entries, _terminator]);
   // dart format on
 }
-
-final _linkedFile = RegExp(r'\.(vi|vim|vit|ctl|ctt|lvclass|lvlib|llb)$', caseSensitive: false);
 
 List<String> _qualifiedNameAt(Uint8List bytes, int at) {
   final count = ByteData.sublistView(bytes).getUint32(at);

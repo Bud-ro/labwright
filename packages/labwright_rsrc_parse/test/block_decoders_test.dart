@@ -185,23 +185,6 @@ void main() {
     expect(walked.entries.single, isA<ViLinkEntryUnwalked>());
     expect((walked.entries.single.offset, walked.entries.single.end), (10, unknown.length - 2));
     expect(ViLinkInfo(unknown).entries.single, isA<ViLinkEntryUnwalked>(), reason: 'no version, no grammar');
-    final named = u8([
-      0,
-      1,
-      ...'BDHP'.codeUnits,
-      0,
-      0,
-      0,
-      1,
-      0,
-      2,
-      ...'IUVI'.codeUnits,
-      6,
-      ...'Sub.vi'.codeUnits,
-      0,
-      3,
-    ]);
-    expect(ViLinkInfo(named).linkedNames, ['Sub.vi']);
     expect(() => ViLinkInfo(u8([0, 1, 2, 3])), throwsA(isA<ViFormatException>()));
   });
 
