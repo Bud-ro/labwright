@@ -2,17 +2,6 @@
 
 import 'dart:typed_data';
 
-/// Which block list a section belongs to.
-enum SectionSpace {
-  /// The file's own sections.
-  own,
-
-  /// Sections of embedded resources (`LIBN`, `VINS`).
-  embedded;
-
-  static SectionSpace of(int value) => values[value];
-}
-
 /// Which heap a section holds.
 enum HeapKind {
   /// A `BDHb` section.
@@ -260,13 +249,13 @@ enum DataSpaceFault {
   /// The stored values tile the body.
   none,
 
-  /// The file has no own `vers` section of four bytes or more to give the saving version.
+  /// The file has no `vers` section of four bytes or more to give the saving version.
   noVersion,
 
-  /// The file has no own `TM80` section.
+  /// The file has no `TM80` section.
   noMap,
 
-  /// The map is of the indexed form and the file has no own `VCTP` section.
+  /// The map is of the indexed form and the file has no `VCTP` section.
   noPool,
 
   /// The map, or the pool an indexed map needs, did not decode.
@@ -628,8 +617,7 @@ final class ContainerTable {
       dataOffset = Uint32List(length),
       dataSize = Uint32List(length),
       nameAt = Uint32List(length),
-      nameLen = Uint32List(length),
-      ownSections = Uint32List(length);
+      nameLen = Uint32List(length);
 
   /// A table of [length] rows over the given columns, which are not written until [detach].
   ContainerTable.of(
@@ -643,7 +631,6 @@ final class ContainerTable {
     this.dataSize,
     this.nameAt,
     this.nameLen,
-    this.ownSections,
   ) : detached = false;
 
   /// The number of rows.
@@ -679,9 +666,6 @@ final class ContainerTable {
   /// The VI name within the file; empty when the info area carries none.: the number of bytes
   Uint32List nameLen;
 
-  /// How many rows of `section`, from the first, are the own namespace.
-  Uint32List ownSections;
-
   /// Copies the columns into Dart memory of their own, once.
   void detach() {
     if (detached) return;
@@ -695,7 +679,6 @@ final class ContainerTable {
     dataSize = Uint32List.fromList(dataSize);
     nameAt = Uint32List.fromList(nameAt);
     nameLen = Uint32List.fromList(nameLen);
-    ownSections = Uint32List.fromList(ownSections);
   }
 
   /// The same rows as a table of its own, whose [detach] leaves this one as it is.
@@ -710,11 +693,10 @@ final class ContainerTable {
     dataSize,
     nameAt,
     nameLen,
-    ownSections,
   );
 }
 
-/// One row per block-list entry present in the file, the entry past the stored count included.
+/// One row per block-list entry present in the file: one more than the stored count.
 final class BlockTable {
   /// A table of [length] zeroed rows in Dart memory.
   BlockTable(this.length)
@@ -738,7 +720,7 @@ final class BlockTable {
   /// The stored count word: one less than the sections.
   Uint32List sectionCountMinus1;
 
-  /// Offset of the block's descriptors, counted from the block list plus 8.
+  /// Offset of the block's first descriptor, counted from the block list.
   Uint32List descRel;
 
   /// Copies the columns into Dart memory of their own, once.
@@ -754,14 +736,18 @@ final class BlockTable {
   BlockTable fork() => BlockTable.of(length, tag, sectionCountMinus1, descRel);
 }
 
-/// Every section whose payload lies in the file: the own namespace in block order, then the embedded.
+/// Every section whose payload lies in the file, in block order and descriptor order within a block.
 final class SectionTable {
   /// A table of [length] zeroed rows in Dart memory.
   SectionTable(this.length)
     : detached = true,
       tag = Uint32List(length),
       index = Uint32List(length),
-      space = Uint8List(length),
+      sectionId = Int32List(length),
+      nameOffset = Uint32List(length),
+      nameAt = Uint32List(length),
+      nameLen = Uint32List(length),
+      word16 = Uint32List(length),
       secRel = Uint32List(length),
       storedAt = Uint32List(length),
       storedLen = Uint32List(length),
@@ -774,7 +760,11 @@ final class SectionTable {
     this.length,
     this.tag,
     this.index,
-    this.space,
+    this.sectionId,
+    this.nameOffset,
+    this.nameAt,
+    this.nameLen,
+    this.word16,
     this.secRel,
     this.storedAt,
     this.storedLen,
@@ -792,11 +782,23 @@ final class SectionTable {
   /// The 4CC of the block, big-endian.
   Uint32List tag;
 
-  /// Position among the block's sections.
+  /// Position among the block's descriptors.
   Uint32List index;
 
-  /// A `SectionSpace`.
-  Uint8List space;
+  /// The `i32` at 0 of the descriptor: the section's id, rising along a block.
+  Int32List sectionId;
+
+  /// The `u32` at 4 of the descriptor: where the section's name starts in the name table, `0xFFFFFFFF` without one.
+  Uint32List nameOffset;
+
+  /// The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the offset of the first byte
+  Uint32List nameAt;
+
+  /// The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the number of bytes
+  Uint32List nameLen;
+
+  /// The `u32` at 16 of the descriptor; not yet decoded.
+  Uint32List word16;
 
   /// Offset of the section's length word within the data area.
   Uint32List secRel;
@@ -822,7 +824,11 @@ final class SectionTable {
     detached = true;
     tag = Uint32List.fromList(tag);
     index = Uint32List.fromList(index);
-    space = Uint8List.fromList(space);
+    sectionId = Int32List.fromList(sectionId);
+    nameOffset = Uint32List.fromList(nameOffset);
+    nameAt = Uint32List.fromList(nameAt);
+    nameLen = Uint32List.fromList(nameLen);
+    word16 = Uint32List.fromList(word16);
     secRel = Uint32List.fromList(secRel);
     storedAt = Uint32List.fromList(storedAt);
     storedLen = Uint32List.fromList(storedLen);
@@ -832,8 +838,22 @@ final class SectionTable {
   }
 
   /// The same rows as a table of its own, whose [detach] leaves this one as it is.
-  SectionTable fork() =>
-      SectionTable.of(length, tag, index, space, secRel, storedAt, storedLen, bodyAt, bodyLen, compressed);
+  SectionTable fork() => SectionTable.of(
+    length,
+    tag,
+    index,
+    sectionId,
+    nameOffset,
+    nameAt,
+    nameLen,
+    word16,
+    secRel,
+    storedAt,
+    storedLen,
+    bodyAt,
+    bodyLen,
+    compressed,
+  );
 }
 
 /// One row per `BDHb` or `FPHb` section of at least six bytes, block diagrams first.
@@ -2601,7 +2621,7 @@ final class TypeHeapTable {
       TypeHeapTable.of(length, section, form, fault, faultAt, heapTypeCount, firstTopLevelIndex, pool);
 }
 
-/// One row per own `DFDS` section in `section` order, when the parse decodes types.
+/// One row per `DFDS` section in `section` order, when the parse decodes types.
 final class DataSpaceTable {
   /// A table of [length] zeroed rows in Dart memory.
   DataSpaceTable(this.length)
@@ -2643,13 +2663,13 @@ final class DataSpaceTable {
   /// Where in the body the fault lies; 0 without one.
   Uint32List faultAt;
 
-  /// The row of `type_map` the space is laid out by: the last own `TM80` section with the index of this one, else the first own one; -1 without any.
+  /// The row of `type_map` the space is laid out by: the last `TM80` section with the index of this one, else the first one; -1 without any.
   Int32List map;
 
-  /// The row of `type_pool` whose descriptors the entries name: the first own `VCTP` section for an indexed map, the inline run of an inline one; -1 without one.
+  /// The row of `type_pool` whose descriptors the entries name: the first `VCTP` section for an indexed map, the inline run of an inline one; -1 without one.
   Int32List pool;
 
-  /// The version word of the first own `vers` section; 0 without one.
+  /// The version word of the first `vers` section; 0 without one.
   Uint32List version;
 
   /// The space's rows of `data_space_slot`: the first row
@@ -2917,10 +2937,10 @@ final class DocTables {
   /// The file header and VI name; one row, none for a document built from loose sections.
   final ContainerTable container;
 
-  /// One row per block-list entry present in the file, the entry past the stored count included.
+  /// One row per block-list entry present in the file: one more than the stored count.
   final BlockTable block;
 
-  /// Every section whose payload lies in the file: the own namespace in block order, then the embedded.
+  /// Every section whose payload lies in the file, in block order and descriptor order within a block.
   final SectionTable section;
 
   /// One row per `BDHb` or `FPHb` section of at least six bytes, block diagrams first.
@@ -3007,7 +3027,7 @@ final class DocTables {
   /// One row per `DTHP` section in `section` order, when the parse decodes types.
   final TypeHeapTable typeHeap;
 
-  /// One row per own `DFDS` section in `section` order, when the parse decodes types.
+  /// One row per `DFDS` section in `section` order, when the parse decodes types.
   final DataSpaceTable dataSpace;
 
   /// One row per entry of a type map whose whole value a data space stores, grouped by space in map order. The values of the cluster members a special flag stores lie between slots.
@@ -3076,13 +3096,16 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('container.data_size', tables.container.dataSize);
   visit('container.name_at', tables.container.nameAt);
   visit('container.name_len', tables.container.nameLen);
-  visit('container.own_sections', tables.container.ownSections);
   visit('block.tag', tables.block.tag);
   visit('block.section_count_minus1', tables.block.sectionCountMinus1);
   visit('block.desc_rel', tables.block.descRel);
   visit('section.tag', tables.section.tag);
   visit('section.index', tables.section.index);
-  visit('section.space', tables.section.space);
+  visit('section.section_id', tables.section.sectionId);
+  visit('section.name_offset', tables.section.nameOffset);
+  visit('section.name_at', tables.section.nameAt);
+  visit('section.name_len', tables.section.nameLen);
+  visit('section.word16', tables.section.word16);
   visit('section.sec_rel', tables.section.secRel);
   visit('section.stored_at', tables.section.storedAt);
   visit('section.stored_len', tables.section.storedLen);

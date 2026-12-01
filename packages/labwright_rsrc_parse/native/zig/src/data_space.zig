@@ -120,18 +120,13 @@ pub const Context = struct {
     fault: t.DataSpaceFault = .none,
 };
 
-pub fn ownSections(b: *const builder.Builder) usize {
-    return if (b.lists.container.len == 0) b.lists.section.len else b.lists.container.items(.own_sections)[0];
-}
-
 pub fn contextOf(b: *const builder.Builder, file: []const u8, section: usize) Context {
     const sections = b.lists.section.slice();
-    const own = ownSections(b);
     var context: Context = .{};
     var versioned = false;
     var version: ?u32 = null;
     var pool_section: ?usize = null;
-    for (sections.items(.tag)[0..own], 0..) |tag, row| {
+    for (sections.items(.tag), 0..) |tag, row| {
         if (tag == Tag.vers.word() and !versioned) {
             versioned = true;
             if (sections.items(.stored_len)[row] >= Version.word_len) version = bytes.be32(file, sections.items(.stored_at)[row]);
@@ -145,7 +140,6 @@ pub fn contextOf(b: *const builder.Builder, file: []const u8, section: usize) Co
     var first: ?usize = null;
     var matching: ?usize = null;
     for (maps.items(.section), 0..) |map_section, map| {
-        if (@backingInt(map_section) >= own) continue;
         if (first == null) first = map;
         if (sections.items(.index)[@backingInt(map_section)] == index) matching = map;
     }
@@ -523,7 +517,7 @@ pub fn decode(b: *builder.Builder, data: []const u8, pool_data: []const u8, sect
 
 pub fn decodeSpaces(b: *builder.Builder, file: []const u8, budget: *u64) Allocator.Error!void {
     var slot_budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
-    for (0..ownSections(b)) |row| {
+    for (0..b.lists.section.len) |row| {
         const sections = b.lists.section.slice();
         if (sections.items(.tag)[row] != Tag.dfds.word()) continue;
         const context = contextOf(b, file, row);

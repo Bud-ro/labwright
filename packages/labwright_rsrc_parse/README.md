@@ -53,6 +53,14 @@ and `ViModel.dispose()` release it at once instead, after which the document, it
 every list read from either must not be touched. A model edits copies: `DocTables.fork()` gives
 it tables of its own and a table is copied into Dart memory (`detach()`) before its first write.
 
+A parse lists every section a descriptor of the info area places inside the file, in block
+order and descriptor order within a block. A row of `section` holds the descriptor's section
+id, its name offset and the span of the name it selects in the name table, the word of the
+descriptor that is not yet decoded, and the stored and inflated payloads; `ViSection` reads it.
+An edit rebinds the `secRel` of every descriptor whose section moved, and is refused when a
+section moves and the descriptors do not run back to back from the block list to the name
+table.
+
 A parse fills the `span` table only when asked (`LW_PARSE_SPANS`, `ViDoc.parse(bytes, spans:
 true)`): one row per framed record of each heap with the family it belongs to, its id among
 that family, the object it lies in, the value it decodes to and the tier it is decoded to; the
@@ -79,7 +87,7 @@ LabVIEW 8.5 and older hold their descriptors in the section: those are a further
 table names. A body that does not decode keeps its row with the fault and where it lies.
 `ViTypeMap` and `ViDataTypeHeap` read the rows, of a parsed section (`ofSection`) or of bytes
 given alone.
-Every own `DFDS` section is laid out too: a row of `data_space` names the map, the pool and
+Every `DFDS` section is laid out too: a row of `data_space` names the map, the pool and
 the version word it was laid out by, and `data_space_slot` has a row per stored value. The
 values of a variant saved before LabVIEW 8.6 are walked through the descriptors the variant
 carries, which leave no rows. `ViDataSpace` reads the rows when it is given the bytes of the
@@ -90,11 +98,11 @@ The heap, attribute, class, block-tag, type-code, refnum-kind, measurement-flavo
 `tool/gen_doc_tables.dart`.
 
 The library's corpus laws run in Zig: `zig build laws -- <corpus directory> [law]` parses every
-VI and snippet under the directory once, across the machine's cores, and holds each to the laws
+VI, snippet, library (`.llb`) and palette menu (`.mnu`) under the directory once, across the machine's cores, and holds each to the laws
 in `native/zig/src/laws`, printing the first violations with their file, law, expected and
 actual values, then the CPU seconds each law took. Three files under `test/` pin what the laws
-compare against, and `--update` rewrites them: `doc_digests.txt` has one line per corpus VI, in
-the order of `listCorpusVis`, with a 64-bit FNV-1a digest of every column and arena the C ABI
+compare against, and `--update` rewrites them: `doc_digests.txt` has one line per corpus file, in
+the order of `listCorpusVis` with its libraries, with a 64-bit FNV-1a digest of every column and arena the C ABI
 exposes for a parse with spans, or `refused`; `corpus_snapshot.json` groups the VIs by block set with their heap object
 counts; `law_violations.txt` lists the violations a law is known to count. `--counts` prints
 every count of every VI. `dart run tool/doc_digest.dart --columns <file>` prints one digest per

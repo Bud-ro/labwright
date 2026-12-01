@@ -50,7 +50,7 @@ fn add(row: *Row, key: Key, by: usize) void {
 pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     const doc = vi.doc orelse return;
     const tables = &doc.tables;
-    for (tables.section.items(.tag)[0..common.ownSections(doc)]) |tag| add(row, .sections, @intFromBool(tag == lw.catalogue.BlockTag.dfds.word()));
+    for (tables.section.items(.tag)) |tag| add(row, .sections, @intFromBool(tag == lw.catalogue.BlockTag.dfds.word()));
     const spaces = tables.data_space;
     const slots = tables.data_space_slot;
     for (0..spaces.len) |space| {

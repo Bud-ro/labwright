@@ -134,7 +134,7 @@ const parseFlags = [
   Flag(
     'types',
     'Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, '
-        'every `DTHP` section into `type_heap` and every own `DFDS` section into `data_space`.',
+        'every `DTHP` section into `type_heap` and every `DFDS` section into `data_space`.',
   ),
   Flag(
     'blocks',
@@ -149,10 +149,6 @@ const editFlags = [
 ];
 
 const enumerations = [
-  Enumeration('SectionSpace', 'Which block list a section belongs to.', [
-    ('own', "The file's own sections."),
-    ('embedded', 'Sections of embedded resources (`LIBN`, `VINS`).'),
-  ]),
   Enumeration('HeapKind', 'Which heap a section holds.', [
     ('blockDiagram', 'A `BDHb` section.'),
     ('frontPanel', 'An `FPHb` section.'),
@@ -257,9 +253,9 @@ const enumerations = [
     'Why the body of a `DFDS` section was not laid out; a faulted data space has no slots.',
     [
       ('none', 'The stored values tile the body.'),
-      ('noVersion', 'The file has no own `vers` section of four bytes or more to give the saving version.'),
-      ('noMap', 'The file has no own `TM80` section.'),
-      ('noPool', 'The map is of the indexed form and the file has no own `VCTP` section.'),
+      ('noVersion', 'The file has no `vers` section of four bytes or more to give the saving version.'),
+      ('noMap', 'The file has no `TM80` section.'),
+      ('noPool', 'The map is of the indexed form and the file has no `VCTP` section.'),
       ('context', 'The map, or the pool an indexed map needs, did not decode.'),
       (
         'entryType',
@@ -327,17 +323,27 @@ const tables = [
     Col('dataOffset', Scalar.u32, 'Start of the data area within the file.'),
     Col('dataSize', Scalar.u32, 'The `u32` at 28.'),
     Col.span('name', 'The VI name within the file; empty when the info area carries none.'),
-    Col('ownSections', Scalar.u32, 'How many rows of `section`, from the first, are the own namespace.'),
   ]),
-  Tab('block', 'One row per block-list entry present in the file, the entry past the stored count included.', [
+  Tab('block', 'One row per block-list entry present in the file: one more than the stored count.', [
     Col('tag', Scalar.u32, 'The 4CC, big-endian.'),
     Col('sectionCountMinus1', Scalar.u32, 'The stored count word: one less than the sections.'),
-    Col('descRel', Scalar.u32, "Offset of the block's descriptors, counted from the block list plus 8."),
+    Col('descRel', Scalar.u32, "Offset of the block's first descriptor, counted from the block list."),
   ]),
-  Tab('section', 'Every section whose payload lies in the file: the own namespace in block order, then the embedded.', [
+  Tab('section', 'Every section whose payload lies in the file, in block order and descriptor order within a block.', [
     Col('tag', Scalar.u32, 'The 4CC of the block, big-endian.'),
-    Col('index', Scalar.u32, "Position among the block's sections."),
-    Col('space', Scalar.u8, 'A `SectionSpace`.', of: 'SectionSpace'),
+    Col('index', Scalar.u32, "Position among the block's descriptors."),
+    Col('sectionId', Scalar.i32, "The `i32` at 0 of the descriptor: the section's id, rising along a block."),
+    Col(
+      'nameOffset',
+      Scalar.u32,
+      "The `u32` at 4 of the descriptor: where the section's name starts in the name table, `0xFFFFFFFF` without one.",
+    ),
+    Col.span(
+      'name',
+      'The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a '
+          'section without a name or when no string fits there',
+    ),
+    Col('word16', Scalar.u32, 'The `u32` at 16 of the descriptor; not yet decoded.'),
     Col('secRel', Scalar.u32, "Offset of the section's length word within the data area."),
     Col.span('stored', 'The payload as stored, after its length word, within the file.'),
     Col.span('body', 'The payload inflated: within `inflated` when `compressed`, else the stored span.'),
@@ -626,25 +632,25 @@ const tables = [
       of: 'type_pool',
     ),
   ]),
-  Tab('data_space', 'One row per own `DFDS` section in `section` order, when the parse decodes types.', [
+  Tab('data_space', 'One row per `DFDS` section in `section` order, when the parse decodes types.', [
     Col('section', Scalar.u32, 'The row of `section` the data space was read from.', of: 'section'),
     Col('fault', Scalar.u8, 'A `DataSpaceFault`.', of: 'DataSpaceFault'),
     Col('faultAt', Scalar.u32, 'Where in the body the fault lies; 0 without one.'),
     Col(
       'map',
       Scalar.i32,
-      'The row of `type_map` the space is laid out by: the last own `TM80` section with the index of this one, else '
-          'the first own one; -1 without any.',
+      'The row of `type_map` the space is laid out by: the last `TM80` section with the index of this one, else '
+          'the first one; -1 without any.',
       of: 'type_map',
     ),
     Col(
       'pool',
       Scalar.i32,
-      'The row of `type_pool` whose descriptors the entries name: the first own `VCTP` section for an indexed map, '
+      'The row of `type_pool` whose descriptors the entries name: the first `VCTP` section for an indexed map, '
           'the inline run of an inline one; -1 without one.',
       of: 'type_pool',
     ),
-    Col('version', Scalar.u32, 'The version word of the first own `vers` section; 0 without one.'),
+    Col('version', Scalar.u32, 'The version word of the first `vers` section; 0 without one.'),
     Col.range('slots', "The space's rows of `data_space_slot`"),
   ]),
   Tab(

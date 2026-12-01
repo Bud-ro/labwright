@@ -103,6 +103,10 @@ fn checkDoc(doc: *const lw.Doc) void {
         const arena_len = if (compressed != 0) tables.inflated.len else tables.file.len;
         if (@as(u64, body_at) + body_len > arena_len) @panic("a body span leaves its arena");
     }
+    for (sections.items(.name_at), sections.items(.name_len), sections.items(.name_offset)) |name_at, name_len, name_offset| {
+        if (@as(u64, name_at) + name_len > tables.file.len) @panic("a section name leaves the file");
+        if (name_len != 0 and (name_offset == lw.container.unnamed or tables.file[name_at - 1] != name_len)) @panic("a section name is not the string its descriptor names");
+    }
     if (tables.inflated.len > lw.tables.max_inflated_bytes) @panic("the inflated arena passes its bound");
     const objects = tables.object;
     const strings: u64 = tables.strings.len;

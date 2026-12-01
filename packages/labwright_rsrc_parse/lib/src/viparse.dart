@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'block_tag.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/vers_version.dart';
-import 'container.dart' show allPrintable, trailingPascalStart;
 import 'doc/vi_doc.dart';
 import 'generated/block_views.dart';
 import 'pth0.dart';
@@ -53,7 +52,7 @@ class ViSummary {
   /// The block tags in block-list order.
   final List<String> blocks;
 
-  /// The VI name from the info area's trailing Pascal string.
+  /// The VI name: the name at the start of the info area's name table.
   final String? name;
 
   /// Null for a file type other than a VI or a control.
@@ -103,20 +102,24 @@ final _pathSep = RegExp(r'[\\/]');
 
 String _baseName(String path) => path.split(_pathSep).last;
 
-/// The embedded-namespace sections of a VI, or none when the file does not parse.
-List<ViSection> embeddedSectionsOrEmpty(Uint8List bytes) {
+bool _allPrintable(Uint8List bytes, int start, int end) {
+  for (var i = start; i < end; i++) {
+    if (bytes[i] < 0x20 || bytes[i] >= 0x7f) return false;
+  }
+  return true;
+}
+
+/// The sections of a VI, or none when the file does not parse.
+List<ViSection> sectionsOrEmpty(Uint8List bytes) {
   try {
-    return readEmbeddedSections(bytes);
+    return readViSections(bytes);
   } catch (_) {
     return const [];
   }
 }
 
-/// The file's own sections, in block-list order.
+/// The file's sections, in block-list order.
 List<ViSection> readViSections(Uint8List bytes) => ViDoc.parse(bytes, heaps: false).sections;
-
-/// The sections of embedded resources (`LIBN`, `VINS`).
-List<ViSection> readEmbeddedSections(Uint8List bytes) => ViDoc.parse(bytes, heaps: false).embeddedSections;
 
 /// Reads the header and block list; throws [ViFormatException] when they are not an RSRC.
 ViSummary parseVi(Uint8List bytes) => ViDoc.read(bytes, summaryOf, heaps: false);
@@ -125,7 +128,7 @@ ViSummary summaryOf(ViDoc doc) {
   final blocks = <String>[];
   final seen = <String>{};
   for (final block in doc.blocks) {
-    if (!allPrintable(Uint8List.fromList(block.tag.codeUnits), 0, 4)) break;
+    if (!_allPrintable(Uint8List.fromList(block.tag.codeUnits), 0, 4)) break;
     if (seen.add(block.tag)) blocks.add(block.tag);
   }
   return ViSummary(
@@ -145,14 +148,14 @@ List<String> readSubViNames(Uint8List bytes) {
     return const [];
   }
   try {
-    return subViNamesOf(doc.sections, bytes);
+    return subViNamesOf(doc.sections);
   } finally {
     doc.dispose();
   }
 }
 
-/// [readSubViNames] over the [sections] already read from [bytes].
-List<String> subViNamesOf(List<ViSection> sections, Uint8List bytes) {
+/// [readSubViNames] over the [sections] of one document.
+List<String> subViNamesOf(List<ViSection> sections) {
   Uint8List? sectionBytes(String tag) {
     for (final section in sections) {
       if (section.tag == tag) return section.stored;
@@ -169,9 +172,9 @@ List<String> subViNamesOf(List<ViSection> sections, Uint8List bytes) {
     final names = _pascalViNames(livi);
     if (names.isNotEmpty) self.add(_baseName(names.first).toLowerCase());
   }
-  final trailing = _trailingName(bytes);
-  if (trailing != null && trailing.toLowerCase().endsWith('.vi')) {
-    self.add(_baseName(trailing).toLowerCase());
+  final own = sections.first.doc.name;
+  if (own != null && own.toLowerCase().endsWith('.vi')) {
+    self.add(_baseName(own).toLowerCase());
   }
 
   final seen = <String>{};
@@ -242,14 +245,9 @@ List<String> _pascalViNames(Uint8List bytes) {
     final end = i + 1 + len;
     if (len < 4 || end > bytes.length) continue;
     if (bytes[end - 3] != 0x2e || bytes[end - 2] | 0x20 != 0x76 || bytes[end - 1] | 0x20 != 0x69) continue;
-    if (!allPrintable(bytes, i + 1, end)) continue;
+    if (!_allPrintable(bytes, i + 1, end)) continue;
     out.add(String.fromCharCodes(bytes, i + 1, end));
     i += len;
   }
   return out;
-}
-
-String? _trailingName(Uint8List bytes) {
-  final at = trailingPascalStart(bytes);
-  return at == null ? null : String.fromCharCodes(bytes, at + 1);
 }

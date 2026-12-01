@@ -26,7 +26,7 @@ pub fn isStructural(body: []const u8) bool {
 
 pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     const doc = vi.doc orelse return;
-    for (doc.tables.section.items(.tag)[0..common.ownSections(doc)], 0..) |tag, section| {
+    for (doc.tables.section.items(.tag), 0..) |tag, section| {
         const seen: Key = if (tag == heap.tagWord(.block_diagram)) .block_diagram_heaps else if (tag == heap.tagWord(.front_panel)) .front_panel_heaps else continue;
         row.getPtr(seen).* += 1;
         if (!isStructural(doc.body(common.sectionId(section)))) row.getPtr(.not_structural).* += 1;

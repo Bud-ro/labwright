@@ -1205,20 +1205,25 @@ const catalogues = [
         'Ids of the loop-invariant objects: constants inside loops, nodes fed only by them, and their wires.',
         ['Loop-invariant-node UID set', false, false, false, false],
       ),
-      Entry('libn', 'LIBN', 'Names of the libraries owning the VI, stored in the embedded section namespace.', [
+      Entry('libn', 'LIBN', 'Names of the libraries owning the VI.', [
         'Library names',
         false,
         false,
         false,
         false,
       ]),
-      Entry('vins', 'VINS', 'An embedded VI, itself a complete RSRC file, stored in the embedded section namespace.', [
-        'Embedded VI',
-        false,
-        false,
-        false,
-        false,
-      ]),
+      Entry(
+        'vins',
+        'VINS',
+        'The instance VIs of Express VIs: a directory of their names, then one complete RSRC file each.',
+        [
+          'Embedded VI',
+          false,
+          false,
+          false,
+          false,
+        ],
+      ),
       Entry('strg', 'STRG', 'VI description text.', ['VI description', false, false, false, false]),
       Entry('str', 'STR ', 'Begins with a version word; layout not decoded.', ['String', false, false, false, false]),
       Entry('titl', 'TITL', 'The custom front-panel window title, a Pascal string.', [

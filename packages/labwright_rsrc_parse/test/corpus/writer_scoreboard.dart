@@ -124,12 +124,12 @@ Map<String, int> _violations(CorpusVi vi) {
   return c;
 }
 
-// TODO: the LabVIEW 7.0 save trips the FTAB packed-name assert, and two of its CPST sections do not tile.
+// TODO: two CPST sections of the LabVIEW 7.0 save do not tile.
 const kWriterViolations = <String, Map<String, int>>{
   'vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi': {
     'attribute': 1,
     'dfdsContext': 1,
-    'roundTrip': 3,
+    'roundTrip': 2,
   },
 };
 

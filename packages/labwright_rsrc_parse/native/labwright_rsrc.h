@@ -58,7 +58,7 @@ typedef enum lw_scalar {
 typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
   LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded. */
-  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, every `DTHP` section into `type_heap` and every own `DFDS` section into `data_space`. */
+  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, every `DTHP` section into `type_heap` and every `DFDS` section into `data_space`. */
   LW_PARSE_BLOCKS = 1 << 3, /* Decode the body of every section whose tag has a declared layout into `block_decode`, a row per section. */
 } lw_parse_flag;
 
@@ -69,12 +69,6 @@ typedef enum lw_emit_flag {
 typedef enum lw_edit_flag {
   LW_EDIT_DEFLATE = 1 << 0, /* The payload is the inflated body; it is stored in the compressed envelope. */
 } lw_edit_flag;
-
-/* Which block list a section belongs to. */
-typedef enum lw_section_space {
-  LW_SECTION_SPACE_OWN = 0, /* The file's own sections. */
-  LW_SECTION_SPACE_EMBEDDED = 1, /* Sections of embedded resources (`LIBN`, `VINS`). */
-} lw_section_space;
 
 /* Which heap a section holds. */
 typedef enum lw_heap_kind {
@@ -187,9 +181,9 @@ typedef enum lw_type_heap_fault {
 /* Why the body of a `DFDS` section was not laid out; a faulted data space has no slots. */
 typedef enum lw_data_space_fault {
   LW_DATA_SPACE_FAULT_NONE = 0, /* The stored values tile the body. */
-  LW_DATA_SPACE_FAULT_NO_VERSION = 1, /* The file has no own `vers` section of four bytes or more to give the saving version. */
-  LW_DATA_SPACE_FAULT_NO_MAP = 2, /* The file has no own `TM80` section. */
-  LW_DATA_SPACE_FAULT_NO_POOL = 3, /* The map is of the indexed form and the file has no own `VCTP` section. */
+  LW_DATA_SPACE_FAULT_NO_VERSION = 1, /* The file has no `vers` section of four bytes or more to give the saving version. */
+  LW_DATA_SPACE_FAULT_NO_MAP = 2, /* The file has no `TM80` section. */
+  LW_DATA_SPACE_FAULT_NO_POOL = 3, /* The map is of the indexed form and the file has no `VCTP` section. */
   LW_DATA_SPACE_FAULT_CONTEXT = 4, /* The map, or the pool an indexed map needs, did not decode. */
   LW_DATA_SPACE_FAULT_ENTRY_TYPE = 5, /* A storing entry names no top-level type, or a top-level type, member, element or client no descriptor. */
   LW_DATA_SPACE_FAULT_VALUE = 6, /* A value, or a count or length inside one, passes the end of the body or is malformed. */
@@ -343,15 +337,18 @@ typedef enum lw_column_id {
   LW_CONTAINER_DATA_SIZE, /* The `u32` at 28. */
   LW_CONTAINER_NAME_AT, /* The VI name within the file; empty when the info area carries none.: the offset of the first byte */
   LW_CONTAINER_NAME_LEN, /* The VI name within the file; empty when the info area carries none.: the number of bytes */
-  LW_CONTAINER_OWN_SECTIONS, /* How many rows of `section`, from the first, are the own namespace. */
-  /* block: One row per block-list entry present in the file, the entry past the stored count included. */
+  /* block: One row per block-list entry present in the file: one more than the stored count. */
   LW_BLOCK_TAG, /* The 4CC, big-endian. */
   LW_BLOCK_SECTION_COUNT_MINUS1, /* The stored count word: one less than the sections. */
-  LW_BLOCK_DESC_REL, /* Offset of the block's descriptors, counted from the block list plus 8. */
-  /* section: Every section whose payload lies in the file: the own namespace in block order, then the embedded. */
+  LW_BLOCK_DESC_REL, /* Offset of the block's first descriptor, counted from the block list. */
+  /* section: Every section whose payload lies in the file, in block order and descriptor order within a block. */
   LW_SECTION_TAG, /* The 4CC of the block, big-endian. */
-  LW_SECTION_INDEX, /* Position among the block's sections. */
-  LW_SECTION_SPACE, /* A `SectionSpace`. */
+  LW_SECTION_INDEX, /* Position among the block's descriptors. */
+  LW_SECTION_SECTION_ID, /* The `i32` at 0 of the descriptor: the section's id, rising along a block. */
+  LW_SECTION_NAME_OFFSET, /* The `u32` at 4 of the descriptor: where the section's name starts in the name table, `0xFFFFFFFF` without one. */
+  LW_SECTION_NAME_AT, /* The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the offset of the first byte */
+  LW_SECTION_NAME_LEN, /* The name within the file, the characters of the Pascal string at `nameOffset` of the name table; empty for a section without a name or when no string fits there: the number of bytes */
+  LW_SECTION_WORD16, /* The `u32` at 16 of the descriptor; not yet decoded. */
   LW_SECTION_SEC_REL, /* Offset of the section's length word within the data area. */
   LW_SECTION_STORED_AT, /* The payload as stored, after its length word, within the file.: the offset of the first byte */
   LW_SECTION_STORED_LEN, /* The payload as stored, after its length word, within the file.: the number of bytes */
@@ -554,13 +551,13 @@ typedef enum lw_column_id {
   LW_TYPE_HEAP_HEAP_TYPE_COUNT, /* The first word of the word and compact forms; 0 in the others. */
   LW_TYPE_HEAP_FIRST_TOP_LEVEL_INDEX, /* The second word of the compact form: the top-level index, counted from 1, of the first heap type. 0 in the others. */
   LW_TYPE_HEAP_POOL, /* The row of `type_pool` that holds the inline form, -1 in the others. */
-  /* data_space: One row per own `DFDS` section in `section` order, when the parse decodes types. */
+  /* data_space: One row per `DFDS` section in `section` order, when the parse decodes types. */
   LW_DATA_SPACE_SECTION, /* The row of `section` the data space was read from. */
   LW_DATA_SPACE_FAULT, /* A `DataSpaceFault`. */
   LW_DATA_SPACE_FAULT_AT, /* Where in the body the fault lies; 0 without one. */
-  LW_DATA_SPACE_MAP, /* The row of `type_map` the space is laid out by: the last own `TM80` section with the index of this one, else the first own one; -1 without any. */
-  LW_DATA_SPACE_POOL, /* The row of `type_pool` whose descriptors the entries name: the first own `VCTP` section for an indexed map, the inline run of an inline one; -1 without one. */
-  LW_DATA_SPACE_VERSION, /* The version word of the first own `vers` section; 0 without one. */
+  LW_DATA_SPACE_MAP, /* The row of `type_map` the space is laid out by: the last `TM80` section with the index of this one, else the first one; -1 without any. */
+  LW_DATA_SPACE_POOL, /* The row of `type_pool` whose descriptors the entries name: the first `VCTP` section for an indexed map, the inline run of an inline one; -1 without one. */
+  LW_DATA_SPACE_VERSION, /* The version word of the first `vers` section; 0 without one. */
   LW_DATA_SPACE_SLOTS_FIRST, /* The space's rows of `data_space_slot`: the first row */
   LW_DATA_SPACE_SLOTS_COUNT, /* The space's rows of `data_space_slot`: the number of rows */
   /* data_space_slot: One row per entry of a type map whose whole value a data space stores, grouped by space in map order. The values of the cluster members a special flag stores lie between slots. */
@@ -587,32 +584,33 @@ typedef enum lw_column_id {
 
 static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U8, LW_U8, LW_U8, LW_U8, LW_U16, LW_I32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U16, LW_I32, LW_U32,
-  LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_I16, LW_I16, LW_I16,
-  LW_I16, LW_U32, LW_I32, LW_I32, LW_I32, LW_I32, LW_I16, LW_I16,
-  LW_I16, LW_I16, LW_I32, LW_I32, LW_I32, LW_I32, LW_U32, LW_U8,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32,
+  LW_U8, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U8, LW_U8,
+  LW_U16, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32,
+  LW_U16, LW_I32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32,
+  LW_I16, LW_I16, LW_I16, LW_I16, LW_U32, LW_I32, LW_I32, LW_I32,
+  LW_I32, LW_I16, LW_I16, LW_I16, LW_I16, LW_I32, LW_I32, LW_I32,
+  LW_I32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U16, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_I32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U8, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32,
-  LW_U16, LW_U8, LW_U16, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U8, LW_F64, LW_F64, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U8,
-  LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
+  LW_U32, LW_U16, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_I32,
+  LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U32,
+  LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U8, LW_U32, LW_U32, LW_U16, LW_U8, LW_U16, LW_U8, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_F64, LW_F64, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U32,
+  LW_U32, LW_U8, LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32, LW_U32, LW_U32,
-  LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32, LW_U8,
-  LW_U32, LW_I32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U8, LW_U8, LW_U8, LW_U8,
+  LW_U32, LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_I32,
+  LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U32, LW_U32, LW_U32,
+  LW_I32, LW_U32, LW_U8, LW_U32, LW_I32, LW_I32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U32,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U8,
+  LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that

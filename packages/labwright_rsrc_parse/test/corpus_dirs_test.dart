@@ -21,10 +21,11 @@ void main() {
 
   test('the columns a document binds digest to what the native laws pin', () {
     const stride = 61;
+    final containers = listCorpusVis(corpusVi, libraries: true);
     final pinned = docDigestsFile().readAsLinesSync();
-    expect(pinned, hasLength(all.length));
-    for (var i = 0; i < all.length; i += stride) {
-      expect(digestOfVi(readCorpusVi(all[i])), pinned[i], reason: all[i].path);
+    expect(pinned, hasLength(containers.length));
+    for (var i = 0; i < containers.length; i += stride) {
+      expect(digestOfVi(readCorpusVi(containers[i])), pinned[i], reason: containers[i].path);
     }
   });
 }

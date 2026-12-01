@@ -2,7 +2,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const lw = @import("labwright_rsrc");
 
-pub const vi_extensions = [_][]const u8{ ".vi", ".ctl", ".vim", ".vit", ".ctt" };
+pub const vi_extensions = [_][]const u8{ ".vi", ".ctl", ".vim", ".vit", ".ctt", ".llb", ".mnu" };
 pub const snippet_extension = ".png";
 pub const max_file_bytes = lw.container.max_file_len;
 
@@ -93,6 +93,8 @@ test hasViExtension {
     try std.testing.expect(hasViExtension("a/b.VI"));
     try std.testing.expect(hasViExtension("x.ctl"));
     try std.testing.expect(hasViExtension(".vim"));
+    try std.testing.expect(hasViExtension("lib.LLB"));
+    try std.testing.expect(hasViExtension("palette.mnu"));
     try std.testing.expect(!hasViExtension("x.vi.txt"));
     try std.testing.expect(!hasViExtension("vi"));
     try std.testing.expect(hasSnippetExtension("s.PNG"));

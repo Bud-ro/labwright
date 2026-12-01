@@ -148,11 +148,6 @@ pub const EditFlags = packed struct(u32) {
     _: u31 = 0,
 };
 
-pub const SectionSpace = enum(u8) {
-    own,
-    embedded,
-};
-
 pub const HeapKind = enum(u8) {
     block_diagram,
     front_panel,
@@ -477,7 +472,6 @@ pub const Container = struct {
     data_size: u32,
     name_at: u32,
     name_len: u32,
-    own_sections: u32,
     format_version: u16,
 };
 
@@ -490,12 +484,16 @@ pub const Block = struct {
 pub const Section = struct {
     tag: u32,
     index: u32,
+    section_id: i32,
+    name_offset: u32,
+    name_at: u32,
+    name_len: u32,
+    word16: u32,
     sec_rel: u32,
     stored_at: u32,
     stored_len: u32,
     body_at: u32,
     body_len: u32,
-    space: SectionSpace,
     compressed: u8,
 };
 
@@ -918,13 +916,16 @@ pub const ColumnId = enum(u32) {
     container_data_size,
     container_name_at,
     container_name_len,
-    container_own_sections,
     block_tag,
     block_section_count_minus1,
     block_desc_rel,
     section_tag,
     section_index,
-    section_space,
+    section_section_id,
+    section_name_offset,
+    section_name_at,
+    section_name_len,
+    section_word16,
     section_sec_rel,
     section_stored_at,
     section_stored_len,
@@ -1125,7 +1126,7 @@ pub const ColumnId = enum(u32) {
     arena_span_strings,
 };
 
-pub const column_count = 214;
+pub const column_count = 217;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -1142,8 +1143,11 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u32,
     .u32,
+    .i32,
     .u32,
-    .u8,
+    .u32,
+    .u32,
+    .u32,
     .u32,
     .u32,
     .u32,

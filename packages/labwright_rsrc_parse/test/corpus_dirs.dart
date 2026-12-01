@@ -44,7 +44,7 @@ CorpusVi parseCorpusVi(File file) {
   try {
     final doc = ViDoc.parse(bytes);
     sections = doc.sections;
-    model = viModelOf(doc, subViNames: subViNamesOf(sections, bytes));
+    model = viModelOf(doc, subViNames: subViNamesOf(sections));
   } catch (e) {
     error = e;
   }

@@ -13,11 +13,13 @@ const gpa = testing.allocator;
 const Block = struct {
     tag: *const [4]u8,
     sections: []const []const u8,
-    embedded: bool = false,
+    first_id: i32 = 0,
+    last_name: ?[]const u8 = null,
+    word16: u32 = 0,
 };
 
 const fixture_name = "fixture.vi";
-const block_list_rel = container.info.min_name_offset;
+const block_list_rel = container.info.min_block_list_rel;
 
 fn appendBe32(list: *std.ArrayList(u8), value: usize) !void {
     var word: [4]u8 = undefined;
@@ -40,9 +42,11 @@ fn buildRsrc(blocks: []const Block) ![]u8 {
     defer data.deinit(gpa);
     var sec_rels: std.ArrayList(usize) = .empty;
     defer sec_rels.deinit(gpa);
-    var any_embedded = false;
+    var names: std.ArrayList(u8) = .empty;
+    defer names.deinit(gpa);
+    try names.append(gpa, fixture_name.len);
+    try names.appendSlice(gpa, fixture_name);
     for (blocks) |block| {
-        any_embedded = any_embedded or block.embedded;
         for (block.sections) |section| {
             while (data.items.len % 4 != 0) try data.append(gpa, 0);
             try sec_rels.append(gpa, data.items.len);
@@ -50,55 +54,56 @@ fn buildRsrc(blocks: []const Block) ![]u8 {
             try data.appendSlice(gpa, section);
         }
     }
-    const descriptors_at = block_list_rel + container.word_size + blocks.len * container.block_entry.size + container.pre_gap_size;
-    const described = if (blocks.len == 0) 0 else sec_rels.items.len - 1;
-    const name_table_at = descriptors_at + described * container.descriptor.size;
-    const name_at = name_table_at + container.name_table.header_size;
-    const info_len = name_at + 1 + fixture_name.len;
+    const descriptors_at = block_list_rel + container.word_size + blocks.len * container.block_entry.size;
+    const name_table_at = descriptors_at + sec_rels.items.len * container.descriptor.size;
 
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
-    try appendHeader(&out, data.items.len, info_len);
-    try out.appendSlice(gpa, data.items);
-    try appendHeader(&out, data.items.len, info_len);
+    try out.appendNTimes(gpa, 0, 2 * container.header_size + data.items.len);
     try appendBe32(&out, 0);
     try appendBe32(&out, 0);
     try appendBe32(&out, container.header_size);
     try appendBe32(&out, block_list_rel);
-    try appendBe32(&out, name_at);
-    try appendBe32(&out, blocks.len -| 1);
-    var desc_rel = descriptors_at - (block_list_rel + container.descriptors_after_block_list);
+    try appendBe32(&out, name_table_at);
+    try appendBe32(&out, blocks.len - 1);
+    var desc_rel = descriptors_at - block_list_rel;
     for (blocks) |block| {
         try out.appendSlice(gpa, block.tag);
         try appendBe32(&out, block.sections.len - 1);
         try appendBe32(&out, desc_rel);
         desc_rel += block.sections.len * container.descriptor.size;
     }
-    try appendBe32(&out, 0);
-    try appendBe32(&out, if (any_embedded) container.spaceWord(.own) else 0);
     var section: usize = 0;
-    for (blocks[0..blocks.len -| 1]) |block| {
-        for (block.sections) |_| {
+    for (blocks) |block| {
+        for (0..block.sections.len) |index| {
+            const named = index + 1 == block.sections.len and block.last_name != null;
+            try appendBe32(&out, @as(u32, @bitCast(block.first_id)) + index);
+            try appendBe32(&out, if (section == 0) 0 else if (named) names.items.len else container.unnamed);
             try appendBe32(&out, 0);
             try appendBe32(&out, sec_rels.items[section]);
-            try appendBe32(&out, 0);
-            try appendBe32(&out, 0);
-            try appendBe32(&out, container.spaceWord(if (block.embedded) .embedded else .own));
+            try appendBe32(&out, block.word16);
+            if (named and section != 0) {
+                try names.append(gpa, @intCast(block.last_name.?.len));
+                try names.appendSlice(gpa, block.last_name.?);
+            }
             section += 1;
         }
     }
-    try appendBe32(&out, 0);
-    try appendBe32(&out, if (blocks.len == 0) 0 else sec_rels.items[sec_rels.items.len - 1]);
-    try appendBe32(&out, 0);
-    try out.append(gpa, fixture_name.len);
-    try out.appendSlice(gpa, fixture_name);
+    try out.appendSlice(gpa, names.items);
+
+    var head: std.ArrayList(u8) = .empty;
+    defer head.deinit(gpa);
+    try appendHeader(&head, data.items.len, out.items.len - 2 * container.header_size - data.items.len);
+    @memcpy(out.items[0..container.header_size], head.items);
+    @memcpy(out.items[container.header_size..][0..data.items.len], data.items);
+    @memcpy(out.items[container.header_size + data.items.len ..][0..container.header_size], head.items);
     return out.toOwnedSlice(gpa);
 }
 
-fn fixture(embedded: bool) ![]u8 {
+fn fixture() ![]u8 {
     return buildRsrc(&.{
         .{ .tag = "LVSR", .sections = &.{ &.{ 1, 2, 3, 4 }, &.{ 5, 6 } } },
-        .{ .tag = "LIBN", .sections = &.{"My.lvlib"}, .embedded = embedded },
+        .{ .tag = "LIBN", .sections = &.{"My.lvlib"}, .first_id = 7, .last_name = "library", .word16 = 9 },
         .{ .tag = "FTAB", .sections = &.{&.{ 9, 9, 9 }} },
     });
 }
@@ -108,7 +113,7 @@ fn tagWord(tag: *const [4]u8) u32 {
 }
 
 test "a container parses into its header, blocks and sections, and re-emits itself" {
-    const file = try fixture(false);
+    const file = try fixture();
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
     defer doc.deinit(gpa);
@@ -127,9 +132,14 @@ test "a container parses into its header, blocks and sections, and re-emits itse
     try testing.expectEqualSlices(u32, &.{ 0x28, 0x28 + 40, 0x28 + 60 }, blocks.items(.desc_rel));
 
     const sections = doc.tables.section;
-    try testing.expectEqual(4, rows.items(.own_sections)[0]);
+    try testing.expectEqualSlices(u32, &.{ tagWord("LVSR"), tagWord("LVSR"), tagWord("LIBN"), tagWord("FTAB") }, sections.items(.tag));
     try testing.expectEqualSlices(u32, &.{ 0, 8, 16, 28 }, sections.items(.sec_rel));
     try testing.expectEqualSlices(u32, &.{ 0, 1, 0, 0 }, sections.items(.index));
+    try testing.expectEqualSlices(i32, &.{ 0, 1, 7, 0 }, sections.items(.section_id));
+    try testing.expectEqualSlices(u32, &.{ 0, container.unnamed, 1 + fixture_name.len, container.unnamed }, sections.items(.name_offset));
+    try testing.expectEqualSlices(u32, &.{ 0, 0, 9, 0 }, sections.items(.word16));
+    const names = [_][]const u8{ fixture_name, "", "library", "" };
+    for (names, 0..) |name, row| try testing.expectEqualStrings(name, doc.sectionName(@fromBackingInt(@intCast(row))));
     try testing.expectEqualStrings("My.lvlib", doc.stored(@fromBackingInt(@intCast(2))));
     try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, doc.body(@fromBackingInt(@intCast(3))));
     try testing.expectEqual(0, doc.tables.heap.len);
@@ -139,15 +149,26 @@ test "a container parses into its header, blocks and sections, and re-emits itse
     try testing.expectEqualSlices(u8, file, emitted);
 }
 
-test "embedded sections follow the own ones" {
-    const file = try fixture(true);
+test "a name offset with no string of the file at it, or a name table placed inside the subheader, leaves no name" {
+    const file = try fixture();
     defer gpa.free(file);
+    var diagnostic: lw.Diagnostic = .{};
+    const layout = try container.InfoLayout.parse(file, &diagnostic);
+    const info_at = bytes.be32(file, container.header.info_offset);
+    const descriptors = info_at + layout.descriptorsAt();
+    bytes.putBe32(file, descriptors + container.descriptor.name_offset, @intCast(layout.names().len));
+    bytes.putBe32(file, descriptors + container.descriptor.size + container.descriptor.name_offset, @intCast(layout.names().len - 1));
+    file[file.len - 1] = 1;
     const doc = try lw.Doc.parse(gpa, file, .{});
     defer doc.deinit(gpa);
-    const sections = doc.tables.section;
-    try testing.expectEqual(3, doc.tables.container.items(.own_sections)[0]);
-    try testing.expectEqualSlices(u32, &.{ tagWord("LVSR"), tagWord("LVSR"), tagWord("FTAB"), tagWord("LIBN") }, sections.items(.tag));
-    try testing.expectEqualSlices(t.SectionSpace, &.{ .own, .own, .own, .embedded }, sections.items(.space));
+    try testing.expectEqualSlices(u32, &.{ 0, 0, "library".len, 0 }, doc.tables.section.items(.name_len));
+    try testing.expectEqualStrings(fixture_name, doc.name().?);
+
+    bytes.putBe32(file, info_at + container.info.name_table_rel, container.info.min_block_list_rel - 1);
+    const unplaced = try lw.Doc.parse(gpa, file, .{});
+    defer unplaced.deinit(gpa);
+    try testing.expectEqualSlices(u32, &.{ 0, 0, 0, 0 }, unplaced.tables.section.items(.name_len));
+    try testing.expectEqual(null, unplaced.name());
 }
 
 test "a file that is not a container is refused with what is wrong" {
@@ -155,7 +176,7 @@ test "a file that is not a container is refused with what is wrong" {
     try testing.expectError(error.TooSmall, lw.Doc.parse(gpa, &@as([10]u8, @splat(0)), .{}));
     try testing.expectError(error.BadMagic, lw.Doc.parse(gpa, &@as([64]u8, @splat(0)), .{}));
 
-    const file = try fixture(false);
+    const file = try fixture();
     defer gpa.free(file);
     const info_offset = bytes.be32(file, container.header.info_offset);
 
@@ -193,7 +214,7 @@ test "a file that is not a container is refused with what is wrong" {
 }
 
 test "an edit moves the sections after it and rebinds their descriptors" {
-    const file = try fixture(false);
+    const file = try fixture();
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
     defer doc.deinit(gpa);
@@ -211,10 +232,8 @@ test "an edit moves the sections after it and rebinds their descriptors" {
     try testing.expectEqualSlices(u32, doc.tables.section.items(.index), moved.tables.section.items(.index));
     try testing.expectEqual(doc.tables.container.items(.data_size)[0] + 4, moved.tables.container.items(.data_size)[0]);
     try testing.expectEqual(doc.tables.container.items(.info_offset)[0] + 4, moved.tables.container.items(.info_offset)[0]);
-    var diagnostic: lw.Diagnostic = .{};
-    const layout = try container.InfoLayout.parse(grown, &diagnostic);
-    try testing.expectEqual(32, layout.finalEntrySecRel());
-    try testing.expectEqual(32, layout.nameTableSecRel());
+    try testing.expectEqualSlices(u32, doc.tables.section.items(.name_offset), moved.tables.section.items(.name_offset));
+    try testing.expectEqualStrings("library", moved.sectionName(@fromBackingInt(@intCast(2))));
 
     const shrunk = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &.{7} }}, .{});
     defer gpa.free(shrunk);
@@ -228,37 +247,8 @@ test "an edit moves the sections after it and rebinds their descriptors" {
     try testing.expectEqualSlices(u8, file, same);
 }
 
-test "an edit moves an embedded section with the own ones and may replace one" {
-    const file = try fixture(true);
-    defer gpa.free(file);
-    const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit(gpa);
-    try testing.expectEqualSlices(u32, &.{ 0, 8, 28, 16 }, doc.tables.section.items(.sec_rel));
-
-    for ([_]bool{ false, true }) |realign| {
-        const grown = try doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &@as([9]u8, @splat(7)) }}, .{ .realign = realign });
-        defer gpa.free(grown);
-        const moved = try lw.Doc.parse(gpa, grown, .{});
-        defer moved.deinit(gpa);
-        const sec_rels: []const u32 = if (realign) &.{ 0, 16, 36, 24 } else &.{ 0, 13, 33, 21 };
-        try testing.expectEqualSlices(u32, sec_rels, moved.tables.section.items(.sec_rel));
-        try testing.expectEqualSlices(t.SectionSpace, &.{ .own, .own, .own, .embedded }, moved.tables.section.items(.space));
-        try testing.expectEqualSlices(u8, &.{ 5, 6 }, moved.stored(@fromBackingInt(@intCast(1))));
-        try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, moved.stored(@fromBackingInt(@intCast(2))));
-        try testing.expectEqualStrings("My.lvlib", moved.stored(@fromBackingInt(@intCast(3))));
-    }
-
-    const renamed = try doc.emit(gpa, &.{.{ .sec_rel = 16, .payload = "Another.lvlib" }}, .{});
-    defer gpa.free(renamed);
-    const edited = try lw.Doc.parse(gpa, renamed, .{});
-    defer edited.deinit(gpa);
-    try testing.expectEqualSlices(u32, &.{ 0, 8, 36, 16 }, edited.tables.section.items(.sec_rel));
-    try testing.expectEqualStrings("Another.lvlib", edited.stored(@fromBackingInt(@intCast(3))));
-    try testing.expectEqualSlices(u8, &.{ 9, 9, 9 }, edited.stored(@fromBackingInt(@intCast(2))));
-}
-
 test "an edit that names no section, or one twice, is refused" {
-    const file = try fixture(false);
+    const file = try fixture();
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
     defer doc.deinit(gpa);
@@ -271,7 +261,7 @@ test "an edit that names no section, or one twice, is refused" {
 }
 
 test "edits that outgrow the offsets of a container are refused" {
-    const file = try fixture(false);
+    const file = try fixture();
     defer gpa.free(file);
     const doc = try lw.Doc.parse(gpa, file, .{});
     defer doc.deinit(gpa);
@@ -282,23 +272,37 @@ test "edits that outgrow the offsets of a container are refused" {
     try testing.expectError(error.TooLarge, doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = unread[0 .. container.max_file_len + 1] }}, .{}));
 }
 
-test "a section no descriptor accounts for cannot move" {
-    const file = try fixture(false);
-    defer gpa.free(file);
+test "a section cannot move when the descriptors do not run from the block list to the name table" {
+    const whole = try fixture();
+    defer gpa.free(whole);
+    const info_at = bytes.be32(whole, container.header.info_offset);
+    const entries = info_at + block_list_rel + container.word_size;
     var diagnostic: lw.Diagnostic = .{};
-    const layout = try container.InfoLayout.parse(file, &diagnostic);
-    const info_at = bytes.be32(file, container.header.info_offset);
-    const final_entry = info_at + block_list_rel + container.word_size + 2 * container.block_entry.size;
-    const libn_descriptor = layout.descriptorsAt() + 2 * container.descriptor.size;
-    bytes.putBe32(file, final_entry + container.block_entry.desc_rel, @intCast(libn_descriptor + 8 - (block_list_rel + container.descriptors_after_block_list)));
-    bytes.putBe32(file, info_at + libn_descriptor + 12, 28);
-    try testing.expectEqual(null, (try container.InfoLayout.parse(file, &diagnostic)).finalEntrySecRel());
-    const doc = try lw.Doc.parse(gpa, file, .{});
-    defer doc.deinit(gpa);
-    const unchanged = try doc.emit(gpa, &.{}, .{});
-    defer gpa.free(unchanged);
-    try testing.expectEqualSlices(u8, file, unchanged);
-    try testing.expectError(error.UnaccountedMove, doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &@as([8]u8, @splat(7)) }}, .{ .realign = false }));
+    const names_at = (try container.InfoLayout.parse(whole, &diagnostic)).name_table_at;
+    const Damage = struct { at: usize, value: u32 };
+    const damages = [_]Damage{
+        .{ .at = info_at + container.info.name_table_rel, .value = @intCast(names_at + 1) },
+        .{ .at = entries + container.block_entry.size + container.block_entry.desc_rel, .value = 0x28 + 60 },
+        .{ .at = entries + 2 * container.block_entry.size + container.block_entry.section_count_minus1, .value = 1 },
+    };
+    for (damages) |damage| {
+        const file = try gpa.dupe(u8, whole);
+        defer gpa.free(file);
+        bytes.putBe32(file, damage.at, damage.value);
+        try testing.expectEqual(0, (try container.InfoLayout.parse(file, &diagnostic)).descriptor_count);
+        const doc = try lw.Doc.parse(gpa, file, .{});
+        defer doc.deinit(gpa);
+        const unchanged = try doc.emit(gpa, &.{}, .{});
+        defer gpa.free(unchanged);
+        try testing.expectEqualSlices(u8, file, unchanged);
+        try testing.expectError(error.UnaccountedMove, doc.emit(gpa, &.{.{ .sec_rel = 0, .payload = &@as([8]u8, @splat(7)) }}, .{ .realign = false }));
+    }
+    const short = try gpa.dupe(u8, whole);
+    defer gpa.free(short);
+    bytes.putBe32(short, entries - container.word_size, 3);
+    try testing.expectEqual(0, (try container.InfoLayout.parse(short, &diagnostic)).descriptor_count);
+    bytes.putBe32(short, entries - container.word_size, @intCast(whole.len));
+    try testing.expectError(error.BlockEntriesOutOfRange, container.InfoLayout.parse(short, &diagnostic));
 }
 
 test "a compressed section inflates into the arena and an edit deflates back into an envelope" {
@@ -951,7 +955,7 @@ fn aliasedSections(tag: *const [4]u8, shared: []const u8, comptime copies: usize
 }
 
 test "a block list that reads more descriptors than the file holds is refused" {
-    const file = try fixture(false);
+    const file = try fixture();
     defer gpa.free(file);
     const entries = bytes.be32(file, container.header.info_offset) + block_list_rel + container.word_size;
     for (0..3) |block| {

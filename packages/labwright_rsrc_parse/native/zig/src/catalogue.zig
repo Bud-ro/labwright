@@ -2441,9 +2441,9 @@ pub const BlockTag = enum(u32) {
     lids = 0x4c496473,
     /// `LPIN`: Ids of the loop-invariant objects: constants inside loops, nodes fed only by them, and their wires.
     lpin = 0x4c50494e,
-    /// `LIBN`: Names of the libraries owning the VI, stored in the embedded section namespace.
+    /// `LIBN`: Names of the libraries owning the VI.
     libn = 0x4c49424e,
-    /// `VINS`: An embedded VI, itself a complete RSRC file, stored in the embedded section namespace.
+    /// `VINS`: The instance VIs of Express VIs: a directory of their names, then one complete RSRC file each.
     vins = 0x56494e53,
     /// `STRG`: VI description text.
     strg = 0x53545247,

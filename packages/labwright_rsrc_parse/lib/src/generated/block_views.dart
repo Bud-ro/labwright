@@ -983,9 +983,8 @@ final class ViConnectorPaneMap extends BlockView {
 /// `LIBN` - Library Names: [ViLibraryNames]
 ///
 /// The names of the libraries owning the VI, outermost first: one `.lvlib`, `.lvclass` or `.xnode`,
-/// or a library followed by the class it contains. Stored in the embedded section namespace, once
-/// per VI; `readOwningLibraryNames` collects them from a whole VI. Files outside any library have
-/// no `LIBN`.
+/// or a library followed by the class it contains. Stored once per VI; `readOwningLibraryNames`
+/// collects them from a whole VI. Files outside any library have no `LIBN`.
 ///
 /// ```text
 /// offset  size  field    type        meaning

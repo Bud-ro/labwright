@@ -150,7 +150,6 @@ pub fn emit(gpa: Allocator, tables: *const t.Tables, edits: []const Edit, option
         keyed.* = .{ .key = bytes.be32(layout.info, at + container.descriptor.sec_rel), .at = @intCast(at) };
     }
     std.mem.sort(Keyed, descriptors, {}, Keyed.lessThan);
-    const final_sec_rel = layout.finalEntrySecRel();
 
     const out = try gpa.alloc(u8, out_len);
     errdefer gpa.free(out);
@@ -164,12 +163,11 @@ pub fn emit(gpa: Allocator, tables: *const t.Tables, edits: []const Edit, option
         if (segment.sec_rel) |sec_rel| {
             const moved: u32 = @intCast(at - data_offset);
             const described = Keyed.find(descriptors, sec_rel);
-            if (moved != sec_rel and described.len == 0 and final_sec_rel != sec_rel) {
+            if (moved != sec_rel and described.len == 0) {
                 diagnostic.detail = sec_rel;
                 return error.UnaccountedMove;
             }
             for (described) |keyed| bytes.putBe32(info_out, keyed.at + container.descriptor.sec_rel, moved);
-            if (final_sec_rel == sec_rel) bytes.putBe32(info_out, layout.name_table_at + container.name_table.sec_rel, moved);
             bytes.putBe32(out, at, @intCast(segment.source.len));
             at += container.word_size;
         }

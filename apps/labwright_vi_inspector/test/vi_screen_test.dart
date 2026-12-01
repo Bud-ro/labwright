@@ -43,7 +43,7 @@ void main() {
     await tester.pump();
     expect(find.text('demo.vi'), findsWidgets);
     expect(find.text('Block diagram (logic)'), findsOneWidget);
-    expect(find.text('BDHb'), findsOneWidget);
+    expect(find.text('BDHb'), findsWidgets);
     expect(find.byKey(const Key('copy-path')), findsOneWidget);
   });
 

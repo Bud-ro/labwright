@@ -1904,10 +1904,10 @@ enum BlockTag {
   /// Ids of the loop-invariant objects: constants inside loops, nodes fed only by them, and their wires.
   lpin('LPIN', 'Loop-invariant-node UID set', false, false, false, false),
 
-  /// Names of the libraries owning the VI, stored in the embedded section namespace.
+  /// Names of the libraries owning the VI.
   libn('LIBN', 'Library names', false, false, false, false),
 
-  /// An embedded VI, itself a complete RSRC file, stored in the embedded section namespace.
+  /// The instance VIs of Express VIs: a directory of their names, then one complete RSRC file each.
   vins('VINS', 'Embedded VI', false, false, false, false),
 
   /// VI description text.

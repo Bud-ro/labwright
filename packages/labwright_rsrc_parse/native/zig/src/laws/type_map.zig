@@ -46,13 +46,20 @@ pub const Key = enum {
     legacy_types,
     legacy_top_level_not_one,
     legacy_undecoded_whole,
+    library_pool_sections,
+    library_pools_inline,
+    library_pools_unversioned,
+    library_pools_faulted,
+    library_types,
+    library_top_level_not_one,
+    library_undecoded_whole,
 };
 
 pub const Row = common.Counts(Key);
 
 pub const empty: Row = .initFill(0);
 
-const required = [_]Key{ .maps, .maps_indexed, .maps_inlined, .map_entries, .heaps, .heaps_word, .heaps_compact, .heaps_inlined, .heap_entries, .inline_types, .legacy_pool_sections, .legacy_types };
+const required = [_]Key{ .maps, .maps_indexed, .maps_inlined, .map_entries, .heaps, .heaps_word, .heaps_compact, .heaps_inlined, .heap_entries, .inline_types, .legacy_pool_sections, .legacy_types, .library_pool_sections, .library_pools_inline, .library_types };
 
 const zero = [_]Key{
     .maps_faulted,
@@ -69,6 +76,10 @@ const zero = [_]Key{
     .dthp_idx_out_of_range,
     .legacy_pools_faulted,
     .legacy_undecoded_whole,
+    .library_pools_unversioned,
+    .library_pools_faulted,
+    .library_top_level_not_one,
+    .library_undecoded_whole,
 };
 
 const pinned = [_]Key{ .dthp_run_not_at_tail, .heaps_retained };
@@ -111,11 +122,40 @@ fn checkInline(arena: Allocator, doc: *const lw.Doc, pool: usize, row: *Row) All
     add(row, .inline_undecoded_whole, counted.get(.undecoded_whole));
 }
 
-fn ownPool(doc: *const lw.Doc) ?usize {
+fn firstPool(doc: *const lw.Doc) ?usize {
     const pools = doc.tables.type_pool;
-    const own = common.ownSections(doc);
-    for (pools.items(.section), pools.items(.frame), pools.items(.fault), 0..) |section, frame, fault, pool| {
-        if (frame == .pool and @backingInt(section) < own) return if (fault == .none) pool else null;
+    for (pools.items(.frame), pools.items(.fault), 0..) |frame, fault, pool| {
+        if (frame == .pool) return if (fault == .none) pool else null;
+    }
+    return null;
+}
+
+const library_file_type = common.fourCc("LVAR");
+
+const PoolKeys = struct {
+    sections: Key,
+    faulted: Key,
+    types: Key,
+    top_level_not_one: Key,
+    undecoded_whole: Key,
+
+    const legacy: PoolKeys = .{ .sections = .legacy_pool_sections, .faulted = .legacy_pools_faulted, .types = .legacy_types, .top_level_not_one = .legacy_top_level_not_one, .undecoded_whole = .legacy_undecoded_whole };
+    const library: PoolKeys = .{ .sections = .library_pool_sections, .faulted = .library_pools_faulted, .types = .library_types, .top_level_not_one = .library_top_level_not_one, .undecoded_whole = .library_undecoded_whole };
+};
+
+const Version = lw.data_space.Version;
+
+fn memberVersion(arena: Allocator, doc: *const lw.Doc, section_id: i32) Allocator.Error!?Version {
+    const sections = doc.tables.section;
+    for (sections.items(.tag), sections.items(.section_id), 0..) |tag, id, row| {
+        if (tag != Tag.ucrf.word() or id != section_id) continue;
+        const member = try common.parsed(arena, doc.stored(common.sectionId(row))) orelse return null;
+        for (member.tables.section.items(.tag), 0..) |member_tag, member_row| {
+            if (member_tag != Tag.vers.word()) continue;
+            const word = member.stored(common.sectionId(member_row));
+            return if (word.len >= Version.word_len) Version.of(lw.bytes.be32(word, 0)) else null;
+        }
+        return null;
     }
     return null;
 }
@@ -129,7 +169,6 @@ fn holdsLegacyPool(tag: u32, body: []const u8) bool {
 pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     const doc = vi.doc orelse return;
     const tables = &doc.tables;
-    const own = common.ownSections(doc);
     var arena_state: std.heap.ArenaAllocator = .init(vi.gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -138,23 +177,33 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         add(row, .heap_sections, @intFromBool(tag == Tag.dthp.word()));
         const body = doc.body(common.sectionId(section));
         if (!holdsLegacyPool(tag, body)) continue;
-        add(row, .legacy_pool_sections, 1);
-        const legacy = lw.Doc.fromTypes(vi.gpa, body, .{ .frame = .inline_pool }) catch |err| switch (err) {
+        const library = tables.container.len != 0 and tables.container.items(.file_type)[0] == library_file_type;
+        const keys: PoolKeys = if (library) .library else .legacy;
+        add(row, keys.sections, 1);
+        var frame: t.TypeFrame = .inline_pool;
+        if (library) {
+            const version = try memberVersion(arena, doc, tables.section.items(.section_id)[section]) orelse {
+                add(row, .library_pools_unversioned, 1);
+                continue;
+            };
+            if (version.isAtLeast(Version.pooled_variant)) frame = .pool else add(row, .library_pools_inline, 1);
+        }
+        const held = lw.Doc.fromTypes(vi.gpa, body, .{ .frame = frame }) catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             error.TooLarge => unreachable,
         };
-        defer legacy.deinit(vi.gpa);
-        if (legacy.tables.type_pool.items(.fault)[0] != .none) {
-            add(row, .legacy_pools_faulted, 1);
+        defer held.deinit(vi.gpa);
+        if (held.tables.type_pool.items(.fault)[0] != .none) {
+            add(row, keys.faulted, 1);
             continue;
         }
         var counted: type_pool.Row = type_pool.empty;
-        try type_pool.checkPool(arena, &legacy, 0, &counted);
-        add(row, .legacy_types, counted.get(.types));
-        add(row, .legacy_undecoded_whole, counted.get(.undecoded_whole) + counted.get(.untiled) + counted.get(.index_out_of_range) + counted.get(.top_level_out_of_range));
-        add(row, .legacy_top_level_not_one, @intFromBool(counted.get(.top_level) != 1));
+        try type_pool.checkPool(arena, &held, 0, &counted);
+        add(row, keys.types, counted.get(.types));
+        add(row, keys.undecoded_whole, counted.get(.undecoded_whole) + counted.get(.untiled) + counted.get(.index_out_of_range) + counted.get(.top_level_out_of_range));
+        add(row, keys.top_level_not_one, @intFromBool(counted.get(.top_level) != 1));
     }
-    const top_level: ?usize = if (ownPool(doc)) |pool| tables.type_pool.items(.top_level_count)[pool] else null;
+    const top_level: ?usize = if (firstPool(doc)) |pool| tables.type_pool.items(.top_level_count)[pool] else null;
     const maps = tables.type_map;
     for (0..maps.len) |map| {
         add(row, .maps, 1);
@@ -174,21 +223,16 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
             add(row, .maps_indexed, 1);
             const shift = maps.items(.index_shift)[map];
             add(row, .map_shift_zero, @intFromBool(shift == 0));
-            if (@backingInt(section) < own) {
-                if (top_level) |listed| {
-                    add(row, .map_past_top_level, @intFromBool(@as(u64, shift) + count > listed + 1));
-                } else add(row, .map_without_pool, 1);
-            }
+            if (top_level) |listed| {
+                add(row, .map_past_top_level, @intFromBool(@as(u64, shift) + count > listed + 1));
+            } else add(row, .map_without_pool, 1);
         }
         _ = arena_state.reset(.retain_capacity);
     }
     const heaps = tables.type_heap;
-    var own_compact: ?usize = null;
-    var own_seen = false;
+    var first_compact: ?usize = null;
     for (0..heaps.len) |heap| {
         add(row, .heaps, 1);
-        const is_own = @backingInt(heaps.items(.section)[heap]) < own;
-        defer own_seen = own_seen or is_own;
         if (heaps.items(.fault)[heap] != .none) {
             add(row, .heaps_faulted, 1);
             continue;
@@ -197,7 +241,7 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
             .word => add(row, .heaps_word, 1),
             .compact => {
                 add(row, .heaps_compact, 1);
-                if (is_own and !own_seen) own_compact = heap;
+                if (heap == 0) first_compact = heap;
             },
             .inlined => {
                 add(row, .heaps_inlined, 1);
@@ -209,7 +253,7 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         }
         _ = arena_state.reset(.retain_capacity);
     }
-    const compact = own_compact orelse return;
+    const compact = first_compact orelse return;
     const listed = top_level orelse return;
     if (listed == 0) return;
     const heap_types = heaps.items(.heap_type_count)[compact];

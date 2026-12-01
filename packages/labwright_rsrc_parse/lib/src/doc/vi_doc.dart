@@ -38,7 +38,14 @@ final class ViSection {
   int get tagWord => doc.tables.section.tag[row];
   late final String tag = _tagOfWord[tagWord] ??= fourCcText(tagWord);
   int get index => doc.tables.section.index[row];
-  SectionSpace get space => SectionSpace.of(doc.tables.section.space[row]);
+  int get sectionId => doc.tables.section.sectionId[row];
+  String? get name {
+    if (doc.tables.section.nameOffset[row] == RsrcLayout.unnamed) return null;
+    final at = doc.tables.section.nameAt[row];
+    return String.fromCharCodes(doc.tables.file, at, at + doc.tables.section.nameLen[row]);
+  }
+
+  int get word16 => doc.tables.section.word16[row];
   int get secRel => doc.tables.section.secRel[row];
   Uint8List get stored {
     final at = doc.tables.section.storedAt[row];
@@ -86,7 +93,7 @@ final class ViDoc {
   ViDoc framed() {
     if (_spansFramed) return this;
     if (hasContainer) return ViDoc.parse(file, spans: true);
-    return ViDoc._(_parseLoose([...sections, ...embeddedSections], spans: true), spansFramed: true);
+    return ViDoc._(_parseLoose(sections, spans: true), spansFramed: true);
   }
 
   int? heapOf(ViSection section) {
@@ -149,6 +156,7 @@ final class ViDoc {
   int get dataOffset => tables.container.dataOffset[0];
   int get dataSize => tables.container.dataSize[0];
   String? get name {
+    if (!hasContainer) return null;
     final at = tables.container.nameAt[0], length = tables.container.nameLen[0];
     return length == 0 ? null : String.fromCharCodes(file, at, at + length);
   }
@@ -161,12 +169,8 @@ final class ViDoc {
         descRel: tables.block.descRel[row],
       ),
   ];
-  int get _ownSections => hasContainer ? tables.container.ownSections[0] : tables.section.length;
   late final List<ViSection> sections = List.unmodifiable([
-    for (var row = 0; row < _ownSections; row++) ViSection._(this, row),
-  ]);
-  late final List<ViSection> embeddedSections = List.unmodifiable([
-    for (var row = _ownSections; row < tables.section.length; row++) ViSection._(this, row),
+    for (var row = 0; row < tables.section.length; row++) ViSection._(this, row),
   ]);
   Uint8List emit({
     Map<int, Uint8List> payloadBySecRel = const {},

@@ -32,20 +32,3 @@ pub fn countPrintable(bytes: []const u8) usize {
     for (bytes) |byte| count += @intFromBool(isPrintable(byte));
     return count;
 }
-
-pub fn trailingPascalStart(bytes: []const u8) ?usize {
-    if (bytes.len < 2) return null;
-    var len: usize = @min(bytes.len - 1, max_pascal_len);
-    while (len >= 1) : (len -= 1) {
-        const at = bytes.len - 1 - len;
-        if (bytes[at] == len and allPrintable(bytes[at + 1 ..])) return at;
-    }
-    return null;
-}
-
-test trailingPascalStart {
-    try std.testing.expectEqual(4, trailingPascalStart(&.{ 0, 1, 2, 3, 2, 'a', 'b' }));
-    try std.testing.expectEqual(null, trailingPascalStart(&.{ 5, 0xff, 0xfe, 0 }));
-    try std.testing.expectEqual(null, trailingPascalStart(&.{}));
-    try std.testing.expectEqual(null, trailingPascalStart(&.{1}));
-}

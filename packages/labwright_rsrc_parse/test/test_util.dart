@@ -112,15 +112,14 @@ Uint8List poolOf(List<List<int>> descriptors, {List<int> topLevel = const []}) =
 
 /// An RSRC file over [blocks], each tag with its sections' payloads in order, laid out as
 /// LabVIEW lays a VI out: the info area holds the header copy, the block list with its count
-/// stored one short, the pre-gap, one 20-byte descriptor per section of every block but the
-/// last, the 12-byte name-table header carrying the last block's one section as its `secRel`,
-/// then the VI name. A tag in [embeddedTags] gets the embedded namespace word.
+/// stored one short, one 20-byte descriptor per section in block order, then the name table.
+/// The first section is named [name]; [names] names others by tag and index. A section's id is
+/// its index.
 Uint8List buildRsrc(
   List<({String tag, List<List<int>> sections})> blocks, {
-  Set<String> embeddedTags = const {},
+  Map<(String, int), String> names = const {},
   String name = 'fixture.vi',
 }) {
-  assert(blocks.isEmpty || blocks.last.sections.length == 1, 'the last block has the one section the name table holds');
   final data = BytesBuilder();
   final secRels = <int>[];
   for (final block in blocks) {
@@ -135,11 +134,25 @@ Uint8List buildRsrc(
   }
   final dataBytes = data.toBytes();
   const blockListRel = 0x34;
-  final descriptorsAt = blockListRel + 4 + blocks.length * 12 + 8;
-  final described = blocks.isEmpty ? 0 : secRels.length - 1;
-  final nameTableAt = descriptorsAt + described * 20;
-  final nameAt = nameTableAt + 12;
-  final infoSize = nameAt + 1 + name.length;
+  final descriptorsAt = blockListRel + 4 + blocks.length * 12;
+  final nameTableAt = descriptorsAt + secRels.length * 20;
+
+  final nameTable = BytesBuilder()..add(pascal(name));
+  final descriptors = BytesBuilder();
+  var section = 0;
+  for (final block in blocks) {
+    for (var i = 0; i < block.sections.length; i++) {
+      final named = names[(block.tag, i)];
+      descriptors
+        ..add(be32(i))
+        ..add(be32(section == 0 ? 0 : (named == null ? 0xFFFFFFFF : nameTable.length)))
+        ..add(be32(0))
+        ..add(be32(secRels[section++]))
+        ..add(be32(0));
+      if (named != null) nameTable.add(pascal(named));
+    }
+  }
+  final infoSize = nameTableAt + nameTable.length;
 
   Uint8List header() => u8([
     0x52, 0x53, 0x52, 0x43, 0x0d, 0x0a, //
@@ -158,9 +171,9 @@ Uint8List buildRsrc(
     ..add(be32(0))
     ..add(be32(0x20))
     ..add(be32(blockListRel))
-    ..add(be32(nameAt))
-    ..add(be32(blocks.isEmpty ? 0 : blocks.length - 1));
-  var descRel = descriptorsAt - (blockListRel + 8);
+    ..add(be32(nameTableAt))
+    ..add(be32(blocks.length - 1));
+  var descRel = descriptorsAt - blockListRel;
   for (final block in blocks) {
     info
       ..add(block.tag.codeUnits)
@@ -169,24 +182,8 @@ Uint8List buildRsrc(
     descRel += block.sections.length * 20;
   }
   info
-    ..add(be32(0))
-    ..add(be32(embeddedTags.isEmpty ? 0 : 0xFFFFFFFF));
-  var section = 0;
-  for (final block in blocks.take(described == 0 ? 0 : blocks.length - 1)) {
-    for (var i = 0; i < block.sections.length; i++) {
-      info
-        ..add(be32(0))
-        ..add(be32(secRels[section++]))
-        ..add(be32(0))
-        ..add(be32(0))
-        ..add(be32(embeddedTags.contains(block.tag) ? 0 : 0xFFFFFFFF));
-    }
-  }
-  info
-    ..add(be32(0))
-    ..add(be32(blocks.isEmpty ? 0 : secRels.last))
-    ..add(be32(0))
-    ..add(pascal(name));
+    ..add(descriptors.toBytes())
+    ..add(nameTable.toBytes());
   return u8([...header(), ...dataBytes, ...info.toBytes()]);
 }
 

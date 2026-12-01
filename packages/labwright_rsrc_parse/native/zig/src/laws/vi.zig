@@ -59,11 +59,6 @@ pub fn inventory(gpa: Allocator, doc: *const lw.Doc) Allocator.Error![]u32 {
     return tags.toOwnedSlice(gpa);
 }
 
-pub fn ownSections(doc: *const lw.Doc) usize {
-    const tables = &doc.tables;
-    return if (tables.container.len == 0) tables.section.len else tables.container.items(.own_sections)[0];
-}
-
 pub fn sectionId(row: usize) t.SectionId {
     return @fromBackingInt(@intCast(row));
 }

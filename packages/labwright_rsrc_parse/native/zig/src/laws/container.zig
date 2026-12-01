@@ -10,49 +10,101 @@ const c = lw.container;
 pub const name = "container";
 
 pub const Key = enum {
+    descriptors,
+    named,
+    unnamed,
+    section_id_not_ordinal,
+    instance_directories,
+    instances,
+    file_type_vi,
+    file_type_control,
+    file_type_library,
+    file_type_menu,
+    info_layout,
+    file_type,
+    creator,
+    format_version,
+    header_copy,
+    descriptor_runs,
+    section_unlisted,
+    section_row,
+    section_id_order,
+    descriptor_word8,
+    name_offset,
+    name_tiling,
+    name_unreferenced,
+    name_span,
+    vi_name,
+    instance_directory,
+    instance_file,
+    block_inventory,
     emit_identity,
     data_tiling,
-    peel,
-    pre_gap_marker,
-    pre_gap_zero,
-    pre_gap_flags,
-    final_entry_descriptor,
-    final_entry,
-    reserved_words,
-    name_offset,
-    name_table_header,
-    descriptor_word0,
-    descriptor_space,
-    name_mismatch,
-    name_table_sec_rel,
     segment_edit,
     edit_noop,
     edit_grow,
     edit_shrink,
-    block_inventory,
-    embedded_vi,
-    library_names,
+    reserved_words,
+    descriptor_word16,
 };
 
 pub const Row = common.Counts(Key);
 
 pub const empty: Row = .initFill(0);
 
-const reserved = struct {
-    const at = c.header_size;
-    const marker_at = at + 2 * c.word_size;
-    const marker = c.header_size;
+const required = [_]Key{ .descriptors, .named, .unnamed, .section_id_not_ordinal, .instance_directories, .instances, .file_type_vi, .file_type_control, .file_type_library, .file_type_menu };
+
+const zero = [_]Key{
+    .info_layout,
+    .file_type,
+    .creator,
+    .format_version,
+    .header_copy,
+    .descriptor_runs,
+    .section_unlisted,
+    .section_row,
+    .section_id_order,
+    .descriptor_word8,
+    .name_offset,
+    .name_tiling,
+    .name_unreferenced,
+    .name_span,
+    .vi_name,
+    .instance_directory,
+    .instance_file,
+    .block_inventory,
+    .emit_identity,
+    .data_tiling,
+    .segment_edit,
+    .edit_noop,
+    .edit_grow,
+    .edit_shrink,
 };
-const pre_gap_space_at = c.word_size;
-const font_table = lw.catalogue.BlockTag.ftab.word();
-const tag_store = lw.catalogue.BlockTag.vits.word();
-const embedded_vis = lw.catalogue.BlockTag.vins.word();
-const library_names = lw.catalogue.BlockTag.libn.word();
-const resource_magic = "RSRC";
-const vi_file_type = "LVIN";
+
+const pinned = [_]Key{ .reserved_words, .descriptor_word16 };
+
+const reserved_words = [_]u32{ 0, 0, c.header_size };
+const format_version = 3;
+const creator = common.fourCc("LBVW");
+const vi_file_type = common.fourCc("LVIN");
+const control_file_type = common.fourCc("LVCC");
+const library_file_type = common.fourCc("LVAR");
+const menu_file_type = common.fourCc("LMNU");
+const Tag = lw.catalogue.BlockTag;
+const instances_tag = Tag.vins.word();
+const save_record_tag = Tag.lvsr.word();
+const instance_directory = struct {
+    const index = 0;
+    const count_len = c.word_size;
+    const slot_len = 256;
+};
 const segment_growth: [6]u8 = @splat(0x5a);
 const stored_growth: [8]u8 = @splat(0xab);
 const min_shrinkable = 2;
+
+fn add(row: *Row, key: Key, by: usize) void {
+    row.getPtr(key).* += @intCast(by);
+}
 
 fn tiles(data: []const u8, list: []const common.Segment) bool {
     var at: usize = 0;
@@ -102,14 +154,14 @@ fn storedEditHolds(arena: Allocator, doc: *const lw.Doc, target: usize, payload:
     _ = c.InfoLayout.parse(out, &diagnostic) catch return false;
     const edited = try common.parsed(arena, out) orelse return false;
     var found = false;
-    for (0..common.ownSections(&edited)) |row| {
+    for (0..edited.tables.section.len) |row| {
         const stored = edited.stored(common.sectionId(row));
         if (sameSection(&edited, row, doc, target)) {
             if (!found and !std.mem.eql(u8, stored, payload)) return false;
             found = true;
             continue;
         }
-        var original = common.ownSections(doc);
+        var original = doc.tables.section.len;
         while (original > 0) {
             original -= 1;
             if (sameSection(&edited, row, doc, original)) break;
@@ -123,83 +175,152 @@ fn word(info: []const u8, at: usize) u32 {
     return bytes.be32(info, at);
 }
 
+fn pascalEnd(table: []const u8, at: usize) ?usize {
+    if (at >= table.len) return null;
+    const end = at + 1 + table[at];
+    return if (end <= table.len) end else null;
+}
+
+fn descriptorLaws(arena: Allocator, doc: *const lw.Doc, layout: c.InfoLayout, row: *Row) Allocator.Error!void {
+    const info = layout.info;
+    const sections = doc.tables.section;
+    const names = layout.names();
+    const referenced = try arena.alloc(bool, names.len);
+    @memset(referenced, false);
+    const entries = layout.block_list_rel + c.word_size;
+    var total: u64 = 0;
+    for (0..layout.block_count) |block| total += @as(u64, word(info, entries + block * c.block_entry.size + c.block_entry.section_count_minus1)) + 1;
+    if (layout.descriptor_count != total) {
+        add(row, .descriptor_runs, 1);
+        return;
+    }
+    add(row, .descriptors, layout.descriptor_count);
+    if (sections.len != layout.descriptor_count) {
+        add(row, .section_unlisted, 1);
+        return;
+    }
+    const info_at = doc.tables.container.items(.info_offset)[0];
+    var at = layout.descriptorsAt();
+    var section: usize = 0;
+    for (0..layout.block_count) |block| {
+        const entry = entries + block * c.block_entry.size;
+        const tag = word(info, entry + c.block_entry.tag);
+        var previous: ?i32 = null;
+        for (0..word(info, entry + c.block_entry.section_count_minus1) + 1) |index| {
+            const record = info[at..][0..c.descriptor.size];
+            const id: i32 = @bitCast(word(record, c.descriptor.section_id));
+            const name_offset = word(record, c.descriptor.name_offset);
+            const word16 = word(record, c.descriptor.word16);
+            if (sections.items(.tag)[section] != tag or sections.items(.index)[section] != index or sections.items(.section_id)[section] != id or
+                sections.items(.name_offset)[section] != name_offset or sections.items(.word16)[section] != word16 or
+                sections.items(.sec_rel)[section] != word(record, c.descriptor.sec_rel)) add(row, .section_row, 1);
+            if (previous) |before| add(row, .section_id_order, @intFromBool(id <= before));
+            previous = id;
+            add(row, .section_id_not_ordinal, @intFromBool(id != index));
+            add(row, .descriptor_word8, @intFromBool(word(record, c.descriptor.word8) != 0));
+            add(row, .descriptor_word16, @intFromBool(word16 != 0));
+            const name_at = sections.items(.name_at)[section];
+            const name_len = sections.items(.name_len)[section];
+            if (name_offset == c.unnamed) {
+                add(row, .unnamed, 1);
+                add(row, .name_span, @intFromBool(name_len != 0));
+            } else if (pascalEnd(names, name_offset)) |end| {
+                add(row, .named, 1);
+                referenced[name_offset] = true;
+                add(row, .name_span, @intFromBool(name_at != info_at + layout.name_table_at + name_offset + 1 or name_len != end - name_offset - 1));
+                if (tag == save_record_tag) add(row, .vi_name, @intFromBool(name_offset != 0));
+            } else add(row, .name_offset, 1);
+            at += c.descriptor.size;
+            section += 1;
+        }
+    }
+    var start: usize = 0;
+    while (pascalEnd(names, start)) |end| : (start = end) {
+        add(row, .name_unreferenced, @intFromBool(!referenced[start]));
+        add(row, .name_offset, std.mem.countScalar(bool, referenced[start + 1 .. end], true));
+    }
+    add(row, .name_tiling, @intFromBool(start != names.len));
+    if (names.len != 0) {
+        const first = names[1 .. pascalEnd(names, 0) orelse 1];
+        const named = doc.name() orelse "";
+        add(row, .vi_name, @intFromBool(!std.mem.eql(u8, first, named)));
+    }
+}
+
+fn instanceLaws(arena: Allocator, doc: *const lw.Doc, row: *Row) Allocator.Error!void {
+    const sections = doc.tables.section;
+    var directory: ?[]const u8 = null;
+    var instances: usize = 0;
+    for (sections.items(.tag), sections.items(.index), 0..) |tag, index, section| {
+        if (tag != instances_tag) continue;
+        const stored = doc.stored(common.sectionId(section));
+        if (index == instance_directory.index) {
+            directory = stored;
+            add(row, .instance_directories, 1);
+            continue;
+        }
+        const listed = directory orelse {
+            add(row, .instance_directory, 1);
+            return;
+        };
+        const slot_at = instance_directory.count_len + instances * instance_directory.slot_len;
+        instances += 1;
+        add(row, .instances, 1);
+        const embedded = try common.parsed(arena, stored) orelse {
+            add(row, .instance_file, 1);
+            continue;
+        };
+        add(row, .instance_file, @intFromBool(embedded.tables.container.items(.file_type)[0] != vi_file_type));
+        if (slot_at + instance_directory.slot_len > listed.len) continue;
+        const slot = listed[slot_at..][0..instance_directory.slot_len];
+        const named = slot[1..][0..@min(slot[0], slot.len - 1)];
+        const padded = std.mem.allEqual(u8, slot[1 + named.len ..], 0);
+        if (!padded or !std.mem.eql(u8, named, embedded.name() orelse "")) add(row, .instance_directory, 1);
+    }
+    const listed = directory orelse {
+        add(row, .instance_directory, @intFromBool(instances != 0));
+        return;
+    };
+    const sized = listed.len == instance_directory.count_len + instances * instance_directory.slot_len;
+    if (!sized or word(listed, 0) != instances) add(row, .instance_directory, 1);
+}
+
 fn layoutLaws(arena: Allocator, vi: *const Vi, doc: *const lw.Doc, layout: c.InfoLayout, row: *Row) Allocator.Error!void {
     const info = layout.info;
     const tables = &doc.tables;
-    const own = common.ownSections(doc);
 
     const whole = try common.emitted(arena, doc, true, &.{});
-    if (whole == null or !std.mem.eql(u8, whole.?, vi.bytes)) row.getPtr(.emit_identity).* += 1;
+    if (whole == null or !std.mem.eql(u8, whole.?, vi.bytes)) add(row, .emit_identity, 1);
 
     const list = try common.segments(arena, doc);
     const data = vi.bytes[tables.container.items(.data_offset)[0]..tables.container.items(.info_offset)[0]];
-    if (list == null or !tiles(data, list.?)) row.getPtr(.data_tiling).* += 1;
+    if (list == null or !tiles(data, list.?)) add(row, .data_tiling, 1);
 
-    const entries = layout.block_list_rel + c.word_size;
-    if (layout.descriptor_count != 0) {
-        var total: u64 = 0;
-        for (0..layout.block_count) |block| total += @as(u64, word(info, entries + block * c.block_entry.size + c.block_entry.section_count_minus1)) + 1;
-        if (layout.descriptor_count < total) row.getPtr(.peel).* += 1;
-    }
-
-    if (layout.descriptor_count != 0 and layout.has_final_entry) {
-        const pre_gap = layout.block_list_rel + layout.blockListLength();
-        const flags = word(info, pre_gap + pre_gap_space_at);
-        const entry = entries + layout.block_count * c.block_entry.size;
-        const tag = word(info, entry + c.block_entry.tag);
-        const marks_table = tag == font_table or tag == tag_store;
-        const own_word = c.spaceWord(.own);
-        if (!marks_table) row.getPtr(.pre_gap_marker).* += 1;
-        if (word(info, entry + c.block_entry.section_count_minus1) != 0 or word(info, pre_gap) != 0) row.getPtr(.pre_gap_zero).* += 1;
-        if ((flags == own_word) != (tables.section.len > own) or (flags != own_word and flags != c.spaceWord(.embedded))) row.getPtr(.pre_gap_flags).* += 1;
-        if (layout.finalEntrySecRel() == null) row.getPtr(.final_entry_descriptor).* += 1;
-        if (marks_table) {
-            const listed = try common.inventory(arena, doc);
-            if (std.mem.indexOfScalar(u32, listed, tag) == null) row.getPtr(.final_entry).* += 1;
+    add(row, .header_copy, @intFromBool(!std.mem.eql(u8, info[0..c.header_size], vi.bytes[0..c.header_size])));
+    for (reserved_words, 0..) |want, at| {
+        if (word(info, c.info.reserved + at * c.word_size) != want) {
+            add(row, .reserved_words, 1);
+            break;
         }
     }
-
-    if (word(info, reserved.at) != 0 or word(info, reserved.at + c.word_size) != 0 or word(info, reserved.marker_at) != reserved.marker) {
-        row.getPtr(.reserved_words).* += 1;
-    }
-    const name_len = layout.name_end - layout.name_at;
-    if (layout.block_list_rel == c.info.min_name_offset and name_len != 0 and word(info, c.info.vi_name_offset) != info.len - name_len) {
-        row.getPtr(.name_offset).* += 1;
-    }
-
-    if (layout.descriptor_count != 0) {
-        if (layout.name_at - layout.name_table_at != c.name_table.header_size) row.getPtr(.name_table_header).* += 1;
-        for (0..layout.descriptor_count) |index| {
-            const at = layout.descriptorsAt() + index * c.descriptor.size;
-            const space = word(info, at + c.descriptor.space);
-            if (word(info, at) != 0) row.getPtr(.descriptor_word0).* += 1;
-            if (space != c.spaceWord(.own) and space != c.spaceWord(.embedded)) row.getPtr(.descriptor_space).* += 1;
-        }
-        if (name_len != 0) if (doc.name()) |named| {
-            if (!std.mem.eql(u8, named, info[layout.name_at + 1 .. layout.name_end])) row.getPtr(.name_mismatch).* += 1;
-        };
-    }
-
-    if (layout.nameTableSecRel()) |sec_rel| {
-        if (sec_rel >= tables.container.items(.data_size)[0]) row.getPtr(.name_table_sec_rel).* += 1;
-    }
+    try descriptorLaws(arena, doc, layout, row);
 
     if (list) |known| if (firstSection(known)) |target| {
-        if (!try segmentEditHolds(arena, doc, target)) row.getPtr(.segment_edit).* += 1;
+        if (!try segmentEditHolds(arena, doc, target)) add(row, .segment_edit, 1);
     };
 
-    if (own != 0) {
-        const sec_rels = tables.section.items(.sec_rel)[0..own];
+    if (tables.section.len != 0) {
+        const sec_rels = tables.section.items(.sec_rel);
         var target: usize = 0;
         for (sec_rels, 0..) |sec_rel, at| {
             if (sec_rel < sec_rels[target]) target = at;
         }
         const stored = doc.stored(common.sectionId(target));
         const same = try common.emitted(arena, doc, false, &.{.{ .sec_rel = sec_rels[target], .payload = stored }});
-        if (same == null or !std.mem.eql(u8, same.?, vi.bytes)) row.getPtr(.edit_noop).* += 1;
+        if (same == null or !std.mem.eql(u8, same.?, vi.bytes)) add(row, .edit_noop, 1);
         const grown = try std.mem.concat(arena, u8, &.{ stored, &stored_growth });
-        if (!try storedEditHolds(arena, doc, target, grown)) row.getPtr(.edit_grow).* += 1;
-        if (stored.len >= min_shrinkable and !try storedEditHolds(arena, doc, target, stored[0 .. stored.len / 2])) row.getPtr(.edit_shrink).* += 1;
+        if (!try storedEditHolds(arena, doc, target, grown)) add(row, .edit_grow, 1);
+        if (stored.len >= min_shrinkable and !try storedEditHolds(arena, doc, target, stored[0 .. stored.len / 2])) add(row, .edit_shrink, 1);
     }
 }
 
@@ -209,33 +330,45 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const tables = &doc.tables;
-    const own = common.ownSections(doc);
 
     const listed = try common.inventory(arena, doc);
-    for (tables.section.items(.tag)[0..own]) |tag| {
+    for (tables.section.items(.tag)) |tag| {
         if (std.mem.indexOfScalar(u32, listed, tag) == null) {
-            row.getPtr(.block_inventory).* += 1;
+            add(row, .block_inventory, 1);
             break;
         }
     }
-
-    for (own..tables.section.len) |section| {
-        const stored = doc.stored(common.sectionId(section));
-        const tag = tables.section.items(.tag)[section];
-        if (tag == embedded_vis) {
-            const framed = stored.len >= c.header.file_type + vi_file_type.len and std.mem.startsWith(u8, stored, resource_magic) and
-                std.mem.eql(u8, stored[c.header.file_type..][0..vi_file_type.len], vi_file_type);
-            if (!framed or try common.parsed(arena, stored) == null) row.getPtr(.embedded_vi).* += 1;
-        } else if (tag == library_names) {
-            if (bytes.countPrintable(stored) < stored.len / 2) row.getPtr(.library_names).* += 1;
-        }
-    }
+    const file_type = tables.container.items(.file_type)[0];
+    add(row, .file_type_vi, @intFromBool(file_type == vi_file_type));
+    add(row, .file_type_control, @intFromBool(file_type == control_file_type));
+    add(row, .file_type_library, @intFromBool(file_type == library_file_type));
+    add(row, .file_type_menu, @intFromBool(file_type == menu_file_type));
+    add(row, .file_type, @intFromBool(std.mem.indexOfScalar(u32, &.{ vi_file_type, control_file_type, library_file_type, menu_file_type }, file_type) == null));
+    add(row, .creator, @intFromBool(tables.container.items(.creator)[0] != creator));
+    add(row, .format_version, @intFromBool(tables.container.items(.format_version)[0] != format_version));
+    try instanceLaws(arena, doc, row);
 
     var diagnostic: lw.Diagnostic = .{};
-    const layout = c.InfoLayout.parse(vi.bytes, &diagnostic) catch return;
+    const layout = c.InfoLayout.parse(vi.bytes, &diagnostic) catch {
+        add(row, .info_layout, 1);
+        return;
+    };
     try layoutLaws(arena, vi, doc, layout, row);
 }
 
 pub fn finish(report: *Report, paths: []const []const u8, rows: []const Row) !void {
-    try common.pin(Key, report, name, paths, rows, std.enums.values(Key));
+    const sums = common.sum(Key, rows);
+    std.debug.print("{s}:", .{name});
+    inline for (comptime std.enums.values(Key)) |key| std.debug.print(" {s}={d}", .{ @tagName(key), sums.get(key) });
+    std.debug.print("\n", .{});
+    for (required) |key| {
+        if (sums.get(key) == 0) report.fail(name, null, "{s}: expected some, actual 0", .{@tagName(key)});
+    }
+    if (sums.get(.named) + sums.get(.unnamed) != sums.get(.descriptors)) report.fail(name, null, "named and unnamed: expected {d}, actual {d}", .{ sums.get(.descriptors), sums.get(.named) + sums.get(.unnamed) });
+    for (paths, rows) |path, row| {
+        for (zero) |key| {
+            if (row.get(key) != 0) report.fail(name, path, "{s}: expected 0, actual {d}", .{ @tagName(key), row.get(key) });
+        }
+    }
+    try common.pin(Key, report, name, paths, rows, &pinned);
 }

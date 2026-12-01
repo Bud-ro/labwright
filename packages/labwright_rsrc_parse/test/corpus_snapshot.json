@@ -2,6 +2,85 @@
   "generatedBy": "zig build laws -- <corpus> --update",
   "groups": [
     {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PALM","PLM2","STR ","STR#","STRG","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/Diagram.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PALM","PLM2","STR ","STRG","TITL","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/NEVSTOP_ProgressDlg/NEVSTOP_ProgressDlg.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/NEVSTOP_ProgressDlg/NEVSTOP_ProgressDlg.v2.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/Specialised Graph/XGaussfitGraph.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XLEDDisplay/XLEDDisplay.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XpnlWizard/XpnlWizard.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XpnlWizard/XpnlWizard.v1.1.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PALM","PLM2","STR ","STRG","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/_obsolete/_VI Analyzer/_tests/Communicable State Machine(CSM)/Review CSM Basics.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/CaseStructure.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/PairedTunnels.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/Relationship.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/Terminals.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PALM","PLM2","STR ","TITL","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_scripts/_script_fix_jkism_helper.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XAdvanceList/XAdvanceList.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XAdvanceList/XAdvanceList.v1.1.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XIconBtn/XIconBtn.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XIconBtn/XIconBtn.v1.1.1.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XListGraph/XListGraph.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XListGraph/XListGraph.v2.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTwoColSelector/XTwoColSelector.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XTwoColSelector/XTwoColSelector.v1.1.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XpnlTab/XpnlTab.v1.0.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__LabVIEW-UI-XCtl/XpnlTab/XpnlTab.v1.1.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PALM","PLM2","STR ","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/GObject.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/String.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/SubVI.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/Wire.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PLM2","STR#","STRG","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/picotech__picosdk-ni-labview-examples/ps3000/32-bit-examples/PicoScope3000.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/picotech__picosdk-ni-labview-examples/ps5000/32-bit-examples/PicoScope5000.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/picotech__picosdk-ni-labview-examples/ps5000/64-bit-examples/PicoScope5000.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PLM2","STRG","TITL","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/opengds__OpenGDS/vi.lib/addons/_goop4.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PLM2","STRG","TITL","UCRF","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/resource/plugins/PopupMenus/edit time panel and diagram/zzzz - CSM - Shortcut Menu Plug-In.llb","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["ADir","CONP","CPC2","CPST","ICON","PLM2","STRG","UCRF","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/opengds__OpenGDS/vi.lib/addons/_goop2.llb","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/opengds__OpenGDS/vi.lib/addons/_goop3.llb","fp":0,"bd":0}
+      ]
+    },
+    {
       "blocks": ["BDEx","BDHb","BDPW","BDSE","BDTS","BFAL","BNID","CCST","CNST","CONP","CPC2","CPMp","DFDS","DLDR","DSIM","DTHP","FPEx","FPHb","FPSE","FPTD","FPTS","FTAB","GCPR","GTMI","HIST","ICON","LIbd","LIds","LIfp","LIvi","LPIN","LVSR","MUID","NUID","PICC","RTSG","SCSR","SUID","TM80","VCTP","VICD","VITS","VPDP","icl8","vers"],
       "files": [
         {"name":"vi-snippets/ni-kb/Generating_Data_on_a_Simulated_FPGA_Target_From_LabVIEW.png","fp":213,"bd":193}
@@ -15335,6 +15414,72 @@
       "blocks": ["BDHc","BDSE","CONP","CPC2","DFDS","DTHP","FPHc","FPSE","FTAB","HIST","ICON","LIbd","LIds","LIfp","LIvi","LVSR","MUID","RTSG","TM80","VCTP","VICD","VITS","icl8","vers"],
       "files": [
         {"name":"vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Support/GoCommando Op.ctl","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["CPST","FLAG","HLPT","ICON","LPTH","LST#","PLM2","STR#","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/More Templates/More Templates.mnu","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["CPST","FLAG","ICON","LPTH","PATH","PLM2","STR#","icl4","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/opengds__OpenGDS/vi.lib/addons/GOOPUtility/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/rfporter__Robust-CSV/dir.mnu","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["CPST","FLAG","ICON","LPTH","PATH","PLM2","STR#","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/All Advance APIs.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/Arguments/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_Support/Error/CSM Error.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/addons/AttributesVIM/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/addons/Logger/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/addons/Loop-Support/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/addons/Watchdog/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/addons/dir.mnu","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["CPST","FLAG","ICON","LPTH","PLM2","STR#","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Advance.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Broadcast Registry.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Management.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Module Attribute.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Template Elements.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/VI Scripts.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/Arguments/Error String.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/Arguments/HexStr.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/Arguments/SafeString.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/API with lvcsm Support/CSM-Helper API(lvcsm).mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/lvcsmFile/lvcsm File Support.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_quickdrop/Snippets.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/vi.lib/addons/Communicable State Machine(CSM).mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/opengds__OpenGDS/menus/Categories/GOOP.mnu","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["CPST","FLAG","LPTH","PATH","PLM2","STR#","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/Utility/dir.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_Documentation/dir.mnu","fp":0,"bd":0}
+      ]
+    },
+    {
+      "blocks": ["CPST","FLAG","LPTH","PLM2","STR#","icl8"],
+      "files": [
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Chain Mode.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Global Log Event.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/HelperVIs.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Non-CSM Caller Support.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Side Loop Support.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/AdvanceAPI/Worker Mode.mnu","fp":0,"bd":0},
+        {"name":"vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_Documentation/_JKIHelper.mnu","fp":0,"bd":0}
       ]
     }
   ],

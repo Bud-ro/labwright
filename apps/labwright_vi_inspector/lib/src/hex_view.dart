@@ -496,7 +496,10 @@ class _BlockHexViewState extends State<BlockHexView> {
         return [
           MapEntry('Fonts', '${ft.fontCount}'),
           if (ft.entries.isNotEmpty)
-            MapEntry('Names', ft.entries.map((e) => e.name).join(', ')),
+            MapEntry(
+              'Names',
+              ft.entries.map((e) => e.name).nonNulls.join(', '),
+            ),
         ];
       case 'NUID':
       case 'SUID':

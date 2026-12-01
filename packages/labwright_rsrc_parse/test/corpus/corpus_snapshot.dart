@@ -4,9 +4,6 @@ import 'package:test/test.dart';
 
 import '../corpus_dirs.dart';
 
-// TODO: the LabVIEW 7.0 save parses into a document and then fails to build a model.
-const kModelBuildFailures = {'vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi'};
-
 /// Whether the model failed to build, then its front-panel and block-diagram object counts.
 List<Object?> _summarizeVi(CorpusVi vi) {
   final m = vi.model;
@@ -34,9 +31,9 @@ void corpusSnapshotTests() {
         final row = byName[name];
         if (row == null) continue;
         final [failed as bool, fp as int, bd as int] = row;
-        if (failed != kModelBuildFailures.contains(name)) {
-          diffs.add('$name: the model ${failed ? 'fails to build' : 'builds'}');
-        } else if (!failed && (fp != file['fp'] || bd != file['bd'])) {
+        if (failed) {
+          diffs.add('$name: the model fails to build');
+        } else if (fp != file['fp'] || bd != file['bd']) {
           diffs.add('$name: front-panel ${file['fp']} -> $fp, block-diagram ${file['bd']} -> $bd');
         }
       }

@@ -72,6 +72,7 @@ pub const Doc = struct {
             }
             rows.items(.tag)[row] = section.tag;
             rows.items(.index)[row] = section.index;
+            rows.items(.name_offset)[row] = container.unnamed;
             rows.items(.sec_rel)[row] = section.sec_rel;
             rows.items(.stored_at)[row] = section.stored_at;
             rows.items(.stored_len)[row] = section.stored_len;
@@ -93,6 +94,7 @@ pub const Doc = struct {
         defer b.deinit();
         const list = &b.lists.section;
         const row = try builder.add(tables.Section, list, gpa);
+        list.items(.name_offset)[row] = container.unnamed;
         list.items(.stored_len)[row] = @intCast(data.len);
         list.items(.body_len)[row] = @intCast(data.len);
         try types.decodeRun(&b, data, row, run);
@@ -122,6 +124,12 @@ pub const Doc = struct {
         const row = @backingInt(section);
         const sections = doc.tables.section;
         return doc.tables.file[sections.items(.stored_at)[row]..][0..sections.items(.stored_len)[row]];
+    }
+
+    pub fn sectionName(doc: *const Doc, section: tables.SectionId) []const u8 {
+        const row = @backingInt(section);
+        const sections = doc.tables.section;
+        return doc.tables.file[sections.items(.name_at)[row]..][0..sections.items(.name_len)[row]];
     }
 
     pub fn heapBody(doc: *const Doc, heap_row: tables.HeapId) []const u8 {

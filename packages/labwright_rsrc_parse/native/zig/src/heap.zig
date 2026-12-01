@@ -1343,14 +1343,13 @@ fn groupRefs(gpa: Allocator, list: *std.MultiArrayList(t.Ref), ends: []u32) Allo
 pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const lists = &b.lists;
     const sections = lists.section.slice();
-    const own: usize = if (lists.container.len == 0) sections.len else lists.container.items(.own_sections)[0];
     const kinds = [_]t.HeapKind{ .block_diagram, .front_panel };
     var budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
     var heap_bytes: usize = 0;
     var object_estimate: usize = 0;
     for (kinds) |kind| {
         var kind_bytes: usize = 0;
-        for (sections.items(.tag)[0..own], sections.items(.body_len)[0..own]) |tag, len| {
+        for (sections.items(.tag), sections.items(.body_len)) |tag, len| {
             if (tag == tagWord(kind)) kind_bytes +|= len;
         }
         kind_bytes = @intCast(@min(kind_bytes, budget));
@@ -1363,7 +1362,7 @@ pub fn walkHeaps(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     var walk: Walk = .{ .b = b };
     defer walk.deinit();
     for (kinds) |kind| {
-        for (0..own) |row| {
+        for (0..sections.len) |row| {
             const len = sections.items(.body_len)[row];
             if (sections.items(.tag)[row] != tagWord(kind) or len < min_body_len or len > budget) continue;
             budget -= len;

@@ -154,16 +154,18 @@ fn column(comptime Element: type, header: *const t.Header, id: t.ColumnId) []con
 }
 
 test "a document is parsed, read, edited and released through the C ABI" {
-    const file = [_]u8{ 'R', 'S', 'R', 'C', '\r', '\n', 0, 3, 'L', 'V', 'I', 'N', 'L', 'B', 'V', 'W', 0, 0, 0, 0x24, 0, 0, 0, 0x3f, 0, 0, 0, 0x20, 0, 0, 0, 4, 1, 2, 3, 4 } ++
-        [_]u8{ 'R', 'S', 'R', 'C', '\r', '\n', 0, 3, 'L', 'V', 'I', 'N', 'L', 'B', 'V', 'W', 0, 0, 0, 0x24, 0, 0, 0, 0x3f, 0, 0, 0, 0x20, 0, 0, 0, 4 } ++
-        @as([12]u8, @splat(0)) ++ [_]u8{ 0, 0, 0, 0x34, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 'h', 'i' };
+    const file_header = [_]u8{ 'R', 'S', 'R', 'C', '\r', '\n', 0, 3, 'L', 'V', 'I', 'N', 'L', 'B', 'V', 'W', 0, 0, 0, 0x28, 0, 0, 0, 0x5b, 0, 0, 0, 0x20, 0, 0, 0, 8 };
+    const file = file_header ++ [_]u8{ 0, 0, 0, 4, 1, 2, 3, 4 } ++ file_header ++ @as([12]u8, @splat(0)) ++ [_]u8{ 0, 0, 0, 0x34, 0, 0, 0, 0x58, 0, 0, 0, 0 } ++
+        [_]u8{ 'L', 'V', 'S', 'R', 0, 0, 0, 0, 0, 0, 0, 0x10 } ++ @as([12]u8, @splat(0)) ++ @as([8]u8, @splat(0)) ++ [_]u8{ 2, 'h', 'i' };
     var doc: ?*t.Header = null;
     var detail: u64 = 0;
     try std.testing.expectEqual(t.Status.too_small, lw_parse(&file, 10, .{ .heaps = true }, &doc, &detail));
     try std.testing.expectEqual(null, doc);
     try std.testing.expectEqual(t.Status.ok, lw_parse(&file, file.len, .{ .heaps = true }, &doc, null));
     const header = doc.?;
-    try std.testing.expectEqualSlices(u32, &.{4}, column(u32, header, .container_data_size));
+    try std.testing.expectEqualSlices(u32, &.{8}, column(u32, header, .container_data_size));
+    try std.testing.expectEqualSlices(u32, &.{4}, column(u32, header, .section_stored_len));
+    try std.testing.expectEqualSlices(u32, &.{2}, column(u32, header, .section_name_len));
     try std.testing.expectEqualSlices(u8, &file, column(u8, header, .arena_file));
 
     var out: ?*t.BytesHeader = null;
