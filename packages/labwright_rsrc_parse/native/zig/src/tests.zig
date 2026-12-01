@@ -2481,3 +2481,30 @@ test "an icon is the bytes of its depth and no other count" {
         try testing.expectEqual(0xa5, pixels[icon[2] - 1]);
     }
 }
+
+test "a pane that shares the body of a type pool is not decoded past the bytes the file holds" {
+    const voids = 500;
+    var pool: [types.pool.descriptors + voids * types.head.len + types.pool.top_level_count_len + types.pool.index_len]u8 = @splat(0);
+    bytes.putBe32(&pool, types.pool.count, voids);
+    for (0..voids) |index| pool[types.pool.descriptors + index * types.head.len + 1] = types.head.len;
+    pool[pool.len - types.pool.index_len - 1] = 1;
+    const file = try buildRsrc(&.{
+        .{ .tag = "VCTP", .sections = &.{&pool} },
+        .{ .tag = "CONP", .sections = &.{&.{0}} },
+        .{ .tag = "vers", .sections = &.{&lv20} },
+    });
+    defer gpa.free(file);
+    try testing.expect(file.len < 2 * pool.len);
+    var diagnostic: lw.Diagnostic = .{};
+    const layout = try container.InfoLayout.parse(file, &diagnostic);
+    const descriptors = bytes.be32(file, container.header.info_offset) + layout.descriptorsAt();
+    bytes.putBe32(file, descriptors + container.descriptor.size + container.descriptor.sec_rel, 0);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(t.BlockFault, &.{ .none, .unread }, doc.tables.block_decode.items(.fault)[0..2]);
+    try testing.expectEqualSlices(t.TypeFault, &.{.none}, doc.tables.type_pool.items(.fault));
+    const alone = try lw.Doc.parse(gpa, file, .{ .types = false });
+    defer alone.deinit(gpa);
+    try testing.expectEqualSlices(t.BlockFault, &.{ .none, .none }, alone.tables.block_decode.items(.fault)[0..2]);
+    try testing.expectEqual(voids, alone.tables.type_pool.items(.types_count)[0]);
+}

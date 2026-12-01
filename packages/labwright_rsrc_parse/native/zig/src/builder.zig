@@ -87,6 +87,11 @@ pub const Builder = struct {
     strings: std.ArrayList(u8) = .empty,
     span_strings: std.ArrayList(u8) = .empty,
     inflated: []u8 = &.{},
+    type_budget: ?u64 = null,
+
+    pub fn typeBudget(b: *const Builder, file: []const u8) u64 {
+        return b.type_budget orelse @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
+    }
 
     pub fn deinit(b: *Builder) void {
         inline for (comptime fieldNames(t.Lists)) |name| @field(b.lists, name).deinit(b.gpa);

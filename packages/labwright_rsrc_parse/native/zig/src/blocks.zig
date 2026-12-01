@@ -645,7 +645,13 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
                 const list = layouts.fieldsOf(layout);
                 var decoded = try decodeInto(b, list, body, &starts);
                 if (decoded.fault == .none) if (pooledOf(list)) |pooled| {
-                    decoded = try decodeTypes(b, pooled, body, section, try versions.of(b, file, section));
+                    const left = b.typeBudget(file);
+                    if (len > left) {
+                        decoded = .{ .fault = .unread };
+                    } else {
+                        b.type_budget = left - len;
+                        decoded = try decodeTypes(b, pooled, body, section, try versions.of(b, file, section));
+                    }
                 };
                 row.fault = decoded.fault;
                 row.fault_at = decoded.fault_at;
