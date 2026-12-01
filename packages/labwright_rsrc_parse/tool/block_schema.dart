@@ -99,6 +99,12 @@ final class Records extends Fld {
   final bool indexed;
 }
 
+final class Types extends Fld {
+  const Types(super.name, super.doc, {required this.pooledFrom, required this.topLevel}) : super(access: Access.none);
+  final (int major, int minor) pooledFrom;
+  final int topLevel;
+}
+
 class Rec {
   const Rec(this.name, this.doc, this.fields);
   final String name;
@@ -106,13 +112,29 @@ class Rec {
   final List<Fld> fields;
 }
 
+sealed class Form {
+  const Form();
+}
+
+final class BodyLength extends Form {
+  const BodyLength(this.length);
+  final int length;
+}
+
+final class LengthField extends Form {
+  const LengthField(this.field);
+  final String field;
+}
+
 class Block {
-  const Block(this.name, this.tags, this.title, this.doc, this.fields);
+  const Block(this.name, this.tags, this.title, this.doc, this.fields, {this.family, this.form});
   final String name;
   final List<String> tags;
   final String title;
   final String doc;
   final List<Fld> fields;
+  final String? family;
+  final Form? form;
   String get layout => name[2].toLowerCase() + name.substring(3);
 }
 
@@ -539,7 +561,7 @@ const blocks = [
         'both.\n\n'
         "`count` equals `ViFunctionType.parameterCount` of the pane's type (`CONP`) in every one of the "
         "4127 files that have both, so terminal `i` pairs with parameter `i`. A wired terminal's word is "
-        "a 0-based index into the panel's data-item cluster, `ViFrontPanelType.panelItemsIn` from `FPTD`:"
+        "a 0-based index into the panel's data-item cluster, `ViFrontPanelTypes.panelItemsIn` from `FPTD`:"
         ' `items.memberIndexAt(word)` is the descriptor of the control or indicator the terminal is wired'
         ' to, the same descriptor as the parameter in 17954 of 18076 wired terminals and one sharing its '
         "label in the other 6. The 116 remaining words, always the first terminal's, are stored "
@@ -744,8 +766,90 @@ const blocks = [
       ),
     ],
   ),
+  Block(
+    'ViConnectorPaneIndex',
+    ['CONP', 'CPC2'],
+    'Connector Pane',
+    'The connection points a VI has when used as a sub-VI, as a type. A body of two bytes is the 1-based index of '
+        'that type among the `VCTP` top-level types; a longer body is a type pool of its own, '
+        '[ViConnectorPaneInline]. What the type is follows the kind of the VI, the `LVSR` word '
+        '`ViSaveRecord.kind`:\n'
+        '  - `ViKind.standard`: a [ViFunctionType] with one parameter per pane terminal, in pane order. A wired '
+        "terminal's parameter is the descriptor of the control or indicator behind it, and its label is that "
+        "control's name; an unwired terminal's is a [ViVoidType] with no label.\n"
+        '  - `ViKind.global`: a [ViClusterType], presumably of the globals.\n'
+        '  - `ViKind.polymorphic`: a [ViPolyViType], a 32-bit id distinct per VI whose derivation is not decoded; '
+        'the instances are named by `CPST`.\n'
+        '  - `ViKind.control` (one corpus file): a [ViTypedefType] over a cluster.\n\n'
+        'TODO: which terminals are inputs and which outputs, and their required, recommended and optional '
+        'settings, are not decoded; the function descriptor carries bytes after its parameter list that are the '
+        'place to look.\n\n'
+        '`CPC2` is a second copy in the same forms. In every file that has both, its type has the same parameters '
+        "and parameter types as `CONP`'s (the labels differ in a few files); the two descriptors differ only in "
+        "the undecoded bytes after the parameter list, where `CONP`'s first byte is 2 or 3 and `CPC2`'s is 0, and "
+        'in a polymorphic VI `CPC2` is the function type where `CONP` is the [ViPolyViType]. TODO: what the second '
+        'copy is for.',
+    [Int('typeIndex', Word.u16, '1-based index among the VCTP top-level types.')],
+    family: 'ViConnectorPane',
+    form: BodyLength(2),
+  ),
+  Block(
+    'ViConnectorPaneInline',
+    ['CONP', 'CPC2'],
+    'Connector Pane Type Pool',
+    _ownPool,
+    [Types('pool', _pooledTypes, pooledFrom: (8, 6), topLevel: 1)],
+    family: 'ViConnectorPane',
+  ),
+  Block(
+    'ViFrontPanelTypeIndex',
+    ['FPTD'],
+    'Front-Panel Datalog Type',
+    "The type a datalog of this VI's panel would use: a datalog refnum whose record is a two-member cluster, the "
+        "second member being the cluster of the front panel's data items in the order `CPMp` indexes them "
+        '(`panelItemsIn`); the role of the first member is TODO. A body of two bytes is the '
+        '1-based index of that refnum type among the `VCTP` top-level types; a longer body whose first word is '
+        'its own length is [ViFrontPanelTypeLabview7], and any other is a type pool of its own, '
+        '[ViFrontPanelTypeInline].',
+    [
+      Int(
+        'typeIndex',
+        Word.u16,
+        "1-based index among the VCTP top-level types of the panel's datalog refnum type.",
+      ),
+    ],
+    family: 'ViFrontPanelType',
+    form: BodyLength(2),
+  ),
+  Block(
+    'ViFrontPanelTypeLabview7',
+    ['FPTD'],
+    'Front-Panel Datalog Type of LabVIEW 7',
+    'The form of the one LabVIEW 7.0 file of the corpus: its own length, then descriptors in a grammar that is not '
+        'decoded.',
+    [
+      Int('length', Word.u16, 'Equals the payload length.', access: Access.none),
+      Unknown('unknown2', 'Type descriptors in the LabVIEW 7 grammar; not decoded.', Extent.rest()),
+    ],
+    family: 'ViFrontPanelType',
+    form: LengthField('length'),
+  ),
+  Block(
+    'ViFrontPanelTypeInline',
+    ['FPTD'],
+    'Front-Panel Datalog Type Pool',
+    _ownPool,
+    [Types('pool', _pooledTypes, pooledFrom: (8, 6), topLevel: 1)],
+    family: 'ViFrontPanelType',
+  ),
 ];
 
+const _ownPool =
+    'A type pool of its own, with one top-level type. The descriptors are in the grammar of `VCTP` when the '
+    'version of the file is LabVIEW 8.6 or later and in the inline grammar before; in a library the version is '
+    'that of the member, the `UCRF` section with the same section id. A body with no version to go by is not '
+    'decoded.';
+const _pooledTypes = 'A type pool in the VCTP grammar, or the inline grammar before LabVIEW 8.6.';
 const _historyBounds =
     'The rectangle words 5 and 6 hold, as top, left, bottom and right; all zero in all but 175 files.';
 const _printablePixels = 'Printable height and width in printer pixels, 6392 by 4892 for Letter at 600 dpi.';

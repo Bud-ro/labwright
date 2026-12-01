@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 
 import '../block_view.dart';
+import '../blocks/VCTP_type_pool.dart';
 import '../byte_layout.dart';
 import '../byte_record.dart';
 import '../doc/vi_doc.dart';
@@ -87,6 +88,43 @@ final class ViBookmarkEntryB extends ByteRecord {
   static const _text = Bytes(8, count: _textLength);
 
   static const layout = ByteLayout([_wordB, _textLength, _text]);
+}
+
+/// `CONP` / `CPC2`: the form the body of a section takes, [ViConnectorPaneIndex], [ViConnectorPaneInline].
+sealed class ViConnectorPane extends BlockView {
+  ViConnectorPane._(super.layout, super.tag, super.bytes);
+
+  ViConnectorPane._ofSection(super.layout, super.tag, super.section) : super.ofSection();
+
+  /// The view of [bytes] decoded as a loose `CONP` section.
+  factory ViConnectorPane(Uint8List bytes) => ViConnectorPane.ofSection(ViSection.loose(BlockTag.conp.tag, bytes));
+
+  /// The view of a parsed [section], in the form its body takes.
+  factory ViConnectorPane.ofSection(ViSection section) =>
+      switch (BlockLayout.of(section.doc.tables.blockDecode.layout[section.row])) {
+        BlockLayout.connectorPaneIndex => ViConnectorPaneIndex.ofSection(section),
+        BlockLayout.connectorPaneInline => ViConnectorPaneInline.ofSection(section),
+        _ => throw StateError('${section.tag} is not one of `CONP` / `CPC2`'),
+      };
+}
+
+/// `FPTD`: the form the body of a section takes, [ViFrontPanelTypeIndex], [ViFrontPanelTypeLabview7], [ViFrontPanelTypeInline].
+sealed class ViFrontPanelType extends BlockView {
+  ViFrontPanelType._(super.layout, super.tag, super.bytes);
+
+  ViFrontPanelType._ofSection(super.layout, super.tag, super.section) : super.ofSection();
+
+  /// The view of [bytes] decoded as a loose `FPTD` section.
+  factory ViFrontPanelType(Uint8List bytes) => ViFrontPanelType.ofSection(ViSection.loose(BlockTag.fptd.tag, bytes));
+
+  /// The view of a parsed [section], in the form its body takes.
+  factory ViFrontPanelType.ofSection(ViSection section) =>
+      switch (BlockLayout.of(section.doc.tables.blockDecode.layout[section.row])) {
+        BlockLayout.frontPanelTypeIndex => ViFrontPanelTypeIndex.ofSection(section),
+        BlockLayout.frontPanelTypeLabview7 => ViFrontPanelTypeLabview7.ofSection(section),
+        BlockLayout.frontPanelTypeInline => ViFrontPanelTypeInline.ofSection(section),
+        _ => throw StateError('${section.tag} is not one of `FPTD`'),
+      };
 }
 
 /// `MUID` - Maximum UID: [ViMaxUid]
@@ -943,15 +981,15 @@ final class ViPasswordRecord extends BlockView {
 ///
 /// `count` equals `ViFunctionType.parameterCount` of the pane's type (`CONP`) in every one of the
 /// 4127 files that have both, so terminal `i` pairs with parameter `i`. A wired terminal's word is
-/// a 0-based index into the panel's data-item cluster, `ViFrontPanelType.panelItemsIn` from `FPTD`:
-/// `items.memberIndexAt(word)` is the descriptor of the control or indicator the terminal is wired
-/// to, the same descriptor as the parameter in 17954 of 18076 wired terminals and one sharing its
-/// label in the other 6. The 116 remaining words, always the first terminal's, are stored
-/// big-endian (`00 01` where every other word is `01 00`); read as written they index nothing, read
-/// swapped they obey the law. Which saves do that is TODO. The cluster lists every data item, wired
-/// or not, in tabbing order; the panel heap stores the same top-level controls last-first, which is
-/// why their reversed heap order agrees with the cluster in 4086 of 4106 panels and differs in
-/// dialogs with tab controls or several panes.
+/// a 0-based index into the panel's data-item cluster, `ViFrontPanelTypes.panelItemsIn` from
+/// `FPTD`: `items.memberIndexAt(word)` is the descriptor of the control or indicator the terminal
+/// is wired to, the same descriptor as the parameter in 17954 of 18076 wired terminals and one
+/// sharing its label in the other 6. The 116 remaining words, always the first terminal's, are
+/// stored big-endian (`00 01` where every other word is `01 00`); read as written they index
+/// nothing, read swapped they obey the law. Which saves do that is TODO. The cluster lists every
+/// data item, wired or not, in tabbing order; the panel heap stores the same top-level controls
+/// last-first, which is why their reversed heap order agrees with the cluster in 4086 of 4106
+/// panels and differs in dialogs with tab controls or several panes.
 ///
 /// ```text
 /// offset  size    field     type         meaning
@@ -1304,6 +1342,170 @@ final class ViVersBlock extends BlockView {
   static const layout = ByteLayout([_versionWord, _regionCode, _versionText, _infoText]);
 }
 
+/// `CONP` / `CPC2` - Connector Pane: [ViConnectorPaneIndex]
+///
+/// The connection points a VI has when used as a sub-VI, as a type. A body of two bytes is the
+/// 1-based index of that type among the `VCTP` top-level types; a longer body is a type pool of its
+/// own, [ViConnectorPaneInline]. What the type is follows the kind of the VI, the `LVSR` word
+/// `ViSaveRecord.kind`:
+///   - `ViKind.standard`: a [ViFunctionType] with one parameter per pane terminal, in pane order. A
+/// wired terminal's parameter is the descriptor of the control or indicator behind it, and its
+/// label is that control's name; an unwired terminal's is a [ViVoidType] with no label.
+///   - `ViKind.global`: a [ViClusterType], presumably of the globals.
+///   - `ViKind.polymorphic`: a [ViPolyViType], a 32-bit id distinct per VI whose derivation is not
+/// decoded; the instances are named by `CPST`.
+///   - `ViKind.control` (one corpus file): a [ViTypedefType] over a cluster.
+///
+/// TODO: which terminals are inputs and which outputs, and their required, recommended and optional
+/// settings, are not decoded; the function descriptor carries bytes after its parameter list that
+/// are the place to look.
+///
+/// `CPC2` is a second copy in the same forms. In every file that has both, its type has the same
+/// parameters and parameter types as `CONP`'s (the labels differ in a few files); the two
+/// descriptors differ only in the undecoded bytes after the parameter list, where `CONP`'s first
+/// byte is 2 or 3 and `CPC2`'s is 0, and in a polymorphic VI `CPC2` is the function type where
+/// `CONP` is the [ViPolyViType]. TODO: what the second copy is for.
+///
+/// ```text
+/// offset  size  field     type   meaning
+/// 0       2     typeIndex u16    1-based index among the VCTP top-level types.
+/// ```
+final class ViConnectorPaneIndex extends ViConnectorPane {
+  /// The view of [bytes] decoded as a loose `CONP` section.
+  ViConnectorPaneIndex(Uint8List bytes) : super._(BlockLayout.connectorPaneIndex, BlockTag.conp, bytes);
+
+  /// The view of a parsed [section].
+  ViConnectorPaneIndex.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.connectorPaneIndex, BlockTag.conp, section);
+
+  /// 1-based index among the VCTP top-level types.
+  int get typeIndex => _typeIndex.read(view);
+
+  static const _typeIndex = U16(0);
+
+  static const layout = ByteLayout([_typeIndex]);
+}
+
+/// `CONP` / `CPC2` - Connector Pane Type Pool: [ViConnectorPaneInline]
+///
+/// A type pool of its own, with one top-level type. The descriptors are in the grammar of `VCTP`
+/// when the version of the file is LabVIEW 8.6 or later and in the inline grammar before; in a
+/// library the version is that of the member, the `UCRF` section with the same section id. A body
+/// with no version to go by is not decoded.
+///
+/// ```text
+/// offset  size            field           type                  meaning
+/// 0       …               pool            ViTypePool            A type pool in the VCTP grammar, or the
+///                                                               inline grammar before LabVIEW 8.6.
+///   +0    4               count           u32                   Number of descriptors.
+///   +4    …               descriptors     VctpDescriptor[count]
+///   +…    2               topLevelCount   u16                   Number of top-level types, after the
+///                                                               descriptors.
+///   +…    2·topLevelCount topLevelIndices u16[topLevelCount]    Descriptor index of each top-level type.
+/// ```
+final class ViConnectorPaneInline extends ViConnectorPane {
+  /// The view of [bytes] decoded as a loose `CONP` section.
+  ViConnectorPaneInline(Uint8List bytes) : super._(BlockLayout.connectorPaneInline, BlockTag.conp, bytes);
+
+  /// The view of a parsed [section].
+  ViConnectorPaneInline.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.connectorPaneInline, BlockTag.conp, section);
+
+  /// A type pool in the VCTP grammar, or the inline grammar before LabVIEW 8.6.
+  late final ViTypePool pool = ViTypePool.ofBlock(section);
+
+  static const _pool = Struct(0, ViTypePool.layout);
+
+  static const layout = ByteLayout([_pool]);
+}
+
+/// `FPTD` - Front-Panel Datalog Type: [ViFrontPanelTypeIndex]
+///
+/// The type a datalog of this VI's panel would use: a datalog refnum whose record is a two-member
+/// cluster, the second member being the cluster of the front panel's data items in the order `CPMp`
+/// indexes them (`panelItemsIn`); the role of the first member is TODO. A body of two bytes is the
+/// 1-based index of that refnum type among the `VCTP` top-level types; a longer body whose first
+/// word is its own length is [ViFrontPanelTypeLabview7], and any other is a type pool of its own,
+/// [ViFrontPanelTypeInline].
+///
+/// ```text
+/// offset  size  field     type   meaning
+/// 0       2     typeIndex u16    1-based index among the VCTP top-level types of the panel's datalog refnum
+///                                type.
+/// ```
+final class ViFrontPanelTypeIndex extends ViFrontPanelType {
+  /// The view of [bytes] decoded as a loose `FPTD` section.
+  ViFrontPanelTypeIndex(Uint8List bytes) : super._(BlockLayout.frontPanelTypeIndex, BlockTag.fptd, bytes);
+
+  /// The view of a parsed [section].
+  ViFrontPanelTypeIndex.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.frontPanelTypeIndex, BlockTag.fptd, section);
+
+  /// 1-based index among the VCTP top-level types of the panel's datalog refnum type.
+  int get typeIndex => _typeIndex.read(view);
+
+  static const _typeIndex = U16(0);
+
+  static const layout = ByteLayout([_typeIndex]);
+}
+
+/// `FPTD` - Front-Panel Datalog Type of LabVIEW 7: [ViFrontPanelTypeLabview7]
+///
+/// The form of the one LabVIEW 7.0 file of the corpus: its own length, then descriptors in a
+/// grammar that is not decoded.
+///
+/// ```text
+/// offset  size  field    type   meaning
+/// 0       2     length   u16    Equals the payload length.
+/// 2       rest  unknown2        Type descriptors in the LabVIEW 7 grammar; not decoded.
+/// ```
+final class ViFrontPanelTypeLabview7 extends ViFrontPanelType {
+  /// The view of [bytes] decoded as a loose `FPTD` section.
+  ViFrontPanelTypeLabview7(Uint8List bytes) : super._(BlockLayout.frontPanelTypeLabview7, BlockTag.fptd, bytes);
+
+  /// The view of a parsed [section].
+  ViFrontPanelTypeLabview7.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.frontPanelTypeLabview7, BlockTag.fptd, section);
+
+  static const _length = U16(0);
+  static const _unknown2 = Unknown(2);
+
+  static const layout = ByteLayout([_length, _unknown2]);
+}
+
+/// `FPTD` - Front-Panel Datalog Type Pool: [ViFrontPanelTypeInline]
+///
+/// A type pool of its own, with one top-level type. The descriptors are in the grammar of `VCTP`
+/// when the version of the file is LabVIEW 8.6 or later and in the inline grammar before; in a
+/// library the version is that of the member, the `UCRF` section with the same section id. A body
+/// with no version to go by is not decoded.
+///
+/// ```text
+/// offset  size            field           type                  meaning
+/// 0       …               pool            ViTypePool            A type pool in the VCTP grammar, or the
+///                                                               inline grammar before LabVIEW 8.6.
+///   +0    4               count           u32                   Number of descriptors.
+///   +4    …               descriptors     VctpDescriptor[count]
+///   +…    2               topLevelCount   u16                   Number of top-level types, after the
+///                                                               descriptors.
+///   +…    2·topLevelCount topLevelIndices u16[topLevelCount]    Descriptor index of each top-level type.
+/// ```
+final class ViFrontPanelTypeInline extends ViFrontPanelType {
+  /// The view of [bytes] decoded as a loose `FPTD` section.
+  ViFrontPanelTypeInline(Uint8List bytes) : super._(BlockLayout.frontPanelTypeInline, BlockTag.fptd, bytes);
+
+  /// The view of a parsed [section].
+  ViFrontPanelTypeInline.ofSection(ViSection section)
+    : super._ofSection(BlockLayout.frontPanelTypeInline, BlockTag.fptd, section);
+
+  /// A type pool in the VCTP grammar, or the inline grammar before LabVIEW 8.6.
+  late final ViTypePool pool = ViTypePool.ofBlock(section);
+
+  static const _pool = Struct(0, ViTypePool.layout);
+
+  static const layout = ByteLayout([_pool]);
+}
+
 /// The decoder of each tag with a declared layout.
 BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -1343,6 +1545,9 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.trec => ViTextRecord.new,
   BlockTag.bkmk => ViBookmarkList.new,
   BlockTag.vers => ViVersBlock.new,
+  BlockTag.conp => ViConnectorPane.new,
+  BlockTag.cpc2 => ViConnectorPane.new,
+  BlockTag.fptd => ViFrontPanelType.new,
   _ => null,
 };
 
@@ -1385,5 +1590,8 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.trec => ViTextRecord.layout,
   BlockTag.bkmk => ViBookmarkList.layout,
   BlockTag.vers => ViVersBlock.layout,
+  BlockTag.conp => ViConnectorPaneIndex.layout,
+  BlockTag.cpc2 => ViConnectorPaneIndex.layout,
+  BlockTag.fptd => ViFrontPanelTypeIndex.layout,
   _ => null,
 };

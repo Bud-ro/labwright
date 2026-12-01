@@ -2,12 +2,10 @@ import 'dart:typed_data';
 
 import 'blocks/BDHb_BDHc_BDHP_block_diagram.dart';
 import 'blocks/BDTS_diagram_tag_store.dart';
-import 'blocks/CONP_CPC2_connector_pane.dart';
 import 'blocks/DFDS_default_data_space.dart';
 import 'blocks/DSIM_data_space_image.dart';
 import 'blocks/DTHP_data_type_heap.dart';
 import 'blocks/FPHb_FPHc_FPHP_front_panel.dart';
-import 'blocks/FPTD_front_panel_datalog_type.dart';
 import 'blocks/FTAB_font_table.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/LVSR_save_record.dart';
@@ -34,11 +32,8 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.vctp => ViTypePool.new,
   BlockTag.tm80 => ViTypeMap.new,
   BlockTag.dthp => ViDataTypeHeap.new,
-  BlockTag.fptd => ViFrontPanelType.new,
   BlockTag.vicd => ViCompiledCode.new,
   BlockTag.dsim => ViDataSpaceImage.new,
-  BlockTag.conp => ViConnectorPane.new,
-  BlockTag.cpc2 => ViConnectorPane.new,
   BlockTag.icl8 => ViLegacyIcon.icl8,
   BlockTag.icl4 => ViLegacyIcon.icl4,
   BlockTag.icon => ViLegacyIcon.icon1,
@@ -65,12 +60,9 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.vctp => ViTypePool.layout,
   BlockTag.tm80 => ViTypeMapIndexed.layout,
   BlockTag.dthp => ViDataTypeHeapCompact.layout,
-  BlockTag.fptd => ViFrontPanelTypeIndex.layout,
   BlockTag.vicd => ViCompiledCode.layout,
   BlockTag.dfds => ViDataSpace.layout,
   BlockTag.dsim => ViDataSpaceImage.layout,
-  BlockTag.conp => ViConnectorPaneIndex.layout,
-  BlockTag.cpc2 => ViConnectorPaneIndex.layout,
   BlockTag.icl8 => ViLegacyIcon.icl8Layout,
   BlockTag.icl4 => ViLegacyIcon.icl4Layout,
   BlockTag.icon => ViLegacyIcon.iconLayout,

@@ -1,5 +1,4 @@
 import '../generated/block_views.dart';
-import 'FPTD_front_panel_datalog_type.dart';
 
 const _unassignedWord = 0xFFFF;
 
@@ -14,7 +13,7 @@ final class UnassignedTerminal extends ConnectorTerminal {
 }
 
 /// The terminal is wired to the panel data item [index] names, a member of the cluster
-/// [ViFrontPanelType.panelItemsIn] returns.
+/// `ViFrontPanelTypes.panelItemsIn` returns.
 final class PanelObjectTerminal extends ConnectorTerminal {
   const PanelObjectTerminal(this.index);
 

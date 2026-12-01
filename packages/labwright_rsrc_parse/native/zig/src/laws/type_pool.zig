@@ -215,7 +215,7 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     for (doc.tables.section.items(.tag)) |tag| add(row, .sections, @intFromBool(tag == lw.catalogue.BlockTag.vctp.word()));
     const pools = doc.tables.type_pool;
     for (0..pools.len) |pool| {
-        if (pools.items(.frame)[pool] != .pool) continue;
+        if (doc.tables.section.items(.tag)[@backingInt(pools.items(.section)[pool])] != lw.catalogue.BlockTag.vctp.word()) continue;
         add(row, .pools, 1);
         if (pools.items(.fault)[pool] != .none) {
             add(row, .faulted, 1);

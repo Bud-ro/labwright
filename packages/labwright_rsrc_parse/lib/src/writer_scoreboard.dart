@@ -155,7 +155,11 @@ WriterAttribution attributeVi(Uint8List bytes, {int depth = 0}) {
           imageInflatedCopied += sub.imageInflatedCopiedBytes;
         } else {
           final enveloped = inflated != null && (BlockTag.of(tag!)?.isEnveloped ?? false);
-          final modeled = tag == null || enveloped ? null : serializeBlockPayload(tag, payload);
+          final modeled = section == null || enveloped
+              ? null
+              : section.compressed
+              ? serializeBlockPayload(section.tag, payload)
+              : serializeSection(section);
           final image = tag == null ? null : imageAccounting(tag, payload);
           final meta = tag == null ? null : metafileFrame(tag, payload);
           if (modeled != null) {

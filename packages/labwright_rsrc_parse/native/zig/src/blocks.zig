@@ -2,6 +2,11 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Endian = std.builtin.Endian;
 const builder = @import("builder.zig");
+const bytes_of = @import("bytes.zig");
+const catalogue = @import("catalogue.zig");
+const container = @import("container.zig");
+const data_space = @import("data_space.zig");
+const types = @import("types.zig");
 const layouts = @import("block_layouts.zig");
 const t = @import("tables.zig");
 
@@ -63,6 +68,12 @@ pub const Scalar = struct {
     }
 };
 
+pub fn holdsLength(scalar: Scalar, body: []const u8, at: usize) bool {
+    return at + scalar.word.len() <= body.len and scalar.bits(body, at) == body.len;
+}
+
+pub const Version = data_space.Version;
+
 pub const float_len = @sizeOf(f32);
 pub const pascal_length_len = @sizeOf(u8);
 
@@ -81,6 +92,16 @@ pub const Kind = union(enum) {
     pstr,
     pstrs: Extent,
     records: struct { fields: []const Field, extent: Extent },
+    types: Pooled,
+};
+
+pub const Pooled = struct {
+    pooled_from: Version,
+    top_level: u32,
+
+    pub fn frame(pooled: Pooled, version: Version) t.TypeFrame {
+        return if (version.isAtLeast(pooled.pooled_from)) .pool else .inline_pool;
+    }
 };
 
 pub const Field = struct {
@@ -96,7 +117,7 @@ pub fn fixedLen(field: Field) ?usize {
         .bytes => |extent| fixedCount(extent),
         .unknown => |unknown| fixedCount(unknown.extent),
         .words => |words| if (fixedCount(words.extent)) |count| count * words.scalar.word.len() else null,
-        .pstr, .pstrs => null,
+        .pstr, .pstrs, .types => null,
         .records => |records| if (fixedCount(records.extent)) |count| count * (fixedLenOf(records.fields) orelse return null) else null,
     };
 }
@@ -130,6 +151,7 @@ pub fn minLenOf(list: []const Field) usize {
             .pstr => pascal_length_len,
             .pstrs => |extent| (fixedCount(extent) orelse 0) * pascal_length_len,
             .records => |records| (fixedCount(records.extent) orelse 0) * minLenOf(records.fields),
+            .types => 0,
         };
     }
     return total;
@@ -257,6 +279,10 @@ fn Walk(comptime Visitor: type) type {
                     }
                     return end;
                 },
+                .types => {
+                    try w.visitor.bytes(body[at..], false);
+                    return body.len;
+                },
             }
         }
 
@@ -348,6 +374,80 @@ pub fn decode(layout: t.BlockLayout, body: []const u8) Decoded {
     };
 }
 
+fn pooledOf(list: []const Field) ?Pooled {
+    return if (list.len == 1 and list[0].kind == .types) list[0].kind.types else null;
+}
+
+fn decodeTypes(b: *builder.Builder, pooled: Pooled, body: []const u8, section: usize, version: ?Version) Allocator.Error!Decoded {
+    const governing = version orelse return .{ .fault = .version };
+    const pool = b.lists.type_pool.len;
+    try types.decodeRun(b, body, section, .{ .frame = pooled.frame(governing) });
+    const pools = b.lists.type_pool.slice();
+    if (pools.items(.fault)[pool] != .none) {
+        const at = pools.items(.fault_at)[pool];
+        return .{ .fault = .types, .fault_at = at, .end = at };
+    }
+    if (pools.items(.top_level_count)[pool] != pooled.top_level) {
+        const at = pools.items(.descriptors_at)[pool] + pools.items(.descriptors_len)[pool];
+        return .{ .fault = .value, .fault_at = at, .end = at };
+    }
+    return .{ .end = @intCast(body.len) };
+}
+
+pub fn check(gpa: Allocator, layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!Decoded {
+    const decoded = decode(layout, body);
+    const pooled = pooledOf(layouts.fieldsOf(layout)) orelse return decoded;
+    if (decoded.fault != .none) return decoded;
+    var b: builder.Builder = .{ .gpa = gpa };
+    defer b.deinit();
+    return decodeTypes(&b, pooled, body, 0, version);
+}
+
+const Versions = struct {
+    own: ?Version,
+    library: bool,
+    members: std.ArrayList(Member) = .empty,
+    listed: bool = false,
+
+    const Member = struct {
+        id: i32,
+        version: ?Version,
+
+        fn before(_: void, a: Member, b: Member) bool {
+            return a.id < b.id;
+        }
+
+        fn order(id: i32, member: Member) std.math.Order {
+            return std.math.order(id, member.id);
+        }
+    };
+
+    fn init(b: *const builder.Builder, file: []const u8) Versions {
+        const rows = b.lists.container.slice();
+        return .{
+            .own = if (data_space.fileVersion(b, file)) |word| .of(word) else null,
+            .library = rows.len != 0 and rows.items(.file_type)[0] == @backingInt(container.FileType.library),
+        };
+    }
+
+    fn of(versions: *Versions, b: *const builder.Builder, file: []const u8, section: usize) Allocator.Error!?Version {
+        if (!versions.library) return versions.own;
+        const sections = b.lists.section.slice();
+        if (!versions.listed) {
+            versions.listed = true;
+            for (sections.items(.tag), sections.items(.section_id), sections.items(.stored_at), sections.items(.stored_len)) |tag, id, at, len| {
+                if (tag != catalogue.BlockTag.ucrf.word()) continue;
+                const word = if (container.firstStored(file[at..][0..len], catalogue.BlockTag.vers.word())) |stored| data_space.versionWord(stored) else null;
+                try versions.members.append(b.gpa, .{ .id = id, .version = if (word) |saved| .of(saved) else null });
+            }
+            std.mem.sort(Member, versions.members.items, {}, Member.before);
+        }
+        const member = std.sort.lowerBound(Member, versions.members.items, sections.items(.section_id)[section], Member.order);
+        if (member == versions.members.items.len or versions.members.items[member].id != sections.items(.section_id)[section]) return null;
+        return versions.members.items[member].version;
+    }
+};
+
 const Encoder = struct {
     gpa: Allocator,
     out: *std.ArrayList(u8),
@@ -427,7 +527,7 @@ fn Value(comptime field: Field) type {
     const T = switch (field.kind) {
         .int => |scalar| scalar.word.Int(),
         .float => f32,
-        .bytes, .unknown, .pstr => []const u8,
+        .bytes, .unknown, .pstr, .types => []const u8,
         .words => |words| Words(words.scalar),
         .pstrs => PStrs,
         .records => |records| Records(records.fields),
@@ -496,7 +596,7 @@ pub fn Record(comptime list: []const Field) type {
             return switch (field.kind) {
                 .int => |scalar| scalar.get(body, start),
                 .float => |endian| @bitCast(std.mem.readInt(u32, body[start..][0..float_len], endian)),
-                .bytes, .unknown => body[start..end],
+                .bytes, .unknown, .types => body[start..end],
                 .pstr => body[start + pascal_length_len .. end],
                 .words => .{ .bytes = body[start..end] },
                 .pstrs => .{ .bytes = body[start..end] },
@@ -529,17 +629,24 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
     try builder.reserve(t.BlockDecode, rows, b.gpa, sections.len);
     var budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
     var starts: [layouts.max_fields + 1]u32 = undefined;
+    var versions: Versions = .init(b, file);
+    defer versions.members.deinit(b.gpa);
     for (0..sections.len) |section| {
-        const layout = layouts.layoutOf(sections.items(.tag)[section]);
+        const len = sections.items(.body_len)[section];
+        const arena = if (sections.items(.compressed)[section] != 0) b.inflated else file;
+        const body = arena[sections.items(.body_at)[section]..][0..len];
+        const layout = layouts.layoutOf(sections.items(.tag)[section], body);
         var row: t.BlockDecode = .{ .fault_at = 0, .end = 0, .undecoded = 0, .items_first = @intCast(b.lists.block_item.len), .items_count = 0, .layout = layout, .fault = .none };
         if (layout != .none) {
-            const len = sections.items(.body_len)[section];
             if (len > budget) {
                 row.fault = .unread;
             } else {
                 budget -= len;
-                const arena = if (sections.items(.compressed)[section] != 0) b.inflated else file;
-                const decoded = try decodeInto(b, layouts.fieldsOf(layout), arena[sections.items(.body_at)[section]..][0..len], &starts);
+                const list = layouts.fieldsOf(layout);
+                var decoded = try decodeInto(b, list, body, &starts);
+                if (decoded.fault == .none) if (pooledOf(list)) |pooled| {
+                    decoded = try decodeTypes(b, pooled, body, section, try versions.of(b, file, section));
+                };
                 row.fault = decoded.fault;
                 row.fault_at = decoded.fault_at;
                 row.end = decoded.end;

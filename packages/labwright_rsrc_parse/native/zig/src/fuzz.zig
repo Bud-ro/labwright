@@ -1,7 +1,7 @@
 const std = @import("std");
 const lw = @import("labwright_rsrc");
 
-const extensions = [_][]const u8{ ".vi", ".ctl", ".vim", ".vit", ".ctt" };
+const extensions = [_][]const u8{ ".vi", ".ctl", ".vim", ".vit", ".ctt", ".llb", ".mnu" };
 const interesting = [_]u8{ 0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x14, 0x19, 0x25, 0x56, 0x58, 0x7f, 0x80, 0xc4, 0xc5, 0xc6, 0xfb, 0xfd, 0xfe, 0xff };
 const max_edits = 4;
 const max_edit_payload = 4096;
@@ -21,6 +21,9 @@ const wild_run_odds = 4;
 const max_spec_words = 6;
 const cut_block_odds = 4;
 const grow_block_odds = 4;
+const intact_block_odds = 4;
+const unversioned_block_odds = 8;
+const legacy_version = [_]u8{ 8, 0, 0x80, 0 };
 const max_grow = 8;
 
 const Change = enum { flip_bit, interesting_byte, random_byte, fill, copy, random_word };
@@ -70,6 +73,19 @@ fn mutate(random: std.Random, data: []u8) void {
             },
         }
     }
+}
+
+const Member = struct { at: usize, len: usize };
+
+fn memberOf(random: std.Random, library: *const lw.Doc) ?Member {
+    const sections = library.tables.section;
+    if (sections.len == 0) return null;
+    const start = random.uintLessThan(usize, sections.len);
+    for (0..sections.len) |step| {
+        const row = (start + step) % sections.len;
+        if (sections.items(.tag)[row] == lw.catalogue.BlockTag.ucrf.word()) return .{ .at = sections.items(.stored_at)[row], .len = sections.items(.stored_len)[row] };
+    }
+    return null;
 }
 
 fn mutateInfo(random: std.Random, data: []u8) void {
@@ -183,8 +199,8 @@ fn checkBlocks(doc: *const lw.Doc) void {
     if (rows.len != 0 and rows.len != tables.section.len) @panic("the sections do not each have a block row");
     var items: u64 = 0;
     var bodies: u64 = 0;
-    for (rows.items(.layout), rows.items(.fault), rows.items(.fault_at), rows.items(.end), rows.items(.undecoded), rows.items(.items_first), rows.items(.items_count), tables.section.items(.tag)[0..rows.len], tables.section.items(.body_len)[0..rows.len]) |layout, fault, fault_at, end, undecoded, first, count, tag, body_len| {
-        if (layout != lw.block_layouts.layoutOf(tag)) @panic("a block row names a layout its tag does not declare");
+    for (rows.items(.layout), rows.items(.fault), rows.items(.fault_at), rows.items(.end), rows.items(.undecoded), rows.items(.items_first), rows.items(.items_count), tables.section.items(.tag)[0..rows.len], tables.section.items(.body_len)[0..rows.len], 0..) |layout, fault, fault_at, end, undecoded, first, count, tag, body_len, section| {
+        if (layout != lw.block_layouts.layoutOf(tag, doc.body(@fromBackingInt(@intCast(section))))) @panic("a block row names a layout its tag does not declare");
         if (first != items) @panic("the block items do not lie back to back");
         items += count;
         if (fault == .unread) continue;
@@ -210,7 +226,7 @@ fn checkBlocks(doc: *const lw.Doc) void {
 fn touch(comptime field: lw.blocks.Field, value: anytype) usize {
     return switch (field.kind) {
         .int, .float => @sizeOf(@TypeOf(value)),
-        .bytes, .unknown, .pstr => value.len,
+        .bytes, .unknown, .pstr, .types => value.len,
         .words => |words| sum: {
             var total: usize = 0;
             for (0..value.len()) |index| total += @sizeOf(@TypeOf(value.at(index)));
@@ -515,6 +531,9 @@ pub fn main(init: std.process.Init) !void {
     var space_faults: usize = 0;
     var blocks: usize = 0;
     var block_faults: usize = 0;
+    var typed_blocks: usize = 0;
+    var members: usize = 0;
+    var typed_block_faults: usize = 0;
     var index: usize = seed % stride;
     while (index < files.items.len) : (index += stride) {
         const file = files.items[index];
@@ -525,22 +544,41 @@ pub fn main(init: std.process.Init) !void {
         };
         defer whole.deinit(gpa);
         checkDoc(&whole);
+        const whole_version: ?*const [word_len]u8 = version: {
+            const row = std.mem.indexOfScalar(u32, whole.tables.section.items(.tag), lw.catalogue.BlockTag.vers.word()) orelse break :version null;
+            const stored = whole.stored(@fromBackingInt(@intCast(row)));
+            break :version if (stored.len >= word_len) stored[0..word_len] else null;
+        };
         for (0..rounds) |round| {
             current_round = round;
             current_stage = .file;
             scratch.clearRetainingCapacity();
             try scratch.appendSlice(gpa, file);
-            if (round % 2 == 0) mutateInfo(random, scratch.items) else mutate(random, scratch.items);
+            const member = memberOf(random, &whole);
+            if (member != null and random.boolean()) {
+                mutateInfo(random, scratch.items[member.?.at..][0..member.?.len]);
+                members += 1;
+            } else if (round % 2 == 0) mutateInfo(random, scratch.items) else mutate(random, scratch.items);
             if (round % cut_file_every == cut_file_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
+            const probed = if (whole.tables.section.len == 0) lw.catalogue.BlockTag.vers.word() else whole.tables.section.items(.tag)[random.uintLessThan(usize, whole.tables.section.len)];
+            const first_stored = lw.container.firstStored(scratch.items, probed);
             if (lw.Doc.parse(gpa, scratch.items, .{ .spans = true })) |doc| {
                 defer doc.deinit(gpa);
                 checkDoc(&doc);
+                const listed: ?[]const u8 = if (std.mem.indexOfScalar(u32, doc.tables.section.items(.tag), probed)) |row| doc.stored(@fromBackingInt(@intCast(row))) else null;
+                if ((listed == null) != (first_stored == null)) @panic("the first stored section of a tag is not the one a parse lists");
+                if (listed) |stored| {
+                    if (stored.len != first_stored.?.len or stored.ptr - doc.tables.file.ptr != first_stored.?.ptr - scratch.items.ptr) @panic("the first stored section of a tag is not the one a parse lists");
+                }
                 parsed += 1;
                 current_stage = .emit;
                 try fuzzEmit(gpa, random, &doc, payload);
             } else |err| switch (err) {
                 error.OutOfMemory => return err,
-                else => refused += 1,
+                else => {
+                    if (first_stored != null) @panic("a file a parse refuses has a first stored section");
+                    refused += 1;
+                },
             }
 
             const sections = whole.tables.section;
@@ -594,21 +632,34 @@ pub fn main(init: std.process.Init) !void {
                     for (doc.tables.type_heap.items(.fault)) |fault| map_faults += @intFromBool(fault != .none);
                     for (doc.tables.type_heap.items(.form)) |form| retained += @intFromBool(form == .retained);
                 }
-                const layout = lw.block_layouts.layoutOf(tag);
-                if (layout != .none) {
+                if (lw.block_layouts.layoutOf(tag, body) != .none) {
                     current_stage = .blocks;
                     scratch.clearRetainingCapacity();
+                    const versioned = random.uintLessThan(u8, unversioned_block_odds) != 0;
+                    if (versioned) random.bytes(try scratch.addManyAsSlice(gpa, word_len));
+                    if (versioned and random.boolean()) @memcpy(scratch.items[0..word_len], whole_version orelse &legacy_version);
+                    const start = scratch.items.len;
                     try scratch.appendSlice(gpa, body);
                     if (random.uintLessThan(u8, grow_block_odds) == 0) random.bytes(try scratch.addManyAsSlice(gpa, 1 + random.uintLessThan(usize, max_grow)));
-                    mutate(random, scratch.items);
-                    if (random.uintLessThan(u8, cut_block_odds) == 0) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
+                    if (random.uintLessThan(u8, intact_block_odds) != 0) mutate(random, scratch.items[start..]);
+                    if (random.uintLessThan(u8, cut_block_odds) == 0) scratch.items.len = start + random.uintLessThan(usize, scratch.items.len - start + 1);
+                    const mutated = scratch.items[start..];
+                    const layout = lw.block_layouts.layoutOf(tag, mutated);
                     blocks += 1;
-                    block_faults += @intFromBool(!try fuzzBlock(gpa, &out, layout, scratch.items));
-                    const loose = [_]lw.LooseSection{.{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(scratch.items.len), .body_at = 0, .body_len = @intCast(scratch.items.len), .compressed = 0 }};
-                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{ .heaps = false, .types = false });
+                    block_faults += @intFromBool(!try fuzzBlock(gpa, &out, layout, mutated));
+                    const loose = [_]lw.LooseSection{
+                        .{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = @intCast(start), .stored_len = @intCast(mutated.len), .body_at = @intCast(start), .body_len = @intCast(mutated.len), .compressed = 0 },
+                        .{ .tag = lw.catalogue.BlockTag.vers.word(), .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(start), .body_at = 0, .body_len = @intCast(start), .compressed = 0 },
+                    };
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, loose[0 .. @as(usize, 1) + @intFromBool(versioned)], .{ .heaps = false, .types = false });
                     defer doc.deinit(gpa);
                     checkDoc(&doc);
-                    if (doc.tables.block_decode.items(.fault)[0] != lw.blocks.decode(layout, scratch.items).fault) @panic("a parse and a decode of one block disagree");
+                    const version: ?lw.blocks.Version = if (versioned) .of(std.mem.readInt(u32, scratch.items[0..word_len], .big)) else null;
+                    const checked = try lw.blocks.check(gpa, layout, mutated, version);
+                    const decoded = doc.tables.block_decode;
+                    if (decoded.items(.fault)[0] != checked.fault or decoded.items(.fault_at)[0] != checked.fault_at or decoded.items(.end)[0] != checked.end) @panic("a parse and a check of one block disagree");
+                    typed_blocks += @intFromBool(doc.tables.type_pool.len != 0);
+                    typed_block_faults += @intFromBool(doc.tables.type_pool.len != 0 and checked.fault != .none);
                 }
                 if (tag == lw.catalogue.BlockTag.dfds.word()) space: {
                     current_stage = .spaces;
@@ -666,5 +717,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members });
 }

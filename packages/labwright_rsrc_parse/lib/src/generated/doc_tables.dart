@@ -299,6 +299,12 @@ enum BlockFault {
   /// A field holds a value its layout excludes.
   value,
 
+  /// The layout reads by the version of the file, or of the member of a library, and there is none.
+  version,
+
+  /// The type descriptors do not decode; the row of `type_pool` for the section says why.
+  types,
+
   /// The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read.
   unread;
 
@@ -445,7 +451,22 @@ enum BlockLayout {
   bookmarkList,
 
   /// `ViVersBlock`, the body of `vers`.
-  versBlock;
+  versBlock,
+
+  /// `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`.
+  connectorPaneIndex,
+
+  /// `ViConnectorPaneInline`, the body of `CONP`, `CPC2`.
+  connectorPaneInline,
+
+  /// `ViFrontPanelTypeIndex`, the body of `FPTD`.
+  frontPanelTypeIndex,
+
+  /// `ViFrontPanelTypeLabview7`, the body of `FPTD`.
+  frontPanelTypeLabview7,
+
+  /// `ViFrontPanelTypeInline`, the body of `FPTD`.
+  frontPanelTypeInline;
 
   static BlockLayout of(int value) => values[value];
 }

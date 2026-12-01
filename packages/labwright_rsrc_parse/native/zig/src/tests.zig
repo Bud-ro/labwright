@@ -2029,7 +2029,7 @@ fn expectBlock(expected: t.BlockFault, at: u32, comptime tag: *const [4]u8, body
     const doc = try parseSection(tag, body);
     defer doc.deinit(gpa);
     const rows = doc.tables.block_decode;
-    const layout = lw.block_layouts.layoutOf(tagWord(tag));
+    const layout = lw.block_layouts.layoutOf(tagWord(tag), body);
     try testing.expect(layout != .none);
     try testing.expectEqualSlices(t.BlockLayout, &.{layout}, rows.items(.layout));
     try testing.expectEqualSlices(t.BlockFault, &.{expected}, rows.items(.fault));
@@ -2128,7 +2128,7 @@ fn idTable(comptime ids: []const u32) [4 * (ids.len + 1)]u8 {
 
 fn expectUndecoded(expected: u32, comptime tag: *const [4]u8, body: []const u8) !void {
     try expectBlock(.none, 0, tag, body);
-    try testing.expectEqual(expected, lw.blocks.decode(lw.block_layouts.layoutOf(tagWord(tag)), body).undecoded);
+    try testing.expectEqual(expected, lw.blocks.decode(lw.block_layouts.layoutOf(tagWord(tag), body), body).undecoded);
 }
 
 test "a counted run holds as many elements as its count says, and the count fits the body" {
@@ -2360,4 +2360,109 @@ test "two Pascal strings after a version word and a region code end the body" {
     try expectNoItems(.truncated, 6, "vers", &.{ 0x20, 0, 0x80, 0, 0, 0 });
     try expectNoItems(.truncated, 8, "vers", &.{ 0x20, 0, 0x80, 0, 0, 0, 1, 0x41 });
     try expectNoItems(.tail, 9, "vers", &.{ 0x20, 0, 0x80, 0, 0, 0, 1, 0x41, 0, 0 });
+}
+
+const pane_pool = poolOf(2, &(labelled(.i32, &.{0}, "n") ++ bare(.function, &.{ 0, 1, 0, 0 })), &.{1});
+const pane_inline = poolOf(2, &(labelled(.i32, &.{}, "n") ++ bare(.function, &.{ 0, 1, 0, 0 })), &.{1});
+
+fn expectPane(layout: t.BlockLayout, fault: t.BlockFault, at: u32, frame: ?t.TypeFrame, version: ?[]const u8, comptime tag: *const [4]u8, body: []const u8) !void {
+    const doc = if (version) |word| try looseDoc(&.{ .{ .tag = tag, .body = body }, .{ .tag = "vers", .body = word } }) else try looseDoc(&.{.{ .tag = tag, .body = body }});
+    defer doc.deinit(gpa);
+    const rows = doc.tables.block_decode;
+    try testing.expectEqual(layout, rows.items(.layout)[0]);
+    try testing.expectEqual(fault, rows.items(.fault)[0]);
+    try testing.expectEqual(at, rows.items(.fault_at)[0]);
+    try testing.expectEqual(if (fault == .none) body.len else at, rows.items(.end)[0]);
+    const pools = doc.tables.type_pool;
+    if (frame) |expected| {
+        try testing.expectEqualSlices(t.TypeFrame, &.{expected}, pools.items(.frame));
+        try testing.expectEqual(0, @backingInt(pools.items(.section)[0]));
+        try testing.expectEqual(fault == .types, pools.items(.fault)[0] != .none);
+    } else try testing.expectEqual(0, pools.len);
+    const checked = try lw.blocks.check(gpa, layout, body, if (data_space.versionWord(version orelse &.{})) |word| .of(word) else null);
+    try testing.expectEqual(fault, checked.fault);
+    try testing.expectEqual(at, checked.fault_at);
+    try testing.expectEqual(lw.block_layouts.layoutOf(tagWord(tag), body), layout);
+}
+
+test "a pane of two bytes is an index and any other body a pool in the grammar its version selects" {
+    inline for (.{ "CONP", "CPC2" }) |tag| {
+        try expectPane(.connector_pane_index, .none, 0, null, null, tag, &.{ 0, 3 });
+        try expectPane(.connector_pane_index, .none, 0, null, &lv8_5, tag, &.{ 0, 3 });
+        try expectPane(.connector_pane_inline, .none, 0, .pool, &lv20, tag, pane_pool);
+        try expectPane(.connector_pane_inline, .none, 0, .pool, &.{ 0x08, 0x60, 0x80, 0x00 }, tag, pane_pool);
+        try expectPane(.connector_pane_inline, .none, 0, .inline_pool, &lv8_5, tag, pane_inline);
+        try expectPane(.connector_pane_inline, .version, 0, null, null, tag, pane_pool);
+        try expectPane(.connector_pane_inline, .version, 0, null, &.{ 0x20, 0x00, 0x80 }, tag, pane_pool);
+        try expectPane(.connector_pane_inline, .types, 0, .pool, &lv20, tag, &.{});
+        try expectPane(.connector_pane_inline, .types, 3, .pool, &lv20, tag, &.{ 0, 3, 9 });
+    }
+    try testing.expectEqual(3, lw.blocks.View(.connector_pane_index).init(&.{ 0, 3 }).?.get("type_index"));
+    try testing.expectEqualStrings(pane_pool, lw.blocks.View(.connector_pane_inline).init(pane_pool).?.get("pool"));
+}
+
+test "a pool read in the other grammar, or with more than one top-level type, faults where it breaks" {
+    try expectPane(.connector_pane_inline, .types, 8, .inline_pool, &lv8_5, "CONP", pane_pool);
+    try expectPane(.connector_pane_inline, .types, 9, .pool, &lv20, "CONP", pane_inline);
+    const two = poolOf(1, &bare(.void_type, &.{}), &.{ 0, 0 });
+    try expectPane(.connector_pane_inline, .value, 8, .pool, &lv20, "CONP", two);
+    const none = poolOf(1, &bare(.void_type, &.{}), &.{});
+    try expectPane(.front_panel_type_inline, .value, 8, .inline_pool, &lv8_5, "FPTD", none);
+}
+
+test "a front-panel type is an index, a body that states its own length, or a pool" {
+    try expectPane(.front_panel_type_index, .none, 0, null, null, "FPTD", &.{ 0, 1 });
+    try expectPane(.front_panel_type_labview7, .none, 0, null, null, "FPTD", &.{ 0, 5, 7, 8, 9 });
+    try expectUndecoded(3, "FPTD", &.{ 0, 5, 7, 8, 9 });
+    try expectPane(.front_panel_type_labview7, .none, 0, null, null, "FPTD", &.{ 0, 3, 7 });
+    try expectPane(.front_panel_type_inline, .version, 0, null, null, "FPTD", &.{ 0, 4, 7 });
+    try expectPane(.front_panel_type_inline, .none, 0, .inline_pool, &lv8_5, "FPTD", pane_inline);
+    try expectPane(.front_panel_type_inline, .none, 0, .pool, &lv20, "FPTD", pane_pool);
+    try expectPane(.front_panel_type_inline, .types, 1, .pool, &lv20, "FPTD", &.{0});
+}
+
+fn asLibrary(file: []u8) void {
+    const info_offset = bytes.be32(file, container.header.info_offset);
+    for ([_]usize{ 0, info_offset }) |copy| std.mem.writeInt(u32, file[copy + container.header.file_type ..][0..4], @backingInt(container.FileType.library), .big);
+}
+
+test "a pane of a library is read by the version of the member with its section id" {
+    const old = try buildRsrc(&.{.{ .tag = "vers", .sections = &.{&lv8_5} }});
+    defer gpa.free(old);
+    const new = try buildRsrc(&.{ .{ .tag = "LVSR", .sections = &.{&.{1}} }, .{ .tag = "vers", .sections = &.{ &lv20, &lv8_5 } } });
+    defer gpa.free(new);
+    const bare_member = try buildRsrc(&.{.{ .tag = "LVSR", .sections = &.{&.{1}} }});
+    defer gpa.free(bare_member);
+    const blocks = [_]Block{
+        .{ .tag = "vers", .sections = &.{&lv20} },
+        .{ .tag = "CONP", .sections = &.{ pane_pool, pane_pool, pane_inline, pane_pool, &.{ 0, 1 } }, .first_id = 1 },
+        .{ .tag = "UCRF", .sections = &.{ new, old, bare_member, new }, .first_id = 2 },
+    };
+    const file = try buildRsrc(&blocks);
+    defer gpa.free(file);
+    const plain = try lw.Doc.parse(gpa, file, .{});
+    defer plain.deinit(gpa);
+    try testing.expectEqualSlices(t.BlockFault, &.{ .none, .none, .types, .none, .none }, plain.tables.block_decode.items(.fault)[1..6]);
+    asLibrary(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(t.BlockFault, &.{ .version, .none, .none, .version, .none }, doc.tables.block_decode.items(.fault)[1..6]);
+    try testing.expectEqualSlices(t.TypeFrame, &.{ .pool, .inline_pool }, doc.tables.type_pool.items(.frame));
+    try testing.expectEqual(2, @backingInt(doc.tables.type_pool.items(.section)[0]));
+    try testing.expectEqual(3, @backingInt(doc.tables.type_pool.items(.section)[1]));
+}
+
+test "the first stored section of a tag is the one a parse lists first" {
+    const file = try fixture();
+    defer gpa.free(file);
+    try testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, container.firstStored(file, tagWord("LVSR")).?);
+    try testing.expectEqualStrings("My.lvlib", container.firstStored(file, tagWord("LIBN")).?);
+    try testing.expectEqual(null, container.firstStored(file, tagWord("vers")));
+    try testing.expectEqual(null, container.firstStored(file[0 .. file.len / 2], tagWord("LVSR")));
+    try testing.expectEqual(null, container.firstStored("RSRC", tagWord("LVSR")));
+    const cut = try gpa.dupe(u8, file);
+    defer gpa.free(cut);
+    const data_offset = bytes.be32(cut, container.header.data_offset);
+    std.mem.writeInt(u32, cut[data_offset..][0..4], 0x7fffffff, .big);
+    try testing.expectEqualSlices(u8, &.{ 5, 6 }, container.firstStored(cut, tagWord("LVSR")).?);
 }

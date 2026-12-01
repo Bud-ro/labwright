@@ -89,7 +89,7 @@ Map<String, int> _violations(CorpusVi vi) {
     if (tag == null || !tag.hasWriter) continue;
     Uint8List? modeled;
     try {
-      modeled = serializeBlockPayload(s.tag, s.bytes);
+      modeled = serializeSection(s);
     } on AssertionError {
       modeled = null;
     } on ViFormatException {

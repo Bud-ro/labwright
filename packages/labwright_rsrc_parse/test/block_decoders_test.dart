@@ -439,11 +439,16 @@ void main() {
     final pool = ViTypePool(u8([0, 0, 0, 2, 0, 4, 0, 0, 0, 8, 0, 0xf0, 0, 1, 0, 0, 0, 1, 0, 1]));
     expect((ViConnectorPane(hx('0001')) as ViConnectorPaneIndex).resolve(pool), isA<ViFunctionType>());
     expect((ViConnectorPane(hx('0002')) as ViConnectorPaneIndex).resolve(pool), isNull);
-    final inline = ViConnectorPane(pool.serialize());
+    ViConnectorPane paneOf(String version, Uint8List body) => ViConnectorPane.ofSection(
+      ViDoc.loose([(tag: 'vers', bytes: hx(version)), (tag: 'CONP', bytes: body)]).sections.last,
+    );
+    final inline = paneOf('08608000', pool.serialize());
     expect(inline, isA<ViConnectorPaneInline>().having((p) => p.type, 'type', isA<ViFunctionType>()));
     expect(inline.typeIn(null), same((inline as ViConnectorPaneInline).type));
-    expect(() => ViConnectorPane(Uint8List(0)), throwsA(isA<AssertionError>()));
-    expect(() => ViConnectorPane(Uint8List(28)), throwsA(isA<ViFormatException>()));
+    expect(inline.serialize(), pool.serialize());
+    expect(() => ViConnectorPane(pool.serialize()), throwsA(isA<ViFormatException>()));
+    expect(() => ViConnectorPane(Uint8List(0)), throwsA(isA<ViFormatException>()));
+    expect(() => paneOf('08608000', Uint8List(28)), throwsA(isA<ViFormatException>()));
   });
 
   test('front-panel datalog type (FPTD) names the data-item cluster a CPMp word indexes', () {

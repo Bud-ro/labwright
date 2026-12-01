@@ -274,6 +274,8 @@ const enumerations = [
     ('tail', 'The fields stop short of the end of the body.'),
     ('order', 'A run of rising words does not rise.'),
     ('value', 'A field holds a value its layout excludes.'),
+    ('version', 'The layout reads by the version of the file, or of the member of a library, and there is none.'),
+    ('types', 'The type descriptors do not decode; the row of `type_pool` for the section says why.'),
     (
       'unread',
       'The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; '

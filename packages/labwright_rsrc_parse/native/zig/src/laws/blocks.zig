@@ -71,7 +71,7 @@ fn agreement(layout: Layout, body: []const u8, items: []const u32) Agreement {
                 variable = variable or comptime lw.blocks.fixedLen(field) == null;
                 const value = view.get(field.name);
                 switch (field.kind) {
-                    .bytes, .unknown => {
+                    .bytes, .unknown, .types => {
                         const held: ?[]const u8 = value;
                         if (held) |run_bytes| {
                             if (run_bytes.ptr != body.ptr + view.starts[index]) return .{ .view = false, .items = false };
@@ -105,10 +105,10 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     defer out.deinit(vi.gpa);
     for (tables.section.items(.tag), 0..) |tag, section| {
         const layout = rows.items(.layout)[section];
-        if (layout != lw.block_layouts.layoutOf(tag)) row.layout_differs += 1;
+        const body = doc.body(common.sectionId(section));
+        if (layout != lw.block_layouts.layoutOf(tag, body)) row.layout_differs += 1;
         if (layout == .none) continue;
         const counts = row.layouts.getPtr(layout);
-        const body = doc.body(common.sectionId(section));
         add(counts, .sections, 1);
         add(counts, .bytes, body.len);
         switch (rows.items(.fault)[section]) {

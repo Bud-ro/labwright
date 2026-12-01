@@ -11,7 +11,7 @@ Map<String, int> _census(CorpusVi vi) {
   final model = vi.model;
   final pane = model?.connectorPaneType;
   if (model == null || pane is! ViFunctionType) return c;
-  final conp = ViConnectorPane(vi.decoded!.firstWhere((s) => s.tag == 'CONP').bytes);
+  final conp = ViConnectorPane.ofSection(vi.decoded!.firstWhere((s) => s.tag == 'CONP'));
   final paneTypes = conp is ViConnectorPaneInline ? conp.pool.types : model.types;
   final terminals = model.paneTerminals;
   final controls = [for (final panel in model.frontPanels) ...panel.controls];

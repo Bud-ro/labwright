@@ -1,6 +1,6 @@
 import 'blocks/CPMp_connector_pane_map.dart';
-import 'blocks/FPTD_front_panel_datalog_type.dart';
 import 'blocks/VCTP_type_pool.dart';
+import 'connector_pane_types.dart';
 import 'front_panel/fp_object.dart';
 import 'front_panel/fp_panel.dart';
 import 'generated/block_views.dart';

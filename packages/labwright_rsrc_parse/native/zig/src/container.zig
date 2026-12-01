@@ -48,6 +48,14 @@ pub const descriptor = struct {
 
 pub const unnamed = 0xFFFFFFFF;
 
+pub const FileType = enum(u32) {
+    vi = std.mem.readInt(u32, "LVIN", .big),
+    control = std.mem.readInt(u32, "LVCC", .big),
+    menu = std.mem.readInt(u32, "LMNU", .big),
+    library = std.mem.readInt(u32, "LVAR", .big),
+    _,
+};
+
 pub fn hasMagic(file: []const u8) bool {
     return file.len >= magic.len and std.mem.eql(u8, file[0..magic.len], magic);
 }
@@ -145,6 +153,44 @@ pub fn parse(b: *builder.Builder, file: []const u8, diagnostic: *Diagnostic) Par
         container.items(.name_at)[row] = @intCast(start + 1);
         container.items(.name_len)[row] = file[start];
     };
+}
+
+pub fn firstStored(file: []const u8, tag: u32) ?[]const u8 {
+    const length: u64 = file.len;
+    if (length > max_file_len or length < header_size or !hasMagic(file)) return null;
+    const info_offset: u64 = bytes.be32(file, header.info_offset);
+    const data_offset: u64 = bytes.be32(file, header.data_offset);
+    const data_size: u64 = bytes.be32(file, header.data_size);
+    if (info_offset + info.name_table_rel > length) return null;
+    const count_pos = info_offset + bytes.be32(file, @intCast(info_offset + info.block_list_rel));
+    if (count_pos + word_size > length) return null;
+    const count: u64 = bytes.be32(file, @intCast(count_pos));
+    if (count > max_block_count) return null;
+    const entries = count_pos + word_size;
+    const block_count: usize = @intCast(@min(count + 1, (length - entries) / block_entry.size));
+    const max_reads = length / descriptor.size + 1;
+    var reads: u64 = 0;
+    var found: ?[]const u8 = null;
+    for (0..block_count) |block| {
+        const entry: usize = @intCast(entries + block * block_entry.size);
+        if (!bytes.allPrintable(file[entry..][0..word_size])) continue;
+        const section_count: u64 = @as(u64, bytes.be32(file, entry + block_entry.section_count_minus1)) + 1;
+        const first = count_pos + bytes.be32(file, entry + block_entry.desc_rel);
+        const held = if (first + descriptor.size > length) 0 else @min(section_count, (length - first) / descriptor.size);
+        reads += held;
+        if (reads > max_reads) return null;
+        if (found != null or bytes.be32(file, entry + block_entry.tag) != tag) continue;
+        for (0..@intCast(held)) |index| {
+            const at: usize = @intCast(first + index * descriptor.size);
+            const pos = data_offset + bytes.be32(file, at + descriptor.sec_rel);
+            if (pos + word_size > length) continue;
+            const stored: u64 = bytes.be32(file, @intCast(pos));
+            if (stored > data_size or pos + word_size + stored > length) continue;
+            found = file[@intCast(pos + word_size)..][0..@intCast(stored)];
+            break;
+        }
+    }
+    return found;
 }
 
 fn nameTableAt(file: []const u8, info_offset: u64) ?u64 {

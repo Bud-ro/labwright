@@ -120,19 +120,21 @@ pub const Context = struct {
     fault: t.DataSpaceFault = .none,
 };
 
+pub fn versionWord(stored: []const u8) ?u32 {
+    return if (stored.len >= Version.word_len) bytes.be32(stored, 0) else null;
+}
+
+pub fn fileVersion(b: *const builder.Builder, file: []const u8) ?u32 {
+    const sections = b.lists.section.slice();
+    const row = std.mem.indexOfScalar(u32, sections.items(.tag), Tag.vers.word()) orelse return null;
+    return versionWord(file[sections.items(.stored_at)[row]..][0..sections.items(.stored_len)[row]]);
+}
+
 pub fn contextOf(b: *const builder.Builder, file: []const u8, section: usize) Context {
     const sections = b.lists.section.slice();
     var context: Context = .{};
-    var versioned = false;
-    var version: ?u32 = null;
-    var pool_section: ?usize = null;
-    for (sections.items(.tag), 0..) |tag, row| {
-        if (tag == Tag.vers.word() and !versioned) {
-            versioned = true;
-            if (sections.items(.stored_len)[row] >= Version.word_len) version = bytes.be32(file, sections.items(.stored_at)[row]);
-        }
-        if (tag == Tag.vctp.word() and pool_section == null) pool_section = row;
-    }
+    const version = fileVersion(b, file);
+    const pool_section = std.mem.indexOfScalar(u32, sections.items(.tag), Tag.vctp.word());
     context.version = version orelse 0;
     if (version == null) context.fault = .no_version;
     const maps = b.lists.type_map.slice();

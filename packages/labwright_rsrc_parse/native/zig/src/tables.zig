@@ -265,6 +265,8 @@ pub const BlockFault = enum(u8) {
     tail,
     order,
     value,
+    version,
+    types,
     unread,
 };
 
@@ -317,6 +319,11 @@ pub const BlockLayout = enum(u8) {
     text_record,
     bookmark_list,
     vers_block,
+    connector_pane_index,
+    connector_pane_inline,
+    front_panel_type_index,
+    front_panel_type_labview7,
+    front_panel_type_inline,
 };
 
 pub const ObjectFields = packed struct(u8) {

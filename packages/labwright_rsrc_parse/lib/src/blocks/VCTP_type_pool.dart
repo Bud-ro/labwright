@@ -480,6 +480,17 @@ final class ViTypePool extends ByteRecord {
     return ViTypePool(section.bytes);
   }
 
+  factory ViTypePool.ofBlock(ViSection section) {
+    final pools = section.doc.tables.typePool;
+    for (var pool = 0; pool < pools.length; pool++) {
+      if (pools.section[pool] == section.row) {
+        final bytes = section.bytes;
+        return ViTypePool._(bytes, ViTypeRun._(section.doc, pool, bytes), section: section);
+      }
+    }
+    throw StateError('${section.tag} holds no type pool');
+  }
+
   final ViTypeRun _run;
 
   /// One view per descriptor, in pool order.

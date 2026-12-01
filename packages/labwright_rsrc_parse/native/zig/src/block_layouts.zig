@@ -224,6 +224,27 @@ pub const vers_block = [_]Field{
     .{ .name = "info_text", .kind = .pstr },
 };
 
+pub const connector_pane_index = [_]Field{
+    .{ .name = "type_index", .kind = .{ .int = .{ .word = .u16 } } },
+};
+
+pub const connector_pane_inline = [_]Field{
+    .{ .name = "pool", .kind = .{ .types = .{ .pooled_from = .{ .major = 8, .minor = 6 }, .top_level = 1 } } },
+};
+
+pub const front_panel_type_index = [_]Field{
+    .{ .name = "type_index", .kind = .{ .int = .{ .word = .u16 } } },
+};
+
+pub const front_panel_type_labview7 = [_]Field{
+    .{ .name = "length", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "unknown2", .kind = .{ .unknown = .{ .extent = .rest } } },
+};
+
+pub const front_panel_type_inline = [_]Field{
+    .{ .name = "pool", .kind = .{ .types = .{ .pooled_from = .{ .major = 8, .minor = 6 }, .top_level = 1 } } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -256,10 +277,15 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .text_record => &text_record,
         .bookmark_list => &bookmark_list,
         .vers_block => &vers_block,
+        .connector_pane_index => &connector_pane_index,
+        .connector_pane_inline => &connector_pane_inline,
+        .front_panel_type_index => &front_panel_type_index,
+        .front_panel_type_labview7 => &front_panel_type_labview7,
+        .front_panel_type_inline => &front_panel_type_inline,
     };
 }
 
-pub fn layoutOf(tag: u32) t.BlockLayout {
+pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
     return switch (tag) {
         @backingInt(Tag.muid) => .max_uid,
         @backingInt(Tag.cpd2) => .connector_pane_data,
@@ -290,6 +316,8 @@ pub fn layoutOf(tag: u32) t.BlockLayout {
         @backingInt(Tag.trec) => .text_record,
         @backingInt(Tag.bkmk) => .bookmark_list,
         @backingInt(Tag.vers) => .vers_block,
+        @backingInt(Tag.conp), @backingInt(Tag.cpc2) => if (body.len == 2) .connector_pane_index else .connector_pane_inline,
+        @backingInt(Tag.fptd) => if (body.len == 2) .front_panel_type_index else if (blocks.holdsLength(.{ .word = .u16 }, body, 0)) .front_panel_type_labview7 else .front_panel_type_inline,
         else => .none,
     };
 }

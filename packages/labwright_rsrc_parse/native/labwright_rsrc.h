@@ -200,7 +200,9 @@ typedef enum lw_block_fault {
   LW_BLOCK_FAULT_TAIL = 3, /* The fields stop short of the end of the body. */
   LW_BLOCK_FAULT_ORDER = 4, /* A run of rising words does not rise. */
   LW_BLOCK_FAULT_VALUE = 5, /* A field holds a value its layout excludes. */
-  LW_BLOCK_FAULT_UNREAD = 6, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read. */
+  LW_BLOCK_FAULT_VERSION = 6, /* The layout reads by the version of the file, or of the member of a library, and there is none. */
+  LW_BLOCK_FAULT_TYPES = 7, /* The type descriptors do not decode; the row of `type_pool` for the section says why. */
+  LW_BLOCK_FAULT_UNREAD = 8, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read. */
 } lw_block_fault;
 
 /* The body grammar a type code selects. */
@@ -254,6 +256,11 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_TEXT_RECORD = 27, /* `ViTextRecord`, the body of `TRec`. */
   LW_BLOCK_LAYOUT_BOOKMARK_LIST = 28, /* `ViBookmarkList`, the body of `BKMK`. */
   LW_BLOCK_LAYOUT_VERS_BLOCK = 29, /* `ViVersBlock`, the body of `vers`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INDEX = 30, /* `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INLINE = 31, /* `ViConnectorPaneInline`, the body of `CONP`, `CPC2`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INDEX = 32, /* `ViFrontPanelTypeIndex`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_LABVIEW7 = 33, /* `ViFrontPanelTypeLabview7`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INLINE = 34, /* `ViFrontPanelTypeInline`, the body of `FPTD`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */

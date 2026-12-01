@@ -301,12 +301,12 @@ class ViModel {
       typeIndexBase: _heapTypeIndexBase(),
     );
     resolveDataSpaceTypes(blockDiagrams, frontPanels, dataSpace);
-    connectorPaneType = _decode(BlockTag.conp, ViConnectorPane.new)?.typeIn(pool);
+    connectorPaneType = _view(BlockTag.conp, ViConnectorPane.new, ViConnectorPane.ofSection)?.typeIn(pool);
     paneTerminals = connectorPaneTerminals(
       paneType: connectorPaneType,
       panels: frontPanels,
       map: _view(BlockTag.cpmp, ViConnectorPaneMap.new, ViConnectorPaneMap.ofSection),
-      panelType: _decode(BlockTag.fptd, ViFrontPanelType.new),
+      panelType: _view(BlockTag.fptd, ViFrontPanelType.new, ViFrontPanelType.ofSection),
       pool: pool,
     );
   }
@@ -351,11 +351,6 @@ class ViModel {
       null => decode(buffer.bytes),
     };
   }
-
-  T? _decode<T>(BlockTag tag, T Function(Uint8List) decode) => switch (section(tag.tag)) {
-    final s? => decode(s.bytes),
-    null => null,
-  };
 
   final ViFontTable? fontTable;
 }

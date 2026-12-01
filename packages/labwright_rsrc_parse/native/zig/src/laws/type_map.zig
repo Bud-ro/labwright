@@ -49,6 +49,9 @@ pub const Key = enum {
     library_pool_sections,
     library_pools_inline,
     library_pools_unversioned,
+    library_unversioned_decoded,
+    own_pool_missing,
+    own_pool_frame_differs,
     library_pools_faulted,
     library_types,
     library_top_level_not_one,
@@ -77,6 +80,9 @@ const zero = [_]Key{
     .legacy_pools_faulted,
     .legacy_undecoded_whole,
     .library_pools_unversioned,
+    .library_unversioned_decoded,
+    .own_pool_missing,
+    .own_pool_frame_differs,
     .library_pools_faulted,
     .library_top_level_not_one,
     .library_undecoded_whole,
@@ -130,8 +136,6 @@ fn firstPool(doc: *const lw.Doc) ?usize {
     return null;
 }
 
-const library_file_type = common.fourCc("LVAR");
-
 const PoolKeys = struct {
     sections: Key,
     faulted: Key,
@@ -177,28 +181,29 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         add(row, .heap_sections, @intFromBool(tag == Tag.dthp.word()));
         const body = doc.body(common.sectionId(section));
         if (!holdsLegacyPool(tag, body)) continue;
-        const library = tables.container.len != 0 and tables.container.items(.file_type)[0] == library_file_type;
+        const library = tables.container.len != 0 and tables.container.items(.file_type)[0] == @backingInt(lw.container.FileType.library);
         const keys: PoolKeys = if (library) .library else .legacy;
         add(row, keys.sections, 1);
         var frame: t.TypeFrame = .inline_pool;
         if (library) {
             const version = try memberVersion(arena, doc, tables.section.items(.section_id)[section]) orelse {
                 add(row, .library_pools_unversioned, 1);
+                add(row, .library_unversioned_decoded, @intFromBool(tables.block_decode.items(.fault)[section] != .version));
                 continue;
             };
             if (version.isAtLeast(Version.pooled_variant)) frame = .pool else add(row, .library_pools_inline, 1);
         }
-        const held = lw.Doc.fromTypes(vi.gpa, body, .{ .frame = frame }) catch |err| switch (err) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.TooLarge => unreachable,
+        const pool = std.mem.indexOfScalar(t.SectionId, tables.type_pool.items(.section), common.sectionId(section)) orelse {
+            add(row, .own_pool_missing, 1);
+            continue;
         };
-        defer held.deinit(vi.gpa);
-        if (held.tables.type_pool.items(.fault)[0] != .none) {
+        add(row, .own_pool_frame_differs, @intFromBool(tables.type_pool.items(.frame)[pool] != frame));
+        if (tables.type_pool.items(.fault)[pool] != .none or tables.block_decode.items(.fault)[section] != .none) {
             add(row, keys.faulted, 1);
             continue;
         }
         var counted: type_pool.Row = type_pool.empty;
-        try type_pool.checkPool(arena, &held, 0, &counted);
+        try type_pool.checkPool(arena, doc, pool, &counted);
         add(row, keys.types, counted.get(.types));
         add(row, keys.undecoded_whole, counted.get(.undecoded_whole) + counted.get(.untiled) + counted.get(.index_out_of_range) + counted.get(.top_level_out_of_range));
         add(row, keys.top_level_not_one, @intFromBool(counted.get(.top_level) != 1));

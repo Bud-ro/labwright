@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
 import 'block_tag.dart';
+import 'doc/vi_doc.dart';
+import 'generated/doc_tables.dart';
+import 'viparse.dart' show ViFormatException;
 
 /// Whether [serializeBlockPayload] has a model for the tag.
 bool hasBlockWriter(String tag) => BlockTag.of(tag)?.hasWriter ?? false;
@@ -16,4 +19,18 @@ Uint8List? serializeBlockPayload(String tag, Uint8List payload) {
     if (out[i] != payload[i]) return null;
   }
   return out;
+}
+
+Uint8List? serializeSection(ViSection section) {
+  final blockTag = BlockTag.of(section.tag);
+  if (blockTag == null || !blockTag.hasWriter) return null;
+  final rows = section.doc.tables.blockDecode;
+  if (section.row >= rows.length || rows.layout[section.row] == BlockLayout.none.index) {
+    return serializeBlockPayload(section.tag, section.bytes);
+  }
+  final fault = BlockFault.of(rows.fault[section.row]);
+  if (fault != BlockFault.none) {
+    throw ViFormatException('${section.tag}: ${fault.name} at ${rows.faultAt[section.row]}');
+  }
+  return section.bytes;
 }

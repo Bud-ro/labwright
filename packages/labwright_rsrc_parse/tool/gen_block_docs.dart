@@ -327,13 +327,13 @@ Map<String, List<(String, String)>> _tagsByClass(File blockTag, Map<String, _Lay
     if (!classes.containsKey(className)) throw StateError('BlockTag.${m.group(1)} names no layout class $className');
     classOf[m.group(1)!] = className;
   }
-  for (final block in schema.blocks) {
-    for (final tag in block.tags) {
+  for (final forms in _blocksByTags) {
+    for (final tag in forms.first.tags) {
       final member = _tagMember(tag);
       if (classOf.containsKey(member)) {
         throw StateError('BlockTag.$member has a layout in block_tag.dart and a declared one');
       }
-      classOf[member] = block.name;
+      classOf[member] = forms.first.name;
     }
   }
   final out = <String, List<(String, String)>>{};
@@ -511,6 +511,7 @@ int _minSize(schema.Fld field) => switch (field) {
   schema.PStr() => _pascalLengthSize,
   schema.PStrs(:final extent) => (extent.length ?? 0) * _pascalLengthSize,
   schema.Records(:final record, :final extent) => (extent.length ?? 0) * _minSizeOf(record.fields),
+  schema.Types() => 0,
 };
 
 int _minSizeOf(Iterable<schema.Fld> fields) => fields.fold(0, (sum, field) => sum + _minSize(field));
@@ -518,7 +519,7 @@ int _minSizeOf(Iterable<schema.Fld> fields) => fields.fold(0, (sum, field) => su
 bool _isFixed(schema.Fld field) => switch (field) {
   schema.Int() || schema.Float() => true,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) || schema.Words(:final extent) => extent.length != null,
-  schema.PStr() || schema.PStrs() => false,
+  schema.PStr() || schema.PStrs() || schema.Types() => false,
   schema.Records(:final record, :final extent) => extent.length != null && record.fields.every(_isFixed),
 };
 
@@ -528,7 +529,7 @@ schema.Extent? _extentOf(schema.Fld field) => switch (field) {
   schema.Words(:final extent) ||
   schema.PStrs(:final extent) ||
   schema.Records(:final extent) => extent,
-  schema.Int() || schema.Float() || schema.PStr() => null,
+  schema.Int() || schema.Float() || schema.PStr() || schema.Types() => null,
 };
 
 void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
@@ -550,6 +551,9 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
       if (counter is! schema.Int) throw StateError('$where: the count `$count` is not an integer field before it');
     }
     rest = extent != null && extent.isRest;
+    if (field is schema.Types && (!top || fields.length != 1)) {
+      throw StateError('$where: the type decoder takes the whole body of a block');
+    }
     if (field.optional && !rest && !_isFixed(field)) throw StateError('$where: an optional field has a fixed size');
     if (field case schema.Records(:final record)) {
       if (_minSizeOf(record.fields) == 0) throw StateError('$where: a record takes at least one byte');
@@ -596,6 +600,9 @@ String _initializer(schema.Fld field, int offset) {
       args.add('${record.name}.layout');
       extent(field.extent, 'length');
       ctor = 'Entries';
+    case schema.Types():
+      args.add('ViTypePool.layout');
+      ctor = 'Struct';
   }
   if (field.optional) args.add('optional: true');
   return '$ctor(${args.join(', ')})';
@@ -631,6 +638,46 @@ List<schema.Rec> get _declaredRecords {
   }
   return seen.values.toList();
 }
+
+final List<List<schema.Block>> _blocksByTags = () {
+  final byTags = <String, List<schema.Block>>{};
+  for (final block in schema.blocks) {
+    (byTags[block.tags.join(' ')] ??= []).add(block);
+  }
+  final tagged = <String>{};
+  for (final forms in byTags.values) {
+    for (final tag in forms.first.tags) {
+      if (!tagged.add(tag)) throw StateError('`$tag` is declared by blocks with different tag lists');
+    }
+    final family = forms.first.family;
+    if (family == null && forms.length != 1) {
+      throw StateError('${forms.first.name}: the forms of a tag name one family');
+    }
+    for (final block in forms) {
+      if (block.family != family) throw StateError('${block.name}: the forms of a tag name one family');
+      if ((block.form == null) != (block == forms.last)) {
+        throw StateError('${block.name}: every form of a tag but the last states when it applies');
+      }
+      if (block.form case schema.LengthField(:final field)) {
+        final holder = block.fields.takeWhile((f) => f.name != field);
+        if (holder.length == block.fields.length ||
+            !holder.every(_isFixed) ||
+            block.fields[holder.length] is! schema.Int) {
+          throw StateError('${block.name}: `$field` is not an integer field at a fixed offset');
+        }
+      }
+    }
+  }
+  return byTags.values.toList();
+}();
+
+final Map<String, List<schema.Block>> _families = () {
+  final families = <String, List<schema.Block>>{};
+  for (final block in schema.blocks) {
+    if (block.family case final family?) (families[family] ??= []).add(block);
+  }
+  return families;
+}();
 
 List<_LayoutClass> _declaredClasses() {
   for (final block in schema.blocks) {
@@ -762,6 +809,9 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
         }
       case schema.PStrs():
         run('String', (at) => 'PStr.readAt(view, $at)');
+      case schema.Types():
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        out.writeln('  late final ViTypePool $name = ViTypePool.ofBlock(section);\n');
       case schema.Records(:final record, :final indexed) when _isPlacedRun(field):
         if (!indexed && field.access == schema.Access.none) continue;
         run(record.name, (at) => '${record.name}._(Uint8List.sublistView(view, $at))');
@@ -796,6 +846,7 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     ..writeln("import 'dart:typed_data';")
     ..writeln()
     ..writeln("import '../block_view.dart';")
+    ..writeln("import '../blocks/VCTP_type_pool.dart';")
     ..writeln("import '../byte_layout.dart';")
     ..writeln("import '../byte_record.dart';")
     ..writeln("import '../doc/vi_doc.dart';")
@@ -810,9 +861,40 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     _dartMembers(out, record.name, record.fields, block: false);
     out.writeln('}');
   }
+  for (final MapEntry(key: family, value: forms) in _families.entries) {
+    final tagList = {for (final block in forms) ...block.tags};
+    final tags = tagList.map((tag) => '`$tag`').join(' / ');
+    final oneTag = forms.every((block) => block.tags.join(' ') == forms.first.tags.join(' '));
+    final tag = 'BlockTag.${_tagMember(forms.first.tags.first)}';
+    out
+      ..writeln()
+      ..writeln('/// $tags: the form the body of a section takes, ${forms.map((b) => '[${b.name}]').join(', ')}.')
+      ..writeln('sealed class $family extends BlockView {')
+      ..writeln('  $family._(super.layout, super.tag, super.bytes);\n')
+      ..writeln('  $family._ofSection(super.layout, super.tag, super.section) : super.ofSection();\n');
+    if (oneTag) {
+      out
+        ..writeln('  /// The view of [bytes] decoded as a loose `${forms.first.tags.first}` section.')
+        ..writeln('  factory $family(Uint8List bytes) => $family.ofSection(ViSection.loose($tag.tag, bytes));\n');
+    }
+    out
+      ..writeln('  /// The view of a parsed [section], in the form its body takes.')
+      ..writeln('  factory $family.ofSection(ViSection section) =>')
+      ..writeln('      switch (BlockLayout.of(section.doc.tables.blockDecode.layout[section.row])) {');
+    for (final block in forms) {
+      out.writeln('        BlockLayout.${block.layout} => ${block.name}.ofSection(section),');
+    }
+    out
+      ..writeln("        _ => throw StateError('\${section.tag} is not one of $tags'),")
+      ..writeln('      };')
+      ..writeln('}');
+  }
   for (final block in schema.blocks) {
     final tags = block.tags.map((tag) => '`$tag`').join(' / ');
     final names = 'BlockLayout.${block.layout}, BlockTag.${_tagMember(block.tags.first)}';
+    final base = block.family ?? 'BlockView';
+    final loose = block.family == null ? 'super' : 'super._';
+    final parsed = block.family == null ? 'super.ofSection' : 'super._ofSection';
     out
       ..writeln()
       ..writeln('/// $tags - ${block.title}: [${block.name}]')
@@ -822,11 +904,11 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
       ..writeln(_fenceOpen)
       ..writeln(_render(classes[block.name]!, classes).join('\n'))
       ..writeln(_fenceClose)
-      ..writeln('final class ${block.name} extends BlockView {')
+      ..writeln('final class ${block.name} extends $base {')
       ..writeln('  /// The view of [bytes] decoded as a loose `${block.tags.first}` section.')
-      ..writeln('  ${block.name}(Uint8List bytes) : super($names, bytes);\n')
+      ..writeln('  ${block.name}(Uint8List bytes) : $loose($names, bytes);\n')
       ..writeln('  /// The view of a parsed [section].')
-      ..writeln('  ${block.name}.ofSection(ViSection section) : super.ofSection($names, section);\n');
+      ..writeln('  ${block.name}.ofSection(ViSection section) : $parsed($names, section);\n');
     _dartMembers(out, block.name, block.fields, block: true);
     out.writeln('}');
   }
@@ -834,9 +916,10 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     out
       ..writeln('\n/// $doc')
       ..writeln('$signature => switch (tag) {');
-    for (final block in schema.blocks) {
-      for (final tag in block.tags) {
-        out.writeln('  BlockTag.${_tagMember(tag)} => ${block.name}.$member,');
+    for (final forms in _blocksByTags) {
+      final owner = member == 'new' && forms.length > 1 ? forms.first.family! : forms.first.name;
+      for (final tag in forms.first.tags) {
+        out.writeln('  BlockTag.${_tagMember(tag)} => $owner.$member,');
       }
     }
     out
@@ -883,6 +966,16 @@ String _zigKind(schema.Fld field, List<schema.Fld> fields) => switch (field) {
   schema.PStrs(:final extent) => '.{ .pstrs = ${_zigExtent(extent, fields)} }',
   schema.Records(:final record, :final extent) =>
     '.{ .records = .{ .fields = &${_zigName(record.name)}, .extent = ${_zigExtent(extent, fields)} } }',
+  schema.Types(pooledFrom: (final major, final minor), :final topLevel) =>
+    '.{ .types = .{ .pooled_from = .{ .major = $major, .minor = $minor }, .top_level = $topLevel } }',
+};
+
+String _zigForm(schema.Block block) => switch (block.form!) {
+  schema.BodyLength(:final length) => 'body.len == $length',
+  schema.LengthField(:final field) => () {
+    final holder = block.fields.firstWhere((f) => f.name == field) as schema.Int;
+    return 'blocks.holdsLength(${_zigScalar(holder.word, holder.little)}, body, ${_offsetOf(block.fields, holder)})';
+  }(),
 };
 
 void _zigFields(StringBuffer out, String name, List<schema.Fld> fields) {
@@ -926,11 +1019,15 @@ String _layoutsZig() {
   out
     ..writeln('    };')
     ..writeln('}\n')
-    ..writeln('pub fn layoutOf(tag: u32) t.BlockLayout {')
+    ..writeln('pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {')
     ..writeln('    return switch (tag) {');
-  for (final block in schema.blocks) {
-    final tags = block.tags.map((tag) => '@backingInt(Tag.${_tagMember(tag)})').join(', ');
-    out.writeln('        $tags => .${_zigName(block.name)},');
+  for (final forms in _blocksByTags) {
+    final tags = forms.first.tags.map((tag) => '@backingInt(Tag.${_tagMember(tag)})').join(', ');
+    final chosen = [
+      for (final block in forms)
+        block.form == null ? '.${_zigName(block.name)}' : 'if (${_zigForm(block)}) .${_zigName(block.name)}',
+    ].join(' else ');
+    out.writeln('        $tags => $chosen,');
   }
   out
     ..writeln('        else => .none,')
