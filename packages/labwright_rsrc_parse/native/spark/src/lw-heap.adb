@@ -220,6 +220,75 @@ package body Lw.Heap is
    function Texts_Placed (Items : Item_Table; Selector_Strings : Selector_String_Table; C : Tally) return Boolean is
      (Items_Within (Items, C.Items, C.Strings) and then Pool_Within (Selector_Strings, C.Selector_Strings, C.Strings));
 
+   procedure Add_Item
+     (A       : Bytes;
+      From    : Offset;
+      Length  : Offset;
+      Items   : in out Item_Table;
+      Count   : in out Total;
+      Strings : in out Bytes;
+      Used    : in out Total)
+   with
+     Pre  =>
+       Fits (A, From, Length)
+       and then Count < Max_Rows
+       and then Length <= Max_Walked
+       and then Used <= Max_Walked - Length
+       and then Items_Within (Items, Count, Used),
+     Post =>
+       Count = Count'Old + 1
+       and then Used = Used'Old + Length
+       and then Items_Within (Items, Count, Used)
+       and then (for all R in 0 .. Offset'Min (Count'Old, Items'Length) - 1 => Items (R) = Items'Old (R))
+   is
+      Row    : constant Offset := Count;
+      Before : constant Item_Table := Items with Ghost;
+   begin
+      if Row < Items'Length then
+         Items (Row) := (Text_At => U32 (Used), Text_Len => U32 (Length));
+      end if;
+      Count := Count + 1;
+      Texts.Put_Bytes (A, From, Length, Strings, Used);
+      pragma
+        Assert
+          (for all R in 0 .. Offset'Min (Row, Items'Length) - 1 =>
+             Items (R) = Before (R) and then Span_Within (Items (R).Text_At, Items (R).Text_Len, Used));
+      pragma Assert (if Row < Items'Length then Span_Within (Items (Row).Text_At, Items (Row).Text_Len, Used));
+   end Add_Item;
+
+   procedure Add_Pooled
+     (A       : Bytes;
+      From    : Offset;
+      Length  : Offset;
+      Rows    : in out Selector_String_Table;
+      Count   : in out Total;
+      Strings : in out Bytes;
+      Used    : in out Total)
+   with
+     Pre  =>
+       Fits (A, From, Length)
+       and then Count < Max_Rows
+       and then Length <= Max_Walked
+       and then Used <= Max_Walked - Length
+       and then Pool_Within (Rows, Count, Used),
+     Post =>
+       Count = Count'Old + 1 and then Used = Used'Old + Length and then Pool_Within (Rows, Count, Used)
+   is
+      Row    : constant Offset := Count;
+      Before : constant Selector_String_Table := Rows with Ghost;
+   begin
+      if Row < Rows'Length then
+         Rows (Row) := (Text_At => U32 (Used), Text_Len => U32 (Length));
+      end if;
+      Count := Count + 1;
+      Texts.Put_Bytes (A, From, Length, Strings, Used);
+      pragma
+        Assert
+          (for all R in 0 .. Offset'Min (Row, Rows'Length) - 1 =>
+             Rows (R) = Before (R) and then Span_Within (Rows (R).Text_At, Rows (R).Text_Len, Used));
+      pragma Assert (if Row < Rows'Length then Span_Within (Rows (Row).Text_At, Rows (Row).Text_Len, Used));
+   end Add_Pooled;
+
    procedure Store_Payload
      (S          : Object_State;
       Constants  : in out Constant_Table;
@@ -326,7 +395,6 @@ package body Lw.Heap is
       First_Byte : constant Offset := Used;
       I          : Offset := Start;
       Size       : Offset;
-      Row        : Offset;
    begin
       while I < Finish loop
          pragma Loop_Invariant (I >= Start);
@@ -340,15 +408,15 @@ package body Lw.Heap is
          I := I + 1;
          if Size /= 0 then
             if Size > Finish - I or else not All_Printable (A, I, Size) then
+               pragma
+                 Assert
+                   (for all R in 0 .. Offset'Min (First_Item, Items'Length) - 1 =>
+                      Span_Within (Items (R).Text_At, Items (R).Text_Len, First_Byte));
                Count := First_Item;
                Used := First_Byte;
                return;
             end if;
-            Add (Count, Row);
-            if Row < Items'Length then
-               Items (Row) := (Text_At => U32 (Used), Text_Len => U32 (Size));
-            end if;
-            Texts.Put_Bytes (A, I, Size, Strings, Used);
+            Add_Item (A, I, Size, Items, Count, Strings, Used);
             I := I + Size;
          end if;
       end loop;
@@ -854,7 +922,6 @@ package body Lw.Heap is
          Has_Value   : constant Boolean := Found.Found and then Found.Has_Int;
          From        : Offset;
          To          : Offset;
-         Pooled      : Offset;
       begin
          Consumed := False;
          if Pool then
@@ -881,11 +948,16 @@ package body Lw.Heap is
                   From := From + 1;
                end loop;
             end if;
-            Add (C.Selector_Strings, Pooled);
-            if Pooled < Selector_Strings'Length then
-               Selector_Strings (Pooled) := (Text_At => U32 (C.Strings), Text_Len => U32 (To - From));
-            end if;
-            Texts.Put_Bytes (A, From, To - From, Strings, C.Strings);
+            declare
+               Before_Pool : constant Tally := C with Ghost;
+            begin
+               Add_Pooled (A, From, To - From, Selector_Strings, C.Selector_Strings, Strings, C.Strings);
+               pragma Assert (Items_Within (Items, Before_Pool.Items, Before_Pool.Strings));
+               pragma
+                 Assert
+                   (for all R in 0 .. Offset'Min (C.Items, Items'Length) - 1 =>
+                      Span_Within (Items (R).Text_At, Items (R).Text_Len, C.Strings));
+            end;
             Consumed := True;
             return;
          end if;
@@ -1585,6 +1657,122 @@ package body Lw.Heap is
    function Stack_Bound (Rows : Container.Section_Table) return Offset is
      (Longest_Heap (Rows) / Min_Object_Bytes + 1);
 
+   procedure Walk_Section
+     (File             : Bytes;
+      Inflated         : Bytes;
+      Inflated_Length  : Offset;
+      Row              : Section_Row;
+      Kind             : Heap_Kind;
+      Walked           : Offset;
+      Stack            : in out Frame_Array;
+      Objects          : in out Object_Table;
+      Bounds           : in out Bounds_Table;
+      Colors           : in out Color_Table;
+      Details          : in out Detail_Table;
+      Refs             : in out Ref_Table;
+      Text_Runs        : in out Text_Run_Table;
+      Items            : in out Item_Table;
+      Selector_Ranges  : in out Selector_Range_Table;
+      Selector_Strings : in out Selector_String_Table;
+      Plot_Names       : in out Plot_Name_Table;
+      Plot_Colors      : in out Plot_Color_Table;
+      Constants        : in out Constant_Table;
+      Frame_Rows       : in out Frames_Table;
+      Signals          : in out Signal_Table;
+      Primitives       : in out Primitive_Table;
+      Calls            : in out Foreign_Call_Table;
+      Numerics         : in out Numeric_Range_Table;
+      Graphs           : in out Graph_Table;
+      Strings          : in out Bytes;
+      C                : in out Tally;
+      Stack_Overflow   : in out Boolean;
+      Found            : out Boolean)
+   with
+     Relaxed_Initialization => Stack,
+     Pre  =>
+       Stack'First = 0
+       and then Inflated_Length <= Inflated'Length
+       and then Offset (Row.Body_Len) >= Min_Body_Length
+       and then Walked <= Max_Walked
+       and then Offset (Row.Body_Len) <= Max_Walked - Walked
+       and then Within (C, Walked)
+       and then Texts_Placed (Items, Selector_Strings, C),
+     Post =>
+       Within (C, Walked + Offset (Row.Body_Len))
+       and then C.Objects >= C.Objects'Old
+       and then Texts_Placed (Items, Selector_Strings, C)
+       and then (if Stack'Length > Offset (Row.Body_Len) / Min_Object_Bytes then Stack_Overflow = Stack_Overflow'Old)
+       and then (if not Found then C = C'Old and then Stack_Overflow = Stack_Overflow'Old)
+   is
+      Lo     : constant Offset := Offset (Row.Body_At);
+      Length : constant Offset := Offset (Row.Body_Len);
+   begin
+      Found := False;
+      if Row.Compressed /= 0 then
+         if Lo <= Inflated_Length and then Length <= Inflated_Length - Lo then
+            Found := True;
+            Walk_Heap
+              (Inflated,
+               Lo,
+               Lo + Length,
+               Kind,
+               Walked,
+               Stack,
+               Objects,
+               Bounds,
+               Colors,
+               Details,
+               Refs,
+               Text_Runs,
+               Items,
+               Selector_Ranges,
+               Selector_Strings,
+               Plot_Names,
+               Plot_Colors,
+               Constants,
+               Frame_Rows,
+               Signals,
+               Primitives,
+               Calls,
+               Numerics,
+               Graphs,
+               Strings,
+               C,
+               Stack_Overflow);
+         end if;
+      elsif Lo <= File'Length and then Length <= File'Length - Lo then
+         Found := True;
+         Walk_Heap
+           (File,
+            Lo,
+            Lo + Length,
+            Kind,
+            Walked,
+            Stack,
+            Objects,
+            Bounds,
+            Colors,
+            Details,
+            Refs,
+            Text_Runs,
+            Items,
+            Selector_Ranges,
+            Selector_Strings,
+            Plot_Names,
+            Plot_Colors,
+            Constants,
+            Frame_Rows,
+            Signals,
+            Primitives,
+            Calls,
+            Numerics,
+            Graphs,
+            Strings,
+            C,
+            Stack_Overflow);
+      end if;
+   end Walk_Section;
+
    procedure Walk
      (File             : Bytes;
       Rows             : Container.Section_Table;
@@ -1619,7 +1807,6 @@ package body Lw.Heap is
       Budget : Offset := Total;
       Walked : Offset := 0;
       Count  : Offset := 0;
-      Lo     : Offset;
       Length : Offset;
       First  : Offset;
       Found  : Boolean;
@@ -1636,77 +1823,42 @@ package body Lw.Heap is
             pragma Loop_Invariant (Min_Record_Bytes * Count <= Walked);
             pragma Loop_Invariant (Heaps_So_Far (Heaps, Count, C.Objects, Rows'Length));
             pragma Loop_Invariant (Texts_Placed (Items, Selector_Strings, C));
-            Lo := Offset (Rows (Row).Body_At);
             Length := Offset (Rows (Row).Body_Len);
             if Rows (Row).Tag = Tag_Word (Kind) and then Length >= Min_Body_Length and then Length <= Budget then
                pragma Assert (Length <= Longest_Heap (Rows));
                pragma Assert (if Stack'Length >= Stack_Bound (Rows) then Stack'Length > Length / Min_Object_Bytes);
                Budget := Budget - Length;
                First := C.Objects;
-               Found := False;
-               if Rows (Row).Compressed /= 0 then
-                  if Lo <= Inflated_Length and then Length <= Inflated_Length - Lo then
-                     Found := True;
-                     Walk_Heap
-                       (Inflated,
-                        Lo,
-                        Lo + Length,
-                        Kind,
-                        Walked,
-                        Stack,
-                        Objects,
-                        Bounds,
-                        Colors,
-                        Details,
-                        Refs,
-                        Text_Runs,
-                        Items,
-                        Selector_Ranges,
-                        Selector_Strings,
-                        Plot_Names,
-                        Plot_Colors,
-                        Constants,
-                        Frame_Rows,
-                        Signals,
-                        Primitives,
-                        Calls,
-                        Numerics,
-                        Graphs,
-                        Strings,
-                        C,
-                        Stack_Overflow);
-                  end if;
-               elsif Lo <= File'Length and then Length <= File'Length - Lo then
-                  Found := True;
-                  Walk_Heap
-                    (File,
-                     Lo,
-                     Lo + Length,
-                     Kind,
-                     Walked,
-                     Stack,
-                     Objects,
-                     Bounds,
-                     Colors,
-                     Details,
-                     Refs,
-                     Text_Runs,
-                     Items,
-                     Selector_Ranges,
-                     Selector_Strings,
-                     Plot_Names,
-                     Plot_Colors,
-                     Constants,
-                     Frame_Rows,
-                     Signals,
-                     Primitives,
-                     Calls,
-                     Numerics,
-                     Graphs,
-                     Strings,
-                     C,
-                     Stack_Overflow);
-               end if;
+               Walk_Section
+                 (File,
+                  Inflated,
+                  Inflated_Length,
+                  Rows (Row),
+                  Kind,
+                  Walked,
+                  Stack,
+                  Objects,
+                  Bounds,
+                  Colors,
+                  Details,
+                  Refs,
+                  Text_Runs,
+                  Items,
+                  Selector_Ranges,
+                  Selector_Strings,
+                  Plot_Names,
+                  Plot_Colors,
+                  Constants,
+                  Frame_Rows,
+                  Signals,
+                  Primitives,
+                  Calls,
+                  Numerics,
+                  Graphs,
+                  Strings,
+                  C,
+                  Stack_Overflow,
+                  Found);
                Walked := Walked + Length;
                if Stack_Overflow then
                   C.Heaps := Count;
