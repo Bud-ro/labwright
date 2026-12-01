@@ -213,6 +213,17 @@ void main() {
     });
   });
 
+  test('heaps whose one object has the highest oid a header can hold are indexed by that oid', () {
+    const oid = 0xfffffffe;
+    final diagrams = [
+      for (var i = 0; i < 4; i++)
+        buildBlockDiagram(heapBody([...encodeHeapObjectHeader(0x10, 0x19, 0x62, oid), ...close()])),
+    ];
+    for (final diagram in diagrams) {
+      expect((diagram.byId[oid]?.oid, diagram.byId[oid - 1], diagram.byId[1]), (oid, null, null));
+    }
+  });
+
   test('heap scanners and model builders are total over arbitrary bytes and stay in-bounds', () {
     expectTotal(5, 3000, 250, (b) {
       for (final r in heapC4RecordsFromDecoded([dsec(b)])) {
