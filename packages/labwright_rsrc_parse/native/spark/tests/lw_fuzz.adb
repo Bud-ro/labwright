@@ -348,6 +348,9 @@ begin
       Fuzz (Files (Index + 1).all, Rounds);
       Index := Index + Stride;
    end loop;
+   for File of Files loop
+      Corpus.Free (File);
+   end loop;
    Ada.Text_IO.Put_Line
      ("files=" & Files.Length'Image & " parsed=" & Parsed'Image & " refused=" & Refused'Image & " heaps_walked="
       & Walked'Image & " streams_parsed=" & Streams'Image & " emitted=" & Emits'Image & " column_sum="

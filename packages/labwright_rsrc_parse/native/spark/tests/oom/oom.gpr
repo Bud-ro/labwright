@@ -1,0 +1,20 @@
+with "../../labwright_rsrc.gpr";
+
+project Oom is
+
+   for Languages use ("Ada", "C");
+   for Source_Dirs use (".", "..");
+   for Object_Dir use "../../obj/oom/" & Labwright_Rsrc.Mode;
+   for Exec_Dir use "../../obj/oom/" & Labwright_Rsrc.Mode;
+   for Main use ("lw_oom.adb");
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnata", "-gnatwa", "-gnatwe", "-g", "-O1");
+      for Default_Switches ("C") use ("-std=c11", "-Wall", "-Wextra", "-Werror", "-g", "-O1");
+   end Compiler;
+
+   package Linker is
+      for Default_Switches ("Ada") use ("-lz");
+   end Linker;
+
+end Oom;
