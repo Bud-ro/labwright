@@ -62,6 +62,8 @@ class ViVersionWord {
 
   String get version => patch == 0 ? '$major.$minor' : '$major.$minor.$patch';
 
+  int get word => (major ~/ 10) << 28 | (major % 10) << 24 | minor << 20 | patch << 16 | stage << 8 | build;
+
   /// Whether this version is [major].[minor] or later.
   bool isAtLeast(int major, int minor) => this.major > major || this.major == major && this.minor >= minor;
 }

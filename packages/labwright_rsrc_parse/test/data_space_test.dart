@@ -44,89 +44,21 @@ void main() {
     return ViDataSpace(u8(body), DfdsContext.indexed(pool, map, version));
   }
 
-  test('each stored entry is one slot laid out by its type; unstored and special entries take none', () {
-    final rows = <(String, List<int>, List<int>, List<(int, int, int)>)>[
-      ('i32 and string', [0x2000, 0x2000], [...be32(7), ..._str('abc')], [(0, 0, 4), (1, 4, 7)]),
-      (
-        'unstored flags skip the entry',
-        [0x0008, 0x2000, 0x0400, 0x2000, 0x0800],
-        [..._str(''), ...be32(1), ...be32(5)],
-        [(1, 0, 4), (3, 4, 8)],
-      ),
-      ('bit 0 stores like bit 13', [0x0001], [...be32(9)], [(0, 0, 4)]),
-      ('a cluster is its members', [0, 0, 0x2000], [...be32(1), ..._str('xy')], [(2, 0, 10)]),
-      (
-        'an array is its dimension sizes then elements',
-        [0, 0, 0, 0x2000],
-        [...be32(2), ...be32(5), ...be32(6)],
-        [(3, 0, 12)],
-      ),
-      (
-        'a variant names a top-level type, holds its value and its attributes',
-        [0, 0, 0, 0, 0x2000],
-        _variant(2, _str('hi'), {'key': _variant(0, [])}),
-        [(4, 0, 6 + 6 + 4 + 7 + 10)],
-      ),
-      ('an empty variant has type 0', [0, 0, 0, 0, 0x2000], _variant(0, []), [(4, 0, 10)]),
-      ('a boolean is one byte', [0, 0, 0, 0, 0, 0x2000], [1], [(5, 0, 1)]),
-      (
-        'a chart-history cluster stores members 1, 2 and 3 without a slot',
-        [0, 0, 0, 0, 0, 0, 0x0010, 0x2000],
-        [..._str('m1'), ...be32(3), 1, ...List.filled(16, 0)],
-        [(7, 11, 16)],
-      ),
-      (
-        'a front-panel operation cluster stores member 1 from LabVIEW 10, and skips it under bit 9',
-        [0, 0, 0, 0, 0, 0, 0x0204, 0x2000],
-        List.filled(16, 0),
-        [(7, 0, 16)],
-      ),
-      ('a timestamp is 16 bytes', [0, 0, 0, 0, 0, 0, 0, 0x2000], List.filled(16, 0), [(7, 0, 16)]),
-      ('a VISA refnum is a counted resource name', [0, 0, 0, 0, 0, 0, 0, 0, 0x2000], _str('GPIB0'), [(8, 0, 9)]),
-      (
-        'a path is PTH0, a length and the bytes',
-        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2000],
-        [...'PTH0'.codeUnits, ...be32(2), 0, 0],
-        [(9, 0, 10)],
-      ),
-    ];
-    for (final (name, flags, body, slots) in rows) {
-      final space = decode(flags, body);
-      expect(
-        [for (final slot in space.slots) (slot.entryIndex, slot.offset, slot.length)],
-        slots,
-        reason: name,
-      );
-      expect(space.serialize(), space.serialize(), reason: name);
-    }
-    final ordered = decode([0, 0, 0, 0, 0, 0, 0x0004, 0x2000], [...be32(1), ...List.filled(16, 0)], version: _lv8);
-    expect(ordered.slots.single.offset, 4, reason: 'before LabVIEW 10 the operation cluster stores member 2');
-    final between = decode(
-      [0x2000, 0, 0, 0, 0, 0, 0x0004, 0x2000],
-      [...be32(7), ...be32(1), ...List.filled(16, 0)],
-      version: _lv8,
-    );
-    expect(
-      [for (final slot in between.slots) (slot.entryIndex, slot.offset, slot.length)],
-      [(0, 0, 4), (7, 8, 16)],
-      reason: 'a special-member entry between two slots belongs to neither',
-    );
+  test('a data space is a view of its slots, laid out by the context it is given', () {
     final first = decode([0x2000, 0x2000], [...be32(7), ..._str('abc')]);
+    expect([for (final slot in first.slots) (slot.entryIndex, slot.offset, slot.length)], [(0, 0, 4), (1, 4, 7)]);
     expect(first.slotAt(1).topLevelIndex, 1);
     expect(first.slotBytes(1), [0, 0, 0, 3, 0x61, 0x62, 0x63]);
-  });
-
-  test('a body that does not tile violates the precondition', () {
-    final rows = <(String, List<int>, List<int>)>[
-      ('short numeric', [0x2000], [0, 0]),
-      ('string past the end', [0, 0x2000], [...be32(4), 0x61]),
-      ('trailing bytes', [0x2000], [...be32(1), 0]),
-      ('variant naming a top-level type past the pool', [0, 0, 0, 0, 0x2000], _variant(11, [])),
-      ('entry past the top-level list', [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2000], []),
-    ];
-    for (final (name, flags, body) in rows) {
-      expect(() => decode(flags, body), throwsA(isA<AssertionError>()), reason: name);
-    }
+    expect(first.serialize(), [...be32(7), ..._str('abc')]);
+    expect(() => first.slotAt(2), throwsRangeError);
+    final attributed = decode([0, 0, 0, 0, 0x2000], _variant(2, _str('hi'), {'key': _variant(0, [])}));
+    expect(attributed.slots.single.length, 6 + 6 + 4 + 7 + 10);
+    final ordered = decode([0, 0, 0, 0, 0, 0, 0x0004, 0x2000], [...be32(1), ...List.filled(16, 0)], version: _lv8);
+    expect(ordered.slots.single.offset, 4, reason: 'before LabVIEW 10 the operation cluster stores member 2');
+    expect(
+      () => decode([0x2000], [...be32(1), 0]),
+      throwsA(isA<ViFormatException>().having((e) => e.message, 'message', 'default data space: tail at 4')),
+    );
   });
 
   test('the inline map form lays the space out by its own descriptors', () {
@@ -145,6 +77,30 @@ void main() {
             as ViTypeMapInline;
     final space = ViDataSpace(u8([1, 2, 3, 4, 5, 6]), DfdsContext.inline(map, _lv8));
     expect([for (final slot in space.slots) (slot.topLevelIndex, slot.offset, slot.length)], [(0, 0, 2), (1, 2, 4)]);
+  });
+
+  test('a parsed file gives the data space of a section from its rows, and of other bytes from a parse of them', () {
+    final doc = ViDoc.parse(
+      buildRsrc([
+        (tag: 'vers', sections: [hx('20008000 0000 00 00')]),
+        (tag: 'VCTP', sections: [pool.serialize()]),
+        (tag: 'TM80', sections: [hx('0002 0001 2000 2000')]),
+        (
+          tag: 'DFDS',
+          sections: [
+            [...be32(7), ..._str('abc')],
+          ],
+        ),
+      ]),
+    );
+    final section = doc.sections.firstWhere((s) => s.tag == 'DFDS');
+    final context = dataSpaceContexts(doc.sections)[section.index]!;
+    expect(doc.tables.dataSpace.fault, [DataSpaceFault.none.index]);
+    final space = ViDataSpace(section.bytes, context);
+    expect([for (final slot in space.slots) (slot.entryIndex, slot.offset, slot.length)], [(0, 0, 4), (1, 4, 7)]);
+    final edited = ViDataSpace(u8([...be32(7), ..._str('abcd')]), context);
+    expect(edited.slots.last.length, 8);
+    expect(doc.tables.dataSpace.length, 1);
   });
 
   test('dataSpaceContexts pairs each DFDS with the TM80 of its index and needs a version word', () {

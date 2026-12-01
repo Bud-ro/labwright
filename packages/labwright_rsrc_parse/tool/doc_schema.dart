@@ -93,6 +93,12 @@ const limits = [
   Limit('minRecordBytes', 2, 'The shortest record: no heap body gives a table more rows than its bytes over this.'),
   Limit('minDescriptorBytes', 4, 'The head of a type descriptor: its length word, flag byte and type code.'),
   Limit('minPackedWordBytes', 2, 'The shortest packed word: no `TM80` body holds more words than its bytes over this.'),
+  Limit(
+    'maxValueDepth',
+    128,
+    'The deepest a flattened value of a data space nests: array elements, cluster members, typedef bases and '
+        'variants within one another.',
+  ),
 ];
 
 const statuses = [
@@ -127,8 +133,8 @@ const parseFlags = [
   Flag('spans', 'Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded.'),
   Flag(
     'types',
-    'Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map` and '
-        'every `DTHP` section into `type_heap`.',
+    'Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, '
+        'every `DTHP` section into `type_heap` and every own `DFDS` section into `data_space`.',
   ),
 ];
 
@@ -242,6 +248,25 @@ const enumerations = [
     ('descriptors', 'The descriptors of the inline form frame but do not decode; the row `pool` holds their fault.'),
     ('entryIndex', 'An entry of the inline form names no inline descriptor.'),
   ]),
+  Enumeration(
+    'DataSpaceFault',
+    'Why the body of a `DFDS` section was not laid out; a faulted data space has no slots.',
+    [
+      ('none', 'The stored values tile the body.'),
+      ('noVersion', 'The file has no own `vers` section of four bytes or more to give the saving version.'),
+      ('noMap', 'The file has no own `TM80` section.'),
+      ('noPool', 'The map is of the indexed form and the file has no own `VCTP` section.'),
+      ('context', 'The map, or the pool an indexed map needs, did not decode.'),
+      (
+        'entryType',
+        'A storing entry names no top-level type, or a top-level type, member, element or client no descriptor.',
+      ),
+      ('value', 'A value, or a count or length inside one, passes the end of the body or is malformed.'),
+      ('unstoredType', 'A value is asked of a type with no known flattened form.'),
+      ('depth', 'Values nest deeper than `maxValueDepth`.'),
+      ('tail', 'The stored values stop short of the end of the body.'),
+    ],
+  ),
   Enumeration('TypeShape', 'The body grammar a type code selects.', [
     ('empty', 'No body: void, boolean, C string, variant and the bare pointer.'),
     ('numeric', 'A property byte, absent in the inline grammar: `value` when `property` is present.'),
@@ -584,4 +609,40 @@ const tables = [
       of: 'type_pool',
     ),
   ]),
+  Tab('data_space', 'One row per own `DFDS` section in `section` order, when the parse decodes types.', [
+    Col('section', Scalar.u32, 'The row of `section` the data space was read from.', of: 'section'),
+    Col('fault', Scalar.u8, 'A `DataSpaceFault`.', of: 'DataSpaceFault'),
+    Col('faultAt', Scalar.u32, 'Where in the body the fault lies; 0 without one.'),
+    Col(
+      'map',
+      Scalar.i32,
+      'The row of `type_map` the space is laid out by: the last own `TM80` section with the index of this one, else '
+          'the first own one; -1 without any.',
+      of: 'type_map',
+    ),
+    Col(
+      'pool',
+      Scalar.i32,
+      'The row of `type_pool` whose descriptors the entries name: the first own `VCTP` section for an indexed map, '
+          'the inline run of an inline one; -1 without one.',
+      of: 'type_pool',
+    ),
+    Col('version', Scalar.u32, 'The version word of the first own `vers` section; 0 without one.'),
+    Col.range('slots', "The space's rows of `data_space_slot`"),
+  ]),
+  Tab(
+    'data_space_slot',
+    'One row per entry of a type map whose whole value a data space stores, grouped by space in map order. The '
+        'values of the cluster members a special flag stores lie between slots.',
+    [
+      Col('entry', Scalar.u32, 'The position of the entry in its map.'),
+      Col(
+        'topLevel',
+        Scalar.u32,
+        "For an indexed map, the position of the entry's type in the top-level list of the pool, from 0; for an "
+            'inline map, its descriptor index.',
+      ),
+      Col.span('bytes', "The flattened value, within the section's body"),
+    ],
+  ),
 ];

@@ -567,6 +567,101 @@ enum ViRefnumKind {
   static ViRefnumKind? fromCode(int code) => _byKey[code];
 }
 
+/// The measurement shape a `0x54` type carries, by its flavor word. A waveform is flattened as a 16-byte timestamp, a `f64` interval, a counted array of samples, an error cluster and an attribute variant.
+enum ViMeasureDataFlavor {
+  /// A waveform of `f64` samples in the layout of LabVIEW 6.
+  oldFloat64Waveform(0x0001),
+
+  int16Waveform(0x0002),
+
+  float64Waveform(0x0003),
+
+  float32Waveform(0x0005),
+
+  /// A 16-byte timestamp.
+  timeStamp(0x0006),
+
+  /// A digital table: `u32` transitions and a `u8` matrix.
+  digitalData(0x0007),
+
+  /// A timestamp, a `f64` interval, a digital table, an error cluster and an attribute variant.
+  digitalWaveform(0x0008),
+
+  /// An array of `f64` waveforms.
+  dynamicData(0x0009),
+
+  floatExtWaveform(0x000a),
+
+  uint8Waveform(0x000b),
+
+  uint16Waveform(0x000c),
+
+  uint32Waveform(0x000d),
+
+  int8Waveform(0x000e),
+
+  int32Waveform(0x000f),
+
+  complex64Waveform(0x0010),
+
+  complex128Waveform(0x0011),
+
+  complexExtWaveform(0x0012),
+
+  int64Waveform(0x0013),
+
+  uint64Waveform(0x0014);
+
+  const ViMeasureDataFlavor(this.code);
+
+  final int code;
+
+  static final Map<int, ViMeasureDataFlavor> _byKey = {for (final value in values) value.code: value};
+
+  static ViMeasureDataFlavor? fromCode(int code) => _byKey[code];
+}
+
+/// Bits of a flag word of the data-space type map (`TM80`) that decide what the default data space (`DFDS`) stores for the entry's type, each by its mask.
+enum TypeMapFlag {
+  /// The data space stores the whole value, as with [hasSaveData].
+  storedValue0(0x0001),
+
+  /// A front-panel operation cluster; the data space stores its member 1, or member 2 in saves before LabVIEW 10.
+  frontPanelOperation(0x0004),
+
+  /// Nothing is stored.
+  unstored3(0x0008),
+
+  /// A chart history cluster; the data space stores members 1, 2 and 3.
+  chartHistory(0x0010),
+
+  /// A cluster whose member 3 alone is stored.
+  member3Stored(0x0020),
+
+  /// A cluster whose member 2 alone is stored.
+  member2Stored(0x0040),
+
+  /// The first member a special cluster would store is left out.
+  firstMemberSkipped(0x0200),
+
+  /// Nothing is stored.
+  unstored10(0x0400),
+
+  /// Nothing is stored.
+  unstored11(0x0800),
+
+  /// The data space stores the whole value.
+  hasSaveData(0x2000);
+
+  const TypeMapFlag(this.code);
+
+  final int code;
+
+  static final Map<int, TypeMapFlag> _byKey = {for (final value in values) value.code: value};
+
+  static TypeMapFlag? fromCode(int code) => _byKey[code];
+}
+
 /// The opcode byte of a C4 record; [shape] says how its payload reads.
 enum HeapOpcode {
   /// Bounds rectangle.

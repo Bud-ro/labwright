@@ -11,6 +11,7 @@ pub const laws = struct {
     pub const corpus_snapshot = @import("corpus_snapshot.zig");
     pub const container = @import("container.zig");
     pub const const_value = @import("const_value.zig");
+    pub const data_space = @import("data_space.zig");
     pub const heap_records = @import("heap_records.zig");
     pub const heap_spans = @import("heap_spans.zig");
     pub const heap_structure = @import("heap_structure.zig");

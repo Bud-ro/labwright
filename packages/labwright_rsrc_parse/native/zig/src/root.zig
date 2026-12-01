@@ -6,6 +6,7 @@ const emit_file = @import("emit.zig");
 pub const bytes = @import("bytes.zig");
 pub const catalogue = @import("catalogue.zig");
 pub const container = @import("container.zig");
+pub const data_space = @import("data_space.zig");
 pub const heap = @import("heap.zig");
 pub const inflate = @import("inflate.zig");
 pub const snippet = @import("snippet.zig");

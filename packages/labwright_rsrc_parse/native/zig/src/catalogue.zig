@@ -415,6 +415,68 @@ pub const ViRefnumKind = enum(u16) {
     }
 };
 
+/// The measurement shape a `0x54` type carries, by its flavor word. A waveform is flattened as a 16-byte timestamp, a `f64` interval, a counted array of samples, an error cluster and an attribute variant.
+pub const ViMeasureDataFlavor = enum(u16) {
+    /// A waveform of `f64` samples in the layout of LabVIEW 6.
+    old_float64_waveform = 0x0001,
+    int16_waveform = 0x0002,
+    float64_waveform = 0x0003,
+    float32_waveform = 0x0005,
+    /// A 16-byte timestamp.
+    time_stamp = 0x0006,
+    /// A digital table: `u32` transitions and a `u8` matrix.
+    digital_data = 0x0007,
+    /// A timestamp, a `f64` interval, a digital table, an error cluster and an attribute variant.
+    digital_waveform = 0x0008,
+    /// An array of `f64` waveforms.
+    dynamic_data = 0x0009,
+    float_ext_waveform = 0x000a,
+    uint8_waveform = 0x000b,
+    uint16_waveform = 0x000c,
+    uint32_waveform = 0x000d,
+    int8_waveform = 0x000e,
+    int32_waveform = 0x000f,
+    complex64_waveform = 0x0010,
+    complex128_waveform = 0x0011,
+    complex_ext_waveform = 0x0012,
+    int64_waveform = 0x0013,
+    uint64_waveform = 0x0014,
+    _,
+
+    pub fn code(self: ViMeasureDataFlavor) u16 {
+        return @backingInt(self);
+    }
+};
+
+/// Bits of a flag word of the data-space type map (`TM80`) that decide what the default data space (`DFDS`) stores for the entry's type, each by its mask.
+pub const TypeMapFlag = enum(u16) {
+    /// The data space stores the whole value, as with `hasSaveData`.
+    stored_value0 = 0x0001,
+    /// A front-panel operation cluster; the data space stores its member 1, or member 2 in saves before LabVIEW 10.
+    front_panel_operation = 0x0004,
+    /// Nothing is stored.
+    unstored3 = 0x0008,
+    /// A chart history cluster; the data space stores members 1, 2 and 3.
+    chart_history = 0x0010,
+    /// A cluster whose member 3 alone is stored.
+    member3_stored = 0x0020,
+    /// A cluster whose member 2 alone is stored.
+    member2_stored = 0x0040,
+    /// The first member a special cluster would store is left out.
+    first_member_skipped = 0x0200,
+    /// Nothing is stored.
+    unstored10 = 0x0400,
+    /// Nothing is stored.
+    unstored11 = 0x0800,
+    /// The data space stores the whole value.
+    has_save_data = 0x2000,
+    _,
+
+    pub fn code(self: TypeMapFlag) u16 {
+        return @backingInt(self);
+    }
+};
+
 /// The opcode byte of a C4 record; `shape` says how its payload reads.
 pub const HeapOpcode = enum(u8) {
     /// Bounds rectangle.

@@ -16,6 +16,7 @@ extern "C" {
 #define LW_MIN_RECORD_BYTES 2u /* The shortest record: no heap body gives a table more rows than its bytes over this. */
 #define LW_MIN_DESCRIPTOR_BYTES 4u /* The head of a type descriptor: its length word, flag byte and type code. */
 #define LW_MIN_PACKED_WORD_BYTES 2u /* The shortest packed word: no `TM80` body holds more words than its bytes over this. */
+#define LW_MAX_VALUE_DEPTH 128u /* The deepest a flattened value of a data space nests: array elements, cluster members, typedef bases and variants within one another. */
 
 /* What a call returns; the text is the message, `{detail}` the value the call reports with it. */
 typedef enum lw_status {
@@ -57,7 +58,7 @@ typedef enum lw_scalar {
 typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
   LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded. */
-  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map` and every `DTHP` section into `type_heap`. */
+  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, every `DTHP` section into `type_heap` and every own `DFDS` section into `data_space`. */
 } lw_parse_flag;
 
 typedef enum lw_emit_flag {
@@ -181,6 +182,20 @@ typedef enum lw_type_heap_fault {
   LW_TYPE_HEAP_FAULT_DESCRIPTORS = 2, /* The descriptors of the inline form frame but do not decode; the row `pool` holds their fault. */
   LW_TYPE_HEAP_FAULT_ENTRY_INDEX = 3, /* An entry of the inline form names no inline descriptor. */
 } lw_type_heap_fault;
+
+/* Why the body of a `DFDS` section was not laid out; a faulted data space has no slots. */
+typedef enum lw_data_space_fault {
+  LW_DATA_SPACE_FAULT_NONE = 0, /* The stored values tile the body. */
+  LW_DATA_SPACE_FAULT_NO_VERSION = 1, /* The file has no own `vers` section of four bytes or more to give the saving version. */
+  LW_DATA_SPACE_FAULT_NO_MAP = 2, /* The file has no own `TM80` section. */
+  LW_DATA_SPACE_FAULT_NO_POOL = 3, /* The map is of the indexed form and the file has no own `VCTP` section. */
+  LW_DATA_SPACE_FAULT_CONTEXT = 4, /* The map, or the pool an indexed map needs, did not decode. */
+  LW_DATA_SPACE_FAULT_ENTRY_TYPE = 5, /* A storing entry names no top-level type, or a top-level type, member, element or client no descriptor. */
+  LW_DATA_SPACE_FAULT_VALUE = 6, /* A value, or a count or length inside one, passes the end of the body or is malformed. */
+  LW_DATA_SPACE_FAULT_UNSTORED_TYPE = 7, /* A value is asked of a type with no known flattened form. */
+  LW_DATA_SPACE_FAULT_DEPTH = 8, /* Values nest deeper than `maxValueDepth`. */
+  LW_DATA_SPACE_FAULT_TAIL = 9, /* The stored values stop short of the end of the body. */
+} lw_data_space_fault;
 
 /* The body grammar a type code selects. */
 typedef enum lw_type_shape {
@@ -493,6 +508,20 @@ typedef enum lw_column_id {
   LW_TYPE_HEAP_HEAP_TYPE_COUNT, /* The first word of the word and compact forms; 0 in the others. */
   LW_TYPE_HEAP_FIRST_TOP_LEVEL_INDEX, /* The second word of the compact form: the top-level index, counted from 1, of the first heap type. 0 in the others. */
   LW_TYPE_HEAP_POOL, /* The row of `type_pool` that holds the inline form, -1 in the others. */
+  /* data_space: One row per own `DFDS` section in `section` order, when the parse decodes types. */
+  LW_DATA_SPACE_SECTION, /* The row of `section` the data space was read from. */
+  LW_DATA_SPACE_FAULT, /* A `DataSpaceFault`. */
+  LW_DATA_SPACE_FAULT_AT, /* Where in the body the fault lies; 0 without one. */
+  LW_DATA_SPACE_MAP, /* The row of `type_map` the space is laid out by: the last own `TM80` section with the index of this one, else the first own one; -1 without any. */
+  LW_DATA_SPACE_POOL, /* The row of `type_pool` whose descriptors the entries name: the first own `VCTP` section for an indexed map, the inline run of an inline one; -1 without one. */
+  LW_DATA_SPACE_VERSION, /* The version word of the first own `vers` section; 0 without one. */
+  LW_DATA_SPACE_SLOTS_FIRST, /* The space's rows of `data_space_slot`: the first row */
+  LW_DATA_SPACE_SLOTS_COUNT, /* The space's rows of `data_space_slot`: the number of rows */
+  /* data_space_slot: One row per entry of a type map whose whole value a data space stores, grouped by space in map order. The values of the cluster members a special flag stores lie between slots. */
+  LW_DATA_SPACE_SLOT_ENTRY, /* The position of the entry in its map. */
+  LW_DATA_SPACE_SLOT_TOP_LEVEL, /* For an indexed map, the position of the entry's type in the top-level list of the pool, from 0; for an inline map, its descriptor index. */
+  LW_DATA_SPACE_SLOT_BYTES_AT, /* The flattened value, within the section's body: the offset of the first byte */
+  LW_DATA_SPACE_SLOT_BYTES_LEN, /* The flattened value, within the section's body: the number of bytes */
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
@@ -524,8 +553,9 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32, LW_U32, LW_U32,
-  LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_I32, LW_U8, LW_U8,
-  LW_U8, LW_U8,
+  LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32, LW_U8,
+  LW_U32, LW_I32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U8, LW_U8, LW_U8, LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that
@@ -546,7 +576,9 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
    bytes of `span_strings`. The bodies decoded for types sum to at most the two together too,
    a section past that sum getting no row, and n bytes of them give at most
    2 * n / LW_MIN_DESCRIPTOR_BYTES rows of `type` and as many of `type_word`, n rows of
-   `type_text` and n / LW_MIN_PACKED_WORD_BYTES rows of `type_map_entry`. */
+   `type_text` and n / LW_MIN_PACKED_WORD_BYTES rows of `type_map_entry`. A data space has at
+   most one row of `data_space_slot` per entry of its map, and the maps of the data spaces
+   laid out hold at most as many entries together as `file` and `inflated` hold bytes. */
 typedef struct lw_doc {
   uint64_t size;
   uint64_t column_offset[LW_COLUMN_COUNT];

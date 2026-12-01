@@ -67,6 +67,20 @@ final class ViDoc {
     heapsWalked: heaps,
     spansFramed: heaps && spans,
   );
+  factory ViDoc.loose(List<({String tag, Uint8List bytes})> sections) => ViDoc._(
+    parseLooseNative([
+      for (final section in sections)
+        (
+          tag: fourCcWord(section.tag),
+          index: 0,
+          secRel: 0,
+          stored: section.bytes,
+          bytes: section.bytes,
+          compressed: false,
+        ),
+    ], heaps: false),
+    heapsWalked: false,
+  );
   factory ViDoc.ofTypes(Uint8List bytes, TypeFrame frame, {int at = 0, int count = 0}) =>
       ViDoc._(parseTypesNative(bytes, frame, at: at, count: count), heapsWalked: false);
   ViDoc framed() {

@@ -72,7 +72,13 @@ LabVIEW 8.5 and older hold their descriptors in the section: those are a further
 table names. A body that does not decode keeps its row with the fault and where it lies.
 `ViTypeMap` and `ViDataTypeHeap` read the rows, of a parsed section (`ofSection`) or of bytes
 given alone.
-The heap, attribute, class, block-tag, type-code and refnum-kind catalogues in `lib/src/generated/catalogue.dart` and
+Every own `DFDS` section is laid out too: a row of `data_space` names the map, the pool and
+the version word it was laid out by, and `data_space_slot` has a row per stored value. The
+values of a variant saved before LabVIEW 8.6 are walked through the descriptors the variant
+carries, which leave no rows. `ViDataSpace` reads the rows when it is given the bytes of the
+parsed section and the context `dataSpaceContexts` made for it, and parses a body given with
+any other context as loose sections. The map flags and the measurement flavours are catalogues.
+The heap, attribute, class, block-tag, type-code, refnum-kind, measurement-flavour and map-flag catalogues in `lib/src/generated/catalogue.dart` and
 `native/zig/src/catalogue.zig` are generated from `tool/catalogue_schema.dart` by the same
 `tool/gen_doc_tables.dart`.
 

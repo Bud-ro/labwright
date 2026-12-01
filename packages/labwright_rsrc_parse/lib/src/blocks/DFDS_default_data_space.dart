@@ -54,7 +54,10 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
-import '../doc/vi_doc.dart' show ViSection;
+import '../doc/vi_doc.dart' show ViDoc, ViSection;
+import '../generated/catalogue.dart' show BlockTag;
+import '../generated/doc_tables.dart';
+import '../viparse.dart' show ViFormatException;
 import 'TM80_type_map.dart';
 import 'VCTP_type_pool.dart';
 import 'vers_version.dart';
@@ -69,52 +72,49 @@ abstract final class DfdsSlot {
 /// The types, the type map and the saving version a data space is laid out by.
 final class DfdsContext {
   /// The word-list map form: entries index the top-level list of [pool].
-  DfdsContext.indexed(ViTypePool pool, ViTypeMapIndexed map, this.version)
-    : _pool = pool,
-      typeMap = map,
-      types = pool.types;
+  DfdsContext.indexed(ViTypePool this.pool, ViTypeMapIndexed map, this.version) : typeMap = map, _space = null;
 
   /// The inline map form of saves before the type pool: entries index the map's own
   /// descriptors.
-  DfdsContext.inline(ViTypeMapInline map, this.version) : _pool = null, typeMap = map, types = map.types;
+  DfdsContext.inline(ViTypeMapInline map, this.version) : pool = null, typeMap = map, _space = null;
 
-  final ViTypePool? _pool;
+  DfdsContext._(this.pool, this.typeMap, this.version, this._space);
+
+  final ViTypePool? pool;
 
   final ViTypeMap typeMap;
 
-  /// The descriptors that entry, member and element indices refer to.
-  final List<ViType> types;
-
   final ViVersionWord version;
 
-  int get entryCount => typeMap.count;
+  final ViSection? _space;
 
-  int flagsAt(int entry) => typeMap.flagsAt(entry);
-
-  /// For the indexed form, the position of [entry]'s type in the pool's top-level list; for
-  /// the inline form, its descriptor index.
-  int topLevelIndexAt(int entry) => switch (typeMap) {
-    ViTypeMapIndexed(:final indexShift) => indexShift + entry - 1,
-    final ViTypeMapInline map => map.typeIndexAt(entry),
-  };
-
-  /// The index in [types] of [entry]'s type.
-  int typeIndexAt(int entry) => switch (typeMap) {
-    ViTypeMapIndexed() => _pool!.topLevelIndexAt(topLevelIndexAt(entry)),
-    ViTypeMapInline() => topLevelIndexAt(entry),
-  };
-
-  /// The type a variant names by its 1-based top-level index.
-  ViType topLevelType(int oneBased) {
-    final index = _pool!.topLevelIndexAt(oneBased - 1);
-    assert(index < types.length, 'top-level type $oneBased is in the pool');
-    return types[index];
+  int? _rowFor(Uint8List bytes) {
+    final space = _space;
+    if (space == null || !_sameBytes(space.bytes, bytes)) return null;
+    final tables = space.doc.tables, spaces = tables.dataSpace;
+    for (var row = 0; row < spaces.length; row++) {
+      if (spaces.section[row] != space.row) continue;
+      final map = typeMap, held = pool?.section;
+      final sameMap = identical(map.section.doc, space.doc) && spaces.map[row] == map.row;
+      final samePool =
+          map is ViTypeMapInline ||
+          held != null &&
+              identical(held.doc, space.doc) &&
+              spaces.pool[row] >= 0 &&
+              tables.typePool.section[spaces.pool[row]] == held.row;
+      return sameMap && samePool && spaces.version[row] == version.word ? row : null;
+    }
+    return null;
   }
+}
 
-  int get _topLevelCount => switch (typeMap) {
-    ViTypeMapIndexed() => _pool!.topLevelCount,
-    ViTypeMapInline() => types.length,
-  };
+bool _sameBytes(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  if (identical(a.buffer, b.buffer) && a.offsetInBytes == b.offsetInBytes) return true;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 /// The context of every `DFDS` section of a VI, keyed by section index: the `TM80` with the
@@ -124,7 +124,7 @@ Map<int, DfdsContext> dataSpaceContexts(Iterable<ViSection> sections) {
   ViVersionWord? version;
   ViTypePool? pool;
   final maps = <int, ViTypeMap>{};
-  final dataSpaces = <int>[];
+  final dataSpaces = <ViSection>[];
   for (final section in sections) {
     switch (section.tag) {
       case 'vers':
@@ -134,19 +134,19 @@ Map<int, DfdsContext> dataSpaceContexts(Iterable<ViSection> sections) {
       case 'TM80':
         maps[section.index] = ViTypeMap.ofSection(section);
       case 'DFDS':
-        dataSpaces.add(section.index);
+        dataSpaces.add(section);
     }
   }
   if (version == null) return const {};
   if (maps.isEmpty) return const {};
   return {
-    for (final index in dataSpaces)
-      if (switch (maps[index] ?? maps.values.first) {
-            final ViTypeMapInline map => DfdsContext.inline(map, version),
-            final ViTypeMapIndexed map => pool == null ? null : DfdsContext.indexed(pool, map, version),
+    for (final space in dataSpaces)
+      if (switch (maps[space.index] ?? maps.values.first) {
+            final ViTypeMapInline map => DfdsContext._(null, map, version, space),
+            final ViTypeMapIndexed map => pool == null ? null : DfdsContext._(pool, map, version, space),
           }
           case final context?)
-        index: context,
+        space.index: context,
   };
 }
 
@@ -161,7 +161,6 @@ final class DataSpaceSlot {
 
   final int entryIndex;
 
-  /// See [DfdsContext.topLevelIndexAt].
   final int topLevelIndex;
 
   final int offset;
@@ -170,324 +169,58 @@ final class DataSpaceSlot {
 }
 
 final class ViDataSpace extends ByteRecord {
-  ViDataSpace(Uint8List bytes, DfdsContext context) : super(bytes, layout) {
-    final walk = _Walk(view, context);
-    final entries = <int>[];
-    final topLevels = <int>[];
-    final offsets = <int>[];
-    final ends = <int>[];
-    var at = 0;
-    for (var entry = 0; entry < context.entryCount; entry++) {
-      final flags = context.flagsAt(entry);
-      if (TypeMapFlag.unstored3.isSetIn(flags) ||
-          TypeMapFlag.unstored10.isSetIn(flags) ||
-          TypeMapFlag.unstored11.isSetIn(flags)) {
-        continue;
-      }
-      final topLevel = context.topLevelIndexAt(entry);
-      assert(topLevel >= 0 && topLevel < context._topLevelCount, 'entry $entry names a top-level type');
-      final typeIndex = context.typeIndexAt(entry);
-      assert(typeIndex < context.types.length, 'entry $entry names a type in the pool');
-      final type = context.types[typeIndex];
-      if (TypeMapFlag.hasSaveData.isSetIn(flags) || TypeMapFlag.storedValue0.isSetIn(flags)) {
-        entries.add(entry);
-        topLevels.add(topLevel);
-        offsets.add(at);
-        at = walk.valueEnd(context.types, type, at, 0);
-        ends.add(at);
-      } else if (type is ViClusterType && _specialMembers(flags, context.version).isNotEmpty) {
-        var skip = TypeMapFlag.firstMemberSkipped.isSetIn(flags);
-        for (final member in _specialMembers(flags, context.version)) {
-          if (member >= type.memberCount) continue;
-          if (skip) {
-            skip = false;
-            continue;
-          }
-          assert(
-            type.memberIndexAt(member) < context.types.length,
-            'member $member of entry $entry names a type in the pool',
-          );
-          at = walk.valueEnd(context.types, context.types[type.memberIndexAt(member)], at, 0);
-        }
-      }
+  ViDataSpace._(Uint8List bytes, this._tables, this._row) : super(bytes, layout) {
+    final fault = _tables.dataSpace.fault[_row];
+    if (fault != DataSpaceFault.none.index) {
+      throw ViFormatException(
+        'default data space: ${DataSpaceFault.of(fault).name} at ${_tables.dataSpace.faultAt[_row]}',
+      );
     }
-    assert(at == view.lengthInBytes, 'the stored values tile the payload');
-    _slotOffsets = offsets;
-    _slotEnds = ends;
-    _slotEntries = entries;
-    _slotTopLevels = topLevels;
   }
 
-  int get slotCount => _slotEntries.length;
+  factory ViDataSpace(Uint8List bytes, DfdsContext context) {
+    if (context._rowFor(bytes) case final row?) return ViDataSpace._(bytes, context._space!.doc.tables, row);
+    final version = Uint8List(4)..buffer.asByteData().setUint32(0, context.version.word);
+    final doc = ViDoc.loose([
+      (tag: BlockTag.vers.tag, bytes: version),
+      if (context.pool case final pool?) (tag: BlockTag.vctp.tag, bytes: pool.serialize()),
+      (tag: BlockTag.tm80.tag, bytes: context.typeMap.serialize()),
+      (tag: BlockTag.dfds.tag, bytes: bytes),
+    ]);
+    return ViDataSpace._(bytes, doc.tables, 0);
+  }
 
-  DataSpaceSlot slotAt(int index) => DataSpaceSlot(
-    entryIndex: _slotEntries[index],
-    topLevelIndex: _slotTopLevels[index],
-    offset: _slotOffsets[index],
-    length: _slotEnds[index] - _slotOffsets[index],
-  );
+  final DocTables _tables;
+
+  final int _row;
+
+  DataSpaceSlotTable get _slotRows => _tables.dataSpaceSlot;
+
+  int get _first => _tables.dataSpace.slotsFirst[_row];
+
+  int get slotCount => _tables.dataSpace.slotsCount[_row];
+
+  DataSpaceSlot slotAt(int index) {
+    final row = _first + RangeError.checkValidIndex(index, this, null, slotCount);
+    return DataSpaceSlot(
+      entryIndex: _slotRows.entry[row],
+      topLevelIndex: _slotRows.topLevel[row],
+      offset: _slotRows.bytesAt[row],
+      length: _slotRows.bytesLen[row],
+    );
+  }
 
   List<DataSpaceSlot> get slots => [for (var i = 0; i < slotCount; i++) slotAt(i)];
 
-  Uint8List slotBytes(int index) => Uint8List.sublistView(view, _slotOffsets[index], _slotEnds[index]);
+  Uint8List slotBytes(int index) {
+    final row = _first + RangeError.checkValidIndex(index, this, null, slotCount);
+    return Uint8List.sublistView(view, _slotRows.bytesAt[row], _slotRows.bytesAt[row] + _slotRows.bytesLen[row]);
+  }
 
-  /// Where each whole-value slot starts and ends; special-member entries lie between slots.
-  late final List<int> _slotOffsets;
-
-  late final List<int> _slotEnds;
-
-  late final List<int> _slotEntries;
-
-  late final List<int> _slotTopLevels;
-
-  static const _slots = Entries(0, DfdsSlot.layout); // One flattened value per storing type-map entry, in map order.
+  static const _slots = Entries(
+    0,
+    DfdsSlot.layout,
+  ); // One flattened value per storing type-map entry, in map order.
 
   static const layout = ByteLayout([_slots]);
-}
-
-/// The cluster members a special flag stores, in order.
-List<int> _specialMembers(int flags, ViVersionWord version) {
-  if (TypeMapFlag.frontPanelOperation.isSetIn(flags)) return version.isAtLeast(10, 0) ? const [1] : const [2];
-  if (TypeMapFlag.chartHistory.isSetIn(flags)) return const [1, 2, 3];
-  if (TypeMapFlag.member3Stored.isSetIn(flags)) return const [3];
-  if (TypeMapFlag.member2Stored.isSetIn(flags)) return const [2];
-  return const [];
-}
-
-/// The flattened size of a fixed-point value.
-const _fixedPointBytes = 8;
-
-final class _Walk {
-  _Walk(this.view, this.context);
-
-  final ByteData view;
-
-  final DfdsContext context;
-
-  /// Where the value of [type] flattened at [at] ends; member and element indices resolve in
-  /// [types].
-  int valueEnd(List<ViType> types, ViType type, int at, int depth) {
-    assert(depth <= 2 * types.length + 2, 'types nest without cycles');
-    assert(at <= view.lengthInBytes, 'a value starts inside the payload');
-    switch (type) {
-      case ViVoidType():
-        return at;
-      case ViNumericType():
-        return _fixed(at, type.width);
-      case ViEnumType():
-        return _fixed(at, type.width);
-      case ViUnitType():
-        return _fixed(at, type.width);
-      case ViBooleanType():
-        return _fixed(at, type.width);
-      case ViStringType():
-        return switch (type.code) {
-          TypeCode.cString || TypeCode.pascalString => _fixed(at, 4),
-          TypeCode.path => _pathEnd(at),
-          _ => _countedEnd(at),
-        };
-      case ViTagType():
-        return _countedEnd(at);
-      case ViArrayType():
-        if (type.code == TypeCode.arrayDataPointer) return _fixed(at, 4);
-        assert(type.code == TypeCode.array, 'a subarray stores no value');
-        assert(type.elementIndex < types.length, 'the array element is a type');
-        final element = types[type.elementIndex];
-        var count = 1;
-        for (var dim = 0; dim < type.dimCount; dim++) {
-          count *= _u32(at) & 0x7fffffff;
-          at += 4;
-        }
-        assert(count <= view.lengthInBytes - at, 'the element count fits the payload');
-        for (var i = 0; i < count; i++) {
-          at = valueEnd(types, element, at, depth + 1);
-        }
-        return at;
-      case ViClusterType():
-        for (var m = 0; m < type.memberCount; m++) {
-          assert(type.memberIndexAt(m) < types.length, 'cluster member $m is a type');
-          at = valueEnd(types, types[type.memberIndexAt(m)], at, depth + 1);
-        }
-        return at;
-      case ViVariantType():
-        return _variantEnd(at, depth + 1);
-      case ViMeasureDataType():
-        return _measureDataEnd(type, at, depth + 1);
-      case ViRefnumType():
-        return _refnumEnd(type, at);
-      case ViPointerType():
-        if (type.code == TypeCode.ptrTo) return _fixed(at, 4);
-        return context.version.isAtLeast(8, 6) ? at : _fixed(at, 4);
-      case ViTypedefType():
-        return valueEnd(types, type.base, at, depth + 1);
-      case ViUnknownType():
-        return _blockEnd(types, type, at, depth);
-      case ViFunctionType() || ViPolyViType():
-        assert(false, 'a ${type.kind.name} stores no value');
-        return at;
-    }
-  }
-
-  int _fixed(int at, int width) {
-    assert(at + width <= view.lengthInBytes, 'a $width-byte value fits the payload');
-    return at + width;
-  }
-
-  int _u32(int at) {
-    assert(at + 4 <= view.lengthInBytes, 'a length word fits the payload');
-    return view.getUint32(at);
-  }
-
-  ({int value, int width}) _u2p2(int at) {
-    assert(at + 2 <= view.lengthInBytes, 'a word fits the payload');
-    final head = view.getUint16(at);
-    if (head & 0x8000 == 0) return (value: head, width: 2);
-    return (value: _u32(at) & 0x7fffffff, width: 4);
-  }
-
-  /// `[u32 length][bytes]`.
-  int _countedEnd(int at) => _fixed(at + 4, _u32(at));
-
-  int _pathEnd(int at) {
-    assert(at + 8 <= view.lengthInBytes, 'a path has its tag and length');
-    assert(
-      view.getUint8(at) == 0x50 &&
-          view.getUint8(at + 1) == 0x54 &&
-          view.getUint8(at + 2) == 0x48 &&
-          view.getUint8(at + 3) >= 0x30 &&
-          view.getUint8(at + 3) <= 0x32,
-      'a path starts PTH0, PTH1 or PTH2',
-    );
-    return _fixed(at + 8, _u32(at + 4));
-  }
-
-  int _variantEnd(int at, int depth) {
-    assert(at + 4 <= view.lengthInBytes, 'a variant has a version word');
-    final version = ViVersionWord.at(view, at);
-    assert(version.isAtLeast(8, 0), 'a variant saved by LabVIEW 8 or later carries its version');
-    at += 4;
-    if (version.isAtLeast(8, 6)) {
-      final topLevel = _u2p2(at);
-      at += topLevel.width;
-      if (topLevel.value != 0) {
-        assert(topLevel.value <= context._topLevelCount, 'the variant names a top-level type');
-        at = valueEnd(context.types, context.topLevelType(topLevel.value), at, depth + 1);
-      }
-    } else {
-      final typeCount = _u32(at);
-      at += 4;
-      final run = ViTypeRun.inline(Uint8List.sublistView(view), at, typeCount);
-      final types = run.types;
-      at = run.end;
-      final hasValue = _u2p2(at);
-      at += hasValue.width;
-      if (hasValue.value != 0) {
-        final index = _u2p2(at);
-        at += index.width;
-        assert(index.value < types.length, 'the variant value is one of its descriptors');
-        at = valueEnd(types, types[index.value], at, depth + 1);
-      }
-    }
-    final attributeCount = _u32(at);
-    at += 4;
-    assert(attributeCount <= (view.lengthInBytes - at) ~/ 8, 'the attribute count fits the payload');
-    for (var i = 0; i < attributeCount; i++) {
-      at = _countedEnd(at);
-      at = _variantEnd(at, depth + 1);
-    }
-    return at;
-  }
-
-  int _measureDataEnd(ViMeasureDataType type, int at, int depth) {
-    final flavor = type.flavor;
-    assert(flavor != null, 'measure data flavor ${type.flavorCode} has a known shape');
-    switch (flavor!) {
-      case ViMeasureDataFlavor.timeStamp:
-        return _fixed(at, 16);
-      case ViMeasureDataFlavor.digitalData:
-        return _digitalTableEnd(at);
-      case ViMeasureDataFlavor.digitalWaveform:
-        at = _fixed(at, 24);
-        at = _digitalTableEnd(at);
-        at = _errorClusterEnd(at);
-        return _variantEnd(at, depth);
-      case ViMeasureDataFlavor.dynamicData:
-        final count = _u32(at);
-        at += 4;
-        assert(count <= (view.lengthInBytes - at) ~/ 24, 'the waveform count fits the payload');
-        for (var i = 0; i < count; i++) {
-          at = _waveformEnd(at, ViMeasureDataFlavor.float64Waveform.sampleWidth!, depth);
-        }
-        return at;
-      default:
-        return _waveformEnd(at, flavor.sampleWidth!, depth);
-    }
-  }
-
-  int _waveformEnd(int at, int sampleWidth, int depth) {
-    at = _fixed(at, 24);
-    final count = _u32(at);
-    at = _fixed(at + 4, count * sampleWidth);
-    at = _errorClusterEnd(at);
-    return _variantEnd(at, depth);
-  }
-
-  int _digitalTableEnd(int at) {
-    at = _fixed(at + 4, 4 * _u32(at));
-    final rows = _u32(at);
-    final columns = _u32(at + 4);
-    return _fixed(at + 8, rows * columns);
-  }
-
-  int _errorClusterEnd(int at) => _countedEnd(_fixed(at, 5));
-
-  int _refnumEnd(ViRefnumType type, int at) {
-    switch (type.refnumKind) {
-      case ViRefnumKind.imaq || ViRefnumKind.visa || ViRefnumKind.ivi || ViRefnumKind.userDefinedTag:
-        return _countedEnd(at);
-      case ViRefnumKind.userDefinedTagFlattened:
-        at = _countedEnd(at);
-        at = _countedEnd(at);
-        at = _countedEnd(at);
-        return _countedEnd(_fixed(at, 4));
-      case ViRefnumKind.classInstance:
-        final levels = _u32(at);
-        at += 4;
-        if (levels == 0) return at;
-        assert(at < view.lengthInBytes, 'the library name has a length byte');
-        at += (1 + view.getUint8(at) + 3) & ~3;
-        final singleZero = levels == 1 && _u32(at) == 0 && _u32(at + 4) == 0;
-        at = _fixed(at, 8 * levels);
-        if (singleZero) return at;
-        for (var i = 0; i < levels; i++) {
-          at = _countedEnd(at);
-        }
-        return at;
-      default:
-        return _fixed(at, 4);
-    }
-  }
-
-  int _blockEnd(List<ViType> types, ViUnknownType type, int at, int depth) {
-    final descriptor = ByteData.sublistView(type.bytes);
-    switch (type.code) {
-      case TypeCode.voidBlock || TypeCode.alignmentMarker:
-        return at;
-      case TypeCode.fixedPoint:
-        return _fixed(at, _fixedPointBytes);
-      case TypeCode.block || TypeCode.alignedBlock:
-        return _fixed(at, descriptor.getUint32(type.offset + 4));
-      case TypeCode.repeatedBlock:
-        final count = descriptor.getUint32(type.offset + 4);
-        final client = descriptor.getUint16(type.offset + 8);
-        assert(client < types.length, 'the repeated block client is a type');
-        for (var i = 0; i < count; i++) {
-          at = valueEnd(types, types[client], at, depth + 1);
-        }
-        return at;
-      default:
-        assert(false, 'type 0x${type.code.toRadixString(16)} has a known flattened value');
-        return at;
-    }
-  }
 }

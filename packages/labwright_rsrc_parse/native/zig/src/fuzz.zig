@@ -16,6 +16,7 @@ const cut_stream_every = 5;
 const stray_edit_odds = 8;
 const cut_types_every = 5;
 const cut_maps_every = 4;
+const space_context_odds = 4;
 const wild_run_odds = 4;
 const max_spec_words = 6;
 
@@ -26,7 +27,7 @@ var current_file: usize = 0;
 var current_round: usize = 0;
 var current_stage: Stage = .file;
 
-const Stage = enum { file, heap, stream, emit, types, maps };
+const Stage = enum { file, heap, stream, emit, types, maps, spaces };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -266,6 +267,33 @@ fn checkTypes(doc: *const lw.Doc) void {
             if (index >= inline_types) @panic("a heap entry names no inline descriptor");
         }
     }
+    const spaces = tables.data_space;
+    var slots: u64 = 0;
+    for (0..spaces.len) |space| {
+        const section = @backingInt(spaces.items(.section)[space]);
+        if (section >= tables.section.len) @panic("a data space names no section");
+        const body_len: u64 = tables.section.items(.body_len)[section];
+        const count = spaces.items(.slots_count)[space];
+        if (spaces.items(.slots_first)[space] != slots) @panic("the slots of the data spaces do not lie back to back");
+        slots += count;
+        if (slots > tables.data_space_slot.len) @panic("a space's slots leave the table");
+        if (spaces.items(.fault_at)[space] > body_len) @panic("a space fault lies outside the body");
+        const map = @backingInt(spaces.items(.map)[space]);
+        const pool = @backingInt(spaces.items(.pool)[space]);
+        if (map >= @as(i64, @intCast(maps.len)) or pool >= @as(i64, @intCast(pools.len))) @panic("a space's map or pool leaves its table");
+        if (spaces.items(.fault)[space] != .none) {
+            if (count != 0) @panic("a faulted space has slots");
+            continue;
+        }
+        if (map < 0 or pool < 0 or count > maps.items(.entries_count)[@intCast(map)]) @panic("a space has more slots than its map has entries");
+        var at: u64 = 0;
+        for (tables.data_space_slot.items(.entry)[@intCast(slots - count)..][0..count], tables.data_space_slot.items(.bytes_at)[@intCast(slots - count)..][0..count], tables.data_space_slot.items(.bytes_len)[@intCast(slots - count)..][0..count]) |entry, bytes_at, bytes_len| {
+            if (bytes_at < at or @as(u64, bytes_at) + bytes_len > body_len) @panic("a slot leaves its body or its order");
+            at = @as(u64, bytes_at) + bytes_len;
+            if (entry >= maps.items(.entries_count)[@intCast(map)]) @panic("a slot names no entry");
+        }
+    }
+    if (slots != tables.data_space_slot.len) @panic("the spaces do not account for every slot");
     if (types != rows.len) @panic("the pools do not account for every type");
     if (words != tables.type_word.len) @panic("the types do not account for every word");
     if (texts != tables.type_text.len) @panic("the types do not account for every text");
@@ -388,6 +416,8 @@ pub fn main(init: std.process.Init) !void {
     var mapped: usize = 0;
     var map_faults: usize = 0;
     var retained: usize = 0;
+    var spaced: usize = 0;
+    var space_faults: usize = 0;
     var index: usize = seed % stride;
     while (index < files.items.len) : (index += stride) {
         const file = files.items[index];
@@ -467,6 +497,41 @@ pub fn main(init: std.process.Init) !void {
                     for (doc.tables.type_heap.items(.fault)) |fault| map_faults += @intFromBool(fault != .none);
                     for (doc.tables.type_heap.items(.form)) |form| retained += @intFromBool(form == .retained);
                 }
+                if (tag == lw.catalogue.BlockTag.dfds.word()) space: {
+                    current_stage = .spaces;
+                    const held = std.mem.indexOfScalar(lw.tables.SectionId, whole.tables.data_space.items(.section), @fromBackingInt(@intCast(row))) orelse break :space;
+                    const map = @backingInt(whole.tables.data_space.items(.map)[held]);
+                    const pool = @backingInt(whole.tables.data_space.items(.pool)[held]);
+                    if (map < 0) break :space;
+                    var version: [word_len]u8 = undefined;
+                    std.mem.writeInt(u32, &version, whole.tables.data_space.items(.version)[held], .big);
+                    const pooled = pool >= 0 and whole.tables.type_pool.items(.frame)[@intCast(pool)] == .pool;
+                    const parts = [_][]const u8{
+                        &version,
+                        if (pooled) whole.body(whole.tables.type_pool.items(.section)[@intCast(pool)]) else &.{},
+                        whole.body(whole.tables.type_map.items(.section)[@intCast(map)]),
+                        body,
+                    };
+                    const tags = [_]lw.catalogue.BlockTag{ .vers, .vctp, .tm80, .dfds };
+                    const target = if (random.uintLessThan(u8, space_context_odds) == 0) random.uintLessThan(usize, parts.len) else parts.len - 1;
+                    var loose: [parts.len]lw.LooseSection = undefined;
+                    scratch.clearRetainingCapacity();
+                    for (parts, tags, &loose, 0..) |part, part_tag, *section, part_index| {
+                        const start = scratch.items.len;
+                        try scratch.appendSlice(gpa, part);
+                        if (part_index == target) {
+                            mutate(random, scratch.items[start..]);
+                            if (round % cut_maps_every == cut_maps_every - 1) scratch.items.len = start + random.uintLessThan(usize, part.len + 1);
+                        }
+                        const len = scratch.items.len - start;
+                        section.* = .{ .tag = if (part_index == 1 and !pooled) 0 else part_tag.word(), .index = 0, .sec_rel = 0, .stored_at = @intCast(start), .stored_len = @intCast(len), .body_at = @intCast(start), .body_len = @intCast(len), .compressed = 0 };
+                    }
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{ .heaps = false });
+                    defer doc.deinit(gpa);
+                    checkDoc(&doc);
+                    spaced += 1;
+                    for (doc.tables.data_space.items(.fault)) |fault| space_faults += @intFromBool(fault != .none);
+                }
                 if (sections.items(.compressed)[row] != 0) {
                     current_stage = .stream;
                     const stored = whole.stored(@fromBackingInt(@intCast(row)));
@@ -488,5 +553,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults });
 }

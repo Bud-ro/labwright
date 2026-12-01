@@ -3,6 +3,7 @@ const Allocator = std.mem.Allocator;
 const builder = @import("builder.zig");
 const bytes = @import("bytes.zig");
 const catalogue = @import("catalogue.zig");
+const data_space = @import("data_space.zig");
 const t = @import("tables.zig");
 const type_map = @import("type_map.zig");
 
@@ -413,6 +414,7 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
             }
         }
     }
+    try data_space.decodeSpaces(b, file, &budget);
 }
 
 pub fn framesPool(data: []const u8) bool {

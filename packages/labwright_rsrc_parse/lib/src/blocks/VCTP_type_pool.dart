@@ -35,7 +35,7 @@ import '../generated/catalogue.dart';
 import '../generated/doc_tables.dart';
 import '../viparse.dart';
 
-export '../generated/catalogue.dart' show TypeCode, ViDataType, ViRefnumKind, ViTypeCode;
+export '../generated/catalogue.dart' show TypeCode, ViDataType, ViMeasureDataFlavor, ViRefnumKind, ViTypeCode;
 
 /// One type descriptor, the grammar `TM80` and `DTHP` reuse inline.
 abstract final class VctpDescriptor {
@@ -379,51 +379,7 @@ final class ViMeasureDataType extends ViType {
   int get flavorCode => _value;
 
   /// Null for a code [ViMeasureDataFlavor] does not name.
-  ViMeasureDataFlavor? get flavor => ViMeasureDataFlavor.ofCode(flavorCode);
-}
-
-/// The measurement shape a `0x54` type carries, by its flavor word.
-enum ViMeasureDataFlavor {
-  /// A waveform of `f64` samples in the layout of LabVIEW 6.
-  oldFloat64Waveform(1, 8),
-  int16Waveform(2, 2),
-  float64Waveform(3, 8),
-  float32Waveform(5, 4),
-
-  /// A 16-byte timestamp.
-  timeStamp(6, null),
-
-  /// A digital table: `u32` transitions and a `u8` matrix.
-  digitalData(7, null),
-
-  /// A timestamp, a `f64` interval, a digital table, an error cluster and an attribute variant.
-  digitalWaveform(8, null),
-
-  /// An array of `f64` waveforms.
-  dynamicData(9, null),
-  floatExtWaveform(10, 16),
-  uint8Waveform(11, 1),
-  uint16Waveform(12, 2),
-  uint32Waveform(13, 4),
-  int8Waveform(14, 1),
-  int32Waveform(15, 4),
-  complex64Waveform(16, 8),
-  complex128Waveform(17, 16),
-  complexExtWaveform(18, 32),
-  int64Waveform(19, 8),
-  uint64Waveform(20, 8);
-
-  const ViMeasureDataFlavor(this.code, this.sampleWidth);
-
-  final int code;
-
-  /// Bytes of one sample for a waveform flavor: a timestamp, a `f64` interval, an array of
-  /// samples, an error cluster and an attribute variant; null for the other shapes.
-  final int? sampleWidth;
-
-  static final Map<int, ViMeasureDataFlavor> _byCode = {for (final flavor in values) flavor.code: flavor};
-
-  static ViMeasureDataFlavor? ofCode(int code) => _byCode[code];
+  ViMeasureDataFlavor? get flavor => ViMeasureDataFlavor.fromCode(flavorCode);
 }
 
 /// `0x70`: a reference with a kind word, then a body its kind selects: for the kinds
@@ -509,14 +465,16 @@ final class ViTypePool extends ByteRecord {
   ViTypePool(Uint8List bytes, {bool legacy = false})
     : this._(bytes, ViTypeRun._loose(bytes, legacy ? TypeFrame.inlinePool : TypeFrame.pool));
 
-  ViTypePool._(Uint8List bytes, this._run) : super(bytes, layout);
+  ViTypePool._(Uint8List bytes, this._run, {this.section}) : super(bytes, layout);
+
+  final ViSection? section;
 
   factory ViTypePool.ofSection(ViSection section) {
     final tables = section.doc.tables, pools = tables.typePool;
     for (var pool = 0; pool < pools.length; pool++) {
       if (pools.section[pool] == section.row && pools.frame[pool] == TypeFrame.pool.index) {
         final bytes = section.bytes;
-        return ViTypePool._(bytes, ViTypeRun._(section.doc, pool, bytes));
+        return ViTypePool._(bytes, ViTypeRun._(section.doc, pool, bytes), section: section);
       }
     }
     return ViTypePool(section.bytes);

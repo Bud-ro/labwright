@@ -119,6 +119,7 @@ pub const min_object_bytes = 9;
 pub const min_record_bytes = 2;
 pub const min_descriptor_bytes = 4;
 pub const min_packed_word_bytes = 2;
+pub const max_value_depth = 128;
 
 pub const Scalar = enum(u8) {
     u8,
@@ -246,6 +247,19 @@ pub const TypeHeapFault = enum(u8) {
     truncated,
     descriptors,
     entry_index,
+};
+
+pub const DataSpaceFault = enum(u8) {
+    none,
+    no_version,
+    no_map,
+    no_pool,
+    context,
+    entry_type,
+    value,
+    unstored_type,
+    depth,
+    tail,
 };
 
 pub const TypeShape = enum(u8) {
@@ -396,10 +410,15 @@ pub const TypeWordId = enum(u32) { _ };
 pub const TypeTextId = enum(u32) { _ };
 
 pub const TypeMapId = enum(u32) { _ };
+pub const OptionalTypeMapId = enum(i32) { none = -1, _ };
 
 pub const TypeMapEntryId = enum(u32) { _ };
 
 pub const TypeHeapId = enum(u32) { _ };
+
+pub const DataSpaceId = enum(u32) { _ };
+
+pub const DataSpaceSlotId = enum(u32) { _ };
 
 pub const Container = struct {
     file_type: u32,
@@ -684,6 +703,24 @@ pub const TypeHeap = struct {
     fault: TypeHeapFault,
 };
 
+pub const DataSpace = struct {
+    section: SectionId,
+    fault_at: u32,
+    map: OptionalTypeMapId,
+    pool: OptionalTypePoolId,
+    version: u32,
+    slots_first: u32,
+    slots_count: u32,
+    fault: DataSpaceFault,
+};
+
+pub const DataSpaceSlot = struct {
+    entry: u32,
+    top_level: u32,
+    bytes_at: u32,
+    bytes_len: u32,
+};
+
 pub const Lists = struct {
     container: std.MultiArrayList(Container) = .empty,
     block: std.MultiArrayList(Block) = .empty,
@@ -716,6 +753,8 @@ pub const Lists = struct {
     type_map: std.MultiArrayList(TypeMap) = .empty,
     type_map_entry: std.MultiArrayList(TypeMapEntry) = .empty,
     type_heap: std.MultiArrayList(TypeHeap) = .empty,
+    data_space: std.MultiArrayList(DataSpace) = .empty,
+    data_space_slot: std.MultiArrayList(DataSpaceSlot) = .empty,
 };
 
 pub const rows = .{
@@ -750,6 +789,8 @@ pub const rows = .{
     .type_map = TypeMap,
     .type_map_entry = TypeMapEntry,
     .type_heap = TypeHeap,
+    .data_space = DataSpace,
+    .data_space_slot = DataSpaceSlot,
 };
 
 pub const Tables = struct {
@@ -784,6 +825,8 @@ pub const Tables = struct {
     type_map: std.MultiArrayList(TypeMap).Slice = .empty,
     type_map_entry: std.MultiArrayList(TypeMapEntry).Slice = .empty,
     type_heap: std.MultiArrayList(TypeHeap).Slice = .empty,
+    data_space: std.MultiArrayList(DataSpace).Slice = .empty,
+    data_space_slot: std.MultiArrayList(DataSpaceSlot).Slice = .empty,
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
@@ -988,13 +1031,25 @@ pub const ColumnId = enum(u32) {
     type_heap_heap_type_count,
     type_heap_first_top_level_index,
     type_heap_pool,
+    data_space_section,
+    data_space_fault,
+    data_space_fault_at,
+    data_space_map,
+    data_space_pool,
+    data_space_version,
+    data_space_slots_first,
+    data_space_slots_count,
+    data_space_slot_entry,
+    data_space_slot_top_level,
+    data_space_slot_bytes_at,
+    data_space_slot_bytes_len,
     arena_file,
     arena_inflated,
     arena_strings,
     arena_span_strings,
 };
 
-pub const column_count = 194;
+pub const column_count = 206;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -1187,6 +1242,18 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u32,
     .i32,
+    .u32,
+    .u8,
+    .u32,
+    .i32,
+    .i32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
     .u8,
     .u8,
     .u8,

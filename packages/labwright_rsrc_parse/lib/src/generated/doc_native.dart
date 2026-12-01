@@ -57,7 +57,7 @@ const int looseSectionWords = 8;
 const int editWords = 3;
 const int typeSpecWords = 7;
 const int blockSizeBytes = Uint64List.bytesPerElement;
-const int _columnCount = 194;
+const int _columnCount = 206;
 const int _columnOffsetAt = 1;
 const int _columnLenAt = _columnOffsetAt + _columnCount;
 const int _headerWords = _columnLenAt + _columnCount;
@@ -195,10 +195,10 @@ DocTables bindTables(Uint8List document) {
   final block = document.buffer;
   final header = block.asUint64List(0, _headerWords);
   return DocTables(
-    file: _u8(block, header, 190),
-    inflated: _u8(block, header, 191),
-    strings: _u8(block, header, 192),
-    spanStrings: _u8(block, header, 193),
+    file: _u8(block, header, 202),
+    inflated: _u8(block, header, 203),
+    strings: _u8(block, header, 204),
+    spanStrings: _u8(block, header, 205),
     container: ContainerTable.of(
       header[_columnLenAt + 0],
       _u16(block, header, 0),
@@ -454,6 +454,24 @@ DocTables bindTables(Uint8List document) {
       _u32(block, header, 187),
       _u32(block, header, 188),
       _i32(block, header, 189),
+    ),
+    dataSpace: DataSpaceTable.of(
+      header[_columnLenAt + 190],
+      _u32(block, header, 190),
+      _u8(block, header, 191),
+      _u32(block, header, 192),
+      _i32(block, header, 193),
+      _i32(block, header, 194),
+      _u32(block, header, 195),
+      _u32(block, header, 196),
+      _u32(block, header, 197),
+    ),
+    dataSpaceSlot: DataSpaceSlotTable.of(
+      header[_columnLenAt + 198],
+      _u32(block, header, 198),
+      _u32(block, header, 199),
+      _u32(block, header, 200),
+      _u32(block, header, 201),
     ),
   );
 }

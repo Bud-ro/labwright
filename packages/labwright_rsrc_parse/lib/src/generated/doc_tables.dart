@@ -255,6 +255,41 @@ enum TypeHeapFault {
   static TypeHeapFault of(int value) => values[value];
 }
 
+/// Why the body of a `DFDS` section was not laid out; a faulted data space has no slots.
+enum DataSpaceFault {
+  /// The stored values tile the body.
+  none,
+
+  /// The file has no own `vers` section of four bytes or more to give the saving version.
+  noVersion,
+
+  /// The file has no own `TM80` section.
+  noMap,
+
+  /// The map is of the indexed form and the file has no own `VCTP` section.
+  noPool,
+
+  /// The map, or the pool an indexed map needs, did not decode.
+  context,
+
+  /// A storing entry names no top-level type, or a top-level type, member, element or client no descriptor.
+  entryType,
+
+  /// A value, or a count or length inside one, passes the end of the body or is malformed.
+  value,
+
+  /// A value is asked of a type with no known flattened form.
+  unstoredType,
+
+  /// Values nest deeper than `maxValueDepth`.
+  depth,
+
+  /// The stored values stop short of the end of the body.
+  tail;
+
+  static DataSpaceFault of(int value) => values[value];
+}
+
 /// The body grammar a type code selects.
 enum TypeShape {
   /// No body: void, boolean, C string, variant and the bare pointer.
@@ -2445,6 +2480,127 @@ final class TypeHeapTable {
       TypeHeapTable.of(length, section, form, fault, faultAt, heapTypeCount, firstTopLevelIndex, pool);
 }
 
+/// One row per own `DFDS` section in `section` order, when the parse decodes types.
+final class DataSpaceTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  DataSpaceTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      fault = Uint8List(length),
+      faultAt = Uint32List(length),
+      map = Int32List(length),
+      pool = Int32List(length),
+      version = Uint32List(length),
+      slotsFirst = Uint32List(length),
+      slotsCount = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  DataSpaceTable.of(
+    this.length,
+    this.section,
+    this.fault,
+    this.faultAt,
+    this.map,
+    this.pool,
+    this.version,
+    this.slotsFirst,
+    this.slotsCount,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `section` the data space was read from.
+  Uint32List section;
+
+  /// A `DataSpaceFault`.
+  Uint8List fault;
+
+  /// Where in the body the fault lies; 0 without one.
+  Uint32List faultAt;
+
+  /// The row of `type_map` the space is laid out by: the last own `TM80` section with the index of this one, else the first own one; -1 without any.
+  Int32List map;
+
+  /// The row of `type_pool` whose descriptors the entries name: the first own `VCTP` section for an indexed map, the inline run of an inline one; -1 without one.
+  Int32List pool;
+
+  /// The version word of the first own `vers` section; 0 without one.
+  Uint32List version;
+
+  /// The space's rows of `data_space_slot`: the first row
+  Uint32List slotsFirst;
+
+  /// The space's rows of `data_space_slot`: the number of rows
+  Uint32List slotsCount;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    fault = Uint8List.fromList(fault);
+    faultAt = Uint32List.fromList(faultAt);
+    map = Int32List.fromList(map);
+    pool = Int32List.fromList(pool);
+    version = Uint32List.fromList(version);
+    slotsFirst = Uint32List.fromList(slotsFirst);
+    slotsCount = Uint32List.fromList(slotsCount);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  DataSpaceTable fork() =>
+      DataSpaceTable.of(length, section, fault, faultAt, map, pool, version, slotsFirst, slotsCount);
+}
+
+/// One row per entry of a type map whose whole value a data space stores, grouped by space in map order. The values of the cluster members a special flag stores lie between slots.
+final class DataSpaceSlotTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  DataSpaceSlotTable(this.length)
+    : detached = true,
+      entry = Uint32List(length),
+      topLevel = Uint32List(length),
+      bytesAt = Uint32List(length),
+      bytesLen = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  DataSpaceSlotTable.of(this.length, this.entry, this.topLevel, this.bytesAt, this.bytesLen) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The position of the entry in its map.
+  Uint32List entry;
+
+  /// For an indexed map, the position of the entry's type in the top-level list of the pool, from 0; for an inline map, its descriptor index.
+  Uint32List topLevel;
+
+  /// The flattened value, within the section's body: the offset of the first byte
+  Uint32List bytesAt;
+
+  /// The flattened value, within the section's body: the number of bytes
+  Uint32List bytesLen;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    entry = Uint32List.fromList(entry);
+    topLevel = Uint32List.fromList(topLevel);
+    bytesAt = Uint32List.fromList(bytesAt);
+    bytesLen = Uint32List.fromList(bytesLen);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  DataSpaceSlotTable fork() => DataSpaceSlotTable.of(length, entry, topLevel, bytesAt, bytesLen);
+}
+
 /// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
   DocTables({
@@ -2483,6 +2639,8 @@ final class DocTables {
     TypeMapTable? typeMap,
     TypeMapEntryTable? typeMapEntry,
     TypeHeapTable? typeHeap,
+    DataSpaceTable? dataSpace,
+    DataSpaceSlotTable? dataSpaceSlot,
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
@@ -2517,7 +2675,9 @@ final class DocTables {
        typeText = typeText ?? TypeTextTable(0),
        typeMap = typeMap ?? TypeMapTable(0),
        typeMapEntry = typeMapEntry ?? TypeMapEntryTable(0),
-       typeHeap = typeHeap ?? TypeHeapTable(0);
+       typeHeap = typeHeap ?? TypeHeapTable(0),
+       dataSpace = dataSpace ?? DataSpaceTable(0),
+       dataSpaceSlot = dataSpaceSlot ?? DataSpaceSlotTable(0);
 
   /// A copy of the bytes the document was parsed from.
   final Uint8List file;
@@ -2624,6 +2784,12 @@ final class DocTables {
   /// One row per `DTHP` section in `section` order, when the parse decodes types.
   final TypeHeapTable typeHeap;
 
+  /// One row per own `DFDS` section in `section` order, when the parse decodes types.
+  final DataSpaceTable dataSpace;
+
+  /// One row per entry of a type map whose whole value a data space stores, grouped by space in map order. The values of the cluster members a special flag stores lie between slots.
+  final DataSpaceSlotTable dataSpaceSlot;
+
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 
@@ -2664,6 +2830,8 @@ final class DocTables {
     typeMap: typeMap.fork(),
     typeMapEntry: typeMapEntry.fork(),
     typeHeap: typeHeap.fork(),
+    dataSpace: dataSpace.fork(),
+    dataSpaceSlot: dataSpaceSlot.fork(),
   );
 }
 
@@ -2858,6 +3026,18 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('type_heap.heap_type_count', tables.typeHeap.heapTypeCount);
   visit('type_heap.first_top_level_index', tables.typeHeap.firstTopLevelIndex);
   visit('type_heap.pool', tables.typeHeap.pool);
+  visit('data_space.section', tables.dataSpace.section);
+  visit('data_space.fault', tables.dataSpace.fault);
+  visit('data_space.fault_at', tables.dataSpace.faultAt);
+  visit('data_space.map', tables.dataSpace.map);
+  visit('data_space.pool', tables.dataSpace.pool);
+  visit('data_space.version', tables.dataSpace.version);
+  visit('data_space.slots_first', tables.dataSpace.slotsFirst);
+  visit('data_space.slots_count', tables.dataSpace.slotsCount);
+  visit('data_space_slot.entry', tables.dataSpaceSlot.entry);
+  visit('data_space_slot.top_level', tables.dataSpaceSlot.topLevel);
+  visit('data_space_slot.bytes_at', tables.dataSpaceSlot.bytesAt);
+  visit('data_space_slot.bytes_len', tables.dataSpaceSlot.bytesLen);
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);

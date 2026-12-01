@@ -1830,3 +1830,193 @@ test "type map sections that share one body are decoded no further than the file
     try testing.expectEqual(decoded, doc.tables.type_map.len);
     try testing.expectEqual(decoded * 600, doc.tables.type_map_entry.len);
 }
+
+const data_space = @import("data_space.zig");
+
+const Part = struct {
+    tag: *const [4]u8,
+    body: []const u8,
+    index: u32 = 0,
+};
+
+fn looseDoc(parts: []const Part) !lw.Doc {
+    var file: std.ArrayList(u8) = .empty;
+    defer file.deinit(gpa);
+    var sections: std.ArrayList(lw.LooseSection) = .empty;
+    defer sections.deinit(gpa);
+    for (parts) |part| {
+        try sections.append(gpa, .{ .tag = tagWord(part.tag), .index = part.index, .sec_rel = 0, .stored_at = @intCast(file.items.len), .stored_len = @intCast(part.body.len), .body_at = @intCast(file.items.len), .body_len = @intCast(part.body.len), .compressed = 0 });
+        try file.appendSlice(gpa, part.body);
+    }
+    return lw.Doc.fromSections(gpa, file.items, &.{}, sections.items, .{ .heaps = false });
+}
+
+fn word32(comptime value: u32) [4]u8 {
+    return .{ @truncate(value >> 24), @truncate(value >> 16), @truncate(value >> 8), @truncate(value) };
+}
+
+fn countedText(comptime text: []const u8) [4 + text.len]u8 {
+    return word32(text.len) ++ text[0..text.len].*;
+}
+
+fn indexedMap(comptime flags: []const u16) [4 + 2 * flags.len]u8 {
+    var body: [4 + 2 * flags.len]u8 = undefined;
+    body[0..4].* = .{ 0, @intCast(flags.len), 0, 1 };
+    for (flags, 0..) |flag, i| body[4 + 2 * i ..][0..2].* = .{ @truncate(flag >> 8), @truncate(flag) };
+    return body;
+}
+
+const lv20 = [_]u8{ 0x20, 0x00, 0x80, 0x00 };
+const lv8_5 = [_]u8{ 0x08, 0x50, 0x80, 0x00 };
+
+fn variantOf(comptime top_level: u16, comptime value: []const u8, comptime attributes: u32, comptime rest: []const u8) [4 + 2 + value.len + 4 + rest.len]u8 {
+    return lv20 ++ [_]u8{ @truncate(top_level >> 8), @truncate(top_level) } ++ value[0..value.len].* ++ word32(attributes) ++ rest[0..rest.len].*;
+}
+
+const space_pool = poolOf(10, &(labelled(.i32, &.{0}, "n") ++ labelled(.string, &unbounded, "s") ++ labelled(.cluster, &.{ 0, 2, 0, 0, 0, 1 }, "c") ++
+    labelled(.array, &.{ 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0 }, "a") ++ labelled(.variant, &.{}, "v") ++ labelled(.boolean, &.{}, "b") ++
+    labelled(.cluster, &.{ 0, 4, 0, 0, 0, 1, 0, 0, 0, 5 }, "history") ++ labelled(.measure_data, &.{ 0, 6 }, "t0") ++
+    labelled(.refnum, &.{ 0, 14 }, "visa") ++ labelled(.path, &unbounded, "p")), &.{ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 });
+
+const SlotRow = struct { u32, u32, u32 };
+
+fn spaceOf(version: []const u8, map: []const u8, body: []const u8) !lw.Doc {
+    return looseDoc(&.{ .{ .tag = "vers", .body = version }, .{ .tag = "VCTP", .body = space_pool }, .{ .tag = "TM80", .body = map }, .{ .tag = "DFDS", .body = body } });
+}
+
+fn expectSlots(expected: []const SlotRow, version: []const u8, comptime flags: []const u16, body: []const u8) !void {
+    const doc = try spaceOf(version, &indexedMap(flags), body);
+    defer doc.deinit(gpa);
+    const spaces = doc.tables.data_space;
+    const slots = doc.tables.data_space_slot;
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.none}, spaces.items(.fault));
+    try testing.expectEqual(expected.len, slots.len);
+    for (expected, slots.items(.entry), slots.items(.top_level), slots.items(.bytes_at), slots.items(.bytes_len)) |want, entry, top_level, at, len| {
+        try testing.expectEqual(want, SlotRow{ entry, at, len });
+        try testing.expectEqual(entry, top_level);
+    }
+}
+
+fn expectSpaceFault(expected: t.DataSpaceFault, at: u32, comptime flags: []const u16, body: []const u8) !void {
+    const doc = try spaceOf(&lv20, &indexedMap(flags), body);
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{expected}, doc.tables.data_space.items(.fault));
+    try testing.expectEqual(at, doc.tables.data_space.items(.fault_at)[0]);
+    try testing.expectEqual(0, doc.tables.data_space_slot.len);
+}
+
+test "a version word is a decimal major byte and a minor nibble" {
+    const version: data_space.Version = .of(0x20508000);
+    try testing.expectEqual(data_space.Version{ .major = 20, .minor = 5 }, version);
+    try testing.expect(version.isAtLeast(.{ .major = 20, .minor = 5 }) and version.isAtLeast(.{ .major = 8, .minor = 6 }));
+    try testing.expect(!version.isAtLeast(.{ .major = 20, .minor = 6 }) and !version.isAtLeast(.{ .major = 21, .minor = 0 }));
+}
+
+test "each stored entry of a data space is one slot laid out by its type; unstored and special entries take none" {
+    try expectSlots(&.{ .{ 0, 0, 4 }, .{ 1, 4, 7 } }, &lv20, &.{ 0x2000, 0x2000 }, &(word32(7) ++ countedText("abc")));
+    try expectSlots(&.{ .{ 1, 0, 4 }, .{ 3, 4, 8 } }, &lv20, &.{ 0x0008, 0x2000, 0x0400, 0x2000, 0x0800 }, &(countedText("") ++ word32(1) ++ word32(5)));
+    try expectSlots(&.{.{ 0, 0, 4 }}, &lv20, &.{0x0001}, &word32(9));
+    try expectSlots(&.{.{ 2, 0, 10 }}, &lv20, &.{ 0, 0, 0x2000 }, &(word32(1) ++ countedText("xy")));
+    try expectSlots(&.{.{ 3, 0, 12 }}, &lv20, &.{ 0, 0, 0, 0x2000 }, &(word32(2) ++ word32(5) ++ word32(6)));
+    const attribute = comptime countedText("key") ++ variantOf(0, &.{}, 0, &.{});
+    try expectSlots(&.{.{ 4, 0, 6 + 6 + 4 + 7 + 10 }}, &lv20, &.{ 0, 0, 0, 0, 0x2000 }, &variantOf(2, &countedText("hi"), 1, &attribute));
+    try expectSlots(&.{.{ 4, 0, 10 }}, &lv20, &.{ 0, 0, 0, 0, 0x2000 }, &variantOf(0, &.{}, 0, &.{}));
+    try expectSlots(&.{.{ 5, 0, 1 }}, &lv20, &.{ 0, 0, 0, 0, 0, 0x2000 }, &.{1});
+    try expectSlots(&.{.{ 7, 11, 16 }}, &lv20, &.{ 0, 0, 0, 0, 0, 0, 0x0010, 0x2000 }, &(countedText("m1") ++ word32(3) ++ [_]u8{1} ++ @as([16]u8, @splat(0))));
+    try expectSlots(&.{.{ 7, 0, 16 }}, &lv20, &.{ 0, 0, 0, 0, 0, 0, 0x0204, 0x2000 }, &@as([16]u8, @splat(0)));
+    try expectSlots(&.{.{ 7, 0, 16 }}, &lv20, &.{ 0, 0, 0, 0, 0, 0, 0, 0x2000 }, &@as([16]u8, @splat(0)));
+    try expectSlots(&.{.{ 8, 0, 9 }}, &lv20, &.{ 0, 0, 0, 0, 0, 0, 0, 0, 0x2000 }, &countedText("GPIB0"));
+    try expectSlots(&.{.{ 9, 0, 10 }}, &lv20, &.{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2000 }, &("PTH0".* ++ word32(2) ++ [_]u8{ 0, 0 }));
+    try expectSlots(&.{.{ 7, 4, 16 }}, &lv8_5, &.{ 0, 0, 0, 0, 0, 0, 0x0004, 0x2000 }, &(word32(1) ++ @as([16]u8, @splat(0))));
+    try expectSlots(&.{ .{ 0, 0, 4 }, .{ 7, 8, 16 } }, &lv8_5, &.{ 0x2000, 0, 0, 0, 0, 0, 0x0004, 0x2000 }, &(word32(7) ++ word32(1) ++ @as([16]u8, @splat(0))));
+}
+
+test "a data space that does not tile its body names the fault and where it lies" {
+    try expectSpaceFault(.value, 0, &.{0x2000}, &.{ 0, 0 });
+    try expectSpaceFault(.value, 4, &.{ 0, 0x2000 }, &(word32(4) ++ [_]u8{0x61}));
+    try expectSpaceFault(.tail, 4, &.{0x2000}, &(word32(1) ++ [_]u8{0}));
+    try expectSpaceFault(.entry_type, 6, &.{ 0, 0, 0, 0, 0x2000 }, &variantOf(11, &.{}, 0, &.{}));
+    try expectSpaceFault(.entry_type, 0, &.{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2000 }, &.{});
+    try expectSpaceFault(.value, 0, &.{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x2000 }, &("PTH3".* ++ word32(0)));
+    try expectSpaceFault(.value, 0, &.{ 0, 0, 0, 0, 0x2000 }, &.{ 0x07, 0x10, 0x80, 0, 0, 0, 0, 0, 0, 0 });
+    try expectSpaceFault(.value, 4, &.{ 0, 0, 0, 0x2000 }, &word32(9));
+}
+
+test "a data space under an inline map is laid out by the descriptors of the map" {
+    const map = comptime [_]u8{ 0, 0, 0, 2 } ++ bare(.u16, &.{}) ++ bare(.cluster, &.{ 0, 2, 0, 0, 0, 0 }) ++ [_]u8{ 0, 2, 0, 0, 0x20, 0, 0, 1, 0x20, 0 };
+    const doc = try looseDoc(&.{ .{ .tag = "vers", .body = &lv8_5 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &.{ 1, 2, 3, 4, 5, 6 } } });
+    defer doc.deinit(gpa);
+    const slots = doc.tables.data_space_slot;
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.none}, doc.tables.data_space.items(.fault));
+    try testing.expectEqualSlices(u32, &.{ 0, 1 }, slots.items(.top_level));
+    try testing.expectEqualSlices(u32, &.{ 0, 2 }, slots.items(.bytes_at));
+    try testing.expectEqualSlices(u32, &.{ 2, 4 }, slots.items(.bytes_len));
+    try testing.expectEqualSlices(t.OptionalTypePoolId, &.{@fromBackingInt(0)}, doc.tables.data_space.items(.pool));
+}
+
+test "a variant saved before LabVIEW 8.6 carries its descriptors, which leave no rows behind" {
+    const map = comptime [_]u8{ 0, 0, 0, 1 } ++ bare(.variant, &.{}) ++ [_]u8{ 0, 1, 0, 0, 0x20, 0 };
+    const value = comptime lv8_5 ++ word32(2) ++ bare(.u16, &.{}) ++ bare(.cluster, &.{ 0, 2, 0, 0, 0, 0 }) ++ [_]u8{ 0, 1, 0, 1, 9, 9, 9, 9 } ++ word32(0);
+    const doc = try looseDoc(&.{ .{ .tag = "vers", .body = &lv8_5 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &value } });
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.none}, doc.tables.data_space.items(.fault));
+    try testing.expectEqualSlices(u32, &.{value.len}, doc.tables.data_space_slot.items(.bytes_len));
+    try testing.expectEqual(1, doc.tables.type_pool.len);
+    try testing.expectEqual(1, doc.tables.type.len);
+    const empty = comptime lv8_5 ++ word32(0) ++ [_]u8{ 0, 0 } ++ word32(0);
+    const none = try looseDoc(&.{ .{ .tag = "vers", .body = &lv8_5 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &empty } });
+    defer none.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.none}, none.tables.data_space.items(.fault));
+    const stray = comptime lv8_5 ++ word32(1) ++ bare(.u16, &.{}) ++ [_]u8{ 0, 1, 0, 1 } ++ word32(0);
+    const bad = try looseDoc(&.{ .{ .tag = "vers", .body = &lv8_5 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &stray } });
+    defer bad.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.entry_type}, bad.tables.data_space.items(.fault));
+    try testing.expectEqual(1, bad.tables.type.len);
+}
+
+test "values that nest without end, and repeats of a value of no bytes, stop" {
+    const looped = comptime poolOf(2, &(bare(.cluster, &.{ 0, 1, 0, 0 }) ++ bare(.repeated_block, &.{ 0xff, 0xff, 0xff, 0xff, 0, 0 })), &.{ 0, 1 });
+    const doc = try looseDoc(&.{ .{ .tag = "vers", .body = &lv20 }, .{ .tag = "VCTP", .body = looped }, .{ .tag = "TM80", .body = &indexedMap(&.{0x2000}) }, .{ .tag = "DFDS", .body = &.{} } });
+    defer doc.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.depth}, doc.tables.data_space.items(.fault));
+    const voids = comptime poolOf(2, &(bare(.void_type, &.{}) ++ bare(.repeated_block, &.{ 0xff, 0xff, 0xff, 0xff, 0, 0 })), &.{ 1, 0 });
+    const spun = try looseDoc(&.{ .{ .tag = "vers", .body = &lv20 }, .{ .tag = "VCTP", .body = voids }, .{ .tag = "TM80", .body = &indexedMap(&.{0x2000}) }, .{ .tag = "DFDS", .body = &.{} } });
+    defer spun.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.none}, spun.tables.data_space.items(.fault));
+    try testing.expectEqualSlices(u32, &.{0}, spun.tables.data_space_slot.items(.bytes_len));
+}
+
+test "a data space is paired with the map of its index, else the first, and needs a version, a map and a pool" {
+    const map = comptime indexedMap(&.{0x2000});
+    const other = comptime indexedMap(&.{ 0x2000, 0x2000 });
+    const doc = try looseDoc(&.{
+        .{ .tag = "vers", .body = &lv20 },
+        .{ .tag = "VCTP", .body = space_pool },
+        .{ .tag = "TM80", .body = &map },
+        .{ .tag = "TM80", .body = &other, .index = 2 },
+        .{ .tag = "DFDS", .body = &word32(1) },
+        .{ .tag = "DFDS", .body = &(word32(1) ++ countedText("")), .index = 2 },
+        .{ .tag = "DFDS", .body = &word32(1), .index = 5 },
+    });
+    defer doc.deinit(gpa);
+    const spaces = doc.tables.data_space;
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{ .none, .none, .none }, spaces.items(.fault));
+    try testing.expectEqualSlices(t.OptionalTypeMapId, &.{ @fromBackingInt(0), @fromBackingInt(1), @fromBackingInt(0) }, spaces.items(.map));
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 3 }, spaces.items(.slots_first));
+    try testing.expectEqualSlices(u32, &.{ 0x20008000, 0x20008000, 0x20008000 }, spaces.items(.version));
+    const unversioned = try looseDoc(&.{ .{ .tag = "VCTP", .body = space_pool }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &.{} } });
+    defer unversioned.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.no_version}, unversioned.tables.data_space.items(.fault));
+    const short = try looseDoc(&.{ .{ .tag = "vers", .body = &.{ 0x20, 0 } }, .{ .tag = "VCTP", .body = space_pool }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &.{} } });
+    defer short.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.no_version}, short.tables.data_space.items(.fault));
+    const poolless = try looseDoc(&.{ .{ .tag = "vers", .body = &lv20 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &.{} } });
+    defer poolless.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.no_pool}, poolless.tables.data_space.items(.fault));
+    const mapless = try looseDoc(&.{ .{ .tag = "vers", .body = &lv20 }, .{ .tag = "VCTP", .body = space_pool }, .{ .tag = "DFDS", .body = &.{} } });
+    defer mapless.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.no_map}, mapless.tables.data_space.items(.fault));
+    const broken = try looseDoc(&.{ .{ .tag = "vers", .body = &lv20 }, .{ .tag = "VCTP", .body = space_pool }, .{ .tag = "TM80", .body = &.{0} }, .{ .tag = "DFDS", .body = &.{} } });
+    defer broken.deinit(gpa);
+    try testing.expectEqualSlices(t.DataSpaceFault, &.{.context}, broken.tables.data_space.items(.fault));
+}
