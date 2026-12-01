@@ -37,6 +37,9 @@ import 'dart:typed_data';
 import '../byte_layout.dart';
 import '../byte_record.dart';
 import '../doc/vi_doc.dart' show ViSection;
+import '../generated/catalogue.dart' show BlockTag;
+import '../generated/doc_tables.dart';
+import '../viparse.dart' show ViFormatException;
 import 'VCTP_type_pool.dart';
 
 /// Bits of a flag word that decide what the default data space (`DFDS`) stores for the
@@ -81,46 +84,52 @@ enum TypeMapFlag {
 }
 
 sealed class ViTypeMap extends ByteRecord {
-  ViTypeMap._(super.bytes, super.layout);
+  ViTypeMap._(this._section, this._row, Uint8List bytes, {required ByteLayout layout}) : super(bytes, layout);
 
-  factory ViTypeMap(Uint8List bytes) {
-    assert(bytes.length >= 2, 'a type map starts with a word');
-    final view = ByteData.sublistView(bytes);
-    if (ViTypeMapInline._zero.read(view) == 0 && bytes.length >= ViTypeMapInline._descriptors.offset) {
-      return ViTypeMapInline(bytes);
+  factory ViTypeMap(Uint8List bytes) => ViTypeMap.ofSection(ViSection.loose(BlockTag.tm80.tag, bytes));
+
+  factory ViTypeMap.ofSection(ViSection section) {
+    final maps = section.doc.tables.typeMap;
+    for (var row = 0; row < maps.length; row++) {
+      if (maps.section[row] != section.row) continue;
+      if (maps.fault[row] != TypeMapFault.none.index) {
+        throw ViFormatException('type map: ${TypeMapFault.of(maps.fault[row]).name} at ${maps.faultAt[row]}');
+      }
+      return maps.form[row] == TypeMapForm.inlined.index
+          ? ViTypeMapInline._(section, row, section.bytes)
+          : ViTypeMapIndexed._(section, row, section.bytes);
     }
-    return ViTypeMapIndexed(bytes);
+    return ViTypeMap(section.bytes);
   }
 
-  int get count;
+  final ViSection _section;
 
-  int flagsAt(int index);
+  final int _row;
+
+  TypeMapTable get _maps => _section.doc.tables.typeMap;
+
+  TypeMapEntryTable get _entryRows => _section.doc.tables.typeMapEntry;
+
+  int get count => _maps.entriesCount[_row];
+
+  int flagsAt(int index) =>
+      _entryRows.flags[_maps.entriesFirst[_row] + RangeError.checkValidIndex(index, this, null, count)];
 }
 
 /// The word-list form: flags indexed by top-level type.
 final class ViTypeMapIndexed extends ViTypeMap {
-  ViTypeMapIndexed(Uint8List bytes) : super._(bytes, layout) {
-    assert(_count.endIn(view) <= view.lengthInBytes, 'the count word lies inside the payload');
-    final count = _count.read(view);
-    assert(count <= view.lengthInBytes ~/ 2, 'the count fits the payload');
-    final (offsets, end) = _walkWords(view, _count.offset, count + 2);
-    assert(end == view.lengthInBytes, 'the words tile the payload');
-    _wordOffsets = offsets;
-  }
+  ViTypeMapIndexed._(super.section, super.row, super.bytes) : super._(layout: layout);
 
   /// Number of flag words; a leading zero word selects the inline form, see [ViTypeMapInline].
   @override
-  int get count => _wordOffsets.length - 2;
+  int get count => super.count;
 
   /// The top-level index of the first flag word, after count.
-  int get indexShift => PackedWord.readAt(view, _wordOffsets[1]);
+  int get indexShift => _maps.indexShift[_row];
 
   /// Data-space role bits of a top-level type; bit 13 marks a saved default value.
   @override
-  int flagsAt(int index) => PackedWord.readAt(view, _wordOffsets[index + 2]);
-
-  /// Offsets of the count word, the shift word and each flag word.
-  late final List<int> _wordOffsets;
+  int flagsAt(int index) => super.flagsAt(index);
 
   static const _count = PackedWord(0);
   static const _indexShift = PackedWord(2);
@@ -132,36 +141,12 @@ final class ViTypeMapIndexed extends ViTypeMap {
 /// The inline form: the types themselves in the `VCTP` descriptor grammar, and the map
 /// entries that index them.
 final class ViTypeMapInline extends ViTypeMap {
-  ViTypeMapInline(Uint8List bytes) : super._(bytes, layout) {
-    final run = ViTypeRun.inline(Uint8List.sublistView(view), _descriptors.offset, _count.read(view));
-    types = run.types;
-    final countOffset = run.end;
-    assert(countOffset + 2 <= view.lengthInBytes, 'the entry count follows the descriptors');
-    assert(_wordEnd(view, countOffset) <= view.lengthInBytes, 'the entry count lies inside the payload');
-    final entryCount = PackedWord.readAt(view, countOffset);
-    assert(entryCount <= (view.lengthInBytes - countOffset) ~/ 4, 'the entry count fits the payload');
-    final (words, end) = _walkWords(view, _wordEnd(view, countOffset), 2 * entryCount);
-    assert(end == view.lengthInBytes, 'the entries tile the payload');
-    _entryOffsets = [for (var i = 0; i < words.length; i += 2) words[i]];
-    assert(
-      Iterable<int>.generate(entryCount).every((i) => typeIndexAt(i) < types.length),
-      'every entry indexes an inline type',
-    );
-  }
+  ViTypeMapInline._(super.section, super.row, super.bytes) : super._(layout: layout);
 
-  late final List<ViType> types;
+  late final List<ViType> types = ViTypeRun.ofPool(_section.doc, _maps.pool[_row], Uint8List.sublistView(view)).types;
 
-  /// Number of map entries.
-  @override
-  int get count => _entryOffsets.length;
-
-  int typeIndexAt(int index) => PackedWord.readAt(view, _entryOffsets[index]);
-
-  @override
-  int flagsAt(int index) => PackedWord.readAt(view, _wordEnd(view, _entryOffsets[index]));
-
-  /// Offsets of each entry's type-index word; its flags word follows.
-  late final List<int> _entryOffsets;
+  int typeIndexAt(int index) =>
+      _entryRows.typeIndex[_maps.entriesFirst[_row] + RangeError.checkValidIndex(index, this, null, count)];
 
   static const _zero = U16(0); // Zero; selects the inline form.
   static const _count = U16(2); // Number of inline descriptors.
@@ -178,20 +163,4 @@ abstract final class Tm80Entry {
   static const flags = PackedWord(2); // Data-space role bits, after typeIndex.
 
   static const layout = ByteLayout([typeIndex, flags]);
-}
-
-int _wordEnd(ByteData view, int offset) => offset + PackedWord.sizeAt(view, offset);
-
-/// Walks [count] words from [start], asserting each lies inside [view]; returns their
-/// offsets and the offset after the last.
-(List<int>, int) _walkWords(ByteData view, int start, int count) {
-  final offsets = List<int>.filled(count, 0);
-  var at = start;
-  for (var i = 0; i < count; i++) {
-    assert(at + 2 <= view.lengthInBytes, 'word $i has its first two bytes');
-    offsets[i] = at;
-    at = _wordEnd(view, at);
-    assert(at <= view.lengthInBytes, 'word $i lies inside the payload');
-  }
-  return (offsets, at);
 }

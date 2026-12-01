@@ -15,6 +15,7 @@ extern "C" {
 #define LW_MIN_OBJECT_BYTES 9u /* The shortest object header: no heap body holds more objects than its bytes over this. */
 #define LW_MIN_RECORD_BYTES 2u /* The shortest record: no heap body gives a table more rows than its bytes over this. */
 #define LW_MIN_DESCRIPTOR_BYTES 4u /* The head of a type descriptor: its length word, flag byte and type code. */
+#define LW_MIN_PACKED_WORD_BYTES 2u /* The shortest packed word: no `TM80` body holds more words than its bytes over this. */
 
 /* What a call returns; the text is the message, `{detail}` the value the call reports with it. */
 typedef enum lw_status {
@@ -56,7 +57,7 @@ typedef enum lw_scalar {
 typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
   LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded. */
-  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables. */
+  LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map` and every `DTHP` section into `type_heap`. */
 } lw_parse_flag;
 
 typedef enum lw_emit_flag {
@@ -147,6 +148,39 @@ typedef enum lw_type_fault {
   LW_TYPE_FAULT_TYPEDEF_COMPONENTS = 7, /* A typedef names more path components than its bytes hold. */
   LW_TYPE_FAULT_TOP_LEVEL_LIST = 8, /* The top-level list does not end the bytes. */
 } lw_type_fault;
+
+/* Which layout the body of a `TM80` section takes. */
+typedef enum lw_type_map_form {
+  LW_TYPE_MAP_FORM_INDEXED = 0, /* A count, an index shift and one flag word per entry, all packed words. */
+  LW_TYPE_MAP_FORM_INLINED = 1, /* A zero word, a `u16` count, that many descriptors in the inline grammar, then a packed count of entries, each a packed type index and a packed flag word. */
+} lw_type_map_form;
+
+/* Why the body of a `TM80` section was not decoded; a faulted map has no entries. */
+typedef enum lw_type_map_fault {
+  LW_TYPE_MAP_FAULT_NONE = 0, /* The map decoded. */
+  LW_TYPE_MAP_FAULT_TRUNCATED = 1, /* The body is shorter than a word. */
+  LW_TYPE_MAP_FAULT_COUNT = 2, /* The count word passes the end of the body, or counts more words than the bytes after it hold. */
+  LW_TYPE_MAP_FAULT_WORD = 3, /* A packed word passes the end of the body. */
+  LW_TYPE_MAP_FAULT_TAIL = 4, /* The words stop short of the end of the body. */
+  LW_TYPE_MAP_FAULT_DESCRIPTORS = 5, /* The inline descriptors do not decode; the row `pool` holds their fault. */
+  LW_TYPE_MAP_FAULT_ENTRY_INDEX = 6, /* An entry of the inline form names no inline descriptor. */
+} lw_type_map_fault;
+
+/* Which layout the body of a `DTHP` section takes. */
+typedef enum lw_type_heap_form {
+  LW_TYPE_HEAP_FORM_WORD = 0, /* One `u16`, `heapTypeCount`; its role is not decoded. */
+  LW_TYPE_HEAP_FORM_COMPACT = 1, /* Two `u16`: `heapTypeCount` and `firstTopLevelIndex`. */
+  LW_TYPE_HEAP_FORM_INLINED = 2, /* A pool in the inline grammar, the row `pool`, whose top-level list holds one inline descriptor index per heap entry. */
+  LW_TYPE_HEAP_FORM_RETAINED = 3, /* A body no other form covers; it is not decoded. */
+} lw_type_heap_form;
+
+/* Why the body of a `DTHP` section was not decoded. */
+typedef enum lw_type_heap_fault {
+  LW_TYPE_HEAP_FAULT_NONE = 0, /* The body decoded, or is retained. */
+  LW_TYPE_HEAP_FAULT_TRUNCATED = 1, /* The body is shorter than a word. */
+  LW_TYPE_HEAP_FAULT_DESCRIPTORS = 2, /* The descriptors of the inline form frame but do not decode; the row `pool` holds their fault. */
+  LW_TYPE_HEAP_FAULT_ENTRY_INDEX = 3, /* An entry of the inline form names no inline descriptor. */
+} lw_type_heap_fault;
 
 /* The body grammar a type code selects. */
 typedef enum lw_type_shape {
@@ -405,7 +439,7 @@ typedef enum lw_column_id {
   LW_FP_GRAPH_PLOT_NAMES_COUNT, /* The graph's rows of `plot_name`: the number of rows */
   LW_FP_GRAPH_PLOT_COLORS_FIRST, /* The graph's rows of `plot_color`: the first row */
   LW_FP_GRAPH_PLOT_COLORS_COUNT, /* The graph's rows of `plot_color`: the number of rows */
-  /* type_pool: One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or the run a document was built from. */
+  /* type_pool: One row per run of type descriptors: when the parse decodes types, every `VCTP` section in `section` order, then the inline run of every `TM80` section that holds one, then the inline pool of every `DTHP` section that holds one; or the run a document was built from. */
   LW_TYPE_POOL_SECTION, /* The row of `section` whose body holds the run. */
   LW_TYPE_POOL_FRAME, /* A `TypeFrame`. */
   LW_TYPE_POOL_FAULT, /* A `TypeFault`. */
@@ -439,6 +473,26 @@ typedef enum lw_column_id {
   /* type_text: The counted texts of descriptors, in the order stored. */
   LW_TYPE_TEXT_TEXT_AT, /* An enumeration item, a typedef path component or a component of a class name, within the body: the offset of the first byte */
   LW_TYPE_TEXT_TEXT_LEN, /* An enumeration item, a typedef path component or a component of a class name, within the body: the number of bytes */
+  /* type_map: One row per `TM80` section in `section` order, when the parse decodes types. */
+  LW_TYPE_MAP_SECTION, /* The row of `section` the map was read from. */
+  LW_TYPE_MAP_FORM, /* A `TypeMapForm`. */
+  LW_TYPE_MAP_FAULT, /* A `TypeMapFault`. */
+  LW_TYPE_MAP_FAULT_AT, /* Where in the body the fault lies; 0 without one. */
+  LW_TYPE_MAP_INDEX_SHIFT, /* The second word of the indexed form: the entry at position `p` is the top-level type `indexShift + p` of the pool, counted from 1. 0 in the inline form. */
+  LW_TYPE_MAP_ENTRIES_FIRST, /* The map's rows of `type_map_entry`: the first row */
+  LW_TYPE_MAP_ENTRIES_COUNT, /* The map's rows of `type_map_entry`: the number of rows */
+  LW_TYPE_MAP_POOL, /* The row of `type_pool` that holds the descriptors of the inline form, -1 in the indexed form. */
+  /* type_map_entry: The entries of the type maps, grouped by map in the order stored. */
+  LW_TYPE_MAP_ENTRY_TYPE_INDEX, /* The inline descriptor the entry names; 0 in the indexed form, which stores none. */
+  LW_TYPE_MAP_ENTRY_FLAGS, /* The data-space role bits of the entry. */
+  /* type_heap: One row per `DTHP` section in `section` order, when the parse decodes types. */
+  LW_TYPE_HEAP_SECTION, /* The row of `section` the table was read from. */
+  LW_TYPE_HEAP_FORM, /* A `TypeHeapForm`. */
+  LW_TYPE_HEAP_FAULT, /* A `TypeHeapFault`. */
+  LW_TYPE_HEAP_FAULT_AT, /* Where in the body the fault lies; 0 without one. */
+  LW_TYPE_HEAP_HEAP_TYPE_COUNT, /* The first word of the word and compact forms; 0 in the others. */
+  LW_TYPE_HEAP_FIRST_TOP_LEVEL_INDEX, /* The second word of the compact form: the top-level index, counted from 1, of the first heap type. 0 in the others. */
+  LW_TYPE_HEAP_POOL, /* The row of `type_pool` that holds the inline form, -1 in the others. */
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
@@ -468,8 +522,10 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U8, LW_U32, LW_U32, LW_U8, LW_U8,
   LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U8,
-  LW_U8,
+  LW_U32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32, LW_U32, LW_U32,
+  LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_I32, LW_U8, LW_U8,
+  LW_U8, LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that
@@ -488,8 +544,9 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
    together, and n bytes of them give at most n / LW_MIN_OBJECT_BYTES rows of `object`,
    n / LW_MIN_RECORD_BYTES rows of any other table read from a heap, n bytes of `strings` and n
    bytes of `span_strings`. The bodies decoded for types sum to at most the two together too,
-   and n bytes of them give at most 2 * n / LW_MIN_DESCRIPTOR_BYTES rows of `type` and as many
-   of `type_word`, and n rows of `type_text`. */
+   a section past that sum getting no row, and n bytes of them give at most
+   2 * n / LW_MIN_DESCRIPTOR_BYTES rows of `type` and as many of `type_word`, n rows of
+   `type_text` and n / LW_MIN_PACKED_WORD_BYTES rows of `type_map_entry`. */
 typedef struct lw_doc {
   uint64_t size;
   uint64_t column_offset[LW_COLUMN_COUNT];

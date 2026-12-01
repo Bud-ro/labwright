@@ -139,11 +139,12 @@ pub fn reencode(arena: Allocator, out: *std.ArrayList(u8), tables: *const t.Tabl
     return true;
 }
 
-fn checkPool(arena: Allocator, doc: *const lw.Doc, pool: usize, row: *Row) Allocator.Error!void {
+pub fn checkPool(arena: Allocator, doc: *const lw.Doc, pool: usize, row: *Row) Allocator.Error!void {
     const tables = &doc.tables;
     const pools = tables.type_pool;
     const rows = tables.type;
     const data = doc.body(pools.items(.section)[pool]);
+    const frame = pools.items(.frame)[pool];
     const first = pools.items(.types_first)[pool];
     const count = pools.items(.types_count)[pool];
     const bases = pools.items(.bases_count)[pool];
@@ -191,7 +192,7 @@ fn checkPool(arena: Allocator, doc: *const lw.Doc, pool: usize, row: *Row) Alloc
             } else if (listed) add(row, .refnum_without_clients, 1);
             if (kind.hasClients() == null) add(row, .refnum_kind_unnamed, 1);
         }
-        if (!indexable) continue;
+        if (!indexable or frame != .pool) continue;
         const differs = differsKey(shape) orelse continue;
         out.clearRetainingCapacity();
         if (try reencode(arena, &out, tables, data, type_row) and std.mem.eql(u8, out.items, data[bytes_at..][0..bytes_len])) {
@@ -201,7 +202,7 @@ fn checkPool(arena: Allocator, doc: *const lw.Doc, pool: usize, row: *Row) Alloc
     if (at != pools.items(.descriptors_at)[pool] + pools.items(.descriptors_len)[pool]) add(row, .untiled, 1);
     const top_level = pools.items(.top_level_count)[pool];
     add(row, .top_level, top_level);
-    if (at + types.pool.top_level_count_len + types.pool.index_len * top_level != data.len) add(row, .untiled, 1);
+    if (frame != .inline_run and at + types.pool.top_level_count_len + types.pool.index_len * top_level != data.len) add(row, .untiled, 1);
     for (tables.type_word.items(.value)[pools.items(.top_level_first)[pool]..][0..top_level]) |index| {
         add(row, .top_level_out_of_range, @intFromBool(index >= count));
     }
@@ -214,6 +215,7 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
     for (doc.tables.section.items(.tag)) |tag| add(row, .sections, @intFromBool(tag == lw.catalogue.BlockTag.vctp.word()));
     const pools = doc.tables.type_pool;
     for (0..pools.len) |pool| {
+        if (pools.items(.frame)[pool] != .pool) continue;
         add(row, .pools, 1);
         if (pools.items(.fault)[pool] != .none) {
             add(row, .faulted, 1);

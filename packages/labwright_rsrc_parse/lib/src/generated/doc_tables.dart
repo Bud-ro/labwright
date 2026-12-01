@@ -184,6 +184,77 @@ enum TypeFault {
   static TypeFault of(int value) => values[value];
 }
 
+/// Which layout the body of a `TM80` section takes.
+enum TypeMapForm {
+  /// A count, an index shift and one flag word per entry, all packed words.
+  indexed,
+
+  /// A zero word, a `u16` count, that many descriptors in the inline grammar, then a packed count of entries, each a packed type index and a packed flag word.
+  inlined;
+
+  static TypeMapForm of(int value) => values[value];
+}
+
+/// Why the body of a `TM80` section was not decoded; a faulted map has no entries.
+enum TypeMapFault {
+  /// The map decoded.
+  none,
+
+  /// The body is shorter than a word.
+  truncated,
+
+  /// The count word passes the end of the body, or counts more words than the bytes after it hold.
+  count,
+
+  /// A packed word passes the end of the body.
+  word,
+
+  /// The words stop short of the end of the body.
+  tail,
+
+  /// The inline descriptors do not decode; the row `pool` holds their fault.
+  descriptors,
+
+  /// An entry of the inline form names no inline descriptor.
+  entryIndex;
+
+  static TypeMapFault of(int value) => values[value];
+}
+
+/// Which layout the body of a `DTHP` section takes.
+enum TypeHeapForm {
+  /// One `u16`, `heapTypeCount`; its role is not decoded.
+  word,
+
+  /// Two `u16`: `heapTypeCount` and `firstTopLevelIndex`.
+  compact,
+
+  /// A pool in the inline grammar, the row `pool`, whose top-level list holds one inline descriptor index per heap entry.
+  inlined,
+
+  /// A body no other form covers; it is not decoded.
+  retained;
+
+  static TypeHeapForm of(int value) => values[value];
+}
+
+/// Why the body of a `DTHP` section was not decoded.
+enum TypeHeapFault {
+  /// The body decoded, or is retained.
+  none,
+
+  /// The body is shorter than a word.
+  truncated,
+
+  /// The descriptors of the inline form frame but do not decode; the row `pool` holds their fault.
+  descriptors,
+
+  /// An entry of the inline form names no inline descriptor.
+  entryIndex;
+
+  static TypeHeapFault of(int value) => values[value];
+}
+
 /// The body grammar a type code selects.
 enum TypeShape {
   /// No body: void, boolean, C string, variant and the bare pointer.
@@ -1889,7 +1960,7 @@ final class FpGraphTable {
   FpGraphTable fork() => FpGraphTable.of(length, plotNamesFirst, plotNamesCount, plotColorsFirst, plotColorsCount);
 }
 
-/// One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or the run a document was built from.
+/// One row per run of type descriptors: when the parse decodes types, every `VCTP` section in `section` order, then the inline run of every `TM80` section that holds one, then the inline pool of every `DTHP` section that holds one; or the run a document was built from.
 final class TypePoolTable {
   /// A table of [length] zeroed rows in Dart memory.
   TypePoolTable(this.length)
@@ -2196,6 +2267,184 @@ final class TypeTextTable {
   TypeTextTable fork() => TypeTextTable.of(length, textAt, textLen);
 }
 
+/// One row per `TM80` section in `section` order, when the parse decodes types.
+final class TypeMapTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  TypeMapTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      form = Uint8List(length),
+      fault = Uint8List(length),
+      faultAt = Uint32List(length),
+      indexShift = Uint32List(length),
+      entriesFirst = Uint32List(length),
+      entriesCount = Uint32List(length),
+      pool = Int32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TypeMapTable.of(
+    this.length,
+    this.section,
+    this.form,
+    this.fault,
+    this.faultAt,
+    this.indexShift,
+    this.entriesFirst,
+    this.entriesCount,
+    this.pool,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `section` the map was read from.
+  Uint32List section;
+
+  /// A `TypeMapForm`.
+  Uint8List form;
+
+  /// A `TypeMapFault`.
+  Uint8List fault;
+
+  /// Where in the body the fault lies; 0 without one.
+  Uint32List faultAt;
+
+  /// The second word of the indexed form: the entry at position `p` is the top-level type `indexShift + p` of the pool, counted from 1. 0 in the inline form.
+  Uint32List indexShift;
+
+  /// The map's rows of `type_map_entry`: the first row
+  Uint32List entriesFirst;
+
+  /// The map's rows of `type_map_entry`: the number of rows
+  Uint32List entriesCount;
+
+  /// The row of `type_pool` that holds the descriptors of the inline form, -1 in the indexed form.
+  Int32List pool;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    form = Uint8List.fromList(form);
+    fault = Uint8List.fromList(fault);
+    faultAt = Uint32List.fromList(faultAt);
+    indexShift = Uint32List.fromList(indexShift);
+    entriesFirst = Uint32List.fromList(entriesFirst);
+    entriesCount = Uint32List.fromList(entriesCount);
+    pool = Int32List.fromList(pool);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TypeMapTable fork() =>
+      TypeMapTable.of(length, section, form, fault, faultAt, indexShift, entriesFirst, entriesCount, pool);
+}
+
+/// The entries of the type maps, grouped by map in the order stored.
+final class TypeMapEntryTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  TypeMapEntryTable(this.length) : detached = true, typeIndex = Uint32List(length), flags = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TypeMapEntryTable.of(this.length, this.typeIndex, this.flags) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The inline descriptor the entry names; 0 in the indexed form, which stores none.
+  Uint32List typeIndex;
+
+  /// The data-space role bits of the entry.
+  Uint32List flags;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    typeIndex = Uint32List.fromList(typeIndex);
+    flags = Uint32List.fromList(flags);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TypeMapEntryTable fork() => TypeMapEntryTable.of(length, typeIndex, flags);
+}
+
+/// One row per `DTHP` section in `section` order, when the parse decodes types.
+final class TypeHeapTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  TypeHeapTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      form = Uint8List(length),
+      fault = Uint8List(length),
+      faultAt = Uint32List(length),
+      heapTypeCount = Uint32List(length),
+      firstTopLevelIndex = Uint32List(length),
+      pool = Int32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  TypeHeapTable.of(
+    this.length,
+    this.section,
+    this.form,
+    this.fault,
+    this.faultAt,
+    this.heapTypeCount,
+    this.firstTopLevelIndex,
+    this.pool,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `section` the table was read from.
+  Uint32List section;
+
+  /// A `TypeHeapForm`.
+  Uint8List form;
+
+  /// A `TypeHeapFault`.
+  Uint8List fault;
+
+  /// Where in the body the fault lies; 0 without one.
+  Uint32List faultAt;
+
+  /// The first word of the word and compact forms; 0 in the others.
+  Uint32List heapTypeCount;
+
+  /// The second word of the compact form: the top-level index, counted from 1, of the first heap type. 0 in the others.
+  Uint32List firstTopLevelIndex;
+
+  /// The row of `type_pool` that holds the inline form, -1 in the others.
+  Int32List pool;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    form = Uint8List.fromList(form);
+    fault = Uint8List.fromList(fault);
+    faultAt = Uint32List.fromList(faultAt);
+    heapTypeCount = Uint32List.fromList(heapTypeCount);
+    firstTopLevelIndex = Uint32List.fromList(firstTopLevelIndex);
+    pool = Int32List.fromList(pool);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  TypeHeapTable fork() =>
+      TypeHeapTable.of(length, section, form, fault, faultAt, heapTypeCount, firstTopLevelIndex, pool);
+}
+
 /// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
   DocTables({
@@ -2231,6 +2480,9 @@ final class DocTables {
     TypeTable? type,
     TypeWordTable? typeWord,
     TypeTextTable? typeText,
+    TypeMapTable? typeMap,
+    TypeMapEntryTable? typeMapEntry,
+    TypeHeapTable? typeHeap,
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
@@ -2262,7 +2514,10 @@ final class DocTables {
        typePool = typePool ?? TypePoolTable(0),
        type = type ?? TypeTable(0),
        typeWord = typeWord ?? TypeWordTable(0),
-       typeText = typeText ?? TypeTextTable(0);
+       typeText = typeText ?? TypeTextTable(0),
+       typeMap = typeMap ?? TypeMapTable(0),
+       typeMapEntry = typeMapEntry ?? TypeMapEntryTable(0),
+       typeHeap = typeHeap ?? TypeHeapTable(0);
 
   /// A copy of the bytes the document was parsed from.
   final Uint8List file;
@@ -2348,7 +2603,7 @@ final class DocTables {
   /// The payload of a front-panel graph or chart.
   final FpGraphTable fpGraph;
 
-  /// One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or the run a document was built from.
+  /// One row per run of type descriptors: when the parse decodes types, every `VCTP` section in `section` order, then the inline run of every `TM80` section that holds one, then the inline pool of every `DTHP` section that holds one; or the run a document was built from.
   final TypePoolTable typePool;
 
   /// One row per type descriptor, grouped by run. Offsets are within the body of the run's section.
@@ -2359,6 +2614,15 @@ final class DocTables {
 
   /// The counted texts of descriptors, in the order stored.
   final TypeTextTable typeText;
+
+  /// One row per `TM80` section in `section` order, when the parse decodes types.
+  final TypeMapTable typeMap;
+
+  /// The entries of the type maps, grouped by map in the order stored.
+  final TypeMapEntryTable typeMapEntry;
+
+  /// One row per `DTHP` section in `section` order, when the parse decodes types.
+  final TypeHeapTable typeHeap;
 
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
@@ -2397,6 +2661,9 @@ final class DocTables {
     type: type.fork(),
     typeWord: typeWord.fork(),
     typeText: typeText.fork(),
+    typeMap: typeMap.fork(),
+    typeMapEntry: typeMapEntry.fork(),
+    typeHeap: typeHeap.fork(),
   );
 }
 
@@ -2574,6 +2841,23 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('type_word.value', tables.typeWord.value);
   visit('type_text.text_at', tables.typeText.textAt);
   visit('type_text.text_len', tables.typeText.textLen);
+  visit('type_map.section', tables.typeMap.section);
+  visit('type_map.form', tables.typeMap.form);
+  visit('type_map.fault', tables.typeMap.fault);
+  visit('type_map.fault_at', tables.typeMap.faultAt);
+  visit('type_map.index_shift', tables.typeMap.indexShift);
+  visit('type_map.entries_first', tables.typeMap.entriesFirst);
+  visit('type_map.entries_count', tables.typeMap.entriesCount);
+  visit('type_map.pool', tables.typeMap.pool);
+  visit('type_map_entry.type_index', tables.typeMapEntry.typeIndex);
+  visit('type_map_entry.flags', tables.typeMapEntry.flags);
+  visit('type_heap.section', tables.typeHeap.section);
+  visit('type_heap.form', tables.typeHeap.form);
+  visit('type_heap.fault', tables.typeHeap.fault);
+  visit('type_heap.fault_at', tables.typeHeap.faultAt);
+  visit('type_heap.heap_type_count', tables.typeHeap.heapTypeCount);
+  visit('type_heap.first_top_level_index', tables.typeHeap.firstTopLevelIndex);
+  visit('type_heap.pool', tables.typeHeap.pool);
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);

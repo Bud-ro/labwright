@@ -132,7 +132,7 @@ Map<int, DfdsContext> dataSpaceContexts(Iterable<ViSection> sections) {
       case 'VCTP':
         pool ??= ViTypePool.ofSection(section);
       case 'TM80':
-        maps[section.index] = ViTypeMap(section.bytes);
+        maps[section.index] = ViTypeMap.ofSection(section);
       case 'DFDS':
         dataSpaces.add(section.index);
     }

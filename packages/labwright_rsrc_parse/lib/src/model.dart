@@ -298,10 +298,7 @@ class ViModel {
     final dataSpace = ViDataSpaceTypes(
       pool: types,
       table: pool?.topLevelIndices ?? const [],
-      typeIndexBase: switch (_decode(BlockTag.dthp, ViDataTypeHeap.new)) {
-        ViDataTypeHeapCompact(:final viTypeIndexBase) => viTypeIndexBase,
-        _ => null,
-      },
+      typeIndexBase: _heapTypeIndexBase(),
     );
     resolveDataSpaceTypes(blockDiagrams, frontPanels, dataSpace);
     connectorPaneType = _decode(BlockTag.conp, ViConnectorPane.new)?.typeIn(pool);
@@ -314,15 +311,35 @@ class ViModel {
     );
   }
 
+  ViSection? _loadedSection(ViSectionBuffer buffer) {
+    if (!buffer.isLoaded) return null;
+    for (final loaded in doc?.sections ?? const <ViSection>[]) {
+      if (loaded.tag == buffer.tag && loaded.index == buffer.index) return loaded;
+    }
+    return null;
+  }
+
   ViTypePool? _typePool() {
     final buffer = section(BlockTag.vctp.tag);
     if (buffer == null) return null;
-    if (buffer.isLoaded) {
-      for (final loaded in doc?.sections ?? const <ViSection>[]) {
-        if (loaded.tag == BlockTag.vctp.tag && loaded.index == buffer.index) return ViTypePool.ofSection(loaded);
-      }
+    return switch (_loadedSection(buffer)) {
+      final loaded? => ViTypePool.ofSection(loaded),
+      null => ViTypePool(buffer.bytes),
+    };
+  }
+
+  int? _heapTypeIndexBase() {
+    final buffer = section(BlockTag.dthp.tag);
+    if (buffer == null) return null;
+    try {
+      final heap = switch (_loadedSection(buffer)) {
+        final loaded? => ViDataTypeHeap.ofSection(loaded),
+        null => ViDataTypeHeap(buffer.bytes),
+      };
+      return heap is ViDataTypeHeapCompact ? heap.viTypeIndexBase : null;
+    } on ViFormatException {
+      return null;
     }
-    return ViTypePool(buffer.bytes);
   }
 
   /// The block [tag]'s first section decoded by [decode], null without one.

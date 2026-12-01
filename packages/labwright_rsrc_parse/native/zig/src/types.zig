@@ -4,6 +4,7 @@ const builder = @import("builder.zig");
 const bytes = @import("bytes.zig");
 const catalogue = @import("catalogue.zig");
 const t = @import("tables.zig");
+const type_map = @import("type_map.zig");
 
 pub const Code = catalogue.ViTypeCode;
 pub const RefnumKind = catalogue.ViRefnumKind;
@@ -392,16 +393,31 @@ pub fn decodeRun(b: *builder.Builder, data: []const u8, section: usize, given: R
     });
 }
 
-pub fn decodePools(b: *builder.Builder, file: []const u8) Allocator.Error!void {
+const typed_tags = [_]catalogue.BlockTag{ .vctp, .tm80, .dthp };
+
+pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!void {
     const sections = b.lists.section.slice();
     var budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
-    for (0..sections.len) |row| {
-        const len = sections.items(.body_len)[row];
-        if (sections.items(.tag)[row] != catalogue.BlockTag.vctp.word() or len > budget) continue;
-        budget -= len;
-        const arena = if (sections.items(.compressed)[row] != 0) b.inflated else file;
-        try decodeRun(b, arena[sections.items(.body_at)[row]..][0..len], row, .{ .frame = .pool });
+    for (typed_tags) |tag| {
+        for (0..sections.len) |row| {
+            const len = sections.items(.body_len)[row];
+            if (sections.items(.tag)[row] != tag.word() or len > budget) continue;
+            budget -= len;
+            const arena = if (sections.items(.compressed)[row] != 0) b.inflated else file;
+            const data = arena[sections.items(.body_at)[row]..][0..len];
+            switch (tag) {
+                .vctp => try decodeRun(b, data, row, .{ .frame = .pool }),
+                .tm80 => try type_map.decodeMap(b, data, row),
+                .dthp => try type_map.decodeHeap(b, data, row),
+                else => unreachable,
+            }
+        }
     }
+}
+
+pub fn framesPool(data: []const u8) bool {
+    _ = framePool(data, null) catch return false;
+    return true;
 }
 
 pub const Body = union(enum) {

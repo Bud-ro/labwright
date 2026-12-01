@@ -16,7 +16,6 @@ Map<String, int> _summarize(CorpusVi vi) {
   void bad(String key) => c[key] = (c[key] ?? 0) + 1;
 
   final secs = vi.sections;
-  final dsecs = vi.decoded;
 
   if (secs != null) {
     final lvsr = secs.where((section) => section.tag == 'LVSR').firstOrNull;
@@ -25,26 +24,6 @@ Map<String, int> _summarize(CorpusVi vi) {
 
   final m = vi.model;
   if (m == null) return c;
-
-  if (dsecs != null) {
-    Uint8List? bodyOf(String tag) => dsecs.where((s) => s.tag == tag).map((s) => s.bytes).firstOrNull;
-    final vctp = bodyOf('VCTP');
-    final dthpBody = bodyOf('DTHP');
-    final dthp = dthpBody == null ? null : ViDataTypeHeap(dthpBody);
-    final topLevel = vctp == null ? const <int>[] : ViTypePool(vctp).topLevelIndices;
-    if (dthp is ViDataTypeHeapCompact && topLevel.isNotEmpty) {
-      if (dthp.firstTopLevelIndex + dthp.heapTypeCount - 1 != topLevel.length) bad('dthpRunNotAtTail');
-      final indices = [
-        for (final d in <HeapObjectTree>[...m.blockDiagrams, ...m.frontPanels])
-          for (final o in d.objects)
-            if (o.typeDescIdx != null) o.typeDescIdx!,
-      ];
-      if (indices.isNotEmpty) {
-        if (indices.reduce(min) != 1) bad('dthpIdxNotMinOne');
-        if (indices.reduce(max) > dthp.heapTypeCount) bad('dthpIdxOutOfRange');
-      }
-    }
-  }
 
   for (final d in <HeapObjectTree>[...m.blockDiagrams, ...m.frontPanels]) {
     for (final o in d.objects) {
@@ -94,36 +73,7 @@ void invariantsTests() {
     expect(violations({'wildBounds', 'fuzzWild'}), const <String, Map<String, int>>{});
   });
 
-  test('LVSR names a release stage; every framed TM80 re-emits byte-exact', () {
-    expect(violations({'stageUnnamed', 'tmReemitBad'}), const <String, Map<String, int>>{});
-  });
-
-  // TODO: LabVIEW 8.6 saves keep the DTHP type-index run away from the VCTP tail.
-  test('DTHP decodes totally, names are printable, and its heap type-index run sits at the VCTP tail', () {
-    expect(
-      violations({
-        'dthpUndecoded',
-        'dthpExtUnnamed',
-        'dthpExtNonPrintable',
-        'dthpRunNotAtTail',
-        'dthpIdxNotMinOne',
-        'dthpIdxOutOfRange',
-      }),
-      const <String, Map<String, int>>{
-        'vi-corpus/sources/dnattinger__GoCommando/GoCommando Main.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/abort.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/add.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/brokenwires.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/create.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/del.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/drop.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/grow.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/move.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Commands/run.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/Support/GoCommando Wire CORE.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/testing_terminal_labeling.vi': {'dthpRunNotAtTail': 1},
-        'vi-corpus/sources/tomsoftware__VI-Explorer-VI/VI-File-Explorer.vi': {'dthpRunNotAtTail': 1},
-      },
-    );
+  test('LVSR names a release stage', () {
+    expect(violations({'stageUnnamed'}), const <String, Map<String, int>>{});
   });
 }

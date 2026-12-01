@@ -92,6 +92,7 @@ const limits = [
   Limit('minObjectBytes', 9, 'The shortest object header: no heap body holds more objects than its bytes over this.'),
   Limit('minRecordBytes', 2, 'The shortest record: no heap body gives a table more rows than its bytes over this.'),
   Limit('minDescriptorBytes', 4, 'The head of a type descriptor: its length word, flag byte and type code.'),
+  Limit('minPackedWordBytes', 2, 'The shortest packed word: no `TM80` body holds more words than its bytes over this.'),
 ];
 
 const statuses = [
@@ -124,7 +125,11 @@ const statuses = [
 const parseFlags = [
   Flag('heaps', 'Walk the `BDHb` and `FPHb` sections into the heap tables.'),
   Flag('spans', 'Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded.'),
-  Flag('types', 'Decode the descriptors of every `VCTP` section into the type tables.'),
+  Flag(
+    'types',
+    'Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map` and '
+        'every `DTHP` section into `type_heap`.',
+  ),
 ];
 
 const emitFlags = [Flag('realign', 'Pad the sections after one that changed length to four-byte offsets.')];
@@ -203,6 +208,39 @@ const enumerations = [
     ('label', 'A labelled descriptor does not end with its Pascal label, or a typedef carries one.'),
     ('typedefComponents', 'A typedef names more path components than its bytes hold.'),
     ('topLevelList', 'The top-level list does not end the bytes.'),
+  ]),
+  Enumeration('TypeMapForm', 'Which layout the body of a `TM80` section takes.', [
+    ('indexed', 'A count, an index shift and one flag word per entry, all packed words.'),
+    (
+      'inlined',
+      'A zero word, a `u16` count, that many descriptors in the inline grammar, then a packed count of entries, each '
+          'a packed type index and a packed flag word.',
+    ),
+  ]),
+  Enumeration('TypeMapFault', 'Why the body of a `TM80` section was not decoded; a faulted map has no entries.', [
+    ('none', 'The map decoded.'),
+    ('truncated', 'The body is shorter than a word.'),
+    ('count', 'The count word passes the end of the body, or counts more words than the bytes after it hold.'),
+    ('word', 'A packed word passes the end of the body.'),
+    ('tail', 'The words stop short of the end of the body.'),
+    ('descriptors', 'The inline descriptors do not decode; the row `pool` holds their fault.'),
+    ('entryIndex', 'An entry of the inline form names no inline descriptor.'),
+  ]),
+  Enumeration('TypeHeapForm', 'Which layout the body of a `DTHP` section takes.', [
+    ('word', 'One `u16`, `heapTypeCount`; its role is not decoded.'),
+    ('compact', 'Two `u16`: `heapTypeCount` and `firstTopLevelIndex`.'),
+    (
+      'inlined',
+      'A pool in the inline grammar, the row `pool`, whose top-level list holds one inline descriptor index per '
+          'heap entry.',
+    ),
+    ('retained', 'A body no other form covers; it is not decoded.'),
+  ]),
+  Enumeration('TypeHeapFault', 'Why the body of a `DTHP` section was not decoded.', [
+    ('none', 'The body decoded, or is retained.'),
+    ('truncated', 'The body is shorter than a word.'),
+    ('descriptors', 'The descriptors of the inline form frame but do not decode; the row `pool` holds their fault.'),
+    ('entryIndex', 'An entry of the inline form names no inline descriptor.'),
   ]),
   Enumeration('TypeShape', 'The body grammar a type code selects.', [
     ('empty', 'No body: void, boolean, C string, variant and the bare pointer.'),
@@ -464,8 +502,9 @@ const tables = [
   ]),
   Tab(
     'type_pool',
-    'One row per run of type descriptors: every `VCTP` section in `section` order when the parse decodes types, or '
-        'the run a document was built from.',
+    'One row per run of type descriptors: when the parse decodes types, every `VCTP` section in `section` order, '
+        'then the inline run of every `TM80` section that holds one, then the inline pool of every `DTHP` section '
+        'that holds one; or the run a document was built from.',
     [
       Col('section', Scalar.u32, 'The row of `section` whose body holds the run.', of: 'section'),
       Col('frame', Scalar.u8, 'A `TypeFrame`.', of: 'TypeFrame'),
@@ -502,5 +541,47 @@ const tables = [
   ]),
   Tab('type_text', 'The counted texts of descriptors, in the order stored.', [
     Col.span('text', "An enumeration item, a typedef path component or a component of a class name, within the body"),
+  ]),
+  Tab('type_map', 'One row per `TM80` section in `section` order, when the parse decodes types.', [
+    Col('section', Scalar.u32, 'The row of `section` the map was read from.', of: 'section'),
+    Col('form', Scalar.u8, 'A `TypeMapForm`.', of: 'TypeMapForm'),
+    Col('fault', Scalar.u8, 'A `TypeMapFault`.', of: 'TypeMapFault'),
+    Col('faultAt', Scalar.u32, 'Where in the body the fault lies; 0 without one.'),
+    Col(
+      'indexShift',
+      Scalar.u32,
+      'The second word of the indexed form: the entry at position `p` is the top-level type `indexShift + p` of '
+          'the pool, counted from 1. 0 in the inline form.',
+    ),
+    Col.range('entries', "The map's rows of `type_map_entry`"),
+    Col(
+      'pool',
+      Scalar.i32,
+      'The row of `type_pool` that holds the descriptors of the inline form, -1 in the indexed form.',
+      of: 'type_pool',
+    ),
+  ]),
+  Tab('type_map_entry', 'The entries of the type maps, grouped by map in the order stored.', [
+    Col('typeIndex', Scalar.u32, 'The inline descriptor the entry names; 0 in the indexed form, which stores none.'),
+    Col('flags', Scalar.u32, 'The data-space role bits of the entry.'),
+  ]),
+  Tab('type_heap', 'One row per `DTHP` section in `section` order, when the parse decodes types.', [
+    Col('section', Scalar.u32, 'The row of `section` the table was read from.', of: 'section'),
+    Col('form', Scalar.u8, 'A `TypeHeapForm`.', of: 'TypeHeapForm'),
+    Col('fault', Scalar.u8, 'A `TypeHeapFault`.', of: 'TypeHeapFault'),
+    Col('faultAt', Scalar.u32, 'Where in the body the fault lies; 0 without one.'),
+    Col('heapTypeCount', Scalar.u32, 'The first word of the word and compact forms; 0 in the others.'),
+    Col(
+      'firstTopLevelIndex',
+      Scalar.u32,
+      'The second word of the compact form: the top-level index, counted from 1, of the first heap type. 0 in the '
+          'others.',
+    ),
+    Col(
+      'pool',
+      Scalar.i32,
+      'The row of `type_pool` that holds the inline form, -1 in the others.',
+      of: 'type_pool',
+    ),
   ]),
 ];

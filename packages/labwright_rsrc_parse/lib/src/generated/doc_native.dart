@@ -57,7 +57,7 @@ const int looseSectionWords = 8;
 const int editWords = 3;
 const int typeSpecWords = 7;
 const int blockSizeBytes = Uint64List.bytesPerElement;
-const int _columnCount = 177;
+const int _columnCount = 194;
 const int _columnOffsetAt = 1;
 const int _columnLenAt = _columnOffsetAt + _columnCount;
 const int _headerWords = _columnLenAt + _columnCount;
@@ -195,10 +195,10 @@ DocTables bindTables(Uint8List document) {
   final block = document.buffer;
   final header = block.asUint64List(0, _headerWords);
   return DocTables(
-    file: _u8(block, header, 173),
-    inflated: _u8(block, header, 174),
-    strings: _u8(block, header, 175),
-    spanStrings: _u8(block, header, 176),
+    file: _u8(block, header, 190),
+    inflated: _u8(block, header, 191),
+    strings: _u8(block, header, 192),
+    spanStrings: _u8(block, header, 193),
     container: ContainerTable.of(
       header[_columnLenAt + 0],
       _u16(block, header, 0),
@@ -433,5 +433,27 @@ DocTables bindTables(Uint8List document) {
     ),
     typeWord: TypeWordTable.of(header[_columnLenAt + 170], _u32(block, header, 170)),
     typeText: TypeTextTable.of(header[_columnLenAt + 171], _u32(block, header, 171), _u32(block, header, 172)),
+    typeMap: TypeMapTable.of(
+      header[_columnLenAt + 173],
+      _u32(block, header, 173),
+      _u8(block, header, 174),
+      _u8(block, header, 175),
+      _u32(block, header, 176),
+      _u32(block, header, 177),
+      _u32(block, header, 178),
+      _u32(block, header, 179),
+      _i32(block, header, 180),
+    ),
+    typeMapEntry: TypeMapEntryTable.of(header[_columnLenAt + 181], _u32(block, header, 181), _u32(block, header, 182)),
+    typeHeap: TypeHeapTable.of(
+      header[_columnLenAt + 183],
+      _u32(block, header, 183),
+      _u8(block, header, 184),
+      _u8(block, header, 185),
+      _u32(block, header, 186),
+      _u32(block, header, 187),
+      _u32(block, header, 188),
+      _i32(block, header, 189),
+    ),
   );
 }

@@ -65,6 +65,13 @@ bytes between a decoded body and its label are `ViType.undecoded`.
 `lw_encode_type` writes the descriptor of a code with an encoder and `lw_edit_types` appends or
 replaces a descriptor of a pool or rewrites its top-level list; the `encode` builders of the
 `ViType` classes and `ViModel.addType`, `replaceType` and `setTopLevelTypes` call them.
+The same flag decodes every `TM80` section into a row of `type_map` with its entries in
+`type_map_entry`, and every `DTHP` section into a row of `type_heap`. The inline forms of
+LabVIEW 8.5 and older hold their descriptors in the section: those are a further row of
+`type_pool` each, after the rows of the `VCTP` sections, which the row of the map or the heap
+table names. A body that does not decode keeps its row with the fault and where it lies.
+`ViTypeMap` and `ViDataTypeHeap` read the rows, of a parsed section (`ofSection`) or of bytes
+given alone.
 The heap, attribute, class, block-tag, type-code and refnum-kind catalogues in `lib/src/generated/catalogue.dart` and
 `native/zig/src/catalogue.zig` are generated from `tool/catalogue_schema.dart` by the same
 `tool/gen_doc_tables.dart`.
@@ -86,6 +93,10 @@ The harness is compiled optimised with safety checks, which takes far longer tha
 buys. While a law is being written, `zig build laws -Dlaws-optimize=debug -- <corpus directory>
 <law>` compiles in about a second and runs several times slower, which is the shorter loop; the
 default mode is the one CI holds the corpus to.
+`zig build laws-exe -Dlaws-optimize=debug --watch -fincremental` keeps `zig-out/bin/lw-laws`
+rebuilt as the sources are saved, in about a tenth of a second per change on x86-64 Linux, where
+the debug mode compiles without LLVM; the harness is then run by hand as `zig-out/bin/lw-laws
+../../test <corpus directory> <law>`.
 
 ## Trademarks
 

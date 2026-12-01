@@ -118,6 +118,7 @@ pub const max_inflated_bytes = 67108864;
 pub const min_object_bytes = 9;
 pub const min_record_bytes = 2;
 pub const min_descriptor_bytes = 4;
+pub const min_packed_word_bytes = 2;
 
 pub const Scalar = enum(u8) {
     u8,
@@ -216,6 +217,35 @@ pub const TypeFault = enum(u8) {
     label,
     typedef_components,
     top_level_list,
+};
+
+pub const TypeMapForm = enum(u8) {
+    indexed,
+    inlined,
+};
+
+pub const TypeMapFault = enum(u8) {
+    none,
+    truncated,
+    count,
+    word,
+    tail,
+    descriptors,
+    entry_index,
+};
+
+pub const TypeHeapForm = enum(u8) {
+    word,
+    compact,
+    inlined,
+    retained,
+};
+
+pub const TypeHeapFault = enum(u8) {
+    none,
+    truncated,
+    descriptors,
+    entry_index,
 };
 
 pub const TypeShape = enum(u8) {
@@ -356,6 +386,7 @@ pub const FpNumericRangeId = enum(u32) { _ };
 pub const FpGraphId = enum(u32) { _ };
 
 pub const TypePoolId = enum(u32) { _ };
+pub const OptionalTypePoolId = enum(i32) { none = -1, _ };
 
 pub const TypeId = enum(u32) { _ };
 pub const OptionalTypeId = enum(i32) { none = -1, _ };
@@ -363,6 +394,12 @@ pub const OptionalTypeId = enum(i32) { none = -1, _ };
 pub const TypeWordId = enum(u32) { _ };
 
 pub const TypeTextId = enum(u32) { _ };
+
+pub const TypeMapId = enum(u32) { _ };
+
+pub const TypeMapEntryId = enum(u32) { _ };
+
+pub const TypeHeapId = enum(u32) { _ };
 
 pub const Container = struct {
     file_type: u32,
@@ -621,6 +658,32 @@ pub const TypeText = struct {
     text_len: u32,
 };
 
+pub const TypeMap = struct {
+    section: SectionId,
+    fault_at: u32,
+    index_shift: u32,
+    entries_first: u32,
+    entries_count: u32,
+    pool: OptionalTypePoolId,
+    form: TypeMapForm,
+    fault: TypeMapFault,
+};
+
+pub const TypeMapEntry = struct {
+    type_index: u32,
+    flags: u32,
+};
+
+pub const TypeHeap = struct {
+    section: SectionId,
+    fault_at: u32,
+    heap_type_count: u32,
+    first_top_level_index: u32,
+    pool: OptionalTypePoolId,
+    form: TypeHeapForm,
+    fault: TypeHeapFault,
+};
+
 pub const Lists = struct {
     container: std.MultiArrayList(Container) = .empty,
     block: std.MultiArrayList(Block) = .empty,
@@ -650,6 +713,9 @@ pub const Lists = struct {
     type: std.MultiArrayList(Type) = .empty,
     type_word: std.MultiArrayList(TypeWord) = .empty,
     type_text: std.MultiArrayList(TypeText) = .empty,
+    type_map: std.MultiArrayList(TypeMap) = .empty,
+    type_map_entry: std.MultiArrayList(TypeMapEntry) = .empty,
+    type_heap: std.MultiArrayList(TypeHeap) = .empty,
 };
 
 pub const rows = .{
@@ -681,6 +747,9 @@ pub const rows = .{
     .type = Type,
     .type_word = TypeWord,
     .type_text = TypeText,
+    .type_map = TypeMap,
+    .type_map_entry = TypeMapEntry,
+    .type_heap = TypeHeap,
 };
 
 pub const Tables = struct {
@@ -712,6 +781,9 @@ pub const Tables = struct {
     type: std.MultiArrayList(Type).Slice = .empty,
     type_word: std.MultiArrayList(TypeWord).Slice = .empty,
     type_text: std.MultiArrayList(TypeText).Slice = .empty,
+    type_map: std.MultiArrayList(TypeMap).Slice = .empty,
+    type_map_entry: std.MultiArrayList(TypeMapEntry).Slice = .empty,
+    type_heap: std.MultiArrayList(TypeHeap).Slice = .empty,
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
@@ -899,13 +971,30 @@ pub const ColumnId = enum(u32) {
     type_word_value,
     type_text_text_at,
     type_text_text_len,
+    type_map_section,
+    type_map_form,
+    type_map_fault,
+    type_map_fault_at,
+    type_map_index_shift,
+    type_map_entries_first,
+    type_map_entries_count,
+    type_map_pool,
+    type_map_entry_type_index,
+    type_map_entry_flags,
+    type_heap_section,
+    type_heap_form,
+    type_heap_fault,
+    type_heap_fault_at,
+    type_heap_heap_type_count,
+    type_heap_first_top_level_index,
+    type_heap_pool,
     arena_file,
     arena_inflated,
     arena_strings,
     arena_span_strings,
 };
 
-pub const column_count = 177;
+pub const column_count = 194;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -1081,6 +1170,23 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u32,
     .u32,
+    .u32,
+    .u8,
+    .u8,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .i32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u8,
+    .u32,
+    .u32,
+    .u32,
+    .i32,
     .u8,
     .u8,
     .u8,

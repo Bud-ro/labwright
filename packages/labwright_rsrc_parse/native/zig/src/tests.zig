@@ -1663,3 +1663,170 @@ test "every encoder writes the descriptor the decoder reads back from a pool it 
         if (row != 7) try testing.expectEqual(0, view.undecoded(row).len);
     }
 }
+
+const type_map = @import("type_map.zig");
+
+fn parseSection(tag: *const [4]u8, body: []const u8) !lw.Doc {
+    return parseHeapWith(tag, body, .{ .heaps = false });
+}
+
+fn expectMapFault(expected: t.TypeMapFault, at: u32, body: []const u8) !void {
+    const doc = try parseSection("TM80", body);
+    defer doc.deinit(gpa);
+    const maps = doc.tables.type_map;
+    try testing.expectEqualSlices(t.TypeMapFault, &.{expected}, maps.items(.fault));
+    try testing.expectEqual(at, maps.items(.fault_at)[0]);
+    try testing.expectEqual(0, maps.items(.entries_count)[0] + maps.items(.index_shift)[0] + doc.tables.type_map_entry.len);
+}
+
+fn expectHeap(form: t.TypeHeapForm, fault: t.TypeHeapFault, at: u32, body: []const u8) !void {
+    const doc = try parseSection("DTHP", body);
+    defer doc.deinit(gpa);
+    const heaps = doc.tables.type_heap;
+    try testing.expectEqualSlices(t.TypeHeapForm, &.{form}, heaps.items(.form));
+    try testing.expectEqualSlices(t.TypeHeapFault, &.{fault}, heaps.items(.fault));
+    try testing.expectEqual(at, heaps.items(.fault_at)[0]);
+}
+
+test "a packed word is two bytes, or four with the high bit set and the value in the low 31 bits" {
+    try testing.expectEqual(type_map.Word{ .value = 0x7fff, .end = 3 }, type_map.packedWord(&.{ 9, 0x7f, 0xff }, 1).?);
+    try testing.expectEqual(type_map.Word{ .value = 0xd001, .end = 4 }, type_map.packedWord(&.{ 0x80, 0, 0xd0, 1 }, 0).?);
+    try testing.expectEqual(type_map.Word{ .value = 0x7fffffff, .end = 4 }, type_map.packedWord(&.{ 0xff, 0xff, 0xff, 0xff }, 0).?);
+    try testing.expectEqual(null, type_map.packedWord(&.{ 0x80, 0, 0xd0 }, 0));
+    try testing.expectEqual(null, type_map.packedWord(&.{ 0, 1, 2 }, 2));
+    try testing.expectEqual(null, type_map.packedWord(&.{}, 0));
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    for ([_]u32{ 0, 0x7fff, 0x8000, 0x7fffffff }) |value| try type_map.putPackedWord(gpa, &out, value);
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0x7f, 0xff, 0x80, 0, 0x80, 0, 0xff, 0xff, 0xff, 0xff }, out.items);
+}
+
+test "an indexed type map is a count, an index shift and one flag word per entry, and must tile its body" {
+    const doc = try parseSection("TM80", &.{ 0, 3, 0, 4, 0x80, 0, 0xd0, 0, 0x20, 0, 0x80, 0, 0xd0, 1 });
+    defer doc.deinit(gpa);
+    const maps = doc.tables.type_map;
+    try testing.expectEqualSlices(t.TypeMapForm, &.{.indexed}, maps.items(.form));
+    try testing.expectEqualSlices(t.TypeMapFault, &.{.none}, maps.items(.fault));
+    try testing.expectEqualSlices(u32, &.{4}, maps.items(.index_shift));
+    try testing.expectEqualSlices(t.OptionalTypePoolId, &.{.none}, maps.items(.pool));
+    try testing.expectEqualSlices(u32, &.{ 0xd000, 0x2000, 0xd001 }, doc.tables.type_map_entry.items(.flags));
+    try testing.expectEqualSlices(u32, &.{ 0, 0, 0 }, doc.tables.type_map_entry.items(.type_index));
+    try testing.expectEqual(0, doc.tables.type_pool.len);
+    try expectMapFault(.word, 4, &.{ 0, 3, 0, 4, 0x80, 0 });
+    try expectMapFault(.word, 2, &.{ 0, 0 });
+    try expectMapFault(.word, 6, &.{ 0, 2, 0, 4, 0x20, 0 });
+    try expectMapFault(.count, 0, &.{ 0x80, 0, 0 });
+    try expectMapFault(.count, 0, &.{ 0, 3, 0, 4 });
+    try expectMapFault(.tail, 6, &.{ 0, 1, 0, 4, 0x20, 0, 9 });
+    try expectMapFault(.truncated, 1, &.{0});
+    try expectMapFault(.truncated, 0, &.{});
+    const empty = try parseSection("TM80", &.{ 0, 0, 0 });
+    defer empty.deinit(gpa);
+    try testing.expectEqualSlices(t.TypeMapFault, &.{.word}, empty.tables.type_map.items(.fault));
+}
+
+test "an inline type map holds its descriptors behind a zero word, then entries that each name one" {
+    const descriptors = comptime labelled(.boolean, &.{}, "Boolean") ++ labelled(.u32, &.{}, "flg");
+    const body = [_]u8{ 0, 0, 0, 2 } ++ descriptors ++ [_]u8{ 0, 3, 0, 0, 0x10, 0, 0, 1, 0x20, 0, 0, 1, 0x80, 8, 0, 0 };
+    const doc = try parseSection("TM80", &body);
+    defer doc.deinit(gpa);
+    const maps = doc.tables.type_map;
+    const pools = doc.tables.type_pool;
+    try testing.expectEqualSlices(t.TypeMapForm, &.{.inlined}, maps.items(.form));
+    try testing.expectEqualSlices(t.TypeMapFault, &.{.none}, maps.items(.fault));
+    try testing.expectEqualSlices(t.OptionalTypePoolId, &.{@fromBackingInt(0)}, maps.items(.pool));
+    try testing.expectEqualSlices(t.TypeFrame, &.{.inline_run}, pools.items(.frame));
+    try testing.expectEqualSlices(u32, &.{ type_map.inline_form.descriptors, descriptors.len }, &.{ pools.items(.descriptors_at)[0], pools.items(.descriptors_len)[0] });
+    const types_rows = doc.tables.type;
+    try testing.expectEqualStrings("Boolean", body[types_rows.items(.label_at)[0]..][0..types_rows.items(.label_len)[0]]);
+    try testing.expectEqualStrings("flg", body[types_rows.items(.label_at)[1]..][0..types_rows.items(.label_len)[1]]);
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 1 }, doc.tables.type_map_entry.items(.type_index));
+    try testing.expectEqualSlices(u32, &.{ 0x1000, 0x2000, 0x80000 }, doc.tables.type_map_entry.items(.flags));
+    const one = comptime [_]u8{ 0, 0, 0, 1 } ++ bare(.boolean, &.{});
+    try expectMapFault(.entry_index, 10, &(one ++ [_]u8{ 0, 1, 0, 2, 0, 0 }));
+    try expectMapFault(.entry_index, 14, &(one ++ [_]u8{ 0, 2, 0, 0, 0, 0, 0, 1, 0, 0 }));
+    try expectMapFault(.count, 8, &one);
+    try expectMapFault(.count, 8, &(one ++ [_]u8{ 0, 2, 0, 0, 0, 0 }));
+    try expectMapFault(.word, 12, &(one ++ [_]u8{ 0, 1, 0, 0, 0x80, 0 }));
+    try expectMapFault(.tail, 14, &(one ++ [_]u8{ 0, 1, 0, 0, 0, 0, 7, 7, 7, 7 }));
+    try expectMapFault(.descriptors, 4, &.{ 0, 0, 0, 1, 0, 3, 0, 0x21 });
+    try expectMapFault(.descriptors, 4, &.{ 0, 0, 0, 9, 0, 4, 0, 0x21 });
+    const faulted = try parseSection("TM80", &.{ 0, 0, 0, 1, 0, 3, 0, 0x21 });
+    defer faulted.deinit(gpa);
+    try testing.expectEqualSlices(t.TypeFault, &.{.descriptor_extent}, faulted.tables.type_pool.items(.fault));
+    try testing.expectEqualSlices(t.OptionalTypePoolId, &.{@fromBackingInt(0)}, faulted.tables.type_map.items(.pool));
+}
+
+test "a data-type heap table is one word, two words, an inline pool whose top-level list is its entries, or retained" {
+    const compact = try parseSection("DTHP", &.{ 0, 0x17, 0, 4 });
+    defer compact.deinit(gpa);
+    try testing.expectEqualSlices(t.TypeHeapForm, &.{.compact}, compact.tables.type_heap.items(.form));
+    try testing.expectEqualSlices(u32, &.{ 0x17, 4 }, &.{ compact.tables.type_heap.items(.heap_type_count)[0], compact.tables.type_heap.items(.first_top_level_index)[0] });
+    const word = try parseSection("DTHP", &.{ 0x12, 0x34 });
+    defer word.deinit(gpa);
+    try testing.expectEqualSlices(t.TypeHeapForm, &.{.word}, word.tables.type_heap.items(.form));
+    try testing.expectEqualSlices(u32, &.{ 0x1234, 0 }, &.{ word.tables.type_heap.items(.heap_type_count)[0], word.tables.type_heap.items(.first_top_level_index)[0] });
+    const body = [_]u8{ 0, 0, 0, 1 } ++ labelled(.boolean, &.{}, "Auto Stop") ++ [_]u8{ 0, 2, 0, 0, 0, 0 };
+    const inlined = try parseSection("DTHP", &body);
+    defer inlined.deinit(gpa);
+    const pools = inlined.tables.type_pool;
+    try testing.expectEqualSlices(t.TypeHeapForm, &.{.inlined}, inlined.tables.type_heap.items(.form));
+    try testing.expectEqualSlices(t.TypeHeapFault, &.{.none}, inlined.tables.type_heap.items(.fault));
+    try testing.expectEqualSlices(t.OptionalTypePoolId, &.{@fromBackingInt(0)}, inlined.tables.type_heap.items(.pool));
+    try testing.expectEqualSlices(t.TypeFrame, &.{.inline_pool}, pools.items(.frame));
+    try testing.expectEqualStrings("Auto Stop", body[inlined.tables.type.items(.label_at)[0]..][0..inlined.tables.type.items(.label_len)[0]]);
+    try testing.expectEqualSlices(u32, &.{ 0, 0 }, inlined.tables.type_word.items(.value)[pools.items(.top_level_first)[0]..][0..pools.items(.top_level_count)[0]]);
+    try expectHeap(.retained, .none, 0, &([_]u8{ 0, 0, 0, 1 } ++ bare(.boolean, &.{})));
+    try expectHeap(.retained, .none, 0, &([_]u8{ 0, 0, 0, 0 } ++ "DTHP".* ++ [_]u8{ 0, 0, 0, 0x44 }));
+    try expectHeap(.retained, .none, 0, &([_]u8{ 0, 1, 0, 1 } ++ bare(.boolean, &.{}) ++ [_]u8{ 0, 0 }));
+    try expectHeap(.retained, .none, 0, &.{ 0, 0, 0 });
+    try expectHeap(.retained, .truncated, 1, &.{0});
+    try expectHeap(.inlined, .entry_index, 12, &([_]u8{ 0, 0, 0, 1 } ++ bare(.boolean, &.{}) ++ [_]u8{ 0, 2, 0, 0, 0, 1 }));
+    try expectHeap(.inlined, .descriptors, 8, &([_]u8{ 0, 0, 0, 1 } ++ bare(.u32, &.{0}) ++ [_]u8{ 0, 0 }));
+    try expectHeap(.inlined, .none, 0, &.{ 0, 0, 0, 0, 0, 0 });
+}
+
+test "a parse decodes the pools, then the type maps, then the data-type heap tables, each in section order" {
+    const pool = comptime poolOf(1, &bare(.boolean, &.{}), &.{ 0, 0 });
+    const inline_map = comptime [_]u8{ 0, 0, 0, 1 } ++ bare(.i32, &.{}) ++ [_]u8{ 0, 1, 0, 0, 0x20, 0 };
+    const inline_heap = comptime [_]u8{ 0, 0, 0, 1 } ++ bare(.dbl, &.{}) ++ [_]u8{ 0, 1, 0, 0 };
+    const file = try buildRsrc(&.{
+        .{ .tag = "DTHP", .sections = &.{ &inline_heap, &.{ 0, 1, 0, 2 } } },
+        .{ .tag = "TM80", .sections = &.{ &.{ 0, 1, 0, 1, 0x20, 0 }, &inline_map, &.{0} } },
+        .{ .tag = "VCTP", .sections = &.{pool} },
+    });
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit(gpa);
+    const tables = &doc.tables;
+    try testing.expectEqualSlices(t.TypeFrame, &.{ .pool, .inline_run, .inline_pool }, tables.type_pool.items(.frame));
+    try testing.expectEqualSlices(u8, &.{ Code.boolean.byte(), Code.i32.byte(), Code.dbl.byte() }, tables.type.items(.code));
+    try testing.expectEqualSlices(t.TypeMapForm, &.{ .indexed, .inlined, .indexed }, tables.type_map.items(.form));
+    try testing.expectEqualSlices(t.TypeMapFault, &.{ .none, .none, .truncated }, tables.type_map.items(.fault));
+    try testing.expectEqualSlices(u32, &.{ 0, 1, 2 }, tables.type_map.items(.entries_first));
+    try testing.expectEqualSlices(u32, &.{ 1, 1, 0 }, tables.type_map.items(.entries_count));
+    try testing.expectEqualSlices(t.OptionalTypePoolId, &.{ .none, @fromBackingInt(1), .none }, tables.type_map.items(.pool));
+    try testing.expectEqualSlices(t.TypeHeapForm, &.{ .inlined, .compact }, tables.type_heap.items(.form));
+    try testing.expectEqualSlices(t.OptionalTypePoolId, &.{ @fromBackingInt(2), .none }, tables.type_heap.items(.pool));
+    for (tables.type_map.items(.section)) |section| try testing.expectEqual(lw.catalogue.BlockTag.tm80.word(), tables.section.items(.tag)[@backingInt(section)]);
+    for (tables.type_heap.items(.section)) |section| try testing.expectEqual(lw.catalogue.BlockTag.dthp.word(), tables.section.items(.tag)[@backingInt(section)]);
+    const untyped = try lw.Doc.parse(gpa, file, .{ .types = false });
+    defer untyped.deinit(gpa);
+    try testing.expectEqual(0, untyped.tables.type_map.len + untyped.tables.type_heap.len + untyped.tables.type_map_entry.len);
+}
+
+test "type map sections that share one body are decoded no further than the file holds" {
+    var body: [2 * 600 + 4]u8 = @splat(0);
+    body[0] = 600 >> 8;
+    body[1] = 600 & 0xff;
+    body[3] = 1;
+    const copies = 24;
+    const file = try aliasedSections("TM80", &body, copies);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit(gpa);
+    const decoded = file.len / body.len;
+    try testing.expect(decoded >= 1 and decoded < copies);
+    try testing.expectEqual(decoded, doc.tables.type_map.len);
+    try testing.expectEqual(decoded * 600, doc.tables.type_map_entry.len);
+}

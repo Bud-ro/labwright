@@ -37,31 +37,53 @@ import 'dart:typed_data';
 
 import '../byte_layout.dart';
 import '../byte_record.dart';
+import '../doc/vi_doc.dart' show ViSection;
+import '../generated/catalogue.dart' show BlockTag;
+import '../generated/doc_tables.dart';
+import '../viparse.dart' show ViFormatException;
 import 'VCTP_type_pool.dart';
 
 sealed class ViDataTypeHeap extends ByteRecord {
-  ViDataTypeHeap._(super.bytes, super.layout);
+  ViDataTypeHeap._(this._section, this._row, Uint8List bytes, {required ByteLayout layout}) : super(bytes, layout);
 
-  factory ViDataTypeHeap(Uint8List bytes) {
-    assert(bytes.length >= ViDataTypeHeapWord.layout.size!, 'a data-type heap table holds at least one word');
-    if (bytes.length == ViDataTypeHeapWord.layout.size) return ViDataTypeHeapWord(bytes);
-    if (bytes.length == ViDataTypeHeapCompact.layout.size) return ViDataTypeHeapCompact(bytes);
-    if (ViDataTypeHeapInline._entryCountOffsetIn(ByteData.sublistView(bytes)) == null) {
-      return ViDataTypeHeapRetained(bytes);
+  factory ViDataTypeHeap(Uint8List bytes) => ViDataTypeHeap.ofSection(ViSection.loose(BlockTag.dthp.tag, bytes));
+
+  factory ViDataTypeHeap.ofSection(ViSection section) {
+    final heaps = section.doc.tables.typeHeap;
+    for (var row = 0; row < heaps.length; row++) {
+      if (heaps.section[row] != section.row) continue;
+      if (heaps.fault[row] != TypeHeapFault.none.index) {
+        throw ViFormatException(
+          'data-type heap table: ${TypeHeapFault.of(heaps.fault[row]).name} at ${heaps.faultAt[row]}',
+        );
+      }
+      final bytes = section.bytes;
+      return switch (TypeHeapForm.of(heaps.form[row])) {
+        TypeHeapForm.word => ViDataTypeHeapWord._(section, row, bytes),
+        TypeHeapForm.compact => ViDataTypeHeapCompact._(section, row, bytes),
+        TypeHeapForm.inlined => ViDataTypeHeapInline._(section, row, bytes),
+        TypeHeapForm.retained => ViDataTypeHeapRetained._(section, row, bytes),
+      };
     }
-    return ViDataTypeHeapInline(bytes);
+    return ViDataTypeHeap(section.bytes);
   }
+
+  final ViSection _section;
+
+  final int _row;
+
+  TypeHeapTable get _heaps => _section.doc.tables.typeHeap;
 }
 
 /// The two-word form.
 final class ViDataTypeHeapCompact extends ViDataTypeHeap {
-  ViDataTypeHeapCompact(Uint8List bytes) : super._(bytes, layout);
+  ViDataTypeHeapCompact._(super.section, super.row, super.bytes) : super._(layout: layout);
 
   /// Number of heap types.
-  int get heapTypeCount => _heapTypeCount.read(view);
+  int get heapTypeCount => _heaps.heapTypeCount[_row];
 
   /// 1-based top-level index of the first heap type.
-  int get firstTopLevelIndex => _firstTopLevelIndex.read(view);
+  int get firstTopLevelIndex => _heaps.firstTopLevelIndex[_row];
 
   /// A heap typeDescIndex is 1-based within the run that starts at the 1-based [firstTopLevelIndex].
   int get viTypeIndexBase => firstTopLevelIndex - 2;
@@ -74,10 +96,10 @@ final class ViDataTypeHeapCompact extends ViDataTypeHeap {
 
 /// A single word.
 final class ViDataTypeHeapWord extends ViDataTypeHeap {
-  ViDataTypeHeapWord(Uint8List bytes) : super._(bytes, layout);
+  ViDataTypeHeapWord._(super.section, super.row, super.bytes) : super._(layout: layout);
 
   /// Role TODO.
-  int get word => _word.read(view);
+  int get word => _heaps.heapTypeCount[_row];
 
   static const _word = U16(0);
 
@@ -87,39 +109,16 @@ final class ViDataTypeHeapWord extends ViDataTypeHeap {
 /// The inline form: the heap's types in the `VCTP` descriptor grammar, and the heap entries
 /// that index them.
 final class ViDataTypeHeapInline extends ViDataTypeHeap {
-  ViDataTypeHeapInline(Uint8List bytes) : super._(bytes, layout) {
-    final entryCountOffset = _entryCountOffsetIn(view);
-    assert(entryCountOffset != null, 'the inline form tiles the payload');
-    _entryCountOffset = entryCountOffset!;
-    types = ViTypeRun.inline(Uint8List.sublistView(view), _descriptors.offset, _count.read(view)).types;
-    assert(
-      Iterable<int>.generate(count).every((i) => typeIndexAt(i) < types.length),
-      'every entry indexes an inline type',
-    );
-  }
+  ViDataTypeHeapInline._(super.section, super.row, super.bytes) : super._(layout: layout);
 
-  late final List<ViType> types;
+  late final ViTypeRun _run = ViTypeRun.ofPool(_section.doc, _heaps.pool[_row], Uint8List.sublistView(view));
+
+  List<ViType> get types => _run.types;
 
   /// Number of heap entries.
-  int get count => view.getUint16(_entryCountOffset);
+  int get count => _run.topLevelCount;
 
-  int typeIndexAt(int index) => view.getUint16(_entryCountOffset + 2 + 2 * index);
-
-  late final int _entryCountOffset;
-
-  /// The offset of the entry count when the inline form tiles [view], else null.
-  static int? _entryCountOffsetIn(ByteData view) {
-    if (view.lengthInBytes < _descriptors.offset || _zero.read(view) != 0) return null;
-    var at = _descriptors.offset;
-    for (var i = _count.read(view); i > 0; i--) {
-      if (at + VctpDescriptor.body.offset > view.lengthInBytes) return null;
-      final length = view.getUint16(at + VctpDescriptor.length.offset);
-      if (length < VctpDescriptor.body.offset) return null;
-      at += length;
-    }
-    if (at + 2 > view.lengthInBytes || at + 2 + 2 * view.getUint16(at) != view.lengthInBytes) return null;
-    return at;
-  }
+  int typeIndexAt(int index) => _run.topLevelIndexAt(RangeError.checkValidIndex(index, this, null, count));
 
   static const _zero = U16(0); // Zero; selects the inline form.
   static const _count = U16(2); // Number of inline descriptors.
@@ -132,7 +131,7 @@ final class ViDataTypeHeapInline extends ViDataTypeHeap {
 
 /// A body no form covers, retained undecoded.
 final class ViDataTypeHeapRetained extends ViDataTypeHeap {
-  ViDataTypeHeapRetained(Uint8List bytes) : super._(bytes, layout);
+  ViDataTypeHeapRetained._(super.section, super.row, super.bytes) : super._(layout: layout);
 
   static const _body = Unknown(0);
 

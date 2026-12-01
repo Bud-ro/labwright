@@ -102,6 +102,8 @@ final class ViTypeRun {
 
   factory ViTypeRun._loose(Uint8List bytes, TypeFrame frame) => ViTypeRun._(ViDoc.ofTypes(bytes, frame), 0, bytes);
 
+  factory ViTypeRun.ofPool(ViDoc doc, int pool, Uint8List bytes) => ViTypeRun._(doc, pool, bytes);
+
   final ViDoc _doc;
 
   late final DocTables _tables = _doc.tables;
@@ -124,9 +126,9 @@ final class ViTypeRun {
 
   int get end => _tables.typePool.descriptorsAt[_pool] + _tables.typePool.descriptorsLen[_pool];
 
-  int get _topLevelCount => _tables.typePool.topLevelCount[_pool];
+  int get topLevelCount => _tables.typePool.topLevelCount[_pool];
 
-  int _topLevelIndexAt(int index) => _tables.typeWord.value[_tables.typePool.topLevelFirst[_pool] + index];
+  int topLevelIndexAt(int index) => _tables.typeWord.value[_tables.typePool.topLevelFirst[_pool] + index];
 }
 
 /// One type descriptor: a view over [bytes] from [offset] for [length] bytes.
@@ -530,13 +532,13 @@ final class ViTypePool extends ByteRecord {
   ViType operator [](int index) => types[index];
 
   /// Number of top-level types, after the descriptors.
-  int get topLevelCount => _run._topLevelCount;
+  int get topLevelCount => _run.topLevelCount;
 
   /// Where the top-level list starts: the end of the last descriptor, where a new one goes.
   int get descriptorsEnd => _run.end;
 
   /// The pool index of the top-level type at [index].
-  int topLevelIndexAt(int index) => _run._topLevelIndexAt(index);
+  int topLevelIndexAt(int index) => _run.topLevelIndexAt(index);
 
   List<int> get topLevelIndices => [for (var i = 0; i < topLevelCount; i++) topLevelIndexAt(i)];
 

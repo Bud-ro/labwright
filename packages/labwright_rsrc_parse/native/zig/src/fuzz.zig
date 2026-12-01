@@ -15,6 +15,7 @@ const cut_heap_every = 5;
 const cut_stream_every = 5;
 const stray_edit_odds = 8;
 const cut_types_every = 5;
+const cut_maps_every = 4;
 const wild_run_odds = 4;
 const max_spec_words = 6;
 
@@ -25,7 +26,7 @@ var current_file: usize = 0;
 var current_round: usize = 0;
 var current_stage: Stage = .file;
 
-const Stage = enum { file, heap, stream, emit, types };
+const Stage = enum { file, heap, stream, emit, types, maps };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -175,6 +176,7 @@ fn checkTypes(doc: *const lw.Doc) void {
     var words: u64 = 0;
     var texts: u64 = 0;
     var bodies: u64 = 0;
+    var pool_bodies: u64 = 0;
     for (0..pools.len) |pool| {
         const section = @backingInt(pools.items(.section)[pool]);
         if (section >= tables.section.len) @panic("a type pool names no section");
@@ -184,6 +186,7 @@ fn checkTypes(doc: *const lw.Doc) void {
         const count = pools.items(.types_count)[pool];
         const bases = pools.items(.bases_count)[pool];
         if (first != types or pools.items(.bases_first)[pool] != types + count) @panic("the type rows of the pools do not lie back to back");
+        pool_bodies += body_len;
         types += @as(u64, count) + bases;
         if (types > rows.len) @panic("a pool's types leave the table");
         if (@as(u64, pools.items(.descriptors_at)[pool]) + pools.items(.descriptors_len)[pool] > body_len) @panic("a pool's descriptors leave the body");
@@ -215,11 +218,59 @@ fn checkTypes(doc: *const lw.Doc) void {
             if (base >= 0 and (base <= row or base < first + count or base >= first + count + bases)) @panic("a base leaves the rows of its pool");
         }
     }
+    const maps = tables.type_map;
+    var entries: u64 = 0;
+    var map_bodies: u64 = 0;
+    for (0..maps.len) |map| {
+        const section = @backingInt(maps.items(.section)[map]);
+        if (section >= tables.section.len) @panic("a type map names no section");
+        const body_len: u64 = tables.section.items(.body_len)[section];
+        map_bodies += body_len;
+        const count = maps.items(.entries_count)[map];
+        if (maps.items(.entries_first)[map] != entries) @panic("the entries of the type maps do not lie back to back");
+        entries += count;
+        if (entries > tables.type_map_entry.len) @panic("a map's entries leave the table");
+        if (maps.items(.fault_at)[map] > body_len) @panic("a map fault lies outside the body");
+        const faulted = maps.items(.fault)[map] != .none;
+        if (faulted and (count != 0 or maps.items(.index_shift)[map] != 0)) @panic("a faulted map has entries");
+        const pool = @backingInt(maps.items(.pool)[map]);
+        if ((pool >= 0) != (maps.items(.form)[map] == .inlined)) @panic("a map's pool does not follow its form");
+        if (pool < 0) {
+            bodies += body_len;
+            continue;
+        }
+        if (pool >= pools.len or @backingInt(pools.items(.section)[@intCast(pool)]) != section or pools.items(.frame)[@intCast(pool)] != .inline_run) @panic("a map's pool is not the run of its section");
+        if (faulted) continue;
+        for (tables.type_map_entry.items(.type_index)[maps.items(.entries_first)[map]..][0..count]) |index| {
+            if (index >= pools.items(.types_count)[@intCast(pool)]) @panic("an entry names no inline descriptor");
+        }
+    }
+    if (entries != tables.type_map_entry.len) @panic("the maps do not account for every entry");
+    if (entries > map_bodies / lw.tables.min_packed_word_bytes) @panic("the map entries outgrow their bodies");
+    const heaps = tables.type_heap;
+    for (0..heaps.len) |heap| {
+        const section = @backingInt(heaps.items(.section)[heap]);
+        if (section >= tables.section.len) @panic("a data-type heap table names no section");
+        const body_len: u64 = tables.section.items(.body_len)[section];
+        if (heaps.items(.fault_at)[heap] > body_len) @panic("a heap table fault lies outside the body");
+        const pool = @backingInt(heaps.items(.pool)[heap]);
+        if ((pool >= 0) != (heaps.items(.form)[heap] == .inlined)) @panic("a heap table's pool does not follow its form");
+        if (pool < 0) {
+            bodies += body_len;
+            continue;
+        }
+        if (pool >= pools.len or @backingInt(pools.items(.section)[@intCast(pool)]) != section or pools.items(.frame)[@intCast(pool)] != .inline_pool) @panic("a heap table's pool is not the pool of its section");
+        if (heaps.items(.fault)[heap] != .none) continue;
+        const inline_types = pools.items(.types_count)[@intCast(pool)];
+        for (tables.type_word.items(.value)[pools.items(.top_level_first)[@intCast(pool)]..][0..pools.items(.top_level_count)[@intCast(pool)]]) |index| {
+            if (index >= inline_types) @panic("a heap entry names no inline descriptor");
+        }
+    }
     if (types != rows.len) @panic("the pools do not account for every type");
     if (words != tables.type_word.len) @panic("the types do not account for every word");
     if (texts != tables.type_text.len) @panic("the types do not account for every text");
     if (bodies > @as(u64, tables.file.len) + tables.inflated.len) @panic("the bodies decoded for types outgrow the bytes");
-    const bound = 2 * bodies / lw.tables.min_descriptor_bytes;
+    const bound = 2 * pool_bodies / lw.tables.min_descriptor_bytes;
     if (rows.len > bound or tables.type_word.len > bound or tables.type_text.len > bodies) @panic("the type tables outgrow their bodies");
 }
 
@@ -334,6 +385,9 @@ pub fn main(init: std.process.Init) !void {
     var opened: usize = 0;
     var typed: usize = 0;
     var faulted: usize = 0;
+    var mapped: usize = 0;
+    var map_faults: usize = 0;
+    var retained: usize = 0;
     var index: usize = seed % stride;
     while (index < files.items.len) : (index += stride) {
         const file = files.items[index];
@@ -398,6 +452,21 @@ pub fn main(init: std.process.Init) !void {
                     try fuzzTypeEdits(gpa, random, if (random.boolean()) body else scratch.items, payload);
                     faulted += @intFromBool(doc.tables.type_pool.items(.fault)[0] != .none);
                 }
+                if ((tag == lw.catalogue.BlockTag.tm80.word() or tag == lw.catalogue.BlockTag.dthp.word()) and body.len != 0) {
+                    current_stage = .maps;
+                    scratch.clearRetainingCapacity();
+                    try scratch.appendSlice(gpa, body);
+                    mutate(random, scratch.items);
+                    if (round % cut_maps_every == cut_maps_every - 1) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
+                    const loose = [_]lw.LooseSection{.{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(scratch.items.len), .body_at = 0, .body_len = @intCast(scratch.items.len), .compressed = 0 }};
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{ .heaps = false });
+                    defer doc.deinit(gpa);
+                    checkDoc(&doc);
+                    mapped += 1;
+                    for (doc.tables.type_map.items(.fault)) |fault| map_faults += @intFromBool(fault != .none);
+                    for (doc.tables.type_heap.items(.fault)) |fault| map_faults += @intFromBool(fault != .none);
+                    for (doc.tables.type_heap.items(.form)) |form| retained += @intFromBool(form == .retained);
+                }
                 if (sections.items(.compressed)[row] != 0) {
                     current_stage = .stream;
                     const stored = whole.stored(@fromBackingInt(@intCast(row)));
@@ -419,5 +488,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained });
 }

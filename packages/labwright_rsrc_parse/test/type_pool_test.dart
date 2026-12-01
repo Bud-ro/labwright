@@ -145,24 +145,26 @@ void main() {
     expect((h['cluster'], h['string'], h['boolean'], h.keys.first), (3, 1, 1, 'cluster'));
   });
 
-  test('decodeTypeMap (TM80): word list, or inline descriptors and entries behind a zero word', () {
+  test('a type map is a view of its row: flags by entry, the inline types, or the fault it names', () {
     final indexed = ViTypeMap(hx('0003 0004 8000d000 2000 8000d001')) as ViTypeMapIndexed;
     expect((indexed.count, indexed.indexShift), (3, 4));
     expect([for (var i = 0; i < 3; i++) indexed.flagsAt(i)], [0xd000, 0x2000, 0xd001]);
-    expect(indexed.serialize(), indexed.serialize());
-    final inline = ViTypeMap(
-      u8([
-        0,
-        0,
-        0,
-        2,
-        ...descriptor(TypeCode.boolean, [], name: 'Boolean'),
-        ...descriptor(TypeCode.u32, [], name: 'flg'),
-        ...hx('0003 0000 1000 0001 2000 0001 80080000'),
-      ]),
-    );
-    expect(inline, isA<ViTypeMapInline>());
-    expect((inline as ViTypeMapInline).types.map((t) => t.label), ['Boolean', 'flg']);
+    expect(indexed.serialize(), hx('0003 0004 8000d000 2000 8000d001'));
+    expect(() => indexed.flagsAt(3), throwsRangeError);
+    final inline =
+        ViTypeMap(
+              u8([
+                0,
+                0,
+                0,
+                2,
+                ...descriptor(TypeCode.boolean, [], name: 'Boolean'),
+                ...descriptor(TypeCode.u32, [], name: 'flg'),
+                ...hx('0003 0000 1000 0001 2000 0001 80080000'),
+              ]),
+            )
+            as ViTypeMapInline;
+    expect(inline.types.map((t) => t.label), ['Boolean', 'flg']);
     expect(
       [for (var i = 0; i < inline.count; i++) (inline.typeIndexAt(i), inline.flagsAt(i))],
       [
@@ -171,18 +173,16 @@ void main() {
         (1, 0x80000),
       ],
     );
-    expect(() => ViTypeMap(hx('0003 0004 8000')), throwsA(isA<AssertionError>()));
     expect(
-      () => ViTypeMap(u8([0, 0, 0, 1, ...descriptor(TypeCode.boolean, []), ...hx('0001 0002 0000')])),
-      throwsA(isA<AssertionError>()),
+      () => ViTypeMap(hx('0003 0004 8000')),
+      throwsA(isA<ViFormatException>().having((e) => e.message, 'message', 'type map: word at 4')),
     );
-    expect(() => ViTypeMap(hx('00')), throwsA(isA<AssertionError>()));
   });
 
-  test('decodeDataTypeHeap (DTHP): two words, one word, inline descriptors and entries, or a retained body', () {
+  test('a data-type heap table is a view of its row: the form, its words, the inline types and entries', () {
     final compact = ViDataTypeHeap(hx('00170004')) as ViDataTypeHeapCompact;
     expect((compact.heapTypeCount, compact.firstTopLevelIndex, compact.viTypeIndexBase), (0x17, 4, 2));
-    expect((ViDataTypeHeap(hx('0000')) as ViDataTypeHeapWord).word, 0);
+    expect((ViDataTypeHeap(hx('1234')) as ViDataTypeHeapWord).word, 0x1234);
     final inline =
         ViDataTypeHeap(
               u8([0, 0, 0, 1, ...descriptor(TypeCode.boolean, [], name: 'Auto Stop'), ...hx('0002 0000 0000')]),
@@ -194,7 +194,22 @@ void main() {
       ViDataTypeHeap(u8([0, 0, 0, 1, ...descriptor(TypeCode.boolean, [])])),
       isA<ViDataTypeHeapRetained>(),
     );
-    expect(ViDataTypeHeap(u8([0, 0, 0, 0, ...'DTHP'.codeUnits, 0, 0, 0, 0x44])), isA<ViDataTypeHeapRetained>());
-    expect(() => ViDataTypeHeap(hx('00')), throwsA(isA<AssertionError>()));
+    expect(
+      () => ViDataTypeHeap(hx('00')),
+      throwsA(isA<ViFormatException>().having((e) => e.message, 'message', 'data-type heap table: truncated at 1')),
+    );
+  });
+
+  test('a parsed file gives the map and heap table of a section from its rows', () {
+    final doc = ViDoc.parse(
+      buildRsrc([
+        (tag: 'TM80', sections: [hx('0001 0001 2000')]),
+        (tag: 'DTHP', sections: [hx('0003 0002')]),
+      ]),
+    );
+    final map = ViTypeMap.ofSection(doc.sections.firstWhere((s) => s.tag == 'TM80')) as ViTypeMapIndexed;
+    final heap = ViDataTypeHeap.ofSection(doc.sections.firstWhere((s) => s.tag == 'DTHP')) as ViDataTypeHeapCompact;
+    expect((map.count, map.indexShift, map.flagsAt(0), heap.heapTypeCount, heap.viTypeIndexBase), (1, 1, 0x2000, 3, 0));
+    expect((doc.tables.typeMap.length, doc.tables.typeHeap.length), (1, 1));
   });
 }

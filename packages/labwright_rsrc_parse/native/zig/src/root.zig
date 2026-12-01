@@ -11,6 +11,7 @@ pub const inflate = @import("inflate.zig");
 pub const snippet = @import("snippet.zig");
 pub const spans = @import("spans.zig");
 pub const tables = @import("tables.zig");
+pub const type_map = @import("type_map.zig");
 pub const types = @import("types.zig");
 
 pub const Block = builder.Block;
@@ -45,7 +46,7 @@ pub const Doc = struct {
         try inflate.inflateSections(&b, file);
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
-        if (options.types) try types.decodePools(&b, file);
+        if (options.types) try types.decodeSections(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
@@ -76,7 +77,7 @@ pub const Doc = struct {
         b.inflated = try gpa.dupe(u8, inflated);
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
-        if (options.types) try types.decodePools(&b, file);
+        if (options.types) try types.decodeSections(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
