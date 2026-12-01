@@ -62,6 +62,24 @@ void main() {
     );
   });
 
+  test('a searched label does not start at a space inside it: the byte that pads a label is zero', () {
+    const name = 'RPC Messages Folder (ProjectItem) out';
+    final refnum = ViTypePool(
+      poolOf([
+        descriptor(TypeCode.refnum, [0, 0], name: name),
+      ]),
+    )[0];
+    expect((refnum.label, refnum.undecoded.length), (name, 0));
+    expect(
+      () => ViTypePool(
+        poolOf([
+          u8([0, 8, 0x40, TypeCode.boolean, 2, 0x61, 0x62, 7]),
+        ]),
+      ),
+      throwsA(isA<AssertionError>()),
+    );
+  });
+
   test('clusters index their members; fields resolve against the pool', () {
     final pool = ViTypePool(
       poolOf([

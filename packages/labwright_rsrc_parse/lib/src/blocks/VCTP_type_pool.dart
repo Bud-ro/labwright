@@ -271,7 +271,7 @@ sealed class ViType {
 
   static bool _labelEndsAt(Uint8List bytes, int at, int end) {
     final n = bytes[at];
-    return at + 1 + n + ((1 + n) & 1) == end;
+    return at + 1 + n + ((1 + n) & 1) == end && (n.isOdd || bytes[end - 1] == 0);
   }
 
   static int _findLabel(Uint8List bytes, int offset, int length, int bodyEnd, bool exact) {
