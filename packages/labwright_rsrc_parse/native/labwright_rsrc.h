@@ -59,6 +59,7 @@ typedef enum lw_parse_flag {
   LW_PARSE_HEAPS = 1 << 0, /* Walk the `BDHb` and `FPHb` sections into the heap tables. */
   LW_PARSE_SPANS = 1 << 1, /* Frame every record of the walked heaps into `span`, decode it and grade how far it is decoded. */
   LW_PARSE_TYPES = 1 << 2, /* Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, every `DTHP` section into `type_heap` and every own `DFDS` section into `data_space`. */
+  LW_PARSE_BLOCKS = 1 << 3, /* Decode the body of every section whose tag has a declared layout into `block_decode`, a row per section. */
 } lw_parse_flag;
 
 typedef enum lw_emit_flag {
@@ -197,6 +198,17 @@ typedef enum lw_data_space_fault {
   LW_DATA_SPACE_FAULT_TAIL = 9, /* The stored values stop short of the end of the body. */
 } lw_data_space_fault;
 
+/* Why the body of a section does not fit the layout its tag declares. */
+typedef enum lw_block_fault {
+  LW_BLOCK_FAULT_NONE = 0, /* The fields tile the body, or the tag declares no layout. */
+  LW_BLOCK_FAULT_TRUNCATED = 1, /* The body ends before a field every body holds. */
+  LW_BLOCK_FAULT_EXTENT = 2, /* A count or a length names more than the bytes after it hold. */
+  LW_BLOCK_FAULT_TAIL = 3, /* The fields stop short of the end of the body. */
+  LW_BLOCK_FAULT_ORDER = 4, /* A run of rising words does not rise. */
+  LW_BLOCK_FAULT_VALUE = 5, /* A field holds a value its layout excludes. */
+  LW_BLOCK_FAULT_UNREAD = 6, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read. */
+} lw_block_fault;
+
 /* The body grammar a type code selects. */
 typedef enum lw_type_shape {
   LW_TYPE_SHAPE_EMPTY = 0, /* No body: void, boolean, C string, variant and the bare pointer. */
@@ -215,6 +227,17 @@ typedef enum lw_type_shape {
   LW_TYPE_SHAPE_POLY_VI = 13, /* An id word, `value`. */
   LW_TYPE_SHAPE_UNKNOWN = 14, /* A code whose body is not decoded. */
 } lw_type_shape;
+
+/* The layout a section tag declares for its body. */
+typedef enum lw_block_layout {
+  LW_BLOCK_LAYOUT_NONE = 0, /* The tag declares no layout. */
+  LW_BLOCK_LAYOUT_MAX_UID = 1, /* `ViMaxUid`, the body of `MUID`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_DATA = 2, /* `ViConnectorPaneData`, the body of `CPD2`. */
+  LW_BLOCK_LAYOUT_TITLE = 3, /* `ViTitle`, the body of `TITL`. */
+  LW_BLOCK_LAYOUT_SIGNATURE = 4, /* `ViSignature`, the body of `RTSG`, `OBSG`, `CCSG`. */
+  LW_BLOCK_LAYOUT_SOURCE_SIGNATURE = 5, /* `ViSourceSignature`, the body of `SCSR`. */
+  LW_BLOCK_LAYOUT_DLDR_RECORD = 6, /* `ViDldrRecord`, the body of `DLDR`. */
+} lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
 typedef enum lw_object_field {
@@ -522,6 +545,16 @@ typedef enum lw_column_id {
   LW_DATA_SPACE_SLOT_TOP_LEVEL, /* For an indexed map, the position of the entry's type in the top-level list of the pool, from 0; for an inline map, its descriptor index. */
   LW_DATA_SPACE_SLOT_BYTES_AT, /* The flattened value, within the section's body: the offset of the first byte */
   LW_DATA_SPACE_SLOT_BYTES_LEN, /* The flattened value, within the section's body: the number of bytes */
+  /* block_decode: One row per row of `section`, in the same order, when the parse decodes blocks. */
+  LW_BLOCK_DECODE_LAYOUT, /* A `BlockLayout`: the layout the tag declares. */
+  LW_BLOCK_DECODE_FAULT, /* A `BlockFault`. */
+  LW_BLOCK_DECODE_FAULT_AT, /* Where in the body the fault lies; 0 without one. */
+  LW_BLOCK_DECODE_END, /* How far the fields reach: the length of the body when they tile it. */
+  LW_BLOCK_DECODE_UNDECODED, /* The bytes before `end` that lie in fields the layout declares undecoded. */
+  LW_BLOCK_DECODE_ITEMS_FIRST, /* The section's rows of `block_item`: one per field that follows a field the data sizes, then one per element of each run of elements the data sizes, in body order: the first row */
+  LW_BLOCK_DECODE_ITEMS_COUNT, /* The section's rows of `block_item`: one per field that follows a field the data sizes, then one per element of each run of elements the data sizes, in body order: the number of rows */
+  /* block_item: Where the fields and run elements the data places lie, grouped by section. */
+  LW_BLOCK_ITEM_AT, /* The offset of the field or element within the section's body. */
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
@@ -555,6 +588,7 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U32, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32, LW_U32, LW_U32,
   LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_I32, LW_U32, LW_U8,
   LW_U32, LW_I32, LW_I32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
+  LW_U32, LW_U32, LW_U8, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32,
   LW_U32, LW_U32, LW_U8, LW_U8, LW_U8, LW_U8,
 };
 

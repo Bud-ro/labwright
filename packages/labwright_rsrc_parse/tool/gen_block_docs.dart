@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc_parse/src/byte_layout.dart';
 
+import 'block_schema.dart' as schema;
 import 'catalogue_schema.dart';
 
 const _fenceOpen = '/// ```text';
@@ -27,7 +28,8 @@ final _accessor = RegExp(
 );
 
 void main() {
-  final lib = Directory('${File.fromUri(Platform.script).parent.parent.path}/lib/src');
+  final package = File.fromUri(Platform.script).parent.parent.path;
+  final lib = Directory('$package/lib/src');
   final files = [
     ...Directory('${lib.path}/blocks').listSync().whereType<File>().where((f) => f.path.endsWith('.dart')),
     File('${lib.path}/pth0.dart'),
@@ -41,6 +43,10 @@ void main() {
       if (classes.containsKey(c.name)) throw StateError('${c.name} is declared twice');
       classes[c.name] = c;
     }
+  }
+  for (final c in _declaredClasses()) {
+    if (classes.containsKey(c.name)) throw StateError('${c.name} is declared twice');
+    classes[c.name] = c;
   }
   for (final c in classes.values) {
     c.resolve(classes);
@@ -72,8 +78,10 @@ void main() {
   final docs = File('${lib.path}/generated/block_docs.dart')
     ..parent.createSync()
     ..writeAsStringSync(_docsSource(tagsOf, classes));
-  final format = Process.runSync('dart', ['format', docs.path]);
+  final views = File('${lib.path}/generated/block_views.dart')..writeAsStringSync(_viewsSource(classes));
+  final format = Process.runSync('dart', ['format', docs.path, views.path]);
   if (format.exitCode != 0) throw StateError('dart format failed: ${format.stderr}');
+  File('$package/native/zig/src/block_layouts.zig').writeAsStringSync(_layoutsZig());
 }
 
 /// One `static const` field of a layout class: its identifier, doc comment and initializer.
@@ -310,21 +318,36 @@ List<String> _splitArgs(String text) {
 
 /// The `BlockTag` members naming each layout class, in enum order, as (member, tag) pairs.
 Map<String, List<(String, String)>> _tagsByClass(File blockTag, Map<String, _LayoutClass> classes) {
-  final out = <String, List<(String, String)>>{};
   final source = blockTag.readAsStringSync();
   final start = source.indexOf('ByteLayout? _layoutOf(');
   final layouts = source.substring(start, source.indexOf('};', start));
-  final tagOf = {
-    for (final entry in catalogues.singleWhere((catalogue) => catalogue.name == 'BlockTag').entries)
-      entry.name: entry.key! as String,
-  };
+  final classOf = <String, String>{};
   for (final m in RegExp(r'BlockTag\.(\w+) => (\w+)\.(\w+),').allMatches(layouts)) {
     final className = m.group(3) == 'layout' ? m.group(2)! : '${m.group(2)}.${m.group(3)}';
     if (!classes.containsKey(className)) throw StateError('BlockTag.${m.group(1)} names no layout class $className');
-    (out[className] ??= []).add((m.group(1)!, tagOf[m.group(1)]!));
+    classOf[m.group(1)!] = className;
+  }
+  for (final block in schema.blocks) {
+    for (final tag in block.tags) {
+      final member = _tagMember(tag);
+      if (classOf.containsKey(member)) {
+        throw StateError('BlockTag.$member has a layout in block_tag.dart and a declared one');
+      }
+      classOf[member] = block.name;
+    }
+  }
+  final out = <String, List<(String, String)>>{};
+  for (final entry in _blockTags) {
+    final className = classOf[entry.name];
+    if (className != null) (out[className] ??= []).add((entry.name, entry.key! as String));
   }
   return out;
 }
+
+final List<Entry> _blockTags = catalogues.singleWhere((catalogue) => catalogue.name == 'BlockTag').entries;
+
+String _tagMember(String tag) =>
+    _blockTags.singleWhere((entry) => entry.key == tag, orElse: () => throw StateError('no BlockTag is `$tag`')).name;
 
 List<String> _render(_LayoutClass c, Map<String, _LayoutClass> classes) {
   final rows = <(String offset, String size, String name, String type, String meaning)>[];
@@ -475,3 +498,340 @@ String _fieldDoc(_FieldDecl decl, Map<String, _LayoutClass> classes, String inde
 }
 
 String _quote(String text) => "'${text.replaceAll(r'\', r'\\').replaceAll("'", r"\'").replaceAll(r'$', r'\$')}'";
+
+const _floatSize = 4;
+const _pascalLengthSize = 1;
+const _proseWidth = 100;
+
+int _minSize(schema.Fld field) => switch (field) {
+  schema.Int(:final word) => word.size,
+  schema.Float() => _floatSize,
+  schema.Bytes(:final extent) || schema.Unknown(:final extent) => extent.length ?? 0,
+  schema.Words(:final word, :final extent) => (extent.length ?? 0) * word.size,
+  schema.PStr() => _pascalLengthSize,
+  schema.PStrs(:final extent) => (extent.length ?? 0) * _pascalLengthSize,
+  schema.Records(:final record, :final extent) => (extent.length ?? 0) * _minSizeOf(record.fields),
+};
+
+int _minSizeOf(Iterable<schema.Fld> fields) => fields.fold(0, (sum, field) => sum + _minSize(field));
+
+bool _isFixed(schema.Fld field) => switch (field) {
+  schema.Int() || schema.Float() => true,
+  schema.Bytes(:final extent) || schema.Unknown(:final extent) || schema.Words(:final extent) => extent.length != null,
+  schema.PStr() || schema.PStrs() => false,
+  schema.Records(:final record, :final extent) => extent.length != null && record.fields.every(_isFixed),
+};
+
+schema.Extent? _extentOf(schema.Fld field) => switch (field) {
+  schema.Bytes(:final extent) ||
+  schema.Unknown(:final extent) ||
+  schema.Words(:final extent) ||
+  schema.PStrs(:final extent) ||
+  schema.Records(:final extent) => extent,
+  schema.Int() || schema.Float() || schema.PStr() => null,
+};
+
+void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
+  final names = <String>{};
+  var optional = false, rest = false;
+  for (final field in fields) {
+    final where = '$owner.${field.name}';
+    if (!names.add(field.name)) throw StateError('$where is declared twice');
+    if (rest) throw StateError('$where follows a field that runs to the end of the body');
+    if (field.optional) {
+      if (!top) throw StateError('$where: only a field of a block may be optional');
+      optional = true;
+    } else if (optional) {
+      throw StateError('$where: a required field follows an optional one');
+    }
+    final extent = _extentOf(field);
+    if (extent?.count case final count?) {
+      final counter = fields.takeWhile((f) => f != field).where((f) => f.name == count).firstOrNull;
+      if (counter is! schema.Int) throw StateError('$where: the count `$count` is not an integer field before it');
+    }
+    rest = extent != null && extent.isRest;
+    if (field.optional && !rest && !_isFixed(field)) throw StateError('$where: an optional field has a fixed size');
+    if (field case schema.Records(:final record)) {
+      if (_minSizeOf(record.fields) == 0) throw StateError('$where: a record takes at least one byte');
+      _validate(record.name, record.fields, top: false);
+    }
+    if (field case schema.Words(:final word) when word != schema.Word.u16 && word != schema.Word.u32) {
+      throw StateError('$where: a run of ${word.name} has no Dart field');
+    }
+  }
+}
+
+String _initializer(schema.Fld field, int offset) {
+  final args = <String>['$offset'];
+  void extent(schema.Extent extent, String fixed) {
+    if (extent.length case final length?) args.add('$fixed: $length');
+    if (extent.count case final count?) args.add('count: _$count');
+  }
+
+  final String ctor;
+  switch (field) {
+    case schema.Int(:final word, :final little):
+      if (little && word.hasEndian) args.add('endian: Endian.little');
+      ctor = word.dartField;
+    case schema.Float(:final little):
+      if (little) args.add('endian: Endian.little');
+      ctor = 'F32';
+    case schema.Bytes():
+      extent(field.extent, 'size');
+      ctor = 'Bytes';
+    case schema.Unknown():
+      if (field.extent.count != null) throw StateError('${field.name}: an undecoded run has a size or runs to the end');
+      extent(field.extent, 'size');
+      ctor = 'Unknown';
+    case schema.Words(:final word, :final little):
+      if (little) args.add('endian: Endian.little');
+      extent(field.extent, 'length');
+      ctor = '${word.dartField}List';
+    case schema.PStr():
+      ctor = 'PStr';
+    case schema.PStrs():
+      extent(field.extent, 'length');
+      ctor = 'PStrList';
+    case schema.Records(:final record):
+      args.add('${record.name}.layout');
+      extent(field.extent, 'length');
+      ctor = 'Entries';
+  }
+  if (field.optional) args.add('optional: true');
+  return '$ctor(${args.join(', ')})';
+}
+
+int _offsetOf(List<schema.Fld> fields, schema.Fld field) => _minSizeOf(fields.takeWhile((f) => f != field));
+
+_LayoutClass _declaredClass(String name, List<schema.Fld> fields) {
+  final decls = [
+    for (final field in fields) _FieldDecl('_${field.name}', field.doc, _initializer(field, _offsetOf(fields, field))),
+  ];
+  return _LayoutClass(name, decls, [for (final decl in decls) decl.name]);
+}
+
+Iterable<schema.Rec> _recordsOf(List<schema.Fld> fields) sync* {
+  for (final field in fields) {
+    if (field case schema.Records(:final record)) {
+      yield* _recordsOf(record.fields);
+      yield record;
+    }
+  }
+}
+
+List<schema.Rec> get _declaredRecords {
+  final seen = <String, schema.Rec>{};
+  for (final block in schema.blocks) {
+    for (final record in _recordsOf(block.fields)) {
+      final known = seen[record.name];
+      if (known != null && !identical(known, record)) throw StateError('${record.name} is declared twice');
+      seen[record.name] = record;
+    }
+  }
+  return seen.values.toList();
+}
+
+List<_LayoutClass> _declaredClasses() {
+  for (final block in schema.blocks) {
+    _validate(block.name, block.fields, top: true);
+  }
+  return [
+    for (final record in _declaredRecords) _declaredClass(record.name, record.fields),
+    for (final block in schema.blocks) _declaredClass(block.name, block.fields),
+  ];
+}
+
+List<String> _wrapDoc(String text, {String indent = ''}) {
+  final lines = <String>[];
+  for (final paragraph in text.split('\n\n')) {
+    if (lines.isNotEmpty) lines.add('$indent///');
+    var line = StringBuffer('$indent///');
+    for (final word in paragraph.split(' ')) {
+      if (line.length > indent.length + 3 && line.length + 1 + word.length > _proseWidth) {
+        lines.add(line.toString());
+        line = StringBuffer('$indent///');
+      }
+      line.write(' $word');
+    }
+    lines.add(line.toString());
+  }
+  return lines;
+}
+
+void _dartMembers(StringBuffer out, List<schema.Fld> fields) {
+  for (final field in fields) {
+    final name = field.as ?? field.name, at = '_${field.name}';
+    void getter(String type, String read) {
+      if (field.access == schema.Access.none) return;
+      _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+      out.writeln(
+        field.optional ? '  $type? get $name => $at.isIn(view) ? $read : null;\n' : '  $type get $name => $read;\n',
+      );
+    }
+
+    switch (field) {
+      case schema.Int():
+        getter('int', '$at.read(view)');
+        if (field.access == schema.Access.write) out.writeln('  set $name(int value) => $at.write(view, value);\n');
+      case schema.Float():
+        getter('double', '$at.read(view)');
+      case schema.Bytes() || schema.Unknown():
+        getter('Uint8List', '$at.read(view)');
+      case schema.PStr():
+        getter('String', '$at.read(view)');
+      case schema.Words(:final indexed):
+        if (!indexed) continue;
+        out.writeln('  int get length => $at.lengthIn(view);\n');
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        out.writeln(
+          '  int operator [](int index) => $at.at(view, RangeError.checkValidIndex(index, this, null, length));\n',
+        );
+      case schema.PStrs() || schema.Records():
+        throw StateError('${field.name}: a run the data sizes has no generated accessor');
+    }
+  }
+  for (final field in fields) {
+    out.writeln('  static const _${field.name} = ${_initializer(field, _offsetOf(fields, field))};');
+  }
+  out.writeln('\n  static const layout = ByteLayout([${fields.map((field) => '_${field.name}').join(', ')}]);');
+}
+
+String _viewsSource(Map<String, _LayoutClass> classes) {
+  final out = StringBuffer()
+    ..writeln('// Generated by tool/gen_block_docs.dart from tool/block_schema.dart; do not edit.')
+    ..writeln()
+    ..writeln("import 'dart:typed_data';")
+    ..writeln()
+    ..writeln("import '../block_view.dart';")
+    ..writeln("import '../byte_layout.dart';")
+    ..writeln("import '../doc/vi_doc.dart';")
+    ..writeln("import 'catalogue.dart';")
+    ..writeln("import 'doc_tables.dart';");
+  for (final block in schema.blocks) {
+    final tags = block.tags.map((tag) => '`$tag`').join(' / ');
+    final names = 'BlockLayout.${block.layout}, BlockTag.${_tagMember(block.tags.first)}';
+    out
+      ..writeln()
+      ..writeln('/// $tags - ${block.title}: [${block.name}]')
+      ..writeln('///')
+      ..writeln(_wrapDoc(block.doc).join('\n'))
+      ..writeln('///')
+      ..writeln(_fenceOpen)
+      ..writeln(_render(classes[block.name]!, classes).join('\n'))
+      ..writeln(_fenceClose)
+      ..writeln('final class ${block.name} extends BlockView {')
+      ..writeln('  /// The view of [bytes] decoded as a loose `${block.tags.first}` section.')
+      ..writeln('  ${block.name}(Uint8List bytes) : super($names, bytes);\n')
+      ..writeln('  /// The view of a parsed [section].')
+      ..writeln('  ${block.name}.ofSection(ViSection section) : super.ofSection($names, section);\n');
+    _dartMembers(out, block.fields);
+    out.writeln('}');
+  }
+  void registry(String doc, String signature, String member) {
+    out
+      ..writeln('\n/// $doc')
+      ..writeln('$signature => switch (tag) {');
+    for (final block in schema.blocks) {
+      for (final tag in block.tags) {
+        out.writeln('  BlockTag.${_tagMember(tag)} => ${block.name}.$member,');
+      }
+    }
+    out
+      ..writeln('  _ => null,')
+      ..writeln('};');
+  }
+
+  registry(
+    'The decoder of each tag with a declared layout.',
+    'BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag)',
+    'new',
+  );
+  registry(
+    'The byte layout of each tag with a declared layout.',
+    'ByteLayout? declaredLayoutOf(BlockTag tag)',
+    'layout',
+  );
+  return out.toString();
+}
+
+String _snakeCase(String name) =>
+    name.replaceAllMapped(RegExp('(?<=[a-z0-9])[A-Z]'), (match) => '_${match[0]}').toLowerCase();
+
+String _zigName(String className) => _snakeCase(className.startsWith('Vi') ? className.substring(2) : className);
+
+String _zigExtent(schema.Extent extent, List<schema.Fld> fields) {
+  if (extent.length case final length?) return '.{ .fixed = $length }';
+  if (extent.count case final count?) return '.{ .counted = ${fields.indexWhere((f) => f.name == count)} }';
+  return '.rest';
+}
+
+String _zigScalar(schema.Word word, bool little) => '.{ .word = .${word.name}${little ? ', .endian = .little' : ''} }';
+
+String _zigKind(schema.Fld field, List<schema.Fld> fields) => switch (field) {
+  schema.Int(:final word, :final little) => '.{ .int = ${_zigScalar(word, little)} }',
+  schema.Float(:final little) => '.{ .float = .${little ? 'little' : 'big'} }',
+  schema.Bytes(:final extent) => '.{ .bytes = ${_zigExtent(extent, fields)} }',
+  schema.Unknown(:final extent, :final lead) =>
+    '.{ .unknown = .{ .extent = ${_zigExtent(extent, fields)}${lead == null ? '' : ', .lead = $lead'} } }',
+  schema.Words(:final word, :final little, :final extent, :final rising, :final stride) =>
+    '.{ .words = .{ .scalar = ${_zigScalar(word, little)}, .extent = ${_zigExtent(extent, fields)}'
+        '${rising ? ', .rising = true' : ''}${stride == 1 ? '' : ', .stride = $stride'} } }',
+  schema.PStr() => '.pstr',
+  schema.PStrs(:final extent) => '.{ .pstrs = ${_zigExtent(extent, fields)} }',
+  schema.Records(:final record, :final extent) =>
+    '.{ .records = .{ .fields = &${_zigName(record.name)}, .extent = ${_zigExtent(extent, fields)} } }',
+};
+
+void _zigFields(StringBuffer out, String name, List<schema.Fld> fields) {
+  out.writeln('pub const $name = [_]Field{');
+  for (final field in fields) {
+    final optional = field.optional && _isFixed(field) ? ', .optional = true' : '';
+    out.writeln('    .{ .name = "${_snakeCase(field.name)}", .kind = ${_zigKind(field, fields)}$optional },');
+  }
+  out.writeln('};\n');
+}
+
+String _layoutsZig() {
+  final records = _declaredRecords;
+  final most = [
+    for (final record in records) record.fields.length,
+    for (final block in schema.blocks) block.fields.length,
+  ].fold(0, (most, length) => length > most ? length : most);
+  final out = StringBuffer()
+    ..writeln('// Generated by tool/gen_block_docs.dart from tool/block_schema.dart; do not edit.')
+    ..writeln('const blocks = @import("blocks.zig");')
+    ..writeln('const catalogue = @import("catalogue.zig");')
+    ..writeln('const t = @import("tables.zig");')
+    ..writeln('const Field = blocks.Field;')
+    ..writeln('const Tag = catalogue.BlockTag;')
+    ..writeln()
+    ..writeln('pub const max_fields = $most;')
+    ..writeln();
+  for (final record in records) {
+    _zigFields(out, _zigName(record.name), record.fields);
+  }
+  for (final block in schema.blocks) {
+    _zigFields(out, _zigName(block.name), block.fields);
+  }
+  out
+    ..writeln('pub fn fieldsOf(layout: t.BlockLayout) []const Field {')
+    ..writeln('    return switch (layout) {')
+    ..writeln('        .none => &.{},');
+  for (final block in schema.blocks) {
+    out.writeln('        .${_zigName(block.name)} => &${_zigName(block.name)},');
+  }
+  out
+    ..writeln('    };')
+    ..writeln('}\n')
+    ..writeln('pub fn layoutOf(tag: u32) t.BlockLayout {')
+    ..writeln('    return switch (tag) {');
+  for (final block in schema.blocks) {
+    final tags = block.tags.map((tag) => '@backingInt(Tag.${_tagMember(tag)})').join(', ');
+    out.writeln('        $tags => .${_zigName(block.name)},');
+  }
+  out
+    ..writeln('        else => .none,')
+    ..writeln('    };')
+    ..writeln('}');
+  return out.toString();
+}

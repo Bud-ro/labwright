@@ -3,6 +3,8 @@ const Allocator = std.mem.Allocator;
 const builder = @import("builder.zig");
 const emit_file = @import("emit.zig");
 
+pub const block_layouts = @import("block_layouts.zig");
+pub const blocks = @import("blocks.zig");
 pub const bytes = @import("bytes.zig");
 pub const catalogue = @import("catalogue.zig");
 pub const container = @import("container.zig");
@@ -32,6 +34,7 @@ pub const ParseOptions = struct {
     heaps: bool = true,
     spans: bool = false,
     types: bool = true,
+    blocks: bool = true,
     diagnostic: ?*Diagnostic = null,
 };
 
@@ -48,6 +51,7 @@ pub const Doc = struct {
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
         if (options.types) try types.decodeSections(&b, file);
+        if (options.blocks) try blocks.decodeSections(&b, file);
         return .fromBlock(try b.seal(file));
     }
 
@@ -79,6 +83,7 @@ pub const Doc = struct {
         if (options.heaps) try heap.walkHeaps(&b, file);
         if (options.spans) try spans.frameHeaps(&b, file);
         if (options.types) try types.decodeSections(&b, file);
+        if (options.blocks) try blocks.decodeSections(&b, file);
         return .fromBlock(try b.seal(file));
     }
 

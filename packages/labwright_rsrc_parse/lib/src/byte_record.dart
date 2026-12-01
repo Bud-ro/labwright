@@ -9,6 +9,8 @@ abstract base class ByteRecord {
     layout.check(view);
   }
 
+  ByteRecord.decoded(Uint8List bytes) : view = ByteData.sublistView(bytes);
+
   final ByteData view;
 
   Uint8List serialize() => Uint8List.sublistView(view);

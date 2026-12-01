@@ -43,6 +43,7 @@ abstract final class ParseFlag {
   static const int heaps = 1;
   static const int spans = 2;
   static const int types = 4;
+  static const int blocks = 8;
 }
 
 abstract final class EmitFlag {
@@ -57,7 +58,7 @@ const int looseSectionWords = 8;
 const int editWords = 3;
 const int typeSpecWords = 7;
 const int blockSizeBytes = Uint64List.bytesPerElement;
-const int _columnCount = 206;
+const int _columnCount = 214;
 const int _columnOffsetAt = 1;
 const int _columnLenAt = _columnOffsetAt + _columnCount;
 const int _headerWords = _columnLenAt + _columnCount;
@@ -195,10 +196,10 @@ DocTables bindTables(Uint8List document) {
   final block = document.buffer;
   final header = block.asUint64List(0, _headerWords);
   return DocTables(
-    file: _u8(block, header, 202),
-    inflated: _u8(block, header, 203),
-    strings: _u8(block, header, 204),
-    spanStrings: _u8(block, header, 205),
+    file: _u8(block, header, 210),
+    inflated: _u8(block, header, 211),
+    strings: _u8(block, header, 212),
+    spanStrings: _u8(block, header, 213),
     container: ContainerTable.of(
       header[_columnLenAt + 0],
       _u16(block, header, 0),
@@ -473,5 +474,16 @@ DocTables bindTables(Uint8List document) {
       _u32(block, header, 200),
       _u32(block, header, 201),
     ),
+    blockDecode: BlockDecodeTable.of(
+      header[_columnLenAt + 202],
+      _u8(block, header, 202),
+      _u8(block, header, 203),
+      _u32(block, header, 204),
+      _u32(block, header, 205),
+      _u32(block, header, 206),
+      _u32(block, header, 207),
+      _u32(block, header, 208),
+    ),
+    blockItem: BlockItemTable.of(header[_columnLenAt + 209], _u32(block, header, 209)),
   );
 }

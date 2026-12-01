@@ -48,7 +48,7 @@ final class NativeDoc {
 }
 
 int _parseFlags({required bool heaps, required bool spans, required bool types}) =>
-    (heaps ? ParseFlag.heaps : 0) | (spans ? ParseFlag.spans : 0) | (types ? ParseFlag.types : 0);
+    (heaps ? ParseFlag.heaps : 0) | (spans ? ParseFlag.spans : 0) | (types ? ParseFlag.types : 0) | ParseFlag.blocks;
 
 NativeDoc parseNative(Uint8List file, {required bool heaps, bool spans = false, bool types = true}) {
   final out = Uint64List(1), detail = Uint64List(1);

@@ -2020,3 +2020,96 @@ test "a data space is paired with the map of its index, else the first, and need
     defer broken.deinit(gpa);
     try testing.expectEqualSlices(t.DataSpaceFault, &.{.context}, broken.tables.data_space.items(.fault));
 }
+
+fn expectBlock(expected: t.BlockFault, at: u32, comptime tag: *const [4]u8, body: []const u8) !void {
+    const doc = try parseSection(tag, body);
+    defer doc.deinit(gpa);
+    const rows = doc.tables.block_decode;
+    const layout = lw.block_layouts.layoutOf(tagWord(tag));
+    try testing.expect(layout != .none);
+    try testing.expectEqualSlices(t.BlockLayout, &.{layout}, rows.items(.layout));
+    try testing.expectEqualSlices(t.BlockFault, &.{expected}, rows.items(.fault));
+    try testing.expectEqual(at, rows.items(.fault_at)[0]);
+    try testing.expectEqual(if (expected == .none) body.len else at, rows.items(.end)[0]);
+    try testing.expectEqual(lw.blocks.decode(layout, body).fault, expected);
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    try testing.expectEqual(expected, try lw.blocks.encode(gpa, &out, layout, body));
+    if (expected == .none) try testing.expectEqualSlices(u8, body, out.items);
+}
+
+test "a fixed layout tiles a body of its size and no other" {
+    try expectBlock(.none, 0, "MUID", &.{ 0x12, 0x34, 0x56, 0x78 });
+    try expectBlock(.truncated, 0, "MUID", &.{ 0x12, 0x34, 0x56 });
+    try expectBlock(.tail, 4, "MUID", &.{ 0, 0, 0, 1, 0 });
+    try expectBlock(.truncated, 0, "MUID", &.{});
+    try expectBlock(.none, 0, "CPD2", &.{ 0, 7 });
+    try expectBlock(.tail, 2, "CPD2", &.{ 0, 7, 0 });
+    const digest = [_]u8{ 0, 11, 22, 33, 44, 55, 66, 77, 88, 99, 110, 121, 132, 143, 154, 165 };
+    inline for (.{ "RTSG", "OBSG", "CCSG" }) |tag| {
+        try expectBlock(.none, 0, tag, &digest);
+        try expectBlock(.truncated, 0, tag, &.{ 1, 2, 3 });
+    }
+    try expectBlock(.none, 0, "SCSR", &([_]u8{ 9, 0, 0, 0 } ++ digest));
+    try expectBlock(.truncated, 4, "SCSR", &([_]u8{ 9, 0, 0, 0 } ++ digest[0..15].*));
+    try expectBlock(.none, 0, "DLDR", &(word32(1) ++ @as([24]u8, @splat(0))));
+    try expectBlock(.truncated, 0, "DLDR", &word32(1));
+    try expectBlock(.tail, 28, "DLDR", &@as([29]u8, @splat(0)));
+}
+
+test "a Pascal string ends where its length byte says, inside the body" {
+    try expectBlock(.none, 0, "TITL", &.{ 3, 0xff, 0x00, 0x41 });
+    try expectBlock(.none, 0, "TITL", &.{0});
+    try expectBlock(.extent, 0, "TITL", &.{ 5, 1, 2 });
+    try expectBlock(.truncated, 0, "TITL", &.{});
+    try expectBlock(.tail, 2, "TITL", &.{ 1, 0x61, 0x62 });
+}
+
+test "a view reads each field in its width and byte order, and put writes a scalar in place" {
+    var muid = [_]u8{ 0x12, 0x34, 0x56, 0x78 };
+    try testing.expectEqual(0x12345678, lw.blocks.View(.max_uid).init(&muid).?.get("max_uid"));
+    lw.blocks.put(.max_uid, "max_uid", &muid, 0x01020304);
+    try testing.expectEqualSlices(u8, &.{ 1, 2, 3, 4 }, &muid);
+    try testing.expectEqual(null, lw.blocks.View(.max_uid).init(muid[0..3]));
+    try testing.expectEqual(7, lw.blocks.View(.connector_pane_data).init(&.{ 0, 7 }).?.get("type_index"));
+    try testing.expectEqualStrings("Hi", lw.blocks.View(.title).init(&.{ 2, 0x48, 0x69 }).?.get("title"));
+    const scsr = [_]u8{ 9, 0, 0, 0 } ++ @as([16]u8, @splat(0xab));
+    const signature = lw.blocks.View(.source_signature).init(&scsr).?;
+    try testing.expectEqual(9, signature.get("version"));
+    try testing.expectEqualSlices(u8, scsr[4..], signature.get("digest"));
+    try testing.expectEqual(4, lw.blocks.offsetOf(.source_signature, "digest"));
+    const dldr = word32(1) ++ @as([20]u8, @splat(0)) ++ word32(0x0153b4e8);
+    const slots = lw.blocks.View(.dldr_record).init(&dldr).?.get("slots");
+    try testing.expectEqual(7, slots.len());
+    try testing.expectEqual(1, slots.at(0));
+    try testing.expectEqual(0x0153b4e8, slots.at(6));
+}
+
+test "a parse gives every section a row of block_decode, and only a declared tag a layout" {
+    const doc = try looseDoc(&.{ .{ .tag = "MUID", .body = &word32(5) }, .{ .tag = "ZZZZ", .body = &.{ 1, 2, 3 } }, .{ .tag = "TITL", .body = &.{ 9, 1 } }, .{ .tag = "CPD2", .body = &.{ 0, 1 } } });
+    defer doc.deinit(gpa);
+    const rows = doc.tables.block_decode;
+    try testing.expectEqualSlices(t.BlockLayout, &.{ .max_uid, .none, .title, .connector_pane_data }, rows.items(.layout));
+    try testing.expectEqualSlices(t.BlockFault, &.{ .none, .none, .extent, .none }, rows.items(.fault));
+    try testing.expectEqualSlices(u32, &.{ 4, 0, 0, 2 }, rows.items(.end));
+    try testing.expectEqualSlices(u32, &.{ 0, 0, 0, 0 }, rows.items(.undecoded));
+    try testing.expectEqual(0, doc.tables.block_item.len);
+    const undecoded = try parseHeapWith("MUID", &word32(5), .{ .heaps = false, .blocks = false });
+    defer undecoded.deinit(gpa);
+    try testing.expectEqual(0, undecoded.tables.block_decode.len);
+}
+
+test "block sections that share one body are read no further than the file holds" {
+    const body: [600]u8 = @splat(0);
+    const copies = 24;
+    const file = try aliasedSections("RTSG", &body, copies);
+    defer gpa.free(file);
+    const doc = try lw.Doc.parse(gpa, file, .{});
+    defer doc.deinit(gpa);
+    const rows = doc.tables.block_decode;
+    try testing.expectEqual(doc.tables.section.len, rows.len);
+    const read = file.len / body.len;
+    try testing.expect(read >= 1 and read < copies);
+    try testing.expectEqual(read, std.mem.count(t.BlockFault, rows.items(.fault), &.{.tail}));
+    try testing.expectEqual(copies - read, std.mem.count(t.BlockFault, rows.items(.fault), &.{.unread}));
+}

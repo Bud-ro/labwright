@@ -19,6 +19,9 @@ const cut_maps_every = 4;
 const space_context_odds = 4;
 const wild_run_odds = 4;
 const max_spec_words = 6;
+const cut_block_odds = 4;
+const grow_block_odds = 4;
+const max_grow = 8;
 
 const Change = enum { flip_bit, interesting_byte, random_byte, fill, copy, random_word };
 const heap_tags = [_]u32{ lw.heap.tagWord(.block_diagram), lw.heap.tagWord(.front_panel) };
@@ -27,7 +30,7 @@ var current_file: usize = 0;
 var current_round: usize = 0;
 var current_stage: Stage = .file;
 
-const Stage = enum { file, heap, stream, emit, types, maps, spaces };
+const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -163,10 +166,92 @@ fn checkDoc(doc: *const lw.Doc) void {
     if (span_text != tables.span_strings.len) @panic("the span texts do not account for the span strings");
     if (tables.span_strings.len > @as(u64, tables.file.len) + tables.inflated.len) @panic("the span strings outgrow the heaps");
     checkTypes(doc);
+    checkBlocks(doc);
     for (tables.fp_graph.items(.plot_names_first), tables.fp_graph.items(.plot_names_count), tables.fp_graph.items(.plot_colors_first), tables.fp_graph.items(.plot_colors_count)) |names_first, names_count, colors_first, colors_count| {
         if (@as(u64, names_first) + names_count > tables.plot_name.len) @panic("a plot name range leaves the table");
         if (@as(u64, colors_first) + colors_count > tables.plot_color.len) @panic("a plot color range leaves the table");
     }
+}
+
+fn checkBlocks(doc: *const lw.Doc) void {
+    const tables = &doc.tables;
+    const rows = tables.block_decode;
+    if (rows.len != 0 and rows.len != tables.section.len) @panic("the sections do not each have a block row");
+    var items: u64 = 0;
+    var bodies: u64 = 0;
+    for (rows.items(.layout), rows.items(.fault), rows.items(.fault_at), rows.items(.end), rows.items(.undecoded), rows.items(.items_first), rows.items(.items_count), tables.section.items(.tag)[0..rows.len], tables.section.items(.body_len)[0..rows.len]) |layout, fault, fault_at, end, undecoded, first, count, tag, body_len| {
+        if (layout != lw.block_layouts.layoutOf(tag)) @panic("a block row names a layout its tag does not declare");
+        if (first != items) @panic("the block items do not lie back to back");
+        items += count;
+        if (fault == .unread) continue;
+        if (layout != .none) bodies += body_len;
+        if (fault_at > body_len or end > body_len or undecoded > end) @panic("a block row leaves its body");
+        if ((fault == .none and layout != .none and end != body_len) or (fault != .none and count != 0)) @panic("a block row misstates how far it tiles");
+        var before: u32 = 0;
+        for (tables.block_item.items(.at)[first..][0..count]) |at| {
+            if (at < before or at > body_len) @panic("a block item leaves its body or its order");
+            before = at;
+        }
+    }
+    if (items != tables.block_item.len) @panic("the block rows do not account for every item");
+    if (bodies > @as(u64, tables.file.len) + tables.inflated.len) @panic("the bodies read for blocks outgrow the bytes");
+}
+
+fn touch(comptime field: lw.blocks.Field, value: anytype) usize {
+    return switch (field.kind) {
+        .int, .float => @sizeOf(@TypeOf(value)),
+        .bytes, .unknown, .pstr => value.len,
+        .words => |words| sum: {
+            var total: usize = 0;
+            for (0..value.len()) |index| total += @sizeOf(@TypeOf(value.at(index)));
+            break :sum total + 0 * words.stride;
+        },
+        .pstrs => sum: {
+            var strings = value;
+            var total: usize = 0;
+            while (strings.next()) |text| total += lw.blocks.pascal_length_len + text.len;
+            break :sum total;
+        },
+        .records => |records| sum: {
+            var run = value;
+            var total: usize = 0;
+            while (run.next()) |record| total += touchRecord(records.fields, &record);
+            break :sum total;
+        },
+    };
+}
+
+fn touchRecord(comptime list: []const lw.blocks.Field, record: *const lw.blocks.Record(list)) usize {
+    var total: usize = 0;
+    inline for (list) |field| {
+        const value = record.get(field.name);
+        if (field.optional) {
+            if (value) |held| total += touch(field, held);
+        } else total += touch(field, value);
+        if (field.kind == .pstr) total += lw.blocks.pascal_length_len;
+    }
+    return total;
+}
+
+fn fuzzBlock(gpa: std.mem.Allocator, out: *std.ArrayList(u8), layout: lw.tables.BlockLayout, body: []const u8) !bool {
+    const decoded = lw.blocks.decode(layout, body);
+    out.clearRetainingCapacity();
+    const fault = try lw.blocks.encode(gpa, out, layout, body);
+    if (fault != decoded.fault) @panic("the decoder and the encoder of a block disagree on its fault");
+    if (decoded.fault_at > body.len or decoded.end > body.len or decoded.undecoded > decoded.end) @panic("a decoded block leaves its body");
+    switch (layout) {
+        .none => unreachable,
+        inline else => |declared| {
+            const view = lw.blocks.View(declared).init(body);
+            if ((view == null) != (fault != .none)) @panic("the view and the decoder of a block disagree");
+            if (view) |record| {
+                if (touchRecord(comptime lw.block_layouts.fieldsOf(declared), &record) != body.len) @panic("the fields of a view do not account for its body");
+            }
+        },
+    }
+    if (fault != .none) return false;
+    if (!std.mem.eql(u8, out.items, body)) @panic("a block that tiles does not re-encode to its bytes");
+    return true;
 }
 
 fn checkTypes(doc: *const lw.Doc) void {
@@ -418,6 +503,8 @@ pub fn main(init: std.process.Init) !void {
     var retained: usize = 0;
     var spaced: usize = 0;
     var space_faults: usize = 0;
+    var blocks: usize = 0;
+    var block_faults: usize = 0;
     var index: usize = seed % stride;
     while (index < files.items.len) : (index += stride) {
         const file = files.items[index];
@@ -497,6 +584,22 @@ pub fn main(init: std.process.Init) !void {
                     for (doc.tables.type_heap.items(.fault)) |fault| map_faults += @intFromBool(fault != .none);
                     for (doc.tables.type_heap.items(.form)) |form| retained += @intFromBool(form == .retained);
                 }
+                const layout = lw.block_layouts.layoutOf(tag);
+                if (layout != .none) {
+                    current_stage = .blocks;
+                    scratch.clearRetainingCapacity();
+                    try scratch.appendSlice(gpa, body);
+                    if (random.uintLessThan(u8, grow_block_odds) == 0) random.bytes(try scratch.addManyAsSlice(gpa, 1 + random.uintLessThan(usize, max_grow)));
+                    mutate(random, scratch.items);
+                    if (random.uintLessThan(u8, cut_block_odds) == 0) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
+                    blocks += 1;
+                    block_faults += @intFromBool(!try fuzzBlock(gpa, &out, layout, scratch.items));
+                    const loose = [_]lw.LooseSection{.{ .tag = tag, .index = 0, .sec_rel = 0, .stored_at = 0, .stored_len = @intCast(scratch.items.len), .body_at = 0, .body_len = @intCast(scratch.items.len), .compressed = 0 }};
+                    const doc = try lw.Doc.fromSections(gpa, scratch.items, &.{}, &loose, .{ .heaps = false, .types = false });
+                    defer doc.deinit(gpa);
+                    checkDoc(&doc);
+                    if (doc.tables.block_decode.items(.fault)[0] != lw.blocks.decode(layout, scratch.items).fault) @panic("a parse and a decode of one block disagree");
+                }
                 if (tag == lw.catalogue.BlockTag.dfds.word()) space: {
                     current_stage = .spaces;
                     const held = std.mem.indexOfScalar(lw.tables.SectionId, whole.tables.data_space.items(.section), @fromBackingInt(@intCast(row))) orelse break :space;
@@ -553,5 +656,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults });
 }

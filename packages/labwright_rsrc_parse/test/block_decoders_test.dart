@@ -785,22 +785,16 @@ void main() {
       'ViCompiledCode': ViCompiledCode.new,
       'ViLinkInfo': ViLinkInfo.new,
       'ViPasswordRecord': ViPasswordRecord.new,
-      'ViSignature': ViSignature.new,
-      'ViSourceSignature': ViSourceSignature.new,
       'ViPiccRecord': ViPiccRecord.new,
       'ViPrintRecord': ViPrintRecord.new,
       'ViSectionEntry': ViSectionEntry.new,
-      'ViMaxUid': ViMaxUid.new,
       'ViLinkEntryWords': ViLinkEntryWords.new,
       'ViUidValueTable': ViUidValueTable.new,
       'ViConstantRecord.gcpr': ViConstantRecord.gcpr,
       'ViConstantRecord.vpdp': ViConstantRecord.vpdp,
-      'ViDldrRecord': ViDldrRecord.new,
       'ViNodeUidSet': ViNodeUidSet.new,
       'ViCoutRecord': ViCoutRecord.new,
       'ViFrontPanelType': ViFrontPanelType.new,
-      'ViConnectorPaneData': ViConnectorPaneData.new,
-      'ViTitle': ViTitle.new,
       'ViTextRecord': ViTextRecord.new,
       'ViVersionWord.at': (bytes) => ViVersionWord.at(ByteData.sublistView(bytes), 0),
     };
@@ -843,10 +837,6 @@ void main() {
         final body = _lvsr(len);
         expect(ViSaveRecord(body).serialize(), viewOf(body), reason: 'len $len');
       }
-      final dldr = u8([0, 0, 0, 1, ...List.filled(24, 0)]);
-      expect(ViDldrRecord(dldr)[0], 1);
-      expect(ViDldrRecord(dldr).serialize(), viewOf(dldr));
-      expect(() => ViDldrRecord(u8([0, 0, 0, 1])), throwsA(isA<AssertionError>()), reason: 'not seven words');
       final grid = u8([0, 0, 3, 0xae, 0, 0, 3, 0xc4, 0, 0, 5, 9]);
       final words = ViNodeUidSet(grid);
       expect((words.length, words[0], words[2]), (3, 0x3ae, 0x509));
@@ -865,21 +855,9 @@ void main() {
       expect((pw.passwordDigest.length, pw.digest2[0], pw.digest3![0], pw.isUnprotected), (16, 16, 32, false));
       expect(ViPasswordRecord(Uint8List.sublistView(bdpw, 0, 32)).digest3, isNull);
       expect(ViPasswordRecord(u8([...emptyPasswordDigest, ...emptyPasswordDigest])).isUnprotected, isTrue);
-      final scsr = Uint8List.fromList([9, 0, 0, 0, for (var i = 0; i < 16; i++) i]);
-      expect((ViSourceSignature(scsr).version, ViSourceSignature(scsr).digest.length), (9, 16));
-      final titl = u8([3, 0xff, 0x00, 0x41]);
-      expect(ViTitle(titl).serialize(), viewOf(titl));
-      expect(ViTitle(u8([2, 0x48, 0x69])).text, 'Hi');
-      expect(() => ViTitle(u8([5, 1, 2])), throwsA(isA<AssertionError>()), reason: 'length overruns');
-      final sig = Uint8List.fromList([for (var i = 0; i < 16; i++) (i * 11) & 0xff]);
-      expect(serializeBlockPayload('OBSG', sig), sig);
-      expect(serializeBlockPayload('CCSG', sig), sig);
-      expect(() => serializeBlockPayload('OBSG', u8([1, 2, 3])), throwsA(isA<AssertionError>()));
       final cout = u8([0, 0, 0, 1, 0xe2, 0x4d, 0x4e, 0x32, 0xb4, 0x55, 0xad, 0xf7]);
       expect(serializeBlockPayload('COUT', cout), cout);
       expect(() => serializeBlockPayload('COUT', u8([0, 0, 0, 1])), throwsA(isA<AssertionError>()));
-      expect(ViConnectorPaneData(u8([0, 7])).typeIndex, 7);
-      expect(() => ViConnectorPaneData(u8([0, 7, 0])), throwsA(isA<AssertionError>()));
     });
 
     test('serializeBlockPayload: model-sources covered tags, null otherwise', () {
@@ -899,7 +877,6 @@ void main() {
       final bdpw = Uint8List.fromList([for (var i = 0; i < 48; i++) (i * 5) & 0xff]);
       expect(serializeBlockPayload('BDPW', bdpw), bdpw);
       expect(() => serializeBlockPayload('BDPW', u8([1, 2, 3, 4])), throwsA(isA<AssertionError>()));
-      expect(serializeBlockPayload('MUID', u8([0x12, 0x34, 0x56, 0x78])), u8([0x12, 0x34, 0x56, 0x78]));
       final emptyLi = u8([0, 1, ...'LVIN'.codeUnits, 0, 0, 0, 0, 0, 3]);
       expect(serializeBlockPayload('LIvi', emptyLi), emptyLi);
       final unwalkedLi = u8([0, 1, ...'LVIN'.codeUnits, 0, 0, 0, 2, 0, 3]);

@@ -136,6 +136,10 @@ const parseFlags = [
     'Decode the descriptors of every `VCTP` section into the type tables, every `TM80` section into `type_map`, '
         'every `DTHP` section into `type_heap` and every own `DFDS` section into `data_space`.',
   ),
+  Flag(
+    'blocks',
+    'Decode the body of every section whose tag has a declared layout into `block_decode`, a row per section.',
+  ),
 ];
 
 const emitFlags = [Flag('realign', 'Pad the sections after one that changed length to four-byte offsets.')];
@@ -267,6 +271,19 @@ const enumerations = [
       ('tail', 'The stored values stop short of the end of the body.'),
     ],
   ),
+  Enumeration('BlockFault', 'Why the body of a section does not fit the layout its tag declares.', [
+    ('none', 'The fields tile the body, or the tag declares no layout.'),
+    ('truncated', 'The body ends before a field every body holds.'),
+    ('extent', 'A count or a length names more than the bytes after it hold.'),
+    ('tail', 'The fields stop short of the end of the body.'),
+    ('order', 'A run of rising words does not rise.'),
+    ('value', 'A field holds a value its layout excludes.'),
+    (
+      'unread',
+      'The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; '
+          'the body was not read.',
+    ),
+  ]),
   Enumeration('TypeShape', 'The body grammar a type code selects.', [
     ('empty', 'No body: void, boolean, C string, variant and the bare pointer.'),
     ('numeric', 'A property byte, absent in the inline grammar: `value` when `property` is present.'),
@@ -645,4 +662,19 @@ const tables = [
       Col.span('bytes', "The flattened value, within the section's body"),
     ],
   ),
+  Tab('block_decode', 'One row per row of `section`, in the same order, when the parse decodes blocks.', [
+    Col('layout', Scalar.u8, 'A `BlockLayout`: the layout the tag declares.', of: 'BlockLayout'),
+    Col('fault', Scalar.u8, 'A `BlockFault`.', of: 'BlockFault'),
+    Col('faultAt', Scalar.u32, 'Where in the body the fault lies; 0 without one.'),
+    Col('end', Scalar.u32, 'How far the fields reach: the length of the body when they tile it.'),
+    Col('undecoded', Scalar.u32, 'The bytes before `end` that lie in fields the layout declares undecoded.'),
+    Col.range(
+      'items',
+      "The section's rows of `block_item`: one per field that follows a field the data sizes, then one per "
+          'element of each run of elements the data sizes, in body order',
+    ),
+  ]),
+  Tab('block_item', 'Where the fields and run elements the data places lie, grouped by section.', [
+    Col('at', Scalar.u32, "The offset of the field or element within the section's body."),
+  ]),
 ];

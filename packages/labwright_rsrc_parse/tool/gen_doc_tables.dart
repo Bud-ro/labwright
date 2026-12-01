@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'block_schema.dart' show blocks;
 import 'doc_schema.dart';
 import 'gen_catalogue.dart';
 
@@ -45,8 +46,17 @@ List<_Column> _columns(Tab table) => [
 
 String _fieldsEnum(Tab table) => '${_pascal(table.name)}Field';
 
-List<Enumeration> get _allEnumerations => [
+final List<Enumeration> _declaredEnumerations = [
   ...enumerations,
+  Enumeration('BlockLayout', 'The layout a section tag declares for its body.', [
+    ('none', 'The tag declares no layout.'),
+    for (final block in blocks)
+      (block.layout, '`${block.name}`, the body of ${block.tags.map((tag) => '`$tag`').join(', ')}.'),
+  ]),
+];
+
+List<Enumeration> get _allEnumerations => [
+  ..._declaredEnumerations,
   for (final table in tables)
     if (table.present case final present?)
       Enumeration(
@@ -413,7 +423,7 @@ String _zigColumnType(Tab table, _Column column) {
   if (column.name == 'present' && table.present != null) return '${_pascal(table.name)}Fields';
   final of = column.of;
   if (of == null) return _zigType(column.type);
-  if (enumerations.any((enumeration) => enumeration.name == of)) return of;
+  if (_declaredEnumerations.any((enumeration) => enumeration.name == of)) return of;
   return column.type == Scalar.i32 ? 'Optional${_pascal(of)}Id' : '${_pascal(of)}Id';
 }
 
@@ -481,7 +491,7 @@ String _zig() {
   _zigBits(out, 'ParseFlags', 32, [for (final flag in parseFlags) flag.name]);
   _zigBits(out, 'EmitFlags', 32, [for (final flag in emitFlags) flag.name]);
   _zigBits(out, 'EditFlags', 32, [for (final flag in editFlags) flag.name]);
-  for (final enumeration in enumerations) {
+  for (final enumeration in _declaredEnumerations) {
     if (enumeration.bits) {
       _zigBits(out, enumeration.name, 8, [for (final (name, _) in enumeration.values) name]);
     } else {

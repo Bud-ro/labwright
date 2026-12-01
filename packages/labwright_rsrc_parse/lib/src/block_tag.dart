@@ -9,11 +9,9 @@ import 'blocks/CCST_conditional_symbols.dart';
 import 'blocks/CNST_LPIN_node_uid_sets.dart';
 import 'blocks/CONP_CPC2_connector_pane.dart';
 import 'blocks/COUT_record.dart';
-import 'blocks/CPD2_connector_pane_data.dart';
 import 'blocks/CPMp_connector_pane_map.dart';
 import 'blocks/CPST_CPSP_polymorphic_instance_names.dart';
 import 'blocks/DFDS_default_data_space.dart';
-import 'blocks/DLDR_record.dart';
 import 'blocks/DSIM_data_space_image.dart';
 import 'blocks/DTHP_data_type_heap.dart';
 import 'blocks/FPEx_BDEx_link_entry_words.dart';
@@ -29,15 +27,11 @@ import 'blocks/LIBN_library_names.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/LVSR_save_record.dart';
 import 'blocks/MNGI_png_image.dart';
-import 'blocks/MUID_max_uid.dart';
 import 'blocks/NUID_SUID_BNID_id_table.dart';
 import 'blocks/PICC_records.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/PRT_print_settings.dart';
-import 'blocks/RTSG_OBSG_CCSG_signature.dart';
-import 'blocks/SCSR_source_signature.dart';
 import 'blocks/STRG_HLPT_string_block.dart';
-import 'blocks/TITL_title.dart';
 import 'blocks/TM80_type_map.dart';
 import 'blocks/TRec_text_record.dart';
 import 'blocks/VCTP_type_pool.dart';
@@ -49,6 +43,7 @@ import 'blocks/icl8_icl4_ICON_icon.dart';
 import 'blocks/vers_version.dart';
 import 'byte_layout.dart';
 import 'byte_record.dart';
+import 'generated/block_views.dart';
 import 'generated/catalogue.dart';
 import 'pth0.dart';
 
@@ -66,7 +61,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.conp => ViConnectorPane.new,
   BlockTag.cpc2 => ViConnectorPane.new,
   BlockTag.cpmp => ViConnectorPaneMap.new,
-  BlockTag.cpd2 => ViConnectorPaneData.new,
   BlockTag.icl8 => ViLegacyIcon.icl8,
   BlockTag.icl4 => ViLegacyIcon.icl4,
   BlockTag.icon => ViLegacyIcon.icon1,
@@ -82,7 +76,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.libn => ViLibraryNames.new,
   BlockTag.vins => decodeEmbeddedVi,
   BlockTag.strg => ViStringBlock.new,
-  BlockTag.titl => ViTitle.new,
   BlockTag.hlpt => ViStringBlock.new,
   BlockTag.hlpp => ViPath.new,
   BlockTag.dllp => ViPath.new,
@@ -92,14 +85,9 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.ftab => ViFontTable.new,
   BlockTag.vits => ViTagStore.new,
   BlockTag.hist => ViHistory.new,
-  BlockTag.muid => ViMaxUid.new,
   BlockTag.nuid => ViIdTable.new,
   BlockTag.suid => ViUidValueTable.new,
   BlockTag.bnid => ViUidValueTable.new,
-  BlockTag.rtsg => ViSignature.new,
-  BlockTag.obsg => ViSignature.new,
-  BlockTag.ccsg => ViSignature.new,
-  BlockTag.scsr => ViSourceSignature.new,
   BlockTag.gcpr => ViConstantRecord.gcpr,
   BlockTag.gcdi => ViGcdiRecord.new,
   BlockTag.fpse => ViSectionEntry.new,
@@ -109,7 +97,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.bdts => ViDiagramTagStore.new,
   BlockTag.vpdp => ViConstantRecord.vpdp,
   BlockTag.prt => ViPrintRecord.new,
-  BlockTag.dldr => ViDldrRecord.new,
   BlockTag.trec => ViTextRecord.new,
   BlockTag.ccst => ViConditionalSymbols.new,
   BlockTag.bfal => ViAlignTable.new,
@@ -119,7 +106,7 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.cpst => ViPolymorphicNames.new,
   BlockTag.cpsp => ViPolymorphicNames.new,
   BlockTag.cout => ViCoutRecord.new,
-  _ => null,
+  _ => declaredDecoderOf(tag),
 };
 
 ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
@@ -135,7 +122,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.conp => ViConnectorPaneIndex.layout,
   BlockTag.cpc2 => ViConnectorPaneIndex.layout,
   BlockTag.cpmp => ViConnectorPaneMap.layout,
-  BlockTag.cpd2 => ViConnectorPaneData.layout,
   BlockTag.icl8 => ViLegacyIcon.icl8Layout,
   BlockTag.icl4 => ViLegacyIcon.icl4Layout,
   BlockTag.icon => ViLegacyIcon.iconLayout,
@@ -151,7 +137,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.libn => ViLibraryNames.layout,
   BlockTag.vins => Vins.layout,
   BlockTag.strg => ViStringBlock.layout,
-  BlockTag.titl => ViTitle.layout,
   BlockTag.hlpt => ViStringBlock.layout,
   BlockTag.hlpp => ViPath.layout,
   BlockTag.dllp => ViPath.layout,
@@ -161,14 +146,9 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.ftab => ViFontTable.layout,
   BlockTag.vits => ViTagStore.layout,
   BlockTag.hist => ViHistory.layout,
-  BlockTag.muid => ViMaxUid.layout,
   BlockTag.nuid => ViIdTable.layout,
   BlockTag.suid => ViUidValueTable.layout,
   BlockTag.bnid => ViUidValueTable.layout,
-  BlockTag.rtsg => ViSignature.layout,
-  BlockTag.obsg => ViSignature.layout,
-  BlockTag.ccsg => ViSignature.layout,
-  BlockTag.scsr => ViSourceSignature.layout,
   BlockTag.gcpr => ViConstantRecord.gcprLayout,
   BlockTag.gcdi => ViGcdiRecord.layout,
   BlockTag.fpse => ViSectionEntry.layout,
@@ -178,7 +158,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.bdts => ViDiagramTagStore.layout,
   BlockTag.vpdp => ViConstantRecord.vpdpLayout,
   BlockTag.prt => ViPrintRecord.layout,
-  BlockTag.dldr => ViDldrRecord.layout,
   BlockTag.trec => ViTextRecord.layout,
   BlockTag.ccst => ViConditionalSymbols.layout,
   BlockTag.bfal => ViAlignTable.layout,
@@ -188,7 +167,7 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.cpst => ViPolymorphicNames.layout,
   BlockTag.cpsp => ViPolymorphicNames.layout,
   BlockTag.cout => ViCoutRecord.layout,
-  _ => null,
+  _ => declaredLayoutOf(tag),
 };
 
 /// The payload decoder and byte layout of each [BlockTag].

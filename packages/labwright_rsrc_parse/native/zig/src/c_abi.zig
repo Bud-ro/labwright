@@ -18,7 +18,7 @@ fn report(detail: ?*u64, diagnostic: lw.Diagnostic, status: t.Status) t.Status {
 export fn lw_parse(file: [*]const u8, len: usize, flags: t.ParseFlags, out: *?*t.Header, detail: ?*u64) t.Status {
     var diagnostic: lw.Diagnostic = .{};
     out.* = null;
-    const doc = lw.Doc.parse(allocator, file[0..len], .{ .heaps = flags.heaps, .spans = flags.spans, .types = flags.types, .diagnostic = &diagnostic }) catch |err| {
+    const doc = lw.Doc.parse(allocator, file[0..len], .{ .heaps = flags.heaps, .spans = flags.spans, .types = flags.types, .blocks = flags.blocks, .diagnostic = &diagnostic }) catch |err| {
         return report(detail, diagnostic, t.statusOf(err));
     };
     out.* = @ptrCast(doc.block.ptr);
@@ -42,6 +42,7 @@ export fn lw_parse_sections(
         .heaps = flags.heaps,
         .spans = flags.spans,
         .types = flags.types,
+        .blocks = flags.blocks,
         .diagnostic = &diagnostic,
     }) catch |err| return report(detail, diagnostic, t.statusOf(err));
     out.* = @ptrCast(doc.block.ptr);

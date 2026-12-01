@@ -290,6 +290,32 @@ enum DataSpaceFault {
   static DataSpaceFault of(int value) => values[value];
 }
 
+/// Why the body of a section does not fit the layout its tag declares.
+enum BlockFault {
+  /// The fields tile the body, or the tag declares no layout.
+  none,
+
+  /// The body ends before a field every body holds.
+  truncated,
+
+  /// A count or a length names more than the bytes after it hold.
+  extent,
+
+  /// The fields stop short of the end of the body.
+  tail,
+
+  /// A run of rising words does not rise.
+  order,
+
+  /// A field holds a value its layout excludes.
+  value,
+
+  /// The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold; the body was not read.
+  unread;
+
+  static BlockFault of(int value) => values[value];
+}
+
 /// The body grammar a type code selects.
 enum TypeShape {
   /// No body: void, boolean, C string, variant and the bare pointer.
@@ -338,6 +364,32 @@ enum TypeShape {
   unknown;
 
   static TypeShape of(int value) => values[value];
+}
+
+/// The layout a section tag declares for its body.
+enum BlockLayout {
+  /// The tag declares no layout.
+  none,
+
+  /// `ViMaxUid`, the body of `MUID`.
+  maxUid,
+
+  /// `ViConnectorPaneData`, the body of `CPD2`.
+  connectorPaneData,
+
+  /// `ViTitle`, the body of `TITL`.
+  title,
+
+  /// `ViSignature`, the body of `RTSG`, `OBSG`, `CCSG`.
+  signature,
+
+  /// `ViSourceSignature`, the body of `SCSR`.
+  sourceSignature,
+
+  /// `ViDldrRecord`, the body of `DLDR`.
+  dldrRecord;
+
+  static BlockLayout of(int value) => values[value];
 }
 
 /// The optional fields of a `object` row, one bit each of its `present` column.
@@ -2601,6 +2653,104 @@ final class DataSpaceSlotTable {
   DataSpaceSlotTable fork() => DataSpaceSlotTable.of(length, entry, topLevel, bytesAt, bytesLen);
 }
 
+/// One row per row of `section`, in the same order, when the parse decodes blocks.
+final class BlockDecodeTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  BlockDecodeTable(this.length)
+    : detached = true,
+      layout = Uint8List(length),
+      fault = Uint8List(length),
+      faultAt = Uint32List(length),
+      end = Uint32List(length),
+      undecoded = Uint32List(length),
+      itemsFirst = Uint32List(length),
+      itemsCount = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  BlockDecodeTable.of(
+    this.length,
+    this.layout,
+    this.fault,
+    this.faultAt,
+    this.end,
+    this.undecoded,
+    this.itemsFirst,
+    this.itemsCount,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// A `BlockLayout`: the layout the tag declares.
+  Uint8List layout;
+
+  /// A `BlockFault`.
+  Uint8List fault;
+
+  /// Where in the body the fault lies; 0 without one.
+  Uint32List faultAt;
+
+  /// How far the fields reach: the length of the body when they tile it.
+  Uint32List end;
+
+  /// The bytes before `end` that lie in fields the layout declares undecoded.
+  Uint32List undecoded;
+
+  /// The section's rows of `block_item`: one per field that follows a field the data sizes, then one per element of each run of elements the data sizes, in body order: the first row
+  Uint32List itemsFirst;
+
+  /// The section's rows of `block_item`: one per field that follows a field the data sizes, then one per element of each run of elements the data sizes, in body order: the number of rows
+  Uint32List itemsCount;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    layout = Uint8List.fromList(layout);
+    fault = Uint8List.fromList(fault);
+    faultAt = Uint32List.fromList(faultAt);
+    end = Uint32List.fromList(end);
+    undecoded = Uint32List.fromList(undecoded);
+    itemsFirst = Uint32List.fromList(itemsFirst);
+    itemsCount = Uint32List.fromList(itemsCount);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BlockDecodeTable fork() =>
+      BlockDecodeTable.of(length, layout, fault, faultAt, end, undecoded, itemsFirst, itemsCount);
+}
+
+/// Where the fields and run elements the data places lie, grouped by section.
+final class BlockItemTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  BlockItemTable(this.length) : detached = true, at = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  BlockItemTable.of(this.length, this.at) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The offset of the field or element within the section's body.
+  Uint32List at;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    at = Uint32List.fromList(at);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  BlockItemTable fork() => BlockItemTable.of(length, at);
+}
+
 /// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
   DocTables({
@@ -2641,6 +2791,8 @@ final class DocTables {
     TypeHeapTable? typeHeap,
     DataSpaceTable? dataSpace,
     DataSpaceSlotTable? dataSpaceSlot,
+    BlockDecodeTable? blockDecode,
+    BlockItemTable? blockItem,
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
@@ -2677,7 +2829,9 @@ final class DocTables {
        typeMapEntry = typeMapEntry ?? TypeMapEntryTable(0),
        typeHeap = typeHeap ?? TypeHeapTable(0),
        dataSpace = dataSpace ?? DataSpaceTable(0),
-       dataSpaceSlot = dataSpaceSlot ?? DataSpaceSlotTable(0);
+       dataSpaceSlot = dataSpaceSlot ?? DataSpaceSlotTable(0),
+       blockDecode = blockDecode ?? BlockDecodeTable(0),
+       blockItem = blockItem ?? BlockItemTable(0);
 
   /// A copy of the bytes the document was parsed from.
   final Uint8List file;
@@ -2790,6 +2944,12 @@ final class DocTables {
   /// One row per entry of a type map whose whole value a data space stores, grouped by space in map order. The values of the cluster members a special flag stores lie between slots.
   final DataSpaceSlotTable dataSpaceSlot;
 
+  /// One row per row of `section`, in the same order, when the parse decodes blocks.
+  final BlockDecodeTable blockDecode;
+
+  /// Where the fields and run elements the data places lie, grouped by section.
+  final BlockItemTable blockItem;
+
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 
@@ -2832,6 +2992,8 @@ final class DocTables {
     typeHeap: typeHeap.fork(),
     dataSpace: dataSpace.fork(),
     dataSpaceSlot: dataSpaceSlot.fork(),
+    blockDecode: blockDecode.fork(),
+    blockItem: blockItem.fork(),
   );
 }
 
@@ -3038,6 +3200,14 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('data_space_slot.top_level', tables.dataSpaceSlot.topLevel);
   visit('data_space_slot.bytes_at', tables.dataSpaceSlot.bytesAt);
   visit('data_space_slot.bytes_len', tables.dataSpaceSlot.bytesLen);
+  visit('block_decode.layout', tables.blockDecode.layout);
+  visit('block_decode.fault', tables.blockDecode.fault);
+  visit('block_decode.fault_at', tables.blockDecode.faultAt);
+  visit('block_decode.end', tables.blockDecode.end);
+  visit('block_decode.undecoded', tables.blockDecode.undecoded);
+  visit('block_decode.items_first', tables.blockDecode.itemsFirst);
+  visit('block_decode.items_count', tables.blockDecode.itemsCount);
+  visit('block_item.at', tables.blockItem.at);
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);

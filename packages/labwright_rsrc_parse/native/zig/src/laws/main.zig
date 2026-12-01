@@ -9,6 +9,7 @@ const Report = @import("report.zig").Report;
 pub const laws = struct {
     pub const doc_digest = @import("doc_digest.zig");
     pub const corpus_snapshot = @import("corpus_snapshot.zig");
+    pub const blocks = @import("blocks.zig");
     pub const container = @import("container.zig");
     pub const const_value = @import("const_value.zig");
     pub const data_space = @import("data_space.zig");

@@ -1,0 +1,549 @@
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Endian = std.builtin.Endian;
+const builder = @import("builder.zig");
+const layouts = @import("block_layouts.zig");
+const t = @import("tables.zig");
+
+pub const Word = enum {
+    u8,
+    u16,
+    u32,
+    i16,
+    i32,
+
+    pub fn Int(comptime word: Word) type {
+        return switch (word) {
+            .u8 => u8,
+            .u16 => u16,
+            .u32 => u32,
+            .i16 => i16,
+            .i32 => i32,
+        };
+    }
+
+    pub fn len(word: Word) usize {
+        return switch (word) {
+            inline else => |w| @sizeOf(w.Int()),
+        };
+    }
+};
+
+pub const Scalar = struct {
+    word: Word,
+    endian: Endian = .big,
+
+    pub fn get(comptime scalar: Scalar, body: []const u8, at: usize) scalar.word.Int() {
+        const T = scalar.word.Int();
+        return std.mem.readInt(T, body[at..][0..@sizeOf(T)], scalar.endian);
+    }
+
+    pub fn put(comptime scalar: Scalar, body: []u8, at: usize, value: scalar.word.Int()) void {
+        const T = scalar.word.Int();
+        std.mem.writeInt(T, body[at..][0..@sizeOf(T)], value, scalar.endian);
+    }
+
+    pub fn bits(scalar: Scalar, body: []const u8, at: usize) u32 {
+        return switch (scalar.word) {
+            inline else => |w| {
+                const T = w.Int();
+                const U = @Int(.unsigned, @bitSizeOf(T));
+                return @as(U, @bitCast(std.mem.readInt(T, body[at..][0..@sizeOf(T)], scalar.endian)));
+            },
+        };
+    }
+
+    pub fn putBits(scalar: Scalar, out: []u8, value: u32) void {
+        switch (scalar.word) {
+            inline else => |w| {
+                const U = @Int(.unsigned, @bitSizeOf(w.Int()));
+                std.mem.writeInt(U, out[0..@sizeOf(U)], @truncate(value), scalar.endian);
+            },
+        }
+    }
+};
+
+pub const float_len = @sizeOf(f32);
+pub const pascal_length_len = @sizeOf(u8);
+
+pub const Extent = union(enum) {
+    fixed: u32,
+    counted: u8,
+    rest,
+};
+
+pub const Kind = union(enum) {
+    int: Scalar,
+    float: Endian,
+    bytes: Extent,
+    unknown: struct { extent: Extent, lead: ?u8 = null },
+    words: struct { scalar: Scalar, extent: Extent, rising: bool = false, stride: u32 = 1 },
+    pstr,
+    pstrs: Extent,
+    records: struct { fields: []const Field, extent: Extent },
+};
+
+pub const Field = struct {
+    name: []const u8,
+    kind: Kind,
+    optional: bool = false,
+};
+
+pub fn fixedLen(field: Field) ?usize {
+    return switch (field.kind) {
+        .int => |scalar| scalar.word.len(),
+        .float => float_len,
+        .bytes => |extent| fixedCount(extent),
+        .unknown => |unknown| fixedCount(unknown.extent),
+        .words => |words| if (fixedCount(words.extent)) |count| count * words.scalar.word.len() else null,
+        .pstr, .pstrs => null,
+        .records => |records| if (fixedCount(records.extent)) |count| count * (fixedLenOf(records.fields) orelse return null) else null,
+    };
+}
+
+pub fn fixedLenOf(list: []const Field) ?usize {
+    var total: usize = 0;
+    for (list) |field| {
+        if (field.optional) return null;
+        total += fixedLen(field) orelse return null;
+    }
+    return total;
+}
+
+fn fixedCount(extent: Extent) ?usize {
+    return switch (extent) {
+        .fixed => |count| count,
+        .counted, .rest => null,
+    };
+}
+
+pub fn minLenOf(list: []const Field) usize {
+    var total: usize = 0;
+    for (list) |field| {
+        if (field.optional) break;
+        total += switch (field.kind) {
+            .int => |scalar| scalar.word.len(),
+            .float => float_len,
+            .bytes => |extent| fixedCount(extent) orelse 0,
+            .unknown => |unknown| fixedCount(unknown.extent) orelse @intFromBool(unknown.lead != null),
+            .words => |words| (fixedCount(words.extent) orelse 0) * words.scalar.word.len(),
+            .pstr => pascal_length_len,
+            .pstrs => |extent| (fixedCount(extent) orelse 0) * pascal_length_len,
+            .records => |records| (fixedCount(records.extent) orelse 0) * minLenOf(records.fields),
+        };
+    }
+    return total;
+}
+
+pub fn markSlots(list: []const Field) usize {
+    var slots: usize = 0;
+    var variable = false;
+    for (list) |field| {
+        slots += @intFromBool(variable);
+        variable = variable or fixedLen(field) == null;
+    }
+    return slots;
+}
+
+fn Walk(comptime Visitor: type) type {
+    return struct {
+        body: []const u8,
+        visitor: *Visitor,
+        fault: t.BlockFault = .none,
+        fault_at: usize = 0,
+
+        const Self = @This();
+        const Error = error{Fault} || Visitor.Error;
+
+        fn fail(w: *Self, fault: t.BlockFault, at: usize) error{Fault} {
+            w.fault = fault;
+            w.fault_at = @min(at, w.body.len);
+            return error.Fault;
+        }
+
+        fn elements(w: *Self, extent: Extent, list: []const Field, starts: []const u32, at: usize, unit: usize) Error!?usize {
+            const left = w.body.len - at;
+            switch (extent) {
+                .fixed => |count| {
+                    if (count > left / @max(unit, 1)) return w.fail(.truncated, at);
+                    return count;
+                },
+                .counted => |index| {
+                    const count = list[index].kind.int.bits(w.body, starts[index]);
+                    if (count > left / @max(unit, 1)) return w.fail(.extent, starts[index]);
+                    return count;
+                },
+                .rest => {
+                    if (unit == 0) return null;
+                    if (left % unit != 0) return w.fail(.tail, w.body.len - left % unit);
+                    return left / unit;
+                },
+            }
+        }
+
+        fn pascal(w: *Self, at: usize) Error!usize {
+            if (at >= w.body.len) return w.fail(.truncated, at);
+            const end = at + pascal_length_len + w.body[at];
+            if (end > w.body.len) return w.fail(.extent, at);
+            try w.visitor.pstr(w.body[at + pascal_length_len .. end]);
+            return end;
+        }
+
+        fn one(w: *Self, list: []const Field, starts: []const u32, index: usize, at: usize) Error!usize {
+            const body = w.body;
+            switch (list[index].kind) {
+                .int => |scalar| {
+                    const end = at + scalar.word.len();
+                    if (end > body.len) return w.fail(.truncated, at);
+                    try w.visitor.int(scalar, scalar.bits(body, at));
+                    return end;
+                },
+                .float => |endian| {
+                    const end = at + float_len;
+                    if (end > body.len) return w.fail(.truncated, at);
+                    try w.visitor.int(.{ .word = .u32, .endian = endian }, std.mem.readInt(u32, body[at..][0..float_len], endian));
+                    return end;
+                },
+                .bytes => |extent| {
+                    const count = (try w.elements(extent, list, starts, at, 1)).?;
+                    try w.visitor.bytes(body[at..][0..count], false);
+                    return at + count;
+                },
+                .unknown => |unknown| {
+                    const count = (try w.elements(unknown.extent, list, starts, at, 1)).?;
+                    if (unknown.lead) |lead| {
+                        if (count == 0 or body[at] != lead) return w.fail(.value, at);
+                    }
+                    try w.visitor.bytes(body[at..][0..count], true);
+                    return at + count;
+                },
+                .words => |words| {
+                    const size = words.scalar.word.len();
+                    const count = (try w.elements(words.extent, list, starts, at, size)).?;
+                    if (count % words.stride != 0) return w.fail(.value, at);
+                    var previous: ?u32 = null;
+                    for (0..count) |word| {
+                        const value = words.scalar.bits(body, at + word * size);
+                        if (words.rising) {
+                            if (previous) |before| {
+                                if (value <= before) return w.fail(.order, at + word * size);
+                            }
+                            previous = value;
+                        }
+                        try w.visitor.int(words.scalar, value);
+                    }
+                    return at + count * size;
+                },
+                .pstr => return w.pascal(at),
+                .pstrs => |extent| {
+                    const count = try w.elements(extent, list, starts, at, if (extent == .rest) 0 else pascal_length_len);
+                    var end = at;
+                    var done: usize = 0;
+                    while (if (count) |limit| done < limit else end < body.len) : (done += 1) {
+                        try w.visitor.item(end);
+                        end = try w.pascal(end);
+                    }
+                    return end;
+                },
+                .records => |records| {
+                    const fixed = fixedLenOf(records.fields);
+                    const unit = fixed orelse if (records.extent == .rest) 0 else minLenOf(records.fields);
+                    const count = try w.elements(records.extent, list, starts, at, unit);
+                    var end = at;
+                    var done: usize = 0;
+                    while (if (count) |limit| done < limit else end < body.len) : (done += 1) {
+                        if (fixed == null) try w.visitor.item(end);
+                        end = try w.fields(records.fields, end, null);
+                    }
+                    return end;
+                },
+            }
+        }
+
+        fn fields(w: *Self, list: []const Field, start: usize, top: ?[]u32) Error!usize {
+            var own: [layouts.max_fields]u32 = undefined;
+            const starts: []u32 = top orelse &own;
+            var at = start;
+            var variable = false;
+            var slot: usize = 0;
+            for (list, 0..) |field, index| {
+                starts[index] = @intCast(at);
+                if (top != null and variable) {
+                    try w.visitor.mark(slot, at);
+                    slot += 1;
+                }
+                variable = variable or fixedLen(field) == null;
+                if (field.optional and at == w.body.len) continue;
+                at = try w.one(list, starts, index, at);
+            }
+            if (top != null) starts[list.len] = @intCast(at);
+            return at;
+        }
+
+        fn run(w: *Self, list: []const Field, starts: []u32) Error!void {
+            const end = try w.fields(list, 0, starts);
+            if (end != w.body.len) return w.fail(.tail, end);
+        }
+    };
+}
+
+pub const Decoded = struct {
+    fault: t.BlockFault = .none,
+    fault_at: u32 = 0,
+    end: u32 = 0,
+    undecoded: u32 = 0,
+};
+
+const Sink = struct {
+    undecoded: usize = 0,
+    b: ?*builder.Builder = null,
+    first: usize = 0,
+
+    const Error = Allocator.Error;
+
+    fn int(_: *Sink, _: Scalar, _: u32) Error!void {}
+
+    fn pstr(_: *Sink, _: []const u8) Error!void {}
+
+    fn bytes(sink: *Sink, run: []const u8, undecoded: bool) Error!void {
+        if (undecoded) sink.undecoded += run.len;
+    }
+
+    fn item(sink: *Sink, at: usize) Error!void {
+        const b = sink.b orelse return;
+        const row = try builder.add(t.BlockItem, &b.lists.block_item, b.gpa);
+        b.lists.block_item.items(.at)[row] = @intCast(at);
+    }
+
+    fn mark(sink: *Sink, slot: usize, at: usize) Error!void {
+        const b = sink.b orelse return;
+        b.lists.block_item.items(.at)[sink.first + slot] = @intCast(at);
+    }
+};
+
+fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, starts: []u32) Allocator.Error!Decoded {
+    var sink: Sink = .{ .b = b };
+    if (b) |into| {
+        const items = &into.lists.block_item;
+        const slots = markSlots(list);
+        sink.first = items.len;
+        try builder.reserve(t.BlockItem, items, into.gpa, slots);
+        items.len += slots;
+    }
+    var walk: Walk(Sink) = .{ .body = body, .visitor = &sink };
+    walk.run(list, starts) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Fault => {
+            if (b) |into| builder.truncate(t.BlockItem, &into.lists.block_item, sink.first);
+            return .{ .fault = walk.fault, .fault_at = @intCast(walk.fault_at), .end = @intCast(walk.fault_at), .undecoded = @intCast(sink.undecoded) };
+        },
+    };
+    return .{ .end = @intCast(body.len), .undecoded = @intCast(sink.undecoded) };
+}
+
+pub fn decode(layout: t.BlockLayout, body: []const u8) Decoded {
+    var starts: [layouts.max_fields + 1]u32 = undefined;
+    return decodeInto(null, layouts.fieldsOf(layout), body, &starts) catch |err| switch (err) {
+        error.OutOfMemory => unreachable,
+    };
+}
+
+const Encoder = struct {
+    gpa: Allocator,
+    out: *std.ArrayList(u8),
+
+    const Error = Allocator.Error;
+
+    fn int(encoder: *Encoder, scalar: Scalar, value: u32) Error!void {
+        scalar.putBits(try encoder.out.addManyAsSlice(encoder.gpa, scalar.word.len()), value);
+    }
+
+    fn pstr(encoder: *Encoder, text: []const u8) Error!void {
+        try encoder.out.append(encoder.gpa, @intCast(text.len));
+        try encoder.out.appendSlice(encoder.gpa, text);
+    }
+
+    fn bytes(encoder: *Encoder, run: []const u8, _: bool) Error!void {
+        try encoder.out.appendSlice(encoder.gpa, run);
+    }
+
+    fn item(_: *Encoder, _: usize) Error!void {}
+
+    fn mark(_: *Encoder, _: usize, _: usize) Error!void {}
+};
+
+pub fn encode(gpa: Allocator, out: *std.ArrayList(u8), layout: t.BlockLayout, body: []const u8) Allocator.Error!t.BlockFault {
+    var encoder: Encoder = .{ .gpa = gpa, .out = out };
+    var walk: Walk(Encoder) = .{ .body = body, .visitor = &encoder };
+    var starts: [layouts.max_fields + 1]u32 = undefined;
+    walk.run(layouts.fieldsOf(layout), &starts) catch |err| switch (err) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Fault => return walk.fault,
+    };
+    return .none;
+}
+
+pub fn Words(comptime scalar: Scalar) type {
+    return struct {
+        bytes: []const u8,
+
+        pub fn len(words: @This()) usize {
+            return words.bytes.len / scalar.word.len();
+        }
+
+        pub fn at(words: @This(), index: usize) scalar.word.Int() {
+            return scalar.get(words.bytes, index * scalar.word.len());
+        }
+    };
+}
+
+pub const PStrs = struct {
+    bytes: []const u8,
+
+    pub fn next(strings: *PStrs) ?[]const u8 {
+        if (strings.bytes.len == 0) return null;
+        const end = pascal_length_len + strings.bytes[0];
+        defer strings.bytes = strings.bytes[end..];
+        return strings.bytes[pascal_length_len..end];
+    }
+};
+
+pub fn Records(comptime list: []const Field) type {
+    return struct {
+        body: []const u8,
+        at: usize,
+        end: usize,
+
+        pub fn next(records: *@This()) ?Record(list) {
+            if (records.at >= records.end) return null;
+            const record = Record(list).at(records.body, records.at);
+            records.at = record.starts[list.len];
+            return record;
+        }
+    };
+}
+
+fn Value(comptime field: Field) type {
+    const T = switch (field.kind) {
+        .int => |scalar| scalar.word.Int(),
+        .float => f32,
+        .bytes, .unknown, .pstr => []const u8,
+        .words => |words| Words(words.scalar),
+        .pstrs => PStrs,
+        .records => |records| Records(records.fields),
+    };
+    return if (field.optional) ?T else T;
+}
+
+fn indexOf(comptime list: []const Field, comptime name: []const u8) usize {
+    for (list, 0..) |field, index| {
+        if (std.mem.eql(u8, field.name, name)) return index;
+    }
+    @compileError("the layout has no field " ++ name);
+}
+
+const Skip = struct {
+    const Error = error{};
+
+    fn int(_: *Skip, _: Scalar, _: u32) Error!void {}
+
+    fn pstr(_: *Skip, _: []const u8) Error!void {}
+
+    fn bytes(_: *Skip, _: []const u8, _: bool) Error!void {}
+
+    fn item(_: *Skip, _: usize) Error!void {}
+
+    fn mark(_: *Skip, _: usize, _: usize) Error!void {}
+};
+
+pub fn Record(comptime list: []const Field) type {
+    return struct {
+        body: []const u8,
+        starts: [list.len + 1]u32,
+
+        const Self = @This();
+
+        pub fn init(body: []const u8) ?Self {
+            var record: Self = .{ .body = body, .starts = undefined };
+            const decoded = decodeInto(null, list, body, &record.starts) catch |err| switch (err) {
+                error.OutOfMemory => unreachable,
+            };
+            return if (decoded.fault == .none) record else null;
+        }
+
+        fn at(body: []const u8, start: usize) Self {
+            var record: Self = .{ .body = body, .starts = undefined };
+            var skip: Skip = .{};
+            var walk: Walk(Skip) = .{ .body = body, .visitor = &skip };
+            _ = walk.fields(list, start, &record.starts) catch |err| switch (err) {
+                error.Fault => unreachable,
+            };
+            return record;
+        }
+
+        pub fn get(record: *const Self, comptime name: []const u8) Value(list[indexOf(list, name)]) {
+            const index = comptime indexOf(list, name);
+            const field = list[index];
+            const start = record.starts[index];
+            const end = record.starts[index + 1];
+            if (comptime field.optional) {
+                if (start == end) return null;
+            }
+            const body = record.body;
+            return switch (field.kind) {
+                .int => |scalar| scalar.get(body, start),
+                .float => |endian| @bitCast(std.mem.readInt(u32, body[start..][0..float_len], endian)),
+                .bytes, .unknown => body[start..end],
+                .pstr => body[start + pascal_length_len .. end],
+                .words => .{ .bytes = body[start..end] },
+                .pstrs => .{ .bytes = body[start..end] },
+                .records => .{ .body = body, .at = start, .end = end },
+            };
+        }
+    };
+}
+
+pub fn View(comptime layout: t.BlockLayout) type {
+    return Record(layouts.fieldsOf(layout));
+}
+
+pub fn offsetOf(comptime layout: t.BlockLayout, comptime name: []const u8) usize {
+    const list = comptime layouts.fieldsOf(layout);
+    comptime var at: usize = 0;
+    inline for (list[0..comptime indexOf(list, name)]) |field| at += comptime fixedLen(field) orelse @compileError(name ++ " follows a field the data sizes");
+    return at;
+}
+
+pub fn put(comptime layout: t.BlockLayout, comptime name: []const u8, body: []u8, value: Value(layouts.fieldsOf(layout)[indexOf(layouts.fieldsOf(layout), name)])) void {
+    const list = comptime layouts.fieldsOf(layout);
+    const scalar = comptime list[indexOf(list, name)].kind.int;
+    scalar.put(body, comptime offsetOf(layout, name), value);
+}
+
+pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!void {
+    const sections = b.lists.section.slice();
+    const rows = &b.lists.block_decode;
+    try builder.reserve(t.BlockDecode, rows, b.gpa, sections.len);
+    var budget: u64 = @min(@as(u64, file.len) + b.inflated.len, std.math.maxInt(u32));
+    var starts: [layouts.max_fields + 1]u32 = undefined;
+    for (0..sections.len) |section| {
+        const layout = layouts.layoutOf(sections.items(.tag)[section]);
+        var row: t.BlockDecode = .{ .fault_at = 0, .end = 0, .undecoded = 0, .items_first = @intCast(b.lists.block_item.len), .items_count = 0, .layout = layout, .fault = .none };
+        if (layout != .none) {
+            const len = sections.items(.body_len)[section];
+            if (len > budget) {
+                row.fault = .unread;
+            } else {
+                budget -= len;
+                const arena = if (sections.items(.compressed)[section] != 0) b.inflated else file;
+                const decoded = try decodeInto(b, layouts.fieldsOf(layout), arena[sections.items(.body_at)[section]..][0..len], &starts);
+                row.fault = decoded.fault;
+                row.fault_at = decoded.fault_at;
+                row.end = decoded.end;
+                row.undecoded = decoded.undecoded;
+                row.items_count = @intCast(b.lists.block_item.len - row.items_first);
+            }
+        }
+        rows.appendAssumeCapacity(row);
+    }
+}

@@ -7,9 +7,16 @@ This is a LabVIEW-specific RSRC parser. The container descends from the classic 
 fork, but its header, descriptors and name table differ, and only the block types LabVIEW
 writes are modelled; there is no guarantee that any other RSRC-tagged file reads.
 
-Every block type LabVIEW writes is catalogued in `BlockTag`; each decoded one lives in
-`lib/src/blocks/<TAG>_<name>.dart` as a view over the section bytes with its byte layout at
-the top of the file. The end goal is a decoder for _every_ resource type.
+Every block type LabVIEW writes is catalogued in `BlockTag`. A block that is only a layout is
+declared once, in `tool/block_schema.dart`: its fields in order, each a word, a run of bytes or
+words, a Pascal string or a range declared undecoded. `tool/gen_block_docs.dart` turns the
+declaration into the Dart view and its byte diagram (`lib/src/generated/block_views.dart`), the
+field docs (`lib/src/generated/block_docs.dart`) and the layout the native decoder reads
+(`native/zig/src/block_layouts.zig`). A parse gives every section a row of `block_decode`: the
+layout its tag declares, whether the fields tile the body and where they stop if not. The
+blocks that take more than a layout live in `lib/src/blocks/<TAG>_<name>.dart` as views over
+the section bytes with their byte layout at the top of the file. The end goal is a decoder for
+_every_ resource type.
 
 ## Native parser
 

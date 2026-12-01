@@ -134,7 +134,8 @@ pub const ParseFlags = packed struct(u32) {
     heaps: bool = false,
     spans: bool = false,
     types: bool = false,
-    _: u29 = 0,
+    blocks: bool = false,
+    _: u28 = 0,
 };
 
 pub const EmitFlags = packed struct(u32) {
@@ -262,6 +263,16 @@ pub const DataSpaceFault = enum(u8) {
     tail,
 };
 
+pub const BlockFault = enum(u8) {
+    none,
+    truncated,
+    extent,
+    tail,
+    order,
+    value,
+    unread,
+};
+
 pub const TypeShape = enum(u8) {
     empty,
     numeric,
@@ -278,6 +289,16 @@ pub const TypeShape = enum(u8) {
     typedef,
     poly_vi,
     unknown,
+};
+
+pub const BlockLayout = enum(u8) {
+    none,
+    max_uid,
+    connector_pane_data,
+    title,
+    signature,
+    source_signature,
+    dldr_record,
 };
 
 pub const ObjectFields = packed struct(u8) {
@@ -419,6 +440,10 @@ pub const TypeHeapId = enum(u32) { _ };
 pub const DataSpaceId = enum(u32) { _ };
 
 pub const DataSpaceSlotId = enum(u32) { _ };
+
+pub const BlockDecodeId = enum(u32) { _ };
+
+pub const BlockItemId = enum(u32) { _ };
 
 pub const Container = struct {
     file_type: u32,
@@ -721,6 +746,20 @@ pub const DataSpaceSlot = struct {
     bytes_len: u32,
 };
 
+pub const BlockDecode = struct {
+    fault_at: u32,
+    end: u32,
+    undecoded: u32,
+    items_first: u32,
+    items_count: u32,
+    layout: BlockLayout,
+    fault: BlockFault,
+};
+
+pub const BlockItem = struct {
+    at: u32,
+};
+
 pub const Lists = struct {
     container: std.MultiArrayList(Container) = .empty,
     block: std.MultiArrayList(Block) = .empty,
@@ -755,6 +794,8 @@ pub const Lists = struct {
     type_heap: std.MultiArrayList(TypeHeap) = .empty,
     data_space: std.MultiArrayList(DataSpace) = .empty,
     data_space_slot: std.MultiArrayList(DataSpaceSlot) = .empty,
+    block_decode: std.MultiArrayList(BlockDecode) = .empty,
+    block_item: std.MultiArrayList(BlockItem) = .empty,
 };
 
 pub const rows = .{
@@ -791,6 +832,8 @@ pub const rows = .{
     .type_heap = TypeHeap,
     .data_space = DataSpace,
     .data_space_slot = DataSpaceSlot,
+    .block_decode = BlockDecode,
+    .block_item = BlockItem,
 };
 
 pub const Tables = struct {
@@ -827,6 +870,8 @@ pub const Tables = struct {
     type_heap: std.MultiArrayList(TypeHeap).Slice = .empty,
     data_space: std.MultiArrayList(DataSpace).Slice = .empty,
     data_space_slot: std.MultiArrayList(DataSpaceSlot).Slice = .empty,
+    block_decode: std.MultiArrayList(BlockDecode).Slice = .empty,
+    block_item: std.MultiArrayList(BlockItem).Slice = .empty,
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
@@ -1043,13 +1088,21 @@ pub const ColumnId = enum(u32) {
     data_space_slot_top_level,
     data_space_slot_bytes_at,
     data_space_slot_bytes_len,
+    block_decode_layout,
+    block_decode_fault,
+    block_decode_fault_at,
+    block_decode_end,
+    block_decode_undecoded,
+    block_decode_items_first,
+    block_decode_items_count,
+    block_item_at,
     arena_file,
     arena_inflated,
     arena_strings,
     arena_span_strings,
 };
 
-pub const column_count = 206;
+pub const column_count = 214;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -1248,6 +1301,14 @@ pub const column_scalars = [column_count]Scalar{
     .i32,
     .i32,
     .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u8,
     .u32,
     .u32,
     .u32,
