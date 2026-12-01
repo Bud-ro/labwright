@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'block_view.dart';
 import 'generated/block_views.dart';
 import 'generated/catalogue.dart';
 
@@ -13,6 +14,29 @@ const int _macEpochYear = 1904;
 const int _pointsPerInch = 72;
 const int _printWordBytes = 4;
 const int _autoHandlesMenusMask = 1 << 2;
+
+const int _predefinedFontSlots = 3;
+const int _boldWeight = 1000;
+const int _firstSlotDigit = 0x30;
+
+extension ViFontTableEntries on ViFontTable {
+  int get nameTableOffset => ViFontTable.layout.minSize + ViFontEntry.layout.size! * fontCount;
+  ViFontEntry? entryForRunFontId(int fontId) {
+    final index = fontId + _predefinedFontSlots;
+    return index >= 0 && index < entries.length ? entries[index] : null;
+  }
+}
+
+extension ViFontEntryName on ViFontEntry {
+  bool get hasName => nameOffset != unlocatedOffset;
+  bool get isBold => weight == _boldWeight;
+  bool get isPredefinedRef {
+    final slot = name;
+    if (slot == null || slot.length != 1) return false;
+    final digit = slot.codeUnitAt(0) - _firstSlotDigit;
+    return digit >= 0 && digit < _predefinedFontSlots;
+  }
+}
 
 extension ViTagEntryName on ViTagEntry {
   String get name => String.fromCharCodes(nameBytes);

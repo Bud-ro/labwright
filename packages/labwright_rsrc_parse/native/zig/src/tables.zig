@@ -328,6 +328,7 @@ pub const BlockLayout = enum(u8) {
     save_record,
     tag_store,
     diagram_tag_store,
+    font_table,
     connector_pane_index,
     connector_pane_inline,
     front_panel_type_index,

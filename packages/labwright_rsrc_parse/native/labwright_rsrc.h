@@ -264,14 +264,15 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_SAVE_RECORD = 30, /* `ViSaveRecord`, the body of `LVSR`. */
   LW_BLOCK_LAYOUT_TAG_STORE = 31, /* `ViTagStore`, the body of `VITS`. */
   LW_BLOCK_LAYOUT_DIAGRAM_TAG_STORE = 32, /* `ViDiagramTagStore`, the body of `BDTS`. */
-  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INDEX = 33, /* `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`. */
-  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INLINE = 34, /* `ViConnectorPaneInline`, the body of `CONP`, `CPC2`. */
-  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INDEX = 35, /* `ViFrontPanelTypeIndex`, the body of `FPTD`. */
-  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_LABVIEW7 = 36, /* `ViFrontPanelTypeLabview7`, the body of `FPTD`. */
-  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INLINE = 37, /* `ViFrontPanelTypeInline`, the body of `FPTD`. */
-  LW_BLOCK_LAYOUT_ICON8 = 38, /* `ViIcon8`, the body of `icl8`. */
-  LW_BLOCK_LAYOUT_ICON4 = 39, /* `ViIcon4`, the body of `icl4`. */
-  LW_BLOCK_LAYOUT_ICON1 = 40, /* `ViIcon1`, the body of `ICON`. */
+  LW_BLOCK_LAYOUT_FONT_TABLE = 33, /* `ViFontTable`, the body of `FTAB`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INDEX = 34, /* `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`. */
+  LW_BLOCK_LAYOUT_CONNECTOR_PANE_INLINE = 35, /* `ViConnectorPaneInline`, the body of `CONP`, `CPC2`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INDEX = 36, /* `ViFrontPanelTypeIndex`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_LABVIEW7 = 37, /* `ViFrontPanelTypeLabview7`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_FRONT_PANEL_TYPE_INLINE = 38, /* `ViFrontPanelTypeInline`, the body of `FPTD`. */
+  LW_BLOCK_LAYOUT_ICON8 = 39, /* `ViIcon8`, the body of `icl8`. */
+  LW_BLOCK_LAYOUT_ICON4 = 40, /* `ViIcon4`, the body of `icl4`. */
+  LW_BLOCK_LAYOUT_ICON1 = 41, /* `ViIcon1`, the body of `ICON`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */

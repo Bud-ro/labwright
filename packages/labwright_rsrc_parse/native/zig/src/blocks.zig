@@ -113,10 +113,18 @@ pub const Context = struct {
     version: ?Version,
 };
 
+pub const Located = struct {
+    run: u8,
+    offset: u8,
+
+    pub const unlocated = 0;
+};
+
 pub const Extent = union(enum) {
     fixed: u32,
     counted: u8,
     rest,
+    located: Located,
 };
 
 pub const Kind = union(enum) {
@@ -174,8 +182,14 @@ pub fn fixedLenOf(list: []const Field) ?usize {
 fn fixedCount(extent: Extent) ?usize {
     return switch (extent) {
         .fixed => |count| count,
-        .counted, .rest => null,
+        .counted, .rest, .located => null,
     };
+}
+
+fn fixedOffset(list: []const Field, index: usize) usize {
+    var at: usize = 0;
+    for (list[0..index]) |field| at += fixedLen(field).?;
+    return at;
 }
 
 pub fn minLenOf(list: []const Field) usize {
@@ -263,7 +277,24 @@ fn Walk(comptime Visitor: type) type {
                     if (left % unit != 0) return w.fail(.tail, w.body.len - left % unit);
                     return left / unit;
                 },
+                .located => unreachable,
             }
+        }
+
+        fn locatedStrings(w: *Self, located: Located, list: []const Field, starts: []const u32, at: usize) Error!usize {
+            const record = list[located.run].kind.records.fields;
+            const size = fixedLenOf(record).?;
+            const scalar = record[located.offset].kind.int;
+            var holder = starts[located.run] + fixedOffset(record, located.offset);
+            var end = at;
+            while (holder < starts[located.run + 1]) : (holder += size) {
+                const stated = scalar.bits(w.body, holder);
+                if (stated == Located.unlocated) continue;
+                if (stated != end) return w.fail(.value, holder);
+                try w.visitor.item(end);
+                end = try w.pascal(end);
+            }
+            return end;
         }
 
         fn pascal(w: *Self, at: usize) Error!usize {
@@ -331,6 +362,7 @@ fn Walk(comptime Visitor: type) type {
                 },
                 .pstr => return w.pascal(at),
                 .pstrs => |extent| {
+                    if (extent == .located) return w.locatedStrings(extent.located, list, starts, at);
                     const count = try w.elements(extent, list, starts, at, if (extent == .rest) 0 else pascal_length_len);
                     var end = at;
                     var done: usize = 0;

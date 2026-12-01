@@ -7,6 +7,8 @@ import 'generated/catalogue.dart';
 import 'generated/doc_tables.dart';
 import 'viparse.dart' show ViFormatException;
 
+const int unlocatedOffset = 0;
+
 abstract base class BlockView extends ByteRecord {
   BlockView(BlockLayout layout, BlockTag tag, Uint8List bytes) : this._(layout, ViSection.loose(tag.tag, bytes), bytes);
   BlockView.ofSection(BlockLayout layout, BlockTag tag, ViSection section)

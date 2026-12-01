@@ -83,62 +83,32 @@ void main() {
     expect(() => ViCompiledCode(Uint8List(20)), throwsA(isA<AssertionError>()));
   });
 
-  test('decodeFontTable: 8-byte header, 16-byte records naming packed Pascal names', () {
+  test('a font table view reads its records, the name each locates and the entry a run font id names', () {
     final b = u8([
-      0, 1, 0, 2, 0, 3, 0, 1, // version 1, words 2 and 3, one font
-      0, 0, 0, 24, 0, 15, 4, 2, 3, 232, 0, 15, 0, 216, 0, 213, // record: name at 24, size 15, flags 4/2, weight 1000
-      ...pascal('Segoe UI'),
-    ]);
-    final t = ViFontTable(b);
-    expect((t.version, t.fontCount, t.nameTableOffset, t.entries.length), (1, 1, 24, 1));
-    final e = t.entries.single;
-    expect((e.nameOffset, e.size, e.flagsByte, e.styleFlags), (24, 15, 4, 2));
-    expect((e.weight, e.resolvedSize, e.metricA, e.metricB, e.name), (1000, 15, 216, 213, 'Segoe UI'));
-    expect((e.isBold, e.isPredefinedRef), (true, false));
-    expect(identical(t.entryForRunFontId(-3), e), isTrue);
-    expect(t.entryForRunFontId(0), isNull);
-    expect(t.serialize(), viewOf(b));
-    final two = u8([
-      0,
-      1,
-      0,
-      2,
-      0,
-      3,
-      0,
-      2,
-      0,
-      0,
-      0,
-      40,
-      ...List.filled(12, 0),
-      0,
-      0,
-      0,
-      42,
-      ...List.filled(12, 0),
-      ...pascal('1'),
-      ...pascal('Tahoma'),
-    ]);
-    final pair = ViFontTable(two);
-    expect((pair.entries[0].isPredefinedRef, pair.entries[1].name), (true, 'Tahoma'));
-    final sparse = u8([
       0, 1, 0, 2, 0, 3, 0, 3, //
-      0, 0, 0, 56, ...List.filled(12, 0),
+      0, 0, 0, 56, 0, 15, 4, 2, 3, 232, 0, 15, 0, 216, 0, 213,
       ...List.filled(16, 0),
       0, 0, 0, 58, ...List.filled(12, 0),
       ...pascal('0'),
       ...pascal('Tahoma'),
     ]);
-    expect(ViFontTable(sparse).entries.map((e) => (e.hasName, e.name, e.isPredefinedRef)), [
+    final t = ViFontTable(b);
+    expect((t.version, t.platform, t.predefinedSlots, t.fontCount, t.nameTableOffset), (1, 2, 3, 3, 56));
+    final e = t.entries.first;
+    expect((e.nameOffset, e.size, e.flagsByte, e.styleFlags), (56, 15, 4, 2));
+    expect((e.weight, e.resolvedSize, e.metricA, e.metricB, e.isBold), (1000, 15, 216, 213, true));
+    expect(t.entries.map((e) => (e.hasName, e.name, e.isPredefinedRef)), [
       (true, '0', true),
       (false, null, false),
       (true, 'Tahoma', false),
     ]);
+    expect(identical(t.entryForRunFontId(-3), e), isTrue);
+    expect((t.entryForRunFontId(-1)?.name, t.entryForRunFontId(0), t.entryForRunFontId(-4)), ('Tahoma', null, null));
+    expect(t.serialize(), viewOf(b));
     final bogus = Uint8List(24)..[7] = 1;
     ByteData.sublistView(bogus).setUint32(8, 9999);
-    expect(() => ViFontTable(bogus), throwsA(isA<AssertionError>()), reason: 'record must name the packed table');
-    expect(() => ViFontTable(Uint8List(6)), throwsA(isA<AssertionError>()));
+    expect(() => ViFontTable(bogus), throwsA(isA<ViFormatException>()), reason: 'record must name the packed table');
+    expect(() => ViFontTable(Uint8List(6)), throwsA(isA<ViFormatException>()));
   });
 
   test('tag store views list the entries the parse placed, framed by the version of the file', () {

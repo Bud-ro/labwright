@@ -465,6 +465,9 @@ enum BlockLayout {
   /// `ViDiagramTagStore`, the body of `BDTS`.
   diagramTagStore,
 
+  /// `ViFontTable`, the body of `FTAB`.
+  fontTable,
+
   /// `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`.
   connectorPaneIndex,
 

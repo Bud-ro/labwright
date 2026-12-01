@@ -297,10 +297,10 @@ const _viFontTable = <FieldDoc>[
   FieldDoc(
     'platform',
     'u16',
-    '1 in the 522 files whose fonts are Lucida Grande, 2 in the 7741 whose fonts are Windows faces, 4 in the 53 whose fonts are System Font Regular: the saving platform.',
+    '2 in 9099 files, 4 in 77, 3 in 3 and 1 in 2: the saving platform, 1 with Lucida Grande, 2 with Windows faces, 4 with System Font Regular.',
   ),
   FieldDoc('predefinedSlots', 'u16', 'Always 3: the predefined slots that lead the table.'),
-  FieldDoc('fontCount', 'u16', 'Number of fonts, 4 to 14, the first three being the predefined slots.'),
+  FieldDoc('fontCount', 'u16', 'Number of fonts, 4 to 21, the first three being the predefined slots.'),
   FieldDoc('records', 'ViFontEntry[fontCount]', 'fontCount records of 16 bytes.', [
     FieldDoc(
       'nameOffset',

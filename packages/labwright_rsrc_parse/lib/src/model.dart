@@ -358,6 +358,14 @@ class ViModel {
   final ViFontTable? fontTable;
 }
 
+ViFontTable? _fontTableOf(ViSection section) {
+  try {
+    return ViFontTable.ofSection(section);
+  } on ViFormatException {
+    return null;
+  }
+}
+
 void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
   for (final object in heap.whereRow(
     (t, row) => t.object.detail[row] >= 0 && t.objectDetail.textRunsCount[t.object.detail[row]] != 0,
@@ -389,8 +397,8 @@ ViModel viModelOf(ViDoc doc, {List<String> subViNames = const <String>[]}) {
         frontPanels.add(frontPanelOfHeap(tables, heap, version: ver.version));
     }
   }
-  final ftab = sections.where((s) => s.tag == 'FTAB').map((s) => s.bytes).firstOrNull;
-  final fontTable = ftab == null ? null : ViFontTable(ftab);
+  final ftab = sections.where((s) => s.tag == BlockTag.ftab.tag).firstOrNull;
+  final fontTable = ftab == null ? null : _fontTableOf(ftab);
   if (fontTable != null) {
     for (final heap in <HeapObjectTree>[...blockDiagrams, ...frontPanels]) {
       _resolveFonts(heap, fontTable);

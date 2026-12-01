@@ -497,8 +497,12 @@ class _BlockHexViewState extends State<BlockHexView> {
           MapEntry('Revision entries', '${history.revisionNumber}'),
         ];
       case 'FTAB':
-        if (bytes.length < 8) return const [];
-        final ft = ViFontTable(bytes);
+        final ViFontTable ft;
+        try {
+          ft = ViFontTable.ofSection(widget.section);
+        } on ViFormatException {
+          return const [];
+        }
         return [
           MapEntry('Fonts', '${ft.fontCount}'),
           if (ft.entries.isNotEmpty)

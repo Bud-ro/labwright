@@ -7,8 +7,9 @@ library;
 import 'dart:collection';
 import 'dart:typed_data';
 
-import '../blocks/FTAB_font_table.dart';
+import '../block_derived.dart';
 import '../blocks/VCTP_type_pool.dart';
+import '../generated/block_views.dart';
 import '../generated/doc_tables.dart';
 import '../viparse.dart';
 import 'heap.dart';

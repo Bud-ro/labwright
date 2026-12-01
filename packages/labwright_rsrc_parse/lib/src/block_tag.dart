@@ -5,7 +5,6 @@ import 'blocks/DFDS_default_data_space.dart';
 import 'blocks/DSIM_data_space_image.dart';
 import 'blocks/DTHP_data_type_heap.dart';
 import 'blocks/FPHb_FPHc_FPHP_front_panel.dart';
-import 'blocks/FTAB_font_table.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/MNGI_png_image.dart';
 import 'blocks/PICT_picture.dart';
@@ -40,7 +39,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.vins => decodeEmbeddedVi,
   BlockTag.hlpp => ViPath.new,
   BlockTag.dllp => ViPath.new,
-  BlockTag.ftab => ViFontTable.new,
   _ => declaredDecoderOf(tag),
 };
 
@@ -63,7 +61,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.vins => Vins.layout,
   BlockTag.hlpp => ViPath.layout,
   BlockTag.dllp => ViPath.layout,
-  BlockTag.ftab => ViFontTable.layout,
   _ => declaredLayoutOf(tag),
 };
 

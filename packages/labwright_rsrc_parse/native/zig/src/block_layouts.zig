@@ -48,6 +48,17 @@ pub const diagram_tag_object = [_]Field{
     .{ .name = "tags", .kind = .{ .records = .{ .fields = &tag_entry, .extent = .{ .counted = 1 } } } },
 };
 
+pub const font_entry = [_]Field{
+    .{ .name = "name_offset", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "size", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "flags_byte", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "style_flags", .kind = .{ .int = .{ .word = .u8 } } },
+    .{ .name = "weight", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "resolved_size", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "metric_a", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "metric_b", .kind = .{ .int = .{ .word = .u16 } } },
+};
+
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
 };
@@ -277,6 +288,15 @@ pub const diagram_tag_store = [_]Field{
     .{ .name = "objects", .kind = .{ .records = .{ .fields = &diagram_tag_object, .extent = .{ .counted = 0 } } } },
 };
 
+pub const font_table = [_]Field{
+    .{ .name = "version", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "platform", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "predefined_slots", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "font_count", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "records", .kind = .{ .records = .{ .fields = &font_entry, .extent = .{ .counted = 3 } } } },
+    .{ .name = "names", .kind = .{ .pstrs = .{ .located = .{ .run = 4, .offset = 0 } } } },
+};
+
 pub const connector_pane_index = [_]Field{
     .{ .name = "type_index", .kind = .{ .int = .{ .word = .u16 } } },
 };
@@ -345,6 +365,7 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .save_record => &save_record,
         .tag_store => &tag_store,
         .diagram_tag_store => &diagram_tag_store,
+        .font_table => &font_table,
         .connector_pane_index => &connector_pane_index,
         .connector_pane_inline => &connector_pane_inline,
         .front_panel_type_index => &front_panel_type_index,
@@ -390,6 +411,7 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.lvsr) => .save_record,
         @backingInt(Tag.vits) => .tag_store,
         @backingInt(Tag.bdts) => .diagram_tag_store,
+        @backingInt(Tag.ftab) => .font_table,
         @backingInt(Tag.conp), @backingInt(Tag.cpc2) => if (body.len == 2) .connector_pane_index else .connector_pane_inline,
         @backingInt(Tag.fptd) => if (body.len == 2) .front_panel_type_index else if (blocks.holdsLength(.{ .word = .u16 }, body, 0)) .front_panel_type_labview7 else .front_panel_type_inline,
         @backingInt(Tag.icl8) => .icon8,

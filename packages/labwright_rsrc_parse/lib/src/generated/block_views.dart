@@ -153,6 +153,65 @@ final class ViDiagramTagObject extends ByteRecord {
   static const layout = ByteLayout([_oid, _tagCount, _tags]);
 }
 
+/// One font record of a [ViFontTable].
+final class ViFontEntry extends ByteRecord {
+  ViFontEntry._(this._owner, super.bytes) : super.decoded();
+
+  final BlockView _owner;
+
+  /// The one of `names` that [nameOffset] locates, null without one.
+  String? get name => nameOffset == unlocatedOffset ? null : PStr.readAt(_owner.view, nameOffset);
+
+  /// Offset of the name within the payload; zero in a record of sixteen zero bytes, which has no
+  /// name.
+  int get nameOffset => _nameOffset.read(view);
+
+  /// Point size, 15 in most entries; 0x8000 when unset, which a reference to a predefined slot
+  /// always is.
+  int get size => _size.read(view);
+
+  /// Bit 0x04 in 55 percent of entries, bit 0x80 in most entries whose size is unset, bit 0x02 in
+  /// 174; roles TODO.
+  int get flagsByte => _flagsByte.read(view);
+
+  /// Style bits: zero in all but 409 entries, which set 1, 2, 4 or 16; roles TODO.
+  int get styleFlags => _styleFlags.read(view);
+
+  /// 1000 for bold, 0 otherwise; 0x8000 when unset.
+  int get weight => _weight.read(view);
+
+  /// Pixel size the run renders at, 15 for Segoe UI.
+  int get resolvedSize => _resolvedSize.read(view);
+
+  /// Rises with the pixel size and exceeds metricB in all but 33 entries, 217 for Segoe UI at 15
+  /// pixels; 32767 in 1341 unresolved entries; role TODO.
+  int get metricA => _metricA.read(view);
+
+  /// Rises with the pixel size, 212 for Segoe UI at 15 pixels; 1 in the unresolved entries; role
+  /// TODO.
+  int get metricB => _metricB.read(view);
+
+  static const _nameOffset = U32(0);
+  static const _size = U16(4);
+  static const _flagsByte = U8(6);
+  static const _styleFlags = U8(7);
+  static const _weight = U16(8);
+  static const _resolvedSize = U16(10);
+  static const _metricA = U16(12);
+  static const _metricB = U16(14);
+
+  static const layout = ByteLayout([
+    _nameOffset,
+    _size,
+    _flagsByte,
+    _styleFlags,
+    _weight,
+    _resolvedSize,
+    _metricA,
+    _metricB,
+  ]);
+}
+
 /// `CONP` / `CPC2`: the form the body of a section takes, [ViConnectorPaneIndex], [ViConnectorPaneInline].
 sealed class ViConnectorPane extends BlockView {
   ViConnectorPane._(super.layout, super.tag, super.bytes);
@@ -1726,6 +1785,90 @@ final class ViDiagramTagStore extends BlockView {
   static const layout = ByteLayout([_count, _objects]);
 }
 
+/// `FTAB` - Font Table: [ViFontTable]
+///
+/// The fonts the heaps' text runs refer to by id: a platform word, the three predefined-font slots
+/// that lead every table, one 16-byte metric record per font, then the packed Pascal names, one per
+/// record whose `nameOffset` is not zero, each lying where its record says. Heap text runs address
+/// fonts by `fontId + 3`, past the three leading slots, in every one of 171822 corpus runs. A
+/// one-character name `0`, `1` or `2` refers back to one of those slots instead of naming a face:
+/// 17684 of the 47322 names of the corpus do. Five records are sixteen zero bytes and have no name.
+///
+/// ```text
+/// offset         size         field           type                   meaning
+/// 0              2            version         u16                    Always 1.
+/// 2              2            platform        u16                    2 in 9099 files, 4 in 77, 3 in 3 and 1
+///                                                                    in 2: the saving platform, 1 with
+///                                                                    Lucida Grande, 2 with Windows faces, 4
+///                                                                    with System Font Regular.
+/// 4              2            predefinedSlots u16                    Always 3: the predefined slots that
+///                                                                    lead the table.
+/// 6              2            fontCount       u16                    Number of fonts, 4 to 21, the first
+///                                                                    three being the predefined slots.
+/// 8              16·fontCount records         ViFontEntry[fontCount] fontCount records of 16 bytes.
+///   +0           4            nameOffset      u32                    Offset of the name within the payload;
+///                                                                    zero in a record of sixteen zero bytes,
+///                                                                    which has no name.
+///   +4           2            size            u16                    Point size, 15 in most entries; 0x8000
+///                                                                    when unset, which a reference to a
+///                                                                    predefined slot always is.
+///   +6           1            flagsByte       u8                     Bit 0x04 in 55 percent of entries, bit
+///                                                                    0x80 in most entries whose size is
+///                                                                    unset, bit 0x02 in 174; roles TODO.
+///   +7           1            styleFlags      u8                     Style bits: zero in all but 409
+///                                                                    entries, which set 1, 2, 4 or 16; roles
+///                                                                    TODO.
+///   +8           2            weight          u16                    1000 for bold, 0 otherwise; 0x8000 when
+///                                                                    unset.
+///   +10          2            resolvedSize    u16                    Pixel size the run renders at, 15 for
+///                                                                    Segoe UI.
+///   +12          2            metricA         u16                    Rises with the pixel size and exceeds
+///                                                                    metricB in all but 33 entries, 217 for
+///                                                                    Segoe UI at 15 pixels; 32767 in 1341
+///                                                                    unresolved entries; role TODO.
+///   +14          2            metricB         u16                    Rises with the pixel size, 212 for
+///                                                                    Segoe UI at 15 pixels; 1 in the
+///                                                                    unresolved entries; role TODO.
+/// 8+16·fontCount …            names           pstr[fontCount]        Font names, packed, in record order,
+///                                                                    one per record whose nameOffset is not
+///                                                                    zero.
+/// ```
+final class ViFontTable extends BlockView {
+  /// The view of [bytes] decoded as a loose `FTAB` section.
+  ViFontTable(Uint8List bytes) : super(BlockLayout.fontTable, BlockTag.ftab, bytes);
+
+  /// The view of a parsed [section].
+  ViFontTable.ofSection(ViSection section) : super.ofSection(BlockLayout.fontTable, BlockTag.ftab, section);
+
+  /// Always 1.
+  int get version => _version.read(view);
+
+  /// 2 in 9099 files, 4 in 77, 3 in 3 and 1 in 2: the saving platform, 1 with Lucida Grande, 2 with
+  /// Windows faces, 4 with System Font Regular.
+  int get platform => _platform.read(view);
+
+  /// Always 3: the predefined slots that lead the table.
+  int get predefinedSlots => _predefinedSlots.read(view);
+
+  /// Number of fonts, 4 to 21, the first three being the predefined slots.
+  int get fontCount => _fontCount.read(view);
+
+  /// fontCount records of 16 bytes.
+  late final List<ViFontEntry> entries = List.unmodifiable([
+    for (var at = _records.offset, i = 0; i < _fontCount.read(view); i++, at += ViFontEntry.layout.size!)
+      ViFontEntry._(this, Uint8List.sublistView(view, at, at + ViFontEntry.layout.size!)),
+  ]);
+
+  static const _version = U16(0);
+  static const _platform = U16(2);
+  static const _predefinedSlots = U16(4);
+  static const _fontCount = U16(6);
+  static const _records = Entries(8, ViFontEntry.layout, count: _fontCount);
+  static const _names = PStrList(8, count: _fontCount);
+
+  static const layout = ByteLayout([_version, _platform, _predefinedSlots, _fontCount, _records, _names]);
+}
+
 /// `CONP` / `CPC2` - Connector Pane: [ViConnectorPaneIndex]
 ///
 /// The connection points a VI has when used as a sub-VI, as a type. A body of two bytes is the
@@ -2005,6 +2148,7 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.lvsr => ViSaveRecord.new,
   BlockTag.vits => ViTagStore.new,
   BlockTag.bdts => ViDiagramTagStore.new,
+  BlockTag.ftab => ViFontTable.new,
   BlockTag.conp => ViConnectorPane.new,
   BlockTag.cpc2 => ViConnectorPane.new,
   BlockTag.fptd => ViFrontPanelType.new,
@@ -2056,6 +2200,7 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.lvsr => ViSaveRecord.layout,
   BlockTag.vits => ViTagStore.layout,
   BlockTag.bdts => ViDiagramTagStore.layout,
+  BlockTag.ftab => ViFontTable.layout,
   BlockTag.conp => ViConnectorPaneIndex.layout,
   BlockTag.cpc2 => ViConnectorPaneIndex.layout,
   BlockTag.fptd => ViFrontPanelTypeIndex.layout,

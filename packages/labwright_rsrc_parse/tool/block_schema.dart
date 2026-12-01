@@ -14,12 +14,15 @@ enum Word {
 enum Access { none, read, write }
 
 class Extent {
-  const Extent.length(int this.length) : count = null;
-  const Extent.count(String this.count) : length = null;
-  const Extent.rest() : length = null, count = null;
+  const Extent.length(int this.length) : count = null, run = null, offset = null;
+  const Extent.count(String this.count) : length = null, run = null, offset = null;
+  const Extent.rest() : length = null, count = null, run = null, offset = null;
+  const Extent.located(String this.run, String this.offset) : length = null, count = null;
   final int? length;
   final String? count;
-  bool get isRest => length == null && count == null;
+  final String? run;
+  final String? offset;
+  bool get isRest => length == null && count == null && run == null;
 }
 
 sealed class Fld {
@@ -920,6 +923,72 @@ const blocks = [
         'The tagged objects.',
         Extent.count('count'),
         access: Access.read,
+      ),
+    ],
+  ),
+  Block(
+    'ViFontTable',
+    ['FTAB'],
+    'Font Table',
+    "The fonts the heaps' text runs refer to by id: a platform word, the three predefined-font slots that lead "
+        'every table, one 16-byte metric record per font, then the packed Pascal names, one per record whose '
+        '`nameOffset` is not zero, each lying where its record says. Heap text runs address fonts by `fontId + 3`, '
+        'past the three leading slots, in every one of 171822 corpus runs. A one-character name `0`, `1` or `2` '
+        'refers back to one of those slots instead of naming a face: 17684 of the 47322 names of the corpus do. '
+        'Five records are sixteen zero bytes and have no name.',
+    [
+      Int('version', Word.u16, 'Always 1.'),
+      Int(
+        'platform',
+        Word.u16,
+        '2 in 9099 files, 4 in 77, 3 in 3 and 1 in 2: the saving platform, 1 with Lucida Grande, 2 with Windows '
+            'faces, 4 with System Font Regular.',
+      ),
+      Int('predefinedSlots', Word.u16, 'Always 3: the predefined slots that lead the table.'),
+      Int('fontCount', Word.u16, 'Number of fonts, 4 to 21, the first three being the predefined slots.'),
+      Records(
+        'records',
+        Rec('ViFontEntry', 'One font record of a [ViFontTable].', [
+          Int(
+            'nameOffset',
+            Word.u32,
+            'Offset of the name within the payload; zero in a record of sixteen zero bytes, which has no name.',
+          ),
+          Int(
+            'size',
+            Word.u16,
+            'Point size, 15 in most entries; 0x8000 when unset, which a reference to a predefined slot always is.',
+          ),
+          Int(
+            'flagsByte',
+            Word.u8,
+            'Bit 0x04 in 55 percent of entries, bit 0x80 in most entries whose size is unset, bit 0x02 in 174; '
+                'roles TODO.',
+          ),
+          Int('styleFlags', Word.u8, 'Style bits: zero in all but 409 entries, which set 1, 2, 4 or 16; roles TODO.'),
+          Int('weight', Word.u16, '1000 for bold, 0 otherwise; 0x8000 when unset.'),
+          Int('resolvedSize', Word.u16, 'Pixel size the run renders at, 15 for Segoe UI.'),
+          Int(
+            'metricA',
+            Word.u16,
+            'Rises with the pixel size and exceeds metricB in all but 33 entries, 217 for Segoe UI at 15 pixels; '
+                '32767 in 1341 unresolved entries; role TODO.',
+          ),
+          Int(
+            'metricB',
+            Word.u16,
+            'Rises with the pixel size, 212 for Segoe UI at 15 pixels; 1 in the unresolved entries; role TODO.',
+          ),
+        ]),
+        'fontCount records of 16 bytes.',
+        Extent.count('fontCount'),
+        as: 'entries',
+        access: Access.read,
+      ),
+      PStrs(
+        'names',
+        'Font names, packed, in record order, one per record whose nameOffset is not zero.',
+        Extent.located('records', 'nameOffset'),
       ),
     ],
   ),

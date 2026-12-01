@@ -552,6 +552,18 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
       final counter = fields.takeWhile((f) => f != field).where((f) => f.name == count).firstOrNull;
       if (counter is! schema.Int) throw StateError('$where: the count `$count` is not an integer field before it');
     }
+    if (extent?.run case final run?) {
+      final located = fields.takeWhile((f) => f != field).where((f) => f.name == run).firstOrNull;
+      if (field is! schema.PStrs ||
+          located is! schema.Records ||
+          located.extent.count == null ||
+          !located.record.fields.every(_isFixed) ||
+          located.record.fields.where((f) => f.name == extent!.offset).firstOrNull is! schema.Int) {
+        throw StateError(
+          '$where: strings are located by an integer field of a counted run of fixed records before them',
+        );
+      }
+    }
     rest = extent != null && extent.isRest;
     if (field is schema.Types && (!top || fields.length != 1)) {
       throw StateError('$where: the type decoder takes the whole body of a block');
@@ -582,11 +594,15 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
   }
 }
 
-String _initializer(schema.Fld field, int offset) {
+schema.Records _runOf(schema.Extent extent, List<schema.Fld> fields) =>
+    fields.whereType<schema.Records>().singleWhere((run) => run.name == extent.run);
+
+String _initializer(schema.Fld field, int offset, List<schema.Fld> fields) {
   final args = <String>['$offset'];
   void extent(schema.Extent extent, String fixed) {
     if (extent.length case final length?) args.add('$fixed: $length');
     if (extent.count case final count?) args.add('count: _$count');
+    if (extent.run != null) args.add('count: _${_runOf(extent, fields).extent.count}');
   }
 
   final String ctor;
@@ -634,7 +650,7 @@ int _offsetOf(List<schema.Fld> fields, schema.Fld field) => _minSizeOf(fields.ta
 _LayoutClass _declaredClass(String name, List<schema.Fld> fields) {
   final decls = [
     for (final field in fields)
-      _FieldDecl('_${field.name}', _docText([field.doc]), _initializer(field, _offsetOf(fields, field))),
+      _FieldDecl('_${field.name}', _docText([field.doc]), _initializer(field, _offsetOf(fields, field), fields)),
   ];
   return _LayoutClass(name, decls, [for (final decl in decls) decl.name]);
 }
@@ -738,6 +754,19 @@ bool _isPlacedRun(schema.Fld field) => switch (field) {
   _ => false,
 };
 
+({schema.Int offset, schema.PStrs strings})? _locatedIn(schema.Rec record) {
+  for (final block in schema.blocks) {
+    for (final field in block.fields) {
+      if (field case schema.PStrs(extent: schema.Extent(run: _?, offset: final offset?))) {
+        if (identical(_runOf(field.extent, block.fields).record, record)) {
+          return (offset: record.fields.whereType<schema.Int>().singleWhere((f) => f.name == offset), strings: field);
+        }
+      }
+    }
+  }
+  return null;
+}
+
 bool _holdsItems(schema.Rec record) => record.fields.any((field) => field is schema.Variant || _isPlacedRun(field));
 
 String _itemSpan(schema.Rec record) {
@@ -815,6 +844,11 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
     if (runs.takeWhile((other) => other != run).any(ofItems) || ofItems(run) && _extentOf(run)!.count == null) {
       throw StateError('$owner.${run.name}: a run of records that hold items is counted and the last run');
     }
+    final read = switch (run) {
+      schema.PStrs(:final indexed) || schema.Records(:final indexed) => indexed || run.access != schema.Access.none,
+      _ => false,
+    };
+    if (!read) continue;
     final before = runs.takeWhile((other) => other != run).map((other) => ' + ${lengthOf(other)}').join();
     out.writeln('  int get _${run.name}First => $slots$before;\n');
   }
@@ -932,24 +966,38 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
         run(record.name, (at) => '${record.name}._(Uint8List.sublistView(view, $at))');
       case schema.Records(:final record, :final extent, :final indexed):
         final count = extent.count;
-        if (!indexed || count == null || viewOf(field) != 'view') {
-          throw StateError('$owner.${field.name}: fixed records are a counted, indexed run at a fixed offset');
+        if (count == null || viewOf(field) != 'view') {
+          throw StateError('$owner.${field.name}: fixed records are a counted run at a fixed offset');
         }
-        out.writeln('  int get length => _$count.read(view);\n');
-        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
-        out
-          ..writeln('  ${record.name} operator [](int index) {')
-          ..writeln(
-            '    final at = $at.offset + ${record.name}.layout.size! * RangeError.checkValidIndex(index, this, null, length);',
-          )
-          ..writeln(
-            '    return ${record.name}._(Uint8List.sublistView(view, at, at + ${record.name}.layout.size!));',
-          )
-          ..writeln('  }\n');
+        final owned = _locatedIn(record) == null ? '' : 'this, ';
+        if (indexed) {
+          out.writeln('  int get length => _$count.read(view);\n');
+          _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+          out
+            ..writeln('  ${record.name} operator [](int index) {')
+            ..writeln(
+              '    final at = $at.offset + ${record.name}.layout.size! * RangeError.checkValidIndex(index, this, null, length);',
+            )
+            ..writeln(
+              '    return ${record.name}._(${owned}Uint8List.sublistView(view, at, at + ${record.name}.layout.size!));',
+            )
+            ..writeln('  }\n');
+        } else if (field.access != schema.Access.none) {
+          _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+          out
+            ..writeln('  late final List<${record.name}> $name = List.unmodifiable([')
+            ..writeln(
+              '    for (var at = $at.offset, i = 0; i < _$count.read(view); i++, at += ${record.name}.layout.size!)',
+            )
+            ..writeln(
+              '      ${record.name}._(${owned}Uint8List.sublistView(view, at, at + ${record.name}.layout.size!)),',
+            )
+            ..writeln('  ]);\n');
+        }
     }
   }
   for (final field in fields) {
-    out.writeln('  static const _${field.name} = ${_initializer(field, _offsetOf(fields, field))};');
+    out.writeln('  static const _${field.name} = ${_initializer(field, _offsetOf(fields, field), fields)};');
   }
   out.writeln('\n  static const layout = ByteLayout([${fields.map((field) => '_${field.name}').join(', ')}]);');
 }
@@ -980,6 +1028,19 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
         ..writeln('  final int _item;\n')
         ..writeln('  final int _end;\n')
         ..writeln('  static int _span(ByteData view, int at) => ${_itemSpan(record)};\n');
+    } else if (_locatedIn(record) case (:final offset, :final strings)?) {
+      final located = offset.as ?? offset.name;
+      out
+        ..writeln('  ${record.name}._(this._owner, super.bytes) : super.decoded();\n')
+        ..writeln('  final BlockView _owner;\n');
+      _wrapDoc(
+        'The one of `${strings.name}` that [$located] locates, null without one.',
+        indent: '  ',
+      ).forEach(out.writeln);
+      out.writeln(
+        '  String? get ${_singular(strings.as ?? strings.name)} =>\n'
+        '      $located == unlocatedOffset ? null : PStr.readAt(_owner.view, $located);\n',
+      );
     } else {
       out.writeln('  ${record.name}._(super.bytes) : super.decoded();\n');
     }
@@ -1073,6 +1134,11 @@ String _zigName(String className) => _snakeCase(className.startsWith('Vi') ? cla
 String _zigExtent(schema.Extent extent, List<schema.Fld> fields) {
   if (extent.length case final length?) return '.{ .fixed = $length }';
   if (extent.count case final count?) return '.{ .counted = ${fields.indexWhere((f) => f.name == count)} }';
+  if (extent.offset case final offset?) {
+    final run = _runOf(extent, fields);
+    return '.{ .located = .{ .run = ${fields.indexOf(run)}, '
+        '.offset = ${run.record.fields.indexWhere((f) => f.name == offset)} } }';
+  }
   return '.rest';
 }
 

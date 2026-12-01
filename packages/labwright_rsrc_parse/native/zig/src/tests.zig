@@ -2713,3 +2713,63 @@ test "a diagram tag store lists objects, each with its tags framed as in a tag s
     try expectStore(.version, 19, &.{}, null, "BDTS", &body);
     try expectStore(.none, 0, &.{4}, null, "BDTS", &(word32(1) ++ word32(0x559) ++ word32(0)));
 }
+
+fn fontRecord(comptime name_offset: u32) [16]u8 {
+    return word32(name_offset) ++ [_]u8{ 0, 15, 4, 2, 3, 232, 0, 15, 0, 216, 0, 213 };
+}
+
+fn fontHeader(comptime fonts: u16) [8]u8 {
+    return .{ 0, 1, 0, 2, 0, 3, @truncate(fonts >> 8), @truncate(fonts) };
+}
+
+fn packedName(comptime text: []const u8) [1 + text.len]u8 {
+    return [_]u8{text.len} ++ text[0..text.len].*;
+}
+
+test "a font table is a header, one record per font and the names its records locate" {
+    const one = fontHeader(1) ++ fontRecord(24) ++ packedName("Segoe UI");
+    try expectItems(&.{ 24, 24 }, "FTAB", &one);
+    const view = lw.blocks.View(.font_table).init(&one).?;
+    try testing.expectEqual(1, view.get("version"));
+    try testing.expectEqual(2, view.get("platform"));
+    try testing.expectEqual(3, view.get("predefined_slots"));
+    try testing.expectEqual(1, view.get("font_count"));
+    var records = view.get("records");
+    const record = (try records.next()).?;
+    try testing.expectEqual(24, record.get("name_offset"));
+    try testing.expectEqual(15, record.get("size"));
+    try testing.expectEqual(4, record.get("flags_byte"));
+    try testing.expectEqual(2, record.get("style_flags"));
+    try testing.expectEqual(1000, record.get("weight"));
+    try testing.expectEqual(15, record.get("resolved_size"));
+    try testing.expectEqual(216, record.get("metric_a"));
+    try testing.expectEqual(213, record.get("metric_b"));
+    try testing.expectEqual(null, try records.next());
+    var names = view.get("names");
+    try testing.expectEqualStrings("Segoe UI", names.next().?);
+    try testing.expectEqual(null, names.next());
+    try expectItems(&.{8}, "FTAB", &fontHeader(0));
+}
+
+test "a record whose offset is zero has no name, and every other offset is where the next name lies" {
+    const two = fontHeader(2) ++ fontRecord(40) ++ fontRecord(42) ++ packedName("1") ++ packedName("Tahoma");
+    try expectItems(&.{ 40, 40, 42 }, "FTAB", &two);
+    const sparse = fontHeader(3) ++ fontRecord(56) ++ @as([16]u8, @splat(0)) ++ fontRecord(58) ++ packedName("0") ++ packedName("Tahoma");
+    try expectItems(&.{ 56, 56, 58 }, "FTAB", &sparse);
+    var names = lw.blocks.View(.font_table).init(&sparse).?.get("names");
+    try testing.expectEqualStrings("0", names.next().?);
+    try testing.expectEqualStrings("Tahoma", names.next().?);
+    try testing.expectEqual(null, names.next());
+    const nameless = fontHeader(1) ++ @as([16]u8, @splat(0));
+    try expectItems(&.{24}, "FTAB", &nameless);
+    try expectNoItems(.tail, 24, "FTAB", &(nameless ++ packedName("x")));
+    try expectNoItems(.value, 8, "FTAB", &(fontHeader(1) ++ fontRecord(9999) ++ packedName("x")));
+    try expectNoItems(.value, 8, "FTAB", &(fontHeader(1) ++ fontRecord(25) ++ packedName("x")));
+    try expectNoItems(.value, 24, "FTAB", &(fontHeader(2) ++ fontRecord(40) ++ fontRecord(40) ++ packedName("1") ++ packedName("Tahoma")));
+    try expectNoItems(.value, 24, "FTAB", &(fontHeader(2) ++ fontRecord(40) ++ fontRecord(43) ++ packedName("1") ++ packedName("Tahoma")));
+    try expectNoItems(.truncated, 24, "FTAB", &(fontHeader(1) ++ fontRecord(24)));
+    try expectNoItems(.extent, 24, "FTAB", &(fontHeader(1) ++ fontRecord(24) ++ [_]u8{ 9, 'S', 'e' }));
+    try expectNoItems(.tail, 26, "FTAB", &(fontHeader(1) ++ fontRecord(24) ++ packedName("x") ++ [_]u8{0}));
+    try expectNoItems(.extent, 6, "FTAB", &(fontHeader(2) ++ fontRecord(24)));
+    try expectNoItems(.truncated, 6, "FTAB", &.{ 0, 1, 0, 2, 0, 3 });
+}
