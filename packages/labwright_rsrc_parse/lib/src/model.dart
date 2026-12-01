@@ -305,7 +305,7 @@ class ViModel {
     paneTerminals = connectorPaneTerminals(
       paneType: connectorPaneType,
       panels: frontPanels,
-      map: _decode(BlockTag.cpmp, ViConnectorPaneMap.new),
+      map: _view(BlockTag.cpmp, ViConnectorPaneMap.new, ViConnectorPaneMap.ofSection),
       panelType: _decode(BlockTag.fptd, ViFrontPanelType.new),
       pool: pool,
     );
@@ -343,6 +343,15 @@ class ViModel {
   }
 
   /// The block [tag]'s first section decoded by [decode], null without one.
+  T? _view<T>(BlockTag tag, T Function(Uint8List) decode, T Function(ViSection) ofSection) {
+    final buffer = section(tag.tag);
+    if (buffer == null) return null;
+    return switch (_loadedSection(buffer)) {
+      final loaded? => ofSection(loaded),
+      null => decode(buffer.bytes),
+    };
+  }
+
   T? _decode<T>(BlockTag tag, T Function(Uint8List) decode) => switch (section(tag.tag)) {
     final s? => decode(s.bytes),
     null => null,
