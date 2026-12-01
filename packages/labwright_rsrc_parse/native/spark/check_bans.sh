@@ -37,6 +37,18 @@ unsliced() {
   return 1
 }
 
+uncounted() {
+  params="$(flat "$1" | tr -s ' ' | grep -E -o ': (in out )?All_[A-Za-z0-9_]+' | wc -l)"
+  paired="$(flat "$1" | tr -s ' ' |
+    grep -E -o '([A-Za-z_]+) : (in out )?All_[A-Za-z0-9_]+; \1_Count : U64[;)]' | wc -l)"
+  [ "$params" -ne "$paired" ]
+}
+
+declares() {
+  flat "$1" | tr -s ' ' | sed -E 's/package body [A-Za-z_.]+ is//' |
+    grep -E -i -q -e '(^| )is ([^b]|b[^e])' -e '(^|[^A-Za-z_])(renames|declare|generic|new|function|package|type|subtype)([^A-Za-z_]|$)'
+}
+
 check() {
   root="$1"
   failures=0
@@ -118,6 +130,8 @@ check() {
   done
   [ "$(grep -c -e '-gnatp' "$root/$project")" = 1 ] || fail "$project names -gnatp other than for the release library"
   unsliced "$root/$wrappers" && fail "$wrappers uses an array other than through its counted slice"
+  declares "$root/$wrappers" && fail "$wrappers declares something beside its exported procedures"
+  uncounted "$root/$exports" && fail "$exports has an array parameter that its count does not follow"
   [ "$failures" -eq 0 ]
 }
 
@@ -204,6 +218,11 @@ self_test() {
   must_fail src/lw-heap.adb 'procedure P with Always_Terminates => False;'
   must_fail src/lw-abi.adb '' '0,/File (0 \.\. Last_Of (File_Count))/s//File/'
   must_fail src/lw-abi.adb '' '0,/Rows (0 \.\. Last_Of (Rows_Count))/s//Rows (0 .. Last_Index)/'
+  must_fail src/lw-abi.adb '' '0,/   begin/s//      File_Count : constant U64 := Max_Offset;\n   begin/'
+  must_fail src/lw-abi.adb '' '0,/   begin/s//   begin\n      declare\n         Rows_Count : constant U64 := 1;\n      begin\n         null;\n      end;/'
+  must_fail src/lw-abi.adb '' '0,/   begin/s//      Whole : All_Bytes renames File;\n   begin/'
+  must_fail src/lw-abi.ads '' '0,/File_Count *: U64;/s//File_Length : U64;/'
+  must_fail src/lw-abi.ads '' '0,/Rows_Count *: U64;/s//Rows_Count : U32;/'
   must_fail prove.sh '' 's/--level=2/--level=1/'
   must_fail prove.sh '' 's/--timeout=30/--timeout=1/'
   must_fail prove.sh '' 's/--timeout=30/--timeout=300/'
