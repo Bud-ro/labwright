@@ -69,3 +69,23 @@ extension ViPrintRecordPage on ViPrintRecord {
     printableHeightPoints / _pointsPerInch + marginTop + marginBottom,
   );
 }
+
+extension ViConditionalSymbolTexts on ViConditionalSymbols {
+  List<String> get names => [for (final name in nameStrings) utf8.decode(name.text, allowMalformed: true)];
+  List<String> get values => [for (final value in valueStrings) utf8.decode(value.text, allowMalformed: true)];
+  Map<String, String> get symbols {
+    final names = this.names, values = this.values;
+    return {for (var i = 0; i < names.length; i++) names[i]: values[i]};
+  }
+}
+
+extension ViTextRecordRuns on ViTextRecord {
+  (int, int, int, int) get bounds => (top, left, bottom, right);
+  Uint8List get header => Uint8List.sublistView(view, 0, ViTextRecord.layout.minSize);
+  int get runCount => length;
+  Uint8List runAt(int index) => this[index].text;
+}
+
+extension ViBookmarkListEmpty on ViBookmarkList {
+  bool get isEmpty => tableA.isEmpty && tableB.isEmpty;
+}

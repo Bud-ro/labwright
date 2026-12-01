@@ -13,6 +13,29 @@ pub const align_entry = [_]Field{
     .{ .name = "unknown8", .kind = .{ .unknown = .{ .extent = .{ .fixed = 1 } } } },
 };
 
+pub const ccst_string = [_]Field{
+    .{ .name = "length", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "text", .kind = .{ .bytes = .{ .counted = 0 } } },
+};
+
+pub const trec_run = [_]Field{
+    .{ .name = "run_length", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "text", .kind = .{ .bytes = .{ .counted = 0 } } },
+};
+
+pub const bookmark_entry_a = [_]Field{
+    .{ .name = "word_a", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "word_b", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "text_length", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "text", .kind = .{ .bytes = .{ .counted = 2 } } },
+};
+
+pub const bookmark_entry_b = [_]Field{
+    .{ .name = "word_b", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "text_length", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "text", .kind = .{ .bytes = .{ .counted = 1 } } },
+};
+
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
 };
@@ -156,6 +179,51 @@ pub const connector_pane_map = [_]Field{
     .{ .name = "terminals", .kind = .{ .words = .{ .scalar = .{ .word = .u16, .endian = .little }, .extent = .{ .counted = 0 } } } },
 };
 
+pub const library_names = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "names", .kind = .{ .pstrs = .{ .counted = 0 } } },
+};
+
+pub const polymorphic_names = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "strings", .kind = .{ .pstrs = .{ .counted = 0 } } },
+};
+
+pub const conditional_symbols = [_]Field{
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "names", .kind = .{ .records = .{ .fields = &ccst_string, .extent = .{ .counted = 0 } } } },
+    .{ .name = "values", .kind = .{ .records = .{ .fields = &ccst_string, .extent = .{ .counted = 0 } } } },
+};
+
+pub const text_record = [_]Field{
+    .{ .name = "unknown0", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+    .{ .name = "unknown4", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
+    .{ .name = "zero8", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "top", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "left", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "bottom", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "right", .kind = .{ .int = .{ .word = .i16 } } },
+    .{ .name = "unknown20", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } } },
+    .{ .name = "zero36", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "background_color", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "unknown44", .kind = .{ .unknown = .{ .extent = .{ .fixed = 28 } } } },
+    .{ .name = "runs", .kind = .{ .records = .{ .fields = &trec_run, .extent = .rest } } },
+};
+
+pub const bookmark_list = [_]Field{
+    .{ .name = "count_a", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "table_a", .kind = .{ .records = .{ .fields = &bookmark_entry_a, .extent = .{ .counted = 0 } } } },
+    .{ .name = "count_b", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "table_b", .kind = .{ .records = .{ .fields = &bookmark_entry_b, .extent = .{ .counted = 2 } } } },
+};
+
+pub const vers_block = [_]Field{
+    .{ .name = "version_word", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "region_code", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "version_text", .kind = .pstr },
+    .{ .name = "info_text", .kind = .pstr },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -182,6 +250,12 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .node_uid_set => &node_uid_set,
         .password_record => &password_record,
         .connector_pane_map => &connector_pane_map,
+        .library_names => &library_names,
+        .polymorphic_names => &polymorphic_names,
+        .conditional_symbols => &conditional_symbols,
+        .text_record => &text_record,
+        .bookmark_list => &bookmark_list,
+        .vers_block => &vers_block,
     };
 }
 
@@ -210,6 +284,12 @@ pub fn layoutOf(tag: u32) t.BlockLayout {
         @backingInt(Tag.cnst), @backingInt(Tag.lpin) => .node_uid_set,
         @backingInt(Tag.bdpw) => .password_record,
         @backingInt(Tag.cpmp) => .connector_pane_map,
+        @backingInt(Tag.libn) => .library_names,
+        @backingInt(Tag.cpst), @backingInt(Tag.cpsp) => .polymorphic_names,
+        @backingInt(Tag.ccst) => .conditional_symbols,
+        @backingInt(Tag.trec) => .text_record,
+        @backingInt(Tag.bkmk) => .bookmark_list,
+        @backingInt(Tag.vers) => .vers_block,
         else => .none,
     };
 }

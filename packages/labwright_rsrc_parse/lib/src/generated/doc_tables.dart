@@ -438,7 +438,25 @@ enum BlockLayout {
   passwordRecord,
 
   /// `ViConnectorPaneMap`, the body of `CPMp`.
-  connectorPaneMap;
+  connectorPaneMap,
+
+  /// `ViLibraryNames`, the body of `LIBN`.
+  libraryNames,
+
+  /// `ViPolymorphicNames`, the body of `CPST`, `CPSP`.
+  polymorphicNames,
+
+  /// `ViConditionalSymbols`, the body of `CCST`.
+  conditionalSymbols,
+
+  /// `ViTextRecord`, the body of `TRec`.
+  textRecord,
+
+  /// `ViBookmarkList`, the body of `BKMK`.
+  bookmarkList,
+
+  /// `ViVersBlock`, the body of `vers`.
+  versBlock;
 
   static BlockLayout of(int value) => values[value];
 }

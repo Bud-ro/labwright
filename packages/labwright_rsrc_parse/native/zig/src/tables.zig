@@ -316,6 +316,12 @@ pub const BlockLayout = enum(u8) {
     node_uid_set,
     password_record,
     connector_pane_map,
+    library_names,
+    polymorphic_names,
+    conditional_symbols,
+    text_record,
+    bookmark_list,
+    vers_block,
 };
 
 pub const ObjectFields = packed struct(u8) {

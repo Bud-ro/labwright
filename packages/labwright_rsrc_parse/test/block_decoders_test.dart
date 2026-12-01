@@ -335,12 +335,12 @@ void main() {
     expect(framed.path?.pathType, 1);
   });
 
-  test('decodeLibraryNames: [u32 count][count pstr]', () {
+  test('a library-names view reads each name where the parse placed it', () {
     final b = u8([0, 0, 0, 2, ...pascal('Outer.lvlib'), ...pascal('Inner.lvclass')]);
     final names = ViLibraryNames(b);
     expect((names.length, names[0], names[1]), (2, 'Outer.lvlib', 'Inner.lvclass'));
     expect(names.serialize(), viewOf(b));
-    expect(() => ViLibraryNames(u8([0, 0, 0, 1, 9, 0x41])), throwsA(isA<AssertionError>()));
+    expect(() => ViLibraryNames(u8([0, 0, 0, 1, 9, 0x41])), throwsA(isA<ViFormatException>()));
   });
 
   test('decodeVersionWord: [BCD major][minor<<4|patch][stage][build]', () {
@@ -361,12 +361,12 @@ void main() {
     expect(() => ViVersionWord.at(bd(hx('010203')), 0), throwsA(isA<AssertionError>()));
   });
 
-  test('decodeVersBlock: version word, flags, and the two Pascal strings tiling the payload', () {
+  test('a vers view reads its version word and the string the parse placed after the first', () {
     final b = u8([0x20, 0x00, 0x80, 0x00, 0x00, 0x03, ...pascal('20.0'), ...pascal('20.0f1')]);
     final v = ViVersBlock(b);
     expect((v.versionWord.version, v.regionCode, v.versionText, v.infoText), ('20.0', 3, '20.0', '20.0f1'));
     expect(v.serialize(), viewOf(b));
-    expect(() => ViVersBlock(u8([0x20, 0, 0x80, 0, 0, 0, 9, 0x41])), throwsA(isA<AssertionError>()));
+    expect(() => ViVersBlock(u8([0x20, 0, 0x80, 0, 0, 0, 9, 0x41])), throwsA(isA<ViFormatException>()));
   });
 
   group('decodeSaveRecord (LVSR)', () {
@@ -509,17 +509,18 @@ void main() {
     expect(ViPath.extentAt(u8([0, 0, ...body, 9, 9]), 2), body.length, reason: 'extent inside a larger buffer');
   });
 
-  test('tables with variable entries record where each entry starts', () {
+  test('a view of entries the data sizes reads each where the parse placed it', () {
     final ccst = u8([0, 0, 0, 2, 0, 0, 0, 1, 0x41, 0, 0, 0, 2, 0x42, 0x43, 0, 0, 0, 0, 0, 0, 0, 1, 0x44]);
     final symbols = ViConditionalSymbols(ccst);
     expect(symbols.names, ['A', 'BC']);
     expect(symbols.values, ['', 'D']);
     expect(symbols.symbols, {'A': '', 'BC': 'D'});
-    expect(() => ViConditionalSymbols(u8([0, 0, 0, 1, 0, 0, 0, 9])), throwsA(isA<AssertionError>()));
+    expect(() => ViConditionalSymbols(u8([0, 0, 0, 1, 0, 0, 0, 9])), throwsA(isA<ViFormatException>()));
     final cpst = u8([0, 0, 0, 2, ...pascal('On'), ...pascal('Off')]);
     final strings = ViPolymorphicNames(cpst);
     expect((strings.length, strings[0], strings[1]), (2, 'On', 'Off'));
-    expect(() => ViPolymorphicNames(u8([0, 0, 0, 1, 5, 0x41])), throwsA(isA<AssertionError>()));
+    expect(() => ViPolymorphicNames(u8([0, 0, 0, 1, 5, 0x41])), throwsA(isA<ViFormatException>()));
+    expect(strings.names, ['On', 'Off']);
     final bkmk = u8([
       0, 0, 0, 1, 0, 0, 0, 7, 0, 0, 0, 9, 0, 0, 0, 2, 0x41, 0x42, // A: wordA 7, wordB 9, "AB"
       0, 0, 0, 1, 0, 0, 0, 5, 0, 0, 0, 1, 0x43, // B: wordB 5, "C"
@@ -530,13 +531,13 @@ void main() {
     expect((marks.tableB.length, marks.tableB[0].wordB), (1, 5));
     expect(marks.tableB[0].text, [0x43]);
     expect(ViBookmarkList(u8([0, 0, 0, 0, 0, 0, 0, 0])).isEmpty, isTrue);
-    expect(() => ViBookmarkList(u8([0, 0, 0, 1, 0, 0, 0, 7])), throwsA(isA<AssertionError>()));
+    expect(() => ViBookmarkList(u8([0, 0, 0, 1, 0, 0, 0, 7])), throwsA(isA<ViFormatException>()));
     final trec = u8([...List.filled(72, 0), 0, 0, 0, 2, 0x58, 0x59]);
     final record = ViTextRecord(trec);
     expect((record.runCount, record.header.length), (1, 72));
     expect(record.runAt(0), [0x58, 0x59]);
     expect(ViTextRecord(Uint8List(72)).runCount, 0);
-    expect(() => ViTextRecord(Uint8List(70)), throwsA(isA<AssertionError>()));
+    expect(() => ViTextRecord(Uint8List(70)), throwsA(isA<ViFormatException>()));
   });
 
   group('icons', () {
@@ -686,9 +687,7 @@ void main() {
     final decoders = <String, Object? Function(Uint8List)>{
       'ViPath': ViPath.new,
       'ViFontTable': ViFontTable.new,
-      'ViLibraryNames': ViLibraryNames.new,
       'ViDataTypeHeap': ViDataTypeHeap.new,
-      'ViVersBlock': ViVersBlock.new,
       'ViSaveRecord': ViSaveRecord.new,
       'ViTypeMap': ViTypeMap.new,
       'ViConnectorPane': ViConnectorPane.new,
@@ -699,12 +698,10 @@ void main() {
       'ViPngStream': ViPngStream.new,
       'ViPictPicture': ViPictPicture.new,
       'ViEmfMetafile': ViEmfMetafile.new,
-      'ViBookmarkList': ViBookmarkList.new,
       'ViTagStore': ViTagStore.new,
       'ViCompiledCode': ViCompiledCode.new,
       'ViLinkInfo': ViLinkInfo.new,
       'ViFrontPanelType': ViFrontPanelType.new,
-      'ViTextRecord': ViTextRecord.new,
       'ViVersionWord.at': (bytes) => ViVersionWord.at(ByteData.sublistView(bytes), 0),
     };
     var seed = 0;

@@ -16,7 +16,7 @@ pub const Measure = enum {
     end_differs,
     reencode_differs,
     view_differs,
-    item_out_of_order,
+    item_differs,
     bytes,
     undecoded,
     items,
@@ -30,7 +30,7 @@ pub const Row = struct {
 
 pub const empty: Row = .{ .layouts = .initFill(.initFill(0)), .rows_differ = 0, .layout_differs = 0 };
 
-const zero = [_]Measure{ .unread, .end_differs, .reencode_differs, .view_differs, .item_out_of_order };
+const zero = [_]Measure{ .unread, .end_differs, .reencode_differs, .view_differs, .item_differs };
 
 const pinned = [_]Measure{.faulted};
 
@@ -38,28 +38,57 @@ fn add(counts: *common.Counts(Measure), measure: Measure, by: usize) void {
     counts.getPtr(measure).* += @intCast(by);
 }
 
-fn viewTiles(layout: Layout, body: []const u8) bool {
+const Placement = struct {
+    items: []const u32,
+    next: usize = 0,
+
+    fn take(placement: *Placement, at: usize) bool {
+        if (placement.next >= placement.items.len or placement.items[placement.next] != at) return false;
+        placement.next += 1;
+        return true;
+    }
+};
+
+const Agreement = struct { view: bool, items: bool };
+
+fn agreement(layout: Layout, body: []const u8, items: []const u32) Agreement {
     switch (layout) {
-        .none => return true,
+        .none => return .{ .view = true, .items = items.len == 0 },
         inline else => |declared| {
-            const view = lw.blocks.View(declared).init(body) orelse return false;
+            const view = lw.blocks.View(declared).init(body) orelse return .{ .view = false, .items = false };
             const list = comptime lw.block_layouts.fieldsOf(declared);
+            const slots = comptime lw.blocks.markSlots(list);
+            if (items.len < slots) return .{ .view = true, .items = false };
+            var fields: Placement = .{ .items = items[0..slots] };
+            var elements: Placement = .{ .items = items[slots..] };
+            var placed = true;
             var at: usize = 0;
+            comptime var variable = false;
             inline for (list, 0..) |field, index| {
-                if (view.starts[index] != at) return false;
+                if (view.starts[index] != at) return .{ .view = false, .items = false };
                 at = view.starts[index + 1];
+                if (variable) placed = fields.take(view.starts[index]) and placed;
+                variable = variable or comptime lw.blocks.fixedLen(field) == null;
                 const value = view.get(field.name);
                 switch (field.kind) {
                     .bytes, .unknown => {
                         const held: ?[]const u8 = value;
                         if (held) |run_bytes| {
-                            if (run_bytes.ptr != body.ptr + view.starts[index]) return false;
-                        } else if (view.starts[index] != body.len) return false;
+                            if (run_bytes.ptr != body.ptr + view.starts[index]) return .{ .view = false, .items = false };
+                        } else if (view.starts[index] != body.len) return .{ .view = false, .items = false };
+                    },
+                    .pstrs => {
+                        var strings = value;
+                        while (strings.next()) |text| placed = elements.take(text.ptr - body.ptr - lw.blocks.pascal_length_len) and placed;
+                    },
+                    .records => |records| if (comptime lw.blocks.fixedLenOf(records.fields) == null) {
+                        var entries = value;
+                        while (entries.next()) |entry| placed = elements.take(entry.starts[0]) and placed;
                     },
                     else => {},
                 }
             }
-            return at == body.len;
+            return .{ .view = at == body.len, .items = placed and fields.next == fields.items.len and elements.next == elements.items.len };
         },
     }
 }
@@ -98,15 +127,12 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         out.clearRetainingCapacity();
         const fault = try lw.blocks.encode(vi.gpa, &out, layout, body);
         add(counts, .reencode_differs, @intFromBool(fault != .none or !std.mem.eql(u8, out.items, body)));
-        add(counts, .view_differs, @intFromBool(!viewTiles(layout, body)));
         const first = rows.items(.items_first)[section];
         const count = rows.items(.items_count)[section];
         add(counts, .items, count);
-        var before: u32 = 0;
-        for (tables.block_item.items(.at)[first..][0..count]) |at| {
-            if (at < before or at > body.len) add(counts, .item_out_of_order, 1);
-            before = at;
-        }
+        const agreed = agreement(layout, body, tables.block_item.items(.at)[first..][0..count]);
+        add(counts, .view_differs, @intFromBool(!agreed.view));
+        add(counts, .item_differs, @intFromBool(!agreed.items));
     }
 }
 

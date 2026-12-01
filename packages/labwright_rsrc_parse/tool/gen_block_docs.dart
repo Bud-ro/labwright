@@ -664,46 +664,111 @@ List<String> _wrapDoc(String text, {String indent = ''}) {
 
 String _singular(String name) => name.endsWith('s') ? name.substring(0, name.length - 1) : name;
 
-void _dartMembers(StringBuffer out, List<schema.Fld> fields) {
+bool _isPlacedRun(schema.Fld field) => switch (field) {
+  schema.PStrs() => true,
+  schema.Records(:final record) => !record.fields.every(_isFixed),
+  _ => false,
+};
+
+void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {required bool block}) {
+  final firstVariable = fields.indexWhere((field) => !_isFixed(field));
+  final slots = firstVariable < 0 ? 0 : fields.length - firstVariable - 1;
+  String viewOf(schema.Fld field) {
+    final index = fields.indexOf(field);
+    if (firstVariable < 0 || index <= firstVariable) return 'view';
+    if (!block) throw StateError('$owner.${field.name}: a record places no field after one the data sizes');
+    if (field.optional) throw StateError('$owner.${field.name}: an optional field follows one the data sizes');
+    if (_extentOf(field)?.count != null && field is! schema.Records && field is! schema.PStrs) {
+      throw StateError('$owner.${field.name}: a counted run of bytes or words follows a field the data sizes');
+    }
+    return 'placed(_${field.name}, ${index - firstVariable - 1})';
+  }
+
+  final runs = fields.where(_isPlacedRun).toList();
+  if (runs.isNotEmpty && !block) throw StateError('$owner: a record holds no run of elements the data sizes');
+  String lengthOf(schema.Fld run) => switch (_extentOf(run)!) {
+    schema.Extent(:final length?) => '$length',
+    schema.Extent(:final count?) => () {
+      final counter = fields.firstWhere((field) => field.name == count);
+      return '_$count.read(${viewOf(counter)})';
+    }(),
+    _ => 'itemCount - _${run.name}First',
+  };
+  for (final run in runs) {
+    final before = runs.takeWhile((other) => other != run).map((other) => ' + ${lengthOf(other)}').join();
+    out.writeln('  int get _${run.name}First => $slots$before;\n');
+  }
   for (final field in fields) {
     final name = field.as ?? field.name, at = '_${field.name}';
-    void getter(String type, String read) {
+    void getter(String type) {
       if (field.access == schema.Access.none) return;
       _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+      final read = '$at.read(${viewOf(field)})';
       out.writeln(
         field.optional ? '  $type? get $name => $at.isIn(view) ? $read : null;\n' : '  $type get $name => $read;\n',
       );
     }
 
+    void run(String type, String Function(String at) element) {
+      final length = lengthOf(field);
+      final indexed = switch (field) {
+        schema.PStrs(:final indexed) || schema.Records(:final indexed) => indexed,
+        _ => false,
+      };
+      if (indexed) {
+        out.writeln('  int get length => $length;\n');
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        final item =
+            'itemAt($at'
+            'First + RangeError.checkValidIndex(index, this, null, length))';
+        out.writeln('  $type operator [](int index) => ${element(item)};\n');
+      }
+      if (field.access != schema.Access.none) {
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        out.writeln(
+          '  List<$type> get $name => [for (var i = 0; i < $length; i++) ${element('itemAt($at'
+          'First + i)')}];\n',
+        );
+      }
+    }
+
     switch (field) {
       case schema.Int():
-        getter('int', '$at.read(view)');
-        if (field.access == schema.Access.write) out.writeln('  set $name(int value) => $at.write(view, value);\n');
+        getter('int');
+        if (field.access == schema.Access.write) {
+          out.writeln('  set $name(int value) => $at.write(${viewOf(field)}, value);\n');
+        }
       case schema.Float():
-        getter('double', '$at.read(view)');
+        getter('double');
       case schema.Bytes() || schema.Unknown():
-        getter('Uint8List', '$at.read(view)');
+        getter('Uint8List');
       case schema.PStr():
-        getter('String', '$at.read(view)');
+        getter('String');
       case schema.Words(:final indexed):
+        final view = viewOf(field);
         if (indexed) {
-          out.writeln('  int get length => $at.lengthIn(view);\n');
+          out.writeln('  int get length => $at.lengthIn($view);\n');
           _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
           out.writeln(
-            '  int operator [](int index) => $at.at(view, RangeError.checkValidIndex(index, this, null, length));\n',
+            '  int operator [](int index) => $at.at($view, RangeError.checkValidIndex(index, this, null, length));\n',
           );
         } else if (field.access != schema.Access.none) {
           final one = _singular(name);
-          out.writeln('  int get ${one}Count => $at.lengthIn(view);\n');
+          out.writeln('  int get ${one}Count => $at.lengthIn($view);\n');
           _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
           out.writeln(
-            '  int ${one}At(int index) => $at.at(view, RangeError.checkValidIndex(index, this, null, ${one}Count));\n',
+            '  int ${one}At(int index) => $at.at($view, RangeError.checkValidIndex(index, this, null, ${one}Count));\n',
           );
         }
+      case schema.PStrs():
+        run('String', (at) => 'PStr.readAt(view, $at)');
+      case schema.Records(:final record, :final indexed) when _isPlacedRun(field):
+        if (!indexed && field.access == schema.Access.none) continue;
+        run(record.name, (at) => '${record.name}._(Uint8List.sublistView(view, $at))');
       case schema.Records(:final record, :final extent, :final indexed):
         final count = extent.count;
-        if (!indexed || count == null || !record.fields.every(_isFixed)) {
-          throw StateError('${field.name}: only a counted run of fixed records has a generated accessor');
+        if (!indexed || count == null || viewOf(field) != 'view') {
+          throw StateError('$owner.${field.name}: fixed records are a counted, indexed run at a fixed offset');
         }
         out.writeln('  int get length => _$count.read(view);\n');
         _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
@@ -716,8 +781,6 @@ void _dartMembers(StringBuffer out, List<schema.Fld> fields) {
             '    return ${record.name}._(Uint8List.sublistView(view, at, at + ${record.name}.layout.size!));',
           )
           ..writeln('  }\n');
-      case schema.PStrs():
-        throw StateError('${field.name}: a run the data sizes has no generated accessor');
     }
   }
   for (final field in fields) {
@@ -744,7 +807,7 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     out
       ..writeln('final class ${record.name} extends ByteRecord {')
       ..writeln('  ${record.name}._(super.bytes) : super.decoded();\n');
-    _dartMembers(out, record.fields);
+    _dartMembers(out, record.name, record.fields, block: false);
     out.writeln('}');
   }
   for (final block in schema.blocks) {
@@ -764,7 +827,7 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
       ..writeln('  ${block.name}(Uint8List bytes) : super($names, bytes);\n')
       ..writeln('  /// The view of a parsed [section].')
       ..writeln('  ${block.name}.ofSection(ViSection section) : super.ofSection($names, section);\n');
-    _dartMembers(out, block.fields);
+    _dartMembers(out, block.name, block.fields, block: true);
     out.writeln('}');
   }
   void registry(String doc, String signature, String member) {

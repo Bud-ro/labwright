@@ -29,6 +29,66 @@ final class ViAlignEntry extends ByteRecord {
   static const layout = ByteLayout([_unknown0, _unknown4, _unknown8]);
 }
 
+/// One length-prefixed string.
+final class CcstString extends ByteRecord {
+  CcstString._(super.bytes) : super.decoded();
+
+  Uint8List get text => _text.read(view);
+
+  static const _length = U32(0);
+  static const _text = Bytes(4, count: _length);
+
+  static const layout = ByteLayout([_length, _text]);
+}
+
+/// One text run.
+final class TrecRun extends ByteRecord {
+  TrecRun._(super.bytes) : super.decoded();
+
+  Uint8List get text => _text.read(view);
+
+  static const _runLength = U32(0);
+  static const _text = Bytes(4, count: _runLength);
+
+  static const layout = ByteLayout([_runLength, _text]);
+}
+
+/// One entry of table A.
+final class ViBookmarkEntryA extends ByteRecord {
+  ViBookmarkEntryA._(super.bytes) : super.decoded();
+
+  /// Role TODO.
+  int get wordA => _wordA.read(view);
+
+  /// Role TODO.
+  int get wordB => _wordB.read(view);
+
+  Uint8List get text => _text.read(view);
+
+  static const _wordA = U32(0);
+  static const _wordB = U32(4);
+  static const _textLength = U32(8);
+  static const _text = Bytes(12, count: _textLength);
+
+  static const layout = ByteLayout([_wordA, _wordB, _textLength, _text]);
+}
+
+/// One entry of table B.
+final class ViBookmarkEntryB extends ByteRecord {
+  ViBookmarkEntryB._(super.bytes) : super.decoded();
+
+  /// Role TODO.
+  int get wordB => _wordB.read(view);
+
+  Uint8List get text => _text.read(view);
+
+  static const _wordB = U32(0);
+  static const _textLength = U32(4);
+  static const _text = Bytes(8, count: _textLength);
+
+  static const layout = ByteLayout([_wordB, _textLength, _text]);
+}
+
 /// `MUID` - Maximum UID: [ViMaxUid]
 ///
 /// The highest object id the VI's heaps use: equal to the largest `FPHb` or `BDHb` object id in
@@ -920,6 +980,331 @@ final class ViConnectorPaneMap extends BlockView {
   static const layout = ByteLayout([_count, _terminals]);
 }
 
+/// `LIBN` - Library Names: [ViLibraryNames]
+///
+/// The names of the libraries owning the VI, outermost first: one `.lvlib`, `.lvclass` or `.xnode`,
+/// or a library followed by the class it contains. Stored in the embedded section namespace, once
+/// per VI; `readOwningLibraryNames` collects them from a whole VI. Files outside any library have
+/// no `LIBN`.
+///
+/// ```text
+/// offset  size  field    type        meaning
+/// 0       4     count    u32         Number of names, outermost library first.
+/// 4       …     names    pstr[count] Library names such as `Caraya.lvlib`, a class after its library.
+/// ```
+final class ViLibraryNames extends BlockView {
+  /// The view of [bytes] decoded as a loose `LIBN` section.
+  ViLibraryNames(Uint8List bytes) : super(BlockLayout.libraryNames, BlockTag.libn, bytes);
+
+  /// The view of a parsed [section].
+  ViLibraryNames.ofSection(ViSection section) : super.ofSection(BlockLayout.libraryNames, BlockTag.libn, section);
+
+  int get _namesFirst => 0;
+
+  int get length => _count.read(view);
+
+  /// Library names such as `Caraya.lvlib`, a class after its library.
+  String operator [](int index) =>
+      PStr.readAt(view, itemAt(_namesFirst + RangeError.checkValidIndex(index, this, null, length)));
+
+  static const _count = U32(0);
+  static const _names = PStrList(4, count: _count);
+
+  static const layout = ByteLayout([_count, _names]);
+}
+
+/// `CPST` / `CPSP` - Polymorphic Instance Menu and Selector Names: [ViPolymorphicNames]
+///
+/// A polymorphic VI (`ViKind.polymorphic`) is a collection of VI instances with the same connector
+/// pane pattern: https://www.ni.com/docs/en-US/bundle/labview/page/polymorphic-vis.html
+/// The chosen VI can depend on the wire type when `ViOptionFlag.allowPolymorphicTypeAdapt` is set
+/// otherwise it is chosen by the user using a dropdown selector.
+///
+/// The file keeps the instances in three places that are not redundant:
+///
+///   - `LIvi`: one `VIVI` link per instance, naming the instance VI's file and path, in link
+///     order.
+///   - `BDHb`: The polymorphic VI has no real diagram. Its heap holds one sub-VI node per
+///     instance, all at the same position, under one frame whose child references list the
+///     instances in menu order.
+///   - `CPST` and `CPSP`: One caption per instance, in that menu order, the two columns of the
+///     Edit Polymorphic VI dialog. Both are optional, since an instance's file name can stand-in.
+///
+/// `CPST` is the Menu Name: the entry in the node's right-click Select Type menu, where `:` nests
+/// submenus, so `Compare:Equal:Value` reads Select Type > Compare > Equal > Value. `CPSP` is the
+/// Selector Name: the text drawn in the polymorphic VI selector, the ring under the node shown when
+/// `ViOptionFlag.showPolymorphicSelector` is set or the user shows it, so the same instance reads
+/// `Equal (Value)` there.
+///
+/// The LabVIEW 7.0 file of the corpus carries 22 `CPST` sections that list ring items such as `OFF`
+/// and `ON`; in two of them more bytes follow the counted strings, which this layout does not
+/// cover. TODO.
+///
+/// ```text
+/// offset  size  field    type        meaning
+/// 0       4     count    u32
+/// 4       …     strings  pstr[count] One name per instance.
+/// ```
+final class ViPolymorphicNames extends BlockView {
+  /// The view of [bytes] decoded as a loose `CPST` section.
+  ViPolymorphicNames(Uint8List bytes) : super(BlockLayout.polymorphicNames, BlockTag.cpst, bytes);
+
+  /// The view of a parsed [section].
+  ViPolymorphicNames.ofSection(ViSection section)
+    : super.ofSection(BlockLayout.polymorphicNames, BlockTag.cpst, section);
+
+  int get _stringsFirst => 0;
+
+  int get length => _count.read(view);
+
+  /// One name per instance.
+  String operator [](int index) =>
+      PStr.readAt(view, itemAt(_stringsFirst + RangeError.checkValidIndex(index, this, null, length)));
+
+  /// One name per instance.
+  List<String> get names => [for (var i = 0; i < _count.read(view); i++) PStr.readAt(view, itemAt(_stringsFirst + i))];
+
+  static const _count = U32(0);
+  static const _strings = PStrList(4, count: _count);
+
+  static const layout = ByteLayout([_count, _strings]);
+}
+
+/// `CCST` - Conditional-Compilation Symbols: [ViConditionalSymbols]
+///
+/// The conditional-compilation symbols a VI was saved against, each name paired with its value:
+/// LabVIEW's own `TARGET_TYPE`, `TARGET_BITNESS`, `RUN_TIME_ENGINE` and `OS`, or ones a project
+/// defines. All the names come first, then the values in the same order; the table is usually
+/// empty.
+///
+/// ```text
+/// offset  size   field    type              meaning
+/// 0       4      count    u32               Number of symbols.
+/// 4       …      names    CcstString[count] The symbol names.
+///   +0    4      length   u32
+///   +4    length text     u8[length]
+/// …       …      values   CcstString[count] The values, after every name, in name order.
+///   +0    4      length   u32
+///   +4    length text     u8[length]
+/// ```
+final class ViConditionalSymbols extends BlockView {
+  /// The view of [bytes] decoded as a loose `CCST` section.
+  ViConditionalSymbols(Uint8List bytes) : super(BlockLayout.conditionalSymbols, BlockTag.ccst, bytes);
+
+  /// The view of a parsed [section].
+  ViConditionalSymbols.ofSection(ViSection section)
+    : super.ofSection(BlockLayout.conditionalSymbols, BlockTag.ccst, section);
+
+  int get _namesFirst => 1;
+
+  int get _valuesFirst => 1 + _count.read(view);
+
+  /// Number of symbols.
+  int get count => _count.read(view);
+
+  /// The symbol names.
+  List<CcstString> get nameStrings => [
+    for (var i = 0; i < _count.read(view); i++) CcstString._(Uint8List.sublistView(view, itemAt(_namesFirst + i))),
+  ];
+
+  /// The values, after every name, in name order.
+  List<CcstString> get valueStrings => [
+    for (var i = 0; i < _count.read(view); i++) CcstString._(Uint8List.sublistView(view, itemAt(_valuesFirst + i))),
+  ];
+
+  static const _count = U32(0);
+  static const _names = Entries(4, CcstString.layout, count: _count);
+  static const _values = Entries(4, CcstString.layout, count: _count);
+
+  static const layout = ByteLayout([_count, _names, _values]);
+}
+
+/// `TRec` - Text Record: [ViTextRecord]
+///
+/// One record per piece of text on the panel or diagram of a VI saved by LabVIEW 7.1 to 8.5, stored
+/// as many `TRec` sections per file (2988 in the 35 corpus files, up to 114 in one) that the heap
+/// refers to by section index: the text's bounds, a background colour and the text itself, which is
+/// a control or pane label or a node name (`Pane`, `error out`, `status`, `Merge Errors.vi`). 1335
+/// sections carry no run. Later versions keep text in the heap instead.
+///
+/// ```text
+/// offset  size      field           type          meaning
+/// 0       4         unknown0                      0 in 1786 sections, else 0x200, 0x600, 0x8600 or 0x400;
+///                                                 role TODO.
+/// 4       4         unknown4                      A zero u16, then 0x4404, 0x0404, 0x0402 or a relative;
+///                                                 roles TODO.
+/// 8       4         zero8           u32           Zero.
+/// 12      2         top             i16           The text's bounds as top, left, bottom, right; 15 pixels
+///                                                 tall for one line.
+/// 14      2         left            i16           The text's bounds as top, left, bottom, right; 15 pixels
+///                                                 tall for one line.
+/// 16      2         bottom          i16           The text's bounds as top, left, bottom, right; 15 pixels
+///                                                 tall for one line.
+/// 18      2         right           i16           The text's bounds as top, left, bottom, right; 15 pixels
+///                                                 tall for one line.
+/// 20      16        unknown20                     The bounds again as four i32, left one greater; role TODO.
+/// 36      4         zero36          u32           Zero.
+/// 40      4         backgroundColor u32           0x01000000 (transparent) in 1411 sections, white in 944,
+///                                                 greys otherwise.
+/// 44      28        unknown44                     Zero in 2496 sections, else small values at 48, 64, 68;
+///                                                 TODO.
+/// 72      rest      runs            TrecRun[]     Runs to the end of the payload.
+///   +0    4         runLength       u32
+///   +4    runLength text            u8[runLength]
+/// ```
+final class ViTextRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `TRec` section.
+  ViTextRecord(Uint8List bytes) : super(BlockLayout.textRecord, BlockTag.trec, bytes);
+
+  /// The view of a parsed [section].
+  ViTextRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.textRecord, BlockTag.trec, section);
+
+  int get _runsFirst => 0;
+
+  /// The text's bounds as top, left, bottom, right; 15 pixels tall for one line.
+  int get top => _top.read(view);
+
+  /// The text's bounds as top, left, bottom, right; 15 pixels tall for one line.
+  int get left => _left.read(view);
+
+  /// The text's bounds as top, left, bottom, right; 15 pixels tall for one line.
+  int get bottom => _bottom.read(view);
+
+  /// The text's bounds as top, left, bottom, right; 15 pixels tall for one line.
+  int get right => _right.read(view);
+
+  /// 0x01000000 (transparent) in 1411 sections, white in 944, greys otherwise.
+  int get backgroundColor => _backgroundColor.read(view);
+
+  int get length => itemCount - _runsFirst;
+
+  /// Runs to the end of the payload.
+  TrecRun operator [](int index) => TrecRun._(
+    Uint8List.sublistView(view, itemAt(_runsFirst + RangeError.checkValidIndex(index, this, null, length))),
+  );
+
+  static const _unknown0 = Unknown(0, size: 4);
+  static const _unknown4 = Unknown(4, size: 4);
+  static const _zero8 = U32(8);
+  static const _top = I16(12);
+  static const _left = I16(14);
+  static const _bottom = I16(16);
+  static const _right = I16(18);
+  static const _unknown20 = Unknown(20, size: 16);
+  static const _zero36 = U32(36);
+  static const _backgroundColor = U32(40);
+  static const _unknown44 = Unknown(44, size: 28);
+  static const _runs = Entries(72, TrecRun.layout);
+
+  static const layout = ByteLayout([
+    _unknown0,
+    _unknown4,
+    _zero8,
+    _top,
+    _left,
+    _bottom,
+    _right,
+    _unknown20,
+    _zero36,
+    _backgroundColor,
+    _unknown44,
+    _runs,
+  ]);
+}
+
+/// `BKMK` - Bookmarks: [ViBookmarkList]
+///
+/// Two counted tables of text entries, the first with an extra word per entry; their roles are not
+/// decoded.
+///
+/// ```text
+/// offset  size       field      type                     meaning
+/// 0       4          countA     u32                      Entries in table A.
+/// 4       …          tableA     ViBookmarkEntryA[countA]
+///   +0    4          wordA      u32                      Role TODO.
+///   +4    4          wordB      u32                      Role TODO.
+///   +8    4          textLength u32
+///   +12   textLength text       u8[textLength]
+/// …       4          countB     u32                      Entries in table B, after table A.
+/// …       …          tableB     ViBookmarkEntryB[countB]
+///   +0    4          wordB      u32                      Role TODO.
+///   +4    4          textLength u32
+///   +8    textLength text       u8[textLength]
+/// ```
+final class ViBookmarkList extends BlockView {
+  /// The view of [bytes] decoded as a loose `BKMK` section.
+  ViBookmarkList(Uint8List bytes) : super(BlockLayout.bookmarkList, BlockTag.bkmk, bytes);
+
+  /// The view of a parsed [section].
+  ViBookmarkList.ofSection(ViSection section) : super.ofSection(BlockLayout.bookmarkList, BlockTag.bkmk, section);
+
+  int get _tableAFirst => 2;
+
+  int get _tableBFirst => 2 + _countA.read(view);
+
+  List<ViBookmarkEntryA> get tableA => [
+    for (var i = 0; i < _countA.read(view); i++)
+      ViBookmarkEntryA._(Uint8List.sublistView(view, itemAt(_tableAFirst + i))),
+  ];
+
+  List<ViBookmarkEntryB> get tableB => [
+    for (var i = 0; i < _countB.read(placed(_countB, 0)); i++)
+      ViBookmarkEntryB._(Uint8List.sublistView(view, itemAt(_tableBFirst + i))),
+  ];
+
+  static const _countA = U32(0);
+  static const _tableA = Entries(4, ViBookmarkEntryA.layout, count: _countA);
+  static const _countB = U32(4);
+  static const _tableB = Entries(8, ViBookmarkEntryB.layout, count: _countB);
+
+  static const layout = ByteLayout([_countA, _tableA, _countB, _tableB]);
+}
+
+/// `vers` - Version Record: [ViVersBlock]
+///
+/// The Mac `vers` resource layout: the numeric version of the saving LabVIEW, a region code, then
+/// the short and long version strings; the short string spells the numeric version and the long one
+/// is empty in all but one of the 28191 corpus sections. A VI with compiled code carries five
+/// sections: the first, third and fifth give the saving version with its build number, the second
+/// and fourth the base release with patch and build cleared, which `LVSR` repeats. A VI whose
+/// compiled code is kept separately carries only the first, and `LVSR` then repeats it with patch
+/// and build cleared.
+///
+/// ```text
+/// offset  size  field       type   meaning
+/// 0       4     versionWord u32    BCD major byte, then minor in the high nibble and patch in the low, then
+///                                  the stage and build bytes, see ViVersionWord.
+/// 4       2     regionCode  u16    The Mac region code: zero for nearly every save, 14 and 1 in localized
+///                                  ones.
+/// 6       …     versionText pstr   Short version string.
+/// …       …     infoText    pstr   Long version string, after versionText; empty in the corpus but for one
+///                                  section of the LabVIEW 7.0 file, `Oldest compatible LabVIEW.`.
+/// ```
+final class ViVersBlock extends BlockView {
+  /// The view of [bytes] decoded as a loose `vers` section.
+  ViVersBlock(Uint8List bytes) : super(BlockLayout.versBlock, BlockTag.vers, bytes);
+
+  /// The view of a parsed [section].
+  ViVersBlock.ofSection(ViSection section) : super.ofSection(BlockLayout.versBlock, BlockTag.vers, section);
+
+  /// The Mac region code: zero for nearly every save, 14 and 1 in localized ones.
+  int get regionCode => _regionCode.read(view);
+
+  /// Short version string.
+  String get versionText => _versionText.read(view);
+
+  /// Long version string, after versionText; empty in the corpus but for one section of the LabVIEW
+  /// 7.0 file, `Oldest compatible LabVIEW.`.
+  String get infoText => _infoText.read(placed(_infoText, 0));
+
+  static const _versionWord = U32(0);
+  static const _regionCode = U16(4);
+  static const _versionText = PStr(6);
+  static const _infoText = PStr(7);
+
+  static const layout = ByteLayout([_versionWord, _regionCode, _versionText, _infoText]);
+}
+
 /// The decoder of each tag with a declared layout.
 BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -952,6 +1337,13 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.lpin => ViNodeUidSet.new,
   BlockTag.bdpw => ViPasswordRecord.new,
   BlockTag.cpmp => ViConnectorPaneMap.new,
+  BlockTag.libn => ViLibraryNames.new,
+  BlockTag.cpst => ViPolymorphicNames.new,
+  BlockTag.cpsp => ViPolymorphicNames.new,
+  BlockTag.ccst => ViConditionalSymbols.new,
+  BlockTag.trec => ViTextRecord.new,
+  BlockTag.bkmk => ViBookmarkList.new,
+  BlockTag.vers => ViVersBlock.new,
   _ => null,
 };
 
@@ -987,5 +1379,12 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.lpin => ViNodeUidSet.layout,
   BlockTag.bdpw => ViPasswordRecord.layout,
   BlockTag.cpmp => ViConnectorPaneMap.layout,
+  BlockTag.libn => ViLibraryNames.layout,
+  BlockTag.cpst => ViPolymorphicNames.layout,
+  BlockTag.cpsp => ViPolymorphicNames.layout,
+  BlockTag.ccst => ViConditionalSymbols.layout,
+  BlockTag.trec => ViTextRecord.layout,
+  BlockTag.bkmk => ViBookmarkList.layout,
+  BlockTag.vers => ViVersBlock.layout,
   _ => null,
 };

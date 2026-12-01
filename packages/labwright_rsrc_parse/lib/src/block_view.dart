@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'byte_layout.dart';
 import 'byte_record.dart';
 import 'doc/vi_doc.dart';
 import 'generated/catalogue.dart';
@@ -19,6 +20,10 @@ abstract base class BlockView extends ByteRecord {
     }
   }
   final ViSection section;
+  int get itemCount => section.doc.tables.blockDecode.itemsCount[section.row];
+  int itemAt(int index) =>
+      section.doc.tables.blockItem.at[section.doc.tables.blockDecode.itemsFirst[section.row] + index];
+  ByteData placed(Field field, int slot) => ByteData.sublistView(view, itemAt(slot) - field.offset);
   static bool _declares(ViSection section, BlockLayout layout) {
     final rows = section.doc.tables.blockDecode;
     return section.row < rows.length && rows.layout[section.row] == layout.index;

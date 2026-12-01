@@ -275,7 +275,11 @@ const _viVersBlock = <FieldDoc>[
   ),
   FieldDoc('regionCode', 'u16', 'The Mac region code: zero for nearly every save, 14 and 1 in localized ones.'),
   FieldDoc('versionText', 'pstr', 'Short version string.'),
-  FieldDoc('infoText', 'pstr', 'Long version string, after versionText; empty in the corpus.'),
+  FieldDoc(
+    'infoText',
+    'pstr',
+    'Long version string, after versionText; empty in the corpus but for one section of the LabVIEW 7.0 file, `Oldest compatible LabVIEW.`.',
+  ),
 ];
 
 const _viPasswordRecord = <FieldDoc>[

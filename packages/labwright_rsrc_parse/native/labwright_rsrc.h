@@ -254,6 +254,12 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_NODE_UID_SET = 21, /* `ViNodeUidSet`, the body of `CNST`, `LPIN`. */
   LW_BLOCK_LAYOUT_PASSWORD_RECORD = 22, /* `ViPasswordRecord`, the body of `BDPW`. */
   LW_BLOCK_LAYOUT_CONNECTOR_PANE_MAP = 23, /* `ViConnectorPaneMap`, the body of `CPMp`. */
+  LW_BLOCK_LAYOUT_LIBRARY_NAMES = 24, /* `ViLibraryNames`, the body of `LIBN`. */
+  LW_BLOCK_LAYOUT_POLYMORPHIC_NAMES = 25, /* `ViPolymorphicNames`, the body of `CPST`, `CPSP`. */
+  LW_BLOCK_LAYOUT_CONDITIONAL_SYMBOLS = 26, /* `ViConditionalSymbols`, the body of `CCST`. */
+  LW_BLOCK_LAYOUT_TEXT_RECORD = 27, /* `ViTextRecord`, the body of `TRec`. */
+  LW_BLOCK_LAYOUT_BOOKMARK_LIST = 28, /* `ViBookmarkList`, the body of `BKMK`. */
+  LW_BLOCK_LAYOUT_VERS_BLOCK = 29, /* `ViVersBlock`, the body of `vers`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */

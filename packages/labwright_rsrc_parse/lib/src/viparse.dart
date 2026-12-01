@@ -5,6 +5,7 @@ import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/vers_version.dart';
 import 'container.dart' show allPrintable, trailingPascalStart;
 import 'doc/vi_doc.dart';
+import 'generated/block_views.dart';
 import 'pth0.dart';
 
 /// Thrown when bytes do not hold an RSRC container this package can read.
@@ -199,7 +200,7 @@ List<ViLinkEntryFramed> readSubViLinks(Uint8List bytes) {
     if (section.tag == 'vers') vers ??= section;
   }
   if (libd == null) return const [];
-  final version = vers == null ? null : ViVersBlock(vers.bytes).versionWord;
+  final version = vers == null ? null : ViVersBlock.ofSection(vers).versionWord;
   return [
     for (final entry in ViLinkInfo(libd.bytes, version: version).entries)
       if (entry is ViLinkEntryFramed && entry.kind == 'IUVI') entry,

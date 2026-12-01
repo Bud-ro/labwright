@@ -1,27 +1,6 @@
-/// `vers` - Version Record: [ViVersBlock]
-///
-/// The Mac `vers` resource layout: the numeric version of the saving LabVIEW, a region code,
-/// then the short and long version strings; the short string spells the numeric version and the
-/// long one is empty. A VI with compiled code carries five sections: the first, third and fifth
-/// give the saving version with its build number, the second and fourth the base release with
-/// patch and build cleared, which `LVSR` repeats. A VI whose compiled code is kept separately
-/// carries only the first, and `LVSR` then repeats it with patch and build cleared.
-///
-/// ```text
-/// offset  size  field       type   meaning
-/// 0       4     versionWord u32    BCD major byte, then minor in the high nibble and patch in the low, then
-///                                  the stage and build bytes, see ViVersionWord.
-/// 4       2     regionCode  u16    The Mac region code: zero for nearly every save, 14 and 1 in localized
-///                                  ones.
-/// 6       …     versionText pstr   Short version string.
-/// …       …     infoText    pstr   Long version string, after versionText; empty in the corpus.
-/// ```
-library;
-
 import 'dart:typed_data';
 
-import '../byte_layout.dart';
-import '../byte_record.dart';
+import '../generated/block_views.dart';
 
 /// The numeric version packed into the first four bytes of `vers` and `LVSR`.
 class ViVersionWord {
@@ -91,33 +70,6 @@ enum ViVersionStage {
   }
 }
 
-final class ViVersBlock extends ByteRecord {
-  ViVersBlock(Uint8List bytes) : super(bytes, layout) {
-    assert(view.lengthInBytes > _versionText.offset, 'vers holds two Pascal strings');
-    final infoStart = _versionText.endIn(view);
-    assert(
-      infoStart < view.lengthInBytes && PStr.endAt(view, infoStart) == view.lengthInBytes,
-      'the two strings end the payload',
-    );
-  }
-
-  /// BCD major byte, then minor in the high nibble and patch in the low, then the stage and
-  /// build bytes, see [ViVersionWord].
-  ViVersionWord get versionWord => ViVersionWord.at(view, _versionWord.offset);
-
-  /// The Mac region code: zero for nearly every save, 14 and 1 in localized ones.
-  int get regionCode => _regionCode.read(view);
-
-  /// Short version string.
-  String get versionText => _versionText.read(view);
-
-  /// Long version string, after versionText; empty in the corpus.
-  String get infoText => PStr.readAt(view, _versionText.endIn(view));
-
-  static const _versionWord = U32(0);
-  static const _regionCode = U16(4);
-  static const _versionText = PStr(6);
-  static const _infoText = PStr(7);
-
-  static const layout = ByteLayout([_versionWord, _regionCode, _versionText, _infoText]);
+extension ViVersBlockWord on ViVersBlock {
+  ViVersionWord get versionWord => ViVersionWord.at(view, ViVersBlock.layout.fields.first.offset);
 }

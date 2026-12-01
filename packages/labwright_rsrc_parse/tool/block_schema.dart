@@ -79,13 +79,21 @@ final class PStr extends Fld {
 }
 
 final class PStrs extends Fld {
-  const PStrs(super.name, super.doc, this.extent, {this.indexed = false, super.access = Access.none});
+  const PStrs(super.name, super.doc, this.extent, {this.indexed = false, super.as, super.access = Access.none});
   final Extent extent;
   final bool indexed;
 }
 
 final class Records extends Fld {
-  const Records(super.name, this.record, super.doc, this.extent, {this.indexed = false, super.access = Access.none});
+  const Records(
+    super.name,
+    this.record,
+    super.doc,
+    this.extent, {
+    this.indexed = false,
+    super.as,
+    super.access = Access.none,
+  });
   final Rec record;
   final Extent extent;
   final bool indexed;
@@ -552,6 +560,190 @@ const blocks = [
       ),
     ],
   ),
+  Block(
+    'ViLibraryNames',
+    ['LIBN'],
+    'Library Names',
+    'The names of the libraries owning the VI, outermost first: one `.lvlib`, `.lvclass` or `.xnode`,'
+        ' or a library followed by the class it contains. Stored in the embedded section namespace, once '
+        'per VI; `readOwningLibraryNames` collects them from a whole VI. Files outside any library have '
+        'no `LIBN`.',
+    [
+      Int('count', Word.u32, 'Number of names, outermost library first.', access: Access.none),
+      PStrs(
+        'names',
+        'Library names such as `Caraya.lvlib`, a class after its library.',
+        Extent.count('count'),
+        indexed: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViPolymorphicNames',
+    ['CPST', 'CPSP'],
+    'Polymorphic Instance Menu and Selector Names',
+    'A polymorphic VI (`ViKind.polymorphic`) is a collection of VI instances with the same connector '
+        'pane pattern: https://www.ni.com/docs/en-US/bundle/labview/page/polymorphic-vis.html\n'
+        'The chosen VI can depend on the wire type when `ViOptionFlag.allowPolymorphicTypeAdapt` is set '
+        'otherwise it is chosen by the user using a dropdown selector.\n\n'
+        'The file keeps the instances in three places that are not redundant:\n\n'
+        "  - `LIvi`: one `VIVI` link per instance, naming the instance VI's file and path, in link\n"
+        '    order.\n'
+        '  - `BDHb`: The polymorphic VI has no real diagram. Its heap holds one sub-VI node per\n'
+        '    instance, all at the same position, under one frame whose child references list the\n'
+        '    instances in menu order.\n'
+        '  - `CPST` and `CPSP`: One caption per instance, in that menu order, the two columns of the\n'
+        "    Edit Polymorphic VI dialog. Both are optional, since an instance's file name can stand-in.\n\n"
+        "`CPST` is the Menu Name: the entry in the node's right-click Select Type menu, where `:` nests "
+        'submenus, so `Compare:Equal:Value` reads Select Type > Compare > Equal > Value. `CPSP` is the '
+        'Selector Name: the text drawn in the polymorphic VI selector, the ring under the node shown when'
+        ' `ViOptionFlag.showPolymorphicSelector` is set or the user shows it, so the same instance reads '
+        '`Equal (Value)` there.\n\n'
+        'The LabVIEW 7.0 file of the corpus carries 22 `CPST` sections that list ring items such as `OFF` '
+        'and `ON`; in two of them more bytes follow the counted strings, which this layout does not cover. '
+        'TODO.',
+    [
+      Int('count', Word.u32, '', access: Access.none),
+      PStrs(
+        'strings',
+        'One name per instance.',
+        Extent.count('count'),
+        indexed: true,
+        as: 'names',
+        access: Access.read,
+      ),
+    ],
+  ),
+  Block(
+    'ViConditionalSymbols',
+    ['CCST'],
+    'Conditional-Compilation Symbols',
+    'The conditional-compilation symbols a VI was saved against, each name paired with its value: '
+        "LabVIEW's own `TARGET_TYPE`, `TARGET_BITNESS`, `RUN_TIME_ENGINE` and `OS`, or ones a project "
+        'defines. All the names come first, then the values in the same order; the table is usually '
+        'empty.',
+    [
+      Int('count', Word.u32, 'Number of symbols.'),
+      Records(
+        'names',
+        _ccstString,
+        'The symbol names.',
+        Extent.count('count'),
+        as: 'nameStrings',
+        access: Access.read,
+      ),
+      Records(
+        'values',
+        _ccstString,
+        'The values, after every name, in name order.',
+        Extent.count('count'),
+        as: 'valueStrings',
+        access: Access.read,
+      ),
+    ],
+  ),
+  Block(
+    'ViTextRecord',
+    ['TRec'],
+    'Text Record',
+    'One record per piece of text on the panel or diagram of a VI saved by LabVIEW 7.1 to 8.5, stored'
+        ' as many `TRec` sections per file (2988 in the 35 corpus files, up to 114 in one) that the heap '
+        "refers to by section index: the text's bounds, a background colour and the text itself, which is"
+        ' a control or pane label or a node name (`Pane`, `error out`, `status`, `Merge Errors.vi`). 1335'
+        ' sections carry no run. Later versions keep text in the heap instead.',
+    [
+      Unknown('unknown0', '0 in 1786 sections, else 0x200, 0x600, 0x8600 or 0x400; role TODO.', Extent.length(4)),
+      Unknown('unknown4', 'A zero u16, then 0x4404, 0x0404, 0x0402 or a relative; roles TODO.', Extent.length(4)),
+      Int('zero8', Word.u32, 'Zero.', access: Access.none),
+      Int('top', Word.i16, _textBounds),
+      Int('left', Word.i16, _textBounds),
+      Int('bottom', Word.i16, _textBounds),
+      Int('right', Word.i16, _textBounds),
+      Unknown('unknown20', 'The bounds again as four i32, left one greater; role TODO.', Extent.length(16)),
+      Int('zero36', Word.u32, 'Zero.', access: Access.none),
+      Int(
+        'backgroundColor',
+        Word.u32,
+        '0x01000000 (transparent) in 1411 sections, white in 944, greys otherwise.',
+      ),
+      Unknown('unknown44', 'Zero in 2496 sections, else small values at 48, 64, 68; TODO.', Extent.length(28)),
+      Records(
+        'runs',
+        Rec('TrecRun', 'One text run.', [
+          Int('runLength', Word.u32, '', access: Access.none),
+          Bytes('text', '', Extent.count('runLength')),
+        ]),
+        'Runs to the end of the payload.',
+        Extent.rest(),
+        indexed: true,
+      ),
+    ],
+  ),
+  Block(
+    'ViBookmarkList',
+    ['BKMK'],
+    'Bookmarks',
+    'Two counted tables of text entries, the first with an extra word per entry; their roles are not '
+        'decoded.',
+    [
+      Int('countA', Word.u32, 'Entries in table A.', access: Access.none),
+      Records(
+        'tableA',
+        Rec('ViBookmarkEntryA', 'One entry of table A.', [
+          Int('wordA', Word.u32, 'Role TODO.'),
+          Int('wordB', Word.u32, 'Role TODO.'),
+          Int('textLength', Word.u32, '', access: Access.none),
+          Bytes('text', '', Extent.count('textLength')),
+        ]),
+        '',
+        Extent.count('countA'),
+        access: Access.read,
+      ),
+      Int('countB', Word.u32, 'Entries in table B, after table A.', access: Access.none),
+      Records(
+        'tableB',
+        Rec('ViBookmarkEntryB', 'One entry of table B.', [
+          Int('wordB', Word.u32, 'Role TODO.'),
+          Int('textLength', Word.u32, '', access: Access.none),
+          Bytes('text', '', Extent.count('textLength')),
+        ]),
+        '',
+        Extent.count('countB'),
+        access: Access.read,
+      ),
+    ],
+  ),
+  Block(
+    'ViVersBlock',
+    ['vers'],
+    'Version Record',
+    'The Mac `vers` resource layout: the numeric version of the saving LabVIEW, a region code, then '
+        'the short and long version strings; the short string spells the numeric version and the long one'
+        ' is empty in all but one of the 28191 corpus sections. A VI with compiled code carries five sections: the first, third and fifth give the '
+        'saving version with its build number, the second and fourth the base release with patch and '
+        'build cleared, which `LVSR` repeats. A VI whose compiled code is kept separately carries only '
+        'the first, and `LVSR` then repeats it with patch and build cleared.',
+    [
+      Int(
+        'versionWord',
+        Word.u32,
+        'BCD major byte, then minor in the high nibble and patch in the low, then the stage and build bytes, see '
+            '[ViVersionWord].',
+        access: Access.none,
+      ),
+      Int(
+        'regionCode',
+        Word.u16,
+        'The Mac region code: zero for nearly every save, 14 and 1 in localized ones.',
+      ),
+      PStr('versionText', 'Short version string.'),
+      PStr(
+        'infoText',
+        'Long version string, after versionText; empty in the corpus but for one section of the LabVIEW 7.0 file, '
+            '`Oldest compatible LabVIEW.`.',
+      ),
+    ],
+  ),
 ];
 
 const _historyBounds =
@@ -559,3 +751,8 @@ const _historyBounds =
 const _printablePixels = 'Printable height and width in printer pixels, 6392 by 4892 for Letter at 600 dpi.';
 const _printablePoints = 'Printable height and width in points, 767 by 587 for Letter with 0.18-inch margins.';
 const _margins = 'Margins in inches: top, left, bottom, right.';
+const _textBounds = "The text's bounds as top, left, bottom, right; 15 pixels tall for one line.";
+const _ccstString = Rec('CcstString', 'One length-prefixed string.', [
+  Int('length', Word.u32, '', access: Access.none),
+  Bytes('text', '', Extent.count('length')),
+]);

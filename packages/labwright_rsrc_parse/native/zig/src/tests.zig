@@ -2261,3 +2261,99 @@ test "a float field is read in its byte order" {
     try testing.expectEqual(0.25, settings.get("margin_top"));
     try testing.expectEqual(0, settings.get("extra").len());
 }
+
+fn expectItems(expected: []const u32, comptime tag: *const [4]u8, body: []const u8) !void {
+    try expectBlock(.none, 0, tag, body);
+    const doc = try parseSection(tag, body);
+    defer doc.deinit(gpa);
+    try testing.expectEqual(0, doc.tables.block_decode.items(.items_first)[0]);
+    try testing.expectEqual(expected.len, doc.tables.block_decode.items(.items_count)[0]);
+    try testing.expectEqualSlices(u32, expected, doc.tables.block_item.items(.at));
+}
+
+fn expectNoItems(expected: t.BlockFault, at: u32, comptime tag: *const [4]u8, body: []const u8) !void {
+    try expectBlock(expected, at, tag, body);
+    const doc = try parseSection(tag, body);
+    defer doc.deinit(gpa);
+    try testing.expectEqual(0, doc.tables.block_item.len);
+}
+
+test "a counted run of Pascal strings places each string, and the strings tile the body" {
+    const names = word32(2) ++ [_]u8{ 1, 0x41, 2, 0x42, 0x43 };
+    try expectItems(&.{ 4, 6 }, "LIBN", &names);
+    var strings = lw.blocks.View(.library_names).init(&names).?.get("names");
+    try testing.expectEqualStrings("A", strings.next().?);
+    try testing.expectEqualStrings("BC", strings.next().?);
+    try testing.expectEqual(null, strings.next());
+    try expectNoItems(.extent, 4, "LIBN", &(word32(1) ++ [_]u8{ 9, 0x41 }));
+    try expectNoItems(.extent, 0, "LIBN", &(word32(3) ++ [_]u8{ 0, 0 }));
+    try expectNoItems(.tail, 6, "LIBN", &(word32(1) ++ [_]u8{ 1, 0x41, 0 }));
+    try expectItems(&.{}, "LIBN", &word32(0));
+    inline for (.{ "CPST", "CPSP" }) |tag| {
+        try expectItems(&.{ 4, 7 }, tag, &(word32(2) ++ [_]u8{ 2, 0x4f, 0x6e, 3, 0x4f, 0x66, 0x66 }));
+        try expectNoItems(.extent, 4, tag, &(word32(1) ++ [_]u8{ 5, 0x41 }));
+    }
+}
+
+test "a field after one the data sizes is placed, then each element of a run of records" {
+    const symbols = word32(2) ++ countedText("A") ++ countedText("BC") ++ countedText("") ++ countedText("D");
+    try expectItems(&.{ 15, 4, 9, 15, 19 }, "CCST", &symbols);
+    const view = lw.blocks.View(.conditional_symbols).init(&symbols).?;
+    var names = view.get("names");
+    try testing.expectEqualStrings("A", names.next().?.get("text"));
+    try testing.expectEqualStrings("BC", names.next().?.get("text"));
+    try testing.expectEqual(null, names.next());
+    var values = view.get("values");
+    try testing.expectEqualStrings("", values.next().?.get("text"));
+    const last = values.next().?;
+    try testing.expectEqual(1, last.get("length"));
+    try testing.expectEqualStrings("D", last.get("text"));
+    try expectNoItems(.extent, 4, "CCST", &(word32(1) ++ word32(9)));
+    try expectNoItems(.extent, 0, "CCST", &(word32(2) ++ word32(0)));
+    try expectNoItems(.extent, 0, "CCST", &(word32(1) ++ countedText("A")));
+    const marks = word32(1) ++ word32(7) ++ word32(9) ++ countedText("AB") ++ word32(1) ++ word32(5) ++ countedText("C");
+    try expectItems(&.{ 18, 22, 4, 22 }, "BKMK", &marks);
+    const list = lw.blocks.View(.bookmark_list).init(&marks).?;
+    var table_a = list.get("table_a");
+    const first = table_a.next().?;
+    try testing.expectEqual(7, first.get("word_a"));
+    try testing.expectEqual(9, first.get("word_b"));
+    try testing.expectEqualStrings("AB", first.get("text"));
+    try testing.expectEqual(1, list.get("count_b"));
+    var table_b = list.get("table_b");
+    const other = table_b.next().?;
+    try testing.expectEqual(5, other.get("word_b"));
+    try testing.expectEqualStrings("C", other.get("text"));
+    try expectItems(&.{ 4, 8 }, "BKMK", &(word32(0) ++ word32(0)));
+    try expectNoItems(.extent, 0, "BKMK", &(word32(1) ++ word32(7)));
+    try expectNoItems(.truncated, 4, "BKMK", &word32(0));
+}
+
+test "a run of records to the end of the body places each record" {
+    const header: [72]u8 = @splat(0);
+    const text = header ++ countedText("XY") ++ countedText("");
+    try expectItems(&.{ 72, 78 }, "TRec", &text);
+    var runs = lw.blocks.View(.text_record).init(&text).?.get("runs");
+    try testing.expectEqualStrings("XY", runs.next().?.get("text"));
+    try testing.expectEqualStrings("", runs.next().?.get("text"));
+    try testing.expectEqual(null, runs.next());
+    try expectItems(&.{}, "TRec", &header);
+    try expectNoItems(.truncated, 44, "TRec", header[0..70]);
+    try expectNoItems(.truncated, 72, "TRec", &(header ++ [_]u8{ 0, 0 }));
+    try expectNoItems(.extent, 72, "TRec", &(header ++ word32(3) ++ [_]u8{0x58}));
+    try testing.expectEqual(52, lw.blocks.decode(.text_record, &text).undecoded);
+}
+
+test "two Pascal strings after a version word and a region code end the body" {
+    const body = [_]u8{ 0x20, 0x00, 0x80, 0x00, 0, 14, 4, 0x32, 0x30, 0x2e, 0x30, 2, 0x68, 0x69 };
+    try expectItems(&.{11}, "vers", &body);
+    const view = lw.blocks.View(.vers_block).init(&body).?;
+    try testing.expectEqual(0x20008000, view.get("version_word"));
+    try testing.expectEqual(14, view.get("region_code"));
+    try testing.expectEqualStrings("20.0", view.get("version_text"));
+    try testing.expectEqualStrings("hi", view.get("info_text"));
+    try expectNoItems(.extent, 6, "vers", &.{ 0x20, 0, 0x80, 0, 0, 0, 9, 0x41 });
+    try expectNoItems(.truncated, 6, "vers", &.{ 0x20, 0, 0x80, 0, 0, 0 });
+    try expectNoItems(.truncated, 8, "vers", &.{ 0x20, 0, 0x80, 0, 0, 0, 1, 0x41 });
+    try expectNoItems(.tail, 9, "vers", &.{ 0x20, 0, 0x80, 0, 0, 0, 1, 0x41, 0, 0 });
+}

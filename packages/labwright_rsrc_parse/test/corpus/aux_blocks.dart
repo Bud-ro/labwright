@@ -6,20 +6,16 @@ import 'package:test/test.dart';
 import '../corpus_dirs.dart';
 
 const _probes = <String, List<(String, bool Function(Uint8List))>>{
-  'BKMK': [('BKMK', _bkmk)],
   'VITS': [('VITS', _vits)],
   'VICD': [('VICD', _vicd)],
   'DSIM': [('DSIM', _dsim)],
   'MNGI': [('MNGI', _mngi)],
-  'TRec': [('TRec', _trec)],
 };
 
-bool _bkmk(Uint8List b) => ViBookmarkList(b).serialize().length == b.length;
 bool _vits(Uint8List b) => ViTagStore(b).entries.length == ViTagStore(b).declaredCount;
 bool _vicd(Uint8List b) => ViCompiledCode(b).codeSize >= 0;
 bool _dsim(Uint8List b) => ViDataSpaceImage(b).width >= 0;
 bool _mngi(Uint8List b) => ViPngStream(b).chunkCount > 0;
-bool _trec(Uint8List b) => ViTextRecord(b).runCount >= 0;
 
 const _linkInfoTags = {'LIvi', 'LIbd', 'LIfp', 'LIds'};
 

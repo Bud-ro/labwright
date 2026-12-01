@@ -187,10 +187,16 @@ fn checkBlocks(doc: *const lw.Doc) void {
         if (layout != .none) bodies += body_len;
         if (fault_at > body_len or end > body_len or undecoded > end) @panic("a block row leaves its body");
         if ((fault == .none and layout != .none and end != body_len) or (fault != .none and count != 0)) @panic("a block row misstates how far it tiles");
-        var before: u32 = 0;
-        for (tables.block_item.items(.at)[first..][0..count]) |at| {
-            if (at < before or at > body_len) @panic("a block item leaves its body or its order");
-            before = at;
+        if (fault != .none or layout == .none) continue;
+        const slots = lw.blocks.markSlots(lw.block_layouts.fieldsOf(layout));
+        const placed = tables.block_item.items(.at)[first..][0..count];
+        if (count < slots) @panic("a block row holds fewer items than its layout places fields");
+        inline for (.{ placed[0..slots], placed[slots..] }) |ordered| {
+            var before: u32 = 0;
+            for (ordered) |at| {
+                if (at < before or at > body_len) @panic("a block item leaves its body or its order");
+                before = at;
+            }
         }
     }
     if (items != tables.block_item.len) @panic("the block rows do not account for every item");

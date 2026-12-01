@@ -55,6 +55,7 @@ import 'dart:typed_data';
 import '../byte_layout.dart';
 import '../byte_record.dart';
 import '../doc/vi_doc.dart' show ViDoc, ViSection;
+import '../generated/block_views.dart';
 import '../generated/catalogue.dart' show BlockTag;
 import '../generated/doc_tables.dart';
 import '../viparse.dart' show ViFormatException;
@@ -128,7 +129,7 @@ Map<int, DfdsContext> dataSpaceContexts(Iterable<ViSection> sections) {
   for (final section in sections) {
     switch (section.tag) {
       case 'vers':
-        version ??= ViVersBlock(section.stored).versionWord;
+        version ??= ViVersBlock.ofSection(section).versionWord;
       case 'VCTP':
         pool ??= ViTypePool.ofSection(section);
       case 'TM80':
