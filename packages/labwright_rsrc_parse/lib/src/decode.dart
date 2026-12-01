@@ -51,7 +51,27 @@ DecodedSection inflateSection(ViSection section) {
       : DecodedSection(section: section, bytes: out, wasCompressed: true);
 }
 
-/// The file's own sections, each inflated when compressed.
-List<DecodedSection> decodeSections(Uint8List viBytes) => [
-  for (final section in readViSections(viBytes)) inflateSection(section),
-];
+/// [sections] of a file of [fileLength] bytes, each inflated when compressed, while the
+/// stored bytes of the envelopes tried stay within the file's length and the inflated bytes
+/// sum to no more than 64 MiB; a section past either bound is left as stored.
+List<DecodedSection> inflateSections(Iterable<ViSection> sections, {required int fileLength}) {
+  var stored = 0, inflated = 0;
+  final decoded = <DecodedSection>[];
+  for (final section in sections) {
+    final bytes = section.bytes;
+    Uint8List? out;
+    if (_looksCompressed(bytes) &&
+        stored + bytes.length <= fileLength &&
+        inflated + ByteData.sublistView(bytes).getUint32(0) <= _maxDecompressed) {
+      stored += bytes.length;
+      out = inflateHeapPayload(bytes);
+      inflated += out?.length ?? 0;
+    }
+    decoded.add(DecodedSection(section: section, bytes: out ?? bytes, wasCompressed: out != null));
+  }
+  return decoded;
+}
+
+/// The file's own sections, each inflated when compressed, within [inflateSections]' bounds.
+List<DecodedSection> decodeSections(Uint8List viBytes) =>
+    inflateSections(readViSections(viBytes), fileLength: viBytes.length);

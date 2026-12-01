@@ -109,6 +109,40 @@ void main() {
     });
   });
 
+  group('inflateSections', () {
+    test('sections aliasing one envelope stop inflating once their stored bytes pass the file length', () {
+      const aliases = 40, blockListRel = 0x34;
+      final envelope = compressedSection(List<int>.generate(2000, (i) => (i * 7) % 251));
+      final infoAt = 32 + 4 + envelope.length;
+      final file = Uint8List(infoAt + blockListRel + 4 + 12 + aliases * 20);
+      final view = ByteData.sublistView(file);
+      file.setRange(0, 6, 'RSRC\r\n'.codeUnits);
+      view
+        ..setUint32(16, infoAt)
+        ..setUint32(20, file.length - infoAt)
+        ..setUint32(24, 32)
+        ..setUint32(28, 4 + envelope.length)
+        ..setUint32(32, envelope.length)
+        ..setUint32(infoAt + 0x2c, blockListRel)
+        ..setUint32(infoAt + blockListRel + 8, aliases - 1);
+      file
+        ..setRange(36, 36 + envelope.length, envelope)
+        ..setRange(infoAt + blockListRel + 4, infoAt + blockListRel + 8, 'BDHb'.codeUnits);
+      final decoded = decodeSections(file);
+      expect(decoded.map((d) => d.section.dataOffset).toSet(), {0});
+      expect((decoded.length, decoded.first.wasCompressed, decoded.last.wasCompressed), (aliases, true, false));
+      expect(decoded.last.bytes, envelope);
+    });
+
+    test('envelopes stop inflating once the lengths they declare pass 64 MiB', () {
+      final envelope = deflateHeapPayload(Uint8List(24 * 1024 * 1024));
+      final decoded = inflateSections([
+        for (var i = 0; i < 3; i++) ViSection(tag: 'BDHb', index: i, dataOffset: i, bytes: envelope),
+      ], fileLength: envelope.length * 3);
+      expect(decoded.map((d) => d.wasCompressed), [true, true, false]);
+    });
+  });
+
   test('readViSections and decodeSections are total over arbitrary and RSRC-magic-prefixed bytes', () {
     expectTotal(17, 5000, 256, (b) => expect(readViSections(b), isA<List<ViSection>>()));
     expectTotal(3, 3000, 300, (b) => expect(decodeSections(b), isA<List<DecodedSection>>()));
