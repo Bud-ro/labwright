@@ -1,5 +1,6 @@
 blocks data_space_header_only_unattested 1 .
 blocks polymorphic_names_faulted 2 vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi
+compiled_code zeros_nonzero 3 vi-corpus/sources/jdnichollsc__Automated-classrooms/LABORATORIOS.vi
 container reserved_words 1 vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/_obsolete/_VI Analyzer/_tests/Communicable State Machine(CSM)/Review CSM Basics.llb
 container reserved_words 1 vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/CaseStructure.llb
 container reserved_words 1 vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/src/user.lib/_NEVSTOP/Communicable State Machine(CSM)/_csmHelper/Utility/_Support/Diagram.llb

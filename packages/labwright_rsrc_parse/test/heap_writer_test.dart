@@ -100,8 +100,8 @@ void main() {
       '000000000000000000000000 30000000 5589e583ec109090'
       '434f4445 000000000000000000000000 30000000 02000000 04000000 41424344',
     );
-    expect(() => serializeHeapBody(body, 'VICD'), throwsA(isA<AssertionError>()));
-    expect(() => attributeHeapBody(body, 'VICD'), throwsA(isA<AssertionError>()));
+    expect(() => serializeHeapBody(body, 'VICD'), throwsA(isA<ViFormatException>()));
+    expect(() => attributeHeapBody(body, 'VICD'), throwsA(isA<ViFormatException>()));
   });
 
   test('serializeHeapBody on random VCTP-tagged buffers returns byte-exact or rejects the precondition', () {

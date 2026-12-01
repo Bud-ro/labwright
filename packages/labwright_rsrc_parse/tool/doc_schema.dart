@@ -294,6 +294,24 @@ const enumerations = [
           'body was not read.',
     ),
   ]),
+  Enumeration('CodeFault', 'Why the `CODE` chunk of a `VICD` section is not located.', [
+    ('none', 'The chunk is located and it, with its names, ends the body.'),
+    ('header', 'The header does not decode; the row of `block_decode` says why.'),
+    ('architecture', 'The architecture is none of `CodeArchitecture`.'),
+    ('pointer', 'The body ends before the pointer to the chunk.'),
+    ('outside', 'The pointer names a place before its own end or less than a bare chunk from the end of the body.'),
+    ('tag', 'The chunk does not start with `CODE`.'),
+    ('selfOffset', 'The chunk does not state its own offset.'),
+    ('head', 'The body ends inside the head of a symbol table.'),
+    ('count', 'The count names more names than the bytes after it hold.'),
+    ('names', 'The names do not end where the body does.'),
+  ]),
+  Enumeration('CodeChunk', 'The form of the `CODE` chunk of a `VICD` section.', [
+    ('bare32', '`CodeChunkBare32`: 20 bytes that end the body.'),
+    ('bare64', '`CodeChunkBare64`: 40 bytes that end the body.'),
+    ('table32', '`CodeTableHead32` and its names.'),
+    ('table64', '`CodeTableHead64` and its names.'),
+  ]),
   Enumeration('LinkWalk', 'How far the entries of a link info were walked.', [
     ('walked', 'Every entry is walked and the last one ends at the terminator.'),
     (
@@ -770,4 +788,16 @@ const tables = [
       ),
     ],
   ),
+  Tab('compiled_code', 'One row per `VICD` section, in `section` order.', [
+    Col('section', Scalar.u32, 'The row of `section` the code was read from.', of: 'section'),
+    Col('fault', Scalar.u8, 'A `CodeFault`.', of: 'CodeFault'),
+    Col('faultAt', Scalar.u32, 'Where in the body the fault lies; 0 without one.'),
+    Col('chunk', Scalar.u8, 'A `CodeChunk`: the form of the chunk; meaningful without a fault.', of: 'CodeChunk'),
+    Col('pointerAt', Scalar.u32, 'Where the pointer to the chunk lies: 28, 32, 36 or 40; 0 before it is known.'),
+    Col('chunkAt', Scalar.u32, 'Where the `CODE` chunk starts, the value of the pointer; 0 before it is read.'),
+    Col.range('symbols', "The section's rows of `code_symbol`, the names of its symbol table"),
+  ]),
+  Tab('code_symbol', 'Every name of the symbol table of a `VICD` section, grouped by section in body order.', [
+    Col('at', Scalar.u32, "Where the u32le length of the name starts within the section's body."),
+  ]),
 ];

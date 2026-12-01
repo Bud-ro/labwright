@@ -1385,6 +1385,37 @@ const blocks = [
     ],
     family: 'ViInstances',
   ),
+  Block(
+    'ViCompiledCode',
+    ['VICD'],
+    'VI Compiled Code',
+    'Compiled machine code for one target architecture: this header, the fixups and the code, and a `CODE` '
+        'chunk that may carry a symbol table. The chunk is not at a fixed place: `compiled_code.zig` locates it '
+        'and a parse gives the section a row of `compiled_code`. Bit 0x100 of `layoutWord` puts the pointer to '
+        'the chunk at 36, clear at 28, and a 64-bit architecture 4 bytes later in both. The chunk is bare '
+        '([CodeChunkBare32], [CodeChunkBare64]) when it ends the body at its own size, else the head of a symbol table '
+        '([CodeTableHead32], [CodeTableHead64]) and `count` names, each a u32le length and its characters padded to 4 '
+        'bytes. Every chunk states its own offset. The section usually stores the payload in the zlib envelope '
+        'that `ViSection.bytes` opens, and plain in one corpus file. `codeStart` plus `codeSize` runs past the '
+        'chunk in 6335 of 8936 corpus sections, so the two do not locate the code within this body; their '
+        'roles are TODO.',
+    [
+      Int('codeStart', Word.u32, 'An offset; role TODO.', little: true),
+      Int('architecture', Word.u32, 'The target, a [CodeArchitecture] tag.', as: 'architectureWord'),
+      Int('codeSize', Word.u32, 'A size; role TODO.', little: true),
+      Int('layoutWord', Word.u32, 'Bit 0x100 selects where the pointer to the chunk lies.', little: true),
+      Int('flags', Word.u32, 'Bits TODO.', little: true),
+      Const.text('codeTag', 'code', '"code".'),
+      Bytes(
+        'located',
+        'The fixups, the machine code and the `CODE` chunk. The row of `compiled_code` says where the chunk '
+            'starts; the bytes before it are not decoded but for the pointer to it.',
+        Extent.rest(),
+        access: Access.none,
+      ),
+    ],
+    handView: 'blocks/VICD_compiled_code.dart',
+  ),
 ];
 
 const _instanceSlot = Rec('ViInstanceSlot', 'The slot of one instance.', [
@@ -1472,3 +1503,33 @@ const _ccstString = Rec('CcstString', 'One length-prefixed string.', [
   Int('length', Word.u32, '', access: Access.none),
   Bytes('text', '', Extent.count('length')),
 ]);
+
+const _chunkTag = Const.text('chunkTag', 'CODE', '"CODE".');
+const _selfOffset = Int('selfOffset', Word.u32, 'The offset of the chunk within the body.', little: true);
+const located = [
+  Rec('CodeChunkBare32', 'The bare `CODE` chunk of 32-bit code, at the offset the header points to.', [
+    _chunkTag,
+    Words('zeros', Word.u32, 'Zero in all but one corpus file, a LabVIEW 7.0 save.', Extent.length(3), little: true),
+    _selfOffset,
+  ]),
+  Rec('CodeChunkBare64', 'The bare `CODE` chunk of 64-bit code.', [
+    _chunkTag,
+    Words('zeros', Word.u32, 'Zero in all but one corpus file, a LabVIEW 7.0 save.', Extent.length(7), little: true),
+    _selfOffset,
+    Int('zero', Word.u32, 'Zero in all but one corpus file, a LabVIEW 7.0 save.', little: true),
+  ]),
+  Rec('CodeTableHead32', 'The head of the symbol-table `CODE` chunk of 32-bit code; the names follow.', [
+    _chunkTag,
+    Words('zeros', Word.u32, 'Zero in all but one corpus file, a LabVIEW 7.0 save.', Extent.length(3), little: true),
+    _selfOffset,
+    Int('count', Word.u32, 'Symbol names that follow.', little: true),
+  ]),
+  Rec('CodeTableHead64', 'The head of the symbol-table `CODE` chunk of 64-bit code; the names follow.', [
+    _chunkTag,
+    Int('codeImageSize', Word.u32, 'Role TODO.', little: true),
+    Words('zeros', Word.u32, 'Zero in all but one corpus file, a LabVIEW 7.0 save.', Extent.length(4), little: true),
+    _selfOffset,
+    Int('zero', Word.u32, 'Zero in all but one corpus file, a LabVIEW 7.0 save.', little: true),
+    Int('count', Word.u32, 'Symbol names that follow.', little: true),
+  ]),
+];

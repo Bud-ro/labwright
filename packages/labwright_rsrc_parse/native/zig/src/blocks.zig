@@ -4,6 +4,7 @@ const Endian = std.builtin.Endian;
 const builder = @import("builder.zig");
 const bytes_of = @import("bytes.zig");
 const catalogue = @import("catalogue.zig");
+const compiled_code = @import("compiled_code.zig");
 const container = @import("container.zig");
 const data_space = @import("data_space.zig");
 const types = @import("types.zig");
@@ -823,6 +824,7 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
                 row.items_count = @intCast(b.lists.block_item.len - row.items_first);
             }
         }
+        if (layout == .compiled_code) try compiled_code.decode(b, section, body, row.fault == .none);
         rows.appendAssumeCapacity(row);
     }
 }

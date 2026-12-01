@@ -732,6 +732,10 @@ List<schema.Rec> get _declaredRecords {
       seen[record.name] = record;
     }
   }
+  for (final record in schema.located) {
+    if (seen.containsKey(record.name)) throw StateError('${record.name} is declared twice');
+    seen[record.name] = record;
+  }
   return seen.values.toList();
 }
 
@@ -1088,16 +1092,35 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     ..writeln()
     ..writeln("import 'dart:typed_data';")
     ..writeln()
-    ..writeln("import '../block_view.dart';")
-    ..writeln("import '../blocks/VCTP_type_pool.dart';")
-    ..writeln("import '../blocks/vers_version.dart';")
-    ..writeln("import '../byte_layout.dart';")
-    ..writeln("import '../byte_record.dart';")
-    ..writeln("import '../doc/vi_doc.dart';")
-    ..writeln("import '../pth0.dart';")
-    ..writeln("import 'catalogue.dart';")
-    ..writeln("import 'doc_tables.dart';");
+    ..writeln(
+      [
+        ...[
+          '../block_view.dart',
+          '../blocks/VCTP_type_pool.dart',
+          '../blocks/vers_version.dart',
+          '../byte_layout.dart',
+          '../byte_record.dart',
+          '../doc/vi_doc.dart',
+          for (final block in schema.blocks) ?block.handView == null ? null : '../${block.handView}',
+        ]..sort(),
+        'catalogue.dart',
+        'doc_tables.dart',
+      ].map((path) => "import '$path';").join('\n'),
+    );
+  for (final record in schema.located) {
+    out
+      ..writeln()
+      ..writeln(_wrapDoc(record.doc).join('\n'))
+      ..writeln('///')
+      ..writeln(_fenceOpen)
+      ..writeln(_render(classes[record.name]!, classes).join('\n'))
+      ..writeln(_fenceClose)
+      ..writeln('abstract final class ${record.name} {');
+    _layoutHolder(out, record.fields);
+    out.writeln('}');
+  }
   for (final record in _declaredRecords) {
+    if (schema.located.contains(record)) continue;
     out.writeln();
     _wrapDoc(record.doc).forEach(out.writeln);
     out.writeln('final class ${record.name} extends ByteRecord {');

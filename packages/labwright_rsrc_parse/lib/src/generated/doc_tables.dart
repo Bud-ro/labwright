@@ -317,6 +317,58 @@ enum BlockFault {
   static BlockFault of(int value) => values[value];
 }
 
+/// Why the `CODE` chunk of a `VICD` section is not located.
+enum CodeFault {
+  /// The chunk is located and it, with its names, ends the body.
+  none,
+
+  /// The header does not decode; the row of `block_decode` says why.
+  header,
+
+  /// The architecture is none of `CodeArchitecture`.
+  architecture,
+
+  /// The body ends before the pointer to the chunk.
+  pointer,
+
+  /// The pointer names a place before its own end or less than a bare chunk from the end of the body.
+  outside,
+
+  /// The chunk does not start with `CODE`.
+  tag,
+
+  /// The chunk does not state its own offset.
+  selfOffset,
+
+  /// The body ends inside the head of a symbol table.
+  head,
+
+  /// The count names more names than the bytes after it hold.
+  count,
+
+  /// The names do not end where the body does.
+  names;
+
+  static CodeFault of(int value) => values[value];
+}
+
+/// The form of the `CODE` chunk of a `VICD` section.
+enum CodeChunk {
+  /// `CodeChunkBare32`: 20 bytes that end the body.
+  bare32,
+
+  /// `CodeChunkBare64`: 40 bytes that end the body.
+  bare64,
+
+  /// `CodeTableHead32` and its names.
+  table32,
+
+  /// `CodeTableHead64` and its names.
+  table64;
+
+  static CodeChunk of(int value) => values[value];
+}
+
 /// How far the entries of a link info were walked.
 enum LinkWalk {
   /// Every entry is walked and the last one ends at the terminator.
@@ -557,7 +609,10 @@ enum BlockLayout {
   instanceFile,
 
   /// `ViInstanceDirectory`, the body of `VINS`.
-  instanceDirectory;
+  instanceDirectory,
+
+  /// `ViCompiledCode`, the body of `VICD`.
+  compiledCode;
 
   static BlockLayout of(int value) => values[value];
 }
@@ -3124,6 +3179,110 @@ final class InstanceTable {
   InstanceTable fork() => InstanceTable.of(length, section, directory, slotAt);
 }
 
+/// One row per `VICD` section, in `section` order.
+final class CompiledCodeTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  CompiledCodeTable(this.length)
+    : detached = true,
+      section = Uint32List(length),
+      fault = Uint8List(length),
+      faultAt = Uint32List(length),
+      chunk = Uint8List(length),
+      pointerAt = Uint32List(length),
+      chunkAt = Uint32List(length),
+      symbolsFirst = Uint32List(length),
+      symbolsCount = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  CompiledCodeTable.of(
+    this.length,
+    this.section,
+    this.fault,
+    this.faultAt,
+    this.chunk,
+    this.pointerAt,
+    this.chunkAt,
+    this.symbolsFirst,
+    this.symbolsCount,
+  ) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// The row of `section` the code was read from.
+  Uint32List section;
+
+  /// A `CodeFault`.
+  Uint8List fault;
+
+  /// Where in the body the fault lies; 0 without one.
+  Uint32List faultAt;
+
+  /// A `CodeChunk`: the form of the chunk; meaningful without a fault.
+  Uint8List chunk;
+
+  /// Where the pointer to the chunk lies: 28, 32, 36 or 40; 0 before it is known.
+  Uint32List pointerAt;
+
+  /// Where the `CODE` chunk starts, the value of the pointer; 0 before it is read.
+  Uint32List chunkAt;
+
+  /// The section's rows of `code_symbol`, the names of its symbol table: the first row
+  Uint32List symbolsFirst;
+
+  /// The section's rows of `code_symbol`, the names of its symbol table: the number of rows
+  Uint32List symbolsCount;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    section = Uint32List.fromList(section);
+    fault = Uint8List.fromList(fault);
+    faultAt = Uint32List.fromList(faultAt);
+    chunk = Uint8List.fromList(chunk);
+    pointerAt = Uint32List.fromList(pointerAt);
+    chunkAt = Uint32List.fromList(chunkAt);
+    symbolsFirst = Uint32List.fromList(symbolsFirst);
+    symbolsCount = Uint32List.fromList(symbolsCount);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  CompiledCodeTable fork() =>
+      CompiledCodeTable.of(length, section, fault, faultAt, chunk, pointerAt, chunkAt, symbolsFirst, symbolsCount);
+}
+
+/// Every name of the symbol table of a `VICD` section, grouped by section in body order.
+final class CodeSymbolTable {
+  /// A table of [length] zeroed rows in Dart memory.
+  CodeSymbolTable(this.length) : detached = true, at = Uint32List(length);
+
+  /// A table of [length] rows over the given columns, which are not written until [detach].
+  CodeSymbolTable.of(this.length, this.at) : detached = false;
+
+  /// The number of rows.
+  final int length;
+
+  /// Whether the columns are in Dart memory of their own, where they may be written.
+  bool detached;
+
+  /// Where the u32le length of the name starts within the section's body.
+  Uint32List at;
+
+  /// Copies the columns into Dart memory of their own, once.
+  void detach() {
+    if (detached) return;
+    detached = true;
+    at = Uint32List.fromList(at);
+  }
+
+  /// The same rows as a table of its own, whose [detach] leaves this one as it is.
+  CodeSymbolTable fork() => CodeSymbolTable.of(length, at);
+}
+
 /// Every table and arena of one parsed document; a table or arena left out is empty.
 final class DocTables {
   DocTables({
@@ -3169,6 +3328,8 @@ final class DocTables {
     LinkInfoTable? linkInfo,
     LinkEntryTable? linkEntry,
     InstanceTable? instance,
+    CompiledCodeTable? compiledCode,
+    CodeSymbolTable? codeSymbol,
   }) : file = file ?? Uint8List(0),
        inflated = inflated ?? Uint8List(0),
        strings = strings ?? Uint8List(0),
@@ -3210,7 +3371,9 @@ final class DocTables {
        blockItem = blockItem ?? BlockItemTable(0),
        linkInfo = linkInfo ?? LinkInfoTable(0),
        linkEntry = linkEntry ?? LinkEntryTable(0),
-       instance = instance ?? InstanceTable(0);
+       instance = instance ?? InstanceTable(0),
+       compiledCode = compiledCode ?? CompiledCodeTable(0),
+       codeSymbol = codeSymbol ?? CodeSymbolTable(0);
 
   /// A copy of the bytes the document was parsed from.
   final Uint8List file;
@@ -3338,6 +3501,12 @@ final class DocTables {
   /// One row per section of a `VINS` block that holds a VI file, in section order: the instance VIs of the caller's Express VIs. The file is the stored payload of `section`, a whole VI the caller may parse.
   final InstanceTable instance;
 
+  /// One row per `VICD` section, in `section` order.
+  final CompiledCodeTable compiledCode;
+
+  /// Every name of the symbol table of a `VICD` section, grouped by section in body order.
+  final CodeSymbolTable codeSymbol;
+
   /// The [length] characters at [at] of [strings].
   String text(int at, int length) => String.fromCharCodes(strings, at, at + length);
 
@@ -3385,6 +3554,8 @@ final class DocTables {
     linkInfo: linkInfo.fork(),
     linkEntry: linkEntry.fork(),
     instance: instance.fork(),
+    compiledCode: compiledCode.fork(),
+    codeSymbol: codeSymbol.fork(),
   );
 }
 
@@ -3619,6 +3790,15 @@ void visitColumns(DocTables tables, void Function(String name, TypedData column)
   visit('instance.section', tables.instance.section);
   visit('instance.directory', tables.instance.directory);
   visit('instance.slot_at', tables.instance.slotAt);
+  visit('compiled_code.section', tables.compiledCode.section);
+  visit('compiled_code.fault', tables.compiledCode.fault);
+  visit('compiled_code.fault_at', tables.compiledCode.faultAt);
+  visit('compiled_code.chunk', tables.compiledCode.chunk);
+  visit('compiled_code.pointer_at', tables.compiledCode.pointerAt);
+  visit('compiled_code.chunk_at', tables.compiledCode.chunkAt);
+  visit('compiled_code.symbols_first', tables.compiledCode.symbolsFirst);
+  visit('compiled_code.symbols_count', tables.compiledCode.symbolsCount);
+  visit('code_symbol.at', tables.codeSymbol.at);
   visit('file', tables.file);
   visit('inflated', tables.inflated);
   visit('strings', tables.strings);

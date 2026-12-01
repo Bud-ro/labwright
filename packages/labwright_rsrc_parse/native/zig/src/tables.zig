@@ -276,6 +276,26 @@ pub const BlockFault = enum(u8) {
     unread,
 };
 
+pub const CodeFault = enum(u8) {
+    none,
+    header,
+    architecture,
+    pointer,
+    outside,
+    tag,
+    self_offset,
+    head,
+    count,
+    names,
+};
+
+pub const CodeChunk = enum(u8) {
+    bare32,
+    bare64,
+    table32,
+    table64,
+};
+
 pub const LinkWalk = enum(u8) {
     walked,
     stopped,
@@ -361,6 +381,7 @@ pub const BlockLayout = enum(u8) {
     emf_metafile,
     instance_file,
     instance_directory,
+    compiled_code,
 };
 
 pub const ObjectFields = packed struct(u8) {
@@ -512,6 +533,10 @@ pub const LinkInfoId = enum(u32) { _ };
 pub const LinkEntryId = enum(u32) { _ };
 
 pub const InstanceId = enum(u32) { _ };
+
+pub const CompiledCodeId = enum(u32) { _ };
+
+pub const CodeSymbolId = enum(u32) { _ };
 
 pub const Container = struct {
     file_type: u32,
@@ -857,6 +882,21 @@ pub const Instance = struct {
     slot_at: u32,
 };
 
+pub const CompiledCode = struct {
+    section: SectionId,
+    fault_at: u32,
+    pointer_at: u32,
+    chunk_at: u32,
+    symbols_first: u32,
+    symbols_count: u32,
+    fault: CodeFault,
+    chunk: CodeChunk,
+};
+
+pub const CodeSymbol = struct {
+    at: u32,
+};
+
 pub const Lists = struct {
     container: std.MultiArrayList(Container) = .empty,
     block: std.MultiArrayList(Block) = .empty,
@@ -896,6 +936,8 @@ pub const Lists = struct {
     link_info: std.MultiArrayList(LinkInfo) = .empty,
     link_entry: std.MultiArrayList(LinkEntry) = .empty,
     instance: std.MultiArrayList(Instance) = .empty,
+    compiled_code: std.MultiArrayList(CompiledCode) = .empty,
+    code_symbol: std.MultiArrayList(CodeSymbol) = .empty,
 };
 
 pub const rows = .{
@@ -937,6 +979,8 @@ pub const rows = .{
     .link_info = LinkInfo,
     .link_entry = LinkEntry,
     .instance = Instance,
+    .compiled_code = CompiledCode,
+    .code_symbol = CodeSymbol,
 };
 
 pub const Tables = struct {
@@ -978,6 +1022,8 @@ pub const Tables = struct {
     link_info: std.MultiArrayList(LinkInfo).Slice = .empty,
     link_entry: std.MultiArrayList(LinkEntry).Slice = .empty,
     instance: std.MultiArrayList(Instance).Slice = .empty,
+    compiled_code: std.MultiArrayList(CompiledCode).Slice = .empty,
+    code_symbol: std.MultiArrayList(CodeSymbol).Slice = .empty,
     file: []const u8 = &.{},
     inflated: []const u8 = &.{},
     strings: []const u8 = &.{},
@@ -1222,13 +1268,22 @@ pub const ColumnId = enum(u32) {
     instance_section,
     instance_directory,
     instance_slot_at,
+    compiled_code_section,
+    compiled_code_fault,
+    compiled_code_fault_at,
+    compiled_code_chunk,
+    compiled_code_pointer_at,
+    compiled_code_chunk_at,
+    compiled_code_symbols_first,
+    compiled_code_symbols_count,
+    code_symbol_at,
     arena_file,
     arena_inflated,
     arena_strings,
     arena_span_strings,
 };
 
-pub const column_count = 234;
+pub const column_count = 243;
 
 pub const column_scalars = [column_count]Scalar{
     .u16,
@@ -1456,6 +1511,15 @@ pub const column_scalars = [column_count]Scalar{
     .u32,
     .u32,
     .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u32,
+    .u8,
+    .u32,
+    .u8,
     .u32,
     .u32,
     .u32,

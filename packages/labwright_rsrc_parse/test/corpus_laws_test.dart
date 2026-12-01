@@ -3,7 +3,6 @@ library;
 
 import 'package:test/test.dart';
 
-import 'corpus/aux_blocks.dart';
 import 'corpus/corpus_snapshot.dart';
 import 'corpus/heap_edit.dart';
 import 'corpus/invariants.dart';
@@ -34,7 +33,6 @@ void main() {
   group('writer_scoreboard', writerScoreboardTests);
   group('wire_route_census', wireRouteCensusTests);
   group('pane_terminal_census', paneTerminalCensusTests);
-  group('aux_blocks', auxBlocksTests);
   group('sub_vi_census', subViCensusTests);
   group('wire_render_style_census', wireRenderStyleCensusTests);
   group('wire_one_anchored_oracle', wireOneAnchoredOracleTests);

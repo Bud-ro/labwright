@@ -45,6 +45,7 @@ var links_checked: usize = 0;
 var links_stopped: usize = 0;
 var link_entries: usize = 0;
 var instances_paired: usize = 0;
+var code_located: usize = 0;
 
 const Stage = enum { file, heap, stream, emit, types, maps, spaces, blocks, links, lattice };
 
@@ -170,9 +171,42 @@ fn checkInstances(doc: *const lw.Doc) void {
     }
 }
 
+fn checkCode(doc: *const lw.Doc) void {
+    const tables = &doc.tables;
+    const rows = tables.compiled_code;
+    const code = lw.compiled_code;
+    var next: u64 = 0;
+    for (0..rows.len) |row| {
+        const section = rows.items(.section)[row];
+        if (@backingInt(section) >= tables.section.len or tables.block_decode.items(.layout)[@backingInt(section)] != .compiled_code) @panic("compiled code names no code section");
+        const first = rows.items(.symbols_first)[row];
+        const count = rows.items(.symbols_count)[row];
+        if (first != next) @panic("the symbols of the code sections do not lie back to back");
+        next += count;
+        if (next > tables.code_symbol.len) @panic("the symbols of a code section leave the table");
+        code_located += @intFromBool(rows.items(.fault)[row] == .none);
+        if (rows.items(.fault)[row] != .none) {
+            if (count != 0) @panic("code that is not located has symbols");
+            continue;
+        }
+        const body = doc.body(section);
+        const chunk_at = rows.items(.chunk_at)[row];
+        if (rows.items(.pointer_at)[row] + code.pointer.word.len() > chunk_at) @panic("a code chunk starts before the pointer to it ends");
+        var at: u64 = @as(u64, chunk_at) + code.lenOf(rows.items(.chunk)[row]);
+        if (at > body.len) @panic("a code chunk leaves its body");
+        for (tables.code_symbol.items(.at)[first..][0..count]) |symbol| {
+            if (symbol != at) @panic("the symbols of a code chunk do not tile");
+            at = code.nameEnd(body, symbol) orelse @panic("a symbol leaves its body");
+        }
+        if (at != body.len) @panic("a located code chunk does not end its body");
+    }
+    if (next != tables.code_symbol.len) @panic("the code sections do not account for every symbol");
+}
+
 fn checkDoc(doc: *const lw.Doc) void {
     checkLinks(doc);
     checkInstances(doc);
+    checkCode(doc);
     const header: *const lw.tables.Header = @ptrCast(doc.block.ptr);
     if (header.size != doc.block.len) @panic("the header misstates the block");
     var sum: u64 = 0;
@@ -879,5 +913,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d} code_located={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired, code_located });
 }

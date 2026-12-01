@@ -1,6 +1,5 @@
 import '../corpus_dirs.dart';
 
-import 'aux_blocks.dart';
 import 'corpus_snapshot.dart';
 import 'heap_edit.dart';
 import 'invariants.dart';
@@ -16,7 +15,6 @@ import 'writer_scoreboard.dart';
 
 /// Every corpus law, as the worker applies them to each VI.
 const List<CorpusLaw<Object?>> corpusLaws = [
-  auxBlocksLaw,
   corpusSnapshotLaw,
   heapEditLaw,
   invariantsLaw,

@@ -8,7 +8,6 @@ import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/PICT_picture.dart';
 import 'blocks/TM80_type_map.dart';
 import 'blocks/VCTP_type_pool.dart';
-import 'blocks/VICD_compiled_code.dart';
 import 'byte_layout.dart';
 import 'byte_record.dart';
 import 'generated/block_views.dart';
@@ -22,7 +21,6 @@ Object? Function(Uint8List)? _decoderOf(BlockTag tag) => switch (tag) {
   BlockTag.vctp => ViTypePool.new,
   BlockTag.tm80 => ViTypeMap.new,
   BlockTag.dthp => ViDataTypeHeap.new,
-  BlockTag.vicd => ViCompiledCode.new,
   BlockTag.pict => ViPictPicture.new,
   BlockTag.livi => ViLinkInfo.new,
   BlockTag.lifp => ViLinkInfo.new,
@@ -37,7 +35,6 @@ ByteLayout? _layoutOf(BlockTag tag) => switch (tag) {
   BlockTag.vctp => ViTypePool.layout,
   BlockTag.tm80 => ViTypeMapIndexed.layout,
   BlockTag.dthp => ViDataTypeHeapCompact.layout,
-  BlockTag.vicd => ViCompiledCode.layout,
   BlockTag.dfds => ViDataSpace.layout,
   BlockTag.pict => ViPictPicture.layout,
   BlockTag.livi => ViLinkInfo.layout,

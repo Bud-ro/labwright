@@ -76,6 +76,35 @@ pub const instance_slot = [_]Field{
     .{ .name = "name", .kind = .{ .slot_pstr = 256 } },
 };
 
+pub const code_chunk_bare32 = [_]Field{
+    .{ .name = "chunk_tag", .kind = .{ .constant = "CODE" } },
+    .{ .name = "zeros", .kind = .{ .words = .{ .scalar = .{ .word = .u32, .endian = .little }, .extent = .{ .fixed = 3 } } } },
+    .{ .name = "self_offset", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+};
+
+pub const code_chunk_bare64 = [_]Field{
+    .{ .name = "chunk_tag", .kind = .{ .constant = "CODE" } },
+    .{ .name = "zeros", .kind = .{ .words = .{ .scalar = .{ .word = .u32, .endian = .little }, .extent = .{ .fixed = 7 } } } },
+    .{ .name = "self_offset", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "zero", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+};
+
+pub const code_table_head32 = [_]Field{
+    .{ .name = "chunk_tag", .kind = .{ .constant = "CODE" } },
+    .{ .name = "zeros", .kind = .{ .words = .{ .scalar = .{ .word = .u32, .endian = .little }, .extent = .{ .fixed = 3 } } } },
+    .{ .name = "self_offset", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+};
+
+pub const code_table_head64 = [_]Field{
+    .{ .name = "chunk_tag", .kind = .{ .constant = "CODE" } },
+    .{ .name = "code_image_size", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "zeros", .kind = .{ .words = .{ .scalar = .{ .word = .u32, .endian = .little }, .extent = .{ .fixed = 4 } } } },
+    .{ .name = "self_offset", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "zero", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "count", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+};
+
 pub const max_uid = [_]Field{
     .{ .name = "max_uid", .kind = .{ .int = .{ .word = .u32 } } },
 };
@@ -505,6 +534,16 @@ pub const instance_directory = [_]Field{
     .{ .name = "slots", .kind = .{ .records = .{ .fields = &instance_slot, .extent = .{ .counted = 0 } } } },
 };
 
+pub const compiled_code = [_]Field{
+    .{ .name = "code_start", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "architecture", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "code_size", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "layout_word", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "flags", .kind = .{ .int = .{ .word = .u32, .endian = .little } } },
+    .{ .name = "code_tag", .kind = .{ .constant = "code" } },
+    .{ .name = "located", .kind = .{ .bytes = .rest } },
+};
+
 pub fn fieldsOf(layout: t.BlockLayout) []const Field {
     return switch (layout) {
         .none => &.{},
@@ -559,6 +598,7 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .emf_metafile => &emf_metafile,
         .instance_file => &instance_file,
         .instance_directory => &instance_directory,
+        .compiled_code => &compiled_code,
     };
 }
 
@@ -607,6 +647,7 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.hlpp), @backingInt(Tag.dllp) => .path,
         @backingInt(Tag.wemf) => .emf_metafile,
         @backingInt(Tag.vins) => if (blocks.holdsBytes(body, 0, "RSRC")) .instance_file else .instance_directory,
+        @backingInt(Tag.vicd) => .compiled_code,
         else => .none,
     };
 }

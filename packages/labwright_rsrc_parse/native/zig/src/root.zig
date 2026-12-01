@@ -12,6 +12,7 @@ pub const data_space = @import("data_space.zig");
 pub const heap = @import("heap.zig");
 pub const images = @import("images.zig");
 pub const inflate = @import("inflate.zig");
+pub const compiled_code = @import("compiled_code.zig");
 pub const instances = @import("instances.zig");
 pub const links = @import("links.zig");
 pub const snippet = @import("snippet.zig");

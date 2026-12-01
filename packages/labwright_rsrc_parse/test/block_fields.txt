@@ -224,3 +224,8 @@ emf_metafile.device_height_mm 11 0000000000000984
 emf_metafile.records.type 228 0000000000002678
 emf_metafile.records.size 228 00000000000f70a0
 instance_directory.count 328 0000000000000247
+compiled_code.code_start 8936 0000000001a9ba9c
+compiled_code.architecture 8936 00000e709f726b44
+compiled_code.code_size 8936 000000000235ced9
+compiled_code.layout_word 8936 0000000008348697
+compiled_code.flags 8936 0000001137d31edc

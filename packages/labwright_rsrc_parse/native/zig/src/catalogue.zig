@@ -3550,6 +3550,36 @@ pub const LinkKind = enum(u32) {
     }
 };
 
+/// The target architecture of a `VICD` section, the four characters at 4. A 64-bit target moves the pointer to the `CODE` chunk 4 bytes later and selects the 64-bit chunk forms.
+pub const CodeArchitecture = enum(u32) {
+    /// `i386`: 32-bit x86, Windows and Linux.
+    i386 = 0x69333836,
+    /// `m386`: 32-bit x86, macOS.
+    m386 = 0x6d333836,
+    /// `wx64`: 64-bit x86, Windows and Linux.
+    wx64 = 0x77783634,
+    /// `mx64`: 64-bit x86, macOS.
+    mx64 = 0x6d783634,
+    /// `AM64`: 64-bit ARM.
+    am64 = 0x414d3634,
+    _,
+
+    pub fn word(self: CodeArchitecture) u32 {
+        return @backingInt(self);
+    }
+
+    pub fn is64Bit(self: CodeArchitecture) ?bool {
+        return switch (self) {
+            .i386 => false,
+            .m386 => false,
+            .wx64 => true,
+            .mx64 => true,
+            .am64 => true,
+            else => null,
+        };
+    }
+};
+
 /// The type word of a record of a `WEMF` metafile, named as the published format names it. The members are the types the corpus stores; the format defines more.
 pub const EmfRecordType = enum(i32) {
     /// EMR_HEADER: the first record.

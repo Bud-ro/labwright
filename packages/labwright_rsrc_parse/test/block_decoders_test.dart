@@ -38,7 +38,7 @@ Uint8List _iconSection(List<int> pixels) {
 }
 
 void main() {
-  test('decodeCompiledCode (VICD): header, code-end pointer per layout word, bare or symbol-table CODE chunk', () {
+  test('a compiled-code view reads the header and the chunk its row locates', () {
     Uint8List vicd({required int layoutWord, required int codeEndAt, List<String> names = const []}) {
       final head = Uint8List(codeEndAt)
         ..setAll(4, 'i386'.codeUnits)
@@ -66,21 +66,20 @@ void main() {
 
     final bare = ViCompiledCode(vicd(layoutWord: 0x103, codeEndAt: 48));
     expect(
-      (bare.architecture, bare.codeStart, bare.codeSize, bare.codeEnd, bare.symbolCount),
-      (CodeArchitecture.i386, 24, 8, 48, 0),
+      (bare.architecture, bare.codeStart, bare.codeSize, bare.codeEnd, bare.symbolCount, bare.chunk),
+      (CodeArchitecture.i386, 24, 8, 48, 0, CodeChunk.bare32),
     );
     expect(bare.fixupsAndCode.length, 24);
     final table = ViCompiledCode(vicd(layoutWord: 0x103, codeEndAt: 48, names: ['abc', 'defgh']));
-    expect(table.symbolCount, 2);
+    expect((table.symbolCount, table.chunk), (2, CodeChunk.table32));
     expect(String.fromCharCodes(table.symbolNameAt(1)), 'defgh');
-    expect(table.serialize(), table.serialize());
     final legacy = ViCompiledCode(vicd(layoutWord: 0, codeEndAt: 44));
     expect((legacy.layoutWord, legacy.codeEnd), (0, 44));
     expect(
       () => ViCompiledCode(vicd(layoutWord: 0x103, codeEndAt: 48)..[22] = 0x41),
-      throwsA(isA<AssertionError>()),
+      throwsA(isA<ViFormatException>()),
     );
-    expect(() => ViCompiledCode(Uint8List(20)), throwsA(isA<AssertionError>()));
+    expect(() => ViCompiledCode(Uint8List(20)), throwsA(isA<ViFormatException>()));
   });
 
   test('a font table view reads its records, the name each locates and the entry a run font id names', () {

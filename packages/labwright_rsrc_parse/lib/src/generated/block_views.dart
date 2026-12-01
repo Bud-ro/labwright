@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../block_view.dart';
 import '../blocks/VCTP_type_pool.dart';
+import '../blocks/VICD_compiled_code.dart';
 import '../blocks/vers_version.dart';
 import '../byte_layout.dart';
 import '../byte_record.dart';
@@ -11,6 +12,110 @@ import '../doc/vi_doc.dart';
 import '../pth0.dart';
 import 'catalogue.dart';
 import 'doc_tables.dart';
+
+/// The bare `CODE` chunk of 32-bit code, at the offset the header points to.
+///
+/// ```text
+/// offset  size  field      type     meaning
+/// 0       4     chunkTag   u8[4]    "CODE".
+/// 4       12    zeros      u32le[3] Zero in all but one corpus file, a LabVIEW 7.0 save.
+/// 16      4     selfOffset u32le    The offset of the chunk within the body.
+/// ```
+abstract final class CodeChunkBare32 {
+  /// "CODE".
+  static const chunkTag = Bytes(0, size: 4);
+
+  /// Zero in all but one corpus file, a LabVIEW 7.0 save.
+  static const zeros = U32List(4, endian: Endian.little, length: 3);
+
+  /// The offset of the chunk within the body.
+  static const selfOffset = U32(16, endian: Endian.little);
+
+  static const layout = ByteLayout([chunkTag, zeros, selfOffset]);
+}
+
+/// The bare `CODE` chunk of 64-bit code.
+///
+/// ```text
+/// offset  size  field      type     meaning
+/// 0       4     chunkTag   u8[4]    "CODE".
+/// 4       28    zeros      u32le[7] Zero in all but one corpus file, a LabVIEW 7.0 save.
+/// 32      4     selfOffset u32le    The offset of the chunk within the body.
+/// 36      4     zero       u32le    Zero in all but one corpus file, a LabVIEW 7.0 save.
+/// ```
+abstract final class CodeChunkBare64 {
+  /// "CODE".
+  static const chunkTag = Bytes(0, size: 4);
+
+  /// Zero in all but one corpus file, a LabVIEW 7.0 save.
+  static const zeros = U32List(4, endian: Endian.little, length: 7);
+
+  /// The offset of the chunk within the body.
+  static const selfOffset = U32(32, endian: Endian.little);
+
+  /// Zero in all but one corpus file, a LabVIEW 7.0 save.
+  static const zero = U32(36, endian: Endian.little);
+
+  static const layout = ByteLayout([chunkTag, zeros, selfOffset, zero]);
+}
+
+/// The head of the symbol-table `CODE` chunk of 32-bit code; the names follow.
+///
+/// ```text
+/// offset  size  field      type     meaning
+/// 0       4     chunkTag   u8[4]    "CODE".
+/// 4       12    zeros      u32le[3] Zero in all but one corpus file, a LabVIEW 7.0 save.
+/// 16      4     selfOffset u32le    The offset of the chunk within the body.
+/// 20      4     count      u32le    Symbol names that follow.
+/// ```
+abstract final class CodeTableHead32 {
+  /// "CODE".
+  static const chunkTag = Bytes(0, size: 4);
+
+  /// Zero in all but one corpus file, a LabVIEW 7.0 save.
+  static const zeros = U32List(4, endian: Endian.little, length: 3);
+
+  /// The offset of the chunk within the body.
+  static const selfOffset = U32(16, endian: Endian.little);
+
+  /// Symbol names that follow.
+  static const count = U32(20, endian: Endian.little);
+
+  static const layout = ByteLayout([chunkTag, zeros, selfOffset, count]);
+}
+
+/// The head of the symbol-table `CODE` chunk of 64-bit code; the names follow.
+///
+/// ```text
+/// offset  size  field         type     meaning
+/// 0       4     chunkTag      u8[4]    "CODE".
+/// 4       4     codeImageSize u32le    Role TODO.
+/// 8       16    zeros         u32le[4] Zero in all but one corpus file, a LabVIEW 7.0 save.
+/// 24      4     selfOffset    u32le    The offset of the chunk within the body.
+/// 28      4     zero          u32le    Zero in all but one corpus file, a LabVIEW 7.0 save.
+/// 32      4     count         u32le    Symbol names that follow.
+/// ```
+abstract final class CodeTableHead64 {
+  /// "CODE".
+  static const chunkTag = Bytes(0, size: 4);
+
+  /// Role TODO.
+  static const codeImageSize = U32(4, endian: Endian.little);
+
+  /// Zero in all but one corpus file, a LabVIEW 7.0 save.
+  static const zeros = U32List(8, endian: Endian.little, length: 4);
+
+  /// The offset of the chunk within the body.
+  static const selfOffset = U32(24, endian: Endian.little);
+
+  /// Zero in all but one corpus file, a LabVIEW 7.0 save.
+  static const zero = U32(28, endian: Endian.little);
+
+  /// Symbol names that follow.
+  static const count = U32(32, endian: Endian.little);
+
+  static const layout = ByteLayout([chunkTag, codeImageSize, zeros, selfOffset, zero, count]);
+}
 
 /// One entry of a [ViAlignTable]; the names are working guesses.
 final class ViAlignEntry extends ByteRecord {
@@ -3108,6 +3213,57 @@ final class ViInstanceDirectory extends ViInstances {
   static const layout = ByteLayout([_count, _slots]);
 }
 
+/// `VICD` - VI Compiled Code: [ViCompiledCode]
+///
+/// Compiled machine code for one target architecture: this header, the fixups and the code, and a
+/// `CODE` chunk that may carry a symbol table. The chunk is not at a fixed place:
+/// `compiled_code.zig` locates it and a parse gives the section a row of `compiled_code`. Bit 0x100
+/// of `layoutWord` puts the pointer to the chunk at 36, clear at 28, and a 64-bit architecture 4
+/// bytes later in both. The chunk is bare ([CodeChunkBare32], [CodeChunkBare64]) when it ends the
+/// body at its own size, else the head of a symbol table ([CodeTableHead32], [CodeTableHead64]) and
+/// `count` names, each a u32le length and its characters padded to 4 bytes. Every chunk states its
+/// own offset. The section usually stores the payload in the zlib envelope that `ViSection.bytes`
+/// opens, and plain in one corpus file. `codeStart` plus `codeSize` runs past the chunk in 6335 of
+/// 8936 corpus sections, so the two do not locate the code within this body; their roles are TODO.
+///
+/// ```text
+/// offset  size  field        type   meaning
+/// 0       4     codeStart    u32le  An offset; role TODO.
+/// 4       4     architecture u32    The target, a CodeArchitecture tag.
+/// 8       4     codeSize     u32le  A size; role TODO.
+/// 12      4     layoutWord   u32le  Bit 0x100 selects where the pointer to the chunk lies.
+/// 16      4     flags        u32le  Bits TODO.
+/// 20      4     codeTag      u8[4]  "code".
+/// 24      rest  located      u8[]   The fixups, the machine code and the `CODE` chunk. The row of
+///                                   `compiled_code` says where the chunk starts; the bytes before it are not
+///                                   decoded but for the pointer to it.
+/// ```
+abstract final class ViCompiledCodeLayout {
+  /// An offset; role TODO.
+  static const codeStart = U32(0, endian: Endian.little);
+
+  /// The target, a [CodeArchitecture] tag.
+  static const architecture = U32(4);
+
+  /// A size; role TODO.
+  static const codeSize = U32(8, endian: Endian.little);
+
+  /// Bit 0x100 selects where the pointer to the chunk lies.
+  static const layoutWord = U32(12, endian: Endian.little);
+
+  /// Bits TODO.
+  static const flags = U32(16, endian: Endian.little);
+
+  /// "code".
+  static const codeTag = Bytes(20, size: 4);
+
+  /// The fixups, the machine code and the `CODE` chunk. The row of `compiled_code` says where the
+  /// chunk starts; the bytes before it are not decoded but for the pointer to it.
+  static const located = Bytes(24);
+
+  static const layout = ByteLayout([codeStart, architecture, codeSize, layoutWord, flags, codeTag, located]);
+}
+
 /// The decoder of each tag with a declared layout.
 ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.muid => ViMaxUid.new,
@@ -3163,6 +3319,7 @@ ByteRecord Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) 
   BlockTag.dllp => ViPath.new,
   BlockTag.wemf => ViEmfMetafile.new,
   BlockTag.vins => ViInstances.new,
+  BlockTag.vicd => ViCompiledCode.new,
   _ => null,
 };
 
@@ -3221,5 +3378,6 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.dllp => ViPathLayout.layout,
   BlockTag.wemf => ViEmfMetafile.layout,
   BlockTag.vins => ViInstanceFile.layout,
+  BlockTag.vicd => ViCompiledCodeLayout.layout,
   _ => null,
 };

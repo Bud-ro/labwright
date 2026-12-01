@@ -62,7 +62,7 @@ const int typeSpecWords = 7;
 const int blockCheckWords = 5;
 const int imageAccountingWords = 8;
 const int blockSizeBytes = Uint64List.bytesPerElement;
-const int _columnCount = 234;
+const int _columnCount = 243;
 const int _columnOffsetAt = 1;
 const int _columnLenAt = _columnOffsetAt + _columnCount;
 const int _headerWords = _columnLenAt + _columnCount;
@@ -209,10 +209,10 @@ DocTables bindTables(Uint8List document) {
   final block = document.buffer;
   final header = block.asUint64List(0, _headerWords);
   return DocTables(
-    file: _u8(block, header, 230),
-    inflated: _u8(block, header, 231),
-    strings: _u8(block, header, 232),
-    spanStrings: _u8(block, header, 233),
+    file: _u8(block, header, 239),
+    inflated: _u8(block, header, 240),
+    strings: _u8(block, header, 241),
+    spanStrings: _u8(block, header, 242),
     container: ContainerTable.of(
       header[_columnLenAt + 0],
       _u16(block, header, 0),
@@ -527,5 +527,17 @@ DocTables bindTables(Uint8List document) {
       _u32(block, header, 228),
       _u32(block, header, 229),
     ),
+    compiledCode: CompiledCodeTable.of(
+      header[_columnLenAt + 230],
+      _u32(block, header, 230),
+      _u8(block, header, 231),
+      _u32(block, header, 232),
+      _u8(block, header, 233),
+      _u32(block, header, 234),
+      _u32(block, header, 235),
+      _u32(block, header, 236),
+      _u32(block, header, 237),
+    ),
+    codeSymbol: CodeSymbolTable.of(header[_columnLenAt + 238], _u32(block, header, 238)),
   );
 }

@@ -210,6 +210,28 @@ typedef enum lw_block_fault {
   LW_BLOCK_FAULT_UNREAD = 9, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold, or the members of the library before the one that governs this section took as many as the file; the body was not read. */
 } lw_block_fault;
 
+/* Why the `CODE` chunk of a `VICD` section is not located. */
+typedef enum lw_code_fault {
+  LW_CODE_FAULT_NONE = 0, /* The chunk is located and it, with its names, ends the body. */
+  LW_CODE_FAULT_HEADER = 1, /* The header does not decode; the row of `block_decode` says why. */
+  LW_CODE_FAULT_ARCHITECTURE = 2, /* The architecture is none of `CodeArchitecture`. */
+  LW_CODE_FAULT_POINTER = 3, /* The body ends before the pointer to the chunk. */
+  LW_CODE_FAULT_OUTSIDE = 4, /* The pointer names a place before its own end or less than a bare chunk from the end of the body. */
+  LW_CODE_FAULT_TAG = 5, /* The chunk does not start with `CODE`. */
+  LW_CODE_FAULT_SELF_OFFSET = 6, /* The chunk does not state its own offset. */
+  LW_CODE_FAULT_HEAD = 7, /* The body ends inside the head of a symbol table. */
+  LW_CODE_FAULT_COUNT = 8, /* The count names more names than the bytes after it hold. */
+  LW_CODE_FAULT_NAMES = 9, /* The names do not end where the body does. */
+} lw_code_fault;
+
+/* The form of the `CODE` chunk of a `VICD` section. */
+typedef enum lw_code_chunk {
+  LW_CODE_CHUNK_BARE32 = 0, /* `CodeChunkBare32`: 20 bytes that end the body. */
+  LW_CODE_CHUNK_BARE64 = 1, /* `CodeChunkBare64`: 40 bytes that end the body. */
+  LW_CODE_CHUNK_TABLE32 = 2, /* `CodeTableHead32` and its names. */
+  LW_CODE_CHUNK_TABLE64 = 3, /* `CodeTableHead64` and its names. */
+} lw_code_chunk;
+
 /* How far the entries of a link info were walked. */
 typedef enum lw_link_walk {
   LW_LINK_WALK_WALKED = 0, /* Every entry is walked and the last one ends at the terminator. */
@@ -299,6 +321,7 @@ typedef enum lw_block_layout {
   LW_BLOCK_LAYOUT_EMF_METAFILE = 49, /* `ViEmfMetafile`, the body of `WEMF`. */
   LW_BLOCK_LAYOUT_INSTANCE_FILE = 50, /* `ViInstanceFile`, the body of `VINS`. */
   LW_BLOCK_LAYOUT_INSTANCE_DIRECTORY = 51, /* `ViInstanceDirectory`, the body of `VINS`. */
+  LW_BLOCK_LAYOUT_COMPILED_CODE = 52, /* `ViCompiledCode`, the body of `VICD`. */
 } lw_block_layout;
 
 /* The optional fields of a `object` row, one bit each of its `present` column. */
@@ -640,6 +663,17 @@ typedef enum lw_column_id {
   LW_INSTANCE_SECTION, /* The row of `section` that holds the file. */
   LW_INSTANCE_DIRECTORY, /* The row of `section` of the directory of the block, the section before the files that decodes as one; meaningful when `slotAt` is not 0. */
   LW_INSTANCE_SLOT_AT, /* Where the slot of the instance starts within the directory's body: the slot of its position among the files of the block; 0 when the block has no directory or the directory lists fewer. */
+  /* compiled_code: One row per `VICD` section, in `section` order. */
+  LW_COMPILED_CODE_SECTION, /* The row of `section` the code was read from. */
+  LW_COMPILED_CODE_FAULT, /* A `CodeFault`. */
+  LW_COMPILED_CODE_FAULT_AT, /* Where in the body the fault lies; 0 without one. */
+  LW_COMPILED_CODE_CHUNK, /* A `CodeChunk`: the form of the chunk; meaningful without a fault. */
+  LW_COMPILED_CODE_POINTER_AT, /* Where the pointer to the chunk lies: 28, 32, 36 or 40; 0 before it is known. */
+  LW_COMPILED_CODE_CHUNK_AT, /* Where the `CODE` chunk starts, the value of the pointer; 0 before it is read. */
+  LW_COMPILED_CODE_SYMBOLS_FIRST, /* The section's rows of `code_symbol`, the names of its symbol table: the first row */
+  LW_COMPILED_CODE_SYMBOLS_COUNT, /* The section's rows of `code_symbol`, the names of its symbol table: the number of rows */
+  /* code_symbol: Every name of the symbol table of a `VICD` section, grouped by section in body order. */
+  LW_CODE_SYMBOL_AT, /* Where the u32le length of the name starts within the section's body. */
   LW_ARENA_FILE, /* A copy of the bytes the document was parsed from. */
   LW_ARENA_INFLATED, /* The inflated payloads of the compressed sections, back to back. */
   LW_ARENA_STRINGS, /* The text the parser derives from records, one byte per character. */
@@ -676,8 +710,9 @@ static const uint8_t lw_column_scalar[LW_COLUMN_COUNT] = {
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8, LW_U32,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
   LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32,
-  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8, LW_U8,
-  LW_U8, LW_U8,
+  LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
+  LW_U32, LW_U8, LW_U32, LW_U32, LW_U32, LW_U32, LW_U32, LW_U8,
+  LW_U8, LW_U8, LW_U8,
 };
 
 /* Ownership. A call that returns LW_OK hands the caller one block, a single allocation that

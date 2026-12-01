@@ -11,6 +11,7 @@ pub const laws = struct {
     pub const corpus_snapshot = @import("corpus_snapshot.zig");
     pub const block_fields = @import("block_fields.zig");
     pub const blocks = @import("blocks.zig");
+    pub const compiled_code = @import("compiled_code.zig");
     pub const container = @import("container.zig");
     pub const const_value = @import("const_value.zig");
     pub const data_space = @import("data_space.zig");
@@ -43,6 +44,7 @@ const counts_flag = "--counts";
 const failure_exit = 1;
 const usage_exit = 2;
 const max_threads = 64;
+const law_key_branches = 1 << 14;
 
 fn RowOf(comptime law: []const u8) type {
     return @field(laws, law).Row;
@@ -171,6 +173,7 @@ pub fn main(init: std.process.Init) !void {
     var stdout: std.Io.File.Writer = .init(.stdout(), io, &buffer);
     const out = &stdout.interface;
     if (counts) {
+        @setEvalBranchQuota(law_key_branches);
         inline for (law_names, 0..) |law, index| {
             if (pass.enabled[index] and @hasDecl(@field(laws, law), "Key")) {
                 for (paths, pass.rowsOf(law, index)) |path, row| {

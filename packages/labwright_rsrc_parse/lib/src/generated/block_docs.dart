@@ -46,51 +46,17 @@ const _viFrontPanelTypeIndex = <FieldDoc>[
 ];
 
 const _viCompiledCode = <FieldDoc>[
-  FieldDoc('codeStart', 'u32le', 'Offset of the machine code within the payload.'),
-  FieldDoc('architecture', '4cc', 'i386, m386, wx64, mx64 or AM64, see CodeArchitecture.'),
-  FieldDoc('codeSize', 'u32le', 'Bytes of machine code.'),
-  FieldDoc(
-    'layoutWord',
-    'u32le',
-    'Bit 0x100 puts the code-end pointer at 36 (32-bit) or 40 (64-bit); clear, it is at 28 or 32.',
-  ),
+  FieldDoc('codeStart', 'u32le', 'An offset; role TODO.'),
+  FieldDoc('architecture', 'u32', 'The target, a CodeArchitecture tag.'),
+  FieldDoc('codeSize', 'u32le', 'A size; role TODO.'),
+  FieldDoc('layoutWord', 'u32le', 'Bit 0x100 selects where the pointer to the chunk lies.'),
   FieldDoc('flags', 'u32le', 'Bits TODO.'),
-  FieldDoc('codeTag', '4cc', '"code".'),
-  FieldDoc('fixupsAndCode', '', 'The fixups and the machine code, up to codeEnd.'),
+  FieldDoc('codeTag', 'u8[4]', '"code".'),
   FieldDoc(
-    'codeEnd',
-    'u32le',
-    'Offset of the CODE chunk; at 28, 32, 36 or 40 as layoutWord and the architecture select, inside fixupsAndCode.',
+    'located',
+    'u8[]',
+    'The fixups, the machine code and the `CODE` chunk. The row of `compiled_code` says where the chunk starts; the bytes before it are not decoded but for the pointer to it.',
   ),
-  FieldDoc('bareChunk32', 'VicdChunk32', 'At codeEnd; the 32-bit bare form.', [
-    FieldDoc('chunkTag', '4cc', '"CODE".'),
-    FieldDoc('zeros', 'u32le[3]', 'Zero.'),
-    FieldDoc('selfOffset', 'u32le', 'Equals codeEnd.'),
-  ]),
-  FieldDoc('bareChunk64', 'VicdChunk64', 'At codeEnd; the 64-bit bare form.', [
-    FieldDoc('chunkTag', '4cc', '"CODE".'),
-    FieldDoc('zeros', 'u32le[7]', 'Zero.'),
-    FieldDoc('selfOffset', 'u32le', 'Equals codeEnd.'),
-    FieldDoc('zero', 'u32le', 'Zero.'),
-  ]),
-  FieldDoc('tableChunk32', 'VicdChunkI386', 'At codeEnd; the 32-bit symbol-table form.', [
-    FieldDoc('chunkTag', '4cc', '"CODE".'),
-    FieldDoc('zeros', 'u32le[3]', 'Zero.'),
-    FieldDoc('selfOffset', 'u32le', 'Equals codeEnd.'),
-    FieldDoc('count', 'u32le', 'Symbol names that follow.'),
-  ]),
-  FieldDoc('tableChunk64', 'VicdChunkWx64', 'At codeEnd; the 64-bit symbol-table form.', [
-    FieldDoc('chunkTag', '4cc', '"CODE".'),
-    FieldDoc('codeImageSize', 'u32le', 'Role TODO.'),
-    FieldDoc('zeros', 'u32le[4]', 'Zero.'),
-    FieldDoc('selfOffset', 'u32le', 'Equals codeEnd.'),
-    FieldDoc('zero', 'u32le', 'Zero.'),
-    FieldDoc('count', 'u32le', 'Symbol names that follow.'),
-  ]),
-  FieldDoc('names', 'VicdName[]', 'After a symbol-table chunk head, as many as its count says.', [
-    FieldDoc('nameLength', 'u32le', 'Bytes of name.'),
-    FieldDoc('name', 'u8[nameLength]', 'Symbol name, padded to a multiple of 4 bytes.'),
-  ]),
 ];
 
 const _viDataSpace = <FieldDoc>[

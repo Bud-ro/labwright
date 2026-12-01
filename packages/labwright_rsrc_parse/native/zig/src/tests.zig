@@ -3099,3 +3099,88 @@ test "each instance file of a block takes the slot of its position in the direct
     try expectInstances(&.{}, &.{}, &.{}, &.{ .{ .tag = "VINS", .body = &directory }, .{ .tag = "VINS", .index = 1, .body = &.{ 1, 2 } } });
     try expectInstances(&.{}, &.{}, &.{}, &.{.{ .tag = "LVSR", .body = instance_file }});
 }
+
+const compiled = lw.compiled_code;
+
+fn codeHeader(comptime architecture: *const [4]u8, comptime layout_word: u32, comptime chunk_at: u32) [chunk_at]u8 {
+    var head: [chunk_at]u8 = @splat(0);
+    lw.blocks.put(.compiled_code, "code_start", &head, 24);
+    lw.blocks.put(.compiled_code, "architecture", &head, tagWord(architecture));
+    lw.blocks.put(.compiled_code, "code_size", &head, 8);
+    lw.blocks.put(.compiled_code, "layout_word", &head, layout_word);
+    @memcpy(head[20..24], "code");
+    const wide = lw.catalogue.CodeArchitecture.is64Bit(@fromBackingInt(tagWord(architecture))).?;
+    compiled.pointer.put(&head, compiled.pointerAt(layout_word, wide), chunk_at);
+    return head;
+}
+
+fn codeName(comptime text: []const u8) [4 + text.len + (4 - text.len % 4) % 4]u8 {
+    const padding: [(4 - text.len % 4) % 4]u8 = @splat(0);
+    return le32(text.len) ++ text[0..text.len].* ++ padding;
+}
+
+fn expectCode(fault: t.CodeFault, at: u32, chunk: t.CodeChunk, symbols: []const u32, body: []const u8) !void {
+    const doc = try parseSection("VICD", body);
+    defer doc.deinit(gpa);
+    const rows = doc.tables.compiled_code;
+    try testing.expectEqualSlices(t.CodeFault, &.{fault}, rows.items(.fault));
+    try testing.expectEqual(at, rows.items(.fault_at)[0]);
+    if (fault == .none) try testing.expectEqual(chunk, rows.items(.chunk)[0]);
+    try testing.expectEqualSlices(u32, symbols, doc.tables.code_symbol.items(.at));
+    try testing.expectEqual(symbols.len, rows.items(.symbols_count)[0]);
+    const located = compiled.locate(body);
+    if (fault != .names) try testing.expectEqual(fault, located.fault);
+}
+
+test "compiled code points to a bare chunk that states its own offset, from 28 or from 36 by its layout word" {
+    const zeros12: [12]u8 = @splat(0);
+    const modern = codeHeader("i386", 0x103, 48) ++ "CODE".* ++ zeros12 ++ le32(48);
+    try expectCode(.none, 0, .bare32, &.{}, &modern);
+    try testing.expectEqualSlices(u32, &.{ 36, 48 }, &.{ compiled.locate(&modern).pointer_at, compiled.locate(&modern).chunk_at });
+    const header = compiled.Header.init(&modern).?;
+    try testing.expectEqual(24, header.get("code_start"));
+    try testing.expectEqual(8, header.get("code_size"));
+    try testing.expectEqual(lw.catalogue.CodeArchitecture.i386, header.named("architecture", lw.catalogue.CodeArchitecture));
+    const legacy = codeHeader("i386", 0, 44) ++ "CODE".* ++ zeros12 ++ le32(44);
+    try expectCode(.none, 0, .bare32, &.{}, &legacy);
+    try testing.expectEqual(28, compiled.locate(&legacy).pointer_at);
+    const zeros28: [28]u8 = @splat(0);
+    const wide = codeHeader("wx64", 0x103, 48) ++ "CODE".* ++ zeros28 ++ le32(48) ++ le32(0);
+    try expectCode(.none, 0, .bare64, &.{}, &wide);
+    try testing.expectEqual(40, compiled.locate(&wide).pointer_at);
+    try testing.expectEqual(32, compiled.pointerAt(3, true));
+    try expectCode(.head, 48, .table64, &.{}, &(codeHeader("mx64", 0x103, 48) ++ "CODE".* ++ zeros12 ++ le32(48)));
+    try expectCode(.self_offset, 48 + 16, .bare32, &.{}, &(codeHeader("i386", 0x103, 48) ++ "CODE".* ++ zeros12 ++ le32(44)));
+    try expectCode(.tag, 48, .bare32, &.{}, &(codeHeader("i386", 0x103, 48) ++ "CODF".* ++ zeros12 ++ le32(48)));
+    try expectCode(.architecture, 4, .bare32, &.{}, &(codeHeader("i386", 0x103, 48)[0..4].* ++ "i387".* ++ modern[8..].*));
+    var damaged = modern;
+    damaged[22] = 0x41;
+    try expectCode(.header, 0, .bare32, &.{}, &damaged);
+    try expectCode(.header, 0, .bare32, &.{}, modern[0..20]);
+    try expectCode(.pointer, 36, .bare32, &.{}, modern[0..38]);
+    try expectCode(.outside, 36, .bare32, &.{}, modern[0 .. modern.len - 1]);
+    damaged = modern;
+    damaged[36] = 39;
+    try expectCode(.outside, 36, .bare32, &.{}, &damaged);
+}
+
+test "a symbol table is a head, a count and that many names padded to four bytes, which end the body" {
+    const zeros12: [12]u8 = @splat(0);
+    const head = codeHeader("i386", 0x103, 48) ++ "CODE".* ++ zeros12 ++ le32(48);
+    const body = head ++ le32(2) ++ codeName("abc") ++ codeName("defgh");
+    try expectCode(.none, 0, .table32, &.{ 72, 80 }, &body);
+    try testing.expectEqual(80, compiled.nameEnd(&body, 72));
+    try testing.expectEqual(null, compiled.nameEnd(&body, body.len - 3));
+    try expectCode(.none, 0, .table32, &.{}, &(head ++ le32(0)));
+    try expectCode(.names, body.len, .table32, &.{}, &(head ++ le32(3) ++ codeName("abc") ++ codeName("defgh")));
+    try expectCode(.names, 80, .table32, &.{}, &(head ++ le32(1) ++ codeName("abc") ++ codeName("defgh")));
+    try expectCode(.count, 68, .table32, &.{}, &(head ++ le32(9) ++ codeName("abc")));
+    try expectCode(.names, 80, .table32, &.{}, body[0 .. body.len - 4]);
+    const zeros16: [16]u8 = @splat(0);
+    const wide = codeHeader("AM64", 0x100, 48) ++ "CODE".* ++ le32(0x1234) ++ zeros16 ++ le32(48) ++ le32(0) ++ le32(1) ++ codeName("main");
+    try expectCode(.none, 0, .table64, &.{84}, &wide);
+    try testing.expectEqual(0x1234, compiled.Form(.table64).init(wide[48..84]).?.get("code_image_size"));
+    var lying = wide;
+    lying[48 + 24] = 47;
+    try expectCode(.self_offset, 48 + 24, .table64, &.{}, &lying);
+}

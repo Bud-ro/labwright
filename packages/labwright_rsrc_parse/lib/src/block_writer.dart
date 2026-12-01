@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'block_tag.dart';
+import 'blocks/VICD_compiled_code.dart';
 import 'blocks/vers_version.dart';
 import 'container.dart';
 import 'doc/native_doc.dart';
@@ -22,6 +23,7 @@ Uint8List? serializeBlockPayload(String tag, Uint8List payload, {ViVersionWord? 
     if (checked.fault != BlockFault.none) {
       throw ViFormatException('$tag: ${checked.fault.name} at ${checked.faultAt}');
     }
+    if (blockTag == BlockTag.vicd) ViCompiledCode(payload);
     return payload;
   }
   final out = blockTag.decodeRecord(payload)!.serialize();
@@ -43,5 +45,6 @@ Uint8List? serializeSection(ViSection section) {
   if (fault != BlockFault.none) {
     throw ViFormatException('${section.tag}: ${fault.name} at ${rows.faultAt[section.row]}');
   }
+  if (blockTag == BlockTag.vicd) ViCompiledCode.ofSection(section);
   return section.bytes;
 }

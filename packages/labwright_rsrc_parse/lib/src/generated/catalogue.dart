@@ -2601,6 +2601,34 @@ enum LinkKind {
   static LinkKind? of(String text) => _byKey[text];
 }
 
+/// The target architecture of a `VICD` section, the four characters at 4. A 64-bit target moves the pointer to the `CODE` chunk 4 bytes later and selects the 64-bit chunk forms.
+enum CodeArchitecture {
+  /// 32-bit x86, Windows and Linux.
+  i386('i386', false),
+
+  /// 32-bit x86, macOS.
+  m386('m386', false),
+
+  /// 64-bit x86, Windows and Linux.
+  wx64('wx64', true),
+
+  /// 64-bit x86, macOS.
+  mx64('mx64', true),
+
+  /// 64-bit ARM.
+  am64('AM64', true);
+
+  const CodeArchitecture(this.tag, this.is64Bit);
+
+  final String tag;
+
+  final bool is64Bit;
+
+  static final Map<String, CodeArchitecture> _byKey = {for (final value in values) value.tag: value};
+
+  static CodeArchitecture? of(String text) => _byKey[text];
+}
+
 /// The type word of a record of a `WEMF` metafile, named as the published format names it. The members are the types the corpus stores; the format defines more.
 enum EmfRecordType {
   /// EMR_HEADER: the first record.

@@ -34,8 +34,11 @@ the bytes that are not decoded start) and a row of `link_entry` per walked entry
 kind, and where the qualified name and the path of what it links lie). `ViLinkInfo` reads the
 rows. A `VINS` block is declared as its two forms, the directory of 256-byte name slots
 (`PStr(slot:)`) and a whole VI file; `native/zig/src/instances.zig` pairs each file with its slot
-in a row of `instance`, and the caller parses the stored bytes of the section. What takes more
-than a layout is
+in a row of `instance`, and the caller parses the stored bytes of the section. `VICD` declares
+its header; the `CODE` chunk is at an offset the header's layout word and architecture select,
+in one of four forms declared as records that belong to no field (`located` in the schema), and
+`native/zig/src/compiled_code.zig` locates it into a row of `compiled_code` and a row of
+`code_symbol` per name. What takes more than a layout is
 hand-written beside it: `native/zig/src/images.zig` verifies the CRC-32 of every chunk and
 inflates the image data of each embedded image and the compressed ancillary chunks, and
 `lw_account_image` counts the bytes of a picture body that are modelled and the ones copied. The

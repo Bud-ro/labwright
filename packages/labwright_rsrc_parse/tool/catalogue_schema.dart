@@ -1812,6 +1812,20 @@ const catalogues = [
     ],
   ),
   Catalogue(
+    'CodeArchitecture',
+    'The target architecture of a `VICD` section, the four characters at 4. A 64-bit target moves the '
+        'pointer to the `CODE` chunk 4 bytes later and selects the 64-bit chunk forms.',
+    KeyForm.fourCc,
+    [
+      Entry('i386', 'i386', '32-bit x86, Windows and Linux.', [false]),
+      Entry('m386', 'm386', '32-bit x86, macOS.', [false]),
+      Entry('wx64', 'wx64', '64-bit x86, Windows and Linux.', [true]),
+      Entry('mx64', 'mx64', '64-bit x86, macOS.', [true]),
+      Entry('am64', 'AM64', '64-bit ARM.', [true]),
+    ],
+    traits: [Trait.flag('is64Bit')],
+  ),
+  Catalogue(
     'EmfRecordType',
     'The type word of a record of a `WEMF` metafile, named as the published format names it. The members are '
         'the types the corpus stores; the format defines more.',
