@@ -453,6 +453,9 @@ enum BlockLayout {
   /// `ViVersBlock`, the body of `vers`.
   versBlock,
 
+  /// `ViSaveRecord`, the body of `LVSR`.
+  saveRecord,
+
   /// `ViConnectorPaneIndex`, the body of `CONP`, `CPC2`.
   connectorPaneIndex,
 

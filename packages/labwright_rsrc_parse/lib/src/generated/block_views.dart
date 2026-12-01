@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../block_view.dart';
 import '../blocks/VCTP_type_pool.dart';
+import '../blocks/vers_version.dart';
 import '../byte_layout.dart';
 import '../byte_record.dart';
 import '../doc/vi_doc.dart';
@@ -1340,6 +1341,10 @@ final class ViVersBlock extends BlockView {
   /// The view of a parsed [section].
   ViVersBlock.ofSection(ViSection section) : super.ofSection(BlockLayout.versBlock, BlockTag.vers, section);
 
+  /// BCD major byte, then minor in the high nibble and patch in the low, then the stage and build
+  /// bytes, see [ViVersionWord].
+  ViVersionWord get versionWord => ViVersionWord.at(view, _versionWord.offset);
+
   /// The Mac region code: zero for nearly every save, 14 and 1 in localized ones.
   int get regionCode => _regionCode.read(view);
 
@@ -1356,6 +1361,195 @@ final class ViVersBlock extends BlockView {
   static const _infoText = PStr(7);
 
   static const layout = ByteLayout([_versionWord, _regionCode, _versionText, _infoText]);
+}
+
+/// `LVSR` - LabVIEW Save Record: [ViSaveRecord]
+///
+/// General information about a saved VI file: the saving version, the VI's kind, its settings and
+/// saved status as bit sets, and a few digests. The record grows with the saving version (96 bytes
+/// in LabVIEW 7.1, 120 by 8.6, 136 by 10, 137 by 14, 144 by 15, 160 after), so every field past 96
+/// is optional. The bit names follow pylabview's reading of the record; the corpus attests the ones
+/// the bit-set docs mark. It contradicts two of pylabview's claims: the digest at 96 is `MD5("")`
+/// in every file including the five whose block diagram is password-protected, so it is not the
+/// block-diagram password (`BDPW` holds that), and the priority word takes the value 5 in the 179
+/// files whose subroutine bit is set and in no other.
+///
+/// ```text
+/// offset  size  field            type   meaning
+/// 0       4     versionWord      u32    Saving LabVIEW version; its major and minor are those of the first
+///                                       `vers` in 8808 of 9181 files.
+/// 4       4     statusFlags      u32    Bit set named by ViStatusFlag.
+/// 8       4     optionFlags      u32    Bit set named by ViOptionFlag.
+/// 12      4     flags12          u32    Bit 2 is `autoHandlesMenus`; the others are clear in all but two
+///                                       files.
+/// 16      2     unknown16        u16    3, or 1 in 35 files; role TODO.
+/// 18      2     windowFlags      u16    Bit set named by ViWindowFlag.
+/// 20      2     hiddenButtons    u16    Bit set named by ViToolbarButton: the toolbar buttons hidden while
+///                                       the VI runs.
+/// 22      2     frontPanelFlags  u16    Bit set named by ViFrontPanelFlag.
+/// 24      4     stateFlags       u32    Bit set named by ViStateFlag.
+/// 28      4     unknown28        u32    0 to 5, 1 in all but 586 files; role TODO.
+/// 32      2     priority         u16    The priority the VI runs at.
+/// 34      2     viType           u16    The kind of VI the file holds.
+/// 36      4     executionSystem  i32    The execution system the VI prefers.
+/// 40      12    unknown40               Zero in all but 5 files, where two four-character codes repeat and a
+///                                       2 or 3 follows; roles TODO.
+/// 52      16    unknown52               Digest-like: distinct in 8048 of 8316 files; role TODO.
+/// 68      4     frontPanelGrid   u32    Front-panel alignment grid in pixels, 12 by default.
+/// 72      4     blockDiagramGrid u32    Block-diagram alignment grid in pixels, 16 by default.
+/// 76      2     unknown76        u16    Zero in all but 53 files; role TODO.
+/// 78      2     controlStyle     u16    The palette style new controls and indicators take.
+/// 80      16    unknown80               Digest-like: distinct in 8048 of 8316 files, equal to `unknown52` in
+///                                       12; role TODO.
+/// 96      16    unknown96        ?      `MD5("")` in every corpus file; role TODO.
+/// 112     4     unknown112       u32?   0x1000, 0 or 0x4000; role TODO.
+/// 116     4     unknown116       i32?   Zero in all but 16 files, where it is -2 to 2; role TODO.
+/// 120     16    unknown120       ?      Digest-like: distinct in 7831 of 8065 files, zero in 207; role TODO.
+/// 136     1     unknown136       u8?    0, 1 or 2; role TODO.
+/// 137     3     unknown137       ?      Zero.
+/// 140     4     unknown140       u32?   0xFFFFFFFF, or 0 in 403 files; role TODO.
+/// 144     16    unknown144       ?      `MD5("")` in 5037 of 6158 files, zero in 409, 527 distinct values;
+///                                       role TODO.
+/// ```
+final class ViSaveRecord extends BlockView {
+  /// The view of [bytes] decoded as a loose `LVSR` section.
+  ViSaveRecord(Uint8List bytes) : super(BlockLayout.saveRecord, BlockTag.lvsr, bytes);
+
+  /// The view of a parsed [section].
+  ViSaveRecord.ofSection(ViSection section) : super.ofSection(BlockLayout.saveRecord, BlockTag.lvsr, section);
+
+  /// Saving LabVIEW version; its major and minor are those of the first `vers` in 8808 of 9181
+  /// files.
+  ViVersionWord get versionWord => ViVersionWord.at(view, _versionWord.offset);
+
+  /// Bit set named by [ViStatusFlag].
+  int get statusFlagWord => _statusFlags.read(view);
+
+  Set<ViStatusFlag> get statusFlags => {
+    for (final flag in ViStatusFlag.values)
+      if (statusFlagWord & flag.mask != 0) flag,
+  };
+
+  /// Bit set named by [ViOptionFlag].
+  int get optionFlagWord => _optionFlags.read(view);
+
+  Set<ViOptionFlag> get optionFlags => {
+    for (final flag in ViOptionFlag.values)
+      if (optionFlagWord & flag.mask != 0) flag,
+  };
+
+  /// Bit 2 is `autoHandlesMenus`; the others are clear in all but two files.
+  int get flags12 => _flags12.read(view);
+
+  /// Bit set named by [ViWindowFlag].
+  int get windowFlagWord => _windowFlags.read(view);
+
+  Set<ViWindowFlag> get windowFlags => {
+    for (final flag in ViWindowFlag.values)
+      if (windowFlagWord & flag.mask != 0) flag,
+  };
+
+  /// Bit set named by [ViToolbarButton]: the toolbar buttons hidden while the VI runs.
+  int get hiddenButtonWord => _hiddenButtons.read(view);
+
+  Set<ViToolbarButton> get hiddenButtons => {
+    for (final flag in ViToolbarButton.values)
+      if (hiddenButtonWord & flag.mask != 0) flag,
+  };
+
+  /// Bit set named by [ViFrontPanelFlag].
+  int get frontPanelFlagWord => _frontPanelFlags.read(view);
+
+  Set<ViFrontPanelFlag> get frontPanelFlags => {
+    for (final flag in ViFrontPanelFlag.values)
+      if (frontPanelFlagWord & flag.mask != 0) flag,
+  };
+
+  /// Bit set named by [ViStateFlag].
+  int get stateFlagWord => _stateFlags.read(view);
+
+  Set<ViStateFlag> get stateFlags => {
+    for (final flag in ViStateFlag.values)
+      if (stateFlagWord & flag.mask != 0) flag,
+  };
+
+  /// The priority the VI runs at.
+  ViPriority get priority => ViPriority.fromCode(_priority.read(view))!;
+
+  /// The kind of VI the file holds.
+  ViKind get kind => ViKind.fromCode(_viType.read(view))!;
+
+  /// The execution system the VI prefers.
+  ViExecutionSystem get executionSystem => ViExecutionSystem.fromCode(_executionSystem.read(view))!;
+
+  /// Front-panel alignment grid in pixels, 12 by default.
+  int get frontPanelGrid => _frontPanelGrid.read(view);
+
+  /// Block-diagram alignment grid in pixels, 16 by default.
+  int get blockDiagramGrid => _blockDiagramGrid.read(view);
+
+  /// The palette style new controls and indicators take.
+  ViControlStyle get controlStyle => ViControlStyle.fromCode(_controlStyle.read(view))!;
+
+  static const _versionWord = U32(0);
+  static const _statusFlags = U32(4);
+  static const _optionFlags = U32(8);
+  static const _flags12 = U32(12);
+  static const _unknown16 = U16(16);
+  static const _windowFlags = U16(18);
+  static const _hiddenButtons = U16(20);
+  static const _frontPanelFlags = U16(22);
+  static const _stateFlags = U32(24);
+  static const _unknown28 = U32(28);
+  static const _priority = U16(32);
+  static const _viType = U16(34);
+  static const _executionSystem = I32(36);
+  static const _unknown40 = Unknown(40, size: 12);
+  static const _unknown52 = Unknown(52, size: 16);
+  static const _frontPanelGrid = U32(68);
+  static const _blockDiagramGrid = U32(72);
+  static const _unknown76 = U16(76);
+  static const _controlStyle = U16(78);
+  static const _unknown80 = Unknown(80, size: 16);
+  static const _unknown96 = Unknown(96, size: 16, optional: true);
+  static const _unknown112 = U32(112, optional: true);
+  static const _unknown116 = I32(116, optional: true);
+  static const _unknown120 = Unknown(120, size: 16, optional: true);
+  static const _unknown136 = U8(136, optional: true);
+  static const _unknown137 = Unknown(137, size: 3, optional: true);
+  static const _unknown140 = U32(140, optional: true);
+  static const _unknown144 = Unknown(144, size: 16, optional: true);
+
+  static const layout = ByteLayout([
+    _versionWord,
+    _statusFlags,
+    _optionFlags,
+    _flags12,
+    _unknown16,
+    _windowFlags,
+    _hiddenButtons,
+    _frontPanelFlags,
+    _stateFlags,
+    _unknown28,
+    _priority,
+    _viType,
+    _executionSystem,
+    _unknown40,
+    _unknown52,
+    _frontPanelGrid,
+    _blockDiagramGrid,
+    _unknown76,
+    _controlStyle,
+    _unknown80,
+    _unknown96,
+    _unknown112,
+    _unknown116,
+    _unknown120,
+    _unknown136,
+    _unknown137,
+    _unknown140,
+    _unknown144,
+  ]);
 }
 
 /// `CONP` / `CPC2` - Connector Pane: [ViConnectorPaneIndex]
@@ -1634,6 +1828,7 @@ BlockView Function(Uint8List)? declaredDecoderOf(BlockTag tag) => switch (tag) {
   BlockTag.trec => ViTextRecord.new,
   BlockTag.bkmk => ViBookmarkList.new,
   BlockTag.vers => ViVersBlock.new,
+  BlockTag.lvsr => ViSaveRecord.new,
   BlockTag.conp => ViConnectorPane.new,
   BlockTag.cpc2 => ViConnectorPane.new,
   BlockTag.fptd => ViFrontPanelType.new,
@@ -1682,6 +1877,7 @@ ByteLayout? declaredLayoutOf(BlockTag tag) => switch (tag) {
   BlockTag.trec => ViTextRecord.layout,
   BlockTag.bkmk => ViBookmarkList.layout,
   BlockTag.vers => ViVersBlock.layout,
+  BlockTag.lvsr => ViSaveRecord.layout,
   BlockTag.conp => ViConnectorPaneIndex.layout,
   BlockTag.cpc2 => ViConnectorPaneIndex.layout,
   BlockTag.fptd => ViFrontPanelTypeIndex.layout,

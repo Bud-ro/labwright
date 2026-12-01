@@ -37,6 +37,24 @@ pub const Version = struct {
     }
 };
 
+pub const VersionWord = struct {
+    major: u8,
+    minor: u8,
+    patch: u8,
+    stage: catalogue.ViVersionStage,
+    build: u8,
+
+    pub fn of(word: u32) VersionWord {
+        const numbered: Version = .of(word);
+        const minor_patch: u8 = @truncate(word >> 16);
+        return .{ .major = numbered.major, .minor = numbered.minor, .patch = minor_patch & Version.digit_mask, .stage = @fromBackingInt(@as(u8, @truncate(word >> 8))), .build = @truncate(word) };
+    }
+
+    pub fn version(word: VersionWord) Version {
+        return .{ .major = word.major, .minor = word.minor };
+    }
+};
+
 pub const width = struct {
     pub const length_word = 4;
     pub const handle = 4;

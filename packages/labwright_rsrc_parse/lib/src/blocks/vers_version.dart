@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import '../generated/block_views.dart';
+import '../generated/catalogue.dart';
 
 /// The numeric version packed into the first four bytes of `vers` and `LVSR`.
 class ViVersionWord {
@@ -35,7 +35,7 @@ class ViVersionWord {
   /// Release stage byte, named by [releaseStage] when it is one LabVIEW uses.
   final int stage;
 
-  ViVersionStage? get releaseStage => ViVersionStage.of(stage);
+  ViVersionStage? get releaseStage => ViVersionStage.fromByte(stage);
 
   final int build;
 
@@ -45,31 +45,4 @@ class ViVersionWord {
 
   /// Whether this version is [major].[minor] or later.
   bool isAtLeast(int major, int minor) => this.major > major || this.major == major && this.minor >= minor;
-}
-
-/// The release stage a version word's stage byte names; the corpus is all [release] but for
-/// one [beta] and a few saves with `0x82`.
-enum ViVersionStage {
-  development(0x20),
-
-  alpha(0x40),
-
-  beta(0x60),
-
-  release(0x80);
-
-  const ViVersionStage(this.code);
-
-  final int code;
-
-  static ViVersionStage? of(int code) {
-    for (final stage in values) {
-      if (stage.code == code) return stage;
-    }
-    return null;
-  }
-}
-
-extension ViVersBlockWord on ViVersBlock {
-  ViVersionWord get versionWord => ViVersionWord.at(view, ViVersBlock.layout.fields.first.offset);
 }

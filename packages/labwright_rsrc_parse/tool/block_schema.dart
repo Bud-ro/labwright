@@ -32,9 +32,25 @@ sealed class Fld {
 }
 
 final class Int extends Fld {
-  const Int(super.name, this.word, super.doc, {this.little = false, super.as, super.access, super.optional});
+  const Int(
+    super.name,
+    this.word,
+    super.doc, {
+    this.little = false,
+    this.of,
+    this.flags,
+    super.as,
+    super.access,
+    super.optional,
+  });
   final Word word;
   final bool little;
+  final String? of;
+  final String? flags;
+}
+
+final class VersionWord extends Fld {
+  const VersionWord(super.name, super.doc, {super.as, super.access});
 }
 
 final class Float extends Fld {
@@ -746,12 +762,10 @@ const blocks = [
         'build cleared, which `LVSR` repeats. A VI whose compiled code is kept separately carries only '
         'the first, and `LVSR` then repeats it with patch and build cleared.',
     [
-      Int(
+      VersionWord(
         'versionWord',
-        Word.u32,
         'BCD major byte, then minor in the high nibble and patch in the low, then the stage and build bytes, see '
             '[ViVersionWord].',
-        access: Access.none,
       ),
       Int(
         'regionCode',
@@ -763,6 +777,80 @@ const blocks = [
         'infoText',
         'Long version string, after versionText; empty in the corpus but for one section of the LabVIEW 7.0 file, '
             '`Oldest compatible LabVIEW.`.',
+      ),
+    ],
+  ),
+  Block(
+    'ViSaveRecord',
+    ['LVSR'],
+    'LabVIEW Save Record',
+    "General information about a saved VI file: the saving version, the VI's kind, its settings and saved status "
+        'as bit sets, and a few digests. The record grows with the saving version (96 bytes in LabVIEW 7.1, 120 by '
+        '8.6, 136 by 10, 137 by 14, 144 by 15, 160 after), so every field past 96 is optional. The bit names follow '
+        "pylabview's reading of the record; the corpus attests the ones the bit-set docs mark. It contradicts two of "
+        "pylabview's claims: the digest at 96 is `MD5(\"\")` in every file including the five whose block diagram is "
+        'password-protected, so it is not the block-diagram password (`BDPW` holds that), and the priority word '
+        'takes the value 5 in the 179 files whose subroutine bit is set and in no other.',
+    [
+      VersionWord(
+        'versionWord',
+        'Saving LabVIEW version; its major and minor are those of the first `vers` in 8808 of 9181 files.',
+      ),
+      Int('statusFlags', Word.u32, 'Bit set named by [ViStatusFlag].', flags: 'ViStatusFlag'),
+      Int('optionFlags', Word.u32, 'Bit set named by [ViOptionFlag].', flags: 'ViOptionFlag'),
+      Int('flags12', Word.u32, 'Bit 2 is `autoHandlesMenus`; the others are clear in all but two files.'),
+      Int('unknown16', Word.u16, '3, or 1 in 35 files; role TODO.', access: Access.none),
+      Int('windowFlags', Word.u16, 'Bit set named by [ViWindowFlag].', flags: 'ViWindowFlag'),
+      Int(
+        'hiddenButtons',
+        Word.u16,
+        'Bit set named by [ViToolbarButton]: the toolbar buttons hidden while the VI runs.',
+        flags: 'ViToolbarButton',
+      ),
+      Int('frontPanelFlags', Word.u16, 'Bit set named by [ViFrontPanelFlag].', flags: 'ViFrontPanelFlag'),
+      Int('stateFlags', Word.u32, 'Bit set named by [ViStateFlag].', flags: 'ViStateFlag'),
+      Int('unknown28', Word.u32, '0 to 5, 1 in all but 586 files; role TODO.', access: Access.none),
+      Int('priority', Word.u16, 'The priority the VI runs at.', of: 'ViPriority'),
+      Int('viType', Word.u16, 'The kind of VI the file holds.', of: 'ViKind', as: 'kind'),
+      Int('executionSystem', Word.i32, 'The execution system the VI prefers.', of: 'ViExecutionSystem'),
+      Unknown(
+        'unknown40',
+        'Zero in all but 5 files, where two four-character codes repeat and a 2 or 3 follows; roles TODO.',
+        Extent.length(12),
+      ),
+      Unknown('unknown52', 'Digest-like: distinct in 8048 of 8316 files; role TODO.', Extent.length(16)),
+      Int('frontPanelGrid', Word.u32, 'Front-panel alignment grid in pixels, 12 by default.'),
+      Int('blockDiagramGrid', Word.u32, 'Block-diagram alignment grid in pixels, 16 by default.'),
+      Int('unknown76', Word.u16, 'Zero in all but 53 files; role TODO.', access: Access.none),
+      Int('controlStyle', Word.u16, 'The palette style new controls and indicators take.', of: 'ViControlStyle'),
+      Unknown(
+        'unknown80',
+        'Digest-like: distinct in 8048 of 8316 files, equal to `unknown52` in 12; role TODO.',
+        Extent.length(16),
+      ),
+      Unknown('unknown96', '`MD5("")` in every corpus file; role TODO.', Extent.length(16), optional: true),
+      Int('unknown112', Word.u32, '0x1000, 0 or 0x4000; role TODO.', access: Access.none, optional: true),
+      Int(
+        'unknown116',
+        Word.i32,
+        'Zero in all but 16 files, where it is -2 to 2; role TODO.',
+        access: Access.none,
+        optional: true,
+      ),
+      Unknown(
+        'unknown120',
+        'Digest-like: distinct in 7831 of 8065 files, zero in 207; role TODO.',
+        Extent.length(16),
+        optional: true,
+      ),
+      Int('unknown136', Word.u8, '0, 1 or 2; role TODO.', access: Access.none, optional: true),
+      Unknown('unknown137', 'Zero.', Extent.length(3), optional: true),
+      Int('unknown140', Word.u32, '0xFFFFFFFF, or 0 in 403 files; role TODO.', access: Access.none, optional: true),
+      Unknown(
+        'unknown144',
+        '`MD5("")` in 5037 of 6158 files, zero in 409, 527 distinct values; role TODO.',
+        Extent.length(16),
+        optional: true,
       ),
     ],
   ),

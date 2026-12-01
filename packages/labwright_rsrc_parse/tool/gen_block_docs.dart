@@ -505,6 +505,7 @@ const _proseWidth = 100;
 
 int _minSize(schema.Fld field) => switch (field) {
   schema.Int(:final word) => word.size,
+  schema.VersionWord() => schema.Word.u32.size,
   schema.Float() => _floatSize,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) => extent.length ?? 0,
   schema.Words(:final word, :final extent) => (extent.length ?? 0) * word.size,
@@ -517,7 +518,7 @@ int _minSize(schema.Fld field) => switch (field) {
 int _minSizeOf(Iterable<schema.Fld> fields) => fields.fold(0, (sum, field) => sum + _minSize(field));
 
 bool _isFixed(schema.Fld field) => switch (field) {
-  schema.Int() || schema.Float() => true,
+  schema.Int() || schema.VersionWord() || schema.Float() => true,
   schema.Bytes(:final extent) || schema.Unknown(:final extent) || schema.Words(:final extent) => extent.length != null,
   schema.PStr() || schema.PStrs() || schema.Types() => false,
   schema.Records(:final record, :final extent) => extent.length != null && record.fields.every(_isFixed),
@@ -529,7 +530,7 @@ schema.Extent? _extentOf(schema.Fld field) => switch (field) {
   schema.Words(:final extent) ||
   schema.PStrs(:final extent) ||
   schema.Records(:final extent) => extent,
-  schema.Int() || schema.Float() || schema.PStr() || schema.Types() => null,
+  schema.Int() || schema.VersionWord() || schema.Float() || schema.PStr() || schema.Types() => null,
 };
 
 void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
@@ -559,6 +560,17 @@ void _validate(String owner, List<schema.Fld> fields, {required bool top}) {
       if (_minSizeOf(record.fields) == 0) throw StateError('$where: a record takes at least one byte');
       _validate(record.name, record.fields, top: false);
     }
+    if (field case schema.Int(:final of, :final flags)) {
+      if (of != null && flags != null) throw StateError('$where names its values or its bits, not both');
+      for (final (name, form) in [(of, KeyForm.code), (flags, KeyForm.bit)]) {
+        if (name == null) continue;
+        final catalogue = catalogues.where((catalogue) => catalogue.name == name).firstOrNull;
+        if (catalogue?.form != form) throw StateError('$where: `$name` is not a catalogue of ${form.name}s');
+        if (field.optional || field.access == schema.Access.none) {
+          throw StateError('$where: a field read through a catalogue is required and readable');
+        }
+      }
+    }
     if (field case schema.Words(:final word) when word != schema.Word.u16 && word != schema.Word.u32) {
       throw StateError('$where: a run of ${word.name} has no Dart field');
     }
@@ -577,6 +589,8 @@ String _initializer(schema.Fld field, int offset) {
     case schema.Int(:final word, :final little):
       if (little && word.hasEndian) args.add('endian: Endian.little');
       ctor = word.dartField;
+    case schema.VersionWord():
+      ctor = schema.Word.u32.dartField;
     case schema.Float(:final little):
       if (little) args.add('endian: Endian.little');
       ctor = 'F32';
@@ -780,11 +794,27 @@ void _dartMembers(StringBuffer out, String owner, List<schema.Fld> fields, {requ
     }
 
     switch (field) {
+      case schema.Int(:final String of):
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        out.writeln('  $of get $name => $of.fromCode($at.read(${viewOf(field)}))!;\n');
+      case schema.Int(:final String flags):
+        final word = '${_singular(name)}Word';
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        out
+          ..writeln('  int get $word => $at.read(${viewOf(field)});\n')
+          ..writeln('  Set<$flags> get $name => {')
+          ..writeln('    for (final flag in $flags.values)')
+          ..writeln('      if ($word & flag.mask != 0) flag,')
+          ..writeln('  };\n');
       case schema.Int():
         getter('int');
         if (field.access == schema.Access.write) {
           out.writeln('  set $name(int value) => $at.write(${viewOf(field)}, value);\n');
         }
+      case schema.VersionWord():
+        if (field.access == schema.Access.none) continue;
+        _wrapDoc(field.doc, indent: '  ').forEach(out.writeln);
+        out.writeln('  ViVersionWord get $name => ViVersionWord.at(${viewOf(field)}, $at.offset);\n');
       case schema.Float():
         getter('double');
       case schema.Bytes() || schema.Unknown():
@@ -847,6 +877,7 @@ String _viewsSource(Map<String, _LayoutClass> classes) {
     ..writeln()
     ..writeln("import '../block_view.dart';")
     ..writeln("import '../blocks/VCTP_type_pool.dart';")
+    ..writeln("import '../blocks/vers_version.dart';")
     ..writeln("import '../byte_layout.dart';")
     ..writeln("import '../byte_record.dart';")
     ..writeln("import '../doc/vi_doc.dart';")
@@ -955,6 +986,7 @@ String _zigScalar(schema.Word word, bool little) => '.{ .word = .${word.name}${l
 
 String _zigKind(schema.Fld field, List<schema.Fld> fields) => switch (field) {
   schema.Int(:final word, :final little) => '.{ .int = ${_zigScalar(word, little)} }',
+  schema.VersionWord() => '.version',
   schema.Float(:final little) => '.{ .float = .${little ? 'little' : 'big'} }',
   schema.Bytes(:final extent) => '.{ .bytes = ${_zigExtent(extent, fields)} }',
   schema.Unknown(:final extent, :final lead) =>
@@ -982,7 +1014,11 @@ void _zigFields(StringBuffer out, String name, List<schema.Fld> fields) {
   out.writeln('pub const $name = [_]Field{');
   for (final field in fields) {
     final optional = field.optional && _isFixed(field) ? ', .optional = true' : '';
-    out.writeln('    .{ .name = "${_snakeCase(field.name)}", .kind = ${_zigKind(field, fields)}$optional },');
+    final of = switch (field) {
+      schema.Int(:final String of) => ', .of = blocks.codesOf(catalogue.$of)',
+      _ => '',
+    };
+    out.writeln('    .{ .name = "${_snakeCase(field.name)}", .kind = ${_zigKind(field, fields)}$optional$of },');
   }
   out.writeln('};\n');
 }

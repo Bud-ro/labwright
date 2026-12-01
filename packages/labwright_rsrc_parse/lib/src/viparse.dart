@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'block_tag.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
-import 'blocks/vers_version.dart';
 import 'doc/vi_doc.dart';
 import 'generated/block_views.dart';
 import 'pth0.dart';

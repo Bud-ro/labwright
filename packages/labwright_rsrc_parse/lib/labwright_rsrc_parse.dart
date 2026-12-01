@@ -25,7 +25,6 @@ export 'src/blocks/FTAB_font_table.dart';
 export 'src/blocks/HLPP_DLLP_help_path.dart';
 export 'src/blocks/LIBN_library_names.dart';
 export 'src/blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
-export 'src/blocks/LVSR_save_record.dart';
 export 'src/blocks/MNGI_png_image.dart';
 export 'src/blocks/PICT_picture.dart';
 export 'src/blocks/TM80_type_map.dart';

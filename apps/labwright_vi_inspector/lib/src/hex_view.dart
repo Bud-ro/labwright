@@ -423,8 +423,12 @@ class _BlockHexViewState extends State<BlockHexView> {
           MapEntry('Build', '${versionWord.build}'),
         ];
       case 'LVSR':
-        if (bytes.length < 96) return const [];
-        final saveRecord = ViSaveRecord(bytes);
+        final ViSaveRecord saveRecord;
+        try {
+          saveRecord = ViSaveRecord.ofSection(widget.section);
+        } on ViFormatException {
+          return const [];
+        }
         return [
           MapEntry('LabVIEW version', saveRecord.versionWord.version),
           MapEntry('VI kind', saveRecord.kind.name),

@@ -382,55 +382,18 @@ void main() {
     expect(() => ViVersBlock(u8([0x20, 0, 0x80, 0, 0, 0, 9, 0x41])), throwsA(isA<ViFormatException>()));
   });
 
-  group('decodeSaveRecord (LVSR)', () {
-    test('decodes the BCD version word (same decode as vers)', () {
-      final r = ViSaveRecord(_lvsr(160));
-      expect(
-        (r.versionWord.major, r.versionWord.minor, r.versionWord.stage, r.versionWord.version),
-        (20, 0, 0x80, '20.0'),
-      );
-      expect(ViSaveRecord(_lvsr(160, b0: 0x09)).versionWord.major, 9);
-      final v85 = ViSaveRecord(_lvsr(160, b0: 0x08, b1: 0x50)).versionWord;
-      expect((v85.major, v85.minor, v85.version), (8, 5, '8.5'), reason: 'minor guard: not BCD(0x50)');
-      expect(r.serialize(), r.serialize());
-    });
-
-    test('names the bits of the status flag word', () {
-      final cases = <(int, Set<ViStatusFlag>)>[
-        (0, {}),
-        (1 << 27, {ViStatusFlag.evaluationWatermark}),
-        (1 << 28, {ViStatusFlag.studentWatermark}),
-        ((1 << 5) | (1 << 17), {ViStatusFlag.reentrant, ViStatusFlag.subroutine}),
-      ];
-      for (final (word, flags) in cases) {
-        final r = ViSaveRecord(_lvsr(160, statusFlags: word));
-        expect(r.statusFlagWord, word);
-        expect(r.statusFlags, flags, reason: word.toRadixString(16));
-      }
-    });
-
-    test('names the kind, priority, execution system and control style, and rejects unknown codes', () {
-      final r = ViSaveRecord(_lvsr(160, kind: 11, priority: 5));
-      expect(
-        (r.kind, r.priority, r.executionSystem, r.controlStyle),
-        (
-          ViKind.polymorphic,
-          ViPriority.subroutine,
-          ViExecutionSystem.sameAsCaller,
-          ViControlStyle.modern,
-        ),
-      );
-      expect(() => ViSaveRecord(_lvsr(160, kind: 14)), throwsA(isA<AssertionError>()));
-      expect(() => ViSaveRecord(_lvsr(160, priority: 6)), throwsA(isA<AssertionError>()));
-    });
-
-    test('the record holds the 96-byte prefix and any of the corpus tails', () {
-      for (final len in [96, 112, 116, 120, 136, 137, 144, 160]) {
-        expect(ViSaveRecord(_lvsr(len, b0: 0x16)).versionWord.major, 16, reason: 'len $len');
-      }
-      expect(ViSaveRecord.layout.minSize, 96);
-      expect(() => ViSaveRecord(_lvsr(95)), throwsA(isA<AssertionError>()));
-    });
+  test('a save record view names its version, bit sets, kind, priority, execution system and control style', () {
+    final r = ViSaveRecord(_lvsr(160, b0: 0x08, b1: 0x50, statusFlags: (1 << 5) | (1 << 27), kind: 11, priority: 5));
+    expect((r.versionWord.version, r.versionWord.releaseStage), ('8.5', ViVersionStage.release));
+    expect(r.statusFlagWord, (1 << 5) | (1 << 27));
+    expect(r.statusFlags, {ViStatusFlag.reentrant, ViStatusFlag.evaluationWatermark});
+    expect((r.rendersWatermark, r.autoHandlesMenus), (true, false));
+    expect(
+      (r.kind, r.priority, r.executionSystem, r.controlStyle),
+      (ViKind.polymorphic, ViPriority.subroutine, ViExecutionSystem.sameAsCaller, ViControlStyle.modern),
+    );
+    expect(() => ViSaveRecord(_lvsr(160, kind: 14)), throwsA(isA<ViFormatException>()));
+    expect(() => ViSaveRecord(_lvsr(95)), throwsA(isA<ViFormatException>()));
   });
 
   test('connector pane (CONP): two bytes index the top-level types, any other length embeds a type pool', () {
@@ -763,7 +726,7 @@ void main() {
       expect(hasBlockWriter('LVSR'), isTrue);
       final lvsr = _lvsr(96);
       expect(serializeBlockPayload('LVSR', lvsr), lvsr);
-      expect(() => serializeBlockPayload('LVSR', _lvsr(95)), throwsA(isA<AssertionError>()));
+      expect(() => serializeBlockPayload('LVSR', _lvsr(95)), throwsA(isA<ViFormatException>()));
       expect(hasBlockWriter('BDPW'), isTrue);
       final emptyLi = u8([0, 1, ...'LVIN'.codeUnits, 0, 0, 0, 0, 0, 3]);
       expect(serializeBlockPayload('LIvi', emptyLi), emptyLi);

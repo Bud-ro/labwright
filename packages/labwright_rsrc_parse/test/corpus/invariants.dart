@@ -15,13 +15,6 @@ Map<String, int> _summarize(CorpusVi vi) {
   final c = <String, int>{};
   void bad(String key) => c[key] = (c[key] ?? 0) + 1;
 
-  final secs = vi.sections;
-
-  if (secs != null) {
-    final lvsr = secs.where((section) => section.tag == 'LVSR').firstOrNull;
-    if (lvsr != null && ViSaveRecord(lvsr.stored).versionWord.releaseStage == null) bad('stageUnnamed');
-  }
-
   final m = vi.model;
   if (m == null) return c;
 
@@ -71,9 +64,5 @@ void invariantsTests() {
 
   test('STRUCTURAL INVARIANT: no decoded object has wild bounds, even under byte-flip fuzzing', () {
     expect(violations({'wildBounds', 'fuzzWild'}), const <String, Map<String, int>>{});
-  });
-
-  test('LVSR names a release stage', () {
-    expect(violations({'stageUnnamed'}), const <String, Map<String, int>>{});
   });
 }

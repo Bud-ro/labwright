@@ -2223,3 +2223,414 @@ enum HeapSelectorRangeField {
 
   static HeapSelectorRangeField? fromRaw(int raw) => _byKey[raw];
 }
+
+/// Bits of `statusFlags`: VI Properties settings, the broken-VI status recorded at save, and the saving edition. The corpus sets every bit but 4, 9, 11, 12, 16, 19, 21, 23 and 28, whose names follow pylabview and are unverified.
+enum ViStatusFlag {
+  badSignal(0),
+
+  badNode(1),
+
+  badSubViLink(2),
+
+  badSubVi(3),
+
+  notReservable(4),
+
+  /// Several instances of the VI may run in parallel.
+  reentrant(5),
+
+  /// Close the front panel after the VI runs, if it was closed before the call.
+  closeAfterCall(6),
+
+  pooledReentrancy(7),
+
+  loadFrontPanel(8),
+
+  /// The block diagram is not available.
+  noBlockDiagram(9),
+
+  /// Show the front panel when the VI is loaded.
+  showFrontPanelOnLoad(10),
+
+  /// A dynamic-dispatch VI.
+  dynamicDispatch(11),
+
+  /// Suspend when called.
+  breakpointSet(12),
+
+  /// The owning library is locked against changes.
+  libraryProtected(13),
+
+  /// Run the VI when it opens.
+  runOnOpen(14),
+
+  /// Show the front panel when the VI is called.
+  showFrontPanelOnCall(15),
+
+  badCompile(16),
+
+  /// A subroutine-priority VI; `priority` is then [ViPriority.subroutine].
+  subroutine(17),
+
+  recordDataSpace(18),
+
+  compilerBug(19),
+
+  /// A typedef control.
+  typedef(20),
+
+  /// A strict-typedef control.
+  strictTypedef(21),
+
+  badDataDisplayObject(22),
+
+  controlEditChanged(23),
+
+  saveParallel(24),
+
+  /// The owning library has a problem that stops the VI running.
+  libraryIssuesNoRun(25),
+
+  allowAutoPreallocation(26),
+
+  /// Last saved by an evaluation-license LabVIEW, whose block-diagram images carry the "LabVIEW Evaluation Software" watermark.
+  evaluationWatermark(27),
+
+  /// Last saved by a Home or Student edition, whose block-diagram images carry the "Student Edition" watermark.
+  studentWatermark(28),
+
+  hasInsaneItems(29),
+
+  propertyTypeIssues(30),
+
+  brokenPolymorphicVi(31);
+
+  const ViStatusFlag(this.bit);
+
+  final int bit;
+
+  int get mask => 1 << bit;
+}
+
+/// Bits of `optionFlags`. The corpus sets bits 1, 2, 3, 6, 7, 9, 10, 16, 17, 22, 23, 24, 29 and 30 only; the names of the rest follow pylabview and are unverified.
+enum ViOptionFlag {
+  taggedAndNotEdited(0),
+
+  hideInstanceViCaption(1),
+
+  /// Hidden from the hierarchy window and the unopened-sub-VI lists.
+  systemVi(2),
+
+  visibleVi(3),
+
+  debugWindowVi(4),
+
+  templateMask(5),
+
+  /// Transactions are disabled: the VI is a template.
+  suppressTransaction(6),
+
+  /// A dynamic-dispatch VI that always calls its parent.
+  alwaysCallsParent(7),
+
+  undoRedoChangedNoTypes(8),
+
+  /// The diagram is safe to inline.
+  inlinableDiagram(9),
+
+  /// The compiled code is saved in a separate file; the corpus sets it in 468 files that carry `VICD` and clears it in 217 that do not.
+  sourceOnly(10),
+
+  /// Inline into static callers when the diagram allows.
+  inlineIfPossible(11),
+
+  transactionFailing(12),
+
+  /// SSE optimisation disabled.
+  sseOptimisationOff(13),
+
+  studentOnly(14),
+
+  evaluationOnly(15),
+
+  /// A polymorphic VI that adapts to the wired type.
+  allowPolymorphicTypeAdapt(16),
+
+  /// Inlined into static callers.
+  shouldInline(17),
+
+  recalculateFrontPanelDataSpace(18),
+
+  /// Never set in the corpus, whose 53 polymorphic VIs carry [ViKind.polymorphic] instead.
+  polymorphicVi(19),
+
+  canPassClassToDll(20),
+
+  undoRedoInProgress(21),
+
+  /// Draw the instance icon rather than the polymorphic VI's.
+  drawInstanceIcon(22),
+
+  /// Show the polymorphic selector when the VI is dropped on a diagram.
+  showPolymorphicSelector(23),
+
+  /// Clear charts and other indicators when called.
+  clearIndicatorsOnCall(24),
+
+  defaultGrownView(25),
+
+  doNotClone(26),
+
+  privateDataForClass(27),
+
+  /// An instance VI of an Express VI.
+  instanceVi(28),
+
+  /// Automatic error handling.
+  defaultErrorHandling(29),
+
+  remotePanel(30),
+
+  suppressInstanceHalo(31);
+
+  const ViOptionFlag(this.bit);
+
+  final int bit;
+
+  int get mask => 1 << bit;
+}
+
+/// Bits of `windowFlags`; bits 0, 2, 7, 8 and 10 to 15 are not named.
+enum ViWindowFlag {
+  /// Floating, or hidden when LabVIEW is not the active application; bit 9 repeats it.
+  floating(1),
+
+  /// The user may close the window.
+  canClose(3),
+
+  /// The user may resize the window.
+  canResize(4),
+
+  /// The user may minimise the window.
+  canMinimize(5),
+
+  /// The window runs transparently.
+  transparent(6),
+
+  floating9(9);
+
+  const ViWindowFlag(this.bit);
+
+  final int bit;
+
+  int get mask => 1 << bit;
+}
+
+/// Bits of `hiddenButtons`, the toolbar buttons hidden while the VI runs; the other bits are not named.
+enum ViToolbarButton {
+  run(0),
+
+  runContinuously(5),
+
+  abort(7);
+
+  const ViToolbarButton(this.bit);
+
+  final int bit;
+
+  int get mask => 1 << bit;
+}
+
+/// Bits of `frontPanelFlags`; bits 9 and 11 to 15 are not named.
+enum ViFrontPanelFlag {
+  verticalScrollBar(0),
+
+  horizontalScrollBar(1),
+
+  titleBar(2),
+
+  /// Show the toolbar while the VI runs.
+  toolbar(3),
+
+  /// Show the menu bar while the VI runs.
+  menuBar(4),
+
+  /// Centre the window when the VI runs; deprecated in LabVIEW 2019.
+  autoCenter(5),
+
+  /// Maximise the window when the VI runs; deprecated in LabVIEW 2019.
+  sizeToScreen(6),
+
+  /// No default run-time shortcut menus on front-panel objects.
+  noRuntimePopup(7),
+
+  /// Highlight the Boolean control whose shortcut key is Enter.
+  markReturnButton(8),
+
+  /// Keep the window's proportions across monitor resolutions.
+  scaleProportionally(10);
+
+  const ViFrontPanelFlag(this.bit);
+
+  final int bit;
+
+  int get mask => 1 << bit;
+}
+
+/// Bits of `stateFlags`; the other bits, several of which the corpus sets, are not named.
+enum ViStateFlag {
+  /// Breakpoints, probes, highlighting and single-stepping are allowed.
+  debugCapable(9),
+
+  /// Print the front panel every time the VI completes.
+  printAfterExecution(15);
+
+  const ViStateFlag(this.bit);
+
+  final int bit;
+
+  int get mask => 1 << bit;
+}
+
+/// The `priority` word. The corpus carries normal, aboveNormal, timeCritical and subroutine.
+enum ViPriority {
+  background(0),
+
+  normal(1),
+
+  aboveNormal(2),
+
+  high(3),
+
+  timeCritical(4),
+
+  /// Set together with [ViStatusFlag.subroutine].
+  subroutine(5);
+
+  const ViPriority(this.code);
+
+  final int code;
+
+  static final Map<int, ViPriority> _byKey = {for (final value in values) value.code: value};
+
+  static ViPriority? fromCode(int code) => _byKey[code];
+}
+
+/// The kind of VI a file holds, the `viType` word. The corpus carries standard, global, control, polymorphic, facade and method; the first four each have their own connector-pane type (see `CONP`), and the other values follow pylabview's reading of the word.
+enum ViKind {
+  /// A dialog-box VI.
+  dialog(0),
+
+  /// A custom-probe VI.
+  probe(1),
+
+  /// A VI with a front panel and block diagram.
+  standard(2),
+
+  /// A clipboard VI.
+  clipboard(3),
+
+  /// The VI behind a global variable.
+  global(4),
+
+  /// A hierarchy VI.
+  hierarchy(5),
+
+  /// A custom control or indicator.
+  control(6),
+
+  /// A configuration VI.
+  config(7),
+
+  /// A proxy-caller VI.
+  proxyCaller(8),
+
+  /// A proxy-callee VI.
+  proxyCallee(9),
+
+  /// A simulation subsystem.
+  subsystem(10),
+
+  /// A polymorphic VI, whose instances are standard VIs named by `CPST`.
+  polymorphic(11),
+
+  /// An XControl facade.
+  facade(12),
+
+  /// An XControl method.
+  method(13);
+
+  const ViKind(this.code);
+
+  final int code;
+
+  static final Map<int, ViKind> _byKey = {for (final value in values) value.code: value};
+
+  static ViKind? fromCode(int code) => _byKey[code];
+}
+
+/// The `executionSystem` word. The corpus carries sameAsCaller, userInterface, standard and instrumentIo; the rest follow LabVIEW's execution-system list in menu order.
+enum ViExecutionSystem {
+  sameAsCaller(-1),
+
+  userInterface(0),
+
+  standard(1),
+
+  instrumentIo(2),
+
+  dataAcquisition(3),
+
+  other1(4),
+
+  other2(5);
+
+  const ViExecutionSystem(this.code);
+
+  final int code;
+
+  static final Map<int, ViExecutionSystem> _byKey = {for (final value in values) value.code: value};
+
+  static ViExecutionSystem? fromCode(int code) => _byKey[code];
+}
+
+/// The `controlStyle` word: the palette style the editor creates controls and indicators in.
+enum ViControlStyle {
+  modern(0),
+
+  classic(1),
+
+  system(2),
+
+  silver(3),
+
+  /// Presumably the NXG style added in LabVIEW 2017: 326 of the 327 files that carry it were saved by 2017 or later.
+  nxg(4);
+
+  const ViControlStyle(this.code);
+
+  final int code;
+
+  static final Map<int, ViControlStyle> _byKey = {for (final value in values) value.code: value};
+
+  static ViControlStyle? fromCode(int code) => _byKey[code];
+}
+
+/// The release stage a version word's stage byte names; the corpus is all [release] but for one [beta] and a few saves with `0x82`.
+enum ViVersionStage {
+  development(0x20),
+
+  alpha(0x40),
+
+  beta(0x60),
+
+  release(0x80);
+
+  const ViVersionStage(this.byte);
+
+  final int byte;
+
+  static final Map<int, ViVersionStage> _byKey = {for (final value in values) value.byte: value};
+
+  static ViVersionStage? fromByte(int byte) => _byKey[byte];
+}

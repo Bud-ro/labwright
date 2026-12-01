@@ -5,7 +5,7 @@ const t = @import("tables.zig");
 const Field = blocks.Field;
 const Tag = catalogue.BlockTag;
 
-pub const max_fields = 24;
+pub const max_fields = 28;
 
 pub const align_entry = [_]Field{
     .{ .name = "unknown0", .kind = .{ .unknown = .{ .extent = .{ .fixed = 4 } } } },
@@ -218,10 +218,41 @@ pub const bookmark_list = [_]Field{
 };
 
 pub const vers_block = [_]Field{
-    .{ .name = "version_word", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "version_word", .kind = .version },
     .{ .name = "region_code", .kind = .{ .int = .{ .word = .u16 } } },
     .{ .name = "version_text", .kind = .pstr },
     .{ .name = "info_text", .kind = .pstr },
+};
+
+pub const save_record = [_]Field{
+    .{ .name = "version_word", .kind = .version },
+    .{ .name = "status_flags", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "option_flags", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "flags12", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "unknown16", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "window_flags", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "hidden_buttons", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "front_panel_flags", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "state_flags", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "unknown28", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "priority", .kind = .{ .int = .{ .word = .u16 } }, .of = blocks.codesOf(catalogue.ViPriority) },
+    .{ .name = "vi_type", .kind = .{ .int = .{ .word = .u16 } }, .of = blocks.codesOf(catalogue.ViKind) },
+    .{ .name = "execution_system", .kind = .{ .int = .{ .word = .i32 } }, .of = blocks.codesOf(catalogue.ViExecutionSystem) },
+    .{ .name = "unknown40", .kind = .{ .unknown = .{ .extent = .{ .fixed = 12 } } } },
+    .{ .name = "unknown52", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } } },
+    .{ .name = "front_panel_grid", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "block_diagram_grid", .kind = .{ .int = .{ .word = .u32 } } },
+    .{ .name = "unknown76", .kind = .{ .int = .{ .word = .u16 } } },
+    .{ .name = "control_style", .kind = .{ .int = .{ .word = .u16 } }, .of = blocks.codesOf(catalogue.ViControlStyle) },
+    .{ .name = "unknown80", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } } },
+    .{ .name = "unknown96", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } }, .optional = true },
+    .{ .name = "unknown112", .kind = .{ .int = .{ .word = .u32 } }, .optional = true },
+    .{ .name = "unknown116", .kind = .{ .int = .{ .word = .i32 } }, .optional = true },
+    .{ .name = "unknown120", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } }, .optional = true },
+    .{ .name = "unknown136", .kind = .{ .int = .{ .word = .u8 } }, .optional = true },
+    .{ .name = "unknown137", .kind = .{ .unknown = .{ .extent = .{ .fixed = 3 } } }, .optional = true },
+    .{ .name = "unknown140", .kind = .{ .int = .{ .word = .u32 } }, .optional = true },
+    .{ .name = "unknown144", .kind = .{ .unknown = .{ .extent = .{ .fixed = 16 } } }, .optional = true },
 };
 
 pub const connector_pane_index = [_]Field{
@@ -289,6 +320,7 @@ pub fn fieldsOf(layout: t.BlockLayout) []const Field {
         .text_record => &text_record,
         .bookmark_list => &bookmark_list,
         .vers_block => &vers_block,
+        .save_record => &save_record,
         .connector_pane_index => &connector_pane_index,
         .connector_pane_inline => &connector_pane_inline,
         .front_panel_type_index => &front_panel_type_index,
@@ -331,6 +363,7 @@ pub fn layoutOf(tag: u32, body: []const u8) t.BlockLayout {
         @backingInt(Tag.trec) => .text_record,
         @backingInt(Tag.bkmk) => .bookmark_list,
         @backingInt(Tag.vers) => .vers_block,
+        @backingInt(Tag.lvsr) => .save_record,
         @backingInt(Tag.conp), @backingInt(Tag.cpc2) => if (body.len == 2) .connector_pane_index else .connector_pane_inline,
         @backingInt(Tag.fptd) => if (body.len == 2) .front_panel_type_index else if (blocks.holdsLength(.{ .word = .u16 }, body, 0)) .front_panel_type_labview7 else .front_panel_type_inline,
         @backingInt(Tag.icl8) => .icon8,

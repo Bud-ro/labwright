@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'generated/block_views.dart';
+import 'generated/catalogue.dart';
 
 const List<int> emptyPasswordDigest = [
   0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, //
@@ -11,6 +12,13 @@ const List<int> emptyPasswordDigest = [
 const int _macEpochYear = 1904;
 const int _pointsPerInch = 72;
 const int _printWordBytes = 4;
+const int _autoHandlesMenusMask = 1 << 2;
+
+extension ViSaveRecordFlags on ViSaveRecord {
+  bool get rendersWatermark =>
+      statusFlagWord & (ViStatusFlag.evaluationWatermark.mask | ViStatusFlag.studentWatermark.mask) != 0;
+  bool get autoHandlesMenus => flags12 & _autoHandlesMenusMask != 0;
+}
 
 extension ViStringBlockText on ViStringBlock {
   String get text => latin1.decode(body);

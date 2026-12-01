@@ -2352,7 +2352,7 @@ test "two Pascal strings after a version word and a region code end the body" {
     const body = [_]u8{ 0x20, 0x00, 0x80, 0x00, 0, 14, 4, 0x32, 0x30, 0x2e, 0x30, 2, 0x68, 0x69 };
     try expectItems(&.{11}, "vers", &body);
     const view = lw.blocks.View(.vers_block).init(&body).?;
-    try testing.expectEqual(0x20008000, view.get("version_word"));
+    try testing.expectEqual(lw.blocks.VersionWord{ .major = 20, .minor = 0, .patch = 0, .stage = .release, .build = 0 }, view.get("version_word"));
     try testing.expectEqual(14, view.get("region_code"));
     try testing.expectEqualStrings("20.0", view.get("version_text"));
     try testing.expectEqualStrings("hi", view.get("info_text"));
@@ -2507,4 +2507,85 @@ test "a pane that shares the body of a type pool is not decoded past the bytes t
     defer alone.deinit(gpa);
     try testing.expectEqualSlices(t.BlockFault, &.{ .none, .none }, alone.tables.block_decode.items(.fault)[0..2]);
     try testing.expectEqual(voids, alone.tables.type_pool.items(.types_count)[0]);
+}
+
+const SaveRecord = lw.blocks.View(.save_record);
+
+fn saveRecord(comptime len: usize) [len]u8 {
+    var body: [len]u8 = @splat(0);
+    body[0..lv20.len].* = lv20;
+    lw.blocks.put(.save_record, "priority", &body, @intCast(lw.catalogue.ViPriority.normal.code()));
+    lw.blocks.put(.save_record, "vi_type", &body, @intCast(lw.catalogue.ViKind.standard.code()));
+    lw.blocks.put(.save_record, "execution_system", &body, lw.catalogue.ViExecutionSystem.same_as_caller.code());
+    return body;
+}
+
+test "a version word is a decimal major byte, minor and patch nibbles, a stage byte and a build byte" {
+    const Word = lw.blocks.VersionWord;
+    try testing.expectEqual(Word{ .major = 8, .minor = 5, .patch = 0, .stage = .release, .build = 2 }, Word.of(0x08508002));
+    try testing.expectEqual(Word{ .major = 21, .minor = 1, .patch = 3, .stage = .release, .build = 5 }, Word.of(0x21138005));
+    try testing.expectEqual(Word{ .major = 9, .minor = 0, .patch = 0, .stage = .beta, .build = 0 }, Word.of(0x09006000));
+    try testing.expectEqual(null, std.enums.tagName(lw.catalogue.ViVersionStage, Word.of(0x20008200).stage));
+    try testing.expectEqual(lw.blocks.Version{ .major = 10, .minor = 0 }, Word.of(0x10008000).version());
+    var body = saveRecord(160);
+    try testing.expectEqual(Word{ .major = 20, .minor = 0, .patch = 0, .stage = .release, .build = 0 }, SaveRecord.init(&body).?.get("version_word"));
+    body[0] = 0x08;
+    body[1] = 0x50;
+    try testing.expectEqual(lw.blocks.Version{ .major = 8, .minor = 5 }, SaveRecord.init(&body).?.get("version_word").version());
+}
+
+test "a save record holds its first 96 bytes and ends at any optional field after them" {
+    const whole = saveRecord(161);
+    inline for (.{ 96, 112, 116, 120, 136, 137, 140, 144, 160 }) |len| try expectBlock(.none, 0, "LVSR", whole[0..len]);
+    try expectBlock(.truncated, 80, "LVSR", whole[0..95]);
+    try expectBlock(.truncated, 96, "LVSR", whole[0..97]);
+    try expectBlock(.truncated, 137, "LVSR", whole[0..139]);
+    try expectBlock(.truncated, 144, "LVSR", whole[0..159]);
+    try expectBlock(.tail, 160, "LVSR", &whole);
+    try expectBlock(.truncated, 0, "LVSR", &.{});
+    try expectUndecoded(44, "LVSR", whole[0..96]);
+    try expectUndecoded(95, "LVSR", whole[0..160]);
+    const short = SaveRecord.init(whole[0..96]).?;
+    try testing.expectEqual(null, short.get("unknown96"));
+    try testing.expectEqual(null, short.get("unknown140"));
+    try testing.expectEqual(16, SaveRecord.init(whole[0..160]).?.get("unknown144").?.len);
+}
+
+test "a save record names its priority, kind, execution system and control style, and one with another code faults" {
+    var body = saveRecord(160);
+    lw.blocks.put(.save_record, "vi_type", &body, @intCast(lw.catalogue.ViKind.polymorphic.code()));
+    lw.blocks.put(.save_record, "priority", &body, @intCast(lw.catalogue.ViPriority.subroutine.code()));
+    const view = SaveRecord.init(&body).?;
+    try testing.expectEqual(.polymorphic, view.named("vi_type", lw.catalogue.ViKind));
+    try testing.expectEqual(.subroutine, view.named("priority", lw.catalogue.ViPriority));
+    try testing.expectEqual(.same_as_caller, view.named("execution_system", lw.catalogue.ViExecutionSystem));
+    try testing.expectEqual(.modern, view.named("control_style", lw.catalogue.ViControlStyle));
+    try expectBlock(.none, 0, "LVSR", &body);
+    const fields = [_]struct { []const u8, i32, i32 }{ .{ "priority", 5, 6 }, .{ "vi_type", 13, 14 }, .{ "execution_system", 5, 6 }, .{ "execution_system", -1, -2 }, .{ "control_style", 4, 5 } };
+    inline for (fields) |field| {
+        var other = saveRecord(160);
+        const at = lw.blocks.offsetOf(.save_record, field[0]);
+        lw.blocks.put(.save_record, field[0], &other, @intCast(field[1]));
+        try expectBlock(.none, 0, "LVSR", &other);
+        lw.blocks.put(.save_record, field[0], &other, @intCast(field[2]));
+        try expectBlock(.value, @intCast(at), "LVSR", &other);
+        try testing.expectEqual(null, SaveRecord.init(&other));
+    }
+}
+
+test "the words of a save record are bit sets whose members name their masks" {
+    const Status = lw.catalogue.ViStatusFlag;
+    var body = saveRecord(160);
+    lw.blocks.put(.save_record, "status_flags", &body, Status.reentrant.mask() | Status.subroutine.mask());
+    lw.blocks.put(.save_record, "front_panel_flags", &body, @intCast(lw.catalogue.ViFrontPanelFlag.scale_proportionally.mask()));
+    const view = SaveRecord.init(&body).?;
+    try testing.expectEqual((1 << 5) | (1 << 17), view.get("status_flags"));
+    try testing.expectEqual(1 << 27, Status.evaluation_watermark.mask());
+    try testing.expectEqual(28, Status.student_watermark.bit());
+    try testing.expectEqual(1 << 10, view.get("front_panel_flags"));
+    try testing.expectEqual(0, view.get("status_flags") & Status.typedef.mask());
+    try testing.expectEqual(1 << 9, lw.catalogue.ViStateFlag.debug_capable.mask());
+    try testing.expectEqual(1 << 7, lw.catalogue.ViToolbarButton.abort.mask());
+    try testing.expectEqual(1 << 9, lw.catalogue.ViWindowFlag.floating9.mask());
+    try testing.expectEqual(1 << 31, lw.catalogue.ViOptionFlag.suppress_instance_halo.mask());
 }

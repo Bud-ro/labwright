@@ -233,7 +233,11 @@ const _viPath = <FieldDoc>[
 ];
 
 const _viSaveRecord = <FieldDoc>[
-  FieldDoc('versionWord', 'u32', 'Saving LabVIEW version; repeats the numeric part of `vers`.'),
+  FieldDoc(
+    'versionWord',
+    'u32',
+    'Saving LabVIEW version; its major and minor are those of the first `vers` in 8808 of 9181 files.',
+  ),
   FieldDoc('statusFlags', 'u32', 'Bit set named by ViStatusFlag.'),
   FieldDoc('optionFlags', 'u32', 'Bit set named by ViOptionFlag.'),
   FieldDoc('flags12', 'u32', 'Bit 2 is `autoHandlesMenus`; the others are clear in all but two files.'),

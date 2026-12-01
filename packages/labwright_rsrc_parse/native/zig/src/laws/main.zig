@@ -20,6 +20,7 @@ pub const laws = struct {
     pub const object_classes = @import("object_classes.zig");
     pub const object_color = @import("object_color.zig");
     pub const reemit = @import("reemit.zig");
+    pub const save_record = @import("save_record.zig");
     pub const selector_range = @import("selector_range.zig");
     pub const signal_type = @import("signal_type.zig");
     pub const type_map = @import("type_map.zig");

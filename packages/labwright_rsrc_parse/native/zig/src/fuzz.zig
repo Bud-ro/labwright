@@ -226,6 +226,7 @@ fn checkBlocks(doc: *const lw.Doc) void {
 fn touch(comptime field: lw.blocks.Field, value: anytype) usize {
     return switch (field.kind) {
         .int, .float => @sizeOf(@TypeOf(value)),
+        .version => lw.blocks.version_scalar.word.len(),
         .bytes, .unknown, .pstr, .types => value.len,
         .words => |words| sum: {
             var total: usize = 0;

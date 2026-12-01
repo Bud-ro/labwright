@@ -60,24 +60,24 @@ String _zigField(String name) {
   return _zigKeywords.contains(snake) ? '@"$snake"' : snake;
 }
 
-String _hex(int value, int digits) => '0x${value.toRadixString(16).padLeft(digits, '0')}';
+String _hex(int value, int digits) => digits == 0 ? '$value' : '0x${value.toRadixString(16).padLeft(digits, '0')}';
 
 String _dartText(String text) => "'${text.replaceAll(r'\', r'\\').replaceAll("'", r"\'").replaceAll(r'$', r'\$')}'";
 
 String _zigText(String text) => '"${text.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 
-String _zigDoc(String doc) => doc.replaceAllMapped(RegExp(r'\[(\w+)\]'), (match) => '`${match[1]}`');
+String _zigDoc(String doc) => doc.replaceAllMapped(RegExp(r'\[([\w.]+)\]'), (match) => '`${match[1]}`');
 
 int _keyOf(Catalogue catalogue, Entry entry) => switch ((catalogue.form, entry.key)) {
   (KeyForm.tokenPair, (final int op, final int subop)) => op << 8 | subop,
   (KeyForm.fourCc, final String tag) when tag.length == 4 => tag.codeUnits.fold(0, (word, unit) => word << 8 | unit),
-  (KeyForm.byte || KeyForm.rawId || KeyForm.classCode, final int key) => key,
+  (KeyForm.byte || KeyForm.rawId || KeyForm.classCode || KeyForm.code || KeyForm.bit, final int key) => key,
   _ => throw StateError('${catalogue.name}.${entry.name}: the key ${entry.key} does not fit ${catalogue.form}'),
 };
 
 void _check(Catalogue catalogue) {
   final keys = <int>{}, names = <String>{};
-  final reserved = {'_byKey', catalogue.form.lookupName, 'values', 'index', 'name'};
+  final reserved = {'_byKey', catalogue.form.lookupName, 'values', 'index', 'name', 'mask'};
   for (final entry in [...catalogue.entries, ?catalogue.fallback]) {
     if (!names.add(entry.name) || reserved.contains(entry.name)) {
       throw StateError('${catalogue.name}.${entry.name}: the name is taken');
@@ -159,7 +159,9 @@ void _dartCatalogue(StringBuffer out, Catalogue catalogue) {
   }
   out.writeln();
   final lookup = form.lookupName;
-  if (form == KeyForm.fourCc) {
+  if (form == KeyForm.bit) {
+    out.writeln('  int get mask => 1 << bit;');
+  } else if (form == KeyForm.fourCc) {
     out
       ..writeln('  static final Map<String, $name> _byKey = {for (final value in values) value.tag: value};')
       ..writeln()
@@ -237,7 +239,7 @@ String _zigTrait(Trait trait, Object value) => switch (trait.kind) {
 void _zigCatalogue(StringBuffer out, Catalogue catalogue) {
   final name = catalogue.name, form = catalogue.form, fallback = catalogue.fallback;
   final keyFn = form == KeyForm.fourCc ? 'word' : form.keyName;
-  final decls = {keyFn, for (final trait in catalogue.traits) trait.name};
+  final decls = {keyFn, 'mask', for (final trait in catalogue.traits) trait.name};
   out
     ..writeln()
     ..writeln('/// ${_zigDoc(catalogue.doc)}')
@@ -250,12 +252,19 @@ void _zigCatalogue(StringBuffer out, Catalogue catalogue) {
     if (entry.doc.isNotEmpty || text.isNotEmpty) out.writeln('    /// $text${_zigDoc(entry.doc)}'.trimRight());
     out.writeln('    $field = ${_hex(_keyOf(catalogue, entry), form.hexDigits)},');
   }
+  if (form != KeyForm.bit) out.writeln('    _,');
   out
-    ..writeln('    _,')
     ..writeln()
     ..writeln('    pub fn $keyFn(self: $name) ${form.zigType} {')
     ..writeln('        return @backingInt(self);')
     ..writeln('    }');
+  if (form == KeyForm.bit) {
+    out
+      ..writeln()
+      ..writeln('    pub fn mask(self: $name) u32 {')
+      ..writeln('        return @as(u32, 1) << @backingInt(self);')
+      ..writeln('    }');
+  }
   for (final (at, trait) in catalogue.traits.indexed) {
     final type = _zigTraitType(trait);
     final rest = fallback == null ? 'null' : _zigTrait(trait, fallback.traits[at]);

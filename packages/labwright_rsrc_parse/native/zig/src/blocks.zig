@@ -58,6 +58,12 @@ pub const Scalar = struct {
         };
     }
 
+    pub fn code(scalar: Scalar, value: u32) i64 {
+        return switch (scalar.word) {
+            inline else => |w| @as(w.Int(), @bitCast(@as(@Int(.unsigned, @bitSizeOf(w.Int())), @truncate(value)))),
+        };
+    }
+
     pub fn putBits(scalar: Scalar, out: []u8, value: u32) void {
         switch (scalar.word) {
             inline else => |w| {
@@ -73,6 +79,17 @@ pub fn holdsLength(scalar: Scalar, body: []const u8, at: usize) bool {
 }
 
 pub const Version = data_space.Version;
+pub const VersionWord = data_space.VersionWord;
+
+pub const version_scalar: Scalar = .{ .word = .u32 };
+
+pub fn codesOf(comptime Catalogue: type) []const i64 {
+    const members = @typeInfo(Catalogue).@"enum".field_values;
+    comptime var codes: [members.len]i64 = undefined;
+    inline for (members, &codes) |member, *code| code.* = member;
+    const listed = codes;
+    return &listed;
+}
 
 pub const float_len = @sizeOf(f32);
 pub const pascal_length_len = @sizeOf(u8);
@@ -85,6 +102,7 @@ pub const Extent = union(enum) {
 
 pub const Kind = union(enum) {
     int: Scalar,
+    version,
     float: Endian,
     bytes: Extent,
     unknown: struct { extent: Extent, lead: ?u8 = null },
@@ -108,11 +126,13 @@ pub const Field = struct {
     name: []const u8,
     kind: Kind,
     optional: bool = false,
+    of: ?[]const i64 = null,
 };
 
 pub fn fixedLen(field: Field) ?usize {
     return switch (field.kind) {
         .int => |scalar| scalar.word.len(),
+        .version => version_scalar.word.len(),
         .float => float_len,
         .bytes => |extent| fixedCount(extent),
         .unknown => |unknown| fixedCount(unknown.extent),
@@ -144,6 +164,7 @@ pub fn minLenOf(list: []const Field) usize {
         if (field.optional) break;
         total += switch (field.kind) {
             .int => |scalar| scalar.word.len(),
+            .version => version_scalar.word.len(),
             .float => float_len,
             .bytes => |extent| fixedCount(extent) orelse 0,
             .unknown => |unknown| fixedCount(unknown.extent) orelse @intFromBool(unknown.lead != null),
@@ -217,7 +238,17 @@ fn Walk(comptime Visitor: type) type {
                 .int => |scalar| {
                     const end = at + scalar.word.len();
                     if (end > body.len) return w.fail(.truncated, at);
-                    try w.visitor.int(scalar, scalar.bits(body, at));
+                    const value = scalar.bits(body, at);
+                    if (list[index].of) |codes| {
+                        if (std.mem.indexOfScalar(i64, codes, scalar.code(value)) == null) return w.fail(.value, at);
+                    }
+                    try w.visitor.int(scalar, value);
+                    return end;
+                },
+                .version => {
+                    const end = at + version_scalar.word.len();
+                    if (end > body.len) return w.fail(.truncated, at);
+                    try w.visitor.int(version_scalar, version_scalar.bits(body, at));
                     return end;
                 },
                 .float => |endian| {
@@ -526,6 +557,7 @@ pub fn Records(comptime list: []const Field) type {
 fn Value(comptime field: Field) type {
     const T = switch (field.kind) {
         .int => |scalar| scalar.word.Int(),
+        .version => VersionWord,
         .float => f32,
         .bytes, .unknown, .pstr, .types => []const u8,
         .words => |words| Words(words.scalar),
@@ -595,6 +627,7 @@ pub fn Record(comptime list: []const Field) type {
             const body = record.body;
             return switch (field.kind) {
                 .int => |scalar| scalar.get(body, start),
+                .version => .of(version_scalar.get(body, start)),
                 .float => |endian| @bitCast(std.mem.readInt(u32, body[start..][0..float_len], endian)),
                 .bytes, .unknown, .types => body[start..end],
                 .pstr => body[start + pascal_length_len .. end],
@@ -602,6 +635,10 @@ pub fn Record(comptime list: []const Field) type {
                 .pstrs => .{ .bytes = body[start..end] },
                 .records => .{ .body = body, .at = start, .end = end },
             };
+        }
+
+        pub fn named(record: *const Self, comptime name: []const u8, comptime Catalogue: type) Catalogue {
+            return @fromBackingInt(@intCast(record.get(name)));
         }
     };
 }
