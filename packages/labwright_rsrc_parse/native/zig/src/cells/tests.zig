@@ -593,3 +593,344 @@ test "a link section walks its entries under the governing version, and one that
     try testing.expectEqual(.record, entry.kind);
     try testing.expectEqual(.constant, d.store.nth(entry, 0).?.kind);
 }
+
+const edit = @import("edit.zig");
+const outline_file = @import("outline.zig");
+
+const Versions = struct {
+    store: Store,
+    codec: deflate.Codec = .{},
+    stats: parse.Stats = .{},
+    editor: edit.Editor = undefined,
+    outline: outline_file.Outline = .init(testing.allocator),
+    roots: std.ArrayList(u32) = .empty,
+
+    fn of(v: *Versions, file: []const u8) !void {
+        v.* = .{ .store = .init(testing.allocator) };
+        v.editor = .init(&v.store, &v.codec);
+        try v.roots.append(testing.allocator, try parse.parse(&v.store, &v.codec, file, .{}, &v.stats));
+    }
+
+    fn deinit(v: *Versions) void {
+        v.editor.deinit();
+        v.outline.deinit();
+        v.roots.deinit(testing.allocator);
+        v.codec.deinit();
+        v.store.deinit();
+    }
+
+    fn latest(v: *const Versions) u32 {
+        return v.roots.items[v.roots.items.len - 1];
+    }
+
+    fn apply(v: *Versions, program: []const u32, bytes: []const u8) !edit.Outcome {
+        const outcome = try v.editor.apply(v.latest(), program, bytes);
+        try v.roots.append(testing.allocator, outcome.root);
+        return outcome;
+    }
+
+    fn emitted(v: *Versions, root: u32, mode: emit.Mode) ![]u8 {
+        return emit.emitAlloc(testing.allocator, &v.store, v.store.cell(root), mode, &v.codec);
+    }
+
+    fn heapNode(v: *Versions, root: u32) !outline_file.HeapEntry {
+        const heaps = try v.outline.version(&v.store, v.store.cell(root));
+        try testing.expectEqual(1, heaps.len);
+        return heaps[0];
+    }
+
+    fn expectReparses(v: *Versions, root: u32) !void {
+        const out = try v.emitted(root, .stored);
+        defer testing.allocator.free(out);
+        var again: Store = .init(testing.allocator);
+        defer again.deinit();
+        var stats: parse.Stats = .{};
+        const back = try parse.parse(&again, &v.codec, out, .{}, &stats);
+        try testing.expect(edit.same(&v.store, v.store.cell(root), &again, again.cell(back)));
+    }
+};
+
+const Program = struct {
+    words: std.ArrayList(u32) = .empty,
+
+    fn deinit(p: *Program) void {
+        p.words.deinit(testing.allocator);
+    }
+
+    fn put(p: *Program, words: []const u32) !void {
+        try p.words.appendSlice(testing.allocator, words);
+    }
+
+    fn cell(p: *Program, c: Cell) !void {
+        const word: edit.CellWord = .{ .kind = @backingInt(c.kind), .lead = c.lead, .tag = c.tag };
+        try p.put(&.{ @bitCast(word), c.a, c.b });
+    }
+
+    fn set(p: *Program, steps: []const u32, c: Cell) !void {
+        try p.put(&.{ @backingInt(edit.Op.set), @intCast(steps.len) });
+        try p.put(steps);
+        try p.cell(c);
+    }
+
+    fn setAnchored(p: *Program, steps: []const u32, c: Cell) !void {
+        try p.put(&.{ @backingInt(edit.Op.set), @as(u32, @intCast(steps.len)) | edit.anchored });
+        try p.put(steps);
+        try p.cell(c);
+    }
+
+    fn splice(p: *Program, steps: []const u32, start: u32, remove: u32, inserts: []const Cell) !void {
+        try p.put(&.{ @backingInt(edit.Op.splice), @intCast(steps.len) });
+        try p.put(steps);
+        try p.put(&.{ start, remove, @intCast(inserts.len) });
+        for (inserts) |c| try p.cell(c);
+    }
+
+    fn share(p: *Program, from: u32, from_steps: []const u32, steps: []const u32, at: u32) !void {
+        try p.put(&.{ @backingInt(edit.Op.share), from, @intCast(from_steps.len) });
+        try p.put(from_steps);
+        try p.put(&.{@intCast(steps.len)});
+        try p.put(steps);
+        try p.put(&.{at});
+    }
+};
+
+const edit_records = [_][]const u8{
+    &.{ 0x10, 0x00, 0x02, 0xfe, 0x12, 0x34, 0xfd, 0x00, 0x01 },
+    &.{ 0xc4, 0x2d, 0x08, 0x00, 0x0a, 0x00, 0x14, 0x00, 0x1e, 0x00, 0x28 },
+    &.{ 0xc4, 0x22, 0x05, 'o', 'u', 't', 'e', 'r' },
+    &.{ 0x10, 0x00, 0x02, 0xfe, 0x12, 0x34, 0xfd, 0x00, 0x02 },
+    &.{ 0xc4, 0x2d, 0x08, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04 },
+    &.{ 0x14, 0x12, 0x01, 0xfd, 0x00, 0x01 },
+    &.{ 0x09, 0x00 },
+    &.{ 0x09, 0x00 },
+    &.{ 0x10, 0x00, 0x02, 0xfe, 0x12, 0x34, 0xfd, 0x00, 0x03 },
+    &.{ 0xc4, 0x2d, 0x08, 0x00, 0x05, 0x00, 0x05, 0x00, 0x06, 0x00, 0x06 },
+    &.{ 0x14, 0x12, 0x01, 0xfd, 0x00, 0x02 },
+    &.{ 0x09, 0x00 },
+};
+
+fn editFile(max_uid: u32) ![]u8 {
+    const body = try heapBody(&edit_records, &.{});
+    defer testing.allocator.free(body);
+    var muid: [4]u8 = undefined;
+    std.mem.writeInt(u32, &muid, max_uid, .big);
+    return image(&.{
+        .{ .tag = "MUID", .id = 0, .payload = &muid },
+        .{ .tag = "vers", .id = 1, .payload = vers_21 },
+        .{ .tag = "BDHb", .id = 2, .payload = body },
+    }, container.reserved_defaults);
+}
+
+fn cellAt(s: *const Store, root: u32, steps: []const u32) Cell {
+    var c = s.cell(root);
+    for (steps) |step| c = s.run(c)[step];
+    return c;
+}
+
+fn appendSteps(into: *std.ArrayList(u32), steps: []const u8) !void {
+    for (steps) |step| try into.append(testing.allocator, step);
+}
+
+fn objectSteps(v: *Versions, h: outline_file.HeapEntry, chain: []const u32, into: *std.ArrayList(u32)) !outline_file.Node {
+    into.clearRetainingCapacity();
+    try appendSteps(into, v.outline.stepsAt(h.steps_at, h.steps_len));
+    var n = v.outline.node(h.node);
+    for (chain) |k| {
+        const link = v.outline.wordsAt(n.kids_at + k * outline_file.link_words, outline_file.link_words);
+        try appendSteps(into, v.outline.stepsAt(link[@backingInt(outline_file.Link.steps_at)], link[@backingInt(outline_file.Link.steps_len)]));
+        n = v.outline.node(link[@backingInt(outline_file.Link.target)]);
+    }
+    return n;
+}
+
+test "an edit is a new root over shared cells, and every earlier version still emits what it did" {
+    const file = try editFile(3);
+    defer testing.allocator.free(file);
+    var v: Versions = undefined;
+    try v.of(file);
+    defer v.deinit();
+    const h0 = try v.heapNode(v.latest());
+    const root0 = v.outline.node(h0.node);
+    try testing.expectEqual(2, root0.kids_len);
+    var steps: std.ArrayList(u32) = .empty;
+    defer steps.deinit(testing.allocator);
+    const inner = try objectSteps(&v, h0, &.{ 0, 0 }, &steps);
+    try testing.expectEqual(2, inner.oid);
+    try testing.expectEqual(1, inner.refs_len);
+    try testing.expectEqual(@as(i32, 3), inner.bottom);
+    try appendSteps(&steps, v.outline.stepsAt(inner.bounds_steps_at, inner.bounds_steps_len));
+    var p: Program = .{};
+    defer p.deinit();
+    try p.set(steps.items, .{ .kind = .rect, .lead = 0xc4, .tag = 0x2d, .a = 0x0065_0066, .b = 0x0067_0068 });
+    const built_before = v.outline.built;
+    const moved = try v.apply(p.words.items, &.{});
+    try testing.expect(moved.cells * @sizeOf(Cell) <= 16 * 1024);
+    const before = try v.emitted(v.roots.items[0], .inflated);
+    defer testing.allocator.free(before);
+    const original = try v.emitted(v.roots.items[0], .stored);
+    defer testing.allocator.free(original);
+    try testing.expectEqualSlices(u8, file, original);
+    try v.expectReparses(v.latest());
+    const h1 = try v.heapNode(v.latest());
+    try testing.expectEqual(3, v.outline.built - built_before);
+    const moved_inner = try objectSteps(&v, h1, &.{ 0, 0 }, &steps);
+    try testing.expectEqual(@as(i32, 0x65), moved_inner.top);
+    try testing.expectEqual(v.outline.wordsAt(root0.kids_at + outline_file.link_words, 1)[0], v.outline.wordsAt(v.outline.node(h1.node).kids_at + outline_file.link_words, 1)[0]);
+    const after = try v.emitted(v.roots.items[0], .inflated);
+    defer testing.allocator.free(after);
+    try testing.expectEqualSlices(u8, before, after);
+}
+
+test "a clone is a shared subtree with fresh ids written over it, and deleting it gives the file back" {
+    const file = try editFile(0x7ffe);
+    defer testing.allocator.free(file);
+    var v: Versions = undefined;
+    try v.of(file);
+    defer v.deinit();
+    const h = try v.heapNode(v.latest());
+    var outer: std.ArrayList(u32) = .empty;
+    defer outer.deinit(testing.allocator);
+    _ = try objectSteps(&v, h, &.{0}, &outer);
+    var inner: std.ArrayList(u32) = .empty;
+    defer inner.deinit(testing.allocator);
+    _ = try objectSteps(&v, h, &.{ 0, 0 }, &inner);
+    const heap_steps = outer.items[0 .. outer.items.len - 1];
+    const at = outer.items[outer.items.len - 1] + 1;
+    var p: Program = .{};
+    defer p.deinit();
+    try p.share(v.latest(), outer.items, heap_steps, at);
+    try p.setAnchored(&.{0}, .{ .kind = .open, .lead = 0x10, .tag = 0, .a = 0x1234, .b = 0x7fff });
+    const inner_rel = inner.items[outer.items.len..];
+    try p.setAnchored(&.{ inner_rel[0], 0 }, .{ .kind = .open, .lead = 0x10, .tag = 0, .a = 0x1234, .b = 0x8000 });
+    try p.setAnchored(&.{ inner_rel[0], 2 }, .{ .kind = .ref, .lead = 0x14, .tag = 0x12, .a = 0x7fff });
+    const cloned = try v.apply(p.words.items, &.{});
+    try testing.expect(cloned.cells > 0);
+    try v.expectReparses(v.latest());
+    const h1 = try v.heapNode(v.latest());
+    const copy = v.outline.node(v.outline.wordsAt(v.outline.node(h1.node).kids_at + outline_file.link_words, 1)[0]);
+    try testing.expectEqual(0x7fff, copy.oid);
+    const wide = try emit.emitAlloc(testing.allocator, &v.store, cellAt(&v.store, v.latest(), heap_steps), .inflated, &v.codec);
+    defer testing.allocator.free(wide);
+    const plain = try emit.emitAlloc(testing.allocator, &v.store, cellAt(&v.store, v.roots.items[0], heap_steps), .inflated, &v.codec);
+    defer testing.allocator.free(plain);
+    const subtree = 9 + 11 + 8 + 9 + 11 + 6 + 2 + 2;
+    const widened = 4;
+    try testing.expectEqual(plain.len + subtree + widened, wide.len);
+    var q: Program = .{};
+    defer q.deinit();
+    try q.splice(heap_steps, at, 1, &.{});
+    _ = try v.apply(q.words.items, &.{});
+    const back = try v.emitted(v.latest(), .stored);
+    defer testing.allocator.free(back);
+    try testing.expectEqualSlices(u8, file, back);
+}
+
+test "an edit that would not decode back to itself is refused and the store is rolled back" {
+    const file = try editFile(3);
+    defer testing.allocator.free(file);
+    var v: Versions = undefined;
+    try v.of(file);
+    defer v.deinit();
+    const h = try v.heapNode(v.latest());
+    var steps: std.ArrayList(u32) = .empty;
+    defer steps.deinit(testing.allocator);
+    _ = try objectSteps(&v, h, &.{0}, &steps);
+    const mark = v.store.mark();
+    const object_steps = try testing.allocator.dupe(u32, steps.items);
+    defer testing.allocator.free(object_steps);
+    try steps.append(testing.allocator, 0);
+    var p: Program = .{};
+    defer p.deinit();
+    try p.set(steps.items, .{ .kind = .scalar, .lead = 0x24, .tag = 0x07, .a = 0x99 });
+    try testing.expectError(error.Refused, v.editor.apply(v.latest(), p.words.items, &.{}));
+    try testing.expectEqual(mark, v.store.mark());
+    var q: Program = .{};
+    defer q.deinit();
+    try q.splice(object_steps, 0, 1, &.{});
+    try testing.expectError(error.Refused, v.editor.apply(v.latest(), q.words.items, &.{}));
+    var r: Program = .{};
+    defer r.deinit();
+    try r.splice(object_steps, 1, 0, &.{.{ .kind = .scalar, .lead = 0x09, .tag = 0x00 }});
+    try testing.expectError(error.Refused, v.editor.apply(v.latest(), r.words.items, &.{}));
+    var t: Program = .{};
+    defer t.deinit();
+    try t.set(&.{@backingInt(container.ImageChild.creator)}, .{ .kind = .int, .lead = @backingInt(store_file.Word.be32), .a = 1 });
+    try testing.expectError(error.Refused, v.editor.apply(v.latest(), t.words.items, &.{}));
+    try testing.expectEqual(mark, v.store.mark());
+}
+
+test "a declared section takes an edit its decoder reads back and refuses one it does not" {
+    const file = try editFile(3);
+    defer testing.allocator.free(file);
+    var v: Versions = undefined;
+    try v.of(file);
+    defer v.deinit();
+    var bodies: std.ArrayList(Cell) = .empty;
+    defer bodies.deinit(testing.allocator);
+    const muid = &[_]u32{ @backingInt(container.ImageChild.blocks), 0, @backingInt(container.BlockChild.sections), 0, @backingInt(container.SectionChild.body) };
+    var blocks = v.store.elements(v.store.run(v.store.cell(v.latest()))[@backingInt(container.ImageChild.blocks)]);
+    const body = v.store.run(v.store.run(blocks.next().?)[@backingInt(container.BlockChild.sections)])[0];
+    const record_body = v.store.run(body)[@backingInt(container.SectionChild.body)];
+    try testing.expectEqual(.record, record_body.kind);
+    var steps: std.ArrayList(u32) = .empty;
+    defer steps.deinit(testing.allocator);
+    try steps.appendSlice(testing.allocator, muid);
+    try steps.append(testing.allocator, 0);
+    var p: Program = .{};
+    defer p.deinit();
+    try p.set(steps.items, .{ .kind = .int, .lead = @backingInt(store_file.Word.be32), .a = 9 });
+    _ = try v.apply(p.words.items, &.{});
+    try v.expectReparses(v.latest());
+    var q: Program = .{};
+    defer q.deinit();
+    try q.set(steps.items, .{ .kind = .int, .lead = @backingInt(store_file.Word.u8), .a = 9 });
+    try testing.expectError(error.Refused, v.editor.apply(v.latest(), q.words.items, &.{}));
+}
+
+test "a run that outgrows a chunk splits, and compaction keeps what the chosen roots emit" {
+    var records: [300][]const u8 = undefined;
+    for (&records) |*r| r.* = &.{ 0x24, 0x07, 0x99 };
+    const body = try heapBody(&records, &.{});
+    defer testing.allocator.free(body);
+    const file = try image(&.{.{ .tag = "BDHb", .id = 0, .payload = body }}, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    var v: Versions = undefined;
+    try v.of(file);
+    defer v.deinit();
+    const heap_steps = [_]u32{ @backingInt(container.ImageChild.blocks), 0, @backingInt(container.BlockChild.sections), 0, @backingInt(container.SectionChild.body) };
+    var c0: Program = .{};
+    defer c0.deinit();
+    try c0.share(v.latest(), &(heap_steps ++ [_]u32{ 1, 0 }), &(heap_steps ++ [_]u32{0}), 255);
+    try c0.setAnchored(&.{}, .{ .kind = .scalar, .lead = 0x24, .tag = 0x09, .a = 0x55 });
+    _ = try v.apply(c0.words.items, &.{});
+    try v.expectReparses(v.latest());
+    const heap_now = cellAt(&v.store, v.latest(), &heap_steps);
+    try testing.expectEqual(301, v.store.count(heap_now));
+    try testing.expectEqual(3, heap_now.b);
+    try testing.expectEqual(0x55, v.store.nth(heap_now, 255).?.a);
+    for (0..40) |k| {
+        var p: Program = .{};
+        defer p.deinit();
+        const added: [8]Cell = @splat(.{ .kind = .scalar, .lead = 0x24, .tag = 0x08, .a = 0x11 });
+        try p.splice(&(heap_steps ++ [_]u32{0}), @intCast(k), 0, &added);
+        _ = try v.apply(p.words.items, &.{});
+    }
+    try v.expectReparses(v.latest());
+    const first = try v.emitted(v.roots.items[0], .stored);
+    defer testing.allocator.free(first);
+    try testing.expectEqualSlices(u8, file, first);
+    const last = try v.emitted(v.latest(), .inflated);
+    defer testing.allocator.free(last);
+    const grown = try emit.emitAlloc(testing.allocator, &v.store, cellAt(&v.store, v.latest(), &heap_steps), .inflated, &v.codec);
+    defer testing.allocator.free(grown);
+    try testing.expectEqual(body.len + (40 * 8 + 1) * 3, grown.len);
+    var fresh: Store = .init(testing.allocator);
+    defer fresh.deinit();
+    var c: edit.Compactor = .{ .from = &v.store, .to = &fresh };
+    defer c.deinit();
+    const kept = try c.root(v.latest());
+    const again = try emit.emitAlloc(testing.allocator, &fresh, fresh.cell(kept), .inflated, &v.codec);
+    defer testing.allocator.free(again);
+    try testing.expectEqualSlices(u8, last, again);
+    try testing.expect(fresh.cellCount() < v.store.cellCount());
+}

@@ -11,6 +11,8 @@ pub const layouts = @import("layouts.zig");
 pub const links = @import("links.zig");
 pub const types = @import("types.zig");
 pub const context = @import("context.zig");
+pub const edit = @import("edit.zig");
+pub const outline = @import("outline.zig");
 
 pub const Cell = store.Cell;
 pub const Kind = store.Kind;

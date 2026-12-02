@@ -81,6 +81,11 @@ pub fn build(b: *std.Build) void {
         run_cells_bench.addPassthruArgs();
         b.step("cells-bench", "Time parse and emit of the cell document against today's parse").dependOn(&run_cells_bench.step);
         b.step("cells-bench-exe", "Build the cell benchmark alone").dependOn(&b.addInstallArtifact(cells_bench, .{}).step);
+        const cells_edits = b.addExecutable(.{ .name = "cells-edits", .root_module = cellsTool(b, target, optimize, "src/cells/tools/edits.zig", true) });
+        const run_cells_edits = b.addRunArtifact(cells_edits);
+        run_cells_edits.addPassthruArgs();
+        b.step("cells-edits", "Drive edits through cell versions and time them").dependOn(&run_cells_edits.step);
+        b.step("cells-edits-exe", "Build the cell edit harness alone").dependOn(&b.addInstallArtifact(cells_edits, .{}).step);
         const cells_abi = b.createModule(.{
             .root_source_file = b.path("src/cells/c_abi.zig"),
             .target = target,

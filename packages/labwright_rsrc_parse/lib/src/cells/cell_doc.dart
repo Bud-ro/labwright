@@ -114,6 +114,8 @@ final class CellDoc implements Finalizable {
     return CellDoc._(Pointer<Void>.fromAddress(out[0]))..root = root[0];
   }
 
+  factory CellDoc.adopt(Pointer<Void> doc) => CellDoc._(doc);
+
   factory CellDoc.empty() {
     final out = Uint64List(1);
     final status = _lwcNew(out.address);
@@ -125,8 +127,8 @@ final class CellDoc implements Finalizable {
   Pointer<Void> get pointer => _doc!;
   int root = 0;
   final Uint32List _out = Uint32List(1);
-  late CellSlots cellSlots;
-  late List<Uint8List> byteSlots;
+  CellSlots cellSlots = CellSlots(Int64List(0));
+  List<Uint8List> byteSlots = [];
 
   int addHeap(Uint8List body, int section, int kind) {
     final status = _lwcAddHeap(_doc!, body.address, body.length, section, kind, _out.address);
@@ -140,12 +142,19 @@ final class CellDoc implements Finalizable {
     final counts = view[_ViewWord.slotCounts.index];
     final cellCount = counts & _wordMask, byteCount = counts >> _countBits;
     final cellPointers = Pointer<Pointer<Uint32>>.fromAddress(view[_ViewWord.cellSlots.index]);
-    cellSlots = CellSlots(Int64List.fromList([for (var k = 0; k < cellCount; k++) cellPointers[k].address]));
+    final known = cellSlots.addresses;
+    if (cellCount != known.length) {
+      final grown = Int64List(cellCount)..setRange(0, known.length, known);
+      for (var k = known.length; k < cellCount; k++) {
+        grown[k] = cellPointers[k].address;
+      }
+      cellSlots = CellSlots(grown);
+    }
     final bytePointers = Pointer<Pointer<Uint8>>.fromAddress(view[_ViewWord.byteSlots.index]);
     final byteEnds = Pointer<Uint32>.fromAddress(view[_ViewWord.byteEnds.index]);
-    byteSlots = [
-      for (var k = 0; k < byteCount; k++) bytePointers[k].asTypedList(byteEnds[k] - (k << _byteShift)),
-    ];
+    for (var k = byteSlots.length; k < byteCount; k++) {
+      byteSlots.add(bytePointers[k].asTypedList(byteEnds[k] - (k << _byteShift)));
+    }
   }
 
   void dispose() {
@@ -153,7 +162,7 @@ final class CellDoc implements Finalizable {
     if (doc == null) return;
     _doc = null;
     cellSlots = CellSlots(Int64List(0));
-    byteSlots = const [];
+    byteSlots = [];
     _finalizer.detach(this);
     _lwcFree(doc);
   }

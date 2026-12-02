@@ -32,6 +32,8 @@ const Doc = struct {
     stats: cells.parse.Stats = .{},
     heaps: cells.heap.Decoder,
     summary: ?cells.summary.DerivedObjectSummary = null,
+    editor: ?cells.edit.Editor = null,
+    outline: ?cells.outline.Outline = null,
 
     fn create() error{OutOfMemory}!*Doc {
         const doc = try allocator.create(Doc);
@@ -45,7 +47,19 @@ const Doc = struct {
         return &doc.summary.?;
     }
 
+    fn editorOf(doc: *Doc) *cells.edit.Editor {
+        if (doc.editor == null) doc.editor = .init(&doc.store, &doc.codec);
+        return &doc.editor.?;
+    }
+
+    fn outlineOf(doc: *Doc) *cells.outline.Outline {
+        if (doc.outline == null) doc.outline = .init(allocator);
+        return &doc.outline.?;
+    }
+
     fn destroy(doc: *Doc) void {
+        if (doc.editor) |*editor| editor.deinit();
+        if (doc.outline) |*outline| outline.deinit();
         if (doc.summary) |*summary| summary.deinit();
         doc.heaps.deinit();
         doc.codec.deinit();
@@ -105,6 +119,71 @@ export fn lwc_summarize(doc: *Doc, heaps: [*]const HeapRef, count: usize, out: *
 
 export fn lwc_summary_shape(out: *[2]usize) void {
     out.* = .{ std.enums.values(cells.summary.Table).len, cells.summary.column_count };
+}
+
+pub const EditResult = extern struct { root: u32, cells: u32, bytes: u32 };
+
+export fn lwc_edit(doc: *Doc, root: u32, program: [*]const u32, words: usize, bytes: [*]const u8, len: usize, out: *EditResult) Status {
+    const outcome = doc.editorOf().apply(root, program[0..words], bytes[0..len]) catch |err| return statusOf(err);
+    out.* = .{ .root = outcome.root, .cells = outcome.cells, .bytes = outcome.bytes };
+    return .ok;
+}
+
+export fn lwc_emit(doc: *Doc, root: u32, mode: u32, out: ?[*]u8, cap: usize, len: *usize) Status {
+    if (root >= doc.store.cellCount()) return .malformed;
+    const image = doc.store.cell(root);
+    const target = out orelse {
+        len.* = cells.emit.bound(&doc.store, image, &doc.codec) catch |err| return statusOf(err);
+        return .ok;
+    };
+    const chosen = std.enums.fromInt(cells.emit.Mode, mode) orelse return .malformed;
+    if (chosen == .bound) return .malformed;
+    len.* = cells.emit.emit(&doc.store, image, chosen, &doc.codec, target[0..cap]) catch |err| return statusOf(err);
+    return .ok;
+}
+
+pub const OutlineView = extern struct {
+    heaps: [*]const cells.outline.HeapEntry,
+    heap_count: u32,
+    built: u32,
+    nodes: cells.outline.Slots,
+    words: cells.outline.Slots,
+    steps: cells.outline.Slots,
+};
+
+export fn lwc_outline(doc: *Doc, root: u32, out: *OutlineView) Status {
+    if (root >= doc.store.cellCount()) return .malformed;
+    const outline = doc.outlineOf();
+    const before = outline.built;
+    const heaps = outline.version(&doc.store, doc.store.cell(root)) catch |err| return statusOf(err);
+    out.* = .{
+        .heaps = heaps.ptr,
+        .heap_count = @intCast(heaps.len),
+        .built = @intCast(outline.built - before),
+        .nodes = outline.nodeSlots(),
+        .words = outline.wordSlots(),
+        .steps = outline.stepSlots(),
+    };
+    return .ok;
+}
+
+export fn lwc_compact(doc: *Doc, roots: [*]u32, count: usize, out: *?*Doc) Status {
+    out.* = null;
+    const fresh = Doc.create() catch return .out_of_memory;
+    var compactor: cells.edit.Compactor = .{ .from = &doc.store, .to = &fresh.store };
+    defer compactor.deinit();
+    for (roots[0..count]) |*root| {
+        if (root.* >= doc.store.cellCount()) {
+            fresh.destroy();
+            return .malformed;
+        }
+        root.* = compactor.root(root.*) catch |err| {
+            fresh.destroy();
+            return statusOf(err);
+        };
+    }
+    out.* = fresh;
+    return .ok;
 }
 
 export fn lwc_free(doc: ?*Doc) void {

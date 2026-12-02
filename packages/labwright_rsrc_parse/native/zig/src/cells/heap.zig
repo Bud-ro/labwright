@@ -521,7 +521,7 @@ pub const Decoder = struct {
 
     const Outcome = enum { done, unnested };
 
-    fn records(d: *Decoder, b: []const u8, nest: bool, stored_length: bool) Error!Outcome {
+    fn records(d: *Decoder, b: []const u8, from: usize, nest: bool, stored_length: bool) Error!Outcome {
         const s = d.store;
         const gpa = s.gpa;
         d.kids.clearRetainingCapacity();
@@ -530,7 +530,7 @@ pub const Decoder = struct {
         var deepest: usize = 0;
         var fallbacks: u64 = 0;
         var count: u64 = 0;
-        var p: usize = first_record;
+        var p: usize = from;
         while (p < b.len) {
             const mark = s.mark();
             const decoded = try record(s, &d.items, b, p) orelse break;
@@ -587,13 +587,33 @@ pub const Decoder = struct {
         const flags: HeapFlags = .{ .stored_length = be32(b, 0) != b.len - length_word };
         d.counts.stored_lengths += @intFromBool(flags.stored_length);
         const mark = s.mark();
-        if (try d.records(b, true, flags.stored_length) == .done) {
+        if (try d.records(b, first_record, true, flags.stored_length) == .done) {
             d.counts.nested += 1;
         } else {
             s.rollback(mark);
-            _ = try d.records(b, false, flags.stored_length);
+            _ = try d.records(b, first_record, false, flags.stored_length);
             d.counts.flat += 1;
         }
         return s.list(.heap, flags.raw(), 0, d.kids.items);
     }
+
+    pub const Unit = struct { cell: Cell, depth: usize };
+
+    pub fn unit(d: *Decoder, b: []const u8) Error!?Unit {
+        const before = d.counts.*;
+        d.counts.deepest = 0;
+        defer d.counts.deepest = @max(before.deepest, d.counts.deepest);
+        if (try d.records(b, 0, true, false) != .done) return null;
+        if (d.kids.items.len != 1 or d.counts.tails != before.tails or d.counts.fallbacks != before.fallbacks) return null;
+        return .{ .cell = d.kids.items[0], .depth = d.counts.deepest };
+    }
 };
+
+pub const Role = enum { open, plain, close };
+
+pub fn roleOf(c: Cell) Role {
+    if (c.kind == .nest) return .plain;
+    if (Lead.isClose(c.lead)) return .close;
+    if (Lead.isOpen(c.lead) and c.kind != .scalar and c.kind != .counted and c.kind != .@"opaque") return .open;
+    return .plain;
+}

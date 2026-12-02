@@ -161,7 +161,7 @@ pub const Parser = struct {
         }
     }
 
-    fn decodeSection(p: *Parser, tag: Tag, id: u32, at: u32, len: u32, ctx: *const Context) Error!Cell {
+    pub fn decodeSection(p: *Parser, tag: Tag, id: u32, at: u32, len: u32, ctx: *const Context) Error!Cell {
         const s = p.store;
         const whole: Cell = .{ .kind = .@"opaque", .a = at, .b = len };
         const family = p.familyOf(tag) orelse return whole;

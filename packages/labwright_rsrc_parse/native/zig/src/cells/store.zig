@@ -90,6 +90,23 @@ pub const Word = enum(u8) {
 
 pub const Prefix = enum(u8) { pascal };
 
+pub const Storage = enum { value, bytes, run };
+
+pub fn storageOf(kind: Kind) Storage {
+    return switch (kind) {
+        .@"opaque", .text, .counted, .array, .string, .words, .blob => .bytes,
+        .list, .chunk, .image, .block, .section, .heap, .nest, .typed, .record => .run,
+        .int, .scalar, .ref, .open, .item, .rect, .real, .constant, .zeros, .count, .length, .copy => .value,
+    };
+}
+
+pub fn chunked(kind: Kind) bool {
+    return switch (kind) {
+        .list, .chunk, .heap, .nest => true,
+        else => false,
+    };
+}
+
 pub const ByteOrder = enum(u16) { big, little };
 
 pub const fanout = 256;
@@ -103,7 +120,7 @@ pub const Error = Allocator.Error || error{TooLarge};
 
 pub const Mark = struct { cells: u32, bytes: u32 };
 
-fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) type {
+pub fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) type {
     return struct {
         const Self = @This();
         pub const per_chunk: usize = 1 << shift;
@@ -117,18 +134,18 @@ fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) type {
         len: u32 = 0,
         hint: usize = 0,
 
-        fn deinit(c: *Self, gpa: Allocator) void {
+        pub fn deinit(c: *Self, gpa: Allocator) void {
             for (c.blocks.items) |block| gpa.free(block);
             c.slots.deinit(gpa);
             c.ends.deinit(gpa);
             c.blocks.deinit(gpa);
         }
 
-        fn ptr(c: *const Self, at: u32) [*]T {
+        pub fn ptr(c: *const Self, at: u32) [*]T {
             return c.slots.items[at >> shift] + (at & mask);
         }
 
-        inline fn alloc(c: *Self, gpa: Allocator, n: usize) Error!u32 {
+        pub inline fn alloc(c: *Self, gpa: Allocator, n: usize) Error!u32 {
             const slot = c.len >> shift;
             if (slot < c.slots.items.len and n <= c.ends.items[slot] - c.len) {
                 const at = c.len;
@@ -159,10 +176,22 @@ fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) type {
             return start;
         }
 
-        fn allocated(c: *const Self) usize {
+        pub fn allocated(c: *const Self) usize {
             var total: usize = 0;
             for (c.blocks.items) |block| total += block.len * @sizeOf(T);
             return total;
+        }
+
+        pub fn holds(c: *const Self, at: u32, n: u32) bool {
+            if (n == 0) return true;
+            const slot = at >> shift;
+            return @as(u64, at) + n <= c.len and slot < c.slots.items.len and @as(u64, at) + n <= c.ends.items[slot];
+        }
+
+        pub fn put(c: *Self, gpa: Allocator, items: []const T) Error!u32 {
+            const at = try c.alloc(gpa, items.len);
+            if (items.len != 0) @memcpy(c.ptr(at)[0..items.len], items);
+            return at;
         }
     };
 }
@@ -220,6 +249,19 @@ pub const Store = struct {
         return s.cells.ptr(c.a)[0..c.b];
     }
 
+    pub fn runMut(s: *Store, c: Cell) []Cell {
+        if (c.b == 0) return &.{};
+        return s.cells.ptr(c.a)[0..c.b];
+    }
+
+    pub fn holds(s: *const Store, c: Cell) bool {
+        return switch (storageOf(c.kind)) {
+            .value => true,
+            .run => s.cells.holds(c.a, c.b),
+            .bytes => s.bytes.holds(c.a, c.b),
+        };
+    }
+
     pub fn bytesOf(s: *const Store, c: Cell) []const u8 {
         if (c.b == 0) return &.{};
         return s.bytes.ptr(c.a)[0..c.b];
@@ -237,10 +279,8 @@ pub const Store = struct {
         return .{ .kind = kind, .lead = lead, .tag = tag, .a = reserved.at, .b = @intCast(raw.len) };
     }
 
-    fn put(s: *Store, members: []const Cell) Error!u32 {
-        const at = try s.cells.alloc(s.gpa, members.len);
-        if (members.len != 0) @memcpy(s.cells.ptr(at)[0..members.len], members);
-        return at;
+    pub fn put(s: *Store, members: []const Cell) Error!u32 {
+        return s.cells.put(s.gpa, members);
     }
 
     pub fn list(s: *Store, kind: Kind, lead: u8, tag: u16, members: []const Cell) Error!Cell {
