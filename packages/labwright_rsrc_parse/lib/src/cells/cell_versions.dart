@@ -55,12 +55,9 @@ const int _tagShift = 16;
 const int _byteBits = 8;
 const int _byteMask = 0xff;
 const int _alternateBit = 1 << _byteBits;
-const int _nodeBytes = 4 * 18;
-const int _heapEntryWords = 5;
 const int _escapedLength = 0xff;
 const int _carriageReturn = 0x0d;
 const int _lineFeed = 0x0a;
-const int _be32 = 1;
 
 @Native<Int32 Function(Pointer<Void>, Uint32, Pointer<Uint32>, Size, Pointer<Uint8>, Size, Pointer<Uint32>)>(
   symbol: 'lwc_edit',
@@ -335,7 +332,7 @@ final class CellOutline {
     } else {
       _cache.length = max(node + 1, _cache.length * 2);
     }
-    final p = Pointer<Uint32>.fromAddress(_nodes.address(node, _nodeBytes));
+    final p = Pointer<Uint32>.fromAddress(_nodes.address(node, NodeWord.values.length * Uint32List.bytesPerElement));
     final kidsAt = p[NodeWord.kidsAt.index], kids = p[NodeWord.kidsLen.index];
     final children = List<CellObject>.generate(
       kids,
@@ -356,12 +353,12 @@ final class CellOutline {
         CellHeap._(
           _versions,
           root,
-          _tagText(entries[h * _heapEntryWords + _HeapWord.tag.index]),
-          entries[h * _heapEntryWords + _HeapWord.position.index],
-          objectOf(entries[h * _heapEntryWords + _HeapWord.node.index]),
+          _tagText(entries[h * _HeapWord.values.length + _HeapWord.tag.index]),
+          entries[h * _HeapWord.values.length + _HeapWord.position.index],
+          objectOf(entries[h * _HeapWord.values.length + _HeapWord.node.index]),
           _steps(
-            entries[h * _heapEntryWords + _HeapWord.stepsAt.index],
-            entries[h * _heapEntryWords + _HeapWord.stepsLen.index],
+            entries[h * _HeapWord.values.length + _HeapWord.stepsAt.index],
+            entries[h * _HeapWord.values.length + _HeapWord.stepsLen.index],
           ),
         ),
     ];
@@ -495,7 +492,7 @@ final class CellVersions {
   int allocateUid() {
     final steps = _maxUidSteps ?? (throw StateError('the file has no MUID section to allocate from'));
     final uid = cellAt(root, steps).a + 1;
-    edit(CellProgram(root)..set(steps, CellKind.integer, lead: _be32, a: uid));
+    edit(CellProgram(root)..set(steps, CellKind.integer, lead: CellWord.be32.index, a: uid));
     return uid;
   }
 
@@ -597,7 +594,7 @@ final class CellVersions {
 
     opens(place.object, const []);
     refs(place.object, const []);
-    program.set(uidSteps, CellKind.integer, lead: _be32, a: next);
+    program.set(uidSteps, CellKind.integer, lead: CellWord.be32.index, a: next);
     return program;
   }
 }

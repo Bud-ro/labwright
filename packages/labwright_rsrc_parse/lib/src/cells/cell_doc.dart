@@ -39,6 +39,8 @@ enum CellKind {
 
 enum CellStatus { ok, outOfMemory, tooLarge, refused, malformed }
 
+enum CellWord { be16, be32, u8, le16, le32 }
+
 enum ImageChild {
   formatVersion,
   fileType,
