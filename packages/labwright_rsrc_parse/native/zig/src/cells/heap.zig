@@ -1,0 +1,462 @@
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const store_file = @import("store.zig");
+const emit = @import("emit.zig");
+const Cell = store_file.Cell;
+const Store = store_file.Store;
+const Error = emit.Error;
+const Source = emit.Source;
+
+pub const Lead = enum(u8) {
+    marker = 0x02,
+    type_descriptor = 0x04,
+    close_first = 0x08,
+    close_pair_last = 0x09,
+    close_last = 0x0b,
+    open_first = 0x10,
+    open_last = 0x13,
+    ref = 0x14,
+    counted = 0xc4,
+    counted_plain = 0xc5,
+    counted_wide = 0xc6,
+    _,
+
+    fn of(byte: u8) Lead {
+        return @fromBackingInt(@intCast(byte));
+    }
+
+    pub fn isOpen(byte: u8) bool {
+        return byte >= @backingInt(Lead.open_first) and byte <= @backingInt(Lead.open_last);
+    }
+
+    pub fn isClose(byte: u8) bool {
+        return byte >= @backingInt(Lead.close_first) and byte <= @backingInt(Lead.close_last);
+    }
+
+    fn escapes(byte: u8) bool {
+        return byte == @backingInt(Lead.counted) or byte == @backingInt(Lead.counted_wide);
+    }
+};
+
+pub const ItemTag = enum(u8) {
+    short = 0xfb,
+    oid = 0xfd,
+    long = 0xfe,
+    _,
+
+    fn isListTag(byte: u8) bool {
+        return switch (@as(ItemTag, @fromBackingInt(@intCast(byte)))) {
+            .short, .oid, .long => true,
+            _ => false,
+        };
+    }
+};
+
+pub const HeapTag = packed struct(u16) {
+    id: u8,
+    alternate: bool = false,
+    short: bool = false,
+    reserved: u6 = 0,
+
+    pub fn of(c: Cell) HeapTag {
+        return @bitCast(c.tag);
+    }
+
+    pub fn raw(t: HeapTag) u16 {
+        return @bitCast(t);
+    }
+};
+
+pub const length_word = 4;
+pub const first_record = length_word;
+pub const pair_len = 2;
+pub const counted_head = 3;
+pub const escaped_head = 5;
+pub const escaped_len = 0xff;
+pub const max_escaped = std.math.maxInt(u16);
+pub const marker_id = 0xfe;
+pub const marker_width = 5;
+pub const wide_bit = 0x80;
+pub const wide_escape = [2]u8{ 0x80, 0x00 };
+pub const narrow_limit = 0x8000;
+pub const ref_items = 1;
+pub const open_items = 2;
+pub const list_count_at = 2;
+pub const list_tag_at = 3;
+pub const narrow_item = 3;
+pub const wide_item = 7;
+pub const short_item = 2;
+pub const max_nesting = 1024;
+
+const attribute_lows = [_]u4{ 4, 5, 6 };
+const value_widths = [_]struct { high: u4, width: u8 }{
+    .{ .high = 0x2, .width = 1 },
+    .{ .high = 0x4, .width = 2 },
+    .{ .high = 0x6, .width = 3 },
+    .{ .high = 0x8, .width = 4 },
+    .{ .high = 0xe, .width = 0 },
+};
+const plain_high_last = 1;
+
+fn attributeWidth(lead: u8) ?u8 {
+    const low: u4 = @truncate(lead);
+    const high: u4 = @truncate(lead >> 4);
+    if (std.mem.indexOfScalar(u4, &attribute_lows, low) == null) return null;
+    for (value_widths) |entry| {
+        if (entry.high == high) return entry.width;
+    }
+    return null;
+}
+
+const Shape = enum(u8) { none, scalar, fixed, counted, counted_escapable, ref, marker, pair_or_list };
+
+const Framing = struct { shape: Shape = .none, width: u8 = 0 };
+
+const framings: [256]Framing = table: {
+    @setEvalBranchQuota(10000);
+    var all: [256]Framing = undefined;
+    for (&all, 0..) |*f, lead| {
+        f.* = switch (Lead.of(lead)) {
+            .counted, .counted_wide => .{ .shape = .counted_escapable },
+            .counted_plain => .{ .shape = .counted },
+            .ref => .{ .shape = .ref },
+            .marker => .{ .shape = .marker, .width = marker_width },
+            .type_descriptor, .close_first, .close_pair_last => .{ .shape = .fixed },
+            else => if (lead >> 4 <= plain_high_last)
+                .{ .shape = .pair_or_list }
+            else if (attributeWidth(lead)) |width|
+                .{ .shape = .scalar, .width = width }
+            else
+                .{},
+        };
+    }
+    break :table all;
+};
+
+pub inline fn widthOf(lead: u8) ?u8 {
+    const f = framings[lead];
+    return switch (f.shape) {
+        .scalar, .marker, .fixed, .pair_or_list => f.width,
+        .none, .counted, .counted_escapable, .ref => null,
+    };
+}
+
+pub const Decoded = struct { cell: Cell, len: usize };
+
+fn be16(b: []const u8, at: usize) u16 {
+    return std.mem.readInt(u16, b[at..][0..2], .big);
+}
+
+fn be32(b: []const u8, at: usize) u32 {
+    return std.mem.readInt(u32, b[at..][0..4], .big);
+}
+
+fn scalar(b: []const u8, p: usize, width: u8) ?Decoded {
+    if (p + pair_len + width > b.len) return null;
+    var v: u64 = 0;
+    for (b[p + pair_len ..][0..width]) |byte| v = v << 8 | byte;
+    return .{ .cell = .{ .kind = .scalar, .lead = b[p], .tag = b[p + 1], .a = @truncate(v), .b = @intCast(v >> 32) }, .len = pair_len + width };
+}
+
+fn counted(s: *Store, b: []const u8, p: usize, escapable: bool) Error!?Decoded {
+    if (p + counted_head > b.len) return null;
+    var prefix: usize = counted_head;
+    var len: usize = b[p + 2];
+    const escaped = escapable and len == escaped_len;
+    if (escaped) {
+        if (p + escaped_head > b.len) return null;
+        prefix = escaped_head;
+        len = be16(b, p + 3);
+    }
+    if (p + prefix + len > b.len) return null;
+    const tag: HeapTag = .{ .id = b[p + 1], .alternate = escaped and len < escaped_len };
+    return .{ .cell = try s.data(.counted, b[p], tag.raw(), b[p + prefix ..][0..len]), .len = prefix + len };
+}
+
+fn oidAt(b: []const u8, at: usize) ?struct { value: u32, alternate: bool, len: usize } {
+    if (at + short_item > b.len) return null;
+    if (b[at] & wide_bit == 0) return .{ .value = be16(b, at), .alternate = false, .len = short_item };
+    if (at + wide_item - 1 > b.len) return null;
+    const v = be32(b, at + wide_escape.len);
+    return .{ .value = v, .alternate = v < narrow_limit, .len = wide_item - 1 };
+}
+
+fn typed(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) Error!?Decoded {
+    if (p + list_tag_at + 1 > b.len) return null;
+    const n = b[p + list_count_at];
+    const first = b[p + list_tag_at];
+    if (n == ref_items and first == @backingInt(ItemTag.oid)) {
+        const o = oidAt(b, p + list_tag_at + 1) orelse return null;
+        const tag: HeapTag = .{ .id = b[p + 1], .alternate = o.alternate };
+        return .{ .cell = .{ .kind = .ref, .lead = b[p], .tag = tag.raw(), .a = o.value }, .len = list_tag_at + 1 + o.len };
+    }
+    const class_at = p + list_tag_at + 1;
+    if (n == open_items and first == @backingInt(ItemTag.long) and class_at + narrow_item <= b.len and b[class_at + short_item] == @backingInt(ItemTag.oid)) {
+        const o = oidAt(b, class_at + narrow_item) orelse return null;
+        const tag: HeapTag = .{ .id = b[p + 1], .alternate = o.alternate };
+        return .{ .cell = .{ .kind = .open, .lead = b[p], .tag = tag.raw(), .a = be16(b, class_at), .b = o.value }, .len = list_tag_at + 1 + narrow_item + o.len };
+    }
+    const short = b[p + list_tag_at] == @backingInt(ItemTag.short);
+    items.clearRetainingCapacity();
+    try items.ensureTotalCapacity(s.gpa, n);
+    var pos: usize = p + list_tag_at;
+    if (short) {
+        pos += 1;
+        if (pos + short_item * @as(usize, n) > b.len) return null;
+        for (0..n) |_| {
+            items.appendAssumeCapacity(.{ .kind = .item, .a = be16(b, pos) });
+            pos += short_item;
+        }
+    } else {
+        for (0..n) |_| {
+            const wide = pos + 1 < b.len and b[pos] == @backingInt(ItemTag.oid) and b[pos + 1] & wide_bit != 0;
+            const step: usize = if (wide) wide_item else narrow_item;
+            if (pos + step > b.len) return null;
+            const v: u32 = if (wide) be32(b, pos + 1 + wide_escape.len) else be16(b, pos + 1);
+            const tag: HeapTag = .{ .id = 0, .alternate = wide and v < narrow_limit };
+            items.appendAssumeCapacity(.{ .kind = .item, .lead = b[pos], .tag = tag.raw(), .a = v });
+            pos += step;
+        }
+    }
+    const len = pos - p;
+    const lead = b[p];
+    const id = b[p + 1];
+    const kids = items.items;
+    if (!short and n == ref_items and kids[0].lead == @backingInt(ItemTag.oid)) {
+        const tag: HeapTag = .{ .id = id, .alternate = HeapTag.of(kids[0]).alternate };
+        return .{ .cell = .{ .kind = .ref, .lead = lead, .tag = tag.raw(), .a = kids[0].a }, .len = len };
+    }
+    if (!short and n == open_items and kids[0].lead == @backingInt(ItemTag.long) and kids[1].lead == @backingInt(ItemTag.oid)) {
+        const tag: HeapTag = .{ .id = id, .alternate = HeapTag.of(kids[1]).alternate };
+        return .{ .cell = .{ .kind = .open, .lead = lead, .tag = tag.raw(), .a = kids[0].a, .b = kids[1].a }, .len = len };
+    }
+    const tag: HeapTag = .{ .id = id, .short = short };
+    return .{ .cell = try s.list(.typed, lead, tag.raw(), kids), .len = len };
+}
+
+pub fn record(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) Error!?Decoded {
+    if (p + pair_len > b.len) return null;
+    const f = framings[b[p]];
+    switch (f.shape) {
+        .scalar, .fixed => return scalar(b, p, f.width),
+        .counted_escapable => return counted(s, b, p, true),
+        .counted => return counted(s, b, p, false),
+        .ref => {
+            if (p + list_tag_at + 1 > b.len or b[p + list_count_at] != ref_items) return null;
+            const t = b[p + list_tag_at];
+            if (t != @backingInt(ItemTag.oid) and t != @backingInt(ItemTag.long)) return null;
+            return typed(s, items, b, p);
+        },
+        .marker => return if (b[p + 1] == marker_id) scalar(b, p, marker_width) else null,
+        .pair_or_list => {
+            if (p + list_tag_at + 1 <= b.len and ItemTag.isListTag(b[p + list_tag_at])) return typed(s, items, b, p);
+            return scalar(b, p, 0);
+        },
+        .none => return null,
+    }
+}
+
+fn oid(e: anytype, tag: u32, v: u32, alternate: bool) Error!void {
+    if (!alternate and v < narrow_limit) return e.word(.value, tag, u16, @intCast(v));
+    if (alternate and v >= narrow_limit) return error.Malformed;
+    try e.put(.constant, tag, &wide_escape);
+    try e.word(.value, tag, u32, v);
+}
+
+fn head(e: anytype, tag: u32, c: Cell) Error!void {
+    try e.put(.value, tag, &.{ c.lead, HeapTag.of(c).id });
+}
+
+pub fn encode(e: anytype, c: Cell, tag: u32) Error!void {
+    const s = e.store;
+    switch (c.kind) {
+        .heap => {
+            const at = try e.reserve(.length, tag, length_word);
+            var it = s.elements(c);
+            while (it.next()) |kid| try e.cell(kid, tag);
+            try e.patchWord(at, e.at() - at - length_word);
+        },
+        .nest => {
+            var it = s.elements(c);
+            const first = it.next() orelse return error.Malformed;
+            if (!Lead.isOpen(first.lead) or !Lead.isClose(c.lead)) return error.Malformed;
+            try e.cell(first, tag);
+            while (it.next()) |kid| try e.cell(kid, tag);
+            try e.put(.value, tag, &.{ c.lead, HeapTag.of(c).id });
+        },
+        else => try encodeRecord(e, c, tag),
+    }
+}
+
+pub inline fn encodeRecord(e: anytype, c: Cell, tag: u32) Error!void {
+    const s = e.store;
+    const t = HeapTag.of(c);
+    switch (c.kind) {
+        .scalar => {
+            const width = widthOf(c.lead) orelse return error.Malformed;
+            const v = c.value();
+            if (width < @sizeOf(u64) and v >> @intCast(8 * width) != 0) return error.Malformed;
+            try head(e, tag, c);
+            var buf: [@sizeOf(u64)]u8 = undefined;
+            std.mem.writeInt(u64, &buf, v, .big);
+            try e.put(.value, tag, buf[buf.len - width ..]);
+        },
+        .counted => {
+            const payload = s.bytesOf(c);
+            const escape = Lead.escapes(c.lead) and (t.alternate or payload.len >= escaped_len);
+            if (t.alternate and (!Lead.escapes(c.lead) or payload.len >= escaped_len)) return error.Malformed;
+            try head(e, tag, c);
+            if (escape) {
+                if (payload.len > max_escaped) return error.Malformed;
+                try e.put(.length, tag, &.{escaped_len});
+                try e.word(.length, tag, u16, @intCast(payload.len));
+            } else {
+                if (payload.len > escaped_len or (payload.len == escaped_len and Lead.escapes(c.lead))) return error.Malformed;
+                try e.put(.length, tag, &.{@intCast(payload.len)});
+            }
+            try e.put(.blob, tag, payload);
+        },
+        .ref => {
+            try head(e, tag, c);
+            try e.put(.constant, tag, &.{ ref_items, @backingInt(ItemTag.oid) });
+            try oid(e, tag, c.a, t.alternate);
+        },
+        .open => {
+            if (c.a > std.math.maxInt(u16)) return error.Malformed;
+            try head(e, tag, c);
+            try e.put(.constant, tag, &.{ open_items, @backingInt(ItemTag.long) });
+            try e.word(.value, tag, u16, @intCast(c.a));
+            try e.put(.constant, tag, &.{@backingInt(ItemTag.oid)});
+            try oid(e, tag, c.b, t.alternate);
+        },
+        .typed => {
+            const items = s.run(c);
+            if (items.len > std.math.maxInt(u8)) return error.Malformed;
+            try head(e, tag, c);
+            try e.put(.count, tag, &.{@intCast(items.len)});
+            if (t.short) try e.put(.constant, tag, &.{@backingInt(ItemTag.short)});
+            for (items) |item| {
+                if (item.kind != .item) return error.Malformed;
+                const alternate = HeapTag.of(item).alternate;
+                if (t.short) {
+                    if (item.a > std.math.maxInt(u16) or alternate) return error.Malformed;
+                    try e.word(.value, tag, u16, @intCast(item.a));
+                    continue;
+                }
+                try e.put(.value, tag, &.{item.lead});
+                if (item.lead == @backingInt(ItemTag.oid)) {
+                    try oid(e, tag, item.a, alternate);
+                } else {
+                    if (item.a > std.math.maxInt(u16) or alternate) return error.Malformed;
+                    try e.word(.value, tag, u16, @intCast(item.a));
+                }
+            }
+        },
+        else => return error.Malformed,
+    }
+}
+
+pub const Counts = struct {
+    heaps: u64 = 0,
+    nested: u64 = 0,
+    flat: u64 = 0,
+    whole_opaque: u64 = 0,
+    records: u64 = 0,
+    fallbacks: u64 = 0,
+    tails: u64 = 0,
+    tail_bytes: u64 = 0,
+    deepest: u64 = 0,
+};
+
+pub const Decoder = struct {
+    store: *Store,
+    gate: bool,
+    counts: *Counts,
+    kids: std.ArrayList(Cell) = .empty,
+    frames: std.ArrayList(usize) = .empty,
+    items: std.ArrayList(Cell) = .empty,
+
+    pub fn deinit(d: *Decoder) void {
+        const gpa = d.store.gpa;
+        d.kids.deinit(gpa);
+        d.frames.deinit(gpa);
+        d.items.deinit(gpa);
+    }
+
+    inline fn reproduces(d: *Decoder, c: Cell, source: []const u8) bool {
+        var sink: emit.Compare = .{ .expected = source };
+        var e: emit.Encoder(emit.Compare) = .{ .store = d.store, .sink = &sink, .mode = .inflated };
+        encodeRecord(&e, c, 0) catch return false;
+        return sink.len == source.len;
+    }
+
+    const Outcome = enum { done, unnested };
+
+    fn records(d: *Decoder, b: []const u8, nest: bool) Error!Outcome {
+        const s = d.store;
+        const gpa = s.gpa;
+        d.kids.clearRetainingCapacity();
+        d.frames.clearRetainingCapacity();
+        var deepest: usize = 0;
+        var fallbacks: u64 = 0;
+        var count: u64 = 0;
+        var p: usize = first_record;
+        while (p < b.len) {
+            const mark = s.mark();
+            const decoded = try record(s, &d.items, b, p) orelse break;
+            const source = b[p..][0..decoded.len];
+            p += decoded.len;
+            count += 1;
+            var c = decoded.cell;
+            if (d.gate and !d.reproduces(c, source)) {
+                s.rollback(mark);
+                c = try s.data(.@"opaque", 0, 0, source);
+                fallbacks += 1;
+            }
+            if (nest and c.kind != .@"opaque") {
+                if (Lead.isOpen(c.lead) and c.kind != .scalar and c.kind != .counted) {
+                    if (d.frames.items.len == max_nesting) return .unnested;
+                    try d.frames.append(gpa, d.kids.items.len);
+                    deepest = @max(deepest, d.frames.items.len);
+                } else if (Lead.isClose(c.lead)) {
+                    const start = d.frames.pop() orelse return .unnested;
+                    if (c.kind != .scalar or widthOf(c.lead) != 0) return .unnested;
+                    const nested = try s.list(.nest, c.lead, c.tag, d.kids.items[start..]);
+                    d.kids.shrinkRetainingCapacity(start);
+                    d.kids.appendAssumeCapacity(nested);
+                    continue;
+                }
+            }
+            if (d.kids.items.len == d.kids.capacity) try d.kids.ensureUnusedCapacity(gpa, 1);
+            d.kids.appendAssumeCapacity(c);
+        }
+        if (nest and d.frames.items.len != 0) return .unnested;
+        if (p < b.len) {
+            try d.kids.append(gpa, try s.data(.@"opaque", 0, 0, b[p..]));
+            d.counts.tails += 1;
+            d.counts.tail_bytes += b.len - p;
+        }
+        d.counts.records += count;
+        d.counts.fallbacks += fallbacks;
+        d.counts.deepest = @max(d.counts.deepest, deepest);
+        return .done;
+    }
+
+    pub fn body(d: *Decoder, b: []const u8) Error!Cell {
+        const s = d.store;
+        d.counts.heaps += 1;
+        if (b.len < length_word or be32(b, 0) != b.len - length_word) {
+            d.counts.whole_opaque += 1;
+            return s.data(.@"opaque", 0, 0, b);
+        }
+        const mark = s.mark();
+        if (try d.records(b, true) == .done) {
+            d.counts.nested += 1;
+        } else {
+            s.rollback(mark);
+            _ = try d.records(b, false);
+            d.counts.flat += 1;
+        }
+        return s.list(.heap, 0, 0, d.kids.items);
+    }
+};

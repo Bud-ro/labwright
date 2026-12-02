@@ -1,0 +1,382 @@
+const std = @import("std");
+const testing = std.testing;
+const store_file = @import("store.zig");
+const container = @import("container.zig");
+const heap = @import("heap.zig");
+const emit = @import("emit.zig");
+const deflate = @import("deflate.zig");
+const parse = @import("parse.zig");
+const ledger = @import("ledger.zig");
+const Cell = store_file.Cell;
+const Store = store_file.Store;
+
+const Section = struct {
+    tag: *const [4]u8,
+    id: u32,
+    payload: []const u8,
+    name: ?[]const u8 = null,
+    word16: u32 = 0,
+};
+
+fn be32(list: *std.ArrayList(u8), v: u32) !void {
+    var buf: [4]u8 = undefined;
+    std.mem.writeInt(u32, &buf, v, .big);
+    try list.appendSlice(testing.allocator, &buf);
+}
+
+fn image(sections: []const Section, reserved: [3]u32) ![]u8 {
+    const gpa = testing.allocator;
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    try out.appendNTimes(gpa, 0, container.header_size);
+    var sec_rel: [16]u32 = undefined;
+    for (sections, 0..) |section, k| {
+        sec_rel[k] = @intCast(out.items.len - container.header_size);
+        try be32(&out, @intCast(section.payload.len));
+        try out.appendSlice(gpa, section.payload);
+        while (out.items.len % container.alignment != 0) try out.append(gpa, 0);
+    }
+    const info = out.items.len;
+    try out.appendNTimes(gpa, 0, container.header_size);
+    for (reserved) |r| try be32(&out, r);
+    var tags: [16]*const [4]u8 = undefined;
+    var counts: [16]u32 = undefined;
+    var blocks: usize = 0;
+    for (sections, 0..) |section, k| {
+        if (k == 0 or !std.mem.eql(u8, section.tag, sections[k - 1].tag)) {
+            tags[blocks] = section.tag;
+            counts[blocks] = 0;
+            blocks += 1;
+        }
+        counts[blocks - 1] += 1;
+    }
+    const list_rel: u32 = @intCast(out.items.len + 8 - info);
+    try be32(&out, list_rel);
+    try be32(&out, @intCast(list_rel + 4 + 12 * blocks + 20 * sections.len));
+    try be32(&out, @intCast(blocks - 1));
+    var before: u32 = 0;
+    for (tags[0..blocks], counts[0..blocks]) |t, n| {
+        try out.appendSlice(gpa, t);
+        try be32(&out, n - 1);
+        try be32(&out, @intCast(4 + 12 * blocks + 20 * before));
+        before += n;
+    }
+    var name_at: u32 = 0;
+    for (sections, 0..) |section, k| {
+        try be32(&out, section.id);
+        if (section.name) |name| {
+            try be32(&out, name_at);
+            name_at += @intCast(1 + name.len);
+        } else try be32(&out, container.unnamed);
+        try be32(&out, 0);
+        try be32(&out, sec_rel[k]);
+        try be32(&out, section.word16);
+    }
+    for (sections) |section| if (section.name) |name| {
+        try out.append(gpa, @intCast(name.len));
+        try out.appendSlice(gpa, name);
+    };
+    const header = out.items[0..container.header_size];
+    @memcpy(header[0..container.magic.len], container.magic);
+    std.mem.writeInt(u16, header[6..8], 3, .big);
+    @memcpy(header[8..12], "LVIN");
+    @memcpy(header[12..16], "LBVW");
+    std.mem.writeInt(u32, header[16..20], @intCast(info), .big);
+    std.mem.writeInt(u32, header[20..24], @intCast(out.items.len - info), .big);
+    std.mem.writeInt(u32, header[24..28], container.header_size, .big);
+    std.mem.writeInt(u32, header[28..32], @intCast(info - container.header_size), .big);
+    @memcpy(out.items[info..][0..container.header_size], out.items[0..container.header_size]);
+    return out.toOwnedSlice(gpa);
+}
+
+const Doc = struct {
+    store: Store,
+    codec: deflate.Codec = .{},
+    stats: parse.Stats = .{},
+    root: Cell = undefined,
+
+    fn deinit(d: *Doc) void {
+        d.store.deinit();
+        d.codec.deinit();
+    }
+
+    fn emitted(d: *Doc, mode: emit.Mode) ![]u8 {
+        return emit.emitAlloc(testing.allocator, &d.store, d.root, mode, &d.codec);
+    }
+};
+
+fn parsed(file: []const u8) !Doc {
+    var d: Doc = .{ .store = .init(testing.allocator) };
+    errdefer d.deinit();
+    const root = try parse.parse(&d.store, &d.codec, file, .{}, &d.stats);
+    d.root = d.store.cell(root);
+    return d;
+}
+
+fn expectRoundTrip(file: []const u8) !Doc {
+    var d = try parsed(file);
+    errdefer d.deinit();
+    const out = try d.emitted(.stored);
+    defer testing.allocator.free(out);
+    try testing.expectEqualSlices(u8, file, out);
+    return d;
+}
+
+test "a plain image is values, two orders and opaque bodies, and emits byte for byte" {
+    const file = try image(&.{
+        .{ .tag = "LVSR", .id = 0, .payload = "abcdefg", .name = "x" },
+        .{ .tag = "vers", .id = 4, .payload = "12345678", .word16 = 9 },
+        .{ .tag = "vers", .id = 7, .payload = "", .name = "seven" },
+    }, .{ 1, 2, 3 });
+    defer testing.allocator.free(file);
+    var d = try expectRoundTrip(file);
+    defer d.deinit();
+    try testing.expectEqual(.image, d.root.kind);
+    try testing.expectEqual(1, d.stats.images);
+    const kids = d.store.run(d.root);
+    try testing.expectEqual(2, kids[@backingInt(container.ImageChild.reserved1)].value());
+    try testing.expectEqual(0, d.store.count(kids[@backingInt(container.ImageChild.data_order)]));
+    try testing.expectEqual(0, d.store.count(kids[@backingInt(container.ImageChild.name_order)]));
+}
+
+test "a section stored out of descriptor order keeps that order as structure" {
+    const file = try image(&.{
+        .{ .tag = "LVSR", .id = 0, .payload = "first" },
+        .{ .tag = "LVSR", .id = 1, .payload = "second!" },
+    }, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    const info: usize = std.mem.readInt(u32, file[16..20], .big);
+    const first_desc = info + 0x34 + 4 + 12;
+    const swapped = try testing.allocator.dupe(u8, file);
+    defer testing.allocator.free(swapped);
+    const a = file[container.header_size + 4 ..][0..5];
+    const b = file[container.header_size + 12 + 4 ..][0..7];
+    std.mem.writeInt(u32, swapped[32..36], 7, .big);
+    @memcpy(swapped[36..43], b);
+    swapped[43] = 0;
+    std.mem.writeInt(u32, swapped[44..48], 5, .big);
+    @memcpy(swapped[48..53], a);
+    @memset(swapped[53..56], 0);
+    std.mem.writeInt(u32, swapped[first_desc + 12 ..][0..4], 12, .big);
+    std.mem.writeInt(u32, swapped[first_desc + 20 + 12 ..][0..4], 0, .big);
+    var d = try expectRoundTrip(swapped);
+    defer d.deinit();
+    const order = d.store.run(d.root)[@backingInt(container.ImageChild.data_order)];
+    try testing.expectEqual(2, d.store.count(order));
+    try testing.expectEqual(1, d.store.nth(order, 0).?.value());
+}
+
+test "a container that breaks an implied rule is refused" {
+    const file = try image(&.{.{ .tag = "LVSR", .id = 0, .payload = "abc" }}, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    const info: usize = std.mem.readInt(u32, file[16..20], .big);
+    const broken = try testing.allocator.dupe(u8, file);
+    defer testing.allocator.free(broken);
+    broken[info + 0x34 + 4 + 12 + 8 + 3] = 1;
+    var s: Store = .init(testing.allocator);
+    defer s.deinit();
+    var codec: deflate.Codec = .{};
+    defer codec.deinit();
+    var stats: parse.Stats = .{};
+    try testing.expectError(error.Refused, parse.parse(&s, &codec, broken, .{}, &stats));
+    broken[info + 0x34 + 4 + 12 + 8 + 3] = 0;
+    broken[32 + 4 + 3] = 7;
+    try testing.expectError(error.Refused, parse.parse(&s, &codec, broken, .{}, &stats));
+    try testing.expectEqual(2, stats.container_fallbacks);
+}
+
+fn compressed(codec: *deflate.Codec, body: []const u8) ![]u8 {
+    const out = try testing.allocator.alloc(u8, deflate.declared_len + codec.bound(body.len));
+    std.mem.writeInt(u32, out[0..4], @intCast(body.len), .big);
+    const n = try codec.compress(body, out[4..]);
+    return testing.allocator.realloc(out, 4 + n);
+}
+
+test "a compressed section holds its inflated body and round-trips through libdeflate" {
+    var codec: deflate.Codec = .{};
+    defer codec.deinit();
+    var body: [720]u8 = undefined;
+    for (&body, 0..) |*byte, i| byte.* = "the inflated body "[i % 18];
+    const stored = try compressed(&codec, &body);
+    defer testing.allocator.free(stored);
+    const file = try image(&.{ .{ .tag = "LVSR", .id = 0, .payload = "plain" }, .{ .tag = "VCTP", .id = 0, .payload = stored } }, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    const plain = try image(&.{ .{ .tag = "LVSR", .id = 0, .payload = "plain" }, .{ .tag = "VCTP", .id = 0, .payload = &body } }, container.reserved_defaults);
+    defer testing.allocator.free(plain);
+    var d = try parsed(file);
+    defer d.deinit();
+    try testing.expectEqual(1, d.stats.envelopes);
+    const inflated = try d.emitted(.inflated);
+    defer testing.allocator.free(inflated);
+    try testing.expectEqualSlices(u8, plain, inflated);
+    const again = try d.emitted(.stored);
+    defer testing.allocator.free(again);
+    var e = try parsed(again);
+    defer e.deinit();
+    const back = try e.emitted(.inflated);
+    defer testing.allocator.free(back);
+    try testing.expectEqualSlices(u8, plain, back);
+}
+
+const heap_records = [_][]const u8{
+    &.{ 0x10, 0x01, 0x02, 0xfe, 0x00, 0x2a, 0xfd, 0x00, 0x05 },
+    &.{ 0x24, 0x07, 0x99 },
+    &.{ 0x44, 0x08, 0x12, 0x34 },
+    &.{ 0x64, 0x09, 0x01, 0x02, 0x03 },
+    &.{ 0x84, 0x0a, 0x01, 0x02, 0x03, 0x04 },
+    &.{ 0xe4, 0x0b },
+    &.{ 0xc4, 0x0c, 0x03, 'a', 'b', 'c' },
+    &.{ 0xc6, 0x0d, 0xff, 0x00, 0x02, 'h', 'i' },
+    &.{ 0x11, 0x0e, 0x03, 0xfe, 0x00, 0x01, 0xfe, 0x00, 0x02, 0xfd, 0x80, 0x00, 0x00, 0x01, 0x00, 0x00 },
+    &.{ 0x14, 0x0f, 0x01, 0xfd, 0x80, 0x00, 0x00, 0x00, 0x00, 0x07 },
+    &.{ 0x1d, 0x10, 0x02, 0xfb, 0x00, 0x01, 0x00, 0x02 },
+    &.{ 0x02, 0xfe, 0x01, 0x02, 0x03, 0x04, 0x05 },
+    &.{ 0x1c, 0x11 },
+    &.{ 0x08, 0x0e },
+    &.{ 0x09, 0x01 },
+    &.{ 0x14, 0x12, 0x01, 0xfd, 0x7f, 0xff },
+};
+
+fn heapBody(records: []const []const u8, tail: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(testing.allocator);
+    try out.appendNTimes(testing.allocator, 0, heap.length_word);
+    for (records) |r| try out.appendSlice(testing.allocator, r);
+    try out.appendSlice(testing.allocator, tail);
+    std.mem.writeInt(u32, out.items[0..4], @intCast(out.items.len - 4), .big);
+    return out.toOwnedSlice(testing.allocator);
+}
+
+fn heapDoc(body: []const u8) !Doc {
+    const file = try image(&.{.{ .tag = "BDHb", .id = 0, .payload = body }}, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    return expectRoundTrip(file);
+}
+
+fn heapOf(d: *const Doc) Cell {
+    var blocks = d.store.elements(d.store.run(d.root)[@backingInt(container.ImageChild.blocks)]);
+    const sections = d.store.run(blocks.next().?)[@backingInt(container.BlockChild.sections)];
+    return d.store.run(d.store.nth(sections, 0).?)[@backingInt(container.SectionChild.body)];
+}
+
+test "every record shape of a heap re-encodes, objects nest, and non-canonical forms are kept" {
+    var long: [300]u8 = undefined;
+    for (&long, 0..) |*byte, i| byte.* = @truncate(i);
+    var escaped: std.ArrayList(u8) = .empty;
+    defer escaped.deinit(testing.allocator);
+    try escaped.appendSlice(testing.allocator, &.{ 0xc4, 0x13, 0xff, 0x01, 0x2c });
+    try escaped.appendSlice(testing.allocator, &long);
+    var records: [heap_records.len + 1][]const u8 = undefined;
+    @memcpy(records[0..heap_records.len], &heap_records);
+    records[heap_records.len] = escaped.items;
+    const body = try heapBody(&records, &.{ 0xff, 0x00, 0x01 });
+    defer testing.allocator.free(body);
+    var d = try heapDoc(body);
+    defer d.deinit();
+    try testing.expectEqual(1, d.stats.heap.nested);
+    try testing.expectEqual(0, d.stats.heap.fallbacks);
+    try testing.expectEqual(1, d.stats.heap.tails);
+    try testing.expectEqual(2, d.stats.heap.deepest);
+    const h = heapOf(&d);
+    try testing.expectEqual(.heap, h.kind);
+    var it = d.store.elements(h);
+    const object = it.next().?;
+    try testing.expectEqual(.nest, object.kind);
+    try testing.expectEqual(0x09, object.lead);
+    try testing.expectEqual(.open, d.store.nth(object, 0).?.kind);
+    var kinds: std.ArrayList(store_file.Kind) = .empty;
+    defer kinds.deinit(testing.allocator);
+    while (it.next()) |c| try kinds.append(testing.allocator, c.kind);
+    try testing.expectEqualSlices(store_file.Kind, &.{ .ref, .counted, .@"opaque" }, kinds.items);
+    try testing.expectEqual(2, alternates(&d.store, object));
+}
+
+fn alternates(s: *const Store, c: Cell) usize {
+    var n: usize = 0;
+    var it = s.elements(c);
+    while (it.next()) |kid| switch (kid.kind) {
+        .counted, .ref => n += @intFromBool(heap.HeapTag.of(kid).alternate),
+        .nest => n += alternates(s, kid),
+        else => {},
+    };
+    return n;
+}
+
+test "a heap whose closes do not match its opens is kept flat" {
+    const body = try heapBody(&.{ heap_records[1], heap_records[13], heap_records[0] }, "");
+    defer testing.allocator.free(body);
+    var d = try heapDoc(body);
+    defer d.deinit();
+    try testing.expectEqual(1, d.stats.heap.flat);
+    try testing.expectEqual(3, d.store.count(heapOf(&d)));
+}
+
+test "a record that does not re-encode stays its own opaque bytes and the heap still nests" {
+    const odd = [_]u8{ 0x14, 0x0f, 0x01, 0xfd, 0x81, 0x00, 0x00, 0x00, 0x00, 0x07 };
+    const body = try heapBody(&.{ heap_records[0], &odd, heap_records[14] }, "");
+    defer testing.allocator.free(body);
+    var d = try heapDoc(body);
+    defer d.deinit();
+    try testing.expectEqual(1, d.stats.heap.fallbacks);
+    try testing.expectEqual(1, d.stats.heap.nested);
+    const object = d.store.nth(heapOf(&d), 0).?;
+    try testing.expectEqual(.@"opaque", d.store.nth(object, 1).?.kind);
+}
+
+test "a heap whose length word disagrees with its body is one opaque span" {
+    const body = try heapBody(&.{heap_records[1]}, "");
+    defer testing.allocator.free(body);
+    body[3] +%= 1;
+    var d = try heapDoc(body);
+    defer d.deinit();
+    try testing.expectEqual(1, d.stats.heap.whole_opaque);
+    try testing.expectEqual(.@"opaque", heapOf(&d).kind);
+}
+
+test "an instance file is a child image and the ledger classifies every byte" {
+    const heap_body = try heapBody(&.{ heap_records[0], heap_records[14] }, "");
+    defer testing.allocator.free(heap_body);
+    const inner = try image(&.{.{ .tag = "BDHb", .id = 0, .payload = heap_body }}, container.reserved_defaults);
+    defer testing.allocator.free(inner);
+    const outer = try image(&.{ .{ .tag = "VINS", .id = 0, .payload = "\x00\x00\x00\x01" }, .{ .tag = "VINS", .id = 1, .payload = inner, .name = "inner.vi" } }, container.reserved_defaults);
+    defer testing.allocator.free(outer);
+    var d = try expectRoundTrip(outer);
+    defer d.deinit();
+    try testing.expectEqual(2, d.stats.images);
+    var l: ledger.Ledger = .{ .gpa = testing.allocator };
+    defer l.deinit();
+    var e: emit.Encoder(ledger.Ledger) = .{ .store = &d.store, .sink = &l, .mode = .inflated };
+    try e.cell(d.root, 0);
+    try testing.expectEqual(outer.len, l.len);
+    const bdhb = l.rows.get(std.mem.readInt(u32, "BDHb", .big)).?;
+    try testing.expectEqual(heap_records[0].len + heap_records[14].len, bdhb.get(.value) + bdhb.get(.constant));
+    try testing.expectEqual(heap.length_word, bdhb.get(.length));
+    try testing.expectEqual(2 * container.magic.len + 3 * container.word_size, l.rows.get(container.ledger_tag).?.get(.constant));
+}
+
+test "cells and bytes never move once written and runs never straddle a chunk" {
+    var s: Store = .init(testing.allocator);
+    defer s.deinit();
+    var held: std.ArrayList(struct { cell: Cell, first: Cell, ptr: [*]const Cell }) = .empty;
+    defer held.deinit(testing.allocator);
+    var members: [store_file.fanout]Cell = undefined;
+    for (&members, 0..) |*m, i| m.* = .{ .kind = .int, .a = @intCast(i) };
+    for (0..200) |i| {
+        const n = 1 + (i * 37) % store_file.fanout;
+        const c = try s.list(.list, 0, 0, members[0..n]);
+        const kids = s.run(c);
+        try held.append(testing.allocator, .{ .cell = c, .first = kids[0], .ptr = kids.ptr });
+        try testing.expectEqual(c.a >> store_file.cell_chunk_shift, (c.a + c.b - 1) >> store_file.cell_chunk_shift);
+    }
+    const big = try s.data(.@"opaque", 0, 0, &(@as([3 << store_file.byte_chunk_shift]u8, @splat(7))));
+    const small = try s.data(.@"opaque", 0, 0, "after");
+    for (held.items) |h| {
+        try testing.expectEqual(h.ptr, s.run(h.cell).ptr);
+        try testing.expectEqual(h.first, s.run(h.cell)[0]);
+    }
+    try testing.expect(std.mem.allEqual(u8, s.bytesOf(big), 7));
+    try testing.expectEqualStrings("after", s.bytesOf(small));
+    const wide = try s.list(.list, 0, 0, &(@as([3 * store_file.fanout + 5]Cell, @splat(.{ .kind = .int, .a = 3 }))));
+    try testing.expectEqual(3 * store_file.fanout + 5, s.count(wide));
+    try testing.expectEqual(3, s.nth(wide, 3 * store_file.fanout + 4).?.a);
+}

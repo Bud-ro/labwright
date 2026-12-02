@@ -67,6 +67,20 @@ pub fn build(b: *std.Build) void {
         b.step("laws", "Hold a directory of VIs to the corpus laws and their committed snapshots").dependOn(&run_laws.step);
         b.step("laws-exe", "Build the law harness alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = lawsModule(b, target, .safe) })).step);
+
+        const cells_test = b.addTest(.{ .root_module = cellsTool(b, target, .safe, "src/cells/root.zig", false) });
+        b.step("cells-test", "Run the unit tests of the cell document").dependOn(&b.addRunArtifact(cells_test).step);
+        const cells_laws = b.addExecutable(.{ .name = "cells-laws", .root_module = cellsTool(b, target, laws_optimize, "src/cells/tools/laws.zig", true) });
+        const run_cells_laws = b.addRunArtifact(cells_laws);
+        run_cells_laws.addDirectoryArg(b.path(goldens_dir));
+        run_cells_laws.addPassthruArgs();
+        b.step("cells-laws", "Hold a directory of VIs to the round trip of the cell document and its ledger golden").dependOn(&run_cells_laws.step);
+        b.step("cells-laws-exe", "Build the cell law harness alone").dependOn(&b.addInstallArtifact(cells_laws, .{}).step);
+        const cells_bench = b.addExecutable(.{ .name = "cells-bench", .root_module = cellsTool(b, target, optimize, "src/cells/tools/bench.zig", true) });
+        const run_cells_bench = b.addRunArtifact(cells_bench);
+        run_cells_bench.addPassthruArgs();
+        b.step("cells-bench", "Time parse and emit of the cell document against today's parse").dependOn(&run_cells_bench.step);
+        b.step("cells-bench-exe", "Build the cell benchmark alone").dependOn(&b.addInstallArtifact(cells_bench, .{}).step);
     }
 
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
@@ -92,6 +106,39 @@ fn useLibdeflate(b: *std.Build, core: *std.Build.Module) void {
         .root = b.dependency("libdeflate", .{}).path("lib"),
         .files = &.{ "deflate_decompress.c", "zlib_decompress.c", "adler32.c", "x86/cpu_features.c", "arm/cpu_features.c" },
         .flags = &.{ "-DFREESTANDING", "-ffreestanding", "-fvisibility=hidden" },
+    });
+}
+
+fn cellsTool(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.Optimize, root: []const u8, harness: bool) *std.Build.Module {
+    const core = coreModule(b, target, optimize);
+    const cells = b.createModule(.{
+        .root_source_file = b.path("src/cells/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "labwright_rsrc", .module = core }},
+    });
+    cells.addCSourceFiles(.{
+        .root = b.dependency("libdeflate", .{}).path("lib"),
+        .files = &.{ "deflate_compress.c", "zlib_compress.c" },
+        .flags = &.{ "-DFREESTANDING", "-ffreestanding", "-fvisibility=hidden" },
+    });
+    if (!harness) return cells;
+    const corpus = b.createModule(.{
+        .root_source_file = b.path("src/laws/corpus.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "labwright_rsrc", .module = core }},
+    });
+    return b.createModule(.{
+        .root_source_file = b.path(root),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .imports = &.{
+            .{ .name = "labwright_rsrc", .module = core },
+            .{ .name = "cells", .module = cells },
+            .{ .name = "corpus", .module = corpus },
+        },
     });
 }
 

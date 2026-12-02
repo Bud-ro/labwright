@@ -1,0 +1,149 @@
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const lw = @import("labwright_rsrc");
+const cells = @import("cells");
+const corpus = @import("corpus");
+const Store = cells.Store;
+
+const bench_extensions = [_][]const u8{ ".vi", ".ctl", ".vim", ".vit", ".ctt" };
+const all_flag = "--all";
+const only_flag = "--only=";
+const default_runs = 3;
+const usage_exit = 2;
+
+const Builder = std.meta.Child(@typeInfo(@TypeOf(lw.heap.walkHeaps)).@"fn".param_types[0].?);
+
+const Variant = enum { no_heaps, today_full, today_layers, cells_gated, cells_ungated, cells_gated_top, cells_ungated_top, emit_inflated, emit_stored };
+
+const Sizes = struct { file: u64 = 0, cells: u64 = 0, pool: u64 = 0, allocated: u64 = 0 };
+
+fn isBenchFile(path: []const u8) bool {
+    for (bench_extensions) |extension| {
+        if (path.len >= extension.len and std.ascii.eqlIgnoreCase(path[path.len - extension.len ..], extension)) return true;
+    }
+    return false;
+}
+
+fn todayLayers(gpa: Allocator, file: []const u8) !void {
+    var b: Builder = .{ .gpa = gpa };
+    defer b.deinit();
+    var diagnostic: lw.Diagnostic = .{};
+    try lw.container.parse(&b, file, &diagnostic);
+    try lw.inflate.inflateSections(&b, file);
+    try lw.heap.walkHeaps(&b, file);
+}
+
+fn cellsParse(gpa: Allocator, codec: *cells.Codec, file: []const u8, options: cells.parse.Options, sizes: ?*Sizes) !void {
+    var store: Store = .init(gpa);
+    defer store.deinit();
+    var stats: cells.parse.Stats = .{};
+    _ = try cells.parse.parse(&store, codec, file, options, &stats);
+    if (sizes) |s| {
+        s.file += file.len;
+        s.cells += @as(u64, store.cellCount()) * @sizeOf(cells.Cell);
+        s.pool += store.byteCount();
+        s.allocated += store.allocatedCells() + store.allocatedPool();
+    }
+}
+
+fn now(io: std.Io) std.Io.Timestamp {
+    return std.Io.Clock.cpu_thread.now(io);
+}
+
+fn run(io: std.Io, gpa: Allocator, files: []const []const u8, variant: Variant, sizes: ?*Sizes) !struct { seconds: f64, wall: f64, failures: usize } {
+    var codec: cells.Codec = .{};
+    defer codec.deinit();
+    var failures: usize = 0;
+    var spent: i96 = 0;
+    const wall_start = std.Io.Timestamp.now(io, .awake);
+    for (files) |file| {
+        const start = now(io);
+        const outcome: anyerror!void = switch (variant) {
+            .no_heaps => cellsParse(gpa, &codec, file, .{ .depth = 0, .heaps = false }, null),
+            .today_full => if (lw.Doc.parse(gpa, file, .{})) |doc| doc.deinit(gpa) else |err| err,
+            .today_layers => todayLayers(gpa, file),
+            .cells_gated => cellsParse(gpa, &codec, file, .{}, sizes),
+            .cells_ungated => cellsParse(gpa, &codec, file, .{ .gate = false }, null),
+            .cells_gated_top => cellsParse(gpa, &codec, file, .{ .depth = 0 }, null),
+            .cells_ungated_top => cellsParse(gpa, &codec, file, .{ .gate = false, .depth = 0 }, null),
+            .emit_inflated, .emit_stored => {
+                var store: Store = .init(gpa);
+                defer store.deinit();
+                var stats: cells.parse.Stats = .{};
+                const root = cells.parse.parse(&store, &codec, file, .{}, &stats) catch {
+                    failures += 1;
+                    continue;
+                };
+                const emitted_at = now(io);
+                const out = try cells.emit.emitAlloc(gpa, &store, store.cell(root), if (variant == .emit_stored) .stored else .inflated, &codec);
+                gpa.free(out);
+                spent += emitted_at.durationTo(now(io)).toNanoseconds();
+                continue;
+            },
+        };
+        spent += start.durationTo(now(io)).toNanoseconds();
+        outcome catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            else => failures += 1,
+        };
+    }
+    const wall = wall_start.durationTo(std.Io.Timestamp.now(io, .awake)).toNanoseconds();
+    return .{ .seconds = @as(f64, @floatFromInt(spent)) / std.time.ns_per_s, .wall = @as(f64, @floatFromInt(wall)) / std.time.ns_per_s, .failures = failures };
+}
+
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
+    const arena = init.arena.allocator();
+    const gpa = std.heap.c_allocator;
+    const args = try init.minimal.args.toSlice(arena);
+    var dir: ?[]const u8 = null;
+    var all = false;
+    var runs: usize = default_runs;
+    var only: ?Variant = null;
+    for (args[1..]) |arg| {
+        if (std.mem.eql(u8, arg, all_flag)) {
+            all = true;
+        } else if (std.mem.startsWith(u8, arg, only_flag)) {
+            only = std.meta.stringToEnum(Variant, arg[only_flag.len..]) orelse {
+                std.debug.print("unknown variant {s}\n", .{arg});
+                std.process.exit(usage_exit);
+            };
+        } else if (dir == null) {
+            dir = arg;
+        } else runs = try std.fmt.parseInt(usize, arg, 10);
+    }
+    if (dir == null) {
+        std.debug.print("usage: cells-bench <directory> [{s}] [{s}<variant>] [runs]\n", .{ all_flag, only_flag });
+        std.process.exit(usage_exit);
+    }
+    var root = try std.Io.Dir.cwd().openDir(io, dir.?, .{ .iterate = true });
+    defer root.close(io);
+    const paths = try corpus.list(arena, io, root);
+    var files: std.ArrayList([]const u8) = .empty;
+    var total: usize = 0;
+    for (paths) |path| {
+        if (!all and !isBenchFile(path)) continue;
+        const bytes = try root.readFileAlloc(io, path, arena, .limited(corpus.max_file_bytes));
+        const image = lw.snippet.viBytes(bytes);
+        try files.append(arena, image);
+        total += image.len;
+    }
+
+    var buffer: [1024]u8 = undefined;
+    var stdout: std.Io.File.Writer = .init(.stdout(), io, &buffer);
+    const out = &stdout.interface;
+    try out.print("files={d} bytes={d} runs={d}\n", .{ files.items.len, total, runs });
+    try out.flush();
+    var sizes: Sizes = .{};
+    for (0..runs) |r| {
+        for (std.enums.values(Variant)) |variant| {
+            if (only != null and only != variant) continue;
+            const result = try run(io, gpa, files.items, variant, if (r == 0 and variant == .cells_gated) &sizes else null);
+            try out.print("run={d} {t} cpu_seconds={d:.3} wall_seconds={d:.3} failures={d}\n", .{ r, variant, result.seconds, result.wall, result.failures });
+            try out.flush();
+        }
+    }
+    const file: f64 = @floatFromInt(sizes.file);
+    try out.print("document cells={d} pool={d} allocated={d} index_per_file_byte={d:.3} allocated_per_file_byte={d:.3}\n", .{ sizes.cells, sizes.pool, sizes.allocated, @as(f64, @floatFromInt(sizes.cells + sizes.pool)) / file, @as(f64, @floatFromInt(sizes.allocated)) / file });
+    try out.flush();
+}
