@@ -77,7 +77,11 @@ DocTables cellHeapTables(ViDoc doc, CellSource source) {
     for (final (kind, tag) in _heapTags) {
       for (var row = 0; row < sections.length; row++) {
         if (sections.tag[row] != tag || sections.bodyLen[row] < _minHeapBody) continue;
-        heaps.add((image ? row : cells.addHeap(viewed[row].bytes), kind, row));
+        if (image) {
+          heaps.add((row, kind, row));
+        } else {
+          cells.addHeap(viewed[row].bytes, row, kind.index);
+        }
       }
     }
     final bodies = image ? _sectionBodies(cells.cellSlots, cells.root) : null;

@@ -37,18 +37,17 @@ void _cells(ViDoc Function() parse) {
   final doc = _lap('cells: ViDoc.parse(no heaps)', parse);
   final sections = doc.tables.section, viewed = doc.sections;
   final cells = _lap('cells: lwc_new', CellDoc.empty);
-  final refs = <int>[];
-  _lap('cells: lwc_add_heap (frame, gate, nest)', () {
+  _lap('cells: lwc_add_heap (frame, gate, nest, summarize)', () {
     for (final (kind, tag) in _heapTags) {
       for (var row = 0; row < sections.length; row++) {
         if (sections.tag[row] != tag || sections.bodyLen[row] < _minHeapBody) continue;
-        refs.addAll([cells.addHeap(viewed[row].bytes), row, kind.index]);
+        cells.addHeap(viewed[row].bytes, row, kind.index);
       }
     }
   });
   final tables = _lap(
-    'cells: lwc_summarize and table views',
-    () => summaryTables(cells.pointer, Uint32List.fromList(refs), doc.tables),
+    'cells: lwc_summarize (finish) and table views',
+    () => summaryTables(cells.pointer, Uint32List(0), doc.tables),
   );
   final model = _lap(
     'cells: viModelOf',

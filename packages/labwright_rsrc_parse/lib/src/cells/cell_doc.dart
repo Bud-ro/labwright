@@ -73,8 +73,11 @@ external int _lwcParse(Pointer<Uint8> file, int len, int depth, Pointer<Uint64> 
 @Native<Int32 Function(Pointer<Uint64>)>(symbol: 'lwc_new', isLeaf: true)
 external int _lwcNew(Pointer<Uint64> out);
 
-@Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Pointer<Uint32>)>(symbol: 'lwc_add_heap', isLeaf: true)
-external int _lwcAddHeap(Pointer<Void> doc, Pointer<Uint8> body, int len, Pointer<Uint32> root);
+@Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Uint32, Pointer<Uint32>)>(
+  symbol: 'lwc_add_heap',
+  isLeaf: true,
+)
+external int _lwcAddHeap(Pointer<Void> doc, Pointer<Uint8> body, int len, int section, int kind, Pointer<Uint32> root);
 
 @Native<Void Function(Pointer<Void>, Pointer<Uint64>)>(symbol: 'lwc_view', isLeaf: true)
 external void _lwcView(Pointer<Void> doc, Pointer<Uint64> out);
@@ -118,8 +121,8 @@ final class CellDoc implements Finalizable {
   late CellSlots cellSlots;
   late List<Uint8List> byteSlots;
 
-  int addHeap(Uint8List body) {
-    final status = _lwcAddHeap(_doc!, body.address, body.length, _out.address);
+  int addHeap(Uint8List body, int section, int kind) {
+    final status = _lwcAddHeap(_doc!, body.address, body.length, section, kind, _out.address);
     if (status != CellStatus.ok.index) _fail(status);
     return _out[0];
   }

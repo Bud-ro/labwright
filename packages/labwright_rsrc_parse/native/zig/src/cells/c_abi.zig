@@ -40,6 +40,11 @@ const Doc = struct {
         return doc;
     }
 
+    fn summaryOf(doc: *Doc) *cells.summary.DerivedObjectSummary {
+        if (doc.summary == null) doc.summary = .init(allocator);
+        return &doc.summary.?;
+    }
+
     fn destroy(doc: *Doc) void {
         if (doc.summary) |*summary| summary.deinit();
         doc.heaps.deinit();
@@ -65,9 +70,11 @@ export fn lwc_new(out: *?*Doc) Status {
     return .ok;
 }
 
-export fn lwc_add_heap(doc: *Doc, body: [*]const u8, len: usize, root: *u32) Status {
+export fn lwc_add_heap(doc: *Doc, body: [*]const u8, len: usize, section: u32, kind: u32, root: *u32) Status {
+    const heap_kind = std.enums.fromInt(cells.summary.HeapKind, kind) orelse return .malformed;
     const heap = doc.heaps.body(body[0..len]) catch |err| return statusOf(err);
     root.* = doc.store.commit(heap) catch |err| return statusOf(err);
+    doc.summaryOf().heapOf(&doc.store, heap, heap_kind, section) catch |err| return statusOf(err);
     return .ok;
 }
 
@@ -85,9 +92,7 @@ export fn lwc_view(doc: *const Doc, out: *View) void {
 }
 
 export fn lwc_summarize(doc: *Doc, heaps: [*]const HeapRef, count: usize, out: *cells.summary.View) Status {
-    if (doc.summary) |*old| old.deinit();
-    doc.summary = .init(allocator);
-    const summary = &doc.summary.?;
+    const summary = doc.summaryOf();
     for (heaps[0..count]) |h| {
         const kind = std.enums.fromInt(cells.summary.HeapKind, h.kind) orelse return .malformed;
         if (h.root >= doc.store.cellCount()) return .malformed;
