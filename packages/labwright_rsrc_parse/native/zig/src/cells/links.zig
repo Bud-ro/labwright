@@ -21,6 +21,19 @@ const path_forms = [_]record.Constant{ .path0, .path1, .path2 };
 
 pub const Outcome = enum { walked, stopped, unversioned, short };
 
+const path_count_at = Word.be16.len();
+const path_components_at = path_count_at + Word.be16.len();
+
+fn pathHolds(body: []const u8) bool {
+    if (body.len < path_components_at) return false;
+    var at: usize = path_components_at;
+    for (0..Word.be16.read(body[path_count_at..])) |_| {
+        if (at >= body.len) return false;
+        at += 1 + @as(usize, body[at]);
+    }
+    return at == body.len;
+}
+
 const Cursor = struct {
     b: *Builder,
     at: usize,
@@ -105,7 +118,11 @@ const Cursor = struct {
         } else return error.Stop;
         try c.b.constant(form, c.at);
         c.at += today.path.magic_len;
-        if (try c.sized(.be32, .blob, false) == 0) try c.skip(today.path.empty_tail);
+        try c.room(Word.be32.len());
+        const held: usize = Word.be32.read(c.b.body[c.at..]);
+        const fits = held <= c.end - c.at - Word.be32.len();
+        const kind: store_file.Kind = if (form == .path0 and fits and pathHolds(c.b.body[c.at + Word.be32.len() ..][0..held])) .blob else .@"opaque";
+        if (try c.sized(.be32, kind, false) == 0) try c.skip(today.path.empty_tail);
     }
 
     fn pascal(c: *Cursor) DecodeError!void {
@@ -218,7 +235,7 @@ const Cursor = struct {
         try c.b.open();
         for (0..n.n) |_| {
             try c.b.open();
-            if (try c.sized(.be16, .blob, true) < Word.be16.len()) return error.Stop;
+            if (try c.sized(.be16, .@"opaque", true) < Word.be16.len()) return error.Stop;
             try c.b.closeAdd(.record);
         }
         try c.closeRun(n.rule);

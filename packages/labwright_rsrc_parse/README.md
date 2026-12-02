@@ -92,6 +92,8 @@ libdeflate's `lib/utils.c`. libdeflate verifies the Adler-32 of a stream. Its sy
 hidden: the shared library exports the `lw_` entry points alone (`native/zig/exports.map` on ELF
 targets). Emit compresses with `std.compress.flate`.
 
+The cell document (`native/zig/src/cells`) compresses with libdeflate at level 6 when it emits a stored section. Stock zlib 1.3 at level 6 with default parameters reproduces every stored stream of the corpus byte for byte; that compressor is deliberately not used, so a compressed section round-trips by its inflated body only.
+
 `native/labwright_rsrc.h` is the whole contract, generated from `tool/doc_schema.dart`: a few
 entry points, no callbacks and no state between calls. A parse returns one block, a single
 allocation that holds a copy of the file, the inflated sections and every table, and `lw_free`

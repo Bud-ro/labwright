@@ -114,6 +114,8 @@ pub const Parser = struct {
     heaps: heap.Decoder,
     builder: record.Builder,
     scratch: std.ArrayList(u8) = .empty,
+    kept: std.ArrayList(u8) = .empty,
+    held: std.ArrayList(*Cell) = .empty,
     section_row: u32 = 0,
 
     pub fn init(store: *Store, codec: *deflate.Codec, options: Options, stats: *Stats) Parser {
@@ -124,6 +126,44 @@ pub const Parser = struct {
         p.heaps.deinit();
         p.builder.deinit();
         p.scratch.deinit(p.store.gpa);
+        p.kept.deinit(p.store.gpa);
+        p.held.deinit(p.store.gpa);
+    }
+
+    fn holding(p: *Parser, c: Cell) Error!void {
+        for (p.store.runMut(c)) |*kid| switch (store_file.storageOf(kid.kind)) {
+            .bytes => if (kid.b != 0) try p.held.append(p.store.gpa, kid),
+            .run => try p.holding(kid.*),
+            .value => {},
+        };
+    }
+
+    fn byPool(_: void, x: *Cell, y: *Cell) bool {
+        return x.a < y.a;
+    }
+
+    fn keepReferenced(p: *Parser, at: u32, len: u32, decoded: Cell) Error!void {
+        const s = p.store;
+        const gpa = s.gpa;
+        if (store_file.storageOf(decoded.kind) != .run) return;
+        p.held.clearRetainingCapacity();
+        try p.holding(decoded);
+        std.mem.sort(*Cell, p.held.items, {}, byPool);
+        var end: u64 = at;
+        for (p.held.items) |c| {
+            if (c.a < end or @as(u64, c.a) + c.b > @as(u64, at) + len) return;
+            end = @as(u64, c.a) + c.b;
+        }
+        p.kept.clearRetainingCapacity();
+        for (p.held.items) |c| try p.kept.appendSlice(gpa, s.bytesOf(c.*));
+        if (!s.dropBytes(at, len)) return;
+        const fresh = try s.reserveBytes(p.kept.items.len);
+        @memcpy(fresh.bytes, p.kept.items);
+        var next = fresh.at;
+        for (p.held.items) |c| {
+            c.a = next;
+            next += c.b;
+        }
     }
 
     fn familyOf(p: *const Parser, tag: Tag) ?Family {
@@ -193,6 +233,7 @@ pub const Parser = struct {
             if (!p.options.gate or try record.reproduces(s, decoded, bytes, 0)) {
                 outcomes.decoded += 1;
                 if (gated) outcomes.regated += 1;
+                try p.keepReferenced(at, len, decoded);
                 return decoded;
             }
             s.rollback(mark);

@@ -14,13 +14,18 @@ pub const Until = struct { field: u8, last: u32 };
 
 pub const Extent = union(enum) { fixed: u32, counted: u8, rest, sized: u8, until: Until };
 
+pub const Check = union(enum) {
+    chunk_crc,
+    raster: struct { width: u8, height: u8, depth: u8, pixels: u8 },
+};
+
 pub const Construct = union(enum) {
     int: Word,
     constant: Constant,
     count: Word,
     length: struct { word: Word, from: u8 },
     copy: u8,
-    bytes: struct { class: Class, extent: Extent },
+    bytes: struct { class: Class, extent: Extent, check: ?Check = null },
     words: struct { word: Word, extent: Extent },
     text,
     run: struct { of: []const Field, extent: Extent },
@@ -61,8 +66,13 @@ fn copy(of: u8) Field {
     return .{ .is = .{ .copy = of } };
 }
 
-fn bytes(class: Class, extent: Extent) Field {
+fn bytes(comptime class: Class, extent: Extent) Field {
+    comptime std.debug.assert(class != .blob);
     return .{ .is = .{ .bytes = .{ .class = class, .extent = extent } } };
+}
+
+fn blob(check: Check, extent: Extent) Field {
+    return .{ .is = .{ .bytes = .{ .class = .blob, .extent = extent, .check = check } } };
 }
 
 fn unknown(n: u32) Field {
@@ -90,16 +100,25 @@ const le32 = int(.le32);
 const byte = int(.u8);
 const slot_len = 256;
 const slack_unit = 32;
+const digest_len = 16;
+const icon_side = 32;
+const byte_bits = @bitSizeOf(u8);
+
+fn iconBytes(comptime bits: u32) u32 {
+    return icon_side * icon_side * bits / byte_bits;
+}
 
 const align_entry = [_]Field{ unknown(4), unknown(4), unknown(1) };
 const counted_text = [_]Field{ count(.be32), bytes(.value, .{ .counted = 0 }) };
 const bookmark_entry_a = [_]Field{ be32, be32, count(.be32), bytes(.value, .{ .counted = 2 }) };
 const bookmark_entry_b = [_]Field{ be32, count(.be32), bytes(.value, .{ .counted = 1 }) };
-const png_chunk = [_]Field{ count(.be32), be32, bytes(.blob, .{ .counted = 0 }), be32 };
-const emf_record = [_]Field{ le32, length(.le32, 0), bytes(.blob, .{ .sized = 1 }) };
+const png_chunk = [_]Field{ count(.be32), be32, blob(.chunk_crc, .{ .counted = 0 }), be32 };
+const chunk_type_at = 1;
+const chunk_data_at = 2;
+const emf_record = [_]Field{ le32, length(.le32, 0), bytes(.@"opaque", .{ .sized = 1 }) };
 const instance_slot = [_]Field{ text, zeros(slot_len, 0) };
-const tag_prefixed = [_]Field{ count(.be32), bytes(.value, .{ .counted = 0 }), length(.be32, 3), bytes(.blob, .{ .sized = 2 }) };
-const tag_inclusive = [_]Field{ count(.be32), bytes(.value, .{ .counted = 0 }), length(.be32, 2), bytes(.blob, .{ .sized = 2 }) };
+const tag_prefixed = [_]Field{ count(.be32), bytes(.value, .{ .counted = 0 }), length(.be32, 3), bytes(.@"opaque", .{ .sized = 2 }) };
+const tag_inclusive = [_]Field{ count(.be32), bytes(.value, .{ .counted = 0 }), length(.be32, 2), bytes(.@"opaque", .{ .sized = 2 }) };
 const font_entry = [_]Field{ be32, be16, byte, byte, be16, be16, be16, be16 };
 const font_head = [_]Field{ be16, be16, be16, count(.be16), run(&font_entry, .{ .counted = 3 }) };
 const font_count = 3;
@@ -172,8 +191,8 @@ const described = struct {
     const max_uid = [_]Field{be32};
     const connector_pane_data = [_]Field{be16};
     const title = [_]Field{text};
-    const signature = [_]Field{bytes(.blob, .{ .fixed = 16 })};
-    const source_signature = [_]Field{ le32, bytes(.blob, .{ .fixed = 16 }) };
+    const signature = [_]Field{bytes(.@"opaque", .{ .fixed = digest_len })};
+    const source_signature = [_]Field{ le32, bytes(.@"opaque", .{ .fixed = digest_len }) };
     const dldr_record = [_]Field{words(.be32, .{ .fixed = 7 })};
     const link_entry_words = [_]Field{ count(.be32), words(.be32, .{ .counted = 0 }) };
     const string_block = counted_text ++ [_]Field{optional(zeros(slack_unit, 1))};
@@ -190,7 +209,7 @@ const described = struct {
     const vpdp_record = [_]Field{unknown(4)};
     const offset_table = [_]Field{words(.be32, .rest)};
     const node_uid_set = offset_table;
-    const password_record = [_]Field{ bytes(.blob, .{ .fixed = 16 }), bytes(.blob, .{ .fixed = 16 }), optional(bytes(.blob, .{ .fixed = 16 })) };
+    const password_record = [_]Field{ bytes(.@"opaque", .{ .fixed = digest_len }), bytes(.@"opaque", .{ .fixed = digest_len }), optional(bytes(.@"opaque", .{ .fixed = digest_len })) };
     const connector_pane_map = [_]Field{ count(.le16), words(.le16, .{ .counted = 0 }) };
     const library_names = [_]Field{ count(.be32), run(&pascal, .{ .counted = 0 }) };
     const polymorphic_names = library_names;
@@ -208,15 +227,15 @@ const described = struct {
     const connector_pane_index = [_]Field{be16};
     const front_panel_type_index = [_]Field{be16};
     const front_panel_type_labview7 = [_]Field{ length(.be16, 0), bytes(.@"opaque", .rest) };
-    const icon8 = [_]Field{bytes(.blob, .{ .fixed = 1024 })};
-    const icon4 = [_]Field{bytes(.blob, .{ .fixed = 512 })};
-    const icon1 = [_]Field{bytes(.blob, .{ .fixed = 128 })};
+    const icon8 = [_]Field{bytes(.@"opaque", .{ .fixed = iconBytes(8) })};
+    const icon4 = [_]Field{bytes(.@"opaque", .{ .fixed = iconBytes(4) })};
+    const icon1 = [_]Field{bytes(.@"opaque", .{ .fixed = iconBytes(1) })};
     const png_stream = png_header ++ [_]Field{png_end};
     const mng_stream = [_]Field{ constant(.mng_signature), constant(.mng_header_length), constant(.mng_header_type), be32, be32, be32, be32, be32, be32, be32, be32, run(&png_chunk, .{ .until = .{ .field = 1, .last = fourCc("MEND") } }) };
     const data_space_header_only = picture_head ++ [_]Field{unknown(6)};
     const data_space_png = picture_head ++ [_]Field{ unknown(12), be32 } ++ picture_copies ++ png_header ++ [_]Field{ png_end, bytes(.@"opaque", .rest) };
     const data_space_padded_png = picture_head ++ [_]Field{ unknown(12), be32 } ++ picture_copies ++ [_]Field{unknown(2)} ++ png_header ++ [_]Field{ png_end, bytes(.@"opaque", .rest) };
-    const data_space_raster = picture_head ++ [_]Field{ unknown(12), count(.be32) } ++ picture_copies ++ [_]Field{ bytes(.blob, .{ .counted = 5 }), bytes(.@"opaque", .rest) };
+    const data_space_raster = picture_head ++ [_]Field{ unknown(12), count(.be32) } ++ picture_copies ++ [_]Field{ blob(.{ .raster = .{ .width = 1, .height = 2, .depth = 3, .pixels = 5 } }, .{ .counted = 5 }), bytes(.@"opaque", .rest) };
     const path = [_]Field{ constant(.path0), length(.be32, 2), be16, count(.be16), run(&pascal, .{ .counted = 3 }) };
     const emf_metafile = [_]Field{ constant(.emf_header_type), length(.le32, 0), le32, le32, le32, le32, le32, le32, le32, le32, constant(.emf_signature), le32, le32, le32, le16, constant(.zero16), le32, le32, le32, le32, le32, le32, le32, bytes(.@"opaque", .{ .sized = 1 }), run(&emf_record, .{ .until = .{ .field = 0, .last = @backingInt(lw.catalogue.EmfRecordType.eof) } }) };
     const instance_file = [_]Field{ constant(.rsrc), bytes(.@"opaque", .rest) };
@@ -351,6 +370,67 @@ pub fn claims(tag: u32) bool {
     return false;
 }
 
+const chunk_type_len = @sizeOf(u32);
+const crc_len = @sizeOf(u32);
+
+pub const ChunkType = enum(u32) {
+    image_data = fourCc("IDAT"),
+    image_end = fourCc("IEND"),
+    _,
+};
+
+const ImageData = struct {
+    store: *store_file.Store,
+    cells: std.ArrayList(u32) = .empty,
+    joined: std.ArrayList(u8) = .empty,
+    broken: bool = false,
+
+    fn deinit(i: *ImageData) void {
+        i.cells.deinit(i.store.gpa);
+        i.joined.deinit(i.store.gpa);
+    }
+
+    fn chunks(i: *ImageData, list: Cell) DecodeError!void {
+        const s = i.store;
+        for (s.run(list)) |kid| {
+            if (kid.kind == .chunk) {
+                try i.chunks(kid);
+                continue;
+            }
+            if (kid.kind != .record) continue;
+            const parts = s.run(kid);
+            if (parts.len != png_chunk.len) continue;
+            switch (@as(ChunkType, @fromBackingInt(parts[chunk_type_at].a))) {
+                .image_data => {
+                    const data = parts[chunk_data_at];
+                    if (data.kind != .blob) i.broken = true;
+                    try i.joined.appendSlice(s.gpa, s.bytesOf(data));
+                    try i.cells.append(s.gpa, kid.a + chunk_data_at);
+                },
+                .image_end => try i.image(),
+                _ => {},
+            }
+        }
+    }
+
+    fn image(i: *ImageData) DecodeError!void {
+        const s = i.store;
+        defer {
+            i.cells.clearRetainingCapacity();
+            i.joined.clearRetainingCapacity();
+            i.broken = false;
+        }
+        if (i.cells.items.len == 0) return;
+        if (!i.broken) {
+            if (try lw.inflate.zlibAlloc(s.gpa, i.joined.items, lw.inflate.max_inflated)) |inflated| {
+                s.gpa.free(inflated);
+                return;
+            }
+        }
+        for (i.cells.items) |at| s.cells.ptr(at)[0].kind = .@"opaque";
+    }
+};
+
 const Frame = struct {
     child: [max_fields]u32 = undefined,
     value: [max_fields]u32 = undefined,
@@ -466,7 +546,7 @@ pub const Interpreter = struct {
                 const n = (try d.extentOf(list, f, r.extent, at, 1)) orelse return error.Stop;
                 try b.add(switch (r.class) {
                     .value => b.array(.u8, at, n),
-                    .blob => b.span(.blob, at, n),
+                    .blob => b.span(if (d.passes(r.check.?, f, at, n)) .blob else .@"opaque", at, n),
                     .@"opaque" => b.span(.@"opaque", at, n),
                 });
                 d.bind(list, f, r.extent, f.child[i]);
@@ -513,6 +593,24 @@ pub const Interpreter = struct {
         return at;
     }
 
+    fn passes(d: *const Interpreter, check: Check, f: *const Frame, at: usize, n: usize) bool {
+        const body = d.b.body;
+        return switch (check) {
+            .chunk_crc => at >= chunk_type_len and body.len - at - n >= crc_len and
+                std.hash.Crc32.hash(body[at - chunk_type_len .. at + n]) == Word.be32.read(body[at + n ..]),
+            .raster => |r| @as(u64, f.value[r.width]) * f.value[r.height] * f.value[r.depth] / byte_bits == f.value[r.pixels],
+        };
+    }
+
+    fn imageData(d: *Interpreter, c: Cell) DecodeError!void {
+        var data: ImageData = .{ .store = d.b.store };
+        defer data.deinit();
+        for (d.b.store.run(c)) |kid| {
+            if (kid.kind == .list) try data.chunks(kid);
+        }
+        try data.image();
+    }
+
     fn fontTable(d: *Interpreter) DecodeError!Cell {
         const b = d.b;
         try b.open();
@@ -538,6 +636,11 @@ pub const Interpreter = struct {
         try d.b.open();
         var f: Frame = .{};
         if (try d.fields(fieldsOf(layout), &f, 0) != d.b.body.len) return error.Stop;
-        return d.b.close(.record);
+        const c = try d.b.close(.record);
+        switch (layout) {
+            .png_stream, .mng_stream, .data_space_png, .data_space_padded_png => try d.imageData(c),
+            else => {},
+        }
+        return c;
     }
 };

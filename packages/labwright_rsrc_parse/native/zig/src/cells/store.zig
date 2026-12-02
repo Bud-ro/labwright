@@ -118,7 +118,7 @@ pub const max_chunk_levels = 4;
 
 pub const Error = Allocator.Error || error{TooLarge};
 
-pub const Mark = struct { cells: u32, bytes: u32 };
+pub const Mark = struct { cells: u32, bytes: u32, pool: u64 = 0 };
 
 pub fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) type {
     return struct {
@@ -132,6 +132,7 @@ pub fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) ty
         ends: std.ArrayList(u32) = .empty,
         blocks: std.ArrayList([]T) = .empty,
         len: u32 = 0,
+        used: u64 = 0,
         hint: usize = 0,
 
         pub fn deinit(c: *Self, gpa: Allocator) void {
@@ -150,6 +151,7 @@ pub fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) ty
             if (slot < c.slots.items.len and n <= c.ends.items[slot] - c.len) {
                 const at = c.len;
                 c.len += @intCast(n);
+                c.used += n;
                 return at;
             }
             return c.grow(gpa, n);
@@ -173,6 +175,7 @@ pub fn Chunks(comptime T: type, comptime shift: u5, comptime first_shift: u5) ty
                 c.ends.appendAssumeCapacity(start + @as(u32, @intCast(capacity)));
             }
             c.len = start + @as(u32, @intCast(n));
+            c.used += n;
             return start;
         }
 
@@ -212,12 +215,24 @@ pub const Store = struct {
     }
 
     pub fn mark(s: *const Store) Mark {
-        return .{ .cells = s.cells.len, .bytes = s.bytes.len };
+        return .{ .cells = s.cells.len, .bytes = s.bytes.len, .pool = s.bytes.used };
     }
 
     pub fn rollback(s: *Store, to: Mark) void {
         s.cells.len = to.cells;
         s.bytes.len = to.bytes;
+        s.bytes.used = to.pool;
+    }
+
+    pub fn poolUsed(s: *const Store) u64 {
+        return s.bytes.used;
+    }
+
+    pub fn dropBytes(s: *Store, at: u32, n: u32) bool {
+        if (s.bytes.len != @as(u64, at) + n) return false;
+        s.bytes.len = at;
+        s.bytes.used -= n;
+        return true;
     }
 
     pub fn cellCount(s: *const Store) u32 {

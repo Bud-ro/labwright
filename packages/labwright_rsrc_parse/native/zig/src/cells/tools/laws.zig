@@ -22,7 +22,7 @@ const max_golden_bytes = 1 << 20;
 
 const Plant = enum { none, reserved, order, form, links, types, layouts };
 
-const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total, kept_whole, summary_fused };
+const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total, kept_whole, summary_fused, pool_referenced };
 
 const Input = enum { corpus, deviated, class_control };
 
@@ -57,6 +57,7 @@ const Totals = struct {
     pool_bytes: u64 = 0,
     allocated_cells: u64 = 0,
     allocated_pool: u64 = 0,
+    pool_used: u64 = 0,
     planted: u64 = 0,
     uncompressed: u64 = 0,
     summary_heaps: u64 = 0,
@@ -66,7 +67,7 @@ const Totals = struct {
     seen: std.EnumArray(Input, Seen) = .initFill(.{}),
 
     fn add(into: *Totals, from: *const Totals) void {
-        inline for (.{ "paths", "accepted", "refused", "file_bytes", "cell_bytes", "pool_bytes", "allocated_cells", "allocated_pool", "planted", "uncompressed", "summary_heaps", "summary_objects" }) |name| @field(into, name) += @field(from, name);
+        inline for (.{ "paths", "accepted", "refused", "file_bytes", "cell_bytes", "pool_bytes", "allocated_cells", "allocated_pool", "pool_used", "planted", "uncompressed", "summary_heaps", "summary_objects" }) |name| @field(into, name) += @field(from, name);
         into.stats.add(from.stats);
         for (std.enums.values(Law)) |law| into.failures.getPtr(law).* += from.failures.get(law);
         for (std.enums.values(Input)) |input| {
@@ -83,12 +84,27 @@ const Worker = struct {
     ledger: Ledger,
     flags_x: std.ArrayList(bool) = .empty,
     flags_e: std.ArrayList(bool) = .empty,
+    ranges: std.ArrayList(Range) = .empty,
     gaps: Gaps = .{},
 
     fn fail(w: *Worker, law: Law, path: []const u8) void {
         const seen = w.totals.failures.get(law);
         w.totals.failures.getPtr(law).* += 1;
         if (seen < max_reported) std.debug.print("FAIL {t}: {s}\n", .{ law, path });
+    }
+
+    fn referencedOnce(w: *Worker, s: *const Store, root: Cell) !bool {
+        w.ranges.clearRetainingCapacity();
+        try byteRanges(s, root, &w.ranges, w.pass.gpa);
+        std.mem.sort(Range, w.ranges.items, {}, Range.less);
+        var end: u64 = 0;
+        var total: u64 = 0;
+        for (w.ranges.items) |r| {
+            if (r.at < end) return false;
+            end = r.at + r.len;
+            total += r.len;
+        }
+        return total == s.poolUsed();
     }
 
     fn run(w: *Worker) void {
@@ -155,9 +171,11 @@ const Worker = struct {
             w.totals.pool_bytes += held.bytes;
             w.totals.allocated_cells += store.allocatedCells();
             w.totals.allocated_pool += store.allocatedPool();
+            w.totals.pool_used += store.poolUsed();
         }
 
         var root = store.cell(root_at);
+        if (!try w.referencedOnce(&store, root)) w.fail(.pool_referenced, path);
         var walked: Summary = .init(gpa);
         defer walked.deinit();
         var row: u32 = 0;
@@ -484,6 +502,23 @@ fn formSite(s: *const Store, c: Cell, path: *std.ArrayList(u32)) !?Cell {
     return null;
 }
 
+const Range = struct {
+    at: u64,
+    len: u64,
+
+    fn less(_: void, x: Range, y: Range) bool {
+        return x.at < y.at;
+    }
+};
+
+fn byteRanges(s: *const Store, c: Cell, into: *std.ArrayList(Range), gpa: Allocator) !void {
+    switch (store_file.storageOf(c.kind)) {
+        .bytes => if (c.b != 0) try into.append(gpa, .{ .at = c.a, .len = c.b }),
+        .run => for (s.run(c)) |kid| try byteRanges(s, kid, into, gpa),
+        .value => {},
+    }
+}
+
 const Footprint = struct { cells: u64 = 0, bytes: u64 = 0 };
 
 fn footprint(s: *const Store, c: Cell) Footprint {
@@ -758,7 +793,7 @@ pub fn main(init: std.process.Init) !void {
     const file_bytes: f64 = @floatFromInt(totals.file_bytes);
     const held: f64 = @floatFromInt(totals.cell_bytes + totals.pool_bytes);
     const allocated: f64 = @floatFromInt(totals.allocated_cells + totals.allocated_pool);
-    try out.print("file_bytes {d} cell_bytes {d} pool_bytes {d} allocated_cells {d} allocated_pool {d} document_per_file_byte {d:.3} allocated_per_file_byte {d:.3}\n", .{ totals.file_bytes, totals.cell_bytes, totals.pool_bytes, totals.allocated_cells, totals.allocated_pool, held / file_bytes, allocated / file_bytes });
+    try out.print("file_bytes {d} cell_bytes {d} pool_bytes {d} pool_used {d} allocated_cells {d} allocated_pool {d} document_per_file_byte {d:.3} allocated_per_file_byte {d:.3}\n", .{ totals.file_bytes, totals.cell_bytes, totals.pool_bytes, totals.pool_used, totals.allocated_cells, totals.allocated_pool, held / file_bytes, allocated / file_bytes });
     var failures: u64 = 0;
     for (std.enums.values(Law)) |law| {
         try out.print("law {t} failures {d}\n", .{ law, totals.failures.get(law) });

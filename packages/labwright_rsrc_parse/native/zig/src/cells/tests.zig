@@ -1103,3 +1103,49 @@ test "a heap inside a nested image takes an edit its gate accepts, and the outer
     try q.set(&(nested ++ [_]u32{@backingInt(container.ImageChild.creator)}), .{ .kind = .int, .lead = @backingInt(store_file.Word.be32), .a = 1 });
     try testing.expectError(error.Refused, v.editor.apply(v.latest(), q.words.items, &.{}));
 }
+
+test "a counted run lengthened and the last font renamed in a parsed document emit with their counts and lengths following" {
+    const names = "\x00\x00\x00\x02\x05a.lib\x06bb.lib";
+    const fonts = "\x00\x00\x00\x00\x00\x00\x00\x02" ++
+        "\x00\x00\x00\x28\x00\x01\x02\x03\x00\x04\x00\x05\x00\x06\x00\x07" ++
+        "\x00\x00\x00\x2e\x00\x08\x09\x0a\x00\x0b\x00\x0c\x00\x0d\x00\x0e" ++
+        "\x05Arial\x07Courier";
+    const file = try image(&.{ .{ .tag = "LIBN", .id = 0, .payload = names }, .{ .tag = "FTAB", .id = 1, .payload = fonts } }, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    var v: Versions = undefined;
+    try v.of(file);
+    defer v.deinit();
+    const blocks = @backingInt(container.ImageChild.blocks);
+    const sections = @backingInt(container.BlockChild.sections);
+    const body = @backingInt(container.SectionChild.body);
+    const libraries = [_]u32{ blocks, 0, sections, 0, body };
+    const font_table = [_]u32{ blocks, 1, sections, 0, body };
+    try testing.expectEqual(.record, cellAt(&v.store, v.latest(), &libraries).kind);
+    try testing.expectEqual(.record, cellAt(&v.store, v.latest(), &font_table).kind);
+    const library_list = libraries ++ [_]u32{1};
+    const font_names = font_table ++ [_]u32{5};
+    var p: Program = .{};
+    defer p.deinit();
+    try p.splice(&library_list, 2, 0, &.{.{ .kind = .text, .lead = @backingInt(store_file.Prefix.pascal), .a = 0, .b = 9 }});
+    try p.set(&(font_names ++ [_]u32{1}), .{ .kind = .text, .lead = @backingInt(store_file.Prefix.pascal), .a = 9, .b = 11 });
+    _ = try v.apply(p.words.items, "ccc.lvlibCourier New");
+    try v.expectReparses(v.latest());
+    const out = try v.emitted(v.latest(), .stored);
+    defer testing.allocator.free(out);
+    var again = try parsed(out);
+    defer again.deinit();
+    var bodies: std.ArrayList(Cell) = .empty;
+    defer bodies.deinit(testing.allocator);
+    try sectionBodies(&again, &bodies);
+    const libs = again.store.run(bodies.items[0]);
+    try testing.expectEqual(.count, libs[0].kind);
+    try testing.expectEqual(3, again.store.count(libs[1]));
+    try testing.expectEqualStrings("ccc.lvlib", again.store.bytesOf(again.store.nth(libs[1], 2).?));
+    const font = again.store.run(bodies.items[1]);
+    try testing.expectEqualStrings("Courier New", again.store.bytesOf(again.store.nth(font[5], 1).?));
+    try testing.expectEqual(names.len + 1 + "ccc.lvlib".len, std.mem.readInt(u32, out[container.header_size..][0..container.word_size], .big));
+    var q: Program = .{};
+    defer q.deinit();
+    try q.set(&(font_names ++ [_]u32{0}), .{ .kind = .text, .lead = @backingInt(store_file.Prefix.pascal), .a = 0, .b = 9 });
+    try testing.expectError(error.Refused, v.editor.apply(v.latest(), q.words.items, "Helvetica"));
+}
