@@ -284,6 +284,32 @@ final class HeapDescent {
   final strings = Bytes();
   final blobs = Bytes();
 
+  final int _countedKind = CellKind.counted.index,
+      _stringKind = CellKind.string.index,
+      _rectKind = CellKind.rect.index,
+      _realKind = CellKind.real.index;
+  final Uint8List _fixed = Uint8List(_rectLen);
+  late final ByteData _fixedView = ByteData.sublistView(_fixed);
+  Uint8List _payloadSource = Uint8List(0);
+  int _payloadFrom = 0, _payloadTo = 0;
+
+  bool _payload(int kind, int a, int b) {
+    if (kind == _rectKind || kind == _realKind) {
+      _fixedView
+        ..setUint32(0, a)
+        ..setUint32(_rectLen ~/ 2, b);
+      _payloadSource = _fixed;
+      _payloadFrom = 0;
+      _payloadTo = _rectLen;
+      return true;
+    }
+    if (kind != _countedKind && kind != _stringKind) return false;
+    _payloadSource = byteSlotOf(pool, a);
+    _payloadFrom = byteOffsetOf(a);
+    _payloadTo = _payloadFrom + b;
+    return true;
+  }
+
   bool _bd = false;
   Int8List _attributes = _diagramAttributes;
   Uint8List _interest = _diagramInterest;
@@ -531,7 +557,7 @@ final class HeapDescent {
       }
     }
     if (lead == HeapLead.record.byte) {
-      if (kind == CellKind.counted.index) _opcode(tag, a, b, cur);
+      if (_payload(kind, a, b)) _opcode(tag, cur);
       return;
     }
     if (lead & _refLeadMask == HeapLead.ref.byte) {
@@ -556,8 +582,8 @@ final class HeapDescent {
     _textSource = null;
     _flatSource = null;
     _scalarPending = false;
-    if (kind == CellKind.counted.index && (lead == HeapLead.counted.byte || lead == HeapLead.countedWide.byte)) {
-      final source = byteSlotOf(pool, a), from = byteOffsetOf(a), len = b, to = from + len;
+    if ((lead == HeapLead.counted.byte || lead == HeapLead.countedWide.byte) && _payload(kind, a, b)) {
+      final source = _payloadSource, from = _payloadFrom, to = _payloadTo, len = to - from;
       final wide = lead == HeapLead.countedWide.byte;
       final escaped = wide && (tag & HeapTagBit.alternate.bit != 0 || len >= _escapedLen);
       if (wide && !escaped && raw == HeapAttribute.propItemName.raw) {
@@ -685,8 +711,8 @@ final class HeapDescent {
     final value = decoded ? _attrInt : null;
     if (inPool) {
       if (poolRecord) {
-        if (cellKind != CellKind.counted.index) return false;
-        final source = byteSlotOf(pool, a), from = byteOffsetOf(a), len = b;
+        if (!_payload(cellKind, a, b)) return false;
+        final source = _payloadSource, from = _payloadFrom, len = _payloadTo - _payloadFrom;
         final escaped = tag & HeapTagBit.alternate.bit != 0 || len >= _escapedLen;
         if (!escaped) {
           _selectorString(_putBytes(source, from, from + len), len);
@@ -754,8 +780,8 @@ final class HeapDescent {
     selectorStrings.second[row] = len;
   }
 
-  void _opcode(int tag, int a, int b, int cur) {
-    final source = byteSlotOf(pool, a), from = byteOffsetOf(a), to = from + b;
+  void _opcode(int tag, int cur) {
+    final source = _payloadSource, from = _payloadFrom, to = _payloadTo, b = to - from;
     final o = objects;
     switch (HeapOpcode.fromByte(tag & _idMask)) {
       case HeapOpcode.bounds:

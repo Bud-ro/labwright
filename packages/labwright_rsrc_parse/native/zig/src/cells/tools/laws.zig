@@ -362,7 +362,8 @@ fn plant(s: *Store, root: Cell, which: Plant) !?Cell {
 
 fn hasFormChoice(s: *const Store, c: Cell) bool {
     return switch (c.kind) {
-        .counted => (c.lead == @backingInt(heap.Lead.counted) or c.lead == @backingInt(heap.Lead.counted_wide)) and s.bytesOf(c).len < heap.escaped_len,
+        .counted, .string => (c.lead == @backingInt(heap.Lead.counted) or c.lead == @backingInt(heap.Lead.counted_wide)) and s.bytesOf(c).len < heap.escaped_len,
+        .rect, .real => c.lead == @backingInt(heap.Lead.counted) or c.lead == @backingInt(heap.Lead.counted_wide),
         .ref => c.a < heap.narrow_limit,
         .open => c.b < heap.narrow_limit,
         else => false,
@@ -387,13 +388,13 @@ const Footprint = struct { cells: u64 = 0, bytes: u64 = 0 };
 fn footprint(s: *const Store, c: Cell) Footprint {
     var held: Footprint = .{};
     switch (c.kind) {
-        .@"opaque", .text, .counted, .array => held.bytes += c.b,
+        .@"opaque", .text, .counted, .array, .string, .words => held.bytes += c.b,
         .list, .chunk, .image, .block, .section, .heap, .nest, .typed => for (s.run(c)) |kid| {
             const inner = footprint(s, kid);
             held.cells += 1 + inner.cells;
             held.bytes += inner.bytes;
         },
-        .int, .scalar, .ref, .open, .item => {},
+        .int, .scalar, .ref, .open, .item, .rect, .real => {},
     }
     return held;
 }

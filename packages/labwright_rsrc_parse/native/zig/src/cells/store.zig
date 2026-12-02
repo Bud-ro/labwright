@@ -19,6 +19,10 @@ pub const Kind = enum(u8) {
     typed,
     item,
     array,
+    rect,
+    real,
+    string,
+    words,
 };
 
 pub const Cell = extern struct {

@@ -317,6 +317,38 @@ test "every record shape of a heap re-encodes, objects nest, and non-canonical f
     try testing.expectEqual(2, alternates(&d.store, object));
 }
 
+test "understood payloads are value cells and uniform typed lists are word arrays" {
+    const records = [_][]const u8{
+        &.{ 0x10, 0x01, 0x02, 0xfe, 0x00, 0x2a, 0xfd, 0x00, 0x05 },
+        &.{ 0xc4, 0x2d, 0x08, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04 },
+        &.{ 0xc4, 0x22, 0x03, 'a', 'b', 'c' },
+        &.{ 0xc6, 0x20, 0x08, 0x3f, 0xf0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
+        &.{ 0xc6, 0x20, 0xff, 0x00, 0x08, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 },
+        &.{ 0xc4, 0x2d, 0x03, 0x01, 0x02, 0x03 },
+        &.{ 0x1d, 0x10, 0x02, 0xfb, 0x00, 0x01, 0x00, 0x02 },
+        &.{ 0x1d, 0x11, 0x02, 0xfe, 0x00, 0x01, 0xfe, 0x00, 0x02 },
+        &.{ 0x1d, 0x12, 0x02, 0xfd, 0x00, 0x01, 0xfe, 0x00, 0x02 },
+        &.{ 0x09, 0x01 },
+    };
+    const body = try heapBody(&records, "");
+    defer testing.allocator.free(body);
+    var d = try heapDoc(body);
+    defer d.deinit();
+    try testing.expectEqual(0, d.stats.heap.fallbacks);
+    const object = d.store.nth(heapOf(&d), 0).?;
+    var kinds: std.ArrayList(store_file.Kind) = .empty;
+    defer kinds.deinit(testing.allocator);
+    var it = d.store.elements(object);
+    while (it.next()) |c| try kinds.append(testing.allocator, c.kind);
+    try testing.expectEqualSlices(store_file.Kind, &.{ .open, .rect, .string, .real, .real, .counted, .words, .words, .typed }, kinds.items);
+    const rect = d.store.nth(object, 1).?;
+    try testing.expectEqual(0x0001_0002, rect.a);
+    try testing.expectEqual(0x0003_0004, rect.b);
+    try testing.expectEqual(1.0, @as(f64, @bitCast(d.store.nth(object, 3).?.value() >> 32 | d.store.nth(object, 3).?.value() << 32)));
+    try testing.expect(heap.HeapTag.of(d.store.nth(object, 4).?).alternate);
+    try testing.expectEqualSlices(u8, &.{ 0, 1, 0, 2 }, d.store.bytesOf(d.store.nth(object, 6).?));
+}
+
 fn alternates(s: *const Store, c: Cell) usize {
     var n: usize = 0;
     var it = s.elements(c);

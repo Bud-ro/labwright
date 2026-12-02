@@ -188,7 +188,7 @@ pub fn Encoder(comptime Sink: type) type {
                     try e.put(.value, tag, raw);
                 },
                 .image => try container.encode(E, e, c),
-                .heap, .nest, .scalar, .counted, .ref, .open, .typed => try heap.encode(e, c, tag),
+                .heap, .nest, .scalar, .counted, .ref, .open, .typed, .rect, .real, .string, .words => try heap.encode(e, c, tag),
                 .chunk, .block, .section, .item => return error.Malformed,
             }
         }

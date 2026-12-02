@@ -1,5 +1,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
+const lw = @import("labwright_rsrc");
 const store_file = @import("store.zig");
 const emit = @import("emit.zig");
 const Cell = store_file.Cell;
@@ -52,11 +53,25 @@ pub const ItemTag = enum(u8) {
     }
 };
 
+pub const ElementWidth = enum(u2) {
+    one,
+    two,
+    four,
+    eight,
+
+    pub fn bytes(w: ElementWidth) usize {
+        return @as(usize, 1) << @backingInt(w);
+    }
+};
+
 pub const HeapTag = packed struct(u16) {
     id: u8,
     alternate: bool = false,
     short: bool = false,
-    reserved: u6 = 0,
+    oid_items: bool = false,
+    width: ElementWidth = .one,
+    order: u1 = @intCast(@backingInt(store_file.ByteOrder.big)),
+    reserved: u2 = 0,
 
     pub fn of(c: Cell) HeapTag {
         return @bitCast(c.tag);
@@ -172,6 +187,38 @@ fn scalar(b: []const u8, p: usize, width: u8) ?Decoded {
     return .{ .cell = .{ .kind = .scalar, .lead = b[p], .tag = b[p + 1], .a = @truncate(v), .b = @intCast(v >> 32) }, .len = pair_len + width };
 }
 
+pub const rect_len = 8;
+const word_bytes = @sizeOf(u32);
+const first_counted_lead = @backingInt(Lead.counted);
+
+const payload_kinds: [3][256]store_file.Kind = table: {
+    @setEvalBranchQuota(100000);
+    var all: [3][256]store_file.Kind = @splat(@splat(.counted));
+    for (std.enums.values(lw.catalogue.HeapOpcode)) |op| {
+        all[0][op.byte()] = switch (op.shape()) {
+            .rectangle => .rect,
+            .string, .help_text => .string,
+            else => .counted,
+        };
+    }
+    for (std.enums.values(lw.catalogue.HeapAttribute)) |attr| {
+        const page = attr.raw() >> 8;
+        if (page == 0 or page >= all.len) continue;
+        all[page][attr.raw() & 0xff] = switch (attr.kind()) {
+            .rectangle => .rect,
+            .control_param => .real,
+            .text => .string,
+            else => .counted,
+        };
+    }
+    break :table all;
+};
+
+pub fn payloadKind(lead: u8, id: u8) store_file.Kind {
+    const page = lead -% first_counted_lead;
+    return if (page < payload_kinds.len) payload_kinds[page][id] else .counted;
+}
+
 fn counted(s: *Store, b: []const u8, p: usize, escapable: bool) Error!?Decoded {
     if (p + counted_head > b.len) return null;
     var prefix: usize = counted_head;
@@ -184,7 +231,16 @@ fn counted(s: *Store, b: []const u8, p: usize, escapable: bool) Error!?Decoded {
     }
     if (p + prefix + len > b.len) return null;
     const tag: HeapTag = .{ .id = b[p + 1], .alternate = escaped and len < escaped_len };
-    return .{ .cell = try s.data(.counted, b[p], tag.raw(), b[p + prefix ..][0..len]), .len = prefix + len };
+    const payload = b[p + prefix ..][0..len];
+    const kind = payloadKind(b[p], b[p + 1]);
+    const cell: Cell = switch (kind) {
+        .rect, .real => if (len == rect_len)
+            .{ .kind = kind, .lead = b[p], .tag = tag.raw(), .a = be32(payload, 0), .b = be32(payload, word_bytes) }
+        else
+            try s.data(.counted, b[p], tag.raw(), payload),
+        else => try s.data(kind, b[p], tag.raw(), payload),
+    };
+    return .{ .cell = cell, .len = prefix + len };
 }
 
 fn oidAt(b: []const u8, at: usize) ?struct { value: u32, alternate: bool, len: usize } {
@@ -243,6 +299,16 @@ fn typed(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) Error!
     if (!short and n == open_items and kids[0].lead == @backingInt(ItemTag.long) and kids[1].lead == @backingInt(ItemTag.oid)) {
         const tag: HeapTag = .{ .id = id, .alternate = HeapTag.of(kids[1]).alternate };
         return .{ .cell = .{ .kind = .open, .lead = lead, .tag = tag.raw(), .a = kids[0].a, .b = kids[1].a }, .len = len };
+    }
+    const item_tag = if (short or kids.len == 0) @backingInt(ItemTag.long) else kids[0].lead;
+    const uniform = for (kids) |kid| {
+        if (HeapTag.of(kid).alternate or kid.a > std.math.maxInt(u16) or (!short and kid.lead != item_tag) or (item_tag == @backingInt(ItemTag.oid) and kid.a >= narrow_limit)) break false;
+    } else short or item_tag == @backingInt(ItemTag.long) or item_tag == @backingInt(ItemTag.oid);
+    if (uniform) {
+        const reserved = try s.reserveBytes(kids.len * short_item);
+        for (kids, 0..) |kid, i| std.mem.writeInt(u16, reserved.bytes[i * short_item ..][0..short_item], @intCast(kid.a), .big);
+        const tag: HeapTag = .{ .id = id, .short = short, .oid_items = item_tag == @backingInt(ItemTag.oid), .width = .two };
+        return .{ .cell = .{ .kind = .words, .lead = lead, .tag = tag.raw(), .a = reserved.at, .b = @intCast(reserved.bytes.len) }, .len = len };
     }
     const tag: HeapTag = .{ .id = id, .short = short };
     return .{ .cell = try s.list(.typed, lead, tag.raw(), kids), .len = len };
@@ -324,20 +390,57 @@ pub inline fn encodeRecord(e: anytype, c: Cell, tag: u32) Error!void {
             f.add(.value, buf[buf.len - width ..]);
             try e.flush(tag, &f);
         },
-        .counted => {
-            const payload = s.bytesOf(c);
-            const escape = Lead.escapes(c.lead) and (t.alternate or payload.len >= escaped_len);
-            if (t.alternate and (!Lead.escapes(c.lead) or payload.len >= escaped_len)) return error.Malformed;
+        .counted, .string, .rect, .real => {
+            const fixed = c.kind == .rect or c.kind == .real;
+            const payload = if (fixed) &[_]u8{} else s.bytesOf(c);
+            const len = if (fixed) rect_len else payload.len;
+            const escape = Lead.escapes(c.lead) and (t.alternate or len >= escaped_len);
+            if (t.alternate and (!Lead.escapes(c.lead) or len >= escaped_len)) return error.Malformed;
             if (escape) {
-                if (payload.len > max_escaped) return error.Malformed;
+                if (len > max_escaped) return error.Malformed;
                 f.add(.length, &.{escaped_len});
-                f.word(.length, u16, @intCast(payload.len));
+                f.word(.length, u16, @intCast(len));
             } else {
-                if (payload.len > escaped_len or (payload.len == escaped_len and Lead.escapes(c.lead))) return error.Malformed;
-                f.add(.length, &.{@intCast(payload.len)});
+                if (len > escaped_len or (len == escaped_len and Lead.escapes(c.lead))) return error.Malformed;
+                f.add(.length, &.{@intCast(len)});
+            }
+            switch (c.kind) {
+                .rect, .real => {
+                    f.word(.value, u32, c.a);
+                    f.word(.value, u32, c.b);
+                    try e.flush(tag, &f);
+                },
+                .string => {
+                    try e.flush(tag, &f);
+                    try e.put(.value, tag, payload);
+                },
+                else => {
+                    try e.flush(tag, &f);
+                    try e.put(.blob, tag, payload);
+                },
+            }
+        },
+        .words => {
+            const elements = s.bytesOf(c);
+            if (t.width != .two or t.order != @backingInt(store_file.ByteOrder.big) or elements.len % short_item != 0 or elements.len / short_item > std.math.maxInt(u8)) return error.Malformed;
+            if (t.short and t.oid_items) return error.Malformed;
+            f.add(.count, &.{@intCast(elements.len / short_item)});
+            if (t.short) {
+                f.add(.constant, &.{@backingInt(ItemTag.short)});
+                try e.flush(tag, &f);
+                try e.put(.value, tag, elements);
+                return;
             }
             try e.flush(tag, &f);
-            try e.put(.blob, tag, payload);
+            const item_tag = @backingInt(if (t.oid_items) ItemTag.oid else ItemTag.long);
+            var at: usize = 0;
+            while (at < elements.len) : (at += short_item) {
+                if (t.oid_items and elements[at] & wide_bit != 0) return error.Malformed;
+                var g: emit.Fixed = .{};
+                g.add(.value, &.{item_tag});
+                g.add(.value, elements[at..][0..short_item]);
+                try e.flush(tag, &g);
+            }
         },
         .ref => {
             f.add(.constant, &.{ ref_items, @backingInt(ItemTag.oid) });

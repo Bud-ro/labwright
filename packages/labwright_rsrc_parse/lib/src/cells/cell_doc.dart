@@ -24,6 +24,10 @@ enum CellKind {
   typed,
   item,
   array,
+  rect,
+  real,
+  string,
+  words,
 }
 
 enum CellStatus { ok, outOfMemory, tooLarge, refused, malformed }
