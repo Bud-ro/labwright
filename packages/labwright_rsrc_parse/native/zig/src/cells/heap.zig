@@ -256,15 +256,15 @@ pub fn record(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) E
     }
 }
 
-fn oid(e: anytype, tag: u32, v: u32, alternate: bool) Error!void {
-    if (!alternate and v < narrow_limit) return e.word(.value, tag, u16, @intCast(v));
+fn oid(f: *emit.Fixed, v: u32, alternate: bool) Error!void {
+    if (!alternate and v < narrow_limit) return f.word(.value, u16, @intCast(v));
     if (alternate and v >= narrow_limit) return error.Malformed;
-    try e.put(.constant, tag, &wide_escape);
-    try e.word(.value, tag, u32, v);
+    f.add(.constant, &wide_escape);
+    f.word(.value, u32, v);
 }
 
-fn head(e: anytype, tag: u32, c: Cell) Error!void {
-    try e.put(.value, tag, &.{ c.lead, HeapTag.of(c).id });
+fn head(f: *emit.Fixed, c: Cell) void {
+    f.add(.value, &.{ c.lead, HeapTag.of(c).id });
 }
 
 pub fn encode(e: anytype, c: Cell, tag: u32) Error!void {
@@ -291,65 +291,69 @@ pub fn encode(e: anytype, c: Cell, tag: u32) Error!void {
 pub inline fn encodeRecord(e: anytype, c: Cell, tag: u32) Error!void {
     const s = e.store;
     const t = HeapTag.of(c);
+    var f: emit.Fixed = .{};
+    head(&f, c);
     switch (c.kind) {
         .scalar => {
             const width = widthOf(c.lead) orelse return error.Malformed;
             const v = c.value();
             if (width < @sizeOf(u64) and v >> @intCast(8 * width) != 0) return error.Malformed;
-            try head(e, tag, c);
             var buf: [@sizeOf(u64)]u8 = undefined;
             std.mem.writeInt(u64, &buf, v, .big);
-            try e.put(.value, tag, buf[buf.len - width ..]);
+            f.add(.value, buf[buf.len - width ..]);
+            try e.flush(tag, &f);
         },
         .counted => {
             const payload = s.bytesOf(c);
             const escape = Lead.escapes(c.lead) and (t.alternate or payload.len >= escaped_len);
             if (t.alternate and (!Lead.escapes(c.lead) or payload.len >= escaped_len)) return error.Malformed;
-            try head(e, tag, c);
             if (escape) {
                 if (payload.len > max_escaped) return error.Malformed;
-                try e.put(.length, tag, &.{escaped_len});
-                try e.word(.length, tag, u16, @intCast(payload.len));
+                f.add(.length, &.{escaped_len});
+                f.word(.length, u16, @intCast(payload.len));
             } else {
                 if (payload.len > escaped_len or (payload.len == escaped_len and Lead.escapes(c.lead))) return error.Malformed;
-                try e.put(.length, tag, &.{@intCast(payload.len)});
+                f.add(.length, &.{@intCast(payload.len)});
             }
+            try e.flush(tag, &f);
             try e.put(.blob, tag, payload);
         },
         .ref => {
-            try head(e, tag, c);
-            try e.put(.constant, tag, &.{ ref_items, @backingInt(ItemTag.oid) });
-            try oid(e, tag, c.a, t.alternate);
+            f.add(.constant, &.{ ref_items, @backingInt(ItemTag.oid) });
+            try oid(&f, c.a, t.alternate);
+            try e.flush(tag, &f);
         },
         .open => {
             if (c.a > std.math.maxInt(u16)) return error.Malformed;
-            try head(e, tag, c);
-            try e.put(.constant, tag, &.{ open_items, @backingInt(ItemTag.long) });
-            try e.word(.value, tag, u16, @intCast(c.a));
-            try e.put(.constant, tag, &.{@backingInt(ItemTag.oid)});
-            try oid(e, tag, c.b, t.alternate);
+            f.add(.constant, &.{ open_items, @backingInt(ItemTag.long) });
+            f.word(.value, u16, @intCast(c.a));
+            f.add(.constant, &.{@backingInt(ItemTag.oid)});
+            try oid(&f, c.b, t.alternate);
+            try e.flush(tag, &f);
         },
         .typed => {
             const items = s.run(c);
             if (items.len > std.math.maxInt(u8)) return error.Malformed;
-            try head(e, tag, c);
-            try e.put(.count, tag, &.{@intCast(items.len)});
-            if (t.short) try e.put(.constant, tag, &.{@backingInt(ItemTag.short)});
+            f.add(.count, &.{@intCast(items.len)});
+            if (t.short) f.add(.constant, &.{@backingInt(ItemTag.short)});
+            try e.flush(tag, &f);
             for (items) |item| {
                 if (item.kind != .item) return error.Malformed;
                 const alternate = HeapTag.of(item).alternate;
+                var g: emit.Fixed = .{};
                 if (t.short) {
                     if (item.a > std.math.maxInt(u16) or alternate) return error.Malformed;
-                    try e.word(.value, tag, u16, @intCast(item.a));
-                    continue;
-                }
-                try e.put(.value, tag, &.{item.lead});
-                if (item.lead == @backingInt(ItemTag.oid)) {
-                    try oid(e, tag, item.a, alternate);
+                    g.word(.value, u16, @intCast(item.a));
                 } else {
-                    if (item.a > std.math.maxInt(u16) or alternate) return error.Malformed;
-                    try e.word(.value, tag, u16, @intCast(item.a));
+                    g.add(.value, &.{item.lead});
+                    if (item.lead == @backingInt(ItemTag.oid)) {
+                        try oid(&g, item.a, alternate);
+                    } else {
+                        if (item.a > std.math.maxInt(u16) or alternate) return error.Malformed;
+                        g.word(.value, u16, @intCast(item.a));
+                    }
                 }
+                try e.flush(tag, &g);
             }
         },
         else => return error.Malformed,

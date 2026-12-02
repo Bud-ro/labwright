@@ -24,6 +24,31 @@ pub const Source = enum {
 
 pub const Mode = enum { stored, inflated, bound };
 
+pub const max_fixed = 16;
+pub const max_pieces = 6;
+
+pub const Fixed = struct {
+    buf: [max_fixed]u8 = undefined,
+    len: u8 = 0,
+    sources: [max_pieces]Source = undefined,
+    ends: [max_pieces]u8 = undefined,
+    count: u8 = 0,
+
+    pub inline fn add(f: *Fixed, source: Source, bytes: []const u8) void {
+        @memcpy(f.buf[f.len..][0..bytes.len], bytes);
+        f.len += @intCast(bytes.len);
+        f.sources[f.count] = source;
+        f.ends[f.count] = f.len;
+        f.count += 1;
+    }
+
+    pub inline fn word(f: *Fixed, source: Source, comptime T: type, v: T) void {
+        var buf: [@sizeOf(T)]u8 = undefined;
+        std.mem.writeInt(T, &buf, v, .big);
+        f.add(source, &buf);
+    }
+};
+
 pub const Buffer = struct {
     out: []u8,
     len: usize = 0,
@@ -113,6 +138,15 @@ pub fn Encoder(comptime Sink: type) type {
             var buf: [@sizeOf(T)]u8 = undefined;
             std.mem.writeInt(T, &buf, v, .big);
             return e.sink.put(source, tag, &buf);
+        }
+
+        pub inline fn flush(e: *E, tag: u32, f: *const Fixed) Error!void {
+            if (!@hasDecl(Sink, "classifies")) return e.sink.put(.value, tag, f.buf[0..f.len]);
+            var from: u8 = 0;
+            for (f.sources[0..f.count], f.ends[0..f.count]) |source, end| {
+                try e.sink.put(source, tag, f.buf[from..end]);
+                from = end;
+            }
         }
 
         pub fn reserve(e: *E, source: Source, tag: u32, n: usize) Error!usize {

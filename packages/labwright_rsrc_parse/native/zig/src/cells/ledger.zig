@@ -8,6 +8,8 @@ const Error = emit.Error;
 pub const Row = std.EnumArray(Source, u64);
 
 pub const Ledger = struct {
+    pub const classifies = true;
+
     gpa: Allocator,
     rows: std.AutoArrayHashMapUnmanaged(u32, Row) = .empty,
     len: usize = 0,
