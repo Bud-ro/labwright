@@ -116,6 +116,7 @@ pub const wide_item = 7;
 pub const short_item = 2;
 pub const max_nesting = 1024;
 pub const unclosed = 0;
+const byte_bits = 8;
 
 const attribute_lows = [_]u4{ 4, 5, 6 };
 const value_widths = [_]struct { high: u4, width: u8 }{
@@ -336,14 +337,14 @@ pub fn record(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) E
     }
 }
 
-fn oid(f: *emit.Fixed, v: u32, alternate: bool) Error!void {
+fn oid(f: anytype, v: u32, alternate: bool) Error!void {
     if (!alternate and v < narrow_limit) return f.word(.value, u16, @intCast(v));
     if (alternate and v >= narrow_limit) return error.Malformed;
     f.add(.constant, &wide_escape);
     f.word(.value, u32, v);
 }
 
-fn head(f: *emit.Fixed, c: Cell) void {
+fn head(f: anytype, c: Cell) void {
     f.add(.value, &.{ c.lead, HeapTag.of(c).id });
 }
 
@@ -378,17 +379,16 @@ pub fn encode(e: anytype, c: Cell, tag: u32) Error!void {
 pub inline fn encodeRecord(e: anytype, c: Cell, tag: u32) Error!void {
     const s = e.store;
     const t = HeapTag.of(c);
-    var f: emit.Fixed = .{};
+    var f: @TypeOf(e.*).Fixed = .{};
     head(&f, c);
     switch (c.kind) {
         .scalar => {
             const width = widthOf(c.lead) orelse return error.Malformed;
             const v = c.value();
-            if (width < @sizeOf(u64) and v >> @intCast(8 * width) != 0) return error.Malformed;
-            var buf: [@sizeOf(u64)]u8 = undefined;
-            std.mem.writeInt(u64, &buf, v, .big);
-            f.add(.value, buf[buf.len - width ..]);
-            try e.flush(tag, &f);
+            if (v >> @intCast(byte_bits * width) != 0) return error.Malformed;
+            const n = pair_len + width;
+            const word = (@as(u64, c.lead) << byte_bits | t.id) << @intCast(byte_bits * width) | v;
+            return e.putPacked(tag, word << @intCast(byte_bits * (emit.packed_len - n)), n);
         },
         .counted, .string, .rect, .real => {
             const fixed = c.kind == .rect or c.kind == .real;
@@ -436,7 +436,7 @@ pub inline fn encodeRecord(e: anytype, c: Cell, tag: u32) Error!void {
             var at: usize = 0;
             while (at < elements.len) : (at += short_item) {
                 if (t.oid_items and elements[at] & wide_bit != 0) return error.Malformed;
-                var g: emit.Fixed = .{};
+                var g: @TypeOf(e.*).Fixed = .{};
                 g.add(.value, &.{item_tag});
                 g.add(.value, elements[at..][0..short_item]);
                 try e.flush(tag, &g);
@@ -464,7 +464,7 @@ pub inline fn encodeRecord(e: anytype, c: Cell, tag: u32) Error!void {
             for (items) |item| {
                 if (item.kind != .item) return error.Malformed;
                 const alternate = HeapTag.of(item).alternate;
-                var g: emit.Fixed = .{};
+                var g: @TypeOf(e.*).Fixed = .{};
                 if (t.short) {
                     if (item.a > std.math.maxInt(u16) or alternate) return error.Malformed;
                     g.word(.value, u16, @intCast(item.a));

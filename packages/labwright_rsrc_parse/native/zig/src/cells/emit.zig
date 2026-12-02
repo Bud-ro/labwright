@@ -27,31 +27,54 @@ pub const Mode = enum { stored, inflated, bound };
 pub const max_fixed = 16;
 pub const max_pieces = 6;
 
-pub const Fixed = struct {
-    buf: [max_fixed]u8 = undefined,
-    len: u8 = 0,
-    sources: [max_pieces]Source = undefined,
-    ends: [max_pieces]u8 = undefined,
-    count: u8 = 0,
+pub fn FixedOf(comptime classified: bool) type {
+    return struct {
+        const F = @This();
 
-    pub inline fn add(f: *Fixed, source: Source, bytes: []const u8) void {
-        @memcpy(f.buf[f.len..][0..bytes.len], bytes);
-        f.len += @intCast(bytes.len);
-        f.sources[f.count] = source;
-        f.ends[f.count] = f.len;
-        f.count += 1;
-    }
+        buf: [max_fixed]u8 = undefined,
+        len: u8 = 0,
+        sources: if (classified) [max_pieces]Source else void = undefined,
+        ends: if (classified) [max_pieces]u8 else void = undefined,
+        count: u8 = 0,
 
-    pub inline fn word(f: *Fixed, source: Source, comptime T: type, v: T) void {
-        var buf: [@sizeOf(T)]u8 = undefined;
-        std.mem.writeInt(T, &buf, v, .big);
-        f.add(source, &buf);
-    }
-};
+        pub inline fn add(f: *F, source: Source, bytes: []const u8) void {
+            @memcpy(f.buf[f.len..][0..bytes.len], bytes);
+            f.len += @intCast(bytes.len);
+            if (!classified) return;
+            f.sources[f.count] = source;
+            f.ends[f.count] = f.len;
+            f.count += 1;
+        }
+
+        pub inline fn word(f: *F, source: Source, comptime T: type, v: T) void {
+            var buf: [@sizeOf(T)]u8 = undefined;
+            std.mem.writeInt(T, &buf, v, .big);
+            f.add(source, &buf);
+        }
+    };
+}
+
+pub const packed_len = @sizeOf(u64);
+const byte_bits = 8;
+
+fn packedBytes(word: u64) [packed_len]u8 {
+    var buf: [packed_len]u8 = undefined;
+    std.mem.writeInt(u64, &buf, word, .big);
+    return buf;
+}
 
 pub const Buffer = struct {
     out: []u8,
     len: usize = 0,
+
+    pub inline fn putPacked(b: *Buffer, word: u64, n: usize) Error!void {
+        if (b.out.len - b.len < packed_len) {
+            const bytes = packedBytes(word);
+            return b.put(.value, 0, bytes[0..n]);
+        }
+        std.mem.writeInt(u64, b.out[b.len..][0..packed_len], word, .big);
+        b.len += n;
+    }
 
     pub inline fn put(b: *Buffer, _: Source, _: u32, bytes: []const u8) Error!void {
         if (bytes.len > b.out.len - b.len) return error.NoSpace;
@@ -76,6 +99,19 @@ const small_compare = 8;
 pub const Compare = struct {
     expected: []const u8,
     len: usize = 0,
+
+    pub inline fn putPacked(c: *Compare, word: u64, n: usize) Error!void {
+        const left = c.expected.len - c.len;
+        if (n > left) return error.Differs;
+        if (left < packed_len) {
+            const bytes = packedBytes(word);
+            return c.put(.value, 0, bytes[0..n]);
+        }
+        const found = std.mem.readInt(u64, c.expected[c.len..][0..packed_len], .big);
+        const mask = ~@as(u64, 0) << @intCast(byte_bits * (packed_len - n));
+        if ((found ^ word) & mask != 0) return error.Differs;
+        c.len += n;
+    }
 
     pub inline fn put(c: *Compare, _: Source, _: u32, bytes: []const u8) Error!void {
         if (bytes.len > c.expected.len - c.len) return error.Differs;
@@ -138,6 +174,14 @@ pub fn Encoder(comptime Sink: type) type {
             var buf: [@sizeOf(T)]u8 = undefined;
             std.mem.writeInt(T, &buf, v, .big);
             return e.sink.put(source, tag, &buf);
+        }
+
+        pub const Fixed = FixedOf(@hasDecl(Sink, "classifies"));
+
+        pub inline fn putPacked(e: *E, tag: u32, packed_word: u64, n: usize) Error!void {
+            if (@hasDecl(Sink, "putPacked")) return e.sink.putPacked(packed_word, n);
+            const bytes = packedBytes(packed_word);
+            return e.sink.put(.value, tag, bytes[0..n]);
         }
 
         pub inline fn flush(e: *E, tag: u32, f: *const Fixed) Error!void {
