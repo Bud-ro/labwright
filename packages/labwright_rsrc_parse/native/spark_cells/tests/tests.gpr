@@ -13,8 +13,8 @@ project Tests is
 
    package Compiler is
       for Default_Switches ("Ada") use ("-gnat2022", "-gnata", "-gnatwa", "-gnatwe", "-g", "-O1");
-      for Switches ("cells_bench.adb") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O2", "-gnatp", "-gnatn");
-      for Switches ("corpus_images.adb") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O2", "-gnatn");
+      for Switches ("cells_bench.adb") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O3", "-gnatp", "-gnatn");
+      for Switches ("corpus_images.adb") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O3", "-gnatn");
    end Compiler;
 
 end Tests;

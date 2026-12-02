@@ -14,7 +14,7 @@ project Cells is
    package Compiler is
       case Mode is
          when "release" =>
-            for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O2", "-gnatp", "-gnatn");
+            for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O3", "-gnatp", "-gnatn");
          when "checked" =>
             for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O1", "-g", "-gnato", "-gnatVa", "-fstack-check");
       end case;
