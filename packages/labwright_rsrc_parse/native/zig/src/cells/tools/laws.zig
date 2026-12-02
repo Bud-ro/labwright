@@ -5,6 +5,7 @@ const cells = @import("cells");
 const corpus = @import("corpus");
 const Cell = cells.Cell;
 const Store = cells.Store;
+const store_file = cells.store;
 const container = cells.container;
 const heap = cells.heap;
 const Ledger = cells.ledger.Ledger;
@@ -18,7 +19,7 @@ const failure_exit = 1;
 const usage_exit = 2;
 const max_golden_bytes = 1 << 20;
 
-const Plant = enum { none, reserved, order, form };
+const Plant = enum { none, reserved, order, form, links, types, layouts };
 
 const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total, kept_whole };
 
@@ -357,7 +358,69 @@ fn plant(s: *Store, root: Cell, which: Plant) !?Cell {
             flipped.tag = tag.raw();
             return try s.replace(root, path.items, flipped);
         },
+        .links, .types, .layouts => {
+            var path: std.ArrayList(u32) = .empty;
+            defer path.deinit(s.gpa);
+            const family: cells.parse.Family = switch (which) {
+                .links => .links,
+                .types => .types,
+                else => .layouts,
+            };
+            const found = try familySite(s, root, family, &path) orelse return null;
+            var flipped = found;
+            flipped.a ^= 1;
+            return try s.replace(root, path.items, flipped);
+        },
     }
+}
+
+fn familyOf(tag: u32) ?cells.parse.Family {
+    if (cells.links.holds(tag)) return .links;
+    if (tag == @backingInt(cells.parse.Tag.vctp)) return .types;
+    if (cells.layouts.claims(tag)) return .layouts;
+    return null;
+}
+
+fn familySite(s: *const Store, root: Cell, family: cells.parse.Family, path: *std.ArrayList(u32)) !?Cell {
+    const blocks_at = @backingInt(container.ImageChild.blocks);
+    const sections_at = @backingInt(container.BlockChild.sections);
+    const body_at = @backingInt(container.SectionChild.body);
+    const blocks = s.run(root)[blocks_at];
+    for (0..s.count(blocks)) |b| {
+        const block = s.nth(blocks, b).?;
+        const parts = s.run(block);
+        if (familyOf(@intCast(parts[@backingInt(container.BlockChild.tag)].a)) != family) continue;
+        const sections = parts[sections_at];
+        for (0..s.count(sections)) |k| {
+            const body = s.run(s.nth(sections, k).?)[body_at];
+            if (body.kind != .record) continue;
+            path.clearRetainingCapacity();
+            try path.appendSlice(s.gpa, &.{ blocks_at, @intCast(b), sections_at, @intCast(k), body_at });
+            if (try firstInt(s, body, path)) |found| {
+                if (s.count(blocks) > store_file.fanout or s.count(sections) > store_file.fanout) return null;
+                return found;
+            }
+        }
+    }
+    return null;
+}
+
+fn firstInt(s: *const Store, c: Cell, path: *std.ArrayList(u32)) !?Cell {
+    for (s.run(c), 0..) |kid, i| {
+        switch (kid.kind) {
+            .int => {
+                try path.append(s.gpa, @intCast(i));
+                return kid;
+            },
+            .record, .list => {
+                try path.append(s.gpa, @intCast(i));
+                if (try firstInt(s, kid, path)) |found| return found;
+                _ = path.pop();
+            },
+            else => {},
+        }
+    }
+    return null;
 }
 
 fn hasFormChoice(s: *const Store, c: Cell) bool {
@@ -388,13 +451,13 @@ const Footprint = struct { cells: u64 = 0, bytes: u64 = 0 };
 fn footprint(s: *const Store, c: Cell) Footprint {
     var held: Footprint = .{};
     switch (c.kind) {
-        .@"opaque", .text, .counted, .array, .string, .words => held.bytes += c.b,
-        .list, .chunk, .image, .block, .section, .heap, .nest, .typed => for (s.run(c)) |kid| {
+        .@"opaque", .text, .counted, .array, .string, .words, .blob => held.bytes += c.b,
+        .list, .chunk, .image, .block, .section, .heap, .nest, .typed, .record => for (s.run(c)) |kid| {
             const inner = footprint(s, kid);
             held.cells += 1 + inner.cells;
             held.bytes += inner.bytes;
         },
-        .int, .scalar, .ref, .open, .item, .rect, .real => {},
+        .int, .scalar, .ref, .open, .item, .rect, .real, .constant, .zeros, .count, .length, .copy => {},
     }
     return held;
 }
@@ -572,6 +635,19 @@ fn writeGolden(w: *std.Io.Writer, totals: *const Totals, ledger: *Ledger) !void 
     try w.print("paths {d}\naccepted {d}\nrefused {d}\nimages {d}\ncontainer_fallbacks {d}\nopaque_images {d}\nenvelopes {d}\n", .{ totals.paths, totals.accepted, totals.refused, st.images, st.container_fallbacks, st.opaque_images, st.envelopes });
     const counts = @typeInfo(heap.Counts).@"struct";
     inline for (counts.field_names) |name| try w.print("heap_{s} {d}\n", .{ name, @field(st.heap, name) });
+    for (std.enums.values(cells.parse.Family)) |family| {
+        const o = st.rung4.families.get(family);
+        try w.print("{t}", .{family});
+        inline for (@typeInfo(cells.parse.Outcomes).@"struct".field_names) |name| try w.print(" {s}={d}", .{ name, @field(o, name) });
+        try w.writeByte('\n');
+    }
+    try w.print("links_stopped {d}\nlinks_unversioned {d}\n", .{ st.rung4.links_stopped, st.rung4.links_unversioned });
+    for (std.enums.values(cells.types.Frame)) |frame| {
+        const tally = st.rung4.types.get(frame);
+        try w.print("types_{t}", .{frame});
+        inline for (@typeInfo(cells.types.Counts).@"struct".field_names) |name| try w.print(" {s}={d}", .{ name, @field(tally, name) });
+        try w.writeByte('\n');
+    }
     for (std.enums.values(Input)) |input| {
         const seen = totals.seen.get(input);
         try w.print("{t}", .{input});
@@ -599,7 +675,7 @@ pub fn main(init: std.process.Init) !void {
         } else try positional.append(arena, arg);
     }
     if (positional.items.len != 2) {
-        std.debug.print("usage: cells-laws <goldens directory> <corpus directory> [{s}] [{s}reserved|order|form]\n", .{ update_flag, plant_flag });
+        std.debug.print("usage: cells-laws <goldens directory> <corpus directory> [{s}] [{s}reserved|order|form|links|types|layouts]\n", .{ update_flag, plant_flag });
         std.process.exit(usage_exit);
     }
     const start = std.Io.Clock.awake.now(io);

@@ -7,6 +7,8 @@ const emit = @import("emit.zig");
 const deflate = @import("deflate.zig");
 const parse = @import("parse.zig");
 const ledger = @import("ledger.zig");
+const record = @import("record.zig");
+const lw = @import("labwright_rsrc");
 const Cell = store_file.Cell;
 const Store = store_file.Store;
 
@@ -461,4 +463,133 @@ test "cells and bytes never move once written and runs never straddle a chunk" {
     const wide = try s.list(.list, 0, 0, &(@as([3 * store_file.fanout + 5]Cell, @splat(.{ .kind = .int, .a = 3 }))));
     try testing.expectEqual(3 * store_file.fanout + 5, s.count(wide));
     try testing.expectEqual(3, s.nth(wide, 3 * store_file.fanout + 4).?.a);
+}
+
+test "rule cells write counts, lengths, pads, constants and copies from the cells alone" {
+    var s: Store = .init(testing.allocator);
+    defer s.deinit();
+    const names = [_]Cell{ try s.data(.text, @backingInt(store_file.Prefix.pascal), 0, "ab"), try s.data(.text, @backingInt(store_file.Prefix.pascal), 0, "c") };
+    const pascal_run = try s.list(.list, 0, 0, &names);
+    const width: Cell = .{ .kind = .int, .lead = @backingInt(store_file.Word.le16), .a = 0x0102 };
+    const kids = [_]Cell{
+        .{ .kind = .count, .lead = @backingInt(store_file.Word.be16), .a = 1 },
+        pascal_run,
+        .{ .kind = .length, .lead = @backingInt(store_file.Word.be32), .a = 2, .b = 3 },
+        try s.data(.blob, 0, 0, "xyz"),
+        .{ .kind = .zeros, .lead = @backingInt(record.Origin.sibling), .a = 4, .b = 2 },
+        .{ .kind = .constant, .a = @backingInt(record.Constant.png_header_type) },
+        width,
+        .{ .kind = .copy, .a = 6 },
+    };
+    const rec = try s.list(.record, 0, 0, &kids);
+    var buf: [64]u8 = undefined;
+    var codec: deflate.Codec = .{};
+    defer codec.deinit();
+    const n = try emit.emit(&s, rec, .inflated, &codec, &buf);
+    const want = "\x00\x02\x02ab\x01c\x00\x00\x00\x07xyz\x00IHDR\x02\x01\x02\x01";
+    try testing.expectEqualSlices(u8, want, buf[0..n]);
+    try testing.expectEqual(want.len, try emit.bound(&s, rec, &codec));
+    try testing.expect(try record.reproduces(&s, rec, want, 0));
+    var l: ledger.Ledger = .{ .gpa = testing.allocator };
+    defer l.deinit();
+    var e: emit.Encoder(ledger.Ledger) = .{ .store = &s, .sink = &l, .mode = .inflated };
+    try e.cell(rec, 0);
+    const row = l.rows.get(0).?;
+    try testing.expectEqual(2, row.get(.count));
+    try testing.expectEqual(2 + 4, row.get(.length));
+    try testing.expectEqual(1, row.get(.pad));
+    try testing.expectEqual(4, row.get(.constant));
+    try testing.expectEqual(2, row.get(.copy));
+    try testing.expectEqual(3, row.get(.blob));
+}
+
+fn sectionBodies(d: *const Doc, out: *std.ArrayList(Cell)) !void {
+    var blocks = d.store.elements(d.store.run(d.root)[@backingInt(container.ImageChild.blocks)]);
+    while (blocks.next()) |block| {
+        var sections = d.store.elements(d.store.run(block)[@backingInt(container.BlockChild.sections)]);
+        while (sections.next()) |section| try out.append(testing.allocator, d.store.run(section)[@backingInt(container.SectionChild.body)]);
+    }
+}
+
+const vers_21 = "\x21\x00\x80\x00\x00\x00\x0421.0\x00";
+
+test "declared layouts decode to records whose counts, lengths and slack are rules" {
+    const path = "PTH0\x00\x00\x00\x0b\x00\x01\x00\x02\x03abc\x02de";
+    const fill: [27]u8 = @splat(0);
+    const slack = "\x00\x00\x00\x05hello" ++ fill;
+    const file = try image(&.{
+        .{ .tag = "HLPP", .id = 0, .payload = path },
+        .{ .tag = "STRG", .id = 1, .payload = slack },
+        .{ .tag = "STRG", .id = 2, .payload = "\x00\x00\x00\x05hello" },
+        .{ .tag = "vers", .id = 3, .payload = vers_21 },
+    }, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    var d = try expectRoundTrip(file);
+    defer d.deinit();
+    var bodies: std.ArrayList(Cell) = .empty;
+    defer bodies.deinit(testing.allocator);
+    try sectionBodies(&d, &bodies);
+    for (bodies.items) |b| try testing.expectEqual(.record, b.kind);
+    try testing.expectEqual(4, d.stats.rung4.families.get(.layouts).decoded);
+    try testing.expectEqual(.zeros, d.store.nth(bodies.items[1], 2).?.kind);
+    try testing.expectEqual(2, d.store.count(bodies.items[2]));
+    var l: ledger.Ledger = .{ .gpa = testing.allocator };
+    defer l.deinit();
+    var e: emit.Encoder(ledger.Ledger) = .{ .store = &d.store, .sink = &l, .mode = .inflated };
+    try e.cell(d.root, 0);
+    const hlpp = l.rows.get(std.mem.readInt(u32, "HLPP", .big)).?;
+    try testing.expectEqual(4, hlpp.get(.constant));
+    try testing.expectEqual(4 + 2, hlpp.get(.length));
+    try testing.expectEqual(2, hlpp.get(.count));
+    try testing.expectEqual(fill.len, l.rows.get(std.mem.readInt(u32, "STRG", .big)).?.get(.pad));
+}
+
+test "a type pool decodes descriptor by descriptor, and a typedef keeps the stated length of its base" {
+    const i32_code = @backingInt(lw.catalogue.ViTypeCode.i32);
+    const cluster = @backingInt(lw.catalogue.ViTypeCode.cluster);
+    const typedef = @backingInt(lw.catalogue.ViTypeCode.type_def);
+    const pool = "\x00\x00\x00\x04" ++
+        "\x00\x05\x00" ++ [_]u8{ i32_code, 0 } ++
+        "\x00\x0a\x00" ++ [_]u8{cluster} ++ "\x00\x02\x00\x00\x00\x01" ++
+        "\x00\x09\x40" ++ [_]u8{ i32_code, 0 } ++ "\x03abc" ++
+        "\x00\x13\x00" ++ [_]u8{typedef} ++ "\x00\x00\x00\x00\x00\x00\x00\x01\x01x" ++ "\x00\x09\x00" ++ [_]u8{ i32_code, 0 } ++
+        "\x00\x02\x00\x01\x00\x03";
+    const file = try image(&.{.{ .tag = "VCTP", .id = 0, .payload = pool }}, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    var d = try expectRoundTrip(file);
+    defer d.deinit();
+    var bodies: std.ArrayList(Cell) = .empty;
+    defer bodies.deinit(testing.allocator);
+    try sectionBodies(&d, &bodies);
+    try testing.expectEqual(.record, bodies.items[0].kind);
+    const counts = d.stats.rung4.types.get(.pool);
+    try testing.expectEqual(5, counts.descriptors);
+    try testing.expectEqual(0, counts.opaque_descriptors);
+    const descriptors = d.store.nth(bodies.items[0], 1).?;
+    const base = d.store.nth(d.store.nth(descriptors, 3).?, 6).?;
+    try testing.expectEqual(.int, d.store.nth(base, 0).?.kind);
+}
+
+test "a link section walks its entries under the governing version, and one that does not walk stays opaque" {
+    const vilb = std.mem.toBytes(std.mem.nativeToBig(u32, @backingInt(lw.catalogue.LinkKind.vilb)));
+    const links_body = "\x00\x01LVIN\x00\x00\x00\x01" ++ "\x00\x02" ++ vilb ++ "\x00\x00\x00\x01\x02ab\x00" ++ "PTH0\x00\x00\x00\x04wxyz" ++ "\x00\x00\x00\x00" ++ "\x00\x03";
+    const file = try image(&.{
+        .{ .tag = "LIvi", .id = 0, .payload = links_body },
+        .{ .tag = "LIbd", .id = 0, .payload = "\x00\x01BDHP\x00\x00\x00\x01\x00\x09zzzzzz\x00\x03" },
+        .{ .tag = "vers", .id = 1, .payload = vers_21 },
+    }, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    var d = try expectRoundTrip(file);
+    defer d.deinit();
+    const links = d.stats.rung4.families.get(.links);
+    try testing.expectEqual(1, links.decoded);
+    try testing.expectEqual(1, links.declined);
+    var bodies: std.ArrayList(Cell) = .empty;
+    defer bodies.deinit(testing.allocator);
+    try sectionBodies(&d, &bodies);
+    try testing.expectEqual(.record, bodies.items[0].kind);
+    try testing.expectEqual(.@"opaque", bodies.items[1].kind);
+    const entry = d.store.nth(d.store.nth(bodies.items[0], 3).?, 0).?;
+    try testing.expectEqual(.record, entry.kind);
+    try testing.expectEqual(.constant, d.store.nth(entry, 0).?.kind);
 }

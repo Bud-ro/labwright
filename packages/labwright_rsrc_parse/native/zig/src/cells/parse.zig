@@ -5,6 +5,12 @@ const container = @import("container.zig");
 const heap = @import("heap.zig");
 const emit = @import("emit.zig");
 const deflate = @import("deflate.zig");
+const record = @import("record.zig");
+const layouts = @import("layouts.zig");
+const links = @import("links.zig");
+const types = @import("types.zig");
+const context_file = @import("context.zig");
+const Context = context_file.Context;
 const Cell = store_file.Cell;
 const Store = store_file.Store;
 const Error = emit.Error;
@@ -15,6 +21,10 @@ pub const Tag = enum(u32) {
     bdhb = fourCc("BDHb"),
     fphb = fourCc("FPHb"),
     vins = fourCc("VINS"),
+    vctp = fourCc("VCTP"),
+    conp = fourCc("CONP"),
+    cpc2 = fourCc("CPC2"),
+    fptd = fourCc("FPTD"),
     _,
 
     fn of(word: u32) Tag {
@@ -30,6 +40,40 @@ pub const Options = struct {
     gate: bool = true,
     depth: usize = max_image_depth,
     heaps: bool = true,
+    sections: bool = true,
+};
+
+pub const Family = enum { links, types, layouts };
+
+pub const Outcomes = struct {
+    sections: u64 = 0,
+    decoded: u64 = 0,
+    declined: u64 = 0,
+    uncovered: u64 = 0,
+    fallbacks: u64 = 0,
+    regated: u64 = 0,
+};
+
+pub const Rung4 = struct {
+    families: std.EnumArray(Family, Outcomes) = .initFill(.{}),
+    links_stopped: u64 = 0,
+    links_unversioned: u64 = 0,
+    types: std.EnumArray(types.Frame, types.Counts) = .initFill(.{}),
+
+    fn add(into: *Rung4, from: *const Rung4) void {
+        for (std.enums.values(Family)) |f| {
+            const to = into.families.getPtr(f);
+            const other = from.families.get(f);
+            inline for (@typeInfo(Outcomes).@"struct".field_names) |name| @field(to, name) += @field(other, name);
+        }
+        into.links_stopped += from.links_stopped;
+        into.links_unversioned += from.links_unversioned;
+        for (std.enums.values(types.Frame)) |frame| {
+            const to = into.types.getPtr(frame);
+            const other = from.types.get(frame);
+            inline for (@typeInfo(types.Counts).@"struct".field_names) |name| @field(to, name) += @field(other, name);
+        }
+    }
 };
 
 pub const Stats = struct {
@@ -38,6 +82,7 @@ pub const Stats = struct {
     opaque_images: u64 = 0,
     envelopes: u64 = 0,
     heap: heap.Counts = .{},
+    rung4: Rung4 = .{},
 
     pub fn add(into: *Stats, from: Stats) void {
         const own = @typeInfo(Stats).@"struct";
@@ -52,6 +97,7 @@ pub const Stats = struct {
                 @field(into.heap, name) += @field(from.heap, name);
             }
         }
+        into.rung4.add(&from.rung4);
     }
 };
 
@@ -63,37 +109,117 @@ pub const Parser = struct {
     options: Options,
     stats: *Stats,
     heaps: heap.Decoder,
+    builder: record.Builder,
     scratch: std.ArrayList(u8) = .empty,
 
     pub fn init(store: *Store, codec: *deflate.Codec, options: Options, stats: *Stats) Parser {
-        return .{ .store = store, .codec = codec, .options = options, .stats = stats, .heaps = .{ .store = store, .gate = options.gate, .counts = &stats.heap } };
+        return .{ .store = store, .codec = codec, .options = options, .stats = stats, .heaps = .{ .store = store, .gate = options.gate, .counts = &stats.heap }, .builder = .{ .store = store } };
     }
 
     pub fn deinit(p: *Parser) void {
         p.heaps.deinit();
+        p.builder.deinit();
         p.scratch.deinit(p.store.gpa);
+    }
+
+    fn familyOf(p: *const Parser, tag: Tag) ?Family {
+        if (!p.options.sections) return null;
+        if (links.holds(@backingInt(tag))) return .links;
+        if (tag == .vctp) return .types;
+        if (layouts.claims(@backingInt(tag)) or tag == .conp or tag == .cpc2 or tag == .fptd) return .layouts;
+        return null;
+    }
+
+    fn attempt(p: *Parser, family: Family, tag: Tag, id: u32, ctx: *const Context, gated: bool) record.DecodeError!?Cell {
+        const b = &p.builder;
+        const r4 = &p.stats.rung4;
+        switch (family) {
+            .links => {
+                var d: links.Decoder = .{ .b = b };
+                const decoded = try d.decode(ctx.linkVersion(id), gated);
+                switch (decoded.outcome) {
+                    .walked, .short => {},
+                    .stopped => r4.links_stopped += 1,
+                    .unversioned => r4.links_unversioned += 1,
+                }
+                return decoded.cell;
+            },
+            .types => {
+                var d: types.Decoder = .{ .b = b, .frame = .pool, .counts = r4.types.getPtr(.pool) };
+                return try d.decode(gated);
+            },
+            .layouts => {
+                if (layouts.layoutOf(@backingInt(tag), b.body, ctx.layoutVersion(id))) |layout| {
+                    var d: layouts.Interpreter = .{ .b = b };
+                    return try d.decode(layout);
+                }
+                if (tag != .conp and tag != .cpc2 and tag != .fptd) return null;
+                const frame = ctx.typeFrame(id) orelse return error.Stop;
+                var d: types.Decoder = .{ .b = b, .frame = frame, .top_level = types.inline_top_level, .counts = r4.types.getPtr(if (frame == .pool) .inline_in_pool else .inline_pool) };
+                return try d.decode(gated);
+            },
+        }
+    }
+
+    fn decodeSection(p: *Parser, tag: Tag, id: u32, at: u32, len: u32, ctx: *const Context) Error!Cell {
+        const s = p.store;
+        const whole: Cell = .{ .kind = .@"opaque", .a = at, .b = len };
+        const family = p.familyOf(tag) orelse return whole;
+        const outcomes = p.stats.rung4.families.getPtr(family);
+        outcomes.sections += 1;
+        const bytes = s.bytesOf(whole);
+        const mark = s.mark();
+        const before = p.stats.rung4;
+        var gated = false;
+        while (true) : (gated = true) {
+            p.builder.reset(at, bytes);
+            const attempted = p.attempt(family, tag, id, ctx, gated) catch |err| switch (err) {
+                error.Stop => {
+                    s.rollback(mark);
+                    p.stats.rung4 = before;
+                    outcomes.declined += 1;
+                    return whole;
+                },
+                else => |other| return other,
+            };
+            const decoded = attempted orelse {
+                outcomes.uncovered += 1;
+                return whole;
+            };
+            if (!p.options.gate or try record.reproduces(s, decoded, bytes, 0)) {
+                outcomes.decoded += 1;
+                if (gated) outcomes.regated += 1;
+                return decoded;
+            }
+            s.rollback(mark);
+            p.stats.rung4 = before;
+            if (gated or family == .layouts) break;
+        }
+        outcomes.fallbacks += 1;
+        return whole;
     }
 
     fn decodes(p: *const Parser, tag: Tag, depth: usize) bool {
         return switch (tag) {
             .bdhb, .fphb => true,
             .vins => depth < p.options.depth,
-            _ => false,
+            else => false,
         };
     }
 
-    fn body(p: *Parser, tag: Tag, b: []const u8, depth: usize) Error!Cell {
+    fn body(p: *Parser, tag: Tag, id: u32, b: []const u8, depth: usize, ctx: *const Context) Error!Cell {
         switch (tag) {
             .bdhb, .fphb => if (p.options.heaps) return p.heaps.body(b),
             .vins => if (depth < p.options.depth and std.mem.startsWith(u8, b, container.magic)) {
                 if (try p.image(b, depth + 1)) |nested| return nested;
             },
-            _ => {},
+            else => {},
         }
-        return p.store.data(.@"opaque", 0, 0, b);
+        const kept = try p.store.data(.@"opaque", 0, 0, b);
+        return p.decodeSection(tag, id, kept.a, kept.b, ctx);
     }
 
-    fn section(p: *Parser, entry: container.Entry, depth: usize) Error!Section {
+    fn section(p: *Parser, entry: container.Entry, depth: usize, ctx: *const Context) Error!Section {
         const s = p.store;
         const tag = Tag.of(entry.tag);
         const payload = entry.stored;
@@ -104,7 +230,7 @@ pub const Parser = struct {
                 const reserved = try s.reserveBytes(n);
                 if (try p.codec.inflate(payload, reserved.bytes)) {
                     p.stats.envelopes += 1;
-                    return .{ .cell = .{ .kind = .@"opaque", .a = reserved.at, .b = @intCast(n) }, .flags = compressed };
+                    return .{ .cell = try p.decodeSection(tag, entry.id, reserved.at, @intCast(n), ctx), .flags = compressed };
                 }
                 s.rollback(mark);
             } else if (tag == .vins) {
@@ -112,18 +238,18 @@ pub const Parser = struct {
                 defer s.gpa.free(inflated);
                 if (try p.codec.inflate(payload, inflated)) {
                     p.stats.envelopes += 1;
-                    return .{ .cell = try p.body(tag, inflated, depth), .flags = compressed };
+                    return .{ .cell = try p.body(tag, entry.id, inflated, depth, ctx), .flags = compressed };
                 }
             } else {
                 p.scratch.clearRetainingCapacity();
                 const inflated = try p.scratch.addManyAsSlice(s.gpa, n);
                 if (try p.codec.inflate(payload, inflated)) {
                     p.stats.envelopes += 1;
-                    return .{ .cell = try p.body(tag, inflated, depth), .flags = compressed };
+                    return .{ .cell = try p.body(tag, entry.id, inflated, depth, ctx), .flags = compressed };
                 }
             }
         }
-        return .{ .cell = try p.body(tag, payload, depth), .flags = .{} };
+        return .{ .cell = try p.body(tag, entry.id, payload, depth, ctx), .flags = .{} };
     }
 
     pub fn image(p: *Parser, file: []const u8, depth: usize) Error!?Cell {
@@ -133,6 +259,8 @@ pub const Parser = struct {
         defer layout.deinit(gpa);
         const mark = s.mark();
         const before = p.stats.*;
+        var ctx = try context_file.build(gpa, &layout);
+        defer ctx.deinit();
         const n = layout.entries.len;
         const bodies = try gpa.alloc(Cell, n);
         defer gpa.free(bodies);
@@ -141,7 +269,7 @@ pub const Parser = struct {
         const stored = try gpa.alloc([]const u8, n);
         defer gpa.free(stored);
         for (layout.entries, bodies, flags, stored) |entry, *b, *f, *raw| {
-            const decoded = try p.section(entry, depth);
+            const decoded = try p.section(entry, depth, &ctx);
             b.* = decoded.cell;
             f.* = decoded.flags;
             raw.* = entry.stored;

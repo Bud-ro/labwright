@@ -15,101 +15,109 @@ heap_fallbacks 0
 heap_tails 36
 heap_tail_bytes 34201336
 heap_deepest 67
+links sections=34733 decoded=34730 declined=3 uncovered=0 fallbacks=0 regated=0
+types sections=9737 decoded=9737 declined=0 uncovered=0 fallbacks=0 regated=0
+layouts sections=287177 decoded=285700 declined=2 uncovered=1475 fallbacks=0 regated=0
+links_stopped 0
+links_unversioned 0
+types_pool pools=9737 descriptors=713219 opaque_descriptors=0 tails=173829 tail_bytes=4185308
+types_inline_in_pool pools=0 descriptors=0 opaque_descriptors=0 tails=0 tail_bytes=0
+types_inline_pool pools=824 descriptors=12626 opaque_descriptors=0 tails=1633 tail_bytes=41216
 corpus inputs=9252 accepted=9251 whole=0 stale_copy=0 dropped_pad=0 trailer=0 stale_heap_length=0
 deviated inputs=9251 accepted=9251 whole=0 stale_copy=9251 dropped_pad=8840 trailer=9251 stale_heap_length=9103
 class_control inputs=278 accepted=278 whole=0 stale_copy=0 dropped_pad=0 trailer=278 stale_heap_length=0
 ADir opaque=22684
-BDEx opaque=115132
+BDEx value=88888 count=26244
 BDHP opaque=2087604
 BDHb value=146014308 blob=8159550 opaque=24414327 constant=20879913 length=2617710 count=3012784
 BDHc opaque=868829
-BDPW opaque=427536
-BDSE opaque=39624
-BDTS opaque=541
-BFAL opaque=1669536
-BKMK opaque=483288
-BNID opaque=212680
-CCSG opaque=2160
-CCST opaque=20129
-CNST opaque=33992
-CONP opaque=183810
-COUT opaque=252
-CPC2 opaque=175001
-CPD2 opaque=132
-CPMp opaque=135294
-CPSP opaque=2054
-CPST opaque=25513
+BDPW blob=427536
+BDSE value=39624
+BDTS value=72 blob=269 length=4 count=196
+BFAL opaque=1656756 count=12780
+BKMK value=448796 count=34492
+BNID value=200552 count=12128
+CCSG blob=2160
+CCST value=805 count=19324
+CNST value=33992
+CONP value=134418 opaque=20714 length=17166 count=9196 pad=2316
+COUT value=168 opaque=84
+CPC2 value=127308 opaque=20358 length=16521 count=8612 pad=2202
+CPD2 value=132
+CPMp value=126268 count=9026
+CPSP value=1532 length=258 count=264
+CPST value=23301 opaque=82 length=1258 count=872
 CPTM opaque=14
 DFDS opaque=17685104
-DLDR opaque=126364
-DLLP opaque=46
-DSIM opaque=29159330
+DLDR value=126364
+DLLP value=26 constant=4 length=14 count=2
+DSIM value=701982 blob=27282958 opaque=448784 constant=475996 count=138844 copy=110766
 DSTM opaque=88290
 DTHP opaque=114466
 FLAG opaque=46
-FPEx opaque=68300
+FPEx value=42056 count=26244
 FPHP opaque=95732
 FPHb value=110009685 blob=2254638 opaque=9787009 constant=5682038 length=1922149 count=3025549
 FPHc opaque=481823
 FPRT opaque=60
-FPSE opaque=39624
-FPTD opaque=26730
+FPSE value=39624
+FPTD value=20643 opaque=2644 length=2377 count=714 pad=352
 FPTS opaque=5780
-FTAB opaque=1241525
-GCDI opaque=778732
+FTAB value=1171914 length=50059 count=19552
+GCDI value=5980 opaque=772752
 GCPR opaque=63310
 GTMI opaque=832
 HBIN opaque=5136
 HBUF opaque=6362
-HIST opaque=391040
-HLPP opaque=10579
-HLPT opaque=13585
+HIST value=312832 opaque=78208
+HLPP value=6840 constant=1236 length=1885 count=618
+HLPT value=11841 count=1744
 HLPU opaque=400
 HLPW opaque=6632
 HLPX opaque=632
-ICON opaque=1240960
-IPSR opaque=18640
-LIBN opaque=216645
-LIbd opaque=6632134
-LIds opaque=822372
-LIfp opaque=2358247
-LIvi opaque=6316050
-LPIN opaque=30196
+ICON blob=1240960
+IPSR value=18640
+LIBN value=182594 length=8495 count=25556
+LIbd value=1802426 blob=2943622 opaque=735675 constant=333082 length=361419 count=354728 pad=101182
+LIds value=462902 blob=3112 opaque=114892 constant=51528 length=47260 count=125454 pad=17224
+LIfp value=602473 blob=939544 opaque=282012 constant=118852 length=143415 count=213898 pad=58053
+LIvi value=1716878 blob=2738857 opaque=959449 constant=279462 length=273280 count=265660 pad=82464
+LPIN value=30196
 LPTH opaque=4226
 LST# opaque=8
-LVSR opaque=1527888
-MNGI opaque=18494974
-MUID opaque=39100
-NUID opaque=445720
-OBSG opaque=4352
+LVSR value=629418 opaque=898470
+MNGI value=236314 blob=18115408 constant=56528 count=86724
+MUID value=39100
+NUID value=431684 count=14036
+OBSG blob=4352
 OMId opaque=216
 PALM opaque=216
 PATH opaque=293
-PICC opaque=57948
+PICC value=57948
 PLM2 opaque=12436
-PRT  opaque=505352
+PRT  value=205304 opaque=300048
 RSID opaque=4
 RSRC value=4790593 constant=1576692 offset=4466796 length=1608084 count=1313412 pad=271279 copy=315072
 RTMP opaque=106
-RTSG opaque=156400
-SCSR opaque=72680
+RTSG blob=156400
+SCSR value=14536 blob=58144
 STR  opaque=73836
 STR# opaque=1181
-STRG opaque=920126
-SUID opaque=1372632
-TITL opaque=33435
+STRG value=905116 count=14164 pad=846
+SUID value=1360504 count=12128
+TITL value=32230 length=1205
 TM80 opaque=2154186
-TRec opaque=370343
+TRec value=123347 opaque=236080 count=10916
 UCRF opaque=6671314
-VCTP opaque=24695742
-VICD opaque=47798360
+VCTP value=17602118 opaque=4187748 length=1988727 count=716058 pad=201091
+VICD value=201680 opaque=47556344 constant=40336
 VIMS opaque=224
 VIMV opaque=6906
-VINS opaque=153668
-VITS opaque=44744421
+VINS value=18719 length=595 count=1348 pad=133006
+VITS value=393887 blob=30552877 opaque=13626297 length=70864 count=100496
 VPDP opaque=32908
-WEMF opaque=1013276
-icl4 opaque=2994688
-icl8 opaque=10502144
-vers opaque=384839
-total value=260814586 blob=10414188 opaque=273998993 constant=28138643 offset=4466796 length=6147943 count=7351745 pad=271279 copy=315072
+WEMF value=1726 blob=1010048 opaque=436 constant=110 length=956
+icl4 blob=2994688
+icl8 blob=10502144
+vers value=322531 length=62308
+total value=291872815 blob=109387267 opaque=136590965 constant=29495777 offset=4466796 length=9196009 count=9613763 pad=870015 copy=425838

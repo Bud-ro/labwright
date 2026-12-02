@@ -4,6 +4,7 @@ const store_file = @import("store.zig");
 const container = @import("container.zig");
 const heap = @import("heap.zig");
 const deflate = @import("deflate.zig");
+const record = @import("record.zig");
 const Cell = store_file.Cell;
 const Store = store_file.Store;
 
@@ -161,6 +162,7 @@ pub fn Encoder(comptime Sink: type) type {
         mode: Mode,
         passthrough: ?[]const []const u8 = null,
         codec: ?*deflate.Codec = null,
+        origin: usize = 0,
 
         pub fn at(e: *const E) usize {
             return e.sink.len;
@@ -218,10 +220,13 @@ pub fn Encoder(comptime Sink: type) type {
                     try e.put(.length, tag, &.{@intCast(text.len)});
                     try e.put(.value, tag, text);
                 },
-                .int => switch (@as(store_file.Word, @fromBackingInt(@intCast(c.lead)))) {
-                    .be16 => try e.word(.value, tag, u16, std.math.cast(u16, c.value()) orelse return error.Malformed),
-                    .be32 => try e.word(.value, tag, u32, std.math.cast(u32, c.value()) orelse return error.Malformed),
+                .int => {
+                    var buf: [4]u8 = undefined;
+                    const width = std.enums.fromInt(store_file.Word, c.lead) orelse return error.Malformed;
+                    try e.put(.value, tag, width.write(c.value(), &buf) orelse return error.Malformed);
                 },
+                .blob => try e.put(.blob, tag, s.bytesOf(c)),
+                .record => try record.encode(e, c, tag),
                 .list => {
                     var it = s.elements(c);
                     while (it.next()) |kid| try e.cell(kid, tag);
@@ -233,13 +238,18 @@ pub fn Encoder(comptime Sink: type) type {
                 },
                 .image => try container.encode(E, e, c),
                 .heap, .nest, .scalar, .counted, .ref, .open, .typed, .rect, .real, .string, .words => try heap.encode(e, c, tag),
-                .chunk, .block, .section, .item => return error.Malformed,
+                .chunk, .block, .section, .item, .constant, .zeros, .count, .length, .copy => return error.Malformed,
             }
         }
 
         pub fn body(e: *E, section: Cell, k: usize, b: Cell, tag: u32) Error!void {
             if (e.passthrough) |stored| return e.put(.@"opaque", tag, stored[k]);
-            if (!container.SectionFlags.of(section).compressed or e.mode == .inflated) return e.cell(b, tag);
+            if (!container.SectionFlags.of(section).compressed or e.mode == .inflated) {
+                const was = e.origin;
+                e.origin = e.at();
+                defer e.origin = was;
+                return e.cell(b, tag);
+            }
             const codec = e.codec orelse return error.Codec;
             var sizer: Tally = .{};
             var size: Encoder(Tally) = .{ .store = e.store, .sink = &sizer, .mode = .bound, .codec = codec };

@@ -23,6 +23,13 @@ pub const Kind = enum(u8) {
     real,
     string,
     words,
+    record,
+    blob,
+    constant,
+    zeros,
+    count,
+    length,
+    copy,
 };
 
 pub const Cell = extern struct {
@@ -44,12 +51,40 @@ comptime {
 pub const Word = enum(u8) {
     be16,
     be32,
+    u8,
+    le16,
+    le32,
 
     pub fn len(word: Word) usize {
         return switch (word) {
-            .be16 => 2,
-            .be32 => 4,
+            .u8 => 1,
+            .be16, .le16 => 2,
+            .be32, .le32 => 4,
         };
+    }
+
+    pub fn endian(word: Word) std.builtin.Endian {
+        return switch (word) {
+            .u8, .be16, .be32 => .big,
+            .le16, .le32 => .little,
+        };
+    }
+
+    pub fn read(word: Word, bytes: []const u8) u32 {
+        return switch (word) {
+            .u8 => bytes[0],
+            .be16, .le16 => std.mem.readInt(u16, bytes[0..2], word.endian()),
+            .be32, .le32 => std.mem.readInt(u32, bytes[0..4], word.endian()),
+        };
+    }
+
+    pub fn write(word: Word, v: u64, out: *[4]u8) ?[]const u8 {
+        switch (word) {
+            .u8 => out[0] = std.math.cast(u8, v) orelse return null,
+            .be16, .le16 => std.mem.writeInt(u16, out[0..2], std.math.cast(u16, v) orelse return null, word.endian()),
+            .be32, .le32 => std.mem.writeInt(u32, out[0..4], std.math.cast(u32, v) orelse return null, word.endian()),
+        }
+        return out[0..word.len()];
     }
 };
 
