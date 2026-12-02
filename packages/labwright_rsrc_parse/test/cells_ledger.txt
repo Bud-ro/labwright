@@ -31,7 +31,7 @@ class_control inputs=278 accepted=278 whole=0 stale_copy=0 dropped_pad=0 trailer
 ADir opaque=22684
 BDEx value=88888 count=26244
 BDHP opaque=2087604
-BDHb value=146014308 blob=8159550 opaque=24414327 constant=20879913 length=2617710 count=3012784
+BDHb value=145988727 blob=8185131 opaque=24414327 constant=20879913 length=2617710 count=3012784
 BDHc opaque=868829
 BDPW blob=427536
 BDSE value=39624
@@ -59,7 +59,7 @@ DTHP opaque=114466
 FLAG opaque=46
 FPEx value=42056 count=26244
 FPHP opaque=95732
-FPHb value=110009685 blob=2254638 opaque=9787009 constant=5682038 length=1922149 count=3025549
+FPHb value=109972441 blob=2291882 opaque=9787009 constant=5682038 length=1922149 count=3025549
 FPHc opaque=481823
 FPRT opaque=60
 FPSE value=39624
@@ -122,4 +122,4 @@ WEMF value=1726 blob=1010048 opaque=436 constant=110 length=956
 icl4 blob=2994688
 icl8 blob=10502144
 vers value=322531 length=62308
-total value=291872815 blob=109387267 opaque=136590965 constant=29495777 offset=4466796 length=9196009 count=9613763 pad=870015 copy=425838
+total value=291809990 blob=109450092 opaque=136590965 constant=29495777 offset=4466796 length=9196009 count=9613763 pad=870015 copy=425838

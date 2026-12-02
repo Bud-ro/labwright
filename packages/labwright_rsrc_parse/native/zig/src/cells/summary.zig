@@ -20,9 +20,7 @@ pub const HeapKind = t.HeapKind;
 pub const no_row: i32 = -1;
 const id_page_mask = 0x03;
 const ref_lead_mask = 0xfc;
-const id_page_shift = 8;
-const low_nibble = 0x0f;
-const nibble_shift = 4;
+const id_page_shift = heap.id_page_shift;
 const raw_id_count = 0x400;
 const capture_entry_depth = 2;
 const counted_head = 3;
@@ -222,7 +220,7 @@ const Attribute = enum(u8) {
     plot_color,
 };
 
-const attributes_of: [2][raw_id_count]Attribute = tables: {
+const attributes_of: [std.enums.values(t.HeapKind).len][raw_id_count]Attribute = tables: {
     var shared: [raw_id_count]Attribute = @splat(.none);
     shared[RawId.background_color.raw()] = .background_color;
     shared[RawId.content_color.raw()] = .content_color;
@@ -253,15 +251,19 @@ const attributes_of: [2][raw_id_count]Attribute = tables: {
 
 const Width = enum { u8, u16, u24, rgb, flag, f64, blob, rect, container };
 
-fn scalarBytes(w: Width) ?u32 {
+fn nibbleOf(w: Width) ?heap.ValueNibble {
     return switch (w) {
-        .flag => 0,
-        .u8 => 1,
-        .u16 => 2,
-        .u24 => 3,
-        .rgb => 4,
+        .flag => .clear,
+        .u8 => .one,
+        .u16 => .two,
+        .u24 => .three,
+        .rgb => .four,
         else => null,
     };
+}
+
+fn scalarBytes(w: Width) ?u32 {
+    return (nibbleOf(w) orelse return null).width().?;
 }
 
 fn signed(w: Width, value: u32) i32 {
@@ -273,19 +275,15 @@ fn signed(w: Width, value: u32) i32 {
     };
 }
 
-fn nibbleWidth(high: u8) ?Width {
-    return switch (high) {
-        0x0, 0xe => .flag,
-        0x2 => .u8,
-        0x4 => .u16,
-        0x6 => .u24,
-        0x8 => .rgb,
-        else => null,
+fn nibbleWidth(nibble: heap.ValueNibble) ?Width {
+    return switch (nibble) {
+        .clear, .set => .flag,
+        .one => .u8,
+        .two => .u16,
+        .three => .u24,
+        .four => .rgb,
+        _ => null,
     };
-}
-
-fn isAttributeLow(low: u8) bool {
-    return low == 4 or low == 5 or low == 6;
 }
 
 fn isRectRaw(raw: u16) bool {
@@ -311,8 +309,8 @@ fn isControlTerminal(bd: bool, class: u16) bool {
 
 const read_opcodes = [_]Opcode{ .bounds, .caption, .size, .format_string, .string_table, .description, .path, .symbol_name, .plot_name };
 
-const opcode_read: [256]bool = table: {
-    var all: [256]bool = @splat(false);
+const opcode_read: [heap.byte_values]bool = table: {
+    var all: [heap.byte_values]bool = @splat(false);
     for (read_opcodes) |op| all[op.byte()] = true;
     break :table all;
 };
@@ -332,7 +330,7 @@ const Attr = struct {
     width: Width = .flag,
     int: ?u32 = null,
     float: f64 = 0,
-    rect: [4]i16 = @splat(0),
+    rect: heap.Rect = .{},
     text: ?[]const u8 = null,
     flat: ?[]const u8 = null,
 };
@@ -685,11 +683,7 @@ pub const DerivedObjectSummary = struct {
             const escaped = wide and (heap.HeapTag.of(c).alternate or p.len >= heap.escaped_len);
             if (wide and !escaped and raw == RawId.prop_item_name.raw()) return .{ .raw = raw, .width = .blob, .text = p, .flat = p };
             if (!escaped and p.len == heap.rect_len) {
-                if (isRectRaw(raw)) {
-                    var rect: [4]i16 = undefined;
-                    for (&rect, 0..) |*edge, i| edge.* = @bitCast(std.mem.readInt(u16, p[2 * i ..][0..2], .big));
-                    return .{ .raw = raw, .width = .rect, .rect = rect };
-                }
+                if (isRectRaw(raw)) return .{ .raw = raw, .width = .rect, .rect = .fromBytes(p[0..heap.rect_len]) };
                 if (isFloatRaw(raw)) return .{ .raw = raw, .width = .f64, .float = @bitCast(std.mem.readInt(u64, p[0..heap.rect_len], .big)), .flat = p };
             }
             if (wide and escaped and p.len >= text_len_word) {
@@ -713,12 +707,12 @@ pub const DerivedObjectSummary = struct {
             return .{ .raw = raw, .width = .container, .int = if (p.len > 0) p[0] else 0, .flat = p };
         };
         if (c.kind != .scalar) return null;
-        if (!isAttributeLow(lead & low_nibble)) return null;
-        const high = lead >> nibble_shift;
-        const width = nibbleWidth(high) orelse return null;
-        const value: u32 = switch (high) {
-            0x0 => 0,
-            0xe => flag_value,
+        if (!heap.AttributeLow.holds(lead)) return null;
+        const nibble = heap.ValueNibble.of(lead);
+        const width = nibbleWidth(nibble) orelse return null;
+        const value: u32 = switch (nibble) {
+            .clear => 0,
+            .set => flag_value,
             else => c.a,
         };
         const n = scalarBytes(width).?;
@@ -756,7 +750,7 @@ pub const DerivedObjectSummary = struct {
                 }
                 if (counted_head + heap.escaped_len > escaped_head + p.len) return false;
                 const at: u32 = @intCast(d.strings.items.len);
-                var len_bytes: [2]u8 = undefined;
+                var len_bytes: [@sizeOf(u16)]u8 = undefined;
                 std.mem.writeInt(u16, &len_bytes, @intCast(p.len), .big);
                 _ = try d.putBytes(&len_bytes);
                 _ = try d.putBytes(p[0 .. heap.escaped_len - len_bytes.len]);
@@ -821,23 +815,22 @@ pub const DerivedObjectSummary = struct {
         const evidence = &o.items(.type_evidence)[row];
         switch (@as(Opcode, @fromBackingInt(@intCast(heap.HeapTag.of(c).id)))) {
             .bounds => if (o.items(.bounds)[row] < 0 and p.len == heap.rect_len) {
-                var edge: [4]i16 = undefined;
-                for (&edge, 0..) |*e, i| e.* = @bitCast(std.mem.readInt(u16, p[2 * i ..][0..2], .big));
+                const edge: heap.Rect = .fromBytes(p[0..heap.rect_len]);
                 const at = try d.add(.bounds);
                 o.items(.bounds)[row] = @intCast(at);
-                const top = o.items(.origin_top)[row] +% edge[0];
-                const left = o.items(.origin_left)[row] +% edge[1];
+                const top = o.items(.origin_top)[row] +% edge.top;
+                const left = o.items(.origin_left)[row] +% edge.left;
                 o.items(.origin_top)[row] = top;
                 o.items(.origin_left)[row] = left;
                 d.slices.bounds.set(at, .{
-                    .top = edge[0],
-                    .left = edge[1],
-                    .bottom = edge[2],
-                    .right = edge[3],
+                    .top = edge.top,
+                    .left = edge.left,
+                    .bottom = edge.bottom,
+                    .right = edge.right,
                     .abs_top = top,
                     .abs_left = left,
-                    .abs_bottom = top +% edge[2] -% edge[0],
-                    .abs_right = left +% edge[3] -% edge[1],
+                    .abs_bottom = top +% edge.bottom -% edge.top,
+                    .abs_right = left +% edge.right -% edge.left,
                 });
             },
             .caption => if (!d.detailFields(row).label) {
@@ -1006,10 +999,10 @@ pub const DerivedObjectSummary = struct {
             },
             .term_bounds => if (attr.width == .rect and !present.term_bounds) {
                 present.term_bounds = true;
-                o.items(.term_bounds_top)[row] = attr.rect[0];
-                o.items(.term_bounds_left)[row] = attr.rect[1];
-                o.items(.term_bounds_bottom)[row] = attr.rect[2];
-                o.items(.term_bounds_right)[row] = attr.rect[3];
+                o.items(.term_bounds_top)[row] = attr.rect.top;
+                o.items(.term_bounds_left)[row] = attr.rect.left;
+                o.items(.term_bounds_bottom)[row] = attr.rect.bottom;
+                o.items(.term_bounds_right)[row] = attr.rect.right;
             },
             .term_bmps => {
                 const value = attr.int orelse return;

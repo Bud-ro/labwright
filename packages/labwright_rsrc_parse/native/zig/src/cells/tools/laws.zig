@@ -45,6 +45,8 @@ const flattened_bits = 6;
 const flattened_window = 0x3fff;
 const deviated_trailer = [_]u8{ 0, 0, 0, 0 };
 const deviated_copy_shift = 4;
+const byte_bits = @bitSizeOf(u8);
+const law_word = @sizeOf(u32);
 
 const Totals = struct {
     paths: u64 = 0,
@@ -328,8 +330,8 @@ fn privateDataControl(gpa: Allocator, xml: []const u8) !?[]u8 {
         if (unit < flattened_first or unit > flattened_last) continue;
         acc = ((acc << flattened_bits) | (unit - flattened_first)) & flattened_window;
         bits += flattened_bits;
-        if (bits >= 8) {
-            bits -= 8;
+        if (bits >= byte_bits) {
+            bits -= byte_bits;
             try out.append(gpa, @truncate(acc >> bits));
         }
     }
@@ -524,8 +526,8 @@ fn placedLess(_: void, a: Placed, b: Placed) bool {
 }
 
 fn be32(b: []const u8, at: usize) error{Unreadable}!u32 {
-    if (at > b.len or b.len - at < 4) return error.Unreadable;
-    return std.mem.readInt(u32, b[at..][0..4], .big);
+    if (at > b.len or b.len - at < law_word) return error.Unreadable;
+    return std.mem.readInt(u32, b[at..][0..law_word], .big);
 }
 
 const Gaps = struct {

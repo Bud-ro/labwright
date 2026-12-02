@@ -934,3 +934,44 @@ test "a run that outgrows a chunk splits, and compaction keeps what the chosen r
     try testing.expectEqualSlices(u8, last, again);
     try testing.expect(fresh.cellCount() < v.store.cellCount());
 }
+
+const summary_file = @import("summary.zig");
+const Summary = summary_file.DerivedObjectSummary;
+
+test "the object summary holds objects, parents, absolute bounds, labels and references, the same fused or walked" {
+    const file = try editFile(3);
+    defer testing.allocator.free(file);
+    var store: Store = .init(testing.allocator);
+    defer store.deinit();
+    var codec: deflate.Codec = .{};
+    defer codec.deinit();
+    var stats: parse.Stats = .{};
+    var fused: Summary = .init(testing.allocator);
+    defer fused.deinit();
+    const root = try parse.parse(&store, &codec, file, .{ .summary = &fused }, &stats);
+    try fused.finish();
+    const heap_row = 2;
+    const steps = [_]u32{ @backingInt(container.ImageChild.blocks), heap_row, @backingInt(container.BlockChild.sections), 0, @backingInt(container.SectionChild.body) };
+    var walked: Summary = .init(testing.allocator);
+    defer walked.deinit();
+    try walked.heapOf(&store, cellAt(&store, root, &steps), .block_diagram, heap_row);
+    try walked.finish();
+    try testing.expect(Summary.same(&fused, &walked));
+    const o = fused.rows.object.slice();
+    try testing.expectEqualSlices(u32, &.{ 1, 2, 3 }, o.items(.oid));
+    try testing.expectEqualSlices(i32, &.{ summary_file.no_row, 0, summary_file.no_row }, o.items(.parent));
+    try testing.expectEqualSlices(u32, &.{ 2, 2, 3 }, o.items(.subtree_end));
+    const b = fused.rows.bounds.slice();
+    try testing.expectEqualSlices(i32, &.{ 10, 11, 5 }, b.items(.abs_top));
+    try testing.expectEqualSlices(i32, &.{ 20, 22, 5 }, b.items(.abs_left));
+    try testing.expectEqualSlices(i32, &.{ 30, 13, 6 }, b.items(.abs_bottom));
+    try testing.expectEqualSlices(i32, &.{ 40, 24, 6 }, b.items(.abs_right));
+    const d = fused.rows.detail.slice();
+    try testing.expectEqual(1, d.len);
+    try testing.expectEqualStrings("outer", fused.strings.items[d.items(.label_at)[0]..][0..d.items(.label_len)[0]]);
+    try testing.expectEqualSlices(u32, &.{ 1, 2 }, fused.rows.ref.items(.owner));
+    try testing.expectEqualSlices(u32, &.{ 1, 2 }, fused.rows.ref.items(.target));
+    const h = fused.rows.heap.slice();
+    try testing.expectEqualSlices(u32, &.{heap_row}, h.items(.section));
+    try testing.expectEqualSlices(u32, &.{3}, h.items(.objects_count));
+}

@@ -5,6 +5,7 @@ import 'corpus_snapshot.dart';
 import 'heap_edit.dart';
 import 'invariants.dart';
 import 'ir_json.dart';
+import 'model_identity.dart';
 import 'model_serialize.dart';
 import 'pane_terminal_census.dart';
 import 'wire_branch_oracle.dart';
@@ -19,6 +20,7 @@ const List<CorpusLaw<Object?>> corpusLaws = [
   heapEditLaw,
   invariantsLaw,
   irJsonLaw,
+  modelIdentityLaw,
   modelSerializeLaw,
   paneTerminalCensusLaw,
   wireBranchOracleLaw,

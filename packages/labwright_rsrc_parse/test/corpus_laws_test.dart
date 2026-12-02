@@ -8,6 +8,7 @@ import 'corpus/corpus_snapshot.dart';
 import 'corpus/heap_edit.dart';
 import 'corpus/invariants.dart';
 import 'corpus/ir_json.dart';
+import 'corpus/model_identity.dart';
 import 'corpus/model_serialize.dart';
 import 'corpus/pane_terminal_census.dart';
 import 'corpus/wire_branch_oracle.dart';
@@ -29,6 +30,7 @@ void main() {
   group('cell_edit', cellEditTests);
   group('corpus_snapshot', corpusSnapshotTests);
   group('ir_json', irJsonTests);
+  group('model_identity', modelIdentityTests);
   group('model_serialize', modelSerializeTests);
   group('wire_route_census', wireRouteCensusTests);
   group('pane_terminal_census', paneTerminalCensusTests);

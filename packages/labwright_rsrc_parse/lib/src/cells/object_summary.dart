@@ -55,6 +55,8 @@ final bool _shapeAgrees = () {
 
 final Expando<Uint8List> heapBlobs = Expando('the heap payload bytes the offsets of a table set name');
 
+final Uint32List _absent = Uint32List(0);
+
 final Expando<bool> _corrected = Expando('tables whose absolute bounds carry the label, sequence and pane corrections');
 
 bool boundsCorrected(DocTables tables) => _corrected[tables] ?? false;
@@ -133,8 +135,8 @@ DocTables summaryTables(Pointer<Void> doc, Uint32List heaps, DocTables native) {
     oid,
     classCode,
     parent,
-    Uint32List(objects),
-    Uint32List(objects),
+    _absent,
+    _absent,
     typeEvidence,
     termCount,
     objFlags,
@@ -161,7 +163,7 @@ DocTables summaryTables(Pointer<Void> doc, Uint32List heaps, DocTables native) {
     c.i32(),
     c.i32(),
     c.i32(),
-    Uint32List(c.length),
+    _absent,
   );
 
   c.table(SummaryTable.color);
@@ -172,7 +174,7 @@ DocTables summaryTables(Pointer<Void> doc, Uint32List heaps, DocTables native) {
   final objectDetail = ObjectDetailTable.of(
     c.length,
     detailPresent,
-    Uint32List(c.length),
+    _absent,
     c.u32(),
     c.u32(),
     c.u32(),
@@ -228,11 +230,11 @@ DocTables summaryTables(Pointer<Void> doc, Uint32List heaps, DocTables native) {
     c.u8(),
     c.u32(),
     c.u32(),
-    Uint32List(heapCount),
-    Uint32List(heapCount),
-    Uint32List(heapCount),
-    Uint32List(heapCount),
-    Uint32List(heapCount),
+    _absent,
+    _absent,
+    _absent,
+    _absent,
+    _absent,
   );
 
   final tables = DocTables(

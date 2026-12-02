@@ -254,12 +254,16 @@ abstract class HeapObject {
 
   /// Offset of the bounds record's payload, its four `i16`s, when the object has one.
   int? get boundsOffset {
-    final at = tables.object.bounds[row];
-    return at < 0 || _noBounds ? null : tables.objectBounds.offset[at];
+    final at = tables.object.bounds[row], offsets = tables.objectBounds.offset;
+    return at < 0 || _noBounds || offsets.isEmpty ? null : offsets[at];
   }
 
   /// Offset of the label record, header included, when the object has one, and its length.
-  int? get labelOffset => _detail(ObjectDetailField.labelRecord, tables.objectDetail.labelOffset);
+  int? get labelOffset {
+    final offsets = tables.objectDetail.labelOffset;
+    return offsets.isEmpty ? null : _detail(ObjectDetailField.labelRecord, offsets);
+  }
+
   int get labelLength => _detail(ObjectDetailField.labelRecord, tables.objectDetail.labelLength) ?? 0;
   set labelLength(int value) {
     final at = tables.object.detail[row];

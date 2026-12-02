@@ -118,33 +118,67 @@ pub const max_nesting = 1024;
 pub const unclosed = 0;
 const byte_bits = 8;
 
-const attribute_lows = [_]u4{ 4, 5, 6 };
-const value_widths = [_]struct { high: u4, width: u8 }{
-    .{ .high = 0x2, .width = 1 },
-    .{ .high = 0x4, .width = 2 },
-    .{ .high = 0x6, .width = 3 },
-    .{ .high = 0x8, .width = 4 },
-    .{ .high = 0xe, .width = 0 },
+pub const ValueNibble = enum(u4) {
+    clear = 0x0,
+    one = 0x2,
+    two = 0x4,
+    three = 0x6,
+    four = 0x8,
+    set = 0xe,
+    _,
+
+    pub fn of(lead: u8) ValueNibble {
+        return @fromBackingInt(@as(u4, @truncate(lead >> nibble_bits)));
+    }
+
+    pub fn width(n: ValueNibble) ?u8 {
+        return switch (n) {
+            .clear, .set => 0,
+            .one => 1,
+            .two => 2,
+            .three => 3,
+            .four => 4,
+            _ => null,
+        };
+    }
 };
+
+pub const AttributeLow = enum(u4) {
+    page_zero = 0x4,
+    page_one = 0x5,
+    page_two = 0x6,
+    _,
+
+    pub fn of(lead: u8) AttributeLow {
+        return @fromBackingInt(@as(u4, @truncate(lead)));
+    }
+
+    pub fn holds(lead: u8) bool {
+        return switch (of(lead)) {
+            .page_zero, .page_one, .page_two => true,
+            _ => false,
+        };
+    }
+};
+
+const nibble_bits = 4;
 const plain_high_last = 1;
 
 fn attributeWidth(lead: u8) ?u8 {
-    const low: u4 = @truncate(lead);
-    const high: u4 = @truncate(lead >> 4);
-    if (std.mem.indexOfScalar(u4, &attribute_lows, low) == null) return null;
-    for (value_widths) |entry| {
-        if (entry.high == high) return entry.width;
-    }
-    return null;
+    if (!AttributeLow.holds(lead)) return null;
+    return ValueNibble.of(lead).width();
 }
 
 const Shape = enum(u8) { none, scalar, fixed, counted, counted_escapable, ref, marker, pair_or_list };
 
 const Framing = struct { shape: Shape = .none, width: u8 = 0 };
 
-const framings: [256]Framing = table: {
-    @setEvalBranchQuota(10000);
-    var all: [256]Framing = undefined;
+pub const byte_values = 1 << @bitSizeOf(u8);
+const framing_eval_quota = 40 * byte_values;
+
+const framings: [byte_values]Framing = table: {
+    @setEvalBranchQuota(framing_eval_quota);
+    var all: [byte_values]Framing = undefined;
     for (&all, 0..) |*f, lead| {
         f.* = switch (Lead.of(lead)) {
             .counted, .counted_wide => .{ .shape = .counted_escapable },
@@ -152,7 +186,7 @@ const framings: [256]Framing = table: {
             .ref => .{ .shape = .ref },
             .marker => .{ .shape = .marker, .width = marker_width },
             .type_descriptor, .close_first, .close_pair_last => .{ .shape = .fixed },
-            else => if (lead >> 4 <= plain_high_last)
+            else => if (lead >> nibble_bits <= plain_high_last)
                 .{ .shape = .pair_or_list }
             else if (attributeWidth(lead)) |width|
                 .{ .shape = .scalar, .width = width }
@@ -184,17 +218,33 @@ fn be32(b: []const u8, at: usize) u32 {
 fn scalar(b: []const u8, p: usize, width: u8) ?Decoded {
     if (p + pair_len + width > b.len) return null;
     var v: u64 = 0;
-    for (b[p + pair_len ..][0..width]) |byte| v = v << 8 | byte;
+    for (b[p + pair_len ..][0..width]) |byte| v = v << byte_bits | byte;
     return .{ .cell = .{ .kind = .scalar, .lead = b[p], .tag = b[p + 1], .a = @truncate(v), .b = @intCast(v >> 32) }, .len = pair_len + width };
 }
 
 pub const rect_len = 8;
 const word_bytes = @sizeOf(u32);
 const first_counted_lead = @backingInt(Lead.counted);
+const counted_pages: usize = @backingInt(Lead.counted_wide) - first_counted_lead + 1;
+pub const id_page_shift = @bitSizeOf(u8);
+const payload_eval_quota = 100 * byte_values * counted_pages;
 
-const payload_kinds: [3][256]store_file.Kind = table: {
-    @setEvalBranchQuota(100000);
-    var all: [3][256]store_file.Kind = @splat(@splat(.counted));
+pub const Rect = struct {
+    top: i16 = 0,
+    left: i16 = 0,
+    bottom: i16 = 0,
+    right: i16 = 0,
+
+    pub fn fromBytes(p: *const [rect_len]u8) Rect {
+        var r: Rect = .{};
+        inline for (@typeInfo(Rect).@"struct".field_names, 0..) |name, i| @field(r, name) = std.mem.readInt(i16, p[i * @sizeOf(i16) ..][0..@sizeOf(i16)], .big);
+        return r;
+    }
+};
+
+const payload_kinds: [counted_pages][byte_values]store_file.Kind = table: {
+    @setEvalBranchQuota(payload_eval_quota);
+    var all: [counted_pages][byte_values]store_file.Kind = @splat(@splat(.counted));
     for (std.enums.values(lw.catalogue.HeapOpcode)) |op| {
         all[0][op.byte()] = switch (op.shape()) {
             .rectangle => .rect,
@@ -203,12 +253,11 @@ const payload_kinds: [3][256]store_file.Kind = table: {
         };
     }
     for (std.enums.values(lw.catalogue.HeapAttribute)) |attr| {
-        const page = attr.raw() >> 8;
+        const page = attr.raw() >> id_page_shift;
         if (page == 0 or page >= all.len) continue;
-        all[page][attr.raw() & 0xff] = switch (attr.kind()) {
+        all[page][@as(u8, @truncate(attr.raw()))] = switch (attr.kind()) {
             .rectangle => .rect,
             .control_param => .real,
-            .text => .string,
             else => .counted,
         };
     }
@@ -218,6 +267,14 @@ const payload_kinds: [3][256]store_file.Kind = table: {
 pub fn payloadKind(lead: u8, id: u8) store_file.Kind {
     const page = lead -% first_counted_lead;
     return if (page < payload_kinds.len) payload_kinds[page][id] else .counted;
+}
+
+pub fn isText(payload: []const u8) bool {
+    for (payload) |byte| {
+        if (byte == std.ascii.control_code.del) return false;
+        if (byte < ' ' and byte != '\t' and byte != '\n' and byte != '\r') return false;
+    }
+    return true;
 }
 
 fn counted(s: *Store, b: []const u8, p: usize, escapable: bool) Error!?Decoded {
@@ -239,6 +296,7 @@ fn counted(s: *Store, b: []const u8, p: usize, escapable: bool) Error!?Decoded {
             .{ .kind = kind, .lead = b[p], .tag = tag.raw(), .a = be32(payload, 0), .b = be32(payload, word_bytes) }
         else
             try s.data(.counted, b[p], tag.raw(), payload),
+        .string => try s.data(if (isText(payload)) .string else .counted, b[p], tag.raw(), payload),
         else => try s.data(kind, b[p], tag.raw(), payload),
     };
     return .{ .cell = cell, .len = prefix + len };
