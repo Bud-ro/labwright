@@ -127,6 +127,13 @@ package body Lw.Images is
 
    procedure Lemma_Entries_Unfold (S : Store; R : Position; B : Bytes) is null;
 
+   procedure Lemma_Slot_Bounds (S : Store; R : Position; K : Offset) is
+   begin
+      pragma Assert (Name_At (S, R, Rank (S, R, Name_Order, K)) <= Name_At (S, R, Section_Count (S, R)));
+      pragma Assert (Name_At (S, R, Section_Count (S, R)) <= Names_End (S, R));
+      pragma Assert (Names_End (S, R) <= Image_End (S, R));
+   end Lemma_Slot_Bounds;
+
    function Slot_Image (S : Store; R : Position; B : Bytes; K : Offset) return Boolean is (Slot_Parts (S, R, B, K));
 
    procedure Lemma_Slot_Fold (S : Store; R : Position; B : Bytes; K : Offset) is null;

@@ -39,6 +39,10 @@ package body Lw.Descriptors is
            (for all V in Descriptor_Word'First .. W =>
               Get_Word (B, At_Offset + Word_At (V)) = Value_Of (D, V));
       end loop;
+      pragma Assert (Get_Word (B, At_Offset + Word_At (Id_Word)) = D.Section_Id);
+      pragma Assert (Get_Word (B, At_Offset + Word_At (Name_Offset_Word)) = D.Name_Offset);
+      pragma Assert (Get_Word (B, At_Offset + Word_At (Sec_Rel_Word)) = D.Sec_Rel);
+      pragma Assert (Get_Word (B, At_Offset + Word_At (Last_Word)) = D.Word16);
    end Lemma_Read_Back;
 
    procedure Lemma_Frame (D : Descriptor; X : Bytes; Y : Bytes; At_Offset : Offset) is

@@ -40,11 +40,17 @@ package body Lw.Images.Read_Back is
 
    procedure Lemma_Body_Values (S : Store; Pool : Bytes; R : Position; B : Bytes; K : Offset) is
       J : constant Offset := Rank (S, R, Data_Order, K);
+      C : constant Position := Field (S, R, K, Content);
    begin
       Lemma_Data_Unfold (S, Pool, R, B);
       Lemma_Section_Unfold (S, Pool, R, B, J);
-      Lemma_Leaf_Size (S, Field (S, R, K, Content));
-      Lemma_Leaf_Bytes (S, Pool, Field (S, R, K, Content));
+      Lemma_Leaf_Size (S, C);
+      Lemma_Leaf_Bytes (S, Pool, C);
+      pragma Assert (Data_At (S, R, J) + Word_Size + Count (S (C)) <= B'Length);
+      pragma Assert
+        (for all T in 0 .. Count (S (C)) - 1 => B (Data_At (S, R, J) + Word_Size + T) = Pool (First (S (C)) + T));
+      Lemma_Slot_Bounds (S, R, K);
+      pragma Assert (Descriptor_Of (S, R, K).Sec_Rel = U32 (Data_At (S, R, J) - Header_Size));
       pragma Assert (Header_Size + Offset (Descriptor_Of (S, R, K).Sec_Rel) = Data_At (S, R, J));
    end Lemma_Body_Values;
 

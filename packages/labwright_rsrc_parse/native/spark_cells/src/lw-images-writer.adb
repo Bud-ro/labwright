@@ -104,6 +104,16 @@ package body Lw.Images.Writer is
        and then
          Octets.Unchanged_Outside (B'Old, B, Info + Entries_Rel, Descriptor_Rel (S, R, 0) - Entries_Rel);
 
+   procedure Put_Entry (S : Store; R : Position; B : in out Bytes; Info : Offset; Bk : Offset; Sum : Offset) with
+     Pre  =>
+       Entries_Ready (S, R)
+       and then Bk in 0 .. Block_Count (S, R) - 1
+       and then Info = Info_At (S, R)
+       and then Info + Descriptor_Rel (S, R, 0) <= B'Length
+       and then Sum = Before (S, R, Bk),
+     Post =>
+       Entry_Image (S, R, B, Bk) and then Octets.Unchanged_Outside (B'Old, B, Info + Entry_Rel (Bk), Entry_Size);
+
    procedure Put_Slot (S : Store; R : Position; B : in out Bytes; Info : Offset; K : Offset; Sec_Rel : U64; Name_Offset : U64)
    with
      Pre  =>
@@ -469,26 +479,31 @@ package body Lw.Images.Writer is
       Lemma_Info_Fold (S, Pool, R, B);
    end Put_Info;
 
+   procedure Put_Entry (S : Store; R : Position; B : in out Bytes; Info : Offset; Bk : Offset; Sum : Offset) is
+      Block : constant Cell := S (Block_Cell (S, R, Bk));
+      At_Offset : constant Offset := Info + Entry_Rel (Bk);
+   begin
+      pragma Assert (Sum <= Section_Count (S, R));
+      Lw.Cells.Writer.Put_Word (B, At_Offset, Block.A);
+      Lw.Cells.Writer.Put_Word (B, At_Offset + Entry_Count_At, Block.B - 1);
+      pragma Assert (Word_Image (Block.A, B, At_Offset));
+      Lw.Cells.Writer.Put_Word
+        (B, At_Offset + Entry_Rel_At, U32 (Word_Size + Entry_Size * Block_Count (S, R) + Descriptor_Size * Sum));
+      pragma Assert (Word_Image (Block.A, B, At_Offset) and then Word_Image (Block.B - 1, B, At_Offset + Entry_Count_At));
+      Lemma_Entry_Fold (S, R, B, Bk);
+   end Put_Entry;
+
    procedure Put_Entries (S : Store; R : Position; B : in out Bytes; Info : Offset) is
-      Blocks_Total : constant Offset := Block_Count (S, R);
       Sum : Offset := 0;
-      Cell_Index : Position;
-      At_Offset : Offset;
       Before_Write : Bytes := B with Ghost;
    begin
       Lemma_Before_First (S, R);
-      for Bk in 0 .. Blocks_Total - 1 loop
+      for Bk in 0 .. Block_Count (S, R) - 1 loop
          Lemma_Before_Step (S, R, Bk);
-         Cell_Index := Block_Cell (S, R, Bk);
-         At_Offset := Info + Entry_Rel (Bk);
          Before_Write := B;
-         Lw.Cells.Writer.Put_Word (B, At_Offset, S (Cell_Index).A);
-         Lw.Cells.Writer.Put_Word (B, At_Offset + Entry_Count_At, S (Cell_Index).B - 1);
-         Lw.Cells.Writer.Put_Word
-           (B, At_Offset + Entry_Rel_At, U32 (Word_Size + Entry_Size * Blocks_Total + Descriptor_Size * Sum));
+         Put_Entry (S, R, B, Info, Bk, Sum);
          Frames.Entries (S, R, Before_Write, B, Bk);
-         Lemma_Entry_Fold (S, R, B, Bk);
-         Sum := Sum + Count (S (Cell_Index));
+         Sum := Sum + Count (S (Block_Cell (S, R, Bk)));
          pragma Loop_Invariant (Sum = Before (S, R, Bk + 1));
          pragma Loop_Invariant (for all U in 0 .. Bk => Entry_Image (S, R, B, U));
          pragma Loop_Invariant
@@ -500,14 +515,18 @@ package body Lw.Images.Writer is
    procedure Put_Slot
      (S : Store; R : Position; B : in out Bytes; Info : Offset; K : Offset; Sec_Rel : U64; Name_Offset : U64)
    is
-      D : constant Descriptor :=
-        (Section_Id  => S (Field (S, R, K, Id)).A,
-         Name_Offset => (if Named (S, R, K) then U32 (Name_Offset) else Unnamed),
-         Sec_Rel     => U32 (Sec_Rel),
-         Word16      => S (Field (S, R, K, Word16)).A);
    begin
-      pragma Assert (D = Descriptor_Of (S, R, K));
-      Put_Descriptor (D, B, Info + Descriptor_Rel (S, R, K));
+      Lemma_Slot_Bounds (S, R, K);
+      declare
+         D : constant Descriptor :=
+           (Section_Id  => S (Field (S, R, K, Id)).A,
+            Name_Offset => (if Named (S, R, K) then U32 (Name_Offset) else Unnamed),
+            Sec_Rel     => U32 (Sec_Rel),
+            Word16      => S (Field (S, R, K, Word16)).A);
+      begin
+         pragma Assert (D = Descriptor_Of (S, R, K));
+         Put_Descriptor (D, B, Info + Descriptor_Rel (S, R, K));
+      end;
       Lemma_Slot_Fold (S, R, B, K);
    end Put_Slot;
 

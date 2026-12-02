@@ -484,6 +484,14 @@ is
        Word16      => S (Field (S, R, K, Word16)).A))
    with Ghost, Pre => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1;
 
+   procedure Lemma_Slot_Bounds (S : Store; R : Position; K : Offset) with
+     Ghost,
+     Pre  => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1,
+     Post =>
+       Header_Size <= Data_At (S, R, Rank (S, R, Data_Order, K))
+       and then Data_At (S, R, Rank (S, R, Data_Order, K)) <= U32_Last
+       and then Name_At (S, R, Rank (S, R, Name_Order, K)) <= U32_Last;
+
    function Slot_Parts (S : Store; R : Position; B : Bytes; K : Offset) return Boolean is
      (Descriptor_Image (Descriptor_Of (S, R, K), B, Info_At (S, R) + Descriptor_Rel (S, R, K)))
    with Ghost, Pre => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1;
