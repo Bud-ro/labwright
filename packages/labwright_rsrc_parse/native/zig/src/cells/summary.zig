@@ -19,7 +19,6 @@ const SelectorRangeField = lw.catalogue.HeapSelectorRangeField;
 pub const HeapKind = t.HeapKind;
 pub const no_row: i32 = -1;
 const id_page_mask = 0x03;
-const ref_lead_mask = 0xfc;
 const id_page_shift = heap.id_page_shift;
 const raw_id_count = 0x400;
 const capture_entry_depth = 2;
@@ -646,7 +645,7 @@ pub const DerivedObjectSummary = struct {
     inline fn interesting(d: *const DerivedObjectSummary, c: Cell) bool {
         const id = heap.HeapTag.of(c).id;
         if (c.lead == @backingInt(heap.Lead.counted)) return opcode_read[id];
-        if (c.lead & ref_lead_mask == @backingInt(heap.Lead.ref)) return true;
+        if (c.lead & heap.ref_lead_mask == @backingInt(heap.Lead.ref)) return true;
         return attributes_of[@intFromBool(!d.bd)][@as(u16, c.lead & id_page_mask) << id_page_shift | id] != .none;
     }
 
@@ -660,7 +659,7 @@ pub const DerivedObjectSummary = struct {
             if (d.payloadBytes(c)) |bytes_| try d.opcode(c, bytes_, @intCast(cur));
             return;
         }
-        if (lead & ref_lead_mask == @backingInt(heap.Lead.ref)) {
+        if (lead & heap.ref_lead_mask == @backingInt(heap.Lead.ref)) {
             if (c.kind != .ref) return;
             const at = try d.add(.ref);
             d.col(.ref, .owner)[at] = @intCast(cur);

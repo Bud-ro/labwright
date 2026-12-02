@@ -11,7 +11,6 @@ const Error = store_file.Error;
 
 const bounds_id = lw.catalogue.HeapOpcode.bounds.byte();
 const caption_id = lw.catalogue.HeapOpcode.caption.byte();
-const ref_lead_mask = 0xfc;
 const half_word_bits = 16;
 
 pub const NodeFlags = packed struct(u32) {
@@ -225,7 +224,7 @@ pub const Outline = struct {
                     n.label_steps_at = try o.persist(o.path.items[base..]);
                     n.label_steps_len = @intCast(o.path.items.len - base);
                 },
-                .ref => if (kid.lead & ref_lead_mask == @backingInt(heap.Lead.ref)) {
+                .ref => if (kid.lead & heap.ref_lead_mask == @backingInt(heap.Lead.ref)) {
                     const steps = o.path.items[base..];
                     try o.refs.appendSlice(gpa, &.{ kid.a, try o.persist(steps), @intCast(steps.len) });
                 },

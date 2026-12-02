@@ -48,7 +48,6 @@ class ViModel {
   /// model built without one.
   final ViDoc? doc;
 
-  /// Whether the model was built from the cell document, whose versions its edits then make.
   final bool onCells;
 
   CellVersions? _versions;

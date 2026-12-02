@@ -227,6 +227,7 @@ const word_bytes = @sizeOf(u32);
 const first_counted_lead = @backingInt(Lead.counted);
 const counted_pages: usize = @backingInt(Lead.counted_wide) - first_counted_lead + 1;
 pub const id_page_shift = @bitSizeOf(u8);
+pub const ref_lead_mask = 0xfc;
 const payload_eval_quota = 100 * byte_values * counted_pages;
 
 pub const Rect = struct {
