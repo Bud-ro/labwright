@@ -13,7 +13,21 @@ is
    type Status is (Ok, Malformed, Too_Large, Wrong_Size, No_Room, Not_Reproduced);
 
    type Image_Part is
-     (Format_Version, File_Type, Creator, Reserved_0, Reserved_1, Reserved_2, Name_Order, Data_Order, Blocks, Sections);
+     (Format_Version,
+      File_Type,
+      Creator,
+      Reserved_0,
+      Reserved_1,
+      Reserved_2,
+      Name_Order,
+      Data_Order,
+      Blocks,
+      Sections,
+      Info_Header,
+      Info_Pad,
+      Trailer);
+
+   subtype Word_Part is Image_Part range File_Type .. Reserved_2;
 
    subtype Order_Part is Image_Part range Name_Order .. Data_Order;
 
@@ -59,69 +73,79 @@ is
 
    function Is_List (C : Cell) return Boolean is (Kind_Of (C) = List);
 
+   function Is_Empty (C : Cell) return Boolean is (Kind_Of (C) = List and then Count (C) = 0);
+
    function Section_Count (S : Store; R : Position) return Offset is (Count (S (Part (S, R, Sections)))) with
      Pre => Rooted (S, R);
 
    function Block_Count (S : Store; R : Position) return Offset is (Count (S (Part (S, R, Blocks)))) with
      Pre => Rooted (S, R);
 
-   function Section_Shaped (S : Store; I : Position) return Boolean is
-     (Kind_Of (S (I)) = Section
-      and then Count (S (I)) in Plain_Arity .. Named_Arity
-      and then Is_Int (S (Child (S, I, Section_Part'Pos (Id))), Be32_Word)
-      and then Is_Int (S (Child (S, I, Section_Part'Pos (Word16))), Be32_Word)
-      and then
-        (if Count (S (I)) = Named_Arity
-         then
-           Kind_Of (S (Child (S, I, Section_Part'Pos (Name)))) = Text
-           and then Has_Pascal (S (Child (S, I, Section_Part'Pos (Name))))))
-   with Pre => Linked (S) and then I in S'Range;
+   function Shaped (S : Store; R : Position) return Boolean with
+     Post =>
+       (if Shaped'Result
+        then
+          Rooted (S, R)
+          and then Is_Int (S (Part (S, R, Format_Version)), Be16_Word)
+          and then (for all P in Word_Part => Is_Int (S (Part (S, R, P)), Be32_Word))
+          and then Is_List (S (Part (S, R, Sections)))
+          and then Section_Count (S, R) >= 1
+          and then Is_List (S (Part (S, R, Blocks)))
+          and then Block_Count (S, R) >= 1
+          and then
+            (for all P in Order_Part =>
+               Is_List (S (Part (S, R, P)))
+               and then (Count (S (Part (S, R, P))) = 0 or else Count (S (Part (S, R, P))) = Section_Count (S, R)))
+          and then
+            (Is_Empty (S (Part (S, R, Info_Header)))
+             or else
+               (Kind_Of (S (Part (S, R, Info_Header))) = Typed_Array
+                and then Count (S (Part (S, R, Info_Header))) = Header_Size))
+          and then
+            (Is_Empty (S (Part (S, R, Info_Pad)))
+             or else (Is_Int (S (Part (S, R, Info_Pad)), Be32_Word) and then S (Part (S, R, Info_Pad)).A < Alignment))
+          and then (Is_Empty (S (Part (S, R, Trailer))) or else Kind_Of (S (Part (S, R, Trailer))) = Opaque));
 
-   function Order_Shaped (S : Store; R : Position; P : Order_Part) return Boolean is
-     (Is_List (S (Part (S, R, P)))
-      and then (Count (S (Part (S, R, P))) = 0 or else Count (S (Part (S, R, P))) = Section_Count (S, R))
-      and then
-        (for all J in 0 .. Count (S (Part (S, R, P))) - 1 =>
-           Is_Int (S (Child (S, Part (S, R, P), J)), Be32_Word)
-           and then First (S (Child (S, Part (S, R, P), J))) < Section_Count (S, R)))
-   with Pre => Rooted (S, R) and then Is_List (S (Part (S, R, Sections)));
-
-   function Shaped (S : Store; R : Position) return Boolean is
-     (Rooted (S, R)
-      and then Is_Int (S (Part (S, R, Format_Version)), Be16_Word)
-      and then (for all P in File_Type .. Reserved_2 => Is_Int (S (Part (S, R, P)), Be32_Word))
-      and then Is_List (S (Part (S, R, Sections)))
-      and then
-        (for all K in 0 .. Section_Count (S, R) - 1 => Section_Shaped (S, Child (S, Part (S, R, Sections), K)))
-      and then Is_List (S (Part (S, R, Blocks)))
-      and then Block_Count (S, R) >= 1
-      and then
-        (for all Bk in 0 .. Block_Count (S, R) - 1 =>
-           Kind_Of (S (Child (S, Part (S, R, Blocks), Bk))) = Block
-           and then Count (S (Child (S, Part (S, R, Blocks), Bk))) >= 1)
-      and then Order_Shaped (S, R, Name_Order)
-      and then Order_Shaped (S, R, Data_Order));
-
-   function Section_Cell (S : Store; R : Position; K : Offset) return Position is
-     (Child (S, Part (S, R, Sections), K))
-   with Pre => Shaped (S, R) and then K in 0 .. Section_Count (S, R) - 1;
+   function Section_Cell (S : Store; R : Position; K : Offset) return Position with
+     Pre  => Shaped (S, R) and then K in 0 .. Section_Count (S, R) - 1,
+     Post =>
+       Section_Cell'Result < R
+       and then Kind_Of (S (Section_Cell'Result)) = Section
+       and then Count (S (Section_Cell'Result)) in Plain_Arity .. Named_Arity;
 
    function Named (S : Store; R : Position; K : Offset) return Boolean is
      (Count (S (Section_Cell (S, R, K))) = Named_Arity)
    with Pre => Shaped (S, R) and then K in 0 .. Section_Count (S, R) - 1;
 
-   function Field (S : Store; R : Position; K : Offset; F : Section_Part) return Position is
-     (Child (S, Section_Cell (S, R, K), Section_Part'Pos (F)))
-   with Pre => Shaped (S, R) and then K in 0 .. Section_Count (S, R) - 1 and then (if F = Name then Named (S, R, K));
+   function Field (S : Store; R : Position; K : Offset; F : Section_Part) return Position with
+     Pre  => Shaped (S, R) and then K in 0 .. Section_Count (S, R) - 1 and then (if F = Name then Named (S, R, K)),
+     Post =>
+       Field'Result < R
+       and then
+         (case F is
+            when Id | Word16 => Is_Int (S (Field'Result), Be32_Word),
+            when Content => True,
+            when Name => Kind_Of (S (Field'Result)) = Text and then Has_Pascal (S (Field'Result)));
 
-   function Block_Cell (S : Store; R : Position; Bk : Offset) return Position is (Child (S, Part (S, R, Blocks), Bk))
-   with Pre => Shaped (S, R) and then Bk in 0 .. Block_Count (S, R) - 1;
+   function Block_Cell (S : Store; R : Position; Bk : Offset) return Position with
+     Pre  => Shaped (S, R) and then Bk in 0 .. Block_Count (S, R) - 1,
+     Post =>
+       Block_Cell'Result < R
+       and then Kind_Of (S (Block_Cell'Result)) = Block
+       and then Count (S (Block_Cell'Result)) >= 1;
 
-   function Order_Of (S : Store; R : Position; P : Order_Part; J : Offset) return Offset is
-     (if Count (S (Part (S, R, P))) = 0 then J else First (S (Child (S, Part (S, R, P), J))))
-   with
+   function Order_Of (S : Store; R : Position; P : Order_Part; J : Offset) return Offset with
      Pre  => Shaped (S, R) and then J in 0 .. Section_Count (S, R) - 1,
-     Post => Order_Of'Result in 0 .. Section_Count (S, R) - 1;
+     Post =>
+       Order_Of'Result in 0 .. Section_Count (S, R) - 1
+       and then (if Count (S (Part (S, R, P))) = 0 then Order_Of'Result = J);
+
+   function Stored_Copy (S : Store; R : Position) return Boolean is
+     (Kind_Of (S (Part (S, R, Info_Header))) = Typed_Array)
+   with Pre => Rooted (S, R);
+
+   function Stored_Pad (S : Store; R : Position) return Boolean is (Kind_Of (S (Part (S, R, Info_Pad))) = Int) with
+     Pre => Rooted (S, R);
 
    function Name_Length (S : Store; R : Position; K : Offset) return Offset is
      (if Named (S, R, K) then Count (S (Field (S, R, K, Name))) + 1 else 0)
@@ -130,6 +154,11 @@ is
    function Pad (X : Offset) return Offset is ((Alignment - X mod Alignment) mod Alignment);
 
    function Align (X : Offset) return Offset is (Sat (X, Pad (X)));
+
+   function Gap (S : Store; R : Position; J : Offset; Ends : Offset) return Offset is
+     (if J = Section_Count (S, R) - 1 and then Stored_Pad (S, R) then Offset (S (Part (S, R, Info_Pad)).A)
+      else Pad (Ends))
+   with Pre => Shaped (S, R), Post => Gap'Result < Alignment;
 
    function Table_Rel (S : Store; R : Position) return Offset is
      (Entries_Rel + Entry_Size * Block_Count (S, R) + Descriptor_Size * Section_Count (S, R))
@@ -172,9 +201,17 @@ is
      Ghost,
      Pre => Shaped (S, R);
 
-   function Image_End (S : Store; R : Position) return Offset is
+   function Names_End (S : Store; R : Position) return Offset is
      (Sat (Table_At (S, R), Name_At (S, R, Section_Count (S, R))))
    with Ghost, Pre => Shaped (S, R);
+
+   function Trailer_Size (S : Store; R : Position) return Offset is (Size (S, Part (S, R, Trailer))) with
+     Ghost,
+     Pre => Shaped (S, R);
+
+   function Image_End (S : Store; R : Position) return Offset is (Sat (Names_End (S, R), Trailer_Size (S, R))) with
+     Ghost,
+     Pre => Shaped (S, R);
 
    procedure Lemma_Data_First (S : Store; R : Position) with
      Ghost,
@@ -184,7 +221,7 @@ is
    procedure Lemma_Data_Step (S : Store; R : Position; J : Offset) with
      Ghost,
      Pre  => Shaped (S, R) and then J in 0 .. Section_Count (S, R) - 1,
-     Post => Data_At (S, R, J + 1) = Align (Section_End (S, R, J));
+     Post => Data_At (S, R, J + 1) = Sat (Section_End (S, R, J), Gap (S, R, J, Section_End (S, R, J)));
 
    procedure Lemma_Name_First (S : Store; R : Position) with
      Ghost,
@@ -271,19 +308,21 @@ is
        and then Info_At (S, R) + Entries_Rel <= Info_At (S, R) + Descriptor_Rel (S, R, 0)
        and then Info_At (S, R) + Descriptor_Rel (S, R, 0) <= Table_At (S, R)
        and then Table_At (S, R) = Info_At (S, R) + Table_Rel (S, R)
-       and then Image_End (S, R) = Table_At (S, R) + Name_At (S, R, Section_Count (S, R))
+       and then Names_End (S, R) = Table_At (S, R) + Name_At (S, R, Section_Count (S, R))
+       and then Image_End (S, R) = Names_End (S, R) + Trailer_Size (S, R)
        and then Image_End (S, R) <= U32_Last;
 
    function Header_Parts (S : Store; Pool : Bytes; R : Position; B : Bytes; At_Offset : Offset) return Boolean is
      (Octets.Fits (B, At_Offset, Header_Size)
       and then Header_Size <= Info_At (S, R)
-      and then Image_End (S, R) <= U32_Last
+      and then Info_At (S, R) <= Names_End (S, R)
+      and then Names_End (S, R) <= U32_Last
       and then (for all J in At_Offset .. At_Offset + Magic_Length - 1 => B (J) = Magic (J - At_Offset))
       and then Encodes (S, Pool, Part (S, R, Format_Version), B, At_Offset + Format_Version_At)
       and then Encodes (S, Pool, Part (S, R, File_Type), B, At_Offset + File_Type_At)
       and then Encodes (S, Pool, Part (S, R, Creator), B, At_Offset + Creator_At)
       and then Word_Image (U32 (Info_At (S, R)), B, At_Offset + Info_Offset_At)
-      and then Word_Image (U32 (Image_End (S, R) - Info_At (S, R)), B, At_Offset + Info_Size_At)
+      and then Word_Image (U32 (Names_End (S, R) - Info_At (S, R)), B, At_Offset + Info_Size_At)
       and then Word_Image (Header_Size, B, At_Offset + Data_Offset_At)
       and then Word_Image (U32 (Info_At (S, R) - Header_Size), B, At_Offset + Data_Size_At))
    with Ghost, Pre => Shaped (S, R) and then Sound (S, Pool);
@@ -302,6 +341,11 @@ is
      Pre  => Shaped (S, R) and then Sound (S, Pool) and then Header_Image (S, Pool, R, B, At_Offset),
      Post => Header_Parts (S, Pool, R, B, At_Offset);
 
+   function Copy_Image (S : Store; Pool : Bytes; R : Position; B : Bytes) return Boolean is
+     (if Stored_Copy (S, R) then Encodes (S, Pool, Part (S, R, Info_Header), B, Info_At (S, R))
+      else Header_Image (S, Pool, R, B, Info_At (S, R)))
+   with Ghost, Pre => Shaped (S, R) and then Sound (S, Pool);
+
    function Section_Parts (S : Store; Pool : Bytes; R : Position; B : Bytes; J : Offset) return Boolean is
      (Data_At (S, R, J + 1) <= B'Length
       and then Data_At (S, R, J + 1) <= U32_Last
@@ -318,12 +362,20 @@ is
 
    procedure Lemma_Section_Fold (S : Store; Pool : Bytes; R : Position; B : Bytes; J : Offset) with
      Ghost,
-     Pre  => Shaped (S, R) and then Sound (S, Pool) and then J in 0 .. Section_Count (S, R) - 1 and then Section_Parts (S, Pool, R, B, J),
+     Pre  =>
+       Shaped (S, R)
+       and then Sound (S, Pool)
+       and then J in 0 .. Section_Count (S, R) - 1
+       and then Section_Parts (S, Pool, R, B, J),
      Post => Section_Image (S, Pool, R, B, J);
 
    procedure Lemma_Section_Unfold (S : Store; Pool : Bytes; R : Position; B : Bytes; J : Offset) with
      Ghost,
-     Pre  => Shaped (S, R) and then Sound (S, Pool) and then J in 0 .. Section_Count (S, R) - 1 and then Section_Image (S, Pool, R, B, J),
+     Pre  =>
+       Shaped (S, R)
+       and then Sound (S, Pool)
+       and then J in 0 .. Section_Count (S, R) - 1
+       and then Section_Image (S, Pool, R, B, J),
      Post => Section_Parts (S, Pool, R, B, J);
 
    function Data_Parts (S : Store; Pool : Bytes; R : Position; B : Bytes) return Boolean is
@@ -369,6 +421,10 @@ is
      Pre  => Shaped (S, R) and then Sound (S, Pool) and then Info_Image (S, Pool, R, B),
      Post => Info_Parts (S, Pool, R, B);
 
+   function Entries_Ready (S : Store; R : Position) return Boolean is
+     (Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last)
+   with Ghost;
+
    function Entry_Parts (S : Store; R : Position; B : Bytes; Bk : Offset) return Boolean is
      (Octets.Fits (B, Info_At (S, R) + Entry_Rel (Bk), Entry_Size)
       and then Word_Image (S (Block_Cell (S, R, Bk)).A, B, Info_At (S, R) + Entry_Rel (Bk))
@@ -378,48 +434,47 @@ is
           (U32 (Word_Size + Entry_Size * Block_Count (S, R) + Descriptor_Size * Before (S, R, Bk)),
            B,
            Info_At (S, R) + Entry_Rel (Bk) + Entry_Rel_At))
-   with
-     Ghost,
-     Pre =>
-       Shaped (S, R)
-       and then Blocks_Placed (S, R)
-       and then Data_Placed (S, R)
-       and then Table_Rel (S, R) <= U32_Last
-       and then Bk in 0 .. Block_Count (S, R) - 1;
+   with Ghost, Pre => Entries_Ready (S, R) and then Bk in 0 .. Block_Count (S, R) - 1;
 
    function Entry_Image (S : Store; R : Position; B : Bytes; Bk : Offset) return Boolean with
      Ghost,
-     Pre => Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last and then Bk in 0 .. Block_Count (S, R) - 1;
+     Pre => Entries_Ready (S, R) and then Bk in 0 .. Block_Count (S, R) - 1;
 
    procedure Lemma_Entry_Fold (S : Store; R : Position; B : Bytes; Bk : Offset) with
      Ghost,
-     Pre  => Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last and then Bk in 0 .. Block_Count (S, R) - 1 and then Entry_Parts (S, R, B, Bk),
+     Pre  => Entries_Ready (S, R) and then Bk in 0 .. Block_Count (S, R) - 1 and then Entry_Parts (S, R, B, Bk),
      Post => Entry_Image (S, R, B, Bk);
 
    procedure Lemma_Entry_Unfold (S : Store; R : Position; B : Bytes; Bk : Offset) with
      Ghost,
-     Pre  => Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last and then Bk in 0 .. Block_Count (S, R) - 1 and then Entry_Image (S, R, B, Bk),
+     Pre  => Entries_Ready (S, R) and then Bk in 0 .. Block_Count (S, R) - 1 and then Entry_Image (S, R, B, Bk),
      Post => Entry_Parts (S, R, B, Bk);
 
    function Entries_Parts (S : Store; R : Position; B : Bytes) return Boolean is
      (for all Bk in 0 .. Block_Count (S, R) - 1 => Entry_Image (S, R, B, Bk))
-   with
-     Ghost,
-     Pre => Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last;
+   with Ghost, Pre => Entries_Ready (S, R);
 
    function Entries_Image (S : Store; R : Position; B : Bytes) return Boolean with
      Ghost,
-     Pre => Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last;
+     Pre => Entries_Ready (S, R);
 
    procedure Lemma_Entries_Fold (S : Store; R : Position; B : Bytes) with
      Ghost,
-     Pre  => Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last and then Entries_Parts (S, R, B),
+     Pre  => Entries_Ready (S, R) and then Entries_Parts (S, R, B),
      Post => Entries_Image (S, R, B);
 
    procedure Lemma_Entries_Unfold (S : Store; R : Position; B : Bytes) with
      Ghost,
-     Pre  => Shaped (S, R) and then Blocks_Placed (S, R) and then Data_Placed (S, R) and then Table_Rel (S, R) <= U32_Last and then Entries_Image (S, R, B),
+     Pre  => Entries_Ready (S, R) and then Entries_Image (S, R, B),
      Post => Entries_Parts (S, R, B);
+
+   function Descriptors_Ready (S : Store; R : Position) return Boolean is
+     (Shaped (S, R)
+      and then Covered (S, R, Data_Order)
+      and then Covered (S, R, Name_Order)
+      and then Data_Placed (S, R)
+      and then Names_Placed (S, R))
+   with Ghost;
 
    function Descriptor_Of (S : Store; R : Position; K : Offset) return Descriptor is
      ((Section_Id  => S (Field (S, R, K, Id)).A,
@@ -427,40 +482,42 @@ is
          (if Named (S, R, K) then U32 (Name_At (S, R, Rank (S, R, Name_Order, K))) else Unnamed),
        Sec_Rel     => U32 (Data_At (S, R, Rank (S, R, Data_Order, K)) - Header_Size),
        Word16      => S (Field (S, R, K, Word16)).A))
-   with
+   with Ghost, Pre => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1;
+
+   function Slot_Parts (S : Store; R : Position; B : Bytes; K : Offset) return Boolean is
+     (Descriptor_Image (Descriptor_Of (S, R, K), B, Info_At (S, R) + Descriptor_Rel (S, R, K)))
+   with Ghost, Pre => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1;
+
+   function Slot_Image (S : Store; R : Position; B : Bytes; K : Offset) return Boolean with
      Ghost,
-     Pre =>
-       Shaped (S, R)
-       and then Covered (S, R, Data_Order)
-       and then Covered (S, R, Name_Order)
-       and then Data_Placed (S, R)
-       and then Names_Placed (S, R)
-       and then K in 0 .. Section_Count (S, R) - 1;
+     Pre => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1;
+
+   procedure Lemma_Slot_Fold (S : Store; R : Position; B : Bytes; K : Offset) with
+     Ghost,
+     Pre  => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1 and then Slot_Parts (S, R, B, K),
+     Post => Slot_Image (S, R, B, K);
+
+   procedure Lemma_Slot_Unfold (S : Store; R : Position; B : Bytes; K : Offset) with
+     Ghost,
+     Pre  => Descriptors_Ready (S, R) and then K in 0 .. Section_Count (S, R) - 1 and then Slot_Image (S, R, B, K),
+     Post => Slot_Parts (S, R, B, K);
 
    function Descriptors_Parts (S : Store; R : Position; B : Bytes) return Boolean is
-     (for all K in 0 .. Section_Count (S, R) - 1 =>
-        Descriptor_Image (Descriptor_Of (S, R, K), B, Info_At (S, R) + Descriptor_Rel (S, R, K)))
-   with
-     Ghost,
-     Pre =>
-       Shaped (S, R)
-       and then Covered (S, R, Data_Order)
-       and then Covered (S, R, Name_Order)
-       and then Data_Placed (S, R)
-       and then Names_Placed (S, R);
+     (for all K in 0 .. Section_Count (S, R) - 1 => Slot_Image (S, R, B, K))
+   with Ghost, Pre => Descriptors_Ready (S, R);
 
    function Descriptors_Image (S : Store; R : Position; B : Bytes) return Boolean with
      Ghost,
-     Pre => Shaped (S, R) and then Covered (S, R, Data_Order) and then Covered (S, R, Name_Order) and then Data_Placed (S, R) and then Names_Placed (S, R);
+     Pre => Descriptors_Ready (S, R);
 
    procedure Lemma_Descriptors_Fold (S : Store; R : Position; B : Bytes) with
      Ghost,
-     Pre  => Shaped (S, R) and then Covered (S, R, Data_Order) and then Covered (S, R, Name_Order) and then Data_Placed (S, R) and then Names_Placed (S, R) and then Descriptors_Parts (S, R, B),
+     Pre  => Descriptors_Ready (S, R) and then Descriptors_Parts (S, R, B),
      Post => Descriptors_Image (S, R, B);
 
    procedure Lemma_Descriptors_Unfold (S : Store; R : Position; B : Bytes) with
      Ghost,
-     Pre  => Shaped (S, R) and then Covered (S, R, Data_Order) and then Covered (S, R, Name_Order) and then Data_Placed (S, R) and then Names_Placed (S, R) and then Descriptors_Image (S, R, B),
+     Pre  => Descriptors_Ready (S, R) and then Descriptors_Image (S, R, B),
      Post => Descriptors_Parts (S, R, B);
 
    function Name_Parts (S : Store; Pool : Bytes; R : Position; B : Bytes; J : Offset) return Boolean is
@@ -480,12 +537,20 @@ is
 
    procedure Lemma_Name_Fold (S : Store; Pool : Bytes; R : Position; B : Bytes; J : Offset) with
      Ghost,
-     Pre  => Shaped (S, R) and then Sound (S, Pool) and then J in 0 .. Section_Count (S, R) - 1 and then Name_Parts (S, Pool, R, B, J),
+     Pre  =>
+       Shaped (S, R)
+       and then Sound (S, Pool)
+       and then J in 0 .. Section_Count (S, R) - 1
+       and then Name_Parts (S, Pool, R, B, J),
      Post => Name_Image (S, Pool, R, B, J);
 
    procedure Lemma_Name_Unfold (S : Store; Pool : Bytes; R : Position; B : Bytes; J : Offset) with
      Ghost,
-     Pre  => Shaped (S, R) and then Sound (S, Pool) and then J in 0 .. Section_Count (S, R) - 1 and then Name_Image (S, Pool, R, B, J),
+     Pre  =>
+       Shaped (S, R)
+       and then Sound (S, Pool)
+       and then J in 0 .. Section_Count (S, R) - 1
+       and then Name_Image (S, Pool, R, B, J),
      Post => Name_Parts (S, Pool, R, B, J);
 
    function Names_Parts (S : Store; Pool : Bytes; R : Position; B : Bytes) return Boolean is
@@ -506,16 +571,21 @@ is
      Pre  => Shaped (S, R) and then Sound (S, Pool) and then Names_Image (S, Pool, R, B),
      Post => Names_Parts (S, Pool, R, B);
 
+   function Trailer_Image (S : Store; Pool : Bytes; R : Position; B : Bytes) return Boolean is
+     (Encodes (S, Pool, Part (S, R, Trailer), B, Names_End (S, R)))
+   with Ghost, Pre => Shaped (S, R) and then Sound (S, Pool);
+
    function Image_Encodes (S : Store; Pool : Bytes; R : Position; B : Bytes) return Boolean is
      (Well_Formed (S, Pool, R)
       and then B'Length = Image_End (S, R)
       and then Header_Image (S, Pool, R, B, 0)
-      and then Header_Image (S, Pool, R, B, Info_At (S, R))
+      and then Copy_Image (S, Pool, R, B)
       and then Data_Image (S, Pool, R, B)
       and then Info_Image (S, Pool, R, B)
       and then Entries_Image (S, R, B)
       and then Descriptors_Image (S, R, B)
-      and then Names_Image (S, Pool, R, B))
+      and then Names_Image (S, Pool, R, B)
+      and then Trailer_Image (S, Pool, R, B))
    with Ghost;
 
 end Lw.Images;

@@ -41,7 +41,7 @@ procedure Cells_Units is
      [Character'Pos ('a'), Character'Pos ('b'), Character'Pos ('c'), Character'Pos ('d'), Character'Pos ('e'),
       Character'Pos ('x'), Character'Pos ('y'), Character'Pos ('z'), Character'Pos ('q'), Character'Pos ('h'),
       Character'Pos ('e'), Character'Pos ('l'), Character'Pos ('l'), Character'Pos ('o'), Character'Pos ('s'),
-      Character'Pos ('e'), Character'Pos ('c'), Character'Pos ('0')];
+      Character'Pos ('e'), Character'Pos ('c'), Character'Pos ('0'), 16#de#, 16#ad#, 16#be#, 16#ef#];
 
    List_Bytes : constant Lw.Bytes :=
      [16#12#, 16#34#, 16#56#, 16#78#, 16#9a#, 16#bc#, 16#de#, 16#61#, 16#62#, 16#03#, 16#63#, 16#64#, 16#65#,
@@ -52,7 +52,7 @@ procedure Cells_Units is
    LVSR : constant := 16#4c56_5352#;
    Vers : constant := 16#7665_7273#;
 
-   Doc : constant Store (0 .. 34) :=
+   Doc : constant Store (0 .. 37) :=
      [0  => Int_Cell (U8_Word, 7),
       1  => Text_Cell (No_Prefix, 8, 1),
       2  => Int_Cell (U8_Word, 16#12#),
@@ -87,9 +87,12 @@ procedure Cells_Units is
       31 => Run_Cell (List, 0, 0),
       32 => Run_Cell (List, 22, 2),
       33 => Run_Cell (List, 19, 3),
-      34 => Run_Cell (Image, 24, 10)];
+      34 => Run_Cell (List, 0, 0),
+      35 => Run_Cell (List, 0, 0),
+      36 => Run_Cell (List, 0, 0),
+      37 => Run_Cell (Image, 24, 13)];
 
-   Root : constant Lw.Position := 34;
+   Root : constant Lw.Position := 37;
    Image_Length : constant := 221;
 
    procedure Test_List_Put is
@@ -136,6 +139,56 @@ procedure Cells_Units is
               "the round trip of the emitted image returns it");
    end Test_Emit_Parse;
 
+   procedure Test_Deviations is
+      Stale : constant Lw.Bytes (0 .. 31) := [others => 16#5c#];
+      Wide_Pool : constant Lw.Bytes := Pool & Stale;
+      Varied : Store := Doc;
+      Copy_At : constant Lw.U32 := Lw.U32 (Pool'Length);
+      Trailer_At : constant Lw.U32 := 18;
+      Length : constant := Image_Length - 3 + 4;
+      B : Lw.Bytes (0 .. Length - 1) := [others => 16#ee#];
+      Sec_Rels : Lw.Words (0 .. 7);
+      Name_Offsets : Lw.Words (0 .. 7);
+      Order : Lw.Words (0 .. 7);
+      Result : Lw.Images.Status;
+      S : Store (0 .. 63);
+      Parsed_Pool : Lw.Bytes (0 .. 255);
+      Scratch : Lw.Bytes (0 .. Length - 1);
+      Again : Lw.Bytes (0 .. Length - 1) := [others => 0];
+      Cell_Count : Lw.Offset;
+      Byte_Count : Lw.Offset;
+      Parsed_Root : Lw.Position;
+      Emitted : Lw.Images.Status;
+      Info : constant Lw.Offset := 73;
+      Words_Cell : Lw.Bytes (0 .. 33) := [others => 0];
+      Parts : Lw.Offset;
+   begin
+      Varied (34) := (K => Code (Typed_Array), Lead => 4, Tag => Byte_Order'Pos (Big), A => Copy_At, B => 32);
+      Varied (35) := Int_Cell (Be32_Word, 0);
+      Varied (36) := (K => Code (Opaque), Lead => 0, Tag => 0, A => Trailer_At, B => 4);
+      Lw.Cells.Writer.Put (Varied, Wide_Pool, 34, Words_Cell, 1);
+      Expect (Words_Cell (1 .. 32) = Stale and then Words_Cell (0) = 0 and then Words_Cell (33) = 0,
+              "a typed array cell writes its bytes");
+      Lw.Images.Writer.Emit (Varied, Wide_Pool, Root, B, Sec_Rels, Name_Offsets, Result);
+      Expect (Result = Lw.Images.Ok, "emit takes a stored copy, a stored pad and a trailer");
+      Expect (B (72) = 16#5a# and then B (16 .. 19) = [0, 0, 0, Lw.U8 (Info)],
+              "a stored pad of zero puts the info area right after the last body");
+      Expect (B (Info .. Info + 31) = Stale, "a stored copy replaces the header copy");
+      Expect (B (B'Last - 3 .. B'Last) = [16#de#, 16#ad#, 16#be#, 16#ef#], "the trailer follows the name table");
+      Expect (B (20 .. 23) = [0, 0, 0, 16#91#], "the info size word stops before the trailer");
+      Lw.Images.Round_Trip (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Scratch,
+                            Parsed_Root, Result, Again, Emitted);
+      Expect (Result = Lw.Images.Ok and then Emitted = Lw.Images.Ok and then Again = B,
+              "an image with all three deviations round-trips");
+      if Result = Lw.Images.Ok then
+         Parts := First (S (Parsed_Root));
+         Expect (Kind_Of (S (Parts + Lw.Images.Image_Part'Pos (Lw.Images.Info_Header))) = Typed_Array
+                 and then Kind_Of (S (Parts + Lw.Images.Image_Part'Pos (Lw.Images.Info_Pad))) = Int
+                 and then Kind_Of (S (Parts + Lw.Images.Image_Part'Pos (Lw.Images.Trailer))) = Opaque,
+                 "parse stores the three deviations");
+      end if;
+   end Test_Deviations;
+
    procedure Test_Unsound is
       Bad : Store := Doc;
       B : Lw.Bytes (0 .. Image_Length - 1);
@@ -156,6 +209,7 @@ procedure Cells_Units is
 begin
    Test_List_Put;
    Test_Emit_Parse;
+   Test_Deviations;
    Test_Unsound;
    if Failures /= 0 then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);

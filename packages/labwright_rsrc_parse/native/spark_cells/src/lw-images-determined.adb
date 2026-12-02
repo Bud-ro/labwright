@@ -9,6 +9,17 @@ package body Lw.Images.Determined is
        and then Header_Image (S, Pool, R, Y, At_Offset),
      Post => Agree (X, Y, At_Offset, At_Offset + Header_Size);
 
+   procedure Copy_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes) with
+     Pre  =>
+       Shaped (S, R)
+       and then Sound (S, Pool)
+       and then X'Length = Y'Length
+       and then Info_At (S, R) <= U32_Last
+       and then Info_At (S, R) + Header_Size <= X'Length
+       and then Copy_Image (S, Pool, R, X)
+       and then Copy_Image (S, Pool, R, Y),
+     Post => Agree (X, Y, Info_At (S, R), Info_At (S, R) + Header_Size);
+
    procedure Section_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes; J : Offset) with
      Pre  =>
        Shaped (S, R)
@@ -33,10 +44,7 @@ package body Lw.Images.Determined is
 
    procedure Entry_Agree (S : Store; R : Position; X : Bytes; Y : Bytes; Bk : Offset) with
      Pre  =>
-       Shaped (S, R)
-       and then Blocks_Placed (S, R)
-       and then Data_Placed (S, R)
-       and then Table_Rel (S, R) <= U32_Last
+       Entries_Ready (S, R)
        and then Bk in 0 .. Block_Count (S, R) - 1
        and then X'Length = Y'Length
        and then Entry_Image (S, R, X, Bk)
@@ -45,16 +53,28 @@ package body Lw.Images.Determined is
        Info_At (S, R) + Entry_Rel (Bk + 1) <= X'Length
        and then Agree (X, Y, Info_At (S, R) + Entry_Rel (Bk), Info_At (S, R) + Entry_Rel (Bk + 1));
 
+   procedure Slot_Agree (S : Store; R : Position; X : Bytes; Y : Bytes; K : Offset) with
+     Pre  =>
+       Descriptors_Ready (S, R)
+       and then K in 0 .. Section_Count (S, R) - 1
+       and then X'Length = Y'Length
+       and then Slot_Image (S, R, X, K)
+       and then Slot_Image (S, R, Y, K),
+     Post =>
+       Info_At (S, R) + Descriptor_Rel (S, R, K + 1) <= X'Length
+       and then
+         Agree (X, Y, Info_At (S, R) + Descriptor_Rel (S, R, K), Info_At (S, R) + Descriptor_Rel (S, R, K + 1));
+
    procedure Name_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes; J : Offset) with
      Pre  =>
        Shaped (S, R)
        and then Sound (S, Pool)
        and then J in 0 .. Section_Count (S, R) - 1
-       and then Image_End (S, R) <= U32_Last
+       and then Names_End (S, R) <= U32_Last
        and then Name_At (S, R, J) <= Name_At (S, R, Section_Count (S, R))
        and then Name_At (S, R, J + 1) <= Name_At (S, R, Section_Count (S, R))
        and then X'Length = Y'Length
-       and then X'Length = Image_End (S, R)
+       and then Names_End (S, R) <= X'Length
        and then Name_Image (S, Pool, R, X, J)
        and then Name_Image (S, Pool, R, Y, J),
      Post =>
@@ -73,6 +93,16 @@ package body Lw.Images.Determined is
       Lemma_Encodes_Unique (S, Pool, Part (S, R, Creator), X, Y, At_Offset + Creator_At);
       pragma Assert (Agree (X, Y, At_Offset, At_Offset + Info_Offset_At));
    end Header_Agree;
+
+   procedure Copy_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes) is
+   begin
+      if Stored_Copy (S, R) then
+         Lemma_Leaf_Size (S, Part (S, R, Info_Header));
+         Lemma_Encodes_Unique (S, Pool, Part (S, R, Info_Header), X, Y, Info_At (S, R));
+      else
+         Header_Agree (S, Pool, R, X, Y, Info_At (S, R));
+      end if;
+   end Copy_Agree;
 
    procedure Section_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes; J : Offset) is
    begin
@@ -100,6 +130,13 @@ package body Lw.Images.Determined is
       Lemma_Entry_Unfold (S, R, Y, Bk);
    end Entry_Agree;
 
+   procedure Slot_Agree (S : Store; R : Position; X : Bytes; Y : Bytes; K : Offset) is
+   begin
+      Lemma_Slot_Unfold (S, R, X, K);
+      Lemma_Slot_Unfold (S, R, Y, K);
+      Lw.Descriptors.Lemma_Unique (Descriptor_Of (S, R, K), X, Y, Info_At (S, R) + Descriptor_Rel (S, R, K));
+   end Slot_Agree;
+
    procedure Name_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes; J : Offset) is
    begin
       Lemma_Name_Step (S, R, J);
@@ -125,10 +162,7 @@ package body Lw.Images.Determined is
 
    procedure Entries_Agree (S : Store; R : Position; X : Bytes; Y : Bytes) with
      Pre  =>
-       Shaped (S, R)
-       and then Blocks_Placed (S, R)
-       and then Data_Placed (S, R)
-       and then Table_Rel (S, R) <= U32_Last
+       Entries_Ready (S, R)
        and then X'Length = Y'Length
        and then Info_At (S, R) + Table_Rel (S, R) <= X'Length
        and then Entries_Image (S, R, X)
@@ -137,11 +171,7 @@ package body Lw.Images.Determined is
 
    procedure Descriptors_Agree (S : Store; R : Position; X : Bytes; Y : Bytes) with
      Pre  =>
-       Shaped (S, R)
-       and then Covered (S, R, Data_Order)
-       and then Covered (S, R, Name_Order)
-       and then Data_Placed (S, R)
-       and then Names_Placed (S, R)
+       Descriptors_Ready (S, R)
        and then X'Length = Y'Length
        and then Info_At (S, R) + Table_Rel (S, R) <= X'Length
        and then Descriptors_Image (S, R, X)
@@ -152,12 +182,25 @@ package body Lw.Images.Determined is
      Pre  =>
        Shaped (S, R)
        and then Sound (S, Pool)
+       and then Data_Placed (S, R)
        and then Names_Placed (S, R)
        and then X'Length = Y'Length
        and then X'Length = Image_End (S, R)
        and then Names_Image (S, Pool, R, X)
        and then Names_Image (S, Pool, R, Y),
-     Post => Table_At (S, R) <= X'Length and then Agree (X, Y, Table_At (S, R), X'Length);
+     Post => Table_At (S, R) <= Names_End (S, R) and then Agree (X, Y, Table_At (S, R), Names_End (S, R));
+
+   procedure Trailer_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes) with
+     Pre  =>
+       Shaped (S, R)
+       and then Sound (S, Pool)
+       and then Data_Placed (S, R)
+       and then Names_Placed (S, R)
+       and then X'Length = Y'Length
+       and then X'Length = Image_End (S, R)
+       and then Trailer_Image (S, Pool, R, X)
+       and then Trailer_Image (S, Pool, R, Y),
+     Post => Agree (X, Y, Names_End (S, R), X'Length);
 
    procedure Data_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes) is
    begin
@@ -190,7 +233,7 @@ package body Lw.Images.Determined is
       Lemma_Descriptors_Unfold (S, R, X);
       Lemma_Descriptors_Unfold (S, R, Y);
       for K in 0 .. Section_Count (S, R) - 1 loop
-         Lw.Descriptors.Lemma_Unique (Descriptor_Of (S, R, K), X, Y, Info + Descriptor_Rel (S, R, K));
+         Slot_Agree (S, R, X, Y, K);
          Lemma_Agree_Join
            (X, Y, Info + Descriptor_Rel (S, R, 0), Info + Descriptor_Rel (S, R, K), Info + Descriptor_Rel (S, R, K + 1));
          pragma Loop_Invariant
@@ -201,10 +244,10 @@ package body Lw.Images.Determined is
    procedure Names_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes) is
       Table : constant Offset := Table_At (S, R);
    begin
+      Lemma_Layout (S, R);
       Lemma_Names_Unfold (S, Pool, R, X);
       Lemma_Names_Unfold (S, Pool, R, Y);
       Lemma_Name_First (S, R);
-      pragma Assert (Table + Name_At (S, R, Section_Count (S, R)) = X'Length);
       for J in 0 .. Section_Count (S, R) - 1 loop
          pragma Assert (Name_At (S, R, J) <= Name_At (S, R, Section_Count (S, R)));
          pragma Assert (Name_At (S, R, J + 1) <= Name_At (S, R, Section_Count (S, R)));
@@ -214,6 +257,12 @@ package body Lw.Images.Determined is
       end loop;
    end Names_Agree;
 
+   procedure Trailer_Agree (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes) is
+   begin
+      Lemma_Layout (S, R);
+      Lemma_Encodes_Unique (S, Pool, Part (S, R, Trailer), X, Y, Names_End (S, R));
+   end Trailer_Agree;
+
    procedure Lemma_Image_Determined (S : Store; Pool : Bytes; R : Position; X : Bytes; Y : Bytes) is
       Info : constant Offset := Info_At (S, R);
    begin
@@ -221,7 +270,7 @@ package body Lw.Images.Determined is
       Header_Agree (S, Pool, R, X, Y, 0);
       Data_Agree (S, Pool, R, X, Y);
       Lemma_Agree_Join (X, Y, 0, Header_Size, Info);
-      Header_Agree (S, Pool, R, X, Y, Info);
+      Copy_Agree (S, Pool, R, X, Y);
       Lemma_Agree_Join (X, Y, 0, Info, Info + Header_Size);
       Info_Agree (S, Pool, R, X, Y);
       Lemma_Agree_Join (X, Y, 0, Info + Header_Size, Info + Entries_Rel);
@@ -230,7 +279,9 @@ package body Lw.Images.Determined is
       Descriptors_Agree (S, R, X, Y);
       Lemma_Agree_Join (X, Y, 0, Info + Descriptor_Rel (S, R, 0), Info + Table_Rel (S, R));
       Names_Agree (S, Pool, R, X, Y);
-      Lemma_Agree_Join (X, Y, 0, Table_At (S, R), X'Length);
+      Lemma_Agree_Join (X, Y, 0, Table_At (S, R), Names_End (S, R));
+      Trailer_Agree (S, Pool, R, X, Y);
+      Lemma_Agree_Join (X, Y, 0, Names_End (S, R), X'Length);
    end Lemma_Image_Determined;
 
 end Lw.Images.Determined;

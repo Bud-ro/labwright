@@ -47,7 +47,7 @@ package body Lw.Cells.Writer is
             else
                Put_Bytes (Pool, First (S (I)), B, At_Offset, Count (S (I)));
             end if;
-         when Opaque =>
+         when Opaque | Typed_Array =>
             Put_Bytes (Pool, First (S (I)), B, At_Offset, Count (S (I)));
          when List | Image | Block | Section | Unknown =>
             null;

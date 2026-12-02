@@ -5,7 +5,7 @@ package Lw.Cells with
   Always_Terminates
 is
 
-   type Kind is (Opaque, Int, Text, List, Image, Block, Section, Unknown);
+   type Kind is (Opaque, Int, Text, List, Image, Block, Section, Typed_Array, Unknown);
 
    type Cell is record
       K    : U8;
@@ -23,6 +23,8 @@ is
    type Word is (U8_Word, Be16_Word, Be32_Word);
 
    type Prefix is (No_Prefix, Pascal);
+
+   type Byte_Order is (Big, Little);
 
    Max_Pascal : constant := Octets.Max_Pascal_Length;
 
@@ -69,6 +71,11 @@ is
           and then Is_Prefix (C.Lead)
           and then (if Has_Pascal (C) then Count (C) <= Max_Pascal),
         when Int => Is_Word (C.Lead) and then C.B = 0 and then U64 (C.A) < Limit (Word_Of (C.Lead)),
+        when Typed_Array =>
+          First (C) + Count (C) <= Pool'Length
+          and then C.Lead /= 0
+          and then Count (C) mod Offset (C.Lead) = 0
+          and then C.Tag <= Byte_Order'Pos (Byte_Order'Last),
         when List | Image | Block | Section | Unknown => True);
 
    function Sound (S : Store; Pool : Bytes) return Boolean is (for all I in S'Range => Leaf_Sound (S (I), Pool));
@@ -79,7 +86,7 @@ is
 
    function Leaf_Size (C : Cell) return Offset is
      (case Kind_Of (C) is
-        when Opaque => Count (C),
+        when Opaque | Typed_Array => Count (C),
         when Text => Count (C) + (if Has_Pascal (C) then 1 else 0),
         when Int => (if Is_Word (C.Lead) then Width (Word_Of (C.Lead)) else 0),
         when List | Image | Block | Section | Unknown => 0);
@@ -102,7 +109,7 @@ is
         when Int => Be_Byte (C.A, Word_Of (C.Lead), T),
         when Text =>
           (if not Has_Pascal (C) then Pool (First (C) + T) elsif T = 0 then U8 (C.B) else Pool (First (C) + T - 1)),
-        when Opaque | List | Image | Block | Section | Unknown => Pool (First (C) + T))
+        when Opaque | Typed_Array | List | Image | Block | Section | Unknown => Pool (First (C) + T))
    with
      Ghost,
      Pre => Leaf_Sound (C, Pool) and then Kind_Of (C) /= List and then T in 0 .. Leaf_Size (C) - 1;
