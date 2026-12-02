@@ -32,6 +32,22 @@ package body Lw.Images.Writer is
          (if Permuted (S, R, Data_Order) and then Data_Placed (S, R) and then Info_At (S, R) <= B'Length
           then Result = Ok);
 
+   procedure Put_Section (S : Store; Pool : Bytes; R : Position; B : in out Bytes; J : Offset; Pos : Offset; Next : Offset)
+   with
+     Pre  =>
+       Shaped (S, R)
+       and then Sound (S, Pool)
+       and then J in 0 .. Section_Count (S, R) - 1
+       and then Pos = Data_At (S, R, J)
+       and then Next = Data_At (S, R, J + 1)
+       and then Next <= U32_Last
+       and then Next <= B'Length
+       and then Pos <= Next
+       and then Content_Size (S, R, Order_Of (S, R, Data_Order, J)) <= U32_Last
+       and then Section_End (S, R, J) = Pos + Word_Size + Content_Size (S, R, Order_Of (S, R, Data_Order, J))
+       and then Section_End (S, R, J) <= Next,
+     Post => Section_Image (S, Pool, R, B, J) and then Octets.Unchanged_Outside (B'Old, B, Pos, Next - Pos);
+
    procedure Put_Names
      (S            : Store;
       Pool         : Bytes;
@@ -157,6 +173,18 @@ package body Lw.Images.Writer is
        and then Descriptors_Image (S, R, B)
        and then Octets.Unchanged_Outside (B'Old, B, Info + Header_Size, Table_Rel (S, R) - Header_Size);
 
+   function Header_Words (B : Bytes; At_Offset : Offset; Info : Offset; Names : Offset; Upto : Natural) return Boolean
+   is
+     (Octets.Fits (B, At_Offset, Header_Size)
+      and then Info in Header_Size .. Names
+      and then Names <= U32_Last
+      and then (for all J in At_Offset .. At_Offset + Magic_Length - 1 => B (J) = Magic (J - At_Offset))
+      and then Word_Image (U32 (Info), B, At_Offset + Info_Offset_At)
+      and then (if Upto >= 1 then Word_Image (U32 (Names - Info), B, At_Offset + Info_Size_At))
+      and then (if Upto >= 2 then Word_Image (Header_Size, B, At_Offset + Data_Offset_At))
+      and then (if Upto >= 3 then Word_Image (U32 (Info - Header_Size), B, At_Offset + Data_Size_At)))
+   with Ghost;
+
    procedure Put_Header
      (S : Store; Pool : Bytes; R : Position; B : in out Bytes; At_Offset : Offset; Info : Offset; Names : Offset)
    with
@@ -248,7 +276,6 @@ package body Lw.Images.Writer is
       Ends : Offset;
       Next : Offset;
       Before : Bytes := B with Ghost;
-      Middle : Bytes := B with Ghost;
    begin
       Info := Header_Size;
       Result := Wrong_Size;
@@ -292,13 +319,9 @@ package body Lw.Images.Writer is
             return;
          end if;
          Before := B;
-         Lw.Cells.Writer.Put_Word (B, Pos, U32 (Length));
-         Lw.Cells.Writer.Put (S, Pool, Content_Cell, B, Pos + Word_Size);
-         Middle := B;
-         Lw.Cells.Writer.Put_Zeros (B, Ends, Next);
-         Lemma_Encodes_Frame (S, Pool, Content_Cell, Middle, B, Pos + Word_Size);
+         Put_Section (S, Pool, R, B, J, Pos, Next);
+         pragma Assert (Agree (Before, B, Header_Size, Pos));
          Frames.Sections (S, Pool, R, Before, B, J, Pos);
-         Lemma_Section_Fold (S, Pool, R, B, J);
          Sec_Rels (K) := U64 (Pos - Header_Size);
          Pos := Next;
          pragma Loop_Invariant (Pos = Data_At (S, R, J + 1) and then Pos <= U32_Last and then Pos <= B'Length);
@@ -324,6 +347,22 @@ package body Lw.Images.Writer is
       Info := Pos;
       Result := Ok;
    end Put_Data;
+
+   procedure Put_Section (S : Store; Pool : Bytes; R : Position; B : in out Bytes; J : Offset; Pos : Offset; Next : Offset)
+   is
+      Content_Cell : constant Position := Field (S, R, Order_Of (S, R, Data_Order, J), Content);
+      Length : constant Offset := Lw.Cells.Writer.Measure (S, Content_Cell);
+      Middle : Bytes := B with Ghost;
+   begin
+      Lw.Cells.Writer.Put_Word (B, Pos, U32 (Length));
+      Lw.Cells.Writer.Put (S, Pool, Content_Cell, B, Pos + Word_Size);
+      pragma Assert (Word_Image (U32 (Length), B, Pos));
+      Middle := B;
+      Lw.Cells.Writer.Put_Zeros (B, Pos + Word_Size + Length, Next);
+      Lemma_Encodes_Frame (S, Pool, Content_Cell, Middle, B, Pos + Word_Size);
+      pragma Assert (Word_Image (U32 (Length), B, Pos));
+      Lemma_Section_Fold (S, Pool, R, B, J);
+   end Put_Section;
 
    procedure Put_Names
      (S            : Store;
@@ -404,10 +443,29 @@ package body Lw.Images.Writer is
       Lemma_Leaf_Size (S, Part (S, R, Reserved_2));
       Lw.Cells.Writer.Put_Word (B, Info + Block_List_Rel_At, Block_List_Rel);
       Lw.Cells.Writer.Put_Word (B, Info + Name_Table_Rel_At, U32 (Table_Rel (S, R)));
+      pragma Assert (Word_Image (Block_List_Rel, B, Info + Block_List_Rel_At));
       Lw.Cells.Writer.Put_Word (B, Info + Block_List_Rel, U32 (Block_Count (S, R) - 1));
+      pragma Assert
+        (Word_Image (Block_List_Rel, B, Info + Block_List_Rel_At)
+         and then Word_Image (U32 (Table_Rel (S, R)), B, Info + Name_Table_Rel_At));
       Lw.Cells.Writer.Put (S, Pool, Part (S, R, Reserved_0), B, Info + Reserved_0_At);
+      pragma Assert
+        (Word_Image (Block_List_Rel, B, Info + Block_List_Rel_At)
+         and then Word_Image (U32 (Table_Rel (S, R)), B, Info + Name_Table_Rel_At)
+         and then Word_Image (U32 (Block_Count (S, R) - 1), B, Info + Block_List_Rel));
       Lw.Cells.Writer.Put (S, Pool, Part (S, R, Reserved_1), B, Info + Reserved_1_At);
+      pragma Assert
+        (Word_Image (Block_List_Rel, B, Info + Block_List_Rel_At)
+         and then Word_Image (U32 (Table_Rel (S, R)), B, Info + Name_Table_Rel_At)
+         and then Word_Image (U32 (Block_Count (S, R) - 1), B, Info + Block_List_Rel)
+         and then Encodes (S, Pool, Part (S, R, Reserved_0), B, Info + Reserved_0_At));
       Lw.Cells.Writer.Put (S, Pool, Part (S, R, Reserved_2), B, Info + Reserved_2_At);
+      pragma Assert
+        (Word_Image (Block_List_Rel, B, Info + Block_List_Rel_At)
+         and then Word_Image (U32 (Table_Rel (S, R)), B, Info + Name_Table_Rel_At)
+         and then Word_Image (U32 (Block_Count (S, R) - 1), B, Info + Block_List_Rel)
+         and then Encodes (S, Pool, Part (S, R, Reserved_0), B, Info + Reserved_0_At)
+         and then Encodes (S, Pool, Part (S, R, Reserved_1), B, Info + Reserved_1_At));
       Lemma_Info_Fold (S, Pool, R, B);
    end Put_Info;
 
@@ -513,11 +571,22 @@ package body Lw.Images.Writer is
       Lemma_Leaf_Size (S, Part (S, R, Creator));
       Lw.Cells.Writer.Put_Word (B, At_Offset + Info_Offset_At, U32 (Info));
       Lw.Cells.Writer.Put_Word (B, At_Offset + Info_Size_At, U32 (Names - Info));
+      pragma Assert (Header_Words (B, At_Offset, Info, Names, 1));
       Lw.Cells.Writer.Put_Word (B, At_Offset + Data_Offset_At, Header_Size);
+      pragma Assert (Header_Words (B, At_Offset, Info, Names, 2));
       Lw.Cells.Writer.Put_Word (B, At_Offset + Data_Size_At, U32 (Info - Header_Size));
+      pragma Assert (Header_Words (B, At_Offset, Info, Names, 3));
       Lw.Cells.Writer.Put (S, Pool, Part (S, R, Format_Version), B, At_Offset + Format_Version_At);
+      pragma Assert (Header_Words (B, At_Offset, Info, Names, 4));
       Lw.Cells.Writer.Put (S, Pool, Part (S, R, File_Type), B, At_Offset + File_Type_At);
+      pragma Assert
+        (Header_Words (B, At_Offset, Info, Names, 4)
+         and then Encodes (S, Pool, Part (S, R, Format_Version), B, At_Offset + Format_Version_At));
       Lw.Cells.Writer.Put (S, Pool, Part (S, R, Creator), B, At_Offset + Creator_At);
+      pragma Assert
+        (Header_Words (B, At_Offset, Info, Names, 4)
+         and then Encodes (S, Pool, Part (S, R, Format_Version), B, At_Offset + Format_Version_At)
+         and then Encodes (S, Pool, Part (S, R, File_Type), B, At_Offset + File_Type_At));
       Lemma_Header_Fold (S, Pool, R, B, At_Offset);
    end Put_Header;
 
@@ -526,8 +595,10 @@ package body Lw.Images.Writer is
       if Stored_Copy (S, R) then
          Lemma_Leaf_Size (S, Part (S, R, Info_Header));
          Lw.Cells.Writer.Put (S, Pool, Part (S, R, Info_Header), B, Info);
+         pragma Assert (Copy_Image (S, Pool, R, B));
       else
          Put_Header (S, Pool, R, B, Info, Info, Names);
+         pragma Assert (Copy_Image (S, Pool, R, B));
       end if;
    end Put_Copy;
 
