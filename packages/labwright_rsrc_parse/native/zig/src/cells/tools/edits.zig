@@ -56,7 +56,7 @@ const Options = struct {
 
 const Target = struct { heap: u32, chain: []const u32, bounds: bool, label: bool, objects: u32 };
 
-const Sample = struct { written: u32, edit_ns: u64, outline_ns: u64, built: u32 };
+const Sample = struct { objects: u32 = 0, written: u32, edit_ns: u64, outline_ns: u64, edit_cpu_ns: u64, outline_cpu_ns: u64, built: u32 };
 
 const Totals = struct {
     samples: std.EnumArray(Kind, std.ArrayList(Sample)) = .initFill(.empty),
@@ -66,6 +66,7 @@ const Totals = struct {
     allocated_before: u64 = 0,
     allocated_after: u64 = 0,
     outline_allocated: u64 = 0,
+    outline_before: u64 = 0,
     outline_parts: [3]u64 = @splat(0),
     compacted: u64 = 0,
     versions_checked: u64 = 0,
@@ -317,6 +318,10 @@ fn nanos(io: std.Io) i96 {
     return std.Io.Timestamp.now(io, .awake).toNanoseconds();
 }
 
+fn cpuNanos(io: std.Io) i96 {
+    return std.Io.Clock.cpu_thread.now(io).toNanoseconds();
+}
+
 fn emitHash(s: *Session, root: u32) !u64 {
     const out = try cells.emit.emitAlloc(s.gpa, &s.store, s.store.cell(root), .inflated, &s.codec);
     defer s.gpa.free(out);
@@ -352,6 +357,7 @@ fn runFile(gpa: Allocator, io: std.Io, file: []const u8, options: Options, only_
     }
     totals.files += 1;
     totals.allocated_before += s.store.allocatedCells() + s.store.allocatedPool();
+    totals.outline_before += s.outline.nodes.allocated() + s.outline.words.allocated() + s.outline.steps.allocated();
     const held = Digest.of(&s.store, s.roots.items[0]);
     try s.hashes.append(gpa, .{ .version = 0, .hash = try emitHash(&s, s.roots.items[0]) });
     var prng: std.Random.DefaultPrng = .init(options.seed ^ file.len);
@@ -364,6 +370,7 @@ fn runFile(gpa: Allocator, io: std.Io, file: []const u8, options: Options, only_
     defer muid.deinit(gpa);
     for (0..options.edits) |i| {
         const kind: Kind = @fromBackingInt(@intCast(i % std.enums.values(Kind).len));
+        var cloned_objects: u32 = 0;
         p.reset();
         switch (kind) {
             .move => {
@@ -416,6 +423,7 @@ fn runFile(gpa: Allocator, io: std.Io, file: []const u8, options: Options, only_
                 try s.remapRefs(&p, n, &rel, object_steps);
                 try p.set(muid.items, false, .{ .kind = .int, .lead = @backingInt(cells.store.Word.be32), .a = next });
                 totals.largest_clone_objects = @max(totals.largest_clone_objects, t.objects);
+                cloned_objects = t.objects;
             },
             .delete => {
                 const c = clone_at orelse continue;
@@ -425,6 +433,7 @@ fn runFile(gpa: Allocator, io: std.Io, file: []const u8, options: Options, only_
             },
         }
         const before = s.store.mark();
+        const c0 = cpuNanos(io);
         const t0 = nanos(io);
         const outcome = s.editor.apply(s.latest(), p.words.items, p.bytes.items) catch |err| switch (err) {
             error.Refused => {
@@ -435,20 +444,27 @@ fn runFile(gpa: Allocator, io: std.Io, file: []const u8, options: Options, only_
             else => |other| return other,
         };
         const t1 = nanos(io);
+        const c1 = cpuNanos(io);
         if (kind == .clone) {
             const anchor = s.editor.anchor.items;
             if (clone_at) |c| gpa.free(c.parent);
             clone_at = .{ .parent = try gpa.dupe(u32, anchor[0 .. anchor.len - 1]), .index = anchor[anchor.len - 1] };
         }
         const built = s.outline.built;
+        const c2 = cpuNanos(io);
+        const t2_start = nanos(io);
         try s.refreshOutline(outcome.root);
         const t2 = nanos(io);
+        const c3 = cpuNanos(io);
         try s.roots.append(gpa, outcome.root);
         totals.edits += 1;
         try totals.samples.getPtr(kind).append(gpa, .{
+            .objects = cloned_objects,
             .written = outcome.cells * @sizeOf(Cell) + outcome.bytes,
             .edit_ns = @intCast(t1 - t0),
-            .outline_ns = @intCast(t2 - t1),
+            .outline_ns = @intCast(t2 - t2_start),
+            .edit_cpu_ns = @intCast(c1 - c0),
+            .outline_cpu_ns = @intCast(c3 - c2),
             .built = @intCast(s.outline.built - built),
         });
         if (options.hash != 0 and (i + 1) % options.hash == 0) try s.hashes.append(gpa, .{ .version = s.roots.items.len - 1, .hash = try emitHash(&s, outcome.root) });
@@ -604,7 +620,7 @@ fn report(gpa: Allocator, totals: *Totals, out: *std.Io.Writer) !void {
         }
         const values = try gpa.alloc(u64, all.len);
         defer gpa.free(values);
-        inline for (.{ "written", "edit_ns", "outline_ns", "built" }) |field| {
+        inline for (.{ "written", "edit_ns", "edit_cpu_ns", "outline_ns", "outline_cpu_ns", "built" }) |field| {
             for (all, values) |sample, *v| v.* = @field(sample, field);
             std.mem.sort(u64, values, {}, std.sort.asc(u64));
             try out.print(" {s}[", .{field});
@@ -613,12 +629,29 @@ fn report(gpa: Allocator, totals: *Totals, out: *std.Io.Writer) !void {
         }
         var over_bytes: usize = 0;
         var over_time: usize = 0;
+        var over_cpu: usize = 0;
+        var outline_over: usize = 0;
         for (all) |sample| {
             over_bytes += @intFromBool(sample.written > budget_bytes);
             over_time += @intFromBool(sample.edit_ns > budget_ns);
+            over_cpu += @intFromBool(sample.edit_cpu_ns > budget_ns);
+            outline_over += @intFromBool(sample.outline_cpu_ns > budget_ns);
         }
-        try out.print(" over_16k={d} over_50us={d}\n", .{ over_bytes, over_time });
+        try out.print(" over_16k={d} over_50us={d} over_50us_cpu={d} outline_over_50us_cpu={d}", .{ over_bytes, over_time, over_cpu, outline_over });
+        if (kind == .clone) {
+            var largest_within: u32 = 0;
+            var smallest_over: u32 = std.math.maxInt(u32);
+            var largest_fast: u32 = 0;
+            var smallest_slow: u32 = std.math.maxInt(u32);
+            for (all) |sample| {
+                if (sample.written > budget_bytes) smallest_over = @min(smallest_over, sample.objects) else largest_within = @max(largest_within, sample.objects);
+                if (sample.edit_cpu_ns > budget_ns) smallest_slow = @min(smallest_slow, sample.objects) else largest_fast = @max(largest_fast, sample.objects);
+            }
+            try out.print(" objects_within_16k<={d} objects_over_16k>={d} objects_within_50us<={d} objects_over_50us>={d}", .{ largest_within, smallest_over, largest_fast, smallest_slow });
+        }
+        try out.print("\n", .{});
     }
+    try out.print("outline_allocated_before={d} ", .{totals.outline_before});
     try out.print("store_allocated_before={d} after={d} outline_allocated={d} (nodes {d} words {d} steps {d}) compacted_two_roots={d}\n", .{ totals.allocated_before, totals.allocated_after, totals.outline_allocated, totals.outline_parts[0], totals.outline_parts[1], totals.outline_parts[2], totals.compacted });
     try out.print("versions_checked={d} version_failures={d} held_checks={d} held_failures={d} reparse_failures={d} compact_failures={d} rollback_failures={d} largest_clone_objects={d}\n", .{ totals.versions_checked, totals.version_failures, totals.held_checks, totals.held_failures, totals.reparse_failures, totals.compact_failures, totals.rollback_failures, totals.largest_clone_objects });
 }
