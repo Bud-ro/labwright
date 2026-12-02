@@ -20,19 +20,27 @@ pub const alignment = 4;
 
 pub const Segment = struct {
     sec_rel: ?u32,
+    section: u32 = 0,
     bytes: []const u8,
 };
+
+fn laterOfEachPlace(sec_rels: []const u32, a: u32, b: u32) bool {
+    return if (sec_rels[a] != sec_rels[b]) sec_rels[a] < sec_rels[b] else a > b;
+}
 
 pub fn segments(arena: Allocator, tables: *const t.Tables) Allocator.Error!?[]const Segment {
     const data_offset = tables.container.items(.data_offset)[0];
     const info_offset = tables.container.items(.info_offset)[0];
     if (data_offset > info_offset or info_offset > tables.file.len) return null;
     const data = tables.file[data_offset..info_offset];
-    const sec_rels = try arena.dupe(u32, tables.section.items(.sec_rel));
-    std.mem.sort(u32, sec_rels, {}, std.sort.asc(u32));
+    const sec_rels = tables.section.items(.sec_rel);
+    const order = try arena.alloc(u32, sec_rels.len);
+    for (order, 0..) |*section, row| section.* = @intCast(row);
+    std.mem.sort(u32, order, sec_rels, laterOfEachPlace);
     var list: std.ArrayList(Segment) = .empty;
     var pos: usize = 0;
-    for (sec_rels) |sec_rel| {
+    for (order) |section| {
+        const sec_rel = sec_rels[section];
         if (sec_rel < pos or @as(u64, sec_rel) + container.word_size > data.len) continue;
         if (sec_rel > pos) try list.append(arena, .{ .sec_rel = null, .bytes = data[pos..sec_rel] });
         const end = @as(u64, sec_rel) + container.word_size + bytes_of.be32(data, sec_rel);
@@ -41,7 +49,7 @@ pub fn segments(arena: Allocator, tables: *const t.Tables) Allocator.Error!?[]co
             pos = data.len;
             break;
         }
-        try list.append(arena, .{ .sec_rel = sec_rel, .bytes = data[sec_rel + container.word_size .. @intCast(end)] });
+        try list.append(arena, .{ .sec_rel = sec_rel, .section = section, .bytes = data[sec_rel + container.word_size .. @intCast(end)] });
         pos = @intCast(end);
     }
     if (pos < data.len) try list.append(arena, .{ .sec_rel = null, .bytes = data[pos..] });
@@ -62,46 +70,64 @@ pub const Split = struct {
     const fault: Split = .{ .faulted = true };
 };
 
-fn find(sections: []const t.SectionId, section: usize) ?usize {
-    return std.mem.indexOfScalar(u32, @ptrCast(sections), @intCast(section));
-}
+pub const Reader = enum(u8) { layout, data_space, type_heap, type_map, type_pool, heap, link_info, compiled_code };
 
-pub fn split(gpa: Allocator, doc: *const root.Doc, section: usize) Allocator.Error!Split {
+pub const Readers = struct {
+    reader: []Reader,
+    row: []u32,
+
+    pub fn init(arena: Allocator, tables: *const t.Tables) Allocator.Error!Readers {
+        const readers: Readers = .{ .reader = try arena.alloc(Reader, tables.section.len), .row = try arena.alloc(u32, tables.section.len) };
+        @memset(readers.reader, .layout);
+        inline for (comptime std.enums.values(Reader)[1..]) |reader| {
+            const sections = @field(tables, @tagName(reader)).items(.section);
+            var row = sections.len;
+            while (row > 0) {
+                row -= 1;
+                const section = @backingInt(sections[row]);
+                if (section >= readers.reader.len) continue;
+                readers.reader[section] = reader;
+                readers.row[section] = @intCast(row);
+            }
+        }
+        return readers;
+    }
+};
+
+pub fn split(gpa: Allocator, doc: *const root.Doc, readers: *const Readers, section: usize) Allocator.Error!Split {
     const tables = &doc.tables;
     const body = doc.body(@fromBackingInt(@intCast(section)));
-    if (find(tables.compiled_code.items(.section), section)) |row| {
-        const rows = tables.compiled_code;
-        if (rows.items(.fault)[row] != .none) return .fault;
-        return .{ .decoded = blocks.offsetOf(.compiled_code, "located") + compiled_code.pointer.word.len() + body.len - rows.items(.chunk_at)[row] };
-    }
-    if (find(tables.link_info.items(.section), section)) |row| {
-        const rows = tables.link_info;
-        return switch (rows.items(.walk)[row]) {
-            .walked => .{ .decoded = body.len },
-            .stopped => .{ .decoded = rows.items(.undecoded_at)[row] + links.header.terminator_len, .faulted = true },
-            .unversioned, .short, .unread => .fault,
-        };
-    }
-    if (find(tables.heap.items(.section), section)) |row| {
-        return .{ .decoded = @as(u64, tables.heap.items(.semantic_bytes)[row]) + tables.heap.items(.value_kind_bytes)[row] };
-    }
-    if (find(tables.type_pool.items(.section), section)) |row| {
-        const pools = tables.type_pool;
-        if (pools.items(.fault)[row] != .none) return .fault;
-        const first = pools.items(.types_first)[row];
-        var undecoded: u64 = 0;
-        for (first..first + pools.items(.types_count)[row] + pools.items(.bases_count)[row]) |described| undecoded += types.undecodedTail(tables, described);
-        return .{ .decoded = body.len -| undecoded };
-    }
-    if (find(tables.type_map.items(.section), section)) |row| {
-        return if (tables.type_map.items(.fault)[row] == .none) .{ .decoded = body.len } else .fault;
-    }
-    if (find(tables.type_heap.items(.section), section)) |row| {
-        if (tables.type_heap.items(.fault)[row] != .none) return .fault;
-        return .{ .decoded = if (tables.type_heap.items(.form)[row] == .retained) 0 else body.len };
-    }
-    if (find(tables.data_space.items(.section), section)) |row| {
-        return if (tables.data_space.items(.fault)[row] == .none) .{ .decoded = body.len } else .fault;
+    const row = readers.row[section];
+    switch (readers.reader[section]) {
+        .layout => {},
+        .compiled_code => {
+            const rows = tables.compiled_code;
+            if (rows.items(.fault)[row] != .none) return .fault;
+            return .{ .decoded = blocks.offsetOf(.compiled_code, "located") + compiled_code.pointer.word.len() + body.len - rows.items(.chunk_at)[row] };
+        },
+        .link_info => {
+            const rows = tables.link_info;
+            return switch (rows.items(.walk)[row]) {
+                .walked => .{ .decoded = body.len },
+                .stopped => .{ .decoded = rows.items(.undecoded_at)[row] + links.header.terminator_len, .faulted = true },
+                .unversioned, .short, .unread => .fault,
+            };
+        },
+        .heap => return .{ .decoded = @as(u64, tables.heap.items(.semantic_bytes)[row]) + tables.heap.items(.value_kind_bytes)[row] },
+        .type_pool => {
+            const pools = tables.type_pool;
+            if (pools.items(.fault)[row] != .none) return .fault;
+            const first = pools.items(.types_first)[row];
+            var undecoded: u64 = 0;
+            for (first..first + pools.items(.types_count)[row] + pools.items(.bases_count)[row]) |described| undecoded += types.undecodedTail(tables, described);
+            return .{ .decoded = body.len -| undecoded };
+        },
+        .type_map => return if (tables.type_map.items(.fault)[row] == .none) .{ .decoded = body.len } else .fault,
+        .type_heap => {
+            if (tables.type_heap.items(.fault)[row] != .none) return .fault;
+            return .{ .decoded = if (tables.type_heap.items(.form)[row] == .retained) 0 else body.len };
+        },
+        .data_space => return if (tables.data_space.items(.fault)[row] == .none) .{ .decoded = body.len } else .fault,
     }
     const decoded = tables.block_decode;
     if (section >= decoded.len) return .{};
@@ -141,6 +167,7 @@ pub fn accountDoc(gpa: Allocator, doc: *const root.Doc, depth: usize, visit: ?Vi
     const regular = data_offset >= container.header_size and data_offset <= info_offset and info_offset == info_at;
     const data_at = if (regular) data_offset else info_at;
     const list: []const Segment = if (regular) try segments(arena_state.allocator(), tables) orelse &.{} else &.{};
+    const readers: Readers = try .init(arena_state.allocator(), tables);
 
     add(&totals, .file, file.len);
     add(&totals, .header, container.header_size);
@@ -155,15 +182,15 @@ pub fn accountDoc(gpa: Allocator, doc: *const root.Doc, depth: usize, visit: ?Vi
     var at: usize = 0;
     for (list, 0..) |segment, index| {
         defer at += segment.bytes.len;
-        const sec_rel = segment.sec_rel orelse {
+        if (segment.sec_rel == null) {
             const before_section = index + 1 < list.len and list[index + 1].sec_rel != null;
             add(&totals, if (isAlignment(segment.bytes, at, before_section)) .alignment else .gaps, segment.bytes.len);
             continue;
-        };
+        }
         at += container.word_size;
         add(&totals, .section_lengths, container.word_size);
         add(&totals, .sections, 1);
-        const section = std.mem.lastIndexOfScalar(u32, sections.items(.sec_rel), sec_rel).?;
+        const section = segment.section;
         const stored = segment.bytes;
         const tag = sections.items(.tag)[section];
         if (section < tables.block_decode.len and tables.block_decode.items(.layout)[section] == .instance_file) {
@@ -179,7 +206,7 @@ pub fn accountDoc(gpa: Allocator, doc: *const root.Doc, depth: usize, visit: ?Vi
             }
             continue;
         }
-        const counted = try split(gpa, doc, section);
+        const counted = try split(gpa, doc, &readers, section);
         add(&totals, .image_compressed, counted.image_compressed);
         add(&totals, .image_inflated, counted.image_inflated);
         if (sections.items(.compressed)[section] != 0) {

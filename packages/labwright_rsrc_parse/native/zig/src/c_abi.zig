@@ -94,6 +94,7 @@ export fn lw_edit_types(
 }
 
 export fn lw_check_block(tag: u32, body: [*]const u8, len: usize, version: u32, flags: t.CheckFlags, out: *t.BlockCheck) t.Status {
+    if (len > t.max_file_bytes) return .too_large;
     const layout = lw.block_layouts.layoutOf(tag, body[0..len]);
     const checked = lw.blocks.check(allocator, layout, body[0..len], if (flags.versioned) .of(version) else null) catch return .out_of_memory;
     out.* = .{ .layout = @backingInt(layout), .fault = @backingInt(checked.fault), .fault_at = checked.fault_at, .end = checked.end, .undecoded = checked.undecoded };
@@ -101,6 +102,7 @@ export fn lw_check_block(tag: u32, body: [*]const u8, len: usize, version: u32, 
 }
 
 export fn lw_account_image(tag: u32, body: [*]const u8, len: usize, out: *t.ImageAccounting) t.Status {
+    if (len > t.max_file_bytes) return .too_large;
     const layout = lw.block_layouts.layoutOf(tag, body[0..len]);
     const counted = lw.images.account(allocator, layout, body[0..len]) catch return .out_of_memory;
     const checked = if (counted == null) lw.blocks.check(allocator, layout, body[0..len], null) catch return .out_of_memory else lw.blocks.Decoded{};
@@ -313,6 +315,11 @@ test "a body is held to the layout of its tag through the C ABI, by a version or
     try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.tag_store), .fault = @backingInt(t.BlockFault.version), .fault_at = 9, .end = 9, .undecoded = 0 }, out);
     try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("VITS"), &store, store.len, 0x12008000, .{ .versioned = true }, &out));
     try std.testing.expectEqual(@backingInt(t.BlockFault.variant), out.fault);
+    if (@sizeOf(usize) > @sizeOf(u32)) {
+        var counted: t.ImageAccounting = undefined;
+        try std.testing.expectEqual(t.Status.too_large, lw_check_block(tag.word("GCDI"), &store, t.max_file_bytes + 1, 0, .{}, &out));
+        try std.testing.expectEqual(t.Status.too_large, lw_account_image(tag.word("DSIM"), &store, t.max_file_bytes + 1, &counted));
+    }
     const pane = [_]u8{ 0, 0, 0, 1, 0, 4, 0, 0x21, 0, 1, 0, 0 };
     try std.testing.expectEqual(t.Status.ok, lw_check_block(tag.word("CONP"), &pane, pane.len, 0x20008000, .{ .versioned = true }, &out));
     try std.testing.expectEqual(t.BlockCheck{ .layout = @backingInt(t.BlockLayout.connector_pane_inline), .fault = @backingInt(t.BlockFault.none), .fault_at = 0, .end = pane.len, .undecoded = 0 }, out);

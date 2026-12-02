@@ -522,6 +522,7 @@ pub const Decoded = struct {
 };
 
 fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, starts: []u32, context: ?Context, section: usize, steps: *u64) Allocator.Error!Decoded {
+    if (body.len > t.max_file_bytes) return .{ .fault = .unread };
     var walk: Walk = .{ .body = body, .context = context, .types = b, .section = section, .steps = steps };
     if (b) |into| {
         const items = &into.lists.block_item;
@@ -542,7 +543,7 @@ fn decodeInto(b: ?*builder.Builder, list: []const Field, body: []const u8, start
 
 pub fn decode(layout: t.BlockLayout, body: []const u8) Decoded {
     var starts: [layouts.max_fields + 1]u32 = undefined;
-    var steps = data_space.stepsOver(body.len);
+    var steps = builder.valueSteps(body.len);
     return decodeInto(null, layouts.fieldsOf(layout), body, &starts, null, 0, &steps) catch |err| switch (err) {
         error.OutOfMemory => unreachable,
     };
@@ -571,7 +572,7 @@ fn decodeTypes(b: *builder.Builder, pooled: Pooled, body: []const u8, section: u
 pub fn check(gpa: Allocator, layout: t.BlockLayout, body: []const u8, version: ?Version) Allocator.Error!Decoded {
     if (layout == .none) return .{};
     var starts: [layouts.max_fields + 1]u32 = undefined;
-    var steps = data_space.stepsOver(body.len);
+    var steps = builder.valueSteps(body.len);
     const decoded = try decodeInto(null, layouts.fieldsOf(layout), body, &starts, .{ .gpa = gpa, .version = version }, 0, &steps);
     const pooled = pooledOf(layouts.fieldsOf(layout)) orelse return decoded;
     if (decoded.fault != .none) return decoded;
@@ -721,14 +722,14 @@ pub fn Record(comptime list: []const Field) type {
 
         pub fn initIn(context: ?Context, body: []const u8) Allocator.Error!?Self {
             var record: Self = .{ .body = body, .starts = undefined, .context = context };
-            var steps = data_space.stepsOver(body.len);
+            var steps = builder.valueSteps(body.len);
             const decoded = try decodeInto(null, list, body, &record.starts, context, 0, &steps);
             return if (decoded.fault == .none) record else null;
         }
 
         pub fn at(body: []const u8, start: usize, context: ?Context) Allocator.Error!Self {
             var record: Self = .{ .body = body, .starts = undefined, .context = context };
-            var steps = data_space.stepsOver(body.len);
+            var steps = builder.valueSteps(body.len);
             var walk: Walk = .{ .body = body, .context = context, .steps = &steps };
             _ = walk.fields(list, start, &record.starts, false) catch |err| switch (err) {
                 error.OutOfMemory => return error.OutOfMemory,
@@ -790,7 +791,6 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
     var starts: [layouts.max_fields + 1]u32 = undefined;
     var versions: Versions = .init(b, file);
     defer versions.members.deinit(b.gpa);
-    const steps = b.left(file, .value_steps);
     for (0..sections.len) |section| {
         const len = sections.items(.body_len)[section];
         const arena = if (sections.items(.compressed)[section] != 0) b.inflated else file;
@@ -809,9 +809,10 @@ pub fn decodeSections(b: *builder.Builder, file: []const u8) Allocator.Error!voi
                 var decoded: Decoded = .{ .fault = .unread };
                 switch (governing) {
                     .unread => {},
-                    .word => |word| {
+                    .word => |word| if (!readsVersion(list) or b.take(file, .value_steps, builder.valueSteps(len))) {
                         const version: ?Version = if (word) |saved| .of(saved) else null;
-                        decoded = try decodeInto(b, list, body, &starts, if (readsVersion(list)) .{ .gpa = b.gpa, .version = version } else null, section, steps);
+                        var steps = builder.valueSteps(len);
+                        decoded = try decodeInto(b, list, body, &starts, if (readsVersion(list)) .{ .gpa = b.gpa, .version = version } else null, section, &steps);
                         if (decoded.fault == .none) if (pooled) |pool| {
                             decoded = if (b.take(file, .type_bodies, len)) try decodeTypes(b, pool, body, section, version) else .{ .fault = .unread };
                         };

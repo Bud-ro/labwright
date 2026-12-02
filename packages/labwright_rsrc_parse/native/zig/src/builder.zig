@@ -81,6 +81,10 @@ pub fn view(block: []align(block_alignment.toByteUnits()) const u8) t.Tables {
     return tables;
 }
 
+pub fn valueSteps(len: u64) u64 {
+    return t.value_steps_per_byte * len;
+}
+
 pub const Draw = enum {
     envelopes,
     heap_bodies,
@@ -96,7 +100,7 @@ pub const Draw = enum {
         return switch (draw) {
             .envelopes, .members => file_len,
             .heap_bodies, .type_bodies, .slots, .block_bodies, .link_bodies => read,
-            .value_steps => t.value_steps_per_byte * read,
+            .value_steps => valueSteps(read),
         };
     }
 };

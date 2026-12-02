@@ -508,10 +508,6 @@ pub const Flattened = struct {
     fault_at: usize = 0,
 };
 
-pub fn stepsOver(len: u64) u64 {
-    return t.value_steps_per_byte * len;
-}
-
 pub fn flattenedEnd(b: *builder.Builder, data: []const u8, section: usize, version: Version, at: usize, steps: *u64) Allocator.Error!Flattened {
     var walk: Walk = .{ .b = b, .data = data, .section = section, .version = version, .scope = .{ .first = 0, .count = 0, .data = data }, .steps = steps, .flattened = true };
     const end = walk.variantEnd(at, 0) catch |err| switch (err) {

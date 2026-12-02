@@ -1845,6 +1845,7 @@ test "type map sections that share one body are decoded no further than the file
 }
 
 const data_space = @import("data_space.zig");
+const builder = @import("builder.zig");
 
 const Part = struct {
     tag: *const [4]u8,
@@ -2771,6 +2772,30 @@ test "clusters that share a member down a chain of no bytes are walked within th
     try expectStore(.none, 0, &.{ 4, 9 }, &lv12, "VITS", &shallow);
 }
 
+test "a body whose values need more steps than its own bytes allow faults in a parse of any file as it does alone" {
+    const levels = 12;
+    comptime var chain: []const u8 = &.{};
+    inline for (0..levels) |level| chain = chain ++ comptime bare(.cluster, &.{ 0, 2, 0, level + 1, 0, level + 1 });
+    const descriptors = comptime chain ++ bare(.void_type, &.{});
+    const value = comptime lv12 ++ word32(levels + 1) ++ descriptors ++ [_]u8{ 0, 1, 0, 0 } ++ word32(0);
+    const store = comptime word32(1) ++ tagEntry("A", value);
+    const walked_steps = (1 << (levels + 1)) - 1;
+    const filler: [walked_steps]u8 = @splat(0);
+    try testing.expect(walked_steps > builder.valueSteps(store.len));
+    try testing.expect(walked_steps < builder.valueSteps(store.len + filler.len));
+    const alone = try lw.blocks.check(gpa, .tag_store, &store, .of(0x12008004));
+    try testing.expectEqual(t.BlockFault.variant, alone.fault);
+    const doc = try looseDoc(&.{ .{ .tag = "VITS", .body = &store }, .{ .tag = "vers", .body = &lv12 }, .{ .tag = "ZZZZ", .body = &filler } });
+    defer doc.deinit(gpa);
+    try testing.expectEqual(alone.fault, doc.tables.block_decode.items(.fault)[0]);
+    try testing.expectEqual(alone.fault_at, doc.tables.block_decode.items(.fault_at)[0]);
+    try testing.expectEqual(null, try lw.blocks.View(.tag_store).initIn(.{ .gpa = gpa, .version = .of(0x12008004) }, &store));
+    const shallow = comptime word32(1) ++ tagEntry("A", &(lv12 ++ word32(2) ++ bare(.cluster, &.{ 0, 2, 0, 1, 0, 1 }) ++ bare(.void_type, &.{}) ++ [_]u8{ 0, 1, 0, 0 } ++ word32(0)));
+    const spent = try looseDoc(&.{ .{ .tag = "VITS", .body = &shallow }, .{ .tag = "VITS", .body = &shallow }, .{ .tag = "VITS", .body = &shallow }, .{ .tag = "vers", .body = &lv12 } });
+    defer spent.deinit(gpa);
+    try testing.expectEqualSlices(t.BlockFault, &.{ .none, .none, .none }, spent.tables.block_decode.items(.fault)[0..3]);
+}
+
 test "every data space of a file of thousands of maps is paired with the map of its index" {
     const count = 20000;
     const empties = try gpa.alloc([]const u8, count);
@@ -3248,6 +3273,36 @@ test "an instance file is counted by its own parts in place of its payload, and 
     try testing.expectEqual(directory.len + 4, totals.get(.decoded));
     try testing.expectEqual(6, totals.get(.undecoded));
     try testing.expectEqual(4, totals.get(.sections));
+}
+
+test "every section of a file of many empty link infos is counted once, by the reader of its own row" {
+    const many = 1 << 15;
+    const empty: [many][]const u8 = @splat("");
+    const file = try buildRsrc(&.{ .{ .tag = "LIvi", .sections = &empty }, .{ .tag = "MUID", .sections = &.{&word32(7)} } });
+    defer gpa.free(file);
+    const totals = try accountOf(file);
+    try expectTiled(&totals, file.len);
+    try testing.expectEqual(many + 1, totals.get(.sections));
+    try testing.expectEqual((many + 1) * container.word_size, totals.get(.section_lengths));
+    try testing.expectEqual(4, totals.get(.decoded));
+    try testing.expectEqual(0, totals.get(.undecoded) + totals.get(.gaps) + totals.get(.alignment));
+}
+
+test "two descriptors of one place are one segment, read as the later section" {
+    const file = try buildRsrc(&.{ .{ .tag = "ZZZZ", .sections = &.{&word32(7)} }, .{ .tag = "MUID", .sections = &.{&word32(7)} } });
+    defer gpa.free(file);
+    const first = try accountOf(file);
+    try testing.expectEqual(4, first.get(.decoded));
+    try testing.expectEqual(4, first.get(.undecoded));
+    const descriptors_at = file.len - fixture_name.len - 1 - 2 * container.descriptor.size;
+    const shared = file[descriptors_at + container.descriptor.sec_rel ..][0..4].*;
+    @memcpy(file[descriptors_at + container.descriptor.size + container.descriptor.sec_rel ..][0..4], &shared);
+    const aliased = try accountOf(file);
+    try expectTiled(&aliased, file.len);
+    try testing.expectEqual(1, aliased.get(.sections));
+    try testing.expectEqual(4, aliased.get(.decoded));
+    try testing.expectEqual(0, aliased.get(.undecoded));
+    try testing.expectEqual(8, aliased.get(.gaps));
 }
 
 test "a gap is alignment when it is the zero bytes that reach a multiple of four before a section" {
