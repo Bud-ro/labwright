@@ -13,9 +13,9 @@ const usage_exit = 2;
 
 const Builder = std.meta.Child(@typeInfo(@TypeOf(lw.heap.walkHeaps)).@"fn".param_types[0].?);
 
-const Variant = enum { no_heaps, today_full, today_layers, cells_gated, cells_ungated, cells_gated_top, cells_ungated_top, emit_inflated, emit_stored };
+const Variant = enum { today_inflate, no_heaps, today_full, today_layers, cells_gated, cells_ungated, cells_gated_top, cells_ungated_top, emit_inflated, emit_stored };
 
-const Sizes = struct { file: u64 = 0, cells: u64 = 0, pool: u64 = 0, allocated: u64 = 0 };
+const Sizes = struct { file: u64 = 0, allocated: u64 = 0 };
 
 fn isBenchFile(path: []const u8) bool {
     for (bench_extensions) |extension| {
@@ -24,13 +24,13 @@ fn isBenchFile(path: []const u8) bool {
     return false;
 }
 
-fn todayLayers(gpa: Allocator, file: []const u8) !void {
+fn todayLayers(gpa: Allocator, file: []const u8, heaps: bool) !void {
     var b: Builder = .{ .gpa = gpa };
     defer b.deinit();
     var diagnostic: lw.Diagnostic = .{};
     try lw.container.parse(&b, file, &diagnostic);
     try lw.inflate.inflateSections(&b, file);
-    try lw.heap.walkHeaps(&b, file);
+    if (heaps) try lw.heap.walkHeaps(&b, file);
 }
 
 fn cellsParse(gpa: Allocator, codec: *cells.Codec, file: []const u8, options: cells.parse.Options, sizes: ?*Sizes) !void {
@@ -40,14 +40,27 @@ fn cellsParse(gpa: Allocator, codec: *cells.Codec, file: []const u8, options: ce
     _ = try cells.parse.parse(&store, codec, file, options, &stats);
     if (sizes) |s| {
         s.file += file.len;
-        s.cells += @as(u64, store.cellCount()) * @sizeOf(cells.Cell);
-        s.pool += store.byteCount();
         s.allocated += store.allocatedCells() + store.allocatedPool();
     }
 }
 
-fn now(io: std.Io) std.Io.Timestamp {
-    return std.Io.Clock.cpu_thread.now(io);
+const Clocks = struct {
+    cpu: std.Io.Timestamp,
+    wall: std.Io.Timestamp,
+
+    fn now(io: std.Io) Clocks {
+        return .{ .cpu = std.Io.Clock.cpu_thread.now(io), .wall = std.Io.Timestamp.now(io, .awake) };
+    }
+
+    fn add(from: Clocks, io: std.Io, cpu: *i96, wall: *i96) void {
+        const to = now(io);
+        cpu.* += from.cpu.durationTo(to.cpu).toNanoseconds();
+        wall.* += from.wall.durationTo(to.wall).toNanoseconds();
+    }
+};
+
+fn seconds(ns: i96) f64 {
+    return @as(f64, @floatFromInt(ns)) / std.time.ns_per_s;
 }
 
 fn run(io: std.Io, gpa: Allocator, files: []const []const u8, variant: Variant, sizes: ?*Sizes) !struct { seconds: f64, wall: f64, failures: usize } {
@@ -55,13 +68,14 @@ fn run(io: std.Io, gpa: Allocator, files: []const []const u8, variant: Variant, 
     defer codec.deinit();
     var failures: usize = 0;
     var spent: i96 = 0;
-    const wall_start = std.Io.Timestamp.now(io, .awake);
+    var spent_wall: i96 = 0;
     for (files) |file| {
-        const start = now(io);
+        const start = Clocks.now(io);
         const outcome: anyerror!void = switch (variant) {
             .no_heaps => cellsParse(gpa, &codec, file, .{ .depth = 0, .heaps = false }, null),
             .today_full => if (lw.Doc.parse(gpa, file, .{})) |doc| doc.deinit(gpa) else |err| err,
-            .today_layers => todayLayers(gpa, file),
+            .today_inflate => todayLayers(gpa, file, false),
+            .today_layers => todayLayers(gpa, file, true),
             .cells_gated => cellsParse(gpa, &codec, file, .{}, sizes),
             .cells_ungated => cellsParse(gpa, &codec, file, .{ .gate = false }, null),
             .cells_gated_top => cellsParse(gpa, &codec, file, .{ .depth = 0 }, null),
@@ -74,21 +88,20 @@ fn run(io: std.Io, gpa: Allocator, files: []const []const u8, variant: Variant, 
                     failures += 1;
                     continue;
                 };
-                const emitted_at = now(io);
+                const emitted_at = Clocks.now(io);
                 const out = try cells.emit.emitAlloc(gpa, &store, store.cell(root), if (variant == .emit_stored) .stored else .inflated, &codec);
                 gpa.free(out);
-                spent += emitted_at.durationTo(now(io)).toNanoseconds();
+                emitted_at.add(io, &spent, &spent_wall);
                 continue;
             },
         };
-        spent += start.durationTo(now(io)).toNanoseconds();
+        start.add(io, &spent, &spent_wall);
         outcome catch |err| switch (err) {
             error.OutOfMemory => return error.OutOfMemory,
             else => failures += 1,
         };
     }
-    const wall = wall_start.durationTo(std.Io.Timestamp.now(io, .awake)).toNanoseconds();
-    return .{ .seconds = @as(f64, @floatFromInt(spent)) / std.time.ns_per_s, .wall = @as(f64, @floatFromInt(wall)) / std.time.ns_per_s, .failures = failures };
+    return .{ .seconds = seconds(spent), .wall = seconds(spent_wall), .failures = failures };
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -143,7 +156,6 @@ pub fn main(init: std.process.Init) !void {
             try out.flush();
         }
     }
-    const file: f64 = @floatFromInt(sizes.file);
-    try out.print("document cells={d} pool={d} allocated={d} index_per_file_byte={d:.3} allocated_per_file_byte={d:.3}\n", .{ sizes.cells, sizes.pool, sizes.allocated, @as(f64, @floatFromInt(sizes.cells + sizes.pool)) / file, @as(f64, @floatFromInt(sizes.allocated)) / file });
+    if (sizes.file != 0) try out.print("document allocated={d} file={d} allocated_per_file_byte={d:.3}\n", .{ sizes.allocated, sizes.file, @as(f64, @floatFromInt(sizes.allocated)) / @as(f64, @floatFromInt(sizes.file)) });
     try out.flush();
 }

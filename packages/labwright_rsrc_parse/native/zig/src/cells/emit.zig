@@ -28,7 +28,7 @@ pub const Buffer = struct {
     out: []u8,
     len: usize = 0,
 
-    pub fn put(b: *Buffer, _: Source, _: u32, bytes: []const u8) Error!void {
+    pub inline fn put(b: *Buffer, _: Source, _: u32, bytes: []const u8) Error!void {
         if (bytes.len > b.out.len - b.len) return error.NoSpace;
         @memcpy(b.out[b.len..][0..bytes.len], bytes);
         b.len += bytes.len;
@@ -52,7 +52,7 @@ pub const Compare = struct {
     expected: []const u8,
     len: usize = 0,
 
-    pub fn put(c: *Compare, _: Source, _: u32, bytes: []const u8) Error!void {
+    pub inline fn put(c: *Compare, _: Source, _: u32, bytes: []const u8) Error!void {
         if (bytes.len > c.expected.len - c.len) return error.Differs;
         const here = c.expected[c.len..][0..bytes.len];
         if (here.ptr != bytes.ptr) {
@@ -105,11 +105,11 @@ pub fn Encoder(comptime Sink: type) type {
             return e.sink.len;
         }
 
-        pub fn put(e: *E, source: Source, tag: u32, bytes: []const u8) Error!void {
+        pub inline fn put(e: *E, source: Source, tag: u32, bytes: []const u8) Error!void {
             return e.sink.put(source, tag, bytes);
         }
 
-        pub fn word(e: *E, source: Source, tag: u32, comptime T: type, v: T) Error!void {
+        pub inline fn word(e: *E, source: Source, tag: u32, comptime T: type, v: T) Error!void {
             var buf: [@sizeOf(T)]u8 = undefined;
             std.mem.writeInt(T, &buf, v, .big);
             return e.sink.put(source, tag, &buf);
