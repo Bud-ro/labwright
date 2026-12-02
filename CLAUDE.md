@@ -77,7 +77,10 @@ you'll need to analyze/test them separately.
 
 `labwright_rsrc_parse` parses through a Zig library its build hook compiles, so
 running or testing anything that depends on it needs **Zig 0.17.1** as `zig` on
-`PATH`. The library has its own suite: `zig build test` in
+`PATH` and nothing else: libdeflate, which inflates, is a pinned dependency of
+`native/zig/build.zig.zon` that `zig build` fetches (the first build needs the
+network) and compiles from source, so no system library is installed. The
+library has its own suite: `zig build test` in
 `packages/labwright_rsrc_parse/native/zig`.
 
 Tests that read fetched data are tagged `corpus` and assume the data is there:

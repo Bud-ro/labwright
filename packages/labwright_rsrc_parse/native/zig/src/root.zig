@@ -11,9 +11,7 @@ pub const container = @import("container.zig");
 pub const data_space = @import("data_space.zig");
 pub const heap = @import("heap.zig");
 pub const images = @import("images.zig");
-pub const codec = @import("codec.zig");
 pub const inflate = @import("inflate.zig");
-pub const raw_inflate = @import("raw_inflate.zig");
 pub const accounting = @import("accounting.zig");
 pub const compiled_code = @import("compiled_code.zig");
 pub const instances = @import("instances.zig");
@@ -161,5 +159,4 @@ test {
     _ = inflate;
     _ = snippet;
     _ = spans;
-    _ = raw_inflate;
 }

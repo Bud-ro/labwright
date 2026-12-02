@@ -1,7 +1,13 @@
 .{
     .name = .labwright_rsrc,
     .version = "0.0.1",
+    .dependencies = .{
+        .libdeflate = .{
+            .url = "https://github.com/ebiggers/libdeflate/archive/refs/tags/v1.25.tar.gz",
+            .hash = "N-V-__8AACODCwCL9flGfJkJ2IlkP36ExXwOhPuIUgIFfB8l",
+        },
+    },
     .fingerprint = 0xa34e9ac0cca741b9,
     .minimum_zig_version = "0.17.1",
-    .paths = .{ "build.zig", "build.zig.zon", "src" },
+    .paths = .{ "build.zig", "build.zig.zon", "exports.map", "src" },
 }

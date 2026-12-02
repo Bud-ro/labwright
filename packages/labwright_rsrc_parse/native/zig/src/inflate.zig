@@ -1,22 +1,21 @@
 const std = @import("std");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const flate = std.compress.flate;
 const bytes = @import("bytes.zig");
 const builder = @import("builder.zig");
-const codec = @import("codec.zig");
 const t = @import("tables.zig");
 
 pub const max_inflated = t.max_inflated_bytes;
 pub const max_expansion = 1032;
-pub const checksum_len = codec.checksum_len;
-pub const Inflater = codec.Inflater;
+pub const checksum_len = 4;
 pub const min_stream_len = envelope.header_len + checksum_len;
 
 pub const envelope = struct {
     pub const stream_at = 4;
     pub const flags_at = 5;
     pub const min_len = 6;
-    pub const header_len = codec.header_len;
+    pub const header_len = 2;
     pub const method_and_window = 0x78;
     pub const check_modulus = 31;
     pub const preset_dictionary = 0x20;
@@ -41,9 +40,68 @@ pub fn declaredLen(payload: []const u8) ?usize {
     return declared;
 }
 
-fn checksumHolds(comptime Codec: type, trailer: []const u8, content: []const u8) bool {
-    return Codec.verifies_checksum or bytes.be32(trailer, 0) == std.hash.Adler32.hash(content);
+const memory = struct {
+    const backing: Allocator = if (builtin.cpu.arch.isWasm())
+        std.heap.wasm_allocator
+    else if (builtin.link_libc)
+        std.heap.c_allocator
+    else
+        std.heap.smp_allocator;
+    const alignment: std.mem.Alignment = .@"16";
+    const header_len = alignment.toByteUnits();
+
+    fn allocate(len: usize) callconv(.c) ?*anyopaque {
+        const total = std.math.add(usize, len, header_len) catch return null;
+        const block = backing.alignedAlloc(u8, alignment, total) catch return null;
+        std.mem.writeInt(usize, block[0..@sizeOf(usize)], total, builtin.cpu.arch.endian());
+        return block.ptr + header_len;
+    }
+
+    fn release(allocated: ?*anyopaque) callconv(.c) void {
+        const after_header: [*]align(header_len) u8 = @ptrCast(@alignCast(allocated orelse return));
+        const start = after_header - header_len;
+        backing.free(start[0..std.mem.readInt(usize, start[0..@sizeOf(usize)], builtin.cpu.arch.endian())]);
+    }
+
+    const malloc_func: *const fn (usize) callconv(.c) ?*anyopaque = &allocate;
+    const free_func: *const fn (?*anyopaque) callconv(.c) void = &release;
+};
+
+comptime {
+    @export(&memory.malloc_func, .{ .name = "libdeflate_default_malloc_func", .visibility = .hidden });
+    @export(&memory.free_func, .{ .name = "libdeflate_default_free_func", .visibility = .hidden });
 }
+
+const libdeflate = struct {
+    const Decompressor = opaque {};
+    const Result = enum(c_int) { success, bad_data, short_output, insufficient_space };
+    extern fn libdeflate_alloc_decompressor() ?*Decompressor;
+    extern fn libdeflate_free_decompressor(decompressor: ?*Decompressor) void;
+    extern fn libdeflate_zlib_decompress_ex(decompressor: *Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, read: *usize, written: *usize) Result;
+};
+
+pub const Inflated = struct { len: usize, read: usize };
+
+pub const Inflater = struct {
+    state: ?*libdeflate.Decompressor = null,
+
+    pub const init: Inflater = .{};
+
+    pub fn deinit(inflater: *Inflater) void {
+        libdeflate.libdeflate_free_decompressor(inflater.state);
+        inflater.* = undefined;
+    }
+
+    pub fn inflate(inflater: *Inflater, stream: []const u8, out: []u8) Allocator.Error!?Inflated {
+        const state = inflater.state orelse libdeflate.libdeflate_alloc_decompressor() orelse return error.OutOfMemory;
+        inflater.state = state;
+        var inflated: Inflated = undefined;
+        return switch (libdeflate.libdeflate_zlib_decompress_ex(state, stream.ptr, stream.len, out.ptr, out.len, &inflated.read, &inflated.len)) {
+            .success => inflated,
+            .bad_data, .short_output, .insufficient_space => null,
+        };
+    }
+};
 
 pub fn inflateInto(payload: []const u8, out: []u8) Allocator.Error!?usize {
     var inflater: Inflater = .init;
@@ -51,17 +109,14 @@ pub fn inflateInto(payload: []const u8, out: []u8) Allocator.Error!?usize {
     return inflateWith(&inflater, payload, out);
 }
 
-pub noinline fn inflateWith(inflater: anytype, payload: []const u8, out: []u8) Allocator.Error!?usize {
+pub noinline fn inflateWith(inflater: *Inflater, payload: []const u8, out: []u8) Allocator.Error!?usize {
     if (!hasStreamHeader(payload)) return null;
-    const stream = payload[envelope.stream_at..];
-    const inflated = try inflater.inflate(.zlib, stream, out) orelse return null;
-    const trailer = stream[envelope.header_len + inflated.consumed ..];
-    if (trailer.len < checksum_len) return null;
-    return if (checksumHolds(@TypeOf(inflater.*), trailer, out[0..inflated.len])) inflated.len else null;
+    const inflated = try inflater.inflate(payload[envelope.stream_at..], out) orelse return null;
+    return inflated.len;
 }
 
 pub const zlib = struct {
-    pub const header_len = codec.header_len;
+    pub const header_len = envelope.header_len;
     pub const method_mask = 0x0f;
     pub const deflate_method = 8;
     pub const window_shift = 4;
@@ -88,11 +143,8 @@ pub fn zlibAlloc(gpa: Allocator, stream: []const u8, most: usize) Allocator.Erro
     while (true) {
         const out = try gpa.alloc(u8, capacity);
         errdefer gpa.free(out);
-        if (try inflater.inflate(.zlib, stream, out)) |inflated| {
-            const trailer = stream[zlib.header_len + inflated.consumed ..];
-            if (trailer.len == checksum_len and checksumHolds(Inflater, trailer, out[0..inflated.len])) {
-                return try gpa.realloc(out, inflated.len);
-            }
+        if (try inflater.inflate(stream, out)) |inflated| {
+            if (inflated.read == stream.len) return try gpa.realloc(out, inflated.len);
             gpa.free(out);
             return null;
         }

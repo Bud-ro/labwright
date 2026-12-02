@@ -70,7 +70,6 @@ hooks:
     labwright_rsrc_parse:
       optimize: ReleaseSafe             # the Zig optimize mode, ReleaseFast unless set
       zig: /opt/zig/zig                 # the Zig executable, `zig` unless set
-      codec: libdeflate                 # what inflates: zlib, libdeflate or zig (see below)
       implementation: build/other/lib   # a directory holding another build of the library
 ```
 
@@ -83,27 +82,15 @@ inflates, decodes the types of and re-emits mutations of every VI in a `ReleaseS
 index or an overflow stops the run with the file and round it happened on. Each round also lays
 a data space and a bare tag value out by a random lattice of types that share members.
 
-What inflates is a build option, `zig build -Dcodec=zlib|libdeflate|zig`, and the `codec`
-user-define of the hook. `zlib` links the system zlib (`-lz`; the zlib development package must
-be installed) and inflates each stream with one `inflate(Z_FINISH)` into its exactly-sized
-output, one `z_stream` per parse; `libdeflate` links the system libdeflate (`-ldeflate`); `zig`
-is the decoder of this library, `native/zig/src/raw_inflate.zig`, and links nothing. Unset, the
-codec is `zlib` where the library is built for the machine that builds it, other than Windows,
-and `zig` everywhere else: `wasm32-freestanding`, Android and every other cross target have no
-system zlib to link, so `zig build wasm` and `zig build lib -Dtarget=aarch64-linux-android`
-inflate with the Zig decoder. A codec named explicitly is linked whatever the target. The hook
-builds for the host by its native target at the baseline CPU (`-Dcpu=baseline`) so that the
-system library is found; that library then links the C library of the host. The linked library
-verifies the Adler-32 of a stream; with `zig` the library computes it. Emit compresses with
-`std.compress.flate` under every codec.
-
-The codecs agree on every stream of the corpus. On damaged streams zlib 1.3 and the Zig decoder
-have not been seen to differ, in what they inflate or in how many bytes they read; `zig build
-fuzz` stops if they do. libdeflate 1.19 inflates four kinds of stream the other two refuse, and
-the fuzzer counts them (`streams_only_codec_opened`): a codeword that an incomplete code of one
-codeword leaves unused, a literal/length symbol 286 or 287 of a fixed block, a distance symbol
-30 or 31 of a fixed block, and a match in a block whose distance code is empty. A test in
-`native/zig/src/tests.zig` pins each codec on a stream of each kind.
+Streams are inflated by libdeflate 1.25, on every target. It is a dependency of
+`native/zig/build.zig.zon`, pinned by hash, that `zig build` fetches once into the Zig cache
+(the first build needs the network) and compiles from source into the library: its
+decompression files only, with `-DFREESTANDING`, so that the same code serves the host,
+`wasm32-freestanding` and Android, and no system package is installed or linked. Its
+decompressor is allocated by the allocator of `native/zig/src/inflate.zig`, which stands in for
+libdeflate's `lib/utils.c`. libdeflate verifies the Adler-32 of a stream. Its symbols are
+hidden: the shared library exports the `lw_` entry points alone (`native/zig/exports.map` on ELF
+targets). Emit compresses with `std.compress.flate`.
 
 `native/labwright_rsrc.h` is the whole contract, generated from `tool/doc_schema.dart`: a few
 entry points, no callbacks and no state between calls. A parse returns one block, a single
