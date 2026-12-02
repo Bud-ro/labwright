@@ -41,7 +41,10 @@ in one of four forms declared as records that belong to no field (`located` in t
 `code_symbol` per name. What takes more than a layout is
 hand-written beside it: `native/zig/src/images.zig` verifies the CRC-32 of every chunk and
 inflates the image data of each embedded image and the compressed ancillary chunks, and
-`lw_account_image` counts the bytes of a picture body that are modelled and the ones copied.
+`lw_account_image` counts the bytes of a picture body that are modelled and the ones copied. The
+streams of one body inflate to at most `LW_MAX_PICTURE_INFLATED_BYTES` together; at a stream that
+does not inflate within what is left of that the count stops with the fault `contentLimit`, and
+`lw_account` counts the section as faulted.
 `lw_account` (`native/zig/src/accounting.zig`) counts a whole file from the rows of a parse, one
 count per `AccountKey`: the container's parts, then for every payload the bytes a decoder accounts
 for, of a heap the records graded `semantic` or `valueKindKnown`; the file of an instance in

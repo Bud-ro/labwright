@@ -404,6 +404,8 @@ fn fuzzBlock(gpa: std.mem.Allocator, layout: lw.tables.BlockLayout, body: []cons
     }
     if (try lw.images.account(gpa, layout, body)) |counted| {
         if (fault != .none) @panic("a faulted picture is counted");
+        if (counted.inflated_content_bytes > lw.images.max_inflated_content) @panic("a picture inflates past its bound");
+        if (counted.fault != @backingInt(lw.tables.BlockFault.none)) return false;
         pictures_counted += 1;
         pictures_inflated += @intFromBool(counted.inflated_content_bytes != 0);
         if (@as(u64, counted.model_bytes) + counted.copied_bytes != body.len) @panic("the count of a picture does not tile its body");

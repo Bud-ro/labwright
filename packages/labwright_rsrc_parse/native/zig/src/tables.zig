@@ -115,6 +115,7 @@ pub fn messageOf(status: Status) []const u8 {
 
 pub const max_file_bytes = 4294967295;
 pub const max_inflated_bytes = 67108864;
+pub const max_picture_inflated_bytes = 268435456;
 pub const max_instance_depth = 8;
 pub const min_object_bytes = 9;
 pub const min_record_bytes = 2;
@@ -275,6 +276,7 @@ pub const BlockFault = enum(u8) {
     types,
     variant,
     unread,
+    content_limit,
 };
 
 pub const CodeFault = enum(u8) {

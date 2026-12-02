@@ -135,6 +135,7 @@ pub fn split(gpa: Allocator, doc: *const root.Doc, readers: *const Readers, sect
     if (layout == .none or layout == .instance_file) return .{};
     if (decoded.items(.fault)[section] != .none) return .fault;
     if (try images.account(gpa, layout, body)) |counted| {
+        if (counted.fault != @backingInt(t.BlockFault.none)) return .fault;
         return .{ .decoded = counted.model_bytes, .image_compressed = counted.compressed_content_bytes, .image_inflated = counted.inflated_content_bytes };
     }
     var held: u64 = body.len - decoded.items(.undecoded)[section];

@@ -59,14 +59,18 @@ pub const zlib = struct {
     pub const first_expansion = 4;
 };
 
-pub fn zlibAlloc(gpa: Allocator, stream: []const u8) Allocator.Error!?[]u8 {
+pub fn zlibBound(stream: []const u8) ?usize {
     if (stream.len < min_stream_len) return null;
     const method = stream[0];
     const flags = stream[1];
     if (method & zlib.method_mask != zlib.deflate_method or method >> zlib.window_shift > zlib.max_window) return null;
     if ((@as(u16, method) << 8 | flags) % envelope.check_modulus != 0 or flags & envelope.preset_dictionary != 0) return null;
+    return @min(max_inflated, (stream.len - zlib.header_len) *| max_expansion);
+}
+
+pub fn zlibAlloc(gpa: Allocator, stream: []const u8, most: usize) Allocator.Error!?[]u8 {
+    const limit: usize = @min(most, zlibBound(stream) orelse return null);
     const deflated = stream[zlib.header_len..];
-    const limit: usize = @min(max_inflated, deflated.len *| max_expansion);
     var capacity: usize = @min(limit, @max(zlib.first_capacity, deflated.len *| zlib.first_expansion));
     while (true) {
         const out = try gpa.alloc(u8, capacity);

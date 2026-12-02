@@ -67,7 +67,7 @@ const Content = struct {
     image_data: std.ArrayList(u8) = .empty,
 
     fn stream(content: *Content, compressed: []const u8, missing: Key) Allocator.Error!void {
-        const inflated = try lw.inflate.zlibAlloc(content.gpa, compressed) orelse return add(content.row, missing, 1);
+        const inflated = try lw.inflate.zlibAlloc(content.gpa, compressed, lw.inflate.max_inflated) orelse return add(content.row, missing, 1);
         defer content.gpa.free(inflated);
         add(content.row, .round_trip_differs, @intFromBool(!try roundTrips(content.gpa, inflated)));
     }
@@ -112,6 +112,7 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         add(row, .sections, 1);
         const body = doc.body(common.sectionId(section));
         const total = try images.account(vi.gpa, layout, body) orelse continue;
+        if (total.fault != @backingInt(t.BlockFault.none)) continue;
         add(row, .accounted, 1);
         add(row, key, 1);
         add(row, .chunks, total.chunks);

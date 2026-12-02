@@ -12,6 +12,7 @@ extern "C" {
 /* The bounds a document keeps to. */
 #define LW_MAX_FILE_BYTES 4294967295u /* The longest file a parse accepts: the offsets of the container are 32 bits. */
 #define LW_MAX_INFLATED_BYTES 67108864u /* The most bytes `inflated` holds; an envelope that would pass it stays stored. */
+#define LW_MAX_PICTURE_INFLATED_BYTES 268435456u /* The most bytes the compressed streams of one picture body inflate to while `lw_account_image` or `lw_account` counts it. */
 #define LW_MAX_INSTANCE_DEPTH 8u /* How deep `lw_account` follows instance files that hold instance files. */
 #define LW_MIN_OBJECT_BYTES 9u /* The shortest object header: no heap body holds more objects than its bytes over this. */
 #define LW_MIN_RECORD_BYTES 2u /* The shortest record: no heap body gives a table more rows than its bytes over this. */
@@ -209,6 +210,7 @@ typedef enum lw_block_fault {
   LW_BLOCK_FAULT_TYPES = 7, /* The type descriptors do not decode; the row of `type_pool` for the section says why. */
   LW_BLOCK_FAULT_VARIANT = 8, /* A value stored bare does not walk as a flattened variant, or the values of the file are more than `valueStepsPerByte` allows; `faultAt` is where the walk stops. */
   LW_BLOCK_FAULT_UNREAD = 9, /* The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold, or the members of the library before the one that governs this section took as many as the file; the body was not read. */
+  LW_BLOCK_FAULT_CONTENT_LIMIT = 10, /* A compressed stream of a picture did not inflate within what the streams before it left of `maxPictureInflatedBytes`; the count stops there and counts nothing. */
 } lw_block_fault;
 
 /* Why the `CODE` chunk of a `VICD` section is not located. */
@@ -874,7 +876,10 @@ typedef struct lw_image_accounting {
 
 /* Holds the `len` bytes of an `MNGI` or `DSIM` body to the layout the tag declares, verifies
    the checksum of every chunk, inflates the compressed ones and writes the count to `*out`.
-   No document is built and no block handed over. */
+   The streams of one body inflate to at most LW_MAX_PICTURE_INFLATED_BYTES together: at a
+   stream that does not inflate within what is left of that the count stops, with the fault
+   LW_BLOCK_FAULT_CONTENT_LIMIT and every count zero. No document is built and no block
+   handed over. */
 lw_status lw_account_image(uint32_t tag, const uint8_t *bytes, size_t len,
                            lw_image_accounting *out);
 

@@ -89,6 +89,12 @@ const limits = [
     64 * 1024 * 1024,
     'The most bytes `inflated` holds; an envelope that would pass it stays stored.',
   ),
+  Limit(
+    'maxPictureInflatedBytes',
+    256 * 1024 * 1024,
+    'The most bytes the compressed streams of one picture body inflate to while `lw_account_image` or '
+        '`lw_account` counts it.',
+  ),
   Limit('maxInstanceDepth', 8, 'How deep `lw_account` follows instance files that hold instance files.'),
   Limit('minObjectBytes', 9, 'The shortest object header: no heap body holds more objects than its bytes over this.'),
   Limit('minRecordBytes', 2, 'The shortest record: no heap body gives a table more rows than its bytes over this.'),
@@ -293,6 +299,11 @@ const enumerations = [
       'The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold, '
           'or the members of the library before the one that governs this section took as many as the file; the '
           'body was not read.',
+    ),
+    (
+      'contentLimit',
+      'A compressed stream of a picture did not inflate within what the streams before it left of '
+          '`maxPictureInflatedBytes`; the count stops there and counts nothing.',
     ),
   ]),
   Enumeration('CodeFault', 'Why the `CODE` chunk of a `VICD` section is not located.', [

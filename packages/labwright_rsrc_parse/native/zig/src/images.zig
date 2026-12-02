@@ -6,6 +6,12 @@ const inflate = @import("inflate.zig");
 const t = @import("tables.zig");
 
 pub const Accounting = t.ImageAccounting;
+pub const max_inflated_content = t.max_picture_inflated_bytes;
+pub const Stopped = error{ContentLimit};
+
+comptime {
+    std.debug.assert(max_inflated_content <= std.math.maxInt(@FieldType(Accounting, "inflated_content_bytes")));
+}
 
 pub const ChunkType = enum(u32) {
     image_data = blocks.fourCc("IDAT"),
@@ -59,11 +65,13 @@ const Count = struct {
     first_image_data: []const u8 = &.{},
     joined_image_data: std.ArrayList(u8) = .empty,
 
-    fn inflates(count: *Count, compressed: []const u8) Allocator.Error!void {
-        const inflated = try inflate.zlibAlloc(count.gpa, compressed) orelse return;
+    fn inflates(count: *Count, compressed: []const u8) (Allocator.Error || Stopped)!void {
+        const bound = inflate.zlibBound(compressed) orelse return;
+        const left = max_inflated_content - count.total.inflated_content_bytes;
+        const inflated = try inflate.zlibAlloc(count.gpa, compressed, left) orelse return if (bound > left) error.ContentLimit;
         defer count.gpa.free(inflated);
         count.total.compressed_content_bytes +|= @intCast(compressed.len);
-        count.total.inflated_content_bytes +|= @intCast(inflated.len);
+        count.total.inflated_content_bytes += @intCast(inflated.len);
     }
 
     fn imageData(count: *Count, data: []const u8) Allocator.Error!void {
@@ -75,14 +83,14 @@ const Count = struct {
         try count.joined_image_data.appendSlice(count.gpa, data);
     }
 
-    fn image(count: *Count) Allocator.Error!void {
+    fn image(count: *Count) (Allocator.Error || Stopped)!void {
         const joined = count.joined_image_data.items;
         try count.inflates(if (joined.len != 0) joined else count.first_image_data);
         count.first_image_data = &.{};
         count.joined_image_data.clearRetainingCapacity();
     }
 
-    fn chunk(count: *Count, one: *const Chunk) Allocator.Error!void {
+    fn chunk(count: *Count, one: *const Chunk) (Allocator.Error || Stopped)!void {
         const total = &count.total;
         const data = one.get("data");
         total.chunks += 1;
@@ -120,7 +128,7 @@ fn hasField(comptime list: []const blocks.Field, comptime name: []const u8) bool
 
 const name_lookup_branches = 1 << 16;
 
-fn stream(gpa: Allocator, comptime layout: t.BlockLayout, body: []const u8) Allocator.Error!?Accounting {
+fn stream(gpa: Allocator, comptime layout: t.BlockLayout, body: []const u8) (Allocator.Error || Stopped)!?Accounting {
     const view = blocks.View(layout).init(body) orelse return null;
     const header_at = comptime blocks.offsetOf(layout, "header_length");
     var count: Count = .{ .gpa = gpa };
@@ -136,7 +144,10 @@ fn stream(gpa: Allocator, comptime layout: t.BlockLayout, body: []const u8) Allo
 
 pub fn account(gpa: Allocator, layout: t.BlockLayout, body: []const u8) Allocator.Error!?Accounting {
     var total: Accounting = switch (layout) {
-        inline .png_stream, .mng_stream, .data_space_png, .data_space_padded_png => |declared| try stream(gpa, declared, body) orelse return null,
+        inline .png_stream, .mng_stream, .data_space_png, .data_space_padded_png => |declared| stream(gpa, declared, body) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.ContentLimit => return .{ .layout = @backingInt(layout), .fault = @backingInt(t.BlockFault.content_limit) },
+        } orelse return null,
         .data_space_raster => raster: {
             const view = blocks.View(.data_space_raster).init(body) orelse return null;
             const trailer = view.get("trailer");
@@ -191,6 +202,10 @@ fn zlibOf(content: []const u8) ![]u8 {
     defer out.deinit();
     try inflate.deflate(testing.allocator, &out, content);
     return testing.allocator.dupe(u8, out.written()[inflate.envelope.stream_at..]);
+}
+
+fn zlibContent(stream_bytes: []const u8) !?[]u8 {
+    return inflate.zlibAlloc(testing.allocator, stream_bytes, inflate.max_inflated);
 }
 
 fn rasterHeader(comptime width: u16, comptime height: u16, comptime depth: u16, comptime pixel_bytes: i32) [46]u8 {
@@ -302,7 +317,7 @@ test "image data inflates to the raster, in one chunk or split over three" {
     for (&raster, 0..) |*byte, i| byte.* = @truncate(i * 7 + 3);
     const stream_bytes = try zlibOf(&raster);
     defer testing.allocator.free(stream_bytes);
-    const inflated = (try inflate.zlibAlloc(testing.allocator, stream_bytes)).?;
+    const inflated = (try zlibContent(stream_bytes)).?;
     defer testing.allocator.free(inflated);
     try testing.expectEqualSlices(u8, &raster, inflated);
     const whole = try pngOf(&.{.{ .kind = "IDAT", .data = stream_bytes }});
@@ -342,23 +357,23 @@ test "each image of an MNG stream is inflated by itself" {
 test "a zlib stream of any window inflates, and one with a dictionary or a wrong check does not" {
     const stored = [_]u8{ 0x01, 0x03, 0x00, 0xfc, 0xff, 'a', 'b', 'c', 0x02, 0x4d, 0x01, 0x27 };
     for ([_][2]u8{ .{ 0x78, 0x9c }, .{ 0x08, 0x1d }, .{ 0x48, 0x0d } }) |header| {
-        const inflated = (try inflate.zlibAlloc(testing.allocator, &header ++ stored)).?;
+        const inflated = (try zlibContent(&header ++ stored)).?;
         defer testing.allocator.free(inflated);
         try testing.expectEqualStrings("abc", inflated);
     }
-    try testing.expectEqual(null, try inflate.zlibAlloc(testing.allocator, &[_]u8{ 0x78, 0x9d } ++ stored));
-    try testing.expectEqual(null, try inflate.zlibAlloc(testing.allocator, &[_]u8{ 0x78, 0xbb } ++ stored));
-    try testing.expectEqual(null, try inflate.zlibAlloc(testing.allocator, &[_]u8{ 0x88, 0x1c } ++ stored));
-    try testing.expectEqual(null, try inflate.zlibAlloc(testing.allocator, &[_]u8{ 0x79, 0x9b } ++ stored));
-    try testing.expectEqual(null, try inflate.zlibAlloc(testing.allocator, &[_]u8{ 0x78, 0x9c } ++ stored[0 .. stored.len - 1]));
+    try testing.expectEqual(null, try zlibContent(&[_]u8{ 0x78, 0x9d } ++ stored));
+    try testing.expectEqual(null, try zlibContent(&[_]u8{ 0x78, 0xbb } ++ stored));
+    try testing.expectEqual(null, try zlibContent(&[_]u8{ 0x88, 0x1c } ++ stored));
+    try testing.expectEqual(null, try zlibContent(&[_]u8{ 0x79, 0x9b } ++ stored));
+    try testing.expectEqual(null, try zlibContent(&[_]u8{ 0x78, 0x9c } ++ stored[0 .. stored.len - 1]));
     var damaged = [_]u8{ 0x78, 0x9c } ++ stored;
     damaged[damaged.len - 1] ^= 1;
-    try testing.expectEqual(null, try inflate.zlibAlloc(testing.allocator, &damaged));
-    try testing.expectEqual(null, try inflate.zlibAlloc(testing.allocator, ""));
+    try testing.expectEqual(null, try zlibContent(&damaged));
+    try testing.expectEqual(null, try zlibContent(""));
     var zeros: [70000]u8 = @splat(0);
     const long = try zlibOf(&zeros);
     defer testing.allocator.free(long);
-    const expanded = (try inflate.zlibAlloc(testing.allocator, long)).?;
+    const expanded = (try zlibContent(long)).?;
     defer testing.allocator.free(expanded);
     try testing.expectEqualSlices(u8, &zeros, expanded);
 }
@@ -466,4 +481,51 @@ test "a 16-byte data-space image is only its geometry" {
     damaged[3] = 1;
     try expectFault(.value, 0, .data_space_header_only, dsim, &damaged);
     try testing.expectEqual(null, try account(testing.allocator, .max_uid, &body));
+}
+
+test "the count of a picture stops at the content limit and says so" {
+    var counting: testing.FailingAllocator = .init(testing.allocator, .{});
+    const gpa = counting.allocator();
+    const full = try testing.allocator.alloc(u8, inflate.max_inflated);
+    defer testing.allocator.free(full);
+    @memset(full, 0);
+    const full_stream = try zlibOf(full);
+    defer testing.allocator.free(full_stream);
+    const small_stream = try zlibOf(full[0..1024]);
+    defer testing.allocator.free(small_stream);
+    const full_images = max_inflated_content / inflate.max_inflated;
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(testing.allocator);
+    try out.appendSlice(testing.allocator, mng_signature);
+    try appendChunk(&out, "MHDR", &frame_9x7);
+    for (0..full_images - 1) |_| {
+        try appendChunk(&out, "IHDR", &header_4x4);
+        try appendChunk(&out, "IDAT", full_stream);
+        try appendChunk(&out, "IEND", "");
+    }
+    const shared_len = out.items.len;
+    try appendChunk(&out, "IHDR", &header_4x4);
+    try appendChunk(&out, "IDAT", full_stream);
+    try appendChunk(&out, "IEND", "");
+    try appendChunk(&out, "MEND", "");
+    const at_limit = (try account(gpa, .mng_stream, out.items)).?;
+    try testing.expectEqual(@backingInt(t.BlockFault.none), at_limit.fault);
+    try testing.expectEqual(max_inflated_content, at_limit.inflated_content_bytes);
+    try testing.expectEqual(full_images * full_stream.len, at_limit.compressed_content_bytes);
+    const allocated_at_limit = counting.allocated_bytes;
+
+    out.items.len = shared_len;
+    try appendChunk(&out, "IHDR", &header_4x4);
+    try appendChunk(&out, "IDAT", small_stream);
+    try appendChunk(&out, "IEND", "");
+    for (0..full_images) |_| {
+        try appendChunk(&out, "IHDR", &header_4x4);
+        try appendChunk(&out, "IDAT", full_stream);
+        try appendChunk(&out, "IEND", "");
+    }
+    try appendChunk(&out, "MEND", "");
+    try testing.expectEqual(t.BlockFault.none, blocks.decode(.mng_stream, out.items).fault);
+    const past_limit = (try account(gpa, .mng_stream, out.items)).?;
+    try testing.expectEqual(Accounting{ .layout = @backingInt(t.BlockLayout.mng_stream), .fault = @backingInt(t.BlockFault.content_limit) }, past_limit);
+    try testing.expect(counting.allocated_bytes - allocated_at_limit < allocated_at_limit + inflate.max_inflated);
 }

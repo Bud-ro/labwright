@@ -312,7 +312,10 @@ enum BlockFault {
   variant,
 
   /// The bodies of the sections before this one took as many bytes as the file and its inflated payloads hold, or the members of the library before the one that governs this section took as many as the file; the body was not read.
-  unread;
+  unread,
+
+  /// A compressed stream of a picture did not inflate within what the streams before it left of `maxPictureInflatedBytes`; the count stops there and counts nothing.
+  contentLimit;
 
   static BlockFault of(int value) => values[value];
 }
