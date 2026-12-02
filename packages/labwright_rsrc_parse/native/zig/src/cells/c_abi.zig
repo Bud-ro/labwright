@@ -86,9 +86,14 @@ export fn lwc_new(out: *?*Doc) Status {
 
 export fn lwc_add_heap(doc: *Doc, body: [*]const u8, len: usize, section: u32, kind: u32, root: *u32) Status {
     const heap_kind = std.enums.fromInt(cells.summary.HeapKind, kind) orelse return .malformed;
-    const heap = doc.heaps.body(body[0..len]) catch |err| return statusOf(err);
+    const summary = doc.summaryOf();
+    summary.beginHeap(&doc.store, heap_kind, section);
+    const heap = doc.heaps.visit(body[0..len], summary) catch |err| {
+        summary.discard();
+        return statusOf(err);
+    };
+    summary.endHeap() catch |err| return statusOf(err);
     root.* = doc.store.commit(heap) catch |err| return statusOf(err);
-    doc.summaryOf().heapOf(&doc.store, heap, heap_kind, section) catch |err| return statusOf(err);
     return .ok;
 }
 

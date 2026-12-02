@@ -10,6 +10,8 @@ const layouts = @import("layouts.zig");
 const links = @import("links.zig");
 const types = @import("types.zig");
 const context_file = @import("context.zig");
+const summary_file = @import("summary.zig");
+const Summary = summary_file.DerivedObjectSummary;
 const Context = context_file.Context;
 const Cell = store_file.Cell;
 const Store = store_file.Store;
@@ -41,6 +43,7 @@ pub const Options = struct {
     depth: usize = max_image_depth,
     heaps: bool = true,
     sections: bool = true,
+    summary: ?*Summary = null,
 };
 
 pub const Family = enum { links, types, layouts };
@@ -111,6 +114,7 @@ pub const Parser = struct {
     heaps: heap.Decoder,
     builder: record.Builder,
     scratch: std.ArrayList(u8) = .empty,
+    section_row: u32 = 0,
 
     pub fn init(store: *Store, codec: *deflate.Codec, options: Options, stats: *Stats) Parser {
         return .{ .store = store, .codec = codec, .options = options, .stats = stats, .heaps = .{ .store = store, .gate = options.gate, .counts = &stats.heap }, .builder = .{ .store = store } };
@@ -207,9 +211,20 @@ pub const Parser = struct {
         };
     }
 
-    fn body(p: *Parser, tag: Tag, id: u32, b: []const u8, depth: usize, ctx: *const Context) Error!Cell {
+    fn heapBody(p: *Parser, tag: Tag, row: u32, b: []const u8) Error!Cell {
+        const summary = p.options.summary orelse return p.heaps.body(b);
+        summary.beginHeap(p.store, if (tag == .bdhb) .block_diagram else .front_panel, row);
+        const decoded = p.heaps.visit(b, summary) catch |err| {
+            summary.discard();
+            return err;
+        };
+        try summary.endHeap();
+        return decoded;
+    }
+
+    fn body(p: *Parser, tag: Tag, id: u32, row: u32, b: []const u8, depth: usize, ctx: *const Context) Error!Cell {
         switch (tag) {
-            .bdhb, .fphb => if (p.options.heaps) return p.heaps.body(b),
+            .bdhb, .fphb => if (p.options.heaps) return p.heapBody(tag, row, b),
             .vins => if (depth < p.options.depth and std.mem.startsWith(u8, b, container.magic)) {
                 if (try p.image(b, depth + 1)) |nested| return nested;
             },
@@ -222,6 +237,8 @@ pub const Parser = struct {
     fn section(p: *Parser, entry: container.Entry, depth: usize, ctx: *const Context) Error!Section {
         const s = p.store;
         const tag = Tag.of(entry.tag);
+        const row = p.section_row;
+        p.section_row += 1;
         const payload = entry.stored;
         const compressed: container.SectionFlags = .{ .compressed = true };
         if (deflate.Codec.declared(payload)) |n| {
@@ -238,18 +255,18 @@ pub const Parser = struct {
                 defer s.gpa.free(inflated);
                 if (try p.codec.inflate(payload, inflated)) {
                     p.stats.envelopes += 1;
-                    return .{ .cell = try p.body(tag, entry.id, inflated, depth, ctx), .flags = compressed };
+                    return .{ .cell = try p.body(tag, entry.id, row, inflated, depth, ctx), .flags = compressed };
                 }
             } else {
                 p.scratch.clearRetainingCapacity();
                 const inflated = try p.scratch.addManyAsSlice(s.gpa, n);
                 if (try p.codec.inflate(payload, inflated)) {
                     p.stats.envelopes += 1;
-                    return .{ .cell = try p.body(tag, entry.id, inflated, depth, ctx), .flags = compressed };
+                    return .{ .cell = try p.body(tag, entry.id, row, inflated, depth, ctx), .flags = compressed };
                 }
             }
         }
-        return .{ .cell = try p.body(tag, entry.id, payload, depth, ctx), .flags = .{} };
+        return .{ .cell = try p.body(tag, entry.id, row, payload, depth, ctx), .flags = .{} };
     }
 
     pub fn image(p: *Parser, file: []const u8, depth: usize) Error!?Cell {
@@ -259,6 +276,8 @@ pub const Parser = struct {
         defer layout.deinit(gpa);
         const mark = s.mark();
         const before = p.stats.*;
+        const rows = p.section_row;
+        const summarized = if (p.options.summary) |summary| summary.mark() else null;
         var ctx = try context_file.build(gpa, &layout);
         defer ctx.deinit();
         const n = layout.entries.len;
@@ -278,6 +297,8 @@ pub const Parser = struct {
         if (p.options.gate and !try reproduces(s, decoded, stored, file)) {
             s.rollback(mark);
             p.stats.* = before;
+            p.section_row = rows;
+            if (summarized) |m| p.options.summary.?.rollback(m);
             p.stats.container_fallbacks += 1;
             return null;
         }

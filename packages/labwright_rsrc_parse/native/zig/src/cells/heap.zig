@@ -5,7 +5,7 @@ const store_file = @import("store.zig");
 const emit = @import("emit.zig");
 const Cell = store_file.Cell;
 const Store = store_file.Store;
-const Error = emit.Error;
+pub const Error = emit.Error;
 const Source = emit.Source;
 
 pub const Lead = enum(u8) {
@@ -497,6 +497,42 @@ pub const Counts = struct {
     deepest: u64 = 0,
 };
 
+pub const Silent = struct {
+    pub inline fn enter(_: Silent, _: Cell) Error!void {}
+    pub inline fn leaf(_: Silent, _: Cell) Error!void {}
+    pub inline fn leave(_: Silent, _: bool) Error!void {}
+    pub inline fn discard(_: Silent) void {}
+};
+
+pub fn walk(s: *const Store, root: Cell, v: anytype) Error!void {
+    if (root.kind == .heap) try walkRun(s, root, v, false);
+}
+
+fn walkRun(s: *const Store, c: Cell, v: anytype, skip_first: bool) Error!void {
+    var skip = skip_first;
+    for (s.run(c)) |kid| {
+        if (kid.kind == .chunk) {
+            try walkRun(s, kid, v, skip);
+        } else if (!skip) {
+            if (kid.kind == .nest) try walkNest(s, kid, v) else try v.leaf(kid);
+        }
+        skip = false;
+    }
+}
+
+fn walkNest(s: *const Store, c: Cell, v: anytype) Error!void {
+    var first = c;
+    while (true) {
+        const kids = s.run(first);
+        if (kids.len == 0) return;
+        first = kids[0];
+        if (first.kind != .chunk) break;
+    }
+    try v.enter(first);
+    try walkRun(s, c, v, true);
+    try v.leave(c.lead != unclosed);
+}
+
 pub const Decoder = struct {
     store: *Store,
     gate: bool,
@@ -512,21 +548,25 @@ pub const Decoder = struct {
         d.items.deinit(gpa);
     }
 
-    inline fn reproduces(d: *Decoder, c: Cell, source: []const u8) bool {
-        var sink: emit.Compare = .{ .expected = source };
+    inline fn reproduces(d: *Decoder, c: Cell, from: []const u8, len: usize) bool {
+        var sink: emit.Compare = .{ .expected = from };
         var e: emit.Encoder(emit.Compare) = .{ .store = d.store, .sink = &sink, .mode = .inflated };
         encodeRecord(&e, c, 0) catch return false;
-        return sink.len == source.len;
+        return sink.len == len;
     }
 
     const Outcome = enum { done, unnested };
 
-    fn records(d: *Decoder, b: []const u8, from: usize, nest: bool, stored_length: bool) Error!Outcome {
+    fn records(d: *Decoder, b: []const u8, from: usize, nest: bool, stored_length: bool, v: anytype) Error!Outcome {
         const s = d.store;
         const gpa = s.gpa;
         d.kids.clearRetainingCapacity();
         d.frames.clearRetainingCapacity();
-        if (stored_length) try d.kids.append(gpa, .{ .kind = .int, .lead = @backingInt(store_file.Word.be32), .a = be32(b, 0) });
+        if (stored_length) {
+            const stored: Cell = .{ .kind = .int, .lead = @backingInt(store_file.Word.be32), .a = be32(b, 0) };
+            try d.kids.append(gpa, stored);
+            try v.leaf(stored);
+        }
         var deepest: usize = 0;
         var fallbacks: u64 = 0;
         var count: u64 = 0;
@@ -535,10 +575,11 @@ pub const Decoder = struct {
             const mark = s.mark();
             const decoded = try record(s, &d.items, b, p) orelse break;
             const source = b[p..][0..decoded.len];
+            const rest = b[p..];
             p += decoded.len;
             count += 1;
             var c = decoded.cell;
-            if (d.gate and !d.reproduces(c, source)) {
+            if (d.gate and !d.reproduces(c, rest, decoded.len)) {
                 s.rollback(mark);
                 c = try s.data(.@"opaque", 0, 0, source);
                 fallbacks += 1;
@@ -548,15 +589,17 @@ pub const Decoder = struct {
                     if (d.frames.items.len == max_nesting) return .unnested;
                     try d.frames.append(gpa, d.kids.items.len);
                     deepest = @max(deepest, d.frames.items.len);
+                    try v.enter(c);
                 } else if (Lead.isClose(c.lead)) {
                     const start = d.frames.pop() orelse return .unnested;
                     if (c.kind != .scalar or widthOf(c.lead) != 0) return .unnested;
                     const nested = try s.list(.nest, c.lead, c.tag, d.kids.items[start..]);
                     d.kids.shrinkRetainingCapacity(start);
                     d.kids.appendAssumeCapacity(nested);
+                    try v.leave(true);
                     continue;
-                }
-            }
+                } else try v.leaf(c);
+            } else try v.leaf(c);
             if (d.kids.items.len == d.kids.capacity) try d.kids.ensureUnusedCapacity(gpa, 1);
             d.kids.appendAssumeCapacity(c);
         }
@@ -565,9 +608,12 @@ pub const Decoder = struct {
             const open_end = try s.list(.nest, unclosed, 0, d.kids.items[start..]);
             d.kids.shrinkRetainingCapacity(start);
             d.kids.appendAssumeCapacity(open_end);
+            try v.leave(false);
         }
         if (p < b.len) {
-            try d.kids.append(gpa, try s.data(.@"opaque", 0, 0, b[p..]));
+            const tail = try s.data(.@"opaque", 0, 0, b[p..]);
+            try d.kids.append(gpa, tail);
+            try v.leaf(tail);
             d.counts.tails += 1;
             d.counts.tail_bytes += b.len - p;
         }
@@ -578,6 +624,10 @@ pub const Decoder = struct {
     }
 
     pub fn body(d: *Decoder, b: []const u8) Error!Cell {
+        return d.visit(b, Silent{});
+    }
+
+    pub fn visit(d: *Decoder, b: []const u8, v: anytype) Error!Cell {
         const s = d.store;
         d.counts.heaps += 1;
         if (b.len < length_word) {
@@ -587,11 +637,12 @@ pub const Decoder = struct {
         const flags: HeapFlags = .{ .stored_length = be32(b, 0) != b.len - length_word };
         d.counts.stored_lengths += @intFromBool(flags.stored_length);
         const mark = s.mark();
-        if (try d.records(b, first_record, true, flags.stored_length) == .done) {
+        if (try d.records(b, first_record, true, flags.stored_length, v) == .done) {
             d.counts.nested += 1;
         } else {
+            v.discard();
             s.rollback(mark);
-            _ = try d.records(b, first_record, false, flags.stored_length);
+            _ = try d.records(b, first_record, false, flags.stored_length, v);
             d.counts.flat += 1;
         }
         return s.list(.heap, flags.raw(), 0, d.kids.items);
@@ -603,7 +654,7 @@ pub const Decoder = struct {
         const before = d.counts.*;
         d.counts.deepest = 0;
         defer d.counts.deepest = @max(before.deepest, d.counts.deepest);
-        if (try d.records(b, 0, true, false) != .done) return null;
+        if (try d.records(b, 0, true, false, Silent{}) != .done) return null;
         if (d.kids.items.len != 1 or d.counts.tails != before.tails or d.counts.fallbacks != before.fallbacks) return null;
         return .{ .cell = d.kids.items[0], .depth = d.counts.deepest };
     }

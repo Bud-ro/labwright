@@ -18,6 +18,8 @@ heap_deepest 67
 links sections=34733 decoded=34730 declined=3 uncovered=0 fallbacks=0 regated=0
 types sections=9737 decoded=9737 declined=0 uncovered=0 fallbacks=0 regated=0
 layouts sections=287177 decoded=285700 declined=2 uncovered=1475 fallbacks=0 regated=0
+summary_heaps 19392
+summary_objects 5941223
 links_stopped 0
 links_unversioned 0
 types_pool pools=9737 descriptors=713219 opaque_descriptors=0 tails=173829 tail_bytes=4185308

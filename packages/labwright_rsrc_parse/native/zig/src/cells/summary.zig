@@ -337,6 +337,10 @@ const Attr = struct {
     flat: ?[]const u8 = null,
 };
 
+const Frame = struct { row: i32, outer: i32 };
+
+pub const Mark = struct { rows: [std.enums.values(Table).len]usize, strings: usize, blobs: usize };
+
 pub const DerivedObjectSummary = struct {
     gpa: Allocator,
     rows: Tables = .{},
@@ -351,6 +355,11 @@ pub const DerivedObjectSummary = struct {
     fixed: [heap.rect_len]u8 = undefined,
     scalar: [@sizeOf(u32)]u8 = undefined,
     work: std.ArrayList(u32) = .empty,
+    cur: i32 = no_row,
+    frames: std.ArrayList(Frame) = .empty,
+    began: Mark = undefined,
+    kind: t.HeapKind = .block_diagram,
+    section: u32 = 0,
     panes: std.AutoArrayHashMapUnmanaged(u32, std.ArrayList(u32)) = .empty,
 
     pub fn init(gpa: Allocator) DerivedObjectSummary {
@@ -373,6 +382,7 @@ pub const DerivedObjectSummary = struct {
         d.strings.deinit(d.gpa);
         d.blobs.deinit(d.gpa);
         d.work.deinit(d.gpa);
+        d.frames.deinit(d.gpa);
         for (d.panes.values()) |*list| list.deinit(d.gpa);
         d.panes.deinit(d.gpa);
     }
@@ -401,61 +411,87 @@ pub const DerivedObjectSummary = struct {
         return @field(d.slices, @tagName(table)).items(field);
     }
 
-    pub fn heapOf(d: *DerivedObjectSummary, store: *const Store, root: Cell, kind: t.HeapKind, section_row: u32) Allocator.Error!void {
+    pub fn mark(d: *const DerivedObjectSummary) Mark {
+        var m: Mark = .{ .rows = undefined, .strings = d.strings.items.len, .blobs = d.blobs.items.len };
+        inline for (comptime std.enums.values(Table), 0..) |table, i| m.rows[i] = @field(d.rows, @tagName(table)).len;
+        return m;
+    }
+
+    pub fn rollback(d: *DerivedObjectSummary, m: Mark) void {
+        inline for (comptime std.enums.values(Table), 0..) |table, i| d.truncate(table, m.rows[i]);
+        d.strings.shrinkRetainingCapacity(m.strings);
+        d.blobs.shrinkRetainingCapacity(m.blobs);
+    }
+
+    pub fn beginHeap(d: *DerivedObjectSummary, store: *const Store, kind: t.HeapKind, section_row: u32) void {
         d.store = store;
         d.bd = kind == .block_diagram;
-        const first: u32 = @intCast(d.rowsOf(.object).len);
-        if (root.kind == .heap) try d.run(root, no_row, false);
+        d.kind = kind;
+        d.section = section_row;
+        d.began = d.mark();
+        d.cur = no_row;
+        d.frames.clearRetainingCapacity();
+    }
+
+    pub fn discard(d: *DerivedObjectSummary) void {
+        d.rollback(d.began);
+        for (&d.captures) |*capture| capture.owner = no_row;
+        d.active_len = 0;
+        d.cur = no_row;
+        d.frames.clearRetainingCapacity();
+    }
+
+    pub fn endHeap(d: *DerivedObjectSummary) Allocator.Error!void {
         for (d.active[0..d.active_len]) |active| {
             d.abandon(active);
             d.captures[@backingInt(active)].owner = no_row;
         }
         d.active_len = 0;
-        const end: u32 = @intCast(d.rowsOf(.object).len);
-        try d.correct(first, end);
+        const first: u32 = @intCast(d.began.rows[@backingInt(Table.object)]);
+        const last: u32 = @intCast(d.rowsOf(.object).len);
+        try d.correct(first, last);
         const row = try d.add(.heap);
-        d.col(.heap, .section)[row] = section_row;
-        d.col(.heap, .kind)[row] = kind;
+        d.col(.heap, .section)[row] = d.section;
+        d.col(.heap, .kind)[row] = d.kind;
         d.col(.heap, .objects_first)[row] = first;
-        d.col(.heap, .objects_count)[row] = end - first;
+        d.col(.heap, .objects_count)[row] = last - first;
     }
 
-    fn run(d: *DerivedObjectSummary, c: Cell, cur: i32, skip_first: bool) Allocator.Error!void {
-        var skip = skip_first;
-        for (d.store.run(c)) |kid| {
-            if (kid.kind == .chunk) {
-                try d.run(kid, cur, skip);
-            } else if (skip) {} else if (kid.kind == .nest) {
-                try d.nest(kid, cur);
-            } else if (cur >= 0 and (d.active_len != 0 or d.interesting(kid))) {
-                try d.record(kid, cur);
-            }
-            skip = false;
-        }
+    pub fn heapOf(d: *DerivedObjectSummary, store: *const Store, root: Cell, kind: t.HeapKind, section_row: u32) heap.Error!void {
+        d.beginHeap(store, kind, section_row);
+        try heap.walk(store, root, d);
+        try d.endHeap();
     }
 
-    fn nest(d: *DerivedObjectSummary, c: Cell, cur: i32) Allocator.Error!void {
-        var first = c;
-        while (true) {
-            const kids = d.store.run(first);
-            if (kids.len == 0) return;
-            first = kids[0];
-            if (first.kind != .chunk) break;
-        }
+    pub fn enter(d: *DerivedObjectSummary, first: Cell) Allocator.Error!void {
+        const outer = d.cur;
         if (first.kind == .open and first.lead <= today.lead.header_last) {
-            const row = try d.object(@intCast(first.a), first.b, cur);
-            try d.run(c, row, true);
-            d.col(.object, .subtree_end)[@intCast(row)] = @intCast(d.rowsOf(.object).len);
+            const row = try d.object(@intCast(first.a), first.b, outer);
+            try d.frames.append(d.gpa, .{ .row = row, .outer = outer });
+            d.cur = row;
             return;
         }
+        try d.frames.append(d.gpa, .{ .row = no_row, .outer = outer });
         const group_tag: u8 = heap.HeapTag.of(first).id;
         for (d.active[0..d.active_len]) |active| {
             d.captures[@backingInt(active)].depth += 1;
             try d.openCapture(active, group_tag);
         }
-        if (cur >= 0) d.startCapture(group_tag, cur);
-        try d.run(c, cur, true);
-        if (c.lead == heap.unclosed) return;
+        if (outer >= 0) d.startCapture(group_tag, outer);
+    }
+
+    pub inline fn leaf(d: *DerivedObjectSummary, c: Cell) Allocator.Error!void {
+        if (d.cur >= 0 and (d.active_len != 0 or d.interesting(c))) try d.record(c, d.cur);
+    }
+
+    pub fn leave(d: *DerivedObjectSummary, closed: bool) Allocator.Error!void {
+        const frame = d.frames.pop().?;
+        d.cur = frame.outer;
+        if (frame.row >= 0) {
+            d.col(.object, .subtree_end)[@intCast(frame.row)] = @intCast(d.rowsOf(.object).len);
+            return;
+        }
+        if (!closed) return;
         var i: usize = 0;
         while (i < d.active_len) {
             const active = d.active[i];
@@ -1199,6 +1235,29 @@ pub const DerivedObjectSummary = struct {
         d.rowsOf(table).deinit(d.gpa);
         d.rowsOf(table).* = grouped;
         d.refresh(table);
+    }
+
+    pub fn objects(d: *const DerivedObjectSummary) usize {
+        return d.rows.object.len;
+    }
+
+    pub fn heaps(d: *const DerivedObjectSummary) usize {
+        return d.rows.heap.len;
+    }
+
+    pub fn same(x: *DerivedObjectSummary, y: *DerivedObjectSummary) bool {
+        @setEvalBranchQuota(column_eval_quota);
+        if (!std.mem.eql(u8, x.strings.items, y.strings.items) or !std.mem.eql(u8, x.blobs.items, y.blobs.items)) return false;
+        inline for (comptime std.enums.values(Table)) |table| {
+            const a = x.rowsOf(table).slice();
+            const b = y.rowsOf(table).slice();
+            if (a.len != b.len) return false;
+            inline for (comptime std.meta.fieldNames(table.Row())) |name| {
+                const field = @field(std.meta.FieldEnum(table.Row()), name);
+                if (!std.mem.eql(u8, std.mem.sliceAsBytes(a.items(field)), std.mem.sliceAsBytes(b.items(field)))) return false;
+            }
+        }
+        return true;
     }
 
     pub fn view(d: *DerivedObjectSummary) View {

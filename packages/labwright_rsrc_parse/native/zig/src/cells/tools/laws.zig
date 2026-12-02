@@ -9,6 +9,7 @@ const store_file = cells.store;
 const container = cells.container;
 const heap = cells.heap;
 const Ledger = cells.ledger.Ledger;
+const Summary = cells.summary.DerivedObjectSummary;
 
 const golden_file = "cells_ledger.txt";
 const update_flag = "--update";
@@ -21,7 +22,7 @@ const max_golden_bytes = 1 << 20;
 
 const Plant = enum { none, reserved, order, form, links, types, layouts };
 
-const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total, kept_whole };
+const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total, kept_whole, summary_fused };
 
 const Input = enum { corpus, deviated, class_control };
 
@@ -56,12 +57,14 @@ const Totals = struct {
     allocated_pool: u64 = 0,
     planted: u64 = 0,
     uncompressed: u64 = 0,
+    summary_heaps: u64 = 0,
+    summary_objects: u64 = 0,
     stats: cells.parse.Stats = .{},
     failures: std.EnumArray(Law, u64) = .initFill(0),
     seen: std.EnumArray(Input, Seen) = .initFill(.{}),
 
     fn add(into: *Totals, from: *const Totals) void {
-        inline for (.{ "paths", "accepted", "refused", "file_bytes", "cell_bytes", "pool_bytes", "allocated_cells", "allocated_pool", "planted", "uncompressed" }) |name| @field(into, name) += @field(from, name);
+        inline for (.{ "paths", "accepted", "refused", "file_bytes", "cell_bytes", "pool_bytes", "allocated_cells", "allocated_pool", "planted", "uncompressed", "summary_heaps", "summary_objects" }) |name| @field(into, name) += @field(from, name);
         into.stats.add(from.stats);
         for (std.enums.values(Law)) |law| into.failures.getPtr(law).* += from.failures.get(law);
         for (std.enums.values(Input)) |input| {
@@ -129,7 +132,9 @@ const Worker = struct {
         var codec: cells.Codec = .{};
         defer codec.deinit();
         var stats: cells.parse.Stats = .{};
-        const root_at = cells.parse.parse(&store, &codec, image, .{}, &stats) catch |err| switch (err) {
+        var fused: Summary = .init(gpa);
+        defer fused.deinit();
+        const root_at = cells.parse.parse(&store, &codec, image, .{ .summary = &fused }, &stats) catch |err| switch (err) {
             error.Refused => {
                 if (corpus_input) w.totals.refused += 1;
                 std.debug.print("refused {t}: {s}\n", .{ input, path });
@@ -151,6 +156,17 @@ const Worker = struct {
         }
 
         var root = store.cell(root_at);
+        var walked: Summary = .init(gpa);
+        defer walked.deinit();
+        var row: u32 = 0;
+        try summarizeImage(&walked, &store, root, &row);
+        try fused.finish();
+        try walked.finish();
+        if (!Summary.same(&fused, &walked)) w.fail(.summary_fused, path);
+        if (corpus_input) {
+            w.totals.summary_heaps += fused.heaps();
+            w.totals.summary_objects += fused.objects();
+        }
         if (stats.heap.stored_lengths != 0) seen.stale_heap_length += 1;
         if (root.kind == .image) {
             const kids = store.run(root);
@@ -230,6 +246,26 @@ const Worker = struct {
         return reference;
     }
 };
+
+fn summarizeImage(summary: *Summary, s: *const Store, image: Cell, row: *u32) !void {
+    if (image.kind != .image) return;
+    var blocks = s.elements(s.run(image)[@backingInt(container.ImageChild.blocks)]);
+    while (blocks.next()) |block| {
+        const parts = s.run(block);
+        const tag: cells.parse.Tag = @fromBackingInt(@intCast(parts[@backingInt(container.BlockChild.tag)].a));
+        var sections = s.elements(parts[@backingInt(container.BlockChild.sections)]);
+        while (sections.next()) |section| {
+            const at = row.*;
+            row.* += 1;
+            const body = s.run(section)[@backingInt(container.SectionChild.body)];
+            switch (tag) {
+                .bdhb => try summary.heapOf(s, body, .block_diagram, at),
+                .fphb => try summary.heapOf(s, body, .front_panel, at),
+                else => try summarizeImage(summary, s, body, row),
+            }
+        }
+    }
+}
 
 fn withClassFiles(arena: Allocator, io: std.Io, root: std.Io.Dir, vis: []const []const u8) ![]const []const u8 {
     var paths: std.ArrayList([]const u8) = .empty;
@@ -641,6 +677,7 @@ fn writeGolden(w: *std.Io.Writer, totals: *const Totals, ledger: *Ledger) !void 
         inline for (@typeInfo(cells.parse.Outcomes).@"struct".field_names) |name| try w.print(" {s}={d}", .{ name, @field(o, name) });
         try w.writeByte('\n');
     }
+    try w.print("summary_heaps {d}\nsummary_objects {d}\n", .{ totals.summary_heaps, totals.summary_objects });
     try w.print("links_stopped {d}\nlinks_unversioned {d}\n", .{ st.rung4.links_stopped, st.rung4.links_unversioned });
     for (std.enums.values(cells.types.Frame)) |frame| {
         const tally = st.rung4.types.get(frame);
