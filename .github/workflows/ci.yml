@@ -48,6 +48,7 @@ jobs:
         run: |
           zig fmt --check .
           zig build test
+          zig build cells-test
           zig build wasm
           zig build fuzz-exe
           zig build lib -Dtarget=aarch64-linux-android
@@ -116,6 +117,11 @@ jobs:
         working-directory: packages/labwright_rsrc_parse/native/zig
         run: zig build laws -- ../../../../corpus/vi
 
+      - name: hold the cell document to its corpus laws and ledger golden
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/zig
+        run: zig build cells-laws -- ../../../../corpus/vi
+
       - name: fuzz the Zig parser over the corpus
         shell: bash
         working-directory: packages/labwright_rsrc_parse/native/zig
@@ -132,3 +138,10 @@ jobs:
             echo "== $app =="
             ( cd "$app" && flutter pub get && flutter test --tags corpus ) || exit 1
           done
+
+      - name: corpus tests with models built from cells
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse
+        env:
+          LABWRIGHT_MODEL_BUILDER: cellHeaps
+        run: dart test -t corpus
