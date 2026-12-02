@@ -11,6 +11,9 @@ const _defaultZig = 'zig';
 const _optimizeDefine = 'optimize';
 const _defaultOptimize = 'ReleaseFast';
 const _optimizeModes = {'Debug', 'ReleaseSafe', 'ReleaseFast', 'ReleaseSmall'};
+const _codecDefine = 'codec';
+const _codecs = {'zlib', 'libdeflate', 'zig'};
+const _baselineCpu = '-Dcpu=baseline';
 
 final _zigArchitectures = {
   Architecture.arm: 'arm',
@@ -58,12 +61,19 @@ void main(List<String> args) async {
       throw ArgumentError.value(optimize, _optimizeDefine, 'not one of ${_optimizeModes.join(', ')}');
     }
     final zig = input.userDefines[_zigDefine] as String? ?? _defaultZig;
+    final codec = input.userDefines[_codecDefine] as String?;
+    if (codec != null && !_codecs.contains(codec)) {
+      throw ArgumentError.value(codec, _codecDefine, 'not one of ${_codecs.join(', ')}');
+    }
+    final hosted =
+        code.targetOS == OS.current && code.targetArchitecture == Architecture.current && code.targetOS != OS.windows;
     final source = Directory.fromUri(input.packageRoot.resolve('native/zig/'));
     final prefix = input.outputDirectory.resolve('zig-out/');
     final arguments = [
       'build',
       _buildStep,
-      '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
+      hosted ? _baselineCpu : '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
+      if (codec != null) '-Dcodec=$codec',
       '-Doptimize=$optimize',
       '--prefix',
       prefix.toFilePath(),

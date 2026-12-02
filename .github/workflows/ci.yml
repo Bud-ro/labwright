@@ -27,6 +27,10 @@ jobs:
         with:
           version: 0.17.1
 
+      - name: install the inflate libraries the Zig parser links
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libdeflate-dev
+
       - run: dart pub get
       - name: check formatting
         shell: bash
@@ -48,9 +52,15 @@ jobs:
         run: |
           zig fmt --check .
           zig build test
+          zig build test -Dcodec=zig
           zig build wasm
           zig build fuzz-exe
           zig build lib -Dtarget=aarch64-linux-android
+      - name: test the Zig parser over libdeflate
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse/native/zig
+        run: zig build test -Dcodec=libdeflate
       - name: test all packages
         shell: bash
         run: |
@@ -75,6 +85,9 @@ jobs:
         with:
           version: 0.17.1
 
+      - name: install the inflate libraries the Zig parser links
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libdeflate-dev
+
       - name: analyze + test apps
         shell: bash
         run: |
@@ -98,6 +111,9 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
+
+      - name: install the inflate libraries the Zig parser links
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev libdeflate-dev
 
       - run: dart pub get
 

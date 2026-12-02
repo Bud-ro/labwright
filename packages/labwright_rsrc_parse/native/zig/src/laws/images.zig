@@ -58,7 +58,7 @@ fn roundTrips(gpa: Allocator, content: []const u8) Allocator.Error!bool {
     try lw.inflate.deflate(gpa, &out, content);
     const back = try gpa.alloc(u8, content.len);
     defer gpa.free(back);
-    return lw.inflate.inflateInto(out.written(), back) == content.len and std.mem.eql(u8, back, content);
+    return try lw.inflate.inflateInto(out.written(), back) == content.len and std.mem.eql(u8, back, content);
 }
 
 const Content = struct {

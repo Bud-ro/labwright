@@ -3,19 +3,20 @@ const Allocator = std.mem.Allocator;
 const flate = std.compress.flate;
 const bytes = @import("bytes.zig");
 const builder = @import("builder.zig");
-const raw_inflate = @import("raw_inflate.zig");
+const codec = @import("codec.zig");
 const t = @import("tables.zig");
 
 pub const max_inflated = t.max_inflated_bytes;
 pub const max_expansion = 1032;
-pub const checksum_len = 4;
+pub const checksum_len = codec.checksum_len;
+pub const Inflater = codec.Inflater;
 pub const min_stream_len = envelope.header_len + checksum_len;
 
 pub const envelope = struct {
     pub const stream_at = 4;
     pub const flags_at = 5;
     pub const min_len = 6;
-    pub const header_len = 2;
+    pub const header_len = codec.header_len;
     pub const method_and_window = 0x78;
     pub const check_modulus = 31;
     pub const preset_dictionary = 0x20;
@@ -40,17 +41,27 @@ pub fn declaredLen(payload: []const u8) ?usize {
     return declared;
 }
 
-pub noinline fn inflateInto(payload: []const u8, out: []u8) ?usize {
+fn checksumHolds(comptime Codec: type, trailer: []const u8, content: []const u8) bool {
+    return Codec.verifies_checksum or bytes.be32(trailer, 0) == std.hash.Adler32.hash(content);
+}
+
+pub fn inflateInto(payload: []const u8, out: []u8) Allocator.Error!?usize {
+    var inflater: Inflater = .init;
+    defer inflater.deinit();
+    return inflateWith(&inflater, payload, out);
+}
+
+pub noinline fn inflateWith(inflater: anytype, payload: []const u8, out: []u8) Allocator.Error!?usize {
     if (!hasStreamHeader(payload)) return null;
-    const deflated = payload[envelope.stream_at + envelope.header_len ..];
-    const inflated = raw_inflate.inflate(deflated, out) orelse return null;
-    const trailer = deflated[inflated.consumed..];
+    const stream = payload[envelope.stream_at..];
+    const inflated = try inflater.inflate(.zlib, stream, out) orelse return null;
+    const trailer = stream[envelope.header_len + inflated.consumed ..];
     if (trailer.len < checksum_len) return null;
-    return if (bytes.be32(trailer, 0) == std.hash.Adler32.hash(out[0..inflated.len])) inflated.len else null;
+    return if (checksumHolds(@TypeOf(inflater.*), trailer, out[0..inflated.len])) inflated.len else null;
 }
 
 pub const zlib = struct {
-    pub const header_len = 2;
+    pub const header_len = codec.header_len;
     pub const method_mask = 0x0f;
     pub const deflate_method = 8;
     pub const window_shift = 4;
@@ -70,14 +81,16 @@ pub fn zlibBound(stream: []const u8) ?usize {
 
 pub fn zlibAlloc(gpa: Allocator, stream: []const u8, most: usize) Allocator.Error!?[]u8 {
     const limit: usize = @min(most, zlibBound(stream) orelse return null);
-    const deflated = stream[zlib.header_len..];
-    var capacity: usize = @min(limit, @max(zlib.first_capacity, deflated.len *| zlib.first_expansion));
+    const deflated_len = stream.len - zlib.header_len;
+    var capacity: usize = @min(limit, @max(zlib.first_capacity, deflated_len *| zlib.first_expansion));
+    var inflater: Inflater = .init;
+    defer inflater.deinit();
     while (true) {
         const out = try gpa.alloc(u8, capacity);
         errdefer gpa.free(out);
-        if (raw_inflate.inflate(deflated, out)) |inflated| {
-            const trailer = deflated[inflated.consumed..];
-            if (trailer.len == checksum_len and bytes.be32(trailer, 0) == std.hash.Adler32.hash(out[0..inflated.len])) {
+        if (try inflater.inflate(.zlib, stream, out)) |inflated| {
+            const trailer = stream[zlib.header_len + inflated.consumed ..];
+            if (trailer.len == checksum_len and checksumHolds(Inflater, trailer, out[0..inflated.len])) {
                 return try gpa.realloc(out, inflated.len);
             }
             gpa.free(out);
@@ -102,6 +115,8 @@ pub fn inflateSections(b: *builder.Builder, file: []const u8) Allocator.Error!vo
     var arena: std.ArrayList(u8) = .empty;
     errdefer arena.deinit(gpa);
     if (total != 0) try arena.ensureTotalCapacityPrecise(gpa, @min(total, max_inflated));
+    var inflater: Inflater = .init;
+    defer inflater.deinit();
     for (stored_at, stored_len, body_at, body_len, compressed) |at, len, *to_at, *to_len, *flag| {
         const payload = file[at..][0..len];
         to_at.* = at;
@@ -110,7 +125,7 @@ pub fn inflateSections(b: *builder.Builder, file: []const u8) Allocator.Error!vo
         const declared = declaredLen(payload) orelse continue;
         if (declared > max_inflated - arena.items.len or !b.take(file, .envelopes, len)) continue;
         try arena.ensureUnusedCapacity(gpa, declared);
-        const inflated = inflateInto(payload, arena.unusedCapacitySlice()[0..declared]) orelse continue;
+        const inflated = try inflateWith(&inflater, payload, arena.unusedCapacitySlice()[0..declared]) orelse continue;
         if (inflated != declared) continue;
         to_at.* = @intCast(arena.items.len);
         to_len.* = @intCast(declared);
@@ -142,20 +157,20 @@ test "an envelope round trips and a damaged one is refused" {
     const payload = out.written();
     try std.testing.expectEqual(body.len, declaredLen(payload));
     var back: [body.len]u8 = undefined;
-    try std.testing.expectEqual(body.len, inflateInto(payload, &back));
+    try std.testing.expectEqual(body.len, try inflateInto(payload, &back));
     try std.testing.expectEqualSlices(u8, &body, &back);
 
     const damaged = try gpa.dupe(u8, payload);
     defer gpa.free(damaged);
     for (1..checksum_len + 1) |from_end| {
         damaged[damaged.len - from_end] ^= 1;
-        try std.testing.expectEqual(null, inflateInto(damaged, &back));
+        try std.testing.expectEqual(null, try inflateInto(damaged, &back));
         damaged[damaged.len - from_end] ^= 1;
     }
     damaged[damaged.len / 2] ^= 1;
-    try std.testing.expectEqual(null, inflateInto(damaged, &back));
-    for (1..checksum_len + 2) |cut| try std.testing.expectEqual(null, inflateInto(payload[0 .. payload.len - cut], &back));
-    try std.testing.expectEqual(null, inflateInto(payload, back[0 .. body.len - 1]));
+    try std.testing.expectEqual(null, try inflateInto(damaged, &back));
+    for (1..checksum_len + 2) |cut| try std.testing.expectEqual(null, try inflateInto(payload[0 .. payload.len - cut], &back));
+    try std.testing.expectEqual(null, try inflateInto(payload, back[0 .. body.len - 1]));
 
     try std.testing.expectEqual(null, declaredLen(&.{ 0, 0, 0, 1, 0x78 }));
     try std.testing.expectEqual(null, declaredLen(&.{ 0, 0, 0, 1, 0x78, 0x9c, 1, 2, 3 }));
@@ -178,7 +193,7 @@ test "the checksum follows the stream and the bytes after it are ignored" {
     defer gpa.free(trailed);
     @memset(trailed, 0xa5);
     @memcpy(trailed[0..payload.len], payload);
-    try std.testing.expectEqual(9, inflateInto(trailed, &back));
+    try std.testing.expectEqual(9, try inflateInto(trailed, &back));
     try std.testing.expectEqualStrings("abcabcabc", &back);
 
     const displaced = try gpa.alloc(u8, payload.len + 1);
@@ -187,7 +202,7 @@ test "the checksum follows the stream and the bytes after it are ignored" {
     @memcpy(displaced[0..stream_len], payload[0..stream_len]);
     displaced[stream_len] = 0;
     @memcpy(displaced[stream_len + 1 ..], payload[stream_len..]);
-    try std.testing.expectEqual(null, inflateInto(displaced, &back));
+    try std.testing.expectEqual(null, try inflateInto(displaced, &back));
 }
 
 test "a stream that stops before its final block is refused" {
@@ -198,5 +213,5 @@ test "a stream that stops before its final block is refused" {
     };
     var back: [24]u8 = undefined;
     try std.testing.expectEqual(24, declaredLen(&stream));
-    try std.testing.expectEqual(null, inflateInto(&stream, &back));
+    try std.testing.expectEqual(null, try inflateInto(&stream, &back));
 }

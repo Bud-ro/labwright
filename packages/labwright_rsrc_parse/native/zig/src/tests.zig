@@ -3,6 +3,7 @@ const testing = std.testing;
 const bytes = @import("bytes.zig");
 const container = @import("container.zig");
 const raw_inflate = @import("raw_inflate.zig");
+const codec = @import("codec.zig");
 const heap = @import("heap.zig");
 const inflate = @import("inflate.zig");
 const lw = @import("root.zig");
@@ -1144,16 +1145,74 @@ test "the inflater agrees with the reference decoder on whole and damaged stream
     try testing.expect(accepted_damaged != 0);
 }
 
+const end_only = [_]u8{ 0x05, 0xc0, 0x81, 0x08, 0x00, 0x00, 0x00, 0x00, 0x20, 0x7f, 0xeb, 0x03 };
+const unused_codeword = end_only[0 .. end_only.len - 1] ++ [_]u8{0x0b};
+const fixed_length_286 = [_]u8{ 0x63, 0x18, 0x03, 0x00 };
+const eight_longest_matches = [_]u8{ 0x05, 0xa3, 0x60, 0x14, 0x8c, 0x82, 0x51, 0x30, 0x0a, 0x46, 0xc1, 0x28, 0x18 };
+const fixed_distance_30 = [_]u8{ 0x63, 0x18 } ++ repeated(&eight_longest_matches, 11) ++ eight_longest_matches[0..12].* ++ [_]u8{ 0x00, 0x3e, 0x00, 0x00, 0x00 };
+
+fn repeated(comptime unit: []const u8, comptime times: usize) [unit.len * times]u8 {
+    var out: [unit.len * times]u8 = undefined;
+    for (0..times) |i| @memcpy(out[i * unit.len ..][0..unit.len], unit);
+    return out;
+}
+const match_without_distance_code = [_]u8{ 0x0d, 0xc0, 0x01, 0x09, 0x00, 0x00, 0x00, 0x80, 0xa0, 0xfe, 0xaf, 0x4e, 0x62 };
+
+const Verdict = enum { refused, inflated };
+
+fn verdict(inflater: anytype, deflated: []const u8) !Verdict {
+    var out: [1 << 15]u8 = undefined;
+    return if (try inflater.inflate(.raw, deflated, &out) == null) .refused else .inflated;
+}
+
+test "each codec is pinned on the streams the codecs do not agree on" {
+    var hand: codec.Zig = .init;
+    var linked: codec.Inflater = .init;
+    defer linked.deinit();
+    const lenient: Verdict = switch (codec.selected) {
+        .zig, .zlib => .refused,
+        .libdeflate => .inflated,
+    };
+    try testing.expectEqual(Verdict.inflated, try verdict(&hand, &end_only));
+    try testing.expectEqual(Verdict.inflated, try verdict(&linked, &end_only));
+    for ([_][]const u8{ unused_codeword, &fixed_length_286, &fixed_distance_30, &match_without_distance_code }) |deflated| {
+        try testing.expectEqual(Verdict.refused, try verdict(&hand, deflated));
+        try testing.expectEqual(lenient, try verdict(&linked, deflated));
+    }
+}
+
+test "the linked codec inflates what the Zig decoder inflates, in either framing" {
+    var body: [5000]u8 = undefined;
+    for (&body, 0..) |*byte, i| byte.* = @truncate(i * i >> 5);
+    var stream: std.Io.Writer.Allocating = .init(gpa);
+    defer stream.deinit();
+    try inflate.deflate(gpa, &stream, &body);
+    const zlib_stream = stream.written()[inflate.envelope.stream_at..];
+    const deflated = zlib_stream[codec.header_len..];
+    var hand: codec.Zig = .init;
+    var linked: codec.Inflater = .init;
+    defer linked.deinit();
+    var out: [body.len]u8 = undefined;
+    for (0..2) |_| {
+        const raw = (try linked.inflate(.raw, deflated, &out)).?;
+        try testing.expectEqual(try hand.inflate(.raw, deflated, &out), raw);
+        try testing.expectEqualSlices(u8, &body, &out);
+        const framed = (try linked.inflate(.zlib, zlib_stream, &out)).?;
+        try testing.expectEqual(raw, framed);
+        try testing.expectEqual(deflated.len - codec.checksum_len, framed.consumed);
+        try testing.expectEqualSlices(u8, &body, &out);
+        try testing.expectEqual(null, try linked.inflate(.zlib, zlib_stream, out[0 .. body.len - 1]));
+    }
+}
+
 test "a block whose only code ends it decodes, and the code it leaves unused is refused" {
     var out: [1]u8 = undefined;
-    const end_only = [_]u8{ 0x05, 0xc0, 0x81, 0x08, 0x00, 0x00, 0x00, 0x00, 0x20, 0x7f, 0xeb, 0x03 };
     const inflated = raw_inflate.inflate(&end_only, &out).?;
     try testing.expectEqual(0, inflated.len);
     try testing.expectEqual(end_only.len, inflated.consumed);
     try testing.expectEqual(0, referenceInflate(&end_only, &out));
-    const unused = end_only[0 .. end_only.len - 1] ++ [_]u8{0x0b};
-    try testing.expectEqual(null, raw_inflate.inflate(unused, &out));
-    try testing.expectEqual(null, referenceInflate(unused, &out));
+    try testing.expectEqual(null, raw_inflate.inflate(unused_codeword, &out));
+    try testing.expectEqual(null, referenceInflate(unused_codeword, &out));
 }
 
 const types = @import("types.zig");

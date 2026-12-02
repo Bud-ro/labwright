@@ -719,6 +719,14 @@ pub fn main(init: std.process.Init) !void {
     var refused: usize = 0;
     var walked: usize = 0;
     var opened: usize = 0;
+    var only_linked_opened: usize = 0;
+    var streams_compared: usize = 0;
+    var both_opened: usize = 0;
+    var hand_inflater: lw.codec.Zig = .init;
+    var linked_inflater: lw.codec.Inflater = .init;
+    defer linked_inflater.deinit();
+    var hand_out: std.ArrayList(u8) = .empty;
+    defer hand_out.deinit(gpa);
     var typed: usize = 0;
     var faulted: usize = 0;
     var mapped: usize = 0;
@@ -942,7 +950,8 @@ pub fn main(init: std.process.Init) !void {
                     mutate(random, scratch.items[lw.inflate.envelope.header_len + lw.inflate.envelope.stream_at ..]);
                     if (round % cut_stream_every == 0) scratch.items.len = random.uintLessThan(usize, scratch.items.len + 1);
                     try out.resize(gpa, body.len);
-                    if (lw.inflate.inflateInto(scratch.items, out.items)) |len| {
+                    try hand_out.resize(gpa, body.len);
+                    if (try lw.inflate.inflateInto(scratch.items, out.items)) |len| {
                         opened += 1;
                         var reference: std.Io.Reader = .fixed(scratch.items[lw.inflate.envelope.stream_at + lw.inflate.envelope.header_len ..]);
                         var decompress: std.compress.flate.Decompress = .init(&reference, .raw, &.{});
@@ -951,9 +960,25 @@ pub fn main(init: std.process.Init) !void {
                         const reference_len = decompress.reader.streamRemaining(&sink.writer) catch sink.written().len;
                         if (reference_len < len or !std.mem.eql(u8, sink.written()[0..len], out.items[0..len])) @panic("the inflaters disagree");
                     }
+                    if (lw.codec.selected != .zig and scratch.items.len >= lw.inflate.envelope.stream_at + lw.inflate.envelope.header_len) {
+                        const deflated = scratch.items[lw.inflate.envelope.stream_at + lw.inflate.envelope.header_len ..];
+                        try hand_out.resize(gpa, body.len);
+                        const linked = try linked_inflater.inflate(.raw, deflated, out.items);
+                        const hand = try hand_inflater.inflate(.raw, deflated, hand_out.items);
+                        streams_compared += 1;
+                        if (hand) |inflated| {
+                            const same = if (linked) |other| other.len == inflated.len and other.consumed == inflated.consumed and std.mem.eql(u8, out.items[0..inflated.len], hand_out.items[0..inflated.len]) else false;
+                            if (!same) @panic("the linked codec does not inflate a stream as the Zig decoder does");
+                            both_opened += 1;
+                        } else if (linked != null) {
+                            if (lw.codec.selected != .libdeflate) @panic("the linked codec inflates a stream the Zig decoder refuses");
+                            only_linked_opened += 1;
+                        }
+                    }
                 }
             }
         }
     }
+    std.debug.print("codec={t} streams_compared={d} streams_both_opened={d} streams_only_codec_opened={d}\n", .{ lw.codec.selected, streams_compared, both_opened, only_linked_opened });
     std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d} code_located={d} sections_accounted={d} instance_files={d} instance_files_parsed={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired, code_located, accounted, instance_files, instance_files_parsed });
 }

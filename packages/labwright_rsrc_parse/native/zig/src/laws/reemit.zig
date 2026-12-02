@@ -34,7 +34,7 @@ fn enveloped(arena: Allocator, body: []const u8) Allocator.Error![]const u8 {
 
 fn opens(arena: Allocator, payload: []const u8, body: []const u8) Allocator.Error!bool {
     const back = try arena.alloc(u8, body.len);
-    const len = lw.inflate.inflateInto(payload, back) orelse return false;
+    const len = try lw.inflate.inflateInto(payload, back) orelse return false;
     return len == body.len and std.mem.eql(u8, back, body);
 }
 
