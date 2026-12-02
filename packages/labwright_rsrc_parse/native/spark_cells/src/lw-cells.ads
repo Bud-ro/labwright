@@ -110,12 +110,39 @@ is
    function Tail_Byte (C : Cell; T : Offset) return U8 is (if T = 0 then C.Lead else Id_Of (C.Tag)) with
      Pre => T in 0 .. Pair_Length - 1;
 
-   function Heap_Sound (C : Cell; Pool : Bytes) return Boolean;
+   function Heap_Sound (C : Cell; Pool : Bytes) return Boolean with Inline;
 
-   function Record_Size (C : Cell) return Offset;
+   function Record_Size (C : Cell) return Offset with Inline;
 
    function Record_Byte (C : Cell; Pool : Bytes; T : Offset) return U8 with
-     Pre => Kind_Of (C) in Record_Kind and then Heap_Sound (C, Pool) and then T in 0 .. Record_Size (C) - 1;
+     Inline,
+     Pre  => Kind_Of (C) in Record_Kind and then Heap_Sound (C, Pool) and then T in 0 .. Record_Size (C) - 1;
+
+   function Record_Head (C : Cell) return Offset with Inline;
+
+   procedure Lemma_Record_Payload (C : Cell; Pool : Bytes) with
+     Ghost,
+     Pre  => Kind_Of (C) in Record_Kind and then Heap_Sound (C, Pool),
+     Post =>
+       Record_Head (C) <= Record_Size (C)
+       and then (if Record_Head (C) < Record_Size (C) then First (C) + (Record_Size (C) - Record_Head (C)) <= Pool'Length)
+       and then
+         (for all T in Record_Head (C) .. Record_Size (C) - 1 =>
+            Record_Byte (C, Pool, T) = Pool (First (C) + (T - Record_Head (C))));
+
+   function Record_Matches (C : Cell; Pool : Bytes; File : Bytes; P : Offset; Len : Offset) return Boolean with
+     Pre  => Kind_Of (C) in Record_Kind and then Octets.Fits (File, P, Len),
+     Post =>
+       Record_Matches'Result
+       = (Heap_Sound (C, Pool)
+          and then Record_Size (C) = Len
+          and then (for all T in 0 .. Len - 1 => Record_Byte (C, Pool, T) = File (P + T)));
+
+   procedure Put_Record (C : Cell; Pool : Bytes; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Kind_Of (C) in Record_Kind and then Heap_Sound (C, Pool) and then Octets.Fits (B, At_Offset, Record_Size (C)),
+     Post =>
+       (for all J in At_Offset .. At_Offset + Record_Size (C) - 1 => B (J) = Record_Byte (C, Pool, J - At_Offset))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Record_Size (C));
 
    function Linked (S : Store) return Boolean is
      (for all I in S'Range => (if Is_Parent (S (I)) then First (S (I)) + Count (S (I)) <= I));
@@ -141,6 +168,9 @@ is
 
    function Sound (S : Store; Pool : Bytes) return Boolean is
      (for all I in S'Range => Leaf_Sound (S (I), Pool) and then Frame_Sound (S, I));
+
+   function Is_Sound (S : Store; Pool : Bytes) return Boolean with
+     Post => Is_Sound'Result = Sound (S, Pool);
 
    function Child (S : Store; I : Position; K : Offset) return Position is (First (S (I)) + K) with
      Pre  => Linked (S) and then I in S'Range and then Is_Parent (S (I)) and then K in 0 .. Count (S (I)) - 1,
@@ -290,6 +320,20 @@ is
          (for all T in Prefix_Size (S, I, K) .. Prefix_Size (S, I, K + 1) - 1 =>
             Denote (S, Pool, I, K + 1, T)
             = Denote (S, Pool, Child (S, I, K), Arity (S (Child (S, I, K))), T - Prefix_Size (S, I, K)));
+
+   procedure Lemma_Head_Kept (S : Store; Pool : Bytes; I : Position; K : Offset) with
+     Ghost,
+     Pre                =>
+       Linked (S)
+       and then Sound (S, Pool)
+       and then I in S'Range
+       and then Is_Run (S (I))
+       and then K in 0 .. Arity (S (I))
+       and then Prefix_Size (S, I, K) < Max_Offset,
+     Post               =>
+       Head_Size (S (I)) <= Prefix_Size (S, I, K)
+       and then (for all T in 0 .. Head_Size (S (I)) - 1 => Denote (S, Pool, I, K, T) = Denote (S, Pool, I, 0, T)),
+     Subprogram_Variant => (Decreases => K);
 
    procedure Lemma_Denote_Tail (S : Store; Pool : Bytes; I : Position) with
      Ghost,

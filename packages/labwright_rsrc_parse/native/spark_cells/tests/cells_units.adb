@@ -259,7 +259,7 @@ procedure Cells_Units is
    begin
       Ok := True;
       Lw.Heaps.Decode_Body
-        (Bytes_In, 0, Bytes_In'Length, S, Cell_Count, Parsed_Pool, Byte_Count, Kids, Content, Counts, Ok);
+        (Bytes_In, 0, Bytes_In'Length, S, Cell_Count, Parsed_Pool, Byte_Count, Kids, Content, Counts, True, Ok);
       if not Ok then
          return;
       end if;
@@ -334,6 +334,40 @@ procedure Cells_Units is
               "an image whose BDHb bodies are heaps round-trips");
    end Test_Heap_Image;
 
+   procedure Test_Parse_Retry is
+      Bdhb : constant := 16#4244_4862#;
+      Damaged : Lw.Bytes := Heap_Bytes;
+      Body_Pool : Lw.Bytes (0 .. Pool'Length + Heap_Bytes'Length - 1);
+      Varied : Store := Doc;
+      Length : constant Lw.Offset := Image_Length - 24 + (Heap_Bytes'Length + 7) / 4 * 4;
+      B : Lw.Bytes (0 .. Length - 1) := [others => 16#ee#];
+      Sec_Rels : Lw.Words (0 .. 7);
+      Name_Offsets : Lw.Words (0 .. 7);
+      Order : Lw.Words (0 .. 7);
+      Result : Lw.Images.Status;
+      S : Store (0 .. 127);
+      Kids : Store (0 .. 127);
+      Parsed_Pool : Lw.Bytes (0 .. 511);
+      Scratch : Lw.Bytes (0 .. Length - 1);
+      Cell_Count : Lw.Offset;
+      Byte_Count : Lw.Offset;
+      Parsed_Root : Lw.Position;
+      Counts : Lw.Heaps.Tally := Lw.Heaps.Empty_Tally;
+      use type Lw.U64;
+   begin
+      Damaged (71) := 16#81#;
+      Body_Pool := Pool & Damaged;
+      Varied (11) := (K => Code (Opaque), Lead => 0, Tag => 0, A => Pool'Length, B => Heap_Bytes'Length);
+      Varied (22) := Run_Cell (Block, Bdhb, 2);
+      Lw.Images.Writer.Emit (Varied, Body_Pool, Root, B, Sec_Rels, Name_Offsets, Result);
+      Expect (Result = Lw.Images.Ok, "emit writes an image whose BDHb body holds a record its cell does not reproduce");
+      Lw.Images.Reader.Parse
+        (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids, Counts, Scratch, Parsed_Root,
+         Result);
+      Expect (Result = Lw.Images.Ok and then Counts.Fallbacks = 1 and then Counts.Heaps = 2,
+              "parse retries with the record gate and keeps that record as one opaque cell");
+   end Test_Parse_Retry;
+
    procedure Test_Heap_Frames is
       Bad : Store := Heap_Doc;
       Wide_Pool : Lw.Bytes := Heap_Pool;
@@ -389,6 +423,7 @@ begin
    Test_Deviations;
    Test_Heap_Kinds;
    Test_Heap_Image;
+   Test_Parse_Retry;
    Test_Heap_Frames;
    Test_Unsound;
    if Failures /= 0 then

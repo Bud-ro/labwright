@@ -5,6 +5,22 @@ package Lw.Images.Reader with
   Always_Terminates
 is
 
+   procedure Decode
+     (File         : Bytes;
+      S            : in out Store;
+      Cell_Count   : out Offset;
+      Pool         : in out Bytes;
+      Byte_Count   : out Offset;
+      Order        : in out Words;
+      Sec_Rels     : in out Words;
+      Name_Offsets : in out Words;
+      Kids         : in out Store;
+      Counts       : in out Heaps.Tally;
+      Gate         : Boolean;
+      Root         : out Position;
+      Ok           : out Boolean)
+   with Post => Cell_Count <= S'Length and then Byte_Count <= Pool'Length and then (if Ok then Root < Cell_Count);
+
    procedure Parse
      (File         : Bytes;
       S            : in out Store;

@@ -22,7 +22,7 @@ procedure Cells_Bench is
    use type Lw.Bytes;
    use Corpus_Images;
 
-   type Stage is (Inflate, Parse, Emit);
+   type Stage is (Inflate, Decode, Records, Parse, Emit);
 
    type Store_Access is access Lw.Cells.Store;
    type Words_Access is access Lw.Words;
@@ -66,8 +66,9 @@ procedure Cells_Bench is
       Free (D.Scratch);
    end Release;
 
-   procedure Parse_Image (File : Lw.Bytes; D : out Document) is
+   procedure Parse_Image (File : Lw.Bytes; D : out Document; Which : Stage := Parse) is
       Length : constant Lw.Offset := File'Length;
+      Decoded : Boolean;
       Cells : Lw.Offset := Length / Cells_Per_Byte_Divisor + Spare_Cells;
       Counts : Lw.Heaps.Tally := Lw.Heaps.Empty_Tally;
    begin
@@ -78,21 +79,39 @@ procedure Cells_Bench is
          D.Order := new Lw.Words (0 .. Length / Words_Per_Byte_Divisor + Spare_Words);
          D.Sec_Rels := new Lw.Words (D.Order'Range);
          D.Name_Offsets := new Lw.Words (D.Order'Range);
-         D.Scratch := new Lw.Bytes (0 .. Length - 1);
-         Lw.Images.Reader.Parse
-           (File,
-            D.S.all,
-            D.Cell_Count,
-            D.Pool.all,
-            D.Byte_Count,
-            D.Order.all,
-            D.Sec_Rels.all,
-            D.Name_Offsets.all,
-            D.Kids.all,
-            Counts,
-            D.Scratch.all,
-            D.Root,
-            D.Result);
+         if Which in Decode | Records then
+            Lw.Images.Reader.Decode
+              (File,
+               D.S.all,
+               D.Cell_Count,
+               D.Pool.all,
+               D.Byte_Count,
+               D.Order.all,
+               D.Sec_Rels.all,
+               D.Name_Offsets.all,
+               D.Kids.all,
+               Counts,
+               Which = Records,
+               D.Root,
+               Decoded);
+            D.Result := (if Decoded then Lw.Images.Ok else Lw.Images.Malformed);
+         else
+            D.Scratch := new Lw.Bytes (0 .. Length - 1);
+            Lw.Images.Reader.Parse
+              (File,
+               D.S.all,
+               D.Cell_Count,
+               D.Pool.all,
+               D.Byte_Count,
+               D.Order.all,
+               D.Sec_Rels.all,
+               D.Name_Offsets.all,
+               D.Kids.all,
+               Counts,
+               D.Scratch.all,
+               D.Root,
+               D.Result);
+         end if;
          exit when D.Result /= Lw.Images.Malformed or else Attempt = 2;
          Release (D);
          Retried := Retried + 1;
@@ -160,13 +179,13 @@ procedure Cells_Bench is
                   Free (Image);
                   Stop;
                end;
-            when Parse =>
+            when Decode | Records | Parse =>
                declare
                   D : Document;
                begin
                   Start;
                   if Images (K) /= null then
-                     Parse_Image (Images (K).all, D);
+                     Parse_Image (Images (K).all, D, Which);
                   end if;
                   Release (D);
                   Stop;

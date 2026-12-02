@@ -32,7 +32,8 @@ package body Lw.Images.Writer is
          (if Permuted (S, R, Data_Order) and then Data_Placed (S, R) and then Info_At (S, R) <= B'Length
           then Result = Ok);
 
-   procedure Put_Section (S : Store; Pool : Bytes; R : Position; B : in out Bytes; J : Offset; Pos : Offset; Next : Offset)
+   procedure Put_Section
+     (S : Store; Pool : Bytes; R : Position; B : in out Bytes; J : Offset; Pos : Offset; Length : Offset; Next : Offset)
    with
      Pre  =>
        Shaped (S, R)
@@ -43,7 +44,8 @@ package body Lw.Images.Writer is
        and then Next <= U32_Last
        and then Next <= B'Length
        and then Pos <= Next
-       and then Content_Size (S, R, Order_Of (S, R, Data_Order, J)) <= U32_Last
+       and then Length = Content_Size (S, R, Order_Of (S, R, Data_Order, J))
+       and then Length <= U32_Last
        and then Section_End (S, R, J) = Pos + Word_Size + Content_Size (S, R, Order_Of (S, R, Data_Order, J))
        and then Section_End (S, R, J) <= Next,
      Post => Section_Image (S, Pool, R, B, J) and then Octets.Unchanged_Outside (B'Old, B, Pos, Next - Pos);
@@ -329,7 +331,7 @@ package body Lw.Images.Writer is
             return;
          end if;
          Before := B;
-         Put_Section (S, Pool, R, B, J, Pos, Next);
+         Put_Section (S, Pool, R, B, J, Pos, Length, Next);
          pragma Assert (Agree (Before, B, Header_Size, Pos));
          Frames.Sections (S, Pool, R, Before, B, J, Pos);
          Sec_Rels (K) := U64 (Pos - Header_Size);
@@ -358,10 +360,10 @@ package body Lw.Images.Writer is
       Result := Ok;
    end Put_Data;
 
-   procedure Put_Section (S : Store; Pool : Bytes; R : Position; B : in out Bytes; J : Offset; Pos : Offset; Next : Offset)
+   procedure Put_Section
+     (S : Store; Pool : Bytes; R : Position; B : in out Bytes; J : Offset; Pos : Offset; Length : Offset; Next : Offset)
    is
       Content_Cell : constant Position := Field (S, R, Order_Of (S, R, Data_Order, J), Content);
-      Length : constant Offset := Lw.Cells.Writer.Measure (S, Content_Cell);
       Middle : Bytes := B with Ghost;
    begin
       Lw.Cells.Writer.Put_Word (B, Pos, U32 (Length));
@@ -664,7 +666,7 @@ package body Lw.Images.Writer is
       Snapshot : Bytes := B with Ghost;
    begin
       Result := Malformed;
-      if not (Shaped (S, R) and then Sound (S, Pool)) then
+      if not (Shaped (S, R) and then Is_Sound (S, Pool)) then
          return;
       end if;
       if Sec_Rels'Length < Section_Count (S, R) or else Name_Offsets'Length < Section_Count (S, R) then

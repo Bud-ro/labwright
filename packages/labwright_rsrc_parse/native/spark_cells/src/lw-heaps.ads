@@ -34,6 +34,7 @@ is
       Kids       : in out Store;
       Content    : out Cell;
       Counts     : in out Tally;
+      Gate       : Boolean;
       Ok         : in out Boolean)
    with
      Pre  =>

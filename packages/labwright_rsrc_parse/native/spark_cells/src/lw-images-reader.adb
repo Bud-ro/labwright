@@ -129,6 +129,7 @@ package body Lw.Images.Reader is
       Byte_Count  : in out Offset;
       Kids        : in out Store;
       Counts      : in out Heaps.Tally;
+      Gate        : Boolean;
       Run_Start   : out Offset;
       Sec_Rel     : out Word_Value;
       Name_Offset : out Word_Value;
@@ -149,6 +150,7 @@ package body Lw.Images.Reader is
       Byte_Count  : in out Offset;
       Kids        : in out Store;
       Counts      : in out Heaps.Tally;
+      Gate        : Boolean;
       Run_Start   : out Offset;
       Sec_Rel     : out Word_Value;
       Name_Offset : out Word_Value;
@@ -188,6 +190,7 @@ package body Lw.Images.Reader is
             Kids,
             Content,
             Counts,
+            Gate,
             Ok);
       else
          Append_Bytes (File, Header_Size + Sec_Rel + Word_Size, Body_Length, Pool, Byte_Count, Start, Ok);
@@ -220,6 +223,7 @@ package body Lw.Images.Reader is
       Byte_Count    : in out Offset;
       Kids          : in out Store;
       Counts        : in out Heaps.Tally;
+      Gate          : Boolean;
       Runs          : in out Words;
       Sec_Rels      : in out Words;
       Name_Offsets  : in out Words;
@@ -253,6 +257,7 @@ package body Lw.Images.Reader is
       Byte_Count    : in out Offset;
       Kids          : in out Store;
       Counts        : in out Heaps.Tally;
+      Gate          : Boolean;
       Runs          : in out Words;
       Sec_Rels      : in out Words;
       Name_Offsets  : in out Words;
@@ -299,6 +304,7 @@ package body Lw.Images.Reader is
                Byte_Count,
                Kids,
                Counts,
+               Gate,
                Run_Start,
                Sec_Rel,
                Name_Offset,
@@ -596,21 +602,7 @@ package body Lw.Images.Reader is
       Name_Offsets : in out Words;
       Kids         : in out Store;
       Counts       : in out Heaps.Tally;
-      Root         : out Position;
-      Ok           : out Boolean)
-   with Post => Cell_Count <= S'Length and then Byte_Count <= Pool'Length and then (if Ok then Root < Cell_Count);
-
-   procedure Decode
-     (File         : Bytes;
-      S            : in out Store;
-      Cell_Count   : out Offset;
-      Pool         : in out Bytes;
-      Byte_Count   : out Offset;
-      Order        : in out Words;
-      Sec_Rels     : in out Words;
-      Name_Offsets : in out Words;
-      Kids         : in out Store;
-      Counts       : in out Heaps.Tally;
+      Gate         : Boolean;
       Root         : out Position;
       Ok           : out Boolean)
    is
@@ -666,6 +658,7 @@ package body Lw.Images.Reader is
          Byte_Count,
          Kids,
          Counts,
+         Gate,
          Order,
          Sec_Rels,
          Name_Offsets,
@@ -718,6 +711,67 @@ package body Lw.Images.Reader is
       Root := Cell_Count - 1;
    end Decode;
 
+   procedure Attempt
+     (File         : Bytes;
+      S            : in out Store;
+      Cell_Count   : out Offset;
+      Pool         : in out Bytes;
+      Byte_Count   : out Offset;
+      Order        : in out Words;
+      Sec_Rels     : in out Words;
+      Name_Offsets : in out Words;
+      Kids         : in out Store;
+      Counts       : in out Heaps.Tally;
+      Scratch      : in out Bytes;
+      Gate         : Boolean;
+      Root         : out Position;
+      Result       : out Status)
+   with
+     Pre  => Scratch'Length = File'Length,
+     Post =>
+       Cell_Count <= S'Length
+       and then Byte_Count <= Pool'Length
+       and then
+         (if Result = Ok
+          then
+            Root < Cell_Count
+            and then Image_Encodes (S (0 .. Cell_Count - 1), Pool (0 .. Byte_Count - 1), Root, File)
+            and then Sec_Rels'Length >= Section_Count (S (0 .. Cell_Count - 1), Root)
+            and then Name_Offsets'Length >= Section_Count (S (0 .. Cell_Count - 1), Root));
+
+   procedure Attempt
+     (File         : Bytes;
+      S            : in out Store;
+      Cell_Count   : out Offset;
+      Pool         : in out Bytes;
+      Byte_Count   : out Offset;
+      Order        : in out Words;
+      Sec_Rels     : in out Words;
+      Name_Offsets : in out Words;
+      Kids         : in out Store;
+      Counts       : in out Heaps.Tally;
+      Scratch      : in out Bytes;
+      Gate         : Boolean;
+      Root         : out Position;
+      Result       : out Status)
+   is
+      Decoded : Boolean;
+   begin
+      Decode (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids, Counts, Gate, Root, Decoded);
+      if not Decoded then
+         Result := Malformed;
+         return;
+      end if;
+      Writer.Emit (S (0 .. Cell_Count - 1), Pool (0 .. Byte_Count - 1), Root, Scratch, Sec_Rels, Name_Offsets, Result);
+      if Result /= Ok then
+         Result := Not_Reproduced;
+      elsif Scratch /= File then
+         Result := Not_Reproduced;
+      else
+         Frames.Whole (S (0 .. Cell_Count - 1), Pool (0 .. Byte_Count - 1), Root, Scratch, File);
+      end if;
+   end Attempt;
+
    procedure Parse
      (File         : Bytes;
       S            : in out Store;
@@ -733,20 +787,14 @@ package body Lw.Images.Reader is
       Root         : out Position;
       Result       : out Status)
    is
-      Decoded : Boolean;
+      Before : constant Heaps.Tally := Counts;
    begin
-      Decode (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids, Counts, Root, Decoded);
-      if not Decoded then
-         Result := Malformed;
-         return;
-      end if;
-      Writer.Emit (S (0 .. Cell_Count - 1), Pool (0 .. Byte_Count - 1), Root, Scratch, Sec_Rels, Name_Offsets, Result);
+      Attempt
+        (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids, Counts, Scratch, False, Root, Result);
       if Result /= Ok then
-         Result := Not_Reproduced;
-      elsif Scratch /= File then
-         Result := Not_Reproduced;
-      else
-         Frames.Whole (S (0 .. Cell_Count - 1), Pool (0 .. Byte_Count - 1), Root, Scratch, File);
+         Counts := Before;
+         Attempt
+           (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids, Counts, Scratch, True, Root, Result);
       end if;
    end Parse;
 

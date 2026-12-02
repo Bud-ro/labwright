@@ -69,6 +69,17 @@ package body Lw.Cells is
           and then (for all K in First (S (I)) .. First (S (I)) + Count (S (I)) - 1 => Kind_Of (S (K)) = Item),
         when others => True);
 
+   function Is_Sound (S : Store; Pool : Bytes) return Boolean is
+   begin
+      for I in S'Range loop
+         if not (Leaf_Sound (S (I), Pool) and then Frame_Sound (S, I)) then
+            return False;
+         end if;
+         pragma Loop_Invariant (for all J in S'First .. I => Leaf_Sound (S (J), Pool) and then Frame_Sound (S, J));
+      end loop;
+      return True;
+   end Is_Sound;
+
    function Record_Size (C : Cell) return Offset is
      (case Kind_Of (C) is
         when Scalar => Pair_Length + Scalar_Width (C),
@@ -93,7 +104,7 @@ package body Lw.Cells is
       else Be_Byte (V, Be32_Word, T - Wide_Value_At))
    with Pre => T in 0 .. Oid_Size (V, Alt) - 1;
 
-   function Counted_Byte (C : Cell; Pool : Bytes; T : Offset) return U8 is
+   function Counted_Fixed_Byte (C : Cell; T : Offset) return U8 is
      (if T < Pair_Length then Pair_Byte (C, T)
       elsif T < Pair_Length + Length_Size (C)
       then
@@ -101,11 +112,13 @@ package body Lw.Cells is
          elsif T = Pair_Length then Escaped_Length
          elsif T = Pair_Length + 1 then U8 (Payload_Length (C) / 2 ** U8_Bits mod 2 ** U8_Bits)
          else U8 (Payload_Length (C) mod 2 ** U8_Bits))
-      elsif Kind_Of (C) in Rect | Real
-      then
-        (if T - Pair_Length - Length_Size (C) < Rect_Half
-         then Be_Byte (C.A, Be32_Word, T - Pair_Length - Length_Size (C))
-         else Be_Byte (C.B, Be32_Word, T - Pair_Length - Length_Size (C) - Rect_Half))
+      elsif T - Pair_Length - Length_Size (C) < Rect_Half
+      then Be_Byte (C.A, Be32_Word, T - Pair_Length - Length_Size (C))
+      else Be_Byte (C.B, Be32_Word, T - Pair_Length - Length_Size (C) - Rect_Half))
+   with Pre => T in 0 .. Pair_Length + Length_Size (C) + Rect_Length - 1;
+
+   function Counted_Byte (C : Cell; Pool : Bytes; T : Offset) return U8 is
+     (if T < Pair_Length + Length_Size (C) or else Kind_Of (C) in Rect | Real then Counted_Fixed_Byte (C, T)
       else Pool (First (C) + T - Pair_Length - Length_Size (C)))
    with
      Pre =>
@@ -157,6 +170,410 @@ package body Lw.Cells is
         when Words => Words_Byte (C, Pool, T),
         when others => Item_Byte (C, T));
 
+   function Record_Head (C : Cell) return Offset is
+     (case Kind_Of (C) is
+        when Counted | Counted_Text => Pair_Length + Length_Size (C),
+        when Words => (if Has (C.Tag, Short) then Typed_Head + 1 else Record_Size (C)),
+        when others => Record_Size (C));
+
+   procedure Lemma_Record_Payload (C : Cell; Pool : Bytes) is null;
+
+   Max_Head : constant := 16;
+
+   function Record_Image (C : Cell; Pool : Bytes; B : Bytes; At_Offset : Offset; Upto : Offset) return Boolean is
+     (for all J in At_Offset .. At_Offset + Upto - 1 => B (J) = Record_Byte (C, Pool, J - At_Offset))
+   with
+     Ghost,
+     Pre =>
+       Kind_Of (C) in Record_Kind
+       and then Heap_Sound (C, Pool)
+       and then Upto <= Record_Size (C)
+       and then Octets.Fits (B, At_Offset, Upto);
+
+   procedure Lemma_Scalar_Bytes (C : Cell; Pool : Bytes) with
+     Ghost,
+     Pre  => Kind_Of (C) = Scalar and then Heap_Sound (C, Pool),
+     Post =>
+       Record_Head (C) = Pair_Length + Scalar_Width (C)
+       and then (for all T in Offset range 0 .. Pair_Length - 1 => Record_Byte (C, Pool, T) = Pair_Byte (C, T))
+       and then
+         (for all T in Pair_Length .. Record_Head (C) - 1 =>
+            Record_Byte (C, Pool, T) = Value_Byte (C, T - Pair_Length));
+
+   procedure Lemma_Counted_Bytes (C : Cell; Pool : Bytes) with
+     Ghost,
+     Pre  => Kind_Of (C) in Counted | Counted_Text | Rect | Real and then Heap_Sound (C, Pool),
+     Post =>
+       Record_Head (C) = Pair_Length + Length_Size (C) + (if Kind_Of (C) in Rect | Real then Rect_Length else 0)
+       and then (for all T in 0 .. Record_Head (C) - 1 => Record_Byte (C, Pool, T) = Counted_Fixed_Byte (C, T));
+
+   procedure Lemma_Ref_Bytes (C : Cell; Pool : Bytes) with
+     Ghost,
+     Pre  => Kind_Of (C) = Ref and then Heap_Sound (C, Pool),
+     Post =>
+       Record_Head (C) = List_Head + Oid_Size (C.A, Alternate_Form (C))
+       and then (for all T in 0 .. Record_Head (C) - 1 => Record_Byte (C, Pool, T) = Ref_Byte (C, T));
+
+   procedure Lemma_Open_Bytes (C : Cell; Pool : Bytes) with
+     Ghost,
+     Pre  => Kind_Of (C) = Open and then Heap_Sound (C, Pool),
+     Post =>
+       Record_Head (C) = Open_Oid_At + Oid_Size (C.B, Alternate_Form (C))
+       and then (for all T in 0 .. Record_Head (C) - 1 => Record_Byte (C, Pool, T) = Open_Byte (C, T));
+
+   procedure Lemma_Item_Bytes (C : Cell; Pool : Bytes) with
+     Ghost,
+     Pre  => Kind_Of (C) = Item and then Heap_Sound (C, Pool),
+     Post =>
+       Record_Head (C) = Record_Size (C)
+       and then (for all T in 0 .. Record_Head (C) - 1 => Record_Byte (C, Pool, T) = Item_Byte (C, T));
+
+   procedure Lemma_Long_Words (C : Cell; Pool : Bytes; E : Offset) with
+     Ghost,
+     Pre  =>
+       Kind_Of (C) = Words and then Heap_Sound (C, Pool) and then not Has (C.Tag, Short) and then E in 0 .. Elements (C) - 1,
+     Post =>
+       Record_Byte (C, Pool, Typed_Head + Long_Element * E) = Item_Tag (C)
+       and then Record_Byte (C, Pool, Typed_Head + Long_Element * E + 1) = Pool (First (C) + Element_Size * E)
+       and then Record_Byte (C, Pool, Typed_Head + Long_Element * E + 2) = Pool (First (C) + Element_Size * E + 1);
+
+   procedure Lemma_Scalar_Bytes (C : Cell; Pool : Bytes) is null;
+   procedure Lemma_Counted_Bytes (C : Cell; Pool : Bytes) is null;
+   procedure Lemma_Ref_Bytes (C : Cell; Pool : Bytes) is null;
+   procedure Lemma_Open_Bytes (C : Cell; Pool : Bytes) is null;
+   procedure Lemma_Item_Bytes (C : Cell; Pool : Bytes) is null;
+
+   procedure Lemma_Long_Words (C : Cell; Pool : Bytes; E : Offset) is null;
+
+   procedure Put_Pair (C : Cell; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Octets.Fits (B, At_Offset, Pair_Length),
+     Post =>
+       (for all J in At_Offset .. At_Offset + Pair_Length - 1 => B (J) = Pair_Byte (C, J - At_Offset))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Pair_Length);
+
+   procedure Put_Oid (V : U32; Alt : Boolean; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Octets.Fits (B, At_Offset, Oid_Size (V, Alt)),
+     Post =>
+       (for all J in At_Offset .. At_Offset + Oid_Size (V, Alt) - 1 => B (J) = Oid_Byte (V, Alt, J - At_Offset))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Oid_Size (V, Alt));
+
+   procedure Put_Counted_Head (C : Cell; B : in out Bytes; At_Offset : Offset; Head : Offset) with
+     Pre  =>
+       Head = Pair_Length + Length_Size (C) + (if Kind_Of (C) in Rect | Real then Rect_Length else 0)
+       and then Octets.Fits (B, At_Offset, Head),
+     Post =>
+       (for all J in At_Offset .. At_Offset + Head - 1 => B (J) = Counted_Fixed_Byte (C, J - At_Offset))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Head);
+
+   procedure Put_Ref_Head (C : Cell; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Octets.Fits (B, At_Offset, List_Head + Oid_Size (C.A, Alternate_Form (C))),
+     Post =>
+       (for all J in At_Offset .. At_Offset + List_Head + Oid_Size (C.A, Alternate_Form (C)) - 1 =>
+          B (J) = Ref_Byte (C, J - At_Offset))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, List_Head + Oid_Size (C.A, Alternate_Form (C)));
+
+   procedure Put_Open_Head (C : Cell; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Octets.Fits (B, At_Offset, Open_Oid_At + Oid_Size (C.B, Alternate_Form (C))),
+     Post =>
+       (for all J in At_Offset .. At_Offset + Open_Oid_At + Oid_Size (C.B, Alternate_Form (C)) - 1 =>
+          B (J) = Open_Byte (C, J - At_Offset))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Open_Oid_At + Oid_Size (C.B, Alternate_Form (C)));
+
+   procedure Put_Item_Head (C : Cell; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Kind_Of (C) = Item and then Octets.Fits (B, At_Offset, Record_Size (C)),
+     Post =>
+       (for all J in At_Offset .. At_Offset + Record_Size (C) - 1 => B (J) = Item_Byte (C, J - At_Offset))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Record_Size (C));
+
+   procedure Put_Scalar_Head (C : Cell; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Octets.Fits (B, At_Offset, Pair_Length + Scalar_Width (C)),
+     Post =>
+       (for all J in At_Offset .. At_Offset + Pair_Length - 1 => B (J) = Pair_Byte (C, J - At_Offset))
+       and then
+         (for all J in At_Offset + Pair_Length .. At_Offset + Pair_Length + Scalar_Width (C) - 1 =>
+            B (J) = Value_Byte (C, J - At_Offset - Pair_Length))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Pair_Length + Scalar_Width (C));
+
+   procedure Put_Words_Head (C : Cell; Pool : Bytes; B : in out Bytes; At_Offset : Offset) with
+     Pre  => Kind_Of (C) = Words and then Heap_Sound (C, Pool) and then Octets.Fits (B, At_Offset, Record_Head (C)),
+     Post =>
+       Record_Head (C) <= Record_Size (C)
+       and then Record_Image (C, Pool, B, At_Offset, Record_Head (C))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Record_Head (C));
+
+   procedure Put_Record_Head (C : Cell; Pool : Bytes; B : in out Bytes; At_Offset : Offset) with
+     Pre  =>
+       Kind_Of (C) in Record_Kind and then Heap_Sound (C, Pool) and then Octets.Fits (B, At_Offset, Record_Head (C)),
+     Post =>
+       Record_Head (C) <= Record_Size (C)
+       and then Record_Image (C, Pool, B, At_Offset, Record_Head (C))
+       and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Record_Head (C));
+
+   function Head_Matches (C : Cell; Pool : Bytes; File : Bytes; P : Offset; Head : Offset) return Boolean with
+     Pre  =>
+       Kind_Of (C) in Record_Kind
+       and then Heap_Sound (C, Pool)
+       and then Head <= Record_Size (C)
+       and then Octets.Fits (File, P, Head),
+     Post => Head_Matches'Result = (for all T in 0 .. Head - 1 => Record_Byte (C, Pool, T) = File (P + T));
+
+   function Bytes_Match (Pool : Bytes; From : Offset; File : Bytes; P : Offset; Length : Offset) return Boolean with
+     Pre  => Octets.Fits (Pool, From, Length) and then Octets.Fits (File, P, Length),
+     Post => Bytes_Match'Result = (for all T in 0 .. Length - 1 => Pool (From + T) = File (P + T));
+
+   function Tail_Matches (Pool : Bytes; From : Offset; File : Bytes; P : Offset; Head : Offset; Len : Offset)
+     return Boolean
+   with
+     Pre  => Head <= Len and then Octets.Fits (Pool, From, Len - Head) and then Octets.Fits (File, P, Len),
+     Post => Tail_Matches'Result = (for all T in Head .. Len - 1 => Pool (From + (T - Head)) = File (P + T));
+
+   function Tail_Matches (Pool : Bytes; From : Offset; File : Bytes; P : Offset; Head : Offset; Len : Offset)
+     return Boolean is
+   begin
+      for T in Head .. Len - 1 loop
+         if Pool (From + (T - Head)) /= File (P + T) then
+            return False;
+         end if;
+         pragma Loop_Invariant (for all U in Head .. T => Pool (From + (U - Head)) = File (P + U));
+      end loop;
+      return True;
+   end Tail_Matches;
+
+   procedure Put_Pair (C : Cell; B : in out Bytes; At_Offset : Offset) is
+   begin
+      B (At_Offset) := C.Lead;
+      B (At_Offset + 1) := Id_Of (C.Tag);
+   end Put_Pair;
+
+   procedure Put_Oid (V : U32; Alt : Boolean; B : in out Bytes; At_Offset : Offset) is
+   begin
+      if Narrow (V, Alt) then
+         B (At_Offset) := Be_Byte (V, Be16_Word, 0);
+         B (At_Offset + 1) := Be_Byte (V, Be16_Word, 1);
+      else
+         B (At_Offset) := Wide_Escape;
+         B (At_Offset + 1) := 0;
+         B (At_Offset + 2) := Be_Byte (V, Be32_Word, 0);
+         B (At_Offset + 3) := Be_Byte (V, Be32_Word, 1);
+         B (At_Offset + 4) := Be_Byte (V, Be32_Word, 2);
+         B (At_Offset + 5) := Be_Byte (V, Be32_Word, 3);
+      end if;
+   end Put_Oid;
+
+   procedure Put_Counted_Head (C : Cell; B : in out Bytes; At_Offset : Offset; Head : Offset) is
+      Length_At : constant Offset := At_Offset + Pair_Length;
+      Body_At : constant Offset := Length_At + Length_Size (C);
+   begin
+      Put_Pair (C, B, At_Offset);
+      if Escaped (C) then
+         B (Length_At) := Escaped_Length;
+         B (Length_At + 1) := U8 (Payload_Length (C) / 2 ** U8_Bits mod 2 ** U8_Bits);
+         B (Length_At + 2) := U8 (Payload_Length (C) mod 2 ** U8_Bits);
+      else
+         B (Length_At) := U8 (Payload_Length (C) mod 2 ** U8_Bits);
+      end if;
+      pragma Assert (for all J in At_Offset .. Body_At - 1 => B (J) = Counted_Fixed_Byte (C, J - At_Offset));
+      if Head > Body_At - At_Offset then
+         for T in Offset range 0 .. Rect_Half - 1 loop
+            B (Body_At + T) := Be_Byte (C.A, Be32_Word, T);
+            B (Body_At + Rect_Half + T) := Be_Byte (C.B, Be32_Word, T);
+            pragma Loop_Invariant
+              (for all U in 0 .. T =>
+                 B (Body_At + U) = Be_Byte (C.A, Be32_Word, U)
+                 and then B (Body_At + Rect_Half + U) = Be_Byte (C.B, Be32_Word, U));
+            pragma Loop_Invariant
+              (for all J in At_Offset .. Body_At - 1 => B (J) = Counted_Fixed_Byte (C, J - At_Offset));
+            pragma Loop_Invariant
+              (for all J in B'Range => (if J < At_Offset or else J >= At_Offset + Head then B (J) = B'Loop_Entry (J)));
+         end loop;
+      end if;
+   end Put_Counted_Head;
+
+   procedure Put_Ref_Head (C : Cell; B : in out Bytes; At_Offset : Offset) is
+   begin
+      Put_Pair (C, B, At_Offset);
+      B (At_Offset + Count_At) := Ref_Items;
+      B (At_Offset + List_Tag_At) := Oid_Tag;
+      pragma Assert (for all J in At_Offset .. At_Offset + List_Head - 1 => B (J) = Ref_Byte (C, J - At_Offset));
+      Put_Oid (C.A, Alternate_Form (C), B, At_Offset + List_Head);
+   end Put_Ref_Head;
+
+   procedure Put_Open_Head (C : Cell; B : in out Bytes; At_Offset : Offset) is
+   begin
+      Put_Pair (C, B, At_Offset);
+      B (At_Offset + Count_At) := Open_Items;
+      B (At_Offset + List_Tag_At) := Long_Tag;
+      B (At_Offset + List_Head) := Be_Byte (C.A, Be16_Word, 0);
+      B (At_Offset + List_Head + 1) := Be_Byte (C.A, Be16_Word, 1);
+      B (At_Offset + List_Head + Class_Size) := Oid_Tag;
+      pragma Assert (for all J in At_Offset .. At_Offset + Open_Oid_At - 1 => B (J) = Open_Byte (C, J - At_Offset));
+      Put_Oid (C.B, Alternate_Form (C), B, At_Offset + Open_Oid_At);
+   end Put_Open_Head;
+
+   procedure Put_Item_Head (C : Cell; B : in out Bytes; At_Offset : Offset) is
+   begin
+      B (At_Offset) := C.Lead;
+      if C.Lead = Oid_Tag then
+         Put_Oid (C.A, Alternate_Form (C), B, At_Offset + 1);
+      else
+         B (At_Offset + 1) := Be_Byte (C.A, Be16_Word, 0);
+         B (At_Offset + 2) := Be_Byte (C.A, Be16_Word, 1);
+      end if;
+   end Put_Item_Head;
+
+   procedure Put_Scalar_Head (C : Cell; B : in out Bytes; At_Offset : Offset) is
+   begin
+      Put_Pair (C, B, At_Offset);
+      for T in 0 .. Scalar_Width (C) - 1 loop
+         B (At_Offset + Pair_Length + T) := Value_Byte (C, T);
+         pragma Loop_Invariant
+           (for all J in At_Offset + Pair_Length .. At_Offset + Pair_Length + T =>
+              B (J) = Value_Byte (C, J - At_Offset - Pair_Length));
+         pragma Loop_Invariant
+           (for all J in At_Offset .. At_Offset + Pair_Length - 1 => B (J) = Pair_Byte (C, J - At_Offset));
+         pragma Loop_Invariant
+           (for all J in B'Range =>
+              (if J < At_Offset or else J > At_Offset + Pair_Length + T then B (J) = B'Loop_Entry (J)));
+      end loop;
+   end Put_Scalar_Head;
+
+   procedure Put_Words_Head (C : Cell; Pool : Bytes; B : in out Bytes; At_Offset : Offset) is
+      Items_At : constant Offset := At_Offset + Typed_Head;
+   begin
+      Put_Pair (C, B, At_Offset);
+      B (At_Offset + Count_At) := U8 (Elements (C) mod 2 ** U8_Bits);
+      pragma Assert (Record_Image (C, Pool, B, At_Offset, Typed_Head));
+      if Has (C.Tag, Short) then
+         B (Items_At) := Short_Tag;
+         return;
+      end if;
+      for E in 0 .. Elements (C) - 1 loop
+         B (Items_At + Long_Element * E) := Item_Tag (C);
+         B (Items_At + Long_Element * E + 1) := Pool (First (C) + Element_Size * E);
+         B (Items_At + Long_Element * E + 2) := Pool (First (C) + Element_Size * E + 1);
+         Lemma_Long_Words (C, Pool, E);
+         pragma Assert
+           (for all J in Items_At + Long_Element * E .. Items_At + Long_Element * E + 2 =>
+              B (J) = Record_Byte (C, Pool, J - At_Offset));
+         pragma Loop_Invariant (Record_Image (C, Pool, B, At_Offset, Typed_Head + Long_Element * (E + 1)));
+         pragma Loop_Invariant
+           (for all J in B'Range =>
+              (if J < At_Offset or else J >= Items_At + Long_Element * (E + 1) then B (J) = B'Loop_Entry (J)));
+      end loop;
+   end Put_Words_Head;
+
+   procedure Put_Record_Head (C : Cell; Pool : Bytes; B : in out Bytes; At_Offset : Offset) is
+   begin
+      Lemma_Record_Payload (C, Pool);
+      case Kind_Of (C) is
+         when Scalar =>
+            Lemma_Scalar_Bytes (C, Pool);
+            Put_Scalar_Head (C, B, At_Offset);
+            pragma Assert (Record_Image (C, Pool, B, At_Offset, Record_Head (C)));
+         when Counted | Counted_Text | Rect | Real =>
+            Lemma_Counted_Bytes (C, Pool);
+            Put_Counted_Head (C, B, At_Offset, Record_Head (C));
+            pragma Assert (Record_Image (C, Pool, B, At_Offset, Record_Head (C)));
+         when Ref =>
+            Lemma_Ref_Bytes (C, Pool);
+            Put_Ref_Head (C, B, At_Offset);
+            pragma Assert (Record_Image (C, Pool, B, At_Offset, Record_Head (C)));
+         when Open =>
+            Lemma_Open_Bytes (C, Pool);
+            Put_Open_Head (C, B, At_Offset);
+            pragma Assert (Record_Image (C, Pool, B, At_Offset, Record_Head (C)));
+         when Words =>
+            Put_Words_Head (C, Pool, B, At_Offset);
+         when others =>
+            Lemma_Item_Bytes (C, Pool);
+            Put_Item_Head (C, B, At_Offset);
+            pragma Assert (Record_Image (C, Pool, B, At_Offset, Record_Head (C)));
+      end case;
+   end Put_Record_Head;
+
+   function Head_Matches (C : Cell; Pool : Bytes; File : Bytes; P : Offset; Head : Offset) return Boolean is
+   begin
+      for T in 0 .. Head - 1 loop
+         if Record_Byte (C, Pool, T) /= File (P + T) then
+            return False;
+         end if;
+         pragma Loop_Invariant (for all U in 0 .. T => Record_Byte (C, Pool, U) = File (P + U));
+      end loop;
+      return True;
+   end Head_Matches;
+
+   function Bytes_Match (Pool : Bytes; From : Offset; File : Bytes; P : Offset; Length : Offset) return Boolean is
+   begin
+      for T in 0 .. Length - 1 loop
+         if Pool (From + T) /= File (P + T) then
+            return False;
+         end if;
+         pragma Loop_Invariant (for all U in 0 .. T => Pool (From + U) = File (P + U));
+      end loop;
+      return True;
+   end Bytes_Match;
+
+   function Head_Image_Matches (C : Cell; Pool : Bytes; File : Bytes; P : Offset; Head : Offset) return Boolean with
+     Pre  =>
+       Kind_Of (C) in Record_Kind
+       and then Heap_Sound (C, Pool)
+       and then Head = Record_Head (C)
+       and then Head <= Record_Size (C)
+       and then Head <= Max_Head
+       and then Octets.Fits (File, P, Head),
+     Post => Head_Image_Matches'Result = (for all T in 0 .. Head - 1 => Record_Byte (C, Pool, T) = File (P + T));
+
+   function Head_Image_Matches (C : Cell; Pool : Bytes; File : Bytes; P : Offset; Head : Offset) return Boolean is
+      Image : Bytes (0 .. Max_Head - 1) := [others => 0];
+   begin
+      Put_Record_Head (C, Pool, Image, 0);
+      return Bytes_Match (Image, 0, File, P, Head);
+   end Head_Image_Matches;
+
+   function Record_Matches (C : Cell; Pool : Bytes; File : Bytes; P : Offset; Len : Offset) return Boolean is
+      Head : Offset;
+      Head_Ok : Boolean;
+      Body_Ok : Boolean;
+   begin
+      if not Heap_Sound (C, Pool) or else Record_Size (C) /= Len then
+         return False;
+      end if;
+      Lemma_Record_Payload (C, Pool);
+      Head := Record_Head (C);
+      if Head <= Max_Head then
+         Head_Ok := Head_Image_Matches (C, Pool, File, P, Head);
+      else
+         Head_Ok := Head_Matches (C, Pool, File, P, Head);
+      end if;
+      if not Head_Ok then
+         pragma Assert (not (for all T in 0 .. Head - 1 => Record_Byte (C, Pool, T) = File (P + T)));
+         return False;
+      end if;
+      if Head = Len then
+         return True;
+      end if;
+      Body_Ok := Tail_Matches (Pool, First (C), File, P, Head, Len);
+      pragma Assert
+        (Body_Ok = (for all T in Head .. Len - 1 => Record_Byte (C, Pool, T) = File (P + T)));
+      return Body_Ok;
+   end Record_Matches;
+
+   procedure Put_Record (C : Cell; Pool : Bytes; B : in out Bytes; At_Offset : Offset) is
+      Size : constant Offset := Record_Size (C);
+      Head : constant Offset := Record_Head (C);
+   begin
+      Lemma_Record_Payload (C, Pool);
+      Put_Record_Head (C, Pool, B, At_Offset);
+      if Head < Size then
+         B (At_Offset + Head .. At_Offset + Size - 1) := Pool (First (C) .. First (C) + (Size - Head) - 1);
+         pragma Assert
+           (for all J in At_Offset + Head .. At_Offset + Size - 1 => B (J) = Pool (First (C) + (J - At_Offset - Head)));
+         pragma Assert
+           (for all J in At_Offset + Head .. At_Offset + Size - 1 => B (J) = Record_Byte (C, Pool, J - At_Offset));
+      end if;
+      pragma Assert (Record_Image (C, Pool, B, At_Offset, Head));
+   end Put_Record;
+
    function Prefix_Size (S : Store; I : Position; K : Offset) return Offset is
      (if not Is_Run (S (I)) then Leaf_Size (S (I))
       elsif K = 0 then Head_Size (S (I))
@@ -187,6 +604,14 @@ package body Lw.Cells is
    procedure Lemma_Denote_Extends (S : Store; Pool : Bytes; I : Position; K : Offset) is null;
 
    procedure Lemma_Denote_Tail (S : Store; Pool : Bytes; I : Position) is null;
+
+   procedure Lemma_Head_Kept (S : Store; Pool : Bytes; I : Position; K : Offset) is
+   begin
+      if K > 0 then
+         pragma Assert (Prefix_Size (S, I, K - 1) <= Prefix_Size (S, I, K));
+         Lemma_Head_Kept (S, Pool, I, K - 1);
+      end if;
+   end Lemma_Head_Kept;
 
    procedure Lemma_Prefix_Below (S : Store; I : Position; K : Offset) is
    begin

@@ -696,11 +696,20 @@ package body Lw.Heaps is
    end Decode_Record;
 
    function Leaf_Reproduces (C : Cell; Pool : Bytes; File : Bytes; P : Offset; Len : Offset) return Boolean is
-     (Leaf_Sound (C, Pool)
-      and then not Is_Run (C)
-      and then Leaf_Size (C) = Len
-      and then (for all T in 0 .. Len - 1 => Leaf_Byte (C, Pool, T) = File (P + T)))
-   with Pre => Octets.Fits (File, P, Len);
+     (if Kind_Of (C) in Record_Kind then Record_Matches (C, Pool, File, P, Len)
+      else
+        Leaf_Sound (C, Pool)
+        and then not Is_Run (C)
+        and then Leaf_Size (C) = Len
+        and then (for all T in 0 .. Len - 1 => Leaf_Byte (C, Pool, T) = File (P + T)))
+   with
+     Pre  => Octets.Fits (File, P, Len),
+     Post =>
+       Leaf_Reproduces'Result
+       = (Leaf_Sound (C, Pool)
+          and then not Is_Run (C)
+          and then Leaf_Size (C) = Len
+          and then (for all T in 0 .. Len - 1 => Leaf_Byte (C, Pool, T) = File (P + T)));
 
    function Typed_Reproduces
      (C : Cell; S : Store; Cell_Count : Offset; Pool : Bytes; File : Bytes; P : Offset; Len : Offset) return Boolean
@@ -897,6 +906,7 @@ package body Lw.Heaps is
       Kids       : in out Store;
       Top        : in out Offset;
       Counts     : in out Tally;
+      Gate       : Boolean;
       Nested     : out Boolean;
       Ok         : in out Boolean)
    with
@@ -924,6 +934,7 @@ package body Lw.Heaps is
       Kids       : in out Store;
       Top        : in out Offset;
       Counts     : in out Tally;
+      Gate       : Boolean;
       Nested     : out Boolean;
       Ok         : in out Boolean)
    is
@@ -944,7 +955,7 @@ package body Lw.Heaps is
          Decode_Record (File, P, Last, S, Cell_Count, Pool, Byte_Count, C, Len, Found, Ok);
          exit when not Ok or else not Found;
          Bump (Counts.Records, 1);
-         if not Reproduces (C, S, Cell_Count, Pool, File, P, Len) then
+         if Gate and then not Reproduces (C, S, Cell_Count, Pool, File, P, Len) then
             Cell_Count := Mark_Cells;
             Byte_Count := Mark_Bytes;
             Append_Bytes (File, P, Len, Pool, Byte_Count, Start, Ok);
@@ -997,6 +1008,7 @@ package body Lw.Heaps is
       Kids       : in out Store;
       Content    : out Cell;
       Counts     : in out Tally;
+      Gate       : Boolean;
       Ok         : in out Boolean)
    is
       Mark_Cells : constant Offset := Cell_Count;
@@ -1018,7 +1030,7 @@ package body Lw.Heaps is
             Bump (Counts.Stored_Lengths, 1);
          end if;
          Frame_Records
-           (File, From + Length_Word, From + Length, S, Cell_Count, Pool, Byte_Count, Kids, Top, Counts, Nested, Ok);
+           (File, From + Length_Word, From + Length, S, Cell_Count, Pool, Byte_Count, Kids, Top, Counts, Gate, Nested, Ok);
          if not Ok then
             return;
          end if;

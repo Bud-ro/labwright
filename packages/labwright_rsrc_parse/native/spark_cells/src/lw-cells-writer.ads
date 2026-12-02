@@ -9,15 +9,14 @@ is
      Subprogram_Variant => (Decreases => I);
 
    procedure Put (S : Store; Pool : Bytes; I : Position; B : in out Bytes; At_Offset : Offset) with
-     Pre                =>
+     Pre  =>
        Linked (S)
        and then Sound (S, Pool)
        and then I in S'Range
        and then Size (S, I) < Max_Offset
        and then Octets.Fits (B, At_Offset, Size (S, I)),
-     Post               =>
-       Encodes (S, Pool, I, B, At_Offset) and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Size (S, I)),
-     Subprogram_Variant => (Decreases => I);
+     Post =>
+       Encodes (S, Pool, I, B, At_Offset) and then Octets.Unchanged_Outside (B'Old, B, At_Offset, Size (S, I));
 
    procedure Put_Word (B : in out Bytes; At_Offset : Offset; Value : U32) with
      Pre  => Octets.Fits (B, At_Offset, Width (Be32_Word)),
