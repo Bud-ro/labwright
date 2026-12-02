@@ -145,9 +145,8 @@ void main() {
       for (final p in held.places) '${p.object.oid} ${p.object.label} ${p.object.refs} ${p.absBounds?.top}',
     ];
     for (var k = 0; k < 40; k++) {
-      final places = versions.heap('BDHb').places;
-      versions.setLabel(places[0], 'label $k');
-      versions.moveObject(places[1], dx: k, dy: 1);
+      versions.setLabel(versions.heap('BDHb').places[0], 'label $k');
+      versions.moveObject(versions.heap('BDHb').places[1], dx: k, dy: 1);
       final clone = versions.cloneObject(versions.heap('BDHb').places[2]);
       versions.deleteObject(clone);
     }
@@ -158,5 +157,18 @@ void main() {
     final compacted = versions.compact();
     expect(compacted.serialize(mode: CellEmitMode.inflated), latest);
     expect(compacted.heap('BDHb').places.first.object.label, 'label 39');
+  });
+
+  test('a place held from an earlier version edits nothing once that version is not the current one', () {
+    final versions = CellVersions.parse(_file(_referring()));
+    final stale = versions.heap('BDHb').places[0];
+    versions.deleteObject(stale);
+    final root = versions.root, bytes = versions.serialize();
+    expect(() => versions.moveObject(stale, dx: 1, dy: 1), throwsStateError);
+    expect(() => versions.setLabel(stale, 'x'), throwsStateError);
+    expect(() => versions.cloneObject(stale), throwsStateError);
+    expect(versions.root, root);
+    expect(versions.history, hasLength(2));
+    expect(versions.serialize(), bytes);
   });
 }

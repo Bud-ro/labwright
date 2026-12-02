@@ -975,3 +975,131 @@ test "the object summary holds objects, parents, absolute bounds, labels and ref
     try testing.expectEqualSlices(u32, &.{heap_row}, h.items(.section));
     try testing.expectEqualSlices(u32, &.{3}, h.items(.objects_count));
 }
+
+const Target = struct { steps: []const u32, lead: u8, tag: u16 };
+
+fn recordSteps(v: *Versions, root: u32, chain: []const u32, which: enum { bounds, label }) ![]u32 {
+    const h = try v.heapNode(root);
+    var steps: std.ArrayList(u32) = .empty;
+    errdefer steps.deinit(testing.allocator);
+    const n = try objectSteps(v, h, chain, &steps);
+    switch (which) {
+        .bounds => try appendSteps(&steps, v.outline.stepsAt(n.bounds_steps_at, n.bounds_steps_len)),
+        .label => try appendSteps(&steps, v.outline.stepsAt(n.label_steps_at, n.label_steps_len)),
+    }
+    return steps.toOwnedSlice(testing.allocator);
+}
+
+const fuzz_seed = 0x5eed_c311;
+const fuzz_edits = 3000;
+const fuzz_max_bytes = 12;
+const fuzz_kinds = [_]store_file.Kind{ .scalar, .counted, .rect, .real, .string, .words, .ref, .open, .int, .@"opaque", .text, .blob };
+
+test "the heap gate refuses a record that does not decode back to itself, and every edit it lets through re-parses to its cells" {
+    const file = try editFile(3);
+    defer testing.allocator.free(file);
+    var v: Versions = undefined;
+    try v.of(file);
+    defer v.deinit();
+    const first = v.latest();
+    const bounds_steps = try recordSteps(&v, first, &.{0}, .bounds);
+    defer testing.allocator.free(bounds_steps);
+    const label_steps = try recordSteps(&v, first, &.{0}, .label);
+    defer testing.allocator.free(label_steps);
+    const inner_bounds = try recordSteps(&v, first, &.{ 0, 0 }, .bounds);
+    defer testing.allocator.free(inner_bounds);
+    const bounds = cellAt(&v.store, first, bounds_steps);
+    const label = cellAt(&v.store, first, label_steps);
+    try testing.expectEqual(.rect, bounds.kind);
+    try testing.expectEqual(.string, label.kind);
+
+    const mark = v.store.mark();
+    var control: Program = .{};
+    defer control.deinit();
+    try control.set(label_steps, .{ .kind = .string, .lead = label.lead, .tag = label.tag, .a = 0, .b = 3 });
+    try testing.expectError(error.Refused, v.editor.apply(first, control.words.items, "a\x01b"));
+    var relabelled: Program = .{};
+    defer relabelled.deinit();
+    try relabelled.set(bounds_steps, .{ .kind = .counted, .lead = bounds.lead, .tag = bounds.tag, .a = 0, .b = heap.rect_len });
+    try testing.expectError(error.Refused, v.editor.apply(first, relabelled.words.items, "\x00\x01\x00\x02\x00\x03\x00\x04"));
+    try testing.expectEqual(mark, v.store.mark());
+
+    const targets = [_]Target{
+        .{ .steps = bounds_steps, .lead = bounds.lead, .tag = bounds.tag },
+        .{ .steps = label_steps, .lead = label.lead, .tag = label.tag },
+        .{ .steps = inner_bounds, .lead = bounds.lead, .tag = bounds.tag },
+    };
+    var prng: std.Random.DefaultPrng = .init(fuzz_seed);
+    const random = prng.random();
+    var accepted: usize = 0;
+    var refused: usize = 0;
+    var bytes: [fuzz_max_bytes]u8 = undefined;
+    for (0..fuzz_edits) |_| {
+        const t = targets[random.uintLessThan(usize, targets.len)];
+        const kind = fuzz_kinds[random.uintLessThan(usize, fuzz_kinds.len)];
+        const len = random.uintAtMost(usize, fuzz_max_bytes);
+        random.bytes(bytes[0..len]);
+        if (random.boolean()) for (bytes[0..len]) |*byte| {
+            byte.* = ' ' + random.uintLessThan(u8, '~' - ' ');
+        };
+        const byte_cell = store_file.storageOf(kind) == .bytes;
+        var c: Cell = .{
+            .kind = kind,
+            .lead = if (random.uintLessThan(u8, 4) == 0) random.int(u8) else t.lead,
+            .tag = if (random.uintLessThan(u8, 4) == 0) random.int(u16) else t.tag ^ (@as(u16, random.int(u1)) << @bitSizeOf(u8)),
+            .a = if (byte_cell) 0 else random.int(u32),
+            .b = if (byte_cell) @intCast(len) else random.int(u32),
+        };
+        if (!byte_cell and random.boolean()) c.b = 0;
+        var p: Program = .{};
+        defer p.deinit();
+        try p.set(t.steps, c);
+        const before = v.store.mark();
+        if (v.editor.apply(v.latest(), p.words.items, bytes[0..len])) |outcome| {
+            try v.roots.append(testing.allocator, outcome.root);
+            try v.expectReparses(outcome.root);
+            accepted += 1;
+        } else |err| {
+            try testing.expectEqual(error.Refused, err);
+            try testing.expectEqual(before, v.store.mark());
+            refused += 1;
+        }
+    }
+    try testing.expect(accepted != 0 and refused != 0);
+    const original = try v.emitted(first, .stored);
+    defer testing.allocator.free(original);
+    try testing.expectEqualSlices(u8, file, original);
+}
+
+test "a heap inside a nested image takes an edit its gate accepts, and the outer image round-trips around it" {
+    const body = try heapBody(&edit_records, &.{});
+    defer testing.allocator.free(body);
+    const inner = try image(&.{.{ .tag = "BDHb", .id = 0, .payload = body }}, container.reserved_defaults);
+    defer testing.allocator.free(inner);
+    const outer = try image(&.{ .{ .tag = "MUID", .id = 0, .payload = "\x00\x00\x00\x03" }, .{ .tag = "VINS", .id = 1, .payload = inner, .name = "inner.vi" } }, container.reserved_defaults);
+    defer testing.allocator.free(outer);
+    var v: Versions = undefined;
+    try v.of(outer);
+    defer v.deinit();
+    const nested = [_]u32{ @backingInt(container.ImageChild.blocks), 1, @backingInt(container.BlockChild.sections), 0, @backingInt(container.SectionChild.body) };
+    try testing.expectEqual(.image, cellAt(&v.store, v.latest(), &nested).kind);
+    const bounds = nested ++ [_]u32{ @backingInt(container.ImageChild.blocks), 0, @backingInt(container.BlockChild.sections), 0, @backingInt(container.SectionChild.body), 0, 1 };
+    const old = cellAt(&v.store, v.latest(), &bounds);
+    try testing.expectEqual(.rect, old.kind);
+    var p: Program = .{};
+    defer p.deinit();
+    try p.set(&bounds, .{ .kind = .rect, .lead = old.lead, .tag = old.tag, .a = 0x0011_0022, .b = 0x0033_0044 });
+    _ = try v.apply(p.words.items, &.{});
+    try v.expectReparses(v.latest());
+    const edited = try v.emitted(v.latest(), .stored);
+    defer testing.allocator.free(edited);
+    try testing.expectEqual(outer.len, edited.len);
+    const at = std.mem.indexOf(u8, outer, &.{ 0x00, 0x0a, 0x00, 0x14, 0x00, 0x1e, 0x00, 0x28 }).?;
+    try testing.expectEqualSlices(u8, &.{ 0x00, 0x11, 0x00, 0x22, 0x00, 0x33, 0x00, 0x44 }, edited[at..][0..heap.rect_len]);
+    try testing.expectEqualSlices(u8, outer[0..at], edited[0..at]);
+    try testing.expectEqualSlices(u8, outer[at + heap.rect_len ..], edited[at + heap.rect_len ..]);
+    var q: Program = .{};
+    defer q.deinit();
+    try q.set(&(nested ++ [_]u32{@backingInt(container.ImageChild.creator)}), .{ .kind = .int, .lead = @backingInt(store_file.Word.be32), .a = 1 });
+    try testing.expectError(error.Refused, v.editor.apply(v.latest(), q.words.items, &.{}));
+}

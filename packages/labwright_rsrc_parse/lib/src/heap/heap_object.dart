@@ -265,6 +265,7 @@ abstract class HeapObject {
   }
 
   int get labelLength => _detail(ObjectDetailField.labelRecord, tables.objectDetail.labelLength) ?? 0;
+  bool get hasLabelRecord => _hasDetail(ObjectDetailField.labelRecord);
   set labelLength(int value) {
     final at = tables.object.detail[row];
     if (at < 0) throw StateError('object $oid has no label record');

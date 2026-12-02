@@ -61,6 +61,10 @@ final Expando<bool> _corrected = Expando('tables whose absolute bounds carry the
 
 bool boundsCorrected(DocTables tables) => _corrected[tables] ?? false;
 
+final Expando<bool> _summarized = Expando('tables built from the object summary of a cell document');
+
+bool fromCellSummary(DocTables tables) => _summarized[tables] ?? false;
+
 final class _Columns {
   _Columns(this._words, this._rows);
 
@@ -285,5 +289,6 @@ DocTables summaryTables(Pointer<Void> doc, Uint32List heaps, DocTables native) {
   );
   heapBlobs[tables] = c.tail(_Tail.blobs, _Tail.blobsLen);
   _corrected[tables] = true;
+  _summarized[tables] = true;
   return tables;
 }

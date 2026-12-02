@@ -104,6 +104,9 @@ void _check(int status) {
 }
 
 final class CellProgram {
+  CellProgram([this.base]);
+
+  final int? base;
   final List<int> _words = [];
   final BytesBuilder _bytes = BytesBuilder(copy: false);
   int _byteLength = 0;
@@ -389,6 +392,14 @@ final class CellVersions {
 
   int get root => _roots[_at];
 
+  int get position => _at;
+
+  void group(int from) {
+    if (_at <= from + 1) return;
+    _roots.removeRange(from + 1, _at);
+    _at = from + 1;
+  }
+
   List<int> get history => List.unmodifiable(_roots);
 
   int get cellsWritten => _result[_EditWord.cells.index];
@@ -416,6 +427,9 @@ final class CellVersions {
   }
 
   int edit(CellProgram program) {
+    if (program.base case final base? when base != root) {
+      throw StateError('the edit was taken from version $base, which is not the current version $root');
+    }
     final words = Uint32List.fromList(program._words);
     final bytes = program._bytes.toBytes();
     final carrier = bytes.isEmpty ? Uint8List(1) : bytes;
@@ -481,23 +495,27 @@ final class CellVersions {
   int allocateUid() {
     final steps = _maxUidSteps ?? (throw StateError('the file has no MUID section to allocate from'));
     final uid = cellAt(root, steps).a + 1;
-    edit(CellProgram()..set(steps, CellKind.integer, lead: _be32, a: uid));
+    edit(CellProgram(root)..set(steps, CellKind.integer, lead: _be32, a: uid));
     return uid;
   }
 
   CellProgram moveProgram(CellPlace place, {required int dx, required int dy}) {
-    final b = place.object.bounds;
-    if (b == null) throw ArgumentError('object ${place.object.oid} has no bounds record');
+    if (place.object.bounds == null) throw ArgumentError('object ${place.object.oid} has no bounds record');
+    final version = place.heap.version;
     final steps = [...place.steps, ...place.object.boundsSteps];
-    final old = cellAt(place.heap.version, steps);
-    final moved = b.shift(dy, dx);
-    return CellProgram()..set(
+    final old = cellAt(version, steps);
+    if (cellKindOf(old.word0) != CellKind.rect.index) {
+      throw ArgumentError(
+        'object ${place.object.oid} keeps its bounds in a ${CellKind.values[cellKindOf(old.word0)].name} cell',
+      );
+    }
+    return CellProgram(version)..set(
       steps,
       CellKind.rect,
       lead: cellLeadOf(old.word0),
       tag: cellTagOf(old.word0),
-      a: _half(moved.top) << _halfBits | _half(moved.left),
-      b: _half(moved.bottom) << _halfBits | _half(moved.right),
+      a: _shifted(old.a, dy, dx),
+      b: _shifted(old.b, dy, dx),
     );
   }
 
@@ -505,19 +523,20 @@ final class CellVersions {
 
   CellProgram labelProgram(CellPlace place, String text) {
     if (!place.object.hasLabel) throw ArgumentError('object ${place.object.oid} has no label record');
+    final version = place.heap.version;
     final steps = [...place.steps, ...place.object.labelSteps];
-    final old = cellAt(place.heap.version, steps);
+    final old = cellAt(version, steps);
     final codes = text.codeUnits;
     var tag = cellTagOf(old.word0);
     if (codes.length >= _escapedLength) tag &= ~_alternateBit;
-    return CellProgram()..setBytes(steps, CellKind.string, codes, lead: cellLeadOf(old.word0), tag: tag);
+    return CellProgram(version)..setBytes(steps, CellKind.string, codes, lead: cellLeadOf(old.word0), tag: tag);
   }
 
   void setLabel(CellPlace place, String text) => edit(labelProgram(place, text));
 
   CellProgram deleteProgram(CellPlace place) {
     final steps = place.steps;
-    return CellProgram()..splice(steps.sublist(0, steps.length - 1), steps.last, 1);
+    return CellProgram(place.heap.version)..splice(steps.sublist(0, steps.length - 1), steps.last, 1);
   }
 
   void deleteObject(CellPlace place) => edit(deleteProgram(place));
@@ -533,18 +552,21 @@ final class CellVersions {
     final version = place.heap.version;
     var next = cellAt(version, uidSteps).a;
     final source = place.steps;
-    final program = CellProgram()..share(version, source, source.sublist(0, source.length - 1), source.last + 1);
+    final program = CellProgram(version)..share(version, source, source.sublist(0, source.length - 1), source.last + 1);
     final ids = <int, int>{};
     void opens(CellObject o, List<int> rel) {
       final open = [...rel, for (var d = 0; d < o.openDepth; d++) 0];
       final old = cellAt(version, [...source, ...open]);
+      if (cellKindOf(old.word0) != CellKind.open.index || old.b != o.oid) {
+        throw StateError('object ${o.oid} does not open where its outline says');
+      }
       ids[o.oid] = ++next;
       program.set(
         open,
         CellKind.open,
         lead: cellLeadOf(old.word0),
         tag: cellTagOf(old.word0) & _byteMask,
-        a: o.classCode,
+        a: old.a,
         b: next,
         anchored: true,
       );
@@ -580,4 +602,5 @@ final class CellVersions {
   }
 }
 
-int _half(int v) => v & _halfMask;
+int _shifted(int word, int dHigh, int dLow) =>
+    ((word >> _halfBits) + dHigh & _halfMask) << _halfBits | (word + dLow & _halfMask);

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc_parse/src/cells/cell_versions.dart';
 import 'package:test/test.dart';
 
 import '../corpus_dirs.dart';
@@ -18,15 +19,24 @@ Map<String, int> _census(CorpusVi vi) {
   final model = vi.model;
   if (model == null || isNonRsrcFixture(vi.path)) return c;
 
-  final edited = buildViModelFromDecoded(vi.decoded!);
+  final edited = buildViModel(vi.bytes);
+  try {
+    _edit(vi, edited, bad);
+  } finally {
+    edited.dispose();
+  }
+  return c;
+}
+
+void _edit(CorpusVi vi, ViModel edited, void Function(String) bad) {
   final primary = edited.primaryBlockDiagram;
-  if (primary == null) return c;
+  if (primary == null) return;
   var diagram = primary;
   final before = [for (final o in diagram.objects) _row(o)];
-  final movable = diagram.objects.where((o) => o.boundsOffset != null).firstOrNull;
-  final labelled = diagram.objects.where((o) => o.labelOffset != null).firstOrNull;
-  final leaf = diagram.objects.where((o) => o.boundsOffset != null && diagram.childrenOf(o).isEmpty).firstOrNull;
-  if (movable == null && labelled == null && leaf == null) return c;
+  final movable = diagram.objects.where((o) => o.bounds != null).firstOrNull;
+  final labelled = diagram.objects.where((o) => o.hasLabelRecord).firstOrNull;
+  final leaf = diagram.objects.where((o) => o.bounds != null && diagram.childrenOf(o).isEmpty).firstOrNull;
+  if (movable == null && labelled == null && leaf == null) return;
   if (movable != null) edited.moveObject(diagram, movable, dx: 3, dy: 5);
   if (labelled != null) edited.setLabel(diagram, labelled, '${labelled.label}+');
   final expected = [for (final o in diagram.objects) _row(o)];
@@ -62,8 +72,16 @@ Map<String, int> _census(CorpusVi vi) {
     }
   }
   while (edited.undo()) {}
-  if (!_same(edited.serialize(), vi.bytes)) bad('undone');
-  return c;
+  if (!_same(edited.serialize(), edited.onCells ? _rewritten(vi.bytes) : vi.bytes)) bad('undone');
+}
+
+Uint8List _rewritten(Uint8List file) {
+  final versions = CellVersions.parse(file);
+  try {
+    return versions.serialize();
+  } finally {
+    versions.dispose();
+  }
 }
 
 bool _same(Uint8List a, Uint8List b) {

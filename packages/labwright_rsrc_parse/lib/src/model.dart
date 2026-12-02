@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import '../labwright_rsrc_parse.dart';
 import 'cells/cell_model.dart';
+import 'cells/cell_versions.dart';
+import 'cells/object_summary.dart' show fromCellSummary;
 import 'doc/native_doc.dart' show editTypePoolNative;
 
 /// Everything decoded from one VI that the inspector and transpiler consume: the version and
@@ -23,6 +25,7 @@ class ViModel {
     this.connectorPaneType,
     this.paneTerminals = const <FpObject?>[],
     this.fontTable,
+    this.onCells = false,
   }) {
     for (final section in sections) {
       section.onEdit = _record;
@@ -44,9 +47,24 @@ class ViModel {
   /// model built without one.
   final ViDoc? doc;
 
+  /// Whether the model was built from the cell document, whose versions its edits then make.
+  final bool onCells;
+
+  CellVersions? _versions;
+  int? _openGroup;
+  final List<ViModel> _reloads = [];
+
+  CellVersions get _cells => _versions ??= CellVersions.parse(
+    (doc ?? (throw StateError('the model was built without a file to edit'))).file,
+  );
+
   void dispose() {
     doc?.dispose();
     releaseCells(doc);
+    _versions?.dispose();
+    for (final reload in _reloads) {
+      reload.dispose();
+    }
   }
 
   /// The section of [tag] at [index] among the block's sections, or null when the file has
@@ -70,6 +88,7 @@ class ViModel {
   /// A fresh object id for a heap object: one above the highest in use, which `MUID` now
   /// records.
   int allocateUid() {
+    if (onCells) return _cells.allocateUid();
     final muid = section(BlockTag.muid.tag)!;
     final uid = ViMaxUid(muid.bytes).maxUid + 1;
     muid.edit((bytes) => ViMaxUid(bytes).maxUid = uid);
@@ -86,6 +105,16 @@ class ViModel {
 
   /// Runs [body] as one group of edits, which [undo] takes back together.
   T transact<T>(T Function() body) {
+    if (onCells) {
+      if (_openGroup != null) return body();
+      final from = _openGroup = _cells.position;
+      try {
+        return body();
+      } finally {
+        _openGroup = null;
+        _cells.group(from);
+      }
+    }
     if (_open != null) return body();
     final group = _open = <ViSectionEdit>[];
     try {
@@ -105,6 +134,11 @@ class ViModel {
   /// decide: a heap's tree after the heap, the types after `VCTP` or a heap. False when there
   /// is nothing to undo.
   bool undo() {
+    if (onCells) {
+      if (!_cells.undo()) return false;
+      _reloadFromCells();
+      return true;
+    }
     if (journal.isEmpty) return false;
     final group = journal.removeLast();
     _recordsEdits = false;
@@ -123,6 +157,7 @@ class ViModel {
   /// The file with every edited section written back: a section that was stored compressed
   /// is deflated again, the rest are copied as loaded.
   Uint8List serialize() {
+    if (onCells && _versions != null) return _cells.serialize();
     final doc = this.doc;
     if (doc == null || !doc.hasContainer) throw StateError('the model was built without a file to write into');
     final edited = [
@@ -182,6 +217,12 @@ class ViModel {
   void setTopLevelTypes(List<int> indices) => _editTypes(TypeEdit.topLevel, indices: indices);
 
   void _editTypes(TypeEdit edit, {int index = 0, Uint8List? descriptor, List<int> indices = const []}) {
+    if (onCells) {
+      throw UnsupportedError(
+        'a type pool edit adds or reorders descriptors, which are new structure: set, splice and share take '
+        'value and byte cells and subtrees that already exist',
+      );
+    }
     final vctp = section(BlockTag.vctp.tag)!;
     final edited = editTypePoolNative(vctp.bytes, edit, index: index, descriptor: descriptor, indices: indices);
     transact(() => vctp.replace(edited));
@@ -198,6 +239,14 @@ class ViModel {
   /// Moves [object] by ([dx], [dy]): its bounds record is rewritten in place, and the absolute
   /// bounds of everything inside it follow.
   void moveObject<T extends HeapObject>(HeapObjectTree<T> heap, T object, {required int dx, required int dy}) {
+    if (onCells) {
+      final bounds = object.bounds;
+      if (bounds == null) throw ArgumentError('object ${object.oid} has no bounds record');
+      _cells.moveObject(_placeOf(heap, object), dx: dx, dy: dy);
+      object.bounds = bounds.shift(dy, dx);
+      shiftSubtree(heap, object, dTop: dy, dLeft: dx);
+      return;
+    }
     final at = object.boundsOffset;
     final bounds = object.bounds;
     if (at == null || bounds == null) throw ArgumentError('object ${object.oid} has no bounds record');
@@ -209,6 +258,16 @@ class ViModel {
 
   /// Gives [object] the label [text], written as its code units in place of its label record.
   void setLabel<T extends HeapObject>(HeapObjectTree<T> heap, T object, String text) {
+    if (onCells) {
+      if (!object.hasLabelRecord) throw ArgumentError('object ${object.oid} has no label record');
+      _cells.setLabel(_placeOf(heap, object), text);
+      final named = heap.parentOf(object);
+      if (named != null && !named.hasLabelRecord && named.label == object.label?.trim()) named.label = text.trim();
+      object
+        ..label = text
+        ..labelLength = encodeHeapC4Record(HeapOpcode.caption.byte, text.codeUnits).length;
+      return;
+    }
     final at = object.labelOffset;
     if (at == null) throw ArgumentError('object ${object.oid} has no label record');
     final record = encodeHeapC4Record(HeapOpcode.caption.byte, text.codeUnits);
@@ -226,6 +285,11 @@ class ViModel {
   /// under a fresh id and the references between them following, widened where a fresh id
   /// needs it. The heap's tree is rebuilt; the result is that tree and the copy.
   ({H heap, T clone}) cloneObject<H extends HeapObjectTree<T>, T extends HeapObject>(H heap, T object) {
+    if (onCells) {
+      final oid = _cells.cloneObject(_placeOf(heap, object)).object.oid;
+      final rebuilt = reloadHeap(heap);
+      return (heap: rebuilt, clone: rebuilt.byId[oid]!);
+    }
     final section = sectionOf(heap);
     final body = section.bytes;
     final framed = HeapSpans.ofBody(section.tag, body);
@@ -266,6 +330,11 @@ class ViModel {
   /// Rebuilds [heap] from its section, in its place among the model's diagrams or panels, with
   /// the fonts and types resolved again.
   H reloadHeap<H extends HeapObjectTree>(H heap) {
+    if (onCells) {
+      final index = heap is BdDiagram ? blockDiagrams.indexOf(heap) : frontPanels.indexOf(heap as FpPanel);
+      _reloadFromCells();
+      return (heap is BdDiagram ? blockDiagrams[index] : frontPanels[index]) as H;
+    }
     final section = sectionOf(heap);
     final H rebuilt;
     switch (heap) {
@@ -283,6 +352,23 @@ class ViModel {
     if (fontTable case final fonts?) _resolveFonts(rebuilt, fonts);
     reloadTypes();
     return rebuilt;
+  }
+
+  CellPlace _placeOf(HeapObjectTree heap, HeapObject object) {
+    final tag = heap is BdDiagram ? BlockTag.bdhb.tag : BlockTag.fphb.tag;
+    final places = _cells.heap(tag, heap.sectionIndex).places;
+    final at = heap.objects.indexOf(object);
+    if (at < 0 || at >= places.length || places[at].object.oid != object.oid) {
+      throw StateError('object ${object.oid} has no place in the current version of its heap');
+    }
+    return places[at];
+  }
+
+  void _reloadFromCells() {
+    final fresh = _buildWith(_cells.serialize(mode: CellEmitMode.inflated), CellSource.heaps);
+    _reloads.add(fresh);
+    blockDiagrams.setAll(0, fresh.blockDiagrams);
+    frontPanels.setAll(0, fresh.frontPanels);
   }
 
   /// Moves every heap offset after [at] by [delta], after a splice there.
@@ -381,8 +467,9 @@ void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
 
 /// Decodes every section of a VI and builds its [ViModel], which [ViModel.serialize] writes
 /// back into [viBytes]'s container.
-ViModel buildViModel(Uint8List viBytes) {
-  final source = viModelBuilder.cells;
+ViModel buildViModel(Uint8List viBytes) => _buildWith(viBytes, viModelBuilder.cells);
+
+ViModel _buildWith(Uint8List viBytes, CellSource? source) {
   final doc = ViDoc.parse(viBytes, heaps: source == null);
   return viModelOf(
     doc,
@@ -449,6 +536,7 @@ ViModel viModelOf(ViDoc doc, {List<String> subViNames = const <String>[], DocTab
     components: componentsFromDecoded(sections),
     blockDiagrams: blockDiagrams,
     frontPanels: frontPanels,
+    onCells: fromCellSummary(tables),
   )..reloadTypes();
 }
 
