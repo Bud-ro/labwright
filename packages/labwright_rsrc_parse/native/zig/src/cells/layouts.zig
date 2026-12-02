@@ -438,10 +438,10 @@ pub const ImageHeader = struct {
     color: ColorType,
     interlace: Interlace,
 
-    const header_len = 13;
-    const width_at = 0;
-    const height_at = 4;
-    const depth_at = 8;
+    pub const header_len = 13;
+    pub const width_at = 0;
+    pub const height_at = 4;
+    pub const depth_at = 8;
     const color_at = 9;
     const interlace_at = 12;
 

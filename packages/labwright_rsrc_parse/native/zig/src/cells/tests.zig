@@ -1149,3 +1149,115 @@ test "a counted run lengthened and the last font renamed in a parsed document em
     try q.set(&(font_names ++ [_]u32{0}), .{ .kind = .text, .lead = @backingInt(store_file.Prefix.pascal), .a = 0, .b = 9 });
     try testing.expectError(error.Refused, v.editor.apply(v.latest(), q.words.items, "Helvetica"));
 }
+
+const record_constant = record.Constant;
+const layouts = @import("layouts.zig");
+
+fn tagRow(file: []const u8, tag: *const [4]u8) !ledger.Row {
+    var d = try expectRoundTrip(file);
+    defer d.deinit();
+    var l: ledger.Ledger = .{ .gpa = testing.allocator };
+    defer l.deinit();
+    var e: emit.Encoder(ledger.Ledger) = .{ .store = &d.store, .sink = &l, .mode = .inflated };
+    try e.cell(d.root, 0);
+    return l.rows.get(std.mem.readInt(u32, tag, .big)).?;
+}
+
+fn expectRefused(accepted: ledger.Row, refused: ledger.Row, validated: usize) !void {
+    try testing.expectEqual(validated, accepted.get(.blob));
+    try testing.expectEqual(0, refused.get(.blob));
+    try testing.expectEqual(accepted.get(.@"opaque") + validated, refused.get(.@"opaque"));
+}
+
+fn pngChunk(out: *std.ArrayList(u8), kind: *const [4]u8, data: []const u8, crc_holds: bool) !void {
+    try be32(out, @intCast(data.len));
+    try out.appendSlice(testing.allocator, kind);
+    try out.appendSlice(testing.allocator, data);
+    var crc = std.hash.Crc32.init();
+    crc.update(kind);
+    crc.update(data);
+    try be32(out, if (crc_holds) crc.final() else ~crc.final());
+}
+
+const gray_pixel = [_]u8{ 0, 0x80 };
+
+fn pngSection(codec: *deflate.Codec, width: u32, crc_holds: bool) !struct { file: []u8, data_len: usize } {
+    const gpa = testing.allocator;
+    const h = layouts.ImageHeader;
+    var header: [h.header_len]u8 = @splat(0);
+    std.mem.writeInt(u32, header[h.width_at..][0..@sizeOf(u32)], width, .big);
+    std.mem.writeInt(u32, header[h.height_at..][0..@sizeOf(u32)], 1, .big);
+    header[h.depth_at] = @bitSizeOf(u8);
+    const data = try compressed(codec, &gray_pixel);
+    defer gpa.free(data);
+    const stream = data[deflate.declared_len..];
+    var png: std.ArrayList(u8) = .empty;
+    defer png.deinit(gpa);
+    try png.appendSlice(gpa, record_constant.png_signature.bytes());
+    try pngChunk(&png, "IHDR", &header, true);
+    try pngChunk(&png, "IDAT", stream, crc_holds);
+    try pngChunk(&png, "IEND", "", true);
+    return .{ .file = try image(&.{.{ .tag = "MNGI", .id = 0, .payload = png.items }}, container.reserved_defaults), .data_len = stream.len };
+}
+
+test "a chunk whose CRC does not match its type and data keeps its data opaque" {
+    var codec: deflate.Codec = .{};
+    defer codec.deinit();
+    const good = try pngSection(&codec, 1, true);
+    defer testing.allocator.free(good.file);
+    const bad = try pngSection(&codec, 1, false);
+    defer testing.allocator.free(bad.file);
+    try expectRefused(try tagRow(good.file, "MNGI"), try tagRow(bad.file, "MNGI"), good.data_len);
+}
+
+test "image data that does not inflate to the size its header states stays opaque" {
+    var codec: deflate.Codec = .{};
+    defer codec.deinit();
+    const good = try pngSection(&codec, 1, true);
+    defer testing.allocator.free(good.file);
+    const wide = try pngSection(&codec, 2, true);
+    defer testing.allocator.free(wide.file);
+    try expectRefused(try tagRow(good.file, "MNGI"), try tagRow(wide.file, "MNGI"), good.data_len);
+}
+
+fn rasterSection(width: u16, pixels: []const u8) ![]u8 {
+    const gpa = testing.allocator;
+    var body: std.ArrayList(u8) = .empty;
+    defer body.deinit(gpa);
+    const dims = [_]u16{ width, 2, @bitSizeOf(u8) };
+    try be32(&body, 0);
+    for (dims) |v| try body.appendSlice(gpa, &std.mem.toBytes(std.mem.nativeToBig(u16, v)));
+    try body.appendNTimes(gpa, 0, 12);
+    try be32(&body, @intCast(pixels.len));
+    try be32(&body, 0);
+    for (dims) |v| try body.appendSlice(gpa, &std.mem.toBytes(std.mem.nativeToBig(u16, v)));
+    try be32(&body, 0);
+    try body.appendNTimes(gpa, 0, 6);
+    try body.appendSlice(gpa, pixels);
+    return image(&.{.{ .tag = "DSIM", .id = 0, .payload = body.items }}, container.reserved_defaults);
+}
+
+test "a raster whose byte count is not width times height times depth stays opaque" {
+    const pixels = "\x01\x02\x03\x04";
+    const good = try rasterSection(2, pixels);
+    defer testing.allocator.free(good);
+    const bad = try rasterSection(3, pixels);
+    defer testing.allocator.free(bad);
+    try expectRefused(try tagRow(good, "DSIM"), try tagRow(bad, "DSIM"), pixels.len);
+}
+
+fn pathLinks(comptime path: []const u8) ![]u8 {
+    const vilb = std.mem.toBytes(std.mem.nativeToBig(u32, @backingInt(lw.catalogue.LinkKind.vilb)));
+    const held = std.mem.toBytes(std.mem.nativeToBig(u32, path.len));
+    const body = "\x00\x01LVIN\x00\x00\x00\x01" ++ "\x00\x02" ++ vilb ++ "\x00\x00\x00\x01\x02ab\x00" ++ "PTH0" ++ held ++ path ++ "\x00\x00\x00\x00" ++ "\x00\x03";
+    return image(&.{ .{ .tag = "LIvi", .id = 0, .payload = body }, .{ .tag = "vers", .id = 1, .payload = vers_21 } }, container.reserved_defaults);
+}
+
+test "a path body that is not exactly its counted components stays opaque" {
+    const exact = "\x00\x00\x00\x01\x01a";
+    const good = try pathLinks(exact);
+    defer testing.allocator.free(good);
+    const bad = try pathLinks("\x00\x00\x00\x02\x01a");
+    defer testing.allocator.free(bad);
+    try expectRefused(try tagRow(good, "LIvi"), try tagRow(bad, "LIvi"), exact.len);
+}
