@@ -20,7 +20,7 @@ const max_golden_bytes = 1 << 20;
 
 const Plant = enum { none, reserved, order, form };
 
-const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, ledger_total };
+const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total };
 
 const Totals = struct {
     paths: u64 = 0,
@@ -32,11 +32,12 @@ const Totals = struct {
     allocated_cells: u64 = 0,
     allocated_pool: u64 = 0,
     planted: u64 = 0,
+    uncompressed: u64 = 0,
     stats: cells.parse.Stats = .{},
     failures: std.EnumArray(Law, u64) = .initFill(0),
 
     fn add(into: *Totals, from: *const Totals) void {
-        inline for (.{ "paths", "accepted", "refused", "file_bytes", "cell_bytes", "pool_bytes", "allocated_cells", "allocated_pool", "planted" }) |name| @field(into, name) += @field(from, name);
+        inline for (.{ "paths", "accepted", "refused", "file_bytes", "cell_bytes", "pool_bytes", "allocated_cells", "allocated_pool", "planted", "uncompressed" }) |name| @field(into, name) += @field(from, name);
         into.stats.add(from.stats);
         for (std.enums.values(Law)) |law| into.failures.getPtr(law).* += from.failures.get(law);
     }
@@ -131,6 +132,10 @@ const Worker = struct {
         defer gpa.free(again);
         if (!std.mem.eql(u8, again, reference)) w.fail(.codec_round_trip, path);
         if (!std.mem.eql(bool, w.flags_x.items, w.flags_e.items)) w.fail(.compressed_bits, path);
+        if (std.mem.indexOfScalar(bool, w.flags_x.items, true) == null) {
+            w.totals.uncompressed += 1;
+            if (!std.mem.eql(u8, stored, image)) w.fail(.uncompressed_identity, path);
+        }
 
         const before = w.ledger.len;
         var e: cells.emit.Encoder(Ledger) = .{ .store = &store, .sink = &w.ledger, .mode = .inflated };
@@ -401,7 +406,7 @@ pub fn main(init: std.process.Init) !void {
     for (heap_tags) |t| if (ledger.rows.get(t)) |row| {
         heap_opaque += row.get(.@"opaque");
     };
-    try out.print("planted {t} in {d} images\n", .{ which, totals.planted });
+    try out.print("planted {t} in {d} images\nimages without a compressed section {d}\n", .{ which, totals.planted, totals.uncompressed });
     try out.print("heaps {d} nested {d} flat {d} whole_opaque {d} opaque_heap_bytes {d}\n", .{ st.heap.heaps, st.heap.nested, st.heap.flat, st.heap.whole_opaque, heap_opaque });
     const file_bytes: f64 = @floatFromInt(totals.file_bytes);
     const held: f64 = @floatFromInt(totals.cell_bytes + totals.pool_bytes);
