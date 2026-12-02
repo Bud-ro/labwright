@@ -166,23 +166,49 @@ test "a section stored out of descriptor order keeps that order as structure" {
     try testing.expectEqual(1, d.store.nth(order, 0).?.value());
 }
 
-test "a container that breaks an implied rule is refused" {
+test "a readable container that breaks an implied rule is kept whole, and an unreadable one is refused" {
     const file = try image(&.{.{ .tag = "LVSR", .id = 0, .payload = "abc" }}, container.reserved_defaults);
     defer testing.allocator.free(file);
     const info: usize = std.mem.readInt(u32, file[16..20], .big);
     const broken = try testing.allocator.dupe(u8, file);
     defer testing.allocator.free(broken);
     broken[info + 0x34 + 4 + 12 + 8 + 3] = 1;
+    var d = try expectRoundTrip(broken);
+    defer d.deinit();
+    try testing.expectEqual(.@"opaque", d.root.kind);
+    try testing.expectEqual(1, d.stats.opaque_images);
+    broken[info + 0x34 + 4 + 12 + 8 + 3] = 0;
+    broken[32 + 4 + 3] = 7;
+    var e = try expectRoundTrip(broken);
+    defer e.deinit();
+    try testing.expectEqual(.@"opaque", e.root.kind);
     var s: Store = .init(testing.allocator);
     defer s.deinit();
     var codec: deflate.Codec = .{};
     defer codec.deinit();
     var stats: parse.Stats = .{};
-    try testing.expectError(error.Refused, parse.parse(&s, &codec, broken, .{}, &stats));
-    broken[info + 0x34 + 4 + 12 + 8 + 3] = 0;
-    broken[32 + 4 + 3] = 7;
-    try testing.expectError(error.Refused, parse.parse(&s, &codec, broken, .{}, &stats));
-    try testing.expectEqual(2, stats.container_fallbacks);
+    try testing.expectError(error.Refused, parse.parse(&s, &codec, broken[0 .. container.header_size - 1], .{}, &stats));
+}
+
+test "a stale header copy, a missing pad before the info area and bytes after it are stored, not refused" {
+    const file = try image(&.{ .{ .tag = "LVSR", .id = 0, .payload = "abcd" }, .{ .tag = "vers", .id = 1, .payload = "xyz" } }, container.reserved_defaults);
+    defer testing.allocator.free(file);
+    const info: usize = std.mem.readInt(u32, file[16..20], .big);
+    var edited: std.ArrayList(u8) = .empty;
+    defer edited.deinit(testing.allocator);
+    try edited.appendSlice(testing.allocator, file[0 .. info - 1]);
+    try edited.appendSlice(testing.allocator, file[info..]);
+    try edited.appendSlice(testing.allocator, &.{ 0, 0, 0, 0 });
+    std.mem.writeInt(u32, edited.items[16..20], @intCast(info - 1), .big);
+    std.mem.writeInt(u32, edited.items[28..32], @intCast(info - 1 - container.header_size), .big);
+    var d = try expectRoundTrip(edited.items);
+    defer d.deinit();
+    try testing.expectEqual(.image, d.root.kind);
+    const kids = d.store.run(d.root);
+    try testing.expectEqual(.array, kids[@backingInt(container.ImageChild.info_header)].kind);
+    try testing.expectEqualSlices(u8, file[0..container.header_size], d.store.bytesOf(kids[@backingInt(container.ImageChild.info_header)]));
+    try testing.expectEqual(0, kids[@backingInt(container.ImageChild.info_pad)].value());
+    try testing.expectEqualSlices(u8, &.{ 0, 0, 0, 0 }, d.store.bytesOf(kids[@backingInt(container.ImageChild.trailer)]));
 }
 
 fn compressed(codec: *deflate.Codec, body: []const u8) ![]u8 {
@@ -336,11 +362,22 @@ test "a record that does not re-encode stays its own opaque bytes and the heap s
     try testing.expectEqual(.@"opaque", d.store.nth(object, 1).?.kind);
 }
 
-test "a heap whose length word disagrees with its body is one opaque span" {
-    const body = try heapBody(&.{heap_records[1]}, "");
+test "a heap whose length word disagrees with its body keeps that word and still frames its records" {
+    const body = try heapBody(&.{ heap_records[0], heap_records[1], heap_records[14] }, "");
     defer testing.allocator.free(body);
     body[3] +%= 1;
     var d = try heapDoc(body);
+    defer d.deinit();
+    try testing.expectEqual(1, d.stats.heap.stored_lengths);
+    try testing.expectEqual(1, d.stats.heap.nested);
+    const h = heapOf(&d);
+    try testing.expect(heap.HeapFlags.of(h).stored_length);
+    try testing.expectEqual(.int, d.store.nth(h, 0).?.kind);
+    try testing.expectEqual(.nest, d.store.nth(h, 1).?.kind);
+}
+
+test "a heap shorter than its length word is one opaque span" {
+    var d = try heapDoc(&.{ 0, 0, 0 });
     defer d.deinit();
     try testing.expectEqual(1, d.stats.heap.whole_opaque);
     try testing.expectEqual(.@"opaque", heapOf(&d).kind);

@@ -18,6 +18,7 @@ pub const Kind = enum(u8) {
     open,
     typed,
     item,
+    array,
 };
 
 pub const Cell = extern struct {
@@ -49,6 +50,8 @@ pub const Word = enum(u8) {
 };
 
 pub const Prefix = enum(u8) { pascal };
+
+pub const ByteOrder = enum(u16) { big, little };
 
 pub const fanout = 256;
 pub const cell_chunk_shift = 12;

@@ -49,7 +49,7 @@ pub const reserved_words = 3;
 const zeros: [alignment]u8 = @splat(0);
 pub const reserved_defaults = [reserved_words]u32{ 0, 0, 32 };
 
-pub const ImageChild = enum(u32) { format_version, file_type, creator, reserved0, reserved1, reserved2, name_order, data_order, blocks };
+pub const ImageChild = enum(u32) { format_version, file_type, creator, reserved0, reserved1, reserved2, name_order, data_order, blocks, info_header, info_pad, trailer };
 pub const BlockChild = enum(u32) { tag, sections };
 pub const SectionChild = enum(u32) { id, word16, body, name };
 
@@ -87,6 +87,9 @@ pub const Layout = struct {
     reserved: [reserved_words]u32,
     blocks: []u32,
     entries: []Entry,
+    info_header: ?[]const u8,
+    info_pad: ?u32,
+    trailer: []const u8,
 
     pub fn deinit(l: *Layout, gpa: Allocator) void {
         gpa.free(l.blocks);
@@ -145,7 +148,16 @@ pub fn read(gpa: Allocator, file: []const u8) Error!?Layout {
             });
         }
     }
+    const info_size = word(file, @backingInt(At.info_size)).?;
+    if (info_size > file.len - info) return null;
+    const copy = file[info..][0..header_size];
+    var data_end: usize = header_size;
+    for (entries.items) |entry| data_end = @max(data_end, header_size + entry.sec_rel + word_size + entry.stored.len);
+    const gap = std.math.sub(usize, info, data_end) catch return null;
     return .{
+        .info_header = if (std.mem.eql(u8, copy, file[0..header_size])) null else copy,
+        .info_pad = if (gap == padTo(data_end)) null else std.math.cast(u32, gap) orelse return null,
+        .trailer = file[info + info_size ..],
         .format_version = std.mem.readInt(u16, file[@backingInt(At.format_version)..][0..2], .big),
         .file_type = word(file, @backingInt(At.file_type)).?,
         .creator = word(file, @backingInt(At.creator)).?,
@@ -153,6 +165,10 @@ pub fn read(gpa: Allocator, file: []const u8) Error!?Layout {
         .blocks = blocks,
         .entries = try entries.toOwnedSlice(gpa),
     };
+}
+
+fn padTo(at: usize) usize {
+    return (alignment - at % alignment) % alignment;
 }
 
 const Keyed = struct { k: u32, key: u32 };
@@ -213,6 +229,10 @@ pub fn build(s: *Store, layout: *const Layout, bodies: []const Cell, flags: []co
     image[@backingInt(ImageChild.name_order)] = try order(s, named.items);
     image[@backingInt(ImageChild.data_order)] = try order(s, placed);
     image[@backingInt(ImageChild.blocks)] = try s.list(.list, 0, 0, blocks);
+    const none = try s.list(.list, 0, 0, &.{});
+    image[@backingInt(ImageChild.info_header)] = if (layout.info_header) |copy| try s.data(.array, word_size, @backingInt(store_file.ByteOrder.big), copy) else none;
+    image[@backingInt(ImageChild.info_pad)] = if (layout.info_pad) |pad| int(.be32, pad) else none;
+    image[@backingInt(ImageChild.trailer)] = if (layout.trailer.len != 0) try s.data(.@"opaque", 0, 0, layout.trailer) else none;
     return s.list(.image, 0, 0, &image);
 }
 
@@ -318,19 +338,34 @@ pub fn encode(comptime E: type, e: *E, image: Cell) Error!void {
     try e.put(.offset, tag, header[@backingInt(At.data_offset)..][0..word_size]);
     _ = try e.reserve(.length, tag, word_size);
 
-    for (data_order) |k| {
+    const info_header = kids[@backingInt(ImageChild.info_header)];
+    const info_pad = kids[@backingInt(ImageChild.info_pad)];
+    const trailer = kids[@backingInt(ImageChild.trailer)];
+    const last_pad: ?usize = switch (info_pad.kind) {
+        .int => if (info_pad.value() < alignment) @intCast(info_pad.value()) else return error.Malformed,
+        .list => if (info_pad.b == 0) null else return error.Malformed,
+        else => return error.Malformed,
+    };
+    for (data_order, 0..) |k, i| {
         const section = sections.items[k];
         const block_tag = tag_of.items[k];
         sec_rel[k] = std.math.cast(u32, e.at() - start - header_size) orelse return error.TooLarge;
         const length_at = try e.reserve(.length, tag, word_size);
         try e.body(section, k, s.run(section)[@backingInt(SectionChild.body)], block_tag);
         try e.patchWord(length_at, e.at() - length_at - word_size);
-        const pad = (alignment - (e.at() - start) % alignment) % alignment;
+        const pad = if (i + 1 == data_order.len) last_pad orelse padTo(e.at() - start) else padTo(e.at() - start);
         try e.put(.pad, tag, zeros[0..pad]);
     }
 
     const info_at = e.at();
-    const copy_at = try e.reserve(.copy, tag, header_size);
+    const copy_at: ?usize = switch (info_header.kind) {
+        .array => if (s.bytesOf(info_header).len == header_size) copy: {
+            try e.cell(info_header, tag);
+            break :copy null;
+        } else return error.Malformed,
+        .list => if (info_header.b == 0) try e.reserve(.copy, tag, header_size) else return error.Malformed,
+        else => return error.Malformed,
+    };
     for (0..reserved_words) |i| try e.word(.value, tag, u32, try intAt(kids, @as(ImageChild, @fromBackingInt(@intCast(@backingInt(ImageChild.reserved0) + i)))));
     try e.word(.offset, tag, u32, @intCast(e.at() + 2 * word_size - info_at));
     const name_table_at = try e.reserve(.offset, tag, word_size);
@@ -358,9 +393,14 @@ pub fn encode(comptime E: type, e: *E, image: Cell) Error!void {
     }
 
     const end = e.at();
+    switch (trailer.kind) {
+        .@"opaque" => try e.cell(trailer, tag),
+        .list => if (trailer.b != 0) return error.Malformed,
+        else => return error.Malformed,
+    }
     std.mem.writeInt(u32, header[@backingInt(At.info_offset)..][0..4], std.math.cast(u32, info_at - start) orelse return error.TooLarge, .big);
     std.mem.writeInt(u32, header[@backingInt(At.info_size)..][0..4], std.math.cast(u32, end - info_at) orelse return error.TooLarge, .big);
     std.mem.writeInt(u32, header[@backingInt(At.data_size)..][0..4], std.math.cast(u32, info_at - start - header_size) orelse return error.TooLarge, .big);
     try e.patch(offsets_at, header[@backingInt(At.info_offset)..]);
-    try e.patch(copy_at, &header);
+    if (copy_at) |at| try e.patch(at, &header);
 }

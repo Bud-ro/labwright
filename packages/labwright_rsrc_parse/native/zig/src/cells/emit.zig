@@ -182,6 +182,11 @@ pub fn Encoder(comptime Sink: type) type {
                     var it = s.elements(c);
                     while (it.next()) |kid| try e.cell(kid, tag);
                 },
+                .array => {
+                    const raw = s.bytesOf(c);
+                    if (c.lead == 0 or raw.len % c.lead != 0 or std.enums.fromInt(store_file.ByteOrder, c.tag) == null) return error.Malformed;
+                    try e.put(.value, tag, raw);
+                },
                 .image => try container.encode(E, e, c),
                 .heap, .nest, .scalar, .counted, .ref, .open, .typed => try heap.encode(e, c, tag),
                 .chunk, .block, .section, .item => return error.Malformed,

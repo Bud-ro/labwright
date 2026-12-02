@@ -35,6 +35,7 @@ pub const Options = struct {
 pub const Stats = struct {
     images: u64 = 0,
     container_fallbacks: u64 = 0,
+    opaque_images: u64 = 0,
     envelopes: u64 = 0,
     heap: heap.Counts = .{},
 
@@ -167,10 +168,24 @@ fn reproduces(s: *const Store, image: Cell, stored: []const []const u8, file: []
     return sink.len == file.len;
 }
 
+fn readable(file: []const u8) bool {
+    const today = lw.container;
+    if (file.len > today.max_file_len or file.len < container.header_size or !today.hasMagic(file)) return false;
+    const info: u64 = std.mem.readInt(u32, file[@backingInt(container.At.info_offset)..][0..container.word_size], .big);
+    if (info + today.info.name_table_rel > file.len) return false;
+    const count_at = info + std.mem.readInt(u32, file[@intCast(info + today.info.block_list_rel)..][0..container.word_size], .big);
+    if (count_at + container.word_size > file.len) return false;
+    return std.mem.readInt(u32, file[@intCast(count_at)..][0..container.word_size], .big) <= today.max_block_count;
+}
+
 pub fn parse(store: *Store, codec: *deflate.Codec, file: []const u8, options: Options, stats: *Stats) (Error || error{Refused})!u32 {
     store.expectBytes(file.len);
     var p: Parser = .init(store, codec, options, stats);
     defer p.deinit();
-    const root = try p.image(file, 0) orelse return error.Refused;
+    const root = try p.image(file, 0) orelse whole: {
+        if (!readable(file)) return error.Refused;
+        stats.opaque_images += 1;
+        break :whole try store.data(.@"opaque", 0, 0, file);
+    };
     return store.commit(root);
 }

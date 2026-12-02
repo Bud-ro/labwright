@@ -67,6 +67,19 @@ pub const HeapTag = packed struct(u16) {
     }
 };
 
+pub const HeapFlags = packed struct(u8) {
+    stored_length: bool = false,
+    reserved: u7 = 0,
+
+    pub fn of(c: Cell) HeapFlags {
+        return @bitCast(c.lead);
+    }
+
+    pub fn raw(f: HeapFlags) u8 {
+        return @bitCast(f);
+    }
+};
+
 pub const length_word = 4;
 pub const first_record = length_word;
 pub const pair_len = 2;
@@ -272,8 +285,15 @@ pub fn encode(e: anytype, c: Cell, tag: u32) Error!void {
     const s = e.store;
     switch (c.kind) {
         .heap => {
-            const at = try e.reserve(.length, tag, length_word);
             var it = s.elements(c);
+            if (HeapFlags.of(c).stored_length) {
+                const stored = it.next() orelse return error.Malformed;
+                if (stored.kind != .int or stored.lead != @backingInt(store_file.Word.be32)) return error.Malformed;
+                try e.cell(stored, tag);
+                while (it.next()) |kid| try e.cell(kid, tag);
+                return;
+            }
+            const at = try e.reserve(.length, tag, length_word);
             while (it.next()) |kid| try e.cell(kid, tag);
             try e.patchWord(at, e.at() - at - length_word);
         },
@@ -366,6 +386,7 @@ pub const Counts = struct {
     nested: u64 = 0,
     flat: u64 = 0,
     whole_opaque: u64 = 0,
+    stored_lengths: u64 = 0,
     records: u64 = 0,
     fallbacks: u64 = 0,
     tails: u64 = 0,
@@ -397,11 +418,12 @@ pub const Decoder = struct {
 
     const Outcome = enum { done, unnested };
 
-    fn records(d: *Decoder, b: []const u8, nest: bool) Error!Outcome {
+    fn records(d: *Decoder, b: []const u8, nest: bool, stored_length: bool) Error!Outcome {
         const s = d.store;
         const gpa = s.gpa;
         d.kids.clearRetainingCapacity();
         d.frames.clearRetainingCapacity();
+        if (stored_length) try d.kids.append(gpa, .{ .kind = .int, .lead = @backingInt(store_file.Word.be32), .a = be32(b, 0) });
         var deepest: usize = 0;
         var fallbacks: u64 = 0;
         var count: u64 = 0;
@@ -455,18 +477,20 @@ pub const Decoder = struct {
     pub fn body(d: *Decoder, b: []const u8) Error!Cell {
         const s = d.store;
         d.counts.heaps += 1;
-        if (b.len < length_word or be32(b, 0) != b.len - length_word) {
+        if (b.len < length_word) {
             d.counts.whole_opaque += 1;
             return s.data(.@"opaque", 0, 0, b);
         }
+        const flags: HeapFlags = .{ .stored_length = be32(b, 0) != b.len - length_word };
+        d.counts.stored_lengths += @intFromBool(flags.stored_length);
         const mark = s.mark();
-        if (try d.records(b, true) == .done) {
+        if (try d.records(b, true, flags.stored_length) == .done) {
             d.counts.nested += 1;
         } else {
             s.rollback(mark);
-            _ = try d.records(b, false);
+            _ = try d.records(b, false, flags.stored_length);
             d.counts.flat += 1;
         }
-        return s.list(.heap, 0, 0, d.kids.items);
+        return s.list(.heap, flags.raw(), 0, d.kids.items);
     }
 };

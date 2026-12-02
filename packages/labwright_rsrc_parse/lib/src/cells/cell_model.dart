@@ -51,20 +51,28 @@ List<int> _sectionBodies(CellSlots cells, int image) {
   return bodies;
 }
 
+bool _isImage(CellSlots cells, int at) =>
+    cellKindOf(cells[at >> cellShift][(at & cellMask) * cellWords]) == CellKind.image.index;
+
 DocTables cellHeapTables(ViDoc doc, CellSource source) {
   final native = doc.tables, sections = native.section;
   final cells = source == CellSource.image ? CellDoc.parse(doc.file) : CellDoc.empty();
   try {
+    var image = source == CellSource.image;
+    if (image) {
+      cells.bind();
+      image = _isImage(cells.cellSlots, cells.root);
+    }
     final heaps = <(int, HeapKind, int)>[];
     final viewed = doc.sections;
     for (final (kind, tag) in _heapTags) {
       for (var row = 0; row < sections.length; row++) {
         if (sections.tag[row] != tag || sections.bodyLen[row] < _minHeapBody) continue;
-        heaps.add((source == CellSource.heaps ? cells.addHeap(viewed[row].bytes) : row, kind, row));
+        heaps.add((image ? row : cells.addHeap(viewed[row].bytes), kind, row));
       }
     }
     cells.bind();
-    final bodies = source == CellSource.image ? _sectionBodies(cells.cellSlots, cells.root) : null;
+    final bodies = image ? _sectionBodies(cells.cellSlots, cells.root) : null;
     final descent = HeapDescent(cells.cellSlots, cells.byteSlots);
     for (final (at, kind, row) in heaps) {
       descent.heap(bodies == null ? at : bodies[at], kind, row);

@@ -23,11 +23,25 @@ enum CellKind {
   open,
   typed,
   item,
+  array,
 }
 
 enum CellStatus { ok, outOfMemory, tooLarge, refused, malformed }
 
-enum ImageChild { formatVersion, fileType, creator, reserved0, reserved1, reserved2, nameOrder, dataOrder, blocks }
+enum ImageChild {
+  formatVersion,
+  fileType,
+  creator,
+  reserved0,
+  reserved1,
+  reserved2,
+  nameOrder,
+  dataOrder,
+  blocks,
+  infoHeader,
+  infoPad,
+  trailer,
+}
 
 enum BlockChild { tag, sections }
 

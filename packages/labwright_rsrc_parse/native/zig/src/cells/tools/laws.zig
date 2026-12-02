@@ -20,7 +20,29 @@ const max_golden_bytes = 1 << 20;
 
 const Plant = enum { none, reserved, order, form };
 
-const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total };
+const Law = enum { unreadable, inflated_identity, codec_round_trip, compressed_bits, uncompressed_identity, ledger_total, kept_whole };
+
+const Input = enum { corpus, deviated, class_control };
+
+const Seen = struct {
+    inputs: u64 = 0,
+    accepted: u64 = 0,
+    whole: u64 = 0,
+    stale_copy: u64 = 0,
+    dropped_pad: u64 = 0,
+    trailer: u64 = 0,
+    stale_heap_length: u64 = 0,
+};
+
+const class_extension = ".lvclass";
+const private_data_open = "<Property Name=\"NI.LVClass.FlattenedPrivateDataCTL\" Type=\"Bin\">";
+const private_data_close = "</Property>";
+const flattened_first = 0x21;
+const flattened_last = 0x60;
+const flattened_bits = 6;
+const flattened_window = 0x3fff;
+const deviated_trailer = [_]u8{ 0, 0, 0, 0 };
+const deviated_copy_shift = 4;
 
 const Totals = struct {
     paths: u64 = 0,
@@ -35,11 +57,17 @@ const Totals = struct {
     uncompressed: u64 = 0,
     stats: cells.parse.Stats = .{},
     failures: std.EnumArray(Law, u64) = .initFill(0),
+    seen: std.EnumArray(Input, Seen) = .initFill(.{}),
 
     fn add(into: *Totals, from: *const Totals) void {
         inline for (.{ "paths", "accepted", "refused", "file_bytes", "cell_bytes", "pool_bytes", "allocated_cells", "allocated_pool", "planted", "uncompressed" }) |name| @field(into, name) += @field(from, name);
         into.stats.add(from.stats);
         for (std.enums.values(Law)) |law| into.failures.getPtr(law).* += from.failures.get(law);
+        for (std.enums.values(Input)) |input| {
+            const to = into.seen.getPtr(input);
+            const other = from.seen.get(input);
+            inline for (@typeInfo(Seen).@"struct".field_names) |name| @field(to, name) += @field(other, name);
+        }
     }
 };
 
@@ -49,6 +77,7 @@ const Worker = struct {
     ledger: Ledger,
     flags_x: std.ArrayList(bool) = .empty,
     flags_e: std.ArrayList(bool) = .empty,
+    gaps: Gaps = .{},
 
     fn fail(w: *Worker, law: Law, path: []const u8) void {
         const seen = w.totals.failures.get(law);
@@ -73,8 +102,27 @@ const Worker = struct {
         const gpa = pass.gpa;
         const file = try pass.root.readFileAlloc(pass.io, path, gpa, .limited(corpus.max_file_bytes));
         defer gpa.free(file);
-        const image = lw.snippet.viBytes(file);
-        w.totals.paths += 1;
+        if (corpus.hasViExtension(path) or corpus.hasSnippetExtension(path)) {
+            const image = lw.snippet.viBytes(file);
+            w.totals.paths += 1;
+            const reference = try w.check(image, path, .corpus) orelse return;
+            defer gpa.free(reference);
+            if (try deviated(gpa, reference)) |variant| {
+                defer gpa.free(variant);
+                if (try w.check(variant, path, .deviated)) |again| gpa.free(again);
+            }
+        } else if (try privateDataControl(gpa, file)) |control| {
+            defer gpa.free(control);
+            if (try w.check(control, path, .class_control)) |again| gpa.free(again);
+        }
+    }
+
+    fn check(w: *Worker, image: []const u8, path: []const u8, input: Input) !?[]u8 {
+        const pass = w.pass;
+        const gpa = pass.gpa;
+        const corpus_input = input == .corpus;
+        const seen = w.totals.seen.getPtr(input);
+        seen.inputs += 1;
         var store: Store = .init(gpa);
         defer store.deinit();
         var codec: cells.Codec = .{};
@@ -82,30 +130,56 @@ const Worker = struct {
         var stats: cells.parse.Stats = .{};
         const root_at = cells.parse.parse(&store, &codec, image, .{}, &stats) catch |err| switch (err) {
             error.Refused => {
-                w.totals.refused += 1;
-                std.debug.print("refused: {s}\n", .{path});
-                return;
+                if (corpus_input) w.totals.refused += 1;
+                std.debug.print("refused {t}: {s}\n", .{ input, path });
+                if (!corpus_input) w.fail(.kept_whole, path);
+                return null;
             },
             else => |other| return other,
         };
-        w.totals.accepted += 1;
-        w.totals.stats.add(stats);
-        w.totals.file_bytes += image.len;
-        const held = footprint(&store, store.cell(root_at));
-        w.totals.cell_bytes += (held.cells + 1) * @sizeOf(Cell);
-        w.totals.pool_bytes += held.bytes;
-        w.totals.allocated_cells += store.allocatedCells();
-        w.totals.allocated_pool += store.allocatedPool();
-
-        w.flags_x.clearRetainingCapacity();
-        const reference = inflatedImage(gpa, &codec.inflater, image, 0, &w.flags_x) catch |err| switch (err) {
-            error.Unreadable => return w.fail(.unreadable, path),
-            else => |other| return other,
-        };
-        defer gpa.free(reference);
+        seen.accepted += 1;
+        if (corpus_input) {
+            w.totals.accepted += 1;
+            w.totals.stats.add(stats);
+            w.totals.file_bytes += image.len;
+            const held = footprint(&store, store.cell(root_at));
+            w.totals.cell_bytes += (held.cells + 1) * @sizeOf(Cell);
+            w.totals.pool_bytes += held.bytes;
+            w.totals.allocated_cells += store.allocatedCells();
+            w.totals.allocated_pool += store.allocatedPool();
+        }
 
         var root = store.cell(root_at);
-        if (pass.plant != .none) {
+        if (stats.heap.stored_lengths != 0) seen.stale_heap_length += 1;
+        if (root.kind == .image) {
+            const kids = store.run(root);
+            if (kids[@backingInt(container.ImageChild.info_header)].kind != .list) seen.stale_copy += 1;
+            if (kids[@backingInt(container.ImageChild.info_pad)].kind != .list) seen.dropped_pad += 1;
+            if (kids[@backingInt(container.ImageChild.trailer)].kind != .list) seen.trailer += 1;
+        }
+        if (root.kind == .@"opaque") {
+            seen.whole += 1;
+            if (!corpus_input) w.fail(.kept_whole, path);
+            for ([_]cells.emit.Mode{ .inflated, .stored }) |mode| {
+                const out = try cells.emit.emitAlloc(gpa, &store, root, mode, &codec);
+                defer gpa.free(out);
+                if (!std.mem.eql(u8, out, image)) w.fail(.uncompressed_identity, path);
+            }
+            return null;
+        }
+
+        w.flags_x.clearRetainingCapacity();
+        w.gaps.start(false);
+        const reference = inflatedImage(gpa, &codec.inflater, image, 0, &w.flags_x, &w.gaps) catch |err| switch (err) {
+            error.Unreadable => {
+                w.fail(.unreadable, path);
+                return null;
+            },
+            else => |other| return other,
+        };
+        errdefer gpa.free(reference);
+
+        if (corpus_input and pass.plant != .none) {
             if (try plant(&store, root, pass.plant)) |planted| {
                 root = planted;
                 w.totals.planted += 1;
@@ -114,35 +188,130 @@ const Worker = struct {
 
         const inflated = cells.emit.emitAlloc(gpa, &store, root, .inflated, &codec) catch |err| switch (err) {
             error.OutOfMemory => return err,
-            else => return w.fail(.inflated_identity, path),
+            else => {
+                w.fail(.inflated_identity, path);
+                return reference;
+            },
         };
         defer gpa.free(inflated);
         if (!std.mem.eql(u8, inflated, reference)) w.fail(.inflated_identity, path);
 
         const stored = cells.emit.emitAlloc(gpa, &store, root, .stored, &codec) catch |err| switch (err) {
             error.OutOfMemory => return err,
-            else => return w.fail(.codec_round_trip, path),
+            else => {
+                w.fail(.codec_round_trip, path);
+                return reference;
+            },
         };
         defer gpa.free(stored);
         w.flags_e.clearRetainingCapacity();
-        const again = inflatedImage(gpa, &codec.inflater, stored, 0, &w.flags_e) catch |err| switch (err) {
-            error.Unreadable => return w.fail(.codec_round_trip, path),
+        w.gaps.start(true);
+        const again = inflatedImage(gpa, &codec.inflater, stored, 0, &w.flags_e, &w.gaps) catch |err| switch (err) {
+            error.Unreadable => {
+                w.fail(.codec_round_trip, path);
+                return reference;
+            },
             else => |other| return other,
         };
         defer gpa.free(again);
         if (!std.mem.eql(u8, again, reference)) w.fail(.codec_round_trip, path);
         if (!std.mem.eql(bool, w.flags_x.items, w.flags_e.items)) w.fail(.compressed_bits, path);
         if (std.mem.indexOfScalar(bool, w.flags_x.items, true) == null) {
-            w.totals.uncompressed += 1;
+            if (corpus_input) w.totals.uncompressed += 1;
             if (!std.mem.eql(u8, stored, image)) w.fail(.uncompressed_identity, path);
         }
 
+        if (!corpus_input) return reference;
         const before = w.ledger.len;
         var e: cells.emit.Encoder(Ledger) = .{ .store = &store, .sink = &w.ledger, .mode = .inflated };
         try e.cell(root, 0);
         if (w.ledger.len - before != reference.len) w.fail(.ledger_total, path);
+        return reference;
     }
 };
+
+fn withClassFiles(arena: Allocator, io: std.Io, root: std.Io.Dir, vis: []const []const u8) ![]const []const u8 {
+    var paths: std.ArrayList([]const u8) = .empty;
+    try paths.appendSlice(arena, vis);
+    const first = paths.items.len;
+    var walker = try root.walk(arena);
+    defer walker.deinit();
+    while (try walker.next(io)) |entry| {
+        if (entry.kind == .file and std.ascii.endsWithIgnoreCase(entry.path, class_extension)) try paths.append(arena, try arena.dupe(u8, entry.path));
+    }
+    std.mem.sort([]const u8, paths.items[first..], {}, corpus.utf16Less);
+    return paths.items;
+}
+
+fn deviated(gpa: Allocator, image: []const u8) !?[]u8 {
+    var layout = try container.read(gpa, image) orelse return null;
+    defer layout.deinit(gpa);
+    if (layout.info_header != null or layout.info_pad != null or layout.trailer.len != 0) return null;
+    const info: usize = std.mem.readInt(u32, image[@backingInt(container.At.info_offset)..][0..container.word_size], .big);
+    var data_end: usize = container.header_size;
+    var heap_at: ?usize = null;
+    for (layout.entries) |entry| {
+        data_end = @max(data_end, container.header_size + entry.sec_rel + container.word_size + entry.stored.len);
+        const tag: cells.parse.Tag = @fromBackingInt(@intCast(entry.tag));
+        if (heap_at == null and (tag == .bdhb or tag == .fphb) and entry.stored.len >= heap.length_word) heap_at = @intFromPtr(entry.stored.ptr) - @intFromPtr(image.ptr);
+    }
+    const out = try gpa.alloc(u8, data_end + image.len - info + deviated_trailer.len);
+    @memcpy(out[0..data_end], image[0..data_end]);
+    @memcpy(out[data_end..][0 .. image.len - info], image[info..]);
+    @memcpy(out[out.len - deviated_trailer.len ..], &deviated_trailer);
+    std.mem.writeInt(u32, out[@backingInt(container.At.info_offset)..][0..container.word_size], @intCast(data_end), .big);
+    std.mem.writeInt(u32, out[@backingInt(container.At.data_size)..][0..container.word_size], @intCast(data_end - container.header_size), .big);
+    if (info == data_end) {
+        const at = out[data_end + @backingInt(container.At.creator) ..][0..container.word_size];
+        std.mem.writeInt(u32, at, std.mem.readInt(u32, at, .big) +% deviated_copy_shift, .big);
+    }
+    if (heap_at) |at| {
+        const word = out[at..][0..heap.length_word];
+        std.mem.writeInt(u32, word, std.mem.readInt(u32, word, .big) +% deviated_copy_shift, .big);
+    }
+    return out;
+}
+
+fn privateDataControl(gpa: Allocator, xml: []const u8) !?[]u8 {
+    const open = std.mem.indexOf(u8, xml, private_data_open) orelse return null;
+    const from = open + private_data_open.len;
+    const to = std.mem.indexOfPos(u8, xml, from, private_data_close) orelse return null;
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var acc: u32 = 0;
+    var bits: u5 = 0;
+    var i = from;
+    while (i < to) : (i += 1) {
+        var unit: u32 = xml[i];
+        if (unit == '&') {
+            const end = std.mem.indexOfScalarPos(u8, xml, i, ';') orelse return null;
+            unit = entity(xml[i + 1 .. end]) orelse return null;
+            i = end;
+        }
+        if (unit < flattened_first or unit > flattened_last) continue;
+        acc = ((acc << flattened_bits) | (unit - flattened_first)) & flattened_window;
+        bits += flattened_bits;
+        if (bits >= 8) {
+            bits -= 8;
+            try out.append(gpa, @truncate(acc >> bits));
+        }
+    }
+    const at = std.mem.indexOf(u8, out.items, container.magic[0..4]) orelse {
+        out.deinit(gpa);
+        return null;
+    };
+    const control = try gpa.dupe(u8, out.items[at..]);
+    out.deinit(gpa);
+    return control;
+}
+
+fn entity(name: []const u8) ?u32 {
+    const named = [_]struct { []const u8, u8 }{ .{ "amp", '&' }, .{ "lt", '<' }, .{ "gt", '>' }, .{ "quot", '"' }, .{ "apos", '\'' } };
+    for (named) |n| if (std.mem.eql(u8, name, n[0])) return n[1];
+    if (name.len < 2 or name[0] != '#') return null;
+    if (name[1] == 'x' or name[1] == 'X') return std.fmt.parseInt(u32, name[2..], 16) catch null;
+    return std.fmt.parseInt(u32, name[1..], 10) catch null;
+}
 
 const Pass = struct {
     io: std.Io,
@@ -218,7 +387,7 @@ const Footprint = struct { cells: u64 = 0, bytes: u64 = 0 };
 fn footprint(s: *const Store, c: Cell) Footprint {
     var held: Footprint = .{};
     switch (c.kind) {
-        .@"opaque", .text, .counted => held.bytes += c.b,
+        .@"opaque", .text, .counted, .array => held.bytes += c.b,
         .list, .chunk, .image, .block, .section, .heap, .nest, .typed => for (s.run(c)) |kid| {
             const inner = footprint(s, kid);
             held.cells += 1 + inner.cells;
@@ -259,13 +428,58 @@ fn be32(b: []const u8, at: usize) error{Unreadable}!u32 {
     return std.mem.readInt(u32, b[at..][0..4], .big);
 }
 
-fn inflatedImage(gpa: Allocator, inflater: *lw.inflate.Inflater, file: []const u8, depth: usize, flags: *std.ArrayList(bool)) error{ OutOfMemory, Unreadable }![]u8 {
+const Gaps = struct {
+    kept: std.ArrayList(?usize) = .empty,
+    copies: std.ArrayList(bool) = .empty,
+    replay: bool = false,
+    at: usize = 0,
+    copy_at: usize = 0,
+
+    fn copied(g: *Gaps, gpa: Allocator, equal: bool) error{ OutOfMemory, Unreadable }!bool {
+        if (!g.replay) {
+            try g.copies.append(gpa, equal);
+            return equal;
+        }
+        if (g.copy_at >= g.copies.items.len) return error.Unreadable;
+        const was = g.copies.items[g.copy_at];
+        g.copy_at += 1;
+        if (was and !equal) return error.Unreadable;
+        return was;
+    }
+
+    fn decide(g: *Gaps, gpa: Allocator, actual: usize, canonical: usize) error{ OutOfMemory, Unreadable }!?usize {
+        if (!g.replay) {
+            const kept: ?usize = if (actual == canonical) null else actual;
+            try g.kept.append(gpa, kept);
+            return kept;
+        }
+        if (g.at >= g.kept.items.len) return error.Unreadable;
+        const kept = g.kept.items[g.at];
+        g.at += 1;
+        if ((kept orelse canonical) != actual) return error.Unreadable;
+        return kept;
+    }
+
+    fn start(g: *Gaps, replay: bool) void {
+        if (!replay) {
+            g.kept.clearRetainingCapacity();
+            g.copies.clearRetainingCapacity();
+        }
+        g.replay = replay;
+        g.at = 0;
+        g.copy_at = 0;
+    }
+};
+
+fn inflatedImage(gpa: Allocator, inflater: *lw.inflate.Inflater, file: []const u8, depth: usize, flags: *std.ArrayList(bool), gaps: *Gaps) error{ OutOfMemory, Unreadable }![]u8 {
     const L = law_side;
     if (file.len < L.header_len or !std.mem.startsWith(u8, file, L.magic)) return error.Unreadable;
     const info = try be32(file, L.info_offset_at);
     if (try be32(file, L.data_offset_at) != L.header_len or try be32(file, L.data_size_at) != info - L.header_len) return error.Unreadable;
-    if (@as(u64, info) + try be32(file, L.info_size_at) != file.len or info < L.header_len) return error.Unreadable;
-    if (file.len - info < L.header_len or !std.mem.eql(u8, file[info..][0..L.header_len], file[0..L.header_len])) return error.Unreadable;
+    const info_end = @as(u64, info) + try be32(file, L.info_size_at);
+    if (info_end > file.len or info < L.header_len) return error.Unreadable;
+    if (file.len - info < L.header_len) return error.Unreadable;
+    const copied = try gaps.copied(gpa, std.mem.eql(u8, file[info..][0..L.header_len], file[0..L.header_len]));
     const list_at = info + @as(usize, try be32(file, info + L.list_rel_at));
     const blocks = @as(usize, try be32(file, list_at)) + 1;
     var placed: std.ArrayList(Placed) = .empty;
@@ -288,14 +502,16 @@ fn inflatedImage(gpa: Allocator, inflater: *lw.inflate.Inflater, file: []const u
     const new_rel = try gpa.alloc(u32, placed.items.len);
     defer gpa.free(new_rel);
     var pos: usize = L.header_len;
-    for (placed.items, new_rel) |p, *rel| {
+    for (placed.items, new_rel, 0..) |p, *rel, i| {
         if (p.sec_rel + @as(usize, L.header_len) != pos) return error.Unreadable;
         const len = try be32(file, pos);
         if (len > info - pos - 4) return error.Unreadable;
         const payload = file[pos + 4 ..][0..len];
         pos += 4 + len;
-        const end = std.mem.alignForward(usize, pos, L.unit);
-        if (end > info or !std.mem.allEqual(u8, file[pos..end], 0)) return error.Unreadable;
+        const last = i + 1 == placed.items.len;
+        const end = if (last) info else std.mem.alignForward(usize, pos, L.unit);
+        if (end > info or end - pos >= L.unit or !std.mem.allEqual(u8, file[pos..end], 0)) return error.Unreadable;
+        const kept_gap: ?usize = if (last) try gaps.decide(gpa, end - pos, std.mem.alignForward(usize, pos, L.unit) - pos) else null;
         pos = end;
         rel.* = @intCast(out.items.len - L.header_len);
         const inflated = try inflateExactly(gpa, inflater, payload);
@@ -306,17 +522,26 @@ fn inflatedImage(gpa: Allocator, inflater: *lw.inflate.Inflater, file: []const u
         defer if (nested) |n| gpa.free(n);
         if (p.tag == L.vins and depth < L.max_depth and std.mem.startsWith(u8, body, L.magic)) {
             const mark = flags.items.len;
-            nested = inflatedImage(gpa, inflater, body, depth + 1, flags) catch |err| switch (err) {
+            const gap_mark = .{ gaps.kept.items.len, gaps.at, gaps.copies.items.len, gaps.copy_at };
+            nested = inflatedImage(gpa, inflater, body, depth + 1, flags, gaps) catch |err| switch (err) {
                 error.Unreadable => null,
                 else => |other| return other,
             };
-            if (nested) |n| body = n else flags.shrinkRetainingCapacity(mark);
+            if (nested) |n| body = n else {
+                flags.shrinkRetainingCapacity(mark);
+                if (!gaps.replay) {
+                    gaps.kept.shrinkRetainingCapacity(gap_mark[0]);
+                    gaps.copies.shrinkRetainingCapacity(gap_mark[2]);
+                }
+                gaps.at = gap_mark[1];
+                gaps.copy_at = gap_mark[3];
+            }
         }
         var word: [4]u8 = undefined;
         std.mem.writeInt(u32, &word, @intCast(body.len), .big);
         try out.appendSlice(gpa, &word);
         try out.appendSlice(gpa, body);
-        try out.appendNTimes(gpa, 0, std.mem.alignForward(usize, out.items.len, L.unit) - out.items.len);
+        try out.appendNTimes(gpa, 0, kept_gap orelse std.mem.alignForward(usize, out.items.len, L.unit) - out.items.len);
     }
     if (pos != info) return error.Unreadable;
     const new_info = out.items.len;
@@ -324,7 +549,7 @@ fn inflatedImage(gpa: Allocator, inflater: *lw.inflate.Inflater, file: []const u
     const header = out.items[0..L.header_len];
     std.mem.writeInt(u32, header[L.info_offset_at..][0..4], @intCast(new_info), .big);
     std.mem.writeInt(u32, header[L.data_size_at..][0..4], @intCast(new_info - L.header_len), .big);
-    @memcpy(out.items[new_info..][0..L.header_len], header);
+    if (copied) @memcpy(out.items[new_info..][0..L.header_len], header);
     for (placed.items, new_rel) |p, rel| std.mem.writeInt(u32, out.items[new_info + (p.descriptor - info) + L.sec_rel_at ..][0..4], rel, .big);
     return out.toOwnedSlice(gpa);
 }
@@ -343,9 +568,15 @@ fn inflateExactly(gpa: Allocator, inflater: *lw.inflate.Inflater, payload: []con
 
 fn writeGolden(w: *std.Io.Writer, totals: *const Totals, ledger: *Ledger) !void {
     const st = totals.stats;
-    try w.print("paths {d}\naccepted {d}\nrefused {d}\nimages {d}\ncontainer_fallbacks {d}\nenvelopes {d}\n", .{ totals.paths, totals.accepted, totals.refused, st.images, st.container_fallbacks, st.envelopes });
+    try w.print("paths {d}\naccepted {d}\nrefused {d}\nimages {d}\ncontainer_fallbacks {d}\nopaque_images {d}\nenvelopes {d}\n", .{ totals.paths, totals.accepted, totals.refused, st.images, st.container_fallbacks, st.opaque_images, st.envelopes });
     const counts = @typeInfo(heap.Counts).@"struct";
     inline for (counts.field_names) |name| try w.print("heap_{s} {d}\n", .{ name, @field(st.heap, name) });
+    for (std.enums.values(Input)) |input| {
+        const seen = totals.seen.get(input);
+        try w.print("{t}", .{input});
+        inline for (@typeInfo(Seen).@"struct".field_names) |name| try w.print(" {s}={d}", .{ name, @field(seen, name) });
+        try w.writeByte('\n');
+    }
     try ledger.write(w);
 }
 
@@ -375,7 +606,7 @@ pub fn main(init: std.process.Init) !void {
     defer root.close(io);
     var goldens = try std.Io.Dir.cwd().openDir(io, positional.items[0], .{});
     defer goldens.close(io);
-    const paths = try corpus.list(arena, io, root);
+    const paths = try withClassFiles(arena, io, root, try corpus.list(arena, io, root));
     const gpa = std.heap.c_allocator;
     var pass: Pass = .{ .io = io, .gpa = gpa, .root = root, .paths = paths, .plant = which };
 

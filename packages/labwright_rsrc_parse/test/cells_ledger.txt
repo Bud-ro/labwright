@@ -3,16 +3,21 @@ accepted 9251
 refused 1
 images 9846
 container_fallbacks 0
+opaque_images 0
 envelopes 56562
 heap_heaps 19392
 heap_nested 19392
 heap_flat 0
 heap_whole_opaque 0
+heap_stored_lengths 0
 heap_records 55084882
 heap_fallbacks 0
 heap_tails 36
 heap_tail_bytes 34201336
 heap_deepest 67
+corpus inputs=9252 accepted=9251 whole=0 stale_copy=0 dropped_pad=0 trailer=0 stale_heap_length=0
+deviated inputs=9251 accepted=9251 whole=0 stale_copy=9251 dropped_pad=8840 trailer=9251 stale_heap_length=9103
+class_control inputs=278 accepted=278 whole=0 stale_copy=0 dropped_pad=0 trailer=278 stale_heap_length=0
 ADir opaque=22684
 BDEx opaque=115132
 BDHP opaque=2087604
