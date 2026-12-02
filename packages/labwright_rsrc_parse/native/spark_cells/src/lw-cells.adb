@@ -44,10 +44,29 @@ package body Lw.Cells is
           and then not Little_Order (C.Tag)
           and then Count (C) mod Element_Size = 0
           and then Elements (C) <= Max_Count
-          and then not (Has (C.Tag, Short) and then Has (C.Tag, Oid_Items)),
+          and then not (Has (C.Tag, Short) and then Has (C.Tag, Oid_Items))
+          and then
+            (if Has (C.Tag, Oid_Items)
+             then (for all E in 0 .. Elements (C) - 1 => (Pool (First (C) + Element_Size * E) and Wide_Bit) = 0)),
         when Item =>
           (if C.Lead = Oid_Tag then Narrow (C.A, False) or else not Alternate_Form (C)
            else C.A <= Max_Class and then not Alternate_Form (C)),
+        when others => True);
+
+   function Has_First (S : Store; C : Cell) return Boolean is (Count (C) >= 1 and then First (C) < S'Length);
+
+   function Frame_Sound (S : Store; I : Position) return Boolean is
+     (case Kind_Of (S (I)) is
+        when Heap =>
+          (if Stored_Length (S (I).Lead)
+           then
+             Has_First (S, S (I))
+             and then Kind_Of (S (First (S (I)))) = Int
+             and then S (First (S (I))).Lead = Word'Pos (Be32_Word)),
+        when Nest => Has_First (S, S (I)) and then Is_Open (S (First (S (I))).Lead),
+        when Typed_List =>
+          First (S (I)) + Count (S (I)) <= S'Length
+          and then (for all K in First (S (I)) .. First (S (I)) + Count (S (I)) - 1 => Kind_Of (S (K)) = Item),
         when others => True);
 
    function Record_Size (C : Cell) return Offset is

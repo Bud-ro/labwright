@@ -334,6 +334,38 @@ procedure Cells_Units is
               "an image whose BDHb bodies are heaps round-trips");
    end Test_Heap_Image;
 
+   procedure Test_Heap_Frames is
+      Bad : Store := Heap_Doc;
+      Wide_Pool : Lw.Bytes := Heap_Pool;
+      Varied : Store := Doc;
+      B : Lw.Bytes (0 .. Image_Length + 3);
+      Sec_Rels : Lw.Words (0 .. 7);
+      Name_Offsets : Lw.Words (0 .. 7);
+      Result : Lw.Images.Status;
+   begin
+      Expect (Sound (Heap_Doc, Heap_Pool), "a heap of every record kind is sound");
+      Bad (0) := Rec (Scalar, 16#24#, 16#33#, 1);
+      Expect (not Sound (Bad, Heap_Pool), "a typed list whose child is not an item is not sound");
+      Bad := Heap_Doc;
+      Bad (16) := Rec (Nest, 16#09#, 16#07#, 4, 12);
+      Expect (not Sound (Bad, Heap_Pool), "a nest whose first child is not an open record is not sound");
+      Bad (16) := Rec (Nest, 16#09#, 16#07#, 3, 0);
+      Expect (not Sound (Bad, Heap_Pool), "a nest without children is not sound");
+      Bad := Heap_Doc;
+      Bad (19) := Rec (Heap, 1, 0, 16, 3);
+      Expect (not Sound (Bad, Heap_Pool), "a heap with a stored length whose first child is not a be32 int is not sound");
+      Bad (18) := Int_Cell (Be32_Word, 5);
+      Bad (19) := Rec (Heap, 1, 0, 18, 1);
+      Expect (Sound (Bad, Heap_Pool), "a heap with a stored length that starts with a be32 int is sound");
+      Wide_Pool (12) := 16#80#;
+      Expect (not Sound (Heap_Doc, Wide_Pool), "an oid word array with the wide bit in an element is not sound");
+      Varied (11) := Run_Cell (Heap, 2, 7);
+      Varied (22) := Run_Cell (Block, 16#4244_4862#, 2);
+      Varied (8) := Run_Cell (Nest, 0, 2);
+      Lw.Images.Writer.Emit (Varied, Pool, Root, B, Sec_Rels, Name_Offsets, Result);
+      Expect (Result = Lw.Images.Malformed, "emit refuses a heap holding a nest whose first child is not an open record");
+   end Test_Heap_Frames;
+
    procedure Test_Unsound is
       Bad : Store := Doc;
       B : Lw.Bytes (0 .. Image_Length - 1);
@@ -357,6 +389,7 @@ begin
    Test_Deviations;
    Test_Heap_Kinds;
    Test_Heap_Image;
+   Test_Heap_Frames;
    Test_Unsound;
    if Failures /= 0 then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);

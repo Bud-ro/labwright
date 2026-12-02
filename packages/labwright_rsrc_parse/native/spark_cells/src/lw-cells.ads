@@ -136,7 +136,11 @@ is
         when Heap_Kind => Heap_Sound (C, Pool),
         when List | Image | Block | Section | Unknown => True);
 
-   function Sound (S : Store; Pool : Bytes) return Boolean is (for all I in S'Range => Leaf_Sound (S (I), Pool));
+   function Frame_Sound (S : Store; I : Position) return Boolean with
+     Pre => I in S'Range;
+
+   function Sound (S : Store; Pool : Bytes) return Boolean is
+     (for all I in S'Range => Leaf_Sound (S (I), Pool) and then Frame_Sound (S, I));
 
    function Child (S : Store; I : Position; K : Offset) return Position is (First (S (I)) + K) with
      Pre  => Linked (S) and then I in S'Range and then Is_Parent (S (I)) and then K in 0 .. Count (S (I)) - 1,
