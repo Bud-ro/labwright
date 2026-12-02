@@ -134,7 +134,7 @@ fn cellsTool(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.buil
     });
     cells.addCSourceFiles(.{
         .root = b.dependency("libdeflate", .{}).path("lib"),
-        .files = &.{ "deflate_compress.c", "zlib_compress.c" },
+        .files = &.{ "deflate_compress.c", "zlib_compress.c", "crc32.c" },
         .flags = &.{ "-DFREESTANDING", "-ffreestanding", "-fvisibility=hidden" },
     });
     if (!harness) return cells;

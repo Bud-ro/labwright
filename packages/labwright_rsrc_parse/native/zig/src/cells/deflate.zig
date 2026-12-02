@@ -15,7 +15,14 @@ const libdeflate = struct {
     extern fn libdeflate_free_compressor(compressor: ?*Compressor) void;
     extern fn libdeflate_zlib_compress(compressor: *Compressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize) usize;
     extern fn libdeflate_zlib_compress_bound(compressor: ?*Compressor, in_len: usize) usize;
+    extern fn libdeflate_crc32(crc: u32, buffer: [*]const u8, len: usize) u32;
 };
+
+const crc_initial = 0;
+
+pub fn crc32(bytes: []const u8) u32 {
+    return libdeflate.libdeflate_crc32(crc_initial, bytes.ptr, bytes.len);
+}
 
 const MallocFunc = *const fn (usize) callconv(.c) ?*anyopaque;
 const FreeFunc = *const fn (?*anyopaque) callconv(.c) void;

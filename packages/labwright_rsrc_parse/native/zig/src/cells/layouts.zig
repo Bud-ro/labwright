@@ -2,6 +2,7 @@ const std = @import("std");
 const lw = @import("labwright_rsrc");
 const store_file = @import("store.zig");
 const record = @import("record.zig");
+const deflate = @import("deflate.zig");
 const Cell = store_file.Cell;
 const Word = store_file.Word;
 const Constant = record.Constant;
@@ -706,7 +707,7 @@ pub const Interpreter = struct {
         const body = d.b.body;
         return switch (check) {
             .chunk_crc => at >= chunk_type_len and body.len - at - n >= crc_len and
-                std.hash.Crc32.hash(body[at - chunk_type_len .. at + n]) == Word.be32.read(body[at + n ..]),
+                deflate.crc32(body[at - chunk_type_len .. at + n]) == Word.be32.read(body[at + n ..]),
             .raster => |r| @as(u64, f.value[r.width]) * f.value[r.height] * f.value[r.depth] / byte_bits == f.value[r.pixels],
         };
     }
