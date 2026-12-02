@@ -1,11 +1,39 @@
 with Lw.Octets;
+with Lw.Records;
 
 package Lw.Cells with
   Pure,
   Always_Terminates
 is
 
-   type Kind is (Opaque, Int, Text, List, Image, Block, Section, Typed_Array, Unknown);
+   use Lw.Records;
+
+   type Kind is
+     (Opaque,
+      Int,
+      Text,
+      List,
+      Image,
+      Block,
+      Section,
+      Typed_Array,
+      Heap,
+      Nest,
+      Typed_List,
+      Scalar,
+      Counted,
+      Counted_Text,
+      Rect,
+      Real,
+      Ref,
+      Open,
+      Words,
+      Item,
+      Unknown);
+
+   subtype Heap_Kind is Kind range Heap .. Item;
+
+   subtype Record_Kind is Kind range Scalar .. Item;
 
    type Cell is record
       K    : U8;
@@ -58,7 +86,36 @@ is
 
    function Count (C : Cell) return Offset is (Offset (C.B));
 
-   function Is_Parent (C : Cell) return Boolean is (Kind_Of (C) in List | Image | Section);
+   function Is_Parent (C : Cell) return Boolean is (Kind_Of (C) in List | Image | Section | Heap | Nest | Typed_List);
+
+   function Is_Run (C : Cell) return Boolean is (Kind_Of (C) in List | Heap | Nest | Typed_List);
+
+   function Has_Tail (C : Cell) return Boolean is (Kind_Of (C) = Nest and then C.Lead /= 0);
+
+   Typed_Head : constant := List_Tag_At;
+
+   function Head_Size (C : Cell) return Offset is
+     (case Kind_Of (C) is
+        when Heap => (if Stored_Length (C.Lead) then 0 else Length_Word),
+        when Typed_List => Typed_Head,
+        when others => 0);
+
+   function Typed_Head_Byte (C : Cell; T : Offset) return U8 is
+     (case T is
+        when 0 => C.Lead,
+        when 1 => Id_Of (C.Tag),
+        when others => U8 (Count (C) mod (Max_Count + 1)))
+   with Pre => T in 0 .. Typed_Head - 1;
+
+   function Tail_Byte (C : Cell; T : Offset) return U8 is (if T = 0 then C.Lead else Id_Of (C.Tag)) with
+     Pre => T in 0 .. Pair_Length - 1;
+
+   function Heap_Sound (C : Cell; Pool : Bytes) return Boolean;
+
+   function Record_Size (C : Cell) return Offset;
+
+   function Record_Byte (C : Cell; Pool : Bytes; T : Offset) return U8 with
+     Pre => Kind_Of (C) in Record_Kind and then Heap_Sound (C, Pool) and then T in 0 .. Record_Size (C) - 1;
 
    function Linked (S : Store) return Boolean is
      (for all I in S'Range => (if Is_Parent (S (I)) then First (S (I)) + Count (S (I)) <= I));
@@ -76,6 +133,7 @@ is
           and then C.Lead /= 0
           and then Count (C) mod Offset (C.Lead) = 0
           and then C.Tag <= Byte_Order'Pos (Byte_Order'Last),
+        when Heap_Kind => Heap_Sound (C, Pool),
         when List | Image | Block | Section | Unknown => True);
 
    function Sound (S : Store; Pool : Bytes) return Boolean is (for all I in S'Range => Leaf_Sound (S (I), Pool));
@@ -89,9 +147,11 @@ is
         when Opaque | Typed_Array => Count (C),
         when Text => Count (C) + (if Has_Pascal (C) then 1 else 0),
         when Int => (if Is_Word (C.Lead) then Width (Word_Of (C.Lead)) else 0),
-        when List | Image | Block | Section | Unknown => 0);
+        when Record_Kind => Record_Size (C),
+        when List | Image | Block | Section | Heap | Nest | Typed_List | Unknown => 0);
 
-   function Arity (C : Cell) return Offset is (if Kind_Of (C) = List then Count (C) else 0);
+   function Arity (C : Cell) return Offset is
+     (if Is_Run (C) then Count (C) + (if Has_Tail (C) then 1 else 0) else 0);
 
    function Sat (X : Offset; Y : Offset) return Offset is (if X <= Max_Offset - Y then X + Y else Max_Offset);
 
@@ -104,15 +164,29 @@ is
      Ghost,
      Pre => Linked (S) and then I in S'Range;
 
+   function Heap_Word (S : Store; I : Position) return U32 is
+     (U32 ((if Size (S, I) >= Length_Word then Size (S, I) - Length_Word else 0) mod 2 ** 32))
+   with Ghost, Pre => Linked (S) and then I in S'Range;
+
+   function Head_Byte (S : Store; I : Position; T : Offset) return U8 is
+     (if Kind_Of (S (I)) = Heap then Be_Byte (Heap_Word (S, I), Be32_Word, T) else Typed_Head_Byte (S (I), T))
+   with
+     Ghost,
+     Pre =>
+       Linked (S)
+       and then I in S'Range
+       and then Kind_Of (S (I)) in Heap | Typed_List
+       and then T in 0 .. Head_Size (S (I)) - 1;
+
    function Leaf_Byte (C : Cell; Pool : Bytes; T : Offset) return U8 is
      (case Kind_Of (C) is
         when Int => Be_Byte (C.A, Word_Of (C.Lead), T),
         when Text =>
           (if not Has_Pascal (C) then Pool (First (C) + T) elsif T = 0 then U8 (C.B) else Pool (First (C) + T - 1)),
-        when Opaque | Typed_Array | List | Image | Block | Section | Unknown => Pool (First (C) + T))
-   with
-     Ghost,
-     Pre => Leaf_Sound (C, Pool) and then Kind_Of (C) /= List and then T in 0 .. Leaf_Size (C) - 1;
+        when Record_Kind => Record_Byte (C, Pool, T),
+        when Opaque | Typed_Array | List | Image | Block | Section | Heap | Nest | Typed_List | Unknown =>
+          Pool (First (C) + T))
+   with Pre => Leaf_Sound (C, Pool) and then not Is_Run (C) and then T in 0 .. Leaf_Size (C) - 1;
 
    function Denote (S : Store; Pool : Bytes; I : Position; K : Offset; T : Offset) return U8 with
      Ghost,
@@ -156,7 +230,7 @@ is
 
    procedure Lemma_Leaf_Size (S : Store; I : Position) with
      Ghost,
-     Pre  => Linked (S) and then I in S'Range and then Kind_Of (S (I)) /= List,
+     Pre  => Linked (S) and then I in S'Range and then not Is_Run (S (I)),
      Post => Size (S, I) = Leaf_Size (S (I));
 
    procedure Lemma_Leaf_Bytes (S : Store; Pool : Bytes; I : Position) with
@@ -165,20 +239,30 @@ is
        Linked (S)
        and then Sound (S, Pool)
        and then I in S'Range
-       and then Kind_Of (S (I)) /= List
+       and then not Is_Run (S (I))
        and then Size (S, I) = Leaf_Size (S (I))
        and then Leaf_Size (S (I)) < Max_Offset,
      Post => (for all T in 0 .. Leaf_Size (S (I)) - 1 => Denote (S, Pool, I, 0, T) = Leaf_Byte (S (I), Pool, T));
 
-   procedure Lemma_Empty (S : Store; I : Position) with
+   procedure Lemma_Head (S : Store; I : Position) with
      Ghost,
-     Pre  => Linked (S) and then I in S'Range and then Kind_Of (S (I)) = List,
-     Post => Prefix_Size (S, I, 0) = 0;
+     Pre  => Linked (S) and then I in S'Range and then Is_Run (S (I)),
+     Post => Prefix_Size (S, I, 0) = Head_Size (S (I));
+
+   procedure Lemma_Head_Bytes (S : Store; Pool : Bytes; I : Position) with
+     Ghost,
+     Pre  => Linked (S) and then Sound (S, Pool) and then I in S'Range and then Kind_Of (S (I)) in Heap | Typed_List,
+     Post => (for all T in 0 .. Head_Size (S (I)) - 1 => Denote (S, Pool, I, 0, T) = Head_Byte (S, I, T));
 
    procedure Lemma_Step (S : Store; I : Position; K : Offset) with
      Ghost,
-     Pre  => Linked (S) and then I in S'Range and then Kind_Of (S (I)) = List and then K in 0 .. Count (S (I)) - 1,
+     Pre  => Linked (S) and then I in S'Range and then Is_Run (S (I)) and then K in 0 .. Count (S (I)) - 1,
      Post => Prefix_Size (S, I, K + 1) = Sat (Prefix_Size (S, I, K), Size (S, Child (S, I, K)));
+
+   procedure Lemma_Tail_Step (S : Store; I : Position) with
+     Ghost,
+     Pre  => Linked (S) and then I in S'Range and then Has_Tail (S (I)),
+     Post => Prefix_Size (S, I, Count (S (I)) + 1) = Sat (Prefix_Size (S, I, Count (S (I))), Pair_Length);
 
    procedure Lemma_Prefix_Below (S : Store; I : Position; K : Offset) with
      Ghost,
@@ -191,7 +275,7 @@ is
        Linked (S)
        and then Sound (S, Pool)
        and then I in S'Range
-       and then Kind_Of (S (I)) = List
+       and then Is_Run (S (I))
        and then K in 0 .. Count (S (I)) - 1
        and then Prefix_Size (S, I, K + 1) < Max_Offset,
      Post =>
@@ -202,6 +286,23 @@ is
          (for all T in Prefix_Size (S, I, K) .. Prefix_Size (S, I, K + 1) - 1 =>
             Denote (S, Pool, I, K + 1, T)
             = Denote (S, Pool, Child (S, I, K), Arity (S (Child (S, I, K))), T - Prefix_Size (S, I, K)));
+
+   procedure Lemma_Denote_Tail (S : Store; Pool : Bytes; I : Position) with
+     Ghost,
+     Pre  =>
+       Linked (S)
+       and then Sound (S, Pool)
+       and then I in S'Range
+       and then Has_Tail (S (I))
+       and then Prefix_Size (S, I, Count (S (I)) + 1) < Max_Offset,
+     Post =>
+       Prefix_Size (S, I, Count (S (I)) + 1) = Prefix_Size (S, I, Count (S (I))) + Pair_Length
+       and then
+         (for all T in 0 .. Prefix_Size (S, I, Count (S (I))) - 1 =>
+            Denote (S, Pool, I, Count (S (I)) + 1, T) = Denote (S, Pool, I, Count (S (I)), T))
+       and then
+         (for all T in Prefix_Size (S, I, Count (S (I))) .. Prefix_Size (S, I, Count (S (I)) + 1) - 1 =>
+            Denote (S, Pool, I, Count (S (I)) + 1, T) = Tail_Byte (S (I), T - Prefix_Size (S, I, Count (S (I)))));
 
    procedure Lemma_Encodes_Unique (S : Store; Pool : Bytes; I : Position; X : Bytes; Y : Bytes; At_Offset : Offset)
    with
