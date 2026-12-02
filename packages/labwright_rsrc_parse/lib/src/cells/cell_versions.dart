@@ -2,6 +2,7 @@
 library;
 
 import 'dart:ffi';
+import 'dart:math';
 import 'dart:typed_data';
 
 import '../block_tag.dart';
@@ -329,7 +330,7 @@ final class CellOutline {
       final hit = _cache[node];
       if (hit != null) return hit;
     } else {
-      _cache.length = node + 1;
+      _cache.length = max(node + 1, _cache.length * 2);
     }
     final p = Pointer<Uint32>.fromAddress(_nodes.address(node, _nodeBytes));
     final kidsAt = p[NodeWord.kidsAt.index], kids = p[NodeWord.kidsLen.index];
@@ -484,40 +485,50 @@ final class CellVersions {
     return uid;
   }
 
-  void moveObject(CellPlace place, {required int dx, required int dy}) {
+  CellProgram moveProgram(CellPlace place, {required int dx, required int dy}) {
     final b = place.object.bounds;
     if (b == null) throw ArgumentError('object ${place.object.oid} has no bounds record');
     final steps = [...place.steps, ...place.object.boundsSteps];
     final old = cellAt(place.heap.version, steps);
     final moved = b.shift(dy, dx);
-    edit(
-      CellProgram()..set(
-        steps,
-        CellKind.rect,
-        lead: cellLeadOf(old.word0),
-        tag: cellTagOf(old.word0),
-        a: _half(moved.top) << _halfBits | _half(moved.left),
-        b: _half(moved.bottom) << _halfBits | _half(moved.right),
-      ),
+    return CellProgram()..set(
+      steps,
+      CellKind.rect,
+      lead: cellLeadOf(old.word0),
+      tag: cellTagOf(old.word0),
+      a: _half(moved.top) << _halfBits | _half(moved.left),
+      b: _half(moved.bottom) << _halfBits | _half(moved.right),
     );
   }
 
-  void setLabel(CellPlace place, String text) {
+  void moveObject(CellPlace place, {required int dx, required int dy}) => edit(moveProgram(place, dx: dx, dy: dy));
+
+  CellProgram labelProgram(CellPlace place, String text) {
     if (!place.object.hasLabel) throw ArgumentError('object ${place.object.oid} has no label record');
     final steps = [...place.steps, ...place.object.labelSteps];
     final old = cellAt(place.heap.version, steps);
     final codes = text.codeUnits;
     var tag = cellTagOf(old.word0);
     if (codes.length >= _escapedLength) tag &= ~_alternateBit;
-    edit(CellProgram()..setBytes(steps, CellKind.string, codes, lead: cellLeadOf(old.word0), tag: tag));
+    return CellProgram()..setBytes(steps, CellKind.string, codes, lead: cellLeadOf(old.word0), tag: tag);
   }
 
-  void deleteObject(CellPlace place) {
+  void setLabel(CellPlace place, String text) => edit(labelProgram(place, text));
+
+  CellProgram deleteProgram(CellPlace place) {
     final steps = place.steps;
-    edit(CellProgram()..splice(steps.sublist(0, steps.length - 1), steps.last, 1));
+    return CellProgram()..splice(steps.sublist(0, steps.length - 1), steps.last, 1);
   }
+
+  void deleteObject(CellPlace place) => edit(deleteProgram(place));
 
   CellPlace cloneObject(CellPlace place) {
+    edit(cloneProgram(place));
+    final heap = heaps.firstWhere((h) => h.tag == place.heap.tag && h.index == place.heap.index);
+    return place.parent!.chain.fold(heap.top, (p, k) => p.child(k)).child(place.index + 1);
+  }
+
+  CellProgram cloneProgram(CellPlace place) {
     final uidSteps = _maxUidSteps ?? (throw StateError('the file has no MUID section to allocate from'));
     final version = place.heap.version;
     var next = cellAt(version, uidSteps).a;
@@ -565,11 +576,7 @@ final class CellVersions {
     opens(place.object, const []);
     refs(place.object, const []);
     program.set(uidSteps, CellKind.integer, lead: _be32, a: next);
-    edit(program);
-    final parent = place.parent!;
-    final heap = heaps.firstWhere((h) => h.tag == place.heap.tag && h.index == place.heap.index);
-    final again = parent.chain.fold(heap.top, (p, k) => p.child(k));
-    return again.child(place.index + 1);
+    return program;
   }
 }
 

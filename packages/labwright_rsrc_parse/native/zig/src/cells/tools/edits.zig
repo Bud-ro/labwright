@@ -12,6 +12,7 @@ const Node = outline_file.Node;
 const container = cells.container;
 
 const usage_exit = 2;
+const file_flag = "--file=";
 const failure_exit = 1;
 const default_edits = 10_000;
 const default_seed = 5;
@@ -491,6 +492,107 @@ fn runFile(gpa: Allocator, io: std.Io, file: []const u8, options: Options, only_
     if (options.largest) try out.print("objects={d} with_bounds={d} with_label={d} versions={d}\n", .{ targets.items.len, with_bounds.items.len, with_label.items.len, s.roots.items.len });
 }
 
+const Field = enum { objects, oid, class, parent, bounds, label, refs };
+
+const Agreement = struct {
+    counts: std.EnumArray(Field, u64) = .initFill(0),
+    differ: std.EnumArray(Field, u64) = .initFill(0),
+    shown: usize = 0,
+};
+
+const shown_limit = 8;
+
+fn normalized(gpa: Allocator, text: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < text.len) : (i += 1) {
+        if (text[i] == '\r' and i + 1 < text.len and text[i + 1] == '\n') continue;
+        try out.append(gpa, if (text[i] == '\r') '\n' else text[i]);
+    }
+    return out.toOwnedSlice(gpa);
+}
+
+fn agree(gpa: Allocator, file: []const u8, path: []const u8, a: *Agreement, out: *std.Io.Writer) !void {
+    var store: Store = .init(gpa);
+    defer store.deinit();
+    var codec: cells.Codec = .{};
+    defer codec.deinit();
+    var stats: cells.parse.Stats = .{};
+    const r = cells.parse.parse(&store, &codec, file, .{ .depth = 0 }, &stats) catch return;
+    var o: Outline = .init(gpa);
+    defer o.deinit();
+    const heaps = try gpa.dupe(outline_file.HeapEntry, try o.version(&store, store.cell(r)));
+    defer gpa.free(heaps);
+    var summary: cells.summary.DerivedObjectSummary = .init(gpa);
+    defer summary.deinit();
+    for (heaps, 0..) |h, k| {
+        var c = store.cell(r);
+        for (o.stepsAt(h.steps_at, h.steps_len)) |step| c = store.run(c)[step];
+        const kind: cells.summary.HeapKind = if (h.tag == std.mem.readInt(u32, "BDHb", .big)) .block_diagram else .front_panel;
+        try summary.heapOf(&store, c, kind, @intCast(k));
+    }
+    try summary.finish();
+    const objects = summary.rows.object.slice();
+    const bounds = summary.rows.bounds.slice();
+    const details = summary.rows.detail.slice();
+    const refs = summary.rows.ref.slice();
+    var order: std.ArrayList(struct { node: Node, parent: ?u32 }) = .empty;
+    defer order.deinit(gpa);
+    const Walk = struct {
+        fn walk(g: Allocator, ol: *const Outline, n: Node, parent: ?u32, into: anytype) !void {
+            for (0..n.kids_len) |k| {
+                const l = ol.wordsAt(n.kids_at + @as(u32, @intCast(k)) * outline_file.link_words, outline_file.link_words);
+                const kid = ol.node(l[@backingInt(outline_file.Link.target)]);
+                try into.append(g, .{ .node = kid, .parent = parent });
+                try walk(g, ol, kid, kid.oid, into);
+            }
+        }
+    };
+    for (heaps) |h| try Walk.walk(gpa, &o, o.node(h.node), null, &order);
+    a.counts.getPtr(.objects).* += order.items.len;
+    if (order.items.len != summary.rows.object.len) {
+        a.differ.getPtr(.objects).* += 1;
+        if (a.shown < shown_limit) try out.print("objects differ in {s}: outline {d} summary {d}\n", .{ path, order.items.len, summary.rows.object.len });
+        a.shown += 1;
+        return;
+    }
+    for (order.items, 0..) |entry, row| {
+        const n = entry.node;
+        var bad: ?Field = null;
+        if (objects.items(.oid)[row] != n.oid) bad = .oid;
+        if (objects.items(.class_code)[row] != n.class) bad = .class;
+        const parent_row = objects.items(.parent)[row];
+        const parent: ?u32 = if (parent_row < 0) null else objects.items(.oid)[@intCast(parent_row)];
+        if (!std.meta.eql(parent, entry.parent)) bad = .parent;
+        const b = objects.items(.bounds)[row];
+        if ((b >= 0) != n.flags.bounds) bad = .bounds else if (b >= 0) {
+            const k: usize = @intCast(b);
+            if (bounds.items(.top)[k] != n.top or bounds.items(.left)[k] != n.left or bounds.items(.bottom)[k] != n.bottom or bounds.items(.right)[k] != n.right) bad = .bounds;
+        }
+        const d = objects.items(.detail)[row];
+        const has_label = d >= 0 and details.items(.present)[@intCast(d)].label_record;
+        if (has_label != n.flags.label) bad = .label else if (has_label) {
+            const k: usize = @intCast(d);
+            const want = summary.strings.items[details.items(.label_at)[k]..][0..details.items(.label_len)[k]];
+            const got = try normalized(gpa, store.bytesOf(.{ .kind = .string, .a = n.label_at, .b = n.label_len }));
+            defer gpa.free(got);
+            if (!std.mem.eql(u8, want, got)) bad = .label;
+        }
+        const first: u32 = if (row == 0) 0 else objects.items(.refs_end)[row - 1];
+        const end = objects.items(.refs_end)[row];
+        const mine = o.wordsAt(n.refs_at, n.refs_len * outline_file.link_words);
+        if (end - first != n.refs_len) bad = .refs else for (first..end, 0..) |k, i| {
+            if (refs.items(.target)[k] != mine[i * outline_file.link_words]) bad = .refs;
+        }
+        inline for (.{ Field.oid, Field.class, Field.parent, Field.bounds, Field.label, Field.refs }) |f| a.counts.getPtr(f).* += 1;
+        if (bad) |f| {
+            a.differ.getPtr(f).* += 1;
+            if (a.shown < shown_limit) try out.print("{t} differs in {s} at object {d} (oid {d})\n", .{ f, path, row, n.oid });
+            a.shown += 1;
+        }
+    }
+}
+
 fn report(gpa: Allocator, totals: *Totals, out: *std.Io.Writer) !void {
     try out.print("files={d} edits={d}\n", .{ totals.files, totals.edits });
     for (std.enums.values(Kind)) |kind| {
@@ -528,6 +630,8 @@ pub fn main(init: std.process.Init) !void {
     var dir: ?[]const u8 = null;
     var options: Options = .{};
     var checked = false;
+    var agreeing = false;
+    var only: ?[]const u8 = null;
     for (args[1..]) |arg| {
         if (std.mem.eql(u8, arg, "--largest")) {
             options.largest = true;
@@ -535,6 +639,15 @@ pub fn main(init: std.process.Init) !void {
         }
         if (std.mem.eql(u8, arg, "--checked")) {
             checked = true;
+            continue;
+        }
+        if (std.mem.startsWith(u8, arg, file_flag)) {
+            only = arg[file_flag.len..];
+            options.largest = true;
+            continue;
+        }
+        if (std.mem.eql(u8, arg, "--agree")) {
+            agreeing = true;
             continue;
         }
         var matched = false;
@@ -565,12 +678,28 @@ pub fn main(init: std.process.Init) !void {
     const out = &stdout.interface;
     var totals: Totals = .{};
     defer for (std.enums.values(Kind)) |kind| totals.samples.getPtr(kind).deinit(gpa);
+    if (agreeing) {
+        var a: Agreement = .{};
+        for (paths) |path| {
+            if (!corpus.hasViExtension(path) and !corpus.hasSnippetExtension(path)) continue;
+            const bytes = try root.readFileAlloc(io, path, gpa, .limited(corpus.max_file_bytes));
+            defer gpa.free(bytes);
+            try agree(gpa, lw.snippet.viBytes(bytes), path, &a, out);
+        }
+        for (std.enums.values(Field)) |f| try out.print("{t} compared={d} differ={d}\n", .{ f, a.counts.get(f), a.differ.get(f) });
+        try out.flush();
+        var differing: u64 = 0;
+        for (std.enums.values(Field)) |f| differing += a.differ.get(f);
+        if (differing != 0) std.process.exit(failure_exit);
+        return;
+    }
     if (options.largest) {
         var best: struct { path: []const u8 = "", heap: u32 = 0, records: u64 = 0 } = .{};
         var codec: cells.Codec = .{};
         defer codec.deinit();
         for (paths) |path| {
             if (!corpus.hasViExtension(path)) continue;
+            if (only != null and !std.mem.eql(u8, only.?, path)) continue;
             const bytes = try root.readFileAlloc(io, path, gpa, .limited(corpus.max_file_bytes));
             defer gpa.free(bytes);
             var store: Store = .init(gpa);

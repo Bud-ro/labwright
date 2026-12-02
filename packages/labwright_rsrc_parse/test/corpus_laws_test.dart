@@ -3,6 +3,7 @@ library;
 
 import 'package:test/test.dart';
 
+import 'corpus/cell_edit.dart';
 import 'corpus/corpus_snapshot.dart';
 import 'corpus/heap_edit.dart';
 import 'corpus/invariants.dart';
@@ -25,6 +26,7 @@ void main() {
   });
   group('invariants', invariantsTests);
   group('heap_edit', heapEditTests);
+  group('cell_edit', cellEditTests);
   group('corpus_snapshot', corpusSnapshotTests);
   group('ir_json', irJsonTests);
   group('model_serialize', modelSerializeTests);

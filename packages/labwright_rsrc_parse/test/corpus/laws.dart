@@ -1,5 +1,6 @@
 import '../corpus_dirs.dart';
 
+import 'cell_edit.dart';
 import 'corpus_snapshot.dart';
 import 'heap_edit.dart';
 import 'invariants.dart';
@@ -13,6 +14,7 @@ import 'wire_route_census.dart';
 
 /// Every corpus law, as the worker applies them to each VI.
 const List<CorpusLaw<Object?>> corpusLaws = [
+  cellEditLaw,
   corpusSnapshotLaw,
   heapEditLaw,
   invariantsLaw,
