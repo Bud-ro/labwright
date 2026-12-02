@@ -383,11 +383,13 @@ final class CellVersions {
   final CellDoc _doc;
   late final CellOutline outline;
   final List<int> _roots;
-  int _at = 0;
+  int _at = parsed;
   final Uint32List _result = Uint32List(_EditWord.values.length);
   final Map<int, List<CellHeap>> _heaps = {};
 
   int get root => _roots[_at];
+
+  static const int parsed = 0;
 
   int get position => _at;
 

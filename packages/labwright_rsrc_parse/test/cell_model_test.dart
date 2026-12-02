@@ -167,4 +167,23 @@ void main() {
     expect(again.objects.map((o) => o.oid), [1, 2, 0x7fff, 0x8000, 3]);
     expect(again.childrenOf(again.byId[0x7fff]!).single.refs, [0x7fff]);
   });
+
+  test('a byte edit of a section and an edit on cells are never both taken: the second is refused', () {
+    final bytesFirst = _cellModel(_file(_labelled()));
+    bytesFirst.section(BlockTag.muid.tag)!.edit((bytes) => ViMaxUid(bytes).maxUid = 9);
+    final diagram = bytesFirst.blockDiagrams.single;
+    expect(
+      () => bytesFirst.moveObject(diagram, diagram.objects.first, dx: 1, dy: 1),
+      throwsA(isA<StateError>().having((e) => e.message, 'message', contains('MUID'))),
+    );
+    expect(_maxUid(bytesFirst), 9);
+    final cellsFirst = _cellModel(_file(_labelled()));
+    final moved = cellsFirst.blockDiagrams.single;
+    cellsFirst.moveObject(moved, moved.objects.first, dx: 1, dy: 1);
+    expect(
+      () => cellsFirst.section(BlockTag.muid.tag)!.edit((bytes) => ViMaxUid(bytes).maxUid = 9),
+      throwsA(isA<StateError>().having((e) => e.message, 'message', contains('MUID'))),
+    );
+    expect((_maxUid(cellsFirst), _reread(cellsFirst).objects.first.bounds!.top), (3, 11));
+  });
 }

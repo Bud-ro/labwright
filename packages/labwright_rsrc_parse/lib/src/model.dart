@@ -29,6 +29,7 @@ class ViModel {
   }) {
     for (final section in sections) {
       section.onEdit = _record;
+      if (onCells) section.beforeEdit = _refuseAfterCellEdits;
     }
   }
 
@@ -54,9 +55,28 @@ class ViModel {
   int? _openGroup;
   final List<ViModel> _reloads = [];
 
-  CellVersions get _cells => _versions ??= CellVersions.parse(
-    (doc ?? (throw StateError('the model was built without a file to edit'))).file,
-  );
+  CellVersions get _cells => _versions ??= _parseCells();
+
+  CellVersions _parseCells() {
+    final file = (doc ?? (throw StateError('the model was built without a file to edit'))).file;
+    for (final section in sections) {
+      if (section.edited) {
+        throw StateError(
+          'the ${section.tag} section holds a byte edit, which an edit on cells would drop: a model built from '
+          'cells takes byte edits of its sections or edits on cells, not both',
+        );
+      }
+    }
+    return CellVersions.parse(file);
+  }
+
+  void _refuseAfterCellEdits(ViSectionBuffer section) {
+    if (_versions == null) return;
+    throw StateError(
+      'a byte edit of the ${section.tag} section after an edit on cells would be dropped: a model built from '
+      'cells takes byte edits of its sections or edits on cells, not both',
+    );
+  }
 
   void dispose() {
     doc?.dispose();
@@ -107,12 +127,12 @@ class ViModel {
   T transact<T>(T Function() body) {
     if (onCells) {
       if (_openGroup != null) return body();
-      final from = _openGroup = _cells.position;
+      final from = _openGroup = _versions?.position ?? CellVersions.parsed;
       try {
         return body();
       } finally {
         _openGroup = null;
-        _cells.group(from);
+        _versions?.group(from);
       }
     }
     if (_open != null) return body();
@@ -134,7 +154,7 @@ class ViModel {
   /// decide: a heap's tree after the heap, the types after `VCTP` or a heap. False when there
   /// is nothing to undo.
   bool undo() {
-    if (onCells) {
+    if (onCells && _versions != null) {
       if (!_cells.undo()) return false;
       _reloadFromCells();
       return true;

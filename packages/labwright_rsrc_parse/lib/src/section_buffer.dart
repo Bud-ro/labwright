@@ -46,6 +46,8 @@ class ViSectionBuffer {
   /// Told of every splice, with what it removed, so edits can be journalled and undone.
   void Function(ViSectionEdit edit)? onEdit;
 
+  void Function(ViSectionBuffer section)? beforeEdit;
+
   Uint8List get bytes => Uint8List.sublistView(_bytes, 0, _length);
 
   int get length => _length;
@@ -64,6 +66,7 @@ class ViSectionBuffer {
 
   /// The payload to write into in place: the section's own copy, which the first call makes.
   Uint8List get writable {
+    beforeEdit?.call(this);
     if (!_edited) {
       _bytes = Uint8List(_capacityFor(_length))..setRange(0, _length, _bytes);
       _edited = true;
@@ -97,6 +100,7 @@ class ViSectionBuffer {
   /// Replaces the bytes from [start] to [end] with [replacement], shifting what follows.
   void splice(int start, int end, List<int> replacement) {
     assert(0 <= start && start <= end && end <= _length, 'the splice lies inside the payload');
+    beforeEdit?.call(this);
     final removed = onEdit == null ? null : Uint8List.fromList(Uint8List.sublistView(_bytes, start, end));
     final tail = _length - end;
     final length = start + replacement.length + tail;
