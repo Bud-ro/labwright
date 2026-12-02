@@ -61,6 +61,12 @@ jobs:
               ( cd "$p" && dart test -x corpus ) || exit 1
             fi
           done
+      - name: test rsrc_parse with models built from cells
+        shell: bash
+        working-directory: packages/labwright_rsrc_parse
+        env:
+          LABWRIGHT_MODEL_BUILDER: cellHeaps
+        run: dart test -x corpus
 
   flutter:
     name: flutter apps

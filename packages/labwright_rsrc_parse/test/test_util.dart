@@ -191,3 +191,17 @@ Uint8List compressedSection(List<int> payload) {
   final z = const ZLibEncoder().encode(payload);
   return u8([...(ByteData(4)..setUint32(0, payload.length)).buffer.asUint8List(), ...z]);
 }
+
+enum CellBuilderLacks {
+  byteOffsets('byte offsets of heap objects and their records'),
+  byteJournal('a journal of byte splices'),
+  typePoolEdits('type pool edits'),
+  sectionBuffersFollowingCellEdits('section buffers that follow edits made on cells');
+
+  const CellBuilderLacks(this.capability);
+
+  final String capability;
+}
+
+String? onTodaysBuilderOnly(List<CellBuilderLacks> needs) =>
+    viModelBuilder.cells == null ? null : 'the cell builder lacks ${needs.map((n) => n.capability).join(' and ')}';

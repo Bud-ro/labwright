@@ -81,5 +81,5 @@ void main() {
     expect(again.objects.map((o) => o.label), ['out', 'x' * 300, null]);
     expect(again.objects.map((o) => (o.oid, o.bounds!.top, o.bounds!.left)), [(1, 10, 20), (2, 1, 2), (3, 6, 6)]);
     expect(() => model.setLabel(diagram, last, 'new'), throwsArgumentError);
-  });
+  }, skip: onTodaysBuilderOnly([CellBuilderLacks.byteOffsets]));
 }

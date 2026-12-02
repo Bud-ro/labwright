@@ -52,7 +52,7 @@ void main() {
     ]);
     expect(model.journal[0].single.removed, [0, 10, 0, 20, 0, 30, 0, 40]);
     expect((model.journal[1].single.removed.length, model.journal[1].single.inserted), (8, 4));
-  });
+  }, skip: onTodaysBuilderOnly([CellBuilderLacks.byteJournal, CellBuilderLacks.typePoolEdits]));
 
   test('undo takes a group back byte for byte and rebuilds the diagram and types', () {
     final bytes = _file();
@@ -73,7 +73,7 @@ void main() {
     expect(model.undo(), isFalse);
     expect(model.serialize(), bytes);
     expect(model.sections.map((s) => s.edited), [false, false, false]);
-  });
+  }, skip: onTodaysBuilderOnly([CellBuilderLacks.typePoolEdits]));
 
   test('a clone follows its original with fresh ids, its inner references following', () {
     final model = buildViModel(_file());
@@ -96,7 +96,7 @@ void main() {
     expect(model.undo(), isTrue);
     expect(model.blockDiagrams.single.objects.map((o) => o.oid), [1, 2, 3]);
     expect(model.serialize(), _file());
-  });
+  }, skip: onTodaysBuilderOnly([CellBuilderLacks.sectionBuffersFollowingCellEdits, CellBuilderLacks.byteJournal]));
 
   test('a clone whose fresh ids pass 0x8000 widens its headers and references', () {
     final model = buildViModel(_file(maxUid: 0x7ffe));
@@ -112,5 +112,5 @@ void main() {
     final again = buildViModel(model.serialize()).blockDiagrams.single;
     expect(again.objects.map((o) => o.oid), [1, 2, 0x7fff, 0x8000, 3]);
     expect(again.childrenOf(again.byId[0x7fff]!).single.refs, [0x7fff]);
-  });
+  }, skip: onTodaysBuilderOnly([CellBuilderLacks.byteOffsets]));
 }

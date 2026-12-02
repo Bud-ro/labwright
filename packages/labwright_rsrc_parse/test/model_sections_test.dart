@@ -88,7 +88,7 @@ void main() {
     expect(model.sections.where((s) => s.edited).map((s) => s.tag), ['MUID']);
     expect(readViSections(bytes).firstWhere((s) => s.tag == 'MUID').stored, be32(7));
     expect(ViMaxUid(buildViModel(model.serialize()).section('MUID')!.bytes).maxUid, 9);
-  });
+  }, skip: onTodaysBuilderOnly([CellBuilderLacks.sectionBuffersFollowingCellEdits]));
 
   test('a model built without a file has nothing to write into', () {
     final model = buildViModelFromDecoded([

@@ -76,5 +76,5 @@ void main() {
       ViDataType.function,
     ]);
     expect((again.connectorPaneType as ViFunctionType).parameterIndexAt(0), text);
-  });
+  }, skip: onTodaysBuilderOnly([CellBuilderLacks.typePoolEdits]));
 }
