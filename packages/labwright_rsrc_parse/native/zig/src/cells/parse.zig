@@ -114,7 +114,7 @@ pub const Parser = struct {
     heaps: heap.Decoder,
     builder: record.Builder,
     scratch: std.ArrayList(u8) = .empty,
-    kept: std.ArrayList(u8) = .empty,
+    pixels: std.ArrayList(u8) = .empty,
     held: std.ArrayList(*Cell) = .empty,
     section_row: u32 = 0,
 
@@ -126,7 +126,7 @@ pub const Parser = struct {
         p.heaps.deinit();
         p.builder.deinit();
         p.scratch.deinit(p.store.gpa);
-        p.kept.deinit(p.store.gpa);
+        p.pixels.deinit(p.store.gpa);
         p.held.deinit(p.store.gpa);
     }
 
@@ -144,8 +144,7 @@ pub const Parser = struct {
 
     fn keepReferenced(p: *Parser, at: u32, len: u32, decoded: Cell) Error!void {
         const s = p.store;
-        const gpa = s.gpa;
-        if (store_file.storageOf(decoded.kind) != .run) return;
+        if (store_file.storageOf(decoded.kind) != .run or s.byteCount() != @as(u64, at) + len) return;
         p.held.clearRetainingCapacity();
         try p.holding(decoded);
         std.mem.sort(*Cell, p.held.items, {}, byPool);
@@ -154,16 +153,15 @@ pub const Parser = struct {
             if (c.a < end or @as(u64, c.a) + c.b > @as(u64, at) + len) return;
             end = @as(u64, c.a) + c.b;
         }
-        p.kept.clearRetainingCapacity();
-        for (p.held.items) |c| try p.kept.appendSlice(gpa, s.bytesOf(c.*));
-        if (!s.dropBytes(at, len)) return;
-        const fresh = try s.reserveBytes(p.kept.items.len);
-        @memcpy(fresh.bytes, p.kept.items);
-        var next = fresh.at;
+        const region = s.region(at, len);
+        var next: u32 = 0;
         for (p.held.items) |c| {
-            c.a = next;
+            const from = c.a - at;
+            if (from != next) std.mem.copyForwards(u8, region[next..][0..c.b], region[from..][0..c.b]);
+            c.a = at + next;
             next += c.b;
         }
+        _ = s.trimBytes(at, len, next);
     }
 
     fn familyOf(p: *const Parser, tag: Tag) ?Family {
@@ -194,7 +192,7 @@ pub const Parser = struct {
             },
             .layouts => {
                 if (layouts.layoutOf(@backingInt(tag), b.body, ctx.layoutVersion(id))) |layout| {
-                    var d: layouts.Interpreter = .{ .b = b };
+                    var d: layouts.Interpreter = .{ .b = b, .inflater = &p.codec.inflater, .pixels = &p.pixels };
                     return try d.decode(layout);
                 }
                 if (tag != .conp and tag != .cpc2 and tag != .fptd) return null;

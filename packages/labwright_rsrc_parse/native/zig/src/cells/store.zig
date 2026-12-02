@@ -228,10 +228,14 @@ pub const Store = struct {
         return s.bytes.used;
     }
 
-    pub fn dropBytes(s: *Store, at: u32, n: u32) bool {
-        if (s.bytes.len != @as(u64, at) + n) return false;
-        s.bytes.len = at;
-        s.bytes.used -= n;
+    pub fn region(s: *Store, at: u32, n: u32) []u8 {
+        return if (n == 0) &.{} else s.bytes.ptr(at)[0..n];
+    }
+
+    pub fn trimBytes(s: *Store, at: u32, n: u32, kept: u32) bool {
+        if (s.bytes.len != @as(u64, at) + n or kept > n) return false;
+        s.bytes.len = at + kept;
+        s.bytes.used -= n - kept;
         return true;
     }
 

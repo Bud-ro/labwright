@@ -374,6 +374,10 @@ fn typed(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) Error!
 }
 
 pub fn record(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) Error!?Decoded {
+    return framed(s, items, b, p);
+}
+
+inline fn framed(s: *Store, items: *std.ArrayList(Cell), b: []const u8, p: usize) Error!?Decoded {
     if (p + pair_len > b.len) return null;
     const f = framings[b[p]];
     switch (f.shape) {
@@ -631,7 +635,7 @@ pub const Decoder = struct {
         var p: usize = from;
         while (p < b.len) {
             const mark = s.mark();
-            const decoded = try record(s, &d.items, b, p) orelse break;
+            const decoded = try framed(s, &d.items, b, p) orelse break;
             const source = b[p..][0..decoded.len];
             const rest = b[p..];
             p += decoded.len;

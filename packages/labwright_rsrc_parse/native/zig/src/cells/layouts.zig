@@ -141,6 +141,7 @@ const object_prefixed = [_]Field{ be32, count(.be32), run(&tag_prefixed, .{ .cou
 const object_inclusive = [_]Field{ be32, count(.be32), run(&tag_inclusive, .{ .counted = 1 }) };
 const pascal = [_]Field{text};
 const image_head = [_]Field{ be32, be32, byte, byte, byte, byte, byte, be32 };
+const header_fields = image_head.len - 1;
 const png_header = [_]Field{ constant(.png_signature), constant(.png_header_length), constant(.png_header_type) } ++ image_head;
 const png_end = run(&png_chunk, .{ .until = .{ .field = 1, .last = fourCc("IEND") } });
 const picture_head = [_]Field{ constant(.zero32), be16, be16, be16 };
@@ -388,13 +389,99 @@ const chunk_type_len = @sizeOf(u32);
 const crc_len = @sizeOf(u32);
 
 pub const ChunkType = enum(u32) {
+    image_header = fourCc("IHDR"),
     image_data = fourCc("IDAT"),
     image_end = fourCc("IEND"),
     _,
 };
 
+const ColorType = enum(u8) {
+    gray = 0,
+    rgb = 2,
+    palette = 3,
+    gray_alpha = 4,
+    rgba = 6,
+    _,
+
+    fn channels(c: ColorType) ?u32 {
+        return switch (c) {
+            .gray, .palette => 1,
+            .gray_alpha => 2,
+            .rgb => 3,
+            .rgba => 4,
+            _ => null,
+        };
+    }
+};
+
+const Interlace = enum(u8) { none = 0, adam7 = 1, _ };
+
+const Pass = struct { x: u32, y: u32, dx: u32, dy: u32 };
+
+const adam7 = [_]Pass{
+    .{ .x = 0, .y = 0, .dx = 8, .dy = 8 },
+    .{ .x = 4, .y = 0, .dx = 8, .dy = 8 },
+    .{ .x = 0, .y = 4, .dx = 4, .dy = 8 },
+    .{ .x = 2, .y = 0, .dx = 4, .dy = 4 },
+    .{ .x = 0, .y = 2, .dx = 2, .dy = 4 },
+    .{ .x = 1, .y = 0, .dx = 2, .dy = 2 },
+    .{ .x = 0, .y = 1, .dx = 1, .dy = 2 },
+};
+
+const whole_image: Pass = .{ .x = 0, .y = 0, .dx = 1, .dy = 1 };
+const filter_len = 1;
+
+pub const ImageHeader = struct {
+    width: u32,
+    height: u32,
+    depth: u8,
+    color: ColorType,
+    interlace: Interlace,
+
+    const header_len = 13;
+    const width_at = 0;
+    const height_at = 4;
+    const depth_at = 8;
+    const color_at = 9;
+    const interlace_at = 12;
+
+    fn of(data: []const u8) ?ImageHeader {
+        if (data.len != header_len) return null;
+        return .{
+            .width = Word.be32.read(data[width_at..]),
+            .height = Word.be32.read(data[height_at..]),
+            .depth = data[depth_at],
+            .color = @fromBackingInt(data[color_at]),
+            .interlace = @fromBackingInt(data[interlace_at]),
+        };
+    }
+
+    fn passBytes(h: ImageHeader, pass: Pass, bits: u64) u64 {
+        if (h.width <= pass.x or h.height <= pass.y) return 0;
+        const w: u64 = (h.width - pass.x + pass.dx - 1) / pass.dx;
+        const rows: u64 = (h.height - pass.y + pass.dy - 1) / pass.dy;
+        return rows * (filter_len + (w * bits + byte_bits - 1) / byte_bits);
+    }
+
+    fn rawLen(h: ImageHeader) ?u64 {
+        const bits = @as(u64, h.color.channels() orelse return null) * h.depth;
+        return switch (h.interlace) {
+            .none => h.passBytes(whole_image, bits),
+            .adam7 => total: {
+                var n: u64 = 0;
+                for (adam7) |pass| n += h.passBytes(pass, bits);
+                break :total n;
+            },
+            _ => null,
+        };
+    }
+};
+
 const ImageData = struct {
     store: *store_file.Store,
+    inflater: *lw.inflate.Inflater,
+    pixels: *std.ArrayList(u8),
+    header: ?ImageHeader = null,
     cells: std.ArrayList(u32) = .empty,
     joined: std.ArrayList(u8) = .empty,
     broken: bool = false,
@@ -414,9 +501,10 @@ const ImageData = struct {
             if (kid.kind != .record) continue;
             const parts = s.run(kid);
             if (parts.len != png_chunk.len) continue;
+            const data = parts[chunk_data_at];
             switch (@as(ChunkType, @fromBackingInt(parts[chunk_type_at].a))) {
+                .image_header => i.header = ImageHeader.of(s.bytesOf(data)),
                 .image_data => {
-                    const data = parts[chunk_data_at];
                     if (data.kind != .blob) i.broken = true;
                     try i.joined.appendSlice(s.gpa, s.bytesOf(data));
                     try i.cells.append(s.gpa, kid.a + chunk_data_at);
@@ -427,6 +515,17 @@ const ImageData = struct {
         }
     }
 
+    fn inflates(i: *ImageData) DecodeError!bool {
+        if (i.broken) return false;
+        const header = i.header orelse return false;
+        const expected = header.rawLen() orelse return false;
+        if (expected > lw.inflate.max_inflated) return false;
+        i.pixels.clearRetainingCapacity();
+        const out = try i.pixels.addManyAsSlice(i.store.gpa, @intCast(expected));
+        const inflated = try i.inflater.inflate(i.joined.items, out) orelse return false;
+        return inflated.len == expected and inflated.read == i.joined.items.len;
+    }
+
     fn image(i: *ImageData) DecodeError!void {
         const s = i.store;
         defer {
@@ -434,13 +533,7 @@ const ImageData = struct {
             i.joined.clearRetainingCapacity();
             i.broken = false;
         }
-        if (i.cells.items.len == 0) return;
-        if (!i.broken) {
-            if (try lw.inflate.zlibAlloc(s.gpa, i.joined.items, lw.inflate.max_inflated)) |inflated| {
-                s.gpa.free(inflated);
-                return;
-            }
-        }
+        if (i.cells.items.len == 0 or try i.inflates()) return;
         for (i.cells.items) |at| s.cells.ptr(at)[0].kind = .@"opaque";
     }
 };
@@ -454,6 +547,8 @@ const Frame = struct {
 
 pub const Interpreter = struct {
     b: *Builder,
+    inflater: *lw.inflate.Inflater,
+    pixels: *std.ArrayList(u8),
 
     fn left(d: *const Interpreter, at: usize) usize {
         return d.b.body.len - at;
@@ -617,9 +712,21 @@ pub const Interpreter = struct {
     }
 
     fn imageData(d: *Interpreter, c: Cell) DecodeError!void {
-        var data: ImageData = .{ .store = d.b.store };
+        const s = d.b.store;
+        var data: ImageData = .{ .store = s, .inflater = d.inflater, .pixels = d.pixels };
         defer data.deinit();
-        for (d.b.store.run(c)) |kid| {
+        const kids = s.run(c);
+        for (kids, 0..) |kid, k| {
+            if (kid.kind == .constant and kid.a == @backingInt(Constant.png_header_type) and k + 1 + header_fields <= kids.len) {
+                var header: [ImageHeader.header_len + @sizeOf(u32)]u8 = undefined;
+                var at: usize = 0;
+                for (kids[k + 1 ..][0..header_fields]) |field| {
+                    const word = std.enums.fromInt(Word, field.lead) orelse break;
+                    _ = word.write(field.value(), header[at..][0..@sizeOf(u32)]);
+                    at += word.len();
+                }
+                data.header = ImageHeader.of(header[0..at]);
+            }
             if (kid.kind == .list) try data.chunks(kid);
         }
         try data.image();
