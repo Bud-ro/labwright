@@ -6,9 +6,66 @@ const Cell = store_file.Cell;
 const Word = store_file.Word;
 const Builder = record.Builder;
 const DecodeError = record.DecodeError;
-const today = lw.types;
-const head = today.head;
-const part = today.body;
+const Code = lw.catalogue.ViTypeCode;
+
+const head = struct {
+    const length = 0;
+    const flags = 2;
+    const code = 3;
+    const len = 4;
+};
+
+const part = struct {
+    const count_len = 2;
+    const index_len = 2;
+    const dimension_len = 4;
+    const max_length_len = 4;
+    const tag_kind = 4;
+    const tag_len = 6;
+    const flavor_len = 2;
+    const refnum_kind_len = 2;
+    const target_len = 2;
+    const id_len = 4;
+    const typedef_component_count = 4;
+    const typedef_components = 8;
+    const property_len = 1;
+};
+
+const pool = struct {
+    const count = 0;
+    const descriptors = 4;
+    const top_level_count_len = 2;
+    const index_len = 2;
+};
+
+const Shape = enum { empty, numeric, enumeration, unit, string, tag, array, cluster, measure_data, refnum, pointer_to, function, typedef, poly_vi, unknown };
+
+fn shapeOf(code: Code) Shape {
+    return switch (code) {
+        .void_type, .boolean_u16, .boolean, .c_string, .variant, .ptr => .empty,
+        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext => .numeric,
+        .enum_u8, .enum_u16, .enum_u32 => .enumeration,
+        .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => .unit,
+        .string, .path, .picture, .sub_string => .string,
+        .tag => .tag,
+        .array, .array_data_pointer, .sub_array => .array,
+        .cluster => .cluster,
+        .measure_data => .measure_data,
+        .refnum => .refnum,
+        .ptr_to => .pointer_to,
+        .function => .function,
+        .type_def => .typedef,
+        .poly_vi => .poly_vi,
+        else => .unknown,
+    };
+}
+
+fn bodyIsWhole(shape: Shape) bool {
+    return switch (shape) {
+        .unit, .tag, .refnum, .function, .unknown => false,
+        else => true,
+    };
+}
 
 pub const Frame = enum { pool, inline_in_pool, inline_pool };
 
@@ -16,8 +73,8 @@ pub const pooled_from: lw.data_space.Version = .{ .major = 8, .minor = 6 };
 pub const inline_top_level = 1;
 
 const even = 2;
-const label_bit = today.flag.label;
-const max_label = lw.bytes.max_pascal_len;
+const label_bit = 0x40;
+const max_label = std.math.maxInt(u8);
 
 pub const Counts = struct {
     pools: u64 = 0,
@@ -98,7 +155,7 @@ pub const Decoder = struct {
         const flags = try b.int(.u8, at + head.flags);
         const code = try b.int(.u8, at + head.code);
         const first = at + head.len;
-        const shape = today.shapeOf(@fromBackingInt(@as(u8, @intCast(code))));
+        const shape = shapeOf(@fromBackingInt(@as(u8, @intCast(code))));
         var body_end = first;
         switch (shape) {
             .empty, .unit, .unknown => {},
@@ -179,7 +236,7 @@ pub const Decoder = struct {
         }
         if (body_end > end) return error.Stop;
         if (shape != .typedef) {
-            const whole = today.bodyIsWhole(shape);
+            const whole = bodyIsWhole(shape);
             if (flags & label_bit == 0) {
                 if (whole and body_end != end) return error.Stop;
                 try d.tail(body_end, end);
@@ -229,10 +286,10 @@ pub const Decoder = struct {
     pub fn decode(d: *Decoder, gated: bool) DecodeError!Cell {
         const b = d.b;
         const body = b.body;
-        if (body.len < today.pool.descriptors + today.pool.top_level_count_len) return error.Stop;
+        if (body.len < pool.descriptors + pool.top_level_count_len) return error.Stop;
         try b.open();
-        const n = try b.count(.be32, today.pool.count);
-        var at: usize = today.pool.descriptors;
+        const n = try b.count(.be32, pool.count);
+        var at: usize = pool.descriptors;
         if (n.value > (body.len - at) / head.len) return error.Stop;
         try b.open();
         for (0..n.value) |_| {
@@ -244,12 +301,12 @@ pub const Decoder = struct {
         }
         try b.closeAdd(.list);
         b.point(n.rule, n.rule + 1);
-        try need(at, today.pool.top_level_count_len, body.len);
+        try need(at, pool.top_level_count_len, body.len);
         const top = try b.count(.be16, at);
-        const list = at + today.pool.top_level_count_len;
-        if (list + today.pool.index_len * @as(usize, top.value) != body.len) return error.Stop;
+        const list = at + pool.top_level_count_len;
+        if (list + pool.index_len * @as(usize, top.value) != body.len) return error.Stop;
         if (d.top_level) |want| if (top.value != want) return error.Stop;
-        try b.add(b.array(.be16, list, today.pool.index_len * @as(usize, top.value)));
+        try b.add(b.array(.be16, list, pool.index_len * @as(usize, top.value)));
         b.point(top.rule, top.rule + 1);
         d.counts.pools += 1;
         return b.close(.record);

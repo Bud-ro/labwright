@@ -98,6 +98,20 @@ const be32 = int(.be32);
 const le16 = int(.le16);
 const le32 = int(.le32);
 const byte = int(.u8);
+const span = struct {
+    const one_byte = @sizeOf(u8);
+    const two_bytes = @sizeOf(u16);
+    const three_bytes = 3 * one_byte;
+    const word = @sizeOf(u32);
+    const three_halves = 3 * two_bytes;
+    const two_words = 2 * word;
+    const three_words = 3 * word;
+    const gcpr_body = three_words + one_byte;
+    const four_words = 4 * word;
+    const seven_words = 7 * word;
+};
+const dldr_words = 7;
+const history_words = 2;
 const slot_len = 256;
 const slack_unit = 32;
 const digest_len = 16;
@@ -108,7 +122,7 @@ fn iconBytes(comptime bits: u32) u32 {
     return icon_side * icon_side * bits / byte_bits;
 }
 
-const align_entry = [_]Field{ unknown(4), unknown(4), unknown(1) };
+const align_entry = [_]Field{ unknown(span.word), unknown(span.word), unknown(span.one_byte) };
 const counted_text = [_]Field{ count(.be32), bytes(.value, .{ .counted = 0 }) };
 const bookmark_entry_a = [_]Field{ be32, be32, count(.be32), bytes(.value, .{ .counted = 2 }) };
 const bookmark_entry_b = [_]Field{ be32, count(.be32), bytes(.value, .{ .counted = 1 }) };
@@ -130,7 +144,7 @@ const image_head = [_]Field{ be32, be32, byte, byte, byte, byte, byte, be32 };
 const png_header = [_]Field{ constant(.png_signature), constant(.png_header_length), constant(.png_header_type) } ++ image_head;
 const png_end = run(&png_chunk, .{ .until = .{ .field = 1, .last = fourCc("IEND") } });
 const picture_head = [_]Field{ constant(.zero32), be16, be16, be16 };
-const picture_copies = [_]Field{ constant(.zero32), copy(1), copy(2), copy(3), constant(.zero32), unknown(6) };
+const picture_copies = [_]Field{ constant(.zero32), copy(1), copy(2), copy(3), constant(.zero32), unknown(span.three_halves) };
 
 pub const Layout = enum {
     max_uid,
@@ -193,20 +207,20 @@ const described = struct {
     const title = [_]Field{text};
     const signature = [_]Field{bytes(.@"opaque", .{ .fixed = digest_len })};
     const source_signature = [_]Field{ le32, bytes(.@"opaque", .{ .fixed = digest_len }) };
-    const dldr_record = [_]Field{words(.be32, .{ .fixed = 7 })};
+    const dldr_record = [_]Field{words(.be32, .{ .fixed = dldr_words })};
     const link_entry_words = [_]Field{ count(.be32), words(.be32, .{ .counted = 0 }) };
     const string_block = counted_text ++ [_]Field{optional(zeros(slack_unit, 1))};
     const gcdi_record = [_]Field{ be32, bytes(.@"opaque", .rest) };
-    const cout_record = [_]Field{ be32, be32, unknown(4) };
+    const cout_record = [_]Field{ be32, be32, unknown(span.word) };
     const section_entry = [_]Field{ be32, optional(be32) };
     const picc_record = [_]Field{ be16, be16, be16, be16, be16, be16 };
-    const history = [_]Field{ be32, be32, be32, be32, unknown(4), be16, be16, be16, be16, words(.be32, .{ .fixed = 2 }), unknown(4) };
+    const history = [_]Field{ be32, be32, be32, be32, unknown(span.word), be16, be16, be16, be16, words(.be32, .{ .fixed = history_words }), unknown(span.word) };
     const id_table = [_]Field{ count(.be32), words(.be32, .{ .counted = 0 }) };
     const uid_value_table = id_table;
     const align_table = [_]Field{ count(.be32), run(&align_entry, .{ .counted = 0 }) };
-    const print_record = [_]Field{ le32, le32, unknown(8), le32, le16, le16, le32, le16, le16, le32, unknown(4), unknown(8), unknown(28), unknown(16), le32, le32, le32, le32, unknown(4), le16, le16, le32, unknown(8), words(.be32, .rest) };
-    const gcpr_record = [_]Field{unknown(13)};
-    const vpdp_record = [_]Field{unknown(4)};
+    const print_record = [_]Field{ le32, le32, unknown(span.two_words), le32, le16, le16, le32, le16, le16, le32, unknown(span.word), unknown(span.two_words), unknown(span.seven_words), unknown(span.four_words), le32, le32, le32, le32, unknown(span.word), le16, le16, le32, unknown(span.two_words), words(.be32, .rest) };
+    const gcpr_record = [_]Field{unknown(span.gcpr_body)};
+    const vpdp_record = [_]Field{unknown(span.word)};
     const offset_table = [_]Field{words(.be32, .rest)};
     const node_uid_set = offset_table;
     const password_record = [_]Field{ bytes(.@"opaque", .{ .fixed = digest_len }), bytes(.@"opaque", .{ .fixed = digest_len }), optional(bytes(.@"opaque", .{ .fixed = digest_len })) };
@@ -214,11 +228,11 @@ const described = struct {
     const library_names = [_]Field{ count(.be32), run(&pascal, .{ .counted = 0 }) };
     const polymorphic_names = library_names;
     const conditional_symbols = [_]Field{ count(.be32), run(&counted_text, .{ .counted = 0 }), run(&counted_text, .{ .counted = 0 }) };
-    const text_record = [_]Field{ unknown(4), unknown(4), be32, be16, be16, be16, be16, unknown(16), be32, be32, unknown(28), run(&counted_text, .rest) };
+    const text_record = [_]Field{ unknown(span.word), unknown(span.word), be32, be16, be16, be16, be16, unknown(span.four_words), be32, be32, unknown(span.seven_words), run(&counted_text, .rest) };
     const bookmark_list = [_]Field{ count(.be32), run(&bookmark_entry_a, .{ .counted = 0 }), count(.be32), run(&bookmark_entry_b, .{ .counted = 2 }) };
     const vers_block = [_]Field{ be32, be16, text, text };
-    const save_record = [_]Field{ be32, be32, be32, be32, be16, be16, be16, be16, be32, be32, be16, be16, be32, unknown(12), unknown(16), be32, be32, be16, be16, unknown(16) } ++
-        [_]Field{ optional(unknown(16)), optional(be32), optional(be32), optional(unknown(16)), optional(byte), optional(unknown(3)), optional(be32), optional(unknown(16)) };
+    const save_record = [_]Field{ be32, be32, be32, be32, be16, be16, be16, be16, be32, be32, be16, be16, be32, unknown(span.three_words), unknown(span.four_words), be32, be32, be16, be16, unknown(span.four_words) } ++
+        [_]Field{ optional(unknown(span.four_words)), optional(be32), optional(be32), optional(unknown(span.four_words)), optional(byte), optional(unknown(span.three_bytes)), optional(be32), optional(unknown(span.four_words)) };
     const tag_store_prefixed = [_]Field{ count(.be32), run(&tag_prefixed, .{ .counted = 0 }) };
     const tag_store_inclusive = [_]Field{ count(.be32), run(&tag_inclusive, .{ .counted = 0 }) };
     const diagram_tag_store_prefixed = [_]Field{ count(.be32), run(&object_prefixed, .{ .counted = 0 }) };
@@ -232,10 +246,10 @@ const described = struct {
     const icon1 = [_]Field{bytes(.@"opaque", .{ .fixed = iconBytes(1) })};
     const png_stream = png_header ++ [_]Field{png_end};
     const mng_stream = [_]Field{ constant(.mng_signature), constant(.mng_header_length), constant(.mng_header_type), be32, be32, be32, be32, be32, be32, be32, be32, run(&png_chunk, .{ .until = .{ .field = 1, .last = fourCc("MEND") } }) };
-    const data_space_header_only = picture_head ++ [_]Field{unknown(6)};
-    const data_space_png = picture_head ++ [_]Field{ unknown(12), be32 } ++ picture_copies ++ png_header ++ [_]Field{ png_end, bytes(.@"opaque", .rest) };
-    const data_space_padded_png = picture_head ++ [_]Field{ unknown(12), be32 } ++ picture_copies ++ [_]Field{unknown(2)} ++ png_header ++ [_]Field{ png_end, bytes(.@"opaque", .rest) };
-    const data_space_raster = picture_head ++ [_]Field{ unknown(12), count(.be32) } ++ picture_copies ++ [_]Field{ blob(.{ .raster = .{ .width = 1, .height = 2, .depth = 3, .pixels = 5 } }, .{ .counted = 5 }), bytes(.@"opaque", .rest) };
+    const data_space_header_only = picture_head ++ [_]Field{unknown(span.three_halves)};
+    const data_space_png = picture_head ++ [_]Field{ unknown(span.three_words), be32 } ++ picture_copies ++ png_header ++ [_]Field{ png_end, bytes(.@"opaque", .rest) };
+    const data_space_padded_png = picture_head ++ [_]Field{ unknown(span.three_words), be32 } ++ picture_copies ++ [_]Field{unknown(span.two_bytes)} ++ png_header ++ [_]Field{ png_end, bytes(.@"opaque", .rest) };
+    const data_space_raster = picture_head ++ [_]Field{ unknown(span.three_words), count(.be32) } ++ picture_copies ++ [_]Field{ blob(.{ .raster = .{ .width = 1, .height = 2, .depth = 3, .pixels = 5 } }, .{ .counted = 5 }), bytes(.@"opaque", .rest) };
     const path = [_]Field{ constant(.path0), length(.be32, 2), be16, count(.be16), run(&pascal, .{ .counted = 3 }) };
     const emf_metafile = [_]Field{ constant(.emf_header_type), length(.le32, 0), le32, le32, le32, le32, le32, le32, le32, le32, constant(.emf_signature), le32, le32, le32, le16, constant(.zero16), le32, le32, le32, le32, le32, le32, le32, bytes(.@"opaque", .{ .sized = 1 }), run(&emf_record, .{ .until = .{ .field = 0, .last = @backingInt(lw.catalogue.EmfRecordType.eof) } }) };
     const instance_file = [_]Field{ constant(.rsrc), bytes(.@"opaque", .rest) };

@@ -32,10 +32,10 @@ pub const Constant = enum(u32) {
             .zero32 => &.{ 0, 0, 0, 0 },
             .link_entry_version => &.{ 0, 2 },
             .png_signature => "\x89PNG\x0d\x0a\x1a\x0a",
-            .png_header_length => &.{ 0, 0, 0, 13 },
+            .png_header_length => &comptime beWord(png_header_len),
             .png_header_type => "IHDR",
             .mng_signature => "\x8aMNG\x0d\x0a\x1a\x0a",
-            .mng_header_length => &.{ 0, 0, 0, 28 },
+            .mng_header_length => &comptime beWord(mng_header_len),
             .mng_header_type => "MHDR",
             .code_chunk => "CODE",
             .code_tag => "code",
@@ -48,6 +48,15 @@ pub const Constant = enum(u32) {
         };
     }
 };
+
+const png_header_len = 13;
+const mng_header_len = 28;
+
+fn beWord(v: u32) [@sizeOf(u32)]u8 {
+    var out: [@sizeOf(u32)]u8 = undefined;
+    std.mem.writeInt(u32, &out, v, .big);
+    return out;
+}
 
 pub const Origin = enum(u8) { sibling, body };
 
