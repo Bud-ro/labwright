@@ -311,6 +311,19 @@ test "a heap whose closes do not match its opens is kept flat" {
     try testing.expectEqual(3, d.store.count(heapOf(&d)));
 }
 
+test "frames still open where framing stops nest without a close, before the unframed tail" {
+    const body = try heapBody(&.{ heap_records[0], heap_records[1] }, &.{ 0xff, 0x00, 0x01 });
+    defer testing.allocator.free(body);
+    var d = try heapDoc(body);
+    defer d.deinit();
+    try testing.expectEqual(1, d.stats.heap.nested);
+    try testing.expectEqual(1, d.stats.heap.tails);
+    const object = d.store.nth(heapOf(&d), 0).?;
+    try testing.expectEqual(.nest, object.kind);
+    try testing.expectEqual(heap.unclosed, object.lead);
+    try testing.expectEqual(2, d.store.count(object));
+}
+
 test "a record that does not re-encode stays its own opaque bytes and the heap still nests" {
     const odd = [_]u8{ 0x14, 0x0f, 0x01, 0xfd, 0x81, 0x00, 0x00, 0x00, 0x00, 0x07 };
     const body = try heapBody(&.{ heap_records[0], &odd, heap_records[14] }, "");

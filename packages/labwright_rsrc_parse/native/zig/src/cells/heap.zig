@@ -87,6 +87,7 @@ pub const narrow_item = 3;
 pub const wide_item = 7;
 pub const short_item = 2;
 pub const max_nesting = 1024;
+pub const unclosed = 0;
 
 const attribute_lows = [_]u4{ 4, 5, 6 };
 const value_widths = [_]struct { high: u4, width: u8 }{
@@ -279,10 +280,10 @@ pub fn encode(e: anytype, c: Cell, tag: u32) Error!void {
         .nest => {
             var it = s.elements(c);
             const first = it.next() orelse return error.Malformed;
-            if (!Lead.isOpen(first.lead) or !Lead.isClose(c.lead)) return error.Malformed;
+            if (!Lead.isOpen(first.lead) or !(Lead.isClose(c.lead) or c.lead == unclosed)) return error.Malformed;
             try e.cell(first, tag);
             while (it.next()) |kid| try e.cell(kid, tag);
-            try e.put(.value, tag, &.{ c.lead, HeapTag.of(c).id });
+            if (c.lead != unclosed) try e.put(.value, tag, &.{ c.lead, HeapTag.of(c).id });
         },
         else => try encodeRecord(e, c, tag),
     }
@@ -434,7 +435,12 @@ pub const Decoder = struct {
             if (d.kids.items.len == d.kids.capacity) try d.kids.ensureUnusedCapacity(gpa, 1);
             d.kids.appendAssumeCapacity(c);
         }
-        if (nest and d.frames.items.len != 0) return .unnested;
+        while (nest and d.frames.items.len != 0) {
+            const start = d.frames.pop().?;
+            const open_end = try s.list(.nest, unclosed, 0, d.kids.items[start..]);
+            d.kids.shrinkRetainingCapacity(start);
+            d.kids.appendAssumeCapacity(open_end);
+        }
         if (p < b.len) {
             try d.kids.append(gpa, try s.data(.@"opaque", 0, 0, b[p..]));
             d.counts.tails += 1;

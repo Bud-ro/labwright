@@ -5,8 +5,8 @@ images 9846
 container_fallbacks 0
 envelopes 56562
 heap_heaps 19392
-heap_nested 19356
-heap_flat 36
+heap_nested 19392
+heap_flat 0
 heap_whole_opaque 0
 heap_records 55084882
 heap_fallbacks 0
