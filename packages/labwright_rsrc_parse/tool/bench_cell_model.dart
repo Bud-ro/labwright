@@ -1,9 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_rsrc_parse/src/cells/cell_doc.dart';
-import 'package:labwright_rsrc_parse/src/cells/heap_descent.dart';
-import 'package:labwright_rsrc_parse/src/cells/heap_rows.dart';
+import 'package:labwright_rsrc_parse/src/cells/object_summary.dart';
 
 import '../../../tool/corpus.dart';
 import 'corpus_vis.dart';
@@ -27,7 +27,7 @@ final List<(HeapKind, int)> _heapTags = [
   (HeapKind.frontPanel, fourCcWord(BlockTag.fphb.tag)),
 ];
 
-void _today(List<int> _, ViDoc Function() parse) {
+void _today(ViDoc Function() parse) {
   final doc = _lap('today: ViDoc.parse(heaps)', parse);
   final model = _lap('today: viModelOf', () => viModelOf(doc, subViNames: subViNamesOf(doc.sections)));
   _lap('today: dispose', model.dispose);
@@ -37,30 +37,27 @@ void _cells(ViDoc Function() parse) {
   final doc = _lap('cells: ViDoc.parse(no heaps)', parse);
   final sections = doc.tables.section, viewed = doc.sections;
   final cells = _lap('cells: lwc_new', CellDoc.empty);
-  final heaps = <(int, HeapKind, int)>[];
+  final refs = <int>[];
   _lap('cells: lwc_add_heap (frame, gate, nest)', () {
     for (final (kind, tag) in _heapTags) {
       for (var row = 0; row < sections.length; row++) {
         if (sections.tag[row] != tag || sections.bodyLen[row] < _minHeapBody) continue;
-        heaps.add((cells.addHeap(viewed[row].bytes), kind, row));
+        refs.addAll([cells.addHeap(viewed[row].bytes), row, kind.index]);
       }
     }
   });
-  _lap('cells: bind views', cells.bind);
-  final descent = HeapDescent(cells.cellSlots, cells.byteSlots);
-  _lap('cells: Dart descent', () {
-    for (final (at, kind, row) in heaps) {
-      descent.heap(at, kind, row);
-    }
-  });
-  final tables = _lap('cells: tables (group refs, views)', () => descent.tables(doc.tables));
-  heapBlobs[tables] = descent.blobs.view();
-  _lap('cells: lwc_free', cells.dispose);
+  final tables = _lap(
+    'cells: lwc_summarize and table views',
+    () => summaryTables(cells.pointer, Uint32List.fromList(refs), doc.tables),
+  );
   final model = _lap(
     'cells: viModelOf',
     () => viModelOf(doc, subViNames: subViNamesOf(doc.sections), tables: tables),
   );
-  _lap('cells: dispose', model.dispose);
+  _lap('cells: dispose', () {
+    model.dispose();
+    cells.dispose();
+  });
 }
 
 void main(List<String> args) {
@@ -70,7 +67,7 @@ void main(List<String> args) {
     _micros.clear();
     for (final bytes in loaded) {
       try {
-        _today(bytes, () => ViDoc.parse(bytes));
+        _today(() => ViDoc.parse(bytes));
       } on ViFormatException {
         _micros['failures'] = (_micros['failures'] ?? 0) + 1;
       }

@@ -44,7 +44,10 @@ class ViModel {
   /// model built without one.
   final ViDoc? doc;
 
-  void dispose() => doc?.dispose();
+  void dispose() {
+    doc?.dispose();
+    releaseCells(doc);
+  }
 
   /// The section of [tag] at [index] among the block's sections, or null when the file has
   /// none.

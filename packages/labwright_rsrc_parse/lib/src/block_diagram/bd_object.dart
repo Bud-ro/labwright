@@ -5,7 +5,7 @@ library;
 
 import 'dart:typed_data';
 
-import '../cells/heap_rows.dart' show heapBlobs;
+import '../cells/object_summary.dart' show heapBlobs;
 import '../generated/catalogue.dart';
 import '../generated/doc_tables.dart';
 import '../heap/heap_object.dart';

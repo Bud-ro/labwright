@@ -13,7 +13,7 @@ const usage_exit = 2;
 
 const Builder = std.meta.Child(@typeInfo(@TypeOf(lw.heap.walkHeaps)).@"fn".param_types[0].?);
 
-const Variant = enum { today_inflate, no_heaps, today_full, today_layers, cells_gated, cells_ungated, cells_gated_top, cells_ungated_top, emit_inflated, emit_stored };
+const Variant = enum { today_inflate, no_heaps, today_full, today_layers, cells_gated, cells_ungated, cells_gated_top, cells_ungated_top, emit_inflated, emit_stored, summary, traverse };
 
 const Sizes = struct { file: u64 = 0, allocated: u64 = 0 };
 
@@ -42,6 +42,38 @@ fn cellsParse(gpa: Allocator, codec: *cells.Codec, file: []const u8, options: ce
         s.file += file.len;
         s.allocated += store.allocatedCells() + store.allocatedPool();
     }
+}
+
+var sink: usize = 0;
+fn traverse(s: *const Store, c: cells.Cell) usize {
+    var n: usize = 1;
+    switch (c.kind) {
+        .image, .block, .section, .list, .heap, .nest, .chunk => {
+            for (s.run(c)) |kid| n += traverse(s, kid);
+        },
+        else => {},
+    }
+    return n;
+}
+
+fn summarize(gpa: Allocator, store: *const Store, image: cells.Cell) !void {
+    var summary: cells.summary.DerivedObjectSummary = .init(gpa);
+    defer summary.deinit();
+    const container = cells.container;
+    if (image.kind != .image) return;
+    for ([_]cells.parse.Tag{ .bdhb, .fphb }, [_]cells.summary.HeapKind{ .block_diagram, .front_panel }) |want, kind| {
+        var row: u32 = 0;
+        var blocks = store.elements(store.run(image)[@backingInt(container.ImageChild.blocks)]);
+        while (blocks.next()) |block| {
+            const parts = store.run(block);
+            const tag: cells.parse.Tag = @fromBackingInt(@intCast(parts[@backingInt(container.BlockChild.tag)].a));
+            var sections = store.elements(parts[@backingInt(container.BlockChild.sections)]);
+            while (sections.next()) |section| : (row += 1) {
+                if (tag == want) try summary.heapOf(store, store.run(section)[@backingInt(container.SectionChild.body)], kind, row);
+            }
+        }
+    }
+    try summary.finish();
 }
 
 const Clocks = struct {
@@ -80,6 +112,21 @@ fn run(io: std.Io, gpa: Allocator, files: []const []const u8, variant: Variant, 
             .cells_ungated => cellsParse(gpa, &codec, file, .{ .gate = false }, null),
             .cells_gated_top => cellsParse(gpa, &codec, file, .{ .depth = 0 }, null),
             .cells_ungated_top => cellsParse(gpa, &codec, file, .{ .gate = false, .depth = 0 }, null),
+            .summary, .traverse => {
+                var store: Store = .init(gpa);
+                defer store.deinit();
+                var stats: cells.parse.Stats = .{};
+                const root = cells.parse.parse(&store, &codec, file, .{ .depth = 0 }, &stats) catch {
+                    failures += 1;
+                    continue;
+                };
+                const summarized_at = Clocks.now(io);
+                if (variant == .traverse) {
+                    sink +%= traverse(&store, store.cell(root));
+                } else try summarize(gpa, &store, store.cell(root));
+                summarized_at.add(io, &spent, &spent_wall);
+                continue;
+            },
             .emit_inflated, .emit_stored => {
                 var store: Store = .init(gpa);
                 defer store.deinit();

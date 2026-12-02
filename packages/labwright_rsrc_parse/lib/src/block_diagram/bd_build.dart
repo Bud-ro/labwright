@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import '../block_tag.dart';
 import '../blocks/VCTP_type_pool.dart';
+import '../cells/object_summary.dart' show boundsCorrected;
 import '../container.dart' show fourCcWord;
 import '../doc/native_doc.dart';
 import '../generated/doc_tables.dart';
@@ -37,12 +38,15 @@ BdDiagram buildBlockDiagram(Uint8List body, {String? version, int sectionIndex =
 /// are re-anchored.
 BdDiagram blockDiagramOfHeap(DocTables tables, int heapRow, {String? version}) {
   final diagram = BdDiagram.ofHeap(tables, heapRow, version: version);
-  rebaseLabelBounds(diagram);
-  _shiftFlatSequenceFrames(diagram);
+  final corrected = boundsCorrected(tables);
+  if (!corrected) {
+    rebaseLabelBounds(diagram);
+    _shiftFlatSequenceFrames(diagram);
+  }
   bubbleItemsToControls(diagram);
   bubbleHelpText(diagram);
   _labelNodesFromChildren(diagram, _promoteUnknownNodes(diagram));
-  reanchorScrolledControls(diagram);
+  if (!corrected) reanchorScrolledControls(diagram);
   return diagram;
 }
 

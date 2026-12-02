@@ -82,14 +82,20 @@ external void _lwcView(Pointer<Void> doc, Pointer<Uint64> out);
 @Native<Void Function(Pointer<Void>)>(symbol: 'lwc_free', isLeaf: true)
 external void _lwcFree(Pointer<Void> doc);
 
+final NativeFinalizer _finalizer = NativeFinalizer(
+  Native.addressOf<NativeFunction<Void Function(Pointer<Void>)>>(_lwcFree).cast(),
+);
+
 Never _fail(int status) {
   final failure = CellStatus.values[status];
   if (failure == CellStatus.outOfMemory) throw const OutOfMemoryError();
   throw ViFormatException('the cell parser refused the input: ${failure.name}');
 }
 
-final class CellDoc {
-  CellDoc._(this._doc);
+final class CellDoc implements Finalizable {
+  CellDoc._(Pointer<Void> doc) : _doc = doc {
+    _finalizer.attach(this, doc, detach: this);
+  }
 
   factory CellDoc.parse(Uint8List file, {int depth = 0}) {
     final out = Uint64List(1), root = Uint32List(1);
@@ -106,6 +112,7 @@ final class CellDoc {
   }
 
   Pointer<Void>? _doc;
+  Pointer<Void> get pointer => _doc!;
   int root = 0;
   final Uint32List _out = Uint32List(1);
   late CellSlots cellSlots;
@@ -137,6 +144,7 @@ final class CellDoc {
     _doc = null;
     cellSlots = CellSlots(Int64List(0));
     byteSlots = const [];
+    _finalizer.detach(this);
     _lwcFree(doc);
   }
 }

@@ -24,11 +24,14 @@ pub const View = extern struct {
     byte_ends: [*]const u32,
 };
 
+pub const HeapRef = extern struct { root: u32, section: u32, kind: u32 };
+
 const Doc = struct {
     store: cells.Store,
     codec: cells.Codec = .{},
     stats: cells.parse.Stats = .{},
     heaps: cells.heap.Decoder,
+    summary: ?cells.summary.DerivedObjectSummary = null,
 
     fn create() error{OutOfMemory}!*Doc {
         const doc = try allocator.create(Doc);
@@ -38,6 +41,7 @@ const Doc = struct {
     }
 
     fn destroy(doc: *Doc) void {
+        if (doc.summary) |*summary| summary.deinit();
         doc.heaps.deinit();
         doc.codec.deinit();
         doc.store.deinit();
@@ -78,6 +82,24 @@ export fn lwc_view(doc: *const Doc, out: *View) void {
         .byte_slots = b.slots.items.ptr,
         .byte_ends = b.ends.items.ptr,
     };
+}
+
+export fn lwc_summarize(doc: *Doc, heaps: [*]const HeapRef, count: usize, out: *cells.summary.View) Status {
+    if (doc.summary) |*old| old.deinit();
+    doc.summary = .init(allocator);
+    const summary = &doc.summary.?;
+    for (heaps[0..count]) |h| {
+        const kind = std.enums.fromInt(cells.summary.HeapKind, h.kind) orelse return .malformed;
+        if (h.root >= doc.store.cellCount()) return .malformed;
+        summary.heapOf(&doc.store, doc.store.cell(h.root), kind, h.section) catch |err| return statusOf(err);
+    }
+    summary.finish() catch |err| return statusOf(err);
+    out.* = summary.view();
+    return .ok;
+}
+
+export fn lwc_summary_shape(out: *[2]usize) void {
+    out.* = .{ std.enums.values(cells.summary.Table).len, cells.summary.column_count };
 }
 
 export fn lwc_free(doc: ?*Doc) void {

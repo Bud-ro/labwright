@@ -1,12 +1,12 @@
 import 'dart:ffi';
+import 'dart:typed_data';
 
 import '../block_tag.dart';
 import '../container.dart' show fourCcWord;
 import '../doc/vi_doc.dart';
 import '../generated/doc_tables.dart';
 import 'cell_doc.dart';
-import 'heap_descent.dart';
-import 'heap_rows.dart';
+import 'object_summary.dart';
 
 enum CellSource { heaps, image }
 
@@ -54,6 +54,15 @@ List<int> _sectionBodies(CellSlots cells, int image) {
 bool _isImage(CellSlots cells, int at) =>
     cellKindOf(cells[at >> cellShift][(at & cellMask) * cellWords]) == CellKind.image.index;
 
+final Expando<CellDoc> _cellsOfTables = Expando('the cell document whose object summary a table set views');
+final Expando<CellDoc> _cellsOfDoc = Expando('the cell document a model built from this document holds');
+
+void releaseCells(ViDoc? doc) {
+  if (doc == null) return;
+  _cellsOfDoc[doc]?.dispose();
+  _cellsOfDoc[doc] = null;
+}
+
 DocTables cellHeapTables(ViDoc doc, CellSource source) {
   final native = doc.tables, sections = native.section;
   final cells = source == CellSource.image ? CellDoc.parse(doc.file) : CellDoc.empty();
@@ -71,16 +80,21 @@ DocTables cellHeapTables(ViDoc doc, CellSource source) {
         heaps.add((image ? row : cells.addHeap(viewed[row].bytes), kind, row));
       }
     }
-    cells.bind();
     final bodies = image ? _sectionBodies(cells.cellSlots, cells.root) : null;
-    final descent = HeapDescent(cells.cellSlots, cells.byteSlots);
-    for (final (at, kind, row) in heaps) {
-      descent.heap(bodies == null ? at : bodies[at], kind, row);
+    final refs = Uint32List(heaps.length * HeapRefWord.values.length);
+    for (var i = 0; i < heaps.length; i++) {
+      final (at, kind, row) = heaps[i];
+      final word = i * HeapRefWord.values.length;
+      refs[word + HeapRefWord.root.index] = bodies == null ? at : bodies[at];
+      refs[word + HeapRefWord.section.index] = row;
+      refs[word + HeapRefWord.kind.index] = kind.index;
     }
-    final tables = descent.tables(native);
-    heapBlobs[tables] = descent.blobs.view();
+    final tables = summaryTables(cells.pointer, refs, native);
+    _cellsOfTables[tables] = cells;
+    _cellsOfDoc[doc] = cells;
     return tables;
-  } finally {
+  } catch (_) {
     cells.dispose();
+    rethrow;
   }
 }

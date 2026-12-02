@@ -5,6 +5,7 @@ pub const emit = @import("emit.zig");
 pub const deflate = @import("deflate.zig");
 pub const parse = @import("parse.zig");
 pub const ledger = @import("ledger.zig");
+pub const summary = @import("summary.zig");
 
 pub const Cell = store.Cell;
 pub const Kind = store.Kind;

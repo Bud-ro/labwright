@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import '../block_diagram/bd_build.dart' show looseHeapTables;
 import '../block_tag.dart';
+import '../cells/object_summary.dart' show boundsCorrected;
 import '../generated/doc_tables.dart';
 import '../heap/heap_object.dart';
 import '../heap/heap_walk.dart';
@@ -47,9 +48,10 @@ FpPanel buildFrontPanel(Uint8List body, {String? version, int sectionIndex = 0})
 /// under a scrolled pane are re-anchored.
 FpPanel frontPanelOfHeap(DocTables tables, int heapRow, {String? version}) {
   final panel = FpPanel.ofHeap(tables, heapRow, version: version);
-  rebaseLabelBounds(panel);
+  final corrected = boundsCorrected(tables);
+  if (!corrected) rebaseLabelBounds(panel);
   bubbleItemsToControls(panel);
   bubbleHelpText(panel);
-  reanchorScrolledControls(panel);
+  if (!corrected) reanchorScrolledControls(panel);
   return panel;
 }
