@@ -3,8 +3,8 @@ with "../labwright_rsrc.gpr";
 project Tests is
 
    for Source_Dirs use (".");
-   for Object_Dir use "../obj/tests/" & Labwright_Rsrc.Variant;
-   for Exec_Dir use "../obj/tests/" & Labwright_Rsrc.Variant;
+   for Object_Dir use "../obj/tests/" & Labwright_Rsrc.Mode;
+   for Exec_Dir use "../obj/tests/" & Labwright_Rsrc.Mode;
    for Main use ("lw_tests.adb", "lw_digest.adb", "lw_fuzz.adb", "lw_laws.adb");
 
    package Compiler is
@@ -12,7 +12,7 @@ project Tests is
    end Compiler;
 
    package Linker is
-      for Default_Switches ("Ada") use ("-lz");
+      for Default_Switches ("Ada") use ("-ldeflate");
    end Linker;
 
 end Tests;

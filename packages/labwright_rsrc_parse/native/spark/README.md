@@ -1,8 +1,8 @@
 # labwright_rsrc in SPARK
 
 The parser behind `../labwright_rsrc.h`: container, sections, heap walk, document tables and
-emit, written in SPARK (`src`), with a C shim (`c/lw_shim.c`) that allocates, calls zlib (or
-libdeflate) and exports the four functions of the header. `src/generated/lw-tables.ads` and
+emit, written in SPARK (`src`), with a C shim (`c/lw_shim.c`) that allocates, calls
+libdeflate and exports the four functions of the header. `src/generated/lw-tables.ads` and
 `c/lw_api.h` are written by `tool/gen_doc_tables.dart`, the first from the schema and the
 second from the `Slot` and `Scratch` enumerations of `src/lw-api.ads`.
 
@@ -27,8 +27,9 @@ being inside it. Not there yet: one typed call that parses a file into tables, w
 
 `alire.toml` pins `gnat_native` 16.1.0, `gprbuild` 26.0.1 and `gnatprove` 16.1.0. Either put
 their `bin` directories on `PATH`, or run every command below through `alr exec --`. The
-library links the system zlib (`-lz`), or the system libdeflate (`-ldeflate`) when built with
-`-XLW_CODEC=libdeflate`.
+library inflates and deflates through the system libdeflate (`-ldeflate`), and so do the tests:
+the build needs its development package (`libdeflate-dev` on Debian and Ubuntu) and nothing
+links zlib.
 
 ## Build, test, fuzz, bench
 
@@ -47,19 +48,13 @@ obj/oom/checked/lw_oom [files]
 
 gprbuild -P bench/bench.gpr
 obj/bench/lw-bench lib/release/liblabwright_rsrc.so <directory> [passes] [flags]
-
-gprbuild -P labwright_rsrc.gpr -XLW_MODE=release -XLW_CODEC=libdeflate   # lib/release-libdeflate
 ```
 
-`LW_CODEC` is `zlib` unless set. With `libdeflate` every directory above carries the suffix
-`-libdeflate` (`lib/checked-libdeflate`, `obj/tests/checked-libdeflate`, ...). The two inflate
-the 9252 files of the corpus to the same documents (`lw_digest`), and 108 875 parses of corpus
-files with bytes of a compressed stream flipped gave the same status and the same block under
-both. They differ on one crafted stream of `lw_tests`: a dynamic block whose code leaves a
-codeword unused, and uses it. zlib refuses it and the section stays stored; libdeflate 1.19
-decodes it and the section is compressed. `lw_tests` therefore passes 34 of 34 with zlib and
-33 of 34 with libdeflate, and zlib is the default. Two passes over the 8375 VIs of the corpus
-take 2.8 s with zlib and 1.8 s with libdeflate.
+libdeflate decodes some damaged streams that zlib refuses (in 1.19: a codeword an incomplete
+Huffman code leaves unused, a literal/length symbol past 285 or a distance symbol past 29 in
+a fixed block, a match in a dynamic block whose distance code is empty), and such a section
+counts as compressed. That is accepted: `lw_digest` pins what the 9252 files of the corpus
+inflate to.
 
 A test executable is linked against the library of its `LW_MODE` and finds it through its run
 path, so `obj/tests/release` and `obj/tests/checked` run different libraries.
@@ -261,12 +256,12 @@ The proof covers the Ada of `src`. It does not cover, and therefore assumes:
    such array but the frame stack is a full-range integer, so any bit pattern is a value of
    its type; the frame stack is proved written before it is read. The scalars that cross are
    64-bit words.
-4. **zlib or libdeflate.** `lw_shim_inflate`, `lw_shim_deflate` and `lw_shim_deflate_bound`
+4. **libdeflate.** `lw_shim_inflate`, `lw_shim_deflate` and `lw_shim_deflate_bound`
    are imported with the contracts of `Lw.Zlib`, which have no postcondition: they write only
    `Target`, inside the span given, and `Produced`, change nothing else the Ada reads, and
    return. The library linked is trusted to inflate and deflate correctly; a wrong stream is a
    wrong section body, not a run-time error. Which sections count as compressed is its
-   verdict on the stream: the two differ on the crafted stream described under the build.
+   verdict on the stream, which is lenient on the damaged streams described under the build.
 5. **Layouts shared with C.** `Lw.Tables.Loose_Section` and `Lw.Tables.Edit` have convention C
    and the fields of `lw_loose_section` and `lw_edit`; both are generated from one schema. The
    sealed block is bytes the Ada places by offset, low byte first.

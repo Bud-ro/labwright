@@ -8,8 +8,7 @@ with Lw.Records;
 
 package body Harness is
 
-   use type Interfaces.C.int;
-   use type Interfaces.C.unsigned_long;
+   use type Interfaces.C.size_t;
    use type System.Address;
 
    function Lw_Parse
@@ -43,15 +42,21 @@ package body Harness is
    procedure Lw_Free (Block : System.Address) with
      Import, Convention => C, External_Name => "lw_free";
 
-   function Compress2
-     (Target        : System.Address;
-      Target_Length : in out Interfaces.C.unsigned_long;
-      Source        : System.Address;
-      Source_Length : Interfaces.C.unsigned_long;
-      Level         : Interfaces.C.int) return Interfaces.C.int
-   with Import, Convention => C, External_Name => "compress2";
+   function Alloc_Compressor (Level : Interfaces.C.int) return System.Address with
+     Import, Convention => C, External_Name => "libdeflate_alloc_compressor";
 
-   Default_Compression : constant Interfaces.C.int := -1;
+   function Zlib_Compress
+     (Compressor    : System.Address;
+      Source        : System.Address;
+      Source_Length : Interfaces.C.size_t;
+      Target        : System.Address;
+      Target_Length : Interfaces.C.size_t) return Interfaces.C.size_t
+   with Import, Convention => C, External_Name => "libdeflate_zlib_compress";
+
+   procedure Free_Compressor (Compressor : System.Address) with
+     Import, Convention => C, External_Name => "libdeflate_free_compressor";
+
+   Compression_Level : constant Interfaces.C.int := 6;
    Deflate_Slack : constant := 64;
 
    procedure Append (Target : in out Byte_Vectors.Vector; Source : Bytes) is
@@ -182,20 +187,25 @@ package body Harness is
    end Fixture;
 
    function Deflated (Body_Bytes : Bytes) return Bytes is
-      Capacity : constant Offset := 2 * Body_Bytes'Length + Deflate_Slack;
-      Result   : Bytes (0 .. Octets.Be32_Size + Capacity - 1) := [others => 0];
-      Length   : Interfaces.C.unsigned_long := Interfaces.C.unsigned_long (Capacity);
+      Capacity   : constant Offset := 2 * Body_Bytes'Length + Deflate_Slack;
+      Result     : Bytes (0 .. Octets.Be32_Size + Capacity - 1) := [others => 0];
+      Compressor : constant System.Address := Alloc_Compressor (Compression_Level);
+      Length     : Interfaces.C.size_t;
    begin
+      if Compressor = System.Null_Address then
+         raise Storage_Error with "no compressor";
+      end if;
       Octets.Put_Be32 (Result, 0, U32 (Body_Bytes'Length));
-      if Compress2
-           (Result (Octets.Be32_Size)'Address,
-            Length,
-            Body_Bytes'Address,
-            Interfaces.C.unsigned_long (Body_Bytes'Length),
-            Default_Compression)
-        /= 0
-      then
-         raise Program_Error with "compress2 failed";
+      Length :=
+        Zlib_Compress
+          (Compressor,
+           Body_Bytes'Address,
+           Interfaces.C.size_t (Body_Bytes'Length),
+           Result (Octets.Be32_Size)'Address,
+           Interfaces.C.size_t (Capacity));
+      Free_Compressor (Compressor);
+      if Length = 0 then
+         raise Program_Error with "the compressor failed";
       end if;
       return Result (0 .. Octets.Be32_Size + Offset (Length) - 1);
    end Deflated;

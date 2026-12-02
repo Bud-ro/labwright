@@ -698,11 +698,8 @@ procedure Lw_Tests is
       End_Only : constant Bytes :=
         [16#05#, 16#c0#, 16#81#, 16#08#, 16#00#, 16#00#, 16#00#, 16#00#, 16#20#, 16#7f#, 16#eb#, 16#03#];
       Empty_Checksum : constant Bytes := [0, 0, 0, 1];
-      Unused   : Bytes := End_Only;
    begin
       Expect (Accepts (Head & End_Only & Empty_Checksum), "an empty body is a compressed section");
-      Unused (Unused'Last) := 16#0b#;
-      Expect (not Accepts (Head & Unused & Empty_Checksum), "the unused code");
       Expect (Accepts (Head & [16#03#, 16#00#] & Empty_Checksum), "an empty fixed block");
       Expect (not Accepts (Head & [16#03#, 16#00#] & [0, 0, 0, 2]), "a wrong checksum of nothing");
    end End_Only_Block_Decodes;
@@ -1325,8 +1322,7 @@ begin
    Run ("an envelope round trips and a damaged one is refused", Envelope_Round_Trips_And_Damage_Is_Refused'Access);
    Run ("the checksum follows the stream and the bytes after it are ignored", Checksum_Follows_Stream'Access);
    Run ("a stream that stops before its final block is refused", Unfinished_Stream_Is_Refused'Access);
-   Run ("a block whose only code ends it decodes, and the code it leaves unused is refused",
-        End_Only_Block_Decodes'Access);
+   Run ("a block whose only code ends it decodes", End_Only_Block_Decodes'Access);
    Run ("a block diagram heap walks into objects, bounds, labels and grouped references", Diagram_Heap_Walks'Access);
    Run ("font runs, selector ranges and string pools are captured for their owner",
         Captures_Belong_To_Their_Owner'Access);

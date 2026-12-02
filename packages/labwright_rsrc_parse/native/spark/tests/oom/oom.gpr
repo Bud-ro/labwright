@@ -4,8 +4,8 @@ project Oom is
 
    for Languages use ("Ada", "C");
    for Source_Dirs use (".", "..");
-   for Object_Dir use "../../obj/oom/" & Labwright_Rsrc.Variant;
-   for Exec_Dir use "../../obj/oom/" & Labwright_Rsrc.Variant;
+   for Object_Dir use "../../obj/oom/" & Labwright_Rsrc.Mode;
+   for Exec_Dir use "../../obj/oom/" & Labwright_Rsrc.Mode;
    for Main use ("lw_oom.adb");
 
    package Compiler is
@@ -14,7 +14,7 @@ project Oom is
    end Compiler;
 
    package Linker is
-      for Default_Switches ("Ada") use ("-lz");
+      for Default_Switches ("Ada") use ("-ldeflate");
    end Linker;
 
 end Oom;

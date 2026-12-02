@@ -11,7 +11,6 @@ with Lw.Octets;
 package body Corpus is
 
    use type Ada.Directories.File_Kind;
-   use type Interfaces.C.unsigned_long;
 
    procedure Release is new Ada.Unchecked_Deallocation (Bytes, Bytes_Access);
 
@@ -20,9 +19,8 @@ package body Corpus is
       Release (Item);
    end Free;
 
-   function Crc32 (Crc : Interfaces.C.unsigned_long; Data : System.Address; Length : Interfaces.C.unsigned)
-      return Interfaces.C.unsigned_long
-   with Import, Convention => C, External_Name => "crc32";
+   function Crc32 (Crc : U32; Data : System.Address; Length : Interfaces.C.size_t) return U32 with
+     Import, Convention => C, External_Name => "libdeflate_crc32";
 
    Vi_Extension : constant String := ".vi";
    Control_Extension : constant String := ".ctl";
@@ -78,9 +76,7 @@ package body Corpus is
             return None_Found;
          end if;
          if Png (I + Chunk_Type_At .. Data_Start - 1) = Snippet_Chunk then
-            if U32
-                 (Crc32
-                    (0, Png (I + Chunk_Type_At)'Address, Interfaces.C.unsigned (Crc_At - I - Chunk_Type_At)))
+            if Crc32 (0, Png (I + Chunk_Type_At)'Address, Interfaces.C.size_t (Crc_At - I - Chunk_Type_At))
               /= Octets.Be32 (Png, Crc_At)
               or else Crc_At - Data_Start < Rsrc_Magic'Length
               or else Png (Data_Start .. Data_Start + Rsrc_Magic'Length - 1) /= Rsrc_Magic

@@ -9,9 +9,6 @@ const _implementationDefine = 'implementation';
 const _optimizeDefine = 'optimize';
 const _defaultOptimize = 'release';
 const _optimizeModes = {'release', 'checked'};
-const _codecDefine = 'codec';
-const _defaultCodec = 'zlib';
-const _codecs = {'zlib', 'libdeflate'};
 const _gprbuild = 'gprbuild';
 const _alire = 'alr';
 const _alireExec = ['-n', 'exec', '--'];
@@ -49,10 +46,6 @@ void main(List<String> args) async {
     if (!_optimizeModes.contains(optimize)) {
       throw ArgumentError.value(optimize, _optimizeDefine, 'not one of ${_optimizeModes.join(', ')}');
     }
-    final codec = input.userDefines[_codecDefine] as String? ?? _defaultCodec;
-    if (!_codecs.contains(codec)) {
-      throw ArgumentError.value(codec, _codecDefine, 'not one of ${_codecs.join(', ')}');
-    }
     if (code.targetOS != OS.current || code.targetArchitecture != Architecture.current) {
       throw UnsupportedError(
         'labwright_rsrc_parse builds its parser with the native GNAT toolchain, which targets '
@@ -68,7 +61,6 @@ void main(List<String> args) async {
       '-P',
       _project,
       '-XLW_MODE=$optimize',
-      '-XLW_CODEC=$codec',
       '--relocate-build-tree=${tree.toFilePath()}',
     ];
     var command = [_gprbuild, ...arguments];
@@ -93,7 +85,7 @@ void main(List<String> args) async {
         package: input.packageName,
         name: _library,
         linkMode: DynamicLoadingBundled(),
-        file: tree.resolve('lib/${codec == _defaultCodec ? optimize : '$optimize-$codec'}/').resolve(library),
+        file: tree.resolve('lib/$optimize/').resolve(library),
       ),
     );
     output.dependencies.addAll([

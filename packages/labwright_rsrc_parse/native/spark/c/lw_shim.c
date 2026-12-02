@@ -2,11 +2,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-#ifdef LW_LIBDEFLATE
 #include <libdeflate.h>
-#else
-#include <zlib.h>
-#endif
 
 #include "labwright_rsrc.h"
 #include "lw_api.h"
@@ -86,8 +82,6 @@ static lw_status lw_refuse(uint64_t *slots, lw_fault fault) {
   return LW_INTERNAL_FAULT;
 }
 
-#ifdef LW_LIBDEFLATE
-
 typedef struct lw_inflater {
   struct libdeflate_decompressor *state;
 } lw_inflater;
@@ -124,46 +118,6 @@ void lw_shim_deflate(const uint8_t *source, int64_t source_at, int64_t source_le
 int64_t lw_shim_deflate_bound(int64_t source_length) {
   return (int64_t)libdeflate_zlib_compress_bound(NULL, (size_t)source_length);
 }
-
-#else
-
-typedef struct lw_inflater {
-  z_stream state;
-} lw_inflater;
-
-static int lw_inflater_ready(lw_inflater *inflater) {
-  if (inflater->state.state != NULL) return inflateReset(&inflater->state) == Z_OK;
-  return inflateInit2(&inflater->state, MAX_WBITS) == Z_OK;
-}
-
-static void lw_inflater_close(lw_inflater *inflater) {
-  if (inflater->state.state != NULL) inflateEnd(&inflater->state);
-  inflater->state.state = NULL;
-}
-
-static int64_t lw_inflater_run(lw_inflater *inflater, const uint8_t *source, size_t source_length, uint8_t *target,
-                               size_t target_length) {
-  z_stream *stream = &inflater->state;
-  stream->next_in = (Bytef *)source;
-  stream->avail_in = (uInt)source_length;
-  stream->next_out = target;
-  stream->avail_out = (uInt)target_length;
-  const int code = inflate(stream, Z_FINISH);
-  if (code == Z_STREAM_END) return (int64_t)stream->total_out;
-  return code == Z_MEM_ERROR ? LW_SHIM_OUT_OF_MEMORY : LW_SHIM_FAILED;
-}
-
-void lw_shim_deflate(const uint8_t *source, int64_t source_at, int64_t source_length, uint8_t *target,
-                     int64_t target_at, int64_t target_capacity, int64_t *produced) {
-  uLongf length = (uLongf)target_capacity;
-  const int code = compress2(target + target_at, &length, source + source_at, (uLong)source_length,
-                             LW_SHIM_DEFLATE_LEVEL);
-  *produced = code == Z_OK ? (int64_t)length : code == Z_MEM_ERROR ? LW_SHIM_OUT_OF_MEMORY : LW_SHIM_FAILED;
-}
-
-int64_t lw_shim_deflate_bound(int64_t source_length) { return (int64_t)compressBound((uLong)source_length); }
-
-#endif
 
 static _Thread_local lw_inflater *lw_shared_inflater;
 

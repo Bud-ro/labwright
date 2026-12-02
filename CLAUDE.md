@@ -73,9 +73,10 @@ you'll need to analyze/test them separately.
 `labwright_rsrc_parse` parses through a SPARK library its build hook compiles, so
 running or testing anything that depends on it needs the GNAT toolchain pinned in
 `packages/labwright_rsrc_parse/native/spark/alire.toml` (`gprbuild` and `gnat` on
-`PATH`, or Alire as `alr`) and zlib. The library carries its own tests, fuzzer and
-proof: see `native/spark/README.md`; `./prove.sh` there must report no unproved
-check and `./check_bans.sh` must pass.
+`PATH`, or Alire as `alr`) and the libdeflate development package
+(`libdeflate-dev`). The library carries its own tests, fuzzer and proof: see
+`native/spark/README.md`; `./prove.sh` there must report no unproved check and
+`./check_bans.sh` must pass.
 
 Tests that read fetched data are tagged `corpus` and assume the data is there:
 run `dart run tool/fetch_corpus.dart` (checks out the corpus repositories

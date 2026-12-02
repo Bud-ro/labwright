@@ -2,7 +2,7 @@ name: Ada toolchain
 description: >-
   Installs the GNAT, GPRbuild and GNATprove releases pinned in
   packages/labwright_rsrc_parse/native/spark/alire.toml through Alire, puts them on PATH and
-  installs the zlib and libdeflate headers the SPARK parser links against.
+  installs the libdeflate headers the SPARK parser links against.
 runs:
   using: composite
   steps:
@@ -19,9 +19,9 @@ runs:
         version: 2.1.1
         toolchain: --disable-assistant
 
-    - name: install zlib and libdeflate
+    - name: install libdeflate
       shell: bash
-      run: sudo apt-get install -y zlib1g-dev libdeflate-dev
+      run: sudo apt-get install -y libdeflate-dev
 
     - name: put the pinned toolchain on PATH
       shell: bash
