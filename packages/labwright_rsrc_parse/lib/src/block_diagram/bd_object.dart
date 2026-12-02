@@ -5,6 +5,7 @@ library;
 
 import 'dart:typed_data';
 
+import '../cells/heap_rows.dart' show heapBlobs;
 import '../generated/catalogue.dart';
 import '../generated/doc_tables.dart';
 import '../heap/heap_object.dart';
@@ -101,6 +102,8 @@ sealed class BdPayload {
 }
 
 Uint8List heapBodyBytes(DocTables tables, int objectRow, int at, int length) {
+  final blobs = heapBlobs[tables];
+  if (blobs != null) return Uint8List.sublistView(blobs, at, at + length);
   final heaps = tables.heap, sections = tables.section;
   var heap = 0;
   while (heap + 1 < heaps.length && heaps.objectsFirst[heap + 1] <= objectRow) {

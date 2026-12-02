@@ -4,7 +4,8 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
 const _library = 'labwright_rsrc';
-const _buildStep = 'lib';
+const _cellsLibrary = 'labwright_cells';
+const _buildSteps = ['lib', 'cells-lib'];
 const _implementationDefine = 'implementation';
 const _zigDefine = 'zig';
 const _defaultZig = 'zig';
@@ -40,6 +41,7 @@ void main(List<String> args) async {
     if (!input.config.buildCodeAssets) return;
     final code = input.config.code;
     final library = code.targetOS.dylibFileName(_library);
+    final cellsLibrary = code.targetOS.dylibFileName(_cellsLibrary);
     if (input.userDefines.path(_implementationDefine) case final implementation?) {
       final prebuilt = Directory.fromUri(implementation).uri.resolve(library);
       if (!File.fromUri(prebuilt).existsSync()) {
@@ -52,6 +54,18 @@ void main(List<String> args) async {
         CodeAsset(package: input.packageName, name: _library, linkMode: DynamicLoadingBundled(), file: prebuilt),
       );
       output.dependencies.add(prebuilt);
+      final prebuiltCells = Directory.fromUri(implementation).uri.resolve(cellsLibrary);
+      if (File.fromUri(prebuiltCells).existsSync()) {
+        output.assets.code.add(
+          CodeAsset(
+            package: input.packageName,
+            name: _cellsLibrary,
+            linkMode: DynamicLoadingBundled(),
+            file: prebuiltCells,
+          ),
+        );
+        output.dependencies.add(prebuiltCells);
+      }
       return;
     }
     final optimize = input.userDefines[_optimizeDefine] as String? ?? _defaultOptimize;
@@ -63,7 +77,7 @@ void main(List<String> args) async {
     final prefix = input.outputDirectory.resolve('zig-out/');
     final arguments = [
       'build',
-      _buildStep,
+      ..._buildSteps,
       '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
       '-Doptimize=$optimize',
       '--prefix',
@@ -84,14 +98,16 @@ void main(List<String> args) async {
       throw StateError('`$zig ${arguments.join(' ')}` failed in ${source.path}:\n${result.stdout}\n${result.stderr}');
     }
     final folder = code.targetOS == OS.windows ? 'bin/' : 'lib/';
-    output.assets.code.add(
-      CodeAsset(
-        package: input.packageName,
-        name: _library,
-        linkMode: DynamicLoadingBundled(),
-        file: prefix.resolve(folder).resolve(library),
-      ),
-    );
+    for (final (name, file) in [(_library, library), (_cellsLibrary, cellsLibrary)]) {
+      output.assets.code.add(
+        CodeAsset(
+          package: input.packageName,
+          name: name,
+          linkMode: DynamicLoadingBundled(),
+          file: prefix.resolve(folder).resolve(file),
+        ),
+      );
+    }
     output.dependencies.addAll([
       for (final entity in source.listSync(recursive: true))
         if (entity is File && !_buildOutputs.any(entity.path.contains)) entity.uri,

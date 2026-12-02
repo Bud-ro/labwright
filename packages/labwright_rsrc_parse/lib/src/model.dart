@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import '../labwright_rsrc_parse.dart';
+import 'cells/cell_model.dart';
 import 'doc/native_doc.dart' show editTypePoolNative;
 
 /// Everything decoded from one VI that the inspector and transpiler consume: the version and
@@ -377,16 +379,37 @@ void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
 /// Decodes every section of a VI and builds its [ViModel], which [ViModel.serialize] writes
 /// back into [viBytes]'s container.
 ViModel buildViModel(Uint8List viBytes) {
-  final doc = ViDoc.parse(viBytes);
-  return viModelOf(doc, subViNames: subViNamesOf(doc.sections));
+  final source = viModelBuilder.cells;
+  final doc = ViDoc.parse(viBytes, heaps: source == null);
+  return viModelOf(
+    doc,
+    subViNames: subViNamesOf(doc.sections),
+    tables: source == null ? null : cellHeapTables(doc, source),
+  );
 }
+
+enum ViModelBuilder {
+  tables(null),
+  cellHeaps(CellSource.heaps),
+  cellImage(CellSource.image);
+
+  const ViModelBuilder(this.cells);
+
+  final CellSource? cells;
+
+  static const String environment = 'LABWRIGHT_MODEL_BUILDER';
+}
+
+ViModelBuilder viModelBuilder =
+    ViModelBuilder.values.asNameMap()[Platform.environment[ViModelBuilder.environment]] ?? ViModelBuilder.tables;
 
 /// The model over [decoded], see [ViDoc.ofSections].
 ViModel buildViModelFromDecoded(Iterable<ViSection> decoded, {List<String> subViNames = const <String>[]}) =>
     viModelOf(ViDoc.ofSections(decoded), subViNames: subViNames);
 
-ViModel viModelOf(ViDoc doc, {List<String> subViNames = const <String>[]}) {
-  final tables = doc.tables.fork(), sections = doc.sections;
+ViModel viModelOf(ViDoc doc, {List<String> subViNames = const <String>[], DocTables? tables}) {
+  tables ??= doc.tables.fork();
+  final sections = doc.sections;
   final ver = versionFromSections(sections);
   final blockDiagrams = <BdDiagram>[], frontPanels = <FpPanel>[];
   for (var heap = 0; heap < tables.heap.length; heap++) {

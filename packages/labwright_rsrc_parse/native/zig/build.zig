@@ -81,6 +81,16 @@ pub fn build(b: *std.Build) void {
         run_cells_bench.addPassthruArgs();
         b.step("cells-bench", "Time parse and emit of the cell document against today's parse").dependOn(&run_cells_bench.step);
         b.step("cells-bench-exe", "Build the cell benchmark alone").dependOn(&b.addInstallArtifact(cells_bench, .{}).step);
+        const cells_abi = b.createModule(.{
+            .root_source_file = b.path("src/cells/c_abi.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+            .imports = &.{.{ .name = "cells", .module = cellsTool(b, target, optimize, "src/cells/root.zig", false) }},
+        });
+        const cells_library = b.addLibrary(.{ .name = "labwright_cells", .linkage = .dynamic, .root_module = cells_abi });
+        if (target.result.ofmt == .elf) cells_library.setVersionScript(b.path("cells_exports.map"));
+        b.step("cells-lib", "Build the shared library of the cell document alone").dependOn(&b.addInstallArtifact(cells_library, .{}).step);
     }
 
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
