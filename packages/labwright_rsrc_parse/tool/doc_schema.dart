@@ -379,14 +379,16 @@ const enumerations = [
     ('plain', 'After the count word at offset 6.'),
     (
       'library',
-      'After a qualified name padded to an even length, a counted run of u16 words and the count word: the form '
-          'of a file saved inside a library before LabVIEW 14.',
+      "After the file's qualified name padded to an even length, a counted run of u16 words and the count word: "
+          'a form only files saved before LabVIEW 14 take.',
     ),
-    ('aligned', 'After a qualified name padded to four bytes, two bytes and the count word.'),
   ]),
   Enumeration('TypeShape', 'The body grammar a type code selects.', [
     ('empty', 'No body: void, boolean, C string, variant and the bare pointer.'),
-    ('numeric', 'A property byte, absent in the inline grammar: `value` when `property` is present.'),
+    (
+      'numeric',
+      'A property byte, absent in the inline grammar outside a variant: `value` when `property` is present.',
+    ),
     (
       'enumeration',
       'A count of Pascal items padded to an even length, the rows of `texts`, then a property byte as for a numeric.',

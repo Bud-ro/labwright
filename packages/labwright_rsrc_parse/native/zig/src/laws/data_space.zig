@@ -7,6 +7,7 @@ const Vi = common.Vi;
 const Flag = lw.catalogue.TypeMapFlag;
 
 pub const name = "data_space";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,

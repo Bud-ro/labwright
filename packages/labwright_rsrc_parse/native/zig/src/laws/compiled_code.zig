@@ -8,6 +8,7 @@ const code = lw.compiled_code;
 const t = lw.tables;
 
 pub const name = "compiled_code";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,

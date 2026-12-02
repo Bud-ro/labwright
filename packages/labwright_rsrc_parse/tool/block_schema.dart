@@ -140,8 +140,15 @@ final class Float extends Fld {
 }
 
 final class Bytes extends Fld {
-  const Bytes(super.name, super.doc, this.extent, {super.as, super.access, super.optional});
+  const Bytes(super.name, super.doc, this.extent, {this.zeroFill, super.as, super.access, super.optional});
   final Extent extent;
+  final ZeroFill? zeroFill;
+}
+
+class ZeroFill {
+  const ZeroFill({required this.from, required this.unit});
+  final String from;
+  final int unit;
 }
 
 final class Unknown extends Fld {
@@ -353,6 +360,14 @@ const blocks = [
     [
       Int('length', Word.u32, 'Bytes of text.', access: Access.none),
       Bytes('text', 'The text bytes.', Extent.count('length'), as: 'body'),
+      Bytes(
+        'slack',
+        'Zero bytes that bring the text to a multiple of 32 bytes. Only the `STRG` of an instance file of '
+            '`VINS` carries them, 64 of the 386 in the corpus.',
+        Extent.rest(),
+        zeroFill: ZeroFill(from: 'text', unit: 32),
+        access: Access.none,
+      ),
     ],
   ),
   Block(

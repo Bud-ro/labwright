@@ -3445,10 +3445,12 @@ pub const ViStateFlag = enum(u5) {
     }
 };
 
-/// The four-character kind of a link-info entry whose grammar is known. What most kinds link is not documented here: only the grammar of each is.
+/// The four-character kind of a link-info entry whose grammar is known. What most kinds link is not documented here: only the grammar of each is. The last component of the qualified name of a kind that names a member is one byte, whose meaning is not decoded, and a Pascal string: the name of a member VI of the class the components before it and the path name, or empty.
 pub const LinkKind = enum(u32) {
     /// `VILB`: A library the VI belongs to or uses.
     vilb = 0x56494c42,
+    /// `IVOV`: The link an instance file of `VINS` carries in its `LIvi`.
+    ivov = 0x49564f56,
     /// `IUVI`: A sub-VI the block diagram calls.
     iuvi = 0x49555649,
     /// `VIVI`:
@@ -3495,6 +3497,8 @@ pub const LinkKind = enum(u32) {
     vixc = 0x56495843,
     /// `XCXI`:
     xcxi = 0x58435849,
+    /// `HXCI`:
+    hxci = 0x48584349,
     /// `VIGV`:
     vigv = 0x56494756,
     /// `GUGV`:
@@ -3533,6 +3537,10 @@ pub const LinkKind = enum(u32) {
     dnda = 0x444e4441,
     /// `DNVA`:
     dnva = 0x444e5641,
+    /// `DNCL`:
+    dncl = 0x444e434c,
+    /// `DNVC`:
+    dnvc = 0x444e5643,
     /// `DSVr`:
     dsvr = 0x44535672,
     /// `DSSC`:
@@ -3547,6 +3555,64 @@ pub const LinkKind = enum(u32) {
 
     pub fn word(self: LinkKind) u32 {
         return @backingInt(self);
+    }
+
+    pub fn namesMember(self: LinkKind) ?bool {
+        return switch (self) {
+            .vilb => false,
+            .ivov => false,
+            .iuvi => false,
+            .vivi => false,
+            .vicc => false,
+            .vipv => false,
+            .vipr => false,
+            .viav => false,
+            .bsvr => false,
+            .tdcc => false,
+            .pupv => false,
+            .svvi => false,
+            .xnvi => false,
+            .viiv => false,
+            .iuiv => false,
+            .v2cc => false,
+            .h2cc => false,
+            .dssv => false,
+            .dsds => false,
+            .dsef => false,
+            .nexf => false,
+            .xnxi => false,
+            .vixn => false,
+            .vixc => false,
+            .xcxi => false,
+            .hxci => false,
+            .vigv => false,
+            .gugv => false,
+            .eivr => false,
+            .hper => false,
+            .fppi => true,
+            .ddpi => true,
+            .vrpi => true,
+            .tcpi => true,
+            .dyom => true,
+            .pnom => true,
+            .drpi => true,
+            .dopi => false,
+            .vipi => true,
+            .rvpi => true,
+            .rcfl => false,
+            .axvt => false,
+            .axdt => false,
+            .dnda => false,
+            .dnva => false,
+            .dncl => false,
+            .dnvc => false,
+            .dsvr => false,
+            .dssc => false,
+            .nscr => false,
+            .vivr => false,
+            .hpvr => false,
+            else => null,
+        };
     }
 };
 

@@ -79,6 +79,7 @@ pub const Run = struct {
     frame: t.TypeFrame,
     at: u32 = 0,
     count: u32 = 0,
+    in_variant: bool = false,
 };
 
 fn pascalPadded(len: usize) usize {
@@ -102,6 +103,7 @@ const Decoder = struct {
     b: *builder.Builder,
     data: []const u8,
     inline_grammar: bool,
+    numeric_property: bool,
     fault: t.TypeFault = .none,
     fault_at: usize = 0,
 
@@ -212,7 +214,7 @@ const Decoder = struct {
         var body_end = first;
         switch (shape) {
             .empty, .unit, .unknown => {},
-            .numeric => if (!d.inline_grammar) {
+            .numeric => if (d.numeric_property) {
                 body_end = first + body.property_len;
                 if (body_end > end) return d.fail(.body, first);
                 row.value = data[first];
@@ -368,7 +370,7 @@ pub fn decodeRun(b: *builder.Builder, data: []const u8, section: usize, given: R
     const types = lists.type.len;
     const words = lists.type_word.len;
     const texts = lists.type_text.len;
-    var d: Decoder = .{ .b = b, .data = data, .inline_grammar = given.frame != .pool };
+    var d: Decoder = .{ .b = b, .data = data, .inline_grammar = given.frame != .pool, .numeric_property = given.frame == .pool or given.in_variant };
     const framed: Framed = d.run(given) catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Fault => faulted: {

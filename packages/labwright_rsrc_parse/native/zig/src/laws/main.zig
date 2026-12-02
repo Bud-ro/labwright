@@ -113,6 +113,33 @@ const Pass = struct {
                 clock = now;
             }
         }
+        if (parsed) |*doc| try pass.instanceFiles(at, doc, 0, parse_ns, law_ns);
+    }
+
+    fn instanceFiles(pass: *Pass, at: usize, holder: *const lw.Doc, depth: usize, parse_ns: *u64, law_ns: *[law_count]u64) Allocator.Error!void {
+        if (depth >= lw.tables.max_instance_depth) return;
+        for (holder.tables.instance.items(.section)) |section| {
+            var clock = pass.cpuNow();
+            const stored = holder.stored(section);
+            const doc = lw.Doc.parse(pass.gpa, stored, .{ .spans = true }) catch |err| switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                else => continue,
+            };
+            defer doc.deinit(pass.gpa);
+            const vi: common.Vi = .{ .gpa = pass.gpa, .path = pass.paths[at], .bytes = stored, .doc = &doc, .status = .ok, .detail = 0 };
+            var now = pass.cpuNow();
+            parse_ns.* += @intCast(clock.durationTo(now).toNanoseconds());
+            clock = now;
+            inline for (law_names, 0..) |law, index| {
+                if (pass.enabled[index] and @hasDecl(@field(laws, law), "holds_instance_files")) {
+                    try @field(laws, law).run(&vi, &pass.rowsOf(law, index)[at]);
+                    now = pass.cpuNow();
+                    law_ns[index] += @intCast(clock.durationTo(now).toNanoseconds());
+                    clock = now;
+                }
+            }
+            try pass.instanceFiles(at, &doc, depth + 1, parse_ns, law_ns);
+        }
     }
 };
 

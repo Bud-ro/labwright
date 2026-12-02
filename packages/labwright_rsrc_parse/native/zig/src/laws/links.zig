@@ -8,6 +8,7 @@ const links = lw.links;
 const Kind = lw.catalogue.LinkKind;
 
 pub const name = "links";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,
@@ -19,7 +20,6 @@ pub const Key = enum {
     unread,
     start_plain,
     start_library,
-    start_aligned,
     library_after_13,
     entries,
     entries_stated,
@@ -31,6 +31,11 @@ pub const Key = enum {
     named,
     names,
     name_unprintable,
+    members,
+    members_named,
+    member_misframed,
+    member_not_vi,
+    member_path_not_class,
     with_path_record,
     paths,
     path_empty,
@@ -49,12 +54,14 @@ pub const Row = common.Counts(Key);
 
 pub const empty: Row = .initFill(0);
 
+pub const vi_extension = ".vi";
+pub const class_extension = ".lvclass";
 pub const format_version = 1;
 pub const terminator = 3;
 
-const required = [_]Key{ .walked, .start_plain, .start_library, .entries, .named, .paths, .sub_vis, .sub_vis_named, .sub_vis_with_path, .root_of_control };
+const required = [_]Key{ .walked, .start_plain, .start_library, .entries, .named, .paths, .sub_vis, .sub_vis_named, .sub_vis_with_path, .root_of_control, .members, .members_named };
 
-const zero = [_]Key{ .short, .unread, .unversioned, .count_differs, .untiled, .kind_unlisted, .name_outside_entry, .path_outside_entry, .version_differs, .terminator_differs, .root_differs, .library_after_13 };
+const zero = [_]Key{ .member_misframed, .member_not_vi, .member_path_not_class, .name_unprintable, .short, .unread, .unversioned, .count_differs, .untiled, .kind_unlisted, .name_outside_entry, .path_outside_entry, .version_differs, .terminator_differs, .root_differs, .library_after_13 };
 
 const pinned = [_]Key{.stopped};
 
@@ -97,7 +104,6 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         add(row, switch (start) {
             .plain => .start_plain,
             .library => .start_library,
-            .aligned => .start_aligned,
         }, 1);
         if (major) |saved| add(row, .library_after_13, @intFromBool(start == .library and saved >= links.header.first_unlibraried_major));
         add(row, .version_differs, @intFromBool(lw.bytes.be16(body, 0) != format_version));
@@ -124,19 +130,34 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
             add(row, .kind_unlisted, @intFromBool(std.enums.tagName(Kind, kind) == null));
             add(row, .sub_vis, @intFromBool(kind == .iuvi));
             const name_at = entries.items(.qualified_name_at)[entry];
+            const names_member = kind.namesMember() orelse false;
+            var member_named = false;
             if (name_at != 0) {
                 add(row, .named, 1);
                 add(row, .sub_vis_named, @intFromBool(kind == .iuvi));
                 var text_at: usize = name_at + 4;
-                for (0..lw.bytes.be32(body, name_at)) |_| {
-                    const text = body[text_at + 1 ..][0..body[text_at]];
-                    add(row, .names, 1);
-                    add(row, .name_unprintable, @intFromBool(!lw.bytes.allPrintable(text)));
+                const components = lw.bytes.be32(body, name_at);
+                for (0..components) |component| {
+                    var text = body[text_at + 1 ..][0..body[text_at]];
                     text_at += 1 + text.len;
+                    add(row, .names, 1);
+                    if (names_member and component + 1 == components) {
+                        add(row, .members, 1);
+                        text = links.memberName(text) orelse {
+                            add(row, .member_misframed, 1);
+                            continue;
+                        };
+                        member_named = text.len != 0;
+                        add(row, .members_named, @intFromBool(member_named));
+                        add(row, .member_not_vi, @intFromBool(member_named and !std.ascii.endsWithIgnoreCase(text, vi_extension)));
+                    }
+                    add(row, .name_unprintable, @intFromBool(!lw.bytes.allPrintable(text)));
                 }
+                add(row, .member_misframed, @intFromBool(names_member and components == 0));
                 add(row, .name_outside_entry, @intFromBool(name_at < entry_at + links.entry.head_len or text_at > entry_end));
             }
             const path_at = entries.items(.path_at)[entry];
+            if (member_named) add(row, .member_path_not_class, @intFromBool(!std.ascii.endsWithIgnoreCase(body[path_at..][0..entries.items(.path_len)[entry]], class_extension)));
             if (path_at != 0) {
                 add(row, .with_path_record, 1);
                 const path_len = entries.items(.path_len)[entry];

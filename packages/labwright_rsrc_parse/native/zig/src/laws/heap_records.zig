@@ -10,6 +10,7 @@ const spans = lw.spans;
 const t = lw.tables;
 
 pub const name = "heap_records";
+pub const holds_instance_files = true;
 
 pub const Key = enum { header, parent, reference, scope, payload, text, heaps, headers, references, texts };
 

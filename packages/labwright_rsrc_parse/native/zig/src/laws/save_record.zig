@@ -11,6 +11,7 @@ const Kind = lw.catalogue.ViKind;
 const View = lw.blocks.View(.save_record);
 
 pub const name = "save_record";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,

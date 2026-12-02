@@ -5,8 +5,8 @@ info_retained 157536
 section_lengths 1517616
 alignment 270781
 gaps 20121
-decoded 98794874
-undecoded 47094361
+decoded 99061945
+undecoded 46827290
 compressed 127883687
 inflated 431688082
 inflated_decoded 344660246
@@ -68,10 +68,10 @@ tag HLPX 484c5058 sections 158 bytes 632 decoded 0 faulted 0
 tag ICON 49434f4e sections 9695 bytes 1240960 decoded 1240960 faulted 0
 tag IPSR 49505352 sections 206 bytes 18640 decoded 18640 faulted 0
 tag LIBN 4c49424e sections 6389 bytes 216645 decoded 216645 faulted 0
-tag LIbd 4c496264 sections 9776 bytes 6632134 decoded 6629367 faulted 7
+tag LIbd 4c496264 sections 9776 bytes 6632134 decoded 6631970 faulted 1
 tag LIds 4c496473 sections 5405 bytes 822372 decoded 822276 faulted 1
 tag LIfp 4c496670 sections 9776 bytes 2358247 decoded 2358247 faulted 0
-tag LIvi 4c497669 sections 9776 bytes 6316050 decoded 6082276 faulted 598
+tag LIvi 4c497669 sections 9776 bytes 6316050 decoded 6315288 faulted 1
 tag LPIN 4c50494e sections 905 bytes 30196 decoded 30196 faulted 0
 tag LPTH 4c505448 sections 46 bytes 4226 decoded 0 faulted 0
 tag LST# 4c535423 sections 1 bytes 8 decoded 0 faulted 0
@@ -92,7 +92,7 @@ tag RTSG 52545347 sections 9775 bytes 156400 decoded 156400 faulted 0
 tag SCSR 53435352 sections 3634 bytes 72680 decoded 72680 faulted 0
 tag STR  53545220 sections 538 bytes 73836 decoded 0 faulted 0
 tag STR# 53545223 sections 71 bytes 1181 decoded 0 faulted 0
-tag STRG 53545247 sections 3541 bytes 920126 decoded 900062 faulted 64
+tag STRG 53545247 sections 3541 bytes 920126 decoded 920126 faulted 0
 tag SUID 53554944 sections 3032 bytes 1372632 decoded 1372632 faulted 0
 tag TITL 5449544c sections 1205 bytes 33435 decoded 33435 faulted 0
 tag TM80 544d3830 sections 10575 bytes 2154186 decoded 2153628 faulted 0
@@ -103,7 +103,7 @@ tag VICD 56494344 sections 10084 bytes 47798360 decoded 929080 faulted 0
 tag VIMS 56494d53 sections 22 bytes 224 decoded 0 faulted 0
 tag VIMV 56494d56 sections 9 bytes 6906 decoded 0 faulted 0
 tag VINS 56494e53 sections 337 bytes 153668 decoded 153668 faulted 0
-tag VITS 56495453 sections 8883 bytes 44744421 decoded 44733029 faulted 16
+tag VITS 56495453 sections 8883 bytes 44744421 decoded 44744421 faulted 0
 tag VPDP 56504450 sections 8227 bytes 32908 decoded 0 faulted 0
 tag WEMF 57454d46 sections 11 bytes 1013276 decoded 2792 faulted 0
 tag icl4 69636c34 sections 5849 bytes 2994688 decoded 2994688 faulted 0

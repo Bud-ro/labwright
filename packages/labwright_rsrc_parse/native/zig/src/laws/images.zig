@@ -9,6 +9,7 @@ const blocks = lw.blocks;
 const images = lw.images;
 
 pub const name = "images";
+pub const holds_instance_files = true;
 pub const golden = "image_accounting.txt";
 
 pub const Key = enum {

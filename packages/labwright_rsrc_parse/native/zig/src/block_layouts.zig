@@ -138,6 +138,7 @@ pub const link_entry_words = [_]Field{
 pub const string_block = [_]Field{
     .{ .name = "length", .kind = .{ .int = .{ .word = .u32 } } },
     .{ .name = "text", .kind = .{ .bytes = .{ .counted = 0 } } },
+    .{ .name = "slack", .kind = .{ .bytes = .rest }, .zero_fill = .{ .from = 1, .unit = 32 } },
 };
 
 pub const gcdi_record = [_]Field{

@@ -165,6 +165,11 @@ pub const Pooled = struct {
     }
 };
 
+pub const ZeroFill = struct {
+    from: u8,
+    unit: u32,
+};
+
 pub const Field = struct {
     name: []const u8,
     kind: Kind,
@@ -174,6 +179,7 @@ pub const Field = struct {
     product: ?Product = null,
     spans_rest: bool = false,
     multiple_of: ?u32 = null,
+    zero_fill: ?ZeroFill = null,
 };
 
 pub fn fixedLen(field: Field) ?usize {
@@ -400,6 +406,10 @@ const Walk = struct {
             },
             .bytes => |extent| {
                 const count = (try w.elements(extent, list, starts, at, 1)).?;
+                if (list[index].zero_fill) |fill| if (count != 0) {
+                    if (std.mem.indexOfNone(u8, body[at..][0..count], &.{0})) |filled| return w.fail(.value, at + filled);
+                    if ((at + count - starts[fill.from]) % fill.unit != 0) return w.fail(.extent, at);
+                };
                 return at + count;
             },
             .unknown => |unknown| {

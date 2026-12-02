@@ -8,6 +8,7 @@ const heap = lw.heap;
 const t = lw.tables;
 
 pub const name = "const_value";
+pub const holds_instance_files = true;
 
 pub const Key = enum { records_off_dco, multi_record_constants, bool_non_binary, records };
 

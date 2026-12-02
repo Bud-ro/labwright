@@ -9,6 +9,7 @@ const spans = lw.spans;
 const t = lw.tables;
 
 pub const name = "selector_range";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     count_disagree,

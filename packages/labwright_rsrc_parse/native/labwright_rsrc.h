@@ -267,14 +267,13 @@ typedef enum lw_link_walk {
 /* Where the first entry of a link info lies. */
 typedef enum lw_link_start {
   LW_LINK_START_PLAIN = 0, /* After the count word at offset 6. */
-  LW_LINK_START_LIBRARY = 1, /* After a qualified name padded to an even length, a counted run of u16 words and the count word: the form of a file saved inside a library before LabVIEW 14. */
-  LW_LINK_START_ALIGNED = 2, /* After a qualified name padded to four bytes, two bytes and the count word. */
+  LW_LINK_START_LIBRARY = 1, /* After the file's qualified name padded to an even length, a counted run of u16 words and the count word: a form only files saved before LabVIEW 14 take. */
 } lw_link_start;
 
 /* The body grammar a type code selects. */
 typedef enum lw_type_shape {
   LW_TYPE_SHAPE_EMPTY = 0, /* No body: void, boolean, C string, variant and the bare pointer. */
-  LW_TYPE_SHAPE_NUMERIC = 1, /* A property byte, absent in the inline grammar: `value` when `property` is present. */
+  LW_TYPE_SHAPE_NUMERIC = 1, /* A property byte, absent in the inline grammar outside a variant: `value` when `property` is present. */
   LW_TYPE_SHAPE_ENUMERATION = 2, /* A count of Pascal items padded to an even length, the rows of `texts`, then a property byte as for a numeric. */
   LW_TYPE_SHAPE_UNIT = 3, /* A numeric with units; the body is not decoded. */
   LW_TYPE_SHAPE_STRING = 4, /* A maximum length word, `value`: `0xFFFFFFFF` when unbounded. */

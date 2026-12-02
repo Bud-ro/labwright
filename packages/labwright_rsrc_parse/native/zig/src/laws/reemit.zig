@@ -6,6 +6,7 @@ const Report = @import("report.zig").Report;
 const Vi = common.Vi;
 
 pub const name = "reemit";
+pub const holds_instance_files = true;
 
 pub const Key = enum { redeflate, reencoded, realigned, grown, aligned, moved_packed, moved_realigned, moved_shrunk, moved_last };
 

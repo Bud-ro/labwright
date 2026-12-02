@@ -329,7 +329,6 @@ pub const LinkWalk = enum(u8) {
 pub const LinkStart = enum(u8) {
     plain,
     library,
-    aligned,
 };
 
 pub const TypeShape = enum(u8) {

@@ -9,6 +9,7 @@ const spans = lw.spans;
 const t = lw.tables;
 
 pub const name = "signal_type";
+pub const holds_instance_files = true;
 
 pub const Key = enum { oversized_type_word, depth_out_of_range, flags_low2_set, signals };
 

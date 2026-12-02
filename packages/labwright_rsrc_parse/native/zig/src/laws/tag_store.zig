@@ -9,6 +9,7 @@ const entry_fields = &lw.block_layouts.tag_entry;
 const framings = entry_fields[entry_fields.len - 1].kind.variant;
 
 pub const name = "tag_store";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     stores,

@@ -10,6 +10,7 @@ const type_map = lw.type_map;
 const Tag = lw.catalogue.BlockTag;
 
 pub const name = "type_map";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     map_sections,

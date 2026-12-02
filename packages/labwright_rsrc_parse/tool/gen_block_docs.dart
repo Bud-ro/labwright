@@ -1323,6 +1323,8 @@ void _zigFields(StringBuffer out, String name, List<schema.Fld> fields) {
         ', .product = .{ .factors = &.{ ${product.factors.map(indexOf).join(', ')} }, .over = ${product.over} }',
       schema.Int(spansRest: true) => ', .spans_rest = true',
       schema.Int(:final int multipleOf) => ', .multiple_of = $multipleOf',
+      schema.Bytes(:final schema.ZeroFill zeroFill) =>
+        ', .zero_fill = .{ .from = ${indexOf(zeroFill.from)}, .unit = ${zeroFill.unit} }',
       _ => '',
     };
     out.writeln(

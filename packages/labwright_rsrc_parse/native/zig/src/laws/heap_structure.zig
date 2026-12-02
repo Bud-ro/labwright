@@ -7,6 +7,7 @@ const Vi = common.Vi;
 const heap = lw.heap;
 
 pub const name = "heap_structure";
+pub const holds_instance_files = true;
 
 pub const Key = enum { not_structural, block_diagram_heaps, front_panel_heaps };
 

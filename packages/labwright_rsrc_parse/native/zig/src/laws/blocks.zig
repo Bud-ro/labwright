@@ -8,6 +8,7 @@ const t = lw.tables;
 const Layout = t.BlockLayout;
 
 pub const name = "blocks";
+pub const holds_instance_files = true;
 
 pub const Measure = enum {
     sections,

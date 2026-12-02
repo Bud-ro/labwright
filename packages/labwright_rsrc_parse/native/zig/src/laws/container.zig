@@ -8,6 +8,7 @@ const bytes = lw.bytes;
 const c = lw.container;
 
 pub const name = "container";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     descriptors,

@@ -2492,109 +2492,120 @@ enum ViStateFlag {
   int get mask => 1 << bit;
 }
 
-/// The four-character kind of a link-info entry whose grammar is known. What most kinds link is not documented here: only the grammar of each is.
+/// The four-character kind of a link-info entry whose grammar is known. What most kinds link is not documented here: only the grammar of each is. The last component of the qualified name of a kind that names a member is one byte, whose meaning is not decoded, and a Pascal string: the name of a member VI of the class the components before it and the path name, or empty.
 enum LinkKind {
   /// A library the VI belongs to or uses.
-  vilb('VILB'),
+  vilb('VILB', false),
+
+  /// The link an instance file of `VINS` carries in its `LIvi`.
+  ivov('IVOV', false),
 
   /// A sub-VI the block diagram calls.
-  iuvi('IUVI'),
+  iuvi('IUVI', false),
 
-  vivi('VIVI'),
+  vivi('VIVI', false),
 
-  vicc('VICC'),
+  vicc('VICC', false),
 
-  vipv('VIPV'),
+  vipv('VIPV', false),
 
-  vipr('VIPR'),
+  vipr('VIPR', false),
 
-  viav('VIAV'),
+  viav('VIAV', false),
 
-  bsvr('BSVR'),
+  bsvr('BSVR', false),
 
-  tdcc('TDCC'),
+  tdcc('TDCC', false),
 
-  pupv('PUPV'),
+  pupv('PUPV', false),
 
-  svvi('SVVI'),
+  svvi('SVVI', false),
 
-  xnvi('XNVI'),
+  xnvi('XNVI', false),
 
-  viiv('VIIV'),
+  viiv('VIIV', false),
 
-  iuiv('IUIV'),
+  iuiv('IUIV', false),
 
-  v2cc('V2CC'),
+  v2cc('V2CC', false),
 
-  h2cc('H2CC'),
+  h2cc('H2CC', false),
 
-  dssv('DSSV'),
+  dssv('DSSV', false),
 
-  dsds('DSDS'),
+  dsds('DSDS', false),
 
-  dsef('DSEF'),
+  dsef('DSEF', false),
 
-  nexf('NEXF'),
+  nexf('NEXF', false),
 
-  xnxi('XNXI'),
+  xnxi('XNXI', false),
 
-  vixn('VIXN'),
+  vixn('VIXN', false),
 
-  vixc('VIXC'),
+  vixc('VIXC', false),
 
-  xcxi('XCXI'),
+  xcxi('XCXI', false),
 
-  vigv('VIGV'),
+  hxci('HXCI', false),
 
-  gugv('GUGV'),
+  vigv('VIGV', false),
 
-  eivr('EiVr'),
+  gugv('GUGV', false),
 
-  hper('HpEr'),
+  eivr('EiVr', false),
 
-  fppi('FPPI'),
+  hper('HpEr', false),
 
-  ddpi('DDPI'),
+  fppi('FPPI', true),
 
-  vrpi('VRPI'),
+  ddpi('DDPI', true),
 
-  tcpi('TCPI'),
+  vrpi('VRPI', true),
 
-  dyom('DyOM'),
+  tcpi('TCPI', true),
 
-  pnom('PNOM'),
+  dyom('DyOM', true),
 
-  drpi('DRPI'),
+  pnom('PNOM', true),
 
-  dopi('DOPI'),
+  drpi('DRPI', true),
 
-  vipi('VIPI'),
+  dopi('DOPI', false),
 
-  rvpi('RVPI'),
+  vipi('VIPI', true),
 
-  rcfl('RCFL'),
+  rvpi('RVPI', true),
 
-  axvt('AXVT'),
+  rcfl('RCFL', false),
 
-  axdt('AXDT'),
+  axvt('AXVT', false),
 
-  dnda('DNDA'),
+  axdt('AXDT', false),
 
-  dnva('DNVA'),
+  dnda('DNDA', false),
 
-  dsvr('DSVr'),
+  dnva('DNVA', false),
 
-  dssc('DSSC'),
+  dncl('DNCL', false),
 
-  nscr('NSCR'),
+  dnvc('DNVC', false),
 
-  vivr('VIVr'),
+  dsvr('DSVr', false),
 
-  hpvr('HpVr');
+  dssc('DSSC', false),
 
-  const LinkKind(this.tag);
+  nscr('NSCR', false),
+
+  vivr('VIVr', false),
+
+  hpvr('HpVr', false);
+
+  const LinkKind(this.tag, this.namesMember);
 
   final String tag;
+
+  final bool namesMember;
 
   static final Map<String, LinkKind> _byKey = {for (final value in values) value.tag: value};
 

@@ -8,6 +8,7 @@ const t = lw.tables;
 const types = lw.types;
 
 pub const name = "type_pool";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,

@@ -8,6 +8,7 @@ const heap = lw.heap;
 const t = lw.tables;
 
 pub const name = "object_color";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     objects,

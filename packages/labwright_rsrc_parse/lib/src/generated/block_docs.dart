@@ -210,6 +210,11 @@ const _viInstanceFile = <FieldDoc>[
 const _viStringBlock = <FieldDoc>[
   FieldDoc('length', 'u32', 'Bytes of text.'),
   FieldDoc('text', 'u8[length]', 'The text bytes.'),
+  FieldDoc(
+    'slack',
+    'u8[]',
+    'Zero bytes that bring the text to a multiple of 32 bytes. Only the `STRG` of an instance file of `VINS` carries them, 64 of the 386 in the corpus.',
+  ),
 ];
 
 const _viTitle = <FieldDoc>[

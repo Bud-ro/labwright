@@ -47,8 +47,10 @@ var link_entries: usize = 0;
 var instances_paired: usize = 0;
 var code_located: usize = 0;
 var accounted: u64 = 0;
+var instance_files: usize = 0;
+var instance_files_parsed: usize = 0;
 
-const Stage = enum { file, account, heap, stream, emit, types, maps, spaces, blocks, links, lattice };
+const Stage = enum { file, account, instance, heap, stream, emit, types, maps, spaces, blocks, links, lattice };
 
 pub const panic = std.debug.FullPanic(reportingPanic);
 
@@ -770,6 +772,30 @@ pub fn main(init: std.process.Init) !void {
                 else => refused += 1,
             }
 
+            const instances = whole.tables.instance.items(.section);
+            if (instances.len != 0) {
+                current_stage = .instance;
+                const section = @backingInt(instances[random.uintLessThan(usize, instances.len)]);
+                const at = whole.tables.section.items(.stored_at)[section];
+                const len = whole.tables.section.items(.stored_len)[section];
+                scratch.clearRetainingCapacity();
+                try scratch.appendSlice(gpa, file);
+                const instance = scratch.items[at..][0..len];
+                if (random.boolean()) mutateInfo(random, instance) else mutate(random, instance);
+                instance_files += 1;
+                if (lw.Doc.parse(gpa, instance, .{ .spans = true })) |doc| {
+                    defer doc.deinit(gpa);
+                    checkDoc(&doc);
+                    try checkAccount(gpa, &doc);
+                    instance_files_parsed += 1;
+                } else |err| if (err == error.OutOfMemory) return err;
+                if (lw.Doc.parse(gpa, scratch.items, .{ .spans = true })) |doc| {
+                    defer doc.deinit(gpa);
+                    checkDoc(&doc);
+                    try checkAccount(gpa, &doc);
+                } else |err| if (err == error.OutOfMemory) return err;
+            }
+
             current_stage = .lattice;
             lattices += 1;
             lattice_overworked += @intFromBool(try fuzzLattice(gpa, random, &lattice_descriptors, &scratch) == .work);
@@ -927,5 +953,5 @@ pub fn main(init: std.process.Init) !void {
             }
         }
     }
-    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d} code_located={d} sections_accounted={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired, code_located, accounted });
+    std.debug.print("files={d} parsed={d} refused={d} heaps_walked={d} streams_opened={d} type_runs={d} type_runs_faulted={d} type_maps={d} type_maps_faulted={d} type_heaps_retained={d} data_spaces={d} data_spaces_faulted={d} blocks={d} blocks_faulted={d} blocks_typed={d} blocks_typed_faulted={d} members_mutated={d} lattices={d} lattices_overworked={d} pictures_counted={d} pictures_inflated={d} links_checked={d} links_stopped={d} link_entries={d} instances_paired={d} code_located={d} sections_accounted={d} instance_files={d} instance_files_parsed={d}\n", .{ files.items.len, parsed, refused, walked, opened, typed, faulted, mapped, map_faults, retained, spaced, space_faults, blocks, block_faults, typed_blocks, typed_block_faults, members, lattices, lattice_overworked, pictures_counted, pictures_inflated, links_checked, links_stopped, link_entries, instances_paired, code_located, accounted, instance_files, instance_files_parsed });
 }

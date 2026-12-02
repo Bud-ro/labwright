@@ -9,6 +9,7 @@ const Kind = lw.catalogue.LinkKind;
 const PathType = lw.catalogue.ViPathType;
 
 pub const name = "sub_vis";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     diagrams,
@@ -31,6 +32,8 @@ pub const Key = enum {
     path_relative,
     path_without_file,
     path_climbs_past_limit,
+    class_members,
+    class_member_outside_diagram,
 };
 
 pub const Row = common.Counts(Key);
@@ -43,9 +46,9 @@ pub const separators = "/\\";
 pub const climb_limit = 20;
 pub const count_len = 4;
 
-const required = [_]Key{ .diagrams, .entries, .instance_links, .named, .name_vi, .name_other_extension, .unnamed, .self_calls, .repeated, .with_path, .path_relative };
+const required = [_]Key{ .diagrams, .entries, .instance_links, .named, .name_vi, .name_other_extension, .unnamed, .self_calls, .repeated, .with_path, .path_relative, .class_members };
 
-const zero = [_]Key{ .outside_diagram, .name_has_separator, .path_names_another, .path_without_file, .path_climbs_past_limit };
+const zero = [_]Key{ .class_member_outside_diagram, .outside_diagram, .name_has_separator, .path_names_another, .path_without_file, .path_climbs_past_limit };
 
 const pinned = [_]Key{.instance_unlisted};
 
@@ -93,7 +96,9 @@ pub fn run(vi: *const Vi, row: *Row) Allocator.Error!void {
         const first = infos.items(.entries_first)[info];
         const end = first + infos.items(.entries_count)[info];
         for (first..end) |entry| {
-            if (entries.items(.kind)[entry] != Kind.iuvi.word()) continue;
+            const kind = entries.items(.kind)[entry];
+            if (kind == Kind.dyom.word() or kind == Kind.pnom.word()) add(row, if (diagram) .class_members else .class_member_outside_diagram, 1);
+            if (kind != Kind.iuvi.word()) continue;
             if (!diagram) {
                 add(row, .outside_diagram, 1);
                 continue;

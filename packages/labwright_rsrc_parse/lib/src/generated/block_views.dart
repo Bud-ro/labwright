@@ -693,9 +693,12 @@ final class ViLinkEntryWords extends BlockView {
 /// or LF.
 ///
 /// ```text
-/// offset  size   field    type       meaning
-/// 0       4      length   u32        Bytes of text.
-/// 4       length text     u8[length] The text bytes.
+/// offset   size   field    type       meaning
+/// 0        4      length   u32        Bytes of text.
+/// 4        length text     u8[length] The text bytes.
+/// 4+length rest   slack    u8[]       Zero bytes that bring the text to a multiple of 32 bytes. Only the
+///                                     `STRG` of an instance file of `VINS` carries them, 64 of the 386 in
+///                                     the corpus.
 /// ```
 final class ViStringBlock extends BlockView {
   /// The view of [bytes] decoded as a loose `STRG` section.
@@ -709,8 +712,9 @@ final class ViStringBlock extends BlockView {
 
   static const _length = U32(0);
   static const _text = Bytes(4, count: _length);
+  static const _slack = Bytes(4);
 
-  static const layout = ByteLayout([_length, _text]);
+  static const layout = ByteLayout([_length, _text, _slack]);
 }
 
 /// `GCDI` - Generated-Code Debug Info: [ViGcdiRecord]

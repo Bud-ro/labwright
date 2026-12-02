@@ -1970,7 +1970,7 @@ test "a data space under an inline map is laid out by the descriptors of the map
 
 test "a variant saved before LabVIEW 8.6 carries its descriptors, which leave no rows behind" {
     const map = comptime [_]u8{ 0, 0, 0, 1 } ++ bare(.variant, &.{}) ++ [_]u8{ 0, 1, 0, 0, 0x20, 0 };
-    const value = comptime lv8_5 ++ word32(2) ++ bare(.u16, &.{}) ++ bare(.cluster, &.{ 0, 2, 0, 0, 0, 0 }) ++ [_]u8{ 0, 1, 0, 1, 9, 9, 9, 9 } ++ word32(0);
+    const value = comptime lv8_5 ++ word32(2) ++ bare(.u16, &.{0}) ++ bare(.cluster, &.{ 0, 2, 0, 0, 0, 0 }) ++ [_]u8{ 0, 1, 0, 1, 9, 9, 9, 9 } ++ word32(0);
     const doc = try looseDoc(&.{ .{ .tag = "vers", .body = &lv8_5 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &value } });
     defer doc.deinit(gpa);
     try testing.expectEqualSlices(t.DataSpaceFault, &.{.none}, doc.tables.data_space.items(.fault));
@@ -1981,7 +1981,7 @@ test "a variant saved before LabVIEW 8.6 carries its descriptors, which leave no
     const none = try looseDoc(&.{ .{ .tag = "vers", .body = &lv8_5 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &empty } });
     defer none.deinit(gpa);
     try testing.expectEqualSlices(t.DataSpaceFault, &.{.none}, none.tables.data_space.items(.fault));
-    const stray = comptime lv8_5 ++ word32(1) ++ bare(.u16, &.{}) ++ [_]u8{ 0, 1, 0, 1 } ++ word32(0);
+    const stray = comptime lv8_5 ++ word32(1) ++ bare(.u16, &.{0}) ++ [_]u8{ 0, 1, 0, 1 } ++ word32(0);
     const bad = try looseDoc(&.{ .{ .tag = "vers", .body = &lv8_5 }, .{ .tag = "TM80", .body = &map }, .{ .tag = "DFDS", .body = &stray } });
     defer bad.deinit(gpa);
     try testing.expectEqualSlices(t.DataSpaceFault, &.{.entry_type}, bad.tables.data_space.items(.fault));
@@ -2141,7 +2141,7 @@ test "a counted run holds as many elements as its count says, and the count fits
         try expectBlock(.none, 0, tag, &.{ 0, 0, 0, 1, 0xff });
         try expectBlock(.extent, 0, tag, &.{ 0, 0, 0, 6, 0x41, 0x42, 0x43 });
         try expectBlock(.truncated, 0, tag, &.{ 0, 0, 0 });
-        try expectBlock(.tail, 4, tag, &.{ 0, 0, 0, 0, 1 });
+        try expectBlock(.value, 4, tag, &.{ 0, 0, 0, 0, 1 });
     }
     try testing.expectEqualStrings("x", lw.blocks.View(.string_block).init(&countedText("x")).?.get("text"));
     const ids = comptime idTable(&.{ 0x1234, 0, 7 });
@@ -2283,6 +2283,21 @@ fn expectNoItems(expected: t.BlockFault, at: u32, comptime tag: *const [4]u8, bo
     const doc = try parseSection(tag, body);
     defer doc.deinit(gpa);
     try testing.expectEqual(0, doc.tables.block_item.len);
+}
+
+test "the text of a string block may be followed by the zeros that bring it to a multiple of 32 bytes" {
+    const slack: [32 - 3]u8 = @splat(0);
+    const padded = countedText("abc") ++ slack;
+    try expectBlock(.none, 0, "STRG", &padded);
+    const view = lw.blocks.View(.string_block).init(&padded).?;
+    try testing.expectEqualStrings("abc", view.get("text"));
+    try testing.expectEqual(slack.len, view.get("slack").len);
+    try expectBlock(.extent, 7, "STRG", padded[0 .. padded.len - 1]);
+    try expectBlock(.extent, 7, "STRG", &(padded ++ [_]u8{0}));
+    var filled = padded;
+    filled[padded.len - 2] = 1;
+    try expectBlock(.value, padded.len - 2, "STRG", &filled);
+    try expectBlock(.none, 0, "STRG", &(countedText("") ++ @as([32]u8, @splat(0))));
 }
 
 test "a counted run of Pascal strings places each string, and the strings tile the body" {
@@ -2796,6 +2811,16 @@ test "a body whose values need more steps than its own bytes allow faults in a p
     try testing.expectEqualSlices(t.BlockFault, &.{ .none, .none, .none }, spent.tables.block_decode.items(.fault)[0..3]);
 }
 
+test "a numeric descriptor of a variant carries its property byte and may end on an odd offset" {
+    const value = comptime lv12 ++ word32(1) ++ [_]u8{ 0, 5, 0, Code.i32.byte(), 0 } ++ [_]u8{ 0, 1, 0, 0 } ++ word32(6) ++ word32(0);
+    const labelled_value = comptime lv12 ++ word32(1) ++ [_]u8{ 0, 9, types.flag.label, Code.i32.byte(), 0 } ++ pascal("In") ++ [_]u8{ 0, 1, 0, 0 } ++ word32(6) ++ word32(0);
+    const body = comptime word32(2) ++ tagEntry("Data Type", &value) ++ tagEntry("B", &labelled_value);
+    const second = 4 + 4 + 9 + value.len;
+    try expectStore(.none, 0, &.{ 4, 17, second, second + 5 }, &lv12, "VITS", &body);
+    const without = comptime lv12 ++ word32(1) ++ bare(.i32, &.{}) ++ [_]u8{ 0, 1, 0, 0 } ++ word32(6) ++ word32(0);
+    try expectStore(.variant, 4 + 4 + 1 + 8 + 4, &.{}, &lv12, "VITS", &(word32(1) ++ tagEntry("A", &without)));
+}
+
 test "every data space of a file of thousands of maps is paired with the map of its index" {
     const count = 20000;
     const empties = try gpa.alloc([]const u8, count);
@@ -2973,14 +2998,12 @@ test "a walked entry places the name and the path of what it links" {
     try testing.expectEqual(0, links.pathLen("PTH0", 0));
 }
 
-test "a file saved inside a library before LabVIEW 14 names itself before the count" {
+test "a file saved before LabVIEW 14 may name itself before the count" {
     const named = [_]u8{ 0, 1 } ++ "LVIN" ++ [_]u8{5} ++ "A.lvl" ++ [_]u8{ 0, 1, 0, 9 } ++ word32(1) ++ comptime linkEntry("VILB", [_]u8{ 0, 0 } ++ basic_link) ++ [_]u8{ 0, 3 };
     try expectLinks(.walked, .library, 20, named.len - 2, &.{lw.blocks.fourCc("VILB")}, &lv13, named);
     try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv20, named);
-    const aligned = [_]u8{ 0, 1 } ++ "LVIN" ++ [_]u8{4} ++ "A.lv" ++ [_]u8{ 0, 0, 0 } ++ word32(1) ++ comptime linkEntry("VILB", basic_link) ++ [_]u8{ 0, 3 };
-    try expectLinks(.walked, .aligned, 18, aligned.len - 2, &.{lw.blocks.fourCc("VILB")}, &lv20, aligned);
     const past = [_]u8{ 0, 1 } ++ "LVIN" ++ [_]u8{1} ++ "A" ++ [_]u8{ 0xff, 0xff, 0, 0, 0, 0, 0, 3 };
-    try expectLinks(.walked, .aligned, 14, 14, &.{}, &lv13, past);
+    try expectLinks(.stopped, .plain, 10, 10, &.{}, &lv13, past);
 }
 
 const emf_header_len = 88;

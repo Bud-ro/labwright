@@ -10,6 +10,7 @@ const Field = blocks.Field;
 const Layout = t.BlockLayout;
 
 pub const name = "block_fields";
+pub const holds_instance_files = true;
 pub const golden = "block_fields.txt";
 
 pub const Stat = struct {

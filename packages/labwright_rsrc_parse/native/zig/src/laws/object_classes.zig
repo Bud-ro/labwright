@@ -8,6 +8,7 @@ const heap = lw.heap;
 const t = lw.tables;
 
 pub const name = "object_classes";
+pub const holds_instance_files = true;
 
 pub const class_code_count = 1024;
 

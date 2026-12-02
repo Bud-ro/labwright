@@ -8,6 +8,7 @@ const heap = lw.heap;
 const t = lw.tables;
 
 pub const name = "heap_tiers";
+pub const holds_instance_files = true;
 
 pub const Key = enum { range, tiling, record_len, stop, totals, incomplete, framed_only, heaps, spans };
 

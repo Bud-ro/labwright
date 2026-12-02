@@ -8,6 +8,7 @@ const bytes = lw.bytes;
 const heap = lw.heap;
 
 pub const name = "heap_spans";
+pub const holds_instance_files = true;
 
 pub const Key = enum { span, nesting, bounds_record, label_record };
 

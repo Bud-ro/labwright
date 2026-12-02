@@ -190,6 +190,21 @@ List<ViLinkEntryFramed> subViLinksOf(Iterable<ViSection> sections) {
   ];
 }
 
+List<ViLinkEntryFramed> classMemberLinksOf(Iterable<ViSection> sections) {
+  final libd = sections.where((section) => section.tag == BlockTag.libd.tag).firstOrNull;
+  if (libd == null) return const [];
+  final ViLinkInfo info;
+  try {
+    info = ViLinkInfo.ofSection(libd);
+  } on ViFormatException {
+    return const [];
+  }
+  return [
+    for (final entry in info.entries)
+      if (entry is ViLinkEntryFramed && entry.memberName != null) entry,
+  ];
+}
+
 /// The path of each sub-VI the block diagram calls, the first of each file name in link order,
 /// compared without case; see [subViNamesOf].
 List<ViPath> readSubViPaths(Uint8List bytes) {

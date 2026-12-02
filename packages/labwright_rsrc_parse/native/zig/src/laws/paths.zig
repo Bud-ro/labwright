@@ -8,6 +8,7 @@ const blocks = lw.blocks;
 const PathType = lw.catalogue.ViPathType;
 
 pub const name = "paths";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,

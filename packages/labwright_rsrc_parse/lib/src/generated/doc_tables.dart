@@ -453,11 +453,8 @@ enum LinkStart {
   /// After the count word at offset 6.
   plain,
 
-  /// After a qualified name padded to an even length, a counted run of u16 words and the count word: the form of a file saved inside a library before LabVIEW 14.
-  library,
-
-  /// After a qualified name padded to four bytes, two bytes and the count word.
-  aligned;
+  /// After the file's qualified name padded to an even length, a counted run of u16 words and the count word: a form only files saved before LabVIEW 14 take.
+  library;
 
   static LinkStart of(int value) => values[value];
 }
@@ -467,7 +464,7 @@ enum TypeShape {
   /// No body: void, boolean, C string, variant and the bare pointer.
   empty,
 
-  /// A property byte, absent in the inline grammar: `value` when `property` is present.
+  /// A property byte, absent in the inline grammar outside a variant: `value` when `property` is present.
   numeric,
 
   /// A count of Pascal items padded to an even length, the rows of `texts`, then a property byte as for a numeric.

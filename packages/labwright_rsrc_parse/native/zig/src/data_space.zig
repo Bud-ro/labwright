@@ -359,7 +359,7 @@ const Walk = struct {
             at += width.length_word;
             const marks: Marks = .take(w.b);
             defer marks.restore(w.b);
-            try types.decodeRun(w.b, w.data, w.section, .{ .frame = .inline_run, .at = @intCast(at), .count = count });
+            try types.decodeRun(w.b, w.data, w.section, .{ .frame = .inline_run, .at = @intCast(at), .count = count, .in_variant = true });
             const pools = w.b.lists.type_pool.slice();
             if (pools.items(.fault)[marks.pools] != .none) return w.fail(.value, pools.items(.fault_at)[marks.pools]);
             const own: Scope = .{ .first = pools.items(.types_first)[marks.pools], .count = pools.items(.types_count)[marks.pools], .data = w.data };

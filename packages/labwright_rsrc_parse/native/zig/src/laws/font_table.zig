@@ -8,6 +8,7 @@ const blocks = lw.blocks;
 const record_fields = &lw.block_layouts.font_entry;
 
 pub const name = "font_table";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,

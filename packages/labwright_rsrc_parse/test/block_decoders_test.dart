@@ -234,6 +234,34 @@ void main() {
     expect(framed.path?.pathType, 1);
   });
 
+  test('a link entry of a kind that names a member splits the member off its qualified name', () {
+    List<int> entry(String kind, List<int> member) {
+      final body = <int>[0, 1, ...'BDHP'.codeUnits, 0, 0, 0, 1, 0, 2, ...kind.codeUnits];
+      void pad(int to) {
+        while (body.length % to != 0) {
+          body.add(0);
+        }
+      }
+
+      body.addAll([0, 0, 0, 2, ...pascal('C.lvclass'), member.length, ...member]);
+      pad(2);
+      body.addAll([...'PTH0'.codeUnits, 0, 0, 0, 14, 0, 1, 0, 1, ...pascal('C.lvclass'), 0, 0, 0, 0]);
+      pad(4);
+      body.addAll(List.filled(8 + 3 + 4 + 4 + 1 + 4, 0));
+      pad(4);
+      body.addAll([0, 0, 0, 0, 0, 3]);
+      return body;
+    }
+
+    ViLinkEntryFramed framed(List<int> body) =>
+        ViLinkInfo(u8(body), version: ViVersionWord.at(bd(hx('20008000')), 0)).entries.single as ViLinkEntryFramed;
+    final method = framed(entry('DyOM', [1, ...pascal('Run.vi')]));
+    expect((method.qualifiedName.single, method.memberCode, method.memberName), ('C.lvclass', 1, 'Run.vi'));
+    expect(method.path?.fileName, 'C.lvclass');
+    final unnamed = framed(entry('TCPI', [7, 0]));
+    expect((unnamed.qualifiedName.single, unnamed.memberCode, unnamed.memberName), ('C.lvclass', 7, null));
+  });
+
   test('a library-names view reads each name where the parse placed it', () {
     final b = u8([0, 0, 0, 2, ...pascal('Outer.lvlib'), ...pascal('Inner.lvclass')]);
     final names = ViLibraryNames(b);

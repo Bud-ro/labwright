@@ -73,14 +73,27 @@ sealed class ViLinkEntry {
 
 /// An entry the grammar walked: [kind] at `offset + 2`, body to [end].
 final class ViLinkEntryFramed extends ViLinkEntry {
-  const ViLinkEntryFramed(super.offset, super.end, this.kind, {this.qualifiedName = const [], this.path});
+  const ViLinkEntryFramed(
+    super.offset,
+    super.end,
+    this.kind, {
+    this.qualifiedName = const [],
+    this.memberCode,
+    this.memberName,
+    this.path,
+  });
 
   final String kind;
 
   /// The linked resource's library-qualified name, outermost first, such as
   /// `MB Master.lvlib`, `MB_Master.lvclass`, `Close Session.vi`; empty for an entry kind that
-  /// names none.
+  /// names none. Of a kind that names a member ([LinkKind.namesMember]) it stops before the
+  /// member: [memberCode] and [memberName] are its last component.
   final List<String> qualifiedName;
+
+  final int? memberCode;
+
+  final String? memberName;
 
   /// The linked resource's path record, relative to the VI's own directory when
   /// [ViPath.pathType] says so; null for an entry kind that carries none.
@@ -113,23 +126,39 @@ final class ViLinkInfo extends ByteRecord {
     final links = tables.linkEntry;
     final first = rows.entriesFirst[row];
     entries = [
-      for (var entry = first; entry < first + rows.entriesCount[row]; entry++)
-        ViLinkEntryFramed(
-          links.at[entry],
-          links.end[entry],
-          fourCcText(links.kind[entry]),
-          qualifiedName: links.qualifiedNameAt[entry] == 0
-              ? const []
-              : _qualifiedNameAt(bytes, links.qualifiedNameAt[entry]),
-          path: links.pathLen[entry] == 0
-              ? null
-              : ViPath.checked(
-                  Uint8List.sublistView(bytes, links.pathAt[entry], links.pathAt[entry] + links.pathLen[entry]),
-                ),
-        ),
+      for (var entry = first; entry < first + rows.entriesCount[row]; entry++) _framed(bytes, links, entry),
       if (walk != LinkWalk.walked) ViLinkEntryUnwalked(rows.undecodedAt[row], bytes.length - _terminator.size),
     ];
   }
+
+  static ViLinkEntryFramed _framed(Uint8List bytes, LinkEntryTable links, int entry) {
+    final kind = fourCcText(links.kind[entry]);
+    final names = links.qualifiedNameAt[entry] == 0
+        ? const <Uint8List>[]
+        : _qualifiedNameAt(bytes, links.qualifiedNameAt[entry]);
+    final member = (LinkKind.of(kind)?.namesMember ?? false) && names.isNotEmpty
+        ? ByteData.sublistView(names.last)
+        : null;
+    final memberName = member == null ? '' : _memberName.read(member);
+    return ViLinkEntryFramed(
+      links.at[entry],
+      links.end[entry],
+      kind,
+      qualifiedName: [
+        for (final name in member == null ? names : names.take(names.length - 1)) String.fromCharCodes(name),
+      ],
+      memberCode: member == null ? null : _memberCode.read(member),
+      memberName: memberName.isEmpty ? null : memberName,
+      path: links.pathLen[entry] == 0
+          ? null
+          : ViPath.checked(
+              Uint8List.sublistView(bytes, links.pathAt[entry], links.pathAt[entry] + links.pathLen[entry]),
+            ),
+    );
+  }
+
+  static const _memberCode = U8(0);
+  static const _memberName = PStr(1);
 
   static ViSection _loose(Uint8List bytes, ViVersionWord? version) => ViDoc.loose([
     (tag: BlockTag.livi.tag, bytes: bytes),
@@ -177,13 +206,13 @@ final class ViLinkInfo extends ByteRecord {
   // dart format on
 }
 
-List<String> _qualifiedNameAt(Uint8List bytes, int at) {
+List<Uint8List> _qualifiedNameAt(Uint8List bytes, int at) {
   final count = ByteData.sublistView(bytes).getUint32(at);
-  final names = <String>[];
+  final names = <Uint8List>[];
   var pos = at + 4;
   for (var i = 0; i < count; i++) {
     final length = bytes[pos];
-    names.add(String.fromCharCodes(bytes, pos + 1, pos + 1 + length));
+    names.add(Uint8List.sublistView(bytes, pos + 1, pos + 1 + length));
     pos += 1 + length;
   }
   return names;

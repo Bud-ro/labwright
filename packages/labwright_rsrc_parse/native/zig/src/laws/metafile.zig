@@ -8,6 +8,7 @@ const blocks = lw.blocks;
 const RecordType = lw.catalogue.EmfRecordType;
 
 pub const name = "metafile";
+pub const holds_instance_files = true;
 
 pub const Key = enum {
     sections,

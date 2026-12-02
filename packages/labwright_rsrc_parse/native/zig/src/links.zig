@@ -19,8 +19,6 @@ pub const header = struct {
     pub const terminator_len = 2;
     pub const min_len = entries_at + terminator_len;
     pub const first_unlibraried_major = 14;
-    pub const aligned_name_to = 4;
-    pub const aligned_gap = 2;
 };
 
 pub const entry = struct {
@@ -307,7 +305,7 @@ const Cursor = struct {
 
     fn entryBody(c: *Cursor, kind: Kind) Error!void {
         switch (kind) {
-            .vilb => try c.basic(),
+            .vilb, .ivov => try c.basic(),
             .iuvi => {
                 if (c.from(8, 2, 0)) try c.heapToVi() else try c.offsetSave();
                 if (c.from(8, 0, 0)) try c.pascal();
@@ -350,7 +348,7 @@ const Cursor = struct {
                 if (c.from(8, 6, 0)) try c.offsets();
             },
             .dsef, .nexf => try c.externalFunction(),
-            .xnxi, .xcxi => {
+            .xnxi, .xcxi, .hxci => {
                 try c.offsetSave();
                 if (c.from(8, 6, 0)) try c.skip(12);
             },
@@ -378,8 +376,8 @@ const Cursor = struct {
                 try c.offsetSave();
                 try c.skip(40);
             },
-            .dnda => try c.heapToAssembly(),
-            .dnva => {
+            .dnda, .dncl => try c.heapToAssembly(),
+            .dnva, .dnvc => {
                 try c.basic();
                 try c.assemblyPath();
             },
@@ -389,6 +387,16 @@ const Cursor = struct {
         }
     }
 };
+
+pub const member = struct {
+    pub const code_len = 1;
+    pub const head_len = code_len + blocks.pascal_length_len;
+};
+
+pub fn memberName(component: []const u8) ?[]const u8 {
+    if (component.len < member.head_len or component[member.code_len] != component.len - member.head_len) return null;
+    return component[member.head_len..];
+}
 
 pub fn pathLen(body: []const u8, at: usize) u32 {
     if (path.frame_len > body.len - at) return 0;
@@ -449,7 +457,7 @@ const Candidate = struct {
     at: usize,
 };
 
-fn candidates(body: []const u8, version: ?Version, out: *[3]Candidate) []const Candidate {
+fn candidates(body: []const u8, version: ?Version, out: *[2]Candidate) []const Candidate {
     var count: usize = 0;
     const name_len: usize = body[header.name_at];
     if (version) |saved| if (saved.major < header.first_unlibraried_major) {
@@ -461,13 +469,6 @@ fn candidates(body: []const u8, version: ?Version, out: *[3]Candidate) []const C
     };
     out[count] = .{ .start = .plain, .at = header.entries_at };
     count += 1;
-    if (name_len != 0) {
-        const gap_at = std.mem.alignForward(usize, header.name_at + 1 + name_len, header.aligned_name_to) + header.aligned_gap;
-        if (gap_at + header.count_len <= body.len) {
-            out[count] = .{ .start = .aligned, .at = gap_at + header.count_len };
-            count += 1;
-        }
-    }
     return out[0..count];
 }
 
@@ -489,7 +490,7 @@ pub fn decode(b: *builder.Builder, file: []const u8, section: usize, body: []con
         .word => |saved| saved,
     };
     const version: ?Version = if (word) |saved| .of(saved) else null;
-    var places: [3]Candidate = undefined;
+    var places: [2]Candidate = undefined;
     for (candidates(body, version, &places)) |place| {
         if (place.at > body.len) continue;
         const count = bytes.be32(body, place.at - header.count_len);
