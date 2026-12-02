@@ -333,7 +333,7 @@ void _resolveFonts(HeapObjectTree heap, ViFontTable fonts) {
 ViModel buildViModel(Uint8List viBytes) {
   final sections = readViSections(viBytes);
   return buildViModelFromDecoded(
-    [for (final section in sections) inflateSection(section)],
+    inflateSections(sections, fileLength: viBytes.length),
     subViNames: subViNamesOf(sections, viBytes),
     file: viBytes,
   );

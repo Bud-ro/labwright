@@ -62,6 +62,24 @@ void main() {
     );
   });
 
+  test('a searched label does not start at a space inside it: the byte that pads a label is zero', () {
+    const name = 'RPC Messages Folder (ProjectItem) out';
+    final refnum = ViTypePool(
+      poolOf([
+        descriptor(TypeCode.refnum, [0, 0], name: name),
+      ]),
+    )[0];
+    expect((refnum.label, refnum.undecoded.length), (name, 0));
+    expect(
+      () => ViTypePool(
+        poolOf([
+          u8([0, 8, 0x40, TypeCode.boolean, 2, 0x61, 0x62, 7]),
+        ]),
+      ),
+      throwsA(isA<AssertionError>()),
+    );
+  });
+
   test('clusters index their members; fields resolve against the pool', () {
     final pool = ViTypePool(
       poolOf([
@@ -161,6 +179,19 @@ void main() {
     final g = pool[2] as ViTagType;
     expect(g.tagKind, 4);
     expect(g.undecoded, [5, 6]);
+  });
+
+  test('a refnum has a client list only where its kind carries one and the descriptor has room', () {
+    final pool = ViTypePool(
+      poolOf([
+        descriptor(TypeCode.refnum, [0, ViRefnumKind.queue.code, 0, 1, 0, 5]),
+        descriptor(TypeCode.refnum, [0, ViRefnumKind.visa.code, 0, 5, ...'Instr'.codeUnits, 0]),
+        descriptor(TypeCode.refnum, [0, ViRefnumKind.lvObjectControl.code]),
+      ]),
+    );
+    final queue = pool[0] as ViRefnumType;
+    expect((queue.clientCount, queue.clientIndexAt(0)), (1, 5));
+    expect([(pool[1] as ViRefnumType).clientCount, (pool[2] as ViRefnumType).clientCount], [null, null]);
   });
 
   test('serializedDefaultSize: fixed-width leaves, cluster is the member sum, variable/unknown are null', () {

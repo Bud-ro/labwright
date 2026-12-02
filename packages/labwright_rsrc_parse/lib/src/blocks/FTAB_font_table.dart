@@ -19,7 +19,9 @@
 /// 6              2            fontCount       u16                    Number of fonts, 4 to 14, the first
 ///                                                                    three being the predefined slots.
 /// 8              16·fontCount records         ViFontEntry[fontCount] fontCount records of 16 bytes.
-///   +0           4            nameOffset      u32                    Offset of the name within the payload.
+///   +0           4            nameOffset      u32                    Offset of the name within the payload;
+///                                                                    zero in a record of sixteen zero bytes,
+///                                                                    which has no name.
 ///   +4           2            size            u16                    Point size, 15 in most entries; 0x8000
 ///                                                                    when unset, which a reference to a
 ///                                                                    predefined slot always is.
@@ -40,7 +42,9 @@
 ///   +14          2            metricB         u16                    Rises with the pixel size, 212 for
 ///                                                                    Segoe UI at 15 pixels; 1 in the
 ///                                                                    unresolved entries; role TODO.
-/// 8+16·fontCount …            names           pstr[fontCount]        Font names, packed, in record order.
+/// 8+16·fontCount …            names           pstr[fontCount]        Font names, packed, in record order,
+///                                                                    one per record whose nameOffset is not
+///                                                                    zero.
 /// ```
 library;
 
@@ -51,18 +55,20 @@ import '../byte_record.dart';
 
 final class ViFontTable extends ByteRecord {
   ViFontTable(Uint8List bytes) : super(bytes, layout) {
+    assert(nameTableOffset <= view.lengthInBytes, 'the records fit the payload');
+    assert(_namesTilePayload(), 'each named record names the next packed name, and the names tile the payload');
+    entries = List.generate(fontCount, (i) => ViFontEntry(this, i), growable: false);
+  }
+
+  bool _namesTilePayload() {
     var at = nameTableOffset;
-    assert(at <= view.lengthInBytes, 'the records fit the payload');
     for (var i = 0; i < fontCount; i++) {
-      assert(
-        view.getUint32(_records.offset + ViFontEntry.recordSize * i) == at,
-        'record $i names the next packed name',
-      );
-      assert(at < view.lengthInBytes, 'name $i has a length byte');
+      final nameOffset = view.getUint32(_records.offset + ViFontEntry.recordSize * i);
+      if (nameOffset == ViFontEntry.nameOffsetUnnamed) continue;
+      if (nameOffset != at || at >= view.lengthInBytes) return false;
       at = PStr.endAt(view, at);
     }
-    assert(at == view.lengthInBytes, 'the names tile the payload');
-    entries = List.generate(fontCount, (i) => ViFontEntry(this, i), growable: false);
+    return at == view.lengthInBytes;
   }
 
   late final List<ViFontEntry> entries;
@@ -93,7 +99,10 @@ final class ViFontTable extends ByteRecord {
   static const _predefinedSlots = U16(4);
   static const _fontCount = U16(6);
   static const _records = Entries(8, ViFontEntry.layout, count: _fontCount); // fontCount records of 16 bytes.
-  static const _names = PStrList(24, count: _fontCount); // Font names, packed, in record order.
+  static const _names = PStrList(
+    24,
+    count: _fontCount,
+  ); // Font names, packed, in record order, one per record whose nameOffset is not zero.
 
   static const layout = ByteLayout([_version, _platform, _predefinedSlots, _fontCount, _records, _names]);
 }
@@ -108,11 +117,13 @@ final class ViFontEntry {
 
   static final int recordSize = layout.size!;
 
+  static const int nameOffsetUnnamed = 0;
+
   static const int sizeUnset = 0x8000;
 
   static const int weightBold = 1000;
 
-  /// Offset of the name within the payload.
+  /// Offset of the name within the payload; zero in a record of sixteen zero bytes, which has no name.
   int get nameOffset => _view.getUint32(_at + _nameOffset.offset);
 
   /// Point size, 15 in most entries; 0x8000 when unset, which a reference to a predefined slot
@@ -140,12 +151,15 @@ final class ViFontEntry {
   /// role TODO.
   int get metricB => _view.getUint16(_at + _metricB.offset);
 
-  String get name => PStr.readAt(_view, nameOffset);
+  bool get hasName => nameOffset != nameOffsetUnnamed;
+
+  String? get name => hasName ? PStr.readAt(_view, nameOffset) : null;
 
   bool get isBold => weight == weightBold;
 
   /// A one-character name `0`, `1` or `2` refers to a predefined font instead of a face.
   bool get isPredefinedRef {
+    if (!hasName) return false;
     final at = nameOffset;
     return _view.getUint8(at) == 1 && _view.getUint8(at + 1) >= 0x30 && _view.getUint8(at + 1) <= 0x32;
   }

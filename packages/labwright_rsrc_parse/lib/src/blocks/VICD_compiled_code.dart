@@ -13,7 +13,9 @@
 /// offset  size       field         type           meaning
 /// 0       4          codeStart     u32le          Offset of the machine code within the payload.
 /// 4       4          architecture  4cc            i386, m386, wx64, mx64 or AM64, see CodeArchitecture.
-/// 8       4          codeSize      u32le          Bytes of machine code.
+/// 8       4          codeSize      u32le          A size; from codeStart it runs past the CODE chunk in most
+///                                                 payloads and past the end of many, so it does not bound
+///                                                 the code stored here. Role TODO.
 /// 12      4          layoutWord    u32le          Bit 0x100 puts the code-end pointer at 36 (32-bit) or 40
 ///                                                 (64-bit); clear, it is at 28 or 32.
 /// 16      4          flags         u32le          Bits TODO.
@@ -24,7 +26,7 @@
 ///                                                 fixupsAndCode.
 /// …       20         bareChunk32   VicdChunk32    At codeEnd; the 32-bit bare form.
 ///   +0    4          chunkTag      4cc            "CODE".
-///   +4    12         zeros         u32le[3]       Zero.
+///   +4    12         zeros         u32le[3]       Zero; other words in a LabVIEW 7.0 file, TODO.
 ///   +16   4          selfOffset    u32le          Equals codeEnd.
 /// …       40         bareChunk64   VicdChunk64    At codeEnd; the 64-bit bare form.
 ///   +0    4          chunkTag      4cc            "CODE".
@@ -59,7 +61,7 @@ import '../decode.dart' show inflateHeapPayload;
 /// The bare `CODE` chunk of 32-bit code.
 abstract final class VicdChunk32 {
   static const chunkTag = FourCc(0); // "CODE".
-  static const zeros = U32List(4, endian: Endian.little, length: 3); // Zero.
+  static const zeros = U32List(4, endian: Endian.little, length: 3); // Zero; other words in a LabVIEW 7.0 file, TODO.
   static const selfOffset = U32(16, endian: Endian.little); // Equals codeEnd.
 
   static const layout = ByteLayout([chunkTag, zeros, selfOffset]);
@@ -196,7 +198,8 @@ final class ViCompiledCode extends ByteRecord {
   /// Offset of the machine code within the payload.
   int get codeStart => _codeStart.read(view);
 
-  /// Bytes of machine code.
+  /// A size; from codeStart it runs past the CODE chunk in most payloads and past the end of
+  /// many, so it does not bound the code stored here. Role TODO.
   int get codeSize => _codeSize.read(view);
 
   /// Bit 0x100 puts the code-end pointer at 36 (32-bit) or 40 (64-bit); clear, it is at 28

@@ -43,7 +43,7 @@ CorpusVi parseCorpusVi(File file) {
   Object? error;
   try {
     sections = readViSections(bytes);
-    decoded = [for (final section in sections) inflateSection(section)];
+    decoded = inflateSections(sections, fileLength: bytes.length);
     model = buildViModelFromDecoded(decoded, subViNames: subViNamesOf(sections, bytes), file: bytes);
   } catch (e) {
     error = e;

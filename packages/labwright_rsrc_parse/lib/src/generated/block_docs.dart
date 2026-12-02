@@ -48,7 +48,11 @@ const _viFrontPanelTypeIndex = <FieldDoc>[
 const _viCompiledCode = <FieldDoc>[
   FieldDoc('codeStart', 'u32le', 'Offset of the machine code within the payload.'),
   FieldDoc('architecture', '4cc', 'i386, m386, wx64, mx64 or AM64, see CodeArchitecture.'),
-  FieldDoc('codeSize', 'u32le', 'Bytes of machine code.'),
+  FieldDoc(
+    'codeSize',
+    'u32le',
+    'A size; from codeStart it runs past the CODE chunk in most payloads and past the end of many, so it does not bound the code stored here. Role TODO.',
+  ),
   FieldDoc(
     'layoutWord',
     'u32le',
@@ -64,7 +68,7 @@ const _viCompiledCode = <FieldDoc>[
   ),
   FieldDoc('bareChunk32', 'VicdChunk32', 'At codeEnd; the 32-bit bare form.', [
     FieldDoc('chunkTag', '4cc', '"CODE".'),
-    FieldDoc('zeros', 'u32le[3]', 'Zero.'),
+    FieldDoc('zeros', 'u32le[3]', 'Zero; other words in a LabVIEW 7.0 file, TODO.'),
     FieldDoc('selfOffset', 'u32le', 'Equals codeEnd.'),
   ]),
   FieldDoc('bareChunk64', 'VicdChunk64', 'At codeEnd; the 64-bit bare form.', [
@@ -192,7 +196,11 @@ const _viEmfMetafile = <FieldDoc>[
 
 const _viLinkInfo = <FieldDoc>[
   FieldDoc('version', 'u16', 'Link-info format version, 1.'),
-  FieldDoc('rootKind', '4cc', 'The linking resource: LVIN, BDHP, FPHP or VIDS.'),
+  FieldDoc(
+    'rootKind',
+    '4cc',
+    'The linking resource: in LIvi the file type, LVIN or in a control LVCC; else BDHP, FPHP or VIDS.',
+  ),
   FieldDoc('entryCount', 'u32', 'Number of entries.'),
   FieldDoc('entries', 'LinkInfoEntry[entryCount]', '', [
     FieldDoc('version', 'u16', 'Entry format version, 2.'),
@@ -294,7 +302,11 @@ const _viFontTable = <FieldDoc>[
   FieldDoc('predefinedSlots', 'u16', 'Always 3: the predefined slots that lead the table.'),
   FieldDoc('fontCount', 'u16', 'Number of fonts, 4 to 14, the first three being the predefined slots.'),
   FieldDoc('records', 'ViFontEntry[fontCount]', 'fontCount records of 16 bytes.', [
-    FieldDoc('nameOffset', 'u32', 'Offset of the name within the payload.'),
+    FieldDoc(
+      'nameOffset',
+      'u32',
+      'Offset of the name within the payload; zero in a record of sixteen zero bytes, which has no name.',
+    ),
     FieldDoc(
       'size',
       'u16',
@@ -319,7 +331,11 @@ const _viFontTable = <FieldDoc>[
       'Rises with the pixel size, 212 for Segoe UI at 15 pixels; 1 in the unresolved entries; role TODO.',
     ),
   ]),
-  FieldDoc('names', 'pstr[fontCount]', 'Font names, packed, in record order.'),
+  FieldDoc(
+    'names',
+    'pstr[fontCount]',
+    'Font names, packed, in record order, one per record whose nameOffset is not zero.',
+  ),
 ];
 
 const _viTagStore = <FieldDoc>[

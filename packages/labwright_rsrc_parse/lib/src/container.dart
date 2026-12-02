@@ -20,18 +20,17 @@
 /// 0       32     headerCopy      ViHeader  repeats the file header
 /// 32      12     TODO            u32[3]    the third word is a marker; roles TODO
 /// 44      4      blockListRel    u32       offset of the block list within the info area
-/// 48      4      viNameOffset    u32       offset of the trailing VI name, when the block list starts at 52
+/// 48      4      nameTableRel    u32       offset of the name table within the info area, when the block
+///                                          list starts at 52
 /// …       4      blockCount      u32       one less than the entries that follow
-/// …       12×n   blockList       entry[]   [4cc tag][u32 sectionCount - 1][u32 descRel]
-/// …       8      preGap          [u32 TODO][u32 namespace]
-/// …       20×m   descriptors     entry[]   [u32 TODO][u32 secRel][u32 TODO][u32 nameRef][u32 namespace],
-///                                          descRel counts from blockListRel + 8
-/// …       12     nameTableHeader           u32 at 4 is the final entry's secRel
-/// …       rest   viName          pstr      the VI name
+/// …       12×n   blockList       entry[]   [4cc tag][u32 sectionCount - 1][u32 descRel], descRel counts
+///                                          from blockListRel
+/// …       20×m   descriptors     entry[]   [i32 sectionId][u32 nameOffset][u32 TODO][u32 secRel][u32 TODO],
+///                                          each block's run after the one before it
+/// …       rest   names           pstr[]    the name table: a named section's name sits at its nameOffset
 /// ```
 ///
-/// Every section's payload sits at `dataOffset + secRel` behind its own `u32` length. The
-/// namespace word selects the file's own sections or the embedded ones, see [SectionNamespace].
+/// Every section's payload sits at `dataOffset + secRel` behind its own `u32` length.
 /// [ViContainer] slices the three regions; [ViInfoArea] parses the info area; [ViVi] re-emits a
 /// file with edited sections.
 library;
@@ -41,25 +40,6 @@ import 'dart:typed_data';
 import 'viparse.dart' show ViFormatException, readViSections;
 
 const _maxPlausibleBlockCount = 100000;
-
-/// Which block list a section belongs to: the descriptor word at 16 and the pre-gap flags.
-enum SectionNamespace {
-  /// `0xFFFFFFFF`: the file's own sections.
-  own(0xFFFFFFFF),
-
-  /// `0`: sections of embedded resources (`LIBN`, `VINS`).
-  embedded(0);
-
-  const SectionNamespace(this.word);
-
-  final int word;
-
-  static SectionNamespace? of(int word) => switch (word) {
-    0xFFFFFFFF => own,
-    0 => embedded,
-    _ => null,
-  };
-}
 
 /// The 32-byte file header.
 class ViHeader {
@@ -149,7 +129,7 @@ class ViHeader {
 }
 
 /// The info area up to the block list: a copy of the header, undecoded words, the block-list
-/// offset and the bytes before the list (the VI-name offset when they are one word).
+/// offset and the bytes before the list (the name-table offset when they are one word).
 class ViInfoSubheader {
   ViInfoSubheader({
     required this.headerCopy,
@@ -171,7 +151,7 @@ class ViInfoSubheader {
 
   int? get reservedAMarker => reservedA.length >= 12 ? ByteData.sublistView(reservedA).getUint32(8) : null;
 
-  int? get viNameOffset => reservedB.length == 4 ? ByteData.sublistView(reservedB).getUint32(0) : null;
+  int? get nameTableRel => reservedB.length == 4 ? ByteData.sublistView(reservedB).getUint32(0) : null;
 
   factory ViInfoSubheader.parse(Uint8List infoArea) {
     if (infoArea.length < 0x30) throw ViFormatException('info area too small for a subheader');
@@ -200,7 +180,7 @@ class ViInfoSubheader {
 }
 
 /// One block: its tag, its section count minus one, and the offset of its descriptors counted
-/// from `blockListRel + 8`.
+/// from `blockListRel`.
 class ViBlockListEntry {
   ViBlockListEntry({required this.tagBytes, required this.sectionCountMinus1, required this.descRel});
 
@@ -231,20 +211,16 @@ class ViBlockListEntry {
   }
 }
 
-/// The block list. The stored count is one less than the entries present; [finalEntry] is the
-/// extra entry, whose 12-byte descriptor lives in the name-table header.
+/// The block list. The stored count is one less than the entries present; the last entry is
+/// absent from [entries] when it does not fit the info area or its tag is not printable.
 class ViBlockList {
-  ViBlockList({required this.entries, this.finalEntry});
+  ViBlockList({required this.storedCount, required this.entries});
+
+  final int storedCount;
 
   final List<ViBlockListEntry> entries;
 
-  final ViBlockListEntry? finalEntry;
-
-  List<ViBlockListEntry> get allEntries => [...entries, if (finalEntry != null) finalEntry!];
-
-  int get count => entries.length;
-
-  int get byteLength => 4 + (entries.length + (finalEntry == null ? 0 : 1)) * ViBlockListEntry.byteSize;
+  int get byteLength => 4 + entries.length * ViBlockListEntry.byteSize;
 
   factory ViBlockList.parse(Uint8List infoArea, int blockListRel) {
     if (blockListRel + 4 > infoArea.length) throw ViFormatException('block list out of range');
@@ -253,13 +229,13 @@ class ViBlockList {
     if (count > _maxPlausibleBlockCount) throw ViFormatException('implausible block count $count');
     final end = blockListRel + 4 + count * ViBlockListEntry.byteSize;
     if (end > infoArea.length) throw ViFormatException('block list entries out of range');
-    final hasFinal = end + ViBlockListEntry.byteSize <= infoArea.length && _printableTagAt(infoArea, end);
+    final hasLast = end + ViBlockListEntry.byteSize <= infoArea.length && _printableTagAt(infoArea, end);
     return ViBlockList(
+      storedCount: count,
       entries: [
-        for (var i = 0; i < count; i++)
+        for (var i = 0; i < count + (hasLast ? 1 : 0); i++)
           ViBlockListEntry.parse(infoArea, blockListRel + 4 + i * ViBlockListEntry.byteSize),
       ],
-      finalEntry: hasFinal ? ViBlockListEntry.parse(infoArea, end) : null,
     );
   }
 
@@ -273,10 +249,9 @@ class ViBlockList {
   Uint8List serialize() {
     final out = Uint8List(byteLength);
     final view = ByteData.sublistView(out);
-    view.setUint32(0, entries.length);
-    final all = allEntries;
-    for (var i = 0; i < all.length; i++) {
-      all[i].writeInto(view, out, 4 + i * ViBlockListEntry.byteSize);
+    view.setUint32(0, storedCount);
+    for (var i = 0; i < entries.length; i++) {
+      entries[i].writeInto(view, out, 4 + i * ViBlockListEntry.byteSize);
     }
     return out;
   }
@@ -285,180 +260,91 @@ class ViBlockList {
 /// One section's 20-byte descriptor.
 class ViSectionDescriptor {
   ViSectionDescriptor({
-    required this.word0,
-    required this.secRel,
+    required this.sectionId,
+    required this.nameOffset,
     required this.word8,
-    required this.nameRef,
+    required this.secRel,
     required this.word16,
   });
 
+  /// The section's id within its block, ascending along the block's descriptors.
+  final int sectionId;
+
+  /// Offset of the section's name within the name table, [unnamed] without one.
+  final int nameOffset;
+
   /// TODO: not decoded.
-  final int word0;
+  final int word8;
 
   /// Offset of the section's length word within the data area.
   final int secRel;
 
   /// TODO: not decoded.
-  final int word8;
-
-  /// TODO: the name table this index points into is not located.
-  final int nameRef;
-
-  /// The namespace word, see [namespace].
   final int word16;
 
   static const int byteSize = 20;
 
-  bool get isNamed => nameRef != 0;
+  static const int unnamed = 0xFFFFFFFF;
 
-  /// Null for a word that is neither namespace.
-  SectionNamespace? get namespace => SectionNamespace.of(word16);
+  bool get isNamed => nameOffset != unnamed;
 
   factory ViSectionDescriptor.parse(Uint8List info, int at) {
     if (at < 0 || at + byteSize > info.length) throw ViFormatException('descriptor out of range at $at');
     final view = ByteData.sublistView(info);
     return ViSectionDescriptor(
-      word0: view.getUint32(at),
-      secRel: view.getUint32(at + 4),
+      sectionId: view.getInt32(at),
+      nameOffset: view.getUint32(at + 4),
       word8: view.getUint32(at + 8),
-      nameRef: view.getUint32(at + 12),
+      secRel: view.getUint32(at + 12),
       word16: view.getUint32(at + 16),
     );
   }
 
   ViSectionDescriptor withSecRel(int secRel) => ViSectionDescriptor(
-    word0: word0,
-    secRel: secRel,
+    sectionId: sectionId,
+    nameOffset: nameOffset,
     word8: word8,
-    nameRef: nameRef,
+    secRel: secRel,
     word16: word16,
   );
 
   Uint8List serialize() {
     final out = Uint8List(byteSize);
     ByteData.sublistView(out)
-      ..setUint32(0, word0)
-      ..setUint32(4, secRel)
+      ..setInt32(0, sectionId)
+      ..setUint32(4, nameOffset)
       ..setUint32(8, word8)
-      ..setUint32(12, nameRef)
+      ..setUint32(12, secRel)
       ..setUint32(16, word16);
     return out;
   }
 }
 
-/// The bytes after the descriptors: a header whose second word is the final entry's `secRel`,
-/// the VI name as a Pascal string, and any bytes after the name.
+/// The bytes after the descriptors: the sections' names as Pascal strings, each at the
+/// [ViSectionDescriptor.nameOffset] of the section it names.
 class ViNameTable {
-  ViNameTable({required this.header, required this.trailingNameRecord, this.rest = const []});
+  ViNameTable(this.bytes);
 
-  final Uint8List header;
+  final Uint8List bytes;
 
-  int? get headerValue => header.length == 12 ? ByteData.sublistView(header).getUint32(4) : null;
-
-  ViNameTable withHeaderValue(int secRel) {
-    final out = Uint8List.fromList(header);
-    ByteData.sublistView(out).setUint32(4, secRel);
-    return ViNameTable(header: out, trailingNameRecord: trailingNameRecord, rest: rest);
+  /// The name at [offset], or null when no Pascal string fits there.
+  String? nameAt(int offset) {
+    if (offset < 0 || offset >= bytes.length) return null;
+    final end = offset + 1 + bytes[offset];
+    return end > bytes.length ? null : String.fromCharCodes(bytes, offset + 1, end);
   }
 
-  final Uint8List trailingNameRecord;
-
-  /// The bytes after the name record, which an XControl facade's name table carries.
-  final List<int> rest;
-
-  String? get trailingName => trailingNameRecord.isEmpty ? null : String.fromCharCodes(trailingNameRecord, 1);
-
-  /// [tail] split at the name: at [nameStart] when the subheader gives it and a Pascal string
-  /// fits there, else at the last Pascal string that ends the tail.
-  factory ViNameTable.parse(Uint8List tail, {int? nameStart}) {
-    if (nameStart != null && nameStart >= 0 && nameStart < tail.length) {
-      final len = tail[nameStart];
-      if (len > 0 && nameStart + 1 + len <= tail.length) {
-        return ViNameTable(
-          header: Uint8List.fromList(tail.sublist(0, nameStart)),
-          trailingNameRecord: Uint8List.fromList(tail.sublist(nameStart, nameStart + 1 + len)),
-          rest: Uint8List.fromList(tail.sublist(nameStart + 1 + len)),
-        );
-      }
-    }
-    final start = _trailingPascalStart(tail);
-    if (start == null) {
-      return ViNameTable(header: Uint8List.fromList(tail), trailingNameRecord: Uint8List(0));
-    }
-    return ViNameTable(
-      header: Uint8List.fromList(tail.sublist(0, start)),
-      trailingNameRecord: Uint8List.fromList(tail.sublist(start)),
-    );
-  }
-
-  static int? _trailingPascalStart(Uint8List bytes) {
-    final maxLen = bytes.length - 1 < 255 ? bytes.length - 1 : 255;
-    for (var len = maxLen; len >= 1; len--) {
-      final lenPos = bytes.length - 1 - len;
-      if (bytes[lenPos] == len && _printableRun(bytes, lenPos + 1)) return lenPos;
-    }
-    return null;
-  }
-
-  static bool _printableRun(Uint8List bytes, int from) {
-    for (var i = from; i < bytes.length; i++) {
-      if (bytes[i] < 0x20 || bytes[i] >= 0x7f) return false;
-    }
-    return true;
-  }
-
-  Uint8List serialize() =>
-      (BytesBuilder()
-            ..add(header)
-            ..add(trailingNameRecord)
-            ..add(rest))
-          .toBytes();
+  Uint8List serialize() => bytes;
 }
 
-/// The 8 bytes between the block list and the descriptors.
-class ViInfoPreGap {
-  ViInfoPreGap({required this.word0, required this.flags});
-
-  /// TODO: not decoded.
-  final int word0;
-
-  /// [SectionNamespace.own]'s word when the file carries embedded sections, else 0.
-  final int flags;
-
-  static const int byteSize = 8;
-
-  bool get hasEmbeddedSections => SectionNamespace.of(flags) == SectionNamespace.own;
-
-  factory ViInfoPreGap.parse(Uint8List bytes) {
-    if (bytes.length < byteSize) throw ViFormatException('preGap record too short (${bytes.length})');
-    final view = ByteData.sublistView(bytes);
-    return ViInfoPreGap(word0: view.getUint32(0), flags: view.getUint32(4));
-  }
-
-  Uint8List serialize() {
-    final out = Uint8List(byteSize);
-    ByteData.sublistView(out)
-      ..setUint32(0, word0)
-      ..setUint32(4, flags);
-    return out;
-  }
-}
-
-/// The parsed info area; [descriptors] is empty when the descriptor run does not sit cleanly
-/// between the pre-gap and the name table.
+/// The parsed info area; [descriptors] is empty, and [nameTable] holds every byte after the
+/// block list, when the descriptor runs do not sit cleanly between the block list and the name
+/// table.
 class ViInfoArea {
-  ViInfoArea({
-    required this.subheader,
-    required this.blockList,
-    required this.preGap,
-    required this.descriptors,
-    required this.nameTable,
-  });
+  ViInfoArea({required this.subheader, required this.blockList, required this.descriptors, required this.nameTable});
 
   final ViInfoSubheader subheader;
   final ViBlockList blockList;
-
-  final ViInfoPreGap? preGap;
 
   final List<ViSectionDescriptor> descriptors;
 
@@ -466,33 +352,38 @@ class ViInfoArea {
 
   Uint8List get rest =>
       (BytesBuilder()
-            ..add(preGap?.serialize() ?? Uint8List(0))
             ..add(_descriptorBytes())
             ..add(nameTable.serialize()))
           .toBytes();
 
   Uint8List _descriptorBytes() => Uint8List.fromList([for (final descriptor in descriptors) ...descriptor.serialize()]);
 
+  /// The name of [descriptor]'s section, or null when it has none.
+  String? nameOf(ViSectionDescriptor descriptor) => descriptor.isNamed ? nameTable.nameAt(descriptor.nameOffset) : null;
+
   static ({int start, int end})? _cleanDescriptorRun(
     Uint8List infoArea,
     ViBlockList blockList,
-    int descBase,
+    int blockListRel,
     int restStart,
+    int? nameTableRel,
   ) {
     final maxRecords = infoArea.length ~/ ViSectionDescriptor.byteSize;
-    var minStart = infoArea.length, maxEnd = 0;
+    var minStart = infoArea.length, maxEnd = 0, descriptorReads = 0;
     for (final entry in blockList.entries) {
       final sectionCount = entry.sectionCountMinus1 + 1;
       for (var sectionIndex = 0; sectionIndex < sectionCount && sectionIndex <= maxRecords; sectionIndex++) {
-        final dpos = descBase + entry.descRel + sectionIndex * ViSectionDescriptor.byteSize;
+        final dpos = blockListRel + entry.descRel + sectionIndex * ViSectionDescriptor.byteSize;
         if (dpos + ViSectionDescriptor.byteSize > infoArea.length) return null;
+        if (++descriptorReads > maxRecords) return null;
         if (dpos < minStart) minStart = dpos;
         if (dpos + ViSectionDescriptor.byteSize > maxEnd) maxEnd = dpos + ViSectionDescriptor.byteSize;
       }
     }
     if (maxEnd > minStart &&
-        minStart == restStart + ViInfoPreGap.byteSize &&
-        (maxEnd - minStart) % ViSectionDescriptor.byteSize == 0) {
+        minStart == restStart &&
+        maxEnd - minStart == descriptorReads * ViSectionDescriptor.byteSize &&
+        (nameTableRel == null || nameTableRel == maxEnd)) {
       return (start: minStart, end: maxEnd);
     }
     return null;
@@ -502,55 +393,22 @@ class ViInfoArea {
     final subheader = ViInfoSubheader.parse(infoArea);
     final blockList = ViBlockList.parse(infoArea, subheader.blockListRel);
     final restStart = subheader.blockListRel + blockList.byteLength;
-    final descBase = subheader.blockListRel + 8;
-
-    final run = _cleanDescriptorRun(infoArea, blockList, descBase, restStart);
-    if (run != null) {
-      final total = (run.end - run.start) ~/ ViSectionDescriptor.byteSize;
-      final viNameOffset = subheader.viNameOffset;
-      return ViInfoArea(
-        subheader: subheader,
-        blockList: blockList,
-        preGap: ViInfoPreGap.parse(Uint8List.fromList(infoArea.sublist(restStart, restStart + ViInfoPreGap.byteSize))),
-        descriptors: [
-          for (var i = 0; i < total; i++)
-            ViSectionDescriptor.parse(infoArea, run.start + i * ViSectionDescriptor.byteSize),
-        ],
-        nameTable: ViNameTable.parse(
-          Uint8List.fromList(infoArea.sublist(run.end)),
-          nameStart: viNameOffset == null ? null : viNameOffset - run.end,
-        ),
-      );
-    }
+    final run = _cleanDescriptorRun(infoArea, blockList, subheader.blockListRel, restStart, subheader.nameTableRel);
     return ViInfoArea(
       subheader: subheader,
       blockList: blockList,
-      preGap: null,
-      descriptors: const [],
-      nameTable: ViNameTable.parse(Uint8List.fromList(infoArea.sublist(restStart))),
+      descriptors: [
+        if (run != null)
+          for (var at = run.start; at < run.end; at += ViSectionDescriptor.byteSize)
+            ViSectionDescriptor.parse(infoArea, at),
+      ],
+      nameTable: ViNameTable(Uint8List.fromList(infoArea.sublist(run?.end ?? restStart))),
     );
-  }
-
-  int? get nameTableStart => preGap == null
-      ? null
-      : subheader.blockListRel +
-            blockList.byteLength +
-            ViInfoPreGap.byteSize +
-            descriptors.length * ViSectionDescriptor.byteSize;
-
-  int? get finalEntrySecRel {
-    final entry = blockList.finalEntry;
-    final start = nameTableStart;
-    if (entry == null || start == null) return null;
-    if (subheader.blockListRel + 8 + entry.descRel != start) return null;
-    return nameTable.headerValue;
   }
 
   ViInfoArea withRemappedSecRels(Map<int, int> newSecRelByOld) {
     if (newSecRelByOld.isEmpty) return this;
-    final finalSecRel = finalEntrySecRel;
-    final newFinalSecRel = finalSecRel == null ? null : newSecRelByOld[finalSecRel];
-    final accounted = {for (final descriptor in descriptors) descriptor.secRel, if (finalSecRel != null) finalSecRel};
+    final accounted = {for (final descriptor in descriptors) descriptor.secRel};
     for (final MapEntry(key: oldSecRel, value: newSecRel) in newSecRelByOld.entries) {
       if (newSecRel != oldSecRel && !accounted.contains(oldSecRel)) {
         throw ViFormatException('section at $oldSecRel moved to $newSecRel but no descriptor accounts for it');
@@ -559,15 +417,11 @@ class ViInfoArea {
     return ViInfoArea(
       subheader: subheader,
       blockList: blockList,
-      preGap: preGap,
       descriptors: [
         for (final descriptor in descriptors)
-          if (newSecRelByOld[descriptor.secRel] case final newSecRel? when descriptor.namespace == SectionNamespace.own)
-            descriptor.withSecRel(newSecRel)
-          else
-            descriptor,
+          if (newSecRelByOld[descriptor.secRel] case final newSecRel?) descriptor.withSecRel(newSecRel) else descriptor,
       ],
-      nameTable: newFinalSecRel == null ? nameTable : nameTable.withHeaderValue(newFinalSecRel),
+      nameTable: nameTable,
     );
   }
 
@@ -638,7 +492,8 @@ class ViVi {
     );
   }
 
-  String? get name => infoArea.nameTable.trailingName;
+  /// The name at the start of the name table: the VI's own.
+  String? get name => infoArea.descriptors.isEmpty ? null : infoArea.nameTable.nameAt(0);
 
   Iterable<ViSectionData> get sections => dataSegments.whereType<ViSectionData>();
 

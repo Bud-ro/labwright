@@ -338,13 +338,27 @@ abstract class HeapObject {
 
 /// Every object of a heap by oid; a heap declares each oid once.
 class HeapObjectsByOid<T extends HeapObject> {
-  HeapObjectsByOid(this._objects) : _slotByOid = Int32List(_oidCount(_objects)) {
-    for (var i = 0; i < _objects.length; i++) {
-      final oid = _objects[i].oid;
-      if (_slotByOid[oid] != 0) throw ViFormatException('heap declares oid $oid twice');
-      _slotByOid[oid] = i + 1;
+  factory HeapObjectsByOid(List<T> objects) {
+    final oidCount = _oidCount(objects);
+    final dense = oidCount <= _maxDenseOidCount ? Int32List(oidCount) : null;
+    final sparse = dense == null ? <int, int>{} : null;
+    for (var i = 0; i < objects.length; i++) {
+      final oid = objects[i].oid;
+      if (dense != null ? dense[oid] != 0 : sparse!.containsKey(oid)) {
+        throw ViFormatException('heap declares oid $oid twice');
+      }
+      if (dense != null) {
+        dense[oid] = i + 1;
+      } else {
+        sparse![oid] = i + 1;
+      }
     }
+    return HeapObjectsByOid._(objects, dense, sparse);
   }
+
+  HeapObjectsByOid._(this._objects, this._slotByOid, this._slotBySparseOid);
+
+  static const int _maxDenseOidCount = 1 << 20;
 
   static int _oidCount(List<HeapObject> objects) {
     var top = -1;
@@ -356,12 +370,22 @@ class HeapObjectsByOid<T extends HeapObject> {
 
   final List<T> _objects;
 
-  /// One past the object's position in [_objects]; zero where no object has the oid.
-  final Int32List _slotByOid;
+  /// One past the object's position in [_objects]; zero where no object has the oid. Null
+  /// when the highest oid is past [_maxDenseOidCount], and [_slotBySparseOid] holds the slots.
+  final Int32List? _slotByOid;
+
+  final Map<int, int>? _slotBySparseOid;
 
   T? operator [](int? oid) {
-    if (oid == null || oid < 0 || oid >= _slotByOid.length) return null;
-    final slot = _slotByOid[oid];
+    if (oid == null) return null;
+    final dense = _slotByOid;
+    final int slot;
+    if (dense == null) {
+      slot = _slotBySparseOid![oid] ?? 0;
+    } else {
+      if (oid < 0 || oid >= dense.length) return null;
+      slot = dense[oid];
+    }
     return slot == 0 ? null : _objects[slot - 1];
   }
 }

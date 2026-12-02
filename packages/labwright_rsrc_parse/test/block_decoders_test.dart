@@ -162,6 +162,19 @@ void main() {
     ]);
     final pair = ViFontTable(two);
     expect((pair.entries[0].isPredefinedRef, pair.entries[1].name), (true, 'Tahoma'));
+    final sparse = u8([
+      0, 1, 0, 2, 0, 3, 0, 3, //
+      0, 0, 0, 56, ...List.filled(12, 0),
+      ...List.filled(16, 0),
+      0, 0, 0, 58, ...List.filled(12, 0),
+      ...pascal('0'),
+      ...pascal('Tahoma'),
+    ]);
+    expect(ViFontTable(sparse).entries.map((e) => (e.hasName, e.name, e.isPredefinedRef)), [
+      (true, '0', true),
+      (false, null, false),
+      (true, 'Tahoma', false),
+    ]);
     final bogus = Uint8List(24)..[7] = 1;
     ByteData.sublistView(bogus).setUint32(8, 9999);
     expect(() => ViFontTable(bogus), throwsA(isA<AssertionError>()), reason: 'record must name the packed table');
@@ -381,6 +394,18 @@ void main() {
     expect((names.length, names[0], names[1]), (2, 'Outer.lvlib', 'Inner.lvclass'));
     expect(names.serialize(), viewOf(b));
     expect(() => ViLibraryNames(u8([0, 0, 0, 1, 9, 0x41])), throwsA(isA<AssertionError>()));
+  });
+
+  test('the VINS directory: [u32 count][count × 256-byte zero-padded Pascal name]', () {
+    final bytes = Uint8List(4 + 2 * 256)
+      ..[3] = 2
+      ..setAll(4, [4, ...'a.vi'.codeUnits])
+      ..setAll(4 + 256, [5, ...'bb.vi'.codeUnits]);
+    final directory = ViEmbeddedViDirectory(bytes);
+    expect(directory.count, 2);
+    expect(directory.names, ['a.vi', 'bb.vi']);
+    expect(directory.serialize(), bytes);
+    expect(() => ViEmbeddedViDirectory(Uint8List.sublistView(bytes, 0, 4 + 256)), throwsA(isA<AssertionError>()));
   });
 
   test('decodeVersionWord: [BCD major][minor<<4|patch][stage][build]', () {

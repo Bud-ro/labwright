@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'block_tag.dart';
 import 'blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'blocks/vers_version.dart';
-import 'container.dart' show SectionNamespace;
 import 'decode.dart';
 import 'pth0.dart';
 
@@ -128,15 +127,6 @@ final _pathSep = RegExp(r'[\\/]');
 
 String _baseName(String path) => path.split(_pathSep).last;
 
-/// The embedded-namespace sections of a VI, or none when the file does not parse.
-List<ViSection> embeddedSectionsOrEmpty(Uint8List bytes) {
-  try {
-    return readEmbeddedSections(bytes);
-  } catch (_) {
-    return const [];
-  }
-}
-
 void _checkRsrcMagic(Uint8List bytes) {
   if (bytes.length < 32) throw ViFormatException('too small to be an RSRC file');
   for (var i = 0; i < _magic.length; i++) {
@@ -151,13 +141,8 @@ void _checkRsrcMagic(Uint8List bytes) {
   return (countPos: countPos, count: count);
 }
 
-/// The file's own sections, in block-list order.
-List<ViSection> readViSections(Uint8List bytes) => _readSections(bytes, SectionNamespace.own);
-
-/// The sections of embedded resources (`LIBN`, `VINS`).
-List<ViSection> readEmbeddedSections(Uint8List bytes) => _readSections(bytes, SectionNamespace.embedded);
-
-List<ViSection> _readSections(Uint8List bytes, SectionNamespace namespace) {
+/// The file's sections, in block-list order.
+List<ViSection> readViSections(Uint8List bytes) {
   final view = ByteData.sublistView(bytes);
 
   int u32(int at) {
@@ -177,24 +162,25 @@ List<ViSection> _readSections(Uint8List bytes, SectionNamespace namespace) {
   final (:countPos, :count) = _locateBlockList(u32, infoOffset);
 
   const descSize = 20;
-  const finalDescSize = 12;
-  final descBase = countPos + 8;
+  const secRelInDesc = 12;
+  final maxDescriptorReads = bytes.length ~/ descSize + 1;
+  var descriptorReads = 0;
   final sections = <ViSection>[];
   var entry = countPos + 4;
   // The stored block count is one less than the number of entries.
   for (var i = 0; i <= count && entry + 12 <= bytes.length; i++) {
-    final finalEntry = i == count;
     final tagText = tag(entry);
     final sectionCount = u32(entry + 4) + 1;
     final descRel = u32(entry + 8);
     entry += 12;
     if (!_printableTag(tagText)) continue;
-    if (finalEntry && namespace != SectionNamespace.own) continue;
     for (var sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++) {
-      final dpos = descBase + descRel + sectionIndex * descSize;
-      if (dpos + (finalEntry ? finalDescSize : descSize) > bytes.length) break;
-      if (!finalEntry && view.getUint32(dpos + 16) != namespace.word) continue;
-      final secRel = view.getUint32(dpos + 4);
+      final dpos = countPos + descRel + sectionIndex * descSize;
+      if (dpos + descSize > bytes.length) break;
+      if (++descriptorReads > maxDescriptorReads) {
+        throw ViFormatException('the block list names more section descriptors than the file holds');
+      }
+      final secRel = view.getUint32(dpos + secRelInDesc);
       final pos = dataOffset + secRel;
       if (pos + 4 > bytes.length) continue;
       final len = view.getUint32(pos);

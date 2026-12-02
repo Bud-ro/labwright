@@ -92,7 +92,7 @@ void main() {
       expect((sh.blockListRel, sh.headerCopy.fileType), (0x34, 'LVIN'));
       expect(sh.reservedA, hasLength(0x2c - 32));
       expect(sh.reservedB, hasLength(0x34 - 0x30));
-      expect((sh.reservedAMarker, sh.viNameOffset), (0x20, 0x0810));
+      expect((sh.reservedAMarker, sh.nameTableRel), (0x20, 0x0810));
       expect(sh.serialize(), orderedEquals(info.sublist(0, 0x34)));
     });
 
@@ -104,22 +104,22 @@ void main() {
   });
 
   group('ViBlockList', () {
-    test('parses count + 12-byte entries and serializes byte-exact', () {
+    test('parses the stored count and one entry more, and serializes byte-exact', () {
       final region = u8([
-        0, 0, 0, 2, //
-        ...'LVSR'.codeUnits, 0, 0, 0, 0, 0, 0, 0, 0x10,
-        ...'BDHb'.codeUnits, 0, 0, 0, 1, 0, 0, 0, 0x40,
+        0, 0, 0, 1, //
+        ...'LVSR'.codeUnits, 0, 0, 0, 0, 0, 0, 0, 0x1c,
+        ...'BDHb'.codeUnits, 0, 0, 0, 1, 0, 0, 0, 0x30,
       ]);
       final info = Uint8List(0x34 + region.length)..setRange(0x34, 0x34 + region.length, region);
       final bl = ViBlockList.parse(info, 0x34);
-      expect(bl.count, 2);
-      expect((bl.entries[0].tag, bl.entries[0].descRel), ('LVSR', 0x10));
+      expect((bl.storedCount, bl.entries.length), (1, 2));
+      expect((bl.entries[0].tag, bl.entries[0].descRel), ('LVSR', 0x1c));
       expect((bl.entries[1].tag, bl.entries[1].sectionCountMinus1), ('BDHb', 1));
       expect(bl.byteLength, region.length);
       expect(bl.serialize(), orderedEquals(region));
     });
 
-    test('recovers the entry past the stored count; skips a non-printable tag', () {
+    test('leaves out a last entry that is cut short or has a non-printable tag', () {
       Uint8List infoWith(List<int> trailing) {
         final region = u8([
           0, 0, 0, 1, //
@@ -129,15 +129,10 @@ void main() {
         return Uint8List(0x34 + region.length)..setRange(0x34, 0x34 + region.length, region);
       }
 
-      final withFinal = ViBlockList.parse(infoWith([...'FTAB'.codeUnits, 0, 0, 0, 0, 0, 0, 0, 0x20]), 0x34);
-      expect((withFinal.count, withFinal.finalEntry?.tag, withFinal.finalEntry?.descRel), (1, 'FTAB', 0x20));
-      expect(withFinal.allEntries.map((e) => e.tag), ['LVSR', 'FTAB']);
-      expect(withFinal.byteLength, 4 + 2 * 12);
-      expect(withFinal.serialize().sublist(0, 4), orderedEquals([0, 0, 0, 1]), reason: 'stored count stays count-1');
-
-      final nameTable = ViBlockList.parse(infoWith(List.filled(12, 0)), 0x34);
-      expect((nameTable.finalEntry, nameTable.byteLength, nameTable.allEntries.length), (null, 4 + 12, 1));
-      expect(ViBlockList.parse(infoWith(const []), 0x34).finalEntry, isNull, reason: 'out of range');
+      final unprintable = ViBlockList.parse(infoWith(List.filled(12, 0)), 0x34);
+      expect((unprintable.entries.single.tag, unprintable.byteLength), ('LVSR', 4 + 12));
+      expect(unprintable.serialize().sublist(0, 4), orderedEquals([0, 0, 0, 1]), reason: 'the stored count is kept');
+      expect(ViBlockList.parse(infoWith(const []), 0x34).entries, hasLength(1), reason: 'out of range');
     });
 
     test('rejects an implausible count', () {
@@ -148,92 +143,76 @@ void main() {
   });
 
   group('ViSectionDescriptor', () {
-    test('parses five u32 words at an offset and serializes byte-exact', () {
-      final rec = Uint8List(24);
-      final d = ByteData.sublistView(rec)
-        ..setUint32(4, 0xAABBCCDD)
-        ..setUint32(8, 0x1234)
+    test('parses the section id, name offset and secRel, and serializes byte-exact', () {
+      final rec = Uint8List(4 + ViSectionDescriptor.byteSize);
+      ByteData.sublistView(rec)
+        ..setInt32(4, 7)
+        ..setUint32(8, 0x0a)
         ..setUint32(12, 0)
-        ..setUint32(16, 0x55)
-        ..setUint32(20, 0xFFFFFFFF);
+        ..setUint32(16, 0x4d40)
+        ..setUint32(20, 0x84326404);
       final sd = ViSectionDescriptor.parse(rec, 4);
       expect(
-        (sd.word0, sd.secRel, sd.word8, sd.nameRef, sd.word16, sd.isNamed),
-        (0xAABBCCDD, 0x1234, 0, 0x55, 0xFFFFFFFF, true),
+        (sd.sectionId, sd.nameOffset, sd.word8, sd.secRel, sd.word16, sd.isNamed),
+        (7, 0x0a, 0, 0x4d40, 0x84326404, true),
       );
-      expect(sd.serialize(), orderedEquals(rec.sublist(4, 24)));
-      expect(d.getUint16(0), 0, reason: 'padding before the offset-4 descriptor stays untouched');
-    });
-
-    test('word16 == 0 (LIBN/VINS) still parses byte-exact; isNamed reflects nameRef (0 = unnamed)', () {
-      final rec = Uint8List(20);
-      ByteData.sublistView(rec)
-        ..setUint32(4, 0x1000)
-        ..setUint32(16, 0);
-      final sd = ViSectionDescriptor.parse(rec, 0);
-      expect((sd.word16, sd.secRel), (0, 0x1000));
-      expect(sd.serialize(), orderedEquals(rec));
-
-      final unnamed = Uint8List(20);
-      ByteData.sublistView(unnamed).setUint32(16, 0xFFFFFFFF);
-      expect(ViSectionDescriptor.parse(unnamed, 0).isNamed, isFalse);
-      final named = Uint8List(20);
-      ByteData.sublistView(named)
-        ..setUint32(12, 7)
-        ..setUint32(16, 0xFFFFFFFF);
-      expect(ViSectionDescriptor.parse(named, 0).isNamed, isTrue);
-    });
-  });
-
-  group('ViInfoPreGap', () {
-    test('parses the two words after the final block-list entry and serializes byte-exact', () {
-      for (final (flags, embedded) in const [(0xFFFFFFFF, true), (0, false)]) {
-        final rec = Uint8List(ViInfoPreGap.byteSize);
-        ByteData.sublistView(rec).setUint32(4, flags);
-        final pg = ViInfoPreGap.parse(rec);
-        expect((pg.word0, pg.flags, pg.hasEmbeddedSections), (0, flags, embedded));
-        expect(pg.serialize(), orderedEquals(rec));
-      }
-      expect(() => ViInfoPreGap.parse(Uint8List(7)), throwsA(isA<ViFormatException>()));
+      expect(sd.serialize(), orderedEquals(rec.sublist(4)));
+      expect(sd.withSecRel(0x5000).serialize().sublist(12, 16), [0, 0, 0x50, 0]);
+      ByteData.sublistView(rec).setUint32(8, ViSectionDescriptor.unnamed);
+      expect(ViSectionDescriptor.parse(rec, 4).isNamed, isFalse);
+      expect(() => ViSectionDescriptor.parse(rec, 5), throwsA(isA<ViFormatException>()));
     });
   });
 
   group('ViNameTable', () {
-    test('peels the trailing Pascal VI name; headerValue only from the canonical 12-byte header', () {
-      final tail = u8([0x00, 0x01, 0x02, 0x03, ...pascal('Foo.vi')]);
-      final nt = ViNameTable.parse(tail);
-      expect(nt.trailingName, 'Foo.vi');
-      expect(nt.header, orderedEquals([0x00, 0x01, 0x02, 0x03]));
-      expect(nt.headerValue, isNull, reason: 'header not the canonical 12 bytes');
-      expect(nt.serialize(), orderedEquals(tail));
-
-      final canon = u8([0, 0, 0, 0, 0, 0, 0x4d, 0x40, 0, 0, 0, 0, ...pascal('X.vi')]);
-      final c = ViNameTable.parse(canon);
-      expect((c.header.length, c.headerValue, c.trailingName), (12, 0x4d40, 'X.vi'));
-      expect(c.serialize(), orderedEquals(canon));
-    });
-
-    test('no clean trailing name -> all header, null name, still byte-exact', () {
-      final tail = u8([0x05, 0xFF, 0xFE, 0x00]);
-      final nt = ViNameTable.parse(tail);
-      expect(nt.trailingName, isNull);
-      expect(nt.serialize(), orderedEquals(tail));
+    test('reads the Pascal name at an offset, and none where none fits', () {
+      final table = ViNameTable(u8([...pascal('Facade.vi'), ...pascal('FP Rect')]));
+      expect(
+        (table.nameAt(0), table.nameAt(10), table.nameAt(17), table.nameAt(11)),
+        ('Facade.vi', 'FP Rect', null, null),
+      );
+      expect(table.serialize(), viewOf(table.bytes));
     });
   });
 
   group('ViInfoArea + ViVi + ViExport', () {
-    test('ViInfoArea composes subheader + block list + raw rest byte-exact', () {
+    test('ViInfoArea keeps the bytes after a block list without clean descriptors as they are', () {
       final info = Uint8List(0x34 + 4 + 12 + 5);
       _stampHeader(info);
-      ByteData.sublistView(info)
-        ..setUint32(0x2c, 0x34)
-        ..setUint32(0x34, 1);
+      ByteData.sublistView(info).setUint32(0x2c, 0x34);
       info.setRange(0x38, 0x3c, 'BDHb'.codeUnits);
       info.setRange(0x34 + 4 + 12, info.length, const [0xDE, 0xAD, 0xBE, 0xEF, 0x01]);
       final ia = ViInfoArea.parse(info);
-      expect(ia.blockList.count, 1);
+      expect((ia.blockList.entries.single.tag, ia.descriptors.length), ('BDHb', 0));
       expect(ia.rest, orderedEquals([0xDE, 0xAD, 0xBE, 0xEF, 0x01]));
       expect(ia.serialize(), orderedEquals(info));
+    });
+
+    test('ViInfoArea reads every descriptor and the names they point at', () {
+      final file = buildRsrc([
+        (
+          tag: 'LVSR',
+          sections: [
+            [1],
+          ],
+        ),
+        (
+          tag: 'TRec',
+          sections: [
+            [2],
+            [3],
+          ],
+        ),
+      ], name: 'A.vi');
+      final container = ViContainer.parse(file);
+      final info = container.parsedInfoArea;
+      expect(info.descriptors.map((d) => (d.sectionId, d.secRel, info.nameOf(d))), [
+        (0, 0, 'A.vi'),
+        (0, 8, null),
+        (1, 16, null),
+      ]);
+      expect((info.subheader.nameTableRel, ViVi.parse(file).name), (container.infoArea.length - 5, 'A.vi'));
+      expect(info.serialize(), orderedEquals(container.infoArea));
     });
 
     test('ViContainer.serialize and ViVi.parse->serialize reproduce the original bytes', () {
@@ -244,7 +223,7 @@ void main() {
       final vi = ViVi.parse(bytes);
       expect(vi.serialize(), orderedEquals(bytes));
       expect(vi.header.dataOffset, 32);
-      expect(vi.infoArea.blockList.count, 0);
+      expect(vi.infoArea.blockList.entries, isEmpty);
     });
 
     test('withSectionEdited / editSection reject a secRel that is not a section start', () {
@@ -258,41 +237,64 @@ void main() {
       );
     });
 
-    test('withRemappedSecRels rebinds descriptors + the final entry, and refuses an unaccounted move', () {
-      const descBase = 0x3c, descAt = 0x58, nameTableAt = 0x6c;
-      Uint8List infoArea({required int finalDescRel}) {
-        final info = Uint8List(nameTableAt + 12 + 5);
-        _stampHeader(info);
-        ByteData.sublistView(info)
-          ..setUint32(0x2c, 0x34)
-          ..setUint32(0x30, nameTableAt + 12) // trailing-name offset
-          ..setUint32(0x34, 1) // stored count (one less than the entries present)
-          ..setUint32(0x38 + 8, descAt - descBase)
-          ..setUint32(0x44 + 8, finalDescRel)
-          ..setUint32(descAt + 4, 0x100) // descriptor secRel
-          ..setUint32(descAt + 16, SectionNamespace.own.word)
-          ..setUint32(nameTableAt + 4, 0x200); // final entry's secRel
-        info
-          ..setRange(0x38, 0x3c, 'LVSR'.codeUnits)
-          ..setRange(0x44, 0x48, 'FTAB'.codeUnits)
-          ..setRange(nameTableAt + 12, info.length, pascal('A.vi'));
-        return info;
-      }
-
-      final area = ViInfoArea.parse(infoArea(finalDescRel: nameTableAt - descBase));
-      expect((area.nameTableStart, area.finalEntrySecRel), (nameTableAt, 0x200));
-      final moved = area.withRemappedSecRels({0x100: 0x140, 0x200: 0x240});
-      expect((moved.descriptors.single.secRel, moved.nameTable.headerValue), (0x140, 0x240));
-      expect(area.withRemappedSecRels({0x100: 0x100}).serialize(), orderedEquals(area.serialize()));
+    test('withRemappedSecRels rebinds every descriptor, and refuses an unaccounted move', () {
+      final file = buildRsrc([
+        (
+          tag: 'LVSR',
+          sections: [
+            [1],
+          ],
+        ),
+        (
+          tag: 'FTAB',
+          sections: [
+            [2],
+          ],
+        ),
+      ]);
+      final area = ViContainer.parse(file).parsedInfoArea;
+      expect(area.descriptors.map((d) => d.secRel), [0, 8]);
+      final moved = area.withRemappedSecRels({0: 0x140, 8: 0x240});
+      expect(moved.descriptors.map((d) => d.secRel), [0x140, 0x240]);
+      expect(area.withRemappedSecRels({8: 8}).serialize(), orderedEquals(area.serialize()));
       expect(
         () => area.withRemappedSecRels({0x300: 0x340}),
         throwsA(isA<ViFormatException>()),
         reason: 'a section moved that no descriptor accounts for must refuse, not silently desync',
       );
+    });
 
-      final unproven = ViInfoArea.parse(infoArea(finalDescRel: descAt - descBase));
-      expect(unproven.finalEntrySecRel, isNull);
-      expect(() => unproven.withRemappedSecRels({0x200: 0x240}), throwsA(isA<ViFormatException>()));
+    test('an edit that moves data keeps every section after it, wherever the named one sits', () {
+      final rsrc = buildRsrc([
+        (
+          tag: 'vers',
+          sections: [
+            [1, 2, 3],
+          ],
+        ),
+        (tag: 'LIBN', sections: ['My.lvlib'.codeUnits]),
+        (
+          tag: 'LVSR',
+          sections: [
+            [7, 7],
+          ],
+        ),
+        (tag: 'FPRT', sections: ['rect'.codeUnits]),
+      ]);
+      List<List<int>> payloads(Uint8List file) => [for (final section in readViSections(file)) section.bytes];
+      final [vers, libn, _, _] = readViSections(rsrc);
+      final grown = u8([1, 2, 3, 4, 5, 6, 7, 8]);
+      final expected = [
+        grown,
+        'My.lvlib'.codeUnits,
+        [7, 7],
+        'rect'.codeUnits,
+      ];
+      expect(payloads(ViExport.editSection(rsrc, secRel: vers.dataOffset, newPayload: grown)), expected);
+      expect(payloads(ViVi.parse(rsrc).withSectionPayloads({vers.dataOffset: grown}).serialize()), expected);
+      final renamed = ViVi.parse(rsrc).withSectionPayloads({libn.dataOffset: u8('Other.lvlib'.codeUnits)}).serialize();
+      expect(payloads(renamed)[1], 'Other.lvlib'.codeUnits);
+      expect(ViVi.parse(renamed).name, 'fixture.vi');
     });
 
     test('rebuildDataArea serializes sections as [u32 len][payload] and gaps verbatim', () {
