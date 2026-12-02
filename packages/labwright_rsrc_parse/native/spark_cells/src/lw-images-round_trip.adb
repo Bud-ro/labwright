@@ -11,6 +11,8 @@ procedure Lw.Images.Round_Trip
    Order        : in out Words;
    Sec_Rels     : in out Words;
    Name_Offsets : in out Words;
+   Kids         : in out Store;
+   Counts       : in out Heaps.Tally;
    Scratch      : in out Bytes;
    Root         : out Position;
    Parsed       : out Status;
@@ -19,7 +21,7 @@ procedure Lw.Images.Round_Trip
 is
 begin
    Emitted := Malformed;
-   Reader.Parse (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Scratch, Root, Parsed);
+   Reader.Parse (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids, Counts, Scratch, Root, Parsed);
    if Parsed /= Ok then
       return;
    end if;

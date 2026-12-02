@@ -3,6 +3,7 @@ with Ada.Text_IO;
 with Lw;
 with Lw.Cells;
 with Lw.Cells.Writer;
+with Lw.Heaps;
 with Lw.Images;
 with Lw.Images.Reader;
 with Lw.Images.Round_Trip;
@@ -12,6 +13,7 @@ procedure Cells_Units is
 
    use type Lw.Images.Status;
    use type Lw.I64;
+   use type Lw.U16;
    use type Lw.U8;
    use type Lw.Bytes;
    use Lw.Cells;
@@ -120,6 +122,8 @@ procedure Cells_Units is
       Emitted : Lw.Images.Status;
       Short : Lw.Bytes (0 .. Image_Length - 2);
       Info : constant Lw.Offset := 76;
+      Kids : Store (0 .. 63);
+      Counts : Lw.Heaps.Tally := Lw.Heaps.Empty_Tally;
    begin
       Lw.Images.Writer.Emit (Doc, Pool, Root, Short, Sec_Rels, Name_Offsets, Result);
       Expect (Result = Lw.Images.Wrong_Size, "emit refuses a buffer one byte short");
@@ -130,11 +134,11 @@ procedure Cells_Units is
       Expect (B (60 .. 64) = Hello, "the unprefixed text body is its bytes alone");
       Expect (B (72 .. 72) = [16#5a#], "the u8 body is one byte");
       Expect (B (Info .. Info + 31) = B (0 .. 31), "the header copy repeats the header");
-      Lw.Images.Reader.Parse (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Scratch,
-                              Parsed_Root, Result);
+      Lw.Images.Reader.Parse (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids,
+                              Counts, Scratch, Parsed_Root, Result);
       Expect (Result = Lw.Images.Ok, "the emitted image parses through the gate");
-      Lw.Images.Round_Trip (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Scratch,
-                            Parsed_Root, Result, Again, Emitted);
+      Lw.Images.Round_Trip (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids,
+                            Counts, Scratch, Parsed_Root, Result, Again, Emitted);
       Expect (Result = Lw.Images.Ok and then Emitted = Lw.Images.Ok and then Again = B,
               "the round trip of the emitted image returns it");
    end Test_Emit_Parse;
@@ -162,6 +166,8 @@ procedure Cells_Units is
       Info : constant Lw.Offset := 73;
       Words_Cell : Lw.Bytes (0 .. 33) := [others => 0];
       Parts : Lw.Offset;
+      Kids : Store (0 .. 63);
+      Counts : Lw.Heaps.Tally := Lw.Heaps.Empty_Tally;
    begin
       Varied (34) := (K => Code (Typed_Array), Lead => 4, Tag => Byte_Order'Pos (Big), A => Copy_At, B => 32);
       Varied (35) := Int_Cell (Be32_Word, 0);
@@ -176,8 +182,8 @@ procedure Cells_Units is
       Expect (B (Info .. Info + 31) = Stale, "a stored copy replaces the header copy");
       Expect (B (B'Last - 3 .. B'Last) = [16#de#, 16#ad#, 16#be#, 16#ef#], "the trailer follows the name table");
       Expect (B (20 .. 23) = [0, 0, 0, 16#91#], "the info size word stops before the trailer");
-      Lw.Images.Round_Trip (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Scratch,
-                            Parsed_Root, Result, Again, Emitted);
+      Lw.Images.Round_Trip (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids,
+                            Counts, Scratch, Parsed_Root, Result, Again, Emitted);
       Expect (Result = Lw.Images.Ok and then Emitted = Lw.Images.Ok and then Again = B,
               "an image with all three deviations round-trips");
       if Result = Lw.Images.Ok then
@@ -188,6 +194,145 @@ procedure Cells_Units is
                  "parse stores the three deviations");
       end if;
    end Test_Deviations;
+
+   Heap_Pool : constant Lw.Bytes :=
+     [16#68#, 16#65#, 16#6c#, 16#6c#, 16#6f#, 16#61#, 16#62#, 16#63#, 16#00#, 16#07#, 16#00#, 16#08#, 16#00#, 16#09#,
+      16#78#, 16#79#, 16#7a#];
+
+   function Rec (K : Kind; Lead : Lw.U8; Tag : Lw.U16; A : Lw.U32; B : Lw.U32 := 0) return Cell is
+     ((K => Code (K), Lead => Lead, Tag => Tag, A => A, B => B));
+
+   Alternate_Bit : constant Lw.U16 := 16#100#;
+   Short_Words : constant Lw.U16 := 16#a00#;
+   Oid_Words : constant Lw.U16 := 16#c00#;
+
+   Heap_Doc : constant Store (0 .. 19) :=
+     [0  => Rec (Item, 16#fd#, 0, 16#9000#),
+      1  => Rec (Item, 16#fe#, 0, 16#0102#),
+      2  => Rec (Open, 16#11#, 16#09#, 16#0001#, 16#0002#),
+      3  => Rec (Open, 16#10#, 16#01#, 16#1234#, 16#0005#),
+      4  => Rec (Scalar, 16#24#, 16#33#, 16#7f#),
+      5  => Rec (Scalar, 16#84#, 16#01#, 16#0102_0304#),
+      6  => Rec (Scalar, 16#02#, 16#fe#, 16#0b0c_0d0e#, 16#0a#),
+      7  => Rec (Counted, 16#c5#, 16#50#, 0, 5),
+      8  => Rec (Counted_Text, 16#c4#, 16#22# + Alternate_Bit, 5, 3),
+      9  => Rec (Rect, 16#c4#, 16#2d#, 16#0001_0002#, 16#0003_0004#),
+      10 => Rec (Real, 16#c5#, 16#f5#, 16#3ff0_0000#, 0),
+      11 => Rec (Ref, 16#14#, 16#02#, 16#9000#),
+      12 => Rec (Ref, 16#14#, 16#02# + Alternate_Bit, 16#42#),
+      13 => Rec (Words, 16#01#, 16#05# + Short_Words, 8, 4),
+      14 => Rec (Words, 16#03#, 16#06# + Oid_Words, 12, 2),
+      15 => Rec (Typed_List, 16#00#, 16#08#, 0, 2),
+      16 => Rec (Nest, 16#09#, 16#07#, 3, 13),
+      17 => Rec (Nest, 0, 0, 2, 1),
+      18 => Rec (Opaque, 0, 0, 14, 3),
+      19 => Rec (Heap, 0, 0, 16, 3)];
+
+   Heap_Bytes : constant Lw.Bytes :=
+     [16#00#, 16#00#, 16#00#, 16#7c#,
+      16#10#, 16#01#, 16#02#, 16#fe#, 16#12#, 16#34#, 16#fd#, 16#00#, 16#05#,
+      16#24#, 16#33#, 16#7f#,
+      16#84#, 16#01#, 16#01#, 16#02#, 16#03#, 16#04#,
+      16#02#, 16#fe#, 16#0a#, 16#0b#, 16#0c#, 16#0d#, 16#0e#,
+      16#c5#, 16#50#, 16#05#, 16#68#, 16#65#, 16#6c#, 16#6c#, 16#6f#,
+      16#c4#, 16#22#, 16#ff#, 16#00#, 16#03#, 16#61#, 16#62#, 16#63#,
+      16#c4#, 16#2d#, 16#08#, 16#00#, 16#01#, 16#00#, 16#02#, 16#00#, 16#03#, 16#00#, 16#04#,
+      16#c5#, 16#f5#, 16#08#, 16#3f#, 16#f0#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#, 16#00#,
+      16#14#, 16#02#, 16#01#, 16#fd#, 16#80#, 16#00#, 16#00#, 16#00#, 16#90#, 16#00#,
+      16#14#, 16#02#, 16#01#, 16#fd#, 16#80#, 16#00#, 16#00#, 16#00#, 16#00#, 16#42#,
+      16#01#, 16#05#, 16#02#, 16#fb#, 16#00#, 16#07#, 16#00#, 16#08#,
+      16#03#, 16#06#, 16#01#, 16#fd#, 16#00#, 16#09#,
+      16#00#, 16#08#, 16#02#, 16#fd#, 16#80#, 16#00#, 16#00#, 16#00#, 16#90#, 16#00#, 16#fe#, 16#01#, 16#02#,
+      16#09#, 16#07#,
+      16#11#, 16#09#, 16#02#, 16#fe#, 16#00#, 16#01#, 16#fd#, 16#00#, 16#02#,
+      16#78#, 16#79#, 16#7a#];
+
+   procedure Re_Emit
+     (Bytes_In : Lw.Bytes; Out_Bytes : out Lw.Bytes; Counts : in out Lw.Heaps.Tally; Ok : out Boolean)
+   is
+      S : Store (0 .. 63);
+      Kids : Store (0 .. 63);
+      Parsed_Pool : Lw.Bytes (0 .. 255);
+      Cell_Count : Lw.Offset := 0;
+      Byte_Count : Lw.Offset := 0;
+      Content : Cell;
+   begin
+      Ok := True;
+      Lw.Heaps.Decode_Body
+        (Bytes_In, 0, Bytes_In'Length, S, Cell_Count, Parsed_Pool, Byte_Count, Kids, Content, Counts, Ok);
+      if not Ok then
+         return;
+      end if;
+      S (Cell_Count) := Content;
+      Ok := Lw.Cells.Writer.Measure (S (0 .. Cell_Count), Cell_Count) = Out_Bytes'Length;
+      if Ok then
+         Lw.Cells.Writer.Put (S (0 .. Cell_Count), Parsed_Pool (0 .. Byte_Count - 1), Cell_Count, Out_Bytes, 0);
+      end if;
+   end Re_Emit;
+
+   procedure Test_Heap_Kinds is
+      B : Lw.Bytes (0 .. Heap_Bytes'Length + 1) := [others => 16#ee#];
+      Again : Lw.Bytes (0 .. Heap_Bytes'Length - 1) := [others => 0];
+      Counts : Lw.Heaps.Tally := Lw.Heaps.Empty_Tally;
+      Stale : Lw.Bytes := Heap_Bytes;
+      Damaged : Lw.Bytes := Heap_Bytes;
+      Ok : Boolean;
+      use type Lw.U64;
+   begin
+      Expect (Lw.Cells.Writer.Measure (Heap_Doc, 19) = Heap_Bytes'Length, "a heap measures its length word and records");
+      Lw.Cells.Writer.Put (Heap_Doc, Heap_Pool, 19, B, 1);
+      Expect (B (1 .. Heap_Bytes'Length) = Heap_Bytes,
+              "a heap writes every record kind, a closed and an open frame and a tail as the Zig encoder does");
+      Expect (B (0) = 16#ee# and then B (B'Last) = 16#ee#, "a heap writes nothing outside its extent");
+      Re_Emit (Heap_Bytes, Again, Counts, Ok);
+      Expect (Ok and then Again = Heap_Bytes, "a decoded heap emits its bytes again");
+      Expect (Counts.Heaps = 1 and then Counts.Nested = 1 and then Counts.Records = 15 and then Counts.Fallbacks = 0
+              and then Counts.Tails = 1 and then Counts.Tail_Bytes = 3 and then Counts.Deepest = 1
+              and then Counts.Stored_Lengths = 0,
+              "the decoder nests the frames, keeps the open one and counts the tail");
+      Stale (3) := 16#80#;
+      Counts := Lw.Heaps.Empty_Tally;
+      Re_Emit (Stale, Again, Counts, Ok);
+      Expect (Ok and then Again = Stale and then Counts.Stored_Lengths = 1,
+              "a stale length word is stored and the records still nest");
+      Damaged (71) := 16#81#;
+      Counts := Lw.Heaps.Empty_Tally;
+      Re_Emit (Damaged, Again, Counts, Ok);
+      Expect (Ok and then Again = Damaged and then Counts.Fallbacks = 1,
+              "a record its cell does not reproduce is kept as one opaque cell");
+   end Test_Heap_Kinds;
+
+   procedure Test_Heap_Image is
+      Bdhb : constant := 16#4244_4862#;
+      Varied : Store := Doc;
+      Length : constant := Image_Length + 4;
+      B : Lw.Bytes (0 .. Length - 1) := [others => 16#ee#];
+      Sec_Rels : Lw.Words (0 .. 7);
+      Name_Offsets : Lw.Words (0 .. 7);
+      Order : Lw.Words (0 .. 7);
+      Result : Lw.Images.Status;
+      S : Store (0 .. 63);
+      Kids : Store (0 .. 63);
+      Parsed_Pool : Lw.Bytes (0 .. 255);
+      Scratch : Lw.Bytes (0 .. Length - 1);
+      Again : Lw.Bytes (0 .. Length - 1) := [others => 0];
+      Cell_Count : Lw.Offset;
+      Byte_Count : Lw.Offset;
+      Parsed_Root : Lw.Position;
+      Emitted : Lw.Images.Status;
+      Counts : Lw.Heaps.Tally := Lw.Heaps.Empty_Tally;
+      use type Lw.U64;
+   begin
+      Varied (11) := Run_Cell (Heap, 2, 7);
+      Varied (22) := Run_Cell (Block, Bdhb, 2);
+      Lw.Images.Writer.Emit (Varied, Pool, Root, B, Sec_Rels, Name_Offsets, Result);
+      Expect (Result = Lw.Images.Ok and then B (36 .. 39) = [0, 0, 0, List_Bytes'Length],
+              "emit writes a heap body with its implied length word");
+      Lw.Images.Round_Trip (B, S, Cell_Count, Parsed_Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids,
+                            Counts, Scratch, Parsed_Root, Result, Again, Emitted);
+      Expect (Result = Lw.Images.Ok and then Emitted = Lw.Images.Ok and then Again = B and then Counts.Heaps = 2,
+              "an image whose BDHb bodies are heaps round-trips");
+   end Test_Heap_Image;
 
    procedure Test_Unsound is
       Bad : Store := Doc;
@@ -210,6 +355,8 @@ begin
    Test_List_Put;
    Test_Emit_Parse;
    Test_Deviations;
+   Test_Heap_Kinds;
+   Test_Heap_Image;
    Test_Unsound;
    if Failures /= 0 then
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);

@@ -1,3 +1,5 @@
+with Lw.Heaps;
+
 package Lw.Images.Reader with
   Pure,
   Always_Terminates
@@ -12,6 +14,8 @@ is
       Order        : in out Words;
       Sec_Rels     : in out Words;
       Name_Offsets : in out Words;
+      Kids         : in out Store;
+      Counts       : in out Heaps.Tally;
       Scratch      : in out Bytes;
       Root         : out Position;
       Result       : out Status)

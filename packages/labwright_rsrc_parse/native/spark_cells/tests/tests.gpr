@@ -7,6 +7,10 @@ project Tests is
    for Exec_Dir use "../obj/tests/" & Cells.Mode;
    for Main use ("cells_round_trip.adb", "cells_units.adb");
 
+   package Linker is
+      for Default_Switches ("Ada") use ("-ldeflate");
+   end Linker;
+
    package Compiler is
       for Default_Switches ("Ada") use ("-gnat2022", "-gnata", "-gnatwa", "-gnatwe", "-g", "-O1");
    end Compiler;

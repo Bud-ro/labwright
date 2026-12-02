@@ -5,6 +5,9 @@ package body Lw.Images.Reader is
 
    Max_Word : constant := U32_Last;
 
+   Block_Diagram_Heap : constant := 16#4244_4862#;
+   Front_Panel_Heap : constant := 16#4650_4862#;
+
    subtype Word_Value is Offset range 0 .. Max_Word;
 
    subtype Near is Offset range 0 .. 4 * Max_Word;
@@ -119,10 +122,14 @@ package body Lw.Images.Reader is
      (File        : Bytes;
       Desc_At     : Near;
       Names_At    : Near;
+      Is_Heap     : Boolean;
       S           : in out Store;
       Cell_Count  : in out Offset;
       Pool        : in out Bytes;
       Byte_Count  : in out Offset;
+      Kids        : in out Store;
+      Counts      : in out Heaps.Tally;
+      Run_Start   : out Offset;
       Sec_Rel     : out Word_Value;
       Name_Offset : out Word_Value;
       Data_End    : in out Near;
@@ -135,10 +142,14 @@ package body Lw.Images.Reader is
      (File        : Bytes;
       Desc_At     : Near;
       Names_At    : Near;
+      Is_Heap     : Boolean;
       S           : in out Store;
       Cell_Count  : in out Offset;
       Pool        : in out Bytes;
       Byte_Count  : in out Offset;
+      Kids        : in out Store;
+      Counts      : in out Heaps.Tally;
+      Run_Start   : out Offset;
       Sec_Rel     : out Word_Value;
       Name_Offset : out Word_Value;
       Data_End    : in out Near;
@@ -149,7 +160,9 @@ package body Lw.Images.Reader is
       Body_Length : Word_Value;
       Name_Length : Offset;
       Start : U32;
+      Content : Cell;
    begin
+      Run_Start := Cell_Count;
       Read (File, Desc_At + Word_At (Id_Word), Id, Ok);
       Read (File, Desc_At + Word_At (Name_Offset_Word), Name_Offset, Ok);
       Read (File, Desc_At + Word_At (Sec_Rel_Word), Sec_Rel, Ok);
@@ -159,10 +172,31 @@ package body Lw.Images.Reader is
          return;
       end if;
       Data_End := Offset'Max (Data_End, Header_Size + Sec_Rel + Word_Size + Body_Length);
+      if not Within (File, Header_Size + Sec_Rel + Word_Size, Body_Length) then
+         Ok := False;
+         return;
+      end if;
+      if Is_Heap then
+         Heaps.Decode_Body
+           (File,
+            Header_Size + Sec_Rel + Word_Size,
+            Body_Length,
+            S,
+            Cell_Count,
+            Pool,
+            Byte_Count,
+            Kids,
+            Content,
+            Counts,
+            Ok);
+      else
+         Append_Bytes (File, Header_Size + Sec_Rel + Word_Size, Body_Length, Pool, Byte_Count, Start, Ok);
+         Content := Bytes_Cell (Opaque, 0, Start, Body_Length);
+      end if;
+      Run_Start := Cell_Count;
       Append (S, Cell_Count, Int_Cell (Be32_Word, U32 (Id)), Ok);
       Append (S, Cell_Count, Int_Cell (Be32_Word, U32 (Word16)), Ok);
-      Append_Bytes (File, Header_Size + Sec_Rel + Word_Size, Body_Length, Pool, Byte_Count, Start, Ok);
-      Append (S, Cell_Count, Bytes_Cell (Opaque, 0, Start, Body_Length), Ok);
+      Append (S, Cell_Count, Content, Ok);
       if U32 (Name_Offset) /= Unnamed then
          if not Within (File, Names_At + Name_Offset, 1) then
             Ok := False;
@@ -184,6 +218,9 @@ package body Lw.Images.Reader is
       Cell_Count    : in out Offset;
       Pool          : in out Bytes;
       Byte_Count    : in out Offset;
+      Kids          : in out Store;
+      Counts        : in out Heaps.Tally;
+      Runs          : in out Words;
       Sec_Rels      : in out Words;
       Name_Offsets  : in out Words;
       Section_Total : out Offset;
@@ -194,6 +231,7 @@ package body Lw.Images.Reader is
        Cell_Count <= S'Length
        and then Byte_Count <= Pool'Length
        and then Block_Total in 1 .. Max_Word
+       and then Capacity <= Runs'Length
        and then Capacity <= Sec_Rels'Length
        and then Capacity <= Name_Offsets'Length
        and then Capacity <= U32_Last,
@@ -213,6 +251,9 @@ package body Lw.Images.Reader is
       Cell_Count    : in out Offset;
       Pool          : in out Bytes;
       Byte_Count    : in out Offset;
+      Kids          : in out Store;
+      Counts        : in out Heaps.Tally;
+      Runs          : in out Words;
       Sec_Rels      : in out Words;
       Name_Offsets  : in out Words;
       Section_Total : out Offset;
@@ -220,10 +261,12 @@ package body Lw.Images.Reader is
       Ok            : in out Boolean)
    is
       Entry_At : Offset;
+      Tag : Word_Value;
       Last_Section : Word_Value;
       Desc_Rel : Word_Value;
       Sec_Rel : Word_Value;
       Name_Offset : Word_Value;
+      Run_Start : Offset;
    begin
       Section_Total := 0;
       Data_End := Header_Size;
@@ -233,6 +276,7 @@ package body Lw.Images.Reader is
             Ok := False;
             return;
          end if;
+         Read (File, Entry_At, Tag, Ok);
          Read (File, Entry_At + Entry_Count_At, Last_Section, Ok);
          Read (File, Entry_At + Entry_Rel_At, Desc_Rel, Ok);
          if not Ok or else Last_Section >= Capacity - Section_Total or else List_At + Desc_Rel > Near'Last / 2 then
@@ -248,10 +292,14 @@ package body Lw.Images.Reader is
               (File,
                List_At + Desc_Rel + Descriptor_Size * I,
                Names_At,
+               Tag in Block_Diagram_Heap | Front_Panel_Heap,
                S,
                Cell_Count,
                Pool,
                Byte_Count,
+               Kids,
+               Counts,
+               Run_Start,
                Sec_Rel,
                Name_Offset,
                Data_End,
@@ -259,6 +307,7 @@ package body Lw.Images.Reader is
             if not Ok then
                return;
             end if;
+            Runs (Section_Total) := U64 (Run_Start);
             Sec_Rels (Section_Total) := U64 (Sec_Rel);
             Name_Offsets (Section_Total) := U64 (Name_Offset);
             Section_Total := Section_Total + 1;
@@ -275,36 +324,39 @@ package body Lw.Images.Reader is
 
    procedure Add_Section_Cells
      (Name_Offsets  : Words;
+      Runs          : Words;
       Section_Total : Offset;
       S             : in out Store;
       Cell_Count    : in out Offset;
       Ok            : in out Boolean)
    with
-     Pre  => Cell_Count <= S'Length and then Section_Total <= Name_Offsets'Length,
+     Pre  => Cell_Count <= S'Length and then Section_Total <= Name_Offsets'Length and then Section_Total <= Runs'Length,
      Post => Cell_Count <= S'Length and then Cell_Count >= Cell_Count'Old and then (if Ok then Ok'Old);
 
    procedure Add_Section_Cells
      (Name_Offsets  : Words;
+      Runs          : Words;
       Section_Total : Offset;
       S             : in out Store;
       Cell_Count    : in out Offset;
       Ok            : in out Boolean)
    is
-      Run : Offset := 0;
    begin
       for K in 0 .. Section_Total - 1 loop
-         if U32'Mod (Name_Offsets (K)) /= Unnamed then
-            Append (S, Cell_Count, Run_Cell (Section, Run, Named_Arity), Ok);
-            Run := Run + Named_Arity;
-         else
-            Append (S, Cell_Count, Run_Cell (Section, Run, Plain_Arity), Ok);
-            Run := Run + Plain_Arity;
-         end if;
-         if not Ok or else Run > U32_Last then
+         if Runs (K) > U32_Last then
             Ok := False;
             return;
          end if;
-         pragma Loop_Invariant (Run <= U32_Last and then Cell_Count <= S'Length and then Ok);
+         Append
+           (S,
+            Cell_Count,
+            Run_Cell
+              (Section, Offset (Runs (K)), (if U32'Mod (Name_Offsets (K)) /= Unnamed then Named_Arity else Plain_Arity)),
+            Ok);
+         if not Ok then
+            return;
+         end if;
+         pragma Loop_Invariant (Cell_Count <= S'Length and then Ok);
          pragma Loop_Invariant (Cell_Count >= Cell_Count'Loop_Entry);
       end loop;
    end Add_Section_Cells;
@@ -542,6 +594,8 @@ package body Lw.Images.Reader is
       Order        : in out Words;
       Sec_Rels     : in out Words;
       Name_Offsets : in out Words;
+      Kids         : in out Store;
+      Counts       : in out Heaps.Tally;
       Root         : out Position;
       Ok           : out Boolean)
    with Post => Cell_Count <= S'Length and then Byte_Count <= Pool'Length and then (if Ok then Root < Cell_Count);
@@ -555,6 +609,8 @@ package body Lw.Images.Reader is
       Order        : in out Words;
       Sec_Rels     : in out Words;
       Name_Offsets : in out Words;
+      Kids         : in out Store;
+      Counts       : in out Heaps.Tally;
       Root         : out Position;
       Ok           : out Boolean)
    is
@@ -608,6 +664,9 @@ package body Lw.Images.Reader is
          Cell_Count,
          Pool,
          Byte_Count,
+         Kids,
+         Counts,
+         Order,
          Sec_Rels,
          Name_Offsets,
          Section_Total,
@@ -618,7 +677,7 @@ package body Lw.Images.Reader is
          return;
       end if;
       Section_Base := Cell_Count;
-      Add_Section_Cells (Name_Offsets, Section_Total, S, Cell_Count, Ok);
+      Add_Section_Cells (Name_Offsets, Order, Section_Total, S, Cell_Count, Ok);
       Block_Base := Cell_Count;
       Add_Blocks (File, Info + List_Rel, Block_Total, S, Cell_Count, Ok);
       Add_Data_Order (Sec_Rels, Section_Total, Order, S, Cell_Count, Data_Base, Data_Length, Ok);
@@ -668,13 +727,15 @@ package body Lw.Images.Reader is
       Order        : in out Words;
       Sec_Rels     : in out Words;
       Name_Offsets : in out Words;
+      Kids         : in out Store;
+      Counts       : in out Heaps.Tally;
       Scratch      : in out Bytes;
       Root         : out Position;
       Result       : out Status)
    is
       Decoded : Boolean;
    begin
-      Decode (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Root, Decoded);
+      Decode (File, S, Cell_Count, Pool, Byte_Count, Order, Sec_Rels, Name_Offsets, Kids, Counts, Root, Decoded);
       if not Decoded then
          Result := Malformed;
          return;

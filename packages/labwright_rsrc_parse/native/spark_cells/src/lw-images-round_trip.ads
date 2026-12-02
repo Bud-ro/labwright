@@ -1,3 +1,5 @@
+with Lw.Heaps;
+
 procedure Lw.Images.Round_Trip
   (File         : Bytes;
    S            : in out Store;
@@ -7,6 +9,8 @@ procedure Lw.Images.Round_Trip
    Order        : in out Words;
    Sec_Rels     : in out Words;
    Name_Offsets : in out Words;
+   Kids         : in out Store;
+   Counts       : in out Heaps.Tally;
    Scratch      : in out Bytes;
    Root         : out Position;
    Parsed       : out Status;
