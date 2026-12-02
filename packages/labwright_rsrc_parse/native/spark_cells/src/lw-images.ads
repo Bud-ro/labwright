@@ -218,6 +218,18 @@ is
      (for all K in 0 .. Section_Count (S, R) - 1 => Covers (S, R, P, K))
    with Ghost, Pre => Shaped (S, R);
 
+   function Distinct_Upto (S : Store; R : Position; P : Order_Part; Upto : Offset) return Boolean is
+     (for all J in 0 .. Upto - 1 => (for all U in 0 .. J - 1 => Order_Of (S, R, P, U) /= Order_Of (S, R, P, J)))
+   with Ghost, Pre => Shaped (S, R) and then Upto <= Section_Count (S, R);
+
+   function Permuted (S : Store; R : Position; P : Order_Part) return Boolean is
+     (Covered (S, R, P) and then Distinct_Upto (S, R, P, Section_Count (S, R)))
+   with Ghost, Pre => Shaped (S, R);
+
+   function Orders_Valid (S : Store; R : Position) return Boolean is
+     (Permuted (S, R, Data_Order) and then Permuted (S, R, Name_Order))
+   with Ghost, Pre => Shaped (S, R);
+
    function Rank (S : Store; R : Position; P : Order_Part; K : Offset) return Offset with
      Ghost,
      Pre  => Shaped (S, R) and then K in 0 .. Section_Count (S, R) - 1 and then Covers (S, R, P, K),
@@ -240,6 +252,15 @@ is
      (Before (S, R, Block_Count (S, R)) = Section_Count (S, R)
       and then (for all Bk in 0 .. Block_Count (S, R) => Before (S, R, Bk) <= Section_Count (S, R)))
    with Ghost, Pre => Shaped (S, R);
+
+   function Well_Formed (S : Store; Pool : Bytes; R : Position) return Boolean is
+     (Shaped (S, R)
+      and then Sound (S, Pool)
+      and then Orders_Valid (S, R)
+      and then Data_Placed (S, R)
+      and then Names_Placed (S, R)
+      and then Blocks_Placed (S, R))
+   with Ghost;
 
    procedure Lemma_Layout (S : Store; R : Position) with
      Ghost,
@@ -486,13 +507,7 @@ is
      Post => Names_Parts (S, Pool, R, B);
 
    function Image_Encodes (S : Store; Pool : Bytes; R : Position; B : Bytes) return Boolean is
-     (Shaped (S, R)
-      and then Sound (S, Pool)
-      and then Covered (S, R, Data_Order)
-      and then Covered (S, R, Name_Order)
-      and then Data_Placed (S, R)
-      and then Names_Placed (S, R)
-      and then Blocks_Placed (S, R)
+     (Well_Formed (S, Pool, R)
       and then B'Length = Image_End (S, R)
       and then Header_Image (S, Pool, R, B, 0)
       and then Header_Image (S, Pool, R, B, Info_At (S, R))

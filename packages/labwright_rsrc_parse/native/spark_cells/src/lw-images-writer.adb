@@ -5,7 +5,7 @@ package body Lw.Images.Writer is
 
    procedure Check_Blocks (S : Store; R : Position; Ok : out Boolean) with
      Pre  => Shaped (S, R),
-     Post => (if Ok then Blocks_Placed (S, R));
+     Post => Ok = Blocks_Placed (S, R);
 
    procedure Put_Data
      (S        : Store;
@@ -20,14 +20,17 @@ package body Lw.Images.Writer is
      Post =>
        (if Result = Ok
         then
-          Covered (S, R, Data_Order)
+          Permuted (S, R, Data_Order)
           and then Data_Placed (S, R)
           and then Info = Info_At (S, R)
           and then Info <= B'Length
           and then Data_Image (S, Pool, R, B)
           and then
             (for all K in 0 .. Section_Count (S, R) - 1 =>
-               Sec_Rels (K) = U64 (Data_At (S, R, Rank (S, R, Data_Order, K)) - Header_Size)));
+               Sec_Rels (K) = U64 (Data_At (S, R, Rank (S, R, Data_Order, K)) - Header_Size)))
+       and then
+         (if Permuted (S, R, Data_Order) and then Data_Placed (S, R) and then Info_At (S, R) <= B'Length
+          then Result = Ok);
 
    procedure Put_Names
      (S            : Store;
@@ -51,14 +54,17 @@ package body Lw.Images.Writer is
        and then
          (if Result = Ok
           then
-            Covered (S, R, Name_Order)
+            Permuted (S, R, Name_Order)
             and then Names_Placed (S, R)
             and then Last = Image_End (S, R)
             and then Last <= B'Length
             and then Names_Image (S, Pool, R, B)
             and then
               (for all K in 0 .. Section_Count (S, R) - 1 =>
-                 Name_Offsets (K) = U64 (Name_At (S, R, Rank (S, R, Name_Order, K)))));
+                 Name_Offsets (K) = U64 (Name_At (S, R, Rank (S, R, Name_Order, K)))))
+       and then
+         (if Permuted (S, R, Name_Order) and then Names_Placed (S, R) and then Image_End (S, R) <= B'Length
+          then Result = Ok);
 
    procedure Put_Info (S : Store; Pool : Bytes; R : Position; B : in out Bytes; Info : Offset) with
      Pre  =>
@@ -142,8 +148,8 @@ package body Lw.Images.Writer is
      Pre  =>
        Shaped (S, R)
        and then Sound (S, Pool)
-       and then Covered (S, R, Data_Order)
-       and then Covered (S, R, Name_Order)
+       and then Permuted (S, R, Data_Order)
+       and then Permuted (S, R, Name_Order)
        and then Data_Placed (S, R)
        and then Names_Placed (S, R)
        and then Blocks_Placed (S, R)
@@ -214,22 +220,27 @@ package body Lw.Images.Writer is
       Lemma_Data_First (S, R);
       for J in 0 .. N - 1 loop
          K := Order_Of (S, R, Data_Order, J);
+         Lemma_Data_Step (S, R, J);
          if Sec_Rels (K) /= Unset then
+            pragma Assert (not Distinct_Upto (S, R, Data_Order, J + 1));
             return;
          end if;
          Content_Cell := Field (S, R, K, Content);
          Length := Lw.Cells.Writer.Measure (S, Content_Cell);
-         if Length > U32_Last - Alignment - Word_Size - Pos then
+         if Length > U32_Last - Word_Size - Pos then
             Result := Too_Large;
             return;
          end if;
          Ends := Pos + Word_Size + Length;
          Next := Align (Ends);
+         if Next > U32_Last then
+            Result := Too_Large;
+            return;
+         end if;
          if Next > B'Length then
             Result := Wrong_Size;
             return;
          end if;
-         Lemma_Data_Step (S, R, J);
          Before := B;
          Lw.Cells.Writer.Put_Word (B, Pos, U32 (Length));
          Lw.Cells.Writer.Put (S, Pool, Content_Cell, B, Pos + Word_Size);
@@ -249,9 +260,11 @@ package body Lw.Images.Writer is
               Sec_Rels (Order_Of (S, R, Data_Order, U)) = U64 (Data_At (S, R, U) - Header_Size));
          pragma Loop_Invariant
            (for all X in 0 .. N - 1 => (if Sec_Rels (X) /= Unset then Covers_Upto (S, R, Data_Order, X, J + 1)));
+         pragma Loop_Invariant (Distinct_Upto (S, R, Data_Order, J + 1));
       end loop;
       for X in 0 .. N - 1 loop
          if Sec_Rels (X) = Unset then
+            pragma Assert (not Covers (S, R, Data_Order, X));
             return;
          end if;
          pragma Assert (Covers (S, R, Data_Order, X));
@@ -287,7 +300,9 @@ package body Lw.Images.Writer is
       Lemma_Name_First (S, R);
       for J in 0 .. N - 1 loop
          K := Order_Of (S, R, Name_Order, J);
+         Lemma_Name_Step (S, R, J);
          if Name_Offsets (K) /= Unset then
+            pragma Assert (not Distinct_Upto (S, R, Name_Order, J + 1));
             return;
          end if;
          Length := Name_Length (S, R, K);
@@ -299,7 +314,6 @@ package body Lw.Images.Writer is
             Result := Wrong_Size;
             return;
          end if;
-         Lemma_Name_Step (S, R, J);
          Before := B;
          if Named (S, R, K) then
             Lemma_Leaf_Size (S, Field (S, R, K, Name));
@@ -318,9 +332,11 @@ package body Lw.Images.Writer is
          pragma Loop_Invariant
            (for all X in 0 .. N - 1 => (if Name_Offsets (X) /= Unset then Covers_Upto (S, R, Name_Order, X, J + 1)));
          pragma Loop_Invariant (Octets.Unchanged_Outside (B'Loop_Entry, B, Table, B'Length - Table));
+         pragma Loop_Invariant (Distinct_Upto (S, R, Name_Order, J + 1));
       end loop;
       for X in 0 .. N - 1 loop
          if Name_Offsets (X) = Unset then
+            pragma Assert (not Covers (S, R, Name_Order, X));
             return;
          end if;
          pragma Assert (Covers (S, R, Name_Order, X));
@@ -503,11 +519,14 @@ package body Lw.Images.Writer is
          return;
       end if;
       if Table_Rel (S, R) > U32_Last - Info then
+         pragma Assert (not Names_Placed (S, R));
          Result := Too_Large;
          return;
       end if;
       Table := Info + Table_Rel (S, R);
+      pragma Assert (Table = Table_At (S, R));
       if Table > B'Length then
+         pragma Assert (Image_End (S, R) > B'Length);
          Result := Wrong_Size;
          return;
       end if;

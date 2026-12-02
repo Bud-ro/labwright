@@ -24,6 +24,8 @@ is
          (if Result = Ok
           then
             Root < Cell_Count
-            and then Image_Encodes (S (0 .. Cell_Count - 1), Pool (0 .. Byte_Count - 1), Root, File));
+            and then Image_Encodes (S (0 .. Cell_Count - 1), Pool (0 .. Byte_Count - 1), Root, File)
+            and then Sec_Rels'Length >= Section_Count (S (0 .. Cell_Count - 1), Root)
+            and then Name_Offsets'Length >= Section_Count (S (0 .. Cell_Count - 1), Root));
 
 end Lw.Images.Reader;
