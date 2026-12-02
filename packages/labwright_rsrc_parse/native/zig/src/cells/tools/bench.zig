@@ -13,7 +13,7 @@ const usage_exit = 2;
 
 const Builder = std.meta.Child(@typeInfo(@TypeOf(lw.heap.walkHeaps)).@"fn".param_types[0].?);
 
-const Variant = enum { today_inflate, no_heaps, today_full, today_layers, cells_gated, cells_ungated, cells_gated_top, cells_ungated_top, emit_inflated, emit_stored, summary, traverse };
+const Variant = enum { today_inflate, no_heaps, today_full, today_layers, cells_gated, cells_ungated, cells_gated_top, cells_ungated_top, cells_heaps_top, emit_inflated, emit_stored, summary, traverse };
 
 const Sizes = struct { file: u64 = 0, allocated: u64 = 0 };
 
@@ -112,6 +112,7 @@ fn run(io: std.Io, gpa: Allocator, files: []const []const u8, variant: Variant, 
             .cells_ungated => cellsParse(gpa, &codec, file, .{ .gate = false }, null),
             .cells_gated_top => cellsParse(gpa, &codec, file, .{ .depth = 0 }, null),
             .cells_ungated_top => cellsParse(gpa, &codec, file, .{ .gate = false, .depth = 0 }, null),
+            .cells_heaps_top => cellsParse(gpa, &codec, file, .{ .depth = 0, .sections = false }, null),
             .summary, .traverse => {
                 var store: Store = .init(gpa);
                 defer store.deinit();

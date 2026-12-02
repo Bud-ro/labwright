@@ -28,6 +28,13 @@ enum CellKind {
   real,
   string,
   words,
+  record,
+  blob,
+  constant,
+  zeros,
+  count,
+  length,
+  copy,
 }
 
 enum CellStatus { ok, outOfMemory, tooLarge, refused, malformed }
