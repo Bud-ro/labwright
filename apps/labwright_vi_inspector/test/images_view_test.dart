@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/image_clipboard.dart';
 import 'package:labwright_vi_inspector/src/images_view.dart';
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
 import 'package:labwright_vi_inspector/src/vi_screen.dart';
+
+import 'rsrc_fixture.dart';
 
 class _FakeImageClipboard implements ImageClipboard {
   final List<Uint8List> writes = [];
@@ -173,19 +176,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ViInspectorScreen(
-          initial: ViSummary(
-            fileType: 'LVIN',
-            creator: 'LBVW',
-            formatVersion: 3,
-            blocks: const ['DSIM'],
-            name: 'imaged.vi',
+          initialDocument: RsrcDocument.parse(
+            rsrcImage([
+              FixtureSection('LVSR', Uint8List(96), name: 'imaged.vi'),
+              FixtureSection('MNGI', _png1x1),
+            ]),
           ),
           initialSource: 'test',
-          initialImages: ViImages(
-            pngs: [
-              EmbeddedPng(tag: 'DSIM', index: 0, stream: ViPngStream(_png1x1)),
-            ],
-          ),
         ),
       ),
     );
@@ -196,7 +193,7 @@ void main() {
   });
 
   testWidgets('the demo VI reports no embedded images', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: ViInspectorScreen()));
+    await tester.pumpWidget(MaterialApp(home: ViInspectorScreen()));
     await tester.tap(find.byKey(const Key('demo')));
     await tester.pump();
     await tester.tap(find.text('Images'));

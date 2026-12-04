@@ -14,6 +14,8 @@ dependencies:
     sdk: flutter
   image: ^4.8.0
   archive: ^4.0.9
+  labwright_rsrc:
+    path: ../../packages/labwright_rsrc
   labwright_rsrc_parse:
     path: ../../packages/labwright_rsrc_parse
   sqlite3: ^3.3.1

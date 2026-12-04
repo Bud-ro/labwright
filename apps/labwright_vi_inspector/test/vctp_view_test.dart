@@ -2,8 +2,14 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
 import 'package:labwright_vi_inspector/src/vctp_view.dart';
+
+import 'rsrc_fixture.dart';
+
+RsrcDocument _doc(List<int> body) =>
+    RsrcDocument.parse(rsrcImage([FixtureSection('VCTP', body)]));
 
 final Uint8List _body = Uint8List.fromList(const [
   0x00, 0x00, 0x00, 0x03, // count = 3
@@ -29,7 +35,7 @@ void main() {
   testWidgets('selecting a type highlights its byte span and names the field', (
     tester,
   ) async {
-    await _pump(tester, VctpCorrelationView(body: _body));
+    await _pump(tester, VctpCorrelationView(document: _doc(_body)));
     expect(_highlightedCells(tester), 0);
 
     await tester.tap(find.byKey(const ValueKey('vctp-type-1')));
@@ -38,7 +44,7 @@ void main() {
     expect(_highlightedCells(tester), greaterThanOrEqualTo(12));
     expect(find.textContaining('Descriptor #1'), findsOneWidget);
     expect(find.textContaining('boolean'), findsWidgets);
-    expect(find.textContaining('descriptor length (u16)'), findsOneWidget);
+    expect(find.textContaining('label: "abc"'), findsOneWidget);
   });
 
   testWidgets('a body that does not frame shows an honest empty state', (
@@ -46,7 +52,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      VctpCorrelationView(body: Uint8List.fromList(const [0, 0, 0, 0])),
+      VctpCorrelationView(document: _doc(const [0, 0, 0, 0])),
     );
     expect(find.textContaining('did not frame'), findsOneWidget);
   });

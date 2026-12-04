@@ -1,23 +1,29 @@
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+
+import 'library_gaps.dart';
 
 class ViLoad {
-  const ViLoad.ok(this.summary) : error = null;
-  const ViLoad.failed(this.error) : summary = null;
+  const ViLoad.ok(RsrcDocument this.document) : error = null;
+  const ViLoad.failed(String this.error) : document = null;
 
-  final ViSummary? summary;
+  final RsrcDocument? document;
   final String? error;
 
-  bool get isOk => summary != null;
+  bool get isOk => document != null;
 }
 
-ViLoad summarize(Uint8List bytes) {
+const String kNoEmbeddedViMessage =
+    'This PNG carries no embedded VI (no niVI chunk) — only VI-snippet PNGs can be opened.';
+
+ViLoad openVi(Uint8List bytes) {
   try {
-    return ViLoad.ok(parseVi(bytes));
-  } on ViFormatException catch (e) {
-    return ViLoad.failed('Not a LabVIEW RSRC (.vi/.ctl) file: ${e.message}');
-  } catch (e) {
-    return ViLoad.failed('Could not parse this file: $e');
+    return ViLoad.ok(RsrcDocument.parse(bytes));
+  } on RsrcException catch (e) {
+    if (looksLikePng(bytes)) return const ViLoad.failed(kNoEmbeddedViMessage);
+    return ViLoad.failed(
+      'Not a LabVIEW RSRC (.vi/.ctl) file: ${e.status.name}',
+    );
   }
 }
