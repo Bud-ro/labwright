@@ -16,12 +16,12 @@ package body Lw.Png is
      (for all I in Big range 0 .. Type_Len - 1 => File (At_Offset + I) = Kind (I))
    with Pre => Kind'Length = Type_Len and then Fits (File'Length, At_Offset, Type_Len);
 
-   procedure Embedded (File : Bytes; Found : out Boolean; Start : out Big; Len : out Big) is
+   procedure Embedded (File : Bytes; Result : out Outcome; Start : out Big; Len : out Big) is
       At_Chunk    : Big := Signature'Length;
       Checksum_At : Big;
       Sum         : U32;
    begin
-      Found := False;
+      Result := Refused;
       Start := 0;
       Len := 0;
       while At_Chunk + Min_Chunk <= File'Length loop
@@ -36,16 +36,20 @@ package body Lw.Png is
             if Sum /= Be32 (File, Checksum_At) then
                return;
             end if;
-            Found := True;
+            Result := Found;
             Start := At_Chunk + Data_At;
             Len := Checksum_At - Start;
             return;
          end if;
          if Kind_Is (File, At_Chunk + Type_At, End_Chunk) then
+            Result := No_File;
             return;
          end if;
          At_Chunk := Checksum_At + Checksum_Len;
       end loop;
+      if At_Chunk = File'Length then
+         Result := No_File;
+      end if;
    end Embedded;
 
 end Lw.Png;

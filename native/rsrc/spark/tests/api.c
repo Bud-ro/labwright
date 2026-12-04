@@ -398,6 +398,7 @@ static void png_wrapper(void) {
   lw_release(d);
   png.p[png.len - 20] ^= 1;
   EXPECT(lw_parse(png.p, png.len, &d) == LW_NOT_RSRC);
+  EXPECT(lw_parse(sig, sizeof sig, &d) == LW_NO_FILE_INSIDE);
   free(png.p);
   free(img.p);
 }
@@ -502,8 +503,8 @@ static void catalogue(void) {
 
 static void refused(void) {
   lw_doc *d = NULL;
-  static const char *inputs[] = {"", "RSRC\r\n", "not a file at all, not at all, no", "\x89PNG\r\n\x1a\n"};
-  for (int i = 0; i < 4; i++) EXPECT(lw_parse((const uint8_t *)inputs[i], strlen(inputs[i]), &d) == LW_NOT_RSRC);
+  static const char *inputs[] = {"", "RSRC\r\n", "not a file at all, not at all, no"};
+  for (int i = 0; i < 3; i++) EXPECT(lw_parse((const uint8_t *)inputs[i], strlen(inputs[i]), &d) == LW_NOT_RSRC);
 }
 
 int main(void) {

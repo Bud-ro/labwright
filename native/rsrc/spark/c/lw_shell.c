@@ -11,7 +11,7 @@
 
 enum { BUILD_OK, BUILD_NOT_RSRC, BUILD_TOO_LARGE, BUILD_NO_ROOM };
 enum { EMIT_OK, EMIT_TOO_SMALL, EMIT_TOO_LARGE, EMIT_INVALID };
-enum { PNG_NONE, PNG_FOUND, PNG_REFUSED };
+enum { PNG_NONE, PNG_FOUND, PNG_REFUSED, PNG_NO_FILE };
 enum { HEADER_LEN = 32, LENGTH_WORD = 4, MAX_DEPTH = 8, DEFLATE_LEVEL = 6, FILE_ROWS = 1 };
 enum { REASON_HEAP_TOO_SHORT = 0, REASON_NESTED_FILE_REFUSED = 11 };
 enum { RULE_ROW_RANGE = 12, RULE_SPAN_RANGE = 13, RULE_TABLE_CODE = 14 };
@@ -625,6 +625,7 @@ LW_EXPORT lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc) {
   uint64_t start = 0, image_len = 0;
   lw_spark_png(bytes, len > UINT32_MAX ? UINT32_MAX : len, &found, &start, &image_len);
   if (found == PNG_REFUSED) return LW_NOT_RSRC;
+  if (found == PNG_NO_FILE) return LW_NO_FILE_INSIDE;
   if (found == PNG_FOUND) return parse_image(bytes + start, (size_t)image_len, LW_WRAPPER_PNG, 0, doc);
   return parse_image(bytes, len, LW_WRAPPER_NONE, 0, doc);
 }

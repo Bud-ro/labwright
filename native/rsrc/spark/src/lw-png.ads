@@ -7,7 +7,11 @@ is
    function Is_Png (File : Bytes) return Boolean is
      (File'Length >= Signature'Length and then (for all I in Signature'Range => File (I) = Signature (I)));
 
-   procedure Embedded (File : Bytes; Found : out Boolean; Start : out Big; Len : out Big) with
-     Post => (if Found then Fits (File'Length, Start, Len));
+   type Outcome is (Found, Refused, No_File);
+
+   Outcome_Codes : constant array (Outcome) of U32 := [Found => 1, Refused => 2, No_File => 3];
+
+   procedure Embedded (File : Bytes; Result : out Outcome; Start : out Big; Len : out Big) with
+     Post => (if Result = Found then Fits (File'Length, Start, Len));
 
 end Lw.Png;

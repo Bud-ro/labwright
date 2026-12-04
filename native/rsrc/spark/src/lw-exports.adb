@@ -21,7 +21,8 @@ package body Lw.Exports is
    function Larger (Left : U64; Right : U64) return U64 is (if Left > Right then Left else Right);
 
    procedure Png (File : All_Bytes; File_Len : U64; Found : out U32; Start : out U64; Len : out U64) is
-      Is_Found : Boolean;
+      use type Lw.Png.Outcome;
+      Result   : Lw.Png.Outcome;
       At_Image : Big;
       Image    : Big;
    begin
@@ -31,13 +32,11 @@ package body Lw.Exports is
       if not Counted (File_Len) or else not Lw.Png.Is_Png (File (0 .. Last_Of (File_Len))) then
          return;
       end if;
-      Lw.Png.Embedded (File (0 .. Last_Of (File_Len)), Is_Found, At_Image, Image);
-      if Is_Found then
-         Found := 1;
+      Lw.Png.Embedded (File (0 .. Last_Of (File_Len)), Result, At_Image, Image);
+      Found := Lw.Png.Outcome_Codes (Result);
+      if Result = Lw.Png.Found then
          Start := U64 (At_Image);
          Len := U64 (Image);
-      else
-         Found := 2;
       end if;
    end Png;
 
