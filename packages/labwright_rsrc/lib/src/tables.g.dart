@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 10;
+const int lwAbiVersion = 11;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -7541,32 +7541,36 @@ final class LwWireEndRows extends LwRows {
   LwWireEndRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 16;
+  static const int rowSize = 20;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.wireEnds;
   @override
-  List<String> get fieldNames => const ['wire', 'terminal', 'object', 'oid'];
+  List<String> get fieldNames => const ['wire', 'terminal', 'object', 'oid', 'type'];
   LwWireEnd operator [](int i) => LwWireEnd._((this, i));
 
   /// The wire. Rows of [LwWireRows].
-  int wire(int i) => _u32[i * 4];
+  int wire(int i) => _u32[i * 5];
 
   /// The terminal it names, or LW_NONE. Rows of [LwTerminalRows].
-  int terminal(int i) => _u32[i * 4 + 1];
+  int terminal(int i) => _u32[i * 5 + 1];
 
   /// The object it names, or LW_NONE. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 4 + 2];
+  int object(int i) => _u32[i * 5 + 2];
 
   /// The oid it names.
-  int oid(int i) => _u32[i * 4 + 3];
+  int oid(int i) => _u32[i * 5 + 3];
+
+  /// What this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire. Rows of [LwTypeRows].
+  int type(int i) => _u32[i * 5 + 4];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => wire(i),
     1 => terminal(i),
     2 => object(i),
     3 => oid(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
+    4 => type(i),
+    _ => throw RangeError.range(f, 0, 4, 'f'),
   };
 }
 
@@ -7598,6 +7602,13 @@ extension type const LwWireEnd._((LwWireEndRows, int) _r) {
 
   /// The oid it names.
   int get oid => _r.$1.oid(_r.$2);
+
+  /// What this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire. Rows of [LwTypeRows].
+  int get type => _r.$1.type(_r.$2);
+  LwType? get typeRow {
+    final at = _r.$1.type(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.types[at];
+  }
 }
 
 /// The straight runs of the wires, placed on the diagram.
