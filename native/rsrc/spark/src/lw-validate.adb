@@ -149,6 +149,10 @@ package body Lw.Validate is
                Why := On_Section (F_Body, R, Section_Body);
                return;
             end if;
+         elsif S.Body_Table = Code (T_Type_Pool) or else S.Body_Table = Code (T_Type_Map)
+           or else S.Body_Table = Code (T_Heap_Types)
+         then
+            null;
          else
             Why := On_Section (F_Body_Table, R, Section_Body);
             return;

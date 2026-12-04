@@ -44,7 +44,11 @@ extern void lw_spark_frame(const uint8_t *content, uint64_t content_len, uint32_
 extern void lw_spark_emit(const lw_file *file, const lw_section *sections, uint64_t section_count,
                           const lw_deviation *deviations, uint64_t deviation_count, const lw_heap *heaps,
                           uint64_t heap_count, const lw_record *records, uint64_t record_count, const lw_item *items,
-                          uint64_t item_count, const lw_opaque *opaques, uint64_t opaque_count, const uint8_t *pool,
+                          uint64_t item_count, const lw_opaque *opaques, uint64_t opaque_count, const lw_type *type_rows, uint64_t type_count, const lw_word *word_rows,
+                          uint64_t word_count, const lw_text *text_rows, uint64_t text_count, const lw_type_pool *pools,
+                          uint64_t pool_count, const lw_type_map *maps, uint64_t map_count,
+                          const lw_type_map_entry *entries, uint64_t entry_count, const lw_heap_types *heap_types,
+                          uint64_t heap_types_count, uint32_t *type_dev, const uint8_t *pool,
                           uint64_t pool_len, const uint8_t *ext, uint64_t ext_len, const uint32_t *ext_at,
                           const uint32_t *ext_size, uint32_t *order, uint32_t *by_name, uint32_t *names,
                           uint32_t *sec_rels, uint32_t *gap_dev, uint32_t *word8_dev, uint32_t *word16_dev,
@@ -54,10 +58,49 @@ extern void lw_spark_extents(const lw_section *sections, uint64_t section_count,
                              uint64_t deviation_count, const lw_heap *heaps, uint64_t heap_count,
                              const lw_record *records, uint64_t record_count, const lw_item *items,
                              uint64_t item_count, const lw_opaque *opaques, uint64_t opaque_count,
+                             const lw_type *type_rows, uint64_t type_count, const lw_word *word_rows,
+                          uint64_t word_count, const lw_text *text_rows, uint64_t text_count, const lw_type_pool *pools,
+                          uint64_t pool_count, const lw_type_map *maps, uint64_t map_count,
+                          const lw_type_map_entry *entries, uint64_t entry_count, const lw_heap_types *heap_types,
+                          uint64_t heap_types_count, uint32_t *type_dev, const uint8_t *pool, uint64_t pool_len,
                              const uint32_t *ext_size, uint32_t *order, uint32_t *by_name, uint32_t *names,
                              uint32_t *gap_dev, uint32_t *word8_dev, uint32_t *word16_dev, uint32_t *payloads,
                              uint32_t *heap_dev, uint32_t *scopes, uint64_t scope_cap, lw_extent *marks,
                              uint64_t mark_cap, uint64_t *mark_count, uint32_t *state);
+extern void lw_spark_convert(lw_section *sections, uint64_t section_count, lw_opaque *opaques, uint64_t *opaque_count,
+                             const uint8_t *pool, uint64_t pool_len, uint8_t *scratch, uint8_t *echo,
+                             uint64_t scratch_cap, lw_type *types, uint64_t type_cap, uint64_t *type_count,
+                             lw_word *words, uint64_t word_cap, uint64_t *word_count, lw_text *texts,
+                             uint64_t text_cap, uint64_t *text_count, lw_deviation *deviations,
+                             uint64_t deviation_cap, uint64_t *deviation_count, uint32_t *pend_row,
+                             uint32_t *pend_at, uint32_t *pend_end, uint32_t *type_dev, lw_type_pool *pools,
+                             uint64_t pool_cap, uint64_t *pool_count, lw_type_map *maps, uint64_t map_cap,
+                             uint64_t *map_count, lw_type_map_entry *entries, uint64_t entry_cap,
+                             uint64_t *entry_count, lw_heap_types *heap_types, uint64_t heap_types_cap,
+                             uint64_t *heap_types_count, lw_fault *faults, uint64_t fault_cap,
+                             uint64_t *fault_count, uint8_t *dropped, uint32_t *renumber, uint32_t *state);
+extern void lw_spark_validate_typed(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
+                                    uint64_t deviation_count, const lw_type *types, uint64_t type_count,
+                                    const lw_word *words, uint64_t word_count, const lw_text *texts,
+                                    uint64_t text_count, const lw_type_pool *pools, uint64_t pool_count,
+                                    const lw_type_map *maps, uint64_t map_count, const lw_type_map_entry *entries,
+                                    uint64_t entry_count, const lw_heap_types *heap_types,
+                                    uint64_t heap_types_count, const uint8_t *pool, uint64_t pool_len,
+                                    uint8_t *owned, uint32_t *type_dev, uint32_t *refused, lw_refusal *why);
+#define TYPED_ROWS(doc)                                                                                         \
+  rows_of(doc, LW_T_TYPE), count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD),         \
+      rows_of(doc, LW_T_TEXT), count_of(doc, LW_T_TEXT), rows_of(doc, LW_T_TYPE_POOL),                          \
+      count_of(doc, LW_T_TYPE_POOL), rows_of(doc, LW_T_TYPE_MAP), count_of(doc, LW_T_TYPE_MAP),                 \
+      rows_of(doc, LW_T_TYPE_MAP_ENTRY), count_of(doc, LW_T_TYPE_MAP_ENTRY), rows_of(doc, LW_T_HEAP_TYPES),     \
+      count_of(doc, LW_T_HEAP_TYPES)
+extern void lw_spark_typed_body(const lw_section *section, const lw_type *type_rows, uint64_t type_count,
+                                const lw_word *word_rows, uint64_t word_count, const lw_text *text_rows,
+                                uint64_t text_count, const lw_type_pool *pools, uint64_t pool_count,
+                                const lw_type_map *maps, uint64_t map_count, const lw_type_map_entry *entries,
+                                uint64_t entry_count, const lw_heap_types *heap_types, uint64_t heap_types_count,
+                                uint32_t *type_dev, const lw_deviation *deviations, uint64_t deviation_count,
+                                const uint8_t *pool, uint64_t pool_len, uint8_t *target,
+                                uint64_t target_cap, uint64_t *total, uint32_t *state);
 extern const void *lw_catalogue_rows(uint16_t table, uint32_t *count);
 extern void lw_spark_heap_body(uint64_t heap_index, const lw_heap *heaps, uint64_t heap_count,
                                const lw_record *records, uint64_t record_count, const lw_item *items,
@@ -222,6 +265,7 @@ static void *fitted(vec *v, size_t size) {
 typedef struct builder {
   lw_file file;
   vec section, opaque, deviation, heap, record, item, fault, pool, inners;
+  vec type, word, text, type_pool, type_map, type_map_entry, heap_types;
 } builder;
 
 static void builder_free(builder *b) {
@@ -233,6 +277,13 @@ static void builder_free(builder *b) {
   free(b->item.p);
   free(b->fault.p);
   free(b->pool.p);
+  free(b->type.p);
+  free(b->word.p);
+  free(b->text.p);
+  free(b->type_pool.p);
+  free(b->type_map.p);
+  free(b->type_map_entry.p);
+  free(b->heap_types.p);
   for (size_t i = 0; i < b->inners.len; i++) lw_release(((lw_doc **)b->inners.p)[i]);
   free(b->inners.p);
 }
@@ -265,6 +316,13 @@ static lw_status finish(builder *b, lw_doc **out) {
   ok = ok && put_table(d, LW_T_RECORD, &b->record, sizeof(lw_record));
   ok = ok && put_table(d, LW_T_ITEM, &b->item, sizeof(lw_item));
   ok = ok && put_table(d, LW_T_FAULT, &b->fault, sizeof(lw_fault));
+  ok = ok && put_table(d, LW_T_TYPE, &b->type, sizeof(lw_type));
+  ok = ok && put_table(d, LW_T_WORD, &b->word, sizeof(lw_word));
+  ok = ok && put_table(d, LW_T_TEXT, &b->text, sizeof(lw_text));
+  ok = ok && put_table(d, LW_T_TYPE_POOL, &b->type_pool, sizeof(lw_type_pool));
+  ok = ok && put_table(d, LW_T_TYPE_MAP, &b->type_map, sizeof(lw_type_map));
+  ok = ok && put_table(d, LW_T_TYPE_MAP_ENTRY, &b->type_map_entry, sizeof(lw_type_map_entry));
+  ok = ok && put_table(d, LW_T_HEAP_TYPES, &b->heap_types, sizeof(lw_heap_types));
   if (ok && b->pool.len) {
     size_t len = b->pool.len;
     d->pool = pool_take(fitted(&b->pool, 1), len);
@@ -440,6 +498,65 @@ static lw_status read_body(builder *b, scratch *s, const uint8_t *payload, size_
   return push(&b->opaque, &o, sizeof o) ? LW_OK : LW_OUT_OF_MEMORY;
 }
 
+#define TAG_VCTP 0x56435450u
+#define TAG_TM80 0x544d3830u
+#define TAG_DTHP 0x44544850u
+
+static lw_status convert(builder *b) {
+  const lw_section *secs = b->section.p;
+  const lw_opaque *ops = b->opaque.p;
+  uint64_t total = 0, widest = 0;
+  for (size_t r = 0; r < b->section.len; r++) {
+    uint32_t tag = secs[r].tag;
+    if (secs[r].body_table != LW_T_OPAQUE || (tag != TAG_VCTP && tag != TAG_TM80 && tag != TAG_DTHP)) continue;
+    uint64_t len = ops[secs[r].body].bytes.len;
+    total += len;
+    if (len > widest) widest = len;
+  }
+  if (total == 0) return LW_OK;
+  uint64_t types = total / 2 + 1, words = total / 2 + 1, texts = total + 1, sections = b->section.len + 1;
+  size_t opaques = b->opaque.len + 1;
+  if (!reserve(&b->type, types, sizeof(lw_type)) || !reserve(&b->word, words, sizeof(lw_word)) ||
+      !reserve(&b->text, texts, sizeof(lw_text)) || !reserve(&b->deviation, types, sizeof(lw_deviation)) ||
+      !reserve(&b->type_pool, sections, sizeof(lw_type_pool)) || !reserve(&b->type_map, sections, sizeof(lw_type_map)) ||
+      !reserve(&b->type_map_entry, words, sizeof(lw_type_map_entry)) ||
+      !reserve(&b->heap_types, sections, sizeof(lw_heap_types)) || !reserve(&b->fault, sections, sizeof(lw_fault)))
+    return LW_OUT_OF_MEMORY;
+  uint8_t *scratch = malloc((size_t)widest * 2 + 2 + opaques);
+  uint32_t *w = malloc(((size_t)b->type.cap * 4 + opaques) * sizeof(uint32_t));
+  lw_status st = LW_OUT_OF_MEMORY;
+  if (scratch && w) {
+    uint64_t opaque_count = b->opaque.len, type_count = b->type.len, word_count = b->word.len, text_count = b->text.len,
+             dev_count = b->deviation.len, pool_count = b->type_pool.len, map_count = b->type_map.len,
+             entry_count = b->type_map_entry.len, heap_types_count = b->heap_types.len, fault_count = b->fault.len;
+    uint32_t state = 0, *pend_row = w, *pend_at = w + b->type.cap, *pend_end = pend_at + b->type.cap,
+             *type_dev = pend_end + b->type.cap, *renumber = type_dev + b->type.cap;
+    lw_spark_convert(b->section.p, b->section.len, b->opaque.p, &opaque_count, b->pool.p, b->pool.len, scratch,
+                     scratch + widest + 1, widest + 1, b->type.p, b->type.cap, &type_count, b->word.p, b->word.cap,
+                     &word_count, b->text.p, b->text.cap, &text_count, b->deviation.p, b->deviation.cap, &dev_count,
+                     pend_row, pend_at, pend_end, type_dev, b->type_pool.p, b->type_pool.cap, &pool_count,
+                     b->type_map.p, b->type_map.cap, &map_count, b->type_map_entry.p, b->type_map_entry.cap,
+                     &entry_count, b->heap_types.p, b->heap_types.cap, &heap_types_count, b->fault.p, b->fault.cap,
+                     &fault_count, scratch + 2 * widest + 2, renumber, &state);
+    st = build_status(state);
+    if (st == LW_OK) {
+      b->opaque.len = opaque_count;
+      b->type.len = type_count;
+      b->word.len = word_count;
+      b->text.len = text_count;
+      b->deviation.len = dev_count;
+      b->type_pool.len = pool_count;
+      b->type_map.len = map_count;
+      b->type_map_entry.len = entry_count;
+      b->heap_types.len = heap_types_count;
+      b->fault.len = fault_count;
+    }
+  }
+  free(scratch);
+  free(w);
+  return st;
+}
+
 static lw_status parse_image(const uint8_t *image, size_t len, uint16_t wrapper, uint32_t depth, lw_doc **out) {
   uint64_t n = 0;
   uint32_t state = 0;
@@ -478,6 +595,7 @@ static lw_status parse_image(const uint8_t *image, size_t len, uint16_t wrapper,
   st = LW_OK;
   for (uint32_t r = 0; r < n && st == LW_OK; r++)
     st = read_body(&b, &s, image + stored_at[r], stored_len[r], r, depth, &inflated_total);
+  if (st == LW_OK) st = convert(&b);
   if (st == LW_OK) st = finish(&b, out);
 done:
   free(stored_at);
@@ -671,7 +789,27 @@ static lw_status heap_bytes(const lw_doc *doc, uint32_t heap, uint32_t *scopes, 
   return LW_OK;
 }
 
-static lw_status external(const lw_doc *doc, lw_emit_form form, emit_ext *e, uint32_t *scopes) {
+static lw_status typed_bytes(const lw_doc *doc, uint32_t row, uint32_t *type_dev, uint8_t **body, size_t *len) {
+  uint64_t total = 0;
+  uint32_t state = 0;
+  uint8_t none = 0;
+  lw_spark_typed_body(&((const lw_section *)rows_of(doc, LW_T_SECTION))[row], TYPED_ROWS(doc), type_dev,
+                      rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), pool_bytes(doc), pool_len(doc), &none, 0, &total, &state);
+  if (state != EMIT_TOO_SMALL && state != EMIT_OK) return emit_status(state);
+  *body = malloc(total ? (size_t)total : 1);
+  if (!*body) return LW_OUT_OF_MEMORY;
+  lw_spark_typed_body(&((const lw_section *)rows_of(doc, LW_T_SECTION))[row], TYPED_ROWS(doc), type_dev,
+                      rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), pool_bytes(doc), pool_len(doc), *body, total, &total, &state);
+  *len = (size_t)total;
+  if (state != EMIT_OK) {
+    free(*body);
+    *body = NULL;
+    return emit_status(state);
+  }
+  return LW_OK;
+}
+
+static lw_status external(const lw_doc *doc, lw_emit_form form, emit_ext *e, uint32_t *scopes, uint32_t *type_dev) {
   uint32_t n = count_of(doc, LW_T_SECTION);
   const lw_section *sections = rows_of(doc, LW_T_SECTION);
   for (uint32_t r = 0; r < n; r++) {
@@ -695,6 +833,12 @@ static lw_status external(const lw_doc *doc, lw_emit_form form, emit_ext *e, uin
       st = heap_bytes(doc, s->body, scopes, &body, &len);
       if (st == LW_OK) st = envelope(e, body, len, r);
       free(body);
+    } else if (s->body_table == LW_T_TYPE_POOL || s->body_table == LW_T_TYPE_MAP || s->body_table == LW_T_HEAP_TYPES) {
+      uint8_t *body = NULL;
+      size_t len = 0;
+      st = typed_bytes(doc, r, type_dev, &body, &len);
+      if (st == LW_OK) st = envelope(e, body, len, r);
+      free(body);
     } else {
       if (s->body >= count_of(doc, LW_T_OPAQUE)) return LW_NOT_RSRC;
       lw_span span = ((const lw_opaque *)rows_of(doc, LW_T_OPAQUE))[s->body].bytes;
@@ -712,7 +856,7 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, 
   if (!doc) return LW_NOT_RSRC;
   if (count_of(doc, LW_T_FILE) != FILE_ROWS) return LW_NOT_RSRC;
   uint32_t n = count_of(doc, LW_T_SECTION), h = count_of(doc, LW_T_HEAP), records = count_of(doc, LW_T_RECORD);
-  size_t words = (size_t)n * EMIT_SECTION_WORDS + h + records + 1;
+  size_t words = (size_t)n * EMIT_SECTION_WORDS + h + records + count_of(doc, LW_T_TYPE) + 1;
   uint32_t *w = malloc(words * sizeof *w);
   if (!w) return LW_OUT_OF_MEMORY;
   emit_ext e;
@@ -721,8 +865,8 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, 
   e.size = w + n;
   uint32_t *order = e.size + n, *by_name = order + n, *names = by_name + n, *sec_rels = names + n,
            *gap_dev = sec_rels + n, *word8_dev = gap_dev + n, *word16_dev = word8_dev + n, *payloads = word16_dev + n,
-           *heap_dev = payloads + n, *scopes = heap_dev + h;
-  lw_status st = external(doc, form, &e, scopes);
+           *heap_dev = payloads + n, *scopes = heap_dev + h, *type_dev = scopes + records;
+  lw_status st = external(doc, form, &e, scopes, type_dev);
   if (st == LW_OK) {
     static uint8_t none = 0;
     uint64_t total = 0;
@@ -731,7 +875,11 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, 
     lw_spark_emit(rows_of(doc, LW_T_FILE), rows_of(doc, LW_T_SECTION), n, rows_of(doc, LW_T_DEVIATION),
                   count_of(doc, LW_T_DEVIATION), rows_of(doc, LW_T_HEAP), h, rows_of(doc, LW_T_RECORD), records,
                   rows_of(doc, LW_T_ITEM), count_of(doc, LW_T_ITEM), rows_of(doc, LW_T_OPAQUE),
-                  count_of(doc, LW_T_OPAQUE), pool_bytes(doc), pool_len(doc), e.bytes.p ? e.bytes.p : &none,
+                  count_of(doc, LW_T_OPAQUE), rows_of(doc, LW_T_TYPE), count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_WORD),
+                  count_of(doc, LW_T_WORD), rows_of(doc, LW_T_TEXT), count_of(doc, LW_T_TEXT),
+                  rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL), rows_of(doc, LW_T_TYPE_MAP),
+                  count_of(doc, LW_T_TYPE_MAP), rows_of(doc, LW_T_TYPE_MAP_ENTRY), count_of(doc, LW_T_TYPE_MAP_ENTRY),
+                  rows_of(doc, LW_T_HEAP_TYPES), count_of(doc, LW_T_HEAP_TYPES), type_dev, pool_bytes(doc), pool_len(doc), e.bytes.p ? e.bytes.p : &none,
                   e.bytes.len, e.at, e.size, order, by_name, names, sec_rels, gap_dev, word8_dev, word16_dev, payloads,
                   heap_dev, scopes, records, out ? out : &none, cap > UINT32_MAX ? UINT32_MAX : cap, &total, &state);
     st = emit_status(state);
@@ -748,8 +896,11 @@ enum { EXTENT_SECTION_WORDS = 10, EXTENT_FILE_MARKS = 8, EXTENT_SECTION_MARKS = 
 static block *compute_extents(const lw_doc *doc) {
   uint32_t n = count_of(doc, LW_T_SECTION), h = count_of(doc, LW_T_HEAP), records = count_of(doc, LW_T_RECORD),
            items = count_of(doc, LW_T_ITEM);
-  size_t words = (size_t)n * EXTENT_SECTION_WORDS + h + records + 1;
-  uint64_t cap = EXTENT_FILE_MARKS + (uint64_t)EXTENT_SECTION_MARKS * n + (uint64_t)EXTENT_HEAP_MARKS * h + records + items;
+  size_t words = (size_t)n * EXTENT_SECTION_WORDS + h + records + count_of(doc, LW_T_TYPE) + 1;
+  uint64_t cap = EXTENT_FILE_MARKS + (uint64_t)EXTENT_SECTION_MARKS * n + (uint64_t)EXTENT_HEAP_MARKS * h + records + items +
+                 (uint64_t)count_of(doc, LW_T_TYPE) + count_of(doc, LW_T_WORD) + count_of(doc, LW_T_TEXT) +
+                 count_of(doc, LW_T_TYPE_MAP_ENTRY) + 2 * (uint64_t)count_of(doc, LW_T_TYPE_POOL) +
+                 count_of(doc, LW_T_TYPE_MAP) + count_of(doc, LW_T_HEAP_TYPES) + count_of(doc, LW_T_DEVIATION);
   uint32_t *w = malloc(words * sizeof *w);
   lw_extent *marks = malloc((size_t)cap * sizeof *marks);
   emit_ext e;
@@ -760,13 +911,18 @@ static block *compute_extents(const lw_doc *doc) {
     e.size = w + n;
     uint32_t *order = e.size + n, *by_name = order + n, *names = by_name + n, *gap_dev = names + n,
              *word8_dev = gap_dev + n, *word16_dev = word8_dev + n, *payloads = word16_dev + n, *heap_dev = payloads + n,
-             *scopes = heap_dev + h;
-    if (external(doc, LW_EMIT_INFLATED, &e, scopes) == LW_OK) {
+             *scopes = heap_dev + h, *type_dev = scopes + records;
+    if (external(doc, LW_EMIT_INFLATED, &e, scopes, type_dev) == LW_OK) {
       uint64_t count = 0;
       uint32_t state = 0;
       lw_spark_extents(rows_of(doc, LW_T_SECTION), n, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION),
                        rows_of(doc, LW_T_HEAP), h, rows_of(doc, LW_T_RECORD), records, rows_of(doc, LW_T_ITEM), items,
-                       rows_of(doc, LW_T_OPAQUE), count_of(doc, LW_T_OPAQUE), e.size, order, by_name, names, gap_dev,
+                       rows_of(doc, LW_T_OPAQUE), count_of(doc, LW_T_OPAQUE), rows_of(doc, LW_T_TYPE), count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_WORD),
+                  count_of(doc, LW_T_WORD), rows_of(doc, LW_T_TEXT), count_of(doc, LW_T_TEXT),
+                  rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL), rows_of(doc, LW_T_TYPE_MAP),
+                  count_of(doc, LW_T_TYPE_MAP), rows_of(doc, LW_T_TYPE_MAP_ENTRY), count_of(doc, LW_T_TYPE_MAP_ENTRY),
+                  rows_of(doc, LW_T_HEAP_TYPES), count_of(doc, LW_T_HEAP_TYPES), type_dev, pool_bytes(doc),
+                       pool_len(doc), e.size, order, by_name, names, gap_dev,
                        word8_dev, word16_dev, payloads, heap_dev, scopes, records, marks, cap, &count, &state);
       if (state == EMIT_OK) {
         void *fitted_marks = count ? realloc(marks, (size_t)count * sizeof *marks) : NULL;
@@ -938,6 +1094,21 @@ static lw_status validate(const lw_doc *d, lw_refusal *why, int *refused) {
                       words + widest, &is_refused, why);
     *refused = is_refused != 0;
     st = LW_OK;
+  }
+  if (st == LW_OK && !*refused) {
+    uint64_t owners = (uint64_t)count_of(d, LW_T_TYPE_POOL) + count_of(d, LW_T_TYPE_MAP) + count_of(d, LW_T_HEAP_TYPES);
+    uint8_t *owned = malloc((size_t)owners + 1);
+    uint32_t *type_dev = malloc(((size_t)count_of(d, LW_T_TYPE) + 1) * sizeof *type_dev);
+    if (owned && type_dev) {
+      uint32_t is_refused = 0;
+      lw_spark_validate_typed(rows_of(d, LW_T_SECTION), n, rows_of(d, LW_T_DEVIATION), m, TYPED_ROWS(d),
+                              pool_bytes(d), pool_len(d), owned, type_dev, &is_refused, why);
+      *refused = is_refused != 0;
+    } else {
+      st = LW_OUT_OF_MEMORY;
+    }
+    free(owned);
+    free(type_dev);
   }
   free(words);
   free(key);

@@ -2,6 +2,7 @@ with Lw.Octets;      use Lw.Octets;
 with Lw.Heap_Format; use Lw.Heap_Format;
 with Lw.Cursor;      use Lw.Cursor;
 with Lw.Heap_Spec;
+with Lw.Heap_Stream_Lemmas; use Lw.Heap_Stream_Lemmas;
 
 package body Lw.Heap_Write is
 
@@ -362,38 +363,85 @@ package body Lw.Heap_Write is
       end case;
    end Write_Record;
 
-   procedure Close_Until
-     (Records     : Record_Table;
-      Row         : Big;
-      Scopes      : Words;
-      Scope_Count : in out Big;
-      Target      : in out Bytes;
-      Pos         : in out Big;
-      Limit       : Big;
-      Ok          : in out Boolean)
+   procedure Pop
+     (Records : Record_Table;
+      First   : Big;
+      K       : Big;
+      Scopes  : Words;
+      Depth   : in out Big;
+      Target  : in out Bytes;
+      Pos     : in out Big;
+      Limit   : Big;
+      Ok      : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0 and then Scope_Count in 0 .. Scopes'Length,
-     Post => Pos >= 0 and then Scope_Count in 0 .. Scopes'Length
+     Pre                => Limit <= Target'Length and then Pos in 0 .. Limit and then Pos <= U32_Last
+       and then First <= Records'Length and then Stack_Ok (Records, First, Scopes, Depth),
+     Post               => Stack_Ok (Records, First, Scopes, Depth'Old)
+       and then Depth in 0 .. Depth'Old and then Stack_Ok (Records, First, Scopes, Depth) and then Pos >= 0
+       and then Top_Of (Scopes, Depth'Old, First) in First - 1 .. Records'Length - 1
+       and then (if Ok then
+                   Pos <= Limit
+                   and then Pos = Pos'Old + Pops_Len (Records, First, Top_Of (Scopes, Depth'Old, First), K)
+                   and then Kept (Target'Old, Target, Pos'Old, Pos)
+                   and then Pops_Encode (Records, First, Top_Of (Scopes, Depth'Old, First), K, Target, Pos'Old)
+                   and then Top_Of (Scopes, Depth, First)
+                            = Inner (Records, First, Top_Of (Scopes, Depth'Old, First), K)),
+     Subprogram_Variant => (Decreases => Depth)
    is
-      Top  : Big;
-      Open : Record_Row;
+      T            : Big;
+      Before_Close : Bytes (Target'Range) with Ghost;
+      Start        : Big with Ghost;
    begin
-      while Ok and then Scope_Count > 0 loop
-         pragma Loop_Invariant (Pos >= 0 and then Scope_Count in 1 .. Scopes'Length);
-         pragma Loop_Variant (Decreases => Scope_Count);
-         Top := Big (Scopes (Scope_Count - 1));
-         if Top >= Records'Length then
+      if Depth > 0 then
+         pragma Assert (Big (Scopes (Depth - 1)) in First .. Records'Length - 1);
+      end if;
+      pragma Assert (Top_Of (Scopes, Depth, First) in First - 1 .. Records'Length - 1);
+      if not Ok or else Depth = 0 then
+         return;
+      end if;
+      T := Big (Scopes (Depth - 1));
+      if Big (Records (T).Scope_End) > K then
+         return;
+      end if;
+      Depth := Depth - 1;
+      pragma Assert (Top_Of (Scopes, Depth, First) = Up (Records, First, T));
+      Before_Close := Target;
+      Start := Pos;
+      if not Has (Records (T).Form, Unclosed) then
+         Put_Head (Target, Pos, Limit, Close_First or Page_Of (Records (T).Id), Id_Byte (Records (T).Id), Ok);
+         if not Ok or else Pos > U32_Last or else Pos > Limit then
             Ok := False;
             return;
          end if;
-         Open := Records (Top);
-         exit when Big (Open.Scope_End) > Row;
-         Scope_Count := Scope_Count - 1;
-         if not Has (Open.Form, Unclosed) then
-            Put_Head (Target, Pos, Limit, Close_First or Page_Of (Open.Id), Id_Byte (Open.Id), Ok);
+      end if;
+      declare
+         Mid   : constant Big := Pos with Ghost;
+         Inner_Before : constant Bytes := Target with Ghost;
+      begin
+         Pop (Records, First, K, Scopes, Depth, Target, Pos, Limit, Ok);
+         if Ok then
+            Kept_Join (Before_Close, Inner_Before, Target, Start, Mid, Pos);
          end if;
-      end loop;
-   end Close_Until;
+      end;
+      pragma Assert
+        (Pops_Len (Records, First, T, K)
+         = (if Closes (Records (T)) then Pair_Len else 0) + Pops_Len (Records, First, Up (Records, First, T), K));
+      pragma Assert (Inner (Records, First, T, K) = Inner (Records, First, Up (Records, First, T), K));
+   end Pop;
+
+   procedure Push (Records : Record_Table; First : Big; I : Big; Scopes : in out Words; Depth : in out Big) with
+     Pre  => Stack_Ok (Records, First, Scopes, Depth) and then Depth < Scopes'Length
+       and then I in First .. Records'Length - 1 and then Opens (Records (I).Shape)
+       and then Up (Records, First, I) = Top_Of (Scopes, Depth, First),
+     Post => Depth = Depth'Old + 1 and then Stack_Ok (Records, First, Scopes, Depth)
+       and then Top_Of (Scopes, Depth, First) = I
+   is
+      Held : constant Words := Scopes with Ghost;
+   begin
+      Scopes (Depth) := U32 (I);
+      Depth := Depth + 1;
+      pragma Assert (for all D in 0 .. Depth - 2 => Scopes (D) = Held (D));
+   end Push;
 
    procedure Write_Body
      (Records    : Record_Table;
@@ -410,15 +458,24 @@ package body Lw.Heap_Write is
       Len        : Big;
       Ok         : out Boolean)
    is
-      Limit       : constant Big := At_Offset + Len;
-      Pos         : Big := At_Offset;
-      Scope_Count : Big := 0;
-      Rec         : Record_Row;
+      Last   : Big;
+      Limit  : Big;
+      Pos    : Big;
+      Depth  : Big := 0;
+      Rec    : Record_Row;
+      Start      : Big with Ghost;
+      Popped     : Big with Ghost;
+      Before_Pop : Bytes (Target'Range) with Ghost;
+      After_Pop  : Bytes (Target'Range) with Ghost;
    begin
-      Ok := Len >= Length_Word and then First <= Records'Length - Count;
+      Ok := Len >= Length_Word and then Len <= U32_Last and then At_Offset <= U32_Last
+        and then First <= Records'Length - Count;
       if not Ok then
          return;
       end if;
+      Last := First + Count;
+      Limit := At_Offset + Len;
+      Pos := At_Offset;
       if Has_Length then
          if Length_Dev.Len /= Length_Word then
             Ok := False;
@@ -428,29 +485,89 @@ package body Lw.Heap_Write is
       else
          Put32 (Target, Pos, Limit, U32 ((Len - Length_Word) mod 2 ** 32), Ok);
       end if;
-      for I in First .. First + Count - 1 loop
-         pragma Loop_Invariant (Pos >= 0 and then Scope_Count in 0 .. Scopes'Length);
-         Close_Until (Records, I, Scopes, Scope_Count, Target, Pos, Limit, Ok);
+      if not Ok or else Pos > Limit then
+         Ok := False;
+         return;
+      end if;
+      pragma Assert (Length_Encodes (Has_Length, Length_Dev, Pool, Target, At_Offset, Len));
+      pragma Assert (Pos = At_Offset + Before (Records, First, Items, First));
+      for I in First .. Last - 1 loop
+         pragma Assert (Top_Of (Scopes, Depth, First) = Top (Records, First, I - 1));
+         Start := Pos;
+         Before_Pop := Target;
+         Pop (Records, First, I, Scopes, Depth, Target, Pos, Limit, Ok);
+         exit when not Ok;
+         pragma Assert (Pops_Len (Records, First, I - 1, I) = Pops_Len (Records, First, Top (Records, First, I - 1), I));
+         pragma Assert
+           (Pops_Encode (Records, First, I - 1, I, Target, Start)
+            = Pops_Encode (Records, First, Top (Records, First, I - 1), I, Target, Start));
+         pragma Assert (Inner (Records, First, I - 1, I) = Inner (Records, First, Top (Records, First, I - 1), I));
+         pragma Assert (Up (Records, First, I) = Top_Of (Scopes, Depth, First));
+         pragma Assert (Pos = At_Offset + Rec_At (Records, First, Items, I));
+         After_Pop := Target;
+         Popped := Pos;
          Rec := Records (I);
          Write_Record (Rec, Items, Pool, Target, Pos, Limit, Ok);
+         exit when not Ok or else Pos > Limit or else Pos > U32_Last;
+         pragma Assert (Size_Of (Rec, Items) = Spec.Size (Rec, Items));
+         pragma Assert (Pos = At_Offset + Before (Records, First, Items, I + 1));
+         Kept_Join (Before_Pop, After_Pop, Target, Start, Popped, Pos);
+         Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Before (Records, First, Items, I));
+         Upto_Bytes (Records, First, Items, Pool, I, Before_Pop, Target, At_Offset);
+         Kept_Same (After_Pop, Target, Popped, Pos, Start, Pops_Len (Records, First, I - 1, I));
+         Pops_Bytes (Records, First, I - 1, I, After_Pop, Target, Start);
+         Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Length_Word);
+         Length_Bytes (Has_Length, Length_Dev, Pool, Before_Pop, Target, At_Offset, Len);
+         pragma Assert (Upto (Records, First, Items, Pool, I + 1, Target, At_Offset));
+         pragma Assert (Stack_Ok (Records, First, Scopes, Depth));
          if Opens (Rec.Shape) then
-            if Scope_Count >= Scopes'Length then
+            if Depth >= Scopes'Length then
                Ok := False;
             else
-               Scopes (Scope_Count) := U32 (I);
-               Scope_Count := Scope_Count + 1;
+               Push (Records, First, I, Scopes, Depth);
+               pragma Assert (Stack_Ok (Records, First, Scopes, Depth));
             end if;
          end if;
          exit when not Ok;
+         pragma Loop_Invariant (Ok and then Pos in At_Offset .. Limit and then Pos <= U32_Last);
+         pragma Loop_Invariant (Pos = At_Offset + Before (Records, First, Items, I + 1));
+         pragma Loop_Invariant (Length_Encodes (Has_Length, Length_Dev, Pool, Target, At_Offset, Len));
+         pragma Loop_Invariant (Upto (Records, First, Items, Pool, I + 1, Target, At_Offset));
+         pragma Loop_Invariant (Stack_Ok (Records, First, Scopes, Depth));
+         pragma Loop_Invariant (Top_Of (Scopes, Depth, First) = Top (Records, First, I));
       end loop;
-      Close_Until (Records, Big'Last, Scopes, Scope_Count, Target, Pos, Limit, Ok);
-      if Scope_Count /= 0 then
+      if not Ok or else Pos > U32_Last or else Pos > Limit then
          Ok := False;
+         return;
       end if;
+      Start := Pos;
+      pragma Assert (Start = At_Offset + Before (Records, First, Items, Last));
+      Before_Pop := Target;
+      Pop (Records, First, Last, Scopes, Depth, Target, Pos, Limit, Ok);
+      if not Ok or else Depth /= 0 then
+         Ok := False;
+         return;
+      end if;
+      pragma Assert (Pops_Len (Records, First, Last - 1, Last)
+                     = Pops_Len (Records, First, Top (Records, First, Last - 1), Last));
+      pragma Assert
+        (Pops_Encode (Records, First, Last - 1, Last, Target, Start)
+         = Pops_Encode (Records, First, Top (Records, First, Last - 1), Last, Target, Start));
+      pragma Assert (Inner (Records, First, Last - 1, Last) = Inner (Records, First, Top (Records, First, Last - 1), Last));
+      After_Pop := Target;
+      Popped := Pos;
       Put_Bytes (Target, Pos, Limit, Pool, Big (Tail.First), Big (Tail.Len), Ok);
-      if Pos /= Limit then
+      if not Ok or else Pos /= Limit then
          Ok := False;
+         return;
       end if;
+      Kept_Join (Before_Pop, After_Pop, Target, Start, Popped, Pos);
+      Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Before (Records, First, Items, Last));
+      Upto_Bytes (Records, First, Items, Pool, Last, Before_Pop, Target, At_Offset);
+      Kept_Same (After_Pop, Target, Popped, Pos, Start, Pops_Len (Records, First, Last - 1, Last));
+      Pops_Bytes (Records, First, Last - 1, Last, After_Pop, Target, Start);
+      Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Length_Word);
+      Length_Bytes (Has_Length, Length_Dev, Pool, Before_Pop, Target, At_Offset, Len);
    end Write_Body;
 
 end Lw.Heap_Write;

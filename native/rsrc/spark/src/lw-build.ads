@@ -26,7 +26,9 @@ is
                    Big (Result.First) = Pool_Len'Old and then Big (Result.Len) = Count
                    and then Pool_Len = Pool_Len'Old + Count
                    and then Lw.Octets.Same (Source, From, Pool, Pool_Len'Old, Count))
-       and then (if State'Old /= Ok then State = State'Old and then Pool_Len = Pool_Len'Old);
+       and then (if State'Old /= Ok then State = State'Old and then Pool_Len = Pool_Len'Old)
+       and then Pool_Len >= Pool_Len'Old
+       and then (for all X in 0 .. Pool_Len'Old - 1 => Pool (X) = Pool'Old (X));
 
    procedure Deviate
      (Deviations      : in out Deviation_Table;
@@ -43,6 +45,18 @@ is
      Pre  => Pool_Len <= Pool'Length and then Deviation_Count <= Deviations'Length
        and then Fits (Source'Length, From, Count),
      Post => Pool_Len <= Pool'Length and then Deviation_Count <= Deviations'Length
-       and then Deviation_Count >= Deviation_Count'Old;
+       and then Deviation_Count >= Deviation_Count'Old and then Pool_Len >= Pool_Len'Old
+       and then (for all X in 0 .. Pool_Len'Old - 1 => Pool (X) = Pool'Old (X))
+       and then (for all X in 0 .. Deviation_Count'Old - 1 => Deviations (X) = Deviations'Old (X))
+       and then (if State = Ok then
+                   Deviation_Count = Deviation_Count'Old + 1
+                   and then Deviations (Deviation_Count'Old).Rule = Code (Broken)
+                   and then Deviations (Deviation_Count'Old).Table = Code (Target (Broken))
+                   and then Deviations (Deviation_Count'Old).Row = Row
+                   and then Big (Deviations (Deviation_Count'Old).Content.Len) = Count
+                   and then Big (Deviations (Deviation_Count'Old).Content.First) + Count <= Pool_Len
+                   and then Lw.Octets.Same
+                              (Source, From, Pool, Big (Deviations (Deviation_Count'Old).Content.First), Count)
+                 else Deviation_Count = Deviation_Count'Old);
 
 end Lw.Build;

@@ -59,6 +59,8 @@ is
    type Heap_Field is (F_Section, F_Records, F_Tail);
    type Record_Field is (F_End, F_Id, F_Shape, F_Form, F_Value, F_Extent);
    type Item_Field is (F_Value, F_Kind);
+   type Type_Field is (F_Code, F_Flags, F_Shape, F_Has_Label, F_Label);
+   type Map_Field is (F_Section, F_Form, F_Pool, F_First, F_Entries);
 
    type Refusal is record
       Table : U16;

@@ -5,6 +5,8 @@ with Lw.Heap_Frame;
 with Lw.Png;
 with Lw.Emit;
 with Lw.Validate;
+with Lw.Typed_Validate;
+with Lw.Type_Write;
 
 package body Lw.Exports is
 
@@ -218,6 +220,21 @@ package body Lw.Exports is
       Item_Count      : U64;
       Opaques         : All_Opaques;
       Opaque_Count    : U64;
+      Type_Rows       : All_Types;
+      Type_Count      : U64;
+      Word_Rows       : All_Word_Rows;
+      Word_Count      : U64;
+      Text_Rows       : All_Text_Rows;
+      Text_Count      : U64;
+      Pools           : All_Pools;
+      Pool_Count      : U64;
+      Maps            : All_Maps;
+      Map_Count       : U64;
+      Entries         : All_Entries;
+      Entry_Count     : U64;
+      Heap_Types      : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Type_Dev        : in out All_Words;
       Pool            : All_Bytes;
       Pool_Len        : U64;
       Ext             : All_Bytes;
@@ -246,7 +263,9 @@ package body Lw.Exports is
       Total := 0;
       if not (Counted (Section_Count) and then Counted (Deviation_Count) and then Counted (Heap_Count)
               and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Opaque_Count)
-              and then Counted (Pool_Len) and then Counted (Ext_Len) and then Counted (Scope_Cap)
+              and then Counted (Type_Count) and then Counted (Word_Count) and then Counted (Text_Count)
+              and then Counted (Pool_Count) and then Counted (Map_Count) and then Counted (Entry_Count)
+              and then Counted (Heap_Types_Count) and then Counted (Pool_Len) and then Counted (Ext_Len) and then Counted (Scope_Cap)
               and then Counted (Target_Cap))
       then
          State := Emit_Code (Lw.Emit.Invalid);
@@ -260,6 +279,14 @@ package body Lw.Exports is
          Records (0 .. Last_Of (Record_Count)),
          Items (0 .. Last_Of (Item_Count)),
          Opaques (0 .. Last_Of (Opaque_Count)),
+         Type_Rows (0 .. Last_Of (Type_Count)),
+         Word_Rows (0 .. Last_Of (Word_Count)),
+         Text_Rows (0 .. Last_Of (Text_Count)),
+         Pools (0 .. Last_Of (Pool_Count)),
+         Maps (0 .. Last_Of (Map_Count)),
+         Entries (0 .. Last_Of (Entry_Count)),
+         Heap_Types (0 .. Last_Of (Heap_Types_Count)),
+         Type_Dev (0 .. Last_Of (Type_Count)),
          Pool (0 .. Last_Of (Pool_Len)),
          Ext (0 .. Last_Of (Ext_Len)),
          Ext_At (0 .. Last_Of (Section_Count)),
@@ -298,6 +325,23 @@ package body Lw.Exports is
       Item_Count      : U64;
       Opaques         : All_Opaques;
       Opaque_Count    : U64;
+      Type_Rows       : All_Types;
+      Type_Count      : U64;
+      Word_Rows       : All_Word_Rows;
+      Word_Count      : U64;
+      Text_Rows       : All_Text_Rows;
+      Text_Count      : U64;
+      Pools           : All_Pools;
+      Pool_Count      : U64;
+      Maps            : All_Maps;
+      Map_Count       : U64;
+      Entries         : All_Entries;
+      Entry_Count     : U64;
+      Heap_Types      : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Type_Dev        : in out All_Words;
+      Pool            : All_Bytes;
+      Pool_Len        : U64;
       Ext_Size        : All_Words;
       Order           : in out All_Words;
       By_Name         : in out All_Words;
@@ -320,7 +364,9 @@ package body Lw.Exports is
       Mark_Count := 0;
       if not (Counted (Section_Count) and then Counted (Deviation_Count) and then Counted (Heap_Count)
               and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Opaque_Count)
-              and then Counted (Scope_Cap) and then Counted (Mark_Cap))
+              and then Counted (Type_Count) and then Counted (Word_Count) and then Counted (Text_Count)
+              and then Counted (Pool_Count) and then Counted (Map_Count) and then Counted (Entry_Count)
+              and then Counted (Heap_Types_Count) and then Counted (Pool_Len) and then Counted (Scope_Cap) and then Counted (Mark_Cap))
       then
          State := Emit_Code (Lw.Emit.Invalid);
          return;
@@ -332,6 +378,15 @@ package body Lw.Exports is
          Records (0 .. Last_Of (Record_Count)),
          Items (0 .. Last_Of (Item_Count)),
          Opaques (0 .. Last_Of (Opaque_Count)),
+         Type_Rows (0 .. Last_Of (Type_Count)),
+         Word_Rows (0 .. Last_Of (Word_Count)),
+         Text_Rows (0 .. Last_Of (Text_Count)),
+         Pools (0 .. Last_Of (Pool_Count)),
+         Maps (0 .. Last_Of (Map_Count)),
+         Entries (0 .. Last_Of (Entry_Count)),
+         Heap_Types (0 .. Last_Of (Heap_Types_Count)),
+         Type_Dev (0 .. Last_Of (Type_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
          Ext_Size (0 .. Last_Of (Section_Count)),
          Order (0 .. Last_Of (Section_Count)),
          By_Name (0 .. Last_Of (Section_Count)),
@@ -397,6 +452,111 @@ package body Lw.Exports is
       end if;
       State := Emit_Code (Result);
    end Heap_Body;
+
+   procedure Convert
+     (Sections         : in out All_Sections;
+      Section_Count    : U64;
+      Opaques          : in out All_Opaques;
+      Opaque_Count     : in out U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Scratch          : in out All_Bytes;
+      Echo             : in out All_Bytes;
+      Scratch_Cap      : U64;
+      Type_Rows        : in out All_Types;
+      Type_Cap         : U64;
+      Type_Count       : in out U64;
+      Word_Rows        : in out All_Word_Rows;
+      Word_Cap         : U64;
+      Word_Count       : in out U64;
+      Text_Rows        : in out All_Text_Rows;
+      Text_Cap         : U64;
+      Text_Count       : in out U64;
+      Deviations       : in out All_Deviations;
+      Deviation_Cap    : U64;
+      Deviation_Count  : in out U64;
+      Pend_Row         : in out All_Words;
+      Pend_At          : in out All_Words;
+      Pend_End         : in out All_Words;
+      Type_Dev         : in out All_Words;
+      Pools            : in out All_Pools;
+      Pool_Cap         : U64;
+      Pool_Count       : in out U64;
+      Maps             : in out All_Maps;
+      Map_Cap          : U64;
+      Map_Count        : in out U64;
+      Entries          : in out All_Entries;
+      Entry_Cap        : U64;
+      Entry_Count      : in out U64;
+      Heap_Types       : in out All_Heap_Types;
+      Heap_Types_Cap   : U64;
+      Heap_Types_Count : in out U64;
+      Faults           : in out All_Faults;
+      Fault_Cap        : U64;
+      Fault_Count      : in out U64;
+      Dropped          : in out All_Bytes;
+      Renumber         : in out All_Words;
+      State            : out U32)
+   is
+      Counts : Tables;
+      Typed  : Typed_Counts;
+      Result : Build.Status := Build.Ok;
+   begin
+      State := Build_Code (Build.No_Room);
+      if not (Counted (Section_Count) and then Counted (Opaque_Count) and then Counted (Pool_Len)
+              and then Counted (Scratch_Cap) and then Counted (Type_Cap) and then Counted (Word_Cap)
+              and then Counted (Text_Cap) and then Counted (Deviation_Cap) and then Counted (Pool_Cap)
+              and then Counted (Map_Cap) and then Counted (Entry_Cap) and then Counted (Heap_Types_Cap)
+              and then Counted (Fault_Cap)
+              and then Type_Count <= Type_Cap and then Word_Count <= Word_Cap and then Text_Count <= Text_Cap
+              and then Deviation_Count <= Deviation_Cap and then Pool_Count <= Pool_Cap
+              and then Map_Count <= Map_Cap and then Entry_Count <= Entry_Cap
+              and then Heap_Types_Count <= Heap_Types_Cap and then Fault_Count <= Fault_Cap
+              and then Pool_Len <= U32_Last)
+      then
+         return;
+      end if;
+      Counts := (Type_Count => Length (Type_Count), Word_Count => Length (Word_Count),
+                 Text_Count => Length (Text_Count), Deviation_Count => Length (Deviation_Count), Pending_Count => 0);
+      Typed := (Pools => Length (Pool_Count), Maps => Length (Map_Count), Entries => Length (Entry_Count),
+                Heap_Types => Length (Heap_Types_Count), Faults => Length (Fault_Count),
+                Opaques => Length (Opaque_Count));
+      Lw.Typed.Convert
+        (Sections (0 .. Last_Of (Section_Count)),
+         Opaques (0 .. Last_Of (Opaque_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Scratch (0 .. Last_Of (Scratch_Cap)),
+         Echo (0 .. Last_Of (Scratch_Cap)),
+         Type_Rows (0 .. Last_Of (Type_Cap)),
+         Word_Rows (0 .. Last_Of (Word_Cap)),
+         Text_Rows (0 .. Last_Of (Text_Cap)),
+         Deviations (0 .. Last_Of (Deviation_Cap)),
+         Pend_Row (0 .. Last_Of (Type_Cap)),
+         Pend_At (0 .. Last_Of (Type_Cap)),
+         Pend_End (0 .. Last_Of (Type_Cap)),
+         Type_Dev (0 .. Last_Of (Type_Cap)),
+         Pools (0 .. Last_Of (Pool_Cap)),
+         Maps (0 .. Last_Of (Map_Cap)),
+         Entries (0 .. Last_Of (Entry_Cap)),
+         Heap_Types (0 .. Last_Of (Heap_Types_Cap)),
+         Faults (0 .. Last_Of (Fault_Cap)),
+         Dropped (0 .. Last_Of (Opaque_Count)),
+         Renumber (0 .. Last_Of (Opaque_Count)),
+         Counts,
+         Typed,
+         Result);
+      Type_Count := U64 (Counts.Type_Count);
+      Word_Count := U64 (Counts.Word_Count);
+      Text_Count := U64 (Counts.Text_Count);
+      Deviation_Count := U64 (Counts.Deviation_Count);
+      Pool_Count := U64 (Typed.Pools);
+      Map_Count := U64 (Typed.Maps);
+      Entry_Count := U64 (Typed.Entries);
+      Heap_Types_Count := U64 (Typed.Heap_Types);
+      Fault_Count := U64 (Typed.Faults);
+      Opaque_Count := U64 (Typed.Opaques);
+      State := Build_Code (Result);
+   end Convert;
 
    procedure Validate
      (File_Count      : U64;
@@ -466,5 +626,132 @@ package body Lw.Exports is
          Why);
       Refused := (if Is_Refused then 1 else 0);
    end Validate;
+
+   procedure Validate_Typed
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Maps             : All_Maps;
+      Map_Count        : U64;
+      Entries          : All_Entries;
+      Entry_Count      : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Owned            : in out All_Bytes;
+      Type_Dev         : in out All_Words;
+      Refused          : out U32;
+      Why              : out Refusal)
+   is
+      Is_Refused : Boolean;
+   begin
+      Refused := 1;
+      Why := No_Refusal;
+      if not (Counted (Section_Count) and then Counted (Deviation_Count) and then Counted (Type_Count)
+              and then Counted (Word_Count) and then Counted (Text_Count) and then Counted (Pool_Count)
+              and then Counted (Map_Count) and then Counted (Entry_Count) and then Counted (Heap_Types_Count)
+              and then Counted (Pool_Len) and then Pool_Count + Map_Count + Heap_Types_Count <= U32_Last)
+      then
+         return;
+      end if;
+      Lw.Typed_Validate.Check
+        (Sections (0 .. Last_Of (Section_Count)),
+         Deviations (0 .. Last_Of (Deviation_Count)),
+         Type_Rows (0 .. Last_Of (Type_Count)),
+         Word_Rows (0 .. Last_Of (Word_Count)),
+         Text_Rows (0 .. Last_Of (Text_Count)),
+         Pools (0 .. Last_Of (Pool_Count)),
+         Maps (0 .. Last_Of (Map_Count)),
+         Entries (0 .. Last_Of (Entry_Count)),
+         Heap_Types (0 .. Last_Of (Heap_Types_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Owned (0 .. Last_Of (Pool_Count + Map_Count + Heap_Types_Count)),
+         Type_Dev (0 .. Last_Of (Type_Count)),
+         Is_Refused,
+         Why);
+      Refused := (if Is_Refused then 1 else 0);
+   end Validate_Typed;
+
+   procedure Typed_Body
+     (Section          : Section_Row;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Maps             : All_Maps;
+      Map_Count        : U64;
+      Entries          : All_Entries;
+      Entry_Count      : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Type_Dev         : in out All_Words;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Target           : in out All_Bytes;
+      Target_Cap       : U64;
+      Total            : out U64;
+      State            : out U32)
+   is
+      Encoder  : Lw.Type_Write.Sink;
+      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Reserved => 0, Row => 0, Start => 0, Len => 0)];
+      Row      : Big;
+   begin
+      Total := 0;
+      State := Emit_Code (Lw.Emit.Invalid);
+      if not (Counted (Type_Count) and then Counted (Word_Count) and then Counted (Text_Count)
+              and then Counted (Pool_Count) and then Counted (Map_Count) and then Counted (Entry_Count)
+              and then Counted (Heap_Types_Count) and then Counted (Deviation_Count) and then Counted (Pool_Len)
+              and then Counted (Target_Cap))
+      then
+         return;
+      end if;
+      for T in 0 .. Big (Type_Count) - 1 loop
+         Type_Dev (T) := None;
+      end loop;
+      for D in 0 .. Big (Deviation_Count) - 1 loop
+         Row := Big (Deviations (D).Row);
+         if Deviations (D).Rule = Code (Type_Length) and then Row < Big (Type_Count) then
+            Type_Dev (Row) := U32 (D);
+         end if;
+      end loop;
+      Encoder := (Pos => 0, Ok => True, Writing => Target_Cap > 0, Recording => False, Mark_Count => 0);
+      Lw.Typed.Encode_Section
+        (Section,
+         Type_Rows (0 .. Last_Of (Type_Count)),
+         Word_Rows (0 .. Last_Of (Word_Count)),
+         Text_Rows (0 .. Last_Of (Text_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Deviations (0 .. Last_Of (Deviation_Count)),
+         Type_Dev (0 .. Last_Of (Type_Count)),
+         Pools (0 .. Last_Of (Pool_Count)),
+         Maps (0 .. Last_Of (Map_Count)),
+         Entries (0 .. Last_Of (Entry_Count)),
+         Heap_Types (0 .. Last_Of (Heap_Types_Count)),
+         0,
+         Target (0 .. Last_Of (Target_Cap)),
+         No_Marks,
+         Encoder);
+      if not Encoder.Ok or else Encoder.Pos > U32_Last then
+         return;
+      end if;
+      Total := U64 (Encoder.Pos);
+      State := Emit_Code (if Encoder.Pos > Big (Target_Cap) then Lw.Emit.Too_Small else Lw.Emit.Ok);
+   end Typed_Body;
 
 end Lw.Exports;

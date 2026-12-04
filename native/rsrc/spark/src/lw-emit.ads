@@ -1,4 +1,6 @@
-with Lw.Rows; use Lw.Rows;
+with Lw.Rows;  use Lw.Rows;
+with Lw.Types; use Lw.Types;
+with Lw.Maps;  use Lw.Maps;
 
 package Lw.Emit with
   Pure,
@@ -31,6 +33,14 @@ is
       Records    : Record_Table;
       Items      : Item_Table;
       Opaques    : Opaque_Table;
+      Type_Rows  : Type_Table;
+      Word_Rows  : Word_Table;
+      Text_Rows  : Text_Table;
+      Pools      : Pool_Table;
+      Maps       : Map_Table;
+      Entry_Rows : Entry_Table;
+      Heap_Types : Heap_Types_Table;
+      Type_Dev   : in out Words;
       Pool       : Bytes;
       Ext        : Bytes;
       Ext_At     : Words;
@@ -56,6 +66,15 @@ is
       Records    : Record_Table;
       Items      : Item_Table;
       Opaques    : Opaque_Table;
+      Type_Rows  : Type_Table;
+      Word_Rows  : Word_Table;
+      Text_Rows  : Text_Table;
+      Pools      : Pool_Table;
+      Maps       : Map_Table;
+      Entry_Rows : Entry_Table;
+      Heap_Types : Heap_Types_Table;
+      Type_Dev   : in out Words;
+      Pool       : Bytes;
       Ext_Len    : Words;
       Order      : in out Words;
       By_Name    : in out Words;

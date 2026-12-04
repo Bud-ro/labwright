@@ -4,10 +4,14 @@ with Lw.Cursor;     use Lw.Cursor;
 with Lw.Heap_Write;
 with Lw.Heap_Format; use Lw.Heap_Format;
 with Lw.Sorting;
+with Lw.Type_Write; use Lw.Type_Write;
+with Lw.Typed;
 
 package body Lw.Emit is
 
    type File_Devs is array (File_Rule) of U32;
+
+   No_Mark : constant Extent_Row := (Table => 0, Reserved => 0, Row => 0, Start => 0, Len => 0);
 
    Max_Name : constant := 255;
 
@@ -15,6 +19,8 @@ package body Lw.Emit is
      (Deviations : Deviation_Table;
       Sections   : Big;
       Heaps      : Big;
+      Types      : Big;
+      Type_Dev   : in out Lw.Words;
       Gap_Dev    : in out Words;
       Word8_Dev  : in out Words;
       Word16_Dev : in out Words;
@@ -24,6 +30,7 @@ package body Lw.Emit is
    with
      Pre => Sections in 0 .. Gap_Dev'Length and then Sections <= Word8_Dev'Length
        and then Sections <= Word16_Dev'Length and then Heaps in 0 .. Heap_Dev'Length
+       and then Types in 0 .. Type_Dev'Length
    is
       Dev : Deviation_Row;
       Row : Big;
@@ -37,6 +44,9 @@ package body Lw.Emit is
       end loop;
       for H in 0 .. Heaps - 1 loop
          Heap_Dev (H) := None;
+      end loop;
+      for T in 0 .. Types - 1 loop
+         Type_Dev (T) := None;
       end loop;
       for D in Deviations'Range loop
          Dev := Deviations (D);
@@ -61,6 +71,10 @@ package body Lw.Emit is
                   Heap_Dev (Row) := U32 (D);
                when File_Rule =>
                   Files (Of_Code (Dev.Rule)) := U32 (D);
+               when Type_Length =>
+                  if Row < Types then
+                     Type_Dev (Row) := U32 (D);
+                  end if;
                when others =>
                   null;
             end case;
@@ -156,14 +170,24 @@ package body Lw.Emit is
    end Heap_Body;
 
    procedure Measure_Payloads
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Items    : Item_Table;
-      Opaques  : Opaque_Table;
-      Ext_Len  : Words;
-      Payloads : in out Words;
-      State    : in out Status)
+     (Sections   : Section_Table;
+      Heaps      : Heap_Table;
+      Records    : Record_Table;
+      Items      : Item_Table;
+      Opaques    : Opaque_Table;
+      Type_Rows  : Type_Table;
+      Word_Rows  : Word_Table;
+      Text_Rows  : Text_Table;
+      Pools      : Pool_Table;
+      Maps       : Map_Table;
+      Entry_Rows : Entry_Table;
+      Heap_Types : Heap_Types_Table;
+      Pool       : Bytes;
+      Deviations : Deviation_Table;
+      Type_Dev   : Lw.Words;
+      Ext_Len    : Lw.Words;
+      Payloads   : in out Lw.Words;
+      State      : in out Status)
    with
      Pre => Sections'Length <= Ext_Len'Length and then Sections'Length <= Payloads'Length
    is
@@ -190,6 +214,21 @@ package body Lw.Emit is
                return;
             end if;
             Payloads (R) := U32 (Len);
+         elsif Typed.Is_Typed (S.Body_Table) then
+            declare
+               Encoder : Sink := (Pos => 0, Ok => True, Writing => False, Recording => False, Mark_Count => 0);
+               No_Bytes : Bytes (0 .. 0) := [0];
+               No_Marks : Extent_Table (0 .. 0) := [No_Mark];
+            begin
+               Typed.Encode_Section
+                 (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, 0, No_Bytes,
+                  No_Marks, Encoder);
+               if not Encoder.Ok or else Encoder.Pos > U32_Last then
+                  State := Invalid;
+                  return;
+               end if;
+               Payloads (R) := U32 (Encoder.Pos);
+            end;
          else
             if Big (S.Head) >= Opaques'Length then
                State := Invalid;
@@ -385,6 +424,14 @@ package body Lw.Emit is
       Records    : Record_Table;
       Items      : Item_Table;
       Opaques    : Opaque_Table;
+      Type_Rows  : Type_Table;
+      Word_Rows  : Word_Table;
+      Text_Rows  : Text_Table;
+      Pools      : Pool_Table;
+      Maps       : Map_Table;
+      Entry_Rows : Entry_Table;
+      Heap_Types : Heap_Types_Table;
+      Type_Dev   : Lw.Words;
       Pool       : Bytes;
       Ext        : Bytes;
       Ext_At     : Words;
@@ -433,6 +480,25 @@ package body Lw.Emit is
             else
                Ok := False;
             end if;
+         elsif Typed.Is_Typed (S.Body_Table) then
+            declare
+               Encoder : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+               No_Marks : Extent_Table (0 .. 0) := [No_Mark];
+            begin
+               if Ok and then Pos in 0 .. Pos_Cap and then Pos <= Limit - Big (Payloads (R)) then
+                  Encoder.Pos := Pos;
+                  Typed.Encode_Section
+                    (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, 0, Target,
+                     No_Marks, Encoder);
+                  if not Encoder.Ok or else Encoder.Pos /= Pos + Big (Payloads (R)) then
+                     Ok := False;
+                  else
+                     Pos := Encoder.Pos;
+                  end if;
+               else
+                  Ok := False;
+               end if;
+            end;
          elsif Big (S.Head) < Opaques'Length then
             Put_Bytes (Target, Pos, Limit, Pool, Big (Opaques (Big (S.Head)).Content.First),
                        Big (Opaques (Big (S.Head)).Content.Len), Ok);
@@ -548,6 +614,14 @@ package body Lw.Emit is
       Records    : Record_Table;
       Items      : Item_Table;
       Opaques    : Opaque_Table;
+      Type_Rows  : Type_Table;
+      Word_Rows  : Word_Table;
+      Text_Rows  : Text_Table;
+      Pools      : Pool_Table;
+      Maps       : Map_Table;
+      Entry_Rows : Entry_Table;
+      Heap_Types : Heap_Types_Table;
+      Type_Dev   : in out Lw.Words;
       Pool       : Bytes;
       Ext        : Bytes;
       Ext_At     : Words;
@@ -583,12 +657,19 @@ package body Lw.Emit is
          State := Invalid;
          return;
       end if;
-      Index_Deviations (Deviations, N, Heaps'Length, Gap_Dev, Word8_Dev, Word16_Dev, Heap_Dev, Files, Fine);
+      if Type_Rows'Length > Type_Dev'Length then
+         State := Invalid;
+         return;
+      end if;
+      Index_Deviations
+        (Deviations, N, Heaps'Length, Type_Rows'Length, Type_Dev, Gap_Dev, Word8_Dev, Word16_Dev, Heap_Dev, Files, Fine);
       if not Fine then
          State := Invalid;
          return;
       end if;
-      Measure_Payloads (Sections, Heaps, Records, Items, Opaques, Ext_Len, Payloads, State);
+      Measure_Payloads
+        (Sections, Heaps, Records, Items, Opaques, Type_Rows, Word_Rows, Text_Rows, Pools, Maps, Entry_Rows, Heap_Types, Pool,
+         Deviations, Type_Dev, Ext_Len, Payloads, State);
       if State /= Ok then
          return;
       end if;
@@ -608,7 +689,8 @@ package body Lw.Emit is
       Fine := True;
       Write_Header (File, Shape, Files, Deviations, Pool, Target, Pos, Total, Fine);
       Write_Data
-        (Sections, Deviations, Heaps, Records, Items, Opaques, Pool, Ext, Ext_At, Ext_Len, Order, Sec_Rels, Gap_Dev,
+        (Sections, Deviations, Heaps, Records, Items, Opaques, Type_Rows, Word_Rows, Text_Rows, Pools, Maps, Entry_Rows, Heap_Types,
+         Type_Dev, Pool, Ext, Ext_At, Ext_Len, Order, Sec_Rels, Gap_Dev,
          Payloads, Heap_Dev, Scopes, Target, Pos, Total, Fine);
       if not Fine or else Pos /= Shape.Info then
          State := Invalid;
@@ -749,7 +831,16 @@ package body Lw.Emit is
       Records    : Record_Table;
       Items      : Item_Table;
       Opaques    : Opaque_Table;
-      Ext_Len    : Words;
+      Type_Rows  : Type_Table;
+      Word_Rows  : Word_Table;
+      Text_Rows  : Text_Table;
+      Pools      : Pool_Table;
+      Maps       : Map_Table;
+      Entry_Rows : Entry_Table;
+      Heap_Types : Heap_Types_Table;
+      Type_Dev   : in out Lw.Words;
+      Pool       : Bytes;
+      Ext_Len    : Lw.Words;
       Order      : in out Words;
       By_Name    : in out Words;
       Names      : in out Words;
@@ -785,12 +876,19 @@ package body Lw.Emit is
          State := Invalid;
          return;
       end if;
-      Index_Deviations (Deviations, N, Heaps'Length, Gap_Dev, Word8_Dev, Word16_Dev, Heap_Dev, Files, Fine);
+      if Type_Rows'Length > Type_Dev'Length then
+         State := Invalid;
+         return;
+      end if;
+      Index_Deviations
+        (Deviations, N, Heaps'Length, Type_Rows'Length, Type_Dev, Gap_Dev, Word8_Dev, Word16_Dev, Heap_Dev, Files, Fine);
       if not Fine then
          State := Invalid;
          return;
       end if;
-      Measure_Payloads (Sections, Heaps, Records, Items, Opaques, Ext_Len, Payloads, State);
+      Measure_Payloads
+        (Sections, Heaps, Records, Items, Opaques, Type_Rows, Word_Rows, Text_Rows, Pools, Maps, Entry_Rows, Heap_Types, Pool,
+         Deviations, Type_Dev, Ext_Len, Payloads, State);
       if State /= Ok then
          return;
       end if;
@@ -843,6 +941,17 @@ package body Lw.Emit is
                Marks, Mark_Count, Fine);
          elsif S.Body_Table = Code (T_Opaque) then
             Mark (Marks, Mark_Count, T_Opaque, Big (S.Head), Pos + Word, Len, Fine);
+         elsif Typed.Is_Typed (S.Body_Table) then
+            declare
+               Encoder : Sink := (Pos => 0, Ok => True, Writing => False, Recording => True, Mark_Count => Mark_Count);
+               No_Bytes : Bytes (0 .. 0) := [0];
+            begin
+               Typed.Encode_Section
+                 (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, Pos + Word,
+                  No_Bytes, Marks, Encoder);
+               Mark_Count := Encoder.Mark_Count;
+               Fine := Fine and then Encoder.Ok and then Encoder.Pos = Len;
+            end;
          end if;
          Pos := Pos + Word + Len;
          if Gap_Dev (R) /= None then

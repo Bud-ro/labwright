@@ -1,5 +1,8 @@
 with Lw.Rows;  use Lw.Rows;
 with Lw.Rules; use Lw.Rules;
+with Lw.Types; use Lw.Types;
+with Lw.Maps;  use Lw.Maps;
+with Lw.Typed; use Lw.Typed;
 
 package Lw.Exports with
   Always_Terminates
@@ -17,6 +20,14 @@ is
    subtype All_Records is Record_Table (0 .. Last);
    subtype All_Items is Item_Table (0 .. Last);
    subtype All_Extents is Extent_Table (0 .. Last);
+   subtype All_Types is Type_Table (0 .. Last);
+   subtype All_Word_Rows is Word_Table (0 .. Last);
+   subtype All_Text_Rows is Text_Table (0 .. Last);
+   subtype All_Pools is Pool_Table (0 .. Last);
+   subtype All_Maps is Map_Table (0 .. Last);
+   subtype All_Entries is Entry_Table (0 .. Last);
+   subtype All_Heap_Types is Heap_Types_Table (0 .. Last);
+   subtype All_Faults is Fault_Table (0 .. Last);
 
    function Counted (Count : U64) return Boolean is (Count <= U32_Last);
 
@@ -96,6 +107,21 @@ is
       Item_Count      : U64;
       Opaques         : All_Opaques;
       Opaque_Count    : U64;
+      Type_Rows       : All_Types;
+      Type_Count      : U64;
+      Word_Rows       : All_Word_Rows;
+      Word_Count      : U64;
+      Text_Rows       : All_Text_Rows;
+      Text_Count      : U64;
+      Pools           : All_Pools;
+      Pool_Count      : U64;
+      Maps            : All_Maps;
+      Map_Count       : U64;
+      Entries         : All_Entries;
+      Entry_Count     : U64;
+      Heap_Types      : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Type_Dev        : in out All_Words;
       Pool            : All_Bytes;
       Pool_Len        : U64;
       Ext             : All_Bytes;
@@ -132,6 +158,23 @@ is
       Item_Count      : U64;
       Opaques         : All_Opaques;
       Opaque_Count    : U64;
+      Type_Rows       : All_Types;
+      Type_Count      : U64;
+      Word_Rows       : All_Word_Rows;
+      Word_Count      : U64;
+      Text_Rows       : All_Text_Rows;
+      Text_Count      : U64;
+      Pools           : All_Pools;
+      Pool_Count      : U64;
+      Maps            : All_Maps;
+      Map_Count       : U64;
+      Entries         : All_Entries;
+      Entry_Count     : U64;
+      Heap_Types      : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Type_Dev        : in out All_Words;
+      Pool            : All_Bytes;
+      Pool_Len        : U64;
       Ext_Size        : All_Words;
       Order           : in out All_Words;
       By_Name         : in out All_Words;
@@ -169,6 +212,52 @@ is
       State           : out U32)
    with Export, Convention => C, External_Name => "lw_spark_heap_body";
 
+   procedure Convert
+     (Sections         : in out All_Sections;
+      Section_Count    : U64;
+      Opaques          : in out All_Opaques;
+      Opaque_Count     : in out U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Scratch          : in out All_Bytes;
+      Echo             : in out All_Bytes;
+      Scratch_Cap      : U64;
+      Type_Rows        : in out All_Types;
+      Type_Cap         : U64;
+      Type_Count       : in out U64;
+      Word_Rows        : in out All_Word_Rows;
+      Word_Cap         : U64;
+      Word_Count       : in out U64;
+      Text_Rows        : in out All_Text_Rows;
+      Text_Cap         : U64;
+      Text_Count       : in out U64;
+      Deviations       : in out All_Deviations;
+      Deviation_Cap    : U64;
+      Deviation_Count  : in out U64;
+      Pend_Row         : in out All_Words;
+      Pend_At          : in out All_Words;
+      Pend_End         : in out All_Words;
+      Type_Dev         : in out All_Words;
+      Pools            : in out All_Pools;
+      Pool_Cap         : U64;
+      Pool_Count       : in out U64;
+      Maps             : in out All_Maps;
+      Map_Cap          : U64;
+      Map_Count        : in out U64;
+      Entries          : in out All_Entries;
+      Entry_Cap        : U64;
+      Entry_Count      : in out U64;
+      Heap_Types       : in out All_Heap_Types;
+      Heap_Types_Cap   : U64;
+      Heap_Types_Count : in out U64;
+      Faults           : in out All_Faults;
+      Fault_Cap        : U64;
+      Fault_Count      : in out U64;
+      Dropped          : in out All_Bytes;
+      Renumber         : in out All_Words;
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_convert";
+
    procedure Validate
      (File_Count      : U64;
       Inner_Count     : U64;
@@ -199,5 +288,59 @@ is
       Refused         : out U32;
       Why             : out Refusal)
    with Export, Convention => C, External_Name => "lw_spark_validate";
+
+   procedure Validate_Typed
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Maps             : All_Maps;
+      Map_Count        : U64;
+      Entries          : All_Entries;
+      Entry_Count      : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Owned            : in out All_Bytes;
+      Type_Dev         : in out All_Words;
+      Refused          : out U32;
+      Why              : out Refusal)
+   with Export, Convention => C, External_Name => "lw_spark_validate_typed";
+
+   procedure Typed_Body
+     (Section          : Section_Row;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Maps             : All_Maps;
+      Map_Count        : U64;
+      Entries          : All_Entries;
+      Entry_Count      : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Type_Dev         : in out All_Words;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Target           : in out All_Bytes;
+      Target_Cap       : U64;
+      Total            : out U64;
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_typed_body";
 
 end Lw.Exports;

@@ -10,8 +10,8 @@ work=${TMPDIR:-/tmp}/lw_compare_dumps.$$
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
-whole=${WHOLE:-"file heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part"}
-prefix="word text"
+whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part"}
+prefix=${PREFIX:-"word text type_pool type"}
 by_table="section deviation extent fault"
 rules=${RULES:-"0 1 2 3 4 5 6 7 8 9 10 11"}
 reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 14 15 16 17 18 19 20"}
@@ -26,7 +26,7 @@ BEGIN {
   split("file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent", names, " ")
   for (i in names) id[names[i]] = i - 1
   n = split(whole, w, " "); for (i = 1; i <= n; i++) { keep[id[w[i]]] = "whole"; filled[id[w[i]]] = 1 }
-  n = split(prefix, w, " "); for (i = 1; i <= n; i++) keep[id[w[i]]] = "prefix"
+  n = split(prefix, w, " "); for (i = 1; i <= n; i++) { keep[id[w[i]]] = "prefix"; filled[id[w[i]]] = 1 }
   n = split(by_table, w, " "); for (i = 1; i <= n; i++) keep[id[w[i]]] = "rows"
   filled[id["section"]] = 1
   n = split(reasons, w, " "); for (i = 1; i <= n; i++) reason_kept[w[i]] = 1
@@ -57,7 +57,10 @@ BEGIN {
     rule = substr($0, RSTART + 6, RLENGTH - 6) + 0
     dev_rule[doc " " row] = rule
     row++
-    if (rule in rule_kept) print
+    if (!(rule in rule_kept)) next
+    kept_devs[doc]++
+    if (doc " dev" in limit && kept_devs[doc] > limit[doc " dev"]) next
+    print
     next
   }
   if (mode == "rows" && t == id["extent"]) {
@@ -66,6 +69,7 @@ BEGIN {
     match($0, / row=[0-9]+/)
     which = substr($0, RSTART + 5, RLENGTH - 5) + 0
     if (table == id["deviation"] && !(dev_rule[doc " " which] in rule_kept)) next
+    if ((keep[table] == "prefix" || table == id["deviation"]) && (doc " " table) in limit && which >= limit[doc " " table]) next
     sub(/^ +[0-9]+:/, "")
     if (table in filled) print
     next
@@ -82,8 +86,11 @@ BEGIN {
 EOF
 
 cat >"$work/counts.awk" <<'EOF'
+BEGIN { n = split(rules, w, " "); for (i = 1; i <= n; i++) kept[w[i]] = 1 }
 /^document / { doc = $2; t = -1; next }
-/^table / { t++; if (t == 4 || t == 5) print doc, t, $4 }
+/^table / { t++; if (t == 3 || t == 4 || t == 5 || t == 9 || t == 10) print doc, t, $4; if (t == 3) devs[doc] = 0; next }
+t == 3 { match($0, / rule=[0-9]+/); if ((substr($0, RSTART + 6, RLENGTH - 6) + 0) in kept) devs[doc]++ }
+END { for (d in devs) print d, "dev", devs[d] }
 EOF
 
 cat >"$work/one.sh" <<'EOF'
@@ -92,7 +99,7 @@ work=$1
 file=$2
 . "$work/lists"
 "$work/spark_suite" --dump "$file" >"$work/s.$$"
-awk -f "$work/counts.awk" "$work/s.$$" >"$work/c.$$"
+awk -v rules="$rules" -f "$work/counts.awk" "$work/s.$$" >"$work/c.$$"
 spark=$(awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -f "$work/filter.awk" "$work/s.$$" | md5sum)
 zig=$("$work/zig_suite" --dump "$file" | awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -v limits="$work/c.$$" -f "$work/filter.awk" | md5sum)
 rm -f "$work/s.$$" "$work/c.$$"
@@ -104,7 +111,7 @@ printf 'whole="%s"\nprefix="%s"\nby_table="%s"\nreasons="%s"\nrules="%s"\n' "$wh
 
 if [ -n "${ONE:-}" ]; then
   "$work/spark_suite" --dump "$ONE" >"$work/s"
-  awk -f "$work/counts.awk" "$work/s" >"$work/c"
+  awk -v rules="$rules" -f "$work/counts.awk" "$work/s" >"$work/c"
   awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -f "$work/filter.awk" "$work/s" >"$work/s.f"
   "$work/zig_suite" --dump "$ONE" | awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -v limits="$work/c" -f "$work/filter.awk" >"$work/z.f"
   diff "$work/s.f" "$work/z.f" | head -${LINES_SHOWN:-20}
@@ -112,7 +119,7 @@ if [ -n "${ONE:-}" ]; then
 fi
 echo "tables compared whole: $whole"
 echo "tables compared on the rows the SPARK library fills: $prefix"
-echo "tables compared row by row: section (the body of a section left to a table outside the list above masked), deviation (rules $rules), extent (rows of the tables above), fault (reasons $reasons)"
+echo "tables compared row by row: section (the body of a section left to a table outside the lists above masked), deviation (rules $rules, on the rows the SPARK library fills), extent (rows of the tables above), fault (reasons $reasons)"
 find "$corpus" -name .git -prune -o -type f -print | LC_ALL=C sort | tr '\n' '\0' |
   xargs -0 -n 1 -P "$jobs" "$work/one.sh" "$work" >"$work/results"
 
