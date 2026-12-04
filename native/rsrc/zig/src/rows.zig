@@ -1,5 +1,5 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 6;
+pub const abi: u32 = 7;
 pub const no_table: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
@@ -71,6 +71,7 @@ pub const Table = enum(u16) {
     primitive,
     primitive_terminal,
     rule,
+    enum_value,
 
     pub const count = @typeInfo(Table).@"enum".field_names.len;
     pub const stored_count = @backingInt(Table.fault);
@@ -154,6 +155,7 @@ pub const Table = enum(u16) {
             .primitive => Primitive,
             .primitive_terminal => PrimitiveTerminal,
             .rule => RuleInfo,
+            .enum_value => EnumValue,
         };
     }
 };
@@ -261,6 +263,7 @@ pub const LinkKind = extern struct { kind: u32, standing: u32, name: [*:0]const 
 pub const Primitive = extern struct { id: u32, standing: u32, name: [*:0]const u8, basis: [*:0]const u8 };
 pub const PrimitiveTerminal = extern struct { id: u32, terminal: u16, by_class: u16, size: [2]i16, offset: [2]i16 };
 pub const RuleInfo = extern struct { rule: u16, table: u16, reserved: u32, name: [*:0]const u8, doc: [*:0]const u8 };
+pub const EnumValue = extern struct { type: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, value: u32, is_flag: u32 };
 
 pub const Standing = enum(u16) { unnamed, shape_only, inferred, confirmed };
 
@@ -268,7 +271,7 @@ pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u32 
 
 pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, span, undecoded, text, row, rows, code, cstr };
 
-pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: u8, is_key: u8, refers: u16 };
+pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: u8, is_key: u8, refers: u16, values: ?[*:0]const u8 };
 
 pub const TableInfo = extern struct { name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: u8 };
 

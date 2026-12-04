@@ -10,6 +10,7 @@ const edit = @import("edit.zig");
 const derived = @import("derived.zig");
 const diagram = @import("diagram.zig");
 const primitives = @import("primitives.zig");
+const enums = @import("enums.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -111,6 +112,11 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         .primitive_terminal => {
             n = primitive_terminals.len;
             return &primitive_terminals;
+        },
+        .enum_value => {
+            const all = enums.values() orelse return null;
+            n = @intCast(all.len);
+            return all.ptr;
         },
         else => {},
     }

@@ -426,6 +426,29 @@ test "the rule catalogue is read with no document" {
     try testing.expectEqual(rules.Rule.section_gap.id(), abi.lw_find(null, Table.rule.id(), rules.Rule.section_gap.id()));
 }
 
+test "the enumerations are read with no document, and every field's enumeration is among them" {
+    var n: u32 = 0;
+    const all: [*]const rows.EnumValue = @ptrCast(@alignCast(abi.lw_rows(null, Table.enum_value.id(), &n).?));
+    const values = all[0..n];
+    var record_object = false;
+    var header_copy = false;
+    for (values) |v| {
+        if (std.mem.eql(u8, std.mem.span(v.type), "lw_record_shape") and std.mem.eql(u8, std.mem.span(v.name), "record_object")) record_object = true;
+        if (std.mem.eql(u8, std.mem.span(v.type), "lw_rule") and std.mem.eql(u8, std.mem.span(v.name), "header_copy")) header_copy = true;
+    }
+    try testing.expect(record_object and header_copy);
+    for (0..Table.count) |i| {
+        const info = rows.lw_describe(@intCast(i)).?;
+        for (info.fields[0..info.field_count]) |f| {
+            const name = std.mem.span(f.values orelse continue);
+            const found = for (values) |v| {
+                if (std.mem.eql(u8, std.mem.span(v.type), name)) break true;
+            } else false;
+            try testing.expect(found);
+        }
+    }
+}
+
 test "bytes that are not an image are refused" {
     var d: *Doc = undefined;
     for ([_][]const u8{ "", "RSRC\r\n", "not a file at all, not at all, no", png.signature }) |bytes| {

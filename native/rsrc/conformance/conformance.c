@@ -914,11 +914,46 @@ static int dump(const char *path) {
   return 0;
 }
 
+static int check_enums(void) {
+  uint32_t n = 0;
+  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
+  int bad = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    uint32_t first = i;
+    while (first > 0 && !strcmp(values[first - 1].type, values[i].type)) first--;
+    for (uint32_t j = 0; j < first; j++)
+      if (!strcmp(values[j].type, values[i].type)) {
+        fprintf(stderr, "the values of %s are not contiguous\n", values[i].type);
+        bad = 1;
+      }
+    if (values[i].is_flag != values[first].is_flag) bad = 1;
+    if (values[i].is_flag ? (values[i].value == 0 || (values[i].value & (values[i].value - 1))) : values[i].value != i - first) {
+      fprintf(stderr, "%s.%s has the value %u\n", values[i].type, values[i].name, values[i].value);
+      bad = 1;
+    }
+  }
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    const lw_table_info *info = lw_describe(t);
+    for (uint16_t f = 0; f < info->field_count; f++) {
+      const char *e = info->fields[f].values;
+      if (!e) continue;
+      uint32_t i = 0;
+      while (i < n && strcmp(values[i].type, e)) i++;
+      if (i == n) {
+        fprintf(stderr, "%s.%s names the enumeration %s, which LW_T_ENUM does not list\n", info->name, info->fields[f].name, e);
+        bad = 1;
+      }
+    }
+  }
+  return bad;
+}
+
 int main(int argc, char **argv) {
   if (lw_abi() != LW_ABI) {
     fprintf(stderr, "the library is ABI %u, this suite %u\n", lw_abi(), LW_ABI);
     return 2;
   }
+  if (check_enums()) return 2;
   decompressor = libdeflate_alloc_decompressor();
   compute_has_undecoded();
   if (argc == 3 && !strcmp(argv[1], "--dump")) return dump(argv[2]);

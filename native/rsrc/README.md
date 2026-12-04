@@ -17,7 +17,10 @@ stores, print settings, metafiles, text records) have their own tables in the he
 `STORED: declared sections`. A typed section is kept only when its rows write its body back byte for
 byte; a section whose body is a whole RSRC image is a nested document read with `lw_open`; every
 other section is opaque. The catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK_KIND` and
-`LW_T_RULE` are filled, and so are `LW_T_CLASS` and `LW_T_ATTRIBUTE`.
+`LW_T_RULE` are filled, and so are `LW_T_CLASS` and `LW_T_ATTRIBUTE`. `LW_T_ENUM` lists every value of
+every enumeration of the header, and of the four the header names only in comments (`lw_rule`,
+`lw_fault_reason`, `lw_link_slot`, `lw_type_map_flags`), which come from the library's own
+definitions; `lw_field.values` names the enumeration an integer field holds.
 
 Every derived table is computed the first time `lw_rows` asks for it, once per document; emit never
 reads one, and a document made by an edit computes its own. `LW_T_OBJECT` and `LW_T_REFERENCE` come
