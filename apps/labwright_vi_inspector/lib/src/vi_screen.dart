@@ -8,14 +8,11 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
     show
         DecodedSection,
-        ViImages,
-        ViLegacyIcon,
         ViModel,
         buildViModelFromDecoded,
         decodeSections,
         readSubViNames,
-        subViWantedNames,
-        viImagesOf;
+        subViWantedNames;
 
 import 'bd_oracle.dart';
 import 'corpus_browser.dart';
@@ -31,6 +28,8 @@ import 'span_annotations.dart';
 import 'subvi_icon_resolver.dart';
 import 'types_view.dart';
 import 'vi_demo.dart';
+import 'vi_icon.dart';
+import 'vi_images.dart';
 import 'vi_overview.dart';
 
 class ViInspectorScreen extends StatefulWidget {
@@ -58,16 +57,11 @@ class ViInspectorScreen extends StatefulWidget {
 Future<CorpusLibrary> _loadCorpusLibrary() async => CorpusLibrary.open();
 
 class _Legacy {
-  const _Legacy({
-    this.model,
-    this.sections = const [],
-    this.images = const ViImages(),
-  });
+  const _Legacy({this.model, this.sections = const []});
 
   factory _Legacy.of(Uint8List bytes) {
     ViModel? model;
     var sections = const <DecodedSection>[];
-    var images = const ViImages();
     try {
       sections = decodeSections(bytes);
       model = buildViModelFromDecoded(
@@ -78,17 +72,11 @@ class _Legacy {
       sections = const [];
       model = null;
     }
-    try {
-      images = viImagesOf(sections);
-    } catch (_) {
-      images = const ViImages();
-    }
-    return _Legacy(model: model, sections: sections, images: images);
+    return _Legacy(model: model, sections: sections);
   }
 
   final ViModel? model;
   final List<DecodedSection> sections;
-  final ViImages images;
 }
 
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
@@ -103,7 +91,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
 
   /// Counts loads; every tab body is keyed by it so a new file gets fresh tab state.
   int _loadSerial = 0;
-  ViImages get _images => _legacy.images;
+  ViImages _images = const ViImages();
 
   Uint8List? _snippetPng;
 
@@ -113,7 +101,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
 
   Future<CorpusLibrary>? _corpus;
 
-  Map<String, ViLegacyIcon> _subViIcons = const {};
+  Map<String, ViIcon> _subViIcons = const {};
 
   @override
   void initState() {
@@ -122,6 +110,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     if (widget.initialDocument case final doc?) {
       _doc = doc;
       _overview = ViOverview.of(doc);
+      _images = ViImages.of(doc);
       _legacy = _Legacy.of(doc.emit());
     }
   }
@@ -129,7 +118,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
   void _loadBytes(
     Uint8List bytes,
     String source, {
-    Map<String, ViLegacyIcon> Function(Set<String> wanted)? subViIcons,
+    Map<String, ViIcon> Function(Set<String> wanted)? subViIcons,
   }) {
     final load = openVi(bytes);
     final doc = load.document;
@@ -148,6 +137,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
     setState(() {
       _doc = doc;
       _overview = ViOverview.of(doc);
+      _images = ViImages.of(doc);
       _error = null;
       _source = snippet ? 'snippet: $source' : source;
       _legacy = legacy;
@@ -408,9 +398,9 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                 child: TabBarView(
                                   children: [
                                     _SummaryView(
+                                      document: _doc!,
                                       overview: _overview!,
                                       source: _source,
-                                      sections: _sections,
                                       onOpenEmbedded: (vi) {
                                         final bytes = vi.bytes;
                                         if (bytes == null) return;
@@ -526,15 +516,15 @@ class _ErrorCard extends StatelessWidget {
 }
 
 class _SummaryView extends StatefulWidget {
-  const _SummaryView({
+  _SummaryView({
+    required this.document,
     required this.overview,
     required this.source,
-    required this.sections,
     this.onOpenEmbedded,
   });
+  final RsrcDocument document;
   final ViOverview overview;
   final String source;
-  final List<DecodedSection> sections;
 
   final void Function(EmbeddedFile)? onOpenEmbedded;
 
@@ -730,11 +720,9 @@ class _SummaryViewState extends State<_SummaryView> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 4),
-        Text(
-          widget.sections.isEmpty
-              ? 'No section bytes recovered for this file.'
-              : 'Click a highlighted block to inspect its bytes + parsed records (hex view).',
-          style: const TextStyle(color: Colors.grey, fontSize: 12),
+        const Text(
+          'Click a block to inspect its bytes and the rows the library reads from them (hex view).',
+          style: TextStyle(color: Colors.grey, fontSize: 12),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -742,29 +730,15 @@ class _SummaryViewState extends State<_SummaryView> {
           runSpacing: 8,
           children: [
             for (final block in overview.tags)
-              if (_hasSection(block))
-                Tooltip(
-                  message: _tagTitle(block),
-                  child: ActionChip(
-                    label: Text(block),
-                    avatar: const Icon(Icons.data_object, size: 16),
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _openHex(context, block),
-                  ),
-                )
-              else
-                Tooltip(
-                  message:
-                      '${_tagTitle(block)}\n(bytes not yet extracted for this block)',
-                  child: Opacity(
-                    opacity: 0.4,
-                    child: Chip(
-                      label: Text(block),
-                      avatar: const Icon(Icons.block, size: 14),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
+              Tooltip(
+                message: _tagTitle(block),
+                child: ActionChip(
+                  label: Text(block),
+                  avatar: const Icon(Icons.data_object, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _openHex(context, block),
                 ),
+              ),
           ],
         ),
 
@@ -802,8 +776,6 @@ class _SummaryViewState extends State<_SummaryView> {
     );
   }
 
-  bool _hasSection(String tag) => widget.sections.any((s) => s.tag == tag);
-
   static const int _componentCap = 20;
 
   static String _tagTitle(String tag) =>
@@ -824,10 +796,11 @@ class _SummaryViewState extends State<_SummaryView> {
   }
 
   void _openHex(BuildContext context, String tag) {
+    final doc = widget.document;
     final matches = [
-      for (final section in widget.sections)
-        if (section.tag == tag) section,
-    ]..sort((a, b) => b.length.compareTo(a.length));
+      for (var s = 0; s < doc.sections.length; s++)
+        if (doc.sectionTag(s) == tag) s,
+    ]..sort((a, b) => doc.bodyLength(b).compareTo(doc.bodyLength(a)));
     if (matches.isEmpty) return;
     showDialog<void>(
       context: context,
@@ -836,11 +809,7 @@ class _SummaryViewState extends State<_SummaryView> {
         child: SizedBox(
           width: 1120,
           height: 740,
-          child: _HexDialog(
-            tag: tag,
-            sections: matches,
-            allSections: widget.sections,
-          ),
+          child: _HexDialog(document: doc, tag: tag, sections: matches),
         ),
       ),
     );
@@ -876,15 +845,14 @@ class _SummaryViewState extends State<_SummaryView> {
 }
 
 class _HexDialog extends StatefulWidget {
-  const _HexDialog({
+  _HexDialog({
+    required this.document,
     required this.tag,
     required this.sections,
-    this.allSections = const [],
   });
+  final RsrcDocument document;
   final String tag;
-  final List<DecodedSection> sections;
-
-  final List<DecodedSection> allSections;
+  final List<int> sections;
 
   @override
   State<_HexDialog> createState() => _HexDialogState();
@@ -895,6 +863,7 @@ class _HexDialogState extends State<_HexDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final doc = widget.document;
     final section = widget.sections[_idx];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -920,11 +889,11 @@ class _HexDialogState extends State<_HexDialog> {
                   isDense: true,
                   onChanged: (value) => setState(() => _idx = value ?? 0),
                   items: [
-                    for (var i = 0; i < widget.sections.length; i++)
+                    for (final (i, s) in widget.sections.indexed)
                       DropdownMenuItem(
                         value: i,
                         child: Text(
-                          'section ${widget.sections[i].index} (${widget.sections[i].length} B)',
+                          'section ${doc.sections.id(s)} (${doc.bodyLength(s)} B)',
                         ),
                       ),
                   ],
@@ -942,9 +911,9 @@ class _HexDialogState extends State<_HexDialog> {
           child: Padding(
             padding: const EdgeInsets.all(8),
             child: BlockHexView(
-              key: ValueKey('${section.tag}:${section.index}'),
+              key: ValueKey(section),
+              document: doc,
               section: section,
-              siblings: widget.allSections,
             ),
           ),
         ),

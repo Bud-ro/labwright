@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
+    hide ViImages, EmbeddedPng, macIconArgb;
 
 import 'bd_text_font.dart';
 import 'generated/prim_icon_art.dart';
@@ -14,6 +15,8 @@ import 'terminal_bitmaps.dart';
 import 'prim_icon_catalog.dart';
 import 'prim_icon_border.dart';
 import 'span_annotations.dart';
+import 'vi_icon.dart';
+import 'vi_images.dart';
 
 class ViDiagramView extends StatefulWidget {
   const ViDiagramView({
@@ -35,7 +38,7 @@ class ViDiagramView extends StatefulWidget {
   final ViImages viImages;
 
   /// The icons of the diagram's sub-VIs by file name, as [resolveSubViIcons] reads them.
-  final Map<String, ViLegacyIcon> subViIcons;
+  final Map<String, ViIcon> subViIcons;
 
   final List<DecodedSection> sections;
 
@@ -70,7 +73,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   late final HeapObjectsByOid<BdObject> _byId =
       _diagram?.byId ?? HeapObjectsByOid<BdObject>(const []);
 
-  late final Map<int, ViLegacyIcon> _subViIcons = {
+  late final Map<int, ViIcon> _subViIcons = {
     if (_diagram case final diagram?)
       for (final object in diagram.objects)
         if (kSubViCallNodeCodes.contains(object.kind))
@@ -1446,7 +1449,7 @@ class BdDiagramPainter extends CustomPainter {
       scene.structureTerminals;
   Map<int, String> get constValues => scene.constValues;
 
-  final Map<int, ViLegacyIcon> subViIcons;
+  final Map<int, ViIcon> subViIcons;
 
   final Map<int, ui.Image> xnodeFacades;
 
@@ -5541,7 +5544,7 @@ class _ViImageStrip extends StatelessWidget {
         children: [
           if (icon != null)
             _tile(
-              'VI icon (${icon.depth.tag})',
+              'VI icon (${icon.tag})',
               CustomPaint(
                 size: const Size(36, 36),
                 painter: LegacyIconPainter(icon),

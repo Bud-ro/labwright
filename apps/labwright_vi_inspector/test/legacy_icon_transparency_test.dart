@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
+import 'package:labwright_vi_inspector/src/vi_icon.dart';
 
-/// An `icl8` whose black ring leaves the four corners white and encloses a white interior.
-ViLegacyIcon _ringIcon({bool gap = false}) {
-  const dim = ViLegacyIcon.width;
+ViIcon _ringIcon({bool gap = false}) {
+  const dim = ViIcon.width;
   final bytes = Uint8List(dim * dim);
   for (var i = 0; i < dim; i++) {
     bytes[i] = bytes[(dim - 1) * dim + i] = bytes[i * dim] =
@@ -16,7 +16,7 @@ ViLegacyIcon _ringIcon({bool gap = false}) {
     bytes[corner] = 0;
   }
   if (gap) bytes[16 * dim] = 0;
-  return ViLegacyIcon.icl8(bytes);
+  return ViIcon(IconDepth.eightBit, bytes);
 }
 
 void main() {
@@ -25,23 +25,23 @@ void main() {
     () {
       final transparent = legacyIconTransparency(_ringIcon());
       expect(transparent[0], isTrue);
-      expect(transparent[ViLegacyIcon.width - 1], isTrue);
-      expect(transparent[16 * ViLegacyIcon.width + 16], isFalse);
+      expect(transparent[ViIcon.width - 1], isTrue);
+      expect(transparent[16 * ViIcon.width + 16], isFalse);
       expect(transparent.where((t) => t).length, 4);
     },
   );
 
   test('a gap in the ring lets the transparency reach the interior', () {
     final transparent = legacyIconTransparency(_ringIcon(gap: true));
-    expect(transparent[16 * ViLegacyIcon.width + 16], isTrue);
-    expect(transparent[16 * ViLegacyIcon.width + 1], isTrue);
+    expect(transparent[16 * ViIcon.width + 16], isTrue);
+    expect(transparent[16 * ViIcon.width + 1], isTrue);
   });
 
   test('a fully drawn icon has no transparent pixel', () {
-    final bytes = Uint8List(ViLegacyIcon.width * ViLegacyIcon.height)
-      ..fillRange(0, ViLegacyIcon.width * ViLegacyIcon.height, 0xff);
+    final bytes = Uint8List(ViIcon.width * ViIcon.height)
+      ..fillRange(0, ViIcon.width * ViIcon.height, 0xff);
     expect(
-      legacyIconTransparency(ViLegacyIcon.icl8(bytes)).any((t) => t),
+      legacyIconTransparency(ViIcon(IconDepth.eightBit, bytes)).any((t) => t),
       isFalse,
     );
   });

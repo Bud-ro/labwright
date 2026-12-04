@@ -1,32 +1,82 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'library_gaps.dart';
+import 'rsrc_facts.dart';
 import 'span_annotations.dart';
+import 'vi_icon.dart';
 
 class BlockHexView extends StatefulWidget {
-  const BlockHexView({
-    super.key,
-    required this.section,
-    this.siblings = const [],
-  });
+  BlockHexView({super.key, required this.document, required this.section});
 
-  final DecodedSection section;
+  final RsrcDocument document;
 
-  final List<DecodedSection> siblings;
+  final int section;
 
   @override
   State<BlockHexView> createState() => _BlockHexViewState();
 }
 
+const int _bytesPerRow = 16;
+const int _attributeSpaceShift = 16;
+const double _iconPreviewSize = 128;
+
+Color _shapeColor(LwRecordShape shape) => switch (shape) {
+  LwRecordShape.object => spanColorObject,
+  LwRecordShape.list => spanColorGroup,
+  LwRecordShape.number => spanColorAttr,
+  LwRecordShape.bytes => spanColorString,
+  LwRecordShape.reference => spanColorRef,
+  LwRecordShape.token => spanColorOther,
+};
+
+Color _tableColor(LwTable table) => switch (table) {
+  LwTable.records => spanColorOther,
+  LwTable.opaques => spanColorUnframed,
+  LwTable.types => spanColorContainer,
+  LwTable.sections || LwTable.files => spanColorHeader,
+  _ => spanColorRect,
+};
+
+final Map<int, String> _attributeNames = {
+  for (var i = 0; i < LwCatalogue.attributes.length; i++)
+    LwCatalogue.attributes.space(i) << _attributeSpaceShift |
+        LwCatalogue.attributes.id(i): LwCatalogue.attributes.name(
+      i,
+    ),
+};
+
+final Map<int, String> _classNames = {
+  for (var i = 0; i < LwCatalogue.classes.length; i++)
+    LwCatalogue.classes.heap(i) << _attributeSpaceShift |
+        LwCatalogue.classes.code(i): LwCatalogue.classes.name(
+      i,
+    ),
+};
+
+LwIdSpace _spaceOf(LwRecordShape shape, int form) => switch (shape) {
+  LwRecordShape.bytes when LwRecordForm(form).has(LwRecordForm.opcode) =>
+    LwIdSpace.opcode,
+  LwRecordShape.number ||
+  LwRecordShape.bytes ||
+  LwRecordShape.object => LwIdSpace.attribute,
+  LwRecordShape.reference => LwIdSpace.reference,
+  LwRecordShape.list => LwIdSpace.list,
+  LwRecordShape.token => LwIdSpace.token,
+};
+
 class _BlockHexViewState extends State<BlockHexView> {
   final _hexScroll = ScrollController();
   final _recScroll = ScrollController();
-  late final List<SpanInfo> _records;
-  late final List<int> _byteToRecord;
-  Widget? _preview;
-  HeapWalk? _walk;
+  late Uint8List _bytes;
+  late List<SpanInfo> _records;
+  late List<int> _byteToRecord;
+  late Map<int, int> _objectOfRecord;
+  int _undecoded = 0;
   int _selected = -1;
+
+  RsrcDocument get _doc => widget.document;
 
   @override
   void initState() {
@@ -37,44 +87,112 @@ class _BlockHexViewState extends State<BlockHexView> {
   @override
   void didUpdateWidget(BlockHexView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.section, widget.section)) {
+    if (!identical(old.document, widget.document) ||
+        old.section != widget.section) {
       _selected = -1;
       _buildModel();
     }
   }
 
   void _buildModel() {
-    final bytes = widget.section.bytes;
-    _preview = iconPreview(widget.section.tag, bytes);
-    final isHeap = BlockTag.of(widget.section.tag)?.isRecordHeap ?? false;
-    if (isHeap) {
-      try {
-        _walk = walkHeapBody(bytes);
-        _records = [
-          for (final info in describeHeapBody(bytes, widget.section.tag))
-            spanInfoOf(info),
-        ];
-      } catch (_) {
-        _records = const [];
+    final doc = _doc;
+    final section = widget.section;
+    _bytes = doc.sectionBody(section);
+    final nested = doc.sections.bodyTable(section) == LwTable.files;
+    _undecoded = undecodedBytes(
+      doc,
+      doc.sections.bodyTable(section),
+      doc.sections.body(section),
+    );
+    _objectOfRecord = {
+      for (var o = 0; o < doc.objects.length; o++) doc.objects.record(o): o,
+    };
+    final start = doc.bodyStart(section);
+    final end = start + _bytes.length;
+    final extents = doc.extents;
+    final records = <SpanInfo>[];
+    final open = <int>[];
+    if (!nested) {
+      for (var e = 0; e < extents.length; e++) {
+        final at = extents.at(e);
+        if (at < start || at + extents.len(e) > end) continue;
+        final table = extents.table(e);
+        if (table == null) continue;
+        while (open.isNotEmpty && at >= open.last) {
+          open.removeLast();
+        }
+        records.add(
+          _spanOf(
+            table,
+            extents.row(e),
+            at - start,
+            extents.len(e),
+            open.length,
+          ),
+        );
+        open.add(at + extents.len(e));
       }
-    } else {
-      final tag = BlockTag.of(widget.section.tag);
-      final layout = tag?.layout;
-      _records = layout == null
-          ? const []
-          : _layoutSpans(layout, blockFieldDocs[tag]!, bytes);
     }
-    _byteToRecord = List<int>.filled(bytes.length, -1);
+    _records = records;
+    _byteToRecord = List<int>.filled(_bytes.length, -1);
     for (var i = 0; i < _records.length; i++) {
       final record = _records[i];
       for (
-        var byteOffset = record.offset;
-        byteOffset < record.offset + record.length && byteOffset < bytes.length;
-        byteOffset++
+        var b = record.offset;
+        b < record.offset + record.length && b < _bytes.length;
+        b++
       ) {
-        _byteToRecord[byteOffset] = i;
+        _byteToRecord[b] = i;
       }
     }
+  }
+
+  SpanInfo _spanOf(LwTable table, int row, int offset, int length, int depth) {
+    final doc = _doc;
+    final info = lwDescribeTable(table);
+    final rows = doc.rowsOf(table);
+    final detail = [
+      for (final (f, field) in info.fields.indexed)
+        '${field.name} = ${fieldValueText(doc, rows, row, field, f)}  — ${field.doc}',
+    ].join('\n');
+    if (table == LwTable.records) {
+      final shape = LwRecordShape.of(doc.records.shape(row));
+      final form = doc.records.form(row);
+      final id = doc.records.id(row);
+      final object = _objectOfRecord[row];
+      final name = shape == LwRecordShape.object && object != null
+          ? _classNames[doc.objects.heap(object) << _attributeSpaceShift |
+                doc.records.extent(row)]
+          : _attributeNames[_spaceOf(shape, form).value <<
+                    _attributeSpaceShift |
+                id];
+      final value = switch (shape) {
+        LwRecordShape.number => '${doc.records.value(row)}',
+        LwRecordShape.object ||
+        LwRecordShape.reference => 'oid ${doc.records.value(row)}',
+        LwRecordShape.bytes => '${doc.records.extent(row)} B',
+        LwRecordShape.list => '${doc.records.extent(row)} items',
+        LwRecordShape.token => null,
+      };
+      return SpanInfo(
+        offset: offset,
+        length: length,
+        depth: depth,
+        color: _shapeColor(shape),
+        title:
+            '${'  ' * depth}${shape.name} 0x${id.toRadixString(16)}${name == null ? '' : ' $name'}',
+        detail: detail,
+        inlinePreview: value,
+      );
+    }
+    return SpanInfo(
+      offset: offset,
+      length: length,
+      depth: depth,
+      color: _tableColor(table),
+      title: '${'  ' * depth}${info.rowType} #$row',
+      detail: '${info.doc}\n$detail',
+    );
   }
 
   @override
@@ -88,7 +206,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     setState(() => _selected = recordIndex);
     if (recordIndex < 0 || recordIndex >= _records.length) return;
     if (_hexScroll.hasClients) {
-      final row = _records[recordIndex].offset ~/ 16;
+      final row = _records[recordIndex].offset ~/ _bytesPerRow;
       _hexScroll.animateTo(
         (row * _kRowHeight).clamp(0.0, _hexScroll.position.maxScrollExtent),
         duration: const Duration(milliseconds: 180),
@@ -107,11 +225,59 @@ class _BlockHexViewState extends State<BlockHexView> {
     }
   }
 
+  Widget _headPanel() {
+    final doc = _doc;
+    final section = widget.section;
+    final table = doc.sections.bodyTable(section);
+    if (table == null) return const SizedBox.shrink();
+    final info = lwDescribeTable(table);
+    final row = doc.sections.body(section);
+    final icon = table == LwTable.icons ? iconAt(doc, row) : null;
+    final rows = table == LwTable.files ? null : doc.rowsOf(table);
+    return ListView(
+      padding: const EdgeInsets.all(12),
+      children: [
+        Text(info.rowType, style: const TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(
+          info.doc,
+          style: const TextStyle(color: Colors.grey, fontSize: 12),
+        ),
+        if (tagDoc(doc.sections.tag(section)) case final tagText?) ...[
+          const SizedBox(height: 4),
+          Text(
+            tagText,
+            style: const TextStyle(color: Colors.grey, fontSize: 12),
+          ),
+        ],
+        const SizedBox(height: 8),
+        if (icon != null) ...[
+          CustomPaint(
+            size: const Size.square(_iconPreviewSize),
+            painter: LegacyIconPainter(icon),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (rows != null)
+          for (final (f, field) in info.fields.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(
+                '${field.name}: ${fieldValueText(doc, rows, row, field, f)}',
+                style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+              ),
+            ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bytes = widget.section.bytes;
-    final rows = (bytes.length + 15) ~/ 16;
-    final fieldCov = _fieldCoverage();
+    final doc = _doc;
+    final bytes = _bytes;
+    final rows = (bytes.length + _bytesPerRow - 1) ~/ _bytesPerRow;
+    final tag = doc.sectionTag(widget.section);
+    final compressed = doc.sections.compressed(widget.section) != 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -120,7 +286,7 @@ class _BlockHexViewState extends State<BlockHexView> {
           child: Row(
             children: [
               Text(
-                '${widget.section.tag}',
+                tag,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontFamily: 'monospace',
@@ -129,18 +295,13 @@ class _BlockHexViewState extends State<BlockHexView> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${_fmt(bytes.length)} ${widget.section.wasCompressed ? '(inflated)' : ''} · '
-                  '${_records.isEmpty ? 'raw bytes (no record framing)' : '${_records.length} records'}'
-                  '${_walk != null && !_walk!.complete ? ' · walk stopped at 0x${_walk!.stoppedAtOffset!.toRadixString(16)} (lead 0x${_walk!.stoppedLead!.toRadixString(16)}), ${(_walk!.coverage * 100).toStringAsFixed(0)}% framed' : ''}'
-                  '${fieldCov != null ? ' · ${(fieldCov * 100).toStringAsFixed(0)}% framed' : ''}',
+                  '${_fmt(bytes.length)} ${compressed ? '(inflated)' : ''} · '
+                  '${_records.isEmpty ? 'raw bytes (no rows)' : '${_records.length} rows'}'
+                  ' · ${_fmt(_undecoded)} undecoded',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color:
-                        (_walk != null && !_walk!.complete) ||
-                            (fieldCov != null && fieldCov < 1.0)
-                        ? Colors.orange
-                        : Colors.grey,
+                    color: _undecoded > 0 ? Colors.orange : Colors.grey,
                     fontSize: 12,
                   ),
                 ),
@@ -181,8 +342,7 @@ class _BlockHexViewState extends State<BlockHexView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_records.isEmpty || _showSummary)
-                      Expanded(child: _nonHeapPanel()),
+                    Expanded(child: _headPanel()),
                     if (_records.isNotEmpty)
                       Expanded(
                         flex: 2,
@@ -369,7 +529,7 @@ class _BlockHexViewState extends State<BlockHexView> {
           ),
           const SizedBox(height: 4),
           Text(
-            'offset 0x${record.offset.toRadixString(16)} · ${record.length} bytes · lead 0x${record.lead.toRadixString(16)}',
+            'offset 0x${record.offset.toRadixString(16)} · ${record.length} bytes',
             style: const TextStyle(color: Colors.grey, fontSize: 11),
           ),
           const SizedBox(height: 8),
@@ -381,357 +541,6 @@ class _BlockHexViewState extends State<BlockHexView> {
         ],
       ),
     );
-  }
-
-  double? _fieldCoverage() {
-    if (_walk != null || _records.isEmpty) return null;
-    final total = widget.section.bytes.length;
-    if (total == 0) return null;
-    var framed = 0;
-    for (final record in _records) {
-      if (record.color == spanColorUnframed) continue;
-      framed += record.length;
-    }
-    return framed / total;
-  }
-
-  List<MapEntry<String, String>> _parsedBlockSummary() {
-    final bytes = widget.section.bytes;
-    switch (widget.section.tag) {
-      case 'vers':
-        if (bytes.length < 4) return const [];
-        final versionWord = ViVersionWord.at(ByteData.sublistView(bytes), 0);
-        return [
-          MapEntry('Version', versionWord.version),
-          MapEntry(
-            'Stage',
-            '0x${versionWord.stage.toRadixString(16)}${versionWord.releaseStage == null ? '' : ' (${versionWord.releaseStage!.name})'}',
-          ),
-          MapEntry('Build', '${versionWord.build}'),
-        ];
-      case 'LVSR':
-        if (bytes.length < 96) return const [];
-        final saveRecord = ViSaveRecord(bytes);
-        return [
-          MapEntry('LabVIEW version', saveRecord.versionWord.version),
-          MapEntry('VI kind', saveRecord.kind.name),
-          MapEntry('Priority', saveRecord.priority.name),
-        ];
-      case 'CONP':
-      case 'CPC2':
-        if (bytes.length != 2 && !typePoolFrames(bytes)) return const [];
-        final pane = ViConnectorPane(bytes);
-        final vctp = widget.siblings.where((s) => s.tag == 'VCTP').firstOrNull;
-        final pool = switch (pane) {
-          ViConnectorPaneInline(:final pool) => pool,
-          ViConnectorPaneIndex() =>
-            vctp == null ? null : ViTypePool(vctp.bytes),
-        };
-        final out = [
-          switch (pane) {
-            ViConnectorPaneIndex(:final typeIndex) => MapEntry(
-              'VCTP type index',
-              '$typeIndex',
-            ),
-            ViConnectorPaneInline() => const MapEntry(
-              'Form',
-              'embedded type pool',
-            ),
-          },
-        ];
-        final type = pane.typeIn(pool);
-        if (type != null && pool != null) {
-          final name = type.label != null && type.label!.isNotEmpty
-              ? " '${type.label}'"
-              : '';
-          out.add(
-            MapEntry('Conpane type', '${typeLabel(type, pool.types)}$name'),
-          );
-        }
-        return out;
-      case 'HLPP':
-        if (!isPth0(bytes)) return const [];
-        final helpPath = ViPath(bytes);
-        return helpPath.text.isEmpty
-            ? const []
-            : [MapEntry('Help path', helpPath.text)];
-      case 'STRG':
-      case 'HLPT':
-        if (bytes.length < 4 || 4 + readU32be(bytes, 0) != bytes.length) {
-          return const [];
-        }
-        final text = ViStringBlock(bytes).text;
-        if (text.isEmpty) return const [];
-        return [
-          MapEntry(
-            'Text',
-            text.length > 240 ? '${text.substring(0, 240)}…' : text,
-          ),
-        ];
-      case 'HIST':
-        if (bytes.length != 40) return const [];
-        final history = ViHistory(bytes);
-        return [
-          MapEntry('Format version', '${history.formatVersion}'),
-          MapEntry('Revision entries', '${history.revisionNumber}'),
-        ];
-      case 'FTAB':
-        if (bytes.length < 8) return const [];
-        final ft = ViFontTable(bytes);
-        return [
-          MapEntry('Fonts', '${ft.fontCount}'),
-          if (ft.entries.isNotEmpty)
-            MapEntry(
-              'Names',
-              ft.entries.map((e) => e.name).nonNulls.join(', '),
-            ),
-        ];
-      case 'NUID':
-      case 'SUID':
-      case 'BNID':
-        if (bytes.length < 4) return const [];
-        return [MapEntry('Id count', '${readU32be(bytes, 0)}')];
-      default:
-        return const [];
-    }
-  }
-
-  List<Widget> _parsedHeader(String name, String subtitle) => [
-    Text('Parsed · $name', style: const TextStyle(fontWeight: FontWeight.bold)),
-    const SizedBox(height: 2),
-    Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-    const Divider(height: 14),
-  ];
-
-  bool get _showSummary =>
-      _walk == null &&
-      (_preview != null ||
-          widget.section.tag == 'VCTP' ||
-          LegacyIconDepth.forTag(widget.section.tag) != null ||
-          _parsedBlockSummary().isNotEmpty);
-
-  Widget _nonHeapPanel() {
-    final info = BlockTag.of(widget.section.tag);
-    final name = info?.displayName ?? 'Unknown (${widget.section.tag})';
-    if (widget.section.tag == 'VCTP' && typePoolFrames(widget.section.bytes)) {
-      final types = ViTypePool(widget.section.bytes).types;
-      if (types.isNotEmpty) {
-        const cap = 200;
-        final shown = types.length > cap ? types.take(cap).toList() : types;
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            ..._parsedHeader(name, '${types.length} types'),
-            for (final (index, type) in shown.indexed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '#$index ',
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      TextSpan(
-                        text: typeLabel(type, types),
-                        style: const TextStyle(fontSize: 12.5),
-                      ),
-                      if (type.label != null && type.label!.isNotEmpty)
-                        TextSpan(
-                          text: "  '${type.label}'",
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: Color(0xFF4C8C4C),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            if (types.length > cap)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '+${types.length - cap} more (not shown)',
-                  style: const TextStyle(fontSize: 11, color: Colors.grey),
-                ),
-              ),
-          ],
-        );
-      }
-    }
-    final depth = LegacyIconDepth.forTag(widget.section.tag);
-    if (depth != null) {
-      if (widget.section.bytes.length == depth.byteLength) {
-        final icon = ViLegacyIcon(widget.section.bytes, depth);
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            ..._parsedHeader(
-              name,
-              '${widget.section.tag} · 32×32 @ ${depth.bits}bpp',
-            ),
-            Center(
-              child: CustomPaint(
-                size: const Size(128, 128),
-                painter: LegacyIconPainter(icon),
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Index mask: pixel index 0 is background, any nonzero index is '
-              'foreground — the true LabVIEW colour palette is not resolved, so '
-              'indices are shown as foreground/background, not colours.',
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ],
-        );
-      }
-    }
-    final fields = _parsedBlockSummary();
-    if (_preview != null)
-      return Center(
-        child: Padding(padding: const EdgeInsets.all(16), child: _preview),
-      );
-    if (fields.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            '$name (${widget.section.tag})\n\n'
-            "Not a record heap — raw hex shown. Decoding this block's format is the open frontier.",
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey),
-          ),
-        ),
-      );
-    }
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        ..._parsedHeader(
-          name,
-          '${widget.section.tag} — ${layoutCoverage(info, widget.section.bytes.length)}',
-        ),
-        for (final field in fields) ...[
-          Text(
-            field.key,
-            style: const TextStyle(fontSize: 11, color: Colors.grey),
-          ),
-          SelectableText(field.value, style: const TextStyle(fontSize: 13)),
-          const SizedBox(height: 8),
-        ],
-      ],
-    );
-  }
-
-  List<SpanInfo> _layoutSpans(
-    ByteLayout layout,
-    List<FieldDoc> docs,
-    Uint8List bytes,
-  ) {
-    final out = <SpanInfo>[];
-    final view = ByteData.sublistView(bytes);
-    for (var i = 0; i < layout.fields.length; i++) {
-      final field = layout.fields[i];
-      final doc = docs[i];
-      final start = field.offset;
-      if (start >= bytes.length) continue;
-      final end = field.size == null ? bytes.length : field.end;
-      if (end > bytes.length) continue;
-      final unknown = field is Unknown;
-      out.add(
-        SpanInfo(
-          offset: start,
-          length: end - start,
-          lead: bytes[start],
-          color: unknown ? spanColorUnframed : _layoutColor(field),
-          title: unknown
-              ? 'Undecoded ($start..${end - 1})'
-              : '${doc.name} (${doc.type})',
-          detail: unknown
-              ? 'These ${end - start} bytes are not yet decoded for this block.'
-              : doc.doc,
-          inlinePreview: _fieldPreview(field, view, bytes, start, end),
-        ),
-      );
-      if (field.size == null) break;
-    }
-    return _fillGaps(out, bytes.length);
-  }
-
-  static Color _layoutColor(Field field) => switch (field) {
-    PStr() || PStrList() => spanColorString,
-    Bytes(size: null) => spanColorString,
-    FourCc() => spanColorHeader,
-    Bytes() => spanColorRef,
-    WordList() ||
-    PackedWordList() ||
-    Entries() ||
-    Struct() => spanColorContainer,
-    _ => spanColorObject,
-  };
-
-  static String? _fieldPreview(
-    Field field,
-    ByteData view,
-    Uint8List bytes,
-    int start,
-    int end,
-  ) {
-    final len = end - start;
-    return switch (field) {
-      final Scalar scalar when scalar.size == len => '${scalar.read(view)}',
-      final FourCc cc when len == 4 => cc.read(view),
-      final PStr str when len >= 1 && str.endIn(view) <= end => str.read(view),
-      _ =>
-        len <= 8
-            ? [
-                for (var i = start; i < end; i++)
-                  bytes[i].toRadixString(16).padLeft(2, '0'),
-              ].join(' ')
-            : '$len B',
-    };
-  }
-
-  List<SpanInfo> _fillGaps(List<SpanInfo> fields, int len) {
-    if (fields.isEmpty) return fields;
-    fields.sort((a, bytes) => a.offset.compareTo(bytes.offset));
-    final out = <SpanInfo>[];
-    var cursor = 0;
-    void gap(int from, int to) {
-      if (to > from) {
-        out.add(
-          SpanInfo(
-            offset: from,
-            length: to - from,
-            lead: 0,
-            color: spanColorUnframed,
-            title: 'Undecoded ($from..${to - 1})',
-            detail:
-                'These ${to - from} bytes are not yet field-decoded for this block — preserved, not hidden.',
-            inlinePreview: '${to - from} B',
-          ),
-        );
-      }
-    }
-
-    for (final field in fields) {
-      gap(cursor, field.offset);
-      out.add(field);
-      if (field.offset + field.length > cursor)
-        cursor = field.offset + field.length;
-    }
-    gap(cursor, len);
-    return out;
   }
 
   static String _fmt(int byteCount) => byteCount >= 1024
@@ -756,7 +565,7 @@ class _BlockHexViewState extends State<BlockHexView> {
     final sel = (_selected >= 0 && _selected < _records.length)
         ? _records[_selected]
         : null;
-    final tag = widget.section.tag;
+    final tag = widget.document.sectionTag(widget.section);
     return PopupMenuButton<int>(
       tooltip: 'Copy bytes',
       icon: const Icon(Icons.copy, size: 16),
@@ -793,12 +602,3 @@ class _BlockHexViewState extends State<BlockHexView> {
 
 const double _kRowHeight = 20;
 const double _kRecHeight = 30;
-
-/// How much of a [length]-byte payload the tag's layout leaves undecoded; "no layout" when the
-/// tag has none and "other form" when the payload is a form the registered layout does not fit.
-String layoutCoverage(BlockTag? tag, int length) {
-  final layout = tag?.layout;
-  if (layout == null) return 'no layout';
-  if (!layout.fits(length)) return 'other form, $length B';
-  return '${layout.unknownBytes(length)} of $length B unknown';
-}

@@ -4,7 +4,11 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
+    hide ViImages, macIconArgb;
+import 'package:labwright_vi_inspector/src/mac_palette.dart';
+import 'package:labwright_vi_inspector/src/vi_icon.dart';
+import 'package:labwright_vi_inspector/src/vi_images.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
 
@@ -117,7 +121,9 @@ void main() {
   testWidgets('BD view shows the VI-image strip when an icon is present', (
     tester,
   ) async {
-    final images = ViImages(icons: [ViLegacyIcon.icl8(Uint8List(1024))]);
+    final images = ViImages(
+      icons: [ViIcon(IconDepth.eightBit, Uint8List(1024))],
+    );
     await pumpBody(
       tester,
       ViDiagramView(

@@ -131,3 +131,19 @@ List<TagCoverage> tagCoverage(RsrcDocument doc) {
   }
   return byTag.values.toList()..sort((a, b) => b.bytes.compareTo(a.bytes));
 }
+
+const int _iconSide = 32;
+const int _bitsPerByte = 8;
+
+Uint8List iconIndices(RsrcDocument doc, int icon) {
+  final bits = doc.icons.bits(icon);
+  final packed = doc.bytes(doc.icons.pixels(icon));
+  final out = Uint8List(_iconSide * _iconSide);
+  final perByte = _bitsPerByte ~/ bits;
+  final mask = (1 << bits) - 1;
+  for (var p = 0; p < out.length && p ~/ perByte < packed.length; p++) {
+    final shift = _bitsPerByte - bits * (p % perByte + 1);
+    out[p] = packed[p ~/ perByte] >> shift & mask;
+  }
+  return out;
+}

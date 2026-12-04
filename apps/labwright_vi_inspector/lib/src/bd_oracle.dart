@@ -16,6 +16,7 @@ import 'bd_color_aliases.dart';
 import 'diagram_view.dart';
 import 'image_clipboard.dart';
 import 'oracle_gif.dart';
+import 'vi_icon.dart';
 
 class BdRaster {
   const BdRaster({
@@ -263,7 +264,7 @@ Future<BdRaster?> rasteriseBlockDiagram(
   double pixelRatio = 1.0,
   double? scale,
   int margin = 40,
-  Map<int, ViLegacyIcon> subViIcons = const {},
+  Map<int, ViIcon> subViIcons = const {},
   Map<int, PrimIconArt> primIcons = const {},
   Map<int, ui.Image> xnodeFacades = const {},
   List<ViWire>? wires,
@@ -1347,7 +1348,7 @@ class BdOracleView extends StatefulWidget {
 
   final int maxDimension;
 
-  final Map<int, ViLegacyIcon> subViIcons;
+  final Map<int, ViIcon> subViIcons;
 
   @override
   State<BdOracleView> createState() => _BdOracleViewState();
