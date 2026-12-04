@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 5u
+#define LW_ABI 6u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
@@ -249,6 +249,8 @@ enum {
   LW_T_CONSTANT,      /* lw_constant      the constants of a diagram, read by their types */
   LW_T_CONTROL,       /* lw_control       the controls and indicators of a panel */
   LW_T_DRAW,          /* lw_draw          what a viewer shows, back to front */
+  LW_T_DERIVED_WORD,  /* lw_word          lists of numbers owned by rows of derived tables */
+  LW_T_DERIVED_TEXT,  /* lw_text          lists of texts owned by rows of derived tables */
 
   /* CATALOGUE */
   LW_T_TAG,           /* lw_tag           what the library knows of each section tag */
@@ -936,9 +938,28 @@ typedef struct lw_node {
 typedef enum lw_direction { LW_DIRECTION_UNKNOWN, LW_SOURCE, LW_SINK } lw_direction;
 
 typedef enum lw_terminal_role {
-  LW_TERMINAL_PLAIN, LW_TERMINAL_TUNNEL, LW_TERMINAL_SHIFT_REGISTER, LW_TERMINAL_ITERATION,
-  LW_TERMINAL_COUNT, LW_TERMINAL_CONDITION, LW_TERMINAL_SELECTOR, LW_TERMINAL_SEQUENCE_TUNNEL
+  LW_TERMINAL_PLAIN,
+  LW_TERMINAL_TUNNEL,
+  LW_TERMINAL_SHIFT_LEFT,       /* the side of a shift register that gives the previous iteration's value */
+  LW_TERMINAL_SHIFT_RIGHT,      /* the side that takes this iteration's */
+  LW_TERMINAL_ITERATION,
+  LW_TERMINAL_COUNT,
+  LW_TERMINAL_LOOP_CONDITION,   /* stops or continues a loop */
+  LW_TERMINAL_TUNNEL_CONDITION, /* decides whether a conditional tunnel takes this iteration's value */
+  LW_TERMINAL_SELECTOR,
+  LW_TERMINAL_SEQUENCE_TUNNEL,  /* on the border of a stacked sequence */
+  LW_TERMINAL_FRAME_TUNNEL,     /* on the border between frames of a flat sequence */
+  LW_TERMINAL_IN_PLACE_ARRAY,   /* border nodes of an in-place element structure */
+  LW_TERMINAL_IN_PLACE_INDEX,
+  LW_TERMINAL_IN_PLACE_ELEMENT
 } lw_terminal_role;
+
+typedef enum lw_terminal_flags {
+  LW_TERMINAL_AUTO_INDEX = 1,   /* a tunnel that indexes an array per iteration */
+  LW_TERMINAL_HAS_ATTACH = 2,
+  LW_TERMINAL_HAS_RECT = 4,
+  LW_TERMINAL_INVERTED = 8      /* a condition that acts when false */
+} lw_terminal_flags;
 
 /* One place a wire can attach. */
 typedef struct lw_terminal {
@@ -950,11 +971,15 @@ typedef struct lw_terminal {
   uint32_t type;            /* row of LW_T_TYPE, or LW_NONE */
   uint8_t direction;        /* lw_direction: whether it produces or consumes the wire's value */
   uint8_t role;             /* lw_terminal_role */
-  uint8_t auto_index;       /* a tunnel that indexes an array per iteration */
-  uint8_t has_attach;
+  uint8_t flags;            /* lw_terminal_flags */
+  uint8_t reserved;
+  uint32_t pair;            /* row of LW_T_TERMINAL it works with: the other side of a shift register or in-place
+                               pair, the tunnel a condition decides; LW_NONE when none */
   int32_t attach[2];        /* x, y where a wire meets it, in diagram coordinates */
   int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
 } lw_terminal;
+
+typedef enum lw_wire_known { LW_WIRE_TYPE = 1, LW_WIRE_DIMENSIONS = 2 } lw_wire_known;
 
 typedef enum lw_route_fidelity {
   LW_ROUTE_NONE,            /* no route could be placed; only the ends are known */
@@ -968,7 +993,7 @@ typedef struct lw_wire {
   uint8_t type_code;        /* key of LW_T_TYPE_CODE: what flows, as the wire itself records it */
   uint8_t dimensions;       /* array dimensions around that type */
   uint8_t fidelity;         /* lw_route_fidelity */
-  uint8_t reserved;
+  uint8_t known;            /* lw_wire_known: which of type_code and dimensions the wire records */
   uint32_t source;          /* row of LW_T_WIRE_END that drives it, or LW_NONE */
   uint32_t ends_first;      /* rows of LW_T_WIRE_END */
   uint32_t ends_count;
@@ -983,11 +1008,13 @@ typedef struct lw_wire_end {
   uint32_t oid;
 } lw_wire_end;
 
-/* One straight run of a wire, in diagram coordinates. */
+/* One straight run of a wire, in diagram coordinates. A route that is a single point is one
+ * segment whose ends are equal. */
 typedef struct lw_wire_segment {
   int32_t from[2];          /* x, y */
   int32_t to[2];
-  uint32_t junction;        /* lw_junction at `to`; 0 when the wire just turns or ends */
+  uint16_t from_junction;   /* lw_junction at `from` */
+  uint16_t to_junction;     /* lw_junction at `to` */
 } lw_wire_segment;
 
 typedef enum lw_structure_kind {
@@ -1013,6 +1040,12 @@ typedef struct lw_frame {
   uint32_t ranges_count;
 } lw_frame;
 
+typedef enum lw_case_text {
+  LW_CASE_NUMBER,           /* the selector is a number: low and high */
+  LW_CASE_TEXT,             /* the selector is a string: `text` */
+  LW_CASE_PACKED_TEXT       /* the selector is a string of up to four characters packed in `low`, as lw_object.short_text */
+} lw_case_text;
+
 typedef enum lw_bound { LW_BOUND_SINGLE, LW_BOUND_INCLUSIVE, LW_BOUND_OPEN } lw_bound;
 
 typedef struct lw_case_range {
@@ -1020,7 +1053,7 @@ typedef struct lw_case_range {
   int32_t high;
   uint8_t low_bound;        /* lw_bound */
   uint8_t high_bound;       /* lw_bound */
-  uint16_t is_text;         /* 1 when the selector is a string: see `text` */
+  uint16_t text_form;       /* lw_case_text */
   lw_span text;
 } lw_case_range;
 
@@ -1040,15 +1073,18 @@ typedef struct lw_constant {
   uint8_t kind;             /* lw_constant_kind */
   uint8_t by_type;          /* 1 when read by its type; 0 when its type was missing and the reading is a guess */
   uint16_t reserved;
+  uint32_t reserved2;
   int64_t integer;
   double number;
   lw_span text;
-  lw_span raw;              /* the flattened value as the file holds it */
-  uint32_t elements_first;  /* rows of LW_T_CONSTANT */
+  lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number */
+  uint32_t elements_first;  /* rows of LW_T_CONSTANT, in the order the file holds them */
   uint32_t elements_count;
-  uint32_t dims_first;      /* rows of LW_T_WORD */
+  uint32_t dims_first;      /* rows of LW_T_DERIVED_WORD: the size of each dimension */
   uint32_t dims_count;
 } lw_constant;
+
+typedef enum lw_range { LW_RANGE_MINIMUM = 1, LW_RANGE_MAXIMUM = 2 } lw_range;
 
 /* One control or indicator of a panel. */
 typedef struct lw_control {
@@ -1057,22 +1093,28 @@ typedef struct lw_control {
   uint32_t type;            /* row of LW_T_TYPE, or LW_NONE */
   uint32_t pane_terminal;   /* its place on the connector pane, or LW_NONE */
   uint8_t indicator;
-  uint8_t has_range;
+  uint8_t range;            /* lw_range: which of minimum and maximum it has */
   uint16_t reserved;
-  double minimum;
-  double maximum;
-  uint32_t items_first;     /* rows of LW_T_TEXT: the items of an enum or ring */
+  uint32_t items_first;     /* rows of LW_T_DERIVED_TEXT: the items of an enum or ring */
   uint32_t items_count;
   uint32_t diagram_terminal;/* row of LW_T_NODE that stands for it on the diagram, or LW_NONE */
+  double minimum;
+  double maximum;
 } lw_control;
 
-typedef enum lw_junction { LW_JUNCTION_NONE, LW_JUNCTION_BRANCH } lw_junction;
+/* How a wire forks at a point; LW_JUNCTION_NONE where it only turns or ends. */
+typedef enum lw_junction {
+  LW_JUNCTION_NONE, LW_JUNCTION_CROSS, LW_JUNCTION_DOWN_RIGHT, LW_JUNCTION_UP_RIGHT, LW_JUNCTION_UP_DOWN,
+  LW_JUNCTION_ORIGIN        /* several runs leave the wire's first point */
+} lw_junction;
 
 typedef enum lw_draw_flags {
   LW_DRAW_DISABLED = 1,     /* inside a disabled frame */
   LW_DRAW_ERROR_CASE = 2,   /* a case frame chosen by an error */
   LW_DRAW_HOLLOW = 4,       /* a tunnel drawn hollow */
-  LW_DRAW_CENTRE_DOT = 8    /* a tunnel drawn with a centre dot */
+  LW_DRAW_CENTRE_DOT = 8,   /* a tunnel drawn with a centre dot */
+  LW_DRAW_WIRE_TERMINAL = 16, /* a border terminal drawn as the square a visible wire attaches to */
+  LW_DRAW_GLYPH = 32        /* a terminal drawn as a glyph on a structure's border */
 } lw_draw_flags;
 
 /* What a viewer shows, back to front. An object with no row is not drawn. */
@@ -1146,10 +1188,12 @@ typedef struct lw_primitive {
   const char *basis;        /* how the name is known */
 } lw_primitive;
 
-/* Where a wire meets a terminal of a primitive drawn at one size. Not in any file: measured. */
+/* Where a wire meets a terminal of a node drawn at one size. Not in any file: measured.
+ * An axis that was not measured is INT16_MIN. */
 typedef struct lw_primitive_terminal {
-  uint32_t id;              /* key of LW_T_PRIMITIVE */
+  uint32_t id;              /* key of LW_T_PRIMITIVE; or, when by_class is 1, the class code of a diagram node */
   uint16_t terminal;        /* lw_terminal.index */
+  uint16_t by_class;
   int16_t size[2];          /* width, height of the icon */
   int16_t offset[2];        /* x, y from its left top */
 } lw_primitive_terminal;
