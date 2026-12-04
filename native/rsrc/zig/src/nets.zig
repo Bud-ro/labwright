@@ -101,16 +101,21 @@ pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []con
     }
     for (w.wires.items) |wire| {
         const head = &w.wires.items[wire.net];
-        if (head.net_type != none or wire.source == none) continue;
-        const driver = w.ends.items[wire.source].object;
-        if (driver == none) continue;
-        const o = c.objects[driver];
-        if (o.type != none and tv.says(o.type)) {
-            head.net_type = o.type;
-            head.net_carries = 0;
-        } else if (head.net_carries == 0) {
-            const terminal = x.endpointTerminal(driver);
-            head.net_carries = if (o.carries != 0 or terminal == none) o.carries else c.objects[terminal].carries;
+        if (head.net_type != none) continue;
+        const ends = w.ends.items[wire.ends_first..][0..wire.ends_count];
+        const drivers = if (wire.source != none) w.ends.items[wire.source..][0..1] else ends;
+        for (drivers) |e| {
+            if (e.object == none) continue;
+            const o = c.objects[e.object];
+            if (o.type != none and tv.says(o.type)) {
+                head.net_type = o.type;
+                head.net_carries = 0;
+                break;
+            }
+            if (head.net_carries == 0) {
+                const terminal = x.endpointTerminal(e.object);
+                head.net_carries = if (o.carries != 0 or terminal == none) o.carries else c.objects[terminal].carries;
+            }
         }
     }
     for (w.wires.items) |*wire| {

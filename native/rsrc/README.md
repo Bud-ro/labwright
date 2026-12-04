@@ -40,8 +40,8 @@ of the structures. A wire end gives the box of what it is on (`anchor`) and the 
 (`meets`); where the first is empty, `anchor` is `meets`, else the box of the nearest drawn bounded
 object above the end. The visible wires of a diagram that share an end point or a junction of their routes, or
 meet the same box, form one net; the net's type is the first type any of its wires has that is not void, else the
-type of the end that drives one of its wires, and it is an error net when some end is an error cluster. A net with
-no type carries what the driving end, or the terminal it names, carries. A wire whose type code is
+type of the end that drives one of its wires (any end of a wire whose driving end is not known), and it is an error net when some end is an error cluster. A net with
+no type carries what such an end, or the terminal it names, carries. A wire whose type code is
 untyped takes no void type from its ends. Wires not drawn form nets among the wires of their own frame. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
 them: a head left slack slides onto its terminal, a route closed on a terminal's centre is moved to the
 measured terminal of a primitive, the head of a primitive's output starts at the middle of its icon, the
@@ -56,8 +56,10 @@ edge of the low end back to the near edge of the high end, a point or a reversed
 stretch to the icon's art; a stub walked to an icon, or run from a box it covers to an icon, ends at the
 icon's near face even where that face lies behind where it starts or turns last, for a viewer to keep only where the art is ahead. Where a viewer meets a primitive's icon, the library takes the icon to fill its box. Each end of a wire with one
 run of segments says how its drawn end was placed (`lw_end_placement`) and the step the wire takes as it arrives
-there; an end whose `anchor` face lies behind the stub's start or last turn, or behind the route's last turn
-where the route closes one step on inside the icon, is marked `LW_WIRE_END_BEHIND`. The ends of a branching wire
+there; the end of a straight or walked stub on an icon whose last run runs against its heading, and the end of a
+route that closes one step on inside an icon whose near face lies behind the route's last turn, are marked
+`LW_WIRE_END_BEHIND`; the ends of three-point stubs are `LW_END_STUB_BENT`, the end on the icon heading the way
+the route closes. The ends of a branching wire
 are `LW_END_ROUTE`; only its head has a heading. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
 the visible wires in object order, then each structure followed by its shell wraps and the glyphs on its
 border, then the strips of case selector labels largest first, wire terminal squares (tunnels, then shift

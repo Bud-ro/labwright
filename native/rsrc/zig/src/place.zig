@@ -351,10 +351,6 @@ const Placer = struct {
         for (&p.tips) |*t| {
             t.heading = if (t.end == 1) along else .{ .x = -along.x, .y = -along.y };
         }
-        if (lo.at > hi.at) {
-            p.tips[0].behind = lo.icon;
-            p.tips[1].behind = hi.icon;
-        }
         if (horizontal) try p.leg(&.{ .{ .x = lo.at, .y = at }, .{ .x = hi.at, .y = at } }) else try p.leg(&.{ .{ .x = at, .y = lo.at }, .{ .x = at, .y = hi.at } });
     }
 
@@ -406,6 +402,7 @@ const Placer = struct {
                 const edge = p.inkEdge(head_owner, closing_horizontal, arrival, closing) orelse return;
                 const far = edge -% closing;
                 p.tipsAt(tail, head, .stub_bent);
+                p.tips[1].heading = axisStep(closing_horizontal, closing);
                 try p.leg(&.{ vis, bend, if (closing_horizontal) .{ .x = far, .y = bend.y } else .{ .x = bend.x, .y = far } });
                 return;
             }
@@ -420,7 +417,7 @@ const Placer = struct {
                 if (closing_cross == attach_cross and closing == to_attach) {
                     const edge = p.inkEdge(head_owner, dir.dx() == 0, closing_cross, -closing) orelse return;
                     const near = if (dir.dx() == 0) (if (closing > 0) a.left -% 1 else a.right) else (if (closing > 0) a.top -% 1 else a.bottom);
-                    p.tipsAt(head, tail, .stub_straight);
+                    p.tipsAt(head, tail, .stub_bent);
                     p.tips[0].heading = axisStep(dir.dx() == 0, -closing);
                     p.tips[1].heading = axisStep(dir.dx() == 0, closing);
                     if (dir.dx() == 0) {
@@ -477,7 +474,6 @@ const Placer = struct {
         const behind = (t -% (if (ch) last.x else last.y)) *% s < 0;
         if (behind and p.inkEdge(p.owner(fe), ch, arrival, s) == null) return;
         p.tipsAt(0, 1, .stub_walked);
-        p.tips[1].behind = behind;
         p.tips[1].heading = axisStep(ch, s);
         try p.startLeg();
         try p.legs.appendSlice(gpa, pts);
@@ -509,7 +505,6 @@ const Placer = struct {
             p.tipsAt(pair[0], pair[1], .stub_straight);
             p.tips[0].heading = axisStep(ch, -s);
             p.tips[1].heading = axisStep(ch, s);
-            p.tips[1].behind = (terminus -% border) *% s < 0;
             if (ch) try p.leg(&.{ .{ .x = border, .y = arrival }, .{ .x = terminus, .y = arrival } }) else try p.leg(&.{ .{ .x = arrival, .y = border }, .{ .x = arrival, .y = terminus } });
             return;
         }
@@ -606,6 +601,11 @@ const Placer = struct {
             const from = if (run.len < 2) at else if (k == 0) run[1] else run[run.len - 2];
             const h = t.heading orelse travel(from, at);
             e.heading = .{ h.x, h.y };
+            const stub = switch (t.placed) {
+                .stub_straight, .stub_walked => true,
+                else => false,
+            };
+            if (stub and (at.x -% from.x) *% h.x +% (at.y -% from.y) *% h.y < 0 and p.heap.isIcon(if (e.has & wires.EndHas.anchor != 0) rectOf(e.anchor) else null)) e.has |= wires.EndHas.behind;
         }
     }
 
