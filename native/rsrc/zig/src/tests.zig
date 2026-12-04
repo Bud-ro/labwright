@@ -158,7 +158,11 @@ const all_forms = [_]u8{
     0xfd, 0x80, 0x00,
     0x00, 0x00, 0x00,
     0x0b, 0x08, 0x60,
-    0x08, 0x53,
+    0x10, 0x19, 0x02,
+    0xfe, 0x01, 0xf4,
+    0xfa, 0x00, 0x03,
+    0x08, 0x19, 0x08,
+    0x53,
 };
 
 test "every row type has the size and fields its description states" {
@@ -195,7 +199,7 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(recs.len, recs[0].end);
     try testing.expectEqual(5, recs[0].value);
     try testing.expectEqual(0x123, recs[0].extent);
-    const shapes = [_]rows.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object };
+    const shapes = [_]rows.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object, .list };
     try testing.expectEqual(shapes.len, recs.len);
     for (shapes, 0..) |s, i| try testing.expectEqual(@backingInt(s), recs[i].shape);
     const form = struct {
@@ -217,8 +221,10 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(0x1d, recs[20].value);
     try testing.expect(form.of(recs[21]).wide_oid);
     const items = d.get(.item);
-    try testing.expectEqual(5, items.len);
+    try testing.expectEqual(7, items.len);
     try testing.expectEqual(@backingInt(rows.ItemKind.wide_oid), items[4].kind);
+    try testing.expectEqual(@backingInt(rows.ItemKind.number_fa), items[6].kind);
+    try testing.expectEqual(3, items[6].value);
     try testing.expectEqual(0x20000, items[4].value);
     const s = d.get(.section)[1];
     try testing.expectEqualStrings("a name", d.bytesOf(s.name));
@@ -284,7 +290,7 @@ test "the container's departures from its rules are deviations and are written b
 }
 
 test "framing stops where no record form fits, leaving open scopes unclosed and the rest a tail" {
-    const records = [_]u8{ 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfd, 0x00, 0x01, 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfa, 0x00, 0x03, 0x08, 0x19 };
+    const records = [_]u8{ 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfd, 0x00, 0x01, 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xf9, 0x00, 0x03, 0x08, 0x19 };
     const body = try heapBody(&records);
     defer gpa.free(body);
     const image = try (Image{ .sections = &.{.{ .tag = "FPHb", .payload = body }} }).build();

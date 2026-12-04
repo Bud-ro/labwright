@@ -261,7 +261,7 @@ typedef struct stats {
   size_t tag_count;
   uint64_t deviations[MAX_RULES];
   uint64_t faults[MAX_REASONS];
-  uint64_t records, heaps, tails, tail_bytes;
+  uint64_t records, heaps, tails, tail_bytes, top_tails, top_tail_bytes;
 } stats;
 
 static stats S;
@@ -362,7 +362,7 @@ static int identity_edit(const lw_doc *doc, lw_doc **out) {
   return st == LW_OK;
 }
 
-static void account(const lw_doc *doc, const uint8_t *img, size_t len) {
+static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth) {
   layout l;
   if (!read_layout(img, len, &l)) return;
   uint32_t n = 0;
@@ -399,6 +399,10 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len) {
     if (heaps[i].tail.len) {
       S.tails++;
       S.tail_bytes += heaps[i].tail.len;
+      if (!depth) {
+        S.top_tails++;
+        S.top_tail_bytes += heaps[i].tail.len;
+      }
     }
   }
 }
@@ -413,7 +417,7 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
     free(expected.p);
     return 1;
   }
-  account(doc, img, len);
+  account(doc, img, len, depth);
   size_t e1_len = 0;
   uint8_t *e1 = emit_alloc(doc, LW_EMIT_INFLATED, &e1_len);
   if (!same(e1, e1_len, expected.p, expected.len)) {
@@ -605,7 +609,8 @@ static void summary(double wall) {
          S.files, S.accepted, S.not_rsrc, S.too_large, S.out_of_memory);
   printf("documents checked %" PRIu64 " (nested %" PRIu64 ")  files failing %" PRIu64 "\n", S.documents, S.nested, S.failed_files);
   for (int c = 1; c < CHECK_COUNT; c++) printf("  check %d %-28s failures %" PRIu64 "\n", c, names[c], S.failures[c]);
-  printf("heaps %" PRIu64 "  records %" PRIu64 "  heaps with a tail %" PRIu64 "  tail bytes %" PRIu64 "\n", S.heaps, S.records, S.tails, S.tail_bytes);
+  printf("heaps %" PRIu64 "  records %" PRIu64 "  heaps with a tail %" PRIu64 " (outermost documents %" PRIu64 ")  tail bytes %" PRIu64 " (outermost documents %" PRIu64 ")\n",
+         S.heaps, S.records, S.tails, S.top_tails, S.tail_bytes, S.top_tail_bytes);
   printf("deviations by rule:");
   for (int r = 0; r < MAX_RULES; r++)
     if (S.deviations[r]) printf(" %s %" PRIu64, rule_name((uint32_t)r), S.deviations[r]);
@@ -644,6 +649,12 @@ static void print_text(const uint8_t *p, uint32_t len) {
       printf("\\x%02x", c);
   }
   putchar('"');
+}
+
+static int bytes_record(const uint8_t *row) {
+  lw_record rec;
+  memcpy(&rec, row, sizeof rec);
+  return rec.shape == LW_RECORD_BYTES;
 }
 
 static void dump_doc(const lw_doc *doc, const char *name) {
@@ -708,29 +719,27 @@ static void dump_doc(const lw_doc *doc, const char *name) {
             memcpy(&u32, v + 4, 4);
             printf("%u", u32);
             break;
-          case LW_CODE: {
-            size_t width = (i + 1 < info->field_count ? info->fields[i + 1].offset : info->row_size) - f->offset;
+          case LW_CODE:
             u32 = 0;
-            if (width == 1) {
+            if (f->size == 1) {
               memcpy(&u8, v, 1);
               u32 = u8;
-            } else if (width == 2) {
+            } else if (f->size == 2) {
               memcpy(&u16, v, 2);
               u32 = u16;
             } else
               memcpy(&u32, v, 4);
             printf("%u", u32);
             break;
+          case LW_CSTR: {
+            const char *c;
+            memcpy(&c, v, sizeof c);
+            print_text((const uint8_t *)c, (uint32_t)strlen(c));
+            break;
           }
           case LW_SPAN:
           case LW_UNDECODED:
           case LW_TEXT:
-            if (info->layer == LW_CATALOGUE) {
-              const char *c;
-              memcpy(&c, v, sizeof c);
-              print_text((const uint8_t *)c, (uint32_t)strlen(c));
-              break;
-            }
             memcpy(&s, v, sizeof s);
             if ((uint64_t)s.at + s.len > pool_len) {
               printf("<out of pool>");
@@ -743,7 +752,14 @@ static void dump_doc(const lw_doc *doc, const char *name) {
             break;
           default:
             memcpy(&u32, v, 4);
-            if (u32 == LW_NONE)
+            if (t == LW_T_RECORD && !strcmp(f->name, "value") && bytes_record(row)) {
+              lw_record rec;
+              memcpy(&rec, row, sizeof rec);
+              if ((uint64_t)rec.value + rec.extent > pool_len)
+                printf("<out of pool>");
+              else
+                print_bytes(pool + rec.value, rec.extent);
+            } else if (u32 == LW_NONE)
               printf("none");
             else
               printf("%u", u32);

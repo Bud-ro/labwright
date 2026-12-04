@@ -70,9 +70,9 @@ pub export fn lw_find(doc: ?*const Doc, table: u16, key: u64) callconv(.c) u32 {
     const endian = @import("builtin").cpu.arch.endian();
     for (0..n) |r| {
         const row = base + r * info.row_size + key_field.offset;
-        const v: u64 = switch (@as(rows.FieldType, @fromBackingInt(key_field.type))) {
-            .u8 => row[0],
-            .u16, .code => std.mem.readInt(u16, row[0..2], endian),
+        const v: u64 = switch (key_field.size) {
+            1 => row[0],
+            2 => std.mem.readInt(u16, row[0..2], endian),
             else => std.mem.readInt(u32, row[0..4], endian),
         };
         if (v == key) return @intCast(r);

@@ -3,13 +3,12 @@
 
 #include "labwright_rsrc.h"
 
-#define LW_NO_TABLE UINT16_MAX
 #define LW_PTR sizeof(void *)
 #define SZ(S, m) sizeof(((S *)0)->m)
 
-#define FIELD(S, m, T, key, ref, d) {#m, d, (uint16_t)offsetof(S, m), T, key, ref},
-#define NAMED(S, m, n, T, key, ref, d) {n, d, (uint16_t)offsetof(S, m), T, key, ref},
-#define ROWS(S, m, ref, d) {#m, d, (uint16_t)offsetof(S, m##_first), LW_ROWS, 0, ref},
+#define FIELD(S, m, T, key, ref, d) {#m, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref},
+#define NAMED(S, m, n, T, key, ref, d) {n, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref},
+#define ROWS(S, m, ref, d) {#m, d, (uint16_t)offsetof(S, m##_first), (uint16_t)(SZ(S, m##_first) + SZ(S, m##_count)), LW_ROWS, 0, ref},
 
 #define FIELD_SIZE(S, m, T, key, ref, d) +SZ(S, m)
 #define NAMED_SIZE(S, m, n, T, key, ref, d) +SZ(S, m)
@@ -177,41 +176,41 @@
   F(lw_tag, tag, LW_FOURCC, 1, LW_NO_TABLE, "the section tag")                               \
   F(lw_tag, body_table, LW_U16, 0, LW_NO_TABLE, "the table that holds a head row of this tag") \
   F(lw_tag, reserved, LW_U16, 0, LW_NO_TABLE, "zero")                                        \
-  F(lw_tag, name, LW_TEXT, 0, LW_NO_TABLE, "C string")                                       \
-  F(lw_tag, doc, LW_TEXT, 0, LW_NO_TABLE, "C string")
+  F(lw_tag, name, LW_CSTR, 0, LW_NO_TABLE, "C string")                                       \
+  F(lw_tag, doc, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 #define class_FIELDS(F, N, R)                                                                 \
   F(lw_class, code, LW_U16, 1, LW_NO_TABLE, "the class code")                                \
   F(lw_class, heap, LW_U16, 0, LW_NO_TABLE, "lw_heap_kind")                                  \
   F(lw_class, role, LW_U16, 0, LW_NO_TABLE, "lw_class_role")                                 \
   F(lw_class, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                               \
-  F(lw_class, name, LW_TEXT, 0, LW_NO_TABLE, "C string")
+  F(lw_class, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 #define attribute_FIELDS(F, N, R)                                                             \
   F(lw_attribute, id, LW_U16, 1, LW_NO_TABLE, "the record id")                               \
   F(lw_attribute, space, LW_U16, 0, LW_NO_TABLE, "lw_id_space")                              \
   F(lw_attribute, value, LW_U16, 0, LW_NO_TABLE, "lw_value_kind")                            \
   F(lw_attribute, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
-  F(lw_attribute, name, LW_TEXT, 0, LW_NO_TABLE, "C string")
+  F(lw_attribute, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 #define type_code_FIELDS(F, N, R)                                                             \
   F(lw_type_code, code, LW_U8, 1, LW_NO_TABLE, "the type code")                              \
   F(lw_type_code, shape, LW_U8, 0, LW_NO_TABLE, "lw_type_shape")                             \
   F(lw_type_code, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
   F(lw_type_code, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
-  F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "C string")
+  F(lw_type_code, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 #define link_kind_FIELDS(F, N, R)                                                             \
   F(lw_link_kind, kind, LW_FOURCC, 1, LW_NO_TABLE, "the link kind")                          \
   F(lw_link_kind, standing, LW_U32, 0, LW_NO_TABLE, "lw_standing")                           \
-  F(lw_link_kind, name, LW_TEXT, 0, LW_NO_TABLE, "C string")
+  F(lw_link_kind, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 #define rule_info_FIELDS(F, N, R)                                                             \
   F(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, "lw_rule")                                   \
   F(lw_rule_info, table, LW_U16, 0, LW_NO_TABLE, "the table whose rows it applies to")       \
   F(lw_rule_info, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
-  F(lw_rule_info, name, LW_TEXT, 0, LW_NO_TABLE, "C string")                                 \
-  F(lw_rule_info, doc, LW_TEXT, 0, LW_NO_TABLE, "C string")
+  F(lw_rule_info, name, LW_CSTR, 0, LW_NO_TABLE, "C string")                                 \
+  F(lw_rule_info, doc, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 TABLE(file, lw_file, 12)
 TABLE(section, lw_section, 32)

@@ -297,6 +297,7 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
 fn itemFits(item: rows.Item, short: bool) bool {
     return switch (@as(ItemKind, @fromBackingInt(item.kind))) {
         .number => item.value <= std.math.maxInt(u16),
+        .number_fa => !short and item.value <= std.math.maxInt(u16),
         .oid => !short and item.value < heap.narrow_limit,
         .wide_oid => !short,
         _ => false,

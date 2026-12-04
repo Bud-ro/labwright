@@ -1,5 +1,6 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 1;
+pub const abi: u32 = 2;
+pub const no_table: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
 
@@ -132,7 +133,7 @@ pub const Form = packed struct(u8) {
 
 pub const Record = extern struct { end: u32, id: u16, shape: u8, form: u8, value: u32, extent: u32 };
 
-pub const ItemKind = enum(u32) { number, oid, wide_oid, _ };
+pub const ItemKind = enum(u32) { number, oid, wide_oid, number_fa, _ };
 
 pub const Item = extern struct { value: u32, kind: u32 };
 
@@ -159,9 +160,9 @@ pub const RuleInfo = extern struct { rule: u16, table: u16, reserved: u32, name:
 
 pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u32 };
 
-pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, f64, fourcc, table, span, undecoded, text, row, rows, code };
+pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, f64, fourcc, table, span, undecoded, text, row, rows, code, cstr };
 
-pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, type: u8, is_key: u8, refers: u16 };
+pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: u8, is_key: u8, refers: u16 };
 
 pub const TableInfo = extern struct { name: [*:0]const u8, doc: [*:0]const u8, fields: [*]const Field, field_count: u16, row_size: u16, layer: u8 };
 

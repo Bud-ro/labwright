@@ -63,7 +63,7 @@ pub const Rule = enum(u16) {
     }
 };
 
-pub const no_table = std.math.maxInt(u16);
+pub const no_table = rows.no_table;
 pub const header_len = 32;
 pub const reserved_len = 12;
 pub const word_len = 4;

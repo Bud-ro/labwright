@@ -37,6 +37,7 @@ pub const lead = struct {
 };
 
 pub const tag = struct {
+    pub const number_fa = 0xfa;
     pub const short = 0xfb;
     pub const oid = 0xfd;
     pub const number = 0xfe;
@@ -190,12 +191,12 @@ const Framer = struct {
                 };
                 items.appendAssumeCapacity(.{ .value = o.value, .kind = @backingInt(if (o.wide) ItemKind.wide_oid else ItemKind.oid) });
                 pos += 1 + o.len;
-            } else if (item_tag == tag.number) {
+            } else if (item_tag == tag.number or item_tag == tag.number_fa) {
                 if (pos + long_item_len > body.len) {
                     items.shrinkRetainingCapacity(first);
                     return f.stop(.heap_truncated);
                 }
-                items.appendAssumeCapacity(.{ .value = be16(body, pos + 1), .kind = @backingInt(ItemKind.number) });
+                items.appendAssumeCapacity(.{ .value = be16(body, pos + 1), .kind = @backingInt(if (item_tag == tag.number) ItemKind.number else ItemKind.number_fa) });
                 pos += long_item_len;
             } else {
                 items.shrinkRetainingCapacity(first);
@@ -423,8 +424,8 @@ pub fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8
             var pos: usize = list_tag_at;
             for (run) |item| {
                 switch (@as(ItemKind, @fromBackingInt(item.kind))) {
-                    .number => {
-                        out[pos] = tag.number;
+                    .number, .number_fa => {
+                        out[pos] = if (item.kind == @backingInt(ItemKind.number)) tag.number else tag.number_fa;
                         std.mem.writeInt(u16, out[pos + 1 ..][0..2], @intCast(item.value), .big);
                         pos += long_item_len;
                     },
