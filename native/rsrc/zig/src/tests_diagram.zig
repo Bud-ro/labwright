@@ -360,6 +360,35 @@ test "a constant without a type is read by a guess from the class that draws it"
     try testing.expectEqual(1, ts.len);
 }
 
+test "an array constant's display starts at the element value of its array's index group" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.wire, 40);
+    try h.open(class.terminal_holder, 41);
+    try h.open(class.constant, 42);
+    try h.number(graph.attr.const_value, 2, 5);
+    try h.open(class.array, 43);
+    try h.number(graph.attr.array_element_value, 1, 4);
+    try h.group(graph.group.array_index);
+    try h.number(graph.attr.array_element_value, 2, shown_index);
+    try h.close(graph.group.array_index);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ks = rowsOf(rows.Constant, d, .constant);
+    try testing.expectEqual(1, ks.len);
+    try testing.expectEqual(shown_index, ks[0].first_shown);
+}
+
+const shown_index = 7;
+
 test "a control has its display, range and indicator bit, and the diagram node that stands for it" {
     var bd: H = .{};
     defer bd.deinit();

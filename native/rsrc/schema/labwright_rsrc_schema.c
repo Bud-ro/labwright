@@ -310,7 +310,7 @@
   E(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, lw_constant_kind, "lw_constant_kind") \
   F(lw_constant, by_type, LW_U8, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \
   F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
-  F(lw_constant, reserved2, LW_U32, 0, LW_NO_TABLE, "zero") \
+  F(lw_constant, first_shown, LW_U32, 0, LW_NO_TABLE, "for an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none") \
   F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
   F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value") \
   F(lw_constant, text, LW_TEXT, 0, LW_NO_TABLE, "a text or path body, platform code page") \

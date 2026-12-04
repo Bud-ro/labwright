@@ -33,7 +33,8 @@ per section, its inflated length and the bytes of its `LW_UNDECODED` fields, fol
 fields; a nested document counts the undecoded bytes of its own sections. The tables of diagrams and panels
 (`LW_T_NODE` to `LW_T_DRAW`) are computed together from the objects and references: the nodes and
 their terminals, the wires with their ends and the segments a viewer draws for them, the structures
-with their frames and selector ranges, the constants read by their types, the controls of the
+with their frames and selector ranges, the constants read by their types (an array constant's display starts
+at `first_shown`, the `arrayElementValue` attribute in the index group of its array object), the controls of the
 panels, and what a viewer shows, in the order to paint it; the lists their rows own live in `LW_T_DERIVED_WORD` and
 `LW_T_DERIVED_TEXT`. Every diagram has a top frame row, whose structure is `LW_NONE`, after the frames
 of the structures. A wire end gives the box of what it is on (`anchor`) and the small box where it arrives

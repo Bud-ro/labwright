@@ -110,6 +110,7 @@ pub const attr = struct {
     pub const const_value = 0x26c;
     pub const type_desc_index = 0x13a;
     pub const format_style = 0x074;
+    pub const array_element_value = 0x019;
 };
 
 pub const opcode = struct {
@@ -123,6 +124,7 @@ pub const group = struct {
     pub const selector_ranges = 0x56;
     pub const selector_ranges_alt = 0x57;
     pub const selector_strings = 0x58;
+    pub const array_index = 0x15;
 };
 
 pub const ref_kind = struct {
@@ -188,6 +190,7 @@ pub const Facts = struct {
     signal_kind: ?u32 = null,
     const_value: u32 = none,
     format_style: u32 = 0,
+    first_shown: u32 = 0,
     con_num: ?u32 = null,
     std_min: ?f64 = null,
     std_max: ?f64 = null,
@@ -407,17 +410,19 @@ fn rectOf(bytes: []const u8) Rect {
     return .{ .left = l, .top = t, .right = r, .bottom = b };
 }
 
-const Scope = struct { end: u32, object: u32, capture: bool };
+const Scope = struct { end: u32, object: u32, capture: bool, array_index: bool = false };
 
 fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object: *u32, scopes: *std.ArrayList(Scope)) error{OutOfMemory}!void {
     scopes.clearRetainingCapacity();
     var capture_owner: u32 = none;
+    var index_owner: u32 = none;
     const last = first_record + count;
     var i = first_record;
     while (i <= last) : (i += 1) {
         while (scopes.items.len != 0 and scopes.items[scopes.items.len - 1].end <= i) {
             const s = scopes.pop().?;
             if (s.capture) capture_owner = none;
+            if (s.array_index) index_owner = none;
         }
         if (i == last) break;
         const rec = c.records[i];
@@ -451,7 +456,9 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
                     }
                 }
                 if (opens_capture) capture_owner = owner;
-                try scopes.append(gpa, .{ .end = rec.end, .object = none, .capture = opens_capture });
+                const opens_index = owner != none and index_owner == none and kind == .diagram and id_byte == group.array_index and c.objects[owner].class_code == class.array;
+                if (opens_index) index_owner = owner;
+                try scopes.append(gpa, .{ .end = rec.end, .object = none, .capture = opens_capture, .array_index = opens_index });
             },
             .number, .bytes => {
                 if (owner == none or owner == capture_owner) continue;
@@ -479,6 +486,10 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
                     continue;
                 }
                 if (rec.id == attr.type_desc_index) f.has_type_desc = true;
+                if (owner == index_owner and rec.id == attr.array_element_value) {
+                    if (intValue(c, i)) |v| f.first_shown = v;
+                    continue;
+                }
                 if (kind == .panel) {
                     if (rec.id == attr.con_num and code == panel_class.dco) {
                         if (f.con_num == null) f.con_num = intValue(c, i);

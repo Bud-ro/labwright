@@ -218,7 +218,7 @@ const Builder = struct {
 };
 
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .reserved2 = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .label_short = 0, .format = 0, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0 };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .label_short = 0, .format = 0, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0 };
 }
 
 fn printable(c: u8) bool {
@@ -311,6 +311,14 @@ fn shownLabel(c: *const Ctx, r: u32) Shown {
     return .{};
 }
 
+fn firstShown(c: *const Ctx, r: u32) u32 {
+    var shells = c.children(r);
+    while (shells.next()) |shell| {
+        if (c.code(shell) == class.array) return c.facts[shell].first_shown;
+    }
+    return 0;
+}
+
 fn formatOf(c: *const Ctx, r: u32) u32 {
     var terminals = c.children(r);
     while (terminals.next()) |t| {
@@ -343,6 +351,7 @@ pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
         row.label = shown.label;
         row.label_short = shown.short;
         row.format = formatOf(c, r);
+        row.first_shown = firstShown(c, r);
         constant_of[r] = @intCast(list.items.len);
         const rec_row = c.facts[r].const_value;
         if (rec_row == none) {
