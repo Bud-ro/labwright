@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 15u
+#define LW_ABI 16u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -1077,8 +1077,11 @@ typedef struct lw_wire {
   uint32_t inside;          /* row of LW_T_NODE whose own inner diagram it is part of, or LW_NONE */
   uint32_t net;             /* a number shared by the wires that carry one value: wires joined through tunnels
                                and wires that meet at a point or on a terminal */
-  uint32_t net_type;        /* row of LW_T_TYPE: what flows through the net, taken from any wire of it that says;
-                               LW_NONE when none does */
+  uint32_t net_type;        /* row of LW_T_TYPE: what flows through the net, taken from any wire of it that says,
+                               else from the terminal that drives it; LW_NONE when nothing says */
+  uint8_t net_carries;      /* key of LW_T_TYPE_CODE: the kind of data in the net when no type row says, as
+                               lw_object.carries of the terminal that drives it; 0 when unknown */
+  uint8_t net_reserved[3];
   uint32_t net_flags;       /* lw_net_flags */
   uint32_t source;          /* row of LW_T_WIRE_END that drives it, or LW_NONE */
   uint32_t ends_first;      /* rows of LW_T_WIRE_END */
@@ -1098,9 +1101,30 @@ typedef struct lw_wire_end {
   int32_t anchor[4];        /* left, top, right, bottom of the thing the end is on: the node's icon, the
                                structure's border piece, the constant */
   int32_t meets[4];         /* left, top, right, bottom of the small box on it where the wire arrives */
+  uint32_t placed;          /* lw_end_placement: how the wire's drawn end at this end was placed */
+  int32_t heading[2];       /* x, y steps of -1, 0 or 1: the direction the wire travels as it arrives here */
 } lw_wire_end;
 
-typedef enum lw_wire_end_has { LW_WIRE_END_ANCHOR = 1, LW_WIRE_END_MEETS = 2 } lw_wire_end_has;
+typedef enum lw_wire_end_has {
+  LW_WIRE_END_ANCHOR = 1,
+  LW_WIRE_END_MEETS = 2,
+  LW_WIRE_END_BEHIND = 4    /* the face of `anchor` the wire heads for lies behind its last turn: a viewer whose
+                               picture of the thing is smaller than `anchor` drops the last run if its picture's
+                               face is behind too */
+} lw_wire_end_has;
+
+/* How the drawn end of a wire at one of its ends was placed. A viewer that draws its own
+ * picture inside `anchor` uses this to carry the end on to that picture's edge. */
+typedef enum lw_end_placement {
+  LW_END_NONE,              /* the wire has no segment at this end */
+  LW_END_ROUTE,             /* where the route in the file puts it */
+  LW_END_FACE,              /* on the face of `anchor` it runs into */
+  LW_END_CENTRE,            /* at the middle of `anchor`: the head of a wire that leaves an icon */
+  LW_END_CLOSING,           /* one step past the route's own end, in the direction that closes it onto `anchor` */
+  LW_END_STUB_STRAIGHT,     /* the end of a straight stub */
+  LW_END_STUB_BENT,         /* the end of a stub with a bend */
+  LW_END_STUB_WALKED        /* the end of a stub walked from the route's start */
+} lw_end_placement;
 
 /* One straight run of a wire, in diagram coordinates, as a viewer draws it: the route the file
  * holds, moved and trimmed to meet what its ends are on. A route that is a single point is one
@@ -1331,6 +1355,9 @@ typedef struct lw_draw {
   uint32_t part;            /* lw_draw_part */
   int32_t rect[4];          /* left, top, right, bottom of what is drawn: the object's bounds, except where
                                the flags say the row draws something else of the object */
+  uint32_t wire;            /* for a wire-terminal square: row of LW_T_WIRE whose colour it takes; else LW_NONE */
+  uint32_t target;          /* for an arrow: row of LW_T_OBJECT it points at; else LW_NONE */
+  int32_t target_rect[4];   /* for an arrow: left, top, right, bottom of what it points at */
 } lw_draw;
 
 /* ---- CATALOGUE ------------------------------------------------------------------------- */
