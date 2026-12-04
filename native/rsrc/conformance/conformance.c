@@ -480,6 +480,7 @@ static int derived_in_range(const lw_doc *doc) {
             if ((uint64_t)a + b > pool_len) ok = 0;
             break;
           case LW_TABLE:
+          case LW_TABLE_ID:
             memcpy(&u16, row + f->offset, 2);
             if (u16 >= lw_table_count()) ok = 0;
             break;
@@ -736,7 +737,7 @@ static void summary(double wall) {
   if (derived > 0) {
     printf("derived tables, in the order requested:");
     for (uint16_t t = 0; t < lw_table_count(); t++)
-      if (lw_describe(t)->layer == LW_DERIVED) printf(" %s %" PRIu64 " rows %.3f s;", lw_describe(t)->name, derived_rows[t], derived_seconds[t]);
+      if (lw_describe(t)->layer == LW_DERIVED) printf(" %s %" PRIu64 " rows %.3f s;", lw_describe(t)->table, derived_rows[t], derived_seconds[t]);
     printf("\n");
   }
 }
@@ -773,7 +774,7 @@ static void dump_doc(const lw_doc *doc, const char *name) {
     const lw_table_info *info = lw_describe(t);
     uint32_t n = 0;
     const uint8_t *rows = lw_rows(doc, t, &n);
-    printf("table %s rows %u\n", info->name, n);
+    printf("table %s rows %u\n", info->table, n);
     for (uint32_t r = 0; r < n; r++) {
       const uint8_t *row = rows + (size_t)r * info->row_size;
       printf("  %u:", r);
@@ -799,6 +800,7 @@ static void dump_doc(const lw_doc *doc, const char *name) {
             break;
           case LW_U16:
           case LW_TABLE:
+          case LW_TABLE_ID:
             memcpy(&u16, v, 2);
             printf("%u", u16);
             break;
@@ -940,7 +942,7 @@ static int check_enums(void) {
       uint32_t i = 0;
       while (i < n && strcmp(values[i].type, e)) i++;
       if (i == n) {
-        fprintf(stderr, "%s.%s names the enumeration %s, which LW_T_ENUM does not list\n", info->name, info->fields[f].name, e);
+        fprintf(stderr, "%s.%s names the enumeration %s, which LW_T_ENUM does not list\n", info->table, info->fields[f].name, e);
         bad = 1;
       }
     }

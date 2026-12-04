@@ -169,6 +169,7 @@ test "every row type has the size and fields its description states" {
     inline for (0..Table.count) |i| {
         const t: Table = @fromBackingInt(i);
         const info = rows.lw_describe(t.id()).?;
+        try testing.expectEqualStrings(@tagName(t), std.mem.span(info.table));
         try testing.expectEqual(@sizeOf(t.Row()), info.row_size);
         try testing.expectEqual(@as(u8, if (t.isStored()) 0 else if (i < Table.tag.id()) 1 else 2), info.layer);
         var last: u16 = 0;
@@ -404,7 +405,8 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expectEqual(rules.Rule.data_order.id(), refusal.rule);
 
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
-    const name = abi.lw_edit_bytes(e, "renamed", 7);
+    var name: rows.Span = .{};
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_bytes(e, "renamed", 7, &name));
     sections[1].data_order = 1;
     sections[1].name = name;
     sections[1].name_order = 0;
@@ -428,7 +430,7 @@ test "the rule catalogue is read with no document" {
 
 test "the enumerations are read with no document, and every field's enumeration is among them" {
     var n: u32 = 0;
-    const all: [*]const rows.EnumValue = @ptrCast(@alignCast(abi.lw_rows(null, Table.enum_value.id(), &n).?));
+    const all: [*]const rows.EnumValue = @ptrCast(@alignCast(abi.lw_rows(null, Table.@"enum".id(), &n).?));
     const values = all[0..n];
     var record_object = false;
     var header_copy = false;

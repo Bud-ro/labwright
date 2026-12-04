@@ -113,7 +113,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
             n = primitive_terminals.len;
             return &primitive_terminals;
         },
-        .enum_value => {
+        .@"enum" => {
             const all = enums.values() orelse return null;
             n = @intCast(all.len);
             return all.ptr;
@@ -216,10 +216,14 @@ pub export fn lw_edit_begin(base: ?*const Doc, out: ?**edit.Edit) callconv(.c) S
     return .ok;
 }
 
-pub export fn lw_edit_bytes(e: ?*edit.Edit, bytes: ?[*]const u8, len: usize) callconv(.c) Span {
-    const ed = e orelse return .{ .at = rows.none, .len = 0 };
-    const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .{ .at = rows.none, .len = 0 })[0..len];
-    return ed.bytes(src);
+pub export fn lw_edit_bytes(e: ?*edit.Edit, bytes: ?[*]const u8, len: usize, at: ?*Span) callconv(.c) Status {
+    const ed = e orelse return .invalid_edit;
+    const dst = at orelse return .invalid_edit;
+    const src: []const u8 = if (len == 0) &.{} else (bytes orelse return .invalid_edit)[0..len];
+    const span = ed.bytes(src);
+    if (span.at == rows.none) return .out_of_memory;
+    dst.* = span;
+    return .ok;
 }
 
 pub export fn lw_edit_table(e: ?*edit.Edit, table: u16, data: ?*const anyopaque, count: u32) callconv(.c) Status {

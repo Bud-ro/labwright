@@ -169,7 +169,7 @@ fn generic(doc: *const Doc) ?Refusal {
                         const len: u64 = read(u32, row, f.offset + 4);
                         break :blk if (at + len > pool_len) .span_range else null;
                     },
-                    .table => if (read(u16, row, f.offset) >= Table.count) .table_code else null,
+                    .table, .table_id => if (read(u16, row, f.offset) >= Table.count) .table_code else null,
                     else => null,
                 };
                 if (bad) |rule| return .{ .table = t.id(), .field = @intCast(fi), .row = @intCast(r), .rule = rule.id() };
