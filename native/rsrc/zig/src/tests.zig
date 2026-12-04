@@ -557,3 +557,65 @@ test "objects, references and extents are derived on first request" {
     for (extents[0..n]) |e| records += @intFromBool(e.table == Table.record.id());
     try testing.expectEqual(d.count(.record), records);
 }
+
+test "a class-instance refnum holds the qualified name of its class as texts, and is written back byte for byte" {
+    const named = [_]u8{ 0, 20, 0, 0x70, 0, 0x1e, 0, 0, 0x0b, 9, 'A', '.', 'l', 'v', 'c', 'l', 'a', 's', 's', 0 };
+    const root = [_]u8{ 0, 24, 0, 0x70, 0, 0x1e, 0, 0, 14 } ++ "LabVIEW Object".* ++ [_]u8{0};
+    const vctp = [_]u8{ 0, 0, 0, 2 } ++ named ++ root ++ [_]u8{ 0, 2, 0, 0, 0, 1 };
+    const image = try (Image{ .sections = &.{.{ .tag = "VCTP", .payload = &vctp }} }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    try testing.expectEqual(0, d.count(.@"opaque"));
+    const ts = d.get(.type);
+    const texts = d.get(.text);
+    try testing.expectEqual(1, ts[0].texts_count);
+    try testing.expectEqualStrings("A.lvclass", d.bytesOf(texts[ts[0].texts_first].text));
+    try testing.expectEqual(0, ts[0].rest.len);
+    try testing.expectEqual(1, ts[1].texts_count);
+    try testing.expectEqualStrings("LabVIEW Object", d.bytesOf(texts[ts[1].texts_first].text));
+    try testing.expectEqual(1, ts[1].rest.len);
+}
+
+test "a link's path is read into components, and the connector pane into its slots" {
+    const vctp = [_]u8{ 0, 0, 0, 3 } ++
+        [_]u8{ 0, 5, 0, 0x0a, 0x00 } ++
+        [_]u8{ 0, 4, 0, 0x00 } ++
+        [_]u8{ 0, 12, 0, 0xf0, 0, 2, 0, 0, 0, 1, 0, 0 } ++
+        [_]u8{ 0, 1, 0, 2 };
+    const conp = [_]u8{ 0, 1 };
+    const vers = [_]u8{ 0x21, 0, 0x80, 0, 0, 0, 4, '2', '1', '.', '0', 0 };
+    const livi = [_]u8{ 0, 1, 'L', 'V', 'I', 'N', 0, 0, 0, 1, 0, 2, 'V', 'I', 'L', 'B', 0, 0, 0, 1, 5, 'a', '.', 'l', 'v', 'l', 'P', 'T', 'H', '0', 0, 0, 0, 20, 0, 1, 0, 2, 7, '<', 'v', 'i', 'l', 'i', 'b', '>', 7, 'x', '.', 'l', 'v', 'l', 'i', 'b', 0, 0, 0, 0, 0, 3 };
+    const image = try (Image{ .sections = &.{
+        .{ .tag = "vers", .payload = &vers },
+        .{ .tag = "VCTP", .payload = &vctp },
+        .{ .tag = "CONP", .payload = &conp },
+        .{ .tag = "LIvi", .payload = &livi },
+    } }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    try testing.expectEqual(0, d.count(.@"opaque"));
+    var n: u32 = 0;
+    const paths: [*]const rows.LinkPath = @ptrCast(@alignCast(abi.lw_rows(d, Table.link_path.id(), &n).?));
+    try testing.expectEqual(1, n);
+    try testing.expectEqual(@backingInt(@import("paths.zig").Base.relative), paths[0].base);
+    try testing.expectEqual(2, paths[0].parts_count);
+    try testing.expectEqual(1, paths[0].in_vi_lib);
+    const texts: [*]const rows.Text = @ptrCast(@alignCast(abi.lw_rows(d, Table.derived_text.id(), &n).?));
+    try testing.expectEqualStrings("x.lvlib", d.bytesOf(texts[paths[0].parts_first + 1].text));
+    const slots: [*]const rows.PaneSlot = @ptrCast(@alignCast(abi.lw_rows(d, Table.pane_slot.id(), &n).?));
+    try testing.expectEqual(2, n);
+    try testing.expectEqual(0, slots[0].type);
+    try testing.expectEqual(rows.none, slots[1].type);
+    try testing.expectEqual(rows.none, slots[0].control);
+}
+
+test "the refnum kind and measure flavour catalogues, and the codes only signals record, are read with no document" {
+    var n: u32 = 0;
+    const kinds: [*]const rows.NamedCode = @ptrCast(@alignCast(abi.lw_rows(null, Table.refnum_kind.id(), &n).?));
+    try testing.expectEqualStrings("class_instance", std.mem.span(kinds[abi.lw_find(null, Table.refnum_kind.id(), 30)].name));
+    const flavours: [*]const rows.NamedCode = @ptrCast(@alignCast(abi.lw_rows(null, Table.measure_flavour.id(), &n).?));
+    try testing.expectEqualStrings("time_stamp", std.mem.span(flavours[abi.lw_find(null, Table.measure_flavour.id(), 6)].name));
+    for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(abi.lw_find(null, Table.type_code.id(), code) != rows.none);
+}

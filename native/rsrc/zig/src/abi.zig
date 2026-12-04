@@ -97,6 +97,14 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
             n = catalogue.link_kinds.len;
             return &catalogue.link_kinds;
         },
+        .refnum_kind => {
+            n = catalogue.refnum_kinds.len;
+            return &catalogue.refnum_kinds;
+        },
+        .measure_flavour => {
+            n = catalogue.measure_flavours.len;
+            return &catalogue.measure_flavours;
+        },
         .class => {
             n = heap_catalogue.classes.len;
             return &heap_catalogue.classes;
@@ -124,7 +132,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
     switch (t) {
         .object, .reference => mut(d).objects_once.run(mut(d), computeObjects),
         .extent => mut(d).extents_once.run(mut(d), computeExtents),
-        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text => {
+        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot => {
             mut(d).objects_once.run(mut(d), computeObjects);
             mut(d).graph_once.run(mut(d), computeGraph);
         },

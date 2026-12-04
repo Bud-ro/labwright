@@ -165,6 +165,7 @@ pub const type_codes = [_]rows.TypeCode{
     code(.array_data_pointer),
     code(.sub_array),
     code(.cluster),
+    code(.cluster_variant),
     code(.variant),
     code(.measure_data),
     code(.complex_fixed_point),
@@ -176,11 +177,13 @@ pub const type_codes = [_]rows.TypeCode{
     code(.repeated_block),
     code(.alignment_marker),
     code(.refnum),
+    code(.typed_refnum),
     code(.ptr),
     code(.ptr_to),
     code(.function),
     code(.type_def),
     code(.poly_vi),
+    code(.untyped),
 };
 
 fn kind(comptime fourcc: *const [4:0]u8, comptime standing: Standing) rows.LinkKind {
@@ -240,4 +243,62 @@ pub const link_kinds = [_]rows.LinkKind{
     kind("XCXI", .shape_only),
     kind("XNVI", .shape_only),
     kind("XNXI", .shape_only),
+};
+
+fn named(comptime c: u32, comptime name: [:0]const u8) rows.NamedCode {
+    return .{ .code = c, .standing = @backingInt(Standing.inferred), .name = name };
+}
+
+pub const refnum_kinds = [_]rows.NamedCode{
+    named(0, "generic"),
+    named(1, "data_log"),
+    named(2, "byte_stream"),
+    named(3, "device"),
+    named(4, "occurrence"),
+    named(5, "tcp_connection"),
+    named(7, "auto_ref"),
+    named(8, "lv_object_control"),
+    named(9, "menu"),
+    named(11, "imaq"),
+    named(13, "data_socket"),
+    named(14, "visa"),
+    named(15, "ivi"),
+    named(16, "udp_connection"),
+    named(17, "notifier"),
+    named(18, "queue"),
+    named(19, "irda_connection"),
+    named(20, "user_defined"),
+    named(21, "user_defined_tag"),
+    named(23, "event_registration"),
+    named(24, "dot_net"),
+    named(25, "user_event"),
+    named(27, "callback"),
+    named(29, "user_defined_tag_flattened"),
+    named(30, "class_instance"),
+    named(31, "bluetooth_connection"),
+    named(32, "data_value_reference"),
+    named(33, "fifo"),
+    named(34, "tdms_file"),
+};
+
+pub const measure_flavours = [_]rows.NamedCode{
+    named(1, "old_float64_waveform"),
+    named(2, "int16_waveform"),
+    named(3, "float64_waveform"),
+    named(5, "float32_waveform"),
+    named(6, "time_stamp"),
+    named(7, "digital_data"),
+    named(8, "digital_waveform"),
+    named(9, "dynamic_data"),
+    named(10, "float_ext_waveform"),
+    named(11, "uint8_waveform"),
+    named(12, "uint16_waveform"),
+    named(13, "uint32_waveform"),
+    named(14, "int8_waveform"),
+    named(15, "int32_waveform"),
+    named(16, "complex64_waveform"),
+    named(17, "complex128_waveform"),
+    named(18, "complex_ext_waveform"),
+    named(19, "int64_waveform"),
+    named(20, "uint64_waveform"),
 };

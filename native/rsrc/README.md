@@ -16,8 +16,9 @@ version and save records, fonts, type references, icons, images, pictures, compi
 stores, print settings, metafiles, text records) have their own tables in the header's region
 `STORED: declared sections`. A typed section is kept only when its rows write its body back byte for
 byte; a section whose body is a whole RSRC image is a nested document read with `lw_open`; every
-other section is opaque. The catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK_KIND` and
-`LW_T_RULE` are filled, and so are `LW_T_CLASS` and `LW_T_ATTRIBUTE`. `LW_T_ENUM` lists every value of
+other section is opaque. The catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK_KIND`,
+`LW_T_REFNUM_KIND`, `LW_T_MEASURE_FLAVOUR` and `LW_T_RULE` are filled, and so are `LW_T_CLASS` and
+`LW_T_ATTRIBUTE`. `LW_T_ENUM` lists every value of
 every enumeration of the header, and of the four the header names only in comments (`lw_rule`,
 `lw_fault_reason`, `lw_link_slot`, `lw_type_map_flags`), which come from the library's own
 definitions; `lw_field.values` names the enumeration an integer field holds.
@@ -29,7 +30,10 @@ from the heap records, `LW_T_EXTENT` from a dry run of emit. The tables of diagr
 their terminals, the wires with their ends and their routes placed on the diagram, the structures
 with their frames and selector ranges, the constants read by their types, the controls of the
 panels, and what a viewer shows, back to front; the lists their rows own live in `LW_T_DERIVED_WORD` and
-`LW_T_DERIVED_TEXT`. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
+`LW_T_DERIVED_TEXT`. `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`
+gives the connector pane slot by slot; both are computed with the diagram tables. The flag word of a
+pane slot is not yet decoded: the trailer of the function type that holds it stays in `rest`, and
+`flags` is 0. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
 catalogues; where a wire meets a primitive is measured, not read from any file.
 
 Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the
@@ -73,4 +77,5 @@ the input, that parsing that emission emits it again, that the stored emission p
 same inflated bytes, that an identity edit commits and emits the same bytes, and the same of every
 nested document, and that every extent lies inside the emitted image, in order, each nested in
 or disjoint from the others, and that every row of every derived table names rows and bytes inside its
-document. Directories named `.git` are skipped.
+document, and that every shift register terminal whose record has a partner on the same node is paired
+with it. Directories named `.git` are skipped.

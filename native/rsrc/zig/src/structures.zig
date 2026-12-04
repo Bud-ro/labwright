@@ -194,6 +194,14 @@ pub fn framesOf(c: *const Ctx, r: u32, list: *std.ArrayList(u32)) error{OutOfMem
     }
 }
 
+fn selectorLabel(c: *const Ctx, r: u32) rows.Span {
+    var it = c.children(r);
+    while (it.next()) |k| {
+        if (c.code(k) == class.case_selector_label) return c.trimmedLabelSpan(k);
+    }
+    return .empty;
+}
+
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     var o: Out = .{};
     errdefer o.deinit();
@@ -222,12 +230,12 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         if (f.selector_strings != none) try poolStrings(c, f.selector_strings, &strings);
         for (frames.items, 0..) |fr, k| {
             const ranges_first: u32 = @intCast(o.ranges.items.len);
-            for (sel.items) |s| {
+            for (sel.items, 0..) |s, order| {
                 if (s.frame != k) continue;
                 const lb = boundOf(s.low_bound);
                 const hb = boundOf(s.high_bound);
                 if (lb == null or hb == null) o.unknown_bounds += 1;
-                var row: rows.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = @backingInt(lb orelse .single), .high_bound = @backingInt(hb orelse .single), .text_form = @backingInt(TextForm.number), .text = .empty };
+                var row: rows.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = @backingInt(lb orelse .single), .high_bound = @backingInt(hb orelse .single), .text_form = @backingInt(TextForm.number), .text = .empty, .order = @intCast(order) };
                 if (strings.items.len != 0) {
                     row.text_form = @backingInt(TextForm.text);
                     if (s.low >= 0 and s.low < strings.items.len) {
@@ -258,7 +266,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
             const d = f.select_default orelse first_frame_default;
             if (d != no_default_frame and d < n) default_frame = first + d;
         }
-        try o.structures.append(gpa, .{ .object = r, .kind = @backingInt(kind), .frames_first = first, .frames_count = n, .shown = shown, .default_frame = default_frame });
+        try o.structures.append(gpa, .{ .object = r, .kind = @backingInt(kind), .frames_first = first, .frames_count = n, .shown = shown, .default_frame = default_frame, .label = selectorLabel(c, r) });
     }
     return o;
 }

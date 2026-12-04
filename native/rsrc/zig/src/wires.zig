@@ -4,6 +4,8 @@ const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const route = @import("route.zig");
 const attach = @import("attach.zig");
+const structures = @import("structures.zig");
+const nodes = @import("nodes.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Point = route.Point;
@@ -18,7 +20,7 @@ pub const Known = struct {
     pub const dimensions = 2;
 };
 
-const max_ends = 512;
+pub const max_ends = 512;
 const min_branch_ends = 3;
 const type_mask = 0xff;
 const depth_shift = 8;
@@ -337,7 +339,7 @@ fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
     }
 }
 
-pub fn build(c: *const Ctx, x: *const attach.Index) error{OutOfMemory}!Out {
+pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) error{OutOfMemory}!Out {
     var o: Out = .{};
     errdefer o.deinit();
     o.wire_of = try gpa.alloc(u32, c.objects.len);
@@ -358,9 +360,10 @@ pub fn build(c: *const Ctx, x: *const attach.Index) error{OutOfMemory}!Out {
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .fidelity = @backingInt(Fidelity.none), .known = 0, .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
+        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .fidelity = @backingInt(Fidelity.none), .known = 0, .depth = 0, .reserved = @splat(0), .type = none, .frame = nodes.frameOf(c, s, r), .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
         if (f.signal_kind) |k| {
             row.type_code = @truncate(k & type_mask);
+            row.depth = @intCast((k >> depth_shift) & depth_mask);
             row.known |= Known.type_code;
             if (arrayDims(k)) |d| {
                 row.dimensions = @intCast(d);

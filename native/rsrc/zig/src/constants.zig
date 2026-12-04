@@ -218,7 +218,7 @@ const Builder = struct {
 };
 
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .reserved2 = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0 };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .reserved2 = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0 };
 }
 
 fn printable(c: u8) bool {
@@ -293,6 +293,22 @@ pub fn walkText(c: *const Ctx, rec_row: u32) ?Span {
     return .{ .at = rec.value + word, .len = len };
 }
 
+fn shownLabel(c: *const Ctx, r: u32) rows.Span {
+    var shells = c.children(r);
+    while (shells.next()) |shell| {
+        var parts = c.children(shell);
+        while (parts.next()) |part| {
+            if (c.code(part) != class.text_label) continue;
+            const label = c.objects[part].label;
+            if (label.len != 0) {
+                const t = graph.trimmedSpan(c, label);
+                if (t.len != 0) return t;
+            } else if (c.objects[part].short_text != 0) return .empty;
+        }
+    }
+    return .empty;
+}
+
 pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
     var b: Builder = .{ .c = c, .pool = pool };
     defer b.elements.deinit(gpa);
@@ -306,6 +322,7 @@ pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
         const r: u32 = @intCast(ri);
         if (obj.class_code != class.constant or !c.isDiagram(r)) continue;
         var row = blank(r, obj.type);
+        row.label = shownLabel(c, r);
         constant_of[r] = @intCast(list.items.len);
         const rec_row = c.facts[r].const_value;
         if (rec_row == none) {

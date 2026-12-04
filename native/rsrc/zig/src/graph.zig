@@ -312,6 +312,10 @@ pub const Ctx = struct {
         return c.pool[s.at..][0..s.len];
     }
 
+    pub fn trimmedLabelSpan(c: *const Ctx, r: u32) Span {
+        return trimmedSpan(c, c.objects[r].label);
+    }
+
     pub fn trimmedLabel(c: *const Ctx, r: u32) []const u8 {
         return std.mem.trim(u8, c.labelText(r), &std.ascii.whitespace);
     }
@@ -320,6 +324,17 @@ pub const Ctx = struct {
         return c.objects[r].depth;
     }
 };
+
+pub fn trimmedSpan(c: *const Ctx, s: Span) Span {
+    var at = s.at;
+    var len = s.len;
+    while (len != 0 and std.ascii.isWhitespace(c.pool[at])) {
+        at += 1;
+        len -= 1;
+    }
+    while (len != 0 and std.ascii.isWhitespace(c.pool[at + len - 1])) len -= 1;
+    return .{ .at = at, .len = len };
+}
 
 pub const HeapKind = enum(u8) { diagram, panel };
 

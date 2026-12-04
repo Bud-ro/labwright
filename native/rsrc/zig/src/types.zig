@@ -49,6 +49,7 @@ pub const Code = enum(u8) {
     array_data_pointer = 0x41,
     sub_array = 0x4f,
     cluster = 0x50,
+    cluster_variant = 0x51,
     variant = 0x53,
     measure_data = 0x54,
     complex_fixed_point = 0x5e,
@@ -60,11 +61,13 @@ pub const Code = enum(u8) {
     repeated_block = 0x64,
     alignment_marker = 0x65,
     refnum = 0x70,
+    typed_refnum = 0x71,
     ptr = 0x80,
     ptr_to = 0x83,
     function = 0xf0,
     type_def = 0xf1,
     poly_vi = 0xf2,
+    untyped = 0xff,
     _,
 };
 
@@ -134,6 +137,8 @@ pub const typedef_parts_at = 8;
 pub const clients_present = 1;
 pub const refnum_count_at = 2;
 pub const refnum_clients_at = 4;
+pub const root_class = "LabVIEW Object";
+const class_terminator = 0;
 
 fn be16(b: []const u8, at: usize) u16 {
     return std.mem.readInt(u16, b[at..][0..2], .big);
@@ -336,6 +341,7 @@ pub const Decoder = struct {
         } else if (!wholeBody(shape)) {
             row.rest = d.span(rest_at, end - rest_at);
         }
+        if (shape == .refnum and row.b == clients_present and row.a == @backingInt(RefnumKind.class_instance)) try d.className(&row);
         row.words_count = @intCast(d.b.word.items.len - row.words_first);
         row.texts_count = @intCast(d.b.text.items.len - row.texts_first);
         const index: u32 = @intCast(d.b.type.items.len);
@@ -343,6 +349,19 @@ pub const Decoder = struct {
         if (be16(data, at + head.length) != end - at) try d.b.deviateSpan(.type_length, .type, index, d.span(at + head.length, index_len));
         if (base_at) |b_at| try d.pending.append(gpa, .{ .row = index, .at = b_at, .end = end });
         return index;
+    }
+
+    fn className(d: *Decoder, row: *Type) error{OutOfMemory}!void {
+        const at = row.rest.at - d.base;
+        const block = d.data[at..][0..row.rest.len];
+        const n = classBlock(block) orelse return;
+        if (n.bare) {
+            try d.b.text.append(gpa, .{ .text = d.span(at + 1, block[0]) });
+        } else {
+            var pos: usize = 1;
+            while (pos < block[0]) : (pos += 1 + @as(usize, block[pos])) try d.b.text.append(gpa, .{ .text = d.span(at + pos + 1, block[pos]) });
+        }
+        row.rest = d.span(at + n.len, block.len - n.len);
     }
 
     pub fn bases(d: *Decoder) Error!void {
@@ -378,6 +397,45 @@ pub const Decoder = struct {
         return .{ .first = first, .count = @intCast(n), .end = end };
     }
 };
+
+const ClassBlock = struct { len: usize, bare: bool };
+
+fn classBlock(block: []const u8) ?ClassBlock {
+    if (block.len == 0) return null;
+    const count: usize = block[0];
+    if (count == 0 or 1 + count > block.len) return null;
+    const body = block[1..][0..count];
+    if (std.mem.eql(u8, body, root_class)) return .{ .len = 1 + count, .bare = true };
+    var pos: usize = 1;
+    var components: usize = 0;
+    var single: []const u8 = &.{};
+    while (pos < count) {
+        const len: usize = block[pos];
+        if (len == 0 or pos + 1 + len > count) return null;
+        single = block[pos + 1 ..][0..len];
+        components += 1;
+        pos += 1 + len;
+    }
+    if (pos != count or block[count] != class_terminator or components == 0) return null;
+    if (components == 1 and std.mem.eql(u8, single, root_class)) return null;
+    return .{ .len = 1 + count, .bare = false };
+}
+
+fn encodeClassName(v: *const View, out: *Out, texts: []const rows.Text, first: u32) error{ OutOfMemory, Invalid }!void {
+    if (texts.len == 1 and std.mem.eql(u8, v.bytesOf(texts[0].text), root_class)) {
+        try out.append(gpa, @intCast(root_class.len));
+        const s = out.at();
+        try out.appendSlice(gpa, root_class);
+        try out.mark(.text, first, s);
+        return;
+    }
+    var count: usize = 1;
+    for (texts) |x| count += 1 + x.text.len;
+    if (count > max_pascal) return error.Invalid;
+    try out.append(gpa, @intCast(count));
+    for (texts, 0..) |x, i| try pascalRow(v, out, x, first + i);
+    try out.append(gpa, class_terminator);
+}
 
 pub fn framesPool(data: []const u8) bool {
     if (data.len < pool_count_len + top_count_len) return false;
@@ -530,6 +588,7 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
                 try put16(out, t.words_count);
                 for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
             }
+            if (t.texts_count != 0) try encodeClassName(v, out, texts, t.texts_first);
         },
         .typedef => {
             try put32(out, t.a);

@@ -493,6 +493,66 @@ static int derived_in_range(const lw_doc *doc) {
   return ok;
 }
 
+static uint64_t sr_terminals, sr_paired, sr_no_border, sr_no_partner, sr_partner_unpaired;
+
+static int related(const lw_object *ob, const uint32_t *ref_start, const lw_reference *rf, uint32_t a, uint32_t b) {
+  if (ob[a].parent == b || ob[b].parent == a) return 1;
+  for (uint32_t k = ref_start[a]; k < ref_start[a + 1]; k++)
+    if (rf[k].target == b) return 1;
+  for (uint32_t k = ref_start[b]; k < ref_start[b + 1]; k++)
+    if (rf[k].target == a) return 1;
+  return 0;
+}
+
+static int shift_pairs(const lw_doc *doc) {
+  uint32_t nt = 0, no = 0, nr = 0, nn = 0;
+  const lw_terminal *te = lw_rows(doc, LW_T_TERMINAL, &nt);
+  const lw_node *nd = lw_rows(doc, LW_T_NODE, &nn);
+  uint32_t shifts = 0;
+  for (uint32_t t = 0; t < nt; t++)
+    if (te[t].role == LW_TERMINAL_SHIFT_LEFT || te[t].role == LW_TERMINAL_SHIFT_RIGHT) shifts++;
+  if (!shifts) return 1;
+  const lw_object *ob = lw_rows(doc, LW_T_OBJECT, &no);
+  const lw_reference *rf = lw_rows(doc, LW_T_REFERENCE, &nr);
+  uint32_t *ref_start = calloc((size_t)no + 2, sizeof *ref_start);
+  lw_reference *sorted = malloc(((size_t)nr + 1) * sizeof *sorted);
+  for (uint32_t k = 0; k < nr; k++)
+    if (rf[k].owner != LW_NONE) ref_start[rf[k].owner + 2]++;
+  for (uint32_t i = 2; i < no + 2; i++) ref_start[i] += ref_start[i - 1];
+  for (uint32_t k = 0; k < nr; k++)
+    if (rf[k].owner != LW_NONE) sorted[ref_start[rf[k].owner + 1]++] = rf[k];
+  int ok = 1;
+  for (uint32_t t = 0; t < nt; t++) {
+    uint8_t role = te[t].role;
+    if (role != LW_TERMINAL_SHIFT_LEFT && role != LW_TERMINAL_SHIFT_RIGHT) continue;
+    sr_terminals++;
+    uint8_t other = role == LW_TERMINAL_SHIFT_LEFT ? LW_TERMINAL_SHIFT_RIGHT : LW_TERMINAL_SHIFT_LEFT;
+    if (te[t].pair != LW_NONE) {
+      sr_paired++;
+      const lw_terminal *p = &te[te[t].pair];
+      if (p->role != other || p->node != te[t].node) ok = 0;
+      continue;
+    }
+    if (te[t].border == LW_NONE) {
+      sr_no_border++;
+      continue;
+    }
+    const lw_node *node = &nd[te[t].node];
+    int found = 0;
+    for (uint32_t u = node->terminals_first; u < node->terminals_first + node->terminals_count && !found; u++)
+      if (te[u].role == other && te[u].border != LW_NONE && related(ob, ref_start, sorted, te[t].border, te[u].border)) found = 1;
+    if (found) {
+      sr_partner_unpaired++;
+      ok = 0;
+    } else {
+      sr_no_partner++;
+    }
+  }
+  free(ref_start);
+  free(sorted);
+  return ok;
+}
+
 static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const char *path, int depth) {
   int failed = 0;
   S.documents++;
@@ -512,6 +572,10 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
   }
   if (!derived_in_range(doc)) {
     fail(path, depth, CHECK_DERIVED, "a derived row names a row or byte outside its document");
+    failed = 1;
+  }
+  if (!shift_pairs(doc)) {
+    fail(path, depth, CHECK_DERIVED, "a shift register terminal whose partner record has a terminal on the node is unpaired");
     failed = 1;
   }
   if (!extents_nest(doc, e1_len)) {
@@ -710,6 +774,8 @@ static void summary(double wall) {
          S.files, S.accepted, S.not_rsrc, S.too_large, S.out_of_memory);
   printf("documents checked %" PRIu64 " (nested %" PRIu64 ")  files failing %" PRIu64 "\n", S.documents, S.nested, S.failed_files);
   for (int c = 1; c < CHECK_COUNT; c++) printf("  check %d %-28s failures %" PRIu64 "\n", c, names[c], S.failures[c]);
+  printf("shift register terminals %" PRIu64 "  paired %" PRIu64 "  unpaired: no border object %" PRIu64 ", no partner record %" PRIu64 ", partner record unpaired %" PRIu64 "\n",
+         sr_terminals, sr_paired, sr_no_border, sr_no_partner, sr_partner_unpaired);
   printf("heaps %" PRIu64 "  records %" PRIu64 "  heaps with a tail %" PRIu64 " (outermost documents %" PRIu64 ")  tail bytes %" PRIu64 " (outermost documents %" PRIu64 ")\n",
          S.heaps, S.records, S.tails, S.top_tails, S.tail_bytes, S.top_tail_bytes);
   printf("deviations by rule:");

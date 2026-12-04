@@ -9,6 +9,8 @@ const controls = @import("controls.zig");
 const nodes = @import("nodes.zig");
 const wires = @import("wires.zig");
 const draw = @import("draw.zig");
+const carrier = @import("carrier.zig");
+const paths = @import("paths.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Table = rows.Table;
@@ -19,7 +21,7 @@ const tags = struct {
     const vctp = rows.fourcc("VCTP");
 };
 
-pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text };
+pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot };
 
 pub const Result = struct {
     blocks: [tables.len]?*Block = @splat(null),
@@ -57,7 +59,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     defer p.deinit();
     var n = try nodes.build(&ctx, &x, &s, &k);
     defer n.deinit();
-    var w = try wires.build(&ctx, &x);
+    var w = try wires.build(&ctx, &x, &s);
     defer w.deinit();
     for (w.ends.items) |*e| {
         if (e.object == none) continue;
@@ -76,6 +78,8 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         }
         if (sources == 1) wire.source = source;
     }
+    const tv = carrier.Types.of(&ctx);
+    for (w.wires.items) |*wire| wire.type = carrier.wireType(&ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
     for (n.nodes.items, 0..) |*node, row| {
         if (node.kind != @backingInt(nodes.Kind.panel_terminal)) continue;
         const r = node.object;
@@ -104,7 +108,16 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     out.blocks[8] = try block(rows.Constant, k.rows);
     out.blocks[9] = try block(rows.Control, p.rows);
     out.blocks[11] = try block(rows.Word, k.dims);
-    out.blocks[12] = try block(rows.Text, p.items);
+    var texts: std.ArrayList(rows.Text) = .empty;
+    defer texts.deinit(gpa);
+    try texts.appendSlice(gpa, p.items);
+    const link_paths = try paths.build(doc, &texts);
+    defer gpa.free(link_paths);
+    out.blocks[12] = try block(rows.Text, texts.items);
+    out.blocks[13] = try block(rows.LinkPath, link_paths);
+    const slots = try paths.paneSlots(doc, p.rows);
+    defer gpa.free(slots);
+    out.blocks[14] = try block(rows.PaneSlot, slots);
     return out;
 }
 

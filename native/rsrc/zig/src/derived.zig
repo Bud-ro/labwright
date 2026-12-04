@@ -362,7 +362,10 @@ fn bubbleLabels(b: *Builder, first: u32, end: u32) void {
         var c: u32 = @intCast(r + 1);
         while (c < o[r].end) : (c = o[c].end) {
             if (o[c].class_code != label_class or w[c].label == .none) continue;
-            if (w[c].label == .short) break;
+            if (w[c].label == .short) {
+                if (o[r].short_text == 0) o[r].short_text = w[c].short_text;
+                break;
+            }
             const t = trimmed(pool, w[c].span);
             if (t.len == 0) continue;
             o[r].label = t;

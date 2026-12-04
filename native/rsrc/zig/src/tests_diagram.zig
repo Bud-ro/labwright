@@ -452,3 +452,262 @@ test "a shift register pairs its sides, and a loop condition without the stop bi
     try testing.expectEqual(@backingInt(nodes.Role.loop_condition), ts[by_oid[79]].role);
     try testing.expect(ts[by_oid[79]].flags & nodes.Flags.inverted != 0);
 }
+
+const right_to_left_ref = 0xf7;
+const xnode = 0x105;
+const in_place_array_node = 0x14f;
+const in_place_node_terminal = 0x163;
+const in_place_left = 0x10000;
+const in_place_array_bits = 0x800000;
+const type_desc_index = 0x13a;
+const part_flags = 0x10000;
+const signal_cluster = 0x350;
+
+fn terminalByOid(ts: []const rows.Terminal, objects: []const rows.Object, oid: u32) u32 {
+    for (ts, 0..) |t, i| if (objects[t.object].oid == oid) return @intCast(i);
+    return none;
+}
+
+fn objectByOid(objects: []const rows.Object, oid: u32) u32 {
+    for (objects, 0..) |o, i| if (o.oid == oid) return @intCast(i);
+    return none;
+}
+
+test "a shift register finds the left side its right side names, and each side names its record as its border" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.wire, 3);
+    try bare(&h, class.terminal_holder, 72);
+    try bare(&h, class.terminal_holder, 75);
+    try h.end();
+    try h.open(class.for_loop, 70);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.open(class.frame, 71);
+    try bare(&h, class.terminal_holder, 73);
+    try bare(&h, class.terminal_holder, 74);
+    try h.end();
+    try h.open(class.right_shift_register, 77);
+    try h.ref(graph.ref_kind.child, 74);
+    try h.ref(graph.ref_kind.child, 75);
+    try h.ref(graph.ref_kind.child, 76);
+    try h.open(class.left_shift_register, 76);
+    try h.ref(graph.ref_kind.child, 72);
+    try h.ref(graph.ref_kind.child, 73);
+    try h.ref(right_to_left_ref, 77);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ts = rowsOf(rows.Terminal, d, .terminal);
+    const objects = rowsOf(rows.Object, d, .object);
+    const left_outer = terminalByOid(ts, objects, 72);
+    const left_inner = terminalByOid(ts, objects, 73);
+    try testing.expectEqual(@backingInt(nodes.Role.shift_left), ts[left_outer].role);
+    try testing.expectEqual(terminalByOid(ts, objects, 75), ts[left_outer].pair);
+    try testing.expectEqual(terminalByOid(ts, objects, 74), ts[left_inner].pair);
+    try testing.expectEqual(76, objects[ts[left_outer].border].oid);
+    try testing.expectEqual(77, objects[ts[terminalByOid(ts, objects, 74)].border].oid);
+}
+
+test "a node inside a node's own frame lies in the frame around that node; labels, short texts and range order are kept" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.case_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.group(graph.group.selector_ranges);
+    try h.group(0x19);
+    try h.number(0x01f, 1, 7);
+    try h.number(0x023, 1, 1);
+    try h.close(0x19);
+    try h.group(0x19);
+    try h.number(0x01f, 1, 3);
+    try h.number(0x023, 1, 0);
+    try h.close(0x19);
+    try h.close(graph.group.selector_ranges);
+    try h.open(class.frame, 51);
+    try h.open(xnode, 60);
+    try h.rect(null, 10, 10, 42, 42);
+    try h.open(class.frame, 61);
+    try h.open(class.primitive, 62);
+    try h.rect(null, 10, 10, 42, 42);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.open(class.signal, 63);
+    try h.end();
+    try h.end();
+    try h.open(class.frame, 52);
+    try h.open(class.primitive, 54);
+    try h.rect(null, 10, 10, 42, 42);
+    try h.open(class.text_label, 56);
+    try h.number(short_text_id, 2, 0x6162);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ns = rowsOf(rows.Node, d, .node);
+    const ws = rowsOf(rows.Wire, d, .wire);
+    const rs = rowsOf(rows.CaseRange, d, .case_range);
+    const fs = rowsOf(rows.Frame, d, .frame);
+    const objects = rowsOf(rows.Object, d, .object);
+    for (ns) |n| {
+        if (objects[n.object].oid == 62) try testing.expectEqual(0, n.frame);
+    }
+    try testing.expectEqual(0, ws[0].frame);
+    try testing.expectEqual(1, fs[0].ranges_count);
+    try testing.expectEqual(3, rs[fs[0].ranges_first].low);
+    try testing.expectEqual(1, rs[fs[0].ranges_first].order);
+    try testing.expectEqual(0, rs[fs[1].ranges_first].order);
+    try testing.expectEqual(0x6162, objects[objectByOid(objects, 54)].short_text);
+}
+
+const short_text_id = 0x022;
+
+test "a case structure shows the text of its selector label" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.case_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.open(class.case_selector_label, 55);
+    try h.opcode(caption_opcode, " True ");
+    try h.end();
+    try h.open(class.frame, 51);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ss = rowsOf(rows.Structure, d, .structure);
+    try testing.expectEqualStrings("True", d.bytesOf(ss[0].label));
+}
+
+const caption_opcode = 0x22;
+
+fn borderNode(h: *H, oid: u16, flags: u32, anchor: u16) !void {
+    try h.open(in_place_array_node, oid);
+    try h.number(obj_flags, 4, flags);
+    try h.open(class.terminal_holder, oid + 1);
+    try h.open(in_place_node_terminal, oid + 2);
+    try h.number(obj_flags, 4, in_place_array_bits);
+    try h.ref(graph.ref_kind.child, anchor);
+    try h.end();
+    try h.end();
+    try h.open(class.terminal_holder, oid + 3);
+    try h.open(in_place_node_terminal, oid + 4);
+    try h.end();
+    try h.end();
+    try h.end();
+}
+
+test "an in-place element border node stands for the array terminal it works on" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.in_place, 80);
+    try h.rect(null, 0, 0, 100, 100);
+    try bare(&h, class.terminal_holder, 81);
+    try bare(&h, class.terminal_holder, 82);
+    try h.open(class.frame, 83);
+    try borderNode(&h, 90, in_place_left, 81);
+    try borderNode(&h, 100, 0, 82);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ns = rowsOf(rows.Node, d, .node);
+    const ts = rowsOf(rows.Terminal, d, .terminal);
+    const objects = rowsOf(rows.Object, d, .object);
+    var borders: u32 = 0;
+    for (ns) |n| {
+        if (n.kind != @backingInt(nodes.Kind.border)) continue;
+        borders += 1;
+        try testing.expectEqual(@backingInt(nodes.BorderKind.array_element), n.variant);
+        const anchor: u32 = if (objects[n.object].oid == 90) 81 else 82;
+        try testing.expectEqual(terminalByOid(ts, objects, anchor), n.what);
+    }
+    try testing.expectEqual(2, borders);
+    const left = terminalByOid(ts, objects, 81);
+    try testing.expectEqual(@backingInt(nodes.Role.in_place_array), ts[left].role);
+    try testing.expectEqual(92, objects[ts[left].border].oid);
+    try testing.expectEqual(92, objects[ts[terminalByOid(ts, objects, 91)].border].oid);
+    try testing.expectEqual(terminalByOid(ts, objects, 82), ts[left].pair);
+    const element = terminalByOid(ts, objects, 93);
+    try testing.expectEqual(@backingInt(nodes.Role.in_place_element), ts[element].role);
+    try testing.expectEqual(94, objects[ts[element].border].oid);
+    try testing.expectEqual(terminalByOid(ts, objects, 103), ts[element].pair);
+}
+
+test "a terminal names the member its part carries, and a cluster wire carries the cluster of its source" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.primitive, 10);
+    try h.rect(null, 0, 0, 32, 32);
+    try h.open(class.terminal_holder, 11);
+    try h.number(type_desc_index, 1, 2);
+    try h.open(primitive_terminal, 12);
+    try h.number(obj_flags, 4, part_flags);
+    try h.number(type_desc_index, 1, 1);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.open(class.primitive, 30);
+    try h.rect(null, 0, 100, 32, 132);
+    try h.open(class.terminal_holder, 31);
+    try h.number(obj_flags, 4, sink);
+    try h.end();
+    try h.end();
+    try h.open(class.signal, 20);
+    try h.ref(graph.ref_kind.child, 31);
+    try h.ref(graph.ref_kind.child, 11);
+    try h.number(graph.attr.last_signal_kind, 2, signal_cluster);
+    try h.end();
+    try h.end();
+    try h.end();
+    const vctp = [_]u8{ 0, 0, 0, 2 } ++
+        [_]u8{ 0, 7, 0x40, 0x0a, 0x00, 1, 'x' } ++
+        [_]u8{ 0, 12, 0x40, 0x50, 0, 1, 0, 0, 2, 'p', 't', 0 } ++
+        [_]u8{ 0, 2, 0, 0, 0, 1 };
+    const dthp = [_]u8{ 0, 2, 0, 1 };
+    const body = try tests.heapBody(h.b.items);
+    defer gpa.free(body);
+    const bytes = try (tests.Image{ .sections = &.{
+        .{ .tag = "VCTP", .payload = &vctp },
+        .{ .tag = "DTHP", .payload = &dthp },
+        .{ .tag = "BDHb", .payload = body },
+    } }).build();
+    defer gpa.free(bytes);
+    const d = try tests.parseBytes(bytes);
+    defer d.release();
+    const ts = rowsOf(rows.Terminal, d, .terminal);
+    const ws = rowsOf(rows.Wire, d, .wire);
+    const objects = rowsOf(rows.Object, d, .object);
+    const types = rowsOf(rows.Type, d, .type);
+    const t = terminalByOid(ts, objects, 11);
+    try testing.expectEqual(part_flags, ts[t].part_flags);
+    try testing.expectEqualStrings("x", d.bytesOf(ts[t].name));
+    try testing.expectEqual(1, ws.len);
+    try testing.expectEqual(3, ws[0].depth);
+    try testing.expectEqual(0, ws[0].dimensions);
+    try testing.expectEqual(ws[0].ends_first + 1, ws[0].source);
+    try testing.expectEqual(0x50, types[ws[0].type].code);
+    try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
+}
