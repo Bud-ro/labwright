@@ -137,7 +137,7 @@ void main() {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
         final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final scene = BdScene(bd);
+        final scene = BdScene(bd, tables: tablesOfBytes(bytes));
         final icons = loadPrimIcons();
         final raster = (await rasteriseBlockDiagram(
           bd,
@@ -298,7 +298,7 @@ void main() {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
         final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final scene = BdScene(bd);
+        final scene = BdScene(bd, tables: tablesOfBytes(bytes));
         final icons = loadPrimIcons();
         final raster = (await rasteriseBlockDiagram(
           bd,

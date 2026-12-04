@@ -44,6 +44,7 @@ void main() {
         final wires = bdVisibleWires(bd);
         final raster = (await rasteriseBlockDiagram(
           bd,
+          document: documentOfBytes(bytes),
           primIcons: icons,
           scale: 1.0,
           margin: 2,

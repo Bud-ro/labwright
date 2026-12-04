@@ -44,7 +44,8 @@ void main() {
       final f = snippetPng(entry.key);
       final viBytes = extractSnippetVi(f.readAsBytesSync())!;
       final bd = bestBlockDiagram(buildViModel(viBytes))!;
-      final scene = BdScene(bd)..recordPaintedText = true;
+      final scene = BdScene(bd, tables: tablesOfBytes(viBytes))
+        ..recordPaintedText = true;
       await loadRealTextFont();
       expect(bdTextFontFamily, 'Selawik');
       await tester.runAsync(() async {

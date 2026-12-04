@@ -3,11 +3,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwLabelFlags, LwObjectTextKind;
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
     hide ViImages, EmbeddedPng, macIconArgb;
 
 import 'bd_text_font.dart';
+import 'diagram_tables.dart';
 import 'generated/prim_icon_art.dart';
 import 'heap_view_chrome.dart';
 import 'terminal_bitmaps.dart';
@@ -22,6 +25,7 @@ class ViDiagramView extends StatefulWidget {
   const ViDiagramView({
     super.key,
     required this.diagrams,
+    this.tables,
     this.emptyHint = 'No decodable layout in this file.',
     this.subViNames = const [],
     this.viImages = const ViImages(),
@@ -30,6 +34,8 @@ class ViDiagramView extends StatefulWidget {
   });
 
   final List<BdDiagram>? diagrams;
+
+  final DiagramTables? tables;
 
   final String emptyHint;
 
@@ -84,7 +90,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
 
   late final BdScene? _scene = switch (_diagram) {
     null => null,
-    final diagram => BdScene(diagram),
+    final diagram => BdScene(diagram, tables: widget.tables),
   };
   List<BdObject> get _drawable => _scene?.drawable ?? const [];
   Rect get _content => _scene?.content ?? Rect.zero;
@@ -250,6 +256,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
               object: _selected!,
               members: _members,
               diagram: _diagram,
+              tables: _scene?.tables,
               onClose: () => setState(() {
                 _selected = null;
                 _members = const {};
@@ -1142,10 +1149,39 @@ typedef _BdWireAnchors = ({
 });
 
 class BdScene {
-  BdScene(BdDiagram diagram, {List<ViWire>? wires, List<BdObject>? drawable})
-    : semantics = ViDiagramSemantics(diagram, wires: wires, drawable: drawable);
+  BdScene(
+    BdDiagram diagram, {
+    this.tables,
+    List<ViWire>? wires,
+    List<BdObject>? drawable,
+  }) : semantics = ViDiagramSemantics(
+         diagram,
+         wires: wires,
+         drawable: drawable,
+       );
 
   final ViDiagramSemantics semantics;
+
+  final DiagramTables? tables;
+
+  bool labelHidden(BdObject o) =>
+      tables?.labelHas(o.oid, LwLabelFlags.hidden) ?? o.isLabelHidden;
+
+  bool labelNoBacking(BdObject o) =>
+      tables?.labelHas(o.oid, LwLabelFlags.noBacking) ??
+      o.hasFlag(ViObjFlag.labelNoBacking);
+
+  bool labelBold(BdObject o) =>
+      tables?.labelHas(o.oid, LwLabelFlags.bold) ?? o.labelIsBold;
+
+  bool labelCentred(BdObject o) =>
+      tables?.labelHas(o.oid, LwLabelFlags.centred) ?? o.labelJustifyCenter;
+
+  int labelInset(BdObject o) => tables?.labelInset(o.oid) ?? o.labelTextInset;
+
+  int? labelCellHeight(BdObject o) => tables == null
+      ? o.labelFont?.resolvedSize
+      : tables!.labelCellHeight(o.oid);
 
   BdDiagram get diagram => semantics.diagram;
 
@@ -1827,8 +1863,9 @@ class BdDiagramPainter extends CustomPainter {
         final backed =
             holder?.objectClass == BdObjectClass.frame ||
             (holder?.objectClass == BdObjectClass.array &&
-                !object.hasFlag(ViObjFlag.labelNoBacking));
-        final backing = object.isLabelHidden || !backed || object.bgRgb == null
+                !scene.labelNoBacking(object));
+        final backing =
+            scene.labelHidden(object) || !backed || object.bgRgb == null
             ? null
             : bdDecodedColor(bdLabelBackingRgb(object.bgRgb!));
         if (backing != null) labelBackings.add((object.oid, rect, backing));
@@ -1859,7 +1896,7 @@ class BdDiagramPainter extends CustomPainter {
       final named = kids.any(
         (c) =>
             c.objectClass == BdObjectClass.textLabel &&
-            !c.isLabelHidden &&
+            !scene.labelHidden(c) &&
             (c.label?.trim().isNotEmpty ?? false),
       );
       if (named) {
@@ -2562,7 +2599,7 @@ class BdDiagramPainter extends CustomPainter {
     final byOid = {for (final o in objects) o.oid: o};
     for (final object in objects) {
       if (kBdTextLabelClasses.contains(object.objectClass)) {
-        if (object.isLabelHidden) continue;
+        if (scene.labelHidden(object)) continue;
         var text = object.objectClass == BdObjectClass.caseSelectorLabel
             ? (object.label?.trim().isEmpty ?? true ? null : object.label)
             : object.label?.trim();
@@ -2586,10 +2623,10 @@ class BdDiagramPainter extends CustomPainter {
         final rect = _rectOf(object);
         if (rect.width < 8 || rect.height < 8) continue;
         final selector = object.objectClass == BdObjectClass.caseSelectorLabel;
-        final labelFont = object.labelFont;
-        final fontSize = labelFont == null
+        final cellHeight = scene.labelCellHeight(object);
+        final fontSize = cellHeight == null
             ? kBdTextSize
-            : bdEmForCellHeight(labelFont.resolvedSize);
+            : bdEmForCellHeight(cellHeight);
         final run = _layoutText(
           text,
           color: _dimFor(
@@ -2597,10 +2634,12 @@ class BdDiagramPainter extends CustomPainter {
             bdDecodedColor(object.fgRgb) ?? Colors.black,
           ),
           fontSize: fontSize,
-          fontWeight: object.labelIsBold ? FontWeight.w700 : FontWeight.w400,
+          fontWeight: scene.labelBold(object)
+              ? FontWeight.w700
+              : FontWeight.w400,
           maxLines: math.max(1, (rect.height / bdLineBox(fontSize)).round()),
         );
-        final centered = !selector && object.labelJustifyCenter;
+        final centered = !selector && scene.labelCentred(object);
         _paintText(
           canvas,
           run,
@@ -2608,7 +2647,7 @@ class BdDiagramPainter extends CustomPainter {
               ? Offset(rect.left + 1, bdCentredTextTop(rect, run.height))
               : centered
               ? Offset(bdCentredLabelLeft(rect, run.width), rect.top + 1)
-              : rect.topLeft + Offset(object.labelTextInset.toDouble(), 1),
+              : rect.topLeft + Offset(scene.labelInset(object).toDouble(), 1),
           clip: selector
               ? Rect.fromLTRB(rect.left, rect.top, rect.right - 4, rect.bottom)
               : null,
@@ -2635,7 +2674,7 @@ class BdDiagramPainter extends CustomPainter {
       _paintText(
         canvas,
         run,
-        rect.topLeft + Offset(object.labelTextInset.toDouble(), 1),
+        rect.topLeft + Offset(scene.labelInset(object).toDouble(), 1),
         clip: rect.deflate(1),
       );
     }
@@ -5355,10 +5394,12 @@ class _DetailsCard extends StatelessWidget {
     required this.onClose,
     this.members = const {},
     this.diagram,
+    this.tables,
   });
   final BdObject object;
   final VoidCallback onClose;
   final BdDiagram? diagram;
+  final DiagramTables? tables;
 
   final Set<BdObject> members;
 
@@ -5388,7 +5429,7 @@ class _DetailsCard extends StatelessWidget {
                 }),
       subtitle:
           '${cls.label}$conf · class 0x${object.kind.toRadixString(16)} · oid ${object.oid}'
-          '${object.isLabelHidden ? ' · hidden' : ''}'
+          '${tables?.labelHas(object.oid, LwLabelFlags.hidden) ?? object.isLabelHidden ? ' · hidden' : ''}'
           '${switch (object.frames) {
             final frames? => ' · shows frame ${frames.visibleFrameIndex + 1}',
             null => '',
@@ -5406,9 +5447,16 @@ class _DetailsCard extends StatelessWidget {
             object.items.take(8).join(', ') +
                 (object.items.length > 8 ? ', …' : ''),
           ),
-        if (object.helpText != null &&
-            stripHelpMarkup(object.helpText!).isNotEmpty)
-          detailLine('help', stripHelpMarkup(object.helpText!)),
+        for (final help
+            in tables?.textsOf(object.oid, LwObjectTextKind.help) ??
+                const <String>[])
+          if (stripHelpMarkup(help).isNotEmpty)
+            detailLine('help', stripHelpMarkup(help)),
+        for (final tip
+            in tables?.textsOf(object.oid, LwObjectTextKind.tip) ??
+                const <String>[])
+          if (stripHelpMarkup(tip).isNotEmpty)
+            detailLine('tip', stripHelpMarkup(tip)),
         if (object.constant?.text case final text? when text.isNotEmpty)
           detailLine('const', text),
         if (members.isNotEmpty)

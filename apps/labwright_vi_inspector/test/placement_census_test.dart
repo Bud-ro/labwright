@@ -48,6 +48,7 @@ void main() {
         final drawable = bdDrawableObjects(bd);
         final raster = await rasteriseBlockDiagram(
           bd,
+          document: documentOfBytes(vi),
           primIcons: icons,
           scale: 1.0,
           margin: 2,

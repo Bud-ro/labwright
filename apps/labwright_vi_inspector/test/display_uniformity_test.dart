@@ -205,6 +205,7 @@ void main() {
       final drawable = bdDrawableObjects(bd);
       final wires = bdVisibleWires(bd);
       final icons = loadPrimIcons();
+      final document = documentOfBytes(bytes);
       final raster = (await rasteriseBlockDiagram(
         bd,
         primIcons: icons,
@@ -212,6 +213,7 @@ void main() {
         margin: 2,
         wires: wires,
         drawable: drawable,
+        document: document,
       ))!;
       final reference = await decodeReferenceImage(bytes);
       final result = await compareToReference(
@@ -229,6 +231,7 @@ void main() {
         margin: 2,
         wires: wires,
         drawable: drawable,
+        document: document,
       ))!;
       final fitted3 = await redrawRegisteredSupersampled(
         raster3.image,
@@ -866,7 +869,12 @@ void main() {
         final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
         final drawable = bdDrawableObjects(bd);
         final wires = bdVisibleWires(bd);
-        final phaseScene = BdScene(bd, wires: wires, drawable: drawable);
+        final phaseScene = BdScene(
+          bd,
+          tables: tablesOfBytes(bytes),
+          wires: wires,
+          drawable: drawable,
+        );
         final raster = (await rasteriseBlockDiagram(
           bd,
           primIcons: icons,

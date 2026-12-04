@@ -111,7 +111,8 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
   final bytes = snippetPng(pngName).readAsBytesSync();
   final viBytes = extractSnippetVi(bytes)!;
   final bd = bestBlockDiagram(buildViModel(viBytes))!;
-  final scene = BdScene(bd)..recordPaintedText = true;
+  final scene = BdScene(bd, tables: tablesOfBytes(viBytes))
+    ..recordPaintedText = true;
   await loadRealTextFont();
   ({
     int drawn,

@@ -8,8 +8,11 @@ import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show RsrcDocument, RsrcException;
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
+import 'diagram_tables.dart';
 import 'heap_view_chrome.dart';
 
 import 'bd_color_aliases.dart';
@@ -270,11 +273,18 @@ Future<BdRaster?> rasteriseBlockDiagram(
   List<ViWire>? wires,
   List<BdObject>? drawable,
   BdScene? scene,
+  RsrcDocument? document,
   BdRenderStyle style = const BdRenderStyle(),
 }) async {
   final ownScene = scene == null;
   final activeScene =
-      scene ?? BdScene(diagram, wires: wires, drawable: drawable);
+      scene ??
+      BdScene(
+        diagram,
+        tables: document == null ? null : DiagramTables(document),
+        wires: wires,
+        drawable: drawable,
+      );
   if (activeScene.drawable.isEmpty) {
     if (ownScene) activeScene.dispose();
     return null;
@@ -684,6 +694,20 @@ List<Rect> bdPrimIconStampRects(
 }
 
 BdDiagram? bestBlockDiagram(ViModel model) => model.primaryBlockDiagram;
+
+RsrcDocument? documentOfBytes(Uint8List bytes) {
+  try {
+    return RsrcDocument.parse(bytes);
+  } on RsrcException {
+    return null;
+  }
+}
+
+DiagramTables? tablesOfBytes(Uint8List? bytes) =>
+    switch (bytes == null ? null : documentOfBytes(bytes)) {
+      final document? => DiagramTables(document),
+      null => null,
+    };
 
 Future<Uint8List> imageToPng(ui.Image image) async {
   final data = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -1426,7 +1450,7 @@ class _BdOracleViewState extends State<BdOracleView>
     final bytes = widget.referenceBytes;
     final reference = bytes == null ? null : await decodeReferenceImage(bytes);
     final snippet = reference?.snippetCropped ?? false;
-    final scene = BdScene(diagram);
+    final scene = BdScene(diagram, tables: tablesOfBytes(bytes));
     final drawable = scene.drawable;
     final snippetVi = bytes == null ? null : extractSnippetVi(bytes);
     final facades = snippetVi == null
