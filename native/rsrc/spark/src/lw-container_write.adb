@@ -230,11 +230,15 @@ package body Lw.Container_Write is
                        and then Word_Bytes (B, F.Info + Reserved_At + 2 * Word, Reserved_Last_Value)));
       Reserved := B;
       Put32 (B, Pos, B'Length, Block_List, Ok);
+      pragma Assert (if Ok then Pos = F.Info + Name_Table_Rel_At);
       Put32 (B, Pos, B'Length, U32 (Names_Rel (F, N)), Ok);
+      pragma Assert
+        (if Ok then Pos = F.Info + Block_List and then Word_Bytes (B, F.Info + Name_Table_Rel_At, U32 (Names_Rel (F, N))));
       Put32 (B, Pos, B'Length, U32 ((F.Blocks - 1) mod 2 ** 32), Ok);
       if not Ok then
          return;
       end if;
+      pragma Assert (Word_Bytes (B, F.Info + Name_Table_Rel_At, U32 (Names_Rel (F, N))));
       pragma Assert (Word_Bytes (B, F.Info + Block_List, U32 ((F.Blocks - 1) mod 2 ** 32)));
       Kept_Below (Reserved, B, F.Info + Block_List_Rel_At, Pos);
       if Files (Header_Copy) /= None then

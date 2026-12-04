@@ -492,6 +492,54 @@ package body Lw.Heap_Write is
       pragma Assert (for all D in 0 .. Depth - 2 => Scopes (D) = Held (D));
    end Push;
 
+   procedure Tail_Encodes
+     (Records    : Record_Table;
+      First      : Big;
+      Last       : Big;
+      Items      : Item_Table;
+      Pool       : Bytes;
+      Has_Length : Boolean;
+      Length_Dev : Span;
+      Tail       : Span;
+      Before_Pop : Bytes;
+      After_Pop  : Bytes;
+      Final      : Bytes;
+      At_Offset  : Big;
+      Start      : Big;
+      Popped     : Big;
+      Len        : Big)
+   with
+     Ghost,
+     Always_Terminates,
+     Pre  => First >= 0 and then Last in First .. Records'Length and then At_Offset in 0 .. U32_Last
+       and then Len in Length_Word .. U32_Last and then Fits (Final'Length, At_Offset, Len)
+       and then Before_Pop'Length = Final'Length and then After_Pop'Length = Final'Length
+       and then Start = At_Offset + Before (Records, First, Items, Last)
+       and then Popped = Start + Pops_Len (Records, First, Last - 1, Last)
+       and then Popped = At_Offset + Tail_At (Records, First, Items, Last)
+       and then Tail_At (Records, First, Items, Last) + Big (Tail.Len) = Len
+       and then Upto (Records, First, Items, Pool, Last, Before_Pop, At_Offset)
+       and then Length_Encodes (Has_Length, Length_Dev, Pool, Before_Pop, At_Offset, Len)
+       and then Pops_Encode (Records, First, Last - 1, Last, After_Pop, Start)
+       and then Inner (Records, First, Last - 1, Last) = First - 1
+       and then Kept (Before_Pop, After_Pop, Start, Popped)
+       and then Kept (After_Pop, Final, Popped, At_Offset + Len)
+       and then Fits (Pool'Length, Big (Tail.First), Big (Tail.Len))
+       and then Fits (Final'Length, Popped, Big (Tail.Len))
+       and then Same (Final, Popped, Pool, Big (Tail.First), Big (Tail.Len)),
+     Post => Heap_Encodes (Records, First, Last, Items, Pool, Has_Length, Length_Dev, Tail, Final, At_Offset, Len)
+   is
+      Pos : constant Big := At_Offset + Len;
+   begin
+      Kept_Join (Before_Pop, After_Pop, Final, Start, Popped, Pos);
+      Kept_Same (Before_Pop, Final, Start, Pos, At_Offset, Before (Records, First, Items, Last));
+      Upto_Bytes (Records, First, Items, Pool, Last, Before_Pop, Final, At_Offset);
+      Kept_Same (After_Pop, Final, Popped, Pos, Start, Pops_Len (Records, First, Last - 1, Last));
+      Pops_Bytes (Records, First, Last - 1, Last, After_Pop, Final, Start);
+      Kept_Same (Before_Pop, Final, Start, Pos, At_Offset, Length_Word);
+      Length_Bytes (Has_Length, Length_Dev, Pool, Before_Pop, Final, At_Offset, Len);
+   end Tail_Encodes;
+
    procedure Write_Body
      (Records    : Record_Table;
       First      : Big;
@@ -524,24 +572,39 @@ package body Lw.Heap_Write is
         and then At_Offset + Len <= Margin_Last and then Count <= Scopes'Length
       with Ghost;
 
-      procedure Step_Facts (I : Big) with Ghost is
+      procedure Step_Facts (I : Big) with
+        Ghost,
+        Pre  => First >= 0 and then Count >= 0 and then First <= Records'Length - Count and then Last = First + Count and then I in First .. Last - 1,
+        Post => Pops_Len (Records, First, I - 1, I) = Pops_Len (Records, First, Top (Records, First, I - 1), I)
+          and then (if W then
+                   Rec_At (Records, First, Items, I) <= Len and then Before (Records, First, Items, I + 1) <= Len
+                   and then Lw.Heap_Complete.Rec_Writable (Records (I), Items, Pool))
+      is
       begin
+         Lw.Heap_Complete.Pops_Top (Records, First, I);
          if W then
-            Lw.Heap_Complete.Pops_Top (Records, First, I);
             Lw.Heap_Complete.Before_Mono (Records, First, Items, I, Last);
             Lw.Heap_Complete.Before_Mono (Records, First, Items, I + 1, Last);
             pragma Assert (Before (Records, First, Items, Last) <= Tail_At (Records, First, Items, Last));
-            pragma Assert (Rec_At (Records, First, Items, I) <= Len);
-            pragma Assert (Lw.Heap_Complete.Rec_Writable (Records (I), Items, Pool));
          end if;
       end Step_Facts;
 
-      procedure Last_Facts with Ghost is
+      procedure Last_Facts with
+        Ghost,
+        Pre  => First >= 0 and then Count >= 0 and then First <= Records'Length - Count and then Last = First + Count,
+        Post => (if W then
+                   Before (Records, First, Items, Last) + Pops_Len (Records, First, Last - 1, Last)
+                   = Tail_At (Records, First, Items, Last)
+                   and then Tail_At (Records, First, Items, Last) <= Len
+                   and then Inner (Records, First, Last - 1, Last) = First - 1
+                   and then Pops_Len (Records, First, Last - 1, Last)
+                            = Pops_Len (Records, First, Top (Records, First, Last - 1), Last)
+                   and then Inner (Records, First, Last - 1, Last)
+                            = Inner (Records, First, Top (Records, First, Last - 1), Last))
+      is
       begin
          if W then
             Lw.Heap_Complete.Pops_Top (Records, First, Last);
-            pragma Assert (Before (Records, First, Items, Last) + Pops_Len (Records, First, Last - 1, Last)
-                           = Tail_At (Records, First, Items, Last));
          end if;
       end Last_Facts;
    begin
@@ -634,7 +697,10 @@ package body Lw.Heap_Write is
       pragma Assert (Start = At_Offset + Before (Records, First, Items, Last));
       Last_Facts;
       Before_Pop := Target;
+      pragma Assert (Top_Of (Scopes, Depth, First) = Top (Records, First, Last - 1));
       Pop (Records, First, Last, Scopes, Depth, Target, Pos, Limit, Ok);
+      pragma Assert
+        (if Ok then Pops_Encode (Records, First, Top (Records, First, Last - 1), Last, Target, Start));
       pragma Assert (if W then Ok and then Top_Of (Scopes, Depth, First) = First - 1);
       pragma Assert (if W then Depth = 0);
       if not Ok or else Depth /= 0 then
@@ -647,8 +713,15 @@ package body Lw.Heap_Write is
         (Pops_Encode (Records, First, Last - 1, Last, Target, Start)
          = Pops_Encode (Records, First, Top (Records, First, Last - 1), Last, Target, Start));
       pragma Assert (Inner (Records, First, Last - 1, Last) = Inner (Records, First, Top (Records, First, Last - 1), Last));
+      pragma Assert (Pops_Encode (Records, First, Last - 1, Last, Target, Start));
       After_Pop := Target;
       Popped := Pos;
+      pragma Assert (Pops_Encode (Records, First, Last - 1, Last, After_Pop, Start));
+      pragma Assert (Popped = Start + Pops_Len (Records, First, Last - 1, Last));
+      pragma Assert (Popped <= U32_Last);
+      pragma Assert
+        (Tail_At (Records, First, Items, Last)
+         = Before (Records, First, Items, Last) + Pops_Len (Records, First, Last - 1, Last));
       pragma Assert (Popped = At_Offset + Tail_At (Records, First, Items, Last));
       Put_Bytes (Target, Pos, Limit, Pool, Big (Tail.First), Big (Tail.Len), Ok);
       if not Ok or else Pos /= Limit then
@@ -657,14 +730,9 @@ package body Lw.Heap_Write is
       end if;
       Kept_Join (Before_Pop, After_Pop, Target, Start, Popped, Pos);
       Kept_Join (Original, Before_Pop, Target, At_Offset, Start, Pos);
-      Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Before (Records, First, Items, Last));
-      Upto_Bytes (Records, First, Items, Pool, Last, Before_Pop, Target, At_Offset);
-      Kept_Same (After_Pop, Target, Popped, Pos, Start, Pops_Len (Records, First, Last - 1, Last));
-      Pops_Bytes (Records, First, Last - 1, Last, After_Pop, Target, Start);
-      Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Length_Word);
-      Length_Bytes (Has_Length, Length_Dev, Pool, Before_Pop, Target, At_Offset, Len);
-      pragma Assert (Same (Target, At_Offset + Tail_At (Records, First, Items, Last), Pool, Big (Tail.First),
-                           Big (Tail.Len)));
+      Tail_Encodes
+        (Records, First, Last, Items, Pool, Has_Length, Length_Dev, Tail, Before_Pop, After_Pop, Target, At_Offset, Start,
+         Popped, Len);
    end Write_Body;
 
 end Lw.Heap_Write;
