@@ -10,14 +10,14 @@ For every file `lw_parse` accepts, `lw_emit(doc, LW_EMIT_INFLATED)` equals the i
 compressed section replaced by its inflated body. Where a file departs from a rule the writer
 applies, the departure is a row of `LW_T_DEVIATION`; `lw_rows(NULL, LW_T_RULE, &n)` lists the rules.
 
-Tables filled today: the container (`LW_T_FILE`, `LW_T_SECTION`, `LW_T_OPAQUE`, `LW_T_DEVIATION`),
-the heaps (`LW_T_HEAP`, `LW_T_RECORD`, `LW_T_ITEM`), types and data (`LW_T_TYPE_POOL`, `LW_T_TYPE`,
-`LW_T_TYPE_MAP`, `LW_T_TYPE_MAP_ENTRY`, `LW_T_HEAP_TYPES`, `LW_T_DATA_SPACE`, `LW_T_DATA_SLOT`), link
-info (`LW_T_LINK_LIST`, `LW_T_LINK`, `LW_T_LINK_PART`), `LW_T_WORD`, `LW_T_TEXT`, `LW_T_FAULT`, and
-the catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK_KIND` and `LW_T_RULE`. `BDHb` and `FPHb`
-are heaps; `VCTP`, `TM80`, `DTHP`, `DFDS`, `LIvi`, `LIbd`, `LIfp` and `LIds` are typed rows, kept only
-when the rows write the body back byte for byte; a section whose body is a whole RSRC image is a
-nested document read with `lw_open`; every other section is opaque.
+Every stored table is filled. `BDHb` and `FPHb` are heaps; `VCTP`, `TM80`, `DTHP`, `DFDS` and the
+four link-info tags are typed rows; the sections whose layout is declared (texts, numbers, digests,
+version and save records, fonts, type references, icons, images, pictures, compiled code, tag
+stores, print settings, metafiles, text records) have their own tables in the header's region
+`STORED: declared sections`. A typed section is kept only when its rows write its body back byte for
+byte; a section whose body is a whole RSRC image is a nested document read with `lw_open`; every
+other section is opaque. The catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK_KIND` and
+`LW_T_RULE` are filled.
 
 Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the
 corpus byte for byte, and this library deliberately does not try to.

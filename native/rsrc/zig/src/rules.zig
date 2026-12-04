@@ -99,6 +99,7 @@ pub const FaultReason = enum(u32) {
     data_space_no_context,
     data_space_undecoded,
     data_space_stopped,
+    declared_undecoded,
 };
 
 fn info(comptime r: Rule, comptime name: [:0]const u8, comptime doc: [:0]const u8) rows.RuleInfo {

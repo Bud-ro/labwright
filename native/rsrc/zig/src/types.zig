@@ -395,7 +395,11 @@ pub fn framesPool(data: []const u8) bool {
 }
 
 pub fn decodePool(b: *Builder, data: []const u8, base: u32, section: u32) Error!u32 {
-    var d = Decoder.forGrammar(b, data, base, .pool);
+    return decodePoolIn(b, data, base, section, .pool);
+}
+
+pub fn decodePoolIn(b: *Builder, data: []const u8, base: u32, section: u32, grammar: Grammar) Error!u32 {
+    var d = Decoder.forGrammar(b, data, base, grammar);
     defer d.deinit();
     if (data.len < pool_count_len) return d.fail(0);
     const types_first: u32 = @intCast(b.type.items.len);
@@ -405,7 +409,7 @@ pub fn decodePool(b: *Builder, data: []const u8, base: u32, section: u32) Error!
     if (top.end != data.len) return d.fail(top.end);
     try d.bases();
     const row: u32 = @intCast(b.type_pool.items.len);
-    try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = count, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_first = top.first, .top_count = top.count, .grammar = @backingInt(Grammar.pool) });
+    try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = count, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - count, .top_first = top.first, .top_count = top.count, .grammar = @backingInt(grammar) });
     return row;
 }
 
@@ -521,6 +525,8 @@ pub fn encodeWords16(v: *const View, out: *Out, first: u32, count: u32) error{Ou
 
 pub fn encodePool(v: *const View, p: rows.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
     try put32(out, p.types_count);
-    try encodeRun(v, out, p.types_first, p.types_count, .pool);
+    const grammar: Grammar = @fromBackingInt(p.grammar);
+    if (grammar != .pool and grammar != .@"inline") return error.Invalid;
+    try encodeRun(v, out, p.types_first, p.types_count, grammar);
     try encodeWords16(v, out, p.top_first, p.top_count);
 }

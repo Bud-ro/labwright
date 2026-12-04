@@ -162,6 +162,7 @@ const Walk = struct {
     top_first: u32 = 0,
     top_count: ?u32 = null,
     steps: *u64,
+    flattened: bool = false,
     fault_at: usize = 0,
 
     fn fail(w: *Walk, at: usize) Fault {
@@ -277,7 +278,7 @@ const Walk = struct {
         const saved = Version.of(try w.word(start));
         if (!saved.atLeast(Version.variant_first)) return w.fail(start);
         var at = start + width.length_word;
-        if (saved.atLeast(Version.pooled_variant)) {
+        if (!w.flattened and saved.atLeast(Version.pooled_variant)) {
             const named = maps.packedWord(w.data, at) orelse return w.fail(at);
             at = named.end;
             if (named.value != 0) {
@@ -401,6 +402,14 @@ fn restoreTypes(b: *Builder, m: TypeMarks) void {
     b.word.shrinkRetainingCapacity(m.words);
     b.text.shrinkRetainingCapacity(m.texts);
     b.deviation.shrinkRetainingCapacity(m.deviations);
+}
+
+pub fn flattenedEnd(b: *Builder, data: []const u8, base: u32, version: u32, at: usize, steps: *u64) error{OutOfMemory}!?usize {
+    var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(version), .scope = .{ .first = 0, .count = 0 }, .steps = steps, .flattened = true };
+    return w.variantEnd(at, 0) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Fault => return null,
+    };
 }
 
 pub const Context = struct {

@@ -6,6 +6,7 @@ const types = @import("types.zig");
 const maps = @import("maps.zig");
 const links = @import("links.zig");
 const dataspace = @import("dataspace.zig");
+const declared = @import("declared.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -42,6 +43,26 @@ pub const Tables = struct {
     lists: []const rows.LinkList,
     links: []const rows.Link,
     parts: []const rows.LinkPart,
+    text_block: []const rows.TextBlock,
+    number_block: []const rows.NumberBlock,
+    digest: []const rows.Digest,
+    version: []const rows.Version,
+    save_record: []const rows.SaveRecord,
+    history: []const rows.History,
+    font_table: []const rows.FontTable,
+    font: []const rows.Font,
+    type_ref: []const rows.TypeRef,
+    icon: []const rows.Icon,
+    image: []const rows.Image,
+    picture: []const rows.Picture,
+    picture_chunk: []const rows.PictureChunk,
+    code: []const rows.Code,
+    tag_store: []const rows.TagStore,
+    tag_entry: []const rows.TagEntry,
+    print: []const rows.Print,
+    metafile: []const rows.Metafile,
+    metafile_record: []const rows.MetafileRecord,
+    text_record: []const rows.TextRecord,
 
     pub fn ofBuilder(b: *const Builder) Tables {
         return .{
@@ -55,6 +76,26 @@ pub const Tables = struct {
             .lists = b.link_list.items,
             .links = b.link.items,
             .parts = b.link_part.items,
+            .text_block = b.text_block.items,
+            .number_block = b.number_block.items,
+            .digest = b.digest.items,
+            .version = b.version.items,
+            .save_record = b.save_record.items,
+            .history = b.history.items,
+            .font_table = b.font_table.items,
+            .font = b.font.items,
+            .type_ref = b.type_ref.items,
+            .icon = b.icon.items,
+            .image = b.image.items,
+            .picture = b.picture.items,
+            .picture_chunk = b.picture_chunk.items,
+            .code = b.code.items,
+            .tag_store = b.tag_store.items,
+            .tag_entry = b.tag_entry.items,
+            .print = b.print.items,
+            .metafile = b.metafile.items,
+            .metafile_record = b.metafile_record.items,
+            .text_record = b.text_record.items,
         };
     }
 
@@ -70,6 +111,26 @@ pub const Tables = struct {
             .lists = doc.get(.link_list),
             .links = doc.get(.link),
             .parts = doc.get(.link_part),
+            .text_block = doc.get(.text_block),
+            .number_block = doc.get(.number_block),
+            .digest = doc.get(.digest),
+            .version = doc.get(.version),
+            .save_record = doc.get(.save_record),
+            .history = doc.get(.history),
+            .font_table = doc.get(.font_table),
+            .font = doc.get(.font),
+            .type_ref = doc.get(.type_ref),
+            .icon = doc.get(.icon),
+            .image = doc.get(.image),
+            .picture = doc.get(.picture),
+            .picture_chunk = doc.get(.picture_chunk),
+            .code = doc.get(.code),
+            .tag_store = doc.get(.tag_store),
+            .tag_entry = doc.get(.tag_entry),
+            .print = doc.get(.print),
+            .metafile = doc.get(.metafile),
+            .metafile_record = doc.get(.metafile_record),
+            .text_record = doc.get(.text_record),
         };
     }
 };
@@ -77,7 +138,7 @@ pub const Tables = struct {
 pub fn isTyped(body_table: u16) bool {
     return switch (Table.of(body_table) orelse return false) {
         .type_pool, .type_map, .heap_types, .data_space, .link_list => true,
-        else => false,
+        else => |t| std.mem.indexOfScalar(Table, declared.heads(), t) != null,
     };
 }
 
@@ -104,7 +165,10 @@ pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ Ou
             const v: links.View = .{ .t = &tb.t, .lists = tb.lists, .links = tb.links, .parts = tb.parts };
             try links.encode(&v, row, out);
         },
-        else => return error.Invalid,
+        else => |t| {
+            const dv: declared.View = .{ .t = &tb.t, .pools = tb.pools, .text_block = tb.text_block, .number_block = tb.number_block, .digest = tb.digest, .version = tb.version, .save_record = tb.save_record, .history = tb.history, .font_table = tb.font_table, .font = tb.font, .type_ref = tb.type_ref, .icon = tb.icon, .image = tb.image, .picture = tb.picture, .picture_chunk = tb.picture_chunk, .code = tb.code, .tag_store = tb.tag_store, .tag_entry = tb.tag_entry, .print = tb.print, .metafile = tb.metafile, .metafile_record = tb.metafile_record, .text_record = tb.text_record };
+            try declared.encode(&dv, t, row, out);
+        },
     }
 }
 
@@ -174,9 +238,10 @@ fn ordinal(b: *const Builder, row: u32) u32 {
     return k;
 }
 
-fn firstVersion(sections: []const rows.Section, opaques: []const rows.Opaque, pool: []const u8) ?u32 {
+fn firstVersion(sections: []const rows.Section, opaques: []const rows.Opaque, versions: []const rows.Version, pool: []const u8) ?u32 {
     for (sections) |s| {
         if (s.tag != tag.vers) continue;
+        if (s.body_table == Table.version.id()) return versions[s.body].version;
         if (s.body_table != Table.@"opaque".id()) return null;
         const span = opaques[s.body].bytes;
         if (span.len < version_len) return null;
@@ -192,7 +257,7 @@ fn governing(b: *const Builder, row: u32, own: ?u32) ?u32 {
         if (s.tag != tag.ucrf or s.id != id) continue;
         if (s.body_table != Table.file.id()) return null;
         const inner = b.inners.items[s.body];
-        return firstVersion(inner.get(.section), inner.get(.@"opaque"), inner.poolBytes());
+        return firstVersion(inner.get(.section), inner.get(.@"opaque"), inner.get(.version), inner.poolBytes());
     }
     return null;
 }
@@ -250,7 +315,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         };
         _ = try c.adopt(row, .heap_types, head, m);
     }
-    const own = firstVersion(b.section.items, b.@"opaque".items, b.pool.items);
+    const own = firstVersion(b.section.items, b.@"opaque".items, b.version.items, b.pool.items);
     for (0..n) |i| {
         const row: u32 = @intCast(i);
         if (!tag.isLink(b.section.items[row].tag) or !c.isOpaque(row)) continue;
@@ -298,6 +363,22 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         if (try c.adopt(row, .data_space, d.row, m)) {
             if (d.fault_at) |at| try c.fault(row, at, .data_space_stopped);
         }
+    }
+    for (0..n) |i| {
+        const row: u32 = @intCast(i);
+        if (!c.isOpaque(row)) continue;
+        const span = c.body(row);
+        const m = b.mark();
+        const head = declared.decode(b, b.section.items[row].tag, b.pool.items[span.at..][0..span.len], span.at, row, .{ .version = governing(b, row, own), .steps = &c.steps }) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Fault => {
+                b.restore(m);
+                try c.fault(row, 0, .declared_undecoded);
+                continue;
+            },
+        };
+        const h = head orelse continue;
+        _ = try c.adopt(row, h.table, h.row, m);
     }
     try compact(b, c.dropped.items);
 }

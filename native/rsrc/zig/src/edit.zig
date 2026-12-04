@@ -237,7 +237,7 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
                 opaque_owned[s.body] = true;
             },
             .file => if (s.body >= doc.innerCount()) return refuse(.section, "body", r, .section_body),
-            .type_pool, .type_map, .heap_types, .data_space, .link_list => |t| {
+            .type_pool, .type_map, .heap_types, .data_space, .link_list, .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .print, .metafile, .text_record => |t| {
                 const flag = owner(&typed_owned, t, s.body) orelse return refuse(.section, "body", r, .section_body);
                 if (flag.* or headSection(doc, t, s.body) != r) return refuse(.section, "body", r, .section_body);
                 flag.* = true;
@@ -293,7 +293,7 @@ const TypedOwned = struct {
     }
 };
 
-const typed_heads = [_]Table{ .type_pool, .type_map, .heap_types, .data_space, .link_list };
+const typed_heads = [_]Table{ .type_pool, .type_map, .heap_types, .data_space, .link_list, .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .print, .metafile, .text_record };
 
 fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
     const i = std.mem.indexOfScalar(Table, &typed_heads, t).?;
@@ -301,14 +301,9 @@ fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
 }
 
 fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
-    return switch (t) {
-        .type_pool => doc.get(.type_pool)[row].section,
-        .type_map => doc.get(.type_map)[row].section,
-        .heap_types => doc.get(.heap_types)[row].section,
-        .data_space => doc.get(.data_space)[row].section,
-        .link_list => doc.get(.link_list)[row].section,
-        else => rows.none,
-    };
+    const block = doc.tables[t.id()] orelse return rows.none;
+    const size = rows.rowSize(t);
+    return std.mem.readInt(u32, block.bytes[row * size ..][0..4], @import("builtin").cpu.arch.endian());
 }
 
 fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {

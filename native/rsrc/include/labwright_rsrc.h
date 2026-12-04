@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 3u
+#define LW_ABI 4u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
@@ -207,6 +207,31 @@ enum {
   LW_T_LINK_LIST,     /* lw_link_list     one per LIvi, LIbd, LIfp or LIds section */
   LW_T_LINK,          /* lw_link          one dependency */
   LW_T_LINK_PART,     /* lw_link_part     the pieces of a dependency's body, in file order */
+
+  /* STORED: declared sections */
+  LW_T_TEXT_BLOCK,    /* lw_text_block    one per section that holds texts: TITL, STRG, HLPT, HLPP, DLLP,
+                                          CCST, BKMK, LIBN, CPST, CPSP, and the VINS directory */
+  LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers: MUID, NUID, SUID, BNID, CNST,
+                                          LPIN, IPSR, FPEx, BDEx, FPSE, BDSE, DLDR, VPDP, COUT, PICC, CPMp,
+                                          GCDI, BFAL */
+  LW_T_DIGEST,        /* lw_digest        one per RTSG, OBSG, CCSG, SCSR or BDPW section */
+  LW_T_VERSION,       /* lw_version       one per vers section */
+  LW_T_SAVE_RECORD,   /* lw_save_record   one per LVSR section */
+  LW_T_HISTORY,       /* lw_history       one per HIST section */
+  LW_T_FONT_TABLE,    /* lw_font_table    one per FTAB section */
+  LW_T_FONT,          /* lw_font          one font of a font table */
+  LW_T_TYPE_REF,      /* lw_type_ref      one per CONP, CPC2, CPD2 or FPTD section */
+  LW_T_ICON,          /* lw_icon          one per icl8, icl4 or ICON section */
+  LW_T_IMAGE,         /* lw_image         one per DSIM section */
+  LW_T_PICTURE,       /* lw_picture       one per MNGI section, and per PNG inside a DSIM section */
+  LW_T_PICTURE_CHUNK, /* lw_picture_chunk the chunks of a picture after its header */
+  LW_T_CODE,          /* lw_code          one per VICD section */
+  LW_T_TAG_STORE,     /* lw_tag_store     one per VITS or BDTS section */
+  LW_T_TAG_ENTRY,     /* lw_tag_entry     one tag of a tag store */
+  LW_T_PRINT,         /* lw_print         one per PRT section */
+  LW_T_METAFILE,      /* lw_metafile      one per WEMF section */
+  LW_T_METAFILE_RECORD, /* lw_metafile_record the records of a metafile after its header */
+  LW_T_TEXT_RECORD,   /* lw_text_record   one per TRec section */
 
   /* DERIVED */
   LW_T_FAULT,         /* lw_fault         what could not be decoded, and why */
@@ -467,6 +492,353 @@ typedef struct lw_link_part {
   lw_span bytes;
   lw_span skipped;        /* undecoded */
 } lw_link_part;
+
+/* ==== STORED: declared sections ========================================================== */
+
+/* Every row below is the head row of one section, or a child of one. Integers are in the
+ * machine's byte order; each struct says the file's. Signatures, counts, lengths, checksums and
+ * words that repeat another field are not stored: lw_emit writes them. */
+
+typedef enum lw_text_form {
+  LW_TEXT_PASCAL,         /* text: one Pascal string */
+  LW_TEXT_COUNTED,        /* text: a u32 length and the text. slack: zero bytes after it */
+  LW_TEXT_PATH,           /* a PTH0 path. value: its path type. texts: its components */
+  LW_TEXT_LIST,           /* a u32 count and one Pascal string per text */
+  LW_TEXT_SYMBOLS,        /* a u32 count, then that many names and that many values, each a u32
+                             length and text. texts: the names, then the values */
+  LW_TEXT_BOOKMARKS,      /* two counted tables of entries, each a u32 length and text, the first
+                             table's entries led by two words and the second's by one. value: the
+                             first table's entry count. words: the leading words in file order.
+                             texts: the entries' texts in file order */
+  LW_TEXT_SLOTS           /* a u32 count and one 256-byte slot per text, holding a Pascal string
+                             and zero fill */
+} lw_text_form;
+
+/* A section made of texts. */
+typedef struct lw_text_block {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t form;          /* lw_text_form */
+  uint32_t value;         /* by form */
+  lw_span text;           /* text, platform code page: by form */
+  uint32_t texts_first;   /* rows of LW_T_TEXT, by form */
+  uint32_t texts_count;
+  uint32_t words_first;   /* rows of LW_T_WORD, by form */
+  uint32_t words_count;
+  uint32_t slack;         /* how many zero bytes follow the text */
+  lw_span rest;           /* undecoded: what follows the structure the form describes */
+} lw_text_block;
+
+typedef enum lw_number_form {
+  LW_NUMBERS_WORDS,       /* words: big-endian u32 words from the start of the body; rest follows them */
+  LW_NUMBERS_COUNTED,     /* a big-endian u32 count, then words: that many big-endian u32 words */
+  LW_NUMBERS_HALVES,      /* words: big-endian u16 words that fill the body */
+  LW_NUMBERS_LITTLE_COUNTED, /* a little-endian u16 count, then words: that many little-endian u16 words */
+  LW_NUMBERS_COUNT        /* value: a big-endian u32 count of records. rest: the records */
+} lw_number_form;
+
+/* A section made of numbers: tables of object ids, small fixed records, counted lists. */
+typedef struct lw_number_block {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t form;          /* lw_number_form */
+  uint32_t value;         /* by form */
+  uint32_t words_first;   /* rows of LW_T_WORD */
+  uint32_t words_count;
+  lw_span rest;           /* undecoded */
+} lw_number_block;
+
+typedef enum lw_digest_form {
+  LW_DIGEST_PLAIN,        /* the digests alone */
+  LW_DIGEST_VERSIONED     /* a little-endian u32 version, then the digests */
+} lw_digest_form;
+
+/* A section of 16-byte digests whose derivation is not known. */
+typedef struct lw_digest {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t form;          /* lw_digest_form */
+  uint32_t version;       /* LW_DIGEST_VERSIONED: the version word */
+  lw_span digests;        /* undecoded: one or more 16-byte digests */
+} lw_digest;
+
+/* A version record. */
+typedef struct lw_version {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t version;       /* major as a BCD byte, minor and patch as nibbles, stage byte, build byte */
+  uint16_t region;        /* the region code */
+  uint16_t reserved;      /* zero */
+  lw_span version_text;   /* text, platform code page: the version as text */
+  lw_span info_text;      /* text, platform code page */
+  lw_span rest;           /* undecoded: what follows the two texts */
+} lw_version;
+
+/* The save record: the saving version, the VI's kind, its settings and its status bits. Integers
+ * are big-endian in the file. */
+typedef struct lw_save_record {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t version;       /* the saving version, as lw_version.version */
+  uint32_t status_flags;  /* status bits */
+  uint32_t option_flags;  /* option bits */
+  uint32_t flags12;       /* further option bits */
+  uint32_t state_flags;   /* state bits */
+  uint32_t unknown28;     /* a word whose role is not known */
+  int32_t execution_system; /* the execution system */
+  uint32_t front_panel_grid; /* the front panel's grid size */
+  uint32_t block_diagram_grid; /* the block diagram's grid size */
+  uint16_t unknown16;     /* a word whose role is not known */
+  uint16_t window_flags;  /* window bits */
+  uint16_t hidden_buttons; /* bits of the toolbar buttons hidden */
+  uint16_t front_panel_flags; /* front panel bits */
+  uint16_t priority;      /* the execution priority */
+  uint16_t vi_type;       /* the kind of VI */
+  uint16_t unknown76;     /* a word whose role is not known */
+  uint16_t control_style; /* the style of new controls */
+  lw_span unknown40;      /* undecoded: 12 bytes */
+  lw_span unknown52;      /* undecoded: 16 bytes */
+  lw_span unknown80;      /* undecoded: 16 bytes */
+  lw_span tail;           /* undecoded: what follows the first 96 bytes */
+} lw_save_record;
+
+/* The revision history record. Integers are big-endian in the file. */
+typedef struct lw_history {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t format_version; /* the record's format */
+  uint32_t flags;         /* history bits */
+  uint32_t revision;      /* the revision number */
+  uint32_t reserved12;    /* a word that is zero in the usual record */
+  uint32_t reserved28;    /* a word that is zero in the usual record */
+  uint32_t reserved32;    /* a word that is zero in the usual record */
+  int16_t top;            /* a rectangle whose role is not known */
+  int16_t left;
+  int16_t bottom;
+  int16_t right;
+  lw_span unknown16;      /* undecoded: 4 bytes */
+  lw_span unknown36;      /* undecoded: 4 bytes */
+} lw_history;
+
+/* The font table the heaps' text runs name fonts from. Integers are big-endian in the file. */
+typedef struct lw_font_table {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint16_t version;       /* the table's format */
+  uint16_t platform;      /* the saving platform */
+  uint16_t predefined_slots; /* how many leading fonts are predefined slots */
+  uint16_t reserved;      /* zero */
+  uint32_t fonts_first;   /* rows of LW_T_FONT */
+  uint32_t fonts_count;
+  lw_span rest;           /* undecoded: what follows the names */
+} lw_font_table;
+
+/* One font of a font table. Its name follows the records as a Pascal string, the names packed in
+ * the order of the fonts that have one. */
+typedef struct lw_font {
+  uint32_t name_offset;   /* where its name lies from the start of the body; 0 when it has none */
+  uint16_t size;          /* the point size */
+  uint8_t flags;          /* bits whose roles are not known */
+  uint8_t style;          /* style bits */
+  uint16_t weight;        /* the weight */
+  uint16_t resolved_size; /* the pixel size it renders at */
+  uint16_t metric_a;      /* a metric whose role is not known */
+  uint16_t metric_b;      /* a metric whose role is not known */
+  lw_span name;           /* text, platform code page; empty when it has none */
+} lw_font;
+
+typedef enum lw_type_ref_form {
+  LW_TYPE_REF_INDEX,      /* index: a big-endian u16, the 1-based position in the file's top-level list */
+  LW_TYPE_REF_POOL,       /* pool: the section's own type pool, whose one top-level type is the type */
+  LW_TYPE_REF_PREFIXED    /* a big-endian u16 equal to the body's length, then rest */
+} lw_type_ref_form;
+
+/* A section that names one type: the connector pane's (CONP, CPC2, CPD2) or the front panel's
+ * datalog type (FPTD). */
+typedef struct lw_type_ref {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t form;          /* lw_type_ref_form */
+  uint32_t index;         /* LW_TYPE_REF_INDEX: the position */
+  uint32_t pool;          /* LW_TYPE_REF_POOL: row of LW_T_TYPE_POOL; otherwise LW_NONE */
+  lw_span rest;           /* undecoded: LW_TYPE_REF_PREFIXED, the bytes after the length */
+} lw_type_ref;
+
+/* A 32 by 32 icon of palette indices, rows top to bottom. */
+typedef struct lw_icon {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t bits;          /* bits per pixel: 8, 4 or 1 */
+  lw_span pixels;         /* the pixels: 32 * 32 * bits / 8 bytes */
+} lw_icon;
+
+typedef enum lw_image_form {
+  LW_IMAGE_HEADER,        /* the geometry alone */
+  LW_IMAGE_PNG,           /* the head, then a PNG */
+  LW_IMAGE_PADDED_PNG,    /* the head and two more bytes, then a PNG */
+  LW_IMAGE_RASTER         /* the head, then pixels */
+} lw_image_form;
+
+/* A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those. */
+typedef struct lw_image {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t form;          /* lw_image_form */
+  uint16_t width;
+  uint16_t height;
+  uint16_t depth;         /* bits per pixel */
+  uint16_t reserved;      /* zero */
+  int32_t pixel_bytes;    /* the raster's size in bytes; another value before a PNG */
+  uint32_t picture;       /* the PNG forms: row of LW_T_PICTURE; otherwise LW_NONE */
+  lw_span head;           /* undecoded: the bytes after the geometry (6 in LW_IMAGE_HEADER, else 12) */
+  lw_span gap;            /* undecoded: the bytes before the PNG or the pixels (6, or 8 when padded) */
+  lw_span pixels;         /* LW_IMAGE_RASTER: width * height * depth / 8 bytes of pixels */
+  lw_span trailer;        /* undecoded: what follows the PNG or the pixels */
+} lw_image;
+
+typedef enum lw_picture_form { LW_PICTURE_PNG, LW_PICTURE_MNG } lw_picture_form;
+
+/* A PNG or MNG stream. Its signature, chunk lengths and checksums are not stored. */
+typedef struct lw_picture {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t form;          /* lw_picture_form */
+  uint32_t width;         /* the image's or frame's width */
+  uint32_t height;        /* the image's or frame's height */
+  uint32_t ticks_per_second; /* MNG */
+  uint32_t layer_count;   /* MNG */
+  uint32_t frame_count;   /* MNG */
+  uint32_t play_time;     /* MNG */
+  uint32_t simplicity_profile; /* MNG */
+  uint16_t bit_depth;     /* PNG */
+  uint16_t colour_type;   /* PNG */
+  uint16_t compression;   /* PNG */
+  uint16_t filter;        /* PNG */
+  uint16_t interlace;     /* PNG */
+  uint16_t reserved;      /* zero */
+  uint32_t chunks_first;  /* rows of LW_T_PICTURE_CHUNK, the end chunk last */
+  uint32_t chunks_count;
+  lw_span rest;           /* undecoded: what follows the end chunk */
+} lw_picture;
+
+/* One chunk of a picture. */
+typedef struct lw_picture_chunk {
+  uint32_t type;          /* fourcc */
+  lw_span data;           /* the chunk's data, whose checksum the file holds */
+} lw_picture_chunk;
+
+/* Compiled code. The header's integers are little-endian in the file but the architecture. */
+typedef struct lw_code {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t code_start;    /* where the code starts */
+  uint32_t architecture;  /* fourcc: the target */
+  uint32_t code_size;     /* the code's size */
+  uint32_t layout_word;   /* selects where the code chunk's pointer lies */
+  uint32_t flags;
+  lw_span image;          /* undecoded: what follows the header: fixups, machine code, the code chunk */
+} lw_code;
+
+typedef enum lw_tag_store_form {
+  LW_TAGS_VI,             /* entries: the VI's tags */
+  LW_TAGS_DIAGRAM         /* objects: an oid and a tag count per object. entries: their tags in turn */
+} lw_tag_store_form;
+
+typedef enum lw_tag_value_framing {
+  LW_TAG_VALUE_BARE,      /* the flattened variant alone */
+  LW_TAG_VALUE_LENGTH,    /* a big-endian u32 length, then the flattened variant */
+  LW_TAG_VALUE_SELF_LENGTH /* a big-endian u32 length that counts its own four bytes, then the value */
+} lw_tag_value_framing;
+
+/* A store of (name, value) tags. */
+typedef struct lw_tag_store {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t form;          /* lw_tag_store_form */
+  uint32_t framing;       /* lw_tag_value_framing */
+  uint32_t objects_first; /* rows of LW_T_WORD: LW_TAGS_DIAGRAM, two per object */
+  uint32_t objects_count;
+  uint32_t entries_first; /* rows of LW_T_TAG_ENTRY */
+  uint32_t entries_count;
+  lw_span rest;           /* undecoded: what follows the last entry */
+} lw_tag_store;
+
+/* One tag: a name and a flattened variant. */
+typedef struct lw_tag_entry {
+  lw_span name;           /* text, platform code page */
+  lw_span value;          /* undecoded: the value, framed as its store says */
+} lw_tag_entry;
+
+/* Print settings. Integers and floats are little-endian in the file; a float is held as the bits
+ * of an IEEE single. */
+typedef struct lw_print {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t zero0;         /* a word that is zero in the usual record */
+  uint32_t one4;          /* a word that is one in the usual record */
+  uint32_t zero16;        /* a word that is zero in the usual record */
+  uint32_t zero24;        /* a word that is zero in the usual record */
+  uint32_t pixels_per_point; /* float bits */
+  uint32_t margin_top;    /* float bits */
+  uint32_t margin_left;   /* float bits */
+  uint32_t margin_bottom; /* float bits */
+  uint32_t margin_right;  /* float bits */
+  uint32_t half116;       /* float bits: a float that is one half in the usual record */
+  uint16_t printable_height_pixels;
+  uint16_t printable_width_pixels;
+  uint16_t printable_height_points;
+  uint16_t printable_width_points;
+  uint16_t printable_height_points_again;
+  uint16_t printable_width_points_again;
+  lw_span unknown8;       /* undecoded: 8 bytes */
+  lw_span unknown36;      /* undecoded: 4 bytes */
+  lw_span unknown40;      /* undecoded: 8 bytes */
+  lw_span unknown48;      /* undecoded: 28 bytes */
+  lw_span unknown76;      /* undecoded: 16 bytes */
+  lw_span unknown108;     /* undecoded: 4 bytes */
+  lw_span unknown120;     /* undecoded: 8 bytes */
+  uint32_t extra_first;   /* rows of LW_T_WORD: big-endian u32 words after the record */
+  uint32_t extra_count;
+} lw_print;
+
+/* A Windows enhanced metafile. Integers are little-endian in the file. */
+typedef struct lw_metafile {
+  uint32_t section;       /* row of LW_T_SECTION */
+  int32_t bounds_left;    /* the bounds in device units */
+  int32_t bounds_top;
+  int32_t bounds_right;
+  int32_t bounds_bottom;
+  int32_t frame_left;     /* the frame in hundredths of a millimetre */
+  int32_t frame_top;
+  int32_t frame_right;
+  int32_t frame_bottom;
+  uint32_t version;
+  uint32_t file_bytes;    /* the size the header states */
+  uint32_t record_count;  /* the record count the header states */
+  uint16_t handle_count;
+  uint16_t reserved;      /* zero */
+  uint32_t description_length;
+  uint32_t description_offset;
+  uint32_t palette_entries;
+  uint32_t device_width;
+  uint32_t device_height;
+  uint32_t device_width_mm;
+  uint32_t device_height_mm;
+  lw_span header_rest;    /* undecoded: the rest of the header record */
+  uint32_t records_first; /* rows of LW_T_METAFILE_RECORD, the end record last */
+  uint32_t records_count;
+} lw_metafile;
+
+/* One record of a metafile after its header. */
+typedef struct lw_metafile_record {
+  uint32_t type;          /* the record type */
+  lw_span parameters;     /* undecoded */
+} lw_metafile_record;
+
+/* A text record. Integers are big-endian in the file. */
+typedef struct lw_text_record {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t zero8;         /* a word that is zero in the usual record */
+  uint32_t background;    /* the background colour as 0x00RRGGBB */
+  uint32_t zero36;        /* a word that is zero in the usual record */
+  int16_t top;            /* a rectangle */
+  int16_t left;
+  int16_t bottom;
+  int16_t right;
+  lw_span unknown0;       /* undecoded: 8 bytes */
+  lw_span unknown20;      /* undecoded: 16 bytes */
+  lw_span unknown44;      /* undecoded: 28 bytes */
+  uint32_t runs_first;    /* rows of LW_T_TEXT: the runs, each a u32 length and text */
+  uint32_t runs_count;
+} lw_text_record;
+
+/* ==== end of STORED: declared sections =================================================== */
 
 /* ---- DERIVED --------------------------------------------------------------------------- */
 

@@ -185,7 +185,7 @@ test "every record form frames into one row and is written back byte for byte" {
     defer gpa.free(body);
     const image = try (Image{ .sections = &.{
         .{ .tag = "BDHb", .payload = body },
-        .{ .tag = "STRG", .id = 3, .name = "a name", .payload = "text" },
+        .{ .tag = "XTXT", .id = 3, .name = "a name", .payload = "text" },
     } }).build();
     defer gpa.free(image);
     const d = try expectRoundTrip(image);
@@ -228,7 +228,7 @@ test "every record form frames into one row and is written back byte for byte" {
     try testing.expectEqual(0x20000, items[4].value);
     const s = d.get(.section)[1];
     try testing.expectEqualStrings("a name", d.bytesOf(s.name));
-    try testing.expectEqual(1, abi.lw_find(d, Table.section.id(), @as(u64, rows.fourcc("STRG")) << 32 | 3));
+    try testing.expectEqual(1, abi.lw_find(d, Table.section.id(), @as(u64, rows.fourcc("XTXT")) << 32 | 3));
     try testing.expectEqual(rows.none, abi.lw_find(d, Table.section.id(), 0));
 }
 
@@ -243,9 +243,9 @@ test "a compressed section is written inflated, and stored again as a stream tha
     defer gpa.free(packed_heap);
     const packed_text = try deflater.envelope(gpa, inflated_text);
     defer gpa.free(packed_text);
-    const stored = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = packed_heap }, .{ .tag = "STRG", .payload = packed_text } } }).build();
+    const stored = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = packed_heap }, .{ .tag = "XTXT", .payload = packed_text } } }).build();
     defer gpa.free(stored);
-    const plain = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "STRG", .payload = inflated_text } } }).build();
+    const plain = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = inflated_text } } }).build();
     defer gpa.free(plain);
     const d = try parseBytes(stored);
     defer d.release();
@@ -269,7 +269,7 @@ test "the container's departures from its rules are deviations and are written b
     defer gpa.free(body);
     std.mem.writeInt(u32, body[0..4], 0xdeadbeef, .big);
     const image = try (Image{
-        .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "STRG", .payload = "x" } },
+        .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = "x" } },
         .copy = copy,
         .reserved = .{ 1, 2, 3 },
         .gap = &.{ 0, 0, 0, 0, 7 },
@@ -316,7 +316,7 @@ test "framing stops where no record form fits, leaving open scopes unclosed and 
 }
 
 test "a section that holds a whole image is a nested document" {
-    const inner = try (Image{ .sections = &.{.{ .tag = "STRG", .payload = "inner" }} }).build();
+    const inner = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "inner" }} }).build();
     defer gpa.free(inner);
     const outer = try (Image{ .sections = &.{ .{ .tag = "VINS", .payload = "\x00\x00\x00\x01" }, .{ .tag = "VINS", .id = 1, .payload = inner } } }).build();
     defer gpa.free(outer);
@@ -329,7 +329,7 @@ test "a section that holds a whole image is a nested document" {
 }
 
 test "a PNG carries the image in its niVI chunk" {
-    const image = try (Image{ .sections = &.{.{ .tag = "STRG", .payload = "png" }} }).build();
+    const image = try (Image{ .sections = &.{.{ .tag = "XTXT", .payload = "png" }} }).build();
     defer gpa.free(image);
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(gpa);
@@ -356,7 +356,7 @@ test "a PNG carries the image in its niVI chunk" {
 test "an edit shares the tables it does not replace and refuses tables that describe no file" {
     const body = try heapBody(&all_forms);
     defer gpa.free(body);
-    const image = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "STRG", .payload = "text" } } }).build();
+    const image = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = "text" } } }).build();
     defer gpa.free(image);
     const base = try parseBytes(image);
     defer base.release();
@@ -443,7 +443,7 @@ test "type, map, data space and link sections become typed rows and are written 
     const tm80 = [_]u8{ 0, 2, 0, 1, 0x20, 0, 0, 8 };
     const dfds = [_]u8{ 0, 0, 0, 0x2a };
     const dthp = [_]u8{ 0, 5, 0, 1 };
-    const vers = [_]u8{ 0x21, 0, 0x80, 0 };
+    const vers = [_]u8{ 0x21, 0, 0x80, 0, 0, 0, 4, '2', '1', '.', '0', 0 };
     const livi = [_]u8{ 0, 1, 'L', 'V', 'I', 'N', 0, 0, 0, 1, 0, 2, 'V', 'I', 'L', 'B', 0, 0, 0, 1, 5, 'a', '.', 'l', 'v', 'l', 'P', 'T', 'H', '0', 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3 };
     const image = try (Image{ .sections = &.{
         .{ .tag = "vers", .payload = &vers },
@@ -457,9 +457,10 @@ test "type, map, data space and link sections become typed rows and are written 
     const d = try expectRoundTrip(image);
     defer d.release();
     try testing.expectEqual(0, d.count(.fault));
-    const want = [_]Table{ .@"opaque", .type_pool, .type_map, .data_space, .heap_types, .link_list };
+    const want = [_]Table{ .version, .type_pool, .type_map, .data_space, .heap_types, .link_list };
     for (d.get(.section), want) |s, t| try testing.expectEqual(t.id(), s.body_table);
-    try testing.expectEqual(1, d.count(.@"opaque"));
+    try testing.expectEqual(0, d.count(.@"opaque"));
+    try testing.expectEqualStrings("21.0", d.bytesOf(d.get(.version)[0].version_text));
     const pool = d.get(.type_pool)[0];
     try testing.expectEqual(4, pool.types_count);
     try testing.expectEqual(1, pool.nested_count);

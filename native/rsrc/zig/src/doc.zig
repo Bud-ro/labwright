@@ -170,11 +170,31 @@ pub const Builder = struct {
     link_list: std.ArrayList(rows.LinkList) = .empty,
     link: std.ArrayList(rows.Link) = .empty,
     link_part: std.ArrayList(rows.LinkPart) = .empty,
+    text_block: std.ArrayList(rows.TextBlock) = .empty,
+    number_block: std.ArrayList(rows.NumberBlock) = .empty,
+    digest: std.ArrayList(rows.Digest) = .empty,
+    version: std.ArrayList(rows.Version) = .empty,
+    save_record: std.ArrayList(rows.SaveRecord) = .empty,
+    history: std.ArrayList(rows.History) = .empty,
+    font_table: std.ArrayList(rows.FontTable) = .empty,
+    font: std.ArrayList(rows.Font) = .empty,
+    type_ref: std.ArrayList(rows.TypeRef) = .empty,
+    icon: std.ArrayList(rows.Icon) = .empty,
+    image: std.ArrayList(rows.Image) = .empty,
+    picture: std.ArrayList(rows.Picture) = .empty,
+    picture_chunk: std.ArrayList(rows.PictureChunk) = .empty,
+    code: std.ArrayList(rows.Code) = .empty,
+    tag_store: std.ArrayList(rows.TagStore) = .empty,
+    tag_entry: std.ArrayList(rows.TagEntry) = .empty,
+    print: std.ArrayList(rows.Print) = .empty,
+    metafile: std.ArrayList(rows.Metafile) = .empty,
+    metafile_record: std.ArrayList(rows.MetafileRecord) = .empty,
+    text_record: std.ArrayList(rows.TextRecord) = .empty,
     pool: std.ArrayList(u8) = .empty,
     inners: std.ArrayList(*Doc) = .empty,
     overrides: Overrides = .empty,
 
-    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part };
+    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .tag_store, .tag_entry, .print, .metafile, .metafile_record, .text_record };
 
     pub const Marks = [filled.len]usize;
 

@@ -220,6 +220,237 @@
   F(lw_rule_info, name, LW_CSTR, 0, LW_NO_TABLE, "C string")                                 \
   F(lw_rule_info, doc, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
+#define text_block_FIELDS(F, N, R) \
+  F(lw_text_block, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_text_block, form, LW_U32, 0, LW_NO_TABLE, "lw_text_form") \
+  F(lw_text_block, value, LW_U32, 0, LW_NO_TABLE, "by form") \
+  F(lw_text_block, text, LW_TEXT, 0, LW_NO_TABLE, "by form") \
+  R(lw_text_block, texts, LW_T_TEXT, "by form") \
+  R(lw_text_block, words, LW_T_WORD, "by form") \
+  F(lw_text_block, slack, LW_U32, 0, LW_NO_TABLE, "zero bytes after the text") \
+  F(lw_text_block, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
+
+#define number_block_FIELDS(F, N, R) \
+  F(lw_number_block, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_number_block, form, LW_U32, 0, LW_NO_TABLE, "lw_number_form") \
+  F(lw_number_block, value, LW_U32, 0, LW_NO_TABLE, "by form") \
+  R(lw_number_block, words, LW_T_WORD, "the numbers") \
+  F(lw_number_block, rest, LW_UNDECODED, 0, LW_NO_TABLE, "by form")
+
+#define digest_FIELDS(F, N, R) \
+  F(lw_digest, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_digest, form, LW_U32, 0, LW_NO_TABLE, "lw_digest_form") \
+  F(lw_digest, version, LW_U32, 0, LW_NO_TABLE, "the version word") \
+  F(lw_digest, digests, LW_UNDECODED, 0, LW_NO_TABLE, "16-byte digests")
+
+#define version_FIELDS(F, N, R) \
+  F(lw_version, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_version, version, LW_U32, 0, LW_NO_TABLE, "the version word") \
+  F(lw_version, region, LW_U16, 0, LW_NO_TABLE, "the region code") \
+  F(lw_version, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  F(lw_version, version_text, LW_TEXT, 0, LW_NO_TABLE, "the version as text") \
+  F(lw_version, info_text, LW_TEXT, 0, LW_NO_TABLE, "platform code page") \
+  F(lw_version, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
+
+#define save_record_FIELDS(F, N, R) \
+  F(lw_save_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_save_record, version, LW_U32, 0, LW_NO_TABLE, "the saving version") \
+  F(lw_save_record, status_flags, LW_U32, 0, LW_NO_TABLE, "status bits") \
+  F(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, "option bits") \
+  F(lw_save_record, flags12, LW_U32, 0, LW_NO_TABLE, "further option bits") \
+  F(lw_save_record, state_flags, LW_U32, 0, LW_NO_TABLE, "state bits") \
+  F(lw_save_record, unknown28, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_save_record, execution_system, LW_I32, 0, LW_NO_TABLE, "the execution system") \
+  F(lw_save_record, front_panel_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
+  F(lw_save_record, block_diagram_grid, LW_U32, 0, LW_NO_TABLE, "grid size") \
+  F(lw_save_record, unknown16, LW_U16, 0, LW_NO_TABLE, "role not known") \
+  F(lw_save_record, window_flags, LW_U16, 0, LW_NO_TABLE, "window bits") \
+  F(lw_save_record, hidden_buttons, LW_U16, 0, LW_NO_TABLE, "hidden button bits") \
+  F(lw_save_record, front_panel_flags, LW_U16, 0, LW_NO_TABLE, "front panel bits") \
+  F(lw_save_record, priority, LW_U16, 0, LW_NO_TABLE, "execution priority") \
+  F(lw_save_record, vi_type, LW_U16, 0, LW_NO_TABLE, "kind of VI") \
+  F(lw_save_record, unknown76, LW_U16, 0, LW_NO_TABLE, "role not known") \
+  F(lw_save_record, control_style, LW_U16, 0, LW_NO_TABLE, "style of new controls") \
+  F(lw_save_record, unknown40, LW_UNDECODED, 0, LW_NO_TABLE, "12 bytes") \
+  F(lw_save_record, unknown52, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
+  F(lw_save_record, unknown80, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
+  F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the first 96 bytes")
+
+#define history_FIELDS(F, N, R) \
+  F(lw_history, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_history, format_version, LW_U32, 0, LW_NO_TABLE, "the format") \
+  F(lw_history, flags, LW_U32, 0, LW_NO_TABLE, "history bits") \
+  F(lw_history, revision, LW_U32, 0, LW_NO_TABLE, "revision number") \
+  F(lw_history, reserved12, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_history, reserved28, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_history, reserved32, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_history, top, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_history, left, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_history, bottom, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_history, right, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_history, unknown16, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes") \
+  F(lw_history, unknown36, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes")
+
+#define font_table_FIELDS(F, N, R) \
+  F(lw_font_table, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_font_table, version, LW_U16, 0, LW_NO_TABLE, "the format") \
+  F(lw_font_table, platform, LW_U16, 0, LW_NO_TABLE, "the saving platform") \
+  F(lw_font_table, predefined_slots, LW_U16, 0, LW_NO_TABLE, "leading predefined slots") \
+  F(lw_font_table, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  R(lw_font_table, fonts, LW_T_FONT, "its fonts") \
+  F(lw_font_table, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the names")
+
+#define font_FIELDS(F, N, R) \
+  F(lw_font, name_offset, LW_U32, 0, LW_NO_TABLE, "where its name lies") \
+  F(lw_font, size, LW_U16, 0, LW_NO_TABLE, "point size") \
+  F(lw_font, flags, LW_U8, 0, LW_NO_TABLE, "bits") \
+  F(lw_font, style, LW_U8, 0, LW_NO_TABLE, "style bits") \
+  F(lw_font, weight, LW_U16, 0, LW_NO_TABLE, "weight") \
+  F(lw_font, resolved_size, LW_U16, 0, LW_NO_TABLE, "pixel size") \
+  F(lw_font, metric_a, LW_U16, 0, LW_NO_TABLE, "role not known") \
+  F(lw_font, metric_b, LW_U16, 0, LW_NO_TABLE, "role not known") \
+  F(lw_font, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page")
+
+#define type_ref_FIELDS(F, N, R) \
+  F(lw_type_ref, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_type_ref, form, LW_U32, 0, LW_NO_TABLE, "lw_type_ref_form") \
+  F(lw_type_ref, index, LW_U32, 0, LW_NO_TABLE, "1-based top-level position") \
+  F(lw_type_ref, pool, LW_ROW, 0, LW_T_TYPE_POOL, "its own pool") \
+  F(lw_type_ref, rest, LW_UNDECODED, 0, LW_NO_TABLE, "by form")
+
+#define icon_FIELDS(F, N, R) \
+  F(lw_icon, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_icon, bits, LW_U32, 0, LW_NO_TABLE, "bits per pixel") \
+  F(lw_icon, pixels, LW_SPAN, 0, LW_NO_TABLE, "32 by 32 palette indices")
+
+#define image_FIELDS(F, N, R) \
+  F(lw_image, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_image, form, LW_U32, 0, LW_NO_TABLE, "lw_image_form") \
+  F(lw_image, width, LW_U16, 0, LW_NO_TABLE, "width") \
+  F(lw_image, height, LW_U16, 0, LW_NO_TABLE, "height") \
+  F(lw_image, depth, LW_U16, 0, LW_NO_TABLE, "bits per pixel") \
+  F(lw_image, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  F(lw_image, pixel_bytes, LW_I32, 0, LW_NO_TABLE, "raster size") \
+  F(lw_image, picture, LW_ROW, 0, LW_T_PICTURE, "its PNG") \
+  F(lw_image, head, LW_UNDECODED, 0, LW_NO_TABLE, "after the geometry") \
+  F(lw_image, gap, LW_UNDECODED, 0, LW_NO_TABLE, "before the picture or pixels") \
+  F(lw_image, pixels, LW_SPAN, 0, LW_NO_TABLE, "raster pixels") \
+  F(lw_image, trailer, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
+
+#define picture_FIELDS(F, N, R) \
+  F(lw_picture, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_picture, form, LW_U32, 0, LW_NO_TABLE, "lw_picture_form") \
+  F(lw_picture, width, LW_U32, 0, LW_NO_TABLE, "width") \
+  F(lw_picture, height, LW_U32, 0, LW_NO_TABLE, "height") \
+  F(lw_picture, ticks_per_second, LW_U32, 0, LW_NO_TABLE, "MNG") \
+  F(lw_picture, layer_count, LW_U32, 0, LW_NO_TABLE, "MNG") \
+  F(lw_picture, frame_count, LW_U32, 0, LW_NO_TABLE, "MNG") \
+  F(lw_picture, play_time, LW_U32, 0, LW_NO_TABLE, "MNG") \
+  F(lw_picture, simplicity_profile, LW_U32, 0, LW_NO_TABLE, "MNG") \
+  F(lw_picture, bit_depth, LW_U16, 0, LW_NO_TABLE, "PNG") \
+  F(lw_picture, colour_type, LW_U16, 0, LW_NO_TABLE, "PNG") \
+  F(lw_picture, compression, LW_U16, 0, LW_NO_TABLE, "PNG") \
+  F(lw_picture, filter, LW_U16, 0, LW_NO_TABLE, "PNG") \
+  F(lw_picture, interlace, LW_U16, 0, LW_NO_TABLE, "PNG") \
+  F(lw_picture, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  R(lw_picture, chunks, LW_T_PICTURE_CHUNK, "its chunks") \
+  F(lw_picture, rest, LW_UNDECODED, 0, LW_NO_TABLE, "after the end chunk")
+
+#define picture_chunk_FIELDS(F, N, R) \
+  F(lw_picture_chunk, type, LW_FOURCC, 0, LW_NO_TABLE, "chunk type") \
+  F(lw_picture_chunk, data, LW_SPAN, 0, LW_NO_TABLE, "chunk data")
+
+#define code_FIELDS(F, N, R) \
+  F(lw_code, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_code, code_start, LW_U32, 0, LW_NO_TABLE, "where the code starts") \
+  F(lw_code, architecture, LW_FOURCC, 0, LW_NO_TABLE, "the target") \
+  F(lw_code, code_size, LW_U32, 0, LW_NO_TABLE, "the code size") \
+  F(lw_code, layout_word, LW_U32, 0, LW_NO_TABLE, "header layout") \
+  F(lw_code, flags, LW_U32, 0, LW_NO_TABLE, "bits") \
+  F(lw_code, image, LW_UNDECODED, 0, LW_NO_TABLE, "after the header")
+
+#define tag_store_FIELDS(F, N, R) \
+  F(lw_tag_store, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_tag_store, form, LW_U32, 0, LW_NO_TABLE, "lw_tag_store_form") \
+  F(lw_tag_store, framing, LW_U32, 0, LW_NO_TABLE, "lw_tag_value_framing") \
+  R(lw_tag_store, objects, LW_T_WORD, "oid and tag count per object") \
+  R(lw_tag_store, entries, LW_T_TAG_ENTRY, "its tags") \
+  F(lw_tag_store, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
+
+#define tag_entry_FIELDS(F, N, R) \
+  F(lw_tag_entry, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page") \
+  F(lw_tag_entry, value, LW_UNDECODED, 0, LW_NO_TABLE, "the framed value")
+
+#define print_FIELDS(F, N, R) \
+  F(lw_print, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_print, zero0, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_print, one4, LW_U32, 0, LW_NO_TABLE, "one in the usual record") \
+  F(lw_print, zero16, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_print, zero24, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_print, pixels_per_point, LW_U32, 0, LW_NO_TABLE, "float bits") \
+  F(lw_print, margin_top, LW_U32, 0, LW_NO_TABLE, "float bits") \
+  F(lw_print, margin_left, LW_U32, 0, LW_NO_TABLE, "float bits") \
+  F(lw_print, margin_bottom, LW_U32, 0, LW_NO_TABLE, "float bits") \
+  F(lw_print, margin_right, LW_U32, 0, LW_NO_TABLE, "float bits") \
+  F(lw_print, half116, LW_U32, 0, LW_NO_TABLE, "float bits") \
+  F(lw_print, printable_height_pixels, LW_U16, 0, LW_NO_TABLE, "printable area") \
+  F(lw_print, printable_width_pixels, LW_U16, 0, LW_NO_TABLE, "printable area") \
+  F(lw_print, printable_height_points, LW_U16, 0, LW_NO_TABLE, "printable area") \
+  F(lw_print, printable_width_points, LW_U16, 0, LW_NO_TABLE, "printable area") \
+  F(lw_print, printable_height_points_again, LW_U16, 0, LW_NO_TABLE, "printable area") \
+  F(lw_print, printable_width_points_again, LW_U16, 0, LW_NO_TABLE, "printable area") \
+  F(lw_print, unknown8, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
+  F(lw_print, unknown36, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes") \
+  F(lw_print, unknown40, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
+  F(lw_print, unknown48, LW_UNDECODED, 0, LW_NO_TABLE, "28 bytes") \
+  F(lw_print, unknown76, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
+  F(lw_print, unknown108, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes") \
+  F(lw_print, unknown120, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
+  R(lw_print, extra, LW_T_WORD, "words after the record")
+
+#define metafile_FIELDS(F, N, R) \
+  F(lw_metafile, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_metafile, bounds_left, LW_I32, 0, LW_NO_TABLE, "device units") \
+  F(lw_metafile, bounds_top, LW_I32, 0, LW_NO_TABLE, "device units") \
+  F(lw_metafile, bounds_right, LW_I32, 0, LW_NO_TABLE, "device units") \
+  F(lw_metafile, bounds_bottom, LW_I32, 0, LW_NO_TABLE, "device units") \
+  F(lw_metafile, frame_left, LW_I32, 0, LW_NO_TABLE, "0.01 mm") \
+  F(lw_metafile, frame_top, LW_I32, 0, LW_NO_TABLE, "0.01 mm") \
+  F(lw_metafile, frame_right, LW_I32, 0, LW_NO_TABLE, "0.01 mm") \
+  F(lw_metafile, frame_bottom, LW_I32, 0, LW_NO_TABLE, "0.01 mm") \
+  F(lw_metafile, version, LW_U32, 0, LW_NO_TABLE, "version") \
+  F(lw_metafile, file_bytes, LW_U32, 0, LW_NO_TABLE, "stated size") \
+  F(lw_metafile, record_count, LW_U32, 0, LW_NO_TABLE, "stated record count") \
+  F(lw_metafile, handle_count, LW_U16, 0, LW_NO_TABLE, "handles") \
+  F(lw_metafile, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  F(lw_metafile, description_length, LW_U32, 0, LW_NO_TABLE, "description length") \
+  F(lw_metafile, description_offset, LW_U32, 0, LW_NO_TABLE, "description offset") \
+  F(lw_metafile, palette_entries, LW_U32, 0, LW_NO_TABLE, "palette entries") \
+  F(lw_metafile, device_width, LW_U32, 0, LW_NO_TABLE, "device width") \
+  F(lw_metafile, device_height, LW_U32, 0, LW_NO_TABLE, "device height") \
+  F(lw_metafile, device_width_mm, LW_U32, 0, LW_NO_TABLE, "device width in mm") \
+  F(lw_metafile, device_height_mm, LW_U32, 0, LW_NO_TABLE, "device height in mm") \
+  F(lw_metafile, header_rest, LW_UNDECODED, 0, LW_NO_TABLE, "rest of the header") \
+  R(lw_metafile, records, LW_T_METAFILE_RECORD, "its records")
+
+#define metafile_record_FIELDS(F, N, R) \
+  F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
+  F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "parameters")
+
+#define text_record_FIELDS(F, N, R) \
+  F(lw_text_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_text_record, zero8, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_text_record, background, LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB") \
+  F(lw_text_record, zero36, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_text_record, top, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_text_record, left, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_text_record, bottom, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_text_record, right, LW_I16, 0, LW_NO_TABLE, "rectangle") \
+  F(lw_text_record, unknown0, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
+  F(lw_text_record, unknown20, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
+  F(lw_text_record, unknown44, LW_UNDECODED, 0, LW_NO_TABLE, "28 bytes") \
+  R(lw_text_record, runs, LW_T_TEXT, "its runs")
+
 TABLE(file, lw_file, 12)
 TABLE(section, lw_section, 32)
 TABLE(opaque, lw_opaque, 8)
@@ -239,6 +470,26 @@ TABLE(data_slot, lw_data_slot, 20)
 TABLE(link_list, lw_link_list, 44)
 TABLE(link, lw_link, 24)
 TABLE(link_part, lw_link_part, 28)
+TABLE(text_block, lw_text_block, 48)
+TABLE(number_block, lw_number_block, 28)
+TABLE(digest, lw_digest, 20)
+TABLE(version, lw_version, 36)
+TABLE(save_record, lw_save_record, 88)
+TABLE(history, lw_history, 52)
+TABLE(font_table, lw_font_table, 28)
+TABLE(font, lw_font, 24)
+TABLE(type_ref, lw_type_ref, 24)
+TABLE(icon, lw_icon, 16)
+TABLE(image, lw_image, 56)
+TABLE(picture, lw_picture, 64)
+TABLE(picture_chunk, lw_picture_chunk, 12)
+TABLE(code, lw_code, 32)
+TABLE(tag_store, lw_tag_store, 36)
+TABLE(tag_entry, lw_tag_entry, 16)
+TABLE(print, lw_print, 120)
+TABLE(metafile, lw_metafile, 96)
+TABLE(metafile_record, lw_metafile_record, 12)
+TABLE(text_record, lw_text_record, 56)
 TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 64)
 TABLE(reference, lw_reference, 20)
@@ -273,6 +524,26 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_LINK_LIST, link_list, lw_link_list, LW_STORED, "one per link info section")
     INFO(LW_T_LINK, link, lw_link, LW_STORED, "one dependency")
     INFO(LW_T_LINK_PART, link_part, lw_link_part, LW_STORED, "the pieces of a dependency's body, in file order")
+    INFO(LW_T_TEXT_BLOCK, text_block, lw_text_block, LW_STORED, "one per section that holds texts")
+    INFO(LW_T_NUMBER_BLOCK, number_block, lw_number_block, LW_STORED, "one per section that holds numbers")
+    INFO(LW_T_DIGEST, digest, lw_digest, LW_STORED, "one per digest section")
+    INFO(LW_T_VERSION, version, lw_version, LW_STORED, "one per vers section")
+    INFO(LW_T_SAVE_RECORD, save_record, lw_save_record, LW_STORED, "one per LVSR section")
+    INFO(LW_T_HISTORY, history, lw_history, LW_STORED, "one per HIST section")
+    INFO(LW_T_FONT_TABLE, font_table, lw_font_table, LW_STORED, "one per FTAB section")
+    INFO(LW_T_FONT, font, lw_font, LW_STORED, "one font of a font table")
+    INFO(LW_T_TYPE_REF, type_ref, lw_type_ref, LW_STORED, "one per CONP, CPC2, CPD2 or FPTD section")
+    INFO(LW_T_ICON, icon, lw_icon, LW_STORED, "one per icon section")
+    INFO(LW_T_IMAGE, image, lw_image, LW_STORED, "one per DSIM section")
+    INFO(LW_T_PICTURE, picture, lw_picture, LW_STORED, "one per PNG or MNG stream")
+    INFO(LW_T_PICTURE_CHUNK, picture_chunk, lw_picture_chunk, LW_STORED, "one chunk of a picture")
+    INFO(LW_T_CODE, code, lw_code, LW_STORED, "one per VICD section")
+    INFO(LW_T_TAG_STORE, tag_store, lw_tag_store, LW_STORED, "one per VITS or BDTS section")
+    INFO(LW_T_TAG_ENTRY, tag_entry, lw_tag_entry, LW_STORED, "one tag")
+    INFO(LW_T_PRINT, print, lw_print, LW_STORED, "one per PRT section")
+    INFO(LW_T_METAFILE, metafile, lw_metafile, LW_STORED, "one per WEMF section")
+    INFO(LW_T_METAFILE_RECORD, metafile_record, lw_metafile_record, LW_STORED, "one record of a metafile")
+    INFO(LW_T_TEXT_RECORD, text_record, lw_text_record, LW_STORED, "one per TRec section")
     INFO(LW_T_FAULT, fault, lw_fault, LW_DERIVED, "what could not be decoded, and why")
     INFO(LW_T_OBJECT, object, lw_object, LW_DERIVED, "the objects the heap records describe, as a tree")
     INFO(LW_T_REFERENCE, reference, lw_reference, LW_DERIVED, "every reference from one object to another")

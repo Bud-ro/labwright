@@ -1,5 +1,5 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 3;
+pub const abi: u32 = 4;
 pub const no_table: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
@@ -26,6 +26,26 @@ pub const Table = enum(u16) {
     link_list,
     link,
     link_part,
+    text_block,
+    number_block,
+    digest,
+    version,
+    save_record,
+    history,
+    font_table,
+    font,
+    type_ref,
+    icon,
+    image,
+    picture,
+    picture_chunk,
+    code,
+    tag_store,
+    tag_entry,
+    print,
+    metafile,
+    metafile_record,
+    text_record,
     fault,
     object,
     reference,
@@ -73,6 +93,27 @@ pub const Table = enum(u16) {
             .link_list => LinkList,
             .link => Link,
             .link_part => LinkPart,
+            .text_block => TextBlock,
+            .number_block => NumberBlock,
+            .digest => Digest,
+            .version => Version,
+            .save_record => SaveRecord,
+            .history => History,
+            .font_table => FontTable,
+            .font => Font,
+            .type_ref => TypeRef,
+            .icon => Icon,
+            .image => Image,
+            .picture => Picture,
+            .picture_chunk => PictureChunk,
+            .code => Code,
+            .tag_store => TagStore,
+            .tag_entry => TagEntry,
+            .print => Print,
+            .metafile => Metafile,
+            .metafile_record => MetafileRecord,
+            .text_record => TextRecord,
+
             .fault => Fault,
             .object => Object,
             .reference => Reference,
@@ -147,6 +188,26 @@ pub const DataSlot = extern struct { entry: u32, before: Span, value: Span };
 pub const LinkList = extern struct { section: u32, version: u16, has_library: u16, root: u32, library: Span, words_first: u32, words_count: u32, links_first: u32, links_count: u32, rest: Span };
 pub const Link = extern struct { kind: u32, name_first: u32, name_count: u32, path: u32, parts_first: u32, parts_count: u32 };
 pub const LinkPart = extern struct { kind: u16, slot: u16, value: u32, extent: u32, bytes: Span, skipped: Span };
+pub const TextBlock = extern struct { section: u32, form: u32, value: u32, text: Span, texts_first: u32, texts_count: u32, words_first: u32, words_count: u32, slack: u32, rest: Span };
+pub const NumberBlock = extern struct { section: u32, form: u32, value: u32, words_first: u32, words_count: u32, rest: Span };
+pub const Digest = extern struct { section: u32, form: u32, version: u32, digests: Span };
+pub const Version = extern struct { section: u32, version: u32, region: u16, reserved: u16, version_text: Span, info_text: Span, rest: Span };
+pub const SaveRecord = extern struct { section: u32, version: u32, status_flags: u32, option_flags: u32, flags12: u32, state_flags: u32, unknown28: u32, execution_system: i32, front_panel_grid: u32, block_diagram_grid: u32, unknown16: u16, window_flags: u16, hidden_buttons: u16, front_panel_flags: u16, priority: u16, vi_type: u16, unknown76: u16, control_style: u16, unknown40: Span, unknown52: Span, unknown80: Span, tail: Span };
+pub const History = extern struct { section: u32, format_version: u32, flags: u32, revision: u32, reserved12: u32, reserved28: u32, reserved32: u32, top: i16, left: i16, bottom: i16, right: i16, unknown16: Span, unknown36: Span };
+pub const FontTable = extern struct { section: u32, version: u16, platform: u16, predefined_slots: u16, reserved: u16, fonts_first: u32, fonts_count: u32, rest: Span };
+pub const Font = extern struct { name_offset: u32, size: u16, flags: u8, style: u8, weight: u16, resolved_size: u16, metric_a: u16, metric_b: u16, name: Span };
+pub const TypeRef = extern struct { section: u32, form: u32, index: u32, pool: u32, rest: Span };
+pub const Icon = extern struct { section: u32, bits: u32, pixels: Span };
+pub const Image = extern struct { section: u32, form: u32, width: u16, height: u16, depth: u16, reserved: u16, pixel_bytes: i32, picture: u32, head: Span, gap: Span, pixels: Span, trailer: Span };
+pub const Picture = extern struct { section: u32, form: u32, width: u32, height: u32, ticks_per_second: u32, layer_count: u32, frame_count: u32, play_time: u32, simplicity_profile: u32, bit_depth: u16, colour_type: u16, compression: u16, filter: u16, interlace: u16, reserved: u16, chunks_first: u32, chunks_count: u32, rest: Span };
+pub const PictureChunk = extern struct { type: u32, data: Span };
+pub const Code = extern struct { section: u32, code_start: u32, architecture: u32, code_size: u32, layout_word: u32, flags: u32, image: Span };
+pub const TagStore = extern struct { section: u32, form: u32, framing: u32, objects_first: u32, objects_count: u32, entries_first: u32, entries_count: u32, rest: Span };
+pub const TagEntry = extern struct { name: Span, value: Span };
+pub const Print = extern struct { section: u32, zero0: u32, one4: u32, zero16: u32, zero24: u32, pixels_per_point: u32, margin_top: u32, margin_left: u32, margin_bottom: u32, margin_right: u32, half116: u32, printable_height_pixels: u16, printable_width_pixels: u16, printable_height_points: u16, printable_width_points: u16, printable_height_points_again: u16, printable_width_points_again: u16, unknown8: Span, unknown36: Span, unknown40: Span, unknown48: Span, unknown76: Span, unknown108: Span, unknown120: Span, extra_first: u32, extra_count: u32 };
+pub const Metafile = extern struct { section: u32, bounds_left: i32, bounds_top: i32, bounds_right: i32, bounds_bottom: i32, frame_left: i32, frame_top: i32, frame_right: i32, frame_bottom: i32, version: u32, file_bytes: u32, record_count: u32, handle_count: u16, reserved: u16, description_length: u32, description_offset: u32, palette_entries: u32, device_width: u32, device_height: u32, device_width_mm: u32, device_height_mm: u32, header_rest: Span, records_first: u32, records_count: u32 };
+pub const MetafileRecord = extern struct { type: u32, parameters: Span };
+pub const TextRecord = extern struct { section: u32, zero8: u32, background: u32, zero36: u32, top: i16, left: i16, bottom: i16, right: i16, unknown0: Span, unknown20: Span, unknown44: Span, runs_first: u32, runs_count: u32 };
 pub const Fault = extern struct { section: u32, at: u32, reason: u32 };
 pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i16, has_bounds: u16, depth: u16, label: Span, type: u32, colors: [4]u32 };
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };
