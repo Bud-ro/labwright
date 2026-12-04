@@ -214,6 +214,7 @@ void main() {
             margin: 2,
             wires: wires,
             drawable: drawable,
+            document: documentOfBytes(bytes),
             style: BdRenderStyle(hatchOffset: off),
           ))!;
           final reference = await decodeReferenceImage(bytes);
@@ -400,6 +401,7 @@ void main() {
             margin: 2,
             wires: wires,
             drawable: drawable,
+            document: documentOfBytes(bytes),
             style: BdRenderStyle(hatchOffset: black, errorHatchOffset: error),
           ))!;
           final reference = await decodeReferenceImage(bytes);
@@ -504,24 +506,25 @@ void main() {
   testWidgets('placement scores a self-reference high and a shift low', (
     tester,
   ) async {
-    final root = BdObject(oid: 1, kind: 0x7e, offset: 0)
-      ..category = BdObjectKind.structure
-      ..absBounds = const HeapRect(top: 0, left: 0, bottom: 160, right: 240);
-    final loop = BdObject(oid: 2, kind: 0x21, offset: 0)
-      ..parentOid = 1
-      ..category = BdObjectKind.structure
-      ..absBounds = const HeapRect(top: 24, left: 24, bottom: 136, right: 216);
-    final node = BdObject(oid: 3, kind: 0x2f, offset: 0)
-      ..parentOid = 2
-      ..category = BdObjectKind.node
-      ..absBounds = const HeapRect(top: 60, left: 80, bottom: 100, right: 120);
-    final diagram = BdDiagram(objects: [root, loop, node]);
+    final records = <int>[
+      ...open(0x7e, 1),
+      ...bounds(0, 0, 160, 240),
+      ...open(0x21, 2, tag: 0x1a),
+      ...bounds(24, 24, 136, 216),
+      ...open(0x2f, 3, tag: 0x1b),
+      ...bounds(60, 80, 100, 120),
+      ...close(0x1b),
+      ...close(0x1a),
+      ...close(),
+    ];
+    final diagram = modelFromRecords(records).blockDiagrams.first;
 
     await tester.runAsync(() async {
       final raster = (await rasteriseBlockDiagram(
         diagram,
         scale: 1.0,
         margin: 2,
+        document: documentFromRecords(records),
       ))!;
       final rgba = (await raster.image.toByteData())!.buffer.asUint8List();
       PlacementComparison at(double dx) => comparePlacement(
@@ -604,6 +607,7 @@ void main() {
             diagram!,
             scale: 1.0,
             margin: 2,
+            document: documentOfBytes(png),
           ))!;
           final reference = await decodeReferenceImage(png);
           expect(reference.snippetCropped, isTrue, reason: f.path);

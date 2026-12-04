@@ -86,11 +86,23 @@ final class SceneWireEnd {
     required this.oid,
     required this.rect,
     required this.attach,
+    this.anchor,
+    this.meets,
   });
 
   final int oid;
   final Rect? rect;
   final Offset? attach;
+  final Rect? anchor;
+  final Rect? meets;
+}
+
+final class SceneType {
+  const SceneType({required this.code, this.element, this.members = const []});
+
+  final int code;
+  final SceneType? element;
+  final List<int> members;
 }
 
 final class SceneWire {
@@ -103,6 +115,11 @@ final class SceneWire {
     required this.source,
     required this.ends,
     required this.segments,
+    this.depth = 0,
+    this.type,
+    this.net = 0,
+    this.netType,
+    this.netFlags = const LwNetFlags(0),
   });
 
   final int oid;
@@ -113,6 +130,11 @@ final class SceneWire {
   final int? source;
   final List<SceneWireEnd> ends;
   final List<SceneSegment> segments;
+  final int depth;
+  final SceneType? type;
+  final int net;
+  final SceneType? netType;
+  final LwNetFlags netFlags;
 }
 
 final class SceneMark {
@@ -120,11 +142,13 @@ final class SceneMark {
     required this.object,
     required this.rect,
     required this.flags,
+    this.part = LwDrawPart.whole,
   });
 
   final SceneObject object;
   final Rect rect;
   final LwDrawFlags flags;
+  final LwDrawPart part;
 }
 
 final class DiagramScene {
@@ -136,7 +160,9 @@ final class DiagramScene {
     this.shellWraps,
     this.texts, [
     this.wires = const [],
-  ]) : byOid = {for (final o in objects.reversed) o.oid: o};
+    this.paint = const [],
+  ]) : byOid = {for (final o in objects.reversed) o.oid: o},
+       wireOf = {for (final w in wires) w.oid: w};
 
   static final empty = DiagramScene._(
     const [],
@@ -178,7 +204,9 @@ final class DiagramScene {
   final Map<int, List<Rect>> shellWraps;
   final Map<int, List<(LwObjectTextKind, String)>> texts;
   final List<SceneWire> wires;
+  final List<SceneMark> paint;
   final Map<int, SceneObject> byOid;
+  final Map<int, SceneWire> wireOf;
 
   bool get isEmpty => objects.isEmpty;
 
@@ -200,6 +228,7 @@ final class DiagramScene {
 int? _color(int value) => value == lwNone ? null : value;
 
 const int _byteBits = 8;
+const int _typedefLimit = 16;
 const int _byteMask = 0xff;
 
 String sceneShortText(int packed) {
@@ -245,6 +274,7 @@ final class _SceneBuilder {
     final drawOf = <int, (Rect, LwDrawFlags)>{};
     final order = <int>[];
     final marks = <(int, Rect, LwDrawFlags)>[];
+    final rowsInOrder = <(int, Rect, LwDrawFlags, LwDrawPart)>[];
     for (var d = 0; d < draws.length; d++) {
       final o = draws.object(d);
       if (!_inside(o)) continue;
@@ -255,11 +285,12 @@ final class _SceneBuilder {
         draws.right(d).toDouble(),
         draws.bottom(d).toDouble(),
       );
+      rowsInOrder.add((o, rect, flags, LwDrawPart.of(draws.part(d))));
       if (flags.has(LwDrawFlags.shellWrap) ||
           flags.has(LwDrawFlags.wireTerminal) ||
           flags.has(LwDrawFlags.glyph)) {
         marks.add((o, rect, flags));
-      } else {
+      } else if (!drawOf.containsKey(o)) {
         drawOf[o] = (rect, flags);
         order.add(o);
       }
@@ -299,6 +330,66 @@ final class _SceneBuilder {
       shellWraps,
       texts,
       _wires(),
+      [
+        for (final (o, rect, flags, part) in rowsInOrder)
+          SceneMark(
+            object: objects[o - root],
+            rect: rect,
+            flags: flags,
+            part: part,
+          ),
+      ],
+    );
+  }
+
+  int? _poolStart(int row) {
+    final pools = doc.typePools;
+    for (var p = 0; p < pools.length; p++) {
+      final first = pools.typesFirst(p);
+      if (row >= first &&
+          row < first + pools.typesCount(p) + pools.nestedCount(p)) {
+        return first;
+      }
+    }
+    return null;
+  }
+
+  int _resolved(int row) {
+    final types = doc.types;
+    for (
+      var hops = 0;
+      hops < _typedefLimit &&
+          LwTypeShape.of(types.shape(row)) == LwTypeShape.typeTypedef &&
+          types.b(row) != lwNone;
+      hops++
+    ) {
+      row = types.b(row);
+    }
+    return row;
+  }
+
+  SceneType? _type(int row, {bool element = true}) {
+    if (row == lwNone) return null;
+    final types = doc.types;
+    row = _resolved(row);
+    final start = _poolStart(row);
+    final shape = LwTypeShape.of(types.shape(row));
+    final words = doc.words;
+    List<int> members() => [
+      if (start != null)
+        for (
+          var w = types.wordsFirst(row);
+          w < types.wordsFirst(row) + types.wordsCount(row);
+          w++
+        )
+          types.code(_resolved(start + words.value(w))),
+    ];
+    return SceneType(
+      code: types.code(row),
+      element: element && shape == LwTypeShape.typeArray && start != null
+          ? _type(start + types.a(row), element: false)
+          : null,
+      members: shape == LwTypeShape.typeCluster ? members() : const [],
     );
   }
 
@@ -315,6 +406,11 @@ final class _SceneBuilder {
             typeCode: wires.typeCode(w),
             dimensions: wires.dimensions(w),
             known: LwWireKnown(wires.known(w)),
+            depth: wires.depth(w),
+            type: _type(wires.type(w)),
+            net: wires.net(w),
+            netType: _type(wires.netType(w)),
+            netFlags: LwNetFlags(wires.netFlags(w)),
             fidelity: LwRouteFidelity.of(wires.fidelity(w)),
             source: wires.source(w) == lwNone
                 ? null
@@ -325,7 +421,7 @@ final class _SceneBuilder {
                 e < wires.endsFirst(w) + wires.endsCount(w);
                 e++
               )
-                _end(ends.oid(e), ends.terminal(e), terminals),
+                _end(ends, e, terminals),
             ],
             segments: [
               for (
@@ -350,8 +446,35 @@ final class _SceneBuilder {
     ];
   }
 
-  SceneWireEnd _end(int oid, int t, LwTerminalRows terminals) {
-    if (t == lwNone) return SceneWireEnd(oid: oid, rect: null, attach: null);
+  SceneWireEnd _end(LwWireEndRows ends, int e, LwTerminalRows terminals) {
+    final oid = ends.oid(e);
+    final has = LwWireEndHas(ends.has(e));
+    final anchor = has.has(LwWireEndHas.anchor)
+        ? Rect.fromLTRB(
+            ends.anchorLeft(e).toDouble(),
+            ends.anchorTop(e).toDouble(),
+            ends.anchorRight(e).toDouble(),
+            ends.anchorBottom(e).toDouble(),
+          )
+        : null;
+    final meets = has.has(LwWireEndHas.meets)
+        ? Rect.fromLTRB(
+            ends.meetsLeft(e).toDouble(),
+            ends.meetsTop(e).toDouble(),
+            ends.meetsRight(e).toDouble(),
+            ends.meetsBottom(e).toDouble(),
+          )
+        : null;
+    final t = ends.terminal(e);
+    if (t == lwNone) {
+      return SceneWireEnd(
+        oid: oid,
+        rect: null,
+        attach: null,
+        anchor: anchor,
+        meets: meets,
+      );
+    }
     final flags = LwTerminalFlags(terminals.flags(t));
     return SceneWireEnd(
       oid: oid,
@@ -369,6 +492,8 @@ final class _SceneBuilder {
               terminals.attachY(t).toDouble(),
             )
           : null,
+      anchor: anchor,
+      meets: meets,
     );
   }
 

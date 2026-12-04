@@ -683,6 +683,7 @@ void main() {
             if (w.signalOid != w1988.signalOid) w,
         ],
         drawable: drawable,
+        document: document,
       ))!;
       expect(without.content, raster.content, reason: 'same content frame');
       final woPx = (await without.image.toByteData())!.buffer.asUint8List();
@@ -882,6 +883,7 @@ void main() {
           margin: 2,
           wires: wires,
           drawable: drawable,
+          document: documentOfBytes(bytes),
         ))!;
         final reference = await decodeReferenceImage(bytes);
         final result = await compareToReference(
@@ -899,6 +901,7 @@ void main() {
           margin: 2,
           wires: wires,
           drawable: drawable,
+          document: documentOfBytes(bytes),
           style: BdRenderStyle(
             wireCycleOffset: deriveWireCycleOffset(
               scene: phaseScene,

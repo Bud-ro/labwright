@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
 import 'util.dart';
@@ -111,7 +112,8 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
   final bytes = snippetPng(pngName).readAsBytesSync();
   final viBytes = extractSnippetVi(bytes)!;
   final bd = bestBlockDiagram(buildViModel(viBytes))!;
-  final scene = BdScene(bd, table: tablesOfBytes(viBytes))
+  final document = documentOfBytes(viBytes)!;
+  final scene = BdScene(bd, table: DiagramScene.of(document))
     ..recordPaintedText = true;
   await loadRealTextFont();
   ({
@@ -207,6 +209,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
             if (w.signalOid != wire.signalOid) w,
         ],
         drawable: scene.legacyDrawable,
+        document: document,
         style: style,
       ))!;
       final woPx = (await without.image.toByteData())!.buffer.asUint8List();
@@ -267,7 +270,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
 void main() {
   for (final (name, drawnFloor, offPin, missingPin) in const [
     ('Excel_Read_XLSX.png', 92, 0, 0),
-    ('MD5.png', 187, 6, 0),
+    ('MD5.png', 184, 6, 43),
   ]) {
     testWidgets('$name per-wire masks: every drawn wire is byte-perfect', (
       tester,

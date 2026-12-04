@@ -8,10 +8,11 @@ import 'package:labwright_vi_inspector/src/heap_view_chrome.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/subvi_icon_resolver.dart';
+import 'package:labwright_vi_inspector/src/vi_icon.dart';
 
 import 'util.dart';
 
-BdDiagram _synthDiagram() => modelFromRecords(<int>[
+final List<int> _synthRecords = [
   ...open(0x7e, 1),
   ...bounds(0, 0, 300, 400),
   ...open(0x21, 2, tag: 0x1a),
@@ -26,7 +27,19 @@ BdDiagram _synthDiagram() => modelFromRecords(<int>[
   ...caption('count'),
   ...close(0x1c),
   ...close(),
-]).blockDiagrams.first;
+];
+
+BdDiagram _synthDiagram() =>
+    modelFromRecords(_synthRecords).blockDiagrams.first;
+
+Future<BdRaster?> rasterRecords(
+  List<int> records, {
+  Map<int, ViIcon> subViIcons = const {},
+}) => rasteriseBlockDiagram(
+  modelFromRecords(records).blockDiagrams.first,
+  document: documentFromRecords(records),
+  subViIcons: subViIcons,
+);
 
 bool _allWithin(Iterable<BdObject> drawable, Rect content) {
   for (final object in drawable) {
@@ -223,44 +236,38 @@ void main() {
       expect(bdFillColor(BdObject(oid: 3, kind: 0x50, offset: 0)), isNull);
     });
 
-    BdDiagram captionDiagram({int? rgb}) {
-      final root = BdObject(oid: 1, kind: 0x7e, offset: 0)
-        ..category = BdObjectKind.structure
-        ..absBounds = const HeapRect(top: 0, left: 0, bottom: 80, right: 220);
-      final constObj = BdObject(oid: 2, kind: 0x13, offset: 0)
-        ..parentOid = 1
-        ..category = BdObjectKind.terminal
-        ..absBounds = const HeapRect(top: 24, left: 24, bottom: 44, right: 200)
-        ..constant!.text = 'report.txt'
-        ..fgRgb = rgb;
-      return BdDiagram(objects: [root, constObj]);
-    }
+    List<int> captionDiagram({int? rgb}) => [
+      ...open(0x7e, 1),
+      ...bounds(0, 0, 80, 220),
+      ...open(0x0a, 2, tag: 0x1a),
+      ...bounds(24, 24, 44, 200),
+      ...caption('report.txt'),
+      if (rgb != null) ...colourRecord(fgColorAttribute, rgb),
+      ...close(0x1a),
+      ...close(),
+    ];
 
-    BdDiagram framedDiagram({int? rgb}) {
-      final root = BdObject(oid: 1, kind: 0x7e, offset: 0)
-        ..category = BdObjectKind.decoration
-        ..absBounds = const HeapRect(top: 0, left: 0, bottom: 120, right: 160);
-      final loop = BdObject(oid: 2, kind: 0x21, offset: 0)
-        ..parentOid = 1
-        ..category = BdObjectKind.structure
-        ..absBounds = const HeapRect(top: 16, left: 16, bottom: 104, right: 144)
-        ..structRgb = rgb;
-      return BdDiagram(objects: [root, loop]);
-    }
+    List<int> framedDiagram({int? rgb}) => [
+      ...open(0x7e, 1),
+      ...bounds(0, 0, 120, 160),
+      ...open(0x21, 2, tag: 0x1a),
+      ...bounds(16, 16, 104, 144),
+      if (rgb != null) ...colourRecord(structColorAttribute, rgb),
+      ...close(0x1a),
+      ...close(),
+    ];
 
-    BdDiagram decorationDiagram({int? rgb}) {
-      final root = BdObject(oid: 1, kind: 0x7e, offset: 0)
-        ..category = BdObjectKind.structure
-        ..absBounds = const HeapRect(top: 0, left: 0, bottom: 80, right: 120);
-      final deco = BdObject(oid: 2, kind: 0x15, offset: 0)
-        ..parentOid = 1
-        ..category = BdObjectKind.decoration
-        ..absBounds = const HeapRect(top: 20, left: 20, bottom: 60, right: 100)
-        ..bgRgb = rgb;
-      return BdDiagram(objects: [root, deco]);
-    }
+    List<int> decorationDiagram({int? rgb}) => [
+      ...open(0x7e, 1),
+      ...bounds(0, 0, 80, 120),
+      ...open(0xd2, 2, tag: 0x1a),
+      ...bounds(20, 20, 60, 100),
+      if (rgb != null) ...colourRecord(backgroundColorAttribute, rgb),
+      ...close(0x1a),
+      ...close(),
+    ];
 
-    final colourCases = <(String, int, BdDiagram Function({int? rgb}))>[
+    final colourCases = <(String, int, List<int> Function({int? rgb}))>[
       ('a caption inks fgRgb', 0x1040E0, captionDiagram),
       ('a loop frame inks structRgb', 0xFFFFCC, framedDiagram),
       ('a decoration inks bgRgb', 0xE01010, decorationDiagram),
@@ -283,8 +290,8 @@ void main() {
         }
 
         await tester.runAsync(() async {
-          final inked = await rasteriseBlockDiagram(build(rgb: rgb));
-          final plain = await rasteriseBlockDiagram(build());
+          final inked = await rasterRecords(build(rgb: rgb));
+          final plain = await rasterRecords(build());
           expect(inked!.content, plain!.content);
           final inkedPixels = await packedPixels(inked);
           final plainPixels = await packedPixels(plain);
@@ -315,63 +322,29 @@ void main() {
   });
 
   group('dataflow wire rendering', () {
-    BdDiagram wireDiagram({bool midNode = false}) {
-      final root = BdObject(oid: 1, kind: 0x7e, offset: 0)
-        ..category = BdObjectKind.structure
-        ..absBounds = const HeapRect(top: 0, left: 0, bottom: 160, right: 420);
-      final a = BdObject(oid: 2, kind: 0x2f, offset: 0)
-        ..parentOid = 1
-        ..category = BdObjectKind.node
-        ..absBounds = const HeapRect(
-          top: 100,
-          left: 20,
-          bottom: 140,
-          right: 60,
-        );
-      final b = BdObject(oid: 3, kind: 0x2f, offset: 0)
-        ..parentOid = 1
-        ..category = BdObjectKind.node
-        ..absBounds = const HeapRect(
-          top: 100,
-          left: 360,
-          bottom: 140,
-          right: 400,
-        );
-      final signal = BdObject(oid: 4, kind: 0x17, offset: 0)
-        ..parentOid = 1
-        ..addRef(HeapRefKind.childRef, 2)
-        ..addRef(HeapRefKind.childRef, 3);
-      final objects = <BdObject>[root, a, b];
-      if (midNode) {
-        objects.add(
-          BdObject(oid: 5, kind: 0x2f, offset: 0)
-            ..parentOid = 1
-            ..category = BdObjectKind.node
-            ..absBounds = const HeapRect(
-              top: 100,
-              left: 180,
-              bottom: 140,
-              right: 240,
-            ),
-        );
-      }
-      objects.add(signal);
-      return BdDiagram(objects: objects);
-    }
-
-    ViWire straightWire() => ViWire(
-      signalOid: 4,
-      endpointOids: const [2, 3],
-      endpointAnchors: const [
-        HeapRect(top: 100, left: 20, bottom: 140, right: 60),
-        HeapRect(top: 100, left: 360, bottom: 140, right: 400),
+    List<int> wireDiagram({bool midNode = false, bool wired = true}) => [
+      ...open(0x7e, 1),
+      ...bounds(0, 0, 160, 420),
+      ...open(0x2f, 2, tag: 0x1a),
+      ...bounds(100, 20, 140, 60),
+      ...holderRecords(10, 11, 0, 16, 32),
+      ...close(0x1a),
+      ...open(0x2f, 3, tag: 0x1a),
+      ...bounds(100, 360, 140, 400),
+      ...holderRecords(12, 13, sinkFlag, 16, 0),
+      ...close(0x1a),
+      if (midNode) ...[
+        ...open(0x2f, 5, tag: 0x1a),
+        ...bounds(100, 180, 140, 240),
+        ...close(0x1a),
       ],
-      routePoints: const [(x: 60, y: 120), (x: 360, y: 120)],
-      routePointsFidelity: WireRouteFidelity.walked,
-    );
+      if (wired)
+        ...signalRecords(4, [10, 12], route: straightRightRoute, kind: null),
+      ...close(),
+    ];
 
     test('a diagram exposes one ViWire with two resolved endpoint anchors', () {
-      final wires = wireDiagram().wires;
+      final wires = modelFromRecords(wireDiagram()).blockDiagrams.first.wires;
       expect(wires.length, 1);
       expect(wires.single.endpointAnchors.whereType<HeapRect>().length, 2);
     });
@@ -380,12 +353,8 @@ void main() {
       tester,
     ) async {
       await tester.runAsync(() async {
-        final diagram = wireDiagram();
-        final withWire = await rasteriseBlockDiagram(
-          diagram,
-          wires: [straightWire()],
-        );
-        final wireFree = await rasteriseBlockDiagram(diagram, wires: const []);
+        final withWire = await rasterRecords(wireDiagram());
+        final wireFree = await rasterRecords(wireDiagram(wired: false));
         final cmp = await compareToReference(withWire!.image, wireFree!.image);
         expect(cmp.comparison.meanAbsDiff, greaterThan(0));
       });
@@ -401,14 +370,8 @@ void main() {
           return (py * raster.image.width + px) * 4;
         }
 
-        final withNode = await rasteriseBlockDiagram(
-          wireDiagram(midNode: true),
-          wires: [straightWire()],
-        );
-        final withoutNode = await rasteriseBlockDiagram(
-          wireDiagram(),
-          wires: [straightWire()],
-        );
+        final withNode = await rasterRecords(wireDiagram(midNode: true));
+        final withoutNode = await rasterRecords(wireDiagram());
         expect(withNode!.content, withoutNode!.content);
 
         final nodeBytes = (await withNode.image.toByteData())!.buffer
@@ -422,7 +385,9 @@ void main() {
     });
 
     test('bdWireColor stays neutral without a typed-terminal anchor', () {
-      final wire = wireDiagram().wires.single;
+      final wire = modelFromRecords(
+        wireDiagram(),
+      ).blockDiagrams.first.wires.single;
       expect(bdWireColor(wire, const {}), kBdWireColor);
     });
   });
@@ -431,7 +396,7 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      final raster = await rasteriseBlockDiagram(_synthDiagram());
+      final raster = await rasterRecords(_synthRecords);
       expect(raster, isNotNull);
       expect(raster!.image.width, greaterThan(0));
       expect(raster.image.height, greaterThan(0));
@@ -444,7 +409,7 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() async {
-      final raster = await rasteriseBlockDiagram(_synthDiagram());
+      final raster = await rasterRecords(_synthRecords);
       final result = await compareToReference(raster!.image, raster.image);
       expect(result.comparison.meanAbsDiff, 0);
       expect(result.comparison.diffFraction, 0);
@@ -475,7 +440,7 @@ void main() {
     expect(find.text('Reference'), findsNothing);
 
     final ref = await tester.runAsync(() async {
-      final raster = await rasteriseBlockDiagram(_synthDiagram());
+      final raster = await rasterRecords(_synthRecords);
       return imageToPng(raster!.image);
     });
     await tester.pumpWidget(
@@ -523,7 +488,7 @@ void main() {
       tester,
     ) async {
       await tester.runAsync(() async {
-        final diagram = modelFromRecords(<int>[
+        final records = <int>[
           ...open(0x7e, 1),
           ...bounds(0, 0, 300, 200),
           ...open(0x31, 2, tag: 0x1b),
@@ -535,8 +500,8 @@ void main() {
           ...caption('Do Thing.vi'),
           ...close(0x1c),
           ...close(),
-        ]).blockDiagrams.first;
-        final raster = await rasteriseBlockDiagram(diagram);
+        ];
+        final raster = await rasterRecords(records);
         expect(raster, isNotNull);
         expect((await imageToPng(raster!.image)).length, greaterThan(0));
       });
@@ -598,21 +563,21 @@ void main() {
   testWidgets('a recovered constant literal renders (vs a blank plate)', (
     tester,
   ) async {
-    BdDiagram build(String? literal) {
-      final root = BdObject(oid: 1, kind: 0x7e, offset: 0)
-        ..category = BdObjectKind.structure
-        ..absBounds = const HeapRect(top: 0, left: 0, bottom: 80, right: 220);
-      final constObj = BdObject(oid: 2, kind: 0x13, offset: 0)
-        ..parentOid = 1
-        ..category = BdObjectKind.terminal
-        ..absBounds = const HeapRect(top: 24, left: 24, bottom: 44, right: 150)
-        ..constant!.text = literal;
-      return BdDiagram(objects: [root, constObj]);
-    }
+    List<int> build(int? literal) => [
+      ...open(0x7e, 1),
+      ...bounds(0, 0, 80, 220),
+      ...open(0x13, 2, tag: 0x1a),
+      if (literal != null) ...numberRecord(constValueAttribute, 2, literal),
+      ...open(0x50, 3, tag: 0x1b),
+      ...bounds(24, 24, 44, 150),
+      ...close(0x1b),
+      ...close(0x1a),
+      ...close(),
+    ];
 
     await tester.runAsync(() async {
-      final withLiteral = await rasteriseBlockDiagram(build('report.txt'));
-      final withoutLiteral = await rasteriseBlockDiagram(build(null));
+      final withLiteral = await rasterRecords(build(1234));
+      final withoutLiteral = await rasterRecords(build(null));
       final cmp = await compareToReference(
         withLiteral!.image,
         withoutLiteral!.image,
@@ -642,18 +607,22 @@ void main() {
         'src/classes/Test/Define Test.vi',
       );
 
-      final call = BdObject(oid: 5, kind: 0x31, offset: 0)
-        ..category = BdObjectKind.node
-        ..label = 'Define Test.vi'
-        ..absBounds = const HeapRect(top: 20, left: 20, bottom: 52, right: 52);
-      final diagram = BdDiagram(objects: [call]);
+      final records = <int>[
+        ...open(0x7e, 1),
+        ...bounds(0, 0, 80, 80),
+        ...open(0x31, 5, tag: 0x1a),
+        ...bounds(20, 20, 52, 52),
+        ...caption('Define Test.vi'),
+        ...close(0x1a),
+        ...close(),
+      ];
       final icon = decodeViFileIcon(target.path);
       expect(icon, isNotNull);
       final icons = {5: icon!};
 
       await tester.runAsync(() async {
-        final iconed = await rasteriseBlockDiagram(diagram, subViIcons: icons);
-        final plain = await rasteriseBlockDiagram(diagram);
+        final iconed = await rasterRecords(records, subViIcons: icons);
+        final plain = await rasterRecords(records);
         expect(iconed, isNotNull);
         final cmp = await compareToReference(iconed!.image, plain!.image);
         expect(cmp.comparison.meanAbsDiff, greaterThan(0));

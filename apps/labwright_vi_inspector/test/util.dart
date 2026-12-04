@@ -3,7 +3,10 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+
+import 'rsrc_fixture.dart';
 
 import '../../../tool/corpus.dart';
 
@@ -112,3 +115,90 @@ DecodedSection heapSection(
 
 ViModel modelFromRecords(List<int> records) =>
     buildViModelFromDecoded([heapSection(records)]);
+
+RsrcDocument documentFromRecords(List<int> records) =>
+    RsrcDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));
+
+const int _numberLead = 0x04;
+const int _nibbleShift = 4;
+const int _pageShift = 8;
+const int _byteMask = 0xff;
+const int _countedLead = 0xc4;
+const int _referenceLead = 0x14;
+const int _oidTag = 0xfd;
+const int _childRef = 0x019;
+const int _dcoRef = 0x04f;
+const int _objFlags = 0x0cb;
+const int _termBounds = 0x129;
+const int _lastSignalKind = 0x09f;
+const int _wireTable = 0x1e7;
+const int _terminalHolder = 0x15;
+const int _primitiveTerminal = 0x30;
+const int _signal = 0x17;
+const int _terminalSize = 8;
+const int sinkFlag = 0x8000;
+const int fgColorAttribute = 0x06f;
+const int backgroundColorAttribute = 0x028;
+const int structColorAttribute = 0x119;
+const int constValueAttribute = 0x26c;
+const int signalDouble = 0x10a;
+const List<int> straightRightRoute = [2, 0x08];
+
+List<int> numberRecord(int id, int width, int value) => [
+  (width * 2) << _nibbleShift | (_numberLead + (id >> _pageShift)),
+  id & _byteMask,
+  for (var k = width - 1; k >= 0; k--) (value >> (8 * k)) & _byteMask,
+];
+
+List<int> countedRecord(int id, List<int> payload) => [
+  _countedLead + (id >> _pageShift),
+  id & _byteMask,
+  payload.length,
+  ...payload,
+];
+
+List<int> refRecord(int id, int oid) => [
+  _referenceLead + (id >> _pageShift),
+  id & _byteMask,
+  0x01,
+  _oidTag,
+  oid >> _pageShift,
+  oid & _byteMask,
+];
+
+List<int> colourRecord(int id, int rgb) => numberRecord(id, 4, rgb);
+
+List<int> _rectBytes(int t, int l, int b, int r) => [
+  for (final v in [t, l, b, r]) ...[
+    (v >> _pageShift) & _byteMask,
+    v & _byteMask,
+  ],
+];
+
+List<int> holderRecords(int oid, int terminal, int flags, int top, int left) =>
+    [
+      ...open(_terminalHolder, oid),
+      ...numberRecord(_objFlags, 4, flags),
+      ...refRecord(_dcoRef, terminal),
+      ...open(_primitiveTerminal, terminal),
+      ...countedRecord(
+        _termBounds,
+        _rectBytes(top, left, top + _terminalSize, left + _terminalSize),
+      ),
+      ...refRecord(_childRef, oid),
+      ...close(),
+      ...close(),
+    ];
+
+List<int> signalRecords(
+  int oid,
+  List<int> ends, {
+  List<int>? route,
+  int? kind = signalDouble,
+}) => [
+  ...open(_signal, oid),
+  for (final end in ends) ...refRecord(_childRef, end),
+  if (kind != null) ...numberRecord(_lastSignalKind, 2, kind),
+  if (route != null) ...countedRecord(_wireTable, route),
+  ...close(),
+];

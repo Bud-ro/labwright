@@ -13,6 +13,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
 import 'diagram_scene.dart';
+import 'wire_render.dart';
 import 'heap_view_chrome.dart';
 
 import 'bd_color_aliases.dart';
@@ -148,15 +149,20 @@ GlobalHatchOffset deriveWireCycleOffset({
 
   final score = List.filled(4, 0);
   var samples = 0;
-  for (final wire in scene.wires) {
-    final style = wire.signalType?.renderStyle;
-    if (style == ViWireRenderStyle.braid) continue;
+  final painted = {for (final item in scene.paint) item.object.oid};
+  for (final wire in scene.table.wires) {
+    if (!painted.contains(wire.oid)) continue;
+    final style = wireStyle(wire);
+    if (style == WireStyle.braid) continue;
     final cycle = kBdWireStrokeCycles[style];
     final stylePhase = kBdWireCyclePhase[style];
     if (cycle == null || stylePhase == null || cycle.length != 4) continue;
-    final legs = <List<ViPoint>>[
-      if (wire.routePoints case final p? when p.length >= 2) p,
-      ...?wire.routeTree?.polylines,
+    final legs = [
+      for (final segment in wire.segments)
+        [
+          (x: segment.from.dx.toInt(), y: segment.from.dy.toInt()),
+          (x: segment.to.dx.toInt(), y: segment.to.dy.toInt()),
+        ],
     ];
     for (final leg in legs) {
       for (var s = 0; s + 1 < leg.length; s++) {
@@ -170,8 +176,8 @@ GlobalHatchOffset deriveWireCycleOffset({
               ((y - raster.content.top) * registration.scale + registration.dy)
                   .round();
           final bands = switch (style) {
-            ViWireRenderStyle.zigzag => const [-1, 0],
-            ViWireRenderStyle.chainLink => const [-1, 0, 1],
+            WireStyle.zigzag => const [-1, 0],
+            WireStyle.chainLink => const [-1, 0, 1],
             _ => const [-2, -1, 0, 1],
           };
           final counts = <int, int>{};

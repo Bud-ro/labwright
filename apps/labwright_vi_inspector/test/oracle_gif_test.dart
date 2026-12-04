@@ -141,6 +141,7 @@ void main() {
         primIcons: loadPrimIcons(),
         scale: 1.0,
         margin: 2,
+        document: documentOfBytes(bytes),
       ))!;
       final reference = await decodeReferenceImage(bytes);
       final result = await compareToReference(
