@@ -5,7 +5,6 @@ export 'src/declare.dart';
 export 'src/emit.dart';
 export 'src/error_mode.dart';
 export 'src/format_string.dart';
-export 'src/library_gaps.dart';
 export 'src/lv_type.dart';
 export 'src/naming.dart';
 export 'src/numeric.dart';

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'declare.dart';
-import 'library_gaps.dart';
 import 'lv_type.dart';
 import 'prim_op.dart';
 import 'subvi.dart';
@@ -183,10 +182,18 @@ class LvPrimUnit extends LvUnit {
 String lvForeignCallDetail(RsrcDocument doc, int node) {
   final symbol = doc.nodes.text(node);
   final entry = symbol.isEmpty ? null : doc.text(symbol, encoding: latin1);
-  final library = lvPathBodyText(doc.bytes(doc.nodes.path(node)));
+  final library = lvForeignCallLibrary(doc, node);
   return 'the diagram calls ${entry == null ? 'an entry point' : '`$entry`'} in '
       '${library == null ? 'a native shared library the node names no path for' : '`$library`'}, '
       'whose behaviour is not in the VI';
+}
+
+String? lvForeignCallLibrary(RsrcDocument doc, int node) {
+  final nodes = doc.nodes;
+  final first = nodes.pathPartsFirst(node);
+  final count = nodes.pathPartsCount(node);
+  if (count == 0) return null;
+  return [for (var i = first; i < first + count; i++) doc.text(doc.derivedTexts.text(i), encoding: latin1)].join(r'\');
 }
 
 class LvSubViUnit extends LvUnit {
@@ -546,7 +553,6 @@ class _Builder {
   final LvClassResolver? resolveClass;
 
   RsrcDocument get doc => unit.doc;
-  late final LvGaps gaps = LvGaps(doc);
 
   final Map<String, RsrcDocument?> _classData = {};
 
@@ -644,7 +650,15 @@ class _Builder {
     );
   }
 
-  int _rootFrame() => gaps.rootFrame() ?? lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
+  int _rootFrame() {
+    final frames = doc.frames;
+    for (var f = 0; f < frames.length; f++) {
+      if (frames.structure(f) == lwNone) return _oid(frames.object(f));
+    }
+    lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
+  }
+
+  int? _structureFrame(int frame) => frame == lwNone || doc.frames.structure(frame) == lwNone ? null : frame;
 
   void _buildEdges() {
     final wires = doc.wires, ends = doc.wireEnds;
@@ -712,6 +726,13 @@ class _Builder {
       final level = (dims ?? 0) > 0 ? carried?.element ?? carried : carried;
       final qualifiedName = level?.resolved?.className ?? const <String>[];
       if (qualifiedName.isNotEmpty) {
+        if (_endsDisagree(wire)) {
+          lvRefuse(
+            LvRefusalKind.wireType,
+            'the wire\'s endpoints name different classes, so the object it carries is not decided',
+            oid: _oid(doc.wires.object(wire)),
+          );
+        }
         final element = lvClassObjectType(qualifiedName, _privateDataOf(qualifiedName), declarations);
         return lvClassObjectWireType(element, dims ?? 0);
       }
@@ -719,7 +740,7 @@ class _Builder {
     }
     if (signal.typeCode == LwTypeCodes.untyped) {
       final reading = carried?.resolved;
-      if (reading == null) return direct;
+      if (reading == null || _endsDisagree(wire)) return direct;
       final mapped = mapLvType(reading, 0, declarations);
       return mapped.isMapped ? LvWireType.scalarOf(mapped) : direct;
     }
@@ -729,7 +750,16 @@ class _Builder {
       return level?.resolved?.isTimestamp ?? false ? lvTimestampWireType(signal) : direct;
     }
     if (!kLvWireClusterCodes.contains(signal.typeCode)) return direct;
-    if (level?.clusterBase != null) return lvClusterWireType(signal, level!, declarations);
+    if (level?.clusterBase != null) {
+      if (_endsDisagree(wire)) {
+        lvRefuse(
+          LvRefusalKind.wireType,
+          'the wire\'s endpoints resolve different clusters, so the value it carries is not decided',
+          oid: _oid(doc.wires.object(wire)),
+        );
+      }
+      return lvClusterWireType(signal, level!, declarations);
+    }
     final readings = <LvWireType>[
       for (final endpoint in _endpoints(wire))
         if (_paneCluster(_oid(endpoint), array: array) case final cluster?)
@@ -748,6 +778,8 @@ class _Builder {
     return readings.first;
   }
 
+  bool _endsDisagree(int wire) => doc.wires[wire].known.has(LwWireKnown.endsDisagree);
+
   List<int> _endpoints(int wire) {
     final wires = doc.wires, ends = doc.wireEnds;
     final first = wires.endsFirst(wire);
@@ -760,9 +792,8 @@ class _Builder {
   late final Map<int?, List<int>> _nodesByFrame = () {
     final byFrame = <int?, List<int>>{};
     for (var node = 0; node < doc.nodes.length; node++) {
-      if (!gaps.onDiagram(doc.nodes.object(node))) continue;
-      final frame = doc.nodes.frame(node);
-      byFrame.putIfAbsent(frame == lwNone ? null : frame, () => []).add(node);
+      if (doc.nodes.inside(node) != lwNone) continue;
+      byFrame.putIfAbsent(_structureFrame(doc.nodes.frame(node)), () => []).add(node);
     }
     return byFrame;
   }();
@@ -770,9 +801,8 @@ class _Builder {
   late final Map<int?, List<int>> _wiresByFrame = () {
     final byFrame = <int?, List<int>>{};
     for (var wire = 0; wire < doc.wires.length; wire++) {
-      if (!gaps.onDiagram(doc.wires.object(wire))) continue;
-      final frame = doc.wires.frame(wire);
-      byFrame.putIfAbsent(frame == lwNone ? null : frame, () => []).add(wire);
+      if (doc.wires.inside(wire) != lwNone) continue;
+      byFrame.putIfAbsent(_structureFrame(doc.wires.frame(wire)), () => []).add(wire);
     }
     return byFrame;
   }();
@@ -821,7 +851,7 @@ class _Builder {
     final port = _port(terminals.single);
     ownerOfPort[port] = _oid(object);
     final what = doc.nodes.what(node);
-    final short = gaps.constantShortLabel(object);
+    final short = what == lwNone ? 0 : doc.constants.labelShort(what);
     return LvConstUnit(
       oid: _oid(object),
       port: port,
@@ -951,8 +981,8 @@ class _Builder {
     ];
     final innerFrame = <int, int>{};
     for (final terminal in _terminals(node)) {
-      final frame = gaps.frameOf(doc.terminals.object(terminal));
-      if (frame != null && frames.structure(frame) == row) innerFrame[terminal] = frame;
+      final frame = doc.terminals.frame(terminal);
+      if (frame != lwNone && frames.structure(frame) == row) innerFrame[terminal] = frame;
     }
     final groups = <int, List<int>>{};
     final groupOf = <int, int>{};
@@ -1030,7 +1060,7 @@ class _Builder {
     for (final (:range, :frame) in stored) {
       ranges.add(_range(range, frame, strings));
     }
-    final selectorShort = gaps.selectorShortText(object);
+    final selectorShort = structures.labelShort(row);
     return LvStructUnit(
       oid: _oid(object),
       kind: kind,
@@ -1057,10 +1087,15 @@ class _Builder {
     final ranges = doc.caseRanges;
     final range = ranges[r];
     var low = ranges.low(r);
+    var high = range.textForm == LwCaseText.number ? ranges.high(r) : null;
     switch (range.textForm) {
       case LwCaseText.text:
         low = strings.length;
         strings.add(doc.text(ranges.text(r), encoding: latin1));
+        if (!ranges.highText(r).isEmpty) {
+          high = strings.length;
+          strings.add(doc.text(ranges.highText(r), encoding: latin1));
+        }
       case LwCaseText.packedText:
         low = strings.length;
         strings.add(lvUnpackShortText(ranges.low(r)));
@@ -1068,7 +1103,7 @@ class _Builder {
     }
     return LvSelectorRange(
       low: low,
-      high: range.textForm == LwCaseText.number ? ranges.high(r) : low,
+      high: high ?? low,
       lowBound: _bounds[range.lowBound],
       highBound: _bounds[range.highBound],
       frame: frame,
