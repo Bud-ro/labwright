@@ -20,6 +20,18 @@ final class SceneLabel {
       flags.has(LwLabelFlags.inset) ? _wideLabelInset : scenePlainLabelInset;
 }
 
+final class SceneStructure {
+  const SceneStructure({
+    required this.kind,
+    required this.frames,
+    required this.shownDisabled,
+  });
+
+  final LwStructureKind kind;
+  final List<int> frames;
+  final bool shownDisabled;
+}
+
 final class SceneObject {
   const SceneObject({
     required this.index,
@@ -42,6 +54,8 @@ final class SceneObject {
     required this.label,
     required this.drawRect,
     required this.flags,
+    this.structure,
+    this.isFrame = false,
   });
 
   final int index;
@@ -64,6 +78,8 @@ final class SceneObject {
   final SceneLabel? label;
   final Rect? drawRect;
   final LwDrawFlags flags;
+  final SceneStructure? structure;
+  final bool isFrame;
 
   Rect get rect => drawRect ?? bounds ?? Rect.zero;
   bool get drawn => drawRect != null;
@@ -154,6 +170,8 @@ final class SceneMark {
     this.wire,
     this.target,
     this.targetRect,
+    this.glyph,
+    this.borderRole,
   });
 
   final SceneObject object;
@@ -163,6 +181,8 @@ final class SceneMark {
   final SceneWire? wire;
   final SceneObject? target;
   final Rect? targetRect;
+  final int? glyph;
+  final LwTerminalRole? borderRole;
 }
 
 final class DiagramScene {
@@ -309,8 +329,48 @@ final class _SceneBuilder {
         order.add(o);
       }
     }
+    final structureOf = <int, SceneStructure>{};
+    final frameObjects = <int>{};
+    final structures = doc.structures;
+    final frames = doc.frames;
+    for (var s = 0; s < structures.length; s++) {
+      final o = structures.object(s);
+      if (!_inside(o)) continue;
+      final first = structures.framesFirst(s);
+      final count = structures.framesCount(s);
+      final shown = structures.shown(s);
+      structureOf[o] = SceneStructure(
+        kind: LwStructureKind.of(structures.kind(s)),
+        frames: [
+          for (var f = first; f < first + count; f++) frames.object(f) - root,
+        ],
+        shownDisabled:
+            shown != lwNone &&
+            LwFrameFlags(frames.flags(shown)).has(LwFrameFlags.frameDisabled),
+      );
+      for (var f = first; f < first + count; f++) {
+        final frame = frames.object(f);
+        frameObjects.add(frame);
+        final holder = rows.parent(frame);
+        if (holder != o && holder != lwNone) frameObjects.add(holder);
+      }
+    }
+    final borderRoleOf = <int, LwTerminalRole>{};
+    final terminals = doc.terminals;
+    for (var t = 0; t < terminals.length; t++) {
+      final b = terminals.border(t);
+      if (b == lwNone || !_inside(b)) continue;
+      borderRoleOf.putIfAbsent(b, () => LwTerminalRole.of(terminals.role(t)));
+    }
     final objects = <SceneObject>[
-      for (var o = root; o < end; o++) _object(o, labelOf[o], drawOf[o]),
+      for (var o = root; o < end; o++)
+        _object(
+          o,
+          labelOf[o],
+          drawOf[o],
+          structureOf[o],
+          frameObjects.contains(o) && !structureOf.containsKey(o),
+        ),
     ];
     final texts = <int, List<(LwObjectTextKind, String)>>{};
     final objectTexts = doc.objectTexts;
@@ -356,6 +416,10 @@ final class _SceneBuilder {
             flags: flags,
             part: part,
             wire: wireByRow[draws.wire(d)],
+            glyph: draws.glyph(d) == lwNone ? null : draws.glyph(d),
+            borderRole: flags.has(LwDrawFlags.wireTerminal)
+                ? borderRoleOf[o]
+                : null,
             target: objectAt(draws.target(d)),
             targetRect: draws.target(d) == lwNone
                 ? null
@@ -541,7 +605,13 @@ final class _SceneBuilder {
     );
   }
 
-  SceneObject _object(int o, SceneLabel? label, (Rect, LwDrawFlags)? draw) {
+  SceneObject _object(
+    int o,
+    SceneLabel? label,
+    (Rect, LwDrawFlags)? draw,
+    SceneStructure? structure,
+    bool isFrame,
+  ) {
     final rows = doc.objects;
     final parent = rows.parent(o);
     return SceneObject(
@@ -572,6 +642,8 @@ final class _SceneBuilder {
       label: label,
       drawRect: draw?.$1,
       flags: draw?.$2 ?? const LwDrawFlags(0),
+      structure: structure,
+      isFrame: isFrame,
     );
   }
 }

@@ -12,8 +12,11 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwEndPlacement,
         LwJunction,
         LwLabelFlags,
+        LwObjectFlags,
         LwObjectTextKind,
         LwRouteFidelity,
+        LwStructureKind,
+        LwTerminalRole,
         LwTypeCodes;
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
@@ -1830,42 +1833,28 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  static bool _drawsGlyphs(BdObjectClass objectClass) => switch (objectClass) {
-    BdObjectClass.forLoop ||
-    BdObjectClass.whileLoop ||
-    BdObjectClass.caseStructure ||
-    BdObjectClass.flatSequence ||
-    BdObjectClass.sequenceFrame ||
-    BdObjectClass.disableStructure => true,
-    _ => false,
+  static const Set<LwStructureKind> _glyphStructures = {
+    LwStructureKind.structureFor,
+    LwStructureKind.structureWhile,
+    LwStructureKind.structureCase,
+    LwStructureKind.structureFlatSequence,
+    LwStructureKind.structureDisable,
   };
 
   void _paintGlyph(Canvas canvas, SceneMark item) {
     var owner = scene.table.parentOf(item.object);
-    while (owner != null && owner.role != LwClassRole.structure) {
+    while (owner != null && owner.structure == null) {
       owner = scene.table.parentOf(owner);
     }
-    if (owner == null) return;
-    final legacyOwner = scene.legacy(owner);
-    if (!_drawsGlyphs(legacyOwner.objectClass)) return;
-    if (legacyOwner.objectClass == BdObjectClass.cluster) return;
-    final bmp = scene.legacy(item.object).termBmp;
-    if (bmp == null) return;
-    final r = item.rect;
-    _drawStructureTerminals(
+    final kind = owner?.structure?.kind;
+    final bmp = item.glyph;
+    if (kind == null || !_glyphStructures.contains(kind) || bmp == null) {
+      return;
+    }
+    _drawStructureTerminal(
       canvas,
-      Rect.fromLTWH(-origin.dx, -origin.dy, 0, 0),
-      [
-        (
-          box: HeapRect(
-            top: r.top.toInt(),
-            left: r.left.toInt(),
-            bottom: r.bottom.toInt(),
-            right: r.right.toInt(),
-          ),
-          bmp: bmp,
-        ),
-      ],
+      item.rect.shift(-origin),
+      bmp,
       disabled: item.flags.has(LwDrawFlags.disabled),
     );
   }
@@ -1880,12 +1869,13 @@ class BdDiagramPainter extends CustomPainter {
       object,
     );
     final disabled = item.flags.has(LwDrawFlags.disabled);
-    _drawBorderTerminalChrome(canvas, rect, (
-      objectClass: scene.legacy(item.object).objectClass,
-      hollow: item.flags.has(LwDrawFlags.hollow),
-      centreDot: item.flags.has(LwDrawFlags.centreDot),
-      disabled: disabled,
-    ), disabled && !wireDisabled ? bdDimDisabled(color) : color);
+    _drawBorderTerminalChrome(
+      canvas,
+      rect,
+      item.borderRole,
+      item.flags,
+      disabled && !wireDisabled ? bdDimDisabled(color) : color,
+    );
   }
 
   void _paintStructure(
@@ -1915,26 +1905,27 @@ class BdDiagramPainter extends CustomPainter {
         _drawArrayConstantShell(canvas, legacy);
         return;
       }
-      switch (legacy.objectClass) {
-        case BdObjectClass.forLoop:
+      if (object.isFrame) return;
+      switch (object.structure?.kind) {
+        case LwStructureKind.structureFor:
           _drawForLoopBorder(canvas, rect, disabled: structDisabled);
-        case BdObjectClass.whileLoop:
+        case LwStructureKind.structureWhile:
           _drawWhileLoopBand(
             canvas,
             rect,
             structColor,
             disabled: structDisabled,
           );
-        case BdObjectClass.caseStructure:
+        case LwStructureKind.structureCase:
           _drawStructureHatchBorder(
             canvas,
             rect,
-            legacy.absBounds!.left,
-            legacy.absBounds!.top,
+            object.bounds!.left.toInt(),
+            object.bounds!.top.toInt(),
             disabled: structDisabled,
             error: errorCaseOids.contains(object.oid),
           );
-          if (legacy.hasFlag(ViObjFlag.caseInsensitiveSelector)) {
+          if (LwObjectFlags(object.objFlags).has(LwObjectFlags.tunnelHollow)) {
             _drawCaseInsensitiveBadge(
               canvas,
               rect,
@@ -1942,19 +1933,10 @@ class BdDiagramPainter extends CustomPainter {
               oid: object.oid,
             );
           }
-        case BdObjectClass.flatSequence:
-          _drawFlatSequenceBorder(canvas, rect, legacy);
-        case BdObjectClass.sequenceFrame:
-          break;
-        case BdObjectClass.disableStructure:
-          final showsDisabled = scene.diagram
-              .childrenOf(legacy)
-              .any(
-                (k) =>
-                    k.objectClass == BdObjectClass.caseSelectorLabel &&
-                    k.label?.trim().toLowerCase() == 'disabled',
-              );
-          if (showsDisabled) {
+        case LwStructureKind.structureFlatSequence:
+          _drawFlatSequenceBorder(canvas, rect, object);
+        case LwStructureKind.structureDisable:
+          if (object.structure!.shownDisabled) {
             final grey = _solidNoAa(
               _dimFor(object.oid, const Color(0xFF999999)),
             );
@@ -3235,7 +3217,7 @@ class BdDiagramPainter extends CustomPainter {
     drawn.addAll(mine);
   }
 
-  void _drawFlatSequenceBorder(Canvas canvas, Rect rect, BdObject seq) {
+  void _drawFlatSequenceBorder(Canvas canvas, Rect rect, SceneObject seq) {
     final black = _dimFor(seq.oid, Colors.black);
     final grey = _dimFor(seq.oid, const Color(0xFFDDDDDD));
     final blackFill = _solidNoAa(black);
@@ -3300,16 +3282,14 @@ class BdDiagramPainter extends CustomPainter {
         px(blackFill, r - 5, capTop + 5, 4);
       }
       var cum = 0.0;
-      final frames = scene.diagram
-          .childrenOf(seq)
-          .where(
-            (c) =>
-                c.objectClass == BdObjectClass.sequenceFrame &&
-                c.absBounds != null,
-          )
-          .toList();
+      final frames = [
+        for (final f in seq.structure!.frames)
+          if (scene.table.parentOf(scene.table.objects[f])?.bounds
+              case final b?)
+            b,
+      ];
       for (var i = 0; i + 1 < frames.length; i++) {
-        cum += frames[i].absBounds!.right - frames[i].absBounds!.left;
+        cum += frames[i].width;
         px(blackFill, l + cum - 6, innerTop, 1, sideH);
         px(greyFill, l + cum - 5, innerTop - 1, 5, sideH + 2);
         px(blackFill, l + cum, innerTop, 1, sideH);
@@ -3886,18 +3866,21 @@ class BdDiagramPainter extends CustomPainter {
   void _drawBorderTerminalChrome(
     Canvas canvas,
     Rect t,
-    BdBorderTerminal info,
+    LwTerminalRole? role,
+    LwDrawFlags flags,
     Color wireColor,
   ) {
-    final objectClass = info.objectClass;
-    final ringColor = info.disabled ? kBdDisabledChromeGrey : kBdTunnelBorder;
-    final creamColor = info.disabled
+    final disabled = flags.has(LwDrawFlags.disabled);
+    final ringColor = disabled ? kBdDisabledChromeGrey : kBdTunnelBorder;
+    final creamColor = disabled
         ? bdDimDisabled(kBdTerminalFill)
         : kBdTerminalFill;
     final noAa = _solidNoAa(wireColor);
-    if (kBdTunnelClasses.contains(objectClass)) {
+    if (role == LwTerminalRole.tunnel ||
+        role == LwTerminalRole.sequenceTunnel ||
+        role == LwTerminalRole.frameTunnel) {
       {
-        if (info.hollow) {
+        if (flags.has(LwDrawFlags.hollow)) {
           canvas.drawRect(t, _solidNoAa(creamColor));
           if (t.width == 9 && t.height == 9) {
             const ring = ['xx.xx', 'x...x', 'x...x', 'x...x', 'xx.xx'];
@@ -3905,7 +3888,9 @@ class BdDiagramPainter extends CustomPainter {
           }
         } else {
           canvas.drawRect(t, noAa);
-          if (info.centreDot && t.width >= 7 && t.height >= 7) {
+          if (flags.has(LwDrawFlags.centreDot) &&
+              t.width >= 7 &&
+              t.height >= 7) {
             final cx = t.left + (t.width - 3) / 2;
             final cy = t.top + (t.height - 3) / 2;
             canvas.drawRect(
@@ -3929,12 +3914,13 @@ class BdDiagramPainter extends CustomPainter {
             ..isAntiAlias = false,
         );
       }
-    } else if (kBdShiftRegisterClasses.contains(objectClass)) {
+    } else if (role == LwTerminalRole.shiftLeft ||
+        role == LwTerminalRole.shiftRight) {
       {
         canvas.drawRect(t, noAa);
         canvas.drawRect(t.deflate(2), _solidNoAa(creamColor));
         if (t.width == 16 && t.height == 12) {
-          final down = objectClass == BdObjectClass.leftShiftRegister;
+          final down = role == LwTerminalRole.shiftLeft;
           for (var i = 0; i < 5; i++) {
             final width = down ? 10 - 2 * i : 2 + 2 * i;
             final row = (down ? 2 + i : 1 + i).toDouble();
@@ -3950,7 +3936,7 @@ class BdDiagramPainter extends CustomPainter {
           }
         }
       }
-    } else if (objectClass == BdObjectClass.caseSelectorTerminal) {
+    } else if (role == LwTerminalRole.selector) {
       {
         canvas.drawRect(t, noAa);
         canvas.drawRect(t.deflate(1), _solidNoAa(creamColor));
@@ -4398,38 +4384,30 @@ class BdDiagramPainter extends CustomPainter {
     _paintText(canvas, run, bdCentredTextAnchor(box, run.size));
   }
 
-  void _drawStructureTerminals(
+  void _drawStructureTerminal(
     Canvas canvas,
-    Rect frame,
-    List<({HeapRect box, int bmp})> terminals, {
-    Set<Rect> chromeOwnedRects = const {},
+    Rect box,
+    int bmp, {
     bool disabled = false,
   }) {
     Color dim(Color c) => disabled ? bdDimDisabled(c) : c;
-    for (final t in terminals) {
-      final box = Rect.fromLTWH(
-        frame.left + t.box.left,
-        frame.top + t.box.top,
-        t.box.width.toDouble(),
-        t.box.height.toDouble(),
-      );
-      if (chromeOwnedRects.contains(box)) continue;
+    {
       if (box.width == 16 &&
           box.height == 16 &&
-          (t.bmp == _bmpCount || t.bmp == _bmpIteration)) {
+          (bmp == _bmpCount || bmp == _bmpIteration)) {
         _drawLoopGlyphTerminal(
           canvas,
           box,
-          t.bmp == _bmpCount ? _forLoopNGlyph : _forLoopIGlyph,
+          bmp == _bmpCount ? _forLoopNGlyph : _forLoopIGlyph,
           disabled: disabled,
         );
-        continue;
+        return;
       }
-      if (box.width == 16 && box.height == 16 && t.bmp == _bmpConditional) {
+      if (box.width == 16 && box.height == 16 && bmp == _bmpConditional) {
         _drawConditionalTerminal(canvas, box, disabled: disabled);
-        continue;
+        return;
       }
-      final border = switch (t.bmp) {
+      final border = switch (bmp) {
         _bmpConditional => dim(const Color(0xFF007F00)),
         _ => dim(_loopBlue),
       };
@@ -4441,7 +4419,7 @@ class BdDiagramPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.4,
       );
-      switch (t.bmp) {
+      switch (bmp) {
         case _bmpIteration:
           _drawGlyphText(canvas, box, 'i', dim(_loopBlue));
         case _bmpCount:
@@ -4450,7 +4428,7 @@ class BdDiagramPainter extends CustomPainter {
           _drawGlyphText(canvas, box, '?', border);
         case _bmpLeftShiftRegister || _bmpRightShiftRegister:
           final c = box.center;
-          final tri = t.bmp == _bmpLeftShiftRegister
+          final tri = bmp == _bmpLeftShiftRegister
               ? (Path()
                   ..moveTo(c.dx - 4, c.dy - 3)
                   ..lineTo(c.dx + 4, c.dy - 3)
