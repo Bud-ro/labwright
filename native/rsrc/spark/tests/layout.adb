@@ -2,7 +2,7 @@ with Ada.Text_IO;          use Ada.Text_IO;
 with Ada.Characters.Handling;
 with Interfaces.C;         use Interfaces.C;
 with Interfaces.C.Strings; use Interfaces.C.Strings;
-with Lw;                   use Lw;
+with Lw;
 with Lw.Rows;              use Lw.Rows;
 with Lw.Rules;             use Lw.Rules;
 with Lw.Heap_Format;

@@ -20,10 +20,10 @@ library project Labwright_Rsrc is
    package Compiler is
       case Mode is
          when "release" =>
-            for Default_Switches ("Ada") use Ada_Common & ("-O2", "-gnatp", "-gnatn");
+            for Default_Switches ("Ada") use Ada_Common & ("-O3", "-gnatp", "-gnatn");
             for Default_Switches ("C") use C_Common & ("-O2");
          when "checked" =>
-            for Default_Switches ("Ada") use Ada_Common & ("-O1", "-g", "-gnato", "-gnatVa", "-gnata");
+            for Default_Switches ("Ada") use Ada_Common & ("-O1", "-g", "-gnato", "-gnatVa");
             for Default_Switches ("C") use C_Common & ("-O1", "-g");
       end case;
    end Compiler;

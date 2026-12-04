@@ -1,0 +1,504 @@
+#include <libdeflate.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "labwright_rsrc.h"
+
+enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAMED = 0xffffffffu, MAX_SECTIONS = 8 };
+enum { RULE_HEADER_COPY, RULE_RESERVED_WORDS, RULE_SECTION_GAP = 5, RULE_DESCRIPTOR_WORD16 = 7, RULE_HEAP_LENGTH = 8 };
+enum { RULE_DATA_ORDER = 14, RULE_RECORD_SCOPE = 19, RULE_RECORD_FORM = 20 };
+enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10 };
+enum { SHAPE_OBJECT, SHAPE_LIST, SHAPE_NUMBER, SHAPE_BYTES, SHAPE_REFERENCE, SHAPE_TOKEN };
+enum { FORM_LONG_LENGTH = 1, FORM_WIDE_OID = 2, FORM_UNCLOSED = 4, FORM_OPCODE = 8, FORM_FLAG_SET = 16, FORM_SHORT_LIST = 32 };
+
+static int failures, checks;
+
+static void expect(int ok, const char *what, int line) {
+  checks++;
+  if (!ok) {
+    failures++;
+    fprintf(stderr, "FAIL line %d: %s\n", line, what);
+  }
+}
+
+#define EXPECT(x) expect((x), #x, __LINE__)
+
+typedef struct buf {
+  uint8_t *p;
+  size_t len, cap;
+} buf;
+
+static void put(buf *b, const void *src, size_t len) {
+  if (b->len + len > b->cap) {
+    b->cap = (b->len + len) * 2 + 64;
+    b->p = realloc(b->p, b->cap);
+  }
+  if (len) memcpy(b->p + b->len, src, len);
+  b->len += len;
+}
+
+static void be32(buf *b, uint32_t v) {
+  uint8_t w[4] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
+  put(b, w, 4);
+}
+
+static void set_be32(uint8_t *p, uint32_t v) {
+  p[0] = (uint8_t)(v >> 24);
+  p[1] = (uint8_t)(v >> 16);
+  p[2] = (uint8_t)(v >> 8);
+  p[3] = (uint8_t)v;
+}
+
+static void zeros(buf *b, size_t n) {
+  static const uint8_t z[64];
+  put(b, z, n);
+}
+
+typedef struct section {
+  const char *tag;
+  int32_t id;
+  const char *name;
+  const uint8_t *payload;
+  size_t len;
+} section;
+
+typedef struct image {
+  const section *sections;
+  size_t count;
+  const uint8_t *copy;
+  uint32_t reserved[3];
+  const uint8_t *gap;
+  size_t gap_len;
+  size_t trailing;
+  uint32_t word16;
+} image;
+
+static size_t pad_len(size_t at) { return (PAD_UNIT - at % PAD_UNIT) % PAD_UNIT; }
+
+static buf build(image img) {
+  buf out = {0};
+  uint32_t rels[MAX_SECTIONS];
+  zeros(&out, HEADER_LEN);
+  for (size_t i = 0; i < img.count; i++) {
+    rels[i] = (uint32_t)(out.len - DATA_OFFSET);
+    be32(&out, (uint32_t)img.sections[i].len);
+    put(&out, img.sections[i].payload, img.sections[i].len);
+    if (i == 0 && img.gap)
+      put(&out, img.gap, img.gap_len);
+    else
+      zeros(&out, pad_len(out.len));
+  }
+  size_t info = out.len;
+  zeros(&out, HEADER_LEN);
+  for (int i = 0; i < 3; i++) be32(&out, img.reserved[i]);
+  be32(&out, BLOCK_LIST);
+  size_t name_rel_at = out.len;
+  be32(&out, 0);
+  const char *tags[MAX_SECTIONS];
+  size_t ntags = 0;
+  for (size_t i = 0; i < img.count; i++)
+    if (ntags == 0 || memcmp(tags[ntags - 1], img.sections[i].tag, 4) != 0) tags[ntags++] = img.sections[i].tag;
+  be32(&out, (uint32_t)ntags - 1);
+  uint32_t desc_rel = (uint32_t)(4 + ntags * 12);
+  for (size_t t = 0; t < ntags; t++) {
+    uint32_t n = 0;
+    for (size_t i = 0; i < img.count; i++) n += memcmp(img.sections[i].tag, tags[t], 4) == 0;
+    put(&out, tags[t], 4);
+    be32(&out, n - 1);
+    be32(&out, desc_rel);
+    desc_rel += n * 20;
+  }
+  uint32_t name_at = 0;
+  for (size_t i = 0; i < img.count; i++) {
+    be32(&out, (uint32_t)img.sections[i].id);
+    if (img.sections[i].name) {
+      be32(&out, name_at);
+      name_at += 1 + (uint32_t)strlen(img.sections[i].name);
+    } else {
+      be32(&out, UNNAMED);
+    }
+    be32(&out, 0);
+    be32(&out, rels[i]);
+    be32(&out, img.word16);
+  }
+  set_be32(out.p + name_rel_at, (uint32_t)(out.len - info));
+  for (size_t i = 0; i < img.count; i++)
+    if (img.sections[i].name) {
+      uint8_t n = (uint8_t)strlen(img.sections[i].name);
+      put(&out, &n, 1);
+      put(&out, img.sections[i].name, n);
+    }
+  size_t info_size = out.len - info;
+  zeros(&out, img.trailing);
+  uint8_t *h = out.p;
+  memcpy(h, "RSRC\r\n", 6);
+  h[6] = 0;
+  h[7] = 3;
+  memcpy(h + 8, "LVIN", 4);
+  memcpy(h + 12, "LBVW", 4);
+  set_be32(h + 16, (uint32_t)info);
+  set_be32(h + 20, (uint32_t)info_size);
+  set_be32(h + 24, DATA_OFFSET);
+  set_be32(h + 28, (uint32_t)(info - DATA_OFFSET));
+  memcpy(out.p + info, img.copy ? img.copy : h, HEADER_LEN);
+  return out;
+}
+
+static buf heap_body(const uint8_t *records, size_t len) {
+  buf b = {0};
+  be32(&b, (uint32_t)len);
+  put(&b, records, len);
+  return b;
+}
+
+static uint8_t *emitted(const lw_doc *d, lw_emit_form form, size_t *len) {
+  EXPECT(lw_emit(d, form, NULL, 0, len) == LW_BUFFER_TOO_SMALL);
+  uint8_t *out = malloc(*len);
+  EXPECT(lw_emit(d, form, out, *len, len) == LW_OK);
+  return out;
+}
+
+static lw_doc *round_trip(buf image) {
+  lw_doc *d = NULL;
+  EXPECT(lw_parse(image.p, image.len, &d) == LW_OK);
+  size_t len = 0;
+  uint8_t *back = emitted(d, LW_EMIT_INFLATED, &len);
+  EXPECT(len == image.len && memcmp(back, image.p, len) == 0);
+  free(back);
+  return d;
+}
+
+static const uint8_t all_forms_head[] = {
+    0x10, 0x53, 0x02, 0xfe, 0x01, 0x23, 0xfd, 0x00, 0x05, 0x24, 0x01, 0x7f, 0x44, 0x02, 0x12, 0x34, 0x65, 0x03,
+    0x01, 0x02, 0x03, 0x86, 0x04, 0x01, 0x02, 0x03, 0x04, 0x04, 0x05, 0xe5, 0x06, 0x05, 0x07, 0xc4, 0x2d, 0x02,
+    0xaa, 0xbb, 0xc4, 0x22, 0xff, 0x00, 0x01, 0xcc, 0xc5, 0x10, 0xff};
+
+static const uint8_t all_forms_tail[] = {
+    0xc6, 0x11, 0x00, 0x14, 0x19, 0x01, 0xfd, 0x00, 0x07, 0x15, 0x4f, 0x01, 0xfd, 0x80, 0x00, 0x00, 0x00, 0x00,
+    0x09, 0x16, 0x50, 0x01, 0xfd, 0x80, 0x00, 0x00, 0x01, 0x00, 0x00, 0x11, 0x2b, 0x02, 0xfb, 0x00, 0x01, 0x00,
+    0x02, 0x12, 0x30, 0x03, 0xfe, 0x00, 0x01, 0xfd, 0x00, 0x02, 0xfd, 0x80, 0x00, 0x00, 0x02, 0x00, 0x00, 0x10,
+    0x31, 0x00, 0xfb, 0x08, 0x31, 0x0a, 0x30, 0x09, 0x2b, 0x00, 0x00, 0x10, 0x77, 0x1d, 0x01, 0x10, 0x60, 0x02,
+    0xfe, 0x00, 0x09, 0xfd, 0x80, 0x00, 0x00, 0x00, 0x00, 0x0b, 0x08, 0x60, 0x08, 0x53};
+
+static buf all_forms(void) {
+  buf b = {0};
+  put(&b, all_forms_head, sizeof all_forms_head);
+  uint8_t dd[255];
+  memset(dd, 0xdd, sizeof dd);
+  put(&b, dd, sizeof dd);
+  put(&b, all_forms_tail, sizeof all_forms_tail);
+  return b;
+}
+
+static const lw_record *records(const lw_doc *d, uint32_t *n) { return lw_rows(d, LW_T_RECORD, n); }
+
+static void every_record_form(void) {
+  buf forms = all_forms();
+  buf body = heap_body(forms.p, forms.len);
+  section s[] = {{"BDHb", 0, NULL, body.p, body.len}, {"STRG", 3, "a name", (const uint8_t *)"text", 4}};
+  buf img = build((image){s, 2, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = round_trip(img);
+  uint32_t n = 0, nf = 0, nd = 0, ni = 0;
+  const lw_record *r = records(d, &n);
+  lw_rows(d, LW_T_FAULT, &nf);
+  lw_rows(d, LW_T_DEVIATION, &nd);
+  const lw_item *items = lw_rows(d, LW_T_ITEM, &ni);
+  EXPECT(nf == 0 && nd == 0);
+  static const uint8_t shapes[] = {0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 1, 1, 1, 5, 5, 5, 0};
+  EXPECT(n == sizeof shapes);
+  for (uint32_t i = 0; i < n && i < sizeof shapes; i++) EXPECT(r[i].shape == shapes[i]);
+  EXPECT(r[0].end == n && r[0].value == 5 && r[0].extent == 0x123);
+  EXPECT((r[6].form & FORM_FLAG_SET) && r[6].value == 1);
+  EXPECT(r[8].form & FORM_OPCODE);
+  EXPECT(r[9].form & FORM_LONG_LENGTH);
+  EXPECT(!(r[10].form & FORM_LONG_LENGTH) && r[10].extent == 255);
+  EXPECT(r[13].form & FORM_WIDE_OID);
+  EXPECT(!(r[14].form & FORM_WIDE_OID) && r[14].value == 0x10000);
+  EXPECT(r[15].form & FORM_SHORT_LIST);
+  EXPECT(r[18].value == 0x00 && r[20].value == 0x1d && (r[21].form & FORM_WIDE_OID));
+  EXPECT(ni == 5 && items[4].kind == LW_ITEM_WIDE_OID && items[4].value == 0x20000);
+  EXPECT(lw_find(d, LW_T_SECTION, (uint64_t)0x53545247u << 32 | 3) == 1);
+  EXPECT(lw_find(d, LW_T_SECTION, 0) == LW_NONE);
+  size_t pool_len = 0;
+  const uint8_t *pool = lw_pool(d, &pool_len);
+  const lw_section *secs = lw_rows(d, LW_T_SECTION, &n);
+  EXPECT(secs[1].name.len == 6 && memcmp(pool + secs[1].name.at, "a name", 6) == 0);
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+  free(forms.p);
+}
+
+static void compressed_sections(void) {
+  buf forms = all_forms();
+  buf body = heap_body(forms.p, forms.len);
+  static const char text[] = "inflated text inflated text inflated text inflated text inflated text inflated text";
+  struct libdeflate_compressor *c = libdeflate_alloc_compressor(6);
+  buf packed[2] = {{0}, {0}};
+  const uint8_t *src[2] = {body.p, (const uint8_t *)text};
+  size_t src_len[2] = {body.len, sizeof text - 1};
+  for (int i = 0; i < 2; i++) {
+    be32(&packed[i], (uint32_t)src_len[i]);
+    size_t bound = libdeflate_zlib_compress_bound(c, src_len[i]);
+    uint8_t *tmp = malloc(bound);
+    size_t n = libdeflate_zlib_compress(c, src[i], src_len[i], tmp, bound);
+    put(&packed[i], tmp, n);
+    free(tmp);
+  }
+  libdeflate_free_compressor(c);
+  section stored_s[] = {{"BDHb", 0, NULL, packed[0].p, packed[0].len}, {"STRG", 0, NULL, packed[1].p, packed[1].len}};
+  section plain_s[] = {{"BDHb", 0, NULL, body.p, body.len}, {"STRG", 0, NULL, (const uint8_t *)text, sizeof text - 1}};
+  buf stored = build((image){stored_s, 2, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  buf plain = build((image){plain_s, 2, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = NULL;
+  EXPECT(lw_parse(stored.p, stored.len, &d) == LW_OK);
+  uint32_t n = 0;
+  const lw_section *secs = lw_rows(d, LW_T_SECTION, &n);
+  for (uint32_t i = 0; i < n; i++) EXPECT(secs[i].compressed == 1);
+  size_t len = 0;
+  uint8_t *inflated = emitted(d, LW_EMIT_INFLATED, &len);
+  EXPECT(len == plain.len && memcmp(inflated, plain.p, len) == 0);
+  uint8_t *again = emitted(d, LW_EMIT_STORED, &len);
+  lw_doc *d2 = NULL;
+  EXPECT(lw_parse(again, len, &d2) == LW_OK);
+  uint8_t *inflated2 = emitted(d2, LW_EMIT_INFLATED, &len);
+  EXPECT(len == plain.len && memcmp(inflated2, plain.p, len) == 0);
+  free(inflated);
+  free(again);
+  free(inflated2);
+  lw_release(d);
+  lw_release(d2);
+  free(stored.p);
+  free(plain.p);
+  free(packed[0].p);
+  free(packed[1].p);
+  free(body.p);
+  free(forms.p);
+}
+
+static void container_deviations(void) {
+  uint8_t copy[HEADER_LEN];
+  memset(copy, 0x5a, sizeof copy);
+  memcpy(copy, "RSRC\r\n", 6);
+  static const uint8_t rec[] = {0x04, 0x01};
+  buf body = heap_body(rec, sizeof rec);
+  set_be32(body.p, 0xdeadbeef);
+  static const uint8_t gap[] = {0, 0, 0, 0, 7};
+  section s[] = {{"BDHb", 0, NULL, body.p, body.len}, {"STRG", 0, NULL, (const uint8_t *)"x", 1}};
+  buf img = build((image){s, 2, copy, {1, 2, 3}, gap, sizeof gap, 4, 9});
+  lw_doc *d = round_trip(img);
+  uint32_t n = 0, seen[32] = {0};
+  const lw_deviation *devs = lw_rows(d, LW_T_DEVIATION, &n);
+  for (uint32_t i = 0; i < n; i++) seen[devs[i].rule]++;
+  EXPECT(seen[RULE_HEADER_COPY] == 1 && seen[RULE_RESERVED_WORDS] == 1 && seen[RULE_SECTION_GAP] == 1);
+  EXPECT(seen[4] == 1 && seen[RULE_DESCRIPTOR_WORD16] == 2 && seen[RULE_HEAP_LENGTH] == 1);
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+}
+
+static void framing_stops(void) {
+  static const uint8_t fa_list[] = {0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfd, 0x00, 0x01, 0x10, 0x19,
+                                    0x02, 0xfe, 0x01, 0xf4, 0xfa, 0x00, 0x03, 0x08, 0x19};
+  buf body = heap_body(fa_list, sizeof fa_list);
+  section s[] = {{"FPHb", 0, NULL, body.p, body.len}};
+  buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = round_trip(img);
+  uint32_t n = 0, nf = 0, ni = 0;
+  const lw_record *r = records(d, &n);
+  const lw_item *items = lw_rows(d, LW_T_ITEM, &ni);
+  lw_rows(d, LW_T_FAULT, &nf);
+  EXPECT(n == 2 && nf == 0 && ni == 2);
+  EXPECT(r[0].shape == SHAPE_OBJECT && (r[0].form & FORM_UNCLOSED) && r[0].end == 2);
+  EXPECT(r[1].shape == SHAPE_LIST && !(r[1].form & FORM_UNCLOSED) && r[1].end == 2);
+  EXPECT(items[0].kind == LW_ITEM_NUMBER && items[0].value == 0x1f4);
+  EXPECT(items[1].kind == LW_ITEM_NUMBER_FA && items[1].value == 3);
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+
+  static const uint8_t bad_tag[] = {0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfd, 0x00, 0x01, 0x10, 0x19,
+                                    0x02, 0xfe, 0x01, 0xf4, 0xf9, 0x00, 0x03, 0x08, 0x19};
+  body = heap_body(bad_tag, sizeof bad_tag);
+  s[0].payload = body.p;
+  s[0].len = body.len;
+  img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  d = round_trip(img);
+  r = records(d, &n);
+  const lw_fault *f = lw_rows(d, LW_T_FAULT, &nf);
+  const lw_heap *h = lw_rows(d, LW_T_HEAP, &ni);
+  EXPECT(n == 1 && (r[0].form & FORM_UNCLOSED) && r[0].end == 1 && h[0].tail.len == 11);
+  EXPECT(nf == 1 && f[0].reason == REASON_HEAP_ITEM_TAG && f[0].at == 4 + 9);
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+
+  static const uint8_t mismatch[] = {0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43};
+  body = heap_body(mismatch, sizeof mismatch);
+  s[0].payload = body.p;
+  s[0].len = body.len;
+  img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  d = round_trip(img);
+  f = lw_rows(d, LW_T_FAULT, &nf);
+  EXPECT(nf == 1 && f[0].reason == REASON_HEAP_CLOSE_MISMATCH);
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+}
+
+static void nested_document(void) {
+  section in_s[] = {{"STRG", 0, NULL, (const uint8_t *)"inner", 5}};
+  buf inner = build((image){in_s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  section out_s[] = {{"VINS", 0, NULL, (const uint8_t *)"\x00\x00\x00\x01", 4}, {"VINS", 1, NULL, inner.p, inner.len}};
+  buf outer = build((image){out_s, 2, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = round_trip(outer);
+  lw_doc *nested = NULL;
+  EXPECT(lw_open(d, 0, &nested) == LW_NOT_RSRC);
+  EXPECT(lw_open(d, 1, &nested) == LW_OK);
+  uint32_t n = 0;
+  size_t pool_len = 0;
+  const lw_opaque *o = lw_rows(nested, LW_T_OPAQUE, &n);
+  const uint8_t *pool = lw_pool(nested, &pool_len);
+  EXPECT(n == 1 && o[0].bytes.len == 5 && memcmp(pool + o[0].bytes.at, "inner", 5) == 0);
+  lw_release(d);
+  free(inner.p);
+  free(outer.p);
+}
+
+static void png_wrapper(void) {
+  section s[] = {{"STRG", 0, NULL, (const uint8_t *)"png", 3}};
+  buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  buf png = {0};
+  static const uint8_t sig[] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+  put(&png, sig, sizeof sig);
+  uint8_t ihdr[13] = {0};
+  const struct {
+    const char *kind;
+    const uint8_t *data;
+    size_t len;
+  } chunks[] = {{"IHDR", ihdr, sizeof ihdr}, {"niVI", img.p, img.len}, {"IEND", NULL, 0}};
+  for (int i = 0; i < 3; i++) {
+    be32(&png, (uint32_t)chunks[i].len);
+    size_t at = png.len;
+    put(&png, chunks[i].kind, 4);
+    put(&png, chunks[i].data, chunks[i].len);
+    be32(&png, (uint32_t)libdeflate_crc32(0, png.p + at, png.len - at));
+  }
+  lw_doc *d = NULL;
+  EXPECT(lw_parse(png.p, png.len, &d) == LW_OK);
+  uint32_t n = 0;
+  const lw_file *f = lw_rows(d, LW_T_FILE, &n);
+  EXPECT(n == 1 && f[0].wrapper == LW_WRAPPER_PNG);
+  size_t len = 0;
+  uint8_t *back = emitted(d, LW_EMIT_INFLATED, &len);
+  EXPECT(len == img.len && memcmp(back, img.p, len) == 0);
+  free(back);
+  lw_release(d);
+  png.p[png.len - 20] ^= 1;
+  EXPECT(lw_parse(png.p, png.len, &d) == LW_NOT_RSRC);
+  free(png.p);
+  free(img.p);
+}
+
+static void edits(void) {
+  buf forms = all_forms();
+  buf body = heap_body(forms.p, forms.len);
+  section s[] = {{"BDHb", 0, NULL, body.p, body.len}, {"STRG", 0, NULL, (const uint8_t *)"text", 4}};
+  buf img = build((image){s, 2, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *base = NULL;
+  EXPECT(lw_parse(img.p, img.len, &base) == LW_OK);
+  uint32_t n = 0, ns = 0;
+  const lw_record *base_recs = records(base, &n);
+  lw_record *recs = malloc(n * sizeof *recs);
+  memcpy(recs, base_recs, n * sizeof *recs);
+  recs[1].value = 0x41;
+  lw_edit *e = NULL;
+  lw_doc *edited = NULL;
+  lw_refusal refusal;
+  EXPECT(lw_edit_begin(base, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_OK);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_OK);
+  EXPECT(lw_rows(base, LW_T_SECTION, &ns) == lw_rows(edited, LW_T_SECTION, &ns));
+  EXPECT(lw_rows(base, LW_T_RECORD, &ns) != lw_rows(edited, LW_T_RECORD, &ns));
+  EXPECT(lw_pool(base, NULL) == lw_pool(edited, NULL));
+  size_t len = 0;
+  uint8_t *out = emitted(edited, LW_EMIT_INFLATED, &len);
+  static const uint8_t probe[] = {0xfd, 0x00, 0x05, 0x24, 0x01};
+  uint8_t *at = NULL;
+  for (size_t i = 0; i + sizeof probe < len && !at; i++)
+    if (memcmp(out + i, probe, sizeof probe) == 0) at = out + i;
+  EXPECT(at && at[5] == 0x41);
+  free(out);
+  lw_release(edited);
+
+  recs[1].value = 0x100;
+  EXPECT(lw_edit_begin(base, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_OK);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT);
+  EXPECT(refusal.rule == RULE_RECORD_FORM && refusal.row == 1 && refusal.table == LW_T_RECORD);
+
+  recs[1].value = 0x41;
+  recs[1].end = 5;
+  EXPECT(lw_edit_begin(base, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_OK);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT);
+  EXPECT(refusal.rule == RULE_RECORD_SCOPE);
+
+  const lw_section *base_secs = lw_rows(base, LW_T_SECTION, &ns);
+  lw_section *secs = malloc(ns * sizeof *secs);
+  memcpy(secs, base_secs, ns * sizeof *secs);
+  secs[1].data_order = 0;
+  EXPECT(lw_edit_begin(base, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_SECTION, secs, ns) == LW_OK);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT);
+  EXPECT(refusal.rule == RULE_DATA_ORDER);
+
+  EXPECT(lw_edit_begin(base, &e) == LW_OK);
+  lw_span name = lw_edit_bytes(e, (const uint8_t *)"renamed", 7);
+  secs[1].data_order = 1;
+  secs[1].name = name;
+  secs[1].name_order = 0;
+  EXPECT(lw_edit_table(e, LW_T_SECTION, secs, ns) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_FAULT, NULL, 0) == LW_INVALID_EDIT);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_OK);
+  out = emitted(edited, LW_EMIT_INFLATED, &len);
+  EXPECT(len > 8 && memcmp(out + len - 8, "\x07renamed", 8) == 0);
+  free(out);
+  lw_release(edited);
+  free(secs);
+  free(recs);
+  lw_release(base);
+  free(img.p);
+  free(body.p);
+  free(forms.p);
+}
+
+static void catalogue(void) {
+  uint32_t n = 0;
+  const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
+  EXPECT(n == 22 && strcmp(rules[RULE_HEAP_LENGTH].name, "heap_length") == 0);
+  EXPECT(lw_find(NULL, LW_T_RULE, RULE_SECTION_GAP) == RULE_SECTION_GAP);
+}
+
+static void refused(void) {
+  lw_doc *d = NULL;
+  static const char *inputs[] = {"", "RSRC\r\n", "not a file at all, not at all, no", "\x89PNG\r\n\x1a\n"};
+  for (int i = 0; i < 4; i++) EXPECT(lw_parse((const uint8_t *)inputs[i], strlen(inputs[i]), &d) == LW_NOT_RSRC);
+}
+
+int main(void) {
+  EXPECT(lw_abi() == LW_ABI);
+  every_record_form();
+  compressed_sections();
+  container_deviations();
+  framing_stops();
+  nested_document();
+  png_wrapper();
+  edits();
+  catalogue();
+  refused();
+  printf("api checks %d  failures %d\n", checks, failures);
+  return failures != 0;
+}

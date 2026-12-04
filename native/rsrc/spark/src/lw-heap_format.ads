@@ -122,6 +122,8 @@ is
 
    function Id_Byte (Id : U16) return U8 is (U8 (Id mod Page_Shift));
 
+   function Id_Of (Lead : U8; Low : U8) return U16 is (U16 (Lead and Page_Mask) * Page_Shift + U16 (Low));
+
    function Is_List_Tag (B : U8) return Boolean is (B = Short_Tag or else B = Oid_Tag or else B = Number_Tag);
 
    function Is_Token_Lead (B : U8) return Boolean is

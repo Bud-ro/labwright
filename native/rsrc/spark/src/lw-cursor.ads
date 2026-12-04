@@ -1,26 +1,47 @@
+with Lw.Octets; use Lw.Octets;
+
 package Lw.Cursor with
   Pure,
   Always_Terminates
 is
 
+   function Kept (Before : Bytes; After : Bytes; From : Big; To : Big) return Boolean is
+     (Before'Length = After'Length
+      and then (for all I in After'Range => (if I < From or else I >= To then After (I) = Before (I))))
+   with Ghost;
+
+   function Wrote (Before : Bytes; After : Bytes; Was_Ok : Boolean; Ok : Boolean; Start : Big; Pos : Big; Count : Big)
+     return Boolean
+   is
+     (Pos >= 0
+      and then (if Ok then
+           Was_Ok and then Start in 0 .. U32_Last and then Count in 0 .. U32_Last and then Pos = Start + Count
+           and then Pos <= After'Length and then Kept (Before, After, Start, Pos)))
+   with Ghost;
+
    procedure Put (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U8; Ok : in out Boolean) with
      Inline,
      Pre  => Limit <= Target'Length and then Pos >= 0,
-     Post => Pos >= 0;
+     Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, 1)
+       and then (if Ok then Target (Pos'Old) = Value);
 
    procedure Put16 (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U16; Ok : in out Boolean) with
      Pre  => Limit <= Target'Length and then Pos >= 0,
-     Post => Pos >= 0;
+     Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Be16_Size)
+       and then (if Ok then Fits (Target'Length, Pos'Old, Be16_Size) and then Be16 (Target, Pos'Old) = Value);
 
    procedure Put32 (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U32; Ok : in out Boolean) with
      Pre  => Limit <= Target'Length and then Pos >= 0,
-     Post => Pos >= 0;
+     Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Be32_Size)
+       and then (if Ok then Fits (Target'Length, Pos'Old, Be32_Size) and then Be32 (Target, Pos'Old) = Value);
 
    procedure Put_Bytes
      (Target : in out Bytes; Pos : in out Big; Limit : Big; Source : Bytes; From : Big; Count : Big; Ok : in out Boolean)
    with
      Pre  => Limit <= Target'Length and then Pos >= 0,
-     Post => Pos >= 0;
+     Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Count)
+       and then (if Ok then Fits (Source'Length, From, Count) and then Fits (Target'Length, Pos'Old, Count)
+                   and then Same (Target, Pos'Old, Source, From, Count));
 
    procedure Put_Earlier (Target : in out Bytes; Pos : in out Big; Limit : Big; From : Big; Count : Big; Ok : in out Boolean)
    with

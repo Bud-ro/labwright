@@ -1,4 +1,3 @@
-with Lw.Octets; use Lw.Octets;
 
 package body Lw.Cursor is
 
@@ -14,16 +13,22 @@ package body Lw.Cursor is
 
    procedure Put16 (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U16; Ok : in out Boolean) is
    begin
-      Put (Target, Pos, Limit, High_Byte (Value), Ok);
-      Put (Target, Pos, Limit, Low_Byte (Value), Ok);
+      if Ok and then Pos <= Limit - Be16_Size then
+         Put_Be16 (Target, Pos, Value);
+         Pos := Pos + Be16_Size;
+      else
+         Ok := False;
+      end if;
    end Put16;
 
    procedure Put32 (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U32; Ok : in out Boolean) is
    begin
-      Put (Target, Pos, Limit, Byte_Of (Value, 3 * Byte_Bits), Ok);
-      Put (Target, Pos, Limit, Byte_Of (Value, 2 * Byte_Bits), Ok);
-      Put (Target, Pos, Limit, Byte_Of (Value, Byte_Bits), Ok);
-      Put (Target, Pos, Limit, Byte_Of (Value, 0), Ok);
+      if Ok and then Pos <= Limit - Be32_Size then
+         Put_Be32 (Target, Pos, Value);
+         Pos := Pos + Be32_Size;
+      else
+         Ok := False;
+      end if;
    end Put32;
 
    procedure Put_Bytes

@@ -1,5 +1,6 @@
 with Lw.Rows;  use Lw.Rows;
 with Lw.Rules; use Lw.Rules;
+with Lw.Octets;
 
 package Lw.Build with
   Pure,
@@ -21,7 +22,10 @@ is
    with
      Pre  => Pool_Len <= Pool'Length and then Fits (Source'Length, From, Count),
      Post => Pool_Len <= Pool'Length
-       and then (if State = Ok then Big (Result.First) + Big (Result.Len) = Pool_Len)
+       and then (if State = Ok then
+                   Big (Result.First) = Pool_Len'Old and then Big (Result.Len) = Count
+                   and then Pool_Len = Pool_Len'Old + Count
+                   and then Lw.Octets.Same (Source, From, Pool, Pool_Len'Old, Count))
        and then (if State'Old /= Ok then State = State'Old and then Pool_Len = Pool_Len'Old);
 
    procedure Deviate
