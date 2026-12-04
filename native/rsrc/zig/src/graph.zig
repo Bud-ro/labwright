@@ -115,6 +115,7 @@ pub const opcode = struct {
     pub const string_table = 0x2e;
     pub const symbol_name = 0xc4;
     pub const path = 0xa4;
+    pub const format_string = 0x74;
 };
 
 pub const group = struct {
@@ -189,7 +190,27 @@ pub const Facts = struct {
     selector_ranges: u32 = none,
     selector_strings: u32 = none,
     has_type_desc: bool = false,
+    evidence: u8 = 0,
 };
+
+pub const Evidence = struct {
+    pub const foreign = 1;
+    pub const path = 2;
+    pub const items = 4;
+    pub const numeric = 8;
+    pub const integer = 16;
+};
+
+const percent = '%';
+const integer_conversions = "bdoxX";
+
+fn integerFormat(bytes: []const u8) bool {
+    const at = std.mem.indexOfScalar(u8, bytes, percent) orelse return false;
+    for (bytes[at + 1 ..]) |b| {
+        if (std.ascii.isAlphabetic(b)) return std.mem.indexOfScalar(u8, integer_conversions, b) != null;
+    }
+    return false;
+}
 
 pub const Range = struct { first: u32, end: u32, kind: u8 };
 
@@ -416,6 +437,16 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
                 const code = c.objects[owner].class_code;
                 if (rec.shape == @backingInt(Shape.bytes) and form.opcode) {
                     const id_byte: u8 = @truncate(rec.id);
+                    switch (id_byte) {
+                        opcode.symbol_name => f.evidence |= Evidence.foreign,
+                        opcode.path => f.evidence |= Evidence.path,
+                        opcode.string_table => f.evidence |= Evidence.items,
+                        opcode.format_string => if (f.evidence & Evidence.numeric == 0) {
+                            f.evidence |= Evidence.numeric;
+                            if (integerFormat(c.pool[rec.value..][0..rec.extent])) f.evidence |= Evidence.integer;
+                        },
+                        else => {},
+                    }
                     if (id_byte == opcode.string_table) {
                         if (f.string_table == none) f.string_table = i;
                     } else if (kind == .diagram and code == class.call_library) {

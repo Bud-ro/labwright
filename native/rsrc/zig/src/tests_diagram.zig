@@ -178,7 +178,7 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try testing.expectEqual(@backingInt(nodes.Direction.source), ts[1].direction);
     try testing.expectEqual(1, ts[1].index);
     try testing.expectEqual(14, objects[ts[1].stands_for].oid);
-    try testing.expectEqual(1, ts[1].has_attach);
+    try testing.expect(ts[1].flags & nodes.Flags.has_attach != 0);
     try testing.expectEqual([2]i32{ 28, 6 }, ts[1].attach);
     try testing.expectEqual([4]i32{ 24, 2, 32, 10 }, ts[1].rect);
     try testing.expectEqual([2]i32{ 104, 6 }, ts[2].attach);
@@ -377,7 +377,7 @@ test "a control has its display, range and indicator bit, and the diagram node t
     try testing.expectEqual(1, cs.len);
     try testing.expectEqual(101, objects[cs[0].display].oid);
     try testing.expectEqual(1, cs[0].indicator);
-    try testing.expectEqual(1, cs[0].has_range);
+    try testing.expectEqual(3, cs[0].range);
     try testing.expectEqual(-2.5, cs[0].minimum);
     try testing.expectEqual(10, cs[0].maximum);
     try testing.expectEqual(none, cs[0].pane_terminal);
@@ -397,5 +397,58 @@ test "the primitive catalogues are read with no document" {
     try testing.expectEqual(add_id, ps[abi.lw_find(null, Table.primitive.id(), add_id)].id);
     const ts: [*]const rows.PrimitiveTerminal = @ptrCast(@alignCast(abi.lw_rows(null, Table.primitive_terminal.id(), &n).?));
     try testing.expect(n > 0);
-    for (ts[0..n]) |t| try testing.expect(abi.lw_find(null, Table.primitive.id(), t.id) != none);
+    var classes: u32 = 0;
+    for (ts[0..n]) |t| {
+        if (t.by_class == 1) classes += 1 else try testing.expect(abi.lw_find(null, Table.primitive.id(), t.id) != none);
+    }
+    try testing.expect(classes > 0);
+}
+
+fn bare(h: *H, code: u16, oid: u16) !void {
+    try h.open(code, oid);
+    try h.end();
+}
+
+test "a shift register pairs its sides, and a loop condition without the stop bit is inverted" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.wire, 3);
+    try bare(&h, class.terminal_holder, 72);
+    try bare(&h, class.terminal_holder, 75);
+    try h.end();
+    try h.open(class.for_loop, 70);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.open(class.frame, 71);
+    try bare(&h, class.terminal_holder, 73);
+    try bare(&h, class.terminal_holder, 74);
+    try bare(&h, class.terminal_holder, 79);
+    try h.end();
+    try h.open(class.left_shift_register, 76);
+    try h.ref(graph.ref_kind.child, 72);
+    try h.ref(graph.ref_kind.child, 73);
+    try h.open(class.right_shift_register, 77);
+    try h.ref(graph.ref_kind.child, 74);
+    try h.ref(graph.ref_kind.child, 75);
+    try h.end();
+    try h.end();
+    try h.open(class.conditional, 78);
+    try h.ref(graph.ref_kind.child, 79);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ts = rowsOf(rows.Terminal, d, .terminal);
+    const objects = rowsOf(rows.Object, d, .object);
+    var by_oid: [128]u32 = @splat(none);
+    for (ts, 0..) |t, i| by_oid[objects[t.object].oid] = @intCast(i);
+    try testing.expectEqual(@backingInt(nodes.Role.shift_left), ts[by_oid[72]].role);
+    try testing.expectEqual(@backingInt(nodes.Role.shift_right), ts[by_oid[75]].role);
+    try testing.expectEqual(by_oid[75], ts[by_oid[72]].pair);
+    try testing.expectEqual(by_oid[74], ts[by_oid[73]].pair);
+    try testing.expectEqual(@backingInt(nodes.Role.loop_condition), ts[by_oid[79]].role);
+    try testing.expect(ts[by_oid[79]].flags & nodes.Flags.inverted != 0);
 }

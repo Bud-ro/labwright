@@ -433,7 +433,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     return .{ .objects = objects, .references = references };
 }
 
-const Join = struct {
+pub const Join = struct {
     resolvable: bool = false,
     base: i64 = 0,
     pool: rows.TypePool = undefined,
@@ -446,7 +446,7 @@ const Join = struct {
     }
 };
 
-fn typeJoin(doc: *const Doc) Join {
+pub fn typeJoin(doc: *const Doc) Join {
     var j: Join = .{};
     var dthp: ?rows.HeapTypes = null;
     var pool: ?rows.TypePool = null;

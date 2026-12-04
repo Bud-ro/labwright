@@ -21,12 +21,22 @@ const unwired = 0xffff;
 const data_log = 0x0001;
 const record_members = 2;
 const items_member = 1;
+const bubble_depth = 12;
+const printable_first = 0x20;
+const printable_end = 0x7f;
+
+pub const Range = struct {
+    pub const minimum = 1;
+    pub const maximum = 2;
+};
 
 pub const Out = struct {
     rows: []rows.Control = &.{},
     control_of: []u32 = &.{},
+    items: []rows.Text = &.{},
 
     pub fn deinit(o: *Out) void {
+        gpa.free(o.items);
         gpa.free(o.rows);
         gpa.free(o.control_of);
     }
@@ -107,7 +117,9 @@ fn panelItems(doc: *const doc_file.Doc) ?struct { members: []const rows.Word, po
 
 fn typeName(c: *const Ctx, type_row: u32) ?[]const u8 {
     if (type_row == none) return null;
-    const t = c.doc.get(.type)[type_row];
+    const all = c.doc.get(.type);
+    var t = all[type_row];
+    if (t.has_label == 0 and t.shape == @backingInt(types.Shape.typedef) and t.b < all.len) t = all[t.b];
     if (t.has_label == 0) return null;
     const text = std.mem.trim(u8, c.pool[t.label.at..][0..t.label.len], &std.ascii.whitespace);
     return if (text.len == 0) null else text;
@@ -180,7 +192,8 @@ fn dataItems(c: *const Ctx, controls: []const u32) error{OutOfMemory}![]u32 {
         const member_row = items.pool.at(m.value);
         if (member_row == none) continue;
         const member = all[member_row];
-        const member_label: ?[]const u8 = if (member.has_label != 0) c.pool[member.label.at..][0..member.label.len] else null;
+        const named = if (member.has_label == 0 and member.shape == @backingInt(types.Shape.typedef) and member.b < all.len) all[member.b] else member;
+        const member_label: ?[]const u8 = if (named.has_label != 0) c.pool[named.label.at..][0..named.label.len] else null;
         const Match = struct {
             fn sameType(cc: *const Ctx, r: u32, row: u32, inline_pool: bool) bool {
                 return inline_pool or cc.objects[r].type == row;
@@ -224,6 +237,8 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     const control_of = try gpa.alloc(u32, c.objects.len);
     errdefer gpa.free(control_of);
     @memset(control_of, none);
+    var items: std.ArrayList(rows.Text) = .empty;
+    defer items.deinit(gpa);
     var typed: std.ArrayList(u32) = .empty;
     defer typed.deinit(gpa);
     var typed_rows: std.ArrayList(u32) = .empty;
@@ -243,15 +258,21 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
                 }
             }
         }
-        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_terminal = none, .indicator = @intCast(obj.flags & graph.flag.indicator), .has_range = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = 0, .items_count = 0, .diagram_terminal = none };
+        var row: rows.Control = .{ .object = r, .display = display, .type = obj.type, .pane_terminal = none, .indicator = @intCast(obj.flags & graph.flag.indicator), .range = 0, .reserved = 0, .minimum = 0, .maximum = 0, .items_first = @intCast(items.items.len), .items_count = 0, .diagram_terminal = none };
         if (display != none) {
             const f = c.facts[display];
-            if (f.std_min != null and f.std_max != null) {
-                row.has_range = 1;
-                row.minimum = f.std_min.?;
-                row.maximum = f.std_max.?;
+            if (f.std_min) |v| {
+                row.range |= Range.minimum;
+                row.minimum = v;
             }
+            if (f.std_max) |v| {
+                row.range |= Range.maximum;
+                row.maximum = v;
+            }
+            const source = itemSource(c, display);
+            if (source != none) try parseItems(c, source, &items);
         }
+        row.items_count = @as(u32, @intCast(items.items.len)) - row.items_first;
         if (c.facts[r].has_type_desc) {
             try typed.append(gpa, r);
             try typed_rows.append(gpa, @intCast(list.items.len));
@@ -263,5 +284,60 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     @memset(panes, none);
     try paneTerminals(c, typed.items, panes);
     for (panes, typed_rows.items) |p, row| list.items[row].pane_terminal = p;
-    return .{ .rows = try list.toOwnedSlice(gpa), .control_of = control_of };
+    const texts = try items.toOwnedSlice(gpa);
+    errdefer gpa.free(texts);
+    return .{ .rows = try list.toOwnedSlice(gpa), .control_of = control_of, .items = texts };
+}
+
+fn isControlTerminal(code: u16) bool {
+    return code == graph.class.numeric or code == graph.class.boolean or code == graph.class.enum_ring or code == graph.class.path or code == graph.class.string;
+}
+
+pub fn validItems(bytes: []const u8) bool {
+    var i: usize = 0;
+    var any = false;
+    while (i < bytes.len) {
+        const len = bytes[i];
+        i += 1;
+        if (len == 0) continue;
+        if (i + len > bytes.len) return false;
+        for (bytes[i..][0..len]) |b| if (b < printable_first or b >= printable_end) return false;
+        i += len;
+        any = true;
+    }
+    return any;
+}
+
+fn hasItems(c: *const Ctx, r: u32) bool {
+    const rec = c.facts[r].string_table;
+    return rec != none and validItems(c.recordBytes(rec));
+}
+
+pub fn itemSource(c: *const Ctx, display: u32) u32 {
+    if (hasItems(c, display)) return display;
+    for (display + 1..c.objects[display].end) |ri| {
+        const r: u32 = @intCast(ri);
+        if (!hasItems(c, r)) continue;
+        var p = c.parent(r);
+        var depth: u32 = 0;
+        while (p != none and depth < bubble_depth) : (depth += 1) {
+            if (isControlTerminal(c.code(p))) break;
+            p = c.parent(p);
+        }
+        if (p == display and depth < bubble_depth) return r;
+    }
+    return none;
+}
+
+pub fn parseItems(c: *const Ctx, r: u32, out: *std.ArrayList(rows.Text)) error{OutOfMemory}!void {
+    const rec = c.records[c.facts[r].string_table];
+    const bytes = c.pool[rec.value..][0..rec.extent];
+    var i: usize = 0;
+    while (i < bytes.len) {
+        const len = bytes[i];
+        i += 1;
+        if (len == 0) continue;
+        try out.append(gpa, .{ .text = .{ .at = rec.value + @as(u32, @intCast(i)), .len = len } });
+        i += len;
+    }
 }

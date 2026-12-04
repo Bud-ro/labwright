@@ -13,7 +13,10 @@ const gpa = doc_file.gpa;
 const none = rows.none;
 
 pub const Fidelity = enum(u8) { none, walked, closed };
-pub const Junction = enum(u32) { none, branch };
+pub const Known = struct {
+    pub const type_code = 1;
+    pub const dimensions = 2;
+};
 
 const max_ends = 512;
 const min_branch_ends = 3;
@@ -334,11 +337,6 @@ fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
     }
 }
 
-fn isJunction(tree: *const route.Tree, p: Point) bool {
-    for (tree.junctions[0..tree.n_junctions]) |j| if (j.eql(p)) return true;
-    return false;
-}
-
 pub fn build(c: *const Ctx, x: *const attach.Index) error{OutOfMemory}!Out {
     var o: Out = .{};
     errdefer o.deinit();
@@ -360,10 +358,14 @@ pub fn build(c: *const Ctx, x: *const attach.Index) error{OutOfMemory}!Out {
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .fidelity = @backingInt(Fidelity.none), .reserved = 0, .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
+        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .fidelity = @backingInt(Fidelity.none), .known = 0, .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
         if (f.signal_kind) |k| {
             row.type_code = @truncate(k & type_mask);
-            if (arrayDims(k)) |d| row.dimensions = @intCast(d) else o.unknown_dims += 1;
+            row.known |= Known.type_code;
+            if (arrayDims(k)) |d| {
+                row.dimensions = @intCast(d);
+                row.known |= Known.dimensions;
+            } else o.unknown_dims += 1;
         }
         ends.n = 0;
         var it = c.refsOf(r, graph.ref_kind.child);
@@ -384,8 +386,9 @@ pub fn build(c: *const Ctx, x: *const attach.Index) error{OutOfMemory}!Out {
                 row.fidelity = @backingInt(fidelity);
                 if (fidelity != .none) {
                     const pts = bends.slice();
+                    if (pts.len == 1) try o.segments.append(gpa, .{ .from = .{ pts[0].x, pts[0].y }, .to = .{ pts[0].x, pts[0].y }, .from_junction = 0, .to_junction = 0 });
                     var k: usize = 1;
-                    while (k < pts.len) : (k += 1) try o.segments.append(gpa, .{ .from = .{ pts[k - 1].x, pts[k - 1].y }, .to = .{ pts[k].x, pts[k].y }, .junction = @backingInt(Junction.none) });
+                    while (k < pts.len) : (k += 1) try o.segments.append(gpa, .{ .from = .{ pts[k - 1].x, pts[k - 1].y }, .to = .{ pts[k].x, pts[k].y }, .from_junction = 0, .to_junction = 0 });
                 }
             } else if (row.ends_count >= min_branch_ends and row.ends_count == ends.n and route.decodeBranch(table, branch)) {
                 fill(x, ends);
@@ -397,8 +400,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index) error{OutOfMemory}!Out {
                         const pts = tree.run(@intCast(k));
                         var q: usize = 1;
                         while (q < pts.len) : (q += 1) {
-                            const j: Junction = if (q + 1 < pts.len and isJunction(tree, pts[q])) .branch else .none;
-                            try o.segments.append(gpa, .{ .from = .{ pts[q - 1].x, pts[q - 1].y }, .to = .{ pts[q].x, pts[q].y }, .junction = @backingInt(j) });
+                            try o.segments.append(gpa, .{ .from = .{ pts[q - 1].x, pts[q - 1].y }, .to = .{ pts[q].x, pts[q].y }, .from_junction = @backingInt(tree.shapeAt(pts[q - 1])), .to_junction = @backingInt(tree.shapeAt(pts[q])) });
                         }
                     }
                 }

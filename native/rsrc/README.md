@@ -25,7 +25,8 @@ from the heap records, `LW_T_EXTENT` from a dry run of emit. The tables of diagr
 (`LW_T_NODE` to `LW_T_DRAW`) are computed together from the objects and references: the nodes and
 their terminals, the wires with their ends and their routes placed on the diagram, the structures
 with their frames and selector ranges, the constants read by their types, the controls of the
-panels, and what a viewer shows, back to front. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
+panels, and what a viewer shows, back to front; the lists their rows own live in `LW_T_DERIVED_WORD` and
+`LW_T_DERIVED_TEXT`. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
 catalogues; where a wire meets a primitive is measured, not read from any file.
 
 Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the

@@ -12,6 +12,7 @@ const none = rows.none;
 pub const Kind = enum(u32) { other, for_loop, while_loop, case, stacked_sequence, flat_sequence, disable, event, timed_loop, in_place, math_script };
 
 pub const Bound = enum(u8) { single, inclusive, open };
+pub const TextForm = enum(u16) { number, text, packed_text };
 
 pub const no_default_frame = 255;
 pub const first_frame_default = 0;
@@ -226,10 +227,18 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
                 const lb = boundOf(s.low_bound);
                 const hb = boundOf(s.high_bound);
                 if (lb == null or hb == null) o.unknown_bounds += 1;
-                var row: rows.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = @backingInt(lb orelse .single), .high_bound = @backingInt(hb orelse .single), .is_text = 0, .text = .empty };
+                var row: rows.CaseRange = .{ .low = s.low, .high = s.high, .low_bound = @backingInt(lb orelse .single), .high_bound = @backingInt(hb orelse .single), .text_form = @backingInt(TextForm.number), .text = .empty };
                 if (strings.items.len != 0) {
-                    row.is_text = 1;
-                    if (s.low >= 0 and s.low < strings.items.len and strings.items[@intCast(s.low)].is_span) row.text = strings.items[@intCast(s.low)].span;
+                    row.text_form = @backingInt(TextForm.text);
+                    if (s.low >= 0 and s.low < strings.items.len) {
+                        const str = strings.items[@intCast(s.low)];
+                        if (str.is_span) {
+                            row.text = str.span;
+                        } else {
+                            row.text_form = @backingInt(TextForm.packed_text);
+                            row.low = @bitCast(str.packed_value);
+                        }
+                    }
                 }
                 try o.ranges.append(gpa, row);
             }

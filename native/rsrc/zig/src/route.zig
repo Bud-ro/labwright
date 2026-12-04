@@ -64,6 +64,8 @@ pub const Direction = enum(u8) {
     }
 };
 
+pub const Shape = enum(u16) { none, cross, down_right, up_right, up_down, origin };
+
 pub const Junction = enum(u8) {
     cross = 0x04,
     down_right = 0x05,
@@ -77,6 +79,15 @@ pub const Junction = enum(u8) {
             0x06 => .up_right,
             0x07 => .up_down,
             else => null,
+        };
+    }
+
+    pub fn shape(j: Junction) Shape {
+        return switch (j) {
+            .cross => .cross,
+            .down_right => .down_right,
+            .up_right => .up_right,
+            .up_down => .up_down,
         };
     }
 
@@ -300,7 +311,13 @@ pub const Tree = struct {
     run_starts: [max_points + 1]u32 = undefined,
     runs: u32 = 0,
     junctions: [max_points]Point = undefined,
+    kinds: [max_points]Shape = undefined,
     n_junctions: u32 = 0,
+
+    pub fn shapeAt(t: *const Tree, p: Point) Shape {
+        for (t.junctions[0..t.n_junctions], t.kinds[0..t.n_junctions]) |j, k| if (j.eql(p)) return k;
+        return .none;
+    }
 
     pub fn run(t: *const Tree, k: u32) []const Point {
         const from = t.run_starts[k];
@@ -356,6 +373,7 @@ pub fn walkBranch(r: *const Branch, start: Point, t: *Tree) void {
                 stack[depth] = p;
                 depth += 1;
                 t.junctions[t.n_junctions] = pos;
+                t.kinds[t.n_junctions] = .origin;
                 t.n_junctions += 1;
             }
         } else if (m == positive_sign or m == negative_sign) {
@@ -370,13 +388,15 @@ pub fn walkBranch(r: *const Branch, start: Point, t: *Tree) void {
             top.next += 1;
         } else {
             const blocked = prev.reverse();
-            const out = Junction.of(m).?.outgoing();
+            const junction = Junction.of(m).?;
+            const out = junction.outgoing();
             var p: Pending = .{ .at = pos, .dirs = undefined, .n = @intCast(out.len - 1), .next = 0 };
             direction = if (out[0] == blocked) .left else out[0];
             for (out[1..], 0..) |d, q| p.dirs[q] = if (d == blocked) .left else d;
             stack[depth] = p;
             depth += 1;
             t.junctions[t.n_junctions] = pos;
+            t.kinds[t.n_junctions] = junction.shape();
             t.n_junctions += 1;
         }
         pos = .{ .x = pos.x +% direction.dx() *% r.lengths[k], .y = pos.y +% direction.dy() *% r.lengths[k] };

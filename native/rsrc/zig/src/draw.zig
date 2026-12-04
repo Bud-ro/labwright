@@ -7,6 +7,7 @@ const wires = @import("wires.zig");
 const constants = @import("constants.zig");
 const types = @import("types.zig");
 const cat = @import("heap_catalogue.zig");
+const derived = @import("derived.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Role = cat.Role;
@@ -19,8 +20,8 @@ pub const Flags = struct {
     pub const error_case = 2;
     pub const hollow = 4;
     pub const centre_dot = 8;
-    pub const border_terminal = 16;
-    pub const terminal_glyph = 32;
+    pub const wire_terminal = 16;
+    pub const glyph = 32;
 };
 
 const max_extent = 8000;
@@ -45,6 +46,7 @@ const State = struct {
     disabled: []bool,
     flags: []u32,
     keep: []bool,
+    resolvable: bool,
 };
 
 fn hideSubtree(s: *State, r: u32) void {
@@ -236,11 +238,47 @@ fn drawsControl(code: u16) bool {
     };
 }
 
-fn integerType(c: *const Ctx, r: u32) bool {
-    const t = c.objects[r].type;
-    if (t == none) return false;
-    const code = c.doc.get(.type)[t].code;
-    return code >= @backingInt(types.Code.i8) and code <= @backingInt(types.Code.u64);
+const TypeKind = enum { unknown, integer, other };
+
+fn codeKind(code: u8) ?TypeKind {
+    return switch (@as(types.Code, @fromBackingInt(code))) {
+        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,
+        .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean, .string, .c_string, .pascal_string, .sub_string, .path, .cluster, .array, .sub_array, .array_data_pointer, .refnum => .other,
+        else => null,
+    };
+}
+
+fn evidenceKind(e: u8) TypeKind {
+    const ev = graph.Evidence;
+    if (e & (ev.foreign | ev.path | ev.items) != 0) return .other;
+    if (e & ev.numeric != 0) return if (e & ev.integer != 0) .integer else .other;
+    return .unknown;
+}
+
+fn ownKind(s: *const State, r: u32) TypeKind {
+    const c = s.c;
+    if (c.facts[r].has_type_desc and c.objects[r].type != none) {
+        if (codeKind(c.doc.get(.type)[c.objects[r].type].code)) |k| return k;
+    }
+    return evidenceKind(c.facts[r].evidence);
+}
+
+fn typeKind(s: *const State, r: u32) TypeKind {
+    const c = s.c;
+    if (s.resolvable and !c.facts[r].has_type_desc and c.isDiagram(r)) {
+        if (c.firstRef(r, graph.ref_kind.dco)) |oid| {
+            const d = c.find(oid);
+            if (d != none) {
+                const k = ownKind(s, d);
+                if (k != .unknown) return k;
+            }
+        }
+    }
+    return ownKind(s, r);
+}
+
+fn integerType(s: *const State, r: u32) bool {
+    return typeKind(s, r) == .integer;
 }
 
 fn inlinedSubViControl(s: *const State, r: u32) bool {
@@ -251,7 +289,7 @@ fn inlinedSubViControl(s: *const State, r: u32) bool {
     while (p != none) : (p = c.parent(p)) {
         const code = c.code(p);
         if (code == class.constant or code == class.terminal_holder) {
-            if (code == class.constant and integerType(c, r)) {
+            if (code == class.constant and integerType(s, r)) {
                 const row = s.k.constant_of[p];
                 if (row != none) {
                     const kind: constants.Kind = @fromBackingInt(s.k.rows[row].kind);
@@ -425,7 +463,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
             const t = s.x.endpointTerminal(e.object);
             if (t == none or !borderClass(c.code(t))) continue;
             const flags = c.objects[t].flags;
-            var f: u32 = Flags.border_terminal;
+            var f: u32 = Flags.wire_terminal;
             if (flags & graph.flag.tunnel_hollow == graph.flag.tunnel_hollow or (dims.get(t) orelse 0) > 1) f |= Flags.hollow;
             if (flags & graph.flag.tunnel_centre_dot == graph.flag.tunnel_centre_dot) f |= Flags.centre_dot;
             s.flags[t] |= f;
@@ -446,7 +484,7 @@ fn glyphs(s: *State) void {
         var depth: u32 = 0;
         while (p != none and role(c, p) != .structure and depth < terminal_limit) : (depth += 1) p = c.parent(p);
         if (p == none or role(c, p) != .structure) continue;
-        s.flags[r] |= Flags.terminal_glyph;
+        s.flags[r] |= Flags.glyph;
         s.keep[r] = true;
     }
 }
@@ -459,7 +497,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
     const flags = try gpa.alloc(u32, n);
     defer gpa.free(flags);
     @memset(flags, 0);
-    var s: State = .{ .c = c, .x = x, .k = k, .w = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags };
+    var s: State = .{ .c = c, .x = x, .k = k, .w = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags, .resolvable = derived.typeJoin(c.doc).resolvable };
     try hiddenFrames(&s);
     try marks(&s);
     const visible = try gpa.alloc(bool, w.wires.items.len);

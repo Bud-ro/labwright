@@ -45,9 +45,11 @@ pub const path_fixed = 12;
 pub const Out = struct {
     rows: []rows.Constant = &.{},
     constant_of: []u32 = &.{},
+    dims: []rows.Word = &.{},
 
     pub fn deinit(o: *Out) void {
         gpa.free(o.rows);
+        gpa.free(o.dims);
         gpa.free(o.constant_of);
     }
 };
@@ -114,6 +116,7 @@ const Builder = struct {
     c: *const Ctx,
     pool: ?rows.TypePool,
     elements: std.ArrayList(rows.Constant) = .empty,
+    dims: std.ArrayList(rows.Word) = .empty,
 
     fn typed(b: *Builder, row: *rows.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
         const all = b.c.doc.get(.type);
@@ -152,14 +155,14 @@ const Builder = struct {
         const element_size = sizeOf(element.code);
         if ((element_size == null and element.code != @backingInt(Code.string)) or flat.len < word * dims) return false;
         var count: u64 = 1;
-        for (0..dims) |d| count *%= std.mem.readInt(u32, flat[word * d ..][0..word], .big);
+        for (0..dims) |d| count = std.math.mul(u64, count, std.mem.readInt(u32, flat[word * d ..][0..word], .big)) catch return false;
         const head = word * dims;
         const empty_padded = count == 0 and flat.len == head + 1 and flat[flat.len - 1] == 0;
         const mark = b.elements.items.len;
         if (element_size) |size| {
-            const expected: u64 = head + count * size;
+            const expected = std.math.add(u64, head, std.math.mul(u64, count, size) catch return false) catch return false;
             if (flat.len != expected and !empty_padded) return false;
-            if (dims == 1) {
+            {
                 for (0..@intCast(count)) |k| {
                     var e: rows.Constant = blank(none, element_row);
                     e.by_type = 1;
@@ -189,7 +192,7 @@ const Builder = struct {
                     b.elements.shrinkRetainingCapacity(mark);
                     return false;
                 }
-                if (dims == 1) {
+                {
                     var e: rows.Constant = blank(none, element_row);
                     e.by_type = 1;
                     e.kind = @backingInt(Kind.text);
@@ -205,6 +208,9 @@ const Builder = struct {
             }
         }
         row.kind = @backingInt(Kind.array);
+        row.dims_first = @intCast(b.dims.items.len);
+        row.dims_count = dims;
+        for (0..dims) |d| try b.dims.append(gpa, .{ .value = std.mem.readInt(u32, flat[word * d ..][0..word], .big) });
         row.elements_first = @intCast(mark);
         row.elements_count = @intCast(b.elements.items.len - mark);
         return true;
@@ -212,7 +218,7 @@ const Builder = struct {
 };
 
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0 };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .reserved2 = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0 };
 }
 
 fn printable(c: u8) bool {
@@ -251,7 +257,7 @@ pub fn relativePathBody(bytes: []const u8) ?Span {
 }
 
 fn subtreeHasItems(c: *const Ctx, r: u32, depth: u32) bool {
-    if (c.facts[r].string_table != none) return true;
+    if (c.facts[r].string_table != none and @import("controls.zig").validItems(c.recordBytes(c.facts[r].string_table))) return true;
     if (depth >= item_depth) return false;
     var it = c.children(r);
     while (it.next()) |k| if (subtreeHasItems(c, k, depth + 1)) return true;
@@ -290,6 +296,7 @@ pub fn walkText(c: *const Ctx, rec_row: u32) ?Span {
 pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
     var b: Builder = .{ .c = c, .pool = pool };
     defer b.elements.deinit(gpa);
+    defer b.dims.deinit(gpa);
     var list: std.ArrayList(rows.Constant) = .empty;
     defer list.deinit(gpa);
     const constant_of = try gpa.alloc(u32, c.objects.len);
@@ -347,7 +354,9 @@ pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
         if (row.kind == @backingInt(Kind.array)) row.elements_first += base;
     }
     try list.appendSlice(gpa, b.elements.items);
-    return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of };
+    const dims = try b.dims.toOwnedSlice(gpa);
+    errdefer gpa.free(dims);
+    return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .dims = dims };
 }
 
 fn guess(c: *const Ctx, r: u32, f: Flat, row: *rows.Constant) void {

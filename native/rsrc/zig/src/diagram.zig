@@ -19,7 +19,7 @@ const tags = struct {
     const vctp = rows.fourcc("VCTP");
 };
 
-pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw };
+pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text };
 
 pub const Result = struct {
     blocks: [tables.len]?*Block = @splat(null),
@@ -103,6 +103,8 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     out.blocks[7] = try block(rows.CaseRange, s.ranges.items);
     out.blocks[8] = try block(rows.Constant, k.rows);
     out.blocks[9] = try block(rows.Control, p.rows);
+    out.blocks[11] = try block(rows.Word, k.dims);
+    out.blocks[12] = try block(rows.Text, p.items);
     return out;
 }
 

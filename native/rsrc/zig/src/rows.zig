@@ -1,5 +1,5 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 5;
+pub const abi: u32 = 6;
 pub const no_table: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
@@ -61,6 +61,8 @@ pub const Table = enum(u16) {
     constant,
     control,
     draw,
+    derived_word,
+    derived_text,
     tag,
     class,
     attribute,
@@ -142,6 +144,8 @@ pub const Table = enum(u16) {
             .constant => Constant,
             .control => Control,
             .draw => Draw,
+            .derived_word => Word,
+            .derived_text => Text,
             .tag => Tag,
             .class => Class,
             .attribute => Attribute,
@@ -239,15 +243,15 @@ pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32,
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };
 pub const Extent = extern struct { table: u16, reserved: u16, row: u32, at: u32, len: u32 };
 pub const Node = extern struct { object: u32, kind: u32, what: u32, frame: u32, terminals_first: u32, terminals_count: u32, text: Span, path: Span };
-pub const Terminal = extern struct { object: u32, node: u32, index: u32, wire: u32, stands_for: u32, type: u32, direction: u8, role: u8, auto_index: u8, has_attach: u8, attach: [2]i32, rect: [4]i32 };
-pub const Wire = extern struct { object: u32, type_code: u8, dimensions: u8, fidelity: u8, reserved: u8, source: u32, ends_first: u32, ends_count: u32, segments_first: u32, segments_count: u32 };
+pub const Terminal = extern struct { object: u32, node: u32, index: u32, wire: u32, stands_for: u32, type: u32, direction: u8, role: u8, flags: u8, reserved: u8, pair: u32, attach: [2]i32, rect: [4]i32 };
+pub const Wire = extern struct { object: u32, type_code: u8, dimensions: u8, fidelity: u8, known: u8, source: u32, ends_first: u32, ends_count: u32, segments_first: u32, segments_count: u32 };
 pub const WireEnd = extern struct { wire: u32, terminal: u32, object: u32, oid: u32 };
-pub const WireSegment = extern struct { from: [2]i32, to: [2]i32, junction: u32 };
+pub const WireSegment = extern struct { from: [2]i32, to: [2]i32, from_junction: u16, to_junction: u16 };
 pub const Structure = extern struct { object: u32, kind: u32, frames_first: u32, frames_count: u32, shown: u32, default_frame: u32 };
 pub const Frame = extern struct { object: u32, structure: u32, index: u32, ranges_first: u32, ranges_count: u32 };
-pub const CaseRange = extern struct { low: i32, high: i32, low_bound: u8, high_bound: u8, is_text: u16, text: Span };
-pub const Constant = extern struct { object: u32, type: u32, kind: u8, by_type: u8, reserved: u16, integer: i64, number: f64, text: Span, raw: Span, elements_first: u32, elements_count: u32, dims_first: u32, dims_count: u32 };
-pub const Control = extern struct { object: u32, display: u32, type: u32, pane_terminal: u32, indicator: u8, has_range: u8, reserved: u16, minimum: f64, maximum: f64, items_first: u32, items_count: u32, diagram_terminal: u32 };
+pub const CaseRange = extern struct { low: i32, high: i32, low_bound: u8, high_bound: u8, text_form: u16, text: Span };
+pub const Constant = extern struct { object: u32, type: u32, kind: u8, by_type: u8, reserved: u16, reserved2: u32, integer: i64, number: f64, text: Span, raw: Span, elements_first: u32, elements_count: u32, dims_first: u32, dims_count: u32 };
+pub const Control = extern struct { object: u32, display: u32, type: u32, pane_terminal: u32, indicator: u8, range: u8, reserved: u16, items_first: u32, items_count: u32, diagram_terminal: u32, minimum: f64, maximum: f64 };
 pub const Draw = extern struct { object: u32, flags: u32 };
 pub const Tag = extern struct { tag: u32, body_table: u16, reserved: u16, name: [*:0]const u8, doc: [*:0]const u8 };
 pub const Class = extern struct { code: u16, heap: u16, role: u16, standing: u16, name: [*:0]const u8 };
@@ -255,7 +259,7 @@ pub const Attribute = extern struct { id: u16, space: u16, value: u16, standing:
 pub const TypeCode = extern struct { code: u8, shape: u8, standing: u16, reserved: u32, name: [*:0]const u8 };
 pub const LinkKind = extern struct { kind: u32, standing: u32, name: [*:0]const u8 };
 pub const Primitive = extern struct { id: u32, standing: u32, name: [*:0]const u8, basis: [*:0]const u8 };
-pub const PrimitiveTerminal = extern struct { id: u32, terminal: u16, size: [2]i16, offset: [2]i16 };
+pub const PrimitiveTerminal = extern struct { id: u32, terminal: u16, by_class: u16, size: [2]i16, offset: [2]i16 };
 pub const RuleInfo = extern struct { rule: u16, table: u16, reserved: u32, name: [*:0]const u8, doc: [*:0]const u8 };
 
 pub const Standing = enum(u16) { unnamed, shape_only, inferred, confirmed };
