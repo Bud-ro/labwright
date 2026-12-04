@@ -76,7 +76,7 @@ bool _same(Object? a, Object? b) => a == b || (a is double && b is double && a.i
     try {
       doc = RsrcDocument.parse(File(path).readAsBytesSync());
     } on RsrcException catch (e) {
-      if (e.status != LwStatus.notRsrc) mismatches.add('$path: ${e.status.name}');
+      if (e.status != LwStatus.notRsrc && e.status != LwStatus.noFileInside) mismatches.add('$path: ${e.status.name}');
       continue;
     }
     walk(doc, path);

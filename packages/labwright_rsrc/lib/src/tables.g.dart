@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 11;
+const int lwAbiVersion = 12;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -30,7 +30,10 @@ enum LwStatus {
   bufferTooSmall(4),
 
   /// lw_edit_commit: the new tables do not describe a file; see lw_refusal.
-  invalidEdit(5);
+  invalidEdit(5),
+
+  /// The bytes are a PNG that carries no RSRC file.
+  noFileInside(6);
 
   const LwStatus(this.value);
   final int value;
@@ -472,7 +475,7 @@ enum LwHeapKind {
 enum LwNodeKind {
   other(0),
 
-  /// A built-in function. what: key of LW_T_PRIMITIVE.
+  /// A built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form.
   primitive(1),
 
   /// A call of another file. what: row of LW_T_LINK naming it, or LW_NONE.
@@ -702,8 +705,78 @@ extension type const LwDrawFlags(int bits) {
 
   /// A terminal drawn as a glyph on a structure's border.
   static const glyph = LwDrawFlags(32);
+
+  /// One of the rectangles an array shell wraps its elements in; `rect` is that rectangle.
+  static const shellWrap = LwDrawFlags(64);
+
+  /// A label of a panel.
+  static const label = LwDrawFlags(128);
   bool has(LwDrawFlags flag) => bits & flag.bits != 0;
   LwDrawFlags operator |(LwDrawFlags other) => LwDrawFlags(bits | other.bits);
+}
+
+/// The values of `lw_object_flags`.
+extension type const LwObjectFlags(int bits) {
+  /// A control that shows a value and does not take one.
+  static const indicator = LwObjectFlags(1);
+  static const labelHidden = LwObjectFlags(8);
+  static const labelNoBacking = LwObjectFlags(2048);
+
+  /// A terminal that takes its wire's value.
+  static const input = LwObjectFlags(16384);
+
+  /// A terminal that takes its wire's value.
+  static const sink = LwObjectFlags(32768);
+
+  /// On Build Array: inputs are joined; on a loop condition: stop if true.
+  static const concatenate = LwObjectFlags(65536);
+  static const tunnelCentreDot = LwObjectFlags(3145728);
+  static const convertLegacy = LwObjectFlags(4194304);
+
+  /// A terminal drawn without its glyph.
+  static const glyphHidden = LwObjectFlags(8388608);
+
+  /// On a case structure: the selector ignores letter case.
+  static const tunnelHollow = LwObjectFlags(16777216);
+  static const readLines = LwObjectFlags(67108864);
+  bool has(LwObjectFlags flag) => bits & flag.bits != 0;
+  LwObjectFlags operator |(LwObjectFlags other) => LwObjectFlags(bits | other.bits);
+}
+
+/// The values of `lw_object_text_kind`.
+enum LwObjectTextKind {
+  /// Its description.
+  help(0),
+
+  /// Its tip strip.
+  tip(1),
+
+  /// A caption shown in place of its label.
+  caption(2),
+
+  /// A format string for its value.
+  format(3),
+  plotName(4),
+
+  /// The function a foreign call names.
+  symbol(5),
+  method(6),
+  itemLabel(7);
+
+  const LwObjectTextKind(this.value);
+  final int value;
+  static LwObjectTextKind of(int value) => values[value];
+}
+
+/// The values of `lw_label_flags`.
+extension type const LwLabelFlags(int bits) {
+  static const hidden = LwLabelFlags(1);
+  static const centred = LwLabelFlags(2);
+  static const inset = LwLabelFlags(4);
+  static const noBacking = LwLabelFlags(8);
+  static const bold = LwLabelFlags(16);
+  bool has(LwLabelFlags flag) => bits & flag.bits != 0;
+  LwLabelFlags operator |(LwLabelFlags other) => LwLabelFlags(bits | other.bits);
 }
 
 /// The values of `lw_path_base`.
@@ -1119,7 +1192,7 @@ enum LwTable {
   /// The controls and indicators of a panel.
   controls(LwLayer.derived),
 
-  /// What a viewer shows, back to front.
+  /// What a viewer shows, back to front, for each diagram and each panel.
   draws(LwLayer.derived),
 
   /// Lists of numbers owned by rows of derived tables.
@@ -1133,6 +1206,21 @@ enum LwTable {
 
   /// The terminals of the connector pane.
   paneSlots(LwLayer.derived),
+
+  /// One row: what the file is.
+  summaries(LwLayer.derived),
+
+  /// Per section, how much of it the library understands.
+  coverages(LwLayer.derived),
+
+  /// The texts objects carry besides their label.
+  objectTexts(LwLayer.derived),
+
+  /// How each label is set.
+  labels(LwLayer.derived),
+
+  /// The font runs of the labels.
+  textRuns(LwLayer.derived),
 
   /// What the library knows of each section tag.
   tags(LwLayer.catalogue),
@@ -1336,7 +1424,7 @@ mixin _LwDocumentTables {
   /// The controls and indicators of a panel.
   LwControlRows get controls => _view(LwTable.controls, LwControlRows.rowSize, LwControlRows._);
 
-  /// What a viewer shows, back to front.
+  /// What a viewer shows, back to front, for each diagram and each panel.
   LwDrawRows get draws => _view(LwTable.draws, LwDrawRows.rowSize, LwDrawRows._);
 
   /// Lists of numbers owned by rows of derived tables.
@@ -1350,6 +1438,21 @@ mixin _LwDocumentTables {
 
   /// The terminals of the connector pane.
   LwPaneSlotRows get paneSlots => _view(LwTable.paneSlots, LwPaneSlotRows.rowSize, LwPaneSlotRows._);
+
+  /// One row: what the file is.
+  LwSummaryRows get summaries => _view(LwTable.summaries, LwSummaryRows.rowSize, LwSummaryRows._);
+
+  /// Per section, how much of it the library understands.
+  LwCoverageRows get coverages => _view(LwTable.coverages, LwCoverageRows.rowSize, LwCoverageRows._);
+
+  /// The texts objects carry besides their label.
+  LwObjectTextRows get objectTexts => _view(LwTable.objectTexts, LwObjectTextRows.rowSize, LwObjectTextRows._);
+
+  /// How each label is set.
+  LwLabelRows get labels => _view(LwTable.labels, LwLabelRows.rowSize, LwLabelRows._);
+
+  /// The font runs of the labels.
+  LwTextRunRows get textRuns => _view(LwTable.textRuns, LwTextRunRows.rowSize, LwTextRunRows._);
 
   /// The rows of [table], which is a stored or derived table.
   LwRows rowsOf(LwTable table) => switch (table) {
@@ -1411,6 +1514,11 @@ mixin _LwDocumentTables {
     LwTable.derivedTexts => derivedTexts,
     LwTable.linkPaths => linkPaths,
     LwTable.paneSlots => paneSlots,
+    LwTable.summaries => summaries,
+    LwTable.coverages => coverages,
+    LwTable.objectTexts => objectTexts,
+    LwTable.labels => labels,
+    LwTable.textRuns => textRuns,
     _ => throw ArgumentError.value(table, 'table', 'a catalogue table; see LwCatalogue.rowsOf'),
   };
 }
@@ -6708,7 +6816,7 @@ final class LwObjectRows extends LwRows {
   /// Values: [LwClassRole].
   int role(int i) => _u8[i * 76 + 19];
 
-  /// Its objFlags attribute.
+  /// Its objFlags attribute; lw_object_flags names the bits whose meaning is known. Values: [LwObjectFlags].
   int flags(int i) => _u32[i * 19 + 5];
 
   /// Left edge.
@@ -6810,8 +6918,8 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// Values: [LwClassRole].
   LwClassRole get role => LwClassRole.of(_r.$1.role(_r.$2));
 
-  /// Its objFlags attribute.
-  int get flags => _r.$1.flags(_r.$2);
+  /// Its objFlags attribute; lw_object_flags names the bits whose meaning is known. Values: [LwObjectFlags].
+  LwObjectFlags get flags => LwObjectFlags(_r.$1.flags(_r.$2));
 
   /// Left edge.
   int get left => _r.$1.left(_r.$2);
@@ -6941,7 +7049,7 @@ final class LwExtentRows extends LwRows {
   @override
   LwTable get tableId => LwTable.extents;
   @override
-  List<String> get fieldNames => const ['table', 'reserved', 'row', 'at', 'len'];
+  List<String> get fieldNames => const ['table', 'field', 'row', 'at', 'len'];
   LwExtent operator [](int i) => LwExtent._((this, i));
 
   /// The table of the stored row.
@@ -6950,8 +7058,8 @@ final class LwExtentRows extends LwRows {
     return t < LwTable.values.length ? LwTable.values[t] : null;
   }
 
-  /// Zero.
-  int reserved(int i) => _u16[i * 8 + 1];
+  /// Index into the table's fields, or LW_NO_FIELD for the row as a whole.
+  int fieldIndex(int i) => _u16[i * 8 + 1];
 
   /// The stored row.
   int row(int i) => _u32[i * 4 + 1];
@@ -6964,7 +7072,7 @@ final class LwExtentRows extends LwRows {
   @override
   Object? field(int i, int f) => switch (f) {
     0 => _u16[i * 8],
-    1 => reserved(i),
+    1 => fieldIndex(i),
     2 => row(i),
     3 => at(i),
     4 => len(i),
@@ -6980,8 +7088,8 @@ extension type const LwExtent._((LwExtentRows, int) _r) {
   /// The table of the stored row.
   LwTable? get table => _r.$1.table(_r.$2);
 
-  /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  /// Index into the table's fields, or LW_NO_FIELD for the row as a whole.
+  int get fieldIndex => _r.$1.fieldIndex(_r.$2);
 
   /// The stored row.
   int get row => _r.$1.row(_r.$2);
@@ -7028,7 +7136,7 @@ final class LwNodeRows extends LwRows {
   /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL or LW_T_TERMINAL; LW_NONE when none.
   int what(int i) => _u32[i * 16 + 2];
 
-  /// By kind: for a border node, lw_border_kind.
+  /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
   int variant(int i) => _u32[i * 16 + 3];
 
   /// The frame that most closely encloses it. Rows of [LwFrameRows].
@@ -7092,7 +7200,7 @@ extension type const LwNode._((LwNodeRows, int) _r) {
   /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL or LW_T_TERMINAL; LW_NONE when none.
   int get what => _r.$1.what(_r.$2);
 
-  /// By kind: for a border node, lw_border_kind.
+  /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
   int get variant => _r.$1.variant(_r.$2);
 
   /// The frame that most closely encloses it. Rows of [LwFrameRows].
@@ -7140,7 +7248,7 @@ final class LwTerminalRows extends LwRows {
       _u8 = rows.bytes,
       _i32 = _i32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 76;
+  static const int rowSize = 80;
   final Uint32List _u32;
   final Uint8List _u8;
   final Int32List _i32;
@@ -7162,6 +7270,7 @@ final class LwTerminalRows extends LwRows {
     'frame',
     'border',
     'part_flags',
+    'glyph',
     'name',
     'attach_x',
     'attach_y',
@@ -7173,67 +7282,70 @@ final class LwTerminalRows extends LwRows {
   LwTerminal operator [](int i) => LwTerminal._((this, i));
 
   /// The object a wire end names. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 19];
+  int object(int i) => _u32[i * 20];
 
   /// The node that owns it. Rows of [LwNodeRows].
-  int node(int i) => _u32[i * 19 + 1];
+  int node(int i) => _u32[i * 20 + 1];
 
   /// Its place among the node's terminals.
-  int index(int i) => _u32[i * 19 + 2];
+  int index(int i) => _u32[i * 20 + 2];
 
   /// The wire attached to it, or LW_NONE. Rows of [LwWireRows].
-  int wire(int i) => _u32[i * 19 + 3];
+  int wire(int i) => _u32[i * 20 + 3];
 
   /// The object its dcoRef names, or LW_NONE. Rows of [LwObjectRows].
-  int standsFor(int i) => _u32[i * 19 + 4];
+  int standsFor(int i) => _u32[i * 20 + 4];
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
-  int type(int i) => _u32[i * 19 + 5];
+  int type(int i) => _u32[i * 20 + 5];
 
   /// Values: [LwDirection].
-  int direction(int i) => _u8[i * 76 + 24];
+  int direction(int i) => _u8[i * 80 + 24];
 
   /// Values: [LwTerminalRole].
-  int role(int i) => _u8[i * 76 + 25];
+  int role(int i) => _u8[i * 80 + 25];
 
   /// Values: [LwTerminalFlags].
-  int flags(int i) => _u8[i * 76 + 26];
+  int flags(int i) => _u8[i * 80 + 26];
 
   /// Zero.
-  int reserved(int i) => _u8[i * 76 + 27];
+  int reserved(int i) => _u8[i * 80 + 27];
 
   /// The terminal it works with, or LW_NONE. Rows of [LwTerminalRows].
-  int pair(int i) => _u32[i * 19 + 7];
+  int pair(int i) => _u32[i * 20 + 7];
 
   /// The frame it faces: the inner side's frame on a structure's border, else its node's frame. Rows of [LwFrameRows].
-  int frame(int i) => _u32[i * 19 + 8];
+  int frame(int i) => _u32[i * 20 + 8];
 
   /// The border object of a structure it is one side of, or LW_NONE. Rows of [LwObjectRows].
-  int border(int i) => _u32[i * 19 + 9];
+  int border(int i) => _u32[i * 20 + 9];
 
-  /// The objFlags of the part that draws it, 0 when it has none.
-  int partFlags(int i) => _u32[i * 19 + 10];
+  /// The objFlags of the part that draws it, 0 when it has none. Values: [LwObjectFlags].
+  int partFlags(int i) => _u32[i * 20 + 10];
+
+  /// The code of the picture drawn for it (its termBMPs attribute); LW_NONE when none.
+  int glyph(int i) => _u32[i * 20 + 11];
 
   /// The name of the cluster member or parameter it carries, platform code page; empty when none.
-  LwSpan name(int i) => LwSpan(_u32[i * 19 + 11] << _wordBits | _u32[i * 19 + 12]);
+  LwSpan name(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
 
   /// Where a wire meets it, diagram coordinates.
-  int attachX(int i) => _i32[i * 19 + 13];
+  int attachX(int i) => _i32[i * 20 + 14];
 
   /// Where a wire meets it, diagram coordinates.
-  int attachY(int i) => _i32[i * 19 + 14];
+  int attachY(int i) => _i32[i * 20 + 15];
 
   /// Left edge of the terminal.
-  int left(int i) => _i32[i * 19 + 15];
+  int left(int i) => _i32[i * 20 + 16];
 
   /// Top edge of the terminal.
-  int top(int i) => _i32[i * 19 + 16];
+  int top(int i) => _i32[i * 20 + 17];
 
   /// Right edge of the terminal.
-  int right(int i) => _i32[i * 19 + 17];
+  int right(int i) => _i32[i * 20 + 18];
 
   /// Bottom edge of the terminal.
-  int bottom(int i) => _i32[i * 19 + 18];
+  int bottom(int i) => _i32[i * 20 + 19];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
@@ -7250,14 +7362,15 @@ final class LwTerminalRows extends LwRows {
     11 => frame(i),
     12 => border(i),
     13 => partFlags(i),
-    14 => name(i),
-    15 => attachX(i),
-    16 => attachY(i),
-    17 => left(i),
-    18 => top(i),
-    19 => right(i),
-    20 => bottom(i),
-    _ => throw RangeError.range(f, 0, 20, 'f'),
+    14 => glyph(i),
+    15 => name(i),
+    16 => attachX(i),
+    17 => attachY(i),
+    18 => left(i),
+    19 => top(i),
+    20 => right(i),
+    21 => bottom(i),
+    _ => throw RangeError.range(f, 0, 21, 'f'),
   };
 }
 
@@ -7337,8 +7450,11 @@ extension type const LwTerminal._((LwTerminalRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.objects[at];
   }
 
-  /// The objFlags of the part that draws it, 0 when it has none.
-  int get partFlags => _r.$1.partFlags(_r.$2);
+  /// The objFlags of the part that draws it, 0 when it has none. Values: [LwObjectFlags].
+  LwObjectFlags get partFlags => LwObjectFlags(_r.$1.partFlags(_r.$2));
+
+  /// The code of the picture drawn for it (its termBMPs attribute); LW_NONE when none.
+  int get glyph => _r.$1.glyph(_r.$2);
 
   /// The name of the cluster member or parameter it carries, platform code page; empty when none.
   LwSpan get name => _r.$1.name(_r.$2);
@@ -7959,7 +8075,7 @@ final class LwConstantRows extends LwRows {
     'raw',
     'label',
     'label_short',
-    'reserved3',
+    'format',
     'elements',
     'dims',
   ];
@@ -8001,8 +8117,8 @@ final class LwConstantRows extends LwRows {
   /// That label packed in a number, as lw_object.short_text; else 0.
   int labelShort(int i) => _u32[i * 20 + 14];
 
-  /// Zero.
-  int reserved3(int i) => _u32[i * 20 + 15];
+  /// How it is shown: its formatStyle attribute, characters packed as short_text; 0 when none.
+  int format(int i) => _u32[i * 20 + 15];
 
   /// The elements of an array. Rows of [LwConstantRows].
   int elementsFirst(int i) => _u32[i * 20 + 16];
@@ -8025,7 +8141,7 @@ final class LwConstantRows extends LwRows {
     9 => raw(i),
     10 => label(i),
     11 => labelShort(i),
-    12 => reserved3(i),
+    12 => format(i),
     13 => (elementsFirst(i), elementsCount(i)),
     14 => (dimsFirst(i), dimsCount(i)),
     _ => throw RangeError.range(f, 0, 14, 'f'),
@@ -8083,8 +8199,8 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   /// That label packed in a number, as lw_object.short_text; else 0.
   int get labelShort => _r.$1.labelShort(_r.$2);
 
-  /// Zero.
-  int get reserved3 => _r.$1.reserved3(_r.$2);
+  /// How it is shown: its formatStyle attribute, characters packed as short_text; 0 when none.
+  int get format => _r.$1.format(_r.$2);
 
   /// The elements of an array. Rows of [LwConstantRows].
   int get elementsFirst => _r.$1.elementsFirst(_r.$2);
@@ -8235,29 +8351,47 @@ extension type const LwControl._((LwControlRows, int) _r) {
   double get maximum => _r.$1.maximum(_r.$2);
 }
 
-/// What a viewer shows, back to front.
+/// What a viewer shows, back to front, for each diagram and each panel.
 final class LwDrawRows extends LwRows {
   LwDrawRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
+      _i32 = _i32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 8;
+  static const int rowSize = 24;
   final Uint32List _u32;
+  final Int32List _i32;
   @override
   LwTable get tableId => LwTable.draws;
   @override
-  List<String> get fieldNames => const ['object', 'flags'];
+  List<String> get fieldNames => const ['object', 'flags', 'left', 'top', 'right', 'bottom'];
   LwDraw operator [](int i) => LwDraw._((this, i));
 
   /// The object drawn. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 2];
+  int object(int i) => _u32[i * 6];
 
   /// Values: [LwDrawFlags].
-  int flags(int i) => _u32[i * 2 + 1];
+  int flags(int i) => _u32[i * 6 + 1];
+
+  /// Left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object.
+  int left(int i) => _i32[i * 6 + 2];
+
+  /// Top edge of what is drawn.
+  int top(int i) => _i32[i * 6 + 3];
+
+  /// Right edge of what is drawn.
+  int right(int i) => _i32[i * 6 + 4];
+
+  /// Bottom edge of what is drawn.
+  int bottom(int i) => _i32[i * 6 + 5];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
     1 => flags(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
+    2 => left(i),
+    3 => top(i),
+    4 => right(i),
+    5 => bottom(i),
+    _ => throw RangeError.range(f, 0, 5, 'f'),
   };
 }
 
@@ -8275,6 +8409,18 @@ extension type const LwDraw._((LwDrawRows, int) _r) {
 
   /// Values: [LwDrawFlags].
   LwDrawFlags get flags => LwDrawFlags(_r.$1.flags(_r.$2));
+
+  /// Left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object.
+  int get left => _r.$1.left(_r.$2);
+
+  /// Top edge of what is drawn.
+  int get top => _r.$1.top(_r.$2);
+
+  /// Right edge of what is drawn.
+  int get right => _r.$1.right(_r.$2);
+
+  /// Bottom edge of what is drawn.
+  int get bottom => _r.$1.bottom(_r.$2);
 }
 
 /// Lists of numbers owned by rows of derived tables.
@@ -8450,6 +8596,339 @@ extension type const LwPaneSlot._((LwPaneSlotRows, int) _r) {
 
   /// The slot's flag word in the pane's type.
   int get flags => _r.$1.flags(_r.$2);
+}
+
+/// One row: what the file is.
+final class LwSummaryRows extends LwRows {
+  LwSummaryRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      _u16 = _u16Of(rows.bytes),
+      _u8 = rows.bytes,
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 40;
+  final Uint32List _u32;
+  final Uint16List _u16;
+  final Uint8List _u8;
+  @override
+  LwTable get tableId => LwTable.summaries;
+  @override
+  List<String> get fieldNames => const [
+    'name',
+    'title',
+    'version',
+    'major',
+    'minor',
+    'patch',
+    'libraries',
+    'diagram',
+    'panel',
+  ];
+  LwSummary operator [](int i) => LwSummary._((this, i));
+
+  /// The file's name as it records it, platform code page.
+  LwSpan name(int i) => LwSpan(_u32[i * 10] << _wordBits | _u32[i * 10 + 1]);
+
+  /// Its window title, platform code page; empty when it has none.
+  LwSpan title(int i) => LwSpan(_u32[i * 10 + 2] << _wordBits | _u32[i * 10 + 3]);
+
+  /// The LabVIEW that saved it, or LW_NONE. Rows of [LwVersionRows].
+  int version(int i) => _u32[i * 10 + 4];
+
+  /// That version in numbers.
+  int major(int i) => _u16[i * 20 + 10];
+
+  /// That version in numbers.
+  int minor(int i) => _u8[i * 40 + 22];
+
+  /// That version in numbers.
+  int patch(int i) => _u8[i * 40 + 23];
+
+  /// The libraries that own it, outermost first. Rows of [LwDerivedTextRows].
+  int librariesFirst(int i) => _u32[i * 10 + 6];
+  int librariesCount(int i) => _u32[i * 10 + 7];
+
+  /// The root of its main block diagram, or LW_NONE. Rows of [LwObjectRows].
+  int diagram(int i) => _u32[i * 10 + 8];
+
+  /// The root of its main front panel, or LW_NONE. Rows of [LwObjectRows].
+  int panel(int i) => _u32[i * 10 + 9];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => name(i),
+    1 => title(i),
+    2 => version(i),
+    3 => major(i),
+    4 => minor(i),
+    5 => patch(i),
+    6 => (librariesFirst(i), librariesCount(i)),
+    7 => diagram(i),
+    8 => panel(i),
+    _ => throw RangeError.range(f, 0, 8, 'f'),
+  };
+}
+
+/// One row of [LwSummaryRows].
+extension type const LwSummary._((LwSummaryRows, int) _r) {
+  LwSummaryRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The file's name as it records it, platform code page.
+  LwSpan get name => _r.$1.name(_r.$2);
+  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+
+  /// Its window title, platform code page; empty when it has none.
+  LwSpan get title => _r.$1.title(_r.$2);
+  String get titleText => _r.$1.document!.text(_r.$1.title(_r.$2));
+
+  /// The LabVIEW that saved it, or LW_NONE. Rows of [LwVersionRows].
+  int get version => _r.$1.version(_r.$2);
+  LwVersion? get versionRow {
+    final at = _r.$1.version(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.versions[at];
+  }
+
+  /// That version in numbers.
+  int get major => _r.$1.major(_r.$2);
+
+  /// That version in numbers.
+  int get minor => _r.$1.minor(_r.$2);
+
+  /// That version in numbers.
+  int get patch => _r.$1.patch(_r.$2);
+
+  /// The libraries that own it, outermost first. Rows of [LwDerivedTextRows].
+  int get librariesFirst => _r.$1.librariesFirst(_r.$2);
+  int get librariesCount => _r.$1.librariesCount(_r.$2);
+  LwDerivedText librariesAt(int i) => _r.$1.document!.derivedTexts[librariesFirst + i];
+
+  /// The root of its main block diagram, or LW_NONE. Rows of [LwObjectRows].
+  int get diagram => _r.$1.diagram(_r.$2);
+  LwObject? get diagramRow {
+    final at = _r.$1.diagram(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.objects[at];
+  }
+
+  /// The root of its main front panel, or LW_NONE. Rows of [LwObjectRows].
+  int get panel => _r.$1.panel(_r.$2);
+  LwObject? get panelRow {
+    final at = _r.$1.panel(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.objects[at];
+  }
+}
+
+/// Per section, how much of it the library understands.
+final class LwCoverageRows extends LwRows {
+  LwCoverageRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 12;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.coverages;
+  @override
+  List<String> get fieldNames => const ['section', 'bytes', 'undecoded'];
+  LwCoverage operator [](int i) => LwCoverage._((this, i));
+
+  /// The section. Rows of [LwSectionRows].
+  int section(int i) => _u32[i * 3];
+
+  /// The length of its body, inflated.
+  int bytes(int i) => _u32[i * 3 + 1];
+
+  /// How many of those the library stores without understanding.
+  int undecoded(int i) => _u32[i * 3 + 2];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => section(i),
+    1 => bytes(i),
+    2 => undecoded(i),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
+  };
+}
+
+/// One row of [LwCoverageRows].
+extension type const LwCoverage._((LwCoverageRows, int) _r) {
+  LwCoverageRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The section. Rows of [LwSectionRows].
+  int get section => _r.$1.section(_r.$2);
+  LwSection? get sectionRow {
+    final at = _r.$1.section(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.sections[at];
+  }
+
+  /// The length of its body, inflated.
+  int get bytes => _r.$1.bytes(_r.$2);
+
+  /// How many of those the library stores without understanding.
+  int get undecoded => _r.$1.undecoded(_r.$2);
+}
+
+/// The texts objects carry besides their label.
+final class LwObjectTextRows extends LwRows {
+  LwObjectTextRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 16;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.objectTexts;
+  @override
+  List<String> get fieldNames => const ['object', 'kind', 'text'];
+  LwObjectText operator [](int i) => LwObjectText._((this, i));
+
+  /// The object the text belongs to, after the rules that hand a text to the object it describes. Rows of [LwObjectRows].
+  int object(int i) => _u32[i * 4];
+
+  /// Values: [LwObjectTextKind].
+  int kind(int i) => _u32[i * 4 + 1];
+
+  /// Platform code page.
+  LwSpan text(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => object(i),
+    1 => kind(i),
+    2 => text(i),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
+  };
+}
+
+/// One row of [LwObjectTextRows].
+extension type const LwObjectText._((LwObjectTextRows, int) _r) {
+  LwObjectTextRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The object the text belongs to, after the rules that hand a text to the object it describes. Rows of [LwObjectRows].
+  int get object => _r.$1.object(_r.$2);
+  LwObject? get objectRow {
+    final at = _r.$1.object(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.objects[at];
+  }
+
+  /// Values: [LwObjectTextKind].
+  LwObjectTextKind get kind => LwObjectTextKind.of(_r.$1.kind(_r.$2));
+
+  /// Platform code page.
+  LwSpan get text => _r.$1.text(_r.$2);
+  String get textText => _r.$1.document!.text(_r.$1.text(_r.$2));
+}
+
+/// How each label is set.
+final class LwLabelRows extends LwRows {
+  LwLabelRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 24;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.labels;
+  @override
+  List<String> get fieldNames => const ['object', 'owner', 'flags', 'font', 'runs'];
+  LwLabel operator [](int i) => LwLabel._((this, i));
+
+  /// The label. Rows of [LwObjectRows].
+  int object(int i) => _u32[i * 6];
+
+  /// The object it labels, or LW_NONE. Rows of [LwObjectRows].
+  int owner(int i) => _u32[i * 6 + 1];
+
+  /// Values: [LwLabelFlags].
+  int flags(int i) => _u32[i * 6 + 2];
+
+  /// The font of its first run, or LW_NONE. Rows of [LwFontRows].
+  int font(int i) => _u32[i * 6 + 3];
+
+  /// Its font runs. Rows of [LwTextRunRows].
+  int runsFirst(int i) => _u32[i * 6 + 4];
+  int runsCount(int i) => _u32[i * 6 + 5];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => object(i),
+    1 => owner(i),
+    2 => flags(i),
+    3 => font(i),
+    4 => (runsFirst(i), runsCount(i)),
+    _ => throw RangeError.range(f, 0, 4, 'f'),
+  };
+}
+
+/// One row of [LwLabelRows].
+extension type const LwLabel._((LwLabelRows, int) _r) {
+  LwLabelRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The label. Rows of [LwObjectRows].
+  int get object => _r.$1.object(_r.$2);
+  LwObject? get objectRow {
+    final at = _r.$1.object(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.objects[at];
+  }
+
+  /// The object it labels, or LW_NONE. Rows of [LwObjectRows].
+  int get owner => _r.$1.owner(_r.$2);
+  LwObject? get ownerRow {
+    final at = _r.$1.owner(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.objects[at];
+  }
+
+  /// Values: [LwLabelFlags].
+  LwLabelFlags get flags => LwLabelFlags(_r.$1.flags(_r.$2));
+
+  /// The font of its first run, or LW_NONE. Rows of [LwFontRows].
+  int get font => _r.$1.font(_r.$2);
+  LwFont? get fontRow {
+    final at = _r.$1.font(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.fonts[at];
+  }
+
+  /// Its font runs. Rows of [LwTextRunRows].
+  int get runsFirst => _r.$1.runsFirst(_r.$2);
+  int get runsCount => _r.$1.runsCount(_r.$2);
+  LwTextRun runsAt(int i) => _r.$1.document!.textRuns[runsFirst + i];
+}
+
+/// The font runs of the labels.
+final class LwTextRunRows extends LwRows {
+  LwTextRunRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 8;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.textRuns;
+  @override
+  List<String> get fieldNames => const ['start', 'font'];
+  LwTextRun operator [](int i) => LwTextRun._((this, i));
+
+  /// The character the run begins at.
+  int start(int i) => _u32[i * 2];
+
+  /// Its font, or LW_NONE when the run names a font the table lacks. Rows of [LwFontRows].
+  int font(int i) => _u32[i * 2 + 1];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => start(i),
+    1 => font(i),
+    _ => throw RangeError.range(f, 0, 1, 'f'),
+  };
+}
+
+/// One row of [LwTextRunRows].
+extension type const LwTextRun._((LwTextRunRows, int) _r) {
+  LwTextRunRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The character the run begins at.
+  int get start => _r.$1.start(_r.$2);
+
+  /// Its font, or LW_NONE when the run names a font the table lacks. Rows of [LwFontRows].
+  int get font => _r.$1.font(_r.$2);
+  LwFont? get fontRow {
+    final at = _r.$1.font(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.fonts[at];
+  }
 }
 
 /// What the library knows of each section tag.

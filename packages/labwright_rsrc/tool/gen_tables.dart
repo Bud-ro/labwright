@@ -14,6 +14,7 @@ const _reserved = {
 const _enumMembers = {'values', 'index', 'hashCode', 'runtimeType', 'toString', 'noSuchMethod', 'value', 'bits', 'has'};
 final _enumNames = <String>{};
 const _tableMembers = {'length', 'rowBytes', 'document', 'tableId', 'field', 'rowSize', 'rowTable', 'rowIndex'};
+const _renamed = {'field': 'field_index'};
 
 final class _Field {
   _Field(this.name, this.doc, this.offset, this.size, this.type, this.refers, this.values);
@@ -24,8 +25,8 @@ final class _Field {
   final String type;
   final int refers;
   final String? values;
-  String get dart => _camel(name);
-  String get upper => _pascal(name);
+  String get dart => _camel(_renamed[name] ?? name);
+  String get upper => _pascal(_renamed[name] ?? name);
 }
 
 final class _Table {
