@@ -43,12 +43,15 @@ meet the same box, form one net; the net's type is the first type any of its wir
 net when some end is an error cluster. Wires not drawn form nets among the wires of their own frame. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
 them: a head left slack slides onto its terminal, a route closed on a terminal's centre is moved to the
 measured terminal of a primitive, the head of a primitive's output starts at the middle of its icon, the
-far end runs into the icon of a primitive it feeds, and an end inside a constant or structure border stops
+far end runs onto the near face of the icon of a primitive it feeds (where it already lies inside the icon
+and the route closes, one pixel on in the closing direction; where the face is the corner before it, it
+keeps its own point), and an end inside a constant or structure border stops
 at the furniture it meets; a route hidden entirely under nodes is dropped. A two-ended wire with no usable
 route gets short legs at its ends (`LW_ROUTE_STUB`) where the route's shape and the ends' boxes and
 measured terminals agree. A straight stub between a primitive's icon and a box it meets or overlaps runs from the near
 edge of the low end back to the near edge of the high end, a point or a reversed run, for a viewer to
-stretch to the icon's art. Where a viewer meets a primitive's icon, the library takes the icon to fill its
+stretch to the icon's art; a stub walked to an icon, or run from a box it covers to an icon, ends at the
+icon's near face even where that face lies behind where it starts or turns last, for a viewer to keep only where the art is ahead. Where a viewer meets a primitive's icon, the library takes the icon to fill its
 box. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
 the visible wires in object order, then each structure followed by its shell wraps and the glyphs on its
 border, then the strips of case selector labels largest first, wire terminal squares (tunnels, then shift

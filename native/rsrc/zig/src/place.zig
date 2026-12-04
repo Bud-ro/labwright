@@ -197,20 +197,24 @@ const Placer = struct {
         const pts = p.pts.items;
         const last = pts[pts.len - 1];
         if (path.closing) |step| {
-            const mid = centre(sink);
-            const target: Point = if (step.x != 0) .{ .x = mid.x, .y = last.y } else .{ .x = last.x, .y = mid.y };
-            const along = (target.x -% last.x) *% step.x +% (target.y -% last.y) *% step.y;
-            if (along > 0) try p.pts.append(gpa, target);
+            const horizontal = step.x != 0;
+            const sgn = step.x +% step.y;
+            const face = p.inkEdge(farObj, horizontal, if (horizontal) last.y else last.x, sgn);
+            const from = if (horizontal) last.x else last.y;
+            const at = if (face) |f| (if ((f -% from) *% sgn > 0) f else from +% sgn) else from +% sgn;
+            try p.pts.append(gpa, if (horizontal) .{ .x = at, .y = last.y } else .{ .x = last.x, .y = at });
             return;
         }
         const mid = centre(sink);
         const prior = pts[pts.len - 2];
         if (last.y == prior.y) {
-            const edge = p.inkEdge(farObj, true, last.y, if (last.x >= prior.x) 1 else -1);
-            pts[pts.len - 1] = .{ .x = edge orelse mid.x, .y = last.y };
+            const s: i32 = if (last.x >= prior.x) 1 else -1;
+            const at = p.inkEdge(farObj, true, last.y, s) orelse mid.x;
+            if (at != prior.x) pts[pts.len - 1] = .{ .x = at, .y = last.y };
         } else {
-            const edge = p.inkEdge(farObj, false, last.x, if (last.y >= prior.y) 1 else -1);
-            pts[pts.len - 1] = .{ .x = last.x, .y = edge orelse mid.y };
+            const s: i32 = if (last.y >= prior.y) 1 else -1;
+            const at = p.inkEdge(farObj, false, last.x, s) orelse mid.y;
+            if (at != prior.y) pts[pts.len - 1] = .{ .x = last.x, .y = at };
         }
     }
 
@@ -411,7 +415,7 @@ const Placer = struct {
             }
         }
         const t = terminus orelse return;
-        if ((t -% (if (ch) last.x else last.y)) *% s < 0) return;
+        if ((t -% (if (ch) last.x else last.y)) *% s < 0 and p.inkEdge(p.owner(fe), ch, arrival, s) == null) return;
         try p.startLeg();
         try p.legs.appendSlice(gpa, pts);
         try p.legs.append(gpa, if (ch) .{ .x = t, .y = last.y } else .{ .x = last.x, .y = t });
@@ -439,7 +443,6 @@ const Placer = struct {
             const edge = p.inkEdge(ho, ch, arrival, s) orelse return;
             const terminus = edge -% s;
             const border = if (ch) (if (s > 0) a.right else a.left -% 1) else (if (s > 0) a.bottom else a.top -% 1);
-            if ((terminus -% border) *% s < 0) return;
             if (ch) try p.leg(&.{ .{ .x = border, .y = arrival }, .{ .x = terminus, .y = arrival } }) else try p.leg(&.{ .{ .x = arrival, .y = border }, .{ .x = arrival, .y = terminus } });
             return;
         }
