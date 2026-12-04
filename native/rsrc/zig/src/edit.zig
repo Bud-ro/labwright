@@ -3,6 +3,8 @@ const rows = @import("rows.zig");
 const rules = @import("rules.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
+const typed = @import("typed.zig");
+const types = @import("types.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Pool = doc_file.Pool;
@@ -179,8 +181,8 @@ fn generic(doc: *const Doc) ?Refusal {
 pub fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
     if (generic(doc)) |r| return r;
     if (doc.count(.file) != 1) return .{ .table = Table.file.id(), .field = 0, .row = 0, .rule = Rule.file_row.id() };
-    if (try sections(doc)) |r| return r;
     if (try deviations(doc)) |r| return r;
+    if (try sections(doc)) |r| return r;
     if (try heaps(doc)) |r| return r;
     return null;
 }
@@ -207,6 +209,9 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
     defer gpa.free(opaque_owned);
     @memset(opaque_owned, false);
     const heaps_rows = doc.get(.heap);
+    var typed_owned: TypedOwned = .{};
+    try typed_owned.init(doc);
+    defer typed_owned.deinit();
     for (all, 0..) |s, r| {
         if (r == 0 or all[r - 1].tag != s.tag) {
             if ((try seen_tags.getOrPut(gpa, s.tag)).found_existing) return refuse(.section, "tag", r, .block_order);
@@ -231,12 +236,72 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
                 opaque_owned[s.body] = true;
             },
             .file => if (s.body >= doc.innerCount()) return refuse(.section, "body", r, .section_body),
+            .type_pool, .type_map, .heap_types, .data_space, .link_list => |t| {
+                const flag = owner(&typed_owned, t, s.body) orelse return refuse(.section, "body", r, .section_body);
+                if (flag.* or headSection(doc, t, s.body) != r) return refuse(.section, "body", r, .section_body);
+                flag.* = true;
+            },
             else => return refuse(.section, "body_table", r, .section_body),
         }
+    }
+    var out: typed.Out = .empty;
+    defer out.deinit(gpa);
+    var overrides: doc_file.Overrides = .empty;
+    defer overrides.deinit(gpa);
+    for (doc.get(.deviation)) |d| {
+        const rule = rules.Rule.of(d.rule) orelse continue;
+        try overrides.put(gpa, doc_file.overrideKey(rule, d.row), d.bytes);
+    }
+    const tb = typed.Tables.ofDoc(doc, &overrides);
+    for (all, 0..) |s, r| {
+        if (!typed.isTyped(s.body_table)) continue;
+        out.clearRetainingCapacity();
+        typed.encode(&tb, s.body_table, s.body, &out) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Invalid => return refuse(.section, "body", r, .typed_form),
+        };
+    }
+    for (doc.get(.type), 0..) |t, r| {
+        if (t.shape != @backingInt(types.shapeOf(t.code))) return refuse(.type, "shape", r, .typed_form);
+        if (t.has_label > 1 or t.flags & types.label_flag != 0) return refuse(.type, "flags", r, .typed_form);
+        if (t.has_label == 0 and t.label.len != 0) return refuse(.type, "label", r, .typed_form);
     }
     for (heap_owned, 0..) |o, r| if (!o) return refuse(.heap, "section", r, .section_body);
     for (opaque_owned, 0..) |o, r| if (!o) return refuse(.@"opaque", "bytes", r, .section_body);
     return null;
+}
+
+const TypedOwned = struct {
+    flags: [typed_heads.len][]bool = @splat(&.{}),
+
+    fn init(o: *TypedOwned, doc: *const Doc) error{OutOfMemory}!void {
+        inline for (typed_heads, 0..) |t, i| {
+            o.flags[i] = try gpa.alloc(bool, doc.count(t));
+            @memset(o.flags[i], false);
+        }
+    }
+
+    fn deinit(o: *TypedOwned) void {
+        for (o.flags) |f| gpa.free(f);
+    }
+};
+
+const typed_heads = [_]Table{ .type_pool, .type_map, .heap_types, .data_space, .link_list };
+
+fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
+    const i = std.mem.indexOfScalar(Table, &typed_heads, t).?;
+    return if (row < o.flags[i].len) &o.flags[i][row] else null;
+}
+
+fn headSection(doc: *const Doc, t: Table, row: u32) u32 {
+    return switch (t) {
+        .type_pool => doc.get(.type_pool)[row].section,
+        .type_map => doc.get(.type_map)[row].section,
+        .heap_types => doc.get(.heap_types)[row].section,
+        .data_space => doc.get(.data_space)[row].section,
+        .link_list => doc.get(.link_list)[row].section,
+        else => rows.none,
+    };
 }
 
 fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {

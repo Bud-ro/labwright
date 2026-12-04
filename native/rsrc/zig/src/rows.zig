@@ -158,6 +158,8 @@ pub const TypeCode = extern struct { code: u8, shape: u8, standing: u16, reserve
 pub const LinkKind = extern struct { kind: u32, standing: u32, name: [*:0]const u8 };
 pub const RuleInfo = extern struct { rule: u16, table: u16, reserved: u32, name: [*:0]const u8, doc: [*:0]const u8 };
 
+pub const Standing = enum(u16) { unnamed, shape_only, inferred, confirmed };
+
 pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u32 };
 
 pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, f64, fourcc, table, span, undecoded, text, row, rows, code, cstr };

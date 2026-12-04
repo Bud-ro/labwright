@@ -143,6 +143,12 @@ pub const Doc = struct {
     }
 };
 
+pub const Overrides = std.AutoHashMapUnmanaged(u64, Span);
+
+pub fn overrideKey(rule: rules.Rule, row: u32) u64 {
+    return @as(u64, rule.id()) << 32 | row;
+}
+
 pub const Builder = struct {
     file: std.ArrayList(rows.File) = .empty,
     section: std.ArrayList(rows.Section) = .empty,
@@ -152,13 +158,41 @@ pub const Builder = struct {
     record: std.ArrayList(rows.Record) = .empty,
     item: std.ArrayList(rows.Item) = .empty,
     fault: std.ArrayList(rows.Fault) = .empty,
+    word: std.ArrayList(rows.Word) = .empty,
+    text: std.ArrayList(rows.Text) = .empty,
+    type_pool: std.ArrayList(rows.TypePool) = .empty,
+    type: std.ArrayList(rows.Type) = .empty,
+    type_map: std.ArrayList(rows.TypeMap) = .empty,
+    type_map_entry: std.ArrayList(rows.TypeMapEntry) = .empty,
+    heap_types: std.ArrayList(rows.HeapTypes) = .empty,
+    data_space: std.ArrayList(rows.DataSpace) = .empty,
+    data_slot: std.ArrayList(rows.DataSlot) = .empty,
+    link_list: std.ArrayList(rows.LinkList) = .empty,
+    link: std.ArrayList(rows.Link) = .empty,
+    link_part: std.ArrayList(rows.LinkPart) = .empty,
     pool: std.ArrayList(u8) = .empty,
     inners: std.ArrayList(*Doc) = .empty,
+    overrides: Overrides = .empty,
 
-    const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault };
+    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part };
+
+    pub const Marks = [filled.len]usize;
+
+    pub fn mark(b: *const Builder) Marks {
+        var m: Marks = undefined;
+        inline for (filled, 0..) |t, i| m[i] = @field(b, @tagName(t)).items.len;
+        return m;
+    }
+
+    pub fn restore(b: *Builder, m: Marks) void {
+        inline for (filled, 0..) |t, i| @field(b, @tagName(t)).shrinkRetainingCapacity(m[i]);
+        b.overrides.clearRetainingCapacity();
+        for (b.deviation.items) |d| b.overrides.putAssumeCapacity(overrideKey(@fromBackingInt(d.rule), d.row), d.bytes);
+    }
 
     pub fn deinit(b: *Builder) void {
         inline for (filled) |t| @field(b, @tagName(t)).deinit(gpa);
+        b.overrides.deinit(gpa);
         b.pool.deinit(gpa);
         for (b.inners.items) |d| d.release();
         b.inners.deinit(gpa);
@@ -173,7 +207,12 @@ pub const Builder = struct {
 
     pub fn deviate(b: *Builder, rule: rules.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
         const span = try b.bytes(data);
+        try b.deviateSpan(rule, table, row, span);
+    }
+
+    pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
         try b.deviation.append(gpa, .{ .rule = rule.id(), .table = table.id(), .row = row, .bytes = span });
+        try b.overrides.put(gpa, overrideKey(rule, row), span);
     }
 
     pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {

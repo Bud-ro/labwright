@@ -432,3 +432,74 @@ test "bytes that are not an image are refused" {
         try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(bytes.ptr, bytes.len, &d));
     }
 }
+
+test "type, map, data space and link sections become typed rows and are written back byte for byte" {
+    const vctp = [_]u8{ 0, 0, 0, 4 } ++
+        [_]u8{ 0, 7, 0x40, 0x03, 0x00, 1, 'x' } ++
+        [_]u8{ 0, 8, 0, 0x50, 0, 1, 0, 0 } ++
+        [_]u8{ 0, 25, 0, 0xf1, 0, 0, 0, 0, 0, 0, 0, 1, 4, 'N', 'a', 'm', 'e', 0, 12, 0, 0x30, 0xff, 0xff, 0xff, 0xff } ++
+        [_]u8{ 0, 12, 0, 0x40, 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0 } ++
+        [_]u8{ 0, 2, 0, 0, 0, 1 };
+    const tm80 = [_]u8{ 0, 2, 0, 1, 0x20, 0, 0, 8 };
+    const dfds = [_]u8{ 0, 0, 0, 0x2a };
+    const dthp = [_]u8{ 0, 5, 0, 1 };
+    const vers = [_]u8{ 0x21, 0, 0x80, 0 };
+    const livi = [_]u8{ 0, 1, 'L', 'V', 'I', 'N', 0, 0, 0, 1, 0, 2, 'V', 'I', 'L', 'B', 0, 0, 0, 1, 5, 'a', '.', 'l', 'v', 'l', 'P', 'T', 'H', '0', 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3 };
+    const image = try (Image{ .sections = &.{
+        .{ .tag = "vers", .payload = &vers },
+        .{ .tag = "VCTP", .payload = &vctp },
+        .{ .tag = "TM80", .payload = &tm80 },
+        .{ .tag = "DFDS", .payload = &dfds },
+        .{ .tag = "DTHP", .payload = &dthp },
+        .{ .tag = "LIvi", .payload = &livi },
+    } }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    try testing.expectEqual(0, d.count(.fault));
+    const want = [_]Table{ .@"opaque", .type_pool, .type_map, .data_space, .heap_types, .link_list };
+    for (d.get(.section), want) |s, t| try testing.expectEqual(t.id(), s.body_table);
+    try testing.expectEqual(1, d.count(.@"opaque"));
+    const pool = d.get(.type_pool)[0];
+    try testing.expectEqual(4, pool.types_count);
+    try testing.expectEqual(1, pool.nested_count);
+    const ts = d.get(.type);
+    try testing.expectEqualStrings("x", d.bytesOf(ts[0].label));
+    try testing.expectEqual(4, ts[2].b);
+    try testing.expectEqualStrings("Name", d.bytesOf(d.get(.text)[ts[2].texts_first].text));
+    try testing.expectEqual(0xffffffff, ts[4].a);
+    const dev = d.get(.deviation)[0];
+    try testing.expectEqual(rules.Rule.type_length.id(), dev.rule);
+    try testing.expectEqual(4, dev.row);
+    const entries = d.get(.type_map_entry);
+    try testing.expectEqual(2, entries.len);
+    try testing.expectEqual(1, entries[0].type);
+    try testing.expectEqual(0x2000, entries[0].flags);
+    const slot = d.get(.data_slot)[0];
+    try testing.expectEqualSlices(u8, &dfds, d.bytesOf(slot.value));
+    const ht = d.get(.heap_types)[0];
+    try testing.expectEqual(5, ht.a);
+    try testing.expectEqual(1, ht.b);
+    const link = d.get(.link)[0];
+    try testing.expectEqual(rows.fourcc("VILB"), link.kind);
+    try testing.expectEqualStrings("a.lvl", d.bytesOf(d.get(.text)[link.name_first].text));
+    try testing.expectEqual(3, link.parts_count);
+    try testing.expectEqual(link.parts_first + 1, link.path);
+
+    var e: *@import("edit.zig").Edit = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
+    const types_copy = try gpa.dupe(rows.Type, ts);
+    defer gpa.free(types_copy);
+    types_copy[2].b = 99;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.type.id(), types_copy.ptr, @intCast(types_copy.len)));
+    var edited: *Doc = undefined;
+    var refusal: rows.Refusal = undefined;
+    try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(rules.Rule.typed_form.id(), refusal.rule);
+}
+
+test "the tag, type code and link kind catalogues are read with no document" {
+    try testing.expect(abi.lw_find(null, Table.tag.id(), rows.fourcc("VCTP")) != rows.none);
+    try testing.expect(abi.lw_find(null, Table.type_code.id(), 0xf1) != rows.none);
+    try testing.expect(abi.lw_find(null, Table.link_kind.id(), rows.fourcc("IUVI")) != rows.none);
+}

@@ -5,6 +5,7 @@ const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
 const envelope = @import("envelope.zig");
 const png = @import("png.zig");
+const typed = @import("typed.zig");
 const Builder = doc_file.Builder;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -180,6 +181,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
 
     var inflated_total: u64 = 0;
     for (descs) |d| try readBody(b, scratch, image[d.stored_at..][0..d.stored_len], d.row, depth, &inflated_total);
+    try typed.convert(b);
 }
 
 fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32) Error!void {

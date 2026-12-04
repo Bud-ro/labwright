@@ -5,6 +5,7 @@ const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
 const envelope = @import("envelope.zig");
 const parse = @import("parse.zig");
+const typed = @import("typed.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -24,6 +25,7 @@ const Deviations = struct {
     word8: []?Span = &.{},
     word16: []?Span = &.{},
     heap_length: []?Span = &.{},
+    overrides: doc_file.Overrides = .empty,
 
     fn init(doc: *const Doc) error{OutOfMemory}!Deviations {
         var d: Deviations = .{};
@@ -40,7 +42,8 @@ const Deviations = struct {
                 .descriptor_word8 => d.word8[dev.row] = dev.bytes,
                 .descriptor_word16 => d.word16[dev.row] = dev.bytes,
                 .heap_length => d.heap_length[dev.row] = dev.bytes,
-                else => d.file[rule.id()] = dev.bytes,
+                .header_copy, .reserved_words, .data_size, .data_lead, .trailing_bytes => d.file[rule.id()] = dev.bytes,
+                else => try d.overrides.put(gpa, doc_file.overrideKey(rule, dev.row), dev.bytes),
             }
         }
         return d;
@@ -57,6 +60,7 @@ const Deviations = struct {
         gpa.free(d.word8);
         gpa.free(d.word16);
         gpa.free(d.heap_length);
+        d.overrides.deinit(gpa);
     }
 };
 
@@ -149,6 +153,20 @@ pub fn plan(doc: *const Doc, form: Form) Error!Plan {
 
 fn payloadOf(doc: *const Doc, form: Form, s: rows.Section, devs: *const Deviations, deflater: *envelope.Deflater, scopes: *std.ArrayList(u32)) Error!Payload {
     const compress = form == .stored and s.compressed != 0;
+    if (typed.isTyped(s.body_table)) {
+        var out: typed.Out = .empty;
+        errdefer out.deinit(gpa);
+        const tb = typed.Tables.ofDoc(doc, &devs.overrides);
+        typed.encode(&tb, s.body_table, s.body, &out) catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Invalid => return error.TooLarge,
+        };
+        const body = try out.toOwnedSlice(gpa);
+        if (!compress) return .{ .len = body.len, .owned = body };
+        defer gpa.free(body);
+        const env = try deflater.envelope(gpa, body);
+        return .{ .len = env.len, .owned = env };
+    }
     switch (@as(Table, @fromBackingInt(s.body_table))) {
         .heap => {
             const h = doc.get(.heap)[s.body];

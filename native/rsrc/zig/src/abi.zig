@@ -1,6 +1,7 @@
 const std = @import("std");
 const rows = @import("rows.zig");
 const rules = @import("rules.zig");
+const catalogue = @import("catalogue.zig");
 const doc_file = @import("doc.zig");
 const parse = @import("parse.zig");
 const emit = @import("emit.zig");
@@ -36,9 +37,24 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         c.* = n;
     };
     const t = Table.of(table) orelse return null;
-    if (t == .rule) {
-        n = rules.catalogue.len;
-        return &rules.catalogue;
+    switch (t) {
+        .rule => {
+            n = rules.catalogue.len;
+            return &rules.catalogue;
+        },
+        .tag => {
+            n = catalogue.tags.len;
+            return &catalogue.tags;
+        },
+        .type_code => {
+            n = catalogue.type_codes.len;
+            return &catalogue.type_codes;
+        },
+        .link_kind => {
+            n = catalogue.link_kinds.len;
+            return &catalogue.link_kinds;
+        },
+        else => {},
     }
     const d = doc orelse return null;
     const block = d.tables[table] orelse return null;

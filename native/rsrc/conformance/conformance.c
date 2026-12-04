@@ -249,7 +249,7 @@ static int ref_inflate(const uint8_t *img, size_t len, buf *out, int depth) {
 
 typedef struct tag_stat {
   uint32_t tag;
-  uint64_t sections, total, undecoded;
+  uint64_t sections, opaque, total, undecoded;
 } tag_stat;
 
 typedef struct stats {
@@ -380,6 +380,7 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
     tag_stat *ts = tag_entry(sections[i].tag);
     if (!ts) continue;
     ts->sections++;
+    if (sections[i].body_table == LW_T_OPAQUE) ts->opaque++;
     ts->total += body_len;
     ts->undecoded += undecoded(doc, sections[i].body_table, sections[i].body);
   }
@@ -620,16 +621,16 @@ static void summary(double wall) {
   printf("\n");
   qsort(S.tags, S.tag_count, sizeof S.tags[0], by_tag);
   uint64_t total = 0, und = 0;
-  printf("%-6s %10s %14s %14s %8s\n", "tag", "sections", "body bytes", "undecoded", "share");
+  printf("%-6s %10s %8s %14s %14s %8s\n", "tag", "sections", "opaque", "body bytes", "undecoded", "share");
   for (size_t i = 0; i < S.tag_count; i++) {
     char t[5];
     fourcc(S.tags[i].tag, t);
     total += S.tags[i].total;
     und += S.tags[i].undecoded;
-    printf("%-6s %10" PRIu64 " %14" PRIu64 " %14" PRIu64 " %7.2f%%\n", t, S.tags[i].sections, S.tags[i].total, S.tags[i].undecoded,
+    printf("%-6s %10" PRIu64 " %8" PRIu64 " %14" PRIu64 " %14" PRIu64 " %7.2f%%\n", t, S.tags[i].sections, S.tags[i].opaque, S.tags[i].total, S.tags[i].undecoded,
            S.tags[i].total ? 100.0 * (double)S.tags[i].undecoded / (double)S.tags[i].total : 0.0);
   }
-  printf("%-6s %10s %14" PRIu64 " %14" PRIu64 " %7.2f%%\n", "all", "", total, und, total ? 100.0 * (double)und / (double)total : 0.0);
+  printf("%-6s %10s %8s %14" PRIu64 " %14" PRIu64 " %7.2f%%\n", "all", "", "", total, und, total ? 100.0 * (double)und / (double)total : 0.0);
   printf("parse time %.3f s  wall %.3f s\n", parse_seconds, wall);
 }
 
