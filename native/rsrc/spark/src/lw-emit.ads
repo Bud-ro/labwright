@@ -2,6 +2,7 @@ with Lw.Rows;  use Lw.Rows;
 with Lw.Types; use Lw.Types;
 with Lw.Maps;  use Lw.Maps;
 with Lw.Container_Spec; use Lw.Container_Spec;
+with Lw.Document_Spec;  use Lw.Document_Spec;
 
 package Lw.Emit with
   Pure,
@@ -67,7 +68,10 @@ is
                 Total in 0 .. Target'Length
                 and then Container_Encodes
                            (File, Sections, Deviations, Pool, Files, Gap_Dev, Word8_Dev, Word16_Dev, Order, By_Name,
-                            Firsts, Sec_Rels, Payloads, Names, Shape, Target (0 .. Total - 1)));
+                            Firsts, Sec_Rels, Payloads, Names, Shape, Target (0 .. Total - 1))
+                and then Bodies_Encode
+                           (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev,
+                            Sec_Rels, Payloads, Target (0 .. Total - 1)));
 
    procedure Extents
      (Sections   : Section_Table;

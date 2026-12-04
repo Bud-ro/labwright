@@ -49,6 +49,10 @@ package body Lw.Cursor is
       if Ok and then From >= 0 and then Count >= 0 and then From <= Pos - Count and then Count <= Limit - Pos then
          for I in 0 .. Count - 1 loop
             Target (Pos + I) := Target (From + I);
+            pragma Loop_Invariant (for all J in 0 .. I => Target (Pos + J) = Target (From + J));
+            pragma Loop_Invariant
+              (for all J in Target'Range =>
+                 (if J < Pos or else J > Pos + I then Target (J) = Target'Loop_Entry (J)));
          end loop;
          Pos := Pos + Count;
       else

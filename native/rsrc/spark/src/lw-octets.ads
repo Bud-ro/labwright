@@ -29,11 +29,14 @@ is
    procedure Put_Be16 (B : in out Bytes; At_Offset : Index; Value : U16) with
      Pre  => Fits (B'Length, At_Offset, Be16_Size),
      Post => Be16 (B, At_Offset) = Value
+       and then B (At_Offset) = High_Byte (Value) and then B (At_Offset + 1) = Low_Byte (Value)
        and then (for all I in B'Range => (if I < At_Offset or else I >= At_Offset + Be16_Size then B (I) = B'Old (I)));
 
    procedure Put_Be32 (B : in out Bytes; At_Offset : Index; Value : U32) with
      Pre  => Fits (B'Length, At_Offset, Be32_Size),
      Post => Be32 (B, At_Offset) = Value
+       and then B (At_Offset) = Byte_Of (Value, 3 * Byte_Bits) and then B (At_Offset + 1) = Byte_Of (Value, 2 * Byte_Bits)
+       and then B (At_Offset + 2) = Byte_Of (Value, Byte_Bits) and then B (At_Offset + 3) = Byte_Of (Value, 0)
        and then (for all I in B'Range => (if I < At_Offset or else I >= At_Offset + Be32_Size then B (I) = B'Old (I)));
 
    function Same (Left : Bytes; Left_At : Big; Right : Bytes; Right_At : Big; Count : Big) return Boolean is

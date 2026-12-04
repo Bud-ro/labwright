@@ -7,6 +7,9 @@ with Lw.Sorting;
 with Lw.Type_Write; use Lw.Type_Write;
 with Lw.Typed;
 with Lw.Container_Layout;
+with Lw.Container_Frames;  use Lw.Container_Frames;
+with Lw.Container_Write;   use Lw.Container_Write;
+with Lw.Document_Frames;   use Lw.Document_Frames;
 
 package body Lw.Emit is
 
@@ -20,7 +23,8 @@ package body Lw.Emit is
       Heap_Dev   : in out Words;
       Ok         : out Boolean)
    with
-     Pre => Heaps in 0 .. Heap_Dev'Length and then Types in 0 .. Type_Dev'Length
+     Pre  => Heaps in 0 .. Heap_Dev'Length and then Types in 0 .. Type_Dev'Length,
+     Post => (if Ok then Heaps_Indexed (Deviations, Heap_Dev, Heaps))
    is
       Dev : Deviation_Row;
       Row : Big;
@@ -28,6 +32,7 @@ package body Lw.Emit is
       Ok := True;
       for H in 0 .. Heaps - 1 loop
          Heap_Dev (H) := None;
+         pragma Loop_Invariant (for all J in 0 .. H => Heap_Dev (J) = None);
       end loop;
       for T in 0 .. Types - 1 loop
          Type_Dev (T) := None;
@@ -44,11 +49,10 @@ package body Lw.Emit is
          elsif Dev.Rule = Code (Type_Length) and then Row < Types then
             Type_Dev (Row) := U32 (D);
          end if;
+         pragma Loop_Invariant
+           (for all H in 0 .. Heaps - 1 => Last_Match_Upto (Deviations, Heap_Length, H, Heap_Dev (H), D + 1));
       end loop;
    end Index_Body_Deviations;
-
-   function Dev_Span (Deviations : Deviation_Table; D : U32) return Span is
-     (if Big (D) < Deviations'Length then Deviations (Big (D)).Content else Empty);
 
    procedure Heap_Length_Of
      (Heap : Heap_Row; Records : Record_Table; Items : Item_Table; Len : out Big; Ok : out Boolean)
@@ -73,7 +77,10 @@ package body Lw.Emit is
       Len        : Big;
       Ok         : in out Boolean)
    with
-     Pre => Fits (Target'Length, At_Offset, Len)
+     Pre  => Fits (Target'Length, At_Offset, Len),
+     Post => (if Ok then
+                Heap_Image (Heap, Records, Items, Deviations, Pool, Length_Dev, Target, At_Offset, Len)
+                and then Kept (Target'Old, Target, At_Offset, At_Offset + Len))
    is
       Done : Boolean;
    begin
@@ -175,7 +182,7 @@ package body Lw.Emit is
                return;
             end if;
             Payloads (R) := U32 (Len);
-         elsif Typed.Is_Typed (S.Body_Table) then
+         elsif Is_Typed (S.Body_Table) then
             declare
                Encoder : Sink := (Pos => 0, Ok => True, Writing => False, Recording => False, Mark_Count => 0);
                No_Bytes : Bytes (0 .. 0) := [0];
@@ -202,42 +209,119 @@ package body Lw.Emit is
       end loop;
    end Measure_Payloads;
 
-   procedure Put_Dev
-     (Target : in out Bytes; Pos : in out Big; Limit : Big; Pool : Bytes; Deviations : Deviation_Table; D : U32;
-      Ok : in out Boolean)
+   procedure Write_Section
+     (Sections   : Section_Table;
+      Deviations : Deviation_Table;
+      Heaps      : Heap_Table;
+      Records    : Record_Table;
+      Items      : Item_Table;
+      Opaques    : Opaque_Table;
+      Pool       : Bytes;
+      Ext        : Bytes;
+      Ext_At     : Words;
+      Ext_Len    : Words;
+      Gap_Dev    : Words;
+      Heap_Dev   : Words;
+      Sec_Rels   : Words;
+      Payloads   : Words;
+      R          : Big;
+      Scopes     : in out Words;
+      B          : in out Bytes;
+      Pos        : in out Big;
+      Ok         : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => R in Sections'Range and then R < Ext_At'Length and then R < Ext_Len'Length and then R < Gap_Dev'Length
+       and then R < Sec_Rels'Length and then R < Payloads'Length and then Pos = Start_Of (Sec_Rels, R),
      Post => Pos >= 0
+       and then (if Ok then
+                   Pos = Section_End (Deviations, Gap_Dev, Sec_Rels, Payloads, R) and then Pos <= B'Length
+                   and then Below (B'Old, B, Pos'Old)
+                   and then Section_Image (Deviations, Pool, Gap_Dev, Sec_Rels, Payloads, R, B)
+                   and then Body_Image
+                              (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len,
+                               Heap_Dev, Sec_Rels, Payloads, R, B))
    is
+      S        : constant Section_Row := Sections (R);
+      Head     : constant Big := Big (S.Head);
+      Len      : constant Big := Big (Payloads (R));
+      Start    : constant Big := Pos with Ghost;
+      Original : constant Bytes := B with Ghost;
+      Worded   : Bytes (B'Range) with Ghost;
+      Filled   : Bytes (B'Range) with Ghost;
    begin
-      Put_Bytes (Target, Pos, Limit, Pool, Big (Dev_Span (Deviations, D).First), Dev_Len (Deviations, D), Ok);
-   end Put_Dev;
-
-   procedure Write_Header
-     (File : Rows.File_Row; Shape : Frame; N : Big; Files : File_Devs; Deviations : Deviation_Table; Pool : Bytes;
-      Target : in out Bytes; Pos : out Big; Limit : Big; Ok : in out Boolean)
-   with
-     Pre  => Limit <= Target'Length and then Framed (Shape, N),
-     Post => Pos >= 0
-   is
-   begin
-      Pos := 0;
-      Put_Bytes (Target, Pos, Limit, Magic, 0, Magic'Length, Ok);
-      Put16 (Target, Pos, Limit, File.Format, Ok);
-      Put32 (Target, Pos, Limit, File.Kind, Ok);
-      Put32 (Target, Pos, Limit, File.Creator, Ok);
-      Put32 (Target, Pos, Limit, U32 (Shape.Info), Ok);
-      Put32 (Target, Pos, Limit, U32 (Info_Size (Shape, N)), Ok);
-      Put32 (Target, Pos, Limit, Data_Offset, Ok);
-      if Files (Data_Size) /= None then
-         Put_Dev (Target, Pos, Limit, Pool, Deviations, Files (Data_Size), Ok);
+      Put32 (B, Pos, B'Length, Payloads (R), Ok);
+      if not Ok then
+         return;
+      end if;
+      Worded := B;
+      if Ext_Len (R) /= None then
+         if Payloads (R) /= Ext_Len (R) then
+            Ok := False;
+            return;
+         end if;
+         Put_Bytes (B, Pos, B'Length, Ext, Big (Ext_At (R)), Len, Ok);
+         pragma Assert
+           (if Ok then
+              Body_Image
+                (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Sec_Rels,
+                 Payloads, R, B));
+      elsif S.Body_Table = Code (T_Heap) then
+         if Head < Heaps'Length and then Head < Heap_Dev'Length and then Fits (B'Length, Pos, Len) then
+            Write_Heap (Heaps (Head), Heap_Dev (Head), Records, Items, Deviations, Pool, Scopes, B, Pos, Len, Ok);
+            pragma Assert
+              (if Ok then
+                 Body_Image
+                   (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev,
+                    Sec_Rels, Payloads, R, B));
+            Pos := Pos + Len;
+         else
+            Ok := False;
+         end if;
+      elsif Is_Typed (S.Body_Table) then
+         if Fits (B'Length, Pos, Len) then
+            Pos := Pos + Len;
+         else
+            Ok := False;
+         end if;
+      elsif Head < Opaques'Length and then Payloads (R) = Opaques (Head).Content.Len then
+         Put_Bytes (B, Pos, B'Length, Pool, Big (Opaques (Head).Content.First), Len, Ok);
+         pragma Assert
+           (if Ok then
+              Body_Image
+                (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Sec_Rels,
+                 Payloads, R, B));
       else
-         Put32 (Target, Pos, Limit, U32 (Shape.Info - Data_Offset), Ok);
+         Ok := False;
       end if;
-      if Files (Data_Lead) /= None then
-         Put_Dev (Target, Pos, Limit, Pool, Deviations, Files (Data_Lead), Ok);
+      if not Ok then
+         return;
       end if;
-   end Write_Header;
+      pragma Assert (Pos = End_Of (Sec_Rels, Payloads, R));
+      pragma Assert (Kept (Worded, B, Start + Word, Pos));
+      Kept_Below (Worded, B, Start + Word, Pos);
+      Word_Below (Worded, B, Start, Payloads (R), Start + Word);
+      pragma Assert
+        (Body_Image
+           (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Sec_Rels,
+            Payloads, R, B));
+      Filled := B;
+      if Gap_Dev (R) /= None then
+         Put_Dev (B, Pos, Deviations, Pool, Gap_Dev (R), Ok);
+      else
+         Put_Zeros (B, Pos, B'Length, Pad_Len (Pos), Ok);
+      end if;
+      if not Ok then
+         return;
+      end if;
+      Kept_Below (Filled, B, End_Of (Sec_Rels, Payloads, R), Pos);
+      Word_Below (Filled, B, Start, Payloads (R), End_Of (Sec_Rels, Payloads, R));
+      Body_Below
+        (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Sec_Rels, Payloads,
+         R, End_Of (Sec_Rels, Payloads, R), Filled, B);
+      Kept_Below (Original, Worded, Start, Start + Word);
+      Below_Join (Original, Worded, Filled, Start, Start + Word);
+      Below_Join (Original, Filled, B, Start, End_Of (Sec_Rels, Payloads, R));
+   end Write_Section;
 
    procedure Write_Data
      (Sections   : Section_Table;
@@ -246,6 +330,82 @@ package body Lw.Emit is
       Records    : Record_Table;
       Items      : Item_Table;
       Opaques    : Opaque_Table;
+      Pool       : Bytes;
+      Ext        : Bytes;
+      Ext_At     : Words;
+      Ext_Len    : Words;
+      Order      : Words;
+      Gap_Dev    : Words;
+      Heap_Dev   : Words;
+      Sec_Rels   : Words;
+      Payloads   : Words;
+      Lead       : Big;
+      Info       : Big;
+      Scopes     : in out Words;
+      B          : in out Bytes;
+      Pos        : in out Big;
+      Ok         : in out Boolean)
+   with
+     Pre  => Data_Ready (Sections, Order, Gap_Dev, Sec_Rels, Payloads) and then Lead in 0 .. U32_Last
+       and then Data_Chain (Sections, Deviations, Order, Gap_Dev, Sec_Rels, Payloads, Lead, Info)
+       and then Sections'Length <= Ext_At'Length and then Sections'Length <= Ext_Len'Length
+       and then Pos = Data_Offset + Lead and then Pos <= B'Length,
+     Post => Pos >= 0
+       and then (if Ok then
+                   Pos = Info and then Pos <= B'Length and then Below (B'Old, B, Pos'Old)
+                   and then Data_Upto (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, Sections'Length,
+                                       Info, B)
+                   and then Bodies_Upto
+                              (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len,
+                               Heap_Dev, Order, Gap_Dev, Sec_Rels, Payloads, Sections'Length, Info, B))
+   is
+      N       : constant Big := Sections'Length;
+      R       : Big;
+      Start   : Big with Ghost;
+      Before  : Bytes (B'Range) with Ghost;
+      Entered : constant Bytes := B with Ghost;
+   begin
+      if not Ok then
+         return;
+      end if;
+      for K in 0 .. N - 1 loop
+         R := Big (Order (K));
+         pragma Assert (if K = 0 then Big (Sec_Rels (R)) = Lead);
+         pragma Assert (Pos = Start_Of (Sec_Rels, R));
+         Start := Pos;
+         Before := B;
+         Write_Section
+           (Sections, Deviations, Heaps, Records, Items, Opaques, Pool, Ext, Ext_At, Ext_Len, Gap_Dev, Heap_Dev,
+            Sec_Rels, Payloads, R, Scopes, B, Pos, Ok);
+         exit when not Ok;
+         pragma Assert (Start <= Pos);
+         Data_Below (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, K, Start, Before, B);
+         Data_Snoc (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, K, Start, Pos, B);
+         Bodies_Below
+           (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Order, Gap_Dev,
+            Sec_Rels, Payloads, K, Start, Before, B);
+         Bodies_Snoc
+           (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Order, Gap_Dev,
+            Sec_Rels, Payloads, K, Start, Pos, B);
+         Below_Join (Entered, Before, B, Data_Offset + Lead, Start);
+         pragma Loop_Invariant
+           (Ok and then Pos = Section_End (Deviations, Gap_Dev, Sec_Rels, Payloads, Big (Order (K)))
+            and then Pos <= B'Length);
+         pragma Loop_Invariant (Below (Entered, B, Data_Offset + Lead));
+         pragma Loop_Invariant
+           (Data_Upto (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, K + 1, Pos, B));
+         pragma Loop_Invariant
+           (Bodies_Upto
+              (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Order,
+               Gap_Dev, Sec_Rels, Payloads, K + 1, Pos, B));
+      end loop;
+      if Ok and then N > 0 then
+         pragma Assert (Next_Of (Sections, Order, Sec_Rels, Info, N - 1) = Info);
+      end if;
+   end Write_Data;
+
+   procedure Write_Typed
+     (Sections   : Section_Table;
       Type_Rows  : Type_Table;
       Word_Rows  : Word_Table;
       Text_Rows  : Text_Table;
@@ -255,182 +415,120 @@ package body Lw.Emit is
       Heap_Types : Heap_Types_Table;
       Type_Dev   : Lw.Words;
       Pool       : Bytes;
+      Deviations : Deviation_Table;
+      Ext_Len    : Words;
+      Sec_Rels   : Words;
+      Payloads   : Words;
+      B          : in out Bytes;
+      Ok         : out Boolean)
+   with
+     Pre => Sections'Length <= Ext_Len'Length and then Sections'Length <= Sec_Rels'Length
+       and then Sections'Length <= Payloads'Length
+   is
+      At_Body : Big;
+   begin
+      Ok := True;
+      for R in Sections'Range loop
+         if Ext_Len (R) = None and then Is_Typed (Sections (R).Body_Table) then
+            At_Body := Slot (Sec_Rels, R);
+            declare
+               Encoder  : Sink := (Pos => At_Body, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+               No_Marks : Extent_Table (0 .. 0) := [No_Mark];
+            begin
+               Typed.Encode_Section
+                 (Sections (R), Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows,
+                  Heap_Types, 0, B, No_Marks, Encoder);
+               if not Encoder.Ok or else Encoder.Pos /= At_Body + Big (Payloads (R)) or else No_Marks (0).Len /= 0 then
+                  Ok := False;
+                  return;
+               end if;
+            end;
+         end if;
+      end loop;
+   end Write_Typed;
+
+   procedure Write_Image
+     (File       : Rows.File_Row;
+      Sections   : Section_Table;
+      Deviations : Deviation_Table;
+      Heaps      : Heap_Table;
+      Records    : Record_Table;
+      Items      : Item_Table;
+      Opaques    : Opaque_Table;
+      Pool       : Bytes;
       Ext        : Bytes;
       Ext_At     : Words;
       Ext_Len    : Words;
-      Order      : Words;
-      Sec_Rels   : Words;
-      Gap_Dev    : Words;
-      Payloads   : Words;
-      Heap_Dev   : Words;
-      Scopes     : in out Words;
-      Target     : in out Bytes;
-      Pos        : in out Big;
-      Limit      : Big;
-      Ok         : in out Boolean)
-   with
-     Pre  => Limit <= Target'Length and then Pos >= 0
-       and then Sections'Length <= Order'Length and then Sections'Length <= Sec_Rels'Length
-       and then Sections'Length <= Gap_Dev'Length and then Sections'Length <= Payloads'Length
-       and then Sections'Length <= Ext_At'Length and then Sections'Length <= Ext_Len'Length,
-     Post => Pos >= 0
-   is
-      N   : constant Big := Sections'Length;
-      R   : Big;
-      S   : Section_Row;
-      Gap : U32;
-   begin
-      for K in 0 .. N - 1 loop
-         pragma Loop_Invariant (Pos >= 0);
-         R := Big (Order (K));
-         if R >= N then
-            Ok := False;
-            return;
-         end if;
-         S := Sections (R);
-         if Big (Sec_Rels (R)) /= Pos - Data_Offset then
-            Ok := False;
-            return;
-         end if;
-         Put32 (Target, Pos, Limit, Payloads (R), Ok);
-         if Ext_Len (R) /= None then
-            Put_Bytes (Target, Pos, Limit, Ext, Big (Ext_At (R)), Big (Ext_Len (R)), Ok);
-         elsif S.Body_Table = Code (T_Heap) then
-            if Big (S.Head) < Heaps'Length and then Big (S.Head) < Heap_Dev'Length
-              and then Fits (Target'Length, Pos, Big (Payloads (R))) and then Pos + Big (Payloads (R)) <= Limit
-            then
-               Write_Heap (Heaps (Big (S.Head)), Heap_Dev (Big (S.Head)), Records, Items, Deviations, Pool, Scopes,
-                           Target, Pos, Big (Payloads (R)), Ok);
-               Pos := Pos + Big (Payloads (R));
-            else
-               Ok := False;
-            end if;
-         elsif Typed.Is_Typed (S.Body_Table) then
-            declare
-               Encoder : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
-               No_Marks : Extent_Table (0 .. 0) := [No_Mark];
-            begin
-               if Ok and then Pos in 0 .. Pos_Cap and then Pos <= Limit - Big (Payloads (R)) then
-                  Encoder.Pos := Pos;
-                  Typed.Encode_Section
-                    (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, 0, Target,
-                     No_Marks, Encoder);
-                  if not Encoder.Ok or else Encoder.Pos /= Pos + Big (Payloads (R)) or else No_Marks (0).Len /= 0
-                  then
-                     Ok := False;
-                  else
-                     Pos := Encoder.Pos;
-                  end if;
-               else
-                  Ok := False;
-               end if;
-            end;
-         elsif Big (S.Head) < Opaques'Length then
-            Put_Bytes (Target, Pos, Limit, Pool, Big (Opaques (Big (S.Head)).Content.First),
-                       Big (Opaques (Big (S.Head)).Content.Len), Ok);
-         else
-            Ok := False;
-         end if;
-         Gap := Gap_Dev (R);
-         if Gap /= None then
-            Put_Dev (Target, Pos, Limit, Pool, Deviations, Gap, Ok);
-         else
-            Put_Zeros (Target, Pos, Limit, Pad_Len (Pos), Ok);
-         end if;
-         exit when not Ok;
-      end loop;
-   end Write_Data;
-
-   procedure Write_Info
-     (Sections   : Section_Table;
-      Deviations : Deviation_Table;
-      Pool       : Bytes;
       Files      : File_Devs;
-      Shape      : Frame;
-      By_Name    : Words;
-      Names      : Words;
-      Sec_Rels   : Words;
+      Gap_Dev    : Words;
       Word8_Dev  : Words;
       Word16_Dev : Words;
-      Target     : in out Bytes;
-      Pos        : in out Big;
-      Limit      : Big;
+      Order      : Words;
+      By_Name    : Words;
+      Firsts     : Words;
+      Sec_Rels   : Words;
+      Payloads   : Words;
+      Names      : Words;
+      Heap_Dev   : Words;
+      Shape      : Frame;
+      Scopes     : in out Words;
+      B          : in out Bytes;
       Ok         : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0 and then Framed (Shape, Sections'Length)
-       and then Sections'Length <= By_Name'Length and then Sections'Length <= Names'Length
-       and then Sections'Length <= Sec_Rels'Length and then Sections'Length <= Word8_Dev'Length
-       and then Sections'Length <= Word16_Dev'Length,
-     Post => Pos >= 0
+     Pre  => Laid_Out
+               (Sections, Deviations, Pool, Files, Gap_Dev, Word8_Dev, Word16_Dev, Order, By_Name, Firsts, Sec_Rels,
+                Payloads, Names, Shape)
+       and then B'Length = Container_Spec.Total (Shape, Sections'Length)
+       and then Sections'Length <= Ext_At'Length and then Sections'Length <= Ext_Len'Length,
+     Post => (if Ok then
+                Header_Image (File, Deviations, Pool, Files, Shape, Sections'Length, B)
+                and then Data_Image (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, B)
+                and then Info_Parts
+                           (Sections, Deviations, Pool, Files, Word8_Dev, Word16_Dev, Sec_Rels, By_Name, Firsts, Names,
+                            Shape, B)
+                and then (for all R in Sections'Range =>
+                            Body_Image
+                              (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len,
+                               Heap_Dev, Sec_Rels, Payloads, R, B)))
    is
-      N        : constant Big := Sections'Length;
-      Desc_At  : constant Big := Desc_Rel (Shape);
-      Names_At : constant Big := Names_Rel (Shape, N);
-      R        : Big;
-      Run      : Big;
-      S        : Section_Row;
+      N      : constant Big := Sections'Length;
+      Pos    : Big;
+      Headed : Bytes (B'Range) with Ghost;
+      Dated  : Bytes (B'Range) with Ghost;
    begin
-      if Files (Header_Copy) /= None then
-         Put_Dev (Target, Pos, Limit, Pool, Deviations, Files (Header_Copy), Ok);
-      else
-         Put_Earlier (Target, Pos, Limit, 0, Container.Header_Len, Ok);
+      if not Ok then
+         return;
       end if;
-      if Files (Rules.Reserved_Words) /= None then
-         Put_Dev (Target, Pos, Limit, Pool, Deviations, Files (Rules.Reserved_Words), Ok);
-      else
-         Put32 (Target, Pos, Limit, 0, Ok);
-         Put32 (Target, Pos, Limit, 0, Ok);
-         Put32 (Target, Pos, Limit, Reserved_Last_Value, Ok);
+      Write_Header (File, Deviations, Pool, Files, Shape, N, B, Pos, Ok);
+      if not Ok then
+         return;
       end if;
-      Put32 (Target, Pos, Limit, Block_List, Ok);
-      Put32 (Target, Pos, Limit, U32 (Names_At mod 2 ** 32), Ok);
-      Put32 (Target, Pos, Limit, U32 ((Shape.Blocks - 1) mod 2 ** 32), Ok);
-      R := 0;
-      while Ok and then R < N loop
-         pragma Loop_Invariant (Pos >= 0 and then R in 0 .. N - 1);
-         pragma Loop_Variant (Increases => R);
-         Run := 1;
-         while R + Run < N and then Sections (R + Run).Tag = Sections (R).Tag loop
-            pragma Loop_Invariant (R in 0 .. N - 1 and then Run in 1 .. N - R - 1);
-            pragma Loop_Variant (Increases => Run);
-            Run := Run + 1;
-         end loop;
-         Put32 (Target, Pos, Limit, Sections (R).Tag, Ok);
-         Put32 (Target, Pos, Limit, U32 ((Run - 1) mod 2 ** 32), Ok);
-         Put32 (Target, Pos, Limit, U32 ((Desc_At + R * Descriptor_Size - Block_List) mod 2 ** 32), Ok);
-         R := R + Run;
-      end loop;
-      for I in 0 .. N - 1 loop
-         pragma Loop_Invariant (Pos >= 0);
-         S := Sections (I);
-         Put32 (Target, Pos, Limit, U32'Mod (S.Id), Ok);
-         Put32 (Target, Pos, Limit, Names (I), Ok);
-         if Word8_Dev (I) /= None then
-            Put_Dev (Target, Pos, Limit, Pool, Deviations, Word8_Dev (I), Ok);
-         else
-            Put32 (Target, Pos, Limit, 0, Ok);
-         end if;
-         Put32 (Target, Pos, Limit, Sec_Rels (I), Ok);
-         if Word16_Dev (I) /= None then
-            Put_Dev (Target, Pos, Limit, Pool, Deviations, Word16_Dev (I), Ok);
-         else
-            Put32 (Target, Pos, Limit, 0, Ok);
-         end if;
-      end loop;
-      for K in 0 .. Shape.Named - 1 loop
-         pragma Loop_Invariant (Pos >= 0);
-         R := Big (By_Name (K));
-         if R < N then
-            Put (Target, Pos, Limit, U8 (Sections (R).Name.Len mod U8_Modulus), Ok);
-            Put_Bytes (Target, Pos, Limit, Pool, Big (Sections (R).Name.First), Big (Sections (R).Name.Len), Ok);
-         else
-            Ok := False;
-         end if;
-      end loop;
-      if Files (Trailing_Bytes) /= None then
-         Put_Dev (Target, Pos, Limit, Pool, Deviations, Files (Trailing_Bytes), Ok);
+      Headed := B;
+      Write_Data
+        (Sections, Deviations, Heaps, Records, Items, Opaques, Pool, Ext, Ext_At, Ext_Len, Order, Gap_Dev, Heap_Dev,
+         Sec_Rels, Payloads, Shape.Lead, Shape.Info, Scopes, B, Pos, Ok);
+      if not Ok then
+         return;
       end if;
-   end Write_Info;
+      Header_Below (File, Deviations, Pool, Files, Shape, N, Headed, B);
+      Dated := B;
+      Write_Info
+        (Sections, Deviations, Pool, Files, Word8_Dev, Word16_Dev, Sec_Rels, By_Name, Firsts, Names, Shape, B, Pos, Ok);
+      if not Ok or else Pos /= B'Length then
+         Ok := False;
+         return;
+      end if;
+      Below_Less (Dated, B, Data_Offset + Shape.Lead, Shape.Info);
+      Header_Below (File, Deviations, Pool, Files, Shape, N, Dated, B);
+      Data_Below (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, N, Shape.Info, Dated, B);
+      Data_Whole (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, Shape.Info, B);
+      Bodies_Below
+        (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Order, Gap_Dev,
+         Sec_Rels, Payloads, N, Shape.Info, Dated, B);
+      Bodies_Whole
+        (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, Order, Gap_Dev,
+         Sec_Rels, Payloads, Shape.Info, B);
+   end Write_Image;
 
    procedure Write
      (File       : Rows.File_Row;
@@ -472,7 +570,6 @@ package body Lw.Emit is
       N     : constant Big := Sections'Length;
       Fine  : Boolean;
       Large : Boolean;
-      Pos   : Big;
    begin
       Total := 0;
       State := Ok;
@@ -513,25 +610,20 @@ package body Lw.Emit is
          State := Too_Small;
          return;
       end if;
-      Write_Header (File, Shape, N, Files, Deviations, Pool, Target, Pos, Total, Fine);
-      Write_Data
-        (Sections, Deviations, Heaps, Records, Items, Opaques, Type_Rows, Word_Rows, Text_Rows, Pools, Maps, Entry_Rows, Heap_Types,
-         Type_Dev, Pool, Ext, Ext_At, Ext_Len, Order, Sec_Rels, Gap_Dev,
-         Payloads, Heap_Dev, Scopes, Target, Pos, Total, Fine);
-      if not Fine or else Pos /= Shape.Info then
+      Write_Typed
+        (Sections, Type_Rows, Word_Rows, Text_Rows, Pools, Maps, Entry_Rows, Heap_Types, Type_Dev, Pool, Deviations,
+         Ext_Len, Sec_Rels, Payloads, Target (0 .. Total - 1), Fine);
+      Write_Image
+        (File, Sections, Deviations, Heaps, Records, Items, Opaques, Pool, Ext, Ext_At, Ext_Len, Files, Gap_Dev,
+         Word8_Dev, Word16_Dev, Order, By_Name, Firsts, Sec_Rels, Payloads, Names, Heap_Dev, Shape, Scopes,
+         Target (0 .. Total - 1), Fine);
+      if not Fine then
          State := Invalid;
          return;
       end if;
-      Write_Info
-        (Sections, Deviations, Pool, Files, Shape, By_Name, Names, Sec_Rels, Word8_Dev, Word16_Dev, Target, Pos, Total,
-         Fine);
-      if not Fine or else Pos /= Total
-        or else not Container_Layout.Image_Holds
-                      (File, Sections, Deviations, Pool, Files, Gap_Dev, Word8_Dev, Word16_Dev, Order, By_Name, Firsts,
-                       Sec_Rels, Payloads, Names, Shape, Target (0 .. Total - 1))
-      then
-         State := Invalid;
-      end if;
+      Encodes_Pack
+        (File, Sections, Deviations, Pool, Files, Gap_Dev, Word8_Dev, Word16_Dev, Order, By_Name, Firsts, Sec_Rels,
+         Payloads, Names, Shape, Target (0 .. Total - 1));
    end Write;
 
    procedure Mark

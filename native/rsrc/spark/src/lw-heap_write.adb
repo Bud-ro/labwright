@@ -1,6 +1,5 @@
 with Lw.Octets;      use Lw.Octets;
 with Lw.Heap_Format; use Lw.Heap_Format;
-with Lw.Cursor;      use Lw.Cursor;
 with Lw.Heap_Spec;
 with Lw.Heap_Stream_Lemmas; use Lw.Heap_Stream_Lemmas;
 
@@ -467,6 +466,7 @@ package body Lw.Heap_Write is
       Popped     : Big with Ghost;
       Before_Pop : Bytes (Target'Range) with Ghost;
       After_Pop  : Bytes (Target'Range) with Ghost;
+      Original   : constant Bytes := Target with Ghost;
    begin
       Ok := Len >= Length_Word and then Len <= U32_Last and then At_Offset <= U32_Last
         and then First <= Records'Length - Count;
@@ -491,6 +491,7 @@ package body Lw.Heap_Write is
       end if;
       pragma Assert (Length_Encodes (Has_Length, Length_Dev, Pool, Target, At_Offset, Len));
       pragma Assert (Pos = At_Offset + Before (Records, First, Items, First));
+      pragma Assert (Kept (Original, Target, At_Offset, Pos));
       for I in First .. Last - 1 loop
          pragma Assert (Top_Of (Scopes, Depth, First) = Top (Records, First, I - 1));
          Start := Pos;
@@ -512,6 +513,7 @@ package body Lw.Heap_Write is
          pragma Assert (Size_Of (Rec, Items) = Spec.Size (Rec, Items));
          pragma Assert (Pos = At_Offset + Before (Records, First, Items, I + 1));
          Kept_Join (Before_Pop, After_Pop, Target, Start, Popped, Pos);
+         Kept_Join (Original, Before_Pop, Target, At_Offset, Start, Pos);
          Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Before (Records, First, Items, I));
          Upto_Bytes (Records, First, Items, Pool, I, Before_Pop, Target, At_Offset);
          Kept_Same (After_Pop, Target, Popped, Pos, Start, Pops_Len (Records, First, I - 1, I));
@@ -531,6 +533,7 @@ package body Lw.Heap_Write is
          exit when not Ok;
          pragma Loop_Invariant (Ok and then Pos in At_Offset .. Limit and then Pos <= U32_Last);
          pragma Loop_Invariant (Pos = At_Offset + Before (Records, First, Items, I + 1));
+         pragma Loop_Invariant (Kept (Original, Target, At_Offset, Pos));
          pragma Loop_Invariant (Length_Encodes (Has_Length, Length_Dev, Pool, Target, At_Offset, Len));
          pragma Loop_Invariant (Upto (Records, First, Items, Pool, I + 1, Target, At_Offset));
          pragma Loop_Invariant (Stack_Ok (Records, First, Scopes, Depth));
@@ -563,6 +566,7 @@ package body Lw.Heap_Write is
          return;
       end if;
       Kept_Join (Before_Pop, After_Pop, Target, Start, Popped, Pos);
+      Kept_Join (Original, Before_Pop, Target, At_Offset, Start, Pos);
       Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Before (Records, First, Items, Last));
       Upto_Bytes (Records, First, Items, Pool, Last, Before_Pop, Target, At_Offset);
       Kept_Same (After_Pop, Target, Popped, Pos, Start, Pops_Len (Records, First, Last - 1, Last));

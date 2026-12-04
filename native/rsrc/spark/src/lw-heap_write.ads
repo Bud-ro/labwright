@@ -1,5 +1,6 @@
 with Lw.Rows;        use Lw.Rows;
 with Lw.Heap_Stream; use Lw.Heap_Stream;
+with Lw.Cursor;      use Lw.Cursor;
 
 package Lw.Heap_Write with
   Pure,
@@ -41,6 +42,7 @@ is
      Pre  => First >= 0 and then Count >= 0 and then Fits (Target'Length, At_Offset, Len),
      Post => (if Ok then
                 Heap_Encodes
-                  (Records, First, First + Count, Items, Pool, Has_Length, Length_Dev, Tail, Target, At_Offset, Len));
+                  (Records, First, First + Count, Items, Pool, Has_Length, Length_Dev, Tail, Target, At_Offset, Len)
+                and then Kept (Target'Old, Target, At_Offset, At_Offset + Len));
 
 end Lw.Heap_Write;
