@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 10u
+#define LW_ABI 11u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
@@ -1047,6 +1047,8 @@ typedef struct lw_wire_end {
   uint32_t terminal;        /* row of LW_T_TERMINAL, or LW_NONE when the end names no terminal */
   uint32_t object;          /* row of LW_T_OBJECT the end names, or LW_NONE when no object has that oid */
   uint32_t oid;
+  uint32_t type;            /* row of LW_T_TYPE: what this end says flows, read as lw_wire.type is; LW_NONE when
+                               it says nothing that fits the wire */
 } lw_wire_end;
 
 /* One straight run of a wire, in diagram coordinates. A route that is a single point is one
