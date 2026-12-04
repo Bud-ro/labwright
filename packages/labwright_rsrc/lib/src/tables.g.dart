@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 12;
+const int lwAbiVersion = 13;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -469,6 +469,22 @@ enum LwHeapKind {
   const LwHeapKind(this.value);
   final int value;
   static LwHeapKind of(int value) => values[value];
+}
+
+/// The values of `lw_carries_basis`.
+enum LwCarriesBasis {
+  /// Nothing says; `carries` is 0.
+  unknown(0),
+
+  /// From its type.
+  type(1),
+
+  /// It has no type; from the records it holds: a format string, a path, items, a symbol.
+  evidence(2);
+
+  const LwCarriesBasis(this.value);
+  final int value;
+  static LwCarriesBasis of(int value) => values[value];
 }
 
 /// The values of `lw_node_kind`.
@@ -6762,7 +6778,7 @@ final class LwObjectRows extends LwRows {
       _u8 = rows.bytes,
       _i32 = _i32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 76;
+  static const int rowSize = 80;
   final Uint32List _u32;
   final Uint16List _u16;
   final Uint8List _u8;
@@ -6785,6 +6801,9 @@ final class LwObjectRows extends LwRows {
     'bottom',
     'has_bounds',
     'depth',
+    'carries',
+    'carries_basis',
+    'reserved',
     'label',
     'short_text',
     'type',
@@ -6796,67 +6815,76 @@ final class LwObjectRows extends LwRows {
   LwObject operator [](int i) => LwObject._((this, i));
 
   /// The object id.
-  int oid(int i) => _u32[i * 19];
+  int oid(int i) => _u32[i * 20];
 
   /// The record that opens it. Rows of [LwRecordRows].
-  int record(int i) => _u32[i * 19 + 1];
+  int record(int i) => _u32[i * 20 + 1];
 
   /// Its parent, or LW_NONE at the root. Rows of [LwObjectRows].
-  int parent(int i) => _u32[i * 19 + 2];
+  int parent(int i) => _u32[i * 20 + 2];
 
   /// One past its last descendant.
-  int end(int i) => _u32[i * 19 + 3];
+  int end(int i) => _u32[i * 20 + 3];
 
   /// Its class. A key of [LwClassRows].
-  int classCode(int i) => _u16[i * 38 + 8];
+  int classCode(int i) => _u16[i * 40 + 8];
 
   /// Values: [LwHeapKind].
-  int heap(int i) => _u8[i * 76 + 18];
+  int heap(int i) => _u8[i * 80 + 18];
 
   /// Values: [LwClassRole].
-  int role(int i) => _u8[i * 76 + 19];
+  int role(int i) => _u8[i * 80 + 19];
 
   /// Its objFlags attribute; lw_object_flags names the bits whose meaning is known. Values: [LwObjectFlags].
-  int flags(int i) => _u32[i * 19 + 5];
+  int flags(int i) => _u32[i * 20 + 5];
 
   /// Left edge.
-  int left(int i) => _i32[i * 19 + 6];
+  int left(int i) => _i32[i * 20 + 6];
 
   /// Top edge.
-  int top(int i) => _i32[i * 19 + 7];
+  int top(int i) => _i32[i * 20 + 7];
 
   /// Right edge.
-  int right(int i) => _i32[i * 19 + 8];
+  int right(int i) => _i32[i * 20 + 8];
 
   /// Bottom edge.
-  int bottom(int i) => _i32[i * 19 + 9];
+  int bottom(int i) => _i32[i * 20 + 9];
 
   /// 1 when the bounds are known.
-  int hasBounds(int i) => _u16[i * 38 + 20];
+  int hasBounds(int i) => _u16[i * 40 + 20];
 
   /// How many objects enclose it.
-  int depth(int i) => _u16[i * 38 + 21];
+  int depth(int i) => _u16[i * 40 + 21];
+
+  /// The kind of data it holds or shows. A key of [LwTypeCodeRows].
+  int carries(int i) => _u8[i * 80 + 44];
+
+  /// : how `carries` is known. Values: [LwCarriesBasis].
+  int carriesBasis(int i) => _u8[i * 80 + 45];
+
+  /// 0.
+  int reserved(int i) => _u16[i * 40 + 23];
 
   /// Platform code page; its caption, else its label child's.
-  LwSpan label(int i) => LwSpan(_u32[i * 19 + 11] << _wordBits | _u32[i * 19 + 12]);
+  LwSpan label(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
 
   /// Up to four characters packed, the first in the highest non-zero byte; 0 when none.
-  int shortText(int i) => _u32[i * 19 + 13];
+  int shortText(int i) => _u32[i * 20 + 14];
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
-  int type(int i) => _u32[i * 19 + 14];
+  int type(int i) => _u32[i * 20 + 15];
 
   /// 0x00RRGGBB or LW_NONE.
-  int background(int i) => _u32[i * 19 + 15];
+  int background(int i) => _u32[i * 20 + 16];
 
   /// 0x00RRGGBB or LW_NONE.
-  int foreground(int i) => _u32[i * 19 + 16];
+  int foreground(int i) => _u32[i * 20 + 17];
 
   /// 0x00RRGGBB or LW_NONE.
-  int content(int i) => _u32[i * 19 + 17];
+  int content(int i) => _u32[i * 20 + 18];
 
   /// 0x00RRGGBB or LW_NONE.
-  int chrome(int i) => _u32[i * 19 + 18];
+  int chrome(int i) => _u32[i * 20 + 19];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => oid(i),
@@ -6873,14 +6901,17 @@ final class LwObjectRows extends LwRows {
     11 => bottom(i),
     12 => hasBounds(i),
     13 => depth(i),
-    14 => label(i),
-    15 => shortText(i),
-    16 => type(i),
-    17 => background(i),
-    18 => foreground(i),
-    19 => content(i),
-    20 => chrome(i),
-    _ => throw RangeError.range(f, 0, 20, 'f'),
+    14 => carries(i),
+    15 => carriesBasis(i),
+    16 => reserved(i),
+    17 => label(i),
+    18 => shortText(i),
+    19 => type(i),
+    20 => background(i),
+    21 => foreground(i),
+    22 => content(i),
+    23 => chrome(i),
+    _ => throw RangeError.range(f, 0, 23, 'f'),
   };
 }
 
@@ -6938,6 +6969,15 @@ extension type const LwObject._((LwObjectRows, int) _r) {
 
   /// How many objects enclose it.
   int get depth => _r.$1.depth(_r.$2);
+
+  /// The kind of data it holds or shows. A key of [LwTypeCodeRows].
+  int get carries => _r.$1.carries(_r.$2);
+
+  /// : how `carries` is known. Values: [LwCarriesBasis].
+  LwCarriesBasis get carriesBasis => LwCarriesBasis.of(_r.$1.carriesBasis(_r.$2));
+
+  /// 0.
+  int get reserved => _r.$1.reserved(_r.$2);
 
   /// Platform code page; its caption, else its label child's.
   LwSpan get label => _r.$1.label(_r.$2);
