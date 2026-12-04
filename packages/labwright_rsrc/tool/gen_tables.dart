@@ -201,6 +201,8 @@ String generateTables() {
   _writeKeys(out, tables, 'primitive', 'id', 'LwPrimitives', 'primitives');
   _writeKeys(out, tables, 'refnum_kind', 'code', 'LwRefnumKinds', 'refnumKinds');
   _writeKeys(out, tables, 'measure_flavour', 'code', 'LwMeasureFlavours', 'measureFlavours');
+  _writeClassKeys(out, tables, _diagramHeap, 'LwDiagramClasses', 'diagram');
+  _writeClassKeys(out, tables, _panelHeap, 'LwPanelClasses', 'panel');
   return '$out$rows';
 }
 
@@ -603,6 +605,35 @@ String _identifier(String text) {
   if (words.isEmpty) return '';
   final joined = words.first[0].toLowerCase() + words.first.substring(1) + words.skip(1).map(_capital).join();
   return joined.startsWith(RegExp('[0-9]')) || _reserved.contains(joined) ? '' : joined;
+}
+
+const _diagramHeap = 0;
+const _panelHeap = 1;
+
+void _writeClassKeys(StringBuffer out, List<_Table> tables, int heap, String className, String heapName) {
+  final t = tables.firstWhere((t) => t.base == 'class');
+  Pointer<Uint8> field(Pointer<Uint8> rows, int r, String name) =>
+      rows + r * t.rowSize + t.fields.firstWhere((f) => f.name == name).offset;
+  final count = malloc<Uint32>();
+  final rows = lwRows(nullptr, t.index, count).cast<Uint8>();
+  final names = <String>{};
+  out
+    ..writeln('/// The codes of [LwCatalogue.classes] of the $heapName heap, as constants named after their `key`.')
+    ..writeln('abstract final class $className {');
+  for (var r = 0; r < count.value; r++) {
+    if (field(rows, r, 'heap').cast<Uint16>().value != heap) continue;
+    final key = _string(field(rows, r, 'key').cast<Pointer<Char>>().value);
+    final id = _identifier(key);
+    if (id.isEmpty) throw StateError('$className: the key $key names no constant');
+    if (!names.add(id)) throw StateError('$className: two classes are named $id');
+    out
+      ..writeln('  /// ${_string(field(rows, r, 'name').cast<Pointer<Char>>().value)}')
+      ..writeln('  static const int $id = ${field(rows, r, 'code').cast<Uint16>().value};');
+  }
+  malloc.free(count);
+  out
+    ..writeln('}')
+    ..writeln();
 }
 
 void _writeKeys(StringBuffer out, List<_Table> tables, String table, String keyField, String className, String plural) {

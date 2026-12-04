@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 13;
+const int lwAbiVersion = 14;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -590,18 +590,29 @@ extension type const LwWireKnown(int bits) {
 
 /// The values of `lw_route_fidelity`.
 enum LwRouteFidelity {
-  /// No route could be placed; only the ends are known.
+  /// No segments: only the ends are known.
   none(0),
 
   /// Placed from one end; the far end was not checked.
   walked(1),
 
   /// Placed, and it arrives at the far end.
-  closed(2);
+  closed(2),
+
+  /// The file gives no usable route; the segments are short legs drawn at the ends.
+  stub(3);
 
   const LwRouteFidelity(this.value);
   final int value;
   static LwRouteFidelity of(int value) => values[value];
+}
+
+/// The values of `lw_wire_end_has`.
+extension type const LwWireEndHas(int bits) {
+  static const anchor = LwWireEndHas(1);
+  static const meets = LwWireEndHas(2);
+  bool has(LwWireEndHas flag) => bits & flag.bits != 0;
+  LwWireEndHas operator |(LwWireEndHas other) => LwWireEndHas(bits | other.bits);
 }
 
 /// The values of `lw_structure_kind`.
@@ -1190,7 +1201,7 @@ enum LwTable {
   /// The ends of the wires.
   wireEnds(LwLayer.derived),
 
-  /// The straight runs of the wires, placed on the diagram.
+  /// The straight runs of the wires as a viewer draws them.
   wireSegments(LwLayer.derived),
 
   /// Loops, cases, sequences.
@@ -1208,7 +1219,7 @@ enum LwTable {
   /// The controls and indicators of a panel.
   controls(LwLayer.derived),
 
-  /// What a viewer shows, back to front, for each diagram and each panel.
+  /// What a viewer shows, in the order to paint it, for each diagram and each panel.
   draws(LwLayer.derived),
 
   /// Lists of numbers owned by rows of derived tables.
@@ -1422,7 +1433,7 @@ mixin _LwDocumentTables {
   /// The ends of the wires.
   LwWireEndRows get wireEnds => _view(LwTable.wireEnds, LwWireEndRows.rowSize, LwWireEndRows._);
 
-  /// The straight runs of the wires, placed on the diagram.
+  /// The straight runs of the wires as a viewer draws them.
   LwWireSegmentRows get wireSegments => _view(LwTable.wireSegments, LwWireSegmentRows.rowSize, LwWireSegmentRows._);
 
   /// Loops, cases, sequences.
@@ -1440,7 +1451,7 @@ mixin _LwDocumentTables {
   /// The controls and indicators of a panel.
   LwControlRows get controls => _view(LwTable.controls, LwControlRows.rowSize, LwControlRows._);
 
-  /// What a viewer shows, back to front, for each diagram and each panel.
+  /// What a viewer shows, in the order to paint it, for each diagram and each panel.
   LwDrawRows get draws => _view(LwTable.draws, LwDrawRows.rowSize, LwDrawRows._);
 
   /// Lists of numbers owned by rows of derived tables.
@@ -2504,6 +2515,750 @@ abstract final class LwMeasureFlavours {
 
   /// uint64_waveform
   static const int uint64Waveform = 20;
+}
+
+/// The codes of [LwCatalogue.classes] of the diagram heap, as constants named after their `key`.
+abstract final class LwDiagramClasses {
+  /// Chrome
+  static const int chrome = 9;
+
+  /// Label
+  static const int textLabel = 10;
+
+  /// Control part
+  static const int controlPart = 11;
+
+  /// Terminal cluster
+  static const int terminalCluster = 12;
+
+  /// Enum/ring item list
+  static const int itemList = 13;
+
+  /// Constant
+  static const int constant = 19;
+
+  /// Expression Node terminal
+  static const int expressionNodeTerminal = 20;
+
+  /// Terminal holder
+  static const int terminalHolder = 21;
+
+  /// Front-panel terminal
+  static const int panelTerminal = 22;
+
+  /// Signal
+  static const int signal = 23;
+
+  /// Structure frame
+  static const int frame = 27;
+
+  /// Wire
+  static const int wire = 29;
+
+  /// For Loop
+  static const int forLoop = 32;
+
+  /// While Loop
+  static const int whileLoop = 33;
+
+  /// Loop tunnel
+  static const int loopTunnel = 34;
+
+  /// Tunnel indexer
+  static const int tunnelIndexer = 35;
+
+  /// Iteration terminal
+  static const int iterationTerminal = 36;
+
+  /// Conditional terminal
+  static const int conditionalTerminal = 37;
+
+  /// Count terminal
+  static const int countTerminal = 38;
+
+  /// Left shift register
+  static const int leftShiftRegister = 39;
+
+  /// Right shift register
+  static const int rightShiftRegister = 40;
+
+  /// Stacked Sequence structure
+  static const int stackedSequence = 41;
+
+  /// Sequence tunnel
+  static const int sequenceTunnel = 42;
+
+  /// Sequence local
+  static const int sequenceLocal = 43;
+
+  /// Case structure
+  static const int caseStructure = 44;
+
+  /// Case tunnel
+  static const int caseTunnel = 45;
+
+  /// Case selector terminal
+  static const int caseSelectorTerminal = 46;
+
+  /// Primitive
+  static const int primitive = 47;
+
+  /// Primitive terminal
+  static const int primitiveTerminal = 48;
+
+  /// Sub-VI call
+  static const int subViCall = 49;
+
+  /// Static VI Reference
+  static const int staticViReference = 50;
+
+  /// Sub-VI call terminal
+  static const int subViTerminal = 51;
+
+  /// Bundle
+  static const int bundle = 52;
+
+  /// Bundle terminal
+  static const int bundleTerminal = 53;
+
+  /// Unbundle
+  static const int unbundle = 54;
+
+  /// Unbundle terminal
+  static const int unbundleTerminal = 55;
+
+  /// Build Array
+  static const int buildArray = 58;
+
+  /// Build Array terminal
+  static const int buildArrayTerminal = 59;
+
+  /// Index & Bundle Cluster Array
+  static const int indexBundleClusterArray = 60;
+
+  /// Index & Bundle terminal
+  static const int indexBundleClusterArrayTerminal = 61;
+
+  /// Concatenate Strings
+  static const int concatenateStrings = 62;
+
+  /// Concatenate Strings terminal
+  static const int concatenateStringsTerminal = 63;
+
+  /// Decimate 1D Array
+  static const int decimateArray = 64;
+
+  /// Decimate 1D Array terminal
+  static const int decimateArrayTerminal = 65;
+
+  /// Array node (0x0042)
+  static const int node0042 = 66;
+
+  /// Array node (0x0042) terminal
+  static const int terminal0043 = 67;
+
+  /// Index Array
+  static const int indexArray = 68;
+
+  /// Index Array terminal
+  static const int indexArrayTerminal = 69;
+
+  /// Array Subset
+  static const int arraySubset = 72;
+
+  /// Array Subset terminal
+  static const int arraySubsetTerminal = 73;
+
+  /// Formula Node
+  static const int formulaNode = 74;
+
+  /// Formula Node terminal
+  static const int formulaNodeTerminal = 75;
+
+  /// Iconic constant (Empty String, Not A Path…)
+  static const int iconConstant = 78;
+
+  /// Boolean
+  static const int boolean = 79;
+
+  /// Numeric
+  static const int numeric = 80;
+
+  /// String
+  static const int string = 81;
+
+  /// Array
+  static const int array = 82;
+
+  /// Cluster
+  static const int cluster = 83;
+
+  /// Refnum (queue, event, DVR)
+  static const int refnum = 85;
+
+  /// Color box
+  static const int colorBox = 86;
+
+  /// Enum/ring
+  static const int enumRing = 87;
+
+  /// Path
+  static const int path = 91;
+
+  /// Picture
+  static const int picture = 95;
+
+  /// Bundle/Unbundle By Name terminal
+  static const int byNameTerminal = 98;
+
+  /// Bundle/Unbundle By Name
+  static const int bundleByName = 99;
+
+  /// Type definition instance
+  static const int typeDefinition = 100;
+
+  /// Convert Unit
+  static const int convertUnit = 102;
+
+  /// Static VI Reference terminal
+  static const int staticViReferenceTerminal = 103;
+
+  /// Connector terminal
+  static const int connectorTerminal = 104;
+
+  /// Call Library Function Node
+  static const int callLibrary = 106;
+
+  /// Call Library parameter terminal
+  static const int callLibraryTerminal = 107;
+
+  /// Compound Arithmetic
+  static const int compoundArithmetic = 108;
+
+  /// Compound Arithmetic terminal
+  static const int compoundArithmeticTerminal = 109;
+
+  /// Diagram root
+  static const int root = 126;
+
+  /// Property Node
+  static const int propertyNode = 140;
+
+  /// Property terminal
+  static const int propertyTerminal = 141;
+
+  /// Reference and error terminal
+  static const int refErrorTerminal = 142;
+
+  /// Scan From String terminal
+  static const int scanFromStringTerminal = 144;
+
+  /// Format Into String terminal
+  static const int formatIntoStringTerminal = 145;
+
+  /// Scan From String
+  static const int scanFromString = 146;
+
+  /// Format Into String
+  static const int formatIntoString = 147;
+
+  /// I/O name (channel, tag)
+  static const int ioName = 148;
+
+  /// Case selector label
+  static const int caseSelectorLabel = 149;
+
+  /// Invoke Node
+  static const int invokeNode = 169;
+
+  /// Invoke Node parameter terminal
+  static const int invokeTerminal = 170;
+
+  /// Call By Reference / asynchronous call
+  static const int callByReference = 174;
+
+  /// MATLAB script node terminal
+  static const int matlabScriptTerminal = 179;
+
+  /// MATLAB script node
+  static const int matlabScriptNode = 180;
+
+  /// Combo box
+  static const int comboBox = 181;
+
+  /// Local variable
+  static const int localVariable = 182;
+
+  /// Local variable terminal
+  static const int localVariableTerminal = 183;
+
+  /// Waveform
+  static const int waveform = 184;
+
+  /// Replace Array Subset
+  static const int replaceArraySubset = 185;
+
+  /// Replace Array Subset terminal
+  static const int replaceArraySubsetTerminal = 186;
+
+  /// Insert Into Array
+  static const int insertIntoArray = 187;
+
+  /// Insert Into Array terminal
+  static const int insertIntoArrayTerminal = 188;
+
+  /// Delete From Array
+  static const int deleteFromArray = 189;
+
+  /// Delete From Array terminal
+  static const int deleteFromArrayTerminal = 190;
+
+  /// Expression Node
+  static const int expressionNode = 192;
+
+  /// Tip strip
+  static const int tipStrip = 193;
+
+  /// Variant
+  static const int variant = 194;
+
+  /// Polymorphic VI call
+  static const int polymorphicViCall = 197;
+
+  /// Polymorphic VI call terminal
+  static const int polymorphicViTerminal = 198;
+
+  /// Flat Sequence structure
+  static const int flatSequence = 202;
+
+  /// Sequence frame tunnel
+  static const int sequenceFrameTunnel = 203;
+
+  /// Express VI call part
+  static const int expressViPart = 204;
+
+  /// Disable structure
+  static const int disableStructure = 205;
+
+  /// Disable structure tunnel
+  static const int disableTunnel = 206;
+
+  /// Waveform node
+  static const int waveformNode = 208;
+
+  /// Waveform node terminal
+  static const int waveformNodeTerminal = 209;
+
+  /// Listbox/legend item
+  static const int listItem = 210;
+
+  /// Event structure
+  static const int eventStructure = 213;
+
+  /// Event Data Node
+  static const int eventDataNode = 214;
+
+  /// Event Data Node terminal
+  static const int eventDataTerminal = 215;
+
+  /// Event structure timeout terminal
+  static const int eventTimeoutTerminal = 216;
+
+  /// Time stamp
+  static const int timeStamp = 223;
+
+  /// Numeric display
+  static const int numericDisplay = 224;
+
+  /// Waveform (0x00e2)
+  static const int waveform00e2 = 226;
+
+  /// Polymorphic instance selector
+  static const int polymorphicSelector = 229;
+
+  /// Listbox
+  static const int listbox = 230;
+
+  /// Register For Events
+  static const int registerForEvents = 235;
+
+  /// Register For Events terminal
+  static const int registerForEventsTerminal = 236;
+
+  /// .NET Constructor Node
+  static const int constructorNode = 237;
+
+  /// Event refnum node
+  static const int eventRefnumNode = 244;
+
+  /// Event refnum node terminal
+  static const int eventRefnumTerminal = 245;
+
+  /// Timed Loop terminal
+  static const int timedLoopTerminal = 249;
+
+  /// Timed Loop
+  static const int timedLoop = 251;
+
+  /// Static VI Reference (strictly typed)
+  static const int strictStaticViReference = 259;
+
+  /// Class method call
+  static const int classMethodCall = 260;
+
+  /// XNode
+  static const int xnode = 261;
+
+  /// XNode terminal
+  static const int xnodeTerminal = 262;
+
+  /// Class method call part
+  static const int classMethodCallPart = 267;
+
+  /// Refnum (VI Server, LabVIEW object)
+  static const int objectRefnum = 268;
+
+  /// Property item
+  static const int propertyItem = 272;
+
+  /// Invoke parameter item (0x0111)
+  static const int invokeParameter0111 = 273;
+
+  /// Invoke parameter item (0x0112)
+  static const int invokeParameter0112 = 274;
+
+  /// Property item (class accessor)
+  static const int propertyAccessorItem = 275;
+
+  /// Initialize Array
+  static const int initializeArray = 276;
+
+  /// Initialize Array terminal
+  static const int initializeArrayTerminal = 277;
+
+  /// Reshape Array
+  static const int reshapeArray = 278;
+
+  /// Reshape Array terminal
+  static const int reshapeArrayTerminal = 279;
+
+  /// Array element viewport
+  static const int pane = 284;
+
+  /// Timed Loop node
+  static const int timedLoopNode = 288;
+
+  /// Sequence frame
+  static const int sequenceFrame = 289;
+
+  /// Class method call (0x0124)
+  static const int classMethodCall0124 = 292;
+
+  /// MathScript Node
+  static const int mathScriptNode = 298;
+
+  /// MathScript Node terminal
+  static const int mathScriptTerminal = 299;
+
+  /// MathScript Node frame
+  static const int mathScriptFrame = 311;
+
+  /// Feedback Node terminal (0x0144)
+  static const int feedbackTerminal0144 = 324;
+
+  /// Feedback Node init terminal
+  static const int feedbackInitializerTerminal = 325;
+
+  /// Feedback Node terminal (0x0146)
+  static const int feedbackTerminal0146 = 326;
+
+  /// Shared variable node
+  static const int sharedVariable = 328;
+
+  /// Shared variable node terminal
+  static const int sharedVariableTerminal = 329;
+
+  /// Feedback Node
+  static const int feedbackNode = 330;
+
+  /// Cluster arithmetic terminal
+  static const int primitiveClusterTerminal = 331;
+
+  /// In Place Element structure
+  static const int inPlaceElementStructure = 333;
+
+  /// In Place Element border terminal
+  static const int inPlaceBorderTerminal = 334;
+
+  /// In Place Element border node (0x014f)
+  static const int inPlaceNode014f = 335;
+
+  /// In Place Element border node (0x0150)
+  static const int inPlaceNode0150 = 336;
+
+  /// In Place Element border node (0x0152)
+  static const int inPlaceNode0152 = 338;
+
+  /// In Place Element node (0x0153)
+  static const int inPlaceNode0153 = 339;
+
+  /// In Place Element part (0x0154)
+  static const int inPlacePart0154 = 340;
+
+  /// In Place node (0x0153) terminal
+  static const int inPlaceTerminal0155 = 341;
+
+  /// In Place node (0x0150) terminal
+  static const int inPlaceTerminal0156 = 342;
+
+  /// In Place Element part (0x0158)
+  static const int inPlacePart0158 = 344;
+
+  /// In Place Element part (0x0159)
+  static const int inPlacePart0159 = 345;
+
+  /// In Place Element part (0x015b)
+  static const int inPlacePart015b = 347;
+
+  /// MathScript Node part
+  static const int mathScriptPart = 351;
+
+  /// In Place node (0x014f) terminal
+  static const int inPlaceTerminal0163 = 355;
+
+  /// MathScript generated sub-VI
+  static const int mathScriptSubVi = 359;
+
+  /// Parallel instances terminal
+  static const int parallelInstancesTerminal = 361;
+
+  /// Open Variable Connection
+  static const int openVariableConnection = 362;
+
+  /// Write Variable
+  static const int writeVariable = 364;
+
+  /// Variable connection terminal
+  static const int variableConnectionTerminal = 365;
+
+  /// Feedback Node initializer part
+  static const int feedbackInitializerPart = 366;
+
+  /// Feedback Node initializer
+  static const int feedbackInitializer = 368;
+
+  /// Merge Errors
+  static const int mergeErrors = 370;
+
+  /// Merge Errors terminal
+  static const int mergeErrorsTerminal = 371;
+
+  /// For Loop conditional terminal
+  static const int forLoopConditionalTerminal = 374;
+
+  /// Comment attachment arrow
+  static const int attachmentArrow = 375;
+
+  /// Python Node
+  static const int pythonNode = 387;
+
+  /// Python Node terminal
+  static const int pythonTerminal = 388;
+
+  /// Set
+  static const int set = 389;
+
+  /// Map
+  static const int map = 390;
+
+  /// Node (0x018b)
+  static const int node018b = 395;
+
+  /// Node (0x018b) terminal
+  static const int terminal018c = 396;
+
+  /// Map/set node
+  static const int mapSetNode = 397;
+
+  /// Map/set node terminal
+  static const int mapSetTerminal = 398;
+
+  /// In Place Element part (0x018f)
+  static const int inPlacePart018f = 399;
+
+  /// Call MATLAB Function
+  static const int matlabNode = 403;
+
+  /// Call MATLAB Function terminal
+  static const int matlabTerminal = 404;
+}
+
+/// The codes of [LwCatalogue.classes] of the panel heap, as constants named after their `key`.
+abstract final class LwPanelClasses {
+  /// Chrome
+  static const int chrome = 9;
+
+  /// Label
+  static const int textLabel = 10;
+
+  /// Control part
+  static const int controlPart = 11;
+
+  /// Terminal cluster
+  static const int terminalCluster = 12;
+
+  /// Enum/ring/boolean item list
+  static const int itemList = 13;
+
+  /// Control data object
+  static const int dco = 18;
+
+  /// Panel root frame
+  static const int panelRoot = 76;
+
+  /// Boolean
+  static const int boolean = 79;
+
+  /// Numeric
+  static const int numeric = 80;
+
+  /// String
+  static const int string = 81;
+
+  /// Array
+  static const int array = 82;
+
+  /// Cluster
+  static const int cluster = 83;
+
+  /// Refnum (queue, event, DVR)
+  static const int refnum = 85;
+
+  /// Color box
+  static const int colorBox = 86;
+
+  /// Enum/ring
+  static const int enumRing = 87;
+
+  /// Slide
+  static const int slide = 88;
+
+  /// Meter/gauge
+  static const int gauge = 89;
+
+  /// Path
+  static const int path = 91;
+
+  /// Graph/chart
+  static const int graph = 94;
+
+  /// Picture
+  static const int picture = 95;
+
+  /// Type definition instance
+  static const int typeDefinition = 100;
+
+  /// Connector terminal
+  static const int connectorTerminal = 104;
+
+  /// Panel root
+  static const int root = 126;
+
+  /// Panel properties
+  static const int panelProperties = 127;
+
+  /// Scale
+  static const int scale = 143;
+
+  /// I/O name (channel, tag)
+  static const int ioName = 148;
+
+  /// Combo box / I/O name text
+  static const int ringText = 149;
+
+  /// Grouped controls
+  static const int controlGroup = 172;
+
+  /// .NET/ActiveX refnum
+  static const int automationRefnum = 175;
+
+  /// Combo box
+  static const int comboBox = 181;
+
+  /// Waveform
+  static const int waveform = 184;
+
+  /// Tip strip
+  static const int tipStrip = 193;
+
+  /// Variant
+  static const int variant = 194;
+
+  /// Tab control
+  static const int tabControl = 195;
+
+  /// Tab control pages
+  static const int tabPages = 199;
+
+  /// Tab page
+  static const int tabPage = 200;
+
+  /// Sub panel
+  static const int subPanel = 207;
+
+  /// Legend/list item
+  static const int legendItem = 210;
+
+  /// Time stamp
+  static const int timeStamp = 223;
+
+  /// Numeric display
+  static const int numericDisplay = 224;
+
+  /// Table
+  static const int table = 225;
+
+  /// Waveform (0x00e2)
+  static const int waveform00e2 = 226;
+
+  /// Listbox
+  static const int listbox = 230;
+
+  /// Graph legend
+  static const int graphLegend = 231;
+
+  /// IMAQ image
+  static const int image = 238;
+
+  /// Radio buttons
+  static const int radioButtons = 239;
+
+  /// Mixed signal graph plot area
+  static const int mixedSignalPlotArea = 242;
+
+  /// Panel record (0x0101)
+  static const int panelRecord0101 = 257;
+
+  /// XControl
+  static const int xcontrol = 258;
+
+  /// Refnum (VI Server, LabVIEW object)
+  static const int objectRefnum = 268;
+
+  /// Pane
+  static const int pane = 284;
+
+  /// Splitter bar
+  static const int splitter = 285;
+
+  /// Enum (0x014c)
+  static const int enum014c = 332;
+
+  /// Set
+  static const int set = 389;
+
+  /// Map
+  static const int map = 390;
 }
 
 /// The file as a whole; one row.
@@ -7696,29 +8451,73 @@ extension type const LwWire._((LwWireRows, int) _r) {
 final class LwWireEndRows extends LwRows {
   LwWireEndRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
+      _i32 = _i32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 20;
+  static const int rowSize = 56;
   final Uint32List _u32;
+  final Int32List _i32;
   @override
   LwTable get tableId => LwTable.wireEnds;
   @override
-  List<String> get fieldNames => const ['wire', 'terminal', 'object', 'oid', 'type'];
+  List<String> get fieldNames => const [
+    'wire',
+    'terminal',
+    'object',
+    'oid',
+    'type',
+    'has',
+    'anchor_left',
+    'anchor_top',
+    'anchor_right',
+    'anchor_bottom',
+    'meets_left',
+    'meets_top',
+    'meets_right',
+    'meets_bottom',
+  ];
   LwWireEnd operator [](int i) => LwWireEnd._((this, i));
 
   /// The wire. Rows of [LwWireRows].
-  int wire(int i) => _u32[i * 5];
+  int wire(int i) => _u32[i * 14];
 
   /// The terminal it names, or LW_NONE. Rows of [LwTerminalRows].
-  int terminal(int i) => _u32[i * 5 + 1];
+  int terminal(int i) => _u32[i * 14 + 1];
 
   /// The object it names, or LW_NONE. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 5 + 2];
+  int object(int i) => _u32[i * 14 + 2];
 
   /// The oid it names.
-  int oid(int i) => _u32[i * 5 + 3];
+  int oid(int i) => _u32[i * 14 + 3];
 
   /// What this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire. Rows of [LwTypeRows].
-  int type(int i) => _u32[i * 5 + 4];
+  int type(int i) => _u32[i * 14 + 4];
+
+  /// Which of anchor and meets are known. Values: [LwWireEndHas].
+  int has(int i) => _u32[i * 14 + 5];
+
+  /// Left edge of the thing the end is on: the node's icon, the structure's border piece, the constant.
+  int anchorLeft(int i) => _i32[i * 14 + 6];
+
+  /// Top edge of the thing the end is on.
+  int anchorTop(int i) => _i32[i * 14 + 7];
+
+  /// Right edge of the thing the end is on.
+  int anchorRight(int i) => _i32[i * 14 + 8];
+
+  /// Bottom edge of the thing the end is on.
+  int anchorBottom(int i) => _i32[i * 14 + 9];
+
+  /// Left edge of the small box on it where the wire arrives.
+  int meetsLeft(int i) => _i32[i * 14 + 10];
+
+  /// Top edge of the small box where the wire arrives.
+  int meetsTop(int i) => _i32[i * 14 + 11];
+
+  /// Right edge of the small box where the wire arrives.
+  int meetsRight(int i) => _i32[i * 14 + 12];
+
+  /// Bottom edge of the small box where the wire arrives.
+  int meetsBottom(int i) => _i32[i * 14 + 13];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => wire(i),
@@ -7726,7 +8525,16 @@ final class LwWireEndRows extends LwRows {
     2 => object(i),
     3 => oid(i),
     4 => type(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
+    5 => has(i),
+    6 => anchorLeft(i),
+    7 => anchorTop(i),
+    8 => anchorRight(i),
+    9 => anchorBottom(i),
+    10 => meetsLeft(i),
+    11 => meetsTop(i),
+    12 => meetsRight(i),
+    13 => meetsBottom(i),
+    _ => throw RangeError.range(f, 0, 13, 'f'),
   };
 }
 
@@ -7765,9 +8573,36 @@ extension type const LwWireEnd._((LwWireEndRows, int) _r) {
     final at = _r.$1.type(_r.$2);
     return at == lwNone ? null : _r.$1.document!.types[at];
   }
+
+  /// Which of anchor and meets are known. Values: [LwWireEndHas].
+  LwWireEndHas get has => LwWireEndHas(_r.$1.has(_r.$2));
+
+  /// Left edge of the thing the end is on: the node's icon, the structure's border piece, the constant.
+  int get anchorLeft => _r.$1.anchorLeft(_r.$2);
+
+  /// Top edge of the thing the end is on.
+  int get anchorTop => _r.$1.anchorTop(_r.$2);
+
+  /// Right edge of the thing the end is on.
+  int get anchorRight => _r.$1.anchorRight(_r.$2);
+
+  /// Bottom edge of the thing the end is on.
+  int get anchorBottom => _r.$1.anchorBottom(_r.$2);
+
+  /// Left edge of the small box on it where the wire arrives.
+  int get meetsLeft => _r.$1.meetsLeft(_r.$2);
+
+  /// Top edge of the small box where the wire arrives.
+  int get meetsTop => _r.$1.meetsTop(_r.$2);
+
+  /// Right edge of the small box where the wire arrives.
+  int get meetsRight => _r.$1.meetsRight(_r.$2);
+
+  /// Bottom edge of the small box where the wire arrives.
+  int get meetsBottom => _r.$1.meetsBottom(_r.$2);
 }
 
-/// The straight runs of the wires, placed on the diagram.
+/// The straight runs of the wires as a viewer draws them.
 final class LwWireSegmentRows extends LwRows {
   LwWireSegmentRows._(RsrcDocument? document, _Rows rows)
     : _i32 = _i32Of(rows.bytes),
@@ -8391,7 +9226,7 @@ extension type const LwControl._((LwControlRows, int) _r) {
   double get maximum => _r.$1.maximum(_r.$2);
 }
 
-/// What a viewer shows, back to front, for each diagram and each panel.
+/// What a viewer shows, in the order to paint it, for each diagram and each panel.
 final class LwDrawRows extends LwRows {
   LwDrawRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
@@ -9038,12 +9873,12 @@ final class LwClassRows extends LwRows {
   LwClassRows._(RsrcDocument? document, _Rows rows)
     : _data = ByteData.sublistView(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static final int rowSize = 8 + 1 * _pointerSize;
+  static final int rowSize = 8 + 2 * _pointerSize;
   final ByteData _data;
   @override
   LwTable get tableId => LwTable.classes;
   @override
-  List<String> get fieldNames => const ['code', 'heap', 'role', 'standing', 'name'];
+  List<String> get fieldNames => const ['code', 'heap', 'role', 'standing', 'name', 'key'];
   LwClass operator [](int i) => LwClass._((this, i));
 
   /// The class code; key with heap, as (heap << 16) | code.
@@ -9058,8 +9893,11 @@ final class LwClassRows extends LwRows {
   /// Values: [LwStanding].
   int standing(int i) => _data.getUint16(i * rowSize + 6, Endian.host);
 
-  /// C string.
+  /// As a person reads it.
   String name(int i) => _cstr(i * rowSize + 8);
+
+  /// As a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library.
+  String key(int i) => _cstr(i * rowSize + 8 + 1 * _pointerSize);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => code(i),
@@ -9067,7 +9905,8 @@ final class LwClassRows extends LwRows {
     2 => role(i),
     3 => standing(i),
     4 => name(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
+    5 => key(i),
+    _ => throw RangeError.range(f, 0, 5, 'f'),
   };
 }
 
@@ -9088,8 +9927,11 @@ extension type const LwClass._((LwClassRows, int) _r) {
   /// Values: [LwStanding].
   LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
 
-  /// C string.
+  /// As a person reads it.
   String get name => _r.$1.name(_r.$2);
+
+  /// As a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library.
+  String get key => _r.$1.key(_r.$2);
 }
 
 /// What the library knows of each record id.
