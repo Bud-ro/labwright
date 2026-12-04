@@ -383,13 +383,6 @@ void main() {
         expect(wireBytes[i], lessThan(120));
       });
     });
-
-    test('bdWireColor stays neutral without a typed-terminal anchor', () {
-      final wire = modelFromRecords(
-        wireDiagram(),
-      ).blockDiagrams.first.wires.single;
-      expect(bdWireColor(wire, const {}), kBdWireColor);
-    });
   });
 
   testWidgets('rasterises a synthetic block diagram to a non-empty image', (

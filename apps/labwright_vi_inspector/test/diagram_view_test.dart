@@ -12,6 +12,7 @@ import 'package:labwright_vi_inspector/src/vi_icon.dart';
 import 'package:labwright_vi_inspector/src/vi_images.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
+import 'package:labwright_vi_inspector/src/type_kind.dart';
 
 import 'rsrc_fixture.dart';
 import 'util.dart';
@@ -81,15 +82,15 @@ void main() {
 
   test('terminals keep LabVIEW datatype colors; unknown stays neutral', () {
     const rows = {
-      ViTypeKind.numericFloat: Color(0xFFFF6600),
-      ViTypeKind.numericInt: Color(0xFF0000FF),
-      ViTypeKind.enumRing: Color(0xFF0000FF),
-      ViTypeKind.string: Color(0xFFFF00FF),
-      ViTypeKind.boolean: Color(0xFF006600),
-      ViTypeKind.path: Color(0xFF006666),
-      ViTypeKind.unknown: Color(0xFF8A8A8A),
+      TypeKind.numericFloat: Color(0xFFFF6600),
+      TypeKind.numericInt: Color(0xFF0000FF),
+      TypeKind.enumRing: Color(0xFF0000FF),
+      TypeKind.string: Color(0xFFFF00FF),
+      TypeKind.boolean: Color(0xFF006600),
+      TypeKind.path: Color(0xFF006666),
+      TypeKind.unknown: Color(0xFF8A8A8A),
     };
-    rows.forEach((k, want) => expect(labviewTypeColor(k), want, reason: '$k'));
+    rows.forEach((k, want) => expect(k.tint, want, reason: '$k'));
   });
 
   testWidgets('layout view renders objects with a legend', (tester) async {

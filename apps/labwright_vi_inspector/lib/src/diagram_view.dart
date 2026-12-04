@@ -32,6 +32,7 @@ import 'generated/prim_icon_art.dart';
 import 'heap_view_chrome.dart';
 import 'library_gaps.dart';
 import 'terminal_bitmaps.dart';
+import 'type_kind.dart';
 
 import 'prim_icon_catalog.dart';
 import 'prim_icon_choice.dart';
@@ -361,20 +362,6 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   }
 }
 
-Color _typeColor(ViTypeKind kind) => switch (kind) {
-  ViTypeKind.numericFloat => const Color(0xFFE8732A),
-  ViTypeKind.numericInt => const Color(0xFF1F6FE0),
-  ViTypeKind.enumRing => const Color(0xFF1FA0C0),
-  ViTypeKind.string => const Color(0xFFDD00DD),
-  ViTypeKind.boolean => const Color(0xFF2A8A2A),
-  ViTypeKind.cluster => const Color(0xFF8A6B3A),
-  ViTypeKind.array => const Color(0xFF4A6BB0),
-  ViTypeKind.refnum => const Color(0xFF3A8A8A),
-  ViTypeKind.path => const Color(0xFF3FA64B),
-  ViTypeKind.clnNode => const Color(0xFFE8C547),
-  ViTypeKind.unknown => const Color(0xFF707070),
-};
-
 Color _kindColor(LwClassRole role) => switch (role) {
   LwClassRole.node => const Color(0xFFE8C547),
   LwClassRole.terminal => const Color(0xFF5C9BD6),
@@ -387,67 +374,9 @@ Color _kindColor(LwClassRole role) => switch (role) {
 };
 
 Color _objectColor(SceneObject object) =>
-    object.role == LwClassRole.terminal &&
-        sceneTypeKind(object) != ViTypeKind.unknown
-    ? _typeColor(sceneTypeKind(object))
+    object.role == LwClassRole.terminal && TypeKind.of(object).known
+    ? TypeKind.of(object).swatch
     : _kindColor(object.role);
-
-ViTypeKind sceneTypeKind(SceneObject object) {
-  if (object.carriesBasis == LwCarriesBasis.unknown) return ViTypeKind.unknown;
-  if (object.carries == LwTypeCodes.function &&
-      object.carriesBasis == LwCarriesBasis.evidence) {
-    return ViTypeKind.clnNode;
-  }
-  return typeKindOfCode(object.carries);
-}
-
-ViTypeKind typeKindOfCode(int code) {
-  return switch (code) {
-    LwTypeCodes.i8 ||
-    LwTypeCodes.i16 ||
-    LwTypeCodes.i32 ||
-    LwTypeCodes.i64 ||
-    LwTypeCodes.u8 ||
-    LwTypeCodes.u16 ||
-    LwTypeCodes.u32 ||
-    LwTypeCodes.u64 => ViTypeKind.numericInt,
-    LwTypeCodes.sgl ||
-    LwTypeCodes.dbl ||
-    LwTypeCodes.ext ||
-    LwTypeCodes.complexSgl ||
-    LwTypeCodes.complexDbl ||
-    LwTypeCodes.complexExt => ViTypeKind.numericFloat,
-    LwTypeCodes.enumU8 ||
-    LwTypeCodes.enumU16 ||
-    LwTypeCodes.enumU32 => ViTypeKind.enumRing,
-    LwTypeCodes.boolean => ViTypeKind.boolean,
-    LwTypeCodes.string ||
-    LwTypeCodes.cString ||
-    LwTypeCodes.pascalString ||
-    LwTypeCodes.subString => ViTypeKind.string,
-    LwTypeCodes.path => ViTypeKind.path,
-    LwTypeCodes.cluster => ViTypeKind.cluster,
-    LwTypeCodes.array ||
-    LwTypeCodes.subArray ||
-    LwTypeCodes.arrayDataPointer => ViTypeKind.array,
-    LwTypeCodes.refnum => ViTypeKind.refnum,
-    _ => ViTypeKind.unknown,
-  };
-}
-
-Color labviewTypeColor(ViTypeKind kind) => switch (kind) {
-  ViTypeKind.numericFloat => const Color(0xFFFF6600),
-  ViTypeKind.numericInt => const Color(0xFF0000FF),
-  ViTypeKind.enumRing => const Color(0xFF0000FF),
-  ViTypeKind.string => const Color(0xFFFF00FF),
-  ViTypeKind.boolean => const Color(0xFF006600),
-  ViTypeKind.path => const Color(0xFF006666),
-  ViTypeKind.clnNode => const Color(0xFFE8C547),
-  ViTypeKind.cluster ||
-  ViTypeKind.array ||
-  ViTypeKind.refnum => const Color(0xFF8A8A8A),
-  ViTypeKind.unknown => const Color(0xFF8A8A8A),
-};
 
 const Color kBdCanvas = Color(0xFFFFFFFF);
 
@@ -464,42 +393,6 @@ const Color kBdWireColor = Color(0xFF2B2B2B);
 const Color kBdTunnelBorder = Color(0xFF444444);
 
 const Color kBdTerminalFill = Color(0xFFFFFFCC);
-
-int? _typeCodeOfTypeKind(ViTypeKind kind) => switch (kind) {
-  ViTypeKind.boolean => LwTypeCodes.boolean,
-  ViTypeKind.string => LwTypeCodes.string,
-  ViTypeKind.cluster => LwTypeCodes.cluster,
-  ViTypeKind.path => LwTypeCodes.path,
-  ViTypeKind.enumRing => LwTypeCodes.enumU8,
-  _ => null,
-};
-
-Color _clusterTint(List<ViType> members) => isErrorClusterShape(members)
-    ? const Color(0xFF666600)
-    : members.any((m) => !m.kind.isNumeric)
-    ? const Color(0xFFFF00FF)
-    : labviewTypeColor(ViTypeKind.cluster);
-
-Color bdTerminalTypeColor(BdObject object) {
-  final resolved = object.resolvedType;
-  if (object.typeKind == ViTypeKind.array && resolved != null) {
-    if (resolved.elementType case final element?) {
-      if (element.kind == ViDataType.cluster &&
-          resolved.elementMembers.isNotEmpty) {
-        return _clusterTint(resolved.elementMembers);
-      }
-      return labviewTypeColor(
-        typeKindOfDataType(element.kind) ?? ViTypeKind.unknown,
-      );
-    }
-  }
-  if (object.typeKind == ViTypeKind.cluster &&
-      resolved != null &&
-      resolved.members.isNotEmpty) {
-    return _clusterTint(resolved.members);
-  }
-  return labviewTypeColor(object.typeKind);
-}
 
 const int kDefaultStructureRgb = 0x7F7F7F;
 
@@ -582,60 +475,12 @@ const Map<WireStyle, int> kBdWireCyclePhase = {
   WireStyle.braidDenseWide => (-2, 1),
 };
 
-int bdRouteClosingSign(ViWireRoute route, WireRouteDirection direction) =>
-    route.jointSigns.isEmpty
-    ? direction.dx + direction.dy
-    : route.jointSigns.last;
-
-Color bdWireColor(
-  ViWire wire,
-  Map<int, Color> typedTerminalColors, {
-  Map<int, Color> sourceOutputColors = const {},
-}) {
-  for (final anchor in wire.endpointAnchors) {
-    if (anchor == null) continue;
-    final color =
-        typedTerminalColors[_packRect(
-          anchor.top,
-          anchor.left,
-          anchor.bottom,
-          anchor.right,
-        )];
-    if (color != null) return color;
-  }
-  final source = wire.endpointAnchors.firstWhere(
-    (anchor) => anchor != null,
-    orElse: () => null,
-  );
-  if (source != null) {
-    final color =
-        sourceOutputColors[_packRect(
-          source.top,
-          source.left,
-          source.bottom,
-          source.right,
-        )];
-    if (color != null) return color;
-  }
-  final wordKind = wire.elementTypeKind;
-  if (wordKind != null && wordKind != ViTypeKind.unknown) {
-    return labviewTypeColor(wordKind);
-  }
-  return kBdWireColor;
-}
-
 const Map<String, (int, int, List<String>)> kBdRadixMarkerGlyphs = {
   'x': (1, 5, ['#..#', '.##.', '.##.', '#..#']),
   'X': (1, 5, ['#..#', '.##.', '.##.', '#..#']),
   'b': (1, 3, ['#...', '#...', '###.', '#..#', '#..#', '###.']),
   'B': (1, 3, ['#...', '#...', '###.', '#..#', '#..#', '###.']),
 };
-
-int _packRect(int top, int left, int bottom, int right) =>
-    ((top + 0x8000) << 48) |
-    ((left + 0x8000) << 32) |
-    ((bottom + 0x8000) << 16) |
-    (right + 0x8000);
 
 String? _primDetail(BdObject object, BdDiagram? diagram) {
   final key =
@@ -2203,8 +2048,8 @@ class BdDiagramPainter extends CustomPainter {
       );
       return;
     }
-    final kind = sceneTypeKind(object);
-    final artType = object.typeCode ?? _typeCodeOfTypeKind(kind);
+    final kind = TypeKind.of(object);
+    final artType = object.typeCode ?? kind.artCode;
     if (artType != null &&
         isIndicator != null &&
         box.width == 32 &&
@@ -2225,11 +2070,11 @@ class BdDiagramPainter extends CustomPainter {
         return;
       }
     }
-    final typed = kind != ViTypeKind.unknown || object.foreground != null;
+    final typed = kind.known || object.foreground != null;
     final tint = _dimFor(
       object.oid,
-      kind != ViTypeKind.unknown
-          ? labviewTypeColor(kind)
+      kind.known
+          ? kind.tint
           : (bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill),
     );
     final border = typed ? tint : _dimFor(object.oid, const Color(0xFF5A5A5A));
@@ -2663,12 +2508,12 @@ class BdDiagramPainter extends CustomPainter {
     for (final (term, tb) in rowTerms) {
       final name = term.typeName?.trim();
       if (name == null || name.isEmpty) continue;
-      final elementCode = sceneTypeKind(term) == ViTypeKind.array
+      final elementCode = TypeKind.of(term) == TypeKind.array
           ? term.elementTypeCode
           : null;
       final rowColor = elementCode != null
-          ? labviewTypeColor(typeKindOfCode(elementCode))
-          : labviewTypeColor(sceneTypeKind(term));
+          ? TypeKind.ofCode(elementCode).tint
+          : TypeKind.of(term).tint;
       final cell = Rect.fromLTRB(
         rect.left + tb.left + 1,
         rect.top + tb.top,
@@ -3384,18 +3229,17 @@ class BdDiagramPainter extends CustomPainter {
 
   void _drawArrayConstantShell(Canvas canvas, SceneObject shell) {
     final children = scene.table.childrenOf(shell).toList();
-    var elementType = ViTypeKind.unknown;
+    var elementType = TypeKind.unknown;
     SceneObject? element;
     for (final c in children) {
       if (c.classCode != LwDiagramClasses.numeric) continue;
-      if (sceneTypeKind(c) != ViTypeKind.unknown)
-        elementType = sceneTypeKind(c);
+      if (TypeKind.of(c).known) elementType = TypeKind.of(c);
       if (c.bounds != null &&
           (element == null || c.bounds!.right > element.bounds!.right)) {
         element = c;
       }
     }
-    final tint = _dimFor(shell.oid, labviewTypeColor(elementType));
+    final tint = _dimFor(shell.oid, elementType.tint);
     final fill = _solidNoAa(tint);
     void border(Rect b) {
       final l = b.left - origin.dx;
@@ -4559,7 +4403,7 @@ class BdDiagramPainter extends CustomPainter {
   void _drawSmallClusterBox(Canvas canvas, SceneObject object, Rect rect) {
     final tint = _dimFor(object.oid, switch (object.members) {
       final members when members.isNotEmpty => clusterTint(members),
-      _ => labviewTypeColor(sceneTypeKind(object)),
+      _ => TypeKind.of(object).tint,
     });
     canvas.drawRect(rect, _solidNoAa(tint));
     canvas.drawRect(rect.deflate(1), _solidNoAa(Colors.white));
