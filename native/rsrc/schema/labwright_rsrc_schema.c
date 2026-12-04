@@ -239,7 +239,11 @@
   F(lw_wire, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
   F(lw_wire, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
   F(lw_wire, net, LW_U32, 0, LW_NO_TABLE, "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal") \
-  F(lw_wire, net_type, LW_ROW, 0, LW_T_TYPE, "what flows through the net, taken from any wire of it that says; LW_NONE when none does") \
+  F(lw_wire, net_type, LW_ROW, 0, LW_T_TYPE, "what flows through the net, taken from any wire of it that says, else from the terminal that drives it; LW_NONE when nothing says") \
+  F(lw_wire, net_carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data in the net when no type row says, as lw_object.carries of the terminal that drives it; 0 when unknown") \
+  N(lw_wire, net_reserved[0], "net_reserved0", LW_U8, 0, LW_NO_TABLE, "zero") \
+  N(lw_wire, net_reserved[1], "net_reserved1", LW_U8, 0, LW_NO_TABLE, "zero") \
+  N(lw_wire, net_reserved[2], "net_reserved2", LW_U8, 0, LW_NO_TABLE, "zero") \
   E(lw_wire, net_flags, LW_U32, 0, LW_NO_TABLE, lw_net_flags, "lw_net_flags") \
   F(lw_wire, source, LW_ROW, 0, LW_T_WIRE_END, "the end that drives it, or LW_NONE") \
   R(lw_wire, ends, LW_T_WIRE_END, "its ends in record order") \
@@ -259,7 +263,10 @@
   N(lw_wire_end, meets[0], "meets_left", LW_I32, 0, LW_NO_TABLE, "left edge of the small box on it where the wire arrives") \
   N(lw_wire_end, meets[1], "meets_top", LW_I32, 0, LW_NO_TABLE, "top edge of the small box where the wire arrives") \
   N(lw_wire_end, meets[2], "meets_right", LW_I32, 0, LW_NO_TABLE, "right edge of the small box where the wire arrives") \
-  N(lw_wire_end, meets[3], "meets_bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the small box where the wire arrives")
+  N(lw_wire_end, meets[3], "meets_bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the small box where the wire arrives") \
+  E(lw_wire_end, placed, LW_U32, 0, LW_NO_TABLE, lw_end_placement, "lw_end_placement: how the wire's drawn end at this end was placed") \
+  N(lw_wire_end, heading[0], "heading_x", LW_I32, 0, LW_NO_TABLE, "x step of -1, 0 or 1 of the direction the wire travels as it arrives here") \
+  N(lw_wire_end, heading[1], "heading_y", LW_I32, 0, LW_NO_TABLE, "y step of -1, 0 or 1 of the direction the wire travels as it arrives here")
 
 #define wire_segment_FIELDS(F, N, R, E, P) \
   N(lw_wire_segment, from[0], "from_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
@@ -331,7 +338,13 @@
   N(lw_draw, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object") \
   N(lw_draw, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of what is drawn") \
   N(lw_draw, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of what is drawn") \
-  N(lw_draw, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of what is drawn")
+  N(lw_draw, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of what is drawn") \
+  F(lw_draw, wire, LW_ROW, 0, LW_T_WIRE, "for a wire-terminal square: the wire whose colour it takes; else LW_NONE") \
+  F(lw_draw, target, LW_ROW, 0, LW_T_OBJECT, "for an arrow: the object it points at; else LW_NONE") \
+  N(lw_draw, target_rect[0], "target_left", LW_I32, 0, LW_NO_TABLE, "for an arrow: left edge of what it points at") \
+  N(lw_draw, target_rect[1], "target_top", LW_I32, 0, LW_NO_TABLE, "for an arrow: top edge of what it points at") \
+  N(lw_draw, target_rect[2], "target_right", LW_I32, 0, LW_NO_TABLE, "for an arrow: right edge of what it points at") \
+  N(lw_draw, target_rect[3], "target_bottom", LW_I32, 0, LW_NO_TABLE, "for an arrow: bottom edge of what it points at")
 
 #define link_path_FIELDS(F, N, R, E, P) \
   F(lw_link_path, link, LW_ROW, 0, LW_T_LINK, "the link") \
@@ -721,15 +734,15 @@ TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 64)
 TABLE(terminal, lw_terminal, 80)
-TABLE(wire, lw_wire, 56)
-TABLE(wire_end, lw_wire_end, 56)
+TABLE(wire, lw_wire, 60)
+TABLE(wire_end, lw_wire_end, 68)
 TABLE(wire_segment, lw_wire_segment, 20)
 TABLE(structure, lw_structure, 36)
 TABLE(frame, lw_frame, 20)
 TABLE(case_range, lw_case_range, 32)
 TABLE(constant, lw_constant, 80)
 TABLE(control, lw_control, 48)
-TABLE(draw, lw_draw, 28)
+TABLE(draw, lw_draw, 52)
 #define derived_word_FIELDS(F, N, R, E, P) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
 #define derived_text_FIELDS(F, N, R, E, P) F(lw_text, text, LW_TEXT, 0, LW_NO_TABLE, "platform code page")
 TABLE(derived_word, lw_word, 4)
@@ -920,6 +933,15 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_route_fidelity, LW_ROUTE_STUB, "the file gives no usable route; the segments are short legs drawn at the ends")
     BIT(lw_wire_end_has, LW_WIRE_END_ANCHOR, "")
     BIT(lw_wire_end_has, LW_WIRE_END_MEETS, "")
+    BIT(lw_wire_end_has, LW_WIRE_END_BEHIND, "the face of `anchor` the wire heads for lies behind its last turn: a viewer whose picture of the thing is smaller than `anchor` drops the last run if its picture's face is behind too")
+    VALUE(lw_end_placement, LW_END_NONE, "the wire has no segment at this end")
+    VALUE(lw_end_placement, LW_END_ROUTE, "where the route in the file puts it")
+    VALUE(lw_end_placement, LW_END_FACE, "on the face of `anchor` it runs into")
+    VALUE(lw_end_placement, LW_END_CENTRE, "at the middle of `anchor`: the head of a wire that leaves an icon")
+    VALUE(lw_end_placement, LW_END_CLOSING, "one step past the route's own end, in the direction that closes it onto `anchor`")
+    VALUE(lw_end_placement, LW_END_STUB_STRAIGHT, "the end of a straight stub")
+    VALUE(lw_end_placement, LW_END_STUB_BENT, "the end of a stub with a bend")
+    VALUE(lw_end_placement, LW_END_STUB_WALKED, "the end of a stub walked from the route's start")
     VALUE(lw_structure_kind, LW_STRUCTURE_OTHER, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_FOR, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_WHILE, "")

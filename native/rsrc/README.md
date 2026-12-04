@@ -39,8 +39,10 @@ panels, and what a viewer shows, in the order to paint it; the lists their rows 
 of the structures. A wire end gives the box of what it is on (`anchor`) and the small box where it arrives
 (`meets`); where the first is empty, `anchor` is `meets`, else the box of the nearest drawn bounded
 object above the end. The visible wires of a diagram that share an end point or a junction of their routes, or
-meet the same box, form one net; the net's type is the first type any of its wires has, and it is an error
-net when some end is an error cluster. Wires not drawn form nets among the wires of their own frame. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
+meet the same box, form one net; the net's type is the first type any of its wires has that is not void, else the
+type of the end that drives one of its wires, and it is an error net when some end is an error cluster. A net with
+no type carries what the driving end, or the terminal it names, carries. A wire whose type code is
+untyped takes no void type from its ends. Wires not drawn form nets among the wires of their own frame. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
 them: a head left slack slides onto its terminal, a route closed on a terminal's centre is moved to the
 measured terminal of a primitive, the head of a primitive's output starts at the middle of its icon, the
 far end runs onto the near face of the icon of a primitive it feeds (where it already lies inside the icon
@@ -52,15 +54,21 @@ route gets short legs at its ends (`LW_ROUTE_STUB`) where the route's shape and 
 measured terminals agree. A straight stub between a primitive's icon and a box it meets or overlaps runs from the near
 edge of the low end back to the near edge of the high end, a point or a reversed run, for a viewer to
 stretch to the icon's art; a stub walked to an icon, or run from a box it covers to an icon, ends at the
-icon's near face even where that face lies behind where it starts or turns last, for a viewer to keep only where the art is ahead. Where a viewer meets a primitive's icon, the library takes the icon to fill its
-box. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
+icon's near face even where that face lies behind where it starts or turns last, for a viewer to keep only where the art is ahead. Where a viewer meets a primitive's icon, the library takes the icon to fill its box. Each end of a wire with one
+run of segments says how its drawn end was placed (`lw_end_placement`) and the step the wire takes as it arrives
+there; an end whose `anchor` face lies behind the stub's start or last turn, or behind the route's last turn
+where the route closes one step on inside the icon, is marked `LW_WIRE_END_BEHIND`. The ends of a branching wire
+are `LW_END_ROUTE`; only its head has a heading. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
 the visible wires in object order, then each structure followed by its shell wraps and the glyphs on its
 border, then the strips of case selector labels largest first, wire terminal squares (tunnels, then shift
 registers, then the rest), other wire objects, the remaining solids largest first, the backings of labels
-held by a frame or an array largest first, the arrows from labels to what they are attached to, and last
+held by a frame or an array largest first, the arrows from labels to what they are attached to (each with the object it points at and its box: the
+object's bounds, the terminal box within its nearest bounded owner, or for an array the largest chrome part that
+reaches the array's bottom right corner without starting at its top left), and last
 the texts of labels, selector labels and captioned objects; objects of equal rank keep depth, then file
 order. An object whose parts fall in different places has one row per part (`lw_draw.part`). The panels follow, each back to front. A wire terminal's row carries the
-rectangle a visible wire attaches at, and a structure glyph's row the glyph's box; glyphs are given only
+rectangle a visible wire attaches at and the last visible wire, in object order, with an end on a box that
+attaches there, and a structure glyph's row the glyph's box; glyphs are given only
 for drawn structures and not where a wire terminal square covers them. `LW_T_SUMMARY` (the name, the window title, the `vers` section
 of id 4, the owning libraries, and the root of the heap of each kind with the most bounded objects),
 `LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are computed with them. A description inside a

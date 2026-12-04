@@ -357,7 +357,10 @@ fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *const route.
 pub const EndHas = struct {
     pub const anchor = 1;
     pub const meets = 2;
+    pub const behind = 4;
 };
+
+pub const Placement = enum(u32) { none, route, face, centre, closing, stub_straight, stub_bent, stub_walked };
 
 fn corners(r: Rect) [4]i32 {
     return .{ r.left, r.top, r.right, r.bottom };

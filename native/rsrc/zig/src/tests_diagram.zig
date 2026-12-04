@@ -10,6 +10,7 @@ const structures = @import("structures.zig");
 const constants = @import("constants.zig");
 const draw = @import("draw.zig");
 const route = @import("route.zig");
+const type_codes = @import("types.zig").Code;
 const texts_file = @import("texts.zig");
 const Doc = @import("doc.zig").Doc;
 const Table = rows.Table;
@@ -1013,4 +1014,100 @@ test "wires that leave one terminal carry one net, and a selector's strip is pai
     }
     try testing.expect(strip.? < node.?);
     try testing.expect(node.? < text.?);
+}
+
+test "a wire end says how its drawn end was placed and which way the wire arrives there" {
+    var h: H = .{};
+    defer h.deinit();
+    try twoPrimitives(&h);
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const es = rowsOf(rows.WireEnd, d, .wire_end);
+    try testing.expectEqual(@backingInt(wires.Placement.centre), es[0].placed);
+    try testing.expectEqual([2]i32{ -1, 0 }, es[0].heading);
+    try testing.expectEqual(@backingInt(wires.Placement.route), es[1].placed);
+    try testing.expectEqual([2]i32{ 1, 0 }, es[1].heading);
+    for (es) |e| try testing.expect(e.has & wires.EndHas.behind == 0);
+}
+
+const path_evidence = 0xa4;
+
+test "a net no type row speaks for carries the kind of data of the terminal that drives it" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.primitive, 10);
+    try h.rect(null, 0, 0, 32, 32);
+    try h.number(graph.attr.prim_res_id, 2, add_id);
+    try h.open(class.terminal_holder, 13);
+    try h.number(obj_flags, 4, 0);
+    try h.ref(graph.ref_kind.dco, 14);
+    try h.opcode(path_evidence, "p");
+    try h.open(primitive_terminal, 14);
+    try h.rect(graph.attr.term_bounds, 2, 24, 10, 32);
+    try h.ref(graph.ref_kind.child, 13);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.open(class.primitive, 30);
+    try h.rect(null, 0, 100, 32, 132);
+    try h.holder(31, 32, sink, 2, 0);
+    try h.end();
+    try h.open(class.signal, 20);
+    try h.ref(graph.ref_kind.child, 13);
+    try h.ref(graph.ref_kind.child, 31);
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ws = rowsOf(rows.Wire, d, .wire);
+    try testing.expectEqual(none, ws[0].net_type);
+    try testing.expectEqual(@backingInt(type_codes.path), ws[0].net_carries);
+}
+
+const attachment_arrow = 0x0177;
+
+test "an arrow names the object it points at and the element frame of an array it points at" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.array, 10);
+    try h.rect(null, 0, 0, 40, 60);
+    try h.open(class.chrome, 11);
+    try h.rect(null, 0, 0, 40, 60);
+    try h.end();
+    try h.open(class.chrome, 12);
+    try h.rect(null, 4, 10, 40, 60);
+    try h.end();
+    try h.end();
+    try h.open(attachment_arrow, 20);
+    try h.ref(graph.ref_kind.attached_object, 10);
+    try h.end();
+    try h.open(class.text_label, 30);
+    try h.rect(null, 100, 0, 116, 40);
+    try h.opcode(caption_opcode, "note");
+    try h.ref(graph.ref_kind.attachment, 20);
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const objects = rowsOf(rows.Object, d, .object);
+    const ds = rowsOf(rows.Draw, d, .draw);
+    var arrows: u32 = 0;
+    for (ds) |row| {
+        if (row.part != @backingInt(draw.Part.arrow)) {
+            try testing.expectEqual(none, row.target);
+            continue;
+        }
+        arrows += 1;
+        try testing.expectEqual(10, objects[row.target].oid);
+        try testing.expectEqual([4]i32{ 10, 4, 60, 40 }, row.target_rect);
+    }
+    try testing.expectEqual(1, arrows);
 }

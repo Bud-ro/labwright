@@ -124,6 +124,11 @@ pub const Types = struct {
         return none;
     }
 
+    pub fn says(t: *const Types, start: u32) bool {
+        const base = t.through(start);
+        return base != none and t.types[base].code != @backingInt(Code.void_type);
+    }
+
     pub fn through(t: *const Types, start: u32) u32 {
         var row = start;
         for (0..typedef_depth) |_| {
@@ -271,7 +276,7 @@ fn scalar(c: *const Ctx, t: *const Types, ends: []const u32) Reading {
     for (ends) |e| {
         const own = typeOf(c, e);
         const base = t.through(own);
-        if (base == none or t.isArray(base)) continue;
+        if (base == none or t.isArray(base) or !t.says(base)) continue;
         if (first == none) {
             first = base;
             out.type = own;

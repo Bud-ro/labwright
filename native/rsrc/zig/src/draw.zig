@@ -629,6 +629,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
     var out: std.ArrayList(rows.Draw) = .empty;
     errdefer out.deinit(gpa);
     try paintOrder(&s, visible, order.items, owner, &out);
+    try annotate(&s, visible, out.items);
     order.clearRetainingCapacity();
     try byDepth(c, panel, &order);
     for (order.items) |r| {
@@ -763,12 +764,62 @@ fn backed(s: *const State, r: u32) bool {
 }
 
 fn arrowed(c: *const Ctx, r: u32) bool {
-    if (c.bounds(r) == null) return false;
-    const oid = c.firstRef(r, graph.ref_kind.attachment) orelse return false;
+    return c.bounds(r) != null and arrowTarget(c, r) != none;
+}
+
+fn annotate(s: *const State, visible: []const bool, out: []rows.Draw) error{OutOfMemory}!void {
+    const c = s.c;
+    var square: std.AutoHashMapUnmanaged([4]i32, u32) = .empty;
+    defer square.deinit(gpa);
+    for (s.w.wires.items, visible, 0..) |w, v, wi| {
+        if (!v) continue;
+        for (s.w.ends.items[w.ends_first..][0..w.ends_count]) |e| {
+            if (e.object == none or e.has & wires.EndHas.anchor == 0) continue;
+            if (e.anchor[2] -% e.anchor[0] <= 0 and e.anchor[3] -% e.anchor[1] <= 0) continue;
+            const at = s.x.attachRect(e.object) orelse continue;
+            try square.put(gpa, rectOf(at), @intCast(wi));
+        }
+    }
+    for (out) |*row| {
+        switch (@as(Part, @fromBackingInt(row.part))) {
+            .whole => if (row.flags & Flags.wire_terminal != 0) {
+                row.wire = square.get(row.rect) orelse none;
+            },
+            .arrow => {
+                const target = arrowTarget(c, row.object);
+                row.target = target;
+                if (target != none) row.target_rect = rectOf(targetRect(c, target));
+            },
+            else => {},
+        }
+    }
+}
+
+fn arrowTarget(c: *const Ctx, r: u32) u32 {
+    const oid = c.firstRef(r, graph.ref_kind.attachment) orelse return none;
     const glyph = c.findNear(r, oid);
-    if (glyph == none) return false;
-    const target = c.firstRef(glyph, graph.ref_kind.attached_object) orelse return false;
-    return c.findNear(glyph, target) != none;
+    if (glyph == none) return none;
+    const target = c.firstRef(glyph, graph.ref_kind.attached_object) orelse return none;
+    return c.findNear(glyph, target);
+}
+
+fn targetRect(c: *const Ctx, r: u32) ?Rect {
+    const own = c.bounds(r) orelse {
+        const box = c.facts[r].term_bounds orelse return null;
+        const frame = c.boundedOwnerBounds(c.parent(r)) orelse return null;
+        return box.shift(frame.top, frame.left);
+    };
+    if (c.code(r) != class.array) return own;
+    var frame: ?Rect = null;
+    var it = c.children(r);
+    while (it.next()) |k| {
+        if (c.code(k) != class.chrome) continue;
+        const b = c.bounds(k) orelse continue;
+        if (b.right != own.right or b.bottom != own.bottom) continue;
+        if (b.left <= own.left and b.top <= own.top) continue;
+        if (frame == null or area(b) > area(frame.?)) frame = b;
+    }
+    return frame orelse own;
 }
 
 fn captioned(s: *const State, r: u32) bool {
