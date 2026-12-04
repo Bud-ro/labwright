@@ -44,6 +44,7 @@ final class SceneConstant {
     required this.number,
     required this.text,
     required this.format,
+    this.firstShown = 0,
     this.elements = const [],
     this.dims = const [],
   });
@@ -55,6 +56,7 @@ final class SceneConstant {
   final double number;
   final String text;
   final String? format;
+  final int firstShown;
   final List<SceneConstant> elements;
   final List<int> dims;
 
@@ -849,6 +851,7 @@ final class _SceneBuilder {
       number: constants.number(c),
       text: doc.text(constants.text(c)),
       format: format == 0 ? null : sceneShortText(format),
+      firstShown: constants.firstShown(c),
       elements: [
         for (var e = first; e < first + constants.elementsCount(c); e++)
           _constant(constants, e),

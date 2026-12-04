@@ -3,8 +3,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart' show LwDiagramClasses;
 import 'diagram_scene.dart';
 import 'vi_images.dart';
 
-const int libraryGapArrayIndex = 0;
-
 const String _dataSpaceImageTag = 'DSIM';
 
 List<(SceneObject, EmbeddedPng)> libraryGapXnodeFacades(

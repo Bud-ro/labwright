@@ -3424,6 +3424,7 @@ class BdDiagramPainter extends CustomPainter {
         outer.top <= inner.top &&
         outer.right >= inner.right &&
         outer.bottom >= inner.bottom;
+    final firstShown = scene.table.parentOf(shell)?.constant?.firstShown ?? 0;
     final white = _solidNoAa(Colors.white);
     for (final b in scene.table.shellWraps[shell.oid] ?? const <Rect>[]) {
       canvas.drawRect(b.shift(-origin), white);
@@ -3444,7 +3445,7 @@ class BdDiagramPainter extends CustomPainter {
           if (part.classCode == LwDiagramClasses.chrome &&
               pb.width >= 10 &&
               pb.height >= 12) {
-            final indexText = '${libraryGapArrayIndex}';
+            final indexText = '$firstShown';
             final run = _layoutText(
               indexText,
               color: _dimFor(shell.oid, Colors.black),
@@ -3508,9 +3509,7 @@ class BdDiagramPainter extends CustomPainter {
         radixDy = (part.bounds!.top - cell.top).toInt();
       }
     }
-    final windowStart = dims != null && dims.length >= 2
-        ? 0
-        : libraryGapArrayIndex;
+    final windowStart = dims != null && dims.length >= 2 ? 0 : firstShown;
     for (var j = 0; j < rows; j++) {
       for (var i = 0; i < cols; i++) {
         final index = dims != null && dims.length >= 2
