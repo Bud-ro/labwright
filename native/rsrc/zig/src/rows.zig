@@ -1,5 +1,5 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 2;
+pub const abi: u32 = 3;
 pub const no_table: u16 = std.math.maxInt(u16);
 
 const std = @import("std");
@@ -139,16 +139,16 @@ pub const Item = extern struct { value: u32, kind: u32 };
 
 pub const TypePool = extern struct { section: u32, types_first: u32, types_count: u32, nested_count: u32, top_first: u32, top_count: u32, grammar: u32 };
 pub const Type = extern struct { code: u8, flags: u8, shape: u8, has_label: u8, label: Span, a: u32, b: u32, words_first: u32, words_count: u32, texts_first: u32, texts_count: u32, rest: Span };
-pub const TypeMap = extern struct { section: u32, form: u32, pool: u32, entries_first: u32, entries_count: u32 };
+pub const TypeMap = extern struct { section: u32, form: u32, pool: u32, first: u32, entries_first: u32, entries_count: u32 };
 pub const TypeMapEntry = extern struct { type: u32, flags: u32 };
 pub const HeapTypes = extern struct { section: u32, form: u32, a: u32, b: u32, pool: u32, words_first: u32, words_count: u32, rest: Span };
 pub const DataSpace = extern struct { section: u32, slots_first: u32, slots_count: u32, rest: Span };
 pub const DataSlot = extern struct { entry: u32, before: Span, value: Span };
 pub const LinkList = extern struct { section: u32, version: u16, has_library: u16, root: u32, library: Span, words_first: u32, words_count: u32, links_first: u32, links_count: u32, rest: Span };
 pub const Link = extern struct { kind: u32, name_first: u32, name_count: u32, path: u32, parts_first: u32, parts_count: u32 };
-pub const LinkPart = extern struct { kind: u16, slot: u16, value: u32, extent: u32, bytes: Span };
+pub const LinkPart = extern struct { kind: u16, slot: u16, value: u32, extent: u32, bytes: Span, skipped: Span };
 pub const Fault = extern struct { section: u32, at: u32, reason: u32 };
-pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u16, flags: u32, bounds: [4]i16, has_bounds: u32, label: Span, type: u32 };
+pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i16, has_bounds: u16, depth: u16, label: Span, type: u32, colors: [4]u32 };
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };
 pub const Extent = extern struct { table: u16, reserved: u16, row: u32, at: u32, len: u32 };
 pub const Tag = extern struct { tag: u32, body_table: u16, reserved: u16, name: [*:0]const u8, doc: [*:0]const u8 };

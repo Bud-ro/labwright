@@ -164,7 +164,7 @@ const Cursor = struct {
 
     fn part(c: *Cursor, slot: Slot, value: u32, extent: u32, bytes: Span) error{OutOfMemory}!void {
         c.padded = false;
-        try c.b.link_part.append(gpa, .{ .kind = @backingInt(slot.kind().?), .slot = @backingInt(slot), .value = value, .extent = extent, .bytes = bytes });
+        try c.b.link_part.append(gpa, .{ .kind = @backingInt(slot.kind().?), .slot = @backingInt(slot), .value = value, .extent = extent, .bytes = bytes, .skipped = .empty });
     }
 
     fn skip(c: *Cursor, slot: Slot, n: usize) Error!void {
@@ -173,13 +173,14 @@ const Cursor = struct {
         const parts = c.b.link_part.items;
         if (!c.padded and slot.pad() == 0 and parts.len > c.first_part and parts[parts.len - 1].kind == @backingInt(PartKind.skip)) {
             const last = &parts[parts.len - 1];
-            if (last.bytes.at + last.bytes.len == c.base + c.at) {
-                last.bytes.len += @intCast(n);
+            if (last.skipped.at + last.skipped.len == c.base + c.at) {
+                last.skipped.len += @intCast(n);
                 c.at += n;
                 return;
             }
         }
-        try c.part(slot, 0, 0, c.span(c.at, n));
+        try c.part(slot, 0, 0, .empty);
+        c.b.link_part.items[c.b.link_part.items.len - 1].skipped = c.span(c.at, n);
         c.at += n;
     }
 
@@ -678,6 +679,8 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                 const over = (out.items.len - start) % pad;
                 if (over != 0) try out.appendNTimes(gpa, 0, pad - over);
             }
+            if (framing == .skip and p.bytes.len != 0) return error.Invalid;
+            if (framing != .skip and p.skipped.len != 0) return error.Invalid;
             const bytes = tv.bytesOf(p.bytes);
             switch (framing) {
                 .name => {
@@ -723,7 +726,7 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     try types.put32(out, p.extent);
                     for (tv.words[p.value..][0..p.extent]) |w| try types.put32(out, w.value);
                 },
-                .skip => try out.appendSlice(gpa, bytes),
+                .skip => try out.appendSlice(gpa, tv.bytesOf(p.skipped)),
             }
         }
     }

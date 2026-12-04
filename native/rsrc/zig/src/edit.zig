@@ -5,6 +5,7 @@ const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
 const typed = @import("typed.zig");
 const types = @import("types.zig");
+const maps = @import("maps.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Pool = doc_file.Pool;
@@ -260,6 +261,12 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => return refuse(.section, "body", r, .typed_form),
         };
+    }
+    for (doc.get(.type_map), 0..) |m, r| {
+        if (m.form != @backingInt(maps.MapForm.indexed)) continue;
+        for (doc.get(.type_map_entry)[m.entries_first..][0..m.entries_count], 0..) |e, i| {
+            if (@as(u64, e.type) != @as(u64, m.first) + i) return refuse(.type_map, "first", r, .typed_form);
+        }
     }
     for (doc.get(.type), 0..) |t, r| {
         if (t.shape != @backingInt(types.shapeOf(t.code))) return refuse(.type, "shape", r, .typed_form);

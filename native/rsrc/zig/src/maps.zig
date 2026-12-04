@@ -53,11 +53,12 @@ fn isInline(data: []const u8) bool {
 
 pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_pool: u32) types.Error!u32 {
     const entries_first: u32 = @intCast(b.type_map_entry.items.len);
-    var row: rows.TypeMap = .{ .section = section, .form = @backingInt(MapForm.indexed), .pool = file_pool, .entries_first = entries_first, .entries_count = 0 };
+    var row: rows.TypeMap = .{ .section = section, .form = @backingInt(MapForm.indexed), .pool = file_pool, .first = 0, .entries_first = entries_first, .entries_count = 0 };
     if (!isInline(data)) {
         const count = packedWord(data, 0) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
         const shift = packedWord(data, count.end) orelse return error.Fault;
+        row.first = shift.value;
         var at = shift.end;
         for (0..count.value) |i| {
             const flags = packedWord(data, at) orelse return error.Fault;
@@ -98,7 +99,7 @@ pub fn encodeMap(v: *const types.View, pools: []const rows.TypePool, entries: []
     switch (@as(MapForm, @fromBackingInt(m.form))) {
         .indexed => {
             try putPacked(out, m.entries_count);
-            try putPacked(out, if (run.len == 0) 0 else run[0].type);
+            try putPacked(out, m.first);
             for (run) |e| try putPacked(out, e.flags);
         },
         .@"inline" => {

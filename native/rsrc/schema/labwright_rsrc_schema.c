@@ -89,6 +89,7 @@
   F(lw_type_map, section, LW_ROW, 0, LW_T_SECTION, "the TM80 section")                       \
   F(lw_type_map, form, LW_U32, 0, LW_NO_TABLE, "lw_type_map_form")                           \
   F(lw_type_map, pool, LW_ROW, 0, LW_T_TYPE_POOL, "the pool its entries index")              \
+  F(lw_type_map, first, LW_U32, 0, LW_NO_TABLE, "indexed form: the top-level position of its first entry") \
   R(lw_type_map, entries, LW_T_TYPE_MAP_ENTRY, "its entries")
 
 #define type_map_entry_FIELDS(F, N, R)                                                        \
@@ -135,7 +136,8 @@
   F(lw_link_part, slot, LW_U16, 0, LW_NO_TABLE, "lw_link_slot")                              \
   F(lw_link_part, value, LW_U32, 0, LW_NO_TABLE, "by kind")                                  \
   F(lw_link_part, extent, LW_U32, 0, LW_NO_TABLE, "by kind")                                 \
-  F(lw_link_part, bytes, LW_SPAN, 0, LW_NO_TABLE, "by kind")
+  F(lw_link_part, bytes, LW_SPAN, 0, LW_NO_TABLE, "by kind")                                 \
+  F(lw_link_part, skipped, LW_UNDECODED, 0, LW_NO_TABLE, "bytes the grammar steps over")
 
 #define fault_FIELDS(F, N, R)                                                                 \
   F(lw_fault, section, LW_ROW, 0, LW_T_SECTION, "the section that could not be decoded")     \
@@ -148,15 +150,21 @@
   F(lw_object, parent, LW_ROW, 0, LW_T_OBJECT, "its parent, or LW_NONE at the root")         \
   F(lw_object, end, LW_U32, 0, LW_NO_TABLE, "one past its last descendant")                  \
   F(lw_object, class_code, LW_CODE, 0, LW_T_CLASS, "its class")                              \
-  F(lw_object, heap, LW_U16, 0, LW_NO_TABLE, "lw_heap_kind")                                 \
+  F(lw_object, heap, LW_U8, 0, LW_NO_TABLE, "lw_heap_kind")                                  \
+  F(lw_object, role, LW_U8, 0, LW_NO_TABLE, "lw_class_role")                                 \
   F(lw_object, flags, LW_U32, 0, LW_NO_TABLE, "its objFlags attribute")                      \
   N(lw_object, bounds[0], "left", LW_I16, 0, LW_NO_TABLE, "left edge")                       \
   N(lw_object, bounds[1], "top", LW_I16, 0, LW_NO_TABLE, "top edge")                         \
   N(lw_object, bounds[2], "right", LW_I16, 0, LW_NO_TABLE, "right edge")                     \
   N(lw_object, bounds[3], "bottom", LW_I16, 0, LW_NO_TABLE, "bottom edge")                   \
-  F(lw_object, has_bounds, LW_U32, 0, LW_NO_TABLE, "1 when the bounds are known")            \
+  F(lw_object, has_bounds, LW_U16, 0, LW_NO_TABLE, "1 when the bounds are known")            \
+  F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
   F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "platform code page")                         \
-  F(lw_object, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE")
+  F(lw_object, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE")                           \
+  N(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")     \
+  N(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")     \
+  N(lw_object, colors[2], "content", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")        \
+  N(lw_object, colors[3], "chrome", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")
 
 #define reference_FIELDS(F, N, R)                                                             \
   F(lw_reference, owner, LW_ROW, 0, LW_T_OBJECT, "the object that refers")                   \
@@ -180,15 +188,15 @@
   F(lw_tag, doc, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 #define class_FIELDS(F, N, R)                                                                 \
-  F(lw_class, code, LW_U16, 1, LW_NO_TABLE, "the class code")                                \
-  F(lw_class, heap, LW_U16, 0, LW_NO_TABLE, "lw_heap_kind")                                  \
+  F(lw_class, code, LW_U16, 1, LW_NO_TABLE, "the class code; key with heap, as (heap << 16) | code")                                \
+  F(lw_class, heap, LW_U16, 1, LW_NO_TABLE, "lw_heap_kind")                                  \
   F(lw_class, role, LW_U16, 0, LW_NO_TABLE, "lw_class_role")                                 \
   F(lw_class, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                               \
   F(lw_class, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
 
 #define attribute_FIELDS(F, N, R)                                                             \
   F(lw_attribute, id, LW_U16, 1, LW_NO_TABLE, "the record id")                               \
-  F(lw_attribute, space, LW_U16, 0, LW_NO_TABLE, "lw_id_space")                              \
+  F(lw_attribute, space, LW_U16, 1, LW_NO_TABLE, "lw_id_space")                              \
   F(lw_attribute, value, LW_U16, 0, LW_NO_TABLE, "lw_value_kind")                            \
   F(lw_attribute, standing, LW_U16, 0, LW_NO_TABLE, "lw_standing")                           \
   F(lw_attribute, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
@@ -223,16 +231,16 @@ TABLE(record, lw_record, 16)
 TABLE(item, lw_item, 8)
 TABLE(type_pool, lw_type_pool, 28)
 TABLE(type, lw_type, 44)
-TABLE(type_map, lw_type_map, 20)
+TABLE(type_map, lw_type_map, 24)
 TABLE(type_map_entry, lw_type_map_entry, 8)
 TABLE(heap_types, lw_heap_types, 36)
 TABLE(data_space, lw_data_space, 20)
 TABLE(data_slot, lw_data_slot, 20)
 TABLE(link_list, lw_link_list, 44)
 TABLE(link, lw_link, 24)
-TABLE(link_part, lw_link_part, 20)
+TABLE(link_part, lw_link_part, 28)
 TABLE(fault, lw_fault, 12)
-TABLE(object, lw_object, 48)
+TABLE(object, lw_object, 64)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
 TABLE(tag, lw_tag, 8 + 2 * LW_PTR)

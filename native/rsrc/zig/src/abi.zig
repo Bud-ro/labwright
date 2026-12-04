@@ -77,6 +77,17 @@ pub export fn lw_find(doc: ?*const Doc, table: u16, key: u64) callconv(.c) u32 {
         }
         return rows.none;
     }
+    if (t == .class or t == .attribute) {
+        var n: u32 = 0;
+        const base: [*]const u16 = @ptrCast(@alignCast(lw_rows(doc, table, &n) orelse return rows.none));
+        const stride = rows.lw_describe(table).?.row_size / @sizeOf(u16);
+        for (0..n) |r| {
+            const low = base[r * stride];
+            const high = base[r * stride + 1];
+            if ((@as(u64, high) << 16 | low) == key) return @intCast(r);
+        }
+        return rows.none;
+    }
     const info = rows.lw_describe(table).?;
     const key_field = for (info.fields[0..info.field_count]) |f| {
         if (f.is_key != 0) break f;
