@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 
 import 'rsrc_fixture.dart';
 
@@ -115,6 +116,15 @@ DecodedSection heapSection(
 
 ViModel modelFromRecords(List<int> records) =>
     buildViModelFromDecoded([heapSection(records)]);
+
+DiagramScene sceneFromRecords(List<int> records) {
+  final doc = documentFromRecords(records);
+  try {
+    return DiagramScene.of(doc);
+  } finally {
+    doc.dispose();
+  }
+}
 
 RsrcDocument documentFromRecords(List<int> records) =>
     RsrcDocument.parse(rsrcImage([FixtureSection('BDHb', heapBody(records))]));

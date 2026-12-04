@@ -4,9 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
-    hide ViImages, macIconArgb;
 import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 import 'package:labwright_vi_inspector/src/vi_images.dart';
@@ -17,7 +16,7 @@ import 'package:labwright_vi_inspector/src/type_kind.dart';
 import 'rsrc_fixture.dart';
 import 'util.dart';
 
-ViModel modelWithControls() => modelFromRecords(<int>[
+DiagramScene modelWithControls() => sceneFromRecords(<int>[
   ...open(0x7e, 1),
   ...bounds(0, 0, 400, 400),
   ...open(0x57, 2, tag: 0x1a),
@@ -33,7 +32,7 @@ ViModel modelWithControls() => modelFromRecords(<int>[
   ...close(),
 ]);
 
-ViModel modelWithDiagram() => modelFromRecords(<int>[
+DiagramScene modelWithDiagram() => sceneFromRecords(<int>[
   ...open(0x7e, 1),
   ...bounds(0, 0, 400, 400),
   ...open(0x2f, 2, tag: 0x1a),
@@ -49,12 +48,12 @@ ViModel modelWithDiagram() => modelFromRecords(<int>[
 
 Future<void> pumpView(
   WidgetTester tester,
-  ViModel model, {
+  DiagramScene model, {
   List<String> subVis = const [],
   Size view = const Size(1000, 1000),
 }) => pumpBody(
   tester,
-  ViDiagramView(diagrams: model.blockDiagrams, subViNames: subVis),
+  ViDiagramView(table: model, subViNames: subVis),
   view: view,
 );
 
@@ -103,7 +102,7 @@ void main() {
   testWidgets('tapping a structure with members highlights, does not crash', (
     tester,
   ) async {
-    final model = modelFromRecords(<int>[
+    final model = sceneFromRecords(<int>[
       ...open(0x7e, 1),
       ...bounds(0, 0, 400, 400),
       ...open(0x53, 2, tag: 0x1a),
@@ -129,10 +128,7 @@ void main() {
     );
     await pumpBody(
       tester,
-      ViDiagramView(
-        diagrams: modelWithDiagram().blockDiagrams,
-        viImages: images,
-      ),
+      ViDiagramView(table: modelWithDiagram(), viImages: images),
     );
     expect(tester.takeException(), isNull);
     expect(find.textContaining('VI icon'), findsOneWidget);
@@ -182,7 +178,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: ViDiagramView(diagrams: null))),
+      const MaterialApp(home: Scaffold(body: ViDiagramView())),
     );
     expect(find.textContaining('No decodable layout'), findsOneWidget);
   });
@@ -198,7 +194,7 @@ void main() {
   ) async {
     await pumpView(
       tester,
-      modelFromRecords(<int>[
+      sceneFromRecords(<int>[
         ...open(0x7e, 1),
         ...bounds(0, 0, 400, 400),
         ...open(0x21, 2, tag: 0x1a),
@@ -226,7 +222,7 @@ void main() {
   ) async {
     await pumpView(
       tester,
-      modelFromRecords(<int>[
+      sceneFromRecords(<int>[
         ...open(0x7e, 1),
         ...bounds(0, 0, 400, 400),
         ...open(0x2f, 2, tag: 0x1a),

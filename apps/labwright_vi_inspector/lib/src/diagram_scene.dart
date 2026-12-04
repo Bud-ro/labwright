@@ -28,11 +28,13 @@ final class SceneStructure {
     required this.kind,
     required this.frames,
     required this.shownDisabled,
+    this.shown,
   });
 
   final LwStructureKind kind;
   final List<int> frames;
   final bool shownDisabled;
+  final int? shown;
 }
 
 final class SceneConstant {
@@ -140,6 +142,7 @@ final class SceneObject {
     this.typeCode,
     this.elementTypeCode,
     this.members = const [],
+    this.items = const [],
     this.typeName,
     this.node,
     this.terminalRect,
@@ -172,6 +175,7 @@ final class SceneObject {
   final int? typeCode;
   final int? elementTypeCode;
   final List<int> members;
+  final List<String> items;
   final String? typeName;
   final SceneNode? node;
   final Rect? terminalRect;
@@ -444,6 +448,9 @@ final class _SceneBuilder {
         shownDisabled:
             shown != lwNone &&
             LwFrameFlags(frames.flags(shown)).has(LwFrameFlags.frameDisabled),
+        shown: shown == lwNone || shown < first || shown >= first + count
+            ? null
+            : shown - first,
       );
       for (var f = first; f < first + count; f++) {
         final frame = frames.object(f);
@@ -802,6 +809,7 @@ final class _SceneBuilder {
       typeCode: type == lwNone ? null : doc.types.code(type),
       elementTypeCode: type == lwNone ? null : _elementCode(type),
       members: type == lwNone ? const [] : _members(type),
+      items: type == lwNone ? const [] : _items(type),
       typeName: type == lwNone ? null : _typeName(type),
       node: node,
       terminalRect: terminalRect,
@@ -821,6 +829,19 @@ final class _SceneBuilder {
       row = types.b(row);
     }
     return null;
+  }
+
+  List<String> _items(int row) {
+    final types = doc.types;
+    final resolved = _resolved(row);
+    if (LwTypeShape.of(types.shape(resolved)) != LwTypeShape.typeEnum) {
+      return const [];
+    }
+    final first = types.textsFirst(resolved);
+    return [
+      for (var t = first; t < first + types.textsCount(resolved); t++)
+        doc.text(doc.texts.text(t)),
+    ];
   }
 
   List<int> _members(int row) =>

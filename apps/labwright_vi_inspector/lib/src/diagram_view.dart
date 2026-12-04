@@ -14,6 +14,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwJunction,
         LwLabelFlags,
         LwNodeKind,
+        LwStanding,
         LwObjectFlags,
         LwObjectTextKind,
         LwRouteFidelity,
@@ -22,7 +23,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwTypeCodes;
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
-    hide ViImages, EmbeddedPng, macIconArgb;
+    hide ViImages, EmbeddedPng, macIconArgb, stripHelpMarkup;
 
 import 'bd_text_font.dart';
 import 'constant_display.dart';
@@ -36,6 +37,7 @@ import 'type_kind.dart';
 
 import 'prim_icon_catalog.dart';
 import 'prim_icon_choice.dart';
+import 'scene_details.dart';
 import 'prim_icon_border.dart';
 import 'span_annotations.dart';
 import 'vi_icon.dart';
@@ -44,17 +46,13 @@ import 'vi_images.dart';
 class ViDiagramView extends StatefulWidget {
   const ViDiagramView({
     super.key,
-    required this.diagrams,
     this.table,
     this.loading,
     this.emptyHint = 'No decodable layout in this file.',
     this.subViNames = const [],
     this.viImages = const ViImages(),
     this.subViIcons = const {},
-    this.sections = const [],
   });
-
-  final List<BdDiagram>? diagrams;
 
   final DiagramScene? table;
 
@@ -70,8 +68,6 @@ class ViDiagramView extends StatefulWidget {
 
   /// The icons of the diagram's sub-VIs by file name, as [resolveSubViIcons] reads them.
   final Map<String, ViIcon> subViIcons;
-
-  final List<DecodedSection> sections;
 
   @override
   State<ViDiagramView> createState() => _ViDiagramViewState();
@@ -89,20 +85,13 @@ class _ViDiagramViewState extends State<ViDiagramView> {
     }
   }
 
-  BdObject? _selected;
-  Set<BdObject> _members = const {};
+  SceneObject? _selected;
+  Set<SceneObject> _members = const {};
   Size? _lastViewport;
   Rect? _lastContent;
   bool _fitted = false;
 
   bool _shelfOpen = true;
-
-  late final BdDiagram? _diagram = switch (widget.diagrams) {
-    null => null,
-    final diagrams => largestHeap(diagrams),
-  };
-  late final HeapObjectsByOid<BdObject> _byId =
-      _diagram?.byId ?? HeapObjectsByOid<BdObject>(const []);
 
   late final Map<int, ViIcon> _subViIcons = {
     if (_scene case final scene?)
@@ -115,16 +104,15 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   };
   Map<int, ui.Image> _xnodeFacades = const {};
 
-  late final BdScene? _scene = switch (_diagram) {
-    null => null,
-    final diagram => BdScene(diagram, table: widget.table),
+  late final BdScene? _scene = switch (widget.table) {
+    final table? when !table.isEmpty => BdScene.of(table),
+    _ => null,
   };
   List<SceneObject> get _drawable => _scene?.drawable ?? const [];
-  List<BdObject> get _legacyDrawable => _scene?.legacyDrawable ?? const [];
   Rect get _content => _scene?.content ?? Rect.zero;
   late final Map<LwClassRole, int> _counts = countBy(_drawable, (o) => o.role);
 
-  late final _outline = computeBdOutline(_legacyDrawable);
+  late final _outline = sceneOutline(_drawable);
 
   @override
   void initState() {
@@ -160,18 +148,16 @@ class _ViDiagramViewState extends State<ViDiagramView> {
         builder: (context, loaded) => switch (loaded.data) {
           null => heapPlaceholder('Reading the block diagram…'),
           final table => ViDiagramView(
-            diagrams: widget.diagrams,
             table: table,
             emptyHint: widget.emptyHint,
             subViNames: widget.subViNames,
             viImages: widget.viImages,
             subViIcons: widget.subViIcons,
-            sections: widget.sections,
           ),
         },
       );
     }
-    if (_diagram == null) return heapPlaceholder(widget.emptyHint);
+    if (_scene == null) return heapPlaceholder(widget.emptyHint);
     if (_drawable.isEmpty) {
       return heapPlaceholder('Diagram has no positioned objects.');
     }
@@ -193,7 +179,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _diagramStack(content, _scene!.ordered)),
+              Expanded(child: _diagramStack(content, _scene.ordered)),
               if (_shelfOpen) _shelf(),
             ],
           ),
@@ -278,7 +264,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
                           origin: content.topLeft,
                           selected: _selected,
                           members: _members,
-                          diagram: _diagram,
+                          scene: _scene.table,
                           canvasScale: _anchorScale,
                         ),
                       ),
@@ -297,8 +283,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
             child: _DetailsCard(
               object: _selected!,
               members: _members,
-              diagram: _diagram,
-              table: _scene?.table,
+              table: _scene!.table,
               onClose: () => setState(() {
                 _selected = null;
                 _members = const {};
@@ -312,18 +297,18 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   void _selectAt(Offset local, List<SceneObject> objects, Rect content) {
     final x = local.dx + content.left;
     final y = local.dy + content.top;
-    BdObject? hit;
+    final table = _scene!.table;
+    SceneObject? hit;
     var bestArea = double.infinity;
     for (final drawn in objects) {
-      final object = _scene!.legacy(drawn);
       final bounds = drawn.rect;
       var left = bounds.left, top = bounds.top;
       var right = bounds.right, bottom = bounds.bottom;
-      final key = loadedPrimIconIdOf(object, diagram: _scene.diagram);
+      final key = sceneIconId(drawn, scene: table);
       final art = key == null ? null : primIcons[key];
       if (art != null) {
         final stamp = primIconStampRect(
-          Rect.fromLTRB(left, top, right, bottom),
+          bounds,
           art.width,
           art.height,
           key: key,
@@ -334,19 +319,17 @@ class _ViDiagramViewState extends State<ViDiagramView> {
         bottom = math.max(bottom, stamp.bottom);
       }
       if (x >= left && x <= right && y >= top && y <= bottom) {
-        if (!primIconHit(object, x, y, diagram: _scene.diagram)) continue;
+        if (!sceneIconHit(drawn, x, y, scene: table)) continue;
         final area = bounds.width * bounds.height;
         if (area <= bestArea) {
           bestArea = area;
-          hit = object;
+          hit = drawn;
         }
       }
     }
     setState(() {
       _selected = hit;
-      _members = hit != null && hit.category == BdObjectKind.structure
-          ? nodesWithin(hit, _legacyDrawable)
-          : membersOf(hit, _byId);
+      _members = sceneMembersOf(table, hit);
     });
   }
 
@@ -482,32 +465,29 @@ const Map<String, (int, int, List<String>)> kBdRadixMarkerGlyphs = {
   'B': (1, 3, ['#...', '#...', '###.', '#..#', '#..#', '###.']),
 };
 
-String? _primDetail(BdObject object, BdDiagram? diagram) {
-  final key =
-      loadedPrimIconIdOf(object, diagram: diagram) ?? primIconArtKeyOf(object);
+String? _primDetail(SceneObject object, DiagramScene scene) {
+  final key = sceneIconId(object, scene: scene) ?? sceneIconBaseKey(object);
   if (key == null) return null;
   final name = primIconName(key);
   final status = kPrimIconStatus[name];
   final iconPart =
       'icon $name${status == null ? ' (no asset)' : ' ${status.name}'}';
-  if (object.primitive?.primResId case final primResId?) {
-    final op = PrimOp.fromId(primResId);
-    final opPart = op == null
-        ? 'primResID $primResId (uncatalogued — numeric id only)'
-        : 'primResID $primResId = ${op.opName} (${op.basis == PrimNameBasis.corpusLabel ? 'corpus-labelled' : 'adjacency-inferred'})';
+  if (scenePrimResId(object) case final primResId?) {
+    final opPart = switch (primitiveName(primResId)) {
+      null => 'primResID $primResId (uncatalogued — numeric id only)',
+      final op => 'primResID $primResId = $op (${primitiveBasis(primResId)})',
+    };
     return '$opPart · $iconPart';
   }
-  return 'class 0x${object.kind.toRadixString(16)} single-op identity '
+  return 'class 0x${object.classCode.toRadixString(16)} single-op identity '
       '(no primResID record — nodes of this class share one operation; a '
       'visible difference between two of them is undecoded state) · $iconPart';
 }
 
-String _iconStatusSuffix(BdObject object, BdDiagram? diagram) {
-  final key =
-      loadedPrimIconIdOf(object, diagram: diagram) ?? primIconArtKeyOf(object);
+String _iconStatusSuffix(SceneObject object, DiagramScene scene) {
+  final key = sceneIconId(object, scene: scene) ?? sceneIconBaseKey(object);
   if (key == null) return '';
-  final name = primIconName(key);
-  final status = kPrimIconStatus[name];
+  final status = kPrimIconStatus[primIconName(key)];
   return status == null ? '' : ' · icon ${status.name}';
 }
 
@@ -1184,14 +1164,19 @@ class BdScene {
        _drawableOids = drawable == null
            ? null
            : {for (final o in drawable) o.oid} {
-    this.table = table ?? _legacyScene(semantics);
+    this.table = table ?? _legacyScene(semantics!);
   }
+
+  BdScene.of(DiagramScene this.table)
+    : semantics = null,
+      _wireOids = null,
+      _drawableOids = null;
 
   final Set<int>? _wireOids;
 
   final Set<int>? _drawableOids;
 
-  final ViDiagramSemantics semantics;
+  final ViDiagramSemantics? semantics;
 
   late final DiagramScene table;
 
@@ -1209,7 +1194,7 @@ class BdScene {
 
   int? labelCellHeight(int oid) => labelOf(oid)?.cellHeight;
 
-  BdObject legacy(SceneObject o) => semantics.diagram.byId[o.oid]!;
+  BdObject legacy(SceneObject o) => semantics!.diagram.byId[o.oid]!;
 
   late final List<SceneMark> paint = [
     for (final item in table.paint)
@@ -1226,7 +1211,7 @@ class BdScene {
 
   List<SceneObject> get ordered => table.drawn;
 
-  BdDiagram get diagram => semantics.diagram;
+  BdDiagram get diagram => semantics!.diagram;
 
   List<SceneObject> get drawable => ordered;
 
@@ -1234,7 +1219,7 @@ class BdScene {
     for (final o in ordered) legacy(o),
   ];
 
-  List<ViWire> get wires => semantics.wires;
+  List<ViWire> get wires => semantics!.wires;
 
   late final Set<int> disabledOids = {
     for (final o in table.drawn)
@@ -1247,14 +1232,14 @@ class BdScene {
   };
 
   Map<HeapRect, BdBorderTerminal> get borderTerminalKinds =>
-      semantics.borderTerminalKinds;
+      semantics!.borderTerminalKinds;
 
   Map<int, List<({HeapRect box, int bmp})>> get structureTerminals =>
-      semantics.structureTerminals;
+      semantics!.structureTerminals;
 
-  Map<int, String> get constValues => semantics.constValues;
+  Map<int, String> get constValues => semantics!.constValues;
 
-  List<HeapRect> get furnitureBounds => semantics.furnitureBounds;
+  List<HeapRect> get furnitureBounds => semantics!.furnitureBounds;
 
   late final Rect content = sceneContentRect(
     drawable.where((o) => o.role != LwClassRole.wire),
@@ -4488,26 +4473,20 @@ class _OverlayPainter extends CustomPainter {
     required this.origin,
     required this.selected,
     required this.members,
-    this.diagram,
+    this.scene,
     this.canvasScale = 1,
   });
 
   final Offset origin;
-  final BdObject? selected;
-  final Set<BdObject> members;
-  final BdDiagram? diagram;
+  final SceneObject? selected;
+  final Set<SceneObject> members;
+  final DiagramScene? scene;
 
   final double canvasScale;
 
-  Rect _rectOf(BdObject o) {
-    final bounds = o.absBounds!;
-    final rect = Rect.fromLTRB(
-      bounds.left - origin.dx,
-      bounds.top - origin.dy,
-      bounds.right - origin.dx,
-      bounds.bottom - origin.dy,
-    );
-    final key = loadedPrimIconIdOf(o, diagram: diagram);
+  Rect _rectOf(SceneObject o) {
+    final rect = o.rect.shift(-origin);
+    final key = sceneIconId(o, scene: scene);
     final art = key == null ? null : primIcons[key];
     return art == null
         ? rect
@@ -4523,12 +4502,11 @@ class _OverlayPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2;
       for (final member in members) {
-        if (member.absBounds != null)
-          canvas.drawRect(_rectOf(member).inflate(1.5), mp);
+        canvas.drawRect(_rectOf(member).inflate(1.5), mp);
       }
     }
     final sel = selected;
-    if (sel != null && sel.absBounds != null) {
+    if (sel != null) {
       canvas.drawRect(
         _rectOf(sel).inflate(2.5),
         Paint()
@@ -4542,7 +4520,7 @@ class _OverlayPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _OverlayPainter old) =>
       old.origin != origin ||
-      !identical(old.diagram, diagram) ||
+      !identical(old.scene, scene) ||
       !identical(old.selected, selected) ||
       old.members.length != members.length ||
       !old.members.containsAll(members) ||
@@ -4552,58 +4530,48 @@ class _OverlayPainter extends CustomPainter {
 class _DetailsCard extends StatelessWidget {
   const _DetailsCard({
     required this.object,
+    required this.table,
     required this.onClose,
     this.members = const {},
-    this.diagram,
-    this.table,
   });
-  final BdObject object;
+  final SceneObject object;
   final VoidCallback onClose;
-  final BdDiagram? diagram;
-  final DiagramScene? table;
+  final DiagramScene table;
 
-  final Set<BdObject> members;
+  final Set<SceneObject> members;
 
-  static String _contentLabel(BdObject o) {
-    final label = o.label?.trim();
-    return (label != null && label.isNotEmpty) ? label : o.objectClass.label;
+  static String _contentLabel(SceneObject o) {
+    final label = o.text.trim();
+    return label.isNotEmpty ? label : diagramClassName(o.classCode);
+  }
+
+  String get _shownFrame {
+    final structure = object.structure;
+    if (structure == null || structure.shown == null) return '';
+    return ' · shows frame ${structure.shown! + 1}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final bounds = object.absBounds;
-    final cls = object.objectClass;
-    final conf = cls.confidence == ClassConfidence.confirmed
-        ? ''
-        : ' (${cls.confidence.name})';
+    final bounds = object.bounds;
+    final className = diagramClassName(object.classCode);
+    final standing = diagramClassStanding(object.classCode);
+    final conf = standing == LwStanding.confirmed ? '' : ' (${standing.name})';
+    final kind = TypeKind.of(object);
+    final label = object.text.trim();
     return HeapDetailsCard(
-      swatch: switch (table?.byOid[object.oid]) {
-        final drawn? => _objectColor(drawn),
-        null => _kindColor(LwClassRole.unknown),
-      },
-      title:
-          object.label ??
-          (!cls.isUnknown
-              ? cls.label
-              : switch (object.category) {
-                  BdObjectKind.node => 'Node',
-                  BdObjectKind.structure => 'Structure',
-                  BdObjectKind.terminal => 'Terminal',
-                  _ => cls.label,
-                }),
+      swatch: _objectColor(object),
+      title: label.isNotEmpty ? label : className,
       subtitle:
-          '${cls.label}$conf · class 0x${object.kind.toRadixString(16)} · oid ${object.oid}'
-          '${(table?.byOid[object.oid]?.labelHidden ?? false) ? ' · hidden' : ''}'
-          '${switch (object.frames) {
-            final frames? => ' · shows frame ${frames.visibleFrameIndex + 1}',
-            null => '',
-          }}'
-          '${_iconStatusSuffix(object, diagram)}'
-          '${object.typeKind != ViTypeKind.unknown ? ' · type ${object.typeKind.name}' : ''}'
-          '${bounds != null ? ' · ${bounds.width}×${bounds.height} @(${bounds.left},${bounds.top})' : ''}'
+          '$className$conf · class 0x${object.classCode.toRadixString(16)} · oid ${object.oid}'
+          '${object.labelHidden ? ' · hidden' : ''}'
+          '$_shownFrame'
+          '${_iconStatusSuffix(object, table)}'
+          '${kind.known ? ' · type ${kind.name}' : ''}'
+          '${bounds != null ? ' · ${bounds.width.toInt()}×${bounds.height.toInt()} @(${bounds.left.toInt()},${bounds.top.toInt()})' : ''}'
           '${object.parentOid != null ? ' · parent ${object.parentOid}' : ''}',
       details: [
-        if (_primDetail(object, diagram) case final prim?)
+        if (_primDetail(object, table) case final prim?)
           detailLine('primitive', prim),
         if (object.items.isNotEmpty)
           detailLine(
@@ -4611,17 +4579,13 @@ class _DetailsCard extends StatelessWidget {
             object.items.take(8).join(', ') +
                 (object.items.length > 8 ? ', …' : ''),
           ),
-        for (final help
-            in table?.textsOf(object.oid, LwObjectTextKind.help) ??
-                const <String>[])
+        for (final help in table.textsOf(object.oid, LwObjectTextKind.help))
           if (stripHelpMarkup(help).isNotEmpty)
             detailLine('help', stripHelpMarkup(help)),
-        for (final tip
-            in table?.textsOf(object.oid, LwObjectTextKind.tip) ??
-                const <String>[])
+        for (final tip in table.textsOf(object.oid, LwObjectTextKind.tip))
           if (stripHelpMarkup(tip).isNotEmpty)
             detailLine('tip', stripHelpMarkup(tip)),
-        if (object.constant?.text case final text? when text.isNotEmpty)
+        if (object.constant?.string case final text? when text.isNotEmpty)
           detailLine('const', text),
         if (members.isNotEmpty)
           detailLine(
@@ -4637,13 +4601,7 @@ class _DetailsCard extends StatelessWidget {
 
 class _BdOutline extends StatelessWidget {
   const _BdOutline({required this.outline, this.linkedSubVis = const []});
-  final ({
-    Map<BdObjectClass, int> structuresByClass,
-    List<String> labeledNodes,
-    int nodeCount,
-    Map<ClassConfidence, int> confidence,
-  })
-  outline;
+  final SceneOutline outline;
 
   final List<String> linkedSubVis;
 
@@ -4655,7 +4613,7 @@ class _BdOutline extends StatelessWidget {
     if (structs.isEmpty &&
         labeledNodes.isEmpty &&
         linkedSubVis.isEmpty &&
-        outline.confidence.isEmpty) {
+        outline.standing.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -4682,7 +4640,7 @@ class _BdOutline extends StatelessWidget {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                 ),
                 for (final entry in structs)
-                  Text('${entry.key.label} ×${entry.value}', style: muted),
+                  Text('${entry.key} ×${entry.value}', style: muted),
               ],
             ),
           if (linkedSubVis.isNotEmpty)
@@ -4701,7 +4659,7 @@ class _BdOutline extends StatelessWidget {
                 labeledNodes,
               ),
             ),
-          if (outline.confidence.isNotEmpty) ...[
+          if (outline.standing.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Wrap(
@@ -4714,15 +4672,15 @@ class _BdOutline extends StatelessWidget {
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    '${outline.confidence[ClassConfidence.confirmed] ?? 0} confirmed',
+                    '${outline.standing[LwStanding.confirmed] ?? 0} confirmed',
                     style: muted,
                   ),
                   Text(
-                    '${outline.confidence[ClassConfidence.inferred] ?? 0} inferred',
+                    '${outline.standing[LwStanding.inferred] ?? 0} inferred',
                     style: muted,
                   ),
                   Text(
-                    '${outline.confidence[ClassConfidence.kindOnly] ?? 0} guessed',
+                    '${(outline.standing[LwStanding.shapeOnly] ?? 0) + (outline.standing[LwStanding.unnamed] ?? 0)} guessed',
                     style: muted,
                   ),
                 ],

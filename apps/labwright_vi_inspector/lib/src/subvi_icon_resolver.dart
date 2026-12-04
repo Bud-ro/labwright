@@ -159,3 +159,27 @@ ViIcon? decodeViFileIcon(String path) {
     return null;
   }
 }
+
+const List<String> _viFileSuffixes = ['.vi', '.vim'];
+
+bool _isViFileName(String name) {
+  final lower = name.toLowerCase();
+  return _viFileSuffixes.any(lower.endsWith);
+}
+
+Set<String> subViWantedNamesOf(RsrcDocument doc) {
+  final nodes = doc.nodes;
+  final objects = doc.objects;
+  return {
+    for (var n = 0; n < nodes.length; n++)
+      if (nodes.kind(n) == LwNodeKind.subVi.value) ...[
+        if (doc.text(objects.label(nodes.object(n))).trim() case final label
+            when _isViFileName(label))
+          label,
+        if (nodes.what(n) != lwNone)
+          if (doc.linkName(nodes.what(n)).lastOrNull case final name?
+              when _isViFileName(name))
+            name,
+      ],
+  };
+}

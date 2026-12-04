@@ -6,13 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
-    show
-        DecodedSection,
-        ViModel,
-        buildViModelFromDecoded,
-        decodeSections,
-        readSubViNames,
-        subViWantedNames;
+    show BdDiagram, buildViModel;
 
 import 'bd_oracle.dart';
 import 'corpus_browser.dart';
@@ -57,29 +51,6 @@ class ViInspectorScreen extends StatefulWidget {
 
 Future<CorpusLibrary> _loadCorpusLibrary() async => CorpusLibrary.open();
 
-class _Legacy {
-  const _Legacy({this.model, this.sections = const []});
-
-  factory _Legacy.of(Uint8List bytes) {
-    ViModel? model;
-    var sections = const <DecodedSection>[];
-    try {
-      sections = decodeSections(bytes);
-      model = buildViModelFromDecoded(
-        sections,
-        subViNames: readSubViNames(bytes),
-      );
-    } catch (_) {
-      sections = const [];
-      model = null;
-    }
-    return _Legacy(model: model, sections: sections);
-  }
-
-  final ViModel? model;
-  final List<DecodedSection> sections;
-}
-
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
   RsrcDocument? _doc;
   Future<DiagramScene>? _diagramScene;
@@ -90,9 +61,6 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
   String? _error;
   String _source = '';
   bool _dragging = false;
-  _Legacy _legacy = const _Legacy();
-  ViModel? get _model => _legacy.model;
-  List<DecodedSection> get _sections => _legacy.sections;
 
   /// Counts loads; every tab body is keyed by it so a new file gets fresh tab state.
   int _loadSerial = 0;
@@ -108,6 +76,8 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
 
   Map<String, ViIcon> _subViIcons = const {};
 
+  BdDiagram? _oracleDiagram;
+
   @override
   void initState() {
     super.initState();
@@ -116,7 +86,6 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       _doc = doc;
       _overview = ViOverview.of(doc);
       _images = ViImages.of(doc);
-      _legacy = _Legacy.of(doc.emit());
       _loadScene(doc);
     }
   }
@@ -139,19 +108,20 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       return;
     }
     final snippet = doc.files.wrapper(0) == LwWrapper.png.value;
-    final legacy = _Legacy.of(snippet ? doc.emit() : bytes);
     setState(() {
       _doc = doc;
       _overview = ViOverview.of(doc);
       _images = ViImages.of(doc);
       _error = null;
       _source = snippet ? 'snippet: $source' : source;
-      _legacy = legacy;
+      _oracleDiagram = snippet
+          ? bestBlockDiagram(buildViModel(doc.emit()))
+          : null;
       _loadSerial++;
       _snippetPng = snippet ? bytes : null;
-      _subViIcons = switch ((subViIcons, legacy.model?.primaryBlockDiagram)) {
-        (final resolve?, final diagram?) => resolve(subViWantedNames(diagram)),
-        _ => const {},
+      _subViIcons = switch (subViIcons) {
+        final resolve? => resolve(subViWantedNamesOf(doc)),
+        null => const {},
       };
       _loadScene(doc);
     });
@@ -430,15 +400,14 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                         Expanded(
                                           child: ViDiagramView(
                                             key: ValueKey('bd:$_loadSerial'),
-                                            diagrams: _model?.blockDiagrams,
                                             loading: _diagramScene,
                                             emptyHint:
                                                 'No block-diagram objects recovered in this file.',
                                             subViNames:
-                                                _model?.subViNames ?? const [],
+                                                _overview?.subViNames ??
+                                                const [],
                                             viImages: _images,
                                             subViIcons: _subViIcons,
-                                            sections: _sections,
                                           ),
                                         ),
                                       ],
@@ -458,9 +427,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                     if (_snippetPng != null)
                                       BdOracleView(
                                         key: ValueKey('oracle:$_loadSerial'),
-                                        diagram: _model == null
-                                            ? null
-                                            : bestBlockDiagram(_model!),
+                                        diagram: _oracleDiagram,
                                         referenceBytes: _snippetPng,
                                       ),
                                   ],

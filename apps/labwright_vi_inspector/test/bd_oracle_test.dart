@@ -531,7 +531,13 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: ViDiagramView(diagrams: diagrams)),
+          home: Scaffold(
+            body: ViDiagramView(
+              table: tablesOfBytes(
+                File('${corpusVi.path}/$rel').readAsBytesSync(),
+              ),
+            ),
+          ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 50));
