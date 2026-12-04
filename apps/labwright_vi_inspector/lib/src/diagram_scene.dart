@@ -4,6 +4,8 @@ import 'dart:ui' show Offset, Rect;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
+import 'rsrc_facts.dart';
+
 const int scenePlainLabelInset = 1;
 const int _wideLabelInset = 2;
 
@@ -93,6 +95,20 @@ String? _pathText(Uint8List? body) {
   return at == body.length ? segments.join(_pathSeparator) : null;
 }
 
+final class SceneNode {
+  const SceneNode({
+    required this.kind,
+    required this.what,
+    required this.variant,
+    this.subViName,
+  });
+
+  final LwNodeKind kind;
+  final int what;
+  final int variant;
+  final String? subViName;
+}
+
 final class SceneObject {
   const SceneObject({
     required this.index,
@@ -123,6 +139,8 @@ final class SceneObject {
     this.elementTypeCode,
     this.members = const [],
     this.typeName,
+    this.node,
+    this.terminalRect,
   });
 
   final int index;
@@ -153,6 +171,8 @@ final class SceneObject {
   final int? elementTypeCode;
   final List<int> members;
   final String? typeName;
+  final SceneNode? node;
+  final Rect? terminalRect;
 
   Rect get rect => drawRect ?? bounds ?? Rect.zero;
   bool get drawn => drawRect != null;
@@ -268,6 +288,7 @@ final class DiagramScene {
     this.texts, [
     this.wires = const [],
     this.paint = const [],
+    this.versionMajor,
   ]) : byOid = {for (final o in objects.reversed) o.oid: o},
        wireOf = {for (final w in wires) w.oid: w};
 
@@ -312,6 +333,7 @@ final class DiagramScene {
   final Map<int, List<(LwObjectTextKind, String)>> texts;
   final List<SceneWire> wires;
   final List<SceneMark> paint;
+  final int? versionMajor;
   final Map<int, SceneObject> byOid;
   final Map<int, SceneWire> wireOf;
 
@@ -438,6 +460,21 @@ final class _SceneBuilder {
     final indicatorOf = <int, bool>{};
     final nodes = doc.nodes;
     final controls = doc.controls;
+    final nodeOf = <int, SceneNode>{};
+    for (var n = 0; n < nodes.length; n++) {
+      final o = nodes.object(n);
+      if (!_inside(o)) continue;
+      final kind = LwNodeKind.of(nodes.kind(n));
+      final what = nodes.what(n);
+      nodeOf[o] = SceneNode(
+        kind: kind,
+        what: what,
+        variant: nodes.variant(n),
+        subViName: kind == LwNodeKind.subVi && what != lwNone
+            ? doc.linkName(what).lastOrNull
+            : null,
+      );
+    }
     for (var n = 0; n < nodes.length; n++) {
       if (LwNodeKind.of(nodes.kind(n)) != LwNodeKind.panelTerminal) continue;
       final c = nodes.what(n);
@@ -446,6 +483,21 @@ final class _SceneBuilder {
     }
     final borderRoleOf = <int, LwTerminalRole>{};
     final terminals = doc.terminals;
+    final terminalRectOf = <int, Rect>{};
+    for (var t = 0; t < terminals.length; t++) {
+      if (!LwTerminalFlags(terminals.flags(t)).has(LwTerminalFlags.hasRect)) {
+        continue;
+      }
+      terminalRectOf.putIfAbsent(
+        terminals.object(t),
+        () => Rect.fromLTRB(
+          terminals.left(t).toDouble(),
+          terminals.top(t).toDouble(),
+          terminals.right(t).toDouble(),
+          terminals.bottom(t).toDouble(),
+        ),
+      );
+    }
     for (var t = 0; t < terminals.length; t++) {
       final b = terminals.border(t);
       if (b == lwNone || !_inside(b)) continue;
@@ -461,6 +513,8 @@ final class _SceneBuilder {
           frameObjects.contains(o) && !structureOf.containsKey(o),
           constantOf[o],
           indicatorOf[o],
+          nodeOf[o],
+          terminalRectOf[o],
         ),
     ];
     final texts = <int, List<(LwObjectTextKind, String)>>{};
@@ -522,6 +576,7 @@ final class _SceneBuilder {
                   ),
           ),
       ],
+      doc.summaries.length == 0 ? null : doc.summaries.major(0),
     );
   }
 
@@ -704,6 +759,8 @@ final class _SceneBuilder {
     bool isFrame,
     SceneConstant? constant,
     bool? indicator,
+    SceneNode? node,
+    Rect? terminalRect,
   ) {
     final rows = doc.objects;
     final type = rows.type(o);
@@ -744,6 +801,8 @@ final class _SceneBuilder {
       elementTypeCode: type == lwNone ? null : _elementCode(type),
       members: type == lwNone ? const [] : _members(type),
       typeName: type == lwNone ? null : _typeName(type),
+      node: node,
+      terminalRect: terminalRect,
     );
   }
 

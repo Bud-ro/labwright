@@ -13,6 +13,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwEndPlacement,
         LwJunction,
         LwLabelFlags,
+        LwNodeKind,
         LwObjectFlags,
         LwObjectTextKind,
         LwRouteFidelity,
@@ -33,6 +34,7 @@ import 'library_gaps.dart';
 import 'terminal_bitmaps.dart';
 
 import 'prim_icon_catalog.dart';
+import 'prim_icon_choice.dart';
 import 'prim_icon_border.dart';
 import 'span_annotations.dart';
 import 'vi_icon.dart';
@@ -102,10 +104,12 @@ class _ViDiagramViewState extends State<ViDiagramView> {
       _diagram?.byId ?? HeapObjectsByOid<BdObject>(const []);
 
   late final Map<int, ViIcon> _subViIcons = {
-    if (_diagram case final diagram?)
-      for (final object in diagram.objects)
-        if (kSubViCallNodeCodes.contains(object.kind))
-          if (widget.subViIcons[object.label?.trim()] case final icon?)
+    if (_scene case final scene?)
+      for (final object in scene.table.objects)
+        if (object.node case final node? when node.kind == LwNodeKind.subVi)
+          if (widget.subViIcons[object.text.trim()] ??
+                  widget.subViIcons[node.subViName]
+              case final icon?)
             object.oid: icon,
   };
   Map<int, ui.Image> _xnodeFacades = const {};
@@ -124,8 +128,8 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   @override
   void initState() {
     super.initState();
-    if (!widget.waiting && _diagram != null && widget.sections.isNotEmpty) {
-      xnodeFacadesFromSections(widget.sections, _diagram).then((facades) {
+    if (!widget.waiting && widget.table != null) {
+      xnodeFacadesOf(widget.table!, widget.viImages).then((facades) {
         if (!mounted) {
           for (final image in facades.values) {
             image.dispose();
@@ -390,7 +394,15 @@ Color _objectColor(SceneObject object) =>
 
 ViTypeKind sceneTypeKind(SceneObject object) {
   if (object.carriesBasis == LwCarriesBasis.unknown) return ViTypeKind.unknown;
-  return switch (object.carries) {
+  if (object.carries == LwTypeCodes.function &&
+      object.carriesBasis == LwCarriesBasis.evidence) {
+    return ViTypeKind.clnNode;
+  }
+  return typeKindOfCode(object.carries);
+}
+
+ViTypeKind typeKindOfCode(int code) {
+  return switch (code) {
     LwTypeCodes.i8 ||
     LwTypeCodes.i16 ||
     LwTypeCodes.i32 ||
@@ -419,8 +431,6 @@ ViTypeKind sceneTypeKind(SceneObject object) {
     LwTypeCodes.subArray ||
     LwTypeCodes.arrayDataPointer => ViTypeKind.array,
     LwTypeCodes.refnum => ViTypeKind.refnum,
-    LwTypeCodes.function when object.carriesBasis == LwCarriesBasis.evidence =>
-      ViTypeKind.clnNode,
     _ => ViTypeKind.unknown,
   };
 }
@@ -734,10 +744,16 @@ final Map<int, List<(int, int)>> primIconVersions = {};
 
 /// The key of the art [key] shows in a VI saved by LabVIEW [version]: the generation that
 /// starts at or before the VI's major, else the oldest; [key] itself when it has one.
-int? resolvePrimIconKey(int? key, String? version) {
+int? resolvePrimIconKey(int? key, String? version) =>
+    resolvePrimIconKeyForMajor(
+      key,
+      int.tryParse((version ?? '').split('.').first),
+    );
+
+int? resolvePrimIconKeyForMajor(int? key, int? versionMajor) {
   final generations = key == null ? null : primIconVersions[key];
   if (generations == null) return key;
-  final major = int.tryParse((version ?? '').split('.').first) ?? 0;
+  final major = versionMajor ?? 0;
   var chosen = generations.first.$2;
   for (final (from, id) in generations) {
     if (from <= major) chosen = id;
@@ -1024,6 +1040,29 @@ Future<Map<int, ui.Image>> xnodeFacadesFromSections(
   return out;
 }
 
+Future<Map<int, ui.Image>> xnodeFacadesOf(
+  DiagramScene scene,
+  ViImages images,
+) async {
+  final out = <int, ui.Image>{};
+  for (final (xnode, png) in libraryGapXnodeFacades(scene, images.pngs)) {
+    final b = xnode.bounds!;
+    if (png.width != b.width || png.height != b.height) continue;
+    final codec = await ui.instantiateImageCodec(png.bytes);
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData();
+    frame.image.dispose();
+    if (data == null) continue;
+    final px = Uint8List.fromList(data.buffer.asUint8List());
+    for (var i = 0; i < px.length; i += 4) {
+      final magenta = px[i] == 255 && px[i + 1] == 0 && px[i + 2] == 255;
+      px[i + 3] = magenta ? 0 : 255 - px[i + 3];
+    }
+    out[xnode.oid] = await imageFromRgba(px, png.width, png.height);
+  }
+  return out;
+}
+
 Future<Map<int, ui.Image>> loadXnodeFacades(
   Uint8List viBytes,
   BdDiagram diagram,
@@ -1132,6 +1171,88 @@ int? loadedPrimIconIdOf(BdObject object, {BdDiagram? diagram}) {
   return key;
 }
 
+const int _classVariantTerminalLimit = 15;
+
+int? sceneIconId(SceneObject object, {DiagramScene? scene}) {
+  final major = scene?.versionMajor;
+  final base = sceneIconBaseKey(object);
+  if (base == null) return null;
+  final key = resolvePrimIconKeyForMajor(base, major)!;
+  if (isPrimitiveIconKey(base)) return key;
+  final b = object.bounds;
+  if (b == null) return key;
+  if (scene != null) {
+    final id = resolvePrimIconKeyForMajor(
+      sceneClassVariantKey(scene, object),
+      major,
+    )!;
+    final art = primIcons[id];
+    if (art != null && art.width == b.width && art.height == b.height) {
+      return id;
+    }
+  }
+  for (var t = 0; t <= _classVariantTerminalLimit; t++) {
+    final id = resolvePrimIconKeyForMajor(
+      classVariantKeyOf(object.classCode, t),
+      major,
+    )!;
+    final art = primIcons[id];
+    if (art != null && art.width == b.width && art.height == b.height) {
+      return id;
+    }
+  }
+  final legacy = primIcons[key];
+  if (legacy != null &&
+      (legacy.width != b.width || legacy.height != b.height)) {
+    return null;
+  }
+  return key;
+}
+
+PrimIconArt? sceneIconArt(
+  SceneObject object,
+  DiagramScene scene,
+  Map<int, PrimIconArt> icons,
+) {
+  final base = sceneIconBaseKey(object);
+  if (base == null) return null;
+  final major = scene.versionMajor;
+  final key = resolvePrimIconKeyForMajor(base, major)!;
+  if (isPrimitiveIconKey(base)) return icons[key];
+  final b = object.bounds;
+  final variant =
+      icons[resolvePrimIconKeyForMajor(
+        sceneClassVariantKey(scene, object),
+        major,
+      )!];
+  if (variant != null &&
+      b != null &&
+      variant.width == b.width &&
+      variant.height == b.height) {
+    return variant;
+  }
+  final legacy = icons[key];
+  if (legacy == null || b == null) return legacy;
+  return legacy.width == b.width && legacy.height == b.height ? legacy : null;
+}
+
+bool sceneIconHit(
+  SceneObject object,
+  double x,
+  double y, {
+  DiagramScene? scene,
+}) {
+  final id = sceneIconId(object, scene: scene);
+  final art = id == null ? null : primIcons[id];
+  final bounds = object.bounds;
+  if (art == null || bounds == null) return true;
+  final stamp = primIconStampRect(bounds, art.width, art.height, key: id);
+  final ix = (x - stamp.left).floor();
+  final iy = (y - stamp.top).floor();
+  if (ix < 0 || iy < 0 || ix >= art.width || iy >= art.height) return false;
+  return art.alpha[iy * art.width + ix] > 0;
+}
+
 bool primIconHit(BdObject object, double x, double y, {BdDiagram? diagram}) {
   final id = loadedPrimIconIdOf(object, diagram: diagram);
   final art = id == null ? null : primIcons[id];
@@ -1155,27 +1276,17 @@ bool primIconHit(BdObject object, double x, double y, {BdDiagram? diagram}) {
 }
 
 int? primIconInkEdge(
-  BdObject object, {
+  SceneObject object, {
   required bool horizontal,
   required int cross,
   required int sign,
-  BdDiagram? diagram,
+  DiagramScene? scene,
 }) {
-  final id = loadedPrimIconIdOf(object, diagram: diagram);
+  final id = sceneIconId(object, scene: scene);
   final art = id == null ? null : primIcons[id];
-  final b = object.absBounds;
+  final b = object.bounds;
   if (art == null || b == null) return null;
-  final stamp = primIconStampRect(
-    Rect.fromLTRB(
-      b.left.toDouble(),
-      b.top.toDouble(),
-      b.right.toDouble(),
-      b.bottom.toDouble(),
-    ),
-    art.width,
-    art.height,
-    key: id,
-  );
+  final stamp = primIconStampRect(b, art.width, art.height, key: id);
   if (horizontal) {
     final iy = (cross - stamp.top).floor();
     if (iy < 0 || iy >= art.height) return null;
@@ -1692,14 +1803,8 @@ class BdDiagramPainter extends CustomPainter {
   final Offset origin;
 
   List<SceneObject> get objects => scene.ordered;
-  List<ViWire> get wires => scene.wires;
   Set<int> get disabledOids => scene.disabledOids;
   Set<int> get errorCaseOids => scene.errorCaseOids;
-  Map<HeapRect, BdBorderTerminal> get borderTerminalKinds =>
-      scene.borderTerminalKinds;
-  Map<int, List<({HeapRect box, int bmp})>> get structureTerminals =>
-      scene.structureTerminals;
-  Map<int, String> get constValues => scene.constValues;
 
   final Map<int, ViIcon> subViIcons;
 
@@ -2308,8 +2413,7 @@ class BdDiagramPainter extends CustomPainter {
     Rect rect,
     List<({Rect dst, int id})> stampedPrimIcons,
   ) {
-    final legacy = scene.legacy(object);
-    final isSubVi = kSubViCallNodeCodes.contains(legacy.kind);
+    final isSubVi = object.node?.kind == LwNodeKind.subVi;
     final facade = xnodeFacades[object.oid];
     if (facade != null) {
       canvas.drawImageRect(
@@ -2320,18 +2424,16 @@ class BdDiagramPainter extends CustomPainter {
       );
       return;
     }
-    if (legacy.objectClass == BdObjectClass.bundleByName) {
-      _paintGrowableNode(canvas, legacy, rect);
+    if (object.classCode == LwDiagramClasses.bundleByName) {
+      _paintGrowableNode(canvas, object, rect);
       return;
     }
     final icon = subViIcons[object.oid];
-    final iconKey = primIconArtKeyOf(legacy);
+    final iconKey = sceneIconBaseKey(object);
     final disabled = disabledOids.contains(object.oid);
     final primIcon =
-        (disabled
-            ? primIconArtFor(legacy, scene.diagram, primIconsGrey)
-            : null) ??
-        primIconArtFor(legacy, scene.diagram, primIcons);
+        (disabled ? sceneIconArt(object, scene.table, primIconsGrey) : null) ??
+        sceneIconArt(object, scene.table, primIcons);
     if (primIcon != null) {
       final filter =
           iconFilterQuality == FilterQuality.none ||
@@ -2355,7 +2457,7 @@ class BdDiagramPainter extends CustomPainter {
       );
       final ladderId = disabled
           ? null
-          : loadedPrimIconIdOf(legacy, diagram: scene.diagram);
+          : sceneIconId(object, scene: scene.table);
       final corners =
           (ladderId == null ? null : primIcons[ladderId]?.cornerAa) ??
           const <int>{};
@@ -2423,9 +2525,9 @@ class BdDiagramPainter extends CustomPainter {
         ring,
       );
     }
-    final glyph = switch (legacy.primitive?.primResId) {
-      final id? when icon == null && primIcon == null => primOpGlyph(
-        PrimOp.fromId(id),
+    final glyph = switch (scenePrimResId(object)) {
+      final id? when icon == null && primIcon == null => PrimFallbackGlyph.of(
+        id,
       ),
       _ => null,
     };
@@ -2440,7 +2542,7 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  void _paintGrowableNode(Canvas canvas, BdObject object, Rect rect) {
+  void _paintGrowableNode(Canvas canvas, SceneObject object, Rect rect) {
     canvas.drawRect(
       rect,
       Paint()..color = _dimFor(object.oid, const Color(0xFF444444)),
@@ -2449,17 +2551,19 @@ class BdDiagramPainter extends CustomPainter {
       rect.deflate(1),
       Paint()..color = _dimFor(object.oid, Colors.white),
     );
-    final rows = <HeapRect>[];
-    final rowTerms = <(BdObject, HeapRect)>[];
-    final cells = <HeapRect>[];
-    final nodeH = object.absBounds!.bottom - object.absBounds!.top;
-    final nodeW = object.absBounds!.right - object.absBounds!.left;
-    for (final dco in scene.diagram.childrenOf(object)) {
-      if (dco.objectClass != BdObjectClass.terminalHolder) continue;
-      for (final t in scene.diagram.childrenOf(dco)) {
-        final tb = t.termBounds;
-        if (t.objectClass != BdObjectClass.byNameTerminal || tb == null)
+    final rows = <Rect>[];
+    final rowTerms = <(SceneObject, Rect)>[];
+    final cells = <Rect>[];
+    final node = object.bounds!;
+    final nodeH = node.height;
+    final nodeW = node.width;
+    for (final dco in scene.table.childrenOf(object)) {
+      if (dco.classCode != LwDiagramClasses.terminalHolder) continue;
+      for (final t in scene.table.childrenOf(dco)) {
+        final tb = (t.terminalRect ?? dco.terminalRect)?.shift(-node.topLeft);
+        if (t.classCode != LwDiagramClasses.byNameTerminal || tb == null) {
           continue;
+        }
         if (tb.height >= nodeH) {
           cells.add(tb);
         } else {
@@ -2569,14 +2673,12 @@ class BdDiagramPainter extends CustomPainter {
     for (final (term, tb) in rowTerms) {
       final name = term.typeName?.trim();
       if (name == null || name.isEmpty) continue;
-      final elementKind = term.typeKind == ViTypeKind.array
-          ? term.resolvedType?.elementType?.kind
+      final elementCode = sceneTypeKind(term) == ViTypeKind.array
+          ? term.elementTypeCode
           : null;
-      final rowColor = elementKind != null
-          ? labviewTypeColor(
-              typeKindOfDataType(elementKind) ?? ViTypeKind.unknown,
-            )
-          : labviewTypeColor(term.typeKind);
+      final rowColor = elementCode != null
+          ? labviewTypeColor(typeKindOfCode(elementCode))
+          : labviewTypeColor(sceneTypeKind(term));
       final cell = Rect.fromLTRB(
         rect.left + tb.left + 1,
         rect.top + tb.top,
@@ -2670,7 +2772,7 @@ class BdDiagramPainter extends CustomPainter {
   /// The box an attachment arrow aims at: the icon art stamped for a primitive, else the box
   /// the library gives.
   Rect _attachmentArtRect(SceneObject target, Rect rect) {
-    final id = loadedPrimIconIdOf(scene.legacy(target));
+    final id = sceneIconId(target);
     final art = id == null ? null : primIcons[id];
     if (art == null) return rect;
     return primIconStampRect(rect, art.width, art.height, key: id);
@@ -2797,11 +2899,11 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  late final List<(Rect, BdObject)> _artNodes = [
+  late final List<(Rect, SceneObject)> _artNodes = [
     for (final o in objects)
-      if (loadedPrimIconIdOf(scene.legacy(o), diagram: scene.diagram)
-          case final id? when primIcons[id] != null)
-        (_rectOf(o), scene.legacy(o)),
+      if (sceneIconId(o, scene: scene.table) case final id?
+          when primIcons[id] != null)
+        (_rectOf(o), o),
   ];
 
   static bool _reversed(List<Offset> leg) =>
@@ -2860,13 +2962,12 @@ class BdDiagramPainter extends CustomPainter {
         : [Offset(lo.dx, low), Offset(hi.dx, high)];
   }
 
-  late final List<(Rect, BdObject)> _iconNodes = [
+  late final List<(Rect, SceneObject)> _iconNodes = [
     for (final o in objects)
-      if (loadedPrimIconIdOf(scene.legacy(o), diagram: scene.diagram) != null)
-        (_rectOf(o), scene.legacy(o)),
+      if (sceneIconId(o, scene: scene.table) != null) (_rectOf(o), o),
   ];
 
-  (Rect, BdObject)? _artBox(Rect? anchor) {
+  (Rect, SceneObject)? _artBox(Rect? anchor) {
     if (anchor == null) return null;
     final box = anchor.shift(-origin);
     for (final node in _iconNodes) {
@@ -2875,7 +2976,7 @@ class BdDiagramPainter extends CustomPainter {
     return null;
   }
 
-  (Rect, BdObject)? _artOf(SceneWireEnd end) {
+  (Rect, SceneObject)? _artOf(SceneWireEnd end) {
     final node = _artBox(end.anchor);
     if (node == null || !_artNodes.any((a) => a.$1 == node.$1)) return null;
     return node;
@@ -2893,8 +2994,8 @@ class BdDiagramPainter extends CustomPainter {
     return (first, last);
   }
 
-  Rect? _inkRect(Rect box, BdObject object) {
-    final id = loadedPrimIconIdOf(object, diagram: scene.diagram);
+  Rect? _inkRect(Rect box, SceneObject object) {
+    final id = sceneIconId(object, scene: scene.table);
     final art = id == null ? null : primIcons[id];
     final ink = art?.inkBounds;
     if (art == null || ink == null) return null;
@@ -2903,13 +3004,13 @@ class BdDiagramPainter extends CustomPainter {
     );
   }
 
-  int? _inkEdgeAt(BdObject object, bool horizontal, Offset p, int sign) =>
+  int? _inkEdgeAt(SceneObject object, bool horizontal, Offset p, int sign) =>
       primIconInkEdge(
         object,
         horizontal: horizontal,
         cross: (horizontal ? p.dy + origin.dy : p.dx + origin.dx).floor(),
         sign: sign,
-        diagram: scene.diagram,
+        scene: scene.table,
       );
 
   bool _meetStubArt(SceneWireEnd end, List<Offset> leg, int at) {
