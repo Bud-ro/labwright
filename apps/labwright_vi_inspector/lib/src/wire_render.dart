@@ -208,6 +208,7 @@ Color? _signalColor(SceneWire wire) {
 Color? wireColor(SceneWire wire) {
   for (final c in [
     if (wire.netType case final t?) sceneTypeColor(t),
+    if (wire.netCarries != 0) typeCodeColor(wire.netCarries),
     _signalColor(wire),
   ]) {
     if (c != null && c != kWireUnresolved) return c;

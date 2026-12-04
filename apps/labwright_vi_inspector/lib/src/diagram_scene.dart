@@ -88,6 +88,9 @@ final class SceneWireEnd {
     required this.attach,
     this.anchor,
     this.meets,
+    this.placed = LwEndPlacement.none,
+    this.heading = Offset.zero,
+    this.behind = false,
   });
 
   final int oid;
@@ -95,6 +98,9 @@ final class SceneWireEnd {
   final Offset? attach;
   final Rect? anchor;
   final Rect? meets;
+  final LwEndPlacement placed;
+  final Offset heading;
+  final bool behind;
 }
 
 final class SceneType {
@@ -119,6 +125,7 @@ final class SceneWire {
     this.type,
     this.net = 0,
     this.netType,
+    this.netCarries = 0,
     this.netFlags = const LwNetFlags(0),
   });
 
@@ -134,6 +141,7 @@ final class SceneWire {
   final SceneType? type;
   final int net;
   final SceneType? netType;
+  final int netCarries;
   final LwNetFlags netFlags;
 }
 
@@ -143,12 +151,18 @@ final class SceneMark {
     required this.rect,
     required this.flags,
     this.part = LwDrawPart.whole,
+    this.wire,
+    this.target,
+    this.targetRect,
   });
 
   final SceneObject object;
   final Rect rect;
   final LwDrawFlags flags;
   final LwDrawPart part;
+  final SceneWire? wire;
+  final SceneObject? target;
+  final Rect? targetRect;
 }
 
 final class DiagramScene {
@@ -274,7 +288,7 @@ final class _SceneBuilder {
     final drawOf = <int, (Rect, LwDrawFlags)>{};
     final order = <int>[];
     final marks = <(int, Rect, LwDrawFlags)>[];
-    final rowsInOrder = <(int, Rect, LwDrawFlags, LwDrawPart)>[];
+    final rowsInOrder = <(int, Rect, LwDrawFlags, LwDrawPart, int)>[];
     for (var d = 0; d < draws.length; d++) {
       final o = draws.object(d);
       if (!_inside(o)) continue;
@@ -285,7 +299,7 @@ final class _SceneBuilder {
         draws.right(d).toDouble(),
         draws.bottom(d).toDouble(),
       );
-      rowsInOrder.add((o, rect, flags, LwDrawPart.of(draws.part(d))));
+      rowsInOrder.add((o, rect, flags, LwDrawPart.of(draws.part(d)), d));
       if (flags.has(LwDrawFlags.shellWrap) ||
           flags.has(LwDrawFlags.wireTerminal) ||
           flags.has(LwDrawFlags.glyph)) {
@@ -322,6 +336,10 @@ final class _SceneBuilder {
         glyphs.add(SceneMark(object: object, rect: rect, flags: flags));
       }
     }
+    final wires = _wires();
+    final wireByRow = {for (final (row, wire) in wires) row: wire};
+    SceneObject? objectAt(int row) =>
+        row == lwNone || !_inside(row) ? null : objects[row - root];
     return DiagramScene._(
       objects,
       drawn,
@@ -329,14 +347,24 @@ final class _SceneBuilder {
       glyphs,
       shellWraps,
       texts,
-      _wires(),
+      [for (final (_, wire) in wires) wire],
       [
-        for (final (o, rect, flags, part) in rowsInOrder)
+        for (final (o, rect, flags, part, d) in rowsInOrder)
           SceneMark(
             object: objects[o - root],
             rect: rect,
             flags: flags,
             part: part,
+            wire: wireByRow[draws.wire(d)],
+            target: objectAt(draws.target(d)),
+            targetRect: draws.target(d) == lwNone
+                ? null
+                : Rect.fromLTRB(
+                    draws.targetLeft(d).toDouble(),
+                    draws.targetTop(d).toDouble(),
+                    draws.targetRight(d).toDouble(),
+                    draws.targetBottom(d).toDouble(),
+                  ),
           ),
       ],
     );
@@ -393,7 +421,7 @@ final class _SceneBuilder {
     );
   }
 
-  List<SceneWire> _wires() {
+  List<(int, SceneWire)> _wires() {
     final wires = doc.wires;
     final ends = doc.wireEnds;
     final segments = doc.wireSegments;
@@ -401,47 +429,51 @@ final class _SceneBuilder {
     return [
       for (var w = 0; w < wires.length; w++)
         if (_inside(wires.object(w)))
-          SceneWire(
-            oid: doc.objects.oid(wires.object(w)),
-            typeCode: wires.typeCode(w),
-            dimensions: wires.dimensions(w),
-            known: LwWireKnown(wires.known(w)),
-            depth: wires.depth(w),
-            type: _type(wires.type(w)),
-            net: wires.net(w),
-            netType: _type(wires.netType(w)),
-            netFlags: LwNetFlags(wires.netFlags(w)),
-            fidelity: LwRouteFidelity.of(wires.fidelity(w)),
-            source: wires.source(w) == lwNone
-                ? null
-                : wires.source(w) - wires.endsFirst(w),
-            ends: [
-              for (
-                var e = wires.endsFirst(w);
-                e < wires.endsFirst(w) + wires.endsCount(w);
-                e++
-              )
-                _end(ends, e, terminals),
-            ],
-            segments: [
-              for (
-                var g = wires.segmentsFirst(w);
-                g < wires.segmentsFirst(w) + wires.segmentsCount(w);
-                g++
-              )
-                SceneSegment(
-                  Offset(
-                    segments.fromX(g).toDouble(),
-                    segments.fromY(g).toDouble(),
+          (
+            w,
+            SceneWire(
+              oid: doc.objects.oid(wires.object(w)),
+              typeCode: wires.typeCode(w),
+              dimensions: wires.dimensions(w),
+              known: LwWireKnown(wires.known(w)),
+              depth: wires.depth(w),
+              type: _type(wires.type(w)),
+              net: wires.net(w),
+              netType: _type(wires.netType(w)),
+              netCarries: wires.netCarries(w),
+              netFlags: LwNetFlags(wires.netFlags(w)),
+              fidelity: LwRouteFidelity.of(wires.fidelity(w)),
+              source: wires.source(w) == lwNone
+                  ? null
+                  : wires.source(w) - wires.endsFirst(w),
+              ends: [
+                for (
+                  var e = wires.endsFirst(w);
+                  e < wires.endsFirst(w) + wires.endsCount(w);
+                  e++
+                )
+                  _end(ends, e, terminals),
+              ],
+              segments: [
+                for (
+                  var g = wires.segmentsFirst(w);
+                  g < wires.segmentsFirst(w) + wires.segmentsCount(w);
+                  g++
+                )
+                  SceneSegment(
+                    Offset(
+                      segments.fromX(g).toDouble(),
+                      segments.fromY(g).toDouble(),
+                    ),
+                    Offset(
+                      segments.toX(g).toDouble(),
+                      segments.toY(g).toDouble(),
+                    ),
+                    LwJunction.of(segments.fromJunction(g)),
+                    LwJunction.of(segments.toJunction(g)),
                   ),
-                  Offset(
-                    segments.toX(g).toDouble(),
-                    segments.toY(g).toDouble(),
-                  ),
-                  LwJunction.of(segments.fromJunction(g)),
-                  LwJunction.of(segments.toJunction(g)),
-                ),
-            ],
+              ],
+            ),
           ),
     ];
   }
@@ -465,6 +497,12 @@ final class _SceneBuilder {
             ends.meetsBottom(e).toDouble(),
           )
         : null;
+    final placed = LwEndPlacement.of(ends.placed(e));
+    final heading = Offset(
+      ends.headingX(e).toDouble(),
+      ends.headingY(e).toDouble(),
+    );
+    final behind = has.has(LwWireEndHas.behind);
     final t = ends.terminal(e);
     if (t == lwNone) {
       return SceneWireEnd(
@@ -473,6 +511,9 @@ final class _SceneBuilder {
         attach: null,
         anchor: anchor,
         meets: meets,
+        placed: placed,
+        heading: heading,
+        behind: behind,
       );
     }
     final flags = LwTerminalFlags(terminals.flags(t));
@@ -494,6 +535,9 @@ final class _SceneBuilder {
           : null,
       anchor: anchor,
       meets: meets,
+      placed: placed,
+      heading: heading,
+      behind: behind,
     );
   }
 
