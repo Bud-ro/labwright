@@ -1376,20 +1376,10 @@ class BdScene {
                 item.flags.has(LwDrawFlags.glyph) ||
                 item.flags.has(LwDrawFlags.shellWrap) ||
                 _drawableOids.contains(item.object.oid))
-        if (item.flags.has(LwDrawFlags.glyph) ||
-            item.flags.has(LwDrawFlags.wireTerminal) ||
-            item.flags.has(LwDrawFlags.shellWrap) ||
-            table.wireOf.containsKey(item.object.oid) ||
-            semantics.diagram.byId[item.object.oid]?.absBounds != null)
-          item,
-  ];
-
-  late final List<SceneObject> ordered = [
-    for (final item in table.drawn)
-      if (semantics.diagram.byId[item.oid] case final o?
-          when o.absBounds != null)
         item,
   ];
+
+  List<SceneObject> get ordered => table.drawn;
 
   BdDiagram get diagram => semantics.diagram;
 
