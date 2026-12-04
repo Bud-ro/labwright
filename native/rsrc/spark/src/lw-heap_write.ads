@@ -1,6 +1,9 @@
 with Lw.Rows;        use Lw.Rows;
 with Lw.Heap_Stream; use Lw.Heap_Stream;
+with Lw.Heap_Format; use Lw.Heap_Format;
 with Lw.Cursor;      use Lw.Cursor;
+with Lw.Heap_Spec;
+with Lw.Heap_Complete;
 
 package Lw.Heap_Write with
   Pure,
@@ -10,7 +13,8 @@ is
    Saturated : constant := 2 ** 33;
 
    procedure Record_Len (Rec : Record_Row; Items : Item_Table; Len : out Big; Ok : out Boolean) with
-     Post => (if Ok then Len in 0 .. Saturated);
+     Post => (if Ok then Len in 0 .. Saturated)
+       and then (if Lw.Heap_Complete.Rec_Shaped (Rec, Items) then Ok and then Len = Lw.Heap_Spec.Size (Rec, Items));
 
    procedure Body_Len
      (Records : Record_Table;
@@ -22,7 +26,13 @@ is
       Ok      : out Boolean)
    with
      Pre  => First >= 0 and then Count >= 0 and then Tail in 0 .. U32_Last,
-     Post => (if Ok then Len in 0 .. 2 ** 40);
+     Post => (if Ok then Len in 0 .. 2 ** 40)
+       and then (if Lw.Heap_Complete.Shaped (Records, First, Count, Items) then
+                   Ok
+                   and then Len
+                            = Big'Min
+                                (Saturated,
+                                 Length_Word + Tail + Lw.Heap_Complete.Sum (Records, First, Items, First + Count)));
 
    procedure Write_Body
      (Records    : Record_Table;

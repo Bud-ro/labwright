@@ -1,6 +1,4 @@
 with Lw.Octets;      use Lw.Octets;
-with Lw.Heap_Format; use Lw.Heap_Format;
-with Lw.Heap_Spec;
 with Lw.Heap_Stream_Lemmas; use Lw.Heap_Stream_Lemmas;
 
 package body Lw.Heap_Write is
@@ -37,6 +35,7 @@ package body Lw.Heap_Write is
                Sum := List_Tag_At;
                for I in Big (Rec.Value) .. Big (Rec.Value) + Big (Rec.Extent) - 1 loop
                   pragma Loop_Invariant (Sum in List_Tag_At .. List_Tag_At + (I - Big (Rec.Value)) * (1 + Wide_Oid_Len));
+                  pragma Loop_Invariant (Sum = List_Tag_At + Spec.Items_Size (Items, Big (Rec.Value), I - Big (Rec.Value)));
                   Sum := Sum + Item_Len (Items (I).Kind);
                end loop;
                Len := Sum;
@@ -76,6 +75,9 @@ package body Lw.Heap_Write is
       end if;
       for I in First .. First + Count - 1 loop
          pragma Loop_Invariant (Ok and then Len in 0 .. Saturated);
+         pragma Loop_Invariant
+           (if Lw.Heap_Complete.Shaped (Records, First, Count, Items) then
+              Len = Big'Min (Saturated, Length_Word + Tail + Lw.Heap_Complete.Sum (Records, First, Items, I)));
          Rec := Records (I);
          Record_Len (Rec, Items, One, Ok);
          if not Ok then
