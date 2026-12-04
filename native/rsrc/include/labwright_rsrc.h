@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 17u
+#define LW_ABI 18u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -1207,7 +1207,7 @@ typedef struct lw_constant {
   uint8_t kind;             /* lw_constant_kind */
   uint8_t by_type;          /* 1 when read by its type; 0 when its type was missing and the reading is a guess */
   uint16_t reserved;
-  uint32_t reserved2;
+  uint32_t first_shown;     /* for an array: the index of the element its display starts at */
   int64_t integer;
   double number;
   lw_span text;
