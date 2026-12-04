@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 9u
+#define LW_ABI 10u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
@@ -946,12 +946,17 @@ typedef struct lw_node {
   uint32_t kind;            /* lw_node_kind */
   uint32_t what;            /* by kind */
   uint32_t variant;         /* by kind */
-  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it, or LW_NONE on the top diagram */
+  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it */
+  uint32_t inside;          /* row of LW_T_NODE whose own inner diagram it is part of; LW_NONE for a node of the
+                               diagram proper */
   uint32_t terminals_first; /* rows of LW_T_TERMINAL, in the order the node holds them */
   uint32_t terminals_count;
   uint32_t candidates;      /* sub-VI: how many links of the diagram bear the name the call was matched by */
   lw_span text;             /* foreign call: the symbol called */
   lw_span path;             /* foreign call: the library, as a path body */
+  uint32_t path_base;       /* lw_path_base of `path` */
+  uint32_t path_parts_first; /* rows of LW_T_DERIVED_TEXT: the components of `path`, outermost first */
+  uint32_t path_parts_count;
 } lw_node;
 
 typedef enum lw_direction { LW_DIRECTION_UNKNOWN, LW_SOURCE, LW_SINK } lw_direction;
@@ -994,6 +999,8 @@ typedef struct lw_terminal {
   uint8_t reserved;
   uint32_t pair;            /* row of LW_T_TERMINAL it works with: the other side of a shift register or in-place
                                pair, the tunnel a condition decides; LW_NONE when none */
+  uint32_t frame;           /* row of LW_T_FRAME it faces: for a terminal on a structure's border, the frame its
+                               inner side is in; otherwise its node's frame */
   uint32_t border;          /* row of LW_T_OBJECT: the tunnel, shift register or other border object of a
                                structure that this terminal is one side of; LW_NONE when it is not on a border */
   uint32_t part_flags;      /* the objFlags of the part that draws it, 0 when it has none */
@@ -1002,7 +1009,12 @@ typedef struct lw_terminal {
   int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
 } lw_terminal;
 
-typedef enum lw_wire_known { LW_WIRE_TYPE = 1, LW_WIRE_DIMENSIONS = 2 } lw_wire_known;
+typedef enum lw_wire_known {
+  LW_WIRE_TYPE = 1,
+  LW_WIRE_DIMENSIONS = 2,
+  LW_WIRE_ENDS_DISAGREE = 4 /* its ends have types that name different classes or different shapes, so
+                               `type` is one reading among several */
+} lw_wire_known;
 
 typedef enum lw_route_fidelity {
   LW_ROUTE_NONE,            /* no route could be placed; only the ends are known */
@@ -1019,8 +1031,10 @@ typedef struct lw_wire {
   uint8_t known;            /* lw_wire_known: which of type_code and dimensions the wire records */
   uint8_t depth;            /* the depth the wire records beside its type code, from which `dimensions` follows */
   uint8_t reserved[3];
-  uint32_t type;            /* row of LW_T_TYPE: what flows, taken from its ends; LW_NONE when no end has a type */
-  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it, or LW_NONE on the top diagram */
+  uint32_t type;            /* row of LW_T_TYPE: what flows, taken from its ends, the source first; LW_NONE when
+                               no end has a type that fits the wire */
+  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it */
+  uint32_t inside;          /* row of LW_T_NODE whose own inner diagram it is part of, or LW_NONE */
   uint32_t source;          /* row of LW_T_WIRE_END that drives it, or LW_NONE */
   uint32_t ends_first;      /* rows of LW_T_WIRE_END */
   uint32_t ends_count;
@@ -1058,11 +1072,13 @@ typedef struct lw_structure {
   uint32_t shown;           /* row of LW_T_FRAME the diagram shows, or LW_NONE */
   uint32_t default_frame;   /* row of LW_T_FRAME taken when no case matches, or LW_NONE */
   lw_span label;            /* text: what its selector label shows; empty when it has none */
+  uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
 } lw_structure;
 
 typedef struct lw_frame {
   uint32_t object;          /* row of LW_T_OBJECT */
-  uint32_t structure;       /* row of LW_T_STRUCTURE */
+  uint32_t structure;       /* row of LW_T_STRUCTURE; LW_NONE for the top frame of a diagram, which every
+                               diagram has */
   uint32_t index;           /* its place among the structure's frames */
   uint32_t ranges_first;    /* rows of LW_T_CASE_RANGE: the selector values that choose it */
   uint32_t ranges_count;
@@ -1082,7 +1098,8 @@ typedef struct lw_case_range {
   uint8_t low_bound;        /* lw_bound */
   uint8_t high_bound;       /* lw_bound */
   uint16_t text_form;       /* lw_case_text */
-  lw_span text;
+  lw_span text;             /* the string, or the low end of a range of strings */
+  lw_span high_text;        /* the high end of a range of strings; empty for a single string */
   uint32_t order;           /* its place in the structure's list of ranges as the file holds it */
 } lw_case_range;
 
@@ -1108,6 +1125,8 @@ typedef struct lw_constant {
   lw_span text;
   lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number */
   lw_span label;            /* text: the label shown beside it; empty when none */
+  uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
+  uint32_t reserved3;
   uint32_t elements_first;  /* rows of LW_T_CONSTANT, in the order the file holds them */
   uint32_t elements_count;
   uint32_t dims_first;      /* rows of LW_T_DERIVED_WORD: the size of each dimension */
