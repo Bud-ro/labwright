@@ -147,3 +147,60 @@ Uint8List iconIndices(RsrcDocument doc, int icon) {
   }
   return out;
 }
+
+enum PanelClass {
+  chrome(9),
+  label(10),
+  controlPart(11),
+  terminalCluster(12),
+  itemList(13),
+  numericDisplay(224);
+
+  const PanelClass(this.code);
+  final int code;
+}
+
+const int _implausibleExtent = 8000;
+
+bool isPanelLabel(RsrcDocument doc, int object) =>
+    doc.objects.heap(object) == LwHeapKind.panel.value &&
+    doc.objects.classCode(object) == PanelClass.label.code;
+
+List<int> panelDrawables(RsrcDocument doc, List<int> panel) {
+  final objects = doc.objects;
+  bool underControl(int object) {
+    for (var p = objects.parent(object); p != lwNone; p = objects.parent(p)) {
+      if (objects.role(p) == LwClassRole.control.value) return true;
+    }
+    return false;
+  }
+
+  bool scaffolding(int object) => switch (objects.classCode(object)) {
+    final code when code == PanelClass.chrome.code => true,
+    final code
+        when code == PanelClass.numericDisplay.code ||
+            code == PanelClass.controlPart.code ||
+            code == PanelClass.terminalCluster.code ||
+            code == PanelClass.itemList.code =>
+      underControl(object),
+    _ => false,
+  };
+  final drawable = [
+    for (final o in panel)
+      if (objects.hasBounds(o) != 0)
+        if (objects.right(o) - objects.left(o) case final w
+            when w > 0 && w < _implausibleExtent)
+          if (objects.bottom(o) - objects.top(o) case final h
+              when h > 0 && h < _implausibleExtent)
+            if (objects.role(o) != LwClassRole.root.value &&
+                !(isPanelLabel(doc, o) &&
+                    objects.left(o) == 0 &&
+                    objects.bottom(o) == 0) &&
+                !scaffolding(o))
+              o,
+  ];
+  return drawable..sort((a, b) {
+    final byDepth = objects.depth(a).compareTo(objects.depth(b));
+    return byDepth != 0 ? byDepth : a.compareTo(b);
+  });
+}

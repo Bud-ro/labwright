@@ -188,3 +188,54 @@ String fieldValueText(
           : '$value';
   }
 }
+
+extension HeapFacts on RsrcDocument {
+  List<int> largestHeapObjects(LwHeapKind kind) {
+    final byHeap = <int, List<int>>{};
+    final heaps = this.heaps;
+    for (var o = 0; o < objects.length; o++) {
+      if (objects.heap(o) != kind.value) continue;
+      final record = objects.record(o);
+      for (var h = 0; h < heaps.length; h++) {
+        if (record >= heaps.recordsFirst(h) &&
+            record < heaps.recordsFirst(h) + heaps.recordsCount(h)) {
+          (byHeap[h] ??= []).add(o);
+          break;
+        }
+      }
+    }
+    var best = const <int>[];
+    for (final rows in byHeap.values) {
+      if (rows.length > best.length) best = rows;
+    }
+    return best;
+  }
+
+  String className(int object) =>
+      _classNames[objects.heap(object) << _classHeapShift |
+          objects.classCode(object)] ??
+      'class 0x${objects.classCode(object).toRadixString(_hexRadix)}';
+
+  LwStanding classStanding(int object) =>
+      _classStandings[objects.heap(object) << _classHeapShift |
+          objects.classCode(object)] ??
+      LwStanding.unnamed;
+}
+
+const int _classHeapShift = 16;
+
+final Map<int, String> _classNames = {
+  for (var i = 0; i < LwCatalogue.classes.length; i++)
+    LwCatalogue.classes.heap(i) << _classHeapShift |
+        LwCatalogue.classes.code(i): LwCatalogue.classes.name(
+      i,
+    ),
+};
+
+final Map<int, LwStanding> _classStandings = {
+  for (var i = 0; i < LwCatalogue.classes.length; i++)
+    LwCatalogue.classes.heap(i) << _classHeapShift |
+        LwCatalogue.classes.code(i): LwStanding.of(
+      LwCatalogue.classes.standing(i),
+    ),
+};

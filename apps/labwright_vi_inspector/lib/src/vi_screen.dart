@@ -412,7 +412,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                     ),
                                     FrontPanelView(
                                       key: ValueKey('fp:$_loadSerial'),
-                                      panels: _model?.frontPanels,
+                                      document: _doc,
                                     ),
                                     Column(
                                       children: [

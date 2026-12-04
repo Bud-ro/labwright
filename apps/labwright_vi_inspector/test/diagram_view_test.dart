@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
     hide ViImages, macIconArgb;
+import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
 import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 import 'package:labwright_vi_inspector/src/vi_images.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
 
+import 'rsrc_fixture.dart';
 import 'util.dart';
 
 ViModel modelWithControls() => modelFromRecords(<int>[
@@ -138,27 +140,31 @@ void main() {
   testWidgets('the front panel view lists its controls and selects on tap', (
     tester,
   ) async {
-    final model = buildViModelFromDecoded([
-      heapSection(<int>[
-        ...open(0x7e, 1),
-        ...bounds(0, 0, 400, 400),
-        ...open(0x12, 2, tag: 0x1a),
-        ...open(0x50, 3, tag: 0x1b),
-        ...bounds(20, 20, 50, 160),
-        ...caption('Gain'),
-        ...close(0x1b),
-        ...close(0x1a),
-        ...close(),
-      ], tag: 'FPHb'),
-    ]);
-    model.frontPanels.single.byId[2]!.typeDescIdx = 0;
-    await pumpBody(tester, FrontPanelView(panels: model.frontPanels));
+    final doc = RsrcDocument.parse(
+      rsrcImage([
+        FixtureSection(
+          'FPHb',
+          heapBody(<int>[
+            ...open(0x7e, 1),
+            ...bounds(0, 0, 400, 400),
+            ...open(0x12, 2, tag: 0x1a),
+            ...open(0x50, 3, tag: 0x1b),
+            ...bounds(20, 20, 50, 160),
+            ...caption('Gain'),
+            ...close(0x1b),
+            ...close(0x1a),
+            ...close(),
+          ]),
+        ),
+      ]),
+    );
+    await pumpBody(tester, FrontPanelView(document: doc));
     expect(tester.takeException(), isNull);
     expect(find.textContaining('objects'), findsOneWidget);
-    expect(find.text('control 2'), findsOneWidget);
-    await tester.tap(find.text('control 2'));
+    expect(find.text('Gain'), findsOneWidget);
+    await tester.tap(find.text('Gain'));
     await tester.pump();
-    expect(find.textContaining('oid 2'), findsOneWidget);
+    expect(find.textContaining('oid 3'), findsOneWidget);
     await tester.tapAt(const Offset(120, 120));
     await tester.pump();
     expect(tester.takeException(), isNull);
@@ -167,7 +173,7 @@ void main() {
   testWidgets('the front panel view shows a placeholder without panels', (
     tester,
   ) async {
-    await pumpBody(tester, const FrontPanelView(panels: null));
+    await pumpBody(tester, FrontPanelView(document: null));
     expect(find.textContaining('No front-panel objects'), findsOneWidget);
   });
 
