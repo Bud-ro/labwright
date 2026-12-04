@@ -40,6 +40,30 @@ void main() {
     );
   });
 
+  test('every table is described with its fields as the library states them', () {
+    final sections = lwDescribeTable(LwTable.sections);
+    expect(
+      (sections.name, sections.rowType, sections.layer, sections.rowSize),
+      ('section', 'lw_section', LwLayer.stored, LwSectionRows.rowSize),
+    );
+    expect(sections.fields.map((f) => f.name), [
+      'tag',
+      'id',
+      'name',
+      'data_order',
+      'name_order',
+      'compressed',
+      'body_table',
+      'body',
+    ]);
+    final name = sections.fields.firstWhere((f) => f.name == 'name');
+    expect((name.type, name.refers), (LwFieldType.text, null));
+    final body = lwDescribeTable(LwTable.opaques).fields.single;
+    expect(body.type, LwFieldType.undecoded);
+    final ends = lwDescribeTable(LwTable.wires).fields.firstWhere((f) => f.name == 'ends');
+    expect((ends.type, ends.refers), (LwFieldType.rows, LwTable.wireEnds));
+  });
+
   test('texts read as Windows-1252 unless an encoding is given', () {
     expect(textLine(doc), 'counted:"A description" pascal:"Café € window"');
     expect(doc.text(doc.textBlocks.text(1), encoding: latin1), 'Caf\xe9 \x80 window');

@@ -117,6 +117,61 @@ void _check(int raw, String operation) {
   if (raw != LwStatus.ok.value) throw RsrcException(_status(raw), operation);
 }
 
+final class LwFieldInfo {
+  const LwFieldInfo._(this.name, this.doc, this.offset, this.size, this.type, this.isKey, this.refers, this.values);
+  final String name;
+  final String doc;
+  final int offset;
+  final int size;
+  final LwFieldType type;
+  final bool isKey;
+  final LwTable? refers;
+  final String? values;
+}
+
+final class LwTableInfo {
+  const LwTableInfo._(this.table, this.name, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
+  final LwTable table;
+  final String name;
+  final String rowType;
+  final String doc;
+  final int rowSize;
+  final LwLayer layer;
+  final List<LwFieldInfo> fields;
+}
+
+final List<LwTableInfo> _tableInfos = List.unmodifiable([for (final table in LwTable.values) _describe(table)]);
+
+LwTableInfo lwDescribeTable(LwTable table) => _tableInfos[table.index];
+
+String? _cstrOrNull(Pointer<Char> text) => text == nullptr ? null : text.cast<Utf8>().toDartString();
+
+LwTableInfo _describe(LwTable table) {
+  final info = lwDescribe(table.index).ref;
+  return LwTableInfo._(
+    table,
+    info.table.cast<Utf8>().toDartString(),
+    info.name.cast<Utf8>().toDartString(),
+    info.doc.cast<Utf8>().toDartString(),
+    info.rowSize,
+    LwLayer.of(info.layer),
+    [
+      for (var f = 0; f < info.fieldCount; f++)
+        if ((info.fields + f).ref case final field)
+          LwFieldInfo._(
+            field.name.cast<Utf8>().toDartString(),
+            field.doc.cast<Utf8>().toDartString(),
+            field.offset,
+            field.size,
+            LwFieldType.of(field.type),
+            field.isKey != 0,
+            field.refers < LwTable.values.length ? LwTable.values[field.refers] : null,
+            _cstrOrNull(field.values),
+          ),
+    ],
+  );
+}
+
 final class RsrcDocument with _LwDocumentTables implements Finalizable {
   RsrcDocument._(this._doc) {
     _releaser.attach(this, _doc.cast(), detach: this);

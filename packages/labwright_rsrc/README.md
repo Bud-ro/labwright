@@ -23,6 +23,8 @@ doc.dispose();
   `LwCommitted` or `LwRefused` with the rule broken.
 - `share()` hands a document to another isolate, which takes it with `RsrcDocument.receive`.
 - `LwCatalogue` holds the tables read without a file.
+- `lwDescribeTable` gives a table's description at run time: its row type, layer, and each
+  field's name, doc, offset, size, `LwFieldType` and the table it refers to.
 
 Each table is an `Lw…Rows` class with one method per field taking the row number, and an
 `Lw…` extension type for a row. Every enumeration of the C header is a Dart `enum`, or an extension
