@@ -1,5 +1,5 @@
 import 'dart:isolate';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
@@ -72,6 +72,49 @@ final class SceneObject {
   bool get labelHidden => label?.hidden ?? false;
 }
 
+final class SceneSegment {
+  const SceneSegment(this.from, this.to, this.fromJunction, this.toJunction);
+
+  final Offset from;
+  final Offset to;
+  final LwJunction fromJunction;
+  final LwJunction toJunction;
+}
+
+final class SceneWireEnd {
+  const SceneWireEnd({
+    required this.oid,
+    required this.rect,
+    required this.attach,
+  });
+
+  final int oid;
+  final Rect? rect;
+  final Offset? attach;
+}
+
+final class SceneWire {
+  const SceneWire({
+    required this.oid,
+    required this.typeCode,
+    required this.dimensions,
+    required this.known,
+    required this.fidelity,
+    required this.source,
+    required this.ends,
+    required this.segments,
+  });
+
+  final int oid;
+  final int typeCode;
+  final int dimensions;
+  final LwWireKnown known;
+  final LwRouteFidelity fidelity;
+  final int? source;
+  final List<SceneWireEnd> ends;
+  final List<SceneSegment> segments;
+}
+
 final class SceneMark {
   const SceneMark({
     required this.object,
@@ -91,8 +134,9 @@ final class DiagramScene {
     this.wireTerminals,
     this.glyphs,
     this.shellWraps,
-    this.texts,
-  ) : byOid = {for (final o in objects.reversed) o.oid: o};
+    this.texts, [
+    this.wires = const [],
+  ]) : byOid = {for (final o in objects.reversed) o.oid: o};
 
   static final empty = DiagramScene._(
     const [],
@@ -133,6 +177,7 @@ final class DiagramScene {
   final List<SceneMark> glyphs;
   final Map<int, List<Rect>> shellWraps;
   final Map<int, List<(LwObjectTextKind, String)>> texts;
+  final List<SceneWire> wires;
   final Map<int, SceneObject> byOid;
 
   bool get isEmpty => objects.isEmpty;
@@ -253,6 +298,77 @@ final class _SceneBuilder {
       glyphs,
       shellWraps,
       texts,
+      _wires(),
+    );
+  }
+
+  List<SceneWire> _wires() {
+    final wires = doc.wires;
+    final ends = doc.wireEnds;
+    final segments = doc.wireSegments;
+    final terminals = doc.terminals;
+    return [
+      for (var w = 0; w < wires.length; w++)
+        if (_inside(wires.object(w)))
+          SceneWire(
+            oid: doc.objects.oid(wires.object(w)),
+            typeCode: wires.typeCode(w),
+            dimensions: wires.dimensions(w),
+            known: LwWireKnown(wires.known(w)),
+            fidelity: LwRouteFidelity.of(wires.fidelity(w)),
+            source: wires.source(w) == lwNone
+                ? null
+                : wires.source(w) - wires.endsFirst(w),
+            ends: [
+              for (
+                var e = wires.endsFirst(w);
+                e < wires.endsFirst(w) + wires.endsCount(w);
+                e++
+              )
+                _end(ends.oid(e), ends.terminal(e), terminals),
+            ],
+            segments: [
+              for (
+                var g = wires.segmentsFirst(w);
+                g < wires.segmentsFirst(w) + wires.segmentsCount(w);
+                g++
+              )
+                SceneSegment(
+                  Offset(
+                    segments.fromX(g).toDouble(),
+                    segments.fromY(g).toDouble(),
+                  ),
+                  Offset(
+                    segments.toX(g).toDouble(),
+                    segments.toY(g).toDouble(),
+                  ),
+                  LwJunction.of(segments.fromJunction(g)),
+                  LwJunction.of(segments.toJunction(g)),
+                ),
+            ],
+          ),
+    ];
+  }
+
+  SceneWireEnd _end(int oid, int t, LwTerminalRows terminals) {
+    if (t == lwNone) return SceneWireEnd(oid: oid, rect: null, attach: null);
+    final flags = LwTerminalFlags(terminals.flags(t));
+    return SceneWireEnd(
+      oid: oid,
+      rect: flags.has(LwTerminalFlags.hasRect)
+          ? Rect.fromLTRB(
+              terminals.left(t).toDouble(),
+              terminals.top(t).toDouble(),
+              terminals.right(t).toDouble(),
+              terminals.bottom(t).toDouble(),
+            )
+          : null,
+      attach: flags.has(LwTerminalFlags.hasAttach)
+          ? Offset(
+              terminals.attachX(t).toDouble(),
+              terminals.attachY(t).toDouble(),
+            )
+          : null,
     );
   }
 
