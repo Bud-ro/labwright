@@ -723,13 +723,17 @@ class _Builder {
     if (kLvWireRefnumCodes.contains(signal.typeCode)) {
       final contradicted = kLvRefnumContradictedCells.contains((signal.typeCode, signal.depth));
       final dims = signal.arrayDims ?? (contradicted ? null : carried?.refnumDims);
-      final level = (dims ?? 0) > 0 ? carried?.element ?? carried : carried;
-      final qualifiedName = level?.resolved?.className ?? const <String>[];
+      final array = (dims ?? 0) > 0;
+      final qualifiedName = _classAt(carried, array: array);
       if (qualifiedName.isNotEmpty) {
-        if (_endsDisagree(wire)) {
+        final classes = {
+          for (final type in _endTypes(wire))
+            if (_classAt(type, array: array) case final named when named.isNotEmpty) named.join(':'),
+        };
+        if (classes.length > 1) {
           lvRefuse(
             LvRefusalKind.wireType,
-            'the wire\'s endpoints name different classes, so the object it carries is not decided',
+            'the wire\'s endpoints name ${classes.length} different classes, so the object it carries is not decided',
             oid: _oid(doc.wires.object(wire)),
           );
         }
@@ -750,21 +754,17 @@ class _Builder {
       return level?.resolved?.isTimestamp ?? false ? lvTimestampWireType(signal) : direct;
     }
     if (!kLvWireClusterCodes.contains(signal.typeCode)) return direct;
-    if (level?.clusterBase != null) {
-      if (_endsDisagree(wire)) {
-        lvRefuse(
-          LvRefusalKind.wireType,
-          'the wire\'s endpoints resolve different clusters, so the value it carries is not decided',
-          oid: _oid(doc.wires.object(wire)),
-        );
-      }
-      return lvClusterWireType(signal, level!, declarations);
-    }
-    final readings = <LvWireType>[
-      for (final endpoint in _endpoints(wire))
-        if (_paneCluster(_oid(endpoint), array: array) case final cluster?)
-          lvClusterWireType(signal, cluster, declarations),
-    ];
+    final readings = level?.clusterBase != null
+        ? [
+            for (final type in _endTypes(wire))
+              if (array ? type.element : type case final cluster? when cluster.clusterBase != null)
+                lvClusterWireType(signal, cluster, declarations),
+          ]
+        : [
+            for (final endpoint in _endpoints(wire))
+              if (_paneCluster(_oid(endpoint), array: array) case final cluster?)
+                lvClusterWireType(signal, cluster, declarations),
+          ];
     if (readings.isEmpty) return direct;
     final types = {for (final reading in readings) reading.dartType};
     if (types.length != 1) {
@@ -779,6 +779,18 @@ class _Builder {
   }
 
   bool _endsDisagree(int wire) => doc.wires[wire].known.has(LwWireKnown.endsDisagree);
+
+  List<String> _classAt(LvType? type, {required bool array}) =>
+      (array ? type?.element ?? type : type)?.resolved?.className ?? const [];
+
+  List<LvType> _endTypes(int wire) {
+    final wires = doc.wires, ends = doc.wireEnds;
+    final first = wires.endsFirst(wire);
+    return [
+      for (var e = first; e < first + wires.endsCount(wire); e++)
+        if (LvType.at(doc, ends.type(e)) case final type?) type,
+    ];
+  }
 
   List<int> _endpoints(int wire) {
     final wires = doc.wires, ends = doc.wireEnds;
