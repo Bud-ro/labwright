@@ -296,21 +296,23 @@ const Placer = struct {
         const low_end: usize = if (dir.dx() > 0 or dir.dy() > 0) 0 else 1;
         const lo = p.visibleBound(wire, low_end, horizontal, at, true) orelse return;
         const hi = p.visibleBound(wire, 1 - low_end, horizontal, at, false) orelse return;
-        if (lo > hi) return;
-        if (horizontal) try p.leg(&.{ .{ .x = lo, .y = at }, .{ .x = hi, .y = at } }) else try p.leg(&.{ .{ .x = at, .y = lo }, .{ .x = at, .y = hi } });
+        if (lo.at > hi.at and !(lo.icon or hi.icon)) return;
+        if (horizontal) try p.leg(&.{ .{ .x = lo.at, .y = at }, .{ .x = hi.at, .y = at } }) else try p.leg(&.{ .{ .x = at, .y = lo.at }, .{ .x = at, .y = hi.at } });
     }
 
-    fn visibleBound(p: *const Placer, wire: rows.Wire, i: usize, horizontal: bool, cross: i32, low_side: bool) ?i32 {
+    const Bound = struct { at: i32, icon: bool = false };
+
+    fn visibleBound(p: *const Placer, wire: rows.Wire, i: usize, horizontal: bool, cross: i32, low_side: bool) ?Bound {
         if (p.meetsOf(wire, i)) |m| if (m.positive()) {
-            return if (horizontal) (if (low_side) m.right else m.left -% 1) else (if (low_side) m.bottom else m.top -% 1);
+            return .{ .at = if (horizontal) (if (low_side) m.right else m.left -% 1) else (if (low_side) m.bottom else m.top -% 1) };
         };
         const o = p.owner(p.end(wire, i).object);
         if (o == none) return null;
-        if (p.inkEdge(o, horizontal, cross, if (low_side) -1 else 1)) |edge| return if (low_side) edge else edge -% 1;
+        if (p.inkEdge(o, horizontal, cross, if (low_side) -1 else 1)) |edge| return .{ .at = if (low_side) edge else edge -% 1, .icon = true };
         const b = p.c.bounds(o) orelse return null;
         const in_span = if (horizontal) cross >= b.top and cross < b.bottom else cross >= b.left and cross < b.right;
         if (!in_span) return null;
-        return if (horizontal) (if (low_side) b.right else b.left -% 1) else (if (low_side) b.bottom else b.top -% 1);
+        return .{ .at = if (horizontal) (if (low_side) b.right else b.left -% 1) else (if (low_side) b.bottom else b.top -% 1) };
     }
 
     fn closingSign(r: *const route.Two, dir: route.Direction) i32 {

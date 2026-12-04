@@ -46,7 +46,9 @@ measured terminal of a primitive, the head of a primitive's output starts at the
 far end runs into the icon of a primitive it feeds, and an end inside a constant or structure border stops
 at the furniture it meets; a route hidden entirely under nodes is dropped. A two-ended wire with no usable
 route gets short legs at its ends (`LW_ROUTE_STUB`) where the route's shape and the ends' boxes and
-measured terminals agree. Where a viewer meets a primitive's icon, the library takes the icon to fill its
+measured terminals agree. A straight stub between a primitive's icon and a box it meets or overlaps runs from the near
+edge of the low end back to the near edge of the high end, a point or a reversed run, for a viewer to
+stretch to the icon's art. Where a viewer meets a primitive's icon, the library takes the icon to fill its
 box. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
 the visible wires in object order, then each structure followed by its shell wraps and the glyphs on its
 border, then the strips of case selector labels largest first, wire terminal squares (tunnels, then shift
