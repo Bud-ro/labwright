@@ -1428,6 +1428,735 @@ abstract final class LwCatalogue {
   }
 }
 
+/// The keys of [LwCatalogue.typeCodes] that have a name, as constants named after it.
+abstract final class LwTypeCodes {
+  /// void_type
+  static const int voidType = 0;
+
+  /// i8
+  static const int i8 = 1;
+
+  /// i16
+  static const int i16 = 2;
+
+  /// i32
+  static const int i32 = 3;
+
+  /// i64
+  static const int i64 = 4;
+
+  /// u8
+  static const int u8 = 5;
+
+  /// u16
+  static const int u16 = 6;
+
+  /// u32
+  static const int u32 = 7;
+
+  /// u64
+  static const int u64 = 8;
+
+  /// sgl
+  static const int sgl = 9;
+
+  /// dbl
+  static const int dbl = 10;
+
+  /// ext
+  static const int ext = 11;
+
+  /// complex_sgl
+  static const int complexSgl = 12;
+
+  /// complex_dbl
+  static const int complexDbl = 13;
+
+  /// complex_ext
+  static const int complexExt = 14;
+
+  /// enum_u8
+  static const int enumU8 = 21;
+
+  /// enum_u16
+  static const int enumU16 = 22;
+
+  /// enum_u32
+  static const int enumU32 = 23;
+
+  /// unit_sgl
+  static const int unitSgl = 25;
+
+  /// unit_dbl
+  static const int unitDbl = 26;
+
+  /// unit_ext
+  static const int unitExt = 27;
+
+  /// unit_complex_sgl
+  static const int unitComplexSgl = 28;
+
+  /// unit_complex_dbl
+  static const int unitComplexDbl = 29;
+
+  /// unit_complex_ext
+  static const int unitComplexExt = 30;
+
+  /// boolean_u16
+  static const int booleanU16 = 32;
+
+  /// boolean
+  static const int boolean = 33;
+
+  /// string
+  static const int string = 48;
+
+  /// path
+  static const int path = 50;
+
+  /// picture
+  static const int picture = 51;
+
+  /// c_string
+  static const int cString = 52;
+
+  /// pascal_string
+  static const int pascalString = 53;
+
+  /// tag
+  static const int tag = 55;
+
+  /// sub_string
+  static const int subString = 63;
+
+  /// array
+  static const int array = 64;
+
+  /// array_data_pointer
+  static const int arrayDataPointer = 65;
+
+  /// sub_array
+  static const int subArray = 79;
+
+  /// cluster
+  static const int cluster = 80;
+
+  /// variant
+  static const int variant = 83;
+
+  /// measure_data
+  static const int measureData = 84;
+
+  /// complex_fixed_point
+  static const int complexFixedPoint = 94;
+
+  /// fixed_point
+  static const int fixedPoint = 95;
+
+  /// block
+  static const int block = 96;
+
+  /// type_block
+  static const int typeBlock = 97;
+
+  /// void_block
+  static const int voidBlock = 98;
+
+  /// aligned_block
+  static const int alignedBlock = 99;
+
+  /// repeated_block
+  static const int repeatedBlock = 100;
+
+  /// alignment_marker
+  static const int alignmentMarker = 101;
+
+  /// refnum
+  static const int refnum = 112;
+
+  /// ptr
+  static const int ptr = 128;
+
+  /// ptr_to
+  static const int ptrTo = 131;
+
+  /// function
+  static const int function = 240;
+
+  /// type_def
+  static const int typeDef = 241;
+
+  /// poly_vi
+  static const int polyVi = 242;
+}
+
+/// The keys of [LwCatalogue.primitives] that have a name, as constants named after it.
+abstract final class LwPrimitives {
+  /// Complex To Polar
+  static const int complexToPolar = 1045;
+
+  /// Re/Im To Complex
+  static const int reImToComplex = 1046;
+
+  /// Add
+  static const int add = 1050;
+
+  /// Subtract
+  static const int subtract = 1051;
+
+  /// Multiply
+  static const int multiply = 1052;
+
+  /// Divide
+  static const int divide = 1053;
+
+  /// Quotient & Remainder
+  static const int quotientRemainder = 1056;
+
+  /// Increment
+  static const int increment = 1057;
+
+  /// Decrement
+  static const int decrement = 1058;
+
+  /// Square Root
+  static const int squareRoot = 1060;
+
+  /// And
+  static const int and = 1061;
+
+  /// Or
+  static const int or = 1062;
+
+  /// Exclusive Or
+  static const int exclusiveOr = 1063;
+
+  /// Not
+  static const int not = 1064;
+
+  /// Random Number (0-1)
+  static const int randomNumber01 = 1070;
+
+  /// Path To String
+  static const int pathToString = 1077;
+
+  /// String To Path
+  static const int stringToPath = 1078;
+
+  /// Logical Shift
+  static const int logicalShift = 1081;
+
+  /// First Call?
+  static const int firstCall = 1083;
+
+  /// Equal?
+  static const int equal = 1102;
+
+  /// Greater Or Equal?
+  static const int greaterOrEqual = 1103;
+
+  /// Less Or Equal?
+  static const int lessOrEqual = 1104;
+
+  /// Not Equal?
+  static const int notEqual = 1105;
+
+  /// Max & Min
+  static const int maxMin = 1108;
+
+  /// Greater?
+  static const int greater = 1110;
+
+  /// Less?
+  static const int less = 1111;
+
+  /// Empty String/Path?
+  static const int emptyStringPath = 1112;
+
+  /// Equal To 0?
+  static const int equalTo0 = 1113;
+
+  /// Greater Or Equal To 0?
+  static const int greaterOrEqualTo0 = 1114;
+
+  /// Less Or Equal To 0?
+  static const int lessOrEqualTo0 = 1115;
+
+  /// Not Equal To 0?
+  static const int notEqualTo0 = 1116;
+
+  /// Greater Than 0?
+  static const int greaterThan0 = 1117;
+
+  /// Less Than 0?
+  static const int lessThan0 = 1118;
+
+  /// Sort 1D Array
+  static const int sort1DArray = 1120;
+
+  /// In Range and Coerce
+  static const int inRangeAndCoerce = 1127;
+
+  /// Not A Number/Path/Refnum?
+  static const int notANumberPathRefnum = 1128;
+
+  /// To Byte Integer
+  static const int toByteInteger = 1140;
+
+  /// To Word Integer
+  static const int toWordInteger = 1141;
+
+  /// To Long Integer
+  static const int toLongInteger = 1142;
+
+  /// To Unsigned Byte Integer
+  static const int toUnsignedByteInteger = 1143;
+
+  /// To Unsigned Word Integer
+  static const int toUnsignedWordInteger = 1144;
+
+  /// To Unsigned Long Integer
+  static const int toUnsignedLongInteger = 1145;
+
+  /// To Single Precision Float
+  static const int toSinglePrecisionFloat = 1146;
+
+  /// To Double Precision Float
+  static const int toDoublePrecisionFloat = 1147;
+
+  /// Mantissa & Exponent
+  static const int mantissaExponent = 1150;
+
+  /// To Quad Integer
+  static const int toQuadInteger = 1155;
+
+  /// To Unsigned Quad Integer
+  static const int toUnsignedQuadInteger = 1156;
+
+  /// Swap Bytes
+  static const int swapBytes = 1162;
+
+  /// Swap Words
+  static const int swapWords = 1163;
+
+  /// Flatten To String
+  static const int flattenToString = 1164;
+
+  /// Unflatten From String
+  static const int unflattenFromString = 1165;
+
+  /// Type Cast
+  static const int typeCast = 1166;
+
+  /// Boolean To (0,1)
+  static const int booleanTo01 = 1167;
+
+  /// Array To Cluster
+  static const int arrayToCluster = 1168;
+
+  /// Cluster To Array
+  static const int clusterToArray = 1169;
+
+  /// Number To Decimal String
+  static const int numberToDecimalString = 1180;
+
+  /// Number To Hexadecimal String
+  static const int numberToHexadecimalString = 1181;
+
+  /// Decimal String To Number
+  static const int decimalStringToNumber = 1184;
+
+  /// Hexadecimal String To Number
+  static const int hexadecimalStringToNumber = 1185;
+
+  /// Fract/Exp String To Number
+  static const int fractExpStringToNumber = 1187;
+
+  /// To Upper Case
+  static const int toUpperCase = 1188;
+
+  /// To Lower Case
+  static const int toLowerCase = 1189;
+
+  /// Sine
+  static const int sine = 1200;
+
+  /// Cosine
+  static const int cosine = 1201;
+
+  /// Logarithm Base 10
+  static const int logarithmBase10 = 1210;
+
+  /// Power Of 10
+  static const int powerOf10 = 1212;
+
+  /// Power Of X
+  static const int powerOfX = 1213;
+
+  /// Tick Count (ms)
+  static const int tickCountMs = 1300;
+
+  /// Wait (ms)
+  static const int waitMs = 1302;
+
+  /// Get Date/Time In Seconds
+  static const int getDateTimeInSeconds = 1303;
+
+  /// Date/Time To Seconds
+  static const int dateTimeToSeconds = 1308;
+
+  /// Seconds To Date/Time
+  static const int secondsToDateTime = 1309;
+
+  /// Wait Until Next ms Multiple
+  static const int waitUntilNextMsMultiple = 1327;
+
+  /// One Button Dialog
+  static const int oneButtonDialog = 1340;
+
+  /// Two Button Dialog
+  static const int twoButtonDialog = 1341;
+
+  /// Stop
+  static const int stop = 1350;
+
+  /// Quit LabVIEW
+  static const int quitLabVIEW = 1352;
+
+  /// Build Path
+  static const int buildPath = 1419;
+
+  /// Strip Path
+  static const int stripPath = 1420;
+
+  /// Is Path And Not Empty?
+  static const int isPathAndNotEmpty = 1421;
+
+  /// Array Of Strings To Path
+  static const int arrayOfStringsToPath = 1422;
+
+  /// Path To Array Of Strings
+  static const int pathToArrayOfStrings = 1423;
+
+  /// VI Library
+  static const int vILibrary = 1425;
+
+  /// Current VI's Path
+  static const int currentVISPath = 1426;
+
+  /// String Length
+  static const int stringLength = 1502;
+
+  /// String Subset
+  static const int stringSubset = 1503;
+
+  /// Number To Fractional String
+  static const int numberToFractionalString = 1506;
+
+  /// Pick Line
+  static const int pickLine = 1510;
+
+  /// Select
+  static const int select = 1516;
+
+  /// Scan Value
+  static const int scanValue = 1534;
+
+  /// Match Pattern
+  static const int matchPattern = 1535;
+
+  /// Reverse String
+  static const int reverseString = 1537;
+
+  /// Search/Split String
+  static const int searchSplitString = 1538;
+
+  /// Spreadsheet String To Array
+  static const int spreadsheetStringToArray = 1539;
+
+  /// Array To Spreadsheet String
+  static const int arrayToSpreadsheetString = 1540;
+
+  /// Rotate Left With Carry
+  static const int rotateLeftWithCarry = 1606;
+
+  /// Rotate Right With Carry
+  static const int rotateRightWithCarry = 1607;
+
+  /// String To Byte Array
+  static const int stringToByteArray = 1608;
+
+  /// Byte Array To String
+  static const int byteArrayToString = 1609;
+
+  /// IP To String
+  static const int iPToString = 1710;
+
+  /// String To IP
+  static const int stringToIP = 1711;
+
+  /// TCP Close Connection
+  static const int tCPCloseConnection = 1713;
+
+  /// TCP Write
+  static const int tCPWrite = 1714;
+
+  /// TCP Open Connection
+  static const int tCPOpenConnection = 1715;
+
+  /// TCP Read
+  static const int tCPRead = 1716;
+
+  /// UDP Open
+  static const int uDPOpen = 1723;
+
+  /// UDP Read
+  static const int uDPRead = 1724;
+
+  /// UDP Write
+  static const int uDPWrite = 1725;
+
+  /// UDP Close
+  static const int uDPClose = 1726;
+
+  /// Array Size
+  static const int arraySize = 1809;
+
+  /// Number To Boolean Array
+  static const int numberToBooleanArray = 1814;
+
+  /// Boolean Array To Number
+  static const int booleanArrayToNumber = 1815;
+
+  /// Reverse 1D Array
+  static const int reverse1DArray = 1900;
+
+  /// Search 1D Array
+  static const int search1DArray = 1901;
+
+  /// Transpose 2D Array
+  static const int transpose2DArray = 1902;
+
+  /// Add Array Elements
+  static const int addArrayElements = 1903;
+
+  /// Multiply Array Elements
+  static const int multiplyArrayElements = 1904;
+
+  /// Array Max & Min
+  static const int arrayMaxMin = 1907;
+
+  /// Split 1D Array
+  static const int split1DArray = 1908;
+
+  /// Threshold 1D Array
+  static const int threshold1DArray = 1909;
+
+  /// Or Array Elements
+  static const int orArrayElements = 1910;
+
+  /// And Array Elements
+  static const int andArrayElements = 1911;
+
+  /// VISA Close
+  static const int vISAClose = 1922;
+
+  /// VISA Clear
+  static const int vISAClear = 1927;
+
+  /// VISA Lock
+  static const int vISALock = 1993;
+
+  /// Call Chain
+  static const int callChain = 1999;
+
+  /// TDMS Write
+  static const int tDMSWrite = 2010;
+
+  /// TDMS Read
+  static const int tDMSRead = 2011;
+
+  /// TDMS Open
+  static const int tDMSOpen = 2012;
+
+  /// TDMS Close
+  static const int tDMSClose = 2013;
+
+  /// TDMS Set Properties
+  static const int tDMSSetProperties = 2014;
+
+  /// TDMS List Contents
+  static const int tDMSListContents = 2016;
+
+  /// Create User Event
+  static const int createUserEvent = 2073;
+
+  /// Generate User Event
+  static const int generateUserEvent = 2074;
+
+  /// Destroy User Event
+  static const int destroyUserEvent = 2075;
+
+  /// Unregister For Events
+  static const int unregisterForEvents = 2076;
+
+  /// New Data Value Reference
+  static const int newDataValueReference = 2408;
+
+  /// Delete Data Value Reference
+  static const int deleteDataValueReference = 2409;
+
+  /// Search and Replace String
+  static const int searchAndReplaceString = 3914;
+
+  /// To Time Stamp
+  static const int toTimeStamp = 5560;
+
+  /// Fixed-Point To Integer Cast
+  static const int fixedPointToIntegerCast = 5566;
+
+  /// Integer To Fixed-Point Cast
+  static const int integerToFixedPointCast = 5567;
+
+  /// Variant To Data
+  static const int variantToData = 8003;
+
+  /// Open VI Reference
+  static const int openVIReference = 8010;
+
+  /// Close Reference
+  static const int closeReference = 8011;
+
+  /// New VI Object
+  static const int newVIObject = 8015;
+
+  /// To More Specific Class
+  static const int toMoreSpecificClass = 8016;
+
+  /// To More Generic Class
+  static const int toMoreGenericClass = 8017;
+
+  /// Preserve Run-Time Class
+  static const int preserveRunTimeClass = 8018;
+
+  /// Open/Create/Replace File
+  static const int openCreateReplaceFile = 8050;
+
+  /// Read From Binary File
+  static const int readFromBinaryFile = 8051;
+
+  /// Close File
+  static const int closeFile = 8052;
+
+  /// Copy
+  static const int copy = 8053;
+
+  /// Create Folder
+  static const int createFolder = 8055;
+
+  /// Delete
+  static const int delete = 8056;
+
+  /// File Dialog
+  static const int fileDialog = 8058;
+
+  /// Get File Position
+  static const int getFilePosition = 8062;
+
+  /// Get File Size
+  static const int getFileSize = 8063;
+
+  /// Get Permissions
+  static const int getPermissions = 8065;
+
+  /// Move
+  static const int move = 8068;
+
+  /// Read from Text File
+  static const int readFromTextFile = 8070;
+
+  /// Set File Position
+  static const int setFilePosition = 8073;
+
+  /// Set File Size
+  static const int setFileSize = 8074;
+
+  /// Set Permissions
+  static const int setPermissions = 8076;
+
+  /// Write To Binary File
+  static const int writeToBinaryFile = 8078;
+
+  /// Write to Text File
+  static const int writeToTextFile = 8080;
+
+  /// File/Directory Info
+  static const int fileDirectoryInfo = 8082;
+
+  /// List Folder
+  static const int listFolder = 8083;
+
+  /// Format Date/Time String
+  static const int formatDateTimeString = 8100;
+
+  /// To Variant
+  static const int toVariant = 8201;
+
+  /// Flattened String To Variant
+  static const int flattenedStringToVariant = 8202;
+
+  /// Variant To Flattened String
+  static const int variantToFlattenedString = 8203;
+
+  /// Set Variant Attribute
+  static const int setVariantAttribute = 8204;
+
+  /// Get Variant Attribute
+  static const int getVariantAttribute = 8205;
+
+  /// Matrix Size
+  static const int matrixSize = 8507;
+
+  /// Current VI's Menubar
+  static const int currentVISMenubar = 9000;
+
+  /// Send Notification
+  static const int sendNotification = 9104;
+
+  /// Wait on Notification
+  static const int waitOnNotification = 9105;
+
+  /// Obtain Queue
+  static const int obtainQueue = 9108;
+
+  /// Release Queue
+  static const int releaseQueue = 9109;
+
+  /// Get Queue Status
+  static const int getQueueStatus = 9110;
+
+  /// Enqueue Element
+  static const int enqueueElement = 9111;
+
+  /// Square
+  static const int square = 23059;
+
+  /// Empty Array?
+  static const int emptyArray = 23063;
+
+  /// Flatten To JSON
+  static const int flattenToJSON = 24201;
+
+  /// Unflatten From JSON
+  static const int unflattenFromJSON = 24202;
+
+  /// Open Python Session
+  static const int openPythonSession = 24206;
+
+  /// Close Python Session
+  static const int closePythonSession = 24207;
+}
+
 /// The file as a whole; one row.
 final class LwFileRows extends LwRows {
   LwFileRows._(RsrcDocument? document, _Rows rows)

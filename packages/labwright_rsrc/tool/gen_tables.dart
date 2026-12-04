@@ -196,6 +196,8 @@ String generateTables() {
   _writeTableEnum(out, tables, byType);
   _writeDocumentMixin(out, tables);
   _writeCatalogue(out, tables);
+  _writeKeys(out, tables, 'type_code', 'code', 'LwTypeCodes', 'typeCodes');
+  _writeKeys(out, tables, 'primitive', 'id', 'LwPrimitives', 'primitives');
   return '$out$rows';
 }
 
@@ -571,4 +573,50 @@ Future<String> formatted(String source) async {
 Future<void> main() async {
   File(output).writeAsStringSync(await formatted(generateTables()));
   stdout.writeln('wrote $output');
+}
+
+List<({String name, int key})> _keyedNames(_Table table, String keyField) {
+  final key = table.fields.firstWhere((f) => f.name == keyField);
+  final name = table.fields.firstWhere((f) => f.name == 'name');
+  final count = malloc<Uint32>();
+  final rows = lwRows(nullptr, table.index, count).cast<Uint8>();
+  final out = [
+    for (var r = 0; r < count.value; r++)
+      (
+        name: _string((rows + r * table.rowSize + name.offset).cast<Pointer<Char>>().value),
+        key: switch (key.size) {
+          1 => (rows + r * table.rowSize + key.offset).value,
+          2 => (rows + r * table.rowSize + key.offset).cast<Uint16>().value,
+          _ => (rows + r * table.rowSize + key.offset).cast<Uint32>().value,
+        },
+      ),
+  ];
+  malloc.free(count);
+  return out;
+}
+
+String _identifier(String text) {
+  final words = text.split(RegExp('[^A-Za-z0-9]+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '';
+  final joined = words.first[0].toLowerCase() + words.first.substring(1) + words.skip(1).map(_capital).join();
+  return joined.startsWith(RegExp('[0-9]')) || _reserved.contains(joined) ? '' : joined;
+}
+
+void _writeKeys(StringBuffer out, List<_Table> tables, String table, String keyField, String className, String plural) {
+  final t = tables.firstWhere((t) => t.base == table);
+  final names = <String>{};
+  out
+    ..writeln('/// The keys of [LwCatalogue.$plural] that have a name, as constants named after it.')
+    ..writeln('abstract final class $className {');
+  for (final (:name, :key) in _keyedNames(t, keyField)) {
+    final id = _identifier(name);
+    if (id.isEmpty) continue;
+    if (!names.add(id)) throw StateError('$className: two keys are named $id');
+    out
+      ..writeln('  /// $name')
+      ..writeln('  static const int $id = $key;');
+  }
+  out
+    ..writeln('}')
+    ..writeln();
 }
