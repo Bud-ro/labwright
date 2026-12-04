@@ -8,7 +8,7 @@
 
 enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAMED = 0xffffffffu, MAX_SECTIONS = 8 };
 enum { RULE_HEADER_COPY, RULE_RESERVED_WORDS, RULE_SECTION_GAP = 5, RULE_DESCRIPTOR_WORD16 = 7, RULE_HEAP_LENGTH = 8 };
-enum { RULE_DATA_ORDER = 14, RULE_RECORD_SCOPE = 19, RULE_RECORD_FORM = 20 };
+enum { RULE_DATA_ORDER = 17, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 26 };
 enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10 };
 enum { SHAPE_OBJECT, SHAPE_LIST, SHAPE_NUMBER, SHAPE_BYTES, SHAPE_REFERENCE, SHAPE_TOKEN };
 enum { FORM_LONG_LENGTH = 1, FORM_WIDE_OID = 2, FORM_UNCLOSED = 4, FORM_OPCODE = 8, FORM_FLAG_SET = 16, FORM_SHORT_LIST = 32 };
@@ -440,6 +440,22 @@ static void edits(void) {
   EXPECT(refusal.rule == RULE_RECORD_FORM && refusal.row == 1 && refusal.table == LW_T_RECORD);
 
   recs[1].value = 0x41;
+  uint32_t list = n;
+  for (uint32_t i = 0; i < n && list == n; i++)
+    if (recs[i].shape == SHAPE_LIST) list = i;
+  EXPECT(list < n);
+  if (list < n) {
+    lw_record held = recs[list];
+    recs[list].extent = 0;
+    recs[list].form = (uint8_t)(held.form & ~FORM_SHORT_LIST);
+    EXPECT(lw_edit_begin(base, &e) == LW_OK);
+    EXPECT(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_OK);
+    EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT);
+    EXPECT(refusal.rule == RULE_RECORD_FORM && refusal.row == list && refusal.table == LW_T_RECORD);
+    recs[list] = held;
+  }
+
+  recs[1].value = 0x41;
   recs[1].end = 5;
   EXPECT(lw_edit_begin(base, &e) == LW_OK);
   EXPECT(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_OK);
@@ -478,7 +494,7 @@ static void edits(void) {
 static void catalogue(void) {
   uint32_t n = 0;
   const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
-  EXPECT(n == 22 && strcmp(rules[RULE_HEAP_LENGTH].name, "heap_length") == 0);
+  EXPECT(n == RULE_COUNT && strcmp(rules[RULE_HEAP_LENGTH].name, "heap_length") == 0);
   EXPECT(lw_find(NULL, LW_T_RULE, RULE_SECTION_GAP) == RULE_SECTION_GAP);
 }
 

@@ -15,6 +15,8 @@ is
       Heaps        : Heap_Table;
       Records      : Record_Table;
       Items        : Item_Table;
+      Type_Count   : Big;
+      Link_Lists   : Big;
       Pool_Len     : Big;
       Order        : in out Words;
       Key          : in out Keys;

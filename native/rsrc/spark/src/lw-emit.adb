@@ -2,6 +2,8 @@ with Lw.Rules;      use Lw.Rules;
 with Lw.Container;  use Lw.Container;
 with Lw.Cursor;     use Lw.Cursor;
 with Lw.Heap_Write;
+with Lw.Heap_Format; use Lw.Heap_Format;
+with Lw.Sorting;
 
 package body Lw.Emit is
 
@@ -617,5 +619,272 @@ package body Lw.Emit is
          Fine);
       State := (if Fine and then Pos = Total then Ok else Invalid);
    end Write;
+
+   procedure Mark
+     (Marks : in out Extent_Table; Count : in out Big; T : Table_Id; Row : Big; At_Offset : Big; Len : Big;
+      Ok : in out Boolean)
+   with
+     Pre  => Count in 0 .. Marks'Length,
+     Post => Count in 0 .. Marks'Length
+   is
+   begin
+      if not Ok or else Count = Marks'Length or else Row not in 0 .. U32_Last or else At_Offset not in 0 .. U32_Last
+        or else Len not in 0 .. U32_Last
+      then
+         Ok := False;
+         return;
+      end if;
+      Marks (Count) := (Table => Code (T), Reserved => 0, Row => U32 (Row), Start => U32 (At_Offset), Len => U32 (Len));
+      Count := Count + 1;
+   end Mark;
+
+   procedure Mark_Items
+     (Rec : Record_Row; Items : Item_Table; Start : Big; Marks : in out Extent_Table; Count : in out Big;
+      Ok : in out Boolean)
+   with
+     Pre  => Count in 0 .. Marks'Length and then Start in 0 .. U32_Last,
+     Post => Count in 0 .. Marks'Length
+   is
+      Short : constant Boolean := Has (Rec.Form, Short_List);
+      At_Item : Big := Start + (if Short then List_Items_At else List_Tag_At);
+      One     : Big;
+   begin
+      if Rec.Extent > Max_List_Items or else Big (Rec.Value) + Big (Rec.Extent) > Items'Length then
+         Ok := False;
+         return;
+      end if;
+      for K in 0 .. Big (Rec.Extent) - 1 loop
+         pragma Loop_Invariant (Count in 0 .. Marks'Length and then At_Item in 0 .. U32_Last + K * (1 + Wide_Oid_Len) + List_Items_At);
+         One := (if Short then Short_Item_Len
+                 elsif Items (Big (Rec.Value) + K).Kind = Code (Wide_Oid_Item) then 1 + Wide_Oid_Len
+                 else Long_Item_Len);
+         Mark (Marks, Count, T_Item, Big (Rec.Value) + K, At_Item, One, Ok);
+         At_Item := At_Item + One;
+      end loop;
+   end Mark_Items;
+
+   procedure Mark_Heap
+     (Heap       : Heap_Row;
+      Row        : Big;
+      Body_At    : Big;
+      Len        : Big;
+      Length_Dev : U32;
+      Records    : Record_Table;
+      Items      : Item_Table;
+      Scopes     : in out Words;
+      Marks      : in out Extent_Table;
+      Count      : in out Big;
+      Ok         : in out Boolean)
+   with
+     Pre  => Count in 0 .. Marks'Length and then Body_At in 0 .. U32_Last and then Len >= 0,
+     Post => Count in 0 .. Marks'Length
+   is
+      First       : constant Big := Big (Heap.Records_First);
+      Last        : constant Big := First + Big (Heap.Records_Count);
+      Pos         : Big;
+      Scope_Count : Big := 0;
+      Rec         : Record_Row;
+      Open        : Record_Row;
+      One         : Big;
+   begin
+      Mark (Marks, Count, T_Heap, Row, Body_At, Len, Ok);
+      if Length_Dev /= None then
+         Mark (Marks, Count, T_Deviation, Big (Length_Dev), Body_At, Length_Word, Ok);
+      end if;
+      if not Ok or else Last > Records'Length or else Body_At > U32_Last - Length_Word then
+         Ok := False;
+         return;
+      end if;
+      Pos := Body_At + Length_Word;
+      for I in First .. Last - 1 loop
+         pragma Loop_Invariant (Ok and then Count in 0 .. Marks'Length and then Pos in 0 .. U32_Last
+                                and then Scope_Count in 0 .. Scopes'Length);
+         while Scope_Count > 0 loop
+            pragma Loop_Invariant (Pos in 0 .. U32_Last and then Scope_Count in 1 .. Scopes'Length);
+            pragma Loop_Variant (Decreases => Scope_Count);
+            if Big (Scopes (Scope_Count - 1)) >= Records'Length then
+               Ok := False;
+               return;
+            end if;
+            Open := Records (Big (Scopes (Scope_Count - 1)));
+            exit when Big (Open.Scope_End) > I;
+            Scope_Count := Scope_Count - 1;
+            if not Has (Open.Form, Unclosed) then
+               if Pos > U32_Last - Pair_Len then
+                  Ok := False;
+                  return;
+               end if;
+               Pos := Pos + Pair_Len;
+            end if;
+         end loop;
+         Rec := Records (I);
+         Heap_Write.Record_Len (Rec, Items, One, Ok);
+         if not Ok or else One > U32_Last - Pos then
+            Ok := False;
+            return;
+         end if;
+         Mark (Marks, Count, T_Record, I, Pos, One, Ok);
+         if Rec.Shape = Code (List) then
+            Mark_Items (Rec, Items, Pos, Marks, Count, Ok);
+         end if;
+         if not Ok then
+            return;
+         end if;
+         Pos := Pos + One;
+         if Opens (Rec.Shape) then
+            if Scope_Count >= Scopes'Length then
+               Ok := False;
+               return;
+            end if;
+            Scopes (Scope_Count) := U32 (I);
+            Scope_Count := Scope_Count + 1;
+         end if;
+      end loop;
+   end Mark_Heap;
+
+   procedure Extents
+     (Sections   : Section_Table;
+      Deviations : Deviation_Table;
+      Heaps      : Heap_Table;
+      Records    : Record_Table;
+      Items      : Item_Table;
+      Opaques    : Opaque_Table;
+      Ext_Len    : Words;
+      Order      : in out Words;
+      By_Name    : in out Words;
+      Names      : in out Words;
+      Gap_Dev    : in out Words;
+      Word8_Dev  : in out Words;
+      Word16_Dev : in out Words;
+      Payloads   : in out Words;
+      Heap_Dev   : in out Words;
+      Scopes     : in out Words;
+      Marks      : in out Extent_Table;
+      Mark_Count : out Big;
+      State      : out Status)
+   is
+      N         : constant Big := Sections'Length;
+      Files     : File_Devs;
+      Fine      : Boolean;
+      Names_Len : Big;
+      Named     : Big;
+      Shape     : Frame;
+      Pos       : Big;
+      R         : Big;
+      S         : Section_Row;
+      Len       : Big;
+      Info      : Big;
+      Desc      : Big;
+   begin
+      Mark_Count := 0;
+      State := Ok;
+      if N > Ext_Len'Length or else N > Order'Length or else N > Names'Length or else N > By_Name'Length
+        or else N > Gap_Dev'Length or else N > Word8_Dev'Length or else N > Word16_Dev'Length
+        or else N > Payloads'Length or else Heaps'Length > Heap_Dev'Length
+      then
+         State := Invalid;
+         return;
+      end if;
+      Index_Deviations (Deviations, N, Heaps'Length, Gap_Dev, Word8_Dev, Word16_Dev, Heap_Dev, Files, Fine);
+      if not Fine then
+         State := Invalid;
+         return;
+      end if;
+      Measure_Payloads (Sections, Heaps, Records, Items, Opaques, Ext_Len, Payloads, State);
+      if State /= Ok then
+         return;
+      end if;
+      Order_Sections (Sections, Order, By_Name, Names, Named, Names_Len, State);
+      if State /= Ok then
+         return;
+      end if;
+      Lay_Out (Sections, Deviations, Files, Order, Gap_Dev, Payloads, Named, Names_Len, Shape, State);
+      if State /= Ok then
+         return;
+      end if;
+      Mark (Marks, Mark_Count, T_File, 0, 0, Shape.Total, Fine);
+      if Files (Data_Size) /= None then
+         Mark (Marks, Mark_Count, T_Deviation, Big (Files (Data_Size)), Data_Size_At, Word, Fine);
+      end if;
+      Pos := Data_Offset;
+      if Files (Data_Lead) /= None then
+         Mark (Marks, Mark_Count, T_Deviation, Big (Files (Data_Lead)), Pos, Dev_Len (Deviations, Files (Data_Lead)),
+               Fine);
+         Pos := Pos + Dev_Len (Deviations, Files (Data_Lead));
+      end if;
+      if Pos > U32_Last then
+         State := Invalid;
+         return;
+      end if;
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Mark_Count in 0 .. Marks'Length and then Pos in 0 .. U32_Last);
+         exit when not Fine;
+         R := Big (Order (K));
+         if R >= N then
+            State := Invalid;
+            return;
+         end if;
+         S := Sections (R);
+         Len := Big (Payloads (R));
+         if Pos > U32_Last - Word - Len then
+            State := Invalid;
+            return;
+         end if;
+         Mark (Marks, Mark_Count, T_Section, R, Pos, Word + Len, Fine);
+         if Ext_Len (R) /= None then
+            null;
+         elsif S.Body_Table = Code (T_Heap) then
+            if Big (S.Head) >= Heaps'Length then
+               State := Invalid;
+               return;
+            end if;
+            Mark_Heap
+              (Heaps (Big (S.Head)), Big (S.Head), Pos + Word, Len, Heap_Dev (Big (S.Head)), Records, Items, Scopes,
+               Marks, Mark_Count, Fine);
+         elsif S.Body_Table = Code (T_Opaque) then
+            Mark (Marks, Mark_Count, T_Opaque, Big (S.Head), Pos + Word, Len, Fine);
+         end if;
+         Pos := Pos + Word + Len;
+         if Gap_Dev (R) /= None then
+            Mark (Marks, Mark_Count, T_Deviation, Big (Gap_Dev (R)), Pos, Dev_Len (Deviations, Gap_Dev (R)), Fine);
+            Pos := Pos + Dev_Len (Deviations, Gap_Dev (R));
+         else
+            Pos := Pos + Pad_Len (Pos);
+         end if;
+         if Pos > U32_Last then
+            State := Invalid;
+            return;
+         end if;
+      end loop;
+      Info := Shape.Info;
+      if Files (Header_Copy) /= None then
+         Mark (Marks, Mark_Count, T_Deviation, Big (Files (Header_Copy)), Info, Container.Header_Len, Fine);
+      end if;
+      if Files (Rules.Reserved_Words) /= None then
+         Mark (Marks, Mark_Count, T_Deviation, Big (Files (Rules.Reserved_Words)), Info + Reserved_At, Reserved_Len,
+               Fine);
+      end if;
+      Desc := Info + Entries + Shape.Blocks * Entry_Size;
+      for I in 0 .. N - 1 loop
+         pragma Loop_Invariant (Mark_Count in 0 .. Marks'Length);
+         if Word8_Dev (I) /= None then
+            Mark (Marks, Mark_Count, T_Deviation, Big (Word8_Dev (I)), Desc + I * Descriptor_Size + Descriptor_Word8_At,
+                  Word, Fine);
+         end if;
+         if Word16_Dev (I) /= None then
+            Mark (Marks, Mark_Count, T_Deviation, Big (Word16_Dev (I)),
+                  Desc + I * Descriptor_Size + Descriptor_Word16_At, Word, Fine);
+         end if;
+      end loop;
+      if Files (Trailing_Bytes) /= None then
+         Mark (Marks, Mark_Count, T_Deviation, Big (Files (Trailing_Bytes)), Info + Shape.Info_Size,
+               Dev_Len (Deviations, Files (Trailing_Bytes)), Fine);
+      end if;
+      if not Fine then
+         State := Invalid;
+         return;
+      end if;
+      Sorting.Sort_Extents (Marks, Mark_Count);
+   end Extents;
 
 end Lw.Emit;

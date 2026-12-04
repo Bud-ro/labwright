@@ -14,7 +14,7 @@ enum { EMIT_OK, EMIT_TOO_SMALL, EMIT_TOO_LARGE, EMIT_INVALID };
 enum { PNG_NONE, PNG_FOUND, PNG_REFUSED };
 enum { HEADER_LEN = 32, LENGTH_WORD = 4, MAX_DEPTH = 8, DEFLATE_LEVEL = 6, FILE_ROWS = 1 };
 enum { REASON_HEAP_TOO_SHORT = 0, REASON_NESTED_FILE_REFUSED = 11 };
-enum { RULE_ROW_RANGE = 9, RULE_SPAN_RANGE = 10, RULE_TABLE_CODE = 11 };
+enum { RULE_ROW_RANGE = 12, RULE_SPAN_RANGE = 13, RULE_TABLE_CODE = 14 };
 enum { DEVIATIONS_PER_SECTION = 3, FILE_DEVIATIONS = 6 };
 
 #define MAX_INFLATED ((uint64_t)256 << 20)
@@ -50,6 +50,15 @@ extern void lw_spark_emit(const lw_file *file, const lw_section *sections, uint6
                           uint32_t *sec_rels, uint32_t *gap_dev, uint32_t *word8_dev, uint32_t *word16_dev,
                           uint32_t *payloads, uint32_t *heap_dev, uint32_t *scopes, uint64_t scope_cap,
                           uint8_t *target, uint64_t target_cap, uint64_t *total, uint32_t *state);
+extern void lw_spark_extents(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
+                             uint64_t deviation_count, const lw_heap *heaps, uint64_t heap_count,
+                             const lw_record *records, uint64_t record_count, const lw_item *items,
+                             uint64_t item_count, const lw_opaque *opaques, uint64_t opaque_count,
+                             const uint32_t *ext_size, uint32_t *order, uint32_t *by_name, uint32_t *names,
+                             uint32_t *gap_dev, uint32_t *word8_dev, uint32_t *word16_dev, uint32_t *payloads,
+                             uint32_t *heap_dev, uint32_t *scopes, uint64_t scope_cap, lw_extent *marks,
+                             uint64_t mark_cap, uint64_t *mark_count, uint32_t *state);
+extern const void *lw_catalogue_rows(uint16_t table, uint32_t *count);
 extern void lw_spark_heap_body(uint64_t heap_index, const lw_heap *heaps, uint64_t heap_count,
                                const lw_record *records, uint64_t record_count, const lw_item *items,
                                uint64_t item_count, const lw_deviation *deviations, uint64_t deviation_count,
@@ -59,7 +68,8 @@ extern void lw_spark_validate(uint64_t file_count, uint64_t inner_count, const l
                               uint64_t section_count, const lw_opaque *opaques, uint64_t opaque_count,
                               const lw_deviation *deviations, uint64_t deviation_count, const lw_heap *heaps,
                               uint64_t heap_count, const lw_record *records, uint64_t record_count,
-                              const lw_item *items, uint64_t item_count, uint64_t pool_len, uint32_t *order,
+                              const lw_item *items, uint64_t item_count, uint64_t type_count,
+                              uint64_t link_list_count, uint64_t pool_len, uint32_t *order,
                               uint64_t *key, uint8_t *tag_dup, uint8_t *data_seen, uint8_t *name_seen,
                               uint8_t *heap_owned, uint8_t *opaque_owned, uint8_t *dev_dup, uint32_t *stack,
                               uint32_t *refused, lw_refusal *why);
@@ -68,32 +78,7 @@ void lw_shell_crc32(const uint8_t *source, int64_t from, int64_t count, uint32_t
   *result = (uint32_t)libdeflate_crc32(0, source + from, (size_t)count);
 }
 
-static const lw_rule_info rule_catalogue[] = {
-    {0, LW_T_FILE, 0, "header_copy", "the info area begins with a copy of the 32-byte file header; bytes: the copy the file holds"},
-    {1, LW_T_FILE, 0, "reserved_words", "the three words after the header copy are 0, 0 and 32; bytes: the 12 bytes the file holds"},
-    {2, LW_T_FILE, 0, "data_size", "the header's data size is the info offset less the data offset; bytes: the word the file holds"},
-    {3, LW_T_FILE, 0, "data_lead", "the first section of the data area starts at the data offset; bytes: what lies before it"},
-    {4, LW_T_FILE, 0, "trailing_bytes", "the file ends where the info area ends; bytes: what follows it"},
-    {5, LW_T_SECTION, 0, "section_gap", "a section's stored bytes are followed by zero bytes up to the next multiple of 4; bytes: what follows them up to the next section or the info area"},
-    {6, LW_T_SECTION, 0, "descriptor_word8", "the word at offset 8 of a section descriptor is zero; bytes: the word the file holds"},
-    {7, LW_T_SECTION, 0, "descriptor_word16", "the word at offset 16 of a section descriptor is zero; bytes: the word the file holds"},
-    {8, LW_T_HEAP, 0, "heap_length", "a heap begins with its body length less 4; bytes: the word the file holds"},
-    {9, LW_NO_TABLE, 0, "row_range", "every row a field names lies inside its table"},
-    {10, LW_NO_TABLE, 0, "span_range", "every span lies inside the pool"},
-    {11, LW_NO_TABLE, 0, "table_code", "a table field names a table that can hold the row"},
-    {12, LW_T_FILE, 0, "file_row", "LW_T_FILE has exactly one row"},
-    {13, LW_T_SECTION, 0, "block_order", "the sections of one tag are contiguous"},
-    {14, LW_T_SECTION, 0, "data_order", "data_order numbers the sections 0 to n-1"},
-    {15, LW_T_SECTION, 0, "name_order", "name_order numbers the named sections 0 to n-1, and an unnamed section has an empty name"},
-    {16, LW_T_SECTION, 0, "section_body", "each head row belongs to exactly one section and names it back"},
-    {17, LW_T_DEVIATION, 0, "deviation_target", "a deviation names a row of its rule's table, with bytes of the rule's size"},
-    {18, LW_T_HEAP, 0, "heap_records", "the heaps own consecutive runs of records in section order"},
-    {19, LW_T_RECORD, 0, "record_scope", "scopes nest, and only an unclosed scope's record lies open at the end of its heap"},
-    {20, LW_T_RECORD, 0, "record_form", "a record's fields can be written as one record form"},
-    {21, LW_T_ITEM, 0, "item_form", "an item's kind and value fit the list that holds it"},
-};
 
-enum { RULE_COUNT = sizeof rule_catalogue / sizeof rule_catalogue[0] };
 
 typedef struct block {
   atomic_uint refs;
@@ -116,6 +101,7 @@ typedef struct inners {
 struct lw_doc {
   atomic_uint refs;
   block *tables[LW_T_COUNT_];
+  _Atomic(block *) extents;
   pool *pool;
   inners *inners;
 };
@@ -179,7 +165,10 @@ static void inners_release(inners *in) {
 
 static lw_doc *doc_new(void) {
   lw_doc *d = calloc(1, sizeof *d);
-  if (d) atomic_init(&d->refs, 1);
+  if (d) {
+    atomic_init(&d->refs, 1);
+    atomic_init(&d->extents, NULL);
+  }
   return d;
 }
 
@@ -513,16 +502,23 @@ LW_EXPORT lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc) {
   return parse_image(bytes, len, LW_WRAPPER_NONE, 0, doc);
 }
 
+static const lw_extent *extents_of(const lw_doc *doc, uint32_t *count);
+
 LW_EXPORT const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count) {
-  if (count) *count = 0;
-  if (table >= LW_T_COUNT_) return NULL;
-  if (table == LW_T_RULE) {
-    if (count) *count = RULE_COUNT;
-    return rule_catalogue;
+  uint32_t n = 0;
+  const void *rows = NULL;
+  if (table < LW_T_COUNT_) {
+    if (lw_describe(table)->layer == LW_CATALOGUE) {
+      rows = lw_catalogue_rows(table, &n);
+    } else if (doc && table == LW_T_EXTENT) {
+      rows = extents_of(doc, &n);
+    } else if (doc && doc->tables[table]) {
+      n = doc->tables[table]->count;
+      rows = doc->tables[table]->rows;
+    }
   }
-  if (!doc || !doc->tables[table]) return NULL;
-  if (count) *count = doc->tables[table]->count;
-  return doc->tables[table]->rows;
+  if (count) *count = n;
+  return rows;
 }
 
 LW_EXPORT const uint8_t *lw_pool(const lw_doc *doc, size_t *len) {
@@ -585,6 +581,7 @@ LW_EXPORT void lw_release(const lw_doc *doc) {
   lw_doc *d = (lw_doc *)doc;
   if (!d || atomic_fetch_sub_explicit(&d->refs, 1, memory_order_acq_rel) != 1) return;
   for (int t = 0; t < LW_T_COUNT_; t++) block_release(d->tables[t]);
+  block_release(atomic_load_explicit(&d->extents, memory_order_acquire));
   pool_release(d->pool);
   inners_release(d->inners);
   free(d);
@@ -746,6 +743,69 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, 
   return st;
 }
 
+enum { EXTENT_SECTION_WORDS = 10, EXTENT_FILE_MARKS = 8, EXTENT_SECTION_MARKS = 5, EXTENT_HEAP_MARKS = 2 };
+
+static block *compute_extents(const lw_doc *doc) {
+  uint32_t n = count_of(doc, LW_T_SECTION), h = count_of(doc, LW_T_HEAP), records = count_of(doc, LW_T_RECORD),
+           items = count_of(doc, LW_T_ITEM);
+  size_t words = (size_t)n * EXTENT_SECTION_WORDS + h + records + 1;
+  uint64_t cap = EXTENT_FILE_MARKS + (uint64_t)EXTENT_SECTION_MARKS * n + (uint64_t)EXTENT_HEAP_MARKS * h + records + items;
+  uint32_t *w = malloc(words * sizeof *w);
+  lw_extent *marks = malloc((size_t)cap * sizeof *marks);
+  emit_ext e;
+  memset(&e, 0, sizeof e);
+  block *out = NULL;
+  if (w && marks) {
+    e.at = w;
+    e.size = w + n;
+    uint32_t *order = e.size + n, *by_name = order + n, *names = by_name + n, *gap_dev = names + n,
+             *word8_dev = gap_dev + n, *word16_dev = word8_dev + n, *payloads = word16_dev + n, *heap_dev = payloads + n,
+             *scopes = heap_dev + h;
+    if (external(doc, LW_EMIT_INFLATED, &e, scopes) == LW_OK) {
+      uint64_t count = 0;
+      uint32_t state = 0;
+      lw_spark_extents(rows_of(doc, LW_T_SECTION), n, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION),
+                       rows_of(doc, LW_T_HEAP), h, rows_of(doc, LW_T_RECORD), records, rows_of(doc, LW_T_ITEM), items,
+                       rows_of(doc, LW_T_OPAQUE), count_of(doc, LW_T_OPAQUE), e.size, order, by_name, names, gap_dev,
+                       word8_dev, word16_dev, payloads, heap_dev, scopes, records, marks, cap, &count, &state);
+      if (state == EMIT_OK) {
+        void *fitted_marks = count ? realloc(marks, (size_t)count * sizeof *marks) : NULL;
+        if (count && fitted_marks) marks = fitted_marks;
+        if (!count) {
+          free(marks);
+          marks = NULL;
+        }
+        out = block_take(marks, (uint32_t)count);
+        marks = NULL;
+      }
+    }
+  }
+  libdeflate_free_compressor(e.deflater);
+  free(e.bytes.p);
+  free(marks);
+  free(w);
+  return out;
+}
+
+static const lw_extent *extents_of(const lw_doc *doc, uint32_t *count) {
+  lw_doc *d = (lw_doc *)doc;
+  block *b = atomic_load_explicit(&d->extents, memory_order_acquire);
+  if (!b) {
+    block *made = compute_extents(doc);
+    if (!made) return NULL;
+    block *expected = NULL;
+    if (atomic_compare_exchange_strong_explicit(&d->extents, &expected, made, memory_order_acq_rel,
+                                                memory_order_acquire)) {
+      b = made;
+    } else {
+      block_release(made);
+      b = expected;
+    }
+  }
+  *count = b->count;
+  return b->rows;
+}
+
 LW_EXPORT lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit) {
   if (!base || !edit) return LW_INVALID_EDIT;
   lw_edit *e = calloc(1, sizeof *e);
@@ -872,7 +932,8 @@ static lw_status validate(const lw_doc *d, lw_refusal *why, int *refused) {
     uint32_t is_refused = 0;
     lw_spark_validate(count_of(d, LW_T_FILE), d->inners ? d->inners->count : 0, rows_of(d, LW_T_SECTION), n,
                       rows_of(d, LW_T_OPAQUE), o, rows_of(d, LW_T_DEVIATION), m, rows_of(d, LW_T_HEAP), h,
-                      rows_of(d, LW_T_RECORD), r, rows_of(d, LW_T_ITEM), count_of(d, LW_T_ITEM), pool_len(d), words,
+                      rows_of(d, LW_T_RECORD), r, rows_of(d, LW_T_ITEM), count_of(d, LW_T_ITEM),
+                      count_of(d, LW_T_TYPE), count_of(d, LW_T_LINK_LIST), pool_len(d), words,
                       key, flags, flags + n, flags + 2 * n, flags + 3 * n, flags + 3 * n + h, flags + 3 * n + h + o,
                       words + widest, &is_refused, why);
     *refused = is_refused != 0;
@@ -895,7 +956,7 @@ LW_EXPORT lw_status lw_edit_commit(lw_edit *e, lw_doc **out, lw_refusal *refusal
   lw_status st = LW_OUT_OF_MEMORY;
   if (!d) goto done;
   const lw_doc *base = e->base;
-  for (int t = 0; t < LW_T_COUNT_; t++) {
+  for (int t = 0; t <= LW_T_FAULT; t++) {
     if (e->replaced[t]) {
       d->tables[t] = e->tables[t];
       e->tables[t] = NULL;

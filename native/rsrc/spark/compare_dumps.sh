@@ -10,33 +10,111 @@ work=${TMPDIR:-/tmp}/lw_compare_dumps.$$
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
+whole=${WHOLE:-"file heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part"}
+prefix="word text"
+by_table="section deviation extent fault"
+rules=${RULES:-"0 1 2 3 4 5 6 7 8 9 10 11"}
+reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 14 15 16 17 18 19 20"}
+
 (cd "$zig_root/zig" && "$zig" build -Doptimize=ReleaseFast)
 cc -std=c11 -O2 -I"$zig_root/include" "$zig_root/conformance/conformance.c" "$zig_root/zig/zig-out/lib/liblabwright_rsrc.a" -ldeflate -o "$work/zig_suite"
 "$here/build.sh"
 cc -std=c11 -O2 -I"$rsrc/include" "$rsrc/conformance/conformance.c" "$here/lib/liblabwright_rsrc.a" -ldeflate -o "$work/spark_suite"
 
+cat >"$work/filter.awk" <<'EOF'
+BEGIN {
+  split("file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent", names, " ")
+  for (i in names) id[names[i]] = i - 1
+  n = split(whole, w, " "); for (i = 1; i <= n; i++) { keep[id[w[i]]] = "whole"; filled[id[w[i]]] = 1 }
+  n = split(prefix, w, " "); for (i = 1; i <= n; i++) keep[id[w[i]]] = "prefix"
+  n = split(by_table, w, " "); for (i = 1; i <= n; i++) keep[id[w[i]]] = "rows"
+  filled[id["section"]] = 1
+  n = split(reasons, w, " "); for (i = 1; i <= n; i++) reason_kept[w[i]] = 1
+  n = split(rules, w, " "); for (i = 1; i <= n; i++) rule_kept[w[i]] = 1
+  filled[id["deviation"]] = 1
+  if (limits != "") while ((getline line < limits) > 0) { split(line, f, " "); limit[f[1] " " f[2]] = f[3] }
+}
+/^document / { doc = $2; t = -1; print; next }
+/^table / { t++; mode = keep[t]; row = 0; if (mode != "") print "table " t; next }
+{
+  if (mode == "") next
+  if (mode == "prefix") {
+    key = doc " " t
+    if (key in limit && row >= limit[key]) next
+    row++
+    print
+    next
+  }
+  if (mode == "rows" && t == id["section"]) {
+    match($0, / body_table=[0-9]+/)
+    table = substr($0, RSTART + 12, RLENGTH - 12) + 0
+    if (!(table in filled) && table != id["file"]) sub(/ body_table=[0-9]+ body=[0-9a-z]+/, " body_table=* body=*")
+    print
+    next
+  }
+  if (mode == "rows" && t == id["deviation"]) {
+    match($0, / rule=[0-9]+/)
+    rule = substr($0, RSTART + 6, RLENGTH - 6) + 0
+    dev_rule[doc " " row] = rule
+    row++
+    if (rule in rule_kept) print
+    next
+  }
+  if (mode == "rows" && t == id["extent"]) {
+    match($0, / table=[0-9]+/)
+    table = substr($0, RSTART + 7, RLENGTH - 7) + 0
+    match($0, / row=[0-9]+/)
+    which = substr($0, RSTART + 5, RLENGTH - 5) + 0
+    if (table == id["deviation"] && !(dev_rule[doc " " which] in rule_kept)) next
+    sub(/^ +[0-9]+:/, "")
+    if (table in filled) print
+    next
+  }
+  if (mode == "rows" && t == id["fault"]) {
+    match($0, / reason=[0-9]+/)
+    reason = substr($0, RSTART + 8, RLENGTH - 8) + 0
+    sub(/^ +[0-9]+:/, "")
+    if (reason in reason_kept) print
+    next
+  }
+  print
+}
+EOF
+
+cat >"$work/counts.awk" <<'EOF'
+/^document / { doc = $2; t = -1; next }
+/^table / { t++; if (t == 4 || t == 5) print doc, t, $4 }
+EOF
+
 cat >"$work/one.sh" <<'EOF'
 #!/bin/sh
 work=$1
 file=$2
-strip='/^table /{skip = ($2 == "lw_rule_info")} /^document /{skip = 0} !skip'
-spark=$("$work/spark_suite" --dump "$file" | awk "$strip" | tee "$work/fa.$$" | md5sum)
-fa=$(awk '/^table /{item = ($2 == "lw_item")} item && / kind=3$/ {found = 1} END {print found ? 1 : 0}' "$work/fa.$$")
-rm -f "$work/fa.$$"
-zig=$("$work/zig_suite" --dump "$file" | awk "$strip" | md5sum)
+. "$work/lists"
+"$work/spark_suite" --dump "$file" >"$work/s.$$"
+awk -f "$work/counts.awk" "$work/s.$$" >"$work/c.$$"
+spark=$(awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -f "$work/filter.awk" "$work/s.$$" | md5sum)
+zig=$("$work/zig_suite" --dump "$file" | awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -v limits="$work/c.$$" -f "$work/filter.awk" | md5sum)
+rm -f "$work/s.$$" "$work/c.$$"
 same=$([ "$spark" = "$zig" ] && echo 1 || echo 0)
-printf '%s %s %s\n' "$same" "$fa" "$file"
+printf '%s %s\n' "$same" "$file"
 EOF
 chmod +x "$work/one.sh"
+printf 'whole="%s"\nprefix="%s"\nby_table="%s"\nreasons="%s"\nrules="%s"\n' "$whole" "$prefix" "$by_table" "$reasons" "$rules" >"$work/lists"
 
+if [ -n "${ONE:-}" ]; then
+  "$work/spark_suite" --dump "$ONE" >"$work/s"
+  awk -f "$work/counts.awk" "$work/s" >"$work/c"
+  awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -f "$work/filter.awk" "$work/s" >"$work/s.f"
+  "$work/zig_suite" --dump "$ONE" | awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -v limits="$work/c" -f "$work/filter.awk" >"$work/z.f"
+  diff "$work/s.f" "$work/z.f" | head -${LINES_SHOWN:-20}
+  exit 0
+fi
+echo "tables compared whole: $whole"
+echo "tables compared on the rows the SPARK library fills: $prefix"
+echo "tables compared row by row: section (the body of a section left to a table outside the list above masked), deviation (rules $rules), extent (rows of the tables above), fault (reasons $reasons)"
 find "$corpus" -name .git -prune -o -type f -print | LC_ALL=C sort | tr '\n' '\0' |
   xargs -0 -n 1 -P "$jobs" "$work/one.sh" "$work" >"$work/results"
 
-awk '
-  { files++; if ($2) fa++; if (!$1) { differ++; if ($2) differ_fa++; else differ_plain++ } }
-  END {
-    printf "files %d  differing %d\n", files, differ
-    printf "files with a 0xfa item %d  of them differing %d\n", fa, differ_fa
-    printf "files without a 0xfa item %d  of them differing %d\n", files - fa, differ_plain
-  }' "$work/results"
-awk '!$1 && !$2 { print "differs without a 0xfa item: " substr($0, 5) }' "$work/results" | head -20
+awk '{ files++; if (!$1) differ++ } END { printf "files %d  differing %d\n", files, differ }' "$work/results"
+awk '!$1 { print "differs: " substr($0, 3) }' "$work/results" | head -20

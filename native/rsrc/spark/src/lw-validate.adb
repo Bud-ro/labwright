@@ -173,6 +173,8 @@ package body Lw.Validate is
      (File_Count : Big;
       Sections   : Big;
       Heaps      : Big;
+      Types      : Big;
+      Link_Lists : Big;
       Deviations : Deviation_Table;
       Order      : in out Words;
       Key        : in out Keys;
@@ -208,7 +210,14 @@ package body Lw.Validate is
             Why := On_Deviation (F_Table, I);
             return;
          end if;
-         Rows_Of := (case Against is when T_File => File_Count, when T_Section => Sections, when others => Heaps);
+         Rows_Of :=
+           (case Against is
+              when T_File => File_Count,
+              when T_Section => Sections,
+              when T_Heap => Heaps,
+              when T_Type => Types,
+              when T_Link_List => Link_Lists,
+              when others => 0);
          if Big (D.Row) >= Rows_Of then
             Why := On_Deviation (F_Row, I);
             return;
@@ -240,7 +249,8 @@ package body Lw.Validate is
    procedure Record_Form
      (Rec : Record_Row; Item_Count : Big; Pool_Len : Big; Bad : out Boolean; Field : out Record_Field)
    with
-     Post => (if not Bad and then Rec.Shape = Code (List) then Big (Rec.Value) + Big (Rec.Extent) <= Item_Count)
+     Post => (if not Bad and then Rec.Shape = Code (List) then Big (Rec.Value) + Big (Rec.Extent) <= Item_Count
+                and then (Has (Rec.Form, Short_List) or else Rec.Extent >= 1))
    is
       Form : constant U8 := Rec.Form;
       Page : constant U8 := Page_Of (Rec.Id);
@@ -281,6 +291,10 @@ package body Lw.Validate is
             end if;
             if Big (Rec.Value) + Big (Rec.Extent) > Item_Count then
                Field := F_Value;
+               return;
+            end if;
+            if not Has (Form, Short_List) and then Rec.Extent = 0 then
+               Field := F_Form;
                return;
             end if;
          when Number =>
@@ -426,6 +440,14 @@ package body Lw.Validate is
                Why := On_Record (Field, I, Rules.Record_Form);
                return;
             end if;
+            if Rec.Shape = Code (List) and then not Has (Rec.Form, Short_List)
+              and then (Items (Big (Rec.Value)).Kind = Code (Number_Fa_Item)
+                        or else (Rec.Extent = U32 (Object_Items) and then Items (Big (Rec.Value)).Kind = Code (Number_Item)
+                                 and then Items (Big (Rec.Value) + 1).Kind in Code (Oid_Item) | Code (Wide_Oid_Item)))
+            then
+               Why := On_Record (F_Form, I, Rules.Record_Form);
+               return;
+            end if;
             if Rec.Shape = Code (List) then
                for It in Big (Rec.Value) .. Big (Rec.Value) + Big (Rec.Extent) - 1 loop
                   if not Item_Fits (Items (It), Has (Rec.Form, Short_List)) then
@@ -454,6 +476,8 @@ package body Lw.Validate is
       Heaps        : Heap_Table;
       Records      : Record_Table;
       Items        : Item_Table;
+      Type_Count   : Big;
+      Link_Lists   : Big;
       Pool_Len     : Big;
       Order        : in out Words;
       Key          : in out Keys;
@@ -482,14 +506,15 @@ package body Lw.Validate is
          Why := At_Field (T_File, 0, 0, Row_Range);
          return;
       end if;
-      Check_Sections
-        (Inner_Count, Sections, Opaques, Heaps, Order, Key, Tag_Dup, Data_Seen, Name_Seen, Heap_Owned, Opaque_Owned,
-         Refused, Why);
+      Check_Deviations
+        (File_Count, Sections'Length, Heaps'Length, Type_Count, Link_Lists, Deviations, Order, Key, Dev_Dup, Refused,
+         Why);
       if Refused then
          return;
       end if;
-      Check_Deviations
-        (File_Count, Sections'Length, Heaps'Length, Deviations, Order, Key, Dev_Dup, Refused, Why);
+      Check_Sections
+        (Inner_Count, Sections, Opaques, Heaps, Order, Key, Tag_Dup, Data_Seen, Name_Seen, Heap_Owned, Opaque_Owned,
+         Refused, Why);
       if Refused then
          return;
       end if;

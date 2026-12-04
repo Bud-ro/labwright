@@ -16,6 +16,7 @@ is
    subtype All_Heaps is Heap_Table (0 .. Last);
    subtype All_Records is Record_Table (0 .. Last);
    subtype All_Items is Item_Table (0 .. Last);
+   subtype All_Extents is Extent_Table (0 .. Last);
 
    function Counted (Count : U64) return Boolean is (Count <= U32_Last);
 
@@ -118,6 +119,36 @@ is
       State           : out U32)
    with Export, Convention => C, External_Name => "lw_spark_emit";
 
+   procedure Extents
+     (Sections        : All_Sections;
+      Section_Count   : U64;
+      Deviations      : All_Deviations;
+      Deviation_Count : U64;
+      Heaps           : All_Heaps;
+      Heap_Count      : U64;
+      Records         : All_Records;
+      Record_Count    : U64;
+      Items           : All_Items;
+      Item_Count      : U64;
+      Opaques         : All_Opaques;
+      Opaque_Count    : U64;
+      Ext_Size        : All_Words;
+      Order           : in out All_Words;
+      By_Name         : in out All_Words;
+      Names           : in out All_Words;
+      Gap_Dev         : in out All_Words;
+      Word8_Dev       : in out All_Words;
+      Word16_Dev      : in out All_Words;
+      Payloads        : in out All_Words;
+      Heap_Dev        : in out All_Words;
+      Scopes          : in out All_Words;
+      Scope_Cap       : U64;
+      Marks           : in out All_Extents;
+      Mark_Cap        : U64;
+      Mark_Count      : out U64;
+      State           : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_extents";
+
    procedure Heap_Body
      (Heap_Index      : U64;
       Heaps           : All_Heaps;
@@ -153,6 +184,8 @@ is
       Record_Count    : U64;
       Items           : All_Items;
       Item_Count      : U64;
+      Type_Count      : U64;
+      Link_List_Count : U64;
       Pool_Len        : U64;
       Order           : in out All_Words;
       Key             : in out All_Keys;

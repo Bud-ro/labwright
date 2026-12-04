@@ -5,6 +5,11 @@ package Lw.Heap_Write with
   Always_Terminates
 is
 
+   Saturated : constant := 2 ** 33;
+
+   procedure Record_Len (Rec : Record_Row; Items : Item_Table; Len : out Big; Ok : out Boolean) with
+     Post => (if Ok then Len in 0 .. Saturated);
+
    procedure Body_Len
      (Records : Record_Table;
       First   : Big;

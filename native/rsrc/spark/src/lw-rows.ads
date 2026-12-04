@@ -5,11 +5,16 @@ is
    type Table_Id is
      (T_File, T_Section, T_Opaque, T_Deviation, T_Word, T_Text, T_Heap, T_Record, T_Item, T_Type_Pool, T_Type,
       T_Type_Map, T_Type_Map_Entry, T_Heap_Types, T_Data_Space, T_Data_Slot, T_Link_List, T_Link, T_Link_Part,
-      T_Fault, T_Object, T_Reference, T_Extent, T_Tag, T_Class, T_Attribute, T_Type_Code, T_Link_Kind, T_Rule);
+      T_Text_Block, T_Number_Block, T_Digest, T_Version, T_Save_Record, T_History, T_Font_Table, T_Font, T_Type_Ref,
+      T_Icon, T_Image, T_Picture, T_Picture_Chunk, T_Code, T_Tag_Store, T_Tag_Entry, T_Print, T_Metafile,
+      T_Metafile_Record, T_Text_Record, T_Fault, T_Object, T_Reference, T_Extent, T_Node, T_Terminal, T_Wire,
+      T_Wire_End, T_Wire_Segment, T_Structure, T_Frame, T_Case_Range, T_Constant, T_Control, T_Draw,
+      T_Derived_Word, T_Derived_Text, T_Tag, T_Class, T_Attribute, T_Type_Code, T_Link_Kind, T_Primitive,
+      T_Primitive_Terminal, T_Rule, T_Enum_Value);
 
    function Code (T : Table_Id) return U16 is (U16 (Table_Id'Pos (T)));
 
-   subtype Stored_Table is Table_Id range T_File .. T_Link_Part;
+   subtype Stored_Table is Table_Id range T_File .. T_Text_Record;
 
    type Wrapper is (No_Wrapper, Png_Wrapper);
 
@@ -207,6 +212,7 @@ is
       Section       : U32;
       Form          : U32;
       Pool          : U32;
+      First         : U32;
       Entries_First : U32;
       Entries_Count : U32;
    end record with
@@ -216,8 +222,9 @@ is
       Section       at 0 range 0 .. 31;
       Form          at 4 range 0 .. 31;
       Pool          at 8 range 0 .. 31;
-      Entries_First at 12 range 0 .. 31;
-      Entries_Count at 16 range 0 .. 31;
+      First         at 12 range 0 .. 31;
+      Entries_First at 16 range 0 .. 31;
+      Entries_Count at 20 range 0 .. 31;
    end record;
 
    type Type_Map_Entry_Row is record
@@ -334,6 +341,7 @@ is
       Value   : U32;
       Extent  : U32;
       Content : Span;
+      Skipped : Span;
    end record with
      Convention => C;
 
@@ -343,6 +351,7 @@ is
       Value   at 4 range 0 .. 31;
       Extent  at 8 range 0 .. 31;
       Content at 12 range 0 .. 63;
+      Skipped at 20 range 0 .. 63;
    end record;
 
    type Fault_Row is record
@@ -356,60 +365,6 @@ is
       Section at 0 range 0 .. 31;
       Offset  at 4 range 0 .. 31;
       Reason  at 8 range 0 .. 31;
-   end record;
-
-   type I16 is range -(2 ** 15) .. 2 ** 15 - 1 with
-     Size => 16;
-
-   type Edge is (Left, Top, Right, Bottom);
-
-   type Bounds is array (Edge) of I16 with
-     Convention => C, Component_Size => 16;
-
-   type Object_Row is record
-      Oid        : U32;
-      Opener     : U32;
-      Parent     : U32;
-      Subtree    : U32;
-      Class_Code : U16;
-      Heap       : U16;
-      Flags      : U32;
-      Box        : Bounds;
-      Has_Bounds : U32;
-      Label      : Span;
-      Type_Row   : U32;
-   end record with
-     Convention => C;
-
-   for Object_Row use record
-      Oid        at 0 range 0 .. 31;
-      Opener     at 4 range 0 .. 31;
-      Parent     at 8 range 0 .. 31;
-      Subtree    at 12 range 0 .. 31;
-      Class_Code at 16 range 0 .. 15;
-      Heap       at 18 range 0 .. 15;
-      Flags      at 20 range 0 .. 31;
-      Box        at 24 range 0 .. 63;
-      Has_Bounds at 32 range 0 .. 31;
-      Label      at 36 range 0 .. 63;
-      Type_Row   at 44 range 0 .. 31;
-   end record;
-
-   type Reference_Row is record
-      Owner      : U32;
-      Opener     : U32;
-      Target_Oid : U32;
-      Target     : U32;
-      Kind       : U32;
-   end record with
-     Convention => C;
-
-   for Reference_Row use record
-      Owner      at 0 range 0 .. 31;
-      Opener     at 4 range 0 .. 31;
-      Target_Oid at 8 range 0 .. 31;
-      Target     at 12 range 0 .. 31;
-      Kind       at 16 range 0 .. 31;
    end record;
 
    type Extent_Row is record
@@ -452,5 +407,9 @@ is
    type Item_Array is array (Index range <>) of Item_Row;
    subtype Item_Table is Item_Array with
        Predicate => Item_Table'First = 0;
+
+   type Extent_Array is array (Index range <>) of Extent_Row;
+   subtype Extent_Table is Extent_Array with
+       Predicate => Extent_Table'First = 0;
 
 end Lw.Rows;

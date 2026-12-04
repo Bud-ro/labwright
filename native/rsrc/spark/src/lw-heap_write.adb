@@ -7,13 +7,9 @@ package body Lw.Heap_Write is
 
    package Spec renames Lw.Heap_Spec;
 
-   Saturated : constant := 2 ** 33;
-
    function Item_Len (Kind : U32) return Big is (if Kind = Code (Wide_Oid_Item) then 1 + Wide_Oid_Len else Long_Item_Len);
 
-   procedure Record_Len (Rec : Record_Row; Items : Item_Table; Len : out Big; Ok : out Boolean) with
-     Post => (if Ok then Len in 0 .. Saturated)
-   is
+   procedure Record_Len (Rec : Record_Row; Items : Item_Table; Len : out Big; Ok : out Boolean) is
       Form : constant U8 := Rec.Form;
       Sum  : Big;
    begin

@@ -6,10 +6,11 @@ is
 
    type Rule is
      (Header_Copy, Reserved_Words, Data_Size, Data_Lead, Trailing_Bytes, Section_Gap, Descriptor_Word8,
-      Descriptor_Word16, Heap_Length, Row_Range, Span_Range, Table_Code, File_Row, Block_Order, Data_Order,
-      Name_Order, Section_Body, Deviation_Target, Heap_Records, Record_Scope, Record_Form, Item_Form);
+      Descriptor_Word16, Heap_Length, Type_Length, Link_Count, Link_Terminator, Row_Range, Span_Range, Table_Code,
+      File_Row, Block_Order, Data_Order, Name_Order, Section_Body, Deviation_Target, Heap_Records, Record_Scope,
+      Record_Form, Item_Form, Typed_Form);
 
-   subtype Deviation_Rule is Rule range Header_Copy .. Heap_Length;
+   subtype Deviation_Rule is Rule range Header_Copy .. Link_Terminator;
 
    subtype File_Rule is Rule range Header_Copy .. Trailing_Bytes;
 
@@ -23,12 +24,15 @@ is
    Header_Len : constant := 32;
    Reserved_Len : constant := 12;
    Word_Len : constant := 4;
+   Half_Word_Len : constant := 2;
 
    function Target (R : Deviation_Rule) return Table_Id is
      (case R is
         when File_Rule => T_File,
         when Section_Gap | Descriptor_Word8 | Descriptor_Word16 => T_Section,
-        when Heap_Length => T_Heap);
+        when Heap_Length => T_Heap,
+        when Type_Length => T_Type,
+        when Link_Count | Link_Terminator => T_Link_List);
 
    function Fixed_Len (R : Deviation_Rule) return Boolean is (R not in Data_Lead | Trailing_Bytes | Section_Gap);
 
@@ -36,13 +40,16 @@ is
      (case R is
         when Header_Copy => Header_Len,
         when Reserved_Words => Reserved_Len,
+        when Type_Length | Link_Terminator => Half_Word_Len,
         when others => Word_Len)
    with Pre => Fixed_Len (R);
 
    type Fault_Reason is
      (Heap_Too_Short, Heap_Truncated, Heap_Unknown_Lead, Heap_Marker, Heap_List_Lead, Heap_Item_Tag,
       Heap_Wide_Escape, Heap_Reference_Form, Heap_Close_List, Heap_Close_Unopened, Heap_Close_Mismatch,
-      Nested_File_Refused);
+      Nested_File_Refused, Types_Undecoded, Reencode_Differs, Type_Map_Undecoded, Heap_Types_Undecoded,
+      Link_Undecoded, Link_Stopped, Data_Space_No_Context, Data_Space_Undecoded, Data_Space_Stopped,
+      Declared_Undecoded);
 
    function Code (R : Fault_Reason) return U32 is (U32 (Fault_Reason'Pos (R)));
 

@@ -285,6 +285,70 @@ package body Lw.Exports is
       State := Emit_Code (Result);
    end Emit;
 
+   procedure Extents
+     (Sections        : All_Sections;
+      Section_Count   : U64;
+      Deviations      : All_Deviations;
+      Deviation_Count : U64;
+      Heaps           : All_Heaps;
+      Heap_Count      : U64;
+      Records         : All_Records;
+      Record_Count    : U64;
+      Items           : All_Items;
+      Item_Count      : U64;
+      Opaques         : All_Opaques;
+      Opaque_Count    : U64;
+      Ext_Size        : All_Words;
+      Order           : in out All_Words;
+      By_Name         : in out All_Words;
+      Names           : in out All_Words;
+      Gap_Dev         : in out All_Words;
+      Word8_Dev       : in out All_Words;
+      Word16_Dev      : in out All_Words;
+      Payloads        : in out All_Words;
+      Heap_Dev        : in out All_Words;
+      Scopes          : in out All_Words;
+      Scope_Cap       : U64;
+      Marks           : in out All_Extents;
+      Mark_Cap        : U64;
+      Mark_Count      : out U64;
+      State           : out U32)
+   is
+      Count  : Big;
+      Result : Lw.Emit.Status;
+   begin
+      Mark_Count := 0;
+      if not (Counted (Section_Count) and then Counted (Deviation_Count) and then Counted (Heap_Count)
+              and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Opaque_Count)
+              and then Counted (Scope_Cap) and then Counted (Mark_Cap))
+      then
+         State := Emit_Code (Lw.Emit.Invalid);
+         return;
+      end if;
+      Lw.Emit.Extents
+        (Sections (0 .. Last_Of (Section_Count)),
+         Deviations (0 .. Last_Of (Deviation_Count)),
+         Heaps (0 .. Last_Of (Heap_Count)),
+         Records (0 .. Last_Of (Record_Count)),
+         Items (0 .. Last_Of (Item_Count)),
+         Opaques (0 .. Last_Of (Opaque_Count)),
+         Ext_Size (0 .. Last_Of (Section_Count)),
+         Order (0 .. Last_Of (Section_Count)),
+         By_Name (0 .. Last_Of (Section_Count)),
+         Names (0 .. Last_Of (Section_Count)),
+         Gap_Dev (0 .. Last_Of (Section_Count)),
+         Word8_Dev (0 .. Last_Of (Section_Count)),
+         Word16_Dev (0 .. Last_Of (Section_Count)),
+         Payloads (0 .. Last_Of (Section_Count)),
+         Heap_Dev (0 .. Last_Of (Heap_Count)),
+         Scopes (0 .. Last_Of (Scope_Cap)),
+         Marks (0 .. Last_Of (Mark_Cap)),
+         Count,
+         Result);
+      Mark_Count := U64 (Count);
+      State := Emit_Code (Result);
+   end Extents;
+
    procedure Heap_Body
      (Heap_Index      : U64;
       Heaps           : All_Heaps;
@@ -349,6 +413,8 @@ package body Lw.Exports is
       Record_Count    : U64;
       Items           : All_Items;
       Item_Count      : U64;
+      Type_Count      : U64;
+      Link_List_Count : U64;
       Pool_Len        : U64;
       Order           : in out All_Words;
       Key             : in out All_Keys;
@@ -369,7 +435,8 @@ package body Lw.Exports is
       Why := No_Refusal;
       if not (Counted (File_Count) and then Counted (Inner_Count) and then Counted (Section_Count)
               and then Counted (Opaque_Count) and then Counted (Deviation_Count) and then Counted (Heap_Count)
-              and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Pool_Len))
+              and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Pool_Len)
+              and then Counted (Type_Count) and then Counted (Link_List_Count))
       then
          return;
       end if;
@@ -383,6 +450,8 @@ package body Lw.Exports is
          Heaps (0 .. Last_Of (Heap_Count)),
          Records (0 .. Last_Of (Record_Count)),
          Items (0 .. Last_Of (Item_Count)),
+         Big (Type_Count),
+         Big (Link_List_Count),
          Big (Pool_Len),
          Order (0 .. Last_Of (Widest)),
          Key (0 .. Last_Of (Widest)),

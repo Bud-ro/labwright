@@ -49,4 +49,27 @@ is
       Total      : out Big;
       State      : out Status);
 
+   procedure Extents
+     (Sections   : Section_Table;
+      Deviations : Deviation_Table;
+      Heaps      : Heap_Table;
+      Records    : Record_Table;
+      Items      : Item_Table;
+      Opaques    : Opaque_Table;
+      Ext_Len    : Words;
+      Order      : in out Words;
+      By_Name    : in out Words;
+      Names      : in out Words;
+      Gap_Dev    : in out Words;
+      Word8_Dev  : in out Words;
+      Word16_Dev : in out Words;
+      Payloads   : in out Words;
+      Heap_Dev   : in out Words;
+      Scopes     : in out Words;
+      Marks      : in out Extent_Table;
+      Mark_Count : out Big;
+      State      : out Status)
+   with
+     Post => Mark_Count in 0 .. Marks'Length;
+
 end Lw.Emit;
