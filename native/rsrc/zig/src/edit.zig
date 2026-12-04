@@ -1,0 +1,354 @@
+const std = @import("std");
+const rows = @import("rows.zig");
+const rules = @import("rules.zig");
+const doc_file = @import("doc.zig");
+const heap = @import("heap.zig");
+const Doc = doc_file.Doc;
+const Block = doc_file.Block;
+const Pool = doc_file.Pool;
+const Table = rows.Table;
+const Span = rows.Span;
+const Rule = rules.Rule;
+const Refusal = rows.Refusal;
+const Shape = rows.Shape;
+const Form = rows.Form;
+const ItemKind = rows.ItemKind;
+const gpa = doc_file.gpa;
+
+pub const Edit = struct {
+    base: *Doc,
+    tables: [Table.count]?*Block = @splat(null),
+    replaced: [Table.count]bool = @splat(false),
+    pool: ?std.ArrayList(u8) = null,
+    failed: bool = false,
+
+    pub fn begin(base: *Doc) error{OutOfMemory}!*Edit {
+        const e = try gpa.create(Edit);
+        base.retain();
+        e.* = .{ .base = base };
+        return e;
+    }
+
+    pub fn abort(e: *Edit) void {
+        for (e.tables) |t| if (t) |block| block.release();
+        if (e.pool) |*p| p.deinit(gpa);
+        e.base.release();
+        gpa.destroy(e);
+    }
+
+    pub fn bytes(e: *Edit, data: []const u8) Span {
+        const failure: Span = .{ .at = rows.none, .len = 0 };
+        if (e.pool == null) {
+            var list: std.ArrayList(u8) = .empty;
+            list.appendSlice(gpa, e.base.poolBytes()) catch {
+                e.failed = true;
+                return failure;
+            };
+            e.pool = list;
+        }
+        const pool = &e.pool.?;
+        const at = pool.items.len;
+        if (at + data.len > std.math.maxInt(u32)) {
+            e.failed = true;
+            return failure;
+        }
+        pool.appendSlice(gpa, data) catch {
+            e.failed = true;
+            return failure;
+        };
+        return .{ .at = @intCast(at), .len = @intCast(data.len) };
+    }
+
+    pub fn table(e: *Edit, raw: u16, data: ?*const anyopaque, count: u32) rows.Status {
+        const t = Table.of(raw) orelse return .invalid_edit;
+        if (!t.isStored()) return .invalid_edit;
+        const size = @as(u64, count) * rows.rowSize(t);
+        if (size > std.math.maxInt(u32)) return .too_large;
+        if (size != 0 and data == null) return .invalid_edit;
+        const src: []const u8 = if (size == 0) &.{} else @as([*]const u8, @ptrCast(data.?))[0..@intCast(size)];
+        const block = Block.copy(src, count) catch return .out_of_memory;
+        if (e.tables[raw]) |old| old.release();
+        e.tables[raw] = block;
+        e.replaced[raw] = true;
+        return .ok;
+    }
+
+    pub fn commit(e: *Edit, out: **Doc, refusal: ?*Refusal) rows.Status {
+        defer e.abort();
+        if (e.failed) return .out_of_memory;
+        const doc = gpa.create(Doc) catch return .out_of_memory;
+        doc.* = .{ .refs = .init(1), .tables = @splat(null), .pool = null, .inners = null };
+        const base = e.base;
+        for (0..Table.count) |i| {
+            if (e.replaced[i]) {
+                doc.tables[i] = e.tables[i];
+                e.tables[i] = null;
+            } else if (base.tables[i]) |block| {
+                doc.tables[i] = block.retain();
+            }
+        }
+        if (e.replaced[Table.section.id()]) {
+            if (doc.tables[Table.fault.id()]) |faults| faults.release();
+            doc.tables[Table.fault.id()] = null;
+        }
+        if (e.pool) |*list| {
+            const owned = list.toOwnedSlice(gpa) catch {
+                doc.release();
+                return .out_of_memory;
+            };
+            e.pool = null;
+            doc.pool = Pool.create(owned) catch {
+                doc.release();
+                return .out_of_memory;
+            };
+        } else if (base.pool) |pool| {
+            doc.pool = pool.retain();
+        }
+        if (base.inners) |inners| doc.inners = inners.retain();
+        const found = validate(doc) catch {
+            doc.release();
+            return .out_of_memory;
+        };
+        if (found) |r| {
+            if (refusal) |dst| dst.* = r;
+            doc.release();
+            return .invalid_edit;
+        }
+        out.* = doc;
+        return .ok;
+    }
+};
+
+fn fieldIndex(t: Table, name: []const u8) u16 {
+    const info = rows.lw_describe(t.id()).?;
+    for (info.fields[0..info.field_count], 0..) |f, i| {
+        if (std.mem.eql(u8, std.mem.span(f.name), name)) return @intCast(i);
+    }
+    unreachable;
+}
+
+fn refuse(t: Table, field: []const u8, row: usize, rule: Rule) Refusal {
+    return .{ .table = t.id(), .field = fieldIndex(t, field), .row = @intCast(row), .rule = rule.id() };
+}
+
+fn read(comptime T: type, row: []const u8, at: usize) T {
+    return std.mem.readInt(T, row[at..][0..@sizeOf(T)], @import("builtin").cpu.arch.endian());
+}
+
+fn rowBytes(doc: *const Doc, t: Table) []const u8 {
+    const block = doc.tables[t.id()] orelse return &.{};
+    return block.bytes;
+}
+
+fn generic(doc: *const Doc) ?Refusal {
+    const pool_len: u64 = doc.poolBytes().len;
+    for (0..Table.stored_count) |ti| {
+        const t: Table = @fromBackingInt(@as(u16, @intCast(ti)));
+        const info = rows.lw_describe(t.id()).?;
+        const size = info.row_size;
+        const all = rowBytes(doc, t);
+        const n = doc.count(t);
+        for (0..n) |r| {
+            const row = all[r * size ..][0..size];
+            for (info.fields[0..info.field_count], 0..) |f, fi| {
+                const bad: ?Rule = switch (@as(rows.FieldType, @fromBackingInt(f.type))) {
+                    .row => blk: {
+                        const v = read(u32, row, f.offset);
+                        break :blk if (v != rows.none and v >= doc.count(@fromBackingInt(f.refers))) .row_range else null;
+                    },
+                    .rows => blk: {
+                        const first: u64 = read(u32, row, f.offset);
+                        const count: u64 = read(u32, row, f.offset + 4);
+                        break :blk if (first + count > doc.count(@fromBackingInt(f.refers))) .row_range else null;
+                    },
+                    .span, .undecoded, .text => blk: {
+                        const at: u64 = read(u32, row, f.offset);
+                        const len: u64 = read(u32, row, f.offset + 4);
+                        break :blk if (at + len > pool_len) .span_range else null;
+                    },
+                    .table => if (read(u16, row, f.offset) >= Table.count) .table_code else null,
+                    else => null,
+                };
+                if (bad) |rule| return .{ .table = t.id(), .field = @intCast(fi), .row = @intCast(r), .rule = rule.id() };
+            }
+        }
+    }
+    return null;
+}
+
+pub fn validate(doc: *const Doc) error{OutOfMemory}!?Refusal {
+    if (generic(doc)) |r| return r;
+    if (doc.count(.file) != 1) return .{ .table = Table.file.id(), .field = 0, .row = 0, .rule = Rule.file_row.id() };
+    if (try sections(doc)) |r| return r;
+    if (try deviations(doc)) |r| return r;
+    if (try heaps(doc)) |r| return r;
+    return null;
+}
+
+fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
+    const all = doc.get(.section);
+    if (all.len == 0) return .{ .table = Table.section.id(), .field = 0, .row = 0, .rule = Rule.block_order.id() };
+    var seen_tags: std.AutoHashMapUnmanaged(u32, void) = .empty;
+    defer seen_tags.deinit(gpa);
+    const data_seen = try gpa.alloc(bool, all.len);
+    defer gpa.free(data_seen);
+    @memset(data_seen, false);
+    var named: usize = 0;
+    for (all) |s| {
+        if (s.name_order != rows.none) named += 1;
+    }
+    const name_seen = try gpa.alloc(bool, named);
+    defer gpa.free(name_seen);
+    @memset(name_seen, false);
+    const heap_owned = try gpa.alloc(bool, doc.count(.heap));
+    defer gpa.free(heap_owned);
+    @memset(heap_owned, false);
+    const opaque_owned = try gpa.alloc(bool, doc.count(.@"opaque"));
+    defer gpa.free(opaque_owned);
+    @memset(opaque_owned, false);
+    const heaps_rows = doc.get(.heap);
+    for (all, 0..) |s, r| {
+        if (r == 0 or all[r - 1].tag != s.tag) {
+            if ((try seen_tags.getOrPut(gpa, s.tag)).found_existing) return refuse(.section, "tag", r, .block_order);
+        }
+        if (s.data_order >= all.len or data_seen[s.data_order]) return refuse(.section, "data_order", r, .data_order);
+        data_seen[s.data_order] = true;
+        if (s.name_order == rows.none) {
+            if (s.name.len != 0) return refuse(.section, "name", r, .name_order);
+        } else {
+            if (s.name_order >= named or name_seen[s.name_order]) return refuse(.section, "name_order", r, .name_order);
+            if (s.name.len > std.math.maxInt(u8)) return refuse(.section, "name", r, .name_order);
+            name_seen[s.name_order] = true;
+        }
+        if (s.compressed > 1) return refuse(.section, "compressed", r, .section_body);
+        switch (Table.of(s.body_table) orelse return refuse(.section, "body_table", r, .section_body)) {
+            .heap => {
+                if (s.body >= heap_owned.len or heap_owned[s.body] or heaps_rows[s.body].section != r) return refuse(.section, "body", r, .section_body);
+                heap_owned[s.body] = true;
+            },
+            .@"opaque" => {
+                if (s.body >= opaque_owned.len or opaque_owned[s.body]) return refuse(.section, "body", r, .section_body);
+                opaque_owned[s.body] = true;
+            },
+            .file => if (s.body >= doc.innerCount()) return refuse(.section, "body", r, .section_body),
+            else => return refuse(.section, "body_table", r, .section_body),
+        }
+    }
+    for (heap_owned, 0..) |o, r| if (!o) return refuse(.heap, "section", r, .section_body);
+    for (opaque_owned, 0..) |o, r| if (!o) return refuse(.@"opaque", "bytes", r, .section_body);
+    return null;
+}
+
+fn deviations(doc: *const Doc) error{OutOfMemory}!?Refusal {
+    var seen: std.AutoHashMapUnmanaged(u64, void) = .empty;
+    defer seen.deinit(gpa);
+    for (doc.get(.deviation), 0..) |d, r| {
+        const rule = Rule.of(d.rule) orelse return refuse(.deviation, "rule", r, .deviation_target);
+        if (!rule.isDeviation()) return refuse(.deviation, "rule", r, .deviation_target);
+        const target = rule.table() orelse return refuse(.deviation, "rule", r, .deviation_target);
+        if (d.table != target.id()) return refuse(.deviation, "table", r, .deviation_target);
+        if (d.row >= doc.count(target)) return refuse(.deviation, "row", r, .deviation_target);
+        if (rule.deviationLen()) |len| if (d.bytes.len != len) return refuse(.deviation, "bytes", r, .deviation_target);
+        if ((try seen.getOrPut(gpa, @as(u64, d.rule) << 32 | d.row)).found_existing) return refuse(.deviation, "rule", r, .deviation_target);
+    }
+    return null;
+}
+
+fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
+    const records = doc.get(.record);
+    const items = doc.get(.item);
+    const pool_len = doc.poolBytes().len;
+    var running: u32 = 0;
+    var stack: std.ArrayList(u32) = .empty;
+    defer stack.deinit(gpa);
+    for (doc.get(.heap), 0..) |h, hr| {
+        if (h.records_first != running) return refuse(.heap, "records", hr, .heap_records);
+        running += h.records_count;
+        const last = h.records_first + h.records_count;
+        stack.clearRetainingCapacity();
+        for (h.records_first..last) |i| {
+            const rec = records[i];
+            while (stack.getLastOrNull()) |top| {
+                if (records[top].end > i) break;
+                _ = stack.pop();
+            }
+            const limit = if (stack.getLastOrNull()) |top| records[top].end else last;
+            const form: Form = @bitCast(rec.form);
+            if (heap.opens(rec.shape)) {
+                if (rec.end <= i or rec.end > limit) return refuse(.record, "end", i, .record_scope);
+                if (form.unclosed) {
+                    if (rec.end != last) return refuse(.record, "end", i, .record_scope);
+                    if (stack.getLastOrNull()) |top| if (!@as(Form, @bitCast(records[top].form)).unclosed) return refuse(.record, "form", i, .record_scope);
+                }
+                try stack.append(gpa, @intCast(i));
+            } else if (rec.end != i + 1) return refuse(.record, "end", i, .record_scope);
+            if (recordForm(rec, items, pool_len)) |field| return refuse(.record, field, i, .record_form);
+            if (rec.shape == @backingInt(Shape.list)) {
+                for (rec.value..rec.value + rec.extent) |it| {
+                    if (!itemFits(items[it], form.short_list)) return refuse(.item, "kind", it, .item_form);
+                }
+            }
+        }
+    }
+    if (running != records.len) return refuse(.heap, "records", doc.count(.heap) -| 1, .heap_records);
+    return null;
+}
+
+fn itemFits(item: rows.Item, short: bool) bool {
+    return switch (@as(ItemKind, @fromBackingInt(item.kind))) {
+        .number => item.value <= std.math.maxInt(u16),
+        .oid => !short and item.value < heap.narrow_limit,
+        .wide_oid => !short,
+        _ => false,
+    };
+}
+
+fn recordForm(rec: rows.Record, items: []const rows.Item, pool_len: usize) ?[]const u8 {
+    if (rec.id > heap.max_id) return "id";
+    const form: Form = @bitCast(rec.form);
+    if (form.reserved != 0) return "form";
+    const page = heap.pageOf(rec.id);
+    const allowed: Form = switch (@as(Shape, @fromBackingInt(rec.shape))) {
+        .object => .{ .wide_oid = true, .unclosed = true },
+        .list => .{ .short_list = true, .unclosed = true },
+        .number => .{ .flag_set = true },
+        .bytes => .{ .long_length = true, .opcode = true },
+        .reference => .{ .wide_oid = true },
+        .token => .{},
+        _ => return "shape",
+    };
+    if (@as(u8, @bitCast(form)) & ~@as(u8, @bitCast(allowed)) != 0) return "form";
+    switch (@as(Shape, @fromBackingInt(rec.shape))) {
+        .object => {
+            if (rec.extent > heap.max_class) return "extent";
+            if (form.wide_oid and rec.value >= heap.narrow_limit) return "form";
+        },
+        .list => {
+            if (rec.extent > heap.max_list_items) return "extent";
+            if (@as(u64, rec.value) + rec.extent > items.len) return "value";
+        },
+        .number => {
+            if (page > heap.max_number_page) return "id";
+            if (rec.extent > heap.max_number_width) return "extent";
+            if (form.flag_set) {
+                if (rec.extent != 0 or rec.value != heap.flag_set_value) return "form";
+            } else if (rec.extent < heap.max_number_width and rec.value >> @intCast(rec.extent * 8) != 0) return "value";
+        },
+        .bytes => {
+            if (page > heap.max_number_page) return "id";
+            if (form.opcode != (page == 0)) return "form";
+            if (@as(u64, rec.value) + rec.extent > pool_len) return "value";
+            if (page == 1 and (rec.extent > heap.escaped_len or form.long_length)) return "extent";
+            if (rec.extent > heap.max_escaped) return "extent";
+            if (form.long_length and rec.extent >= heap.escaped_len) return "form";
+        },
+        .reference => {
+            if (form.wide_oid and rec.value >= heap.narrow_limit) return "form";
+        },
+        .token => {
+            if (rec.value > std.math.maxInt(u8) or !heap.isTokenLead(@intCast(rec.value)) or rec.value & heap.lead.page_mask != page) return "value";
+        },
+        _ => return "shape",
+    }
+    return null;
+}

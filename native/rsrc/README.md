@@ -1,0 +1,51 @@
+# labwright_rsrc
+
+A native library that reads, writes and edits LabVIEW RSRC files (VIs, controls, libraries, menus,
+and the PNG snippets that carry a VI). Its whole interface is the C header
+`include/labwright_rsrc.h`: a parsed file is an immutable document of typed tables, `lw_emit` writes
+the file back from the stored tables alone, and an edit makes a new document by replacing whole
+tables while sharing the rest.
+
+For every file `lw_parse` accepts, `lw_emit(doc, LW_EMIT_INFLATED)` equals the input with every
+compressed section replaced by its inflated body. Where a file departs from a rule the writer
+applies, the departure is a row of `LW_T_DEVIATION`; `lw_rows(NULL, LW_T_RULE, &n)` lists the rules.
+
+Tables filled today: `LW_T_FILE`, `LW_T_SECTION`, `LW_T_OPAQUE`, `LW_T_DEVIATION`, `LW_T_HEAP`,
+`LW_T_RECORD`, `LW_T_ITEM`, `LW_T_FAULT` and the catalogue `LW_T_RULE`. Every section other than a
+`BDHb` or `FPHb` heap is opaque, except a section whose body is a whole RSRC image, which is a nested
+document read with `lw_open`.
+
+Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the
+corpus byte for byte, and this library deliberately does not try to.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `include/labwright_rsrc.h` | the API and every row type |
+| `schema/labwright_rsrc_schema.c` | `lw_describe`, `lw_table_count`, `lw_abi`: every table and field, in plain C11 |
+| `zig/` | the implementation in Zig, with its unit tests |
+| `conformance/` | a C11 suite that holds any implementation of the header to the round trip |
+
+## Build and test
+
+Needs Zig 0.17.1 and the libdeflate development package.
+
+```sh
+cd zig
+zig build -Doptimize=ReleaseFast   # zig-out/lib: liblabwright_rsrc.a and liblabwright_rsrc.so
+zig build test
+```
+
+The conformance suite builds against the Zig library and walks a directory of files:
+
+```sh
+conformance/run.sh CORPUS_DIR               # every check, then a summary; non-zero exit on any failure
+conformance/run.sh --dump FILE              # every table of one file as stable text
+conformance/run.sh --parse-only CORPUS_DIR  # parse alone, timed
+```
+
+For each accepted file it checks that the inflated emission equals its own reference inflation of
+the input, that parsing that emission emits it again, that the stored emission parses back to the
+same inflated bytes, that an identity edit commits and emits the same bytes, and the same of every
+nested document. Directories named `.git` are skipped.

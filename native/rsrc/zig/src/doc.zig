@@ -1,0 +1,201 @@
+const std = @import("std");
+const rows = @import("rows.zig");
+const rules = @import("rules.zig");
+const Table = rows.Table;
+const Span = rows.Span;
+const Refs = std.atomic.Value(u32);
+
+pub const gpa = std.heap.c_allocator;
+pub const row_align = 4;
+
+comptime {
+    for (0..Table.stored_count + 1) |i| {
+        const t: Table = @fromBackingInt(i);
+        if (@alignOf(t.Row()) != row_align) @compileError("a stored row is not 4-aligned");
+    }
+}
+
+pub const Block = struct {
+    refs: Refs,
+    count: u32,
+    bytes: []align(row_align) u8,
+
+    pub fn fromSlice(comptime T: type, items: []T) error{OutOfMemory}!*Block {
+        const block = gpa.create(Block) catch {
+            gpa.free(items);
+            return error.OutOfMemory;
+        };
+        block.* = .{ .refs = .init(1), .count = @intCast(items.len), .bytes = std.mem.sliceAsBytes(items) };
+        return block;
+    }
+
+    pub fn copy(bytes: []const u8, count: u32) error{OutOfMemory}!*Block {
+        const owned = try gpa.alignedAlloc(u8, .fromByteUnits(row_align), bytes.len);
+        @memcpy(owned, bytes);
+        const block = gpa.create(Block) catch {
+            gpa.free(owned);
+            return error.OutOfMemory;
+        };
+        block.* = .{ .refs = .init(1), .count = count, .bytes = owned };
+        return block;
+    }
+
+    pub fn retain(block: *Block) *Block {
+        _ = block.refs.fetchAdd(1, .monotonic);
+        return block;
+    }
+
+    pub fn release(block: *Block) void {
+        if (block.refs.fetchSub(1, .acq_rel) != 1) return;
+        gpa.free(block.bytes);
+        gpa.destroy(block);
+    }
+};
+
+pub const Pool = struct {
+    refs: Refs,
+    bytes: []u8,
+
+    pub fn retain(pool: *Pool) *Pool {
+        _ = pool.refs.fetchAdd(1, .monotonic);
+        return pool;
+    }
+
+    pub fn release(pool: *Pool) void {
+        if (pool.refs.fetchSub(1, .acq_rel) != 1) return;
+        gpa.free(pool.bytes);
+        gpa.destroy(pool);
+    }
+
+    pub fn create(bytes: []u8) error{OutOfMemory}!*Pool {
+        const pool = gpa.create(Pool) catch {
+            gpa.free(bytes);
+            return error.OutOfMemory;
+        };
+        pool.* = .{ .refs = .init(1), .bytes = bytes };
+        return pool;
+    }
+};
+
+pub const Inners = struct {
+    refs: Refs,
+    docs: []*Doc,
+
+    pub fn retain(inners: *Inners) *Inners {
+        _ = inners.refs.fetchAdd(1, .monotonic);
+        return inners;
+    }
+
+    pub fn release(inners: *Inners) void {
+        if (inners.refs.fetchSub(1, .acq_rel) != 1) return;
+        for (inners.docs) |inner| inner.release();
+        gpa.free(inners.docs);
+        gpa.destroy(inners);
+    }
+};
+
+pub const Doc = struct {
+    refs: Refs,
+    tables: [Table.count]?*Block,
+    pool: ?*Pool,
+    inners: ?*Inners,
+
+    pub fn retain(doc: *Doc) void {
+        _ = doc.refs.fetchAdd(1, .monotonic);
+    }
+
+    pub fn release(doc: *Doc) void {
+        if (doc.refs.fetchSub(1, .acq_rel) != 1) return;
+        for (doc.tables) |table| if (table) |block| block.release();
+        if (doc.pool) |pool| pool.release();
+        if (doc.inners) |inners| inners.release();
+        gpa.destroy(doc);
+    }
+
+    pub fn get(doc: *const Doc, comptime t: Table) []const t.Row() {
+        const block = doc.tables[t.id()] orelse return &.{};
+        const ptr: [*]const t.Row() = @ptrCast(block.bytes.ptr);
+        return ptr[0..block.count];
+    }
+
+    pub fn count(doc: *const Doc, t: Table) u32 {
+        const block = doc.tables[t.id()] orelse return 0;
+        return block.count;
+    }
+
+    pub fn poolBytes(doc: *const Doc) []const u8 {
+        const pool = doc.pool orelse return &.{};
+        return pool.bytes;
+    }
+
+    pub fn bytesOf(doc: *const Doc, span: Span) []const u8 {
+        return doc.poolBytes()[span.at..][0..span.len];
+    }
+
+    pub fn inner(doc: *const Doc, index: u32) ?*Doc {
+        const inners = doc.inners orelse return null;
+        return if (index < inners.docs.len) inners.docs[index] else null;
+    }
+
+    pub fn innerCount(doc: *const Doc) usize {
+        const inners = doc.inners orelse return 0;
+        return inners.docs.len;
+    }
+};
+
+pub const Builder = struct {
+    file: std.ArrayList(rows.File) = .empty,
+    section: std.ArrayList(rows.Section) = .empty,
+    @"opaque": std.ArrayList(rows.Opaque) = .empty,
+    deviation: std.ArrayList(rows.Deviation) = .empty,
+    heap: std.ArrayList(rows.Heap) = .empty,
+    record: std.ArrayList(rows.Record) = .empty,
+    item: std.ArrayList(rows.Item) = .empty,
+    fault: std.ArrayList(rows.Fault) = .empty,
+    pool: std.ArrayList(u8) = .empty,
+    inners: std.ArrayList(*Doc) = .empty,
+
+    const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault };
+
+    pub fn deinit(b: *Builder) void {
+        inline for (filled) |t| @field(b, @tagName(t)).deinit(gpa);
+        b.pool.deinit(gpa);
+        for (b.inners.items) |d| d.release();
+        b.inners.deinit(gpa);
+    }
+
+    pub fn bytes(b: *Builder, data: []const u8) error{ OutOfMemory, TooLarge }!Span {
+        const at = b.pool.items.len;
+        if (at + data.len > std.math.maxInt(u32)) return error.TooLarge;
+        try b.pool.appendSlice(gpa, data);
+        return .{ .at = @intCast(at), .len = @intCast(data.len) };
+    }
+
+    pub fn deviate(b: *Builder, rule: rules.Rule, table: Table, row: u32, data: []const u8) error{ OutOfMemory, TooLarge }!void {
+        const span = try b.bytes(data);
+        try b.deviation.append(gpa, .{ .rule = rule.id(), .table = table.id(), .row = row, .bytes = span });
+    }
+
+    pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {
+        const doc = try gpa.create(Doc);
+        doc.* = .{ .refs = .init(1), .tables = @splat(null), .pool = null, .inners = null };
+        errdefer doc.release();
+        inline for (filled) |t| {
+            const list = &@field(b, @tagName(t));
+            if (list.items.len != 0) {
+                const items = try list.toOwnedSlice(gpa);
+                doc.tables[t.id()] = try Block.fromSlice(t.Row(), items);
+            }
+        }
+        if (b.pool.items.len != 0) doc.pool = try Pool.create(try b.pool.toOwnedSlice(gpa));
+        if (b.inners.items.len != 0) {
+            const inners = try gpa.create(Inners);
+            inners.* = .{ .refs = .init(1), .docs = b.inners.toOwnedSlice(gpa) catch |e| {
+                gpa.destroy(inners);
+                return e;
+            } };
+            doc.inners = inners;
+        }
+        return doc;
+    }
+};

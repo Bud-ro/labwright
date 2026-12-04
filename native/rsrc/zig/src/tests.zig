@@ -1,0 +1,428 @@
+const std = @import("std");
+const testing = std.testing;
+const rows = @import("rows.zig");
+const rules = @import("rules.zig");
+const doc_file = @import("doc.zig");
+const abi = @import("abi.zig");
+const heap = @import("heap.zig");
+const parse = @import("parse.zig");
+const envelope = @import("envelope.zig");
+const png = @import("png.zig");
+const Doc = doc_file.Doc;
+const Table = rows.Table;
+const gpa = testing.allocator;
+
+const Section = struct { tag: *const [4]u8, id: i32 = 0, name: ?[]const u8 = null, payload: []const u8 };
+
+const Image = struct {
+    sections: []const Section,
+    copy: ?[parse.header_len]u8 = null,
+    reserved: [3]u32 = parse.info.reserved_words,
+    gap: ?[]const u8 = null,
+    trailing: []const u8 = "",
+    word16: u32 = 0,
+
+    fn build(img: Image) ![]u8 {
+        var out: std.ArrayList(u8) = .empty;
+        errdefer out.deinit(gpa);
+        try out.appendNTimes(gpa, 0, parse.header_len);
+        const rels = try gpa.alloc(u32, img.sections.len);
+        defer gpa.free(rels);
+        for (img.sections, 0..) |s, i| {
+            rels[i] = @intCast(out.items.len - parse.data_offset);
+            try be(&out, @intCast(s.payload.len));
+            try out.appendSlice(gpa, s.payload);
+            if (i == 0 and img.gap != null) try out.appendSlice(gpa, img.gap.?) else try out.appendNTimes(gpa, 0, parse.padLen(out.items.len));
+        }
+        const info_offset = out.items.len;
+        try out.appendNTimes(gpa, 0, parse.header_len);
+        for (img.reserved) |w| try be(&out, w);
+        try be(&out, parse.info.block_list);
+        const name_rel_at = out.items.len;
+        try be(&out, 0);
+        var tags: std.ArrayList([4]u8) = .empty;
+        defer tags.deinit(gpa);
+        for (img.sections) |s| if (tags.items.len == 0 or !std.mem.eql(u8, &tags.items[tags.items.len - 1], s.tag)) try tags.append(gpa, s.tag.*);
+        try be(&out, @intCast(tags.items.len - 1));
+        var desc_rel: u32 = @intCast(parse.word + tags.items.len * parse.block_entry.size);
+        for (tags.items) |t| {
+            var n: u32 = 0;
+            for (img.sections) |s| n += @intFromBool(std.mem.eql(u8, s.tag, &t));
+            try out.appendSlice(gpa, &t);
+            try be(&out, n - 1);
+            try be(&out, desc_rel);
+            desc_rel += n * parse.descriptor.size;
+        }
+        var name_at: u32 = 0;
+        for (img.sections, 0..) |s, i| {
+            try be(&out, @bitCast(s.id));
+            if (s.name) |n| {
+                try be(&out, name_at);
+                name_at += @intCast(1 + n.len);
+            } else try be(&out, parse.unnamed);
+            try be(&out, 0);
+            try be(&out, rels[i]);
+            try be(&out, img.word16);
+        }
+        std.mem.writeInt(u32, out.items[name_rel_at..][0..4], @intCast(out.items.len - info_offset), .big);
+        for (img.sections) |s| if (s.name) |n| {
+            try out.append(gpa, @intCast(n.len));
+            try out.appendSlice(gpa, n);
+        };
+        const info_size = out.items.len - info_offset;
+        try out.appendSlice(gpa, img.trailing);
+        const h = out.items[0..parse.header_len];
+        @memcpy(h[0..parse.magic.len], parse.magic);
+        std.mem.writeInt(u16, h[parse.header.format..][0..2], 3, .big);
+        @memcpy(h[parse.header.kind..][0..4], "LVIN");
+        @memcpy(h[parse.header.creator..][0..4], "LBVW");
+        std.mem.writeInt(u32, h[parse.header.info_offset..][0..4], @intCast(info_offset), .big);
+        std.mem.writeInt(u32, h[parse.header.info_size..][0..4], @intCast(info_size), .big);
+        std.mem.writeInt(u32, h[parse.header.data_offset..][0..4], parse.data_offset, .big);
+        std.mem.writeInt(u32, h[parse.header.data_size..][0..4], @intCast(info_offset - parse.data_offset), .big);
+        @memcpy(out.items[info_offset..][0..parse.header_len], &(img.copy orelse h.*));
+        return out.toOwnedSlice(gpa);
+    }
+};
+
+fn be(out: *std.ArrayList(u8), v: u32) !void {
+    var w: [4]u8 = undefined;
+    std.mem.writeInt(u32, &w, v, .big);
+    try out.appendSlice(gpa, &w);
+}
+
+fn heapBody(records: []const u8) ![]u8 {
+    const body = try gpa.alloc(u8, heap.length_word + records.len);
+    std.mem.writeInt(u32, body[0..4], @intCast(records.len), .big);
+    @memcpy(body[4..], records);
+    return body;
+}
+
+fn parseBytes(bytes: []const u8) !*Doc {
+    var d: *Doc = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_parse(bytes.ptr, bytes.len, &d));
+    return d;
+}
+
+fn emitted(d: *const Doc, form: @import("emit.zig").Form) ![]u8 {
+    var len: usize = 0;
+    try testing.expectEqual(rows.Status.buffer_too_small, abi.lw_emit(d, form, null, 0, &len));
+    const out = try gpa.alloc(u8, len);
+    errdefer gpa.free(out);
+    try testing.expectEqual(rows.Status.ok, abi.lw_emit(d, form, out.ptr, out.len, &len));
+    return out;
+}
+
+fn expectRoundTrip(bytes: []const u8) !*Doc {
+    const d = try parseBytes(bytes);
+    errdefer d.release();
+    const back = try emitted(d, .inflated);
+    defer gpa.free(back);
+    try testing.expectEqualSlices(u8, bytes, back);
+    return d;
+}
+
+const all_forms = [_]u8{
+    0x10, 0x53, 0x02, 0xfe, 0x01, 0x23, 0xfd, 0x00, 0x05,
+    0x24, 0x01, 0x7f, 0x44, 0x02, 0x12, 0x34, 0x65, 0x03,
+    0x01, 0x02, 0x03, 0x86, 0x04, 0x01, 0x02, 0x03, 0x04,
+    0x04, 0x05, 0xe5, 0x06, 0x05, 0x07, 0xc4, 0x2d, 0x02,
+    0xaa, 0xbb, 0xc4, 0x22, 0xff, 0x00, 0x01, 0xcc, 0xc5,
+    0x10, 0xff,
+} ++ @as([255]u8, @splat(0xdd)) ++ [_]u8{
+    0xc6, 0x11, 0x00,
+    0x14, 0x19, 0x01,
+    0xfd, 0x00, 0x07,
+    0x15, 0x4f, 0x01,
+    0xfd, 0x80, 0x00,
+    0x00, 0x00, 0x00,
+    0x09, 0x16, 0x50,
+    0x01, 0xfd, 0x80,
+    0x00, 0x00, 0x01,
+    0x00, 0x00, 0x11,
+    0x2b, 0x02, 0xfb,
+    0x00, 0x01, 0x00,
+    0x02, 0x12, 0x30,
+    0x03, 0xfe, 0x00,
+    0x01, 0xfd, 0x00,
+    0x02, 0xfd, 0x80,
+    0x00, 0x00, 0x02,
+    0x00, 0x00, 0x10,
+    0x31, 0x00, 0xfb,
+    0x08, 0x31, 0x0a,
+    0x30, 0x09, 0x2b,
+    0x00, 0x00, 0x10,
+    0x77, 0x1d, 0x01,
+    0x10, 0x60, 0x02,
+    0xfe, 0x00, 0x09,
+    0xfd, 0x80, 0x00,
+    0x00, 0x00, 0x00,
+    0x0b, 0x08, 0x60,
+    0x08, 0x53,
+};
+
+test "every row type has the size and fields its description states" {
+    inline for (0..Table.count) |i| {
+        const t: Table = @fromBackingInt(i);
+        const info = rows.lw_describe(t.id()).?;
+        try testing.expectEqual(@sizeOf(t.Row()), info.row_size);
+        try testing.expectEqual(@as(u8, if (t.isStored()) 0 else if (i < Table.tag.id()) 1 else 2), info.layer);
+        var last: u16 = 0;
+        for (info.fields[0..info.field_count], 0..) |f, k| {
+            if (k != 0) try testing.expect(f.offset > last);
+            last = f.offset;
+        }
+    }
+    try testing.expectEqual(null, rows.lw_describe(Table.count));
+}
+
+test "every record form frames into one row and is written back byte for byte" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    const image = try (Image{ .sections = &.{
+        .{ .tag = "BDHb", .payload = body },
+        .{ .tag = "STRG", .id = 3, .name = "a name", .payload = "text" },
+    } }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    try testing.expectEqual(0, d.count(.fault));
+    try testing.expectEqual(0, d.count(.deviation));
+    const h = d.get(.heap)[0];
+    try testing.expectEqual(0, h.tail.len);
+    const recs = d.get(.record);
+    try testing.expectEqual(h.records_count, recs.len);
+    try testing.expectEqual(recs.len, recs[0].end);
+    try testing.expectEqual(5, recs[0].value);
+    try testing.expectEqual(0x123, recs[0].extent);
+    const shapes = [_]rows.Shape{ .object, .number, .number, .number, .number, .number, .number, .number, .bytes, .bytes, .bytes, .bytes, .reference, .reference, .reference, .list, .list, .list, .token, .token, .token, .object };
+    try testing.expectEqual(shapes.len, recs.len);
+    for (shapes, 0..) |s, i| try testing.expectEqual(@backingInt(s), recs[i].shape);
+    const form = struct {
+        fn of(r: rows.Record) rows.Form {
+            return @bitCast(r.form);
+        }
+    };
+    try testing.expect(form.of(recs[6]).flag_set);
+    try testing.expectEqual(1, recs[6].value);
+    try testing.expect(form.of(recs[8]).opcode);
+    try testing.expect(form.of(recs[9]).long_length);
+    try testing.expect(!form.of(recs[10]).long_length);
+    try testing.expectEqual(255, recs[10].extent);
+    try testing.expect(form.of(recs[13]).wide_oid);
+    try testing.expect(!form.of(recs[14]).wide_oid);
+    try testing.expectEqual(0x10000, recs[14].value);
+    try testing.expect(form.of(recs[15]).short_list);
+    try testing.expectEqual(0x00, recs[18].value);
+    try testing.expectEqual(0x1d, recs[20].value);
+    try testing.expect(form.of(recs[21]).wide_oid);
+    const items = d.get(.item);
+    try testing.expectEqual(5, items.len);
+    try testing.expectEqual(@backingInt(rows.ItemKind.wide_oid), items[4].kind);
+    try testing.expectEqual(0x20000, items[4].value);
+    const s = d.get(.section)[1];
+    try testing.expectEqualStrings("a name", d.bytesOf(s.name));
+    try testing.expectEqual(1, abi.lw_find(d, Table.section.id(), @as(u64, rows.fourcc("STRG")) << 32 | 3));
+    try testing.expectEqual(rows.none, abi.lw_find(d, Table.section.id(), 0));
+}
+
+const inflated_text = "inflated text inflated text inflated text inflated text inflated text inflated text";
+
+test "a compressed section is written inflated, and stored again as a stream that inflates to it" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    var deflater: envelope.Deflater = .{};
+    defer deflater.deinit();
+    const packed_heap = try deflater.envelope(gpa, body);
+    defer gpa.free(packed_heap);
+    const packed_text = try deflater.envelope(gpa, inflated_text);
+    defer gpa.free(packed_text);
+    const stored = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = packed_heap }, .{ .tag = "STRG", .payload = packed_text } } }).build();
+    defer gpa.free(stored);
+    const plain = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "STRG", .payload = inflated_text } } }).build();
+    defer gpa.free(plain);
+    const d = try parseBytes(stored);
+    defer d.release();
+    for (d.get(.section)) |s| try testing.expectEqual(1, s.compressed);
+    const inflated = try emitted(d, .inflated);
+    defer gpa.free(inflated);
+    try testing.expectEqualSlices(u8, plain, inflated);
+    const again = try emitted(d, .stored);
+    defer gpa.free(again);
+    const d2 = try parseBytes(again);
+    defer d2.release();
+    const inflated2 = try emitted(d2, .inflated);
+    defer gpa.free(inflated2);
+    try testing.expectEqualSlices(u8, plain, inflated2);
+}
+
+test "the container's departures from its rules are deviations and are written back" {
+    var copy: [parse.header_len]u8 = @splat(0x5a);
+    @memcpy(copy[0..parse.magic.len], parse.magic);
+    const body = try heapBody(&.{ 0x04, 0x01 });
+    defer gpa.free(body);
+    std.mem.writeInt(u32, body[0..4], 0xdeadbeef, .big);
+    const image = try (Image{
+        .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "STRG", .payload = "x" } },
+        .copy = copy,
+        .reserved = .{ 1, 2, 3 },
+        .gap = &.{ 0, 0, 0, 0, 7 },
+        .trailing = &.{ 0, 0, 0, 0 },
+        .word16 = 9,
+    }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    var seen: [rules.Rule.count]u32 = @splat(0);
+    for (d.get(.deviation)) |dev| seen[dev.rule] += 1;
+    try testing.expectEqual(1, seen[rules.Rule.header_copy.id()]);
+    try testing.expectEqual(1, seen[rules.Rule.reserved_words.id()]);
+    try testing.expectEqual(1, seen[rules.Rule.section_gap.id()]);
+    try testing.expectEqual(1, seen[rules.Rule.trailing_bytes.id()]);
+    try testing.expectEqual(2, seen[rules.Rule.descriptor_word16.id()]);
+    try testing.expectEqual(1, seen[rules.Rule.heap_length.id()]);
+}
+
+test "framing stops where no record form fits, leaving open scopes unclosed and the rest a tail" {
+    const records = [_]u8{ 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfd, 0x00, 0x01, 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfa, 0x00, 0x03, 0x08, 0x19 };
+    const body = try heapBody(&records);
+    defer gpa.free(body);
+    const image = try (Image{ .sections = &.{.{ .tag = "FPHb", .payload = body }} }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    const recs = d.get(.record);
+    try testing.expectEqual(1, recs.len);
+    try testing.expect(@as(rows.Form, @bitCast(recs[0].form)).unclosed);
+    try testing.expectEqual(1, recs[0].end);
+    try testing.expectEqual(11, d.get(.heap)[0].tail.len);
+    const f = d.get(.fault)[0];
+    try testing.expectEqual(@backingInt(rules.FaultReason.heap_item_tag), f.reason);
+    try testing.expectEqual(heap.length_word + 9, f.at);
+
+    const mismatch = try heapBody(&.{ 0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x0a, 0x43 });
+    defer gpa.free(mismatch);
+    const image2 = try (Image{ .sections = &.{.{ .tag = "FPHb", .payload = mismatch }} }).build();
+    defer gpa.free(image2);
+    const d2 = try expectRoundTrip(image2);
+    defer d2.release();
+    try testing.expectEqual(@backingInt(rules.FaultReason.heap_close_mismatch), d2.get(.fault)[0].reason);
+}
+
+test "a section that holds a whole image is a nested document" {
+    const inner = try (Image{ .sections = &.{.{ .tag = "STRG", .payload = "inner" }} }).build();
+    defer gpa.free(inner);
+    const outer = try (Image{ .sections = &.{ .{ .tag = "VINS", .payload = "\x00\x00\x00\x01" }, .{ .tag = "VINS", .id = 1, .payload = inner } } }).build();
+    defer gpa.free(outer);
+    const d = try expectRoundTrip(outer);
+    defer d.release();
+    var nested: *Doc = undefined;
+    try testing.expectEqual(rows.Status.not_rsrc, abi.lw_open(d, 0, &nested));
+    try testing.expectEqual(rows.Status.ok, abi.lw_open(d, 1, &nested));
+    try testing.expectEqualStrings("inner", nested.bytesOf(nested.get(.@"opaque")[0].bytes));
+}
+
+test "a PNG carries the image in its niVI chunk" {
+    const image = try (Image{ .sections = &.{.{ .tag = "STRG", .payload = "png" }} }).build();
+    defer gpa.free(image);
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(gpa);
+    try out.appendSlice(gpa, png.signature);
+    const Chunk = struct { kind: *const [4]u8, data: []const u8 };
+    for ([_]Chunk{ .{ .kind = "IHDR", .data = &@as([13]u8, @splat(0)) }, .{ .kind = "niVI", .data = image }, .{ .kind = "IEND", .data = "" } }) |c| {
+        try be(&out, @intCast(c.data.len));
+        const at = out.items.len;
+        try out.appendSlice(gpa, c.kind);
+        try out.appendSlice(gpa, c.data);
+        try be(&out, std.hash.Crc32.hash(out.items[at..]));
+    }
+    const d = try parseBytes(out.items);
+    defer d.release();
+    try testing.expectEqual(@backingInt(rows.Wrapper.png), d.get(.file)[0].wrapper);
+    const back = try emitted(d, .inflated);
+    defer gpa.free(back);
+    try testing.expectEqualSlices(u8, image, back);
+    out.items[out.items.len - 20] ^= 1;
+    var none: *Doc = undefined;
+    try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(out.items.ptr, out.items.len, &none));
+}
+
+test "an edit shares the tables it does not replace and refuses tables that describe no file" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    const image = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "STRG", .payload = "text" } } }).build();
+    defer gpa.free(image);
+    const base = try parseBytes(image);
+    defer base.release();
+
+    var e: *@import("edit.zig").Edit = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
+    const recs = try gpa.dupe(rows.Record, base.get(.record));
+    defer gpa.free(recs);
+    recs[1].value = 0x41;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
+    var edited: *Doc = undefined;
+    var refusal: rows.Refusal = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_commit(e, &edited, &refusal));
+    defer edited.release();
+    var n: u32 = 0;
+    try testing.expectEqual(abi.lw_rows(base, Table.section.id(), &n), abi.lw_rows(edited, Table.section.id(), &n));
+    try testing.expect(abi.lw_rows(base, Table.record.id(), &n) != abi.lw_rows(edited, Table.record.id(), &n));
+    try testing.expectEqual(abi.lw_pool(base, null), abi.lw_pool(edited, null));
+    const out = try emitted(edited, .inflated);
+    defer gpa.free(out);
+    const at = std.mem.indexOf(u8, out, &.{ 0xfd, 0x00, 0x05, 0x24, 0x01 }).?;
+    try testing.expectEqual(0x41, out[at + 5]);
+
+    recs[1].value = 0x100;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(rules.Rule.record_form.id(), refusal.rule);
+    try testing.expectEqual(1, refusal.row);
+    try testing.expectEqual(Table.record.id(), refusal.table);
+
+    recs[1].value = 0x41;
+    recs[1].end = 5;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(rules.Rule.record_scope.id(), refusal.rule);
+
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
+    const sections = try gpa.dupe(rows.Section, base.get(.section));
+    defer gpa.free(sections);
+    sections[1].data_order = 0;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.section.id(), sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(rules.Rule.data_order.id(), refusal.rule);
+
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
+    const name = abi.lw_edit_bytes(e, "renamed", 7);
+    sections[1].data_order = 1;
+    sections[1].name = name;
+    sections[1].name_order = 0;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.section.id(), sections.ptr, @intCast(sections.len)));
+    try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_table(e, Table.fault.id(), null, 0));
+    var renamed_doc: *Doc = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_commit(e, &renamed_doc, &refusal));
+    defer renamed_doc.release();
+    const renamed = try emitted(renamed_doc, .inflated);
+    defer gpa.free(renamed);
+    try testing.expect(std.mem.endsWith(u8, renamed, "\x07renamed"));
+}
+
+test "the rule catalogue is read with no document" {
+    var n: u32 = 0;
+    const first: [*]const rows.RuleInfo = @ptrCast(@alignCast(abi.lw_rows(null, Table.rule.id(), &n).?));
+    try testing.expectEqual(rules.Rule.count, n);
+    try testing.expectEqualStrings("heap_length", std.mem.span(first[rules.Rule.heap_length.id()].name));
+    try testing.expectEqual(rules.Rule.section_gap.id(), abi.lw_find(null, Table.rule.id(), rules.Rule.section_gap.id()));
+}
+
+test "bytes that are not an image are refused" {
+    var d: *Doc = undefined;
+    for ([_][]const u8{ "", "RSRC\r\n", "not a file at all, not at all, no", png.signature }) |bytes| {
+        try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(bytes.ptr, bytes.len, &d));
+    }
+}

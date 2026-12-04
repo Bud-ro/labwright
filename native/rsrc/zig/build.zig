@@ -1,0 +1,29 @@
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const static = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .static, .root_module = library(b, target, optimize) });
+    const shared = b.addLibrary(.{ .name = "labwright_rsrc", .linkage = .dynamic, .root_module = library(b, target, optimize) });
+    static.bundle_compiler_rt = true;
+    static.bundle_ubsan_rt = true;
+    b.installArtifact(static);
+    b.installArtifact(shared);
+    b.installFile("../include/labwright_rsrc.h", "include/labwright_rsrc.h");
+    const tests = b.addTest(.{ .root_module = library(b, target, optimize) });
+    b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
+}
+
+fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    const module = b.createModule(.{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+        .pic = true,
+    });
+    module.addIncludePath(b.path("../include"));
+    module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
+    module.linkSystemLibrary("deflate", .{});
+    return module;
+}
