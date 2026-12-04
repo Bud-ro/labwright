@@ -265,14 +265,14 @@ pub const Extent = extern struct { table: u16, field: u16, row: u32, at: u32, le
 pub const Node = extern struct { object: u32, kind: u32, what: u32, variant: u32, frame: u32, inside: u32, terminals_first: u32, terminals_count: u32, candidates: u32, text: Span, path: Span, path_base: u32, path_parts_first: u32, path_parts_count: u32 };
 pub const Terminal = extern struct { object: u32, node: u32, index: u32, wire: u32, stands_for: u32, type: u32, direction: u8, role: u8, flags: u8, reserved: u8, pair: u32, frame: u32, border: u32, part_flags: u32, glyph: u32, name: Span, attach: [2]i32, rect: [4]i32 };
 pub const Wire = extern struct { object: u32, type_code: u8, dimensions: u8, fidelity: u8, known: u8, depth: u8, reserved: [3]u8, type: u32, frame: u32, inside: u32, net: u32 = none, net_type: u32 = none, net_carries: u8 = 0, net_reserved: [3]u8 = @splat(0), net_flags: u32 = 0, source: u32, ends_first: u32, ends_count: u32, segments_first: u32, segments_count: u32 };
-pub const WireEnd = extern struct { wire: u32, terminal: u32, object: u32, oid: u32, type: u32, has: u32 = 0, anchor: [4]i32 = @splat(0), meets: [4]i32 = @splat(0), placed: u32 = 0, heading: [2]i32 = @splat(0) };
+pub const WireEnd = extern struct { wire: u32, terminal: u32, object: u32, oid: u32, type: u32, has: u32 = 0, anchor: [4]i32 = @splat(0), meets: [4]i32 = @splat(0), segment: u32 = none, segment_point: u32 = 0, placed: u32 = 0, heading: [2]i32 = @splat(0) };
 pub const WireSegment = extern struct { from: [2]i32, to: [2]i32, from_junction: u16, to_junction: u16 };
 pub const Structure = extern struct { object: u32, kind: u32, frames_first: u32, frames_count: u32, shown: u32, default_frame: u32, label: Span, label_short: u32 };
-pub const Frame = extern struct { object: u32, structure: u32, index: u32, ranges_first: u32, ranges_count: u32 };
+pub const Frame = extern struct { object: u32, structure: u32, index: u32, ranges_first: u32, ranges_count: u32, flags: u32 = 0 };
 pub const CaseRange = extern struct { low: i32, high: i32, low_bound: u8, high_bound: u8, text_form: u16, text: Span, high_text: Span, order: u32 };
 pub const Constant = extern struct { object: u32, type: u32, kind: u8, by_type: u8, reserved: u16, reserved2: u32, integer: i64, number: f64, text: Span, raw: Span, label: Span, label_short: u32, format: u32, elements_first: u32, elements_count: u32, dims_first: u32, dims_count: u32 };
 pub const Control = extern struct { object: u32, display: u32, type: u32, pane_terminal: u32, indicator: u8, range: u8, reserved: u16, items_first: u32, items_count: u32, diagram_terminal: u32, minimum: f64, maximum: f64 };
-pub const Draw = extern struct { object: u32, flags: u32, part: u32 = 0, rect: [4]i32, wire: u32 = none, target: u32 = none, target_rect: [4]i32 = @splat(0) };
+pub const Draw = extern struct { object: u32, flags: u32, part: u32 = 0, rect: [4]i32, wire: u32 = none, glyph: u32 = none, target: u32 = none, target_rect: [4]i32 = @splat(0) };
 pub const LinkPath = extern struct { link: u32, base: u32, parts_first: u32, parts_count: u32, in_vi_lib: u32 };
 pub const PaneSlot = extern struct { type: u32, control: u32, flags: u32 };
 pub const Summary = extern struct { name: Span, title: Span, version: u32, major: u16, minor: u8, patch: u8, libraries_first: u32, libraries_count: u32, diagram: u32, panel: u32 };

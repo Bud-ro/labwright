@@ -60,7 +60,9 @@ there; the end of a straight or walked stub on an icon whose last run runs again
 route that closes one step on inside an icon whose near face lies behind the route's last turn, are marked
 `LW_WIRE_END_BEHIND`; the ends of three-point stubs are `LW_END_STUB_BENT`, the end on the icon heading the way
 the route closes. The ends of a branching wire
-are `LW_END_ROUTE`; only its head has a heading. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
+are `LW_END_ROUTE`; only its head has a heading. An end of a wire with one run names the segment and the point
+of it that is its drawn end (`segment`, `segment_point`); of a branching wire, only the head names one, the start
+of its first segment. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
 the visible wires in object order, then each structure followed by its shell wraps and the glyphs on its
 border, then the strips of case selector labels largest first, wire terminal squares (tunnels, then shift
 registers, then the rest), other wire objects, the remaining solids largest first, the backings of labels
@@ -70,13 +72,14 @@ reaches the array's bottom right corner without starting at its top left), and l
 the texts of labels, selector labels and captioned objects; objects of equal rank keep depth, then file
 order. An object whose parts fall in different places has one row per part (`lw_draw.part`). The panels follow, each back to front. A wire terminal's row carries the
 rectangle a visible wire attaches at and the last visible wire, in object order, with an end on a box that
-attaches there, and a structure glyph's row the glyph's box; glyphs are given only
+attaches there, and a structure glyph's row the glyph's box and the code of its picture (`glyph`, the termBMPs attribute of
+the glyph's object); glyphs are given only
 for drawn structures and not where a wire terminal square covers them. `LW_T_SUMMARY` (the name, the window title, the `vers` section
 of id 4, the owning libraries, and the root of the heap of each kind with the most bounded objects),
 `LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are computed with them. A description inside a
 tip strip object is the tip of the nearest bounded object above it; any other description of an
 object without bounds is the help of the nearest bounded object above it that has none of its own.
-An object's `carries` is the code of its type when that code names a kind of data (a number, an enum, a boolean, a string, a path, a cluster, an array, a refnum); else it is read from the records the object holds, strongest first: a symbol name is `function`, a path `path`, a string table `enum_u16`, a format string `i32` when its conversion is `b`, `d`, `o`, `x` or `X` and `dbl` otherwise; else it is the code of its type, whatever that names. A diagram object without a type of its own that refers to a data object takes that object's `carries` when it says a kind of data.
+An object's `carries` is the code of its type when that code names a kind of data (a number, an enum, a boolean, a string, a path, a cluster, an array, a refnum); else it is read from the records the object holds, strongest first: a symbol name is `function`, a path `path`, a string table `enum_u16`, a format string `i32` when its conversion is `b`, `d`, `o`, `x` or `X` and `dbl` otherwise; else it is the code of its type, whatever that names. A diagram object without a type of its own that refers to a data object takes that object's `carries` when it says a kind of data. An output terminal of a built-in function that says no kind of data itself carries what the library's catalogue says the function produces (`LW_CARRIES_CATALOGUE`); the catalogue knows one such fact: String To Byte Array (1608) produces `u8`, the kind of its elements. The shown frame of a disable structure whose selector label reads `Disabled`, letter case aside, is `LW_FRAME_DISABLED`; which of its other frames run is not yet decoded.
 `LW_OBJECT_TEXT_CAPTION` has no rows: which label object is a caption is not yet decoded. A
 primitive's `variant` holds the `objFlags` bits that select its drawn form, for the two primitives
 known to have two (Read from Text File, Type Cast). `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`

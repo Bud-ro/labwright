@@ -1,4 +1,5 @@
 const rows = @import("rows.zig");
+const types = @import("types.zig");
 
 pub const unknown_offset = -0x8000;
 
@@ -15,6 +16,17 @@ fn primitive(comptime id: u32, comptime basis: Basis, comptime name: [:0]const u
         .review => "an icon review",
         .none => "",
     } };
+}
+
+pub const Produces = struct { id: u32, code: types.Code };
+
+pub const produces = [_]Produces{
+    .{ .id = 1608, .code = .u8 },
+};
+
+pub fn producedBy(id: u32) ?types.Code {
+    for (produces) |p| if (p.id == id) return p.code;
+    return null;
 }
 
 pub const primitives = [_]rows.Primitive{

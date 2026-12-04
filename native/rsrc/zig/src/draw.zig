@@ -10,6 +10,7 @@ const constants = @import("constants.zig");
 const types = @import("types.zig");
 const cat = @import("heap_catalogue.zig");
 const derived = @import("derived.zig");
+const structures = @import("structures.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
 const Role = cat.Role;
@@ -43,7 +44,6 @@ const shell_width = 40;
 const shell_height = 24;
 const escape_slack = 32;
 const no_error = "No Error";
-const disabled_label = "disabled";
 
 const State = struct {
     c: *const Ctx,
@@ -444,13 +444,7 @@ fn marks(s: *State) error{OutOfMemory}!void {
             }
         }
         if (obj.class_code != class.disable_structure) continue;
-        var it = c.children(r);
-        var selector: u32 = none;
-        while (it.next()) |k| if (c.code(k) == class.case_selector_label) {
-            selector = k;
-            break;
-        };
-        if (selector == none or !labelIs(c, selector, disabled_label, true)) continue;
+        if (!structures.showsDisabled(c, r)) continue;
         try framesOf(c, r, &frames);
         const shown = displayed(c, r, frames.items.len) orelse continue;
         const f = frames.items[shown];
@@ -712,7 +706,7 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
         if (glyphs_of.get(r)) |list| for (list.items) |g| {
             const frame = c.bounds(r).?;
             const box = c.facts[g].term_bounds.?;
-            try out.append(gpa, .{ .object = g, .flags = (s.flags[g] & ~@as(u32, Flags.wire_terminal)) | Flags.glyph | (s.flags[r] & Flags.disabled), .rect = rectOf(box.shift(frame.top, frame.left)) });
+            try out.append(gpa, .{ .object = g, .flags = (s.flags[g] & ~@as(u32, Flags.wire_terminal)) | Flags.glyph | (s.flags[r] & Flags.disabled), .rect = rectOf(box.shift(frame.top, frame.left)), .glyph = c.facts[g].term_bmp.? });
         };
     }
     try ranked.ensureUnusedCapacity(gpa, depth_order.len);

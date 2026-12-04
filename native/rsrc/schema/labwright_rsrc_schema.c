@@ -239,7 +239,7 @@
   F(lw_wire, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
   F(lw_wire, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
   F(lw_wire, net, LW_U32, 0, LW_NO_TABLE, "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal") \
-  F(lw_wire, net_type, LW_ROW, 0, LW_T_TYPE, "what flows through the net, taken from any wire of it that says, else from the terminal that drives it; LW_NONE when nothing says") \
+  F(lw_wire, net_type, LW_ROW, 0, LW_T_TYPE, "what flows through the net, taken from any wire of it that says, else from the end that drives one of its wires, else from any end; LW_NONE when nothing says") \
   F(lw_wire, net_carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data in the net when no type row says, as lw_object.carries of the terminal that drives it; 0 when unknown") \
   N(lw_wire, net_reserved[0], "net_reserved0", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, net_reserved[1], "net_reserved1", LW_U8, 0, LW_NO_TABLE, "zero") \
@@ -264,6 +264,8 @@
   N(lw_wire_end, meets[1], "meets_top", LW_I32, 0, LW_NO_TABLE, "top edge of the small box where the wire arrives") \
   N(lw_wire_end, meets[2], "meets_right", LW_I32, 0, LW_NO_TABLE, "right edge of the small box where the wire arrives") \
   N(lw_wire_end, meets[3], "meets_bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the small box where the wire arrives") \
+  F(lw_wire_end, segment, LW_ROW, 0, LW_T_WIRE_SEGMENT, "the segment whose point is this end's drawn end, or LW_NONE") \
+  F(lw_wire_end, segment_point, LW_U32, 0, LW_NO_TABLE, "0 when that point is the segment's `from`, 1 when it is its `to`") \
   E(lw_wire_end, placed, LW_U32, 0, LW_NO_TABLE, lw_end_placement, "lw_end_placement: how the wire's drawn end at this end was placed") \
   N(lw_wire_end, heading[0], "heading_x", LW_I32, 0, LW_NO_TABLE, "x step of -1, 0 or 1 of the direction the wire travels as it arrives here") \
   N(lw_wire_end, heading[1], "heading_y", LW_I32, 0, LW_NO_TABLE, "y step of -1, 0 or 1 of the direction the wire travels as it arrives here")
@@ -289,7 +291,8 @@
   F(lw_frame, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
   F(lw_frame, structure, LW_ROW, 0, LW_T_STRUCTURE, "the structure; LW_NONE for the top frame of a diagram") \
   F(lw_frame, index, LW_U32, 0, LW_NO_TABLE, "its place among the structure's frames") \
-  R(lw_frame, ranges, LW_T_CASE_RANGE, "the selector values that choose it")
+  R(lw_frame, ranges, LW_T_CASE_RANGE, "the selector values that choose it") \
+  E(lw_frame, flags, LW_U32, 0, LW_NO_TABLE, lw_frame_flags, "lw_frame_flags")
 
 #define case_range_FIELDS(F, N, R, E, P) \
   F(lw_case_range, low, LW_I32, 0, LW_NO_TABLE, "low end") \
@@ -340,6 +343,7 @@
   N(lw_draw, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of what is drawn") \
   N(lw_draw, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of what is drawn") \
   F(lw_draw, wire, LW_ROW, 0, LW_T_WIRE, "for a wire-terminal square: the wire whose colour it takes; else LW_NONE") \
+  F(lw_draw, glyph, LW_U32, 0, LW_NO_TABLE, "for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE") \
   F(lw_draw, target, LW_ROW, 0, LW_T_OBJECT, "for an arrow: the object it points at; else LW_NONE") \
   N(lw_draw, target_rect[0], "target_left", LW_I32, 0, LW_NO_TABLE, "for an arrow: left edge of what it points at") \
   N(lw_draw, target_rect[1], "target_top", LW_I32, 0, LW_NO_TABLE, "for an arrow: top edge of what it points at") \
@@ -735,14 +739,14 @@ TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 64)
 TABLE(terminal, lw_terminal, 80)
 TABLE(wire, lw_wire, 60)
-TABLE(wire_end, lw_wire_end, 68)
+TABLE(wire_end, lw_wire_end, 76)
 TABLE(wire_segment, lw_wire_segment, 20)
 TABLE(structure, lw_structure, 36)
-TABLE(frame, lw_frame, 20)
+TABLE(frame, lw_frame, 24)
 TABLE(case_range, lw_case_range, 32)
 TABLE(constant, lw_constant, 80)
 TABLE(control, lw_control, 48)
-TABLE(draw, lw_draw, 52)
+TABLE(draw, lw_draw, 56)
 #define derived_word_FIELDS(F, N, R, E, P) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
 #define derived_text_FIELDS(F, N, R, E, P) F(lw_text, text, LW_TEXT, 0, LW_NO_TABLE, "platform code page")
 TABLE(derived_word, lw_word, 4)
@@ -894,6 +898,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_carries_basis, LW_CARRIES_UNKNOWN, "nothing says; `carries` is 0")
     VALUE(lw_carries_basis, LW_CARRIES_TYPE, "from its type")
     VALUE(lw_carries_basis, LW_CARRIES_EVIDENCE, "it has no type; from the records it holds: a format string, a path, items, a symbol")
+    VALUE(lw_carries_basis, LW_CARRIES_CATALOGUE, "nothing in the file says; from what the library knows of the built-in function that produces it")
     VALUE(lw_node_kind, LW_NODE_OTHER, "")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
     VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE")
@@ -953,6 +958,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_structure_kind, LW_STRUCTURE_TIMED_LOOP, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_IN_PLACE, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_MATH_SCRIPT, "")
+    BIT(lw_frame_flags, LW_FRAME_DISABLED, "the frame of a disable structure whose code does not run")
     VALUE(lw_case_text, LW_CASE_NUMBER, "the selector is a number: low and high")
     VALUE(lw_case_text, LW_CASE_TEXT, "the selector is a string: `text`")
     VALUE(lw_case_text, LW_CASE_PACKED_TEXT, "the selector is a string of up to four characters packed in `low`, as lw_object.short_text")

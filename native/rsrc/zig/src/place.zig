@@ -589,6 +589,7 @@ const Placer = struct {
         if (tree) {
             for (ends) |*e| e.placed = @backingInt(Placement.route);
             if (run.len >= 2) ends[0].heading = .{ sign(run[0].x -% run[1].x), sign(run[0].y -% run[1].y) };
+            if (p.starts.items.len != 0 and p.starts.items[0] == 0) ends[0].segment = wire.segments_first;
             return;
         }
         if (p.starts.items.len != 1) return;
@@ -596,6 +597,8 @@ const Placer = struct {
             if (t.end >= ends.len) continue;
             const e = &ends[t.end];
             e.placed = @backingInt(t.placed);
+            e.segment = if (k == 0) wire.segments_first else wire.segments_first + wire.segments_count - 1;
+            e.segment_point = @intCast(k);
             if (t.behind) e.has |= wires.EndHas.behind;
             const at = if (k == 0) run[0] else run[run.len - 1];
             const from = if (run.len < 2) at else if (k == 0) run[1] else run[run.len - 2];

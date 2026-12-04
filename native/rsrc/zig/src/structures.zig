@@ -18,6 +18,9 @@ pub const TextForm = enum(u16) { number, text, packed_text };
 pub const no_default_frame = 255;
 pub const first_frame_default = 0;
 pub const shown_mask = 0x7fffffff;
+pub const frame_disabled = 1;
+
+const disabled_label = "disabled";
 
 const entry_group = 0x19;
 const entry_depth = 2;
@@ -207,6 +210,13 @@ fn selectorLabel(c: *const Ctx, r: u32) Label {
     return .{};
 }
 
+pub fn showsDisabled(c: *const Ctx, r: u32) bool {
+    if (c.code(r) != class.disable_structure) return false;
+    var it = c.children(r);
+    while (it.next()) |k| if (c.code(k) == class.case_selector_label) return std.ascii.eqlIgnoreCase(c.trimmedLabel(k), disabled_label);
+    return false;
+}
+
 pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
     var o: Out = .{};
     errdefer o.deinit();
@@ -271,6 +281,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         } else if (n == 1) {
             shown = first;
         }
+        if (shown != none and kind == .disable and showsDisabled(c, r)) o.frames.items[shown].flags = frame_disabled;
         var default_frame: u32 = none;
         if (kind == .case) {
             const d = f.select_default orelse first_frame_default;

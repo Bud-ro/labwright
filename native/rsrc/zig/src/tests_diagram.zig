@@ -1030,6 +1030,11 @@ test "a wire end says how its drawn end was placed and which way the wire arrive
     try testing.expectEqual(@backingInt(wires.Placement.route), es[1].placed);
     try testing.expectEqual([2]i32{ 1, 0 }, es[1].heading);
     for (es) |e| try testing.expect(e.has & wires.EndHas.behind == 0);
+    const w = rowsOf(rows.Wire, d, .wire)[0];
+    try testing.expectEqual(w.segments_first, es[0].segment);
+    try testing.expectEqual(0, es[0].segment_point);
+    try testing.expectEqual(w.segments_first + w.segments_count - 1, es[1].segment);
+    try testing.expectEqual(1, es[1].segment_point);
 }
 
 const path_evidence = 0xa4;
@@ -1068,6 +1073,88 @@ test "a net no type row speaks for carries the kind of data of the terminal that
     try testing.expectEqual(none, ws[0].net_type);
     try testing.expectEqual(@backingInt(type_codes.path), ws[0].net_carries);
 }
+
+const string_to_byte_array = 1608;
+
+test "the output of a built-in function the catalogue knows carries what the catalogue says when nothing in the file does" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.primitive, 10);
+    try h.rect(null, 0, 0, 32, 32);
+    try h.number(graph.attr.prim_res_id, 2, string_to_byte_array);
+    try h.holder(13, 14, 0, 2, 24);
+    try h.end();
+    try h.open(class.primitive, 30);
+    try h.rect(null, 0, 100, 32, 132);
+    try h.holder(31, 32, sink, 2, 0);
+    try h.end();
+    try h.open(class.signal, 20);
+    try h.ref(graph.ref_kind.child, 13);
+    try h.ref(graph.ref_kind.child, 31);
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const os = rowsOf(rows.Object, d, .object);
+    for (os) |o| {
+        if (o.oid != 13) continue;
+        try testing.expectEqual(@backingInt(type_codes.u8), o.carries);
+        try testing.expectEqual(@backingInt(@import("derived.zig").CarriesBasis.catalogue), o.carries_basis);
+    }
+    const ws = rowsOf(rows.Wire, d, .wire);
+    try testing.expectEqual(none, ws[0].net_type);
+    try testing.expectEqual(@backingInt(type_codes.u8), ws[0].net_carries);
+}
+
+test "the shown frame of a disable structure whose selector reads Disabled does not run, and a glyph row gives its picture" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.disable_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.number(graph.attr.d_idx, 4, 1);
+    try h.open(class.case_selector_label, 55);
+    try h.opcode(caption_opcode, "Disabled");
+    try h.end();
+    try h.open(class.frame, 51);
+    try h.end();
+    try h.open(class.frame, 52);
+    try h.end();
+    try h.end();
+    try h.open(class.for_loop, 60);
+    try h.rect(null, 0, 200, 100, 300);
+    try h.open(class.frame, 61);
+    try h.open(iteration_glyph, 62);
+    try h.rect(graph.attr.term_bounds, 4, 4, 20, 20);
+    try h.number(graph.attr.term_bmps, 2, iteration_picture);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const fs = rowsOf(rows.Frame, d, .frame);
+    const os = rowsOf(rows.Object, d, .object);
+    for (fs) |f| try testing.expectEqual(@as(u32, if (os[f.object].oid == 52) structures.frame_disabled else 0), f.flags);
+    var glyphs: u32 = 0;
+    for (rowsOf(rows.Draw, d, .draw)) |row| {
+        if (row.flags & draw.Flags.glyph == 0) {
+            try testing.expectEqual(none, row.glyph);
+            continue;
+        }
+        glyphs += 1;
+        try testing.expectEqual(iteration_picture, row.glyph);
+    }
+    try testing.expectEqual(1, glyphs);
+}
+
+const iteration_glyph = 0x24;
+const iteration_picture = 2;
 
 const attachment_arrow = 0x0177;
 

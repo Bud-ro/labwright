@@ -4,6 +4,8 @@ const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
 const cat = @import("heap_catalogue.zig");
 const types = @import("types.zig");
+const primitives = @import("primitives.zig");
+const graph = @import("graph.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -54,9 +56,12 @@ const Work = struct {
     flags: ?u32 = null,
     short_text: u32 = 0,
     evidence: u8 = 0,
+    primitive: ?u32 = null,
 };
 
-pub const CarriesBasis = enum(u8) { unknown, type, evidence };
+pub const CarriesBasis = enum(u8) { unknown, type, evidence, catalogue };
+
+const sink_flags = graph.flag.sink | graph.flag.input;
 
 const Evidence = struct {
     const foreign = 1;
@@ -255,6 +260,8 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     if (w.type_desc == null) w.type_desc = value;
                 } else if (rec.id == cat.attr.obj_flags) {
                     if (w.flags == null) w.flags = value;
+                } else if (rec.id == graph.attr.prim_res_id and rec.extent == graph.prim_res_bytes and b.objects.items[owner].class_code == graph.class.primitive) {
+                    if (w.primitive == null) w.primitive = value;
                 } else if (rec.id == cat.attr.short_text) {
                     var buf: [4]u8 = undefined;
                     const text = numberBytes(rec, &buf);
@@ -514,6 +521,13 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
                 obj.carries_basis = o[target].carries_basis;
             }
         }
+    }
+    for (o) |*obj| {
+        if (obj.parent == rows.none or informative(obj.*) or obj.role != @backingInt(Role.terminal) or obj.flags & sink_flags != 0) continue;
+        const id = w[obj.parent].primitive orelse continue;
+        const code = primitives.producedBy(id) orelse continue;
+        obj.carries = @backingInt(code);
+        obj.carries_basis = @backingInt(CarriesBasis.catalogue);
     }
     for (b.refs.items) |*ref| ref.target = by_oid.get(ref.target_oid) orelse rows.none;
     const objects = try b.objects.toOwnedSlice(gpa);
