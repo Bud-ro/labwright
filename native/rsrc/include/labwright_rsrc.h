@@ -36,13 +36,15 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 7u
+#define LW_ABI 8u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
 typedef struct lw_doc lw_doc;
 typedef struct lw_edit lw_edit;
 
+/* Functions take and return enumerations as int, which is 32 bits on every platform the library
+ * builds for. */
 typedef enum lw_status {
   LW_OK = 0,
   LW_NOT_RSRC,          /* the bytes are not an RSRC file, nor a PNG that carries one */
@@ -66,7 +68,8 @@ typedef struct lw_span {
 lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 
 /* The rows of one table and how many there are. The pointer stays valid while the caller holds
- * the document. Cast it to the table's row type. With a null document, a catalogue table. */
+ * the document. Cast it to the table's row type. With a null document, a catalogue table.
+ * A derived table is computed by the first call that asks for it. */
 const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
 
 /* The byte pool that every lw_span of this document points into. */
@@ -78,7 +81,8 @@ uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
 
 /* The document inside a section that holds a whole file (an Express VI instance, a library
  * member): a section whose body_table is LW_T_FILE. `section` is a row of LW_T_SECTION. The
- * inner document is owned by the outer one and needs no release of its own. */
+ * inner document is owned by the outer one and needs no release of its own; a caller that
+ * wants it to outlive the outer one retains it and releases it like any other. */
 lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc **inner);
 
 void lw_retain(const lw_doc *doc);
@@ -108,8 +112,8 @@ typedef struct lw_refusal {
 
 lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit);
 
-/* Adds bytes to the pool of the document being made and returns where they are. */
-lw_span lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len);
+/* Adds bytes to the pool of the document being made and sets *at to where they are. */
+lw_status lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len, lw_span *at);
 
 /* Replaces one stored table. The rows are copied. Tables not replaced are shared with `base`. */
 lw_status lw_edit_table(lw_edit *edit, uint16_t table, const void *rows, uint32_t count);
@@ -129,6 +133,7 @@ typedef enum lw_field_type {
   LW_U8, LW_U16, LW_U32, LW_U64, LW_I16, LW_I32, LW_I64, LW_F32, LW_F64,
   LW_FOURCC, /* uint32_t holding four characters, the first in the high byte */
   LW_TABLE,  /* uint16_t naming a table; the uint32_t field after it is a row of that table */
+  LW_TABLE_ID, /* uint16_t naming a table */
   LW_SPAN,   /* lw_span of bytes whose meaning the field's doc states */
   LW_UNDECODED, /* lw_span of bytes the library stores and writes back but does not understand */
   LW_TEXT,   /* lw_span of text in the encoding the field's doc states */
@@ -152,7 +157,8 @@ typedef struct lw_field {
 } lw_field;
 
 typedef struct lw_table_info {
-  const char *name;
+  const char *table;      /* the table, as its LW_T_ constant spells it in lower case: "derived_word" */
+  const char *name;       /* its row type: "lw_word" */
   const char *doc;
   const lw_field *fields;
   uint16_t field_count;
