@@ -3154,8 +3154,13 @@ class BdDiagramPainter extends CustomPainter {
     if (wire.fidelity == LwRouteFidelity.stub &&
         legs.length == 1 &&
         legs.single.length == 2) {
-      legs.single.setAll(0, _stubAcrossArt(wire, legs.single) ?? legs.single);
-      if (_reversed(legs.single)) legs.clear();
+      final leg = legs.single;
+      final across = _stubAcrossArt(wire, leg);
+      if (across != null) {
+        final moved = across.first != leg.first || across.last != leg.last;
+        leg.setAll(0, across);
+        if (moved && _reversed(leg)) legs.clear();
+      }
     }
     if (wire.fidelity != LwRouteFidelity.stub) {
       legs.removeWhere((leg) => leg.every((p) => p == leg.first));
