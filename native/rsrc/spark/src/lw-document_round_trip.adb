@@ -25,6 +25,23 @@ package body Lw.Document_Round_Trip is
         (for all D in Big (Devs1'Length) .. Big (Devs2'Length) - 1 => not Container_Rule (Devs2 (D).Rule));
    end Appends_Extend;
 
+   procedure Frame_Extends
+     (Devs1 : Deviation_Table; Count1 : Big; Pool1 : Bytes; Len1 : Big; Devs2 : Deviation_Table; Count2 : Big;
+      Pool2 : Bytes; Len2 : Big)
+   is
+   begin
+      Appends_Extend
+        (Devs1 (0 .. Count1 - 1), Pool1 (0 .. Len1 - 1), Devs2 (0 .. Count2 - 1), Pool2 (0 .. Len2 - 1), Heap_Length);
+   end Frame_Extends;
+
+   procedure Convert_Extends
+     (Devs1 : Deviation_Table; Count1 : Big; Devs2 : Deviation_Table; Count2 : Big; Pool : Bytes; Len : Big)
+   is
+   begin
+      Appends_Extend
+        (Devs1 (0 .. Count1 - 1), Pool (0 .. Len - 1), Devs2 (0 .. Count2 - 1), Pool (0 .. Len - 1), Type_Length);
+   end Convert_Extends;
+
    procedure Heap_Read
      (Sections : Section_Table;
       Heaps    : Heap_Table;

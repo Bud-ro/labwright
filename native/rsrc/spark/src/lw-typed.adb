@@ -108,6 +108,9 @@ package body Lw.Typed is
       State      : in out Status)
    is
       File_Pool : U32 := None;
+      D_In      : constant Deviation_Table := Deviations with Ghost;
+      S_In      : constant Section_Table := Sections with Ghost;
+      C_In      : constant Big := Counts.Deviation_Count with Ghost;
       Dummy     : Extent_Table (0 .. 0) := [others => (Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
 
       procedure Try (R : Big; Which : Kind) with
@@ -125,6 +128,8 @@ package body Lw.Typed is
           and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
           and then Typed.Entries <= Entries'Length and then Typed.Heap_Types <= Heap_Types'Length
           and then Typed.Faults <= Faults'Length and then Typed.Opaques = Typed'Old.Opaques
+          and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
+          and then Lw.Container_Relabel.Layout_Kept (Sections'Old, Sections)
       is
          Head      : constant Big := Big (Sections (R).Head);
          Content   : Span;
@@ -272,6 +277,18 @@ package body Lw.Typed is
          Dropped (O) := 0;
       end loop;
       for Which in Kind loop
+         pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+                                and then Counts.Text_Count <= Texts'Length
+                                and then Counts.Deviation_Count <= Deviations'Length
+                                and then Counts.Pending_Count <= Pend_Row'Length
+                                and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
+                                and then Typed.Entries <= Entries'Length
+                                and then Typed.Heap_Types <= Heap_Types'Length
+                                and then Typed.Faults <= Faults'Length
+                                and then Typed.Opaques = Typed'Loop_Entry.Opaques);
+         pragma Loop_Invariant
+           (Type_Rows_Added (D_In, Deviations, C_In, Counts.Deviation_Count)
+            and then Lw.Container_Relabel.Layout_Kept (S_In, Sections));
          for R in Sections'Range loop
             pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
                                    and then Counts.Text_Count <= Texts'Length
@@ -282,6 +299,9 @@ package body Lw.Typed is
                                    and then Typed.Heap_Types <= Heap_Types'Length
                                    and then Typed.Faults <= Faults'Length
                                    and then Typed.Opaques = Typed'Loop_Entry.Opaques);
+            pragma Loop_Invariant
+              (Type_Rows_Added (D_In, Deviations, C_In, Counts.Deviation_Count)
+               and then Lw.Container_Relabel.Layout_Kept (S_In, Sections));
             if Sections (R).Body_Table = Code (T_Opaque)
               and then Sections (R).Tag
                        = (case Which is when Pool_Kind => Tag_Vctp, when Map_Kind => Tag_Tm80,
@@ -307,6 +327,7 @@ package body Lw.Typed is
          end if;
       end loop;
       for R in Sections'Range loop
+         pragma Loop_Invariant (Lw.Container_Relabel.Layout_Kept (S_In, Sections));
          if Sections (R).Body_Table = Code (T_Opaque) and then Big (Sections (R).Head) < Typed.Opaques then
             Sections (R).Head := Renumber (Big (Sections (R).Head));
          end if;

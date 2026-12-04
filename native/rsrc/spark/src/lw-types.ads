@@ -1,5 +1,6 @@
 with Lw.Rows;  use Lw.Rows;
 with Lw.Build; use Lw.Build;
+with Lw.Rules;
 
 package Lw.Types with
   Pure,
@@ -100,6 +101,12 @@ is
       Pending_Count   : Length;
    end record;
 
+   function Type_Rows_Added (Before : Deviation_Table; After : Deviation_Table; From : Big; To : Big) return Boolean is
+     (Before'Length = After'Length and then From in 0 .. To and then To <= After'Length
+      and then (for all X in 0 .. From - 1 => After (X) = Before (X))
+      and then (for all X in From .. To - 1 => After (X).Rule = Lw.Rules.Code (Lw.Rules.Type_Length)))
+   with Ghost;
+
    procedure Decode_Run
      (Data       : Bytes;
       Base       : Big;
@@ -125,7 +132,8 @@ is
        and then Pend_End'Length = Pend_Row'Length,
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length and then Finish in 0 .. Data'Length;
+       and then Counts.Pending_Count <= Pend_Row'Length and then Finish in 0 .. Data'Length
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Decode_Bases
      (Data       : Bytes;
@@ -149,7 +157,8 @@ is
        and then Pend_End'Length = Pend_Row'Length,
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length;
+       and then Counts.Pending_Count <= Pend_Row'Length
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Decode_Top
      (Data   : Bytes;
@@ -193,7 +202,8 @@ is
        and then Pend_End'Length = Pend_Row'Length,
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length;
+       and then Counts.Pending_Count <= Pend_Row'Length
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    function Frames_Pool (Data : Bytes) return Boolean;
 

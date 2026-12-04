@@ -64,7 +64,8 @@ is
        and then Pend_End'Length = Pend_Row'Length and then Entry_Count <= Entries'Length,
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length and then Entry_Count <= Entries'Length;
+       and then Counts.Pending_Count <= Pend_Row'Length and then Entry_Count <= Entries'Length
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Decode_Heap_Types
      (Data       : Bytes;
@@ -92,7 +93,8 @@ is
        and then Pend_End'Length = Pend_Row'Length,
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length;
+       and then Counts.Pending_Count <= Pend_Row'Length
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Encode_Map
      (Types      : Type_Table;

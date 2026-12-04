@@ -345,6 +345,7 @@ package body Lw.Types is
        and then Counts.Pending_Count <= Pend_Row'Length
        and then Counts.Pending_Count >= Counts'Old.Pending_Count
        and then (if not Fault and then State = Ok then Row_Index in 0 .. Counts.Type_Count - 1)
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
    is
       Flags     : U8;
       Code      : U8;
@@ -610,6 +611,9 @@ package body Lw.Types is
                                 and then Counts.Text_Count <= Texts'Length
                                 and then Counts.Deviation_Count <= Deviations'Length
                                 and then Counts.Pending_Count <= Pend_Row'Length);
+         pragma Loop_Invariant
+           (Type_Rows_Added
+              (Deviations'Loop_Entry, Deviations, Counts'Loop_Entry.Deviation_Count, Counts.Deviation_Count));
          if Finish + Head_Len > Data'Length then
             return;
          end if;
@@ -657,6 +661,9 @@ package body Lw.Types is
                                 and then Counts.Text_Count <= Texts'Length
                                 and then Counts.Deviation_Count <= Deviations'Length
                                 and then Counts.Pending_Count <= Pend_Row'Length);
+         pragma Loop_Invariant
+           (Type_Rows_Added
+              (Deviations'Loop_Entry, Deviations, Counts'Loop_Entry.Deviation_Count, Counts.Deviation_Count));
          pragma Loop_Variant (Increases => I);
          Row := Big (Pend_Row (I));
          Start := Big (Pend_At (I));

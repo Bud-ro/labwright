@@ -7,6 +7,7 @@ with Lw.Container_Relabel;   use Lw.Container_Relabel;
 with Lw.Document_Spec;       use Lw.Document_Spec;
 with Lw.Document_Determined; use Lw.Document_Determined;
 with Lw.Heap_Stream;         use Lw.Heap_Stream;
+with Lw.Types;
 
 package Lw.Document_Round_Trip with
   Pure,
@@ -35,6 +36,23 @@ is
      Pre  => Appends (Devs1, Pool1, Devs2, Pool2, R)
        and then R not in File_Rule | Section_Gap | Descriptor_Word8 | Descriptor_Word16,
      Post => Extends (Devs1, Pool1, Devs2, Pool2);
+
+   procedure Frame_Extends
+     (Devs1 : Deviation_Table; Count1 : Big; Pool1 : Bytes; Len1 : Big; Devs2 : Deviation_Table; Count2 : Big;
+      Pool2 : Bytes; Len2 : Big)
+   with
+     Pre  => Count1 in 0 .. Devs1'Length and then Count2 in Count1 .. Count1 + 1 and then Count2 <= Devs2'Length
+       and then Len1 in 0 .. Pool1'Length and then Len2 in Len1 .. Pool2'Length
+       and then (for all X in 0 .. Count1 - 1 => Devs2 (X) = Devs1 (X))
+       and then (if Count2 > Count1 then Devs2 (Count1).Rule = Code (Heap_Length))
+       and then (for all X in 0 .. Len1 - 1 => Pool2 (X) = Pool1 (X)),
+     Post => Extends (Devs1 (0 .. Count1 - 1), Pool1 (0 .. Len1 - 1), Devs2 (0 .. Count2 - 1), Pool2 (0 .. Len2 - 1));
+
+   procedure Convert_Extends
+     (Devs1 : Deviation_Table; Count1 : Big; Devs2 : Deviation_Table; Count2 : Big; Pool : Bytes; Len : Big)
+   with
+     Pre  => Lw.Types.Type_Rows_Added (Devs1, Devs2, Count1, Count2) and then Len in 0 .. Pool'Length,
+     Post => Extends (Devs1 (0 .. Count1 - 1), Pool (0 .. Len - 1), Devs2 (0 .. Count2 - 1), Pool (0 .. Len - 1));
 
    procedure Heap_Read
      (Sections : Section_Table;
