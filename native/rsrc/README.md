@@ -25,13 +25,28 @@ definitions; `lw_field.values` names the enumeration an integer field holds.
 
 Every derived table is computed the first time `lw_rows` asks for it, once per document; emit never
 reads one, and a document made by an edit computes its own. `LW_T_OBJECT` and `LW_T_REFERENCE` come
-from the heap records, `LW_T_EXTENT` from a dry run of emit. The tables of diagrams and panels
+from the heap records, `LW_T_EXTENT` from a dry run of emit. An extent names a row as a whole, or one
+of its fields for the rows whose fields are written one after another: the file row's header fields,
+the head rows of the declared sections, fonts and metafile records; a field written twice (the image
+geometry) has the extent of its first copy, and a field of no bytes has none. `LW_T_COVERAGE` gives,
+per section, its inflated length and the bytes of its `LW_UNDECODED` fields, following `LW_ROWS`
+fields; a nested document counts the undecoded bytes of its own sections. The tables of diagrams and panels
 (`LW_T_NODE` to `LW_T_DRAW`) are computed together from the objects and references: the nodes and
 their terminals, the wires with their ends and their routes placed on the diagram, the structures
 with their frames and selector ranges, the constants read by their types, the controls of the
 panels, and what a viewer shows, back to front; the lists their rows own live in `LW_T_DERIVED_WORD` and
 `LW_T_DERIVED_TEXT`. Every diagram has a top frame row, whose structure is `LW_NONE`, after the frames
-of the structures. `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`
+of the structures. `LW_T_DRAW` lists the drawn objects of every diagram, then of every panel, each
+back to front; a wire terminal's row carries the rectangle a visible wire attaches at, a structure
+glyph's row the glyph's box, and an array shell is followed by one `LW_DRAW_SHELL_WRAP` row per
+rectangle it wraps its elements in. `LW_T_SUMMARY` (the name, the window title, the `vers` section
+of id 4, the owning libraries, and the root of the heap of each kind with the most bounded objects),
+`LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are computed with them. A description inside a
+tip strip object is the tip of the nearest bounded object above it; any other description of an
+object without bounds is the help of the nearest bounded object above it that has none of its own.
+`LW_OBJECT_TEXT_CAPTION` has no rows: which label object is a caption is not yet decoded. A
+primitive's `variant` holds the `objFlags` bits that select its drawn form, for the two primitives
+known to have two (Read from Text File, Type Cast). `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`
 gives the connector pane slot by slot; both are computed with the diagram tables. The flag word of a
 pane slot is not yet decoded: the trailer of the function type that holds it stays in `rest`, and
 `flags` is 0. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
@@ -76,7 +91,8 @@ VERIFY_DECODE=false conformance/run.sh CORPUS_DIR  # the same against a library 
 For each accepted file it checks that the inflated emission equals its own reference inflation of
 the input, that parsing that emission emits it again, that the stored emission parses back to the
 same inflated bytes, that an identity edit commits and emits the same bytes, and the same of every
-nested document, and that every extent lies inside the emitted image, in order, each nested in
+nested document, and that every extent lies inside the emitted image, in order, each field extent
+inside its row's and clear of the row's other fields, each row extent nested in
 or disjoint from the others, and that every row of every derived table names rows and bytes inside its
 document, that every node and wire of a diagram lies in a frame row, and that every shift register
 terminal whose record has a partner on the same node is paired with it. Directories named `.git` are skipped.

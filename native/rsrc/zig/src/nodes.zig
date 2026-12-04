@@ -479,11 +479,12 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.o.nodes.items[p.node];
-            var t: rows.Terminal = .{ .object = e, .node = p.node, .index = row - n.terminals_first, .wire = none, .stands_for = none, .type = c.objects[e].type, .direction = @backingInt(if (isSink(c, e)) Direction.sink else Direction.source), .role = @backingInt(p.role), .flags = p.flags, .reserved = 0, .pair = none, .frame = b.facing(n, e), .border = b.border_of[e], .part_flags = 0, .name = .empty, .attach = .{ 0, 0 }, .rect = .{ 0, 0, 0, 0 } };
+            var t: rows.Terminal = .{ .object = e, .node = p.node, .index = row - n.terminals_first, .wire = none, .stands_for = none, .type = c.objects[e].type, .direction = @backingInt(if (isSink(c, e)) Direction.sink else Direction.source), .role = @backingInt(p.role), .flags = p.flags, .reserved = 0, .pair = none, .frame = b.facing(n, e), .border = b.border_of[e], .part_flags = 0, .glyph = c.facts[e].term_bmp orelse none, .name = .empty, .attach = .{ 0, 0 }, .rect = .{ 0, 0, 0, 0 } };
             if (c.firstRef(e, graph.ref_kind.dco)) |oid| t.stands_for = c.find(oid);
             var parts = c.children(e);
             if (parts.next()) |part| {
                 t.part_flags = c.objects[part].flags;
+                if (t.glyph == none) t.glyph = c.facts[part].term_bmp orelse none;
                 t.name = typeName(c, c.objects[part].type);
             }
             const child = b.x.dcoChild(e);
@@ -517,6 +518,23 @@ const Builder = struct {
 };
 
 const no_role = 0xff;
+
+const Form = struct { primitive: u32, bits: u32 };
+
+const primitive_id = struct {
+    const type_cast = 1166;
+    const read_from_text_file = 8070;
+};
+
+const forms = [_]Form{
+    .{ .primitive = primitive_id.read_from_text_file, .bits = graph.flag.read_lines },
+    .{ .primitive = primitive_id.type_cast, .bits = graph.flag.convert_legacy },
+};
+
+fn primitiveVariant(id: u32, flags: u32) u32 {
+    for (forms) |f| if (f.primitive == id) return flags & f.bits;
+    return 0;
+}
 
 pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k: *const constants.Out) error{OutOfMemory}!Out {
     var o: Out = .{};
@@ -591,6 +609,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
         if (code == class.primitive) {
             kind = .primitive;
             what = c.facts[r].prim_res orelse none;
+            variant = primitiveVariant(what, obj.flags);
         } else if (isSubViCall(code)) {
             kind = .sub_vi;
             const m = subViMatch(c, c.trimmedLabel(r));

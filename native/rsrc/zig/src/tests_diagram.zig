@@ -10,6 +10,7 @@ const structures = @import("structures.zig");
 const constants = @import("constants.zig");
 const draw = @import("draw.zig");
 const route = @import("route.zig");
+const texts_file = @import("texts.zig");
 const Doc = @import("doc.zig").Doc;
 const Table = rows.Table;
 const gpa = testing.allocator;
@@ -847,4 +848,87 @@ test "a cluster wire whose ends carry different clusters says its ends disagree 
     try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
     try testing.expectEqualStrings("pt", d.bytesOf(types[es[0].type].label));
     try testing.expectEqualStrings("qt", d.bytesOf(types[es[1].type].label));
+}
+
+const label_mode = 0x021;
+const font_run_start = 0x027;
+const font_run_font = 0x028;
+const font_run_list = 0x25;
+const font_run_entry = 0x19;
+const description = 0x19;
+const tip_strip = 0xc1;
+const panel_root = 0x7e;
+const panel_control = 0x12;
+const label_hidden = 0x08;
+const mode_centred = 0x20;
+const mode_inset = 0x800000;
+const run_start = 3;
+
+test "a panel label carries its mode, flags and font runs; texts go to the object they describe; the panel is drawn back to front" {
+    var bd: H = .{};
+    defer bd.deinit();
+    try bd.open(class.root, 1);
+    try bd.end();
+    var fp: H = .{};
+    defer fp.deinit();
+    try fp.open(panel_root, 100);
+    try fp.rect(null, 0, 0, 400, 400);
+    try fp.open(panel_control, 101);
+    try fp.rect(null, 10, 10, 30, 90);
+    try fp.opcode(description, " what it does ");
+    try fp.open(class.text_label, 102);
+    try fp.rect(null, -16, 0, 0, 40);
+    try fp.number(obj_flags, 1, label_hidden);
+    try fp.number(label_mode, 4, mode_centred | mode_inset);
+    try fp.group(font_run_list);
+    try fp.group(font_run_entry);
+    try fp.number(font_run_start, 1, run_start);
+    try fp.number(font_run_font, 1, 0);
+    try fp.close(font_run_entry);
+    try fp.close(font_run_list);
+    try fp.end();
+    try fp.open(tip_strip, 103);
+    try fp.opcode(description, "a tip");
+    try fp.end();
+    try fp.end();
+    try fp.end();
+    const d = try image(bd.b.items, fp.b.items);
+    defer d.release();
+    const objects = rowsOf(rows.Object, d, .object);
+    const row = struct {
+        fn of(os: []const rows.Object, oid: u32) u32 {
+            for (os, 0..) |o, r| if (o.oid == oid) return @intCast(r);
+            return none;
+        }
+    };
+    const control = row.of(objects, 101);
+    const label = row.of(objects, 102);
+    const labels = rowsOf(rows.Label, d, .label);
+    try testing.expectEqual(1, labels.len);
+    try testing.expectEqual(label, labels[0].object);
+    try testing.expectEqual(control, labels[0].owner);
+    try testing.expectEqual(@as(u32, texts_file.LabelFlags.hidden | texts_file.LabelFlags.centred | texts_file.LabelFlags.inset), labels[0].flags);
+    try testing.expectEqual(none, labels[0].font);
+    const runs = rowsOf(rows.TextRun, d, .text_run);
+    try testing.expectEqual(1, labels[0].runs_count);
+    try testing.expectEqual(run_start, runs[labels[0].runs_first].start);
+    const texts = rowsOf(rows.ObjectText, d, .object_text);
+    try testing.expectEqual(2, texts.len);
+    for (texts) |t| try testing.expectEqual(control, t.object);
+    try testing.expectEqualStrings("what it does", d.bytesOf(texts[0].text));
+    try testing.expectEqual(@backingInt(texts_file.Kind.help), texts[0].kind);
+    try testing.expectEqualStrings("a tip", d.bytesOf(texts[1].text));
+    try testing.expectEqual(@backingInt(texts_file.Kind.tip), texts[1].kind);
+    const summary = rowsOf(rows.Summary, d, .summary);
+    try testing.expectEqual(row.of(objects, 100), summary[0].panel);
+    try testing.expectEqual(none, summary[0].diagram);
+    const ds = rowsOf(rows.Draw, d, .draw);
+    var seen_label = false;
+    for (ds) |x| {
+        if (x.object != label) continue;
+        seen_label = true;
+        try testing.expect(x.flags & draw.Flags.label != 0);
+        try testing.expectEqual(objects[label].bounds, x.rect);
+    }
+    try testing.expect(seen_label);
 }

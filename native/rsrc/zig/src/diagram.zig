@@ -11,6 +11,8 @@ const wires = @import("wires.zig");
 const draw = @import("draw.zig");
 const carrier = @import("carrier.zig");
 const paths = @import("paths.zig");
+const texts_file = @import("texts.zig");
+const summary = @import("summary.zig");
 const Doc = doc_file.Doc;
 const Block = doc_file.Block;
 const Table = rows.Table;
@@ -21,7 +23,7 @@ const tags = struct {
     const vctp = rows.fourcc("VCTP");
 };
 
-pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot };
+pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot, .summary, .object_text, .label, .text_run };
 
 pub const Result = struct {
     blocks: [tables.len]?*Block = @splat(null),
@@ -111,6 +113,9 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         node.path_base = @backingInt(base);
         node.path_parts_count = @as(u32, @intCast(texts.items.len)) - node.path_parts_first;
     }
+    const head = try summary.build(&ctx, &texts);
+    var t = try texts_file.build(&ctx);
+    defer t.deinit();
     var out: Result = .{};
     errdefer out.release();
     out.blocks[10] = try Block.fromSlice(rows.Draw, try draw.build(&ctx, &x, &k, &w));
@@ -132,6 +137,10 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const slots = try paths.paneSlots(doc, p.rows);
     defer gpa.free(slots);
     out.blocks[14] = try block(rows.PaneSlot, slots);
+    out.blocks[15] = try block(rows.Summary, &.{head});
+    out.blocks[16] = try block(rows.ObjectText, t.texts);
+    out.blocks[17] = try block(rows.Label, t.labels);
+    out.blocks[18] = try block(rows.TextRun, t.runs);
     return out;
 }
 

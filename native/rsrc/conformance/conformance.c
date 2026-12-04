@@ -409,11 +409,25 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
   }
 }
 
+typedef struct {
+  uint64_t key;
+  uint64_t at, end, fields_end;
+} row_span;
+
+static row_span *row_find(row_span *map, size_t cap, uint64_t key) {
+  size_t i = (size_t)((key * 0x9e3779b97f4a7c15ull) >> 20) & (cap - 1);
+  while (map[i].key && map[i].key != key) i = (i + 1) & (cap - 1);
+  return &map[i];
+}
+
 static int extents_nest(const lw_doc *doc, size_t image_len) {
   uint32_t n = 0;
   const lw_extent *e = lw_rows(doc, LW_T_EXTENT, &n);
   if (!e || n == 0) return 0;
   uint64_t *stack = malloc(n * sizeof *stack);
+  size_t cap = 16;
+  while (cap < 2 * (size_t)n) cap <<= 1;
+  row_span *rows = calloc(cap, sizeof *rows);
   size_t depth = 0;
   int ok = 1;
   for (uint32_t i = 0; i < n && ok; i++) {
@@ -422,11 +436,24 @@ static int extents_nest(const lw_doc *doc, size_t image_len) {
     uint32_t rows_in = 0;
     lw_rows(doc, e[i].table, &rows_in);
     if (end > image_len || !info || info->layer != LW_STORED || e[i].row >= rows_in) ok = 0;
+    if (!ok) break;
+    uint64_t key = ((uint64_t)e[i].table + 1) << 32 | e[i].row;
+    row_span *r = row_find(rows, cap, key);
+    if (e[i].field != LW_NO_FIELD) {
+      if (e[i].field >= info->field_count || r->key != key || at < r->at || end > r->end || at < r->fields_end || e[i].len == 0) ok = 0;
+      r->fields_end = end;
+      continue;
+    }
     if (i && (e[i - 1].at > at || (e[i - 1].at == at && e[i - 1].len < e[i].len))) ok = 0;
     while (depth && stack[depth - 1] <= at && !(stack[depth - 1] == at && e[i].len == 0)) depth--;
     if (depth && end > stack[depth - 1]) ok = 0;
     stack[depth++] = end;
+    r->key = key;
+    r->at = at;
+    r->end = end;
+    r->fields_end = at;
   }
+  free(rows);
   free(stack);
   return ok;
 }
@@ -819,7 +846,7 @@ static const char *rule_name(uint32_t rule) {
 
 static void summary(double wall) {
   static const char *names[CHECK_COUNT] = {"", "emit inflated = reference", "reparse emits the same", "stored round trip",
-                                           "identity edit", "nested documents", "reference accepts", "extents nest in the image",
+                                           "identity edit", "nested documents", "reference accepts", "extents and fields nest",
                                            "derived rows in range"};
   printf("files %" PRIu64 "  accepted %" PRIu64 "  not_rsrc %" PRIu64 "  too_large %" PRIu64 "  out_of_memory %" PRIu64 "\n",
          S.files, S.accepted, S.not_rsrc, S.too_large, S.out_of_memory);
@@ -1049,7 +1076,9 @@ static int check_enums(void) {
         bad = 1;
       }
     if (values[i].is_flag != values[first].is_flag) bad = 1;
-    if (values[i].is_flag ? (values[i].value == 0 || (values[i].value & (values[i].value - 1))) : values[i].value != i - first) {
+    int repeated = 0;
+    for (uint32_t j = first; j < i; j++) repeated |= values[j].value == values[i].value;
+    if (values[i].is_flag ? (values[i].value == 0 || repeated) : values[i].value != i - first) {
       fprintf(stderr, "%s.%s has the value %u\n", values[i].type, values[i].name, values[i].value);
       bad = 1;
     }

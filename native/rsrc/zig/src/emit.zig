@@ -303,14 +303,24 @@ pub fn write(p: *const Plan, out: []u8) error{OutOfMemory}!void {
 const Extents = std.ArrayList(rows.Extent);
 
 fn extent(list: *Extents, table: Table, row: u32, at: u64, len: u64) error{OutOfMemory}!void {
-    try list.append(gpa, .{ .table = table.id(), .reserved = 0, .row = row, .at = @intCast(at), .len = @intCast(len) });
+    try list.append(gpa, .{ .table = table.id(), .field = rows.no_field, .row = row, .at = @intCast(at), .len = @intCast(len) });
+}
+
+fn fieldExtent(list: *Extents, table: Table, row: u32, comptime name: []const u8, at: u64, len: u64) error{OutOfMemory}!void {
+    try list.append(gpa, .{ .table = table.id(), .field = rows.fieldIndex(table, name), .row = row, .at = @intCast(at), .len = @intCast(len) });
+}
+
+fn fieldRank(field: u16) u32 {
+    return if (field == rows.no_field) 0 else @as(u32, field) + 1;
 }
 
 fn before(_: void, a: rows.Extent, b: rows.Extent) bool {
     if (a.at != b.at) return a.at < b.at;
     if (a.len != b.len) return a.len > b.len;
+    if (a.field != b.field and (a.field == rows.no_field or b.field == rows.no_field)) return fieldRank(a.field) < fieldRank(b.field);
     if (a.table != b.table) return a.table < b.table;
-    return a.row < b.row;
+    if (a.row != b.row) return a.row < b.row;
+    return fieldRank(a.field) < fieldRank(b.field);
 }
 
 pub fn extents(doc: *const Doc) Error![]rows.Extent {
@@ -345,6 +355,9 @@ pub fn extents(doc: *const Doc) Error![]rows.Extent {
         }
     }
     try extent(&list, .file, 0, 0, p.total);
+    try fieldExtent(&list, .file, 0, "format", parse.header.format, @sizeOf(u16));
+    try fieldExtent(&list, .file, 0, "kind", parse.header.kind, word);
+    try fieldExtent(&list, .file, 0, "creator", parse.header.creator, word);
     if (dev_rows[Rule.data_size.id()] != rows.none) try extent(&list, .deviation, dev_rows[Rule.data_size.id()], parse.header.data_size, word);
     var pos: u64 = parse.data_offset;
     if (p.devs.file[Rule.data_lead.id()]) |lead| {

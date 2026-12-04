@@ -12,6 +12,7 @@ const Table = rows.Table;
 const gpa = doc_file.gpa;
 
 pub const Error = error{ NotRsrc, TooLarge, OutOfMemory };
+pub const FileError = Error || error{NoFileInside};
 
 pub const magic = "RSRC\r\n";
 pub const header_len = rules.header_len;
@@ -75,9 +76,9 @@ pub fn padLen(at: usize) usize {
     return (pad_unit - at % pad_unit) % pad_unit;
 }
 
-pub fn parseFile(bytes: []const u8) Error!*Doc {
+pub fn parseFile(bytes: []const u8) FileError!*Doc {
     if (png.isPng(bytes)) {
-        const image = png.embedded(bytes) orelse return error.NotRsrc;
+        const image = try png.embedded(bytes);
         return parseImage(image, .png, 0);
     }
     return parseImage(bytes, .none, 0);

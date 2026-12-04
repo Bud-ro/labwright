@@ -11,6 +11,7 @@ const derived = @import("derived.zig");
 const diagram = @import("diagram.zig");
 const primitives = @import("primitives.zig");
 const enums = @import("enums.zig");
+const summary = @import("summary.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -22,6 +23,7 @@ fn status(e: anyerror) Status {
         error.OutOfMemory => .out_of_memory,
         error.TooLarge => .too_large,
         error.NotRsrc => .not_rsrc,
+        error.NoFileInside => .no_file_inside,
         else => .not_rsrc,
     };
 }
@@ -61,6 +63,21 @@ const primitive_terminals = blk: {
 fn computeExtents(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     const list = try emit.extents(d);
     d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(rows.Extent, list);
+}
+
+fn innerUndecoded(doc: *const Doc, section: u32) u64 {
+    var inner: *Doc = undefined;
+    if (lw_open(doc, section, &inner) != .ok) return 0;
+    var n: u32 = 0;
+    const base: [*]const rows.Coverage = @ptrCast(@alignCast(lw_rows(inner, Table.coverage.id(), &n) orelse return 0));
+    var sum: u64 = 0;
+    for (base[0..n]) |c| sum += c.undecoded;
+    return sum;
+}
+
+fn computeCoverage(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    d.extents_once.run(d, computeExtents);
+    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, d.get(.extent), innerUndecoded));
 }
 
 fn mut(doc: *const Doc) *Doc {
@@ -132,7 +149,8 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
     switch (t) {
         .object, .reference => mut(d).objects_once.run(mut(d), computeObjects),
         .extent => mut(d).extents_once.run(mut(d), computeExtents),
-        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot => {
+        .coverage => mut(d).coverage_once.run(mut(d), computeCoverage),
+        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot, .summary, .object_text, .label, .text_run => {
             mut(d).objects_once.run(mut(d), computeObjects);
             mut(d).graph_once.run(mut(d), computeGraph);
         },

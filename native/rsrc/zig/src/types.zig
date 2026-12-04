@@ -522,12 +522,18 @@ pub const Out = struct {
 
     pub fn mark(o: *Out, table: rows.Table, row: u32, start: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
-        try m.append(gpa, .{ .table = table.id(), .reserved = 0, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+        try m.append(gpa, .{ .table = table.id(), .field = rows.no_field, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+    }
+
+    pub fn markField(o: *Out, table: rows.Table, row: u32, comptime name: []const u8, start: usize) error{OutOfMemory}!void {
+        const m = o.marks orelse return;
+        if (o.list.items.len == start) return;
+        try m.append(gpa, .{ .table = table.id(), .field = rows.fieldIndex(table, name), .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
     }
 
     pub fn markAt(o: *Out, table: rows.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
         const m = o.marks orelse return;
-        try m.append(gpa, .{ .table = table.id(), .reserved = 0, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
+        try m.append(gpa, .{ .table = table.id(), .field = rows.no_field, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
     }
 };
 

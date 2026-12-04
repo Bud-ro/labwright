@@ -155,7 +155,7 @@
   F(lw_object, class_code, LW_CODE, 0, LW_T_CLASS, "its class")                              \
   E(lw_object, heap, LW_U8, 0, LW_NO_TABLE, lw_heap_kind, "lw_heap_kind")                                  \
   E(lw_object, role, LW_U8, 0, LW_NO_TABLE, lw_class_role, "lw_class_role")                                 \
-  F(lw_object, flags, LW_U32, 0, LW_NO_TABLE, "its objFlags attribute")                      \
+  E(lw_object, flags, LW_U32, 0, LW_NO_TABLE, lw_object_flags, "its objFlags attribute; lw_object_flags names the bits whose meaning is known")                      \
   N(lw_object, bounds[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge")                       \
   N(lw_object, bounds[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge")                         \
   N(lw_object, bounds[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge")                     \
@@ -179,7 +179,7 @@
 
 #define extent_FIELDS(F, N, R, E, P)                                                                \
   F(lw_extent, table, LW_TABLE, 0, LW_NO_TABLE, "the table of the stored row")               \
-  F(lw_extent, reserved, LW_U16, 0, LW_NO_TABLE, "zero")                                     \
+  F(lw_extent, field, LW_U16, 0, LW_NO_TABLE, "index into the table's fields, or LW_NO_FIELD for the row as a whole")                                     \
   F(lw_extent, row, LW_U32, 0, LW_NO_TABLE, "the stored row")                                \
   F(lw_extent, at, LW_U32, 0, LW_NO_TABLE, "where it starts in the inflated emission")       \
   F(lw_extent, len, LW_U32, 0, LW_NO_TABLE, "how many bytes it takes")
@@ -188,7 +188,7 @@
   F(lw_node, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
   E(lw_node, kind, LW_U32, 0, LW_NO_TABLE, lw_node_kind, "lw_node_kind") \
   F(lw_node, what, LW_U32, 0, LW_NO_TABLE, "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL or LW_T_TERMINAL; LW_NONE when none") \
-  F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a border node, lw_border_kind") \
+  F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind") \
   F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
   F(lw_node, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
   R(lw_node, terminals, LW_T_TERMINAL, "its terminals, in the order it holds them") \
@@ -212,7 +212,8 @@
   F(lw_terminal, pair, LW_ROW, 0, LW_T_TERMINAL, "the terminal it works with, or LW_NONE") \
   F(lw_terminal, frame, LW_ROW, 0, LW_T_FRAME, "the frame it faces: the inner side's frame on a structure's border, else its node's frame") \
   F(lw_terminal, border, LW_ROW, 0, LW_T_OBJECT, "the border object of a structure it is one side of, or LW_NONE") \
-  F(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, "the objFlags of the part that draws it, 0 when it has none") \
+  E(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, lw_object_flags, "the objFlags of the part that draws it, 0 when it has none") \
+  F(lw_terminal, glyph, LW_U32, 0, LW_NO_TABLE, "the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none") \
   F(lw_terminal, name, LW_TEXT, 0, LW_NO_TABLE, "the name of the cluster member or parameter it carries, platform code page; empty when none") \
   N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "where a wire meets it, diagram coordinates") \
   N(lw_terminal, attach[1], "attach_y", LW_I32, 0, LW_NO_TABLE, "where a wire meets it, diagram coordinates") \
@@ -291,7 +292,7 @@
   F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it") \
   F(lw_constant, label, LW_TEXT, 0, LW_NO_TABLE, "the label shown beside it, platform code page; empty when none") \
   F(lw_constant, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0") \
-  F(lw_constant, reserved3, LW_U32, 0, LW_NO_TABLE, "zero") \
+  F(lw_constant, format, LW_U32, 0, LW_NO_TABLE, "how it is shown: its formatStyle attribute, characters packed as short_text; 0 when none") \
   R(lw_constant, elements, LW_T_CONSTANT, "the elements of an array") \
   R(lw_constant, dims, LW_T_DERIVED_WORD, "the size of each dimension of an array")
 
@@ -310,7 +311,11 @@
 
 #define draw_FIELDS(F, N, R, E, P) \
   F(lw_draw, object, LW_ROW, 0, LW_T_OBJECT, "the object drawn") \
-  E(lw_draw, flags, LW_U32, 0, LW_NO_TABLE, lw_draw_flags, "lw_draw_flags")
+  E(lw_draw, flags, LW_U32, 0, LW_NO_TABLE, lw_draw_flags, "lw_draw_flags") \
+  N(lw_draw, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object") \
+  N(lw_draw, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of what is drawn") \
+  N(lw_draw, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of what is drawn") \
+  N(lw_draw, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of what is drawn")
 
 #define link_path_FIELDS(F, N, R, E, P) \
   F(lw_link_path, link, LW_ROW, 0, LW_T_LINK, "the link") \
@@ -322,6 +327,38 @@
   F(lw_pane_slot, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE when the slot is unused") \
   F(lw_pane_slot, control, LW_ROW, 0, LW_T_CONTROL, "the control wired to it, or LW_NONE") \
   F(lw_pane_slot, flags, LW_U32, 0, LW_NO_TABLE, "the slot's flag word in the pane's type")
+
+#define summary_FIELDS(F, N, R, E, P) \
+  F(lw_summary, name, LW_TEXT, 0, LW_NO_TABLE, "the file's name as it records it, platform code page") \
+  F(lw_summary, title, LW_TEXT, 0, LW_NO_TABLE, "its window title, platform code page; empty when it has none") \
+  F(lw_summary, version, LW_ROW, 0, LW_T_VERSION, "the LabVIEW that saved it, or LW_NONE") \
+  F(lw_summary, major, LW_U16, 0, LW_NO_TABLE, "that version in numbers") \
+  F(lw_summary, minor, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
+  F(lw_summary, patch, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
+  R(lw_summary, libraries, LW_T_DERIVED_TEXT, "the libraries that own it, outermost first") \
+  F(lw_summary, diagram, LW_ROW, 0, LW_T_OBJECT, "the root of its main block diagram, or LW_NONE") \
+  F(lw_summary, panel, LW_ROW, 0, LW_T_OBJECT, "the root of its main front panel, or LW_NONE")
+
+#define coverage_FIELDS(F, N, R, E, P) \
+  F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
+  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding")
+
+#define object_text_FIELDS(F, N, R, E, P) \
+  F(lw_object_text, object, LW_ROW, 0, LW_T_OBJECT, "the object the text belongs to, after the rules that hand a text to the object it describes") \
+  E(lw_object_text, kind, LW_U32, 0, LW_NO_TABLE, lw_object_text_kind, "lw_object_text_kind") \
+  F(lw_object_text, text, LW_TEXT, 0, LW_NO_TABLE, "platform code page")
+
+#define label_FIELDS(F, N, R, E, P) \
+  F(lw_label, object, LW_ROW, 0, LW_T_OBJECT, "the label") \
+  F(lw_label, owner, LW_ROW, 0, LW_T_OBJECT, "the object it labels, or LW_NONE") \
+  E(lw_label, flags, LW_U32, 0, LW_NO_TABLE, lw_label_flags, "lw_label_flags") \
+  F(lw_label, font, LW_ROW, 0, LW_T_FONT, "the font of its first run, or LW_NONE") \
+  R(lw_label, runs, LW_T_TEXT_RUN, "its font runs")
+
+#define text_run_FIELDS(F, N, R, E, P) \
+  F(lw_text_run, start, LW_U32, 0, LW_NO_TABLE, "the character the run begins at") \
+  F(lw_text_run, font, LW_ROW, 0, LW_T_FONT, "its font, or LW_NONE when the run names a font the table lacks")
 
 #define named_code_FIELDS(F, N, R, E, P) \
   F(lw_named_code, code, LW_U32, 1, LW_NO_TABLE, "the code") \
@@ -666,7 +703,7 @@ TABLE(object, lw_object, 76)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 64)
-TABLE(terminal, lw_terminal, 76)
+TABLE(terminal, lw_terminal, 80)
 TABLE(wire, lw_wire, 44)
 TABLE(wire_end, lw_wire_end, 20)
 TABLE(wire_segment, lw_wire_segment, 20)
@@ -675,13 +712,18 @@ TABLE(frame, lw_frame, 20)
 TABLE(case_range, lw_case_range, 32)
 TABLE(constant, lw_constant, 80)
 TABLE(control, lw_control, 48)
-TABLE(draw, lw_draw, 8)
+TABLE(draw, lw_draw, 24)
 #define derived_word_FIELDS(F, N, R, E, P) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
 #define derived_text_FIELDS(F, N, R, E, P) F(lw_text, text, LW_TEXT, 0, LW_NO_TABLE, "platform code page")
 TABLE(derived_word, lw_word, 4)
 TABLE(derived_text, lw_text, 8)
 TABLE(link_path, lw_link_path, 20)
 TABLE(pane_slot, lw_pane_slot, 12)
+TABLE(summary, lw_summary, 40)
+TABLE(coverage, lw_coverage, 12)
+TABLE(object_text, lw_object_text, 16)
+TABLE(label, lw_label, 24)
+TABLE(text_run, lw_text_run, 8)
 TABLE(tag, lw_tag, 8 + 2 * LW_PTR)
 TABLE(class, lw_class, 8 + LW_PTR)
 TABLE(attribute, lw_attribute, 8 + LW_PTR)
@@ -705,6 +747,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_status, LW_OUT_OF_MEMORY, "")
     VALUE(lw_status, LW_BUFFER_TOO_SMALL, "lw_emit: *len holds the size needed")
     VALUE(lw_status, LW_INVALID_EDIT, "lw_edit_commit: the new tables do not describe a file; see lw_refusal")
+    VALUE(lw_status, LW_NO_FILE_INSIDE, "the bytes are a PNG that carries no RSRC file")
     VALUE(lw_emit_form, LW_EMIT_STORED, "compressed sections are compressed again; this is a file LabVIEW reads")
     VALUE(lw_emit_form, LW_EMIT_INFLATED, "compressed sections are written inflated; the form the round trip is stated in")
     VALUE(lw_layer, LW_STORED, "")
@@ -819,7 +862,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_heap_kind, LW_HEAP_DIAGRAM, "")
     VALUE(lw_heap_kind, LW_HEAP_PANEL, "")
     VALUE(lw_node_kind, LW_NODE_OTHER, "")
-    VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE")
+    VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
     VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE")
     VALUE(lw_node_kind, LW_NODE_STRUCTURE, "what: row of LW_T_STRUCTURE")
     VALUE(lw_node_kind, LW_NODE_CONSTANT, "what: row of LW_T_CONSTANT")
@@ -891,6 +934,32 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     BIT(lw_draw_flags, LW_DRAW_CENTRE_DOT, "a tunnel drawn with a centre dot")
     BIT(lw_draw_flags, LW_DRAW_WIRE_TERMINAL, "a border terminal drawn as the square a visible wire attaches to")
     BIT(lw_draw_flags, LW_DRAW_GLYPH, "a terminal drawn as a glyph on a structure's border")
+    BIT(lw_draw_flags, LW_DRAW_SHELL_WRAP, "one of the rectangles an array shell wraps its elements in; `rect` is that rectangle")
+    BIT(lw_draw_flags, LW_DRAW_LABEL, "a label of a panel")
+    BIT(lw_object_flags, LW_OBJECT_INDICATOR, "a control that shows a value and does not take one")
+    BIT(lw_object_flags, LW_OBJECT_LABEL_HIDDEN, "")
+    BIT(lw_object_flags, LW_OBJECT_LABEL_NO_BACKING, "")
+    BIT(lw_object_flags, LW_OBJECT_INPUT, "a terminal that takes its wire's value")
+    BIT(lw_object_flags, LW_OBJECT_SINK, "a terminal that takes its wire's value")
+    BIT(lw_object_flags, LW_OBJECT_CONCATENATE, "on Build Array: inputs are joined; on a loop condition: stop if true")
+    BIT(lw_object_flags, LW_OBJECT_TUNNEL_CENTRE_DOT, "")
+    BIT(lw_object_flags, LW_OBJECT_CONVERT_LEGACY, "")
+    BIT(lw_object_flags, LW_OBJECT_GLYPH_HIDDEN, "a terminal drawn without its glyph")
+    BIT(lw_object_flags, LW_OBJECT_TUNNEL_HOLLOW, "on a case structure: the selector ignores letter case")
+    BIT(lw_object_flags, LW_OBJECT_READ_LINES, "")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_HELP, "its description")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_TIP, "its tip strip")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_CAPTION, "a caption shown in place of its label")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_FORMAT, "a format string for its value")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_PLOT_NAME, "")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_SYMBOL, "the function a foreign call names")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_METHOD, "")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM_LABEL, "")
+    BIT(lw_label_flags, LW_LABEL_HIDDEN, "")
+    BIT(lw_label_flags, LW_LABEL_CENTRED, "")
+    BIT(lw_label_flags, LW_LABEL_INSET, "")
+    BIT(lw_label_flags, LW_LABEL_NO_BACKING, "")
+    BIT(lw_label_flags, LW_LABEL_BOLD, "")
     VALUE(lw_path_base, LW_PATH_ABSOLUTE, "")
     VALUE(lw_path_base, LW_PATH_RELATIVE, "")
     VALUE(lw_path_base, LW_PATH_NOT_A_PATH, "")
@@ -985,11 +1054,16 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_CASE_RANGE, "case_range", case_range, lw_case_range, LW_DERIVED, "the selector values of the frames")
     INFO(LW_T_CONSTANT, "constant", constant, lw_constant, LW_DERIVED, "the constants of a diagram, read by their types")
     INFO(LW_T_CONTROL, "control", control, lw_control, LW_DERIVED, "the controls and indicators of a panel")
-    INFO(LW_T_DRAW, "draw", draw, lw_draw, LW_DERIVED, "what a viewer shows, back to front")
+    INFO(LW_T_DRAW, "draw", draw, lw_draw, LW_DERIVED, "what a viewer shows, back to front, for each diagram and each panel")
     INFO(LW_T_DERIVED_WORD, "derived_word", derived_word, lw_word, LW_DERIVED, "lists of numbers owned by rows of derived tables")
     INFO(LW_T_DERIVED_TEXT, "derived_text", derived_text, lw_text, LW_DERIVED, "lists of texts owned by rows of derived tables")
     INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's file is, as path components")
     INFO(LW_T_PANE_SLOT, "pane_slot", pane_slot, lw_pane_slot, LW_DERIVED, "the terminals of the connector pane")
+    INFO(LW_T_SUMMARY, "summary", summary, lw_summary, LW_DERIVED, "one row: what the file is")
+    INFO(LW_T_COVERAGE, "coverage", coverage, lw_coverage, LW_DERIVED, "per section, how much of it the library understands")
+    INFO(LW_T_OBJECT_TEXT, "object_text", object_text, lw_object_text, LW_DERIVED, "the texts objects carry besides their label")
+    INFO(LW_T_LABEL, "label", label, lw_label, LW_DERIVED, "how each label is set")
+    INFO(LW_T_TEXT_RUN, "text_run", text_run, lw_text_run, LW_DERIVED, "the font runs of the labels")
     INFO(LW_T_TAG, "tag", tag, lw_tag, LW_CATALOGUE, "what the library knows of each section tag")
     INFO(LW_T_CLASS, "class", class, lw_class, LW_CATALOGUE, "what the library knows of each object class")
     INFO(LW_T_ATTRIBUTE, "attribute", attribute, lw_attribute, LW_CATALOGUE, "what the library knows of each record id")

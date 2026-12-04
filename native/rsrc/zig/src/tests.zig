@@ -453,9 +453,10 @@ test "the enumerations are read with no document, and every field's enumeration 
 
 test "bytes that are not an image are refused" {
     var d: *Doc = undefined;
-    for ([_][]const u8{ "", "RSRC\r\n", "not a file at all, not at all, no", png.signature }) |bytes| {
+    for ([_][]const u8{ "", "RSRC\r\n", "not a file at all, not at all, no" }) |bytes| {
         try testing.expectEqual(rows.Status.not_rsrc, abi.lw_parse(bytes.ptr, bytes.len, &d));
     }
+    try testing.expectEqual(rows.Status.no_file_inside, abi.lw_parse(png.signature.ptr, png.signature.len, &d));
 }
 
 test "type, map, data space and link sections become typed rows and are written back byte for byte" {

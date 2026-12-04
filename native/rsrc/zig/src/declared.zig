@@ -675,6 +675,10 @@ const W = struct {
     out: *Out,
     v: *const View,
 
+    fn fields(w: W, table: Table, row: u32) FW {
+        return .{ .w = w, .table = table, .row = row };
+    }
+
     fn bytes(w: W, s: []const u8) error{OutOfMemory}!void {
         try w.out.appendSlice(gpa, s);
     }
@@ -732,6 +736,56 @@ const W = struct {
     }
 };
 
+const FW = struct {
+    w: W,
+    table: Table,
+    row: u32,
+
+    fn mark(f: FW, comptime name: []const u8, start: usize) error{OutOfMemory}!void {
+        try f.w.out.markField(f.table, f.row, name, start);
+    }
+    fn be16(f: FW, comptime name: []const u8, v: anytype) error{OutOfMemory}!void {
+        const at = f.w.out.at();
+        try f.w.be16(v);
+        try f.mark(name, at);
+    }
+    fn be32(f: FW, comptime name: []const u8, v: anytype) error{OutOfMemory}!void {
+        const at = f.w.out.at();
+        try f.w.be32(v);
+        try f.mark(name, at);
+    }
+    fn le16(f: FW, comptime name: []const u8, v: anytype) error{OutOfMemory}!void {
+        const at = f.w.out.at();
+        try f.w.le16(v);
+        try f.mark(name, at);
+    }
+    fn le32(f: FW, comptime name: []const u8, v: anytype) error{OutOfMemory}!void {
+        const at = f.w.out.at();
+        try f.w.le32(v);
+        try f.mark(name, at);
+    }
+    fn byte(f: FW, comptime name: []const u8, v: u8) error{OutOfMemory}!void {
+        const at = f.w.out.at();
+        try f.w.out.append(gpa, v);
+        try f.mark(name, at);
+    }
+    fn span(f: FW, comptime name: []const u8, s: Span) error{OutOfMemory}!void {
+        const at = f.w.out.at();
+        try f.w.span(s);
+        try f.mark(name, at);
+    }
+    fn pascal(f: FW, comptime name: []const u8, s: Span) error{ OutOfMemory, Invalid }!void {
+        const at = f.w.out.at();
+        try f.w.pascal(s);
+        try f.mark(name, at);
+    }
+    fn counted(f: FW, comptime name: []const u8, s: Span) error{OutOfMemory}!void {
+        const at = f.w.out.at();
+        try f.w.counted(s);
+        try f.mark(name, at);
+    }
+};
+
 pub fn heads() []const Table {
     return &.{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .print, .metafile, .text_record };
 }
@@ -742,21 +796,22 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
         .text_block => {
             if (at >= v.text_block.len) return error.Invalid;
             const t = v.text_block[at];
+            const fw = w.fields(.text_block, at);
             const ts = try w.texts(t.texts_first, t.texts_count);
             switch (@as(TextForm, @fromBackingInt(t.form))) {
-                .pascal => try w.pascal(t.text),
+                .pascal => try fw.pascal("text", t.text),
                 .counted => {
-                    try w.counted(t.text);
+                    try fw.counted("text", t.text);
                     try out.appendNTimes(gpa, 0, t.slack);
                 },
                 .path => {
                     try w.bytes(path_magic);
                     const len_at = out.list.items.len;
                     try w.be32(0);
-                    try w.be16(t.value);
+                    try fw.be16("value", t.value);
                     try w.be16(t.texts_count);
                     for (ts, 0..) |x, i| try w.pascalRow(x, t.texts_first + i);
-                    try w.span(t.rest);
+                    try fw.span("rest", t.rest);
                     std.mem.writeInt(u32, out.list.items[len_at..][0..word], @intCast(out.list.items.len - len_at - word), .big);
                     return;
                 },
@@ -774,7 +829,7 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                     const ws = try w.words(t.words_first, t.words_count);
                     const b_count = t.texts_count - t.value;
                     if (ws.len != 2 * @as(usize, t.value) + b_count) return error.Invalid;
-                    try w.be32(t.value);
+                    try fw.be32("value", t.value);
                     for (0..t.value) |i| {
                         try w.wordRow(u32, ws[2 * i].value, t.words_first + 2 * i, .big);
                         try w.wordRow(u32, ws[2 * i + 1].value, t.words_first + 2 * i + 1, .big);
@@ -796,11 +851,12 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                 },
                 _ => return error.Invalid,
             }
-            try w.span(t.rest);
+            try fw.span("rest", t.rest);
         },
         .number_block => {
             if (at >= v.number_block.len) return error.Invalid;
             const n = v.number_block[at];
+            const fw = w.fields(.number_block, at);
             const ws = try w.words(n.words_first, n.words_count);
             switch (@as(NumberForm, @fromBackingInt(n.form))) {
                 .words => for (ws, 0..) |x, i| try w.wordRow(u32, x.value, n.words_first + i, .big),
@@ -813,99 +869,106 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                     try w.le16(n.words_count);
                     for (ws, 0..) |x, i| try w.wordRow(u16, x.value, n.words_first + i, .little);
                 },
-                .count => try w.be32(n.value),
+                .count => try fw.be32("value", n.value),
                 _ => return error.Invalid,
             }
-            try w.span(n.rest);
+            try fw.span("rest", n.rest);
         },
         .digest => {
             if (at >= v.digest.len) return error.Invalid;
             const d = v.digest[at];
-            if (d.form == @backingInt(DigestForm.versioned)) try w.le32(d.version);
-            try w.span(d.digests);
+            const fw = w.fields(.digest, at);
+            if (d.form == @backingInt(DigestForm.versioned)) try fw.le32("version", d.version);
+            try fw.span("digests", d.digests);
         },
         .version => {
             if (at >= v.version.len) return error.Invalid;
             const x = v.version[at];
-            try w.be32(x.version);
-            try w.be16(x.region);
-            try w.pascal(x.version_text);
-            try w.pascal(x.info_text);
-            try w.span(x.rest);
+            const fw = w.fields(.version, at);
+            try fw.be32("version", x.version);
+            try fw.be16("region", x.region);
+            try fw.pascal("version_text", x.version_text);
+            try fw.pascal("info_text", x.info_text);
+            try fw.span("rest", x.rest);
         },
         .save_record => {
             if (at >= v.save_record.len) return error.Invalid;
             const s = v.save_record[at];
-            try w.be32(s.version);
-            try w.be32(s.status_flags);
-            try w.be32(s.option_flags);
-            try w.be32(s.flags12);
-            try w.be16(s.unknown16);
-            try w.be16(s.window_flags);
-            try w.be16(s.hidden_buttons);
-            try w.be16(s.front_panel_flags);
-            try w.be32(s.state_flags);
-            try w.be32(s.unknown28);
-            try w.be16(s.priority);
-            try w.be16(s.vi_type);
-            try w.be32(s.execution_system);
-            try w.span(s.unknown40);
-            try w.span(s.unknown52);
-            try w.be32(s.front_panel_grid);
-            try w.be32(s.block_diagram_grid);
-            try w.be16(s.unknown76);
-            try w.be16(s.control_style);
-            try w.span(s.unknown80);
-            try w.span(s.tail);
+            const fw = w.fields(.save_record, at);
+            try fw.be32("version", s.version);
+            try fw.be32("status_flags", s.status_flags);
+            try fw.be32("option_flags", s.option_flags);
+            try fw.be32("flags12", s.flags12);
+            try fw.be16("unknown16", s.unknown16);
+            try fw.be16("window_flags", s.window_flags);
+            try fw.be16("hidden_buttons", s.hidden_buttons);
+            try fw.be16("front_panel_flags", s.front_panel_flags);
+            try fw.be32("state_flags", s.state_flags);
+            try fw.be32("unknown28", s.unknown28);
+            try fw.be16("priority", s.priority);
+            try fw.be16("vi_type", s.vi_type);
+            try fw.be32("execution_system", s.execution_system);
+            try fw.span("unknown40", s.unknown40);
+            try fw.span("unknown52", s.unknown52);
+            try fw.be32("front_panel_grid", s.front_panel_grid);
+            try fw.be32("block_diagram_grid", s.block_diagram_grid);
+            try fw.be16("unknown76", s.unknown76);
+            try fw.be16("control_style", s.control_style);
+            try fw.span("unknown80", s.unknown80);
+            try fw.span("tail", s.tail);
         },
         .history => {
             if (at >= v.history.len) return error.Invalid;
             const h = v.history[at];
-            try w.be32(h.format_version);
-            try w.be32(h.flags);
-            try w.be32(h.revision);
-            try w.be32(h.reserved12);
-            try w.span(h.unknown16);
-            try w.be16(h.top);
-            try w.be16(h.left);
-            try w.be16(h.bottom);
-            try w.be16(h.right);
-            try w.be32(h.reserved28);
-            try w.be32(h.reserved32);
-            try w.span(h.unknown36);
+            const fw = w.fields(.history, at);
+            try fw.be32("format_version", h.format_version);
+            try fw.be32("flags", h.flags);
+            try fw.be32("revision", h.revision);
+            try fw.be32("reserved12", h.reserved12);
+            try fw.span("unknown16", h.unknown16);
+            try fw.be16("top", h.top);
+            try fw.be16("left", h.left);
+            try fw.be16("bottom", h.bottom);
+            try fw.be16("right", h.right);
+            try fw.be32("reserved28", h.reserved28);
+            try fw.be32("reserved32", h.reserved32);
+            try fw.span("unknown36", h.unknown36);
         },
         .font_table => {
             if (at >= v.font_table.len) return error.Invalid;
             const f = v.font_table[at];
+            const fw = w.fields(.font_table, at);
             if (@as(u64, f.fonts_first) + f.fonts_count > v.font.len) return error.Invalid;
             const fonts = v.font[f.fonts_first..][0..f.fonts_count];
-            try w.be16(f.version);
-            try w.be16(f.platform);
-            try w.be16(f.predefined_slots);
+            try fw.be16("version", f.version);
+            try fw.be16("platform", f.platform);
+            try fw.be16("predefined_slots", f.predefined_slots);
             try w.be16(f.fonts_count);
             for (fonts, 0..) |x, i| {
                 const at_font = out.at();
-                try w.be32(x.name_offset);
-                try w.be16(x.size);
-                try out.append(gpa, x.flags);
-                try out.append(gpa, x.style);
-                try w.be16(x.weight);
-                try w.be16(x.resolved_size);
-                try w.be16(x.metric_a);
-                try w.be16(x.metric_b);
+                const xw = w.fields(.font, f.fonts_first + @as(u32, @intCast(i)));
+                try xw.be32("name_offset", x.name_offset);
+                try xw.be16("size", x.size);
+                try xw.byte("flags", x.flags);
+                try xw.byte("style", x.style);
+                try xw.be16("weight", x.weight);
+                try xw.be16("resolved_size", x.resolved_size);
+                try xw.be16("metric_a", x.metric_a);
+                try xw.be16("metric_b", x.metric_b);
                 try out.mark(.font, f.fonts_first + @as(u32, @intCast(i)), at_font);
             }
             for (fonts) |x| if (x.name_offset != 0) try w.pascal(x.name);
-            try w.span(f.rest);
+            try fw.span("rest", f.rest);
         },
         .type_ref => {
             if (at >= v.type_ref.len) return error.Invalid;
             const t = v.type_ref[at];
+            const fw = w.fields(.type_ref, at);
             switch (@as(TypeRefForm, @fromBackingInt(t.form))) {
-                .index => try w.be16(t.index),
+                .index => try fw.be16("index", t.index),
                 .prefixed => {
                     try w.be16(half + t.rest.len);
-                    try w.span(t.rest);
+                    try fw.span("rest", t.rest);
                 },
                 .pool => {
                     if (t.pool >= v.pools.len) return error.Invalid;
@@ -916,33 +979,34 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
         },
         .icon => {
             if (at >= v.icon.len) return error.Invalid;
-            try w.span(v.icon[at].pixels);
+            try w.fields(.icon, at).span("pixels", v.icon[at].pixels);
         },
         .image => {
             if (at >= v.image.len) return error.Invalid;
             const m = v.image[at];
+            const fw = w.fields(.image, at);
             try w.be32(0);
-            try w.be16(m.width);
-            try w.be16(m.height);
-            try w.be16(m.depth);
-            try w.span(m.head);
+            try fw.be16("width", m.width);
+            try fw.be16("height", m.height);
+            try fw.be16("depth", m.depth);
+            try fw.span("head", m.head);
             if (m.form == @backingInt(ImageForm.header)) return;
-            try w.be32(m.pixel_bytes);
+            try fw.be32("pixel_bytes", m.pixel_bytes);
             try w.be32(0);
             try w.be16(m.width);
             try w.be16(m.height);
             try w.be16(m.depth);
             try w.be32(0);
-            try w.span(m.gap);
+            try fw.span("gap", m.gap);
             if (m.form == @backingInt(ImageForm.raster)) {
-                try w.span(m.pixels);
+                try fw.span("pixels", m.pixels);
             } else {
                 if (m.picture >= v.picture.len) return error.Invalid;
                 const pic_at = out.at();
                 try pictureEncode(w, v.picture[m.picture]);
                 try out.mark(.picture, m.picture, pic_at);
             }
-            try w.span(m.trailer);
+            try fw.span("trailer", m.trailer);
         },
         .picture => {
             if (at >= v.picture.len) return error.Invalid;
@@ -952,17 +1016,19 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
         .code => {
             if (at >= v.code.len) return error.Invalid;
             const c = v.code[at];
-            try w.le32(c.code_start);
-            try w.be32(c.architecture);
-            try w.le32(c.code_size);
-            try w.le32(c.layout_word);
-            try w.le32(c.flags);
+            const fw = w.fields(.code, at);
+            try fw.le32("code_start", c.code_start);
+            try fw.be32("architecture", c.architecture);
+            try fw.le32("code_size", c.code_size);
+            try fw.le32("layout_word", c.layout_word);
+            try fw.le32("flags", c.flags);
             try w.bytes(code_tag);
-            try w.span(c.image);
+            try fw.span("image", c.image);
         },
         .tag_store => {
             if (at >= v.tag_store.len) return error.Invalid;
             const s = v.tag_store[at];
+            const fw = w.fields(.tag_store, at);
             if (@as(u64, s.entries_first) + s.entries_count > v.tag_entry.len) return error.Invalid;
             const entries = v.tag_entry[s.entries_first..][0..s.entries_count];
             const framing: Framing = @fromBackingInt(s.framing);
@@ -984,73 +1050,77 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                 try w.be32(entries.len);
                 for (entries, 0..) |x, k| try tagEntry(w, x, framing, s.entries_first + k);
             }
-            try w.span(s.rest);
+            try fw.span("rest", s.rest);
         },
         .print => {
             if (at >= v.print.len) return error.Invalid;
             const p = v.print[at];
-            try w.le32(p.zero0);
-            try w.le32(p.one4);
-            try w.span(p.unknown8);
-            try w.le32(p.zero16);
-            try w.le16(p.printable_height_pixels);
-            try w.le16(p.printable_width_pixels);
-            try w.le32(p.zero24);
-            try w.le16(p.printable_height_points);
-            try w.le16(p.printable_width_points);
-            try w.le32(p.pixels_per_point);
-            try w.span(p.unknown36);
-            try w.span(p.unknown40);
-            try w.span(p.unknown48);
-            try w.span(p.unknown76);
-            try w.le32(p.margin_top);
-            try w.le32(p.margin_left);
-            try w.le32(p.margin_bottom);
-            try w.le32(p.margin_right);
-            try w.span(p.unknown108);
-            try w.le16(p.printable_height_points_again);
-            try w.le16(p.printable_width_points_again);
-            try w.le32(p.half116);
-            try w.span(p.unknown120);
+            const fw = w.fields(.print, at);
+            try fw.le32("zero0", p.zero0);
+            try fw.le32("one4", p.one4);
+            try fw.span("unknown8", p.unknown8);
+            try fw.le32("zero16", p.zero16);
+            try fw.le16("printable_height_pixels", p.printable_height_pixels);
+            try fw.le16("printable_width_pixels", p.printable_width_pixels);
+            try fw.le32("zero24", p.zero24);
+            try fw.le16("printable_height_points", p.printable_height_points);
+            try fw.le16("printable_width_points", p.printable_width_points);
+            try fw.le32("pixels_per_point", p.pixels_per_point);
+            try fw.span("unknown36", p.unknown36);
+            try fw.span("unknown40", p.unknown40);
+            try fw.span("unknown48", p.unknown48);
+            try fw.span("unknown76", p.unknown76);
+            try fw.le32("margin_top", p.margin_top);
+            try fw.le32("margin_left", p.margin_left);
+            try fw.le32("margin_bottom", p.margin_bottom);
+            try fw.le32("margin_right", p.margin_right);
+            try fw.span("unknown108", p.unknown108);
+            try fw.le16("printable_height_points_again", p.printable_height_points_again);
+            try fw.le16("printable_width_points_again", p.printable_width_points_again);
+            try fw.le32("half116", p.half116);
+            try fw.span("unknown120", p.unknown120);
             for (try w.words(p.extra_first, p.extra_count), 0..) |x, i| try w.wordRow(u32, x.value, p.extra_first + i, .big);
         },
         .metafile => {
             if (at >= v.metafile.len) return error.Invalid;
             const m = v.metafile[at];
+            const fw = w.fields(.metafile, at);
             try w.le32(emf.header_type);
             try w.le32(emf.fixed_head + m.header_rest.len);
-            inline for (.{ "bounds_left", "bounds_top", "bounds_right", "bounds_bottom", "frame_left", "frame_top", "frame_right", "frame_bottom" }) |name| try w.le32(@field(m, name));
+            inline for (.{ "bounds_left", "bounds_top", "bounds_right", "bounds_bottom", "frame_left", "frame_top", "frame_right", "frame_bottom" }) |name| try fw.le32(name, @field(m, name));
             try w.bytes(emf_signature);
-            try w.le32(m.version);
-            try w.le32(m.file_bytes);
+            try fw.le32("version", m.version);
+            try fw.le32("file_bytes", m.file_bytes);
             try w.le32(m.record_count);
             try w.le16(m.handle_count);
             try w.le16(0);
-            inline for (.{ "description_length", "description_offset", "palette_entries", "device_width", "device_height", "device_width_mm", "device_height_mm" }) |name| try w.le32(@field(m, name));
-            try w.span(m.header_rest);
+            inline for (.{ "description_length", "description_offset", "palette_entries", "device_width", "device_height", "device_width_mm", "device_height_mm" }) |name| try fw.le32(name, @field(m, name));
+            try fw.span("header_rest", m.header_rest);
             if (@as(u64, m.records_first) + m.records_count > v.metafile_record.len) return error.Invalid;
             for (v.metafile_record[m.records_first..][0..m.records_count], 0..) |x, i| {
                 const at_rec = out.at();
-                try w.le32(x.type);
+                const xw = w.fields(.metafile_record, m.records_first + @as(u32, @intCast(i)));
+                try xw.le32("type", x.type);
                 try w.le32(emf.record_head + x.parameters.len);
-                try w.span(x.parameters);
+                try xw.span("parameters", x.parameters);
                 try out.mark(.metafile_record, m.records_first + @as(u32, @intCast(i)), at_rec);
             }
-            try w.span(m.rest);
+            try fw.span("rest", m.rest);
         },
         .text_record => {
             if (at >= v.text_record.len) return error.Invalid;
             const t = v.text_record[at];
-            try w.span(t.unknown0);
-            try w.be32(t.zero8);
-            try w.be16(t.top);
-            try w.be16(t.left);
-            try w.be16(t.bottom);
-            try w.be16(t.right);
-            try w.span(t.unknown20);
-            try w.be32(t.zero36);
-            try w.be32(t.background);
-            try w.span(t.unknown44);
+            const fw = w.fields(.text_record, at);
+            try fw.span("unknown0", t.unknown0);
+            try fw.be32("zero8", t.zero8);
+            try fw.be16("top", t.top);
+            try fw.be16("left", t.left);
+            try fw.be16("bottom", t.bottom);
+            try fw.be16("right", t.right);
+            try fw.span("unknown20", t.unknown20);
+            try fw.be32("zero36", t.zero36);
+            try fw.be32("background", t.background);
+            try fw.span("unknown44", t.unknown44);
             for (try w.texts(t.runs_first, t.runs_count), 0..) |x, i| try w.countedRow(x, t.runs_first + i);
         },
         else => return error.Invalid,

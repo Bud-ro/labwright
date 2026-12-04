@@ -22,6 +22,8 @@ pub const Flags = struct {
     pub const centre_dot = 8;
     pub const wire_terminal = 16;
     pub const glyph = 32;
+    pub const shell_wrap = 64;
+    pub const label = 128;
 };
 
 const max_extent = 8000;
@@ -46,6 +48,7 @@ const State = struct {
     disabled: []bool,
     flags: []u32,
     keep: []bool,
+    rect: []?Rect,
     resolvable: bool,
 };
 
@@ -468,6 +471,7 @@ fn borders(s: *State, visible: []const bool) error{OutOfMemory}!void {
             if (flags & graph.flag.tunnel_centre_dot == graph.flag.tunnel_centre_dot) f |= Flags.centre_dot;
             s.flags[t] |= f;
             s.keep[t] = true;
+            if (s.rect[t] == null) s.rect[t] = s.x.attachRect(e.object);
         }
     }
 }
@@ -486,18 +490,105 @@ fn glyphs(s: *State) void {
         if (p == none or role(c, p) != .structure) continue;
         s.flags[r] |= Flags.glyph;
         s.keep[r] = true;
+        if (s.rect[r] == null) {
+            if (c.bounds(p)) |frame| s.rect[r] = box.shift(frame.top, frame.left);
+        }
     }
+}
+
+fn contains(outer: Rect, inner: Rect) bool {
+    return outer.left <= inner.left and outer.top <= inner.top and outer.right >= inner.right and outer.bottom >= inner.bottom;
+}
+
+fn area(r: Rect) i64 {
+    return @as(i64, r.width()) * r.height();
+}
+
+fn largestContainerArea(c: *const Ctx, shell: u32, part: Rect) i64 {
+    var best: i64 = -1;
+    var it = c.children(shell);
+    while (it.next()) |k| {
+        if (c.code(k) != class.chrome) continue;
+        const b = c.bounds(k) orelse continue;
+        if (contains(b, part)) best = @max(best, area(b));
+    }
+    return best;
+}
+
+fn shellWraps(c: *const Ctx, shell: u32, out: *std.ArrayList(rows.Draw), flags: u32) error{OutOfMemory}!void {
+    var it = c.children(shell);
+    wraps: while (it.next()) |w| {
+        if (c.code(w) != class.chrome) continue;
+        const wrap = c.bounds(w) orelse continue;
+        var others = c.children(shell);
+        while (others.next()) |k| {
+            const b = c.bounds(k) orelse continue;
+            if (k != w and c.code(k) == class.chrome and contains(b, wrap) and !contains(wrap, b)) continue :wraps;
+            if (c.code(k) == class.numeric and contains(wrap, b) and area(wrap) < largestContainerArea(c, shell, b)) continue :wraps;
+        }
+        try out.append(gpa, .{ .object = shell, .flags = flags | Flags.shell_wrap, .rect = .{ wrap.left, wrap.top, wrap.right, wrap.bottom } });
+    }
+}
+
+fn underControl(c: *const Ctx, r: u32) bool {
+    var p = c.parent(r);
+    while (p != none) : (p = c.parent(p)) {
+        if (role(c, p) == .control) return true;
+    }
+    return false;
+}
+
+fn panelDrawable(c: *const Ctx, r: u32) bool {
+    const b = c.bounds(r) orelse return false;
+    if (b.width() <= 0 or b.width() >= max_extent or b.height() <= 0 or b.height() >= max_extent) return false;
+    if (role(c, r) == .root) return false;
+    const code = c.code(r);
+    if (code == class.text_label and b.left == 0 and b.bottom == 0) return false;
+    if (code == class.chrome) return false;
+    if (code == class.numeric_display or code == class.control_part or code == class.terminal_cluster or code == class.item_list) return !underControl(c, r);
+    return true;
+}
+
+fn byDepth(c: *const Ctx, keep: []const bool, out: *std.ArrayList(u32)) error{OutOfMemory}!void {
+    var max_depth: u32 = 0;
+    var total: usize = 0;
+    for (keep, 0..) |k, r| if (k) {
+        max_depth = @max(max_depth, c.objects[r].depth);
+        total += 1;
+    };
+    const counts = try gpa.alloc(u32, max_depth + 2);
+    defer gpa.free(counts);
+    @memset(counts, 0);
+    for (keep, 0..) |k, r| if (k) {
+        counts[c.objects[r].depth + 1] += 1;
+    };
+    for (1..counts.len) |d| counts[d] += counts[d - 1];
+    const base = out.items.len;
+    try out.resize(gpa, base + total);
+    for (keep, 0..) |k, r| if (k) {
+        const d = c.objects[r].depth;
+        out.items[base + counts[d]] = @intCast(r);
+        counts[d] += 1;
+    };
+}
+
+fn rectOf(r: ?Rect) [4]i32 {
+    const x = r orelse return .{ 0, 0, 0, 0 };
+    return .{ x.left, x.top, x.right, x.bottom };
 }
 
 pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: *const wires.Out) error{OutOfMemory}![]rows.Draw {
     const n = c.objects.len;
-    const buf = try gpa.alloc(bool, 3 * n);
+    const buf = try gpa.alloc(bool, 4 * n);
     defer gpa.free(buf);
     @memset(buf, false);
     const flags = try gpa.alloc(u32, n);
     defer gpa.free(flags);
     @memset(flags, 0);
-    var s: State = .{ .c = c, .x = x, .k = k, .w = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags, .resolvable = derived.typeJoin(c.doc).resolvable };
+    const rects = try gpa.alloc(?Rect, n);
+    defer gpa.free(rects);
+    @memset(rects, null);
+    var s: State = .{ .c = c, .x = x, .k = k, .w = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags, .rect = rects, .resolvable = derived.typeJoin(c.doc).resolvable };
     try hiddenFrames(&s);
     try marks(&s);
     const visible = try gpa.alloc(bool, w.wires.items.len);
@@ -508,29 +599,32 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
     }
     try borders(&s, visible);
     glyphs(&s);
+    const panel = buf[3 * n .. 4 * n];
     for (0..n) |ri| {
         const r: u32 = @intCast(ri);
-        if (!s.keep[r] and c.isDiagram(r) and drawable(&s, r)) s.keep[r] = true;
+        if (!c.isDiagram(r)) {
+            panel[r] = panelDrawable(c, r);
+            continue;
+        }
+        if (!s.keep[r] and drawable(&s, r)) s.keep[r] = true;
         if (s.disabled[r]) s.flags[r] |= Flags.disabled;
     }
-    var max_depth: u32 = 0;
-    var total: usize = 0;
-    for (0..n) |r| if (s.keep[r]) {
-        max_depth = @max(max_depth, c.objects[r].depth);
-        total += 1;
-    };
-    const counts = try gpa.alloc(u32, max_depth + 2);
-    defer gpa.free(counts);
-    @memset(counts, 0);
-    for (0..n) |r| if (s.keep[r]) {
-        counts[c.objects[r].depth + 1] += 1;
-    };
-    for (1..counts.len) |d| counts[d] += counts[d - 1];
-    const out = try gpa.alloc(rows.Draw, total);
-    for (0..n) |ri| if (s.keep[ri]) {
-        const d = c.objects[ri].depth;
-        out[counts[d]] = .{ .object = @intCast(ri), .flags = s.flags[ri] };
-        counts[d] += 1;
-    };
-    return out;
+    var order: std.ArrayList(u32) = .empty;
+    defer order.deinit(gpa);
+    try byDepth(c, s.keep, &order);
+    const diagram_rows = order.items.len;
+    try byDepth(c, panel, &order);
+    var out: std.ArrayList(rows.Draw) = .empty;
+    errdefer out.deinit(gpa);
+    try out.ensureTotalCapacity(gpa, order.items.len);
+    for (order.items, 0..) |r, i| {
+        if (i >= diagram_rows) {
+            const label: u32 = if (c.code(r) == class.text_label) Flags.label else 0;
+            try out.append(gpa, .{ .object = r, .flags = label, .rect = rectOf(c.bounds(r)) });
+            continue;
+        }
+        try out.append(gpa, .{ .object = r, .flags = s.flags[r], .rect = rectOf(s.rect[r] orelse c.bounds(r)) });
+        if (c.code(r) == class.array) try shellWraps(c, r, &out, s.flags[r] & Flags.disabled);
+    }
+    return out.toOwnedSlice(gpa);
 }

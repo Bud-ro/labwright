@@ -109,6 +109,7 @@ pub const attr = struct {
     pub const select_default_case = 0x254;
     pub const const_value = 0x26c;
     pub const type_desc_index = 0x13a;
+    pub const format_style = 0x074;
 };
 
 pub const opcode = struct {
@@ -137,6 +138,9 @@ pub const flag = struct {
     pub const tunnel_centre_dot = 0x300000;
     pub const tunnel_hollow = 0x1000000;
     pub const label_hidden = 0x08;
+    pub const label_no_backing = 0x800;
+    pub const read_lines = 0x4000000;
+    pub const convert_legacy = 0x400000;
 };
 
 pub const rect_bytes = 8;
@@ -181,6 +185,7 @@ pub const Facts = struct {
     select_default: ?u32 = null,
     signal_kind: ?u32 = null,
     const_value: u32 = none,
+    format_style: u32 = 0,
     con_num: ?u32 = null,
     std_min: ?f64 = null,
     std_max: ?f64 = null,
@@ -510,6 +515,9 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
                             }
                         }
                     },
+                    attr.format_style => {
+                        if (code == class.numeric_display and f.format_style == 0 and rec.shape == @backingInt(Shape.number) and formatWord(rec)) f.format_style = rec.value;
+                    },
                     attr.const_value => {
                         if (code == class.constant and f.const_value == none) f.const_value = i;
                     },
@@ -519,6 +527,16 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
             else => {},
         }
     }
+}
+
+fn formatWord(rec: rows.Record) bool {
+    if (rec.extent == 0 or rec.extent > @sizeOf(u32)) return false;
+    var buf: [@sizeOf(u32)]u8 = undefined;
+    std.mem.writeInt(u32, &buf, rec.value, .big);
+    const bytes = buf[buf.len - rec.extent ..];
+    if (bytes[0] != percent) return false;
+    for (bytes) |b| if (b < text_first or b >= text_end) return false;
+    return true;
 }
 
 const text_tab = 0x09;
