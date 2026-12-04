@@ -1,4 +1,5 @@
 import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
@@ -32,6 +33,66 @@ final class SceneStructure {
   final bool shownDisabled;
 }
 
+final class SceneConstant {
+  const SceneConstant({
+    required this.kind,
+    required this.integer,
+    this.elementCode,
+    this.pathBody,
+    required this.number,
+    required this.text,
+    required this.format,
+    this.elements = const [],
+    this.dims = const [],
+  });
+
+  final LwConstantKind kind;
+  final int? elementCode;
+  final Uint8List? pathBody;
+  final int integer;
+  final double number;
+  final String text;
+  final String? format;
+  final List<SceneConstant> elements;
+  final List<int> dims;
+
+  num? get numeric => switch (kind) {
+    LwConstantKind.integer => integer,
+    LwConstantKind.float => number,
+    _ => null,
+  };
+
+  bool? get boolean => kind == LwConstantKind.boolean ? integer != 0 : null;
+
+  String? get string => switch (kind) {
+    LwConstantKind.text => text,
+    LwConstantKind.path => _pathText(pathBody),
+    _ => null,
+  };
+}
+
+const int _absolutePath = 1;
+const int _pathHead = 4;
+const String _pathSeparator = r'\';
+
+String? _pathText(Uint8List? body) {
+  if (body == null || body.length < _pathHead) return null;
+  final view = ByteData.sublistView(body);
+  if (view.getUint16(0) != _absolutePath) return null;
+  final count = view.getUint16(2);
+  if (count < 1) return null;
+  final segments = <String>[];
+  var at = _pathHead;
+  for (var i = 0; i < count; i++) {
+    if (at >= body.length) return null;
+    final length = body[at];
+    if (at + 1 + length > body.length) return null;
+    segments.add(String.fromCharCodes(body, at + 1, at + 1 + length));
+    at += 1 + length;
+  }
+  return at == body.length ? segments.join(_pathSeparator) : null;
+}
+
 final class SceneObject {
   const SceneObject({
     required this.index,
@@ -56,6 +117,12 @@ final class SceneObject {
     required this.flags,
     this.structure,
     this.isFrame = false,
+    this.constant,
+    this.indicator,
+    this.typeCode,
+    this.elementTypeCode,
+    this.members = const [],
+    this.typeName,
   });
 
   final int index;
@@ -80,6 +147,12 @@ final class SceneObject {
   final LwDrawFlags flags;
   final SceneStructure? structure;
   final bool isFrame;
+  final SceneConstant? constant;
+  final bool? indicator;
+  final int? typeCode;
+  final int? elementTypeCode;
+  final List<int> members;
+  final String? typeName;
 
   Rect get rect => drawRect ?? bounds ?? Rect.zero;
   bool get drawn => drawRect != null;
@@ -355,6 +428,22 @@ final class _SceneBuilder {
         if (holder != o && holder != lwNone) frameObjects.add(holder);
       }
     }
+    final constants = doc.constants;
+    final constantOf = <int, SceneConstant>{};
+    for (var c = 0; c < constants.length; c++) {
+      final o = constants.object(c);
+      if (o == lwNone || !_inside(o)) continue;
+      constantOf[o] = _constant(constants, c);
+    }
+    final indicatorOf = <int, bool>{};
+    final nodes = doc.nodes;
+    final controls = doc.controls;
+    for (var n = 0; n < nodes.length; n++) {
+      if (LwNodeKind.of(nodes.kind(n)) != LwNodeKind.panelTerminal) continue;
+      final c = nodes.what(n);
+      if (c == lwNone) continue;
+      indicatorOf[nodes.object(n)] = controls.indicator(c) != 0;
+    }
     final borderRoleOf = <int, LwTerminalRole>{};
     final terminals = doc.terminals;
     for (var t = 0; t < terminals.length; t++) {
@@ -370,6 +459,8 @@ final class _SceneBuilder {
           drawOf[o],
           structureOf[o],
           frameObjects.contains(o) && !structureOf.containsKey(o),
+          constantOf[o],
+          indicatorOf[o],
         ),
     ];
     final texts = <int, List<(LwObjectTextKind, String)>>{};
@@ -611,8 +702,11 @@ final class _SceneBuilder {
     (Rect, LwDrawFlags)? draw,
     SceneStructure? structure,
     bool isFrame,
+    SceneConstant? constant,
+    bool? indicator,
   ) {
     final rows = doc.objects;
+    final type = rows.type(o);
     final parent = rows.parent(o);
     return SceneObject(
       index: o - root,
@@ -644,6 +738,66 @@ final class _SceneBuilder {
       flags: draw?.$2 ?? const LwDrawFlags(0),
       structure: structure,
       isFrame: isFrame,
+      constant: constant,
+      indicator: indicator,
+      typeCode: type == lwNone ? null : doc.types.code(type),
+      elementTypeCode: type == lwNone ? null : _elementCode(type),
+      members: type == lwNone ? const [] : _members(type),
+      typeName: type == lwNone ? null : _typeName(type),
+    );
+  }
+
+  String? _typeName(int row) {
+    final types = doc.types;
+    for (var hops = 0; hops < _typedefLimit && row != lwNone; hops++) {
+      if (types.hasLabel(row) != 0) {
+        final label = doc.text(types.label(row)).trim();
+        return label.isEmpty ? null : label;
+      }
+      if (LwTypeShape.of(types.shape(row)) != LwTypeShape.typeTypedef) {
+        return null;
+      }
+      row = types.b(row);
+    }
+    return null;
+  }
+
+  List<int> _members(int row) =>
+      LwTypeShape.of(doc.types.shape(row)) == LwTypeShape.typeCluster
+      ? _type(row)?.members ?? const []
+      : const [];
+
+  int? _elementCode(int row) {
+    final types = doc.types;
+    if (LwTypeShape.of(types.shape(row)) != LwTypeShape.typeArray) return null;
+    final start = _poolStart(row);
+    return start == null ? null : types.code(start + types.a(row));
+  }
+
+  SceneConstant _constant(LwConstantRows constants, int c) {
+    final format = constants.format(c);
+    final first = constants.elementsFirst(c);
+    final dimsFirst = constants.dimsFirst(c);
+    return SceneConstant(
+      kind: LwConstantKind.of(constants.kind(c)),
+      pathBody: LwConstantKind.of(constants.kind(c)) == LwConstantKind.path
+          ? doc.bytes(constants.text(c))
+          : null,
+      elementCode: constants.type(c) == lwNone
+          ? null
+          : _elementCode(constants.type(c)),
+      integer: constants.integer(c),
+      number: constants.number(c),
+      text: doc.text(constants.text(c)),
+      format: format == 0 ? null : sceneShortText(format),
+      elements: [
+        for (var e = first; e < first + constants.elementsCount(c); e++)
+          _constant(constants, e),
+      ],
+      dims: [
+        for (var d = dimsFirst; d < dimsFirst + constants.dimsCount(c); d++)
+          doc.derivedWords.value(d),
+      ],
     );
   }
 }

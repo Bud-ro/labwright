@@ -7,6 +7,7 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
         LwCarriesBasis,
         LwClassRole,
+        LwDiagramClasses,
         LwDrawFlags,
         LwDrawPart,
         LwEndPlacement,
@@ -23,10 +24,12 @@ import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
     hide ViImages, EmbeddedPng, macIconArgb;
 
 import 'bd_text_font.dart';
+import 'constant_display.dart';
 import 'diagram_scene.dart';
 import 'wire_render.dart';
 import 'generated/prim_icon_art.dart';
 import 'heap_view_chrome.dart';
+import 'library_gaps.dart';
 import 'terminal_bitmaps.dart';
 
 import 'prim_icon_catalog.dart';
@@ -452,12 +455,12 @@ const Color kBdTunnelBorder = Color(0xFF444444);
 
 const Color kBdTerminalFill = Color(0xFFFFFFCC);
 
-ViDataType? _dataTypeOfTypeKind(ViTypeKind kind) => switch (kind) {
-  ViTypeKind.boolean => ViDataType.boolean,
-  ViTypeKind.string => ViDataType.string,
-  ViTypeKind.cluster => ViDataType.cluster,
-  ViTypeKind.path => ViDataType.path,
-  ViTypeKind.enumRing => ViDataType.enumU8,
+int? _typeCodeOfTypeKind(ViTypeKind kind) => switch (kind) {
+  ViTypeKind.boolean => LwTypeCodes.boolean,
+  ViTypeKind.string => LwTypeCodes.string,
+  ViTypeKind.cluster => LwTypeCodes.cluster,
+  ViTypeKind.path => LwTypeCodes.path,
+  ViTypeKind.enumRing => LwTypeCodes.enumU8,
   _ => null,
 };
 
@@ -1708,13 +1711,6 @@ class BdDiagramPainter extends CustomPainter {
 
   final BdRenderStyle style;
 
-  Rect _toCanvas(HeapRect rect) => Rect.fromLTRB(
-    rect.left - origin.dx,
-    rect.top - origin.dy,
-    rect.right - origin.dx,
-    rect.bottom - origin.dy,
-  );
-
   Color _dimFor(int oid, Color color) => disabledOids.contains(oid)
       ? bdDimDisabled(color).withValues(alpha: color.a)
       : color;
@@ -1737,8 +1733,7 @@ class BdDiagramPainter extends CustomPainter {
 
     final arrayShellOids = {
       for (final o in objects)
-        if (scene.legacy(o).objectClass == BdObjectClass.numeric &&
-            o.parentOid != null)
+        if (o.classCode == LwDiagramClasses.numeric && o.parentOid != null)
           o.parentOid!,
     };
     final drawnSegments = <_BdWireSeg>[];
@@ -1810,7 +1805,7 @@ class BdDiagramPainter extends CustomPainter {
   }
 
   void _paintDecoration(Canvas canvas, SceneObject object) {
-    if (scene.legacy(object).objectClass == BdObjectClass.attachmentArrow) {
+    if (object.classCode == LwDiagramClasses.attachmentArrow) {
       return;
     }
     final rect = _rectOf(object);
@@ -1884,11 +1879,10 @@ class BdDiagramPainter extends CustomPainter {
     required Set<int> arrayShellOids,
   }) {
     {
-      final legacy = scene.legacy(object);
-      if (legacy.objectClass == BdObjectClass.cluster) {
+      if (object.classCode == LwDiagramClasses.cluster) {
         final rect = _rectOf(object);
         if (rect.width <= 40 && rect.height <= 24) {
-          _drawSmallClusterBox(canvas, legacy, rect);
+          _drawSmallClusterBox(canvas, object, rect);
           return;
         }
       }
@@ -1900,9 +1894,9 @@ class BdDiagramPainter extends CustomPainter {
         null => null,
         final c => _dimFor(object.oid, c),
       };
-      if (legacy.objectClass == BdObjectClass.array &&
+      if (object.classCode == LwDiagramClasses.array &&
           arrayShellOids.contains(object.oid)) {
-        _drawArrayConstantShell(canvas, legacy);
+        _drawArrayConstantShell(canvas, object);
         return;
       }
       if (object.isFrame) return;
@@ -2054,11 +2048,10 @@ class BdDiagramPainter extends CustomPainter {
     List<({Rect dst, int id})> stampedPrimIcons,
   ) {
     final rect = _rectOf(object);
-    final legacy = scene.legacy(object);
-    if (legacy.objectClass == BdObjectClass.cluster &&
+    if (object.classCode == LwDiagramClasses.cluster &&
         rect.width <= 40 &&
         rect.height <= 24) {
-      _drawSmallClusterBox(canvas, legacy, rect);
+      _drawSmallClusterBox(canvas, object, rect);
       return;
     }
     switch (object.role) {
@@ -2071,32 +2064,41 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
+  String? _constValueText(SceneObject object) {
+    if (object.role != LwClassRole.terminal) return null;
+    final bounds = object.bounds;
+    if (bounds == null || bounds.width <= 0 || bounds.height <= 0) return null;
+    final constant = scene.table.parentOf(object)?.constant;
+    final value = constant?.numeric;
+    return value == null ? null : formatConstantValue(value, constant!.format);
+  }
+
   void _paintTerminal(Canvas canvas, SceneObject object, Rect rect) {
-    final legacy = scene.legacy(object);
-    final isIndicator = legacy.panelTerminal?.isIndicator;
+    final isIndicator = object.indicator;
+    final constValue = _constValueText(object);
     var box = rect;
-    if (constValues[object.oid] != null) {
-      final kids = scene.diagram.childrenOf(legacy);
+    if (constValue != null) {
+      final kids = scene.table.childrenOf(object).toList();
       final named = kids.any(
         (c) =>
-            c.objectClass == BdObjectClass.textLabel &&
-            !scene.labelHidden(c.oid) &&
-            (c.label?.trim().isNotEmpty ?? false),
+            c.classCode == LwDiagramClasses.textLabel &&
+            !c.labelHidden &&
+            c.text.trim().isNotEmpty,
       );
       if (named) {
         for (final c in kids) {
-          final b = c.absBounds;
-          if (c.objectClass == BdObjectClass.chrome &&
+          final b = c.bounds;
+          if (c.classCode == LwDiagramClasses.chrome &&
               b != null &&
               b.right > b.left) {
-            box = _toCanvas(b);
+            box = b.shift(-origin);
             break;
           }
         }
       }
     }
-    final constHolder = scene.diagram.byId[object.parentOid ?? -1];
-    final boolValue = constHolder?.constant?.boolValue;
+    final shellParent = scene.table.parentOf(object);
+    final boolValue = shellParent?.constant?.boolean;
     if (boolValue != null && box.width == 16 && box.height == 14) {
       _drawBoolConstant(
         canvas,
@@ -2107,13 +2109,13 @@ class BdDiagramPainter extends CustomPainter {
       return;
     }
     final kind = sceneTypeKind(object);
-    final artType = legacy.dataType ?? _dataTypeOfTypeKind(kind);
+    final artType = object.typeCode ?? _typeCodeOfTypeKind(kind);
     if (artType != null &&
         isIndicator != null &&
         box.width == 32 &&
         box.height == 16) {
-      final elementKind = artType == ViDataType.array
-          ? legacy.resolvedType?.elementType?.kind
+      final elementKind = artType == LwTypeCodes.array
+          ? object.elementTypeCode
           : null;
       final art = elementKind != null
           ? bdArrayTerminalArtFor(elementKind, indicator: isIndicator == true)
@@ -2136,10 +2138,8 @@ class BdDiagramPainter extends CustomPainter {
           : (bdDecodedColor(object.foreground) ?? kBdUnknownTerminalFill),
     );
     final border = typed ? tint : _dimFor(object.oid, const Color(0xFF5A5A5A));
-    final constValue = constValues[object.oid];
-    final shellParent = scene.diagram.byId[object.parentOid ?? -1];
-    if (legacy.objectClass == BdObjectClass.numeric &&
-        shellParent?.objectClass == BdObjectClass.array) {
+    if (object.classCode == LwDiagramClasses.numeric &&
+        shellParent?.classCode == LwDiagramClasses.array) {
       return;
     }
     if (isIndicator == true) {
@@ -2164,13 +2164,13 @@ class BdDiagramPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0,
       );
-      if (legacy.objectClass == BdObjectClass.string && box.width > 8) {
+      if (object.classCode == LwDiagramClasses.string && box.width > 8) {
         canvas.drawRect(
           Rect.fromLTWH(box.left, box.top, 4, box.height),
           _solidNoAa(border),
         );
       }
-      if (legacy.objectClass == BdObjectClass.path &&
+      if (object.classCode == LwDiagramClasses.path &&
           box.width > 14 &&
           box.height >= 17) {
         const glyphRows = [
@@ -2199,7 +2199,7 @@ class BdDiagramPainter extends CustomPainter {
     }
     final isConstant =
         constValue != null ||
-        shellParent?.objectClass == BdObjectClass.constant;
+        shellParent?.classCode == LwDiagramClasses.constant;
     if (isIndicator != true &&
         !isConstant &&
         box.width > 10 &&
@@ -2242,22 +2242,20 @@ class BdDiagramPainter extends CustomPainter {
     var hasRadixMarker = false;
     if (constValue != null) {
       final marker =
-          kBdRadixMarkerGlyphs[bdFormatConversion(
-            bdDisplayFormatOf(scene.diagram, object.oid),
-          )];
+          kBdRadixMarkerGlyphs[formatConversion(shellParent?.constant?.format)];
       final radixPart = marker == null
           ? null
-          : scene.diagram
-                .childrenOf(legacy)
+          : scene.table
+                .childrenOf(object)
                 .where(
                   (part) =>
-                      part.objectClass == BdObjectClass.controlPart &&
-                      part.absBounds != null,
+                      part.classCode == LwDiagramClasses.controlPart &&
+                      part.bounds != null,
                 )
                 .firstOrNull;
       if (marker != null && radixPart != null) {
         final (dx, dy, rows) = marker;
-        final corner = _toCanvas(radixPart.absBounds!).topLeft;
+        final corner = radixPart.bounds!.shift(-origin).topLeft;
         hasRadixMarker = true;
         final ink = _solidNoAa(tint);
         for (var r = 0; r < rows.length; r++) {
@@ -2286,11 +2284,11 @@ class BdDiagramPainter extends CustomPainter {
     }
     final glyph =
         constValue != null ||
-            legacy.dataType == null ||
-            (shellParent?.objectClass == BdObjectClass.constant &&
-                bdDrawnConstText(shellParent) != null)
+            object.typeCode == null ||
+            (shellParent?.classCode == LwDiagramClasses.constant &&
+                sceneDrawnConstText(shellParent) != null)
         ? null
-        : dataTypeGlyph(legacy.dataType!);
+        : typeCodeGlyph(object.typeCode!);
     if (glyph != null &&
         box.width >= 6.0 * glyph.length + 10 &&
         box.height >= 13) {
@@ -2715,36 +2713,32 @@ class BdDiagramPainter extends CustomPainter {
 
   void _paintCaption(Canvas canvas, SceneObject object) {
     {
-      final legacy = scene.legacy(object);
-      if (kBdTextLabelClasses.contains(legacy.objectClass)) {
+      final selector = object.classCode == LwDiagramClasses.caseSelectorLabel;
+      if (selector || object.classCode == LwDiagramClasses.textLabel) {
         if (object.labelHidden) return;
-        String? text = legacy.objectClass == BdObjectClass.caseSelectorLabel
+        String? text = selector
             ? (object.text.trim().isEmpty ? null : object.text)
             : object.text.trim();
         if (text == null || text.isEmpty) {
-          final diagramById = scene.diagram.byId;
           String? constValue;
-          var ancestorOid = object.parentOid;
-          for (var hop = 0; hop < 4 && ancestorOid != null; hop++) {
-            final ancestor = diagramById[ancestorOid];
-            if (ancestor == null) break;
-            final decoded = bdDrawnConstText(ancestor);
+          var ancestor = scene.table.parentOf(object);
+          for (var hop = 0; hop < 4 && ancestor != null; hop++) {
+            final decoded = sceneDrawnConstText(ancestor);
             if (decoded != null) {
               constValue = decoded;
               break;
             }
-            ancestorOid = ancestor.parentOid;
+            ancestor = scene.table.parentOf(ancestor);
           }
           text =
               constValue ??
               (scene.table.byOid[object.parentOid]?.drawn ?? false
-                  ? scene.diagram.byId[object.parentOid ?? -1]?.typeName
+                  ? scene.table.parentOf(object)?.typeName
                   : null);
         }
         if (text == null || text.isEmpty) return;
         final rect = _rectOf(object);
         if (rect.width < 8 || rect.height < 8) return;
-        final selector = legacy.objectClass == BdObjectClass.caseSelectorLabel;
         final cellHeight = object.label?.cellHeight;
         final fontSize = cellHeight == null
             ? kBdTextSize
@@ -2782,7 +2776,7 @@ class BdDiagramPainter extends CustomPainter {
           object.role == LwClassRole.node) {
         text = null;
       } else {
-        final literal = bdDrawnConstText(legacy);
+        final literal = sceneDrawnConstText(object);
         final label = object.text.trim();
         text = literal ?? (label.isNotEmpty ? label : null);
       }
@@ -3297,25 +3291,26 @@ class BdDiagramPainter extends CustomPainter {
     }
   }
 
-  void _drawArrayConstantShell(Canvas canvas, BdObject shell) {
-    final children = scene.diagram.childrenOf(shell).toList();
-    ViTypeKind elementType = ViTypeKind.unknown;
-    BdObject? element;
+  void _drawArrayConstantShell(Canvas canvas, SceneObject shell) {
+    final children = scene.table.childrenOf(shell).toList();
+    var elementType = ViTypeKind.unknown;
+    SceneObject? element;
     for (final c in children) {
-      if (c.objectClass != BdObjectClass.numeric) continue;
-      if (c.typeKind != ViTypeKind.unknown) elementType = c.typeKind;
-      if (c.absBounds != null &&
-          (element == null || c.absBounds!.right > element.absBounds!.right)) {
+      if (c.classCode != LwDiagramClasses.numeric) continue;
+      if (sceneTypeKind(c) != ViTypeKind.unknown)
+        elementType = sceneTypeKind(c);
+      if (c.bounds != null &&
+          (element == null || c.bounds!.right > element.bounds!.right)) {
         element = c;
       }
     }
     final tint = _dimFor(shell.oid, labviewTypeColor(elementType));
     final fill = _solidNoAa(tint);
-    void border(HeapRect b) {
-      final l = (b.left - origin.dx).toDouble();
-      final t = (b.top - origin.dy).toDouble();
-      final w = (b.right - b.left).toDouble();
-      final h = (b.bottom - b.top).toDouble();
+    void border(Rect b) {
+      final l = b.left - origin.dx;
+      final t = b.top - origin.dy;
+      final w = b.width;
+      final h = b.height;
       if (w <= 0 || h <= 0) return;
       canvas.drawRect(Rect.fromLTWH(l, t, w, 1), fill);
       canvas.drawRect(Rect.fromLTWH(l, t + h - 1, w, 1), fill);
@@ -3323,39 +3318,32 @@ class BdDiagramPainter extends CustomPainter {
       canvas.drawRect(Rect.fromLTWH(l + w - 1, t, 1, h), fill);
     }
 
-    bool contains(HeapRect outer, HeapRect inner) =>
+    bool contains(Rect outer, Rect inner) =>
         outer.left <= inner.left &&
         outer.top <= inner.top &&
         outer.right >= inner.right &&
         outer.bottom >= inner.bottom;
     final white = _solidNoAa(Colors.white);
-    for (final b in bdArrayShellWrapRects(scene.diagram, shell.oid)) {
-      canvas.drawRect(
-        Rect.fromLTWH(
-          (b.left - origin.dx).toDouble(),
-          (b.top - origin.dy).toDouble(),
-          (b.right - b.left).toDouble(),
-          (b.bottom - b.top).toDouble(),
-        ),
-        white,
-      );
+    for (final b in scene.table.shellWraps[shell.oid] ?? const <Rect>[]) {
+      canvas.drawRect(b.shift(-origin), white);
       border(b);
     }
     for (final c in children) {
-      final b = c.absBounds;
-      if (c.objectClass == BdObjectClass.numeric &&
+      final b = c.bounds;
+      if (c.classCode == LwDiagramClasses.numeric &&
           b != null &&
           !identical(c, element)) {
-        for (final part in scene.diagram.childrenOf(c)) {
-          final pb = part.absBounds;
+        for (final part in scene.table.childrenOf(c)) {
+          final pb = part.bounds;
           if (pb == null) continue;
-          if (part.objectClass == BdObjectClass.controlPart ||
-              part.objectClass == BdObjectClass.chrome)
+          if (part.classCode == LwDiagramClasses.controlPart ||
+              part.classCode == LwDiagramClasses.chrome) {
             border(pb);
-          if (part.objectClass == BdObjectClass.chrome &&
+          }
+          if (part.classCode == LwDiagramClasses.chrome &&
               pb.width >= 10 &&
               pb.height >= 12) {
-            final indexText = '${shell.arrayIndex ?? 0}';
+            final indexText = '${libraryGapArrayIndex}';
             final run = _layoutText(
               indexText,
               color: _dimFor(shell.oid, Colors.black),
@@ -3365,24 +3353,19 @@ class BdDiagramPainter extends CustomPainter {
               canvas,
               run,
               Offset(
-                (pb.left + 2 - origin.dx).toDouble(),
-                bdCentredTextTop(_toCanvas(pb), run.height),
+                pb.left + 2 - origin.dx,
+                bdCentredTextTop(pb.shift(-origin), run.height),
               ),
             );
           }
-          if (part.objectClass == BdObjectClass.controlPart) {
+          if (part.classCode == LwDiagramClasses.controlPart) {
             final up = pb.top == b.top;
-            final cx = (pb.left + 3 - origin.dx).toDouble();
+            final cx = pb.left + 3 - origin.dx;
             for (var i = 0; i < 4; i++) {
               final half = [0, 1, 1, 2][i];
               final row = up ? pb.top + 2 + i : pb.bottom - 4 - i;
               canvas.drawRect(
-                Rect.fromLTWH(
-                  cx - half,
-                  (row - origin.dy).toDouble(),
-                  2.0 * half + 1,
-                  1,
-                ),
+                Rect.fromLTWH(cx - half, row - origin.dy, 2.0 * half + 1, 1),
                 fill,
               );
             }
@@ -3391,41 +3374,42 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
     if (element == null) return;
-    final cell = element.absBounds!;
-    final cellW = cell.width, cellH = cell.height;
+    final cell = element.bounds!;
+    final cellW = cell.width.toInt(), cellH = cell.height.toInt();
     if (cellW <= 0 || cellH <= 0) return;
-    HeapRect grid = cell;
-    var gridArea = 1 << 60;
+    var grid = cell;
+    var gridArea = double.infinity;
     for (final c in children) {
-      final b = c.absBounds;
-      if (c.objectClass != BdObjectClass.chrome ||
+      final b = c.bounds;
+      if (c.classCode != LwDiagramClasses.chrome ||
           b == null ||
-          !contains(b, cell))
+          !contains(b, cell)) {
         continue;
+      }
       final area = b.width * b.height;
       if (area < gridArea) {
         grid = b;
         gridArea = area;
       }
     }
-    final cols = math.max(1, grid.width ~/ cellW);
-    final rows = math.max(1, grid.height ~/ cellH);
-    final holder = scene.diagram.byId[shell.parentOid ?? -1];
-    final values = holder?.constant?.array;
-    final dims = holder?.constant?.arrayDims;
-    final format = bdDisplayFormatOf(scene.diagram, element.oid);
-    final marker = kBdRadixMarkerGlyphs[bdFormatConversion(format)];
+    final cols = math.max(1, grid.width.toInt() ~/ cellW);
+    final rows = math.max(1, grid.height.toInt() ~/ cellH);
+    final constant = scene.table.parentOf(shell)?.constant;
+    final values = sceneArrayNumbers(constant);
+    final dims = sceneArrayDims(constant);
+    final format = constant?.format;
+    final marker = kBdRadixMarkerGlyphs[formatConversion(format)];
     var radixDx = 2, radixDy = 3;
-    for (final part in scene.diagram.childrenOf(element)) {
-      if (part.objectClass == BdObjectClass.controlPart &&
-          part.absBounds != null) {
-        radixDx = part.absBounds!.left - cell.left;
-        radixDy = part.absBounds!.top - cell.top;
+    for (final part in scene.table.childrenOf(element)) {
+      if (part.classCode == LwDiagramClasses.controlPart &&
+          part.bounds != null) {
+        radixDx = (part.bounds!.left - cell.left).toInt();
+        radixDy = (part.bounds!.top - cell.top).toInt();
       }
     }
     final windowStart = dims != null && dims.length >= 2
         ? 0
-        : (shell.arrayIndex ?? 0);
+        : libraryGapArrayIndex;
     for (var j = 0; j < rows; j++) {
       for (var i = 0; i < cols; i++) {
         final index = dims != null && dims.length >= 2
@@ -3441,8 +3425,8 @@ class BdDiagramPainter extends CustomPainter {
           canvas,
           shellOid: shell.oid,
           cell: Rect.fromLTWH(
-            (grid.left + i * cellW - origin.dx).toDouble(),
-            (grid.top + j * cellH - origin.dy).toDouble(),
+            grid.left + i * cellW - origin.dx,
+            grid.top + j * cellH - origin.dy,
             cellW.toDouble(),
             cellH.toDouble(),
           ),
@@ -3532,7 +3516,7 @@ class BdDiagramPainter extends CustomPainter {
       }
     }
     final text = value != null
-        ? bdFormatConstValue(value, format)
+        ? formatConstantValue(value, format)
         : empty
         ? '0'
         : null;
@@ -4482,19 +4466,16 @@ class BdDiagramPainter extends CustomPainter {
   ];
   static const _selectorDropdown = ['#######', '.#####.', '..###..', '...#...'];
 
-  void _drawSmallClusterBox(Canvas canvas, BdObject object, Rect rect) {
-    final tint = _dimFor(object.oid, switch (object.resolvedType) {
-      final resolved? when resolved.members.isNotEmpty => _clusterTint(
-        resolved.members,
-      ),
-      _ => labviewTypeColor(object.typeKind),
+  void _drawSmallClusterBox(Canvas canvas, SceneObject object, Rect rect) {
+    final tint = _dimFor(object.oid, switch (object.members) {
+      final members when members.isNotEmpty => clusterTint(members),
+      _ => labviewTypeColor(sceneTypeKind(object)),
     });
     canvas.drawRect(rect, _solidNoAa(tint));
     canvas.drawRect(rect.deflate(1), _solidNoAa(Colors.white));
     canvas.drawRect(rect.deflate(2), _solidNoAa(tint));
     canvas.drawRect(rect.deflate(3), _solidNoAa(Colors.white));
-    if (scene.diagram.byId[object.parentOid ?? -1]?.objectClass !=
-        BdObjectClass.constant) {
+    if (scene.table.parentOf(object)?.classCode != LwDiagramClasses.constant) {
       return;
     }
     const glyphRows = [

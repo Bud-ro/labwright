@@ -179,7 +179,7 @@ bool isErrorCluster(List<int> members) =>
     members[1] == LwTypeCodes.i32 &&
     members[2] == LwTypeCodes.string;
 
-Color _clusterTint(List<int> members) => isErrorCluster(members)
+Color clusterTint(List<int> members) => isErrorCluster(members)
     ? kWireErrorCluster
     : members.any((m) => !_numeric(m) && !_enum(m))
     ? _stringColor
@@ -188,10 +188,10 @@ Color _clusterTint(List<int> members) => isErrorCluster(members)
 Color sceneTypeColor(SceneType type) {
   final element = type.element;
   if (element != null) {
-    if (element.members.isNotEmpty) return _clusterTint(element.members);
+    if (element.members.isNotEmpty) return clusterTint(element.members);
     return typeCodeColor(element.code);
   }
-  if (type.members.isNotEmpty) return _clusterTint(type.members);
+  if (type.members.isNotEmpty) return clusterTint(type.members);
   return typeCodeColor(type.code);
 }
 
