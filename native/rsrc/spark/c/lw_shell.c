@@ -16,6 +16,7 @@ enum { HEADER_LEN = 32, LENGTH_WORD = 4, MAX_DEPTH = 8, DEFLATE_LEVEL = 6, FILE_
 enum { REASON_HEAP_TOO_SHORT = 0, REASON_NESTED_FILE_REFUSED = 11 };
 enum { RULE_ROW_RANGE = 12, RULE_SPAN_RANGE = 13, RULE_TABLE_CODE = 14 };
 enum { DEVIATIONS_PER_SECTION = 3, FILE_DEVIATIONS = 6 };
+enum { CONTAINER_WORD_ARRAYS = 10 };
 
 #define MAX_INFLATED ((uint64_t)256 << 20)
 #define TAG_BDHB 0x42444862u
@@ -32,7 +33,9 @@ extern void lw_spark_container(const uint8_t *image, uint64_t image_len, uint32_
                                lw_section *sections, uint64_t section_count, uint32_t *stored_at, uint32_t *stored_len,
                                uint32_t *sec_rel, uint32_t *name_at, uint32_t *order, uint64_t *key,
                                lw_deviation *deviations, uint64_t deviation_cap, uint64_t *deviation_count,
-                               uint8_t *pool, uint64_t pool_cap, uint64_t *pool_len, uint32_t *state);
+                               uint8_t *pool, uint64_t pool_cap, uint64_t *pool_len, uint32_t *gap_dev,
+                               uint32_t *word8_dev, uint32_t *word16_dev, uint32_t *by_name, uint32_t *firsts,
+                               uint32_t *state);
 extern void lw_spark_declared(const uint8_t *payload, uint64_t payload_len, uint32_t *is_envelope, uint64_t *len);
 extern void lw_spark_magic(const uint8_t *content, uint64_t content_len, uint32_t *has);
 extern void lw_spark_frame(const uint8_t *content, uint64_t content_len, uint32_t section, uint32_t heap_index,
@@ -572,7 +575,7 @@ static lw_status parse_image(const uint8_t *image, size_t len, uint16_t wrapper,
   scratch s;
   memset(&s, 0, sizeof s);
   size_t words = (size_t)n ? (size_t)n : 1;
-  uint32_t *stored_at = malloc(words * sizeof(uint32_t) * 5);
+  uint32_t *stored_at = malloc((words * CONTAINER_WORD_ARRAYS + 1) * sizeof(uint32_t));
   uint64_t *key = malloc(words * sizeof(uint64_t));
   lw_status st = LW_OUT_OF_MEMORY;
   if (!stored_at || !key || !reserve(&b.section, words, sizeof(lw_section)) ||
@@ -580,10 +583,12 @@ static lw_status parse_image(const uint8_t *image, size_t len, uint16_t wrapper,
       !reserve(&b.pool, len + HEADER_LEN, 1))
     goto done;
   uint32_t *stored_len = stored_at + words, *sec_rel = stored_len + words, *name_at = sec_rel + words,
-           *order = name_at + words;
+           *order = name_at + words, *gap_dev = order + words, *word8_dev = gap_dev + words,
+           *word16_dev = word8_dev + words, *by_name = word16_dev + words, *firsts = by_name + words;
   uint64_t devs = 0, used = 0;
   lw_spark_container(image, len, wrapper, &b.file, b.section.p, n, stored_at, stored_len, sec_rel, name_at, order, key,
-                     b.deviation.p, b.deviation.cap, &devs, b.pool.p, b.pool.cap, &used, &state);
+                     b.deviation.p, b.deviation.cap, &devs, b.pool.p, b.pool.cap, &used, gap_dev, word8_dev,
+                     word16_dev, by_name, firsts, &state);
   if (state != BUILD_OK) {
     st = build_status(state);
     goto done;

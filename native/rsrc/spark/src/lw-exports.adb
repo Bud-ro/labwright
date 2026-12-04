@@ -1,5 +1,7 @@
 with Lw.Build;
 with Lw.Container;
+with Lw.Container_Read;
+with Lw.Container_Spec;
 with Lw.Envelope;
 with Lw.Heap_Frame;
 with Lw.Png;
@@ -75,22 +77,30 @@ package body Lw.Exports is
       Pool            : in out All_Bytes;
       Pool_Cap        : U64;
       Pool_Len        : in out U64;
+      Gap             : in out All_Words;
+      Word8           : in out All_Words;
+      Word16          : in out All_Words;
+      By_Name         : in out All_Words;
+      Firsts          : in out All_Words;
       State           : out U32)
    is
       Devs   : Length;
       Used   : Length;
       Result : Build.Status;
+      Files  : Container_Spec.File_Devs;
+      Shape  : Container_Spec.Frame;
    begin
       File := (Kind => 0, Creator => 0, Format => 0, Wrapper => 0);
-      if not (Counted (Image_Len) and then Counted (Section_Count) and then Counted (Deviation_Cap)
-              and then Counted (Pool_Cap) and then Deviation_Count <= Deviation_Cap and then Pool_Len <= Pool_Cap)
+      if not (Counted (Image_Len) and then Counted (Section_Count) and then Section_Count < U64 (U32_Last)
+              and then Counted (Deviation_Cap) and then Counted (Pool_Cap) and then Deviation_Count <= Deviation_Cap
+              and then Pool_Len <= Pool_Cap)
       then
          State := Build_Code (Build.No_Room);
          return;
       end if;
       Devs := Length (Deviation_Count);
       Used := Length (Pool_Len);
-      Lw.Container.Read
+      Lw.Container_Read.Read
         (Image (0 .. Last_Of (Image_Len)),
          (if Wrap = 0 then No_Wrapper else Png_Wrapper),
          File,
@@ -105,6 +115,13 @@ package body Lw.Exports is
          Devs,
          Pool (0 .. Last_Of (Pool_Cap)),
          Used,
+         Files,
+         Gap (0 .. Last_Of (Section_Count)),
+         Word8 (0 .. Last_Of (Section_Count)),
+         Word16 (0 .. Last_Of (Section_Count)),
+         By_Name (0 .. Last_Of (Section_Count)),
+         Firsts (0 .. Big (Section_Count)),
+         Shape,
          Result);
       Deviation_Count := U64 (Devs);
       Pool_Len := U64 (Used);

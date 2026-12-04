@@ -59,6 +59,11 @@ is
       Pool            : in out All_Bytes;
       Pool_Cap        : U64;
       Pool_Len        : in out U64;
+      Gap             : in out All_Words;
+      Word8           : in out All_Words;
+      Word16          : in out All_Words;
+      By_Name         : in out All_Words;
+      Firsts          : in out All_Words;
       State           : out U32)
    with Export, Convention => C, External_Name => "lw_spark_container";
 
