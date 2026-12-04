@@ -34,6 +34,9 @@ is
                    Heap.Section = Section and then Big (Heap.Records_First) = Record_Count'Old
                    and then Big (Heap.Records_First) + Big (Heap.Records_Count) = Record_Count
                    and then Deviation_Count in Deviation_Count'Old .. Deviation_Count'Old + 1
+                   and then (for all X in 0 .. Deviation_Count'Old - 1 => Deviations (X) = Deviations'Old (X))
+                   and then Pool_Len >= Pool_Len'Old
+                   and then (for all X in 0 .. Pool_Len'Old - 1 => Pool (X) = Pool'Old (X))
                    and then (if Deviation_Count > Deviation_Count'Old then
                                Deviations (Deviation_Count'Old).Rule = Code (Heap_Length)
                                and then Deviations (Deviation_Count'Old).Row = Heap_Index)

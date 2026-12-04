@@ -767,6 +767,8 @@ package body Lw.Heap_Frame is
       I0          : Item_Table (Items'Range) with Ghost;
       P0          : Bytes (Pool'Range) with Ghost;
       PL0         : Big with Ghost;
+      Pool_In     : constant Bytes := Pool with Ghost;
+      PL_In       : constant Big := Pool_Len with Ghost;
    begin
       Heap := (Section => Section, Records_First => U32 (First), Records_Count => 0, Tail => Empty);
       Fault := (Section => Section, Offset => 0, Reason => 0);
@@ -798,6 +800,7 @@ package body Lw.Heap_Frame is
                                             Deviations (X) = Deviations'Loop_Entry (X)));
          pragma Loop_Invariant (Length_Encodes (Has_Len, Dev, Pool, Content, 0, Content'Length)
                                 and then (if Has_Len then Big (Dev.First) + Length_Word <= Pool_Len));
+         pragma Loop_Invariant (Pool_Len >= PL_In and then (for all X in 0 .. PL_In - 1 => Pool (X) = Pool_In (X)));
          pragma Loop_Variant (Increases => P);
          P0 := Pool;
          PL0 := Pool_Len;
