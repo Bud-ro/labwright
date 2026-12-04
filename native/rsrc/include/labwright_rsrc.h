@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 14u
+#define LW_ABI 15u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -1044,6 +1044,10 @@ typedef struct lw_terminal {
   int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
 } lw_terminal;
 
+typedef enum lw_net_flags {
+  LW_NET_ERROR = 1          /* some end of the net is an error cluster */
+} lw_net_flags;
+
 typedef enum lw_wire_known {
   LW_WIRE_TYPE = 1,
   LW_WIRE_DIMENSIONS = 2,
@@ -1071,6 +1075,11 @@ typedef struct lw_wire {
                                no end has a type that fits the wire */
   uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it */
   uint32_t inside;          /* row of LW_T_NODE whose own inner diagram it is part of, or LW_NONE */
+  uint32_t net;             /* a number shared by the wires that carry one value: wires joined through tunnels
+                               and wires that meet at a point or on a terminal */
+  uint32_t net_type;        /* row of LW_T_TYPE: what flows through the net, taken from any wire of it that says;
+                               LW_NONE when none does */
+  uint32_t net_flags;       /* lw_net_flags */
   uint32_t source;          /* row of LW_T_WIRE_END that drives it, or LW_NONE */
   uint32_t ends_first;      /* rows of LW_T_WIRE_END */
   uint32_t ends_count;
@@ -1306,9 +1315,20 @@ typedef struct lw_text_run {
 
 /* What a viewer shows, in the order to paint it, for each diagram and each panel. An object
  * with no row is not drawn. A viewer that paints the rows in order needs no ordering of its own. */
+typedef enum lw_draw_part {
+  LW_PART_WHOLE,            /* everything of the object not drawn by another row of it */
+  LW_PART_BACKING,          /* the filled box behind a label's text */
+  LW_PART_TEXT,             /* a label's or caption's text */
+  LW_PART_ARROW,            /* the arrow from a label to what it is attached to */
+  LW_PART_STRIP             /* the strip of a case selector, without its text */
+} lw_draw_part;
+
+/* An object is one row unless its parts are painted at different times; then it has one row per
+ * part, each at its place in the order. */
 typedef struct lw_draw {
   uint32_t object;          /* row of LW_T_OBJECT */
   uint32_t flags;           /* lw_draw_flags */
+  uint32_t part;            /* lw_draw_part */
   int32_t rect[4];          /* left, top, right, bottom of what is drawn: the object's bounds, except where
                                the flags say the row draws something else of the object */
 } lw_draw;
