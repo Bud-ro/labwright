@@ -42,6 +42,12 @@ pub fn packedWord(data: []const u8, at: usize) ?Word {
     return .{ .value = be32(data, at) & packed_word.value_mask, .end = at + packed_word.long_len };
 }
 
+pub fn canonicalWord(data: []const u8, at: usize) ?Word {
+    const w = packedWord(data, at) orelse return null;
+    if (w.end - at == packed_word.long_len and w.value < packed_word.long_flag) return null;
+    return w;
+}
+
 pub fn putPacked(out: *Out, v: u32) error{OutOfMemory}!void {
     if (v < packed_word.long_flag) return types.put16(out, v);
     return types.put32(out, v | packed_word.long_bit);
@@ -55,13 +61,13 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
     const entries_first: u32 = @intCast(b.type_map_entry.items.len);
     var row: rows.TypeMap = .{ .section = section, .form = @backingInt(MapForm.indexed), .pool = file_pool, .first = 0, .entries_first = entries_first, .entries_count = 0 };
     if (!isInline(data)) {
-        const count = packedWord(data, 0) orelse return error.Fault;
+        const count = canonicalWord(data, 0) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
-        const shift = packedWord(data, count.end) orelse return error.Fault;
+        const shift = canonicalWord(data, count.end) orelse return error.Fault;
         row.first = shift.value;
         var at = shift.end;
         for (0..count.value) |i| {
-            const flags = packedWord(data, at) orelse return error.Fault;
+            const flags = canonicalWord(data, at) orelse return error.Fault;
             try b.type_map_entry.append(gpa, .{ .type = shift.value + @as(u32, @intCast(i)), .flags = flags.value });
             at = flags.end;
         }
@@ -77,12 +83,12 @@ pub fn decodeMap(b: *Builder, data: []const u8, base: u32, section: u32, file_po
         try b.type_pool.append(gpa, .{ .section = section, .types_first = types_first, .types_count = n, .nested_count = @as(u32, @intCast(b.type.items.len)) - types_first - n, .top_first = @intCast(b.word.items.len), .top_count = 0, .grammar = @backingInt(Grammar.@"inline") });
         row.form = @backingInt(MapForm.@"inline");
         row.pool = pool;
-        const count = packedWord(data, end) orelse return error.Fault;
+        const count = canonicalWord(data, end) orelse return error.Fault;
         if (count.value > data.len / packed_word.short_len) return error.Fault;
         var at = count.end;
         for (0..count.value) |_| {
-            const index = packedWord(data, at) orelse return error.Fault;
-            const flags = packedWord(data, index.end) orelse return error.Fault;
+            const index = canonicalWord(data, at) orelse return error.Fault;
+            const flags = canonicalWord(data, index.end) orelse return error.Fault;
             try b.type_map_entry.append(gpa, .{ .type = index.value, .flags = flags.value });
             at = flags.end;
         }

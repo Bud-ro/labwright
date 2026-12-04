@@ -11,6 +11,7 @@ const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Reason = rules.FaultReason;
 const gpa = doc_file.gpa;
+const verify_decode = @import("build_options").verify_decode;
 pub const Out = types.Out;
 
 pub const tag = struct {
@@ -131,6 +132,18 @@ const Converter = struct {
     }
 
     fn adopt(c: *Converter, row: u32, table: Table, head: u32, m: Builder.Marks) error{OutOfMemory}!bool {
+        if (verify_decode) return c.verified(row, table, head, m);
+        c.take(row, table, head);
+        return true;
+    }
+
+    fn take(c: *Converter, row: u32, table: Table, head: u32) void {
+        c.dropped.items[c.b.section.items[row].body] = true;
+        c.b.section.items[row].body_table = table.id();
+        c.b.section.items[row].body = head;
+    }
+
+    fn verified(c: *Converter, row: u32, table: Table, head: u32, m: Builder.Marks) error{OutOfMemory}!bool {
         const span = c.body(row);
         const data = c.b.pool.items[span.at..][0..span.len];
         c.out.clearRetainingCapacity();
@@ -145,9 +158,7 @@ const Converter = struct {
             try c.fault(row, mismatchAt(c.out.items, data), .reencode_differs);
             return false;
         }
-        c.dropped.items[c.b.section.items[row].body] = true;
-        c.b.section.items[row].body_table = table.id();
-        c.b.section.items[row].body = head;
+        c.take(row, table, head);
         return true;
     }
 };

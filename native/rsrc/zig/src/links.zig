@@ -202,6 +202,7 @@ const Cursor = struct {
         const over = c.at % alignment;
         if (over != 0) {
             try c.need(alignment - over);
+            if (std.mem.indexOfNone(u8, c.body[c.at..][0 .. alignment - over], &.{0}) != null) return error.Stop;
             c.at += alignment - over;
         }
         c.padded = true;
@@ -240,6 +241,7 @@ const Cursor = struct {
         const len: usize = c.body[c.at];
         const total = 1 + len + @intFromBool(len % 2 == 0);
         try c.need(total);
+        if (len % 2 == 0 and c.body[c.at + 1 + len] != 0) return error.Stop;
         try c.part(slot, 0, 0, c.span(c.at + 1, len));
         c.at += total;
     }
@@ -571,7 +573,8 @@ pub fn decode(b: *Builder, body: []const u8, base: u32, section: u32, version_wo
     var n: usize = 0;
     if (version.major < header.first_unlibraried_major) {
         const words_at = header.name_at + types.pascalPadded(name_len);
-        if (words_at + 2 + header.count_len <= body.len) {
+        const pad_zero = name_len % 2 == 1 or (header.name_at + 1 + name_len < body.len and body[header.name_at + 1 + name_len] == 0);
+        if (pad_zero and words_at + 2 + header.count_len <= body.len) {
             places[n] = .{ .library = true, .at = words_at + 2 + 2 * @as(usize, be16(body, words_at)) + header.count_len };
             n += 1;
         }

@@ -41,12 +41,17 @@ zig build -Doptimize=ReleaseFast   # zig-out/lib: liblabwright_rsrc.a and liblab
 zig build test
 ```
 
+`-Dverify-decode` (on by default, always on in the tests) re-encodes each decoded section at parse
+and keeps it opaque unless its rows write its body back byte for byte; `-Dverify-decode=false`
+leaves that check to the decoders.
+
 The conformance suite builds against the Zig library and walks a directory of files:
 
 ```sh
 conformance/run.sh CORPUS_DIR               # every check, then a summary; non-zero exit on any failure
 conformance/run.sh --dump FILE              # every table of one file as stable text
 conformance/run.sh --parse-only CORPUS_DIR  # parse alone, timed
+VERIFY_DECODE=false conformance/run.sh CORPUS_DIR  # the same against a library built without the check
 ```
 
 For each accepted file it checks that the inflated emission equals its own reference inflation of
