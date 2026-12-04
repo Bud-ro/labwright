@@ -275,6 +275,18 @@ const Placer = struct {
         return points.len != 0;
     }
 
+    fn underSink(p: *Placer, wire: rows.Wire) bool {
+        const pts = p.pts.items;
+        const last = pts[pts.len - 1];
+        const sink = p.anchorOf(wire, wire.ends_count - 1);
+        if (wire.ends_count < 2 or !p.heap.isIcon(sink)) return p.underNodes(pts);
+        const b = sink.?;
+        const inside: Point = .{ .x = if (last.x == b.right) b.right -% 1 else last.x, .y = if (last.y == b.bottom) b.bottom -% 1 else last.y };
+        pts[pts.len - 1] = inside;
+        defer pts[pts.len - 1] = last;
+        return p.underNodes(pts);
+    }
+
     fn straightStub(p: *Placer, wire: rows.Wire, r: *const route.Two) error{OutOfMemory}!void {
         const dir = r.direction orelse return;
         if (r.point_count != 2 or wire.ends_count != 2) return;
@@ -608,7 +620,7 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
                     p.trimToFurniture(wire.*, false);
                 }
                 if (p.pts.items.len >= 2) {
-                    if (!p.underNodes(p.pts.items)) try p.leg(p.pts.items) else stub_eligible = true;
+                    if (!p.underSink(wire.*)) try p.leg(p.pts.items) else stub_eligible = true;
                 } else if (p.pts.items.len == 1) try p.leg(p.pts.items);
             },
             .none => {},
