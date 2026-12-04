@@ -87,6 +87,7 @@ typedef _Rows = ({Uint8List bytes, int address});
 final _scratch = malloc<Uint64>();
 final _out = malloc<Pointer<Void>>();
 final _refusal = malloc<LwRefusalStruct>();
+final _span = malloc<LwSpanStruct>();
 final _releaser = NativeFinalizer(
   Native.addressOf<NativeFunction<Void Function(Pointer<LwDocHandle>)>>(lwRelease).cast(),
 );
@@ -220,10 +221,10 @@ final class LwEdit {
   LwSpan addBytes(Uint8List bytes) {
     final input = malloc<Uint8>(bytes.isEmpty ? 1 : bytes.length);
     input.asTypedList(bytes.length).setAll(0, bytes);
-    final span = lwEditBytes(_live, input, bytes.length);
+    final status = lwEditBytes(_live, input, bytes.length, _span);
     malloc.free(input);
-    if (span.at == lwNone) throw const RsrcException(LwStatus.outOfMemory, 'lw_edit_bytes');
-    return LwSpan.of(span.at, span.len);
+    _check(status, 'lw_edit_bytes');
+    return LwSpan.of(_span.ref.at, _span.ref.len);
   }
 
   void replace(LwRows rows) =>

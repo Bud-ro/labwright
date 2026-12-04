@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 7;
+const int lwAbiVersion = 8;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -79,26 +79,29 @@ enum LwFieldType {
   /// uint16_t naming a table; the uint32_t field after it is a row of that table.
   table(10),
 
+  /// uint16_t naming a table.
+  tableId(11),
+
   /// lw_span of bytes whose meaning the field's doc states.
-  span(11),
+  span(12),
 
   /// lw_span of bytes the library stores and writes back but does not understand.
-  undecoded(12),
+  undecoded(13),
 
   /// lw_span of text in the encoding the field's doc states.
-  text(13),
+  text(14),
 
   /// uint32_t row of the table in lw_field.refers, or LW_NONE.
-  row(14),
+  row(15),
 
   /// uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x.
-  rows(15),
+  rows(16),
 
   /// An integer whose values are the keys of the catalogue table in lw_field.refers.
-  code(16),
+  code(17),
 
   /// Const char *, in catalogue rows only.
-  cstr(17);
+  cstr(18);
 
   const LwFieldType(this.value);
   final int value;
@@ -1115,10 +1118,10 @@ enum LwTable {
   primitiveTerminals(LwLayer.catalogue),
 
   /// The rules deviations and refusals name.
-  ruleInfos(LwLayer.catalogue),
+  rules(LwLayer.catalogue),
 
   /// Every value of every enumeration of the header, and of the enumerations the header names in comments.
-  enumValues(LwLayer.catalogue);
+  enums(LwLayer.catalogue);
 
   const LwTable(this.layer);
   final LwLayer layer;
@@ -1399,16 +1402,10 @@ abstract final class LwCatalogue {
   );
 
   /// The rules deviations and refusals name.
-  static final LwRuleInfoRows ruleInfos = LwRuleInfoRows._(
-    null,
-    _rowsOf(nullptr, LwTable.ruleInfos, LwRuleInfoRows.rowSize),
-  );
+  static final LwRuleRows rules = LwRuleRows._(null, _rowsOf(nullptr, LwTable.rules, LwRuleRows.rowSize));
 
   /// Every value of every enumeration of the header, and of the enumerations the header names in comments.
-  static final LwEnumValueRows enumValues = LwEnumValueRows._(
-    null,
-    _rowsOf(nullptr, LwTable.enumValues, LwEnumValueRows.rowSize),
-  );
+  static final LwEnumRows enums = LwEnumRows._(null, _rowsOf(nullptr, LwTable.enums, LwEnumRows.rowSize));
 
   /// The rows of [table], which is a catalogue table.
   static LwRows rowsOf(LwTable table) => switch (table) {
@@ -1419,8 +1416,8 @@ abstract final class LwCatalogue {
     LwTable.linkKinds => linkKinds,
     LwTable.primitives => primitives,
     LwTable.primitiveTerminals => primitiveTerminals,
-    LwTable.ruleInfos => ruleInfos,
-    LwTable.enumValues => enumValues,
+    LwTable.rules => rules,
+    LwTable.enums => enums,
     _ => throw ArgumentError.value(table, 'table', 'not a catalogue table'),
   };
 
@@ -1681,7 +1678,7 @@ final class LwDeviationRows extends LwRows {
   List<String> get fieldNames => const ['rule', 'table', 'row', 'bytes'];
   LwDeviation operator [](int i) => LwDeviation._((this, i));
 
-  /// The rule the file breaks. A key of [LwRuleInfoRows]. Values: [LwRule].
+  /// The rule the file breaks. A key of [LwRuleRows]. Values: [LwRule].
   int rule(int i) => _u16[i * 8];
 
   /// The table of the row the rule applies to.
@@ -1710,7 +1707,7 @@ extension type const LwDeviation._((LwDeviationRows, int) _r) {
   LwDeviationRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
-  /// The rule the file breaks. A key of [LwRuleInfoRows]. Values: [LwRule].
+  /// The rule the file breaks. A key of [LwRuleRows]. Values: [LwRule].
   LwRule get rule => LwRule.of(_r.$1.rule(_r.$2));
 
   /// The table of the row the rule applies to.
@@ -7167,7 +7164,10 @@ final class LwTagRows extends LwRows {
   int tag(int i) => _data.getUint32(i * rowSize + 0, Endian.host);
 
   /// The table that holds a head row of this tag.
-  int bodyTable(int i) => _data.getUint16(i * rowSize + 4, Endian.host);
+  LwTable? bodyTable(int i) {
+    final t = _data.getUint16(i * rowSize + 4, Endian.host);
+    return t < LwTable.values.length ? LwTable.values[t] : null;
+  }
 
   /// Zero.
   int reserved(int i) => _data.getUint16(i * rowSize + 6, Endian.host);
@@ -7180,7 +7180,7 @@ final class LwTagRows extends LwRows {
   @override
   Object? field(int i, int f) => switch (f) {
     0 => tag(i),
-    1 => bodyTable(i),
+    1 => _data.getUint16(i * rowSize + 4, Endian.host),
     2 => reserved(i),
     3 => name(i),
     4 => doc(i),
@@ -7197,7 +7197,7 @@ extension type const LwTag._((LwTagRows, int) _r) {
   int get tag => _r.$1.tag(_r.$2);
 
   /// The table that holds a head row of this tag.
-  int get bodyTable => _r.$1.bodyTable(_r.$2);
+  LwTable? get bodyTable => _r.$1.bodyTable(_r.$2);
 
   /// Zero.
   int get reserved => _r.$1.reserved(_r.$2);
@@ -7557,23 +7557,26 @@ extension type const LwPrimitiveTerminal._((LwPrimitiveTerminalRows, int) _r) {
 }
 
 /// The rules deviations and refusals name.
-final class LwRuleInfoRows extends LwRows {
-  LwRuleInfoRows._(RsrcDocument? document, _Rows rows)
+final class LwRuleRows extends LwRows {
+  LwRuleRows._(RsrcDocument? document, _Rows rows)
     : _data = ByteData.sublistView(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static final int rowSize = 8 + 2 * _pointerSize;
   final ByteData _data;
   @override
-  LwTable get tableId => LwTable.ruleInfos;
+  LwTable get tableId => LwTable.rules;
   @override
   List<String> get fieldNames => const ['rule', 'table', 'reserved', 'name', 'doc'];
-  LwRuleInfo operator [](int i) => LwRuleInfo._((this, i));
+  LwRuleRow operator [](int i) => LwRuleRow._((this, i));
 
   /// Values: [LwRule].
   int rule(int i) => _data.getUint16(i * rowSize + 0, Endian.host);
 
   /// The table whose rows it applies to.
-  int table(int i) => _data.getUint16(i * rowSize + 2, Endian.host);
+  LwTable? table(int i) {
+    final t = _data.getUint16(i * rowSize + 2, Endian.host);
+    return t < LwTable.values.length ? LwTable.values[t] : null;
+  }
 
   /// Zero.
   int reserved(int i) => _data.getUint32(i * rowSize + 4, Endian.host);
@@ -7586,7 +7589,7 @@ final class LwRuleInfoRows extends LwRows {
   @override
   Object? field(int i, int f) => switch (f) {
     0 => rule(i),
-    1 => table(i),
+    1 => _data.getUint16(i * rowSize + 2, Endian.host),
     2 => reserved(i),
     3 => name(i),
     4 => doc(i),
@@ -7594,16 +7597,16 @@ final class LwRuleInfoRows extends LwRows {
   };
 }
 
-/// One row of [LwRuleInfoRows].
-extension type const LwRuleInfo._((LwRuleInfoRows, int) _r) {
-  LwRuleInfoRows get rowTable => _r.$1;
+/// One row of [LwRuleRows].
+extension type const LwRuleRow._((LwRuleRows, int) _r) {
+  LwRuleRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
   /// Values: [LwRule].
   LwRule get rule => LwRule.of(_r.$1.rule(_r.$2));
 
   /// The table whose rows it applies to.
-  int get table => _r.$1.table(_r.$2);
+  LwTable? get table => _r.$1.table(_r.$2);
 
   /// Zero.
   int get reserved => _r.$1.reserved(_r.$2);
@@ -7616,17 +7619,17 @@ extension type const LwRuleInfo._((LwRuleInfoRows, int) _r) {
 }
 
 /// Every value of every enumeration of the header, and of the enumerations the header names in comments.
-final class LwEnumValueRows extends LwRows {
-  LwEnumValueRows._(RsrcDocument? document, _Rows rows)
+final class LwEnumRows extends LwRows {
+  LwEnumRows._(RsrcDocument? document, _Rows rows)
     : _data = ByteData.sublistView(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
   static final int rowSize = 8 + 3 * _pointerSize;
   final ByteData _data;
   @override
-  LwTable get tableId => LwTable.enumValues;
+  LwTable get tableId => LwTable.enums;
   @override
   List<String> get fieldNames => const ['type', 'name', 'doc', 'value', 'is_flag'];
-  LwEnumValue operator [](int i) => LwEnumValue._((this, i));
+  LwEnum operator [](int i) => LwEnum._((this, i));
 
   /// C string: the enumeration, as lw_field.values names it.
   String type(int i) => _cstr(i * rowSize + 0);
@@ -7653,9 +7656,9 @@ final class LwEnumValueRows extends LwRows {
   };
 }
 
-/// One row of [LwEnumValueRows].
-extension type const LwEnumValue._((LwEnumValueRows, int) _r) {
-  LwEnumValueRows get rowTable => _r.$1;
+/// One row of [LwEnumRows].
+extension type const LwEnum._((LwEnumRows, int) _r) {
+  LwEnumRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
   /// C string: the enumeration, as lw_field.values names it.

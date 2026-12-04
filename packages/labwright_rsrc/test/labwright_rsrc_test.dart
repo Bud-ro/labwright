@@ -128,10 +128,10 @@ void main() {
 
   test('the catalogues are read without a document', () {
     final tag = LwCatalogue.find(LwTable.tags, fourccOf('LVSR'))!;
-    expect('${LwCatalogue.tags[tag].name} ${LwTable.values[LwCatalogue.tags[tag].bodyTable].name}', 'LVSR saveRecords');
-    final rule = LwCatalogue.ruleInfos[LwRule.rowRange.value];
+    expect('${LwCatalogue.tags[tag].name} ${LwCatalogue.tags[tag].bodyTable?.name}', 'LVSR saveRecords');
+    final rule = LwCatalogue.rules[LwRule.rowRange.value];
     expect('${rule.name} ${rule.rule.name}', 'row_range rowRange');
-    final values = LwCatalogue.enumValues;
+    final values = LwCatalogue.enums;
     expect(values.type(0), 'lw_status');
   });
 

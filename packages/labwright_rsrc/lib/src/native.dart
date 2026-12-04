@@ -42,6 +42,7 @@ final class LwFieldStruct extends Struct {
 }
 
 final class LwTableInfoStruct extends Struct {
+  external Pointer<Char> table;
   external Pointer<Char> name;
   external Pointer<Char> doc;
   external Pointer<LwFieldStruct> fields;
@@ -80,8 +81,8 @@ external int lwEmit(Pointer<LwDocHandle> doc, int form, Pointer<Uint8> out, int 
 @Native<Int32 Function(Pointer<LwDocHandle>, Pointer<Pointer<LwEditHandle>>)>(symbol: 'lw_edit_begin')
 external int lwEditBegin(Pointer<LwDocHandle> base, Pointer<Pointer<LwEditHandle>> edit);
 
-@Native<LwSpanStruct Function(Pointer<LwEditHandle>, Pointer<Uint8>, Size)>(symbol: 'lw_edit_bytes')
-external LwSpanStruct lwEditBytes(Pointer<LwEditHandle> edit, Pointer<Uint8> bytes, int len);
+@Native<Int32 Function(Pointer<LwEditHandle>, Pointer<Uint8>, Size, Pointer<LwSpanStruct>)>(symbol: 'lw_edit_bytes')
+external int lwEditBytes(Pointer<LwEditHandle> edit, Pointer<Uint8> bytes, int len, Pointer<LwSpanStruct> at);
 
 @Native<Int32 Function(Pointer<LwEditHandle>, Uint16, Pointer<Uint8>, Uint32)>(symbol: 'lw_edit_table', isLeaf: true)
 external int lwEditTable(Pointer<LwEditHandle> edit, int table, Pointer<Uint8> rows, int count);

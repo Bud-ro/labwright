@@ -12,6 +12,7 @@ const _reserved = {
   'this', 'throw', 'true', 'try', 'var', 'void', 'while', 'with',
 };
 const _enumMembers = {'values', 'index', 'hashCode', 'runtimeType', 'toString', 'noSuchMethod', 'value', 'bits', 'has'};
+final _enumNames = <String>{};
 const _tableMembers = {'length', 'rowBytes', 'document', 'tableId', 'field', 'rowSize', 'rowTable', 'rowIndex'};
 
 final class _Field {
@@ -28,17 +29,17 @@ final class _Field {
 }
 
 final class _Table {
-  _Table(this.index, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
+  _Table(this.index, this.base, this.rowType, this.doc, this.rowSize, this.layer, this.fields);
   final int index;
+  final String base;
   final String rowType;
   final String doc;
   final int rowSize;
   final String layer;
   final List<_Field> fields;
-  late String base;
   String get className => 'Lw${_pascal(base)}Rows';
   String get builderName => 'Lw${_pascal(base)}Builder';
-  String get handleName => 'Lw${_pascal(base)}';
+  String get handleName => _enumNames.contains('Lw${_pascal(base)}') ? 'Lw${_pascal(base)}Row' : 'Lw${_pascal(base)}';
   String get plural => _camel(_plural(base));
   bool get catalogue => layer == 'catalogue';
   bool get stored => layer == 'stored';
@@ -130,7 +131,9 @@ String _sentence(String text) {
           info.fields[i].values == nullptr ? null : _string(info.fields[i].values),
         ),
     ];
-    tables.add(_Table(t, _string(info.name), _string(info.doc), info.rowSize, '${info.layer}', fields));
+    tables.add(
+      _Table(t, _string(info.table), _string(info.name), _string(info.doc), info.rowSize, '${info.layer}', fields),
+    );
   }
   final enumTable = tables.firstWhere((t) => t.rowType == 'lw_enum_value');
   final offsets = {for (final f in enumTable.fields) f.name: f.offset};
@@ -151,16 +154,14 @@ String _sentence(String text) {
   final types = {for (final v in byName['lw_field_type']!.values) v.value: v.name};
   final resolved = [
     for (final t in tables)
-      _Table(t.index, t.rowType, t.doc, t.rowSize, layers[int.parse(t.layer)]!, [
+      _Table(t.index, t.base, t.rowType, t.doc, t.rowSize, layers[int.parse(t.layer)]!, [
         for (final f in t.fields)
           _Field(f.name, f.doc, f.offset, f.size, types[int.parse(f.type)]!, f.refers, f.values),
       ]),
   ];
-  final seen = <String>{};
-  for (final t in resolved) {
-    final plain = t.rowType.substring('lw_'.length);
-    t.base = seen.add(plain) ? plain : '${t.layer}_$plain';
-  }
+  _enumNames
+    ..clear()
+    ..addAll(enums.map((e) => e.dart));
   return (tables: resolved, enums: enums);
 }
 
@@ -317,7 +318,7 @@ const _lists = {
 String _scalar(_Field f) => switch (f.type) {
   'u8' || 'u16' || 'u32' || 'u64' || 'i16' || 'i32' || 'i64' || 'f32' || 'f64' => f.type,
   'fourcc' || 'row' || 'span' || 'undecoded' || 'text' || 'rows' => 'u32',
-  'table' => 'u16',
+  'table' || 'table_id' => 'u16',
   'code' => 'u${f.size * _stableWord}',
   _ => throw StateError('no scalar for ${f.type}'),
 };
@@ -453,7 +454,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..write(doc)
           ..writeln('  String get ${f.dart} => $at;');
         generic.writeln('      $i => ${f.dart}(i),');
-      case 'table':
+      case 'table' || 'table_id':
         claim(f.dart);
         methods
           ..write(doc)
