@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 13u
+#define LW_ABI 14u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -1052,9 +1052,10 @@ typedef enum lw_wire_known {
 } lw_wire_known;
 
 typedef enum lw_route_fidelity {
-  LW_ROUTE_NONE,            /* no route could be placed; only the ends are known */
+  LW_ROUTE_NONE,            /* no segments: only the ends are known */
   LW_ROUTE_WALKED,          /* placed from one end; the far end was not checked */
-  LW_ROUTE_CLOSED           /* placed, and it arrives at the far end */
+  LW_ROUTE_CLOSED,          /* placed, and it arrives at the far end */
+  LW_ROUTE_STUB             /* the file gives no usable route; the segments are short legs drawn at the ends */
 } lw_route_fidelity;
 
 /* One wire net. */
@@ -1084,9 +1085,16 @@ typedef struct lw_wire_end {
   uint32_t oid;
   uint32_t type;            /* row of LW_T_TYPE: what this end says flows, read as lw_wire.type is; LW_NONE when
                                it says nothing that fits the wire */
+  uint32_t has;             /* lw_wire_end_has: which of the rectangles below are known */
+  int32_t anchor[4];        /* left, top, right, bottom of the thing the end is on: the node's icon, the
+                               structure's border piece, the constant */
+  int32_t meets[4];         /* left, top, right, bottom of the small box on it where the wire arrives */
 } lw_wire_end;
 
-/* One straight run of a wire, in diagram coordinates. A route that is a single point is one
+typedef enum lw_wire_end_has { LW_WIRE_END_ANCHOR = 1, LW_WIRE_END_MEETS = 2 } lw_wire_end_has;
+
+/* One straight run of a wire, in diagram coordinates, as a viewer draws it: the route the file
+ * holds, moved and trimmed to meet what its ends are on. A route that is a single point is one
  * segment whose ends are equal. */
 typedef struct lw_wire_segment {
   int32_t from[2];          /* x, y */
@@ -1296,8 +1304,8 @@ typedef struct lw_text_run {
   uint32_t font;            /* row of LW_T_FONT, or LW_NONE when the run names a font the table lacks */
 } lw_text_run;
 
-/* What a viewer shows, back to front, for each diagram and each panel. An object with no row is
- * not drawn. */
+/* What a viewer shows, in the order to paint it, for each diagram and each panel. An object
+ * with no row is not drawn. A viewer that paints the rows in order needs no ordering of its own. */
 typedef struct lw_draw {
   uint32_t object;          /* row of LW_T_OBJECT */
   uint32_t flags;           /* lw_draw_flags */
@@ -1324,7 +1332,9 @@ typedef struct lw_class {
   uint16_t heap;          /* lw_heap_kind */
   uint16_t role;          /* lw_class_role */
   uint16_t standing;      /* lw_standing */
-  const char *name;
+  const char *name;       /* as a person reads it: "case structure" */
+  const char *key;        /* as a program names it, lower case with underscores, unique within the heap and
+                             unchanged between versions of the library: "case_structure" */
 } lw_class;
 
 typedef enum lw_id_space {
