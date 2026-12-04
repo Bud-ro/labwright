@@ -82,7 +82,7 @@ pub const Edit = struct {
         const doc = gpa.create(Doc) catch return .out_of_memory;
         doc.* = .{ .refs = .init(1), .tables = @splat(null), .pool = null, .inners = null };
         const base = e.base;
-        for (0..Table.count) |i| {
+        for (0..Table.stored_count + 1) |i| {
             if (e.replaced[i]) {
                 doc.tables[i] = e.tables[i];
                 e.tables[i] = null;

@@ -705,6 +705,8 @@ static void dump_doc(const lw_doc *doc, const char *name) {
         uint64_t u64;
         int16_t i16;
         int32_t i32;
+        int64_t i64;
+        float f32;
         double f64;
         lw_span s;
         char cc[5];
@@ -730,6 +732,14 @@ static void dump_doc(const lw_doc *doc, const char *name) {
           case LW_I32:
             memcpy(&i32, v, 4);
             printf("%d", i32);
+            break;
+          case LW_I64:
+            memcpy(&i64, v, 8);
+            printf("%" PRId64, i64);
+            break;
+          case LW_F32:
+            memcpy(&f32, v, 4);
+            printf("%.9g", (double)f32);
             break;
           case LW_F64:
             memcpy(&f64, v, 8);

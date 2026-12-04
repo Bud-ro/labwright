@@ -826,6 +826,7 @@ typedef struct lw_metafile {
   lw_span header_rest;    /* undecoded: the rest of the header record */
   uint32_t records_first; /* rows of LW_T_METAFILE_RECORD, the end record last */
   uint32_t records_count;
+  lw_span rest;           /* undecoded: what follows the end record */
 } lw_metafile;
 
 /* One record of a metafile after its header. */

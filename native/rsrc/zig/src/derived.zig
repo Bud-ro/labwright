@@ -51,6 +51,7 @@ const Work = struct {
     span: Span = .empty,
     colors: [color_count]?u32 = @splat(null),
     flags: ?u32 = null,
+    short_text: u32 = 0,
 };
 
 const top = 0;
@@ -160,7 +161,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.origin_top = b.work.items[owner].origin_top;
                     w.origin_left = b.work.items[owner].origin_left;
                 }
-                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .label = .empty, .type = rows.none, .colors = @splat(rows.none) });
+                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .label = .empty, .short_text = 0, .type = rows.none, .colors = @splat(rows.none) });
                 try b.work.append(gpa, w);
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
             },
@@ -188,7 +189,10 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                 } else if (rec.id == cat.attr.short_text) {
                     var buf: [4]u8 = undefined;
                     const text = numberBytes(rec, &buf);
-                    if (text.len != 0 and printable(text) and w.label == .none) w.label = .short;
+                    if (text.len != 0 and printable(text)) {
+                        if (w.label == .none) w.label = .short;
+                        if (w.short_text == 0) w.short_text = rec.value;
+                    }
                 } else {
                     const which: ?Color = if (rec.id == cat.attr.background_color) .background else if (rec.id == cat.attr.fg_color) .foreground else if (rec.id == cat.attr.content_color) .content else if (rec.id == chromeId(b.kind)) .chrome else null;
                     if (which) |c| {
@@ -393,9 +397,10 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     for (o, w) |*obj, *x| {
         if (x.label == .caption) obj.label = x.span;
         obj.flags = x.flags orelse 0;
+        obj.short_text = x.short_text;
         if (x.bounded) {
             obj.has_bounds = 1;
-            obj.bounds = .{ @truncate(x.abs[left]), @truncate(x.abs[top]), @truncate(x.abs[right]), @truncate(x.abs[bottom]) };
+            obj.bounds = .{ x.abs[left], x.abs[top], x.abs[right], x.abs[bottom] };
         }
         for (&obj.colors, x.colors) |*c, v| c.* = v orelse rows.none;
     }

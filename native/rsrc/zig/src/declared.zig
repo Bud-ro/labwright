@@ -636,7 +636,7 @@ fn metafileDecode(b: *Builder, r: *R, section: u32) Error!?Head {
         try b.metafile_record.append(gpa, .{ .type = kind, .parameters = try r.span(size - emf.record_head) });
         if (kind == emf.end_type) break;
     }
-    try r.end();
+    m.rest = r.rest();
     m.records_count = @as(u32, @intCast(b.metafile_record.items.len)) - m.records_first;
     return .{ .table = .metafile, .row = try push(&b.metafile, m) };
 }
@@ -1036,6 +1036,7 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                 try w.span(x.parameters);
                 try out.mark(.metafile_record, m.records_first + @as(u32, @intCast(i)), at_rec);
             }
+            try w.span(m.rest);
         },
         .text_record => {
             if (at >= v.text_record.len) return error.Invalid;

@@ -1,7 +1,7 @@
 const rows = @import("rows.zig");
 
 pub const Role = enum(u8) { unknown, root, structure, frame, node, terminal, terminal_cluster, wire, decoration, pane, container, control, part };
-pub const ValueKind = enum(u16) { unknown, number, flag, color, @"enum", ordinal, coordinate, size, point, packed_text, rect, f64, text, string_table, path, flattened };
+pub const ValueKind = enum(u16) { unknown, number, flag, color, @"enum", ordinal, coordinate, size, point, packed_text, rect, f64, oid, text, string_table, path, flattened };
 pub const Space = enum(u16) { attribute, opcode, reference, list, token };
 
 fn class(comptime code: u16, comptime heap: u16, comptime role: Role, comptime standing: rows.Standing, comptime name: [:0]const u8) rows.Class {
@@ -392,18 +392,18 @@ pub const attributes = [_]rows.Attribute{
     attribute(.opcode, 0xb6, .text, .inferred, "method_name"),
     attribute(.opcode, 0xc4, .text, .inferred, "symbol_name"),
     attribute(.opcode, 0xd6, .rect, .inferred, "p_bounds"),
-    attribute(.reference, 0x019, .unknown, .confirmed, "childRef"),
-    attribute(.reference, 0x01f, .unknown, .confirmed, "ownerRef"),
-    attribute(.reference, 0x04f, .unknown, .inferred, "dcoRef"),
-    attribute(.reference, 0x050, .unknown, .inferred, "dcoAggRef"),
-    attribute(.reference, 0x053, .unknown, .inferred, "ddoRef"),
-    attribute(.reference, 0x113, .unknown, .inferred, "srcDCORef"),
-    attribute(.reference, 0x1bd, .unknown, .inferred, "loopLimitDCORef"),
-    attribute(.reference, 0x1cf, .unknown, .inferred, "poserRef"),
-    attribute(.reference, 0x1d0, .unknown, .inferred, "dataValRefDCORef"),
-    attribute(.reference, 0x1e2, .unknown, .inferred, "tunnelLinkRef"),
-    attribute(.reference, 0x289, .unknown, .inferred, "attachedObjectRef"),
-    attribute(.reference, 0x28a, .unknown, .inferred, "attachmentRef"),
+    attribute(.reference, 0x019, .oid, .confirmed, "childRef"),
+    attribute(.reference, 0x01f, .oid, .confirmed, "ownerRef"),
+    attribute(.reference, 0x04f, .oid, .inferred, "dcoRef"),
+    attribute(.reference, 0x050, .oid, .inferred, "dcoAggRef"),
+    attribute(.reference, 0x053, .oid, .inferred, "ddoRef"),
+    attribute(.reference, 0x113, .oid, .inferred, "srcDCORef"),
+    attribute(.reference, 0x1bd, .oid, .inferred, "loopLimitDCORef"),
+    attribute(.reference, 0x1cf, .oid, .inferred, "poserRef"),
+    attribute(.reference, 0x1d0, .oid, .inferred, "dataValRefDCORef"),
+    attribute(.reference, 0x1e2, .oid, .inferred, "tunnelLinkRef"),
+    attribute(.reference, 0x289, .oid, .inferred, "attachedObjectRef"),
+    attribute(.reference, 0x28a, .oid, .inferred, "attachmentRef"),
     attribute(.list, 0x15, .unknown, .inferred, "array_index"),
     attribute(.list, 0x19, .unknown, .inferred, "entry"),
     attribute(.list, 0x25, .unknown, .inferred, "font_run_list"),

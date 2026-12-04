@@ -14,9 +14,11 @@
 #define NAMED_SIZE(S, m, n, T, key, ref, d) +SZ(S, m)
 #define ROWS_SIZE(S, m, ref, d) +SZ(S, m##_first) + SZ(S, m##_count)
 
-#define TABLE(name, S, SIZE)                                                     \
+#define TABLE(name, S, SIZE) TABLE_PADDED(name, S, SIZE, 0)
+
+#define TABLE_PADDED(name, S, SIZE, PAD)                                                  \
   static const lw_field name##_fields[] = {name##_FIELDS(FIELD, NAMED, ROWS)};               \
-  _Static_assert(0 name##_FIELDS(FIELD_SIZE, NAMED_SIZE, ROWS_SIZE) == sizeof(S),            \
+  _Static_assert(0 name##_FIELDS(FIELD_SIZE, NAMED_SIZE, ROWS_SIZE) + (PAD) == sizeof(S),    \
                  #S " has padding or a field the description leaves out");                  \
   _Static_assert(sizeof(S) == (SIZE), #S " is not the size the description expects");
 
@@ -153,13 +155,14 @@
   F(lw_object, heap, LW_U8, 0, LW_NO_TABLE, "lw_heap_kind")                                  \
   F(lw_object, role, LW_U8, 0, LW_NO_TABLE, "lw_class_role")                                 \
   F(lw_object, flags, LW_U32, 0, LW_NO_TABLE, "its objFlags attribute")                      \
-  N(lw_object, bounds[0], "left", LW_I16, 0, LW_NO_TABLE, "left edge")                       \
-  N(lw_object, bounds[1], "top", LW_I16, 0, LW_NO_TABLE, "top edge")                         \
-  N(lw_object, bounds[2], "right", LW_I16, 0, LW_NO_TABLE, "right edge")                     \
-  N(lw_object, bounds[3], "bottom", LW_I16, 0, LW_NO_TABLE, "bottom edge")                   \
+  N(lw_object, bounds[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge")                       \
+  N(lw_object, bounds[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge")                         \
+  N(lw_object, bounds[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge")                     \
+  N(lw_object, bounds[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge")                   \
   F(lw_object, has_bounds, LW_U16, 0, LW_NO_TABLE, "1 when the bounds are known")            \
   F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
-  F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "platform code page")                         \
+  F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "platform code page; its caption, else its label child's") \
+  F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   F(lw_object, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE")                           \
   N(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")     \
   N(lw_object, colors[1], "foreground", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")     \
@@ -179,6 +182,121 @@
   F(lw_extent, row, LW_U32, 0, LW_NO_TABLE, "the stored row")                                \
   F(lw_extent, at, LW_U32, 0, LW_NO_TABLE, "where it starts in the inflated emission")       \
   F(lw_extent, len, LW_U32, 0, LW_NO_TABLE, "how many bytes it takes")
+
+#define node_FIELDS(F, N, R) \
+  F(lw_node, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
+  F(lw_node, kind, LW_U32, 0, LW_NO_TABLE, "lw_node_kind") \
+  F(lw_node, what, LW_U32, 0, LW_NO_TABLE, "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT or LW_T_CONTROL; LW_NONE when none") \
+  F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame it lies in, or LW_NONE on the top diagram") \
+  R(lw_node, terminals, LW_T_TERMINAL, "its terminals, in the order it holds them") \
+  F(lw_node, text, LW_TEXT, 0, LW_NO_TABLE, "foreign call: the symbol called, platform code page") \
+  F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body")
+
+#define terminal_FIELDS(F, N, R) \
+  F(lw_terminal, object, LW_ROW, 0, LW_T_OBJECT, "the object a wire end names") \
+  F(lw_terminal, node, LW_ROW, 0, LW_T_NODE, "the node that owns it") \
+  F(lw_terminal, index, LW_U32, 0, LW_NO_TABLE, "its place among the node's terminals") \
+  F(lw_terminal, wire, LW_ROW, 0, LW_T_WIRE, "the wire attached to it, or LW_NONE") \
+  F(lw_terminal, stands_for, LW_ROW, 0, LW_T_OBJECT, "the object its dcoRef names, or LW_NONE") \
+  F(lw_terminal, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE") \
+  F(lw_terminal, direction, LW_U8, 0, LW_NO_TABLE, "lw_direction") \
+  F(lw_terminal, role, LW_U8, 0, LW_NO_TABLE, "lw_terminal_role") \
+  F(lw_terminal, auto_index, LW_U8, 0, LW_NO_TABLE, "1 for a tunnel that indexes an array per iteration") \
+  F(lw_terminal, has_attach, LW_U8, 0, LW_NO_TABLE, "1 when attach is known") \
+  N(lw_terminal, attach[0], "attach_x", LW_I32, 0, LW_NO_TABLE, "where a wire meets it, diagram coordinates") \
+  N(lw_terminal, attach[1], "attach_y", LW_I32, 0, LW_NO_TABLE, "where a wire meets it, diagram coordinates") \
+  N(lw_terminal, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of the terminal") \
+  N(lw_terminal, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of the terminal") \
+  N(lw_terminal, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of the terminal") \
+  N(lw_terminal, rect[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the terminal")
+
+#define wire_FIELDS(F, N, R) \
+  F(lw_wire, object, LW_ROW, 0, LW_T_OBJECT, "the signal") \
+  F(lw_wire, type_code, LW_CODE, 0, LW_T_TYPE_CODE, "what flows, as the wire records it") \
+  F(lw_wire, dimensions, LW_U8, 0, LW_NO_TABLE, "array dimensions around that type") \
+  F(lw_wire, fidelity, LW_U8, 0, LW_NO_TABLE, "lw_route_fidelity") \
+  F(lw_wire, reserved, LW_U8, 0, LW_NO_TABLE, "zero") \
+  F(lw_wire, source, LW_ROW, 0, LW_T_WIRE_END, "the end that drives it, or LW_NONE") \
+  R(lw_wire, ends, LW_T_WIRE_END, "its ends in record order") \
+  R(lw_wire, segments, LW_T_WIRE_SEGMENT, "its straight runs")
+
+#define wire_end_FIELDS(F, N, R) \
+  F(lw_wire_end, wire, LW_ROW, 0, LW_T_WIRE, "the wire") \
+  F(lw_wire_end, terminal, LW_ROW, 0, LW_T_TERMINAL, "the terminal it names, or LW_NONE") \
+  F(lw_wire_end, object, LW_ROW, 0, LW_T_OBJECT, "the object it names, or LW_NONE") \
+  F(lw_wire_end, oid, LW_U32, 0, LW_NO_TABLE, "the oid it names")
+
+#define wire_segment_FIELDS(F, N, R) \
+  N(lw_wire_segment, from[0], "from_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
+  N(lw_wire_segment, from[1], "from_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
+  N(lw_wire_segment, to[0], "to_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
+  N(lw_wire_segment, to[1], "to_y", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
+  F(lw_wire_segment, junction, LW_U32, 0, LW_NO_TABLE, "lw_junction at to")
+
+#define structure_FIELDS(F, N, R) \
+  F(lw_structure, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
+  F(lw_structure, kind, LW_U32, 0, LW_NO_TABLE, "lw_structure_kind") \
+  R(lw_structure, frames, LW_T_FRAME, "its frames in order") \
+  F(lw_structure, shown, LW_ROW, 0, LW_T_FRAME, "the frame the diagram shows, or LW_NONE") \
+  F(lw_structure, default_frame, LW_ROW, 0, LW_T_FRAME, "the frame taken when no case matches, or LW_NONE")
+
+#define frame_FIELDS(F, N, R) \
+  F(lw_frame, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
+  F(lw_frame, structure, LW_ROW, 0, LW_T_STRUCTURE, "the structure") \
+  F(lw_frame, index, LW_U32, 0, LW_NO_TABLE, "its place among the structure's frames") \
+  R(lw_frame, ranges, LW_T_CASE_RANGE, "the selector values that choose it")
+
+#define case_range_FIELDS(F, N, R) \
+  F(lw_case_range, low, LW_I32, 0, LW_NO_TABLE, "low end") \
+  F(lw_case_range, high, LW_I32, 0, LW_NO_TABLE, "high end") \
+  F(lw_case_range, low_bound, LW_U8, 0, LW_NO_TABLE, "lw_bound") \
+  F(lw_case_range, high_bound, LW_U8, 0, LW_NO_TABLE, "lw_bound") \
+  F(lw_case_range, is_text, LW_U16, 0, LW_NO_TABLE, "1 when the selector is a string") \
+  F(lw_case_range, text, LW_TEXT, 0, LW_NO_TABLE, "the string, platform code page")
+
+#define constant_FIELDS(F, N, R) \
+  F(lw_constant, object, LW_ROW, 0, LW_T_OBJECT, "the object, or LW_NONE for an element of an array") \
+  F(lw_constant, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE") \
+  F(lw_constant, kind, LW_U8, 0, LW_NO_TABLE, "lw_constant_kind") \
+  F(lw_constant, by_type, LW_U8, 0, LW_NO_TABLE, "1 when read by its type, 0 when the reading is a guess") \
+  F(lw_constant, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  F(lw_constant, integer, LW_I64, 0, LW_NO_TABLE, "an integer or boolean value") \
+  F(lw_constant, number, LW_F64, 0, LW_NO_TABLE, "a floating-point value") \
+  F(lw_constant, text, LW_TEXT, 0, LW_NO_TABLE, "a text or path body, platform code page") \
+  F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it") \
+  R(lw_constant, elements, LW_T_CONSTANT, "the elements of an array") \
+  R(lw_constant, dims, LW_T_WORD, "the dimensions of an array")
+
+#define control_FIELDS(F, N, R) \
+  F(lw_control, object, LW_ROW, 0, LW_T_OBJECT, "its data container") \
+  F(lw_control, display, LW_ROW, 0, LW_T_OBJECT, "the object that draws it, or LW_NONE") \
+  F(lw_control, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE") \
+  F(lw_control, pane_terminal, LW_U32, 0, LW_NO_TABLE, "its place on the connector pane, or LW_NONE") \
+  F(lw_control, indicator, LW_U8, 0, LW_NO_TABLE, "1 for an indicator") \
+  F(lw_control, has_range, LW_U8, 0, LW_NO_TABLE, "1 when minimum and maximum are known") \
+  F(lw_control, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  F(lw_control, minimum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
+  F(lw_control, maximum, LW_F64, 0, LW_NO_TABLE, "numeric range") \
+  R(lw_control, items, LW_T_TEXT, "the items of an enum or ring") \
+  F(lw_control, diagram_terminal, LW_ROW, 0, LW_T_NODE, "the node that stands for it on the diagram, or LW_NONE")
+
+#define draw_FIELDS(F, N, R) \
+  F(lw_draw, object, LW_ROW, 0, LW_T_OBJECT, "the object drawn") \
+  F(lw_draw, flags, LW_U32, 0, LW_NO_TABLE, "lw_draw_flags")
+
+#define primitive_FIELDS(F, N, R) \
+  F(lw_primitive, id, LW_U32, 1, LW_NO_TABLE, "the primResID attribute") \
+  F(lw_primitive, standing, LW_U32, 0, LW_NO_TABLE, "lw_standing") \
+  F(lw_primitive, name, LW_CSTR, 0, LW_NO_TABLE, "C string") \
+  F(lw_primitive, basis, LW_CSTR, 0, LW_NO_TABLE, "C string: how the name is known")
+
+#define primitive_terminal_FIELDS(F, N, R) \
+  F(lw_primitive_terminal, id, LW_CODE, 0, LW_T_PRIMITIVE, "the primitive") \
+  F(lw_primitive_terminal, terminal, LW_U16, 0, LW_NO_TABLE, "lw_terminal.index") \
+  N(lw_primitive_terminal, size[0], "width", LW_I16, 0, LW_NO_TABLE, "width of the icon") \
+  N(lw_primitive_terminal, size[1], "height", LW_I16, 0, LW_NO_TABLE, "height of the icon") \
+  N(lw_primitive_terminal, offset[0], "dx", LW_I16, 0, LW_NO_TABLE, "x from the icon's left") \
+  N(lw_primitive_terminal, offset[1], "dy", LW_I16, 0, LW_NO_TABLE, "y from the icon's top")
 
 #define tag_FIELDS(F, N, R)                                                                   \
   F(lw_tag, tag, LW_FOURCC, 1, LW_NO_TABLE, "the section tag")                               \
@@ -387,12 +505,12 @@
   F(lw_print, one4, LW_U32, 0, LW_NO_TABLE, "one in the usual record") \
   F(lw_print, zero16, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_print, zero24, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
-  F(lw_print, pixels_per_point, LW_U32, 0, LW_NO_TABLE, "float bits") \
-  F(lw_print, margin_top, LW_U32, 0, LW_NO_TABLE, "float bits") \
-  F(lw_print, margin_left, LW_U32, 0, LW_NO_TABLE, "float bits") \
-  F(lw_print, margin_bottom, LW_U32, 0, LW_NO_TABLE, "float bits") \
-  F(lw_print, margin_right, LW_U32, 0, LW_NO_TABLE, "float bits") \
-  F(lw_print, half116, LW_U32, 0, LW_NO_TABLE, "float bits") \
+  F(lw_print, pixels_per_point, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
+  F(lw_print, margin_top, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
+  F(lw_print, margin_left, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
+  F(lw_print, margin_bottom, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
+  F(lw_print, margin_right, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
+  F(lw_print, half116, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
   F(lw_print, printable_height_pixels, LW_U16, 0, LW_NO_TABLE, "printable area") \
   F(lw_print, printable_width_pixels, LW_U16, 0, LW_NO_TABLE, "printable area") \
   F(lw_print, printable_height_points, LW_U16, 0, LW_NO_TABLE, "printable area") \
@@ -431,7 +549,8 @@
   F(lw_metafile, device_width_mm, LW_U32, 0, LW_NO_TABLE, "device width in mm") \
   F(lw_metafile, device_height_mm, LW_U32, 0, LW_NO_TABLE, "device height in mm") \
   F(lw_metafile, header_rest, LW_UNDECODED, 0, LW_NO_TABLE, "rest of the header") \
-  R(lw_metafile, records, LW_T_METAFILE_RECORD, "its records")
+  R(lw_metafile, records, LW_T_METAFILE_RECORD, "its records") \
+  F(lw_metafile, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the end record")
 
 #define metafile_record_FIELDS(F, N, R) \
   F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
@@ -487,18 +606,31 @@ TABLE(code, lw_code, 32)
 TABLE(tag_store, lw_tag_store, 36)
 TABLE(tag_entry, lw_tag_entry, 16)
 TABLE(print, lw_print, 120)
-TABLE(metafile, lw_metafile, 96)
+TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 12)
 TABLE(text_record, lw_text_record, 56)
 TABLE(fault, lw_fault, 12)
-TABLE(object, lw_object, 64)
+TABLE(object, lw_object, 76)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
+TABLE(node, lw_node, 40)
+TABLE(terminal, lw_terminal, 52)
+TABLE(wire, lw_wire, 28)
+TABLE(wire_end, lw_wire_end, 16)
+TABLE(wire_segment, lw_wire_segment, 20)
+TABLE(structure, lw_structure, 24)
+TABLE(frame, lw_frame, 20)
+TABLE(case_range, lw_case_range, 20)
+TABLE_PADDED(constant, lw_constant, 64, 4)
+TABLE_PADDED(control, lw_control, 56, 8)
+TABLE(draw, lw_draw, 8)
 TABLE(tag, lw_tag, 8 + 2 * LW_PTR)
 TABLE(class, lw_class, 8 + LW_PTR)
 TABLE(attribute, lw_attribute, 8 + LW_PTR)
 TABLE(type_code, lw_type_code, 8 + LW_PTR)
 TABLE(link_kind, lw_link_kind, 8 + LW_PTR)
+TABLE(primitive, lw_primitive, 8 + 2 * LW_PTR)
+TABLE_PADDED(primitive_terminal, lw_primitive_terminal, 16, 2)
 TABLE(rule_info, lw_rule_info, 8 + 2 * LW_PTR)
 
 #define COUNT(a) ((uint16_t)(sizeof(a) / sizeof((a)[0])))
@@ -548,11 +680,24 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_OBJECT, object, lw_object, LW_DERIVED, "the objects the heap records describe, as a tree")
     INFO(LW_T_REFERENCE, reference, lw_reference, LW_DERIVED, "every reference from one object to another")
     INFO(LW_T_EXTENT, extent, lw_extent, LW_DERIVED, "where each stored row lies in the emitted file")
+    INFO(LW_T_NODE, node, lw_node, LW_DERIVED, "what data flows through on a diagram")
+    INFO(LW_T_TERMINAL, terminal, lw_terminal, LW_DERIVED, "where wires attach")
+    INFO(LW_T_WIRE, wire, lw_wire, LW_DERIVED, "one wire net")
+    INFO(LW_T_WIRE_END, wire_end, lw_wire_end, LW_DERIVED, "the ends of the wires")
+    INFO(LW_T_WIRE_SEGMENT, wire_segment, lw_wire_segment, LW_DERIVED, "the straight runs of the wires, placed on the diagram")
+    INFO(LW_T_STRUCTURE, structure, lw_structure, LW_DERIVED, "loops, cases, sequences")
+    INFO(LW_T_FRAME, frame, lw_frame, LW_DERIVED, "the frames of the structures")
+    INFO(LW_T_CASE_RANGE, case_range, lw_case_range, LW_DERIVED, "the selector values of the frames")
+    INFO(LW_T_CONSTANT, constant, lw_constant, LW_DERIVED, "the constants of a diagram, read by their types")
+    INFO(LW_T_CONTROL, control, lw_control, LW_DERIVED, "the controls and indicators of a panel")
+    INFO(LW_T_DRAW, draw, lw_draw, LW_DERIVED, "what a viewer shows, back to front")
     INFO(LW_T_TAG, tag, lw_tag, LW_CATALOGUE, "what the library knows of each section tag")
     INFO(LW_T_CLASS, class, lw_class, LW_CATALOGUE, "what the library knows of each object class")
     INFO(LW_T_ATTRIBUTE, attribute, lw_attribute, LW_CATALOGUE, "what the library knows of each record id")
     INFO(LW_T_TYPE_CODE, type_code, lw_type_code, LW_CATALOGUE, "what the library knows of each type code")
     INFO(LW_T_LINK_KIND, link_kind, lw_link_kind, LW_CATALOGUE, "what the library knows of each link kind")
+    INFO(LW_T_PRIMITIVE, primitive, lw_primitive, LW_CATALOGUE, "what the library knows of each built-in function")
+    INFO(LW_T_PRIMITIVE_TERMINAL, primitive_terminal, lw_primitive_terminal, LW_CATALOGUE, "where wires meet each built-in function, measured")
     INFO(LW_T_RULE, rule_info, lw_rule_info, LW_CATALOGUE, "the rules deviations and refusals name")
 };
 
