@@ -18,7 +18,7 @@ import 'bd_oracle.dart';
 import 'corpus_browser.dart';
 import 'coverage_view.dart';
 import 'demo_vi.dart';
-import 'diagram_tables.dart';
+import 'diagram_scene.dart';
 import 'diagram_view.dart';
 import 'front_panel_view.dart';
 import 'hex_view.dart';
@@ -82,12 +82,10 @@ class _Legacy {
 
 class _ViInspectorScreenState extends State<ViInspectorScreen> {
   RsrcDocument? _doc;
-  final Expando<DiagramTables> _tables = Expando();
+  Future<DiagramScene>? _diagramScene;
 
-  DiagramTables? get _diagramTables => switch (_doc) {
-    final doc? => _tables[doc] ??= DiagramTables(doc),
-    null => null,
-  };
+  void _loadScene(RsrcDocument doc) => _diagramScene = DiagramScene.load(doc);
+
   ViOverview? _overview;
   String? _error;
   String _source = '';
@@ -119,6 +117,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       _overview = ViOverview.of(doc);
       _images = ViImages.of(doc);
       _legacy = _Legacy.of(doc.emit());
+      _loadScene(doc);
     }
   }
 
@@ -154,6 +153,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
         (final resolve?, final diagram?) => resolve(subViWantedNames(diagram)),
         _ => const {},
       };
+      _loadScene(doc);
     });
   }
 
@@ -431,7 +431,7 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                           child: ViDiagramView(
                                             key: ValueKey('bd:$_loadSerial'),
                                             diagrams: _model?.blockDiagrams,
-                                            tables: _diagramTables,
+                                            loading: _diagramScene,
                                             emptyHint:
                                                 'No block-diagram objects recovered in this file.',
                                             subViNames:

@@ -871,7 +871,7 @@ void main() {
         final wires = bdVisibleWires(bd);
         final phaseScene = BdScene(
           bd,
-          tables: tablesOfBytes(bytes),
+          table: tablesOfBytes(bytes),
           wires: wires,
           drawable: drawable,
         );

@@ -32,7 +32,7 @@ Uint8List sceneExclusionMask({
   }
 
   final cl = raster.content.left.toInt(), ct = raster.content.top.toInt();
-  for (final o in scene.drawable) {
+  for (final o in scene.legacyDrawable) {
     final b = o.absBounds;
     if (b == null) continue;
     if (o.category == BdObjectKind.node ||
@@ -111,7 +111,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
   final bytes = snippetPng(pngName).readAsBytesSync();
   final viBytes = extractSnippetVi(bytes)!;
   final bd = bestBlockDiagram(buildViModel(viBytes))!;
-  final scene = BdScene(bd, tables: tablesOfBytes(viBytes))
+  final scene = BdScene(bd, table: tablesOfBytes(viBytes))
     ..recordPaintedText = true;
   await loadRealTextFont();
   ({
@@ -139,8 +139,16 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
       raster.image,
       reference.image,
       lockScale: 1.0 / raster.scale,
-      anchorRects: bdStructureAnchorRects(bd, raster, drawable: scene.drawable),
-      exactRects: bdPrimIconStampRects(bd, raster, drawable: scene.drawable),
+      anchorRects: bdStructureAnchorRects(
+        bd,
+        raster,
+        drawable: scene.legacyDrawable,
+      ),
+      exactRects: bdPrimIconStampRects(
+        bd,
+        raster,
+        drawable: scene.legacyDrawable,
+      ),
     );
     final wirePhase = deriveWireCycleOffset(
       scene: scene,
@@ -198,7 +206,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
           for (final w in wires)
             if (w.signalOid != wire.signalOid) w,
         ],
-        drawable: scene.drawable,
+        drawable: scene.legacyDrawable,
         style: style,
       ))!;
       final woPx = (await without.image.toByteData())!.buffer.asUint8List();

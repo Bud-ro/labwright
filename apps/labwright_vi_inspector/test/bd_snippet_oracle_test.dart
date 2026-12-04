@@ -137,7 +137,7 @@ void main() {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
         final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final scene = BdScene(bd, tables: tablesOfBytes(bytes));
+        final scene = BdScene(bd, table: tablesOfBytes(bytes));
         final icons = loadPrimIcons();
         final raster = (await rasteriseBlockDiagram(
           bd,
@@ -155,12 +155,12 @@ void main() {
           anchorRects: bdStructureAnchorRects(
             bd,
             raster,
-            drawable: scene.drawable,
+            drawable: scene.legacyDrawable,
           ),
           exactRects: bdPrimIconStampRects(
             bd,
             raster,
-            drawable: scene.drawable,
+            drawable: scene.legacyDrawable,
           ),
         );
         reference.image.dispose();
@@ -298,7 +298,7 @@ void main() {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
         final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final scene = BdScene(bd, tables: tablesOfBytes(bytes));
+        final scene = BdScene(bd, table: tablesOfBytes(bytes));
         final icons = loadPrimIcons();
         final raster = (await rasteriseBlockDiagram(
           bd,
@@ -315,12 +315,12 @@ void main() {
           anchorRects: bdStructureAnchorRects(
             bd,
             raster,
-            drawable: scene.drawable,
+            drawable: scene.legacyDrawable,
           ),
           exactRects: bdPrimIconStampRects(
             bd,
             raster,
-            drawable: scene.drawable,
+            drawable: scene.legacyDrawable,
           ),
         );
         reference.image.dispose();
@@ -330,7 +330,7 @@ void main() {
         final ourB = (await result.fitted.toByteData())!.buffer.asUint8List();
         for (final (dataType, indicator) in expected[name]!) {
           var bestDiff = 1 << 30;
-          for (final o in scene.drawable) {
+          for (final o in scene.legacyDrawable) {
             final b = o.absBounds;
             if (o.kind != 0x16 ||
                 b == null ||

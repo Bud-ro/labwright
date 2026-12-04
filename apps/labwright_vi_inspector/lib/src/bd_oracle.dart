@@ -9,10 +9,10 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show RsrcDocument, RsrcException;
+    show LwClassRole, RsrcDocument, RsrcException;
 import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
-import 'diagram_tables.dart';
+import 'diagram_scene.dart';
 import 'heap_view_chrome.dart';
 
 import 'bd_color_aliases.dart';
@@ -281,7 +281,7 @@ Future<BdRaster?> rasteriseBlockDiagram(
       scene ??
       BdScene(
         diagram,
-        tables: document == null ? null : DiagramTables(document),
+        table: document == null ? null : DiagramScene.of(document),
         wires: wires,
         drawable: drawable,
       );
@@ -289,8 +289,8 @@ Future<BdRaster?> rasteriseBlockDiagram(
     if (ownScene) activeScene.dispose();
     return null;
   }
-  final content = heapContentRect(
-    activeScene.drawable.where((o) => o.category != BdObjectKind.wire),
+  final content = sceneContentRect(
+    activeScene.drawable.where((o) => o.role != LwClassRole.wire),
     margin: margin,
   );
   if (content.width <= 0 || content.height <= 0) {
@@ -703,9 +703,9 @@ RsrcDocument? documentOfBytes(Uint8List bytes) {
   }
 }
 
-DiagramTables? tablesOfBytes(Uint8List? bytes) =>
+DiagramScene? tablesOfBytes(Uint8List? bytes) =>
     switch (bytes == null ? null : documentOfBytes(bytes)) {
-      final document? => DiagramTables(document),
+      final document? => DiagramScene.of(document),
       null => null,
     };
 
@@ -1450,8 +1450,8 @@ class _BdOracleViewState extends State<BdOracleView>
     final bytes = widget.referenceBytes;
     final reference = bytes == null ? null : await decodeReferenceImage(bytes);
     final snippet = reference?.snippetCropped ?? false;
-    final scene = BdScene(diagram, tables: tablesOfBytes(bytes));
-    final drawable = scene.drawable;
+    final scene = BdScene(diagram, table: tablesOfBytes(bytes));
+    final drawable = scene.legacyDrawable;
     final snippetVi = bytes == null ? null : extractSnippetVi(bytes);
     final facades = snippetVi == null
         ? const <int, ui.Image>{}
