@@ -20,6 +20,7 @@ enum { PNG_SIG_LEN = 8, PNG_TYPE_AT = 4, PNG_DATA_AT = 8, PNG_CRC_LEN = 4 };
 enum { CHECK_INFLATED = 1, CHECK_REPARSE, CHECK_STORED, CHECK_EDIT, CHECK_NESTED, CHECK_REFERENCE, CHECK_EXTENTS, CHECK_DERIVED, CHECK_COUNT };
 enum { MAX_TAGS = 4096, MAX_REPORTED = 40, MAX_REASONS = 64, MAX_RULES = 256 };
 enum { TAG_BDHB = 0x42444862u, TAG_FPHB = 0x46504862u };
+enum { CODE_REFNUM = 0x70, CODE_TYPED_REFNUM = 0x71 };
 
 static const char RSRC_MAGIC[] = "RSRC\r\n";
 static const uint8_t PNG_SIG[PNG_SIG_LEN] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
@@ -553,7 +554,27 @@ static int shift_pairs(const lw_doc *doc) {
   return ok;
 }
 
-static uint64_t top_frames, unframed_nodes, unframed_wires, inner_nodes, inner_wires, disagreeing_wires;
+static uint64_t top_frames, unframed_nodes, unframed_wires, inner_nodes, inner_wires, disagreeing_wires, typed_ends, ends_unlike_wire;
+
+static int ends_read(const lw_doc *doc) {
+  uint32_t nw = 0, ne = 0;
+  const lw_wire *wi = lw_rows(doc, LW_T_WIRE, &nw);
+  const lw_wire_end *en = lw_rows(doc, LW_T_WIRE_END, &ne);
+  int ok = 1;
+  for (uint32_t i = 0; i < nw; i++) {
+    for (uint32_t k = 0; k < wi[i].ends_count; k++) {
+      const lw_wire_end *e = &en[wi[i].ends_first + k];
+      if (e->type == LW_NONE) continue;
+      typed_ends++;
+      if (e->type != wi[i].type) ends_unlike_wire++;
+      if (!(wi[i].known & LW_WIRE_TYPE) || e->object == LW_NONE) ok = 0;
+    }
+    if (wi[i].source == LW_NONE || wi[i].type_code == CODE_REFNUM || wi[i].type_code == CODE_TYPED_REFNUM) continue;
+    uint32_t own = en[wi[i].source].type;
+    if (own != LW_NONE && own != wi[i].type) ok = 0;
+  }
+  return ok;
+}
 
 static int framed(const lw_doc *doc) {
   uint32_t nf = 0, nn = 0, nw = 0;
@@ -594,6 +615,10 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
   }
   if (!derived_in_range(doc)) {
     fail(path, depth, CHECK_DERIVED, "a derived row names a row or byte outside its document");
+    failed = 1;
+  }
+  if (!ends_read(doc)) {
+    fail(path, depth, CHECK_DERIVED, "a wire end reads a type its wire does not, or its wire reads none");
     failed = 1;
   }
   if (!framed(doc)) {
@@ -802,6 +827,7 @@ static void summary(double wall) {
   for (int c = 1; c < CHECK_COUNT; c++) printf("  check %d %-28s failures %" PRIu64 "\n", c, names[c], S.failures[c]);
   printf("top frames %" PRIu64 "  nodes without a frame %" PRIu64 "  wires without a frame %" PRIu64 "  nodes inside a node %" PRIu64 "  wires inside a node %" PRIu64 "  wires whose ends disagree %" PRIu64 "\n",
          top_frames, unframed_nodes, unframed_wires, inner_nodes, inner_wires, disagreeing_wires);
+  printf("wire ends with a type %" PRIu64 "  of which unlike their wire's %" PRIu64 "\n", typed_ends, ends_unlike_wire);
   printf("shift register terminals %" PRIu64 "  paired %" PRIu64 "  unpaired: no border object %" PRIu64 ", no partner record %" PRIu64 ", partner record unpaired %" PRIu64 "\n",
          sr_terminals, sr_paired, sr_no_border, sr_no_partner, sr_partner_unpaired);
   printf("heaps %" PRIu64 "  records %" PRIu64 "  heaps with a tail %" PRIu64 " (outermost documents %" PRIu64 ")  tail bytes %" PRIu64 " (outermost documents %" PRIu64 ")\n",

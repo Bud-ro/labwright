@@ -375,7 +375,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
         var it = c.refsOf(r, graph.ref_kind.child);
         while (it.next()) |oid| {
             const e = c.findNear(r, oid);
-            try o.ends.append(gpa, .{ .wire = w, .terminal = none, .object = e, .oid = oid });
+            try o.ends.append(gpa, .{ .wire = w, .terminal = none, .object = e, .oid = oid, .type = none });
             if (ends.n < max_ends) {
                 ends.rows[ends.n] = e;
                 ends.n += 1;

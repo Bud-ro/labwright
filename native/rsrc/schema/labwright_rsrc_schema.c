@@ -242,7 +242,8 @@
   F(lw_wire_end, wire, LW_ROW, 0, LW_T_WIRE, "the wire") \
   F(lw_wire_end, terminal, LW_ROW, 0, LW_T_TERMINAL, "the terminal it names, or LW_NONE") \
   F(lw_wire_end, object, LW_ROW, 0, LW_T_OBJECT, "the object it names, or LW_NONE") \
-  F(lw_wire_end, oid, LW_U32, 0, LW_NO_TABLE, "the oid it names")
+  F(lw_wire_end, oid, LW_U32, 0, LW_NO_TABLE, "the oid it names") \
+  F(lw_wire_end, type, LW_ROW, 0, LW_T_TYPE, "what this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire")
 
 #define wire_segment_FIELDS(F, N, R, E, P) \
   N(lw_wire_segment, from[0], "from_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
@@ -667,7 +668,7 @@ TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 64)
 TABLE(terminal, lw_terminal, 76)
 TABLE(wire, lw_wire, 44)
-TABLE(wire_end, lw_wire_end, 16)
+TABLE(wire_end, lw_wire_end, 20)
 TABLE(wire_segment, lw_wire_segment, 20)
 TABLE(structure, lw_structure, 36)
 TABLE(frame, lw_frame, 20)

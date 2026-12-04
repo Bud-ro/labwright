@@ -283,7 +283,15 @@ pub fn wireType(c: *const Ctx, t: *const Types, wire: rows.Wire, ends: []const r
     var order: Ends = .{};
     if (wire.source != none) order.add(ends[wire.source - wire.ends_first].object);
     for (ends) |e| order.add(e.object);
-    const list = order.slice();
+    return read(c, t, wire, order.slice());
+}
+
+pub fn endType(c: *const Ctx, t: *const Types, wire: rows.Wire, end: rows.WireEnd) u32 {
+    if (wire.known & wires.Known.type_code == 0 or end.object == none) return none;
+    return read(c, t, wire, &.{end.object}).type;
+}
+
+fn read(c: *const Ctx, t: *const Types, wire: rows.Wire, list: []const u32) Reading {
     const recorded: ?u32 = if (wire.known & wires.Known.dimensions != 0) wire.dimensions else null;
     const array = (recorded orelse 0) > 0;
     const code: Code = @fromBackingInt(wire.type_code);

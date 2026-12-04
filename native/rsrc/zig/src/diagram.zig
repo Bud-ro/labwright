@@ -83,6 +83,7 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         const reading = carrier.wireType(&ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
         wire.type = reading.type;
         if (reading.disagree) wire.known |= wires.Known.ends_disagree;
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |*e| e.type = carrier.endType(&ctx, &tv, wire.*, e.*);
         wire.inside = nodes.insideOf(&ctx, &s, n.node_of, wire.object);
     }
     for (n.nodes.items, 0..) |*node, row| {

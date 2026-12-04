@@ -212,6 +212,8 @@ test "a wire has its ends in record order, its source by the sink rule and its r
     try testing.expectEqual(31, es[1].oid);
     try testing.expectEqual(1, es[0].terminal);
     try testing.expectEqual(ws[0].ends_first, ws[0].source);
+    try testing.expectEqual(ws[0].type, es[0].type);
+    try testing.expectEqual(ws[0].type, es[1].type);
     try testing.expectEqual(1, ss.len);
     try testing.expectEqual([2]i32{ 28, 6 }, ss[0].from);
     try testing.expectEqual([2]i32{ 104, 6 }, ss[0].to);
@@ -797,7 +799,7 @@ test "short-text labels, string ranges and a foreign call's library path are rea
 
 const string_opcode = 0x2e;
 
-test "a cluster wire whose ends carry different clusters says its ends disagree" {
+test "a cluster wire whose ends carry different clusters says its ends disagree and gives each end its own cluster" {
     var h: H = .{};
     defer h.deinit();
     try h.open(class.root, 1);
@@ -840,6 +842,9 @@ test "a cluster wire whose ends carry different clusters says its ends disagree"
     defer d.release();
     const ws = rowsOf(rows.Wire, d, .wire);
     const types = rowsOf(rows.Type, d, .type);
+    const es = rowsOf(rows.WireEnd, d, .wire_end);
     try testing.expect(ws[0].known & wires.Known.ends_disagree != 0);
     try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
+    try testing.expectEqualStrings("pt", d.bytesOf(types[es[0].type].label));
+    try testing.expectEqualStrings("qt", d.bytesOf(types[es[1].type].label));
 }
