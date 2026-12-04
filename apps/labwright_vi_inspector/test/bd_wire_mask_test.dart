@@ -270,7 +270,7 @@ perWireMaskGauge(WidgetTester tester, String pngName) async {
 void main() {
   for (final (name, drawnFloor, offPin, missingPin) in const [
     ('Excel_Read_XLSX.png', 92, 0, 0),
-    ('MD5.png', 184, 6, 43),
+    ('MD5.png', 187, 0, 0),
   ]) {
     testWidgets('$name per-wire masks: every drawn wire is byte-perfect', (
       tester,

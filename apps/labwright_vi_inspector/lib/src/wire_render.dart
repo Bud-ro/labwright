@@ -181,7 +181,7 @@ bool isErrorCluster(List<int> members) =>
 
 Color _clusterTint(List<int> members) => isErrorCluster(members)
     ? kWireErrorCluster
-    : members.any((m) => !_numeric(m))
+    : members.any((m) => !_numeric(m) && !_enum(m))
     ? _stringColor
     : kWireUnresolved;
 

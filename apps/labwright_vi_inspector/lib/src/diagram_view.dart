@@ -1198,6 +1198,8 @@ int? primIconInkEdge(
   return null;
 }
 
+const int _closingStep = 1;
+
 typedef _BdWireSeg = ({
   bool horizontal,
   int lo,
@@ -2911,7 +2913,7 @@ class BdDiagramPainter extends CustomPainter {
       final probe = horizontal
           ? p.translate(sign.toDouble(), 0)
           : p.translate(0, sign.toDouble());
-      for (final (box, object) in _artNodes) {
+      for (final (box, object) in _endArt(wire)) {
         final face = switch ((horizontal, sign < 0)) {
           (true, true) => box.right == p.dx,
           (true, false) => box.left == probe.dx,
@@ -2940,42 +2942,173 @@ class BdDiagramPainter extends CustomPainter {
         : [Offset(lo.dx, low), Offset(hi.dx, high)];
   }
 
-  void _meetArt(List<List<Offset>> legs) {
-    for (final leg in legs) {
-      if (leg.length < 2) continue;
-      for (final last in [false, true]) {
-        final at = last ? leg.length - 1 : 0;
-        final p = leg[at], q = leg[last ? at - 1 : 1];
-        final horizontal = p.dy == q.dy;
-        if (!horizontal && p.dx != q.dx) continue;
-        final d = horizontal ? (p.dx - q.dx).sign : (p.dy - q.dy).sign;
-        if (d == 0) continue;
-        final ahead = horizontal ? p.translate(d, 0) : p.translate(0, d);
-        for (final (box, object) in _artNodes) {
-          if (!box.contains(p) && !box.contains(ahead)) continue;
-          final edge = primIconInkEdge(
-            object,
-            horizontal: horizontal,
-            cross:
-                ((horizontal ? p.dy : p.dx) +
-                        (horizontal ? origin.dy : origin.dx))
-                    .floor(),
-            sign: d.toInt(),
-            diagram: scene.diagram,
-          );
+  late final List<(Rect, BdObject)> _iconNodes = [
+    for (final o in objects)
+      if (loadedPrimIconIdOf(scene.legacy(o), diagram: scene.diagram) != null)
+        (_rectOf(o), scene.legacy(o)),
+  ];
+
+  List<(Rect, BdObject)> _endArt(SceneWire wire) => [
+    for (final end in wire.ends)
+      if (_artBox(end.anchor) case final node?
+          when _artNodes.any((a) => a.$1 == node.$1))
+        node,
+  ];
+
+  (Rect, BdObject)? _artBox(Rect? anchor) {
+    if (anchor == null) return null;
+    final box = anchor.shift(-origin);
+    for (final node in _iconNodes) {
+      if (node.$1 == box) return node;
+    }
+    return null;
+  }
+
+  Rect? _inkRect(Rect box, BdObject object) {
+    final id = loadedPrimIconIdOf(object, diagram: scene.diagram);
+    final art = id == null ? null : primIcons[id];
+    final ink = art?.inkBounds;
+    if (art == null || ink == null) return null;
+    return ink.shift(
+      primIconStampRect(box, art.width, art.height, key: id).topLeft,
+    );
+  }
+
+  int? _inkEdgeAt(BdObject object, bool horizontal, Offset p, int sign) =>
+      primIconInkEdge(
+        object,
+        horizontal: horizontal,
+        cross: (horizontal ? p.dy + origin.dy : p.dx + origin.dx).floor(),
+        sign: sign,
+        diagram: scene.diagram,
+      );
+
+  bool _meetStubArt(SceneWire wire, List<Offset> leg, int at) {
+    final p = leg[at];
+    final q = leg[at == 0 ? 1 : at - 1];
+    final axes = [if (p.dy == q.dy) true, if (p.dx == q.dx) false];
+    for (final pass in const [true, false]) {
+      for (final (box, object) in _endArt(wire)) {
+        for (final horizontal in axes) {
+          final cross = horizontal ? p.dy : p.dx;
+          if (cross < (horizontal ? box.top : box.left) ||
+              cross >= (horizontal ? box.bottom : box.right)) {
+            continue;
+          }
+          final along = horizontal ? p.dx : p.dy;
+          final int d;
+          if (along == (horizontal ? box.left : box.top) - 1) {
+            d = 1;
+          } else if (along == (horizontal ? box.right : box.bottom) + 1) {
+            d = -1;
+          } else {
+            continue;
+          }
+          final travel = (horizontal ? p.dx - q.dx : p.dy - q.dy).sign.toInt();
+          if (pass && at != 0 && travel != 0 && travel != d) continue;
+          final edge = _inkEdgeAt(object, horizontal, p, d);
+          if (edge == null) return true;
+          final target = edge - d - (horizontal ? origin.dx : origin.dy);
+          leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
+          return (target - (horizontal ? q.dx : q.dy)) * -d <= 0 || at == 0;
+        }
+      }
+    }
+    return true;
+  }
+
+  void _meetArt(SceneWire wire, List<List<Offset>> legs) {
+    if (legs.length != 1 || legs.single.length < 2 || wire.ends.length < 2) {
+      return;
+    }
+    final leg = legs.single;
+    final stub = wire.fidelity == LwRouteFidelity.stub;
+    for (final last in [false, true]) {
+      final at = last ? leg.length - 1 : 0;
+      final p = leg[at], q = leg[last ? at - 1 : 1];
+      final horizontal = p.dy == q.dy;
+      if (!horizontal && p.dx != q.dx) continue;
+      final d = (horizontal ? p.dx - q.dx : p.dy - q.dy).sign.toInt();
+      if (d == 0) continue;
+      final along = horizontal ? p.dx : p.dy;
+      if (stub && leg.length > 2) {
+        if (!_meetStubArt(wire, leg, at)) {
+          legs.clear();
+          return;
+        }
+        continue;
+      }
+      if (stub) {
+        for (final (box, object) in _endArt(wire)) {
+          final cross = horizontal ? p.dy : p.dx;
+          if (cross < (horizontal ? box.top : box.left) ||
+              cross >= (horizontal ? box.bottom : box.right)) {
+            continue;
+          }
+          final face = d > 0
+              ? (horizontal ? box.left : box.top) - 1
+              : (horizontal ? box.right : box.bottom);
+          if (along != face) continue;
+          final edge = _inkEdgeAt(object, horizontal, p, d);
           if (edge == null) break;
           final target =
               (d > 0 ? edge - 1 : edge) - (horizontal ? origin.dx : origin.dy);
-          final current = horizontal ? p.dx : p.dy;
-          final from = horizontal ? q.dx : q.dy;
-          var moved = current;
-          if ((target - current) * d > 0) {
-            moved = target;
-          } else if (last && (target - current) * d < 0) {
-            moved = (target - from) * d < 0 ? from : target;
-          }
-          leg[at] = horizontal ? Offset(moved, p.dy) : Offset(p.dx, moved);
+          leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
           break;
+        }
+        continue;
+      }
+      final node = _artBox(
+        last ? wire.ends.last.anchor : wire.ends.first.anchor,
+      );
+      if (node == null) continue;
+      final (box, object) = node;
+      final centre = horizontal
+          ? ((box.left + box.right + 2 * origin.dx) / 2).floorToDouble() -
+                origin.dx
+          : ((box.top + box.bottom + 2 * origin.dy) / 2).floorToDouble() -
+                origin.dy;
+      if (!last) {
+        final ink = _inkRect(box, object) ?? box;
+        if (along != centre) continue;
+        leg[0] = horizontal
+            ? Offset(ink.center.dx, p.dy)
+            : Offset(p.dx, ink.center.dy);
+        continue;
+      }
+      final lo = horizontal ? box.left : box.top;
+      final hi = (horizontal ? box.right : box.bottom) - 1;
+      final cross = horizontal ? p.dy : p.dx;
+      if (cross < (horizontal ? box.top : box.left) ||
+          cross >= (horizontal ? box.bottom : box.right)) {
+        continue;
+      }
+      final edge = _inkEdgeAt(object, horizontal, p, d);
+      final ink = _inkRect(box, object) ?? box;
+      final shift = horizontal ? origin.dx : origin.dy;
+      final closing =
+          (along - (horizontal ? q.dx : q.dy)).abs() == _closingStep;
+      final onFace = along == lo || along == hi + 1;
+      if (onFace || (!closing && along > lo && along < hi)) {
+        final faceEdge = onFace
+            ? _inkEdgeAt(object, horizontal, p, along == lo ? 1 : -1)
+            : edge;
+        final target = faceEdge != null
+            ? faceEdge - shift
+            : horizontal
+            ? ink.center.dx
+            : ink.center.dy;
+        leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
+      } else if (along > lo && along < hi) {
+        final target = edge != null
+            ? edge - shift
+            : d > 0
+            ? (horizontal ? ink.left : ink.top)
+            : (horizontal ? ink.right : ink.bottom) - 1;
+        if ((target - (horizontal ? q.dx : q.dy)) * d > 0) {
+          leg[at] = horizontal ? Offset(target, p.dy) : Offset(p.dx, target);
+        } else {
+          leg.removeLast();
         }
       }
     }
@@ -3024,7 +3157,10 @@ class BdDiagramPainter extends CustomPainter {
       legs.single.setAll(0, _stubAcrossArt(wire, legs.single) ?? legs.single);
       if (_reversed(legs.single)) legs.clear();
     }
-    if (junctions.isEmpty) _meetArt(legs);
+    if (wire.fidelity != LwRouteFidelity.stub) {
+      legs.removeWhere((leg) => leg.every((p) => p == leg.first));
+    }
+    if (junctions.isEmpty) _meetArt(wire, legs);
     final fill = _solidNoAa(color);
     _strokeWireLegs(
       canvas,
