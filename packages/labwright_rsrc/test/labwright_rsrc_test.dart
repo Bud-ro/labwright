@@ -1,0 +1,142 @@
+import 'dart:convert';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:test/test.dart';
+
+import 'fixture.dart';
+
+String sectionLine(RsrcDocument doc) => [
+  for (var i = 0; i < doc.sections.length; i++)
+    '${fourccText(doc.sections.tag(i))}:${doc.sections.id(i)}:${doc.sections[i].bodyTable?.name}:'
+        '"${doc.sections[i].nameText}"',
+].join(' ');
+
+String textLine(RsrcDocument doc) => [
+  for (var i = 0; i < doc.textBlocks.length; i++) '${doc.textBlocks[i].form.name}:"${doc.textBlocks[i].textText}"',
+].join(' ');
+
+String Function() readThere(LwSharedDocument shared) => () {
+  final there = RsrcDocument.receive(shared);
+  final line = sectionLine(there);
+  there.dispose();
+  return line;
+};
+
+void main() {
+  late Uint8List bytes;
+  late RsrcDocument doc;
+  setUp(() {
+    bytes = fixture();
+    doc = RsrcDocument.parse(bytes);
+  });
+  tearDown(() => doc.dispose());
+
+  test('a parsed file gives its tables by name', () {
+    expect(
+      '${fourccText(doc.files.kind(0))} ${fourccText(doc.files[0].creator)} ${sectionLine(doc)}',
+      'LVIN LBVW STRG:0:textBlocks:"" TITL:0:textBlocks:"" XTXT:3:opaques:"a name"',
+    );
+  });
+
+  test('texts read as Windows-1252 unless an encoding is given', () {
+    expect(textLine(doc), 'counted:"A description" pascal:"Café € window"');
+    expect(doc.text(doc.textBlocks.text(1), encoding: latin1), 'Caf\xe9 \x80 window');
+  });
+
+  test('bytes are a view into the pool', () {
+    final span = doc.opaques.bytes(0);
+    final view = doc.bytes(span);
+    expect([view.offsetInBytes, view.buffer.lengthInBytes], [span.at, doc.pool.lengthInBytes]);
+    expect(latin1.decode(view), 'opaque bytes');
+  });
+
+  test('table views are typed data over the document', () {
+    expect(identical(doc.sections, doc.sections), isTrue);
+    expect(doc.textBlocks.rowBytes.lengthInBytes, doc.textBlocks.length * LwTextBlockRows.rowSize);
+  });
+
+  test('find returns the row whose key matches', () {
+    expect(doc.find(LwTable.sections, fourccOf('XTXT') << 32 | 3), 2);
+    expect(doc.find(LwTable.sections, 0), isNull);
+  });
+
+  test('the inflated emission is the file, and the stored one parses to it', () {
+    expect(doc.emit(inflated: true), bytes);
+    final again = RsrcDocument.parse(doc.emit());
+    expect(again.emit(inflated: true), bytes);
+    again.dispose();
+  });
+
+  test('bytes that are not a file are refused with a status', () {
+    expect(
+      () => RsrcDocument.parse(Uint8List.fromList(latin1.encode('not a file'))),
+      throwsA(isA<RsrcException>().having((e) => e.status, 'status', LwStatus.notRsrc)),
+    );
+  });
+
+  test('an identity edit commits and emits the same file', () {
+    final edit = doc.edit()..replace(LwTextBlockBuilder.of(doc.textBlocks));
+    final commit = edit.commit();
+    expect(commit, isA<LwCommitted>());
+    final next = (commit as LwCommitted).document;
+    expect(next.emit(inflated: true), bytes);
+    next.dispose();
+  });
+
+  test('an edit that replaces one row writes the new text and leaves the base untouched', () {
+    final edit = doc.edit();
+    final span = edit.addBytes(Uint8List.fromList(latin1.encode('Changed')));
+    edit.replace(LwTextBlockBuilder.of(doc.textBlocks)..setText(0, span));
+    final next = (edit.commit() as LwCommitted).document;
+    expect(textLine(RsrcDocument.parse(next.emit())), 'counted:"Changed" pascal:"Café € window"');
+    expect(textLine(doc), 'counted:"A description" pascal:"Café € window"');
+    next.dispose();
+  });
+
+  test('an edit that names a row out of range is refused with its rule', () {
+    final edit = doc.edit()..replace(LwTextBlockBuilder.of(doc.textBlocks)..setSection(0, doc.sections.length));
+    final commit = edit.commit();
+    expect(commit, isA<LwRefused>());
+    final refusal = (commit as LwRefused).refusal;
+    expect('${refusal.table?.name} ${refusal.row} ${refusal.rule.name}', 'textBlocks 0 rowRange');
+  });
+
+  test('an aborted edit makes nothing', () {
+    final edit = doc.edit()..abort();
+    expect(edit.commit, throwsStateError);
+  });
+
+  test('a disposed document refuses to be read', () {
+    final other = RsrcDocument.parse(bytes)..dispose();
+    expect(() => other.sections, throwsStateError);
+  });
+
+  test('a document is shared with another isolate and read there', () async {
+    final shared = doc.share();
+    final line = await Isolate.run(readThere(shared));
+    expect(line, sectionLine(doc));
+  });
+
+  test('a document parsed in another isolate is received here', () async {
+    final shared = await Isolate.run(() => RsrcDocument.parse(fixture()).share());
+    final received = RsrcDocument.receive(shared);
+    expect(sectionLine(received), sectionLine(doc));
+    received.dispose();
+  });
+
+  test('the catalogues are read without a document', () {
+    final tag = LwCatalogue.find(LwTable.tags, fourccOf('LVSR'))!;
+    expect('${LwCatalogue.tags[tag].name} ${LwTable.values[LwCatalogue.tags[tag].bodyTable].name}', 'LVSR saveRecords');
+    final rule = LwCatalogue.ruleInfos[LwRule.rowRange.value];
+    expect('${rule.name} ${rule.rule.name}', 'row_range rowRange');
+    final values = LwCatalogue.enumValues;
+    expect(values.type(0), 'lw_status');
+  });
+
+  test('flag enumerations combine', () {
+    final flags = LwDrawFlags.disabled | LwDrawFlags.hollow;
+    expect([flags.has(LwDrawFlags.hollow), flags.has(LwDrawFlags.glyph)], [true, false]);
+  });
+}
