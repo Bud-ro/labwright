@@ -1,5 +1,5 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 12;
+pub const abi: u32 = 13;
 pub const no_table: u16 = std.math.maxInt(u16);
 pub const no_field: u16 = std.math.maxInt(u16);
 
@@ -259,7 +259,7 @@ pub const Metafile = extern struct { section: u32, bounds_left: i32, bounds_top:
 pub const MetafileRecord = extern struct { type: u32, parameters: Span };
 pub const TextRecord = extern struct { section: u32, zero8: u32, background: u32, zero36: u32, top: i16, left: i16, bottom: i16, right: i16, unknown0: Span, unknown20: Span, unknown44: Span, runs_first: u32, runs_count: u32 };
 pub const Fault = extern struct { section: u32, at: u32, reason: u32 };
-pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i32, has_bounds: u16, depth: u16, label: Span, short_text: u32, type: u32, colors: [4]u32 };
+pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i32, has_bounds: u16, depth: u16, carries: u8, carries_basis: u8, reserved: u16, label: Span, short_text: u32, type: u32, colors: [4]u32 };
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };
 pub const Extent = extern struct { table: u16, field: u16, row: u32, at: u32, len: u32 };
 pub const Node = extern struct { object: u32, kind: u32, what: u32, variant: u32, frame: u32, inside: u32, terminals_first: u32, terminals_count: u32, candidates: u32, text: Span, path: Span, path_base: u32, path_parts_first: u32, path_parts_count: u32 };

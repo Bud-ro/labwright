@@ -44,6 +44,7 @@ of id 4, the owning libraries, and the root of the heap of each kind with the mo
 `LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are computed with them. A description inside a
 tip strip object is the tip of the nearest bounded object above it; any other description of an
 object without bounds is the help of the nearest bounded object above it that has none of its own.
+An object's `carries` is the code of its type when that code names a kind of data (a number, an enum, a boolean, a string, a path, a cluster, an array, a refnum); else it is read from the records the object holds, strongest first: a symbol name is `function`, a path `path`, a string table `enum_u16`, a format string `i32` when its conversion is `b`, `d`, `o`, `x` or `X` and `dbl` otherwise; else it is the code of its type, whatever that names. A diagram object without a type of its own that refers to a data object takes that object's `carries` when it says a kind of data.
 `LW_OBJECT_TEXT_CAPTION` has no rows: which label object is a caption is not yet decoded. A
 primitive's `variant` holds the `objFlags` bits that select its drawn form, for the two primitives
 known to have two (Read from Text File, Type Cast). `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`
@@ -54,6 +55,8 @@ catalogues; where a wire meets a primitive is measured, not read from any file.
 
 Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the
 corpus byte for byte, and this library deliberately does not try to.
+
+An edit is refused under `record_form` where the framer would read the written records back as other records: a list of no items or whose first item is tagged `0xfa` that is not a short list, a list of a number then an object id (the bytes of an object header), a reference or token with an extent, and a two-byte record or close the framer reads on from (a token, a number of no bytes on id page 1 or 2, a close on page 2 or 3) followed by bytes whose second is a list tag.
 
 ## Layout
 

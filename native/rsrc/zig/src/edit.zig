@@ -333,12 +333,18 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
         running += h.records_count;
         const last = h.records_first + h.records_count;
         stack.clearRetainingCapacity();
+        var pair: ?u32 = null;
         for (h.records_first..last) |i| {
             const rec = records[i];
             while (stack.getLastOrNull()) |top| {
                 if (records[top].end > i) break;
                 _ = stack.pop();
+                if (@as(Form, @bitCast(records[top].form)).unclosed) continue;
+                if (pairMisread(pair, @truncate(records[top].id))) |row| return refuse(.record, "id", row, .record_form);
+                pair = if (heap.pairReadsOn(heap.closeLead(records[top]))) top else null;
             }
+            if (pairMisread(pair, @truncate(rec.id))) |row| return refuse(.record, "id", row, .record_form);
+            pair = if (heap.pairLead(rec)) |l| (if (heap.pairReadsOn(l)) @as(u32, @intCast(i)) else null) else null;
             const limit = if (stack.getLastOrNull()) |top| records[top].end else last;
             const form: Form = @bitCast(rec.form);
             if (heap.opens(rec.shape)) {
@@ -354,11 +360,36 @@ fn heaps(doc: *const Doc) error{OutOfMemory}!?Refusal {
                 for (rec.value..rec.value + rec.extent) |it| {
                     if (!itemFits(items[it], form.short_list)) return refuse(.item, "kind", it, .item_form);
                 }
+                if (longListReadsOtherwise(rec, items)) return refuse(.record, "extent", i, .record_form);
             }
+        }
+        while (stack.pop()) |top| {
+            if (@as(Form, @bitCast(records[top].form)).unclosed) continue;
+            if (pairMisread(pair, @truncate(records[top].id))) |row| return refuse(.record, "id", row, .record_form);
+            pair = if (heap.pairReadsOn(heap.closeLead(records[top]))) top else null;
+        }
+        const tail = doc.poolBytes()[h.tail.at..][0..h.tail.len];
+        if (tail.len > heap.list_tag_at - heap.pair_len) {
+            if (pairMisread(pair, tail[heap.list_tag_at - heap.pair_len])) |row| return refuse(.record, "id", row, .record_form);
         }
     }
     if (running != records.len) return refuse(.heap, "records", doc.count(.heap) -| 1, .heap_records);
     return null;
+}
+
+fn pairMisread(pair: ?u32, next_id_byte: u8) ?u32 {
+    const row = pair orelse return null;
+    return if (heap.isListTag(next_id_byte)) row else null;
+}
+
+fn longListReadsOtherwise(rec: rows.Record, items: []const rows.Item) bool {
+    const form: Form = @bitCast(rec.form);
+    if (form.short_list) return false;
+    if (rec.extent == 0) return true;
+    const run = items[rec.value..][0..rec.extent];
+    if (run[0].kind == @backingInt(ItemKind.number_fa)) return true;
+    if (run.len == heap.object_items and run[0].kind == @backingInt(ItemKind.number) and (run[1].kind == @backingInt(ItemKind.oid) or run[1].kind == @backingInt(ItemKind.wide_oid))) return true;
+    return false;
 }
 
 fn itemFits(item: rows.Item, short: bool) bool {
@@ -411,9 +442,11 @@ fn recordForm(rec: rows.Record, items: []const rows.Item, pool_len: usize) ?[]co
             if (form.long_length and rec.extent >= heap.escaped_len) return "form";
         },
         .reference => {
+            if (rec.extent != 0) return "extent";
             if (form.wide_oid and rec.value >= heap.narrow_limit) return "form";
         },
         .token => {
+            if (rec.extent != 0) return "extent";
             if (rec.value > std.math.maxInt(u8) or !heap.isTokenLead(@intCast(rec.value)) or rec.value & heap.lead.page_mask != page) return "value";
         },
         _ => return "shape",

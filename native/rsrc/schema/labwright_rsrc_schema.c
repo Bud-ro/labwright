@@ -162,6 +162,9 @@
   N(lw_object, bounds[3], "bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge")                   \
   F(lw_object, has_bounds, LW_U16, 0, LW_NO_TABLE, "1 when the bounds are known")            \
   F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
+  F(lw_object, carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data it holds or shows")    \
+  E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, lw_carries_basis, "lw_carries_basis: how `carries` is known") \
+  F(lw_object, reserved, LW_U16, 0, LW_NO_TABLE, "0")                                        \
   F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "platform code page; its caption, else its label child's") \
   F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   F(lw_object, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE")                           \
@@ -699,7 +702,7 @@ TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 12)
 TABLE(text_record, lw_text_record, 56)
 TABLE(fault, lw_fault, 12)
-TABLE(object, lw_object, 76)
+TABLE(object, lw_object, 80)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 64)
@@ -861,6 +864,9 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_class_role, LW_ROLE_PART, "")
     VALUE(lw_heap_kind, LW_HEAP_DIAGRAM, "")
     VALUE(lw_heap_kind, LW_HEAP_PANEL, "")
+    VALUE(lw_carries_basis, LW_CARRIES_UNKNOWN, "nothing says; `carries` is 0")
+    VALUE(lw_carries_basis, LW_CARRIES_TYPE, "from its type")
+    VALUE(lw_carries_basis, LW_CARRIES_EVIDENCE, "it has no type; from the records it holds: a format string, a path, items, a symbol")
     VALUE(lw_node_kind, LW_NODE_OTHER, "")
     VALUE(lw_node_kind, LW_NODE_PRIMITIVE, "a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when it has one form")
     VALUE(lw_node_kind, LW_NODE_SUB_VI, "a call of another file. what: row of LW_T_LINK naming it, or LW_NONE")

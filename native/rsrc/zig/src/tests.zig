@@ -420,6 +420,151 @@ test "an edit shares the tables it does not replace and refuses tables that desc
     try testing.expect(std.mem.endsWith(u8, renamed, "\x07renamed"));
 }
 
+const Committed = struct { status: rows.Status, refusal: rows.Refusal, doc: ?*Doc };
+
+fn commitHeap(base: *const Doc, recs: []const rows.Record, items: []const rows.Item) !Committed {
+    var e: *@import("edit.zig").Edit = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(base, &e));
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.record.id(), recs.ptr, @intCast(recs.len)));
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.item.id(), items.ptr, @intCast(items.len)));
+    var edited: *Doc = undefined;
+    var refusal: rows.Refusal = undefined;
+    const status = abi.lw_edit_commit(e, &edited, &refusal);
+    return .{ .status = status, .refusal = refusal, .doc = if (status == .ok) edited else null };
+}
+
+fn expectRefusedAt(base: *const Doc, recs: []const rows.Record, items: []const rows.Item, row: u32) !void {
+    const c = try commitHeap(base, recs, items);
+    if (c.doc) |d| d.release();
+    try testing.expectEqual(rows.Status.invalid_edit, c.status);
+    try testing.expectEqual(rules.Rule.record_form.id(), c.refusal.rule);
+    try testing.expectEqual(Table.record.id(), c.refusal.table);
+    try testing.expectEqual(row, c.refusal.row);
+}
+
+const long_list_row = 16;
+const token_row = 18;
+const page_two_scope_row = 16;
+
+test "an edit is refused where the framer would read its records back as other records" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    const image = try (Image{ .sections = &.{.{ .tag = "BDHb", .payload = body }} }).build();
+    defer gpa.free(image);
+    const base = try parseBytes(image);
+    defer base.release();
+    const recs = try gpa.dupe(rows.Record, base.get(.record));
+    defer gpa.free(recs);
+    var items: std.ArrayList(rows.Item) = .empty;
+    defer items.deinit(gpa);
+    try items.appendSlice(gpa, base.get(.item));
+
+    const kept = recs[long_list_row];
+    recs[long_list_row].extent = 0;
+    try expectRefusedAt(base, recs, items.items, long_list_row);
+    recs[long_list_row] = kept;
+
+    const first_item = items.items[kept.value];
+    items.items[kept.value].kind = @backingInt(rows.ItemKind.number_fa);
+    try expectRefusedAt(base, recs, items.items, long_list_row);
+    items.items[kept.value] = first_item;
+
+    const pair_at: u32 = @intCast(items.items.len);
+    try items.appendSlice(gpa, &.{ .{ .value = 1, .kind = @backingInt(rows.ItemKind.number) }, .{ .value = 5, .kind = @backingInt(rows.ItemKind.oid) } });
+    recs[long_list_row].value = pair_at;
+    recs[long_list_row].extent = heap.object_items;
+    try expectRefusedAt(base, recs, items.items, long_list_row);
+    items.items[pair_at + 1].kind = @backingInt(rows.ItemKind.wide_oid);
+    try expectRefusedAt(base, recs, items.items, long_list_row);
+    recs[long_list_row] = kept;
+
+    const after_token = recs[token_row + 1];
+    recs[token_row + 1].id = heap.tag.number;
+    try expectRefusedAt(base, recs, items.items, token_row);
+    recs[token_row + 1] = after_token;
+
+    try testing.expect(heap.pageOf(recs[page_two_scope_row].id) == heap.max_number_page);
+    const enclosing = recs[page_two_scope_row - 1].id;
+    recs[page_two_scope_row - 1].id = enclosing & ~@as(u16, heap.id_byte_mask) | heap.tag.oid;
+    try expectRefusedAt(base, recs, items.items, page_two_scope_row);
+}
+
+fn sameRows(a: *const Doc, b: *const Doc) !void {
+    const ra = a.get(.record);
+    const rb = b.get(.record);
+    try testing.expectEqual(ra.len, rb.len);
+    for (ra, rb) |x, y| {
+        try testing.expectEqual(x.end, y.end);
+        try testing.expectEqual(x.id, y.id);
+        try testing.expectEqual(x.shape, y.shape);
+        try testing.expectEqual(x.form, y.form);
+        try testing.expectEqual(x.extent, y.extent);
+        switch (@as(rows.Shape, @fromBackingInt(x.shape))) {
+            .list => for (a.get(.item)[x.value..][0..x.extent], b.get(.item)[y.value..][0..y.extent]) |p, q| {
+                try testing.expectEqual(p.kind, q.kind);
+                try testing.expectEqual(p.value, q.value);
+            },
+            .bytes => try testing.expectEqualSlices(u8, a.poolBytes()[x.value..][0..x.extent], b.poolBytes()[y.value..][0..y.extent]),
+            else => try testing.expectEqual(x.value, y.value),
+        }
+    }
+}
+
+const fuzz_rounds = 20000;
+const fuzz_value_span = 0x40000;
+const fuzz_extent_span = 0x200;
+
+test "every heap edit the validator accepts is read back as the rows it holds" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    const image = try (Image{ .sections = &.{.{ .tag = "BDHb", .payload = body }} }).build();
+    defer gpa.free(image);
+    const base = try parseBytes(image);
+    defer base.release();
+    const recs = try gpa.dupe(rows.Record, base.get(.record));
+    defer gpa.free(recs);
+    const items = try gpa.dupe(rows.Item, base.get(.item));
+    defer gpa.free(items);
+    var prng = std.Random.DefaultPrng.init(0x6c77);
+    const random = prng.random();
+    var accepted: u32 = 0;
+    for (0..fuzz_rounds) |_| {
+        @memcpy(recs, base.get(.record));
+        @memcpy(items, base.get(.item));
+        const r = &recs[random.uintLessThan(usize, recs.len)];
+        switch (random.uintLessThan(u8, 6)) {
+            0 => r.id = random.uintAtMost(u16, heap.max_id),
+            1 => r.form = random.int(u8),
+            2 => r.value = random.uintLessThan(u32, fuzz_value_span),
+            3 => r.extent = random.uintLessThan(u32, fuzz_extent_span),
+            4 => r.shape = random.uintAtMost(u8, @backingInt(rows.Shape.token)),
+            else => {
+                const it = &items[random.uintLessThan(usize, items.len)];
+                it.kind = random.uintAtMost(u32, @backingInt(rows.ItemKind.number_fa));
+                it.value = random.uintLessThan(u32, fuzz_value_span);
+            },
+        }
+        if (random.boolean()) recs[random.uintLessThan(usize, recs.len)].id = random.uintAtMost(u16, heap.max_id);
+        const c = try commitHeap(base, recs, items);
+        const edited = c.doc orelse continue;
+        defer edited.release();
+        accepted += 1;
+        const out = try emitted(edited, .inflated);
+        defer gpa.free(out);
+        const back = try parseBytes(out);
+        defer back.release();
+        testing.expectEqual(0, back.count(.fault)) catch |e| {
+            std.debug.print("{any}\n{any}\n", .{ recs, items });
+            return e;
+        };
+        sameRows(edited, back) catch |e| {
+            std.debug.print("{any}\n{any}\n", .{ recs, items });
+            return e;
+        };
+    }
+    try testing.expect(accepted != 0);
+}
+
 test "the rule catalogue is read with no document" {
     var n: u32 = 0;
     const first: [*]const rows.RuleInfo = @ptrCast(@alignCast(abi.lw_rows(null, Table.rule.id(), &n).?));

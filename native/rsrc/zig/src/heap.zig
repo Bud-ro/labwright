@@ -113,6 +113,23 @@ pub fn isListTag(byte: u8) bool {
     return byte == tag.short or byte == tag.oid or byte == tag.number;
 }
 
+pub fn pairLead(rec: Record) ?u8 {
+    const form: Form = @bitCast(rec.form);
+    return switch (@as(Shape, @fromBackingInt(rec.shape))) {
+        .token => @truncate(rec.value),
+        .number => if (rec.extent == 0 and !form.flag_set) @as(u8, @backingInt(ValueNibble.clear)) << lead.nibble_bits | (lead.attribute_low_first + pageOf(rec.id)) else null,
+        else => null,
+    };
+}
+
+pub fn closeLead(open: Record) u8 {
+    return lead.close_first | pageOf(open.id);
+}
+
+pub fn pairReadsOn(l: u8) bool {
+    return l != lead.number_fixed and !(l >= lead.close_first and l <= lead.close_fixed_last);
+}
+
 pub fn opens(shape: u8) bool {
     return shape == @backingInt(Shape.object) or shape == @backingInt(Shape.list);
 }
@@ -511,7 +528,7 @@ fn closeUntil(out: []u8, start: usize, row: u32, first: u32, records: []const Re
         if (open.end > row) break;
         _ = scopes.pop();
         if (@as(Form, @bitCast(open.form)).unclosed) continue;
-        out[pos] = lead.close_first | pageOf(open.id);
+        out[pos] = closeLead(open);
         out[pos + 1] = @truncate(open.id);
         pos += pair_len;
     }

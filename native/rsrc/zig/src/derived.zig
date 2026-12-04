@@ -3,6 +3,7 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const heap = @import("heap.zig");
 const cat = @import("heap_catalogue.zig");
+const types = @import("types.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -52,7 +53,75 @@ const Work = struct {
     colors: [color_count]?u32 = @splat(null),
     flags: ?u32 = null,
     short_text: u32 = 0,
+    evidence: u8 = 0,
 };
+
+pub const CarriesBasis = enum(u8) { unknown, type, evidence };
+
+const Evidence = struct {
+    const foreign = 1;
+    const path = 2;
+    const items = 4;
+    const numeric = 8;
+    const integer = 16;
+};
+
+const evidence_opcode = struct {
+    const string_table = 0x2e;
+    const symbol_name = 0xc4;
+    const path = 0xa4;
+    const format_string = 0x74;
+};
+
+const percent = '%';
+const integer_conversions = "bdoxX";
+
+fn integerFormat(bytes: []const u8) bool {
+    const at = std.mem.indexOfScalar(u8, bytes, percent) orelse return false;
+    for (bytes[at + 1 ..]) |c| {
+        if (std.ascii.isAlphabetic(c)) return std.mem.indexOfScalar(u8, integer_conversions, c) != null;
+    }
+    return false;
+}
+
+fn evidenceCode(e: u8) ?types.Code {
+    if (e & Evidence.foreign != 0) return .function;
+    if (e & Evidence.path != 0) return .path;
+    if (e & Evidence.items != 0) return .enum_u16;
+    if (e & Evidence.numeric != 0) return if (e & Evidence.integer != 0) .i32 else .dbl;
+    return null;
+}
+
+fn kindOfData(code: u8) bool {
+    return switch (@as(types.Code, @fromBackingInt(code))) {
+        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean, .string, .c_string, .pascal_string, .sub_string, .path, .cluster, .array, .sub_array, .array_data_pointer, .refnum => true,
+        else => false,
+    };
+}
+
+fn informative(o: rows.Object) bool {
+    return o.carries_basis == @backingInt(CarriesBasis.evidence) or (o.carries_basis == @backingInt(CarriesBasis.type) and kindOfData(o.carries));
+}
+
+fn carries(doc: *const Doc, o: *rows.Object, evidence: u8) void {
+    if (o.type != rows.none) {
+        const code = doc.get(.type)[o.type].code;
+        if (kindOfData(code)) {
+            o.carries = code;
+            o.carries_basis = @backingInt(CarriesBasis.type);
+            return;
+        }
+    }
+    if (evidenceCode(evidence)) |code| {
+        o.carries = @backingInt(code);
+        o.carries_basis = @backingInt(CarriesBasis.evidence);
+        return;
+    }
+    if (o.type != rows.none) {
+        o.carries = doc.get(.type)[o.type].code;
+        o.carries_basis = @backingInt(CarriesBasis.type);
+    }
+}
 
 const top = 0;
 const left = 1;
@@ -161,7 +230,7 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     w.origin_top = b.work.items[owner].origin_top;
                     w.origin_left = b.work.items[owner].origin_left;
                 }
-                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .label = .empty, .short_text = 0, .type = rows.none, .colors = @splat(rows.none) });
+                try b.objects.append(gpa, .{ .oid = rec.value, .record = i, .parent = owner, .end = row + 1, .class_code = @intCast(rec.extent), .heap = @backingInt(b.kind), .role = 0, .flags = 0, .bounds = @splat(0), .has_bounds = 0, .depth = b.depth(), .carries = 0, .carries_basis = @backingInt(CarriesBasis.unknown), .reserved = 0, .label = .empty, .short_text = 0, .type = rows.none, .colors = @splat(rows.none) });
                 try b.work.append(gpa, w);
                 try b.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
             },
@@ -222,6 +291,16 @@ fn walkHeap(b: *Builder, first: u32, count: u32) error{OutOfMemory}!void {
                     }
                 } else if (id_byte == cat.op.size) {
                     w.term_count += 1;
+                }
+                switch (id_byte) {
+                    evidence_opcode.symbol_name => w.evidence |= Evidence.foreign,
+                    evidence_opcode.path => w.evidence |= Evidence.path,
+                    evidence_opcode.string_table => w.evidence |= Evidence.items,
+                    evidence_opcode.format_string => if (w.evidence & Evidence.numeric == 0) {
+                        w.evidence |= Evidence.numeric;
+                        if (integerFormat(payload)) w.evidence |= Evidence.integer;
+                    },
+                    else => {},
                 }
             },
             else => {},
@@ -422,11 +501,18 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         for (o, w) |*obj, x| {
             if (x.type_desc) |idx| obj.type = join.resolve(doc, idx);
         }
+    }
+    for (o, w) |*obj, x| carries(doc, obj, x.evidence);
+    if (join.resolvable) {
         for (o[spans[0].first..spans[0].end], w[spans[0].first..spans[0].end]) |*obj, x| {
             if (x.type_desc != null) continue;
             const dco = x.dco orelse continue;
             const target = by_oid.get(dco) orelse continue;
             if (o[target].type != rows.none) obj.type = o[target].type;
+            if (informative(o[target])) {
+                obj.carries = o[target].carries;
+                obj.carries_basis = o[target].carries_basis;
+            }
         }
     }
     for (b.refs.items) |*ref| ref.target = by_oid.get(ref.target_oid) orelse rows.none;
