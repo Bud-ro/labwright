@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 17;
+const int lwAbiVersion = 18;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -9129,7 +9129,7 @@ final class LwConstantRows extends LwRows {
     'kind',
     'by_type',
     'reserved',
-    'reserved2',
+    'first_shown',
     'integer',
     'number',
     'text',
@@ -9157,8 +9157,8 @@ final class LwConstantRows extends LwRows {
   /// Zero.
   int reserved(int i) => _u16[i * 40 + 5];
 
-  /// Zero.
-  int reserved2(int i) => _u32[i * 20 + 3];
+  /// For an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none.
+  int firstShown(int i) => _u32[i * 20 + 3];
 
   /// An integer or boolean value.
   int integer(int i) => _i64[i * 10 + 2];
@@ -9195,7 +9195,7 @@ final class LwConstantRows extends LwRows {
     2 => kind(i),
     3 => byType(i),
     4 => reserved(i),
-    5 => reserved2(i),
+    5 => firstShown(i),
     6 => integer(i),
     7 => number(i),
     8 => text(i),
@@ -9237,8 +9237,8 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   /// Zero.
   int get reserved => _r.$1.reserved(_r.$2);
 
-  /// Zero.
-  int get reserved2 => _r.$1.reserved2(_r.$2);
+  /// For an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none.
+  int get firstShown => _r.$1.firstShown(_r.$2);
 
   /// An integer or boolean value.
   int get integer => _r.$1.integer(_r.$2);
