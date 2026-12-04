@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 8u
+#define LW_ABI 9u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
@@ -260,6 +260,8 @@ enum {
   LW_T_DRAW,          /* lw_draw          what a viewer shows, back to front */
   LW_T_DERIVED_WORD,  /* lw_word          lists of numbers owned by rows of derived tables */
   LW_T_DERIVED_TEXT,  /* lw_text          lists of texts owned by rows of derived tables */
+  LW_T_LINK_PATH,     /* lw_link_path     where each dependency's file is, as path components */
+  LW_T_PANE_SLOT,     /* lw_pane_slot     the terminals of the connector pane */
 
   /* CATALOGUE */
   LW_T_TAG,           /* lw_tag           what the library knows of each section tag */
@@ -267,6 +269,8 @@ enum {
   LW_T_ATTRIBUTE,     /* lw_attribute     ... of each record id, by record shape */
   LW_T_TYPE_CODE,     /* lw_type_code     ... of each type code */
   LW_T_LINK_KIND,     /* lw_link_kind     ... of each link kind */
+  LW_T_REFNUM_KIND,   /* lw_named_code    ... of each kind of refnum type */
+  LW_T_MEASURE_FLAVOUR, /* lw_named_code  ... of each flavour of measurement type */
   LW_T_PRIMITIVE,     /* lw_primitive     ... of each built-in function */
   LW_T_PRIMITIVE_TERMINAL, /* lw_primitive_terminal where wires meet each built-in function */
   LW_T_RULE,          /* lw_rule_info     the rules deviations and refusals name */
@@ -399,8 +403,9 @@ typedef enum lw_type_shape {
   LW_TYPE_ARRAY,          /* a: type index of the element. words: one size per dimension */
   LW_TYPE_CLUSTER,        /* words: type index of each member */
   LW_TYPE_FUNCTION,       /* words: type index of each parameter. rest: its trailer */
-  LW_TYPE_MEASURE,        /* a: the flavour */
-  LW_TYPE_REFNUM,         /* a: the kind. b: 1 when a client list is present. words: type index of each client. rest */
+  LW_TYPE_MEASURE,        /* a: the flavour, key of LW_T_MEASURE_FLAVOUR */
+  LW_TYPE_REFNUM,         /* a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type
+                             index of each client. texts: the qualified name of the class, for a class instance. rest */
   LW_TYPE_POINTER,        /* a: type index of the target */
   LW_TYPE_TYPEDEF,        /* a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name */
   LW_TYPE_POLY,           /* a: the id */
@@ -930,7 +935,9 @@ typedef enum lw_node_kind {
   LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
   LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
   LW_NODE_FOREIGN_CALL,   /* a call into a shared library: see `text` and `path` */
-  LW_NODE_PANEL_TERMINAL  /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE */
+  LW_NODE_PANEL_TERMINAL, /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE */
+  LW_NODE_BORDER          /* sits on the border of an in-place element structure and stands for one of its
+                             terminals. what: that row of LW_T_TERMINAL. variant: lw_border_kind */
 } lw_node_kind;
 
 /* One thing on a diagram that data flows through. */
@@ -938,9 +945,11 @@ typedef struct lw_node {
   uint32_t object;          /* row of LW_T_OBJECT */
   uint32_t kind;            /* lw_node_kind */
   uint32_t what;            /* by kind */
-  uint32_t frame;           /* row of LW_T_FRAME it lies in, or LW_NONE on the top diagram */
+  uint32_t variant;         /* by kind */
+  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it, or LW_NONE on the top diagram */
   uint32_t terminals_first; /* rows of LW_T_TERMINAL, in the order the node holds them */
   uint32_t terminals_count;
+  uint32_t candidates;      /* sub-VI: how many links of the diagram bear the name the call was matched by */
   lw_span text;             /* foreign call: the symbol called */
   lw_span path;             /* foreign call: the library, as a path body */
 } lw_node;
@@ -985,6 +994,10 @@ typedef struct lw_terminal {
   uint8_t reserved;
   uint32_t pair;            /* row of LW_T_TERMINAL it works with: the other side of a shift register or in-place
                                pair, the tunnel a condition decides; LW_NONE when none */
+  uint32_t border;          /* row of LW_T_OBJECT: the tunnel, shift register or other border object of a
+                               structure that this terminal is one side of; LW_NONE when it is not on a border */
+  uint32_t part_flags;      /* the objFlags of the part that draws it, 0 when it has none */
+  lw_span name;             /* text: the name of the cluster member or parameter it carries; empty when none */
   int32_t attach[2];        /* x, y where a wire meets it, in diagram coordinates */
   int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
 } lw_terminal;
@@ -1004,6 +1017,10 @@ typedef struct lw_wire {
   uint8_t dimensions;       /* array dimensions around that type */
   uint8_t fidelity;         /* lw_route_fidelity */
   uint8_t known;            /* lw_wire_known: which of type_code and dimensions the wire records */
+  uint8_t depth;            /* the depth the wire records beside its type code, from which `dimensions` follows */
+  uint8_t reserved[3];
+  uint32_t type;            /* row of LW_T_TYPE: what flows, taken from its ends; LW_NONE when no end has a type */
+  uint32_t frame;           /* row of LW_T_FRAME that most closely encloses it, or LW_NONE on the top diagram */
   uint32_t source;          /* row of LW_T_WIRE_END that drives it, or LW_NONE */
   uint32_t ends_first;      /* rows of LW_T_WIRE_END */
   uint32_t ends_count;
@@ -1040,6 +1057,7 @@ typedef struct lw_structure {
   uint32_t frames_count;
   uint32_t shown;           /* row of LW_T_FRAME the diagram shows, or LW_NONE */
   uint32_t default_frame;   /* row of LW_T_FRAME taken when no case matches, or LW_NONE */
+  lw_span label;            /* text: what its selector label shows; empty when it has none */
 } lw_structure;
 
 typedef struct lw_frame {
@@ -1065,6 +1083,7 @@ typedef struct lw_case_range {
   uint8_t high_bound;       /* lw_bound */
   uint16_t text_form;       /* lw_case_text */
   lw_span text;
+  uint32_t order;           /* its place in the structure's list of ranges as the file holds it */
 } lw_case_range;
 
 typedef enum lw_constant_kind {
@@ -1088,6 +1107,7 @@ typedef struct lw_constant {
   double number;
   lw_span text;
   lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number */
+  lw_span label;            /* text: the label shown beside it; empty when none */
   uint32_t elements_first;  /* rows of LW_T_CONSTANT, in the order the file holds them */
   uint32_t elements_count;
   uint32_t dims_first;      /* rows of LW_T_DERIVED_WORD: the size of each dimension */
@@ -1126,6 +1146,32 @@ typedef enum lw_draw_flags {
   LW_DRAW_WIRE_TERMINAL = 16, /* a border terminal drawn as the square a visible wire attaches to */
   LW_DRAW_GLYPH = 32        /* a terminal drawn as a glyph on a structure's border */
 } lw_draw_flags;
+
+typedef enum lw_path_base {
+  LW_PATH_ABSOLUTE, LW_PATH_RELATIVE, LW_PATH_NOT_A_PATH, LW_PATH_UNC,
+  LW_PATH_OTHER             /* a form the library does not read: see the link part's bytes */
+} lw_path_base;
+
+/* Where the file of one dependency is. One row per link that has a path. */
+typedef struct lw_link_path {
+  uint32_t link;            /* row of LW_T_LINK */
+  uint32_t base;            /* lw_path_base */
+  uint32_t parts_first;     /* rows of LW_T_DERIVED_TEXT: its components, outermost first */
+  uint32_t parts_count;
+  uint32_t in_vi_lib;       /* 1 when it lies under LabVIEW's own library folder */
+} lw_link_path;
+
+/* One terminal of the connector pane, in pane order. */
+typedef struct lw_pane_slot {
+  uint32_t type;            /* row of LW_T_TYPE, or LW_NONE when the slot is unused */
+  uint32_t control;         /* row of LW_T_CONTROL wired to it, or LW_NONE */
+  uint32_t flags;           /* the slot's flag word in the pane's type */
+} lw_pane_slot;
+
+/* Which data an in-place element border node works on. */
+typedef enum lw_border_kind {
+  LW_BORDER_OTHER, LW_BORDER_ARRAY_ELEMENT, LW_BORDER_CLUSTER_MEMBER
+} lw_border_kind;
 
 /* What a viewer shows, back to front. An object with no row is not drawn. */
 typedef struct lw_draw {
@@ -1184,6 +1230,13 @@ typedef struct lw_type_code {
   uint32_t reserved;
   const char *name;
 } lw_type_code;
+
+/* A number the format uses as a code, and its name. */
+typedef struct lw_named_code {
+  uint32_t code;          /* key */
+  uint32_t standing;      /* lw_standing */
+  const char *name;
+} lw_named_code;
 
 typedef struct lw_link_kind {
   uint32_t kind;          /* key; fourcc */
