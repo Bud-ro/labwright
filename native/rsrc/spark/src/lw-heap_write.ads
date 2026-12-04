@@ -12,6 +12,8 @@ is
 
    Saturated : constant := 2 ** 33;
 
+   Margin_Last : constant := U32_Last - List_Items_At;
+
    procedure Record_Len (Rec : Record_Row; Items : Item_Table; Len : out Big; Ok : out Boolean) with
      Post => (if Ok then Len in 0 .. Saturated)
        and then (if Lw.Heap_Complete.Rec_Shaped (Rec, Items) then Ok and then Len = Lw.Heap_Spec.Size (Rec, Items));
@@ -53,6 +55,11 @@ is
      Post => (if Ok then
                 Heap_Encodes
                   (Records, First, First + Count, Items, Pool, Has_Length, Length_Dev, Tail, Target, At_Offset, Len)
-                and then Kept (Target'Old, Target, At_Offset, At_Offset + Len));
+                and then Kept (Target'Old, Target, At_Offset, At_Offset + Len))
+       and then (if First <= Records'Length - Count
+                   and then Lw.Heap_Complete.Writable
+                              (Records, First, First + Count, Items, Pool, Has_Length, Length_Dev, Tail, Len)
+                   and then At_Offset + Len <= Margin_Last and then Count <= Scopes'Length
+                 then Ok);
 
 end Lw.Heap_Write;

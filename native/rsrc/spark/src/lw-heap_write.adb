@@ -99,6 +99,7 @@ package body Lw.Heap_Write is
      Pre  => Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Oid_Len (Wide))
        and then (if Ok then Spec.Oid_Encodes (Value, Wide, Target, Pos'Old))
+       and then (if Ok'Old and then Pos'Old + Oid_Len (Wide) <= Limit then Ok)
    is
    begin
       if Wide then
@@ -115,6 +116,7 @@ package body Lw.Heap_Write is
      Pre  => Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Pair_Len)
        and then (if Ok then Spec.Head_Encodes (Lead, Low, Target, Pos'Old))
+       and then (if Ok'Old and then Pos'Old + Pair_Len <= Limit then Ok)
    is
    begin
       Put (Target, Pos, Limit, Lead, Ok);
@@ -126,6 +128,7 @@ package body Lw.Heap_Write is
      Pre  => Limit <= Target'Length and then Pos >= 0 and then Width <= Max_Number_Width,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Big (Width))
        and then (if Ok then Spec.Value_Encodes (Value, Width, Target, Pos'Old))
+       and then (if Ok'Old and then Pos'Old + Big (Width) <= Limit then Ok)
    is
    begin
       case Width is
@@ -150,6 +153,8 @@ package body Lw.Heap_Write is
      Pre  => Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Item_Size (Item))
        and then (if Ok then Spec.Item_Encodes (Item, Target, Pos'Old))
+       and then (if Ok'Old and then Lw.Heap_Complete.Item_Valid (Item) and then Pos'Old + Spec.Item_Size (Item) <= Limit
+                 then Ok)
    is
    begin
       if Item.Kind = Code (Number_Item) or else Item.Kind = Code (Number_Fa_Item) then
@@ -198,6 +203,9 @@ package body Lw.Heap_Write is
        and then (if Ok then Spec.Item_Encodes (Items (First + Count), Target, Pos'Old))
        and then (if Ok then Spec.Items_Encode (Items, First, Count, Target, Start)
                    = Spec.Items_Encode (Items, First, Count, Target'Old, Start))
+       and then (if Ok'Old and then Lw.Heap_Complete.Item_Valid (Items (First + Count))
+                   and then Pos'Old + Spec.Item_Size (Items (First + Count)) <= Limit
+                 then Ok)
    is
       Before : constant Bytes := Target with Ghost;
    begin
@@ -216,11 +224,22 @@ package body Lw.Heap_Write is
                    Spec.List_Fits (Rec, Items)
                    and then Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.List_Size (Rec, Items))
                    and then Spec.List_Encodes (Rec, Items, Target, Pos'Old))
+       and then (if Ok'Old and then Spec.List_Fits (Rec, Items)
+                   and then (Has (Rec.Form, Short_List)
+                             or else Lw.Heap_Complete.Items_Valid (Items, Big (Rec.Value), Big (Rec.Extent)))
+                   and then Pos'Old + Spec.List_Size (Rec, Items) <= Limit and then Pos'Old <= Margin_Last
+                 then Ok)
    is
       Start   : constant Big := Pos;
       Entered : constant Bytes := Target with Ghost;
       First   : Big;
       Count   : Big;
+      H       : constant Boolean :=
+        Ok and then Spec.List_Fits (Rec, Items)
+        and then (Has (Rec.Form, Short_List)
+                  or else Lw.Heap_Complete.Items_Valid (Items, Big (Rec.Value), Big (Rec.Extent)))
+        and then Start + Spec.List_Size (Rec, Items) <= Limit and then Start <= Margin_Last
+      with Ghost;
    begin
       if not Ok or else not Spec.List_Fits (Rec, Items) or else Start > U32_Last - List_Items_At then
          Ok := False;
@@ -230,19 +249,25 @@ package body Lw.Heap_Write is
       Count := Big (Rec.Extent);
       Put_Head (Target, Pos, Limit, Spec.Object_Lead (Rec), Id_Byte (Rec.Id), Ok);
       Put (Target, Pos, Limit, U8 (Rec.Extent mod U8_Modulus), Ok);
+      pragma Assert (if H then Ok and then Pos = Start + List_Tag_At);
       if not Ok then
          return;
       end if;
       if Has (Rec.Form, Short_List) then
+         pragma Assert (if H then Start + List_Items_At + Short_Item_Len * Count <= Limit);
          Put (Target, Pos, Limit, Short_Tag, Ok);
+         pragma Assert (if H then Ok);
          if not Ok then
             return;
          end if;
          for I in 0 .. Count - 1 loop
+            pragma Assert (if H then Pos + Short_Item_Len <= Limit);
             Put16 (Target, Pos, Limit, U16 (Items (First + I).Value mod U16_Modulus), Ok);
+            pragma Assert (if H then Ok);
             pragma Assert (Pos >= 0);
             exit when not Ok;
             pragma Loop_Invariant (Ok and then Pos = Start + List_Items_At + Short_Item_Len * (I + 1) and then Pos <= Target'Length);
+            pragma Loop_Invariant (Pos >= 0);
             pragma Loop_Invariant (Kept (Entered, Target, Start, Pos));
             pragma Loop_Invariant (Spec.Head_Encodes (Spec.Object_Lead (Rec), Id_Byte (Rec.Id), Target, Start));
             pragma Loop_Invariant (Target (Start + List_Count_At) = U8 (Rec.Extent mod U8_Modulus));
@@ -254,7 +279,13 @@ package body Lw.Heap_Write is
          end loop;
       else
          for I in 0 .. Count - 1 loop
+            Lw.Heap_Complete.Items_Size_Mono (Items, First, I + 1, Count);
+            pragma Assert
+              (if H then
+                 Lw.Heap_Complete.Item_Valid (Items (First + I))
+                 and then Pos + Spec.Item_Size (Items (First + I)) <= Limit);
             Put_Item_Keeping (Target, Pos, Limit, Items, First, I, Start + List_Tag_At, Ok);
+            pragma Assert (if H then Ok);
             pragma Assert (Pos >= 0);
             exit when not Ok;
             pragma Loop_Invariant
@@ -273,6 +304,7 @@ package body Lw.Heap_Write is
      Pre  => Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Oid_Record_Size (Rec, Object_Oid_At))
        and then (if Ok then Spec.Object_Encodes (Rec, Target, Pos'Old))
+       and then (if Ok'Old and then Pos'Old + Spec.Oid_Record_Size (Rec, Object_Oid_At) <= Limit then Ok)
    is
    begin
       Put_Head (Target, Pos, Limit, Spec.Object_Lead (Rec), Id_Byte (Rec.Id), Ok);
@@ -288,6 +320,7 @@ package body Lw.Heap_Write is
      Pre  => Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Oid_Record_Size (Rec, Reference_Oid_At))
        and then (if Ok then Spec.Reference_Encodes (Rec, Target, Pos'Old))
+       and then (if Ok'Old and then Pos'Old + Spec.Oid_Record_Size (Rec, Reference_Oid_At) <= Limit then Ok)
    is
    begin
       Put_Head (Target, Pos, Limit, Reference_First or Page_Of (Rec.Id), Id_Byte (Rec.Id), Ok);
@@ -304,6 +337,8 @@ package body Lw.Heap_Write is
                    Rec.Extent <= Max_Number_Width
                    and then Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Pair_Len + Big (Rec.Extent))
                    and then Spec.Number_Encodes (Rec, Target, Pos'Old))
+       and then (if Ok'Old and then Rec.Extent <= Max_Number_Width and then Pos'Old + Pair_Len + Big (Rec.Extent) <= Limit
+                 then Ok)
    is
    begin
       if Rec.Extent > Max_Number_Width then
@@ -320,6 +355,9 @@ package body Lw.Heap_Write is
      Pre  => Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Counted_Head_Len (Rec) + Big (Rec.Extent))
        and then (if Ok then Spec.Counted_Encodes (Rec, Pool, Target, Pos'Old))
+       and then (if Ok'Old and then Fits (Pool'Length, Big (Rec.Value), Big (Rec.Extent))
+                   and then Pos'Old + Spec.Counted_Head_Len (Rec) + Big (Rec.Extent) <= Limit
+                 then Ok)
    is
    begin
       Put_Head (Target, Pos, Limit, Counted_Opcode + Page_Of (Rec.Id), Id_Byte (Rec.Id), Ok);
@@ -348,6 +386,9 @@ package body Lw.Heap_Write is
                    and then (if Shape_Of (Rec.Shape) = List then Spec.List_Fits (Rec, Items))
                    and then Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Size (Rec, Items))
                    and then Spec.Encodes (Rec, Items, Pool, Target, Pos'Old))
+       and then (if Ok'Old and then Lw.Heap_Complete.Rec_Writable (Rec, Items, Pool)
+                   and then Pos'Old + Spec.Size (Rec, Items) <= Limit and then Pos'Old <= Margin_Last
+                 then Ok)
    is
    begin
       if not Is_Shape (Rec.Shape) then
@@ -386,7 +427,11 @@ package body Lw.Heap_Write is
                    and then Kept (Target'Old, Target, Pos'Old, Pos)
                    and then Pops_Encode (Records, First, Top_Of (Scopes, Depth'Old, First), K, Target, Pos'Old)
                    and then Top_Of (Scopes, Depth, First)
-                            = Inner (Records, First, Top_Of (Scopes, Depth'Old, First), K)),
+                            = Inner (Records, First, Top_Of (Scopes, Depth'Old, First), K))
+       and then (if Ok'Old
+                   and then Pos'Old + Pops_Len (Records, First, Top_Of (Scopes, Depth'Old, First), K) <= Limit
+                   and then Pos'Old + Pops_Len (Records, First, Top_Of (Scopes, Depth'Old, First), K) <= U32_Last
+                 then Ok),
      Subprogram_Variant => (Decreases => Depth)
    is
       T            : Big;
@@ -406,6 +451,9 @@ package body Lw.Heap_Write is
       end if;
       Depth := Depth - 1;
       pragma Assert (Top_Of (Scopes, Depth, First) = Up (Records, First, T));
+      pragma Assert
+        (Pops_Len (Records, First, T, K)
+         = (if Closes (Records (T)) then Pair_Len else 0) + Pops_Len (Records, First, Up (Records, First, T), K));
       Before_Close := Target;
       Start := Pos;
       if not Has (Records (T).Form, Unclosed) then
@@ -469,6 +517,33 @@ package body Lw.Heap_Write is
       Before_Pop : Bytes (Target'Range) with Ghost;
       After_Pop  : Bytes (Target'Range) with Ghost;
       Original   : constant Bytes := Target with Ghost;
+      W          : constant Boolean :=
+        First <= Records'Length - Count
+        and then Lw.Heap_Complete.Writable
+                   (Records, First, First + Count, Items, Pool, Has_Length, Length_Dev, Tail, Len)
+        and then At_Offset + Len <= Margin_Last and then Count <= Scopes'Length
+      with Ghost;
+
+      procedure Step_Facts (I : Big) with Ghost is
+      begin
+         if W then
+            Lw.Heap_Complete.Pops_Top (Records, First, I);
+            Lw.Heap_Complete.Before_Mono (Records, First, Items, I, Last);
+            Lw.Heap_Complete.Before_Mono (Records, First, Items, I + 1, Last);
+            pragma Assert (Before (Records, First, Items, Last) <= Tail_At (Records, First, Items, Last));
+            pragma Assert (Rec_At (Records, First, Items, I) <= Len);
+            pragma Assert (Lw.Heap_Complete.Rec_Writable (Records (I), Items, Pool));
+         end if;
+      end Step_Facts;
+
+      procedure Last_Facts with Ghost is
+      begin
+         if W then
+            Lw.Heap_Complete.Pops_Top (Records, First, Last);
+            pragma Assert (Before (Records, First, Items, Last) + Pops_Len (Records, First, Last - 1, Last)
+                           = Tail_At (Records, First, Items, Last));
+         end if;
+      end Last_Facts;
    begin
       Ok := Len >= Length_Word and then Len <= U32_Last and then At_Offset <= U32_Last
         and then First <= Records'Length - Count;
@@ -487,6 +562,7 @@ package body Lw.Heap_Write is
       else
          Put32 (Target, Pos, Limit, U32 ((Len - Length_Word) mod 2 ** 32), Ok);
       end if;
+      pragma Assert (if W then Ok and then Pos <= Limit);
       if not Ok or else Pos > Limit then
          Ok := False;
          return;
@@ -496,9 +572,11 @@ package body Lw.Heap_Write is
       pragma Assert (Kept (Original, Target, At_Offset, Pos));
       for I in First .. Last - 1 loop
          pragma Assert (Top_Of (Scopes, Depth, First) = Top (Records, First, I - 1));
+         Step_Facts (I);
          Start := Pos;
          Before_Pop := Target;
          Pop (Records, First, I, Scopes, Depth, Target, Pos, Limit, Ok);
+         pragma Assert (if W then Ok);
          exit when not Ok;
          pragma Assert (Pops_Len (Records, First, I - 1, I) = Pops_Len (Records, First, Top (Records, First, I - 1), I));
          pragma Assert
@@ -510,7 +588,12 @@ package body Lw.Heap_Write is
          After_Pop := Target;
          Popped := Pos;
          Rec := Records (I);
+         pragma Assert
+           (if W then
+              Lw.Heap_Complete.Rec_Writable (Rec, Items, Pool) and then Pos <= Margin_Last
+              and then Pos + Spec.Size (Rec, Items) <= Limit);
          Write_Record (Rec, Items, Pool, Target, Pos, Limit, Ok);
+         pragma Assert (if W then Ok and then Pos <= Limit and then Pos <= U32_Last);
          exit when not Ok or else Pos > Limit or else Pos > U32_Last;
          pragma Assert (Size_Of (Rec, Items) = Spec.Size (Rec, Items));
          pragma Assert (Pos = At_Offset + Before (Records, First, Items, I + 1));
@@ -524,6 +607,7 @@ package body Lw.Heap_Write is
          Length_Bytes (Has_Length, Length_Dev, Pool, Before_Pop, Target, At_Offset, Len);
          pragma Assert (Upto (Records, First, Items, Pool, I + 1, Target, At_Offset));
          pragma Assert (Stack_Ok (Records, First, Scopes, Depth));
+         pragma Assert (if W then Depth < Scopes'Length);
          if Opens (Rec.Shape) then
             if Depth >= Scopes'Length then
                Ok := False;
@@ -540,6 +624,7 @@ package body Lw.Heap_Write is
          pragma Loop_Invariant (Upto (Records, First, Items, Pool, I + 1, Target, At_Offset));
          pragma Loop_Invariant (Stack_Ok (Records, First, Scopes, Depth));
          pragma Loop_Invariant (Top_Of (Scopes, Depth, First) = Top (Records, First, I));
+         pragma Loop_Invariant (Depth <= I - First + 1);
       end loop;
       if not Ok or else Pos > U32_Last or else Pos > Limit then
          Ok := False;
@@ -547,8 +632,11 @@ package body Lw.Heap_Write is
       end if;
       Start := Pos;
       pragma Assert (Start = At_Offset + Before (Records, First, Items, Last));
+      Last_Facts;
       Before_Pop := Target;
       Pop (Records, First, Last, Scopes, Depth, Target, Pos, Limit, Ok);
+      pragma Assert (if W then Ok and then Top_Of (Scopes, Depth, First) = First - 1);
+      pragma Assert (if W then Depth = 0);
       if not Ok or else Depth /= 0 then
          Ok := False;
          return;
