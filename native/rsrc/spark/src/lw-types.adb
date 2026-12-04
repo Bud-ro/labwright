@@ -426,6 +426,9 @@ package body Lw.Types is
             Row.Rest := Span_Of (Base, Rest_At, Finish - Rest_At);
          end if;
       end if;
+      if Counts.Word_Count < Big (Row.Words_First) or else Counts.Text_Count < Big (Row.Texts_First) then
+         return;
+      end if;
       Row.Words_Count := U32 (Counts.Word_Count - Big (Row.Words_First));
       Row.Texts_Count := U32 (Counts.Text_Count - Big (Row.Texts_First));
       if Counts.Type_Count >= Types'Length then

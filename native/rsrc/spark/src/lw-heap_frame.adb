@@ -78,7 +78,7 @@ package body Lw.Heap_Frame is
    with
      Pre  => P >= 0 and then P <= U32_Last and then Known_Width (High) and then Heads (Content, P, Id)
        and then U8 (High) * Nibble_Modulus + (Content (P) and Page_Mask) + Attribute_Low_First = Content (P),
-     Post => Rec.Shape = Code (Number) and then Rec.Scope_End = End_Row and then not Has (Rec.Form, Unclosed)
+     Post => Rec.Shape = Code (Number)
        and then (if not Result.Stopped then
                    Len = Pair_Len + Big (Rec.Extent) and then Fits (Content'Length, P, Len)
                    and then Spec.Number_Encodes (Rec, Content, P))
@@ -93,8 +93,6 @@ package body Lw.Heap_Frame is
          return;
       end if;
       Rec.Form := With_Bit (0, Flag_Set, High = Set_Nibble);
-      pragma Assert (Rec.Form in 0 | Bit (Flag_Set));
-      pragma Assert (not Has (Rec.Form, Unclosed));
       Rec.Value := (if High = Set_Nibble then Flag_Set_Value else Number_Value (Content, P + Pair_Len, Width));
       Rec.Extent := U32 (Width);
       Len := Pair_Len + Width;
@@ -116,7 +114,7 @@ package body Lw.Heap_Frame is
        and then Content (P) = Counted_Opcode + (Content (P) and Page_Mask),
      Post => Pool_Len <= Pool'Length and then Rec.Shape = Code (Counted) and then Pool_Len >= Pool_Len'Old
        and then (for all X in 0 .. Pool_Len'Old - 1 => Pool (X) = Pool'Old (X))
-       and then Rec.Scope_End = End_Row and then not Has (Rec.Form, Unclosed)
+      
        and then (if not Result.Stopped and then State = Ok then Big (Rec.Value) + Big (Rec.Extent) <= Pool_Len)
        and then (if not Result.Stopped and then State = Ok then
                    Len = Spec.Counted_Head_Len (Rec) + Big (Rec.Extent) and then Fits (Content'Length, P, Len)
@@ -151,8 +149,6 @@ package body Lw.Heap_Frame is
       end if;
       Add_Bytes (Pool, Pool_Len, Content, P + Head, Payload, Held, State);
       Rec.Form := With_Bit (With_Bit (0, Long_Length, Long), Opcode, Lead = Counted_Opcode);
-      pragma Assert (Rec.Form in 0 | Bit (Long_Length) | Bit (Opcode) | Bit (Long_Length) + Bit (Opcode));
-      pragma Assert (not Has (Rec.Form, Unclosed));
       Rec.Value := Held.First;
       Rec.Extent := Held.Len;
       Len := Head + Payload;
@@ -173,7 +169,7 @@ package body Lw.Heap_Frame is
        and then Fits (Content'Length, P, List_Items_At)
        and then Content (P) = (Reference_First or (Content (P) and Page_Mask))
        and then Content (P + List_Count_At) = Reference_Items and then Content (P + List_Tag_At) = Oid_Tag,
-     Post => Rec.Shape = Code (Reference) and then Rec.Scope_End = End_Row and then not Has (Rec.Form, Unclosed)
+     Post => Rec.Shape = Code (Reference)
        and then (if not Result.Stopped then
                    Len = Spec.Oid_Record_Size (Rec, Reference_Oid_At) and then Fits (Content'Length, P, Len)
                    and then Spec.Reference_Encodes (Rec, Content, P))
@@ -228,97 +224,61 @@ package body Lw.Heap_Frame is
       Lemma_Items_Frame (Before, Items, First, Count, B, Start);
    end Put_Item;
 
-   procedure Frame_List
+   procedure Short_Items
+     (Content : Bytes; P : Big; N : Big; Items : in out Item_Table; Item_Count : in out Length)
+   with
+     Pre  => Item_Count <= Items'Length and then N in 0 .. Items'Length - Item_Count and then P >= 0
+       and then P + List_Items_At + Short_Item_Len * N <= Content'Length,
+     Post => Item_Count = Item_Count'Old + N
+       and then (for all X in 0 .. Item_Count'Old - 1 => Items (X) = Items'Old (X))
+       and then (for all J in 0 .. N - 1 =>
+                   Be16 (Content, P + List_Items_At + Short_Item_Len * J)
+                   = U16 (Items (Item_Count'Old + J).Value mod U16_Modulus))
+   is
+      First       : constant Length := Item_Count;
+      Entry_Items : constant Item_Table := Items with Ghost;
+   begin
+      for I in 0 .. N - 1 loop
+         Items (Item_Count) :=
+           (Value => U32 (Be16 (Content, P + List_Items_At + I * Short_Item_Len)), Kind => Code (Number_Item));
+         Item_Count := Item_Count + 1;
+         pragma Loop_Invariant (Item_Count = First + I + 1);
+         pragma Loop_Invariant (for all X in 0 .. First - 1 => Items (X) = Entry_Items (X));
+         pragma Loop_Invariant
+           (for all J in 0 .. I =>
+              Be16 (Content, P + List_Items_At + Short_Item_Len * J) = U16 (Items (First + J).Value mod U16_Modulus));
+      end loop;
+   end Short_Items;
+
+   procedure Long_Items
      (Content    : Bytes;
       P          : Big;
-      Id         : U16;
-      End_Row    : U32;
+      N          : Big;
       Items      : in out Item_Table;
       Item_Count : in out Length;
-      Rec        : out Record_Row;
       Len        : out Big;
-      Result     : out Outcome;
-      State      : in out Status)
+      Result     : out Outcome)
    with
-     Pre  => Item_Count <= Items'Length and then P >= 0 and then P <= U32_Last
-       and then Fits (Content'Length, P, List_Items_At) and then Heads (Content, P, Id)
-       and then Content (P) = (Open_First or (Content (P) and Page_Mask)),
-     Post => Item_Count <= Items'Length and then Item_Count >= Item_Count'Old
-       and then (for all X in 0 .. Item_Count'Old - 1 => Items (X) = Items'Old (X))
-       and then Rec.Scope_End = End_Row and then not Has (Rec.Form, Unclosed)
-       and then (if Rec.Shape = Code (List) and then not Result.Stopped and then State = Ok then
-                   Big (Rec.Value) + Big (Rec.Extent) <= Item_Count)
-       and then (Rec.Shape = Code (Object) or else Rec.Shape = Code (List))
-       and then (if not Result.Stopped and then State = Ok then
-                   Fits (Content'Length, P, Len)
-                   and then (if Rec.Shape = Code (Object) then
-                               Len = Spec.Oid_Record_Size (Rec, Object_Oid_At)
-                               and then Spec.Object_Encodes (Rec, Content, P)
-                             else
-                               Spec.List_Fits (Rec, Items)
-                               and then Len = Spec.List_Size (Rec, Items)
-                               and then Spec.List_Encodes (Rec, Items, Content, P)))
+     Pre  => Item_Count <= Items'Length and then N in 0 .. Spec.Max_Items and then N <= Items'Length - Item_Count
+       and then P >= 0 and then P <= U32_Last and then Fits (Content'Length, P, List_Items_At),
+     Post => (for all X in 0 .. Item_Count'Old - 1 => Items (X) = Items'Old (X))
+       and then (if Result.Stopped then Item_Count = Item_Count'Old
+                 else
+                   Item_Count = Item_Count'Old + N
+                   and then Len = List_Tag_At + Spec.Items_Size (Items, Item_Count'Old, N)
+                   and then Fits (Content'Length, P, Len)
+                   and then Spec.Items_Encode (Items, Item_Count'Old, N, Content, P + List_Tag_At))
    is
-      N         : constant Big := Big (Content (P + List_Count_At));
-      First_Tag : constant U8 := Content (P + List_Tag_At);
-      First     : constant Length := Item_Count;
-      Value     : U32;
-      Wide      : Boolean;
-      Width     : Big;
-      Pos       : Big;
-      Tag       : U8;
+      First       : constant Length := Item_Count;
+      Entry_Items : constant Item_Table := Items with Ghost;
+      Value       : U32;
+      Wide        : Boolean;
+      Width       : Big;
+      Pos         : Big;
+      Tag         : U8;
    begin
-      Rec := (Scope_End => End_Row, Id => Id, Shape => Code (List), Form => 0, Value => 0, Extent => 0);
       Len := 0;
       Result := Going;
-      if N = Big (Object_Items) and then First_Tag = Number_Tag and then P + Object_Oid_At <= Content'Length
-        and then Content (P + Object_Oid_Tag_At) = Oid_Tag
-      then
-         Read_Oid (Content, P + Object_Oid_At, Value, Wide, Width, Result);
-         if Result.Stopped then
-            return;
-         end if;
-         Rec :=
-           (Scope_End => End_Row,
-            Id        => Id,
-            Shape     => Code (Object),
-            Form      => Wide_Form (Wide, Value),
-            Value     => Value,
-            Extent    => U32 (Be16 (Content, P + Object_Class_At)));
-         Len := Object_Oid_At + Width;
-         return;
-      end if;
-      if N > Items'Length - Item_Count then
-         State := No_Room;
-         return;
-      end if;
-      Rec.Value := U32 (First);
-      Rec.Extent := U32 (N);
-      if First_Tag = Short_Tag then
-         if P + List_Items_At + Short_Item_Len * N > Content'Length then
-            Result := Stop (Heap_Truncated);
-            return;
-         end if;
-         for I in 0 .. N - 1 loop
-            Items (Item_Count) :=
-              (Value => U32 (Be16 (Content, P + List_Items_At + I * Short_Item_Len)), Kind => Code (Number_Item));
-            Item_Count := Item_Count + 1;
-            pragma Loop_Invariant (Item_Count = First + I + 1);
-            pragma Loop_Invariant (for all X in 0 .. First - 1 => Items (X) = Items'Loop_Entry (X));
-            pragma Loop_Invariant
-              (for all J in 0 .. I =>
-                 Be16 (Content, P + List_Items_At + Short_Item_Len * J) = U16 (Items (First + J).Value mod U16_Modulus));
-         end loop;
-         Rec.Form := With_Bit (0, Short_List, True);
-         pragma Assert (Rec.Form = Bit (Short_List));
-         pragma Assert (not Has (Rec.Form, Unclosed));
-         Len := List_Items_At + Short_Item_Len * N;
-         pragma Assert (Has (Rec.Form, Short_List));
-         pragma Assert (Spec.List_Fits (Rec, Items));
-         pragma Assert (Len = Spec.List_Size (Rec, Items));
-         pragma Assert (Spec.Short_Items_Encode (Rec, Items, Content, P));
-         return;
-      end if;
       Pos := P + List_Tag_At;
       for I in 0 .. N - 1 loop
          if Pos >= Content'Length then
@@ -361,18 +321,115 @@ package body Lw.Heap_Frame is
          Pos := Pos + 1 + Width;
          Item_Count := Item_Count + 1;
          pragma Loop_Invariant (Item_Count = First + I + 1 and then Pos > P and then Pos <= Content'Length);
-         pragma Loop_Invariant (for all X in 0 .. First - 1 => Items (X) = Items'Loop_Entry (X));
+         pragma Loop_Invariant (not Result.Stopped);
+         pragma Loop_Invariant (for all X in 0 .. First - 1 => Items (X) = Entry_Items (X));
          pragma Loop_Invariant (Pos = P + List_Tag_At + Spec.Items_Size (Items, First, I + 1));
          pragma Loop_Invariant (Spec.Items_Encode (Items, First, I + 1, Content, P + List_Tag_At));
       end loop;
       Len := Pos - P;
+   end Long_Items;
+
+   procedure Frame_List
+     (Content    : Bytes;
+      P          : Big;
+      Id         : U16;
+      End_Row    : U32;
+      Items      : in out Item_Table;
+      Item_Count : in out Length;
+      Rec        : out Record_Row;
+      Len        : out Big;
+      Result     : out Outcome;
+      State      : in out Status)
+   with
+     Pre  => Item_Count <= Items'Length and then P >= 0 and then P <= U32_Last
+       and then Fits (Content'Length, P, List_Items_At) and then Heads (Content, P, Id)
+       and then Content (P) = (Open_First or (Content (P) and Page_Mask)),
+     Post => Item_Count <= Items'Length and then Item_Count >= Item_Count'Old
+       and then (for all X in 0 .. Item_Count'Old - 1 => Items (X) = Items'Old (X))
+      
+       and then (if Rec.Shape = Code (List) and then not Result.Stopped and then State = Ok then
+                   Big (Rec.Value) + Big (Rec.Extent) <= Item_Count)
+       and then (Rec.Shape = Code (Object) or else Rec.Shape = Code (List))
+       and then (if not Result.Stopped and then State = Ok then
+                   Fits (Content'Length, P, Len)
+                   and then (if Rec.Shape = Code (Object) then
+                               Len = Spec.Oid_Record_Size (Rec, Object_Oid_At)
+                               and then Spec.Object_Encodes (Rec, Content, P)
+                             else
+                               Spec.List_Fits (Rec, Items)
+                               and then Len = Spec.List_Size (Rec, Items)
+                               and then Spec.List_Encodes (Rec, Items, Content, P)))
+   is
+      N         : constant Big := Big (Content (P + List_Count_At));
+      First_Tag : constant U8 := Content (P + List_Tag_At);
+      First     : constant Length := Item_Count;
+      Entry_Items : constant Item_Table := Items with Ghost;
+      Value     : U32;
+      Wide      : Boolean;
+      Width     : Big;
+   begin
+      Rec := (Scope_End => End_Row, Id => Id, Shape => Code (List), Form => 0, Value => 0, Extent => 0);
+      Len := 0;
+      Result := Going;
+      if N = Big (Object_Items) and then First_Tag = Number_Tag and then P + Object_Oid_At <= Content'Length
+        and then Content (P + Object_Oid_Tag_At) = Oid_Tag
+      then
+         Read_Oid (Content, P + Object_Oid_At, Value, Wide, Width, Result);
+         if Result.Stopped then
+            return;
+         end if;
+         Rec :=
+           (Scope_End => End_Row,
+            Id        => Id,
+            Shape     => Code (Object),
+            Form      => Wide_Form (Wide, Value),
+            Value     => Value,
+            Extent    => U32 (Be16 (Content, P + Object_Class_At)));
+         Len := Object_Oid_At + Width;
+         pragma Assert (Len = Spec.Oid_Record_Size (Rec, Object_Oid_At));
+         pragma Assert (Spec.Object_Encodes (Rec, Content, P));
+         pragma Assert (Item_Count = First);
+         pragma Assert (Fits (Content'Length, P, Len));
+         pragma Assert (Rec.Shape = Code (Object));
+         return;
+      end if;
+      if N > Items'Length - Item_Count then
+         State := No_Room;
+         return;
+      end if;
+      Rec.Value := U32 (First);
+      Rec.Extent := U32 (N);
+      if First_Tag = Short_Tag then
+         if P + List_Items_At + Short_Item_Len * N > Content'Length then
+            Result := Stop (Heap_Truncated);
+            return;
+         end if;
+         Short_Items (Content, P, N, Items, Item_Count);
+         Rec.Form := With_Bit (0, Short_List, True);
+         Len := List_Items_At + Short_Item_Len * N;
+         pragma Assert (Has (Rec.Form, Short_List));
+         pragma Assert (Spec.List_Fits (Rec, Items));
+         pragma Assert (Len = Spec.List_Size (Rec, Items));
+         pragma Assert (Spec.Short_Items_Encode (Rec, Items, Content, P));
+         pragma Assert (for all X in 0 .. First - 1 => Items (X) = Entry_Items (X));
+         pragma Assert (Big (Rec.Value) + Big (Rec.Extent) <= Item_Count);
+         pragma Assert (Spec.List_Encodes (Rec, Items, Content, P));
+         pragma Assert (Fits (Content'Length, P, Len));
+         return;
+      end if;
+      Long_Items (Content, P, N, Items, Item_Count, Len, Result);
+      if Result.Stopped then
+         return;
+      end if;
       pragma Assert (not Has (Rec.Form, Short_List));
-      pragma Assert (Len = List_Tag_At + Spec.Items_Size (Items, First, N));
-      pragma Assert (Spec.Items_Encode (Items, First, N, Content, P + List_Tag_At));
       pragma Assert (Big (Rec.Value) = First and then Big (Rec.Extent) = N);
       pragma Assert (Spec.Items_Encode (Items, Big (Rec.Value), Big (Rec.Extent), Content, P + List_Tag_At));
       pragma Assert (Spec.List_Fits (Rec, Items));
       pragma Assert (Len = Spec.List_Size (Rec, Items));
+      pragma Assert (for all X in 0 .. First - 1 => Items (X) = Entry_Items (X));
+      pragma Assert (Big (Rec.Value) + Big (Rec.Extent) <= Item_Count);
+      pragma Assert (Spec.List_Encodes (Rec, Items, Content, P));
+      pragma Assert (Fits (Content'Length, P, Len));
    end Frame_List;
 
    procedure Close
@@ -443,87 +500,46 @@ package body Lw.Heap_Frame is
       Record_Count := Record_Count + 1;
    end Append;
 
-   procedure Step
-     (Content      : Bytes;
-      P            : Big;
-      Records      : in out Record_Table;
-      Record_Count : in out Length;
-      Items        : in out Item_Table;
-      Item_Count   : in out Length;
-      Pool         : in out Bytes;
-      Pool_Len     : in out Length;
-      Scopes       : Words;
-      Scope_Count  : in out Length;
-      Advance      : out Big;
-      Closed       : out Boolean;
-      Result       : out Outcome;
-      State        : in out Status)
+   procedure Read_Record
+     (Content    : Bytes;
+      P          : Big;
+      End_Row    : U32;
+      Items      : in out Item_Table;
+      Item_Count : in out Length;
+      Pool       : in out Bytes;
+      Pool_Len   : in out Length;
+      Rec        : out Record_Row;
+      Len        : out Big;
+      Is_Close   : out Boolean;
+      Result     : out Outcome;
+      State      : in out Status)
    with
-     Pre  => P >= 0 and then P < Content'Length and then Content'Length <= U32_Last
-       and then Record_Count <= Records'Length
-       and then Item_Count <= Items'Length and then Pool_Len <= Pool'Length and then Scope_Count <= Scopes'Length
-       and then State = Ok,
-     Post => Record_Count <= Records'Length and then Item_Count <= Items'Length and then Pool_Len <= Pool'Length
-       and then Scope_Count <= Scopes'Length
+     Pre  => P >= 0 and then P <= Content'Length - Pair_Len and then Content'Length <= U32_Last
+       and then Item_Count <= Items'Length and then Pool_Len <= Pool'Length and then State = Ok,
+     Post => Item_Count <= Items'Length and then Pool_Len <= Pool'Length
        and then Item_Count >= Item_Count'Old and then Pool_Len >= Pool_Len'Old
        and then (for all X in 0 .. Item_Count'Old - 1 => Items (X) = Items'Old (X))
        and then (for all X in 0 .. Pool_Len'Old - 1 => Pool (X) = Pool'Old (X))
-       and then (if Result.Stopped or else State /= Ok then
-                   Records = Records'Old and then Record_Count = Record_Count'Old
-                   and then Scope_Count = Scope_Count'Old
-                 elsif Closed then
-                   Advance = Pair_Len and then Record_Count = Record_Count'Old
-                   and then Items = Items'Old and then Pool = Pool'Old
-                   and then Item_Count = Item_Count'Old and then Pool_Len = Pool_Len'Old
-                   and then Fits (Content'Length, P, Pair_Len)
-                   and then Scope_Count = Scope_Count'Old - 1 and then Scope_Count < Scopes'Length
-                   and then Big (Scopes (Scope_Count)) < Record_Count
-                   and then Records (Big (Scopes (Scope_Count))).Scope_End = U32 (Record_Count)
-                   and then Same_Fields (Records (Big (Scopes (Scope_Count))), Records'Old (Big (Scopes (Scope_Count))))
-                   and then Records (Big (Scopes (Scope_Count))).Form = Records'Old (Big (Scopes (Scope_Count))).Form
-                   and then (for all X in Records'Range =>
-                               (if X /= Big (Scopes (Scope_Count)) then Records (X) = Records'Old (X)))
-                   and then Spec.Close_Encodes (Records (Big (Scopes (Scope_Count))), Content, P)
-                 else
-                   Record_Count = Record_Count'Old + 1 and then Record_Count'Old < Max_Rows
-                   and then Scope_Count = Scope_Count'Old
-                   and then (for all X in Records'Range =>
-                               (if X /= Record_Count'Old then Records (X) = Records'Old (X)))
-                   and then Spec.Encodes (Records (Record_Count'Old), Items, Pool, Content, P)
-                   and then Advance = Spec.Size (Records (Record_Count'Old), Items)
-                   and then Fits (Content'Length, P, Advance)
-                   and then Records (Record_Count'Old).Scope_End
-                            = (if Opens (Records (Record_Count'Old).Shape) then Open_End else U32 (Record_Count))
-                   and then not Has (Records (Record_Count'Old).Form, Unclosed)
-                   and then (if Records (Record_Count'Old).Shape = Code (List) then
-                               Big (Records (Record_Count'Old).Value) + Big (Records (Record_Count'Old).Extent)
-                               <= Item_Count)
-                   and then (if Records (Record_Count'Old).Shape = Code (Counted) then
-                               Big (Records (Record_Count'Old).Value) + Big (Records (Record_Count'Old).Extent)
-                               <= Pool_Len))
+       and then (if Is_Close then
+                   not Result.Stopped and then State = Ok and then Items = Items'Old and then Pool = Pool'Old
+                   and then Item_Count = Item_Count'Old and then Pool_Len = Pool_Len'Old)
+       and then (if not Is_Close and then not Result.Stopped and then State = Ok then
+                   Is_Shape (Rec.Shape)
+                   and then (if Shape_Of (Rec.Shape) = List then Spec.List_Fits (Rec, Items))
+                   and then Spec.Encodes (Rec, Items, Pool, Content, P)
+                   and then Len = Spec.Size (Rec, Items) and then Fits (Content'Length, P, Len)
+                   and then (if Rec.Shape = Code (List) then Big (Rec.Value) + Big (Rec.Extent) <= Item_Count)
+                   and then (if Rec.Shape = Code (Counted) then Big (Rec.Value) + Big (Rec.Extent) <= Pool_Len))
    is
       Lead    : U8;
       Id_Low  : U8;
       Id      : U16;
       Listed  : Boolean;
-      Rec     : Record_Row;
-      Len     : Big;
       Low     : U8;
       High    : Nibble;
-      End_Row : U32;
    begin
-      Advance := 0;
-      Closed := False;
+      Is_Close := False;
       Result := Going;
-      if P > Content'Length - Pair_Len then
-         Result := Stop (Heap_Truncated);
-         return;
-      end if;
-      if Record_Count >= Max_Rows then
-         State := No_Room;
-         return;
-      end if;
-      End_Row := U32 (Record_Count) + 1;
       Lead := Content (P);
       Id_Low := Content (P + 1);
       Id := Id_Of (Lead, Id_Low);
@@ -541,11 +557,7 @@ package body Lw.Heap_Frame is
                Result := Stop (Heap_Close_List);
                return;
             end if;
-            Close (Content, P, Records, Record_Count, Scopes, Scope_Count, Result);
-            if not Result.Stopped then
-               Advance := Pair_Len;
-               Closed := True;
-            end if;
+            Is_Close := True;
             return;
          elsif Lead > Number_Fixed and then Lead <= Number_Fixed + Max_Number_Page then
             if Listed then
@@ -601,12 +613,7 @@ package body Lw.Heap_Frame is
       pragma Assert (if Shape_Of (Rec.Shape) = Token then Spec.Token_Encodes (Rec, Content, P) and then Len = Pair_Len);
       pragma Assert (Spec.Encodes (Rec, Items, Pool, Content, P));
       pragma Assert (Len = Spec.Size (Rec, Items));
-      if Opens (Rec.Shape) then
-         Rec.Scope_End := Open_End;
-      end if;
-      Append (Records, Record_Count, Rec, State);
-      Advance := Len;
-   end Step;
+   end Read_Record;
 
    procedure Unclose
      (Records     : in out Record_Table;
@@ -621,20 +628,115 @@ package body Lw.Heap_Frame is
       Pool_Len    : Big;
       P           : Big)
    with
-     Pre  => Scope_Count >= 1 and then Last > First
+     Pre  => Scope_Count >= 1
        and then Framed (Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P),
      Post => Scope_Count = Scope_Count'Old - 1
        and then Framed (Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P)
    is
-      T      : constant Big := Big (Scopes (Scope_Count - 1));
+      T      : Big;
       Former : constant Record_Table := Records with Ghost;
    begin
+      Framed_Bounds (Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
+      T := Big (Scopes (Scope_Count - 1));
       With_Unclosed (Records (T).Form);
       Records (T).Scope_End := U32 (Last);
       Records (T).Form := With_Bit (Records (T).Form, Unclosed, True);
       Scope_Count := Scope_Count - 1;
       After_Unclose (Former, Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
    end Unclose;
+
+   procedure Advance_Frame
+     (Content      : Bytes;
+      First        : Big;
+      Records      : in out Record_Table;
+      Record_Count : in out Length;
+      Items        : in out Item_Table;
+      Item_Count   : in out Length;
+      Pool         : in out Bytes;
+      Pool_Len     : in out Length;
+      Scopes       : in out Words;
+      Scope_Count  : in out Length;
+      P            : in out Big;
+      Result       : out Outcome;
+      State        : in out Status)
+   with
+     Pre  => State = Ok and then P < Content'Length
+       and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P),
+     Post => Pool_Len >= Pool_Len'Old and then Pool_Len <= Pool'Length
+       and then Record_Count <= Records'Length and then Item_Count <= Items'Length
+       and then Scope_Count <= Scopes'Length
+       and then (for all X in 0 .. Pool_Len'Old - 1 => Pool (X) = Pool'Old (X))
+       and then (if State = Ok then
+                   Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content,
+                           P)
+                   and then (if not Result.Stopped then P > P'Old))
+   is
+      R0         : constant Record_Table := Records with Ghost;
+      I0         : constant Item_Table := Items with Ghost;
+      P0         : constant Bytes := Pool with Ghost;
+      S0         : constant Words := Scopes with Ghost;
+      C0         : constant Big := Record_Count with Ghost;
+      D0         : constant Big := Scope_Count with Ghost;
+      IC0        : constant Big := Item_Count with Ghost;
+      PL0        : constant Big := Pool_Len with Ghost;
+      Rec        : Record_Row;
+      Len        : Big;
+      Is_Close   : Boolean;
+      Framed_Rec : Record_Row with Ghost;
+   begin
+      Framed_Bounds (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
+      Result := Going;
+      if P > Content'Length - Pair_Len then
+         Result := Stop (Heap_Truncated);
+         return;
+      end if;
+      if Record_Count >= Max_Rows then
+         State := No_Room;
+         return;
+      end if;
+      Read_Record
+        (Content, P, U32 (Record_Count) + 1, Items, Item_Count, Pool, Pool_Len, Rec, Len, Is_Close, Result, State);
+      if State /= Ok then
+         return;
+      end if;
+      if Is_Close then
+         Close (Content, P, Records, Record_Count, Scopes, Scope_Count, Result);
+         if Result.Stopped then
+            After_Stop
+              (R0, Records, First, C0, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, S0, Scopes, D0, Content, P);
+            return;
+         end if;
+         After_Close (R0, Records, First, C0, I0, Items, IC0, P0, Pool, PL0, S0, Scopes, D0 - 1, Content, P);
+         P := P + Pair_Len;
+         return;
+      end if;
+      if Result.Stopped then
+         After_Stop
+           (R0, Records, First, C0, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, S0, Scopes, D0, Content, P);
+         return;
+      end if;
+      Framed_Rec := Rec;
+      Rec.Scope_End := (if Opens (Rec.Shape) then Open_End else U32 (Record_Count) + 1);
+      Rec.Form := Rec.Form and not Bit (Unclosed);
+      Without_Unclosed (Framed_Rec.Form);
+      Record_Similar (Framed_Rec, Rec, Items, Pool, Content, P);
+      Append (Records, Record_Count, Rec, State);
+      if State /= Ok then
+         return;
+      end if;
+      if Opens (Rec.Shape) then
+         if Scope_Count >= Scopes'Length then
+            State := No_Room;
+            return;
+         end if;
+         Scopes (Scope_Count) := U32 (Record_Count - 1);
+         Scope_Count := Scope_Count + 1;
+      end if;
+      After_Append
+        (R0, Records, First, C0, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, S0, Scopes, D0, Scope_Count,
+         Content, P, Len);
+      P := P + Len;
+   end Advance_Frame;
 
    procedure Frame
      (Content         : Bytes;
@@ -658,19 +760,12 @@ package body Lw.Heap_Frame is
       Dev_Start   : constant Length := Deviation_Count;
       P           : Big := Length_Word;
       Scope_Count : Length := 0;
-      Advance     : Big;
-      Closed      : Boolean;
       Result      : Outcome := Going;
       Tail        : Span := Empty;
       Has_Len     : Boolean := False with Ghost;
       Dev         : Span := Empty with Ghost;
-      R0          : Record_Table (Records'Range) with Ghost;
       I0          : Item_Table (Items'Range) with Ghost;
       P0          : Bytes (Pool'Range) with Ghost;
-      S0          : Words (Scopes'Range) with Ghost;
-      C0          : Big with Ghost;
-      D0          : Big with Ghost;
-      IC0         : Big with Ghost;
       PL0         : Big with Ghost;
    begin
       Heap := (Section => Section, Records_First => U32 (First), Records_Count => 0, Tail => Empty);
@@ -693,7 +788,7 @@ package body Lw.Heap_Frame is
          Dev := Deviations (Dev_Start).Content;
       end if;
       pragma Assert (Length_Encodes (Has_Len, Dev, Pool, Content, 0, Content'Length));
-      pragma Assert (Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, 0, Content, P));
+      Framed_Start (Records, First, Items, Item_Count, Pool, Pool_Len, Scopes, Content);
       while P < Content'Length loop
          pragma Loop_Invariant (State = Ok);
          pragma Loop_Invariant
@@ -704,43 +799,14 @@ package body Lw.Heap_Frame is
          pragma Loop_Invariant (Length_Encodes (Has_Len, Dev, Pool, Content, 0, Content'Length)
                                 and then (if Has_Len then Big (Dev.First) + Length_Word <= Pool_Len));
          pragma Loop_Variant (Increases => P);
-         R0 := Records;
-         I0 := Items;
          P0 := Pool;
-         S0 := Scopes;
-         C0 := Record_Count;
-         D0 := Scope_Count;
-         IC0 := Item_Count;
          PL0 := Pool_Len;
-         Step (Content, P, Records, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Advance,
-               Closed, Result, State);
-         if Result.Stopped or else State /= Ok then
-            if State = Ok then
-               After_Stop
-                 (Records, First, Record_Count, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, Scopes,
-                  Scope_Count, Content, P);
-               Length_Pool (Has_Len, Dev, P0, Pool, PL0, Content);
-            end if;
-            exit;
-         end if;
-         if Closed then
-            After_Close
-              (R0, Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
-         else
-            if Opens (Records (Record_Count - 1).Shape) then
-               if Scope_Count >= Scopes'Length then
-                  State := No_Room;
-                  return;
-               end if;
-               Scopes (Scope_Count) := U32 (Record_Count - 1);
-               Scope_Count := Scope_Count + 1;
-            end if;
-            After_Append
-              (R0, Records, First, C0, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, S0, Scopes, D0,
-               Scope_Count, Content, P, Advance);
-            Length_Pool (Has_Len, Dev, P0, Pool, PL0, Content);
-         end if;
-         P := P + Advance;
+         Advance_Frame
+           (Content, First, Records, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, P, Result,
+            State);
+         exit when State /= Ok;
+         Length_Pool (Has_Len, Dev, P0, Pool, PL0, Content);
+         exit when Result.Stopped;
       end loop;
       if State /= Ok then
          return;
@@ -751,7 +817,8 @@ package body Lw.Heap_Frame is
          pragma Loop_Variant (Decreases => Scope_Count);
          Unclose (Records, First, Record_Count, Scopes, Scope_Count, Content, Items, Item_Count, Pool, Pool_Len, P);
       end loop;
-      pragma Assert (Inner (Records, First, Record_Count - 1, Record_Count) = First - 1);
+      Framed_Bounds (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
+      pragma Assert (Length_Encodes (Has_Len, Dev, Pool, Content, 0, Content'Length));
       I0 := Items;
       P0 := Pool;
       PL0 := Pool_Len;
@@ -760,10 +827,12 @@ package body Lw.Heap_Frame is
          if State /= Ok then
             return;
          end if;
-         Upto_Tables (Records, First, I0, Items, P0, Pool, Item_Count, PL0, Record_Count, Content, 0);
          Length_Pool (Has_Len, Dev, P0, Pool, PL0, Content);
       end if;
-      pragma Assert (Tail_At (Records, First, Items, Record_Count) = P);
+      Framed_Finish
+        (Records, First, Record_Count, I0, Items, Item_Count, P0, Pool, PL0, Scopes, Content, P,
+         Deviation_Count > Dev_Start, (if Deviation_Count > Dev_Start then Deviations (Dev_Start).Content else Empty),
+         Tail);
       if Result.Stopped then
          Faulted := True;
          Fault.Offset := U32 (P);
@@ -771,6 +840,16 @@ package body Lw.Heap_Frame is
       end if;
       Heap.Records_Count := U32 (Record_Count - First);
       Heap.Tail := Tail;
+      pragma Assert (Heap.Section = Section and then Big (Heap.Records_First) = First);
+      pragma Assert (Big (Heap.Records_First) + Big (Heap.Records_Count) = Record_Count);
+      pragma Assert (Deviation_Count in Dev_Start .. Dev_Start + 1);
+      pragma Assert (if Deviation_Count > Dev_Start then
+                       Deviations (Dev_Start).Rule = Code (Heap_Length) and then Deviations (Dev_Start).Row = Heap_Index);
+      pragma Assert
+        (Heap_Encodes
+           (Records, First, Record_Count, Items, Pool, Deviation_Count > Dev_Start,
+            (if Deviation_Count > Dev_Start then Deviations (Dev_Start).Content else Empty), Heap.Tail, Content, 0,
+            Content'Length));
    end Frame;
 
 end Lw.Heap_Frame;

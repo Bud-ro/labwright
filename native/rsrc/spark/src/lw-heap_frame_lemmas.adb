@@ -155,6 +155,17 @@ package body Lw.Heap_Frame_Lemmas is
       end if;
    end Pop_Step;
 
+   procedure Without_Unclosed (F : U8) is
+      G : constant U8 := F and not Bit (Unclosed);
+   begin
+      pragma Assert (Has (G, Long_Length) = Has (F, Long_Length));
+      pragma Assert (Has (G, Wide_Oid) = Has (F, Wide_Oid));
+      pragma Assert (Has (G, Opcode) = Has (F, Opcode));
+      pragma Assert (Has (G, Flag_Set) = Has (F, Flag_Set));
+      pragma Assert (Has (G, Short_List) = Has (F, Short_List));
+      pragma Assert (not Has (G, Unclosed));
+   end Without_Unclosed;
+
    procedure With_Unclosed (F : U8) is
       G : constant U8 := With_Bit (F, Unclosed, True);
    begin

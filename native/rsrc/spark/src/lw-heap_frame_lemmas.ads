@@ -116,6 +116,9 @@ is
                                Close_Encodes (R1 (T), B, At_Offset + Pops_Len (R1, First, J, I)))),
      Subprogram_Variant => (Decreases => J);
 
+   procedure Without_Unclosed (F : U8) with
+     Post => Unclosed_Only (F, F and not Bit (Unclosed)) and then not Has (F and not Bit (Unclosed), Unclosed);
+
    procedure With_Unclosed (F : U8) with
      Pre  => not Has (F, Unclosed),
      Post => Unclosed_Only (F, With_Bit (F, Unclosed, True)) and then Has (With_Bit (F, Unclosed, True), Unclosed);

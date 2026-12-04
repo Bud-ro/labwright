@@ -3,6 +3,7 @@ with Lw.Heap_Format;       use Lw.Heap_Format;
 with Lw.Heap_Spec;         use Lw.Heap_Spec;
 with Lw.Heap_Stream;       use Lw.Heap_Stream;
 with Lw.Heap_Frame_Lemmas; use Lw.Heap_Frame_Lemmas;
+with Lw.Octets;            use Lw.Octets;
 
 package Lw.Heap_Frame_State with
   Pure,
@@ -33,41 +34,95 @@ is
       Depth      : Big;
       Content    : Bytes;
       P          : Big)
-      return Boolean
-   is
-     (First >= 0 and then Count in First .. Records'Length and then Count <= Max_Rows
-      and then Item_Count in 0 .. Items'Length and then Pool_Len in 0 .. Pool'Length
-      and then Depth in 0 .. Scopes'Length and then Content'Length <= U32_Last and then P in 0 .. Content'Length
-      and then P = Before (Records, First, Items, Count) + Pops_Len (Records, First, Count - 1, Count)
-      and then Upto (Records, First, Items, Pool, Count, Content, 0)
-      and then Pops_Encode (Records, First, Count - 1, Count, Content, Before (Records, First, Items, Count))
-      and then Stack_Ok (Records, First, Scopes, Depth)
-      and then Open_Scopes (Records, Count, Scopes, Depth)
-      and then Ordered (Scopes, Depth)
-      and then Top_Of (Scopes, Depth, First) = Inner (Records, First, Count - 1, Count)
-      and then Refs (Records, First, Count, Item_Count, Pool_Len));
+      return Boolean;
+
+   procedure Framed_Bounds
+     (Records    : Record_Table;
+      First      : Big;
+      Count      : Big;
+      Items      : Item_Table;
+      Item_Count : Big;
+      Pool       : Bytes;
+      Pool_Len   : Big;
+      Scopes     : Words;
+      Depth      : Big;
+      Content    : Bytes;
+      P          : Big)
+   with
+     Pre  => Framed (Records, First, Count, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P),
+     Post => First >= 0 and then Count in First .. Records'Length and then Count <= Max_Rows
+       and then Item_Count in 0 .. Items'Length and then Pool_Len in 0 .. Pool'Length
+       and then Depth in 0 .. Scopes'Length and then Content'Length <= U32_Last and then P in 0 .. Content'Length
+       and then (if Depth > 0 then
+                   Big (Scopes (Depth - 1)) in First .. Count - 1
+                   and then Records (Big (Scopes (Depth - 1))).Scope_End = Open_End
+                   and then not Has (Records (Big (Scopes (Depth - 1))).Form, Unclosed));
+
+   procedure Framed_Start
+     (Records    : Record_Table;
+      First      : Big;
+      Items      : Item_Table;
+      Item_Count : Big;
+      Pool       : Bytes;
+      Pool_Len   : Big;
+      Scopes     : Words;
+      Content    : Bytes)
+   with
+     Pre  => First in 0 .. Records'Length and then First <= Max_Rows and then Item_Count in 0 .. Items'Length
+       and then Pool_Len in 0 .. Pool'Length and then Content'Length in Length_Word .. U32_Last,
+     Post => Framed (Records, First, First, Items, Item_Count, Pool, Pool_Len, Scopes, 0, Content, Length_Word);
+
+   procedure Framed_Finish
+     (Records    : Record_Table;
+      First      : Big;
+      Count      : Big;
+      I0         : Item_Table;
+      Items      : Item_Table;
+      Item_Count : Big;
+      P0         : Bytes;
+      Pool       : Bytes;
+      PL0        : Big;
+      Scopes     : Words;
+      Content    : Bytes;
+      P          : Big;
+      Has_Length : Boolean;
+      Length_Dev : Span;
+      Tail       : Span)
+   with
+     Pre  => Framed (Records, First, Count, I0, Item_Count, P0, PL0, Scopes, 0, Content, P)
+       and then Tables_Agree (I0, Items, P0, Pool, Item_Count, PL0)
+       and then Length_Encodes (Has_Length, Length_Dev, Pool, Content, 0, Content'Length)
+       and then Content'Length >= Length_Word
+       and then P + Big (Tail.Len) = Content'Length
+       and then Fits (Pool'Length, Big (Tail.First), Big (Tail.Len))
+       and then Same (Content, P, Pool, Big (Tail.First), Big (Tail.Len)),
+     Post => Heap_Encodes (Records, First, Count, Items, Pool, Has_Length, Length_Dev, Tail, Content, 0, Content'Length);
 
    procedure After_Close
-     (R0       : Record_Table;
-      Records  : Record_Table;
-      First    : Big;
-      Count    : Big;
-      Items    : Item_Table;
+     (R0         : Record_Table;
+      Records    : Record_Table;
+      First      : Big;
+      Count      : Big;
+      I0         : Item_Table;
+      Items      : Item_Table;
       Item_Count : Big;
-      Pool     : Bytes;
-      Pool_Len : Big;
-      Scopes   : Words;
-      Depth    : Big;
-      Content  : Bytes;
-      P        : Big)
+      P0         : Bytes;
+      Pool       : Bytes;
+      Pool_Len   : Big;
+      S0         : Words;
+      Scopes     : Words;
+      Depth      : Big;
+      Content    : Bytes;
+      P          : Big)
    with
-     Pre  => Depth in 0 .. Scopes'Length - 1
-       and then Framed (R0, First, Count, Items, Item_Count, Pool, Pool_Len, Scopes, Depth + 1, Content, P)
-       and then Changed_At (R0, Records, Big (Scopes (Depth)))
-       and then Same_Fields (R0 (Big (Scopes (Depth))), Records (Big (Scopes (Depth))))
-       and then R0 (Big (Scopes (Depth))).Form = Records (Big (Scopes (Depth))).Form
-       and then Big (Records (Big (Scopes (Depth))).Scope_End) = Count
-       and then Close_Encodes (Records (Big (Scopes (Depth))), Content, P)
+     Pre  => Depth in 0 .. S0'Length - 1
+       and then Framed (R0, First, Count, I0, Item_Count, P0, Pool_Len, S0, Depth + 1, Content, P)
+       and then Items = I0 and then Pool = P0 and then Scopes = S0
+       and then Changed_At (R0, Records, Big (S0 (Depth)))
+       and then Same_Fields (R0 (Big (S0 (Depth))), Records (Big (S0 (Depth))))
+       and then R0 (Big (S0 (Depth))).Form = Records (Big (S0 (Depth))).Form
+       and then Big (Records (Big (S0 (Depth))).Scope_End) = Count
+       and then Close_Encodes (Records (Big (S0 (Depth))), Content, P)
        and then P + Pair_Len <= Content'Length,
      Post => Framed (Records, First, Count, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P + Pair_Len);
 
@@ -114,7 +169,8 @@ is
      Post => Framed (Records, First, Count + 1, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P + Advance);
 
    procedure After_Stop
-     (Records    : Record_Table;
+     (R0         : Record_Table;
+      Records    : Record_Table;
       First      : Big;
       Count      : Big;
       I0         : Item_Table;
@@ -125,12 +181,14 @@ is
       Pool       : Bytes;
       PL0        : Big;
       Pool_Len   : Big;
+      S0         : Words;
       Scopes     : Words;
       Depth      : Big;
       Content    : Bytes;
       P          : Big)
    with
-     Pre  => Framed (Records, First, Count, I0, IC0, P0, PL0, Scopes, Depth, Content, P)
+     Pre  => Framed (R0, First, Count, I0, IC0, P0, PL0, S0, Depth, Content, P)
+       and then Records = R0 and then Scopes = S0
        and then Tables_Agree (I0, Items, P0, Pool, IC0, PL0)
        and then Item_Count in IC0 .. Items'Length and then Pool_Len in PL0 .. Pool'Length,
      Post => Framed (Records, First, Count, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P);
