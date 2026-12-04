@@ -24,6 +24,10 @@ package body Lw.Heap_Write is
          when Object =>
             Len := Object_Oid_At + Oid_Len (Is_Wide (Rec.Value, Form));
          when List =>
+            if Rec.Extent > Max_List_Items then
+               Ok := False;
+               return;
+            end if;
             if Has (Form, Short_List) then
                Len := List_Items_At + Short_Item_Len * Big (Rec.Extent);
             else
@@ -290,6 +294,9 @@ package body Lw.Heap_Write is
          exit when not Ok;
       end loop;
       Close_Until (Records, Big'Last, Scopes, Scope_Count, Target, Pos, Limit, Ok);
+      if Scope_Count /= 0 then
+         Ok := False;
+      end if;
       Put_Bytes (Target, Pos, Limit, Pool, Big (Tail.First), Big (Tail.Len), Ok);
       if Pos /= Limit then
          Ok := False;

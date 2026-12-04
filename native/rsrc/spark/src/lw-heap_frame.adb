@@ -16,7 +16,7 @@ package body Lw.Heap_Frame is
    procedure Read_Oid
      (Content : Bytes; Q : Big; Value : out U32; Wide : out Boolean; Len : out Big; Result : out Outcome)
    with
-     Pre  => Q >= 0,
+     Pre  => Q >= 0 and then Q <= Content'Length + Object_Oid_At + 1,
      Post => (if not Result.Stopped then Len in Narrow_Oid_Len | Wide_Oid_Len and then Fits (Content'Length, Q, Len))
    is
    begin
@@ -50,7 +50,7 @@ package body Lw.Heap_Frame is
      (Content : Bytes; P : Big; Id : U16; Width : Big; Flag : Boolean; Rec : out Record_Row; Len : out Big;
       Result : out Outcome)
    with
-     Pre  => P >= 0 and then Width in 0 .. Max_Number_Width,
+     Pre  => P >= 0 and then P <= Content'Length and then Width in 0 .. Max_Number_Width,
      Post => (if not Result.Stopped then Len >= Pair_Len and then Fits (Content'Length, P, Len))
    is
       Value : U32 := 0;
@@ -126,7 +126,7 @@ package body Lw.Heap_Frame is
    procedure Frame_Reference
      (Content : Bytes; P : Big; Id : U16; Rec : out Record_Row; Len : out Big; Result : out Outcome)
    with
-     Pre  => P >= 0,
+     Pre  => P >= 0 and then P <= Content'Length,
      Post => (if not Result.Stopped then Len >= Pair_Len and then Fits (Content'Length, P, Len))
    is
       Value  : U32;
@@ -283,6 +283,38 @@ package body Lw.Heap_Frame is
       Scope_Count := Scope_Count - 1;
    end Close;
 
+   procedure Append
+     (Records      : in out Record_Table;
+      Record_Count : in out Length;
+      Scopes       : in out Words;
+      Scope_Count  : in out Length;
+      Rec          : Record_Row;
+      State        : in out Status)
+   with
+     Pre  => Record_Count <= Records'Length and then Scope_Count <= Scopes'Length,
+     Post => Record_Count <= Records'Length and then Scope_Count <= Scopes'Length
+       and then Record_Count >= Record_Count'Old
+   is
+      Row : U32;
+   begin
+      if Record_Count >= Records'Length then
+         State := No_Room;
+         return;
+      end if;
+      Row := U32 (Record_Count);
+      Records (Record_Count) := Rec;
+      Records (Record_Count).Scope_End := Row + 1;
+      Record_Count := Record_Count + 1;
+      if Opens (Rec.Shape) then
+         if Scope_Count >= Scopes'Length then
+            State := No_Room;
+            return;
+         end if;
+         Scopes (Scope_Count) := Row;
+         Scope_Count := Scope_Count + 1;
+      end if;
+   end Append;
+
    procedure Step
      (Content      : Bytes;
       P            : Big;
@@ -301,7 +333,7 @@ package body Lw.Heap_Frame is
      Pre  => P >= 0 and then P < Content'Length and then Record_Count <= Records'Length
        and then Item_Count <= Items'Length and then Pool_Len <= Pool'Length and then Scope_Count <= Scopes'Length,
      Post => Record_Count <= Records'Length and then Item_Count <= Items'Length and then Pool_Len <= Pool'Length
-       and then Scope_Count <= Scopes'Length
+       and then Scope_Count <= Scopes'Length and then Record_Count >= Record_Count'Old
        and then (if not Result.Stopped and then State = Ok then Advance >= Pair_Len
                    and then Fits (Content'Length, P, Advance))
    is
@@ -310,10 +342,9 @@ package body Lw.Heap_Frame is
       Id      : U16;
       Listed  : Boolean;
       Rec     : Record_Row;
-      Len     : Big := 0;
+      Len     : Big;
       Low     : U8;
       High    : Nibble;
-      Row     : U32;
    begin
       Advance := 0;
       Result := Going;
@@ -393,22 +424,7 @@ package body Lw.Heap_Frame is
       if Result.Stopped or else State /= Ok then
          return;
       end if;
-      if Record_Count >= Records'Length then
-         State := No_Room;
-         return;
-      end if;
-      Row := U32 (Record_Count);
-      Rec.Scope_End := Row + 1;
-      Records (Record_Count) := Rec;
-      Record_Count := Record_Count + 1;
-      if Opens (Rec.Shape) then
-         if Scope_Count >= Scopes'Length then
-            State := No_Room;
-            return;
-         end if;
-         Scopes (Scope_Count) := Row;
-         Scope_Count := Scope_Count + 1;
-      end if;
+      Append (Records, Record_Count, Scopes, Scope_Count, Rec, State);
       Advance := Len;
    end Step;
 

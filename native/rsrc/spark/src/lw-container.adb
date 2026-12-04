@@ -75,11 +75,9 @@ package body Lw.Container is
    is
    begin
       for B in 0 .. Bc - 1 loop
-         pragma Loop_Invariant (for all J in 0 .. B - 1 => Big (Order (J)) = J);
          Key (B) := U64 (Be32 (Image, Io + Entries + B * Entry_Size + Entry_Tag));
-         Order (B) := U32 (B);
       end loop;
-      Sorting.Sort (Order (0 .. Bc - 1), Key (0 .. Bc - 1));
+      Sorting.Sort (Order, Key, Bc);
       for B in 1 .. Bc - 1 loop
          if Key (Big (Order (B))) = Key (Big (Order (B - 1))) then
             State := Not_Rsrc;
@@ -222,11 +220,9 @@ package body Lw.Container is
          return;
       end if;
       for I in 0 .. N - 1 loop
-         pragma Loop_Invariant (for all J in 0 .. I - 1 => Big (Order (J)) = J);
          Key (I) := U64 (Sec_Rel (I));
-         Order (I) := U32 (I);
       end loop;
-      Sorting.Sort (Order (0 .. N - 1), Key (0 .. N - 1));
+      Sorting.Sort (Order, Key, N);
       if Sec_Rel (Big (Order (0))) /= 0 then
          if Data_Offset + Big (Sec_Rel (Big (Order (0)))) > Io then
             State := Not_Rsrc;
@@ -289,20 +285,19 @@ package body Lw.Container is
       Held    : Span;
    begin
       for I in 0 .. N - 1 loop
-         pragma Loop_Invariant (Named <= I and then (for all J in 0 .. Named - 1 => Big (Order (J)) < N));
+         pragma Loop_Invariant (Named <= I);
          Key (I) := U64 (Name_At (I));
          if Name_At (I) /= Unnamed then
-            Order (Named) := U32 (I);
             Named := Named + 1;
          end if;
       end loop;
-      if Named > 0 then
-         Sorting.Sort (Order (0 .. Named - 1), Key (0 .. N - 1));
+      if N > 0 then
+         Sorting.Sort (Order, Key, N);
       end if;
       for K in 0 .. Named - 1 loop
          pragma Loop_Invariant (Pool_Len <= Pool'Length and then At_Name in 0 .. Names);
          R := Big (Order (K));
-         if Big (Name_At (R)) /= At_Name or else At_Name >= Names then
+         if R >= N or else Big (Name_At (R)) /= At_Name or else At_Name >= Names then
             State := Not_Rsrc;
             return;
          end if;

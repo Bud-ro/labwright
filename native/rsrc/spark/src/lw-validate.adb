@@ -32,17 +32,18 @@ package body Lw.Validate is
       end loop;
    end Clear_All;
 
-   procedure Mark_Repeats (Order : in out Words; Count : Big; Key : Keys; Flags : in out Bytes) with
-     Pre => Count in 0 .. Order'Length and then Key'Length <= Flags'Length
-       and then (for all I in 0 .. Count - 1 => Big (Order (I)) < Key'Length)
+   procedure Mark_Repeats (Order : in out Words; Key : Keys; Count : Big; Flags : in out Bytes) with
+     Pre => Count in 0 .. Order'Length and then Count <= Key'Length and then Count <= Flags'Length
    is
    begin
       if Count = 0 then
          return;
       end if;
-      Sorting.Sort (Order (0 .. Count - 1), Key);
+      Sorting.Sort (Order, Key, Count);
       for K in 1 .. Count - 1 loop
-         if Key (Big (Order (K))) = Key (Big (Order (K - 1))) then
+         if Big (Order (K)) < Count and then Big (Order (K - 1)) < Count
+           and then Key (Big (Order (K))) = Key (Big (Order (K - 1)))
+         then
             Flags (Big (Order (K))) := Set;
          end if;
       end loop;
@@ -69,7 +70,6 @@ package body Lw.Validate is
        and then Opaques'Length <= Opaque_Owned'Length
    is
       N      : constant Big := Sections'Length;
-      Starts : Big := 0;
       Named  : Big := 0;
       S      : Section_Row;
       Slot   : Big;
@@ -87,17 +87,17 @@ package body Lw.Validate is
       Clear_All (Heap_Owned, Heaps'Length);
       Clear_All (Opaque_Owned, Opaques'Length);
       for R in 0 .. N - 1 loop
-         pragma Loop_Invariant (Starts <= R and then (for all I in 0 .. Starts - 1 => Big (Order (I)) < N));
-         Key (R) := U64 (Sections (R).Tag);
+         pragma Loop_Invariant (Named <= R);
          if R = 0 or else Sections (R - 1).Tag /= Sections (R).Tag then
-            Order (Starts) := U32 (R);
-            Starts := Starts + 1;
+            Key (R) := U64 (Sections (R).Tag);
+         else
+            Key (R) := Row_Shift + U64 (R);
          end if;
          if Sections (R).Name_Order /= None then
             Named := Named + 1;
          end if;
       end loop;
-      Mark_Repeats (Order, Starts, Key (0 .. N - 1), Tag_Dup);
+      Mark_Repeats (Order, Key, N, Tag_Dup);
       for R in 0 .. N - 1 loop
          S := Sections (R);
          if Tag_Dup (R) = Set then
@@ -117,7 +117,7 @@ package body Lw.Validate is
             end if;
          else
             Slot := Big (S.Name_Order);
-            if Slot >= Named or else Name_Seen (Slot) = Set then
+            if Slot >= Named or else Slot >= N or else Name_Seen (Slot) = Set then
                Why := On_Section (F_Name_Order, R, Rules.Name_Order);
                return;
             end if;
@@ -193,11 +193,9 @@ package body Lw.Validate is
       Why := No_Refusal;
       Clear_All (Dev_Dup, M);
       for I in 0 .. M - 1 loop
-         pragma Loop_Invariant (for all J in 0 .. I - 1 => Big (Order (J)) = J);
          Key (I) := U64 (Deviations (I).Rule) * Row_Shift + U64 (Deviations (I).Row);
-         Order (I) := U32 (I);
       end loop;
-      Mark_Repeats (Order, M, Key (0 .. M - 1), Dev_Dup);
+      Mark_Repeats (Order, Key, M, Dev_Dup);
       for I in 0 .. M - 1 loop
          D := Deviations (I);
          if not Is_Rule (D.Rule) or else Of_Code (D.Rule) not in Deviation_Rule then

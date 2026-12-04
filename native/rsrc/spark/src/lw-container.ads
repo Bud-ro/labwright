@@ -61,7 +61,8 @@ is
      Post => (if State = Ok then Shape.Block_Count >= 1 and then Shape.Block_Count <= Shape.Section_Count
                 and then Shape.Info_Offset >= Data_Offset
                 and then Fits (Image'Length, Shape.Info_Offset, Shape.Info_Size)
-                and then Shape.Names_At <= Shape.Info_Size);
+                and then Shape.Names_At <= Shape.Info_Size and then Shape.Info_Size >= Entries
+                and then Entries + Shape.Block_Count * Entry_Size <= Shape.Info_Size);
 
    procedure Read
      (Image           : Bytes;
