@@ -36,8 +36,9 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 1u
+#define LW_ABI 2u
 #define LW_NONE UINT32_MAX
+#define LW_NO_TABLE UINT16_MAX
 
 typedef struct lw_doc lw_doc;
 typedef struct lw_edit lw_edit;
@@ -132,17 +133,20 @@ typedef enum lw_field_type {
   LW_UNDECODED, /* lw_span of bytes the library stores and writes back but does not understand */
   LW_TEXT,   /* lw_span of text in the encoding the field's doc states */
   LW_ROW,    /* uint32_t row of the table in lw_field.refers, or LW_NONE */
-  LW_ROWS,   /* uint32_t first row and uint32_t count in the table in lw_field.refers */
-  LW_CODE    /* an integer whose values are the keys of the catalogue table in lw_field.refers */
+  LW_ROWS,   /* uint32_t first row and uint32_t count in the table in lw_field.refers: the two
+                members x_first and x_count of a row are one field named x */
+  LW_CODE,   /* an integer whose values are the keys of the catalogue table in lw_field.refers */
+  LW_CSTR    /* const char *, in catalogue rows only */
 } lw_field_type;
 
 typedef struct lw_field {
   const char *name;
   const char *doc;
   uint16_t offset;  /* in bytes from the start of the row */
+  uint16_t size;    /* in bytes */
   uint8_t type;     /* lw_field_type */
   uint8_t is_key;   /* this field is what lw_find matches */
-  uint16_t refers;  /* a table, for LW_ROW, LW_ROWS and LW_CODE */
+  uint16_t refers;  /* a table, for LW_ROW, LW_ROWS and LW_CODE; otherwise LW_NO_TABLE */
 } lw_field;
 
 typedef struct lw_table_info {
@@ -165,8 +169,9 @@ uint32_t lw_abi(void);
 /* Tables                                                                                     */
 /* ======================================================================================== */
 
-/* Every row type is a struct without padding, laid out the same on every platform the library
- * builds for. Integers are in the machine's byte order whatever the file's.
+/* Every row type is a struct without padding. Stored and derived rows are laid out the same on
+ * every platform; catalogue rows hold C strings and so follow the platform's pointer size.
+ * Integers are in the machine's byte order whatever the file's.
  *
  * How the tables hang together:
  *
@@ -281,14 +286,14 @@ typedef enum lw_record_shape {
   LW_RECORD_LIST,         /* opens a list scope.   value: first row of LW_T_ITEM. extent: item count */
   LW_RECORD_NUMBER,       /* an attribute.         value: the number.         extent: bytes it took, 0 to 4 */
   LW_RECORD_BYTES,        /* an attribute.         value: offset in the pool. extent: length */
-  LW_RECORD_REFERENCE,    /* names another object. value: its oid */
-  LW_RECORD_TOKEN         /* two bytes that open nothing. */
+  LW_RECORD_REFERENCE,    /* names another object. value: its oid. extent: 0 */
+  LW_RECORD_TOKEN         /* two bytes that open nothing. value: the first of them */
 } lw_record_shape;
 
 /* Bits of lw_record.form. All are clear in a record written the usual way. */
 typedef enum lw_record_form {
   LW_FORM_LONG_LENGTH = 1,  /* a length that fits one byte is written in three */
-  LW_FORM_WIDE_OID = 2,     /* an oid that fits two bytes is written in six */
+  LW_FORM_WIDE_OID = 2,     /* the oid of an object or reference fits two bytes and is written in six */
   LW_FORM_UNCLOSED = 4,     /* the scope this record opens is never closed */
   LW_FORM_OPCODE = 8,       /* LW_RECORD_BYTES whose id is an opcode, not an attribute id */
   LW_FORM_FLAG_SET = 16,    /* LW_RECORD_NUMBER of no bytes that stands for 1, not 0 */
@@ -307,7 +312,12 @@ typedef struct lw_record {
   uint32_t extent;        /* by shape */
 } lw_record;
 
-typedef enum lw_item_kind { LW_ITEM_NUMBER, LW_ITEM_OID, LW_ITEM_WIDE_OID } lw_item_kind;
+typedef enum lw_item_kind {
+  LW_ITEM_NUMBER,
+  LW_ITEM_OID,            /* written in two bytes */
+  LW_ITEM_WIDE_OID,       /* written in six */
+  LW_ITEM_NUMBER_FA       /* a number under the item tag 0xfa, whose difference from LW_ITEM_NUMBER is not known */
+} lw_item_kind;
 
 typedef struct lw_item {
   uint32_t value;
