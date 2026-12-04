@@ -16,4 +16,5 @@ comptime {
 
 test {
     _ = @import("tests.zig");
+    _ = @import("tests_diagram.zig");
 }

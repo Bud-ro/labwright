@@ -1,0 +1,401 @@
+const std = @import("std");
+const testing = std.testing;
+const rows = @import("rows.zig");
+const abi = @import("abi.zig");
+const tests = @import("tests.zig");
+const graph = @import("graph.zig");
+const nodes = @import("nodes.zig");
+const wires = @import("wires.zig");
+const structures = @import("structures.zig");
+const constants = @import("constants.zig");
+const draw = @import("draw.zig");
+const route = @import("route.zig");
+const Doc = @import("doc.zig").Doc;
+const Table = rows.Table;
+const gpa = testing.allocator;
+const class = graph.class;
+const none = rows.none;
+
+const object_id = 0x01;
+const close_lead = 0x08;
+const open_lead = 0x10;
+const reference_lead = 0x14;
+const counted_lead = 0xc4;
+const number_tag = 0xfe;
+const oid_tag = 0xfd;
+const bounds_opcode = 0x2d;
+const page_shift = 8;
+const nibble_shift = 4;
+const attribute_low = 4;
+const group_item = [_]u8{ 0x01, number_tag, 0x00, 0x00 };
+
+const H = struct {
+    b: std.ArrayList(u8) = .empty,
+
+    fn deinit(h: *H) void {
+        h.b.deinit(gpa);
+    }
+
+    fn put(h: *H, bytes: []const u8) !void {
+        try h.b.appendSlice(gpa, bytes);
+    }
+
+    fn open(h: *H, code: u16, oid: u16) !void {
+        try h.put(&.{ open_lead, object_id, 0x02, number_tag, @truncate(code >> 8), @truncate(code), oid_tag, @truncate(oid >> 8), @truncate(oid) });
+    }
+
+    fn close(h: *H, id_byte: u8) !void {
+        try h.put(&.{ close_lead, id_byte });
+    }
+
+    fn end(h: *H) !void {
+        try h.close(object_id);
+    }
+
+    fn group(h: *H, id_byte: u8) !void {
+        try h.put(&.{ open_lead, id_byte });
+        try h.put(&group_item);
+    }
+
+    fn number(h: *H, id: u16, width: u8, value: u32) !void {
+        const nibble: u8 = width * 2;
+        try h.put(&.{ nibble << nibble_shift | (attribute_low + @as(u8, @truncate(id >> page_shift))), @truncate(id) });
+        var k = width;
+        while (k > 0) {
+            k -= 1;
+            try h.b.append(gpa, @truncate(value >> @intCast(8 * k)));
+        }
+    }
+
+    fn counted(h: *H, id: u16, payload: []const u8) !void {
+        try h.put(&.{ counted_lead + @as(u8, @truncate(id >> page_shift)), @truncate(id), @intCast(payload.len) });
+        try h.put(payload);
+    }
+
+    fn opcode(h: *H, op: u8, payload: []const u8) !void {
+        try h.put(&.{ counted_lead, op, @intCast(payload.len) });
+        try h.put(payload);
+    }
+
+    fn rect(h: *H, id: ?u16, top: i16, left: i16, bottom: i16, right: i16) !void {
+        var p: [8]u8 = undefined;
+        std.mem.writeInt(i16, p[0..2], top, .big);
+        std.mem.writeInt(i16, p[2..4], left, .big);
+        std.mem.writeInt(i16, p[4..6], bottom, .big);
+        std.mem.writeInt(i16, p[6..8], right, .big);
+        if (id) |x| try h.counted(x, &p) else try h.opcode(bounds_opcode, &p);
+    }
+
+    fn ref(h: *H, id: u16, oid: u16) !void {
+        try h.put(&.{ reference_lead + @as(u8, @truncate(id >> page_shift)), @truncate(id), 0x01, oid_tag, @truncate(oid >> 8), @truncate(oid) });
+    }
+
+    fn holder(h: *H, oid: u16, terminal: u16, flags: u32, top: i16, left: i16) !void {
+        try h.open(class.terminal_holder, oid);
+        try h.number(obj_flags, 4, flags);
+        try h.ref(graph.ref_kind.dco, terminal);
+        try h.open(primitive_terminal, terminal);
+        try h.rect(graph.attr.term_bounds, top, left, top + 8, left + 8);
+        try h.ref(graph.ref_kind.child, oid);
+        try h.end();
+        try h.end();
+    }
+};
+
+const obj_flags = 0x0cb;
+const primitive_terminal = 0x30;
+const sink = 0x8000;
+const add_id = 1050;
+const signal_dbl = 0x10a;
+const route_right = 0x08;
+
+fn rowsOf(comptime T: type, d: *const Doc, t: Table) []const T {
+    var n: u32 = 0;
+    const p = abi.lw_rows(d, t.id(), &n) orelse return &.{};
+    const base: [*]const T = @ptrCast(@alignCast(p));
+    return base[0..n];
+}
+
+fn image(bd: []const u8, fp: ?[]const u8) !*Doc {
+    const body = try tests.heapBody(bd);
+    defer gpa.free(body);
+    var sections: [2]tests.Section = undefined;
+    sections[0] = .{ .tag = "BDHb", .payload = body };
+    var n: usize = 1;
+    var panel: ?[]u8 = null;
+    defer if (panel) |p| gpa.free(p);
+    if (fp) |f| {
+        panel = try tests.heapBody(f);
+        sections[1] = .{ .tag = "FPHb", .payload = panel.? };
+        n = 2;
+    }
+    const bytes = try (tests.Image{ .sections = sections[0..n] }).build();
+    defer gpa.free(bytes);
+    return tests.parseBytes(bytes);
+}
+
+fn twoPrimitives(h: *H) !void {
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.primitive, 10);
+    try h.rect(null, 0, 0, 32, 32);
+    try h.number(graph.attr.prim_res_id, 2, add_id);
+    try h.holder(11, 12, sink, 2, 0);
+    try h.holder(13, 14, 0, 2, 24);
+    try h.end();
+    try h.open(class.primitive, 30);
+    try h.rect(null, 0, 100, 32, 132);
+    try h.holder(31, 32, sink, 2, 0);
+    try h.end();
+    try h.open(class.signal, 20);
+    try h.ref(graph.ref_kind.child, 13);
+    try h.ref(graph.ref_kind.child, 31);
+    try h.number(graph.attr.last_signal_kind, 2, signal_dbl);
+    try h.counted(graph.attr.wire_table, &.{ 2, route_right });
+    try h.end();
+}
+
+test "nodes hold their terminals in holder order, with direction, attach point and wire" {
+    var h: H = .{};
+    defer h.deinit();
+    try twoPrimitives(&h);
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ns = rowsOf(rows.Node, d, .node);
+    const ts = rowsOf(rows.Terminal, d, .terminal);
+    const objects = rowsOf(rows.Object, d, .object);
+    try testing.expectEqual(2, ns.len);
+    try testing.expectEqual(@backingInt(nodes.Kind.primitive), ns[0].kind);
+    try testing.expectEqual(add_id, ns[0].what);
+    try testing.expectEqual(none, ns[0].frame);
+    try testing.expectEqual(2, ns[0].terminals_count);
+    try testing.expectEqual(none, ns[1].what);
+    try testing.expectEqual(3, ts.len);
+    try testing.expectEqual(11, objects[ts[0].object].oid);
+    try testing.expectEqual(@backingInt(nodes.Direction.sink), ts[0].direction);
+    try testing.expectEqual(@backingInt(nodes.Direction.source), ts[1].direction);
+    try testing.expectEqual(1, ts[1].index);
+    try testing.expectEqual(14, objects[ts[1].stands_for].oid);
+    try testing.expectEqual(1, ts[1].has_attach);
+    try testing.expectEqual([2]i32{ 28, 6 }, ts[1].attach);
+    try testing.expectEqual([4]i32{ 24, 2, 32, 10 }, ts[1].rect);
+    try testing.expectEqual([2]i32{ 104, 6 }, ts[2].attach);
+    try testing.expectEqual(0, ts[1].wire);
+    try testing.expectEqual(none, ts[0].wire);
+}
+
+test "a wire has its ends in record order, its source by the sink rule and its route placed as segments" {
+    var h: H = .{};
+    defer h.deinit();
+    try twoPrimitives(&h);
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ws = rowsOf(rows.Wire, d, .wire);
+    const es = rowsOf(rows.WireEnd, d, .wire_end);
+    const ss = rowsOf(rows.WireSegment, d, .wire_segment);
+    try testing.expectEqual(1, ws.len);
+    try testing.expectEqual(0x0a, ws[0].type_code);
+    try testing.expectEqual(0, ws[0].dimensions);
+    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].fidelity);
+    try testing.expectEqual(2, ws[0].ends_count);
+    try testing.expectEqual(13, es[0].oid);
+    try testing.expectEqual(31, es[1].oid);
+    try testing.expectEqual(1, es[0].terminal);
+    try testing.expectEqual(ws[0].ends_first, ws[0].source);
+    try testing.expectEqual(1, ss.len);
+    try testing.expectEqual([2]i32{ 28, 6 }, ss[0].from);
+    try testing.expectEqual([2]i32{ 104, 6 }, ss[0].to);
+}
+
+test "a branching route forks at its junctions" {
+    var t: route.Branch = .{ .point_count = 0, .modes = &.{} };
+    const table = [_]u8{ 4, 0, 0x08, 0x05, 0x03, 10, 5, 7 };
+    try testing.expect(route.decodeBranch(&table, &t));
+    var tree: route.Tree = .{};
+    route.walkBranch(&t, .{ .x = 0, .y = 0 }, &tree);
+    try testing.expectEqual(2, tree.runs);
+    try testing.expectEqual(1, tree.n_junctions);
+    try testing.expectEqual(route.Point{ .x = 10, .y = 0 }, tree.junctions[0]);
+    try testing.expectEqual(route.Point{ .x = 10, .y = 5 }, tree.leaf(0));
+    try testing.expectEqual(route.Point{ .x = 17, .y = 0 }, tree.leaf(1));
+    try testing.expect(!route.decodeBranch(&.{ 3, 0, 0x08, 0x04, 1, 1 }, &t));
+}
+
+test "a two-endpoint route walks its bends and closes on the far end" {
+    var t: route.Two = .{ .point_count = 0, .direction = null };
+    try testing.expect(route.decodeTwo(&.{ 4, route_right, 0, 1, 20, 0xff, 0x00, 0x05 }, &t));
+    try testing.expectEqual(2, t.n_lengths);
+    var b: route.Bends = .{ .direction = .right, .closing_horizontal = false, .closing_sign = 0 };
+    try testing.expect(route.closed(&t, .{ .x = 0, .y = 0 }, .{ .x = 10, .y = 5 }, &b));
+    try testing.expectEqualSlices(route.Point, &.{ .{ .x = 0, .y = 0 }, .{ .x = 20, .y = 0 }, .{ .x = 20, .y = 5 }, .{ .x = 10, .y = 5 } }, b.slice());
+    try testing.expect(!route.closed(&t, .{ .x = 0, .y = 0 }, .{ .x = 30, .y = 5 }, &b));
+    try testing.expectEqual(null, wires.arrayDims(0x237));
+    try testing.expectEqual(2, wires.arrayDims(0x30a));
+}
+
+fn caseStructure(h: *H) !void {
+    try h.open(class.case_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.number(graph.attr.d_idx, 1, 1);
+    try h.number(graph.attr.select_default_case, 1, structures.no_default_frame);
+    try h.group(graph.group.selector_ranges);
+    try h.group(0x19);
+    try h.number(0x023, 1, 0);
+    try h.close(0x19);
+    try h.group(0x19);
+    try h.number(0x01f, 1, 0xff);
+    try h.number(0x020, 1, 5);
+    try h.number(0x021, 1, 1);
+    try h.number(0x022, 1, 1);
+    try h.number(0x023, 1, 1);
+    try h.close(0x19);
+    try h.close(graph.group.selector_ranges);
+    try h.open(class.frame, 51);
+    try h.open(class.primitive, 53);
+    try h.rect(null, 10, 10, 42, 42);
+    try h.end();
+    try h.end();
+    try h.open(class.frame, 52);
+    try h.open(class.primitive, 54);
+    try h.rect(null, 10, 10, 42, 42);
+    try h.end();
+    try h.end();
+    try h.end();
+}
+
+test "a case structure has its frames, the frame shown, no default and its selector ranges" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try caseStructure(&h);
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ss = rowsOf(rows.Structure, d, .structure);
+    const fs = rowsOf(rows.Frame, d, .frame);
+    const rs = rowsOf(rows.CaseRange, d, .case_range);
+    const ns = rowsOf(rows.Node, d, .node);
+    try testing.expectEqual(1, ss.len);
+    try testing.expectEqual(@backingInt(structures.Kind.case), ss[0].kind);
+    try testing.expectEqual(2, ss[0].frames_count);
+    try testing.expectEqual(1, ss[0].shown);
+    try testing.expectEqual(none, ss[0].default_frame);
+    try testing.expectEqual(2, rs.len);
+    try testing.expectEqual(1, fs[0].ranges_count);
+    try testing.expectEqual(@backingInt(structures.Bound.single), rs[0].low_bound);
+    try testing.expectEqual(-1, rs[1].low);
+    try testing.expectEqual(5, rs[1].high);
+    try testing.expectEqual(@backingInt(structures.Bound.inclusive), rs[1].high_bound);
+    try testing.expectEqual(1, fs[1].index);
+    try testing.expectEqual(@backingInt(nodes.Kind.structure), ns[0].kind);
+    try testing.expectEqual(0, ns[0].what);
+    try testing.expectEqual(1, ns[2].frame);
+}
+
+test "what a viewer shows leaves out the frames a structure hides, shallowest first" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try caseStructure(&h);
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ds = rowsOf(rows.Draw, d, .draw);
+    const objects = rowsOf(rows.Object, d, .object);
+    var oids: [8]u32 = undefined;
+    for (ds, 0..) |x, i| oids[i] = objects[x.object].oid;
+    try testing.expectEqualSlices(u32, &.{ 50, 54 }, oids[0..ds.len]);
+    try testing.expectEqual(0, ds[0].flags & draw.Flags.disabled);
+}
+
+test "a constant without a type is read by a guess from the class that draws it" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.wire, 40);
+    try h.open(class.terminal_holder, 41);
+    try h.open(class.constant, 42);
+    try h.number(graph.attr.const_value, 2, 5);
+    try h.open(class.numeric, 43);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ks = rowsOf(rows.Constant, d, .constant);
+    const ns = rowsOf(rows.Node, d, .node);
+    const ts = rowsOf(rows.Terminal, d, .terminal);
+    try testing.expectEqual(1, ks.len);
+    try testing.expectEqual(@backingInt(constants.Kind.integer), ks[0].kind);
+    try testing.expectEqual(0, ks[0].by_type);
+    try testing.expectEqual(5, ks[0].integer);
+    try testing.expectEqual(@backingInt(nodes.Kind.constant), ns[0].kind);
+    try testing.expectEqual(0, ns[0].what);
+    try testing.expectEqual(1, ts.len);
+}
+
+test "a control has its display, range and indicator bit, and the diagram node that stands for it" {
+    var bd: H = .{};
+    defer bd.deinit();
+    try bd.open(class.root, 1);
+    try bd.open(class.frame, 2);
+    try bd.open(class.panel_terminal, 60);
+    try bd.rect(null, 0, 0, 16, 32);
+    try bd.ref(graph.ref_kind.dco, 100);
+    try bd.end();
+    try bd.end();
+    try bd.end();
+    var fp: H = .{};
+    defer fp.deinit();
+    try fp.open(graph.panel_class.dco, 100);
+    try fp.number(obj_flags, 1, graph.flag.indicator);
+    try fp.open(graph.panel_class.numeric, 101);
+    var buf: [8]u8 = undefined;
+    std.mem.writeInt(u64, &buf, @bitCast(@as(f64, -2.5)), .big);
+    try fp.counted(graph.attr.std_num_min, &buf);
+    std.mem.writeInt(u64, &buf, @bitCast(@as(f64, 10)), .big);
+    try fp.counted(graph.attr.std_num_max, &buf);
+    try fp.end();
+    try fp.end();
+    const d = try image(bd.b.items, fp.b.items);
+    defer d.release();
+    const cs = rowsOf(rows.Control, d, .control);
+    const ns = rowsOf(rows.Node, d, .node);
+    const objects = rowsOf(rows.Object, d, .object);
+    try testing.expectEqual(1, cs.len);
+    try testing.expectEqual(101, objects[cs[0].display].oid);
+    try testing.expectEqual(1, cs[0].indicator);
+    try testing.expectEqual(1, cs[0].has_range);
+    try testing.expectEqual(-2.5, cs[0].minimum);
+    try testing.expectEqual(10, cs[0].maximum);
+    try testing.expectEqual(none, cs[0].pane_terminal);
+    try testing.expectEqual(0, cs[0].diagram_terminal);
+    try testing.expectEqual(@backingInt(nodes.Kind.panel_terminal), ns[0].kind);
+    try testing.expectEqual(0, ns[0].what);
+}
+
+test "the primitive catalogues are read with no document" {
+    var n: u32 = 0;
+    const ps: [*]const rows.Primitive = @ptrCast(@alignCast(abi.lw_rows(null, Table.primitive.id(), &n).?));
+    var found = false;
+    for (ps[0..n]) |p| {
+        if (p.id == add_id) found = std.mem.eql(u8, std.mem.span(p.name), "Add");
+    }
+    try testing.expect(found);
+    try testing.expectEqual(add_id, ps[abi.lw_find(null, Table.primitive.id(), add_id)].id);
+    const ts: [*]const rows.PrimitiveTerminal = @ptrCast(@alignCast(abi.lw_rows(null, Table.primitive_terminal.id(), &n).?));
+    try testing.expect(n > 0);
+    for (ts[0..n]) |t| try testing.expect(abi.lw_find(null, Table.primitive.id(), t.id) != none);
+}

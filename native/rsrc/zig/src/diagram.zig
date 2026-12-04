@@ -1,0 +1,112 @@
+const std = @import("std");
+const rows = @import("rows.zig");
+const doc_file = @import("doc.zig");
+const graph = @import("graph.zig");
+const attach = @import("attach.zig");
+const structures = @import("structures.zig");
+const constants = @import("constants.zig");
+const controls = @import("controls.zig");
+const nodes = @import("nodes.zig");
+const wires = @import("wires.zig");
+const draw = @import("draw.zig");
+const Doc = doc_file.Doc;
+const Block = doc_file.Block;
+const Table = rows.Table;
+const gpa = doc_file.gpa;
+const none = rows.none;
+
+const tags = struct {
+    const vctp = rows.fourcc("VCTP");
+};
+
+pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw };
+
+pub const Result = struct {
+    blocks: [tables.len]?*Block = @splat(null),
+
+    pub fn release(r: *Result) void {
+        for (r.blocks) |b| if (b) |x| x.release();
+    }
+};
+
+fn viPool(doc: *const Doc) ?rows.TypePool {
+    for (doc.get(.section)) |s| {
+        if (s.tag != tags.vctp) continue;
+        if (s.body_table != Table.type_pool.id()) return null;
+        return doc.get(.type_pool)[s.body];
+    }
+    return null;
+}
+
+fn block(comptime T: type, items: []const T) error{OutOfMemory}!*Block {
+    const owned = try gpa.alloc(T, items.len);
+    @memcpy(owned, items);
+    return Block.fromSlice(T, owned);
+}
+
+pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
+    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
+    defer ctx.deinit();
+    var x = try attach.build(&ctx);
+    defer x.deinit();
+    var s = try structures.build(&ctx);
+    defer s.deinit();
+    var k = try constants.build(&ctx, viPool(doc));
+    defer k.deinit();
+    var p = try controls.build(&ctx);
+    defer p.deinit();
+    var n = try nodes.build(&ctx, &x, &s, &k);
+    defer n.deinit();
+    var w = try wires.build(&ctx, &x);
+    defer w.deinit();
+    for (w.ends.items) |*e| {
+        if (e.object == none) continue;
+        e.terminal = n.terminal_of[e.object];
+        if (e.terminal != none and n.terminals.items[e.terminal].wire == none) n.terminals.items[e.terminal].wire = e.wire;
+    }
+    for (w.wires.items) |*wire| {
+        var source: u32 = none;
+        var sources: u32 = 0;
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count], 0..) |e, i| {
+            if (e.object == none) continue;
+            if (!nodes.isSink(&ctx, e.object)) {
+                sources += 1;
+                source = wire.ends_first + @as(u32, @intCast(i));
+            }
+        }
+        if (sources == 1) wire.source = source;
+    }
+    for (n.nodes.items, 0..) |*node, row| {
+        if (node.kind != @backingInt(nodes.Kind.panel_terminal)) continue;
+        const r = node.object;
+        if (ctx.firstRef(r, graph.ref_kind.dco)) |oid| {
+            const d = ctx.find(oid);
+            if (d != none) node.what = p.control_of[d];
+        }
+        var it = ctx.refsOf(r, graph.ref_kind.dco);
+        while (it.next()) |oid| {
+            const d = ctx.find(oid);
+            if (d == none or p.control_of[d] == none) continue;
+            p.rows[p.control_of[d]].diagram_terminal = @intCast(row);
+        }
+    }
+    var out: Result = .{};
+    errdefer out.release();
+    out.blocks[10] = try Block.fromSlice(rows.Draw, try draw.build(&ctx, &x, &k, &w));
+    out.blocks[0] = try block(rows.Node, n.nodes.items);
+    out.blocks[1] = try block(rows.Terminal, n.terminals.items);
+    out.blocks[2] = try block(rows.Wire, w.wires.items);
+    out.blocks[3] = try block(rows.WireEnd, w.ends.items);
+    out.blocks[4] = try block(rows.WireSegment, w.segments.items);
+    out.blocks[5] = try block(rows.Structure, s.structures.items);
+    out.blocks[6] = try block(rows.Frame, s.frames.items);
+    out.blocks[7] = try block(rows.CaseRange, s.ranges.items);
+    out.blocks[8] = try block(rows.Constant, k.rows);
+    out.blocks[9] = try block(rows.Control, p.rows);
+    return out;
+}
+
+pub fn isDiagramTable(t: Table) bool {
+    for (tables) |x| if (x == t) return true;
+    return false;
+}

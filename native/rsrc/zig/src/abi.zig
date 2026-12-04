@@ -8,6 +8,8 @@ const parse = @import("parse.zig");
 const emit = @import("emit.zig");
 const edit = @import("edit.zig");
 const derived = @import("derived.zig");
+const diagram = @import("diagram.zig");
+const primitives = @import("primitives.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -36,6 +38,30 @@ fn computeObjects(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     d.tables[Table.object.id()] = objects;
     d.tables[Table.reference.id()] = references;
 }
+
+fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var result = try diagram.compute(d);
+    for (diagram.tables, &result.blocks) |t, *b| {
+        d.tables[t.id()] = b.*;
+        b.* = null;
+    }
+}
+
+const primitive_terminals = blk: {
+    @setEvalBranchQuota(1_000_000);
+    var n: usize = 0;
+    for (primitives.offsets) |o| {
+        if (o.key >= 0) n += 1;
+    }
+    var out: [n]rows.PrimitiveTerminal = undefined;
+    var i: usize = 0;
+    for (primitives.offsets) |o| {
+        if (o.key < 0) continue;
+        out[i] = .{ .id = @intCast(o.key), .terminal = o.terminal, .size = .{ o.width, o.height }, .offset = .{ o.dx, o.dy } };
+        i += 1;
+    }
+    break :blk out;
+};
 
 fn computeExtents(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     const list = try emit.extents(d);
@@ -84,12 +110,24 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
             n = heap_catalogue.attributes.len;
             return &heap_catalogue.attributes;
         },
+        .primitive => {
+            n = primitives.primitives.len;
+            return &primitives.primitives;
+        },
+        .primitive_terminal => {
+            n = primitive_terminals.len;
+            return &primitive_terminals;
+        },
         else => {},
     }
     const d = doc orelse return null;
     switch (t) {
         .object, .reference => mut(d).objects_once.run(mut(d), computeObjects),
         .extent => mut(d).extents_once.run(mut(d), computeExtents),
+        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw => {
+            mut(d).objects_once.run(mut(d), computeObjects);
+            mut(d).graph_once.run(mut(d), computeGraph);
+        },
         else => {},
     }
     const block = d.tables[table] orelse return null;

@@ -17,7 +17,7 @@ enum { D_SEC_REL = 12, B_COUNT_MINUS1 = 4, B_DESC_REL = 8 };
 enum { ENV_STREAM_AT = 4, ENV_MIN_LEN = 10, ZLIB_CMF = 0x78, ZLIB_CHECK = 31, ZLIB_FDICT = 0x20 };
 enum { MAX_DECLARED = 64u << 20, MAX_EXPANSION = 1032, PAD_UNIT = 4, MAX_DEPTH = 8 };
 enum { PNG_SIG_LEN = 8, PNG_TYPE_AT = 4, PNG_DATA_AT = 8, PNG_CRC_LEN = 4 };
-enum { CHECK_INFLATED = 1, CHECK_REPARSE, CHECK_STORED, CHECK_EDIT, CHECK_NESTED, CHECK_REFERENCE, CHECK_EXTENTS, CHECK_COUNT };
+enum { CHECK_INFLATED = 1, CHECK_REPARSE, CHECK_STORED, CHECK_EDIT, CHECK_NESTED, CHECK_REFERENCE, CHECK_EXTENTS, CHECK_DERIVED, CHECK_COUNT };
 enum { MAX_TAGS = 4096, MAX_REPORTED = 40, MAX_REASONS = 64, MAX_RULES = 256 };
 enum { TAG_BDHB = 0x42444862u, TAG_FPHB = 0x46504862u };
 
@@ -430,6 +430,68 @@ static int extents_nest(const lw_doc *doc, size_t image_len) {
   return ok;
 }
 
+static double derived_seconds[LW_T_COUNT_];
+static uint64_t derived_rows[LW_T_COUNT_];
+
+static double seconds_between(const struct timespec *a, const struct timespec *b) {
+  return (double)(b->tv_sec - a->tv_sec) + (double)(b->tv_nsec - a->tv_nsec) / 1e9;
+}
+
+static int derived_in_range(const lw_doc *doc) {
+  size_t pool_len = 0;
+  lw_pool(doc, &pool_len);
+  int ok = 1;
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    const lw_table_info *info = lw_describe(t);
+    if (info->layer != LW_DERIVED) continue;
+    uint32_t n = 0;
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    const uint8_t *rows = lw_rows(doc, t, &n);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    derived_seconds[t] += seconds_between(&t0, &t1);
+    derived_rows[t] += n;
+    if (n && !rows) ok = 0;
+    for (uint32_t r = 0; r < n && ok; r++) {
+      const uint8_t *row = rows + (size_t)r * info->row_size;
+      for (uint16_t i = 0; i < info->field_count && ok; i++) {
+        const lw_field *f = &info->fields[i];
+        uint32_t a, b;
+        uint16_t u16;
+        switch (f->type) {
+          case LW_ROW:
+          case LW_ROWS: {
+            uint32_t limit = 0;
+            lw_rows(doc, f->refers, &limit);
+            memcpy(&a, row + f->offset, 4);
+            if (f->type == LW_ROW) {
+              if (a != LW_NONE && a >= limit) ok = 0;
+            } else {
+              memcpy(&b, row + f->offset + 4, 4);
+              if ((uint64_t)a + b > limit) ok = 0;
+            }
+            break;
+          }
+          case LW_SPAN:
+          case LW_UNDECODED:
+          case LW_TEXT:
+            memcpy(&a, row + f->offset, 4);
+            memcpy(&b, row + f->offset + 4, 4);
+            if ((uint64_t)a + b > pool_len) ok = 0;
+            break;
+          case LW_TABLE:
+            memcpy(&u16, row + f->offset, 2);
+            if (u16 >= lw_table_count()) ok = 0;
+            break;
+          default:
+            break;
+        }
+      }
+    }
+  }
+  return ok;
+}
+
 static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const char *path, int depth) {
   int failed = 0;
   S.documents++;
@@ -445,6 +507,10 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
   uint8_t *e1 = emit_alloc(doc, LW_EMIT_INFLATED, &e1_len);
   if (!same(e1, e1_len, expected.p, expected.len)) {
     fail(path, depth, CHECK_INFLATED, "emit inflated differs from the reference inflation");
+    failed = 1;
+  }
+  if (!derived_in_range(doc)) {
+    fail(path, depth, CHECK_DERIVED, "a derived row names a row or byte outside its document");
     failed = 1;
   }
   if (!extents_nest(doc, e1_len)) {
@@ -546,6 +612,7 @@ static const uint8_t *image_of(const uint8_t *bytes, size_t len, size_t *image_l
 
 static double parse_seconds;
 static int parse_only;
+static int derived_only;
 
 static void check_file(const char *path) {
   size_t len = 0;
@@ -563,7 +630,12 @@ static void check_file(const char *path) {
   if (st == LW_OUT_OF_MEMORY) S.out_of_memory++;
   if (st == LW_OK) {
     S.accepted++;
-    if (!parse_only) {
+    if (derived_only) {
+      if (!derived_in_range(doc)) {
+        fail(path, 0, CHECK_DERIVED, "a derived row names a row or byte outside its document");
+        S.failed_files++;
+      }
+    } else if (!parse_only) {
       size_t image_len = 0;
       const uint8_t *img = image_of(bytes, len, &image_len);
       if (!img || check_doc(doc, img, image_len, path, 0)) S.failed_files++;
@@ -631,7 +703,8 @@ static const char *rule_name(uint32_t rule) {
 
 static void summary(double wall) {
   static const char *names[CHECK_COUNT] = {"", "emit inflated = reference", "reparse emits the same", "stored round trip",
-                                           "identity edit", "nested documents", "reference accepts", "extents nest in the image"};
+                                           "identity edit", "nested documents", "reference accepts", "extents nest in the image",
+                                           "derived rows in range"};
   printf("files %" PRIu64 "  accepted %" PRIu64 "  not_rsrc %" PRIu64 "  too_large %" PRIu64 "  out_of_memory %" PRIu64 "\n",
          S.files, S.accepted, S.not_rsrc, S.too_large, S.out_of_memory);
   printf("documents checked %" PRIu64 " (nested %" PRIu64 ")  files failing %" PRIu64 "\n", S.documents, S.nested, S.failed_files);
@@ -657,7 +730,15 @@ static void summary(double wall) {
            S.tags[i].total ? 100.0 * (double)S.tags[i].undecoded / (double)S.tags[i].total : 0.0);
   }
   printf("%-6s %10s %8s %14" PRIu64 " %14" PRIu64 " %7.2f%%\n", "all", "", "", total, und, total ? 100.0 * (double)und / (double)total : 0.0);
-  printf("parse time %.3f s  wall %.3f s\n", parse_seconds, wall);
+  double derived = 0;
+  for (uint16_t t = 0; t < lw_table_count(); t++) derived += derived_seconds[t];
+  printf("parse time %.3f s  derived time %.3f s  wall %.3f s\n", parse_seconds, derived, wall);
+  if (derived > 0) {
+    printf("derived tables, in the order requested:");
+    for (uint16_t t = 0; t < lw_table_count(); t++)
+      if (lw_describe(t)->layer == LW_DERIVED) printf(" %s %" PRIu64 " rows %.3f s;", lw_describe(t)->name, derived_rows[t], derived_seconds[t]);
+    printf("\n");
+  }
 }
 
 static void print_bytes(const uint8_t *p, uint32_t len) {
@@ -842,8 +923,9 @@ int main(int argc, char **argv) {
   compute_has_undecoded();
   if (argc == 3 && !strcmp(argv[1], "--dump")) return dump(argv[2]);
   if (argc == 3 && !strcmp(argv[1], "--parse-only")) parse_only = 1;
-  if (argc != 2 && !parse_only) {
-    fprintf(stderr, "usage: %s CORPUS_DIR | --dump FILE | --parse-only CORPUS_DIR\n", argv[0]);
+  if (argc == 3 && !strcmp(argv[1], "--derived-only")) derived_only = 1;
+  if (argc != 2 && !parse_only && !derived_only) {
+    fprintf(stderr, "usage: %s CORPUS_DIR | --dump FILE | --parse-only CORPUS_DIR | --derived-only CORPUS_DIR\n", argv[0]);
     return 2;
   }
   struct timespec t0, t1;

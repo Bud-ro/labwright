@@ -12,9 +12,9 @@ const Doc = doc_file.Doc;
 const Table = rows.Table;
 const gpa = testing.allocator;
 
-const Section = struct { tag: *const [4]u8, id: i32 = 0, name: ?[]const u8 = null, payload: []const u8 };
+pub const Section = struct { tag: *const [4]u8, id: i32 = 0, name: ?[]const u8 = null, payload: []const u8 };
 
-const Image = struct {
+pub const Image = struct {
     sections: []const Section,
     copy: ?[parse.header_len]u8 = null,
     reserved: [3]u32 = parse.info.reserved_words,
@@ -22,7 +22,7 @@ const Image = struct {
     trailing: []const u8 = "",
     word16: u32 = 0,
 
-    fn build(img: Image) ![]u8 {
+    pub fn build(img: Image) ![]u8 {
         var out: std.ArrayList(u8) = .empty;
         errdefer out.deinit(gpa);
         try out.appendNTimes(gpa, 0, parse.header_len);
@@ -91,14 +91,14 @@ fn be(out: *std.ArrayList(u8), v: u32) !void {
     try out.appendSlice(gpa, &w);
 }
 
-fn heapBody(records: []const u8) ![]u8 {
+pub fn heapBody(records: []const u8) ![]u8 {
     const body = try gpa.alloc(u8, heap.length_word + records.len);
     std.mem.writeInt(u32, body[0..4], @intCast(records.len), .big);
     @memcpy(body[4..], records);
     return body;
 }
 
-fn parseBytes(bytes: []const u8) !*Doc {
+pub fn parseBytes(bytes: []const u8) !*Doc {
     var d: *Doc = undefined;
     try testing.expectEqual(rows.Status.ok, abi.lw_parse(bytes.ptr, bytes.len, &d));
     return d;

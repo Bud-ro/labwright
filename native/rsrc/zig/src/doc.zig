@@ -122,10 +122,7 @@ pub const Doc = struct {
     inners: ?*Inners,
     objects_once: Once = .{},
     extents_once: Once = .{},
-    structures_once: Once = .{},
-    constants_once: Once = .{},
     graph_once: Once = .{},
-    draw_once: Once = .{},
 
     pub fn retain(doc: *Doc) void {
         _ = doc.refs.fetchAdd(1, .monotonic);
