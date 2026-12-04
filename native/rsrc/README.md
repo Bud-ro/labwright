@@ -19,9 +19,14 @@ byte; a section whose body is a whole RSRC image is a nested document read with 
 other section is opaque. The catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK_KIND` and
 `LW_T_RULE` are filled, and so are `LW_T_CLASS` and `LW_T_ATTRIBUTE`.
 
-The derived tables `LW_T_OBJECT`, `LW_T_REFERENCE` and `LW_T_EXTENT` are computed the first time
-`lw_rows` asks for them, once per document; emit never reads them, and a document made by an edit
-computes its own.
+Every derived table is computed the first time `lw_rows` asks for it, once per document; emit never
+reads one, and a document made by an edit computes its own. `LW_T_OBJECT` and `LW_T_REFERENCE` come
+from the heap records, `LW_T_EXTENT` from a dry run of emit. The tables of diagrams and panels
+(`LW_T_NODE` to `LW_T_DRAW`) are computed together from the objects and references: the nodes and
+their terminals, the wires with their ends and their routes placed on the diagram, the structures
+with their frames and selector ranges, the constants read by their types, the controls of the
+panels, and what a viewer shows, back to front. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
+catalogues; where a wire meets a primitive is measured, not read from any file.
 
 Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the
 corpus byte for byte, and this library deliberately does not try to.
@@ -32,7 +37,7 @@ corpus byte for byte, and this library deliberately does not try to.
 |---|---|
 | `include/labwright_rsrc.h` | the API and every row type |
 | `schema/labwright_rsrc_schema.c` | `lw_describe`, `lw_table_count`, `lw_abi`: every table and field, in plain C11 |
-| `zig/` | the implementation in Zig, with its unit tests |
+| `zig/` | the implementation in Zig, with its unit tests; `graph.zig` gathers what the diagram tables read, and each table family has its own file |
 | `conformance/` | a C11 suite that holds any implementation of the header to the round trip |
 
 ## Build and test
@@ -55,6 +60,7 @@ The conformance suite builds against the Zig library and walks a directory of fi
 conformance/run.sh CORPUS_DIR               # every check, then a summary; non-zero exit on any failure
 conformance/run.sh --dump FILE              # every table of one file as stable text
 conformance/run.sh --parse-only CORPUS_DIR  # parse alone, timed
+conformance/run.sh --derived-only CORPUS_DIR  # parse, then every derived table, timed and checked
 VERIFY_DECODE=false conformance/run.sh CORPUS_DIR  # the same against a library built without the check
 ```
 
@@ -62,4 +68,5 @@ For each accepted file it checks that the inflated emission equals its own refer
 the input, that parsing that emission emits it again, that the stored emission parses back to the
 same inflated bytes, that an identity edit commits and emits the same bytes, and the same of every
 nested document, and that every extent lies inside the emitted image, in order, each nested in
-or disjoint from the others. Directories named `.git` are skipped.
+or disjoint from the others, and that every row of every derived table names rows and bytes inside its
+document. Directories named `.git` are skipped.
