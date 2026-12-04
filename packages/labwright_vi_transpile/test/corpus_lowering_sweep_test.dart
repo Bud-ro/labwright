@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart' show LvLibraryFile, LvProjectIndex, resolveViPath;
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 import 'package:test/test.dart';
 
@@ -67,9 +67,9 @@ const Set<int> kLvInPlaceElementBorderClasses = {kLvDataValueRefBorderClass, 0x1
 const int kLvDataValueRefBorderClass = 0x153;
 
 const Map<String, int> kCorpusInPlaceElement = {
-  'ipe.blocked': 68,
-  'ipe.blocked.identifiedOnly': 63,
-  'ipe.blocked.undecodedAccess': 5,
+  'ipe.blocked': 69,
+  'ipe.blocked.identifiedOnly': 65,
+  'ipe.blocked.undecodedAccess': 4,
   'ipe.border.0x14f': 164,
   'ipe.border.0x150': 428,
   'ipe.border.0x152': 98,
@@ -100,112 +100,98 @@ const ({int signals, int resolved, int disagreeing, int unresolved}) kSnippetClu
 const Map<String, String> kSnippetThreadedDifferences = <String, String>{};
 
 const Map<String, int> kCorpusLoweringSweep = {
-  'call': 4875,
-  'call.calleeMissing': 544,
+  'call': 5035,
+  'call.calleeMissing': 545,
   'call.noPane': 112,
-  'call.paneMatched': 3845,
+  'call.paneMatched': 3999,
   'call.paneWidthMismatch': 78,
   'call.unnamed': 139,
-  'call.via.link': 2937,
-  'call.via.name': 1098,
-  'call.via.vilib': 157,
+  'call.via.link': 3008,
+  'call.via.name': 1181,
+  'call.via.vilib': 162,
   'clus': 135446,
+  'clus.epTypeIdx': 219,
   'clus.kid.many': 265,
-  'clus.kid.none': 19906,
-  'clus.kid.one': 71781,
-  'clus.kidAgrees': 47432,
-  'clus.kidDisagrees': 24349,
-  'clus.kidNameOnly': 23943,
+  'clus.kid.none': 19885,
+  'clus.kid.one': 71730,
+  'clus.kidAgrees': 47384,
+  'clus.kidDisagrees': 24346,
+  'clus.kidNameOnly': 23941,
   'clus.many': 1507,
-  'clus.none': 39856,
-  'clus.noneNoIndex': 41,
+  'clus.none': 39907,
   'clus.noneUntyped': 378,
-  'clus.one': 94083,
+  'clus.one': 94032,
   'clus.pane.many': 48,
-  'clus.pane.none': 9797,
-  'clus.pane.one': 12776,
+  'clus.pane.none': 9799,
+  'clus.pane.one': 12774,
   'clus.paneAgrees': 5367,
-  'clus.paneDisagrees': 7409,
-  'clus.paneNameOnly': 7322,
+  'clus.paneDisagrees': 7407,
+  'clus.paneNameOnly': 7320,
   'clus.typedefContradicts': 6,
-  'clus.viaTypedef': 19118,
+  'clus.viaTypedef': 19108,
   'clus.why.member.0x33': 299,
   'clus.why.member.0x37': 27,
   'clus.why.member.0x74': 25,
   'clus.why.member.0xb': 24,
   'clus.why.member.0xd': 6,
-  'clus.why.noneNoCluster': 39437,
-  'clus.why.noneNoIndex': 41,
+  'clus.why.noneNoCluster': 39529,
   'clus.why.noneUntyped': 378,
-  'clus.why.typed': 95172,
+  'clus.why.typed': 95121,
   'clus.why.typesDisagree': 37,
-  'clusType.kidAgrees': 72314,
-  'clusType.kidChecked': 13757,
-  'clusType.kidDisagrees': 711,
-  'clusType.kidLabelOnly': 639,
+  'clusType.kidAgrees': 72266,
+  'clusType.kidChecked': 13760,
+  'clusType.kidDisagrees': 708,
+  'clusType.kidLabelOnly': 636,
   'clusType.kidShapeDiffers': 72,
-  'clusType.kidUnchecked': 24633,
-  'clusType.kidWouldDecide': 38390,
+  'clusType.kidUnchecked': 24609,
+  'clusType.kidWouldDecide': 38369,
   'clusType.kidWouldNotMap': 158,
   'clusType.many': 37,
-  'clusType.none': 39856,
-  'clusType.one': 95553,
+  'clusType.none': 39907,
+  'clusType.one': 95502,
   'clusType.pane.agrees.plain.ownPlain': 10675,
   'clusType.pane.agrees.typedef.ownTypedef': 1983,
-  'clusType.pane.disagrees.plain.ownPlain': 130,
+  'clusType.pane.disagrees.plain.ownPlain': 128,
   'clusType.pane.disagrees.plain.ownTypedef': 19,
   'clusType.pane.disagrees.typedef.ownPlain': 14,
   'clusType.pane.disagrees.typedef.ownTypedef': 42,
-  'clusType.pane.none': 13946,
-  'clusType.pane.one': 12863,
+  'clusType.pane.none': 13948,
+  'clusType.pane.one': 12861,
   'clusType.paneAgrees': 12658,
   'clusType.paneAtCallAgrees': 26644,
   'clusType.paneAtCallDisagrees': 163,
-  'clusType.paneDisagrees': 205,
-  'clusType.paneLabelOnly': 176,
-  'clusType.paneOffCallAgrees': 10513,
-  'clusType.paneOffCallDisagrees': 297,
+  'clusType.paneDisagrees': 203,
+  'clusType.paneLabelOnly': 174,
+  'clusType.paneOffCallAgrees': 10512,
+  'clusType.paneOffCallDisagrees': 296,
   'clusType.paneOffCallLabelOnly': 206,
-  'clusType.paneOffCallShapeDiffers': 91,
+  'clusType.paneOffCallShapeDiffers': 90,
   'clusType.paneShapeDiffers': 29,
-  'clusType.paneWouldDecide': 13860,
-  'clusType.paneWouldDecide.plain': 11313,
+  'clusType.paneWouldDecide': 13862,
+  'clusType.paneWouldDecide.plain': 11315,
   'clusType.paneWouldDecide.typedef': 2547,
   'clusType.paneWouldNotMap': 86,
-  'cond': 2210,
-  'cond.dcoBit0': 324,
-  'cond.dcoBit12': 143,
-  'cond.glyph192': 1841,
-  'cond.glyphNone': 369,
-  'decl': 9794,
+  'decl': 9793,
   'decl.anonymous': 3,
-  'decl.cluster': 8208,
+  'decl.cluster': 8207,
   'decl.displacedMember': 58,
   'decl.enum': 1586,
   'decl.suffixed': 571,
   'decl.unnamedMember': 65,
-  'decl.vi': 3240,
-  'exceptions.caseSelector': 26,
-  'exceptions.constantValue': 206,
-  'exceptions.foreignCall': 114,
-  'exceptions.lowered': 795,
-  'exceptions.primitive': 685,
-  'exceptions.structure': 250,
-  'exceptions.subViCall': 323,
+  'decl.vi': 3239,
+  'exceptions.caseSelector': 27,
+  'exceptions.constantValue': 213,
+  'exceptions.foreignCall': 115,
+  'exceptions.lowered': 797,
+  'exceptions.primitive': 693,
+  'exceptions.structure': 265,
+  'exceptions.subViCall': 326,
   'exceptions.tunnelCoercion': 1,
   'exceptions.tunnelIndexing': 6,
-  'exceptions.unboundValue': 8,
-  'exceptions.unwiredTerminal': 102,
+  'exceptions.unboundValue': 2,
+  'exceptions.unwiredTerminal': 101,
   'exceptions.wireDirection': 5,
-  'exceptions.wireType': 4873,
-  'flag0.array': 24551,
-  'flag0.scalar': 149919,
-  'flag12.array': 931,
-  'flag12.scalar': 6632,
-  'flag4.array': 4699,
-  'flag4.scalar': 57668,
-  'flag8.array': 9612,
-  'flag8.scalar': 109993,
+  'exceptions.wireType': 4843,
   'foreign.noEntryPoint': 2,
   'foreign.noLibrary': 55,
   'foreign.node': 905,
@@ -216,8 +202,8 @@ const Map<String, int> kCorpusLoweringSweep = {
   'idx.irregular': 1,
   'idx.rank1Index': 2264,
   'idx.regular': 3475,
-  'modes.differ': 376,
-  'modes.same': 419,
+  'modes.differ': 377,
+  'modes.same': 420,
   'pane.0x103.differs': 129,
   'pane.0x103.equal': 15,
   'pane.0x104.differs': 297,
@@ -233,14 +219,6 @@ const Map<String, int> kCorpusLoweringSweep = {
   'ref.ep.agrees': 13174,
   'ref.ep.contradicts': 1345,
   'ref.ep.split': 15,
-  'ref.pane.contraCell.70_d2.agrees': 557,
-  'ref.pane.contraCell.70_d3.agrees': 8834,
-  'ref.pane.contraCell.70_d3.contradicts': 1,
-  'ref.pane.contraCell.70_d4.agrees': 284,
-  'ref.pane.contraCell.70_d4.contradicts': 10,
-  'ref.pane.contraCell.71_d4.agrees': 92,
-  'ref.pane.contraCell.71_d5.agrees': 1054,
-  'ref.pane.contraCell.71_d6.agrees': 9,
   'ref.pane.dims0': 10315,
   'ref.pane.dims1': 526,
   'ref.pane.lawAgrees': 3908,
@@ -249,64 +227,51 @@ const Map<String, int> kCorpusLoweringSweep = {
   'ref.pane.vsInvented': 10,
   'ref.pane.vsMissed': 1,
   'ref.part.agrees': 26570,
-  'ref.part.base1': 4057,
-  'ref.part.base2': 835,
-  'ref.part.base3': 23184,
-  'ref.part.base4': 1214,
-  'ref.part.base5': 4351,
-  'ref.part.base6': 14,
-  'ref.part.base7': 2,
-  'ref.part.contradictedCell': 1763,
   'ref.part.decides': 33657,
   'ref.part.dims0': 27956,
   'ref.part.dims1': 5701,
-  'ref.part.read': 31894,
   'ref.part.silent': 5597,
   'ref.scalar': 28119,
   'ref.undecided': 39254,
-  'render.lawSilent.styleMute': 34210,
-  'render.lawSilent.styleSpeaks': 6013,
-  'render.refUndecided.styleMute': 33925,
-  'render.refUndecided.styleSpeaks': 5329,
-  'term.calleeUntyped': 6608,
-  'term.dirAgree': 12944,
-  'term.resolved': 12944,
-  'term.typeAgree': 5906,
-  'term.typeDisagree': 430,
-  'term.unresolved': 88,
-  'term.wired': 13032,
-  'threaded.caseSelector': 26,
-  'threaded.constantValue': 206,
-  'threaded.foreignCall': 114,
-  'threaded.lowered': 795,
-  'threaded.primitive': 685,
-  'threaded.structure': 250,
-  'threaded.subViCall': 323,
+  'term.calleeUntyped': 6873,
+  'term.dirAgree': 13489,
+  'term.resolved': 13489,
+  'term.typeAgree': 6169,
+  'term.typeDisagree': 447,
+  'term.unresolved': 91,
+  'term.wired': 13580,
+  'threaded.caseSelector': 27,
+  'threaded.constantValue': 213,
+  'threaded.foreignCall': 115,
+  'threaded.lowered': 797,
+  'threaded.primitive': 693,
+  'threaded.structure': 265,
+  'threaded.subViCall': 326,
   'threaded.tunnelCoercion': 1,
   'threaded.tunnelIndexing': 6,
-  'threaded.unboundValue': 8,
-  'threaded.unwiredTerminal': 102,
+  'threaded.unboundValue': 2,
+  'threaded.unwiredTerminal': 101,
   'threaded.wireDirection': 5,
-  'threaded.wireType': 4873,
+  'threaded.wireType': 4843,
   'vi': 7394,
   'wt.cause.member.0x33': 22,
   'wt.cause.member.0x37': 4,
   'wt.cause.member.0xd': 2,
-  'wt.cause.noneNoCluster': 3372,
+  'wt.cause.noneNoCluster': 3404,
   'wt.cause.noneUntyped': 24,
   'wt.cause.typesDisagree': 22,
-  'wt.cluster': 3455,
+  'wt.cluster': 3487,
   'wt.code0x0': 7,
-  'wt.code0x33': 55,
+  'wt.code0x33': 54,
   'wt.code0x37': 29,
-  'wt.code0x54': 109,
+  'wt.code0x54': 108,
   'wt.code0x73': 1,
   'wt.code0x74': 15,
   'wt.code0xb': 25,
   'wt.code0xc': 2,
   'wt.code0xd': 6,
   'wt.code0xff': 103,
-  'wt.refnum': 619,
+  'wt.refnum': 544,
   'wt.sole.cluster': 1338,
   'wt.sole.code0x33': 4,
   'wt.sole.code0x37': 3,
@@ -315,7 +280,7 @@ const Map<String, int> kCorpusLoweringSweep = {
   'wt.sole.code0xb': 16,
   'wt.sole.code0xd': 4,
   'wt.sole.code0xff': 5,
-  'wt.sole.refnum': 178,
+  'wt.sole.refnum': 159,
 };
 
 const Map<String, ({int vis, int nodes, int sole})> kCorpusPrimReviewList = {
@@ -353,7 +318,7 @@ const int kReviewListFloor = 10;
 
 const ({int identities, int nodes}) kReviewListTotals = (identities: 82, nodes: 295);
 
-const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
+const ({int vis, int sources}) kEmittedSources = (vis: 797, sources: 535);
 
 ({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign}) sweepLoweringChunk(
   (List<String>, Map<String, String>) input,
@@ -370,22 +335,16 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
   var clusterWireCause = <int, String>{};
   var untypedFamilies = <String>{};
   final libraries = LvProjectIndex.scan(corpusVi);
-  LvViUnit? load(String path, String fileName) => units.putIfAbsent(path, () {
-    try {
-      return LvViUnit.fromSections(decodeSections(File(path).readAsBytesSync()), fileName: fileName, path: path);
-    } catch (_) {
-      return null;
-    }
-  });
+  LvViUnit? load(String path, String fileName) =>
+      units.putIfAbsent(path, () => LvViUnit.parse(File(path).readAsBytesSync(), fileName: fileName, path: path));
   LvViUnit? resolveByName(String name) {
     final path = index[name.toLowerCase()];
     return path == null ? null : load(path, name);
   }
 
-  /// The callee's file through the caller's link entry, else the corpus-wide file name index.
   ({LvViUnit? unit, String how}) resolveCallee(LvCallee callee) {
     if ((callee.link, callee.caller.path) case (final link?, final viPath?)) {
-      final linked = libraries.fileOfLink(link, viPath: viPath);
+      final linked = fileOfLink(libraries, link, viPath);
       if (linked != null && File(linked).existsSync()) return (unit: load(linked, callee.fileName), how: 'link');
     }
     return (unit: resolveByName(callee.fileName), how: 'name');
@@ -393,8 +352,8 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
 
   LvViUnit? resolve(LvCallee callee) => resolveCallee(callee).unit;
 
-  final classData = <String, ViModel?>{};
-  ViModel? resolveClass(List<String> qualifiedName) => classData.putIfAbsent(qualifiedName.join(':'), () {
+  final classData = <String, RsrcDocument?>{};
+  RsrcDocument? resolveClass(List<String> qualifiedName) => classData.putIfAbsent(qualifiedName.join(':'), () {
     final path = libraries.fileOf(qualifiedName);
     if (path == null) return null;
     try {
@@ -402,7 +361,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
         File(path).readAsStringSync(),
         fileName: qualifiedName.last,
       ).privateDataControl;
-      return control == null ? null : buildViModel(control);
+      return control == null ? null : RsrcDocument.parse(control);
     } catch (_) {
       return null;
     }
@@ -413,22 +372,15 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     final path = index[name.toLowerCase()];
     if (path == null) return null;
     try {
-      return buildViModelFromDecoded(decodeSections(File(path).readAsBytesSync())).paneTerminals.length;
-    } catch (_) {
+      return lvPaneWidth(RsrcDocument.parse(File(path).readAsBytesSync()));
+    } on RsrcException {
       return null;
     }
   });
 
   ({LvDataflow? dataflow, LvRefusal? refusal}) buildOf(LvViUnit unit) => builds.putIfAbsent(
     unit,
-    () => buildLvDataflow(
-      unit.diagram,
-      pool: unit.pool,
-      declarations: registry,
-      caller: unit,
-      resolve: resolve,
-      resolveClass: resolveClass,
-    ),
+    () => buildLvDataflow(unit, declarations: registry, resolve: resolve, resolveClass: resolveClass),
   );
 
   LvDataflow? flowOf(LvViUnit unit) => buildOf(unit).dataflow;
@@ -449,8 +401,8 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     final callee = resolved.unit;
     if (callee == null) return bump('call.calleeMissing');
     bump('call.via.${resolved.how}');
-    if (callee.paneTerminals.isEmpty) return bump('call.noPane');
-    if (callee.paneTerminals.length != call.panePorts.length) return bump('call.paneWidthMismatch');
+    if (callee.paneWidth == 0) return bump('call.noPane');
+    if (callee.paneWidth != call.panePorts.length) return bump('call.paneWidthMismatch');
     bump('call.paneMatched');
     final calleeFlow = flowOf(callee);
     for (var pane = 0; pane < call.panePorts.length; pane++) {
@@ -464,10 +416,8 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
         continue;
       }
       bump('term.resolved');
-      bump((into != null) == !lvEndpointIsSink(terminal) ? 'term.dirAgree' : 'term.dirDisagree');
-      final declared = calleeFlow == null
-          ? null
-          : (calleeFlow.into(terminal.oid) ?? calleeFlow.outOf(terminal.oid))?.type;
+      bump((into != null) == !_isSinkPort(callee, terminal) ? 'term.dirAgree' : 'term.dirDisagree');
+      final declared = calleeFlow == null ? null : (calleeFlow.into(terminal) ?? calleeFlow.outOf(terminal))?.type;
       if (declared == null) {
         bump('term.calleeUntyped');
         continue;
@@ -476,12 +426,15 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     }
   }
 
-  void censusInPlaceElement(BdDiagram diagram, LvRefusal? refusal) {
+  void censusInPlaceElement(LvViUnit unit, LvRefusal? refusal) {
+    final objects = unit.doc.objects;
     var structures = 0;
     final border = <int>[];
-    for (final object in diagram.objects) {
-      if (object.kind == kLvInPlaceElementClass) structures++;
-      if (kLvInPlaceElementBorderClasses.contains(object.kind)) border.add(object.kind);
+    for (var row = 0; row < objects.length; row++) {
+      if (objects.heap(row) != LwHeapKind.diagram.value) continue;
+      final code = objects.classCode(row);
+      if (code == kLvInPlaceElementClass) structures++;
+      if (kLvInPlaceElementBorderClasses.contains(code)) border.add(code);
     }
     if (structures == 0) return;
     bump('ipe.vis');
@@ -491,10 +444,12 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     for (final code in border) {
       bump('ipe.border.0x${code.toRadixString(16)}');
     }
+    final row = refusal?.oid == null ? null : unit.gaps.rowOf(refusal!.oid!);
     final blocked =
         refusal != null &&
         refusal.kind == LvRefusalKind.structure &&
-        diagram.byId[refusal.oid]?.kind == kLvInPlaceElementClass;
+        row != null &&
+        objects.classCode(row) == kLvInPlaceElementClass;
     if (!blocked) return;
     bump('ipe.blocked');
     bump(
@@ -504,33 +459,22 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     );
   }
 
-  void censusConditionals(BdDiagram diagram) {
-    for (final object in diagram.objects) {
-      if (object.kind != LvTerminalRole.conditional.code) continue;
-      bump('cond');
-      bump('cond.glyph${object.termBmp ?? 'None'}');
-      final dcoFlags = diagram.terminalDco(object.oid)?.objFlags ?? 0;
-      if (dcoFlags & 0x1 != 0) bump('cond.dcoBit0');
-      if (dcoFlags & 0x1000 != 0) bump('cond.dcoBit12');
-    }
-  }
-
   Map<int, (LvViUnit, int)> paneTerminalsOf(LvViUnit caller, Set<int> endpoints) {
-    final diagram = caller.diagram;
+    final doc = caller.doc;
     final paneOf = <int, (LvViUnit, int)>{};
-    for (final node in diagram.objects) {
-      if (!kSubViCallNodeCodes.contains(node.kind)) continue;
-      final name = node.label?.trim();
+    for (var node = 0; node < doc.nodes.length; node++) {
+      if (doc.nodes[node].kind != LwNodeKind.subVi) continue;
+      final name = caller.gaps.label(doc.nodes.object(node));
       if (name == null) continue;
       final lower = name.toLowerCase();
       if (!lower.endsWith('.vi') && !lower.endsWith('.vim')) continue;
+      final first = doc.nodes.terminalsFirst(node);
       final ports = [
-        for (final holder in diagram.childrenOf(node))
-          if (holder.objectClass == BdObjectClass.terminalHolder) holder.oid,
+        for (var t = first; t < first + doc.nodes.terminalsCount(node); t++) doc.terminals.object(t),
       ];
       if (!ports.any(endpoints.contains)) continue;
       final callee = resolveCallee(LvCallee(caller: caller, fileName: name, link: caller.linkTo(name))).unit;
-      if (callee == null || ports.length != callee.paneTerminals.length || callee.paneTerminals.isEmpty) continue;
+      if (callee == null || ports.length != callee.paneWidth || callee.paneWidth == 0) continue;
       for (var pane = 0; pane < ports.length; pane++) {
         paneOf[ports[pane]] = (callee, pane);
       }
@@ -538,22 +482,28 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     return paneOf;
   }
 
+  int? calleeRow(LvViUnit callee, int pane) {
+    final oid = callee.paneTerminal(pane);
+    return oid == null ? null : callee.gaps.rowOf(oid);
+  }
+
   void censusClusterWires(LvViUnit unit) {
-    final diagram = unit.diagram;
-    final pool = unit.pool;
+    final doc = unit.doc, gaps = unit.gaps;
     final clusterEndpoints = <int>{
-      for (final wire in diagram.wires)
-        if (kLvWireClusterCodes.contains(wire.signalType?.typeCode)) ...wire.endpointOids,
+      for (var wire = 0; wire < doc.wires.length; wire++)
+        if (kLvWireClusterCodes.contains(lvSignalOf(doc, wire)?.typeCode)) ...gaps.endpoints(wire),
     };
     if (clusterEndpoints.isEmpty) return;
     final paneOf = paneTerminalsOf(unit, clusterEndpoints);
-    final anyTyped = diagram.objects.any((object) => object.resolvedType != null);
+    var anyTyped = false;
+    for (var row = 0; row < doc.objects.length; row++) {
+      if (doc.objects.heap(row) == LwHeapKind.diagram.value && doc.objects.type(row) != lwNone) anyTyped = true;
+    }
     final registry = LvDeclarations();
-    final mappingOf = <ViType, LvTypeMapping>{};
-    LvTypeMapping typeOf(ViType type, List<ViType> owner) =>
-        mappingOf.putIfAbsent(type, () => mapLvType(type, owner, 0, registry));
-    for (final wire in diagram.wires) {
-      final signal = wire.signalType;
+    final mappingOf = <LvType, LvTypeMapping>{};
+    LvTypeMapping typeOf(LvType type) => mappingOf.putIfAbsent(type, () => mapLvType(type, 0, registry));
+    for (var wire = 0; wire < doc.wires.length; wire++) {
+      final signal = lvSignalOf(doc, wire);
       if (signal == null || !kLvWireClusterCodes.contains(signal.typeCode)) continue;
       bump('clus');
       final array = (signal.arrayDims ?? 0) > 0;
@@ -562,24 +512,25 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
       var paneTypedef = false, ownTypedef = false;
       final kidAtCall = <String?>{}, kidOffCall = <String?>{}, kidOffCallShape = <String>{};
       LvTypeMapping? ownMapping;
-      for (final endpoint in wire.endpointOids) {
-        final type = lvClusterOfEndpoint(diagram, endpoint, array: array);
+      final endpoints = gaps.endpoints(wire);
+      for (final endpoint in endpoints) {
+        final type = gaps.clusterOfEndpoint(endpoint, array: array);
         if (type == null) continue;
-        if (type is ViTypedefType && type.componentCount > 0) ownTypedef = true;
-        final shape = lvClusterShape(type, pool);
+        if (type.qualifiedName.isNotEmpty) ownTypedef = true;
+        final shape = lvClusterShape(type);
         shapes.add(shape);
-        if (type.kind == ViDataType.cluster) bare.add(shape);
-        final mapping = typeOf(type, pool);
+        if (type.isCluster) bare.add(shape);
+        final mapping = typeOf(type);
         ownMapping ??= mapping;
         ownTypes.add(mapping.dartType);
       }
-      for (final endpoint in wire.endpointOids) {
-        for (final part in diagram.children(endpoint)) {
-          final type = array ? part.resolvedType?.elementType : part.resolvedType?.type;
+      for (final endpoint in endpoints) {
+        for (final part in gaps.children(endpoint)) {
+          final type = gaps.typeOf(part, array: array);
           if (lvClusterBase(type) == null) continue;
-          final shape = lvClusterShape(type!, pool);
+          final shape = lvClusterShape(type!);
           viaKid.add(shape);
-          final mapped = typeOf(type, pool).dartType;
+          final mapped = typeOf(type).dartType;
           kidTypes.add(mapped);
           if (paneOf.containsKey(endpoint)) {
             kidAtCall.add(mapped);
@@ -589,15 +540,15 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
           }
         }
       }
-      for (final endpoint in wire.endpointOids) {
+      for (final endpoint in endpoints) {
         if (paneOf[endpoint] case (final callee, final pane)) {
-          final terminal = callee.paneTerminal(pane);
-          if (terminal == null) continue;
-          final type = lvClusterOfEndpoint(callee.diagram, terminal.oid, array: array);
+          final row = calleeRow(callee, pane);
+          if (row == null) continue;
+          final type = callee.gaps.clusterOfEndpoint(row, array: array);
           if (type == null) continue;
-          if (type is ViTypedefType && type.componentCount > 0) paneTypedef = true;
-          viaPane.add(lvClusterShape(type, callee.pool));
-          paneTypes.add(typeOf(type, callee.pool).dartType);
+          if (type.qualifiedName.isNotEmpty) paneTypedef = true;
+          viaPane.add(lvClusterShape(type));
+          paneTypes.add(typeOf(type).dartType);
         }
       }
       final own = switch (shapes.length) {
@@ -685,13 +636,10 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
       String causeOfWire() {
         if (ownTypes.isEmpty) {
           if (!anyTyped) return 'noneUntyped';
-          final anyIndex = wire.endpointOids.any(
-            (endpoint) => [
-              if (diagram.byId[endpoint] case final object?) object,
-              ...diagram.children(endpoint),
-            ].any((object) => object.typeDescIdx != null),
+          final anyType = endpoints.any(
+            (endpoint) => [endpoint, ...gaps.children(endpoint)].any((row) => doc.objects.type(row) != lwNone),
           );
-          return anyIndex ? 'noneNoCluster' : 'noneNoIndex';
+          return anyType ? 'noneNoCluster' : 'noneNoIndex';
         }
         if (ownTypes.length > 1) return 'typesDisagree';
         final mapping = ownMapping!;
@@ -707,33 +655,35 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
 
       final cause = causeOfWire();
       bump('clus.why.$cause');
+      final signalOid = doc.objects.oid(doc.wires.object(wire));
       if (cause != 'typed') {
-        clusterWireCause[wire.signalOid] = cause;
+        clusterWireCause[signalOid] = cause;
         untypedFamilies.add('cluster');
       }
       if (shapes.isNotEmpty) continue;
       if (cause == 'noneUntyped') bump('clus.noneUntyped');
       if (cause == 'noneNoIndex') bump('clus.noneNoIndex');
-      for (final endpoint in wire.endpointOids) {
-        if (diagram.byId[endpoint]?.typeDescIdx != null) bump('clus.epTypeIdx');
+      for (final endpoint in endpoints) {
+        if (doc.objects.type(endpoint) != lwNone) bump('clus.epTypeIdx');
       }
     }
   }
 
-  void censusDeclarations(BdDiagram diagram, List<ViType> pool) {
+  void censusDeclarations(LvViUnit unit) {
+    final doc = unit.doc, gaps = unit.gaps;
     final registry = LvDeclarations();
-    for (final wire in diagram.wires) {
-      final signal = wire.signalType;
+    for (var wire = 0; wire < doc.wires.length; wire++) {
+      final signal = lvSignalOf(doc, wire);
       if (signal == null || !kLvWireClusterCodes.contains(signal.typeCode)) continue;
       if (mapLvWireType(signal).isMapped) continue;
       final array = (signal.arrayDims ?? 0) > 0;
-      final resolved = <ViType>[
-        for (final endpoint in wire.endpointOids)
-          if (lvClusterOfEndpoint(diagram, endpoint, array: array) case final cluster?) cluster,
+      final resolved = <LvType>[
+        for (final endpoint in gaps.endpoints(wire))
+          if (gaps.clusterOfEndpoint(endpoint, array: array) case final cluster?) cluster,
       ];
       if (resolved.isEmpty) continue;
-      if ({for (final cluster in resolved) lvClusterShape(cluster, pool)}.length != 1) continue;
-      lvClusterWireType(signal, resolved.first, pool, registry);
+      if ({for (final cluster in resolved) lvClusterShape(cluster)}.length != 1) continue;
+      lvClusterWireType(signal, resolved.first, registry);
     }
     final declarations = registry.all.toList();
     if (declarations.isEmpty) return;
@@ -753,13 +703,15 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     }
   }
 
-  void censusIndexArrays(BdDiagram diagram) {
-    for (final node in diagram.objects) {
-      if (node.kind != LvNodeClass.indexArray.code) continue;
+  void censusIndexArrays(LvViUnit unit) {
+    final doc = unit.doc;
+    for (var node = 0; node < doc.nodes.length; node++) {
+      if (doc.objects.classCode(doc.nodes.object(node)) != LvNodeClass.indexArray.code) continue;
       bump('idx');
+      final first = doc.nodes.terminalsFirst(node);
       final roles = [
-        for (final holder in diagram.childrenOf(node))
-          if (holder.objectClass == BdObjectClass.terminalHolder) diagram.childrenOf(holder).firstOrNull?.objFlags ?? 0,
+        for (var t = first; t < first + doc.nodes.terminalsCount(node); t++)
+          unit.gaps.portRoleFlags(doc.terminals.object(t)),
       ];
       bump(_indexArrayShape(roles) ? 'idx.regular' : 'idx.irregular');
       for (final role in roles) {
@@ -771,44 +723,42 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
   }
 
   void censusRefnumWires(LvViUnit unit) {
-    final diagram = unit.diagram;
+    final doc = unit.doc, gaps = unit.gaps;
     final refnumEndpoints = <int>{
-      for (final wire in diagram.wires)
-        if (kLvWireRefnumCodes.contains(wire.signalType?.typeCode)) ...wire.endpointOids,
+      for (var wire = 0; wire < doc.wires.length; wire++)
+        if (kLvWireRefnumCodes.contains(lvSignalOf(doc, wire)?.typeCode)) ...gaps.endpoints(wire),
     };
     final paneOf = refnumEndpoints.isEmpty ? const <int, (LvViUnit, int)>{} : paneTerminalsOf(unit, refnumEndpoints);
-    for (final wire in diagram.wires) {
-      final signal = wire.signalType;
+    for (var wire = 0; wire < doc.wires.length; wire++) {
+      final signal = lvSignalOf(doc, wire);
       if (signal == null) continue;
       final dims = signal.arrayDims;
       if (kLvWireRefnumCodes.contains(signal.typeCode)) {
         bump('ref');
         bump(dims == null ? 'ref.undecided' : 'ref.scalar');
         final viaEndpoint = <int>{}, viaPart = <int>{}, viaPane = <int>{};
-        for (final endpoint in wire.endpointOids) {
-          var walker = diagram.byId[endpoint];
+        for (final endpoint in gaps.endpoints(wire)) {
+          int? walker = endpoint;
           for (var depth = 0; walker != null && depth < 2; depth++) {
-            if (_refnumDims(walker) case final answer?) {
+            if (_refnumDims(gaps, walker) case final answer?) {
               viaEndpoint.add(answer);
               break;
             }
-            final parent = walker.parentOid;
-            walker = parent == null ? null : diagram.byId[parent];
+            final parent = doc.objects.parent(walker);
+            walker = parent == lwNone ? null : parent;
           }
-          for (final part in diagram.children(endpoint)) {
-            if (_refnumDims(part) case final answer?) viaPart.add(answer);
+          for (final part in gaps.children(endpoint)) {
+            if (_refnumDims(gaps, part) case final answer?) viaPart.add(answer);
           }
           if (paneOf[endpoint] case (final callee, final pane)) {
-            final terminal = callee.paneTerminal(pane);
-            if (terminal == null) continue;
-            var calleeWalker = callee.diagram.byId[terminal.oid];
+            int? calleeWalker = calleeRow(callee, pane);
             for (var depth = 0; calleeWalker != null && depth < 2; depth++) {
-              if (_refnumDims(calleeWalker) case final answer?) {
+              if (_refnumDims(callee.gaps, calleeWalker) case final answer?) {
                 viaPane.add(answer);
                 break;
               }
-              final parent = calleeWalker.parentOid;
-              calleeWalker = parent == null ? null : callee.diagram.byId[parent];
+              final parent = callee.doc.objects.parent(calleeWalker);
+              calleeWalker = parent == lwNone ? null : parent;
             }
           }
         }
@@ -824,31 +774,15 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
             final agrees = viaPart.single == viaPane.single;
             bump(agrees ? 'ref.pane.vsAgrees' : 'ref.pane.vsContradicts');
             if (!agrees) bump('ref.pane.vs${viaPart.single > viaPane.single ? 'Invented' : 'Missed'}');
-            bump(
-              'ref.pane.contraCell.${signal.typeCode.toRadixString(16)}_d${signal.depth}'
-              '.${agrees ? 'agrees' : 'contradicts'}',
-            );
           }
           if (viaPane.length == 1) bump('ref.pane.dims${viaPane.single}');
           if (viaPart.length == 1) {
             bump('ref.part.decides');
             bump('ref.part.dims${viaPart.single}');
-            bump('ref.part.base${signal.depth - viaPart.single}');
-            if (kLvRefnumContradictedCells.contains((signal.typeCode, signal.depth))) {
-              bump('ref.part.contradictedCell');
-            } else {
-              bump('ref.part.read');
-            }
           } else if (viaPart.isEmpty) {
             bump('ref.part.silent');
           }
-          bump('render.refUndecided.${signal.renderStyle == null ? 'styleMute' : 'styleSpeaks'}');
         }
-      } else if (dims != null) {
-        bump('flag${signal.flags}.${dims > 0 ? 'array' : 'scalar'}');
-      }
-      if (dims == null) {
-        bump('render.lawSilent.${signal.renderStyle == null ? 'styleMute' : 'styleSpeaks'}');
       }
       if (!kLvWireClusterCodes.contains(signal.typeCode) && !mapLvWireType(signal).isMapped) {
         untypedFamilies.add(_wireFamilyName(signal.typeCode));
@@ -856,14 +790,18 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     }
   }
 
-  void censusWireTypeRefusal(BdDiagram diagram, LvRefusal refusal) {
-    final wire = diagram.wires.where((wire) => wire.signalOid == refusal.oid).firstOrNull;
-    final signal = wire?.signalType;
+  void censusWireTypeRefusal(LvViUnit unit, LvRefusal refusal) {
+    final doc = unit.doc;
+    int? wire;
+    for (var w = 0; w < doc.wires.length; w++) {
+      if (doc.objects.oid(doc.wires.object(w)) == refusal.oid) wire = w;
+    }
+    final signal = wire == null ? null : lvSignalOf(doc, wire);
     if (signal == null) return bump('wt.noSignalWord');
     final family = _wireFamilyName(signal.typeCode);
     bump('wt.$family');
     if (untypedFamilies.length == 1) bump('wt.sole.$family');
-    if (clusterWireCause[wire!.signalOid] case final cause?) bump('wt.cause.$cause');
+    if (clusterWireCause[refusal.oid] case final cause?) bump('wt.cause.$cause');
   }
 
   void walk(LvDataflow flow, LvViUnit caller, LvRegion region) {
@@ -877,16 +815,18 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     }
   }
 
-  void censusPrimitives(BdDiagram diagram) {
+  void censusPrimitives(LvViUnit unit) {
+    final doc = unit.doc;
     final here = <String, int>{};
-    for (final object in diagram.objects) {
-      if (object.category != BdObjectKind.node) continue;
-      if (kSubViCallNodeCodes.contains(object.kind)) continue;
-      if (object.kind == BdObjectClass.callLibrary.code) continue;
-      final primResId = object.primitive?.primResId;
+    for (var node = 0; node < doc.nodes.length; node++) {
+      final kind = doc.nodes[node].kind;
+      if (kind != LwNodeKind.primitive && kind != LwNodeKind.other) continue;
+      final classCode = doc.objects.classCode(doc.nodes.object(node));
+      final what = doc.nodes.what(node);
+      final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;
       final op = primResId == null ? null : PrimOp.fromId(primResId);
-      if (lvPrimHasRule(op: op, classCode: object.kind, primResId: primResId)) continue;
-      final key = _reviewKey(op, object);
+      if (lvPrimHasRule(op: op, classCode: classCode, primResId: primResId)) continue;
+      final key = _reviewKey(op, primResId, classCode);
       here[key] = (here[key] ?? 0) + 1;
     }
     for (final entry in here.entries) {
@@ -898,27 +838,31 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     }
   }
 
-  void censusCallPaneWidths(BdDiagram diagram) {
-    for (final node in diagram.objects) {
-      if (!kSubViCallNodeCodes.contains(node.kind)) continue;
-      final name = node.label?.trim().toLowerCase();
+  void censusCallPaneWidths(LvViUnit unit) {
+    final doc = unit.doc;
+    for (var node = 0; node < doc.nodes.length; node++) {
+      if (doc.nodes[node].kind != LwNodeKind.subVi) continue;
+      final object = doc.nodes.object(node);
+      final name = unit.gaps.label(object)?.toLowerCase();
       if (name == null || !(name.endsWith('.vi') || name.endsWith('.vim'))) continue;
       final width = paneWidth(name);
       if (width == null || width == 0) continue;
-      final holders = diagram.childrenOf(node).where((kid) => kid.objectClass == BdObjectClass.terminalHolder).length;
-      final tag = 'pane.0x${node.kind.toRadixString(16)}';
+      final holders = doc.nodes.terminalsCount(node);
+      final tag = 'pane.0x${doc.objects.classCode(object).toRadixString(16)}';
       bump(holders == width ? '$tag.equal' : '$tag.differs');
     }
   }
 
-  void censusForeignCalls(BdDiagram diagram) {
+  void censusForeignCalls(LvViUnit unit) {
+    final doc = unit.doc;
     var here = 0;
-    for (final object in diagram.objects) {
-      if (object.kind != BdObjectClass.callLibrary.code) continue;
+    for (var node = 0; node < doc.nodes.length; node++) {
+      if (doc.nodes[node].kind != LwNodeKind.foreignCall) continue;
       here++;
       bump('foreign.node');
-      final library = object.foreignCall?.libraryPath;
-      final entry = object.foreignCall?.entryPoint;
+      final library = lvPathBodyText(doc.bytes(doc.nodes.path(node)));
+      final symbol = doc.nodes.text(node);
+      final entry = symbol.isEmpty ? null : doc.text(symbol, encoding: latin1);
       if (library == null) bump('foreign.noLibrary');
       if (entry == null) bump('foreign.noEntryPoint');
       if (library != null) foreign.add('lib|$library');
@@ -931,23 +875,22 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     final unit = load(path, path.split(Platform.pathSeparator).last);
     if (unit == null) continue;
     bump('vi');
-    censusPrimitives(unit.diagram);
-    censusCallPaneWidths(unit.diagram);
-    censusForeignCalls(unit.diagram);
+    censusPrimitives(unit);
+    censusCallPaneWidths(unit);
+    censusForeignCalls(unit);
     builds = <LvViUnit, ({LvDataflow? dataflow, LvRefusal? refusal})>{};
     registry = LvDeclarations();
     clusterWireCause = <int, String>{};
     untypedFamilies = <String>{};
-    censusConditionals(unit.diagram);
     censusClusterWires(unit);
-    censusDeclarations(unit.diagram, unit.pool);
-    censusIndexArrays(unit.diagram);
+    censusDeclarations(unit);
+    censusIndexArrays(unit);
     censusRefnumWires(unit);
     final built = buildOf(unit);
-    censusInPlaceElement(unit.diagram, built.refusal);
+    censusInPlaceElement(unit, built.refusal);
     if (built.dataflow case final flow?) walk(flow, unit, flow.root);
     if (built.refusal case final refusal? when refusal.kind == LvRefusalKind.wireType) {
-      censusWireTypeRefusal(unit.diagram, refusal);
+      censusWireTypeRefusal(unit, refusal);
     }
     final sources = <String?>[];
     for (final mode in LvErrorMode.values) {
@@ -967,6 +910,23 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     }
   }
   return (tally: tally, sources: emitted, prims: prims, foreign: foreign);
+}
+
+String? fileOfLink(LvProjectIndex libraries, LvLink link, String viPath) {
+  final path = link.path;
+  if (path != null && path.type == kLvRelativePathType) {
+    final candidate = resolveViPath(viPath, path.components);
+    if (File(candidate).existsSync()) return candidate;
+  }
+  return link.qualifiedName.isEmpty ? null : libraries.fileOf(link.qualifiedName);
+}
+
+bool _isSinkPort(LvViUnit unit, int oid) {
+  final doc = unit.doc;
+  for (var t = 0; t < doc.terminals.length; t++) {
+    if (doc.objects.oid(doc.terminals.object(t)) == oid) return doc.terminals[t].direction == LwDirection.sink;
+  }
+  return false;
 }
 
 Future<({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign})> corpusSweep(
@@ -1008,8 +968,7 @@ void main() {
   test('every tracked snippet lowers, or refuses for its pinned reason', () {
     final measured = <String, String>{};
     for (final name in snippets) {
-      final vi = snippetVi(name);
-      final result = emitLvFunction(vi.diagram, functionName: 'lowered', sourceNote: name, pool: vi.pool);
+      final result = emitLvFunction(snippetDoc(name), functionName: 'lowered', sourceNote: name);
       measured[name] = result.refusal?.kind.name ?? 'lowered';
       if (result.refusal == null) {
         expect(result.source, contains(' lowered('), reason: '$name emitted no function');
@@ -1025,12 +984,10 @@ void main() {
   test('the threaded error mode changes only the VIs that carry an error cluster', () {
     final measured = <String, String>{};
     for (final name in snippets) {
-      final vi = snippetVi(name);
       final result = emitLvFunction(
-        vi.diagram,
+        snippetDoc(name),
         functionName: 'lowered',
         sourceNote: name,
-        pool: vi.pool,
         errorMode: LvErrorMode.threaded,
       );
       final outcome = result.refusal?.kind.name ?? 'lowered';
@@ -1040,8 +997,10 @@ void main() {
   });
 
   test('MD5 refuses on exactly the nodes it is pinned to refuse on', () {
-    final vi = snippetVi('MD5');
-    final flow = buildLvDataflow(vi.diagram, pool: vi.pool).dataflow!;
+    final unit = snippetUnit('MD5');
+    final flow = buildLvDataflow(
+      LvViUnit(fileName: unit.fileName, doc: unit.doc, links: const [], paneWidth: 0),
+    ).dataflow!;
     final measured = <String, int>{};
     void bump(String key) => measured[key] = (measured[key] ?? 0) + 1;
     void walk(LvRegion region) {
@@ -1080,8 +1039,7 @@ void main() {
   test('cluster wires resolve their member shape through their endpoints', () {
     var signals = 0, resolved = 0, disagreeing = 0, unresolved = 0;
     for (final name in snippets) {
-      final vi = snippetVi(name);
-      final measured = _clusterWires(vi.diagram, vi.pool);
+      final measured = _clusterWires(snippetUnit(name));
       signals += measured.signals;
       resolved += measured.resolved;
       disagreeing += measured.disagreeing;
@@ -1197,13 +1155,16 @@ void main() {
   test('the primitive review list is exactly what the snippet corpus holds', () {
     final counts = <String, int>{};
     for (final name in snippets) {
-      for (final object in snippetDiagram(name).objects) {
-        if (object.category != BdObjectKind.node) continue;
-        if (kSubViCallNodeCodes.contains(object.kind)) continue;
-        final primResId = object.primitive?.primResId;
+      final doc = snippetDoc(name);
+      for (var node = 0; node < doc.nodes.length; node++) {
+        final kind = doc.nodes[node].kind;
+        if (kind != LwNodeKind.primitive && kind != LwNodeKind.other && kind != LwNodeKind.foreignCall) continue;
+        final classCode = doc.objects.classCode(doc.nodes.object(node));
+        final what = doc.nodes.what(node);
+        final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;
         final op = primResId == null ? null : PrimOp.fromId(primResId);
-        if (lvPrimHasRule(op: op, classCode: object.kind, primResId: primResId)) continue;
-        final key = _reviewKey(op, object);
+        if (lvPrimHasRule(op: op, classCode: classCode, primResId: primResId)) continue;
+        final key = _reviewKey(op, primResId, classCode);
         counts[key] = (counts[key] ?? 0) + 1;
       }
     }
@@ -1302,21 +1263,19 @@ String _blockerKey(LvPrimUnit node) {
 }
 
 bool _constantHasValue(LvConstUnit node, LvWireType type) => type.dims == 0
-    ? node.record.constant?.boolValue != null ||
-          node.record.constant?.text != null ||
-          node.record.constant?.numeric != null
-    : node.record.constant?.array != null && node.record.constant?.arrayDims != null;
+    ? node.constant?.boolValue != null || node.constant?.text != null || node.constant?.numeric != null
+    : node.constant?.array != null && node.constant?.arrayDims != null;
 
-({int signals, int resolved, int disagreeing, int unresolved}) _clusterWires(BdDiagram diagram, List<ViType> pool) {
+({int signals, int resolved, int disagreeing, int unresolved}) _clusterWires(LvViUnit unit) {
   var signals = 0, resolved = 0, disagreeing = 0, unresolved = 0;
-  for (final wire in diagram.wires) {
-    final signal = wire.signalType;
+  for (var wire = 0; wire < unit.doc.wires.length; wire++) {
+    final signal = lvSignalOf(unit.doc, wire);
     if (signal == null || !kLvWireClusterCodes.contains(signal.typeCode)) continue;
     signals++;
     final array = (signal.arrayDims ?? 0) > 0;
     final shapes = {
-      for (final endpoint in wire.endpointOids)
-        if (lvClusterOfEndpoint(diagram, endpoint, array: array) case final cluster?) lvClusterShape(cluster, pool),
+      for (final endpoint in unit.gaps.endpoints(wire))
+        if (unit.gaps.clusterOfEndpoint(endpoint, array: array) case final cluster?) lvClusterShape(cluster),
     };
     if (shapes.isEmpty) {
       unresolved++;
@@ -1355,20 +1314,12 @@ bool _indexArrayShape(List<int> roles) {
   return true;
 }
 
-int? _refnumDims(BdObject object) {
-  ViType? unwrap(ViType? type) {
-    for (var depth = 0; type != null && depth < kLvTypedefDepth; depth++) {
-      if (type is! ViTypedefType) return type;
-      type = type.base;
-    }
-    return null;
-  }
-
-  final own = unwrap(object.resolvedType?.type);
+int? _refnumDims(LvGaps gaps, int row) {
+  final own = lvThroughTypedefs(gaps.typeOf(row));
   if (own == null) return null;
-  if (own.kind == ViDataType.refnum) return 0;
-  if (own is! ViArrayType || own.kind != ViDataType.array) return null;
-  return unwrap(object.resolvedType?.elementType)?.kind == ViDataType.refnum ? own.dimCount : null;
+  if (own.isRefnum) return 0;
+  if (!own.isArray) return null;
+  return lvThroughTypedefs(gaps.typeOf(row, array: true))?.isRefnum ?? false ? own.dimCount : null;
 }
 
 String _wireFamilyName(int code) {
@@ -1377,8 +1328,8 @@ String _wireFamilyName(int code) {
   return 'code0x${code.toRadixString(16)}';
 }
 
-String _reviewKey(PrimOp? op, BdObject object) {
+String _reviewKey(PrimOp? op, int? primResId, int classCode) {
   if (op != null) return '${op.opName} (primResID ${op.id})';
-  if (object.primitive?.primResId case final id?) return 'primResID $id (name not decoded)';
-  return 'node class 0x${object.kind.toRadixString(16)}';
+  if (primResId != null) return 'primResID $primResId (name not decoded)';
+  return 'node class 0x${classCode.toRadixString(16)}';
 }

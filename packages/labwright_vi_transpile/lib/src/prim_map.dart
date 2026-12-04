@@ -1,8 +1,7 @@
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
-
 import 'format_string.dart';
 import 'naming.dart';
 import 'numeric.dart';
+import 'prim_op.dart';
 import 'runtime.dart';
 import 'type_map.dart';
 import 'wire_type.dart';
