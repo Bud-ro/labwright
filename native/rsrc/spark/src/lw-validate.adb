@@ -220,8 +220,7 @@ package body Lw.Validate is
               when T_Section => Sections,
               when T_Heap => Heaps,
               when T_Type => Types,
-              when T_Link_List => Link_Lists,
-              when others => 0);
+              when others => Link_Lists);
          if Big (D.Row) >= Rows_Of then
             Why := On_Deviation (F_Row, I);
             return;

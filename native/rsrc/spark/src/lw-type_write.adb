@@ -49,8 +49,8 @@ package body Lw.Type_Write is
       if not S.Recording then
          return;
       end if;
-      if S.Mark_Count >= Marks'Length or else Row not in 0 .. U32_Last or else Base + Start not in 0 .. U32_Last
-        or else Len not in 0 .. U32_Last
+      if S.Mark_Count >= Marks'Length or else Row not in 0 .. U32_Last or else Base not in 0 .. U32_Last
+        or else Start not in 0 .. Pos_Cap or else Base + Start > U32_Last or else Len not in 0 .. U32_Last
       then
          S.Ok := False;
          return;
@@ -147,7 +147,7 @@ package body Lw.Type_Write is
          when Enumeration =>
             Put16 (Target, S, T.Texts_Count);
             for I in Big (T.Texts_First) .. Big (T.Texts_First) + Big (T.Texts_Count) - 1 loop
-               pragma Loop_Invariant (Sound (S, Marks) and then S.Pos >= Body_At);
+               pragma Loop_Invariant (Sound (S, Marks));
                Pascal_Row (Texts, I, Pool, Base, Target, Marks, S);
             end loop;
             if (S.Pos - Body_At) mod 2 /= 0 then
@@ -250,7 +250,7 @@ package body Lw.Type_Write is
       S          : in out Sink)
    is
    begin
-      if First < 0 or else Count < 0 or else First + Count > Types'Length then
+      if First not in 0 .. U32_Last or else Count not in 0 .. U32_Last or else First + Count > Types'Length then
          S.Ok := False;
          return;
       end if;
@@ -270,7 +270,7 @@ package body Lw.Type_Write is
       S      : in out Sink)
    is
    begin
-      if First < 0 or else Count not in 0 .. U32_Last or else First + Count > Words'Length then
+      if First not in 0 .. U32_Last or else Count not in 0 .. U32_Last or else First + Count > Words'Length then
          S.Ok := False;
          return;
       end if;

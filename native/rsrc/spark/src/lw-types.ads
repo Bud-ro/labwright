@@ -156,6 +156,9 @@ is
    with
      Pre  => Counts.Word_Count <= Words'Length and then At_Top >= 0,
      Post => Counts.Word_Count <= Words'Length and then Finish >= 0
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Text_Count = Counts'Old.Text_Count
+       and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count
        and then (if not Fault and then State = Ok then First in 0 .. U32_Last and then Count in 0 .. U32_Last);
 
    procedure Decode_Pool

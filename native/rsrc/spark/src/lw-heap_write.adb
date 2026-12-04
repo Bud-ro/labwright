@@ -556,6 +556,7 @@ package body Lw.Heap_Write is
       pragma Assert (Inner (Records, First, Last - 1, Last) = Inner (Records, First, Top (Records, First, Last - 1), Last));
       After_Pop := Target;
       Popped := Pos;
+      pragma Assert (Popped = At_Offset + Tail_At (Records, First, Items, Last));
       Put_Bytes (Target, Pos, Limit, Pool, Big (Tail.First), Big (Tail.Len), Ok);
       if not Ok or else Pos /= Limit then
          Ok := False;
@@ -568,6 +569,8 @@ package body Lw.Heap_Write is
       Pops_Bytes (Records, First, Last - 1, Last, After_Pop, Target, Start);
       Kept_Same (Before_Pop, Target, Start, Pos, At_Offset, Length_Word);
       Length_Bytes (Has_Length, Length_Dev, Pool, Before_Pop, Target, At_Offset, Len);
+      pragma Assert (Same (Target, At_Offset + Tail_At (Records, First, Items, Last), Pool, Big (Tail.First),
+                           Big (Tail.Len)));
    end Write_Body;
 
 end Lw.Heap_Write;

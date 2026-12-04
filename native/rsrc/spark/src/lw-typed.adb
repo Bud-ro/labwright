@@ -135,8 +135,10 @@ package body Lw.Typed is
          Fault     : Boolean;
          Has_Pool  : Boolean;
          New_Pool  : Type_Pool_Row;
-         New_Map   : Type_Map_Row;
-         New_Heap  : Heap_Types_Row;
+         New_Map   : Type_Map_Row := (Section => 0, Form => 0, Pool => None, First => 0, Entries_First => 0,
+                                      Entries_Count => 0);
+         New_Heap  : Heap_Types_Row := (Section => 0, Form => 0, A => 0, B => 0, Pool => None, Words_First => 0,
+                                        Words_Count => 0, Rest => Empty);
          Entry_Ct  : Length := Typed.Entries;
          S         : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
          Fine      : Boolean;
@@ -198,6 +200,10 @@ package body Lw.Typed is
             Maps (Typed.Maps) := New_Map;
          elsif Which = Heap_Types_Kind then
             Heap_Types (Typed.Heap_Types) := New_Heap;
+         end if;
+         if Counts.Type_Count < Mark.Type_Count or else Counts.Deviation_Count < Mark.Deviation_Count then
+            State := No_Room;
+            return;
          end if;
          Index_New_Types (Deviations, Type_Dev, Mark, Counts, Fine);
          if not Fine then

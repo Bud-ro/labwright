@@ -48,7 +48,8 @@ package body Lw.Types is
 
    function Span_Of (Base : Big; At_Offset : Big; Len : Big) return Span is
      ((First => U32 (Base + At_Offset), Len => U32 (Len)))
-   with Pre => Base >= 0 and then At_Offset >= 0 and then Len >= 0 and then Base + At_Offset + Len <= U32_Last;
+   with Pre => Base in 0 .. U32_Last and then At_Offset in 0 .. U32_Last and then Len in 0 .. U32_Last
+     and then Base + At_Offset + Len <= U32_Last;
 
    procedure Add_Word (Words : in out Word_Table; Counts : in out Tables; Value : U32; State : in out Status) with
      Pre  => Counts.Word_Count <= Words'Length,
@@ -81,10 +82,11 @@ package body Lw.Types is
       State  : in out Status)
    with
      Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base and then First >= 0
-       and then Finish in 0 .. Data'Length and then Count >= 0 and then Counts.Text_Count <= Texts'Length,
+       and then Finish in 0 .. Data'Length and then First <= Finish and then Count >= 0
+       and then Counts.Text_Count <= Texts'Length,
      Post => Counts.Text_Count <= Texts'Length and then Counts.Word_Count = Counts'Old.Word_Count
        and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
-       and then Counts.Pending_Count = Counts'Old.Pending_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Text_Count >= Counts'Old.Text_Count
        and then (if not Fault then After in First .. Finish)
    is
       Len : Big;
@@ -92,7 +94,8 @@ package body Lw.Types is
       After := First;
       Fault := False;
       for K in 1 .. Count loop
-         pragma Loop_Invariant (After in First .. Finish and then Counts.Text_Count <= Texts'Length);
+         pragma Loop_Invariant (After in First .. Finish and then Counts.Text_Count <= Texts'Length
+                                and then Counts.Text_Count >= Counts'Loop_Entry.Text_Count);
          pragma Loop_Invariant (Counts.Word_Count = Counts'Loop_Entry.Word_Count
                                 and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
                                 and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
@@ -132,7 +135,7 @@ package body Lw.Types is
      Pre  => At_Offset >= 0 and then Finish in 0 .. Data'Length and then Counts.Word_Count <= Words'Length,
      Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count = Counts'Old.Text_Count
        and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
-       and then Counts.Pending_Count = Counts'Old.Pending_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Word_Count >= Counts'Old.Word_Count
        and then (if not Fault then After in At_Offset .. Finish)
    is
       N : Big;
@@ -148,7 +151,8 @@ package body Lw.Types is
       end if;
       Fault := False;
       for I in 0 .. N - 1 loop
-         pragma Loop_Invariant (Counts.Word_Count <= Words'Length);
+         pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
          pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
                                 and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
                                 and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
@@ -169,7 +173,9 @@ package body Lw.Types is
       Fault     : out Boolean)
    with
      Pre  => Body_End >= 0 and then Finish in 0 .. Data'Length,
-     Post => (if Found and then not Fault then Start in Body_End .. Finish - 1 and then Start < Data'Length)
+     Post => (if Found and then not Fault then
+                Start in Body_End .. Finish - 1 and then Start < Data'Length
+                and then Start + 1 + Big (Data (Start)) <= Finish)
    is
       Floor : Big;
    begin
@@ -330,7 +336,8 @@ package body Lw.Types is
                return;
             end if;
             for I in 0 .. N - 1 loop
-               pragma Loop_Invariant (Counts.Word_Count <= Words'Length);
+               pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
                pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
                                       and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
                                       and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
@@ -362,7 +369,8 @@ package body Lw.Types is
                if First + Refnum_Clients_At + Index_Len * N <= Finish then
                   Row.B := Clients_Present;
                   for I in 0 .. N - 1 loop
-                     pragma Loop_Invariant (Counts.Word_Count <= Words'Length);
+                     pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
                      pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
                                             and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
                                             and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
@@ -412,9 +420,6 @@ package body Lw.Types is
          if Found then
             Row.Label := Span_Of (Base, Start + 1, Big (Data (Start)));
             if not Whole_Body (S) then
-               if Start < Rest_At then
-                  return;
-               end if;
                Row.Rest := Span_Of (Base, Rest_At, Start - Rest_At);
             end if;
          elsif not Whole_Body (S) then
@@ -498,7 +503,7 @@ package body Lw.Types is
          Descriptor
            (Data, Base, Form, Finish, Finish + Len, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
             Counts, Index, Fault, State);
-         if Fault or else State /= Ok then
+         if Fault or else State /= Ok or else Index < 0 then
             Fault := True;
             return;
          end if;
@@ -585,7 +590,12 @@ package body Lw.Types is
          return;
       end if;
       for I in 0 .. Count - 1 loop
-         pragma Loop_Invariant (Counts.Word_Count <= Words'Length);
+         pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
+         pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
+                                and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
          Add_Word (Words, Counts, U32 (Be16 (Data, At_Top + Top_Count_Len + Index_Len * I)), State);
       end loop;
       Fault := False;

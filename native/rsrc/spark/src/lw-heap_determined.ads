@@ -18,7 +18,7 @@ is
    procedure Pops_Determined
      (Records : Record_Table; First : Big; J : Big; K : Big; B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big)
    with
-     Pre  => Row_Ok (Records, First, J) and then A1 >= 0 and then A2 >= 0
+     Pre  => Row_Ok (Records, First, J) and then A1 in 0 .. B1'Length and then A2 in 0 .. B2'Length
        and then A1 + Pair_Len * (J - First + 1) <= 3 * Cap and then A2 + Pair_Len * (J - First + 1) <= 3 * Cap
        and then Pops_Encode (Records, First, J, K, B1, A1) and then Pops_Encode (Records, First, J, K, B2, A2),
      Post => Fits (B1'Length, A1, Pops_Len (Records, First, J, K))

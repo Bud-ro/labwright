@@ -747,7 +747,7 @@ package body Lw.Exports is
          Target (0 .. Last_Of (Target_Cap)),
          No_Marks,
          Encoder);
-      if not Encoder.Ok or else Encoder.Pos > U32_Last then
+      if not Encoder.Ok or else Encoder.Pos > U32_Last or else No_Marks (0).Len /= 0 then
          return;
       end if;
       Total := U64 (Encoder.Pos);

@@ -223,7 +223,9 @@ package body Lw.Emit is
                Typed.Encode_Section
                  (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, 0, No_Bytes,
                   No_Marks, Encoder);
-               if not Encoder.Ok or else Encoder.Pos > U32_Last then
+               if not Encoder.Ok or else Encoder.Pos > U32_Last or else No_Bytes (0) /= 0
+                 or else No_Marks (0).Len /= 0
+               then
                   State := Invalid;
                   return;
                end if;
@@ -490,7 +492,8 @@ package body Lw.Emit is
                   Typed.Encode_Section
                     (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, 0, Target,
                      No_Marks, Encoder);
-                  if not Encoder.Ok or else Encoder.Pos /= Pos + Big (Payloads (R)) then
+                  if not Encoder.Ok or else Encoder.Pos /= Pos + Big (Payloads (R)) or else No_Marks (0).Len /= 0
+                  then
                      Ok := False;
                   else
                      Pos := Encoder.Pos;
@@ -950,7 +953,7 @@ package body Lw.Emit is
                  (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, Pos + Word,
                   No_Bytes, Marks, Encoder);
                Mark_Count := Encoder.Mark_Count;
-               Fine := Fine and then Encoder.Ok and then Encoder.Pos = Len;
+               Fine := Fine and then Encoder.Ok and then Encoder.Pos = Len and then No_Bytes (0) = 0;
             end;
          end if;
          Pos := Pos + Word + Len;

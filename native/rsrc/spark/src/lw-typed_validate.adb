@@ -80,7 +80,8 @@ package body Lw.Typed_Validate is
             Typed.Encode_Section
               (S, Type_Rows, Word_Rows, Text_Rows, Pool, Deviations, Type_Dev, Pools, Maps, Entry_Rows, Heap_Types, 0,
                No_Bytes, No_Marks, Encoder);
-            if not Encoder.Ok or else Encoder.Pos > U32_Last then
+            if not Encoder.Ok or else Encoder.Pos > U32_Last or else No_Bytes (0) /= 0 or else No_Marks (0).Len /= 0
+            then
                Why := At_Field (T_Section, Section_Body_Field, R, Typed_Form);
                return;
             end if;

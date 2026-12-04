@@ -40,7 +40,7 @@ package body Lw.Maps is
      (Entries : in out Entry_Table; Entry_Count : in out Length; Item : Type_Map_Entry_Row; State : in out Status)
    with
      Pre  => Entry_Count <= Entries'Length,
-     Post => Entry_Count <= Entries'Length
+     Post => Entry_Count <= Entries'Length and then Entry_Count >= Entry_Count'Old
    is
    begin
       if State /= Ok then
@@ -104,7 +104,7 @@ package body Lw.Maps is
          end if;
          Map.First := Shift;
          for I in 0 .. Big (Count) - 1 loop
-            pragma Loop_Invariant (Entry_Count <= Entries'Length and then At_Word in 0 .. Data'Length);
+            pragma Loop_Invariant (Entry_Count in Entries_First .. Entries'Length and then At_Word in 0 .. Data'Length);
             Canonical (Data, At_Word, Flags, At_Word, Found);
             if not Found then
                return;
@@ -147,7 +147,7 @@ package body Lw.Maps is
             return;
          end if;
          for I in 0 .. Big (Count) - 1 loop
-            pragma Loop_Invariant (Entry_Count <= Entries'Length and then At_Word in 0 .. Data'Length);
+            pragma Loop_Invariant (Entry_Count in Entries_First .. Entries'Length and then At_Word in 0 .. Data'Length);
             Canonical (Data, At_Word, Kind, At_Word, Found);
             if not Found then
                return;
@@ -209,7 +209,6 @@ package body Lw.Maps is
          Head.A := U32 (Be16 (Data, 0));
          Head.B := U32 (Be16 (Data, Compact_First_At));
       elsif Is_Inline (Data) and then Frames_Pool (Data) then
-         Fault := True;
          N := Big (Be32 (Data, 0));
          Decode_Run
            (Data, Base, Inline_Grammar, Pool_Count_Len, N, Types, Words, Texts, Deviations, Pend_Row, Pend_At,

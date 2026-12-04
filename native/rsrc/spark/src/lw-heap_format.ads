@@ -92,6 +92,7 @@ is
    Max_List_Items : constant := 16#ff#;
    Max_Class : constant := 16#ffff#;
    Open_End : constant U32 := U32'Last;
+   Max_Rows : constant := U32_Last - 2;
 
    type Shape is (Object, List, Number, Counted, Reference, Token);
 
