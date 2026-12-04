@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 12u
+#define LW_ABI 13u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -902,12 +902,21 @@ typedef struct lw_object {
   int32_t bounds[4];      /* left, top, right, bottom in the coordinates of its diagram or panel */
   uint16_t has_bounds;
   uint16_t depth;         /* how many objects enclose it */
+  uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows */
+  uint8_t carries_basis;  /* lw_carries_basis: how `carries` is known */
+  uint16_t reserved;
   lw_span label;          /* text as the file holds it: its caption, else its label child's; empty when none */
   uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
                              An object with no label is known by this. */
   uint32_t type;          /* row of LW_T_TYPE: its own, else that of the object it stands for; LW_NONE when none */
   uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or transparent */
 } lw_object;
+
+typedef enum lw_carries_basis {
+  LW_CARRIES_UNKNOWN,     /* nothing says; `carries` is 0 */
+  LW_CARRIES_TYPE,        /* from its type */
+  LW_CARRIES_EVIDENCE     /* it has no type; from the records it holds: a format string, a path, items, a symbol */
+} lw_carries_basis;
 
 /* Bits of lw_object.flags and lw_terminal.part_flags whose meaning is known. A bit means what
  * its name says only on the kind of object the name speaks of. */
