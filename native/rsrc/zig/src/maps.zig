@@ -106,18 +106,26 @@ pub fn encodeMap(v: *const types.View, pools: []const rows.TypePool, entries: []
         .indexed => {
             try putPacked(out, m.entries_count);
             try putPacked(out, m.first);
-            for (run) |e| try putPacked(out, e.flags);
+            for (run, 0..) |e, i| {
+                const at = out.at();
+                try putPacked(out, e.flags);
+                try out.mark(.type_map_entry, m.entries_first + @as(u32, @intCast(i)), at);
+            }
         },
         .@"inline" => {
             if (m.pool >= pools.len) return error.Invalid;
             const p = pools[m.pool];
+            const pool_at = out.at();
             try types.put16(out, 0);
             try types.put16(out, p.types_count);
             try types.encodeRun(v, out, p.types_first, p.types_count, .@"inline");
+            try out.mark(.type_pool, m.pool, pool_at);
             try putPacked(out, m.entries_count);
-            for (run) |e| {
+            for (run, 0..) |e, i| {
+                const at = out.at();
                 try putPacked(out, e.type);
                 try putPacked(out, e.flags);
+                try out.mark(.type_map_entry, m.entries_first + @as(u32, @intCast(i)), at);
             }
         },
         _ => return error.Invalid,
@@ -165,8 +173,10 @@ pub fn encodeHeapTypes(v: *const types.View, pools: []const rows.TypePool, h: ro
         .@"inline" => {
             if (h.pool >= pools.len) return error.Invalid;
             const p = pools[h.pool];
+            const pool_at = out.at();
             try types.put32(out, p.types_count);
             try types.encodeRun(v, out, p.types_first, p.types_count, .@"inline");
+            try out.mark(.type_pool, h.pool, pool_at);
             try types.encodeWords16(v, out, h.words_first, h.words_count);
         },
         .other => {},

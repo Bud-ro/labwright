@@ -2,10 +2,13 @@ const std = @import("std");
 const rows = @import("rows.zig");
 const rules = @import("rules.zig");
 const catalogue = @import("catalogue.zig");
+const heap_catalogue = @import("heap_catalogue.zig");
 const doc_file = @import("doc.zig");
 const parse = @import("parse.zig");
 const emit = @import("emit.zig");
 const edit = @import("edit.zig");
+const derived = @import("derived.zig");
+const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Status = rows.Status;
@@ -18,6 +21,25 @@ fn status(e: anyerror) Status {
         error.NotRsrc => .not_rsrc,
         else => .not_rsrc,
     };
+}
+
+fn computeObjects(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    const result = try derived.compute(d);
+    const objects = doc_file.Block.fromSlice(rows.Object, result.objects) catch |e| {
+        gpa.free(result.references);
+        return e;
+    };
+    const references = doc_file.Block.fromSlice(rows.Reference, result.references) catch |e| {
+        objects.release();
+        return e;
+    };
+    d.tables[Table.object.id()] = objects;
+    d.tables[Table.reference.id()] = references;
+}
+
+fn computeExtents(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    const list = try emit.extents(d);
+    d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(rows.Extent, list);
 }
 
 fn mut(doc: *const Doc) *Doc {
@@ -54,9 +76,22 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
             n = catalogue.link_kinds.len;
             return &catalogue.link_kinds;
         },
+        .class => {
+            n = heap_catalogue.classes.len;
+            return &heap_catalogue.classes;
+        },
+        .attribute => {
+            n = heap_catalogue.attributes.len;
+            return &heap_catalogue.attributes;
+        },
         else => {},
     }
     const d = doc orelse return null;
+    switch (t) {
+        .object, .reference => mut(d).objects_once.run(mut(d), computeObjects),
+        .extent => mut(d).extents_once.run(mut(d), computeExtents),
+        else => {},
+    }
     const block = d.tables[table] orelse return null;
     n = block.count;
     return block.bytes.ptr;

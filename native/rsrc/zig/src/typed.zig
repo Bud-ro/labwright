@@ -143,6 +143,12 @@ pub fn isTyped(body_table: u16) bool {
 }
 
 pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
+    const at = out.at();
+    try encodeBody(tb, body_table, row, out);
+    try out.mark(Table.of(body_table).?, row, at);
+}
+
+fn encodeBody(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     switch (Table.of(body_table) orelse return error.Invalid) {
         .type_pool => {
             if (row >= tb.pools.len) return error.Invalid;
@@ -174,7 +180,7 @@ pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ Ou
 
 const Converter = struct {
     b: *Builder,
-    out: Out = .empty,
+    out: Out = .{},
     steps: u64 = dataspace.max_steps,
     dropped: std.ArrayList(bool) = .empty,
 
@@ -213,13 +219,13 @@ const Converter = struct {
         c.out.clearRetainingCapacity();
         try c.out.ensureTotalCapacity(gpa, data.len);
         const tb = Tables.ofBuilder(c.b);
-        const ok = if (encode(&tb, table.id(), head, &c.out)) |_| std.mem.eql(u8, c.out.items, data) else |e| switch (e) {
+        const ok = if (encode(&tb, table.id(), head, &c.out)) |_| std.mem.eql(u8, c.out.list.items, data) else |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             error.Invalid => false,
         };
         if (!ok) {
             c.b.restore(m);
-            try c.fault(row, mismatchAt(c.out.items, data), .reencode_differs);
+            try c.fault(row, mismatchAt(c.out.list.items, data), .reencode_differs);
             return false;
         }
         c.take(row, table, head);

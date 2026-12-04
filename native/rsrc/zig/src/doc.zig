@@ -94,11 +94,34 @@ pub const Inners = struct {
     }
 };
 
+pub const Once = struct {
+    state: std.atomic.Value(u8) = .init(idle),
+
+    const idle = 0;
+    const busy = 1;
+    const done = 2;
+
+    pub fn run(o: *Once, doc: *Doc, comptime f: fn (*Doc) error{ OutOfMemory, TooLarge }!void) void {
+        while (true) {
+            const s = o.state.load(.acquire);
+            if (s == done) return;
+            if (s == idle and o.state.cmpxchgStrong(idle, busy, .acquire, .monotonic) == null) {
+                const ok = if (f(doc)) |_| true else |_| false;
+                o.state.store(if (ok) done else idle, .release);
+                return;
+            }
+            std.atomic.spinLoopHint();
+        }
+    }
+};
+
 pub const Doc = struct {
     refs: Refs,
     tables: [Table.count]?*Block,
     pool: ?*Pool,
     inners: ?*Inners,
+    objects_once: Once = .{},
+    extents_once: Once = .{},
 
     pub fn retain(doc: *Doc) void {
         _ = doc.refs.fetchAdd(1, .monotonic);
@@ -143,7 +166,9 @@ pub const Doc = struct {
     }
 };
 
-pub const Overrides = std.AutoHashMapUnmanaged(u64, Span);
+pub const Override = struct { span: Span, row: u32 };
+
+pub const Overrides = std.AutoHashMapUnmanaged(u64, Override);
 
 pub fn overrideKey(rule: rules.Rule, row: u32) u64 {
     return @as(u64, rule.id()) << 32 | row;
@@ -207,7 +232,7 @@ pub const Builder = struct {
     pub fn restore(b: *Builder, m: Marks) void {
         inline for (filled, 0..) |t, i| @field(b, @tagName(t)).shrinkRetainingCapacity(m[i]);
         b.overrides.clearRetainingCapacity();
-        for (b.deviation.items) |d| b.overrides.putAssumeCapacity(overrideKey(@fromBackingInt(d.rule), d.row), d.bytes);
+        for (b.deviation.items, 0..) |d, i| b.overrides.putAssumeCapacity(overrideKey(@fromBackingInt(d.rule), d.row), .{ .span = d.bytes, .row = @intCast(i) });
     }
 
     pub fn deinit(b: *Builder) void {
@@ -231,8 +256,9 @@ pub const Builder = struct {
     }
 
     pub fn deviateSpan(b: *Builder, rule: rules.Rule, table: Table, row: u32, span: Span) error{OutOfMemory}!void {
+        const index: u32 = @intCast(b.deviation.items.len);
         try b.deviation.append(gpa, .{ .rule = rule.id(), .table = table.id(), .row = row, .bytes = span });
-        try b.overrides.put(gpa, overrideKey(rule, row), span);
+        try b.overrides.put(gpa, overrideKey(rule, row), .{ .span = span, .row = index });
     }
 
     pub fn finish(b: *Builder) error{OutOfMemory}!*Doc {

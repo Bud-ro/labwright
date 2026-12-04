@@ -658,7 +658,7 @@ pub const View = struct {
 pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const tv = v.t;
     const l = v.lists[row];
-    const start = out.items.len;
+    const start = out.list.items.len;
     try types.put16(out, l.version);
     try types.put32(out, l.root);
     if (l.has_library != 0) {
@@ -668,31 +668,39 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
         if ((1 + name.len) & 1 != 0) try out.append(gpa, 0);
         try types.encodeWords16(tv, out, l.words_first, l.words_count);
     }
-    const count_dev = tv.overrides.get(doc_file.overrideKey(.link_count, row));
+    const count_dev = if (tv.overrides.get(doc_file.overrideKey(.link_count, row))) |o| o.span else null;
     if (count_dev) |s| if (s.len != header.count_len) return error.Invalid;
-    if (count_dev) |s| try out.appendSlice(gpa, tv.bytesOf(s)) else try types.put32(out, l.links_count);
-    for (v.links[l.links_first..][0..l.links_count]) |link| {
+    if (count_dev) |s| {
+        const at = out.at();
+        try out.appendSlice(gpa, tv.bytesOf(s));
+        try out.mark(.deviation, tv.overrides.get(doc_file.overrideKey(.link_count, row)).?.row, at);
+    } else try types.put32(out, l.links_count);
+    for (v.links[l.links_first..][0..l.links_count], 0..) |link, li| {
+        const link_at = out.at();
         try entryHead(out, link.kind);
-        for (v.parts[link.parts_first..][0..link.parts_count]) |p| {
+        for (v.parts[link.parts_first..][0..link.parts_count], 0..) |p, pi| {
             const slot: Slot = @fromBackingInt(p.slot);
             const framing = slot.framing() orelse return error.Invalid;
             if (@backingInt(slot.kind().?) != p.kind) return error.Invalid;
             const pad = slot.pad();
             if (pad != 0) {
-                const over = (out.items.len - start) % pad;
+                const over = (out.list.items.len - start) % pad;
                 if (over != 0) try out.appendNTimes(gpa, 0, pad - over);
             }
             if (framing == .skip and p.bytes.len != 0) return error.Invalid;
             if (framing != .skip and p.skipped.len != 0) return error.Invalid;
             const bytes = tv.bytesOf(p.bytes);
+            const part_at = out.at();
             switch (framing) {
                 .name => {
                     if (@as(u64, p.value) + p.extent > tv.texts.len) return error.Invalid;
                     try types.put32(out, p.extent);
-                    for (tv.texts[p.value..][0..p.extent]) |x| {
+                    for (tv.texts[p.value..][0..p.extent], 0..) |x, ti| {
                         const text = tv.bytesOf(x.text);
+                        const text_at = out.at();
                         try out.append(gpa, @truncate(text.len));
                         try out.appendSlice(gpa, text);
+                        try out.mark(.text, p.value + @as(u32, @intCast(ti)), text_at);
                     }
                 },
                 .path => {
@@ -715,27 +723,32 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                 },
                 .number => {
                     var i: usize = p.extent;
-                    const at = out.items.len;
+                    const at = out.list.items.len;
                     if (p.extent > 4) return error.Invalid;
                     try out.appendNTimes(gpa, 0, p.extent);
                     var value = p.value;
                     while (i > 0) : (i -= 1) {
-                        out.items[at + i - 1] = @truncate(value);
+                        out.list.items[at + i - 1] = @truncate(value);
                         value >>= 8;
                     }
                 },
                 .words => {
                     if (@as(u64, p.value) + p.extent > tv.words.len) return error.Invalid;
                     try types.put32(out, p.extent);
-                    for (tv.words[p.value..][0..p.extent]) |w| try types.put32(out, w.value);
+                    for (tv.words[p.value..][0..p.extent], 0..) |w, wi| try types.word32(out, w, p.value + wi);
                 },
                 .skip => try out.appendSlice(gpa, tv.bytesOf(p.skipped)),
             }
+            try out.mark(.link_part, link.parts_first + @as(u32, @intCast(pi)), part_at);
         }
+        try out.mark(.link, l.links_first + @as(u32, @intCast(li)), link_at);
     }
     if (l.rest.len != 0) {
         try out.appendSlice(gpa, tv.bytesOf(l.rest));
-    } else if (tv.overrides.get(doc_file.overrideKey(.link_terminator, row))) |s| {
+    } else if (tv.overrides.get(doc_file.overrideKey(.link_terminator, row))) |o| {
+        const s = o.span;
+        const at = out.at();
         try out.appendSlice(gpa, tv.bytesOf(s));
+        try out.mark(.deviation, o.row, at);
     } else try types.put16(out, header.terminator);
 }

@@ -423,14 +423,55 @@ pub const View = struct {
     pub fn bytesOf(v: *const View, s: Span) []const u8 {
         return v.pool[s.at..][0..s.len];
     }
-
-    fn override(v: *const View, rule: rules.Rule, row: u32) ?[]const u8 {
-        const s = v.overrides.get(doc_file.overrideKey(rule, row)) orelse return null;
-        return v.bytesOf(s);
-    }
 };
 
-pub const Out = std.ArrayList(u8);
+pub const Out = struct {
+    list: std.ArrayList(u8) = .empty,
+    marks: ?*std.ArrayList(rows.Extent) = null,
+    base: u32 = 0,
+
+    pub fn appendSlice(o: *Out, a: std.mem.Allocator, s: []const u8) error{OutOfMemory}!void {
+        try o.list.appendSlice(a, s);
+    }
+
+    pub fn append(o: *Out, a: std.mem.Allocator, b: u8) error{OutOfMemory}!void {
+        try o.list.append(a, b);
+    }
+
+    pub fn appendNTimes(o: *Out, a: std.mem.Allocator, b: u8, n: usize) error{OutOfMemory}!void {
+        try o.list.appendNTimes(a, b, n);
+    }
+
+    pub fn ensureTotalCapacity(o: *Out, a: std.mem.Allocator, n: usize) error{OutOfMemory}!void {
+        try o.list.ensureTotalCapacity(a, n);
+    }
+
+    pub fn clearRetainingCapacity(o: *Out) void {
+        o.list.clearRetainingCapacity();
+    }
+
+    pub fn deinit(o: *Out, a: std.mem.Allocator) void {
+        o.list.deinit(a);
+    }
+
+    pub fn toOwnedSlice(o: *Out, a: std.mem.Allocator) error{OutOfMemory}![]u8 {
+        return o.list.toOwnedSlice(a);
+    }
+
+    pub fn at(o: *const Out) usize {
+        return o.list.items.len;
+    }
+
+    pub fn mark(o: *Out, table: rows.Table, row: u32, start: usize) error{OutOfMemory}!void {
+        const m = o.marks orelse return;
+        try m.append(gpa, .{ .table = table.id(), .reserved = 0, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(o.list.items.len - start) });
+    }
+
+    pub fn markAt(o: *Out, table: rows.Table, row: u32, start: usize, len: usize) error{OutOfMemory}!void {
+        const m = o.marks orelse return;
+        try m.append(gpa, .{ .table = table.id(), .reserved = 0, .row = row, .at = o.base + @as(u32, @intCast(start)), .len = @intCast(len) });
+    }
+};
 
 pub fn put16(out: *Out, v: u32) error{OutOfMemory}!void {
     var w: [2]u8 = undefined;
@@ -452,11 +493,11 @@ fn putPascal(out: *Out, text: []const u8) error{OutOfMemory}!void {
 pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, depth: u32) error{ OutOfMemory, Invalid }!void {
     if (depth > v.types.len) return error.Invalid;
     const t = v.types[row];
-    const start = out.items.len;
+    const start = out.list.items.len;
     try out.appendNTimes(gpa, 0, head.flags);
     try out.append(gpa, t.flags | if (t.has_label != 0) @as(u8, label_flag) else 0);
     try out.append(gpa, t.code);
-    const body = out.items.len;
+    const body = out.list.items.len;
     const words = v.words[t.words_first..][0..t.words_count];
     const texts = v.texts[t.texts_first..][0..t.texts_count];
     switch (@as(Shape, @fromBackingInt(t.shape))) {
@@ -464,8 +505,8 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
         .numeric => if (grammar == .pool) try out.append(gpa, @truncate(t.a)),
         .enumeration => {
             try put16(out, t.texts_count);
-            for (texts) |x| try putPascal(out, v.bytesOf(x.text));
-            if ((out.items.len - body) & 1 != 0) try out.append(gpa, 0);
+            for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);
+            if ((out.list.items.len - body) & 1 != 0) try out.append(gpa, 0);
             if (grammar == .pool) try out.append(gpa, @truncate(t.a));
         },
         .string, .poly => try put32(out, t.a),
@@ -475,25 +516,25 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
         },
         .array => {
             try put16(out, t.words_count);
-            for (words) |w| try put32(out, w.value);
+            for (words, 0..) |w, i| try word32(out, w, t.words_first + i);
             try put16(out, t.a);
         },
         .cluster, .function => {
             try put16(out, t.words_count);
-            for (words) |w| try put16(out, w.value);
+            for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
         },
         .measure, .pointer => try put16(out, t.a),
         .refnum => {
             try put16(out, t.a);
             if (t.b == clients_present) {
                 try put16(out, t.words_count);
-                for (words) |w| try put16(out, w.value);
+                for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
             }
         },
         .typedef => {
             try put32(out, t.a);
             try put32(out, t.texts_count);
-            for (texts) |x| try putPascal(out, v.bytesOf(x.text));
+            for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);
             if (t.b >= v.types.len) return error.Invalid;
             try encodeDescriptor(v, out, t.b, grammar, depth + 1);
         },
@@ -506,12 +547,33 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
         try putPascal(out, label);
         if ((1 + label.len) & 1 != 0) try out.append(gpa, 0);
     }
-    if (v.override(.type_length, row)) |stated| {
+    if (v.overrides.get(doc_file.overrideKey(.type_length, row))) |o| {
+        const stated = v.bytesOf(o.span);
         if (stated.len != index_len) return error.Invalid;
-        @memcpy(out.items[start..][0..index_len], stated);
+        @memcpy(out.list.items[start..][0..index_len], stated);
+        try out.markAt(.deviation, o.row, start, index_len);
     } else {
-        std.mem.writeInt(u16, out.items[start..][0..2], @truncate(out.items.len - start), .big);
+        std.mem.writeInt(u16, out.list.items[start..][0..2], @truncate(out.list.items.len - start), .big);
     }
+    try out.mark(.type, row, start);
+}
+
+pub fn word16(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {
+    const s = out.at();
+    try put16(out, w.value);
+    try out.mark(.word, @intCast(row), s);
+}
+
+pub fn word32(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {
+    const s = out.at();
+    try put32(out, w.value);
+    try out.mark(.word, @intCast(row), s);
+}
+
+fn pascalRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMemory}!void {
+    const s = out.at();
+    try putPascal(out, v.bytesOf(x.text));
+    try out.mark(.text, @intCast(row), s);
 }
 
 pub fn encodeRun(v: *const View, out: *Out, first: u32, count: u32, grammar: Grammar) error{ OutOfMemory, Invalid }!void {
@@ -520,13 +582,17 @@ pub fn encodeRun(v: *const View, out: *Out, first: u32, count: u32, grammar: Gra
 
 pub fn encodeWords16(v: *const View, out: *Out, first: u32, count: u32) error{OutOfMemory}!void {
     try put16(out, count);
-    for (v.words[first..][0..count]) |w| try put16(out, w.value);
+    for (v.words[first..][0..count], 0..) |w, i| try word16(out, w, first + i);
 }
 
 pub fn encodePool(v: *const View, p: rows.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
+    try encodePoolOnly(v, p, out);
+    try encodeWords16(v, out, p.top_first, p.top_count);
+}
+
+pub fn encodePoolOnly(v: *const View, p: rows.TypePool, out: *Out) error{ OutOfMemory, Invalid }!void {
     try put32(out, p.types_count);
     const grammar: Grammar = @fromBackingInt(p.grammar);
     if (grammar != .pool and grammar != .@"inline") return error.Invalid;
     try encodeRun(v, out, p.types_first, p.types_count, grammar);
-    try encodeWords16(v, out, p.top_first, p.top_count);
 }

@@ -245,13 +245,13 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
             else => return refuse(.section, "body_table", r, .section_body),
         }
     }
-    var out: typed.Out = .empty;
+    var out: typed.Out = .{};
     defer out.deinit(gpa);
     var overrides: doc_file.Overrides = .empty;
     defer overrides.deinit(gpa);
-    for (doc.get(.deviation)) |d| {
+    for (doc.get(.deviation), 0..) |d, i| {
         const rule = rules.Rule.of(d.rule) orelse continue;
-        try overrides.put(gpa, doc_file.overrideKey(rule, d.row), d.bytes);
+        try overrides.put(gpa, doc_file.overrideKey(rule, d.row), .{ .span = d.bytes, .row = @intCast(i) });
     }
     const tb = typed.Tables.ofDoc(doc, &overrides);
     for (all, 0..) |s, r| {

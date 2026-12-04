@@ -17,7 +17,7 @@ enum { D_SEC_REL = 12, B_COUNT_MINUS1 = 4, B_DESC_REL = 8 };
 enum { ENV_STREAM_AT = 4, ENV_MIN_LEN = 10, ZLIB_CMF = 0x78, ZLIB_CHECK = 31, ZLIB_FDICT = 0x20 };
 enum { MAX_DECLARED = 64u << 20, MAX_EXPANSION = 1032, PAD_UNIT = 4, MAX_DEPTH = 8 };
 enum { PNG_SIG_LEN = 8, PNG_TYPE_AT = 4, PNG_DATA_AT = 8, PNG_CRC_LEN = 4 };
-enum { CHECK_INFLATED = 1, CHECK_REPARSE, CHECK_STORED, CHECK_EDIT, CHECK_NESTED, CHECK_REFERENCE, CHECK_COUNT };
+enum { CHECK_INFLATED = 1, CHECK_REPARSE, CHECK_STORED, CHECK_EDIT, CHECK_NESTED, CHECK_REFERENCE, CHECK_EXTENTS, CHECK_COUNT };
 enum { MAX_TAGS = 4096, MAX_REPORTED = 40, MAX_REASONS = 64, MAX_RULES = 256 };
 enum { TAG_BDHB = 0x42444862u, TAG_FPHB = 0x46504862u };
 
@@ -408,6 +408,28 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
   }
 }
 
+static int extents_nest(const lw_doc *doc, size_t image_len) {
+  uint32_t n = 0;
+  const lw_extent *e = lw_rows(doc, LW_T_EXTENT, &n);
+  if (!e || n == 0) return 0;
+  uint64_t *stack = malloc(n * sizeof *stack);
+  size_t depth = 0;
+  int ok = 1;
+  for (uint32_t i = 0; i < n && ok; i++) {
+    uint64_t at = e[i].at, end = at + e[i].len;
+    const lw_table_info *info = lw_describe(e[i].table);
+    uint32_t rows_in = 0;
+    lw_rows(doc, e[i].table, &rows_in);
+    if (end > image_len || !info || info->layer != LW_STORED || e[i].row >= rows_in) ok = 0;
+    if (i && (e[i - 1].at > at || (e[i - 1].at == at && e[i - 1].len < e[i].len))) ok = 0;
+    while (depth && stack[depth - 1] <= at && !(stack[depth - 1] == at && e[i].len == 0)) depth--;
+    if (depth && end > stack[depth - 1]) ok = 0;
+    stack[depth++] = end;
+  }
+  free(stack);
+  return ok;
+}
+
 static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const char *path, int depth) {
   int failed = 0;
   S.documents++;
@@ -423,6 +445,10 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
   uint8_t *e1 = emit_alloc(doc, LW_EMIT_INFLATED, &e1_len);
   if (!same(e1, e1_len, expected.p, expected.len)) {
     fail(path, depth, CHECK_INFLATED, "emit inflated differs from the reference inflation");
+    failed = 1;
+  }
+  if (!extents_nest(doc, e1_len)) {
+    fail(path, depth, CHECK_EXTENTS, "extents leave the image, are out of order, or overlap without nesting");
     failed = 1;
   }
   if (e1) {
@@ -605,7 +631,7 @@ static const char *rule_name(uint32_t rule) {
 
 static void summary(double wall) {
   static const char *names[CHECK_COUNT] = {"", "emit inflated = reference", "reparse emits the same", "stored round trip",
-                                           "identity edit", "nested documents", "reference accepts"};
+                                           "identity edit", "nested documents", "reference accepts", "extents nest in the image"};
   printf("files %" PRIu64 "  accepted %" PRIu64 "  not_rsrc %" PRIu64 "  too_large %" PRIu64 "  out_of_memory %" PRIu64 "\n",
          S.files, S.accepted, S.not_rsrc, S.too_large, S.out_of_memory);
   printf("documents checked %" PRIu64 " (nested %" PRIu64 ")  files failing %" PRIu64 "\n", S.documents, S.nested, S.failed_files);

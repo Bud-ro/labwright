@@ -172,7 +172,7 @@ pub const Head = struct { table: Table, row: u32 };
 
 pub const Context = struct { version: ?u32, steps: *u64 };
 
-fn row(list: anytype, value: anytype) error{OutOfMemory}!u32 {
+fn push(list: anytype, value: anytype) error{OutOfMemory}!u32 {
     const at: u32 = @intCast(list.items.len);
     try list.append(gpa, value);
     return at;
@@ -263,14 +263,14 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             }
             const left = data.len - r.at;
             if (left == 0 or left % digest_len != 0) return error.Fault;
-            return .{ .table = .digest, .row = try row(&b.digest, rows.Digest{ .section = section, .form = @backingInt(form), .version = v, .digests = r.rest() }) };
+            return .{ .table = .digest, .row = try push(&b.digest, rows.Digest{ .section = section, .form = @backingInt(form), .version = v, .digests = r.rest() }) };
         },
         tagOf("vers") => {
             const v = try r.be32();
             const region = try r.be16();
             const vt = try r.pascal();
             const it = try r.pascal();
-            return .{ .table = .version, .row = try row(&b.version, rows.Version{ .section = section, .version = v, .region = region, .reserved = 0, .version_text = vt, .info_text = it, .rest = r.rest() }) };
+            return .{ .table = .version, .row = try push(&b.version, rows.Version{ .section = section, .version = v, .region = region, .reserved = 0, .version_text = vt, .info_text = it, .rest = r.rest() }) };
         },
         tagOf("LVSR") => {
             if (data.len < save.min_len) return error.Fault;
@@ -297,7 +297,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             s.control_style = try r.be16();
             s.unknown80 = try r.span(16);
             s.tail = r.rest();
-            return .{ .table = .save_record, .row = try row(&b.save_record, s) };
+            return .{ .table = .save_record, .row = try push(&b.save_record, s) };
         },
         tagOf("HIST") => {
             if (data.len != history_len) return error.Fault;
@@ -315,7 +315,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             h.reserved28 = try r.be32();
             h.reserved32 = try r.be32();
             h.unknown36 = try r.span(word);
-            return .{ .table = .history, .row = try row(&b.history, h) };
+            return .{ .table = .history, .row = try push(&b.history, h) };
         },
         tagOf("FTAB") => {
             const version = try r.be16();
@@ -341,7 +341,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
                 if (f.name_offset != r.at) return error.Fault;
                 f.name = try r.pascal();
             }
-            return .{ .table = .font_table, .row = try row(&b.font_table, rows.FontTable{ .section = section, .version = version, .platform = platform, .predefined_slots = slots, .reserved = 0, .fonts_first = fonts_first, .fonts_count = n, .rest = r.rest() }) };
+            return .{ .table = .font_table, .row = try push(&b.font_table, rows.FontTable{ .section = section, .version = version, .platform = platform, .predefined_slots = slots, .reserved = 0, .fonts_first = fonts_first, .fonts_count = n, .rest = r.rest() }) };
         },
         tagOf("CONP"), tagOf("CPC2"), tagOf("CPD2"), tagOf("FPTD") => {
             var t: rows.TypeRef = .{ .section = section, .form = @backingInt(TypeRefForm.index), .index = 0, .pool = rows.none, .rest = .empty };
@@ -361,7 +361,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
                     error.Fault => return error.Fault,
                 };
             }
-            return .{ .table = .type_ref, .row = try row(&b.type_ref, t) };
+            return .{ .table = .type_ref, .row = try push(&b.type_ref, t) };
         },
         tagOf("icl8"), tagOf("icl4"), tagOf("ICON") => {
             const bits: u32 = switch (tag) {
@@ -370,7 +370,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
                 else => 1,
             };
             if (data.len != icon_side * icon_side * bits / byte_bits) return error.Fault;
-            return .{ .table = .icon, .row = try row(&b.icon, rows.Icon{ .section = section, .bits = bits, .pixels = r.rest() }) };
+            return .{ .table = .icon, .row = try push(&b.icon, rows.Icon{ .section = section, .bits = bits, .pixels = r.rest() }) };
         },
         tagOf("DSIM") => return imageDecode(b, &r, section),
         tagOf("MNGI") => {
@@ -388,7 +388,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             c.flags = try r.le32();
             try r.constant(code_tag);
             c.image = r.rest();
-            return .{ .table = .code, .row = try row(&b.code, c) };
+            return .{ .table = .code, .row = try push(&b.code, c) };
         },
         tagOf("VITS"), tagOf("BDTS") => return tagStore(b, &r, section, tag == tagOf("BDTS"), ctx),
         tagOf("PRT ") => {
@@ -421,7 +421,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             p.extra_first = @intCast(b.word.items.len);
             while (r.at < data.len) try wordRow(b, try r.be32());
             p.extra_count = @as(u32, @intCast(b.word.items.len)) - p.extra_first;
-            return .{ .table = .print, .row = try row(&b.print, p) };
+            return .{ .table = .print, .row = try push(&b.print, p) };
         },
         tagOf("WEMF") => return metafileDecode(b, &r, section),
         tagOf("TRec") => {
@@ -441,14 +441,14 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             t.runs_first = @intCast(b.text.items.len);
             while (r.at < data.len) try text(b, try r.counted());
             t.runs_count = @as(u32, @intCast(b.text.items.len)) - t.runs_first;
-            return .{ .table = .text_record, .row = try row(&b.text_record, t) };
+            return .{ .table = .text_record, .row = try push(&b.text_record, t) };
         },
         else => return null,
     }
 }
 
 fn textBlock(b: *Builder, section: u32, form: TextForm, value: u32, t: Span, first: usize, count: usize, slack: u32, rest: Span) error{OutOfMemory}!u32 {
-    return row(&b.text_block, rows.TextBlock{ .section = section, .form = @backingInt(form), .value = value, .text = t, .texts_first = @intCast(first), .texts_count = @intCast(count), .words_first = @intCast(b.word.items.len), .words_count = 0, .slack = slack, .rest = rest });
+    return push(&b.text_block, rows.TextBlock{ .section = section, .form = @backingInt(form), .value = value, .text = t, .texts_first = @intCast(first), .texts_count = @intCast(count), .words_first = @intCast(b.word.items.len), .words_count = 0, .slack = slack, .rest = rest });
 }
 
 fn numbers(b: *Builder, r: *R, section: u32, form: NumberForm, fixed: usize) Error!?Head {
@@ -473,7 +473,7 @@ fn numbers(b: *Builder, r: *R, section: u32, form: NumberForm, fixed: usize) Err
     }
     n.words_count = @as(u32, @intCast(b.word.items.len)) - n.words_first;
     n.rest = r.rest();
-    return .{ .table = .number_block, .row = try row(&b.number_block, n) };
+    return .{ .table = .number_block, .row = try push(&b.number_block, n) };
 }
 
 fn imageDecode(b: *Builder, r: *R, section: u32) Error!?Head {
@@ -486,7 +486,7 @@ fn imageDecode(b: *Builder, r: *R, section: u32) Error!?Head {
     if (d.len == image.header_len) {
         m.form = @backingInt(ImageForm.header);
         m.head = try r.span(image.short_head);
-        return .{ .table = .image, .row = try row(&b.image, m) };
+        return .{ .table = .image, .row = try push(&b.image, m) };
     }
     m.head = try r.span(image.long_head);
     m.pixel_bytes = @bitCast(try r.be32());
@@ -507,7 +507,7 @@ fn imageDecode(b: *Builder, r: *R, section: u32) Error!?Head {
         m.pixels = try r.span(@intCast(size));
     }
     m.trailer = r.rest();
-    return .{ .table = .image, .row = try row(&b.image, m) };
+    return .{ .table = .image, .row = try push(&b.image, m) };
 }
 
 fn crcOf(parts: []const []const u8) u32 {
@@ -559,7 +559,7 @@ fn pictureDecode(b: *Builder, r: *R, section: u32) Error!u32 {
         if (kind == last) break;
     }
     p.chunks_count = @as(u32, @intCast(b.picture_chunk.items.len)) - p.chunks_first;
-    return row(&b.picture, p);
+    return push(&b.picture, p);
 }
 
 fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error!?Head {
@@ -596,7 +596,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
     s.objects_count = @as(u32, @intCast(b.word.items.len)) - s.objects_first;
     s.entries_count = @as(u32, @intCast(b.tag_entry.items.len)) - s.entries_first;
     s.rest = r.rest();
-    return .{ .table = .tag_store, .row = try row(&b.tag_store, s) };
+    return .{ .table = .tag_store, .row = try push(&b.tag_store, s) };
 }
 
 fn metafileDecode(b: *Builder, r: *R, section: u32) Error!?Head {
@@ -638,7 +638,7 @@ fn metafileDecode(b: *Builder, r: *R, section: u32) Error!?Head {
     }
     try r.end();
     m.records_count = @as(u32, @intCast(b.metafile_record.items.len)) - m.records_first;
-    return .{ .table = .metafile, .row = try row(&b.metafile, m) };
+    return .{ .table = .metafile, .row = try push(&b.metafile, m) };
 }
 
 pub const View = struct {
@@ -707,6 +707,21 @@ const W = struct {
         try w.be32(s.len);
         try w.span(s);
     }
+    fn pascalRow(w: W, x: rows.Text, row: usize) error{ OutOfMemory, Invalid }!void {
+        const at = w.out.at();
+        try w.pascal(x.text);
+        try w.out.mark(.text, @intCast(row), at);
+    }
+    fn countedRow(w: W, x: rows.Text, row: usize) error{OutOfMemory}!void {
+        const at = w.out.at();
+        try w.counted(x.text);
+        try w.out.mark(.text, @intCast(row), at);
+    }
+    fn wordRow(w: W, comptime T: type, value: u32, row: usize, endian: std.builtin.Endian) error{OutOfMemory}!void {
+        const at = w.out.at();
+        try w.int(T, value, endian);
+        try w.out.mark(.word, @intCast(row), at);
+    }
     fn texts(w: W, first: u32, count: u32) error{Invalid}![]const rows.Text {
         if (@as(u64, first) + count > w.v.t.texts.len) return error.Invalid;
         return w.v.t.texts[first..][0..count];
@@ -736,23 +751,23 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                 },
                 .path => {
                     try w.bytes(path_magic);
-                    const len_at = out.items.len;
+                    const len_at = out.list.items.len;
                     try w.be32(0);
                     try w.be16(t.value);
                     try w.be16(t.texts_count);
-                    for (ts) |x| try w.pascal(x.text);
+                    for (ts, 0..) |x, i| try w.pascalRow(x, t.texts_first + i);
                     try w.span(t.rest);
-                    std.mem.writeInt(u32, out.items[len_at..][0..word], @intCast(out.items.len - len_at - word), .big);
+                    std.mem.writeInt(u32, out.list.items[len_at..][0..word], @intCast(out.list.items.len - len_at - word), .big);
                     return;
                 },
                 .list => {
                     try w.be32(t.texts_count);
-                    for (ts) |x| try w.pascal(x.text);
+                    for (ts, 0..) |x, i| try w.pascalRow(x, t.texts_first + i);
                 },
                 .symbols => {
                     if (t.texts_count % 2 != 0) return error.Invalid;
                     try w.be32(t.texts_count / 2);
-                    for (ts) |x| try w.counted(x.text);
+                    for (ts, 0..) |x, i| try w.countedRow(x, t.texts_first + i);
                 },
                 .bookmarks => {
                     if (t.value > t.texts_count) return error.Invalid;
@@ -761,21 +776,21 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                     if (ws.len != 2 * @as(usize, t.value) + b_count) return error.Invalid;
                     try w.be32(t.value);
                     for (0..t.value) |i| {
-                        try w.be32(ws[2 * i].value);
-                        try w.be32(ws[2 * i + 1].value);
-                        try w.counted(ts[i].text);
+                        try w.wordRow(u32, ws[2 * i].value, t.words_first + 2 * i, .big);
+                        try w.wordRow(u32, ws[2 * i + 1].value, t.words_first + 2 * i + 1, .big);
+                        try w.countedRow(ts[i], t.texts_first + i);
                     }
                     try w.be32(b_count);
                     for (0..b_count) |i| {
-                        try w.be32(ws[2 * t.value + i].value);
-                        try w.counted(ts[t.value + i].text);
+                        try w.wordRow(u32, ws[2 * t.value + i].value, t.words_first + 2 * t.value + i, .big);
+                        try w.countedRow(ts[t.value + i], t.texts_first + t.value + i);
                     }
                 },
                 .slots => {
                     try w.be32(t.texts_count);
-                    for (ts) |x| {
+                    for (ts, 0..) |x, i| {
                         if (x.text.len >= slot_len) return error.Invalid;
-                        try w.pascal(x.text);
+                        try w.pascalRow(x, t.texts_first + i);
                         try out.appendNTimes(gpa, 0, slot_len - 1 - x.text.len);
                     }
                 },
@@ -788,15 +803,15 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
             const n = v.number_block[at];
             const ws = try w.words(n.words_first, n.words_count);
             switch (@as(NumberForm, @fromBackingInt(n.form))) {
-                .words => for (ws) |x| try w.be32(x.value),
+                .words => for (ws, 0..) |x, i| try w.wordRow(u32, x.value, n.words_first + i, .big),
                 .counted => {
                     try w.be32(n.words_count);
-                    for (ws) |x| try w.be32(x.value);
+                    for (ws, 0..) |x, i| try w.wordRow(u32, x.value, n.words_first + i, .big);
                 },
-                .halves => for (ws) |x| try w.be16(x.value),
+                .halves => for (ws, 0..) |x, i| try w.wordRow(u16, x.value, n.words_first + i, .big),
                 .little_counted => {
                     try w.le16(n.words_count);
-                    for (ws) |x| try w.le16(x.value);
+                    for (ws, 0..) |x, i| try w.wordRow(u16, x.value, n.words_first + i, .little);
                 },
                 .count => try w.be32(n.value),
                 _ => return error.Invalid,
@@ -868,7 +883,8 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
             try w.be16(f.platform);
             try w.be16(f.predefined_slots);
             try w.be16(f.fonts_count);
-            for (fonts) |x| {
+            for (fonts, 0..) |x, i| {
+                const at_font = out.at();
                 try w.be32(x.name_offset);
                 try w.be16(x.size);
                 try out.append(gpa, x.flags);
@@ -877,6 +893,7 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                 try w.be16(x.resolved_size);
                 try w.be16(x.metric_a);
                 try w.be16(x.metric_b);
+                try out.mark(.font, f.fonts_first + @as(u32, @intCast(i)), at_font);
             }
             for (fonts) |x| if (x.name_offset != 0) try w.pascal(x.name);
             try w.span(f.rest);
@@ -921,7 +938,9 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                 try w.span(m.pixels);
             } else {
                 if (m.picture >= v.picture.len) return error.Invalid;
+                const pic_at = out.at();
                 try pictureEncode(w, v.picture[m.picture]);
+                try out.mark(.picture, m.picture, pic_at);
             }
             try w.span(m.trailer);
         },
@@ -954,16 +973,16 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
                 var e: usize = 0;
                 var i: usize = 0;
                 while (i < objs.len) : (i += 2) {
-                    try w.be32(objs[i].value);
-                    try w.be32(objs[i + 1].value);
+                    try w.wordRow(u32, objs[i].value, s.objects_first + i, .big);
+                    try w.wordRow(u32, objs[i + 1].value, s.objects_first + i + 1, .big);
                     if (e + objs[i + 1].value > entries.len) return error.Invalid;
-                    for (entries[e..][0..objs[i + 1].value]) |x| try tagEntry(w, x, framing);
+                    for (entries[e..][0..objs[i + 1].value], 0..) |x, k| try tagEntry(w, x, framing, s.entries_first + e + k);
                     e += objs[i + 1].value;
                 }
                 if (e != entries.len) return error.Invalid;
             } else {
                 try w.be32(entries.len);
-                for (entries) |x| try tagEntry(w, x, framing);
+                for (entries, 0..) |x, k| try tagEntry(w, x, framing, s.entries_first + k);
             }
             try w.span(s.rest);
         },
@@ -993,7 +1012,7 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
             try w.le16(p.printable_width_points_again);
             try w.le32(p.half116);
             try w.span(p.unknown120);
-            for (try w.words(p.extra_first, p.extra_count)) |x| try w.be32(x.value);
+            for (try w.words(p.extra_first, p.extra_count), 0..) |x, i| try w.wordRow(u32, x.value, p.extra_first + i, .big);
         },
         .metafile => {
             if (at >= v.metafile.len) return error.Invalid;
@@ -1010,10 +1029,12 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
             inline for (.{ "description_length", "description_offset", "palette_entries", "device_width", "device_height", "device_width_mm", "device_height_mm" }) |name| try w.le32(@field(m, name));
             try w.span(m.header_rest);
             if (@as(u64, m.records_first) + m.records_count > v.metafile_record.len) return error.Invalid;
-            for (v.metafile_record[m.records_first..][0..m.records_count]) |x| {
+            for (v.metafile_record[m.records_first..][0..m.records_count], 0..) |x, i| {
+                const at_rec = out.at();
                 try w.le32(x.type);
                 try w.le32(emf.record_head + x.parameters.len);
                 try w.span(x.parameters);
+                try out.mark(.metafile_record, m.records_first + @as(u32, @intCast(i)), at_rec);
             }
         },
         .text_record => {
@@ -1029,13 +1050,19 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
             try w.be32(t.zero36);
             try w.be32(t.background);
             try w.span(t.unknown44);
-            for (try w.texts(t.runs_first, t.runs_count)) |x| try w.counted(x.text);
+            for (try w.texts(t.runs_first, t.runs_count), 0..) |x, i| try w.countedRow(x, t.runs_first + i);
         },
         else => return error.Invalid,
     }
 }
 
-fn tagEntry(w: W, x: rows.TagEntry, framing: Framing) error{ OutOfMemory, Invalid }!void {
+fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMemory, Invalid }!void {
+    const at = w.out.at();
+    try tagEntryBytes(w, x, framing);
+    try w.out.mark(.tag_entry, @intCast(row), at);
+}
+
+fn tagEntryBytes(w: W, x: rows.TagEntry, framing: Framing) error{ OutOfMemory, Invalid }!void {
     try w.counted(x.name);
     switch (framing) {
         .bare => try w.span(x.value),
@@ -1054,7 +1081,7 @@ fn pictureEncode(w: W, p: rows.Picture) error{ OutOfMemory, Invalid }!void {
     if (!png and p.form != @backingInt(PictureForm.mng)) return error.Invalid;
     try w.bytes(if (png) png_signature else mng_signature);
     try w.be32(@as(u32, if (png) picture.png_header_len else picture.mng_header_len));
-    const head_at = out.items.len;
+    const head_at = out.list.items.len;
     try w.bytes(if (png) "IHDR" else "MHDR");
     try w.be32(p.width);
     try w.be32(p.height);
@@ -1063,13 +1090,15 @@ fn pictureEncode(w: W, p: rows.Picture) error{ OutOfMemory, Invalid }!void {
     } else {
         inline for (.{ "ticks_per_second", "layer_count", "frame_count", "play_time", "simplicity_profile" }) |name| try w.be32(@field(p, name));
     }
-    try w.be32(crcOf(&.{out.items[head_at..]}));
+    try w.be32(crcOf(&.{out.list.items[head_at..]}));
     if (@as(u64, p.chunks_first) + p.chunks_count > w.v.picture_chunk.len) return error.Invalid;
-    for (w.v.picture_chunk[p.chunks_first..][0..p.chunks_count]) |c| {
+    for (w.v.picture_chunk[p.chunks_first..][0..p.chunks_count], 0..) |c, i| {
+        const at_chunk = out.at();
         try w.be32(c.data.len);
-        const type_at = out.items.len;
+        const type_at = out.list.items.len;
         try w.be32(c.type);
         try w.span(c.data);
-        try w.be32(crcOf(&.{out.items[type_at..]}));
+        try w.be32(crcOf(&.{out.list.items[type_at..]}));
+        try out.mark(.picture_chunk, p.chunks_first + @as(u32, @intCast(i)), at_chunk);
     }
 }

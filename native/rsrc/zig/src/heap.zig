@@ -381,6 +381,10 @@ pub fn recordLen(rec: Record, items: []const Item) usize {
     };
 }
 
+pub fn itemLength(item: Item) usize {
+    return itemLen(item);
+}
+
 fn itemLen(item: Item) usize {
     return switch (@as(ItemKind, @fromBackingInt(item.kind))) {
         .wide_oid => 1 + wide_oid_len,

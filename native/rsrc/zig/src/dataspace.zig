@@ -491,9 +491,11 @@ fn entry(w: *Walk, e: rows.TypeMapEntry, indexed: bool, at: usize) Error!Step {
 }
 
 pub fn encode(v: *const types.View, d: rows.DataSpace, slots: []const rows.DataSlot, out: *Out) error{OutOfMemory}!void {
-    for (slots[d.slots_first..][0..d.slots_count]) |s| {
+    for (slots[d.slots_first..][0..d.slots_count], 0..) |s, i| {
+        const at = out.at();
         try out.appendSlice(gpa, v.bytesOf(s.before));
         try out.appendSlice(gpa, v.bytesOf(s.value));
+        try out.mark(.data_slot, d.slots_first + @as(u32, @intCast(i)), at);
     }
     try out.appendSlice(gpa, v.bytesOf(d.rest));
 }

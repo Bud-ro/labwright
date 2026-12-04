@@ -17,7 +17,11 @@ stores, print settings, metafiles, text records) have their own tables in the he
 `STORED: declared sections`. A typed section is kept only when its rows write its body back byte for
 byte; a section whose body is a whole RSRC image is a nested document read with `lw_open`; every
 other section is opaque. The catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK_KIND` and
-`LW_T_RULE` are filled.
+`LW_T_RULE` are filled, and so are `LW_T_CLASS` and `LW_T_ATTRIBUTE`.
+
+The derived tables `LW_T_OBJECT`, `LW_T_REFERENCE` and `LW_T_EXTENT` are computed the first time
+`lw_rows` asks for them, once per document; emit never reads them, and a document made by an edit
+computes its own.
 
 Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the
 corpus byte for byte, and this library deliberately does not try to.
@@ -57,4 +61,5 @@ VERIFY_DECODE=false conformance/run.sh CORPUS_DIR  # the same against a library 
 For each accepted file it checks that the inflated emission equals its own reference inflation of
 the input, that parsing that emission emits it again, that the stored emission parses back to the
 same inflated bytes, that an identity edit commits and emits the same bytes, and the same of every
-nested document. Directories named `.git` are skipped.
+nested document, and that every extent lies inside the emitted image, in order, each nested in
+or disjoint from the others. Directories named `.git` are skipped.

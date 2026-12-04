@@ -504,3 +504,31 @@ test "the tag, type code and link kind catalogues are read with no document" {
     try testing.expect(abi.lw_find(null, Table.type_code.id(), 0xf1) != rows.none);
     try testing.expect(abi.lw_find(null, Table.link_kind.id(), rows.fourcc("IUVI")) != rows.none);
 }
+
+test "objects, references and extents are derived on first request" {
+    const body = try heapBody(&all_forms);
+    defer gpa.free(body);
+    const image = try (Image{ .sections = &.{ .{ .tag = "BDHb", .payload = body }, .{ .tag = "XTXT", .payload = "text" } } }).build();
+    defer gpa.free(image);
+    const d = try parseBytes(image);
+    defer d.release();
+    var n: u32 = 0;
+    const objects: [*]const rows.Object = @ptrCast(@alignCast(abi.lw_rows(d, Table.object.id(), &n).?));
+    try testing.expectEqual(2, n);
+    try testing.expectEqual(5, objects[0].oid);
+    try testing.expectEqual(0x123, objects[0].class_code);
+    try testing.expectEqual(2, objects[0].end);
+    try testing.expectEqual(0, objects[1].parent);
+    try testing.expectEqual(1, objects[1].depth);
+    try testing.expectEqual(1, abi.lw_find(d, Table.object.id(), 0xb));
+    const refs: [*]const rows.Reference = @ptrCast(@alignCast(abi.lw_rows(d, Table.reference.id(), &n).?));
+    try testing.expectEqual(3, n);
+    try testing.expectEqual(0, refs[0].owner);
+    try testing.expectEqual(rows.none, refs[0].target);
+    const extents: [*]const rows.Extent = @ptrCast(@alignCast(abi.lw_rows(d, Table.extent.id(), &n).?));
+    try testing.expectEqual(Table.file.id(), extents[0].table);
+    try testing.expectEqual(image.len, extents[0].len);
+    var records: u32 = 0;
+    for (extents[0..n]) |e| records += @intFromBool(e.table == Table.record.id());
+    try testing.expectEqual(d.count(.record), records);
+}
