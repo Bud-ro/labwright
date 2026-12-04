@@ -65,7 +65,7 @@ LvViUnit? _unitOf(File file, String fileName) =>
 
 String? _fileOfLink(LvProjectIndex? libraries, LvLink link, String viPath) {
   final path = link.path;
-  if (path != null && path.type == kLvRelativePathType) {
+  if (path != null && path.base == LwPathBase.relative) {
     final candidate = resolveViPath(viPath, path.components);
     if (File(candidate).existsSync()) return candidate;
   }

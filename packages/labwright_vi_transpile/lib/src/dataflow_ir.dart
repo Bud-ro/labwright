@@ -194,6 +194,8 @@ class LvSubViUnit extends LvUnit {
     required this.oid,
     required this.classCode,
     required this.calleeName,
+    required this.link,
+    required this.linkCandidates,
     required this.panePorts,
     required this.inputPorts,
     required this.outputPorts,
@@ -205,6 +207,10 @@ class LvSubViUnit extends LvUnit {
   final int classCode;
 
   final String? calleeName;
+
+  final LvLink? link;
+
+  final int linkCandidates;
 
   final List<int> panePorts;
 
@@ -540,7 +546,7 @@ class _Builder {
   final LvClassResolver? resolveClass;
 
   RsrcDocument get doc => unit.doc;
-  LvGaps get gaps => unit.gaps;
+  late final LvGaps gaps = LvGaps(doc);
 
   final Map<String, RsrcDocument?> _classData = {};
 
@@ -555,6 +561,30 @@ class _Builder {
   }
 
   int _port(int terminal) => _oid(doc.terminals.object(terminal));
+
+  String? _label(int row) {
+    final span = doc.objects.label(row);
+    final short = doc.objects.shortText(row);
+    final text = (span.isEmpty && short != 0 ? lvUnpackShortText(short) : doc.text(span, encoding: latin1)).trim();
+    return text.isEmpty ? null : text;
+  }
+
+  String? _typeName(int row) {
+    final label = LvType.at(doc, doc.objects.type(row))?.label?.trim();
+    return label == null || label.isEmpty ? null : label;
+  }
+
+  String? _text(LwSpan span) => _text0(doc.text(span, encoding: latin1));
+
+  String? _text0(String raw) {
+    final text = raw.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  int? _border(int terminal) {
+    final border = doc.terminals.border(terminal);
+    return border == lwNone ? null : border;
+  }
 
   bool _isSinkTerminal(int terminal) => doc.terminals[terminal].direction == LwDirection.sink;
 
@@ -572,14 +602,17 @@ class _Builder {
   final Map<int, LvViUnit?> _calleeOfNode = {};
 
   LvViUnit? _calleeOf(int node) => _calleeOfNode.putIfAbsent(node, () {
-    final name = gaps.label(doc.nodes.object(node));
+    final name = _label(doc.nodes.object(node));
     if (resolve == null || name == null || !_isViFileName(name)) return null;
-    final link = unit.linkTo(name);
-    if (link == null && unit.links.any((l) => l.qualifiedName.lastOrNull?.toLowerCase() == name.toLowerCase())) {
-      return null;
-    }
+    final link = _linkOf(node);
+    if (link == null && doc.nodes.candidates(node) > 1) return null;
     return resolve!(LvCallee(caller: unit, fileName: name, link: link));
   });
+
+  LvLink? _linkOf(int node) {
+    final what = doc.nodes.what(node);
+    return what == lwNone ? null : LvLink(doc, what);
+  }
 
   /// The cluster type the callee's connector-pane control gives [endpoint], a sub-VI call port.
   LvType? _paneCluster(int endpoint, {required bool array}) {
@@ -588,10 +621,10 @@ class _Builder {
     final (node, pane) = port;
     final callee = _calleeOf(node);
     if (callee == null || callee.paneWidth != doc.nodes.terminalsCount(node)) return null;
-    final terminal = callee.paneTerminal(pane);
-    if (terminal == null) return null;
-    final row = callee.gaps.rowOf(terminal);
-    return row == null ? null : callee.gaps.clusterOfEndpoint(row, array: array);
+    if (callee.paneTerminal(pane) == null) return null;
+    final type = callee.paneType(pane);
+    final cluster = array ? type?.element : type;
+    return cluster?.clusterBase == null ? null : cluster;
   }
 
   final edgeBySink = <int, LvEdge>{};
@@ -611,16 +644,7 @@ class _Builder {
     );
   }
 
-  int _rootFrame() {
-    final objects = doc.objects;
-    for (var row = 0; row < objects.length; row++) {
-      if (objects.heap(row) != LwHeapKind.diagram.value || objects.parent(row) != lwNone) continue;
-      for (final child in gaps.children(row)) {
-        if (objects[child].role == LwClassRole.frame) return objects.oid(child);
-      }
-    }
-    lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
-  }
+  int _rootFrame() => gaps.rootFrame() ?? lvRefuse(LvRefusalKind.noDiagram, 'the diagram has no top-level frame');
 
   void _buildEdges() {
     final wires = doc.wires, ends = doc.wireEnds;
@@ -681,57 +705,36 @@ class _Builder {
   LvWireType _wireType(int wire, LvSignal signal) {
     final direct = mapLvWireType(signal);
     if (direct.isMapped) return direct;
-    final endpoints = gaps.endpoints(wire);
+    final carried = LvType.at(doc, doc.wires.type(wire));
     if (kLvWireRefnumCodes.contains(signal.typeCode)) {
-      final dims = gaps.refnumWireDims(wire, signal, kLvWireRefnumCodes) ?? signal.arrayDims;
-      final classes = <String>{};
-      List<String>? qualifiedName;
-      for (final endpoint in endpoints) {
-        if (gaps.classOfEndpoint(endpoint, array: (dims ?? 0) > 0) case final named?) {
-          qualifiedName = named;
-          classes.add(named.join(':'));
-        }
-      }
-      if (qualifiedName != null) {
-        if (classes.length != 1) {
-          lvRefuse(
-            LvRefusalKind.wireType,
-            'the wire\'s endpoints name ${classes.length} different classes, so the object it carries is not decided',
-            oid: _oid(doc.wires.object(wire)),
-          );
-        }
+      final contradicted = kLvRefnumContradictedCells.contains((signal.typeCode, signal.depth));
+      final dims = signal.arrayDims ?? (contradicted ? null : carried?.refnumDims);
+      final level = (dims ?? 0) > 0 ? carried?.element ?? carried : carried;
+      final qualifiedName = level?.resolved?.className ?? const <String>[];
+      if (qualifiedName.isNotEmpty) {
         final element = lvClassObjectType(qualifiedName, _privateDataOf(qualifiedName), declarations);
         return lvClassObjectWireType(element, dims ?? 0);
       }
       return dims == null ? direct : lvRefnumWireType(signal, dims);
     }
-    if (signal.typeCode == kLvUntypedSignalCode) {
-      final reading = gaps.scalarOfEndpoints(wire);
+    if (signal.typeCode == LwTypeCodes.untyped) {
+      final reading = carried?.resolved;
       if (reading == null) return direct;
       final mapped = mapLvType(reading, 0, declarations);
       return mapped.isMapped ? LvWireType.scalarOf(mapped) : direct;
     }
+    final array = (signal.arrayDims ?? 0) > 0;
+    final level = array ? carried?.element : carried;
     if (signal.typeCode == LwTypeCodes.measureData) {
-      final array = (signal.arrayDims ?? 0) > 0;
-      if (endpoints.any((endpoint) => gaps.endpointIsTimestamp(endpoint, array: array))) {
-        return lvTimestampWireType(signal);
-      }
-      return direct;
+      return level?.resolved?.isTimestamp ?? false ? lvTimestampWireType(signal) : direct;
     }
     if (!kLvWireClusterCodes.contains(signal.typeCode)) return direct;
-    final array = (signal.arrayDims ?? 0) > 0;
+    if (level?.clusterBase != null) return lvClusterWireType(signal, level!, declarations);
     final readings = <LvWireType>[
-      for (final endpoint in endpoints)
-        if (gaps.clusterOfEndpoint(endpoint, array: array) case final cluster?)
+      for (final endpoint in _endpoints(wire))
+        if (_paneCluster(_oid(endpoint), array: array) case final cluster?)
           lvClusterWireType(signal, cluster, declarations),
     ];
-    if (readings.isEmpty) {
-      for (final endpoint in endpoints) {
-        if (_paneCluster(_oid(endpoint), array: array) case final cluster?) {
-          readings.add(lvClusterWireType(signal, cluster, declarations));
-        }
-      }
-    }
     if (readings.isEmpty) return direct;
     final types = {for (final reading in readings) reading.dartType};
     if (types.length != 1) {
@@ -743,6 +746,15 @@ class _Builder {
       );
     }
     return readings.first;
+  }
+
+  List<int> _endpoints(int wire) {
+    final wires = doc.wires, ends = doc.wireEnds;
+    final first = wires.endsFirst(wire);
+    return [
+      for (var e = first; e < first + wires.endsCount(wire); e++)
+        if (ends.object(e) != lwNone) ends.object(e),
+    ];
   }
 
   late final Map<int?, List<int>> _nodesByFrame = () {
@@ -759,7 +771,8 @@ class _Builder {
     final byFrame = <int?, List<int>>{};
     for (var wire = 0; wire < doc.wires.length; wire++) {
       if (!gaps.onDiagram(doc.wires.object(wire))) continue;
-      byFrame.putIfAbsent(gaps.frameOfWire(wire), () => []).add(wire);
+      final frame = doc.wires.frame(wire);
+      byFrame.putIfAbsent(frame == lwNone ? null : frame, () => []).add(wire);
     }
     return byFrame;
   }();
@@ -777,7 +790,8 @@ class _Builder {
         case LwNodeKind.panelTerminal:
           units.add(_interfaceUnit(node));
         case LwNodeKind.primitive || LwNodeKind.other || LwNodeKind.foreignCall:
-          if (!_isInPlaceBorderNode(node)) units.add(_primUnit(node));
+          units.add(_primUnit(node));
+        case LwNodeKind.border:
       }
     }
     final edges = [
@@ -787,34 +801,18 @@ class _Builder {
     return LvRegion(frameOid: frameOid, units: units, edges: edges);
   }
 
-  bool _isInPlaceBorderNode(int node) =>
-      doc.nodes[node].kind == LwNodeKind.other &&
-          _terminals(node).any((terminal) => doc.terminals[terminal].role == LwTerminalRole.inPlaceElement) ||
-      _borderAnchors.containsKey(node);
-
-  late final Map<int, List<int>> _borderAnchors = () {
-    final anchors = <int, List<int>>{};
-    for (var node = 0; node < doc.nodes.length; node++) {
-      if (doc.nodes[node].kind != LwNodeKind.other) continue;
-      for (final terminal in _terminals(node)) {
-        final record = gaps.firstChild(doc.terminals.object(terminal));
-        if (record == null) continue;
-        for (final target in gaps.referenced(record)) {
-          final outer = _terminalOfRow[target];
-          if (outer == null) continue;
-          final role = doc.terminals[outer].role;
-          if (role == LwTerminalRole.inPlaceArray || role == LwTerminalRole.inPlaceIndex) {
-            anchors.putIfAbsent(node, () => []).add(outer);
-          }
-        }
-      }
-    }
-    return anchors;
-  }();
-
-  late final Map<int, int> _terminalOfRow = {
-    for (var t = 0; t < doc.terminals.length; t++) doc.terminals.object(t): t,
-  };
+  List<int> _anchorsOf(int border, int structureNode) {
+    final outers = [
+      for (final terminal in _terminals(structureNode))
+        if (doc.terminals[terminal].role case LwTerminalRole.inPlaceArray || LwTerminalRole.inPlaceIndex) terminal,
+    ];
+    return [
+      for (final terminal in _terminals(border))
+        if (_border(terminal) case final record?)
+          for (final outer in outers)
+            if (_border(outer) == record) outer,
+    ];
+  }
 
   LvConstUnit? _constUnit(int node) {
     final terminals = _terminals(node);
@@ -823,11 +821,14 @@ class _Builder {
     final port = _port(terminals.single);
     ownerOfPort[port] = _oid(object);
     final what = doc.nodes.what(node);
+    final short = gaps.constantShortLabel(object);
     return LvConstUnit(
       oid: _oid(object),
       port: port,
       constant: what == lwNone ? null : LvConstant(doc, what),
-      label: gaps.constantLabel(object),
+      label:
+          (what == lwNone ? null : _text(doc.constants.label(what))) ??
+          (short == 0 ? null : _text0(lvUnpackShortText(short))),
     );
   }
 
@@ -839,7 +840,7 @@ class _Builder {
     final objects = doc.objects;
     return LvInterfaceUnit(
       oid: oid,
-      name: gaps.typeName(object),
+      name: _typeName(object),
       isIndicator: terminal != null && _isSinkTerminal(terminal),
       bounds: objects.hasBounds(object) == 0 ? null : (left: objects.left(object), top: objects.top(object)),
     );
@@ -855,11 +856,13 @@ class _Builder {
       ports.add(port);
       (_isSinkTerminal(terminal) ? inputs : outputs).add(port);
     }
-    final name = gaps.label(object);
+    final name = _label(object);
     return LvSubViUnit(
       oid: _oid(object),
       classCode: doc.objects.classCode(object),
       calleeName: name != null && _isViFileName(name) ? name : null,
+      link: _linkOf(node),
+      linkCandidates: doc.nodes.candidates(node),
       panePorts: ports,
       inputPorts: inputs,
       outputPorts: outputs,
@@ -874,11 +877,10 @@ class _Builder {
     final memberName = <int, String>{};
     for (final terminal in _terminals(node)) {
       final port = _port(terminal);
-      final holder = doc.terminals.object(terminal);
       ownerOfPort[port] = _oid(object);
       (_isSinkTerminal(terminal) ? inputs : outputs).add(port);
-      roleFlags[port] = gaps.portRoleFlags(holder);
-      if (gaps.portMemberName(holder) case final name?) memberName[port] = name;
+      roleFlags[port] = doc.terminals.partFlags(terminal);
+      if (_text(doc.terminals.name(terminal)) case final name?) memberName[port] = name;
       if (doc.terminals[terminal].flags.has(LwTerminalFlags.hasAttach)) {
         drawnTop[port] = doc.terminals.attachY(terminal);
       }
@@ -890,7 +892,7 @@ class _Builder {
       classCode: doc.objects.classCode(object),
       op: primResId == null ? null : PrimOp.fromId(primResId),
       primResId: primResId,
-      label: gaps.label(object),
+      label: _label(object),
       inputPorts: inputs,
       outputPorts: outputs,
       portRoleFlags: roleFlags,
@@ -959,8 +961,7 @@ class _Builder {
       if (role == LwTerminalRole.plain || role == LwTerminalRole.inPlaceArray || role == LwTerminalRole.inPlaceIndex) {
         continue;
       }
-      final holder = doc.terminals.object(terminal);
-      final record = gaps.recordOfHolder(holder) ?? holder;
+      final record = _border(terminal) ?? doc.terminals.object(terminal);
       groups.putIfAbsent(record, () => []).add(terminal);
       groupOf[terminal] = record;
     }
@@ -987,18 +988,8 @@ class _Builder {
         for (final terminal in members) {
           final pair = doc.terminals.pair(terminal);
           if (pair == lwNone) continue;
-          partner = _oid(
-            groupOf[pair] ?? gaps.recordOfHolder(doc.terminals.object(pair)) ?? doc.terminals.object(pair),
-          );
+          partner = _oid(groupOf[pair] ?? _border(pair) ?? doc.terminals.object(pair));
           break;
-        }
-        if (partner == null && role != LvTerminalRole.tunnelCondition) {
-          for (final target in gaps.referenced(record)) {
-            if (target != record && groups.containsKey(target)) {
-              partner = _oid(target);
-              break;
-            }
-          }
         }
       }
       final outerTerminal = outer == null ? null : _terminalOfPort[outer];
@@ -1029,14 +1020,17 @@ class _Builder {
     }
     final shown = structures.shown(row);
     final defaultFrame = structures.defaultFrame(row);
+    final stored = [
+      for (final frame in frameRows)
+        for (var r = frames.rangesFirst(frame); r < frames.rangesFirst(frame) + frames.rangesCount(frame); r++)
+          (range: r, frame: frames.index(frame)),
+    ]..sort((a, b) => doc.caseRanges.order(a.range).compareTo(doc.caseRanges.order(b.range)));
     final ranges = <LvSelectorRange>[];
     final strings = <String>[];
-    for (final frame in frameRows) {
-      final first = frames.rangesFirst(frame);
-      for (var r = first; r < first + frames.rangesCount(frame); r++) {
-        ranges.add(_range(r, frames.index(frame), strings));
-      }
+    for (final (:range, :frame) in stored) {
+      ranges.add(_range(range, frame, strings));
     }
+    final selectorShort = gaps.selectorShortText(object);
     return LvStructUnit(
       oid: _oid(object),
       kind: kind,
@@ -1045,7 +1039,8 @@ class _Builder {
       inPlaceClusterPairs: clusterPairs,
       frames: [for (final frame in frameRows) _region(_oid(frames.object(frame)), frame)],
       displayedFrame: shown == lwNone ? frameRows.length : frames.index(shown),
-      displayedCase: gaps.displayedCase(object),
+      displayedCase:
+          _text(structures.label(row)) ?? (selectorShort == 0 ? null : _text0(lvUnpackShortText(selectorShort))),
       selectorRanges: ranges,
       selectorStrings: strings,
       defaultFrame: defaultFrame == lwNone ? 0 : frames.index(defaultFrame),
@@ -1084,22 +1079,26 @@ class _Builder {
   /// Elements pairs.
   ({List<LvStructTerminal> terminals, List<LvInPlaceArrayPair> pairs, List<LvInPlaceClusterPair> clusterPairs})
   _inPlacePairs(int node, int structure, int? frame) {
-    final markers = gaps.inPlacePairs(structure);
-    if (frame == null || !markers.modelled) {
+    final borders = [
+      for (final border in _nodesByFrame[frame] ?? const <int>[])
+        if (doc.nodes[border].kind == LwNodeKind.border) border,
+    ];
+    final modelled =
+        borders.isNotEmpty && borders.every((border) => doc.nodes.variant(border) != LwBorderKind.other.value);
+    if (frame == null || !modelled) {
       lvRefuse(
         LvRefusalKind.structure,
-        'an In Place Element structure whose border-node pairs are '
-        '${markers.classes.map((code) => '0x${code.toRadixString(16)}').join(', ')} has no modelled control '
-        'flow; only Index/Replace Array Elements and Unbundle/Bundle Cluster Elements do',
+        'an In Place Element structure whose border nodes are '
+        '${borders.map((border) => '0x${doc.objects.classCode(doc.nodes.object(border)).toRadixString(16)}').join(', ')} '
+        'has no modelled control flow; only Index/Replace Array Elements and Unbundle/Bundle Cluster Elements do',
         oid: _oid(structure),
       );
     }
     final frameOid = _oid(doc.frames.object(frame));
     final terminals = <LvStructTerminal>[];
     final sides = <bool, List<({int anchor, List<int> indices, List<String> names, List<int> elements, bool left})>>{};
-    for (final border in _nodesByFrame[frame] ?? const <int>[]) {
-      if (!_isInPlaceBorderNode(border)) continue;
-      final anchors = _borderAnchors[border] ?? const <int>[];
+    for (final border in borders) {
+      final anchors = _anchorsOf(border, node);
       int? anchor;
       var left = false;
       final indices = <int>[], names = <String>[], elements = <int>[];
@@ -1115,7 +1114,7 @@ class _Builder {
         }
         terminals.add(
           LvStructTerminal(
-            oid: _oid(gaps.recordOfHolder(doc.terminals.object(outer)) ?? doc.terminals.object(outer)),
+            oid: _oid(_border(outer) ?? doc.terminals.object(outer)),
             role: isArray ? LvTerminalRole.inPlaceArray : LvTerminalRole.inPlaceIndex,
             outerPort: port,
             innerPorts: const {},
@@ -1133,7 +1132,7 @@ class _Builder {
         ownerOfPort[port] = _oid(structure);
         elements.add(port);
         if (cluster) {
-          final name = gaps.portMemberName(holder);
+          final name = _text(doc.terminals.name(terminal));
           if (name == null) {
             lvRefuse(
               LvRefusalKind.structure,
@@ -1145,7 +1144,7 @@ class _Builder {
         }
         terminals.add(
           LvStructTerminal(
-            oid: _oid(gaps.firstChild(holder) ?? holder),
+            oid: _oid(_border(terminal) ?? holder),
             role: LvTerminalRole.inPlaceElement,
             outerPort: null,
             innerPorts: {frameOid: port},

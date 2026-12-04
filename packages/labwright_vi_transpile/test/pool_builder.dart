@@ -91,12 +91,16 @@ int? _scalarDepth(int code) => switch (code) {
   >= LwTypeCodes.enumU8 && <= LwTypeCodes.enumU32 => 1,
   LwTypeCodes.booleanU16 || LwTypeCodes.boolean => 1,
   LwTypeCodes.string || LwTypeCodes.path || LwTypeCodes.picture => 2,
-  LwTypeCodes.cluster || kLvClusterVariantSignalCode || LwTypeCodes.variant || LwTypeCodes.measureData => 3,
+  LwTypeCodes.cluster || LwTypeCodes.clusterVariant || LwTypeCodes.variant || LwTypeCodes.measureData => 3,
   _ => null,
 };
 
 LvSignal signal(int word) {
   final code = word & _codeMask, depth = word >> _depthShift & _depthMask;
   final base = _scalarDepth(code);
-  return (typeCode: code, arrayDims: base == null ? (depth == 1 ? 0 : null) : (depth < base ? null : depth - base));
+  return (
+    typeCode: code,
+    arrayDims: base == null ? (depth == 1 ? 0 : null) : (depth < base ? null : depth - base),
+    depth: depth,
+  );
 }

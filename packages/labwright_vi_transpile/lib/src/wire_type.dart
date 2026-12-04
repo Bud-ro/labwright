@@ -1,6 +1,5 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-import 'library_gaps.dart';
 import 'lv_type.dart';
 
 import 'numeric.dart';
@@ -39,7 +38,7 @@ class LvWireType {
 
 /// What a wire's signal word states: the type code of what flows and the array dimensions
 /// around it, null when the word leaves them open.
-typedef LvSignal = ({int typeCode, int? arrayDims});
+typedef LvSignal = ({int typeCode, int? arrayDims, int depth});
 
 LvSignal? lvSignalOf(RsrcDocument doc, int wire) {
   final known = doc.wires[wire].known;
@@ -47,6 +46,7 @@ LvSignal? lvSignalOf(RsrcDocument doc, int wire) {
   return (
     typeCode: doc.wires.typeCode(wire),
     arrayDims: known.has(LwWireKnown.dimensions) ? doc.wires.dimensions(wire) : null,
+    depth: doc.wires.depth(wire),
   );
 }
 
@@ -64,6 +64,8 @@ LvWireType mapLvWireType(LvSignal signal) {
   }
   return LvWireType._(dims: dims, element: element, value: LvTypeMapping.array(element, dims));
 }
+
+const Set<(int, int)> kLvRefnumContradictedCells = {(LwTypeCodes.refnum, 4)};
 
 LvWireType lvRefnumWireType(LvSignal signal, int dims) {
   final element = _mapSignalElement(signal.typeCode);
@@ -90,12 +92,12 @@ const Map<int, LvCarrier> kLvWireRuntimeCarriers = {
   LwTypeCodes.path: LvCarrier.path,
   LwTypeCodes.variant: LvCarrier.variant,
   LwTypeCodes.refnum: LvCarrier.refnum,
-  kLvTypedRefnumSignalCode: LvCarrier.refnum,
+  LwTypeCodes.typedRefnum: LvCarrier.refnum,
 };
 
-const Set<int> kLvWireRefnumCodes = {LwTypeCodes.refnum, kLvTypedRefnumSignalCode};
+const Set<int> kLvWireRefnumCodes = {LwTypeCodes.refnum, LwTypeCodes.typedRefnum};
 
-const Set<int> kLvWireClusterCodes = {LwTypeCodes.cluster, kLvClusterVariantSignalCode};
+const Set<int> kLvWireClusterCodes = {LwTypeCodes.cluster, LwTypeCodes.clusterVariant};
 
 LvWireType lvClusterWireType(LvSignal signal, LvType cluster, [LvDeclarations? declarations]) {
   final element = mapLvType(cluster, 0, declarations);

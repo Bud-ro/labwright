@@ -25,7 +25,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   bool get isCluster => code == LwTypeCodes.cluster;
 
-  bool get isArray => code == LwTypeCodes.array;
+  bool get isArray => shape == LwTypeShape.typeArray;
 
   bool get isRefnum => code == LwTypeCodes.refnum;
 
@@ -58,7 +58,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
     return LvType(doc, doc.typePools.typesFirst(pool) + index);
   }
 
-  LvType? get element => isArray && shape == LwTypeShape.typeArray ? indexed(a) : null;
+  LvType? get element => isArray ? indexed(a) : null;
 
   int get dimCount => doc.types.wordsCount(row);
 
@@ -82,7 +82,55 @@ extension type const LvType._((RsrcDocument, int) _ref) {
   int get measureFlavor => a;
 
   int get refnumKind => a;
+
+  bool get isTimestamp => code == LwTypeCodes.measureData && measureFlavor == LwMeasureFlavours.timeStamp;
+
+  LvType? get resolved {
+    LvType? type = this;
+    for (var depth = 0; type != null && depth < kLvTypedefDepth; depth++) {
+      if (!type.isTypedef) return type;
+      type = type.base;
+    }
+    return null;
+  }
+
+  LvType? get clusterBase {
+    LvType? type = this;
+    for (var depth = 0; type != null && depth < kLvTypedefDepth; depth++) {
+      if (type.isCluster) return type;
+      if (!type.isTypedef) return null;
+      type = type.base;
+    }
+    return null;
+  }
+
+  List<String> get className => isRefnum && refnumKind == LwRefnumKinds.classInstance ? texts : const [];
+
+  int? get refnumDims {
+    final own = resolved;
+    if (own == null) return null;
+    if (own.isRefnum) return 0;
+    if (!own.isArray) return null;
+    return element?.resolved?.isRefnum ?? false ? own.dimCount : null;
+  }
 }
+
+const int kLvTypedefDepth = 8;
+
+String lvUnpackShortText(int packed) {
+  final codes = <int>[];
+  for (var i = _packedBytes - 1; i >= 0; i--) {
+    final code = packed >> (i * _byteBits) & _byteMask;
+    if (code != 0 || codes.isNotEmpty) codes.add(code);
+  }
+  return String.fromCharCodes(codes);
+}
+
+const int _packedBytes = 4;
+
+const int _byteBits = 8;
+
+const int _byteMask = 0xff;
 
 List<LvType> lvPoolTypes(RsrcDocument doc) {
   final pools = doc.typePools;

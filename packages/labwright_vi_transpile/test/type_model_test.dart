@@ -488,7 +488,7 @@ final double volts;
         final signal = lvSignalOf(unit.doc, wire);
         if (signal == null || !kLvWireRefnumCodes.contains(signal.typeCode)) continue;
         if (signal.arrayDims != null) continue;
-        final dims = unit.gaps.refnumWireDims(wire, signal, kLvWireRefnumCodes);
+        final dims = LvType.at(unit.doc, unit.doc.wires.type(wire))?.refnumDims;
         final key = '${signal.typeCode.toRadixString(16)}->${dims ?? 'refused'}';
         measured[key] = (measured[key] ?? 0) + 1;
       }
@@ -831,7 +831,7 @@ final double volts;
   });
 
   test('a timestamp maps to the runtime value and other measure data stays unmapped', () {
-    final pool = poolOf([measureData(kLvTimestampFlavor), measureData(_float64WaveformFlavor)]);
+    final pool = poolOf([measureData(LwMeasureFlavours.timeStamp), measureData(_float64WaveformFlavor)]);
     final stamp = mapLvType(pool[0]);
     expect((stamp.isMapped, stamp.carrier, stamp.dartType), (true, LvCarrier.timestamp, 'LvTimestamp'));
     expect(lvTypeNeedsRuntime(stamp), isTrue);

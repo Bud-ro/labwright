@@ -1,6 +1,5 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-import 'library_gaps.dart';
 import 'lv_type.dart';
 import 'numeric.dart';
 
@@ -313,7 +312,7 @@ class LvTypeMapping {
 LvTypeMapping mapLvType(LvType type, [int depth = 0, LvDeclarations? declarations]) {
   if (depth > 16) return const LvTypeMapping.unmapped('type nesting deeper than 16 levels');
   if (kInternalTypeCodes[type.code] case final why?) return LvTypeMapping.internal(why);
-  if (type.code == LwTypeCodes.measureData && type.measureFlavor == kLvTimestampFlavor) {
+  if (type.isTimestamp) {
     return const LvTypeMapping.mapped(LvCarrier.timestamp);
   }
   if (kUnmappedTypeCodes[type.code] case final why?) return LvTypeMapping.unmapped(why, unmappedCode: type.code);

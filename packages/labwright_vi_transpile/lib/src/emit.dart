@@ -7,6 +7,7 @@ import 'dataflow_ir.dart';
 import 'declare.dart';
 import 'error_mode.dart';
 import 'format_string.dart';
+import 'lv_type.dart';
 import 'naming.dart';
 import 'numeric.dart';
 import 'prim_map.dart';
@@ -204,8 +205,8 @@ class _Library {
   /// The type of a connector-pane control nothing reads: a parameter the function takes and
   /// never uses, typed by the control's own descriptor.
   LvWireType _unwiredControlType(_Callable callable, LvInterfaceUnit control) {
-    final row = callable.unit.gaps.rowOf(control.oid);
-    final descriptor = row == null ? null : callable.unit.gaps.typeOf(row);
+    final row = callable.unit.rowOf(control.oid);
+    final descriptor = row == null ? null : LvType.at(callable.unit.doc, callable.unit.doc.objects.type(row));
     final mapped = descriptor == null
         ? const LvTypeMapping.unmapped('the terminal resolves no descriptor')
         : mapLvType(descriptor, 0, declarations);
@@ -693,8 +694,7 @@ class _FunctionEmitter {
     if (name == null) return null;
     final vi = lvVilibVis[name.toLowerCase()];
     if (vi == null) return null;
-    final link = callable.unit.linkTo(name);
-    final symbolic = link?.path?.text.startsWith('<vilib>') ?? callable.unit.links.isEmpty;
+    final symbolic = unit.link?.path?.inViLib ?? callable.unit.links.isEmpty;
     return symbolic ? vi : null;
   }
 
@@ -906,9 +906,8 @@ class _FunctionEmitter {
         oid: unit.oid,
       );
     }
-    final link = callable.unit.linkTo(name);
-    if (link == null &&
-        callable.unit.links.where((l) => l.qualifiedName.lastOrNull?.toLowerCase() == name.toLowerCase()).length > 1) {
+    final link = unit.link;
+    if (link == null && unit.linkCandidates > 1) {
       lvRefuse(
         LvRefusalKind.subViCall,
         'the diagram links to more than one VI named "$name", so the node does not say which it calls',
