@@ -319,7 +319,11 @@ fn formatOf(c: *const Ctx, r: u32) u32 {
             if (c.code(p) == class.numeric_display and c.facts[p].format_style != 0) return c.facts[p].format_style;
         }
     }
-    return 0;
+    var last: u32 = 0;
+    for (r + 1..c.objects[r].end) |d| {
+        if (c.code(@intCast(d)) == class.numeric_display and c.facts[d].format_style != 0) last = c.facts[d].format_style;
+    }
+    return last;
 }
 
 pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
