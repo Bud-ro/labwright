@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'library_gaps.dart';
 import 'rsrc_facts.dart';
 import 'span_annotations.dart';
 import 'vi_icon.dart';
@@ -99,11 +98,9 @@ class _BlockHexViewState extends State<BlockHexView> {
     final section = widget.section;
     _bytes = doc.sectionBody(section);
     final nested = doc.sections.bodyTable(section) == LwTable.files;
-    _undecoded = undecodedBytes(
-      doc,
-      doc.sections.bodyTable(section),
-      doc.sections.body(section),
-    );
+    _undecoded = section < doc.coverages.length
+        ? doc.coverages.undecoded(section)
+        : 0;
     _objectOfRecord = {
       for (var o = 0; o < doc.objects.length; o++) doc.objects.record(o): o,
     };
@@ -128,6 +125,7 @@ class _BlockHexViewState extends State<BlockHexView> {
             at - start,
             extents.len(e),
             open.length,
+            field: extents.fieldIndex(e),
           ),
         );
         open.add(at + extents.len(e));
@@ -147,10 +145,29 @@ class _BlockHexViewState extends State<BlockHexView> {
     }
   }
 
-  SpanInfo _spanOf(LwTable table, int row, int offset, int length, int depth) {
+  SpanInfo _spanOf(
+    LwTable table,
+    int row,
+    int offset,
+    int length,
+    int depth, {
+    int field = lwNoField,
+  }) {
     final doc = _doc;
     final info = lwDescribeTable(table);
     final rows = doc.rowsOf(table);
+    if (field != lwNoField && field < info.fields.length) {
+      final f = info.fields[field];
+      return SpanInfo(
+        offset: offset,
+        length: length,
+        depth: depth,
+        color: _tableColor(table),
+        title:
+            '${'  ' * depth}${f.name} = ${fieldValueText(doc, rows, row, f, field)}',
+        detail: f.doc,
+      );
+    }
     final detail = [
       for (final (f, field) in info.fields.indexed)
         '${field.name} = ${fieldValueText(doc, rows, row, field, f)}  — ${field.doc}',

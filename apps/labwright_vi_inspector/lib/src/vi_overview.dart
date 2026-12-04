@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-import 'library_gaps.dart';
 import 'rsrc_facts.dart';
 
 class TagComponent {
@@ -62,7 +61,7 @@ class ViOverview {
       if (doc.sections.bodyTable(s) == LwTable.files) {
         final inner = doc.open(s);
         final name = doc.sections.name(s).isEmpty
-            ? viFileName(inner)
+            ? fileNameOf(inner)
             : doc.text(doc.sections.name(s));
         embedded.add(
           EmbeddedFile(
@@ -110,17 +109,17 @@ class ViOverview {
       creator: doc.fileCreator(),
       format: doc.files.format(0),
       tags: doc.tagsInOrder(),
-      name: viFileName(doc),
+      name: fileNameOf(doc),
       versionText: versions.length == 0
           ? null
           : doc.text(versions.versionText(0)),
-      savingVersion: savingVersionText(doc),
-      title: windowTitle(doc),
+      savingVersion: savingVersionOf(doc),
+      title: windowTitleOf(doc),
       subViNames: subViNamesOf(doc),
       typeCount: typeCount,
       namedTypeCount: named,
       typeHistogram: histogram,
-      libraryNames: owningLibraryNames(doc),
+      libraryNames: owningLibrariesOf(doc),
       embedded: embedded,
       components: components,
       hasFrontPanel: hasPanel,

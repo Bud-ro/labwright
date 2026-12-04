@@ -1,8 +1,6 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'library_gaps.dart';
-
 class ViCoverageView extends StatelessWidget {
   ViCoverageView({super.key, required this.document});
 
@@ -231,4 +229,35 @@ class _BarSection extends StatelessWidget {
       ],
     );
   }
+}
+
+typedef TagCoverage = ({
+  String tag,
+  int sections,
+  int opaque,
+  int bytes,
+  int undecoded,
+});
+
+List<TagCoverage> tagCoverage(RsrcDocument doc) {
+  final byTag = <int, TagCoverage>{};
+  final sections = doc.sections;
+  final coverage = doc.coverages;
+  for (var c = 0; c < coverage.length; c++) {
+    final s = coverage.section(c);
+    final table = sections.bodyTable(s);
+    if (table == LwTable.files) continue;
+    final tag = sections.tag(s);
+    final before =
+        byTag[tag] ??
+        (tag: fourccText(tag), sections: 0, opaque: 0, bytes: 0, undecoded: 0);
+    byTag[tag] = (
+      tag: before.tag,
+      sections: before.sections + 1,
+      opaque: before.opaque + (table == LwTable.opaques ? 1 : 0),
+      bytes: before.bytes + coverage.bytes(c),
+      undecoded: before.undecoded + coverage.undecoded(c),
+    );
+  }
+  return byTag.values.toList()..sort((a, b) => b.bytes.compareTo(a.bytes));
 }

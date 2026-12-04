@@ -147,10 +147,65 @@ Map<int, int> _extentIndex(RsrcDocument doc) => _extentIndexes[doc] ??= () {
   final extents = doc.extents;
   return <int, int>{
     for (var e = extents.length - 1; e >= 0; e--)
-      if (extents.table(e) case final table?)
-        _extentKey(table.index, extents.row(e)): e,
+      if (extents.fieldIndex(e) == lwNoField)
+        if (extents.table(e) case final table?)
+          _extentKey(table.index, extents.row(e)): e,
   };
 }();
+
+String? _nonEmpty(RsrcDocument doc, LwSpan span) =>
+    span.isEmpty ? null : doc.text(span);
+
+String? fileNameOf(RsrcDocument doc) =>
+    doc.summaries.length == 0 ? null : _nonEmpty(doc, doc.summaries.name(0));
+
+String? windowTitleOf(RsrcDocument doc) =>
+    doc.summaries.length == 0 ? null : _nonEmpty(doc, doc.summaries.title(0));
+
+List<String> owningLibrariesOf(RsrcDocument doc) {
+  if (doc.summaries.length == 0) return const [];
+  final first = doc.summaries.librariesFirst(0);
+  return [
+    for (var t = first; t < first + doc.summaries.librariesCount(0); t++)
+      doc.text(doc.derivedTexts.text(t)),
+  ];
+}
+
+List<int> mainHeapObjects(RsrcDocument doc, LwHeapKind kind) {
+  if (doc.summaries.length == 0) return const [];
+  final root = kind == LwHeapKind.panel
+      ? doc.summaries.panel(0)
+      : doc.summaries.diagram(0);
+  if (root == lwNone) return const [];
+  return [for (var o = root; o < doc.objects.end(root); o++) o];
+}
+
+(List<int>, Set<int>) panelDrawRows(RsrcDocument doc, List<int> heap) {
+  if (heap.isEmpty) return (const [], const {});
+  final first = heap.first, end = heap.last + 1;
+  final draws = doc.draws;
+  final drawn = <int>[];
+  final labels = <int>{};
+  for (var d = 0; d < draws.length; d++) {
+    final o = draws.object(d);
+    if (o < first || o >= end) continue;
+    drawn.add(o);
+    if (LwDrawFlags(draws.flags(d)).has(LwDrawFlags.label)) labels.add(o);
+  }
+  return (drawn, labels);
+}
+
+String versionText(int major, int minor, int patch) =>
+    patch == 0 ? '$major.$minor' : '$major.$minor.$patch';
+
+String? savingVersionOf(RsrcDocument doc) =>
+    doc.summaries.length == 0 || doc.summaries.version(0) == lwNone
+    ? null
+    : versionText(
+        doc.summaries.major(0),
+        doc.summaries.minor(0),
+        doc.summaries.patch(0),
+      );
 
 const int _textPreview = 48;
 const int _hexRadix = 16;
@@ -190,27 +245,6 @@ String fieldValueText(
 }
 
 extension HeapFacts on RsrcDocument {
-  List<int> largestHeapObjects(LwHeapKind kind) {
-    final byHeap = <int, List<int>>{};
-    final heaps = this.heaps;
-    for (var o = 0; o < objects.length; o++) {
-      if (objects.heap(o) != kind.value) continue;
-      final record = objects.record(o);
-      for (var h = 0; h < heaps.length; h++) {
-        if (record >= heaps.recordsFirst(h) &&
-            record < heaps.recordsFirst(h) + heaps.recordsCount(h)) {
-          (byHeap[h] ??= []).add(o);
-          break;
-        }
-      }
-    }
-    var best = const <int>[];
-    for (final rows in byHeap.values) {
-      if (rows.length > best.length) best = rows;
-    }
-    return best;
-  }
-
   String className(int object) =>
       _classNames[objects.heap(object) << _classHeapShift |
           objects.classCode(object)] ??

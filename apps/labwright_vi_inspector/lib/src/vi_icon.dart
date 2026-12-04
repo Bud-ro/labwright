@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-import 'library_gaps.dart';
 import 'mac_palette.dart';
 import 'rsrc_facts.dart';
 
@@ -26,6 +25,21 @@ final class ViIcon {
     }
     return true;
   }
+}
+
+const int _bitsPerByte = 8;
+
+Uint8List iconIndices(RsrcDocument doc, int icon) {
+  final bits = doc.icons.bits(icon);
+  final packed = doc.bytes(doc.icons.pixels(icon));
+  final out = Uint8List(ViIcon.width * ViIcon.height);
+  final perByte = _bitsPerByte ~/ bits;
+  final mask = (1 << bits) - 1;
+  for (var p = 0; p < out.length && p ~/ perByte < packed.length; p++) {
+    final shift = _bitsPerByte - bits * (p % perByte + 1);
+    out[p] = packed[p ~/ perByte] >> shift & mask;
+  }
+  return out;
 }
 
 ViIcon? iconAt(RsrcDocument doc, int row) {

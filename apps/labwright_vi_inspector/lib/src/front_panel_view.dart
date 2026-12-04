@@ -4,7 +4,6 @@ import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'heap_view_chrome.dart';
-import 'library_gaps.dart';
 import 'rsrc_facts.dart';
 
 class FrontPanelView extends StatefulWidget {
@@ -32,12 +31,15 @@ class _FrontPanelViewState extends State<FrontPanelView> {
 
   late final RsrcDocument? _doc = widget.document;
 
-  late final List<int> _panel =
-      _doc?.largestHeapObjects(LwHeapKind.panel) ?? const [];
-
-  late final List<int> _drawable = _doc == null
+  late final List<int> _panel = _doc == null
       ? const []
-      : panelDrawables(_doc, _panel);
+      : mainHeapObjects(_doc, LwHeapKind.panel);
+
+  late final (List<int>, Set<int>) _drawn = _doc == null
+      ? (const <int>[], const <int>{})
+      : panelDrawRows(_doc, _panel);
+
+  late final List<int> _drawable = _drawn.$1;
 
   late final Rect _content = _doc == null
       ? Rect.zero
@@ -171,6 +173,7 @@ class _FrontPanelViewState extends State<FrontPanelView> {
                   painter: FrontPanelPainter(
                     document: _doc!,
                     drawable: _drawable,
+                    labels: _drawn.$2,
                     origin: _content.topLeft,
                     selected: _selected,
                     members: _members,
@@ -264,6 +267,7 @@ class FrontPanelPainter extends CustomPainter {
   FrontPanelPainter({
     required this.document,
     required this.drawable,
+    required this.labels,
     required this.origin,
     this.selected,
     this.members = const {},
@@ -271,6 +275,7 @@ class FrontPanelPainter extends CustomPainter {
 
   final RsrcDocument document;
   final List<int> drawable;
+  final Set<int> labels;
   final Offset origin;
   final int? selected;
   final Set<int> members;
@@ -296,7 +301,7 @@ class FrontPanelPainter extends CustomPainter {
       ..strokeWidth = 1;
     for (final o in drawable) {
       final rect = _rectOf(o);
-      if (isPanelLabel(document, o)) {
+      if (labels.contains(o)) {
         _paintLabel(canvas, o, rect);
         continue;
       }

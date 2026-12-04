@@ -2,8 +2,6 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-import 'library_gaps.dart';
-
 class ViLoad {
   const ViLoad.ok(RsrcDocument this.document) : error = null;
   const ViLoad.failed(String this.error) : document = null;
@@ -21,7 +19,9 @@ ViLoad openVi(Uint8List bytes) {
   try {
     return ViLoad.ok(RsrcDocument.parse(bytes));
   } on RsrcException catch (e) {
-    if (looksLikePng(bytes)) return const ViLoad.failed(kNoEmbeddedViMessage);
+    if (e.status == LwStatus.noFileInside) {
+      return const ViLoad.failed(kNoEmbeddedViMessage);
+    }
     return ViLoad.failed(
       'Not a LabVIEW RSRC (.vi/.ctl) file: ${e.status.name}',
     );
