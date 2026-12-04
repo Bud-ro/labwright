@@ -7,6 +7,7 @@ const structures = @import("structures.zig");
 const constants = @import("constants.zig");
 const cat = @import("heap_catalogue.zig");
 const types_file = @import("types.zig");
+const paths = @import("paths.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const Table = rows.Table;
@@ -155,8 +156,23 @@ pub fn frameOf(c: *const Ctx, s: *const structures.Out, r: u32) u32 {
 fn inPlaceFrame(c: *const Ctx, s: *const structures.Out, r: u32) bool {
     const p = c.parent(r);
     if (p == none or s.frame_of[p] == none) return false;
-    const st = s.structures.items[s.frames.items[s.frame_of[p]].structure];
+    const srow = s.frames.items[s.frame_of[p]].structure;
+    if (srow == none) return false;
+    const st = s.structures.items[srow];
     return st.kind == @backingInt(structures.Kind.in_place);
+}
+
+pub fn insideOf(c: *const Ctx, s: *const structures.Out, node_of: []const u32, r: u32) u32 {
+    var p = c.parent(r);
+    while (p != none) : (p = c.parent(p)) {
+        if (c.objects[p].role != @backingInt(cat.Role.frame) or s.frame_of[p] != none) continue;
+        var q = c.parent(p);
+        while (q != none) : (q = c.parent(q)) {
+            if (node_of[q] != none) return node_of[q];
+        }
+        return none;
+    }
+    return none;
 }
 
 fn typeName(c: *const Ctx, type_row: u32) Span {
@@ -217,7 +233,7 @@ const Builder = struct {
     fn open(b: *Builder, r: u32, kind: Kind, what: u32, frame: u32) error{OutOfMemory}!u32 {
         const row: u32 = @intCast(b.o.nodes.items.len);
         b.o.node_of[r] = row;
-        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .frame = frame, .terminals_first = 0, .terminals_count = 0, .candidates = 0, .text = .empty, .path = .empty });
+        try b.o.nodes.append(gpa, .{ .object = r, .kind = @backingInt(kind), .what = what, .variant = 0, .frame = frame, .inside = insideOf(b.c, b.s, b.o.node_of, r), .terminals_first = 0, .terminals_count = 0, .candidates = 0, .text = .empty, .path = .empty, .path_base = @backingInt(paths.Base.other), .path_parts_first = 0, .path_parts_count = 0 });
         return row;
     }
 
@@ -281,6 +297,12 @@ const Builder = struct {
                 }
             }
         }
+    }
+
+    fn facing(b: *const Builder, n: rows.Node, e: u32) u32 {
+        if (n.kind != @backingInt(Kind.structure)) return n.frame;
+        const f = frameOf(b.c, b.s, e);
+        return if (f != none and b.s.frames.items[f].structure == n.what) f else n.frame;
     }
 
     fn rightOf(b: *Builder, rec: u32) u32 {
@@ -457,7 +479,7 @@ const Builder = struct {
             next[p.node] += 1;
             const e = p.holder;
             const n = b.o.nodes.items[p.node];
-            var t: rows.Terminal = .{ .object = e, .node = p.node, .index = row - n.terminals_first, .wire = none, .stands_for = none, .type = c.objects[e].type, .direction = @backingInt(if (isSink(c, e)) Direction.sink else Direction.source), .role = @backingInt(p.role), .flags = p.flags, .reserved = 0, .pair = none, .border = b.border_of[e], .part_flags = 0, .name = .empty, .attach = .{ 0, 0 }, .rect = .{ 0, 0, 0, 0 } };
+            var t: rows.Terminal = .{ .object = e, .node = p.node, .index = row - n.terminals_first, .wire = none, .stands_for = none, .type = c.objects[e].type, .direction = @backingInt(if (isSink(c, e)) Direction.sink else Direction.source), .role = @backingInt(p.role), .flags = p.flags, .reserved = 0, .pair = none, .frame = b.facing(n, e), .border = b.border_of[e], .part_flags = 0, .name = .empty, .attach = .{ 0, 0 }, .rect = .{ 0, 0, 0, 0 } };
             if (c.firstRef(e, graph.ref_kind.dco)) |oid| t.stands_for = c.find(oid);
             var parts = c.children(e);
             if (parts.next()) |part| {

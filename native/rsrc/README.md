@@ -30,7 +30,8 @@ from the heap records, `LW_T_EXTENT` from a dry run of emit. The tables of diagr
 their terminals, the wires with their ends and their routes placed on the diagram, the structures
 with their frames and selector ranges, the constants read by their types, the controls of the
 panels, and what a viewer shows, back to front; the lists their rows own live in `LW_T_DERIVED_WORD` and
-`LW_T_DERIVED_TEXT`. `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`
+`LW_T_DERIVED_TEXT`. Every diagram has a top frame row, whose structure is `LW_NONE`, after the frames
+of the structures. `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`
 gives the connector pane slot by slot; both are computed with the diagram tables. The flag word of a
 pane slot is not yet decoded: the trailer of the function type that holds it stays in `rest`, and
 `flags` is 0. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
@@ -77,5 +78,5 @@ the input, that parsing that emission emits it again, that the stored emission p
 same inflated bytes, that an identity edit commits and emits the same bytes, and the same of every
 nested document, and that every extent lies inside the emitted image, in order, each nested in
 or disjoint from the others, and that every row of every derived table names rows and bytes inside its
-document, and that every shift register terminal whose record has a partner on the same node is paired
-with it. Directories named `.git` are skipped.
+document, that every node and wire of a diagram lies in a frame row, and that every shift register
+terminal whose record has a partner on the same node is paired with it. Directories named `.git` are skipped.

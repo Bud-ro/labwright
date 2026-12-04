@@ -30,7 +30,7 @@ fn baseOf(raw: u16) Base {
     return if (raw < @backingInt(Base.other)) @fromBackingInt(raw) else .other;
 }
 
-fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!?Base {
+pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!?Base {
     if (bytes.len < body.components_at) return null;
     const count = be16(bytes, body.count_at);
     const mark = texts.items.len;

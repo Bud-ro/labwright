@@ -189,11 +189,14 @@
   E(lw_node, kind, LW_U32, 0, LW_NO_TABLE, lw_node_kind, "lw_node_kind") \
   F(lw_node, what, LW_U32, 0, LW_NO_TABLE, "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL or LW_T_TERMINAL; LW_NONE when none") \
   F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a border node, lw_border_kind") \
-  F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it, or LW_NONE on the top diagram") \
+  F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
+  F(lw_node, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
   R(lw_node, terminals, LW_T_TERMINAL, "its terminals, in the order it holds them") \
   F(lw_node, candidates, LW_U32, 0, LW_NO_TABLE, "sub-VI: how many links of the diagram bear the name the call was matched by") \
   F(lw_node, text, LW_TEXT, 0, LW_NO_TABLE, "foreign call: the symbol called, platform code page") \
-  F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body")
+  F(lw_node, path, LW_SPAN, 0, LW_NO_TABLE, "foreign call: the library, as a path body") \
+  E(lw_node, path_base, LW_U32, 0, LW_NO_TABLE, lw_path_base, "lw_path_base of path") \
+  R(lw_node, path_parts, LW_T_DERIVED_TEXT, "the components of path, outermost first")
 
 #define terminal_FIELDS(F, N, R, E, P) \
   F(lw_terminal, object, LW_ROW, 0, LW_T_OBJECT, "the object a wire end names") \
@@ -207,6 +210,7 @@
   E(lw_terminal, flags, LW_U8, 0, LW_NO_TABLE, lw_terminal_flags, "lw_terminal_flags") \
   F(lw_terminal, reserved, LW_U8, 0, LW_NO_TABLE, "zero") \
   F(lw_terminal, pair, LW_ROW, 0, LW_T_TERMINAL, "the terminal it works with, or LW_NONE") \
+  F(lw_terminal, frame, LW_ROW, 0, LW_T_FRAME, "the frame it faces: the inner side's frame on a structure's border, else its node's frame") \
   F(lw_terminal, border, LW_ROW, 0, LW_T_OBJECT, "the border object of a structure it is one side of, or LW_NONE") \
   F(lw_terminal, part_flags, LW_U32, 0, LW_NO_TABLE, "the objFlags of the part that draws it, 0 when it has none") \
   F(lw_terminal, name, LW_TEXT, 0, LW_NO_TABLE, "the name of the cluster member or parameter it carries, platform code page; empty when none") \
@@ -227,8 +231,9 @@
   N(lw_wire, reserved[0], "reserved0", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, reserved[1], "reserved1", LW_U8, 0, LW_NO_TABLE, "zero") \
   N(lw_wire, reserved[2], "reserved2", LW_U8, 0, LW_NO_TABLE, "zero") \
-  F(lw_wire, type, LW_ROW, 0, LW_T_TYPE, "what flows, taken from its ends; LW_NONE when no end has a type") \
-  F(lw_wire, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it, or LW_NONE on the top diagram") \
+  F(lw_wire, type, LW_ROW, 0, LW_T_TYPE, "what flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire") \
+  F(lw_wire, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
+  F(lw_wire, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
   F(lw_wire, source, LW_ROW, 0, LW_T_WIRE_END, "the end that drives it, or LW_NONE") \
   R(lw_wire, ends, LW_T_WIRE_END, "its ends in record order") \
   R(lw_wire, segments, LW_T_WIRE_SEGMENT, "its straight runs")
@@ -253,11 +258,12 @@
   R(lw_structure, frames, LW_T_FRAME, "its frames in order") \
   F(lw_structure, shown, LW_ROW, 0, LW_T_FRAME, "the frame the diagram shows, or LW_NONE") \
   F(lw_structure, default_frame, LW_ROW, 0, LW_T_FRAME, "the frame taken when no case matches, or LW_NONE") \
-  F(lw_structure, label, LW_TEXT, 0, LW_NO_TABLE, "what its selector label shows, platform code page; empty when it has none")
+  F(lw_structure, label, LW_TEXT, 0, LW_NO_TABLE, "what its selector label shows, platform code page; empty when it has none") \
+  F(lw_structure, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0")
 
 #define frame_FIELDS(F, N, R, E, P) \
   F(lw_frame, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
-  F(lw_frame, structure, LW_ROW, 0, LW_T_STRUCTURE, "the structure") \
+  F(lw_frame, structure, LW_ROW, 0, LW_T_STRUCTURE, "the structure; LW_NONE for the top frame of a diagram") \
   F(lw_frame, index, LW_U32, 0, LW_NO_TABLE, "its place among the structure's frames") \
   R(lw_frame, ranges, LW_T_CASE_RANGE, "the selector values that choose it")
 
@@ -267,7 +273,8 @@
   E(lw_case_range, low_bound, LW_U8, 0, LW_NO_TABLE, lw_bound, "lw_bound") \
   E(lw_case_range, high_bound, LW_U8, 0, LW_NO_TABLE, lw_bound, "lw_bound") \
   E(lw_case_range, text_form, LW_U16, 0, LW_NO_TABLE, lw_case_text, "lw_case_text") \
-  F(lw_case_range, text, LW_TEXT, 0, LW_NO_TABLE, "the string, platform code page") \
+  F(lw_case_range, text, LW_TEXT, 0, LW_NO_TABLE, "the string, or the low end of a range of strings, platform code page") \
+  F(lw_case_range, high_text, LW_TEXT, 0, LW_NO_TABLE, "the high end of a range of strings; empty for a single string") \
   F(lw_case_range, order, LW_U32, 0, LW_NO_TABLE, "its place in the structure's list of ranges as the file holds it")
 
 #define constant_FIELDS(F, N, R, E, P) \
@@ -282,6 +289,8 @@
   F(lw_constant, text, LW_TEXT, 0, LW_NO_TABLE, "a text or path body, platform code page") \
   F(lw_constant, raw, LW_SPAN, 0, LW_NO_TABLE, "the flattened value as the file holds it") \
   F(lw_constant, label, LW_TEXT, 0, LW_NO_TABLE, "the label shown beside it, platform code page; empty when none") \
+  F(lw_constant, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0") \
+  F(lw_constant, reserved3, LW_U32, 0, LW_NO_TABLE, "zero") \
   R(lw_constant, elements, LW_T_CONSTANT, "the elements of an array") \
   R(lw_constant, dims, LW_T_DERIVED_WORD, "the size of each dimension of an array")
 
@@ -655,15 +664,15 @@ TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 76)
 TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
-TABLE(node, lw_node, 48)
-TABLE(terminal, lw_terminal, 72)
-TABLE(wire, lw_wire, 40)
+TABLE(node, lw_node, 64)
+TABLE(terminal, lw_terminal, 76)
+TABLE(wire, lw_wire, 44)
 TABLE(wire_end, lw_wire_end, 16)
 TABLE(wire_segment, lw_wire_segment, 20)
-TABLE(structure, lw_structure, 32)
+TABLE(structure, lw_structure, 36)
 TABLE(frame, lw_frame, 20)
-TABLE(case_range, lw_case_range, 24)
-TABLE(constant, lw_constant, 72)
+TABLE(case_range, lw_case_range, 32)
+TABLE(constant, lw_constant, 80)
 TABLE(control, lw_control, 48)
 TABLE(draw, lw_draw, 8)
 #define derived_word_FIELDS(F, N, R, E, P) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
@@ -839,6 +848,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     BIT(lw_terminal_flags, LW_TERMINAL_INVERTED, "a condition that acts when false")
     BIT(lw_wire_known, LW_WIRE_TYPE, "")
     BIT(lw_wire_known, LW_WIRE_DIMENSIONS, "")
+    BIT(lw_wire_known, LW_WIRE_ENDS_DISAGREE, "its ends have types that name different classes or different shapes, so `type` is one reading among several")
     VALUE(lw_route_fidelity, LW_ROUTE_NONE, "no route could be placed; only the ends are known")
     VALUE(lw_route_fidelity, LW_ROUTE_WALKED, "placed from one end; the far end was not checked")
     VALUE(lw_route_fidelity, LW_ROUTE_CLOSED, "placed, and it arrives at the far end")

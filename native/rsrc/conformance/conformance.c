@@ -553,6 +553,28 @@ static int shift_pairs(const lw_doc *doc) {
   return ok;
 }
 
+static uint64_t top_frames, unframed_nodes, unframed_wires, inner_nodes, inner_wires, disagreeing_wires;
+
+static int framed(const lw_doc *doc) {
+  uint32_t nf = 0, nn = 0, nw = 0;
+  const lw_frame *fr = lw_rows(doc, LW_T_FRAME, &nf);
+  const lw_node *nd = lw_rows(doc, LW_T_NODE, &nn);
+  const lw_wire *wi = lw_rows(doc, LW_T_WIRE, &nw);
+  uint64_t before = unframed_nodes + unframed_wires;
+  for (uint32_t f = 0; f < nf; f++)
+    if (fr[f].structure == LW_NONE) top_frames++;
+  for (uint32_t i = 0; i < nn; i++) {
+    if (nd[i].frame == LW_NONE) unframed_nodes++;
+    if (nd[i].inside != LW_NONE) inner_nodes++;
+  }
+  for (uint32_t i = 0; i < nw; i++) {
+    if (wi[i].frame == LW_NONE) unframed_wires++;
+    if (wi[i].inside != LW_NONE) inner_wires++;
+    if (wi[i].known & LW_WIRE_ENDS_DISAGREE) disagreeing_wires++;
+  }
+  return unframed_nodes + unframed_wires == before;
+}
+
 static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const char *path, int depth) {
   int failed = 0;
   S.documents++;
@@ -572,6 +594,10 @@ static int check_doc(const lw_doc *doc, const uint8_t *img, size_t len, const ch
   }
   if (!derived_in_range(doc)) {
     fail(path, depth, CHECK_DERIVED, "a derived row names a row or byte outside its document");
+    failed = 1;
+  }
+  if (!framed(doc)) {
+    fail(path, depth, CHECK_DERIVED, "a diagram node or wire lies in no frame");
     failed = 1;
   }
   if (!shift_pairs(doc)) {
@@ -774,6 +800,8 @@ static void summary(double wall) {
          S.files, S.accepted, S.not_rsrc, S.too_large, S.out_of_memory);
   printf("documents checked %" PRIu64 " (nested %" PRIu64 ")  files failing %" PRIu64 "\n", S.documents, S.nested, S.failed_files);
   for (int c = 1; c < CHECK_COUNT; c++) printf("  check %d %-28s failures %" PRIu64 "\n", c, names[c], S.failures[c]);
+  printf("top frames %" PRIu64 "  nodes without a frame %" PRIu64 "  wires without a frame %" PRIu64 "  nodes inside a node %" PRIu64 "  wires inside a node %" PRIu64 "  wires whose ends disagree %" PRIu64 "\n",
+         top_frames, unframed_nodes, unframed_wires, inner_nodes, inner_wires, disagreeing_wires);
   printf("shift register terminals %" PRIu64 "  paired %" PRIu64 "  unpaired: no border object %" PRIu64 ", no partner record %" PRIu64 ", partner record unpaired %" PRIu64 "\n",
          sr_terminals, sr_paired, sr_no_border, sr_no_partner, sr_partner_unpaired);
   printf("heaps %" PRIu64 "  records %" PRIu64 "  heaps with a tail %" PRIu64 " (outermost documents %" PRIu64 ")  tail bytes %" PRIu64 " (outermost documents %" PRIu64 ")\n",

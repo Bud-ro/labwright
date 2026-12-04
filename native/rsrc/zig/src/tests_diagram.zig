@@ -169,7 +169,13 @@ test "nodes hold their terminals in holder order, with direction, attach point a
     try testing.expectEqual(2, ns.len);
     try testing.expectEqual(@backingInt(nodes.Kind.primitive), ns[0].kind);
     try testing.expectEqual(add_id, ns[0].what);
-    try testing.expectEqual(none, ns[0].frame);
+    const fs = rowsOf(rows.Frame, d, .frame);
+    try testing.expectEqual(1, fs.len);
+    try testing.expectEqual(none, fs[0].structure);
+    try testing.expectEqual(2, objects[fs[0].object].oid);
+    try testing.expectEqual(0, ns[0].frame);
+    try testing.expectEqual(none, ns[0].inside);
+    try testing.expectEqual(0, ts[0].frame);
     try testing.expectEqual(2, ns[0].terminals_count);
     try testing.expectEqual(none, ns[1].what);
     try testing.expectEqual(3, ts.len);
@@ -512,6 +518,9 @@ test "a shift register finds the left side its right side names, and each side n
     try testing.expectEqual(terminalByOid(ts, objects, 74), ts[left_inner].pair);
     try testing.expectEqual(76, objects[ts[left_outer].border].oid);
     try testing.expectEqual(77, objects[ts[terminalByOid(ts, objects, 74)].border].oid);
+    const fs = rowsOf(rows.Frame, d, .frame);
+    try testing.expectEqual(71, objects[fs[ts[left_inner].frame].object].oid);
+    try testing.expectEqual(2, objects[fs[ts[left_outer].frame].object].oid);
 }
 
 test "a node inside a node's own frame lies in the frame around that node; labels, short texts and range order are kept" {
@@ -561,10 +570,20 @@ test "a node inside a node's own frame lies in the frame around that node; label
     const rs = rowsOf(rows.CaseRange, d, .case_range);
     const fs = rowsOf(rows.Frame, d, .frame);
     const objects = rowsOf(rows.Object, d, .object);
+    var xnode_row: u32 = none;
+    for (ns, 0..) |n, i| {
+        if (objects[n.object].oid == 60) xnode_row = @intCast(i);
+    }
     for (ns) |n| {
-        if (objects[n.object].oid == 62) try testing.expectEqual(0, n.frame);
+        if (objects[n.object].oid == 62) {
+            try testing.expectEqual(0, n.frame);
+            try testing.expectEqual(xnode_row, n.inside);
+        }
+        if (objects[n.object].oid == 60) try testing.expectEqual(none, n.inside);
     }
     try testing.expectEqual(0, ws[0].frame);
+    try testing.expectEqual(none, ws[0].inside);
+    try testing.expectEqual(none, fs[fs.len - 1].structure);
     try testing.expectEqual(1, fs[0].ranges_count);
     try testing.expectEqual(3, rs[fs[0].ranges_first].low);
     try testing.expectEqual(1, rs[fs[0].ranges_first].order);
@@ -709,5 +728,118 @@ test "a terminal names the member its part carries, and a cluster wire carries t
     try testing.expectEqual(0, ws[0].dimensions);
     try testing.expectEqual(ws[0].ends_first + 1, ws[0].source);
     try testing.expectEqual(0x50, types[ws[0].type].code);
+    try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
+}
+
+test "short-text labels, string ranges and a foreign call's library path are read" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.case_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.group(graph.group.selector_ranges);
+    try h.group(0x19);
+    try h.number(0x01f, 1, 0);
+    try h.number(0x020, 1, 1);
+    try h.number(0x021, 1, 1);
+    try h.number(0x022, 1, 1);
+    try h.number(0x023, 1, 0);
+    try h.close(0x19);
+    try h.close(graph.group.selector_ranges);
+    try h.group(graph.group.selector_strings);
+    try h.opcode(string_opcode, "a");
+    try h.opcode(string_opcode, "c");
+    try h.close(graph.group.selector_strings);
+    try h.open(class.case_selector_label, 55);
+    try h.number(short_text_id, 4, 0x54727565);
+    try h.end();
+    try h.open(class.frame, 51);
+    try h.end();
+    try h.end();
+    try h.open(class.wire, 40);
+    try h.open(class.terminal_holder, 41);
+    try h.open(class.constant, 42);
+    try h.number(graph.attr.const_value, 2, 5);
+    try h.open(class.numeric, 43);
+    try h.open(class.text_label, 44);
+    try h.number(short_text_id, 2, 0x6e31);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.open(class.call_library, 60);
+    try h.rect(null, 0, 200, 32, 232);
+    try h.opcode(graph.opcode.path, &[_]u8{ 'P', 'T', 'H', '0', 0, 0, 0, 10, 0, 0, 0, 2, 1, 'C', 3, 'x', '.', 'd' } ++ [_]u8{});
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ss = rowsOf(rows.Structure, d, .structure);
+    const rs = rowsOf(rows.CaseRange, d, .case_range);
+    const ks = rowsOf(rows.Constant, d, .constant);
+    const ns = rowsOf(rows.Node, d, .node);
+    const texts = rowsOf(rows.Text, d, .derived_text);
+    try testing.expectEqual(0, ss[0].label.len);
+    try testing.expectEqual(0x54727565, ss[0].label_short);
+    try testing.expectEqualStrings("a", d.bytesOf(rs[0].text));
+    try testing.expectEqualStrings("c", d.bytesOf(rs[0].high_text));
+    try testing.expectEqual(0x6e31, ks[0].label_short);
+    for (ns) |n| {
+        if (n.kind != @backingInt(nodes.Kind.foreign_call)) continue;
+        try testing.expectEqual(@backingInt(@import("paths.zig").Base.absolute), n.path_base);
+        try testing.expectEqual(2, n.path_parts_count);
+        try testing.expectEqualStrings("x.d", d.bytesOf(texts[n.path_parts_first + 1].text));
+    }
+}
+
+const string_opcode = 0x2e;
+
+test "a cluster wire whose ends carry different clusters says its ends disagree" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.primitive, 10);
+    try h.rect(null, 0, 0, 32, 32);
+    try h.open(class.terminal_holder, 11);
+    try h.number(type_desc_index, 1, 2);
+    try h.end();
+    try h.end();
+    try h.open(class.primitive, 30);
+    try h.rect(null, 0, 100, 32, 132);
+    try h.open(class.terminal_holder, 31);
+    try h.number(obj_flags, 4, sink);
+    try h.number(type_desc_index, 1, 3);
+    try h.end();
+    try h.end();
+    try h.open(class.signal, 20);
+    try h.ref(graph.ref_kind.child, 11);
+    try h.ref(graph.ref_kind.child, 31);
+    try h.number(graph.attr.last_signal_kind, 2, signal_cluster);
+    try h.end();
+    try h.end();
+    try h.end();
+    const vctp = [_]u8{ 0, 0, 0, 3 } ++
+        [_]u8{ 0, 7, 0x40, 0x0a, 0x00, 1, 'x' } ++
+        [_]u8{ 0, 12, 0x40, 0x50, 0, 1, 0, 0, 2, 'p', 't', 0 } ++
+        [_]u8{ 0, 14, 0x40, 0x50, 0, 2, 0, 0, 0, 0, 2, 'q', 't', 0 } ++
+        [_]u8{ 0, 3, 0, 0, 0, 1, 0, 2 };
+    const dthp = [_]u8{ 0, 3, 0, 1 };
+    const body = try tests.heapBody(h.b.items);
+    defer gpa.free(body);
+    const bytes = try (tests.Image{ .sections = &.{
+        .{ .tag = "VCTP", .payload = &vctp },
+        .{ .tag = "DTHP", .payload = &dthp },
+        .{ .tag = "BDHb", .payload = body },
+    } }).build();
+    defer gpa.free(bytes);
+    const d = try tests.parseBytes(bytes);
+    defer d.release();
+    const ws = rowsOf(rows.Wire, d, .wire);
+    const types = rowsOf(rows.Type, d, .type);
+    try testing.expect(ws[0].known & wires.Known.ends_disagree != 0);
     try testing.expectEqualStrings("pt", d.bytesOf(types[ws[0].type].label));
 }

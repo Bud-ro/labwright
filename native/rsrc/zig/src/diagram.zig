@@ -79,7 +79,12 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         if (sources == 1) wire.source = source;
     }
     const tv = carrier.Types.of(&ctx);
-    for (w.wires.items) |*wire| wire.type = carrier.wireType(&ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
+    for (w.wires.items) |*wire| {
+        const reading = carrier.wireType(&ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
+        wire.type = reading.type;
+        if (reading.disagree) wire.known |= wires.Known.ends_disagree;
+        wire.inside = nodes.insideOf(&ctx, &s, n.node_of, wire.object);
+    }
     for (n.nodes.items, 0..) |*node, row| {
         if (node.kind != @backingInt(nodes.Kind.panel_terminal)) continue;
         const r = node.object;
@@ -93,6 +98,17 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
             if (d == none or p.control_of[d] == none) continue;
             p.rows[p.control_of[d]].diagram_terminal = @intCast(row);
         }
+    }
+    var texts: std.ArrayList(rows.Text) = .empty;
+    defer texts.deinit(gpa);
+    try texts.appendSlice(gpa, p.items);
+    const pool = doc.poolBytes();
+    for (n.nodes.items) |*node| {
+        if (node.path.len == 0) continue;
+        node.path_parts_first = @intCast(texts.items.len);
+        const base = try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts) orelse paths.Base.other;
+        node.path_base = @backingInt(base);
+        node.path_parts_count = @as(u32, @intCast(texts.items.len)) - node.path_parts_first;
     }
     var out: Result = .{};
     errdefer out.release();
@@ -108,9 +124,6 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     out.blocks[8] = try block(rows.Constant, k.rows);
     out.blocks[9] = try block(rows.Control, p.rows);
     out.blocks[11] = try block(rows.Word, k.dims);
-    var texts: std.ArrayList(rows.Text) = .empty;
-    defer texts.deinit(gpa);
-    try texts.appendSlice(gpa, p.items);
     const link_paths = try paths.build(doc, &texts);
     defer gpa.free(link_paths);
     out.blocks[12] = try block(rows.Text, texts.items);

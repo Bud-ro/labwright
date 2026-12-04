@@ -18,6 +18,7 @@ pub const Fidelity = enum(u8) { none, walked, closed };
 pub const Known = struct {
     pub const type_code = 1;
     pub const dimensions = 2;
+    pub const ends_disagree = 4;
 };
 
 pub const max_ends = 512;
@@ -360,7 +361,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
         const f = c.facts[r];
         const w: u32 = @intCast(o.wires.items.len);
         o.wire_of[r] = w;
-        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .fidelity = @backingInt(Fidelity.none), .known = 0, .depth = 0, .reserved = @splat(0), .type = none, .frame = nodes.frameOf(c, s, r), .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
+        var row: rows.Wire = .{ .object = r, .type_code = 0, .dimensions = 0, .fidelity = @backingInt(Fidelity.none), .known = 0, .depth = 0, .reserved = @splat(0), .type = none, .frame = nodes.frameOf(c, s, r), .inside = none, .source = none, .ends_first = @intCast(o.ends.items.len), .ends_count = 0, .segments_first = @intCast(o.segments.items.len), .segments_count = 0 };
         if (f.signal_kind) |k| {
             row.type_code = @truncate(k & type_mask);
             row.depth = @intCast((k >> depth_shift) & depth_mask);
