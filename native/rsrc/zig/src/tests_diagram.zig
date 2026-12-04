@@ -964,3 +964,53 @@ test "a diagram is painted with its wires before its nodes, and every class has 
         if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", std.mem.span(a.key));
     }
 }
+
+test "wires that leave one terminal carry one net, and a selector's strip is painted before the nodes and its text after them" {
+    var h: H = .{};
+    defer h.deinit();
+    try twoPrimitives(&h);
+    try h.open(class.primitive, 40);
+    try h.rect(null, 60, 100, 92, 132);
+    try h.holder(41, 42, sink, 2, 0);
+    try h.end();
+    try h.open(class.signal, 21);
+    try h.ref(graph.ref_kind.child, 13);
+    try h.ref(graph.ref_kind.child, 41);
+    try h.end();
+    try h.open(class.case_structure, 50);
+    try h.rect(null, 0, 0, 100, 100);
+    try h.number(graph.attr.d_idx, 1, 0);
+    try h.open(class.case_selector_label, 55);
+    try h.rect(null, 2, 40, 16, 60);
+    try h.opcode(caption_opcode, " True ");
+    try h.end();
+    try h.open(class.frame, 51);
+    try h.open(class.primitive, 56);
+    try h.rect(null, 20, 10, 52, 42);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ws = rowsOf(rows.Wire, d, .wire);
+    try testing.expectEqual(2, ws.len);
+    try testing.expectEqual(0, ws[0].net);
+    try testing.expectEqual(ws[0].net, ws[1].net);
+    try testing.expectEqual(ws[0].net_type, ws[1].net_type);
+    try testing.expectEqual(0, ws[0].net_flags);
+    const objects = rowsOf(rows.Object, d, .object);
+    const ds = rowsOf(rows.Draw, d, .draw);
+    var strip: ?usize = null;
+    var text: ?usize = null;
+    var node: ?usize = null;
+    for (ds, 0..) |row, i| {
+        const oid = objects[row.object].oid;
+        if (oid == 55 and row.part == @backingInt(draw.Part.strip)) strip = i;
+        if (oid == 55 and row.part == @backingInt(draw.Part.text)) text = i;
+        if (oid == 56) node = i;
+    }
+    try testing.expect(strip.? < node.?);
+    try testing.expect(node.? < text.?);
+}

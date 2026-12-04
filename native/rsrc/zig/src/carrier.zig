@@ -145,6 +145,19 @@ pub const Types = struct {
         return none;
     }
 
+    pub fn errorCluster(t: *const Types, row: u32) bool {
+        const base = t.clusterBase(row);
+        if (base == none) return false;
+        const members = t.words[t.types[base].words_first..][0..t.types[base].words_count];
+        const shape = [_]Code{ .boolean, .i32, .string };
+        if (members.len != shape.len) return false;
+        for (members, shape) |m, want| {
+            const p = t.indexed(base, m.value);
+            if (p == none or t.code(p) != @backingInt(want)) return false;
+        }
+        return true;
+    }
+
     fn isRefnum(t: *const Types, row: u32) bool {
         return t.valid(row) and t.code(row) == @backingInt(Code.refnum);
     }

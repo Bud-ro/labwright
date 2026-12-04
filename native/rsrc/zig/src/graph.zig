@@ -128,6 +128,8 @@ pub const group = struct {
 pub const ref_kind = struct {
     pub const child = 0x019;
     pub const dco = 0x04f;
+    pub const attached_object = 0x289;
+    pub const attachment = 0x28a;
 };
 
 pub const flag = struct {

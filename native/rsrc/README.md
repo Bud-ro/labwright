@@ -38,7 +38,9 @@ panels, and what a viewer shows, in the order to paint it; the lists their rows 
 `LW_T_DERIVED_TEXT`. Every diagram has a top frame row, whose structure is `LW_NONE`, after the frames
 of the structures. A wire end gives the box of what it is on (`anchor`) and the small box where it arrives
 (`meets`); where the first is empty, `anchor` is `meets`, else the box of the nearest drawn bounded
-object above the end. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
+object above the end. The visible wires of a diagram that share an end point or a junction of their routes, or
+meet the same box, form one net; the net's type is the first type any of its wires has, and it is an error
+net when some end is an error cluster. Wires not drawn form nets among the wires of their own frame. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
 them: a head left slack slides onto its terminal, a route closed on a terminal's centre is moved to the
 measured terminal of a primitive, the head of a primitive's output starts at the middle of its icon, the
 far end runs into the icon of a primitive it feeds, and an end inside a constant or structure border stops
@@ -47,9 +49,11 @@ route gets short legs at its ends (`LW_ROUTE_STUB`) where the route's shape and 
 measured terminals agree. Where a viewer meets a primitive's icon, the library takes the icon to fill its
 box. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
 the visible wires in object order, then each structure followed by its shell wraps and the glyphs on its
-border, then wire terminal squares (tunnels, then shift registers, then the rest), other wire objects,
-the remaining solids largest first, case selector labels largest first, and labels largest first; objects of equal rank
-keep depth, then file order. The panels follow, each back to front. A wire terminal's row carries the
+border, then the strips of case selector labels largest first, wire terminal squares (tunnels, then shift
+registers, then the rest), other wire objects, the remaining solids largest first, the backings of labels
+held by a frame or an array largest first, the arrows from labels to what they are attached to, and last
+the texts of labels, selector labels and captioned objects; objects of equal rank keep depth, then file
+order. An object whose parts fall in different places has one row per part (`lw_draw.part`). The panels follow, each back to front. A wire terminal's row carries the
 rectangle a visible wire attaches at, and a structure glyph's row the glyph's box; glyphs are given only
 for drawn structures and not where a wire terminal square covers them. `LW_T_SUMMARY` (the name, the window title, the `vers` section
 of id 4, the owning libraries, and the root of the heap of each kind with the most bounded objects),

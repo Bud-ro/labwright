@@ -5,6 +5,7 @@ const graph = @import("graph.zig");
 const attach = @import("attach.zig");
 const wires = @import("wires.zig");
 const place = @import("place.zig");
+const nets = @import("nets.zig");
 const constants = @import("constants.zig");
 const types = @import("types.zig");
 const cat = @import("heap_catalogue.zig");
@@ -15,6 +16,10 @@ const Role = cat.Role;
 const class = graph.class;
 const gpa = doc_file.gpa;
 const none = rows.none;
+
+pub const Part = enum(u32) { whole, backing, text, arrow, strip };
+
+const background = 0;
 
 pub const Flags = struct {
     pub const disabled = 1;
@@ -601,6 +606,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
         if (v.*) s.keep[wire.object] = true;
     }
     patchAnchors(&s, w);
+    try nets.join(c, x, w, visible);
     try borders(&s, visible);
     const panel = buf[3 * n .. 4 * n];
     for (0..n) |ri| {
@@ -709,18 +715,70 @@ fn paintOrder(s: *const State, visible: []const bool, depth_order: []const u32, 
         };
     }
     try ranked.ensureUnusedCapacity(gpa, depth_order.len);
-    for ([_]Phase{ .wire_terminal, .wire_object, .solid, .selector, .label }) |phase| {
-        ranked.clearRetainingCapacity();
-        for (depth_order) |r| {
-            if (phaseOf(s, visible, r) != phase) continue;
-            const key: i64 = switch (phase) {
-                .wire_terminal => @as(i64, chromeRank(c.code(r))) << 32 | (appearance.get(r) orelse 0),
-                .wire_object => 0,
-                else => -area(s.rect[r] orelse c.bounds(r) orelse no_rect),
-            };
-            ranked.appendAssumeCapacity(.{ .row = r, .key = key });
-        }
-        std.sort.block(Ranked, ranked.items, {}, byKey);
-        for (ranked.items) |x| try out.append(gpa, drawRow(s, x.row));
+    try rankedPhase(s, visible, depth_order, &appearance, &ranked, .selector, .strip, out);
+    for ([_]Phase{ .wire_terminal, .wire_object, .solid }) |phase| try rankedPhase(s, visible, depth_order, &appearance, &ranked, phase, .whole, out);
+    ranked.clearRetainingCapacity();
+    for (depth_order) |r| {
+        if (phaseOf(s, visible, r) == .label and backed(s, r)) ranked.appendAssumeCapacity(.{ .row = r, .key = -area(s.rect[r] orelse c.bounds(r) orelse no_rect) });
     }
+    std.sort.block(Ranked, ranked.items, {}, byKey);
+    for (ranked.items) |x| try out.append(gpa, partRow(s, x.row, .backing));
+    for (depth_order) |r| if (arrowed(c, r)) try out.append(gpa, partRow(s, r, .arrow));
+    for (depth_order) |r| if (captioned(s, r)) try out.append(gpa, partRow(s, r, .text));
+}
+
+fn rankedPhase(s: *const State, visible: []const bool, depth_order: []const u32, appearance: *const std.AutoHashMapUnmanaged(u32, u32), ranked: *std.ArrayList(Ranked), phase: Phase, part: Part, out: *std.ArrayList(rows.Draw)) error{OutOfMemory}!void {
+    const c = s.c;
+    ranked.clearRetainingCapacity();
+    for (depth_order) |r| {
+        if (phaseOf(s, visible, r) != phase) continue;
+        const key: i64 = switch (phase) {
+            .wire_terminal => @as(i64, chromeRank(c.code(r))) << 32 | (appearance.get(r) orelse 0),
+            .wire_object => 0,
+            else => -area(s.rect[r] orelse c.bounds(r) orelse no_rect),
+        };
+        ranked.appendAssumeCapacity(.{ .row = r, .key = key });
+    }
+    std.sort.block(Ranked, ranked.items, {}, byKey);
+    for (ranked.items) |x| try out.append(gpa, partRow(s, x.row, part));
+}
+
+fn partRow(s: *const State, r: u32, part: Part) rows.Draw {
+    var row = drawRow(s, r);
+    row.part = @backingInt(part);
+    return row;
+}
+
+fn backed(s: *const State, r: u32) bool {
+    const c = s.c;
+    const o = c.objects[r];
+    if (o.flags & graph.flag.label_hidden != 0 or o.colors[background] == none) return false;
+    const holder = o.parent;
+    if (holder == none) return false;
+    return switch (c.code(holder)) {
+        class.frame => true,
+        class.array => o.flags & graph.flag.label_no_backing == 0,
+        else => false,
+    };
+}
+
+fn arrowed(c: *const Ctx, r: u32) bool {
+    if (c.bounds(r) == null) return false;
+    const oid = c.firstRef(r, graph.ref_kind.attachment) orelse return false;
+    const glyph = c.findNear(r, oid);
+    if (glyph == none) return false;
+    const target = c.firstRef(glyph, graph.ref_kind.attached_object) orelse return false;
+    return c.findNear(glyph, target) != none;
+}
+
+fn captioned(s: *const State, r: u32) bool {
+    const c = s.c;
+    const o = c.objects[r];
+    return switch (c.code(r)) {
+        class.case_selector_label, class.text_label => true,
+        else => switch (role(c, r)) {
+            .structure, .node => false,
+            else => o.label.len != 0 or o.short_text != 0 or s.k.constant_of[r] != none,
+        },
+    };
 }

@@ -238,6 +238,9 @@
   F(lw_wire, type, LW_ROW, 0, LW_T_TYPE, "what flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire") \
   F(lw_wire, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
   F(lw_wire, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
+  F(lw_wire, net, LW_U32, 0, LW_NO_TABLE, "a number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal") \
+  F(lw_wire, net_type, LW_ROW, 0, LW_T_TYPE, "what flows through the net, taken from any wire of it that says; LW_NONE when none does") \
+  E(lw_wire, net_flags, LW_U32, 0, LW_NO_TABLE, lw_net_flags, "lw_net_flags") \
   F(lw_wire, source, LW_ROW, 0, LW_T_WIRE_END, "the end that drives it, or LW_NONE") \
   R(lw_wire, ends, LW_T_WIRE_END, "its ends in record order") \
   R(lw_wire, segments, LW_T_WIRE_SEGMENT, "its straight runs")
@@ -324,6 +327,7 @@
 #define draw_FIELDS(F, N, R, E, P) \
   F(lw_draw, object, LW_ROW, 0, LW_T_OBJECT, "the object drawn") \
   E(lw_draw, flags, LW_U32, 0, LW_NO_TABLE, lw_draw_flags, "lw_draw_flags") \
+  E(lw_draw, part, LW_U32, 0, LW_NO_TABLE, lw_draw_part, "lw_draw_part") \
   N(lw_draw, rect[0], "left", LW_I32, 0, LW_NO_TABLE, "left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object") \
   N(lw_draw, rect[1], "top", LW_I32, 0, LW_NO_TABLE, "top edge of what is drawn") \
   N(lw_draw, rect[2], "right", LW_I32, 0, LW_NO_TABLE, "right edge of what is drawn") \
@@ -717,7 +721,7 @@ TABLE(reference, lw_reference, 20)
 TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 64)
 TABLE(terminal, lw_terminal, 80)
-TABLE(wire, lw_wire, 44)
+TABLE(wire, lw_wire, 56)
 TABLE(wire_end, lw_wire_end, 56)
 TABLE(wire_segment, lw_wire_segment, 20)
 TABLE(structure, lw_structure, 36)
@@ -725,7 +729,7 @@ TABLE(frame, lw_frame, 20)
 TABLE(case_range, lw_case_range, 32)
 TABLE(constant, lw_constant, 80)
 TABLE(control, lw_control, 48)
-TABLE(draw, lw_draw, 24)
+TABLE(draw, lw_draw, 28)
 #define derived_word_FIELDS(F, N, R, E, P) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
 #define derived_text_FIELDS(F, N, R, E, P) F(lw_text, text, LW_TEXT, 0, LW_NO_TABLE, "platform code page")
 TABLE(derived_word, lw_word, 4)
@@ -906,6 +910,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     BIT(lw_terminal_flags, LW_TERMINAL_HAS_ATTACH, "")
     BIT(lw_terminal_flags, LW_TERMINAL_HAS_RECT, "")
     BIT(lw_terminal_flags, LW_TERMINAL_INVERTED, "a condition that acts when false")
+    BIT(lw_net_flags, LW_NET_ERROR, "some end of the net is an error cluster")
     BIT(lw_wire_known, LW_WIRE_TYPE, "")
     BIT(lw_wire_known, LW_WIRE_DIMENSIONS, "")
     BIT(lw_wire_known, LW_WIRE_ENDS_DISAGREE, "its ends have types that name different classes or different shapes, so `type` is one reading among several")
@@ -955,6 +960,11 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     BIT(lw_draw_flags, LW_DRAW_GLYPH, "a terminal drawn as a glyph on a structure's border")
     BIT(lw_draw_flags, LW_DRAW_SHELL_WRAP, "one of the rectangles an array shell wraps its elements in; `rect` is that rectangle")
     BIT(lw_draw_flags, LW_DRAW_LABEL, "a label of a panel")
+    VALUE(lw_draw_part, LW_PART_WHOLE, "everything of the object not drawn by another row of it")
+    VALUE(lw_draw_part, LW_PART_BACKING, "the filled box behind a label's text")
+    VALUE(lw_draw_part, LW_PART_TEXT, "a label's or caption's text")
+    VALUE(lw_draw_part, LW_PART_ARROW, "the arrow from a label to what it is attached to")
+    VALUE(lw_draw_part, LW_PART_STRIP, "the strip of a case selector, without its text")
     BIT(lw_object_flags, LW_OBJECT_INDICATOR, "a control that shows a value and does not take one")
     BIT(lw_object_flags, LW_OBJECT_LABEL_HIDDEN, "")
     BIT(lw_object_flags, LW_OBJECT_LABEL_NO_BACKING, "")
