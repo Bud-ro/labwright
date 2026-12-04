@@ -1,6 +1,7 @@
 with Lw.Rows;  use Lw.Rows;
 with Lw.Types; use Lw.Types;
 with Lw.Maps;  use Lw.Maps;
+with Lw.Container_Spec; use Lw.Container_Spec;
 
 package Lw.Emit with
   Pure,
@@ -54,10 +55,19 @@ is
       Word16_Dev : in out Words;
       Payloads   : in out Words;
       Heap_Dev   : in out Words;
+      Firsts     : in out Words;
       Scopes     : in out Words;
       Target     : in out Bytes;
+      Files      : out File_Devs;
+      Shape      : out Frame;
       Total      : out Big;
-      State      : out Status);
+      State      : out Status)
+   with
+     Post => (if State = Ok then
+                Total in 0 .. Target'Length
+                and then Container_Encodes
+                           (File, Sections, Deviations, Pool, Files, Gap_Dev, Word8_Dev, Word16_Dev, Order, By_Name,
+                            Firsts, Sec_Rels, Payloads, Names, Shape, Target (0 .. Total - 1)));
 
    procedure Extents
      (Sections   : Section_Table;
@@ -84,6 +94,8 @@ is
       Word16_Dev : in out Words;
       Payloads   : in out Words;
       Heap_Dev   : in out Words;
+      Sec_Rels   : in out Words;
+      Firsts     : in out Words;
       Scopes     : in out Words;
       Marks      : in out Extent_Table;
       Mark_Count : out Big;

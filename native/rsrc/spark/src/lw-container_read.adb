@@ -27,8 +27,9 @@ package body Lw.Container_Read is
       F               : out Frame;
       State           : out Build.Status)
    is
-      N  : Big;
-      Ok : Boolean;
+      N     : Big;
+      Ok    : Boolean;
+      Large : Boolean;
    begin
       Files := [others => None];
       F := (Lead => 0, Info => 0, Blocks => 0, Named => 0, Names_Len => 0, Trailing => 0);
@@ -48,9 +49,9 @@ package body Lw.Container_Read is
       end if;
       Container_Layout.Lay_Out
         (Sections, Deviations (0 .. Deviation_Count - 1), Pool (0 .. Pool_Len - 1), Stored_Len, Files, Gap, Word8,
-         Word16, Order, By_Name, Firsts, Sec_Rel, Name_At, F, Ok);
+         Word16, Order, By_Name, Firsts, Sec_Rel, Name_At, F, Large, Ok);
       if not Ok then
-         State := Build.Not_Rsrc;
+         State := (if Large then Build.Too_Large else Build.Not_Rsrc);
          return;
       end if;
       if not (for all R in 0 .. N - 1 =>

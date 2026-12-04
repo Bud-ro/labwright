@@ -8,7 +8,8 @@ package Lw.Container_Spec with
   Always_Terminates
 is
 
-   type File_Devs is array (File_Rule) of U32;
+   type File_Devs is array (File_Rule) of U32 with
+     Convention => C;
 
    Max_Name : constant := 255;
 
@@ -19,7 +20,8 @@ is
       Named     : Length;
       Names_Len : Length;
       Trailing  : Length;
-   end record;
+   end record with
+     Convention => C;
 
    function Desc_Rel (F : Frame) return Big is (Entries + Entry_Size * F.Blocks);
 
@@ -241,6 +243,13 @@ is
         and then All_Zero (B, End_Of (Sec_Rels, Lens, R), Pad_Len (End_Of (Sec_Rels, Lens, R))))
    with Pre => R in Sec_Rels'Range and then R in Lens'Range and then R in Gap'Range;
 
+   function Section_Image
+     (Devs : Deviation_Table; Pool : Bytes; Gap : Words; Sec_Rels : Words; Lens : Words; R : Big; B : Bytes)
+     return Boolean
+   is
+     (Word_Bytes (B, Start_Of (Sec_Rels, R), Lens (R)) and then Gap_Image (Devs, Pool, Gap, Sec_Rels, Lens, R, B))
+   with Pre => R in Sec_Rels'Range and then R in Lens'Range and then R in Gap'Range;
+
    function Data_Image
      (Sections : Section_Table;
       Devs     : Deviation_Table;
@@ -252,8 +261,7 @@ is
       B        : Bytes) return Boolean
    is
      (for all K in 0 .. Big (Sections'Length) - 1 =>
-        Word_Bytes (B, Start_Of (Sec_Rels, Big (Order (K))), Lens (Big (Order (K))))
-        and then Gap_Image (Devs, Pool, Gap, Sec_Rels, Lens, Big (Order (K)), B))
+        Section_Image (Devs, Pool, Gap, Sec_Rels, Lens, Big (Order (K)), B))
    with Pre => Data_Ready (Sections, Order, Gap, Sec_Rels, Lens);
 
    function Info_Head_Image

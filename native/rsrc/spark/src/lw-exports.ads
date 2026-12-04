@@ -3,6 +3,7 @@ with Lw.Rules; use Lw.Rules;
 with Lw.Types; use Lw.Types;
 with Lw.Maps;  use Lw.Maps;
 with Lw.Typed; use Lw.Typed;
+with Lw.Container_Spec;
 
 package Lw.Exports with
   Always_Terminates
@@ -64,6 +65,8 @@ is
       Word16          : in out All_Words;
       By_Name         : in out All_Words;
       Firsts          : in out All_Words;
+      Files           : out Container_Spec.File_Devs;
+      Shape           : out Container_Spec.Frame;
       State           : out U32)
    with Export, Convention => C, External_Name => "lw_spark_container";
 
@@ -142,10 +145,13 @@ is
       Word16_Dev      : in out All_Words;
       Payloads        : in out All_Words;
       Heap_Dev        : in out All_Words;
+      Firsts          : in out All_Words;
       Scopes          : in out All_Words;
       Scope_Cap       : U64;
       Target          : in out All_Bytes;
       Target_Cap      : U64;
+      Files           : out Container_Spec.File_Devs;
+      Shape           : out Container_Spec.Frame;
       Total           : out U64;
       State           : out U32)
    with Export, Convention => C, External_Name => "lw_spark_emit";
@@ -189,6 +195,8 @@ is
       Word16_Dev      : in out All_Words;
       Payloads        : in out All_Words;
       Heap_Dev        : in out All_Words;
+      Sec_Rels        : in out All_Words;
+      Firsts          : in out All_Words;
       Scopes          : in out All_Words;
       Scope_Cap       : U64;
       Marks           : in out All_Extents;

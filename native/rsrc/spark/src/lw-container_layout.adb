@@ -293,6 +293,7 @@ package body Lw.Container_Layout is
       Sec_Rels : in out Words;
       Offsets  : in out Words;
       F        : out Frame;
+      Large    : out Boolean;
       Ok       : out Boolean)
    is
       N         : constant Big := Sections'Length;
@@ -304,6 +305,7 @@ package body Lw.Container_Layout is
       Blocks    : Big;
    begin
       F := (Lead => 0, Info => Container.Data_Offset, Blocks => 0, Named => 0, Names_Len => 0, Trailing => 0);
+      Large := False;
       Index_Devs (Devs, Pool, N, Files, Gap, Word8, Word16, Ok);
       if not Ok then
          return;
@@ -324,11 +326,13 @@ package body Lw.Container_Layout is
       Trailing := (if Files (Trailing_Bytes) = None then 0 else Dev_Len (Devs, Files (Trailing_Bytes)));
       Chain_Data (Sections, Devs, Order, Gap, Lens, Lead, Sec_Rels, Info, Ok);
       if not Ok then
+         Large := True;
          return;
       end if;
       Chain_Blocks (Sections, Firsts, Blocks);
       F := (Lead => Lead, Info => Info, Blocks => Blocks, Named => Named, Names_Len => Names_Len, Trailing => Trailing);
       Ok := Framed (F, N);
+      Large := not Ok;
    end Lay_Out;
 
    function Image_Holds

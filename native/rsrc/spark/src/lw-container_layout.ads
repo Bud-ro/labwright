@@ -84,6 +84,7 @@ is
       Sec_Rels : in out Words;
       Offsets  : in out Words;
       F        : out Frame;
+      Large    : out Boolean;
       Ok       : out Boolean)
    with
      Pre  => Sections'Length <= Lens'Length and then Sections'Length <= Gap'Length

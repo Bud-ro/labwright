@@ -1,7 +1,6 @@
 with Lw.Build;
 with Lw.Container;
 with Lw.Container_Read;
-with Lw.Container_Spec;
 with Lw.Envelope;
 with Lw.Heap_Frame;
 with Lw.Png;
@@ -82,15 +81,17 @@ package body Lw.Exports is
       Word16          : in out All_Words;
       By_Name         : in out All_Words;
       Firsts          : in out All_Words;
+      Files           : out Container_Spec.File_Devs;
+      Shape           : out Container_Spec.Frame;
       State           : out U32)
    is
       Devs   : Length;
       Used   : Length;
       Result : Build.Status;
-      Files  : Container_Spec.File_Devs;
-      Shape  : Container_Spec.Frame;
    begin
       File := (Kind => 0, Creator => 0, Format => 0, Wrapper => 0);
+      Files := [others => None];
+      Shape := (Lead => 0, Info => 0, Blocks => 0, Named => 0, Names_Len => 0, Trailing => 0);
       if not (Counted (Image_Len) and then Counted (Section_Count) and then Section_Count < U64 (U32_Last)
               and then Counted (Deviation_Cap) and then Counted (Pool_Cap) and then Deviation_Count <= Deviation_Cap
               and then Pool_Len <= Pool_Cap)
@@ -267,23 +268,28 @@ package body Lw.Exports is
       Word16_Dev      : in out All_Words;
       Payloads        : in out All_Words;
       Heap_Dev        : in out All_Words;
+      Firsts          : in out All_Words;
       Scopes          : in out All_Words;
       Scope_Cap       : U64;
       Target          : in out All_Bytes;
       Target_Cap      : U64;
+      Files           : out Container_Spec.File_Devs;
+      Shape           : out Container_Spec.Frame;
       Total           : out U64;
       State           : out U32)
    is
       Size   : Big;
       Result : Lw.Emit.Status;
    begin
+      Files := [others => None];
+      Shape := (Lead => 0, Info => 0, Blocks => 0, Named => 0, Names_Len => 0, Trailing => 0);
       Total := 0;
       if not (Counted (Section_Count) and then Counted (Deviation_Count) and then Counted (Heap_Count)
               and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Opaque_Count)
               and then Counted (Type_Count) and then Counted (Word_Count) and then Counted (Text_Count)
               and then Counted (Pool_Count) and then Counted (Map_Count) and then Counted (Entry_Count)
               and then Counted (Heap_Types_Count) and then Counted (Pool_Len) and then Counted (Ext_Len) and then Counted (Scope_Cap)
-              and then Counted (Target_Cap))
+              and then Counted (Target_Cap) and then Section_Count < U64 (U32_Last))
       then
          State := Emit_Code (Lw.Emit.Invalid);
          return;
@@ -317,8 +323,11 @@ package body Lw.Exports is
          Word16_Dev (0 .. Last_Of (Section_Count)),
          Payloads (0 .. Last_Of (Section_Count)),
          Heap_Dev (0 .. Last_Of (Heap_Count)),
+         Firsts (0 .. Big (Section_Count)),
          Scopes (0 .. Last_Of (Scope_Cap)),
          Target (0 .. Last_Of (Target_Cap)),
+         Files,
+         Shape,
          Size,
          Result);
       if Size in 0 .. U32_Last + 1 then
@@ -368,6 +377,8 @@ package body Lw.Exports is
       Word16_Dev      : in out All_Words;
       Payloads        : in out All_Words;
       Heap_Dev        : in out All_Words;
+      Sec_Rels        : in out All_Words;
+      Firsts          : in out All_Words;
       Scopes          : in out All_Words;
       Scope_Cap       : U64;
       Marks           : in out All_Extents;
@@ -383,7 +394,8 @@ package body Lw.Exports is
               and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Opaque_Count)
               and then Counted (Type_Count) and then Counted (Word_Count) and then Counted (Text_Count)
               and then Counted (Pool_Count) and then Counted (Map_Count) and then Counted (Entry_Count)
-              and then Counted (Heap_Types_Count) and then Counted (Pool_Len) and then Counted (Scope_Cap) and then Counted (Mark_Cap))
+              and then Counted (Heap_Types_Count) and then Counted (Pool_Len) and then Counted (Scope_Cap) and then Counted (Mark_Cap)
+              and then Section_Count < U64 (U32_Last))
       then
          State := Emit_Code (Lw.Emit.Invalid);
          return;
@@ -413,6 +425,8 @@ package body Lw.Exports is
          Word16_Dev (0 .. Last_Of (Section_Count)),
          Payloads (0 .. Last_Of (Section_Count)),
          Heap_Dev (0 .. Last_Of (Heap_Count)),
+         Sec_Rels (0 .. Last_Of (Section_Count)),
+         Firsts (0 .. Big (Section_Count)),
          Scopes (0 .. Last_Of (Scope_Cap)),
          Marks (0 .. Last_Of (Mark_Cap)),
          Count,
