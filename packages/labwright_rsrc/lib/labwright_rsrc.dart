@@ -12,6 +12,7 @@ part 'src/tables.g.dart';
 
 const int lwNone = 0xffffffff;
 const int lwNoTable = 0xffff;
+const int lwNoField = 0xffff;
 const int _wordBits = 32;
 const int _wordMask = 0xffffffff;
 const int _fourccBytes = 4;
