@@ -163,12 +163,17 @@ pub const Index = struct {
     }
 
     pub fn primitiveAttach(x: *const Index, e: u32) ?Point {
+        const t = x.primitiveTerminal(e) orelse return null;
+        return .{ .x = t.x orelse return null, .y = t.y orelse return null };
+    }
+
+    pub fn primitiveTerminal(x: *const Index, e: u32) ?Partial {
         const c = x.c;
         if (e == none or c.code(e) != class.terminal_holder) return null;
         const p = c.parent(e);
         if (p == none) return null;
         const box = c.bounds(p) orelse return null;
-        const key: i64 = if (c.facts[p].prim_res) |id| id else if (singleOp(c.code(p))) -@as(i64, c.code(p)) else return null;
+        const key = iconKey(c, p) orelse return null;
         var index: u16 = 0;
         var found = false;
         var it = c.children(p);
@@ -185,13 +190,20 @@ pub const Index = struct {
         const h = box.bottom -% box.top;
         for (primitives.offsets) |o| {
             if (o.key == key and o.terminal == index and o.width == w and o.height == h) {
-                if (o.dx == primitives.unknown_offset or o.dy == primitives.unknown_offset) return null;
-                return .{ .x = box.left +% o.dx, .y = box.top +% o.dy };
+                return .{ .x = if (o.dx == primitives.unknown_offset) null else box.left +% o.dx, .y = if (o.dy == primitives.unknown_offset) null else box.top +% o.dy };
             }
         }
         return null;
     }
 };
+
+pub const Partial = struct { x: ?i32, y: ?i32 };
+
+pub fn iconKey(c: *const Ctx, r: u32) ?i64 {
+    if (c.facts[r].prim_res) |id| return id;
+    if (singleOp(c.code(r))) return -@as(i64, c.code(r));
+    return null;
+}
 
 pub fn singleOp(code: u16) bool {
     return switch (code) {

@@ -32,14 +32,26 @@ geometry) has the extent of its first copy, and a field of no bytes has none. `L
 per section, its inflated length and the bytes of its `LW_UNDECODED` fields, following `LW_ROWS`
 fields; a nested document counts the undecoded bytes of its own sections. The tables of diagrams and panels
 (`LW_T_NODE` to `LW_T_DRAW`) are computed together from the objects and references: the nodes and
-their terminals, the wires with their ends and their routes placed on the diagram, the structures
+their terminals, the wires with their ends and the segments a viewer draws for them, the structures
 with their frames and selector ranges, the constants read by their types, the controls of the
-panels, and what a viewer shows, back to front; the lists their rows own live in `LW_T_DERIVED_WORD` and
+panels, and what a viewer shows, in the order to paint it; the lists their rows own live in `LW_T_DERIVED_WORD` and
 `LW_T_DERIVED_TEXT`. Every diagram has a top frame row, whose structure is `LW_NONE`, after the frames
-of the structures. `LW_T_DRAW` lists the drawn objects of every diagram, then of every panel, each
-back to front; a wire terminal's row carries the rectangle a visible wire attaches at, a structure
-glyph's row the glyph's box, and an array shell is followed by one `LW_DRAW_SHELL_WRAP` row per
-rectangle it wraps its elements in. `LW_T_SUMMARY` (the name, the window title, the `vers` section
+of the structures. A wire end gives the box of what it is on (`anchor`) and the small box where it arrives
+(`meets`); where the first is empty, `anchor` is `meets`, else the box of the nearest drawn bounded
+object above the end. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
+them: a head left slack slides onto its terminal, a route closed on a terminal's centre is moved to the
+measured terminal of a primitive, the head of a primitive's output starts at the middle of its icon, the
+far end runs into the icon of a primitive it feeds, and an end inside a constant or structure border stops
+at the furniture it meets; a route hidden entirely under nodes is dropped. A two-ended wire with no usable
+route gets short legs at its ends (`LW_ROUTE_STUB`) where the route's shape and the ends' boxes and
+measured terminals agree. Where a viewer meets a primitive's icon, the library takes the icon to fill its
+box. `LW_T_DRAW` lists the drawn objects of every diagram in the order to paint them: decorations, then
+the visible wires in object order, then each structure followed by its shell wraps and the glyphs on its
+border, then wire terminal squares (tunnels, then shift registers, then the rest), other wire objects,
+the remaining solids largest first, case selector labels largest first, and labels largest first; objects of equal rank
+keep depth, then file order. The panels follow, each back to front. A wire terminal's row carries the
+rectangle a visible wire attaches at, and a structure glyph's row the glyph's box; glyphs are given only
+for drawn structures and not where a wire terminal square covers them. `LW_T_SUMMARY` (the name, the window title, the `vers` section
 of id 4, the owning libraries, and the root of the heap of each kind with the most bounded objects),
 `LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are computed with them. A description inside a
 tip strip object is the tip of the nearest bounded object above it; any other description of an

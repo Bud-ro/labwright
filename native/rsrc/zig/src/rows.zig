@@ -1,5 +1,5 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 13;
+pub const abi: u32 = 14;
 pub const no_table: u16 = std.math.maxInt(u16);
 pub const no_field: u16 = std.math.maxInt(u16);
 
@@ -265,7 +265,7 @@ pub const Extent = extern struct { table: u16, field: u16, row: u32, at: u32, le
 pub const Node = extern struct { object: u32, kind: u32, what: u32, variant: u32, frame: u32, inside: u32, terminals_first: u32, terminals_count: u32, candidates: u32, text: Span, path: Span, path_base: u32, path_parts_first: u32, path_parts_count: u32 };
 pub const Terminal = extern struct { object: u32, node: u32, index: u32, wire: u32, stands_for: u32, type: u32, direction: u8, role: u8, flags: u8, reserved: u8, pair: u32, frame: u32, border: u32, part_flags: u32, glyph: u32, name: Span, attach: [2]i32, rect: [4]i32 };
 pub const Wire = extern struct { object: u32, type_code: u8, dimensions: u8, fidelity: u8, known: u8, depth: u8, reserved: [3]u8, type: u32, frame: u32, inside: u32, source: u32, ends_first: u32, ends_count: u32, segments_first: u32, segments_count: u32 };
-pub const WireEnd = extern struct { wire: u32, terminal: u32, object: u32, oid: u32, type: u32 };
+pub const WireEnd = extern struct { wire: u32, terminal: u32, object: u32, oid: u32, type: u32, has: u32 = 0, anchor: [4]i32 = @splat(0), meets: [4]i32 = @splat(0) };
 pub const WireSegment = extern struct { from: [2]i32, to: [2]i32, from_junction: u16, to_junction: u16 };
 pub const Structure = extern struct { object: u32, kind: u32, frames_first: u32, frames_count: u32, shown: u32, default_frame: u32, label: Span, label_short: u32 };
 pub const Frame = extern struct { object: u32, structure: u32, index: u32, ranges_first: u32, ranges_count: u32 };
@@ -282,7 +282,7 @@ pub const Label = extern struct { object: u32, owner: u32, flags: u32, font: u32
 pub const TextRun = extern struct { start: u32, font: u32 };
 pub const NamedCode = extern struct { code: u32, standing: u32, name: [*:0]const u8 };
 pub const Tag = extern struct { tag: u32, body_table: u16, reserved: u16, name: [*:0]const u8, doc: [*:0]const u8 };
-pub const Class = extern struct { code: u16, heap: u16, role: u16, standing: u16, name: [*:0]const u8 };
+pub const Class = extern struct { code: u16, heap: u16, role: u16, standing: u16, name: [*:0]const u8, key: [*:0]const u8 };
 pub const Attribute = extern struct { id: u16, space: u16, value: u16, standing: u16, name: [*:0]const u8 };
 pub const TypeCode = extern struct { code: u8, shape: u8, standing: u16, reserved: u32, name: [*:0]const u8 };
 pub const LinkKind = extern struct { kind: u32, standing: u32, name: [*:0]const u8 };

@@ -14,7 +14,7 @@ const Shape = rows.Shape;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Fidelity = enum(u8) { none, walked, closed };
+pub const Fidelity = enum(u8) { none, walked, closed, stub };
 pub const Known = struct {
     pub const type_code = 1;
     pub const dimensions = 2;
@@ -64,6 +64,8 @@ pub const Out = struct {
     wires: std.ArrayList(rows.Wire) = .empty,
     ends: std.ArrayList(rows.WireEnd) = .empty,
     segments: std.ArrayList(rows.WireSegment) = .empty,
+    paths: std.ArrayList(Path) = .empty,
+    nodes: std.ArrayList(PathNode) = .empty,
     wire_of: []u32 = &.{},
     unknown_dims: u32 = 0,
 
@@ -71,9 +73,17 @@ pub const Out = struct {
         o.wires.deinit(gpa);
         o.ends.deinit(gpa);
         o.segments.deinit(gpa);
+        o.paths.deinit(gpa);
+        o.nodes.deinit(gpa);
         gpa.free(o.wire_of);
     }
 };
+
+pub const PathKind = enum(u8) { none, points, tree };
+
+pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0, closing: ?Point = null, slack: ?Point = null, head_walk: bool = false, patched: bool = false, source_patched: bool = false };
+
+pub const PathNode = struct { p: Point, shape: u16 = 0, starts_run: bool = false };
 
 const Ends = struct {
     n: usize = 0,
@@ -325,7 +335,49 @@ fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const End
     return .closed;
 }
 
-fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
+fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *const route.Tree) bool {
+    if (tree.runs != ends.n - 1) return false;
+    var m: Multiset = .{};
+    leaves(tree, .{ .x = 0, .y = 0 }, &m);
+    for (1..ends.n) |i| {
+        const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.centre else null;
+        var match: ?Point = null;
+        for ([_]?Point{ x.primitiveAttach(ends.rows[i]), child }) |cand| {
+            if (cand) |p| if (m.has(p)) {
+                match = p;
+                break;
+            };
+        }
+        const hit = match orelse return false;
+        m.take(hit);
+    }
+    return true;
+}
+
+pub const EndHas = struct {
+    pub const anchor = 1;
+    pub const meets = 2;
+};
+
+fn corners(r: Rect) [4]i32 {
+    return .{ r.left, r.top, r.right, r.bottom };
+}
+
+fn endRow(x: *const attach.Index, w: u32, e: u32, oid: u32) rows.WireEnd {
+    var row: rows.WireEnd = .{ .wire = w, .terminal = none, .object = e, .oid = oid, .type = none };
+    if (e == none) return row;
+    if (x.anchor(e)) |a| {
+        row.has |= EndHas.anchor;
+        row.anchor = corners(a);
+    }
+    if (x.attachRect(e)) |m| {
+        row.has |= EndHas.meets;
+        row.meets = corners(m);
+    }
+    return row;
+}
+
+pub fn tableBytes(c: *const Ctx, row: u32, buf: *[4]u8) ?[]const u8 {
     if (row == none) return null;
     const rec = c.records[row];
     switch (@as(Shape, @fromBackingInt(rec.shape))) {
@@ -375,13 +427,14 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
         var it = c.refsOf(r, graph.ref_kind.child);
         while (it.next()) |oid| {
             const e = c.findNear(r, oid);
-            try o.ends.append(gpa, .{ .wire = w, .terminal = none, .object = e, .oid = oid, .type = none });
+            try o.ends.append(gpa, endRow(x, w, e, oid));
             if (ends.n < max_ends) {
                 ends.rows[ends.n] = e;
                 ends.n += 1;
             }
         }
         row.ends_count = @as(u32, @intCast(o.ends.items.len)) - row.ends_first;
+        var path: Path = .{};
         var buf: [4]u8 = undefined;
         if (tableBytes(c, f.wire_table, &buf)) |table| {
             if (row.ends_count == 2 and route.decodeTwo(table, two)) {
@@ -389,28 +442,33 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
                 const fidelity = twoPoints(x, two, ends, bends);
                 row.fidelity = @backingInt(fidelity);
                 if (fidelity != .none) {
-                    const pts = bends.slice();
-                    if (pts.len == 1) try o.segments.append(gpa, .{ .from = .{ pts[0].x, pts[0].y }, .to = .{ pts[0].x, pts[0].y }, .from_junction = 0, .to_junction = 0 });
-                    var k: usize = 1;
-                    while (k < pts.len) : (k += 1) try o.segments.append(gpa, .{ .from = .{ pts[k - 1].x, pts[k - 1].y }, .to = .{ pts[k].x, pts[k].y }, .from_junction = 0, .to_junction = 0 });
+                    path = .{ .kind = .points, .first = @intCast(o.nodes.items.len), .closing = bends.closing_step, .slack = bends.head_slack };
+                    for (bends.slice(), 0..) |p, k| try o.nodes.append(gpa, .{ .p = p, .starts_run = k == 0 });
                 }
             } else if (row.ends_count >= min_branch_ends and row.ends_count == ends.n and route.decodeBranch(table, branch)) {
                 fill(x, ends);
                 var fidelity = shippable(branch, ends, tree);
                 if (fidelity == .none) fidelity = dcoChildTree(x, branch, ends, tree);
+                if (fidelity == .none) {
+                    if (x.primitiveAttach(ends.rows[0])) |head| {
+                        route.walkBranch(branch, head, tree);
+                        if (headWalkCloses(x, ends, tree)) {
+                            fidelity = .closed;
+                            path.head_walk = true;
+                        }
+                    }
+                }
                 row.fidelity = @backingInt(fidelity);
                 if (fidelity != .none) {
+                    path = .{ .kind = .tree, .first = @intCast(o.nodes.items.len), .head_walk = path.head_walk };
                     for (0..tree.runs) |k| {
-                        const pts = tree.run(@intCast(k));
-                        var q: usize = 1;
-                        while (q < pts.len) : (q += 1) {
-                            try o.segments.append(gpa, .{ .from = .{ pts[q - 1].x, pts[q - 1].y }, .to = .{ pts[q].x, pts[q].y }, .from_junction = @backingInt(tree.shapeAt(pts[q - 1])), .to_junction = @backingInt(tree.shapeAt(pts[q])) });
-                        }
+                        for (tree.run(@intCast(k)), 0..) |p, q| try o.nodes.append(gpa, .{ .p = p, .shape = @backingInt(tree.shapeAt(p)), .starts_run = q == 0 });
                     }
                 }
             }
         }
-        row.segments_count = @as(u32, @intCast(o.segments.items.len)) - row.segments_first;
+        path.count = @as(u32, @intCast(o.nodes.items.len)) - path.first;
+        try o.paths.append(gpa, path);
         try o.wires.append(gpa, row);
     }
     return o;

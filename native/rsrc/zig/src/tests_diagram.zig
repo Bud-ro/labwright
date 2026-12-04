@@ -215,8 +215,12 @@ test "a wire has its ends in record order, its source by the sink rule and its r
     try testing.expectEqual(ws[0].ends_first, ws[0].source);
     try testing.expectEqual(ws[0].type, es[0].type);
     try testing.expectEqual(ws[0].type, es[1].type);
+    try testing.expectEqual(wires.EndHas.anchor | wires.EndHas.meets, es[0].has);
+    try testing.expectEqual([4]i32{ 0, 0, 32, 32 }, es[0].anchor);
+    try testing.expectEqual([4]i32{ 24, 2, 32, 10 }, es[0].meets);
+    try testing.expectEqual([4]i32{ 100, 0, 132, 32 }, es[1].anchor);
     try testing.expectEqual(1, ss.len);
-    try testing.expectEqual([2]i32{ 28, 6 }, ss[0].from);
+    try testing.expectEqual([2]i32{ 16, 6 }, ss[0].from);
     try testing.expectEqual([2]i32{ 104, 6 }, ss[0].to);
 }
 
@@ -931,4 +935,32 @@ test "a panel label carries its mode, flags and font runs; texts go to the objec
         try testing.expectEqual(objects[label].bounds, x.rect);
     }
     try testing.expect(seen_label);
+}
+
+test "a diagram is painted with its wires before its nodes, and every class has a key unique within its heap" {
+    var h: H = .{};
+    defer h.deinit();
+    try twoPrimitives(&h);
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const objects = rowsOf(rows.Object, d, .object);
+    const ds = rowsOf(rows.Draw, d, .draw);
+    var wire_at: ?usize = null;
+    var first_node: ?usize = null;
+    for (ds, 0..) |row, i| {
+        const code = objects[row.object].class_code;
+        if (code == class.signal and wire_at == null) wire_at = i;
+        if (objects[row.object].role == @backingInt(@import("heap_catalogue.zig").Role.node) and first_node == null) first_node = i;
+    }
+    try testing.expect(wire_at.? < first_node.?);
+    const classes = @import("heap_catalogue.zig").classes;
+    for (classes, 0..) |a, i| {
+        try testing.expect(std.mem.len(a.key) != 0);
+        for (classes[i + 1 ..]) |b| {
+            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, std.mem.span(a.key), std.mem.span(b.key)));
+        }
+        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", std.mem.span(a.key));
+    }
 }

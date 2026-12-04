@@ -247,7 +247,16 @@
   F(lw_wire_end, terminal, LW_ROW, 0, LW_T_TERMINAL, "the terminal it names, or LW_NONE") \
   F(lw_wire_end, object, LW_ROW, 0, LW_T_OBJECT, "the object it names, or LW_NONE") \
   F(lw_wire_end, oid, LW_U32, 0, LW_NO_TABLE, "the oid it names") \
-  F(lw_wire_end, type, LW_ROW, 0, LW_T_TYPE, "what this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire")
+  F(lw_wire_end, type, LW_ROW, 0, LW_T_TYPE, "what this end says flows, read as the wire's type is; LW_NONE when it says nothing that fits the wire") \
+  E(lw_wire_end, has, LW_U32, 0, LW_NO_TABLE, lw_wire_end_has, "which of anchor and meets are known") \
+  N(lw_wire_end, anchor[0], "anchor_left", LW_I32, 0, LW_NO_TABLE, "left edge of the thing the end is on: the node's icon, the structure's border piece, the constant") \
+  N(lw_wire_end, anchor[1], "anchor_top", LW_I32, 0, LW_NO_TABLE, "top edge of the thing the end is on") \
+  N(lw_wire_end, anchor[2], "anchor_right", LW_I32, 0, LW_NO_TABLE, "right edge of the thing the end is on") \
+  N(lw_wire_end, anchor[3], "anchor_bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the thing the end is on") \
+  N(lw_wire_end, meets[0], "meets_left", LW_I32, 0, LW_NO_TABLE, "left edge of the small box on it where the wire arrives") \
+  N(lw_wire_end, meets[1], "meets_top", LW_I32, 0, LW_NO_TABLE, "top edge of the small box where the wire arrives") \
+  N(lw_wire_end, meets[2], "meets_right", LW_I32, 0, LW_NO_TABLE, "right edge of the small box where the wire arrives") \
+  N(lw_wire_end, meets[3], "meets_bottom", LW_I32, 0, LW_NO_TABLE, "bottom edge of the small box where the wire arrives")
 
 #define wire_segment_FIELDS(F, N, R, E, P) \
   N(lw_wire_segment, from[0], "from_x", LW_I32, 0, LW_NO_TABLE, "diagram coordinates") \
@@ -395,7 +404,8 @@
   E(lw_class, heap, LW_U16, 1, LW_NO_TABLE, lw_heap_kind, "lw_heap_kind")                                  \
   E(lw_class, role, LW_U16, 0, LW_NO_TABLE, lw_class_role, "lw_class_role")                                 \
   E(lw_class, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                               \
-  F(lw_class, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
+  F(lw_class, name, LW_CSTR, 0, LW_NO_TABLE, "as a person reads it") \
+  F(lw_class, key, LW_CSTR, 0, LW_NO_TABLE, "as a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library")
 
 #define attribute_FIELDS(F, N, R, E, P)                                                             \
   F(lw_attribute, id, LW_U16, 1, LW_NO_TABLE, "the record id")                               \
@@ -708,7 +718,7 @@ TABLE(extent, lw_extent, 16)
 TABLE(node, lw_node, 64)
 TABLE(terminal, lw_terminal, 80)
 TABLE(wire, lw_wire, 44)
-TABLE(wire_end, lw_wire_end, 20)
+TABLE(wire_end, lw_wire_end, 56)
 TABLE(wire_segment, lw_wire_segment, 20)
 TABLE(structure, lw_structure, 36)
 TABLE(frame, lw_frame, 20)
@@ -728,7 +738,7 @@ TABLE(object_text, lw_object_text, 16)
 TABLE(label, lw_label, 24)
 TABLE(text_run, lw_text_run, 8)
 TABLE(tag, lw_tag, 8 + 2 * LW_PTR)
-TABLE(class, lw_class, 8 + LW_PTR)
+TABLE(class, lw_class, 8 + 2 * LW_PTR)
 TABLE(attribute, lw_attribute, 8 + LW_PTR)
 TABLE(type_code, lw_type_code, 8 + LW_PTR)
 TABLE(link_kind, lw_link_kind, 8 + LW_PTR)
@@ -899,9 +909,12 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     BIT(lw_wire_known, LW_WIRE_TYPE, "")
     BIT(lw_wire_known, LW_WIRE_DIMENSIONS, "")
     BIT(lw_wire_known, LW_WIRE_ENDS_DISAGREE, "its ends have types that name different classes or different shapes, so `type` is one reading among several")
-    VALUE(lw_route_fidelity, LW_ROUTE_NONE, "no route could be placed; only the ends are known")
+    VALUE(lw_route_fidelity, LW_ROUTE_NONE, "no segments: only the ends are known")
     VALUE(lw_route_fidelity, LW_ROUTE_WALKED, "placed from one end; the far end was not checked")
     VALUE(lw_route_fidelity, LW_ROUTE_CLOSED, "placed, and it arrives at the far end")
+    VALUE(lw_route_fidelity, LW_ROUTE_STUB, "the file gives no usable route; the segments are short legs drawn at the ends")
+    BIT(lw_wire_end_has, LW_WIRE_END_ANCHOR, "")
+    BIT(lw_wire_end_has, LW_WIRE_END_MEETS, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_OTHER, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_FOR, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_WHILE, "")
@@ -1054,13 +1067,13 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_TERMINAL, "terminal", terminal, lw_terminal, LW_DERIVED, "where wires attach")
     INFO(LW_T_WIRE, "wire", wire, lw_wire, LW_DERIVED, "one wire net")
     INFO(LW_T_WIRE_END, "wire_end", wire_end, lw_wire_end, LW_DERIVED, "the ends of the wires")
-    INFO(LW_T_WIRE_SEGMENT, "wire_segment", wire_segment, lw_wire_segment, LW_DERIVED, "the straight runs of the wires, placed on the diagram")
+    INFO(LW_T_WIRE_SEGMENT, "wire_segment", wire_segment, lw_wire_segment, LW_DERIVED, "the straight runs of the wires as a viewer draws them")
     INFO(LW_T_STRUCTURE, "structure", structure, lw_structure, LW_DERIVED, "loops, cases, sequences")
     INFO(LW_T_FRAME, "frame", frame, lw_frame, LW_DERIVED, "the frames of the structures")
     INFO(LW_T_CASE_RANGE, "case_range", case_range, lw_case_range, LW_DERIVED, "the selector values of the frames")
     INFO(LW_T_CONSTANT, "constant", constant, lw_constant, LW_DERIVED, "the constants of a diagram, read by their types")
     INFO(LW_T_CONTROL, "control", control, lw_control, LW_DERIVED, "the controls and indicators of a panel")
-    INFO(LW_T_DRAW, "draw", draw, lw_draw, LW_DERIVED, "what a viewer shows, back to front, for each diagram and each panel")
+    INFO(LW_T_DRAW, "draw", draw, lw_draw, LW_DERIVED, "what a viewer shows, in the order to paint it, for each diagram and each panel")
     INFO(LW_T_DERIVED_WORD, "derived_word", derived_word, lw_word, LW_DERIVED, "lists of numbers owned by rows of derived tables")
     INFO(LW_T_DERIVED_TEXT, "derived_text", derived_text, lw_text, LW_DERIVED, "lists of texts owned by rows of derived tables")
     INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's file is, as path components")

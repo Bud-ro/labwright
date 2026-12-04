@@ -198,6 +198,8 @@ pub const Bends = struct {
     direction: Direction,
     closing_horizontal: bool,
     closing_sign: i32,
+    closing_step: ?Point = null,
+    head_slack: ?Point = null,
 
     pub fn slice(b: *const Bends) []const Point {
         return b.points[0..b.n];
@@ -216,6 +218,8 @@ pub fn walkBends(r: *const Two, origin: Point, out: *Bends) bool {
     var horizontal = direction.horizontal();
     var sign = direction.dx() + direction.dy();
     out.n = 0;
+    out.closing_step = null;
+    out.head_slack = null;
     out.push(origin);
     for (0..r.n_lengths) |k| {
         if (k > 0) sign = r.signs[k - 1];
@@ -235,6 +239,8 @@ pub fn closed(r: *const Two, start: ?Point, destination: ?Point, out: *Bends) bo
     if (r.point_count == 1) {
         if (!s.eql(d)) return false;
         out.n = 0;
+        out.closing_step = null;
+        out.head_slack = null;
         out.push(s);
         return true;
     }
@@ -260,6 +266,7 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
             if ((tx -% tail.x) *% sign < 0) {
                 const ahead = tail.x +% sign;
                 if (out.n < 2 or tail.x < far.left or tail.x >= far.right or ahead < far.left or ahead >= far.right) return false;
+                out.closing_step = .{ .x = sign, .y = 0 };
                 return true;
             }
             terminus = .{ .x = tx, .y = tail.y };
@@ -269,6 +276,7 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
             if ((ty -% tail.y) *% sign < 0) {
                 const ahead = tail.y +% sign;
                 if (out.n < 2 or tail.y < far.top or tail.y >= far.bottom or ahead < far.top or ahead >= far.bottom) return false;
+                out.closing_step = .{ .x = 0, .y = sign };
                 return true;
             }
             terminus = .{ .x = tail.x, .y = ty };
@@ -301,6 +309,7 @@ pub fn walkAnchored(r: *const Two, anchor: Point, anchored_index: u32, far: Rect
         if (tail.x != anchor.x or (anchor.y -% tail.y) *% sign < 0) return false;
     }
     const slack = r.n_lengths != 0;
+    if (slack) out.head_slack = if (ch) .{ .x = -seg0, .y = 0 } else .{ .x = 0, .y = -seg0 };
     if (!anchor.eql(tail) or slack) out.push(anchor);
     return true;
 }
