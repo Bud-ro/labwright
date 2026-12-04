@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 6u
+#define LW_ABI 7u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
@@ -147,6 +147,8 @@ typedef struct lw_field {
   uint8_t type;     /* lw_field_type */
   uint8_t is_key;   /* this field is what lw_find matches */
   uint16_t refers;  /* a table, for LW_ROW, LW_ROWS and LW_CODE; otherwise LW_NO_TABLE */
+  const char *values; /* the name of the enumeration whose values an integer field holds, as rows of
+                         LW_T_ENUM give them; null when it holds none */
 } lw_field;
 
 typedef struct lw_table_info {
@@ -158,8 +160,9 @@ typedef struct lw_table_info {
   uint8_t layer;    /* lw_layer */
 } lw_table_info;
 
-/* Every table, with every field of its row. A binding for another language can be generated
- * from this alone, or built at run time. Null when `table` is not a table of this library. */
+/* Every table, with every field of its row. Together with the catalogue table LW_T_ENUM, which
+ * lists every enumeration of this header, a binding for another language can be generated from
+ * the library alone, or built at run time. Null when `table` is not a table of this library. */
 const lw_table_info *lw_describe(uint16_t table);
 
 uint16_t lw_table_count(void);
@@ -261,6 +264,7 @@ enum {
   LW_T_PRIMITIVE,     /* lw_primitive     ... of each built-in function */
   LW_T_PRIMITIVE_TERMINAL, /* lw_primitive_terminal where wires meet each built-in function */
   LW_T_RULE,          /* lw_rule_info     the rules deviations and refusals name */
+  LW_T_ENUM,          /* lw_enum_value    every value of every enumeration of this header */
 
   LW_T_COUNT_
 };
@@ -1197,6 +1201,15 @@ typedef struct lw_primitive_terminal {
   int16_t size[2];          /* width, height of the icon */
   int16_t offset[2];        /* x, y from its left top */
 } lw_primitive_terminal;
+
+/* One value of one enumeration. Rows of one enumeration are contiguous and in declaration order. */
+typedef struct lw_enum_value {
+  const char *type;       /* the enumeration, as lw_field.values names it: "lw_record_shape" */
+  const char *name;       /* the value without the LW_ prefix, in lower case: "record_object" */
+  const char *doc;
+  uint32_t value;
+  uint32_t is_flag;       /* 1 when the enumeration's values are bits to be combined */
+} lw_enum_value;
 
 typedef struct lw_rule_info {
   uint16_t rule;          /* key; lw_rule */
