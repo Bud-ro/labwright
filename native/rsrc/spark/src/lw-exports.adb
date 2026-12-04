@@ -1,0 +1,401 @@
+with Lw.Build;
+with Lw.Container;
+with Lw.Envelope;
+with Lw.Heap_Frame;
+with Lw.Png;
+with Lw.Emit;
+with Lw.Validate;
+
+package body Lw.Exports is
+
+   use type Build.Status;
+   use type Lw.Emit.Status;
+
+   function Build_Code (S : Build.Status) return U32 is (U32 (Build.Status'Pos (S)));
+
+   function Emit_Code (S : Lw.Emit.Status) return U32 is (U32 (Lw.Emit.Status'Pos (S)));
+
+   function Larger (Left : U64; Right : U64) return U64 is (if Left > Right then Left else Right);
+
+   procedure Png (File : All_Bytes; File_Len : U64; Found : out U32; Start : out U64; Len : out U64) is
+      Is_Found : Boolean;
+      At_Image : Big;
+      Image    : Big;
+   begin
+      Found := 0;
+      Start := 0;
+      Len := 0;
+      if not Counted (File_Len) or else not Lw.Png.Is_Png (File (0 .. Last_Of (File_Len))) then
+         return;
+      end if;
+      Lw.Png.Embedded (File (0 .. Last_Of (File_Len)), Is_Found, At_Image, Image);
+      if Is_Found then
+         Found := 1;
+         Start := U64 (At_Image);
+         Len := U64 (Image);
+      else
+         Found := 2;
+      end if;
+   end Png;
+
+   procedure Measure (Image : All_Bytes; Image_Len : U64; Section_Count : out U64; State : out U32) is
+      Shape  : Lw.Container.Layout;
+      Result : Build.Status;
+   begin
+      Section_Count := 0;
+      if not Counted (Image_Len) then
+         State := Build_Code (Build.Too_Large);
+         return;
+      end if;
+      Lw.Container.Measure (Image (0 .. Last_Of (Image_Len)), Shape, Result);
+      State := Build_Code (Result);
+      if Result = Build.Ok then
+         Section_Count := U64 (Shape.Section_Count);
+      end if;
+   end Measure;
+
+   procedure Container
+     (Image           : All_Bytes;
+      Image_Len       : U64;
+      Wrap            : U32;
+      File            : out Rows.File_Row;
+      Sections        : in out All_Sections;
+      Section_Count   : U64;
+      Stored_At       : in out All_Words;
+      Stored_Len      : in out All_Words;
+      Sec_Rel         : in out All_Words;
+      Name_At         : in out All_Words;
+      Order           : in out All_Words;
+      Key             : in out All_Keys;
+      Deviations      : in out All_Deviations;
+      Deviation_Cap   : U64;
+      Deviation_Count : in out U64;
+      Pool            : in out All_Bytes;
+      Pool_Cap        : U64;
+      Pool_Len        : in out U64;
+      State           : out U32)
+   is
+      Devs   : Length;
+      Used   : Length;
+      Result : Build.Status;
+   begin
+      File := (Kind => 0, Creator => 0, Format => 0, Wrapper => 0);
+      if not (Counted (Image_Len) and then Counted (Section_Count) and then Counted (Deviation_Cap)
+              and then Counted (Pool_Cap) and then Deviation_Count <= Deviation_Cap and then Pool_Len <= Pool_Cap)
+      then
+         State := Build_Code (Build.No_Room);
+         return;
+      end if;
+      Devs := Length (Deviation_Count);
+      Used := Length (Pool_Len);
+      Lw.Container.Read
+        (Image (0 .. Last_Of (Image_Len)),
+         (if Wrap = 0 then No_Wrapper else Png_Wrapper),
+         File,
+         Sections (0 .. Last_Of (Section_Count)),
+         Stored_At (0 .. Last_Of (Section_Count)),
+         Stored_Len (0 .. Last_Of (Section_Count)),
+         Sec_Rel (0 .. Last_Of (Section_Count)),
+         Name_At (0 .. Last_Of (Section_Count)),
+         Order (0 .. Last_Of (Section_Count)),
+         Key (0 .. Last_Of (Section_Count)),
+         Deviations (0 .. Last_Of (Deviation_Cap)),
+         Devs,
+         Pool (0 .. Last_Of (Pool_Cap)),
+         Used,
+         Result);
+      Deviation_Count := U64 (Devs);
+      Pool_Len := U64 (Used);
+      State := Build_Code (Result);
+   end Container;
+
+   procedure Declared (Payload : All_Bytes; Payload_Len : U64; Is_Envelope : out U32; Len : out U64) is
+      Is_One : Boolean;
+      Size   : Big;
+   begin
+      Is_Envelope := 0;
+      Len := 0;
+      if not Counted (Payload_Len) then
+         return;
+      end if;
+      Envelope.Declared (Payload (0 .. Last_Of (Payload_Len)), Is_One, Size);
+      if Is_One then
+         Is_Envelope := 1;
+         Len := U64 (Size);
+      end if;
+   end Declared;
+
+   procedure Magic (Content : All_Bytes; Content_Len : U64; Has : out U32) is
+   begin
+      Has := 0;
+      if Counted (Content_Len) and then Lw.Container.Has_Magic (Content (0 .. Last_Of (Content_Len))) then
+         Has := 1;
+      end if;
+   end Magic;
+
+   procedure Frame
+     (Content         : All_Bytes;
+      Content_Len     : U64;
+      Section         : U32;
+      Heap_Index      : U32;
+      Records         : in out All_Records;
+      Record_Cap      : U64;
+      Record_Count    : in out U64;
+      Items           : in out All_Items;
+      Item_Cap        : U64;
+      Item_Count      : in out U64;
+      Pool            : in out All_Bytes;
+      Pool_Cap        : U64;
+      Pool_Len        : in out U64;
+      Deviations      : in out All_Deviations;
+      Deviation_Cap   : U64;
+      Deviation_Count : in out U64;
+      Scopes          : in out All_Words;
+      Scope_Cap       : U64;
+      Heap            : out Heap_Row;
+      Fault           : out Fault_Row;
+      Faulted         : out U32;
+      State           : out U32)
+   is
+      Recs     : Length;
+      Its      : Length;
+      Used     : Length;
+      Devs     : Length;
+      Result   : Build.Status := Build.Ok;
+      Did_Stop : Boolean;
+   begin
+      Heap := (Section => Section, Records_First => 0, Records_Count => 0, Tail => Empty);
+      Fault := (Section => Section, Offset => 0, Reason => 0);
+      Faulted := 0;
+      if not (Counted (Content_Len) and then Content_Len >= 4 and then Counted (Record_Cap)
+              and then Counted (Item_Cap) and then Counted (Pool_Cap) and then Counted (Deviation_Cap)
+              and then Counted (Scope_Cap) and then Record_Count <= Record_Cap and then Item_Count <= Item_Cap
+              and then Pool_Len <= Pool_Cap and then Deviation_Count <= Deviation_Cap)
+      then
+         State := Build_Code (Build.No_Room);
+         return;
+      end if;
+      Recs := Length (Record_Count);
+      Its := Length (Item_Count);
+      Used := Length (Pool_Len);
+      Devs := Length (Deviation_Count);
+      Heap_Frame.Frame
+        (Content (0 .. Last_Of (Content_Len)),
+         Section,
+         Heap_Index,
+         Records (0 .. Last_Of (Record_Cap)),
+         Recs,
+         Items (0 .. Last_Of (Item_Cap)),
+         Its,
+         Pool (0 .. Last_Of (Pool_Cap)),
+         Used,
+         Deviations (0 .. Last_Of (Deviation_Cap)),
+         Devs,
+         Scopes (0 .. Last_Of (Scope_Cap)),
+         Heap,
+         Fault,
+         Did_Stop,
+         Result);
+      Record_Count := U64 (Recs);
+      Item_Count := U64 (Its);
+      Pool_Len := U64 (Used);
+      Deviation_Count := U64 (Devs);
+      Faulted := (if Did_Stop then 1 else 0);
+      State := Build_Code (Result);
+   end Frame;
+
+   procedure Emit
+     (File            : Rows.File_Row;
+      Sections        : All_Sections;
+      Section_Count   : U64;
+      Deviations      : All_Deviations;
+      Deviation_Count : U64;
+      Heaps           : All_Heaps;
+      Heap_Count      : U64;
+      Records         : All_Records;
+      Record_Count    : U64;
+      Items           : All_Items;
+      Item_Count      : U64;
+      Opaques         : All_Opaques;
+      Opaque_Count    : U64;
+      Pool            : All_Bytes;
+      Pool_Len        : U64;
+      Ext             : All_Bytes;
+      Ext_Len         : U64;
+      Ext_At          : All_Words;
+      Ext_Size        : All_Words;
+      Order           : in out All_Words;
+      By_Name         : in out All_Words;
+      Names           : in out All_Words;
+      Sec_Rels        : in out All_Words;
+      Gap_Dev         : in out All_Words;
+      Word8_Dev       : in out All_Words;
+      Word16_Dev      : in out All_Words;
+      Payloads        : in out All_Words;
+      Heap_Dev        : in out All_Words;
+      Scopes          : in out All_Words;
+      Scope_Cap       : U64;
+      Target          : in out All_Bytes;
+      Target_Cap      : U64;
+      Total           : out U64;
+      State           : out U32)
+   is
+      Size   : Big;
+      Result : Lw.Emit.Status;
+   begin
+      Total := 0;
+      if not (Counted (Section_Count) and then Counted (Deviation_Count) and then Counted (Heap_Count)
+              and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Opaque_Count)
+              and then Counted (Pool_Len) and then Counted (Ext_Len) and then Counted (Scope_Cap)
+              and then Counted (Target_Cap))
+      then
+         State := Emit_Code (Lw.Emit.Invalid);
+         return;
+      end if;
+      Lw.Emit.Write
+        (File,
+         Sections (0 .. Last_Of (Section_Count)),
+         Deviations (0 .. Last_Of (Deviation_Count)),
+         Heaps (0 .. Last_Of (Heap_Count)),
+         Records (0 .. Last_Of (Record_Count)),
+         Items (0 .. Last_Of (Item_Count)),
+         Opaques (0 .. Last_Of (Opaque_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Ext (0 .. Last_Of (Ext_Len)),
+         Ext_At (0 .. Last_Of (Section_Count)),
+         Ext_Size (0 .. Last_Of (Section_Count)),
+         Order (0 .. Last_Of (Section_Count)),
+         By_Name (0 .. Last_Of (Section_Count)),
+         Names (0 .. Last_Of (Section_Count)),
+         Sec_Rels (0 .. Last_Of (Section_Count)),
+         Gap_Dev (0 .. Last_Of (Section_Count)),
+         Word8_Dev (0 .. Last_Of (Section_Count)),
+         Word16_Dev (0 .. Last_Of (Section_Count)),
+         Payloads (0 .. Last_Of (Section_Count)),
+         Heap_Dev (0 .. Last_Of (Heap_Count)),
+         Scopes (0 .. Last_Of (Scope_Cap)),
+         Target (0 .. Last_Of (Target_Cap)),
+         Size,
+         Result);
+      if Size in 0 .. U32_Last + 1 then
+         Total := U64 (Size);
+      else
+         Total := U64 (U32_Last) + 1;
+      end if;
+      State := Emit_Code (Result);
+   end Emit;
+
+   procedure Heap_Body
+     (Heap_Index      : U64;
+      Heaps           : All_Heaps;
+      Heap_Count      : U64;
+      Records         : All_Records;
+      Record_Count    : U64;
+      Items           : All_Items;
+      Item_Count      : U64;
+      Deviations      : All_Deviations;
+      Deviation_Count : U64;
+      Pool            : All_Bytes;
+      Pool_Len        : U64;
+      Scopes          : in out All_Words;
+      Scope_Cap       : U64;
+      Target          : in out All_Bytes;
+      Target_Cap      : U64;
+      Total           : out U64;
+      State           : out U32)
+   is
+      Size   : Big;
+      Result : Lw.Emit.Status;
+   begin
+      Total := 0;
+      if not (Counted (Heap_Index) and then Counted (Heap_Count) and then Counted (Record_Count)
+              and then Counted (Item_Count) and then Counted (Deviation_Count) and then Counted (Pool_Len)
+              and then Counted (Scope_Cap) and then Counted (Target_Cap))
+      then
+         State := Emit_Code (Lw.Emit.Invalid);
+         return;
+      end if;
+      Lw.Emit.Heap_Body
+        (Big (Heap_Index),
+         Heaps (0 .. Last_Of (Heap_Count)),
+         Records (0 .. Last_Of (Record_Count)),
+         Items (0 .. Last_Of (Item_Count)),
+         Deviations (0 .. Last_Of (Deviation_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Scopes (0 .. Last_Of (Scope_Cap)),
+         Target (0 .. Last_Of (Target_Cap)),
+         Size,
+         Result);
+      if Size in 0 .. U32_Last + 1 then
+         Total := U64 (Size);
+      else
+         Total := U64 (U32_Last) + 1;
+      end if;
+      State := Emit_Code (Result);
+   end Heap_Body;
+
+   procedure Validate
+     (File_Count      : U64;
+      Inner_Count     : U64;
+      Sections        : All_Sections;
+      Section_Count   : U64;
+      Opaques         : All_Opaques;
+      Opaque_Count    : U64;
+      Deviations      : All_Deviations;
+      Deviation_Count : U64;
+      Heaps           : All_Heaps;
+      Heap_Count      : U64;
+      Records         : All_Records;
+      Record_Count    : U64;
+      Items           : All_Items;
+      Item_Count      : U64;
+      Pool_Len        : U64;
+      Order           : in out All_Words;
+      Key             : in out All_Keys;
+      Tag_Dup         : in out All_Bytes;
+      Data_Seen       : in out All_Bytes;
+      Name_Seen       : in out All_Bytes;
+      Heap_Owned      : in out All_Bytes;
+      Opaque_Owned    : in out All_Bytes;
+      Dev_Dup         : in out All_Bytes;
+      Stack           : in out All_Words;
+      Refused         : out U32;
+      Why             : out Refusal)
+   is
+      Is_Refused : Boolean;
+      Widest     : U64;
+   begin
+      Refused := 1;
+      Why := No_Refusal;
+      if not (Counted (File_Count) and then Counted (Inner_Count) and then Counted (Section_Count)
+              and then Counted (Opaque_Count) and then Counted (Deviation_Count) and then Counted (Heap_Count)
+              and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Pool_Len))
+      then
+         return;
+      end if;
+      Widest := Larger (Section_Count, Deviation_Count);
+      Lw.Validate.Check
+        (Big (File_Count),
+         Big (Inner_Count),
+         Sections (0 .. Last_Of (Section_Count)),
+         Opaques (0 .. Last_Of (Opaque_Count)),
+         Deviations (0 .. Last_Of (Deviation_Count)),
+         Heaps (0 .. Last_Of (Heap_Count)),
+         Records (0 .. Last_Of (Record_Count)),
+         Items (0 .. Last_Of (Item_Count)),
+         Big (Pool_Len),
+         Order (0 .. Last_Of (Widest)),
+         Key (0 .. Last_Of (Widest)),
+         Tag_Dup (0 .. Last_Of (Section_Count)),
+         Data_Seen (0 .. Last_Of (Section_Count)),
+         Name_Seen (0 .. Last_Of (Section_Count)),
+         Heap_Owned (0 .. Last_Of (Heap_Count)),
+         Opaque_Owned (0 .. Last_Of (Opaque_Count)),
+         Dev_Dup (0 .. Last_Of (Deviation_Count)),
+         Stack (0 .. Last_Of (Record_Count)),
+         Is_Refused,
+         Why);
+      Refused := (if Is_Refused then 1 else 0);
+   end Validate;
+
+end Lw.Exports;
