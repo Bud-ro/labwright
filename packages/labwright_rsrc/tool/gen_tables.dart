@@ -198,6 +198,8 @@ String generateTables() {
   _writeCatalogue(out, tables);
   _writeKeys(out, tables, 'type_code', 'code', 'LwTypeCodes', 'typeCodes');
   _writeKeys(out, tables, 'primitive', 'id', 'LwPrimitives', 'primitives');
+  _writeKeys(out, tables, 'refnum_kind', 'code', 'LwRefnumKinds', 'refnumKinds');
+  _writeKeys(out, tables, 'measure_flavour', 'code', 'LwMeasureFlavours', 'measureFlavours');
   return '$out$rows';
 }
 
