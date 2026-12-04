@@ -972,15 +972,14 @@ LW_EXPORT lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit) {
   return LW_OK;
 }
 
-LW_EXPORT lw_span lw_edit_bytes(lw_edit *e, const uint8_t *bytes, size_t len) {
-  const lw_span failure = {LW_NONE, 0};
-  if (!e || (len && !bytes)) return failure;
+LW_EXPORT lw_status lw_edit_bytes(lw_edit *e, const uint8_t *bytes, size_t len, lw_span *at) {
+  if (!e || !at || (len && !bytes)) return LW_INVALID_EDIT;
   if (!e->has_pool) {
     size_t base_len = pool_len(e->base);
     e->pool = malloc(base_len ? base_len : 1);
     if (!e->pool) {
       e->failed = 1;
-      return failure;
+      return LW_OUT_OF_MEMORY;
     }
     if (base_len) memcpy(e->pool, e->base->pool->bytes, base_len);
     e->pool_len = e->pool_cap = base_len;
@@ -988,19 +987,19 @@ LW_EXPORT lw_span lw_edit_bytes(lw_edit *e, const uint8_t *bytes, size_t len) {
   }
   if ((uint64_t)e->pool_len + len > UINT32_MAX) {
     e->failed = 1;
-    return failure;
+    return LW_TOO_LARGE;
   }
   vec v = {e->pool, e->pool_len, e->pool_cap};
   if (!reserve(&v, len, 1)) {
     e->failed = 1;
-    return failure;
+    return LW_OUT_OF_MEMORY;
   }
   if (len) memcpy((uint8_t *)v.p + v.len, bytes, len);
-  lw_span span = {(uint32_t)e->pool_len, (uint32_t)len};
+  *at = (lw_span){(uint32_t)e->pool_len, (uint32_t)len};
   e->pool = v.p;
   e->pool_cap = v.cap;
   e->pool_len += len;
-  return span;
+  return LW_OK;
 }
 
 LW_EXPORT lw_status lw_edit_table(lw_edit *e, uint16_t table, const void *rows, uint32_t count) {

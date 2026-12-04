@@ -56,7 +56,7 @@ package body Lw.Type_Write is
          return;
       end if;
       Marks (S.Mark_Count) :=
-        (Table => Code (T), Reserved => 0, Row => U32 (Row), Start => U32 (Base + Start), Len => U32 (Len));
+        (Table => Code (T), Field => No_Field, Row => U32 (Row), Start => U32 (Base + Start), Len => U32 (Len));
       S.Mark_Count := S.Mark_Count + 1;
    end Mark;
 
@@ -91,6 +91,43 @@ package body Lw.Type_Write is
       end if;
       Mark (Marks, S, Base, T_Word, Row, Start, S.Pos - Start);
    end Word_Row;
+
+   procedure Class_Name
+     (Texts : Text_Table; First : Big; Count : Big; Pool : Bytes; Base : Big; Target : in out Bytes;
+      Marks : in out Extent_Table; S : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 1 .. U32_Last
+       and then First + Count <= Texts'Length,
+     Post => Sound (S, Marks)
+   is
+      Start : Big;
+      Text  : constant Span := Texts (First).Content;
+      Total : Big := 1;
+   begin
+      if Count = 1 and then Fits (Pool'Length, Big (Text.First), Big (Text.Len))
+        and then Is_Root_Class (Pool, Big (Text.First), Big (Text.Len))
+      then
+         Put (Target, S, Root_Class'Length);
+         Start := S.Pos;
+         Put_Span (Target, S, Pool, Text);
+         Mark (Marks, S, Base, T_Text, First, Start, S.Pos - Start);
+         return;
+      end if;
+      for I in First .. First + Count - 1 loop
+         pragma Loop_Invariant (Total in 1 .. Max_Pascal);
+         Total := Total + 1 + Big (Texts (I).Content.Len);
+         if Total > Max_Pascal then
+            S.Ok := False;
+            return;
+         end if;
+      end loop;
+      Put (Target, S, U8 (Total));
+      for I in First .. First + Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks));
+         Pascal_Row (Texts, I, Pool, Base, Target, Marks, S);
+      end loop;
+      Put (Target, S, Class_Terminator);
+   end Class_Name;
 
    procedure Encode_Descriptor
      (Types      : Type_Table;
@@ -184,6 +221,9 @@ package body Lw.Type_Write is
                   pragma Loop_Invariant (Sound (S, Marks));
                   Word_Row (Words, I, False, Base, Target, Marks, S);
                end loop;
+            end if;
+            if T.Texts_Count /= 0 then
+               Class_Name (Texts, Big (T.Texts_First), Big (T.Texts_Count), Pool, Base, Target, Marks, S);
             end if;
          when Typedef =>
             Put32 (Target, S, T.A);

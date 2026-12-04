@@ -472,7 +472,9 @@ static void edits(void) {
   EXPECT(refusal.rule == RULE_DATA_ORDER);
 
   EXPECT(lw_edit_begin(base, &e) == LW_OK);
-  lw_span name = lw_edit_bytes(e, (const uint8_t *)"renamed", 7);
+  lw_span name = {0, 0};
+  EXPECT(lw_edit_bytes(e, (const uint8_t *)"renamed", 7, &name) == LW_OK);
+  EXPECT(lw_edit_bytes(e, NULL, 1, &name) == LW_INVALID_EDIT);
   secs[1].data_order = 1;
   secs[1].name = name;
   secs[1].name_order = 0;

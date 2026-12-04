@@ -122,6 +122,114 @@ package body Lw.Types is
       end loop;
    end Pascals;
 
+   procedure Add_Text
+     (Base : Big; At_Offset : Big; Len : Big; Texts : in out Text_Table; Counts : in out Tables; State : in out Status)
+   with
+     Pre  => Base in 0 .. U32_Last and then At_Offset in 0 .. U32_Last and then Len in 0 .. U32_Last
+       and then Base + At_Offset + Len <= U32_Last and then Counts.Text_Count <= Texts'Length,
+     Post => Counts.Text_Count <= Texts'Length and then Counts.Word_Count = Counts'Old.Word_Count
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Text_Count >= Counts'Old.Text_Count
+   is
+   begin
+      if State /= Ok then
+         return;
+      end if;
+      if Counts.Text_Count >= Texts'Length then
+         State := No_Room;
+         return;
+      end if;
+      Texts (Counts.Text_Count) := (Content => Span_Of (Base, At_Offset, Len));
+      Counts.Text_Count := Counts.Text_Count + 1;
+   end Add_Text;
+
+   function Class_Block_Len (Data : Bytes; From : Big; Upto : Big) return Big with
+     Pre  => From >= 0 and then Upto in From .. Data'Length,
+     Post => Class_Block_Len'Result in 0 .. Upto - From
+   is
+      Count      : Big;
+      Pos        : Big := 1;
+      Len        : Big;
+      Components : Big := 0;
+      Single_At  : Big := From;
+      Single_Len : Big := 0;
+   begin
+      if From >= Upto then
+         return 0;
+      end if;
+      Count := Big (Data (From));
+      if Count = 0 or else Count >= Upto - From then
+         return 0;
+      end if;
+      if Is_Root_Class (Data, From + 1, Count) then
+         return 1 + Count;
+      end if;
+      while Pos < Count loop
+         pragma Loop_Invariant (Pos in 1 .. Count and then Components in 0 .. Pos
+                                and then Fits (Data'Length, Single_At, Single_Len));
+         pragma Loop_Variant (Increases => Pos);
+         Len := Big (Data (From + Pos));
+         if Len = 0 or else Pos + 1 + Len > Count then
+            return 0;
+         end if;
+         Single_At := From + Pos + 1;
+         Single_Len := Len;
+         Components := Components + 1;
+         Pos := Pos + 1 + Len;
+      end loop;
+      if Pos /= Count or else Data (From + Count) /= Class_Terminator or else Components = 0
+        or else (Components = 1 and then Is_Root_Class (Data, Single_At, Single_Len))
+      then
+         return 0;
+      end if;
+      return 1 + Count;
+   end Class_Block_Len;
+
+   procedure Class_Name
+     (Data     : Bytes;
+      Base     : Big;
+      From     : Big;
+      Upto     : Big;
+      Texts    : in out Text_Table;
+      Counts   : in out Tables;
+      Consumed : out Big;
+      State    : in out Status)
+   with
+     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base and then From >= 0
+       and then Upto in From .. Data'Length and then Counts.Text_Count <= Texts'Length,
+     Post => Counts.Text_Count <= Texts'Length and then Counts.Word_Count = Counts'Old.Word_Count
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Text_Count >= Counts'Old.Text_Count
+       and then Consumed in 0 .. Upto - From
+   is
+      Count : Big;
+      Pos   : Big := 1;
+      Len   : Big;
+   begin
+      Consumed := Class_Block_Len (Data, From, Upto);
+      if Consumed = 0 then
+         return;
+      end if;
+      Count := Consumed - 1;
+      if Is_Root_Class (Data, From + 1, Count) then
+         Add_Text (Base, From + 1, Count, Texts, Counts, State);
+         return;
+      end if;
+      while Pos < Count loop
+         pragma Loop_Invariant (Pos in 1 .. Count and then Counts.Text_Count <= Texts'Length
+                                and then Counts.Text_Count >= Counts'Loop_Entry.Text_Count);
+         pragma Loop_Invariant (Counts.Word_Count = Counts'Loop_Entry.Word_Count
+                                and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
+         pragma Loop_Variant (Increases => Pos);
+         Len := Big (Data (From + Pos));
+         exit when Len = 0 or else Pos + 1 + Len > Count;
+         Add_Text (Base, From + Pos + 1, Len, Texts, Counts, State);
+         Pos := Pos + 1 + Len;
+      end loop;
+   end Class_Name;
+
    procedure Indices
      (Data   : Bytes;
       At_Offset : Big;
@@ -251,6 +359,8 @@ package body Lw.Types is
       After     : Big;
       Start     : Big;
       Found     : Boolean;
+      Rest_End  : Big;
+      Consumed  : Big;
    begin
       Row_Index := 0;
       Fault := True;
@@ -417,13 +527,17 @@ package body Lw.Types is
             return;
          end if;
          Fault := True;
+         Rest_End := Finish;
          if Found then
             Row.Label := Span_Of (Base, Start + 1, Big (Data (Start)));
-            if not Whole_Body (S) then
-               Row.Rest := Span_Of (Base, Rest_At, Start - Rest_At);
+            Rest_End := Start;
+         end if;
+         if not Whole_Body (S) then
+            if S = Refnum and then Row.B = Clients_Present and then Row.A = Refnum_Value (Class_Instance) then
+               Class_Name (Data, Base, Rest_At, Rest_End, Texts, Counts, Consumed, State);
+               Rest_At := Rest_At + Consumed;
             end if;
-         elsif not Whole_Body (S) then
-            Row.Rest := Span_Of (Base, Rest_At, Finish - Rest_At);
+            Row.Rest := Span_Of (Base, Rest_At, Rest_End - Rest_At);
          end if;
       end if;
       if Counts.Word_Count < Big (Row.Words_First) or else Counts.Text_Count < Big (Row.Texts_First) then

@@ -19,10 +19,11 @@ reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 14 15"}
 (cd "$zig_root/zig" && "$zig" build -Doptimize=ReleaseFast)
 cc -std=c11 -O2 -I"$zig_root/include" "$zig_root/conformance/conformance.c" "$zig_root/zig/zig-out/lib/liblabwright_rsrc.a" -ldeflate -o "$work/zig_suite"
 "$here/build.sh"
-cc -std=c11 -O2 -I"$rsrc/include" "$rsrc/conformance/conformance.c" "$here/lib/liblabwright_rsrc.a" -ldeflate -o "$work/spark_suite"
+cc -std=c11 -O2 -I"$rsrc/include" "${LW_CONFORMANCE:-$rsrc/conformance/conformance.c}" "$here/lib/liblabwright_rsrc.a" -ldeflate -o "$work/spark_suite"
 
 cat >"$work/filter.awk" <<'EOF'
 BEGIN {
+  no_field = 65535
   split("file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent", names, " ")
   for (i in names) id[names[i]] = i - 1
   n = split(whole, w, " "); for (i = 1; i <= n; i++) { keep[id[w[i]]] = "whole"; filled[id[w[i]]] = 1 }
@@ -64,6 +65,8 @@ BEGIN {
     next
   }
   if (mode == "rows" && t == id["extent"]) {
+    if (match($0, / field=[0-9]+/) && substr($0, RSTART + 7, RLENGTH - 7) + 0 != no_field) next
+    gsub(/ (reserved|field)=[0-9]+/, "")
     match($0, / table=[0-9]+/)
     table = substr($0, RSTART + 7, RLENGTH - 7) + 0
     match($0, / row=[0-9]+/)

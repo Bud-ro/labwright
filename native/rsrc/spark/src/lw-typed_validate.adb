@@ -32,7 +32,7 @@ package body Lw.Typed_Validate is
       Row    : Big;
       T      : Type_Row;
       M      : Type_Map_Row;
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Reserved => 0, Row => 0, Start => 0, Len => 0)];
+      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
       No_Bytes : Bytes (0 .. 0) := [0];
       Encoder  : Sink;
    begin

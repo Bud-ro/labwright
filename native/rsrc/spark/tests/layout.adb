@@ -29,6 +29,7 @@ procedure Layout is
      Convention => C;
 
    type Table_Info is record
+      Table       : chars_ptr;
       Name        : chars_ptr;
       Doc         : chars_ptr;
       Fields      : Field_Access;
@@ -181,7 +182,7 @@ begin
    Compare (17, "Link_Row", Link_Row'Size / 8, [(new String'("kind"), X_Link_Row.Kind'Position, X_Link_Row.Kind'Size / 8), (new String'("name"), X_Link_Row.Name_First'Position, (X_Link_Row.Name_First'Size + X_Link_Row.Name_Count'Size) / 8), (new String'("path"), X_Link_Row.Path'Position, X_Link_Row.Path'Size / 8), (new String'("parts"), X_Link_Row.Parts_First'Position, (X_Link_Row.Parts_First'Size + X_Link_Row.Parts_Count'Size) / 8)]);
    Compare (18, "Link_Part_Row", Link_Part_Row'Size / 8, [(new String'("kind"), X_Link_Part_Row.Kind'Position, X_Link_Part_Row.Kind'Size / 8), (new String'("slot"), X_Link_Part_Row.Slot'Position, X_Link_Part_Row.Slot'Size / 8), (new String'("value"), X_Link_Part_Row.Value'Position, X_Link_Part_Row.Value'Size / 8), (new String'("extent"), X_Link_Part_Row.Extent'Position, X_Link_Part_Row.Extent'Size / 8), (new String'("bytes"), X_Link_Part_Row.Content'Position, X_Link_Part_Row.Content'Size / 8), (new String'("skipped"), X_Link_Part_Row.Skipped'Position, X_Link_Part_Row.Skipped'Size / 8)]);
    Compare (Table_Id'Pos (T_Fault), "Fault_Row", Fault_Row'Size / 8, [(new String'("section"), X_Fault_Row.Section'Position, X_Fault_Row.Section'Size / 8), (new String'("at"), X_Fault_Row.Offset'Position, X_Fault_Row.Offset'Size / 8), (new String'("reason"), X_Fault_Row.Reason'Position, X_Fault_Row.Reason'Size / 8)]);
-   Compare (Table_Id'Pos (T_Extent), "Extent_Row", Extent_Row'Size / 8, [(new String'("table"), X_Extent_Row.Table'Position, X_Extent_Row.Table'Size / 8), (new String'("reserved"), X_Extent_Row.Reserved'Position, X_Extent_Row.Reserved'Size / 8), (new String'("row"), X_Extent_Row.Row'Position, X_Extent_Row.Row'Size / 8), (new String'("at"), X_Extent_Row.Start'Position, X_Extent_Row.Start'Size / 8), (new String'("len"), X_Extent_Row.Len'Position, X_Extent_Row.Len'Size / 8)]);
+   Compare (Table_Id'Pos (T_Extent), "Extent_Row", Extent_Row'Size / 8, [(new String'("table"), X_Extent_Row.Table'Position, X_Extent_Row.Table'Size / 8), (new String'("field"), X_Extent_Row.Field'Position, X_Extent_Row.Field'Size / 8), (new String'("row"), X_Extent_Row.Row'Position, X_Extent_Row.Row'Size / 8), (new String'("at"), X_Extent_Row.Start'Position, X_Extent_Row.Start'Size / 8), (new String'("len"), X_Extent_Row.Len'Position, X_Extent_Row.Len'Size / 8)]);
    Expect (Describe (unsigned_short (Table_Id'Pos (Table_Id'Last) + 1)) = null, "no table past the last");
    for T in Table_Id loop
       declare
@@ -189,10 +190,8 @@ begin
          Image : constant String := Lower (Table_Id'Image (T));
       begin
          Expect (Info /= null
-                 and then (String'(Value (Info.Name)) = "lw_" & Image (Image'First + 2 .. Image'Last)
-                           or else (T = T_Rule and then String'(Value (Info.Name)) = "lw_rule_info")
-                           or else (T = T_Derived_Word and then String'(Value (Info.Name)) = "lw_word")
-                           or else (T = T_Derived_Text and then String'(Value (Info.Name)) = "lw_text")),
+                 and then (String'(Value (Info.Table)) = Image (Image'First + 2 .. Image'Last)
+                           or else (T = T_Enum_Value and then String'(Value (Info.Table)) = "enum")),
                  "table " & Image);
       end;
    end loop;

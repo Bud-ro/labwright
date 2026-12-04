@@ -72,6 +72,14 @@ is
    function Pascal_Padded (Len : Big) return Big is (1 + Len + (1 + Len) mod 2) with
      Pre => Len in 0 .. Max_Pascal;
 
+   Root_Class : constant String := "LabVIEW Object";
+   Class_Terminator : constant U8 := 0;
+
+   function Is_Root_Class (Data : Bytes; At_Offset : Big; Len : Big) return Boolean is
+     (Len = Root_Class'Length
+      and then (for all I in 0 .. Len - 1 => Data (At_Offset + I) = Character'Pos (Root_Class (Root_Class'First + Integer (I)))))
+   with Pre => Fits (Data'Length, At_Offset, Len);
+
    type Word_Array is array (Index range <>) of Word_Row;
    subtype Word_Table is Word_Array with Predicate => Word_Table'First = 0;
 

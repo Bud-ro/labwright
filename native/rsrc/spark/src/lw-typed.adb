@@ -108,7 +108,7 @@ package body Lw.Typed is
       State      : in out Status)
    is
       File_Pool : U32 := None;
-      Dummy     : Extent_Table (0 .. 0) := [others => (Table => 0, Reserved => 0, Row => 0, Start => 0, Len => 0)];
+      Dummy     : Extent_Table (0 .. 0) := [others => (Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
 
       procedure Try (R : Big; Which : Kind) with
         Pre  => R in Sections'Range and then Pool'Length <= U32_Last

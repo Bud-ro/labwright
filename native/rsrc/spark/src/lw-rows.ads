@@ -9,10 +9,13 @@ is
       T_Icon, T_Image, T_Picture, T_Picture_Chunk, T_Code, T_Tag_Store, T_Tag_Entry, T_Print, T_Metafile,
       T_Metafile_Record, T_Text_Record, T_Fault, T_Object, T_Reference, T_Extent, T_Node, T_Terminal, T_Wire,
       T_Wire_End, T_Wire_Segment, T_Structure, T_Frame, T_Case_Range, T_Constant, T_Control, T_Draw,
-      T_Derived_Word, T_Derived_Text, T_Tag, T_Class, T_Attribute, T_Type_Code, T_Link_Kind, T_Primitive,
-      T_Primitive_Terminal, T_Rule, T_Enum_Value);
+      T_Derived_Word, T_Derived_Text, T_Link_Path, T_Pane_Slot, T_Summary, T_Coverage, T_Object_Text, T_Label,
+      T_Text_Run, T_Tag, T_Class, T_Attribute, T_Type_Code, T_Link_Kind, T_Refnum_Kind, T_Measure_Flavour,
+      T_Primitive, T_Primitive_Terminal, T_Rule, T_Enum_Value);
 
    function Code (T : Table_Id) return U16 is (U16 (Table_Id'Pos (T)));
+
+   No_Field : constant U16 := U16'Last;
 
    subtype Stored_Table is Table_Id range T_File .. T_Text_Record;
 
@@ -369,7 +372,7 @@ is
 
    type Extent_Row is record
       Table    : U16;
-      Reserved : U16;
+      Field    : U16;
       Row      : U32;
       Start    : U32;
       Len      : U32;
@@ -378,7 +381,7 @@ is
 
    for Extent_Row use record
       Table    at 0 range 0 .. 15;
-      Reserved at 2 range 0 .. 15;
+      Field    at 2 range 0 .. 15;
       Row      at 4 range 0 .. 31;
       Start    at 8 range 0 .. 31;
       Len      at 12 range 0 .. 31;

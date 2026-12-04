@@ -709,7 +709,7 @@ package body Lw.Exports is
       State            : out U32)
    is
       Encoder  : Lw.Type_Write.Sink;
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Reserved => 0, Row => 0, Start => 0, Len => 0)];
+      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
       Row      : Big;
    begin
       Total := 0;

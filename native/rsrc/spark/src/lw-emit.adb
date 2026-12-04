@@ -11,7 +11,7 @@ package body Lw.Emit is
 
    type File_Devs is array (File_Rule) of U32;
 
-   No_Mark : constant Extent_Row := (Table => 0, Reserved => 0, Row => 0, Start => 0, Len => 0);
+   No_Mark : constant Extent_Row := (Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0);
 
    Max_Name : constant := 255;
 
@@ -719,7 +719,7 @@ package body Lw.Emit is
          Ok := False;
          return;
       end if;
-      Marks (Count) := (Table => Code (T), Reserved => 0, Row => U32 (Row), Start => U32 (At_Offset), Len => U32 (Len));
+      Marks (Count) := (Table => Code (T), Field => No_Field, Row => U32 (Row), Start => U32 (At_Offset), Len => U32 (Len));
       Count := Count + 1;
    end Mark;
 

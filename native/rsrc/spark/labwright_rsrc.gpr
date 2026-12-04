@@ -2,9 +2,10 @@ library project Labwright_Rsrc is
 
    type Mode_Type is ("release", "checked");
    Mode : Mode_Type := external ("LW_MODE", "release");
+   Schema_Dir := external ("LW_SCHEMA_DIR", "../schema");
 
    for Languages use ("Ada", "C");
-   for Source_Dirs use ("src", "c", "../schema");
+   for Source_Dirs use ("src", "c", Schema_Dir);
    for Object_Dir use "obj/" & Mode;
    for Library_Dir use "obj/lib-" & Mode;
    for Library_Name use "labwright_rsrc";
