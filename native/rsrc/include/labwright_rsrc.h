@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 16u
+#define LW_ABI 17u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -915,7 +915,9 @@ typedef struct lw_object {
 typedef enum lw_carries_basis {
   LW_CARRIES_UNKNOWN,     /* nothing says; `carries` is 0 */
   LW_CARRIES_TYPE,        /* from its type */
-  LW_CARRIES_EVIDENCE     /* it has no type; from the records it holds: a format string, a path, items, a symbol */
+  LW_CARRIES_EVIDENCE,    /* it has no type; from the records it holds: a format string, a path, items, a symbol */
+  LW_CARRIES_CATALOGUE    /* nothing in the file says; from what the library knows of the built-in function that
+                             produces it */
 } lw_carries_basis;
 
 /* Bits of lw_object.flags and lw_terminal.part_flags whose meaning is known. A bit means what
@@ -1078,7 +1080,8 @@ typedef struct lw_wire {
   uint32_t net;             /* a number shared by the wires that carry one value: wires joined through tunnels
                                and wires that meet at a point or on a terminal */
   uint32_t net_type;        /* row of LW_T_TYPE: what flows through the net, taken from any wire of it that says,
-                               else from the terminal that drives it; LW_NONE when nothing says */
+                               else from the end that drives one of its wires, else from any end; LW_NONE when
+                               nothing says */
   uint8_t net_carries;      /* key of LW_T_TYPE_CODE: the kind of data in the net when no type row says, as
                                lw_object.carries of the terminal that drives it; 0 when unknown */
   uint8_t net_reserved[3];
@@ -1101,6 +1104,8 @@ typedef struct lw_wire_end {
   int32_t anchor[4];        /* left, top, right, bottom of the thing the end is on: the node's icon, the
                                structure's border piece, the constant */
   int32_t meets[4];         /* left, top, right, bottom of the small box on it where the wire arrives */
+  uint32_t segment;         /* row of LW_T_WIRE_SEGMENT whose point is this end's drawn end, or LW_NONE */
+  uint32_t segment_point;   /* 0 when that point is the segment's `from`, 1 when it is its `to` */
   uint32_t placed;          /* lw_end_placement: how the wire's drawn end at this end was placed */
   int32_t heading[2];       /* x, y steps of -1, 0 or 1: the direction the wire travels as it arrives here */
 } lw_wire_end;
@@ -1160,7 +1165,12 @@ typedef struct lw_frame {
   uint32_t index;           /* its place among the structure's frames */
   uint32_t ranges_first;    /* rows of LW_T_CASE_RANGE: the selector values that choose it */
   uint32_t ranges_count;
+  uint32_t flags;           /* lw_frame_flags */
 } lw_frame;
+
+typedef enum lw_frame_flags {
+  LW_FRAME_DISABLED = 1     /* the frame of a disable structure whose code does not run */
+} lw_frame_flags;
 
 typedef enum lw_case_text {
   LW_CASE_NUMBER,           /* the selector is a number: low and high */
@@ -1356,6 +1366,7 @@ typedef struct lw_draw {
   int32_t rect[4];          /* left, top, right, bottom of what is drawn: the object's bounds, except where
                                the flags say the row draws something else of the object */
   uint32_t wire;            /* for a wire-terminal square: row of LW_T_WIRE whose colour it takes; else LW_NONE */
+  uint32_t glyph;           /* for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE */
   uint32_t target;          /* for an arrow: row of LW_T_OBJECT it points at; else LW_NONE */
   int32_t target_rect[4];   /* for an arrow: left, top, right, bottom of what it points at */
 } lw_draw;
