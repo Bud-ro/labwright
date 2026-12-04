@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 14;
+const int lwAbiVersion = 15;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -577,6 +577,14 @@ extension type const LwTerminalFlags(int bits) {
   LwTerminalFlags operator |(LwTerminalFlags other) => LwTerminalFlags(bits | other.bits);
 }
 
+/// The values of `lw_net_flags`.
+extension type const LwNetFlags(int bits) {
+  /// Some end of the net is an error cluster.
+  static const netError = LwNetFlags(1);
+  bool has(LwNetFlags flag) => bits & flag.bits != 0;
+  LwNetFlags operator |(LwNetFlags other) => LwNetFlags(bits | other.bits);
+}
+
 /// The values of `lw_wire_known`.
 extension type const LwWireKnown(int bits) {
   static const type = LwWireKnown(1);
@@ -740,6 +748,28 @@ extension type const LwDrawFlags(int bits) {
   static const label = LwDrawFlags(128);
   bool has(LwDrawFlags flag) => bits & flag.bits != 0;
   LwDrawFlags operator |(LwDrawFlags other) => LwDrawFlags(bits | other.bits);
+}
+
+/// The values of `lw_draw_part`.
+enum LwDrawPart {
+  /// Everything of the object not drawn by another row of it.
+  whole(0),
+
+  /// The filled box behind a label's text.
+  backing(1),
+
+  /// A label's or caption's text.
+  text(2),
+
+  /// The arrow from a label to what it is attached to.
+  arrow(3),
+
+  /// The strip of a case selector, without its text.
+  strip(4);
+
+  const LwDrawPart(this.value);
+  final int value;
+  static LwDrawPart of(int value) => values[value];
 }
 
 /// The values of `lw_object_flags`.
@@ -8280,7 +8310,7 @@ final class LwWireRows extends LwRows {
     : _u32 = _u32Of(rows.bytes),
       _u8 = rows.bytes,
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 44;
+  static const int rowSize = 56;
   final Uint32List _u32;
   final Uint8List _u8;
   @override
@@ -8299,6 +8329,9 @@ final class LwWireRows extends LwRows {
     'type',
     'frame',
     'inside',
+    'net',
+    'net_type',
+    'net_flags',
     'source',
     'ends',
     'segments',
@@ -8306,51 +8339,60 @@ final class LwWireRows extends LwRows {
   LwWire operator [](int i) => LwWire._((this, i));
 
   /// The signal. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 11];
+  int object(int i) => _u32[i * 14];
 
   /// What flows, as the wire records it. A key of [LwTypeCodeRows].
-  int typeCode(int i) => _u8[i * 44 + 4];
+  int typeCode(int i) => _u8[i * 56 + 4];
 
   /// Array dimensions around that type.
-  int dimensions(int i) => _u8[i * 44 + 5];
+  int dimensions(int i) => _u8[i * 56 + 5];
 
   /// Values: [LwRouteFidelity].
-  int fidelity(int i) => _u8[i * 44 + 6];
+  int fidelity(int i) => _u8[i * 56 + 6];
 
   /// Values: [LwWireKnown].
-  int known(int i) => _u8[i * 44 + 7];
+  int known(int i) => _u8[i * 56 + 7];
 
   /// The depth the wire records beside its type code.
-  int depth(int i) => _u8[i * 44 + 8];
+  int depth(int i) => _u8[i * 56 + 8];
 
   /// Zero.
-  int reserved0(int i) => _u8[i * 44 + 9];
+  int reserved0(int i) => _u8[i * 56 + 9];
 
   /// Zero.
-  int reserved1(int i) => _u8[i * 44 + 10];
+  int reserved1(int i) => _u8[i * 56 + 10];
 
   /// Zero.
-  int reserved2(int i) => _u8[i * 44 + 11];
+  int reserved2(int i) => _u8[i * 56 + 11];
 
   /// What flows, taken from its ends, the source first; LW_NONE when no end has a type that fits the wire. Rows of [LwTypeRows].
-  int type(int i) => _u32[i * 11 + 3];
+  int type(int i) => _u32[i * 14 + 3];
 
   /// The frame that most closely encloses it. Rows of [LwFrameRows].
-  int frame(int i) => _u32[i * 11 + 4];
+  int frame(int i) => _u32[i * 14 + 4];
 
   /// The node whose own inner diagram it is part of, or LW_NONE. Rows of [LwNodeRows].
-  int inside(int i) => _u32[i * 11 + 5];
+  int inside(int i) => _u32[i * 14 + 5];
+
+  /// A number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal.
+  int net(int i) => _u32[i * 14 + 6];
+
+  /// What flows through the net, taken from any wire of it that says; LW_NONE when none does. Rows of [LwTypeRows].
+  int netType(int i) => _u32[i * 14 + 7];
+
+  /// Values: [LwNetFlags].
+  int netFlags(int i) => _u32[i * 14 + 8];
 
   /// The end that drives it, or LW_NONE. Rows of [LwWireEndRows].
-  int source(int i) => _u32[i * 11 + 6];
+  int source(int i) => _u32[i * 14 + 9];
 
   /// Its ends in record order. Rows of [LwWireEndRows].
-  int endsFirst(int i) => _u32[i * 11 + 7];
-  int endsCount(int i) => _u32[i * 11 + 8];
+  int endsFirst(int i) => _u32[i * 14 + 10];
+  int endsCount(int i) => _u32[i * 14 + 11];
 
   /// Its straight runs. Rows of [LwWireSegmentRows].
-  int segmentsFirst(int i) => _u32[i * 11 + 9];
-  int segmentsCount(int i) => _u32[i * 11 + 10];
+  int segmentsFirst(int i) => _u32[i * 14 + 12];
+  int segmentsCount(int i) => _u32[i * 14 + 13];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
@@ -8365,10 +8407,13 @@ final class LwWireRows extends LwRows {
     9 => type(i),
     10 => frame(i),
     11 => inside(i),
-    12 => source(i),
-    13 => (endsFirst(i), endsCount(i)),
-    14 => (segmentsFirst(i), segmentsCount(i)),
-    _ => throw RangeError.range(f, 0, 14, 'f'),
+    12 => net(i),
+    13 => netType(i),
+    14 => netFlags(i),
+    15 => source(i),
+    16 => (endsFirst(i), endsCount(i)),
+    17 => (segmentsFirst(i), segmentsCount(i)),
+    _ => throw RangeError.range(f, 0, 17, 'f'),
   };
 }
 
@@ -8428,6 +8473,19 @@ extension type const LwWire._((LwWireRows, int) _r) {
     final at = _r.$1.inside(_r.$2);
     return at == lwNone ? null : _r.$1.document!.nodes[at];
   }
+
+  /// A number shared by the wires that carry one value: wires joined through tunnels and wires that meet at a point or on a terminal.
+  int get net => _r.$1.net(_r.$2);
+
+  /// What flows through the net, taken from any wire of it that says; LW_NONE when none does. Rows of [LwTypeRows].
+  int get netType => _r.$1.netType(_r.$2);
+  LwType? get netTypeRow {
+    final at = _r.$1.netType(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.types[at];
+  }
+
+  /// Values: [LwNetFlags].
+  LwNetFlags get netFlags => LwNetFlags(_r.$1.netFlags(_r.$2));
 
   /// The end that drives it, or LW_NONE. Rows of [LwWireEndRows].
   int get source => _r.$1.source(_r.$2);
@@ -9232,41 +9290,45 @@ final class LwDrawRows extends LwRows {
     : _u32 = _u32Of(rows.bytes),
       _i32 = _i32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 24;
+  static const int rowSize = 28;
   final Uint32List _u32;
   final Int32List _i32;
   @override
   LwTable get tableId => LwTable.draws;
   @override
-  List<String> get fieldNames => const ['object', 'flags', 'left', 'top', 'right', 'bottom'];
+  List<String> get fieldNames => const ['object', 'flags', 'part', 'left', 'top', 'right', 'bottom'];
   LwDraw operator [](int i) => LwDraw._((this, i));
 
   /// The object drawn. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 6];
+  int object(int i) => _u32[i * 7];
 
   /// Values: [LwDrawFlags].
-  int flags(int i) => _u32[i * 6 + 1];
+  int flags(int i) => _u32[i * 7 + 1];
+
+  /// Values: [LwDrawPart].
+  int part(int i) => _u32[i * 7 + 2];
 
   /// Left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object.
-  int left(int i) => _i32[i * 6 + 2];
+  int left(int i) => _i32[i * 7 + 3];
 
   /// Top edge of what is drawn.
-  int top(int i) => _i32[i * 6 + 3];
+  int top(int i) => _i32[i * 7 + 4];
 
   /// Right edge of what is drawn.
-  int right(int i) => _i32[i * 6 + 4];
+  int right(int i) => _i32[i * 7 + 5];
 
   /// Bottom edge of what is drawn.
-  int bottom(int i) => _i32[i * 6 + 5];
+  int bottom(int i) => _i32[i * 7 + 6];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
     1 => flags(i),
-    2 => left(i),
-    3 => top(i),
-    4 => right(i),
-    5 => bottom(i),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
+    2 => part(i),
+    3 => left(i),
+    4 => top(i),
+    5 => right(i),
+    6 => bottom(i),
+    _ => throw RangeError.range(f, 0, 6, 'f'),
   };
 }
 
@@ -9284,6 +9346,9 @@ extension type const LwDraw._((LwDrawRows, int) _r) {
 
   /// Values: [LwDrawFlags].
   LwDrawFlags get flags => LwDrawFlags(_r.$1.flags(_r.$2));
+
+  /// Values: [LwDrawPart].
+  LwDrawPart get part => LwDrawPart.of(_r.$1.part(_r.$2));
 
   /// Left edge of what is drawn: the object's bounds, except where the flags say the row draws something else of the object.
   int get left => _r.$1.left(_r.$2);
