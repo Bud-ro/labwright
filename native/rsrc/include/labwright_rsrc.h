@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 4u
+#define LW_ABI 5u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 
@@ -126,7 +126,7 @@ void lw_edit_abort(lw_edit *edit);
 typedef enum lw_layer { LW_STORED, LW_DERIVED, LW_CATALOGUE } lw_layer;
 
 typedef enum lw_field_type {
-  LW_U8, LW_U16, LW_U32, LW_U64, LW_I16, LW_I32, LW_F64,
+  LW_U8, LW_U16, LW_U32, LW_U64, LW_I16, LW_I32, LW_I64, LW_F32, LW_F64,
   LW_FOURCC, /* uint32_t holding four characters, the first in the high byte */
   LW_TABLE,  /* uint16_t naming a table; the uint32_t field after it is a row of that table */
   LW_SPAN,   /* lw_span of bytes whose meaning the field's doc states */
@@ -238,6 +238,17 @@ enum {
   LW_T_OBJECT,        /* lw_object        the objects the heap records describe, as a tree */
   LW_T_REFERENCE,     /* lw_reference     every reference from one object to another */
   LW_T_EXTENT,        /* lw_extent        where each stored row lies in the emitted file */
+  LW_T_NODE,          /* lw_node          what data flows through on a diagram */
+  LW_T_TERMINAL,      /* lw_terminal      where wires attach */
+  LW_T_WIRE,          /* lw_wire          one wire net */
+  LW_T_WIRE_END,      /* lw_wire_end      the ends of the wires */
+  LW_T_WIRE_SEGMENT,  /* lw_wire_segment  the straight runs of the wires, placed on the diagram */
+  LW_T_STRUCTURE,     /* lw_structure     loops, cases, sequences */
+  LW_T_FRAME,         /* lw_frame         the frames of the structures */
+  LW_T_CASE_RANGE,    /* lw_case_range    the selector values of the frames */
+  LW_T_CONSTANT,      /* lw_constant      the constants of a diagram, read by their types */
+  LW_T_CONTROL,       /* lw_control       the controls and indicators of a panel */
+  LW_T_DRAW,          /* lw_draw          what a viewer shows, back to front */
 
   /* CATALOGUE */
   LW_T_TAG,           /* lw_tag           what the library knows of each section tag */
@@ -245,6 +256,8 @@ enum {
   LW_T_ATTRIBUTE,     /* lw_attribute     ... of each record id, by record shape */
   LW_T_TYPE_CODE,     /* lw_type_code     ... of each type code */
   LW_T_LINK_KIND,     /* lw_link_kind     ... of each link kind */
+  LW_T_PRIMITIVE,     /* lw_primitive     ... of each built-in function */
+  LW_T_PRIMITIVE_TERMINAL, /* lw_primitive_terminal where wires meet each built-in function */
   LW_T_RULE,          /* lw_rule_info     the rules deviations and refusals name */
 
   LW_T_COUNT_
@@ -861,10 +874,12 @@ typedef struct lw_object {
   uint8_t heap;           /* lw_heap_kind */
   uint8_t role;           /* lw_class_role of its class, after the rules that promote an unknown class */
   uint32_t flags;         /* its objFlags attribute, 0 when it has none */
-  int16_t bounds[4];      /* left, top, right, bottom in the coordinates of its diagram or panel */
+  int32_t bounds[4];      /* left, top, right, bottom in the coordinates of its diagram or panel */
   uint16_t has_bounds;
   uint16_t depth;         /* how many objects enclose it */
-  lw_span label;          /* text: its caption, else its short text, else its label child's; empty when none */
+  lw_span label;          /* text as the file holds it: its caption, else its label child's; empty when none */
+  uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
+                             An object with no label is known by this. */
   uint32_t type;          /* row of LW_T_TYPE: its own, else that of the object it stands for; LW_NONE when none */
   uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or transparent */
 } lw_object;
@@ -894,6 +909,176 @@ typedef struct lw_extent {
   uint32_t at;
   uint32_t len;
 } lw_extent;
+
+typedef enum lw_node_kind {
+  LW_NODE_OTHER,
+  LW_NODE_PRIMITIVE,      /* a built-in function. what: key of LW_T_PRIMITIVE */
+  LW_NODE_SUB_VI,         /* a call of another file. what: row of LW_T_LINK naming it, or LW_NONE */
+  LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
+  LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
+  LW_NODE_FOREIGN_CALL,   /* a call into a shared library: see `text` and `path` */
+  LW_NODE_PANEL_TERMINAL  /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE */
+} lw_node_kind;
+
+/* One thing on a diagram that data flows through. */
+typedef struct lw_node {
+  uint32_t object;          /* row of LW_T_OBJECT */
+  uint32_t kind;            /* lw_node_kind */
+  uint32_t what;            /* by kind */
+  uint32_t frame;           /* row of LW_T_FRAME it lies in, or LW_NONE on the top diagram */
+  uint32_t terminals_first; /* rows of LW_T_TERMINAL, in the order the node holds them */
+  uint32_t terminals_count;
+  lw_span text;             /* foreign call: the symbol called */
+  lw_span path;             /* foreign call: the library, as a path body */
+} lw_node;
+
+typedef enum lw_direction { LW_DIRECTION_UNKNOWN, LW_SOURCE, LW_SINK } lw_direction;
+
+typedef enum lw_terminal_role {
+  LW_TERMINAL_PLAIN, LW_TERMINAL_TUNNEL, LW_TERMINAL_SHIFT_REGISTER, LW_TERMINAL_ITERATION,
+  LW_TERMINAL_COUNT, LW_TERMINAL_CONDITION, LW_TERMINAL_SELECTOR, LW_TERMINAL_SEQUENCE_TUNNEL
+} lw_terminal_role;
+
+/* One place a wire can attach. */
+typedef struct lw_terminal {
+  uint32_t object;          /* row of LW_T_OBJECT */
+  uint32_t node;            /* row of LW_T_NODE that owns it */
+  uint32_t index;           /* its place among the node's terminals */
+  uint32_t wire;            /* row of LW_T_WIRE attached to it, or LW_NONE */
+  uint32_t stands_for;      /* row of LW_T_OBJECT its dcoRef names, or LW_NONE */
+  uint32_t type;            /* row of LW_T_TYPE, or LW_NONE */
+  uint8_t direction;        /* lw_direction: whether it produces or consumes the wire's value */
+  uint8_t role;             /* lw_terminal_role */
+  uint8_t auto_index;       /* a tunnel that indexes an array per iteration */
+  uint8_t has_attach;
+  int32_t attach[2];        /* x, y where a wire meets it, in diagram coordinates */
+  int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
+} lw_terminal;
+
+typedef enum lw_route_fidelity {
+  LW_ROUTE_NONE,            /* no route could be placed; only the ends are known */
+  LW_ROUTE_WALKED,          /* placed from one end; the far end was not checked */
+  LW_ROUTE_CLOSED           /* placed, and it arrives at the far end */
+} lw_route_fidelity;
+
+/* One wire net. */
+typedef struct lw_wire {
+  uint32_t object;          /* row of LW_T_OBJECT (the signal) */
+  uint8_t type_code;        /* key of LW_T_TYPE_CODE: what flows, as the wire itself records it */
+  uint8_t dimensions;       /* array dimensions around that type */
+  uint8_t fidelity;         /* lw_route_fidelity */
+  uint8_t reserved;
+  uint32_t source;          /* row of LW_T_WIRE_END that drives it, or LW_NONE */
+  uint32_t ends_first;      /* rows of LW_T_WIRE_END */
+  uint32_t ends_count;
+  uint32_t segments_first;  /* rows of LW_T_WIRE_SEGMENT */
+  uint32_t segments_count;
+} lw_wire;
+
+typedef struct lw_wire_end {
+  uint32_t wire;            /* row of LW_T_WIRE */
+  uint32_t terminal;        /* row of LW_T_TERMINAL, or LW_NONE when the end names no terminal */
+  uint32_t object;          /* row of LW_T_OBJECT the end names, or LW_NONE when no object has that oid */
+  uint32_t oid;
+} lw_wire_end;
+
+/* One straight run of a wire, in diagram coordinates. */
+typedef struct lw_wire_segment {
+  int32_t from[2];          /* x, y */
+  int32_t to[2];
+  uint32_t junction;        /* lw_junction at `to`; 0 when the wire just turns or ends */
+} lw_wire_segment;
+
+typedef enum lw_structure_kind {
+  LW_STRUCTURE_OTHER, LW_STRUCTURE_FOR, LW_STRUCTURE_WHILE, LW_STRUCTURE_CASE,
+  LW_STRUCTURE_STACKED_SEQUENCE, LW_STRUCTURE_FLAT_SEQUENCE, LW_STRUCTURE_DISABLE,
+  LW_STRUCTURE_EVENT, LW_STRUCTURE_TIMED_LOOP, LW_STRUCTURE_IN_PLACE, LW_STRUCTURE_MATH_SCRIPT
+} lw_structure_kind;
+
+typedef struct lw_structure {
+  uint32_t object;          /* row of LW_T_OBJECT */
+  uint32_t kind;            /* lw_structure_kind */
+  uint32_t frames_first;    /* rows of LW_T_FRAME, in order */
+  uint32_t frames_count;
+  uint32_t shown;           /* row of LW_T_FRAME the diagram shows, or LW_NONE */
+  uint32_t default_frame;   /* row of LW_T_FRAME taken when no case matches, or LW_NONE */
+} lw_structure;
+
+typedef struct lw_frame {
+  uint32_t object;          /* row of LW_T_OBJECT */
+  uint32_t structure;       /* row of LW_T_STRUCTURE */
+  uint32_t index;           /* its place among the structure's frames */
+  uint32_t ranges_first;    /* rows of LW_T_CASE_RANGE: the selector values that choose it */
+  uint32_t ranges_count;
+} lw_frame;
+
+typedef enum lw_bound { LW_BOUND_SINGLE, LW_BOUND_INCLUSIVE, LW_BOUND_OPEN } lw_bound;
+
+typedef struct lw_case_range {
+  int32_t low;
+  int32_t high;
+  uint8_t low_bound;        /* lw_bound */
+  uint8_t high_bound;       /* lw_bound */
+  uint16_t is_text;         /* 1 when the selector is a string: see `text` */
+  lw_span text;
+} lw_case_range;
+
+typedef enum lw_constant_kind {
+  LW_CONSTANT_UNDECODED,    /* only `raw` */
+  LW_CONSTANT_INTEGER,      /* integer */
+  LW_CONSTANT_FLOAT,        /* number */
+  LW_CONSTANT_BOOLEAN,      /* integer: 0 or 1 */
+  LW_CONSTANT_TEXT,         /* text */
+  LW_CONSTANT_PATH,         /* text: a path body */
+  LW_CONSTANT_ARRAY         /* elements_*: one row of LW_T_CONSTANT per element; dims in LW_T_WORD */
+} lw_constant_kind;
+
+typedef struct lw_constant {
+  uint32_t object;          /* row of LW_T_OBJECT, or LW_NONE for an element of an array */
+  uint32_t type;            /* row of LW_T_TYPE, or LW_NONE when read without a type */
+  uint8_t kind;             /* lw_constant_kind */
+  uint8_t by_type;          /* 1 when read by its type; 0 when its type was missing and the reading is a guess */
+  uint16_t reserved;
+  int64_t integer;
+  double number;
+  lw_span text;
+  lw_span raw;              /* the flattened value as the file holds it */
+  uint32_t elements_first;  /* rows of LW_T_CONSTANT */
+  uint32_t elements_count;
+  uint32_t dims_first;      /* rows of LW_T_WORD */
+  uint32_t dims_count;
+} lw_constant;
+
+/* One control or indicator of a panel. */
+typedef struct lw_control {
+  uint32_t object;          /* row of LW_T_OBJECT: its data container */
+  uint32_t display;         /* row of LW_T_OBJECT that draws it, or LW_NONE */
+  uint32_t type;            /* row of LW_T_TYPE, or LW_NONE */
+  uint32_t pane_terminal;   /* its place on the connector pane, or LW_NONE */
+  uint8_t indicator;
+  uint8_t has_range;
+  uint16_t reserved;
+  double minimum;
+  double maximum;
+  uint32_t items_first;     /* rows of LW_T_TEXT: the items of an enum or ring */
+  uint32_t items_count;
+  uint32_t diagram_terminal;/* row of LW_T_NODE that stands for it on the diagram, or LW_NONE */
+} lw_control;
+
+typedef enum lw_junction { LW_JUNCTION_NONE, LW_JUNCTION_BRANCH } lw_junction;
+
+typedef enum lw_draw_flags {
+  LW_DRAW_DISABLED = 1,     /* inside a disabled frame */
+  LW_DRAW_ERROR_CASE = 2,   /* a case frame chosen by an error */
+  LW_DRAW_HOLLOW = 4,       /* a tunnel drawn hollow */
+  LW_DRAW_CENTRE_DOT = 8    /* a tunnel drawn with a centre dot */
+} lw_draw_flags;
+
+/* What a viewer shows, back to front. An object with no row is not drawn. */
+typedef struct lw_draw {
+  uint32_t object;          /* row of LW_T_OBJECT */
+  uint32_t flags;           /* lw_draw_flags: disabled, error case, hollow tunnel, ... */
+} lw_draw;
 
 /* ---- CATALOGUE ------------------------------------------------------------------------- */
 
@@ -928,7 +1113,7 @@ typedef enum lw_id_space {
 typedef enum lw_value_kind {
   LW_VALUE_UNKNOWN, LW_VALUE_NUMBER, LW_VALUE_FLAG, LW_VALUE_COLOR, LW_VALUE_ENUM, LW_VALUE_ORDINAL,
   LW_VALUE_COORDINATE, LW_VALUE_SIZE, LW_VALUE_POINT, LW_VALUE_PACKED_TEXT, LW_VALUE_RECT,
-  LW_VALUE_F64, LW_VALUE_TEXT, LW_VALUE_STRING_TABLE, LW_VALUE_PATH, LW_VALUE_FLATTENED
+  LW_VALUE_F64, LW_VALUE_OID, LW_VALUE_TEXT, LW_VALUE_STRING_TABLE, LW_VALUE_PATH, LW_VALUE_FLATTENED
 } lw_value_kind;
 
 typedef struct lw_attribute {
@@ -952,6 +1137,21 @@ typedef struct lw_link_kind {
   uint32_t standing;      /* lw_standing */
   const char *name;
 } lw_link_kind;
+
+typedef struct lw_primitive {
+  uint32_t id;              /* key: the primResID attribute */
+  uint32_t standing;        /* lw_standing */
+  const char *name;
+  const char *basis;        /* how the name is known */
+} lw_primitive;
+
+/* Where a wire meets a terminal of a primitive drawn at one size. Not in any file: measured. */
+typedef struct lw_primitive_terminal {
+  uint32_t id;              /* key of LW_T_PRIMITIVE */
+  uint16_t terminal;        /* lw_terminal.index */
+  int16_t size[2];          /* width, height of the icon */
+  int16_t offset[2];        /* x, y from its left top */
+} lw_primitive_terminal;
 
 typedef struct lw_rule_info {
   uint16_t rule;          /* key; lw_rule */
