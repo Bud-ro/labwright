@@ -36,9 +36,10 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 11u
+#define LW_ABI 12u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
+#define LW_NO_FIELD UINT16_MAX
 
 typedef struct lw_doc lw_doc;
 typedef struct lw_edit lw_edit;
@@ -51,7 +52,8 @@ typedef enum lw_status {
   LW_TOO_LARGE,         /* a size in the file exceeds what the library will allocate */
   LW_OUT_OF_MEMORY,
   LW_BUFFER_TOO_SMALL,  /* lw_emit: *len holds the size needed */
-  LW_INVALID_EDIT       /* lw_edit_commit: the new tables do not describe a file; see lw_refusal */
+  LW_INVALID_EDIT,      /* lw_edit_commit: the new tables do not describe a file; see lw_refusal */
+  LW_NO_FILE_INSIDE     /* the bytes are a PNG that carries no RSRC file */
 } lw_status;
 
 /* A run of bytes in the document's pool. */
@@ -262,6 +264,11 @@ enum {
   LW_T_DERIVED_TEXT,  /* lw_text          lists of texts owned by rows of derived tables */
   LW_T_LINK_PATH,     /* lw_link_path     where each dependency's file is, as path components */
   LW_T_PANE_SLOT,     /* lw_pane_slot     the terminals of the connector pane */
+  LW_T_SUMMARY,       /* lw_summary       one row: what the file is */
+  LW_T_COVERAGE,      /* lw_coverage      per section, how much of it the library understands */
+  LW_T_OBJECT_TEXT,   /* lw_object_text   the texts objects carry besides their label */
+  LW_T_LABEL,         /* lw_label         how each label is set */
+  LW_T_TEXT_RUN,      /* lw_text_run      the font runs of the labels */
 
   /* CATALOGUE */
   LW_T_TAG,           /* lw_tag           what the library knows of each section tag */
@@ -902,6 +909,22 @@ typedef struct lw_object {
   uint32_t colors[4];     /* background, foreground, content, chrome as 0x00RRGGBB; LW_NONE when absent or transparent */
 } lw_object;
 
+/* Bits of lw_object.flags and lw_terminal.part_flags whose meaning is known. A bit means what
+ * its name says only on the kind of object the name speaks of. */
+typedef enum lw_object_flags {
+  LW_OBJECT_INDICATOR = 0x1,              /* a control that shows a value and does not take one */
+  LW_OBJECT_LABEL_HIDDEN = 0x8,
+  LW_OBJECT_LABEL_NO_BACKING = 0x800,
+  LW_OBJECT_INPUT = 0x4000,               /* a terminal that takes its wire's value */
+  LW_OBJECT_SINK = 0x8000,                /* a terminal that takes its wire's value */
+  LW_OBJECT_CONCATENATE = 0x10000,        /* on Build Array: inputs are joined; on a loop condition: stop if true */
+  LW_OBJECT_TUNNEL_CENTRE_DOT = 0x300000,
+  LW_OBJECT_CONVERT_LEGACY = 0x400000,
+  LW_OBJECT_GLYPH_HIDDEN = 0x800000,      /* a terminal drawn without its glyph */
+  LW_OBJECT_TUNNEL_HOLLOW = 0x1000000,    /* on a case structure: the selector ignores letter case */
+  LW_OBJECT_READ_LINES = 0x4000000
+} lw_object_flags;
+
 typedef enum lw_class_role {
   LW_ROLE_UNKNOWN, LW_ROLE_ROOT, LW_ROLE_STRUCTURE, LW_ROLE_FRAME, LW_ROLE_NODE, LW_ROLE_TERMINAL,
   LW_ROLE_TERMINAL_CLUSTER, LW_ROLE_WIRE, LW_ROLE_DECORATION, LW_ROLE_PANE, LW_ROLE_CONTAINER,
@@ -918,11 +941,12 @@ typedef struct lw_reference {
   uint32_t kind;          /* the record's id: see LW_T_ATTRIBUTE */
 } lw_reference;
 
-/* Where one stored row lies in the file lw_emit writes in the inflated form. Rows are in file
- * order. */
+/* Where one stored row lies in the file lw_emit writes in the inflated form, and, for a row whose
+ * fields are written one after another, where each field lies. Rows are in file order, a row
+ * before its fields. */
 typedef struct lw_extent {
   uint16_t table;
-  uint16_t reserved;
+  uint16_t field;         /* index into the table's fields, or LW_NO_FIELD for the row as a whole */
   uint32_t row;
   uint32_t at;
   uint32_t len;
@@ -930,7 +954,8 @@ typedef struct lw_extent {
 
 typedef enum lw_node_kind {
   LW_NODE_OTHER,
-  LW_NODE_PRIMITIVE,      /* a built-in function. what: key of LW_T_PRIMITIVE */
+  LW_NODE_PRIMITIVE,      /* a built-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects
+                             which of its forms is drawn, 0 when it has one form */
   LW_NODE_SUB_VI,         /* a call of another file. what: row of LW_T_LINK naming it, or LW_NONE */
   LW_NODE_STRUCTURE,      /* what: row of LW_T_STRUCTURE */
   LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
@@ -1004,6 +1029,7 @@ typedef struct lw_terminal {
   uint32_t border;          /* row of LW_T_OBJECT: the tunnel, shift register or other border object of a
                                structure that this terminal is one side of; LW_NONE when it is not on a border */
   uint32_t part_flags;      /* the objFlags of the part that draws it, 0 when it has none */
+  uint32_t glyph;           /* the code of the picture drawn for it (its termBMPs attribute); LW_NONE when none */
   lw_span name;             /* text: the name of the cluster member or parameter it carries; empty when none */
   int32_t attach[2];        /* x, y where a wire meets it, in diagram coordinates */
   int32_t rect[4];          /* left, top, right, bottom of the terminal itself */
@@ -1128,7 +1154,8 @@ typedef struct lw_constant {
   lw_span raw;              /* the flattened value as the file holds it; empty when the file holds it as a number */
   lw_span label;            /* text: the label shown beside it; empty when none */
   uint32_t label_short;     /* that label when the file packs it in a number, as lw_object.short_text; else 0 */
-  uint32_t reserved3;
+  uint32_t format;          /* how it is shown: its formatStyle attribute, characters packed as short_text; 0 when none.
+                               A format string, when it has one, is a row of LW_T_OBJECT_TEXT. */
   uint32_t elements_first;  /* rows of LW_T_CONSTANT, in the order the file holds them */
   uint32_t elements_count;
   uint32_t dims_first;      /* rows of LW_T_DERIVED_WORD: the size of each dimension */
@@ -1165,7 +1192,9 @@ typedef enum lw_draw_flags {
   LW_DRAW_HOLLOW = 4,       /* a tunnel drawn hollow */
   LW_DRAW_CENTRE_DOT = 8,   /* a tunnel drawn with a centre dot */
   LW_DRAW_WIRE_TERMINAL = 16, /* a border terminal drawn as the square a visible wire attaches to */
-  LW_DRAW_GLYPH = 32        /* a terminal drawn as a glyph on a structure's border */
+  LW_DRAW_GLYPH = 32,       /* a terminal drawn as a glyph on a structure's border */
+  LW_DRAW_SHELL_WRAP = 64,  /* one of the rectangles an array shell wraps its elements in; `rect` is that rectangle */
+  LW_DRAW_LABEL = 128       /* a label of a panel */
 } lw_draw_flags;
 
 typedef enum lw_path_base {
@@ -1194,10 +1223,77 @@ typedef enum lw_border_kind {
   LW_BORDER_OTHER, LW_BORDER_ARRAY_ELEMENT, LW_BORDER_CLUSTER_MEMBER
 } lw_border_kind;
 
-/* What a viewer shows, back to front. An object with no row is not drawn. */
+/* The file at a glance. */
+typedef struct lw_summary {
+  lw_span name;             /* text: the file's name as it records it */
+  lw_span title;            /* text: its window title; empty when it has none */
+  uint32_t version;         /* row of LW_T_VERSION: the LabVIEW that saved it, or LW_NONE */
+  uint16_t major;           /* that version in numbers */
+  uint8_t minor;
+  uint8_t patch;
+  uint32_t libraries_first; /* rows of LW_T_DERIVED_TEXT: the libraries that own it, outermost first */
+  uint32_t libraries_count;
+  uint32_t diagram;         /* row of LW_T_OBJECT: the root of its main block diagram, or LW_NONE */
+  uint32_t panel;           /* row of LW_T_OBJECT: the root of its main front panel, or LW_NONE */
+} lw_summary;
+
+/* How much of one section the library understands. One row per section, in section order. */
+typedef struct lw_coverage {
+  uint32_t section;         /* row of LW_T_SECTION */
+  uint32_t bytes;           /* the length of its body, inflated */
+  uint32_t undecoded;       /* how many of those the library stores without understanding */
+} lw_coverage;
+
+typedef enum lw_object_text_kind {
+  LW_OBJECT_TEXT_HELP,             /* its description */
+  LW_OBJECT_TEXT_TIP,              /* its tip strip */
+  LW_OBJECT_TEXT_CAPTION,          /* a caption shown in place of its label */
+  LW_OBJECT_TEXT_FORMAT,           /* a format string for its value */
+  LW_OBJECT_TEXT_PLOT_NAME,
+  LW_OBJECT_TEXT_SYMBOL,           /* the function a foreign call names */
+  LW_OBJECT_TEXT_METHOD,
+  LW_OBJECT_TEXT_ITEM_LABEL
+} lw_object_text_kind;
+
+/* One text an object carries besides its label. Rows of one object are contiguous and in the
+ * order the file holds them. */
+typedef struct lw_object_text {
+  uint32_t object;          /* row of LW_T_OBJECT the text belongs to, after the rules that hand a text to the
+                               object it describes */
+  uint32_t kind;            /* lw_object_text_kind */
+  lw_span text;
+} lw_object_text;
+
+typedef enum lw_label_flags {
+  LW_LABEL_HIDDEN = 1,
+  LW_LABEL_CENTRED = 2,
+  LW_LABEL_INSET = 4,
+  LW_LABEL_NO_BACKING = 8,
+  LW_LABEL_BOLD = 16
+} lw_label_flags;
+
+/* How one label is set. One row per label object. */
+typedef struct lw_label {
+  uint32_t object;          /* row of LW_T_OBJECT: the label */
+  uint32_t owner;           /* row of LW_T_OBJECT it labels, or LW_NONE */
+  uint32_t flags;           /* lw_label_flags */
+  uint32_t font;            /* row of LW_T_FONT of its first run, or LW_NONE */
+  uint32_t runs_first;      /* rows of LW_T_TEXT_RUN */
+  uint32_t runs_count;
+} lw_label;
+
+typedef struct lw_text_run {
+  uint32_t start;           /* the character the run begins at */
+  uint32_t font;            /* row of LW_T_FONT, or LW_NONE when the run names a font the table lacks */
+} lw_text_run;
+
+/* What a viewer shows, back to front, for each diagram and each panel. An object with no row is
+ * not drawn. */
 typedef struct lw_draw {
   uint32_t object;          /* row of LW_T_OBJECT */
-  uint32_t flags;           /* lw_draw_flags: disabled, error case, hollow tunnel, ... */
+  uint32_t flags;           /* lw_draw_flags */
+  int32_t rect[4];          /* left, top, right, bottom of what is drawn: the object's bounds, except where
+                               the flags say the row draws something else of the object */
 } lw_draw;
 
 /* ---- CATALOGUE ------------------------------------------------------------------------- */
