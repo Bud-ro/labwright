@@ -29,33 +29,37 @@ Map<String, ViIcon> resolveSubViIcons(
     doc = RsrcDocument.parse(File(viPath).readAsBytesSync());
   } catch (_) {}
   if (doc != null) {
-    final paths = <int, int>{
-      for (var p = 0; p < doc.linkPaths.length; p++) doc.linkPaths.link(p): p,
-    };
+    final linkPaths = doc.linkPaths;
+    final pathsOf = <int, List<int>>{};
+    for (var p = 0; p < linkPaths.length; p++) {
+      (pathsOf[linkPaths.link(p)] ??= []).add(p);
+    }
     for (var link = 0; link < doc.links.length; link++) {
       final qualifiedName = doc.linkName(link);
       final fileName = qualifiedName.lastOrNull;
       final name = fileName == null ? null : remaining[fileName.toLowerCase()];
       if (name == null) continue;
-      final path = paths[link];
-      if (path != null &&
-          doc.linkPaths.base(path) == LwPathBase.relative.value) {
+      final paths = pathsOf[link] ?? const <int>[];
+      ViIcon? icon;
+      for (final path in paths) {
+        if (linkPaths.base(path) != LwPathBase.relative.value) continue;
         final file = resolveViPath(viPath, [
           for (
-            var t = doc.linkPaths.partsFirst(path);
-            t < doc.linkPaths.partsFirst(path) + doc.linkPaths.partsCount(path);
+            var t = linkPaths.partsFirst(path);
+            t < linkPaths.partsFirst(path) + linkPaths.partsCount(path);
             t++
           )
             doc.text(doc.derivedTexts.text(t)),
         ]);
-        final icon = decodeViFileIcon(file);
-        if (icon != null) {
-          out[name] = icon;
-          remaining.remove(fileName!.toLowerCase());
-          continue;
-        }
+        icon = decodeViFileIcon(file);
+        if (icon != null) break;
       }
-      if (path != null && doc.linkPaths.inViLib(path) != 0) {
+      if (icon != null) {
+        out[name] = icon;
+        remaining.remove(fileName!.toLowerCase());
+        continue;
+      }
+      if (paths.any((path) => linkPaths.inViLib(path) != 0)) {
         remaining.remove(fileName!.toLowerCase());
         continue;
       }

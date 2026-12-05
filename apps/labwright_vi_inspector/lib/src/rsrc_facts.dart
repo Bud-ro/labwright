@@ -136,8 +136,8 @@ extension RsrcFacts on RsrcDocument {
 
   List<String> linkName(int link) => [
     for (
-      var t = links.nameFirst(link);
-      t < links.nameFirst(link) + links.nameCount(link);
+      var t = linkNames.textsFirst(link);
+      t < linkNames.textsFirst(link) + linkNames.textsCount(link);
       t++
     )
       text(this.texts.text(t)),
