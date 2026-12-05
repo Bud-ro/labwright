@@ -131,7 +131,7 @@ package body Lw.Declared is
       for K in Sections'Range loop
          if Sections (K).Tag = Ucrf and then Sections (K).Id = Sections (R).Id then
             Head := Big (Sections (K).Head);
-            if Sections (K).Body_Table /= Code (T_File) or else Head > (Inner'Length - 2) / 2 then
+            if Sections (K).Body_Table /= Code (T_File) or else Head < 0 or else 2 * Head + 1 >= Inner'Length then
                return (Known => False, Value => 0);
             end if;
             return (Known => Inner (2 * Head) /= 0, Value => Inner (2 * Head + 1));
@@ -297,7 +297,7 @@ package body Lw.Declared is
          pragma Loop_Variant (Increases => Diff);
          Diff := Diff + 1;
       end loop;
-      if not S.Ok or else S.Pos /= Len or else Diff /= Len then
+      if not S.Ok or else S.Pos /= Len or else Diff /= Len or else No_Marks (0).Len /= 0 then
          Restore (Where, Saved);
          Counts := Mark;
          Add_Fault (Faults, Typed, R, Diff, Reencode_Differs, State);
@@ -464,7 +464,7 @@ package body Lw.Declared is
          pragma Loop_Variant (Increases => Diff);
          Diff := Diff + 1;
       end loop;
-      if not S.Ok or else S.Pos /= Len or else Diff /= Len then
+      if not S.Ok or else S.Pos /= Len or else Diff /= Len or else No_Marks (0).Len /= 0 then
          Restore (Where, Saved);
          Counts := Mark;
          Typed.Pools := Pools_0;
@@ -509,7 +509,8 @@ package body Lw.Declared is
 
 
    begin
-      Version := [(if Own.Known then 1 else 0), Own.Value];
+      Version (Version'First) := (if Own.Known then 1 else 0);
+      Version (Version'First + 1) := Own.Value;
       if Typed.Opaques > Dropped'Length or else Typed.Opaques > Renumber'Length then
          State := No_Room;
          return;

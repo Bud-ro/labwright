@@ -373,6 +373,7 @@ package body Lw.Declared_Read is
             Read_Field (List.Items (I), Ps, Pool, R, Image, Tail);
          end if;
       end loop;
+      pragma Assert (Valid (Pool, R) and then R.Lo = Lo_0 and then R.Len = Len_0);
    end Read;
 
 end Lw.Declared_Read;

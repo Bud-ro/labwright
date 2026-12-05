@@ -195,23 +195,29 @@ package body Lw.Links is
      (After.Lo = Before.Lo and then After.Len = Before.Len and then After.V = Before.V);
 
    function Inv (Pool : Bytes; C : Cursor; Words : Word_Array; Texts : Text_Array; F : Fill) return Boolean is
-     (Pool'Length <= U32_Last and then Fits (Pool'Length, C.Lo, C.Len) and then C.At_Pos in 0 .. C.Len
+     (Pool'Length <= U32_Last and then Fits (Pool'Length, C.Lo, C.Len) and then C.Lo in 0 .. U32_Last
+      and then C.Len in 0 .. U32_Last - C.Lo and then C.At_Pos in 0 .. C.Len
       and then Fits_Out (Words, Texts, F) and then C.First_Part >= 0);
 
-   function Byte_At (Pool : Bytes; C : Cursor; K : Big) return Big is (Big (Pool (C.Lo + K))) with
+   subtype Byte_Value is Big range 0 .. 255;
+   subtype Half_Value is Big range 0 .. 65535;
+   subtype Word_Value is Big range 0 .. U32_Last;
+
+   function Byte_At (Pool : Bytes; C : Cursor; K : Big) return Byte_Value is (Big (Pool (C.Lo + K))) with
      Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 1;
 
-   function Be16_At (Pool : Bytes; C : Cursor; K : Big) return Big is (Byte_At (Pool, C, K) * 2 ** 8 + Byte_At (Pool, C, K + 1)) with
+   function Be16_At (Pool : Bytes; C : Cursor; K : Big) return Half_Value is (Byte_At (Pool, C, K) * 2 ** 8 + Byte_At (Pool, C, K + 1)) with
      Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 2;
 
-   function Be32_At (Pool : Bytes; C : Cursor; K : Big) return Big is (Be16_At (Pool, C, K) * 2 ** 16 + Be16_At (Pool, C, K + 2)) with
+   function Be32_At (Pool : Bytes; C : Cursor; K : Big) return Word_Value is (Be16_At (Pool, C, K) * 2 ** 16 + Be16_At (Pool, C, K + 2)) with
      Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 4;
 
    function Need (C : Cursor; N : Big) return Boolean is (not C.Stopped and then N >= 0 and then N <= C.Len - C.At_Pos) with
      Pre => C.At_Pos in 0 .. C.Len;
 
    function Here (C : Cursor; K : Big; N : Big) return Span is ((First => U32 (C.Lo + K), Len => U32 (N))) with
-     Pre => C.Lo in 0 .. U32_Last and then C.Lo + C.Len <= U32_Last and then K >= 0 and then N >= 0 and then K + N <= C.Len;
+     Pre => C.Lo in 0 .. U32_Last and then C.Len in 0 .. U32_Last - C.Lo and then K >= 0 and then N >= 0 and then K <= C.Len
+       and then N <= C.Len - K;
 
    procedure Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; Value : U32; Extent : U32; Content : Span; Skipped : Span) with
      Pre  => Inv (Pool, C, Words, Texts, F),
@@ -278,8 +284,8 @@ package body Lw.Links is
          return;
       end if;
       for K in 0 .. Width - 1 loop
-         pragma Loop_Invariant (Value in 0 .. 2 ** (8 * Natural (K)) - 1);
-         Value := Value * 2 ** 8 + Byte_At (Pool, C, C.At_Pos + K);
+         pragma Loop_Invariant (Value in 0 .. U32_Last);
+         Value := (Value mod 2 ** 24) * 2 ** 8 + Byte_At (Pool, C, C.At_Pos + K);
       end loop;
       Part (Pool, C, Words, Texts, Store, Where, F, S, U32 (Value), U32 (Width), Empty, Empty);
       C.At_Pos := C.At_Pos + Width;
@@ -297,6 +303,7 @@ package body Lw.Links is
    procedure Word_Here (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; F : Fill; Value : out Big) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then Value in 0 .. U32_Last and then C.At_Pos = C'Old.At_Pos
+       and then (if not C.Stopped then C.At_Pos <= C.Len - Word)
    is
    begin
       Value := 0;
@@ -338,7 +345,7 @@ package body Lw.Links is
       R     : Reader := (Lo => C.Lo, Len => C.Len, At_Pos => 0, Ok => True, Room => True);
    begin
       for K in 1 .. N loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          exit when C.Stopped;
          if not Need (C, 1) then
             C.Stopped := True;
@@ -667,13 +674,13 @@ package body Lw.Links is
    begin
       Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
       for K in 1 .. N loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          exit when C.Stopped;
          Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
          Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
          Count_Part (Pool, C, Words, Texts, Store, Where, F, M);
          for J in 1 .. M loop
-            pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+            pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
             exit when C.Stopped;
             Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
             Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
@@ -703,7 +710,7 @@ package body Lw.Links is
       if C.V.Major >= 16 then
          Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
          for K in 1 .. N loop
-            pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+            pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
             exit when C.Stopped;
             Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
             Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
@@ -726,7 +733,7 @@ package body Lw.Links is
    begin
       Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
       for K in 1 .. N loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          exit when C.Stopped;
          if not Need (C, Half) then
             C.Stopped := True;
@@ -771,7 +778,7 @@ package body Lw.Links is
       Heap_To_File (Pool, C, Words, Texts, Store, Where, F);
       Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
       for K in 1 .. N loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          exit when C.Stopped;
          Type_Descriptors (Pool, C, Words, Texts, Store, Where, F);
          Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
@@ -802,7 +809,7 @@ package body Lw.Links is
       end if;
       Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
       for K in 1 .. 4 loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          Pascal_Part (Pool, C, Words, Texts, Store, Where, F, Assembly_Name);
       end loop;
       Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
@@ -831,7 +838,7 @@ package body Lw.Links is
    begin
       Basic (Pool, C, Words, Texts, Store, Where, F);
       for K in 1 .. 3 loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          String_Part (Pool, C, Words, Texts, Store, Where, F);
       end loop;
       if Heap then
@@ -1049,9 +1056,11 @@ package body Lw.Links is
          return;
       end if;
       Set_Field (Image, T_Link, Link_Kind_F, Kind);
-      Set (Image, Word_At (Places (T_Link).Items (Link_Parts_F).Offset), U32 (Parts));
-      Set (Image, Word_At (Places (T_Link).Items (Link_Parts_F).Offset + Word_Size),
-           U32 (Count (Where, T_Link_Part) - Parts));
+      if Parts not in 0 .. Count (Where, T_Link_Part) then
+         C.Stopped := True;
+         return;
+      end if;
+      Span_Put (Image, T_Link, Link_Parts_F, (First => U32 (Parts), Len => U32 (Count (Where, T_Link_Part) - Parts)));
       Append (Store, Where, T_Link, Image, Ok);
       if not Ok then
          C.Stopped := True;
@@ -1078,7 +1087,7 @@ package body Lw.Links is
       C.At_Pos := Start;
       Last_Mark := Mark_Now (Where, F);
       for K in 1 .. Entries loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Done in 0 .. K - 1 and then C.Room);
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C) and then Done in 0 .. K - 1);
          Entry_At := C.At_Pos;
          M := Mark_Now (Where, F);
          One (Pool, C, Words, Texts, Store, Where, F, Last);
@@ -1299,6 +1308,8 @@ package body Lw.Links is
       Text_At : Big;
       Over    : Big;
       Rest    : Span;
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
    begin
       if Row not in 0 .. Count (Where, T_Link_List) - 1 then
          S.Ok := False;
@@ -1317,6 +1328,8 @@ package body Lw.Links is
          Encode_Words16
            (Words, Big (Span_Get (List, T_Link_List, Words_F).First), Big (Span_Get (List, T_Link_List, Words_F).Len),
             Base, Target, Marks, S);
+         S.Writing := Writing_0;
+         S.Recording := Recording_0;
       end if;
       Links_S := Span_Get (List, T_Link_List, Links_F);
       Dev := Deviation_For (Deviations, Link_Count, Row);
