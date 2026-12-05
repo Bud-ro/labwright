@@ -39,6 +39,8 @@ const mode = struct {
     const inset = 0x800000;
 };
 
+const graph_value_list = 0x28d;
+
 const tip_strip = 0xc1;
 const font_id_bias = 3;
 const bold_weight = 1000;
@@ -67,7 +69,7 @@ const Run = struct { start: u32, font: u32 };
 
 const RunSpan = struct { first: u32, count: u32 };
 
-const Scope = struct { end: u32, object: u32, closed: bool };
+const Scope = struct { end: u32, object: u32, closed: bool, id: u16 };
 
 const Capture = struct { active: bool = false, owner: u32 = 0, depth: u32 = 0, run_open: bool = false, first: usize = 0, start: u32 = 0, font: u32 = 0 };
 
@@ -106,6 +108,11 @@ const Walk = struct {
         return none;
     }
 
+    fn inEntryOf(w: *const Walk, list: u16) bool {
+        const s = w.scopes.items;
+        return s.len >= 2 and s[s.len - 1].id == cat.group.entry and s[s.len - 2].id == list;
+    }
+
     fn close(w: *Walk, cap: *Capture) void {
         cap.depth -= 1;
         if (cap.run_open and cap.depth == 1) {
@@ -142,7 +149,7 @@ const Walk = struct {
                 .object => {
                     const row = next_object.*;
                     next_object.* += 1;
-                    try w.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed });
+                    try w.scopes.append(gpa, .{ .end = rec.end, .object = row, .closed = !form.unclosed, .id = rec.id });
                 },
                 .list => {
                     if (cap.active) {
@@ -155,7 +162,7 @@ const Walk = struct {
                         }
                     }
                     if (o != none and !cap.active and id_byte == cat.group.font_run_list) cap = .{ .active = true, .owner = o, .depth = 1, .first = w.runs.items.len };
-                    try w.scopes.append(gpa, .{ .end = rec.end, .object = none, .closed = !form.unclosed });
+                    try w.scopes.append(gpa, .{ .end = rec.end, .object = none, .closed = !form.unclosed, .id = rec.id });
                 },
                 .number => {
                     if (o == none) continue;
@@ -169,6 +176,7 @@ const Walk = struct {
                 .bytes => {
                     if (o == none or !form.opcode or rec.extent == 0) continue;
                     var kind = kindOf(id_byte) orelse continue;
+                    if (kind == .plot_name and w.inEntryOf(graph_value_list)) continue;
                     var text: Span = .{ .at = rec.value, .len = rec.extent };
                     if (kind == .help) {
                         text = graph.trimmedSpan(c, text);

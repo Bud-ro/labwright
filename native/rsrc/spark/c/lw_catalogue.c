@@ -76,7 +76,8 @@ static const named link_slots[] = {
     {"heap_path", 10}, {"sub_vi_name", 11}, {"flag", 12}, {"fixed_skip", 13}, {"name", 14}, {"path", 15},
     {"boolean", 16}, {"string", 17}, {"count", 18}, {"api_cache_head", 19}, {"api_cache", 20},
     {"heap_api_offsets", 21}, {"file_tail", 22}, {"assembly_path", 23}, {"assembly_name", 24},
-    {"function_name", 25}, {"type_descriptor", 26}, {"top_index", 27},
+    {"function_name", 25}, {"type_descriptor", 26}, {"top_index", 27}, {"member_owners", 28},
+    {"member_length", 29}, {"member_tag", 30}, {"member_name", 31},
 };
 
 static const named type_map_flags[] = {

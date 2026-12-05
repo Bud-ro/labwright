@@ -18,7 +18,7 @@ pub fn firstName(parts: []const rows.LinkPart, link: rows.Link) ?Name {
     return null;
 }
 
-pub const Framing = enum { name, path, pascal_padded, pascal, counted, number, words, skip };
+pub const Framing = enum { name, owners, path, pascal_padded, pascal, counted, number, words, skip };
 
 pub const Slot = enum(u16) {
     basic_name,
@@ -49,11 +49,15 @@ pub const Slot = enum(u16) {
     function_name,
     type_descriptor,
     top_index,
+    member_owners,
+    member_length,
+    member_tag,
+    member_name,
     _,
 
     pub fn pad(s: Slot) usize {
         return switch (s) {
-            .basic_name, .api_cache_head, .heap_api_offsets, .file_tail => 4,
+            .basic_name, .member_owners, .api_cache_head, .heap_api_offsets, .file_tail => 4,
             .basic_path, .assembly_path => 2,
             else => 0,
         };
@@ -62,11 +66,12 @@ pub const Slot = enum(u16) {
     pub fn framing(s: Slot) ?Framing {
         return switch (s) {
             .basic_name, .name => .name,
+            .member_owners => .owners,
             .basic_path, .heap_path, .path, .assembly_path => .path,
             .sub_vi_name, .function_name => .pascal_padded,
-            .assembly_name => .pascal,
+            .assembly_name, .member_name => .pascal,
             .string => .counted,
-            .two_word, .vi_reference_flag, .flag, .boolean, .count, .top_index => .number,
+            .two_word, .vi_reference_flag, .flag, .boolean, .count, .top_index, .member_length, .member_tag => .number,
             .offsets, .legacy_offsets, .heap_api_offsets => .words,
             .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail, .type_descriptor => .skip,
             _ => null,
@@ -75,7 +80,7 @@ pub const Slot = enum(u16) {
 
     pub fn kind(s: Slot) ?PartKind {
         return switch (s.framing() orelse return null) {
-            .name => .name,
+            .name, .owners => .name,
             .path => .path,
             .pascal_padded, .pascal, .counted => .text,
             .number => .number,
@@ -112,6 +117,11 @@ pub const path = struct {
     pub const magic_len = 4;
     pub const empty_tail = 4;
     pub const forms = [_]*const [magic_len]u8{ "PTH0", "PTH1", "PTH2" };
+};
+
+pub const member = struct {
+    pub const elements = 1;
+    pub const head_len = 2;
 };
 
 pub const two_word_wide = 0x8000;
@@ -232,6 +242,28 @@ const Cursor = struct {
         try c.part(slot, first, n, .empty);
     }
 
+    fn memberName(c: *Cursor) Error!void {
+        const n = try c.u32At();
+        if (n < member.elements or n > limit.names) return error.Stop;
+        c.at += 4;
+        const first: u32 = @intCast(c.b.text.items.len);
+        for (0..n - member.elements) |_| {
+            try c.need(1);
+            const len: usize = c.body[c.at];
+            try c.need(1 + len);
+            try c.b.text.append(gpa, .{ .text = c.span(c.at + 1, len) });
+            c.at += 1 + len;
+        }
+        try c.part(.member_owners, first, n - member.elements, .empty);
+        try c.need(1 + member.head_len);
+        const outer: usize = c.body[c.at];
+        if (outer < member.head_len or c.body[c.at + member.head_len] != outer - member.head_len) return error.Stop;
+        try c.need(1 + outer);
+        _ = try c.number(.member_length, 1);
+        _ = try c.number(.member_tag, 1);
+        try c.pascal(.member_name);
+    }
+
     fn pathRecord(c: *Cursor, slot: Slot) Error!void {
         try c.need(path.magic_len + 4);
         const magic = c.body[c.at..][0..path.magic_len];
@@ -299,6 +331,16 @@ const Cursor = struct {
     fn basic(c: *Cursor) Error!void {
         try c.pad(4);
         try c.qualifiedName(.basic_name);
+        try c.basicPath();
+    }
+
+    fn memberBasic(c: *Cursor) Error!void {
+        try c.pad(4);
+        try c.memberName();
+        try c.basicPath();
+    }
+
+    fn basicPath(c: *Cursor) Error!void {
         try c.pad(2);
         try c.pathRecord(.basic_path);
         if (c.from(8, 6, 0)) try c.skip(.basic_tail, 4) else if (c.from(8, 5, 0)) try c.skip(.basic_tail, 1);
@@ -426,7 +468,7 @@ const Cursor = struct {
     }
 
     fn heapApi(c: *Cursor) Error!void {
-        try c.basic();
+        try c.memberBasic();
         if (c.from(8, 0, 3)) try c.apiCache();
         try c.pad(4);
         try c.offsets(.heap_api_offsets);
@@ -512,7 +554,7 @@ const Cursor = struct {
             rows.fourcc("HpEr") => try c.externalIo(true),
             rows.fourcc("FPPI"), rows.fourcc("DDPI"), rows.fourcc("VRPI"), rows.fourcc("TCPI"), rows.fourcc("DyOM"), rows.fourcc("PNOM"), rows.fourcc("DRPI"), rows.fourcc("DOPI") => try c.heapApi(),
             rows.fourcc("VIPI"), rows.fourcc("RVPI") => {
-                try c.basic();
+                try c.memberBasic();
                 try c.apiCache();
             },
             rows.fourcc("RCFL") => try c.heapToResourceFile(),
@@ -692,9 +734,9 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
             const bytes = tv.bytesOf(p.bytes);
             const part_at = out.at();
             switch (framing) {
-                .name => {
+                .name, .owners => {
                     if (@as(u64, p.value) + p.extent > tv.texts.len) return error.Invalid;
-                    try types.put32(out, p.extent);
+                    try types.put32(out, p.extent + @as(u32, if (framing == .owners) member.elements else 0));
                     for (tv.texts[p.value..][0..p.extent], 0..) |x, ti| {
                         const text = tv.bytesOf(x.text);
                         const text_at = out.at();

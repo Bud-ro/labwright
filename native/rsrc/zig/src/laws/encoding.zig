@@ -150,7 +150,7 @@ pub const laws = [_]law.Law{
     .{ .name = "utf8_text_one_per_span", .statement = "every distinct span of a text field of a stored or derived row that holds a byte of 0x80 or more has exactly one row of utf8_text, the rows ascend by source, and no row's source is ASCII", .needs = &.{.utf8_text}, .reads = &all_tables, .check = utf8TextOnePerSpan },
     .{ .name = "utf8_text_valid", .statement = "every utf8 span of utf8_text is valid UTF-8", .needs = &.{.utf8_text}, .check = utf8TextValid },
     .{ .name = "utf8_text_by_encoding", .statement = "every row of utf8_text is its source read in the document's code page, else, where the source is not valid in it, in Windows-1252; the number of rows by code page and by whether Windows-1252 was used equals the pinned table", .needs = &.{.utf8_text}, .reads = &.{.summary}, .check = utf8TextByEncoding, .key = .named, .key_name = fallbackKeyName, .pins = &.{
-        .{ .key = "windows_1252", .count = 869 },
+        .{ .key = "windows_1252", .count = 846 },
         .{ .key = "shift_jis", .count = 508 },
         .{ .key = "gbk", .count = 2617 },
         .{ .key = "gbk fallback", .count = 111 },
