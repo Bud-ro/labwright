@@ -237,12 +237,12 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
                 opaque_owned[s.body] = true;
             },
             .file => if (s.body >= doc.innerCount()) return refuse(.section, "body", r, .section_body),
-            .type_pool, .type_map, .heap_types, .data_space, .link_list, .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .print, .metafile, .text_record => |t| {
+            else => |t| {
+                if (!typed.isTyped(s.body_table)) return refuse(.section, "body_table", r, .section_body);
                 const flag = owner(&typed_owned, t, s.body) orelse return refuse(.section, "body", r, .section_body);
                 if (flag.* or headSection(doc, t, s.body) != r) return refuse(.section, "body", r, .section_body);
                 flag.* = true;
             },
-            else => return refuse(.section, "body_table", r, .section_body),
         }
     }
     var out: typed.Out = .{};
@@ -279,10 +279,10 @@ fn sections(doc: *const Doc) error{OutOfMemory}!?Refusal {
 }
 
 const TypedOwned = struct {
-    flags: [typed_heads.len][]bool = @splat(&.{}),
+    flags: [typed.heads.len][]bool = @splat(&.{}),
 
     fn init(o: *TypedOwned, doc: *const Doc) error{OutOfMemory}!void {
-        inline for (typed_heads, 0..) |t, i| {
+        inline for (typed.heads, 0..) |t, i| {
             o.flags[i] = try gpa.alloc(bool, doc.count(t));
             @memset(o.flags[i], false);
         }
@@ -293,10 +293,8 @@ const TypedOwned = struct {
     }
 };
 
-const typed_heads = [_]Table{ .type_pool, .type_map, .heap_types, .data_space, .link_list, .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .print, .metafile, .text_record };
-
 fn owner(o: *TypedOwned, t: Table, row: u32) ?*bool {
-    const i = std.mem.indexOfScalar(Table, &typed_heads, t).?;
+    const i = std.mem.indexOfScalar(Table, &typed.heads, t).?;
     return if (row < o.flags[i].len) &o.flags[i][row] else null;
 }
 

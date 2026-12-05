@@ -34,112 +34,33 @@ pub const version_len = 4;
 
 pub const Tables = struct {
     t: types.View,
-    pools: []const rows.TypePool,
-    maps: []const rows.TypeMap,
-    entries: []const rows.TypeMapEntry,
-    heap_types: []const rows.HeapTypes,
-    spaces: []const rows.DataSpace,
-    slots: []const rows.DataSlot,
-    lists: []const rows.LinkList,
-    links: []const rows.Link,
-    parts: []const rows.LinkPart,
-    text_block: []const rows.TextBlock,
-    number_block: []const rows.NumberBlock,
-    digest: []const rows.Digest,
-    version: []const rows.Version,
-    save_record: []const rows.SaveRecord,
-    history: []const rows.History,
-    font_table: []const rows.FontTable,
-    font: []const rows.Font,
-    type_ref: []const rows.TypeRef,
-    icon: []const rows.Icon,
-    image: []const rows.Image,
-    picture: []const rows.Picture,
-    picture_chunk: []const rows.PictureChunk,
-    code: []const rows.Code,
-    tag_store: []const rows.TagStore,
-    tag_entry: []const rows.TagEntry,
-    print: []const rows.Print,
-    metafile: []const rows.Metafile,
-    metafile_record: []const rows.MetafileRecord,
-    text_record: []const rows.TextRecord,
+    builder: ?*const Builder = null,
+    doc: ?*const Doc = null,
 
     pub fn ofBuilder(b: *const Builder) Tables {
-        return .{
-            .t = .{ .types = b.type.items, .words = b.word.items, .texts = b.text.items, .pool = b.pool.items, .overrides = &b.overrides },
-            .pools = b.type_pool.items,
-            .maps = b.type_map.items,
-            .entries = b.type_map_entry.items,
-            .heap_types = b.heap_types.items,
-            .spaces = b.data_space.items,
-            .slots = b.data_slot.items,
-            .lists = b.link_list.items,
-            .links = b.link.items,
-            .parts = b.link_part.items,
-            .text_block = b.text_block.items,
-            .number_block = b.number_block.items,
-            .digest = b.digest.items,
-            .version = b.version.items,
-            .save_record = b.save_record.items,
-            .history = b.history.items,
-            .font_table = b.font_table.items,
-            .font = b.font.items,
-            .type_ref = b.type_ref.items,
-            .icon = b.icon.items,
-            .image = b.image.items,
-            .picture = b.picture.items,
-            .picture_chunk = b.picture_chunk.items,
-            .code = b.code.items,
-            .tag_store = b.tag_store.items,
-            .tag_entry = b.tag_entry.items,
-            .print = b.print.items,
-            .metafile = b.metafile.items,
-            .metafile_record = b.metafile_record.items,
-            .text_record = b.text_record.items,
-        };
+        return .{ .t = .{ .types = b.type.items, .words = b.word.items, .texts = b.text.items, .pool = b.pool.items, .overrides = &b.overrides }, .builder = b };
     }
 
     pub fn ofDoc(doc: *const Doc, overrides: *const doc_file.Overrides) Tables {
-        return .{
-            .t = .{ .types = doc.get(.type), .words = doc.get(.word), .texts = doc.get(.text), .pool = doc.poolBytes(), .overrides = overrides },
-            .pools = doc.get(.type_pool),
-            .maps = doc.get(.type_map),
-            .entries = doc.get(.type_map_entry),
-            .heap_types = doc.get(.heap_types),
-            .spaces = doc.get(.data_space),
-            .slots = doc.get(.data_slot),
-            .lists = doc.get(.link_list),
-            .links = doc.get(.link),
-            .parts = doc.get(.link_part),
-            .text_block = doc.get(.text_block),
-            .number_block = doc.get(.number_block),
-            .digest = doc.get(.digest),
-            .version = doc.get(.version),
-            .save_record = doc.get(.save_record),
-            .history = doc.get(.history),
-            .font_table = doc.get(.font_table),
-            .font = doc.get(.font),
-            .type_ref = doc.get(.type_ref),
-            .icon = doc.get(.icon),
-            .image = doc.get(.image),
-            .picture = doc.get(.picture),
-            .picture_chunk = doc.get(.picture_chunk),
-            .code = doc.get(.code),
-            .tag_store = doc.get(.tag_store),
-            .tag_entry = doc.get(.tag_entry),
-            .print = doc.get(.print),
-            .metafile = doc.get(.metafile),
-            .metafile_record = doc.get(.metafile_record),
-            .text_record = doc.get(.text_record),
-        };
+        return .{ .t = .{ .types = doc.get(.type), .words = doc.get(.word), .texts = doc.get(.text), .pool = doc.poolBytes(), .overrides = overrides }, .doc = doc };
+    }
+
+    pub fn get(tb: *const Tables, comptime t: Table) []const t.Row() {
+        if (tb.builder) |b| return @field(b, @tagName(t)).items;
+        return tb.doc.?.get(t);
+    }
+
+    pub fn one(tb: *const Tables, comptime t: Table, row: u32) error{Invalid}!t.Row() {
+        const all = tb.get(t);
+        return if (row < all.len) all[row] else error.Invalid;
     }
 };
 
+pub const heads = [_]Table{ .type_pool, .type_map, .heap_types, .data_space, .link_list } ++ declared.heads;
+
 pub fn isTyped(body_table: u16) bool {
-    return switch (Table.of(body_table) orelse return false) {
-        .type_pool, .type_map, .heap_types, .data_space, .link_list => true,
-        else => |t| std.mem.indexOfScalar(Table, declared.heads(), t) != null,
-    };
+    const t = Table.of(body_table) orelse return false;
+    return std.mem.indexOfScalar(Table, &heads, t) != null;
 }
 
 pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
@@ -150,31 +71,16 @@ pub fn encode(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ Ou
 
 fn encodeBody(tb: *const Tables, body_table: u16, row: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     switch (Table.of(body_table) orelse return error.Invalid) {
-        .type_pool => {
-            if (row >= tb.pools.len) return error.Invalid;
-            try types.encodePool(&tb.t, tb.pools[row], out);
-        },
-        .type_map => {
-            if (row >= tb.maps.len) return error.Invalid;
-            try maps.encodeMap(&tb.t, tb.pools, tb.entries, tb.maps[row], out);
-        },
-        .heap_types => {
-            if (row >= tb.heap_types.len) return error.Invalid;
-            try maps.encodeHeapTypes(&tb.t, tb.pools, tb.heap_types[row], out);
-        },
-        .data_space => {
-            if (row >= tb.spaces.len) return error.Invalid;
-            try dataspace.encode(&tb.t, tb.spaces[row], tb.slots, out);
-        },
+        .type_pool => try types.encodePool(&tb.t, try tb.one(.type_pool, row), out),
+        .type_map => try maps.encodeMap(&tb.t, tb.get(.type_pool), tb.get(.type_map_entry), try tb.one(.type_map, row), out),
+        .heap_types => try maps.encodeHeapTypes(&tb.t, tb.get(.type_pool), try tb.one(.heap_types, row), out),
+        .data_space => try dataspace.encode(&tb.t, try tb.one(.data_space, row), tb.get(.data_slot), out),
         .link_list => {
-            if (row >= tb.lists.len) return error.Invalid;
-            const v: links.View = .{ .t = &tb.t, .lists = tb.lists, .links = tb.links, .parts = tb.parts };
+            if (row >= tb.get(.link_list).len) return error.Invalid;
+            const v: links.View = .{ .t = &tb.t, .lists = tb.get(.link_list), .links = tb.get(.link), .parts = tb.get(.link_part) };
             try links.encode(&v, row, out);
         },
-        else => |t| {
-            const dv: declared.View = .{ .t = &tb.t, .pools = tb.pools, .text_block = tb.text_block, .number_block = tb.number_block, .digest = tb.digest, .version = tb.version, .save_record = tb.save_record, .history = tb.history, .font_table = tb.font_table, .font = tb.font, .type_ref = tb.type_ref, .icon = tb.icon, .image = tb.image, .picture = tb.picture, .picture_chunk = tb.picture_chunk, .code = tb.code, .tag_store = tb.tag_store, .tag_entry = tb.tag_entry, .print = tb.print, .metafile = tb.metafile, .metafile_record = tb.metafile_record, .text_record = tb.text_record };
-            try declared.encode(&dv, t, row, out);
-        },
+        else => |t| try declared.encode(tb, t, row, out),
     }
 }
 
