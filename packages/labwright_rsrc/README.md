@@ -33,9 +33,9 @@ type of bits for flags. All of it is in `lib/src/tables.g.dart`, generated from 
 
 ## Build
 
-The build hook runs `zig build -Doptimize=ReleaseFast -Dverify-decode=false` in `native/rsrc/zig`
-and bundles the shared library. It needs Zig 0.17.1 (the `zig` user-define, else `ZIG`, else `zig`
-on `PATH`) and the libdeflate development package.
+The build hook runs `zig build -Doptimize=ReleaseFast -Dverify-decode=false -Dtarget=…` for the
+hook's target in `native/rsrc/zig` and bundles the shared library. It needs Zig 0.17.1 alone (the
+`zig` user-define, else `ZIG`, else `zig` on `PATH`): the build compiles libdeflate from source.
 
 ## Test and measure
 

@@ -69,10 +69,12 @@ you'll need to analyze/test them separately.
 
 `labwright_rsrc` binds the native library in `native/rsrc`, which its build hook
 compiles, so running or testing anything that depends on it needs Zig 0.17.1
-(`zig` on `PATH`, or `ZIG`) and the libdeflate development package
-(`libdeflate-dev`). The library carries its own unit tests (`zig build test` in
-`native/rsrc/zig`) and a conformance suite: `native/rsrc/conformance/run.sh
-corpus/vi` must report no failure. See `native/rsrc/README.md`.
+(`zig` on `PATH`, or `ZIG`), which builds libdeflate from source; the SPARK
+library in `native/rsrc/spark` still needs the GNAT toolchain and the libdeflate
+development package (`libdeflate-dev`). The library carries its own unit tests
+(`zig build test` in `native/rsrc/zig`) and a conformance suite:
+`native/rsrc/conformance/run.sh corpus/vi` must report no failure. See
+`native/rsrc/README.md`.
 
 Tests that read fetched data are tagged `corpus` and assume the data is there:
 run `dart run tool/fetch_corpus.dart` (checks out the corpus repositories

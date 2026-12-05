@@ -114,7 +114,8 @@ An edit is refused under `record_form` where the framer would read the written r
 
 ## Build and test
 
-Needs Zig 0.17.1 and the libdeflate development package.
+The Zig library needs Zig 0.17.1 alone: `zig build` fetches libdeflate 1.25, pinned by hash in
+`zig/build.zig.zon`, compiles it into the library and installs `libdeflate.h` in `zig-out/include`.
 
 ```sh
 cd zig
