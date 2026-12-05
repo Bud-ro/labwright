@@ -25,8 +25,8 @@ class LvLink {
   final int row;
 
   late final List<String> qualifiedName = [
-    for (var i = 0; i < doc.links.nameCount(row); i++)
-      doc.text(doc.texts.text(doc.links.nameFirst(row) + i), encoding: latin1),
+    for (var i = 0; i < doc.linkNames.textsCount(row); i++)
+      doc.text(doc.texts.text(doc.linkNames.textsFirst(row) + i), encoding: latin1),
   ];
 
   late final LvPath? path = () {
