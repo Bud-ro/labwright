@@ -84,15 +84,14 @@ attaches there, and a structure glyph's row the glyph's box and the code of its 
 the glyph's object); glyphs are given only
 for drawn structures and not where a wire terminal square covers them. `LW_T_SUMMARY` (the name, the window title, the `vers` section
 of id 4, the owning libraries, and the root of the heap of each kind with the most bounded objects),
-`LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are computed with them. A description inside a
+`LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are derived tables too. The derived tables are computed in groups, each the first time one of its tables is asked for: the link names and paths (from the links alone); the summary; the object texts, labels and runs; the structures, frames and case ranges; the constants and their dimensions; and the rest of the diagram and panel tables, whose computation also fills any group not yet computed. Each group's rows are the same whichever table asks first. `LW_T_DERIVED_TEXT` lists the components of the link paths first, then the owning libraries, then the items of the controls, then the components of the paths nodes name. A description inside a
 tip strip object is the tip of the nearest bounded object above it; any other description of an
 object without bounds is the help of the nearest bounded object above it that has none of its own.
 The items of an enum or ring are `LW_OBJECT_TEXT_ITEM` rows of the object that holds its string table, one per item in order, an empty item included; a table whose lengths run past its record gives none.
 An object's `carries` is the code of its type when that code names a kind of data (a number, an enum, a boolean, a string, a path, a cluster, an array, a refnum); else it is read from the records the object holds, strongest first: a symbol name is `function`, a path `path`, a string table `enum_u16`, a format string `i32` when its conversion is `b`, `d`, `o`, `x` or `X` and `dbl` otherwise; else it is the code of its type, whatever that names. A diagram object without a type of its own that refers to a data object takes that object's `carries` when it says a kind of data. An output terminal of a built-in function that says no kind of data itself carries what the library's catalogue says the function produces (`LW_CARRIES_CATALOGUE`); the catalogue knows one such fact: String To Byte Array (1608) produces `u8`, the kind of its elements. The shown frame of a disable structure whose selector label reads `Disabled`, letter case aside, is `LW_FRAME_DISABLED`; which of its other frames run is not yet decoded.
 A primitive's `variant` holds the `objFlags` bits that select its drawn form, for the two primitives
 known to have two (Read from Text File, Type Cast). `LW_T_LINK_NAME` gives each link its first qualified name, `LW_T_LINK_PATH` reads every path
-part of every link into components, and `LW_T_PANE_SLOT` gives the connector pane slot by slot; they
-are computed with the diagram tables. The flag word of a pane slot (required, recommended or
+part of every link into components, and `LW_T_PANE_SLOT` gives the connector pane slot by slot. The flag word of a pane slot (required, recommended or
 optional) is not yet decoded: the trailer of the function type that holds it stays in `rest`. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
 catalogues; where a wire meets a primitive is measured, not read from any file.
 

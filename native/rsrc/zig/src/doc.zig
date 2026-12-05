@@ -113,6 +113,14 @@ pub const Once = struct {
             std.atomic.spinLoopHint();
         }
     }
+
+    pub fn claim(o: *Once) bool {
+        return o.state.cmpxchgStrong(idle, busy, .acquire, .monotonic) == null;
+    }
+
+    pub fn finish(o: *Once) void {
+        o.state.store(done, .release);
+    }
 };
 
 pub const Doc = struct {
@@ -124,6 +132,11 @@ pub const Doc = struct {
     extents_once: Once = .{},
     graph_once: Once = .{},
     coverage_once: Once = .{},
+    links_once: Once = .{},
+    summary_once: Once = .{},
+    texts_once: Once = .{},
+    structures_once: Once = .{},
+    constants_once: Once = .{},
 
     pub fn retain(doc: *Doc) void {
         _ = doc.refs.fetchAdd(1, .monotonic);

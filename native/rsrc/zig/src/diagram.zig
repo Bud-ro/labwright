@@ -23,13 +23,47 @@ const tags = struct {
     const vctp = rows.fourcc("VCTP");
 };
 
-pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_name, .link_path, .pane_slot, .summary, .object_text, .label, .text_run };
+pub const link_tables = [_]Table{ .link_name, .link_path };
+pub const summary_tables = [_]Table{.summary};
+pub const text_tables = [_]Table{ .object_text, .label, .text_run };
+pub const structure_tables = [_]Table{ .structure, .frame, .case_range };
+pub const constant_tables = [_]Table{ .constant, .derived_word };
+pub const graph_tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text, .pane_slot };
+
+pub fn Blocks(comptime group: []const Table) type {
+    return struct {
+        blocks: [group.len]?*Block = @splat(null),
+
+        pub const tables = group;
+
+        pub fn release(r: *@This()) void {
+            for (r.blocks) |b| if (b) |x| x.release();
+        }
+    };
+}
+
+pub const Links = Blocks(&link_tables);
+pub const Summary = Blocks(&summary_tables);
+pub const Texts = Blocks(&text_tables);
+pub const Structures = Blocks(&structure_tables);
+pub const Constants = Blocks(&constant_tables);
+pub const Graph = Blocks(&graph_tables);
 
 pub const Result = struct {
-    blocks: [tables.len]?*Block = @splat(null),
+    links: Links = .{},
+    summary: Summary = .{},
+    texts: Texts = .{},
+    structures: Structures = .{},
+    constants: Constants = .{},
+    graph: Graph = .{},
 
     pub fn release(r: *Result) void {
-        for (r.blocks) |b| if (b) |x| x.release();
+        r.links.release();
+        r.summary.release();
+        r.texts.release();
+        r.structures.release();
+        r.constants.release();
+        r.graph.release();
     }
 };
 
@@ -46,6 +80,84 @@ fn block(comptime T: type, items: []const T) error{OutOfMemory}!*Block {
     const owned = try gpa.alloc(T, items.len);
     @memcpy(owned, items);
     return Block.fromSlice(T, owned);
+}
+
+fn linkBlocks(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!Links {
+    var out: Links = .{};
+    errdefer out.release();
+    out.blocks[0] = try Block.fromSlice(rows.LinkName, try paths.names(doc));
+    out.blocks[1] = try Block.fromSlice(rows.LinkPath, try paths.build(doc, texts));
+    return out;
+}
+
+pub fn links(doc: *const Doc) error{OutOfMemory}!Links {
+    var texts: std.ArrayList(rows.Text) = .empty;
+    defer texts.deinit(gpa);
+    return linkBlocks(doc, &texts);
+}
+
+fn summaryBlocks(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!Summary {
+    var out: Summary = .{};
+    out.blocks[0] = try block(rows.Summary, &.{try summary.build(doc, doc.get(.object), texts)});
+    return out;
+}
+
+pub fn summaryOf(doc: *const Doc) error{OutOfMemory}!Summary {
+    var texts: std.ArrayList(rows.Text) = .empty;
+    defer texts.deinit(gpa);
+    const link_paths = try paths.build(doc, &texts);
+    gpa.free(link_paths);
+    return summaryBlocks(doc, &texts);
+}
+
+fn textBlocks(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
+    var t = try texts_file.build(ctx);
+    defer t.deinit();
+    var out: Texts = .{};
+    errdefer out.release();
+    out.blocks[0] = try block(rows.ObjectText, t.texts);
+    out.blocks[1] = try block(rows.Label, t.labels);
+    out.blocks[2] = try block(rows.TextRun, t.runs);
+    return out;
+}
+
+pub fn textsOf(doc: *const Doc) error{OutOfMemory}!Texts {
+    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
+    defer ctx.deinit();
+    return textBlocks(&ctx);
+}
+
+fn structureBlocks(s: *const structures.Out) error{OutOfMemory}!Structures {
+    var out: Structures = .{};
+    errdefer out.release();
+    out.blocks[0] = try block(rows.Structure, s.structures.items);
+    out.blocks[1] = try block(rows.Frame, s.frames.items);
+    out.blocks[2] = try block(rows.CaseRange, s.ranges.items);
+    return out;
+}
+
+pub fn structuresOf(doc: *const Doc) error{OutOfMemory}!Structures {
+    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
+    defer ctx.deinit();
+    var s = try structures.build(&ctx);
+    defer s.deinit();
+    return structureBlocks(&s);
+}
+
+fn constantBlocks(k: *const constants.Out) error{OutOfMemory}!Constants {
+    var out: Constants = .{};
+    errdefer out.release();
+    out.blocks[0] = try block(rows.Constant, k.rows);
+    out.blocks[1] = try block(rows.Word, k.dims);
+    return out;
+}
+
+pub fn constantsOf(doc: *const Doc) error{OutOfMemory}!Constants {
+    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
+    defer ctx.deinit();
+    var k = try constants.build(&ctx, viPool(doc));
+    defer k.deinit();
+    return constantBlocks(&k);
 }
 
 pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
@@ -104,7 +216,13 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     }
     var texts: std.ArrayList(rows.Text) = .empty;
     defer texts.deinit(gpa);
+    var out: Result = .{};
+    errdefer out.release();
+    out.links = try linkBlocks(doc, &texts);
+    out.summary = try summaryBlocks(doc, &texts);
+    const items_base: u32 = @intCast(texts.items.len);
     try texts.appendSlice(gpa, p.items);
+    for (p.rows) |*row| row.items_first += items_base;
     const pool = doc.poolBytes();
     for (n.nodes.items) |*node| {
         if (node.path.len == 0) continue;
@@ -113,39 +231,19 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
         node.path_base = @backingInt(base);
         node.path_parts_count = @as(u32, @intCast(texts.items.len)) - node.path_parts_first;
     }
-    const head = try summary.build(&ctx, &texts);
-    var t = try texts_file.build(&ctx);
-    defer t.deinit();
-    var out: Result = .{};
-    errdefer out.release();
-    out.blocks[10] = try Block.fromSlice(rows.Draw, try draw.build(&ctx, &x, &k, &w));
-    out.blocks[0] = try block(rows.Node, n.nodes.items);
-    out.blocks[1] = try block(rows.Terminal, n.terminals.items);
-    out.blocks[2] = try block(rows.Wire, w.wires.items);
-    out.blocks[3] = try block(rows.WireEnd, w.ends.items);
-    out.blocks[4] = try block(rows.WireSegment, w.segments.items);
-    out.blocks[5] = try block(rows.Structure, s.structures.items);
-    out.blocks[6] = try block(rows.Frame, s.frames.items);
-    out.blocks[7] = try block(rows.CaseRange, s.ranges.items);
-    out.blocks[8] = try block(rows.Constant, k.rows);
-    out.blocks[9] = try block(rows.Control, p.rows);
-    out.blocks[11] = try block(rows.Word, k.dims);
-    const link_paths = try paths.build(doc, &texts);
-    defer gpa.free(link_paths);
-    out.blocks[12] = try block(rows.Text, texts.items);
-    out.blocks[13] = try Block.fromSlice(rows.LinkName, try paths.names(doc));
-    out.blocks[14] = try block(rows.LinkPath, link_paths);
+    out.texts = try textBlocks(&ctx);
+    out.structures = try structureBlocks(&s);
+    out.constants = try constantBlocks(&k);
+    out.graph.blocks[6] = try Block.fromSlice(rows.Draw, try draw.build(&ctx, &x, &k, &w));
+    out.graph.blocks[0] = try block(rows.Node, n.nodes.items);
+    out.graph.blocks[1] = try block(rows.Terminal, n.terminals.items);
+    out.graph.blocks[2] = try block(rows.Wire, w.wires.items);
+    out.graph.blocks[3] = try block(rows.WireEnd, w.ends.items);
+    out.graph.blocks[4] = try block(rows.WireSegment, w.segments.items);
+    out.graph.blocks[5] = try block(rows.Control, p.rows);
+    out.graph.blocks[7] = try block(rows.Text, texts.items);
     const slots = try paths.paneSlots(doc, p.rows);
     defer gpa.free(slots);
-    out.blocks[15] = try block(rows.PaneSlot, slots);
-    out.blocks[16] = try block(rows.Summary, &.{head});
-    out.blocks[17] = try block(rows.ObjectText, t.texts);
-    out.blocks[18] = try block(rows.Label, t.labels);
-    out.blocks[19] = try block(rows.TextRun, t.runs);
+    out.graph.blocks[8] = try block(rows.PaneSlot, slots);
     return out;
-}
-
-pub fn isDiagramTable(t: Table) bool {
-    for (tables) |x| if (x == t) return true;
-    return false;
 }

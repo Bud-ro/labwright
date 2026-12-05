@@ -3,7 +3,6 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const Doc = doc_file.Doc;
-const Ctx = graph.Ctx;
 const Span = rows.Span;
 const Table = rows.Table;
 const gpa = doc_file.gpa;
@@ -36,24 +35,37 @@ fn textBlockOf(doc: *const Doc, tag: u32) ?rows.TextBlock {
     return null;
 }
 
-fn mainRoot(c: *const Ctx, kind: graph.HeapKind) u32 {
+const heap_tags = [_]u32{ rows.fourcc("BDHb"), rows.fourcc("FPHb") };
+
+fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind) u32 {
+    const records = doc.get(.record);
+    const heaps = doc.get(.heap);
     var best: u32 = none;
     var best_count: u32 = 0;
-    for (c.ranges) |r| {
-        if (r.kind != @backingInt(kind) or r.first == r.end) continue;
-        var count: u32 = 0;
-        for (c.objects[r.first..r.end]) |o| count += o.has_bounds;
-        if (count > best_count) {
-            best = r.first;
-            best_count = count;
+    var first: u32 = 0;
+    for (heap_tags, 0..) |tag, k| {
+        for (doc.get(.section)) |s| {
+            if (s.tag != tag or s.body_table != Table.heap.id()) continue;
+            const h = heaps[s.body];
+            var end = first;
+            for (records[h.records_first..][0..h.records_count]) |r| end += @intFromBool(r.shape == @backingInt(rows.Shape.object));
+            end = @min(end, @as(u32, @intCast(objects.len)));
+            if (k == @backingInt(kind) and first != end) {
+                var count: u32 = 0;
+                for (objects[first..end]) |o| count += o.has_bounds;
+                if (count > best_count) {
+                    best = first;
+                    best_count = count;
+                }
+            }
+            first = end;
         }
     }
     return best;
 }
 
-pub fn build(c: *const Ctx, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
-    const doc = c.doc;
-    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .major = 0, .minor = 0, .patch = 0, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(c, .diagram), .panel = mainRoot(c, .panel) };
+pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
+    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .major = 0, .minor = 0, .patch = 0, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel) };
     const sections = doc.get(.section);
     for (sections) |s| {
         if (s.name_order == 0) out.name = s.name;

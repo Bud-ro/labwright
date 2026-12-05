@@ -42,12 +42,54 @@ fn computeObjects(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     d.tables[Table.reference.id()] = references;
 }
 
-fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var result = try diagram.compute(d);
-    for (diagram.tables, &result.blocks) |t, *b| {
+fn store(d: *Doc, group: anytype) void {
+    const G = @TypeOf(group.*);
+    for (G.tables, &group.blocks) |t, *b| {
         d.tables[t.id()] = b.*;
         b.* = null;
     }
+}
+
+fn offer(d: *Doc, once: *doc_file.Once, group: anytype) void {
+    if (!once.claim()) return;
+    store(d, group);
+    once.finish();
+}
+
+fn computeLinks(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var group = try diagram.links(d);
+    store(d, &group);
+}
+
+fn computeSummary(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var group = try diagram.summaryOf(d);
+    store(d, &group);
+}
+
+fn computeTexts(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var group = try diagram.textsOf(d);
+    store(d, &group);
+}
+
+fn computeStructures(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var group = try diagram.structuresOf(d);
+    store(d, &group);
+}
+
+fn computeConstants(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var group = try diagram.constantsOf(d);
+    store(d, &group);
+}
+
+fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var result = try diagram.compute(d);
+    defer result.release();
+    offer(d, &d.links_once, &result.links);
+    offer(d, &d.summary_once, &result.summary);
+    offer(d, &d.texts_once, &result.texts);
+    offer(d, &d.structures_once, &result.structures);
+    offer(d, &d.constants_once, &result.constants);
+    store(d, &result.graph);
 }
 
 const primitive_terminals = blk: {
@@ -155,7 +197,24 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         .object, .reference => mut(d).objects_once.run(mut(d), computeObjects),
         .extent => mut(d).extents_once.run(mut(d), computeExtents),
         .coverage => mut(d).coverage_once.run(mut(d), computeCoverage),
-        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_name, .link_path, .pane_slot, .summary, .object_text, .label, .text_run => {
+        .link_name, .link_path => mut(d).links_once.run(mut(d), computeLinks),
+        .summary => {
+            mut(d).objects_once.run(mut(d), computeObjects);
+            mut(d).summary_once.run(mut(d), computeSummary);
+        },
+        .object_text, .label, .text_run => {
+            mut(d).objects_once.run(mut(d), computeObjects);
+            mut(d).texts_once.run(mut(d), computeTexts);
+        },
+        .structure, .frame, .case_range => {
+            mut(d).objects_once.run(mut(d), computeObjects);
+            mut(d).structures_once.run(mut(d), computeStructures);
+        },
+        .constant, .derived_word => {
+            mut(d).objects_once.run(mut(d), computeObjects);
+            mut(d).constants_once.run(mut(d), computeConstants);
+        },
+        .node, .terminal, .wire, .wire_end, .wire_segment, .control, .draw, .derived_text, .pane_slot => {
             mut(d).objects_once.run(mut(d), computeObjects);
             mut(d).graph_once.run(mut(d), computeGraph);
         },
