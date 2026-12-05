@@ -28,7 +28,7 @@ is
       Words      : in out Word_Table;
       Texts      : in out Text_Table;
       Store      : in out Bytes;
-      Where      : in out Lw.Words;
+      Where      : in out Region_Map;
       F          : in out Fill;
       Deviations : in out Deviation_Table;
       Dev_Count  : in out Big;
@@ -37,8 +37,8 @@ is
       Result     : out Outcome)
    with
      Pre  => Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
-       and then Fits_Out (Words, Texts, Store, Where, F) and then Dev_Count in 0 .. Deviations'Length,
-     Post => Fits_Out (Words, Texts, Store, Where, F) and then Same_Regions (Where'Old, Where)
+       and then Fits_Out (Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length,
+     Post => Fits_Out (Words, Texts, F)
        and then Dev_Count in 0 .. Deviations'Length;
 
    procedure Encode
@@ -47,14 +47,14 @@ is
       Words      : Word_Table;
       Texts      : Text_Table;
       Store      : Bytes;
-      Where      : Lw.Words;
+      Where      : Region_Map;
       Deviations : Deviation_Table;
       Base       : Big;
       Target     : in out Bytes;
       Marks      : in out Extent_Table;
       S          : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
 end Lw.Links;

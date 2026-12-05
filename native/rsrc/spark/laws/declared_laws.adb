@@ -1,6 +1,7 @@
 with Lw;      use Lw;
 with Lw.Rows; use Lw.Rows;
 with Lw.Store;
+with Lw.Row_Places;
 
 package body Declared_Laws is
 
@@ -25,7 +26,7 @@ package body Declared_Laws is
 
    function Stage_Of (Version : U64) return U64 is ((Version / Stage_Shift) mod Byte_Range);
 
-   function Offset (T : Table_Id; Slot : Natural) return U64 is (U64 (Lw.Store.Places (T).Items (Slot).Offset));
+   function Offset (T : Table_Id; Slot : Natural) return U64 is (U64 (Lw.Row_Places.Places (T).Items (Slot).Offset));
 
    procedure Save_Stage_Named (C : in out Context) is
       N    : U32;

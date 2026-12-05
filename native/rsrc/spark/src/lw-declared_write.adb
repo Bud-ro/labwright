@@ -1,3 +1,4 @@
+with Lw.Row_Places; use Lw.Row_Places;
 package body Lw.Declared_Write is
 
    procedure Put_Int (Target : in out Bytes; S : in out Sink; C : Coding; Value : U32) is
@@ -27,7 +28,7 @@ package body Lw.Declared_Write is
    end Put_Zeros;
 
    function Row_Image_Of
-     (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Lw.Words)
+     (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Region_Map)
       return Row_Image
    is
       Image : Row_Image := Blank;
@@ -159,7 +160,7 @@ package body Lw.Declared_Write is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
@@ -183,17 +184,17 @@ package body Lw.Declared_Write is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Sources (Store, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      First : Big;
-      N     : Big;
+      First : Length;
+      N     : Length;
       Start : Big;
       Each  : constant Layout := Of_Element (Fd.Of_Each);
    begin
@@ -230,6 +231,48 @@ package body Lw.Declared_Write is
       end loop;
    end Write_Group;
 
+   procedure Write_Fields
+     (L      : Layout;
+      T      : Table_Id;
+      Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink;
+      Tail   : out Big;
+      Coded  : out Coding)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+       and then Tail >= -1
+   is
+      List        : constant Description := Fields (L);
+      Ps          : constant Place_Desc := Places (T);
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+   begin
+      Tail := -1;
+      Coded := Be32;
+      for I in 1 .. List.Count loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0
+                                and then Tail >= -1);
+         exit when not S.Ok;
+         if List.Items (I).K = Group then
+            Write_Group (List.Items (I), Ps, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         else
+            if List.Items (I).K = Tail_Length then
+               Coded := List.Items (I).C;
+            end if;
+            Write_Field (List.Items (I), Ps, Image, Pool, Target, S, Tail);
+         end if;
+      end loop;
+   end Write_Fields;
+
    procedure Write
      (L      : Layout;
       T      : Table_Id;
@@ -238,32 +281,18 @@ package body Lw.Declared_Write is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    is
-      List : constant Description := Fields (L);
-      Ps   : constant Place_Desc := Places (T);
-      Tail : Big := -1;
-      Kind_Of_Tail : Coding := Be32;
+      Tail  : Big;
+      Coded : Coding;
    begin
-      for I in 1 .. List.Count loop
-         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
-                                and then S.Recording = S'Loop_Entry.Recording and then Tail >= -1);
-         exit when not S.Ok;
-         if List.Items (I).K = Group then
-            Write_Group (List.Items (I), Ps, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-         else
-            if List.Items (I).K = Tail_Length then
-               Kind_Of_Tail := List.Items (I).C;
-            end if;
-            Write_Field (List.Items (I), Ps, Image, Pool, Target, S, Tail);
-         end if;
-      end loop;
+      Write_Fields (L, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S, Tail, Coded);
       if S.Ok then
-         Patch_Tail (Target, S, Tail, Kind_Of_Tail);
+         Patch_Tail (Target, S, Tail, Coded);
       end if;
    end Write;
 

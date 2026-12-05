@@ -1,3 +1,4 @@
+with Lw.Row_Places; use Lw.Row_Places;
 package body Lw.Declared_Read is
 
    procedure Get_Int (Pool : Bytes; R : in out Reader; C : Coding; Value : out U32) is
@@ -55,47 +56,91 @@ package body Lw.Declared_Read is
       R.At_Pos := R.At_Pos + N;
    end Skip_Zeros;
 
+   function Signature_At (Pool : Bytes; Lo : Big; Len : Big; At_Offset : Big; Lead : U32; Tail : U32) return Boolean
+   is
+      Value : U32 := 0;
+      Rest  : U32 := 0;
+   begin
+      if not Fits (Len, At_Offset, 2 * Word_Size) then
+         return False;
+      end if;
+      for K in Big range 0 .. Word_Size - 1 loop
+         Value := Value * U8_Modulus + U32 (Pool (Lo + At_Offset + K));
+         Rest := Rest * U8_Modulus + U32 (Pool (Lo + At_Offset + Word_Size + K));
+      end loop;
+      return Value = Lead and then Rest = Tail;
+   end Signature_At;
+
+   procedure Add_Word (Elem : Row_Image; Words : in out Word_Table; F : in out Fill; R : in out Reader) with
+     Pre  => F.Words <= Words'Length,
+     Post => F.Words <= Words'Length and then F.Words >= F'Old.Words and then F.Texts = F'Old.Texts
+       and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos
+   is
+   begin
+      if F.Words >= Words'Length then
+         R.Ok := False;
+         R.Room := False;
+         return;
+      end if;
+      Words (F.Words) := (Value => Get (Elem, Word_At (0)));
+      F.Words := F.Words + 1;
+   end Add_Word;
+
+   procedure Add_Text (Elem : Row_Image; Texts : in out Text_Table; F : in out Fill; R : in out Reader) with
+     Pre  => F.Texts <= Texts'Length,
+     Post => F.Texts <= Texts'Length and then F.Texts >= F'Old.Texts and then F.Words = F'Old.Words
+       and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos
+   is
+   begin
+      if F.Texts >= Texts'Length then
+         R.Ok := False;
+         R.Room := False;
+         return;
+      end if;
+      Texts (F.Texts) := (Content => Get_Span (Elem, 0));
+      F.Texts := F.Texts + 1;
+   end Add_Text;
+
+   procedure Add_Row (Child : Stored; Elem : Row_Image; Store : in out Bytes; Where : in out Region_Map; R : in out Reader)
+   with
+     Post => R.Lo = R'Old.Lo
+       and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos
+   is
+      Ok : Boolean;
+   begin
+      Append (Store, Where, Child, Elem, Ok);
+      if not Ok then
+         R.Ok := False;
+         R.Room := False;
+      end if;
+   end Add_Row;
+
    procedure Add
      (Child : Table_Id;
       Elem  : Row_Image;
       Words : in out Word_Table;
       Texts : in out Text_Table;
       Store : in out Bytes;
-      Where : in out Lw.Words;
+      Where : in out Region_Map;
       F     : in out Fill;
       R     : in out Reader)
    is
-      Ok : Boolean;
    begin
-      case Child is
-         when T_Word =>
-            if F.Words >= Words'Length then
-               R.Ok := False;
-               R.Room := False;
-               return;
-            end if;
-            Words (F.Words) := (Value => Get (Elem, Word_At (0)));
-            F.Words := F.Words + 1;
-         when T_Text =>
-            if F.Texts >= Texts'Length then
-               R.Ok := False;
-               R.Room := False;
-               return;
-            end if;
-            Texts (F.Texts) := (Content => Get_Span (Elem, 0));
-            F.Texts := F.Texts + 1;
-         when Stored =>
-            Append (Store, Where, Child, Elem, Ok);
-            if not Ok then
-               R.Ok := False;
-               R.Room := False;
-            end if;
-         when others =>
-            R.Ok := False;
-      end case;
+      pragma Assert (F.Words <= Words'Length and then F.Texts <= Texts'Length);
+      if Child = T_Word then
+         Add_Word (Elem, Words, F, R);
+      elsif Child = T_Text then
+         Add_Text (Elem, Texts, F, R);
+      elsif Child in Stored then
+         Add_Row (Child, Elem, Store, Where, R);
+      else
+         R.Ok := False;
+      end if;
    end Add;
 
-   function Element_Size (E : Element_Kind) return Big is
+   function Element_Size (E : Element_Kind) return Big with
+     Post => Element_Size'Result in 0 .. 4 * Max_Fields
+   is
       List : constant Description := Fields (Of_Element (E));
       Size : Big := 0;
    begin
@@ -223,11 +268,11 @@ package body Lw.Declared_Read is
       Words : in out Word_Table;
       Texts : in out Text_Table;
       Store : in out Bytes;
-      Where : in out Lw.Words;
+      Where : in out Region_Map;
       F     : in out Fill)
    with
-     Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, Store, Where, F),
-     Post => Valid (Pool, R) and then Fits_Out (Words, Texts, Store, Where, F) and then Same_Regions (Where'Old, Where)
+     Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
+     Post => Valid (Pool, R) and then Fits_Out (Words, Texts, F)
        and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
    is
       First : constant Big := Rows_Of (Fd.Child, Where, F);
@@ -251,7 +296,7 @@ package body Lw.Declared_Read is
                R.Ok := False;
                return;
             end if;
-            Want := Big (Value) * Fd.Per;
+            Want := (if Fd.Per = 1 then Big (Value) else Big (Value) * Pair);
          when Fixed =>
             Want := Fd.Len;
          when Fit =>
@@ -269,8 +314,7 @@ package body Lw.Declared_Read is
          return;
       end if;
       for K in 0 .. R.Len loop
-         pragma Loop_Invariant (Valid (Pool, R) and then Fits_Out (Words, Texts, Store, Where, F)
-                                and then Same_Regions (Where'Loop_Entry, Where)
+         pragma Loop_Invariant (Valid (Pool, R) and then Fits_Out (Words, Texts, F)
                                 and then R.Lo = R'Loop_Entry.Lo and then R.Len = R'Loop_Entry.Len);
          exit when not R.Ok or else K >= Want or else (Fd.Count = Until_End and then R.At_Pos >= R.Len);
          Start := R.At_Pos;
@@ -309,7 +353,7 @@ package body Lw.Declared_Read is
       Words  : in out Word_Table;
       Texts  : in out Text_Table;
       Store  : in out Bytes;
-      Where  : in out Lw.Words;
+      Where  : in out Region_Map;
       F      : in out Fill)
    is
       List : constant Description := Fields (L);
@@ -317,8 +361,7 @@ package body Lw.Declared_Read is
       Tail : Big := -1;
    begin
       for I in 1 .. List.Count loop
-         pragma Loop_Invariant (Valid (Pool, R) and then Fits_Out (Words, Texts, Store, Where, F)
-                                and then Same_Regions (Where'Loop_Entry, Where)
+         pragma Loop_Invariant (Valid (Pool, R) and then Fits_Out (Words, Texts, F)
                                 and then R.Lo = R'Loop_Entry.Lo and then R.Len = R'Loop_Entry.Len
                                 and then Tail in -1 .. R.Len);
          exit when not R.Ok;

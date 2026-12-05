@@ -9,9 +9,7 @@ package Lw.Declared_Write with
   Always_Terminates
 is
 
-   function Sources (Store : Bytes; Where : Lw.Words) return Boolean is (Laid_Out (Store'Length, Where));
-
-   procedure Put_Int (Target : in out Bytes; S : in out Sink; C : Coding; Value : U32) with
+      procedure Put_Int (Target : in out Bytes; S : in out Sink; C : Coding; Value : U32) with
      Pre  => S.Pos in 0 .. Pos_Cap,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
        and then S.Writing = S'Old.Writing;
@@ -22,19 +20,17 @@ is
        and then S.Writing = S'Old.Writing;
 
    function Row_Image_Of
-     (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Lw.Words)
-      return Row_Image
-   with Pre => Sources (Store, Where);
+     (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Region_Map)
+      return Row_Image;
 
-   function Has_Row (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Where : Lw.Words) return Boolean
+   function Has_Row (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Where : Region_Map) return Boolean
    is
      (Row >= 0
       and then (case Child is
                   when T_Word => Row < Words'Length,
                   when T_Text => Row < Texts'Length,
                   when Stored => Row < Count (Where, Child),
-                  when others => False))
-   with Pre => Where'Length >= Where_Len;
+                  when others => False));
 
    procedure Write
      (L      : Layout;
@@ -44,13 +40,13 @@ is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Sources (Store, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
    procedure Element
@@ -61,13 +57,13 @@ is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Sources (Store, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
 end Lw.Declared_Write;

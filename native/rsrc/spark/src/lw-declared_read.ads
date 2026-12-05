@@ -27,11 +27,8 @@ is
       Texts : Length;
    end record;
 
-   function Fits_Out (Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Lw.Words; F : Fill) return Boolean is
-     (F.Words <= Words'Length and then F.Texts <= Texts'Length and then Laid_Out (Store'Length, Where));
-
-   function Kept_Out (Before : Lw.Words; After : Lw.Words) return Boolean is (Same_Regions (Before, After)) with
-     Ghost;
+   function Fits_Out (Words : Word_Array; Texts : Text_Array; F : Fill) return Boolean is
+     (F.Words <= Words'Length and then F.Texts <= Texts'Length);
 
    procedure Get_Int (Pool : Bytes; R : in out Reader; C : Coding; Value : out U32) with
      Pre  => Valid (Pool, R),
@@ -58,11 +55,11 @@ is
       Words  : in out Word_Table;
       Texts  : in out Text_Table;
       Store  : in out Bytes;
-      Where  : in out Lw.Words;
+      Where  : in out Region_Map;
       F      : in out Fill)
    with
-     Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, Store, Where, F),
-     Post => Valid (Pool, R) and then Fits_Out (Words, Texts, Store, Where, F) and then Same_Regions (Where'Old, Where)
+     Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
+     Post => Valid (Pool, R) and then Fits_Out (Words, Texts, F)
        and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len;
 
    procedure Add
@@ -71,20 +68,23 @@ is
       Words : in out Word_Table;
       Texts : in out Text_Table;
       Store : in out Bytes;
-      Where : in out Lw.Words;
+      Where : in out Region_Map;
       F     : in out Fill;
       R     : in out Reader)
    with
-     Pre  => Fits_Out (Words, Texts, Store, Where, F),
-     Post => Fits_Out (Words, Texts, Store, Where, F) and then Same_Regions (Where'Old, Where)
-       and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos;
+     Pre  => Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F)
+       and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos
+       and then F.Words >= F'Old.Words and then F.Texts >= F'Old.Texts;
 
-   function Rows_Of (Child : Table_Id; Where : Lw.Words; F : Fill) return Big is
+   function Signature_At (Pool : Bytes; Lo : Big; Len : Big; At_Offset : Big; Lead : U32; Tail : U32) return Boolean
+   with Pre => Fits (Pool'Length, Lo, Len) and then At_Offset >= 0;
+
+   function Rows_Of (Child : Table_Id; Where : Region_Map; F : Fill) return Length is
      (case Child is
         when T_Word => F.Words,
         when T_Text => F.Texts,
         when Stored => Count (Where, Child),
-        when others => 0)
-   with Pre => Where'Length >= Where_Len;
+        when others => 0);
 
 end Lw.Declared_Read;

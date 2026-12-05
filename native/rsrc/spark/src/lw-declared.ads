@@ -4,7 +4,6 @@ with Lw.Store;  use Lw.Store;
 with Lw.Types;  use Lw.Types;
 with Lw.Typed;  use Lw.Typed;
 with Lw.Type_Write; use Lw.Type_Write;
-with Lw.Rules;  use Lw.Rules;
 
 package Lw.Declared with
   Always_Terminates
@@ -35,7 +34,7 @@ is
       Dropped    : in out Bytes;
       Renumber   : in out Lw.Words;
       Store      : in out Bytes;
-      Where      : in out Lw.Words;
+      Where      : in out Region_Map;
       File_Kind  : U32;
       Inner      : Lw.Words;
       Version    : out Lw.Words;
@@ -43,15 +42,14 @@ is
       Typed      : in out Typed_Counts;
       State      : in out Status)
    with
-     Pre  => Pool'Length <= U32_Last and then Laid_Out (Store'Length, Where)
+     Pre  => Pool'Length <= U32_Last
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
        and then Pend_End'Length = Pend_Row'Length
        and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
        and then Typed.Opaques <= Opaques'Length and then Version'Length = Version_Words,
-     Post => Laid_Out (Store'Length, Where)
-       and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+     Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
        and then Typed.Opaques <= Opaques'Length;
@@ -62,7 +60,7 @@ is
       Words      : Word_Table;
       Texts      : Text_Table;
       Store      : Bytes;
-      Where      : Lw.Words;
+      Where      : Region_Map;
       Types      : Type_Table;
       Deviations : Deviation_Table;
       Type_Dev   : Lw.Words;
@@ -72,24 +70,8 @@ is
       Marks      : in out Extent_Table;
       S          : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
-
-   procedure Validate
-     (Sections   : Section_Table;
-      Pool       : Bytes;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Store      : Bytes;
-      Where      : Lw.Words;
-      Types      : Type_Table;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
-      Refused    : out Boolean;
-      Why        : out Refusal)
-   with
-     Pre => Laid_Out (Store'Length, Where);
 
    procedure Extents
      (Sections   : Section_Table;
@@ -97,7 +79,7 @@ is
       Words      : Word_Table;
       Texts      : Text_Table;
       Store      : Bytes;
-      Where      : Lw.Words;
+      Where      : Region_Map;
       Types      : Type_Table;
       Deviations : Deviation_Table;
       Type_Dev   : Lw.Words;
@@ -107,7 +89,7 @@ is
       Count      : in out Big;
       Ok         : out Boolean)
    with
-     Pre  => Laid_Out (Store'Length, Where) and then Count in 0 .. Marks'Length,
+     Pre  => Count in 0 .. Marks'Length,
      Post => Count in 0 .. Marks'Length;
 
 end Lw.Declared;

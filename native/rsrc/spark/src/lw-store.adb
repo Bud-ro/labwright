@@ -1,76 +1,67 @@
 package body Lw.Store is
 
-   function Load (Store : Bytes; Where : Words; T : Stored; R : Big) return Row_Image is
+   function Load (Store : Bytes; Where : Region_Map; T : Stored; R : Big) return Row_Image is
       Image : Row_Image := Blank;
-      Base  : constant Big := Region_Of (Where, T) + R * Row_Size (T);
+      Base  : constant Big := Row_At (Where, T, R);
    begin
-      pragma Assert (R * Row_Size (T) + Row_Size (T) <= Cap (Where, T) * Row_Size (T));
+      if R >= Cap (Where, T) or else Base + Row_Size (T) - 1 > Store'Last then
+         return Image;
+      end if;
       for I in 0 .. Row_Size (T) - 1 loop
          Image (I) := Store (Base + I);
       end loop;
       return Image;
    end Load;
 
-   procedure Save (Store : in out Bytes; Where : Words; T : Stored; R : Big; Image : Row_Image) is
-      Base : constant Big := Region_Of (Where, T) + R * Row_Size (T);
+   procedure Save (Store : in out Bytes; Where : Region_Map; T : Stored; R : Big; Image : Row_Image) is
+      Base : constant Big := Row_At (Where, T, R);
    begin
-      pragma Assert (R * Row_Size (T) + Row_Size (T) <= Cap (Where, T) * Row_Size (T));
+      if R >= Cap (Where, T) or else Base + Row_Size (T) - 1 > Store'Last then
+         return;
+      end if;
       for I in 0 .. Row_Size (T) - 1 loop
          Store (Base + I) := Image (I);
       end loop;
    end Save;
 
-   procedure Append (Store : in out Bytes; Where : in out Words; T : Stored; Image : Row_Image; Ok : out Boolean) is
+   procedure Append (Store : in out Bytes; Where : in out Region_Map; T : Stored; Image : Row_Image; Ok : out Boolean) is
+      E : Extent_Of := Where (T);
    begin
-      Ok := Has_Room (Where, T);
+      Ok := E.Count < E.Cap;
       if Ok then
-         Save (Store, Where, T, Count (Where, T), Image);
-         Where (Slot (T, Filled)) := Where (Slot (T, Filled)) + 1;
+         Save (Store, Where, T, E.Count, Image);
+         E.Count := E.Count + 1;
+         Where (T) := E;
       end if;
    end Append;
 
-   procedure Truncate (Room : Big; Where : in out Words; T : Stored; To : Big) is
-      Old : constant Words := Where with Ghost;
+   procedure Truncate (Where : in out Region_Map; T : Stored; To : Big) is
    begin
-      Where (Slot (T, Filled)) := U32 (To);
-      pragma Assert (for all U in Stored =>
-                       Region_Of (Where, U) = Region_Of (Old, U) and then Cap (Where, U) = Cap (Old, U));
-      pragma Assert (for all U in Stored => (if U /= T then Count (Where, U) = Count (Old, U)));
-      pragma Assert (Count (Where, T) <= Count (Old, T));
-      pragma Assert (for all U in Stored => Placed (Room, Where, U));
+      Where (T).Count := To;
    end Truncate;
 
-   function Pack (L : Place_List) return Place_Desc is
-      D : Place_Desc := (Count => L'Length, Items => [others => (0, 0)]);
-   begin
-      for I in L'Range loop
-         D.Items (I) := L (I);
-      end loop;
-      return D;
-   end Pack;
+   function Extent_From (W : Words; T : Stored) return Extent_Of is
+     ((First => Big (W (Slot (T, Region))), Cap => Big (W (Slot (T, Capacity))), Count => Big (W (Slot (T, Filled))),
+       Stop  => Big (W (Slot (T, Region))) + Big (W (Slot (T, Capacity))) * Row_Size (T)))
+   with Pre => W'Length >= Where_Len;
 
-   function Get (Image : Row_Image; P : Place) return U32 is
-      Value : U32 := 0;
+   procedure From_Words (W : Words; Room : Big; Where : out Region_Map; Ok : out Boolean) is
    begin
-      for I in reverse 0 .. P.Size - 1 loop
-         Value := Value * U8_Modulus + U32 (Image (P.Offset + I));
-      end loop;
-      return Value;
-   end Get;
+      Ok := False;
+      if (for all T in Stored => Placed (Room, Extent_From (W, T))) then
+         Ok := True;
+         Where := [for T in Stored => Extent_From (W, T)];
+         pragma Assert (for all T in Stored => Where (T) = Extent_From (W, T));
+      else
+         Where := [others => (First => 0, Cap => 0, Count => 0, Stop => 0)];
+      end if;
+   end From_Words;
 
-   procedure Set (Image : in out Row_Image; P : Place; Value : U32) is
-      Rest : U32 := Value;
+   procedure Counts_To_Words (Where : Region_Map; W : in out Words) is
    begin
-      for I in 0 .. P.Size - 1 loop
-         Image (P.Offset + I) := U8 (Rest mod U8_Modulus);
-         Rest := Rest / U8_Modulus;
+      for T in Stored loop
+         W (Slot (T, Filled)) := U32 (Where (T).Count);
       end loop;
-   end Set;
-
-   procedure Set_Span (Image : in out Row_Image; Offset : Big; Value : Span) is
-   begin
-      Set (Image, Word_At (Offset), Value.First);
-      Set (Image, Word_At (Offset + Word_Size), Value.Len);
-   end Set_Span;
+   end Counts_To_Words;
 
 end Lw.Store;

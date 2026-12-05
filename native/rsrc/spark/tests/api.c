@@ -693,6 +693,23 @@ static void declared_sections(void) {
   EXPECT(lw_edit_table(e, LW_T_TEXT_BLOCK, rows, 3) == LW_OK);
   EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT && refusal.rule == RULE_SECTION_BODY &&
          refusal.table == LW_T_SECTION && refusal.row == 0);
+  uint32_t nsec = 0;
+  const lw_section *base_secs = lw_rows(d, LW_T_SECTION, &nsec);
+  lw_section secs2[6];
+  memcpy(secs2, base_secs, sizeof secs2);
+  secs2[2].data_order = secs2[1].data_order;
+  EXPECT(lw_edit_begin(d, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_TEXT_BLOCK, rows, 3) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_SECTION, secs2, 6) == LW_OK);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT && refusal.rule == RULE_SECTION_BODY &&
+         refusal.table == LW_T_SECTION && refusal.row == 0);
+  memcpy(rows, tb, sizeof rows);
+  rows[2].section = 1;
+  EXPECT(lw_edit_begin(d, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_TEXT_BLOCK, rows, 3) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_SECTION, secs2, 6) == LW_OK);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT && refusal.rule == RULE_DATA_ORDER &&
+         refusal.table == LW_T_SECTION && refusal.row == 2);
   free(out);
   lw_release(d);
   free(img.p);

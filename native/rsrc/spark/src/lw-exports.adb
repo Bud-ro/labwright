@@ -6,7 +6,7 @@ with Lw.Heap_Frame;
 with Lw.Png;
 with Lw.Emit;
 with Lw.Validate;
-with Lw.Typed_Validate;
+with Lw.Edit_Order;
 with Lw.Type_Write;
 with Lw.Declared;
 with Lw.Sorting;
@@ -20,6 +20,17 @@ package body Lw.Exports is
    function Build_Code (S : Build.Status) return U32 is (U32 (Build.Status'Pos (S)));
 
    function Emit_Code (S : Lw.Emit.Status) return U32 is (U32 (Lw.Emit.Status'Pos (S)));
+
+   procedure Layout_Of (Where : All_Words; Store_Len : U64; Lay : out Lw.Store.Region_Map; Fine : out Boolean) with
+     Post => (if Fine then Counted (Store_Len))
+   is
+   begin
+      Lay := [others => (First => 0, Cap => 0, Count => 0, Stop => 0)];
+      Fine := Counted (Store_Len);
+      if Fine then
+         Lw.Store.From_Words (Where (0 .. Lw.Store.Where_Len - 1), Big (Store_Len), Lay, Fine);
+      end if;
+   end Layout_Of;
 
    function Larger (Left : U64; Right : U64) return U64 is (if Left > Right then Left else Right);
 
@@ -540,6 +551,8 @@ package body Lw.Exports is
    is
       Counts : Tables;
       Typed  : Typed_Counts;
+      Lay    : Lw.Store.Region_Map;
+      Fine   : Boolean;
       Result : Build.Status := Build.Ok;
    begin
       State := Build_Code (Build.No_Room);
@@ -586,9 +599,8 @@ package body Lw.Exports is
          Typed,
          Result);
       if Result = Build.Ok then
-         if not Counted (Store_Len) or else not Counted (Inner_Len)
-           or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
-         then
+         Layout_Of (Where, Store_Len, Lay, Fine);
+         if not Fine or else not Counted (Inner_Len) then
             State := Build_Code (Build.No_Room);
             return;
          end if;
@@ -611,13 +623,14 @@ package body Lw.Exports is
             Dropped (0 .. Last_Of (Opaque_Count)),
             Renumber (0 .. Last_Of (Opaque_Count)),
             Store (0 .. Last_Of (Store_Len)),
-            Where (0 .. Lw.Store.Where_Len - 1),
+            Lay,
             File_Kind,
             Inner (0 .. Last_Of (Inner_Len)),
             Version (0 .. Lw.Declared.Version_Words - 1),
             Counts,
             Typed,
             Result);
+         Lw.Store.Counts_To_Words (Lay, Where (0 .. Lw.Store.Where_Len - 1));
       end if;
       Type_Count := U64 (Counts.Type_Count);
       Word_Count := U64 (Counts.Word_Count);
@@ -728,10 +741,14 @@ package body Lw.Exports is
       Where            : All_Words;
       Owned            : in out All_Bytes;
       Type_Dev         : in out All_Words;
+      Earlier          : U32;
+      Earlier_Why      : Refusal;
       Refused          : out U32;
       Why              : out Refusal)
    is
       Is_Refused : Boolean;
+      Lay        : Lw.Store.Region_Map;
+      Fine       : Boolean;
    begin
       Refused := 1;
       Why := No_Refusal;
@@ -742,7 +759,11 @@ package body Lw.Exports is
       then
          return;
       end if;
-      Lw.Typed_Validate.Check
+      Layout_Of (Where, Store_Len, Lay, Fine);
+      if not Fine then
+         return;
+      end if;
+      Lw.Edit_Order.Check
         (Sections (0 .. Last_Of (Section_Count)),
          Deviations (0 .. Last_Of (Deviation_Count)),
          Type_Rows (0 .. Last_Of (Type_Count)),
@@ -753,30 +774,14 @@ package body Lw.Exports is
          Entries (0 .. Last_Of (Entry_Count)),
          Heap_Types (0 .. Last_Of (Heap_Types_Count)),
          Pool (0 .. Last_Of (Pool_Len)),
+         Store (0 .. Last_Of (Store_Len)),
+         Lay,
          Owned (0 .. Last_Of (Pool_Count + Map_Count + Heap_Types_Count)),
          Type_Dev (0 .. Last_Of (Type_Count)),
+         Earlier /= 0,
+         Earlier_Why,
          Is_Refused,
          Why);
-      if not Is_Refused then
-         if not Counted (Store_Len) or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
-         then
-            Why := No_Refusal;
-            return;
-         end if;
-         Lw.Declared.Validate
-           (Sections (0 .. Last_Of (Section_Count)),
-            Pool (0 .. Last_Of (Pool_Len)),
-            Word_Rows (0 .. Last_Of (Word_Count)),
-            Text_Rows (0 .. Last_Of (Text_Count)),
-            Store (0 .. Last_Of (Store_Len)),
-            Where (0 .. Lw.Store.Where_Len - 1),
-            Type_Rows (0 .. Last_Of (Type_Count)),
-            Deviations (0 .. Last_Of (Deviation_Count)),
-            Type_Dev (0 .. Last_Of (Type_Count)),
-            Pools (0 .. Last_Of (Pool_Count)),
-            Is_Refused,
-            Why);
-      end if;
       Refused := (if Is_Refused then 1 else 0);
    end Validate_Typed;
 
@@ -810,6 +815,8 @@ package body Lw.Exports is
       State            : out U32)
    is
       Encoder  : Lw.Type_Write.Sink;
+      Lay      : Lw.Store.Region_Map;
+      Fine     : Boolean;
       No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
       Row      : Big;
    begin
@@ -833,8 +840,8 @@ package body Lw.Exports is
       end loop;
       Encoder := (Pos => 0, Ok => True, Writing => Target_Cap > 0, Recording => False, Mark_Count => 0);
       if Lw.Store.Is_Stored_Head (Section.Body_Table) then
-         if not Counted (Store_Len) or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
-         then
+         Layout_Of (Where, Store_Len, Lay, Fine);
+         if not Fine then
             return;
          end if;
          Lw.Declared.Encode_Body
@@ -843,7 +850,7 @@ package body Lw.Exports is
             Word_Rows (0 .. Last_Of (Word_Count)),
             Text_Rows (0 .. Last_Of (Text_Count)),
             Store (0 .. Last_Of (Store_Len)),
-            Where (0 .. Lw.Store.Where_Len - 1),
+            Lay,
             Type_Rows (0 .. Last_Of (Type_Count)),
             Deviations (0 .. Last_Of (Deviation_Count)),
             Type_Dev (0 .. Last_Of (Type_Count)),
@@ -927,14 +934,19 @@ package body Lw.Exports is
       Count : Big;
       Ok    : Boolean;
       Row   : Big;
+      Lay   : Lw.Store.Region_Map;
+      Fine  : Boolean;
    begin
       State := Emit_Code (Lw.Emit.Invalid);
       if not (Counted (Section_Count) and then Counted (Type_Count) and then Counted (Word_Count)
               and then Counted (Text_Count) and then Counted (Pool_Count) and then Counted (Deviation_Count)
               and then Counted (Pool_Len) and then Counted (Store_Len) and then Counted (Mark_Cap)
               and then Mark_Count <= Mark_Cap)
-        or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
       then
+         return;
+      end if;
+      Layout_Of (Where, Store_Len, Lay, Fine);
+      if not Fine then
          return;
       end if;
       for T in 0 .. Big (Type_Count) - 1 loop
@@ -953,7 +965,7 @@ package body Lw.Exports is
          Word_Rows (0 .. Last_Of (Word_Count)),
          Text_Rows (0 .. Last_Of (Text_Count)),
          Store (0 .. Last_Of (Store_Len)),
-         Where (0 .. Lw.Store.Where_Len - 1),
+         Lay,
          Type_Rows (0 .. Last_Of (Type_Count)),
          Deviations (0 .. Last_Of (Deviation_Count)),
          Type_Dev (0 .. Last_Of (Type_Count)),

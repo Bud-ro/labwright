@@ -103,7 +103,8 @@ extern void lw_spark_validate_typed(const lw_section *sections, uint64_t section
                                     uint64_t entry_count, const lw_heap_types *heap_types,
                                     uint64_t heap_types_count, const uint8_t *pool, uint64_t pool_len,
                                     const uint8_t *store, uint64_t store_len, const uint32_t *where,
-                                    uint8_t *owned, uint32_t *type_dev, uint32_t *refused, lw_refusal *why);
+                                    uint8_t *owned, uint32_t *type_dev, uint32_t earlier, const lw_refusal *earlier_why,
+                                    uint32_t *refused, lw_refusal *why);
 #define TYPED_ROWS(doc)                                                                                         \
   rows_of(doc, LW_T_TYPE), count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD),         \
       rows_of(doc, LW_T_TEXT), count_of(doc, LW_T_TEXT), rows_of(doc, LW_T_TYPE_POOL),                          \
@@ -1097,15 +1098,17 @@ static lw_status validate(const lw_doc *d, lw_refusal *why, int *refused) {
     *refused = is_refused != 0;
     st = LW_OK;
   }
-  if (st == LW_OK && !*refused) {
+  if (st == LW_OK) {
     uint64_t owners = (uint64_t)count_of(d, LW_T_TYPE_POOL) + count_of(d, LW_T_TYPE_MAP) + count_of(d, LW_T_HEAP_TYPES);
     uint8_t *owned = malloc((size_t)owners + 1);
     uint32_t *type_dev = malloc(((size_t)count_of(d, LW_T_TYPE) + 1) * sizeof *type_dev);
     store sto;
     if (store_of(d, &sto) && owned && type_dev) {
       uint32_t is_refused = 0;
+      lw_refusal earlier = *refused ? *why : (lw_refusal){0, 0, 0, 0};
       lw_spark_validate_typed(rows_of(d, LW_T_SECTION), n, rows_of(d, LW_T_DEVIATION), m, TYPED_ROWS(d),
-                              pool_bytes(d), pool_len(d), sto.bytes, sto.len, sto.where, owned, type_dev, &is_refused, why);
+                              pool_bytes(d), pool_len(d), sto.bytes, sto.len, sto.where, owned, type_dev, *refused, &earlier,
+                              &is_refused, why);
       *refused = is_refused != 0;
     } else {
       st = LW_OUT_OF_MEMORY;

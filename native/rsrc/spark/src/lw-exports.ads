@@ -371,6 +371,8 @@ is
       Where            : All_Words;
       Owned            : in out All_Bytes;
       Type_Dev         : in out All_Words;
+      Earlier          : U32;
+      Earlier_Why      : Refusal;
       Refused          : out U32;
       Why              : out Refusal)
    with Export, Convention => C, External_Name => "lw_spark_validate_typed";

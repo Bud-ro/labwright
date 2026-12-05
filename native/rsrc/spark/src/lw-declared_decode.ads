@@ -25,7 +25,8 @@ is
 
    function Form_Code (Pos : Natural) return U32 is (U32 (Pos));
 
-   procedure Set_Field (Image : in out Row_Image; T : Table_Id; Slot : Natural; Value : U32);
+   procedure Set_Field (Image : in out Row_Image; T : Table_Id; Slot : Natural; Value : U32) with
+     Global => null;
 
    procedure Decode
      (Tag     : U32;
@@ -37,7 +38,7 @@ is
       Words   : in out Word_Table;
       Texts   : in out Text_Table;
       Store   : in out Bytes;
-      Where   : in out Lw.Words;
+      Where   : in out Region_Map;
       F       : in out Fill;
       Head    : out Table_Id;
       Row     : out Big;
@@ -45,7 +46,7 @@ is
       Inline  : out Boolean)
    with
      Pre  => Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
-       and then Fits_Out (Words, Texts, Store, Where, F),
-     Post => Fits_Out (Words, Texts, Store, Where, F) and then Same_Regions (Where'Old, Where);
+       and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F);
 
 end Lw.Declared_Decode;

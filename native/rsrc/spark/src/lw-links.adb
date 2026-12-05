@@ -1,3 +1,4 @@
+with Lw.Row_Places; use Lw.Row_Places;
 with Lw.Rules;            use Lw.Rules;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
 with Lw.Declared_Write;   use Lw.Declared_Write;
@@ -179,6 +180,956 @@ package body Lw.Links is
       return 0;
    end Int_Get;
 
+   type Cursor is record
+      Lo         : Big;
+      Len        : Big;
+      At_Pos     : Big;
+      First_Part : Big;
+      Stopped    : Boolean;
+      Room       : Boolean;
+      Padded     : Boolean;
+      V          : Version_Parts;
+   end record;
+
+   function Same (Before : Cursor; After : Cursor) return Boolean is
+     (After.Lo = Before.Lo and then After.Len = Before.Len and then After.V = Before.V);
+
+   function Inv (Pool : Bytes; C : Cursor; Words : Word_Array; Texts : Text_Array; F : Fill) return Boolean is
+     (Pool'Length <= U32_Last and then Fits (Pool'Length, C.Lo, C.Len) and then C.At_Pos in 0 .. C.Len
+      and then Fits_Out (Words, Texts, F) and then C.First_Part >= 0);
+
+   function Byte_At (Pool : Bytes; C : Cursor; K : Big) return Big is (Big (Pool (C.Lo + K))) with
+     Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 1;
+
+   function Be16_At (Pool : Bytes; C : Cursor; K : Big) return Big is (Byte_At (Pool, C, K) * 2 ** 8 + Byte_At (Pool, C, K + 1)) with
+     Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 2;
+
+   function Be32_At (Pool : Bytes; C : Cursor; K : Big) return Big is (Be16_At (Pool, C, K) * 2 ** 16 + Be16_At (Pool, C, K + 2)) with
+     Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 4;
+
+   function Need (C : Cursor; N : Big) return Boolean is (not C.Stopped and then N >= 0 and then N <= C.Len - C.At_Pos) with
+     Pre => C.At_Pos in 0 .. C.Len;
+
+   function Here (C : Cursor; K : Big; N : Big) return Span is ((First => U32 (C.Lo + K), Len => U32 (N))) with
+     Pre => C.Lo in 0 .. U32_Last and then C.Lo + C.Len <= U32_Last and then K >= 0 and then N >= 0 and then K + N <= C.Len;
+
+   procedure Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; Value : U32; Extent : U32; Content : Span; Skipped : Span) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then C.At_Pos = C'Old.At_Pos
+   is
+      Image : Row_Image := Blank;
+      Ok    : Boolean;
+   begin
+      C.Padded := False;
+      Set_Field (Image, T_Link_Part, Kind_F, U32 (Part_Kind'Pos (Kind_Of (S))));
+      Set_Field (Image, T_Link_Part, Slot_F, U32 (Slot'Pos (S)));
+      Set_Field (Image, T_Link_Part, Value_F, Value);
+      Set_Field (Image, T_Link_Part, Extent_F, Extent);
+      Span_Put (Image, T_Link_Part, Bytes_F, Content);
+      Span_Put (Image, T_Link_Part, Skipped_F, Skipped);
+      Append (Store, Where, T_Link_Part, Image, Ok);
+      if not Ok then
+         C.Stopped := True;
+         C.Room := False;
+      end if;
+   end Part;
+
+   procedure Skip (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; N : Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Last  : Big;
+      Image : Row_Image;
+      Gone  : Span;
+   begin
+      if not Need (C, N) then
+         C.Stopped := True;
+         return;
+      end if;
+      if N = 0 then
+         return;
+      end if;
+      Last := Count (Where, T_Link_Part) - 1;
+      if not C.Padded and then Pad_Of (S) = 0 and then Last >= C.First_Part and then Last >= 0 then
+         Image := Load (Store, Where, T_Link_Part, Last);
+         Gone := Span_Get (Image, T_Link_Part, Skipped_F);
+         if Int_Get (Image, T_Link_Part, Kind_F) = U32 (Part_Kind'Pos (Skip_Part))
+           and then Big (Gone.First) + Big (Gone.Len) = C.Lo + C.At_Pos and then Big (Gone.Len) + N <= U32_Last
+         then
+            Gone.Len := Gone.Len + U32 (N);
+            Span_Put (Image, T_Link_Part, Skipped_F, Gone);
+            Save (Store, Where, T_Link_Part, Last, Image);
+            C.At_Pos := C.At_Pos + N;
+            return;
+         end if;
+      end if;
+      Part (Pool, C, Words, Texts, Store, Where, F, S, 0, 0, Empty, Here (C, C.At_Pos, N));
+      C.At_Pos := C.At_Pos + N;
+   end Skip;
+
+   procedure Number (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; Width : Big; Value : out Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Width in 1 .. Word,
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then Value in 0 .. U32_Last
+   is
+   begin
+      Value := 0;
+      if not Need (C, Width) then
+         C.Stopped := True;
+         return;
+      end if;
+      for K in 0 .. Width - 1 loop
+         pragma Loop_Invariant (Value in 0 .. 2 ** (8 * Natural (K)) - 1);
+         Value := Value * 2 ** 8 + Byte_At (Pool, C, C.At_Pos + K);
+      end loop;
+      Part (Pool, C, Words, Texts, Store, Where, F, S, U32 (Value), U32 (Width), Empty, Empty);
+      C.At_Pos := C.At_Pos + Width;
+   end Number;
+
+   procedure Number (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; Width : Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Width in 1 .. Word,
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Ignored : Big;
+   begin
+      Number (Pool, C, Words, Texts, Store, Where, F, S, Width, Ignored);
+   end Number;
+
+   procedure Word_Here (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; F : Fill; Value : out Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then Value in 0 .. U32_Last and then C.At_Pos = C'Old.At_Pos
+   is
+   begin
+      Value := 0;
+      if not Need (C, Word) then
+         C.Stopped := True;
+         return;
+      end if;
+      Value := Be32_At (Pool, C, C.At_Pos);
+   end Word_Here;
+
+   procedure Pad (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; F : Fill; Alignment : Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Alignment in 1 .. Word,
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Over : constant Big := C.At_Pos mod Alignment;
+   begin
+      if Over /= 0 then
+         if not Need (C, Alignment - Over) then
+            C.Stopped := True;
+            return;
+         end if;
+         for K in 0 .. Alignment - Over - 1 loop
+            if Byte_At (Pool, C, C.At_Pos + K) /= 0 then
+               C.Stopped := True;
+               return;
+            end if;
+         end loop;
+         C.At_Pos := C.At_Pos + Alignment - Over;
+      end if;
+      C.Padded := True;
+   end Pad;
+
+   procedure Add_Texts (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; N : Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Image : Row_Image;
+      L     : Big;
+      R     : Reader := (Lo => C.Lo, Len => C.Len, At_Pos => 0, Ok => True, Room => True);
+   begin
+      for K in 1 .. N loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         exit when C.Stopped;
+         if not Need (C, 1) then
+            C.Stopped := True;
+            return;
+         end if;
+         L := Byte_At (Pool, C, C.At_Pos);
+         if not Need (C, 1 + L) then
+            C.Stopped := True;
+            return;
+         end if;
+         Image := Blank;
+         Set_Span (Image, 0, Here (C, C.At_Pos + 1, L));
+         Add (T_Text, Image, Words, Texts, Store, Where, F, R);
+         if not R.Ok then
+            C.Stopped := True;
+            C.Room := False;
+            return;
+         end if;
+         C.At_Pos := C.At_Pos + 1 + L;
+      end loop;
+   end Add_Texts;
+
+   procedure Qualified_Name (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; S : Slot) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N     : Big;
+      First : constant Big := F.Texts;
+   begin
+      Word_Here (Pool, C, Words, Texts, F, N);
+      if C.Stopped or else N > Max_Names then
+         C.Stopped := True;
+         return;
+      end if;
+      C.At_Pos := C.At_Pos + Word;
+      Add_Texts (Pool, C, Words, Texts, Store, Where, F, N);
+      if not C.Stopped then
+         Part (Pool, C, Words, Texts, Store, Where, F, S, U32 (First), U32 (N), Empty, Empty);
+      end if;
+   end Qualified_Name;
+
+   procedure Pascal_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      L : Big;
+   begin
+      if not Need (C, 1) then
+         C.Stopped := True;
+         return;
+      end if;
+      L := Byte_At (Pool, C, C.At_Pos);
+      if not Need (C, 1 + L) then
+         C.Stopped := True;
+         return;
+      end if;
+      Part (Pool, C, Words, Texts, Store, Where, F, S, 0, 0, Here (C, C.At_Pos + 1, L), Empty);
+      C.At_Pos := C.At_Pos + 1 + L;
+   end Pascal_Part;
+
+   procedure Member_Name (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N     : Big;
+      First : constant Big := F.Texts;
+      Outer : Big;
+   begin
+      Word_Here (Pool, C, Words, Texts, F, N);
+      if C.Stopped or else N < Member_Elements or else N > Max_Names then
+         C.Stopped := True;
+         return;
+      end if;
+      C.At_Pos := C.At_Pos + Word;
+      Add_Texts (Pool, C, Words, Texts, Store, Where, F, N - Member_Elements);
+      if C.Stopped then
+         return;
+      end if;
+      Part (Pool, C, Words, Texts, Store, Where, F, Member_Owners, U32 (First), U32 (N - Member_Elements), Empty, Empty);
+      if not Need (C, 1 + Member_Head) then
+         C.Stopped := True;
+         return;
+      end if;
+      Outer := Byte_At (Pool, C, C.At_Pos);
+      if Outer < Member_Head or else Byte_At (Pool, C, C.At_Pos + Member_Head) /= Outer - Member_Head
+        or else not Need (C, 1 + Outer)
+      then
+         C.Stopped := True;
+         return;
+      end if;
+      Number (Pool, C, Words, Texts, Store, Where, F, Member_Length, 1);
+      Number (Pool, C, Words, Texts, Store, Where, F, Member_Tag, 1);
+      Pascal_Part (Pool, C, Words, Texts, Store, Where, F, Member_Name);
+   end Member_Name;
+
+   procedure Path_Record (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Stated : Big;
+      Magic  : Big;
+   begin
+      if not Need (C, Magic_Len + Word) then
+         C.Stopped := True;
+         return;
+      end if;
+      Magic := Be32_At (Pool, C, C.At_Pos);
+      if Magic /= Big (Path_Forms (1)) and then Magic /= Big (Path_Forms (2)) and then Magic /= Big (Path_Forms (3)) then
+         C.Stopped := True;
+         return;
+      end if;
+      Stated := Be32_At (Pool, C, C.At_Pos + Magic_Len);
+      if not Need (C, Magic_Len + Word + Stated) then
+         C.Stopped := True;
+         return;
+      end if;
+      Part (Pool, C, Words, Texts, Store, Where, F, S, U32 (Magic), 0, Here (C, C.At_Pos + Magic_Len + Word, Stated), Empty);
+      C.At_Pos := C.At_Pos + Magic_Len + Word + Stated;
+      if Stated = 0 then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Path_Empty_Tail, Empty_Tail);
+      end if;
+   end Path_Record;
+
+   procedure Pascal_Padded_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      L     : Big;
+      Total : Big;
+   begin
+      if not Need (C, 1) then
+         C.Stopped := True;
+         return;
+      end if;
+      L := Byte_At (Pool, C, C.At_Pos);
+      Total := 1 + L + (if L mod 2 = 0 then 1 else 0);
+      if not Need (C, Total) then
+         C.Stopped := True;
+         return;
+      end if;
+      if L mod 2 = 0 and then Byte_At (Pool, C, C.At_Pos + 1 + L) /= 0 then
+         C.Stopped := True;
+         return;
+      end if;
+      Part (Pool, C, Words, Texts, Store, Where, F, S, 0, 0, Here (C, C.At_Pos + 1, L), Empty);
+      C.At_Pos := C.At_Pos + Total;
+   end Pascal_Padded_Part;
+
+   procedure String_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N : Big;
+   begin
+      Word_Here (Pool, C, Words, Texts, F, N);
+      if C.Stopped or else N > Max_String or else not Need (C, Word + N) then
+         C.Stopped := True;
+         return;
+      end if;
+      Part (Pool, C, Words, Texts, Store, Where, F, String_Slot, 0, 0, Here (C, C.At_Pos + Word, N), Empty);
+      C.At_Pos := C.At_Pos + Word + N;
+   end String_Part;
+
+   procedure Two_Word_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      if not Need (C, Half) then
+         C.Stopped := True;
+         return;
+      end if;
+      Number (Pool, C, Words, Texts, Store, Where, F, S, (if Be16_At (Pool, C, C.At_Pos) >= Two_Word_Wide then Word else Half));
+   end Two_Word_Part;
+
+   procedure Boolean_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Number (Pool, C, Words, Texts, Store, Where, F, Boolean_Slot, (if From (C.V, 4, 5, 0) then 1 else Half));
+   end Boolean_Part;
+
+   procedure Count_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; N : out Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then N in 0 .. Max_Names
+   is
+   begin
+      Number (Pool, C, Words, Texts, Store, Where, F, Count_Slot, Word, N);
+      if N > Max_Names then
+         C.Stopped := True;
+         N := 0;
+      end if;
+   end Count_Part;
+
+   procedure Offsets_Part (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; S : Slot) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N     : Big;
+      First : constant Big := F.Words;
+      Image : Row_Image;
+      R     : Reader := (Lo => C.Lo, Len => C.Len, At_Pos => 0, Ok => True, Room => True);
+   begin
+      Word_Here (Pool, C, Words, Texts, F, N);
+      if C.Stopped or else N > Max_Offsets or else not Need (C, Word + Word * N) then
+         C.Stopped := True;
+         return;
+      end if;
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then C.At_Pos = C'Loop_Entry.At_Pos);
+         Image := Blank;
+         Set (Image, Word_At (0), U32 (Be32_At (Pool, C, C.At_Pos + Word + Word * K)));
+         Add (T_Word, Image, Words, Texts, Store, Where, F, R);
+         if not R.Ok then
+            C.Stopped := True;
+            C.Room := False;
+            return;
+         end if;
+      end loop;
+      Part (Pool, C, Words, Texts, Store, Where, F, S, U32 (First), U32 (N), Empty, Empty);
+      C.At_Pos := C.At_Pos + Word + Word * N;
+   end Offsets_Part;
+
+   procedure Basic_Path_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Pad (Pool, C, Words, Texts, F, Half);
+      Path_Record (Pool, C, Words, Texts, Store, Where, F, Basic_Path);
+      if From (C.V, 8, 6, 0) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Basic_Tail, Word);
+      elsif From (C.V, 8, 5, 0) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Basic_Tail, 1);
+      end if;
+   end Basic_Path_Part;
+
+   procedure Basic (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Pad (Pool, C, Words, Texts, F, Word);
+      Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Basic_Name);
+      Basic_Path_Part (Pool, C, Words, Texts, Store, Where, F);
+   end Basic;
+
+   procedure Member_Basic (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Pad (Pool, C, Words, Texts, F, Word);
+      Member_Name (Pool, C, Words, Texts, Store, Where, F);
+      Basic_Path_Part (Pool, C, Words, Texts, Store, Where, F);
+   end Member_Basic;
+
+   procedure Vi_Reference_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Flag_Value : Big := Unreferenced;
+   begin
+      if From (C.V, 14, 0, 0) then
+         Number (Pool, C, Words, Texts, Store, Where, F, Vi_Reference_Flag, 1, Flag_Value);
+      end if;
+      if Flag_Value /= Unreferenced then
+         return;
+      end if;
+      if From (C.V, 8, 0, 0) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Vi_Reference, 12);
+      end if;
+      if From (C.V, 6, 0, 0) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Vi_Reference, 12);
+      end if;
+   end Vi_Reference_Part;
+
+   procedure Typed (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      if not From (C.V, 8, 0, 0) then
+         C.Stopped := True;
+         return;
+      end if;
+      Basic (Pool, C, Words, Texts, Store, Where, F);
+      Two_Word_Part (Pool, C, Words, Texts, Store, Where, F, Two_Word);
+      Vi_Reference_Part (Pool, C, Words, Texts, Store, Where, F);
+      if From (C.V, 12, 0, 0) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Typed_Tail, Word);
+      end if;
+   end Typed;
+
+   procedure Offset_Save (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Typed (Pool, C, Words, Texts, Store, Where, F);
+      if From (C.V, 8, 2, 0) then
+         Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
+      end if;
+   end Offset_Save;
+
+   procedure Heap_To_Vi (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+      if not From (C.V, 8, 6, 0) then
+         Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Legacy_Offsets);
+      end if;
+      if From (C.V, 8, 2, 0) then
+         Path_Record (Pool, C, Words, Texts, Store, Where, F, Heap_Path);
+      end if;
+   end Heap_To_Vi;
+
+   procedure Class_Chain (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N, M : Big;
+   begin
+      Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
+      for K in 1 .. N loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         exit when C.Stopped;
+         Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
+         Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
+         Count_Part (Pool, C, Words, Texts, Store, Where, F, M);
+         for J in 1 .. M loop
+            pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+            exit when C.Stopped;
+            Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
+            Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
+         end loop;
+      end loop;
+   end Class_Chain;
+
+   procedure Api_Cache_Part (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N : Big;
+   begin
+      Pad (Pool, C, Words, Texts, F, Word);
+      Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache_Head, (if From (C.V, 8, 0, 0) then 8 else Word));
+      if not From (C.V, 8, 0, 4) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, Word);
+      end if;
+      Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+      if From (C.V, 8, 1, 0) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+      end if;
+      if From (C.V, 9, 0, 0) then
+         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+      end if;
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      if C.V.Major >= 16 then
+         Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
+         for K in 1 .. N loop
+            pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+            exit when C.Stopped;
+            Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
+            Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
+            Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+         end loop;
+         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+      end if;
+      if C.V.Major >= 20 then
+         Class_Chain (Pool, C, Words, Texts, Store, Where, F);
+      end if;
+   end Api_Cache_Part;
+
+   procedure Type_Descriptors (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N    : Big;
+      Size : Big;
+      Top  : Big;
+   begin
+      Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
+      for K in 1 .. N loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         exit when C.Stopped;
+         if not Need (C, Half) then
+            C.Stopped := True;
+            return;
+         end if;
+         Size := Be16_At (Pool, C, C.At_Pos);
+         if Size < Word then
+            C.Stopped := True;
+            return;
+         end if;
+         Skip (Pool, C, Words, Texts, Store, Where, F, Type_Descriptor, Size);
+      end loop;
+      if not Need (C, Half) then
+         C.Stopped := True;
+         return;
+      end if;
+      Top := Be16_At (Pool, C, C.At_Pos);
+      Two_Word_Part (Pool, C, Words, Texts, Store, Where, F, Top_Index);
+      if Top /= 0 then
+         Two_Word_Part (Pool, C, Words, Texts, Store, Where, F, Two_Word);
+      end if;
+   end Type_Descriptors;
+
+   procedure Heap_To_File (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Basic (Pool, C, Words, Texts, Store, Where, F);
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      Pad (Pool, C, Words, Texts, F, Word);
+      Skip (Pool, C, Words, Texts, Store, Where, F, File_Tail, Word);
+      Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
+   end Heap_To_File;
+
+   procedure Heap_To_Resource_File (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      N : Big;
+   begin
+      Heap_To_File (Pool, C, Words, Texts, Store, Where, F);
+      Count_Part (Pool, C, Words, Texts, Store, Where, F, N);
+      for K in 1 .. N loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         exit when C.Stopped;
+         Type_Descriptors (Pool, C, Words, Texts, Store, Where, F);
+         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      end loop;
+   end Heap_To_Resource_File;
+
+   procedure Assembly_Path_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      if not From (C.V, 10, 0, 0) then
+         return;
+      end if;
+      Pad (Pool, C, Words, Texts, F, Half);
+      Path_Record (Pool, C, Words, Texts, Store, Where, F, Assembly_Path);
+   end Assembly_Path_Part;
+
+   procedure Heap_To_Assembly (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+      if From (C.V, 8, 5, 0) then
+         Assembly_Path_Part (Pool, C, Words, Texts, Store, Where, F);
+         return;
+      end if;
+      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      for K in 1 .. 4 loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         Pascal_Part (Pool, C, Words, Texts, Store, Where, F, Assembly_Name);
+      end loop;
+      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+   end Heap_To_Assembly;
+
+   procedure External_Io (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Heap : Boolean) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Basic (Pool, C, Words, Texts, Store, Where, F);
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      if Heap then
+         Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
+      end if;
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
+   end External_Io;
+
+   procedure Variable (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Heap : Boolean) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Basic (Pool, C, Words, Texts, Store, Where, F);
+      for K in 1 .. 3 loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F));
+         String_Part (Pool, C, Words, Texts, Store, Where, F);
+      end loop;
+      if Heap then
+         Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
+      end if;
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 16);
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+   end Variable;
+
+   procedure Heap_Api (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      Member_Basic (Pool, C, Words, Texts, Store, Where, F);
+      if From (C.V, 8, 0, 3) then
+         Api_Cache_Part (Pool, C, Words, Texts, Store, Where, F);
+      end if;
+      Pad (Pool, C, Words, Texts, F, Word);
+      Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Heap_Api_Offsets);
+   end Heap_Api;
+
+   procedure Compile_Symbol (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      String_Part (Pool, C, Words, Texts, Store, Where, F);
+      Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
+   end Compile_Symbol;
+
+   procedure External_Function (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      if not From (C.V, 8, 0, 3) then
+         Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+         return;
+      end if;
+      Basic (Pool, C, Words, Texts, Store, Where, F);
+      Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
+      Pascal_Padded_Part (Pool, C, Words, Texts, Store, Where, F, Function_Name);
+      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Half);
+      if From (C.V, 11, 0, 3) then
+         Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
+      end if;
+   end External_Function;
+
+   procedure Entry_Body (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Kind : U32) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Flag_Value : Big;
+   begin
+      if Kind = Kind_Vilb or else Kind = Kind_Ivov then
+         Basic (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Iuvi then
+         if From (C.V, 8, 2, 0) then
+            Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
+         else
+            Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+         end if;
+         if From (C.V, 8, 0, 0) then
+            Pascal_Padded_Part (Pool, C, Words, Texts, Store, Where, F, Sub_Vi_Name);
+         end if;
+      elsif Kind = Kind_Vivi then
+         Typed (Pool, C, Words, Texts, Store, Where, F);
+         if From (C.V, 10, 0, 0) then
+            Number (Pool, C, Words, Texts, Store, Where, F, Flag, 1, Flag_Value);
+            if not C.Stopped and then Flag_Value /= 0 then
+               Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 36);
+            end if;
+         end if;
+      elsif Kind = Kind_Vicc or else Kind = Kind_Vipv or else Kind = Kind_Vipr or else Kind = Kind_Viav then
+         Typed (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Bsvr then
+         Typed (Pool, C, Words, Texts, Store, Where, F);
+         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      elsif Kind = Kind_Tdcc or else Kind = Kind_Pupv or else Kind = Kind_Svvi then
+         Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Xnvi then
+         Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
+         String_Part (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Viiv then
+         Typed (Pool, C, Words, Texts, Store, Where, F);
+         Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
+         Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
+         Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Iuiv then
+         Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
+         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Half);
+      elsif Kind = Kind_V2cc then
+         Basic (Pool, C, Words, Texts, Store, Where, F);
+         Compile_Symbol (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_H2cc then
+         Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+         Compile_Symbol (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Dssv or else Kind = Kind_Dsvr or else Kind = Kind_Dssc or else Kind = Kind_Nscr then
+         Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Dsds then
+         Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+         if From (C.V, 8, 6, 0) then
+            Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
+         end if;
+      elsif Kind = Kind_Dsef or else Kind = Kind_Nexf then
+         External_Function (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Xnxi or else Kind = Kind_Xcxi or else Kind = Kind_Hxci then
+         Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+         if From (C.V, 8, 6, 0) then
+            Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 12);
+         end if;
+      elsif Kind = Kind_Vixn or else Kind = Kind_Vixc then
+         if From (C.V, 8, 0, 0) then
+            Basic (Pool, C, Words, Texts, Store, Where, F);
+         else
+            Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+         end if;
+         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 12);
+      elsif Kind = Kind_Vigv then
+         Typed (Pool, C, Words, Texts, Store, Where, F);
+         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 36);
+      elsif Kind = Kind_Gugv then
+         Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
+         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 38);
+      elsif Kind = Kind_Eivr then
+         External_Io (Pool, C, Words, Texts, Store, Where, F, False);
+      elsif Kind = Kind_Hper then
+         External_Io (Pool, C, Words, Texts, Store, Where, F, True);
+      elsif Kind = Kind_Fppi or else Kind = Kind_Ddpi or else Kind = Kind_Vrpi or else Kind = Kind_Tcpi
+        or else Kind = Kind_Dyom or else Kind = Kind_Pnom or else Kind = Kind_Drpi or else Kind = Kind_Dopi
+      then
+         Heap_Api (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Vipi or else Kind = Kind_Rvpi then
+         Member_Basic (Pool, C, Words, Texts, Store, Where, F);
+         Api_Cache_Part (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Rcfl then
+         Heap_To_Resource_File (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Axvt or else Kind = Kind_Axdt then
+         Offset_Save (Pool, C, Words, Texts, Store, Where, F);
+         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 40);
+      elsif Kind = Kind_Dnda or else Kind = Kind_Dncl then
+         Heap_To_Assembly (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Dnva or else Kind = Kind_Dnvc then
+         Basic (Pool, C, Words, Texts, Store, Where, F);
+         Assembly_Path_Part (Pool, C, Words, Texts, Store, Where, F);
+      elsif Kind = Kind_Vivr then
+         Variable (Pool, C, Words, Texts, Store, Where, F, False);
+      elsif Kind = Kind_Hpvr then
+         Variable (Pool, C, Words, Texts, Store, Where, F, True);
+      else
+         C.Stopped := True;
+      end if;
+   end Entry_Body;
+
+   type Marks_Of is record
+      Links : Big;
+      Parts : Big;
+      Texts : Big;
+      Words : Big;
+   end record;
+
+   function Mark_Now (Where : Region_Map; F : Fill) return Marks_Of is
+     ((Links => Count (Where, T_Link), Parts => Count (Where, T_Link_Part), Texts => F.Texts, Words => F.Words));
+
+   procedure Restore (Pool : Bytes; C : Cursor; Words : Word_Table; Texts : Text_Table; Where : in out Region_Map; F : in out Fill; M : Marks_Of) with
+     Pre  => Inv (Pool, C, Words, Texts, F),
+     Post => Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      if M.Links in 0 .. Count (Where, T_Link) then
+         Truncate (Where, T_Link, M.Links);
+      end if;
+      if M.Parts in 0 .. Count (Where, T_Link_Part) then
+         Truncate (Where, T_Link_Part, M.Parts);
+      end if;
+      if M.Texts in 0 .. F.Texts then
+         F.Texts := M.Texts;
+      end if;
+      if M.Words in 0 .. F.Words then
+         F.Words := M.Words;
+      end if;
+   end Restore;
+
+   procedure One (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Last : Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Last in 0 .. C.Len,
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Kind   : U32;
+      Parts  : Big;
+      Image  : Row_Image := Blank;
+      Ok     : Boolean;
+   begin
+      if Last - C.At_Pos < Entry_Head or else C.At_Pos > Last or else not Need (C, Entry_Head) then
+         C.Stopped := True;
+         return;
+      end if;
+      if Be16_At (Pool, C, C.At_Pos) /= Entry_Format then
+         C.Stopped := True;
+         return;
+      end if;
+      Kind := U32 (Be32_At (Pool, C, C.At_Pos + Half));
+      C.At_Pos := C.At_Pos + Entry_Head;
+      Parts := Count (Where, T_Link_Part);
+      C.First_Part := Parts;
+      C.Padded := False;
+      Entry_Body (Pool, C, Words, Texts, Store, Where, F, Kind);
+      if C.Stopped or else C.At_Pos > Last then
+         C.Stopped := True;
+         return;
+      end if;
+      Set_Field (Image, T_Link, Link_Kind_F, Kind);
+      Set (Image, Word_At (Places (T_Link).Items (Link_Parts_F).Offset), U32 (Parts));
+      Set (Image, Word_At (Places (T_Link).Items (Link_Parts_F).Offset + Word_Size),
+           U32 (Count (Where, T_Link_Part) - Parts));
+      Append (Store, Where, T_Link, Image, Ok);
+      if not Ok then
+         C.Stopped := True;
+         C.Room := False;
+      end if;
+   end One;
+
+   procedure Walk (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Entries : Big; Start : Big; Done : out Big; Stop : out Big; Found : out Boolean) with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Start in 0 .. C.Len and then C.Len >= Terminator_Len,
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then Done in 0 .. Max_Entries
+   is
+      Last      : constant Big := C.Len - Terminator_Len;
+      Entry_At  : Big;
+      Last_At   : Big := Start;
+      M         : Marks_Of;
+      Last_Mark : Marks_Of;
+   begin
+      Done := 0;
+      Stop := -1;
+      Found := False;
+      if Start > Last or else Entries > Max_Entries then
+         return;
+      end if;
+      C.At_Pos := Start;
+      Last_Mark := Mark_Now (Where, F);
+      for K in 1 .. Entries loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Done in 0 .. K - 1 and then C.Room);
+         Entry_At := C.At_Pos;
+         M := Mark_Now (Where, F);
+         One (Pool, C, Words, Texts, Store, Where, F, Last);
+         if C.Stopped then
+            if not C.Room then
+               return;
+            end if;
+            C.Stopped := False;
+            Restore (Pool, C, Words, Texts, Where, F, M);
+            if Done = 0 then
+               return;
+            end if;
+            Stop := Entry_At;
+            Found := True;
+            return;
+         end if;
+         Last_At := Entry_At;
+         Last_Mark := M;
+         Done := Done + 1;
+      end loop;
+      if C.At_Pos = Last then
+         Found := True;
+         return;
+      end if;
+      if Done <= 1 then
+         return;
+      end if;
+      Restore (Pool, C, Words, Texts, Where, F, Last_Mark);
+      Done := Done - 1;
+      Stop := Last_At;
+      Found := True;
+   end Walk;
+
+   procedure Deviate
+     (C : in out Cursor; Deviations : in out Deviation_Table; Dev_Count : in out Big; Rule_Of : Rule; Index : Big;
+      Content : Span)
+   with
+     Pre  => Dev_Count in 0 .. Deviations'Length,
+     Post => Dev_Count in 0 .. Deviations'Length
+   is
+   begin
+      if Dev_Count >= Deviations'Length or else Index not in 0 .. U32_Last then
+         C.Room := False;
+         return;
+      end if;
+      Deviations (Dev_Count) :=
+        (Rule => Code (Rule_Of), Table => Code (T_Link_List), Row => U32 (Index), Content => Content);
+      Dev_Count := Dev_Count + 1;
+   end Deviate;
+
+
    procedure Decode
      (Pool       : Bytes;
       Lo         : Big;
@@ -189,7 +1140,7 @@ package body Lw.Links is
       Words      : in out Word_Table;
       Texts      : in out Text_Table;
       Store      : in out Bytes;
-      Where      : in out Lw.Words;
+      Where      : in out Region_Map;
       F          : in out Fill;
       Deviations : in out Deviation_Table;
       Dev_Count  : in out Big;
@@ -197,948 +1148,9 @@ package body Lw.Links is
       Stop_At    : out Big;
       Result     : out Outcome)
    is
-      V          : constant Version_Parts := Version_Of (Version);
-      At_Pos     : Big := 0;
-      Stopped    : Boolean := False;
-      Room       : Boolean := True;
-      Padded     : Boolean := False;
-      First_Part : Big := 0;
-      Where_0    : constant Lw.Words := Where with Ghost;
-
-      function Inv return Boolean is
-        (At_Pos in 0 .. Len and then Fits_Out (Words, Texts, Store, Where, F) and then Same_Regions (Where_0, Where)
-         and then First_Part >= 0)
-      with Ghost;
-
-      function Byte_At (K : Big) return Big is (Big (Pool (Lo + K))) with
-        Pre => K in 0 .. Len - 1;
-
-      function Be16_At (K : Big) return Big is (Byte_At (K) * 2 ** 8 + Byte_At (K + 1)) with
-        Pre => K in 0 .. Len - 2;
-
-      function Be32_At (K : Big) return Big is (Be16_At (K) * 2 ** 16 + Be16_At (K + 2)) with
-        Pre => K in 0 .. Len - 4;
-
-      function Need (N : Big) return Boolean is (not Stopped and then N >= 0 and then N <= Len - At_Pos) with
-        Pre => At_Pos in 0 .. Len;
-
-      function Here (K : Big; N : Big) return Span is ((First => U32 (Lo + K), Len => U32 (N))) with
-        Pre => K >= 0 and then N >= 0 and then K + N <= Len;
-
-      procedure Part (S : Slot; Value : U32; Extent : U32; Content : Span; Skipped : Span) with
-        Pre  => Inv,
-        Post => Inv and then At_Pos = At_Pos'Old
-      is
-         Image : Row_Image := Blank;
-         Ok    : Boolean;
-      begin
-         Padded := False;
-         Set_Field (Image, T_Link_Part, Kind_F, U32 (Part_Kind'Pos (Kind_Of (S))));
-         Set_Field (Image, T_Link_Part, Slot_F, U32 (Slot'Pos (S)));
-         Set_Field (Image, T_Link_Part, Value_F, Value);
-         Set_Field (Image, T_Link_Part, Extent_F, Extent);
-         Span_Put (Image, T_Link_Part, Bytes_F, Content);
-         Span_Put (Image, T_Link_Part, Skipped_F, Skipped);
-         Append (Store, Where, T_Link_Part, Image, Ok);
-         if not Ok then
-            Stopped := True;
-            Room := False;
-         end if;
-      end Part;
-
-      procedure Skip (S : Slot; N : Big) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         Last  : Big;
-         Image : Row_Image;
-         Gone  : Span;
-      begin
-         if not Need (N) then
-            Stopped := True;
-            return;
-         end if;
-         if N = 0 then
-            return;
-         end if;
-         Last := Count (Where, T_Link_Part) - 1;
-         if not Padded and then Pad_Of (S) = 0 and then Last >= First_Part and then Last >= 0 then
-            Image := Load (Store, Where, T_Link_Part, Last);
-            Gone := Span_Get (Image, T_Link_Part, Skipped_F);
-            if Int_Get (Image, T_Link_Part, Kind_F) = U32 (Part_Kind'Pos (Skip_Part))
-              and then Big (Gone.First) + Big (Gone.Len) = Lo + At_Pos and then Big (Gone.Len) + N <= U32_Last
-            then
-               Gone.Len := Gone.Len + U32 (N);
-               Span_Put (Image, T_Link_Part, Skipped_F, Gone);
-               Save (Store, Where, T_Link_Part, Last, Image);
-               At_Pos := At_Pos + N;
-               return;
-            end if;
-         end if;
-         Part (S, 0, 0, Empty, Here (At_Pos, N));
-         At_Pos := At_Pos + N;
-      end Skip;
-
-      procedure Number (S : Slot; Width : Big; Value : out Big) with
-        Pre  => Inv and then Width in 1 .. Word,
-        Post => Inv and then Value in 0 .. U32_Last
-      is
-      begin
-         Value := 0;
-         if not Need (Width) then
-            Stopped := True;
-            return;
-         end if;
-         for K in 0 .. Width - 1 loop
-            pragma Loop_Invariant (Value in 0 .. 2 ** (8 * Natural (K)) - 1);
-            Value := Value * 2 ** 8 + Byte_At (At_Pos + K);
-         end loop;
-         Part (S, U32 (Value), U32 (Width), Empty, Empty);
-         At_Pos := At_Pos + Width;
-      end Number;
-
-      procedure Number (S : Slot; Width : Big) with
-        Pre  => Inv and then Width in 1 .. Word,
-        Post => Inv
-      is
-         Ignored : Big;
-      begin
-         Number (S, Width, Ignored);
-      end Number;
-
-      procedure Word_Here (Value : out Big) with
-        Pre  => Inv,
-        Post => Inv and then Value in 0 .. U32_Last and then At_Pos = At_Pos'Old
-      is
-      begin
-         Value := 0;
-         if not Need (Word) then
-            Stopped := True;
-            return;
-         end if;
-         Value := Be32_At (At_Pos);
-      end Word_Here;
-
-      procedure Pad (Alignment : Big) with
-        Pre  => Inv and then Alignment in 1 .. Word,
-        Post => Inv
-      is
-         Over : constant Big := At_Pos mod Alignment;
-      begin
-         if Over /= 0 then
-            if not Need (Alignment - Over) then
-               Stopped := True;
-               return;
-            end if;
-            for K in 0 .. Alignment - Over - 1 loop
-               if Byte_At (At_Pos + K) /= 0 then
-                  Stopped := True;
-                  return;
-               end if;
-            end loop;
-            At_Pos := At_Pos + Alignment - Over;
-         end if;
-         Padded := True;
-      end Pad;
-
-      procedure Add_Texts (N : Big) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         Image : Row_Image;
-         L     : Big;
-         R     : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
-      begin
-         for K in 1 .. N loop
-            pragma Loop_Invariant (Inv);
-            exit when Stopped;
-            if not Need (1) then
-               Stopped := True;
-               return;
-            end if;
-            L := Byte_At (At_Pos);
-            if not Need (1 + L) then
-               Stopped := True;
-               return;
-            end if;
-            Image := Blank;
-            Set_Span (Image, 0, Here (At_Pos + 1, L));
-            Add (T_Text, Image, Words, Texts, Store, Where, F, R);
-            if not R.Ok then
-               Stopped := True;
-               Room := False;
-               return;
-            end if;
-            At_Pos := At_Pos + 1 + L;
-         end loop;
-      end Add_Texts;
-
-      procedure Qualified_Name (S : Slot) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N     : Big;
-         First : constant Big := F.Texts;
-      begin
-         Word_Here (N);
-         if Stopped or else N > Max_Names then
-            Stopped := True;
-            return;
-         end if;
-         At_Pos := At_Pos + Word;
-         Add_Texts (N);
-         if not Stopped then
-            Part (S, U32 (First), U32 (N), Empty, Empty);
-         end if;
-      end Qualified_Name;
-
-      procedure Pascal_Part (S : Slot) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         L : Big;
-      begin
-         if not Need (1) then
-            Stopped := True;
-            return;
-         end if;
-         L := Byte_At (At_Pos);
-         if not Need (1 + L) then
-            Stopped := True;
-            return;
-         end if;
-         Part (S, 0, 0, Here (At_Pos + 1, L), Empty);
-         At_Pos := At_Pos + 1 + L;
-      end Pascal_Part;
-
-      procedure Member_Name with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N     : Big;
-         First : constant Big := F.Texts;
-         Outer : Big;
-      begin
-         Word_Here (N);
-         if Stopped or else N < Member_Elements or else N > Max_Names then
-            Stopped := True;
-            return;
-         end if;
-         At_Pos := At_Pos + Word;
-         Add_Texts (N - Member_Elements);
-         if Stopped then
-            return;
-         end if;
-         Part (Member_Owners, U32 (First), U32 (N - Member_Elements), Empty, Empty);
-         if not Need (1 + Member_Head) then
-            Stopped := True;
-            return;
-         end if;
-         Outer := Byte_At (At_Pos);
-         if Outer < Member_Head or else Byte_At (At_Pos + Member_Head) /= Outer - Member_Head
-           or else not Need (1 + Outer)
-         then
-            Stopped := True;
-            return;
-         end if;
-         Number (Member_Length, 1);
-         Number (Member_Tag, 1);
-         Pascal_Part (Member_Name);
-      end Member_Name;
-
-      procedure Path_Record (S : Slot) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         Stated : Big;
-         Magic  : Big;
-      begin
-         if not Need (Magic_Len + Word) then
-            Stopped := True;
-            return;
-         end if;
-         Magic := Be32_At (At_Pos);
-         if Magic /= Big (Path_Forms (1)) and then Magic /= Big (Path_Forms (2)) and then Magic /= Big (Path_Forms (3)) then
-            Stopped := True;
-            return;
-         end if;
-         Stated := Be32_At (At_Pos + Magic_Len);
-         if not Need (Magic_Len + Word + Stated) then
-            Stopped := True;
-            return;
-         end if;
-         Part (S, U32 (Magic), 0, Here (At_Pos + Magic_Len + Word, Stated), Empty);
-         At_Pos := At_Pos + Magic_Len + Word + Stated;
-         if Stated = 0 then
-            Skip (Path_Empty_Tail, Empty_Tail);
-         end if;
-      end Path_Record;
-
-      procedure Pascal_Padded_Part (S : Slot) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         L     : Big;
-         Total : Big;
-      begin
-         if not Need (1) then
-            Stopped := True;
-            return;
-         end if;
-         L := Byte_At (At_Pos);
-         Total := 1 + L + (if L mod 2 = 0 then 1 else 0);
-         if not Need (Total) then
-            Stopped := True;
-            return;
-         end if;
-         if L mod 2 = 0 and then Byte_At (At_Pos + 1 + L) /= 0 then
-            Stopped := True;
-            return;
-         end if;
-         Part (S, 0, 0, Here (At_Pos + 1, L), Empty);
-         At_Pos := At_Pos + Total;
-      end Pascal_Padded_Part;
-
-      procedure String_Part with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N : Big;
-      begin
-         Word_Here (N);
-         if Stopped or else N > Max_String or else not Need (Word + N) then
-            Stopped := True;
-            return;
-         end if;
-         Part (String_Slot, 0, 0, Here (At_Pos + Word, N), Empty);
-         At_Pos := At_Pos + Word + N;
-      end String_Part;
-
-      procedure Two_Word_Part (S : Slot) with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         if not Need (Half) then
-            Stopped := True;
-            return;
-         end if;
-         Number (S, (if Be16_At (At_Pos) >= Two_Word_Wide then Word else Half));
-      end Two_Word_Part;
-
-      procedure Boolean_Part with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Number (Boolean_Slot, (if From (V, 4, 5, 0) then 1 else Half));
-      end Boolean_Part;
-
-      procedure Count_Part (N : out Big) with
-        Pre  => Inv,
-        Post => Inv and then N in 0 .. Max_Names
-      is
-      begin
-         Number (Count_Slot, Word, N);
-         if N > Max_Names then
-            Stopped := True;
-            N := 0;
-         end if;
-      end Count_Part;
-
-      procedure Offsets_Part (S : Slot) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N     : Big;
-         First : constant Big := F.Words;
-         Image : Row_Image;
-         R     : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
-      begin
-         Word_Here (N);
-         if Stopped or else N > Max_Offsets or else not Need (Word + Word * N) then
-            Stopped := True;
-            return;
-         end if;
-         for K in 0 .. N - 1 loop
-            pragma Loop_Invariant (Inv and then At_Pos = At_Pos'Loop_Entry);
-            Image := Blank;
-            Set (Image, Word_At (0), U32 (Be32_At (At_Pos + Word + Word * K)));
-            Add (T_Word, Image, Words, Texts, Store, Where, F, R);
-            if not R.Ok then
-               Stopped := True;
-               Room := False;
-               return;
-            end if;
-         end loop;
-         Part (S, U32 (First), U32 (N), Empty, Empty);
-         At_Pos := At_Pos + Word + Word * N;
-      end Offsets_Part;
-
-      procedure Basic_Path_Part with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Pad (Half);
-         Path_Record (Basic_Path);
-         if From (V, 8, 6, 0) then
-            Skip (Basic_Tail, Word);
-         elsif From (V, 8, 5, 0) then
-            Skip (Basic_Tail, 1);
-         end if;
-      end Basic_Path_Part;
-
-      procedure Basic with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Pad (Word);
-         Qualified_Name (Basic_Name);
-         Basic_Path_Part;
-      end Basic;
-
-      procedure Member_Basic with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Pad (Word);
-         Member_Name;
-         Basic_Path_Part;
-      end Member_Basic;
-
-      procedure Vi_Reference_Part with
-        Pre  => Inv,
-        Post => Inv
-      is
-         Flag_Value : Big := Unreferenced;
-      begin
-         if From (V, 14, 0, 0) then
-            Number (Vi_Reference_Flag, 1, Flag_Value);
-         end if;
-         if Flag_Value /= Unreferenced then
-            return;
-         end if;
-         if From (V, 8, 0, 0) then
-            Skip (Vi_Reference, 12);
-         end if;
-         if From (V, 6, 0, 0) then
-            Skip (Vi_Reference, 12);
-         end if;
-      end Vi_Reference_Part;
-
-      procedure Typed with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         if not From (V, 8, 0, 0) then
-            Stopped := True;
-            return;
-         end if;
-         Basic;
-         Two_Word_Part (Two_Word);
-         Vi_Reference_Part;
-         if From (V, 12, 0, 0) then
-            Skip (Typed_Tail, Word);
-         end if;
-      end Typed;
-
-      procedure Offset_Save with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Typed;
-         if From (V, 8, 2, 0) then
-            Offsets_Part (Offsets);
-         end if;
-      end Offset_Save;
-
-      procedure Heap_To_Vi with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Offset_Save;
-         if not From (V, 8, 6, 0) then
-            Offsets_Part (Legacy_Offsets);
-         end if;
-         if From (V, 8, 2, 0) then
-            Path_Record (Heap_Path);
-         end if;
-      end Heap_To_Vi;
-
-      procedure Class_Chain with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N, M : Big;
-      begin
-         Count_Part (N);
-         for K in 1 .. N loop
-            pragma Loop_Invariant (Inv);
-            exit when Stopped;
-            Qualified_Name (Name_Slot);
-            Path_Record (Path_Slot);
-            Count_Part (M);
-            for J in 1 .. M loop
-               pragma Loop_Invariant (Inv);
-               exit when Stopped;
-               Qualified_Name (Name_Slot);
-               Path_Record (Path_Slot);
-            end loop;
-         end loop;
-      end Class_Chain;
-
-      procedure Api_Cache_Part with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N : Big;
-      begin
-         Pad (Word);
-         Skip (Api_Cache_Head, (if From (V, 8, 0, 0) then 8 else Word));
-         if not From (V, 8, 0, 4) then
-            Skip (Api_Cache, Word);
-         end if;
-         Skip (Api_Cache, 1);
-         if From (V, 8, 1, 0) then
-            Skip (Api_Cache, 1);
-         end if;
-         if From (V, 9, 0, 0) then
-            Skip (Api_Cache, 1);
-         end if;
-         String_Part;
-         if V.Major >= 16 then
-            Count_Part (N);
-            for K in 1 .. N loop
-               pragma Loop_Invariant (Inv);
-               exit when Stopped;
-               Qualified_Name (Name_Slot);
-               Path_Record (Path_Slot);
-               Skip (Api_Cache, 1);
-            end loop;
-            Skip (Api_Cache, 1);
-         end if;
-         if V.Major >= 20 then
-            Class_Chain;
-         end if;
-      end Api_Cache_Part;
-
-      procedure Type_Descriptors with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N    : Big;
-         Size : Big;
-         Top  : Big;
-      begin
-         Count_Part (N);
-         for K in 1 .. N loop
-            pragma Loop_Invariant (Inv);
-            exit when Stopped;
-            if not Need (Half) then
-               Stopped := True;
-               return;
-            end if;
-            Size := Be16_At (At_Pos);
-            if Size < Word then
-               Stopped := True;
-               return;
-            end if;
-            Skip (Type_Descriptor, Size);
-         end loop;
-         if not Need (Half) then
-            Stopped := True;
-            return;
-         end if;
-         Top := Be16_At (At_Pos);
-         Two_Word_Part (Top_Index);
-         if Top /= 0 then
-            Two_Word_Part (Two_Word);
-         end if;
-      end Type_Descriptors;
-
-      procedure Heap_To_File with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Basic;
-         String_Part;
-         Pad (Word);
-         Skip (File_Tail, Word);
-         Offsets_Part (Offsets);
-      end Heap_To_File;
-
-      procedure Heap_To_Resource_File with
-        Pre  => Inv,
-        Post => Inv
-      is
-         N : Big;
-      begin
-         Heap_To_File;
-         Count_Part (N);
-         for K in 1 .. N loop
-            pragma Loop_Invariant (Inv);
-            exit when Stopped;
-            Type_Descriptors;
-            Skip (Fixed_Skip, Word);
-         end loop;
-      end Heap_To_Resource_File;
-
-      procedure Assembly_Path_Part with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         if not From (V, 10, 0, 0) then
-            return;
-         end if;
-         Pad (Half);
-         Path_Record (Assembly_Path);
-      end Assembly_Path_Part;
-
-      procedure Heap_To_Assembly with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Offset_Save;
-         if From (V, 8, 5, 0) then
-            Assembly_Path_Part;
-            return;
-         end if;
-         Skip (Fixed_Skip, Word);
-         for K in 1 .. 4 loop
-            pragma Loop_Invariant (Inv);
-            Pascal_Part (Assembly_Name);
-         end loop;
-         Skip (Fixed_Skip, Word);
-      end Heap_To_Assembly;
-
-      procedure External_Io (Heap : Boolean) with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Basic;
-         String_Part;
-         Skip (Fixed_Skip, Word);
-         String_Part;
-         if Heap then
-            Offsets_Part (Offsets);
-         end if;
-         String_Part;
-         Boolean_Part;
-      end External_Io;
-
-      procedure Variable (Heap : Boolean) with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Basic;
-         for K in 1 .. 3 loop
-            pragma Loop_Invariant (Inv);
-            String_Part;
-         end loop;
-         if Heap then
-            Offsets_Part (Offsets);
-         end if;
-         String_Part;
-         Skip (Fixed_Skip, Word);
-         String_Part;
-         Skip (Fixed_Skip, 16);
-         String_Part;
-         Skip (Fixed_Skip, Word);
-      end Variable;
-
-      procedure Heap_Api with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         Member_Basic;
-         if From (V, 8, 0, 3) then
-            Api_Cache_Part;
-         end if;
-         Pad (Word);
-         Offsets_Part (Heap_Api_Offsets);
-      end Heap_Api;
-
-      procedure Compile_Symbol with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         String_Part;
-         String_Part;
-         Boolean_Part;
-      end Compile_Symbol;
-
-      procedure External_Function with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         if not From (V, 8, 0, 3) then
-            Offset_Save;
-            return;
-         end if;
-         Basic;
-         Offsets_Part (Offsets);
-         Pascal_Padded_Part (Function_Name);
-         Skip (Fixed_Skip, Half);
-         if From (V, 11, 0, 3) then
-            Boolean_Part;
-         end if;
-      end External_Function;
-
-      procedure Entry_Body (Kind : U32) with
-        Pre  => Inv,
-        Post => Inv
-      is
-         Flag_Value : Big;
-      begin
-         if Kind = Kind_Vilb or else Kind = Kind_Ivov then
-            Basic;
-         elsif Kind = Kind_Iuvi then
-            if From (V, 8, 2, 0) then
-               Heap_To_Vi;
-            else
-               Offset_Save;
-            end if;
-            if From (V, 8, 0, 0) then
-               Pascal_Padded_Part (Sub_Vi_Name);
-            end if;
-         elsif Kind = Kind_Vivi then
-            Typed;
-            if From (V, 10, 0, 0) then
-               Number (Flag, 1, Flag_Value);
-               if not Stopped and then Flag_Value /= 0 then
-                  Skip (Fixed_Skip, 36);
-               end if;
-            end if;
-         elsif Kind = Kind_Vicc or else Kind = Kind_Vipv or else Kind = Kind_Vipr or else Kind = Kind_Viav then
-            Typed;
-         elsif Kind = Kind_Bsvr then
-            Typed;
-            Skip (Fixed_Skip, Word);
-         elsif Kind = Kind_Tdcc or else Kind = Kind_Pupv or else Kind = Kind_Svvi then
-            Heap_To_Vi;
-         elsif Kind = Kind_Xnvi then
-            Heap_To_Vi;
-            String_Part;
-         elsif Kind = Kind_Viiv then
-            Typed;
-            Qualified_Name (Name_Slot);
-            Path_Record (Path_Slot);
-            Boolean_Part;
-         elsif Kind = Kind_Iuiv then
-            Heap_To_Vi;
-            Skip (Fixed_Skip, Half);
-         elsif Kind = Kind_V2cc then
-            Basic;
-            Compile_Symbol;
-         elsif Kind = Kind_H2cc then
-            Offset_Save;
-            Compile_Symbol;
-         elsif Kind = Kind_Dssv or else Kind = Kind_Dsvr or else Kind = Kind_Dssc or else Kind = Kind_Nscr then
-            Offset_Save;
-         elsif Kind = Kind_Dsds then
-            Offset_Save;
-            if From (V, 8, 6, 0) then
-               Offsets_Part (Offsets);
-            end if;
-         elsif Kind = Kind_Dsef or else Kind = Kind_Nexf then
-            External_Function;
-         elsif Kind = Kind_Xnxi or else Kind = Kind_Xcxi or else Kind = Kind_Hxci then
-            Offset_Save;
-            if From (V, 8, 6, 0) then
-               Skip (Fixed_Skip, 12);
-            end if;
-         elsif Kind = Kind_Vixn or else Kind = Kind_Vixc then
-            if From (V, 8, 0, 0) then
-               Basic;
-            else
-               Offset_Save;
-            end if;
-            Skip (Fixed_Skip, 12);
-         elsif Kind = Kind_Vigv then
-            Typed;
-            Skip (Fixed_Skip, 36);
-         elsif Kind = Kind_Gugv then
-            Heap_To_Vi;
-            Skip (Fixed_Skip, 38);
-         elsif Kind = Kind_Eivr then
-            External_Io (False);
-         elsif Kind = Kind_Hper then
-            External_Io (True);
-         elsif Kind = Kind_Fppi or else Kind = Kind_Ddpi or else Kind = Kind_Vrpi or else Kind = Kind_Tcpi
-           or else Kind = Kind_Dyom or else Kind = Kind_Pnom or else Kind = Kind_Drpi or else Kind = Kind_Dopi
-         then
-            Heap_Api;
-         elsif Kind = Kind_Vipi or else Kind = Kind_Rvpi then
-            Member_Basic;
-            Api_Cache_Part;
-         elsif Kind = Kind_Rcfl then
-            Heap_To_Resource_File;
-         elsif Kind = Kind_Axvt or else Kind = Kind_Axdt then
-            Offset_Save;
-            Skip (Fixed_Skip, 40);
-         elsif Kind = Kind_Dnda or else Kind = Kind_Dncl then
-            Heap_To_Assembly;
-         elsif Kind = Kind_Dnva or else Kind = Kind_Dnvc then
-            Basic;
-            Assembly_Path_Part;
-         elsif Kind = Kind_Vivr then
-            Variable (False);
-         elsif Kind = Kind_Hpvr then
-            Variable (True);
-         else
-            Stopped := True;
-         end if;
-      end Entry_Body;
-
-      type Marks_Of is record
-         Links : Big;
-         Parts : Big;
-         Texts : Big;
-         Words : Big;
-      end record;
-
-      function Mark_Now return Marks_Of is
-        ((Links => Count (Where, T_Link), Parts => Count (Where, T_Link_Part), Texts => F.Texts, Words => F.Words))
-      with Pre => Inv;
-
-      procedure Restore (M : Marks_Of) with
-        Pre  => Inv,
-        Post => Inv
-      is
-      begin
-         if M.Links in 0 .. Count (Where, T_Link) then
-            Truncate (Store'Length, Where, T_Link, M.Links);
-         end if;
-         if M.Parts in 0 .. Count (Where, T_Link_Part) then
-            Truncate (Store'Length, Where, T_Link_Part, M.Parts);
-         end if;
-         if M.Texts in 0 .. F.Texts then
-            F.Texts := M.Texts;
-         end if;
-         if M.Words in 0 .. F.Words then
-            F.Words := M.Words;
-         end if;
-      end Restore;
-
-      procedure One (Last : Big) with
-        Pre  => Inv and then Last in 0 .. Len,
-        Post => Inv
-      is
-         Kind   : U32;
-         Parts  : Big;
-         Image  : Row_Image := Blank;
-         Ok     : Boolean;
-      begin
-         if Last - At_Pos < Entry_Head or else At_Pos > Last or else not Need (Entry_Head) then
-            Stopped := True;
-            return;
-         end if;
-         if Be16_At (At_Pos) /= Entry_Format then
-            Stopped := True;
-            return;
-         end if;
-         Kind := U32 (Be32_At (At_Pos + Half));
-         At_Pos := At_Pos + Entry_Head;
-         Parts := Count (Where, T_Link_Part);
-         First_Part := Parts;
-         Padded := False;
-         Entry_Body (Kind);
-         if Stopped or else At_Pos > Last then
-            Stopped := True;
-            return;
-         end if;
-         Set_Field (Image, T_Link, Link_Kind_F, Kind);
-         Set (Image, Word_At (Places (T_Link).Items (Link_Parts_F).Offset), U32 (Parts));
-         Set (Image, Word_At (Places (T_Link).Items (Link_Parts_F).Offset + Word_Size),
-              U32 (Count (Where, T_Link_Part) - Parts));
-         Append (Store, Where, T_Link, Image, Ok);
-         if not Ok then
-            Stopped := True;
-            Room := False;
-         end if;
-      end One;
-
-      procedure Walk (Entries : Big; Start : Big; Done : out Big; Stop : out Big; Found : out Boolean) with
-        Pre  => Inv and then Start in 0 .. Len and then Len >= Terminator_Len,
-        Post => Inv and then Done in 0 .. Max_Entries
-      is
-         Last      : constant Big := Len - Terminator_Len;
-         Entry_At  : Big;
-         Last_At   : Big := Start;
-         M         : Marks_Of;
-         Last_Mark : Marks_Of;
-      begin
-         Done := 0;
-         Stop := -1;
-         Found := False;
-         if Start > Last or else Entries > Max_Entries then
-            return;
-         end if;
-         At_Pos := Start;
-         Last_Mark := Mark_Now;
-         for K in 1 .. Entries loop
-            pragma Loop_Invariant (Inv and then Done in 0 .. K - 1 and then Room);
-            Entry_At := At_Pos;
-            M := Mark_Now;
-            One (Last);
-            if Stopped then
-               if not Room then
-                  return;
-               end if;
-               Stopped := False;
-               Restore (M);
-               if Done = 0 then
-                  return;
-               end if;
-               Stop := Entry_At;
-               Found := True;
-               return;
-            end if;
-            Last_At := Entry_At;
-            Last_Mark := M;
-            Done := Done + 1;
-         end loop;
-         if At_Pos = Last then
-            Found := True;
-            return;
-         end if;
-         if Done <= 1 then
-            return;
-         end if;
-         Restore (Last_Mark);
-         Done := Done - 1;
-         Stop := Last_At;
-         Found := True;
-      end Walk;
-
-      procedure Deviate (Rule_Of : Rule; Index : Big; Content : Span) with
-        Pre  => Dev_Count in 0 .. Deviations'Length,
-        Post => Dev_Count in 0 .. Deviations'Length
-      is
-      begin
-         if Dev_Count >= Deviations'Length or else Index not in 0 .. U32_Last then
-            Room := False;
-            return;
-         end if;
-         Deviations (Dev_Count) :=
-           (Rule => Code (Rule_Of), Table => Code (T_Link_List), Row => U32 (Index), Content => Content);
-         Dev_Count := Dev_Count + 1;
-      end Deviate;
-
+      C          : Cursor :=
+        (Lo => Lo, Len => Len, At_Pos => 0, First_Part => 0, Stopped => False, Room => True, Padded => False,
+         V => Version_Of (Version));
       Name_Len   : Big;
       Places_At  : array (1 .. 2) of Big := [0, 0];
       Library_At : array (1 .. 2) of Boolean := [False, False];
@@ -1165,51 +1177,51 @@ package body Lw.Links is
       if Len < Min_Len or else not Known then
          return;
       end if;
-      Name_Len := Byte_At (Name_At);
-      if V.Major < Unlibraried then
+      Name_Len := Byte_At (Pool, C, Name_At);
+      if C.V.Major < Unlibraried then
          Words_At := Name_At + 1 + Name_Len + ((1 + Name_Len) mod 2);
-         if (Name_Len mod 2 = 1 or else (Name_At + 1 + Name_Len < Len and then Byte_At (Name_At + 1 + Name_Len) = 0))
+         if (Name_Len mod 2 = 1 or else (Name_At + 1 + Name_Len < Len and then Byte_At (Pool, C, Name_At + 1 + Name_Len) = 0))
            and then Words_At + Half + Count_Len <= Len
          then
             N_Places := 1;
-            Places_At (1) := Words_At + Half + Half * Be16_At (Words_At) + Count_Len;
+            Places_At (1) := Words_At + Half + Half * Be16_At (Pool, C, Words_At) + Count_Len;
             Library_At (1) := True;
          end if;
       end if;
       N_Places := N_Places + 1;
       Places_At (N_Places) := Plain_Entries_At;
       for P in 1 .. N_Places loop
-         pragma Loop_Invariant (Inv and then Dev_Count in 0 .. Deviations'Length);
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length);
          if Places_At (P) <= Len and then Places_At (P) >= Count_Len then
-            M := Mark_Now;
-            Entries := Be32_At (Places_At (P) - Count_Len);
+            M := Mark_Now (Where, F);
+            Entries := Be32_At (Pool, C, Places_At (P) - Count_Len);
             Links_0 := Count (Where, T_Link);
-            Padded := False;
-            First_Part := 0;
-            Walk (Entries, Places_At (P), Done, Stop, Found);
-            if not Room then
+            C.Padded := False;
+            C.First_Part := 0;
+            Walk (Pool, C, Words, Texts, Store, Where, F, Entries, Places_At (P), Done, Stop, Found);
+            if not C.Room then
                Result := No_Room;
                return;
             end if;
             if not Found then
-               Restore (M);
-               Stopped := False;
+               Restore (Pool, C, Words, Texts, Where, F, M);
+               C.Stopped := False;
             else
                Image := Blank;
                Set_Field (Image, T_Link_List, Section_Slot, Section);
-               Set_Field (Image, T_Link_List, List_Version_F, U32 (Be16_At (0)));
+               Set_Field (Image, T_Link_List, List_Version_F, U32 (Be16_At (Pool, C, 0)));
                Set_Field (Image, T_Link_List, Library_Flag_F, (if Library_At (P) then 1 else 0));
-               Set_Field (Image, T_Link_List, Root_F, U32 (Be32_At (Root_At)));
+               Set_Field (Image, T_Link_List, Root_F, U32 (Be32_At (Pool, C, Root_At)));
                Words_0 := F.Words;
                if Library_At (P) then
-                  Span_Put (Image, T_Link_List, Library_F, Here (Name_At + 1, Name_Len));
+                  Span_Put (Image, T_Link_List, Library_F, Here (C, Name_At + 1, Name_Len));
                   Words_At := Name_At + 1 + Name_Len + ((1 + Name_Len) mod 2);
-                  Wn := Be16_At (Words_At);
+                  Wn := Be16_At (Pool, C, Words_At);
                   for K in 0 .. Wn - 1 loop
-                     pragma Loop_Invariant (Inv and then Dev_Count in 0 .. Deviations'Length);
+                     pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length);
                      exit when not R.Ok;
                      Elem := Blank;
-                     Set (Elem, Word_At (0), U32 (Be16_At (Words_At + Half + Half * K)));
+                     Set (Elem, Word_At (0), U32 (Be16_At (Pool, C, Words_At + Half + Half * K)));
                      Add (T_Word, Elem, Words, Texts, Store, Where, F, R);
                   end loop;
                   if not R.Ok then
@@ -1221,18 +1233,18 @@ package body Lw.Links is
                Span_Put (Image, T_Link_List, Links_F, (First => U32 (Links_0), Len => U32 (Done)));
                Index := Count (Where, T_Link_List);
                if Stop >= 0 then
-                  Span_Put (Image, T_Link_List, Rest_F, Here (Stop, Len - Stop));
+                  Span_Put (Image, T_Link_List, Rest_F, Here (C, Stop, Len - Stop));
                else
                   Last := Len - Terminator_Len;
-                  if Be16_At (Last) /= Terminator then
-                     Deviate (Link_Terminator, Index, Here (Last, Terminator_Len));
+                  if Be16_At (Pool, C, Last) /= Terminator then
+                     Deviate (C, Deviations, Dev_Count, Link_Terminator, Index, Here (C, Last, Terminator_Len));
                   end if;
                end if;
                if Entries /= Done then
-                  Deviate (Link_Count, Index, Here (Places_At (P) - Count_Len, Count_Len));
+                  Deviate (C, Deviations, Dev_Count, Link_Count, Index, Here (C, Places_At (P) - Count_Len, Count_Len));
                end if;
                Append (Store, Where, T_Link_List, Image, Ok);
-               if not Ok or else not Room then
+               if not Ok or else not C.Room then
                   Result := No_Room;
                   return;
                end if;
@@ -1261,7 +1273,7 @@ package body Lw.Links is
       Words      : Word_Table;
       Texts      : Text_Table;
       Store      : Bytes;
-      Where      : Lw.Words;
+      Where      : Region_Map;
       Deviations : Deviation_Table;
       Base       : Big;
       Target     : in out Bytes;

@@ -14,7 +14,7 @@ is
       Words      : Word_Table;
       Texts      : Text_Table;
       Store      : Bytes;
-      Where      : Lw.Words;
+      Where      : Region_Map;
       Types      : Type_Table;
       Deviations : Deviation_Table;
       Type_Dev   : Lw.Words;
@@ -24,7 +24,7 @@ is
       Marks      : in out Extent_Table;
       S          : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
 end Lw.Declared_Encode;

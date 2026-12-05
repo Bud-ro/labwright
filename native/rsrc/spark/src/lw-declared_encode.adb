@@ -1,3 +1,4 @@
+with Lw.Row_Places; use Lw.Row_Places;
 with Lw.Imports;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
 with Lw.Declared_Write;   use Lw.Declared_Write;
@@ -56,13 +57,13 @@ package body Lw.Declared_Encode is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Form    : constant U32 := Field_Of (Image, T_Picture, Form_Slot);
@@ -132,13 +133,13 @@ package body Lw.Declared_Encode is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Value   : constant Big := Big (Field_Of (Image, T_Text_Block, Block_Value_Slot));
@@ -180,13 +181,13 @@ package body Lw.Declared_Encode is
       Frame  : U32;
       Pool   : Bytes;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where) and then Row in 0 .. Count (Where, T_Tag_Entry) - 1,
+     Pre  => Sound (S, Marks) and then Row in 0 .. Count (Where, T_Tag_Entry) - 1,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Image : constant Row_Image := Load (Store, Where, T_Tag_Entry, Row);
@@ -214,13 +215,13 @@ package body Lw.Declared_Encode is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       E_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Entries_Slot);
@@ -281,13 +282,13 @@ package body Lw.Declared_Encode is
       Words  : Word_Table;
       Texts  : Text_Table;
       Store  : Bytes;
-      Where  : Lw.Words;
+      Where  : Region_Map;
       Base   : Big;
       Target : in out Bytes;
       Marks  : in out Extent_Table;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Pre  => Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Head_Rest : constant Span := Span_Of (Image, T_Metafile, Header_Rest_Slot);
@@ -351,7 +352,7 @@ package body Lw.Declared_Encode is
       Words      : Word_Table;
       Texts      : Text_Table;
       Store      : Bytes;
-      Where      : Lw.Words;
+      Where      : Region_Map;
       Types      : Type_Table;
       Deviations : Deviation_Table;
       Type_Dev   : Lw.Words;

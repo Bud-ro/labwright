@@ -8,6 +8,7 @@ with Lw.Rules;             use Lw.Rules;
 with Lw.Heap_Format;
 with System; use System;
 with Lw.Store;
+with Lw.Row_Places;
 
 procedure Layout is
 
@@ -230,7 +231,7 @@ begin
    for T in Table_Id range T_Word .. T_Text_Record loop
       declare
          Info : constant Info_Access := Describe (unsigned_short (Header_Code (T)));
-         Ps   : constant Lw.Store.Place_Desc := Lw.Store.Places (T);
+         Ps   : constant Lw.Row_Places.Place_Desc := Lw.Row_Places.Places (T);
       begin
          if T in Lw.Store.Stored then
             Expect (Natural (Info.Row_Size) = Natural (Lw.Store.Row_Size (T)), "store row size " & T'Image);
