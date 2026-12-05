@@ -2,7 +2,8 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 self=$(basename "$0")
-proof_command='exec gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --report=fail --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
+smt_pass='gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --prover=cvc5,z3 --proof=per_check:all --timeout=0 --steps=30000 --report=fail --warnings=error --proof-warnings=on "$@" >obj/release/prove_smt.log 2>&1 || { cat obj/release/prove_smt.log; exit 1; }'
+proof_command='exec gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --prover=altergo --timeout=0 --steps=100000 --report=fail --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
 
 flat() {
   tr '\n\t\r' '   ' <"$1"
@@ -50,7 +51,8 @@ check() {
         ;;
     esac
   done
-  if [ "$(grep -c -F -x -e "$proof_command" "$root/prove.sh")" -ne 1 ]; then
+  if [ "$(grep -c -F -x -e "$smt_pass" "$root/prove.sh")" -ne 1 ] || [ "$(grep -c -F -x -e "$proof_command" "$root/prove.sh")" -ne 1 ] ||
+    [ "$(grep -c gnatprove "$root/prove.sh")" -ne 2 ]; then
     echo "check_bans: prove.sh is not the pinned proof command"
     failures=$((failures + 1))
   fi
