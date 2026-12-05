@@ -328,16 +328,22 @@ pub const Ctx = struct {
         const l = c.bounds(label) orelse return b;
         if (l.left < b.left or l.top < b.top or l.right > b.right or l.bottom > b.bottom) return b;
         var u: ?Rect = null;
+        var frame: ?Rect = null;
         var it = c.children(r);
         while (it.next()) |k| {
             if (k == label) continue;
             const kb = c.bounds(k) orelse continue;
             if (!kb.positive()) continue;
             u = if (u) |v| .{ .left = @min(v.left, kb.left), .top = @min(v.top, kb.top), .right = @max(v.right, kb.right), .bottom = @max(v.bottom, kb.bottom) } else kb;
+            if (c.objects[k].role == @backingInt(cat.Role.decoration) and kb.right == b.right and kb.bottom == b.bottom and (frame == null or area(kb) > area(frame.?))) frame = kb;
         }
-        const v = u orelse return b;
+        const v = (if (c.objects[r].role == @backingInt(cat.Role.structure)) null else frame) orelse u orelse return b;
         const clipped: Rect = .{ .left = @max(v.left, b.left), .top = @max(v.top, b.top), .right = @min(v.right, b.right), .bottom = @min(v.bottom, b.bottom) };
         return if (clipped.positive()) clipped else b;
+    }
+
+    fn area(r: Rect) i64 {
+        return @as(i64, r.width()) * r.height();
     }
 
     pub fn recordBytes(c: *const Ctx, row: u32) []const u8 {
