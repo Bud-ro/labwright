@@ -200,7 +200,8 @@ static const lw_record *records(const lw_doc *d, uint32_t *n) { return lw_rows(d
 static void every_record_form(void) {
   buf forms = all_forms();
   buf body = heap_body(forms.p, forms.len);
-  section s[] = {{"BDHb", 0, NULL, body.p, body.len}, {"STRG", 3, "a name", (const uint8_t *)"text", 4}};
+  static const uint8_t counted_text[] = {0, 0, 0, 4, 't', 'e', 'x', 't'};
+  section s[] = {{"BDHb", 0, NULL, body.p, body.len}, {"STRG", 3, "a name", counted_text, sizeof counted_text}};
   buf img = build((image){s, 2, NULL, {0, 0, 32}, NULL, 0, 0, 0});
   lw_doc *d = round_trip(img);
   uint32_t n = 0, nf = 0, nd = 0, ni = 0;
