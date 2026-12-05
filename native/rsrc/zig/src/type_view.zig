@@ -32,7 +32,7 @@ pub const Views = struct {
     }
 };
 
-const Pools = struct {
+pub const Pools = struct {
     pools: []const rows.TypePool,
 
     fn start(p: Pools, row: u32) ?rows.TypePool {
@@ -42,7 +42,7 @@ const Pools = struct {
         return null;
     }
 
-    fn indexed(p: Pools, row: u32, index: u32) u32 {
+    pub fn indexed(p: Pools, row: u32, index: u32) u32 {
         const pool = p.start(row) orelse return none;
         return if (index < pool.types_count) pool.types_first + index else none;
     }

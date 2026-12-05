@@ -262,17 +262,152 @@ fn constantBooleansBinary(ctx: *Ctx) void {
 fn constantElementsOwned(ctx: *Ctx) void {
     const k = ctx.rows(.constant);
     const words = ctx.rows(.derived_word);
+    const views = ctx.rows(.type_view);
+    const members = ctx.rows(.type_member);
     for (k, 0..) |x, i| {
-        if (x.kind != c.LW_CONSTANT_ARRAY) {
-            if (x.elements_count != 0 or x.dims_count != 0) ctx.fail(.constant, @intCast(i), "kind {d} with {d} elements and {d} dimensions", .{ x.kind, x.elements_count, x.dims_count });
-            continue;
+        const at: u32 = @intCast(i);
+        switch (x.kind) {
+            c.LW_CONSTANT_ARRAY => {
+                var product: u64 = if (x.dims_count != 0) 1 else 0;
+                for (words[x.dims_first..][0..x.dims_count]) |w| product *= w.value;
+                if (product != x.elements_count) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements_count, product });
+                const element = if (x.type < views.len) views[x.type].element else law.none;
+                for (k[x.elements_first..][0..x.elements_count], 0..) |e, j| {
+                    if (e.type != element) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
+                }
+            },
+            c.LW_CONSTANT_CLUSTER => {
+                if (x.dims_count != 0) ctx.fail(.constant, at, "a cluster with {d} dimensions", .{x.dims_count});
+                if (x.type >= views.len) {
+                    ctx.fail(.constant, at, "a cluster of no type", .{});
+                    continue;
+                }
+                const v = views[x.type];
+                if (v.members_count != x.elements_count) {
+                    ctx.fail(.constant, at, "{d} members for a type of {d}", .{ x.elements_count, v.members_count });
+                    continue;
+                }
+                for (k[x.elements_first..][0..x.elements_count], members[v.members_first..][0..v.members_count], 0..) |e, m, j| {
+                    if (e.type != m.type) ctx.fail(.constant, @intCast(x.elements_first + j), "member {d} of {d} of type {d}, not {d}", .{ j, i, e.type, m.type });
+                }
+            },
+            else => {
+                if (x.elements_count != 0 or x.dims_count != 0) ctx.fail(.constant, at, "kind {d} with {d} elements and {d} dimensions", .{ x.kind, x.elements_count, x.dims_count });
+                continue;
+            },
         }
-        var product: u64 = if (x.dims_count != 0) 1 else 0;
-        for (words[x.dims_first..][0..x.dims_count]) |w| product *= w.value;
-        if (product != x.elements_count) ctx.fail(.constant, @intCast(i), "{d} elements for dimensions whose product is {d}", .{ x.elements_count, product });
         for (k[x.elements_first..][0..x.elements_count], 0..) |e, j| {
             if (e.object != law.none) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} with object {d}", .{ i, e.object });
+            if (e.by_type != 1) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} not read by its type", .{i});
         }
+    }
+}
+
+const word_len = 4;
+const timestamp_len = 16;
+const boolean_len = 1;
+const zero_pad = 1;
+
+const max_depth = 64;
+
+const NumberCode = enum(u8) { i8 = 0x01, i16 = 0x02, i32 = 0x03, i64 = 0x04, u8 = 0x05, u16 = 0x06, u32 = 0x07, u64 = 0x08, sgl = 0x09, dbl = 0x0a, enum_u8 = 0x15, enum_u16 = 0x16, enum_u32 = 0x17, _ };
+
+fn numberSize(code: u8) ?u64 {
+    return switch (@as(NumberCode, @fromBackingInt(@intCast(code)))) {
+        .i8, .u8, .enum_u8 => 1,
+        .i16, .u16, .enum_u16 => 2,
+        .i32, .u32, .enum_u32, .sgl => 4,
+        .i64, .u64, .dbl => 8,
+        _ => null,
+    };
+}
+
+fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
+    if (depth > max_depth) return null;
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    switch (x.kind) {
+        c.LW_CONSTANT_INTEGER, c.LW_CONSTANT_FLOAT => return numberSize(types[views[x.type].resolved].code),
+        c.LW_CONSTANT_BOOLEAN => return boolean_len,
+        c.LW_CONSTANT_TEXT => return if (x.text.at == x.raw.at + word_len) word_len + @as(u64, x.text.len) else null,
+        c.LW_CONSTANT_PATH => return if (x.text.at == x.raw.at + path_head) path_head + @as(u64, x.text.len) else null,
+        c.LW_CONSTANT_TIMESTAMP => return timestamp_len,
+        c.LW_CONSTANT_REFNUM => return word_len,
+        c.LW_CONSTANT_ARRAY, c.LW_CONSTANT_CLUSTER => {
+            var at: u64 = x.raw.at + @as(u64, word_len) * x.dims_count;
+            for (k[x.elements_first..][0..x.elements_count]) |e| {
+                if (e.raw.at != at) return null;
+                const n = valueLen(ctx, k, e, depth + 1) orelse return null;
+                if (n != e.raw.len) return null;
+                at += n;
+            }
+            return at - x.raw.at;
+        },
+        else => return null,
+    }
+}
+
+fn constantRawIsValue(ctx: *Ctx) void {
+    const k = ctx.rows(.constant);
+    for (k, 0..) |x, i| {
+        if (x.by_type == 0 or x.raw.len == 0 or x.kind == c.LW_CONSTANT_UNDECODED or x.object == law.none) continue;
+        const n = valueLen(ctx, k, x, 0) orelse {
+            ctx.fail(.constant, @intCast(i), "its parts do not lie end to end in its {d} bytes", .{x.raw.len});
+            continue;
+        };
+        if (n == x.raw.len) continue;
+        const raw = ctx.bytes(x.raw);
+        if (n + zero_pad == raw.len and std.mem.allEqual(u8, raw, 0)) {
+            ctx.count(x.kind, 1);
+            continue;
+        }
+        ctx.fail(.constant, @intCast(i), "{d} bytes hold a value of {d}", .{ raw.len, n });
+    }
+}
+
+const seconds_1970: i64 = 2082844800;
+const seconds_2100: i64 = 6255590400;
+
+fn constantTimestampsDated(ctx: *Ctx) void {
+    for (ctx.rows(.constant), 0..) |x, i| {
+        if (x.kind != c.LW_CONSTANT_TIMESTAMP) continue;
+        if (x.integer == 0 and x.fraction == 0) {
+            ctx.count(0, 1);
+            continue;
+        }
+        ctx.count(1, 1);
+        if (x.integer < seconds_1970 or x.integer >= seconds_2100) ctx.fail(.constant, @intCast(i), "{d} s after 1904", .{x.integer});
+    }
+}
+
+const path_count_at = 2;
+const path_body_head = 4;
+
+fn constantPathParts(ctx: *Ctx) void {
+    const texts = ctx.rows(.derived_text);
+    for (ctx.rows(.constant), 0..) |x, i| {
+        const at: u32 = @intCast(i);
+        if (x.kind != c.LW_CONSTANT_PATH) {
+            if (x.parts_count != 0) ctx.fail(.constant, at, "kind {d} with {d} parts", .{ x.kind, x.parts_count });
+            continue;
+        }
+        const body = ctx.bytes(x.text);
+        if (body.len < path_body_head) {
+            ctx.fail(.constant, at, "a path body of {d} bytes", .{body.len});
+            continue;
+        }
+        const count = std.mem.readInt(u16, body[path_count_at..][0..2], .big);
+        const base = std.mem.readInt(u16, body[0..2], .big);
+        const want: u32 = if (base < c.LW_PATH_OTHER) base else c.LW_PATH_OTHER;
+        if (x.path_base != want) ctx.fail(.constant, at, "base {d}, its body says {d}", .{ x.path_base, base });
+        if (x.parts_count != count) ctx.fail(.constant, at, "{d} parts, its body says {d}", .{ x.parts_count, count });
+        var next: u64 = x.text.at + path_body_head;
+        for (texts[x.parts_first..][0..x.parts_count], 0..) |t, j| {
+            if (t.text.at != next + 1) ctx.fail(.constant, at, "part {d} at {d}, not {d}", .{ j, t.text.at, next + 1 });
+            next = t.text.at + @as(u64, t.text.len);
+        }
+        if (next != x.text.at + @as(u64, x.text.len)) ctx.fail(.constant, at, "its parts end at {d}, its body at {d}", .{ next, x.text.at + x.text.len });
+        ctx.count(x.path_base, 1);
     }
 }
 
@@ -520,19 +655,40 @@ pub const laws = [_]law.Law{
         .{ .key = "terminal_in_place_element", .count = 954 },
     } },
     .{ .name = "constant_kinds", .statement = "the number of constants of each kind equals the pinned table", .needs = &.{.constant}, .check = constantKinds, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
-        .{ .key = "constant_undecoded", .count = 8675 },
-        .{ .key = "constant_integer", .count = 33128 },
-        .{ .key = "constant_float", .count = 2491 },
-        .{ .key = "constant_boolean", .count = 8713 },
-        .{ .key = "constant_text", .count = 24278 },
-        .{ .key = "constant_path", .count = 599 },
-        .{ .key = "constant_array", .count = 2536 },
+        .{ .key = "constant_undecoded", .count = 2587 },
+        .{ .key = "constant_integer", .count = 92812 },
+        .{ .key = "constant_float", .count = 9829 },
+        .{ .key = "constant_boolean", .count = 21707 },
+        .{ .key = "constant_text", .count = 31660 },
+        .{ .key = "constant_path", .count = 1432 },
+        .{ .key = "constant_array", .count = 6816 },
+        .{ .key = "constant_cluster", .count = 8301 },
+        .{ .key = "constant_refnum", .count = 1989 },
+        .{ .key = "constant_timestamp", .count = 138 },
     } },
     .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path; the typed path constants equal the pinned count", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 599 },
+        .{ .key = "0x0", .count = 1432 },
     } },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
-    .{ .name = "constant_elements_owned", .statement = "only an array constant has elements, as many as the product of its dimensions, and they stand for no object", .needs = &.{ .constant, .derived_word }, .check = constantElementsOwned },
+    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type_view, .type_member }, .check = constantElementsOwned },
+    .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
+        .{ .key = "constant_integer", .count = 3319 },
+        .{ .key = "constant_float", .count = 366 },
+        .{ .key = "constant_text", .count = 1975 },
+        .{ .key = "constant_array", .count = 2169 },
+        .{ .key = "constant_cluster", .count = 2157 },
+        .{ .key = "constant_refnum", .count = 1248 },
+        .{ .key = "constant_timestamp", .count = 49 },
+    } },
+    .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100; the zero (0) and dated (1) timestamps equal the pinned counts", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 1, .violations = 1, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing" }, .pins = &.{
+        .{ .key = "0", .count = 122 },
+        .{ .key = "1", .count = 16 },
+    } },
+    .{ .name = "constant_path_parts", .statement = "a path constant's parts are the components its body counts, end to end after its head, and its base is the type its body names; no other constant has parts; the path constants by base equal the pinned table", .needs = &.{ .constant, .derived_text }, .check = constantPathParts, .key = .enumeration, .key_enum = "lw_path_base", .pins = &.{
+        .{ .key = "path_absolute", .count = 1172 },
+        .{ .key = "path_relative", .count = 238 },
+        .{ .key = "path_not_a_path", .count = 22 },
+    } },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },
     .{ .name = "draw_rows_say_what", .statement = "a draw row names a wire exactly when it is a wire terminal square, a glyph only when it is a glyph, and a target only when it is an arrow", .needs = &.{.draw}, .check = drawRowsSayWhat },
     .{ .name = "selector_strips_on_structures", .statement = "a selector label strip is drawn only for a label a structure holds", .needs = &.{ .draw, .object }, .check = selectorStripsOnStructures },

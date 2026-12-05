@@ -19,10 +19,6 @@ const Table = rows.Table;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-const tags = struct {
-    const vctp = rows.fourcc("VCTP");
-};
-
 pub const link_tables = [_]Table{ .link_name, .link_path };
 pub const summary_tables = [_]Table{.summary};
 pub const text_tables = [_]Table{ .object_text, .label, .text_run };
@@ -66,15 +62,6 @@ pub const Result = struct {
         r.graph.release();
     }
 };
-
-fn viPool(doc: *const Doc) ?rows.TypePool {
-    for (doc.get(.section)) |s| {
-        if (s.tag != tags.vctp) continue;
-        if (s.body_table != Table.type_pool.id()) return null;
-        return doc.get(.type_pool)[s.body];
-    }
-    return null;
-}
 
 fn block(comptime T: type, items: []const T) error{OutOfMemory}!*Block {
     const owned = try gpa.alloc(T, items.len);
@@ -148,12 +135,6 @@ pub fn structuresOf(ctx: *const graph.Ctx) error{OutOfMemory}!Structures {
     return structureBlocks(&s);
 }
 
-pub fn constantsOf(ctx: *const graph.Ctx) error{OutOfMemory}!Constants {
-    var k = try constants.build(ctx, viPool(ctx.doc));
-    defer k.deinit();
-    return constantBlocks(&k);
-}
-
 pub const Reach = enum { texts, all };
 
 pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
@@ -162,7 +143,7 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
     defer x.deinit();
     var s = try structures.build(ctx);
     defer s.deinit();
-    var k = try constants.build(ctx, viPool(doc));
+    var k = try constants.build(ctx);
     defer k.deinit();
     var p = try controls.build(ctx);
     defer p.deinit();
@@ -184,6 +165,11 @@ pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
         const base = try paths.decode(pool[node.path.at..][0..node.path.len], node.path.at, &texts) orelse paths.Base.other;
         node.path_base = @backingInt(base);
         node.path_parts_count = @as(u32, @intCast(texts.items.len)) - node.path_parts_first;
+    }
+    const parts_base: u32 = @intCast(texts.items.len);
+    try texts.appendSlice(gpa, k.parts);
+    for (k.rows) |*row| {
+        if (row.parts_count != 0) row.parts_first += parts_base;
     }
     out.texts = try textBlocks(ctx);
     out.structures = try structureBlocks(&s);

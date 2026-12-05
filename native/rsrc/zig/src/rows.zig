@@ -277,7 +277,7 @@ pub const WireSegment = extern struct { from: [2]i32, to: [2]i32, from_junction:
 pub const Structure = extern struct { object: u32, kind: u32, frames_first: u32, frames_count: u32, shown: u32, default_frame: u32, label: Span, label_short: u32 };
 pub const Frame = extern struct { object: u32, structure: u32, index: u32, ranges_first: u32, ranges_count: u32, flags: u32 = 0 };
 pub const CaseRange = extern struct { low: i32, high: i32, low_bound: u8, high_bound: u8, text_form: u16, text: Span, high_text: Span, order: u32 };
-pub const Constant = extern struct { object: u32, type: u32, kind: u8, by_type: u8, reserved: u16, first_shown: u32, integer: i64, number: f64, text: Span, raw: Span, label: Span, label_short: u32, format: u32, elements_first: u32, elements_count: u32, dims_first: u32, dims_count: u32 };
+pub const Constant = extern struct { object: u32, type: u32, kind: u8, by_type: u8, reserved: u16, first_shown: u32, integer: i64, number: f64, text: Span, raw: Span, label: Span, label_short: u32, format: u32, elements_first: u32, elements_count: u32, dims_first: u32, dims_count: u32, parts_first: u32 = 0, parts_count: u32 = 0, path_base: u32 = 0, reserved2: u32 = 0, fraction: u64 = 0 };
 pub const Control = extern struct { object: u32, display: u32, type: u32, pane_terminal: u32, indicator: u8, range: u8, reserved: u16, items_first: u32, items_count: u32, diagram_terminal: u32, minimum: f64, maximum: f64 };
 pub const Draw = extern struct { object: u32, flags: u32, part: u32 = 0, rect: [4]i32, wire: u32 = none, glyph: u32 = none, target: u32 = none, target_rect: [4]i32 = @splat(0) };
 pub const LinkName = extern struct { link: u32, texts_first: u32, texts_count: u32 };

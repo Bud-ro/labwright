@@ -4,6 +4,7 @@ const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const types = @import("types.zig");
 const type_view = @import("type_view.zig");
+const paths = @import("paths.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const Shape = rows.Shape;
@@ -13,10 +14,17 @@ const Code = types.Code;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, array };
+pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, array, cluster, refnum, timestamp };
 
 const word = 4;
 const max_dims = 8;
+const max_depth = 64;
+const zero_pad = 1;
+const boolean_len = 1;
+const timestamp_seconds = 8;
+const timestamp_len = 16;
+const path_count_at = 2;
+const path_body_head = 4;
 const max_scalar = 8;
 const int_certain_ceil = 0x800000;
 const sign_byte = 0x80;
@@ -47,10 +55,12 @@ pub const Out = struct {
     rows: []rows.Constant = &.{},
     constant_of: []u32 = &.{},
     dims: []rows.Word = &.{},
+    parts: []rows.Text = &.{},
 
     pub fn deinit(o: *Out) void {
         gpa.free(o.rows);
         gpa.free(o.dims);
+        gpa.free(o.parts);
         gpa.free(o.constant_of);
     }
 };
@@ -115,9 +125,22 @@ fn sub(f: Flat, at: usize, len: usize) Span {
 
 const Builder = struct {
     c: *const Ctx,
-    pool: ?rows.TypePool,
+    pools: type_view.Pools,
     elements: std.ArrayList(rows.Constant) = .empty,
     dims: std.ArrayList(rows.Word) = .empty,
+    parts: std.ArrayList(rows.Text) = .empty,
+
+    const Marks = struct { elements: usize, dims: usize, parts: usize };
+
+    fn marks(b: *const Builder) Marks {
+        return .{ .elements = b.elements.items.len, .dims = b.dims.items.len, .parts = b.parts.items.len };
+    }
+
+    fn restore(b: *Builder, m: Marks) void {
+        b.elements.shrinkRetainingCapacity(m.elements);
+        b.dims.shrinkRetainingCapacity(m.dims);
+        b.parts.shrinkRetainingCapacity(m.parts);
+    }
 
     fn typed(b: *Builder, row: *rows.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
         const all = b.c.doc.get(.type);
@@ -125,108 +148,189 @@ const Builder = struct {
         const t = all[type_view.resolve(all, type_row)];
         const flat = f.bytes;
         if (sizeOf(t.code)) |size| {
-            if (flat.len == 0 or flat.len > size) return false;
+            if (flat.len == 0) return false;
+            if (flat.len > size) {
+                if (flat.len != size + zero_pad or !std.mem.allEqual(u8, flat, 0)) return false;
+                return setNumber(row, numberAt(flat, t.code, size));
+            }
             const float = t.code == @backingInt(Code.sgl) or t.code == @backingInt(Code.dbl);
             if (flat.len < size and float) return false;
             const code = if (flat.len < size) @backingInt(Code.u64) else t.code;
             return setNumber(row, numberAt(flat, code, flat.len));
         }
-        if (t.code == @backingInt(Code.string)) {
-            if (f.scalar or flat.len < word) return false;
-            const declared = std.mem.readInt(u32, flat[0..word], .big);
-            if (word + @as(u64, declared) == flat.len) {
-                row.kind = @backingInt(Kind.text);
-                row.text = sub(f, word, declared);
-                return true;
+        if (try b.whole(row, f, type_row, flat.len)) return true;
+        if (flat.len < zero_pad or !std.mem.allEqual(u8, flat, 0)) return false;
+        return b.whole(row, f, type_row, flat.len - zero_pad);
+    }
+
+    fn whole(b: *Builder, row: *rows.Constant, f: Flat, type_row: u32, len: usize) error{OutOfMemory}!bool {
+        const saved = row.*;
+        const m = b.marks();
+        var at: usize = 0;
+        if (try b.value(row, f, len, &at, type_row, 0) and at == len) return true;
+        b.restore(m);
+        row.* = saved;
+        return false;
+    }
+
+    fn value(b: *Builder, row: *rows.Constant, f: Flat, end: usize, at: *usize, type_row: u32, depth: u32) error{OutOfMemory}!bool {
+        const all = b.c.doc.get(.type);
+        if (depth > max_depth or type_row >= all.len) return false;
+        const r = type_view.resolve(all, type_row);
+        const t = all[r];
+        const bytes = f.bytes[0..end];
+        if (sizeOf(t.code)) |size| {
+            const v = take(bytes, at, size) orelse return false;
+            switch (numberAt(v, t.code, size)) {
+                .int => |x| {
+                    row.kind = @backingInt(Kind.integer);
+                    row.integer = x;
+                },
+                .float => |x| {
+                    row.kind = @backingInt(Kind.float);
+                    row.number = x;
+                },
             }
-            if (declared == 0 and flat.len == word + 1 and flat[word] == 0) {
-                row.kind = @backingInt(Kind.text);
-                row.text = sub(f, word, 0);
-                return true;
-            }
-            return false;
-        }
-        if (t.code == @backingInt(Code.path)) {
-            if (f.scalar) return false;
-            const body = flattenedPathBody(flat) orelse return false;
-            row.kind = @backingInt(Kind.path);
-            row.text = sub(f, body.at, body.len);
             return true;
         }
-        if (t.code != @backingInt(Code.array) or t.shape != @backingInt(types.Shape.array)) return false;
-        const p = b.pool orelse return false;
-        if (t.a >= p.types_count) return false;
-        const element_row = p.types_first + t.a;
-        const element = all[element_row];
-        const dims = t.words_count;
-        if (dims < 1 or dims > max_dims) return false;
-        const element_size = sizeOf(element.code);
-        if ((element_size == null and element.code != @backingInt(Code.string)) or flat.len < word * dims) return false;
-        var count: u64 = 1;
-        for (0..dims) |d| count = std.math.mul(u64, count, std.mem.readInt(u32, flat[word * d ..][0..word], .big)) catch return false;
-        const head = word * dims;
-        const empty_padded = count == 0 and flat.len == head + 1 and flat[flat.len - 1] == 0;
-        const mark = b.elements.items.len;
-        if (element_size) |size| {
-            const expected = std.math.add(u64, head, std.math.mul(u64, count, size) catch return false) catch return false;
-            if (flat.len != expected and !empty_padded) return false;
-            {
-                for (0..@intCast(count)) |k| {
-                    var e: rows.Constant = blank(none, element_row);
-                    e.by_type = 1;
-                    e.raw = sub(f, head + k * size, size);
-                    switch (numberAt(flat[head + k * size ..], element.code, size)) {
-                        .int => |v| {
-                            e.kind = @backingInt(Kind.integer);
-                            e.integer = v;
-                        },
-                        .float => |v| {
-                            e.kind = @backingInt(Kind.float);
-                            e.number = v;
-                        },
-                    }
-                    try b.elements.append(gpa, e);
+        switch (@as(Code, @fromBackingInt(t.code))) {
+            .boolean => {
+                const v = take(bytes, at, boolean_len) orelse return false;
+                row.kind = @backingInt(Kind.boolean);
+                row.integer = v[0];
+                return true;
+            },
+            .string => {
+                const head = take(bytes, at, word) orelse return false;
+                const len = std.mem.readInt(u32, head[0..word], .big);
+                const from = at.*;
+                _ = take(bytes, at, len) orelse return false;
+                row.kind = @backingInt(Kind.text);
+                row.text = sub(f, from, len);
+                return true;
+            },
+            .path => {
+                if (f.scalar) return false;
+                const from = at.*;
+                const head = take(bytes, at, path_head) orelse return false;
+                if (!std.mem.eql(u8, head[0..path_magic.len], path_magic)) return false;
+                const content = std.mem.readInt(u32, head[path_magic.len..][0..word], .big);
+                const body = take(bytes, at, content) orelse return false;
+                if (!componentsFill(body)) return false;
+                row.kind = @backingInt(Kind.path);
+                row.text = sub(f, from + path_head, content);
+                try b.pathParts(row);
+                return true;
+            },
+            .array => {
+                if (t.shape != @backingInt(types.Shape.array)) return false;
+                const dims = t.words_count;
+                if (dims < 1 or dims > max_dims) return false;
+                const element = b.pools.indexed(r, t.a);
+                if (element == none) return false;
+                const dims_first = b.dims.items.len;
+                var count: u64 = 1;
+                for (0..dims) |_| {
+                    const d = take(bytes, at, word) orelse return false;
+                    const n = std.mem.readInt(u32, d[0..word], .big);
+                    count = std.math.mul(u64, count, n) catch return false;
+                    try b.dims.append(gpa, .{ .value = n });
                 }
-            }
-        } else {
-            var at: usize = head;
-            for (0..@intCast(count)) |_| {
-                if (at + word > flat.len) {
-                    b.elements.shrinkRetainingCapacity(mark);
-                    return false;
+                if (count > end - at.*) return false;
+                const first = try b.reserve(element, @intCast(count));
+                for (0..@intCast(count)) |k| if (!try b.part(f, end, at, element, first + k, depth)) return false;
+                row.kind = @backingInt(Kind.array);
+                row.dims_first = @intCast(dims_first);
+                row.dims_count = dims;
+                row.elements_first = @intCast(first);
+                row.elements_count = @intCast(count);
+                return true;
+            },
+            .cluster => {
+                if (t.shape != @backingInt(types.Shape.cluster)) return false;
+                const words = b.c.doc.get(.word);
+                if (@as(u64, t.words_first) + t.words_count > words.len) return false;
+                const members = words[t.words_first..][0..t.words_count];
+                const first = try b.reserve(none, members.len);
+                for (members, 0..) |w, k| {
+                    const member = b.pools.indexed(r, w.value);
+                    if (member == none) return false;
+                    b.elements.items[first + k].type = member;
+                    if (!try b.part(f, end, at, member, first + k, depth)) return false;
                 }
-                const len = std.mem.readInt(u32, flat[at..][0..word], .big);
-                if (at + word + @as(u64, len) > flat.len) {
-                    b.elements.shrinkRetainingCapacity(mark);
-                    return false;
-                }
-                {
-                    var e: rows.Constant = blank(none, element_row);
-                    e.by_type = 1;
-                    e.kind = @backingInt(Kind.text);
-                    e.raw = sub(f, at, word + len);
-                    e.text = sub(f, at + word, len);
-                    try b.elements.append(gpa, e);
-                }
-                at += word + len;
-            }
-            if (at != flat.len and !empty_padded) {
-                b.elements.shrinkRetainingCapacity(mark);
-                return false;
-            }
+                row.kind = @backingInt(Kind.cluster);
+                row.elements_first = @intCast(first);
+                row.elements_count = @intCast(members.len);
+                return true;
+            },
+            .measure_data => {
+                if (t.a != @backingInt(types.MeasureFlavour.time_stamp)) return false;
+                const v = take(bytes, at, timestamp_len) orelse return false;
+                row.kind = @backingInt(Kind.timestamp);
+                row.integer = std.mem.readInt(i64, v[0..timestamp_seconds], .big);
+                row.fraction = std.mem.readInt(u64, v[timestamp_seconds..][0..timestamp_seconds], .big);
+                return true;
+            },
+            .refnum => {
+                const kind: types.RefnumKind = @fromBackingInt(@as(u16, @truncate(t.a)));
+                if (!kind.flattensAsWord()) return false;
+                const v = take(bytes, at, word) orelse return false;
+                row.kind = @backingInt(Kind.refnum);
+                row.integer = std.mem.readInt(u32, v[0..word], .big);
+                return true;
+            },
+            else => return false,
         }
-        row.kind = @backingInt(Kind.array);
-        row.dims_first = @intCast(b.dims.items.len);
-        row.dims_count = dims;
-        for (0..dims) |d| try b.dims.append(gpa, .{ .value = std.mem.readInt(u32, flat[word * d ..][0..word], .big) });
-        row.elements_first = @intCast(mark);
-        row.elements_count = @intCast(b.elements.items.len - mark);
+    }
+
+    fn reserve(b: *Builder, type_row: u32, count: usize) error{OutOfMemory}!usize {
+        const first = b.elements.items.len;
+        var e = blank(none, type_row);
+        e.by_type = 1;
+        try b.elements.appendNTimes(gpa, e, count);
+        return first;
+    }
+
+    fn part(b: *Builder, f: Flat, end: usize, at: *usize, type_row: u32, slot: usize, depth: u32) error{OutOfMemory}!bool {
+        var e = b.elements.items[slot];
+        e.type = type_row;
+        const from = at.*;
+        if (!try b.value(&e, f, end, at, type_row, depth + 1)) return false;
+        e.raw = sub(f, from, at.* - from);
+        b.elements.items[slot] = e;
         return true;
+    }
+
+    fn pathParts(b: *Builder, row: *rows.Constant) error{OutOfMemory}!void {
+        if (row.text.len == 0) return;
+        const first: u32 = @intCast(b.parts.items.len);
+        const base = try paths.decode(b.c.pool[row.text.at..][0..row.text.len], row.text.at, &b.parts) orelse paths.Base.other;
+        row.parts_first = first;
+        row.parts_count = @as(u32, @intCast(b.parts.items.len)) - first;
+        row.path_base = @backingInt(base);
     }
 };
 
+fn take(bytes: []const u8, at: *usize, len: u64) ?[]const u8 {
+    if (at.* > bytes.len or len > bytes.len - at.*) return null;
+    const out = bytes[at.*..][0..@intCast(len)];
+    at.* += @intCast(len);
+    return out;
+}
+
+fn componentsFill(body: []const u8) bool {
+    if (body.len < path_body_head) return false;
+    const count = std.mem.readInt(u16, body[path_count_at..][0..2], .big);
+    var at: usize = path_body_head;
+    for (0..count) |_| {
+        if (at >= body.len) return false;
+        at += 1 + @as(usize, body[at]);
+    }
+    return at == body.len;
+}
+
 fn blank(object: u32, type_row: u32) rows.Constant {
-    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .label_short = 0, .format = 0, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0 };
+    return .{ .object = object, .type = type_row, .kind = @backingInt(Kind.undecoded), .by_type = 0, .reserved = 0, .first_shown = 0, .integer = 0, .number = 0, .text = .empty, .raw = .empty, .label = .empty, .label_short = 0, .format = 0, .elements_first = 0, .elements_count = 0, .dims_first = 0, .dims_count = 0, .path_base = @backingInt(paths.Base.other) };
 }
 
 fn printable(c: u8) bool {
@@ -243,20 +347,6 @@ pub fn pathBody(bytes: []const u8) ?Span {
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return null;
     for (bytes[path_fixed + 1 ..][0..len]) |x| if (!printable(x)) return null;
     return .{ .at = path_head, .len = @intCast(end - path_head) };
-}
-
-fn flattenedPathBody(bytes: []const u8) ?Span {
-    if (bytes.len < path_fixed or !std.mem.eql(u8, bytes[0..path_magic.len], path_magic)) return null;
-    const content = std.mem.readInt(u32, bytes[4..8], .big);
-    if (path_head + @as(u64, content) != bytes.len) return null;
-    const count = std.mem.readInt(u16, bytes[10..12], .big);
-    var at: usize = path_fixed;
-    for (0..count) |_| {
-        if (at >= bytes.len) return null;
-        at += 1 + @as(usize, bytes[at]);
-    }
-    if (at != bytes.len) return null;
-    return .{ .at = path_head, .len = content };
 }
 
 pub fn relativePathBody(bytes: []const u8) ?Span {
@@ -356,10 +446,11 @@ fn formatOf(c: *const Ctx, r: u32) u32 {
     return last;
 }
 
-pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
-    var b: Builder = .{ .c = c, .pool = pool };
+pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
+    var b: Builder = .{ .c = c, .pools = .{ .pools = c.doc.get(.type_pool) } };
     defer b.elements.deinit(gpa);
     defer b.dims.deinit(gpa);
+    defer b.parts.deinit(gpa);
     var list: std.ArrayList(rows.Constant) = .empty;
     defer list.deinit(gpa);
     const constant_of = try gpa.alloc(u32, c.objects.len);
@@ -415,16 +506,38 @@ pub fn build(c: *const Ctx, pool: ?rows.TypePool) error{OutOfMemory}!Out {
                 row.text = w;
             }
         }
+        if (row.kind == @backingInt(Kind.path)) try b.pathParts(&row);
         try list.append(gpa, row);
     }
-    const base: u32 = @intCast(list.items.len);
-    for (list.items) |*row| {
-        if (row.kind == @backingInt(Kind.array)) row.elements_first += base;
+    var dims: std.ArrayList(rows.Word) = .empty;
+    defer dims.deinit(gpa);
+    var parts: std.ArrayList(rows.Text) = .empty;
+    defer parts.deinit(gpa);
+    var i: usize = 0;
+    while (i < list.items.len) : (i += 1) {
+        var row = list.items[i];
+        if (row.dims_count != 0) {
+            const first: u32 = @intCast(dims.items.len);
+            try dims.appendSlice(gpa, b.dims.items[row.dims_first..][0..row.dims_count]);
+            row.dims_first = first;
+        }
+        if (row.parts_count != 0) {
+            const first: u32 = @intCast(parts.items.len);
+            try parts.appendSlice(gpa, b.parts.items[row.parts_first..][0..row.parts_count]);
+            row.parts_first = first;
+        }
+        if (row.elements_count != 0) {
+            const first: u32 = @intCast(list.items.len);
+            try list.appendSlice(gpa, b.elements.items[row.elements_first..][0..row.elements_count]);
+            row.elements_first = first;
+        }
+        list.items[i] = row;
     }
-    try list.appendSlice(gpa, b.elements.items);
-    const dims = try b.dims.toOwnedSlice(gpa);
-    errdefer gpa.free(dims);
-    return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .dims = dims };
+    const dims_owned = try dims.toOwnedSlice(gpa);
+    errdefer gpa.free(dims_owned);
+    const parts_owned = try parts.toOwnedSlice(gpa);
+    errdefer gpa.free(parts_owned);
+    return .{ .rows = try list.toOwnedSlice(gpa), .constant_of = constant_of, .dims = dims_owned, .parts = parts_owned };
 }
 
 fn guess(c: *const Ctx, r: u32, f: Flat, row: *rows.Constant) void {

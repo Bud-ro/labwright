@@ -315,8 +315,12 @@
   F(lw_constant, label, LW_TEXT, 0, LW_NO_TABLE, "the label shown beside it, platform code page; empty when none") \
   F(lw_constant, label_short, LW_U32, 0, LW_NO_TABLE, "that label packed in a number, as lw_object.short_text; else 0") \
   F(lw_constant, format, LW_U32, 0, LW_NO_TABLE, "how it is shown: its formatStyle attribute, characters packed as short_text; 0 when none") \
-  R(lw_constant, elements, LW_T_CONSTANT, "the elements of an array") \
-  R(lw_constant, dims, LW_T_DERIVED_WORD, "the size of each dimension of an array")
+  R(lw_constant, elements, LW_T_CONSTANT, "the elements of an array, or the members of a cluster") \
+  R(lw_constant, dims, LW_T_DERIVED_WORD, "the size of each dimension of an array") \
+  R(lw_constant, parts, LW_T_DERIVED_TEXT, "for a path: its components, outermost first") \
+  E(lw_constant, path_base, LW_U32, 0, LW_NO_TABLE, lw_path_base, "for a path: lw_path_base") \
+  F(lw_constant, reserved2, LW_U32, 0, LW_NO_TABLE, "zero") \
+  F(lw_constant, fraction, LW_U64, 0, LW_NO_TABLE, "for a timestamp: the part of a second, in units of 2^-64 s")
 
 #define control_FIELDS(F, N, R, E, P) \
   F(lw_control, object, LW_ROW, 0, LW_T_OBJECT, "its data container") \
@@ -760,7 +764,7 @@ TABLE(wire_segment, lw_wire_segment, 20)
 TABLE(structure, lw_structure, 36)
 TABLE(frame, lw_frame, 24)
 TABLE(case_range, lw_case_range, 32)
-TABLE(constant, lw_constant, 80)
+TABLE(constant, lw_constant, 104)
 TABLE(control, lw_control, 48)
 TABLE(draw, lw_draw, 56)
 #define derived_word_FIELDS(F, N, R, E, P) F(lw_word, value, LW_U32, 0, LW_NO_TABLE, "a number")
@@ -999,8 +1003,11 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_constant_kind, LW_CONSTANT_FLOAT, "number")
     VALUE(lw_constant_kind, LW_CONSTANT_BOOLEAN, "integer: 0 or 1")
     VALUE(lw_constant_kind, LW_CONSTANT_TEXT, "text")
-    VALUE(lw_constant_kind, LW_CONSTANT_PATH, "text: a path body")
+    VALUE(lw_constant_kind, LW_CONSTANT_PATH, "text: a path body. parts_*: its components. path_base")
     VALUE(lw_constant_kind, LW_CONSTANT_ARRAY, "elements_*: one row of LW_T_CONSTANT per element; dims in LW_T_WORD")
+    VALUE(lw_constant_kind, LW_CONSTANT_CLUSTER, "elements_*: one row of LW_T_CONSTANT per member, in member order")
+    VALUE(lw_constant_kind, LW_CONSTANT_REFNUM, "integer: the refnum the file holds")
+    VALUE(lw_constant_kind, LW_CONSTANT_TIMESTAMP, "integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second")
     BIT(lw_range, LW_RANGE_MINIMUM, "")
     BIT(lw_range, LW_RANGE_MAXIMUM, "")
     VALUE(lw_junction, LW_JUNCTION_NONE, "")

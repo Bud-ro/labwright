@@ -75,9 +75,14 @@ pub const RefnumKind = enum(u16) {
     generic = 0x0000,
     data_log = 0x0001,
     lv_object_control = 0x0008,
+    imaq = 0x000b,
+    visa = 0x000e,
+    ivi = 0x000f,
     notifier = 0x0011,
     queue = 0x0012,
+    user_defined_tag = 0x0015,
     user_event = 0x0019,
+    user_defined_tag_flattened = 0x001d,
     class_instance = 0x001e,
     data_value_reference = 0x0020,
     fifo = 0x0021,
@@ -89,7 +94,16 @@ pub const RefnumKind = enum(u16) {
             else => false,
         };
     }
+
+    pub fn flattensAsWord(k: RefnumKind) bool {
+        return switch (k) {
+            .imaq, .visa, .ivi, .user_defined_tag, .user_defined_tag_flattened, .class_instance => false,
+            else => true,
+        };
+    }
 };
+
+pub const MeasureFlavour = enum(u32) { time_stamp = 6, _ };
 
 pub fn shapeOf(code: u8) Shape {
     return switch (@as(Code, @fromBackingInt(code))) {

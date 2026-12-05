@@ -884,6 +884,72 @@ test "a cluster wire whose ends carry different clusters says its ends disagree 
     try testing.expectEqualStrings("qt", d.bytesOf(types[es[1].type].label));
 }
 
+fn constantImage(values: []const []const u8) !*Doc {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    for (values, 0..) |v, i| {
+        const oid: u16 = @intCast(40 + 4 * i);
+        try h.open(class.wire, oid);
+        try h.open(class.terminal_holder, oid + 1);
+        try h.open(class.constant, oid + 2);
+        try h.number(type_desc_index, 1, 3);
+        try h.counted(graph.attr.const_value, v);
+        try h.end();
+        try h.end();
+        try h.end();
+    }
+    try h.end();
+    try h.end();
+    const vctp = [_]u8{ 0, 0, 0, 3 } ++
+        [_]u8{ 0, 5, 0x00, 0x03, 0x00 } ++
+        [_]u8{ 0, 6, 0x00, 0x54, 0, 6 } ++
+        [_]u8{ 0, 10, 0x00, 0x50, 0, 2, 0, 0, 0, 1 } ++
+        [_]u8{ 0, 3, 0, 0, 0, 1, 0, 2 };
+    const dthp = [_]u8{ 0, 3, 0, 1 };
+    const body = try tests.heapBody(h.b.items);
+    defer gpa.free(body);
+    const bytes = try (tests.Image{ .sections = &.{
+        .{ .tag = "VCTP", .payload = &vctp },
+        .{ .tag = "DTHP", .payload = &dthp },
+        .{ .tag = "BDHb", .payload = body },
+    } }).build();
+    defer gpa.free(bytes);
+    return tests.parseBytes(bytes);
+}
+
+test "a cluster constant has one element per member, read by its type, and a timestamp its seconds and fraction" {
+    const value = [_]u8{ 0, 0, 0, 7 } ++ [_]u8{ 0, 0, 0, 0, 0xd6, 0x93, 0xa4, 0x00 } ++ [_]u8{ 0x80, 0, 0, 0, 0, 0, 0, 0 };
+    const d = try constantImage(&.{&value});
+    defer d.release();
+    const ks = rowsOf(rows.Constant, d, .constant);
+    try testing.expectEqual(3, ks.len);
+    try testing.expectEqual(@backingInt(constants.Kind.cluster), ks[0].kind);
+    try testing.expectEqual(1, ks[0].by_type);
+    try testing.expectEqual(2, ks[0].elements_count);
+    const members = ks[ks[0].elements_first..][0..2];
+    try testing.expectEqual(@backingInt(constants.Kind.integer), members[0].kind);
+    try testing.expectEqual(7, members[0].integer);
+    try testing.expectEqual(none, members[0].object);
+    try testing.expectEqual(@backingInt(constants.Kind.timestamp), members[1].kind);
+    try testing.expectEqual(3_600_000_000, members[1].integer);
+    try testing.expectEqual(1 << 63, members[1].fraction);
+    try testing.expectEqual(16, members[1].raw.len);
+}
+
+test "a constant whose bytes are all zero holds one byte more than its value" {
+    const padded: [21]u8 = @splat(0);
+    var odd: [21]u8 = @splat(0);
+    odd[odd.len - 1] = 1;
+    const d = try constantImage(&.{ &padded, &odd });
+    defer d.release();
+    const ks = rowsOf(rows.Constant, d, .constant);
+    try testing.expectEqual(@backingInt(constants.Kind.cluster), ks[0].kind);
+    try testing.expectEqual(0, ks[ks[0].elements_first + 1].integer);
+    try testing.expectEqual(@backingInt(constants.Kind.undecoded), ks[1].kind);
+}
+
 const label_mode = 0x021;
 const font_run_start = 0x027;
 const font_run_font = 0x028;

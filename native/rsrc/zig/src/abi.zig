@@ -120,7 +120,6 @@ fn sharedGroup(comptime build: anytype, comptime user: CtxUser) fn (*Doc) error{
 
 const computeTexts = sharedGroup(diagram.textsOf, .texts);
 const computeStructures = sharedGroup(diagram.structuresOf, .structures);
-const computeConstants = sharedGroup(diagram.constantsOf, .constants);
 
 fn computeGroups(d: *Doc, reach: diagram.Reach, user: CtxUser) error{ OutOfMemory, TooLarge }!diagram.Result {
     const s = try Shared.acquire(d);
@@ -130,13 +129,19 @@ fn computeGroups(d: *Doc, reach: diagram.Reach, user: CtxUser) error{ OutOfMemor
     offer(d, &d.summary_once, &result.summary);
     offer(d, &d.texts_once, &result.texts);
     offer(d, &d.structures_once, &result.structures);
-    offer(d, &d.constants_once, &result.constants);
+    if (user != .constants) offer(d, &d.constants_once, &result.constants);
     d.links_once.run(d, computeLinks);
     d.summary_once.run(d, computeSummary);
     d.texts_once.run(d, computeTexts);
     d.structures_once.run(d, computeStructures);
-    d.constants_once.run(d, computeConstants);
+    if (user != .constants) d.constants_once.run(d, computeConstants);
     return result;
+}
+
+fn computeConstants(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var result = try computeGroups(d, .texts, .constants);
+    defer result.release();
+    store(d, &result.constants);
 }
 
 fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
