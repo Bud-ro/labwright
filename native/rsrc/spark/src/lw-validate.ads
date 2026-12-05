@@ -17,7 +17,7 @@ is
       Items        : Item_Table;
       Type_Count   : Big;
       Link_Lists   : Big;
-      Pool_Len     : Big;
+      Pool         : Bytes;
       Order        : in out Words;
       Key          : in out Keys;
       Tag_Dup      : in out Bytes;

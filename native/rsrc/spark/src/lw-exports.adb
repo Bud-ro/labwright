@@ -605,6 +605,7 @@ package body Lw.Exports is
       Item_Count      : U64;
       Type_Count      : U64;
       Link_List_Count : U64;
+      Pool            : All_Bytes;
       Pool_Len        : U64;
       Order           : in out All_Words;
       Key             : in out All_Keys;
@@ -642,7 +643,7 @@ package body Lw.Exports is
          Items (0 .. Last_Of (Item_Count)),
          Big (Type_Count),
          Big (Link_List_Count),
-         Big (Pool_Len),
+         Pool (0 .. Last_Of (Pool_Len)),
          Order (0 .. Last_Of (Widest)),
          Key (0 .. Last_Of (Widest)),
          Tag_Dup (0 .. Last_Of (Section_Count)),

@@ -288,6 +288,7 @@ is
       Item_Count      : U64;
       Type_Count      : U64;
       Link_List_Count : U64;
+      Pool            : All_Bytes;
       Pool_Len        : U64;
       Order           : in out All_Words;
       Key             : in out All_Keys;

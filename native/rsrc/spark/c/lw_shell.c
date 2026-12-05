@@ -117,7 +117,8 @@ extern void lw_spark_validate(uint64_t file_count, uint64_t inner_count, const l
                               const lw_deviation *deviations, uint64_t deviation_count, const lw_heap *heaps,
                               uint64_t heap_count, const lw_record *records, uint64_t record_count,
                               const lw_item *items, uint64_t item_count, uint64_t type_count,
-                              uint64_t link_list_count, uint64_t pool_len, uint32_t *order,
+                              uint64_t link_list_count, const uint8_t *pool, uint64_t pool_len,
+                              uint32_t *order,
                               uint64_t *key, uint8_t *tag_dup, uint8_t *data_seen, uint8_t *name_seen,
                               uint8_t *heap_owned, uint8_t *opaque_owned, uint8_t *dev_dup, uint32_t *stack,
                               uint32_t *refused, lw_refusal *why);
@@ -1104,7 +1105,7 @@ static lw_status validate(const lw_doc *d, lw_refusal *why, int *refused) {
     lw_spark_validate(count_of(d, LW_T_FILE), d->inners ? d->inners->count : 0, rows_of(d, LW_T_SECTION), n,
                       rows_of(d, LW_T_OPAQUE), o, rows_of(d, LW_T_DEVIATION), m, rows_of(d, LW_T_HEAP), h,
                       rows_of(d, LW_T_RECORD), r, rows_of(d, LW_T_ITEM), count_of(d, LW_T_ITEM),
-                      count_of(d, LW_T_TYPE), count_of(d, LW_T_LINK_LIST), pool_len(d), words,
+                      count_of(d, LW_T_TYPE), count_of(d, LW_T_LINK_LIST), pool_bytes(d), pool_len(d), words,
                       key, flags, flags + n, flags + 2 * n, flags + 3 * n, flags + 3 * n + h, flags + 3 * n + h + o,
                       words + widest, &is_refused, why);
     *refused = is_refused != 0;

@@ -10,6 +10,9 @@ enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAM
 enum { RULE_HEADER_COPY, RULE_RESERVED_WORDS, RULE_SECTION_GAP = 5, RULE_DESCRIPTOR_WORD16 = 7, RULE_HEAP_LENGTH = 8 };
 enum { RULE_DATA_ORDER = 17, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 26 };
 enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10 };
+enum { FIELD_ID = 1, FIELD_EXTENT = 5 };
+enum { LONG_LIST_ROW = 16, REFERENCE_ROW = 12, TOKEN_ROW = 18, PAGE_TWO_SCOPE_ROW = 16, ID_BYTE_MASK = 0xff };
+enum { TAG_OID = 0xfd, TAG_NUMBER = 0xfe, OBJECT_ITEMS = 2 };
 enum { SHAPE_OBJECT, SHAPE_LIST, SHAPE_NUMBER, SHAPE_BYTES, SHAPE_REFERENCE, SHAPE_TOKEN };
 enum { FORM_LONG_LENGTH = 1, FORM_WIDE_OID = 2, FORM_UNCLOSED = 4, FORM_OPCODE = 8, FORM_FLAG_SET = 16, FORM_SHORT_LIST = 32 };
 
@@ -494,6 +497,117 @@ static void edits(void) {
   free(forms.p);
 }
 
+static void expect_refused(const lw_doc *base, const lw_record *recs, uint32_t n, const lw_item *items, uint32_t ni,
+                           uint32_t row, uint16_t field, int line) {
+  lw_edit *e = NULL;
+  lw_doc *edited = NULL;
+  lw_refusal refusal = {0, 0, 0, 0};
+  expect(lw_edit_begin(base, &e) == LW_OK, "edit begins", line);
+  expect(lw_edit_table(e, LW_T_RECORD, recs, n) == LW_OK, "records replaced", line);
+  expect(lw_edit_table(e, LW_T_ITEM, items, ni) == LW_OK, "items replaced", line);
+  lw_status st = lw_edit_commit(e, &edited, &refusal);
+  if (st == LW_OK) lw_release(edited);
+  expect(st == LW_INVALID_EDIT, "edit refused", line);
+  expect(refusal.rule == RULE_RECORD_FORM && refusal.table == LW_T_RECORD, "refused by record_form", line);
+  expect(refusal.row == row, "refused at the row", line);
+  expect(refusal.field == field, "refused at the field", line);
+}
+
+#define EXPECT_REFUSED(row, field) expect_refused(base, recs, n, items, ni, (row), (field), __LINE__)
+
+static void misread_edits(void) {
+  buf forms = all_forms();
+  buf body = heap_body(forms.p, forms.len);
+  section s[] = {{"BDHb", 0, NULL, body.p, body.len}};
+  buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *base = NULL;
+  EXPECT(lw_parse(img.p, img.len, &base) == LW_OK);
+  uint32_t n = 0, base_items = 0;
+  const lw_record *base_recs = records(base, &n);
+  const lw_item *base_item_rows = lw_rows(base, LW_T_ITEM, &base_items);
+  EXPECT(n > LONG_LIST_ROW && n > TOKEN_ROW + 1);
+  lw_record *recs = malloc(n * sizeof *recs);
+  memcpy(recs, base_recs, n * sizeof *recs);
+  uint32_t ni = base_items + OBJECT_ITEMS;
+  lw_item *items = malloc(ni * sizeof *items);
+  memcpy(items, base_item_rows, base_items * sizeof *items);
+  items[base_items] = (lw_item){1, LW_ITEM_NUMBER};
+  items[base_items + 1] = (lw_item){5, LW_ITEM_OID};
+  EXPECT(recs[LONG_LIST_ROW].shape == SHAPE_LIST && !(recs[LONG_LIST_ROW].form & FORM_SHORT_LIST));
+
+  lw_record kept = recs[LONG_LIST_ROW];
+  recs[LONG_LIST_ROW].extent = 0;
+  EXPECT_REFUSED(LONG_LIST_ROW, FIELD_EXTENT);
+  recs[LONG_LIST_ROW] = kept;
+
+  lw_item first_item = items[kept.value];
+  items[kept.value].kind = LW_ITEM_NUMBER_FA;
+  EXPECT_REFUSED(LONG_LIST_ROW, FIELD_EXTENT);
+  items[kept.value] = first_item;
+
+  recs[LONG_LIST_ROW].value = base_items;
+  recs[LONG_LIST_ROW].extent = OBJECT_ITEMS;
+  EXPECT_REFUSED(LONG_LIST_ROW, FIELD_EXTENT);
+  items[base_items + 1].kind = LW_ITEM_WIDE_OID;
+  EXPECT_REFUSED(LONG_LIST_ROW, FIELD_EXTENT);
+  recs[LONG_LIST_ROW] = kept;
+
+  EXPECT(recs[REFERENCE_ROW].shape == SHAPE_REFERENCE && recs[TOKEN_ROW].shape == SHAPE_TOKEN);
+  recs[REFERENCE_ROW].extent = 1;
+  EXPECT_REFUSED(REFERENCE_ROW, FIELD_EXTENT);
+  recs[REFERENCE_ROW].extent = 0;
+  recs[TOKEN_ROW].extent = 1;
+  EXPECT_REFUSED(TOKEN_ROW, FIELD_EXTENT);
+  recs[TOKEN_ROW].extent = 0;
+
+  lw_record after_token = recs[TOKEN_ROW + 1];
+  recs[TOKEN_ROW + 1].id = TAG_NUMBER;
+  EXPECT_REFUSED(TOKEN_ROW, FIELD_ID);
+  recs[TOKEN_ROW + 1] = after_token;
+
+  recs[PAGE_TWO_SCOPE_ROW - 1].id = (uint16_t)((recs[PAGE_TWO_SCOPE_ROW - 1].id & ~ID_BYTE_MASK) | TAG_OID);
+  EXPECT_REFUSED(PAGE_TWO_SCOPE_ROW, FIELD_ID);
+
+  free(items);
+  free(recs);
+  lw_release(base);
+  free(img.p);
+  free(body.p);
+  free(forms.p);
+
+  static const uint8_t marker_tail[] = {0x10, 0x53, 0x01, 0xfd, 0x00, 0x01, 0x02, 0xfe};
+  body = heap_body(marker_tail, sizeof marker_tail);
+  s[0].payload = body.p;
+  s[0].len = body.len;
+  img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  base = round_trip(img);
+  const lw_heap *h = lw_rows(base, LW_T_HEAP, &n);
+  EXPECT(n == 1 && h[0].tail.len == sizeof marker_tail - 6);
+  base_recs = records(base, &n);
+  EXPECT(n == 1 && (base_recs[0].form & FORM_UNCLOSED));
+  lw_record tail_recs[2] = {base_recs[0], {0}};
+  tail_recs[0].end = 2;
+  tail_recs[1] = (lw_record){.end = 2, .id = 0, .shape = SHAPE_TOKEN, .form = 0, .value = 0, .extent = 0};
+  lw_heap tail_heap = h[0];
+  tail_heap.records_count = 2;
+  for (int leads_pair = 1; leads_pair >= 0; leads_pair--) {
+    tail_recs[1].shape = leads_pair ? SHAPE_TOKEN : SHAPE_NUMBER;
+    lw_edit *e = NULL;
+    lw_doc *edited = NULL;
+    lw_refusal refusal = {0, 0, 0, 0};
+    EXPECT(lw_edit_begin(base, &e) == LW_OK);
+    EXPECT(lw_edit_table(e, LW_T_HEAP, &tail_heap, 1) == LW_OK);
+    EXPECT(lw_edit_table(e, LW_T_RECORD, tail_recs, 2) == LW_OK);
+    lw_status st = lw_edit_commit(e, &edited, &refusal);
+    if (st == LW_OK) lw_release(edited);
+    EXPECT(st == (leads_pair ? LW_INVALID_EDIT : LW_OK));
+    if (leads_pair) EXPECT(refusal.rule == RULE_RECORD_FORM && refusal.row == 1 && refusal.field == FIELD_ID);
+  }
+  lw_release(base);
+  free(img.p);
+  free(body.p);
+}
+
 static void catalogue(void) {
   uint32_t n = 0;
   const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
@@ -516,6 +630,7 @@ int main(void) {
   nested_document();
   png_wrapper();
   edits();
+  misread_edits();
   catalogue();
   refused();
   printf("api checks %d  failures %d\n", checks, failures);
