@@ -6,6 +6,13 @@ and the PNG snippets that carry a VI). Its whole interface is the C header
 the file back from the stored tables alone, and an edit makes a new document by replacing whole
 tables while sharing the rest.
 
+The header is implemented twice. `zig/` fills every table and is what the rest of this page
+describes. `spark/` fills the container, heap and type tables, leaves every other section opaque
+and every other derived table and catalogue empty, as the header allows; it is proved free of
+run-time errors, and its heap framer and writer and its container writer are proved against one
+specification of the bytes. `spark/README.md` describes it and what its proof leaves assumed. Both pass the same conformance suite, and their dumps are held
+equal on the tables both fill.
+
 For every file `lw_parse` accepts, `lw_emit(doc, LW_EMIT_INFLATED)` equals the input with every
 compressed section replaced by its inflated body. Where a file departs from a rule the writer
 applies, the departure is a row of `LW_T_DEVIATION`; `lw_rows(NULL, LW_T_RULE, &n)` lists the rules.
@@ -101,7 +108,8 @@ An edit is refused under `record_form` where the framer would read the written r
 |---|---|
 | `include/labwright_rsrc.h` | the API and every row type |
 | `schema/labwright_rsrc_schema.c` | `lw_describe`, `lw_table_count`, `lw_abi`: every table and field, in plain C11 |
-| `zig/` | the implementation in Zig, with its unit tests; `graph.zig` gathers what the diagram tables read, and each table family has its own file |
+| `zig/` | the full implementation in Zig, with its unit tests; `graph.zig` gathers what the diagram tables read, and each table family has its own file |
+| `spark/` | the implementation in SPARK, with a C shell, its layout and API tests, its proof and `compare_dumps.sh` |
 | `conformance/` | a C11 suite that holds any implementation of the header to the round trip |
 
 ## Build and test
@@ -136,3 +144,7 @@ inside its row's and clear of the row's other fields, each row extent nested in
 or disjoint from the others, and that every row of every derived table names rows and bytes inside its
 document, that every node and wire of a diagram lies in a frame row, and that every shift register
 terminal whose record has a partner on the same node is paired with it. Directories named `.git` are skipped.
+
+`conformance/run_spark.sh` runs the same suite, with the same arguments, against the SPARK library,
+which it builds first; its derived tables other than faults and extents are empty, so the counts of
+frames, wires and shift registers are 0.
