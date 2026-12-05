@@ -3,10 +3,11 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
-import 'package:labwright_vi_inspector/src/heap_view_chrome.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwClassRole;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
+import 'package:labwright_vi_inspector/src/scene_details.dart';
 import 'package:labwright_vi_inspector/src/subvi_icon_resolver.dart';
 import 'package:labwright_vi_inspector/src/vi_icon.dart';
 
@@ -29,22 +30,17 @@ final List<int> _synthRecords = [
   ...close(),
 ];
 
-BdDiagram _synthDiagram() =>
-    modelFromRecords(_synthRecords).blockDiagrams.first;
+DiagramScene _synthScene() => sceneFromRecords(_synthRecords);
 
 Future<BdRaster?> rasterRecords(
   List<int> records, {
   Map<int, ViIcon> subViIcons = const {},
-}) => rasteriseBlockDiagram(
-  modelFromRecords(records).blockDiagrams.first,
-  document: documentFromRecords(records),
-  subViIcons: subViIcons,
-);
+}) => rasteriseBlockDiagram(sceneFromRecords(records), subViIcons: subViIcons);
 
-bool _allWithin(Iterable<BdObject> drawable, Rect content) {
+bool _allWithin(Iterable<SceneObject> drawable, Rect content) {
   for (final object in drawable) {
-    if (object.category == BdObjectKind.wire) continue;
-    final b = object.absBounds!;
+    if (object.role == LwClassRole.wire) continue;
+    final b = object.rect;
     if (b.left < content.left ||
         b.top < content.top ||
         b.right > content.right ||
@@ -226,16 +222,6 @@ void main() {
       },
     );
 
-    test('bdFillColor prefers the content colour over the background', () {
-      final o = BdObject(oid: 1, kind: 0x50, offset: 0)
-        ..bgRgb = 0x111111
-        ..contentRgb = 0x222222;
-      expect(bdFillColor(o), const Color(0xFF222222));
-      final bgOnly = BdObject(oid: 2, kind: 0x50, offset: 0)..bgRgb = 0x111111;
-      expect(bdFillColor(bgOnly), const Color(0xFF111111));
-      expect(bdFillColor(BdObject(oid: 3, kind: 0x50, offset: 0)), isNull);
-    });
-
     List<int> captionDiagram({int? rgb}) => [
       ...open(0x7e, 1),
       ...bounds(0, 0, 80, 220),
@@ -343,10 +329,10 @@ void main() {
       ...close(),
     ];
 
-    test('a diagram exposes one ViWire with two resolved endpoint anchors', () {
-      final wires = modelFromRecords(wireDiagram()).blockDiagrams.first.wires;
+    test('a diagram exposes one wire with two resolved end anchors', () {
+      final wires = sceneFromRecords(wireDiagram()).wires;
       expect(wires.length, 1);
-      expect(wires.single.endpointAnchors.whereType<HeapRect>().length, 2);
+      expect(wires.single.ends.where((e) => e.anchor != null).length, 2);
     });
 
     testWidgets('a wire changes the render (vs the same diagram wire-free)', (
@@ -424,7 +410,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: BdOracleView(diagram: _synthDiagram())),
+        home: Scaffold(body: BdOracleView(table: _synthScene())),
       ),
     );
     await settleOracle(tester, find.text('Rendered (clean-room)'));
@@ -439,7 +425,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: BdOracleView(diagram: _synthDiagram(), referenceBytes: ref),
+          body: BdOracleView(table: _synthScene(), referenceBytes: ref),
         ),
       ),
     );
@@ -460,22 +446,6 @@ void main() {
         expect(kBdGridDot.a * 255, lessThan(16));
       },
     );
-
-    test('subVI-call node codes are the caption-bearing call classes', () {
-      expect(kSubViCallNodeCodes, contains(0x31));
-      expect(kSubViCallNodeCodes, contains(0xc5));
-      expect(kSubViCallNodeCodes.contains(0x2f), isFalse);
-    });
-
-    test('label-part classes are the free-text sub-parts', () {
-      expect(
-        kBdTextLabelClasses,
-        containsAll(<BdObjectClass>[
-          BdObjectClass.textLabel,
-          BdObjectClass.caseSelectorLabel,
-        ]),
-      );
-    });
 
     testWidgets('renders a subVI-call node and a label part without error', (
       tester,
@@ -502,15 +472,15 @@ void main() {
   });
 
   test('synthetic diagram objects fall within the content rect', () {
-    final diagram = _synthDiagram();
-    final drawable = bdDrawableObjects(diagram);
+    final scene = _synthScene();
+    final drawable = scene.drawn;
     expect(drawable, isNotEmpty);
-    final content = heapContentRect(
-      drawable.where((o) => o.category != BdObjectKind.wire),
+    final content = sceneContentRect(
+      drawable.where((o) => o.role != LwClassRole.wire),
     );
     expect(_allWithin(drawable, content), isTrue);
-    final loop = diagram.byId[2]!;
-    final members = nodesWithin(loop, drawable);
+    final loop = scene.byOid[2]!;
+    final members = sceneMembersOf(scene, loop);
     expect(members.map((m) => m.oid), contains(3));
   });
 
@@ -522,38 +492,24 @@ void main() {
     testWidgets('BD view renders a corpus VI; objects within their frame', (
       tester,
     ) async {
-      final model = buildViModel(
+      final table = tablesOfBytes(
         File('${corpusVi.path}/$rel').readAsBytesSync(),
-      );
-      final diagrams = model.blockDiagrams;
+      )!;
 
       await tester.binding.setSurfaceSize(const Size(1200, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: ViDiagramView(
-              table: tablesOfBytes(
-                File('${corpusVi.path}/$rel').readAsBytesSync(),
-              ),
-            ),
-          ),
+          home: Scaffold(body: ViDiagramView(table: table)),
         ),
       );
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
       expect(find.textContaining('objects'), findsOneWidget);
 
-      BdDiagram best = diagrams.first;
-      for (final d in diagrams) {
-        if (d.objects.where((o) => o.absBounds != null).length >
-            best.objects.where((o) => o.absBounds != null).length) {
-          best = d;
-        }
-      }
-      final drawable = bdDrawableObjects(best);
-      final content = heapContentRect(
-        drawable.where((o) => o.category != BdObjectKind.wire),
+      final drawable = table.drawn;
+      final content = sceneContentRect(
+        drawable.where((o) => o.role != LwClassRole.wire),
       );
       expect(_allWithin(drawable, content), isTrue);
     }, tags: 'corpus');
@@ -586,18 +542,26 @@ void main() {
   });
 
   group('subVI icon rendering', () {
-    test('subViWantedNames picks subVI-call node filenames only', () {
-      final call = BdObject(oid: 5, kind: 0x31, offset: 0)
-        ..category = BdObjectKind.node
-        ..label = 'Define Test.vi';
-      final another = BdObject(oid: 6, kind: 0x31, offset: 0)
-        ..category = BdObjectKind.node
-        ..label = 'Not In Corpus.vi';
-      final primitive = BdObject(oid: 7, kind: 0x2f, offset: 0)
-        ..category = BdObjectKind.node
-        ..label = 'Add';
-      final diagram = BdDiagram(objects: [call, another, primitive]);
-      expect(subViWantedNames(diagram), {'Define Test.vi', 'Not In Corpus.vi'});
+    test('subViWantedNamesOf picks subVI-call node filenames only', () {
+      final doc = documentFromRecords(<int>[
+        ...open(0x7e, 1),
+        ...bounds(0, 0, 200, 200),
+        ...open(0x31, 5, tag: 0x1a),
+        ...bounds(20, 20, 52, 52),
+        ...caption('Define Test.vi'),
+        ...close(0x1a),
+        ...open(0x31, 6, tag: 0x1a),
+        ...bounds(20, 80, 52, 112),
+        ...caption('Not In Corpus.vi'),
+        ...close(0x1a),
+        ...open(0x2f, 7, tag: 0x1a),
+        ...bounds(80, 20, 112, 52),
+        ...caption('Add'),
+        ...close(0x1a),
+        ...close(),
+      ]);
+      addTearDown(doc.dispose);
+      expect(subViWantedNamesOf(doc), {'Define Test.vi', 'Not In Corpus.vi'});
     });
 
     testWidgets('rasterising with subVI icons stamps the node', (tester) async {

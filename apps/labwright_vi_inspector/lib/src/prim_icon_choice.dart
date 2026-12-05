@@ -2,6 +2,9 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
     show LwDiagramClasses, LwNodeKind, LwObjectFlags, lwNone;
 
 import 'diagram_scene.dart';
+import 'prim_icon_keys.dart';
+
+export 'prim_icon_keys.dart';
 
 const Set<int> _singleOpClasses = {
   LwDiagramClasses.buildArray,
@@ -19,33 +22,6 @@ const int _byteMask = 0xff;
 const int _compoundRowsBase = 0x100;
 const int _buildArrayRowsLead = 1;
 const int _buildArrayRowsLimit = 36;
-const int _optionKeyBase = -0x1800000000000000;
-const int _optionShift = 8;
-const int _variantTerminalMask = 0xff;
-const int _variantClassShift = 8;
-const int _variantKeyBase = -0x100000;
-const int _variantRowsKeyBase = -0x2000000;
-const int _variantRowsShift = 36;
-
-enum PrimIconOption {
-  lines(8070),
-  legacyData(1166);
-
-  const PrimIconOption(this.primResId);
-
-  final int primResId;
-}
-
-int primIconOptionKeyOf(int primResId, PrimIconOption option) =>
-    _optionKeyBase - ((primResId << _optionShift) | option.index);
-
-int classVariantKeyOf(int classCode, int terminals, {int rows = 0}) {
-  final packed =
-      (classCode << _variantClassShift) | (terminals & _variantTerminalMask);
-  return rows == 0
-      ? _variantKeyBase - packed
-      : _variantRowsKeyBase - ((packed << _variantRowsShift) | rows);
-}
 
 enum PrimFallbackGlyph {
   add(1050, '+'),
@@ -98,6 +74,10 @@ enum PrimFallbackGlyph {
     return null;
   }
 }
+
+int? sceneIconKey(SceneObject o) =>
+    scenePrimResId(o) ??
+    (_singleOpClasses.contains(o.classCode) ? -o.classCode : null);
 
 int? scenePrimResId(SceneObject o) {
   final node = o.node;

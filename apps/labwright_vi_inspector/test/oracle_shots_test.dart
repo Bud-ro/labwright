@@ -4,7 +4,6 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
@@ -39,26 +38,23 @@ void main() {
           orElse: () => fail('no snippet named $name in the corpus'),
         );
         final bytes = file.readAsBytesSync();
-        final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final drawable = bdDrawableObjects(bd);
-        final wires = bdVisibleWires(bd);
+        final scene = BdScene(tablesOfBytes(bytes)!);
         final raster = (await rasteriseBlockDiagram(
-          bd,
-          document: documentOfBytes(bytes),
+          scene.table,
           primIcons: icons,
           scale: 1.0,
           margin: 2,
-          wires: wires,
-          drawable: drawable,
+          scene: scene,
         ))!;
         final reference = await decodeReferenceImage(bytes);
         final result = await compareToReference(
           raster.image,
           reference.image,
           lockScale: 1.0 / raster.scale,
-          anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-          exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
+          anchorRects: bdStructureAnchorRects(scene, raster),
+          exactRects: bdPrimIconStampRects(scene, raster),
         );
+        scene.dispose();
         final base = name.substring(0, name.length - '.png'.length);
         final ours = await upscaleNearest(result.fitted, 2);
         final labview = await upscaleNearest(reference.image, 2);

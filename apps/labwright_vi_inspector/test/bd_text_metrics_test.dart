@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/bd_text_font.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 
@@ -42,17 +42,16 @@ void main() {
   for (final entry in cases.entries) {
     testWidgets('${entry.key} painted text metrics', (tester) async {
       final f = snippetPng(entry.key);
-      final viBytes = extractSnippetVi(f.readAsBytesSync())!;
-      final bd = bestBlockDiagram(buildViModel(viBytes))!;
-      final scene = BdScene(bd, table: tablesOfBytes(viBytes))
-        ..recordPaintedText = true;
+      final document = documentOfBytes(f.readAsBytesSync())!;
+      final table = DiagramScene.of(document);
+      final scene = BdScene(table)..recordPaintedText = true;
       await loadRealTextFont();
       expect(bdTextFontFamily, 'Selawik');
       await tester.runAsync(() async {
         final raster = (await rasteriseBlockDiagram(
-          bd,
+          table,
           primIcons: loadPrimIcons(),
-          xnodeFacades: await loadXnodeFacades(viBytes, bd),
+          xnodeFacades: await loadXnodeFacades(document, table),
           scale: 1.0,
           margin: 2,
           scene: scene,
@@ -60,6 +59,7 @@ void main() {
         raster.image.dispose();
       });
       addTearDown(scene.dispose);
+      addTearDown(document.dispose);
       for (final (text, left, top, width, height) in entry.value) {
         final run = scene.paintedText
             .where((r) => r.text == text)

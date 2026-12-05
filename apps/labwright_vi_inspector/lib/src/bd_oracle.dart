@@ -9,12 +9,10 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwClassRole, RsrcDocument, RsrcException;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+    show LwClassRole, LwStructureKind, LwWrapper, RsrcDocument, RsrcException;
 
 import 'diagram_scene.dart';
 import 'wire_render.dart';
-import 'heap_view_chrome.dart';
 
 import 'bd_color_aliases.dart';
 import 'diagram_view.dart';
@@ -37,7 +35,7 @@ class BdRaster {
   /// The icon arts the raster was painted with, by key.
   final Map<int, PrimIconArt> primIcons;
 
-  Rect modelRect(HeapRect bounds) => Rect.fromLTRB(
+  Rect modelRect(Rect bounds) => Rect.fromLTRB(
     (bounds.left - content.left) * scale,
     (bounds.top - content.top) * scale,
     (bounds.right - content.left) * scale,
@@ -46,7 +44,7 @@ class BdRaster {
 }
 
 GlobalHatchOffset deriveHatchOffset({
-  required BdDiagram diagram,
+  required BdScene scene,
   required BdRaster raster,
   required BdRegistration registration,
   required Uint8List referenceRgba,
@@ -54,27 +52,23 @@ GlobalHatchOffset deriveHatchOffset({
   required int height,
   required bool errorStyle,
 }) {
-  final errorOids = bdErrorCaseOids(diagram);
-  final drawableOids = {
-    for (final object in bdDrawableObjects(diagram)) object.oid,
-  };
+  final errorOids = scene.errorCaseOids;
   final tile = errorStyle ? kBdErrorHatch : kBdStructureHatch;
   final pyRange = errorStyle ? 1 : 4;
   final score = List.generate(4, (_) => List.filled(4, 0));
   var samples = 0;
-  for (final frame in diagram.objects) {
-    if (frame.objectClass != BdObjectClass.caseStructure ||
-        !drawableOids.contains(frame.oid)) {
-      continue;
-    }
+  for (final frame in scene.drawable) {
+    if (frame.structure?.kind != LwStructureKind.structureCase) continue;
     if (errorOids.contains(frame.oid) != errorStyle) continue;
-    final bounds = frame.absBounds;
+    final bounds = frame.bounds;
     if (bounds == null) continue;
-    for (var y = bounds.top; y <= bounds.bottom; y++) {
-      for (var x = bounds.left; x <= bounds.right; x++) {
+    final left = bounds.left.toInt(), top = bounds.top.toInt();
+    final right = bounds.right.toInt(), bottom = bounds.bottom.toInt();
+    for (var y = top; y <= bottom; y++) {
+      for (var x = left; x <= right; x++) {
         final inset = math.min(
-          math.min(x - bounds.left, bounds.right - x),
-          math.min(y - bounds.top, bounds.bottom - y),
+          math.min(x - left, right - x),
+          math.min(y - top, bottom - y),
         );
         if (inset < 1 || inset > kBdHatchBand) continue;
         final rx =
@@ -268,7 +262,7 @@ GlobalHatchOffset deriveWireCycleOffset({
 }
 
 Future<BdRaster?> rasteriseBlockDiagram(
-  BdDiagram diagram, {
+  DiagramScene table, {
   int maxDimension = 2000,
   double pixelRatio = 1.0,
   double? scale,
@@ -276,21 +270,12 @@ Future<BdRaster?> rasteriseBlockDiagram(
   Map<int, ViIcon> subViIcons = const {},
   Map<int, PrimIconArt> primIcons = const {},
   Map<int, ui.Image> xnodeFacades = const {},
-  List<ViWire>? wires,
-  List<BdObject>? drawable,
+  Set<int>? wires,
   BdScene? scene,
-  RsrcDocument? document,
   BdRenderStyle style = const BdRenderStyle(),
 }) async {
   final ownScene = scene == null;
-  final activeScene =
-      scene ??
-      BdScene(
-        diagram,
-        table: document == null ? null : DiagramScene.of(document),
-        wires: wires,
-        drawable: drawable,
-      );
+  final activeScene = scene ?? BdScene(table, wireOids: wires);
   if (activeScene.drawable.isEmpty) {
     if (ownScene) activeScene.dispose();
     return null;
@@ -648,20 +633,26 @@ Future<BdOracleResult> compareToReference(
   );
 }
 
-List<Rect> bdStructureAnchorRects(
-  BdDiagram diagram,
-  BdRaster raster, {
-  List<BdObject>? drawable,
-}) {
-  drawable ??= bdDrawableObjects(diagram);
-  final extent = heapContentRect(
-    drawable.where((o) => o.category != BdObjectKind.wire),
-    margin: 0,
+Rect _boundsExtent(Iterable<SceneObject> objects) {
+  Rect? box;
+  for (final o in objects) {
+    final b = o.bounds;
+    if (b == null) continue;
+    box = box == null ? b : box.expandToInclude(b);
+  }
+  return box ?? Rect.zero;
+}
+
+List<Rect> bdStructureAnchorRects(BdScene scene, BdRaster raster) {
+  final drawable = scene.drawable;
+  final extent = _boundsExtent(
+    drawable.where((o) => o.role != LwClassRole.wire),
   );
   final out = <Rect>[];
   for (final object in drawable) {
-    if (object.category != BdObjectKind.structure) continue;
-    final bounds = object.absBounds!;
+    if (object.role != LwClassRole.structure) continue;
+    final bounds = object.bounds;
+    if (bounds == null) continue;
     if (bounds.width < 24 || bounds.height < 24) continue;
     if (bounds.width >= extent.width * 0.95 &&
         bounds.height >= extent.height * 0.95) {
@@ -672,34 +663,24 @@ List<Rect> bdStructureAnchorRects(
   return out;
 }
 
-/// The render-space rectangles where [raster] stamped a primitive icon's art for each of the
-/// [drawable] objects (every drawn object by default): the pixels the registration trusts
-/// most, since the committed arts are verified against the references pixel for pixel.
-List<Rect> bdPrimIconStampRects(
-  BdDiagram diagram,
-  BdRaster raster, {
-  List<BdObject>? drawable,
-}) {
-  drawable ??= bdDrawableObjects(diagram);
+List<Rect> bdPrimIconStampRects(BdScene scene, BdRaster raster) {
   final out = <Rect>[];
-  for (final object in drawable) {
-    final bounds = object.absBounds;
-    if (bounds == null || object.category != BdObjectKind.node) continue;
-    final art = primIconArtFor(object, diagram, raster.primIcons);
+  for (final object in scene.drawable) {
+    final bounds = object.bounds;
+    if (bounds == null || object.role != LwClassRole.node) continue;
+    final art = sceneIconArt(object, scene.table, raster.primIcons);
     if (art == null) continue;
     out.add(
       primIconStampRect(
         raster.modelRect(bounds),
         art.width,
         art.height,
-        key: loadedPrimIconIdOf(object, diagram: diagram),
+        key: sceneIconId(object, scene: scene.table),
       ),
     );
   }
   return out;
 }
-
-BdDiagram? bestBlockDiagram(ViModel model) => model.primaryBlockDiagram;
 
 RsrcDocument? documentOfBytes(Uint8List bytes) {
   try {
@@ -725,26 +706,39 @@ Future<Uint8List> _rgbaOf(ui.Image image) async {
   return data!.buffer.asUint8List();
 }
 
+const double kSnippetHeaderHeight = 25;
+
+const double kSnippetFrameInset = 1;
+
+const double kSnippetMinInterior = 8;
+
+bool isSnippetBytes(Uint8List bytes) {
+  final document = documentOfBytes(bytes);
+  if (document == null) return false;
+  try {
+    return document.files.length > 0 &&
+        document.files.wrapper(0) == LwWrapper.png.value;
+  } finally {
+    document.dispose();
+  }
+}
+
 Future<({ui.Image image, bool snippetCropped})> decodeReferenceImage(
   Uint8List bytes,
 ) async {
   final image = await decodeImage(bytes);
-  if (extractSnippetVi(bytes) == null)
-    return (image: image, snippetCropped: false);
-  final interior = snippetDiagramInterior(image.width, image.height);
-  if (interior.right - interior.left < 8 ||
-      interior.bottom - interior.top < 8) {
+  if (!isSnippetBytes(bytes)) return (image: image, snippetCropped: false);
+  final interior = Rect.fromLTRB(
+    kSnippetFrameInset + 1,
+    kSnippetHeaderHeight + 1,
+    image.width - 1.0 - kSnippetFrameInset,
+    image.height - 1.0 - kSnippetFrameInset,
+  );
+  if (interior.width < kSnippetMinInterior ||
+      interior.height < kSnippetMinInterior) {
     return (image: image, snippetCropped: false);
   }
-  final cropped = await _cropImage(
-    image,
-    Rect.fromLTRB(
-      interior.left.toDouble(),
-      interior.top.toDouble(),
-      interior.right.toDouble(),
-      interior.bottom.toDouble(),
-    ),
-  );
+  final cropped = await _cropImage(image, interior);
   image.dispose();
   return (image: cropped, snippetCropped: true);
 }
@@ -796,14 +790,13 @@ class PlacementComparison {
 }
 
 PlacementComparison comparePlacement({
-  required BdDiagram diagram,
+  required BdScene scene,
   required BdRaster raster,
   required BdRegistration registration,
   required Uint8List referenceRgba,
   required int width,
   required int height,
   Uint8List? referenceEdges,
-  List<BdObject>? drawable,
   int tolerance = 2,
   int edgeThreshold = kBdEdgeThreshold,
   int minSide = 6,
@@ -822,21 +815,21 @@ PlacementComparison comparePlacement({
   }
   final chance = pixels == 0 ? 0.0 : edgePixels / pixels;
 
-  drawable ??= bdDrawableObjects(diagram);
-  final extent = heapContentRect(
-    drawable.where((o) => o.category != BdObjectKind.wire),
-    margin: 0,
+  final drawable = scene.drawable;
+  final extent = _boundsExtent(
+    drawable.where((o) => o.role != LwClassRole.wire),
   );
   final perObject = <({int oid, double support})>[];
   for (final object in drawable) {
-    if (object.category != BdObjectKind.structure &&
-        object.category != BdObjectKind.node &&
-        object.category != BdObjectKind.terminal &&
-        object.category != BdObjectKind.decoration) {
+    if (object.role != LwClassRole.structure &&
+        object.role != LwClassRole.node &&
+        object.role != LwClassRole.terminal &&
+        object.role != LwClassRole.decoration) {
       continue;
     }
-    if (kBdTextLabelClasses.contains(object.objectClass)) continue;
-    final bounds = object.absBounds!;
+    if (object.label != null) continue;
+    final bounds = object.bounds;
+    if (bounds == null) continue;
     if (bounds.width < minSide || bounds.height < minSide) continue;
     if (bounds.width >= extent.width * 0.95 &&
         bounds.height >= extent.height * 0.95) {
@@ -1366,13 +1359,13 @@ Future<ui.Image> _redrawRegistered(
 class BdOracleView extends StatefulWidget {
   const BdOracleView({
     super.key,
-    required this.diagram,
+    this.table,
     this.referenceBytes,
     this.maxDimension = 1400,
     this.subViIcons = const {},
   });
 
-  final BdDiagram? diagram;
+  final DiagramScene? table;
 
   final Uint8List? referenceBytes;
 
@@ -1411,7 +1404,7 @@ class _BdOracleViewState extends State<BdOracleView>
   @override
   void didUpdateWidget(BdOracleView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.diagram, widget.diagram) ||
+    if (!identical(old.table, widget.table) ||
         !identical(old.referenceBytes, widget.referenceBytes)) {
       _retire(_future);
       _resetWipeDownscales();
@@ -1451,23 +1444,27 @@ class _BdOracleViewState extends State<BdOracleView>
   }
 
   Future<_OracleData> _build() async {
-    final diagram = widget.diagram;
-    if (diagram == null) return const _OracleData();
     final bytes = widget.referenceBytes;
+    final document = bytes == null ? null : documentOfBytes(bytes);
+    final table =
+        widget.table ?? (document == null ? null : DiagramScene.of(document));
+    if (table == null || table.isEmpty) {
+      document?.dispose();
+      return const _OracleData();
+    }
     final reference = bytes == null ? null : await decodeReferenceImage(bytes);
     final snippet = reference?.snippetCropped ?? false;
-    final scene = BdScene(diagram, table: tablesOfBytes(bytes));
-    final drawable = scene.legacyDrawable;
-    final snippetVi = bytes == null ? null : extractSnippetVi(bytes);
-    final facades = snippetVi == null
+    final scene = BdScene(table);
+    final facades = document == null
         ? const <int, ui.Image>{}
-        : await loadXnodeFacades(snippetVi, diagram);
+        : await loadXnodeFacades(document, table);
+    document?.dispose();
     Future<BdRaster?> render({
       required int maxDimension,
       double? scale,
       BdRenderStyle style = const BdRenderStyle(),
     }) => rasteriseBlockDiagram(
-      diagram,
+      table,
       primIcons: primIcons,
       maxDimension: maxDimension,
       scale: scale,
@@ -1494,17 +1491,13 @@ class _BdOracleViewState extends State<BdOracleView>
       raster.image,
       reference.image,
       lockScale: snippet ? 1.0 / raster.scale : null,
-      exactRects: snippet
-          ? bdPrimIconStampRects(diagram, raster, drawable: drawable)
-          : const [],
-      anchorRects: snippet
-          ? bdStructureAnchorRects(diagram, raster, drawable: drawable)
-          : const [],
+      exactRects: snippet ? bdPrimIconStampRects(scene, raster) : const [],
+      anchorRects: snippet ? bdStructureAnchorRects(scene, raster) : const [],
     );
     var style = const BdRenderStyle();
     if (snippet) {
       GlobalHatchOffset derive({required bool errorStyle}) => deriveHatchOffset(
-        diagram: diagram,
+        scene: scene,
         raster: raster!,
         registration: result.registration,
         referenceRgba: result.referenceRgba,
@@ -1548,12 +1541,11 @@ class _BdOracleViewState extends State<BdOracleView>
       }
     }
     final placement = comparePlacement(
-      diagram: diagram,
+      scene: scene,
       raster: raster,
       registration: result.registration,
       referenceRgba: result.referenceRgba,
       referenceEdges: result.referenceEdges,
-      drawable: drawable,
       width: reference.image.width,
       height: reference.image.height,
     );

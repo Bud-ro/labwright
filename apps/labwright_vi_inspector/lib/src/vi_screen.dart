@@ -5,8 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
-    show BdDiagram, buildViModel;
 
 import 'bd_oracle.dart';
 import 'corpus_browser.dart';
@@ -75,9 +73,6 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
   Future<CorpusLibrary>? _corpus;
 
   Map<String, ViIcon> _subViIcons = const {};
-
-  BdDiagram? _oracleDiagram;
-
   @override
   void initState() {
     super.initState();
@@ -114,9 +109,6 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
       _images = ViImages.of(doc);
       _error = null;
       _source = snippet ? 'snippet: $source' : source;
-      _oracleDiagram = snippet
-          ? bestBlockDiagram(buildViModel(doc.emit()))
-          : null;
       _loadSerial++;
       _snippetPng = snippet ? bytes : null;
       _subViIcons = switch (subViIcons) {
@@ -427,7 +419,6 @@ class _ViInspectorScreenState extends State<ViInspectorScreen> {
                                     if (_snippetPng != null)
                                       BdOracleView(
                                         key: ValueKey('oracle:$_loadSerial'),
-                                        diagram: _oracleDiagram,
                                         referenceBytes: _snippetPng,
                                       ),
                                   ],

@@ -5,14 +5,12 @@ import 'dart:ui' as ui;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
-        LwCarriesBasis,
         LwClassRole,
         LwDiagramClasses,
         LwDrawFlags,
         LwDrawPart,
         LwEndPlacement,
         LwJunction,
-        LwLabelFlags,
         LwNodeKind,
         LwStanding,
         LwObjectFlags,
@@ -20,10 +18,9 @@ import 'package:labwright_rsrc/labwright_rsrc.dart'
         LwRouteFidelity,
         LwStructureKind,
         LwTerminalRole,
-        LwTypeCodes;
+        LwTypeCodes,
+        RsrcDocument;
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
-    hide ViImages, EmbeddedPng, macIconArgb, stripHelpMarkup;
 
 import 'bd_text_font.dart';
 import 'constant_display.dart';
@@ -105,7 +102,7 @@ class _ViDiagramViewState extends State<ViDiagramView> {
   Map<int, ui.Image> _xnodeFacades = const {};
 
   late final BdScene? _scene = switch (widget.table) {
-    final table? when !table.isEmpty => BdScene.of(table),
+    final table? when !table.isEmpty => BdScene(table),
     _ => null,
   };
   List<SceneObject> get _drawable => _scene?.drawable ?? const [];
@@ -419,11 +416,24 @@ Color? bdDecodedColor(int? rgb) =>
 
 int bdLabelBackingRgb(int rgb) => rgb == 0xFFFFD7 ? 0xFFFFCC : rgb;
 
-Color? bdFillColor(BdObject object) =>
-    bdDecodedColor(object.contentRgb) ?? bdDecodedColor(object.bgRgb);
+const int _disabledFloor = 153;
+const int _channelMax = 255;
+const int _channelMask = 0xff;
+const int _redShift = 16;
+const int _greenShift = 8;
+const int _opaque = 0xFF000000;
 
-Color bdDimDisabled(Color color) =>
-    Color(0xFF000000 | dimDisabledFrameRgb(color.toARGB32() & 0xFFFFFF));
+int _dimChannel(int c) => math.min(_channelMax, _disabledFloor + (c >> 1));
+
+Color bdDimDisabled(Color color) {
+  final rgb = color.toARGB32();
+  return Color(
+    _opaque |
+        (_dimChannel((rgb >> _redShift) & _channelMask) << _redShift) |
+        (_dimChannel((rgb >> _greenShift) & _channelMask) << _greenShift) |
+        _dimChannel(rgb & _channelMask),
+  );
+}
 
 const Map<WireStyle, List<int>> kBdWireStrokeCycles = {
   WireStyle.zigzag: [0x02, 0x06, 0x04, 0x06],
@@ -491,36 +501,6 @@ String _iconStatusSuffix(SceneObject object, DiagramScene scene) {
   return status == null ? '' : ' · icon ${status.name}';
 }
 
-PrimIconArt? primIconArtFor(
-  BdObject object,
-  BdDiagram diagram,
-  Map<int, PrimIconArt> icons,
-) {
-  final base = primIconArtKeyOf(object);
-  if (base == null) return null;
-  final key = resolvePrimIconKey(base, diagram.version)!;
-  if (isPrimitiveIconKey(base)) return icons[key];
-  final variant =
-      icons[resolvePrimIconKey(
-        bdClassVariantIconKey(diagram, object),
-        diagram.version,
-      )!];
-  if (variant != null) {
-    final b = object.absBounds;
-    if (b != null && variant.width == b.width && variant.height == b.height) {
-      return variant;
-    }
-  }
-  final legacy = icons[key];
-  final b = object.absBounds;
-  if (legacy == null || b == null) return legacy;
-  return legacy.width == b.width && legacy.height == b.height ? legacy : null;
-}
-
-/// Whether [key] names a primitive's art (a `primResID` or one of its option variants) rather
-/// than a single-op class's, whose art varies with the node's size.
-bool isPrimitiveIconKey(int key) => key >= 0 || primIconOptionOf(key) != null;
-
 const kPrimIconPrescale = 4;
 
 /// One primitive icon: its pixels, the measurements the painters take from them, its [image]
@@ -566,14 +546,6 @@ final Map<int, PrimIconArt> primIconsGrey = {};
 /// The LabVIEW generations of each icon key that has several: the first major each one
 /// serves and its own key, in ascending order.
 final Map<int, List<(int, int)>> primIconVersions = {};
-
-/// The key of the art [key] shows in a VI saved by LabVIEW [version]: the generation that
-/// starts at or before the VI's major, else the oldest; [key] itself when it has one.
-int? resolvePrimIconKey(int? key, String? version) =>
-    resolvePrimIconKeyForMajor(
-      key,
-      int.tryParse((version ?? '').split('.').first),
-    );
 
 int? resolvePrimIconKeyForMajor(int? key, int? versionMajor) {
   final generations = key == null ? null : primIconVersions[key];
@@ -826,45 +798,6 @@ Future<ui.Image> decodeImage(Uint8List bytes) {
   return completer.future;
 }
 
-Future<Map<int, ui.Image>> xnodeFacadesFromSections(
-  List<DecodedSection> sections,
-  BdDiagram diagram,
-) async {
-  final xnodes = [
-    for (final o in diagram.objects)
-      if (o.objectClass == BdObjectClass.xnode && o.absBounds != null) o,
-  ];
-  if (xnodes.isEmpty) return const {};
-  final dsims = [
-    for (final s in sections)
-      if (s.tag == 'DSIM') s,
-  ];
-  final out = <int, ui.Image>{};
-  for (var k = 0; k < xnodes.length && k < dsims.length; k++) {
-    final payload = dsims[k].bytes;
-    if (payload.length < 46) continue;
-    final image = ViDataSpaceImage(payload);
-    if (image is! ViDataSpacePng) continue;
-    final png = image.png;
-    final b = xnodes[k].absBounds!;
-    if (png.width != b.right - b.left || png.height != b.bottom - b.top) {
-      continue;
-    }
-    final codec = await ui.instantiateImageCodec(png.serialize());
-    final frame = await codec.getNextFrame();
-    final data = await frame.image.toByteData();
-    frame.image.dispose();
-    if (data == null) continue;
-    final px = Uint8List.fromList(data.buffer.asUint8List());
-    for (var i = 0; i < px.length; i += 4) {
-      final magenta = px[i] == 255 && px[i + 1] == 0 && px[i + 2] == 255;
-      px[i + 3] = magenta ? 0 : 255 - px[i + 3];
-    }
-    out[xnodes[k].oid] = await imageFromRgba(px, png.width, png.height);
-  }
-  return out;
-}
-
 Future<Map<int, ui.Image>> xnodeFacadesOf(
   DiagramScene scene,
   ViImages images,
@@ -889,22 +822,9 @@ Future<Map<int, ui.Image>> xnodeFacadesOf(
 }
 
 Future<Map<int, ui.Image>> loadXnodeFacades(
-  Uint8List viBytes,
-  BdDiagram diagram,
-) async {
-  if (!diagram.objects.any(
-    (o) => o.objectClass == BdObjectClass.xnode && o.absBounds != null,
-  )) {
-    return const {};
-  }
-  List<DecodedSection> sections;
-  try {
-    sections = decodeSections(viBytes);
-  } catch (_) {
-    return const {};
-  }
-  return xnodeFacadesFromSections(sections, diagram);
-}
+  RsrcDocument document,
+  DiagramScene table,
+) => xnodeFacadesOf(table, ViImages.of(document));
 
 Future<ui.Image> imageFromRgba(Uint8List rgba, int width, int height) {
   final completer = Completer<ui.Image>();
@@ -958,42 +878,6 @@ Rect primIconStampRect(Rect nodeRect, int artW, int artH, {int? key}) {
     artW.toDouble(),
     artH.toDouble(),
   );
-}
-
-int? loadedPrimIconIdOf(BdObject object, {BdDiagram? diagram}) {
-  final version = diagram?.version;
-  final base = primIconArtKeyOf(object);
-  if (base == null) return null;
-  final key = resolvePrimIconKey(base, version)!;
-  if (isPrimitiveIconKey(base)) return key;
-  final b = object.absBounds;
-  if (b == null) return key;
-  if (diagram != null) {
-    final id = resolvePrimIconKey(
-      bdClassVariantIconKey(diagram, object),
-      version,
-    )!;
-    final art = primIcons[id];
-    if (art != null && art.width == b.width && art.height == b.height) {
-      return id;
-    }
-  }
-  for (var t = 0; t <= 15; t++) {
-    final id = resolvePrimIconKey(
-      classVariantIconKey(object.kind, t),
-      version,
-    )!;
-    final art = primIcons[id];
-    if (art != null && art.width == b.width && art.height == b.height) {
-      return id;
-    }
-  }
-  final legacy = primIcons[key];
-  if (legacy != null &&
-      (legacy.width != b.width || legacy.height != b.height)) {
-    return null;
-  }
-  return key;
 }
 
 const int _classVariantTerminalLimit = 15;
@@ -1078,28 +962,6 @@ bool sceneIconHit(
   return art.alpha[iy * art.width + ix] > 0;
 }
 
-bool primIconHit(BdObject object, double x, double y, {BdDiagram? diagram}) {
-  final id = loadedPrimIconIdOf(object, diagram: diagram);
-  final art = id == null ? null : primIcons[id];
-  final bounds = object.absBounds;
-  if (art == null || bounds == null) return true;
-  final stamp = primIconStampRect(
-    Rect.fromLTRB(
-      bounds.left.toDouble(),
-      bounds.top.toDouble(),
-      bounds.right.toDouble(),
-      bounds.bottom.toDouble(),
-    ),
-    art.width,
-    art.height,
-    key: id,
-  );
-  final ix = (x - stamp.left).floor();
-  final iy = (y - stamp.top).floor();
-  if (ix < 0 || iy < 0 || ix >= art.width || iy >= art.height) return false;
-  return art.alpha[iy * art.width + ix] > 0;
-}
-
 int? primIconInkEdge(
   SceneObject object, {
   required bool horizontal,
@@ -1150,35 +1012,11 @@ typedef _BdWireSeg = ({
 });
 
 class BdScene {
-  BdScene(
-    BdDiagram diagram, {
-    DiagramScene? table,
-    List<ViWire>? wires,
-    List<BdObject>? drawable,
-  }) : semantics = ViDiagramSemantics(
-         diagram,
-         wires: wires,
-         drawable: drawable,
-       ),
-       _wireOids = wires == null ? null : {for (final w in wires) w.signalOid},
-       _drawableOids = drawable == null
-           ? null
-           : {for (final o in drawable) o.oid} {
-    this.table = table ?? _legacyScene(semantics!);
-  }
-
-  BdScene.of(DiagramScene this.table)
-    : semantics = null,
-      _wireOids = null,
-      _drawableOids = null;
+  BdScene(this.table, {Set<int>? wireOids}) : _wireOids = wireOids;
 
   final Set<int>? _wireOids;
 
-  final Set<int>? _drawableOids;
-
-  final ViDiagramSemantics? semantics;
-
-  late final DiagramScene table;
+  final DiagramScene table;
 
   SceneLabel? labelOf(int oid) => table.byOid[oid]?.label;
 
@@ -1194,32 +1032,17 @@ class BdScene {
 
   int? labelCellHeight(int oid) => labelOf(oid)?.cellHeight;
 
-  BdObject legacy(SceneObject o) => semantics!.diagram.byId[o.oid]!;
-
   late final List<SceneMark> paint = [
     for (final item in table.paint)
-      if (table.wireOf.containsKey(item.object.oid) &&
-              item.object.role == LwClassRole.wire
-          ? _wireOids?.contains(item.object.oid) ?? true
-          : _drawableOids == null ||
-                item.flags.has(LwDrawFlags.wireTerminal) ||
-                item.flags.has(LwDrawFlags.glyph) ||
-                item.flags.has(LwDrawFlags.shellWrap) ||
-                _drawableOids.contains(item.object.oid))
+      if (!table.wireOf.containsKey(item.object.oid) ||
+          item.object.role != LwClassRole.wire ||
+          (_wireOids?.contains(item.object.oid) ?? true))
         item,
   ];
 
   List<SceneObject> get ordered => table.drawn;
 
-  BdDiagram get diagram => semantics!.diagram;
-
   List<SceneObject> get drawable => ordered;
-
-  late final List<BdObject> legacyDrawable = [
-    for (final o in ordered) legacy(o),
-  ];
-
-  List<ViWire> get wires => semantics!.wires;
 
   late final Set<int> disabledOids = {
     for (final o in table.drawn)
@@ -1230,16 +1053,6 @@ class BdScene {
     for (final o in table.drawn)
       if (o.errorCase) o.oid,
   };
-
-  Map<HeapRect, BdBorderTerminal> get borderTerminalKinds =>
-      semantics!.borderTerminalKinds;
-
-  Map<int, List<({HeapRect box, int bmp})>> get structureTerminals =>
-      semantics!.structureTerminals;
-
-  Map<int, String> get constValues => semantics!.constValues;
-
-  List<HeapRect> get furnitureBounds => semantics!.furnitureBounds;
 
   late final Rect content = sceneContentRect(
     drawable.where((o) => o.role != LwClassRole.wire),
@@ -1264,117 +1077,6 @@ class BdScene {
     textGlyphCache.clear();
     paintedText.clear();
   }
-}
-
-DiagramScene _legacyScene(ViDiagramSemantics semantics) {
-  final diagram = semantics.diagram;
-  final indexOf = <int, int>{};
-  for (var i = 0; i < diagram.objects.length; i++) {
-    indexOf.putIfAbsent(diagram.objects[i].oid, () => i);
-  }
-  final drawnOids = {for (final o in semantics.ordered) o.oid};
-  final disabled = semantics.disabledOids;
-  final errorCases = semantics.errorCaseOids;
-  Rect? rectOf(HeapRect? b) => b == null
-      ? null
-      : Rect.fromLTRB(
-          b.left.toDouble(),
-          b.top.toDouble(),
-          b.right.toDouble(),
-          b.bottom.toDouble(),
-        );
-  final objects = <SceneObject>[
-    for (var i = 0; i < diagram.objects.length; i++)
-      _legacySceneObject(
-        diagram.objects[i],
-        i,
-        indexOf,
-        drawnOids.contains(diagram.objects[i].oid)
-            ? rectOf(diagram.objects[i].absBounds)
-            : null,
-        LwDrawFlags(
-          (disabled.contains(diagram.objects[i].oid)
-                  ? LwDrawFlags.disabled.bits
-                  : 0) |
-              (errorCases.contains(diagram.objects[i].oid)
-                  ? LwDrawFlags.errorCase.bits
-                  : 0),
-        ),
-        rectOf(diagram.objects[i].absBounds),
-      ),
-  ];
-  return DiagramScene.assemble(
-    objects: objects,
-    drawn: [for (final o in semantics.ordered) objects[indexOf[o.oid]!]],
-  );
-}
-
-SceneObject _legacySceneObject(
-  BdObject o,
-  int index,
-  Map<int, int> indexOf,
-  Rect? drawRect,
-  LwDrawFlags flags,
-  Rect? bounds,
-) {
-  final (carries, basis) = switch (o.typeKind) {
-    ViTypeKind.numericInt => (LwTypeCodes.i32, LwCarriesBasis.type),
-    ViTypeKind.numericFloat => (LwTypeCodes.dbl, LwCarriesBasis.type),
-    ViTypeKind.enumRing => (LwTypeCodes.enumU16, LwCarriesBasis.type),
-    ViTypeKind.path => (LwTypeCodes.path, LwCarriesBasis.type),
-    ViTypeKind.clnNode => (LwTypeCodes.function, LwCarriesBasis.evidence),
-    ViTypeKind.string => (LwTypeCodes.string, LwCarriesBasis.type),
-    ViTypeKind.boolean => (LwTypeCodes.boolean, LwCarriesBasis.type),
-    ViTypeKind.cluster => (LwTypeCodes.cluster, LwCarriesBasis.type),
-    ViTypeKind.array => (LwTypeCodes.array, LwCarriesBasis.type),
-    ViTypeKind.refnum => (LwTypeCodes.refnum, LwCarriesBasis.type),
-    ViTypeKind.unknown => (LwTypeCodes.voidType, LwCarriesBasis.unknown),
-  };
-  final role = switch (o.category) {
-    BdObjectKind.structure => LwClassRole.structure,
-    BdObjectKind.frame => LwClassRole.frame,
-    BdObjectKind.node => LwClassRole.node,
-    BdObjectKind.terminal => LwClassRole.terminal,
-    BdObjectKind.terminalCluster => LwClassRole.terminalCluster,
-    BdObjectKind.wire => LwClassRole.wire,
-    BdObjectKind.decoration => LwClassRole.decoration,
-    BdObjectKind.unknown => LwClassRole.unknown,
-  };
-  var labelFlags = 0;
-  if (o.isLabelHidden) labelFlags |= LwLabelFlags.hidden.bits;
-  if (o.labelJustifyCenter) labelFlags |= LwLabelFlags.centred.bits;
-  if (o.labelTextInset != scenePlainLabelInset) {
-    labelFlags |= LwLabelFlags.inset.bits;
-  }
-  if (o.hasFlag(ViObjFlag.labelNoBacking)) {
-    labelFlags |= LwLabelFlags.noBacking.bits;
-  }
-  if (o.labelIsBold) labelFlags |= LwLabelFlags.bold.bits;
-  return SceneObject(
-    index: index,
-    oid: o.oid,
-    parent: indexOf[o.parentOid],
-    parentOid: o.parentOid,
-    end: index + 1,
-    classCode: o.kind,
-    role: role,
-    bounds: bounds,
-    objFlags: 0,
-    background: o.bgRgb,
-    foreground: o.fgRgb,
-    content: o.contentRgb,
-    chrome: o.structRgb,
-    carries: carries,
-    carriesBasis: basis,
-    text: o.label ?? '',
-    shortText: 0,
-    label: SceneLabel(
-      flags: LwLabelFlags(labelFlags),
-      cellHeight: o.labelFont?.resolvedSize,
-    ),
-    drawRect: drawRect,
-    flags: flags,
-  );
 }
 
 typedef BdRunKey = (

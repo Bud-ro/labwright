@@ -1,12 +1,16 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwStructureKind;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
+import 'package:labwright_vi_inspector/src/library_gaps.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_border.dart';
 
 import '../test/util.dart';
@@ -181,8 +185,8 @@ bool isForeignInk(String key, int rgb) =>
         : isOverlayInk(rgb));
 
 /// The ink of the option markers that join [kPrimitiveInkPalette] on an option variant's art.
-const Map<BdPrimIconOption, Set<int>> kPrimIconOptionMarkerInk = {
-  BdPrimIconOption.legacyData: {0xFF0000},
+const Map<PrimIconOption, Set<int>> kPrimIconOptionMarkerInk = {
+  PrimIconOption.legacyData: {0xFF0000},
 };
 
 /// The colours the art of primitive icon [key] is made of: [kPrimitiveInkPalette], plus the
@@ -212,11 +216,22 @@ const Map<String, List<({String snippet, int oid})>> kTargetedIconSamples = {
 /// The asset key of [o]'s icon: its primitive's art key (an option variant when the node sets
 /// one), or the class variant key of a single-op class in [primClasses]; null for other
 /// objects.
-String? iconReviewKeyOf(BdDiagram bd, BdObject o, Set<int> primClasses) {
-  if (o.primitive?.primResId != null) return primIconName(primIconArtKeyOf(o)!);
-  return primClasses.contains(o.kind)
-      ? primIconName(bdClassVariantIconKey(bd, o))
+String? iconReviewKeyOf(
+  DiagramScene table,
+  SceneObject o,
+  Set<int> primClasses,
+) {
+  if (scenePrimResId(o) != null) return primIconName(sceneIconBaseKey(o)!);
+  return primClasses.contains(o.classCode)
+      ? primIconName(sceneClassVariantKey(table, o))
       : null;
+}
+
+bool insideDisableStructure(DiagramScene table, SceneObject o) {
+  for (var a = table.parentOf(o); a != null; a = table.parentOf(a)) {
+    if (a.structure?.kind == LwStructureKind.structureDisable) return true;
+  }
+  return false;
 }
 
 /// The background pixels kept around a node box in an extraction crop.
@@ -545,27 +560,28 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
   final watermarkedKeys = <String>{};
   await tester.runAsync(() async {
     for (final f in pngs) {
-      final vi = extractSnippetVi(f.readAsBytesSync());
-      if (vi == null) continue;
-      final model = buildViModel(vi);
-      final bd = bestBlockDiagram(model);
-      if (bd == null) continue;
-      if (model.saveRecord?.rendersWatermark ?? false) {
+      final document = documentOfBytes(f.readAsBytesSync());
+      if (document == null) continue;
+      final table = DiagramScene.of(document);
+      final watermarked = libraryGapRendersWatermark(document);
+      document.dispose();
+      if (table.isEmpty) continue;
+      if (watermarked) {
         watermarkedSnippets.add(f.uri.pathSegments.last.replaceAll('.png', ''));
-        for (final o in bdDrawableObjects(bd)) {
-          final key = iconReviewKeyOf(bd, o, primClasses);
+        for (final o in table.drawn) {
+          final key = iconReviewKeyOf(table, o, primClasses);
           if (key != null) watermarkedKeys.add(key);
         }
         continue;
       }
-      final drawable = bdDrawableObjects(bd);
+      final scene = BdScene(table);
+      final drawable = scene.drawable;
       final raster = await rasteriseBlockDiagram(
-        bd,
+        table,
         primIcons: loadPrimIcons(),
         scale: 1.0,
         margin: 2,
-        wires: bdVisibleWires(bd),
-        drawable: drawable,
+        scene: scene,
       );
       if (raster == null) continue;
       final reference = await decodeReferenceImage(f.readAsBytesSync());
@@ -573,14 +589,14 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
         raster.image,
         reference.image,
         lockScale: 1.0 / raster.scale,
-        anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-        exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
+        anchorRects: bdStructureAnchorRects(scene, raster),
+        exactRects: bdPrimIconStampRects(scene, raster),
       );
       if (!result.registered) continue;
       final reg = result.registration;
       if ((reg.scale - 1).abs() > 0.001) continue;
       final placement = comparePlacement(
-        diagram: bd,
+        scene: scene,
         raster: raster,
         registration: reg,
         referenceRgba: result.referenceRgba,
@@ -592,10 +608,10 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       final quality = placement.objects == 0 ? 0.0 : placement.excessSupport;
       final refW = reference.image.width, refH = reference.image.height;
       final name = f.uri.pathSegments.last.replaceAll('.png', '');
-      final major = int.tryParse((model.version ?? '').split('.').first) ?? 0;
+      final major = table.versionMajor ?? 0;
       versionOfSnippet[name] = major;
       const pad = kPrimIconCropPad;
-      ({Uint8List rgba, int w, int h})? cropOf(HeapRect bounds) {
+      ({Uint8List rgba, int w, int h})? cropOf(Rect bounds) {
         final left =
             ((bounds.left - raster.content.left) * raster.scale * reg.scale +
                     reg.dx)
@@ -645,8 +661,8 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
       }
 
       for (final o in drawable) {
-        final b = o.absBounds;
-        final key = iconReviewKeyOf(bd, o, primClasses);
+        final b = o.bounds;
+        final key = iconReviewKeyOf(table, o, primClasses);
         if (key == null || b == null || b.width <= 0 || b.height <= 0) {
           continue;
         }
@@ -665,17 +681,7 @@ Future<PrimIconExtraction> extractPrimIcons(WidgetTester tester) async {
             ));
           }
         }
-        var anc = bd.byId[o.parentOid ?? -1];
-        var hops = 0;
-        var disabled = false;
-        while (anc != null && hops++ < 12) {
-          if (anc.kind == 0xcd) {
-            disabled = true;
-            break;
-          }
-          anc = bd.byId[anc.parentOid ?? -1];
-        }
-        if (disabled) continue;
+        if (insideDisableStructure(table, o)) continue;
         final crop = cropOf(b);
         if (crop == null || !hasIconInk(crop.rgba, crop.w, crop.h, pad)) {
           continue;

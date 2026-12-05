@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 
 import 'util.dart';
@@ -17,22 +16,20 @@ List<int> attachedLabelRecords({
   ...close(0x1a),
   ...open(0x0a, 3, tag: 0x1a),
   ...bounds(label.$1, label.$2, label.$3, label.$4),
-  ...encodeHeapRef(0x16, 0x8a, 4),
+  ...refRecord(attachmentRef, 4),
   ...open(0x177, 4, tag: 0x1b),
   ...bounds(0, 0, 9, 9),
-  ...encodeHeapRef(0x16, 0x89, 2),
+  ...refRecord(attachedObjectRef, 2),
   ...close(0x1b),
   ...close(0x1a),
   ...close(),
 ];
 
 Future<(Uint8List, int, int, int)> render(List<int> records) async {
-  final bd = bestBlockDiagram(modelFromRecords(records))!;
   final raster = (await rasteriseBlockDiagram(
-    bd,
+    sceneFromRecords(records),
     scale: 1.0,
     margin: 2,
-    document: documentFromRecords(records),
   ))!;
   final px = (await raster.image.toByteData())!.buffer.asUint8List();
   return (

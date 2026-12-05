@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/oracle_gif.dart';
@@ -135,21 +134,21 @@ void main() {
     await loadRealTextFont();
     await tester.runAsync(() async {
       final bytes = snippetPng('crc8.png').readAsBytesSync();
-      final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
+      final scene = BdScene(tablesOfBytes(bytes)!);
       final raster = (await rasteriseBlockDiagram(
-        bd,
+        scene.table,
         primIcons: loadPrimIcons(),
         scale: 1.0,
         margin: 2,
-        document: documentOfBytes(bytes),
+        scene: scene,
       ))!;
       final reference = await decodeReferenceImage(bytes);
       final result = await compareToReference(
         raster.image,
         reference.image,
         lockScale: 1.0 / raster.scale,
-        anchorRects: bdStructureAnchorRects(bd, raster),
-        exactRects: bdPrimIconStampRects(bd, raster),
+        anchorRects: bdStructureAnchorRects(scene, raster),
+        exactRects: bdPrimIconStampRects(scene, raster),
       );
       final w = reference.image.width, h = reference.image.height;
       final fitted = (await result.fitted.toByteData())!.buffer.asUint8List();
@@ -188,6 +187,7 @@ void main() {
       reference.image.dispose();
       result.fitted.dispose();
       result.diffImage.dispose();
+      scene.dispose();
     });
   }, tags: 'corpus');
 }

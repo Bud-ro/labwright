@@ -5,10 +5,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
+import 'package:labwright_vi_inspector/src/vi_overview.dart';
 
 import 'util.dart';
 
@@ -36,22 +39,18 @@ void main() {
       for (final f in snippetCorpusPngs()) {
         final name = f.path.split('/').last;
         final bytes = f.readAsBytesSync();
-        final ViModel model;
-        try {
-          model = buildViModel(extractSnippetVi(bytes)!);
-        } catch (_) {
-          continue;
-        }
-        final bd = bestBlockDiagram(model);
-        if (bd == null) continue;
-        final drawable = bdDrawableObjects(bd);
+        final RsrcDocument? document = documentOfBytes(bytes);
+        if (document == null) continue;
+        final table = DiagramScene.of(document);
+        final version = ViOverview.of(document).versionText;
+        document.dispose();
+        if (table.isEmpty) continue;
+        final scene = BdScene(table);
         final raster = await rasteriseBlockDiagram(
-          bd,
-          document: documentOfBytes(bytes),
+          table,
           primIcons: icons,
           scale: 1.0,
-          wires: bdVisibleWires(bd),
-          drawable: drawable,
+          scene: scene,
         );
         if (raster == null) continue;
         final reference = await decodeReferenceImage(bytes);
@@ -59,9 +58,10 @@ void main() {
           raster.image,
           reference.image,
           lockScale: 1.0 / raster.scale,
-          anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-          exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
+          anchorRects: bdStructureAnchorRects(scene, raster),
+          exactRects: bdPrimIconStampRects(scene, raster),
         );
+        scene.dispose();
         if (!result.registered || result.comparison.diffFraction > 0.08)
           continue;
         if ((result.registration.scale - 1).abs() > 0.001) continue;
@@ -70,15 +70,15 @@ void main() {
         final rgba = result.referenceRgba;
         final ours = (await raster.image.toByteData())!.buffer.asUint8List();
         final oursW = raster.image.width, oursH = raster.image.height;
-        for (final o in bd.objects) {
-          final key = primIconKeyOf(o);
-          final b = o.absBounds;
+        for (final o in table.objects) {
+          final key = sceneIconKey(o);
+          final b = o.bounds;
           if (key == null || b == null) continue;
           final keyName = key >= 0
               ? primIconName(key)
-              : primIconName(bdClassVariantIconKey(bd, o));
+              : primIconName(sceneClassVariantKey(table, o));
           final box = raster.modelRect(b);
-          final id = loadedPrimIconIdOf(o, diagram: bd);
+          final id = sceneIconId(o, scene: table);
           final art = id == null ? null : icons[id];
           final r = art == null
               ? box
@@ -114,7 +114,7 @@ void main() {
             }
           }
           if (total == 0) continue;
-          final v = model.version ?? '?';
+          final v = version ?? '?';
           final seen = (byVersion[keyName] ??= {})[v] ?? (0, 0);
           byVersion[keyName]![v] = (
             seen.$1 + (mismatch == 0 ? 1 : 0),
@@ -125,7 +125,7 @@ void main() {
             mismatch,
             total,
             o.oid,
-            '${b.width}x${b.height}${art == null ? ' NOART' : ''}',
+            '${b.width.toInt()}x${b.height.toInt()}${art == null ? ' NOART' : ''}',
             interior,
           ));
           final wanted = keyName == keyDump;

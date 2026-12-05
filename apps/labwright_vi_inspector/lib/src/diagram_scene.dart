@@ -863,7 +863,7 @@ final class _SceneBuilder {
     return SceneConstant(
       kind: LwConstantKind.of(constants.kind(c)),
       pathBody: LwConstantKind.of(constants.kind(c)) == LwConstantKind.path
-          ? doc.bytes(constants.text(c))
+          ? Uint8List.fromList(doc.bytes(constants.text(c)))
           : null,
       elementCode: constants.type(c) == lwNone
           ? null

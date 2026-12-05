@@ -6,11 +6,32 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart'
+    show LwClassRole, LwJunction;
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
+import 'package:labwright_vi_inspector/src/wire_render.dart';
 
 import 'util.dart';
+
+List<Offset> _route(SceneWire w) => [
+  if (w.segments.isNotEmpty) w.segments.first.from,
+  for (final g in w.segments) g.to,
+];
+
+SceneObject? _constantAt(DiagramScene table, Rect? anchor) {
+  if (anchor == null) return null;
+  for (final o in table.objects) {
+    if (o.constant == null) continue;
+    if (o.bounds == anchor ||
+        table.childrenOf(o).any((c) => c.bounds == anchor)) {
+      return o;
+    }
+  }
+  return null;
+}
 
 Future<ui.Image> _fromRgba(Uint8List rgba, int w, int h) {
   final completer = Completer<ui.Image>();
@@ -111,28 +132,16 @@ void main() {
       final icons = loadPrimIcons();
       var stamps = 0;
       for (final f in pngs) {
-        final vi = extractSnippetVi(f.readAsBytesSync());
-        if (vi == null) continue;
-        final bd = bestBlockDiagram(buildViModel(vi));
-        if (bd == null) continue;
-        for (final o in bdDrawableObjects(bd)) {
-          final b = o.absBounds;
+        final table = tablesOfBytes(f.readAsBytesSync());
+        if (table == null) continue;
+        for (final o in table.drawn) {
+          final b = o.bounds;
           if (b == null) continue;
-          final key = primIconKeyOf(o);
+          final key = sceneIconKey(o);
           final art = key == null ? null : icons[key];
           if (art == null) continue;
           stamps++;
-          final stamp = primIconStampRect(
-            ui.Rect.fromLTRB(
-              b.left.toDouble(),
-              b.top.toDouble(),
-              b.right.toDouble(),
-              b.bottom.toDouble(),
-            ),
-            art.width,
-            art.height,
-            key: key,
-          );
+          final stamp = primIconStampRect(b, art.width, art.height, key: key);
           for (final v in [stamp.left, stamp.top, stamp.width, stamp.height]) {
             expect(
               v,
@@ -168,22 +177,22 @@ void main() {
           final (tx, ty) = top!;
           final (lx, ly) = leftmost!;
           expect(
-            primIconHit(o, stamp.left + tx + 0.5, stamp.top + ty + 0.5),
+            sceneIconHit(o, stamp.left + tx + 0.5, stamp.top + ty + 0.5),
             isTrue,
             reason: 'hitbox misaligned with stamp for $key in ${f.path}',
           );
           expect(
-            primIconHit(o, stamp.left + tx + 0.5, stamp.top + ty - 0.5),
+            sceneIconHit(o, stamp.left + tx + 0.5, stamp.top + ty - 0.5),
             isFalse,
             reason: 'hitbox extends above stamp ink for $key in ${f.path}',
           );
           expect(
-            primIconHit(o, stamp.left + lx + 0.5, stamp.top + ly + 0.5),
+            sceneIconHit(o, stamp.left + lx + 0.5, stamp.top + ly + 0.5),
             isTrue,
             reason: 'hitbox misaligned (x) with stamp for $key in ${f.path}',
           );
           expect(
-            primIconHit(o, stamp.left + lx - 0.5, stamp.top + ly + 0.5),
+            sceneIconHit(o, stamp.left + lx - 0.5, stamp.top + ly + 0.5),
             isFalse,
             reason: 'hitbox extends left of stamp ink for $key in ${f.path}',
           );
@@ -201,37 +210,32 @@ void main() {
     await loadRealTextFont();
     await tester.runAsync(() async {
       final bytes = f.readAsBytesSync();
-      final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-      final drawable = bdDrawableObjects(bd);
-      final wires = bdVisibleWires(bd);
+      final table = tablesOfBytes(bytes)!;
+      final scene = BdScene(table);
+      final drawable = scene.drawable;
+      final wires = table.wires;
       final icons = loadPrimIcons();
-      final document = documentOfBytes(bytes);
       final raster = (await rasteriseBlockDiagram(
-        bd,
+        table,
         primIcons: icons,
         scale: 1.0,
         margin: 2,
-        wires: wires,
-        drawable: drawable,
-        document: document,
+        scene: scene,
       ))!;
       final reference = await decodeReferenceImage(bytes);
       final result = await compareToReference(
         raster.image,
         reference.image,
         lockScale: 1.0 / raster.scale,
-        anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-        exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
+        anchorRects: bdStructureAnchorRects(scene, raster),
+        exactRects: bdPrimIconStampRects(scene, raster),
       );
       const ss = kOracleDisplaySupersample;
       final raster3 = (await rasteriseBlockDiagram(
-        bd,
+        table,
         primIcons: icons,
         scale: ss.toDouble(),
         margin: 2,
-        wires: wires,
-        drawable: drawable,
-        document: document,
       ))!;
       final fitted3 = await redrawRegisteredSupersampled(
         raster3.image,
@@ -244,10 +248,10 @@ void main() {
       final display = await boxDownscale(fitted3, ss * n);
       final out = (await display.toByteData())!.buffer.asUint8List();
       int lum(int x, int y) => out[(y * display.width + x) * 4];
-      final node = bd.byId[894]!;
-      final o = node.absBounds!;
+      final node = table.byOid[894]!;
+      final o = node.bounds!;
       final reg = result.registration;
-      final id1608 = loadedPrimIconIdOf(node, diagram: bd)!;
+      final id1608 = sceneIconId(node, scene: table)!;
       final art1608b = icons[id1608]!;
       final stampRef = primIconStampRect(
         ui.Rect.fromLTRB(
@@ -306,7 +310,7 @@ void main() {
         ('prim1608', id1608, 894, icons[id1608]!),
         ('prim1900 disabled', 1900, 3081, greyIcons[1900]!),
       ]) {
-        final b = bd.byId[oid]!.absBounds!;
+        final b = table.byOid[oid]!.bounds!;
         final stamp = primIconStampRect(
           ui.Rect.fromLTRB(
             b.left - raster.content.left,
@@ -348,23 +352,25 @@ void main() {
         );
       }
 
-      final u8 = bd.byId[894]!.absBounds!;
+      final u8 = table.byOid[894]!.bounds!;
       final u8cx = (u8.left + u8.right) / 2;
-      ViPoint? exitPt, inputPt;
+      Offset? exitPt, inputPt;
       for (final w in wires) {
-        final rp = w.routePoints;
-        if (rp == null) continue;
-        for (var e = 0; e < w.endpointAnchors.length; e++) {
-          final a = w.endpointAnchors[e];
-          if (a == null ||
-              a.left != u8.left ||
-              a.top != u8.top ||
-              a.right != u8.right ||
-              a.bottom != u8.bottom) {
-            continue;
-          }
-          final pt = e == 0 ? rp.first : rp.last;
-          if (pt.x >= u8cx) {
+        final rp = _route(w);
+        if (rp.isEmpty || w.ends.length != 2) continue;
+        for (final wireEnd in w.ends) {
+          if (wireEnd.anchor != u8) continue;
+          double gap(Offset p) =>
+              (p.dx.clamp(u8.left, u8.right) - p.dx).abs() +
+              (p.dy.clamp(u8.top, u8.bottom) - p.dy).abs();
+          final first = gap(rp.first) <= gap(rp.last);
+          final end = first ? rp.first : rp.last;
+          final toward = first ? rp[1] : rp[rp.length - 2];
+          final pt =
+              end.dy == toward.dy && end.dx > u8.left && end.dx < u8.right
+              ? Offset(toward.dx > end.dx ? u8.right - 1 : u8.left, end.dy)
+              : end;
+          if (pt.dx >= u8cx) {
             exitPt = pt;
           } else {
             inputPt = pt;
@@ -379,14 +385,14 @@ void main() {
       Set<String> refColumn(int x, int rowY) => {
         for (final y in [rowY - 1, rowY]) refAt(x, y),
       };
-      final rightOf = oursColumn(exitPt!.x, exitPt.y);
-      final leftOf = oursColumn(inputPt!.x, inputPt.y);
+      final rightOf = oursColumn(exitPt!.dx.toInt(), exitPt.dy.toInt());
+      final leftOf = oursColumn(inputPt!.dx.toInt(), inputPt.dy.toInt());
       // ignore: avoid_print
       print(
-        'U8 exit route @(${exitPt.x},${exitPt.y}) ours=$rightOf '
-        'ref=${refColumn(exitPt.x, exitPt.y)}; '
-        'input route @(${inputPt.x},${inputPt.y}) ours=$leftOf '
-        'ref=${refColumn(inputPt.x, inputPt.y)}',
+        'U8 exit route @(${exitPt.dx},${exitPt.dy}) ours=$rightOf '
+        'ref=${refColumn(exitPt.dx.toInt(), exitPt.dy.toInt())}; '
+        'input route @(${inputPt.dx},${inputPt.dy}) ours=$leftOf '
+        'ref=${refColumn(inputPt.dx.toInt(), inputPt.dy.toInt())}',
       );
       expect(
         rightOf,
@@ -395,7 +401,7 @@ void main() {
       );
       expect(
         rightOf,
-        refColumn(exitPt.x, exitPt.y),
+        refColumn(exitPt.dx.toInt(), exitPt.dy.toInt()),
         reason: 'exit wire must reproduce the reference at its connection',
       );
       expect(
@@ -410,27 +416,22 @@ void main() {
       );
       expect(
         leftOf,
-        refColumn(inputPt.x, inputPt.y),
+        refColumn(inputPt.dx.toInt(), inputPt.dy.toInt()),
         reason: 'input wire must reproduce the reference at its connection',
       );
 
       // TODO: the structure band is not byte-faithful; its edge corridors are excluded from the surround check.
       final structureEdgeRects = [
         for (final o in drawable)
-          if (o.category == BdObjectKind.structure) o.absBounds!,
+          if (o.role == LwClassRole.structure && o.bounds != null) o.bounds!,
       ];
       // Modeled structure-terminal boxes are excluded: which ones LabVIEW shows is not decoded.
       final modeledTerminalRects = [
-        for (final e in bdStructureTerminals(bd).entries)
-          for (final t in e.value)
-            if (bd.byId[e.key]?.absBounds case final s?)
-              (
-                left: s.left + t.box.left,
-                top: s.top + t.box.top,
-                right: s.left + t.box.left + t.box.width,
-                bottom: s.top + t.box.top + t.box.height,
-              ),
+        for (final m in table.wireTerminals) m.rect,
       ];
+      final borderTerminals = {
+        for (final m in table.wireTerminals) m.rect: m.object,
+      };
       bool onStructureEdge(int x, int y) =>
           structureEdgeRects.any(
             (r) =>
@@ -454,21 +455,19 @@ void main() {
       final chromeCounts = <int, int>{};
       var bandCompared = 0;
       for (final w in wires) {
-        for (var e = 0; e < w.endpointAttachRects.length; e++) {
-          final attach = w.endpointAttachRects[e];
+        for (final end in w.ends) {
+          final attach = end.meets;
           if (attach == null) continue;
-          final terminal = bd.endpointTerminal(w.endpointOids[e]);
-          final objectClass = terminal?.objectClass;
-          if (objectClass == null ||
-              !kBdBorderTerminalClasses.contains(objectClass)) {
-            continue;
-          }
-          chromeCounts[objectClass.code] =
-              (chromeCounts[objectClass.code] ?? 0) + 1;
+          final terminal = borderTerminals[attach];
+          if (terminal == null) continue;
+          final objectClass = terminal.classCode;
+          chromeCounts[objectClass] = (chromeCounts[objectClass] ?? 0) + 1;
           var mismatched = 0;
           var bleed = 0;
-          for (var y = attach.top - 2; y < attach.bottom + 2; y++) {
-            for (var x = attach.left - 2; x < attach.right + 2; x++) {
+          final top = attach.top.toInt(), bottom = attach.bottom.toInt();
+          final left = attach.left.toInt(), right = attach.right.toInt();
+          for (var y = top - 2; y < bottom + 2; y++) {
+            for (var x = left - 2; x < right + 2; x++) {
               final inside =
                   x >= attach.left &&
                   x < attach.right &&
@@ -488,15 +487,15 @@ void main() {
             mismatched,
             0,
             reason:
-                'terminal 0x${objectClass.code.toRadixString(16)} at (${attach.left},'
-                '${attach.top}) differs from the reference in $mismatched px',
+                'terminal 0x${objectClass.toRadixString(16)} at ($left,'
+                '$top) differs from the reference in $mismatched px',
           );
           expect(
             bleed,
             0,
             reason:
-                'terminal 0x${objectClass.code.toRadixString(16)} at (${attach.left},'
-                '${attach.top}): $bleed px of ink bleed onto reference-white '
+                'terminal 0x${objectClass.toRadixString(16)} at ($left,'
+                '$top): $bleed px of ink bleed onto reference-white '
                 'canvas in its 2 px surround band',
           );
         }
@@ -511,18 +510,19 @@ void main() {
 
       final leafRects = [
         for (final o in drawable)
-          if (o.category != BdObjectKind.structure && o.absBounds != null)
-            o.absBounds!,
-        for (final w in wires) ...w.endpointAttachRects.whereType<HeapRect>(),
+          if (o.role != LwClassRole.structure && o.bounds != null) o.bounds!,
+        for (final w in wires)
+          for (final end in w.ends)
+            if (end.meets case final m?) m,
       ];
       bool covered(int x, int y) => leafRects.any(
         (r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom,
       );
-      int mismatchesAlong(ViWire w, {required int minCompared}) {
-        final rp = w.routePoints!;
+      int mismatchesAlong(SceneWire w, {required int minCompared}) {
         var compared = 0, mismatched = 0;
-        for (var i = 0; i + 1 < rp.length; i++) {
-          final a = rp[i], b = rp[i + 1];
+        for (final g in w.segments) {
+          final a = (x: g.from.dx.toInt(), y: g.from.dy.toInt());
+          final b = (x: g.to.dx.toInt(), y: g.to.dy.toInt());
           final horizontal = a.y == b.y;
           final lo = (horizontal ? min(a.x, b.x) : min(a.y, b.y)) + 12;
           final hi = (horizontal ? max(a.x, b.x) : max(a.y, b.y)) - 12;
@@ -549,22 +549,18 @@ void main() {
             }
           }
         }
-        expect(
-          compared,
-          greaterThan(minCompared),
-          reason: 'sig ${w.signalOid}',
-        );
+        expect(compared, greaterThan(minCompared), reason: 'sig ${w.oid}');
         // ignore: avoid_print
         print(
-          'wire sig ${w.signalOid}: $compared band px byte-compared, '
+          'wire sig ${w.oid}: $compared band px byte-compared, '
           '$mismatched mismatched',
         );
         return mismatched;
       }
 
       for (final sig in [403, 1831, 921]) {
-        final w = wires.singleWhere((w) => w.signalOid == sig);
-        expect(w.routePoints, isNotNull, reason: 'sig $sig must ship a route');
+        final w = wires.singleWhere((w) => w.oid == sig);
+        expect(w.segments, isNotEmpty, reason: 'sig $sig must ship a route');
         expect(
           mismatchesAlong(w, minCompared: 500),
           0,
@@ -622,7 +618,13 @@ void main() {
       expect(ours(503, 297), green);
       expect(ours(502, 297), white);
 
-      final constBox = bd.byId[3033]!.absBounds!;
+      final constRect = table.byOid[3033]!.bounds!;
+      final constBox = (
+        left: constRect.left.toInt(),
+        top: constRect.top.toInt(),
+        right: constRect.right.toInt(),
+        bottom: constRect.bottom.toInt(),
+      );
       var borderPx = 0, borderMismatched = 0, dimBlue = 0;
       for (var y = constBox.top; y < constBox.bottom; y++) {
         for (var x = constBox.left; x < constBox.right; x++) {
@@ -663,27 +665,28 @@ void main() {
         expect(oursAt(x, y), white, reason: 'inner-ring pixel ($x,$y)');
       }
 
-      final w1988 = wires.singleWhere((w) => w.endpointOids.contains(1988));
+      final w1988 = wires.singleWhere(
+        (w) => w.ends.any((end) => end.oid == 1988),
+      );
       expect(
-        w1988.routePoints,
-        isNotNull,
+        w1988.segments,
+        isNotEmpty,
         reason: 'oid1988 wire must ship a route',
       );
-      expect(w1988.routeClosingStep, (
-        dx: 1,
-        dy: 0,
-      ), reason: 'its implied closing run enters oid902 rightward');
+      expect(
+        w1988.ends[1].heading,
+        const Offset(1, 0),
+        reason: 'its implied closing run enters oid902 rightward',
+      );
       final without = (await rasteriseBlockDiagram(
-        bd,
+        table,
         primIcons: icons,
         scale: 1.0,
         margin: 2,
-        wires: [
+        wires: {
           for (final w in wires)
-            if (w.signalOid != w1988.signalOid) w,
-        ],
-        drawable: drawable,
-        document: document,
+            if (w.oid != w1988.oid) w.oid,
+        },
       ))!;
       expect(without.content, raster.content, reason: 'same content frame');
       final woPx = (await without.image.toByteData())!.buffer.asUint8List();
@@ -695,7 +698,9 @@ void main() {
         return '${woPx[i]},${woPx[i + 1]},${woPx[i + 2]}';
       }
 
-      final rp = w1988.routePoints!;
+      final rp = [
+        for (final p in _route(w1988)) (x: p.dx.toInt(), y: p.dy.toInt()),
+      ];
       final cl = raster.content.left.toInt(), ct = raster.content.top.toInt();
       final mask = <int>{};
       var maskCount = 0, maskMismatched = 0;
@@ -719,7 +724,7 @@ void main() {
       expect(wireColor, isNot(canvasWhite), reason: 'the wire leg is inked');
       bool inMask(int x, int y) =>
           mask.contains((y - ct) * raster.image.width + (x - cl));
-      final termBox = w1988.endpointAnchors[0]!;
+      final termBox = w1988.ends[0].anchor!;
       var wireInkCovered = 0;
       void coverAlong(int x, int y) {
         if (x >= termBox.left &&
@@ -749,8 +754,11 @@ void main() {
           coverAlong(horizontal ? v : a.x, horizontal ? a.y : v);
         }
       }
-      final step = w1988.routeClosingStep!;
-      final farBox = w1988.endpointAnchors[1]!;
+      final step = (
+        dx: w1988.ends[1].heading.dx.toInt(),
+        dy: w1988.ends[1].heading.dy.toInt(),
+      );
+      final farBox = w1988.ends[1].anchor!;
       var cx = rp.last.x + step.dx, cy = rp.last.y + step.dy;
       var closingRun = 0;
       while (cx >= farBox.left &&
@@ -788,12 +796,12 @@ void main() {
         return 255 - (c[0] * 299 + c[1] * 587 + c[2] * 114) ~/ 1000;
       }
 
-      final xorLabel = bd.byId[221]!;
-      expect(xorLabel.label, 'XOR?');
-      final xbox = xorLabel.absBounds!;
+      final xorLabel = table.byOid[221]!;
+      expect(xorLabel.text, 'XOR?');
+      final xbox = xorLabel.bounds!;
       var xorInk = 0, xorMass = 0, xorRefMass = 0;
-      for (var y = xbox.top; y < xbox.bottom; y++) {
-        for (var x = xbox.left; x < xbox.right; x++) {
+      for (var y = xbox.top.toInt(); y < xbox.bottom.toInt(); y++) {
+        for (var x = xbox.left.toInt(); x < xbox.right.toInt(); x++) {
           if (isDark(oursAt(x, y))) xorInk++;
           xorMass += mass(oursAt(x, y));
           xorRefMass += mass(refAt(x, y));
@@ -814,14 +822,20 @@ void main() {
 
       bool isInk(String rgb) => rgb != '255,255,255';
       for (final (sig, value) in [(375, 8), (3126, 256), (399, 256)]) {
-        final w = wires.firstWhere((w) => w.signalOid == sig);
+        final w = wires.firstWhere((w) => w.oid == sig);
+        final feeder = w.ends.indexWhere(
+          (end) => _constantAt(table, end.anchor) != null,
+        );
         expect(
-          bd.endpointConstant(w.endpointOids[0])?.constant?.numeric,
+          feeder < 0
+              ? null
+              : _constantAt(table, w.ends[feeder].anchor)!.constant!.numeric,
           value,
           reason: 'feeder $sig must wrap the $value constant',
         );
-        final box = w.endpointAnchors[0]!;
-        final term = w.endpointAttachRects[1]!;
+        final box = w.ends[feeder].anchor!;
+        final fed = w.ends[1 - feeder];
+        final term = fed.meets ?? fed.rect!;
         final row = (box.top + box.bottom) ~/ 2;
         var span = 0, refInkSpan = 0, rasterInkSpan = 0;
         for (var x = box.right.toInt(); x <= term.left.toInt(); x++) {
@@ -867,41 +881,31 @@ void main() {
             .whereType<File>()
             .firstWhere((f) => f.path.endsWith('/$name.png'));
         final bytes = file.readAsBytesSync();
-        final bd = bestBlockDiagram(buildViModel(extractSnippetVi(bytes)!))!;
-        final drawable = bdDrawableObjects(bd);
-        final wires = bdVisibleWires(bd);
-        final phaseScene = BdScene(
-          bd,
-          table: tablesOfBytes(bytes),
-          wires: wires,
-          drawable: drawable,
-        );
+        final table = tablesOfBytes(bytes)!;
+        final phaseScene = BdScene(table);
+        final drawable = phaseScene.drawable;
+        final wires = table.wires;
         final raster = (await rasteriseBlockDiagram(
-          bd,
+          table,
           primIcons: icons,
           scale: 1.0,
           margin: 2,
-          wires: wires,
-          drawable: drawable,
-          document: documentOfBytes(bytes),
+          scene: phaseScene,
         ))!;
         final reference = await decodeReferenceImage(bytes);
         final result = await compareToReference(
           raster.image,
           reference.image,
           lockScale: 1.0 / raster.scale,
-          anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-          exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
+          anchorRects: bdStructureAnchorRects(phaseScene, raster),
+          exactRects: bdPrimIconStampRects(phaseScene, raster),
         );
         final reg = result.registration;
         final rephased = (await rasteriseBlockDiagram(
-          bd,
+          table,
           primIcons: icons,
           scale: 1.0,
           margin: 2,
-          wires: wires,
-          drawable: drawable,
-          document: documentOfBytes(bytes),
           style: BdRenderStyle(
             wireCycleOffset: deriveWireCycleOffset(
               scene: phaseScene,
@@ -922,12 +926,12 @@ void main() {
 
         final maskRects = <ui.Rect>[
           for (final o in drawable)
-            if (o.absBounds != null)
+            if (o.bounds case final b?)
               ui.Rect.fromLTRB(
-                o.absBounds!.left - raster.content.left - 3,
-                o.absBounds!.top - raster.content.top - 3,
-                o.absBounds!.right - raster.content.left + 3,
-                o.absBounds!.bottom - raster.content.top + 3,
+                b.left - raster.content.left - 3,
+                b.top - raster.content.top - 3,
+                b.right - raster.content.left + 3,
+                b.bottom - raster.content.top + 3,
               ),
         ];
         bool masked(int x, int y) {
@@ -951,13 +955,21 @@ void main() {
         }
 
         for (final w in wires) {
-          final tree = w.routeTree;
-          if (tree == null) continue;
+          final junctions = <({int x, int y})>{
+            for (final g in w.segments) ...[
+              if (g.fromJunction != LwJunction.none)
+                (x: g.from.dx.toInt(), y: g.from.dy.toInt()),
+              if (g.toJunction != LwJunction.none)
+                (x: g.to.dx.toInt(), y: g.to.dy.toInt()),
+            ],
+          };
+          if (junctions.isEmpty) continue;
           branchWires++;
           final run = <(int, int)>{};
-          for (final poly in tree.polylines) {
-            for (var i = 1; i < poly.length; i++) {
-              final a = poly[i - 1], b = poly[i];
+          for (final g in w.segments) {
+            {
+              final a = (x: g.from.dx.toInt(), y: g.from.dy.toInt());
+              final b = (x: g.to.dx.toInt(), y: g.to.dy.toInt());
               if (a.y == b.y) {
                 final lo = a.x < b.x ? a.x : b.x, hi = a.x < b.x ? b.x : a.x;
                 for (var x = lo; x <= hi; x++) {
@@ -990,7 +1002,7 @@ void main() {
           runPixels += runExposed;
           // ignore: avoid_print
           print(
-            '$name branch ${w.signalOid}: run exposed=$runExposed '
+            '$name branch ${w.oid}: run exposed=$runExposed '
             'refInk=$runRefInk rasterInk=$runRasterInk',
           );
           if (runExposed > 0) {
@@ -998,22 +1010,16 @@ void main() {
             expect(
               runRefInk / runExposed,
               greaterThanOrEqualTo(0.98),
-              reason:
-                  '$name ${w.signalOid}: runs must land on reference wire ink',
+              reason: '$name ${w.oid}: runs must land on reference wire ink',
             );
             expect(
               runRasterInk / runExposed,
               greaterThanOrEqualTo(0.98),
-              reason: '$name ${w.signalOid}: the render must draw every run',
+              reason: '$name ${w.oid}: the render must draw every run',
             );
           }
-          final sigStyle =
-              w.signalType?.renderStyle ?? w.signalType?.renderStyleEstimate;
-          if (sigStyle == ViWireRenderStyle.solid2px ||
-              (sigStyle == null && (w.signalType?.arrayDims ?? 0) >= 1)) {
-            continue;
-          }
-          for (final j in tree.junctions) {
+          if (wireStyle(w) == WireStyle.solid2px) continue;
+          for (final j in junctions) {
             var dotExposed = 0, dotRefInk = 0, dotRasterInk = 0;
             for (var dy = -2; dy <= 2; dy++) {
               for (var dx = -2; dx <= 2; dx++) {

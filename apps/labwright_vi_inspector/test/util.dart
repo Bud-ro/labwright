@@ -1,10 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/bd_oracle.dart' show isSnippetBytes;
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 
 import 'rsrc_fixture.dart';
@@ -15,7 +16,7 @@ export '../../../tool/corpus.dart';
 
 List<File> snippetCorpusPngs() => [
   for (final file in corpusFiles(corpusVi, '.png'))
-    if (extractSnippetVi(file.readAsBytesSync()) != null) file,
+    if (isSnippetBytes(file.readAsBytesSync())) file,
 ];
 
 Future<void> pumpBody(
@@ -47,6 +48,31 @@ Future<void> loadRealTextFont() async {
         'the tests from the app package root',
   );
   await loader.load();
+}
+
+const int _crcPolynomial = 0xedb88320;
+const int _crcBits = 8;
+const int _crcInit = 0xffffffff;
+const int _crcTableSize = 256;
+
+final Uint32List _crcTable = () {
+  final table = Uint32List(_crcTableSize);
+  for (var n = 0; n < _crcTableSize; n++) {
+    var c = n;
+    for (var k = 0; k < _crcBits; k++) {
+      c = c & 1 != 0 ? _crcPolynomial ^ (c >>> 1) : c >>> 1;
+    }
+    table[n] = c;
+  }
+  return table;
+}();
+
+int crc32(Uint8List bytes, int start, int end) {
+  var c = _crcInit;
+  for (var i = start; i < end; i++) {
+    c = _crcTable[(c ^ bytes[i]) & _byteMask] ^ (c >>> _crcBits);
+  }
+  return (c ^ _crcInit) & _crcInit;
 }
 
 Uint8List spliceNiVi(Uint8List png, Uint8List vi) {
@@ -101,22 +127,6 @@ List<int> enum2e(List<String> items) {
 List<int> childRef(int oid) => [0x14, 0x19, 0x01, 0xfd, oid >> 8, oid & 0xff];
 List<int> memberRef(int oid) => [0x14, 0x4f, 0x01, 0xfd, oid >> 8, oid & 0xff];
 
-DecodedSection heapSection(
-  List<int> records, {
-  String tag = 'BDHb',
-  bool compressed = false,
-}) {
-  final body = Uint8List.fromList([0, 0, 0, records.length, ...records]);
-  return DecodedSection(
-    section: ViSection(tag: tag, index: 0, dataOffset: 0, bytes: body),
-    bytes: body,
-    wasCompressed: compressed,
-  );
-}
-
-ViModel modelFromRecords(List<int> records) =>
-    buildViModelFromDecoded([heapSection(records)]);
-
 DiagramScene sceneFromRecords(List<int> records) {
   final doc = documentFromRecords(records);
   try {
@@ -138,6 +148,8 @@ const int _referenceLead = 0x14;
 const int _oidTag = 0xfd;
 const int _childRef = 0x019;
 const int _dcoRef = 0x04f;
+const int attachedObjectRef = 0x289;
+const int attachmentRef = 0x28a;
 const int _objFlags = 0x0cb;
 const int _termBounds = 0x129;
 const int _lastSignalKind = 0x09f;

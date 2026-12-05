@@ -6,10 +6,14 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
+import 'package:labwright_vi_inspector/src/library_gaps.dart';
+import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
+import 'package:labwright_vi_inspector/src/scene_details.dart';
+import 'package:labwright_vi_inspector/src/vi_overview.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_catalog.dart';
 
 import '../test/util.dart';
@@ -58,29 +62,25 @@ void main() {
       await tester.runAsync(() async {
         for (final f in snippetCorpusPngs()) {
           final bytes = f.readAsBytesSync();
-          final vi = extractSnippetVi(bytes);
-          if (vi == null) continue;
-          final ViModel model;
-          try {
-            model = buildViModel(vi);
-          } catch (_) {
-            continue;
-          }
-          final bd = bestBlockDiagram(model);
-          if (bd == null) continue;
+          final document = documentOfBytes(bytes);
+          if (document == null) continue;
+          final table = DiagramScene.of(document);
+          final hasWatermark = libraryGapRendersWatermark(document);
+          final version = ViOverview.of(document).versionText ?? '?';
+          document.dispose();
+          if (table.isEmpty) continue;
           snippets++;
-          final hasWatermark = model.saveRecord?.rendersWatermark ?? false;
           if (hasWatermark) {
             watermarked.add(f.uri.pathSegments.last.replaceAll('.png', ''));
           }
-          final drawable = bdDrawableObjects(bd);
+          final scene = BdScene(table);
+          final drawable = scene.drawable;
           final raster = await rasteriseBlockDiagram(
-            bd,
+            table,
             primIcons: icons,
             scale: 1.0,
             margin: 2,
-            wires: bdVisibleWires(bd),
-            drawable: drawable,
+            scene: scene,
           );
           if (raster == null) continue;
           final reference = await decodeReferenceImage(bytes);
@@ -88,15 +88,15 @@ void main() {
             raster.image,
             reference.image,
             lockScale: 1.0 / raster.scale,
-            anchorRects: bdStructureAnchorRects(bd, raster, drawable: drawable),
-            exactRects: bdPrimIconStampRects(bd, raster, drawable: drawable),
+            anchorRects: bdStructureAnchorRects(scene, raster),
+            exactRects: bdPrimIconStampRects(scene, raster),
           );
           if (!result.registered) continue;
           final reg = result.registration;
           if ((reg.scale - 1).abs() > 0.001) continue;
           registered++;
           final placement = comparePlacement(
-            diagram: bd,
+            scene: scene,
             raster: raster,
             registration: reg,
             referenceRgba: result.referenceRgba,
@@ -107,14 +107,21 @@ void main() {
               placement.objects > 0 && placement.excessSupport < 0.7;
           final refW = reference.image.width, refH = reference.image.height;
           final name = f.uri.pathSegments.last.replaceAll('.png', '');
-          final version = model.version ?? '?';
           for (final o in drawable) {
-            final b = o.absBounds;
-            final key = iconReviewKeyOf(bd, o, primClasses);
+            final r = o.bounds;
+            final b = r == null
+                ? null
+                : (
+                    left: r.left.toInt(),
+                    top: r.top.toInt(),
+                    width: r.width.toInt(),
+                    height: r.height.toInt(),
+                  );
+            final key = iconReviewKeyOf(table, o, primClasses);
             if (key == null || b == null || b.width <= 0 || b.height <= 0) {
               continue;
             }
-            final resolved = loadedPrimIconIdOf(o, diagram: bd);
+            final resolved = sceneIconId(o, scene: table);
             final art = resolved == null ? null : icons[resolved];
             final region = _regionOf(b.width, b.height, art, resolved);
             final boxLeft =
@@ -147,15 +154,7 @@ void main() {
               b.width,
               b.height,
             ];
-            var anc = bd.byId[o.parentOid ?? -1];
-            var hops = 0, disabled = false;
-            while (anc != null && hops++ < 12) {
-              if (anc.kind == 0xcd) {
-                disabled = true;
-                break;
-              }
-              anc = bd.byId[anc.parentOid ?? -1];
-            }
+            final disabled = insideDisableStructure(table, o);
             final variant = (variants[key] ??= {}).putIfAbsent(
               base64Encode(crop),
               () => _Variant(
@@ -345,10 +344,10 @@ void main() {
         final primId = key.startsWith('prim')
             ? int.tryParse(key.substring(4))
             : null;
-        final op = primId == null ? null : PrimOp.fromId(primId);
+        final op = primId == null ? null : primitiveName(primId);
         index.add({
           'key': key,
-          'title': op?.opName,
+          'title': op,
           'assets': assets,
           'references': refs,
           'occurrences': list.fold<int>(0, (n, v) => n + v.sources.length),
