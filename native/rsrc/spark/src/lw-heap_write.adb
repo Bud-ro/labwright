@@ -579,9 +579,21 @@ package body Lw.Heap_Write is
       Before_Pop : constant Bytes := Target with Ghost;
       After_Pop  : Bytes (Target'Range) with Ghost;
       Popped     : Big with Ghost;
+      Admits     : constant Boolean :=
+        Limit <= U32_Last and then Inner (Records, First, Last - 1, Last) = First - 1
+        and then Tail_At (Records, First, Items, Last) + Big (Tail.Len) = Len
+        and then Fits (Pool'Length, Big (Tail.First), Big (Tail.Len))
+      with Ghost;
    begin
       Lw.Heap_Complete.Pops_Top (Records, First, Last);
+      pragma Assert
+        (Pops_Len (Records, First, Top_Of (Scopes, D, First), Last) = Pops_Len (Records, First, Last - 1, Last));
+      pragma Assert
+        (if Admits then Start + Pops_Len (Records, First, Last - 1, Last) = At_Offset + Tail_At (Records, First, Items, Last));
+      pragma Assert (if Admits then Start + Pops_Len (Records, First, Top_Of (Scopes, D, First), Last) <= Limit);
       Pop (Records, First, Last, Scopes, D, Target, P, Limit, Ok);
+      pragma Assert (if Admits then Ok and then Top_Of (Scopes, D, First) = First - 1);
+      pragma Assert (if Admits then D = 0);
       if not Ok or else D /= 0 then
          Ok := False;
          return;
@@ -591,7 +603,9 @@ package body Lw.Heap_Write is
       Popped := P;
       pragma Assert (Popped = Start + Pops_Len (Records, First, Last - 1, Last));
       pragma Assert (Popped = At_Offset + Tail_At (Records, First, Items, Last));
+      pragma Assert (if Admits then Big (Tail.Len) <= Limit - P);
       Put_Bytes (Target, P, Limit, Pool, Big (Tail.First), Big (Tail.Len), Ok);
+      pragma Assert (if Admits then Ok and then P = Limit);
       if not Ok or else P /= Limit then
          Ok := False;
          return;

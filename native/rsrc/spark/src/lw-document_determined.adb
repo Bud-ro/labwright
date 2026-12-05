@@ -70,8 +70,8 @@ package body Lw.Document_Determined is
          pragma Loop_Invariant
            (for all Q in 0 .. R =>
               Lens1 (Q) = Lens2 (Q) and then Fits (B1'Length, Slot (SR1, Q), Big (Lens1 (Q)))
-              and then Fits (B2'Length, Slot (SR2, Q), Big (Lens1 (Q)))
-              and then Same (B1, Slot (SR1, Q), B2, Slot (SR2, Q), Big (Lens1 (Q))));
+              and then Fits (B2'Length, Slot (SR2, Q), Big (Lens1 (Q))));
+         pragma Loop_Invariant (for all Q in 0 .. R => Same (B1, Slot (SR1, Q), B2, Slot (SR2, Q), Big (Lens1 (Q))));
       end loop;
    end Bodies_Same;
 
