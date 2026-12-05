@@ -1,7 +1,8 @@
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwConstantKind, LwTypeCodes;
+    show LwConstantKind, LwTypeCodes, LwTypeFamily;
 
 import 'diagram_scene.dart';
+import 'type_kind.dart';
 
 const int _printableFirst = 0x20;
 const int _printableEnd = 0x7f;
@@ -84,20 +85,10 @@ String? typeCodeGlyph(int code) => switch (code) {
   _ => null,
 };
 
-bool _flatNumeric(int? code) => switch (code) {
-  LwTypeCodes.i8 ||
-  LwTypeCodes.u8 ||
-  LwTypeCodes.enumU8 ||
-  LwTypeCodes.i16 ||
-  LwTypeCodes.u16 ||
-  LwTypeCodes.enumU16 ||
-  LwTypeCodes.i32 ||
-  LwTypeCodes.u32 ||
-  LwTypeCodes.enumU32 ||
-  LwTypeCodes.sgl ||
-  LwTypeCodes.i64 ||
-  LwTypeCodes.u64 ||
-  LwTypeCodes.dbl => true,
+bool _flatNumeric(int? code) => switch (typeFamily(code ?? 0)) {
+  LwTypeFamily.familyInteger ||
+  LwTypeFamily.familyEnum ||
+  LwTypeFamily.familyFloat => true,
   _ => false,
 };
 

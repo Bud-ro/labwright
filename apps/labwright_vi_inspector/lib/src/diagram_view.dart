@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:image/image.dart' as img;
+
 import 'package:labwright_rsrc/labwright_rsrc.dart'
     show
         LwClassRole,
@@ -28,7 +30,6 @@ import 'diagram_scene.dart';
 import 'wire_render.dart';
 import 'generated/prim_icon_art.dart';
 import 'heap_view_chrome.dart';
-import 'library_gaps.dart';
 import 'terminal_bitmaps.dart';
 import 'type_kind.dart';
 
@@ -803,15 +804,20 @@ Future<Map<int, ui.Image>> xnodeFacadesOf(
   ViImages images,
 ) async {
   final out = <int, ui.Image>{};
-  for (final (xnode, png) in libraryGapXnodeFacades(scene, images.pngs)) {
-    final b = xnode.bounds!;
+  final pngOf = {
+    for (final p in images.pngs)
+      if (p.picture != null) p.picture!: p,
+  };
+  for (final xnode in scene.objects) {
+    final b = xnode.bounds;
+    final png = pngOf[xnode.node?.picture];
+    if (b == null || png == null) continue;
     if (png.width != b.width || png.height != b.height) continue;
-    final codec = await ui.instantiateImageCodec(png.bytes);
-    final frame = await codec.getNextFrame();
-    final data = await frame.image.toByteData();
-    frame.image.dispose();
-    if (data == null) continue;
-    final px = Uint8List.fromList(data.buffer.asUint8List());
+    final decoded = img.decodePng(png.bytes);
+    if (decoded == null) continue;
+    final px = Uint8List.fromList(
+      decoded.getBytes(order: img.ChannelOrder.rgba),
+    );
     for (var i = 0; i < px.length; i += 4) {
       final magenta = px[i] == 255 && px[i + 1] == 0 && px[i + 2] == 255;
       px[i + 3] = magenta ? 0 : 255 - px[i + 3];
@@ -4071,7 +4077,10 @@ class BdDiagramPainter extends CustomPainter {
 
   void _drawSmallClusterBox(Canvas canvas, SceneObject object, Rect rect) {
     final tint = _dimFor(object.oid, switch (object.members) {
-      final members when members.isNotEmpty => clusterTint(members),
+      final members when members.isNotEmpty => clusterTint(
+        members,
+        errorCluster: object.errorCluster,
+      ),
       _ => TypeKind.of(object).tint,
     });
     canvas.drawRect(rect, _solidNoAa(tint));

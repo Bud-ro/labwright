@@ -105,12 +105,14 @@ final class SceneNode {
     required this.what,
     required this.variant,
     this.subViName,
+    this.picture,
   });
 
   final LwNodeKind kind;
   final int what;
   final int variant;
   final String? subViName;
+  final int? picture;
 }
 
 final class SceneObject {
@@ -142,6 +144,7 @@ final class SceneObject {
     this.typeCode,
     this.elementTypeCode,
     this.members = const [],
+    this.errorCluster = false,
     this.typeName,
     this.node,
     this.terminalRect,
@@ -174,6 +177,7 @@ final class SceneObject {
   final int? typeCode;
   final int? elementTypeCode;
   final List<int> members;
+  final bool errorCluster;
   final String? typeName;
   final SceneNode? node;
   final Rect? terminalRect;
@@ -217,11 +221,17 @@ final class SceneWireEnd {
 }
 
 final class SceneType {
-  const SceneType({required this.code, this.element, this.members = const []});
+  const SceneType({
+    required this.code,
+    this.element,
+    this.members = const [],
+    this.errorCluster = false,
+  });
 
   final int code;
   final SceneType? element;
   final List<int> members;
+  final bool errorCluster;
 }
 
 final class SceneWire {
@@ -480,6 +490,9 @@ final class _SceneBuilder {
         subViName: kind == LwNodeKind.subVi && what != lwNone
             ? doc.linkName(what).lastOrNull
             : null,
+        picture: kind == LwNodeKind.xnode && what != lwNone
+            ? doc.images.picture(what)
+            : null,
       );
     }
     for (var n = 0; n < nodes.length; n++) {
@@ -587,54 +600,32 @@ final class _SceneBuilder {
     );
   }
 
-  int? _poolStart(int row) {
-    final pools = doc.typePools;
-    for (var p = 0; p < pools.length; p++) {
-      final first = pools.typesFirst(p);
-      if (row >= first &&
-          row < first + pools.typesCount(p) + pools.nestedCount(p)) {
-        return first;
-      }
-    }
-    return null;
+  List<int> _memberCodes(int row) {
+    final views = doc.typeViews;
+    final members = doc.typeMembers;
+    final first = views.membersFirst(row);
+    return [
+      for (var m = first; m < first + views.membersCount(row); m++)
+        if (members.type(m) != lwNone)
+          doc.types.code(views.resolved(members.type(m))),
+    ];
   }
 
-  int _resolved(int row) {
-    final types = doc.types;
-    for (
-      var hops = 0;
-      hops < _typedefLimit &&
-          LwTypeShape.of(types.shape(row)) == LwTypeShape.typeTypedef &&
-          types.b(row) != lwNone;
-      hops++
-    ) {
-      row = types.b(row);
-    }
-    return row;
-  }
+  bool _errorCluster(int row) => LwTypeViewFlags(
+    doc.typeViews.flags(row),
+  ).has(LwTypeViewFlags.typeViewErrorCluster);
 
   SceneType? _type(int row, {bool element = true}) {
     if (row == lwNone) return null;
-    final types = doc.types;
-    row = _resolved(row);
-    final start = _poolStart(row);
-    final shape = LwTypeShape.of(types.shape(row));
-    final words = doc.words;
-    List<int> members() => [
-      if (start != null)
-        for (
-          var w = types.wordsFirst(row);
-          w < types.wordsFirst(row) + types.wordsCount(row);
-          w++
-        )
-          types.code(_resolved(start + words.value(w))),
-    ];
+    final views = doc.typeViews;
+    final resolved = views.resolved(row);
+    final shape = LwTypeShape.of(doc.types.shape(resolved));
+    final cluster = shape == LwTypeShape.typeCluster;
     return SceneType(
-      code: types.code(row),
-      element: element && shape == LwTypeShape.typeArray && start != null
-          ? _type(start + types.a(row), element: false)
-          : null,
-      members: shape == LwTypeShape.typeCluster ? members() : const [],
+      code: doc.types.code(resolved),
+      element: element ? _type(views.element(row), element: false) : null,
+      members: cluster ? _memberCodes(row) : const [],
+      errorCluster: cluster && _errorCluster(row),
     );
   }
 
@@ -807,6 +798,7 @@ final class _SceneBuilder {
       typeCode: type == lwNone ? null : doc.types.code(type),
       elementTypeCode: type == lwNone ? null : _elementCode(type),
       members: type == lwNone ? const [] : _members(type),
+      errorCluster: type != lwNone && _errorCluster(type),
       typeName: type == lwNone ? null : _typeName(type),
       node: node,
       terminalRect: terminalRect,
@@ -830,14 +822,15 @@ final class _SceneBuilder {
 
   List<int> _members(int row) =>
       LwTypeShape.of(doc.types.shape(row)) == LwTypeShape.typeCluster
-      ? _type(row)?.members ?? const []
+      ? _memberCodes(row)
       : const [];
 
   int? _elementCode(int row) {
-    final types = doc.types;
-    if (LwTypeShape.of(types.shape(row)) != LwTypeShape.typeArray) return null;
-    final start = _poolStart(row);
-    return start == null ? null : types.code(start + types.a(row));
+    if (LwTypeShape.of(doc.types.shape(row)) != LwTypeShape.typeArray) {
+      return null;
+    }
+    final element = doc.typeViews.element(row);
+    return element == lwNone ? null : doc.types.code(element);
   }
 
   SceneConstant _constant(LwConstantRows constants, int c) {

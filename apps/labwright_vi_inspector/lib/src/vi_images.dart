@@ -12,6 +12,7 @@ final class EmbeddedPng {
     required this.width,
     required this.height,
     required this.bytes,
+    this.picture,
   });
 
   final String tag;
@@ -19,6 +20,7 @@ final class EmbeddedPng {
   final int width;
   final int height;
   final Uint8List bytes;
+  final int? picture;
 }
 
 final class ViImages {
@@ -42,6 +44,7 @@ final class ViImages {
                   doc.extents.at(extent),
                   doc.extents.at(extent) + doc.extents.len(extent),
                 ),
+                picture: p,
               ),
       ],
       icons: iconsOf(doc),

@@ -1,11 +1,24 @@
 import 'dart:ui' show Color;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart'
-    show LwCarriesBasis, LwTypeCodes;
+    show LwCarriesBasis, LwCatalogue, LwTypeCodes, LwTypeFamily;
 
 import 'diagram_scene.dart';
 
 const Color _grey = Color(0xFF8A8A8A);
+const int _codeCount = 256;
+
+final List<LwTypeFamily> _families = () {
+  final out = List.filled(_codeCount, LwTypeFamily.familyOther);
+  final codes = LwCatalogue.typeCodes;
+  for (var i = 0; i < codes.length; i++) {
+    out[codes.code(i)] = LwTypeFamily.of(codes.family(i));
+  }
+  return out;
+}();
+
+LwTypeFamily typeFamily(int code) =>
+    code >= 0 && code < _codeCount ? _families[code] : LwTypeFamily.familyOther;
 
 enum TypeKind {
   numericFloat(Color(0xFFFF6600), Color(0xFFE8732A)),
@@ -30,41 +43,22 @@ enum TypeKind {
 
   bool get known => this != unknown;
 
-  static TypeKind ofCode(int code) => switch (code) {
-    LwTypeCodes.i8 ||
-    LwTypeCodes.i16 ||
-    LwTypeCodes.i32 ||
-    LwTypeCodes.i64 ||
-    LwTypeCodes.u8 ||
-    LwTypeCodes.u16 ||
-    LwTypeCodes.u32 ||
-    LwTypeCodes.u64 => numericInt,
-    LwTypeCodes.sgl ||
-    LwTypeCodes.dbl ||
-    LwTypeCodes.ext ||
-    LwTypeCodes.complexSgl ||
-    LwTypeCodes.complexDbl ||
-    LwTypeCodes.complexExt => numericFloat,
-    LwTypeCodes.enumU8 ||
-    LwTypeCodes.enumU16 ||
-    LwTypeCodes.enumU32 => enumRing,
-    LwTypeCodes.boolean => boolean,
-    LwTypeCodes.string ||
-    LwTypeCodes.cString ||
-    LwTypeCodes.pascalString ||
-    LwTypeCodes.subString => string,
-    LwTypeCodes.path => path,
-    LwTypeCodes.cluster => cluster,
-    LwTypeCodes.array ||
-    LwTypeCodes.subArray ||
-    LwTypeCodes.arrayDataPointer => array,
-    LwTypeCodes.refnum => refnum,
+  static TypeKind ofCode(int code) => switch (typeFamily(code)) {
+    LwTypeFamily.familyInteger => numericInt,
+    LwTypeFamily.familyFloat || LwTypeFamily.familyComplex => numericFloat,
+    LwTypeFamily.familyEnum => enumRing,
+    LwTypeFamily.familyBoolean => boolean,
+    LwTypeFamily.familyString => string,
+    LwTypeFamily.familyPath => path,
+    LwTypeFamily.familyCluster => cluster,
+    LwTypeFamily.familyArray => array,
+    LwTypeFamily.familyRefnum => refnum,
     _ => unknown,
   };
 
   static TypeKind of(SceneObject object) {
     if (object.carriesBasis == LwCarriesBasis.unknown) return unknown;
-    if (object.carries == LwTypeCodes.function &&
+    if (typeFamily(object.carries) == LwTypeFamily.familyFunction &&
         object.carriesBasis == LwCarriesBasis.evidence) {
       return function;
     }
