@@ -1163,7 +1163,11 @@ enum LwLinkSlot {
   assemblyName(24),
   functionName(25),
   typeDescriptor(26),
-  topIndex(27);
+  topIndex(27),
+  memberOwners(28),
+  memberLength(29),
+  memberTag(30),
+  memberName(31);
 
   const LwLinkSlot(this.value);
   final int value;
