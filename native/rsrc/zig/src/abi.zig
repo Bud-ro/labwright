@@ -118,8 +118,9 @@ fn innerUndecoded(doc: *const Doc, section: u32) u64 {
 }
 
 fn computeCoverage(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    d.extents_once.run(d, computeExtents);
-    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, d.get(.extent), innerUndecoded));
+    const lengths = try emit.bodyLengths(d);
+    defer gpa.free(lengths);
+    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, lengths, innerUndecoded));
 }
 
 pub fn catalogueText(s: Span) []const u8 {

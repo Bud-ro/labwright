@@ -323,6 +323,14 @@ fn before(_: void, a: rows.Extent, b: rows.Extent) bool {
     return fieldRank(a.field) < fieldRank(b.field);
 }
 
+pub fn bodyLengths(doc: *const Doc) Error![]u32 {
+    var p = try plan(doc, .inflated);
+    defer p.deinit();
+    const out = try gpa.alloc(u32, p.payloads.len);
+    for (out, p.payloads) |*o, pl| o.* = @intCast(pl.len);
+    return out;
+}
+
 pub fn extents(doc: *const Doc) Error![]rows.Extent {
     var p = try plan(doc, .inflated);
     defer p.deinit();

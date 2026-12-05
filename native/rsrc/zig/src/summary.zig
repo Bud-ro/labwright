@@ -91,7 +91,31 @@ pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayLis
     return out;
 }
 
-fn undecoded(doc: *const Doc, table: u16, row: u32, depth: u32) u64 {
+const Reach = [Table.count]bool;
+
+fn reachesUndecoded() Reach {
+    var reach: Reach = @splat(false);
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (0..Table.count) |t| {
+            if (reach[t]) continue;
+            const info = rows.lw_describe(@intCast(t)) orelse continue;
+            for (info.fields[0..info.field_count]) |f| {
+                const kind: rows.FieldType = @fromBackingInt(f.type);
+                if (kind == .undecoded or (kind == .rows and f.refers < Table.count and reach[f.refers])) {
+                    reach[t] = true;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+    return reach;
+}
+
+fn undecoded(doc: *const Doc, reach: *const Reach, table: u16, row: u32, depth: u32) u64 {
+    if (table >= Table.count or !reach[table]) return 0;
     const info = rows.lw_describe(table) orelse return 0;
     if (table == Table.file.id() or depth > Table.count) return 0;
     if (row >= doc.count(Table.of(table) orelse return 0)) return 0;
@@ -106,7 +130,8 @@ fn undecoded(doc: *const Doc, table: u16, row: u32, depth: u32) u64 {
             .rows => {
                 const first = std.mem.readInt(u32, word[0..4], endian);
                 const count = std.mem.readInt(u32, word[4..8], endian);
-                for (0..count) |k| sum += undecoded(doc, f.refers, first + @as(u32, @intCast(k)), depth + 1);
+                if (f.refers >= Table.count or !reach[f.refers]) continue;
+                for (0..count) |k| sum += undecoded(doc, reach, f.refers, first + @as(u32, @intCast(k)), depth + 1);
             },
             else => {},
         }
@@ -114,20 +139,17 @@ fn undecoded(doc: *const Doc, table: u16, row: u32, depth: u32) u64 {
     return sum;
 }
 
-pub fn coverage(doc: *const Doc, extents: []const rows.Extent, comptime innerUndecoded: fn (*const Doc, u32) u64) error{OutOfMemory}![]rows.Coverage {
+pub fn coverage(doc: *const Doc, lengths: []const u32, comptime innerUndecoded: fn (*const Doc, u32) u64) error{OutOfMemory}![]rows.Coverage {
     const sections = doc.get(.section);
+    const reach = reachesUndecoded();
     const out = try gpa.alloc(rows.Coverage, sections.len);
-    for (out, 0..) |*o, r| o.* = .{ .section = @intCast(r), .bytes = 0, .undecoded = 0 };
-    for (extents) |e| {
-        if (e.table != Table.section.id() or e.field != rows.no_field or e.row >= sections.len) continue;
-        out[e.row].bytes = e.len - @min(e.len, @sizeOf(u32));
-    }
+    for (out, lengths, 0..) |*o, len, r| o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = 0 };
     for (sections, out, 0..) |s, *o, r| {
         if (s.body_table == Table.file.id()) {
             o.undecoded = @intCast(@min(innerUndecoded(doc, @intCast(r)), o.bytes));
             continue;
         }
-        o.undecoded = @intCast(@min(undecoded(doc, s.body_table, s.body, 0), o.bytes));
+        o.undecoded = @intCast(@min(undecoded(doc, &reach, s.body_table, s.body, 0), o.bytes));
     }
     return out;
 }
