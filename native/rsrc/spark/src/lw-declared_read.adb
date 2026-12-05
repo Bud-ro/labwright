@@ -359,10 +359,12 @@ package body Lw.Declared_Read is
       List : constant Description := Fields (L);
       Ps   : constant Place_Desc := Places (T);
       Tail : Big := -1;
+      Lo_0 : constant Big := R.Lo;
+      Len_0 : constant Big := R.Len;
    begin
       for I in 1 .. List.Count loop
          pragma Loop_Invariant (Valid (Pool, R) and then Fits_Out (Words, Texts, F)
-                                and then R.Lo = R'Loop_Entry.Lo and then R.Len = R'Loop_Entry.Len
+                                and then R.Lo = Lo_0 and then R.Len = Len_0
                                 and then Tail in -1 .. R.Len);
          exit when not R.Ok;
          if List.Items (I).K = Group then

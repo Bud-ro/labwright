@@ -39,7 +39,8 @@ package body Lw.Declared_Encode is
    function Rows_Count (Image : Row_Image; T : Table_Id; Slot : Natural) return Big is
      (Big (Span_Of (Image, T, Slot).Len));
 
-   function In_Range (First : Big; N : Big; Len : Big) return Boolean is (First >= 0 and then N >= 0 and then First + N <= Len);
+   function In_Range (First : Big; N : Big; Len : Big) return Boolean is
+     (First >= 0 and then N >= 0 and then First <= Len and then N <= Len - First);
 
    procedure Crc_Of (Target : Bytes; S : Sink; From : Big; Value : out U32) with
      Pre => S.Pos in 0 .. Pos_Cap
@@ -362,6 +363,8 @@ package body Lw.Declared_Encode is
       Marks      : in out Extent_Table;
       S          : in out Sink)
    is
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
       Image : Row_Image;
       Form  : U32;
       Ref   : Big;
@@ -438,6 +441,8 @@ package body Lw.Declared_Encode is
                Ref := Big (Field_Of (Image, T, Ref_Pool_Slot));
                if Ref in Pools'Range then
                   Encode_Pool (Types, Words, Texts, Pool, Deviations, Type_Dev, Pools (Ref), Base, Target, Marks, S);
+                  S.Writing := Writing_0;
+                  S.Recording := Recording_0;
                else
                   S.Ok := False;
                end if;
