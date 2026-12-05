@@ -44,6 +44,15 @@ int touch(RsrcDocument doc) {
   return sum;
 }
 
+int touchObjects(RsrcDocument doc) {
+  var sum = 0;
+  final objects = doc.objects;
+  for (var i = 0; i < objects.length; i++) {
+    sum += objects.oid(i) + objects.left(i) + objects.label(i).len;
+  }
+  return sum;
+}
+
 int touchHandles(RsrcDocument doc) {
   var sum = 0;
   final objects = doc.objects;
@@ -91,7 +100,8 @@ int touchHandles(RsrcDocument doc) {
 
 void main(List<String> args) {
   final handles = args.contains('handles');
-  final touching = handles || args.contains('touch');
+  final objectsOnly = args.contains('objects');
+  final touching = handles || objectsOnly || args.contains('touch');
   final files = corpusViFiles();
   for (var pass = 1; pass <= _passes; pass++) {
     final wall = Stopwatch()..start();
@@ -104,7 +114,12 @@ void main(List<String> args) {
       try {
         final doc = RsrcDocument.parse(bytes);
         parsed++;
-        if (touching) sum += handles ? touchHandles(doc) : touch(doc);
+        if (touching)
+          sum += handles
+              ? touchHandles(doc)
+              : objectsOnly
+              ? touchObjects(doc)
+              : touch(doc);
         doc.dispose();
       } on RsrcException {
         work.stop();
@@ -113,7 +128,9 @@ void main(List<String> args) {
       work.stop();
     }
     stdout.writeln(
-      '${handles
+      '${objectsOnly
+          ? 'parse+objects'
+          : handles
           ? 'parse+touch by handles'
           : touching
           ? 'parse+touch'
