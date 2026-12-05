@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 22u
+#define LW_ABI 23u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -1210,8 +1210,11 @@ typedef enum lw_constant_kind {
   LW_CONSTANT_FLOAT,        /* number */
   LW_CONSTANT_BOOLEAN,      /* integer: 0 or 1 */
   LW_CONSTANT_TEXT,         /* text */
-  LW_CONSTANT_PATH,         /* text: a path body */
-  LW_CONSTANT_ARRAY         /* elements_*: one row of LW_T_CONSTANT per element; dims in LW_T_WORD */
+  LW_CONSTANT_PATH,         /* text: a path body. parts_*: its components. path_base */
+  LW_CONSTANT_ARRAY,        /* elements_*: one row of LW_T_CONSTANT per element; dims in LW_T_WORD */
+  LW_CONSTANT_CLUSTER,      /* elements_*: one row of LW_T_CONSTANT per member, in member order */
+  LW_CONSTANT_REFNUM,       /* integer: the refnum the file holds */
+  LW_CONSTANT_TIMESTAMP     /* integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second */
 } lw_constant_kind;
 
 typedef struct lw_constant {
@@ -1233,6 +1236,11 @@ typedef struct lw_constant {
   uint32_t elements_count;
   uint32_t dims_first;      /* rows of LW_T_DERIVED_WORD: the size of each dimension */
   uint32_t dims_count;
+  uint32_t parts_first;     /* for a path: rows of LW_T_DERIVED_TEXT, its components outermost first */
+  uint32_t parts_count;
+  uint32_t path_base;       /* for a path: lw_path_base */
+  uint32_t reserved2;
+  uint64_t fraction;        /* for a timestamp: the part of a second, in units of 2^-64 s */
 } lw_constant;
 
 typedef enum lw_range { LW_RANGE_MINIMUM = 1, LW_RANGE_MAXIMUM = 2 } lw_range;
