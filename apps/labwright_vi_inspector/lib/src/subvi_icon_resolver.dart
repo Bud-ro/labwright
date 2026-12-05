@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:labwright_rsrc/labwright_rsrc.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
+import 'package:labwright_project/labwright_project.dart'
     show LvProjectIndex, kLvProjectScanDirectoryBudget, resolveViPath;
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'rsrc_facts.dart';
 import 'vi_icon.dart';

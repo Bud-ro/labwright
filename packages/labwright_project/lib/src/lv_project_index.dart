@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import '../blocks/LIvi_LIbd_LIfp_LIds_link_info.dart';
 import 'lv_library_file.dart';
 
 /// The directories an interactive scan of a project tree visits at most, so a scan rooted too
@@ -91,15 +90,14 @@ class LvProjectIndex {
   /// The file a library-qualified name denotes, such as [`MB Master.lvlib`, `Read Coils.vi`].
   String? fileOf(List<String> qualifiedName) => _byQualifiedName[qualifiedName.join(':')];
 
-  /// The file a link entry of the VI at [viPath] denotes: its path record resolved from the
-  /// VI's directory when that file exists, else its qualified name through the libraries.
-  String? fileOfLink(ViLinkEntryFramed entry, {required String viPath}) {
-    final path = entry.path;
-    if (path != null && path.pathType == 1) {
-      final candidate = resolveViPath(viPath, path.components);
+  /// The file a link of the VI at [viPath] denotes: its relative path's components resolved from
+  /// the VI's directory when that file exists, else its qualified name through the libraries.
+  String? fileOfLink({required List<String> qualifiedName, List<String>? relativePath, required String viPath}) {
+    if (relativePath != null) {
+      final candidate = resolveViPath(viPath, relativePath);
       if (File(candidate).existsSync()) return candidate;
     }
-    if (entry.qualifiedName.isNotEmpty) return fileOf(entry.qualifiedName);
+    if (qualifiedName.isNotEmpty) return fileOf(qualifiedName);
     return null;
   }
 }

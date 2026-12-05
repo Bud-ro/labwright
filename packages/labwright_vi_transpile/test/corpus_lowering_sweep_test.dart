@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart' show LvLibraryFile, LvProjectIndex, resolveViPath;
+import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex, resolveViPath;
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 import 'package:test/test.dart';
 

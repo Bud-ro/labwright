@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_project/labwright_project.dart';
 import 'package:test/test.dart';
 
 const _lvlib = '''<?xml version='1.0' encoding='UTF-8'?>
@@ -84,30 +84,24 @@ void main() {
         _at('${root.path}/lib/MB_ADU/Read TX Data.vi'),
       );
       expect(index.fileOf(['MB_ADU.lvclass', 'Read TX Data.vi']), isNull, reason: 'the class is owned by the library');
-      final byPath = ViLinkEntryFramed(
-        0,
-        0,
-        'IUVI',
-        qualifiedName: const ['MB Master.lvlib', 'Read Coils.vi'],
-        path: _relativePath(['', '', 'MB_Master', 'Read Coils.vi']),
-      );
       expect(
-        index.fileOfLink(byPath, viPath: _at('${root.path}/lib/Examples/Tester.vi')),
+        index.fileOfLink(
+          qualifiedName: const ['MB Master.lvlib', 'Read Coils.vi'],
+          relativePath: const ['', '', 'MB_Master', 'Read Coils.vi'],
+          viPath: _at('${root.path}/lib/Examples/Tester.vi'),
+        ),
         _at('${root.path}/lib/MB_Master/Read Coils.vi'),
       );
-      final byName = ViLinkEntryFramed(
-        0,
-        0,
-        'IUVI',
-        qualifiedName: const ['MB Master.lvlib', 'MB_ADU.lvclass', 'Read TX Data.vi'],
-        path: _relativePath(['', 'elsewhere', 'Read TX Data.vi']),
-      );
       expect(
-        index.fileOfLink(byName, viPath: _at('${root.path}/lib/Examples/Tester.vi')),
+        index.fileOfLink(
+          qualifiedName: const ['MB Master.lvlib', 'MB_ADU.lvclass', 'Read TX Data.vi'],
+          relativePath: const ['', 'elsewhere', 'Read TX Data.vi'],
+          viPath: _at('${root.path}/lib/Examples/Tester.vi'),
+        ),
         _at('${root.path}/lib/MB_ADU/Read TX Data.vi'),
-        reason: 'the path record misses, the qualified name answers',
+        reason: 'the relative path misses, the qualified name answers',
       );
-      expect(index.fileOfLink(const ViLinkEntryFramed(0, 0, 'IUVI'), viPath: _at('${root.path}/x.vi')), isNull);
+      expect(index.fileOfLink(qualifiedName: const [], viPath: _at('${root.path}/x.vi')), isNull);
     } finally {
       root.deleteSync(recursive: true);
     }
@@ -133,19 +127,3 @@ void main() {
 
 /// [path] spelled as this platform spells it.
 String _at(String path) => Uri.file(path.replaceAll('\\', '/')).toFilePath();
-
-ViPath _relativePath(List<String> components) {
-  final body = BytesBuilder()
-    ..add([0, 1])
-    ..add([components.length >> 8, components.length & 0xff]);
-  for (final component in components) {
-    body.addByte(component.length);
-    body.add(component.codeUnits);
-  }
-  final payload = body.toBytes();
-  final bytes = BytesBuilder()
-    ..add('PTH0'.codeUnits)
-    ..add([0, 0, payload.length >> 8, payload.length & 0xff])
-    ..add(payload);
-  return ViPath(bytes.toBytes());
-}

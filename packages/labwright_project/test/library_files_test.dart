@@ -1,12 +1,14 @@
 @Tags(['corpus'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_project/labwright_project.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:test/test.dart';
 
-import 'corpus_dirs.dart';
+import '../../../tool/corpus.dart';
 
 /// Item types that name a member file a library owns, as opposed to a document or a binary it
 /// ships alongside; a class's private data control is embedded in the class file itself.
@@ -57,7 +59,7 @@ void main() {
         final url = item.url;
         if (url == null || !kLvMemberItemTypes.contains(item.type) || url.startsWith('/')) continue;
         if (!File(resolveLibraryUrl(file.path, url)).existsSync()) {
-          final key = corpusRelativePath(file.path);
+          final key = _relative(file.path);
           missing[key] = (missing[key] ?? 0) + 1;
         }
       }
@@ -72,22 +74,26 @@ void main() {
       final library = LvLibraryFile.parse(file.readAsStringSync(), fileName: file.uri.pathSegments.last);
       final control = library.privateDataControl;
       if (control == null) {
-        without.add(corpusRelativePath(file.path));
+        without.add(_relative(file.path));
         continue;
       }
-      final model = buildViModel(control);
+      final doc = RsrcDocument.parse(control);
       final item = library.items.where((item) => item.type == 'Class Private Data').single;
       final own = [
-        for (final type in model.types.whereType<ViTypedefType>())
-          if (type.componentCount >= 2 &&
-              type.componentAt(type.componentCount - 1) == item.name &&
-              type.componentAt(type.componentCount - 2) == library.fileName)
-            type,
+        for (var row = 0; row < doc.types.length; row++)
+          if (doc.types[row].shape == LwTypeShape.typeTypedef)
+            if (_texts(doc, row) case [
+              ...,
+              final owner,
+              final name,
+            ] when owner == library.fileName && name == item.name)
+              doc.types.b(row),
       ];
       expect(own, isNotEmpty, reason: '${file.path}: the typedef named ${item.name} under the class');
-      final shapes = {for (final type in own) clusterFields(type.base, model.types).map((m) => m.code).join(',')};
-      expect(own.every((type) => type.base.kind == ViDataType.cluster), isTrue, reason: file.path);
+      expect(own.every((base) => doc.types.code(base) == LwTypeCodes.cluster), isTrue, reason: file.path);
+      final shapes = {for (final base in own) _memberCodes(doc, base).join(',')};
       expect(shapes, hasLength(1), reason: '${file.path}: every copy of the private data agrees');
+      doc.dispose();
     }
     expect(without, kClassesWithoutPrivateData);
   });
@@ -95,17 +101,18 @@ void main() {
   test('every class-instance refnum in the corpus names a class the index can look up, or the root', () {
     final index = LvProjectIndex.scan(corpusVi);
     var root = 0, indexed = 0, elsewhere = 0, unnamed = 0;
-    for (final file in listCorpusVis(corpusVi)) {
+    for (final file in corpusFiles(corpusVi, '.vi')) {
       if (!file.path.endsWith('.vi')) continue;
-      final ViModel model;
+      final RsrcDocument doc;
       try {
-        model = buildViModel(file.readAsBytesSync());
-      } catch (_) {
+        doc = RsrcDocument.parse(file.readAsBytesSync());
+      } on Object {
         continue;
       }
-      for (final type in model.types) {
-        if (type is! ViRefnumType || type.refnumKind != ViRefnumKind.classInstance) continue;
-        final name = type.classQualifiedName;
+      final types = doc.types;
+      for (var row = 0; row < types.length; row++) {
+        if (types.code(row) != LwTypeCodes.refnum || types.a(row) != LwRefnumKinds.classInstance) continue;
+        final name = _texts(doc, row);
         if (name.isEmpty) {
           unnamed++;
         } else if (name.length == 1 && name.single == 'LabVIEW Object') {
@@ -116,6 +123,7 @@ void main() {
           elsewhere++;
         }
       }
+      doc.dispose();
     }
     expect((root: root, indexed: indexed, elsewhere: elsewhere, unnamed: unnamed), kClassRefnumNames);
   });
@@ -128,4 +136,30 @@ void main() {
       endsWith('/rfporter__Modbus-Master/MB_Master/Read Coils.vi'),
     );
   });
+}
+
+List<String> _texts(RsrcDocument doc, int row) {
+  final first = doc.types.textsFirst(row);
+  return [
+    for (var t = first; t < first + doc.types.textsCount(row); t++) doc.text(doc.texts.text(t), encoding: latin1),
+  ];
+}
+
+List<int> _memberCodes(RsrcDocument doc, int row) {
+  final pools = doc.typePools;
+  for (var p = 0; p < pools.length; p++) {
+    final first = pools.typesFirst(p);
+    if (row < first || row >= first + pools.typesCount(p) + pools.nestedCount(p)) continue;
+    final words = doc.types.wordsFirst(row);
+    return [
+      for (var w = words; w < words + doc.types.wordsCount(row); w++) doc.types.code(first + doc.words.value(w)),
+    ];
+  }
+  return const [];
+}
+
+String _relative(String path) {
+  final root = '${corpusVi.path}/';
+  final normalized = path.replaceAll(r'\', '/');
+  return normalized.startsWith(root) ? normalized.substring(root.length) : normalized;
 }
