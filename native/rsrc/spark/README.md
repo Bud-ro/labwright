@@ -13,15 +13,18 @@ every table of the header are the Zig library's.
 Filled: the stored tables `LW_T_FILE`, `LW_T_SECTION`, `LW_T_OPAQUE`, `LW_T_DEVIATION`,
 `LW_T_HEAP`, `LW_T_RECORD`, `LW_T_ITEM`, the typed rows of `VCTP`, `TM80` and `DTHP`
 (`LW_T_TYPE_POOL`, `LW_T_TYPE`, `LW_T_WORD`, `LW_T_TEXT`, `LW_T_TYPE_MAP`,
-`LW_T_TYPE_MAP_ENTRY`, `LW_T_HEAP_TYPES`); the derived tables `LW_T_FAULT` and `LW_T_EXTENT`
+`LW_T_TYPE_MAP_ENTRY`, `LW_T_HEAP_TYPES`); the link lists (`LW_T_LINK_LIST`, `LW_T_LINK`,
+`LW_T_LINK_PART`); the declared sections, from `LW_T_TEXT_BLOCK` to `LW_T_TEXT_RECORD`, each
+layout stated once as data in `Lw.Declared_Layouts` and read and written by one reader and one
+writer; the derived tables `LW_T_FAULT` and `LW_T_EXTENT`
 (for the rows it emits); the catalogues `LW_T_RULE` and `LW_T_ENUM`. Rules and fault reasons are
 numbered as the Zig library numbers them. A section whose body is a whole RSRC image is a nested
 document read with `lw_open`. Edits are validated and refused as the Zig library refuses them,
 `record_form` included.
 
-Not filled, as the header allows: every other section is opaque (`DFDS`, link info and the
-declared sections included), every other derived table is empty, and every other catalogue is
-empty.
+Not filled, as the header allows: every other section is opaque (`DFDS`, and a `VITS` or `BDTS`
+whose values are bare flattened variants, which a `declared_undecoded` fault names), every other
+derived table is empty, and every other catalogue is empty. Extents are rows only, not fields.
 
 ## Build and test
 

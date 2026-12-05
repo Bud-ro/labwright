@@ -114,12 +114,16 @@ package body Lw.Declared_Write is
    procedure Patch_Tail (Target : in out Bytes; S : Sink; Tail : Big; C : Coding) with
      Pre => S.Pos in 0 .. Pos_Cap and then Tail >= -1
    is
-      Probe : Sink := (Pos => Tail, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+      N     : constant Big := Width (C);
+      Value : U32;
    begin
-      if Tail < 0 or else not S.Writing or else S.Pos > Target'Length or else Tail + Width (C) > S.Pos then
+      if Tail < 0 or else not S.Writing or else S.Pos > Target'Length or else Tail + N > S.Pos then
          return;
       end if;
-      Put_Int (Target, Probe, C, U32 ((S.Pos - Tail - Width (C)) mod (U32_Last + 1)));
+      Value := U32 ((S.Pos - Tail - N) mod (U32_Last + 1));
+      for K in 0 .. N - 1 loop
+         Target (Tail + K) := U8 ((Value / 2 ** Natural (8 * (if Little (C) then K else N - 1 - K))) mod U8_Modulus);
+      end loop;
    end Patch_Tail;
 
    procedure Write_Flat

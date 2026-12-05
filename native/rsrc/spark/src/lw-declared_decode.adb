@@ -202,7 +202,7 @@ package body Lw.Declared_Decode is
       Set_Field (Image, T_Text_Block, Block_Value_Slot, First);
       Set_Rows (Image, T_Text_Block, Block_Texts_Slot, Texts_0, F.Texts - Texts_0);
       Set_Rows (Image, T_Text_Block, Block_Words_Slot, Words_0, F.Words - Words_0);
-      Take (R, Left (R), Text);
+      Text := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
       Set_Span_Field (Image, T_Text_Block, Block_Rest_Slot, Text);
       Push (Store, Where, T_Text_Block, Image, Row, Result);
    end Bookmarks;
@@ -257,7 +257,7 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Take (R, Left (R), Name);
+      Name := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
       Set_Span_Field (Image, T_Font_Table, Font_Rest_Slot, Name);
       Push (Store, Where, T_Font_Table, Image, Row, Result);
    end Font_Table;
@@ -422,7 +422,7 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Take (R, Left (R), Gap);
+      Gap := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
       Set_Span_Field (Image, T_Image, Image_Trailer_Slot, Gap);
       Push (Store, Where, T_Image, Image, Row, Result);
    end Image_Section;
@@ -529,7 +529,7 @@ package body Lw.Declared_Decode is
       end if;
       Set_Rows (Image, T_Tag_Store, Tag_Objects_Slot, Words_0, F.Words - Words_0);
       Set_Rows (Image, T_Tag_Store, Tag_Entries_Slot, First, Count (Where, T_Tag_Entry) - First);
-      Take (R, Left (R), Name);
+      Name := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
       Set_Span_Field (Image, T_Tag_Store, Tag_Rest_Slot, Name);
       Push (Store, Where, T_Tag_Store, Image, Row, Result);
    end Tag_Store;
@@ -597,7 +597,7 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Take (R, Left (R), Part);
+      Part := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
       Set_Span_Field (Image, T_Metafile, Metafile_Rest_Slot, Part);
       Set_Rows (Image, T_Metafile, Records_Slot, First, Count (Where, T_Metafile_Record) - First);
       Push (Store, Where, T_Metafile, Image, Row, Result);

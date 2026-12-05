@@ -4,6 +4,7 @@ package body Lw.Store is
       Image : Row_Image := Blank;
       Base  : constant Big := Region_Of (Where, T) + R * Row_Size (T);
    begin
+      pragma Assert (R * Row_Size (T) + Row_Size (T) <= Cap (Where, T) * Row_Size (T));
       for I in 0 .. Row_Size (T) - 1 loop
          Image (I) := Store (Base + I);
       end loop;
@@ -13,6 +14,7 @@ package body Lw.Store is
    procedure Save (Store : in out Bytes; Where : Words; T : Stored; R : Big; Image : Row_Image) is
       Base : constant Big := Region_Of (Where, T) + R * Row_Size (T);
    begin
+      pragma Assert (R * Row_Size (T) + Row_Size (T) <= Cap (Where, T) * Row_Size (T));
       for I in 0 .. Row_Size (T) - 1 loop
          Store (Base + I) := Image (I);
       end loop;
