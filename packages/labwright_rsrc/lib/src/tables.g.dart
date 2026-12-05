@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 21;
+const int lwAbiVersion = 22;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -521,7 +521,10 @@ enum LwNodeKind {
   panelTerminal(6),
 
   /// Sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kind.
-  border(7);
+  border(7),
+
+  /// An XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE.
+  xnode(8);
 
   const LwNodeKind(this.value);
   final int value;
@@ -658,10 +661,7 @@ enum LwEndPlacement {
   stubStraight(5),
 
   /// The end of a stub with a bend.
-  stubBent(6),
-
-  /// The end of a stub walked from the route's start.
-  stubWalked(7);
+  stubBent(6);
 
   const LwEndPlacement(this.value);
   final int value;
@@ -970,6 +970,57 @@ enum LwStanding {
   const LwStanding(this.value);
   final int value;
   static LwStanding of(int value) => values[value];
+}
+
+/// The values of `lw_type_family`.
+enum LwTypeFamily {
+  familyOther(0),
+  familyVoid(1),
+
+  /// Signed and unsigned integers of every width.
+  familyInteger(2),
+
+  /// Real floating point numbers of every width.
+  familyFloat(3),
+  familyComplex(4),
+  familyFixedPoint(5),
+
+  /// An integer with named values.
+  familyEnum(6),
+  familyBoolean(7),
+  familyString(8),
+  familyPath(9),
+  familyPicture(10),
+  familyTimestamp(11),
+  familyArray(12),
+  familyCluster(13),
+  familyVariant(14),
+
+  /// Waveforms and digital data.
+  familyWaveform(15),
+  familyRefnum(16),
+
+  /// An object of a LabVIEW class.
+  familyClass(17),
+
+  /// A connector pane.
+  familyFunction(18),
+  familyTypedef(19),
+
+  /// Names of channels, tasks, resources and the like.
+  familyTag(20);
+
+  const LwTypeFamily(this.value);
+  final int value;
+  static LwTypeFamily of(int value) => values[value];
+}
+
+/// The values of `lw_type_view_flags`.
+extension type const LwTypeViewFlags(int bits) {
+  /// A cluster of a boolean, a 32-bit integer and a string: an error.
+  static const typeViewErrorCluster = LwTypeViewFlags(1);
+  bool has(LwTypeViewFlags flag) => bits & flag.bits != 0;
+  LwTypeViewFlags operator |(LwTypeViewFlags other) => LwTypeViewFlags(bits | other.bits);
 }
 
 /// The values of `lw_id_space`.
@@ -1366,6 +1417,12 @@ enum LwTable {
   /// Where each dependency's files are, as path components.
   linkPaths(LwLayer.derived),
 
+  /// What each type comes to: resolved, element, members.
+  typeViews(LwLayer.derived),
+
+  /// The members of clusters and connector panes.
+  typeMembers(LwLayer.derived),
+
   /// The terminals of the connector pane.
   paneSlots(LwLayer.derived),
 
@@ -1604,6 +1661,12 @@ mixin _LwDocumentTables {
   /// Where each dependency's files are, as path components.
   LwLinkPathRows get linkPaths => _view(LwTable.linkPaths, LwLinkPathRows.rowSize, LwLinkPathRows._);
 
+  /// What each type comes to: resolved, element, members.
+  LwTypeViewRows get typeViews => _view(LwTable.typeViews, LwTypeViewRows.rowSize, LwTypeViewRows._);
+
+  /// The members of clusters and connector panes.
+  LwTypeMemberRows get typeMembers => _view(LwTable.typeMembers, LwTypeMemberRows.rowSize, LwTypeMemberRows._);
+
   /// The terminals of the connector pane.
   LwPaneSlotRows get paneSlots => _view(LwTable.paneSlots, LwPaneSlotRows.rowSize, LwPaneSlotRows._);
 
@@ -1685,6 +1748,8 @@ mixin _LwDocumentTables {
     LwTable.derivedTexts => derivedTexts,
     LwTable.linkNames => linkNames,
     LwTable.linkPaths => linkPaths,
+    LwTable.typeViews => typeViews,
+    LwTable.typeMembers => typeMembers,
     LwTable.paneSlots => paneSlots,
     LwTable.summaries => summaries,
     LwTable.utf8Texts => utf8Texts,
@@ -8050,7 +8115,7 @@ final class LwNodeRows extends LwRows {
   /// Values: [LwNodeKind].
   int kind(int i) => _u32[i * 16 + 1];
 
-  /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL or LW_T_TERMINAL; LW_NONE when none.
+  /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none.
   int what(int i) => _u32[i * 16 + 2];
 
   /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
@@ -8114,7 +8179,7 @@ extension type const LwNode._((LwNodeRows, int) _r) {
   /// Values: [LwNodeKind].
   LwNodeKind get kind => LwNodeKind.of(_r.$1.kind(_r.$2));
 
-  /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL or LW_T_TERMINAL; LW_NONE when none.
+  /// By kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none.
   int get what => _r.$1.what(_r.$2);
 
   /// By kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind.
@@ -9788,6 +9853,104 @@ extension type const LwLinkPath._((LwLinkPathRows, int) _r) {
   int get inViLib => _r.$1.inViLib(_r.$2);
 }
 
+/// What each type comes to: resolved, element, members.
+final class LwTypeViewRows extends LwRows {
+  LwTypeViewRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 20;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.typeViews;
+  @override
+  List<String> get fieldNames => const ['resolved', 'element', 'members', 'flags'];
+  LwTypeView operator [](int i) => LwTypeView._((this, i));
+
+  /// This type with every type definition around it removed; its own row when it is none. Rows of [LwTypeRows].
+  int resolved(int i) => _u32[i * 5];
+
+  /// For an array (after resolved): its element; else LW_NONE. Rows of [LwTypeRows].
+  int element(int i) => _u32[i * 5 + 1];
+
+  /// For a cluster or a connector pane (after resolved): its members or parameters, in order. Rows of [LwTypeMemberRows].
+  int membersFirst(int i) => _u32[i * 5 + 2];
+  int membersCount(int i) => _u32[i * 5 + 3];
+
+  /// Values: [LwTypeViewFlags].
+  int flags(int i) => _u32[i * 5 + 4];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => resolved(i),
+    1 => element(i),
+    2 => (membersFirst(i), membersCount(i)),
+    3 => flags(i),
+    _ => throw RangeError.range(f, 0, 3, 'f'),
+  };
+}
+
+/// One row of [LwTypeViewRows].
+extension type const LwTypeView._((LwTypeViewRows, int) _r) {
+  LwTypeViewRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// This type with every type definition around it removed; its own row when it is none. Rows of [LwTypeRows].
+  int get resolved => _r.$1.resolved(_r.$2);
+  LwType? get resolvedRow {
+    final at = _r.$1.resolved(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.types[at];
+  }
+
+  /// For an array (after resolved): its element; else LW_NONE. Rows of [LwTypeRows].
+  int get element => _r.$1.element(_r.$2);
+  LwType? get elementRow {
+    final at = _r.$1.element(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.types[at];
+  }
+
+  /// For a cluster or a connector pane (after resolved): its members or parameters, in order. Rows of [LwTypeMemberRows].
+  int get membersFirst => _r.$1.membersFirst(_r.$2);
+  int get membersCount => _r.$1.membersCount(_r.$2);
+  LwTypeMember membersAt(int i) => _r.$1.document!.typeMembers[membersFirst + i];
+
+  /// Values: [LwTypeViewFlags].
+  LwTypeViewFlags get flags => LwTypeViewFlags(_r.$1.flags(_r.$2));
+}
+
+/// The members of clusters and connector panes.
+final class LwTypeMemberRows extends LwRows {
+  LwTypeMemberRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 4;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.typeMembers;
+  @override
+  List<String> get fieldNames => const ['type'];
+  LwTypeMember operator [](int i) => LwTypeMember._((this, i));
+
+  /// Its type, or LW_NONE when the index the file holds names no type. Rows of [LwTypeRows].
+  int type(int i) => _u32[i * 1];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => type(i),
+    _ => throw RangeError.range(f, 0, 0, 'f'),
+  };
+}
+
+/// One row of [LwTypeMemberRows].
+extension type const LwTypeMember._((LwTypeMemberRows, int) _r) {
+  LwTypeMemberRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// Its type, or LW_NONE when the index the file holds names no type. Rows of [LwTypeRows].
+  int get type => _r.$1.type(_r.$2);
+  LwType? get typeRow {
+    final at = _r.$1.type(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.types[at];
+  }
+}
+
 /// The terminals of the connector pane.
 final class LwPaneSlotRows extends LwRows {
   LwPaneSlotRows._(RsrcDocument? document, _Rows rows)
@@ -10429,7 +10592,7 @@ final class LwTypeCodeRows extends LwRows {
   @override
   LwTable get tableId => LwTable.typeCodes;
   @override
-  List<String> get fieldNames => const ['code', 'shape', 'standing', 'reserved', 'name'];
+  List<String> get fieldNames => const ['code', 'shape', 'standing', 'family', 'name'];
   LwTypeCode operator [](int i) => LwTypeCode._((this, i));
 
   /// The type code.
@@ -10441,8 +10604,8 @@ final class LwTypeCodeRows extends LwRows {
   /// Values: [LwStanding].
   int standing(int i) => _u16[i * 8 + 1];
 
-  /// Zero.
-  int reserved(int i) => _u32[i * 4 + 1];
+  /// Values: [LwTypeFamily].
+  int family(int i) => _u32[i * 4 + 1];
 
   /// In the catalogue pool.
   String name(int i) => _catalogueText(_u32[i * 4 + 2], _u32[i * 4 + 3]);
@@ -10451,7 +10614,7 @@ final class LwTypeCodeRows extends LwRows {
     0 => code(i),
     1 => shape(i),
     2 => standing(i),
-    3 => reserved(i),
+    3 => family(i),
     4 => name(i),
     _ => throw RangeError.range(f, 0, 4, 'f'),
   };
@@ -10471,8 +10634,8 @@ extension type const LwTypeCode._((LwTypeCodeRows, int) _r) {
   /// Values: [LwStanding].
   LwStanding get standing => LwStanding.of(_r.$1.standing(_r.$2));
 
-  /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  /// Values: [LwTypeFamily].
+  LwTypeFamily get family => LwTypeFamily.of(_r.$1.family(_r.$2));
 
   /// In the catalogue pool.
   String get name => _r.$1.name(_r.$2);
