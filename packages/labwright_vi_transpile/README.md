@@ -552,7 +552,7 @@ and `0xa9` (15).
 ### subVI calls
 
 A call node's terminals are its callee's connector pane, in pane order. The
-parser's `ViModel.paneTerminals` names the panel control behind each terminal
+native library's `LW_T_PANE_SLOT` names the panel control behind each terminal
 (`CPMp` where the file has one, else each control's own `conNum` attribute),
 and that control's block-diagram terminal is reached through the terminal's
 `dcoRef`. A call lowers to a Dart call with **named** arguments, so the binding

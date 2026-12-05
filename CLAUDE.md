@@ -47,10 +47,10 @@ The RSRC reader and TestStand readers are most pressing here.
 - **Cleanliness** Keep `dart analyze` clean and the relevant test suites green
   before committing. Run `./format.sh` (a thin wrapper over `dart format .`)
   so hand/agent edits match VS Code's format-on-save and diffs stay noise-free.
-  The byte-layout diagrams in `packages/labwright_rsrc_parse/lib/src/blocks/*.dart`
-  and `lib/src/generated/block_docs.dart` are generated from each file's layout
-  classes by `tool/gen_block_docs.dart`; run it after editing a layout or a
-  field's doc comment, CI fails if the output differs.
+  `packages/labwright_rsrc/lib/src/tables.g.dart` is generated from the native
+  library's description of its tables and enumerations by
+  `packages/labwright_rsrc/tool/gen_tables.dart`; run it after editing the
+  header or the schema in `native/rsrc`, CI fails if the output differs.
   Prefer small, reviewable PRs over large unfocused pushes. Keep note of test
   run times, and do not allow them to balloon.
 
@@ -66,6 +66,13 @@ The RSRC reader and TestStand readers are most pressing here.
 For the pub workspace you can `dart analyze packages` and `dart test packages`.
 You can also specify a specific package. The apps aren't under the workspace so
 you'll need to analyze/test them separately.
+
+`labwright_rsrc` binds the native library in `native/rsrc`, which its build hook
+compiles, so running or testing anything that depends on it needs Zig 0.17.1
+(`zig` on `PATH`, or `ZIG`) and the libdeflate development package
+(`libdeflate-dev`). The library carries its own unit tests (`zig build test` in
+`native/rsrc/zig`) and a conformance suite: `native/rsrc/conformance/run.sh
+corpus/vi` must report no failure. See `native/rsrc/README.md`.
 
 Tests that read fetched data are tagged `corpus` and assume the data is there:
 run `dart run tool/fetch_corpus.dart` (checks out the corpus repositories
