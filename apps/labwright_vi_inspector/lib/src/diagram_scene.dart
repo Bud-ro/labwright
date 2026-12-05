@@ -1,5 +1,4 @@
 import 'dart:isolate';
-import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
@@ -42,7 +41,8 @@ final class SceneConstant {
     required this.kind,
     required this.integer,
     this.elementCode,
-    this.pathBody,
+    this.pathBase,
+    this.pathParts = const [],
     required this.number,
     required this.text,
     required this.format,
@@ -53,7 +53,8 @@ final class SceneConstant {
 
   final LwConstantKind kind;
   final int? elementCode;
-  final Uint8List? pathBody;
+  final LwPathBase? pathBase;
+  final List<String> pathParts;
   final int integer;
   final double number;
   final String text;
@@ -72,32 +73,14 @@ final class SceneConstant {
 
   String? get string => switch (kind) {
     LwConstantKind.text => text,
-    LwConstantKind.path => _pathText(pathBody),
+    LwConstantKind.path
+        when pathBase == LwPathBase.relative && pathParts.isNotEmpty =>
+      pathParts.join(_pathSeparator),
     _ => null,
   };
 }
 
-const int _absolutePath = 1;
-const int _pathHead = 4;
 const String _pathSeparator = r'\';
-
-String? _pathText(Uint8List? body) {
-  if (body == null || body.length < _pathHead) return null;
-  final view = ByteData.sublistView(body);
-  if (view.getUint16(0) != _absolutePath) return null;
-  final count = view.getUint16(2);
-  if (count < 1) return null;
-  final segments = <String>[];
-  var at = _pathHead;
-  for (var i = 0; i < count; i++) {
-    if (at >= body.length) return null;
-    final length = body[at];
-    if (at + 1 + length > body.length) return null;
-    segments.add(String.fromCharCodes(body, at + 1, at + 1 + length));
-    at += 1 + length;
-  }
-  return at == body.length ? segments.join(_pathSeparator) : null;
-}
 
 final class SceneNode {
   const SceneNode({
@@ -839,9 +822,17 @@ final class _SceneBuilder {
     final dimsFirst = constants.dimsFirst(c);
     return SceneConstant(
       kind: LwConstantKind.of(constants.kind(c)),
-      pathBody: LwConstantKind.of(constants.kind(c)) == LwConstantKind.path
-          ? Uint8List.fromList(doc.bytes(constants.text(c)))
+      pathBase: LwConstantKind.of(constants.kind(c)) == LwConstantKind.path
+          ? LwPathBase.of(constants.pathBase(c))
           : null,
+      pathParts: [
+        for (
+          var t = constants.partsFirst(c);
+          t < constants.partsFirst(c) + constants.partsCount(c);
+          t++
+        )
+          doc.text(doc.derivedTexts.text(t)),
+      ],
       elementCode: constants.type(c) == lwNone
           ? null
           : _elementCode(constants.type(c)),
