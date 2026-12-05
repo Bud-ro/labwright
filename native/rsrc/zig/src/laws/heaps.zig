@@ -116,6 +116,28 @@ fn colourRecordsRgb(ctx: *Ctx) void {
     }
 }
 
+fn heapTypeIndicesInRun(ctx: *Ctx) void {
+    _ = ctx.rows(.attribute);
+    var run: ?u32 = null;
+    for (ctx.rows(.heap_types)) |h| {
+        if (h.form == c.LW_HEAP_TYPES_COMPACT) run = h.a;
+    }
+    const count = run orelse return;
+    const records = ctx.rows(.record);
+    var lowest: u32 = law.none;
+    for (ctx.rows(.object), 0..) |o, i| {
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (!law.isAttribute(records[k], law.named.type_desc_index)) continue;
+            const v = records[k].value;
+            ctx.count(o.heap, 1);
+            lowest = @min(lowest, v);
+            if (v == 0 or v > count) ctx.fail(.record, k, "object {d} names heap type {d} of {d}", .{ i, v, count });
+        }
+    }
+    if (lowest != law.none and lowest != 1) ctx.fail(.object, law.none, "the lowest heap type index is {d}, not 1", .{lowest});
+}
+
 pub const laws = [_]law.Law{
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .expect = .{ .documents = 38, .violations = 41, .reason = "the framer stops at a lead byte it does not know or a close that does not match its scope; each stop is a fault row" }, .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "records_by_shape", .statement = "the number of heap records of each shape equals the pinned table", .needs = &.{.record}, .check = recordsByShape, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{
@@ -155,6 +177,10 @@ pub const laws = [_]law.Law{
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },
     .{ .name = "const_values_on_constants", .statement = "a diagram object holds a constValue record only if it is a constant, and at most one", .needs = &.{ .object, .record, .attribute, .class }, .check = constValuesOnConstants },
+    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives; how many objects of each heap hold one equals the pinned table", .needs = &.{ .object, .record, .attribute, .heap_types }, .check = heapTypeIndicesInRun, .key = .enumeration, .key_enum = "lw_heap_kind", .pins = &.{
+        .{ .key = "heap_diagram", .count = 1306966 },
+        .{ .key = "heap_panel", .count = 240780 },
+    } },
     .{ .name = "colour_records_rgb", .statement = "the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .attribute }, .check = colourRecordsRgb, .key = .hex, .pins = &.{
         .{ .key = "0x2001", .count = 4944 },
         .{ .key = "0x202a", .count = 5 },

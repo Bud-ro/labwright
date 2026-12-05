@@ -153,7 +153,7 @@ frames, wires and shift registers are 0.
 ## Corpus laws
 
 A corpus law is a statement that holds for every document of the corpus. Each implementation
-carries its own: the Zig library 85 in `zig/src/laws/`, over every stored, derived and catalogue
+carries its own: the Zig library 86 in `zig/src/laws/`, over every stored, derived and catalogue
 table, and the SPARK library, in Ada in `spark/laws/`, the 24 of them whose tables it fills, under
 the same names and statements.
 

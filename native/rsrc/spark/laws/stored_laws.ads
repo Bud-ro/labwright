@@ -5,7 +5,7 @@ package Stored_Laws is
    function All_Laws return Law_List_Ref;
 
    Zig_Only : constant String :=
-     "uncatalogued_records uncatalogued_record_ids signal_kinds_u16 signal_kind_bits_clear const_values_on_constants " &
+     "uncatalogued_records uncatalogued_record_ids heap_type_indices_in_run signal_kinds_u16 signal_kind_bits_clear const_values_on_constants " &
      "colour_records_rgb type_codes_catalogued refnum_kinds_catalogued save_stage_named version_stages libn_clean " &
      "vins_directory link_lists_walked link_kinds_catalogued opaque_by_tag classes_catalogued catalogued_classes_occur " &
      "object_roles_follow_catalogue object_tree_nests object_ids_unique object_bounds_sane object_colors_rgb " &
