@@ -10,7 +10,7 @@ const _defaultZig = 'zig';
 const _source = '../../native/rsrc/';
 const _buildDirectory = 'zig/';
 const _sourceDirectories = ['zig/src/', 'include/', 'schema/'];
-const _buildFiles = ['zig/build.zig', 'zig/build.zig.zon'];
+const _buildFiles = ['zig/build.zig', 'zig/build.zig.zon', 'zig/exports.map'];
 
 final _zigArchitectures = {
   Architecture.arm: 'arm',
@@ -41,12 +41,11 @@ void main(List<String> args) async {
     final zig = input.userDefines[_zigDefine] as String? ?? Platform.environment[_zigEnvironment] ?? _defaultZig;
     final source = input.packageRoot.resolve(_source);
     final prefix = input.outputDirectory.resolve('zig-out/');
-    final crossCompiling = code.targetOS != OS.current || code.targetArchitecture != Architecture.current;
     final arguments = [
       'build',
       '-Doptimize=ReleaseFast',
       '-Dverify-decode=false',
-      if (crossCompiling) '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
+      '-Dtarget=${_zigTarget(code.targetOS, code.targetArchitecture)}',
       '--prefix',
       prefix.toFilePath(),
       '--cache-dir',
