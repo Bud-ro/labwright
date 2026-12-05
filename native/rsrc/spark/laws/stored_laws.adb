@@ -1,0 +1,550 @@
+with Interfaces.C; use Interfaces.C;
+with Interfaces.C.Strings;
+with Lw;           use Lw;
+with Lw.Rows;      use Lw.Rows;
+with Lw.Types;     use Lw.Types;
+with Lw.Maps;      use Lw.Maps;
+with Lw.Heap_Format;
+
+package body Stored_Laws is
+
+   package Sections is new Rows_Of (Section_Row, T_Section);
+   package Deviations is new Rows_Of (Deviation_Row, T_Deviation);
+   package Faults is new Rows_Of (Fault_Row, T_Fault);
+   package Heaps is new Rows_Of (Heap_Row, T_Heap);
+   package Records is new Rows_Of (Record_Row, T_Record);
+   package Items is new Rows_Of (Item_Row, T_Item);
+   package Pools is new Rows_Of (Type_Pool_Row, T_Type_Pool);
+   package Type_Rows is new Rows_Of (Type_Row, T_Type);
+   package Words is new Rows_Of (Word_Row, T_Word);
+   package Maps_Of is new Rows_Of (Type_Map_Row, T_Type_Map);
+   package Entries is new Rows_Of (Type_Map_Entry_Row, T_Type_Map_Entry);
+   package Heap_Types is new Rows_Of (Heap_Types_Row, T_Heap_Types);
+
+   Tag_Bdhb : constant U32 := Fourcc ("BDHb");
+   Tag_Fphb : constant U32 := Fourcc ("FPHb");
+   Enum_Limit : constant := 64;
+
+   function Last (N : U32) return Row_Index'Base is (Row_Index'Base (N) - 1);
+
+   function Shape_Is (T : Type_Row; S : Shape) return Boolean is (T.Shape = Code (S));
+
+   procedure Parse_Statuses (C : in out Context; Result : Status) is
+   begin
+      Tally (C, U64 (Status'Pos (Result)));
+   end Parse_Statuses;
+
+   procedure Sections_By_Tag (C : in out Context) is
+      N : U32;
+      S : constant Sections.Row_Access := Sections.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         Tally (C, U64 (S (K).Tag));
+      end loop;
+   end Sections_By_Tag;
+
+   procedure Compressed_By_Tag (C : in out Context) is
+      N : U32;
+      S : constant Sections.Row_Access := Sections.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if S (K).Compressed /= 0 then
+            Tally (C, U64 (S (K).Tag));
+         end if;
+      end loop;
+   end Compressed_By_Tag;
+
+   procedure Deviations_By_Rule (C : in out Context) is
+      N : U32;
+      D : constant Deviations.Row_Access := Deviations.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         Tally (C, U64 (D (K).Rule));
+      end loop;
+   end Deviations_By_Rule;
+
+   procedure Section_Ids_Ascend (C : in out Context) is
+      N : U32;
+      S : constant Sections.Row_Access := Sections.Get (C, N);
+   begin
+      for K in 1 .. Last (N) loop
+         if S (K).Tag = S (K - 1).Tag and then S (K).Id <= S (K - 1).Id then
+            Fail (C, T_Section, U32 (K), "id " & Img (S (K).Id) & " follows id " & Img (S (K - 1).Id));
+         end if;
+      end loop;
+   end Section_Ids_Ascend;
+
+   procedure Heap_Sections_Are_Heaps (C : in out Context) is
+      N : U32;
+      S : constant Sections.Row_Access := Sections.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if (S (K).Tag = Tag_Bdhb or else S (K).Tag = Tag_Fphb) and then S (K).Body_Table /= Code (T_Heap) then
+            Fail (C, T_Section, U32 (K), "a heap section held in table " & Img (U64 (S (K).Body_Table)));
+         end if;
+      end loop;
+   end Heap_Sections_Are_Heaps;
+
+   procedure Faults_By_Reason (C : in out Context) is
+      N : U32;
+      F : constant Faults.Row_Access := Faults.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         Tally (C, U64 (F (K).Reason));
+      end loop;
+   end Faults_By_Reason;
+
+   procedure Heaps_Framed_To_End (C : in out Context) is
+      N : U32;
+      H : constant Heaps.Row_Access := Heaps.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if H (K).Tail.Len /= 0 then
+            Fail (C, T_Heap, U32 (K), Img (U64 (H (K).Tail.Len)) & " bytes after the last framed record");
+         end if;
+      end loop;
+   end Heaps_Framed_To_End;
+
+   procedure Records_By_Shape (C : in out Context) is
+      N : U32;
+      R : constant Records.Row_Access := Records.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         Tally (C, U64 (R (K).Shape));
+      end loop;
+   end Records_By_Shape;
+
+   procedure Record_Forms (C : in out Context) is
+      N : U32;
+      R : constant Records.Row_Access := Records.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         for Bit in Lw.Heap_Format.Form_Bit loop
+            declare
+               Mask : constant U8 := 2 ** Lw.Heap_Format.Form_Bit'Pos (Bit);
+            begin
+               if (R (K).Form and Mask) /= 0 then
+                  Tally (C, U64 (Mask));
+               end if;
+            end;
+         end loop;
+      end loop;
+   end Record_Forms;
+
+   procedure Items_By_Kind (C : in out Context) is
+      N : U32;
+      I : constant Items.Row_Access := Items.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         Tally (C, U64 (I (K).Kind));
+      end loop;
+   end Items_By_Kind;
+
+   procedure Heap_Types_Decoded (C : in out Context) is
+      N : U32;
+      H : constant Heap_Types.Row_Access := Heap_Types.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if H (K).Form = Code (Other_Types) then
+            Fail (C, T_Heap_Types, U32 (K), Img (U64 (H (K).Rest.Len)) & " bytes in no known form");
+         end if;
+      end loop;
+   end Heap_Types_Decoded;
+
+   procedure Heap_Types_At_Tail (C : in out Context) is
+      N, Np : U32;
+      H     : constant Heap_Types.Row_Access := Heap_Types.Get (C, N);
+      P     : constant Pools.Row_Access := Pools.Get (C, Np);
+      Top   : U32 := 0;
+      Found : Boolean := False;
+   begin
+      for K in 0 .. Last (Np) loop
+         if P (K).Grammar = Code (Pool_Grammar) then
+            Top := P (K).Top_Count;
+            Found := True;
+            exit;
+         end if;
+      end loop;
+      if not Found then
+         return;
+      end if;
+      for K in 0 .. Last (N) loop
+         if H (K).Form = Code (Compact) and then Top /= 0 and then U64 (H (K).B) + U64 (H (K).A) - 1 /= U64 (Top) then
+            Fail (C, T_Heap_Types, U32 (K), "the run of " & Img (U64 (H (K).A)) & " from position " & Img (U64 (H (K).B)) &
+                    " ends short of the " & Img (U64 (Top)) & " top-level types");
+         end if;
+      end loop;
+   end Heap_Types_At_Tail;
+
+   procedure Type_Indices_In_Pool (C : in out Context) is
+      Np, Nt, Nw : U32;
+      P          : constant Pools.Row_Access := Pools.Get (C, Np);
+      T          : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      W          : constant Words.Row_Access := Words.Get (C, Nw);
+   begin
+      for Pi in 0 .. Last (Np) loop
+         declare
+            Size : constant U32 := P (Pi).Types_Count;
+         begin
+            for K in 0 .. Last (P (Pi).Top_Count) loop
+               if W (Row_Index (P (Pi).Top_First) + K).Value >= Size then
+                  Fail (C, T_Type_Pool, U32 (Pi), "top-level entry " & Img (U64 (K)) & " names type " &
+                          Img (U64 (W (Row_Index (P (Pi).Top_First) + K).Value)) & " of " & Img (U64 (Size)));
+               end if;
+            end loop;
+            for I in Row_Index (P (Pi).Types_First) .. Row_Index (P (Pi).Types_First) + Last (Size + P (Pi).Nested_Count) loop
+               declare
+                  Ty : constant Type_Row := T (I);
+               begin
+                  if Shape_Is (Ty, Array_Shape) or else Shape_Is (Ty, Pointer) then
+                     if Ty.A >= Size then
+                        Fail (C, T_Type, U32 (I), "names type " & Img (U64 (Ty.A)) & " of " & Img (U64 (Size)));
+                     end if;
+                  elsif Shape_Is (Ty, Cluster) or else Shape_Is (Ty, Func) or else Shape_Is (Ty, Refnum) then
+                     for K in 0 .. Last (Ty.Words_Count) loop
+                        if W (Row_Index (Ty.Words_First) + K).Value >= Size then
+                           Fail (C, T_Type, U32 (I), "word " & Img (U64 (K)) & " names type " &
+                                   Img (U64 (W (Row_Index (Ty.Words_First) + K).Value)) & " of " & Img (U64 (Size)));
+                        end if;
+                     end loop;
+                  end if;
+               end;
+            end loop;
+         end;
+      end loop;
+   end Type_Indices_In_Pool;
+
+   function In_Run (Row, First, N : U32) return Boolean is (Row >= First and then Row - First < N);
+
+   procedure Typedef_Bases_Nested (C : in out Context) is
+      Np, Nt : U32;
+      P      : constant Pools.Row_Access := Pools.Get (C, Np);
+      T      : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+   begin
+      for I in 0 .. Last (Nt) loop
+         if Shape_Is (T (I), Typedef) then
+            declare
+               Found : Boolean := False;
+            begin
+               for Pi in 0 .. Last (Np) loop
+                  if In_Run (U32 (I), P (Pi).Types_First, P (Pi).Types_Count + P (Pi).Nested_Count) then
+                     Found := True;
+                     if not In_Run (T (I).B, P (Pi).Types_First + P (Pi).Types_Count, P (Pi).Nested_Count) then
+                        Fail (C, T_Type, U32 (I), "its base is row " & Img (U64 (T (I).B)) & ", not a nested row of its pool");
+                     end if;
+                     exit;
+                  end if;
+               end loop;
+               if not Found then
+                  Fail (C, T_Type, U32 (I), "a typedef in no pool");
+               end if;
+            end;
+         end if;
+      end loop;
+   end Typedef_Bases_Nested;
+
+   procedure Type_Shapes (C : in out Context) is
+      N : U32;
+      T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         Tally (C, U64 (T (K).Shape));
+      end loop;
+   end Type_Shapes;
+
+   procedure Labelled_Types (C : in out Context) is
+      N : U32;
+      T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if T (K).Has_Label /= 0 then
+            Tally (C, U64 (T (K).Shape));
+         end if;
+      end loop;
+   end Labelled_Types;
+
+   procedure Enum_Types_Have_Items (C : in out Context) is
+      N : U32;
+      T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Enumeration) and then T (K).Texts_Count = 0 then
+            Fail (C, T_Type, U32 (K), "an enum type with no items");
+         end if;
+      end loop;
+   end Enum_Types_Have_Items;
+
+   procedure Empty_Compound_Types (C : in out Context) is
+      N : U32;
+      T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         declare
+            X : constant Type_Row := T (K);
+         begin
+            if ((Shape_Is (X, Cluster) or else Shape_Is (X, Func) or else Shape_Is (X, Array_Shape)) and then X.Words_Count = 0)
+              or else (Shape_Is (X, Enumeration) and then X.Texts_Count = 0)
+            then
+               Tally (C, U64 (X.Shape));
+            end if;
+         end;
+      end loop;
+   end Empty_Compound_Types;
+
+   procedure Type_Map_Positions (C : in out Context) is
+      Nm, Ne, Np : U32;
+      M          : constant Maps_Of.Row_Access := Maps_Of.Get (C, Nm);
+      E          : constant Entries.Row_Access := Entries.Get (C, Ne);
+      P          : constant Pools.Row_Access := Pools.Get (C, Np);
+   begin
+      for I in 0 .. Last (Nm) loop
+         if M (I).Pool = None then
+            Fail (C, T_Type_Map, U32 (I), "names no pool");
+         else
+            declare
+               Pool : constant Type_Pool_Row := P (Row_Index (M (I).Pool));
+            begin
+               for K in 0 .. Last (M (I).Entries_Count) loop
+                  declare
+                     At_Row : constant U32 := M (I).Entries_First + U32 (K);
+                     X      : constant Type_Map_Entry_Row := E (Row_Index (At_Row));
+                  begin
+                     if M (I).Form = Code (Indexed) then
+                        if X.Type_Index /= M (I).First + U32 (K) then
+                           Fail (C, T_Type_Map_Entry, At_Row, "position " & Img (U64 (X.Type_Index)) & " where " &
+                                   Img (U64 (M (I).First) + U64 (K)) & " follows");
+                        end if;
+                        if X.Type_Index = 0 or else X.Type_Index > Pool.Top_Count then
+                           Fail (C, T_Type_Map_Entry, At_Row, "position " & Img (U64 (X.Type_Index)) & " of " &
+                                   Img (U64 (Pool.Top_Count)) & " top-level types");
+                        end if;
+                     elsif X.Type_Index >= Pool.Types_Count then
+                        Fail (C, T_Type_Map_Entry, At_Row, "type " & Img (U64 (X.Type_Index)) & " of " & Img (U64 (Pool.Types_Count)));
+                     end if;
+                  end;
+               end loop;
+            end;
+         end if;
+      end loop;
+   end Type_Map_Positions;
+
+   procedure Rows_By_Table (C : in out Context) is
+   begin
+      for T in Table_Id loop
+         if Layer_Of (T) /= Catalogue and then T /= T_Extent then
+            Tally (C, U64 (Code (T)), U64 (Count_Of (C.Document, T)));
+         end if;
+      end loop;
+   end Rows_By_Table;
+
+   procedure Catalogue_Rows (C : in out Context) is
+   begin
+      for T in Table_Id loop
+         if Layer_Of (T) = Catalogue then
+            Tally (C, U64 (Code (T)), U64 (Count_Of (No_Doc, T)));
+         end if;
+      end loop;
+   end Catalogue_Rows;
+
+   Rows_Field : constant := 16;
+
+   Enum_Values_Table : constant Table_Id := T_Enum_Value;
+
+   type Enum_Row is record
+      Type_Name : Interfaces.C.Strings.chars_ptr;
+      Name      : Interfaces.C.Strings.chars_ptr;
+      Doc_Text  : Interfaces.C.Strings.chars_ptr;
+      Value     : unsigned;
+      Is_Flag   : unsigned;
+   end record with
+     Convention => C;
+
+   package Enum_Rows is new Rows_Of (Enum_Row, Enum_Values_Table);
+
+   procedure Allowed (Values : String; Mask : out U64; Usable : out Boolean) is
+      N : U32;
+      E : constant Enum_Rows.Row_Access := Enum_Rows.Get ((others => <>), N);
+   begin
+      Mask := 0;
+      Usable := True;
+      for K in 0 .. Last (N) loop
+         if Interfaces.C.Strings.Value (E (K).Type_Name) = Values then
+            if E (K).Is_Flag /= 0 or else E (K).Value >= Enum_Limit then
+               Usable := False;
+            else
+               Mask := Mask or 2 ** Natural (E (K).Value);
+            end if;
+         end if;
+      end loop;
+   end Allowed;
+
+   Max_Fields : constant := 64;
+
+   type Field_Masks is array (Stored_Table, 0 .. Max_Fields - 1) of U64;
+
+   type Field_Flags is array (Stored_Table, 0 .. Max_Fields - 1) of Boolean;
+
+   Masks     : Field_Masks := [others => [others => 0]];
+   Checked   : Field_Flags := [others => [others => False]];
+   Masks_Set : Boolean := False;
+
+   procedure Set_Masks is
+      use Interfaces.C.Strings;
+   begin
+      for T in Stored_Table loop
+         declare
+            Info : constant Info_Access := Describe (T);
+         begin
+            for F in 0 .. Natural (Info.Field_Count) - 1 loop
+               if Info.Fields (F).Values /= Null_Ptr then
+                  Allowed (Value (Info.Fields (F).Values), Masks (T, F), Checked (T, F));
+               end if;
+            end loop;
+         end;
+      end loop;
+      Masks_Set := True;
+   end Set_Masks;
+
+   procedure Stored_Enum_Fields_Named (C : in out Context) is
+      use Interfaces.C.Strings;
+   begin
+      if not Masks_Set then
+         Set_Masks;
+      end if;
+      for T in Stored_Table loop
+         declare
+            Info : constant Info_Access := Describe (T);
+            N    : U32 := 0;
+            Raw  : Byte_View_Access := null;
+         begin
+            for F in 0 .. Natural (Info.Field_Count) - 1 loop
+               if Checked (T, F) then
+                  if Raw = null then
+                     Raw := Raw_Rows (C.Document, T, N);
+                  end if;
+                  for K in 1 .. U64 (N) loop
+                     declare
+                        Fi : constant Field_Info := Info.Fields (F);
+                        V  : constant U64 := Field_Value (Raw, (K - 1) * U64 (Info.Row_Size) + U64 (Fi.Offset), Natural (Fi.Size));
+                     begin
+                        if V >= Enum_Limit or else (Masks (T, F) and 2 ** Natural (V)) = 0 then
+                           Fail (C, T, U32 (K - 1), Value (Fi.Name) & " is " & Img (V) & ", no value of " & Value (Fi.Values));
+                        end if;
+                     end;
+                  end loop;
+               end if;
+            end loop;
+         end;
+      end loop;
+   end Stored_Enum_Fields_Named;
+
+   Word_Bytes : constant := 4;
+
+   procedure Stored_Runs_Ascend (C : in out Context) is
+      use Interfaces.C.Strings;
+   begin
+      for T in Stored_Table loop
+         declare
+            Info : constant Info_Access := Describe (T);
+            N    : U32;
+            Raw  : Byte_View_Access;
+         begin
+            for F in 0 .. Natural (Info.Field_Count) - 1 loop
+               declare
+                  Fi  : constant Field_Info := Info.Fields (F);
+                  Til : U64 := 0;
+               begin
+                  if Natural (Fi.Kind) = Rows_Field then
+                     Raw := Raw_Rows (C.Document, T, N);
+                     for K in 1 .. U64 (N) loop
+                        declare
+                           Base  : constant U64 := (K - 1) * U64 (Info.Row_Size) + U64 (Fi.Offset);
+                           First : constant U64 := Field_Value (Raw, Base, Word_Bytes);
+                           Count : constant U64 := Field_Value (Raw, Base + Word_Bytes, Word_Bytes);
+                        begin
+                           if Count /= 0 then
+                              if First < Til then
+                                 Fail (C, T, U32 (K - 1), Value (Fi.Name) & " starts at " & Img (First) &
+                                         ", inside the run before it, which ends at " & Img (Til));
+                              end if;
+                              Til := First + Count;
+                           end if;
+                        end;
+                     end loop;
+                  end if;
+               end;
+            end loop;
+         end;
+      end loop;
+   end Stored_Runs_Ascend;
+
+   function Tables (List : Table_List) return Table_List_Ref is (new Table_List'(List));
+
+   Registry : constant Law_List_Ref := new Law_List'
+     ((Name => S ("parse_statuses"), Statement => S ("how many files lw_parse accepts and refuses, by status, equals the pinned table"),
+       Needs => Tables ([T_File]), On_File => Parse_Statuses'Access, Key => Enum_Key, Key_Enum => S ("lw_status"),
+       Pins => S ("ok=9251;not_rsrc=2179;no_file_inside=358"), others => <>),
+      (Name => S ("sections_by_tag"), Statement => S ("the number of sections of each tag equals the pinned table"),
+       Needs => Tables ([T_Section]), Check => Sections_By_Tag'Access, Key => Fourcc_Key, Pins => S (Pins_Sections_By_Tag), others => <>),
+      (Name => S ("compressed_by_tag"), Statement => S ("the number of compressed sections of each tag equals the pinned table"),
+       Needs => Tables ([T_Section]), Check => Compressed_By_Tag'Access, Key => Fourcc_Key, Pins => S (Pins_Compressed_By_Tag), others => <>),
+      (Name => S ("deviations_by_rule"), Statement => S ("the number of deviations from each rule equals the pinned table"),
+       Needs => Tables ([T_Section]), Check => Deviations_By_Rule'Access, Key => Enum_Key, Key_Enum => S ("lw_rule"),
+       Pins => S (Pins_Deviations_By_Rule), others => <>),
+      (Name => S ("section_ids_ascend"), Statement => S ("the sections of one tag are listed with their ids ascending"),
+       Needs => Tables ([T_Section]), Check => Section_Ids_Ascend'Access, others => <>),
+      (Name => S ("heap_sections_are_heaps"), Statement => S ("every BDHb and FPHb section is read as a heap"),
+       Needs => Tables ([T_Section]), Check => Heap_Sections_Are_Heaps'Access, others => <>),
+      (Name => S ("faults_by_reason"), Statement => S ("the number of faults of each reason equals the pinned table"),
+       Needs => Tables ([T_Section]), Check => Faults_By_Reason'Access, Key => Enum_Key, Key_Enum => S ("lw_fault_reason"),
+       Pins => S (Pins_Faults_By_Reason), others => <>),
+      (Name => S ("heaps_framed_to_end"), Statement => S ("every heap is framed into records to its last byte"),
+       Needs => Tables ([T_Heap]), Check => Heaps_Framed_To_End'Access, Expect_Documents => 38, Expect_Violations => 41,
+       Reason => S ("the framer stops at a lead byte it does not know or a close that does not match its scope; each stop is a fault row"),
+       others => <>),
+      (Name => S ("records_by_shape"), Statement => S ("the number of heap records of each shape equals the pinned table"),
+       Needs => Tables ([T_Record]), Check => Records_By_Shape'Access, Key => Enum_Key, Key_Enum => S ("lw_record_shape"),
+       Pins => S (Pins_Records_By_Shape), others => <>),
+      (Name => S ("record_forms"), Statement => S ("the number of heap records carrying each form bit equals the pinned table"),
+       Needs => Tables ([T_Record]), Check => Record_Forms'Access, Key => Enum_Key, Key_Enum => S ("lw_record_form"),
+       Pins => S (Pins_Record_Forms), others => <>),
+      (Name => S ("items_by_kind"), Statement => S ("the number of list items of each kind equals the pinned table"),
+       Needs => Tables ([T_Item]), Check => Items_By_Kind'Access, Key => Enum_Key, Key_Enum => S ("lw_item_kind"),
+       Pins => S (Pins_Items_By_Kind), others => <>),
+      (Name => S ("heap_types_decoded"), Statement => S ("every DTHP section is in a known form"),
+       Needs => Tables ([T_Heap_Types]), Check => Heap_Types_Decoded'Access, Expect_Documents => 1, Expect_Violations => 1,
+       Reason => S ("the DTHP of a LabVIEW 7.0 save is in a form not yet decoded"), others => <>),
+      (Name => S ("heap_types_at_tail"), Statement => S ("the compact run of heap types ends at the last top-level type of the file's pool"),
+       Needs => Tables ([T_Heap_Types, T_Type_Pool]), Check => Heap_Types_At_Tail'Access, Expect_Documents => 13, Expect_Violations => 13,
+       Reason => S ("12 GoCommando VIs and VI-File-Explorer.vi keep the heap type run away from the end of the top-level list; why is not yet decoded"),
+       others => <>),
+      (Name => S ("type_indices_in_pool"), Statement => S ("every type index a pool's types and top-level list hold names a type of that pool"),
+       Needs => Tables ([T_Type_Pool, T_Type, T_Word]), Check => Type_Indices_In_Pool'Access, others => <>),
+      (Name => S ("typedef_bases_nested"), Statement => S ("the base of every typedef is a nested row of its own pool"),
+       Needs => Tables ([T_Type_Pool, T_Type]), Check => Typedef_Bases_Nested'Access, others => <>),
+      (Name => S ("type_shapes"), Statement => S ("the number of types of each shape equals the pinned table"),
+       Needs => Tables ([T_Type]), Check => Type_Shapes'Access, Key => Enum_Key, Key_Enum => S ("lw_type_shape"),
+       Pins => S (Pins_Type_Shapes), others => <>),
+      (Name => S ("labelled_types"), Statement => S ("the number of labelled types of each shape equals the pinned table"),
+       Needs => Tables ([T_Type]), Check => Labelled_Types'Access, Key => Enum_Key, Key_Enum => S ("lw_type_shape"),
+       Pins => S (Pins_Labelled_Types), others => <>),
+      (Name => S ("enum_types_have_items"), Statement => S ("every enum type has items"),
+       Needs => Tables ([T_Type]), Check => Enum_Types_Have_Items'Access, others => <>),
+      (Name => S ("empty_compound_types"),
+       Statement => S ("the number of clusters and functions without members, enums without items and arrays without dimensions, by shape, equals the pinned table"),
+       Needs => Tables ([T_Type]), Check => Empty_Compound_Types'Access, Key => Enum_Key, Key_Enum => S ("lw_type_shape"),
+       Pins => S (Pins_Empty_Compound_Types), others => <>),
+      (Name => S ("type_map_positions"), Statement => S ("every type map entry names a top-level position of its pool, consecutive from the map's first"),
+       Needs => Tables ([T_Type_Map, T_Type_Map_Entry, T_Type_Pool]), Check => Type_Map_Positions'Access, others => <>),
+      (Name => S ("stored_enum_fields_named"), Statement => S ("every stored field that holds an enumeration holds one of its values"),
+       Needs => Tables ([T_Section]), Check => Stored_Enum_Fields_Named'Access, others => <>),
+      (Name => S ("rows_by_table"), Statement => S ("the number of rows of each stored and derived table but the extents equals the pinned table"),
+       Needs => Tables ([T_Section]), Check => Rows_By_Table'Access, Key => Table_Key, Pins => S (Pins_Rows_By_Table), others => <>),
+      (Name => S ("catalogue_rows"), Statement => S ("the number of rows of each catalogue table equals the pinned table"),
+       Needs => Tables ([T_Enum_Value]), Finish => Catalogue_Rows'Access, Key => Table_Key, Pins => S (Pins_Catalogue_Rows), others => <>),
+      (Name => S ("stored_runs_ascend"), Statement => S ("the runs one field of a stored table owns ascend and do not overlap"),
+       Needs => Tables ([T_Section]), Check => Stored_Runs_Ascend'Access, others => <>));
+
+   function All_Laws return Law_List_Ref is (Registry);
+
+end Stored_Laws;

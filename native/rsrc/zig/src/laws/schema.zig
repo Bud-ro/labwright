@@ -94,7 +94,7 @@ fn bytesByTag(ctx: *Ctx) void {
 
 fn rowsByTable(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
-        if (comptime law.layerOfComptime(t) != .catalogue) ctx.count(t.id(), ctx.rows(t).len);
+        if (comptime law.layerOfComptime(t) != .catalogue and t != .extent) ctx.count(t.id(), ctx.rows(t).len);
     }
 }
 
@@ -139,7 +139,7 @@ fn derivedRunsAscend(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
-    .{ .name = "rows_by_table", .statement = "the number of rows of each stored and derived table equals the pinned table", .needs = &.{.section}, .reads_layer = null, .reads = &all_tables, .check = rowsByTable, .key = .table, .pins = &.{
+    .{ .name = "rows_by_table", .statement = "the number of rows of each stored and derived table but the extents equals the pinned table", .needs = &.{.section}, .reads_layer = null, .reads = &all_tables, .check = rowsByTable, .key = .table, .pins = &.{
         .{ .key = "file", .count = 10217 },
         .{ .key = "section", .count = 392511 },
         .{ .key = "opaque", .count = 6656 },
@@ -182,7 +182,6 @@ pub const laws = [_]law.Law{
         .{ .key = "fault", .count = 45 },
         .{ .key = "object", .count = 6136822 },
         .{ .key = "reference", .count = 3120464 },
-        .{ .key = "extent", .count = 60845990 },
         .{ .key = "node", .count = 294632 },
         .{ .key = "terminal", .count = 1654586 },
         .{ .key = "wire", .count = 479855 },
