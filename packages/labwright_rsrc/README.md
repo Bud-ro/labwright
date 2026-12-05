@@ -17,7 +17,8 @@ doc.dispose();
 ```
 
 - `RsrcDocument.parse`, `open` (a nested file), `emit`, `find`, `bytes` (a view into the pool),
-  `text` (Windows-1252 unless an `Encoding` is given), `dispose` (a `NativeFinalizer` releases a
+  `text` (an ASCII text as it is, any other as its row of `utf8Texts`: the native library reads it in the
+  code page the summary names, so the binding holds no code-page decoder), `dispose` (a `NativeFinalizer` releases a
   document that is never disposed).
 - `edit()` begins an edit: `addBytes`, `replace` with an `Lw…Builder` of rows, `commit` returns
   `LwCommitted` or `LwRefused` with the rule broken.

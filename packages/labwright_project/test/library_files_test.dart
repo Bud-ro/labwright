@@ -1,7 +1,6 @@
 @Tags(['corpus'])
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:labwright_project/labwright_project.dart';
@@ -141,7 +140,7 @@ void main() {
 List<String> _texts(RsrcDocument doc, int row) {
   final first = doc.types.textsFirst(row);
   return [
-    for (var t = first; t < first + doc.types.textsCount(row); t++) doc.text(doc.texts.text(t), encoding: latin1),
+    for (var t = first; t < first + doc.types.textsCount(row); t++) doc.text(doc.texts.text(t)),
   ];
 }
 

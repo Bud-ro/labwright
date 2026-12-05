@@ -64,9 +64,11 @@ void main() {
     expect((ends.type, ends.refers), (LwFieldType.rows, LwTable.wireEnds));
   });
 
-  test('texts read as Windows-1252 unless an encoding is given', () {
+  test('a text that is not ASCII reads as its row of utf8Texts', () {
     expect(textLine(doc), 'counted:"A description" pascal:"Café € window"');
-    expect(doc.text(doc.textBlocks.text(1), encoding: latin1), 'Caf\xe9 \x80 window');
+    expect(doc.summaries[0].textEncoding, LwTextEncoding.windows1252);
+    expect(doc.utf8Texts[0].source, doc.textBlocks.text(1));
+    expect(utf8.decode(doc.bytes(doc.utf8Texts[0].utf8)), 'Café € window');
   });
 
   test('bytes are a view into the pool', () {

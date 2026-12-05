@@ -217,8 +217,39 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
 
   Uint8List bytes(LwSpan span) => Uint8List.sublistView(_pool, span.at, span.at + span.len);
 
-  String text(LwSpan span, {Encoding? encoding}) =>
-      encoding == null ? _windows1252(bytes(span)) : encoding.decode(bytes(span));
+  LwUtf8TextRows? _utf8;
+
+  LwUtf8TextRows get _utf8Rows => _utf8 ??= () {
+    final rows = utf8Texts;
+    final pool = lwPool(_live, _scratch.cast());
+    final len = _scratch.value;
+    _pool = pool == nullptr || len == 0 ? _emptyRows : pool.asTypedList(len);
+    return rows;
+  }();
+
+  String text(LwSpan span) {
+    final b = bytes(span);
+    for (final byte in b) {
+      if (byte >= _asciiEnd) return _converted(span);
+    }
+    return String.fromCharCodes(b);
+  }
+
+  String _converted(LwSpan span) {
+    final rows = _utf8Rows;
+    var lo = 0, hi = rows.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >>> 1;
+      final source = rows.source(mid);
+      if (source.at < span.at || source.at == span.at && source.len < span.len) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    if (lo < rows.length && rows.source(lo) == span) return utf8.decode(bytes(rows.utf8(lo)));
+    return String.fromCharCodes(bytes(span));
+  }
 
   int? find(LwTable table, int key) {
     final row = lwFind(_live, table.index, key);
@@ -259,6 +290,7 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     lwRelease(_doc);
     _doc = nullptr;
     _views.fillRange(0, _views.length, null);
+    _utf8 = null;
     _pool = _emptyRows;
   }
 
@@ -312,52 +344,3 @@ final class LwEdit {
 }
 
 const int _asciiEnd = 0x80;
-const int _windows1252HighEnd = 0xa0;
-const List<int> _windows1252High = [
-  0x20ac,
-  0x0081,
-  0x201a,
-  0x0192,
-  0x201e,
-  0x2026,
-  0x2020,
-  0x2021,
-  0x02c6,
-  0x2030,
-  0x0160,
-  0x2039,
-  0x0152,
-  0x008d,
-  0x017d,
-  0x008f, //
-  0x0090,
-  0x2018,
-  0x2019,
-  0x201c,
-  0x201d,
-  0x2022,
-  0x2013,
-  0x2014,
-  0x02dc,
-  0x2122,
-  0x0161,
-  0x203a,
-  0x0153,
-  0x009d,
-  0x017e,
-  0x0178, //
-];
-
-String _windows1252(Uint8List bytes) {
-  var plain = true;
-  for (final b in bytes) {
-    if (b >= _asciiEnd && b < _windows1252HighEnd) {
-      plain = false;
-      break;
-    }
-  }
-  if (plain) return String.fromCharCodes(bytes);
-  return String.fromCharCodes([
-    for (final b in bytes) b >= _asciiEnd && b < _windows1252HighEnd ? _windows1252High[b - _asciiEnd] : b,
-  ]);
-}

@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 20;
+const int lwAbiVersion = 21;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -915,6 +915,51 @@ enum LwBorderKind {
   static LwBorderKind of(int value) => values[value];
 }
 
+/// The values of `lw_text_encoding`.
+enum LwTextEncoding {
+  /// Code page 1252.
+  windows1252(0),
+
+  /// Code page 932.
+  shiftJis(1),
+
+  /// Code page 936.
+  gbk(2),
+
+  /// Code page 950.
+  big5(3),
+
+  /// Code page 949.
+  eucKr(4),
+  utf8(5);
+
+  const LwTextEncoding(this.value);
+  final int value;
+  static LwTextEncoding of(int value) => values[value];
+}
+
+/// The values of `lw_text_encoding_basis`.
+enum LwTextEncodingBasis {
+  /// No text holds a byte of 0x80 or more; the encoding is Windows-1252.
+  ascii(0),
+
+  /// lw_save_record.region names a locale.
+  region(1),
+
+  /// The platform of the font table is one whose texts are UTF-8.
+  platform(2),
+
+  /// A font of the font table has a name that belongs to one locale.
+  font(3),
+
+  /// The bytes of its texts: a guess.
+  detected(4);
+
+  const LwTextEncodingBasis(this.value);
+  final int value;
+  static LwTextEncodingBasis of(int value) => values[value];
+}
+
 /// The values of `lw_standing`.
 enum LwStanding {
   unnamed(0),
@@ -1323,6 +1368,9 @@ enum LwTable {
   /// One row: what the file is.
   summaries(LwLayer.derived),
 
+  /// Every text that is not plain ASCII, as UTF-8.
+  utf8Texts(LwLayer.derived),
+
   /// Per section, how much of it the library understands.
   coverages(LwLayer.derived),
 
@@ -1558,6 +1606,9 @@ mixin _LwDocumentTables {
   /// One row: what the file is.
   LwSummaryRows get summaries => _view(LwTable.summaries, LwSummaryRows.rowSize, LwSummaryRows._);
 
+  /// Every text that is not plain ASCII, as UTF-8.
+  LwUtf8TextRows get utf8Texts => _view(LwTable.utf8Texts, LwUtf8TextRows.rowSize, LwUtf8TextRows._);
+
   /// Per section, how much of it the library understands.
   LwCoverageRows get coverages => _view(LwTable.coverages, LwCoverageRows.rowSize, LwCoverageRows._);
 
@@ -1632,6 +1683,7 @@ mixin _LwDocumentTables {
     LwTable.linkPaths => linkPaths,
     LwTable.paneSlots => paneSlots,
     LwTable.summaries => summaries,
+    LwTable.utf8Texts => utf8Texts,
     LwTable.coverages => coverages,
     LwTable.objectTexts => objectTexts,
     LwTable.labels => labels,
@@ -5279,7 +5331,7 @@ final class LwSaveRecordRows extends LwRows {
     'front_panel_flags',
     'priority',
     'vi_type',
-    'unknown76',
+    'region',
     'control_style',
     'unknown40',
     'unknown52',
@@ -5336,8 +5388,8 @@ final class LwSaveRecordRows extends LwRows {
   /// Kind of VI.
   int viType(int i) => _u16[i * 44 + 25];
 
-  /// Role not known.
-  int unknown76(int i) => _u16[i * 44 + 26];
+  /// The region code of the saving LabVIEW, as the version section of id 4 gives it.
+  int region(int i) => _u16[i * 44 + 26];
 
   /// Style of new controls.
   int controlStyle(int i) => _u16[i * 44 + 27];
@@ -5371,7 +5423,7 @@ final class LwSaveRecordRows extends LwRows {
     13 => frontPanelFlags(i),
     14 => priority(i),
     15 => viType(i),
-    16 => unknown76(i),
+    16 => region(i),
     17 => controlStyle(i),
     18 => unknown40(i),
     19 => unknown52(i),
@@ -5438,8 +5490,8 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   /// Kind of VI.
   int get viType => _r.$1.viType(_r.$2);
 
-  /// Role not known.
-  int get unknown76 => _r.$1.unknown76(_r.$2);
+  /// The region code of the saving LabVIEW, as the version section of id 4 gives it.
+  int get region => _r.$1.region(_r.$2);
 
   /// Style of new controls.
   int get controlStyle => _r.$1.controlStyle(_r.$2);
@@ -5482,7 +5534,7 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
   void setFrontPanelFlags(int i, int value) => _u16[i * 44 + 23] = value;
   void setPriority(int i, int value) => _u16[i * 44 + 24] = value;
   void setViType(int i, int value) => _u16[i * 44 + 25] = value;
-  void setUnknown76(int i, int value) => _u16[i * 44 + 26] = value;
+  void setRegion(int i, int value) => _u16[i * 44 + 26] = value;
   void setControlStyle(int i, int value) => _u16[i * 44 + 27] = value;
   void setUnknown40(int i, LwSpan value) {
     _u32[i * 22 + 14] = value.at;
@@ -9785,7 +9837,7 @@ final class LwSummaryRows extends LwRows {
       _u16 = _u16Of(rows.bytes),
       _u8 = rows.bytes,
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 40;
+  static const int rowSize = 48;
   final Uint32List _u32;
   final Uint16List _u16;
   final Uint8List _u8;
@@ -9802,36 +9854,44 @@ final class LwSummaryRows extends LwRows {
     'libraries',
     'diagram',
     'panel',
+    'text_encoding',
+    'text_encoding_basis',
   ];
   LwSummary operator [](int i) => LwSummary._((this, i));
 
   /// The file's name as it records it, platform code page.
-  LwSpan name(int i) => LwSpan(_u32[i * 10] << _wordBits | _u32[i * 10 + 1]);
+  LwSpan name(int i) => LwSpan(_u32[i * 12] << _wordBits | _u32[i * 12 + 1]);
 
   /// Its window title, platform code page; empty when it has none.
-  LwSpan title(int i) => LwSpan(_u32[i * 10 + 2] << _wordBits | _u32[i * 10 + 3]);
+  LwSpan title(int i) => LwSpan(_u32[i * 12 + 2] << _wordBits | _u32[i * 12 + 3]);
 
   /// The LabVIEW that saved it, or LW_NONE. Rows of [LwVersionRows].
-  int version(int i) => _u32[i * 10 + 4];
+  int version(int i) => _u32[i * 12 + 4];
 
   /// That version in numbers.
-  int major(int i) => _u16[i * 20 + 10];
+  int major(int i) => _u16[i * 24 + 10];
 
   /// That version in numbers.
-  int minor(int i) => _u8[i * 40 + 22];
+  int minor(int i) => _u8[i * 48 + 22];
 
   /// That version in numbers.
-  int patch(int i) => _u8[i * 40 + 23];
+  int patch(int i) => _u8[i * 48 + 23];
 
   /// The libraries that own it, outermost first. Rows of [LwDerivedTextRows].
-  int librariesFirst(int i) => _u32[i * 10 + 6];
-  int librariesCount(int i) => _u32[i * 10 + 7];
+  int librariesFirst(int i) => _u32[i * 12 + 6];
+  int librariesCount(int i) => _u32[i * 12 + 7];
 
   /// The root of its main block diagram, or LW_NONE. Rows of [LwObjectRows].
-  int diagram(int i) => _u32[i * 10 + 8];
+  int diagram(int i) => _u32[i * 12 + 8];
 
   /// The root of its main front panel, or LW_NONE. Rows of [LwObjectRows].
-  int panel(int i) => _u32[i * 10 + 9];
+  int panel(int i) => _u32[i * 12 + 9];
+
+  /// : the code page its texts are taken to be in. Values: [LwTextEncoding].
+  int textEncoding(int i) => _u32[i * 12 + 10];
+
+  /// : why. Values: [LwTextEncodingBasis].
+  int textEncodingBasis(int i) => _u32[i * 12 + 11];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => name(i),
@@ -9843,7 +9903,9 @@ final class LwSummaryRows extends LwRows {
     6 => (librariesFirst(i), librariesCount(i)),
     7 => diagram(i),
     8 => panel(i),
-    _ => throw RangeError.range(f, 0, 8, 'f'),
+    9 => textEncoding(i),
+    10 => textEncodingBasis(i),
+    _ => throw RangeError.range(f, 0, 10, 'f'),
   };
 }
 
@@ -9894,6 +9956,51 @@ extension type const LwSummary._((LwSummaryRows, int) _r) {
     final at = _r.$1.panel(_r.$2);
     return at == lwNone ? null : _r.$1.document!.objects[at];
   }
+
+  /// : the code page its texts are taken to be in. Values: [LwTextEncoding].
+  LwTextEncoding get textEncoding => LwTextEncoding.of(_r.$1.textEncoding(_r.$2));
+
+  /// : why. Values: [LwTextEncodingBasis].
+  LwTextEncodingBasis get textEncodingBasis => LwTextEncodingBasis.of(_r.$1.textEncodingBasis(_r.$2));
+}
+
+/// Every text that is not plain ASCII, as UTF-8.
+final class LwUtf8TextRows extends LwRows {
+  LwUtf8TextRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 16;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.utf8Texts;
+  @override
+  List<String> get fieldNames => const ['source', 'utf8'];
+  LwUtf8Text operator [](int i) => LwUtf8Text._((this, i));
+
+  /// The text as the file holds it.
+  LwSpan source(int i) => LwSpan(_u32[i * 4] << _wordBits | _u32[i * 4 + 1]);
+
+  /// The same in UTF-8.
+  LwSpan utf8(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => source(i),
+    1 => utf8(i),
+    _ => throw RangeError.range(f, 0, 1, 'f'),
+  };
+}
+
+/// One row of [LwUtf8TextRows].
+extension type const LwUtf8Text._((LwUtf8TextRows, int) _r) {
+  LwUtf8TextRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The text as the file holds it.
+  LwSpan get source => _r.$1.source(_r.$2);
+
+  /// The same in UTF-8.
+  LwSpan get utf8 => _r.$1.utf8(_r.$2);
+  String get utf8Text => _r.$1.document!.text(_r.$1.utf8(_r.$2));
 }
 
 /// Per section, how much of it the library understands.
