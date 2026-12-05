@@ -13,6 +13,16 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(shared);
     b.installFile("../include/labwright_rsrc.h", "include/labwright_rsrc.h");
     b.getInstallStep().dependOn(&b.addInstallFileWithDir(b.dependency("libdeflate", .{}).path("libdeflate.h"), .header, "libdeflate.h").step);
+    const laws_optimize = b.option(std.builtin.OptimizeMode, "laws-optimize", "How the corpus laws and the library under them are compiled (default fast)") orelse .fast;
+    const header = b.addTranslateC(.{ .root_source_file = b.path("../include/labwright_rsrc.h"), .target = target, .optimize = laws_optimize });
+    const laws_module = b.createModule(.{ .root_source_file = b.path("src/laws/main.zig"), .target = target, .optimize = laws_optimize, .link_libc = true });
+    laws_module.addImport("labwright_rsrc", library(b, target, laws_optimize, verify));
+    laws_module.addImport("c", header.createModule());
+    const laws = b.addExecutable(.{ .name = "laws", .root_module = laws_module });
+    const run_laws = b.addRunArtifact(laws);
+    run_laws.addPassthruArgs();
+    b.step("laws", "Hold a directory of files to the corpus laws: zig build laws -- CORPUS_DIR").dependOn(&run_laws.step);
+    b.step("laws-exe", "Build the corpus laws alone").dependOn(&b.addInstallArtifact(laws, .{}).step);
     const tests = b.addTest(.{ .root_module = library(b, target, optimize, true) });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
 }
