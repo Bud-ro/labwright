@@ -57,7 +57,7 @@ pub const Index = struct {
         const k = x.endpointConstant(e);
         if (k == none) return null;
         var it = c.children(k);
-        while (it.next()) |ch| if (c.bounds(ch)) |b| return b;
+        while (it.next()) |ch| if (c.bounds(ch) != null) return c.body(ch);
         return null;
     }
 

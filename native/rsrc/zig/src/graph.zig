@@ -312,6 +312,34 @@ pub const Ctx = struct {
         return if (at == none) null else c.bounds(at);
     }
 
+    pub fn shownLabel(c: *const Ctx, r: u32) ?u32 {
+        var it = c.children(r);
+        while (it.next()) |k| {
+            if (c.code(k) != class.text_label) continue;
+            if (c.trimmedLabel(k).len == 0 and c.objects[k].short_text == 0) continue;
+            return if (c.objects[k].flags & flag.label_hidden != 0) null else k;
+        }
+        return null;
+    }
+
+    pub fn body(c: *const Ctx, r: u32) ?Rect {
+        const b = c.bounds(r) orelse return null;
+        const label = c.shownLabel(r) orelse return b;
+        const l = c.bounds(label) orelse return b;
+        if (l.left < b.left or l.top < b.top or l.right > b.right or l.bottom > b.bottom) return b;
+        var u: ?Rect = null;
+        var it = c.children(r);
+        while (it.next()) |k| {
+            if (k == label) continue;
+            const kb = c.bounds(k) orelse continue;
+            if (!kb.positive()) continue;
+            u = if (u) |v| .{ .left = @min(v.left, kb.left), .top = @min(v.top, kb.top), .right = @max(v.right, kb.right), .bottom = @max(v.bottom, kb.bottom) } else kb;
+        }
+        const v = u orelse return b;
+        const clipped: Rect = .{ .left = @max(v.left, b.left), .top = @max(v.top, b.top), .right = @min(v.right, b.right), .bottom = @min(v.bottom, b.bottom) };
+        return if (clipped.positive()) clipped else b;
+    }
+
     pub fn recordBytes(c: *const Ctx, row: u32) []const u8 {
         const rec = c.records[row];
         return c.pool[rec.value..][0..rec.extent];

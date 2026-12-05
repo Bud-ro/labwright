@@ -261,6 +261,7 @@ pub const Named = struct {
     const_value: u32 = none,
     select_count: u32 = none,
     constant_class: u32 = none,
+    text_label_class: u32 = none,
     type_desc_index: u32 = none,
     caption: u32 = none,
 };
@@ -279,6 +280,7 @@ pub fn indexCatalogue() void {
         .const_value = attributeNamed("constValue"),
         .select_count = attributeNamed("selectNRightType"),
         .constant_class = classKeyed(c.LW_HEAP_DIAGRAM, "constant"),
+        .text_label_class = classKeyed(c.LW_HEAP_DIAGRAM, "text_label"),
         .type_desc_index = attributeNamed("typeDescIndex"),
         .caption = opcodeNamed("caption"),
     };

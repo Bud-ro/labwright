@@ -26,7 +26,9 @@ SceneObject? _constantAt(DiagramScene table, Rect? anchor) {
   for (final o in table.objects) {
     if (o.constant == null) continue;
     if (o.bounds == anchor ||
-        table.childrenOf(o).any((c) => c.bounds == anchor)) {
+        table
+            .childrenOf(o)
+            .any((c) => c.bounds == anchor || c.drawRect == anchor)) {
       return o;
     }
   }

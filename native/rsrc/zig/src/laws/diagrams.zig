@@ -310,24 +310,65 @@ fn basicSnippetRoutesFinish(ctx: *Ctx) void {
     ctx.state.tallies.clearRetainingCapacity();
 }
 
+fn shownLabel(ctx: *Ctx, o: law.Rows(.object), hidden: []const bool, r: u32) ?u32 {
+    var it = law.children(rows.Object, o, r);
+    while (it.next()) |k| {
+        if (o[k].heap != c.LW_HEAP_DIAGRAM or o[k].class_code != law.named.text_label_class) continue;
+        if (std.mem.trim(u8, ctx.bytes(o[k].label), &std.ascii.whitespace).len == 0 and o[k].short_text == 0) continue;
+        return if (hidden[k]) null else k;
+    }
+    return null;
+}
+
+fn underConstant(o: law.Rows(.object), r: u32) bool {
+    var p = o[r].parent;
+    while (p != law.none) : (p = o[p].parent) {
+        if (o[p].heap == c.LW_HEAP_DIAGRAM and o[p].class_code == law.named.constant_class) return true;
+    }
+    return false;
+}
+
+fn constantBodiesBesideLabels(ctx: *Ctx) void {
+    const o = ctx.rows(.object);
+    const hidden = ctx.worker.gpa.alloc(bool, o.len) catch law.oom();
+    defer ctx.worker.gpa.free(hidden);
+    @memset(hidden, false);
+    for (ctx.rows(.label)) |l| {
+        if (l.flags & c.LW_LABEL_HIDDEN != 0) hidden[l.object] = true;
+    }
+    for (ctx.rows(.draw), 0..) |d, i| {
+        if (d.part != c.LW_PART_WHOLE or d.flags & (c.LW_DRAW_SHELL_WRAP | c.LW_DRAW_GLYPH | c.LW_DRAW_WIRE_TERMINAL) != 0 or o[d.object].has_bounds == 0 or !underConstant(o, d.object)) continue;
+        const b = o[d.object].bounds;
+        const l = o[(shownLabel(ctx, o, hidden, d.object) orelse continue)].bounds;
+        if (l[0] < b[0] or l[1] < b[1] or l[2] > b[2] or l[3] > b[3]) continue;
+        ctx.count(0, 1);
+        const r = d.rect;
+        const hull = [4]i32{ @min(r[0], l[0]), @min(r[1], l[1]), @max(r[2], l[2]), @max(r[3], l[3]) };
+        if (!std.meta.eql(hull, b)) ctx.fail(.draw, @intCast(i), "drawn at {d},{d},{d},{d} with its label at {d},{d},{d},{d}, which together span {d},{d},{d},{d}, not its bounds {d},{d},{d},{d}", .{ r[0], r[1], r[2], r[3], l[0], l[1], l[2], l[3], hull[0], hull[1], hull[2], hull[3], b[0], b[1], b[2], b[3] });
+    }
+}
+
 pub const laws = [_]law.Law{
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
     .{ .name = "wire_segments_placed", .statement = "a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
+    .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels, .key = .hex, .pins = &.{
+        .{ .key = "0x0", .count = 4356 },
+    } },
     .{ .name = "wire_fidelities", .statement = "the number of wires of each route fidelity equals the pinned table", .needs = &.{.wire}, .check = wireFidelities, .key = .enumeration, .key_enum = "lw_route_fidelity", .pins = &.{
-        .{ .key = "route_none", .count = 42458 },
-        .{ .key = "route_walked", .count = 155116 },
-        .{ .key = "route_closed", .count = 266227 },
-        .{ .key = "route_stub", .count = 16054 },
+        .{ .key = "route_none", .count = 40914 },
+        .{ .key = "route_walked", .count = 155160 },
+        .{ .key = "route_closed", .count = 267999 },
+        .{ .key = "route_stub", .count = 15782 },
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
-        .{ .key = "end_none", .count = 92294 },
-        .{ .key = "end_route", .count = 820929 },
-        .{ .key = "end_face", .count = 42003 },
+        .{ .key = "end_none", .count = 89144 },
+        .{ .key = "end_route", .count = 824754 },
+        .{ .key = "end_face", .count = 41872 },
         .{ .key = "end_centre", .count = 21885 },
         .{ .key = "end_closing", .count = 1784 },
-        .{ .key = "end_stub_straight", .count = 18014 },
-        .{ .key = "end_stub_bent", .count = 3608 },
+        .{ .key = "end_stub_straight", .count = 17472 },
+        .{ .key = "end_stub_bent", .count = 3606 },
         .{ .key = "end_stub_walked", .count = 10486 },
     } },
     .{ .name = "wire_type_codes", .statement = "the number of wires recording each type code equals the pinned table", .needs = &.{.wire}, .check = wireTypeCodes, .key = .hex, .pins = &.{

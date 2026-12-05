@@ -241,7 +241,7 @@ pub const laws = [_]law.Law{
         .{ .key = "role_root", .count = 10067 },
         .{ .key = "role_structure", .count = 28248 },
         .{ .key = "role_node", .count = 66229 },
-        .{ .key = "role_terminal", .count = 297628 },
+        .{ .key = "role_terminal", .count = 294607 },
         .{ .key = "role_terminal_cluster", .count = 143104 },
         .{ .key = "role_wire", .count = 39301 },
         .{ .key = "role_decoration", .count = 196037 },

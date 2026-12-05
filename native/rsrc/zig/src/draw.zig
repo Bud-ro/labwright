@@ -7,9 +7,7 @@ const wires = @import("wires.zig");
 const place = @import("place.zig");
 const nets = @import("nets.zig");
 const constants = @import("constants.zig");
-const types = @import("types.zig");
 const cat = @import("heap_catalogue.zig");
-const derived = @import("derived.zig");
 const structures = @import("structures.zig");
 const Ctx = graph.Ctx;
 const Rect = graph.Rect;
@@ -55,7 +53,6 @@ const State = struct {
     flags: []u32,
     keep: []bool,
     rect: []?Rect,
-    resolvable: bool,
 };
 
 fn hideSubtree(s: *State, r: u32) void {
@@ -262,80 +259,12 @@ fn scaffolding(c: *const Ctx, r: u32) bool {
     return false;
 }
 
-fn drawsControl(code: u16) bool {
-    return switch (code) {
-        class.numeric, class.boolean, class.enum_ring, class.path, class.string, class.refnum, class.object_refnum, class.variant, class.color_box => true,
-        else => false,
-    };
-}
-
-const TypeKind = enum { unknown, integer, other };
-
-fn codeKind(code: u8) ?TypeKind {
-    return switch (@as(types.Code, @fromBackingInt(code))) {
-        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,
-        .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext, .enum_u8, .enum_u16, .enum_u32, .boolean, .string, .c_string, .pascal_string, .sub_string, .path, .cluster, .array, .sub_array, .array_data_pointer, .refnum => .other,
-        else => null,
-    };
-}
-
-fn evidenceKind(e: u8) TypeKind {
-    const ev = graph.Evidence;
-    if (e & (ev.foreign | ev.path | ev.items) != 0) return .other;
-    if (e & ev.numeric != 0) return if (e & ev.integer != 0) .integer else .other;
-    return .unknown;
-}
-
-fn ownKind(s: *const State, r: u32) TypeKind {
-    const c = s.c;
-    if (c.facts[r].has_type_desc and c.objects[r].type != none) {
-        if (codeKind(c.doc.get(.type)[c.objects[r].type].code)) |k| return k;
-    }
-    return evidenceKind(c.facts[r].evidence);
-}
-
-fn typeKind(s: *const State, r: u32) TypeKind {
-    const c = s.c;
-    if (s.resolvable and !c.facts[r].has_type_desc and c.isDiagram(r)) {
-        if (c.firstRef(r, graph.ref_kind.dco)) |oid| {
-            const d = c.find(oid);
-            if (d != none) {
-                const k = ownKind(s, d);
-                if (k != .unknown) return k;
-            }
-        }
-    }
-    return ownKind(s, r);
-}
-
-fn integerType(s: *const State, r: u32) bool {
-    return typeKind(s, r) == .integer;
-}
-
-fn inlinedSubViControl(s: *const State, r: u32) bool {
-    const c = s.c;
-    if (!drawsControl(c.code(r))) return false;
+fn underConstant(c: *const Ctx, r: u32) bool {
     var p = c.parent(r);
-    var under = false;
-    while (p != none) : (p = c.parent(p)) {
-        const code = c.code(p);
-        if (code == class.constant or code == class.terminal_holder) {
-            if (code == class.constant and integerType(s, r)) {
-                const row = s.k.constant_of[p];
-                if (row != none) {
-                    const kind: constants.Kind = @fromBackingInt(s.k.rows[row].kind);
-                    if (kind != .undecoded and kind != .array) return false;
-                }
-            }
-            under = true;
-            break;
-        }
-    }
-    if (!under) return false;
-    var it = c.children(r);
-    while (it.next()) |k| {
-        if (c.code(k) != class.text_label or c.objects[k].flags & graph.flag.label_hidden != 0) continue;
-        if (c.trimmedLabel(k).len != 0 or c.objects[k].short_text != 0) return true;
+    var depth: u32 = 0;
+    while (p != none and depth < ancestor_limit) : (depth += 1) {
+        if (c.code(p) == class.constant) return true;
+        p = c.parent(p);
     }
     return false;
 }
@@ -419,7 +348,6 @@ fn drawable(s: *const State, r: u32) bool {
     if (c.code(r) == class.attachment_arrow and (b.left < 0 or b.top < 0 or nestedInStructure(c, r))) return false;
     if (escapesConstant(c, r) or escapesStructure(c, r)) return false;
     if (isTextLabelClass(c.code(r)) and b.left == 0 and b.bottom == 0) return false;
-    if (inlinedSubViControl(s, r)) return false;
     return !scaffolding(c, r);
 }
 
@@ -591,7 +519,7 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
     const rects = try gpa.alloc(?Rect, n);
     defer gpa.free(rects);
     @memset(rects, null);
-    var s: State = .{ .c = c, .x = x, .k = k, .w = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags, .rect = rects, .resolvable = derived.typeJoin(c.doc).resolvable };
+    var s: State = .{ .c = c, .x = x, .k = k, .w = w, .hidden = buf[0..n], .disabled = buf[n .. 2 * n], .keep = buf[2 * n .. 3 * n], .flags = flags, .rect = rects };
     try hiddenFrames(&s);
     try marks(&s);
     const visible = try gpa.alloc(bool, w.wires.items.len);
@@ -610,7 +538,10 @@ pub fn build(c: *const Ctx, x: *const attach.Index, k: *const constants.Out, w: 
             panel[r] = panelDrawable(c, r);
             continue;
         }
-        if (!s.keep[r] and drawable(&s, r)) s.keep[r] = true;
+        if (!s.keep[r] and drawable(&s, r)) {
+            s.keep[r] = true;
+            if (underConstant(c, r) and s.rect[r] == null) s.rect[r] = c.body(r);
+        }
         if (s.disabled[r]) s.flags[r] |= Flags.disabled;
     }
     const owner = try gpa.alloc(u32, n);
