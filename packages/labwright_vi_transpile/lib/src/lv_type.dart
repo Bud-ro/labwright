@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 extension type const LvType._((RsrcDocument, int) _ref) {
@@ -15,9 +13,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   LwTypeShape get shape => doc.types[row].shape;
 
-  String? get label => doc.types.hasLabel(row) == 0
-      ? (isTypedef ? base?.label : null)
-      : doc.text(doc.types.label(row), encoding: latin1);
+  String? get label => doc.types.hasLabel(row) == 0 ? (isTypedef ? base?.label : null) : doc.text(doc.types.label(row));
 
   int get a => doc.types.a(row);
 
@@ -40,7 +36,7 @@ extension type const LvType._((RsrcDocument, int) _ref) {
   List<String> get texts {
     final texts = doc.texts;
     final first = doc.types.textsFirst(row);
-    return [for (var i = 0; i < doc.types.textsCount(row); i++) doc.text(texts.text(first + i), encoding: latin1)];
+    return [for (var i = 0; i < doc.types.textsCount(row); i++) doc.text(texts.text(first + i))];
   }
 
   int? get _pool {

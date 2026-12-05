@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
@@ -25,8 +24,7 @@ class LvLink {
   final int row;
 
   late final List<String> qualifiedName = [
-    for (var i = 0; i < doc.linkNames.textsCount(row); i++)
-      doc.text(doc.texts.text(doc.linkNames.textsFirst(row) + i), encoding: latin1),
+    for (var i = 0; i < doc.linkNames.textsCount(row); i++) doc.text(doc.texts.text(doc.linkNames.textsFirst(row) + i)),
   ];
 
   late final LvPath? path = () {
@@ -37,7 +35,7 @@ class LvLink {
       if (base == LwPathBase.other) return null;
       final first = paths.partsFirst(p);
       return LvPath(base, [
-        for (var i = first; i < first + paths.partsCount(p); i++) doc.text(doc.derivedTexts.text(i), encoding: latin1),
+        for (var i = first; i < first + paths.partsCount(p); i++) doc.text(doc.derivedTexts.text(i)),
       ], inViLib: paths.inViLib(p) != 0);
     }
     return null;

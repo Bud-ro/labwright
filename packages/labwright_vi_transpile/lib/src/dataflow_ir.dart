@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'declare.dart';
@@ -181,7 +179,7 @@ class LvPrimUnit extends LvUnit {
 
 String lvForeignCallDetail(RsrcDocument doc, int node) {
   final symbol = doc.nodes.text(node);
-  final entry = symbol.isEmpty ? null : doc.text(symbol, encoding: latin1);
+  final entry = symbol.isEmpty ? null : doc.text(symbol);
   final library = lvForeignCallLibrary(doc, node);
   return 'the diagram calls ${entry == null ? 'an entry point' : '`$entry`'} in '
       '${library == null ? 'a native shared library the node names no path for' : '`$library`'}, '
@@ -193,7 +191,7 @@ String? lvForeignCallLibrary(RsrcDocument doc, int node) {
   final first = nodes.pathPartsFirst(node);
   final count = nodes.pathPartsCount(node);
   if (count == 0) return null;
-  return [for (var i = first; i < first + count; i++) doc.text(doc.derivedTexts.text(i), encoding: latin1)].join(r'\');
+  return [for (var i = first; i < first + count; i++) doc.text(doc.derivedTexts.text(i))].join(r'\');
 }
 
 class LvSubViUnit extends LvUnit {
@@ -244,7 +242,7 @@ class LvConstant {
       case LwConstantKind.boolean:
         boolValue = constants.integer(row) != 0;
       case LwConstantKind.text:
-        text = doc.text(constants.text(row), encoding: latin1);
+        text = doc.text(constants.text(row));
       case LwConstantKind.array:
         final first = constants.elementsFirst(row), count = constants.elementsCount(row);
         final kinds = {for (var e = first; e < first + count; e++) constants[e].kind};
@@ -263,7 +261,7 @@ class LvConstant {
           ];
         } else if (kinds.every((kind) => kind == LwConstantKind.text)) {
           arrayDims = dims;
-          textArray = [for (var e = first; e < first + count; e++) doc.text(constants.text(e), encoding: latin1)];
+          textArray = [for (var e = first; e < first + count; e++) doc.text(constants.text(e))];
         }
       case _:
     }
@@ -571,7 +569,7 @@ class _Builder {
   String? _label(int row) {
     final span = doc.objects.label(row);
     final short = doc.objects.shortText(row);
-    final text = (span.isEmpty && short != 0 ? lvUnpackShortText(short) : doc.text(span, encoding: latin1)).trim();
+    final text = (span.isEmpty && short != 0 ? lvUnpackShortText(short) : doc.text(span)).trim();
     return text.isEmpty ? null : text;
   }
 
@@ -580,7 +578,7 @@ class _Builder {
     return label == null || label.isEmpty ? null : label;
   }
 
-  String? _text(LwSpan span) => _text0(doc.text(span, encoding: latin1));
+  String? _text(LwSpan span) => _text0(doc.text(span));
 
   String? _text0(String raw) {
     final text = raw.trim();
@@ -1103,10 +1101,10 @@ class _Builder {
     switch (range.textForm) {
       case LwCaseText.text:
         low = strings.length;
-        strings.add(doc.text(ranges.text(r), encoding: latin1));
+        strings.add(doc.text(ranges.text(r)));
         if (!ranges.highText(r).isEmpty) {
           high = strings.length;
-          strings.add(doc.text(ranges.highText(r), encoding: latin1));
+          strings.add(doc.text(ranges.highText(r)));
         }
       case LwCaseText.packedText:
         low = strings.length;
