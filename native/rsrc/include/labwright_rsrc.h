@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 20u
+#define LW_ABI 21u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -266,6 +266,7 @@ enum {
   LW_T_LINK_PATH,     /* lw_link_path     where each dependency's files are, as path components */
   LW_T_PANE_SLOT,     /* lw_pane_slot     the terminals of the connector pane */
   LW_T_SUMMARY,       /* lw_summary       one row: what the file is */
+  LW_T_UTF8_TEXT,     /* lw_utf8_text     every text that is not plain ASCII, as UTF-8 */
   LW_T_COVERAGE,      /* lw_coverage      per section, how much of it the library understands */
   LW_T_OBJECT_TEXT,   /* lw_object_text   the texts objects carry besides their label */
   LW_T_LABEL,         /* lw_label         how each label is set */
@@ -630,7 +631,7 @@ typedef struct lw_save_record {
   uint16_t front_panel_flags; /* front panel bits */
   uint16_t priority;      /* the execution priority */
   uint16_t vi_type;       /* the kind of VI */
-  uint16_t unknown76;     /* a word whose role is not known */
+  uint16_t region;        /* the region code of the saving LabVIEW, as the version section of id 4 gives it */
   uint16_t control_style; /* the style of new controls */
   lw_span unknown40;      /* undecoded: 12 bytes */
   lw_span unknown52;      /* undecoded: 16 bytes */
@@ -1297,6 +1298,26 @@ typedef enum lw_border_kind {
 } lw_border_kind;
 
 /* The file at a glance. */
+/* The code page of a document's texts. A file stores its texts as bytes in the code page of the
+ * machine that saved it and names that code page nowhere; these say which one the library takes it
+ * to be and why. */
+typedef enum lw_text_encoding {
+  LW_ENCODING_WINDOWS_1252, /* code page 1252 */
+  LW_ENCODING_SHIFT_JIS,    /* code page 932 */
+  LW_ENCODING_GBK,          /* code page 936 */
+  LW_ENCODING_BIG5,         /* code page 950 */
+  LW_ENCODING_EUC_KR,       /* code page 949 */
+  LW_ENCODING_UTF_8
+} lw_text_encoding;
+
+typedef enum lw_text_encoding_basis {
+  LW_ENCODING_BASIS_ASCII,    /* no text holds a byte of 0x80 or more; the encoding is Windows-1252 */
+  LW_ENCODING_BASIS_REGION,   /* lw_save_record.region names a locale */
+  LW_ENCODING_BASIS_PLATFORM, /* the platform of the font table is one whose texts are UTF-8 */
+  LW_ENCODING_BASIS_FONT,     /* a font of the font table has a name that belongs to one locale */
+  LW_ENCODING_BASIS_DETECTED  /* the bytes of its texts: a guess */
+} lw_text_encoding_basis;
+
 typedef struct lw_summary {
   lw_span name;             /* text: the file's name as it records it */
   lw_span title;            /* text: its window title; empty when it has none */
@@ -1308,7 +1329,17 @@ typedef struct lw_summary {
   uint32_t libraries_count;
   uint32_t diagram;         /* row of LW_T_OBJECT: the root of its main block diagram, or LW_NONE */
   uint32_t panel;           /* row of LW_T_OBJECT: the root of its main front panel, or LW_NONE */
+  uint32_t text_encoding;       /* lw_text_encoding: the code page its texts are taken to be in */
+  uint32_t text_encoding_basis; /* lw_text_encoding_basis: why */
 } lw_summary;
+
+/* One text of the document that holds a byte of 0x80 or more, read in the document's code page; a
+ * text that is not valid in it is read as Windows-1252. One row per distinct span, ascending by
+ * `source.at`. A text with no row is ASCII and is its own UTF-8. */
+typedef struct lw_utf8_text {
+  lw_span source;           /* the text as the file holds it */
+  lw_span utf8;             /* text: the same in UTF-8 */
+} lw_utf8_text;
 
 /* How much of one section the library understands. One row per section, in section order. */
 typedef struct lw_coverage {
