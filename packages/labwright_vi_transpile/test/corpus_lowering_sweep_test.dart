@@ -145,12 +145,12 @@ const Map<String, int> kCorpusLoweringSweep = {
   'decl.unnamedMember': 65,
   'decl.vi': 3278,
   'exceptions.caseSelector': 27,
-  'exceptions.constantValue': 206,
+  'exceptions.constantValue': 196,
   'exceptions.foreignCall': 114,
-  'exceptions.lowered': 795,
-  'exceptions.primitive': 687,
+  'exceptions.lowered': 801,
+  'exceptions.primitive': 688,
   'exceptions.structure': 256,
-  'exceptions.subViCall': 323,
+  'exceptions.subViCall': 326,
   'exceptions.tunnelCoercion': 1,
   'exceptions.tunnelIndexing': 6,
   'exceptions.unboundValue': 2,
@@ -167,8 +167,8 @@ const Map<String, int> kCorpusLoweringSweep = {
   'idx.irregular': 1,
   'idx.rank1Index': 2264,
   'idx.regular': 3475,
-  'modes.differ': 376,
-  'modes.same': 419,
+  'modes.differ': 378,
+  'modes.same': 423,
   'pane.0x103.differs': 129,
   'pane.0x103.equal': 15,
   'pane.0x104.differs': 297,
@@ -196,12 +196,12 @@ const Map<String, int> kCorpusLoweringSweep = {
   'term.unresolved': 88,
   'term.wired': 13032,
   'threaded.caseSelector': 27,
-  'threaded.constantValue': 206,
+  'threaded.constantValue': 196,
   'threaded.foreignCall': 114,
-  'threaded.lowered': 795,
-  'threaded.primitive': 687,
+  'threaded.lowered': 801,
+  'threaded.primitive': 688,
   'threaded.structure': 256,
-  'threaded.subViCall': 323,
+  'threaded.subViCall': 326,
   'threaded.tunnelCoercion': 1,
   'threaded.tunnelIndexing': 6,
   'threaded.unboundValue': 2,
@@ -271,7 +271,7 @@ const int kReviewListFloor = 10;
 
 const ({int identities, int nodes}) kReviewListTotals = (identities: 80, nodes: 275);
 
-const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
+const ({int vis, int sources}) kEmittedSources = (vis: 801, sources: 540);
 
 ({Map<String, int> tally, Set<String> sources, Map<String, int> prims, Set<String> foreign}) sweepLoweringChunk(
   (List<String>, Map<String, String>) input,
