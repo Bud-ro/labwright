@@ -3,10 +3,11 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 22;
+const int lwAbiVersion = 23;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
+Uint64List _u64Of(Uint8List b) => b.buffer.asUint64List(b.offsetInBytes, b.lengthInBytes ~/ Uint64List.bytesPerElement);
 Int16List _i16Of(Uint8List b) => b.buffer.asInt16List(b.offsetInBytes, b.lengthInBytes ~/ Int16List.bytesPerElement);
 Int32List _i32Of(Uint8List b) => b.buffer.asInt32List(b.offsetInBytes, b.lengthInBytes ~/ Int32List.bytesPerElement);
 Int64List _i64Of(Uint8List b) => b.buffer.asInt64List(b.offsetInBytes, b.lengthInBytes ~/ Int64List.bytesPerElement);
@@ -739,11 +740,20 @@ enum LwConstantKind {
   /// Text.
   text(4),
 
-  /// Text: a path body.
+  /// Text: a path body. parts_*: its components. path_base.
   path(5),
 
   /// elements_*: one row of LW_T_CONSTANT per element; dims in LW_T_WORD.
-  array(6);
+  array(6),
+
+  /// elements_*: one row of LW_T_CONSTANT per member, in member order.
+  cluster(7),
+
+  /// Integer: the refnum the file holds.
+  refnum(8),
+
+  /// Integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second.
+  timestamp(9);
 
   const LwConstantKind(this.value);
   final int value;
@@ -9225,13 +9235,15 @@ final class LwConstantRows extends LwRows {
       _u16 = _u16Of(rows.bytes),
       _i64 = _i64Of(rows.bytes),
       _f64 = _f64Of(rows.bytes),
+      _u64 = _u64Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 80;
+  static const int rowSize = 104;
   final Uint32List _u32;
   final Uint8List _u8;
   final Uint16List _u16;
   final Int64List _i64;
   final Float64List _f64;
+  final Uint64List _u64;
   @override
   LwTable get tableId => LwTable.constants;
   @override
@@ -9251,55 +9263,72 @@ final class LwConstantRows extends LwRows {
     'format',
     'elements',
     'dims',
+    'parts',
+    'path_base',
+    'reserved2',
+    'fraction',
   ];
   LwConstant operator [](int i) => LwConstant._((this, i));
 
   /// The object, or LW_NONE for an element of an array. Rows of [LwObjectRows].
-  int object(int i) => _u32[i * 20];
+  int object(int i) => _u32[i * 26];
 
   /// Its type, or LW_NONE. Rows of [LwTypeRows].
-  int type(int i) => _u32[i * 20 + 1];
+  int type(int i) => _u32[i * 26 + 1];
 
   /// Values: [LwConstantKind].
-  int kind(int i) => _u8[i * 80 + 8];
+  int kind(int i) => _u8[i * 104 + 8];
 
   /// 1 when read by its type, 0 when the reading is a guess.
-  int byType(int i) => _u8[i * 80 + 9];
+  int byType(int i) => _u8[i * 104 + 9];
 
   /// Zero.
-  int reserved(int i) => _u16[i * 40 + 5];
+  int reserved(int i) => _u16[i * 52 + 5];
 
   /// For an array: the index of the element its display starts at, the arrayElementValue attribute in the array index group of its array object; 0 when none.
-  int firstShown(int i) => _u32[i * 20 + 3];
+  int firstShown(int i) => _u32[i * 26 + 3];
 
   /// An integer or boolean value.
-  int integer(int i) => _i64[i * 10 + 2];
+  int integer(int i) => _i64[i * 13 + 2];
 
   /// A floating-point value.
-  double number(int i) => _f64[i * 10 + 3];
+  double number(int i) => _f64[i * 13 + 3];
 
   /// A text or path body, platform code page.
-  LwSpan text(int i) => LwSpan(_u32[i * 20 + 8] << _wordBits | _u32[i * 20 + 9]);
+  LwSpan text(int i) => LwSpan(_u32[i * 26 + 8] << _wordBits | _u32[i * 26 + 9]);
 
   /// The flattened value as the file holds it.
-  LwSpan raw(int i) => LwSpan(_u32[i * 20 + 10] << _wordBits | _u32[i * 20 + 11]);
+  LwSpan raw(int i) => LwSpan(_u32[i * 26 + 10] << _wordBits | _u32[i * 26 + 11]);
 
   /// The label shown beside it, platform code page; empty when none.
-  LwSpan label(int i) => LwSpan(_u32[i * 20 + 12] << _wordBits | _u32[i * 20 + 13]);
+  LwSpan label(int i) => LwSpan(_u32[i * 26 + 12] << _wordBits | _u32[i * 26 + 13]);
 
   /// That label packed in a number, as lw_object.short_text; else 0.
-  int labelShort(int i) => _u32[i * 20 + 14];
+  int labelShort(int i) => _u32[i * 26 + 14];
 
   /// How it is shown: its formatStyle attribute, characters packed as short_text; 0 when none.
-  int format(int i) => _u32[i * 20 + 15];
+  int format(int i) => _u32[i * 26 + 15];
 
-  /// The elements of an array. Rows of [LwConstantRows].
-  int elementsFirst(int i) => _u32[i * 20 + 16];
-  int elementsCount(int i) => _u32[i * 20 + 17];
+  /// The elements of an array, or the members of a cluster. Rows of [LwConstantRows].
+  int elementsFirst(int i) => _u32[i * 26 + 16];
+  int elementsCount(int i) => _u32[i * 26 + 17];
 
   /// The size of each dimension of an array. Rows of [LwDerivedWordRows].
-  int dimsFirst(int i) => _u32[i * 20 + 18];
-  int dimsCount(int i) => _u32[i * 20 + 19];
+  int dimsFirst(int i) => _u32[i * 26 + 18];
+  int dimsCount(int i) => _u32[i * 26 + 19];
+
+  /// For a path: its components, outermost first. Rows of [LwDerivedTextRows].
+  int partsFirst(int i) => _u32[i * 26 + 20];
+  int partsCount(int i) => _u32[i * 26 + 21];
+
+  /// For a path: lw_path_base. Values: [LwPathBase].
+  int pathBase(int i) => _u32[i * 26 + 22];
+
+  /// Zero.
+  int reserved2(int i) => _u32[i * 26 + 23];
+
+  /// For a timestamp: the part of a second, in units of 2^-64 s.
+  int fraction(int i) => _u64[i * 13 + 12];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => object(i),
@@ -9317,7 +9346,11 @@ final class LwConstantRows extends LwRows {
     12 => format(i),
     13 => (elementsFirst(i), elementsCount(i)),
     14 => (dimsFirst(i), dimsCount(i)),
-    _ => throw RangeError.range(f, 0, 14, 'f'),
+    15 => (partsFirst(i), partsCount(i)),
+    16 => pathBase(i),
+    17 => reserved2(i),
+    18 => fraction(i),
+    _ => throw RangeError.range(f, 0, 18, 'f'),
   };
 }
 
@@ -9375,7 +9408,7 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   /// How it is shown: its formatStyle attribute, characters packed as short_text; 0 when none.
   int get format => _r.$1.format(_r.$2);
 
-  /// The elements of an array. Rows of [LwConstantRows].
+  /// The elements of an array, or the members of a cluster. Rows of [LwConstantRows].
   int get elementsFirst => _r.$1.elementsFirst(_r.$2);
   int get elementsCount => _r.$1.elementsCount(_r.$2);
   LwConstant elementsAt(int i) => _r.$1.document!.constants[elementsFirst + i];
@@ -9384,6 +9417,20 @@ extension type const LwConstant._((LwConstantRows, int) _r) {
   int get dimsFirst => _r.$1.dimsFirst(_r.$2);
   int get dimsCount => _r.$1.dimsCount(_r.$2);
   LwDerivedWord dimsAt(int i) => _r.$1.document!.derivedWords[dimsFirst + i];
+
+  /// For a path: its components, outermost first. Rows of [LwDerivedTextRows].
+  int get partsFirst => _r.$1.partsFirst(_r.$2);
+  int get partsCount => _r.$1.partsCount(_r.$2);
+  LwDerivedText partsAt(int i) => _r.$1.document!.derivedTexts[partsFirst + i];
+
+  /// For a path: lw_path_base. Values: [LwPathBase].
+  LwPathBase get pathBase => LwPathBase.of(_r.$1.pathBase(_r.$2));
+
+  /// Zero.
+  int get reserved2 => _r.$1.reserved2(_r.$2);
+
+  /// For a timestamp: the part of a second, in units of 2^-64 s.
+  int get fraction => _r.$1.fraction(_r.$2);
 }
 
 /// The controls and indicators of a panel.
