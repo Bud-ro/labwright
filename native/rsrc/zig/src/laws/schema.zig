@@ -19,7 +19,7 @@ fn enumFieldsOf(t: Table, out: []EnumField) usize {
         var flag = false;
         var fits = true;
         for (law.catalogue(.@"enum")) |v| {
-            if (!std.mem.eql(u8, std.mem.span(v.type), std.mem.span(values))) continue;
+            if (!std.mem.eql(u8, law.catalogueText(v.type), std.mem.span(values))) continue;
             flag = flag or v.is_flag != 0;
             if (v.value >= enum_limit) fits = false else allowed |= @as(u64, 1) << @intCast(v.value);
         }
@@ -101,6 +101,25 @@ fn rowsByTable(ctx: *Ctx) void {
 fn catalogueRows(ctx: *Ctx) void {
     inline for (comptime std.enums.values(Table)) |t| {
         if (comptime law.layerOfComptime(t) == .catalogue) ctx.count(t.id(), ctx.rows(t).len);
+    }
+}
+
+fn catalogueSpansInPool(ctx: *Ctx) void {
+    var pool_len: usize = 0;
+    _ = law.abi.lw_pool(null, &pool_len);
+    inline for (comptime std.enums.values(Table)) |t| {
+        if (comptime law.layerOfComptime(t) == .catalogue) {
+            const info = rows.lw_describe(t.id()).?;
+            const items = ctx.rows(t);
+            const raw = std.mem.sliceAsBytes(items);
+            for (0..items.len) |k| {
+                for (info.fields[0..info.field_count]) |f| {
+                    if (f.type != @backingInt(rows.FieldType.text) and f.type != @backingInt(rows.FieldType.span)) continue;
+                    const span = std.mem.bytesToValue(law.Span, raw[k * info.row_size + f.offset ..][0..@sizeOf(law.Span)]);
+                    if (@as(u64, span.at) + span.len > pool_len) ctx.fail(t, @intCast(k), "{s} {d}+{d} lies outside the catalogue pool of {d} bytes", .{ std.mem.span(f.name), span.at, span.len, pool_len });
+                }
+            }
+        }
     }
 }
 
@@ -186,16 +205,17 @@ pub const laws = [_]law.Law{
         .{ .key = "terminal", .count = 1654586 },
         .{ .key = "wire", .count = 479855 },
         .{ .key = "wire_end", .count = 1011003 },
-        .{ .key = "wire_segment", .count = 888639 },
+        .{ .key = "wire_segment", .count = 888633 },
         .{ .key = "structure", .count = 28979 },
         .{ .key = "frame", .count = 69176 },
         .{ .key = "case_range", .count = 41543 },
         .{ .key = "constant", .count = 80420 },
         .{ .key = "control", .count = 51413 },
-        .{ .key = "draw", .count = 1302921 },
+        .{ .key = "draw", .count = 1302889 },
         .{ .key = "derived_word", .count = 2729 },
-        .{ .key = "derived_text", .count = 498318 },
-        .{ .key = "link_path", .count = 107371 },
+        .{ .key = "derived_text", .count = 585069 },
+        .{ .key = "link_name", .count = 107371 },
+        .{ .key = "link_path", .count = 146479 },
         .{ .key = "pane_slot", .count = 121925 },
         .{ .key = "summary", .count = 10217 },
         .{ .key = "coverage", .count = 392511 },
@@ -214,8 +234,9 @@ pub const laws = [_]law.Law{
         .{ .key = "primitive", .count = 228 },
         .{ .key = "primitive_terminal", .count = 1717 },
         .{ .key = "rule", .count = 26 },
-        .{ .key = "enum", .count = 365 },
+        .{ .key = "enum", .count = 363 },
     } },
+    .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },

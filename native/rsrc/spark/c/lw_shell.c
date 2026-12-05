@@ -107,6 +107,7 @@ extern void lw_spark_typed_body(const lw_section *section, const lw_type *type_r
                                 const uint8_t *pool, uint64_t pool_len, uint8_t *target,
                                 uint64_t target_cap, uint64_t *total, uint32_t *state);
 extern const void *lw_catalogue_rows(uint16_t table, uint32_t *count);
+extern const uint8_t *lw_catalogue_pool(size_t *len);
 extern void lw_spark_heap_body(uint64_t heap_index, const lw_heap *heaps, uint64_t heap_count,
                                const lw_record *records, uint64_t record_count, const lw_item *items,
                                uint64_t item_count, const lw_deviation *deviations, uint64_t deviation_count,
@@ -651,7 +652,13 @@ LW_EXPORT const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count
 }
 
 LW_EXPORT const uint8_t *lw_pool(const lw_doc *doc, size_t *len) {
-  size_t n = doc ? pool_len(doc) : 0;
+  if (!doc) {
+    size_t n = 0;
+    const uint8_t *p = lw_catalogue_pool(&n);
+    if (len) *len = n;
+    return n ? p : NULL;
+  }
+  size_t n = pool_len(doc);
   if (len) *len = n;
   return n ? doc->pool->bytes : NULL;
 }

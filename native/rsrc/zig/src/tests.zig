@@ -569,7 +569,7 @@ test "the rule catalogue is read with no document" {
     var n: u32 = 0;
     const first: [*]const rows.RuleInfo = @ptrCast(@alignCast(abi.lw_rows(null, Table.rule.id(), &n).?));
     try testing.expectEqual(rules.Rule.count, n);
-    try testing.expectEqualStrings("heap_length", std.mem.span(first[rules.Rule.heap_length.id()].name));
+    try testing.expectEqualStrings("heap_length", abi.catalogueText(first[rules.Rule.heap_length.id()].name));
     try testing.expectEqual(rules.Rule.section_gap.id(), abi.lw_find(null, Table.rule.id(), rules.Rule.section_gap.id()));
 }
 
@@ -580,8 +580,8 @@ test "the enumerations are read with no document, and every field's enumeration 
     var record_object = false;
     var header_copy = false;
     for (values) |v| {
-        if (std.mem.eql(u8, std.mem.span(v.type), "lw_record_shape") and std.mem.eql(u8, std.mem.span(v.name), "record_object")) record_object = true;
-        if (std.mem.eql(u8, std.mem.span(v.type), "lw_rule") and std.mem.eql(u8, std.mem.span(v.name), "header_copy")) header_copy = true;
+        if (std.mem.eql(u8, abi.catalogueText(v.type), "lw_record_shape") and std.mem.eql(u8, abi.catalogueText(v.name), "record_object")) record_object = true;
+        if (std.mem.eql(u8, abi.catalogueText(v.type), "lw_rule") and std.mem.eql(u8, abi.catalogueText(v.name), "header_copy")) header_copy = true;
     }
     try testing.expect(record_object and header_copy);
     for (0..Table.count) |i| {
@@ -589,7 +589,7 @@ test "the enumerations are read with no document, and every field's enumeration 
         for (info.fields[0..info.field_count]) |f| {
             const name = std.mem.span(f.values orelse continue);
             const found = for (values) |v| {
-                if (std.mem.eql(u8, std.mem.span(v.type), name)) break true;
+                if (std.mem.eql(u8, abi.catalogueText(v.type), name)) break true;
             } else false;
             try testing.expect(found);
         }
@@ -654,9 +654,10 @@ test "type, map, data space and link sections become typed rows and are written 
     try testing.expectEqual(1, ht.b);
     const link = d.get(.link)[0];
     try testing.expectEqual(rows.fourcc("VILB"), link.kind);
-    try testing.expectEqualStrings("a.lvl", d.bytesOf(d.get(.text)[link.name_first].text));
+    const name = @import("links.zig").firstName(d.get(.link_part), link).?;
+    try testing.expectEqualStrings("a.lvl", d.bytesOf(d.get(.text)[name.first].text));
     try testing.expectEqual(3, link.parts_count);
-    try testing.expectEqual(link.parts_first + 1, link.path);
+    try testing.expectEqual(@backingInt(@import("links.zig").PartKind.path), d.get(.link_part)[link.parts_first + 1].kind);
 
     var e: *@import("edit.zig").Edit = undefined;
     try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
@@ -760,8 +761,8 @@ test "a link's path is read into components, and the connector pane into its slo
 test "the refnum kind and measure flavour catalogues, and the codes only signals record, are read with no document" {
     var n: u32 = 0;
     const kinds: [*]const rows.NamedCode = @ptrCast(@alignCast(abi.lw_rows(null, Table.refnum_kind.id(), &n).?));
-    try testing.expectEqualStrings("class_instance", std.mem.span(kinds[abi.lw_find(null, Table.refnum_kind.id(), 30)].name));
+    try testing.expectEqualStrings("class_instance", abi.catalogueText(kinds[abi.lw_find(null, Table.refnum_kind.id(), 30)].name));
     const flavours: [*]const rows.NamedCode = @ptrCast(@alignCast(abi.lw_rows(null, Table.measure_flavour.id(), &n).?));
-    try testing.expectEqualStrings("time_stamp", std.mem.span(flavours[abi.lw_find(null, Table.measure_flavour.id(), 6)].name));
+    try testing.expectEqualStrings("time_stamp", abi.catalogueText(flavours[abi.lw_find(null, Table.measure_flavour.id(), 6)].name));
     for ([_]u64{ 0x51, 0x71, 0xff }) |code| try testing.expect(abi.lw_find(null, Table.type_code.id(), code) != rows.none);
 }

@@ -26,7 +26,7 @@ fn classesOccurFinish(ctx: *Ctx) void {
     if (!law.pinned_run) return;
     for (ctx.rows(.class), 0..) |k, i| {
         if (k.standing == c.LW_UNNAMED) continue;
-        if (!ctx.state.tallies.contains(@as(u64, k.heap) << class_shift | k.code)) ctx.fail(.class, @intCast(i), "{s} class 0x{x} \"{s}\" occurs in no document", .{ if (k.heap == c.LW_HEAP_DIAGRAM) "diagram" else "panel", k.code, std.mem.span(k.name) });
+        if (!ctx.state.tallies.contains(@as(u64, k.heap) << class_shift | k.code)) ctx.fail(.class, @intCast(i), "{s} class 0x{x} \"{s}\" occurs in no document", .{ if (k.heap == c.LW_HEAP_DIAGRAM) "diagram" else "panel", k.code, law.catalogueText(k.name) });
     }
     ctx.state.tallies.clearRetainingCapacity();
 }
@@ -36,7 +36,7 @@ fn rolesFollowCatalogue(ctx: *Ctx) void {
     for (ctx.rows(.object), 0..) |o, i| {
         const k = law.classOf(o) orelse continue;
         if (k.role == c.LW_ROLE_UNKNOWN or o.role == k.role) continue;
-        ctx.fail(.object, @intCast(i), "a {s} with role {s}, its class's {s}", .{ std.mem.span(k.key), law.enumName("lw_class_role", o.role) orelse "?", law.enumName("lw_class_role", k.role) orelse "?" });
+        ctx.fail(.object, @intCast(i), "a {s} with role {s}, its class's {s}", .{ law.catalogueText(k.key), law.enumName("lw_class_role", o.role) orelse "?", law.enumName("lw_class_role", k.role) orelse "?" });
     }
 }
 
@@ -171,7 +171,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0x18a", .count = 18 },
     } },
     .{ .name = "catalogued_classes_occur", .statement = "every named class of the catalogue occurs in some document", .needs = &.{ .object, .class }, .check = classesOccur, .finish = classesOccurFinish },
-    .{ .name = "object_roles_follow_catalogue", .statement = "an object of a class with a catalogued role has that role", .expect = .{ .documents = 628, .violations = 1072, .reason = "the library makes every object that holds terminals a terminal cluster whatever its class, which the header's description of lw_object.role does not state" }, .needs = &.{ .object, .class }, .check = rolesFollowCatalogue },
+    .{ .name = "object_roles_follow_catalogue", .statement = "an object of a class with a catalogued role has that role", .needs = &.{ .object, .class }, .check = rolesFollowCatalogue },
     .{ .name = "object_tree_nests", .statement = "every object lies inside its parent, one level deeper, in the same heap, and is reached by stepping over its siblings", .needs = &.{.object}, .check = objectTreeNests },
     .{ .name = "object_ids_unique", .statement = "no two objects of a document share an oid", .needs = &.{.object}, .check = objectIdsUnique },
     .{ .name = "object_bounds_sane", .statement = "every bounded object lies within 200000 of the origin", .needs = &.{.object}, .check = objectBoundsSane },
@@ -202,10 +202,10 @@ pub const laws = [_]law.Law{
         .{ .key = "role_unknown", .count = 1383 },
         .{ .key = "role_root", .count = 10067 },
         .{ .key = "role_structure", .count = 28248 },
-        .{ .key = "role_node", .count = 66225 },
-        .{ .key = "role_terminal", .count = 297569 },
+        .{ .key = "role_node", .count = 66229 },
+        .{ .key = "role_terminal", .count = 297579 },
         .{ .key = "role_terminal_cluster", .count = 143104 },
-        .{ .key = "role_wire", .count = 39299 },
+        .{ .key = "role_wire", .count = 39301 },
         .{ .key = "role_decoration", .count = 196037 },
         .{ .key = "role_pane", .count = 1 },
         .{ .key = "role_container", .count = 295 },

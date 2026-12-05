@@ -28,7 +28,7 @@ other section is opaque. The catalogues `LW_T_TAG`, `LW_T_TYPE_CODE`, `LW_T_LINK
 `LW_T_ATTRIBUTE`. `LW_T_ENUM` lists every value of
 every enumeration of the header, and of the four the header names only in comments (`lw_rule`,
 `lw_fault_reason`, `lw_link_slot`, `lw_type_map_flags`), which come from the library's own
-definitions; `lw_field.values` names the enumeration an integer field holds.
+definitions; `lw_field.values` names the enumeration an integer field holds. The texts of catalogue rows are spans into one static catalogue pool, `lw_pool(NULL, &len)`, built once on first use.
 
 Every derived table is computed the first time `lw_rows` asks for it, once per document; emit never
 reads one, and a document made by an edit computes its own. `LW_T_OBJECT` and `LW_T_REFERENCE` come
@@ -89,12 +89,11 @@ tip strip object is the tip of the nearest bounded object above it; any other de
 object without bounds is the help of the nearest bounded object above it that has none of its own.
 The items of an enum or ring are `LW_OBJECT_TEXT_ITEM` rows of the object that holds its string table, one per item in order, an empty item included; a table whose lengths run past its record gives none.
 An object's `carries` is the code of its type when that code names a kind of data (a number, an enum, a boolean, a string, a path, a cluster, an array, a refnum); else it is read from the records the object holds, strongest first: a symbol name is `function`, a path `path`, a string table `enum_u16`, a format string `i32` when its conversion is `b`, `d`, `o`, `x` or `X` and `dbl` otherwise; else it is the code of its type, whatever that names. A diagram object without a type of its own that refers to a data object takes that object's `carries` when it says a kind of data. An output terminal of a built-in function that says no kind of data itself carries what the library's catalogue says the function produces (`LW_CARRIES_CATALOGUE`); the catalogue knows one such fact: String To Byte Array (1608) produces `u8`, the kind of its elements. The shown frame of a disable structure whose selector label reads `Disabled`, letter case aside, is `LW_FRAME_DISABLED`; which of its other frames run is not yet decoded.
-`LW_OBJECT_TEXT_CAPTION` has no rows: which label object is a caption is not yet decoded. A
-primitive's `variant` holds the `objFlags` bits that select its drawn form, for the two primitives
-known to have two (Read from Text File, Type Cast). `LW_T_LINK_PATH` reads each link's path into components and `LW_T_PANE_SLOT`
-gives the connector pane slot by slot; both are computed with the diagram tables. The flag word of a
-pane slot is not yet decoded: the trailer of the function type that holds it stays in `rest`, and
-`flags` is 0. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
+A primitive's `variant` holds the `objFlags` bits that select its drawn form, for the two primitives
+known to have two (Read from Text File, Type Cast). `LW_T_LINK_NAME` gives each link its first qualified name, `LW_T_LINK_PATH` reads every path
+part of every link into components, and `LW_T_PANE_SLOT` gives the connector pane slot by slot; they
+are computed with the diagram tables. The flag word of a pane slot (required, recommended or
+optional) is not yet decoded: the trailer of the function type that holds it stays in `rest`. `LW_T_PRIMITIVE` and `LW_T_PRIMITIVE_TERMINAL` are
 catalogues; where a wire meets a primitive is measured, not read from any file.
 
 Compression uses libdeflate alone. Stock zlib 1.3 at level 6 reproduces every stored stream of the
@@ -153,8 +152,8 @@ frames, wires and shift registers are 0.
 ## Corpus laws
 
 A corpus law is a statement that holds for every document of the corpus. Each implementation
-carries its own: the Zig library 86 in `zig/src/laws/`, over every stored, derived and catalogue
-table, and the SPARK library, in Ada in `spark/laws/`, the 24 of them whose tables it fills, under
+carries its own: the Zig library 88 in `zig/src/laws/`, over every stored, derived and catalogue
+table, and the SPARK library, in Ada in `spark/laws/`, the 25 of them whose tables it fills, under
 the same names and statements.
 
 ```sh

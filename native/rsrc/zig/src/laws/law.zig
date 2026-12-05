@@ -8,7 +8,7 @@ pub const Span = rows.Span;
 pub const Status = rows.Status;
 pub const none = rows.none;
 
-const abi = lw.abi;
+pub const abi = lw.abi;
 
 pub var pinned_run = true;
 
@@ -157,9 +157,16 @@ pub fn bytesIn(doc: ?*const Doc, span: Span) []const u8 {
     return p[span.at..][0..span.len];
 }
 
+pub fn catalogueText(span: Span) []const u8 {
+    var len: usize = 0;
+    const p = abi.lw_pool(null, &len) orelse return &.{};
+    if (@as(u64, span.at) + span.len > len) return &.{};
+    return p[span.at..][0..span.len];
+}
+
 pub fn enumName(type_name: []const u8, value: u64) ?[]const u8 {
     for (catalogue(.@"enum")) |v| {
-        if (v.value == value and std.mem.eql(u8, std.mem.span(v.type), type_name)) return std.mem.span(v.name);
+        if (v.value == value and std.mem.eql(u8, catalogueText(v.type), type_name)) return catalogueText(v.name);
     }
     return null;
 }
@@ -274,14 +281,14 @@ pub fn indexCatalogue() void {
 
 fn attributeNamed(name: []const u8) u32 {
     for (catalogue(.attribute)) |a| {
-        if (a.space == c.LW_IDS_ATTRIBUTE and std.mem.eql(u8, std.mem.span(a.name), name)) return a.id;
+        if (a.space == c.LW_IDS_ATTRIBUTE and std.mem.eql(u8, catalogueText(a.name), name)) return a.id;
     }
     return none;
 }
 
 fn classKeyed(heap: u16, key: []const u8) u32 {
     for (catalogue(.class)) |k| {
-        if (k.heap == heap and std.mem.eql(u8, std.mem.span(k.key), key)) return k.code;
+        if (k.heap == heap and std.mem.eql(u8, catalogueText(k.key), key)) return k.code;
     }
     return none;
 }

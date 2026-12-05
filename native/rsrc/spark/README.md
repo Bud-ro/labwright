@@ -4,7 +4,7 @@ A second implementation of `../include/labwright_rsrc.h`, beside `../zig`. Readi
 finding the image inside a PNG snippet, framing heaps, decoding types, validating edits and
 writing are SPARK (`src`); a C shell (`c/lw_shell.c`) owns every allocation, calls libdeflate
 (inflate, deflate, CRC-32), keeps nested documents and exports the functions of the header;
-`c/lw_catalogue.c` serves the catalogues it fills. The schema
+`c/lw_catalogue.c` serves the catalogues it fills and the catalogue pool their texts point into. The schema
 (`../schema/labwright_rsrc_schema.c`) is compiled in as it is, so `lw_describe`, `lw_abi` and
 every table of the header are the Zig library's.
 

@@ -1,14 +1,18 @@
 const rows = @import("rows.zig");
+const pool = @import("catalogue_pool.zig");
+
+pub const classes = pool.classes;
+pub const attributes = pool.attributes;
 
 pub const Role = enum(u8) { unknown, root, structure, frame, node, terminal, terminal_cluster, wire, decoration, pane, container, control, part };
 pub const ValueKind = enum(u16) { unknown, number, flag, color, @"enum", ordinal, coordinate, size, point, packed_text, rect, f64, oid, text, string_table, path, flattened };
 pub const Space = enum(u16) { attribute, opcode, reference, list, token };
 
-fn class(comptime code: u16, comptime heap: u16, comptime role: Role, comptime standing: rows.Standing, comptime name: [:0]const u8, comptime key: [:0]const u8) rows.Class {
-    return .{ .code = code, .heap = heap, .role = @backingInt(role), .standing = @backingInt(standing), .name = name, .key = key };
+fn class(comptime code: u16, comptime heap: u16, comptime role: Role, comptime standing: rows.Standing, comptime name: []const u8, comptime key: []const u8) pool.Entry(rows.Class) {
+    return .{ .row = .{ .code = code, .heap = heap, .role = @backingInt(role), .standing = @backingInt(standing), .name = .empty, .key = .empty }, .texts = .{ name, key } };
 }
 
-pub const classes = [_]rows.Class{
+pub const class_entries = [_]pool.Entry(rows.Class){
     class(0x0009, 0, .decoration, .inferred, "Chrome", "chrome"),
     class(0x000a, 0, .terminal, .confirmed, "Label", "text_label"),
     class(0x000b, 0, .terminal, .inferred, "Control part", "control_part"),
@@ -257,11 +261,11 @@ pub const classes = [_]rows.Class{
     class(0x0186, 1, .control, .inferred, "Map", "map"),
 };
 
-fn attribute(comptime space: Space, comptime id: u16, comptime value: ValueKind, comptime standing: rows.Standing, comptime name: [:0]const u8) rows.Attribute {
-    return .{ .id = id, .space = @backingInt(space), .value = @backingInt(value), .standing = @backingInt(standing), .name = name };
+fn attribute(comptime space: Space, comptime id: u16, comptime value: ValueKind, comptime standing: rows.Standing, comptime name: []const u8) pool.Entry(rows.Attribute) {
+    return .{ .row = .{ .id = id, .space = @backingInt(space), .value = @backingInt(value), .standing = @backingInt(standing), .name = .empty }, .texts = .{name} };
 }
 
-pub const attributes = [_]rows.Attribute{
+pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x000, .coordinate, .inferred, "coordX"),
     attribute(.attribute, 0x001, .coordinate, .inferred, "coordY"),
     attribute(.attribute, 0x019, .number, .confirmed, "arrayElementValue"),

@@ -611,7 +611,11 @@ static void misread_edits(void) {
 static void catalogue(void) {
   uint32_t n = 0;
   const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
-  EXPECT(n == RULE_COUNT && strcmp(rules[RULE_HEAP_LENGTH].name, "heap_length") == 0);
+  size_t pool_len = 0;
+  const uint8_t *pool = lw_pool(NULL, &pool_len);
+  EXPECT(n == RULE_COUNT && pool && rules[RULE_HEAP_LENGTH].name.len == strlen("heap_length") &&
+         (uint64_t)rules[RULE_HEAP_LENGTH].name.at + rules[RULE_HEAP_LENGTH].name.len <= pool_len &&
+         memcmp(pool + rules[RULE_HEAP_LENGTH].name.at, "heap_length", strlen("heap_length")) == 0);
   EXPECT(lw_find(NULL, LW_T_RULE, RULE_SECTION_GAP) == RULE_SECTION_GAP);
 }
 

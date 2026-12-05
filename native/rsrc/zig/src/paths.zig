@@ -3,6 +3,7 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const declared = @import("declared.zig");
+const links = @import("links.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const gpa = doc_file.gpa;
@@ -46,23 +47,36 @@ pub fn decode(bytes: []const u8, at: u32, texts: *std.ArrayList(rows.Text)) erro
     return baseOf(be16(bytes, body.type_at));
 }
 
+pub fn names(doc: *const Doc) error{OutOfMemory}![]rows.LinkName {
+    const parts = doc.get(.link_part);
+    const all = doc.get(.link);
+    const out = try gpa.alloc(rows.LinkName, all.len);
+    for (all, out, 0..) |link, *o, k| {
+        const name = links.firstName(parts, link) orelse links.Name{ .first = 0, .count = 0 };
+        o.* = .{ .link = @intCast(k), .texts_first = name.first, .texts_count = name.count };
+    }
+    return out;
+}
+
 pub fn build(doc: *const Doc, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}![]rows.LinkPath {
     const pool = doc.poolBytes();
     const parts = doc.get(.link_part);
     var out: std.ArrayList(rows.LinkPath) = .empty;
     errdefer out.deinit(gpa);
     for (doc.get(.link), 0..) |link, k| {
-        if (link.path == none or link.path >= parts.len) continue;
-        const span = parts[link.path].bytes;
-        const first: u32 = @intCast(texts.items.len);
-        const base = try decode(pool[span.at..][0..span.len], span.at, texts) orelse Base.other;
-        const count: u32 = @as(u32, @intCast(texts.items.len)) - first;
-        var in_vi_lib: u32 = 0;
-        if (count != 0) {
-            const head = texts.items[first].text;
-            in_vi_lib = @intFromBool(std.mem.startsWith(u8, pool[head.at..][0..head.len], vi_lib_prefix));
+        for (parts[link.parts_first..][0..link.parts_count], link.parts_first..) |part, p| {
+            if (part.kind != @backingInt(links.PartKind.path)) continue;
+            const span = part.bytes;
+            const first: u32 = @intCast(texts.items.len);
+            const base = try decode(pool[span.at..][0..span.len], span.at, texts) orelse Base.other;
+            const count: u32 = @as(u32, @intCast(texts.items.len)) - first;
+            var in_vi_lib: u32 = 0;
+            if (count != 0) {
+                const head = texts.items[first].text;
+                in_vi_lib = @intFromBool(std.mem.startsWith(u8, pool[head.at..][0..head.len], vi_lib_prefix));
+            }
+            try out.append(gpa, .{ .link = @intCast(k), .part = @intCast(p), .base = @backingInt(base), .parts_first = first, .parts_count = count, .in_vi_lib = in_vi_lib });
         }
-        try out.append(gpa, .{ .link = @intCast(k), .base = @backingInt(base), .parts_first = first, .parts_count = count, .in_vi_lib = in_vi_lib });
     }
     return out.toOwnedSlice(gpa);
 }
@@ -102,7 +116,7 @@ pub fn paneSlots(doc: *const Doc, controls: []const rows.Control) error{OutOfMem
     const f = all[pane.row];
     const out = try gpa.alloc(rows.PaneSlot, f.words_count);
     for (out, words[f.words_first..][0..f.words_count], 0..) |*slot, w, i| {
-        slot.* = .{ .type = none, .control = none, .flags = 0 };
+        slot.* = .{ .type = none, .control = none };
         if (w.value < pane.pool.types_count) {
             const row = pane.pool.types_first + w.value;
             if (all[row].code != @backingInt(types.Code.void_type)) slot.type = row;

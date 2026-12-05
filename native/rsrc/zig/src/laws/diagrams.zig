@@ -153,7 +153,12 @@ fn nodeKindsLink(ctx: *Ctx) void {
             c.LW_NODE_STRUCTURE => if (w >= s.len or s[w].object != d.object) ctx.fail(.node, at, "structure {d} is not its object", .{w}),
             c.LW_NODE_CONSTANT => if (w >= k.len or k[w].object != d.object) ctx.fail(.node, at, "constant {d} is not its object", .{w}),
             c.LW_NODE_PANEL_TERMINAL => if (w != law.none and (w >= controls.len or controls[w].diagram_terminal != i)) ctx.fail(.node, at, "control {d} does not name it back", .{w}),
-            c.LW_NODE_BORDER => if (w == law.none) ctx.fail(.node, at, "a border node that names no terminal", .{}) else if (w >= t.len or t[w].border == law.none) ctx.fail(.node, at, "terminal {d} is on no border", .{w}),
+            c.LW_NODE_BORDER => if (w == law.none) {
+                for (t, 0..) |x, ti| if (x.border == d.object) {
+                    ctx.fail(.node, at, "a border node that names no terminal, though terminal {d} lies on it", .{ti});
+                    break;
+                };
+            } else if (w >= t.len or t[w].border == law.none) ctx.fail(.node, at, "terminal {d} is on no border", .{w}),
             else => {},
         }
     }
@@ -232,13 +237,38 @@ fn drawRowsSayWhat(ctx: *Ctx) void {
 
 fn linkPathsNameLinks(ctx: *Ctx) void {
     const links = ctx.rows(.link);
-    var with_path: usize = 0;
-    for (links) |l| with_path += @intFromBool(l.path != law.none);
+    const parts = ctx.rows(.link_part);
     const paths = ctx.rows(.link_path);
-    if (paths.len != with_path) ctx.fail(.link_path, law.none, "{d} rows for {d} links with a path", .{ paths.len, with_path });
-    for (paths, 0..) |p, i| {
-        if (p.link >= links.len or links[p.link].path == law.none) ctx.fail(.link_path, @intCast(i), "link {d} has no path", .{p.link});
-        if (i > 0 and p.link <= paths[i - 1].link) ctx.fail(.link_path, @intCast(i), "link {d} after link {d}", .{ p.link, paths[i - 1].link });
+    var at: usize = 0;
+    for (links, 0..) |l, k| {
+        for (parts[l.parts_first..][0..l.parts_count], l.parts_first..) |part, p| {
+            if (part.kind != c.LW_LINK_PATH) continue;
+            if (at >= paths.len or paths[at].link != k or paths[at].part != p) {
+                ctx.fail(.link, @intCast(k), "path part {d} has no link path row in its place", .{p});
+                return;
+            }
+            at += 1;
+        }
+    }
+    if (at != paths.len) ctx.fail(.link_path, @intCast(at), "{d} rows for {d} path parts", .{ paths.len, at });
+}
+
+fn linkNamesNameLinks(ctx: *Ctx) void {
+    const links = ctx.rows(.link);
+    const parts = ctx.rows(.link_part);
+    const names = ctx.rows(.link_name);
+    if (names.len != links.len) ctx.fail(.link_name, law.none, "{d} rows for {d} links", .{ names.len, links.len });
+    for (names[0..@min(names.len, links.len)], links[0..@min(names.len, links.len)], 0..) |n, l, k| {
+        if (n.link != k) ctx.fail(.link_name, @intCast(k), "names link {d}", .{n.link});
+        var first: u32 = 0;
+        var count: u32 = 0;
+        for (parts[l.parts_first..][0..l.parts_count]) |part| {
+            if (part.kind != c.LW_LINK_NAME) continue;
+            first = part.value;
+            count = part.extent;
+            break;
+        }
+        if (n.texts_count != count or (count != 0 and n.texts_first != first)) ctx.fail(.link_name, @intCast(k), "texts {d}+{d}, its first name part {d}+{d}", .{ n.texts_first, n.texts_count, first, count });
     }
 }
 
@@ -276,18 +306,18 @@ pub const laws = [_]law.Law{
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
     .{ .name = "wire_segments_placed", .statement = "a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
     .{ .name = "wire_fidelities", .statement = "the number of wires of each route fidelity equals the pinned table", .needs = &.{.wire}, .check = wireFidelities, .key = .enumeration, .key_enum = "lw_route_fidelity", .pins = &.{
-        .{ .key = "route_none", .count = 42456 },
-        .{ .key = "route_walked", .count = 155088 },
-        .{ .key = "route_closed", .count = 266256 },
-        .{ .key = "route_stub", .count = 16055 },
+        .{ .key = "route_none", .count = 42458 },
+        .{ .key = "route_walked", .count = 155116 },
+        .{ .key = "route_closed", .count = 266227 },
+        .{ .key = "route_stub", .count = 16054 },
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
-        .{ .key = "end_none", .count = 92290 },
-        .{ .key = "end_route", .count = 820924 },
-        .{ .key = "end_face", .count = 42006 },
-        .{ .key = "end_centre", .count = 21889 },
+        .{ .key = "end_none", .count = 92294 },
+        .{ .key = "end_route", .count = 820929 },
+        .{ .key = "end_face", .count = 42003 },
+        .{ .key = "end_centre", .count = 21885 },
         .{ .key = "end_closing", .count = 1784 },
-        .{ .key = "end_stub_straight", .count = 18016 },
+        .{ .key = "end_stub_straight", .count = 18014 },
         .{ .key = "end_stub_bent", .count = 3608 },
         .{ .key = "end_stub_walked", .count = 10486 },
     } },
@@ -328,7 +358,7 @@ pub const laws = [_]law.Law{
     .{ .name = "top_frames_are_diagrams", .statement = "every diagram root has one top frame, a frame object whose parent is that root", .needs = &.{ .frame, .object }, .check = topFramesAreDiagrams },
     .{ .name = "case_frames_reachable", .statement = "every frame of a case structure with selector values has values or is the default", .needs = &.{ .structure, .frame }, .check = caseFramesReachable },
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
-    .{ .name = "node_kinds_link", .statement = "a structure, constant, panel terminal or border node names the row it stands for, and a control's diagram terminal names it back", .expect = .{ .documents = 569, .violations = 1542, .reason = "border nodes of in-place element structures whose terminal the library does not find carry LW_NONE in what, which the header's description of LW_NODE_BORDER does not allow" }, .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
+    .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
     .{ .name = "node_kinds", .statement = "the number of nodes of each kind equals the pinned table", .needs = &.{.node}, .check = nodeKinds, .key = .enumeration, .key_enum = "lw_node_kind", .pins = &.{
         .{ .key = "node_other", .count = 44455 },
         .{ .key = "node_primitive", .count = 53398 },
@@ -380,6 +410,7 @@ pub const laws = [_]law.Law{
     .{ .name = "constant_elements_owned", .statement = "only an array constant has elements, as many as the product of its dimensions, and they stand for no object", .needs = &.{ .constant, .derived_word }, .check = constantElementsOwned },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },
     .{ .name = "draw_rows_say_what", .statement = "a draw row names a wire exactly when it is a wire terminal square, a glyph only when it is a glyph, and a target only when it is an arrow", .needs = &.{.draw}, .check = drawRowsSayWhat },
-    .{ .name = "link_paths_name_links", .statement = "there is one link path per link with a path, in link order", .needs = &.{ .link, .link_path }, .check = linkPathsNameLinks },
+    .{ .name = "link_paths_name_links", .statement = "there is one link path per path part of a link, in link and part order", .needs = &.{ .link, .link_part, .link_path }, .check = linkPathsNameLinks },
+    .{ .name = "link_names_name_links", .statement = "there is one link name per link, in link order, holding the texts of its first name part, none when it has none", .needs = &.{ .link, .link_part, .link_name }, .check = linkNamesNameLinks },
     .{ .name = "basic_snippet_routes", .statement = "the wires of the snippet basic.png run along the segments pinned for it", .needs = &.{.wire_segment}, .check = basicSnippetRoutes, .finish = basicSnippetRoutesFinish },
 };

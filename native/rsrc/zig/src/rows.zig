@@ -1,5 +1,4 @@
 pub const none: u32 = std.math.maxInt(u32);
-pub const abi: u32 = 15;
 pub const no_table: u16 = std.math.maxInt(u16);
 pub const no_field: u16 = std.math.maxInt(u16);
 
@@ -64,6 +63,7 @@ pub const Table = enum(u16) {
     draw,
     derived_word,
     derived_text,
+    link_name,
     link_path,
     pane_slot,
     summary,
@@ -157,6 +157,7 @@ pub const Table = enum(u16) {
             .draw => Draw,
             .derived_word => Word,
             .derived_text => Text,
+            .link_name => LinkName,
             .link_path => LinkPath,
             .pane_slot => PaneSlot,
             .summary => Summary,
@@ -236,7 +237,7 @@ pub const HeapTypes = extern struct { section: u32, form: u32, a: u32, b: u32, p
 pub const DataSpace = extern struct { section: u32, slots_first: u32, slots_count: u32, rest: Span };
 pub const DataSlot = extern struct { entry: u32, before: Span, value: Span };
 pub const LinkList = extern struct { section: u32, version: u16, has_library: u16, root: u32, library: Span, words_first: u32, words_count: u32, links_first: u32, links_count: u32, rest: Span };
-pub const Link = extern struct { kind: u32, name_first: u32, name_count: u32, path: u32, parts_first: u32, parts_count: u32 };
+pub const Link = extern struct { kind: u32, parts_first: u32, parts_count: u32 };
 pub const LinkPart = extern struct { kind: u16, slot: u16, value: u32, extent: u32, bytes: Span, skipped: Span };
 pub const TextBlock = extern struct { section: u32, form: u32, value: u32, text: Span, texts_first: u32, texts_count: u32, words_first: u32, words_count: u32, slack: u32, rest: Span };
 pub const NumberBlock = extern struct { section: u32, form: u32, value: u32, words_first: u32, words_count: u32, rest: Span };
@@ -259,7 +260,7 @@ pub const Metafile = extern struct { section: u32, bounds_left: i32, bounds_top:
 pub const MetafileRecord = extern struct { type: u32, parameters: Span };
 pub const TextRecord = extern struct { section: u32, zero8: u32, background: u32, zero36: u32, top: i16, left: i16, bottom: i16, right: i16, unknown0: Span, unknown20: Span, unknown44: Span, runs_first: u32, runs_count: u32 };
 pub const Fault = extern struct { section: u32, at: u32, reason: u32 };
-pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i32, has_bounds: u16, depth: u16, carries: u8, carries_basis: u8, reserved: u16, label: Span, short_text: u32, type: u32, colors: [4]u32 };
+pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i32, has_bounds: u16, depth: u16, carries: u8, carries_basis: u8, holds_terminals: u16, label: Span, short_text: u32, type: u32, colors: [4]u32 };
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };
 pub const Extent = extern struct { table: u16, field: u16, row: u32, at: u32, len: u32 };
 pub const Node = extern struct { object: u32, kind: u32, what: u32, variant: u32, frame: u32, inside: u32, terminals_first: u32, terminals_count: u32, candidates: u32, text: Span, path: Span, path_base: u32, path_parts_first: u32, path_parts_count: u32 };
@@ -273,29 +274,30 @@ pub const CaseRange = extern struct { low: i32, high: i32, low_bound: u8, high_b
 pub const Constant = extern struct { object: u32, type: u32, kind: u8, by_type: u8, reserved: u16, first_shown: u32, integer: i64, number: f64, text: Span, raw: Span, label: Span, label_short: u32, format: u32, elements_first: u32, elements_count: u32, dims_first: u32, dims_count: u32 };
 pub const Control = extern struct { object: u32, display: u32, type: u32, pane_terminal: u32, indicator: u8, range: u8, reserved: u16, items_first: u32, items_count: u32, diagram_terminal: u32, minimum: f64, maximum: f64 };
 pub const Draw = extern struct { object: u32, flags: u32, part: u32 = 0, rect: [4]i32, wire: u32 = none, glyph: u32 = none, target: u32 = none, target_rect: [4]i32 = @splat(0) };
-pub const LinkPath = extern struct { link: u32, base: u32, parts_first: u32, parts_count: u32, in_vi_lib: u32 };
-pub const PaneSlot = extern struct { type: u32, control: u32, flags: u32 };
+pub const LinkName = extern struct { link: u32, texts_first: u32, texts_count: u32 };
+pub const LinkPath = extern struct { link: u32, part: u32, base: u32, parts_first: u32, parts_count: u32, in_vi_lib: u32 };
+pub const PaneSlot = extern struct { type: u32, control: u32 };
 pub const Summary = extern struct { name: Span, title: Span, version: u32, major: u16, minor: u8, patch: u8, libraries_first: u32, libraries_count: u32, diagram: u32, panel: u32 };
 pub const Coverage = extern struct { section: u32, bytes: u32, undecoded: u32 };
 pub const ObjectText = extern struct { object: u32, kind: u32, text: Span };
 pub const Label = extern struct { object: u32, owner: u32, flags: u32, font: u32, runs_first: u32, runs_count: u32 };
 pub const TextRun = extern struct { start: u32, font: u32 };
-pub const NamedCode = extern struct { code: u32, standing: u32, name: [*:0]const u8 };
-pub const Tag = extern struct { tag: u32, body_table: u16, reserved: u16, name: [*:0]const u8, doc: [*:0]const u8 };
-pub const Class = extern struct { code: u16, heap: u16, role: u16, standing: u16, name: [*:0]const u8, key: [*:0]const u8 };
-pub const Attribute = extern struct { id: u16, space: u16, value: u16, standing: u16, name: [*:0]const u8 };
-pub const TypeCode = extern struct { code: u8, shape: u8, standing: u16, reserved: u32, name: [*:0]const u8 };
-pub const LinkKind = extern struct { kind: u32, standing: u32, name: [*:0]const u8 };
-pub const Primitive = extern struct { id: u32, standing: u32, name: [*:0]const u8, basis: [*:0]const u8 };
+pub const NamedCode = extern struct { code: u32, standing: u32, name: Span };
+pub const Tag = extern struct { tag: u32, body_table: u16, reserved: u16, name: Span, doc: Span };
+pub const Class = extern struct { code: u16, heap: u16, role: u16, standing: u16, name: Span, key: Span };
+pub const Attribute = extern struct { id: u16, space: u16, value: u16, standing: u16, name: Span };
+pub const TypeCode = extern struct { code: u8, shape: u8, standing: u16, reserved: u32, name: Span };
+pub const LinkKind = extern struct { kind: u32, standing: u32, name: Span };
+pub const Primitive = extern struct { id: u32, standing: u32, name: Span, basis: Span };
 pub const PrimitiveTerminal = extern struct { id: u32, terminal: u16, by_class: u16, size: [2]i16, offset: [2]i16 };
-pub const RuleInfo = extern struct { rule: u16, table: u16, reserved: u32, name: [*:0]const u8, doc: [*:0]const u8 };
-pub const EnumValue = extern struct { type: [*:0]const u8, name: [*:0]const u8, doc: [*:0]const u8, value: u32, is_flag: u32 };
+pub const RuleInfo = extern struct { rule: u16, table: u16, reserved: u32, name: Span, doc: Span };
+pub const EnumValue = extern struct { type: Span, name: Span, doc: Span, value: u32, is_flag: u32 };
 
 pub const Standing = enum(u16) { unnamed, shape_only, inferred, confirmed };
 
 pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u32 };
 
-pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, cstr };
+pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code };
 
 pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: u8, is_key: u8, refers: u16, values: ?[*:0]const u8 };
 

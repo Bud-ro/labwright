@@ -14,7 +14,7 @@ package Stored_Laws is
      "wire_end_placements wire_type_codes wire_depth_in_range structure_frames_owned top_frames_are_diagrams " &
      "case_frames_reachable case_range_counts_stated node_kinds_link node_kinds structure_kinds terminal_roles " &
      "constant_kinds constant_booleans_binary constant_elements_owned draw_rows_grouped draw_rows_say_what " &
-     "link_paths_name_links basic_snippet_routes controls_on_panels pane_slots_bound pane_slot_types_agree " &
+     "link_paths_name_links link_names_name_links basic_snippet_routes controls_on_panels pane_slots_bound pane_slot_types_agree " &
      "pane_slot_labels_agree selector_labels_match derived_enum_fields_named coverage_per_section undecoded_by_tag " &
      "bytes_by_tag derived_runs_ascend";
 
@@ -66,6 +66,6 @@ package Stored_Laws is
      ";link_path=0;pane_slot=0;summary=0;coverage=0;object_text=0;label=0;text_run=0";
    Pins_Catalogue_Rows : constant String :=
      "tag=0;class=0;attribute=0;type_code=0;link_kind=0;refnum_kind=0;measure_flavour=0" &
-     ";primitive=0;primitive_terminal=0;rule=26;enum=365";
+     ";primitive=0;primitive_terminal=0;rule=26;enum=363";
 
 end Stored_Laws;

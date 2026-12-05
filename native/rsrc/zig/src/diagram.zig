@@ -23,7 +23,7 @@ const tags = struct {
     const vctp = rows.fourcc("VCTP");
 };
 
-pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot, .summary, .object_text, .label, .text_run };
+pub const tables = [_]Table{ .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_name, .link_path, .pane_slot, .summary, .object_text, .label, .text_run };
 
 pub const Result = struct {
     blocks: [tables.len]?*Block = @splat(null),
@@ -133,14 +133,15 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     const link_paths = try paths.build(doc, &texts);
     defer gpa.free(link_paths);
     out.blocks[12] = try block(rows.Text, texts.items);
-    out.blocks[13] = try block(rows.LinkPath, link_paths);
+    out.blocks[13] = try Block.fromSlice(rows.LinkName, try paths.names(doc));
+    out.blocks[14] = try block(rows.LinkPath, link_paths);
     const slots = try paths.paneSlots(doc, p.rows);
     defer gpa.free(slots);
-    out.blocks[14] = try block(rows.PaneSlot, slots);
-    out.blocks[15] = try block(rows.Summary, &.{head});
-    out.blocks[16] = try block(rows.ObjectText, t.texts);
-    out.blocks[17] = try block(rows.Label, t.labels);
-    out.blocks[18] = try block(rows.TextRun, t.runs);
+    out.blocks[15] = try block(rows.PaneSlot, slots);
+    out.blocks[16] = try block(rows.Summary, &.{head});
+    out.blocks[17] = try block(rows.ObjectText, t.texts);
+    out.blocks[18] = try block(rows.Label, t.labels);
+    out.blocks[19] = try block(rows.TextRun, t.runs);
     return out;
 }
 

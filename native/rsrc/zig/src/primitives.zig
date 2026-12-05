@@ -1,21 +1,24 @@
 const rows = @import("rows.zig");
 const types = @import("types.zig");
+const pool = @import("catalogue_pool.zig");
+
+pub const primitives = pool.primitive_rows;
 
 pub const unknown_offset = -0x8000;
 
 pub const Basis = enum { corpus_label, adjacency, review, none };
 
-fn primitive(comptime id: u32, comptime basis: Basis, comptime name: [:0]const u8) rows.Primitive {
-    return .{ .id = id, .standing = @backingInt(switch (basis) {
+fn primitive(comptime id: u32, comptime basis: Basis, comptime name: []const u8) pool.Entry(rows.Primitive) {
+    return .{ .row = .{ .id = id, .standing = @backingInt(switch (basis) {
         .corpus_label => rows.Standing.confirmed,
         .adjacency, .review => rows.Standing.inferred,
         .none => rows.Standing.unnamed,
-    }), .name = name, .basis = switch (basis) {
+    }), .name = .empty, .basis = .empty }, .texts = .{ name, switch (basis) {
         .corpus_label => "a label the corpus attaches to nodes with the id",
         .adjacency => "the position of the id among neighbouring ids whose names are known",
         .review => "an icon review",
         .none => "",
-    } };
+    } } };
 }
 
 pub const Produces = struct { id: u32, code: types.Code };
@@ -29,7 +32,7 @@ pub fn producedBy(id: u32) ?types.Code {
     return null;
 }
 
-pub const primitives = [_]rows.Primitive{
+pub const entries = [_]pool.Entry(rows.Primitive){
     primitive(1044, .none, ""),
     primitive(1045, .review, "Complex To Polar"),
     primitive(1046, .review, "Re/Im To Complex"),

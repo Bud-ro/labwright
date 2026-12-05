@@ -102,11 +102,15 @@ pub const FaultReason = enum(u32) {
     declared_undecoded,
 };
 
-fn info(comptime r: Rule, comptime name: [:0]const u8, comptime doc: [:0]const u8) rows.RuleInfo {
-    return .{ .rule = r.id(), .table = if (r.table()) |t| t.id() else no_table, .reserved = 0, .name = name, .doc = doc };
+const pool = @import("catalogue_pool.zig");
+
+fn info(comptime r: Rule, comptime name: []const u8, comptime doc: []const u8) pool.Entry(rows.RuleInfo) {
+    return .{ .row = .{ .rule = r.id(), .table = if (r.table()) |t| t.id() else no_table, .reserved = 0, .name = .empty, .doc = .empty }, .texts = .{ name, doc } };
 }
 
-pub const catalogue = [_]rows.RuleInfo{
+pub const catalogue = pool.rule_infos;
+
+pub const entries = [_]pool.Entry(rows.RuleInfo){
     info(.header_copy, "header_copy", "the info area begins with a copy of the 32-byte file header; bytes: the copy the file holds"),
     info(.reserved_words, "reserved_words", "the three words after the header copy are 0, 0 and 32; bytes: the 12 bytes the file holds"),
     info(.data_size, "data_size", "the header's data size is the info offset less the data offset; bytes: the word the file holds"),
@@ -136,8 +140,8 @@ pub const catalogue = [_]rows.RuleInfo{
 };
 
 comptime {
-    for (catalogue, 0..) |row, i| {
-        if (row.rule != i) @compileError("the rule catalogue is out of order");
+    for (entries, 0..) |e, i| {
+        if (e.row.rule != i) @compileError("the rule catalogue is out of order");
     }
-    if (catalogue.len != Rule.count) @compileError("the rule catalogue misses a rule");
+    if (entries.len != Rule.count) @compileError("the rule catalogue misses a rule");
 }

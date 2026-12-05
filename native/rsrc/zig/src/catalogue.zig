@@ -2,12 +2,19 @@ const rows = @import("rows.zig");
 const types = @import("types.zig");
 const Table = rows.Table;
 const Standing = rows.Standing;
+const pool = @import("catalogue_pool.zig");
 
-fn tag(comptime fourcc: *const [4:0]u8, comptime body: Table, comptime doc: [:0]const u8) rows.Tag {
-    return .{ .tag = rows.fourcc(fourcc), .body_table = body.id(), .reserved = 0, .name = fourcc, .doc = doc };
+pub const tags = pool.tags;
+pub const type_codes = pool.type_codes;
+pub const link_kinds = pool.link_kinds;
+pub const refnum_kinds = pool.refnum_kinds;
+pub const measure_flavours = pool.measure_flavours;
+
+fn tag(comptime fourcc: *const [4:0]u8, comptime body: Table, comptime doc: []const u8) pool.Entry(rows.Tag) {
+    return .{ .row = .{ .tag = rows.fourcc(fourcc), .body_table = body.id(), .reserved = 0, .name = .empty, .doc = .empty }, .texts = .{ fourcc, doc } };
 }
 
-pub const tags = [_]rows.Tag{
+pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("BDEx", .number_block, "One zero word per block-diagram link entry"),
     tag("BDHP", .@"opaque", "Block-diagram heap in the P encoding"),
     tag("BDHT", .@"opaque", "Listed by the LabVIEW wiki"),
@@ -123,11 +130,11 @@ pub const tags = [_]rows.Tag{
     tag("vers", .version, "Version record in the Mac vers layout"),
 };
 
-fn code(comptime c: types.Code) rows.TypeCode {
-    return .{ .code = @backingInt(c), .shape = @backingInt(types.shapeOf(@backingInt(c))), .standing = @backingInt(Standing.inferred), .reserved = 0, .name = @tagName(c) };
+fn code(comptime c: types.Code) pool.Entry(rows.TypeCode) {
+    return .{ .row = .{ .code = @backingInt(c), .shape = @backingInt(types.shapeOf(@backingInt(c))), .standing = @backingInt(Standing.inferred), .reserved = 0, .name = .empty }, .texts = .{@tagName(c)} };
 }
 
-pub const type_codes = [_]rows.TypeCode{
+pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
     code(.void_type),
     code(.i8),
     code(.i16),
@@ -186,11 +193,11 @@ pub const type_codes = [_]rows.TypeCode{
     code(.untyped),
 };
 
-fn kind(comptime fourcc: *const [4:0]u8, comptime standing: Standing) rows.LinkKind {
-    return .{ .kind = rows.fourcc(fourcc), .standing = @backingInt(standing), .name = fourcc };
+fn kind(comptime fourcc: *const [4:0]u8, comptime standing: Standing) pool.Entry(rows.LinkKind) {
+    return .{ .row = .{ .kind = rows.fourcc(fourcc), .standing = @backingInt(standing), .name = .empty }, .texts = .{fourcc} };
 }
 
-pub const link_kinds = [_]rows.LinkKind{
+pub const link_kind_entries = [_]pool.Entry(rows.LinkKind){
     kind("AXDT", .shape_only),
     kind("AXVT", .shape_only),
     kind("BSVR", .shape_only),
@@ -245,11 +252,11 @@ pub const link_kinds = [_]rows.LinkKind{
     kind("XNXI", .shape_only),
 };
 
-fn named(comptime c: u32, comptime name: [:0]const u8) rows.NamedCode {
-    return .{ .code = c, .standing = @backingInt(Standing.inferred), .name = name };
+fn named(comptime c: u32, comptime name: []const u8) pool.Entry(rows.NamedCode) {
+    return .{ .row = .{ .code = c, .standing = @backingInt(Standing.inferred), .name = .empty }, .texts = .{name} };
 }
 
-pub const refnum_kinds = [_]rows.NamedCode{
+pub const refnum_kind_entries = [_]pool.Entry(rows.NamedCode){
     named(0, "generic"),
     named(1, "data_log"),
     named(2, "byte_stream"),
@@ -281,7 +288,7 @@ pub const refnum_kinds = [_]rows.NamedCode{
     named(34, "tdms_file"),
 };
 
-pub const measure_flavours = [_]rows.NamedCode{
+pub const measure_flavour_entries = [_]pool.Entry(rows.NamedCode){
     named(1, "old_float64_waveform"),
     named(2, "int16_waveform"),
     named(3, "float64_waveform"),

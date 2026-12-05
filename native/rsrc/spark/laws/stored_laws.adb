@@ -5,6 +5,7 @@ with Lw.Rows;      use Lw.Rows;
 with Lw.Types;     use Lw.Types;
 with Lw.Maps;      use Lw.Maps;
 with Lw.Heap_Format;
+with System;
 
 package body Stored_Laws is
 
@@ -332,7 +333,7 @@ package body Stored_Laws is
    begin
       for T in Table_Id loop
          if Layer_Of (T) /= Catalogue and then T /= T_Extent then
-            Tally (C, U64 (Code (T)), U64 (Count_Of (C.Document, T)));
+            Tally (C, U64 (Header_Code (T)), U64 (Count_Of (C.Document, T)));
          end if;
       end loop;
    end Rows_By_Table;
@@ -341,7 +342,7 @@ package body Stored_Laws is
    begin
       for T in Table_Id loop
          if Layer_Of (T) = Catalogue then
-            Tally (C, U64 (Code (T)), U64 (Count_Of (No_Doc, T)));
+            Tally (C, U64 (Header_Code (T)), U64 (Count_Of (No_Doc, T)));
          end if;
       end loop;
    end Catalogue_Rows;
@@ -351,9 +352,9 @@ package body Stored_Laws is
    Enum_Values_Table : constant Table_Id := T_Enum_Value;
 
    type Enum_Row is record
-      Type_Name : Interfaces.C.Strings.chars_ptr;
-      Name      : Interfaces.C.Strings.chars_ptr;
-      Doc_Text  : Interfaces.C.Strings.chars_ptr;
+      Type_Name : Span;
+      Name      : Span;
+      Doc_Text  : Span;
       Value     : unsigned;
       Is_Flag   : unsigned;
    end record with
@@ -368,7 +369,7 @@ package body Stored_Laws is
       Mask := 0;
       Usable := True;
       for K in 0 .. Last (N) loop
-         if Interfaces.C.Strings.Value (E (K).Type_Name) = Values then
+         if Catalogue_Text (E (K).Type_Name) = Values then
             if E (K).Is_Flag /= 0 or else E (K).Value >= Enum_Limit then
                Usable := False;
             else
@@ -439,6 +440,55 @@ package body Stored_Laws is
    end Stored_Enum_Fields_Named;
 
    Word_Bytes : constant := 4;
+
+   Span_Field : constant := 12;
+   Text_Field : constant := 14;
+
+   function Pool_Length return Interfaces.C.size_t is
+      function Pool (D : Doc; Len : access Interfaces.C.size_t) return System.Address with
+        Import, Convention => C, External_Name => "lw_pool";
+      Len  : aliased Interfaces.C.size_t := 0;
+      Bits : constant System.Address := Pool (No_Doc, Len'Access);
+      pragma Unreferenced (Bits);
+   begin
+      return Len;
+   end Pool_Length;
+
+   procedure Catalogue_Spans_In_Pool (C : in out Context) is
+      use Interfaces.C.Strings;
+      Limit : constant U64 := U64 (Pool_Length);
+   begin
+      for T in Table_Id loop
+         if Layer_Of (T) = Catalogue then
+            declare
+               Info : constant Info_Access := Describe (T);
+               N    : U32;
+               Raw  : constant Byte_View_Access := Raw_Rows (No_Doc, T, N);
+            begin
+               for F in 0 .. Natural (Info.Field_Count) - 1 loop
+                  declare
+                     Fi : constant Field_Info := Info.Fields (F);
+                  begin
+                     if Natural (Fi.Kind) = Span_Field or else Natural (Fi.Kind) = Text_Field then
+                        for K in 1 .. U64 (N) loop
+                           declare
+                              Base  : constant U64 := (K - 1) * U64 (Info.Row_Size) + U64 (Fi.Offset);
+                              First : constant U64 := Field_Value (Raw, Base, Word_Bytes);
+                              Len   : constant U64 := Field_Value (Raw, Base + Word_Bytes, Word_Bytes);
+                           begin
+                              if First + Len > Limit then
+                                 Fail (C, T, U32 (K - 1), Value (Fi.Name) & " " & Img (First) & "+" & Img (Len) &
+                                         " lies outside the catalogue pool of " & Img (Limit) & " bytes");
+                              end if;
+                           end;
+                        end loop;
+                     end if;
+                  end;
+               end loop;
+            end;
+         end if;
+      end loop;
+   end Catalogue_Spans_In_Pool;
 
    procedure Stored_Runs_Ascend (C : in out Context) is
       use Interfaces.C.Strings;
@@ -542,6 +592,8 @@ package body Stored_Laws is
        Needs => Tables ([T_Section]), Check => Rows_By_Table'Access, Key => Table_Key, Pins => S (Pins_Rows_By_Table), others => <>),
       (Name => S ("catalogue_rows"), Statement => S ("the number of rows of each catalogue table equals the pinned table"),
        Needs => Tables ([T_Enum_Value]), Finish => Catalogue_Rows'Access, Key => Table_Key, Pins => S (Pins_Catalogue_Rows), others => <>),
+      (Name => S ("catalogue_spans_in_pool"), Statement => S ("every text of a catalogue row lies in the catalogue pool"),
+       Needs => Tables ([T_Enum_Value]), Finish => Catalogue_Spans_In_Pool'Access, others => <>),
       (Name => S ("stored_runs_ascend"), Statement => S ("the runs one field of a stored table owns ascend and do not overlap"),
        Needs => Tables ([T_Section]), Check => Stored_Runs_Ascend'Access, others => <>));
 

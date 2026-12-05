@@ -8,6 +8,7 @@ const constants = @import("constants.zig");
 const cat = @import("heap_catalogue.zig");
 const types_file = @import("types.zig");
 const paths = @import("paths.zig");
+const links_file = @import("links.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const Table = rows.Table;
@@ -111,6 +112,7 @@ pub fn subViMatch(c: *const Ctx, name: []const u8) Match {
     const lists = doc.get(.link_list);
     const sections = doc.get(.section);
     const links = doc.get(.link);
+    const parts = doc.get(.link_part);
     const texts = doc.get(.text);
     var found: u32 = none;
     var count: u32 = 0;
@@ -120,8 +122,10 @@ pub fn subViMatch(c: *const Ctx, name: []const u8) Match {
         const l = lists[s.body];
         for (l.links_first..l.links_first + l.links_count) |k| {
             const link = links[k];
-            if (link.kind != tags.iuvi or link.name_count == 0) continue;
-            const last = texts[link.name_first + link.name_count - 1].text;
+            if (link.kind != tags.iuvi) continue;
+            const link_name = links_file.firstName(parts, link) orelse continue;
+            if (link_name.count == 0) continue;
+            const last = texts[link_name.first + link_name.count - 1].text;
             if (!std.ascii.eqlIgnoreCase(c.pool[last.at..][0..last.len], name)) continue;
             count += 1;
             if (found == none) found = @intCast(k);

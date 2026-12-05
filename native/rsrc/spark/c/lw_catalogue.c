@@ -6,12 +6,28 @@
 
 #include "labwright_rsrc.h"
 
-extern const lw_enum_value lw_schema_enum_values[];
+typedef struct schema_enum_value {
+  const char *type;
+  const char *name;
+  const char *doc;
+  uint32_t value;
+  uint32_t is_flag;
+} schema_enum_value;
+
+extern const schema_enum_value lw_schema_enum_values[];
 extern const uint32_t lw_schema_enum_value_count;
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 
-static const lw_rule_info rules[] = {
+typedef struct rule_text {
+  uint16_t rule;
+  uint16_t table;
+  uint32_t reserved;
+  const char *name;
+  const char *doc;
+} rule_text;
+
+static const rule_text rule_texts[] = {
     {0, LW_T_FILE, 0, "header_copy", "the info area begins with a copy of the 32-byte file header; bytes: the copy the file holds"},
     {1, LW_T_FILE, 0, "reserved_words", "the three words after the header copy are 0, 0 and 32; bytes: the 12 bytes the file holds"},
     {2, LW_T_FILE, 0, "data_size", "the header's data size is the info offset less the data offset; bytes: the word the file holds"},
@@ -71,54 +87,88 @@ static const named type_map_flags[] = {
 
 enum { HEADER_PREFIX = 3 };
 
-static once_flag enum_once = ONCE_FLAG_INIT;
+static once_flag catalogue_once = ONCE_FLAG_INIT;
+static lw_rule_info rule_rows[COUNT(rule_texts)];
 static lw_enum_value *enum_rows;
 static uint32_t enum_count;
+static uint8_t *pool;
+static size_t pool_len;
 
-static void add_private(lw_enum_value *out, uint32_t *at, const char *type, const named *values, size_t n, uint32_t is_flag) {
-  for (size_t i = 0; i < n; i++) out[(*at)++] = (lw_enum_value){type, values[i].name, "", values[i].value, is_flag};
+typedef struct builder {
+  uint8_t *at;
+  size_t len;
+} builder;
+
+static lw_span put(builder *b, const char *text, size_t len, int lower) {
+  lw_span s = {(uint32_t)b->len, (uint32_t)len};
+  if (b->at)
+    for (size_t k = 0; k < len; k++) b->at[b->len + k] = lower ? (uint8_t)tolower((unsigned char)text[k]) : (uint8_t)text[k];
+  b->len += len;
+  return s;
 }
 
-static void build_enums(void) {
-  uint32_t header = lw_schema_enum_value_count;
-  size_t total = header + COUNT(rules) + COUNT(fault_reasons) + COUNT(link_slots) + COUNT(type_map_flags);
-  size_t name_bytes = 0;
-  for (uint32_t i = 0; i < header; i++) name_bytes += strlen(lw_schema_enum_values[i].name) - HEADER_PREFIX + 1;
+static lw_span put_text(builder *b, const char *text) { return put(b, text, strlen(text), 0); }
+
+static void add_private(builder *b, lw_enum_value *out, uint32_t *at, const char *type, const named *values, size_t n, uint32_t is_flag) {
+  lw_span t = put_text(b, type);
+  for (size_t i = 0; i < n; i++) out[(*at)++] = (lw_enum_value){t, put_text(b, values[i].name), {0, 0}, values[i].value, is_flag};
+}
+
+static uint32_t fill(builder *b, lw_enum_value *out) {
+  for (size_t i = 0; i < COUNT(rule_texts); i++)
+    rule_rows[i] = (lw_rule_info){rule_texts[i].rule, rule_texts[i].table, 0, put_text(b, rule_texts[i].name), put_text(b, rule_texts[i].doc)};
+  uint32_t at = 0;
+  lw_span type = {0, 0};
+  const char *last = NULL;
+  for (uint32_t i = 0; i < lw_schema_enum_value_count; i++) {
+    const schema_enum_value *v = &lw_schema_enum_values[i];
+    if (!last || strcmp(last, v->type)) type = put_text(b, v->type);
+    last = v->type;
+    const char *upper = v->name + HEADER_PREFIX;
+    lw_span name = put(b, upper, strlen(upper), 1);
+    out[at++] = (lw_enum_value){type, name, put_text(b, v->doc), v->value, v->is_flag};
+  }
+  lw_span rule_type = put_text(b, "lw_rule");
+  for (size_t i = 0; i < COUNT(rule_texts); i++) out[at++] = (lw_enum_value){rule_type, rule_rows[i].name, rule_rows[i].doc, rule_texts[i].rule, 0};
+  add_private(b, out, &at, "lw_fault_reason", fault_reasons, COUNT(fault_reasons), 0);
+  add_private(b, out, &at, "lw_link_slot", link_slots, COUNT(link_slots), 0);
+  add_private(b, out, &at, "lw_type_map_flags", type_map_flags, COUNT(type_map_flags), 1);
+  return at;
+}
+
+static void build(void) {
+  size_t total = lw_schema_enum_value_count + COUNT(rule_texts) + COUNT(fault_reasons) + COUNT(link_slots) + COUNT(type_map_flags);
   lw_enum_value *out = malloc(total * sizeof *out);
-  char *names = malloc(name_bytes);
-  if (!out || !names) {
+  if (!out) return;
+  builder sizing = {NULL, 0};
+  fill(&sizing, out);
+  builder b = {malloc(sizing.len ? sizing.len : 1), 0};
+  if (!b.at) {
     free(out);
-    free(names);
     return;
   }
-  char *at_name = names;
-  for (uint32_t i = 0; i < header; i++) {
-    const char *upper = lw_schema_enum_values[i].name + HEADER_PREFIX;
-    size_t len = strlen(upper);
-    for (size_t k = 0; k < len; k++) at_name[k] = (char)tolower((unsigned char)upper[k]);
-    at_name[len] = 0;
-    out[i] = lw_schema_enum_values[i];
-    out[i].name = at_name;
-    at_name += len + 1;
-  }
-  uint32_t at = header;
-  for (size_t i = 0; i < COUNT(rules); i++) out[at++] = (lw_enum_value){"lw_rule", rules[i].name, rules[i].doc, rules[i].rule, 0};
-  add_private(out, &at, "lw_fault_reason", fault_reasons, COUNT(fault_reasons), 0);
-  add_private(out, &at, "lw_link_slot", link_slots, COUNT(link_slots), 0);
-  add_private(out, &at, "lw_type_map_flags", type_map_flags, COUNT(type_map_flags), 1);
+  enum_count = fill(&b, out);
   enum_rows = out;
-  enum_count = at;
+  pool = b.at;
+  pool_len = b.len;
+}
+
+const uint8_t *lw_catalogue_pool(size_t *len) {
+  call_once(&catalogue_once, build);
+  *len = pool ? pool_len : 0;
+  return pool;
 }
 
 const void *lw_catalogue_rows(uint16_t table, uint32_t *count) {
   *count = 0;
+  call_once(&catalogue_once, build);
+  if (!pool) return NULL;
   switch (table) {
     case LW_T_RULE:
-      *count = COUNT(rules);
-      return rules;
+      *count = COUNT(rule_rows);
+      return rule_rows;
     case LW_T_ENUM:
-      call_once(&enum_once, build_enums);
-      *count = enum_rows ? enum_count : 0;
+      *count = enum_count;
       return enum_rows;
     default:
       return NULL;

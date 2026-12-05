@@ -3,7 +3,6 @@
 
 #include "labwright_rsrc.h"
 
-#define LW_PTR sizeof(void *)
 #define SZ(S, m) sizeof(((S *)0)->m)
 
 #define FIELD(S, m, T, key, ref, d) {#m, d, (uint16_t)offsetof(S, m), (uint16_t)SZ(S, m), T, key, ref, NULL},
@@ -130,8 +129,6 @@
 
 #define link_FIELDS(F, N, R, E, P)                                                                  \
   F(lw_link, kind, LW_FOURCC, 0, LW_T_LINK_KIND, "the link kind")                            \
-  R(lw_link, name, LW_T_TEXT, "the qualified name, outermost first")                         \
-  F(lw_link, path, LW_ROW, 0, LW_T_LINK_PART, "the part holding its path, or LW_NONE")       \
   R(lw_link, parts, LW_T_LINK_PART, "its whole body in file order")
 
 #define link_part_FIELDS(F, N, R, E, P)                                                             \
@@ -164,8 +161,8 @@
   F(lw_object, depth, LW_U16, 0, LW_NO_TABLE, "how many objects enclose it")                 \
   F(lw_object, carries, LW_CODE, 0, LW_T_TYPE_CODE, "the kind of data it holds or shows")    \
   E(lw_object, carries_basis, LW_U8, 0, LW_NO_TABLE, lw_carries_basis, "lw_carries_basis: how `carries` is known") \
-  F(lw_object, reserved, LW_U16, 0, LW_NO_TABLE, "0")                                        \
-  F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "platform code page; its caption, else its label child's") \
+  F(lw_object, holds_terminals, LW_U16, 0, LW_NO_TABLE, "1 when it carries a list of terminals of its own, whatever its role") \
+  F(lw_object, label, LW_TEXT, 0, LW_NO_TABLE, "text as the file holds it, in the code page of the machine that saved it: its caption, else its label child's; empty when none") \
   F(lw_object, short_text, LW_U32, 0, LW_NO_TABLE, "up to four characters packed, the first in the highest non-zero byte; 0 when none") \
   F(lw_object, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE")                           \
   N(lw_object, colors[0], "background", LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB or LW_NONE")     \
@@ -350,16 +347,20 @@
   N(lw_draw, target_rect[2], "target_right", LW_I32, 0, LW_NO_TABLE, "for an arrow: right edge of what it points at") \
   N(lw_draw, target_rect[3], "target_bottom", LW_I32, 0, LW_NO_TABLE, "for an arrow: bottom edge of what it points at")
 
+#define link_name_FIELDS(F, N, R, E, P) \
+  F(lw_link_name, link, LW_ROW, 0, LW_T_LINK, "the link") \
+  R(lw_link_name, texts, LW_T_TEXT, "the name, outermost first; none when the link has no name")
+
 #define link_path_FIELDS(F, N, R, E, P) \
   F(lw_link_path, link, LW_ROW, 0, LW_T_LINK, "the link") \
+  F(lw_link_path, part, LW_ROW, 0, LW_T_LINK_PART, "the part that holds the path") \
   E(lw_link_path, base, LW_U32, 0, LW_NO_TABLE, lw_path_base, "lw_path_base") \
   R(lw_link_path, parts, LW_T_DERIVED_TEXT, "its components, outermost first") \
   F(lw_link_path, in_vi_lib, LW_U32, 0, LW_NO_TABLE, "1 when it lies under LabVIEW's own library folder")
 
 #define pane_slot_FIELDS(F, N, R, E, P) \
   F(lw_pane_slot, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE when the slot is unused") \
-  F(lw_pane_slot, control, LW_ROW, 0, LW_T_CONTROL, "the control wired to it, or LW_NONE") \
-  F(lw_pane_slot, flags, LW_U32, 0, LW_NO_TABLE, "the slot's flag word in the pane's type")
+  F(lw_pane_slot, control, LW_ROW, 0, LW_T_CONTROL, "the control wired to it, or LW_NONE")
 
 #define summary_FIELDS(F, N, R, E, P) \
   F(lw_summary, name, LW_TEXT, 0, LW_NO_TABLE, "the file's name as it records it, platform code page") \
@@ -396,13 +397,13 @@
 #define named_code_FIELDS(F, N, R, E, P) \
   F(lw_named_code, code, LW_U32, 1, LW_NO_TABLE, "the code") \
   E(lw_named_code, standing, LW_U32, 0, LW_NO_TABLE, lw_standing, "lw_standing") \
-  F(lw_named_code, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
+  F(lw_named_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define primitive_FIELDS(F, N, R, E, P) \
   F(lw_primitive, id, LW_U32, 1, LW_NO_TABLE, "the primResID attribute") \
   E(lw_primitive, standing, LW_U32, 0, LW_NO_TABLE, lw_standing, "lw_standing") \
-  F(lw_primitive, name, LW_CSTR, 0, LW_NO_TABLE, "C string") \
-  F(lw_primitive, basis, LW_CSTR, 0, LW_NO_TABLE, "C string: how the name is known")
+  F(lw_primitive, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool") \
+  F(lw_primitive, basis, LW_TEXT, 0, LW_NO_TABLE, "how the name is known")
 
 #define primitive_terminal_FIELDS(F, N, R, E, P) \
   F(lw_primitive_terminal, id, LW_U32, 0, LW_NO_TABLE, "a key of LW_T_PRIMITIVE, or a diagram class code when by_class is 1") \
@@ -417,47 +418,47 @@
   F(lw_tag, tag, LW_FOURCC, 1, LW_NO_TABLE, "the section tag")                               \
   F(lw_tag, body_table, LW_TABLE_ID, 0, LW_NO_TABLE, "the table that holds a head row of this tag") \
   F(lw_tag, reserved, LW_U16, 0, LW_NO_TABLE, "zero")                                        \
-  F(lw_tag, name, LW_CSTR, 0, LW_NO_TABLE, "C string")                                       \
-  F(lw_tag, doc, LW_CSTR, 0, LW_NO_TABLE, "C string")
+  F(lw_tag, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")                                       \
+  F(lw_tag, doc, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define class_FIELDS(F, N, R, E, P)                                                                 \
   F(lw_class, code, LW_U16, 1, LW_NO_TABLE, "the class code; key with heap, as (heap << 16) | code")                                \
   E(lw_class, heap, LW_U16, 1, LW_NO_TABLE, lw_heap_kind, "lw_heap_kind")                                  \
   E(lw_class, role, LW_U16, 0, LW_NO_TABLE, lw_class_role, "lw_class_role")                                 \
   E(lw_class, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                               \
-  F(lw_class, name, LW_CSTR, 0, LW_NO_TABLE, "as a person reads it") \
-  F(lw_class, key, LW_CSTR, 0, LW_NO_TABLE, "as a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library")
+  F(lw_class, name, LW_TEXT, 0, LW_NO_TABLE, "as a person reads it") \
+  F(lw_class, key, LW_TEXT, 0, LW_NO_TABLE, "as a program names it, lower case with underscores, unique within the heap and unchanged between versions of the library")
 
 #define attribute_FIELDS(F, N, R, E, P)                                                             \
   F(lw_attribute, id, LW_U16, 1, LW_NO_TABLE, "the record id")                               \
   E(lw_attribute, space, LW_U16, 1, LW_NO_TABLE, lw_id_space, "lw_id_space")                              \
   E(lw_attribute, value, LW_U16, 0, LW_NO_TABLE, lw_value_kind, "lw_value_kind")                            \
   E(lw_attribute, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                           \
-  F(lw_attribute, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
+  F(lw_attribute, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define type_code_FIELDS(F, N, R, E, P)                                                             \
   F(lw_type_code, code, LW_U8, 1, LW_NO_TABLE, "the type code")                              \
   E(lw_type_code, shape, LW_U8, 0, LW_NO_TABLE, lw_type_shape, "lw_type_shape")                             \
   E(lw_type_code, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                           \
   F(lw_type_code, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
-  F(lw_type_code, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
+  F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define link_kind_FIELDS(F, N, R, E, P)                                                             \
   F(lw_link_kind, kind, LW_FOURCC, 1, LW_NO_TABLE, "the link kind")                          \
   E(lw_link_kind, standing, LW_U32, 0, LW_NO_TABLE, lw_standing, "lw_standing")                           \
-  F(lw_link_kind, name, LW_CSTR, 0, LW_NO_TABLE, "C string")
+  F(lw_link_kind, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define rule_info_FIELDS(F, N, R, E, P)                                                             \
   P(lw_rule_info, rule, LW_U16, 1, LW_NO_TABLE, "lw_rule", "lw_rule")                                   \
   F(lw_rule_info, table, LW_TABLE_ID, 0, LW_NO_TABLE, "the table whose rows it applies to")       \
   F(lw_rule_info, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
-  F(lw_rule_info, name, LW_CSTR, 0, LW_NO_TABLE, "C string")                                 \
-  F(lw_rule_info, doc, LW_CSTR, 0, LW_NO_TABLE, "C string")
+  F(lw_rule_info, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")                                 \
+  F(lw_rule_info, doc, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define enum_value_FIELDS(F, N, R, E, P)                                                      \
-  F(lw_enum_value, type, LW_CSTR, 0, LW_NO_TABLE, "C string: the enumeration, as lw_field.values names it") \
-  F(lw_enum_value, name, LW_CSTR, 0, LW_NO_TABLE, "C string: the value without the LW_ prefix, in lower case") \
-  F(lw_enum_value, doc, LW_CSTR, 0, LW_NO_TABLE, "C string: the header's comment for the value, or empty") \
+  F(lw_enum_value, type, LW_TEXT, 0, LW_NO_TABLE, "the enumeration, as lw_field.values names it") \
+  F(lw_enum_value, name, LW_TEXT, 0, LW_NO_TABLE, "the value without the LW_ prefix, in lower case") \
+  F(lw_enum_value, doc, LW_TEXT, 0, LW_NO_TABLE, "the header's comment for the value, or empty") \
   F(lw_enum_value, value, LW_U32, 0, LW_NO_TABLE, "the value") \
   F(lw_enum_value, is_flag, LW_U32, 0, LW_NO_TABLE, "1 when the enumeration's values are bits to be combined")
 
@@ -710,7 +711,7 @@ TABLE(heap_types, lw_heap_types, 36)
 TABLE(data_space, lw_data_space, 20)
 TABLE(data_slot, lw_data_slot, 20)
 TABLE(link_list, lw_link_list, 44)
-TABLE(link, lw_link, 24)
+TABLE(link, lw_link, 12)
 TABLE(link_part, lw_link_part, 28)
 TABLE(text_block, lw_text_block, 48)
 TABLE(number_block, lw_number_block, 28)
@@ -751,30 +752,39 @@ TABLE(draw, lw_draw, 56)
 #define derived_text_FIELDS(F, N, R, E, P) F(lw_text, text, LW_TEXT, 0, LW_NO_TABLE, "platform code page")
 TABLE(derived_word, lw_word, 4)
 TABLE(derived_text, lw_text, 8)
-TABLE(link_path, lw_link_path, 20)
-TABLE(pane_slot, lw_pane_slot, 12)
+TABLE(link_name, lw_link_name, 12)
+TABLE(link_path, lw_link_path, 24)
+TABLE(pane_slot, lw_pane_slot, 8)
 TABLE(summary, lw_summary, 40)
 TABLE(coverage, lw_coverage, 12)
 TABLE(object_text, lw_object_text, 16)
 TABLE(label, lw_label, 24)
 TABLE(text_run, lw_text_run, 8)
-TABLE(tag, lw_tag, 8 + 2 * LW_PTR)
-TABLE(class, lw_class, 8 + 2 * LW_PTR)
-TABLE(attribute, lw_attribute, 8 + LW_PTR)
-TABLE(type_code, lw_type_code, 8 + LW_PTR)
-TABLE(link_kind, lw_link_kind, 8 + LW_PTR)
-TABLE(named_code, lw_named_code, 8 + LW_PTR)
-TABLE(primitive, lw_primitive, 8 + 2 * LW_PTR)
+TABLE(tag, lw_tag, 24)
+TABLE(class, lw_class, 24)
+TABLE(attribute, lw_attribute, 16)
+TABLE(type_code, lw_type_code, 16)
+TABLE(link_kind, lw_link_kind, 16)
+TABLE(named_code, lw_named_code, 16)
+TABLE(primitive, lw_primitive, 24)
 TABLE(primitive_terminal, lw_primitive_terminal, 16)
-TABLE(rule_info, lw_rule_info, 8 + 2 * LW_PTR)
-TABLE(enum_value, lw_enum_value, 8 + 3 * LW_PTR)
+TABLE(rule_info, lw_rule_info, 24)
+TABLE(enum_value, lw_enum_value, 32)
 
 #define COUNT(a) ((uint16_t)(sizeof(a) / sizeof((a)[0])))
+
+typedef struct lw_schema_enum_value {
+  const char *type;
+  const char *name;
+  const char *doc;
+  uint32_t value;
+  uint32_t is_flag;
+} lw_schema_enum_value;
 
 #define VALUE(e, c, d) {&#e[0 * sizeof(enum e)], #c, d, (uint32_t)(c), 0},
 #define BIT(e, c, d) {&#e[0 * sizeof(enum e)], #c, d, (uint32_t)(c), 1},
 
-__attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[] = {
+__attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_values[] = {
     VALUE(lw_status, LW_OK, "")
     VALUE(lw_status, LW_NOT_RSRC, "the bytes are not an RSRC file, nor a PNG that carries one")
     VALUE(lw_status, LW_TOO_LARGE, "a size in the file exceeds what the library will allocate")
@@ -805,7 +815,6 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_field_type, LW_ROW, "uint32_t row of the table in lw_field.refers, or LW_NONE")
     VALUE(lw_field_type, LW_ROWS, "uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x")
     VALUE(lw_field_type, LW_CODE, "an integer whose values are the keys of the catalogue table in lw_field.refers")
-    VALUE(lw_field_type, LW_CSTR, "const char *, in catalogue rows only")
     VALUE(lw_wrapper, LW_WRAPPER_NONE, "")
     VALUE(lw_wrapper, LW_WRAPPER_PNG, "")
     VALUE(lw_record_shape, LW_RECORD_OBJECT, "opens an object. value: its oid. extent: its class code")
@@ -908,7 +917,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_node_kind, LW_NODE_CONSTANT, "what: row of LW_T_CONSTANT")
     VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL, "a call into a shared library: see `text` and `path`")
     VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL, "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE")
-    VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL. variant: lw_border_kind")
+    VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kind")
     VALUE(lw_direction, LW_DIRECTION_UNKNOWN, "")
     VALUE(lw_direction, LW_SOURCE, "")
     VALUE(lw_direction, LW_SINK, "")
@@ -1008,7 +1017,6 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     BIT(lw_object_flags, LW_OBJECT_READ_LINES, "")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_HELP, "its description")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_TIP, "its tip strip")
-    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_CAPTION, "a caption shown in place of its label")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_FORMAT, "a format string for its value")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_PLOT_NAME, "")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_SYMBOL, "the function a foreign call names")
@@ -1117,7 +1125,8 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_DRAW, "draw", draw, lw_draw, LW_DERIVED, "what a viewer shows, in the order to paint it, for each diagram and each panel")
     INFO(LW_T_DERIVED_WORD, "derived_word", derived_word, lw_word, LW_DERIVED, "lists of numbers owned by rows of derived tables")
     INFO(LW_T_DERIVED_TEXT, "derived_text", derived_text, lw_text, LW_DERIVED, "lists of texts owned by rows of derived tables")
-    INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's file is, as path components")
+    INFO(LW_T_LINK_NAME, "link_name", link_name, lw_link_name, LW_DERIVED, "what each dependency is called")
+    INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's files are, as path components")
     INFO(LW_T_PANE_SLOT, "pane_slot", pane_slot, lw_pane_slot, LW_DERIVED, "the terminals of the connector pane")
     INFO(LW_T_SUMMARY, "summary", summary, lw_summary, LW_DERIVED, "one row: what the file is")
     INFO(LW_T_COVERAGE, "coverage", coverage, lw_coverage, LW_DERIVED, "per section, how much of it the library understands")

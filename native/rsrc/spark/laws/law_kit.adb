@@ -12,7 +12,7 @@ package body Law_Kit is
 
    function Count_Of (D : Doc; T : Table_Id) return U32 is
       N : aliased unsigned := 0;
-      P : constant Byte_View_Access := Raw (D, unsigned_short (Code (T)), N'Access);
+      P : constant Byte_View_Access := Raw (D, unsigned_short (Header_Code (T)), N'Access);
    begin
       return (if P = null then 0 else U32 (N));
    end Count_Of;
@@ -27,7 +27,7 @@ package body Law_Kit is
 
    function Raw_Rows (D : Doc; T : Table_Id; Count : out U32) return Byte_View_Access is
       N : aliased unsigned := 0;
-      P : constant Byte_View_Access := Raw ((if Layer_Of (T) = Catalogue then No_Doc else D), unsigned_short (Code (T)), N'Access);
+      P : constant Byte_View_Access := Raw ((if Layer_Of (T) = Catalogue then No_Doc else D), unsigned_short (Header_Code (T)), N'Access);
    begin
       Count := (if P = null then 0 else U32 (N));
       return P;
@@ -39,16 +39,16 @@ package body Law_Kit is
 
       function Get (C : Context; Count : out U32) return Row_Access is
          N : aliased unsigned := 0;
-         P : constant Row_Access := Get_Raw ((if Layer_Of (Table) = Catalogue then No_Doc else C.Document), unsigned_short (Code (Table)), N'Access);
+         P : constant Row_Access := Get_Raw ((if Layer_Of (Table) = Catalogue then No_Doc else C.Document), unsigned_short (Header_Code (Table)), N'Access);
       begin
          Count := (if P = null then 0 else U32 (N));
          return P;
       end Get;
    end Rows_Of;
 
-   function Text (C : Context; Content : Span) return String is
+   function Pool_Text (D : Doc; Content : Span) return String is
       Len : aliased size_t := 0;
-      P   : constant Byte_View_Access := Pool (C.Document, Len'Access);
+      P   : constant Byte_View_Access := Pool (D, Len'Access);
    begin
       if P = null or else Content.Len = 0 or else U64 (Content.First) + U64 (Content.Len) > U64 (Len) then
          return "";
@@ -58,7 +58,11 @@ package body Law_Kit is
             R (K) := Character'Val (P (U64 (Content.First) + U64 (K - 1)));
          end loop;
       end return;
-   end Text;
+   end Pool_Text;
+
+   function Text (C : Context; Content : Span) return String is (Pool_Text (C.Document, Content));
+
+   function Catalogue_Text (Content : Span) return String is (Pool_Text (No_Doc, Content));
 
    procedure Record_Failure (C : in out Context; Where : String; Message : String) is
       St : State renames States (C.Law);
@@ -151,9 +155,9 @@ package body Law_Kit is
    end Fourcc;
 
    type Enum_Row is record
-      Type_Name : chars_ptr;
-      Name      : chars_ptr;
-      Doc_Text  : chars_ptr;
+      Type_Name : Span;
+      Name      : Span;
+      Doc_Text  : Span;
       Value     : unsigned;
       Is_Flag   : unsigned;
    end record with
@@ -167,9 +171,9 @@ package body Law_Kit is
    begin
       Found := False;
       for K in 0 .. Row_Index (N) - 1 loop
-         if U64 (E (K).Value) = Value and then Interfaces.C.Strings.Value (E (K).Type_Name) = Type_Name then
+         if U64 (E (K).Value) = Value and then Catalogue_Text (E (K).Type_Name) = Type_Name then
             Found := True;
-            return Interfaces.C.Strings.Value (E (K).Name);
+            return Catalogue_Text (E (K).Name);
          end if;
       end loop;
       return "";
@@ -190,8 +194,8 @@ package body Law_Kit is
                return (if Found then Name else Img (Key));
             end;
          when Table_Key =>
-            if Key <= U64 (Table_Id'Pos (Table_Id'Last)) then
-               return Table_Name (Table_Id'Val (Natural (Key)));
+            if Key < U64 (Table_Count) then
+               return Value (Describe (unsigned_short (Key)).Table);
             end if;
             return Img (Key);
          when Number_Key =>

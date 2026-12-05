@@ -11,7 +11,7 @@ const Table = rows.Table;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u32) { help, tip, caption, format, plot_name, symbol, method, item_label, item };
+pub const Kind = enum(u32) { help, tip, format, plot_name, symbol, method, item_label, item };
 
 pub const LabelFlags = struct {
     pub const hidden = 1;

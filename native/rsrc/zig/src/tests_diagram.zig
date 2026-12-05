@@ -434,7 +434,7 @@ test "the primitive catalogues are read with no document" {
     const ps: [*]const rows.Primitive = @ptrCast(@alignCast(abi.lw_rows(null, Table.primitive.id(), &n).?));
     var found = false;
     for (ps[0..n]) |p| {
-        if (p.id == add_id) found = std.mem.eql(u8, std.mem.span(p.name), "Add");
+        if (p.id == add_id) found = std.mem.eql(u8, abi.catalogueText(p.name), "Add");
     }
     try testing.expect(found);
     try testing.expectEqual(add_id, ps[abi.lw_find(null, Table.primitive.id(), add_id)].id);
@@ -987,11 +987,11 @@ test "a diagram is painted with its wires before its nodes, and every class has 
     try testing.expect(wire_at.? < first_node.?);
     const classes = @import("heap_catalogue.zig").classes;
     for (classes, 0..) |a, i| {
-        try testing.expect(std.mem.len(a.key) != 0);
+        try testing.expect(a.key.len != 0);
         for (classes[i + 1 ..]) |b| {
-            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, std.mem.span(a.key), std.mem.span(b.key)));
+            if (a.heap == b.heap) try testing.expect(!std.mem.eql(u8, abi.catalogueText(a.key), abi.catalogueText(b.key)));
         }
-        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", std.mem.span(a.key));
+        if (a.heap == 0 and a.code == class.case_structure) try testing.expectEqualStrings("case_structure", abi.catalogueText(a.key));
     }
 }
 

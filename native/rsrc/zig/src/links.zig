@@ -9,6 +9,15 @@ const Out = types.Out;
 
 pub const PartKind = enum(u16) { name, path, text, number, words, skip, _ };
 
+pub const Name = struct { first: u32, count: u32 };
+
+pub fn firstName(parts: []const rows.LinkPart, link: rows.Link) ?Name {
+    for (parts[link.parts_first..][0..link.parts_count]) |p| {
+        if (p.kind == @backingInt(PartKind.name)) return .{ .first = p.value, .count = p.extent };
+    }
+    return null;
+}
+
 pub const Framing = enum { name, path, pascal_padded, pascal, counted, number, words, skip };
 
 pub const Slot = enum(u16) {
@@ -547,16 +556,7 @@ fn one(c: *Cursor, terminator: usize) Error!void {
     try c.entryBody(kind);
     if (c.at > terminator) return error.Stop;
     const parts = c.b.link_part.items[parts_first..];
-    var link: rows.Link = .{ .kind = kind, .name_first = @intCast(c.b.text.items.len), .name_count = 0, .path = rows.none, .parts_first = parts_first, .parts_count = @intCast(parts.len) };
-    for (parts) |p| if (p.kind == @backingInt(PartKind.name)) {
-        link.name_first = p.value;
-        link.name_count = p.extent;
-        break;
-    };
-    for (parts, 0..) |p, i| if (p.kind == @backingInt(PartKind.path)) {
-        link.path = parts_first + @as(u32, @intCast(i));
-        break;
-    };
+    const link: rows.Link = .{ .kind = kind, .parts_first = parts_first, .parts_count = @intCast(parts.len) };
     try c.b.link.append(gpa, link);
 }
 

@@ -80,6 +80,11 @@ fn computeCoverage(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, d.get(.extent), innerUndecoded));
 }
 
+pub fn catalogueText(s: Span) []const u8 {
+    const bytes = enums.catalogueBytes() orelse return &.{};
+    return bytes[s.at..][0..s.len];
+}
+
 fn mut(doc: *const Doc) *Doc {
     return @constCast(doc);
 }
@@ -150,7 +155,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         .object, .reference => mut(d).objects_once.run(mut(d), computeObjects),
         .extent => mut(d).extents_once.run(mut(d), computeExtents),
         .coverage => mut(d).coverage_once.run(mut(d), computeCoverage),
-        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_path, .pane_slot, .summary, .object_text, .label, .text_run => {
+        .node, .terminal, .wire, .wire_end, .wire_segment, .structure, .frame, .case_range, .constant, .control, .draw, .derived_word, .derived_text, .link_name, .link_path, .pane_slot, .summary, .object_text, .label, .text_run => {
             mut(d).objects_once.run(mut(d), computeObjects);
             mut(d).graph_once.run(mut(d), computeGraph);
         },
@@ -162,7 +167,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
 }
 
 pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
-    const bytes = if (doc) |d| d.poolBytes() else &.{};
+    const bytes = if (doc) |d| d.poolBytes() else enums.catalogueBytes() orelse &.{};
     if (len) |l| l.* = bytes.len;
     return if (bytes.len == 0) null else bytes.ptr;
 }

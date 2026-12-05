@@ -840,7 +840,13 @@ static const char *rule_name(uint32_t rule) {
   uint32_t n = 0;
   const lw_rule_info *rules = lw_rows(NULL, LW_T_RULE, &n);
   for (uint32_t i = 0; i < n; i++)
-    if (rules[i].rule == rule) return rules[i].name;
+    if (rules[i].rule == rule) {
+      static char name[256];
+      size_t len = 0;
+      const uint8_t *pool = lw_pool(NULL, &len);
+      snprintf(name, sizeof name, "%.*s", (int)rules[i].name.len, (const char *)pool + rules[i].name.at);
+      return name;
+    }
   return "?";
 }
 
@@ -914,11 +920,15 @@ static int bytes_record(const uint8_t *row) {
 }
 
 static void dump_doc(const lw_doc *doc, const char *name) {
-  size_t pool_len = 0;
-  const uint8_t *pool = lw_pool(doc, &pool_len);
+  size_t doc_pool_len = 0, catalogue_pool_len = 0;
+  const uint8_t *doc_pool = lw_pool(doc, &doc_pool_len);
+  const uint8_t *catalogue_pool = lw_pool(NULL, &catalogue_pool_len);
   printf("document %s\n", name);
   for (uint16_t t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
+    const int in_catalogue = info->layer == LW_CATALOGUE;
+    const uint8_t *pool = in_catalogue ? catalogue_pool : doc_pool;
+    size_t pool_len = in_catalogue ? catalogue_pool_len : doc_pool_len;
     uint32_t n = 0;
     const uint8_t *rows = lw_rows(doc, t, &n);
     printf("table %s rows %u\n", info->table, n);
@@ -998,12 +1008,6 @@ static void dump_doc(const lw_doc *doc, const char *name) {
               memcpy(&u32, v, 4);
             printf("%u", u32);
             break;
-          case LW_CSTR: {
-            const char *c;
-            memcpy(&c, v, sizeof c);
-            print_text((const uint8_t *)c, (uint32_t)strlen(c));
-            break;
-          }
           case LW_SPAN:
           case LW_UNDECODED:
           case LW_TEXT:
@@ -1063,23 +1067,59 @@ static int dump(const char *path) {
   return 0;
 }
 
+static const uint8_t *catalogue_pool;
+static size_t catalogue_pool_len;
+
+static int same_text(lw_span a, lw_span b) {
+  return a.len == b.len && !memcmp(catalogue_pool + a.at, catalogue_pool + b.at, a.len);
+}
+
+static int is_text(lw_span a, const char *b) {
+  return a.len == strlen(b) && !memcmp(catalogue_pool + a.at, b, a.len);
+}
+
+static int catalogue_spans_in_pool(void) {
+  int bad = 0;
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    const lw_table_info *info = lw_describe(t);
+    if (info->layer != LW_CATALOGUE) continue;
+    uint32_t n = 0;
+    const uint8_t *rows = lw_rows(NULL, t, &n);
+    for (uint32_t r = 0; r < n; r++)
+      for (uint16_t i = 0; i < info->field_count; i++) {
+        const lw_field *f = &info->fields[i];
+        if (f->type != LW_TEXT && f->type != LW_SPAN) continue;
+        lw_span s;
+        memcpy(&s, rows + (size_t)r * info->row_size + f->offset, sizeof s);
+        if ((uint64_t)s.at + s.len > catalogue_pool_len) {
+          fprintf(stderr, "%s row %u: %s lies outside the catalogue pool\n", info->table, r, f->name);
+          bad = 1;
+        }
+      }
+  }
+  return bad;
+}
+
 static int check_enums(void) {
   uint32_t n = 0;
+  catalogue_pool = lw_pool(NULL, &catalogue_pool_len);
+  if (catalogue_spans_in_pool()) return 1;
   const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
   int bad = 0;
   for (uint32_t i = 0; i < n; i++) {
     uint32_t first = i;
-    while (first > 0 && !strcmp(values[first - 1].type, values[i].type)) first--;
+    while (first > 0 && same_text(values[first - 1].type, values[i].type)) first--;
     for (uint32_t j = 0; j < first; j++)
-      if (!strcmp(values[j].type, values[i].type)) {
-        fprintf(stderr, "the values of %s are not contiguous\n", values[i].type);
+      if (same_text(values[j].type, values[i].type)) {
+        fprintf(stderr, "the values of %.*s are not contiguous\n", (int)values[i].type.len, (const char *)catalogue_pool + values[i].type.at);
         bad = 1;
       }
     if (values[i].is_flag != values[first].is_flag) bad = 1;
     int repeated = 0;
     for (uint32_t j = first; j < i; j++) repeated |= values[j].value == values[i].value;
     if (values[i].is_flag ? (values[i].value == 0 || repeated) : values[i].value != i - first) {
-      fprintf(stderr, "%s.%s has the value %u\n", values[i].type, values[i].name, values[i].value);
+      fprintf(stderr, "%.*s.%.*s has the value %u\n", (int)values[i].type.len, (const char *)catalogue_pool + values[i].type.at, (int)values[i].name.len,
+              (const char *)catalogue_pool + values[i].name.at, values[i].value);
       bad = 1;
     }
   }
@@ -1089,7 +1129,7 @@ static int check_enums(void) {
       const char *e = info->fields[f].values;
       if (!e) continue;
       uint32_t i = 0;
-      while (i < n && strcmp(values[i].type, e)) i++;
+      while (i < n && !is_text(values[i].type, e)) i++;
       if (i == n) {
         fprintf(stderr, "%s.%s names the enumeration %s, which LW_T_ENUM does not list\n", info->table, info->fields[f].name, e);
         bad = 1;
