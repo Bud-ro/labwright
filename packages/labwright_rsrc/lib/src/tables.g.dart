@@ -3,7 +3,7 @@
 part of '../labwright_rsrc.dart';
 
 /// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 18;
+const int lwAbiVersion = 19;
 
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
@@ -364,6 +364,17 @@ enum LwDigestForm {
   const LwDigestForm(this.value);
   final int value;
   static LwDigestForm of(int value) => values[value];
+}
+
+/// The values of `lw_save_status`.
+extension type const LwSaveStatus(int bits) {
+  /// Saved by an evaluation copy: its pictures carry a watermark.
+  static const evaluation = LwSaveStatus(134217728);
+
+  /// Saved by a student copy: its pictures carry a watermark.
+  static const student = LwSaveStatus(268435456);
+  bool has(LwSaveStatus flag) => bits & flag.bits != 0;
+  LwSaveStatus operator |(LwSaveStatus other) => LwSaveStatus(bits | other.bits);
 }
 
 /// The values of `lw_type_ref_form`.
@@ -863,7 +874,10 @@ enum LwObjectTextKind {
   /// The function a foreign call names.
   symbol(5),
   method(6),
-  itemLabel(7);
+  itemLabel(7),
+
+  /// One item of an enum or ring, in order; one row per item.
+  item(8);
 
   const LwObjectTextKind(this.value);
   final int value;
@@ -5303,7 +5317,7 @@ final class LwSaveRecordRows extends LwRows {
   /// The saving version.
   int version(int i) => _u32[i * 22 + 1];
 
-  /// Status bits.
+  /// Values: [LwSaveStatus].
   int statusFlags(int i) => _u32[i * 22 + 2];
 
   /// Option bits.
@@ -5405,8 +5419,8 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   /// The saving version.
   int get version => _r.$1.version(_r.$2);
 
-  /// Status bits.
-  int get statusFlags => _r.$1.statusFlags(_r.$2);
+  /// Values: [LwSaveStatus].
+  LwSaveStatus get statusFlags => LwSaveStatus(_r.$1.statusFlags(_r.$2));
 
   /// Option bits.
   int get optionFlags => _r.$1.optionFlags(_r.$2);
