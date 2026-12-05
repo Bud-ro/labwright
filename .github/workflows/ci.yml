@@ -152,6 +152,10 @@ jobs:
       - name: native conformance
         run: native/rsrc/conformance/run.sh corpus/vi
 
+      - name: native corpus laws
+        working-directory: native/rsrc/zig
+        run: zig build laws -- "$GITHUB_WORKSPACE/corpus/vi"
+
       - uses: alire-project/setup-alire@v6
         with:
           version: 2.1.1
@@ -164,6 +168,14 @@ jobs:
       - name: SPARK dumps equal to Zig's
         working-directory: native/rsrc/spark
         run: alr -n exec -- ./compare_dumps.sh "$GITHUB_WORKSPACE/corpus/vi"
+
+      - name: SPARK corpus laws
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ./laws.sh "$GITHUB_WORKSPACE/corpus/vi"
+
+      - name: SPARK laws equal to Zig's
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ./compare_laws.sh "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: corpus tests
         shell: bash
