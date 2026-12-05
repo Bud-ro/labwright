@@ -63,6 +63,7 @@ pub const class = struct {
     pub const root = 0x7e;
     pub const property_node = 0x8c;
     pub const format_into_string = 0x93;
+    pub const io_name = 0x94;
     pub const case_selector_label = 0x95;
     pub const replace_array_subset = 0xb9;
     pub const variant = 0xc2;

@@ -235,6 +235,15 @@ fn drawRowsSayWhat(ctx: *Ctx) void {
     }
 }
 
+fn selectorStripsOnStructures(ctx: *Ctx) void {
+    const o = ctx.rows(.object);
+    for (ctx.rows(.draw), 0..) |d, i| {
+        if (d.part != c.LW_PART_STRIP) continue;
+        const p = o[d.object].parent;
+        if (p == law.none or o[p].role != c.LW_ROLE_STRUCTURE) ctx.fail(.draw, @intCast(i), "a strip of object {d}, which no structure holds", .{d.object});
+    }
+}
+
 fn linkPathsNameLinks(ctx: *Ctx) void {
     const links = ctx.rows(.link);
     const parts = ctx.rows(.link_part);
@@ -410,6 +419,7 @@ pub const laws = [_]law.Law{
     .{ .name = "constant_elements_owned", .statement = "only an array constant has elements, as many as the product of its dimensions, and they stand for no object", .needs = &.{ .constant, .derived_word }, .check = constantElementsOwned },
     .{ .name = "draw_rows_grouped", .statement = "the draw rows of each diagram and panel are contiguous, the diagrams first", .needs = &.{ .draw, .object }, .check = drawRowsGrouped },
     .{ .name = "draw_rows_say_what", .statement = "a draw row names a wire exactly when it is a wire terminal square, a glyph only when it is a glyph, and a target only when it is an arrow", .needs = &.{.draw}, .check = drawRowsSayWhat },
+    .{ .name = "selector_strips_on_structures", .statement = "a selector label strip is drawn only for a label a structure holds", .needs = &.{ .draw, .object }, .check = selectorStripsOnStructures },
     .{ .name = "link_paths_name_links", .statement = "there is one link path per path part of a link, in link and part order", .needs = &.{ .link, .link_part, .link_path }, .check = linkPathsNameLinks },
     .{ .name = "link_names_name_links", .statement = "there is one link name per link, in link order, holding the texts of its first name part, none when it has none", .needs = &.{ .link, .link_part, .link_name }, .check = linkNamesNameLinks },
     .{ .name = "basic_snippet_routes", .statement = "the wires of the snippet basic.png run along the segments pinned for it", .needs = &.{.wire_segment}, .check = basicSnippetRoutes, .finish = basicSnippetRoutesFinish },

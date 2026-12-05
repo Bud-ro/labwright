@@ -242,6 +242,7 @@ fn scaffolding(c: *const Ctx, r: u32) bool {
     const code = c.code(r);
     if (code == class.chrome or code == class.pane or code == class.polymorphic_selector) return true;
     if (code == class.connector_terminal and c.bounds(r) == null) return true;
+    if (code == class.io_name and c.parent(r) != none and c.code(c.parent(r)) == class.refnum) return true;
     if (code == class.numeric_display or code == class.control_part or code == class.terminal_cluster or code == class.item_list) {
         var p = c.parent(r);
         var depth: u32 = 0;
@@ -639,7 +640,7 @@ fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
     const c = s.c;
     if (s.flags[r] & Flags.wire_terminal != 0) return .wire_terminal;
     const code = c.code(r);
-    if (code == class.case_selector_label) return .selector;
+    if (code == class.case_selector_label) return if (selectsFrame(c, r)) .selector else .label;
     if (code == class.text_label) return .label;
     return switch (role(c, r)) {
         .decoration => .decoration,
@@ -647,6 +648,11 @@ fn phaseOf(s: *const State, visible: []const bool, r: u32) Phase {
         .wire => if (code == class.signal and s.w.wire_of[r] != none and visible[s.w.wire_of[r]]) .wire else .wire_object,
         else => .solid,
     };
+}
+
+fn selectsFrame(c: *const Ctx, r: u32) bool {
+    const p = c.parent(r);
+    return p != none and role(c, p) == .structure;
 }
 
 fn chromeRank(code: u16) u8 {
