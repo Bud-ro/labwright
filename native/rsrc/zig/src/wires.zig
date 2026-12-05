@@ -100,7 +100,7 @@ fn fill(x: *const attach.Index, ends: *Ends) void {
         const e = ends.rows[i];
         const constant = x.constantBounds(e);
         ends.rect[i] = x.terminalBounds(e) orelse constant;
-        ends.point[i] = x.pointFrom(ends.rect[i], e);
+        ends.point[i] = x.pointFrom(ends.rect[i], e) orelse x.primitiveAttach(e);
         ends.alt[i] = if (x.constantElementBounds(e)) |elem| (if (ends.point[i] == null) null else x.pointFrom(elem, e)) else null;
         ends.strip[i] = x.stripTarget(e, ends.rect[i], ends.point[i]);
         ends.anchor[i] = constant orelse x.c.boundedOwnerBounds(e);

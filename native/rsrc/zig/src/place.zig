@@ -436,50 +436,6 @@ const Placer = struct {
         }
     }
 
-    fn walkedStub(p: *Placer, wire: rows.Wire, r: *const route.Two, has_points: bool, bends: *route.Bends) error{OutOfMemory}!void {
-        if (has_points or r.point_count < three_points or r.direction == null or r.n_lengths != r.point_count - 2 or wire.ends_count != 2) return;
-        const he = p.end(wire, 0).object;
-        const head = p.x.primitiveAttach(he) orelse return;
-        if (p.meetsOf(wire, 0)) |m| if (m.positive()) return;
-        if (!route.walkBends(r, head, bends)) return;
-        const pts = bends.slice();
-        const last = pts[pts.len - 1];
-        const ch = bends.closing_horizontal;
-        const s = bends.closing_sign;
-        const arrival = if (ch) last.y else last.x;
-        var terminus: ?i32 = null;
-        const fe = p.end(wire, 1).object;
-        const far_meets = p.meetsOf(wire, 1);
-        if (far_meets != null and far_meets.?.positive()) {
-            const f = far_meets.?;
-            const cross = if (ch) f.top +% @divTrunc(f.bottom -% f.top, 2) else f.left +% @divTrunc(f.right -% f.left, 2);
-            if (cross == arrival) terminus = if (ch) (if (s > 0) f.left -% 1 else f.right) else (if (s > 0) f.top -% 1 else f.bottom);
-        } else {
-            var far_cross: ?i32 = null;
-            if (p.x.primitiveTerminal(fe)) |t| far_cross = if (ch) t.y else t.x;
-            if (far_cross == null) {
-                if (p.x.dcoChild(fe)) |d| {
-                    const cross = if (ch) d.centre.y else d.centre.x;
-                    if (cross == arrival) far_cross = cross;
-                }
-            }
-            const fo = p.owner(fe);
-            const far_box: ?Rect = if (fo == none) null else p.c.bounds(fo);
-            if (far_cross != null and far_cross.? == arrival and far_box != null) {
-                const b = far_box.?;
-                terminus = if (p.inkEdge(fo, ch, arrival, s)) |edge| edge -% s else if (s > 0) (if (ch) b.left else b.top) -% 1 else (if (ch) b.right else b.bottom);
-            }
-        }
-        const t = terminus orelse return;
-        const behind = (t -% (if (ch) last.x else last.y)) *% s < 0;
-        if (behind and p.inkEdge(p.owner(fe), ch, arrival, s) == null) return;
-        p.tipsAt(0, 1, .stub_walked);
-        p.tips[1].heading = axisStep(ch, s);
-        try p.startLeg();
-        try p.legs.appendSlice(gpa, pts);
-        try p.legs.append(gpa, if (ch) .{ .x = t, .y = last.y } else .{ .x = last.x, .y = t });
-    }
-
     fn coveredStub(p: *Placer, wire: rows.Wire, r: *const route.Two, has_points: bool, bends: *route.Bends) error{OutOfMemory}!void {
         if (has_points or r.point_count < four_points or r.direction == null or r.n_lengths != r.point_count - 2 or wire.ends_count != 2) return;
         for ([_][2]usize{ .{ 0, 1 }, .{ 1, 0 } }) |pair| {
@@ -718,7 +674,6 @@ pub fn finish(c: *const Ctx, x: *const attach.Index, w: *wires.Out, drawn: []con
                     const has_points = path.kind == .points;
                     try p.straightStub(wire.*, two);
                     if (p.starts.items.len == 0) try p.threePointStub(wire.*, two);
-                    if (p.starts.items.len == 0) try p.walkedStub(wire.*, two, has_points, bends);
                     if (p.starts.items.len == 0) try p.coveredStub(wire.*, two, has_points, bends);
                     if (p.starts.items.len == 0) try p.containerFaceStub(wire.*, two);
                     stub = p.starts.items.len != 0;
