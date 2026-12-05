@@ -268,8 +268,50 @@ is
       Fault_Count      : in out U64;
       Dropped          : in out All_Bytes;
       Renumber         : in out All_Words;
+      Store            : in out All_Bytes;
+      Store_Len        : U64;
+      Where            : in out All_Words;
+      File_Kind        : U32;
+      Inner            : All_Words;
+      Inner_Len        : U64;
+      Version          : in out All_Words;
       State            : out U32)
    with Export, Convention => C, External_Name => "lw_spark_convert";
+
+   procedure Room
+     (Sections      : All_Sections;
+      Section_Count : U64;
+      Opaques       : All_Opaques;
+      Opaque_Count  : U64;
+      Need          : in out All_Words;
+      Widest        : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_room";
+
+   procedure Declared_Extents
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Type_Dev         : in out All_Words;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
+      Sec_At           : in out All_Words;
+      Marks            : in out All_Extents;
+      Mark_Cap         : U64;
+      Mark_Count       : in out U64;
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_declared_extents";
 
    procedure Validate
      (File_Count      : U64;
@@ -324,6 +366,9 @@ is
       Heap_Types_Count : U64;
       Pool             : All_Bytes;
       Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
       Owned            : in out All_Bytes;
       Type_Dev         : in out All_Words;
       Refused          : out U32;
@@ -351,6 +396,9 @@ is
       Deviation_Count  : U64;
       Pool             : All_Bytes;
       Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
       Target           : in out All_Bytes;
       Target_Cap       : U64;
       Total            : out U64;

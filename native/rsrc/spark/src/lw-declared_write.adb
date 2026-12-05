@@ -1,0 +1,266 @@
+package body Lw.Declared_Write is
+
+   procedure Put_Int (Target : in out Bytes; S : in out Sink; C : Coding; Value : U32) is
+      N : constant Big := Width (C);
+   begin
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Loop_Entry.Mark_Count
+                                and then S.Recording = S'Loop_Entry.Recording
+                                and then S.Writing = S'Loop_Entry.Writing);
+         Put (Target, S, U8 ((Value / 2 ** Natural (8 * (if Little (C) then K else N - 1 - K))) mod U8_Modulus));
+      end loop;
+   end Put_Int;
+
+   procedure Put_Zeros (Target : in out Bytes; S : in out Sink; N : Big) is
+   begin
+      if N < 0 or else N > Pos_Cap then
+         S.Ok := False;
+         return;
+      end if;
+      for K in 1 .. N loop
+         pragma Loop_Invariant (S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Loop_Entry.Mark_Count
+                                and then S.Recording = S'Loop_Entry.Recording
+                                and then S.Writing = S'Loop_Entry.Writing);
+         exit when not S.Ok;
+         Put (Target, S, 0);
+      end loop;
+   end Put_Zeros;
+
+   function Row_Image_Of
+     (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Lw.Words)
+      return Row_Image
+   is
+      Image : Row_Image := Blank;
+   begin
+      case Child is
+         when T_Word =>
+            if Row in Words'Range then
+               Set (Image, Word_At (0), Words (Row).Value);
+            end if;
+         when T_Text =>
+            if Row in Texts'Range then
+               Set_Span (Image, 0, Texts (Row).Content);
+            end if;
+         when Stored =>
+            if Row in 0 .. Cap (Where, Child) - 1 then
+               Image := Load (Store, Where, Child, Row);
+            end if;
+         when others =>
+            null;
+      end case;
+      return Image;
+   end Row_Image_Of;
+
+   procedure Write_Field
+     (Fd     : Field;
+      Ps     : Place_Desc;
+      Image  : Row_Image;
+      Pool   : Bytes;
+      Target : in out Bytes;
+      S      : in out Sink;
+      Tail   : in out Big)
+   with
+     Pre  => S.Pos in 0 .. Pos_Cap and then Tail >= -1,
+     Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
+       and then S.Writing = S'Old.Writing and then Tail >= -1
+   is
+      P : Place := (0, 0);
+      V : Span;
+   begin
+      if Fd.K in Int | Fixed_Bytes | Rest | Pascal | Counted | Slack | Again then
+         if Fd.Slot >= Ps.Count then
+            S.Ok := False;
+            return;
+         end if;
+         P := Ps.Items (Fd.Slot);
+      end if;
+      case Fd.K is
+         when Int | Again | Slack =>
+            if not Readable (P) then
+               S.Ok := False;
+            elsif Fd.K = Slack then
+               Put_Zeros (Target, S, Big (Get (Image, P)));
+            else
+               Put_Int (Target, S, Fd.C, Get (Image, P));
+            end if;
+         when Fixed_Bytes | Rest | Pascal | Counted =>
+            if P.Size /= Span_Size or else not Fits (Max_Row, P.Offset, Span_Size) then
+               S.Ok := False;
+               return;
+            end if;
+            V := Get_Span (Image, P.Offset);
+            if Fd.K = Pascal then
+               if V.Len > U32 (U8'Last) then
+                  S.Ok := False;
+                  return;
+               end if;
+               Put (Target, S, U8 (V.Len));
+            elsif Fd.K = Counted then
+               Put_Int (Target, S, Be32, V.Len);
+            end if;
+            Put_Span (Target, S, Pool, V);
+         when Magic =>
+            Put_Int (Target, S, Be32, Fd.Magic);
+         when Zeros =>
+            Put_Zeros (Target, S, Fd.Len);
+         when Tail_Length =>
+            Tail := S.Pos;
+            Put_Int (Target, S, Fd.C, 0);
+         when Group =>
+            S.Ok := False;
+      end case;
+   end Write_Field;
+
+   procedure Patch_Tail (Target : in out Bytes; S : Sink; Tail : Big; C : Coding) with
+     Pre => S.Pos in 0 .. Pos_Cap and then Tail >= -1
+   is
+      Probe : Sink := (Pos => Tail, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+   begin
+      if Tail < 0 or else not S.Writing or else S.Pos > Target'Length or else Tail + Width (C) > S.Pos then
+         return;
+      end if;
+      Put_Int (Target, Probe, C, U32 ((S.Pos - Tail - Width (C)) mod (U32_Last + 1)));
+   end Patch_Tail;
+
+   procedure Write_Flat
+     (L      : Layout;
+      T      : Table_Id;
+      Image  : Row_Image;
+      Pool   : Bytes;
+      Target : in out Bytes;
+      S      : in out Sink)
+   with
+     Pre  => S.Pos in 0 .. Pos_Cap,
+     Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
+       and then S.Writing = S'Old.Writing
+   is
+      List : constant Description := Fields (L);
+      Ps   : constant Place_Desc := Places (T);
+      Tail : Big := -1;
+   begin
+      for I in 1 .. List.Count loop
+         pragma Loop_Invariant (S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Loop_Entry.Mark_Count
+                                and then S.Recording = S'Loop_Entry.Recording
+                                and then S.Writing = S'Loop_Entry.Writing and then Tail >= -1);
+         exit when not S.Ok;
+         Write_Field (List.Items (I), Ps, Image, Pool, Target, S, Tail);
+      end loop;
+   end Write_Flat;
+
+   procedure Element
+     (L      : Layout;
+      Child  : Table_Id;
+      Row    : Big;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   is
+      Start : constant Big := S.Pos;
+   begin
+      if not Has_Row (Child, Row, Words, Texts, Where) then
+         S.Ok := False;
+         return;
+      end if;
+      Write_Flat (L, Child, Row_Image_Of (Child, Row, Words, Texts, Store, Where), Pool, Target, S);
+      Mark (Marks, S, Base, Child, Row, Start, S.Pos - Start);
+   end Element;
+
+   procedure Write_Group
+     (Fd     : Field;
+      Ps     : Place_Desc;
+      Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then Sources (Store, Where),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      First : Big;
+      N     : Big;
+      Start : Big;
+      Each  : constant Layout := Of_Element (Fd.Of_Each);
+   begin
+      if Fd.Slot >= Ps.Count or else not Fits (Max_Row, Ps.Items (Fd.Slot).Offset, Span_Size) then
+         S.Ok := False;
+         return;
+      end if;
+      First := Big (Get (Image, Word_At (Ps.Items (Fd.Slot).Offset)));
+      N := Big (Get (Image, Word_At (Ps.Items (Fd.Slot).Offset + Word_Size)));
+      if not Has_Row (Fd.Child, First + N - 1, Words, Texts, Where) and then N /= 0 then
+         S.Ok := False;
+         return;
+      end if;
+      if Fd.Count = Prefix then
+         if Fd.Per not in 1 .. Pair or else N mod Fd.Per /= 0 then
+            S.Ok := False;
+            return;
+         end if;
+         Put_Int (Target, S, Fd.C, U32 (N / Fd.Per));
+      end if;
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         exit when not S.Ok;
+         Start := S.Pos;
+         Element (Each, Fd.Child, First + K, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         if Fd.Stride /= 0 then
+            if Start + Fd.Stride < S.Pos then
+               S.Ok := False;
+            else
+               Put_Zeros (Target, S, Start + Fd.Stride - S.Pos);
+            end if;
+         end if;
+      end loop;
+   end Write_Group;
+
+   procedure Write
+     (L      : Layout;
+      T      : Table_Id;
+      Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   is
+      List : constant Description := Fields (L);
+      Ps   : constant Place_Desc := Places (T);
+      Tail : Big := -1;
+      Kind_Of_Tail : Coding := Be32;
+   begin
+      for I in 1 .. List.Count loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording and then Tail >= -1);
+         exit when not S.Ok;
+         if List.Items (I).K = Group then
+            Write_Group (List.Items (I), Ps, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         else
+            if List.Items (I).K = Tail_Length then
+               Kind_Of_Tail := List.Items (I).C;
+            end if;
+            Write_Field (List.Items (I), Ps, Image, Pool, Target, S, Tail);
+         end if;
+      end loop;
+      if S.Ok then
+         Patch_Tail (Target, S, Tail, Kind_Of_Tail);
+      end if;
+   end Write;
+
+end Lw.Declared_Write;

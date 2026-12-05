@@ -8,6 +8,9 @@ with Lw.Emit;
 with Lw.Validate;
 with Lw.Typed_Validate;
 with Lw.Type_Write;
+with Lw.Declared;
+with Lw.Sorting;
+with Lw.Store;
 
 package body Lw.Exports is
 
@@ -526,6 +529,13 @@ package body Lw.Exports is
       Fault_Count      : in out U64;
       Dropped          : in out All_Bytes;
       Renumber         : in out All_Words;
+      Store            : in out All_Bytes;
+      Store_Len        : U64;
+      Where            : in out All_Words;
+      File_Kind        : U32;
+      Inner            : All_Words;
+      Inner_Len        : U64;
+      Version          : in out All_Words;
       State            : out U32)
    is
       Counts : Tables;
@@ -575,6 +585,40 @@ package body Lw.Exports is
          Counts,
          Typed,
          Result);
+      if Result = Build.Ok then
+         if not Counted (Store_Len) or else not Counted (Inner_Len)
+           or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
+         then
+            State := Build_Code (Build.No_Room);
+            return;
+         end if;
+         Lw.Declared.Convert
+           (Sections (0 .. Last_Of (Section_Count)),
+            Opaques (0 .. Last_Of (Opaque_Count)),
+            Pool (0 .. Last_Of (Pool_Len)),
+            Scratch (0 .. Last_Of (Scratch_Cap)),
+            Echo (0 .. Last_Of (Scratch_Cap)),
+            Type_Rows (0 .. Last_Of (Type_Cap)),
+            Word_Rows (0 .. Last_Of (Word_Cap)),
+            Text_Rows (0 .. Last_Of (Text_Cap)),
+            Deviations (0 .. Last_Of (Deviation_Cap)),
+            Pend_Row (0 .. Last_Of (Type_Cap)),
+            Pend_At (0 .. Last_Of (Type_Cap)),
+            Pend_End (0 .. Last_Of (Type_Cap)),
+            Type_Dev (0 .. Last_Of (Type_Cap)),
+            Pools (0 .. Last_Of (Pool_Cap)),
+            Faults (0 .. Last_Of (Fault_Cap)),
+            Dropped (0 .. Last_Of (Opaque_Count)),
+            Renumber (0 .. Last_Of (Opaque_Count)),
+            Store (0 .. Last_Of (Store_Len)),
+            Where (0 .. Lw.Store.Where_Len - 1),
+            File_Kind,
+            Inner (0 .. Last_Of (Inner_Len)),
+            Version (0 .. Lw.Declared.Version_Words - 1),
+            Counts,
+            Typed,
+            Result);
+      end if;
       Type_Count := U64 (Counts.Type_Count);
       Word_Count := U64 (Counts.Word_Count);
       Text_Count := U64 (Counts.Text_Count);
@@ -679,6 +723,9 @@ package body Lw.Exports is
       Heap_Types_Count : U64;
       Pool             : All_Bytes;
       Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
       Owned            : in out All_Bytes;
       Type_Dev         : in out All_Words;
       Refused          : out U32;
@@ -710,6 +757,26 @@ package body Lw.Exports is
          Type_Dev (0 .. Last_Of (Type_Count)),
          Is_Refused,
          Why);
+      if not Is_Refused then
+         if not Counted (Store_Len) or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
+         then
+            Why := No_Refusal;
+            return;
+         end if;
+         Lw.Declared.Validate
+           (Sections (0 .. Last_Of (Section_Count)),
+            Pool (0 .. Last_Of (Pool_Len)),
+            Word_Rows (0 .. Last_Of (Word_Count)),
+            Text_Rows (0 .. Last_Of (Text_Count)),
+            Store (0 .. Last_Of (Store_Len)),
+            Where (0 .. Lw.Store.Where_Len - 1),
+            Type_Rows (0 .. Last_Of (Type_Count)),
+            Deviations (0 .. Last_Of (Deviation_Count)),
+            Type_Dev (0 .. Last_Of (Type_Count)),
+            Pools (0 .. Last_Of (Pool_Count)),
+            Is_Refused,
+            Why);
+      end if;
       Refused := (if Is_Refused then 1 else 0);
    end Validate_Typed;
 
@@ -734,6 +801,9 @@ package body Lw.Exports is
       Deviation_Count  : U64;
       Pool             : All_Bytes;
       Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
       Target           : in out All_Bytes;
       Target_Cap       : U64;
       Total            : out U64;
@@ -762,6 +832,27 @@ package body Lw.Exports is
          end if;
       end loop;
       Encoder := (Pos => 0, Ok => True, Writing => Target_Cap > 0, Recording => False, Mark_Count => 0);
+      if Lw.Store.Is_Declared (Section.Body_Table) then
+         if not Counted (Store_Len) or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
+         then
+            return;
+         end if;
+         Lw.Declared.Encode_Body
+           (Section,
+            Pool (0 .. Last_Of (Pool_Len)),
+            Word_Rows (0 .. Last_Of (Word_Count)),
+            Text_Rows (0 .. Last_Of (Text_Count)),
+            Store (0 .. Last_Of (Store_Len)),
+            Where (0 .. Lw.Store.Where_Len - 1),
+            Type_Rows (0 .. Last_Of (Type_Count)),
+            Deviations (0 .. Last_Of (Deviation_Count)),
+            Type_Dev (0 .. Last_Of (Type_Count)),
+            Pools (0 .. Last_Of (Pool_Count)),
+            0,
+            Target (0 .. Last_Of (Target_Cap)),
+            No_Marks,
+            Encoder);
+      else
       Lw.Typed.Encode_Section
         (Section,
          Type_Rows (0 .. Last_Of (Type_Count)),
@@ -778,11 +869,105 @@ package body Lw.Exports is
          Target (0 .. Last_Of (Target_Cap)),
          No_Marks,
          Encoder);
+      end if;
       if not Encoder.Ok or else Encoder.Pos > U32_Last or else No_Marks (0).Len /= 0 then
          return;
       end if;
       Total := U64 (Encoder.Pos);
       State := Emit_Code (if Encoder.Pos > Big (Target_Cap) then Lw.Emit.Too_Small else Lw.Emit.Ok);
    end Typed_Body;
+
+   procedure Room
+     (Sections      : All_Sections;
+      Section_Count : U64;
+      Opaques       : All_Opaques;
+      Opaque_Count  : U64;
+      Need          : in out All_Words;
+      Widest        : out U64)
+   is
+      Wanted : Lw.Declared.Need_Table;
+      Width  : Big;
+   begin
+      Widest := 0;
+      if not Counted (Section_Count) or else not Counted (Opaque_Count) then
+         return;
+      end if;
+      Lw.Declared.Room (Sections (0 .. Last_Of (Section_Count)), Opaques (0 .. Last_Of (Opaque_Count)), Wanted, Width);
+      for T in Wanted'Range loop
+         Need (Big (Table_Id'Pos (T))) := U32 (Wanted (T));
+      end loop;
+      Widest := U64 (Width);
+   end Room;
+
+   procedure Declared_Extents
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Type_Dev         : in out All_Words;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
+      Sec_At           : in out All_Words;
+      Marks            : in out All_Extents;
+      Mark_Cap         : U64;
+      Mark_Count       : in out U64;
+      State            : out U32)
+   is
+      Count : Big;
+      Ok    : Boolean;
+      Row   : Big;
+   begin
+      State := Emit_Code (Lw.Emit.Invalid);
+      if not (Counted (Section_Count) and then Counted (Type_Count) and then Counted (Word_Count)
+              and then Counted (Text_Count) and then Counted (Pool_Count) and then Counted (Deviation_Count)
+              and then Counted (Pool_Len) and then Counted (Store_Len) and then Counted (Mark_Cap)
+              and then Mark_Count <= Mark_Cap)
+        or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
+      then
+         return;
+      end if;
+      for T in 0 .. Big (Type_Count) - 1 loop
+         Type_Dev (T) := None;
+      end loop;
+      for D in 0 .. Big (Deviation_Count) - 1 loop
+         Row := Big (Deviations (D).Row);
+         if Deviations (D).Rule = Code (Type_Length) and then Row < Big (Type_Count) then
+            Type_Dev (Row) := U32 (D);
+         end if;
+      end loop;
+      Count := Big (Mark_Count);
+      Lw.Declared.Extents
+        (Sections (0 .. Last_Of (Section_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Word_Rows (0 .. Last_Of (Word_Count)),
+         Text_Rows (0 .. Last_Of (Text_Count)),
+         Store (0 .. Last_Of (Store_Len)),
+         Where (0 .. Lw.Store.Where_Len - 1),
+         Type_Rows (0 .. Last_Of (Type_Count)),
+         Deviations (0 .. Last_Of (Deviation_Count)),
+         Type_Dev (0 .. Last_Of (Type_Count)),
+         Pools (0 .. Last_Of (Pool_Count)),
+         Sec_At (0 .. Last_Of (Section_Count)),
+         Marks (0 .. Last_Of (Mark_Cap)),
+         Count,
+         Ok);
+      if not Ok then
+         return;
+      end if;
+      Lw.Sorting.Sort_Extents (Marks (0 .. Last_Of (Mark_Cap)), Count);
+      Mark_Count := U64 (Count);
+      State := Emit_Code (Lw.Emit.Ok);
+   end Declared_Extents;
 
 end Lw.Exports;

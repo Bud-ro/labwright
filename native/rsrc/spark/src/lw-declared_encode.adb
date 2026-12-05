@@ -1,0 +1,492 @@
+with Lw.Imports;
+with Lw.Declared_Layouts; use Lw.Declared_Layouts;
+with Lw.Declared_Write;   use Lw.Declared_Write;
+with Lw.Declared_Tags;    use Lw.Declared_Tags;
+with Lw.Declared_Decode;  use Lw.Declared_Decode;
+
+package body Lw.Declared_Encode is
+
+   Picture_Png_Head : constant := 13;
+   Picture_Mng_Head : constant := 28;
+   Half             : constant := 2;
+   Word             : constant := 4;
+   Emf_Header_Type  : constant := 1;
+   Emf_Fixed_Head   : constant := 88;
+   Emf_Record_Head  : constant := 8;
+
+   function Field_Of (Image : Row_Image; T : Table_Id; Slot : Natural) return U32 is
+      Ps : constant Place_Desc := Places (T);
+   begin
+      if Slot < Ps.Count and then Readable (Ps.Items (Slot)) then
+         return Get (Image, Ps.Items (Slot));
+      end if;
+      return 0;
+   end Field_Of;
+
+   function Span_Of (Image : Row_Image; T : Table_Id; Slot : Natural) return Span is
+      Ps : constant Place_Desc := Places (T);
+   begin
+      if Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Slot).Offset, Span_Size) then
+         return Get_Span (Image, Ps.Items (Slot).Offset);
+      end if;
+      return Empty;
+   end Span_Of;
+
+   function Rows_First (Image : Row_Image; T : Table_Id; Slot : Natural) return Big is
+     (Big (Span_Of (Image, T, Slot).First));
+
+   function Rows_Count (Image : Row_Image; T : Table_Id; Slot : Natural) return Big is
+     (Big (Span_Of (Image, T, Slot).Len));
+
+   function In_Range (First : Big; N : Big; Len : Big) return Boolean is (First >= 0 and then N >= 0 and then First + N <= Len);
+
+   procedure Crc_Of (Target : Bytes; S : Sink; From : Big; Value : out U32) with
+     Pre => S.Pos in 0 .. Pos_Cap
+   is
+   begin
+      Value := 0;
+      if S.Writing and then From in 0 .. S.Pos and then S.Pos <= Target'Length then
+         Lw.Imports.Crc32 (Target, From, S.Pos - From, Value);
+      end if;
+   end Crc_Of;
+
+   procedure Picture
+     (Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Form    : constant U32 := Field_Of (Image, T_Picture, Form_Slot);
+      Is_Png  : constant Boolean := Form = Form_Code (Picture_Form'Pos (Png));
+      First   : constant Big := Rows_First (Image, T_Picture, Chunks_Slot);
+      N       : constant Big := Rows_Count (Image, T_Picture, Chunks_Slot);
+      Head_At : Big;
+      Crc     : U32;
+      Chunk   : Row_Image;
+      Data    : Span;
+      Start   : Big;
+      Type_At : Big;
+   begin
+      if not Is_Png and then Form /= Form_Code (Picture_Form'Pos (Mng)) then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Be32, (if Is_Png then Png_Lead else Mng_Lead));
+      Put_Int (Target, S, Be32, Signature_Tail);
+      Put_Int (Target, S, Be32, (if Is_Png then Picture_Png_Head else Picture_Mng_Head));
+      Head_At := S.Pos;
+      Put_Int (Target, S, Be32, (if Is_Png then Ihdr else Mhdr));
+      Write ((if Is_Png then Png_Head else Mng_Head), T_Picture, Image, Pool, Words, Texts, Store, Where, Base, Target,
+             Marks, S);
+      Crc_Of (Target, S, Head_At, Crc);
+      Put_Int (Target, S, Be32, Crc);
+      if not In_Range (First, N, Count (Where, T_Picture_Chunk)) then
+         S.Ok := False;
+         return;
+      end if;
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         exit when not S.Ok;
+         Chunk := Load (Store, Where, T_Picture_Chunk, First + K);
+         Data := Span_Of (Chunk, T_Picture_Chunk, Chunk_Data_Slot);
+         Start := S.Pos;
+         Put_Int (Target, S, Be32, Data.Len);
+         Type_At := S.Pos;
+         Put_Int (Target, S, Be32, Field_Of (Chunk, T_Picture_Chunk, Chunk_Type_Slot));
+         Put_Span (Target, S, Pool, Data);
+         Crc_Of (Target, S, Type_At, Crc);
+         Put_Int (Target, S, Be32, Crc);
+         Mark (Marks, S, Base, T_Picture_Chunk, First + K, Start, S.Pos - Start);
+      end loop;
+   end Picture;
+
+   procedure Rest_Field
+     (Image  : Row_Image;
+      T      : Table_Id;
+      Slot   : Natural;
+      Pool   : Bytes;
+      Target : in out Bytes;
+      S      : in out Sink)
+   with
+     Pre  => S.Pos in 0 .. Pos_Cap,
+     Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
+       and then S.Writing = S'Old.Writing
+   is
+   begin
+      Put_Span (Target, S, Pool, Span_Of (Image, T, Slot));
+   end Rest_Field;
+
+   procedure Bookmarks
+     (Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Value   : constant Big := Big (Field_Of (Image, T_Text_Block, Block_Value_Slot));
+      T_First : constant Big := Rows_First (Image, T_Text_Block, Block_Texts_Slot);
+      T_Count : constant Big := Rows_Count (Image, T_Text_Block, Block_Texts_Slot);
+      W_First : constant Big := Rows_First (Image, T_Text_Block, Block_Words_Slot);
+      W_Count : constant Big := Rows_Count (Image, T_Text_Block, Block_Words_Slot);
+      Second  : Big;
+   begin
+      if Value > T_Count or else not In_Range (T_First, T_Count, Texts'Length)
+        or else not In_Range (W_First, W_Count, Words'Length) or else W_Count /= 2 * Value + (T_Count - Value)
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Second := T_Count - Value;
+      Put_Int (Target, S, Be32, U32 (Value));
+      for I in 0 .. Value - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         Element (Element_Word, T_Word, W_First + 2 * I, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         Element (Element_Word, T_Word, W_First + 2 * I + 1, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         Element (Element_Counted, T_Text, T_First + I, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      end loop;
+      Put_Int (Target, S, Be32, U32 (Second));
+      for I in 0 .. Second - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         Element (Element_Word, T_Word, W_First + 2 * Value + I, Pool, Words, Texts, Store, Where, Base, Target, Marks,
+                  S);
+         Element (Element_Counted, T_Text, T_First + Value + I, Pool, Words, Texts, Store, Where, Base, Target, Marks,
+                  S);
+      end loop;
+      Rest_Field (Image, T_Text_Block, Block_Rest_Slot, Pool, Target, S);
+   end Bookmarks;
+
+   procedure Tag_Entry
+     (Row    : Big;
+      Frame  : U32;
+      Pool   : Bytes;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where) and then Row in 0 .. Count (Where, T_Tag_Entry) - 1,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Image : constant Row_Image := Load (Store, Where, T_Tag_Entry, Row);
+      Name  : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Name_Slot);
+      Value : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Value_Slot);
+      Start : constant Big := S.Pos;
+   begin
+      Put_Int (Target, S, Be32, Name.Len);
+      Put_Span (Target, S, Pool, Name);
+      if Frame = Form_Code (Framing'Pos (Length_Framed)) then
+         Put_Int (Target, S, Be32, Value.Len);
+      elsif Frame = Form_Code (Framing'Pos (Self_Length)) then
+         Put_Int (Target, S, Be32, Value.Len + Word);
+      elsif Frame /= Form_Code (Framing'Pos (Bare)) then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Span (Target, S, Pool, Value);
+      Mark (Marks, S, Base, T_Tag_Entry, Row, Start, S.Pos - Start);
+   end Tag_Entry;
+
+   procedure Tag_Store
+     (Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      E_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Entries_Slot);
+      E_Count : constant Big := Rows_Count (Image, T_Tag_Store, Tag_Entries_Slot);
+      O_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Objects_Slot);
+      O_Count : constant Big := Rows_Count (Image, T_Tag_Store, Tag_Objects_Slot);
+      Frame   : constant U32 := Field_Of (Image, T_Tag_Store, Tag_Framing_Slot);
+      Done    : Big := 0;
+      Tags    : Big;
+   begin
+      if not In_Range (E_First, E_Count, Count (Where, T_Tag_Entry)) then
+         S.Ok := False;
+         return;
+      end if;
+      if Field_Of (Image, T_Tag_Store, Form_Slot) = Form_Code (Tag_Store_Form'Pos (Diagram_Tags)) then
+         if not In_Range (O_First, O_Count, Words'Length) or else O_Count mod 2 /= 0 then
+            S.Ok := False;
+            return;
+         end if;
+         Put_Int (Target, S, Be32, U32 (O_Count / 2));
+         for I in 0 .. O_Count / 2 - 1 loop
+            pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                   and then S.Recording = S'Loop_Entry.Recording and then Done in 0 .. E_Count);
+            exit when not S.Ok;
+            Element (Element_Word, T_Word, O_First + 2 * I, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Element (Element_Word, T_Word, O_First + 2 * I + 1, Pool, Words, Texts, Store, Where, Base, Target, Marks,
+                     S);
+            Tags := Big (Words (O_First + 2 * I + 1).Value);
+            if Done + Tags > E_Count then
+               S.Ok := False;
+            else
+               for K in 0 .. Tags - 1 loop
+                  pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                         and then S.Recording = S'Loop_Entry.Recording);
+                  Tag_Entry (E_First + Done + K, Frame, Pool, Store, Where, Base, Target, Marks, S);
+               end loop;
+               Done := Done + Tags;
+            end if;
+         end loop;
+         if Done /= E_Count then
+            S.Ok := False;
+            return;
+         end if;
+      else
+         Put_Int (Target, S, Be32, U32 (E_Count));
+         for K in 0 .. E_Count - 1 loop
+            pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                   and then S.Recording = S'Loop_Entry.Recording);
+            Tag_Entry (E_First + K, Frame, Pool, Store, Where, Base, Target, Marks, S);
+         end loop;
+      end if;
+      Rest_Field (Image, T_Tag_Store, Tag_Rest_Slot, Pool, Target, S);
+   end Tag_Store;
+
+   procedure Metafile
+     (Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Lw.Words;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then Laid_Out (Store'Length, Where),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Head_Rest : constant Span := Span_Of (Image, T_Metafile, Header_Rest_Slot);
+      First     : constant Big := Rows_First (Image, T_Metafile, Records_Slot);
+      N         : constant Big := Rows_Count (Image, T_Metafile, Records_Slot);
+      Rec       : Row_Image;
+      Part      : Span;
+      Start     : Big;
+   begin
+      if not In_Range (First, N, Count (Where, T_Metafile_Record)) then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Le32, Emf_Header_Type);
+      Put_Int (Target, S, Le32, Head_Rest.Len + Emf_Fixed_Head);
+      Write (Metafile_Head, T_Metafile, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      Put_Span (Target, S, Pool, Head_Rest);
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         exit when not S.Ok;
+         Rec := Load (Store, Where, T_Metafile_Record, First + K);
+         Part := Span_Of (Rec, T_Metafile_Record, Record_Data_Slot);
+         Start := S.Pos;
+         Put_Int (Target, S, Le32, Field_Of (Rec, T_Metafile_Record, Record_Type_Slot));
+         Put_Int (Target, S, Le32, Part.Len + Emf_Record_Head);
+         Put_Span (Target, S, Pool, Part);
+         Mark (Marks, S, Base, T_Metafile_Record, First + K, Start, S.Pos - Start);
+      end loop;
+      Rest_Field (Image, T_Metafile, Metafile_Rest_Slot, Pool, Target, S);
+   end Metafile;
+
+   function Is_Text_Form (Form : U32) return Boolean is
+     (Form <= Text_Form'Pos (Text_Form'Last) and then Form /= Text_Form'Pos (Text_Bookmarks));
+
+   function Text_Layout (Form : U32) return Layout is
+     (case Text_Form'Val (Form) is
+        when Text_Pascal => Lw.Declared_Layouts.Text_Pascal,
+        when Text_Counted => Lw.Declared_Layouts.Text_Counted,
+        when Text_Path => Lw.Declared_Layouts.Text_Path,
+        when Text_List => Lw.Declared_Layouts.Text_List,
+        when Text_Symbols => Lw.Declared_Layouts.Text_Symbols,
+        when Text_Bookmarks | Text_Slots => Lw.Declared_Layouts.Text_Slots)
+   with Pre => Is_Text_Form (Form);
+
+   function Is_Number_Form (Form : U32) return Boolean is (Form <= Number_Form'Pos (Number_Form'Last));
+
+   function Number_Layout (Form : U32) return Layout is
+     (case Number_Form'Val (Form) is
+        when Words_Form => Number_Words,
+        when Counted_Form => Number_Counted,
+        when Halves_Form => Number_Halves,
+        when Little_Counted_Form => Number_Little,
+        when Count_Form => Number_Count)
+   with Pre => Is_Number_Form (Form);
+
+   procedure Encode
+     (T          : Table_Id;
+      Row        : Big;
+      Pool       : Bytes;
+      Words      : Word_Table;
+      Texts      : Text_Table;
+      Store      : Bytes;
+      Where      : Lw.Words;
+      Types      : Type_Table;
+      Deviations : Deviation_Table;
+      Type_Dev   : Lw.Words;
+      Pools      : Pool_Table;
+      Base       : Big;
+      Target     : in out Bytes;
+      Marks      : in out Extent_Table;
+      S          : in out Sink)
+   is
+      Image : Row_Image;
+      Form  : U32;
+      Ref   : Big;
+      Rest  : Span;
+      Start : Big;
+      N     : Big;
+      Fonts : Big;
+      Font  : Row_Image;
+      Name  : Span;
+   begin
+      if T not in Stored or else Row not in 0 .. Count (Where, T) - 1 then
+         S.Ok := False;
+         return;
+      end if;
+      Image := Load (Store, Where, T, Row);
+      Form := Field_Of (Image, T, Form_Slot);
+      case T is
+         when T_Text_Block =>
+            if not In_Range (Rows_First (Image, T, Block_Texts_Slot), Rows_Count (Image, T, Block_Texts_Slot), Texts'Length)
+            then
+               S.Ok := False;
+            elsif Form = Form_Code (Text_Form'Pos (Text_Bookmarks)) then
+               Bookmarks (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            elsif Is_Text_Form (Form) then
+               Write (Text_Layout (Form), T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            else
+               S.Ok := False;
+            end if;
+         when T_Number_Block =>
+            if not In_Range (Rows_First (Image, T, Number_Words_Slot), Rows_Count (Image, T, Number_Words_Slot),
+                             Words'Length)
+            then
+               S.Ok := False;
+            elsif Is_Number_Form (Form) then
+               Write (Number_Layout (Form), T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            else
+               S.Ok := False;
+            end if;
+         when T_Digest =>
+            Write ((if Form = Form_Code (Digest_Form'Pos (Versioned)) then Digest_Versioned else Digest_Plain), T, Image,
+                   Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Font_Table =>
+            Write (Font_Head, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Fonts := Rows_First (Image, T, Fonts_Slot);
+            N := Rows_Count (Image, T, Fonts_Slot);
+            if not In_Range (Fonts, N, Count (Where, T_Font)) then
+               S.Ok := False;
+               return;
+            end if;
+            for K in 0 .. N - 1 loop
+               pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                      and then S.Recording = S'Loop_Entry.Recording);
+               exit when not S.Ok;
+               Font := Load (Store, Where, T_Font, Fonts + K);
+               if Field_Of (Font, T_Font, Font_Offset_Slot) /= 0 then
+                  Name := Span_Of (Font, T_Font, Font_Name_Slot);
+                  if Name.Len > U32 (U8'Last) then
+                     S.Ok := False;
+                  else
+                     Put (Target, S, U8 (Name.Len));
+                     Put_Span (Target, S, Pool, Name);
+                  end if;
+               end if;
+            end loop;
+            Rest_Field (Image, T, Font_Rest_Slot, Pool, Target, S);
+         when T_Type_Ref =>
+            if Form = Form_Code (Type_Ref_Form'Pos (Index_Form)) then
+               Put_Int (Target, S, Be16, Field_Of (Image, T, Ref_Index_Slot));
+            elsif Form = Form_Code (Type_Ref_Form'Pos (Prefixed_Form)) then
+               Rest := Span_Of (Image, T, Ref_Rest_Slot);
+               Put_Int (Target, S, Be16, Rest.Len + Half);
+               Put_Span (Target, S, Pool, Rest);
+            elsif Form = Form_Code (Type_Ref_Form'Pos (Pool_Form)) then
+               Ref := Big (Field_Of (Image, T, Ref_Pool_Slot));
+               if Ref in Pools'Range then
+                  Encode_Pool (Types, Words, Texts, Pool, Deviations, Type_Dev, Pools (Ref), Base, Target, Marks, S);
+               else
+                  S.Ok := False;
+               end if;
+            else
+               S.Ok := False;
+            end if;
+         when T_Image =>
+            if Form = Form_Code (Image_Form'Pos (Header_Form)) then
+               Write (Image_Short, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+               return;
+            end if;
+            Write (Image_Long, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Rest_Field (Image, T, Image_Gap_Slot, Pool, Target, S);
+            if Form = Form_Code (Image_Form'Pos (Raster_Form)) then
+               Rest_Field (Image, T, Image_Pixels_Slot, Pool, Target, S);
+            else
+               Ref := Big (Field_Of (Image, T, Image_Picture_Slot));
+               if Ref not in 0 .. Count (Where, T_Picture) - 1 then
+                  S.Ok := False;
+                  return;
+               end if;
+               Start := S.Pos;
+               Picture (Load (Store, Where, T_Picture, Ref), Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+               Mark (Marks, S, Base, T_Picture, Ref, Start, S.Pos - Start);
+            end if;
+            Rest_Field (Image, T, Image_Trailer_Slot, Pool, Target, S);
+         when T_Picture =>
+            Picture (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Rest_Field (Image, T, Picture_Rest_Slot, Pool, Target, S);
+         when T_Tag_Store =>
+            Tag_Store (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Metafile =>
+            Metafile (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Version =>
+            Write (Version_Record, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Save_Record =>
+            Write (Save_Record, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_History =>
+            Write (History, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Icon =>
+            Write (Icon_Image, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Code =>
+            Write (Code_Head, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Print =>
+            Write (Print, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Text_Record =>
+            Write (Text_Record, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when others =>
+            S.Ok := False;
+      end case;
+   end Encode;
+
+end Lw.Declared_Encode;

@@ -7,6 +7,7 @@ with Lw.Rows;              use Lw.Rows;
 with Lw.Rules;             use Lw.Rules;
 with Lw.Heap_Format;
 with System; use System;
+with Lw.Store;
 
 procedure Layout is
 
@@ -86,15 +87,7 @@ procedure Layout is
       end return;
    end Catalogue_Text;
 
-   Link_Name_Code : constant Natural := Table_Id'Pos (T_Derived_Text) + 1;
-   Utf8_Text_Code : constant Natural := Table_Id'Pos (T_Summary) + 1;
-   Type_View_Code : constant Natural := Table_Id'Pos (T_Link_Path) + 1;
-   Type_View_Tables : constant Natural := 2;
-
-   function Header_Code (T : Table_Id) return Natural is
-     (Table_Id'Pos (T) + (if Table_Id'Pos (T) >= Link_Name_Code then 1 else 0)
-      + (if Table_Id'Pos (T) >= Type_View_Code then Type_View_Tables else 0)
-      + (if Table_Id'Pos (T) >= Utf8_Text_Code then 1 else 0));
+   function Header_Code (T : Table_Id) return Natural is (Table_Id'Pos (T));
 
    Failures : Natural := 0;
    Checks   : Natural := 0;
@@ -179,6 +172,7 @@ procedure Layout is
    X_Data_Space_Row : Data_Space_Row;
    X_Data_Slot_Row : Data_Slot_Row;
    X_Link_List_Row : Link_List_Row;
+   X_Link_Row : Link_Row;
    X_Link_Part_Row : Link_Part_Row;
    X_Fault_Row : Fault_Row;
    X_Extent_Row : Extent_Row;
@@ -211,6 +205,7 @@ begin
    Compare (14, "Data_Space_Row", Data_Space_Row'Size / 8, [(new String'("section"), X_Data_Space_Row.Section'Position, X_Data_Space_Row.Section'Size / 8), (new String'("slots"), X_Data_Space_Row.Slots_First'Position, (X_Data_Space_Row.Slots_First'Size + X_Data_Space_Row.Slots_Count'Size) / 8), (new String'("rest"), X_Data_Space_Row.Rest'Position, X_Data_Space_Row.Rest'Size / 8)]);
    Compare (15, "Data_Slot_Row", Data_Slot_Row'Size / 8, [(new String'("entry"), X_Data_Slot_Row.Map_Entry'Position, X_Data_Slot_Row.Map_Entry'Size / 8), (new String'("before"), X_Data_Slot_Row.Before'Position, X_Data_Slot_Row.Before'Size / 8), (new String'("value"), X_Data_Slot_Row.Value'Position, X_Data_Slot_Row.Value'Size / 8)]);
    Compare (16, "Link_List_Row", Link_List_Row'Size / 8, [(new String'("section"), X_Link_List_Row.Section'Position, X_Link_List_Row.Section'Size / 8), (new String'("version"), X_Link_List_Row.Version'Position, X_Link_List_Row.Version'Size / 8), (new String'("has_library"), X_Link_List_Row.Has_Library'Position, X_Link_List_Row.Has_Library'Size / 8), (new String'("root"), X_Link_List_Row.Root'Position, X_Link_List_Row.Root'Size / 8), (new String'("library"), X_Link_List_Row.Library'Position, X_Link_List_Row.Library'Size / 8), (new String'("words"), X_Link_List_Row.Words_First'Position, (X_Link_List_Row.Words_First'Size + X_Link_List_Row.Words_Count'Size) / 8), (new String'("links"), X_Link_List_Row.Links_First'Position, (X_Link_List_Row.Links_First'Size + X_Link_List_Row.Links_Count'Size) / 8), (new String'("rest"), X_Link_List_Row.Rest'Position, X_Link_List_Row.Rest'Size / 8)]);
+   Compare (17, "Link_Row", Link_Row'Size / 8, [(new String'("kind"), X_Link_Row.Kind'Position, X_Link_Row.Kind'Size / 8), (new String'("parts"), X_Link_Row.Parts_First'Position, (X_Link_Row.Parts_First'Size + X_Link_Row.Parts_Count'Size) / 8)]);
    Compare (18, "Link_Part_Row", Link_Part_Row'Size / 8, [(new String'("kind"), X_Link_Part_Row.Kind'Position, X_Link_Part_Row.Kind'Size / 8), (new String'("slot"), X_Link_Part_Row.Slot'Position, X_Link_Part_Row.Slot'Size / 8), (new String'("value"), X_Link_Part_Row.Value'Position, X_Link_Part_Row.Value'Size / 8), (new String'("extent"), X_Link_Part_Row.Extent'Position, X_Link_Part_Row.Extent'Size / 8), (new String'("bytes"), X_Link_Part_Row.Content'Position, X_Link_Part_Row.Content'Size / 8), (new String'("skipped"), X_Link_Part_Row.Skipped'Position, X_Link_Part_Row.Skipped'Size / 8)]);
    Compare (Table_Id'Pos (T_Fault), "Fault_Row", Fault_Row'Size / 8, [(new String'("section"), X_Fault_Row.Section'Position, X_Fault_Row.Section'Size / 8), (new String'("at"), X_Fault_Row.Offset'Position, X_Fault_Row.Offset'Size / 8), (new String'("reason"), X_Fault_Row.Reason'Position, X_Fault_Row.Reason'Size / 8)]);
    Compare (Table_Id'Pos (T_Extent), "Extent_Row", Extent_Row'Size / 8, [(new String'("table"), X_Extent_Row.Table'Position, X_Extent_Row.Table'Size / 8), (new String'("field"), X_Extent_Row.Field'Position, X_Extent_Row.Field'Size / 8), (new String'("row"), X_Extent_Row.Row'Position, X_Extent_Row.Row'Size / 8), (new String'("at"), X_Extent_Row.Start'Position, X_Extent_Row.Start'Size / 8), (new String'("len"), X_Extent_Row.Len'Position, X_Extent_Row.Len'Size / 8)]);
@@ -232,6 +227,24 @@ begin
    Heaps ("heap");
    Records ("record");
    Items ("item");
+   for T in Table_Id range T_Word .. T_Text_Record loop
+      declare
+         Info : constant Info_Access := Describe (unsigned_short (Header_Code (T)));
+         Ps   : constant Lw.Store.Place_Desc := Lw.Store.Places (T);
+      begin
+         if T in Lw.Store.Stored then
+            Expect (Natural (Info.Row_Size) = Natural (Lw.Store.Row_Size (T)), "store row size " & T'Image);
+         end if;
+         if T in Lw.Store.Stored | T_Word | T_Text then
+            Expect (Ps.Count = Natural (Info.Field_Count), "store places " & T'Image);
+            for I in 0 .. Natural'Min (Ps.Count, Natural (Info.Field_Count)) - 1 loop
+               Expect (Natural (Info.Fields (I).Offset) = Natural (Ps.Items (I).Offset)
+                       and then Natural (Info.Fields (I).Size) = Natural (Ps.Items (I).Size),
+                       "store place " & T'Image & I'Image);
+            end loop;
+         end if;
+      end;
+   end loop;
    Rules_Table := Catalogue (Null_Address, unsigned_short (Header_Code (T_Rule)), Count'Access);
    Expect (Natural (Count) = Rule'Pos (Rule'Last) + 1, "rule count");
    for R in Rule loop

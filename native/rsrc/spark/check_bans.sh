@@ -45,7 +45,7 @@ check() {
           fail "an imported subprogram outside src/lw-imports.ads"
         case "$name" in
           src/lw-exports.ads | src/lw-imports.ads) ;;
-          *) banned "$file" '(External_Name|Link_Name|\bExport\b)' && fail "a foreign name outside src/lw-exports.ads and src/lw-imports.ads" ;;
+          *) banned "$file" '(External_Name|\bLink_Name|\bExport\b)' && fail "a foreign name outside src/lw-exports.ads and src/lw-imports.ads" ;;
         esac
         ;;
     esac

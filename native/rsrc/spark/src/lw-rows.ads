@@ -9,8 +9,8 @@ is
       T_Icon, T_Image, T_Picture, T_Picture_Chunk, T_Code, T_Tag_Store, T_Tag_Entry, T_Print, T_Metafile,
       T_Metafile_Record, T_Text_Record, T_Fault, T_Object, T_Reference, T_Extent, T_Node, T_Terminal, T_Wire,
       T_Wire_End, T_Wire_Segment, T_Structure, T_Frame, T_Case_Range, T_Constant, T_Control, T_Draw,
-      T_Derived_Word, T_Derived_Text, T_Link_Path, T_Pane_Slot, T_Summary, T_Coverage, T_Object_Text, T_Label,
-      T_Text_Run, T_Tag, T_Class, T_Attribute, T_Type_Code, T_Link_Kind, T_Refnum_Kind, T_Measure_Flavour,
+      T_Derived_Word, T_Derived_Text, T_Link_Name, T_Link_Path, T_Type_View, T_Type_Member, T_Pane_Slot, T_Summary,
+      T_Utf8_Text, T_Coverage, T_Object_Text, T_Label, T_Text_Run, T_Tag, T_Class, T_Attribute, T_Type_Code, T_Link_Kind, T_Refnum_Kind, T_Measure_Flavour,
       T_Primitive, T_Primitive_Terminal, T_Rule, T_Enum_Value);
 
    function Code (T : Table_Id) return U16 is (U16 (Table_Id'Pos (T)));
@@ -321,9 +321,6 @@ is
 
    type Link_Row is record
       Kind        : U32;
-      Name_First  : U32;
-      Name_Count  : U32;
-      Path        : U32;
       Parts_First : U32;
       Parts_Count : U32;
    end record with
@@ -331,11 +328,8 @@ is
 
    for Link_Row use record
       Kind        at 0 range 0 .. 31;
-      Name_First  at 4 range 0 .. 31;
-      Name_Count  at 8 range 0 .. 31;
-      Path        at 12 range 0 .. 31;
-      Parts_First at 16 range 0 .. 31;
-      Parts_Count at 20 range 0 .. 31;
+      Parts_First at 4 range 0 .. 31;
+      Parts_Count at 8 range 0 .. 31;
    end record;
 
    type Link_Part_Row is record
