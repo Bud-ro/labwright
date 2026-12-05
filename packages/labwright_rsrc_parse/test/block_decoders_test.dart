@@ -757,20 +757,6 @@ void main() {
       }
     });
 
-    test('ByteLayout sizes', () {
-      const fixed = ByteLayout([U32(0), U16(4), Bytes(6, size: 2)]);
-      const open = ByteLayout([U32(0), U32List(4, count: U32(0))]);
-      const tail = ByteLayout([U32(0), Unknown(4, size: 4), Bytes(8, size: 8, optional: true)]);
-      expect((fixed.size, fixed.minSize, fixed.fits(8), fixed.fits(9)), (8, 8, true, false));
-      expect((open.size, open.minSize, open.fits(4), open.fits(3)), (null, 4, true, false));
-      expect((tail.size, tail.minSize, tail.fits(8), tail.fits(16)), (null, 8, true, true));
-      expect((tail.unknownBytes(16), tail.unknownBytes(6), tail.unknownBytes(2)), (4, 2, 0));
-      expect(const ByteLayout([U32(0), Bytes(4, size: 4, optional: true), U32(8)]).optionalsTrail, isFalse);
-      expect(tail.optionalsTrail, isTrue);
-      expect(const ByteLayout([U32(0), U32(8)]).isContiguous, isFalse);
-      expect(const ByteLayout([U32(0), Bytes(4), U32(0)]).isContiguous, isTrue);
-    });
-
     test('tags are exact four-character strings, unique, and unknown tags look up to null', () {
       expect(BlockTag.values.map((t) => t.tag).toSet(), hasLength(BlockTag.values.length));
       for (final t in BlockTag.values) {

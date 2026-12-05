@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_seq/src/byte_layout.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -37,5 +37,19 @@ void main() {
     expect(const U16List(8, length: 2).read(view), [0, 0x0102]);
     const U32List(8, length: 1).setAt(view, 0, 7);
     expect(const U32List(8, length: 1).read(view), [7]);
+  });
+
+  test('a layout knows its size, whether a length fits it, and the bytes its unknown fields cover', () {
+    const fixed = ByteLayout([U32(0), U16(4), Bytes(6, size: 2)]);
+    const open = ByteLayout([U32(0), U32List(4, count: U32(0))]);
+    const tail = ByteLayout([U32(0), Unknown(4, size: 4), Bytes(8, size: 8, optional: true)]);
+    expect((fixed.size, fixed.minSize, fixed.fits(8), fixed.fits(9)), (8, 8, true, false));
+    expect((open.size, open.minSize, open.fits(4), open.fits(3)), (null, 4, true, false));
+    expect((tail.size, tail.minSize, tail.fits(8), tail.fits(16)), (null, 8, true, true));
+    expect((tail.unknownBytes(16), tail.unknownBytes(6), tail.unknownBytes(2)), (4, 2, 0));
+    expect(const ByteLayout([U32(0), Bytes(4, size: 4, optional: true), U32(8)]).optionalsTrail, isFalse);
+    expect(tail.optionalsTrail, isTrue);
+    expect(const ByteLayout([U32(0), U32(8)]).isContiguous, isFalse);
+    expect(const ByteLayout([U32(0), Bytes(4), U32(0)]).isContiguous, isTrue);
   });
 }
