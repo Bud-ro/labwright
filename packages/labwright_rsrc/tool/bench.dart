@@ -114,12 +114,13 @@ void main(List<String> args) {
       try {
         final doc = RsrcDocument.parse(bytes);
         parsed++;
-        if (touching)
+        if (touching) {
           sum += handles
               ? touchHandles(doc)
               : objectsOnly
               ? touchObjects(doc)
               : touch(doc);
+        }
         doc.dispose();
       } on RsrcException {
         work.stop();
