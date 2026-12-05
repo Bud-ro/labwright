@@ -24,13 +24,8 @@ jobs:
           sdk: 3.13.4
 
       - uses: mlugg/setup-zig@v2
-        if: runner.os == 'Linux'
         with:
           version: 0.17.1
-
-      - name: install libdeflate
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
 
       - run: dart pub get
       - name: check formatting
@@ -42,10 +37,6 @@ jobs:
         run: |
           for p in packages/* example/e2e; do
             if [ -d "$p/test" ]; then
-              if [ "$RUNNER_OS" != Linux ] && { [ "$p" = packages/labwright_rsrc ] || grep -q '^  labwright_rsrc:' "$p/pubspec.yaml"; }; then
-                echo "== $p (skipped: builds the native library) =="
-                continue
-              fi
               echo "== $p =="
               ( cd "$p" && dart test -x corpus ) || exit 1
             fi
@@ -61,17 +52,24 @@ jobs:
         with:
           version: 0.17.1
 
-      - name: install libdeflate
-        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
-
       - name: unit tests
         working-directory: native/rsrc/zig
         run: zig build test
 
-      - name: compile the schema and conformance sources
+      - name: build
+        working-directory: native/rsrc/zig
+        run: zig build
+
+      - name: compile the schema and link the conformance suite against the static library
         run: |
-          for c in native/rsrc/schema/labwright_rsrc_schema.c native/rsrc/conformance/conformance.c; do
-            cc -std=c11 -Wall -Wextra -Werror -Inative/rsrc/include -c "$c" -o /dev/null || exit 1
+          cc -std=c11 -Wall -Wextra -Werror -Inative/rsrc/include -c native/rsrc/schema/labwright_rsrc_schema.c -o /dev/null
+          cc -std=c11 -Wall -Wextra -Werror -Inative/rsrc/zig/zig-out/include native/rsrc/conformance/conformance.c native/rsrc/zig/zig-out/lib/liblabwright_rsrc.a -o "$RUNNER_TEMP/conformance"
+
+      - name: cross-build the shared library
+        working-directory: native/rsrc/zig
+        run: |
+          for target in x86_64-windows aarch64-macos x86_64-macos; do
+            zig build -Dtarget="$target" --prefix "$RUNNER_TEMP/$target" || exit 1
           done
 
   spark:
@@ -111,9 +109,6 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
-
-      - name: install libdeflate
-        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
 
       - name: analyze + test apps
         shell: bash
