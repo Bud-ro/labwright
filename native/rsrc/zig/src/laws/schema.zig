@@ -205,7 +205,7 @@ pub const laws = [_]law.Law{
         .{ .key = "terminal", .count = 1654586 },
         .{ .key = "wire", .count = 479855 },
         .{ .key = "wire_end", .count = 1011003 },
-        .{ .key = "wire_segment", .count = 909219 },
+        .{ .key = "wire_segment", .count = 939848 },
         .{ .key = "structure", .count = 28979 },
         .{ .key = "frame", .count = 69176 },
         .{ .key = "case_range", .count = 41543 },

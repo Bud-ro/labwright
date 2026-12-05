@@ -51,7 +51,7 @@ meet the same box, form one net; the net's type is the first type any of its wir
 type of the end that drives one of its wires (any end of a wire whose driving end is not known), and it is an error net when some end is an error cluster. A net with
 no type carries what such an end, or the terminal it names, carries. A wire whose type code is
 untyped takes no void type from its ends. Wires not drawn form nets among the wires of their own frame. A wire's segments are its stored route placed at its ends, then moved and trimmed to meet
-them: a head left slack slides onto its terminal, a route closed on a terminal's centre is moved to the
+them: a head left slack slides onto its terminal (a primitive's measured terminal, else the point where the terminal the end names is met, when that point lies in the end's anchor), a route closed on a terminal's centre is moved to the
 measured terminal of a primitive, the head of a primitive's output starts at the middle of its icon, the
 far end runs onto the near face of the icon of a primitive it feeds (where it already lies inside the icon
 and the route closes, one pixel on in the closing direction; where the face is the corner before it, it

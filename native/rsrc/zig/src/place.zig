@@ -150,6 +150,12 @@ const Placer = struct {
         return p.x.pointFrom(p.x.attachRect(e), e);
     }
 
+    fn terminalPoint(p: *const Placer, e: u32, box: ?Rect) ?attach.Partial {
+        const q = p.wireAttachPoint(e) orelse (p.x.dcoChild(e) orelse return null).centre;
+        if (box) |b| if (!holds(b, q)) return null;
+        return .{ .x = q.x, .y = q.y };
+    }
+
     fn startLeg(p: *Placer) error{OutOfMemory}!void {
         try p.starts.append(gpa, @intCast(p.legs.items.len));
     }
@@ -161,7 +167,8 @@ const Placer = struct {
 
     fn slideSlackHead(p: *Placer, wire: rows.Wire, slack: Point) void {
         const pts = p.pts.items;
-        const t = p.x.primitiveTerminal(p.end(wire, 0).object);
+        const e = p.end(wire, 0).object;
+        const t = p.x.primitiveTerminal(e) orelse p.terminalPoint(e, p.anchorOf(wire, 0));
         const tx: ?i32 = if (t) |q| q.x else null;
         const ty: ?i32 = if (t) |q| q.y else null;
         const head = pts[0];

@@ -251,6 +251,43 @@ test "a two-endpoint route walks its bends and closes on the far end" {
     try testing.expectEqual(2, wires.arrayDims(0x30a));
 }
 
+test "a route walked back from its tail slides its head onto the terminal a sub-VI call's pane gives it" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.sub_vi_call, 10);
+    try h.rect(null, 0, 0, 32, 32);
+    try h.open(class.terminal_holder, 11);
+    try h.open(sub_vi_pane_part, 12);
+    try h.rect(graph.attr.term_bounds, 8, 24, 16, 32);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.open(class.panel_terminal, 30);
+    try h.rect(null, 60, 100, 76, 132);
+    try h.end();
+    try h.open(class.signal, 20);
+    try h.ref(graph.ref_kind.child, 11);
+    try h.ref(graph.ref_kind.child, 30);
+    try h.number(graph.attr.last_signal_kind, 2, signal_dbl);
+    try h.counted(graph.attr.wire_table, &.{ 4, route_right, 0, 0, 10, 56 });
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ws = rowsOf(rows.Wire, d, .wire);
+    const ss = rowsOf(rows.WireSegment, d, .wire_segment);
+    try testing.expectEqual(@backingInt(wires.Fidelity.walked), ws[0].fidelity);
+    try testing.expectEqual(3, ws[0].segments_count);
+    try testing.expectEqual([2]i32{ 28, 12 }, ss[ws[0].segments_first].from);
+    try testing.expectEqual([2]i32{ 38, 12 }, ss[ws[0].segments_first].to);
+    try testing.expectEqual([2]i32{ 116, 68 }, ss[ws[0].segments_first + 2].to);
+}
+
+const sub_vi_pane_part = 0x33;
+
 fn caseStructure(h: *H) !void {
     try h.open(class.case_structure, 50);
     try h.rect(null, 0, 0, 100, 100);
