@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
+import 'zig_version.dart';
+
 const _library = 'labwright_rsrc';
 const _zigEnvironment = 'ZIG';
 const _zigDefine = 'zig';
@@ -10,7 +12,8 @@ const _defaultZig = 'zig';
 const _source = '../../native/rsrc/';
 const _buildDirectory = 'zig/';
 const _sourceDirectories = ['zig/src/', 'include/', 'schema/'];
-const _buildFiles = ['zig/build.zig', 'zig/build.zig.zon', 'zig/exports.map'];
+const _buildZon = 'zig/build.zig.zon';
+const _buildFiles = ['zig/build.zig', _buildZon, 'zig/exports.map'];
 
 final _zigArchitectures = {
   Architecture.arm: 'arm',
@@ -52,12 +55,23 @@ void main(List<String> args) async {
       input.outputDirectoryShared.resolve('zig-cache/').toFilePath(),
     ];
     final working = source.resolve(_buildDirectory).toFilePath();
+    final pinned = pinnedZigVersion(File.fromUri(source.resolve(_buildZon)).readAsStringSync());
+    if (pinned == null) throw StateError('$_buildZon states no minimum_zig_version');
     final ProcessResult result;
     try {
+      final version = await Process.run(zig, ['version']);
+      final mismatch = zigVersionMismatch(
+        found: '${version.stdout}',
+        pinned: pinned,
+        path: locateExecutable(zig),
+        environment: _zigEnvironment,
+        define: _zigDefine,
+      );
+      if (mismatch != null) throw StateError(mismatch);
       result = await Process.run(zig, arguments, workingDirectory: working);
     } on ProcessException catch (error) {
       throw StateError(
-        'labwright_rsrc builds its native library with Zig 0.17.1 and `$zig` did not start (${error.message}). '
+        'labwright_rsrc builds its native library with Zig $pinned and `$zig` did not start (${error.message}). '
         'Put `zig` on PATH, set $_zigEnvironment, or name the executable in the `$_zigDefine` user-define.',
       );
     }
