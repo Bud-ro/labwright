@@ -574,11 +574,14 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
 
 Future<String> formatted(String source) async {
   final process = await Process.start(Platform.resolvedExecutable, ['format', '--stdin-name=$output']);
-  process.stdin.write(source);
+  process.stdin.add(utf8.encode(source));
   await process.stdin.close();
-  final text = await process.stdout.transform(const SystemEncoding().decoder).join();
-  final errors = await process.stderr.transform(const SystemEncoding().decoder).join();
-  if (await process.exitCode != 0) throw StateError('dart format failed:\n$errors');
+  final (text, errors, code) = await (
+    process.stdout.transform(utf8.decoder).join(),
+    process.stderr.transform(utf8.decoder).join(),
+    process.exitCode,
+  ).wait;
+  if (code != 0) throw StateError('dart format failed:\n$errors');
   return text;
 }
 

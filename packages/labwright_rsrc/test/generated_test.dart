@@ -12,4 +12,9 @@ void main() {
       reason: 'run dart run tool/gen_tables.dart',
     );
   });
+
+  test('formatting keeps text outside ASCII', () async {
+    const source = "const text = 'Not A Path…';\n";
+    expect(await formatted(source), source);
+  });
 }
