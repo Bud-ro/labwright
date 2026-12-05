@@ -83,8 +83,10 @@ rectangle a visible wire attaches at and the last visible wire, in object order,
 attaches there, and a structure glyph's row the glyph's box and the code of its picture (`glyph`, the termBMPs attribute of
 the glyph's object); glyphs are given only
 for drawn structures and not where a wire terminal square covers them. `LW_T_SUMMARY` (the name, the window title, the `vers` section
-of id 4, the owning libraries, and the root of the heap of each kind with the most bounded objects),
-`LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are derived tables too. The derived tables are computed in groups, each the first time one of its tables is asked for: the link names and paths (from the links alone); the summary; the object texts, labels and runs; the structures, frames and case ranges; the constants and their dimensions; and the rest of the diagram and panel tables, whose computation also fills any group not yet computed. Each group's rows are the same whichever table asks first. `LW_T_DERIVED_TEXT` lists the components of the link paths first, then the owning libraries, then the items of the controls, then the components of the paths nodes name. A description inside a
+of id 4, the owning libraries, the root of the heap of each kind with the most bounded objects, and the code page of the
+document's texts: the region code of the `vers` section of id 4 where it names a locale, else UTF-8 where the font table's
+platform is macOS, else a font name that belongs to one locale, else a guess from the bytes of the section names, stored texts, type labels, text blocks, library names, font names, version texts and object labels),
+`LW_T_OBJECT_TEXT`, `LW_T_LABEL` and `LW_T_TEXT_RUN` are derived tables too. The derived tables are computed in groups, each the first time one of its tables is asked for: the link names and paths (from the links alone); the summary; the object texts, labels and runs; the texts as UTF-8, whose computation computes every other group first; the structures, frames and case ranges; the constants and their dimensions; and the rest of the diagram and panel tables, whose computation also fills any group not yet computed. Each group's rows are the same whichever table asks first. `LW_T_DERIVED_TEXT` lists the components of the link paths first, then the owning libraries, then the items of the controls, then the components of the paths nodes name. `LW_T_UTF8_TEXT` reads every distinct span of a text field of a stored or derived row that holds a byte of 0x80 or more in the summary's code page, else in Windows-1252, with the conversion tables of the WHATWG Encoding Standard indexes (`zig/tool/code_pages.zig` writes them, deflated, into `zig/src/code_pages.zig`); the code page 950 tables are the Big5 index for leads 0xA1 to 0xF9. Where a document's code page is UTF-8 and the text is valid UTF-8, `utf8` is `source`; every other `utf8` span lies past the bytes of the stored tables, in a pool that holds them and the converted texts, which `lw_pool` returns from then on; a pool it returned before stays valid while the document is held. A description inside a
 tip strip object is the tip of the nearest bounded object above it; any other description of an
 object without bounds is the help of the nearest bounded object above it that has none of its own.
 The items of an enum or ring are `LW_OBJECT_TEXT_ITEM` rows of the object that holds its string table, one per item in order, an empty item included; a table whose lengths run past its record gives none.
@@ -106,7 +108,7 @@ An edit is refused under `record_form` where the framer would read the written r
 |---|---|
 | `include/labwright_rsrc.h` | the API and every row type |
 | `schema/labwright_rsrc_schema.c` | `lw_describe`, `lw_table_count`, `lw_abi`: every table and field, in plain C11 |
-| `zig/` | the full implementation in Zig, with its unit tests; `graph.zig` gathers what the diagram tables read, and each table family has its own file; `src/laws/` holds its corpus laws |
+| `zig/` | the full implementation in Zig, with its unit tests; `tool/code_pages.zig` writes `src/code_pages.zig` from the WHATWG index files; `graph.zig` gathers what the diagram tables read, and each table family has its own file; `src/laws/` holds its corpus laws |
 | `spark/` | the implementation in SPARK, with a C shell, its layout and API tests, its proof, `compare_dumps.sh`, its corpus laws in `laws/` and `compare_laws.sh` |
 | `conformance/` | a C11 suite that holds any implementation of the header to the round trip |
 
@@ -151,7 +153,7 @@ frames, wires and shift registers are 0.
 ## Corpus laws
 
 A corpus law is a statement that holds for every document of the corpus. Each implementation
-carries its own: the Zig library 96 in `zig/src/laws/`, over every stored, derived and catalogue
+carries its own: the Zig library 99 in `zig/src/laws/`, over every stored, derived and catalogue
 table, and the SPARK library, in Ada in `spark/laws/`, the 27 of them whose tables it fills, under
 the same names and statements.
 

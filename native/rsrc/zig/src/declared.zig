@@ -293,7 +293,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             s.unknown52 = try r.span(16);
             s.front_panel_grid = try r.be32();
             s.block_diagram_grid = try r.be32();
-            s.unknown76 = try r.be16();
+            s.region = try r.be16();
             s.control_style = try r.be16();
             s.unknown80 = try r.span(16);
             s.tail = r.rest();
@@ -912,7 +912,7 @@ pub fn encode(v: *const View, table: Table, at: u32, out: *Out) error{ OutOfMemo
             try fw.span("unknown52", s.unknown52);
             try fw.be32("front_panel_grid", s.front_panel_grid);
             try fw.be32("block_diagram_grid", s.block_diagram_grid);
-            try fw.be16("unknown76", s.unknown76);
+            try fw.be16("region", s.region);
             try fw.be16("control_style", s.control_style);
             try fw.span("unknown80", s.unknown80);
             try fw.span("tail", s.tail);

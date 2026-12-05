@@ -371,7 +371,13 @@
   F(lw_summary, patch, LW_U8, 0, LW_NO_TABLE, "that version in numbers") \
   R(lw_summary, libraries, LW_T_DERIVED_TEXT, "the libraries that own it, outermost first") \
   F(lw_summary, diagram, LW_ROW, 0, LW_T_OBJECT, "the root of its main block diagram, or LW_NONE") \
-  F(lw_summary, panel, LW_ROW, 0, LW_T_OBJECT, "the root of its main front panel, or LW_NONE")
+  F(lw_summary, panel, LW_ROW, 0, LW_T_OBJECT, "the root of its main front panel, or LW_NONE") \
+  E(lw_summary, text_encoding, LW_U32, 0, LW_NO_TABLE, lw_text_encoding, "lw_text_encoding: the code page its texts are taken to be in") \
+  E(lw_summary, text_encoding_basis, LW_U32, 0, LW_NO_TABLE, lw_text_encoding_basis, "lw_text_encoding_basis: why")
+
+#define utf8_text_FIELDS(F, N, R, E, P) \
+  F(lw_utf8_text, source, LW_SPAN, 0, LW_NO_TABLE, "the text as the file holds it") \
+  F(lw_utf8_text, utf8, LW_TEXT, 0, LW_NO_TABLE, "the same in UTF-8")
 
 #define coverage_FIELDS(F, N, R, E, P) \
   F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -511,7 +517,7 @@
   F(lw_save_record, front_panel_flags, LW_U16, 0, LW_NO_TABLE, "front panel bits") \
   F(lw_save_record, priority, LW_U16, 0, LW_NO_TABLE, "execution priority") \
   F(lw_save_record, vi_type, LW_U16, 0, LW_NO_TABLE, "kind of VI") \
-  F(lw_save_record, unknown76, LW_U16, 0, LW_NO_TABLE, "role not known") \
+  F(lw_save_record, region, LW_U16, 0, LW_NO_TABLE, "the region code of the saving LabVIEW, as the version section of id 4 gives it") \
   F(lw_save_record, control_style, LW_U16, 0, LW_NO_TABLE, "style of new controls") \
   F(lw_save_record, unknown40, LW_UNDECODED, 0, LW_NO_TABLE, "12 bytes") \
   F(lw_save_record, unknown52, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
@@ -755,7 +761,8 @@ TABLE(derived_text, lw_text, 8)
 TABLE(link_name, lw_link_name, 12)
 TABLE(link_path, lw_link_path, 24)
 TABLE(pane_slot, lw_pane_slot, 8)
-TABLE(summary, lw_summary, 40)
+TABLE(summary, lw_summary, 48)
+TABLE(utf8_text, lw_utf8_text, 16)
 TABLE(coverage, lw_coverage, 12)
 TABLE(object_text, lw_object_text, 16)
 TABLE(label, lw_label, 24)
@@ -1036,6 +1043,17 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_border_kind, LW_BORDER_OTHER, "")
     VALUE(lw_border_kind, LW_BORDER_ARRAY_ELEMENT, "")
     VALUE(lw_border_kind, LW_BORDER_CLUSTER_MEMBER, "")
+    VALUE(lw_text_encoding, LW_ENCODING_WINDOWS_1252, "code page 1252")
+    VALUE(lw_text_encoding, LW_ENCODING_SHIFT_JIS, "code page 932")
+    VALUE(lw_text_encoding, LW_ENCODING_GBK, "code page 936")
+    VALUE(lw_text_encoding, LW_ENCODING_BIG5, "code page 950")
+    VALUE(lw_text_encoding, LW_ENCODING_EUC_KR, "code page 949")
+    VALUE(lw_text_encoding, LW_ENCODING_UTF_8, "")
+    VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_ASCII, "no text holds a byte of 0x80 or more; the encoding is Windows-1252")
+    VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_REGION, "lw_save_record.region names a locale")
+    VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_PLATFORM, "the platform of the font table is one whose texts are UTF-8")
+    VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_FONT, "a font of the font table has a name that belongs to one locale")
+    VALUE(lw_text_encoding_basis, LW_ENCODING_BASIS_DETECTED, "the bytes of its texts: a guess")
     VALUE(lw_standing, LW_UNNAMED, "")
     VALUE(lw_standing, LW_SHAPE_ONLY, "")
     VALUE(lw_standing, LW_INFERRED, "")
@@ -1129,6 +1147,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's files are, as path components")
     INFO(LW_T_PANE_SLOT, "pane_slot", pane_slot, lw_pane_slot, LW_DERIVED, "the terminals of the connector pane")
     INFO(LW_T_SUMMARY, "summary", summary, lw_summary, LW_DERIVED, "one row: what the file is")
+    INFO(LW_T_UTF8_TEXT, "utf8_text", utf8_text, lw_utf8_text, LW_DERIVED, "every text that is not plain ASCII, as UTF-8")
     INFO(LW_T_COVERAGE, "coverage", coverage, lw_coverage, LW_DERIVED, "per section, how much of it the library understands")
     INFO(LW_T_OBJECT_TEXT, "object_text", object_text, lw_object_text, LW_DERIVED, "the texts objects carry besides their label")
     INFO(LW_T_LABEL, "label", label, lw_label, LW_DERIVED, "how each label is set")

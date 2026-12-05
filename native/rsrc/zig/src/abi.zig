@@ -12,6 +12,8 @@ const diagram = @import("diagram.zig");
 const primitives = @import("primitives.zig");
 const enums = @import("enums.zig");
 const summary = @import("summary.zig");
+const utf8 = @import("utf8.zig");
+const encoding = @import("encoding.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -90,6 +92,24 @@ fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     offer(d, &d.structures_once, &result.structures);
     offer(d, &d.constants_once, &result.constants);
     store(d, &result.graph);
+}
+
+fn computeUtf8(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    const s = d.get(.summary);
+    const e: encoding.Encoding = if (s.len == 0) .windows_1252 else @fromBackingInt(s[0].text_encoding);
+    const built = try utf8.build(d, e);
+    const block = doc_file.Block.fromSlice(rows.Utf8Text, built.rows) catch |err| {
+        if (built.pool) |p| gpa.free(p);
+        return err;
+    };
+    if (built.pool) |p| {
+        const pool = doc_file.Pool.create(p) catch |err| {
+            block.release();
+            return err;
+        };
+        @atomicStore(?*doc_file.Pool, &d.text_pool, pool, .release);
+    }
+    d.tables[Table.utf8_text.id()] = block;
 }
 
 const primitive_terminals = blk: {
@@ -219,6 +239,16 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
             mut(d).objects_once.run(mut(d), computeObjects);
             mut(d).graph_once.run(mut(d), computeGraph);
         },
+        .utf8_text => {
+            mut(d).objects_once.run(mut(d), computeObjects);
+            mut(d).graph_once.run(mut(d), computeGraph);
+            mut(d).links_once.run(mut(d), computeLinks);
+            mut(d).summary_once.run(mut(d), computeSummary);
+            mut(d).texts_once.run(mut(d), computeTexts);
+            mut(d).structures_once.run(mut(d), computeStructures);
+            mut(d).constants_once.run(mut(d), computeConstants);
+            mut(d).utf8_once.run(mut(d), computeUtf8);
+        },
         else => {},
     }
     const block = d.tables[table] orelse return null;
@@ -227,7 +257,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
 }
 
 pub export fn lw_pool(doc: ?*const Doc, len: ?*usize) callconv(.c) ?[*]const u8 {
-    const bytes = if (doc) |d| d.poolBytes() else enums.catalogueBytes() orelse &.{};
+    const bytes = if (doc) |d| d.publishedPool() else enums.catalogueBytes() orelse &.{};
     if (len) |l| l.* = bytes.len;
     return if (bytes.len == 0) null else bytes.ptr;
 }

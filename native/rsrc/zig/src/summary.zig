@@ -2,6 +2,7 @@ const std = @import("std");
 const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
+const encoding = @import("encoding.zig");
 const Doc = doc_file.Doc;
 const Span = rows.Span;
 const Table = rows.Table;
@@ -65,7 +66,10 @@ fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind)
 }
 
 pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
-    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .major = 0, .minor = 0, .patch = 0, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel) };
+    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .major = 0, .minor = 0, .patch = 0, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0 };
+    const verdict = encoding.ofDocument(doc, objects);
+    out.text_encoding = @backingInt(verdict.encoding);
+    out.text_encoding_basis = @backingInt(verdict.basis);
     const sections = doc.get(.section);
     for (sections) |s| {
         if (s.name_order == 0) out.name = s.name;

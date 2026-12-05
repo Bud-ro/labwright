@@ -87,9 +87,11 @@ procedure Layout is
    end Catalogue_Text;
 
    Link_Name_Code : constant Natural := Table_Id'Pos (T_Derived_Text) + 1;
+   Utf8_Text_Code : constant Natural := Table_Id'Pos (T_Summary) + 1;
 
    function Header_Code (T : Table_Id) return Natural is
-     (if Table_Id'Pos (T) >= Link_Name_Code then Table_Id'Pos (T) + 1 else Table_Id'Pos (T));
+     (Table_Id'Pos (T) + (if Table_Id'Pos (T) >= Link_Name_Code then 1 else 0)
+      + (if Table_Id'Pos (T) >= Utf8_Text_Code then 1 else 0));
 
    Failures : Natural := 0;
    Checks   : Natural := 0;

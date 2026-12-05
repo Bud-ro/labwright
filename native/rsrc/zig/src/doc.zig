@@ -128,6 +128,7 @@ pub const Doc = struct {
     tables: [Table.count]?*Block,
     pool: ?*Pool,
     inners: ?*Inners,
+    text_pool: ?*Pool = null,
     objects_once: Once = .{},
     extents_once: Once = .{},
     graph_once: Once = .{},
@@ -137,6 +138,7 @@ pub const Doc = struct {
     texts_once: Once = .{},
     structures_once: Once = .{},
     constants_once: Once = .{},
+    utf8_once: Once = .{},
 
     pub fn retain(doc: *Doc) void {
         _ = doc.refs.fetchAdd(1, .monotonic);
@@ -146,6 +148,7 @@ pub const Doc = struct {
         if (doc.refs.fetchSub(1, .acq_rel) != 1) return;
         for (doc.tables) |table| if (table) |block| block.release();
         if (doc.pool) |pool| pool.release();
+        if (doc.text_pool) |pool| pool.release();
         if (doc.inners) |inners| inners.release();
         gpa.destroy(doc);
     }
@@ -163,6 +166,11 @@ pub const Doc = struct {
 
     pub fn poolBytes(doc: *const Doc) []const u8 {
         const pool = doc.pool orelse return &.{};
+        return pool.bytes;
+    }
+
+    pub fn publishedPool(doc: *const Doc) []const u8 {
+        const pool = @atomicLoad(?*Pool, &doc.text_pool, .acquire) orelse return doc.poolBytes();
         return pool.bytes;
     }
 

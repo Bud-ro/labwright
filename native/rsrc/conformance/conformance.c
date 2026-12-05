@@ -467,7 +467,6 @@ static double seconds_between(const struct timespec *a, const struct timespec *b
 
 static int derived_in_range(const lw_doc *doc) {
   size_t pool_len = 0;
-  lw_pool(doc, &pool_len);
   int ok = 1;
   for (uint16_t t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
@@ -479,6 +478,7 @@ static int derived_in_range(const lw_doc *doc) {
     clock_gettime(CLOCK_MONOTONIC, &t1);
     derived_seconds[t] += seconds_between(&t0, &t1);
     derived_rows[t] += n;
+    lw_pool(doc, &pool_len);
     if (n && !rows) ok = 0;
     for (uint32_t r = 0; r < n && ok; r++) {
       const uint8_t *row = rows + (size_t)r * info->row_size;
@@ -921,16 +921,16 @@ static int bytes_record(const uint8_t *row) {
 
 static void dump_doc(const lw_doc *doc, const char *name) {
   size_t doc_pool_len = 0, catalogue_pool_len = 0;
-  const uint8_t *doc_pool = lw_pool(doc, &doc_pool_len);
   const uint8_t *catalogue_pool = lw_pool(NULL, &catalogue_pool_len);
   printf("document %s\n", name);
   for (uint16_t t = 0; t < lw_table_count(); t++) {
     const lw_table_info *info = lw_describe(t);
     const int in_catalogue = info->layer == LW_CATALOGUE;
-    const uint8_t *pool = in_catalogue ? catalogue_pool : doc_pool;
-    size_t pool_len = in_catalogue ? catalogue_pool_len : doc_pool_len;
     uint32_t n = 0;
     const uint8_t *rows = lw_rows(doc, t, &n);
+    const uint8_t *doc_pool = lw_pool(doc, &doc_pool_len);
+    const uint8_t *pool = in_catalogue ? catalogue_pool : doc_pool;
+    size_t pool_len = in_catalogue ? catalogue_pool_len : doc_pool_len;
     printf("table %s rows %u\n", info->table, n);
     for (uint32_t r = 0; r < n; r++) {
       const uint8_t *row = rows + (size_t)r * info->row_size;

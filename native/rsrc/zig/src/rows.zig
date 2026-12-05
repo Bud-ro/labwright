@@ -67,6 +67,7 @@ pub const Table = enum(u16) {
     link_path,
     pane_slot,
     summary,
+    utf8_text,
     coverage,
     object_text,
     label,
@@ -161,6 +162,7 @@ pub const Table = enum(u16) {
             .link_path => LinkPath,
             .pane_slot => PaneSlot,
             .summary => Summary,
+            .utf8_text => Utf8Text,
             .coverage => Coverage,
             .object_text => ObjectText,
             .label => Label,
@@ -243,7 +245,7 @@ pub const TextBlock = extern struct { section: u32, form: u32, value: u32, text:
 pub const NumberBlock = extern struct { section: u32, form: u32, value: u32, words_first: u32, words_count: u32, rest: Span };
 pub const Digest = extern struct { section: u32, form: u32, version: u32, digests: Span };
 pub const Version = extern struct { section: u32, version: u32, region: u16, reserved: u16, version_text: Span, info_text: Span, rest: Span };
-pub const SaveRecord = extern struct { section: u32, version: u32, status_flags: u32, option_flags: u32, flags12: u32, state_flags: u32, unknown28: u32, execution_system: i32, front_panel_grid: u32, block_diagram_grid: u32, unknown16: u16, window_flags: u16, hidden_buttons: u16, front_panel_flags: u16, priority: u16, vi_type: u16, unknown76: u16, control_style: u16, unknown40: Span, unknown52: Span, unknown80: Span, tail: Span };
+pub const SaveRecord = extern struct { section: u32, version: u32, status_flags: u32, option_flags: u32, flags12: u32, state_flags: u32, unknown28: u32, execution_system: i32, front_panel_grid: u32, block_diagram_grid: u32, unknown16: u16, window_flags: u16, hidden_buttons: u16, front_panel_flags: u16, priority: u16, vi_type: u16, region: u16, control_style: u16, unknown40: Span, unknown52: Span, unknown80: Span, tail: Span };
 pub const History = extern struct { section: u32, format_version: u32, flags: u32, revision: u32, reserved12: u32, reserved28: u32, reserved32: u32, top: i16, left: i16, bottom: i16, right: i16, unknown16: Span, unknown36: Span };
 pub const FontTable = extern struct { section: u32, version: u16, platform: u16, predefined_slots: u16, reserved: u16, fonts_first: u32, fonts_count: u32, rest: Span };
 pub const Font = extern struct { name_offset: u32, size: u16, flags: u8, style: u8, weight: u16, resolved_size: u16, metric_a: u16, metric_b: u16, name: Span };
@@ -277,7 +279,8 @@ pub const Draw = extern struct { object: u32, flags: u32, part: u32 = 0, rect: [
 pub const LinkName = extern struct { link: u32, texts_first: u32, texts_count: u32 };
 pub const LinkPath = extern struct { link: u32, part: u32, base: u32, parts_first: u32, parts_count: u32, in_vi_lib: u32 };
 pub const PaneSlot = extern struct { type: u32, control: u32 };
-pub const Summary = extern struct { name: Span, title: Span, version: u32, major: u16, minor: u8, patch: u8, libraries_first: u32, libraries_count: u32, diagram: u32, panel: u32 };
+pub const Summary = extern struct { name: Span, title: Span, version: u32, major: u16, minor: u8, patch: u8, libraries_first: u32, libraries_count: u32, diagram: u32, panel: u32, text_encoding: u32, text_encoding_basis: u32 };
+pub const Utf8Text = extern struct { source: Span, utf8: Span };
 pub const Coverage = extern struct { section: u32, bytes: u32, undecoded: u32 };
 pub const ObjectText = extern struct { object: u32, kind: u32, text: Span };
 pub const Label = extern struct { object: u32, owner: u32, flags: u32, font: u32, runs_first: u32, runs_count: u32 };

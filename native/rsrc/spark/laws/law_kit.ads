@@ -173,7 +173,10 @@ package Law_Kit is
 
    Link_Name_Code : constant U16 := Code (T_Derived_Text) + 1;
 
-   function Header_Code (T : Table_Id) return U16 is (if Code (T) >= Link_Name_Code then Code (T) + 1 else Code (T));
+   Utf8_Text_Code : constant U16 := Code (T_Summary) + 1;
+
+   function Header_Code (T : Table_Id) return U16 is
+     (Code (T) + (if Code (T) >= Link_Name_Code then 1 else 0) + (if Code (T) >= Utf8_Text_Code then 1 else 0));
 
    function Table_Count return Interfaces.C.unsigned_short with
      Import, Convention => C, External_Name => "lw_table_count";
