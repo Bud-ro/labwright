@@ -23,24 +23,55 @@ jobs:
         with:
           sdk: 3.13.4
 
+      - uses: mlugg/setup-zig@v2
+        if: runner.os == 'Linux'
+        with:
+          version: 0.17.1
+
+      - name: install libdeflate
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
+
       - run: dart pub get
       - name: check formatting
         shell: bash
         run: ./format.sh --check
-      - name: check generated block docs
-        shell: bash
-        run: |
-          dart run packages/labwright_rsrc_parse/tool/gen_block_docs.dart
-          git diff --exit-code
       - run: dart analyze --fatal-infos
       - name: test all packages
         shell: bash
         run: |
           for p in packages/* example/e2e; do
             if [ -d "$p/test" ]; then
+              if [ "$RUNNER_OS" != Linux ] && { [ "$p" = packages/labwright_rsrc ] || grep -q '^  labwright_rsrc:' "$p/pubspec.yaml"; }; then
+                echo "== $p (skipped: builds the native library) =="
+                continue
+              fi
               echo "== $p =="
               ( cd "$p" && dart test -x corpus ) || exit 1
             fi
+          done
+
+  native:
+    name: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: install libdeflate
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
+
+      - name: unit tests
+        working-directory: native/rsrc/zig
+        run: zig build test
+
+      - name: compile the schema and conformance sources
+        run: |
+          for c in native/rsrc/schema/labwright_rsrc_schema.c native/rsrc/conformance/conformance.c; do
+            cc -std=c11 -Wall -Wextra -Werror -Inative/rsrc/include -c "$c" -o /dev/null || exit 1
           done
 
   flutter:
@@ -52,6 +83,13 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: install libdeflate
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
 
       - name: analyze + test apps
         shell: bash
@@ -73,6 +111,13 @@ jobs:
         with:
           channel: stable
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: install libdeflate
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
+
       - run: dart pub get
 
       - uses: actions/cache@v4
@@ -85,10 +130,13 @@ jobs:
       - name: fetch the corpora
         run: dart run tool/fetch_corpus.dart
 
+      - name: native conformance
+        run: native/rsrc/conformance/run.sh corpus/vi
+
       - name: corpus tests
         shell: bash
         run: |
-          for p in packages/labwright_rsrc_parse packages/labwright_seq packages/labwright_vi_transpile; do
+          for p in packages/labwright_rsrc packages/labwright_project packages/labwright_seq packages/labwright_vi_transpile; do
             echo "== $p =="
             ( cd "$p" && dart test -t corpus ) || exit 1
           done
