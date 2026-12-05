@@ -1,4 +1,19 @@
 const std = @import("std");
+const builtin = @import("builtin");
+const Dependency = struct { url: []const u8, hash: []const u8 };
+const manifest: struct {
+    name: @TypeOf(.labwright_rsrc),
+    version: []const u8,
+    dependencies: struct { libdeflate: Dependency },
+    fingerprint: u64,
+    minimum_zig_version: []const u8,
+    paths: []const []const u8,
+} = @import("build.zig.zon");
+
+comptime {
+    const required = std.SemanticVersion.parse(manifest.minimum_zig_version) catch @compileError("build.zig.zon states no valid minimum_zig_version");
+    if (builtin.zig_version.order(required) == .lt) @compileError("labwright_rsrc builds with Zig " ++ manifest.minimum_zig_version ++ ", the version build.zig.zon pins; this is Zig " ++ builtin.zig_version_string);
+}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
