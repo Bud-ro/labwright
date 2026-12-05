@@ -152,7 +152,6 @@ pub const rect_bytes = 8;
 pub const f64_bytes = 8;
 pub const prim_res_bytes = 2;
 pub const max_signal_kind = 0xffff;
-pub const short_width = 16;
 
 pub const Rect = struct {
     left: i32,
@@ -329,10 +328,6 @@ pub const Ctx = struct {
 
     pub fn trimmedLabel(c: *const Ctx, r: u32) []const u8 {
         return std.mem.trim(u8, c.labelText(r), &std.ascii.whitespace);
-    }
-
-    pub fn depthOf(c: *const Ctx, r: u32) u32 {
-        return c.objects[r].depth;
     }
 };
 
@@ -629,12 +624,10 @@ pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const r
         const fill = try gpa.alloc(u32, n);
         defer gpa.free(fill);
         @memcpy(fill, ref_start[0..n]);
-        var used: u32 = 0;
         for (references, 0..) |ref, k| {
             if (ref.owner == none) continue;
             ref_rows[fill[ref.owner]] = @intCast(k);
             fill[ref.owner] += 1;
-            used += 1;
         }
     }
     try c.by_oid.ensureTotalCapacity(gpa, @intCast(n));

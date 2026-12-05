@@ -27,7 +27,6 @@ pub const lead = struct {
     pub const plain_last = 0x1f;
     pub const counted_opcode = 0xc4;
     pub const counted_plain = 0xc5;
-    pub const counted_escapable = 0xc6;
     pub const counted_high = 0xc;
     pub const page_mask = 0x03;
     pub const attribute_low_first = 0x4;
@@ -398,11 +397,7 @@ pub fn recordLen(rec: Record, items: []const Item) usize {
     };
 }
 
-pub fn itemLength(item: Item) usize {
-    return itemLen(item);
-}
-
-fn itemLen(item: Item) usize {
+pub fn itemLen(item: Item) usize {
     return switch (@as(ItemKind, @fromBackingInt(item.kind))) {
         .wide_oid => 1 + wide_oid_len,
         else => long_item_len,

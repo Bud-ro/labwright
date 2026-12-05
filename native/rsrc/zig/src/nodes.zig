@@ -102,10 +102,6 @@ pub fn borderKind(code: u16) ?BorderKind {
     };
 }
 
-pub fn subViLink(c: *const Ctx, name: []const u8) u32 {
-    return subViMatch(c, name).link;
-}
-
 pub fn subViMatch(c: *const Ctx, name: []const u8) Match {
     if (!endsWithVi(name)) return .{};
     const doc = c.doc;

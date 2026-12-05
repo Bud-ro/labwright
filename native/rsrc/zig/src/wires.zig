@@ -107,8 +107,6 @@ fn fill(x: *const attach.Index, ends: *Ends) void {
     }
 }
 
-const Placed = struct { fidelity: Fidelity, bends: route.Bends };
-
 fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) Fidelity {
     const pairs = [_][2]?Point{
         .{ ends.point[0], ends.strip[1] },

@@ -434,7 +434,7 @@ fn heapExtents(doc: *const Doc, row: u32, body: u64, length_dev: u32, list: *Ext
             const form: rows.Form = @bitCast(rec.form);
             var at: u64 = pos + @as(u64, if (form.short_list) heap.list_items_at else heap.list_tag_at);
             for (items[rec.value..][0..rec.extent], 0..) |item, k| {
-                const item_len: u64 = if (form.short_list) heap.short_item_len else heap.itemLength(item);
+                const item_len: u64 = if (form.short_list) heap.short_item_len else heap.itemLen(item);
                 try extent(list, .item, rec.value + @as(u32, @intCast(k)), at, item_len);
                 at += item_len;
             }
