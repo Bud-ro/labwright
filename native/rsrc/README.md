@@ -108,8 +108,8 @@ An edit is refused under `record_form` where the framer would read the written r
 |---|---|
 | `include/labwright_rsrc.h` | the API and every row type |
 | `schema/labwright_rsrc_schema.c` | `lw_describe`, `lw_table_count`, `lw_abi`: every table and field, in plain C11 |
-| `zig/` | the full implementation in Zig, with its unit tests; `graph.zig` gathers what the diagram tables read, and each table family has its own file |
-| `spark/` | the implementation in SPARK, with a C shell, its layout and API tests, its proof and `compare_dumps.sh` |
+| `zig/` | the full implementation in Zig, with its unit tests; `graph.zig` gathers what the diagram tables read, and each table family has its own file; `src/laws/` holds its corpus laws |
+| `spark/` | the implementation in SPARK, with a C shell, its layout and API tests, its proof, `compare_dumps.sh`, its corpus laws in `laws/` and `compare_laws.sh` |
 | `conformance/` | a C11 suite that holds any implementation of the header to the round trip |
 
 ## Build and test
@@ -149,3 +149,34 @@ terminal whose record has a partner on the same node is paired with it. Director
 `conformance/run_spark.sh` runs the same suite, with the same arguments, against the SPARK library,
 which it builds first; its derived tables other than faults and extents are empty, so the counts of
 frames, wires and shift registers are 0.
+
+## Corpus laws
+
+A corpus law is a statement that holds for every document of the corpus. Each implementation
+carries its own: the Zig library 85 in `zig/src/laws/`, over every stored, derived and catalogue
+table, and the SPARK library, in Ada in `spark/laws/`, the 24 of them whose tables it fills, under
+the same names and statements.
+
+```sh
+cd zig && zig build laws -- CORPUS_DIR       # every law over every file and nested document
+zig build laws -- --law NAME CORPUS_DIR      # one law; --show N prints its first N violations
+zig build laws -- --file PATH                # one file, with no stated counts or pins applied
+zig build laws -- --list                     # every law and its statement
+zig build laws -- --measure CORPUS_DIR       # also print each census as a pin table
+spark/laws.sh CORPUS_DIR                     # the SPARK laws, with the same options
+spark/compare_laws.sh CORPUS_DIR             # both suites name the same laws, and agree on the shared ones
+```
+
+Paths given to `zig build laws` are relative to `zig/`. A law is a function over one document's
+tables, registered with its name, its statement, the tables it needs and the tables it reads; it
+calls `fail` with a table, a row and a message for each violation, or `count` with a key to add to
+a census. For each law the run prints the documents checked, the documents violating and the
+violations, then its first violations as file, row and message. A law may state the document and
+violation counts it is expected to find, with the reason; the run fails when either count differs
+in either direction. A census compares the distribution it counts with its pinned table and fails
+on any difference. A law whose needed table has no row in any document of the run is reported not
+applicable. The run fails on any violation, stated count or pin that does not hold. To add a law,
+write its function in the file of its family, add its row to that file's `laws`, run it with
+`--law`, and state what it finds: a census takes its pins from `--measure`. A law the SPARK library
+can hold goes into `spark/laws/stored_laws.adb` too, under the same name and statement; one it
+cannot is named in `Zig_Only`, which `compare_laws.sh` checks.
