@@ -14,6 +14,8 @@ pub var pinned_run = true;
 
 pub const row_align = lw.doc.row_align;
 
+const byte_mask = 0xff;
+
 pub fn Rows(comptime t: Table) type {
     return []align(row_align) const t.Row();
 }
@@ -259,6 +261,7 @@ pub const Named = struct {
     select_count: u32 = none,
     constant_class: u32 = none,
     type_desc_index: u32 = none,
+    caption: u32 = none,
 };
 
 pub var named: Named = .{};
@@ -276,6 +279,7 @@ pub fn indexCatalogue() void {
         .select_count = attributeNamed("selectNRightType"),
         .constant_class = classKeyed(c.LW_HEAP_DIAGRAM, "constant"),
         .type_desc_index = attributeNamed("typeDescIndex"),
+        .caption = opcodeNamed("caption"),
     };
 }
 
@@ -284,6 +288,18 @@ fn attributeNamed(name: []const u8) u32 {
         if (a.space == c.LW_IDS_ATTRIBUTE and std.mem.eql(u8, catalogueText(a.name), name)) return a.id;
     }
     return none;
+}
+
+fn opcodeNamed(name: []const u8) u32 {
+    for (catalogue(.attribute)) |a| {
+        if (a.space == c.LW_IDS_OPCODE and std.mem.eql(u8, catalogueText(a.name), name)) return a.id;
+    }
+    return none;
+}
+
+pub fn isOpcode(r: rows.Record, id: u32) bool {
+    const form: rows.Form = @bitCast(r.form);
+    return r.shape == @backingInt(rows.Shape.bytes) and form.opcode and r.id & byte_mask == id;
 }
 
 fn classKeyed(heap: u16, key: []const u8) u32 {

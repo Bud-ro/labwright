@@ -10,6 +10,7 @@ const rgb_max = 0xffffff;
 const heap_shift = 8;
 const slot_shift = 1;
 const colour_slots = 4;
+const first_printable = 0x20;
 
 fn classesCatalogued(ctx: *Ctx) void {
     _ = ctx.rows(.class);
@@ -37,6 +38,28 @@ fn rolesFollowCatalogue(ctx: *Ctx) void {
         const k = law.classOf(o) orelse continue;
         if (k.role == c.LW_ROLE_UNKNOWN or o.role == k.role) continue;
         ctx.fail(.object, @intCast(i), "a {s} with role {s}, its class's {s}", .{ law.catalogueText(k.key), law.enumName("lw_class_role", o.role) orelse "?", law.enumName("lw_class_role", k.role) orelse "?" });
+    }
+}
+
+fn isCaptionText(bytes: []const u8) bool {
+    if (bytes.len == 0) return false;
+    for (bytes) |ch| {
+        if (ch < first_printable and ch != '\t' and ch != '\n' and ch != '\r') return false;
+    }
+    return true;
+}
+
+fn captionsLabel(ctx: *Ctx) void {
+    _ = ctx.rows(.attribute);
+    const records = ctx.rows(.record);
+    for (ctx.rows(.object), 0..) |o, i| {
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (!law.isOpcode(records[k], law.named.caption)) continue;
+            const text = ctx.bytes(.{ .at = records[k].value, .len = records[k].extent });
+            if (isCaptionText(text) and o.label.len == 0) ctx.fail(.object, @intCast(i), "a caption of {d} bytes and no label", .{text.len});
+            break;
+        }
     }
 }
 
@@ -172,6 +195,7 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "catalogued_classes_occur", .statement = "every named class of the catalogue occurs in some document", .needs = &.{ .object, .class }, .check = classesOccur, .finish = classesOccurFinish },
     .{ .name = "object_roles_follow_catalogue", .statement = "an object of a class with a catalogued role has that role", .needs = &.{ .object, .class }, .check = rolesFollowCatalogue },
+    .{ .name = "captions_label", .statement = "an object whose first caption record holds text, bytes below 0x20 aside from tab, line feed and carriage return, has a label", .needs = &.{ .object, .record, .attribute }, .check = captionsLabel },
     .{ .name = "object_tree_nests", .statement = "every object lies inside its parent, one level deeper, in the same heap, and is reached by stepping over its siblings", .needs = &.{.object}, .check = objectTreeNests },
     .{ .name = "object_ids_unique", .statement = "no two objects of a document share an oid", .needs = &.{.object}, .check = objectIdsUnique },
     .{ .name = "object_bounds_sane", .statement = "every bounded object lies within 200000 of the origin", .needs = &.{.object}, .check = objectBoundsSane },
@@ -203,7 +227,7 @@ pub const laws = [_]law.Law{
         .{ .key = "role_root", .count = 10067 },
         .{ .key = "role_structure", .count = 28248 },
         .{ .key = "role_node", .count = 66229 },
-        .{ .key = "role_terminal", .count = 297579 },
+        .{ .key = "role_terminal", .count = 297590 },
         .{ .key = "role_terminal_cluster", .count = 143104 },
         .{ .key = "role_wire", .count = 39301 },
         .{ .key = "role_decoration", .count = 196037 },

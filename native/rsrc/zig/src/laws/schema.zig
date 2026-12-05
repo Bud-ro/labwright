@@ -211,7 +211,7 @@ pub const laws = [_]law.Law{
         .{ .key = "case_range", .count = 41543 },
         .{ .key = "constant", .count = 80420 },
         .{ .key = "control", .count = 51413 },
-        .{ .key = "draw", .count = 1302889 },
+        .{ .key = "draw", .count = 1302878 },
         .{ .key = "derived_word", .count = 2729 },
         .{ .key = "derived_text", .count = 585069 },
         .{ .key = "link_name", .count = 107371 },

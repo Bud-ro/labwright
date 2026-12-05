@@ -193,8 +193,7 @@ fn printable(bytes: []const u8) bool {
 fn captionText(bytes: []const u8) bool {
     if (bytes.len == 0) return false;
     for (bytes) |c| {
-        if (c == '\r' or c == '\t' or c == '\n') continue;
-        if (c < printable_first or c >= printable_end) return false;
+        if (c < printable_first and c != '\r' and c != '\t' and c != '\n') return false;
     }
     return true;
 }
