@@ -123,8 +123,9 @@ fi
 echo "tables compared whole: $whole"
 echo "tables compared on the rows the SPARK library fills: $prefix"
 echo "tables compared row by row: section (the body of a section left to a table outside the lists above masked), deviation (rules $rules, on the rows the SPARK library fills), extent (rows of the tables above), fault (reasons $reasons)"
-find "$corpus" -name .git -prune -o -type f -print | LC_ALL=C sort | tr '\n' '\0' |
+find -H "$corpus" -name .git -prune -o -type f -print | LC_ALL=C sort | tr '\n' '\0' |
   xargs -0 -n 1 -P "$jobs" "$work/one.sh" "$work" >"$work/results"
 
 awk '{ files++; if (!$1) differ++ } END { printf "files %d  differing %d\n", files, differ }' "$work/results"
 awk '!$1 { print "differs: " substr($0, 3) }' "$work/results" | head -20
+! grep -q '^0 ' "$work/results"
