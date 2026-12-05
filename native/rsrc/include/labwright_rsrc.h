@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 18u
+#define LW_ABI 19u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -607,12 +607,18 @@ typedef struct lw_version {
   lw_span rest;           /* undecoded: what follows the two texts */
 } lw_version;
 
+/* Bits of lw_save_record.status_flags whose meaning is known. */
+typedef enum lw_save_status {
+  LW_SAVE_EVALUATION = 0x08000000,  /* saved by an evaluation copy: its pictures carry a watermark */
+  LW_SAVE_STUDENT = 0x10000000      /* saved by a student copy: its pictures carry a watermark */
+} lw_save_status;
+
 /* The save record: the saving version, the VI's kind, its settings and its status bits. Integers
  * are big-endian in the file. */
 typedef struct lw_save_record {
   uint32_t section;       /* row of LW_T_SECTION */
   uint32_t version;       /* the saving version, as lw_version.version */
-  uint32_t status_flags;  /* status bits */
+  uint32_t status_flags;  /* lw_save_status */
   uint32_t option_flags;  /* option bits */
   uint32_t flags12;       /* further option bits */
   uint32_t state_flags;   /* state bits */
@@ -1312,7 +1318,8 @@ typedef enum lw_object_text_kind {
   LW_OBJECT_TEXT_PLOT_NAME,
   LW_OBJECT_TEXT_SYMBOL,           /* the function a foreign call names */
   LW_OBJECT_TEXT_METHOD,
-  LW_OBJECT_TEXT_ITEM_LABEL
+  LW_OBJECT_TEXT_ITEM_LABEL,
+  LW_OBJECT_TEXT_ITEM       /* one item of an enum or ring, in order; one row per item */
 } lw_object_text_kind;
 
 /* One text an object carries besides its label. Rows of one object are contiguous and in the
