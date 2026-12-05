@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 19u
+#define LW_ABI 20u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -74,7 +74,8 @@ lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
  * A derived table is computed by the first call that asks for it. */
 const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
 
-/* The byte pool that every lw_span of this document points into. */
+/* The byte pool that every lw_span of this document points into. With a null document, the pool
+ * the spans of catalogue rows point into. */
 const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
 /* The row of `table` whose key field equals `key`, or LW_NONE. Which field is the key is part of
@@ -142,8 +143,7 @@ typedef enum lw_field_type {
   LW_ROW,    /* uint32_t row of the table in lw_field.refers, or LW_NONE */
   LW_ROWS,   /* uint32_t first row and uint32_t count in the table in lw_field.refers: the two
                 members x_first and x_count of a row are one field named x */
-  LW_CODE,   /* an integer whose values are the keys of the catalogue table in lw_field.refers */
-  LW_CSTR    /* const char *, in catalogue rows only */
+  LW_CODE    /* an integer whose values are the keys of the catalogue table in lw_field.refers */
 } lw_field_type;
 
 typedef struct lw_field {
@@ -181,7 +181,7 @@ uint32_t lw_abi(void);
 /* ======================================================================================== */
 
 /* Every row type is a struct without padding. Stored and derived rows are laid out the same on
- * every platform; catalogue rows hold C strings and so follow the platform's pointer size.
+ * every platform, catalogue rows included.
  * Integers are in the machine's byte order whatever the file's.
  *
  * How the tables hang together:
@@ -262,7 +262,8 @@ enum {
   LW_T_DRAW,          /* lw_draw          what a viewer shows, back to front */
   LW_T_DERIVED_WORD,  /* lw_word          lists of numbers owned by rows of derived tables */
   LW_T_DERIVED_TEXT,  /* lw_text          lists of texts owned by rows of derived tables */
-  LW_T_LINK_PATH,     /* lw_link_path     where each dependency's file is, as path components */
+  LW_T_LINK_NAME,     /* lw_link_name     what each dependency is called */
+  LW_T_LINK_PATH,     /* lw_link_path     where each dependency's files are, as path components */
   LW_T_PANE_SLOT,     /* lw_pane_slot     the terminals of the connector pane */
   LW_T_SUMMARY,       /* lw_summary       one row: what the file is */
   LW_T_COVERAGE,      /* lw_coverage      per section, how much of it the library understands */
@@ -505,9 +506,6 @@ typedef struct lw_link_list {
 /* One thing the file depends on. */
 typedef struct lw_link {
   uint32_t kind;          /* fourcc; key of LW_T_LINK_KIND */
-  uint32_t name_first;    /* rows of LW_T_TEXT: its first qualified name, outermost first */
-  uint32_t name_count;
-  uint32_t path;          /* row of LW_T_LINK_PART holding its path, or LW_NONE */
   uint32_t parts_first;   /* rows of LW_T_LINK_PART: its whole body in file order */
   uint32_t parts_count;
 } lw_link;
@@ -910,8 +908,9 @@ typedef struct lw_object {
   uint16_t depth;         /* how many objects enclose it */
   uint8_t carries;        /* key of LW_T_TYPE_CODE: the kind of data it holds or shows */
   uint8_t carries_basis;  /* lw_carries_basis: how `carries` is known */
-  uint16_t reserved;
-  lw_span label;          /* text as the file holds it: its caption, else its label child's; empty when none */
+  uint16_t holds_terminals; /* 1 when it carries a list of terminals of its own, whatever its role */
+  lw_span label;          /* text as the file holds it, in the code page of the machine that saved it: its
+                             caption, else its label child's; empty when none */
   uint32_t short_text;    /* up to four characters packed in a number, the first in the highest non-zero byte; 0 when none.
                              An object with no label is known by this. */
   uint32_t type;          /* row of LW_T_TYPE: its own, else that of the object it stands for; LW_NONE when none */
@@ -979,7 +978,8 @@ typedef enum lw_node_kind {
   LW_NODE_FOREIGN_CALL,   /* a call into a shared library: see `text` and `path` */
   LW_NODE_PANEL_TERMINAL, /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE */
   LW_NODE_BORDER          /* sits on the border of an in-place element structure and stands for one of its
-                             terminals. what: that row of LW_T_TERMINAL. variant: lw_border_kind */
+                             terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none.
+                             variant: lw_border_kind */
 } lw_node_kind;
 
 /* One thing on a diagram that data flows through. */
@@ -1268,9 +1268,17 @@ typedef enum lw_path_base {
   LW_PATH_OTHER             /* a form the library does not read: see the link part's bytes */
 } lw_path_base;
 
-/* Where the file of one dependency is. One row per link that has a path. */
+/* What one dependency is called: its first qualified name. One row per link, in link order. */
+typedef struct lw_link_name {
+  uint32_t link;            /* row of LW_T_LINK */
+  uint32_t texts_first;     /* rows of LW_T_TEXT: the name, outermost first; none when the link has no name */
+  uint32_t texts_count;
+} lw_link_name;
+
+/* Where a file of one dependency is. One row per path a link holds, in file order. */
 typedef struct lw_link_path {
   uint32_t link;            /* row of LW_T_LINK */
+  uint32_t part;            /* row of LW_T_LINK_PART that holds the path */
   uint32_t base;            /* lw_path_base */
   uint32_t parts_first;     /* rows of LW_T_DERIVED_TEXT: its components, outermost first */
   uint32_t parts_count;
@@ -1281,7 +1289,6 @@ typedef struct lw_link_path {
 typedef struct lw_pane_slot {
   uint32_t type;            /* row of LW_T_TYPE, or LW_NONE when the slot is unused */
   uint32_t control;         /* row of LW_T_CONTROL wired to it, or LW_NONE */
-  uint32_t flags;           /* the slot's flag word in the pane's type */
 } lw_pane_slot;
 
 /* Which data an in-place element border node works on. */
@@ -1313,7 +1320,6 @@ typedef struct lw_coverage {
 typedef enum lw_object_text_kind {
   LW_OBJECT_TEXT_HELP,             /* its description */
   LW_OBJECT_TEXT_TIP,              /* its tip strip */
-  LW_OBJECT_TEXT_CAPTION,          /* a caption shown in place of its label */
   LW_OBJECT_TEXT_FORMAT,           /* a format string for its value */
   LW_OBJECT_TEXT_PLOT_NAME,
   LW_OBJECT_TEXT_SYMBOL,           /* the function a foreign call names */
@@ -1383,13 +1389,13 @@ typedef struct lw_draw {
 /* How sure the library is of a name it gives. */
 typedef enum lw_standing { LW_UNNAMED, LW_SHAPE_ONLY, LW_INFERRED, LW_CONFIRMED } lw_standing;
 
-/* In catalogue rows a text is a C string, not a span. */
+/* In catalogue rows a span points into the catalogue pool: lw_pool with a null document. */
 typedef struct lw_tag {
   uint32_t tag;           /* key; fourcc */
   uint16_t body_table;    /* the table that holds the head row of a section with this tag */
   uint16_t reserved;
-  const char *name;
-  const char *doc;
+  lw_span name;
+  lw_span doc;
 } lw_tag;
 
 typedef struct lw_class {
@@ -1397,8 +1403,8 @@ typedef struct lw_class {
   uint16_t heap;          /* lw_heap_kind */
   uint16_t role;          /* lw_class_role */
   uint16_t standing;      /* lw_standing */
-  const char *name;       /* as a person reads it: "case structure" */
-  const char *key;        /* as a program names it, lower case with underscores, unique within the heap and
+  lw_span name;       /* as a person reads it: "case structure" */
+  lw_span key;        /* as a program names it, lower case with underscores, unique within the heap and
                              unchanged between versions of the library: "case_structure" */
 } lw_class;
 
@@ -1421,7 +1427,7 @@ typedef struct lw_attribute {
   uint16_t space;         /* lw_id_space */
   uint16_t value;         /* lw_value_kind: how to read the record's value */
   uint16_t standing;      /* lw_standing */
-  const char *name;
+  lw_span name;
 } lw_attribute;
 
 typedef struct lw_type_code {
@@ -1429,27 +1435,27 @@ typedef struct lw_type_code {
   uint8_t shape;          /* lw_type_shape */
   uint16_t standing;      /* lw_standing */
   uint32_t reserved;
-  const char *name;
+  lw_span name;
 } lw_type_code;
 
 /* A number the format uses as a code, and its name. */
 typedef struct lw_named_code {
   uint32_t code;          /* key */
   uint32_t standing;      /* lw_standing */
-  const char *name;
+  lw_span name;
 } lw_named_code;
 
 typedef struct lw_link_kind {
   uint32_t kind;          /* key; fourcc */
   uint32_t standing;      /* lw_standing */
-  const char *name;
+  lw_span name;
 } lw_link_kind;
 
 typedef struct lw_primitive {
   uint32_t id;              /* key: the primResID attribute */
   uint32_t standing;        /* lw_standing */
-  const char *name;
-  const char *basis;        /* how the name is known */
+  lw_span name;
+  lw_span basis;        /* how the name is known */
 } lw_primitive;
 
 /* Where a wire meets a terminal of a node drawn at one size. Not in any file: measured.
@@ -1464,9 +1470,9 @@ typedef struct lw_primitive_terminal {
 
 /* One value of one enumeration. Rows of one enumeration are contiguous and in declaration order. */
 typedef struct lw_enum_value {
-  const char *type;       /* the enumeration, as lw_field.values names it: "lw_record_shape" */
-  const char *name;       /* the value without the LW_ prefix, in lower case: "record_object" */
-  const char *doc;
+  lw_span type;       /* the enumeration, as lw_field.values names it: "lw_record_shape" */
+  lw_span name;       /* the value without the LW_ prefix, in lower case: "record_object" */
+  lw_span doc;
   uint32_t value;
   uint32_t is_flag;       /* 1 when the enumeration's values are bits to be combined */
 } lw_enum_value;
@@ -1475,8 +1481,8 @@ typedef struct lw_rule_info {
   uint16_t rule;          /* key; lw_rule */
   uint16_t table;         /* the table whose rows it applies to */
   uint32_t reserved;
-  const char *name;
-  const char *doc;
+  lw_span name;
+  lw_span doc;
 } lw_rule_info;
 
 #ifdef __cplusplus
