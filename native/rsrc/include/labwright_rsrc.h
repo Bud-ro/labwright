@@ -75,7 +75,10 @@ lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
 
 /* The byte pool that every lw_span of this document points into. With a null document, the pool
- * the spans of catalogue rows point into. */
+ * the spans of catalogue rows point into. Asking for a derived table may lengthen a document's
+ * pool: the bytes already there keep their offsets and every pointer handed out stays valid until
+ * the document is released, but a span of a derived row may lie past the length an earlier call
+ * gave, so call lw_pool again after lw_rows. */
 const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
 /* The row of `table` whose key field equals `key`, or LW_NONE. Which field is the key is part of
