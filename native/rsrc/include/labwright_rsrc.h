@@ -983,7 +983,7 @@ typedef enum lw_node_kind {
   LW_NODE_CONSTANT,       /* what: row of LW_T_CONSTANT */
   LW_NODE_FOREIGN_CALL,   /* a call into a shared library: see `text` and `path` */
   LW_NODE_PANEL_TERMINAL, /* stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE */
-  LW_NODE_BORDER          /* sits on the border of an in-place element structure and stands for one of its
+  LW_NODE_BORDER,         /* sits on the border of an in-place element structure and stands for one of its
                              terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none.
                              variant: lw_border_kind */
   LW_NODE_XNODE           /* an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of
