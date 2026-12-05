@@ -6,6 +6,7 @@ with Lw.Types;     use Lw.Types;
 with Lw.Maps;      use Lw.Maps;
 with Lw.Heap_Format;
 with System;
+with Edit_Laws;
 
 package body Stored_Laws is
 
@@ -595,7 +596,13 @@ package body Stored_Laws is
       (Name => S ("catalogue_spans_in_pool"), Statement => S ("every text of a catalogue row lies in the catalogue pool"),
        Needs => Tables ([T_Enum_Value]), Finish => Catalogue_Spans_In_Pool'Access, others => <>),
       (Name => S ("stored_runs_ascend"), Statement => S ("the runs one field of a stored table owns ascend and do not overlap"),
-       Needs => Tables ([T_Section]), Check => Stored_Runs_Ascend'Access, others => <>));
+       Needs => Tables ([T_Section]), Check => Stored_Runs_Ascend'Access, others => <>),
+      (Name => S ("edit_identity_keeps_bytes"),
+       Statement => S ("replacing every stored table that has rows with its own rows, all at once, commits and the result emits the document's bytes; so does replacing each such table alone, in the documents of every 16th file of the run in path order"),
+       Needs => Tables ([T_Section]), Check => Edit_Laws.Identity_Edits'Access, others => <>),
+      (Name => S ("edit_opaque_resized"),
+       Statement => S ("in the documents of every 8th file of the run in path order, replacing the body of the first opaque section of a document with one a byte longer (a zero appended) or shorter (its last byte dropped) commits; the emission holds the new body in that section and every other section's body unchanged, and parses to a document that emits it again"),
+       Needs => Tables ([T_Section, T_Opaque]), Check => Edit_Laws.Resized_Opaque'Access, others => <>));
 
    function All_Laws return Law_List_Ref is (Registry);
 

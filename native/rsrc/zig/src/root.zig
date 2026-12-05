@@ -9,6 +9,7 @@ pub const parse = @import("parse.zig");
 pub const emit = @import("emit.zig");
 pub const edit = @import("edit.zig");
 pub const abi = @import("abi.zig");
+pub const encoding = @import("encoding.zig");
 
 comptime {
     _ = abi;
@@ -17,4 +18,5 @@ comptime {
 test {
     _ = @import("tests.zig");
     _ = @import("tests_diagram.zig");
+    _ = @import("encoding.zig");
 }

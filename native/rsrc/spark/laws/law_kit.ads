@@ -49,6 +49,7 @@ package Law_Kit is
       Path     : Unbounded_String;
       Law      : Positive := 1;
       Violated : Boolean := False;
+      File     : Natural := 0;
    end record;
 
    type Check_Proc is access procedure (C : in out Context);

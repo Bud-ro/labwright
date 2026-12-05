@@ -16,7 +16,7 @@ package Stored_Laws is
      "constant_kinds constant_booleans_binary constant_elements_owned draw_rows_grouped draw_rows_say_what " &
      "link_paths_name_links link_names_name_links captions_label selector_strips_on_structures basic_snippet_routes controls_on_panels pane_slots_bound pane_slot_types_agree " &
      "pane_slot_labels_agree selector_labels_match derived_enum_fields_named coverage_per_section undecoded_by_tag " &
-     "bytes_by_tag derived_runs_ascend";
+     "bytes_by_tag derived_runs_ascend text_encoding_by_basis text_encoding_uncontested link_names_clean link_paths_clean";
 
    Pins_Sections_By_Tag : constant String :=
      "ADir=34;BDEx=6606;BDHP=1;BDHb=10067;BDHc=79;BDPW=9211;BDSE=10146;BDTS=34;BFAL=3223" &

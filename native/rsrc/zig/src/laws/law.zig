@@ -20,7 +20,7 @@ pub fn Rows(comptime t: Table) type {
     return []align(row_align) const t.Row();
 }
 
-pub const KeyForm = enum { number, hex, fourcc, enumeration, table };
+pub const KeyForm = enum { number, hex, fourcc, enumeration, table, named };
 
 pub const Pin = struct { key: []const u8, count: u64 };
 
@@ -39,6 +39,7 @@ pub const Law = struct {
     pins: ?[]const Pin = null,
     key: KeyForm = .number,
     key_enum: []const u8 = "",
+    key_name: ?*const fn (u64) []const u8 = null,
 };
 
 pub const Example = struct { file: u32, seq: u32, text: []const u8 };

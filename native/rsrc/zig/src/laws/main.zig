@@ -16,6 +16,8 @@ const families = .{
     @import("panels.zig"),
     @import("selector.zig"),
     @import("schema.zig"),
+    @import("encoding.zig"),
+    @import("edits.zig"),
 };
 
 const all: []const Law = blk: {
@@ -136,6 +138,7 @@ fn keyText(buffer: []u8, l: *const Law, key: u64) []const u8 {
         .enumeration => if (law.enumName(l.key_enum, key)) |name| name else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
         .number => std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
         .table => if (Table.of(@intCast(key))) |t| @tagName(t) else std.fmt.bufPrint(buffer, "{d}", .{key}) catch buffer[0..0],
+        .named => l.key_name.?(key),
     };
 }
 

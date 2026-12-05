@@ -70,7 +70,7 @@ procedure Laws_Main is
       End_Search (Search);
    end Collect;
 
-   procedure Check_Document (D : Doc; Path : String; Depth : Natural) is
+   procedure Check_Document (D : Doc; Path : String; File : Natural; Depth : Natural) is
       N : U32;
    begin
       Documents := Documents + 1;
@@ -85,7 +85,7 @@ procedure Laws_Main is
       for K in All_Laws'Range loop
          if Selected (K) and then All_Laws (K).Check /= null then
             declare
-               C : Context := (Document => D, Path => To_Unbounded_String (Path), Law => K, Violated => False);
+               C : Context := (Document => D, Path => To_Unbounded_String (Path), Law => K, Violated => False, File => File);
             begin
                All_Laws (K).Check (C);
                States (K).Documents := States (K).Documents + 1;
@@ -108,7 +108,7 @@ procedure Laws_Main is
                   Inner : aliased Doc := No_Doc;
                begin
                   if Open (D, unsigned (K), Inner'Access) = Ok then
-                     Check_Document (Inner, Path & "#" & Fourcc_Text (S (K).Tag) & ":" & Img (S (K).Id), Depth + 1);
+                     Check_Document (Inner, Path & "#" & Fourcc_Text (S (K).Tag) & ":" & Img (S (K).Id), File, Depth + 1);
                   end if;
                end;
             end if;
@@ -120,7 +120,7 @@ procedure Laws_Main is
 
    procedure Free is new Ada.Unchecked_Deallocation (Stream_Element_Array, Buffer_Access);
 
-   procedure Check_File (Path : String) is
+   procedure Check_File (Path : String; File : Natural) is
       package IO renames Ada.Streams.Stream_IO;
       F : IO.File_Type;
    begin
@@ -139,7 +139,7 @@ procedure Laws_Main is
          for K in All_Laws'Range loop
             if Selected (K) and then All_Laws (K).On_File /= null then
                declare
-                  C : Context := (Document => No_Doc, Path => To_Unbounded_String (Path), Law => K, Violated => False);
+                  C : Context := (Document => No_Doc, Path => To_Unbounded_String (Path), Law => K, Violated => False, File => File);
                begin
                   All_Laws (K).On_File (C, Result);
                   States (K).Documents := States (K).Documents + 1;
@@ -147,7 +147,7 @@ procedure Laws_Main is
             end if;
          end loop;
          if Result = Ok then
-            Check_Document (D, Path, 0);
+            Check_Document (D, Path, File, 0);
             Release (D);
          end if;
       end;
@@ -348,8 +348,8 @@ begin
    else
       Paths.Append (To_String (Root));
    end if;
-   for P of Paths loop
-      Check_File (P);
+   for J in Paths.First_Index .. Paths.Last_Index loop
+      Check_File (Paths (J), J - Paths.First_Index);
    end loop;
    for J in All_Laws'Range loop
       if Selected (J) then
@@ -363,7 +363,7 @@ begin
             else
                Applicable := Applicable + 1;
                declare
-                  C         : Context := (Document => No_Doc, Path => To_Unbounded_String ("(corpus)"), Law => J, Violated => False);
+                  C         : Context := (Document => No_Doc, Path => To_Unbounded_String ("(corpus)"), Law => J, Violated => False, File => 0);
                   St        : State renames States (J);
                   Ok_Counts : Boolean;
                   Ok_Census : Boolean := True;
