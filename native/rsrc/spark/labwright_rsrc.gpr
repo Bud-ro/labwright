@@ -12,7 +12,7 @@ library project Labwright_Rsrc is
    for Library_Kind use "static";
 
    Ada_Common := ("-gnat2022", "-gnatwa", "-gnatwe", "-fPIC");
-   C_Common := ("-std=c11", "-Wall", "-Wextra", "-Werror", "-fPIC", "-I" & Project'Project_Dir & "../include");
+   C_Common := ("-std=c11", "-Wall", "-Wextra", "-Werror", "-fPIC", "-DLW_BUILD", "-I" & Project'Project_Dir & "../include");
 
    package Builder is
       for Global_Configuration_Pragmas use "spark.adc";
