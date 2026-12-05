@@ -1703,27 +1703,7 @@ class BdDiagramPainter extends CustomPainter {
   void _paintTerminal(Canvas canvas, SceneObject object, Rect rect) {
     final isIndicator = object.indicator;
     final constValue = _constValueText(object);
-    var box = rect;
-    if (constValue != null) {
-      final kids = scene.table.childrenOf(object).toList();
-      final named = kids.any(
-        (c) =>
-            c.classCode == LwDiagramClasses.textLabel &&
-            !c.labelHidden &&
-            c.text.trim().isNotEmpty,
-      );
-      if (named) {
-        for (final c in kids) {
-          final b = c.bounds;
-          if (c.classCode == LwDiagramClasses.chrome &&
-              b != null &&
-              b.right > b.left) {
-            box = b.shift(-origin);
-            break;
-          }
-        }
-      }
-    }
+    final box = rect;
     final shellParent = scene.table.parentOf(object);
     final boolValue = shellParent?.constant?.boolean;
     if (boolValue != null && box.width == 16 && box.height == 14) {
