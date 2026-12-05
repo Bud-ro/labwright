@@ -561,7 +561,7 @@ const Placer = struct {
             const h = t.heading orelse travel(from, at);
             e.heading = .{ h.x, h.y };
             const stub = switch (t.placed) {
-                .stub_straight, .stub_walked => true,
+                .stub_straight => true,
                 else => false,
             };
             if (stub and (at.x -% from.x) *% h.x +% (at.y -% from.y) *% h.y < 0 and p.heap.isIcon(if (e.has & wires.EndHas.anchor != 0) rectOf(e.anchor) else null)) e.has |= wires.EndHas.behind;

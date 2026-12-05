@@ -102,6 +102,7 @@ pub const attr = struct {
     pub const con_num = 0x044;
     pub const last_signal_kind = 0x09f;
     pub const prim_res_id = 0x0ea;
+    pub const image_res_id = 0x08d;
     pub const term_bmps = 0x128;
     pub const term_bounds = 0x129;
     pub const wire_table = 0x1e7;
@@ -184,6 +185,7 @@ pub const Facts = struct {
     term_bounds: ?Rect = null,
     term_bmp: ?u32 = null,
     prim_res: ?u32 = null,
+    image_id: ?u32 = null,
     d_idx: ?u32 = null,
     wire_table: u32 = none,
     select_default: ?u32 = null,
@@ -541,6 +543,9 @@ fn scanHeap(c: *Ctx, kind: HeapKind, first_record: u32, count: u32, next_object:
                     },
                     attr.prim_res_id => {
                         if (code == class.primitive and f.prim_res == null and rec.shape == @backingInt(Shape.number) and rec.extent == prim_res_bytes) f.prim_res = rec.value;
+                    },
+                    attr.image_res_id => {
+                        if (code == class.xnode and f.image_id == null and rec.shape == @backingInt(Shape.number)) f.image_id = rec.value;
                     },
                     attr.d_idx => {
                         if (f.d_idx == null and isFramed(code)) f.d_idx = intValue(c, i);

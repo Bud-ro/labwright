@@ -139,6 +139,7 @@ pub const Doc = struct {
     graph_once: Once = .{},
     coverage_once: Once = .{},
     links_once: Once = .{},
+    type_view_once: Once = .{},
     summary_once: Once = .{},
     texts_once: Once = .{},
     structures_once: Once = .{},

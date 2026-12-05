@@ -62,6 +62,53 @@ fn wireEndPlacements(ctx: *Ctx) void {
     for (ctx.rows(.wire_end)) |e| ctx.count(e.placed, 1);
 }
 
+const XnodeImage = enum(u64) { image, no_attribute, no_image };
+
+fn xnodesDrawnFromImages(ctx: *Ctx) void {
+    _ = ctx.rows(.class);
+    _ = ctx.rows(.attribute);
+    const objects = ctx.rows(.object);
+    const records = ctx.rows(.record);
+    const sections = ctx.rows(.section);
+    const images = ctx.rows(.image);
+    const nodes = ctx.rows(.node);
+    var node_of = std.AutoHashMapUnmanaged(u32, u32).empty;
+    defer node_of.deinit(ctx.worker.gpa);
+    for (nodes, 0..) |n, i| node_of.put(ctx.worker.gpa, n.object, @intCast(i)) catch law.oom();
+    for (objects, 0..) |o, i| {
+        if (o.heap != c.LW_HEAP_DIAGRAM or o.class_code != law.named.xnode_class) continue;
+        var want: u32 = law.none;
+        var state: XnodeImage = .no_attribute;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (records[k].shape != c.LW_RECORD_NUMBER or !law.isAttribute(records[k], law.named.image_res_id)) continue;
+            state = .no_image;
+            for (images, 0..) |img, m| {
+                const s = sections[img.section];
+                if (s.tag == law.fourcc("DSIM") and s.id == @as(i32, @bitCast(records[k].value))) {
+                    want = @intCast(m);
+                    state = .image;
+                    break;
+                }
+            }
+            break;
+        }
+        ctx.count(@backingInt(state), 1);
+        const n = node_of.get(@intCast(i)) orelse {
+            ctx.fail(.object, @intCast(i), "an XNode that is no node", .{});
+            continue;
+        };
+        if (nodes[n].kind != c.LW_NODE_XNODE or nodes[n].what != want) ctx.fail(.node, n, "kind {d} what {d}; its image is row {d}", .{ nodes[n].kind, nodes[n].what, want });
+    }
+    for (nodes, 0..) |n, i| {
+        if (n.kind == c.LW_NODE_XNODE and (objects[n.object].heap != c.LW_HEAP_DIAGRAM or objects[n.object].class_code != law.named.xnode_class)) ctx.fail(.node, @intCast(i), "an XNode node on an object of class 0x{x}", .{objects[n.object].class_code});
+    }
+}
+
+fn xnodeImageName(v: u64) []const u8 {
+    return @tagName(@as(XnodeImage, @fromBackingInt(v)));
+}
+
 fn wireTypeCodes(ctx: *Ctx) void {
     for (ctx.rows(.wire)) |w| {
         if (w.known & c.LW_WIRE_TYPE != 0) ctx.count(w.type_code, 1);
@@ -349,6 +396,9 @@ fn constantBodiesBesideLabels(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
+    .{ .name = "xnodes_drawn_from_images", .statement = "every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is; the XNodes by whether that image exists equal the pinned table", .needs = &.{ .object, .node }, .reads = &.{ .record, .section, .image, .class, .attribute }, .check = xnodesDrawnFromImages, .key = .named, .key_name = xnodeImageName, .pins = &.{
+        .{ .key = "image", .count = 133 },
+    } },
     .{ .name = "node_terminals_owned", .statement = "the terminals are the nodes' runs back to back, each naming its node and its place", .needs = &.{ .node, .terminal }, .check = nodeTerminalsOwned },
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
     .{ .name = "wire_segments_placed", .statement = "a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
@@ -369,7 +419,6 @@ pub const laws = [_]law.Law{
         .{ .key = "end_closing", .count = 2645 },
         .{ .key = "end_stub_straight", .count = 9640 },
         .{ .key = "end_stub_bent", .count = 1836 },
-        .{ .key = "end_stub_walked", .count = 0 },
     } },
     .{ .name = "wire_type_codes", .statement = "the number of wires recording each type code equals the pinned table", .needs = &.{.wire}, .check = wireTypeCodes, .key = .hex, .pins = &.{
         .{ .key = "0x0", .count = 23 },
@@ -410,7 +459,7 @@ pub const laws = [_]law.Law{
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
     .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
     .{ .name = "node_kinds", .statement = "the number of nodes of each kind equals the pinned table", .needs = &.{.node}, .check = nodeKinds, .key = .enumeration, .key_enum = "lw_node_kind", .pins = &.{
-        .{ .key = "node_other", .count = 44455 },
+        .{ .key = "node_other", .count = 44322 },
         .{ .key = "node_primitive", .count = 53398 },
         .{ .key = "node_sub_vi", .count = 52023 },
         .{ .key = "node_structure", .count = 28979 },
@@ -418,6 +467,7 @@ pub const laws = [_]law.Law{
         .{ .key = "node_foreign_call", .count = 1231 },
         .{ .key = "node_panel_terminal", .count = 50480 },
         .{ .key = "node_border", .count = 2194 },
+        .{ .key = "node_xnode", .count = 133 },
     } },
     .{ .name = "structure_kinds", .statement = "the number of structures of each kind equals the pinned table", .needs = &.{.structure}, .check = structureKinds, .key = .enumeration, .key_enum = "lw_structure_kind", .pins = &.{
         .{ .key = "structure_for", .count = 5972 },

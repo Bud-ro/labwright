@@ -65,6 +65,8 @@ pub const Table = enum(u16) {
     derived_text,
     link_name,
     link_path,
+    type_view,
+    type_member,
     pane_slot,
     summary,
     utf8_text,
@@ -160,6 +162,8 @@ pub const Table = enum(u16) {
             .derived_text => Text,
             .link_name => LinkName,
             .link_path => LinkPath,
+            .type_view => TypeView,
+            .type_member => TypeMember,
             .pane_slot => PaneSlot,
             .summary => Summary,
             .utf8_text => Utf8Text,
@@ -278,6 +282,8 @@ pub const Control = extern struct { object: u32, display: u32, type: u32, pane_t
 pub const Draw = extern struct { object: u32, flags: u32, part: u32 = 0, rect: [4]i32, wire: u32 = none, glyph: u32 = none, target: u32 = none, target_rect: [4]i32 = @splat(0) };
 pub const LinkName = extern struct { link: u32, texts_first: u32, texts_count: u32 };
 pub const LinkPath = extern struct { link: u32, part: u32, base: u32, parts_first: u32, parts_count: u32, in_vi_lib: u32 };
+pub const TypeView = extern struct { resolved: u32, element: u32, members_first: u32, members_count: u32, flags: u32 };
+pub const TypeMember = extern struct { type: u32 };
 pub const PaneSlot = extern struct { type: u32, control: u32 };
 pub const Summary = extern struct { name: Span, title: Span, version: u32, major: u16, minor: u8, patch: u8, libraries_first: u32, libraries_count: u32, diagram: u32, panel: u32, text_encoding: u32, text_encoding_basis: u32 };
 pub const Utf8Text = extern struct { source: Span, utf8: Span };
@@ -289,7 +295,7 @@ pub const NamedCode = extern struct { code: u32, standing: u32, name: Span };
 pub const Tag = extern struct { tag: u32, body_table: u16, reserved: u16, name: Span, doc: Span };
 pub const Class = extern struct { code: u16, heap: u16, role: u16, standing: u16, name: Span, key: Span };
 pub const Attribute = extern struct { id: u16, space: u16, value: u16, standing: u16, name: Span };
-pub const TypeCode = extern struct { code: u8, shape: u8, standing: u16, reserved: u32, name: Span };
+pub const TypeCode = extern struct { code: u8, shape: u8, standing: u16, family: u32, name: Span };
 pub const LinkKind = extern struct { kind: u32, standing: u32, name: Span };
 pub const Primitive = extern struct { id: u32, standing: u32, name: Span, basis: Span };
 pub const PrimitiveTerminal = extern struct { id: u32, terminal: u16, by_class: u16, size: [2]i16, offset: [2]i16 };

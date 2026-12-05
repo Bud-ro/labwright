@@ -88,9 +88,12 @@ procedure Layout is
 
    Link_Name_Code : constant Natural := Table_Id'Pos (T_Derived_Text) + 1;
    Utf8_Text_Code : constant Natural := Table_Id'Pos (T_Summary) + 1;
+   Type_View_Code : constant Natural := Table_Id'Pos (T_Link_Path) + 1;
+   Type_View_Tables : constant Natural := 2;
 
    function Header_Code (T : Table_Id) return Natural is
      (Table_Id'Pos (T) + (if Table_Id'Pos (T) >= Link_Name_Code then 1 else 0)
+      + (if Table_Id'Pos (T) >= Type_View_Code then Type_View_Tables else 0)
       + (if Table_Id'Pos (T) >= Utf8_Text_Code then 1 else 0));
 
    Failures : Natural := 0;

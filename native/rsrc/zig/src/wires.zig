@@ -358,7 +358,7 @@ pub const EndHas = struct {
     pub const behind = 4;
 };
 
-pub const Placement = enum(u32) { none, route, face, centre, closing, stub_straight, stub_bent, stub_walked };
+pub const Placement = enum(u32) { none, route, face, centre, closing, stub_straight, stub_bent };
 
 fn corners(r: Rect) [4]i32 {
     return .{ r.left, r.top, r.right, r.bottom };

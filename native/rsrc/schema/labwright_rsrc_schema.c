@@ -187,7 +187,7 @@
 #define node_FIELDS(F, N, R, E, P) \
   F(lw_node, object, LW_ROW, 0, LW_T_OBJECT, "the object") \
   E(lw_node, kind, LW_U32, 0, LW_NO_TABLE, lw_node_kind, "lw_node_kind") \
-  F(lw_node, what, LW_U32, 0, LW_NO_TABLE, "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL or LW_T_TERMINAL; LW_NONE when none") \
+  F(lw_node, what, LW_U32, 0, LW_NO_TABLE, "by kind: a primResID, or a row of LW_T_LINK, LW_T_STRUCTURE, LW_T_CONSTANT, LW_T_CONTROL, LW_T_TERMINAL or LW_T_IMAGE; LW_NONE when none") \
   F(lw_node, variant, LW_U32, 0, LW_NO_TABLE, "by kind: for a primitive, the word that selects which of its forms is drawn, 0 when it has one form; for a border node, lw_border_kind") \
   F(lw_node, frame, LW_ROW, 0, LW_T_FRAME, "the frame that most closely encloses it") \
   F(lw_node, inside, LW_ROW, 0, LW_T_NODE, "the node whose own inner diagram it is part of, or LW_NONE") \
@@ -358,6 +358,15 @@
   R(lw_link_path, parts, LW_T_DERIVED_TEXT, "its components, outermost first") \
   F(lw_link_path, in_vi_lib, LW_U32, 0, LW_NO_TABLE, "1 when it lies under LabVIEW's own library folder")
 
+#define type_view_FIELDS(F, N, R, E, P) \
+  F(lw_type_view, resolved, LW_ROW, 0, LW_T_TYPE, "this type with every type definition around it removed; its own row when it is none") \
+  F(lw_type_view, element, LW_ROW, 0, LW_T_TYPE, "for an array (after resolved): its element; else LW_NONE") \
+  R(lw_type_view, members, LW_T_TYPE_MEMBER, "for a cluster or a connector pane (after resolved): its members or parameters, in order") \
+  E(lw_type_view, flags, LW_U32, 0, LW_NO_TABLE, lw_type_view_flags, "lw_type_view_flags")
+
+#define type_member_FIELDS(F, N, R, E, P) \
+  F(lw_type_member, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE when the index the file holds names no type")
+
 #define pane_slot_FIELDS(F, N, R, E, P) \
   F(lw_pane_slot, type, LW_ROW, 0, LW_T_TYPE, "its type, or LW_NONE when the slot is unused") \
   F(lw_pane_slot, control, LW_ROW, 0, LW_T_CONTROL, "the control wired to it, or LW_NONE")
@@ -446,7 +455,7 @@
   F(lw_type_code, code, LW_U8, 1, LW_NO_TABLE, "the type code")                              \
   E(lw_type_code, shape, LW_U8, 0, LW_NO_TABLE, lw_type_shape, "lw_type_shape")                             \
   E(lw_type_code, standing, LW_U16, 0, LW_NO_TABLE, lw_standing, "lw_standing")                           \
-  F(lw_type_code, reserved, LW_U32, 0, LW_NO_TABLE, "zero")                                  \
+  E(lw_type_code, family, LW_U32, 0, LW_NO_TABLE, lw_type_family, "lw_type_family")                       \
   F(lw_type_code, name, LW_TEXT, 0, LW_NO_TABLE, "in the catalogue pool")
 
 #define link_kind_FIELDS(F, N, R, E, P)                                                             \
@@ -760,6 +769,8 @@ TABLE(derived_word, lw_word, 4)
 TABLE(derived_text, lw_text, 8)
 TABLE(link_name, lw_link_name, 12)
 TABLE(link_path, lw_link_path, 24)
+TABLE(type_view, lw_type_view, 20)
+TABLE(type_member, lw_type_member, 4)
 TABLE(pane_slot, lw_pane_slot, 8)
 TABLE(summary, lw_summary, 48)
 TABLE(utf8_text, lw_utf8_text, 16)
@@ -925,6 +936,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_node_kind, LW_NODE_FOREIGN_CALL, "a call into a shared library: see `text` and `path`")
     VALUE(lw_node_kind, LW_NODE_PANEL_TERMINAL, "stands for a control of the panel. what: row of LW_T_CONTROL, or LW_NONE")
     VALUE(lw_node_kind, LW_NODE_BORDER, "sits on the border of an in-place element structure and stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kind")
+    VALUE(lw_node_kind, LW_NODE_XNODE, "an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONE")
     VALUE(lw_direction, LW_DIRECTION_UNKNOWN, "")
     VALUE(lw_direction, LW_SOURCE, "")
     VALUE(lw_direction, LW_SINK, "")
@@ -964,7 +976,6 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_end_placement, LW_END_CLOSING, "one step past the route's own end, in the direction that closes it onto `anchor`")
     VALUE(lw_end_placement, LW_END_STUB_STRAIGHT, "the end of a straight stub")
     VALUE(lw_end_placement, LW_END_STUB_BENT, "the end of a stub with a bend")
-    VALUE(lw_end_placement, LW_END_STUB_WALKED, "the end of a stub walked from the route's start")
     VALUE(lw_structure_kind, LW_STRUCTURE_OTHER, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_FOR, "")
     VALUE(lw_structure_kind, LW_STRUCTURE_WHILE, "")
@@ -1058,6 +1069,28 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_standing, LW_SHAPE_ONLY, "")
     VALUE(lw_standing, LW_INFERRED, "")
     VALUE(lw_standing, LW_CONFIRMED, "")
+    VALUE(lw_type_family, LW_FAMILY_OTHER, "")
+    VALUE(lw_type_family, LW_FAMILY_VOID, "")
+    VALUE(lw_type_family, LW_FAMILY_INTEGER, "signed and unsigned integers of every width")
+    VALUE(lw_type_family, LW_FAMILY_FLOAT, "real floating point numbers of every width")
+    VALUE(lw_type_family, LW_FAMILY_COMPLEX, "")
+    VALUE(lw_type_family, LW_FAMILY_FIXED_POINT, "")
+    VALUE(lw_type_family, LW_FAMILY_ENUM, "an integer with named values")
+    VALUE(lw_type_family, LW_FAMILY_BOOLEAN, "")
+    VALUE(lw_type_family, LW_FAMILY_STRING, "")
+    VALUE(lw_type_family, LW_FAMILY_PATH, "")
+    VALUE(lw_type_family, LW_FAMILY_PICTURE, "")
+    VALUE(lw_type_family, LW_FAMILY_TIMESTAMP, "")
+    VALUE(lw_type_family, LW_FAMILY_ARRAY, "")
+    VALUE(lw_type_family, LW_FAMILY_CLUSTER, "")
+    VALUE(lw_type_family, LW_FAMILY_VARIANT, "")
+    VALUE(lw_type_family, LW_FAMILY_WAVEFORM, "waveforms and digital data")
+    VALUE(lw_type_family, LW_FAMILY_REFNUM, "")
+    VALUE(lw_type_family, LW_FAMILY_CLASS, "an object of a LabVIEW class")
+    VALUE(lw_type_family, LW_FAMILY_FUNCTION, "a connector pane")
+    VALUE(lw_type_family, LW_FAMILY_TYPEDEF, "")
+    VALUE(lw_type_family, LW_FAMILY_TAG, "names of channels, tasks, resources and the like")
+    BIT(lw_type_view_flags, LW_TYPE_VIEW_ERROR_CLUSTER, "a cluster of a boolean, a 32-bit integer and a string: an error")
     VALUE(lw_id_space, LW_IDS_ATTRIBUTE, "LW_RECORD_NUMBER, and LW_RECORD_BYTES without LW_FORM_OPCODE")
     VALUE(lw_id_space, LW_IDS_OPCODE, "LW_RECORD_BYTES with LW_FORM_OPCODE")
     VALUE(lw_id_space, LW_IDS_REFERENCE, "LW_RECORD_REFERENCE")
@@ -1145,6 +1178,8 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_DERIVED_TEXT, "derived_text", derived_text, lw_text, LW_DERIVED, "lists of texts owned by rows of derived tables")
     INFO(LW_T_LINK_NAME, "link_name", link_name, lw_link_name, LW_DERIVED, "what each dependency is called")
     INFO(LW_T_LINK_PATH, "link_path", link_path, lw_link_path, LW_DERIVED, "where each dependency's files are, as path components")
+    INFO(LW_T_TYPE_VIEW, "type_view", type_view, lw_type_view, LW_DERIVED, "what each type comes to: resolved, element, members")
+    INFO(LW_T_TYPE_MEMBER, "type_member", type_member, lw_type_member, LW_DERIVED, "the members of clusters and connector panes")
     INFO(LW_T_PANE_SLOT, "pane_slot", pane_slot, lw_pane_slot, LW_DERIVED, "the terminals of the connector pane")
     INFO(LW_T_SUMMARY, "summary", summary, lw_summary, LW_DERIVED, "one row: what the file is")
     INFO(LW_T_UTF8_TEXT, "utf8_text", utf8_text, lw_utf8_text, LW_DERIVED, "every text that is not plain ASCII, as UTF-8")

@@ -16,7 +16,20 @@ const Span = rows.Span;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u32) { other, primitive, sub_vi, structure, constant, foreign_call, panel_terminal, border };
+const dsim = rows.fourcc("DSIM");
+
+fn imageRow(c: *const Ctx, id: ?u32) u32 {
+    const want: i32 = @bitCast(id orelse return none);
+    const sections = c.doc.get(.section);
+    for (c.doc.get(.image), 0..) |img, k| {
+        if (img.section >= sections.len) continue;
+        const s = sections[img.section];
+        if (s.tag == dsim and s.id == want) return @intCast(k);
+    }
+    return none;
+}
+
+pub const Kind = enum(u32) { other, primitive, sub_vi, structure, constant, foreign_call, panel_terminal, border, xnode };
 pub const BorderKind = enum(u32) { other, array_element, cluster_member };
 pub const Direction = enum(u8) { unknown, source, sink };
 pub const Role = enum(u8) { plain, tunnel, shift_left, shift_right, iteration, count, loop_condition, tunnel_condition, selector, sequence_tunnel, frame_tunnel, in_place_array, in_place_index, in_place_element };
@@ -615,6 +628,9 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out, k:
             const m = subViMatch(c, c.trimmedLabel(r));
             what = m.link;
             candidates = m.candidates;
+        } else if (code == class.xnode) {
+            kind = .xnode;
+            what = imageRow(c, c.facts[r].image_id);
         } else if (code == class.call_library) {
             kind = .foreign_call;
         } else if (borderKind(code)) |bk| {

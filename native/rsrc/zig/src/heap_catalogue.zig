@@ -295,6 +295,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x074, .packed_text, .inferred, "formatStyle"),
     attribute(.attribute, 0x089, .number, .inferred, "howGrow"),
     attribute(.attribute, 0x08a, .ordinal, .inferred, "i"),
+    attribute(.attribute, 0x08d, .number, .inferred, "imageResID"),
     attribute(.attribute, 0x090, .ordinal, .inferred, "index"),
     attribute(.attribute, 0x097, .number, .inferred, "inplace"),
     attribute(.attribute, 0x09a, .number, .inferred, "instrStyle"),

@@ -161,14 +161,14 @@ pub const laws = [_]law.Law{
         .{ .key = "item_number_fa", .count = 19368 },
     } },
     .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 108773 },
+        .{ .key = "ids_attribute", .count = 108616 },
         .{ .key = "ids_opcode", .count = 2055 },
         .{ .key = "ids_reference", .count = 59910 },
         .{ .key = "ids_list", .count = 4681524 },
         .{ .key = "ids_token", .count = 49 },
     } },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 181 },
+        .{ .key = "ids_attribute", .count = 180 },
         .{ .key = "ids_opcode", .count = 15 },
         .{ .key = "ids_reference", .count = 37 },
         .{ .key = "ids_list", .count = 97 },

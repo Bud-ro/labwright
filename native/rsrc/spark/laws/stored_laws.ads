@@ -17,7 +17,8 @@ package Stored_Laws is
      "link_paths_name_links link_names_name_links captions_label selector_strips_on_structures basic_snippet_routes controls_on_panels pane_slots_bound pane_slot_types_agree " &
      "pane_slot_labels_agree selector_labels_match derived_enum_fields_named coverage_per_section undecoded_by_tag " &
      "bytes_by_tag derived_runs_ascend text_encoding_by_basis text_encoding_uncontested utf8_text_one_per_span utf8_text_valid " &
-     "utf8_text_by_encoding link_names_clean link_paths_clean plot_names_text";
+     "utf8_text_by_encoding link_names_clean link_paths_clean plot_names_text xnodes_drawn_from_images type_code_families constant_bodies_beside_labels " &
+     "type_views_resolve type_view_rows_in_pool error_clusters_flagged";
 
    Pins_Sections_By_Tag : constant String :=
      "ADir=34;BDEx=6606;BDHP=1;BDHb=10067;BDHc=79;BDPW=9211;BDSE=10146;BDTS=34;BFAL=3223" &
@@ -67,6 +68,6 @@ package Stored_Laws is
      ";link_path=0;pane_slot=0;summary=0;utf8_text=0;coverage=0;object_text=0;label=0;text_run=0";
    Pins_Catalogue_Rows : constant String :=
      "tag=0;class=0;attribute=0;type_code=0;link_kind=0;refnum_kind=0;measure_flavour=0" &
-     ";primitive=0;primitive_terminal=0;rule=26;enum=378";
+     ";primitive=0;primitive_terminal=0;rule=26;enum=400";
 
 end Stored_Laws;

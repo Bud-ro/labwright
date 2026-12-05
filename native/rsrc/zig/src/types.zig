@@ -110,6 +110,31 @@ pub fn shapeOf(code: u8) Shape {
     };
 }
 
+pub const Family = enum(u32) { other, void, integer, float, complex, fixed_point, @"enum", boolean, string, path, picture, timestamp, array, cluster, variant, waveform, refnum, class, function, typedef, tag };
+
+pub fn familyOf(code: u8) Family {
+    return switch (@as(Code, @fromBackingInt(code))) {
+        .void_type => .void,
+        .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64 => .integer,
+        .sgl, .dbl, .ext, .unit_sgl, .unit_dbl, .unit_ext => .float,
+        .complex_sgl, .complex_dbl, .complex_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => .complex,
+        .fixed_point => .fixed_point,
+        .enum_u8, .enum_u16, .enum_u32 => .@"enum",
+        .boolean_u16, .boolean => .boolean,
+        .string, .c_string, .pascal_string, .sub_string => .string,
+        .path => .path,
+        .picture => .picture,
+        .tag => .tag,
+        .array, .array_data_pointer, .sub_array => .array,
+        .cluster => .cluster,
+        .variant => .variant,
+        .refnum, .typed_refnum => .refnum,
+        .function => .function,
+        .type_def => .typedef,
+        else => .other,
+    };
+}
+
 pub fn wholeBody(shape: Shape) bool {
     return switch (shape) {
         .tag, .refnum, .function, .other => false,

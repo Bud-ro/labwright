@@ -264,6 +264,8 @@ pub const Named = struct {
     text_label_class: u32 = none,
     type_desc_index: u32 = none,
     caption: u32 = none,
+    xnode_class: u32 = none,
+    image_res_id: u32 = none,
 };
 
 pub var named: Named = .{};
@@ -283,6 +285,8 @@ pub fn indexCatalogue() void {
         .text_label_class = classKeyed(c.LW_HEAP_DIAGRAM, "text_label"),
         .type_desc_index = attributeNamed("typeDescIndex"),
         .caption = opcodeNamed("caption"),
+        .xnode_class = classKeyed(c.LW_HEAP_DIAGRAM, "xnode"),
+        .image_res_id = attributeNamed("imageResID"),
     };
 }
 

@@ -15,6 +15,7 @@ const enums = @import("enums.zig");
 const summary = @import("summary.zig");
 const utf8 = @import("utf8.zig");
 const encoding = @import("encoding.zig");
+const type_view = @import("type_view.zig");
 const gpa = doc_file.gpa;
 const Doc = doc_file.Doc;
 const Table = rows.Table;
@@ -69,6 +70,7 @@ fn stored(comptime build: anytype) fn (*Doc) error{ OutOfMemory, TooLarge }!void
 }
 
 const computeLinks = stored(diagram.links);
+const computeTypeViews = stored(type_view.build);
 const computeSummary = stored(diagram.summaryOf);
 const ctx_released = std.math.maxInt(u32);
 
@@ -278,6 +280,7 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         .extent => mut(d).extents_once.run(mut(d), computeExtents),
         .coverage => mut(d).coverage_once.run(mut(d), computeCoverage),
         .link_name, .link_path => mut(d).links_once.run(mut(d), computeLinks),
+        .type_view, .type_member => mut(d).type_view_once.run(mut(d), computeTypeViews),
         .summary => {
             mut(d).objects_once.run(mut(d), computeObjects);
             mut(d).summary_once.run(mut(d), computeSummary);
