@@ -40,7 +40,7 @@ per section, its inflated length and the bytes of its `LW_UNDECODED` fields, fol
 fields; a nested document counts the undecoded bytes of its own sections. The tables of diagrams and panels
 (`LW_T_NODE` to `LW_T_DRAW`) are computed together from the objects and references: the nodes and
 their terminals, the wires with their ends and the segments a viewer draws for them, the structures
-with their frames and selector ranges, the constants read by their types (an array constant's display starts
+with their frames and selector ranges, the constants read by their types once the typedefs around them are removed (a path constant's text is the body of the flattened path it holds; an array constant's display starts
 at `first_shown`, the `arrayElementValue` attribute in the index group of its array object), the controls of the
 panels, and what a viewer shows, in the order to paint it; the lists their rows own live in `LW_T_DERIVED_WORD` and
 `LW_T_DERIVED_TEXT`. Every diagram has a top frame row, whose structure is `LW_NONE`, after the frames
@@ -153,7 +153,7 @@ frames, wires and shift registers are 0.
 ## Corpus laws
 
 A corpus law is a statement that holds for every document of the corpus. Each implementation
-carries its own: the Zig library 106 in `zig/src/laws/`, over every stored, derived and catalogue
+carries its own: the Zig library 107 in `zig/src/laws/`, over every stored, derived and catalogue
 table, and the SPARK library, in Ada in `spark/laws/`, the 27 of them whose tables it fills, under
 the same names and statements.
 

@@ -231,6 +231,28 @@ fn constantKinds(ctx: *Ctx) void {
     for (ctx.rows(.constant)) |k| ctx.count(k.kind, 1);
 }
 
+const path_code = 0x32;
+const path_magic = "PTH0";
+const path_head = 8;
+
+fn typedPathConstants(ctx: *Ctx) void {
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    for (ctx.rows(.constant), 0..) |k, i| {
+        if (k.by_type == 0 or k.type == law.none or k.type >= views.len) continue;
+        const is_path = types[views[k.type].resolved].code == path_code;
+        if (k.kind == c.LW_CONSTANT_PATH and !is_path) ctx.fail(.constant, @intCast(i), "a path read by a type of code 0x{x}", .{types[views[k.type].resolved].code});
+        if (!is_path) continue;
+        if (k.kind != c.LW_CONSTANT_PATH) {
+            ctx.fail(.constant, @intCast(i), "a constant of a path type read as kind {d}", .{k.kind});
+            continue;
+        }
+        const raw = ctx.bytes(k.raw);
+        if (raw.len < path_head or !std.mem.eql(u8, raw[0..path_magic.len], path_magic) or k.text.at != k.raw.at + path_head or k.text.len != k.raw.len - path_head) ctx.fail(.constant, @intCast(i), "its text is not the body of its flattened path", .{});
+        ctx.count(0, 1);
+    }
+}
+
 fn constantBooleansBinary(ctx: *Ctx) void {
     for (ctx.rows(.constant), 0..) |k, i| {
         if (k.kind == c.LW_CONSTANT_BOOLEAN and k.integer != 0 and k.integer != 1) ctx.fail(.constant, @intCast(i), "a boolean of {d}", .{k.integer});
@@ -498,13 +520,16 @@ pub const laws = [_]law.Law{
         .{ .key = "terminal_in_place_element", .count = 954 },
     } },
     .{ .name = "constant_kinds", .statement = "the number of constants of each kind equals the pinned table", .needs = &.{.constant}, .check = constantKinds, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
-        .{ .key = "constant_undecoded", .count = 9103 },
-        .{ .key = "constant_integer", .count = 33110 },
-        .{ .key = "constant_float", .count = 2486 },
+        .{ .key = "constant_undecoded", .count = 8675 },
+        .{ .key = "constant_integer", .count = 33128 },
+        .{ .key = "constant_float", .count = 2491 },
         .{ .key = "constant_boolean", .count = 8713 },
-        .{ .key = "constant_text", .count = 24261 },
-        .{ .key = "constant_path", .count = 211 },
+        .{ .key = "constant_text", .count = 24278 },
+        .{ .key = "constant_path", .count = 599 },
         .{ .key = "constant_array", .count = 2536 },
+    } },
+    .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path; the typed path constants equal the pinned count", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants, .key = .hex, .pins = &.{
+        .{ .key = "0x0", .count = 599 },
     } },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
     .{ .name = "constant_elements_owned", .statement = "only an array constant has elements, as many as the product of its dimensions, and they stand for no object", .needs = &.{ .constant, .derived_word }, .check = constantElementsOwned },

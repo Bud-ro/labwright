@@ -3,6 +3,7 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const types = @import("types.zig");
+const type_view = @import("type_view.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const Shape = rows.Shape;
@@ -121,7 +122,7 @@ const Builder = struct {
     fn typed(b: *Builder, row: *rows.Constant, f: Flat, type_row: u32) error{OutOfMemory}!bool {
         const all = b.c.doc.get(.type);
         if (type_row >= all.len) return false;
-        const t = all[type_row];
+        const t = all[type_view.resolve(all, type_row)];
         const flat = f.bytes;
         if (sizeOf(t.code)) |size| {
             if (flat.len == 0 or flat.len > size) return false;
@@ -144,6 +145,13 @@ const Builder = struct {
                 return true;
             }
             return false;
+        }
+        if (t.code == @backingInt(Code.path)) {
+            if (f.scalar) return false;
+            const body = flattenedPathBody(flat) orelse return false;
+            row.kind = @backingInt(Kind.path);
+            row.text = sub(f, body.at, body.len);
+            return true;
         }
         if (t.code != @backingInt(Code.array) or t.shape != @backingInt(types.Shape.array)) return false;
         const p = b.pool orelse return false;
@@ -235,6 +243,20 @@ pub fn pathBody(bytes: []const u8) ?Span {
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return null;
     for (bytes[path_fixed + 1 ..][0..len]) |x| if (!printable(x)) return null;
     return .{ .at = path_head, .len = @intCast(end - path_head) };
+}
+
+fn flattenedPathBody(bytes: []const u8) ?Span {
+    if (bytes.len < path_fixed or !std.mem.eql(u8, bytes[0..path_magic.len], path_magic)) return null;
+    const content = std.mem.readInt(u32, bytes[4..8], .big);
+    if (path_head + @as(u64, content) != bytes.len) return null;
+    const count = std.mem.readInt(u16, bytes[10..12], .big);
+    var at: usize = path_fixed;
+    for (0..count) |_| {
+        if (at >= bytes.len) return null;
+        at += 1 + @as(usize, bytes[at]);
+    }
+    if (at != bytes.len) return null;
+    return .{ .at = path_head, .len = content };
 }
 
 pub fn relativePathBody(bytes: []const u8) ?Span {
