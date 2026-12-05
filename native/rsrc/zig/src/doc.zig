@@ -1,6 +1,7 @@
 const std = @import("std");
 const rows = @import("rows.zig");
 const rules = @import("rules.zig");
+const graph = @import("graph.zig");
 const Table = rows.Table;
 const Span = rows.Span;
 const Refs = std.atomic.Value(u32);
@@ -143,6 +144,9 @@ pub const Doc = struct {
     structures_once: Once = .{},
     constants_once: Once = .{},
     utf8_once: Once = .{},
+    ctx_once: Once = .{},
+    ctx: ?*graph.Ctx = null,
+    ctx_users: std.atomic.Value(u32) = .init(0),
 
     pub fn retain(doc: *Doc) void {
         _ = doc.refs.fetchAdd(1, .monotonic);
@@ -154,6 +158,7 @@ pub const Doc = struct {
         if (doc.pool) |pool| pool.release();
         if (doc.text_pool) |pool| pool.release();
         if (doc.inners) |inners| inners.release();
+        if (doc.ctx) |c| graph.destroy(c);
         gpa.destroy(doc);
     }
 

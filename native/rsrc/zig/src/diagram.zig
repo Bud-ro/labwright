@@ -121,12 +121,6 @@ fn textBlocks(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
     return out;
 }
 
-pub fn textsOf(doc: *const Doc) error{OutOfMemory}!Texts {
-    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
-    defer ctx.deinit();
-    return textBlocks(&ctx);
-}
-
 fn structureBlocks(s: *const structures.Out) error{OutOfMemory}!Structures {
     var out: Structures = .{};
     errdefer out.release();
@@ -134,14 +128,6 @@ fn structureBlocks(s: *const structures.Out) error{OutOfMemory}!Structures {
     out.blocks[1] = try block(rows.Frame, s.frames.items);
     out.blocks[2] = try block(rows.CaseRange, s.ranges.items);
     return out;
-}
-
-pub fn structuresOf(doc: *const Doc) error{OutOfMemory}!Structures {
-    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
-    defer ctx.deinit();
-    var s = try structures.build(&ctx);
-    defer s.deinit();
-    return structureBlocks(&s);
 }
 
 fn constantBlocks(k: *const constants.Out) error{OutOfMemory}!Constants {
@@ -152,28 +138,35 @@ fn constantBlocks(k: *const constants.Out) error{OutOfMemory}!Constants {
     return out;
 }
 
-pub fn constantsOf(doc: *const Doc) error{OutOfMemory}!Constants {
-    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
-    defer ctx.deinit();
-    var k = try constants.build(&ctx, viPool(doc));
+pub fn textsOf(ctx: *const graph.Ctx) error{OutOfMemory}!Texts {
+    return textBlocks(ctx);
+}
+
+pub fn structuresOf(ctx: *const graph.Ctx) error{OutOfMemory}!Structures {
+    var s = try structures.build(ctx);
+    defer s.deinit();
+    return structureBlocks(&s);
+}
+
+pub fn constantsOf(ctx: *const graph.Ctx) error{OutOfMemory}!Constants {
+    var k = try constants.build(ctx, viPool(ctx.doc));
     defer k.deinit();
     return constantBlocks(&k);
 }
 
 pub const Reach = enum { texts, all };
 
-pub fn compute(doc: *const Doc, reach: Reach) error{OutOfMemory}!Result {
-    var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
-    defer ctx.deinit();
-    var x = try attach.build(&ctx);
+pub fn compute(ctx: *const graph.Ctx, reach: Reach) error{OutOfMemory}!Result {
+    const doc = ctx.doc;
+    var x = try attach.build(ctx);
     defer x.deinit();
-    var s = try structures.build(&ctx);
+    var s = try structures.build(ctx);
     defer s.deinit();
-    var k = try constants.build(&ctx, viPool(doc));
+    var k = try constants.build(ctx, viPool(doc));
     defer k.deinit();
-    var p = try controls.build(&ctx);
+    var p = try controls.build(ctx);
     defer p.deinit();
-    var n = try nodes.build(&ctx, &x, &s, &k);
+    var n = try nodes.build(ctx, &x, &s, &k);
     defer n.deinit();
     var texts: std.ArrayList(rows.Text) = .empty;
     defer texts.deinit(gpa);
@@ -192,10 +185,10 @@ pub fn compute(doc: *const Doc, reach: Reach) error{OutOfMemory}!Result {
         node.path_base = @backingInt(base);
         node.path_parts_count = @as(u32, @intCast(texts.items.len)) - node.path_parts_first;
     }
-    out.texts = try textBlocks(&ctx);
+    out.texts = try textBlocks(ctx);
     out.structures = try structureBlocks(&s);
     out.constants = try constantBlocks(&k);
-    if (reach == .all) try wireUp(&ctx, &x, &s, &k, &p, &n, &out);
+    if (reach == .all) try wireUp(ctx, &x, &s, &k, &p, &n, &out);
     out.graph.blocks[0] = try block(rows.Node, n.nodes.items);
     out.graph.blocks[1] = try block(rows.Terminal, n.terminals.items);
     out.graph.blocks[7] = try block(rows.Text, texts.items);

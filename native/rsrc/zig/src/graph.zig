@@ -615,6 +615,18 @@ pub fn versionWord(doc: *const Doc) ?u32 {
     return null;
 }
 
+pub fn create(doc: *const Doc) error{OutOfMemory}!*Ctx {
+    const c = try gpa.create(Ctx);
+    errdefer gpa.destroy(c);
+    c.* = try init(doc, doc.get(.object), doc.get(.reference));
+    return c;
+}
+
+pub fn destroy(c: *Ctx) void {
+    c.deinit();
+    gpa.destroy(c);
+}
+
 pub fn init(doc: *const Doc, objects: []const rows.Object, references: []const rows.Reference) error{OutOfMemory}!Ctx {
     const n = objects.len;
     const facts = try gpa.alloc(Facts, n);

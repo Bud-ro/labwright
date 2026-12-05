@@ -4,6 +4,7 @@ const rules = @import("rules.zig");
 const catalogue = @import("catalogue.zig");
 const heap_catalogue = @import("heap_catalogue.zig");
 const doc_file = @import("doc.zig");
+const graph = @import("graph.zig");
 const parse = @import("parse.zig");
 const emit = @import("emit.zig");
 const edit = @import("edit.zig");
@@ -69,12 +70,60 @@ fn stored(comptime build: anytype) fn (*Doc) error{ OutOfMemory, TooLarge }!void
 
 const computeLinks = stored(diagram.links);
 const computeSummary = stored(diagram.summaryOf);
-const computeTexts = stored(diagram.textsOf);
-const computeStructures = stored(diagram.structuresOf);
-const computeConstants = stored(diagram.constantsOf);
+const ctx_released = std.math.maxInt(u32);
 
-fn computeGroups(d: *Doc, reach: diagram.Reach) error{ OutOfMemory, TooLarge }!diagram.Result {
-    var result = try diagram.compute(d, reach);
+fn buildCtx(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    d.ctx = try graph.create(d);
+}
+
+const CtxUser = enum { texts, structures, constants, graph, other };
+
+const Shared = struct {
+    ctx: *graph.Ctx,
+    own: bool,
+
+    fn acquire(d: *Doc) error{ OutOfMemory, TooLarge }!Shared {
+        while (true) {
+            const n = d.ctx_users.load(.acquire);
+            if (n == ctx_released) return .{ .ctx = try graph.create(d), .own = true };
+            if (d.ctx_users.cmpxchgWeak(n, n + 1, .acq_rel, .monotonic) == null) break;
+        }
+        d.ctx_once.run(d, buildCtx);
+        if (d.ctx) |c| return .{ .ctx = c, .own = false };
+        _ = d.ctx_users.fetchSub(1, .acq_rel);
+        return error.OutOfMemory;
+    }
+
+    fn release(s: Shared, d: *Doc, user: CtxUser) void {
+        if (s.own) return graph.destroy(s.ctx);
+        if (d.ctx_users.fetchSub(1, .acq_rel) != 1) return;
+        const onces = [_]struct { CtxUser, *const doc_file.Once }{ .{ .texts, &d.texts_once }, .{ .structures, &d.structures_once }, .{ .constants, &d.constants_once }, .{ .graph, &d.graph_once } };
+        for (onces) |o| if (o[0] != user and !o[1].isDone()) return;
+        if (d.ctx_users.cmpxchgStrong(0, ctx_released, .acq_rel, .monotonic) != null) return;
+        if (d.ctx) |c| graph.destroy(c);
+        d.ctx = null;
+    }
+};
+
+fn sharedGroup(comptime build: anytype, comptime user: CtxUser) fn (*Doc) error{ OutOfMemory, TooLarge }!void {
+    return struct {
+        fn run(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+            const s = try Shared.acquire(d);
+            defer s.release(d, user);
+            var group = try build(s.ctx);
+            store(d, &group);
+        }
+    }.run;
+}
+
+const computeTexts = sharedGroup(diagram.textsOf, .texts);
+const computeStructures = sharedGroup(diagram.structuresOf, .structures);
+const computeConstants = sharedGroup(diagram.constantsOf, .constants);
+
+fn computeGroups(d: *Doc, reach: diagram.Reach, user: CtxUser) error{ OutOfMemory, TooLarge }!diagram.Result {
+    const s = try Shared.acquire(d);
+    defer s.release(d, user);
+    var result = try diagram.compute(s.ctx, reach);
     offer(d, &d.links_once, &result.links);
     offer(d, &d.summary_once, &result.summary);
     offer(d, &d.texts_once, &result.texts);
@@ -89,7 +138,7 @@ fn computeGroups(d: *Doc, reach: diagram.Reach) error{ OutOfMemory, TooLarge }!d
 }
 
 fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var result = try computeGroups(d, .all);
+    var result = try computeGroups(d, .all, .graph);
     defer result.release();
     store(d, &result.graph);
 }
@@ -99,7 +148,7 @@ fn computeUtf8(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     var result: diagram.Result = .{};
     defer result.release();
     if (!d.graph_once.isDone()) {
-        result = try computeGroups(d, .texts);
+        result = try computeGroups(d, .texts, .other);
         tables = d.tables;
         for (diagram.Graph.tables, result.graph.blocks) |t, b| {
             if (tables[t.id()] == null) tables[t.id()] = b;
