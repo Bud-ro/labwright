@@ -84,16 +84,18 @@ package body Lw.Container_Frames is
    procedure Info_Head_Below
      (Devs : Deviation_Table; Pool : Bytes; Files : File_Devs; F : Frame; N : Big; B1 : Bytes; B2 : Bytes)
    is
-      pragma Unreferenced (N, B1);
+      pragma Unreferenced (N);
    begin
       if Files (Header_Copy) /= None then
          pragma Assert (Dev_Len (Devs, Files (Header_Copy)) = Container.Header_Len);
+         Dev_Below (Devs, Pool, Files (Header_Copy), F.Info, F.Info + Entries, B1, B2);
          pragma Assert (Dev_Bytes (Devs, Pool, Files (Header_Copy), B2, F.Info));
       else
          pragma Assert (Same (B2, F.Info, B2, 0, Container.Header_Len));
       end if;
       if Files (Reserved_Words) /= None then
          pragma Assert (Dev_Len (Devs, Files (Reserved_Words)) = Reserved_Len);
+         Dev_Below (Devs, Pool, Files (Reserved_Words), F.Info + Reserved_At, F.Info + Entries, B1, B2);
          pragma Assert (Dev_Bytes (Devs, Pool, Files (Reserved_Words), B2, F.Info + Reserved_At));
       end if;
    end Info_Head_Below;
@@ -149,6 +151,7 @@ package body Lw.Container_Frames is
          Descriptor_Below (Devs, Pool, Word8 (R), Desc_At (F, R) + Descriptor_Word8_At, P, B1, B2);
          Word_Below (B1, B2, Desc_At (F, R) + Descriptor_Sec_Rel, SR (R), P);
          Descriptor_Below (Devs, Pool, Word16 (R), Desc_At (F, R) + Descriptor_Word16_At, P, B1, B2);
+         Descriptors_Snoc (Sections, Devs, Pool, Word8, Word16, SR, Offsets, F, R, B2);
          pragma Loop_Invariant (Descriptors_Upto (Sections, Devs, Pool, Word8, Word16, SR, Offsets, F, R + 1, B2));
       end loop;
    end Descriptors_Below;

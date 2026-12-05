@@ -336,11 +336,27 @@ package body Lw.Container_Determined is
       Word_Agree (B1, B2, F.Info + Block_List, U32 ((F.Blocks - 1) mod 2 ** 32));
    end Info_Head_Agree;
 
+   procedure Entry_Words (Sections : Section_Table; Firsts : Words; F : Frame; Bk : Big; B : Bytes) with
+     Pre  => Framed (F, Sections'Length) and then Blocks_Of (Sections, Firsts, F.Blocks)
+       and then Bk in 0 .. F.Blocks - 1 and then Entries_Image (Sections, Firsts, F, B)
+       and then Firsts (Bk) < Firsts (Bk + 1) and then Big (Firsts (Bk + 1)) <= Sections'Length,
+     Post => Word_Bytes (B, Entry_At (F, Bk) + Entry_Tag, Sections (Big (Firsts (Bk))).Tag)
+       and then Word_Bytes (B, Entry_At (F, Bk) + Entry_Count_Minus1, Firsts (Bk + 1) - Firsts (Bk) - 1)
+       and then Word_Bytes
+                  (B, Entry_At (F, Bk) + Entry_Desc_Rel,
+                   U32 (Desc_Rel (F) + Descriptor_Size * Big (Firsts (Bk)) - Block_List))
+   is
+   begin
+      null;
+   end Entry_Words;
+
    procedure Entries_Agree (Sections : Section_Table; Firsts : Words; F : Frame; B1 : Bytes; B2 : Bytes) is
    begin
       pragma Assert (Entries_Image (Sections, Firsts, F, B1));
       for Bk in 0 .. F.Blocks - 1 loop
          pragma Assert (Firsts (Bk) < Firsts (Bk + 1) and then Big (Firsts (Bk + 1)) <= Sections'Length);
+         Entry_Words (Sections, Firsts, F, Bk, B1);
+         Entry_Words (Sections, Firsts, F, Bk, B2);
          Word_Agree (B1, B2, Entry_At (F, Bk) + Entry_Tag, Sections (Big (Firsts (Bk))).Tag);
          Word_Agree (B1, B2, Entry_At (F, Bk) + Entry_Count_Minus1, Firsts (Bk + 1) - Firsts (Bk) - 1);
          Word_Agree
