@@ -2345,18 +2345,20 @@ class BdDiagramPainter extends CustomPainter {
             : object.text.trim();
         if (text == null || text.isEmpty) {
           String? constValue;
+          var holdsText = false;
           var ancestor = scene.table.parentOf(object);
           for (var hop = 0; hop < 4 && ancestor != null; hop++) {
-            final decoded = sceneDrawnConstText(ancestor);
-            if (decoded != null) {
-              constValue = decoded;
+            if (ancestor.constant?.string != null) {
+              holdsText = true;
+              constValue = sceneDrawnConstText(ancestor);
               break;
             }
             ancestor = scene.table.parentOf(ancestor);
           }
           text =
               constValue ??
-              (scene.table.byOid[object.parentOid]?.drawn ?? false
+              (!holdsText &&
+                      (scene.table.byOid[object.parentOid]?.drawn ?? false)
                   ? scene.table.parentOf(object)?.typeName
                   : null);
         }
