@@ -74,6 +74,30 @@ jobs:
             cc -std=c11 -Wall -Wextra -Werror -Inative/rsrc/include -c "$c" -o /dev/null || exit 1
           done
 
+  spark:
+    name: spark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: alire-project/setup-alire@v6
+        with:
+          version: 2.1.1
+          toolchain: gnat_native=16.1.0 gprbuild=26.0.1
+
+      - name: install libdeflate
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
+
+      - name: layout and API tests
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- tests/run.sh
+
+      - name: banned forms
+        working-directory: native/rsrc/spark
+        run: |
+          ./check_bans.sh
+          ./check_bans.sh --self-test
+
   flutter:
     name: flutter apps
     runs-on: ubuntu-latest
@@ -132,6 +156,19 @@ jobs:
 
       - name: native conformance
         run: native/rsrc/conformance/run.sh corpus/vi
+
+      - uses: alire-project/setup-alire@v6
+        with:
+          version: 2.1.1
+          toolchain: gnat_native=16.1.0 gprbuild=26.0.1
+
+      - name: SPARK conformance
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ../conformance/run_spark.sh "$GITHUB_WORKSPACE/corpus/vi"
+
+      - name: SPARK dumps equal to Zig's
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ./compare_dumps.sh "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: corpus tests
         shell: bash
