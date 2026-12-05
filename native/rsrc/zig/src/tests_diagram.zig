@@ -1227,3 +1227,28 @@ test "an arrow names the object it points at and the element frame of an array i
     }
     try testing.expectEqual(1, arrows);
 }
+
+test "an enum or ring lists its items among its object's texts, one row per item in order, an empty item kept" {
+    var bd: H = .{};
+    defer bd.deinit();
+    try bd.open(class.root, 1);
+    try bd.end();
+    var fp: H = .{};
+    defer fp.deinit();
+    try fp.open(graph.panel_class.dco, 100);
+    try fp.open(graph.panel_class.enum_ring, 101);
+    try fp.opcode(string_opcode, "\x03one\x00\x03two");
+    try fp.end();
+    try fp.end();
+    const d = try image(bd.b.items, fp.b.items);
+    defer d.release();
+    const objects = rowsOf(rows.Object, d, .object);
+    const texts = rowsOf(rows.ObjectText, d, .object_text);
+    const expected = [_][]const u8{ "one", "", "two" };
+    try testing.expectEqual(expected.len, texts.len);
+    for (texts, expected) |t, e| {
+        try testing.expectEqual(101, objects[t.object].oid);
+        try testing.expectEqual(@backingInt(texts_file.Kind.item), t.kind);
+        try testing.expectEqualStrings(e, d.bytesOf(t.text));
+    }
+}

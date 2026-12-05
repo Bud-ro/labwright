@@ -496,7 +496,7 @@
 #define save_record_FIELDS(F, N, R, E, P) \
   F(lw_save_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_save_record, version, LW_U32, 0, LW_NO_TABLE, "the saving version") \
-  F(lw_save_record, status_flags, LW_U32, 0, LW_NO_TABLE, "status bits") \
+  E(lw_save_record, status_flags, LW_U32, 0, LW_NO_TABLE, lw_save_status, "lw_save_status") \
   F(lw_save_record, option_flags, LW_U32, 0, LW_NO_TABLE, "option bits") \
   F(lw_save_record, flags12, LW_U32, 0, LW_NO_TABLE, "further option bits") \
   F(lw_save_record, state_flags, LW_U32, 0, LW_NO_TABLE, "state bits") \
@@ -866,6 +866,8 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_number_form, LW_NUMBERS_COUNT, "value: a big-endian u32 count of records. rest: the records")
     VALUE(lw_digest_form, LW_DIGEST_PLAIN, "the digests alone")
     VALUE(lw_digest_form, LW_DIGEST_VERSIONED, "a little-endian u32 version, then the digests")
+    BIT(lw_save_status, LW_SAVE_EVALUATION, "saved by an evaluation copy: its pictures carry a watermark")
+    BIT(lw_save_status, LW_SAVE_STUDENT, "saved by a student copy: its pictures carry a watermark")
     VALUE(lw_type_ref_form, LW_TYPE_REF_INDEX, "index: a big-endian u16, the 1-based position in the file's top-level list")
     VALUE(lw_type_ref_form, LW_TYPE_REF_POOL, "pool: the section's own type pool, whose one top-level type is the type")
     VALUE(lw_type_ref_form, LW_TYPE_REF_PREFIXED, "a big-endian u16 equal to the body's length, then rest")
@@ -1012,6 +1014,7 @@ __attribute__((visibility("hidden"))) const lw_enum_value lw_schema_enum_values[
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_SYMBOL, "the function a foreign call names")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_METHOD, "")
     VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM_LABEL, "")
+    VALUE(lw_object_text_kind, LW_OBJECT_TEXT_ITEM, "one item of an enum or ring, in order; one row per item")
     BIT(lw_label_flags, LW_LABEL_HIDDEN, "")
     BIT(lw_label_flags, LW_LABEL_CENTRED, "")
     BIT(lw_label_flags, LW_LABEL_INSET, "")

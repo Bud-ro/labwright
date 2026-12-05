@@ -11,7 +11,7 @@ const Table = rows.Table;
 const gpa = doc_file.gpa;
 const none = rows.none;
 
-pub const Kind = enum(u32) { help, tip, caption, format, plot_name, symbol, method, item_label };
+pub const Kind = enum(u32) { help, tip, caption, format, plot_name, symbol, method, item_label, item };
 
 pub const LabelFlags = struct {
     pub const hidden = 1;
@@ -204,7 +204,35 @@ fn fontRow(table: ?rows.FontTable, font_id: u32) u32 {
 
 fn byObject(_: void, a: Found, b: Found) bool {
     if (a.object != b.object) return a.object < b.object;
-    return a.record < b.record;
+    if (a.record != b.record) return a.record < b.record;
+    return a.text.at < b.text.at;
+}
+
+fn itemsWhole(bytes: []const u8) bool {
+    var i: usize = 0;
+    while (i < bytes.len) {
+        const len = bytes[i];
+        i += 1;
+        if (len > bytes.len - i) return false;
+        i += len;
+    }
+    return true;
+}
+
+fn items(c: *const Ctx, found: *std.ArrayList(Found)) error{OutOfMemory}!void {
+    for (c.facts, 0..) |f, ri| {
+        if (f.string_table == none) continue;
+        const at = c.records[f.string_table].value;
+        const bytes = c.recordBytes(f.string_table);
+        if (!itemsWhole(bytes)) continue;
+        var i: usize = 0;
+        while (i < bytes.len) {
+            const len = bytes[i];
+            i += 1;
+            try found.append(gpa, .{ .object = @intCast(ri), .kind = .item, .record = f.string_table, .text = .{ .at = at + @as(u32, @intCast(i)), .len = len } });
+            i += len;
+        }
+    }
 }
 
 fn bubble(c: *const Ctx, found: []Found) error{OutOfMemory}!void {
@@ -256,6 +284,7 @@ pub fn build(c: *const Ctx) error{OutOfMemory}!Out {
         }
     }
     try bubble(c, w.found.items);
+    try items(c, &w.found);
     std.mem.sort(Found, w.found.items, {}, byObject);
     var texts: std.ArrayList(rows.ObjectText) = .empty;
     errdefer texts.deinit(gpa);
