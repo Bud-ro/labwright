@@ -114,6 +114,10 @@ pub const Once = struct {
         }
     }
 
+    pub fn isDone(o: *const Once) bool {
+        return o.state.load(.acquire) == done;
+    }
+
     pub fn claim(o: *Once) bool {
         return o.state.cmpxchgStrong(idle, busy, .acquire, .monotonic) == null;
     }

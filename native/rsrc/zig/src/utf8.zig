@@ -245,14 +245,14 @@ fn lessThan(_: void, a: Span, b: Span) bool {
     return if (a.at != b.at) a.at < b.at else a.len < b.len;
 }
 
-pub fn textSpans(doc: *const Doc, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
+pub fn textSpans(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, out: *std.ArrayList(Span)) error{OutOfMemory}!void {
     const pool = doc.poolBytes();
     const endian = builtin.cpu.arch.endian();
     for (0..Table.count) |t| {
         if (t == Table.utf8_text.id()) continue;
         const info = rows.lw_describe(@intCast(t)) orelse continue;
         if (info.layer == @backingInt(rows.Layer.catalogue)) continue;
-        const block = doc.tables[t] orelse continue;
+        const block = tables[t] orelse continue;
         for (info.fields[0..info.field_count]) |f| {
             if (f.type != @backingInt(rows.FieldType.text)) continue;
             for (0..block.count) |r| {
@@ -275,11 +275,11 @@ pub fn textSpans(doc: *const Doc, out: *std.ArrayList(Span)) error{OutOfMemory}!
 
 pub const Built = struct { rows: []rows.Utf8Text, pool: ?[]u8 };
 
-pub fn build(doc: *const Doc, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
+pub fn build(doc: *const Doc, tables: *const [Table.count]?*doc_file.Block, e: Encoding) error{ OutOfMemory, TooLarge }!Built {
     try load();
     var spans: std.ArrayList(Span) = .empty;
     defer spans.deinit(gpa);
-    try textSpans(doc, &spans);
+    try textSpans(doc, tables, &spans);
     if (spans.items.len == 0) return .{ .rows = &.{}, .pool = null };
     const pool = doc.poolBytes();
     var bytes: std.ArrayList(u8) = .empty;

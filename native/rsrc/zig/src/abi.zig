@@ -83,21 +83,41 @@ fn computeConstants(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     store(d, &group);
 }
 
-fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var result = try diagram.compute(d);
-    defer result.release();
+fn computeGroups(d: *Doc, reach: diagram.Reach) error{ OutOfMemory, TooLarge }!diagram.Result {
+    var result = try diagram.compute(d, reach);
     offer(d, &d.links_once, &result.links);
     offer(d, &d.summary_once, &result.summary);
     offer(d, &d.texts_once, &result.texts);
     offer(d, &d.structures_once, &result.structures);
     offer(d, &d.constants_once, &result.constants);
+    d.links_once.run(d, computeLinks);
+    d.summary_once.run(d, computeSummary);
+    d.texts_once.run(d, computeTexts);
+    d.structures_once.run(d, computeStructures);
+    d.constants_once.run(d, computeConstants);
+    return result;
+}
+
+fn computeGraph(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var result = try computeGroups(d, .all);
+    defer result.release();
     store(d, &result.graph);
 }
 
 fn computeUtf8(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+    var tables = d.tables;
+    var result: diagram.Result = .{};
+    defer result.release();
+    if (!d.graph_once.isDone()) {
+        result = try computeGroups(d, .texts);
+        tables = d.tables;
+        for (diagram.Graph.tables, result.graph.blocks) |t, b| {
+            if (tables[t.id()] == null) tables[t.id()] = b;
+        }
+    }
     const s = d.get(.summary);
     const e: encoding.Encoding = if (s.len == 0) .windows_1252 else @fromBackingInt(s[0].text_encoding);
-    const built = try utf8.build(d, e);
+    const built = try utf8.build(d, &tables, e);
     const block = doc_file.Block.fromSlice(rows.Utf8Text, built.rows) catch |err| {
         if (built.pool) |p| gpa.free(p);
         return err;
@@ -241,12 +261,6 @@ pub export fn lw_rows(doc: ?*const Doc, table: u16, count: ?*u32) callconv(.c) ?
         },
         .utf8_text => {
             mut(d).objects_once.run(mut(d), computeObjects);
-            mut(d).graph_once.run(mut(d), computeGraph);
-            mut(d).links_once.run(mut(d), computeLinks);
-            mut(d).summary_once.run(mut(d), computeSummary);
-            mut(d).texts_once.run(mut(d), computeTexts);
-            mut(d).structures_once.run(mut(d), computeStructures);
-            mut(d).constants_once.run(mut(d), computeConstants);
             mut(d).utf8_once.run(mut(d), computeUtf8);
         },
         else => {},

@@ -160,7 +160,9 @@ pub fn constantsOf(doc: *const Doc) error{OutOfMemory}!Constants {
     return constantBlocks(&k);
 }
 
-pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
+pub const Reach = enum { texts, all };
+
+pub fn compute(doc: *const Doc, reach: Reach) error{OutOfMemory}!Result {
     var ctx = try graph.init(doc, doc.get(.object), doc.get(.reference));
     defer ctx.deinit();
     var x = try attach.build(&ctx);
@@ -173,47 +175,6 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     defer p.deinit();
     var n = try nodes.build(&ctx, &x, &s, &k);
     defer n.deinit();
-    var w = try wires.build(&ctx, &x, &s);
-    defer w.deinit();
-    for (w.ends.items) |*e| {
-        if (e.object == none) continue;
-        e.terminal = n.terminal_of[e.object];
-        if (e.terminal != none and n.terminals.items[e.terminal].wire == none) n.terminals.items[e.terminal].wire = e.wire;
-    }
-    for (w.wires.items) |*wire| {
-        var source: u32 = none;
-        var sources: u32 = 0;
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count], 0..) |e, i| {
-            if (e.object == none) continue;
-            if (!nodes.isSink(&ctx, e.object)) {
-                sources += 1;
-                source = wire.ends_first + @as(u32, @intCast(i));
-            }
-        }
-        if (sources == 1) wire.source = source;
-    }
-    const tv = carrier.Types.of(&ctx);
-    for (w.wires.items) |*wire| {
-        const reading = carrier.wireType(&ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
-        wire.type = reading.type;
-        if (reading.disagree) wire.known |= wires.Known.ends_disagree;
-        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |*e| e.type = carrier.endType(&ctx, &tv, wire.*, e.*);
-        wire.inside = nodes.insideOf(&ctx, &s, n.node_of, wire.object);
-    }
-    for (n.nodes.items, 0..) |*node, row| {
-        if (node.kind != @backingInt(nodes.Kind.panel_terminal)) continue;
-        const r = node.object;
-        if (ctx.firstRef(r, graph.ref_kind.dco)) |oid| {
-            const d = ctx.find(oid);
-            if (d != none) node.what = p.control_of[d];
-        }
-        var it = ctx.refsOf(r, graph.ref_kind.dco);
-        while (it.next()) |oid| {
-            const d = ctx.find(oid);
-            if (d == none or p.control_of[d] == none) continue;
-            p.rows[p.control_of[d]].diagram_terminal = @intCast(row);
-        }
-    }
     var texts: std.ArrayList(rows.Text) = .empty;
     defer texts.deinit(gpa);
     var out: Result = .{};
@@ -234,16 +195,61 @@ pub fn compute(doc: *const Doc) error{OutOfMemory}!Result {
     out.texts = try textBlocks(&ctx);
     out.structures = try structureBlocks(&s);
     out.constants = try constantBlocks(&k);
-    out.graph.blocks[6] = try Block.fromSlice(rows.Draw, try draw.build(&ctx, &x, &k, &w));
+    if (reach == .all) try wireUp(&ctx, &x, &s, &k, &p, &n, &out);
     out.graph.blocks[0] = try block(rows.Node, n.nodes.items);
     out.graph.blocks[1] = try block(rows.Terminal, n.terminals.items);
+    out.graph.blocks[7] = try block(rows.Text, texts.items);
+    return out;
+}
+
+fn wireUp(ctx: *const graph.Ctx, x: *const attach.Index, s: *const structures.Out, k: *const constants.Out, p: *controls.Out, n: *nodes.Out, out: *Result) error{OutOfMemory}!void {
+    var w = try wires.build(ctx, x, s);
+    defer w.deinit();
+    for (w.ends.items) |*e| {
+        if (e.object == none) continue;
+        e.terminal = n.terminal_of[e.object];
+        if (e.terminal != none and n.terminals.items[e.terminal].wire == none) n.terminals.items[e.terminal].wire = e.wire;
+    }
+    for (w.wires.items) |*wire| {
+        var source: u32 = none;
+        var sources: u32 = 0;
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count], 0..) |e, i| {
+            if (e.object == none) continue;
+            if (!nodes.isSink(ctx, e.object)) {
+                sources += 1;
+                source = wire.ends_first + @as(u32, @intCast(i));
+            }
+        }
+        if (sources == 1) wire.source = source;
+    }
+    const tv = carrier.Types.of(ctx);
+    for (w.wires.items) |*wire| {
+        const reading = carrier.wireType(ctx, &tv, wire.*, w.ends.items[wire.ends_first..][0..wire.ends_count]);
+        wire.type = reading.type;
+        if (reading.disagree) wire.known |= wires.Known.ends_disagree;
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |*e| e.type = carrier.endType(ctx, &tv, wire.*, e.*);
+        wire.inside = nodes.insideOf(ctx, s, n.node_of, wire.object);
+    }
+    for (n.nodes.items, 0..) |*node, row| {
+        if (node.kind != @backingInt(nodes.Kind.panel_terminal)) continue;
+        const r = node.object;
+        if (ctx.firstRef(r, graph.ref_kind.dco)) |oid| {
+            const d = ctx.find(oid);
+            if (d != none) node.what = p.control_of[d];
+        }
+        var it = ctx.refsOf(r, graph.ref_kind.dco);
+        while (it.next()) |oid| {
+            const d = ctx.find(oid);
+            if (d == none or p.control_of[d] == none) continue;
+            p.rows[p.control_of[d]].diagram_terminal = @intCast(row);
+        }
+    }
+    out.graph.blocks[6] = try Block.fromSlice(rows.Draw, try draw.build(ctx, x, k, &w));
     out.graph.blocks[2] = try block(rows.Wire, w.wires.items);
     out.graph.blocks[3] = try block(rows.WireEnd, w.ends.items);
     out.graph.blocks[4] = try block(rows.WireSegment, w.segments.items);
     out.graph.blocks[5] = try block(rows.Control, p.rows);
-    out.graph.blocks[7] = try block(rows.Text, texts.items);
-    const slots = try paths.paneSlots(doc, p.rows);
+    const slots = try paths.paneSlots(ctx.doc, p.rows);
     defer gpa.free(slots);
     out.graph.blocks[8] = try block(rows.PaneSlot, slots);
-    return out;
 }
