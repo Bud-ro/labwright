@@ -100,9 +100,11 @@ package body Lw.Heap_Lemmas is
                     (for all K in 0 .. List_Items_At + Short_Item_Len * (I + 1) - 1 => B1 (A1 + K) = B2 (A2 + K));
                end loop;
                Head_Join (B1, A1, B2, A2, List_Items_At + Short_Item_Len * Big (Rec.Extent));
+               pragma Assert (Size (Rec, Items) = List_Items_At + Short_Item_Len * Big (Rec.Extent));
             else
                Items_Determined (Items, Big (Rec.Value), Big (Rec.Extent), B1, A1 + List_Tag_At, B2, A2 + List_Tag_At);
                Join (B1, A1, B2, A2, List_Tag_At, Items_Size (Items, Big (Rec.Value), Big (Rec.Extent)));
+               pragma Assert (Size (Rec, Items) = List_Tag_At + Items_Size (Items, Big (Rec.Value), Big (Rec.Extent)));
             end if;
          when Number =>
             Head_Join (B1, A1, B2, A2, Pair_Len + Big (Rec.Extent));

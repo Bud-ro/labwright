@@ -49,13 +49,65 @@ and type rules, extents of the compared tables and faults of the reasons it repo
 ```sh
 ./check_bans.sh               # no assumption, exemption, suppression, address or weakened switch
 ./check_bans.sh --self-test
-./prove.sh                    # gnatprove --level=2, every check an error unless proved
+./prove.sh                    # every check an error unless proved
+./proof_margin.sh             # after prove.sh: no check needs more than half of its prover's step limit
 ```
 
-`spark.adc` puts every unit under `SPARK_Mode (On)`. The full proof takes about 40 minutes on 16
-cores; `prove.sh` keeps its results in `obj/release/gnatprove` and proves again only what changed.
-CI runs it in its own workflow, `.github/workflows/spark-proof.yml`, when a file under
-`native/rsrc/spark/` or `native/rsrc/include/` changes, and on manual dispatch.
+`spark.adc` puts every unit under `SPARK_Mode (On)`. Every prover is bounded by a step limit and
+none by time, so the same sources give the same result on any machine at any load. `prove.sh`
+runs gnatprove twice over the same proof session:
+
+1. CVC5 and Z3, side by side on every goal, each within 30,000 steps (`--proof=per_check:all`, so
+   every goal is attempted).
+2. Alt-Ergo within 100,000 steps on the goals the first pass left; this pass reports and fails on
+   any check still unproved.
+
+Alt-Ergo runs alone on the remainder because its step bound does not bound its time: on some goals
+of this library it runs for more than a minute with a bound of 1,000 steps, so beside the other
+provers it would hold a core long after a goal is proved. Steps are gnatprove's units, which it
+converts to each prover's own resource limit. Proof warnings are still bounded by gnatprove's fixed
+one second per warning goal; a warning is an error.
+
+`proof_margin.sh` reads the results in `obj/release/gnatprove` and fails when a check needs more
+than half of the step limit of the cheapest prover that proved it. On a clean run of the 11,889
+checks proved by a prover, the largest share is 85.9%, the 99.9th percentile 26.4% and the 99th
+percentile 8.9%. The 20 checks that need the most (share of the limit, steps, prover):
+
+```text
+   85.9%   25778 Z3       lw-heap_stream_lemmas.adb:70:22              VC_ASSERT
+   40.0%   11991 Z3       lw-container_determined.adb:304:25           VC_PRECONDITION
+   32.8%   32819 altergo  lw-heap_lemmas.ads:42:14                     VC_POSTCONDITION
+   31.5%    9448 Z3       lw-container_determined.adb:112:61           VC_INDEX_CHECK
+   31.4%   31354 altergo  lw-heap_write.adb:614:7                      VC_PRECONDITION
+   29.2%    8772 CVC5     lw-container_determined.adb:577:7            VC_PRECONDITION
+   27.9%    8376 Z3       lw-heap_frame_state.adb:259:22               VC_ASSERT
+   27.8%    8347 Z3       lw-typed.adb:125:17                          VC_POSTCONDITION
+   27.5%   27533 altergo  lw-container_write.ads:78:14                 VC_POSTCONDITION
+   27.4%    8232 CVC5     lw-container_write.adb:411:7                 VC_PRECONDITION
+   26.7%    8013 CVC5     lw-heap_write.adb:745:33                     VC_LOOP_INVARIANT_PRESERV
+   26.4%    7931 CVC5     lw-heap_frame_state.adb:148:22               VC_ASSERT
+   26.1%    7845 CVC5     lw-heap_frame_state.adb:298:22               VC_ASSERT
+   25.7%    7710 CVC5     lw-heap_frame_state.adb:217:25               VC_ASSERT
+   25.6%    7686 CVC5     lw-emit.ads:67:14                            VC_POSTCONDITION
+   25.2%    7547 Z3       lw-container_determined.adb:403:25           VC_PRECONDITION
+   23.1%    6925 Z3       lw-container_layout.adb:42:33                VC_LOOP_INVARIANT_PRESERV
+   23.1%    6923 Z3       lw-emit.adb:381:25                           VC_ASSERT
+   22.8%    6833 CVC5     lw-container_determined.adb:579:7            VC_PRECONDITION
+   22.6%    6781 Z3       lw-types.adb:548:49                          VC_RANGE_CHECK
+```
+
+`lw-heap_stream_lemmas.adb:70` needs more than half of its limit, so `proof_margin.sh` fails on it.
+
+`prove.sh` passes its arguments to both passes. `--memcached-server=file:DIR` keeps every result
+of gnat2why and of each prover call in `DIR`, keyed by a hash of its input; with step limits a
+cached result is the result the call would give again, so a run on unchanged sources takes
+seconds, and a run after a change proves only the goals whose formulas changed. Without it,
+`prove.sh` keeps its session in `obj/release/gnatprove` and proves again only the units that
+changed.
+
+CI runs the proof in its own workflow, `.github/workflows/spark-proof.yml`, when a file under
+`native/rsrc/spark/` or `native/rsrc/include/` changes, and on manual dispatch, with the file cache
+restored from and saved to the Actions cache, then runs `proof_margin.sh`.
 
 ## What is proved
 
