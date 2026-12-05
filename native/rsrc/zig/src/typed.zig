@@ -107,6 +107,17 @@ const Converter = struct {
         try c.b.fault.append(gpa, .{ .section = row, .at = @intCast(at), .reason = @backingInt(reason) });
     }
 
+    fn tried(c: *Converter, row: u32, m: Builder.Marks, result: anytype, reason: Reason) error{OutOfMemory}!?@typeInfo(@TypeOf(result)).error_union.payload {
+        return result catch |e| switch (e) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Fault => {
+                c.b.restore(m);
+                try c.fault(row, 0, reason);
+                return null;
+            },
+        };
+    }
+
     fn adopt(c: *Converter, row: u32, table: Table, head: u32, m: Builder.Marks) error{OutOfMemory}!bool {
         if (verify_decode) return c.verified(row, table, head, m);
         c.take(row, table, head);
@@ -185,14 +196,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         if (b.section.items[row].tag != tag.vctp or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
-        const head = types.decodePool(b, b.pool.items[span.at..][0..span.len], span.at, row) catch |e| switch (e) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.Fault => {
-                b.restore(m);
-                try c.fault(row, 0, .types_undecoded);
-                continue;
-            },
-        };
+        const head = try c.tried(row, m, types.decodePool(b, b.pool.items[span.at..][0..span.len], span.at, row), .types_undecoded) orelse continue;
         if (try c.adopt(row, .type_pool, head, m) and file_pool == rows.none) file_pool = head;
     }
     var map_ordinals: std.ArrayList(u32) = .empty;
@@ -202,14 +206,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         if (b.section.items[row].tag != tag.tm80 or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
-        const head = maps.decodeMap(b, b.pool.items[span.at..][0..span.len], span.at, row, file_pool) catch |e| switch (e) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.Fault => {
-                b.restore(m);
-                try c.fault(row, 0, .type_map_undecoded);
-                continue;
-            },
-        };
+        const head = try c.tried(row, m, maps.decodeMap(b, b.pool.items[span.at..][0..span.len], span.at, row, file_pool), .type_map_undecoded) orelse continue;
         if (try c.adopt(row, .type_map, head, m)) try map_ordinals.append(gpa, ordinal(b, row));
     }
     for (0..n) |i| {
@@ -217,14 +214,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         if (b.section.items[row].tag != tag.dthp or !c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
-        const head = maps.decodeHeapTypes(b, b.pool.items[span.at..][0..span.len], span.at, row) catch |e| switch (e) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.Fault => {
-                b.restore(m);
-                try c.fault(row, 0, .heap_types_undecoded);
-                continue;
-            },
-        };
+        const head = try c.tried(row, m, maps.decodeHeapTypes(b, b.pool.items[span.at..][0..span.len], span.at, row), .heap_types_undecoded) orelse continue;
         _ = try c.adopt(row, .heap_types, head, m);
     }
     const own = firstVersion(b.section.items, b.@"opaque".items, b.version.items, b.pool.items);
@@ -281,14 +271,7 @@ pub fn convert(b: *Builder) error{OutOfMemory}!void {
         if (!c.isOpaque(row)) continue;
         const span = c.body(row);
         const m = b.mark();
-        const head = declared.decode(b, b.section.items[row].tag, b.pool.items[span.at..][0..span.len], span.at, row, .{ .version = governing(b, row, own), .steps = &c.steps }) catch |e| switch (e) {
-            error.OutOfMemory => return error.OutOfMemory,
-            error.Fault => {
-                b.restore(m);
-                try c.fault(row, 0, .declared_undecoded);
-                continue;
-            },
-        };
+        const head = try c.tried(row, m, declared.decode(b, b.section.items[row].tag, b.pool.items[span.at..][0..span.len], span.at, row, .{ .version = governing(b, row, own), .steps = &c.steps }), .declared_undecoded) orelse continue;
         const h = head orelse continue;
         _ = try c.adopt(row, h.table, h.row, m);
     }

@@ -58,30 +58,20 @@ fn offer(d: *Doc, once: *doc_file.Once, group: anytype) void {
     once.finish();
 }
 
-fn computeLinks(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var group = try diagram.links(d);
-    store(d, &group);
+fn stored(comptime build: anytype) fn (*Doc) error{ OutOfMemory, TooLarge }!void {
+    return struct {
+        fn run(d: *Doc) error{ OutOfMemory, TooLarge }!void {
+            var group = try build(d);
+            store(d, &group);
+        }
+    }.run;
 }
 
-fn computeSummary(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var group = try diagram.summaryOf(d);
-    store(d, &group);
-}
-
-fn computeTexts(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var group = try diagram.textsOf(d);
-    store(d, &group);
-}
-
-fn computeStructures(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var group = try diagram.structuresOf(d);
-    store(d, &group);
-}
-
-fn computeConstants(d: *Doc) error{ OutOfMemory, TooLarge }!void {
-    var group = try diagram.constantsOf(d);
-    store(d, &group);
-}
+const computeLinks = stored(diagram.links);
+const computeSummary = stored(diagram.summaryOf);
+const computeTexts = stored(diagram.textsOf);
+const computeStructures = stored(diagram.structuresOf);
+const computeConstants = stored(diagram.constantsOf);
 
 fn computeGroups(d: *Doc, reach: diagram.Reach) error{ OutOfMemory, TooLarge }!diagram.Result {
     var result = try diagram.compute(d, reach);
