@@ -44,7 +44,7 @@ fn faultsByReason(ctx: *Ctx) void {
 pub const laws = [_]law.Law{
     .{ .name = "parse_statuses", .statement = "how many files lw_parse accepts and refuses, by status, equals the pinned table", .needs = &.{.file}, .on_file = parseStatuses, .key = .enumeration, .key_enum = "lw_status", .pins = &.{
         .{ .key = "ok", .count = 9251 },
-        .{ .key = "not_rsrc", .count = 2179 },
+        .{ .key = "not_rsrc", .count = 2201 },
         .{ .key = "no_file_inside", .count = 358 },
     } },
     .{ .name = "sections_by_tag", .statement = "the number of sections of each tag equals the pinned table", .needs = &.{.section}, .check = sectionsByTag, .key = .fourcc, .pins = &.{

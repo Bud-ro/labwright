@@ -8,6 +8,18 @@
 extern "C" {
 #endif
 
+/* Marks a function of the library. Defined by the library's own build as what exports a symbol
+ * from a shared library on the platform; empty for a program that uses the library. */
+#ifndef LW_API
+#if defined(LW_BUILD) && defined(_WIN32)
+#define LW_API __declspec(dllexport)
+#elif defined(LW_BUILD) && defined(__GNUC__)
+#define LW_API __attribute__((visibility("default")))
+#else
+#define LW_API
+#endif
+#endif
+
 /* labwright_rsrc reads, understands and writes LabVIEW RSRC files (VIs, controls, libraries).
  *
  * A parsed file is a DOCUMENT: an immutable set of TABLES. A table is an array of fixed-size
@@ -67,32 +79,32 @@ typedef struct lw_span {
 /* Parses a file: an RSRC image, or a PNG that carries one. The document holds no reference to
  * `bytes` after the call returns. A section that cannot be decoded does not fail the parse: it
  * becomes a row of LW_T_OPAQUE and the reason is a row of LW_T_FAULT. */
-lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
+LW_API lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc);
 
 /* The rows of one table and how many there are. The pointer stays valid while the caller holds
  * the document. Cast it to the table's row type. With a null document, a catalogue table.
  * A derived table is computed by the first call that asks for it. */
-const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
+LW_API const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count);
 
 /* The byte pool that every lw_span of this document points into. With a null document, the pool
  * the spans of catalogue rows point into. Asking for a derived table may lengthen a document's
  * pool: the bytes already there keep their offsets and every pointer handed out stays valid until
  * the document is released, but a span of a derived row may lie past the length an earlier call
  * gave, so call lw_pool again after lw_rows. */
-const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
+LW_API const uint8_t *lw_pool(const lw_doc *doc, size_t *len);
 
 /* The row of `table` whose key field equals `key`, or LW_NONE. Which field is the key is part of
  * the table's description: an object's id, a section's tag and id, a class's code. */
-uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
+LW_API uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key);
 
 /* The document inside a section that holds a whole file (an Express VI instance, a library
  * member): a section whose body_table is LW_T_FILE. `section` is a row of LW_T_SECTION. The
  * inner document is owned by the outer one and needs no release of its own; a caller that
  * wants it to outlive the outer one retains it and releases it like any other. */
-lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc **inner);
+LW_API lw_status lw_open(const lw_doc *doc, uint32_t section, lw_doc **inner);
 
-void lw_retain(const lw_doc *doc);
-void lw_release(const lw_doc *doc);
+LW_API void lw_retain(const lw_doc *doc);
+LW_API void lw_release(const lw_doc *doc);
 
 /* ---- Writing --------------------------------------------------------------------------- */
 
@@ -104,7 +116,7 @@ typedef enum lw_emit_form {
 /* Writes the file the document's stored tables describe. Sets *len to its size. If `cap` is
  * smaller, writes nothing and returns LW_BUFFER_TOO_SMALL, so a first call with cap 0 sizes
  * the buffer. */
-lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
+LW_API lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, size_t cap, size_t *len);
 
 /* ---- Editing --------------------------------------------------------------------------- */
 
@@ -116,20 +128,20 @@ typedef struct lw_refusal {
   uint32_t rule;   /* lw_rule */
 } lw_refusal;
 
-lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit);
+LW_API lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit);
 
 /* Adds bytes to the pool of the document being made and sets *at to where they are. */
-lw_status lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len, lw_span *at);
+LW_API lw_status lw_edit_bytes(lw_edit *edit, const uint8_t *bytes, size_t len, lw_span *at);
 
 /* Replaces one stored table. The rows are copied. Tables not replaced are shared with `base`. */
-lw_status lw_edit_table(lw_edit *edit, uint16_t table, const void *rows, uint32_t count);
+LW_API lw_status lw_edit_table(lw_edit *edit, uint16_t table, const void *rows, uint32_t count);
 
 /* Checks the new tables against each other (every reference in range, every count consistent,
  * every rule of the format that the stored tables must satisfy) and makes the document.
  * Ends the edit whether it succeeds or not. `base` is untouched either way. */
-lw_status lw_edit_commit(lw_edit *edit, lw_doc **doc, lw_refusal *refusal);
+LW_API lw_status lw_edit_commit(lw_edit *edit, lw_doc **doc, lw_refusal *refusal);
 
-void lw_edit_abort(lw_edit *edit);
+LW_API void lw_edit_abort(lw_edit *edit);
 
 /* ---- Describing ------------------------------------------------------------------------ */
 
@@ -174,10 +186,10 @@ typedef struct lw_table_info {
 /* Every table, with every field of its row. Together with the catalogue table LW_T_ENUM, which
  * lists every enumeration of this header, a binding for another language can be generated from
  * the library alone, or built at run time. Null when `table` is not a table of this library. */
-const lw_table_info *lw_describe(uint16_t table);
+LW_API const lw_table_info *lw_describe(uint16_t table);
 
-uint16_t lw_table_count(void);
-uint32_t lw_abi(void);
+LW_API uint16_t lw_table_count(void);
+LW_API uint32_t lw_abi(void);
 
 /* ======================================================================================== */
 /* Tables                                                                                     */

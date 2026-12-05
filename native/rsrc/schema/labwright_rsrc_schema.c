@@ -1207,10 +1207,10 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_ENUM, "enum", enum_value, lw_enum_value, LW_CATALOGUE, "every value of every enumeration of the header, and of the enumerations the header names in comments")
 };
 
-const lw_table_info *lw_describe(uint16_t table) {
+LW_API const lw_table_info *lw_describe(uint16_t table) {
   return table < LW_T_COUNT_ ? &tables[table] : NULL;
 }
 
-uint16_t lw_table_count(void) { return LW_T_COUNT_; }
+LW_API uint16_t lw_table_count(void) { return LW_T_COUNT_; }
 
-uint32_t lw_abi(void) { return LW_ABI; }
+LW_API uint32_t lw_abi(void) { return LW_ABI; }

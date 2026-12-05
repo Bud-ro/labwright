@@ -535,7 +535,7 @@ package body Stored_Laws is
    Registry : constant Law_List_Ref := new Law_List'
      ((Name => S ("parse_statuses"), Statement => S ("how many files lw_parse accepts and refuses, by status, equals the pinned table"),
        Needs => Tables ([T_File]), On_File => Parse_Statuses'Access, Key => Enum_Key, Key_Enum => S ("lw_status"),
-       Pins => S ("ok=9251;not_rsrc=2179;no_file_inside=358"), others => <>),
+       Pins => S ("ok=9251;not_rsrc=2201;no_file_inside=358"), others => <>),
       (Name => S ("sections_by_tag"), Statement => S ("the number of sections of each tag equals the pinned table"),
        Needs => Tables ([T_Section]), Check => Sections_By_Tag'Access, Key => Fourcc_Key, Pins => S (Pins_Sections_By_Tag), others => <>),
       (Name => S ("compressed_by_tag"), Statement => S ("the number of compressed sections of each tag equals the pinned table"),

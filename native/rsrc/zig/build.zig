@@ -51,7 +51,7 @@ fn library(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builti
         .pic = true,
     });
     module.addIncludePath(b.path("../include"));
-    module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror" } });
+    module.addCSourceFile(.{ .file = b.path("../schema/labwright_rsrc_schema.c"), .flags = &.{ "-std=c11", "-Wall", "-Wextra", "-Werror", "-DLW_BUILD" } });
     module.addCSourceFiles(.{
         .root = b.dependency("libdeflate", .{}).path("lib"),
         .files = &.{ "deflate_compress.c", "deflate_decompress.c", "zlib_compress.c", "zlib_decompress.c", "adler32.c", "crc32.c", "utils.c", "x86/cpu_features.c", "arm/cpu_features.c" },
