@@ -52,6 +52,14 @@ extension RsrcFacts on RsrcDocument {
 
   int sectionExtent(int section) => extentOf(LwTable.sections, section);
 
+  bool rendersWatermark() {
+    final watermark = LwSaveStatus.evaluation | LwSaveStatus.student;
+    for (var r = 0; r < saveRecords.length; r++) {
+      if (saveRecords[r].statusFlags.has(watermark)) return true;
+    }
+    return false;
+  }
+
   Uint8List inflatedImage() => _inflated[this] ??= emit(inflated: true);
 
   Uint8List sectionBody(int section) {

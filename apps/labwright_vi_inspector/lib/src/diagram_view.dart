@@ -4275,11 +4275,11 @@ class _DetailsCard extends StatelessWidget {
       details: [
         if (_primDetail(object, table) case final prim?)
           detailLine('primitive', prim),
-        if (object.items.isNotEmpty)
+        if (table.textsOf(object.oid, LwObjectTextKind.item) case final items
+            when items.isNotEmpty)
           detailLine(
             'values',
-            object.items.take(8).join(', ') +
-                (object.items.length > 8 ? ', …' : ''),
+            items.take(8).join(', ') + (items.length > 8 ? ', …' : ''),
           ),
         for (final help in table.textsOf(object.oid, LwObjectTextKind.help))
           if (stripHelpMarkup(help).isNotEmpty)

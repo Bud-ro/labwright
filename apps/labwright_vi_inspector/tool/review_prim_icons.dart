@@ -10,7 +10,7 @@ import 'package:labwright_vi_inspector/src/bd_color_aliases.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_scene.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
-import 'package:labwright_vi_inspector/src/library_gaps.dart';
+import 'package:labwright_vi_inspector/src/rsrc_facts.dart';
 import 'package:labwright_vi_inspector/src/prim_icon_choice.dart';
 import 'package:labwright_vi_inspector/src/scene_details.dart';
 import 'package:labwright_vi_inspector/src/vi_overview.dart';
@@ -65,7 +65,7 @@ void main() {
           final document = documentOfBytes(bytes);
           if (document == null) continue;
           final table = DiagramScene.of(document);
-          final hasWatermark = libraryGapRendersWatermark(document);
+          final hasWatermark = document.rendersWatermark();
           final version = ViOverview.of(document).versionText ?? '?';
           document.dispose();
           if (table.isEmpty) continue;
