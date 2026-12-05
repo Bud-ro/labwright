@@ -1,7 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex, resolveViPath;
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 
 void main(List<String> args) {
@@ -32,7 +31,7 @@ void main(List<String> args) {
     errorMode: options['--errors'] == 'threaded' ? LvErrorMode.threaded : LvErrorMode.exceptions,
     resolveSubVi: (callee) {
       final linked = switch ((callee.link, callee.caller.path)) {
-        (final link?, final viPath?) => libraries?.fileOfLink(link, viPath: viPath),
+        (final link?, final viPath?) => _fileOfLink(libraries, link, viPath),
         _ => null,
       };
       final file = linked != null && File(linked).existsSync() ? File(linked) : byName[callee.fileName.toLowerCase()];
@@ -45,7 +44,7 @@ void main(List<String> args) {
         File(path).readAsStringSync(),
         fileName: qualifiedName.last,
       ).privateDataControl;
-      return control == null ? null : buildViModel(control);
+      return control == null ? null : RsrcDocument.parse(control);
     },
   );
   if (result.refusal case final refusal?) {
@@ -61,11 +60,17 @@ void main(List<String> args) {
 
 final Map<String, LvViUnit?> _cache = <String, LvViUnit?>{};
 
-LvViUnit? _unitOf(File file, String fileName) => _cache.putIfAbsent(file.path, () {
-  final bytes = file.readAsBytesSync();
-  final vi = extractSnippetVi(bytes) ?? bytes;
-  return LvViUnit.fromSections(decodeSections(Uint8List.fromList(vi)), fileName: fileName, path: file.path);
-});
+LvViUnit? _unitOf(File file, String fileName) =>
+    _cache.putIfAbsent(file.path, () => LvViUnit.parse(file.readAsBytesSync(), fileName: fileName, path: file.path));
+
+String? _fileOfLink(LvProjectIndex? libraries, LvLink link, String viPath) {
+  final path = link.path;
+  if (path != null && path.base == LwPathBase.relative) {
+    final candidate = resolveViPath(viPath, path.components);
+    if (File(candidate).existsSync()) return candidate;
+  }
+  return link.qualifiedName.isEmpty ? null : libraries?.fileOf(link.qualifiedName);
+}
 
 Map<String, File> _index(Directory root) {
   final found = <String, File>{};

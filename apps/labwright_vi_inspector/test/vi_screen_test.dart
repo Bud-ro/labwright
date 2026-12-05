@@ -4,14 +4,14 @@ import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/bd_oracle.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
 import 'package:labwright_vi_inspector/src/types_view.dart';
 import 'package:labwright_vi_inspector/src/vi_screen.dart';
-import 'package:labwright_rsrc_parse/testing.dart';
 
+import 'rsrc_fixture.dart';
 import 'util.dart';
 
 Future<void> _pump(WidgetTester tester, Widget home) async {
@@ -21,19 +21,13 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
   await tester.pumpWidget(MaterialApp(home: home));
 }
 
-ViSummary _summary(List<String> blocks, String name) => ViSummary(
-  fileType: 'LVIN',
-  creator: 'LBVW',
-  formatVersion: 3,
-  blocks: blocks,
-  name: name,
-);
+const int _componentBytes = 78000;
 
 void main() {
   testWidgets('starts empty, loads the demo VI, and shows its details', (
     tester,
   ) async {
-    await _pump(tester, const ViInspectorScreen());
+    await _pump(tester, ViInspectorScreen());
     expect(
       find.textContaining('Drag a .vi or a VI-snippet .png'),
       findsOneWidget,
@@ -43,103 +37,89 @@ void main() {
     await tester.pump();
     expect(find.text('demo.vi'), findsWidgets);
     expect(find.text('Block diagram (logic)'), findsOneWidget);
-    expect(find.text('BDHb'), findsOneWidget);
+    expect(find.text('BDHb'), findsWidgets);
     expect(find.byKey(const Key('copy-path')), findsOneWidget);
   });
 
-  testWidgets('the Coverage tab surfaces writer fidelity for the demo VI', (
+  testWidgets('the Coverage tab surfaces decoded coverage for the demo VI', (
     tester,
   ) async {
-    await _pump(tester, const ViInspectorScreen());
+    await _pump(tester, ViInspectorScreen());
     await tester.tap(find.byKey(const Key('demo')));
     await tester.pump();
     await tester.tap(find.text('Coverage'));
     await tester.pumpAndSettle();
-    expect(find.text('Writer fidelity'), findsOneWidget);
-    expect(find.text('Content model'), findsOneWidget);
-    expect(find.text('Round-trip'), findsOneWidget);
+    expect(find.text('Decoded coverage'), findsOneWidget);
+    expect(find.text('Content decoded'), findsOneWidget);
+    expect(find.text('Deviations'), findsOneWidget);
   });
 
   testWidgets('shows decoded version/title and the component summary', (
     tester,
   ) async {
+    final doc = RsrcDocument.parse(
+      rsrcImage([
+        FixtureSection('LVSR', Uint8List(96), name: 'My VI.vi'),
+        FixtureSection('vers', [
+          0x10,
+          0x00,
+          0x80,
+          0x00,
+          0,
+          0,
+          ...pascal('10.0'),
+          0,
+        ]),
+        FixtureSection('TITL', pascal('My Example')),
+        FixtureSection('BDEx', Uint8List(_componentBytes)),
+        FixtureSection('FPHb', heapBody(const [])),
+      ]),
+    );
     await _pump(
       tester,
-      ViInspectorScreen(
-        initial: _summary(const ['BDHb', 'vers'], 'My VI.vi'),
-        initialSource: 'test',
-        initialVersion: const ViVersionInfo(
-          version: '10.0',
-          title: 'My Example',
-        ),
-        initialComponents: const [
-          BlockComponent(
-            tag: 'BDEx',
-            sectionCount: 1,
-            rawBytes: 5000,
-            decompressedBytes: 78000,
-            compressed: true,
-          ),
-          BlockComponent(
-            tag: 'FPHb',
-            sectionCount: 1,
-            rawBytes: 1200,
-            decompressedBytes: 1200,
-            compressed: false,
-          ),
-        ],
-      ),
+      ViInspectorScreen(initialDocument: doc, initialSource: 'test'),
     );
     expect(find.text('LabVIEW version'), findsOneWidget);
-    expect(find.text('10.0'), findsOneWidget);
+    expect(find.text('10.0'), findsWidgets);
     expect(find.text('My Example'), findsOneWidget);
     expect(find.text('Components (by decompressed size)'), findsOneWidget);
-    expect(find.text('BDEx'), findsOneWidget);
+    expect(find.text('BDEx'), findsWidgets);
     expect(find.textContaining('76.2 KB'), findsWidgets);
     expect(find.text('Block inventory'), findsOneWidget);
-    expect(find.textContaining('Front-panel heap'), findsOneWidget);
+    expect(find.textContaining('Front-panel object heap'), findsOneWidget);
   });
 
-  testWidgets('surfaces owning library (LIBN) and embedded sub-VIs (VINS)', (
-    tester,
-  ) async {
+  testWidgets('surfaces the owning library (LIBN)', (tester) async {
+    final doc = RsrcDocument.parse(
+      rsrcImage([
+        FixtureSection('LVSR', Uint8List(96), name: 'Library Member.vi'),
+        FixtureSection('LIBN', [0, 0, 0, 1, ...pascal('MQTT Server.lvlib')]),
+      ]),
+    );
     await _pump(
       tester,
-      ViInspectorScreen(
-        initial: _summary(const ['LIBN', 'VINS'], 'Library Member.vi'),
-        initialSource: 'test',
-        initialLibraryNames: const ['MQTT Server.lvlib'],
-        initialEmbeddedVis: [
-          ViEmbeddedVi(name: 'abc12345-0000.vi', sizeBytes: 10170),
-          ViEmbeddedVi(name: 'UMLEditor Main .vi', sizeBytes: 25638),
-          ViEmbeddedVi(name: null, sizeBytes: 1234),
-        ],
-      ),
+      ViInspectorScreen(initialDocument: doc, initialSource: 'test'),
     );
     expect(find.text('Owning library'), findsOneWidget);
     expect(find.text('MQTT Server.lvlib'), findsOneWidget);
-    expect(find.text('Embedded VIs (3)'), findsOneWidget);
-    expect(find.textContaining('abc12345-0000.vi'), findsOneWidget);
-    expect(find.textContaining('UMLEditor Main .vi'), findsOneWidget);
   });
 
-  testWidgets('tapping an embedded sub-VI opens it in the inspector', (
+  testWidgets('tapping an embedded file opens it in the inspector', (
     tester,
   ) async {
-    final nested = minimalViBytes(name: 'NestedDemo.vi');
+    final doc = RsrcDocument.parse(
+      rsrcImage([
+        FixtureSection('LVSR', Uint8List(96), name: 'Outer.vi'),
+        FixtureSection(
+          'XVIN',
+          demoViImage(name: 'NestedDemo.vi'),
+          name: 'inner.vi',
+        ),
+      ]),
+    );
     await _pump(
       tester,
-      ViInspectorScreen(
-        initial: _summary(const ['VINS'], 'Outer.vi'),
-        initialSource: 'test',
-        initialEmbeddedVis: [
-          ViEmbeddedVi(
-            name: 'inner.vi',
-            sizeBytes: nested.length,
-            bytes: nested,
-          ),
-        ],
-      ),
+      ViInspectorScreen(initialDocument: doc, initialSource: 'test'),
     );
     expect(find.text('Embedded VIs (1)'), findsOneWidget);
     expect(find.text('inner.vi'), findsOneWidget);
@@ -152,7 +132,7 @@ void main() {
   testWidgets('dropping a VI-snippet PNG loads its embedded VI + Oracle tab', (
     tester,
   ) async {
-    await _pump(tester, const ViInspectorScreen());
+    await _pump(tester, ViInspectorScreen());
     final dir = Directory.systemTemp.createTempSync('snippet_test');
     addTearDown(() => dir.deleteSync(recursive: true));
     final snippetPath = '${dir.path}/demo_snippet.png';
@@ -160,7 +140,7 @@ void main() {
     await tester.runAsync(() async {
       final rgba = Uint8List(60 * 60 * 4)..fillRange(0, 60 * 60 * 4, 0xff);
       final png = await imageToPng(await imageFromRgba(rgba, 60, 60));
-      File(snippetPath).writeAsBytesSync(spliceNiVi(png, minimalViBytes()));
+      File(snippetPath).writeAsBytesSync(spliceNiVi(png, demoViImage()));
       File(plainPath).writeAsBytesSync(png);
     });
 
@@ -193,7 +173,7 @@ void main() {
   testWidgets('dropping another VI gives every stateful tab fresh state', (
     tester,
   ) async {
-    await _pump(tester, const ViInspectorScreen());
+    await _pump(tester, ViInspectorScreen());
     final dir = Directory.systemTemp.createTempSync('snippet_reload');
     addTearDown(() => dir.deleteSync(recursive: true));
     final paths = <String>[];
@@ -202,9 +182,7 @@ void main() {
       final png = await imageToPng(await imageFromRgba(rgba, 60, 60));
       for (final name in ['first.vi', 'second.vi', 'third.vi']) {
         final path = '${dir.path}/$name.png';
-        File(
-          path,
-        ).writeAsBytesSync(spliceNiVi(png, minimalViBytes(name: name)));
+        File(path).writeAsBytesSync(spliceNiVi(png, namedViImage(name)));
         paths.add(path);
       }
     });

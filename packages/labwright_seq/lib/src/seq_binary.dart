@@ -5,9 +5,8 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart'
-    show ByteLayout, ByteRecord, Bytes, FourCc, U32, Unknown;
-
+import 'byte_layout.dart';
+import 'byte_record.dart';
 import 'seq_format.dart';
 
 /// The four-character codes of a `TOF1` file.

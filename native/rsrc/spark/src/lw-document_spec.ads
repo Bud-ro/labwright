@@ -1,0 +1,108 @@
+with Lw.Rows;           use Lw.Rows;
+with Lw.Rules;          use Lw.Rules;
+with Lw.Octets;         use Lw.Octets;
+with Lw.Container;      use Lw.Container;
+with Lw.Container_Spec; use Lw.Container_Spec;
+with Lw.Heap_Stream;    use Lw.Heap_Stream;
+
+package Lw.Document_Spec with
+  Pure,
+  Always_Terminates
+is
+
+   function Dev_Span (Devs : Deviation_Table; D : U32) return Span is
+     (if Big (D) < Devs'Length then Devs (Big (D)).Content else Empty);
+
+   function Is_Typed (Body_Table : U16) return Boolean is
+     (Body_Table = Code (T_Type_Pool) or else Body_Table = Code (T_Type_Map)
+      or else Body_Table = Code (T_Heap_Types));
+
+   function Heaps_Indexed (Devs : Deviation_Table; Heap_Dev : Words; Heaps : Big) return Boolean is
+     (Heaps in 0 .. Heap_Dev'Length
+      and then (for all H in 0 .. Heaps - 1 => Last_Match (Devs, Heap_Length, H, Heap_Dev (H))))
+   with Ghost;
+
+   function Slot (SR : Words; R : Big) return Big is (Start_Of (SR, R) + Word) with
+     Pre => R in SR'Range;
+
+   function Heap_Image
+     (Heap     : Heap_Row;
+      Records  : Record_Table;
+      Items    : Item_Table;
+      Devs     : Deviation_Table;
+      Pool     : Bytes;
+      Length   : U32;
+      B        : Bytes;
+      At_Offset : Big;
+      Len      : Big) return Boolean
+   is
+     (Heap_Encodes
+        (Records, Big (Heap.Records_First), Big (Heap.Records_First) + Big (Heap.Records_Count), Items, Pool,
+         Length /= None, Dev_Span (Devs, Length), Heap.Tail, B, At_Offset, Len))
+   with Ghost;
+
+   function Body_Image
+     (Sections : Section_Table;
+      Heaps    : Heap_Table;
+      Records  : Record_Table;
+      Items    : Item_Table;
+      Opaques  : Opaque_Table;
+      Devs     : Deviation_Table;
+      Pool     : Bytes;
+      Ext      : Bytes;
+      Ext_At   : Words;
+      Ext_Len  : Words;
+      Heap_Dev : Words;
+      SR       : Words;
+      Payloads : Words;
+      R        : Big;
+      B        : Bytes) return Boolean
+   with
+     Ghost,
+     Pre  => R in Sections'Range and then R in Ext_At'Range and then R in Ext_Len'Range and then R in SR'Range
+       and then R in Payloads'Range,
+     Post => Body_Image'Result
+             = (if Ext_Len (R) /= None then
+                  Payloads (R) = Ext_Len (R)
+                  and then Fits (Ext'Length, Big (Ext_At (R)), Big (Ext_Len (R)))
+                  and then Fits (B'Length, Slot (SR, R), Big (Ext_Len (R)))
+                  and then Same (B, Slot (SR, R), Ext, Big (Ext_At (R)), Big (Ext_Len (R)))
+                elsif Sections (R).Body_Table = Code (T_Heap) then
+                  Big (Sections (R).Head) < Heaps'Length and then Big (Sections (R).Head) < Heap_Dev'Length
+                  and then Heap_Image
+                             (Heaps (Big (Sections (R).Head)), Records, Items, Devs, Pool, Heap_Dev (Big (Sections (R).Head)), B,
+                              Slot (SR, R), Big (Payloads (R)))
+                elsif Is_Typed (Sections (R).Body_Table) then True
+                else
+                  Big (Sections (R).Head) < Opaques'Length
+                  and then Payloads (R) = Opaques (Big (Sections (R).Head)).Content.Len
+                  and then Fits (Pool'Length, Big (Opaques (Big (Sections (R).Head)).Content.First), Big (Payloads (R)))
+                  and then Fits (B'Length, Slot (SR, R), Big (Payloads (R)))
+                  and then Same (B, Slot (SR, R), Pool, Big (Opaques (Big (Sections (R).Head)).Content.First), Big (Payloads (R))));
+
+   function Bodies_Encode
+     (Sections : Section_Table;
+      Heaps    : Heap_Table;
+      Records  : Record_Table;
+      Items    : Item_Table;
+      Opaques  : Opaque_Table;
+      Devs     : Deviation_Table;
+      Pool     : Bytes;
+      Ext      : Bytes;
+      Ext_At   : Words;
+      Ext_Len  : Words;
+      Heap_Dev : Words;
+      SR       : Words;
+      Payloads : Words;
+      B        : Bytes) return Boolean
+   is
+     (Sections'Length <= Ext_At'Length and then Sections'Length <= Ext_Len'Length
+      and then Sections'Length <= SR'Length and then Sections'Length <= Payloads'Length
+      and then Heaps_Indexed (Devs, Heap_Dev, Heaps'Length)
+      and then (for all R in Sections'Range =>
+                  Body_Image
+                    (Sections, Heaps, Records, Items, Opaques, Devs, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, SR, Payloads,
+                     R, B)))
+   with Ghost;
+
+end Lw.Document_Spec;

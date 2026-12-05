@@ -1,0 +1,15 @@
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+import '../tool/gen_tables.dart';
+
+void main() {
+  test('the generated tables match the library they are generated from', () async {
+    expect(
+      await formatted(generateTables()),
+      File(output).readAsStringSync(),
+      reason: 'run dart run tool/gen_tables.dart',
+    );
+  });
+}

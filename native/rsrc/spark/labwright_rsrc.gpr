@@ -1,0 +1,32 @@
+library project Labwright_Rsrc is
+
+   type Mode_Type is ("release", "checked");
+   Mode : Mode_Type := external ("LW_MODE", "release");
+   Schema_Dir := external ("LW_SCHEMA_DIR", "../schema");
+
+   for Languages use ("Ada", "C");
+   for Source_Dirs use ("src", "c", Schema_Dir);
+   for Object_Dir use "obj/" & Mode;
+   for Library_Dir use "obj/lib-" & Mode;
+   for Library_Name use "labwright_rsrc";
+   for Library_Kind use "static";
+
+   Ada_Common := ("-gnat2022", "-gnatwa", "-gnatwe", "-fPIC");
+   C_Common := ("-std=c11", "-Wall", "-Wextra", "-Werror", "-fPIC", "-I" & Project'Project_Dir & "../include");
+
+   package Builder is
+      for Global_Configuration_Pragmas use "spark.adc";
+   end Builder;
+
+   package Compiler is
+      case Mode is
+         when "release" =>
+            for Default_Switches ("Ada") use Ada_Common & ("-O3", "-gnatp", "-gnatn");
+            for Default_Switches ("C") use C_Common & ("-O2");
+         when "checked" =>
+            for Default_Switches ("Ada") use Ada_Common & ("-O1", "-g", "-gnato", "-gnatVa");
+            for Default_Switches ("C") use C_Common & ("-O1", "-g");
+      end case;
+   end Compiler;
+
+end Labwright_Rsrc;

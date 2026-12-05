@@ -1,0 +1,169 @@
+const std = @import("std");
+const law = @import("law.zig");
+const Ctx = law.Ctx;
+const c = law.c;
+
+const tag_bdhb = law.fourcc("BDHb");
+const tag_fphb = law.fourcc("FPHb");
+
+fn parseStatuses(ctx: *Ctx, status: law.Status) void {
+    ctx.count(@intCast(@backingInt(status)), 1);
+}
+
+fn sectionsByTag(ctx: *Ctx) void {
+    for (ctx.rows(.section)) |s| ctx.count(s.tag, 1);
+}
+
+fn compressedByTag(ctx: *Ctx) void {
+    for (ctx.rows(.section)) |s| {
+        if (s.compressed != 0) ctx.count(s.tag, 1);
+    }
+}
+
+fn deviationsByRule(ctx: *Ctx) void {
+    for (ctx.rows(.deviation)) |d| ctx.count(d.rule, 1);
+}
+
+fn sectionIdsAscend(ctx: *Ctx) void {
+    const s = ctx.rows(.section);
+    for (1..s.len) |i| {
+        if (s[i].tag == s[i - 1].tag and s[i].id <= s[i - 1].id) ctx.fail(.section, @intCast(i), "id {d} follows id {d}", .{ s[i].id, s[i - 1].id });
+    }
+}
+
+fn heapSectionsAreHeaps(ctx: *Ctx) void {
+    for (ctx.rows(.section), 0..) |s, i| {
+        if ((s.tag == tag_bdhb or s.tag == tag_fphb) and s.body_table != law.Table.heap.id()) ctx.fail(.section, @intCast(i), "a heap section held in table {d}", .{s.body_table});
+    }
+}
+
+fn faultsByReason(ctx: *Ctx) void {
+    for (ctx.rows(.fault)) |f| ctx.count(f.reason, 1);
+}
+
+pub const laws = [_]law.Law{
+    .{ .name = "parse_statuses", .statement = "how many files lw_parse accepts and refuses, by status, equals the pinned table", .needs = &.{.file}, .on_file = parseStatuses, .key = .enumeration, .key_enum = "lw_status", .pins = &.{
+        .{ .key = "ok", .count = 9251 },
+        .{ .key = "not_rsrc", .count = 2179 },
+        .{ .key = "no_file_inside", .count = 358 },
+    } },
+    .{ .name = "sections_by_tag", .statement = "the number of sections of each tag equals the pinned table", .needs = &.{.section}, .check = sectionsByTag, .key = .fourcc, .pins = &.{
+        .{ .key = "ADir", .count = 34 },
+        .{ .key = "BDEx", .count = 6606 },
+        .{ .key = "BDHP", .count = 1 },
+        .{ .key = "BDHb", .count = 10067 },
+        .{ .key = "BDHc", .count = 79 },
+        .{ .key = "BDPW", .count = 9211 },
+        .{ .key = "BDSE", .count = 10146 },
+        .{ .key = "BDTS", .count = 34 },
+        .{ .key = "BFAL", .count = 3223 },
+        .{ .key = "BKMK", .count = 954 },
+        .{ .key = "BNID", .count = 3047 },
+        .{ .key = "CCSG", .count = 139 },
+        .{ .key = "CCST", .count = 4836 },
+        .{ .key = "CNST", .count = 1274 },
+        .{ .key = "CONP", .count = 10514 },
+        .{ .key = "COUT", .count = 21 },
+        .{ .key = "CPC2", .count = 10064 },
+        .{ .key = "CPD2", .count = 66 },
+        .{ .key = "CPMp", .count = 4571 },
+        .{ .key = "CPSP", .count = 66 },
+        .{ .key = "CPST", .count = 220 },
+        .{ .key = "CPTM", .count = 1 },
+        .{ .key = "DFDS", .count = 5531 },
+        .{ .key = "DLDR", .count = 4571 },
+        .{ .key = "DLLP", .count = 1 },
+        .{ .key = "DSIM", .count = 19003 },
+        .{ .key = "DSTM", .count = 1 },
+        .{ .key = "DTHP", .count = 10147 },
+        .{ .key = "FLAG", .count = 46 },
+        .{ .key = "FPEx", .count = 6606 },
+        .{ .key = "FPHP", .count = 1 },
+        .{ .key = "FPHb", .count = 10067 },
+        .{ .key = "FPHc", .count = 79 },
+        .{ .key = "FPRT", .count = 19 },
+        .{ .key = "FPSE", .count = 10146 },
+        .{ .key = "FPTD", .count = 4571 },
+        .{ .key = "FPTS", .count = 34 },
+        .{ .key = "FTAB", .count = 10147 },
+        .{ .key = "GCDI", .count = 1511 },
+        .{ .key = "GCPR", .count = 4971 },
+        .{ .key = "GTMI", .count = 48 },
+        .{ .key = "HBIN", .count = 22 },
+        .{ .key = "HBUF", .count = 22 },
+        .{ .key = "HIST", .count = 10147 },
+        .{ .key = "HLPP", .count = 312 },
+        .{ .key = "HLPT", .count = 439 },
+        .{ .key = "HLPU", .count = 100 },
+        .{ .key = "HLPW", .count = 98 },
+        .{ .key = "HLPX", .count = 159 },
+        .{ .key = "ICON", .count = 9908 },
+        .{ .key = "IPSR", .count = 208 },
+        .{ .key = "LIBN", .count = 6675 },
+        .{ .key = "LIbd", .count = 10147 },
+        .{ .key = "LIds", .count = 5531 },
+        .{ .key = "LIfp", .count = 10147 },
+        .{ .key = "LIvi", .count = 10147 },
+        .{ .key = "LPIN", .count = 921 },
+        .{ .key = "LPTH", .count = 46 },
+        .{ .key = "LST#", .count = 1 },
+        .{ .key = "LVSR", .count = 10147 },
+        .{ .key = "MNGI", .count = 3561 },
+        .{ .key = "MUID", .count = 10146 },
+        .{ .key = "NUID", .count = 3527 },
+        .{ .key = "OBSG", .count = 297 },
+        .{ .key = "OMId", .count = 6 },
+        .{ .key = "PALM", .count = 54 },
+        .{ .key = "PATH", .count = 17 },
+        .{ .key = "PICC", .count = 4951 },
+        .{ .key = "PLM2", .count = 114 },
+        .{ .key = "PRT ", .count = 4122 },
+        .{ .key = "RSID", .count = 1 },
+        .{ .key = "RTMP", .count = 3 },
+        .{ .key = "RTSG", .count = 10146 },
+        .{ .key = "SCSR", .count = 3667 },
+        .{ .key = "STR ", .count = 538 },
+        .{ .key = "STR#", .count = 71 },
+        .{ .key = "STRG", .count = 3655 },
+        .{ .key = "SUID", .count = 3047 },
+        .{ .key = "TITL", .count = 1263 },
+        .{ .key = "TM80", .count = 10818 },
+        .{ .key = "TRec", .count = 6338 },
+        .{ .key = "UCRF", .count = 403 },
+        .{ .key = "VCTP", .count = 10083 },
+        .{ .key = "VICD", .count = 10341 },
+        .{ .key = "VIMS", .count = 42 },
+        .{ .key = "VIMV", .count = 9 },
+        .{ .key = "VINS", .count = 938 },
+        .{ .key = "VITS", .count = 9240 },
+        .{ .key = "VPDP", .count = 8569 },
+        .{ .key = "WEMF", .count = 11 },
+        .{ .key = "icl4", .count = 6026 },
+        .{ .key = "icl8", .count = 10627 },
+        .{ .key = "vers", .count = 32029 },
+    } },
+    .{ .name = "compressed_by_tag", .statement = "the number of compressed sections of each tag equals the pinned table", .needs = &.{.section}, .check = compressedByTag, .key = .fourcc, .pins = &.{
+        .{ .key = "BDHb", .count = 10067 },
+        .{ .key = "BDHc", .count = 79 },
+        .{ .key = "DFDS", .count = 5530 },
+        .{ .key = "FPHb", .count = 10067 },
+        .{ .key = "FPHc", .count = 79 },
+        .{ .key = "GCDI", .count = 1511 },
+        .{ .key = "TM80", .count = 10511 },
+        .{ .key = "VCTP", .count = 10083 },
+        .{ .key = "VICD", .count = 10340 },
+    } },
+    .{ .name = "deviations_by_rule", .statement = "the number of deviations from each rule equals the pinned table", .needs = &.{.section}, .reads = &.{.deviation}, .check = deviationsByRule, .key = .enumeration, .key_enum = "lw_rule", .pins = &.{
+        .{ .key = "reserved_words", .count = 28 },
+        .{ .key = "descriptor_word16", .count = 1876 },
+        .{ .key = "type_length", .count = 38844 },
+    } },
+    .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
+    .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
+    .{ .name = "faults_by_reason", .statement = "the number of faults of each reason equals the pinned table", .needs = &.{.section}, .reads = &.{.fault}, .check = faultsByReason, .key = .enumeration, .key_enum = "lw_fault_reason", .pins = &.{
+        .{ .key = "heap_unknown_lead", .count = 39 },
+        .{ .key = "heap_close_mismatch", .count = 2 },
+        .{ .key = "link_undecoded", .count = 3 },
+        .{ .key = "data_space_no_context", .count = 1 },
+    } },
+};

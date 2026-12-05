@@ -1,0 +1,13 @@
+name = "labwright_rsrc"
+description = "LabVIEW RSRC library behind include/labwright_rsrc.h, in SPARK"
+version = "0.0.1"
+licenses = "BSD-3-Clause"
+project-files = ["labwright_rsrc.gpr"]
+
+[configuration]
+disabled = true
+
+[[depends-on]]
+gnat_native = "=16.1.0"
+gprbuild = "=26.0.1"
+gnatprove = "=16.1.0"

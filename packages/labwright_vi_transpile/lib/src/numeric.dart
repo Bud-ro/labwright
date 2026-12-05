@@ -1,4 +1,4 @@
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 enum LvArithmeticHazard {
   unsignedCompare(
@@ -22,18 +22,18 @@ enum LvArithmeticHazard {
 }
 
 enum LvNumericKind {
-  i8(code: TypeCode.i8, glyph: 'I8', bits: 8, signed: true, typedListType: 'Int8List'),
-  i16(code: TypeCode.i16, glyph: 'I16', bits: 16, signed: true, typedListType: 'Int16List'),
-  i32(code: TypeCode.i32, glyph: 'I32', bits: 32, signed: true, typedListType: 'Int32List'),
+  i8(code: LwTypeCodes.i8, glyph: 'I8', bits: 8, signed: true, typedListType: 'Int8List'),
+  i16(code: LwTypeCodes.i16, glyph: 'I16', bits: 16, signed: true, typedListType: 'Int16List'),
+  i32(code: LwTypeCodes.i32, glyph: 'I32', bits: 32, signed: true, typedListType: 'Int32List'),
 
-  i64(code: TypeCode.i64, glyph: 'I64', bits: 64, signed: true, typedListType: 'Int64List'),
+  i64(code: LwTypeCodes.i64, glyph: 'I64', bits: 64, signed: true, typedListType: 'Int64List'),
 
-  u8(code: TypeCode.u8, glyph: 'U8', bits: 8, signed: false, typedListType: 'Uint8List'),
-  u16(code: TypeCode.u16, glyph: 'U16', bits: 16, signed: false, typedListType: 'Uint16List'),
-  u32(code: TypeCode.u32, glyph: 'U32', bits: 32, signed: false, typedListType: 'Uint32List'),
+  u8(code: LwTypeCodes.u8, glyph: 'U8', bits: 8, signed: false, typedListType: 'Uint8List'),
+  u16(code: LwTypeCodes.u16, glyph: 'U16', bits: 16, signed: false, typedListType: 'Uint16List'),
+  u32(code: LwTypeCodes.u32, glyph: 'U32', bits: 32, signed: false, typedListType: 'Uint32List'),
 
   u64(
-    code: TypeCode.u64,
+    code: LwTypeCodes.u64,
     glyph: 'U64',
     bits: 64,
     signed: false,
@@ -47,7 +47,7 @@ enum LvNumericKind {
   ),
 
   sgl(
-    code: TypeCode.sgl,
+    code: LwTypeCodes.sgl,
     glyph: 'SGL',
     bits: 32,
     signed: true,
@@ -56,7 +56,7 @@ enum LvNumericKind {
     hazards: [LvArithmeticHazard.floatNarrowing],
   ),
 
-  dbl(code: TypeCode.dbl, glyph: 'DBL', bits: 64, signed: true, isFloat: true, typedListType: 'Float64List');
+  dbl(code: LwTypeCodes.dbl, glyph: 'DBL', bits: 64, signed: true, isFloat: true, typedListType: 'Float64List');
 
   const LvNumericKind({
     required this.code,

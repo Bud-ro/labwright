@@ -3,12 +3,16 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
+import 'package:labwright_vi_inspector/src/mac_palette.dart';
+import 'package:labwright_vi_inspector/src/vi_icon.dart';
+import 'package:labwright_vi_inspector/src/vi_images.dart';
 import 'package:labwright_vi_inspector/src/image_clipboard.dart';
 import 'package:labwright_vi_inspector/src/images_view.dart';
 import 'package:labwright_vi_inspector/src/span_annotations.dart';
 import 'package:labwright_vi_inspector/src/vi_screen.dart';
+
+import 'rsrc_fixture.dart';
 
 class _FakeImageClipboard implements ImageClipboard {
   final List<Uint8List> writes = [];
@@ -21,17 +25,25 @@ class _FakeImageClipboard implements ImageClipboard {
   }
 }
 
-ViLegacyIcon _icon(int fill, int bpp) {
-  final depth = LegacyIconDepth.values.singleWhere((d) => d.bits == bpp);
-  return ViLegacyIcon(
-    Uint8List.fromList(List<int>.filled(depth.byteLength, fill)),
-    depth,
-  );
-}
+const Map<int, String> _iconTags = {8: 'icl8', 4: 'icl4', 1: 'ICON'};
+const int _iconPixels = 32 * 32;
+const int _bitsPerByte = 8;
+
+ViIcon _iconOf(int bpp, Uint8List packed) => iconsOf(
+  RsrcDocument.parse(rsrcImage([FixtureSection(_iconTags[bpp]!, packed)])),
+).single;
+
+ViIcon _icon(int fill, int bpp) => _iconOf(
+  bpp,
+  Uint8List.fromList(List<int>.filled(_iconPixels * bpp ~/ _bitsPerByte, fill)),
+);
+
+ViImages _imagesOf(List<FixtureSection> sections) =>
+    ViImages.of(RsrcDocument.parse(rsrcImage(sections)));
 
 Future<({Uint8List rgba, int stride})> _renderIcon(
   WidgetTester tester,
-  ViLegacyIcon icon, {
+  ViIcon icon, {
   int cell = 8,
 }) async {
   const dim = 32;
@@ -83,7 +95,7 @@ Color _cellColor(
   );
 }
 
-ViLegacyIcon _iconWithCells(int bpp, Map<int, int> cellIndexByLinear) {
+ViIcon _iconWithCells(int bpp, Map<int, int> cellIndexByLinear) {
   final byteLen = bpp == 8 ? 1024 : (bpp == 4 ? 512 : 128);
   final body = Uint8List(byteLen);
   cellIndexByLinear.forEach((pixel, index) {
@@ -99,10 +111,7 @@ ViLegacyIcon _iconWithCells(int bpp, Map<int, int> cellIndexByLinear) {
         if ((index & 1) != 0) body[pixel >> 3] |= 1 << (7 - (pixel & 7));
     }
   });
-  return ViLegacyIcon(
-    body,
-    LegacyIconDepth.values.singleWhere((d) => d.bits == bpp),
-  );
+  return _iconOf(bpp, body);
 }
 
 final Uint8List _png1x1 = Uint8List.fromList(const [
@@ -125,27 +134,6 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 }
 
 void main() {
-  test('encodeQuickTimeRasterPng maps 24-bit RGB and 32-bit xRGB pixels', () {
-    final rgb = encodeQuickTimeRasterPng(
-      2,
-      1,
-      24,
-      Uint8List.fromList([255, 0, 0, 0, 255, 0]),
-    );
-    final decodedRgb = img.decodePng(rgb)!;
-    expect(decodedRgb.getPixel(0, 0).r, 255);
-    expect(decodedRgb.getPixel(1, 0).g, 255);
-    final xrgb = encodeQuickTimeRasterPng(
-      1,
-      1,
-      32,
-      Uint8List.fromList([0x99, 0, 0, 255]),
-    );
-    final decodedXrgb = img.decodePng(xrgb)!;
-    expect(decodedXrgb.getPixel(0, 0).r, 0);
-    expect(decodedXrgb.getPixel(0, 0).b, 255);
-  });
-
   testWidgets('empty images show the empty state', (tester) async {
     await _pump(tester, const ViImagesView(images: ViImages()));
     expect(find.text('No embedded images'), findsOneWidget);
@@ -154,10 +142,10 @@ void main() {
   testWidgets('gallery renders a PNG tile and a legacy icon tile', (
     tester,
   ) async {
-    final images = ViImages(
-      pngs: [EmbeddedPng(tag: 'MNGI', index: 0, stream: ViPngStream(_png1x1))],
-      icons: [ViLegacyIcon.icl8(Uint8List.fromList(List<int>.filled(1024, 3)))],
-    );
+    final images = _imagesOf([
+      FixtureSection('MNGI', _png1x1),
+      FixtureSection('icl8', List<int>.filled(_iconPixels, 3)),
+    ]);
     await _pump(tester, ViImagesView(images: images));
     expect(find.text('Embedded images (2)'), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
@@ -173,19 +161,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ViInspectorScreen(
-          initial: ViSummary(
-            fileType: 'LVIN',
-            creator: 'LBVW',
-            formatVersion: 3,
-            blocks: const ['DSIM'],
-            name: 'imaged.vi',
+          initialDocument: RsrcDocument.parse(
+            rsrcImage([
+              FixtureSection('LVSR', Uint8List(96), name: 'imaged.vi'),
+              FixtureSection('MNGI', _png1x1),
+            ]),
           ),
           initialSource: 'test',
-          initialImages: ViImages(
-            pngs: [
-              EmbeddedPng(tag: 'DSIM', index: 0, stream: ViPngStream(_png1x1)),
-            ],
-          ),
         ),
       ),
     );
@@ -196,7 +178,7 @@ void main() {
   });
 
   testWidgets('the demo VI reports no embedded images', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: ViInspectorScreen()));
+    await tester.pumpWidget(MaterialApp(home: ViInspectorScreen()));
     await tester.tap(find.byKey(const Key('demo')));
     await tester.pump();
     await tester.tap(find.text('Images'));
@@ -208,11 +190,7 @@ void main() {
     'the per-tile copy button writes the PNG image to the clipboard',
     (tester) async {
       final clip = _FakeImageClipboard();
-      final images = ViImages(
-        pngs: [
-          EmbeddedPng(tag: 'MNGI', index: 0, stream: ViPngStream(_png1x1)),
-        ],
-      );
+      final images = _imagesOf([FixtureSection('MNGI', _png1x1)]);
       await _pump(tester, ViImagesView(images: images, clipboard: clip));
       await tester.tap(find.byTooltip('Copy image to clipboard'));
       await tester.pump();
@@ -250,24 +228,24 @@ void main() {
   });
 
   test('macIconArgb maps ICON (1-bit): 1=black, 0=white', () {
-    expect(macIconArgb(LegacyIconDepth.mono, 1), 0xFF000000);
-    expect(macIconArgb(LegacyIconDepth.mono, 0), 0xFFFFFFFF);
+    expect(macIconArgb(IconDepth.mono, 1), 0xFF000000);
+    expect(macIconArgb(IconDepth.mono, 0), 0xFFFFFFFF);
   });
 
   test('macIconArgb maps icl4 indices to the Mac 16-colour palette', () {
-    expect(macIconArgb(LegacyIconDepth.fourBit, 0), 0xFFFFFFFF);
-    expect(macIconArgb(LegacyIconDepth.fourBit, 3), 0xFFDD0806);
-    expect(macIconArgb(LegacyIconDepth.fourBit, 6), 0xFF0000D4);
-    expect(macIconArgb(LegacyIconDepth.fourBit, 15), 0xFF000000);
+    expect(macIconArgb(IconDepth.fourBit, 0), 0xFFFFFFFF);
+    expect(macIconArgb(IconDepth.fourBit, 3), 0xFFDD0806);
+    expect(macIconArgb(IconDepth.fourBit, 6), 0xFF0000D4);
+    expect(macIconArgb(IconDepth.fourBit, 15), 0xFF000000);
   });
 
   test('macIconArgb maps icl8 indices to the Mac 256-colour palette', () {
-    expect(macIconArgb(LegacyIconDepth.eightBit, 0), 0xFFFFFFFF);
-    expect(macIconArgb(LegacyIconDepth.eightBit, 5), 0xFFFFFF00);
-    expect(macIconArgb(LegacyIconDepth.eightBit, 35), 0xFFFF0000);
-    expect(macIconArgb(LegacyIconDepth.eightBit, 215), 0xFFEE0000);
-    expect(macIconArgb(LegacyIconDepth.eightBit, 245), 0xFFEEEEEE);
-    expect(macIconArgb(LegacyIconDepth.eightBit, 255), 0xFF000000);
+    expect(macIconArgb(IconDepth.eightBit, 0), 0xFFFFFFFF);
+    expect(macIconArgb(IconDepth.eightBit, 5), 0xFFFFFF00);
+    expect(macIconArgb(IconDepth.eightBit, 35), 0xFFFF0000);
+    expect(macIconArgb(IconDepth.eightBit, 215), 0xFFEE0000);
+    expect(macIconArgb(IconDepth.eightBit, 245), 0xFFEEEEEE);
+    expect(macIconArgb(IconDepth.eightBit, 255), 0xFF000000);
   });
 
   testWidgets('icl8 painter draws each index in its palette colour', (

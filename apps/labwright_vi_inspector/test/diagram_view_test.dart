@@ -4,13 +4,19 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show RsrcDocument;
+import 'package:labwright_vi_inspector/src/diagram_scene.dart';
+import 'package:labwright_vi_inspector/src/mac_palette.dart';
+import 'package:labwright_vi_inspector/src/vi_icon.dart';
+import 'package:labwright_vi_inspector/src/vi_images.dart';
 import 'package:labwright_vi_inspector/src/diagram_view.dart';
 import 'package:labwright_vi_inspector/src/front_panel_view.dart';
+import 'package:labwright_vi_inspector/src/type_kind.dart';
 
+import 'rsrc_fixture.dart';
 import 'util.dart';
 
-ViModel modelWithControls() => modelFromRecords(<int>[
+DiagramScene modelWithControls() => sceneFromRecords(<int>[
   ...open(0x7e, 1),
   ...bounds(0, 0, 400, 400),
   ...open(0x57, 2, tag: 0x1a),
@@ -26,7 +32,7 @@ ViModel modelWithControls() => modelFromRecords(<int>[
   ...close(),
 ]);
 
-ViModel modelWithDiagram() => modelFromRecords(<int>[
+DiagramScene modelWithDiagram() => sceneFromRecords(<int>[
   ...open(0x7e, 1),
   ...bounds(0, 0, 400, 400),
   ...open(0x2f, 2, tag: 0x1a),
@@ -42,12 +48,12 @@ ViModel modelWithDiagram() => modelFromRecords(<int>[
 
 Future<void> pumpView(
   WidgetTester tester,
-  ViModel model, {
+  DiagramScene model, {
   List<String> subVis = const [],
   Size view = const Size(1000, 1000),
 }) => pumpBody(
   tester,
-  ViDiagramView(diagrams: model.blockDiagrams, subViNames: subVis),
+  ViDiagramView(table: model, subViNames: subVis),
   view: view,
 );
 
@@ -75,15 +81,15 @@ void main() {
 
   test('terminals keep LabVIEW datatype colors; unknown stays neutral', () {
     const rows = {
-      ViTypeKind.numericFloat: Color(0xFFFF6600),
-      ViTypeKind.numericInt: Color(0xFF0000FF),
-      ViTypeKind.enumRing: Color(0xFF0000FF),
-      ViTypeKind.string: Color(0xFFFF00FF),
-      ViTypeKind.boolean: Color(0xFF006600),
-      ViTypeKind.path: Color(0xFF006666),
-      ViTypeKind.unknown: Color(0xFF8A8A8A),
+      TypeKind.numericFloat: Color(0xFFFF6600),
+      TypeKind.numericInt: Color(0xFF0000FF),
+      TypeKind.enumRing: Color(0xFF0000FF),
+      TypeKind.string: Color(0xFFFF00FF),
+      TypeKind.boolean: Color(0xFF006600),
+      TypeKind.path: Color(0xFF006666),
+      TypeKind.unknown: Color(0xFF8A8A8A),
     };
-    rows.forEach((k, want) => expect(labviewTypeColor(k), want, reason: '$k'));
+    rows.forEach((k, want) => expect(k.tint, want, reason: '$k'));
   });
 
   testWidgets('layout view renders objects with a legend', (tester) async {
@@ -96,7 +102,7 @@ void main() {
   testWidgets('tapping a structure with members highlights, does not crash', (
     tester,
   ) async {
-    final model = modelFromRecords(<int>[
+    final model = sceneFromRecords(<int>[
       ...open(0x7e, 1),
       ...bounds(0, 0, 400, 400),
       ...open(0x53, 2, tag: 0x1a),
@@ -117,13 +123,12 @@ void main() {
   testWidgets('BD view shows the VI-image strip when an icon is present', (
     tester,
   ) async {
-    final images = ViImages(icons: [ViLegacyIcon.icl8(Uint8List(1024))]);
+    final images = ViImages(
+      icons: [ViIcon(IconDepth.eightBit, Uint8List(1024))],
+    );
     await pumpBody(
       tester,
-      ViDiagramView(
-        diagrams: modelWithDiagram().blockDiagrams,
-        viImages: images,
-      ),
+      ViDiagramView(table: modelWithDiagram(), viImages: images),
     );
     expect(tester.takeException(), isNull);
     expect(find.textContaining('VI icon'), findsOneWidget);
@@ -132,27 +137,31 @@ void main() {
   testWidgets('the front panel view lists its controls and selects on tap', (
     tester,
   ) async {
-    final model = buildViModelFromDecoded([
-      heapSection(<int>[
-        ...open(0x7e, 1),
-        ...bounds(0, 0, 400, 400),
-        ...open(0x12, 2, tag: 0x1a),
-        ...open(0x50, 3, tag: 0x1b),
-        ...bounds(20, 20, 50, 160),
-        ...caption('Gain'),
-        ...close(0x1b),
-        ...close(0x1a),
-        ...close(),
-      ], tag: 'FPHb'),
-    ]);
-    model.frontPanels.single.byId[2]!.typeDescIdx = 0;
-    await pumpBody(tester, FrontPanelView(panels: model.frontPanels));
+    final doc = RsrcDocument.parse(
+      rsrcImage([
+        FixtureSection(
+          'FPHb',
+          heapBody(<int>[
+            ...open(0x7e, 1),
+            ...bounds(0, 0, 400, 400),
+            ...open(0x12, 2, tag: 0x1a),
+            ...open(0x50, 3, tag: 0x1b),
+            ...bounds(20, 20, 50, 160),
+            ...caption('Gain'),
+            ...close(0x1b),
+            ...close(0x1a),
+            ...close(),
+          ]),
+        ),
+      ]),
+    );
+    await pumpBody(tester, FrontPanelView(document: doc));
     expect(tester.takeException(), isNull);
     expect(find.textContaining('objects'), findsOneWidget);
-    expect(find.text('control 2'), findsOneWidget);
-    await tester.tap(find.text('control 2'));
+    expect(find.text('Gain'), findsOneWidget);
+    await tester.tap(find.text('Gain'));
     await tester.pump();
-    expect(find.textContaining('oid 2'), findsOneWidget);
+    expect(find.textContaining('oid 3'), findsOneWidget);
     await tester.tapAt(const Offset(120, 120));
     await tester.pump();
     expect(tester.takeException(), isNull);
@@ -161,7 +170,7 @@ void main() {
   testWidgets('the front panel view shows a placeholder without panels', (
     tester,
   ) async {
-    await pumpBody(tester, const FrontPanelView(panels: null));
+    await pumpBody(tester, FrontPanelView(document: null));
     expect(find.textContaining('No front-panel objects'), findsOneWidget);
   });
 
@@ -169,7 +178,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: ViDiagramView(diagrams: null))),
+      const MaterialApp(home: Scaffold(body: ViDiagramView())),
     );
     expect(find.textContaining('No decodable layout'), findsOneWidget);
   });
@@ -185,7 +194,7 @@ void main() {
   ) async {
     await pumpView(
       tester,
-      modelFromRecords(<int>[
+      sceneFromRecords(<int>[
         ...open(0x7e, 1),
         ...bounds(0, 0, 400, 400),
         ...open(0x21, 2, tag: 0x1a),
@@ -213,7 +222,7 @@ void main() {
   ) async {
     await pumpView(
       tester,
-      modelFromRecords(<int>[
+      sceneFromRecords(<int>[
         ...open(0x7e, 1),
         ...bounds(0, 0, 400, 400),
         ...open(0x2f, 2, tag: 0x1a),
