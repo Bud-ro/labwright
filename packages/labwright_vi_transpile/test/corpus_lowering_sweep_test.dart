@@ -621,7 +621,7 @@ const ({int vis, int sources}) kEmittedSources = (vis: 795, sources: 534);
     final here = <String, int>{};
     for (var node = 0; node < doc.nodes.length; node++) {
       final kind = doc.nodes[node].kind;
-      if (kind != LwNodeKind.primitive && kind != LwNodeKind.other) continue;
+      if (kind != LwNodeKind.primitive && kind != LwNodeKind.other && kind != LwNodeKind.xnode) continue;
       final classCode = doc.objects.classCode(doc.nodes.object(node));
       final what = doc.nodes.what(node);
       final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;
@@ -955,7 +955,8 @@ void main() {
       final doc = snippetDoc(name);
       for (var node = 0; node < doc.nodes.length; node++) {
         final kind = doc.nodes[node].kind;
-        if (kind != LwNodeKind.primitive && kind != LwNodeKind.other && kind != LwNodeKind.foreignCall) continue;
+        const lowered = {LwNodeKind.primitive, LwNodeKind.other, LwNodeKind.foreignCall, LwNodeKind.xnode};
+        if (!lowered.contains(kind)) continue;
         final classCode = doc.objects.classCode(doc.nodes.object(node));
         final what = doc.nodes.what(node);
         final primResId = kind == LwNodeKind.primitive && what != lwNone ? what : null;

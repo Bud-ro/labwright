@@ -27,47 +27,31 @@ extension type const LvType._((RsrcDocument, int) _ref) {
 
   bool get isTypedef => code == LwTypeCodes.typeDef && shape == LwTypeShape.typeTypedef;
 
-  List<int> get words {
-    final words = doc.words;
-    final first = doc.types.wordsFirst(row);
-    return [for (var i = 0; i < doc.types.wordsCount(row); i++) words.value(first + i)];
-  }
-
   List<String> get texts {
     final texts = doc.texts;
     final first = doc.types.textsFirst(row);
     return [for (var i = 0; i < doc.types.textsCount(row); i++) doc.text(texts.text(first + i))];
   }
 
-  int? get _pool {
-    final pools = doc.typePools;
-    for (var p = 0; p < pools.length; p++) {
-      final first = pools.typesFirst(p);
-      if (row >= first && row < first + pools.typesCount(p) + pools.nestedCount(p)) return p;
-    }
-    return null;
-  }
-
-  LvType? indexed(int index) {
-    final pool = _pool;
-    if (pool == null || index < 0 || index >= doc.typePools.typesCount(pool)) return null;
-    return LvType(doc, doc.typePools.typesFirst(pool) + index);
-  }
-
-  LvType? get element => isArray ? indexed(a) : null;
+  LvType? get element => isArray ? at(doc, doc.typeViews.element(row)) : null;
 
   int get dimCount => doc.types.wordsCount(row);
 
   int get memberCount => doc.types.wordsCount(row);
 
-  List<LvType> get _indexedWords => [
-    for (final index in words)
-      if (indexed(index) case final member?) member,
-  ];
+  List<LvType> get _viewMembers {
+    final views = doc.typeViews;
+    final members = doc.typeMembers;
+    final first = views.membersFirst(row);
+    return [
+      for (var m = first; m < first + views.membersCount(row); m++)
+        if (at(doc, members.type(m)) case final member?) member,
+    ];
+  }
 
-  List<LvType> get members => shape == LwTypeShape.typeCluster ? _indexedWords : const [];
+  List<LvType> get members => shape == LwTypeShape.typeCluster ? _viewMembers : const [];
 
-  List<LvType> get parameters => shape == LwTypeShape.typeFunction ? _indexedWords : const [];
+  List<LvType> get parameters => shape == LwTypeShape.typeFunction ? _viewMembers : const [];
 
   List<String> get items => shape == LwTypeShape.typeEnum ? texts : const [];
 
@@ -82,23 +66,11 @@ extension type const LvType._((RsrcDocument, int) _ref) {
   bool get isTimestamp => code == LwTypeCodes.measureData && measureFlavor == LwMeasureFlavours.timeStamp;
 
   LvType? get resolved {
-    LvType? type = this;
-    for (var depth = 0; type != null && depth < kLvTypedefDepth; depth++) {
-      if (!type.isTypedef) return type;
-      type = type.base;
-    }
-    return null;
+    final type = LvType(doc, doc.typeViews.resolved(row));
+    return type.isTypedef ? null : type;
   }
 
-  LvType? get clusterBase {
-    LvType? type = this;
-    for (var depth = 0; type != null && depth < kLvTypedefDepth; depth++) {
-      if (type.isCluster) return type;
-      if (!type.isTypedef) return null;
-      type = type.base;
-    }
-    return null;
-  }
+  LvType? get clusterBase => resolved?.isCluster ?? false ? resolved : null;
 
   List<String> get className => isRefnum && refnumKind == LwRefnumKinds.classInstance ? texts : const [];
 
@@ -110,8 +82,6 @@ extension type const LvType._((RsrcDocument, int) _ref) {
     return element?.resolved?.isRefnum ?? false ? own.dimCount : null;
   }
 }
-
-const int kLvTypedefDepth = 8;
 
 String lvUnpackShortText(int packed) {
   final codes = <int>[];
