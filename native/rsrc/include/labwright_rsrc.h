@@ -36,7 +36,7 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 21u
+#define LW_ABI 22u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -267,6 +267,8 @@ enum {
   LW_T_DERIVED_TEXT,  /* lw_text          lists of texts owned by rows of derived tables */
   LW_T_LINK_NAME,     /* lw_link_name     what each dependency is called */
   LW_T_LINK_PATH,     /* lw_link_path     where each dependency's files are, as path components */
+  LW_T_TYPE_VIEW,     /* lw_type_view     what each type comes to: resolved, element, members */
+  LW_T_TYPE_MEMBER,   /* lw_type_member   the members of clusters and connector panes */
   LW_T_PANE_SLOT,     /* lw_pane_slot     the terminals of the connector pane */
   LW_T_SUMMARY,       /* lw_summary       one row: what the file is */
   LW_T_UTF8_TEXT,     /* lw_utf8_text     every text that is not plain ASCII, as UTF-8 */
@@ -984,6 +986,8 @@ typedef enum lw_node_kind {
   LW_NODE_BORDER          /* sits on the border of an in-place element structure and stands for one of its
                              terminals. what: that row of LW_T_TERMINAL, or LW_NONE when it stands for none.
                              variant: lw_border_kind */
+  LW_NODE_XNODE           /* an XNode, drawn as an image the file holds for it. what: row of LW_T_IMAGE of
+                             that image, or LW_NONE */
 } lw_node_kind;
 
 /* One thing on a diagram that data flows through. */
@@ -1137,8 +1141,7 @@ typedef enum lw_end_placement {
   LW_END_CENTRE,            /* at the middle of `anchor`: the head of a wire that leaves an icon */
   LW_END_CLOSING,           /* one step past the route's own end, in the direction that closes it onto `anchor` */
   LW_END_STUB_STRAIGHT,     /* the end of a straight stub */
-  LW_END_STUB_BENT,         /* the end of a stub with a bend */
-  LW_END_STUB_WALKED        /* the end of a stub walked from the route's start */
+  LW_END_STUB_BENT          /* the end of a stub with a bend */
 } lw_end_placement;
 
 /* One straight run of a wire, in diagram coordinates, as a viewer draws it: the route the file
@@ -1289,6 +1292,25 @@ typedef struct lw_link_path {
   uint32_t in_vi_lib;       /* 1 when it lies under LabVIEW's own library folder */
 } lw_link_path;
 
+/* What one type comes to once the rows it points at are followed. One row per row of LW_T_TYPE. */
+typedef struct lw_type_view {
+  uint32_t resolved;        /* row of LW_T_TYPE: this type with every type definition around it removed;
+                               its own row when it is none */
+  uint32_t element;         /* for an array (after `resolved`): row of LW_T_TYPE of its element; else LW_NONE */
+  uint32_t members_first;   /* for a cluster or a connector pane (after `resolved`): rows of LW_T_TYPE_MEMBER */
+  uint32_t members_count;
+  uint32_t flags;           /* lw_type_view_flags */
+} lw_type_view;
+
+typedef enum lw_type_view_flags {
+  LW_TYPE_VIEW_ERROR_CLUSTER = 1u << 0 /* a cluster of a boolean, a 32-bit integer and a string: an error */
+} lw_type_view_flags;
+
+/* One member of a cluster or one parameter of a connector pane, in order. */
+typedef struct lw_type_member {
+  uint32_t type;            /* row of LW_T_TYPE, or LW_NONE when the index the file holds names no type */
+} lw_type_member;
+
 /* One terminal of the connector pane, in pane order. */
 typedef struct lw_pane_slot {
   uint32_t type;            /* row of LW_T_TYPE, or LW_NONE when the slot is unused */
@@ -1411,7 +1433,9 @@ typedef struct lw_draw {
   uint32_t flags;           /* lw_draw_flags */
   uint32_t part;            /* lw_draw_part */
   int32_t rect[4];          /* left, top, right, bottom of what is drawn: the object's bounds, except where
-                               the flags say the row draws something else of the object */
+                               the flags say the row draws something else of the object, and for an object
+                               under a constant whose shown label lies inside its bounds, the frame or parts
+                               beside that label */
   uint32_t wire;            /* for a wire-terminal square: row of LW_T_WIRE whose colour it takes; else LW_NONE */
   uint32_t glyph;           /* for a glyph: the code of the picture drawn, as lw_terminal.glyph; else LW_NONE */
   uint32_t target;          /* for an arrow: row of LW_T_OBJECT it points at; else LW_NONE */
@@ -1464,11 +1488,36 @@ typedef struct lw_attribute {
   lw_span name;
 } lw_attribute;
 
+/* What kind of data a type code stands for, as a viewer or a code generator sorts them. */
+typedef enum lw_type_family {
+  LW_FAMILY_OTHER,
+  LW_FAMILY_VOID,
+  LW_FAMILY_INTEGER,      /* signed and unsigned integers of every width */
+  LW_FAMILY_FLOAT,        /* real floating point numbers of every width */
+  LW_FAMILY_COMPLEX,
+  LW_FAMILY_FIXED_POINT,
+  LW_FAMILY_ENUM,         /* an integer with named values */
+  LW_FAMILY_BOOLEAN,
+  LW_FAMILY_STRING,
+  LW_FAMILY_PATH,
+  LW_FAMILY_PICTURE,
+  LW_FAMILY_TIMESTAMP,
+  LW_FAMILY_ARRAY,
+  LW_FAMILY_CLUSTER,
+  LW_FAMILY_VARIANT,
+  LW_FAMILY_WAVEFORM,     /* waveforms and digital data */
+  LW_FAMILY_REFNUM,
+  LW_FAMILY_CLASS,        /* an object of a LabVIEW class */
+  LW_FAMILY_FUNCTION,     /* a connector pane */
+  LW_FAMILY_TYPEDEF,
+  LW_FAMILY_TAG           /* names of channels, tasks, resources and the like */
+} lw_type_family;
+
 typedef struct lw_type_code {
   uint8_t code;           /* key */
   uint8_t shape;          /* lw_type_shape */
   uint16_t standing;      /* lw_standing */
-  uint32_t reserved;
+  uint32_t family;        /* lw_type_family */
   lw_span name;
 } lw_type_code;
 
