@@ -288,6 +288,49 @@ test "a route walked back from its tail slides its head onto the terminal a sub-
 
 const sub_vi_pane_part = 0x33;
 
+test "a route from a constant closes on a primitive's terminal whose closing coordinate alone is measured, at the face of its icon" {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    try h.open(class.terminal_holder, 60);
+    try h.open(class.constant, 61);
+    try h.open(class.numeric, 62);
+    try h.rect(null, 2, 0, 18, 32);
+    try h.end();
+    try h.end();
+    try h.end();
+    try h.open(class.primitive, 10);
+    try h.rect(null, 0, 100, 32, 132);
+    try h.number(graph.attr.prim_res_id, 2, partly_measured_id);
+    for ([_]u16{ 11, 13, 15 }, [_]i16{ 0, 8, 24 }) |oid, left| {
+        try h.open(class.terminal_holder, oid);
+        try h.open(primitive_terminal, oid + 1);
+        try h.rect(graph.attr.term_bounds, 2, left, 10, left + 8);
+        try h.end();
+        try h.end();
+    }
+    try h.end();
+    try h.open(class.signal, 20);
+    try h.ref(graph.ref_kind.child, 60);
+    try h.ref(graph.ref_kind.child, 13);
+    try h.number(graph.attr.last_signal_kind, 2, signal_dbl);
+    try h.counted(graph.attr.wire_table, &.{ 2, route_right });
+    try h.end();
+    try h.end();
+    try h.end();
+    const d = try image(h.b.items, null);
+    defer d.release();
+    const ws = rowsOf(rows.Wire, d, .wire);
+    try testing.expectEqual(@backingInt(wires.Fidelity.closed), ws[0].fidelity);
+    try testing.expectEqual(1, ws[0].segments_count);
+    const ss = rowsOf(rows.WireSegment, d, .wire_segment);
+    try testing.expectEqual([2]i32{ 16, 10 }, ss[ws[0].segments_first].from);
+    try testing.expectEqual([2]i32{ 100, 10 }, ss[ws[0].segments_first].to);
+}
+
+const partly_measured_id = 1044;
+
 fn caseStructure(h: *H) !void {
     try h.open(class.case_structure, 50);
     try h.rect(null, 0, 0, 100, 100);

@@ -140,6 +140,18 @@ fn twoPoints(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out
     return dcoChildTier(x, r, ends, out);
 }
 
+fn closesOnMeasuredAxis(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) bool {
+    const head = ends.point[0] orelse return false;
+    if (ends.point[1] != null) return false;
+    const box = ends.anchor[1] orelse return false;
+    const t = x.primitiveTerminal(ends.rows[1]) orelse return false;
+    if (!route.walkBends(r, head, out)) return false;
+    const face_x = if (out.closing_sign > 0) box.left else box.right -% 1;
+    const face_y = if (out.closing_sign > 0) box.top else box.bottom -% 1;
+    const destination: Point = if (out.closing_horizontal) .{ .x = face_x, .y = t.y orelse return false } else .{ .x = t.x orelse return false, .y = face_y };
+    return route.closed(r, head, destination, out);
+}
+
 fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, out: *route.Bends) Fidelity {
     const fallback = [2]?attach.DcoChild{ x.dcoChild(ends.rows[0]), x.dcoChild(ends.rows[1]) };
     const uses = [2]bool{ ends.point[0] == null and fallback[0] != null, ends.point[1] == null and fallback[1] != null };
@@ -440,7 +452,8 @@ pub fn build(c: *const Ctx, x: *const attach.Index, s: *const structures.Out) er
         if (tableBytes(c, f.wire_table, &buf)) |table| {
             if (row.ends_count == 2 and route.decodeTwo(table, two)) {
                 fill(x, ends);
-                const fidelity = twoPoints(x, two, ends, bends);
+                var fidelity = twoPoints(x, two, ends, bends);
+                if (fidelity == .none and closesOnMeasuredAxis(x, two, ends, bends)) fidelity = .closed;
                 row.fidelity = @backingInt(fidelity);
                 if (fidelity != .none) {
                     path = .{ .kind = .points, .first = @intCast(o.nodes.items.len), .closing = bends.closing_step, .slack = bends.head_slack };

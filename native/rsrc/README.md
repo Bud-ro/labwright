@@ -57,7 +57,7 @@ far end runs onto the near face of the icon of a primitive it feeds (where it al
 and the route closes, one pixel on in the closing direction; where the face is the corner before it, it
 keeps its own point), and an end inside a constant or structure border stops
 at the furniture it meets; a route hidden entirely under nodes is dropped, an end on the far face of the icon it feeds counting as
-under that icon. A two-ended wire with no usable
+under that icon. A two-ended route that no other placement closes, whose far end is a terminal of a primitive measured only on the axis the route closes along, closes on that coordinate at the face of the primitive's icon. A two-ended wire with no usable
 route gets short legs at its ends (`LW_ROUTE_STUB`) where the route's shape and the ends' boxes and
 measured terminals agree. A straight stub between a primitive's icon and a box it meets or overlaps runs from the near
 edge of the low end back to the near edge of the high end, a point or a reversed run, for a viewer to
