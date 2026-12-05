@@ -28,9 +28,14 @@ package body Lw.Store is
    end Append;
 
    procedure Truncate (Room : Big; Where : in out Words; T : Stored; To : Big) is
-      pragma Unreferenced (Room);
+      Old : constant Words := Where with Ghost;
    begin
       Where (Slot (T, Filled)) := U32 (To);
+      pragma Assert (for all U in Stored =>
+                       Region_Of (Where, U) = Region_Of (Old, U) and then Cap (Where, U) = Cap (Old, U));
+      pragma Assert (for all U in Stored => (if U /= T then Count (Where, U) = Count (Old, U)));
+      pragma Assert (Count (Where, T) <= Count (Old, T));
+      pragma Assert (for all U in Stored => Placed (Room, Where, U));
    end Truncate;
 
    function Pack (L : Place_List) return Place_Desc is

@@ -10,11 +10,11 @@ work=${TMPDIR:-/tmp}/lw_compare_dumps.$$
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
-whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types"}
+whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record"}
 prefix=${PREFIX:-"word text type_pool type"}
 by_table="section deviation extent fault"
-rules=${RULES:-"0 1 2 3 4 5 6 7 8 9"}
-reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 14 15"}
+rules=${RULES:-"0 1 2 3 4 5 6 7 8 9 10 11"}
+reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 14 15 16 17 21"}
 
 (cd "$zig_root/zig" && "$zig" build -Doptimize=ReleaseFast)
 cc -std=c11 -O2 -I"$zig_root/include" "$zig_root/conformance/conformance.c" "$zig_root/zig/zig-out/lib/liblabwright_rsrc.a" -ldeflate -o "$work/zig_suite"
@@ -103,11 +103,13 @@ file=$2
 . "$work/lists"
 "$work/spark_suite" --dump "$file" >"$work/s.$$"
 awk -v rules="$rules" -f "$work/counts.awk" "$work/s.$$" >"$work/c.$$"
-spark=$(awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -f "$work/filter.awk" "$work/s.$$" | md5sum)
-zig=$("$work/zig_suite" --dump "$file" | awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -v limits="$work/c.$$" -f "$work/filter.awk" | md5sum)
-rm -f "$work/s.$$" "$work/c.$$"
-same=$([ "$spark" = "$zig" ] && echo 1 || echo 0)
-printf '%s %s\n' "$same" "$file"
+awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -f "$work/filter.awk" "$work/s.$$" >"$work/sf.$$"
+"$work/zig_suite" --dump "$file" | awk -v whole="$whole" -v prefix="$prefix" -v by_table="$by_table" -v reasons="$reasons" -v rules="$rules" -v limits="$work/c.$$" -f "$work/filter.awk" >"$work/zf.$$"
+same=$(cmp -s "$work/sf.$$" "$work/zf.$$" && echo 1 || echo 0)
+tables=""
+[ "$same" = 1 ] || tables=$(awk '/^table /{t=$2} {print t "\t" $0}' "$work/sf.$$" | diff - "$(awk '/^table /{t=$2} {print t "\t" $0}' "$work/zf.$$" >"$work/zt.$$" && echo "$work/zt.$$")" | sed -n 's/^[<>] \([0-9]*\)\t.*/\1/p' | sort -n -u | tr '\n' ',')
+rm -f "$work/s.$$" "$work/c.$$" "$work/sf.$$" "$work/zf.$$" "$work/zt.$$"
+printf '%s %s %s\n' "$same" "${tables:-,}" "$file"
 EOF
 chmod +x "$work/one.sh"
 printf 'whole="%s"\nprefix="%s"\nby_table="%s"\nreasons="%s"\nrules="%s"\n' "$whole" "$prefix" "$by_table" "$reasons" "$rules" >"$work/lists"
@@ -127,5 +129,9 @@ find -H "$corpus" -name .git -prune -o -type f -print | LC_ALL=C sort | tr '\n' 
   xargs -0 -n 1 -P "$jobs" "$work/one.sh" "$work" >"$work/results"
 
 awk '{ files++; if (!$1) differ++ } END { printf "files %d  differing %d\n", files, differ }' "$work/results"
-awk '!$1 { print "differs: " substr($0, 3) }' "$work/results" | head -20
+awk -v names="file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent" '
+  BEGIN { split(names, name, " ") }
+  !$1 { n = split($2, t, ","); for (i = 1; i <= n; i++) if (t[i] != "") count[t[i]]++ }
+  END { for (k in count) printf "table %s differs in %d files\n", name[k + 1], count[k] }' "$work/results" | sort
+awk '!$1 { $1 = ""; $2 = ""; print "differs:" $0 }' "$work/results" | head -20
 ! grep -q '^0 ' "$work/results"

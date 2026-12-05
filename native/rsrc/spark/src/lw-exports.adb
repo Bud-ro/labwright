@@ -832,7 +832,7 @@ package body Lw.Exports is
          end if;
       end loop;
       Encoder := (Pos => 0, Ok => True, Writing => Target_Cap > 0, Recording => False, Mark_Count => 0);
-      if Lw.Store.Is_Declared (Section.Body_Table) then
+      if Lw.Store.Is_Stored_Head (Section.Body_Table) then
          if not Counted (Store_Len) or else not Lw.Store.Laid_Out (Big (Store_Len), Where (0 .. Lw.Store.Where_Len - 1))
          then
             return;

@@ -9,9 +9,10 @@ is
 
    subtype Declared_Head is Table_Id range T_Text_Block .. T_Text_Record;
 
-   function Is_Declared (Body_Table : U16) return Boolean is
-     (Body_Table in Code (Declared_Head'First) .. Code (Declared_Head'Last)
-      and then Table_Id'Val (Body_Table) not in T_Font | T_Picture_Chunk | T_Tag_Entry | T_Metafile_Record);
+   function Is_Stored_Head (Body_Table : U16) return Boolean is
+     (Body_Table = Code (T_Link_List)
+      or else (Body_Table in Code (Declared_Head'First) .. Code (Declared_Head'Last)
+               and then Table_Id'Val (Body_Table) not in T_Font | T_Picture_Chunk | T_Tag_Entry | T_Metafile_Record));
 
    Max_Row : constant := 120;
 

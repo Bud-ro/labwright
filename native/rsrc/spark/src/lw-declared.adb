@@ -4,6 +4,7 @@ with Lw.Declared_Decode;  use Lw.Declared_Decode;
 with Lw.Declared_Encode;  use Lw.Declared_Encode;
 with Lw.Declared_Tags;    use Lw.Declared_Tags;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
+with Lw.Links;
 
 package body Lw.Declared is
 
@@ -12,6 +13,7 @@ package body Lw.Declared is
    Font_Size   : constant := 16;
    Chunk_Size  : constant := 12;
    Entry_Size  : constant := 8;
+   Link_Head   : constant := 6;
 
    function Texty (Tag : U32) return Boolean is
      (Tag = Titl or else Tag = Strg or else Tag = Hlpt or else Tag = Hlpp or else Tag = Dllp or else Tag = Libn
@@ -73,6 +75,14 @@ package body Lw.Declared is
                More (T_Type, Len / Half + 1);
                More (T_Deviation, Len / Half + 1);
                More (T_Type_Pool, 1);
+            end if;
+            if Lw.Links.Is_Link (Tag) then
+               More (T_Word, Len / Half + 1);
+               More (T_Text, Len + 1);
+               More (T_Link_List, 1);
+               More (T_Link, Len / Link_Head + 1);
+               More (T_Link_Part, Len + 1);
+               More (T_Deviation, Half);
             end if;
             if Tag = Ftab then
                More (T_Font, Len / Font_Size + 1);
@@ -147,12 +157,16 @@ package body Lw.Declared is
    is
       Start : constant Big := S.Pos;
    begin
-      if not Is_Declared (S_Row.Body_Table) then
+      if not Is_Stored_Head (S_Row.Body_Table) then
          S.Ok := False;
          return;
       end if;
-      Encode (Table_Id'Val (S_Row.Body_Table), Big (S_Row.Head), Pool, Words, Texts, Store, Where, Types, Deviations,
-              Type_Dev, Pools, Base, Target, Marks, S);
+      if S_Row.Body_Table = Code (T_Link_List) then
+         Lw.Links.Encode (Big (S_Row.Head), Pool, Words, Texts, Store, Where, Deviations, Base, Target, Marks, S);
+      else
+         Encode (Table_Id'Val (S_Row.Body_Table), Big (S_Row.Head), Pool, Words, Texts, Store, Where, Types, Deviations,
+                 Type_Dev, Pools, Base, Target, Marks, S);
+      end if;
       Mark (Marks, S, Base, Table_Id'Val (S_Row.Body_Table), Big (S_Row.Head), Start, S.Pos - Start);
    end Encode_Body;
 
@@ -217,6 +231,96 @@ package body Lw.Declared is
    is
       Own  : constant Version_Context := Own_Version (Sections, Opaques (0 .. Typed.Opaques - 1), Pool);
       Kept : Big := 0;
+
+      procedure Try_Link (R : Big) with
+        Pre  => R in Sections'Range and then Laid_Out (Store'Length, Where)
+          and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+          and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+          and then Counts.Pending_Count <= Pend_Row'Length
+          and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
+          and then Typed.Opaques <= Opaques'Length,
+        Post => Laid_Out (Store'Length, Where)
+          and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+          and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+          and then Counts.Pending_Count <= Pend_Row'Length
+          and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
+          and then Typed.Opaques = Typed'Old.Opaques
+      is
+         Head     : constant Big := Big (Sections (R).Head);
+         Content  : Span;
+         Lo       : Big;
+         Len      : Big;
+         Mark     : constant Tables := Counts;
+         Saved    : Marks_Of;
+         F        : Fill;
+         Dev      : Big := Counts.Deviation_Count;
+         Row      : Big;
+         Stop     : Big;
+         Result   : Lw.Links.Outcome;
+         V        : constant Version_Context := Governing (Sections, R, Own, File_Kind, Inner);
+         S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+         No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+         Diff     : Big;
+         Probe    : Section_Row;
+      begin
+         if State /= Ok or else Head >= Typed.Opaques or else Head >= Dropped'Length then
+            return;
+         end if;
+         Content := Opaques (Head).Content;
+         Lo := Big (Content.First);
+         Len := Big (Content.Len);
+         if not Fits (Pool'Length, Lo, Len) or else Len > Echo'Length then
+            State := No_Room;
+            return;
+         end if;
+         for T in Stored loop
+            Saved (T) := Count (Where, T);
+         end loop;
+         F := (Words => Counts.Word_Count, Texts => Counts.Text_Count);
+         Lw.Links.Decode
+           (Pool, Lo, Len, U32 (R), V.Known, V.Value, Words, Texts, Store, Where, F, Deviations, Dev, Row, Stop,
+            Result);
+         Counts.Word_Count := F.Words;
+         Counts.Text_Count := F.Texts;
+         Counts.Deviation_Count := Dev;
+         case Result is
+            when Lw.Links.No_Room =>
+               State := No_Room;
+               return;
+            when Lw.Links.Undecoded =>
+               Restore (Store'Length, Where, Saved);
+               Counts := Mark;
+               Add_Fault (Faults, Typed, R, 0, Link_Undecoded, State);
+               return;
+            when Lw.Links.Decoded =>
+               null;
+         end case;
+         Probe := Sections (R);
+         Probe.Body_Table := Code (T_Link_List);
+         Probe.Head := U32 (Row);
+         Encode_Body
+           (Probe, Pool, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
+            Types (0 .. Counts.Type_Count - 1), Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
+            Pools (0 .. Typed.Pools - 1), 0, Echo (0 .. Len - 1), No_Marks, S);
+         Diff := 0;
+         while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Pool (Lo + Diff) loop
+            pragma Loop_Invariant (Diff in 0 .. Len - 1);
+            pragma Loop_Variant (Increases => Diff);
+            Diff := Diff + 1;
+         end loop;
+         if not S.Ok or else S.Pos /= Len or else Diff /= Len then
+            Restore (Store'Length, Where, Saved);
+            Counts := Mark;
+            Add_Fault (Faults, Typed, R, Diff, Reencode_Differs, State);
+            return;
+         end if;
+         Sections (R).Body_Table := Code (T_Link_List);
+         Sections (R).Head := U32 (Row);
+         Dropped (Head) := 1;
+         if Stop >= 0 then
+            Add_Fault (Faults, Typed, R, Stop, Link_Stopped, State);
+         end if;
+      end Try_Link;
 
       procedure Try (R : Big) with
         Pre  => R in Sections'Range and then Laid_Out (Store'Length, Where)
@@ -373,6 +477,18 @@ package body Lw.Declared is
                                 and then Counts.Pending_Count <= Pend_Row'Length
                                 and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
                                 and then Typed.Opaques = Typed'Loop_Entry.Opaques);
+         if Sections (R).Body_Table = Code (T_Opaque) and then Lw.Links.Is_Link (Sections (R).Tag) then
+            Try_Link (R);
+         end if;
+      end loop;
+      for R in Sections'Range loop
+         pragma Loop_Invariant (Laid_Out (Store'Length, Where)
+                                and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+                                and then Counts.Text_Count <= Texts'Length
+                                and then Counts.Deviation_Count <= Deviations'Length
+                                and then Counts.Pending_Count <= Pend_Row'Length
+                                and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
+                                and then Typed.Opaques = Typed'Loop_Entry.Opaques);
          if Sections (R).Body_Table = Code (T_Opaque) then
             Try (R);
          end if;
@@ -421,7 +537,7 @@ package body Lw.Declared is
       Refused := True;
       Why := No_Refusal;
       for R in Sections'Range loop
-         if Is_Declared (Sections (R).Body_Table) then
+         if Is_Stored_Head (Sections (R).Body_Table) then
             T := Table_Id'Val (Sections (R).Body_Table);
             Head := Big (Sections (R).Head);
             if T not in Stored or else Head >= Count (Where, T)
@@ -434,7 +550,7 @@ package body Lw.Declared is
          end if;
       end loop;
       for R in Sections'Range loop
-         if Is_Declared (Sections (R).Body_Table) then
+         if Is_Stored_Head (Sections (R).Body_Table) then
             Encoder := (Pos => 0, Ok => True, Writing => False, Recording => False, Mark_Count => 0);
             Encode_Body (Sections (R), Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, 0, No_Bytes,
                          No_Marks, Encoder);
@@ -486,7 +602,7 @@ package body Lw.Declared is
       end loop;
       for R in Sections'Range loop
          pragma Loop_Invariant (Count in 0 .. Marks'Length);
-         if Is_Declared (Sections (R).Body_Table) and then Sec_At (R) /= None then
+         if Is_Stored_Head (Sections (R).Body_Table) and then Sec_At (R) /= None then
             Recorder := (Pos => 0, Ok => True, Writing => False, Recording => True, Mark_Count => Count);
             Encode_Body (Sections (R), Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools,
                          Big (Sec_At (R)), No_Bytes, Marks, Recorder);

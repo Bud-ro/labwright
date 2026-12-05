@@ -6,8 +6,8 @@ package Stored_Laws is
 
    Zig_Only : constant String :=
      "uncatalogued_records uncatalogued_record_ids heap_type_indices_in_run signal_kinds_u16 signal_kind_bits_clear const_values_on_constants " &
-     "colour_records_rgb type_codes_catalogued refnum_kinds_catalogued save_stage_named version_stages libn_clean " &
-     "vins_directory link_lists_walked link_kinds_catalogued opaque_by_tag classes_catalogued catalogued_classes_occur " &
+     "colour_records_rgb type_codes_catalogued refnum_kinds_catalogued " &
+     "vins_directory link_kinds_catalogued opaque_by_tag classes_catalogued catalogued_classes_occur " &
      "object_roles_follow_catalogue object_tree_nests object_ids_unique object_bounds_sane object_colors_rgb " &
      "object_colours objects_by_heap references_resolve bounded_objects_drawn summary_names_roots labels_owned " &
      "object_texts_contiguous node_terminals_owned wire_ends_owned wire_segments_placed wire_fidelities " &
@@ -35,9 +35,9 @@ package Stored_Laws is
    Pins_Compressed_By_Tag : constant String :=
      "BDHb=10067;BDHc=79;DFDS=5530;FPHb=10067;FPHc=79;GCDI=1511;TM80=10511;VCTP=10083;VICD=10340";
    Pins_Deviations_By_Rule : constant String :=
-     "reserved_words=28;descriptor_word16=1876;type_length=37535";
+     "reserved_words=28;descriptor_word16=1876;type_length=38844";
    Pins_Faults_By_Reason : constant String :=
-     "heap_unknown_lead=39;heap_close_mismatch=2";
+     "heap_unknown_lead=39;heap_close_mismatch=2;link_undecoded=3;declared_undecoded=1491";
    Pins_Records_By_Shape : constant String :=
      "record_object=6136822;record_list=6298829;record_number=24623315;record_bytes=4590290" &
      ";record_reference=3120464;record_token=49";
@@ -47,25 +47,27 @@ package Stored_Laws is
    Pins_Items_By_Kind : constant String :=
      "item_number=6298829;item_number_fa=19368";
    Pins_Type_Shapes : constant String :=
-     "type_empty=91306;type_numeric=125999;type_enum=17411;type_string=80849;type_array=41561" &
-     ";type_cluster=159226;type_function=48098;type_measure=1911;type_refnum=61830" &
-     ";type_pointer=1669;type_typedef=37535;type_poly=1164;type_tag=610;type_other=68977";
+     "type_empty=93893;type_numeric=128779;type_enum=17676;type_string=82442;type_array=42542" &
+     ";type_cluster=161907;type_function=48818;type_measure=1930;type_refnum=62845" &
+     ";type_pointer=1669;type_typedef=38844;type_poly=1164;type_tag=610;type_other=68977";
    Pins_Labelled_Types : constant String :=
-     "type_empty=69869;type_numeric=87401;type_enum=14180;type_string=74502;type_array=28396" &
-     ";type_cluster=71429;type_measure=1747;type_refnum=50218;type_pointer=1;type_tag=323" &
+     "type_empty=71769;type_numeric=89873;type_enum=14441;type_string=76042;type_array=29366" &
+     ";type_cluster=73916;type_measure=1761;type_refnum=51140;type_pointer=1;type_tag=323" &
      ";type_other=692";
    Pins_Empty_Compound_Types : constant String :=
-     "type_cluster=280";
+     "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=340363;deviation=39439;word=3771421;text=285092" &
-     ";heap=20134;record=44769769;item=6318197;type_pool=10209;type=738146;type_map=10818" &
-     ";type_map_entry=567037;heap_types=10147;data_space=0;data_slot=0;link_list=0;link=0" &
-     ";link_part=0;text_block=0;number_block=0;digest=0;version=0;save_record=0;history=0" &
-     ";font_table=0;font=0;type_ref=0;icon=0;image=0;picture=0;picture_chunk=0;code=0" &
-     ";tag_store=0;tag_entry=0;print=0;metafile=0;metafile_record=0;text_record=0;fault=41" &
-     ";object=0;reference=0;node=0;terminal=0;wire=0;wire_end=0;wire_segment=0;structure=0" &
-     ";frame=0;case_range=0;constant=0;control=0;draw=0;derived_word=0;derived_text=0" &
-     ";link_path=0;pane_slot=0;summary=0;utf8_text=0;coverage=0;object_text=0;label=0;text_run=0";
+     "file=10217;section=392511;opaque=13677;deviation=40748;word=4617211;text=435948" &
+     ";heap=20134;record=44769769;item=6318197;type_pool=11108;type=752096;type_map=10818" &
+     ";type_map_entry=567037;heap_types=10147;data_space=0;data_slot=0;link_list=35969" &
+     ";link=107371;link_part=883399;text_block=18761;number_block=83091;digest=23460" &
+     ";version=32029;save_record=10147;history=10147;font_table=10147;font=52011" &
+     ";type_ref=25215;icon=26561;image=19003;picture=19903;picture_chunk=55201;code=10341" &
+     ";tag_store=7783;tag_entry=18310;print=4122;metafile=11;metafile_record=228" &
+     ";text_record=6338;fault=1535;object=0;reference=0;node=0;terminal=0;wire=0;wire_end=0" &
+     ";wire_segment=0;structure=0;frame=0;case_range=0;constant=0;control=0;draw=0" &
+     ";derived_word=0;derived_text=0;link_name=0;link_path=0;type_view=0;type_member=0" &
+     ";pane_slot=0;summary=0;utf8_text=0;coverage=0;object_text=0;label=0;text_run=0";
    Pins_Catalogue_Rows : constant String :=
      "tag=0;class=0;attribute=0;type_code=0;link_kind=0;refnum_kind=0;measure_flavour=0" &
      ";primitive=0;primitive_terminal=0;rule=26;enum=403";

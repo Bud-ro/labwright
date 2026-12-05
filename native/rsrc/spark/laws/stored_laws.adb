@@ -7,6 +7,7 @@ with Lw.Maps;      use Lw.Maps;
 with Lw.Heap_Format;
 with System;
 with Edit_Laws;
+with Declared_Laws;
 
 package body Stored_Laws is
 
@@ -602,7 +603,16 @@ package body Stored_Laws is
        Needs => Tables ([T_Section]), Check => Edit_Laws.Identity_Edits'Access, others => <>),
       (Name => S ("edit_opaque_resized"),
        Statement => S ("in the documents of every 8th file of the run in path order, replacing the body of the first opaque section of a document with one a byte longer (a zero appended) or shorter (its last byte dropped) commits; the emission holds the new body in that section and every other section's body unchanged, and parses to a document that emits it again"),
-       Needs => Tables ([T_Section, T_Opaque]), Check => Edit_Laws.Resized_Opaque'Access, others => <>));
+       Needs => Tables ([T_Section, T_Opaque]), Check => Edit_Laws.Resized_Opaque'Access, others => <>),
+      (Name => S ("save_stage_named"), Statement => S ("the version of every save record has a named release stage"),
+       Needs => Tables ([T_Save_Record]), Check => Declared_Laws.Save_Stage_Named'Access, others => <>),
+      (Name => S ("version_stages"), Statement => S ("the number of version records of each stage byte equals the pinned table"),
+       Needs => Tables ([T_Version]), Check => Declared_Laws.Version_Stages'Access, Key => Hex_Key,
+       Pins => S (Declared_Laws.Pins_Version_Stages), others => <>),
+      (Name => S ("libn_clean"), Statement => S ("no library name in a LIBN section holds a control character"),
+       Needs => Tables ([T_Section, T_Text_Block, T_Text]), Check => Declared_Laws.Libn_Clean'Access, others => <>),
+      (Name => S ("link_lists_walked"), Statement => S ("every link list is walked to its end"),
+       Needs => Tables ([T_Link_List]), Check => Declared_Laws.Link_Lists_Walked'Access, others => <>));
 
    function All_Laws return Law_List_Ref is (Registry);
 

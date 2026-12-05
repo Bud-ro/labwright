@@ -151,7 +151,7 @@ package body Lw.Validate is
                return;
             end if;
          elsif S.Body_Table = Code (T_Type_Pool) or else S.Body_Table = Code (T_Type_Map)
-           or else S.Body_Table = Code (T_Heap_Types) or else Lw.Store.Is_Declared (S.Body_Table)
+           or else S.Body_Table = Code (T_Heap_Types) or else Lw.Store.Is_Stored_Head (S.Body_Table)
          then
             null;
          else

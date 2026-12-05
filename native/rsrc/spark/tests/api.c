@@ -8,7 +8,7 @@
 
 enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAMED = 0xffffffffu, MAX_SECTIONS = 8 };
 enum { RULE_HEADER_COPY, RULE_RESERVED_WORDS, RULE_SECTION_GAP = 5, RULE_DESCRIPTOR_WORD16 = 7, RULE_HEAP_LENGTH = 8 };
-enum { RULE_DATA_ORDER = 17, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 26 };
+enum { RULE_DATA_ORDER = 17, RULE_SECTION_BODY = 19, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 26 };
 enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10 };
 enum { FIELD_ID = 1, FIELD_EXTENT = 5 };
 enum { LONG_LIST_ROW = 16, REFERENCE_ROW = 12, TOKEN_ROW = 18, PAGE_TWO_SCOPE_ROW = 16, ID_BYTE_MASK = 0xff };
@@ -626,6 +626,78 @@ static void refused(void) {
   for (int i = 0; i < 3; i++) EXPECT(lw_parse((const uint8_t *)inputs[i], strlen(inputs[i]), &d) == LW_NOT_RSRC);
 }
 
+static void declared_sections(void) {
+  static const uint8_t titl[] = {3, 'a', 'b', 'c', 9};
+  static const uint8_t strg[] = {0, 0, 0, 2, 'h', 'i', 0, 0};
+  static const uint8_t muid[] = {0, 0, 0, 7, 0, 0, 0, 9, 1};
+  static const uint8_t libn[] = {0, 0, 0, 2, 1, 'x', 2, 'y', 'z'};
+  static const uint8_t vers[] = {0x08, 0x60, 0x80, 0x00, 0, 0, 3, '8', '.', '6', 0};
+  static const uint8_t icon[128] = {1};
+  section secs[] = {{"TITL", 0, NULL, titl, sizeof titl}, {"STRG", 0, NULL, strg, sizeof strg},
+                    {"MUID", 0, NULL, muid, sizeof muid}, {"LIBN", 0, NULL, libn, sizeof libn},
+                    {"vers", 0, NULL, vers, sizeof vers}, {"ICON", 0, NULL, icon, sizeof icon}};
+  buf img = build((image){secs, 6, NULL, {0}, NULL, 0, 0, 0});
+  lw_doc *d = NULL;
+  EXPECT(lw_parse(img.p, img.len, &d) == LW_OK);
+  if (!d) return;
+  uint32_t n = 0, nt = 0, nw = 0, nb = 0;
+  const lw_section *s = lw_rows(d, LW_T_SECTION, &n);
+  EXPECT(n == 6 && s[0].body_table == LW_T_TEXT_BLOCK && s[2].body_table == LW_T_NUMBER_BLOCK &&
+         s[4].body_table == LW_T_VERSION && s[5].body_table == LW_T_ICON);
+  const lw_text_block *tb = lw_rows(d, LW_T_TEXT_BLOCK, &nb);
+  lw_rows(d, LW_T_TEXT, &nt);
+  const lw_word *w = lw_rows(d, LW_T_WORD, &nw);
+  size_t pool_len = 0;
+  const uint8_t *pool = lw_pool(d, &pool_len);
+  EXPECT(nb == 3 && tb[0].form == LW_TEXT_PASCAL && tb[0].text.len == 3 && memcmp(pool + tb[0].text.at, "abc", 3) == 0 &&
+         tb[0].rest.len == 1);
+  EXPECT(tb[1].form == LW_TEXT_COUNTED && tb[1].text.len == 2 && tb[1].slack == 2);
+  EXPECT(tb[2].form == LW_TEXT_LIST && tb[2].texts_count == 2 && nt == 2);
+  EXPECT(nw == 2 && w[0].value == 7 && w[1].value == 9);
+  const lw_version *v = lw_rows(d, LW_T_VERSION, &n);
+  EXPECT(n == 1 && v[0].version == 0x08608000u && v[0].version_text.len == 3);
+  const lw_icon *ic = lw_rows(d, LW_T_ICON, &n);
+  EXPECT(n == 1 && ic[0].bits == 1 && ic[0].pixels.len == sizeof icon);
+  size_t len = 0;
+  uint8_t *out = malloc(img.len);
+  EXPECT(out && lw_emit(d, LW_EMIT_STORED, out, img.len, &len) == LW_OK && len == img.len && memcmp(out, img.p, len) == 0);
+  uint32_t ne = 0;
+  const lw_extent *ex = lw_rows(d, LW_T_EXTENT, &ne);
+  int marked = 0;
+  for (uint32_t i = 0; i < ne; i++) marked += ex[i].table == LW_T_TEXT && ex[i].field == LW_NO_FIELD;
+  EXPECT(marked == 2);
+  lw_edit *e = NULL;
+  lw_text_block rows[3];
+  memcpy(rows, tb, sizeof rows);
+  EXPECT(lw_edit_begin(d, &e) == LW_OK);
+  EXPECT(lw_edit_bytes(e, (const uint8_t *)"abcd", 4, &rows[0].text) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_TEXT_BLOCK, rows, 3) == LW_OK);
+  lw_doc *edited = NULL;
+  lw_refusal refusal;
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_OK);
+  uint8_t *again = malloc(img.len + 8);
+  lw_doc *reread = NULL;
+  EXPECT(edited && again && lw_emit(edited, LW_EMIT_STORED, again, img.len + 8, &len) == LW_OK &&
+         lw_parse(again, len, &reread) == LW_OK);
+  if (reread) {
+    const lw_text_block *tb2 = lw_rows(reread, LW_T_TEXT_BLOCK, &n);
+    const uint8_t *pool2 = lw_pool(reread, &pool_len);
+    EXPECT(n == 3 && tb2[0].text.len == 4 && memcmp(pool2 + tb2[0].text.at, "abcd", 4) == 0);
+  }
+  lw_release(reread);
+  lw_release(edited);
+  free(again);
+  memcpy(rows, tb, sizeof rows);
+  rows[0].section = 1;
+  EXPECT(lw_edit_begin(d, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_TEXT_BLOCK, rows, 3) == LW_OK);
+  EXPECT(lw_edit_commit(e, &edited, &refusal) == LW_INVALID_EDIT && refusal.rule == RULE_SECTION_BODY &&
+         refusal.table == LW_T_SECTION && refusal.row == 0);
+  free(out);
+  lw_release(d);
+  free(img.p);
+}
+
 int main(void) {
   EXPECT(lw_abi() == LW_ABI);
   every_record_form();
@@ -638,6 +710,7 @@ int main(void) {
   misread_edits();
   catalogue();
   refused();
+  declared_sections();
   printf("api checks %d  failures %d\n", checks, failures);
   return failures != 0;
 }

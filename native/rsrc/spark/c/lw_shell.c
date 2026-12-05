@@ -826,7 +826,7 @@ static lw_status external(const lw_doc *doc, lw_emit_form form, emit_ext *e, uin
       if (!body) return st;
       st = compress ? envelope(e, body, len, r) : raw_ext(e, body, len, r);
       free(body);
-    } else if (!compress && (s->body_table < LW_T_TEXT_BLOCK || s->body_table > LW_T_TEXT_RECORD)) {
+    } else if (!compress && (s->body_table < STORED_FIRST || s->body_table >= STORED_FIRST + STORED_COUNT)) {
       continue;
     } else if (s->body_table != LW_T_OPAQUE) {
       uint8_t *body = NULL;

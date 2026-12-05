@@ -231,7 +231,7 @@ package body Lw.Declared_Read is
        and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
    is
       First : constant Big := Rows_Of (Fd.Child, Where, F);
-      Want  : Big := 0;
+      Want  : Big;
       Value : U32;
       Start : Big;
       Elem  : Row_Image;

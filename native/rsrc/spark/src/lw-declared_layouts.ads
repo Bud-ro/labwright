@@ -26,16 +26,18 @@ is
    Cout_Words : constant := 2;
    Pair       : constant := 2;
 
+   subtype Measure is Big range 0 .. U32_Last;
+
    type Field is record
       K       : Kind;
       C       : Coding := Be32;
       Slot    : Natural := 0;
-      Len     : Big := 0;
+      Len     : Measure := 0;
       Magic   : U32 := 0;
       Child   : Table_Id := T_Word;
       Count   : Counter := Prefix;
-      Per     : Big := 1;
-      Stride  : Big := 0;
+      Per     : Measure := 1;
+      Stride  : Measure := 0;
       Of_Each : Element_Kind := No_Element;
    end record;
 
@@ -56,19 +58,19 @@ is
      Pre => L'Length <= Max_Fields and then L'First = 1;
 
    function Int (C : Coding; Slot : Natural) return Field is ((K => Int, C => C, Slot => Slot, others => <>));
-   function Span_Of (Slot : Natural; Len : Big) return Field is ((K => Fixed_Bytes, Slot => Slot, Len => Len, others => <>));
+   function Span_Of (Slot : Natural; Len : Measure) return Field is ((K => Fixed_Bytes, Slot => Slot, Len => Len, others => <>));
    function Rest_Of (Slot : Natural) return Field is ((K => Rest, Slot => Slot, others => <>));
-   function Units (Slot : Natural; Len : Big) return Field is ((K => Rest, Slot => Slot, Len => Len, others => <>));
+   function Units (Slot : Natural; Len : Measure) return Field is ((K => Rest, Slot => Slot, Len => Len, others => <>));
    function Pascal_Of (Slot : Natural) return Field is ((K => Pascal, Slot => Slot, others => <>));
    function Counted_Of (Slot : Natural) return Field is ((K => Counted, Slot => Slot, others => <>));
    function Magic_Of (M : U32) return Field is ((K => Magic, Magic => M, others => <>));
-   function Zeros_Of (Len : Big) return Field is ((K => Zeros, Len => Len, others => <>));
+   function Zeros_Of (Len : Measure) return Field is ((K => Zeros, Len => Len, others => <>));
    function Slack_Of (Slot : Natural) return Field is ((K => Slack, Slot => Slot, others => <>));
    function Again_Of (C : Coding; Slot : Natural) return Field is ((K => Again, C => C, Slot => Slot, others => <>));
    function Tail_Of (C : Coding) return Field is ((K => Tail_Length, C => C, others => <>));
    function Many
-     (Child : Table_Id; Slot : Natural; Count : Counter; Each : Element_Kind; C : Coding := Be32; Per : Big := 1;
-      Stride : Big := 0; Len : Big := 0) return Field
+     (Child : Table_Id; Slot : Natural; Count : Counter; Each : Element_Kind; C : Coding := Be32; Per : Measure := 1;
+      Stride : Measure := 0; Len : Measure := 0) return Field
    is ((K => Group, C => C, Slot => Slot, Len => Len, Child => Child, Count => Count, Per => Per, Stride => Stride,
         Of_Each => Each, Magic => 0));
 
