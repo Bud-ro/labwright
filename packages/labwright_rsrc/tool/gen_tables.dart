@@ -1,11 +1,13 @@
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:labwright_rsrc/src/native.dart';
 
 const output = 'lib/src/tables.g.dart';
-const _stableWord = 8;
+const _bitsPerByte = 8;
 const _reserved = {
   'assert', 'break', 'case', 'catch', 'class', 'const', 'continue', 'default', 'do', 'else', 'enum', 'extends', //
   'false', 'final', 'finally', 'for', 'if', 'in', 'is', 'new', 'null', 'rethrow', 'return', 'super', 'switch', //
@@ -106,6 +108,19 @@ List<String> _valueNames(List<String> names) {
 
 String _string(Pointer<Char> p) => p == nullptr ? '' : p.cast<Utf8>().toDartString();
 
+final Uint8List _cataloguePool = () {
+  final len = malloc<Size>();
+  final pool = lwPool(nullptr, len);
+  final bytes = pool == nullptr ? Uint8List(0) : Uint8List.fromList(pool.asTypedList(len.value));
+  malloc.free(len);
+  return bytes;
+}();
+
+String _spanText(Pointer<Uint8> at) {
+  final words = at.cast<Uint32>();
+  return utf8.decode(Uint8List.sublistView(_cataloguePool, words[0], words[0] + words[1]));
+}
+
 String _docLine(String text, String indent) => text.isEmpty ? '' : '$indent/// ${_sentence(text)}\n';
 
 String _sentence(String text) {
@@ -143,7 +158,7 @@ String _sentence(String text) {
   final enums = <_Enum>[];
   for (var r = 0; r < rowCount.value; r++) {
     final row = rows + r * enumTable.rowSize;
-    String text(String f) => _string((row + offsets[f]!).cast<Pointer<Char>>().value);
+    String text(String f) => _spanText(row + offsets[f]!);
     int word(String f) => (row + offsets[f]!).cast<Uint32>().value;
     final type = text('type');
     if (enums.isEmpty || enums.last.type != type) enums.add(_Enum(type, word('is_flag') != 0));
@@ -167,7 +182,6 @@ String _sentence(String text) {
 }
 
 String generateTables() {
-  if (sizeOf<IntPtr>() != _stableWord) throw UnsupportedError('generate on a platform with 8-byte pointers');
   final (:tables, :enums) = _describe();
   final byType = {for (final e in enums) e.type: e};
   final out = StringBuffer()
@@ -326,11 +340,11 @@ String _scalar(_Field f) => switch (f.type) {
   'u8' || 'u16' || 'u32' || 'u64' || 'i16' || 'i32' || 'i64' || 'f32' || 'f64' => f.type,
   'fourcc' || 'row' || 'span' || 'undecoded' || 'text' || 'rows' => 'u32',
   'table' || 'table_id' => 'u16',
-  'code' => 'u${f.size * _stableWord}',
+  'code' => 'u${f.size * _bitsPerByte}',
   _ => throw StateError('no scalar for ${f.type}'),
 };
 
-int _scalarSize(String scalar) => int.parse(scalar.substring(1)) ~/ _stableWord;
+int _scalarSize(String scalar) => int.parse(scalar.substring(1)) ~/ _bitsPerByte;
 
 final class _Layout {
   _Layout(this.table);
@@ -338,18 +352,13 @@ final class _Layout {
   final Set<String> lists = {};
   bool data = false;
 
-  String offsetOf(_Field f, [int extra = 0]) {
-    if (!table.catalogue) return '${f.offset + extra}';
-    final pointers = table.fields.where((g) => g.type == 'cstr' && g.offset < f.offset).length;
-    final fixed = f.offset + extra - pointers * _stableWord;
-    return pointers == 0 ? '$fixed' : '$fixed + $pointers * _pointerSize';
-  }
+  String offsetOf(_Field f, [int extra = 0]) => '${f.offset + extra}';
 
   String read(_Field f, [int extra = 0]) {
     final scalar = _scalar(f);
     final size = _scalarSize(scalar);
     final at = f.offset + extra;
-    if (!table.catalogue && table.rowSize % size == 0 && at % size == 0) {
+    if (table.rowSize % size == 0 && at % size == 0) {
       lists.add(scalar);
       final stride = table.rowSize ~/ size;
       final slot = at ~/ size;
@@ -372,12 +381,7 @@ final class _Layout {
   }
 }
 
-String _rowSizeExpr(_Table t) {
-  if (!t.catalogue) return 'static const int rowSize = ${t.rowSize};';
-  final pointers = t.fields.where((f) => f.type == 'cstr').length;
-  if (pointers == 0) return 'static const int rowSize = ${t.rowSize};';
-  return 'static final int rowSize = ${t.rowSize - pointers * _stableWord} + $pointers * _pointerSize;';
-}
+String _rowSizeExpr(_Table t) => 'static const int rowSize = ${t.rowSize};';
 
 String _refDoc(_Field f, List<_Table> tables, Map<String, _Enum> byType) {
   final parts = <String>[];
@@ -432,6 +436,18 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
             '  void set${f.upper}Count(int i, int value) => ${layout.write(f, 'value', _scalarSize('u32'))};',
           );
         generic.writeln('      $i => ($first(i), $count(i)),');
+      case 'text' when t.catalogue:
+        claim(f.dart);
+        methods
+          ..write(doc)
+          ..writeln(
+            '  String ${f.dart}(int i) => _catalogueText(${layout.read(f)}, '
+            '${layout.read(f, _scalarSize('u32'))});',
+          );
+        handle
+          ..write(doc)
+          ..writeln('  String get ${f.dart} => $at;');
+        generic.writeln('      $i => ${f.dart}(i),');
       case 'span' || 'undecoded' || 'text':
         claim(f.dart);
         methods
@@ -451,15 +467,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           '  void set${f.upper}(int i, LwSpan value) { ${layout.write(f, 'value.at')}; '
           '${layout.write(f, 'value.len', _scalarSize('u32'))}; }',
         );
-        generic.writeln('      $i => ${f.dart}(i),');
-      case 'cstr':
-        claim(f.dart);
-        methods
-          ..write(doc)
-          ..writeln('  String ${f.dart}(int i) => _cstr(i * rowSize + ${layout.offsetOf(f)});');
-        handle
-          ..write(doc)
-          ..writeln('  String get ${f.dart} => $at;');
         generic.writeln('      $i => ${f.dart}(i),');
       case 'table' || 'table_id':
         claim(f.dart);
@@ -588,7 +595,7 @@ List<({String name, int key})> _keyedNames(_Table table, String keyField) {
   final out = [
     for (var r = 0; r < count.value; r++)
       (
-        name: _string((rows + r * table.rowSize + name.offset).cast<Pointer<Char>>().value),
+        name: _spanText(rows + r * table.rowSize + name.offset),
         key: switch (key.size) {
           1 => (rows + r * table.rowSize + key.offset).value,
           2 => (rows + r * table.rowSize + key.offset).cast<Uint16>().value,
@@ -622,12 +629,12 @@ void _writeClassKeys(StringBuffer out, List<_Table> tables, int heap, String cla
     ..writeln('abstract final class $className {');
   for (var r = 0; r < count.value; r++) {
     if (field(rows, r, 'heap').cast<Uint16>().value != heap) continue;
-    final key = _string(field(rows, r, 'key').cast<Pointer<Char>>().value);
+    final key = _spanText(field(rows, r, 'key'));
     final id = _identifier(key);
     if (id.isEmpty) throw StateError('$className: the key $key names no constant');
     if (!names.add(id)) throw StateError('$className: two classes are named $id');
     out
-      ..writeln('  /// ${_string(field(rows, r, 'name').cast<Pointer<Char>>().value)}')
+      ..writeln('  /// ${_spanText(field(rows, r, 'name'))}')
       ..writeln('  static const int $id = ${field(rows, r, 'code').cast<Uint16>().value};');
   }
   malloc.free(count);

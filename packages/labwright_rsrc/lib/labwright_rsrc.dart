@@ -80,7 +80,6 @@ abstract base class LwRows implements Finalizable {
   LwTable get tableId;
   List<String> get fieldNames;
   Object? field(int i, int f);
-  String _cstr(int byteOffset) => Pointer<Pointer<Utf8>>.fromAddress(_address + byteOffset).value.toDartString();
 }
 
 typedef _Rows = ({Uint8List bytes, int address});
@@ -93,7 +92,13 @@ final _releaser = NativeFinalizer(
   Native.addressOf<NativeFunction<Void Function(Pointer<LwDocHandle>)>>(lwRelease).cast(),
 );
 final _emptyRows = Uint8List(0);
-final int _pointerSize = sizeOf<IntPtr>();
+final Uint8List _cataloguePool = () {
+  final pool = lwPool(nullptr, _scratch.cast());
+  final len = _scratch.value;
+  return pool == nullptr || len == 0 ? _emptyRows : pool.asTypedList(len);
+}();
+
+String _catalogueText(int at, int len) => utf8.decode(Uint8List.sublistView(_cataloguePool, at, at + len));
 final bool _abiMatches = lwAbi() == lwAbiVersion;
 
 _Rows _rowsOf(Pointer<LwDocHandle> doc, LwTable table, int rowSize) {
