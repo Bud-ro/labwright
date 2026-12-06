@@ -1,0 +1,56 @@
+with Lw.Types;       use Lw.Types;
+with Lw.Table_Rows;  use Lw.Table_Rows;
+with Lw.Graph_Work;  use Lw.Graph_Work;
+with Lw.Wire_Work;   use Lw.Wire_Work;
+with Lw.Draw_Hidden; use Lw.Draw_Hidden;
+
+package Lw.Nets with
+  Pure,
+  Always_Terminates
+is
+
+   type Meeting_Key is record
+      Space : U32;
+      Shown : Boolean;
+      Box   : Boolean;
+      V0    : I32;
+      V1    : I32;
+      V2    : I32;
+      V3    : I32;
+   end record with
+     Convention => C;
+
+   type Meeting_Slot is record
+      Key  : Meeting_Key;
+      Wire : U32;
+      Used : Boolean;
+   end record with
+     Convention => C;
+
+   type Meeting_Array is array (Index range <>) of Meeting_Slot;
+
+   procedure Join
+     (Pool      : Bytes;
+      Objects   : Object_Row_Array;
+      Facts     : Facts_Array;
+      Attach_Of : U32_Array;
+      Predates  : Boolean;
+      Types     : Type_Table;
+      Pools     : Pool_Table;
+      Words     : Word_Table;
+      Paths     : Path_Array;
+      Nodes     : Path_Node_Array;
+      Visible   : Flag_Array;
+      Ends      : Wire_End_Row_Array;
+      Wires     : in out Wire_Row_Array;
+      Parent    : in out Lw.Words;
+      Table     : in out Meeting_Array;
+      Ok        : out Boolean)
+   with
+     Pre => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
+       and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Paths'First = 0
+       and then Nodes'First = 0 and then Visible'First = 0 and then Ends'First = 0 and then Wires'First = 0
+       and then Paths'Length = Wires'Length and then Visible'Length = Wires'Length
+       and then Parent'Length = Wires'Length and then Table'First = 0;
+
+end Lw.Nets;

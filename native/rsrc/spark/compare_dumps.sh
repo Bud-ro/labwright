@@ -10,7 +10,7 @@ work=${TMPDIR:-/tmp}/lw_compare_dumps.$$
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
-whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record tag class attribute type_code link_kind refnum_kind measure_flavour primitive primitive_terminal rule enum object reference object_text label text_run type_view type_member link_name link_path summary structure frame case_range constant derived_word derived_text"}
+whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record tag class attribute type_code link_kind refnum_kind measure_flavour primitive primitive_terminal rule enum object reference object_text label text_run type_view type_member link_name link_path summary structure frame case_range constant derived_word derived_text node terminal wire wire_end wire_segment control pane_slot"}
 prefix=${PREFIX:-"word text type_pool type"}
 by_table="section deviation extent fault"
 rules=${RULES:-"0 1 2 3 4 5 6 7 8 9 10 11"}

@@ -1,3 +1,5 @@
+with Node_Laws;
+with Pane_Laws;
 with Graph_Laws;
 with Interfaces.C; use Interfaces.C;
 with Interfaces.C.Strings;
@@ -618,6 +620,9 @@ package body Stored_Laws is
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws
                                                          & Graph_Laws.Structure_Laws
-                                                         & Graph_Laws.Constant_Laws));
+                                                         & Graph_Laws.Constant_Laws
+                                                         & Node_Laws.Node_Laws
+                                                         & Node_Laws.Wire_Laws
+                                                         & Pane_Laws.Pane_Laws));
 
 end Stored_Laws;
