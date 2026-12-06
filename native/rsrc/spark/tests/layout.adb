@@ -9,6 +9,7 @@ with Lw.Heap_Format;
 with System; use System;
 with Lw.Store;
 with Lw.Row_Places;
+with Table_Layout;
 
 procedure Layout is
 
@@ -256,6 +257,7 @@ begin
       end if;
    end loop;
    Expect (Lw.Heap_Format.Item_Kind'Pos (Lw.Heap_Format.Number_Fa_Item) = 3, "LW_ITEM_NUMBER_FA");
+   Expect (Table_Layout = 0, "the derived and catalogue rows are laid out as lw_describe states");
    Put_Line ("layout checks" & Checks'Image & "  failures" & Failures'Image);
    if Failures /= 0 then
       raise Program_Error;

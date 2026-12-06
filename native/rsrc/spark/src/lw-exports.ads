@@ -4,6 +4,9 @@ with Lw.Types; use Lw.Types;
 with Lw.Maps;  use Lw.Maps;
 with Lw.Typed; use Lw.Typed;
 with Lw.Container_Spec;
+with Lw.Catalogue_Data;
+with Lw.Derived_Calls;
+with Lw.Graph_Calls;
 
 package Lw.Exports with
   Always_Terminates
@@ -406,5 +409,236 @@ is
       Total            : out U64;
       State            : out U32)
    with Export, Convention => C, External_Name => "lw_spark_typed_body";
+
+   procedure Catalogue_Counts (Counts : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_catalogue_counts";
+
+   procedure Catalogue
+     (Tag                : out Catalogue_Data.Tag_Block;
+      Class              : out Catalogue_Data.Class_Block;
+      Attribute          : out Catalogue_Data.Attribute_Block;
+      Type_Code          : out Catalogue_Data.Type_Code_Block;
+      Link_Kind          : out Catalogue_Data.Link_Kind_Block;
+      Refnum_Kind        : out Catalogue_Data.Refnum_Kind_Block;
+      Measure_Flavour    : out Catalogue_Data.Measure_Flavour_Block;
+      Primitive          : out Catalogue_Data.Primitive_Block;
+      Primitive_Terminal : out Catalogue_Data.Primitive_Terminal_Block;
+      Rule               : out Catalogue_Data.Rule_Block;
+      Enum               : out Catalogue_Data.Enum_Block;
+      Pool               : in out Catalogue_Data.Pool_Block)
+   with Export, Convention => C, External_Name => "lw_spark_catalogue";
+
+   procedure Scratch_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_scratch_sizes";
+
+   procedure Objects
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Heaps            : All_Heaps;
+      Heap_Count       : U64;
+      Records          : All_Records;
+      Record_Count     : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Object_Rows      : in out Derived_Calls.All_Objects;
+      Reference_Rows   : in out Derived_Calls.All_References;
+      Work             : in out Derived_Calls.All_Work;
+      Scopes           : in out Derived_Calls.All_Scopes;
+      Key              : in out All_Keys;
+      Order            : in out All_Words;
+      Cap              : U64;
+      Object_Count     : out U64;
+      Reference_Count  : out U64;
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_objects";
+
+   procedure Text_Bound (Records : All_Records; Record_Count : U64; Bound : out U64) with
+     Export, Convention => C, External_Name => "lw_spark_text_bound";
+
+   procedure Texts
+     (Sections          : All_Sections;
+      Section_Count     : U64;
+      Heaps             : All_Heaps;
+      Heap_Count        : U64;
+      Records           : All_Records;
+      Record_Count      : U64;
+      Pool              : All_Bytes;
+      Pool_Len          : U64;
+      Object_Rows       : Derived_Calls.All_Objects;
+      Object_Count      : U64;
+      Font_Tables       : Derived_Calls.All_Font_Tables;
+      Font_Table_Count  : U64;
+      Fonts             : Derived_Calls.All_Fonts;
+      Font_Count        : U64;
+      Work              : in out Derived_Calls.All_Text_Work;
+      Found             : in out Derived_Calls.All_Found;
+      Key               : in out All_Keys;
+      Order             : in out All_Words;
+      Found_Cap         : U64;
+      Runs              : in out Derived_Calls.All_Runs;
+      Scopes            : in out Derived_Calls.All_Text_Scopes;
+      Run_Cap           : U64;
+      Texts_Out         : in out Derived_Calls.All_Object_Texts;
+      Labels_Out        : in out Derived_Calls.All_Labels;
+      Runs_Out          : in out Derived_Calls.All_Text_Runs;
+      Text_Count        : out U64;
+      Label_Count       : out U64;
+      Run_Count         : out U64;
+      State             : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_texts";
+
+   procedure View_Bound
+     (Type_Rows : All_Types; Type_Count : U64; Word_Rows : All_Word_Rows; Word_Count : U64; Bound : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_view_bound";
+
+   procedure Type_Views
+     (Type_Rows    : All_Types;
+      Type_Count   : U64;
+      Word_Rows    : All_Word_Rows;
+      Word_Count   : U64;
+      Pools        : All_Pools;
+      Pool_Count   : U64;
+      Views        : in out Derived_Calls.All_Views;
+      Members      : in out Derived_Calls.All_Members;
+      Member_Cap   : U64;
+      Member_Count : out U64;
+      State        : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_type_views";
+
+   procedure Link_Bound
+     (Links      : Derived_Calls.All_Links;
+      Link_Count : U64;
+      Parts      : Derived_Calls.All_Link_Parts;
+      Part_Count : U64;
+      Paths      : out U64;
+      Components : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_link_bound";
+
+   procedure Link_Rows
+     (Links      : Derived_Calls.All_Links;
+      Link_Count : U64;
+      Parts      : Derived_Calls.All_Link_Parts;
+      Part_Count : U64;
+      Pool       : All_Bytes;
+      Pool_Len   : U64;
+      Names      : in out Derived_Calls.All_Link_Names;
+      Paths      : in out Derived_Calls.All_Link_Paths;
+      Path_Cap   : U64;
+      Texts      : in out All_Text_Rows;
+      Text_Cap   : U64;
+      Path_Count : out U64;
+      Text_Count : out U64;
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_links";
+
+   procedure Library_Bound
+     (Sections      : All_Sections;
+      Section_Count : U64;
+      Blocks        : Derived_Calls.All_Blocks;
+      Block_Count   : U64;
+      Bound         : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_library_bound";
+
+   procedure Summary
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Heaps            : All_Heaps;
+      Heap_Count       : U64;
+      Records          : All_Records;
+      Record_Count     : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Versions         : Derived_Calls.All_Versions;
+      Version_Count    : U64;
+      Font_Tables      : Derived_Calls.All_Font_Tables;
+      Font_Table_Count : U64;
+      Fonts            : Derived_Calls.All_Fonts;
+      Font_Count       : U64;
+      Blocks           : Derived_Calls.All_Blocks;
+      Block_Count      : U64;
+      Link_Lists       : Derived_Calls.All_Link_Lists;
+      Link_List_Count  : U64;
+      Object_Rows      : Derived_Calls.All_Objects;
+      Object_Count     : U64;
+      Link_Texts       : All_Text_Rows;
+      Link_Text_Count  : U64;
+      Summary_Out      : out Derived_Calls.One_Summary;
+      Texts_Out        : in out All_Text_Rows;
+      Text_Cap         : U64;
+      Text_Made        : out U64;
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_summary";
+
+   procedure Graph_Scratch_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_graph_scratch_sizes";
+
+   procedure Structures
+     (Counts     : Graph_Calls.Count_Slots;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Frame_List : in out All_Words;
+      Sel        : in out Graph_Calls.All_Selectors;
+      Strings    : in out Graph_Calls.All_Pool_Strings;
+      Frame_Of   : in out All_Words;
+      Structs    : in out Graph_Calls.All_Structures;
+      Frames     : in out Graph_Calls.All_Frames;
+      Ranges     : in out Graph_Calls.All_Ranges;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_structures";
+
+   procedure Constants
+     (Counts     : Graph_Calls.Count_Slots;
+      Caps       : Graph_Calls.Count_Slots;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Type_Rows  : All_Types;
+      Word_Rows  : All_Word_Rows;
+      Pools      : All_Pools;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Controls   : in out Graph_Calls.All_Controls;
+      Items      : in out All_Text_Rows;
+      Typed      : in out All_Words;
+      Elements   : in out Graph_Calls.All_Constants;
+      Dims       : in out All_Word_Rows;
+      Parts      : in out All_Text_Rows;
+      Rows       : in out Graph_Calls.All_Constants;
+      Dims_Out   : in out All_Word_Rows;
+      Parts_Out  : in out All_Text_Rows;
+      Prefix     : All_Text_Rows;
+      Texts_Out  : in out All_Text_Rows;
+      Paths_Of   : in out Graph_Calls.All_Node_Paths;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_constants";
 
 end Lw.Exports;

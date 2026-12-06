@@ -2,6 +2,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 spark="$here/.."
+"$spark/compare_catalogues.sh"
 "$spark/build.sh"
 gprbuild -q -p -P "$here/tests.gpr" -XLW_MODE=release
 "$spark/obj/tests/layout"

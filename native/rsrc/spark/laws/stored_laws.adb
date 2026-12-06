@@ -1,3 +1,4 @@
+with Graph_Laws;
 with Interfaces.C; use Interfaces.C;
 with Interfaces.C.Strings;
 with Lw;           use Lw;
@@ -8,6 +9,7 @@ with Lw.Heap_Format;
 with System;
 with Edit_Laws;
 with Declared_Laws;
+with Derived_Laws;
 
 package body Stored_Laws is
 
@@ -614,6 +616,8 @@ package body Stored_Laws is
       (Name => S ("link_lists_walked"), Statement => S ("every link list is walked to its end"),
        Needs => Tables ([T_Link_List]), Check => Declared_Laws.Link_Lists_Walked'Access, others => <>));
 
-   function All_Laws return Law_List_Ref is (Registry);
+   function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws
+                                                         & Graph_Laws.Structure_Laws
+                                                         & Graph_Laws.Constant_Laws));
 
 end Stored_Laws;

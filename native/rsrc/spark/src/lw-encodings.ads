@@ -1,0 +1,32 @@
+with Lw.Rows; use Lw.Rows;
+
+package Lw.Encodings with
+  Pure,
+  Always_Terminates
+is
+
+   type Encoding is (Windows_1252, Shift_Jis, Gbk, Big5, Euc_Kr, Utf_8);
+
+   type Basis is (Plain_Ascii, Region, Platform, Font, Detected);
+
+   subtype Double_Byte is Encoding range Shift_Jis .. Euc_Kr;
+
+   subtype Tally is Big range 0 .. 2 ** 40;
+
+   type Tallies is array (Double_Byte) of Tally;
+
+   type Votes is record
+      Any_High : Boolean;
+      Utf_8    : Tally;
+      Texts    : Tallies;
+      Telling  : Tallies;
+   end record;
+
+   No_Votes : constant Votes := (Any_High => False, Utf_8 => 0, Texts => [others => 0], Telling => [others => 0]);
+
+   procedure Add (V : in out Votes; Pool : Bytes; S : Span) with
+     Pre => Pool'First = 0;
+
+   procedure Verdict (V : Votes; E : out Encoding; B : out Basis);
+
+end Lw.Encodings;

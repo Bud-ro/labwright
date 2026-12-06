@@ -10,7 +10,7 @@ work=${TMPDIR:-/tmp}/lw_compare_dumps.$$
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
-whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record"}
+whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record tag class attribute type_code link_kind refnum_kind measure_flavour primitive primitive_terminal rule enum object reference object_text label text_run type_view type_member link_name link_path summary structure frame case_range constant derived_word derived_text"}
 prefix=${PREFIX:-"word text type_pool type"}
 by_table="section deviation extent fault"
 rules=${RULES:-"0 1 2 3 4 5 6 7 8 9 10 11"}
@@ -24,7 +24,7 @@ cc -std=c11 -O2 -I"$rsrc/include" "${LW_CONFORMANCE:-$rsrc/conformance/conforman
 cat >"$work/filter.awk" <<'EOF'
 BEGIN {
   no_field = 65535
-  split("file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent", names, " ")
+  split("file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent node terminal wire wire_end wire_segment structure frame case_range constant control draw derived_word derived_text link_name link_path type_view type_member pane_slot summary utf8_text coverage object_text label text_run tag class attribute type_code link_kind refnum_kind measure_flavour primitive primitive_terminal rule enum", names, " ")
   for (i in names) id[names[i]] = i - 1
   n = split(whole, w, " "); for (i = 1; i <= n; i++) { keep[id[w[i]]] = "whole"; filled[id[w[i]]] = 1 }
   n = split(prefix, w, " "); for (i = 1; i <= n; i++) { keep[id[w[i]]] = "prefix"; filled[id[w[i]]] = 1 }
@@ -91,7 +91,7 @@ EOF
 cat >"$work/counts.awk" <<'EOF'
 BEGIN { n = split(rules, w, " "); for (i = 1; i <= n; i++) kept[w[i]] = 1 }
 /^document / { doc = $2; t = -1; next }
-/^table / { t++; if (t == 3 || t == 4 || t == 5 || t == 9 || t == 10) print doc, t, $4; if (t == 3) devs[doc] = 0; next }
+/^table / { t++; print doc, t, $4; if (t == 3) devs[doc] = 0; next }
 t == 3 { match($0, / rule=[0-9]+/); if ((substr($0, RSTART + 6, RLENGTH - 6) + 0) in kept) devs[doc]++ }
 END { for (d in devs) print d, "dev", devs[d] }
 EOF
@@ -129,7 +129,7 @@ find -H "$corpus" -name .git -prune -o -type f -print | LC_ALL=C sort | tr '\n' 
   xargs -0 -n 1 -P "$jobs" "$work/one.sh" "$work" >"$work/results"
 
 awk '{ files++; if (!$1) differ++ } END { printf "files %d  differing %d\n", files, differ }' "$work/results"
-awk -v names="file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent" '
+awk -v names="file section opaque deviation word text heap record item type_pool type type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record fault object reference extent node terminal wire wire_end wire_segment structure frame case_range constant control draw derived_word derived_text link_name link_path type_view type_member pane_slot summary utf8_text coverage object_text label text_run tag class attribute type_code link_kind refnum_kind measure_flavour primitive primitive_terminal rule enum" '
   BEGIN { split(names, name, " ") }
   !$1 { n = split($2, t, ","); for (i = 1; i <= n; i++) if (t[i] != "") count[t[i]]++ }
   END { for (k in count) printf "table %s differs in %d files\n", name[k + 1], count[k] }' "$work/results" | sort
