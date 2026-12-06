@@ -1,3 +1,5 @@
+with Lw.Spans;
+
 package body Lw.Type_Reading is
 
    Typedef_Depth : constant := 8;
@@ -75,36 +77,20 @@ package body Lw.Type_Reading is
    function In_Pool (Pool : Bytes; S : Span) return Boolean is (Fits (Pool'Length, Big (S.First), Big (S.Len)));
 
    function Label (Pool : Bytes; Types : Type_Table; Start : U32) return Span is
-      Row : U32 := Start;
+      Row   : U32 := Start;
+      Found : Span := Empty;
    begin
       for Step in 1 .. Typedef_Depth loop
-         if not Valid (Types, Row) then
-            return Empty;
-         end if;
+         exit when not Valid (Types, Row);
          if Types (Big (Row)).Has_Label /= 0 then
-            return (if In_Pool (Pool, Types (Big (Row)).Label) then Types (Big (Row)).Label else Empty);
+            Found := Types (Big (Row)).Label;
+            exit;
          end if;
-         if not Is_Typedef (Types, Row) then
-            return Empty;
-         end if;
+         exit when not Is_Typedef (Types, Row);
          Row := Types (Big (Row)).B;
       end loop;
-      return Empty;
+      return Lw.Spans.Within (Pool, Found);
    end Label;
-
-   function Same_Bytes (Pool : Bytes; A : Span; B : Span) return Boolean is
-   begin
-      if A.Len /= B.Len then
-         return False;
-      end if;
-      for K in 0 .. Big (A.Len) - 1 loop
-         pragma Assert (Big (A.First) + K < Pool'Length and then Big (B.First) + K < Pool'Length);
-         if Pool (Big (A.First) + K) /= Pool (Big (B.First) + K) then
-            return False;
-         end if;
-      end loop;
-      return True;
-   end Same_Bytes;
 
    function Text_At (Pool : Bytes; Texts : Text_Table; At_Row : Big) return Span is
      (if At_Row in 0 .. Texts'Length - 1 and then In_Pool (Pool, Texts (At_Row).Content) then Texts (At_Row).Content
@@ -123,8 +109,8 @@ package body Lw.Type_Reading is
          return False;
       end if;
       for I in 0 .. Big (X.Texts_Count) - 1 loop
-         if not Same_Bytes (Pool, Text_At (Pool, Texts, Big (X.Texts_First) + I),
-                            Text_At (Pool, Texts, Big (Y.Texts_First) + I))
+         if not Lw.Spans.Same_Bytes (Pool, Text_At (Pool, Texts, Big (X.Texts_First) + I),
+                            Text_At (Pool, Texts, Big (Y.Texts_First) + I), False)
          then
             return False;
          end if;
@@ -162,7 +148,7 @@ package body Lw.Type_Reading is
             if Code_Of (Types, P) /= Code_Of (Types, Q) then
                return False;
             end if;
-            if Labels and then not Same_Bytes (Pool, Label (Pool, Types, P), Label (Pool, Types, Q)) then
+            if Labels and then not Lw.Spans.Same_Bytes (Pool, Label (Pool, Types, P), Label (Pool, Types, Q), False) then
                return False;
             end if;
          end if;
@@ -181,7 +167,7 @@ package body Lw.Type_Reading is
          return False;
       end if;
       if Code_Of (Types, A) /= Code_Of (Types, B)
-        or else not Same_Bytes (Pool, Label (Pool, Types, A), Label (Pool, Types, B))
+        or else not Lw.Spans.Same_Bytes (Pool, Label (Pool, Types, A), Label (Pool, Types, B), False)
       then
          return False;
       end if;

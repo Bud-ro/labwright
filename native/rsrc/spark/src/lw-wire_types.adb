@@ -323,6 +323,7 @@ package body Lw.Wire_Types is
          Add (Objects, L, Ends (Ends'First + Big (W.Source - W.Ends_First)).Object);
       end if;
       for E of Ends loop
+         pragma Loop_Invariant (Fits_Objects (Objects, L));
          Add (Objects, L, E.Object);
       end loop;
       return Read (Pool, Types, Pools, Words, Texts, Objects, W, L);

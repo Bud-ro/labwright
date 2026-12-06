@@ -151,37 +151,19 @@ package body Lw.Pane_Links is
      Post => In_Pool (Pool, Type_Name'Result)
    is
       T : Type_Row;
-      S : Span;
+      S : Span := Empty;
    begin
-      if not Valid (Types, Row) then
-         return Empty;
-      end if;
-      T := Types (Big (Row));
-      if T.Has_Label = 0 and then T.Shape = Code (Typedef) and then Big (T.B) < Types'Length then
-         T := Types (Big (T.B));
-      end if;
-      if T.Has_Label = 0 or else not In_Pool (Pool, T.Label) then
-         return Empty;
-      end if;
-      S := Lw.Spans.Trimmed (Pool, T.Label);
-      return (if In_Pool (Pool, S) then S else Empty);
-   end Type_Name;
-
-   function Same_Bytes (Pool : Bytes; A : Span; B : Span) return Boolean with
-     Pre => In_Pool (Pool, A) and then In_Pool (Pool, B)
-   is
-   begin
-      if A.Len /= B.Len then
-         return False;
-      end if;
-      for K in 0 .. Big (A.Len) - 1 loop
-         pragma Assert (Big (A.First) + K < Pool'Length and then Big (B.First) + K < Pool'Length);
-         if Pool (Big (A.First) + K) /= Pool (Big (B.First) + K) then
-            return False;
+      if Valid (Types, Row) then
+         T := Types (Big (Row));
+         if T.Has_Label = 0 and then T.Shape = Code (Typedef) and then Big (T.B) < Types'Length then
+            T := Types (Big (T.B));
          end if;
-      end loop;
-      return True;
-   end Same_Bytes;
+         if T.Has_Label /= 0 and then In_Pool (Pool, T.Label) then
+            S := Lw.Spans.Trimmed (Pool, T.Label);
+         end if;
+      end if;
+      return Lw.Spans.Within (Pool, S);
+   end Type_Name;
 
    function Object_Of (Controls : Control_Row_Array; Typed : Lw.Words; K : Big) return Big is
      (if Big (Typed (K)) < Controls'Length then Big (Controls (Big (Typed (K))).Object) else Big (None))
@@ -203,7 +185,7 @@ package body Lw.Pane_Links is
       K : Big; Has_Label : Boolean; Label : Span) return Boolean
    is (Has_Label and then In_Pool (Pool, Label)
        and then Type_Name (Pool, Types, Control_Type (Objects, Controls, Typed, K)).Len /= 0
-       and then Same_Bytes (Pool, Type_Name (Pool, Types, Control_Type (Objects, Controls, Typed, K)), Label))
+       and then Lw.Spans.Same_Bytes (Pool, Type_Name (Pool, Types, Control_Type (Objects, Controls, Typed, K)), Label, False))
    with Pre => Objects'First = 0 and then Controls'First = 0 and then K in 0 .. Typed'Length - 1;
 
    procedure Data_Items
@@ -324,9 +306,9 @@ package body Lw.Pane_Links is
       W          : U32;
       N_Items    : Length;
       K          : U32;
-      Unnumbered : Natural := 0;
+      Unnumbered : Natural range 0 .. 2 := 0;
       Lone       : Big := 0;
-      Hits       : Natural;
+      Hits       : Natural range 0 .. 2;
       Found      : Big;
       R          : Big;
    begin
@@ -357,19 +339,26 @@ package body Lw.Pane_Links is
          return;
       end if;
       for J in Big range 0 .. Typed'Length - 1 loop
+         pragma Loop_Invariant (if Unnumbered > 0 then Lone in 0 .. Typed'Length - 1);
          R := Object_Of (Controls, Typed, J);
          if R < Objects'Length and then not Facts (R).Con_Num.Known then
-            Unnumbered := Unnumbered + 1;
+            if Unnumbered < 2 then
+               Unnumbered := Unnumbered + 1;
+            end if;
             Lone := J;
          end if;
       end loop;
       for I in 0 .. Count - 1 loop
+         pragma Loop_Invariant (if Unnumbered > 0 then Lone in 0 .. Typed'Length - 1);
          Hits := 0;
          Found := 0;
          for J in Big range 0 .. Typed'Length - 1 loop
+            pragma Loop_Invariant (if Hits > 0 then Found in 0 .. Typed'Length - 1);
             R := Object_Of (Controls, Typed, J);
             if R < Objects'Length and then Facts (R).Con_Num.Known and then Big (Facts (R).Con_Num.Value) = I then
-               Hits := Hits + 1;
+               if Hits < 2 then
+                  Hits := Hits + 1;
+               end if;
                Found := J;
             end if;
          end loop;
@@ -490,8 +479,8 @@ package body Lw.Pane_Links is
       end if;
       F := Types (Big (Pane.Row));
       for I in 0 .. Big (F.Words_Count) - 1 loop
-         pragma Loop_Invariant (Made = I);
-         if Made = Slots_Out'Length then
+         pragma Loop_Invariant (Made = I and then Made <= Slots_Out'Length);
+         if Made >= Slots_Out'Length then
             Full := True;
             return;
          end if;

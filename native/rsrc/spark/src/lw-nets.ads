@@ -29,6 +29,14 @@ is
 
    type Meeting_Array is array (Index range <>) of Meeting_Slot;
 
+   function Slot_Of (H : U64; Room : Length) return Big with
+     Pre  => Room > 0,
+     Post => Slot_Of'Result in 0 .. Room - 1;
+
+   function Next_Slot (At_Slot : Big; Room : Length) return Big with
+     Pre  => At_Slot in 0 .. Room - 1,
+     Post => Next_Slot'Result in 0 .. Room - 1;
+
    procedure Join
      (Pool      : Bytes;
       Objects   : Object_Row_Array;

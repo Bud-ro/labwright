@@ -9,6 +9,19 @@ package body Lw.Nets is
    Mix : constant U64 := 16#9E37_79B9_7F4A_7C15#;
    Low_Word : constant U64 := 2 ** 32;
 
+   Slot_Bits : constant := 30;
+   Spread : constant U64 := 2 ** (64 - Slot_Bits);
+
+   subtype Slot_Hash is Big range 0 .. 2 ** Slot_Bits - 1;
+
+   function Slot_Of (H : U64; Room : Length) return Big is
+      High : constant Slot_Hash := Big (H / Spread);
+   begin
+      return High mod Room;
+   end Slot_Of;
+
+   function Next_Slot (At_Slot : Big; Room : Length) return Big is (if At_Slot = Room - 1 then 0 else At_Slot + 1);
+
    function Word_Of (V : I32) return U64 is (U64 (Big (V) mod 2 ** 32));
 
    function Hash (K : Meeting_Key) return U64 is
@@ -22,22 +35,33 @@ package body Lw.Nets is
       return H xor (H / Low_Word);
    end Hash;
 
+   function Row_Word (R : Index) return U32 is (U32 (R));
+
+   function Lower_Row (V : U32; Low : Big; Root : Big) return Big is
+     (if Big (V) >= Low and then Big (V) < Root then Big (V) else Root)
+   with
+     Pre  => Low <= Root,
+     Post => Lower_Row'Result in Low .. Root;
+
    function Find (Parent : Lw.Words; I : Big) return Big with
-     Pre  => I in 0 .. Parent'Length - 1,
-     Post => Find'Result in 0 .. I
+     Pre  => I in Parent'Range,
+     Post => Find'Result in Parent'First .. I
    is
       Root : Big := I;
+      Next : Big;
    begin
-      while Big (Parent (Root)) < Root loop
-         pragma Loop_Invariant (Root in 0 .. I);
+      loop
+         Next := Lower_Row (Parent (Root), Parent'First, Root);
+         exit when Next = Root;
+         pragma Loop_Invariant (Root in Parent'First .. I and then Next in Parent'First .. Root - 1);
          pragma Loop_Variant (Decreases => Root);
-         Root := Big (Parent (Root));
+         Root := Next;
       end loop;
       return Root;
    end Find;
 
    procedure Union (Parent : in out Lw.Words; A : Big; B : Big) with
-     Pre => A in 0 .. Parent'Length - 1 and then B in 0 .. Parent'Length - 1
+     Pre => A in Parent'Range and then B in Parent'Range
    is
       Ra : constant Big := Find (Parent, A);
       Rb : constant Big := Find (Parent, B);
@@ -49,10 +73,19 @@ package body Lw.Nets is
       end if;
    end Union;
 
+   procedure Join_Row (Parent : in out Lw.Words; Wire : Big; Other : U32) with
+     Pre => Wire in Parent'Range
+   is
+   begin
+      if Big (Other) in Parent'Range then
+         Union (Parent, Wire, Big (Other));
+      end if;
+   end Join_Row;
+
    procedure Meet
      (Table : in out Meeting_Array; Parent : in out Lw.Words; Key : Meeting_Key; Wire : Big; Ok : in out Boolean)
    with
-     Pre => Table'First = 0 and then Wire in 0 .. Parent'Length - 1
+     Pre => Table'First = 0 and then Wire in Parent'Range
    is
       Room : constant Big := Table'Length;
       At_Slot : Big;
@@ -61,20 +94,18 @@ package body Lw.Nets is
          Ok := False;
          return;
       end if;
-      At_Slot := Big (Hash (Key) mod U64 (Room));
+      At_Slot := Slot_Of (Hash (Key), Room);
       for Probe in 1 .. Room loop
          pragma Loop_Invariant (At_Slot in 0 .. Room - 1);
          if not Table (At_Slot).Used then
-            Table (At_Slot) := (Key => Key, Wire => U32 (Wire), Used => True);
+            Table (At_Slot) := (Key => Key, Wire => Row_Word (Wire), Used => True);
             return;
          end if;
          if Table (At_Slot).Key = Key then
-            if Big (Table (At_Slot).Wire) < Parent'Length then
-               Union (Parent, Wire, Big (Table (At_Slot).Wire));
-            end if;
+            Join_Row (Parent, Wire, Table (At_Slot).Wire);
             return;
          end if;
-         At_Slot := (if At_Slot = Room - 1 then 0 else At_Slot + 1);
+         At_Slot := Next_Slot (At_Slot, Room);
       end loop;
       Ok := False;
    end Meet;
@@ -86,7 +117,7 @@ package body Lw.Nets is
      (Table : in out Meeting_Array; Parent : in out Lw.Words; P : Lw.Wire_Work.Path; Nodes : Path_Node_Array; Space : U32;
       Shown : Boolean; Wire : Big; Ok : in out Boolean)
    with
-     Pre => Table'First = 0 and then Nodes'First = 0 and then Wire in 0 .. Parent'Length - 1
+     Pre => Table'First = 0 and then Nodes'First = 0 and then Wire in Parent'Range
    is
       First : constant Big := Big (P.First);
       Count : constant Big := Big (P.Count);
@@ -164,6 +195,27 @@ package body Lw.Nets is
       end if;
    end Drive;
 
+   procedure Driving_Ends (Ends : Wire_End_Row_Array; W : Wire_Row; Start : out Length; Stop : out Length) with
+     Pre  => Ends'First = 0,
+     Post => Start <= Stop and then Stop <= Ends'Length
+   is
+      Source : constant Length := Big (W.Source);
+      First  : constant Length := Big (W.Ends_First);
+      Count  : constant Length := Big (W.Ends_Count);
+   begin
+      Start := 0;
+      Stop := 0;
+      if W.Source /= None then
+         if Source < Ends'Length then
+            Start := Source;
+            Stop := Source + 1;
+         end if;
+      elsif First + Count <= Ends'Length then
+         Start := First;
+         Stop := First + Count;
+      end if;
+   end Driving_Ends;
+
    procedure Drivers
      (Objects : Object_Row_Array; Attach_Of : U32_Array; Types : Type_Table; Ends : Wire_End_Row_Array;
       Wires   : in out Wire_Row_Array)
@@ -172,7 +224,8 @@ package body Lw.Nets is
        and then Ends'First = 0 and then Wires'First = 0
    is
       H     : Big;
-      Start : Big;
+      Start : Length;
+      Stop  : Length;
       Done  : Boolean;
       Head  : Wire_Row;
    begin
@@ -180,17 +233,11 @@ package body Lw.Nets is
          H := Big (Wires (W).Net);
          if H < Wires'Length and then Wires (H).Net_Type = None then
             Head := Wires (H);
-            if Wires (W).Source /= None then
-               if Big (Wires (W).Source) < Ends'Length then
-                  Drive (Objects, Attach_Of, Types, Ends (Big (Wires (W).Source)), Head, Done);
-               end if;
-            elsif In_Ends (Ends, Wires (W)) then
-               Start := Big (Wires (W).Ends_First);
-               for K in Start .. Start + Big (Wires (W).Ends_Count) - 1 loop
-                  Drive (Objects, Attach_Of, Types, Ends (K), Head, Done);
-                  exit when Done;
-               end loop;
-            end if;
+            Driving_Ends (Ends, Wires (W), Start, Stop);
+            for K in Start .. Stop - 1 loop
+               Drive (Objects, Attach_Of, Types, Ends (K), Head, Done);
+               exit when Done;
+            end loop;
             Wires (H) := Head;
          end if;
       end loop;
@@ -221,7 +268,7 @@ package body Lw.Nets is
    begin
       Ok := True;
       for W in Wires'Range loop
-         Parent (W) := U32 (W);
+         Parent (W) := Row_Word (W);
       end loop;
       for K in Table'Range loop
          Table (K).Used := False;

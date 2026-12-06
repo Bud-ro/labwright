@@ -100,7 +100,8 @@ package body Lw.Wire_Build is
 
    procedure Push_Node (Nodes : in out Path_Node_Array; S : in out Wire_State; N : Path_Node) with
      Pre  => Nodes'First = 0 and then S.Nodes <= Nodes'Length,
-     Post => S.Nodes <= Nodes'Length and then S.Wires = S.Wires'Old and then S.Ends = S.Ends'Old
+     Post => S.Nodes <= Nodes'Length and then S.Nodes >= S.Nodes'Old and then S.Wires = S.Wires'Old
+       and then S.Ends = S.Ends'Old
    is
    begin
       if S.Nodes = Nodes'Length then
@@ -232,7 +233,7 @@ package body Lw.Wire_Build is
 
    procedure Route_Branch
      (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
-      Src  : Bytes; Base : Big; Len : Big; E : in out Lw.Wire_Fit.Ends; Nodes : in out Path_Node_Array;
+      Src  : Bytes; Base : Big; Len : Big; E : Lw.Wire_Fit.Ends; Nodes : in out Path_Node_Array;
       S    : in out Wire_State; Row : in out Wire_Row; P : in out Path)
    with
      Pre  => Attached (Pool, Objects, Facts, Attach_Of) and then Fits (Src'Length, Base, Len)
@@ -249,7 +250,6 @@ package body Lw.Wire_Build is
       if not Ok then
          return;
       end if;
-      Fill (Pool, Objects, Facts, Attach_Of, Predates, E);
       Fit_Tree (Objects, Facts, Predates, R, E, T, Head_Walk, F);
       Row.Fidelity := Code (F);
       if F /= No_Fidelity then
@@ -327,6 +327,7 @@ package body Lw.Wire_Build is
             end if;
          end if;
          if not Two_Decoded and then Row.Ends_Count >= Min_Branch_Ends and then Big (Row.Ends_Count) = E.N then
+            Fill (Pool, Objects, Facts, Attach_Of, Predates, E);
             if T.Source = Pool_Table then
                Route_Branch (Pool, Objects, Facts, Attach_Of, Predates, Pool, T.Base, T.Len, E, Nodes, S, Row, P);
             else

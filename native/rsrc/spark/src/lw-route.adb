@@ -108,7 +108,9 @@ package body Lw.Route is
 
    function Bit_Count (V : U8) return Natural is
      ((if (V and 1) /= 0 then 1 else 0) + (if (V and 2) /= 0 then 1 else 0) + (if (V and 4) /= 0 then 1 else 0)
-      + (if (V and 8) /= 0 then 1 else 0));
+      + (if (V and 8) /= 0 then 1 else 0))
+   with
+     Post => Bit_Count'Result <= 4 and then (if V in 1 .. Direction_Bits then Bit_Count'Result >= 1);
 
    procedure Decode_Branch (Src : Bytes; At_Byte : Big; Len : Big; R : out Branch; Ok : out Boolean) is
       N       : Big;
@@ -132,7 +134,7 @@ package body Lw.Route is
       end if;
       Pending := Big (Bit_Count (First)) - 1;
       for K in 1 .. N - 2 loop
-         pragma Loop_Invariant (Pending in -1 .. 4 + 2 * K);
+         pragma Loop_Invariant (Pending in 0 .. 1 + 2 * K);
          M := Src (At_Byte + 2 + K);
          if M /= Positive_Sign and then M /= Negative_Sign then
             if M = Pop_Code then

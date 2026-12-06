@@ -480,8 +480,7 @@ package body Lw.Node_Build is
          Item_Of (Objects, Facts, Ref_Rows, References, Key, Order, Structure, Right, Which, K, List, B);
          exit when A = No_Row or else B = No_Row;
          Push_Pair (Pairs, S, U32 (A), U32 (B));
-         exit when Which = Anchor_Item;
-         K := K + 1;
+         K := (if Which = Anchor_Item then Objects'Length else K + 1);
       end loop;
    end Pair_Items;
 

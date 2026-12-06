@@ -24,7 +24,7 @@ package body Lw.Wire_Links is
       Wires      : in out Wire_Row_Array;
       Ends       : in out Wire_End_Row_Array)
    is
-      Sources : Natural;
+      Sources : Natural range 0 .. 2;
       Source  : U32;
       First   : Big;
       Stop    : Big;
@@ -42,11 +42,12 @@ package body Lw.Wire_Links is
             Sources := 0;
             Source := None;
             for K in First .. Stop - 1 loop
-               pragma Loop_Invariant (Sources <= Natural (K - First));
                if Ends (K).Object /= None and then Big (Ends (K).Object) < Objects'Length
                  and then not Is_Sink (Objects, Facts, Ref_Rows, References, Key, Order, Big (Ends (K).Object))
                then
-                  Sources := Sources + 1;
+                  if Sources < 2 then
+                     Sources := Sources + 1;
+                  end if;
                   Source := U32 (K);
                end if;
             end loop;

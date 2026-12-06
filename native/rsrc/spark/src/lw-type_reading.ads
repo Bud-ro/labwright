@@ -11,7 +11,8 @@ is
    function Code_Of (Types : Type_Table; Row : U32) return U8 is (Types (Big (Row)).Code)
    with Pre => Valid (Types, Row);
 
-   function Is_Array (Types : Type_Table; Row : U32) return Boolean;
+   function Is_Array (Types : Type_Table; Row : U32) return Boolean with
+     Post => (if Is_Array'Result then Valid (Types, Row));
 
    function Dims (Types : Type_Table; Row : U32) return U32 is (Types (Big (Row)).Words_Count)
    with Pre => Valid (Types, Row);
@@ -30,9 +31,6 @@ is
 
    function Label (Pool : Bytes; Types : Type_Table; Start : U32) return Span with
      Post => Fits (Pool'Length, Big (Label'Result.First), Big (Label'Result.Len));
-
-   function Same_Bytes (Pool : Bytes; A : Span; B : Span) return Boolean with
-     Pre => Fits (Pool'Length, Big (A.First), Big (A.Len)) and then Fits (Pool'Length, Big (B.First), Big (B.Len));
 
    function Same_Texts (Pool : Bytes; Types : Type_Table; Texts : Text_Table; A : U32; B : U32) return Boolean;
 

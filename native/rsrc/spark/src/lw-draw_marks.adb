@@ -5,6 +5,7 @@ with Lw.Geometry;    use Lw.Geometry;
 with Lw.Attach;      use Lw.Attach;
 with Lw.Wire_Build;
 with Lw.Draw_Filter;
+with Lw.Spans;       use Lw.Spans;
 
 package body Lw.Draw_Marks is
 
@@ -14,9 +15,6 @@ package body Lw.Draw_Marks is
    Terminal_Limit : constant := 8;
    No_Error : constant String := "No Error";
    Disabled_Label : constant String := "disabled";
-   Upper_First : constant U8 := Character'Pos ('A');
-   Upper_Last : constant U8 := Character'Pos ('Z');
-   Case_Gap : constant U8 := Character'Pos ('a') - Character'Pos ('A');
 
    function Word_Of (V : I32) return U64 is (U64 (Big (V) mod 2 ** 32));
 
@@ -48,7 +46,7 @@ package body Lw.Draw_Marks is
          Ok := False;
          return;
       end if;
-      At_Slot := Big (Hash (R) mod U64 (Room));
+      At_Slot := Slot_Of (Hash (R), Room);
       for Probe in 1 .. Room loop
          pragma Loop_Invariant (At_Slot in 0 .. Room - 1);
          if not Table (At_Slot).Used then
@@ -59,7 +57,7 @@ package body Lw.Draw_Marks is
             Table (At_Slot).Wire := Value;
             return;
          end if;
-         At_Slot := (if At_Slot = Room - 1 then 0 else At_Slot + 1);
+         At_Slot := Next_Slot (At_Slot, Room);
       end loop;
       Ok := False;
    end Put;
@@ -72,7 +70,7 @@ package body Lw.Draw_Marks is
       if Room = 0 then
          return None;
       end if;
-      At_Slot := Big (Hash (R) mod U64 (Room));
+      At_Slot := Slot_Of (Hash (R), Room);
       for Probe in 1 .. Room loop
          pragma Loop_Invariant (At_Slot in 0 .. Room - 1);
          if not Table (At_Slot).Used then
@@ -81,12 +79,10 @@ package body Lw.Draw_Marks is
          if Table (At_Slot).Key = Key then
             return Table (At_Slot).Wire;
          end if;
-         At_Slot := (if At_Slot = Room - 1 then 0 else At_Slot + 1);
+         At_Slot := Next_Slot (At_Slot, Room);
       end loop;
       return None;
    end Get;
-
-   function Lower (B : U8) return U8 is (if B in Upper_First .. Upper_Last then B + Case_Gap else B);
 
    function Label_Is (Pool : Bytes; Objects : Object_Row_Array; R : Big; Text : String; Fold : Boolean) return Boolean
    with
@@ -94,18 +90,7 @@ package body Lw.Draw_Marks is
    is
       S : constant Span := Trimmed_Label (Pool, Objects, R);
    begin
-      if Big (S.Len) /= Text'Length then
-         return False;
-      end if;
-      for K in 0 .. Big (S.Len) - 1 loop
-         pragma Assert (Big (S.First) + K < Pool'Length);
-         if (if Fold then Lower (Pool (Big (S.First) + K)) /= Lower (U8 (Character'Pos (Text (Positive (K + 1)))))
-             else Pool (Big (S.First) + K) /= U8 (Character'Pos (Text (Positive (K + 1)))))
-         then
-            return False;
-         end if;
-      end loop;
-      return True;
+      return Span_Is (Pool, Big (S.First), Big (S.Len), Text, Fold);
    end Label_Is;
 
    function Error_Case (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Boolean with
@@ -192,6 +177,9 @@ package body Lw.Draw_Marks is
      (Big (W.Ends_First) + Big (W.Ends_Count) <= Ends'Length)
    with Pre => Ends'First = 0;
 
+   function Dim_Bit (D : U32) return U16 is (Shift_Left (1, Natural (D)))
+   with Pre => D < U16'Size;
+
    function Bit_Count (M : U16) return Natural is
       N : Natural := 0;
    begin
@@ -234,7 +222,7 @@ package body Lw.Draw_Marks is
                      if Attach_Rect (Pool, Objects, Facts, Attach_Of, Predates, E).Known then
                         T := Endpoint_Terminal (Objects, Attach_Of, E);
                         if T /= No_Row then
-                           Slots (T).Dims := Slots (T).Dims or U16 (2 ** Natural (D));
+                           Slots (T).Dims := Slots (T).Dims or Dim_Bit (D);
                         end if;
                      end if;
                   end if;
@@ -400,15 +388,13 @@ package body Lw.Draw_Marks is
       Wires     : Wire_Row_Array;
       Ends      : Wire_End_Row_Array;
       Visible   : Flag_Array;
-      Slots     : in out Draw_Slot_Array;
+      Slots     : out Draw_Slot_Array;
       Taken     : in out Meeting_Array;
       Ok        : out Boolean)
    is
    begin
       Ok := True;
-      for R in Slots'Range loop
-         Slots (R) := Blank_Draw_Slot;
-      end loop;
+      Slots := [others => Blank_Draw_Slot];
       for R in Objects'Range loop
          if In_Diagram (Objects, R) then
             if Of_Class (Class_Of (Objects, R), Case_Structure) and then Error_Case (Pool, Objects, R) then

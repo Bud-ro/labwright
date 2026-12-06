@@ -11,7 +11,7 @@ package body Lw.Wire_Stage is
        and then Drawn'First = 0 and then Drawn'Length = Objects'Length
    is
    begin
-      for R in Objects'Range loop
+      for R in Drawn'Range loop
          Drawn (R) := In_Diagram (Objects, R) and then Lw.Draw_Filter.Drawable (Objects, Hidden, R);
       end loop;
    end Mark_Drawn;

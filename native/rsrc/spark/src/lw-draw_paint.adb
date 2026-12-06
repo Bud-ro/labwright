@@ -17,6 +17,11 @@ package body Lw.Draw_Paint is
       elsif Of_Class (Class, Left_Shift_Register) or else Of_Class (Class, Right_Shift_Register) then 1
       else 2);
 
+   function Row_Below (V : U32; Count : Length) return Big with
+     Post => Row_Below'Result in -1 .. Count - 1;
+
+   function Row_Below (V : U32; Count : Length) return Big is (if Big (V) < Count then Big (V) else -1);
+
    type Phase is (Decoration_Phase, Wire_Phase, Structure_Phase, Selector_Phase, Wire_Terminal_Phase,
                   Wire_Object_Phase, Solid_Phase, Label_Phase);
 
@@ -44,7 +49,7 @@ package body Lw.Draw_Paint is
       Made       : out Length;
       Ok         : out Boolean)
    is
-      N_Depth : Length := 0;
+      N_Depth : Length;
 
       function Ctx return Boolean is
         (Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
@@ -117,7 +122,7 @@ package body Lw.Draw_Paint is
       with Pre => Ctx and then Has_Row (Objects, R);
 
       function Depth_At (J : Big) return Big is
-        (if Big (Rows_B (J)) < Objects'Length then Big (Rows_B (J)) else 0)
+        (Big'Max (0, Row_Below (Rows_B (J), Objects'Length)))
       with
         Pre  => Ctx and then J in 0 .. Objects'Length - 1 and then Objects'Length > 0,
         Post => Has_Row (Objects, Depth_At'Result);
@@ -138,7 +143,7 @@ package body Lw.Draw_Paint is
          end loop;
          Lw.Sorting.Sort (Order_A, Sort_Key, N);
          for J in 0 .. N - 1 loop
-            Rows_B (J) := (if Big (Order_A (J)) < N then Rows_A (Big (Order_A (J))) else 0);
+            Rows_B (J) := (if Row_Below (Order_A (J), N) >= 0 then Rows_A (Row_Below (Order_A (J), N)) else 0);
          end loop;
          N_Depth := N;
       end Depth_Order;
@@ -399,6 +404,7 @@ package body Lw.Draw_Paint is
         Post => Ctx and then Made <= Draws'Length
       is
          N : Length := 0;
+         O : Big;
          R : Big;
       begin
          for Q in Objects'Range loop
@@ -412,8 +418,9 @@ package body Lw.Draw_Paint is
          Lw.Sorting.Sort (Order_A, Sort_Key, N);
          for J in 0 .. N - 1 loop
             pragma Loop_Invariant (Made <= Draws'Length);
-            if Big (Order_A (J)) < N and then Big (Rows_A (Big (Order_A (J)))) < Objects'Length then
-               R := Big (Rows_A (Big (Order_A (J))));
+            O := Row_Below (Order_A (J), N);
+            R := (if O >= 0 then Row_Below (Rows_A (O), Objects'Length) else -1);
+            if R >= 0 then
                Push (Row_Of (R, (if Of_Class (Class_Of (Objects, R), Text_Label) then Bit (Label_Flag) else 0), Whole,
                              (if Objects (R).Has_Bounds /= 0 then Bounds_Of (Objects, R).Box else (0, 0, 0, 0))));
             end if;

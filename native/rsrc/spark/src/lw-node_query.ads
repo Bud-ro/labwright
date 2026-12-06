@@ -77,10 +77,11 @@ is
        and then List'Length = Objects'Length,
      Post => N <= List'Length;
 
-   function Entry_Row (Objects : Object_Row_Array; List : Lw.Words; K : Big) return Maybe_Row is
-     (if Objects'First = 0 and then Big (List (K)) < Objects'Length then Big (List (K)) else No_Row)
-   with
-     Pre  => K in 0 .. List'Length - 1,
+   function Row_In (Objects : Object_Row_Array; V : U32) return Maybe_Row with
+     Post => Row_In'Result = No_Row or else Has_Row (Objects, Row_In'Result);
+
+   function Entry_Row (Objects : Object_Row_Array; List : Lw.Words; K : Big) return Maybe_Row with
+     Pre  => K in List'Range,
      Post => Entry_Row'Result = No_Row or else Has_Row (Objects, Entry_Row'Result);
 
 end Lw.Node_Query;

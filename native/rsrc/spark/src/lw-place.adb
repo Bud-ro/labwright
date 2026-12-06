@@ -107,6 +107,12 @@ package body Lw.Place is
       end if;
    end Push_Pt;
 
+   function Node_Slot (V : U32) return Length is (Big (V));
+
+   function Tail_Of (Swapped : Boolean) return Big is (if Swapped then 1 else 0);
+
+   function Head_Of (Swapped : Boolean) return Big is (if Swapped then 0 else 1);
+
    function Holds (R : Rect; P : Point) return Boolean is
      (P.X >= R.Left and then P.X < R.Right and then P.Y >= R.Top and then P.Y < R.Bottom);
 
@@ -167,7 +173,7 @@ package body Lw.Place is
          and then Icon_L'First = 0 and then Furn_L'First = 0 and then Shell_L'First = 0
          and then Seg (Cover).Stop <= Cover_L'Length and then Seg (Icons).Stop <= Icon_L'Length
          and then Seg (Furniture).Stop <= Furn_L'Length and then Seg (Shells).Stop <= Shell_L'Length
-         and then Ends'First = 0);
+         and then Ends'First = 0 and then Nodes'First = 0);
 
       function Obj (Raw : U32) return Maybe_Row is
         (if Raw /= None and then Big (Raw) < Objects'Length then Big (Raw) else No_Row)
@@ -387,7 +393,8 @@ package body Lw.Place is
       end Extend_Into_Sink;
 
       procedure Trim_To_Furniture (P : in out Placer; W : Wire_Row; Head : Boolean) with
-        Pre => Ctx and then P.N_Pts >= 2
+        Pre  => Ctx and then P.N_Pts >= 2,
+        Post => P.N_Pts = P.N_Pts'Old
       is
          A      : constant Maybe_Rect := Anchor_Of (End_At (W, (if Head then 0 else Big (W.Ends_Count) - 1)));
          At_Pt  : constant Big := (if Head then 0 else P.N_Pts - 1);
@@ -462,6 +469,7 @@ package body Lw.Place is
             pragma Loop_Variant (Increases => At_V);
             Progressed := False;
             for K in Seg (Cover).First .. Seg (Cover).Stop - 1 loop
+               pragma Loop_Invariant (At_V >= At_V'Loop_Entry and then (if Progressed then At_V > At_V'Loop_Entry));
                Box := Cover_L (K).Box;
                if (if Horiz then A.Y >= Box.Top and then A.Y < Box.Bottom else A.X >= Box.Left and then A.X < Box.Right)
                then
@@ -732,10 +740,10 @@ package body Lw.Place is
          if not R.Has_Dir or else R.Points /= Three_Points or else R.N_Lengths /= 1 or else W.Ends_Count /= 2 then
             return;
          end if;
-         Three_Point_Pair (P, W, R, 0, 1, Done);
-         if not Done then
-            Three_Point_Pair (P, W, R, 1, 0, Done);
-         end if;
+         for Swapped in Boolean loop
+            Three_Point_Pair (P, W, R, Tail_Of (Swapped), Head_Of (Swapped), Done);
+            exit when Done;
+         end loop;
       end Three_Point_Stub;
 
       procedure Covered_Pair
@@ -801,9 +809,10 @@ package body Lw.Place is
          end if;
       end Covered_Pair;
 
-      procedure Covered_Stub (P : in out Placer; W : Wire_Row; R : Two; Has_Points : Boolean; B : in out Bends) with
+      procedure Covered_Stub (P : in out Placer; W : Wire_Row; R : Two; Has_Points : Boolean) with
         Pre => Ctx
       is
+         B    : Bends := Blank_Bends;
          Done : Boolean;
       begin
          if Has_Points or else R.Points < Four_Points or else not R.Has_Dir or else R.N_Lengths /= R.Points - 2
@@ -811,10 +820,10 @@ package body Lw.Place is
          then
             return;
          end if;
-         Covered_Pair (P, W, R, 0, 1, B, Done);
-         if not Done then
-            Covered_Pair (P, W, R, 1, 0, B, Done);
-         end if;
+         for Swapped in Boolean loop
+            Covered_Pair (P, W, R, Tail_Of (Swapped), Head_Of (Swapped), B, Done);
+            exit when Done;
+         end loop;
       end Covered_Stub;
 
       function Shell_Face (Container : Rect; Ch : Boolean; Cross : I32; To_Exact : I32) return Maybe_Int with
@@ -968,10 +977,10 @@ package body Lw.Place is
          if Cs = 0 or else not Toward then
             return;
          end if;
-         Face_Pair (P, W, R, Ch, Cs, 0, 1, Done);
-         if not Done then
-            Face_Pair (P, W, R, Ch, Cs, 1, 0, Done);
-         end if;
+         for Swapped in Boolean loop
+            Face_Pair (P, W, R, Ch, Cs, Tail_Of (Swapped), Head_Of (Swapped), Done);
+            exit when Done;
+         end loop;
       end Container_Face_Stub;
 
       procedure Record_Tips (P : Placer; W : Wire_Row; Tree : Boolean) with
@@ -1071,7 +1080,7 @@ package body Lw.Place is
       is
          Sink : Maybe_Rect;
       begin
-         for K in Big (Pth.First) .. Big (Pth.First) + Big (Pth.Count) - 1 loop
+         for K in Node_Slot (Pth.First) .. Node_Slot (Pth.First) + Node_Slot (Pth.Count) - 1 loop
             if K < Nodes'Length then
                Push_Pt (P, Nodes (K).P);
             end if;
@@ -1111,7 +1120,6 @@ package body Lw.Place is
          T    : Lw.Wire_Build.Table_Place;
          R    : Two;
          Dec  : Boolean;
-         B    : Bends := Blank_Bends;
       begin
          Stub := False;
          if Big (W.Object) >= Objects'Length then
@@ -1134,7 +1142,7 @@ package body Lw.Place is
             Three_Point_Stub (P, W, R);
          end if;
          if P.N_Starts = 0 then
-            Covered_Stub (P, W, R, Pth.Kind = Points_Path, B);
+            Covered_Stub (P, W, R, Pth.Kind = Points_Path);
          end if;
          if P.N_Starts = 0 then
             Container_Face_Stub (P, W, R);

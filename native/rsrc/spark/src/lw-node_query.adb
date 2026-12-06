@@ -252,4 +252,10 @@ package body Lw.Node_Query is
       end loop;
    end Holders;
 
+   function Row_In (Objects : Object_Row_Array; V : U32) return Maybe_Row is
+     (if Objects'First = 0 and then Big (V) < Objects'Length then Big (V) else No_Row);
+
+   function Entry_Row (Objects : Object_Row_Array; List : Lw.Words; K : Big) return Maybe_Row is
+     (Row_In (Objects, List (K)));
+
 end Lw.Node_Query;

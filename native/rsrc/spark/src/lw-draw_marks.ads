@@ -28,7 +28,7 @@ is
       Wires     : Wire_Row_Array;
       Ends      : Wire_End_Row_Array;
       Visible   : Flag_Array;
-      Slots     : in out Draw_Slot_Array;
+      Slots     : out Draw_Slot_Array;
       Taken     : in out Meeting_Array;
       Ok        : out Boolean)
    with

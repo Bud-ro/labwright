@@ -1,5 +1,6 @@
 with Lw.Declared_Tags;
 with Lw.Graph_Query;
+with Lw.Spans; use Lw.Spans;
 
 package body Lw.Node_Match is
 
@@ -8,14 +9,9 @@ package body Lw.Node_Match is
    Name_Kind : constant U16 := 0;
    Typedef_Depth : constant := 8;
    Dot : constant U8 := Character'Pos ('.');
-   Upper_First : constant U8 := Character'Pos ('A');
-   Upper_Last : constant U8 := Character'Pos ('Z');
-   Case_Gap : constant U8 := Character'Pos ('a') - Character'Pos ('A');
    Letter_V : constant U8 := Character'Pos ('v');
    Letter_I : constant U8 := Character'Pos ('i');
    Letter_M : constant U8 := Character'Pos ('m');
-
-   function Lower (B : U8) return U8 is (if B in Upper_First .. Upper_Last then B + Case_Gap else B);
 
    function In_Pool (Pool : Bytes; S : Span) return Boolean is (Fits (Pool'Length, Big (S.First), Big (S.Len)));
 
@@ -32,22 +28,6 @@ package body Lw.Node_Match is
       return Name.Len >= 4 and then Lower (Pool (Stop - 4)) = Dot and then Lower (Pool (Stop - 3)) = Letter_V
         and then Lower (Pool (Stop - 2)) = Letter_I and then Lower (Pool (Stop - 1)) = Letter_M;
    end Ends_With_Vi;
-
-   function Same_Text (Pool : Bytes; A : Span; B : Span) return Boolean with
-     Pre => In_Pool (Pool, A) and then In_Pool (Pool, B)
-   is
-   begin
-      if A.Len /= B.Len then
-         return False;
-      end if;
-      for K in 0 .. Big (A.Len) - 1 loop
-         pragma Assert (Big (A.First) + K < Pool'Length and then Big (B.First) + K < Pool'Length);
-         if Lower (Pool (Big (A.First) + K)) /= Lower (Pool (Big (B.First) + K)) then
-            return False;
-         end if;
-      end loop;
-      return True;
-   end Same_Text;
 
    function Last_Name (Pool : Bytes; L : Link_Row; Parts : Link_Part_Row_Array; Texts : Text_Table) return Span with
      Pre  => Parts'First = 0,
@@ -100,7 +80,7 @@ package body Lw.Node_Match is
                pragma Loop_Invariant (Count <= K - Big (L.Links_First));
                if Links (K).Kind = Iuvi then
                   Last := Last_Name (Pool, Links (K), Parts, Texts);
-                  if Last.Len /= 0 and then Same_Text (Pool, Last, Name) then
+                  if Last.Len /= 0 and then Same_Bytes (Pool, Last, Name, True) then
                      Count := Count + 1;
                      if Found = None then
                         Found := U32 (K);

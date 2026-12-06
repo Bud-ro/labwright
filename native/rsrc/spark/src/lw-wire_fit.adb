@@ -181,7 +181,6 @@ package body Lw.Wire_Fit is
       Point_At : Point;
       Far      : Maybe_Rect;
    begin
-      Result := No_Fidelity;
       Try_Closed (R, E.Point (0), E.Strip (1), Out_B, Hit);
       Try_Closed (R, E.Alt (0), E.Strip (1), Out_B, Hit);
       Try_Closed (R, E.Point (0), E.Point (1), Out_B, Hit);

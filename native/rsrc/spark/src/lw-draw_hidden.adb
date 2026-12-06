@@ -10,12 +10,15 @@ package body Lw.Draw_Hidden is
    Far_Away : constant := 2 ** 30;
    Shown_Mask : constant U32 := 16#7fff_ffff#;
 
+   subtype Coord is Big range -Far_Away .. Far_Away;
+   subtype Side is Big range 0 .. 2 * Far_Away;
+
    type Box_Sum is record
-      Count  : Big;
-      Left   : Big;
-      Top    : Big;
-      Right  : Big;
-      Bottom : Big;
+      Count  : Length;
+      Left   : Coord;
+      Top    : Coord;
+      Right  : Coord;
+      Bottom : Coord;
    end record;
 
    function Empty_Sum return Box_Sum is ((0, Far_Away, Far_Away, -Far_Away, -Far_Away));
@@ -34,8 +37,7 @@ package body Lw.Draw_Hidden is
       or else Of_Class (Class, Event_Structure) or else Of_Class (Class, Stacked_Sequence));
 
    function Frame_Count (Objects : Object_Row_Array; R : Big) return Big with
-     Pre  => Has_Row (Objects, R),
-     Post => Frame_Count'Result in 0 .. Objects'Length
+     Pre => Has_Row (Objects, R)
    is
       Stop : constant Big := Child_End (Objects, R);
       C    : Big := R + 1;
@@ -107,9 +109,7 @@ package body Lw.Draw_Hidden is
       Cy2 : Big;
    begin
       for K in F .. Child_End (Objects, F) - 1 loop
-         pragma Loop_Invariant (Acc.Count <= K - F and then Acc.Left in -Far_Away .. Far_Away
-                                and then Acc.Top in -Far_Away .. Far_Away and then Acc.Right in -Far_Away .. Far_Away
-                                and then Acc.Bottom in -Far_Away .. Far_Away);
+         pragma Loop_Invariant (Acc.Count <= K - F);
          B := Bounds_Of (Objects, K);
          if B.Known and then Positive_Box (B.Box) then
             Cx2 := Big (B.Box.Left) + Big (B.Box.Right);
@@ -126,30 +126,30 @@ package body Lw.Draw_Hidden is
       return Acc;
    end Sum_Of;
 
-   function Overlaps (One : Box_Sum; Two : Box_Sum) return Boolean with
-     Pre => One.Left in -Far_Away .. Far_Away and then One.Right in -Far_Away .. Far_Away
-       and then One.Top in -Far_Away .. Far_Away and then One.Bottom in -Far_Away .. Far_Away
-       and then Two.Left in -Far_Away .. Far_Away and then Two.Right in -Far_Away .. Far_Away
-       and then Two.Top in -Far_Away .. Far_Away and then Two.Bottom in -Far_Away .. Far_Away
-   is
-      Ow : constant Big := Big'Min (One.Right, Two.Right) - Big'Max (One.Left, Two.Left);
-      Oh : constant Big := Big'Min (One.Bottom, Two.Bottom) - Big'Max (One.Top, Two.Top);
-      A1 : Big;
-      A2 : Big;
+   function Side_Of (Low : Coord; High : Coord) return Side is (Big'Max (0, High - Low));
+
+   function Product (A : Side; B : Side) return Big is (A * B);
+
+   function Area_Of (B : Box_Sum) return Big is (Product (Side_Of (B.Left, B.Right), Side_Of (B.Top, B.Bottom)));
+
+   function Overlaps (One : Box_Sum; Two : Box_Sum) return Boolean is
+      Ow    : constant Big := Big'Min (One.Right, Two.Right) - Big'Max (One.Left, Two.Left);
+      Oh    : constant Big := Big'Min (One.Bottom, Two.Bottom) - Big'Max (One.Top, Two.Top);
       Least : Big;
    begin
       if Ow <= 0 or else Oh <= 0 then
          return False;
       end if;
-      A1 := (One.Right - One.Left) * (One.Bottom - One.Top);
-      A2 := (Two.Right - Two.Left) * (Two.Bottom - Two.Top);
-      Least := Big'Min (A1, A2);
-      return Least > 0 and then Ow * Oh > Least / Overlap_Parts;
+      Least := Big'Min (Area_Of (One), Area_Of (Two));
+      return Least > 0 and then Product (Ow, Oh) > Least / Overlap_Parts;
    end Overlaps;
 
    Max_Frames : constant := 1024;
 
-   type Sum_Array is array (Big range 0 .. Max_Frames - 1) of Box_Sum;
+   subtype Frame_Slot is Big range 0 .. Max_Frames - 1;
+   subtype Frame_Total is Big range 0 .. Max_Frames;
+
+   type Sum_Array is array (Frame_Slot) of Box_Sum;
 
    procedure Guess_Shown
      (Objects : Object_Row_Array; Hidden : in out Flag_Array; R : Big; Box : Rect; N : Big)
@@ -159,13 +159,14 @@ package body Lw.Draw_Hidden is
    is
       Sums        : Sum_Array := [others => Empty_Sum];
       F           : Maybe_Row;
-      Candidates  : Big := 0;
-      Single      : Big := 0;
+      Candidates  : Frame_Total := 0;
+      Single      : Frame_Slot := 0;
       Overlapping : Boolean := False;
-      Fullest     : Big := 0;
+      Fullest     : Frame_Slot := 0;
       First       : Boolean := True;
    begin
       for I in 0 .. N - 1 loop
+         pragma Loop_Invariant (Candidates <= I);
          F := Nth_Frame (Objects, R, I);
          if F /= No_Row then
             Sums (I) := Sum_Of (Objects, F, Box);
@@ -293,7 +294,7 @@ package body Lw.Draw_Hidden is
    is
       First    : Maybe_Rect;
       Box      : Maybe_Rect;
-      Count    : Natural;
+      Count    : Natural range 0 .. 2;
       Distinct : Boolean;
       Start    : Big;
    begin
@@ -307,7 +308,6 @@ package body Lw.Draw_Hidden is
             Distinct := False;
             Start := Big (Wires (W).Ends_First);
             for K in Start .. Start + Big (Wires (W).Ends_Count) - 1 loop
-               pragma Loop_Invariant (Count <= Natural (K - Start));
                if Ends (K).Object /= None and then Big (Ends (K).Object) < Objects'Length then
                   Box := Visible_Box (Pool, Objects, Facts, Attach_Of, Predates, Hidden, Big (Ends (K).Object));
                   if Box.Known then
@@ -318,11 +318,13 @@ package body Lw.Draw_Hidden is
                      else
                         First := Box;
                      end if;
-                     Count := Count + 1;
+                     if Count < 2 then
+                        Count := Count + 1;
+                     end if;
                   end if;
                end if;
             end loop;
-            Visible (W) := Count >= 2 and then Distinct;
+            Visible (W) := Count = 2 and then Distinct;
          end if;
       end loop;
    end Visible_Wires;
