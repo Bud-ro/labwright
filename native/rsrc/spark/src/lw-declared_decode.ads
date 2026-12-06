@@ -7,7 +7,7 @@ package Lw.Declared_Decode with
   Always_Terminates
 is
 
-   type Outcome is (Unknown_Tag, Decoded, Faulted, Needs_Pool, No_Room);
+   type Outcome is (Unknown_Tag, Decoded, Faulted, Needs_Pool, Needs_Walk, No_Room);
 
    type Version_Context is record
       Known : Boolean;
@@ -27,6 +27,25 @@ is
 
    procedure Set_Field (Image : in out Row_Image; T : Table_Id; Slot : Natural; Value : U32) with
      Global => null;
+
+   procedure Set_Span_Field (Image : in out Row_Image; T : Table_Id; Slot : Natural; Value : Span) with
+     Global => null;
+
+   procedure Set_Rows (Image : in out Row_Image; T : Table_Id; Slot : Natural; First : Big; Count : Big) with
+     Global => null;
+
+   function Blank_Of (T : Table_Id; Section : U32; Form : U32) return Row_Image with
+     Global => null;
+
+   procedure Push
+     (Store  : in out Bytes;
+      Where  : in out Region_Map;
+      T      : Stored;
+      Image  : Row_Image;
+      Row    : out Big;
+      Result : out Outcome)
+   with
+     Post => Row in 0 .. U32_Last;
 
    procedure Decode
      (Tag     : U32;

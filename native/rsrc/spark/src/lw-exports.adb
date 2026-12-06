@@ -566,6 +566,7 @@ package body Lw.Exports is
        and then Counts.Text_Count <= Big (Text_Cap) and then Counts.Deviation_Count <= Big (Deviation_Cap)
        and then Counts.Pending_Count <= Big (Type_Cap)
        and then Typed.Pools <= Big (Pool_Cap) and then Typed.Faults <= Big (Fault_Cap)
+       and then Typed.Maps <= Big (Map_Cap) and then Typed.Entries <= Big (Entry_Cap)
        and then Typed.Opaques <= Big (Opaque_Count)
    is
    begin
@@ -626,6 +627,10 @@ package body Lw.Exports is
       Type_Dev         : in out All_Words;
       Pools            : in out All_Pools;
       Pool_Cap         : U64;
+      Maps             : All_Maps;
+      Map_Cap          : U64;
+      Entries          : All_Entries;
+      Entry_Cap        : U64;
       Faults           : in out All_Faults;
       Fault_Cap        : U64;
       Dropped          : in out All_Bytes;
@@ -650,6 +655,8 @@ package body Lw.Exports is
        and then Counts.Text_Count <= Big (Text_Cap) and then Counts.Deviation_Count <= Big (Deviation_Cap)
        and then Counts.Pending_Count <= Big (Type_Cap)
        and then Typed.Pools <= Big (Pool_Cap) and then Typed.Faults <= Big (Fault_Cap)
+       and then Counted (Map_Cap) and then Counted (Entry_Cap)
+       and then Typed.Maps <= Big (Map_Cap) and then Typed.Entries <= Big (Entry_Cap)
        and then Typed.Opaques <= Big (Opaque_Count)
    is
       Lay : Lw.Store.Region_Map;
@@ -674,6 +681,8 @@ package body Lw.Exports is
          Pend_End (0 .. Last_Of (Type_Cap)),
          Type_Dev (0 .. Last_Of (Type_Cap)),
          Pools (0 .. Last_Of (Pool_Cap)),
+         Maps (0 .. Last_Of (Map_Cap)),
+         Entries (0 .. Last_Of (Entry_Cap)),
          Faults (0 .. Last_Of (Fault_Cap)),
          Dropped (0 .. Last_Of (Opaque_Count)),
          Renumber (0 .. Last_Of (Opaque_Count)),
@@ -769,7 +778,8 @@ package body Lw.Exports is
          Declared_Step
            (Sections, Section_Count, Opaques, Opaque_Count, Pool, Pool_Len, Scratch, Echo, Scratch_Cap, Type_Rows,
             Type_Cap, Word_Rows, Word_Cap, Text_Rows, Text_Cap, Deviations, Deviation_Cap, Pend_Row, Pend_At, Pend_End,
-            Type_Dev, Pools, Pool_Cap, Faults, Fault_Cap, Dropped, Renumber, Store, Store_Len, Where, File_Kind, Inner,
+            Type_Dev, Pools, Pool_Cap, Maps, Map_Cap, Entries, Entry_Cap, Faults, Fault_Cap, Dropped, Renumber, Store,
+            Store_Len, Where, File_Kind, Inner,
             Inner_Len, Version, Counts, Typed, Result, Fine);
          if not Fine then
             State := Build_Code (Build.No_Room);

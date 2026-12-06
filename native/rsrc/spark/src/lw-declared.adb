@@ -6,6 +6,9 @@ with Lw.Declared_Encode;  use Lw.Declared_Encode;
 with Lw.Declared_Tags;    use Lw.Declared_Tags;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
 with Lw.Links;
+with Lw.Flattened;        use Lw.Flattened;
+with Lw.Data_Space;
+with Lw.Bare_Tags;
 
 package body Lw.Declared is
 
@@ -30,6 +33,23 @@ package body Lw.Declared is
 
    function Pictured (Tag : U32) return Boolean is (Tag = Dsim or else Tag = Mngi);
 
+   function Entry_Bound (Sections : Section_Table; Opaques : Opaque_Table) return Big with
+     Post => Entry_Bound'Result in 0 .. U32_Last
+   is
+      Bound : Big := 0;
+      Head  : Big;
+   begin
+      for R in Sections'Range loop
+         pragma Loop_Invariant (Bound in 0 .. U32_Last);
+         Head := Big (Sections (R).Head);
+         if Sections (R).Tag = Tag_Tm80 and then Sections (R).Body_Table = Code (T_Opaque) and then Head < Opaques'Length
+         then
+            Bound := Big'Max (Bound, Big (Opaques (Head).Content.Len) / Half + 1);
+         end if;
+      end loop;
+      return Bound;
+   end Entry_Bound;
+
    procedure Room (Sections : Section_Table; Opaques : Opaque_Table; Need : out Need_Table; Widest : out Big) is
       Tag  : U32;
       Len  : Big;
@@ -43,6 +63,7 @@ package body Lw.Declared is
       begin
          Need (T) := Big'Min (Need (T) + By, U32_Last);
       end More;
+      Map_Bound : constant Big := Entry_Bound (Sections, Opaques);
    begin
       Need := [others => 0];
       Widest := 0;
@@ -76,6 +97,17 @@ package body Lw.Declared is
                More (T_Type, Len / Half + 1);
                More (T_Deviation, Len / Half + 1);
                More (T_Type_Pool, 1);
+            end if;
+            if Tag = Lw.Data_Space.Tag_Dfds then
+               More (T_Data_Space, 1);
+               More (T_Data_Slot, Map_Bound);
+               More (T_Type, Len / Half + 1);
+               More (T_Word, Len / Half + 1);
+               More (T_Text, Len + 1);
+               More (T_Deviation, Len / Half + 1);
+            end if;
+            if Tag = Vits or else Tag = Bdts then
+               More (T_Word, Len / Half + 1);
             end if;
             if Lw.Links.Is_Link (Tag) then
                More (T_Word, Len / Half + 1);
@@ -166,6 +198,8 @@ package body Lw.Declared is
       end if;
       if S_Row.Body_Table = Code (T_Link_List) then
          Lw.Links.Encode (Big (S_Row.Head), Pool, Words, Texts, Store, Where, Deviations, Base, Target, Marks, S);
+      elsif S_Row.Body_Table = Code (T_Data_Space) then
+         Lw.Data_Space.Encode (Big (S_Row.Head), Pool, Store, Where, Base, Target, Marks, S);
       else
          Encode (Table_Id'Val (S_Row.Body_Table), Big (S_Row.Head), Pool, Words, Texts, Store, Where, Types, Deviations,
                  Type_Dev, Pools, Base, Target, Marks, S);
@@ -346,6 +380,7 @@ package body Lw.Declared is
       Typed : in out Typed_Counts;
       State : in out Status;
       Own : Version_Context;
+      Steps : in out Step_Count;
       R : Big)
    with
      Pre  => R in Sections'Range
@@ -381,6 +416,7 @@ package body Lw.Declared is
       No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
       Diff     : Big;
       Probe    : Section_Row;
+      V        : constant Version_Context := Governing (Sections, R, Own, File_Kind, Inner);
    begin
       if State /= Ok or else Head >= Typed.Opaques or else Head >= Dropped'Length then
          return;
@@ -396,8 +432,7 @@ package body Lw.Declared is
          Saved (T) := Count (Where, T);
       end loop;
       F := (Words => Counts.Word_Count, Texts => Counts.Text_Count);
-      Decode (Sections (R).Tag, Pool, Lo, Len, U32 (R), Governing (Sections, R, Own, File_Kind, Inner),
-              Words, Texts, Store, Where, F, Head_T, Row, Result, Inline);
+      Decode (Sections (R).Tag, Pool, Lo, Len, U32 (R), V, Words, Texts, Store, Where, F, Head_T, Row, Result, Inline);
       Counts.Word_Count := F.Words;
       Counts.Text_Count := F.Texts;
       case Result is
@@ -456,6 +491,26 @@ package body Lw.Declared is
                return;
             end if;
             Head_T := T_Type_Ref;
+         when Needs_Walk =>
+            for I in 0 .. Len - 1 loop
+               Scratch (I) := Pool (Lo + I);
+            end loop;
+            Lw.Bare_Tags.Decode
+              (Scratch (0 .. Len - 1), Pool,
+               (Base => Lo, Section => U32 (R), Diagram => Sections (R).Tag = Bdts, Version => V.Value), Types, Words,
+               Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Steps, Store, Where, Row, Result);
+            case Result is
+               when No_Room =>
+                  State := No_Room;
+                  return;
+               when Decoded =>
+                  Head_T := T_Tag_Store;
+               when others =>
+                  Restore (Where, Saved);
+                  Counts := Mark;
+                  Add_Fault (Faults, Typed, R, 0, Declared_Undecoded, State);
+                  return;
+            end case;
          when Decoded =>
             null;
       end case;
@@ -542,6 +597,202 @@ package body Lw.Declared is
       end loop;
    end Link_Pass;
 
+   function Ordinal (Sections : Section_Table; R : Big) return Big with
+     Pre  => R in Sections'Range,
+     Post => Ordinal'Result in 0 .. R
+   is
+      K : Big := 0;
+   begin
+      while K < R and then Sections (R - K - 1).Tag = Sections (R).Tag loop
+         pragma Loop_Invariant (K in 0 .. R - 1);
+         pragma Loop_Variant (Increases => K);
+         K := K + 1;
+      end loop;
+      return K;
+   end Ordinal;
+
+   function Map_Of (Sections : Section_Table; Maps : Map_Table; R : Big) return Big with
+     Pre  => R in Sections'Range,
+     Post => Map_Of'Result = -1 or else Map_Of'Result in Maps'Range
+   is
+      Found : Big := -1;
+      K     : constant Big := Ordinal (Sections, R);
+      Owner : Big;
+   begin
+      for M in Maps'Range loop
+         pragma Loop_Invariant (Found = -1 or else Found in Maps'First .. M - 1);
+         Owner := Big (Maps (M).Section);
+         if Owner < Sections'Length and then Ordinal (Sections, Owner) = K then
+            Found := M;
+         end if;
+      end loop;
+      return Found;
+   end Map_Of;
+
+   procedure Try_Data_Space
+     (Sections : in out Section_Table;
+      Opaques : Opaque_Table;
+      Pool : Bytes;
+      Scratch : in out Bytes;
+      Echo : in out Bytes;
+      Types : in out Type_Table;
+      Words : in out Word_Table;
+      Texts : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row : in out Lw.Words;
+      Pend_At : in out Lw.Words;
+      Pend_End : in out Lw.Words;
+      Type_Dev : Lw.Words;
+      Pools : Pool_Table;
+      Maps : Map_Table;
+      Entries : Entry_Table;
+      Faults : in out Fault_Table;
+      Dropped : in out Bytes;
+      Store : in out Bytes;
+      Where : in out Region_Map;
+      Counts : in out Tables;
+      Typed : in out Typed_Counts;
+      State : in out Status;
+      Own : Version_Context;
+      Steps : in out Step_Count;
+      R : Big)
+   with
+     Pre  => R in Sections'Range
+       and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
+       and then Typed.Opaques <= Opaques'Length,
+     Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Typed.Opaques = Typed'Old.Opaques
+   is
+      Head     : constant Big := Big (Sections (R).Head);
+      Map      : constant Big := Map_Of (Sections, Maps, R);
+      Content  : Span;
+      Lo       : Big;
+      Len      : Big;
+      Owner    : Big;
+      Mark     : constant Tables := Counts;
+      Saved    : Marks_Of;
+      Row      : Big;
+      Stop     : Big;
+      Result   : Lw.Data_Space.Outcome;
+      S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+      Diff     : Big;
+      Probe    : Section_Row;
+   begin
+      if State /= Ok or else Head >= Typed.Opaques or else Head >= Dropped'Length then
+         return;
+      end if;
+      Owner := (if Map >= 0 then Big (Maps (Map).Pool) else -1);
+      if not Own.Known or else Owner not in 0 .. Typed.Pools - 1 then
+         Add_Fault (Faults, Typed, R, 0, Data_Space_No_Context, State);
+         return;
+      end if;
+      Content := Opaques (Head).Content;
+      Lo := Big (Content.First);
+      Len := Big (Content.Len);
+      if not Fits (Pool'Length, Lo, Len) or else Len > Scratch'Length or else Len > Echo'Length then
+         State := No_Room;
+         return;
+      end if;
+      for I in 0 .. Len - 1 loop
+         Scratch (I) := Pool (Lo + I);
+      end loop;
+      for T in Stored loop
+         Saved (T) := Count (Where, T);
+      end loop;
+      Lw.Data_Space.Decode
+        (Scratch (0 .. Len - 1), Pool, Lo, U32 (R), (Map => Maps (Map), Pool => Pools (Owner), Version => Own.Value),
+         Entries, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Steps,
+         Store, Where, Row, Stop, Result);
+      case Result is
+         when Lw.Data_Space.No_Room =>
+            State := No_Room;
+            return;
+         when Lw.Data_Space.Undecoded =>
+            Restore (Where, Saved);
+            Counts := Mark;
+            Add_Fault (Faults, Typed, R, 0, Data_Space_Undecoded, State);
+            return;
+         when Lw.Data_Space.Decoded =>
+            null;
+      end case;
+      if Row not in 0 .. U32_Last then
+         State := No_Room;
+         return;
+      end if;
+      Probe := Sections (R);
+      Probe.Body_Table := Code (T_Data_Space);
+      Probe.Head := U32 (Row);
+      Encode_Body
+        (Probe, Pool, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
+         Types (0 .. Counts.Type_Count - 1), Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
+         Pools (0 .. Typed.Pools - 1), 0, Echo (0 .. Len - 1), No_Marks, S);
+      Diff := 0;
+      while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Pool (Lo + Diff) loop
+         pragma Loop_Invariant (Diff in 0 .. Len - 1);
+         pragma Loop_Variant (Increases => Diff);
+         Diff := Diff + 1;
+      end loop;
+      if not S.Ok or else S.Pos /= Len or else Diff /= Len or else No_Marks (0).Len /= 0 then
+         Restore (Where, Saved);
+         Counts := Mark;
+         Add_Fault (Faults, Typed, R, Diff, Reencode_Differs, State);
+         return;
+      end if;
+      Sections (R).Body_Table := Code (T_Data_Space);
+      Sections (R).Head := U32 (Row);
+      Dropped (Head) := 1;
+      if Stop >= 0 then
+         Add_Fault (Faults, Typed, R, Stop, Data_Space_Stopped, State);
+      end if;
+   end Try_Data_Space;
+
+   procedure Data_Space_Pass
+     (Sections : in out Section_Table;
+      Opaques : Opaque_Table;
+      Pool : Bytes;
+      Scratch : in out Bytes;
+      Echo : in out Bytes;
+      Types : in out Type_Table;
+      Words : in out Word_Table;
+      Texts : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row : in out Lw.Words;
+      Pend_At : in out Lw.Words;
+      Pend_End : in out Lw.Words;
+      Type_Dev : Lw.Words;
+      Pools : Pool_Table;
+      Maps : Map_Table;
+      Entries : Entry_Table;
+      Faults : in out Fault_Table;
+      Dropped : in out Bytes;
+      Store : in out Bytes;
+      Where : in out Region_Map;
+      Counts : in out Tables;
+      Typed : in out Typed_Counts;
+      State : in out Status;
+      Own : Version_Context;
+      Steps : in out Step_Count)
+   with
+     Pre  => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
+       and then Typed.Opaques <= Opaques'Length,
+     Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Typed.Opaques = Typed'Old.Opaques
+   is
+   begin
+      for R in Sections'Range loop
+         pragma Loop_Invariant (Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+                                and then Typed.Opaques = Typed'Loop_Entry.Opaques);
+         if Sections (R).Body_Table = Code (T_Opaque) and then Sections (R).Tag = Lw.Data_Space.Tag_Dfds then
+            Try_Data_Space (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
+                            Pend_End, Type_Dev, Pools, Maps, Entries, Faults, Dropped, Store, Where, Counts, Typed,
+                            State, Own, Steps, R);
+         end if;
+      end loop;
+   end Data_Space_Pass;
+
    procedure Declared_Pass
      (Sections : in out Section_Table;
       Opaques : Opaque_Table;
@@ -566,7 +817,8 @@ package body Lw.Declared is
       Counts : in out Tables;
       Typed : in out Typed_Counts;
       State : in out Status;
-      Own : Version_Context)
+      Own : Version_Context;
+      Steps : Step_Count)
    with
      Pre  => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
@@ -574,12 +826,13 @@ package body Lw.Declared is
      Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Typed.Opaques = Typed'Old.Opaques
    is
+      Left : Step_Count := Steps;
    begin
       for R in Sections'Range loop
          pragma Loop_Invariant (Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
                                 and then Typed.Opaques = Typed'Loop_Entry.Opaques);
          if Sections (R).Body_Table = Code (T_Opaque) then
-            Try_Declared (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own, R);
+            Try_Declared (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own, Left, R);
          end if;
       end loop;
    end Declared_Pass;
@@ -627,6 +880,8 @@ package body Lw.Declared is
       Pend_End   : in out Lw.Words;
       Type_Dev   : in out Lw.Words;
       Pools      : in out Pool_Table;
+      Maps       : Map_Table;
+      Entries    : Entry_Table;
       Faults     : in out Fault_Table;
       Dropped    : in out Bytes;
       Renumber   : in out Lw.Words;
@@ -639,7 +894,10 @@ package body Lw.Declared is
       Typed      : in out Typed_Counts;
       State      : in out Status)
    is
-      Own : constant Version_Context := Own_Version (Sections, Opaques (0 .. Typed.Opaques - 1), Pool);
+      Own         : constant Version_Context := Own_Version (Sections, Opaques (0 .. Typed.Opaques - 1), Pool);
+      Map_Count   : constant Length := Typed.Maps;
+      Entry_Count : constant Length := Typed.Entries;
+      Steps       : Step_Count := Max_Steps;
    begin
       Put_Version (Version, Own);
       if Typed.Opaques > Dropped'Length or else Typed.Opaques > Renumber'Length then
@@ -651,8 +909,12 @@ package body Lw.Declared is
       end loop;
       Link_Pass (Sections, Opaques, Pool, Echo, Types, Words, Texts, Deviations, Pend_Row, Type_Dev, Pools, Faults,
                  Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own);
+      Data_Space_Pass (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
+                       Pend_End, Type_Dev, Pools, Maps (0 .. Map_Count - 1), Entries (0 .. Entry_Count - 1), Faults,
+                       Dropped, Store, Where, Counts, Typed, State, Own, Steps);
       Declared_Pass (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
-                     Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own);
+                     Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own, Steps);
+      pragma Assert (Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed));
       if State /= Ok then
          return;
       end if;

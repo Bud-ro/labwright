@@ -41,9 +41,7 @@ package body Lw.Declared_Decode is
       return 0;
    end Field_Of;
 
-   procedure Set_Span_Field (Image : in out Row_Image; T : Table_Id; Slot : Natural; Value : Span) with
-     Global => null
-   is
+   procedure Set_Span_Field (Image : in out Row_Image; T : Table_Id; Slot : Natural; Value : Span) is
       Ps : constant Place_Desc := Places (T);
    begin
       if Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Slot).Offset, Span_Size) then
@@ -51,9 +49,7 @@ package body Lw.Declared_Decode is
       end if;
    end Set_Span_Field;
 
-   procedure Set_Rows (Image : in out Row_Image; T : Table_Id; Slot : Natural; First : Big; Count : Big) with
-     Global => null
-   is
+   procedure Set_Rows (Image : in out Row_Image; T : Table_Id; Slot : Natural; First : Big; Count : Big) is
       Ps : constant Place_Desc := Places (T);
    begin
       if Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Slot).Offset, Span_Size) and then First in 0 .. U32_Last
@@ -64,9 +60,7 @@ package body Lw.Declared_Decode is
       end if;
    end Set_Rows;
 
-   function Blank_Of (T : Table_Id; Section : U32; Form : U32) return Row_Image with
-     Global => null
-   is
+   function Blank_Of (T : Table_Id; Section : U32; Form : U32) return Row_Image is
       Image : Row_Image := Blank;
    begin
       Set_Field (Image, T, Section_Slot, Section);
@@ -85,8 +79,6 @@ package body Lw.Declared_Decode is
       Image  : Row_Image;
       Row    : out Big;
       Result : out Outcome)
-   with
-     Post => Row in 0 .. U32_Last
    is
       Ok : Boolean;
    begin
@@ -559,7 +551,7 @@ package body Lw.Declared_Decode is
       V := Version.Value and Version_Mask;
       Frame := (if V >= Version_15_0 then Length_Framed elsif V >= Version_8_0 then Bare else Self_Length);
       if Frame = Bare then
-         Result := Faulted;
+         Result := Needs_Walk;
          return;
       end if;
       Set_Field (Image, T_Tag_Store, Tag_Framing_Slot, Form_Code (Framing'Pos (Frame)));
