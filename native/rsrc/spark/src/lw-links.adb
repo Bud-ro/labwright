@@ -1185,7 +1185,7 @@ package body Lw.Links is
 
    procedure Try_Place
      (Pool       : Bytes;
-      C          : in out Cursor;
+      Start      : Cursor;
       Section    : U32;
       Place      : Big;
       Library    : Boolean;
@@ -1200,21 +1200,22 @@ package body Lw.Links is
       Stop_At    : out Big;
       Result     : out Outcome)
    with
-     Pre  => Inv (Pool, C, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
-       and then Place in Count_Len .. C.Len and then C.Len >= Min_Len,
-     Post => Inv (Pool, C, Words, Texts, F) and then Same (C'Old, C) and then Dev_Count in 0 .. Deviations'Length
+     Pre  => Inv (Pool, Start, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
+       and then Place in Count_Len .. Start.Len and then Start.Len >= Min_Len,
+     Post => Fits_Out (Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
    is
+      C       : Cursor := Start;
       M       : constant Marks_Of := Mark_Now (Where, F);
-      Entries : constant Big := Be32_At (Pool, C, Place - Count_Len);
+      Entries : constant Big := Be32_At (Pool, Start, Place - Count_Len);
       Links_0 : constant Length := Count (Where, T_Link);
       Done    : Big;
       Stop    : Big;
       Found   : Boolean;
       Image   : Row_Image := Blank;
       Words_0 : Length;
-      Name_Len : constant Big := Byte_At (Pool, C, Name_At);
+      Name_Len : constant Big := Byte_At (Pool, Start, Name_At);
       Index   : Length;
-      Last    : constant Big := C.Len - Terminator_Len;
+      Last    : constant Big := Start.Len - Terminator_Len;
       Ok      : Boolean;
    begin
       Row := 0;
@@ -1229,7 +1230,6 @@ package body Lw.Links is
       end if;
       if not Found then
          Restore (Pool, C, Words, Texts, Where, F, M);
-         C.Stopped := False;
          return;
       end if;
       Set_Field (Image, T_Link_List, Section_Slot, Section);
@@ -1288,7 +1288,7 @@ package body Lw.Links is
       Stop_At    : out Big;
       Result     : out Outcome)
    is
-      C          : Cursor :=
+      C          : constant Cursor :=
         (Lo => Lo, Len => Len, At_Pos => 0, First_Part => 0, Stopped => False, Room => True, Padded => False,
          V => Version_Of (Version));
       Name_Len   : Big;
