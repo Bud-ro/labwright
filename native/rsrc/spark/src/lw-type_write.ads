@@ -16,7 +16,7 @@ is
       Mark_Count : Big;
    end record;
 
-   function Sound (S : Sink; Marks : Extent_Table) return Boolean is
+   function Sound (S : Sink; Marks : Extent_Array) return Boolean is
      (S.Pos in 0 .. Pos_Cap and then S.Mark_Count in 0 .. Marks'Length);
 
    procedure Put (Target : in out Bytes; S : in out Sink; Value : U8) with
