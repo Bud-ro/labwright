@@ -1163,4 +1163,202 @@ package body Lw.Exports is
       Lw.Catalogue.Fill_Pool (Pool);
    end Catalogue;
 
+   procedure Scratch_Sizes (Sizes : in out All_Words) is
+   begin
+      Derived_Calls.Scratch_Sizes (Sizes);
+   end Scratch_Sizes;
+
+   procedure Objects
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Heaps            : All_Heaps;
+      Heap_Count       : U64;
+      Records          : All_Records;
+      Record_Count     : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Object_Rows      : in out Derived_Calls.All_Objects;
+      Reference_Rows   : in out Derived_Calls.All_References;
+      Work             : in out Derived_Calls.All_Work;
+      Scopes           : in out Derived_Calls.All_Scopes;
+      Key              : in out All_Keys;
+      Order            : in out All_Words;
+      Cap              : U64;
+      Object_Count     : out U64;
+      Reference_Count  : out U64;
+      State            : out U32)
+   is
+   begin
+      Derived_Calls.Objects
+        (Sections, Section_Count, Heaps, Heap_Count, Records, Record_Count, Pool, Pool_Len, Word_Rows, Word_Count,
+         Type_Rows, Type_Count, Pools, Pool_Count, Heap_Types, Heap_Types_Count, Object_Rows, Reference_Rows, Work,
+         Scopes, Key, Order, Cap, Object_Count, Reference_Count, State);
+   end Objects;
+
+   procedure Text_Bound (Records : All_Records; Record_Count : U64; Bound : out U64) is
+   begin
+      Derived_Calls.Text_Bound (Records, Record_Count, Bound);
+   end Text_Bound;
+
+   procedure Texts
+     (Sections          : All_Sections;
+      Section_Count     : U64;
+      Heaps             : All_Heaps;
+      Heap_Count        : U64;
+      Records           : All_Records;
+      Record_Count      : U64;
+      Pool              : All_Bytes;
+      Pool_Len          : U64;
+      Object_Rows       : Derived_Calls.All_Objects;
+      Object_Count      : U64;
+      Font_Tables       : Derived_Calls.All_Font_Tables;
+      Font_Table_Count  : U64;
+      Fonts             : Derived_Calls.All_Fonts;
+      Font_Count        : U64;
+      Work              : in out Derived_Calls.All_Text_Work;
+      Found             : in out Derived_Calls.All_Found;
+      Key               : in out All_Keys;
+      Order             : in out All_Words;
+      Found_Cap         : U64;
+      Runs              : in out Derived_Calls.All_Runs;
+      Scopes            : in out Derived_Calls.All_Text_Scopes;
+      Run_Cap           : U64;
+      Texts_Out         : in out Derived_Calls.All_Object_Texts;
+      Labels_Out        : in out Derived_Calls.All_Labels;
+      Runs_Out          : in out Derived_Calls.All_Text_Runs;
+      Text_Count        : out U64;
+      Label_Count       : out U64;
+      Run_Count         : out U64;
+      State             : out U32)
+   is
+   begin
+      Derived_Calls.Texts
+        (Sections, Section_Count, Heaps, Heap_Count, Records, Record_Count, Pool, Pool_Len, Object_Rows, Object_Count,
+         Font_Tables, Font_Table_Count, Fonts, Font_Count, Work, Found, Key, Order, Found_Cap, Runs, Scopes, Run_Cap,
+         Texts_Out, Labels_Out, Runs_Out, Text_Count, Label_Count, Run_Count, State);
+   end Texts;
+
+   procedure View_Bound
+     (Type_Rows : All_Types; Type_Count : U64; Word_Rows : All_Word_Rows; Word_Count : U64; Bound : out U64)
+   is
+   begin
+      Derived_Calls.View_Bound
+        (Type_Rows, Type_Count, Word_Rows, Word_Count, Bound);
+   end View_Bound;
+
+   procedure Type_Views
+     (Type_Rows    : All_Types;
+      Type_Count   : U64;
+      Word_Rows    : All_Word_Rows;
+      Word_Count   : U64;
+      Pools        : All_Pools;
+      Pool_Count   : U64;
+      Views        : in out Derived_Calls.All_Views;
+      Members      : in out Derived_Calls.All_Members;
+      Member_Cap   : U64;
+      Member_Count : out U64;
+      State        : out U32)
+   is
+   begin
+      Derived_Calls.Type_Views
+        (Type_Rows, Type_Count, Word_Rows, Word_Count, Pools, Pool_Count, Views, Members, Member_Cap,
+         Member_Count, State);
+   end Type_Views;
+
+   procedure Link_Bound
+     (Links      : Derived_Calls.All_Links;
+      Link_Count : U64;
+      Parts      : Derived_Calls.All_Link_Parts;
+      Part_Count : U64;
+      Paths      : out U64;
+      Components : out U64)
+   is
+   begin
+      Derived_Calls.Link_Bound
+        (Links, Link_Count, Parts, Part_Count, Paths, Components);
+   end Link_Bound;
+
+   procedure Link_Rows
+     (Links      : Derived_Calls.All_Links;
+      Link_Count : U64;
+      Parts      : Derived_Calls.All_Link_Parts;
+      Part_Count : U64;
+      Pool       : All_Bytes;
+      Pool_Len   : U64;
+      Names      : in out Derived_Calls.All_Link_Names;
+      Paths      : in out Derived_Calls.All_Link_Paths;
+      Path_Cap   : U64;
+      Texts      : in out All_Text_Rows;
+      Text_Cap   : U64;
+      Path_Count : out U64;
+      Text_Count : out U64;
+      State      : out U32)
+   is
+   begin
+      Derived_Calls.Link_Rows
+        (Links, Link_Count, Parts, Part_Count, Pool, Pool_Len, Names, Paths, Path_Cap, Texts, Text_Cap,
+         Path_Count, Text_Count, State);
+   end Link_Rows;
+
+   procedure Library_Bound
+     (Sections      : All_Sections;
+      Section_Count : U64;
+      Blocks        : Derived_Calls.All_Blocks;
+      Block_Count   : U64;
+      Bound         : out U64)
+   is
+   begin
+      Derived_Calls.Library_Bound
+        (Sections, Section_Count, Blocks, Block_Count, Bound);
+   end Library_Bound;
+
+   procedure Summary
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Heaps            : All_Heaps;
+      Heap_Count       : U64;
+      Records          : All_Records;
+      Record_Count     : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Versions         : Derived_Calls.All_Versions;
+      Version_Count    : U64;
+      Font_Tables      : Derived_Calls.All_Font_Tables;
+      Font_Table_Count : U64;
+      Fonts            : Derived_Calls.All_Fonts;
+      Font_Count       : U64;
+      Blocks           : Derived_Calls.All_Blocks;
+      Block_Count      : U64;
+      Link_Lists       : Derived_Calls.All_Link_Lists;
+      Link_List_Count  : U64;
+      Object_Rows      : Derived_Calls.All_Objects;
+      Object_Count     : U64;
+      Link_Texts       : All_Text_Rows;
+      Link_Text_Count  : U64;
+      Summary_Out      : out Derived_Calls.One_Summary;
+      Texts_Out        : in out All_Text_Rows;
+      Text_Cap         : U64;
+      Text_Made        : out U64;
+      State            : out U32)
+   is
+   begin
+      Derived_Calls.Summary
+        (Sections, Section_Count, Heaps, Heap_Count, Records, Record_Count, Pool, Pool_Len, Text_Rows,
+         Text_Count, Type_Rows, Type_Count, Versions, Version_Count, Font_Tables, Font_Table_Count, Fonts,
+         Font_Count, Blocks, Block_Count, Link_Lists, Link_List_Count, Object_Rows, Object_Count,
+         Link_Texts, Link_Text_Count, Summary_Out, Texts_Out, Text_Cap, Text_Made, State);
+   end Summary;
+
 end Lw.Exports;

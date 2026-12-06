@@ -680,6 +680,16 @@ static void declared_sections(void) {
   int marked = 0;
   for (uint32_t i = 0; i < ne; i++) marked += ex[i].table == LW_T_TEXT && ex[i].field == LW_NO_FIELD;
   EXPECT(marked == 2);
+  uint32_t no = 1, nl = 1, ns = 0, nd = 0;
+  lw_rows(d, LW_T_OBJECT, &no);
+  lw_rows(d, LW_T_LABEL, &nl);
+  const lw_summary *sum = lw_rows(d, LW_T_SUMMARY, &ns);
+  const lw_text *dt = lw_rows(d, LW_T_DERIVED_TEXT, &nd);
+  EXPECT(no == 0 && nl == 0 && ns == 1 && sum[0].diagram == LW_NONE && sum[0].panel == LW_NONE &&
+         sum[0].version == LW_NONE && sum[0].title.len == 3 && memcmp(pool + sum[0].title.at, "abc", 3) == 0);
+  EXPECT(sum[0].libraries_first == 0 && sum[0].libraries_count == 2 && nd == 2 && dt[1].text.len == 2 &&
+         memcmp(pool + dt[1].text.at, "yz", 2) == 0);
+  EXPECT(sum[0].text_encoding == LW_ENCODING_WINDOWS_1252 && sum[0].text_encoding_basis == LW_ENCODING_BASIS_ASCII);
   lw_edit *e = NULL;
   lw_text_block rows[3];
   memcpy(rows, tb, sizeof rows);

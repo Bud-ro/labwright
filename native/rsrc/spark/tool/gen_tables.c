@@ -65,6 +65,7 @@ static const char *ada_type(const lw_field *f) {
 }
 
 static int typed_here(uint16_t t) {
+  if (t >= LW_T_TEXT_BLOCK && t <= LW_T_TEXT_RECORD) return 1;
   return lw_describe(t)->layer != LW_STORED && t != LW_T_FAULT && t != LW_T_EXTENT && t != LW_T_DERIVED_WORD &&
          t != LW_T_DERIVED_TEXT;
 }

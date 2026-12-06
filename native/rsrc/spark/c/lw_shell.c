@@ -121,6 +121,44 @@ extern void lw_spark_typed_body(const lw_section *section, const lw_type *type_r
                                 const uint8_t *pool, uint64_t pool_len, const uint8_t *store, uint64_t store_len,
                                 const uint32_t *where, uint8_t *target, uint64_t target_cap, uint64_t *total,
                                 uint32_t *state);
+extern void lw_spark_scratch_sizes(uint32_t *sizes);
+extern void lw_spark_objects(const lw_section *sections, uint64_t section_count, const lw_heap *heaps,
+                             uint64_t heap_count, const lw_record *records, uint64_t record_count, const uint8_t *pool,
+                             uint64_t pool_len, const lw_word *words, uint64_t word_count, const lw_type *types,
+                             uint64_t type_count, const lw_type_pool *pools, uint64_t pool_count,
+                             const lw_heap_types *heap_types, uint64_t heap_types_count, lw_object *objects,
+                             lw_reference *references, void *work, void *scopes, uint64_t *keys, uint32_t *order,
+                             uint64_t cap, uint64_t *object_count, uint64_t *reference_count, uint32_t *state);
+extern void lw_spark_text_bound(const lw_record *records, uint64_t record_count, uint64_t *bound);
+extern void lw_spark_texts(const lw_section *sections, uint64_t section_count, const lw_heap *heaps, uint64_t heap_count,
+                           const lw_record *records, uint64_t record_count, const uint8_t *pool, uint64_t pool_len,
+                           const lw_object *objects, uint64_t object_count, const lw_font_table *font_tables,
+                           uint64_t font_table_count, const lw_font *fonts, uint64_t font_count, void *work,
+                           void *found, uint64_t *keys, uint32_t *order, uint64_t found_cap, void *runs, void *scopes,
+                           uint64_t run_cap, lw_object_text *texts, lw_label *labels, lw_text_run *text_runs,
+                           uint64_t *text_count, uint64_t *label_count, uint64_t *run_count, uint32_t *state);
+extern void lw_spark_view_bound(const lw_type *types, uint64_t type_count, const lw_word *words, uint64_t word_count,
+                                uint64_t *bound);
+extern void lw_spark_type_views(const lw_type *types, uint64_t type_count, const lw_word *words, uint64_t word_count,
+                                const lw_type_pool *pools, uint64_t pool_count, lw_type_view *views,
+                                lw_type_member *members, uint64_t member_cap, uint64_t *member_count, uint32_t *state);
+extern void lw_spark_link_bound(const lw_link *links, uint64_t link_count, const lw_link_part *parts,
+                                uint64_t part_count, uint64_t *paths, uint64_t *components);
+extern void lw_spark_links(const lw_link *links, uint64_t link_count, const lw_link_part *parts, uint64_t part_count,
+                           const uint8_t *pool, uint64_t pool_len, lw_link_name *names, lw_link_path *paths,
+                           uint64_t path_cap, lw_text *texts, uint64_t text_cap, uint64_t *path_count,
+                           uint64_t *text_count, uint32_t *state);
+extern void lw_spark_library_bound(const lw_section *sections, uint64_t section_count, const lw_text_block *blocks,
+                                   uint64_t block_count, uint64_t *bound);
+extern void lw_spark_summary(const lw_section *sections, uint64_t section_count, const lw_heap *heaps, uint64_t heap_count,
+                             const lw_record *records, uint64_t record_count, const uint8_t *pool, uint64_t pool_len,
+                             const lw_text *texts, uint64_t text_count, const lw_type *types, uint64_t type_count,
+                             const lw_version *versions, uint64_t version_count, const lw_font_table *font_tables,
+                             uint64_t font_table_count, const lw_font *fonts, uint64_t font_count,
+                             const lw_text_block *blocks, uint64_t block_count, const lw_link_list *link_lists,
+                             uint64_t link_list_count, const lw_object *objects, uint64_t object_count,
+                             const lw_text *link_texts, uint64_t link_text_count, lw_summary *summary,
+                             lw_text *texts_out, uint64_t text_cap, uint64_t *text_made, uint32_t *state);
 enum { CATALOGUE_FIRST = LW_T_TAG, CATALOGUE_TABLES = LW_T_COUNT_ - LW_T_TAG };
 extern void lw_spark_catalogue_counts(uint32_t *counts);
 extern void lw_spark_catalogue(void *tag, void *class_rows, void *attribute, void *type_code, void *link_kind,
@@ -166,10 +204,18 @@ typedef struct inners {
   lw_doc **docs;
 } inners;
 
+enum { GROUP_OBJECTS, GROUP_TEXTS, GROUP_VIEWS, GROUP_LINKS, GROUP_SUMMARY, GROUP_COUNT };
+enum { GROUP_TABLES = 3 };
+
+typedef struct group {
+  block *blocks[GROUP_TABLES];
+} group;
+
 struct lw_doc {
   atomic_uint refs;
   block *tables[LW_T_COUNT_];
   _Atomic(block *) extents;
+  _Atomic(group *) groups[GROUP_COUNT];
   pool *pool;
   inners *inners;
   uint32_t version[2];
@@ -207,6 +253,23 @@ static block *block_take(void *rows, uint32_t count) {
   return b;
 }
 
+static void group_release(group *g) {
+  if (!g) return;
+  for (int k = 0; k < GROUP_TABLES; k++) block_release(g->blocks[k]);
+  free(g);
+}
+
+static block *fitted_block(void *rows, uint64_t count, size_t size) {
+  if (count == 0) {
+    free(rows);
+    rows = NULL;
+  } else {
+    void *p = realloc(rows, (size_t)count * size);
+    if (p) rows = p;
+  }
+  return block_take(rows, (uint32_t)count);
+}
+
 static void pool_release(pool *p) {
   if (!p || atomic_fetch_sub_explicit(&p->refs, 1, memory_order_acq_rel) != 1) return;
   free(p->bytes);
@@ -237,6 +300,7 @@ static lw_doc *doc_new(void) {
   if (d) {
     atomic_init(&d->refs, 1);
     atomic_init(&d->extents, NULL);
+    for (int g = 0; g < GROUP_COUNT; g++) atomic_init(&d->groups[g], NULL);
   }
   return d;
 }
@@ -670,6 +734,239 @@ static const uint8_t *catalogue_pool(size_t *len) {
   return catalogue_bytes;
 }
 
+enum { SCRATCH_WORK, SCRATCH_SCOPE, SCRATCH_TEXT_WORK, SCRATCH_FOUND, SCRATCH_RUN, SCRATCH_TEXT_SCOPE, SCRATCH_KINDS };
+
+static once_flag scratch_once = ONCE_FLAG_INIT;
+static uint32_t scratch_size[SCRATCH_KINDS];
+
+static void scratch_measure(void) { lw_spark_scratch_sizes(scratch_size); }
+
+static group *compute_objects(const lw_doc *doc) {
+  call_once(&scratch_once, scratch_measure);
+  const uint64_t cap = count_of(doc, LW_T_RECORD);
+  const size_t n = cap ? (size_t)cap : 1;
+  lw_object *objects = malloc(n * sizeof *objects);
+  lw_reference *refs = malloc(n * sizeof *refs);
+  void *work = malloc(n * scratch_size[SCRATCH_WORK]);
+  void *scopes = malloc(n * scratch_size[SCRATCH_SCOPE]);
+  uint64_t *keys = malloc(n * sizeof *keys);
+  uint32_t *order = malloc(n * sizeof *order);
+  group *g = calloc(1, sizeof *g);
+  uint64_t objects_made = 0, refs_made = 0;
+  uint32_t state = 1;
+  if (objects && refs && work && scopes && keys && order && g)
+    lw_spark_objects(rows_of(doc, LW_T_SECTION), count_of(doc, LW_T_SECTION), rows_of(doc, LW_T_HEAP),
+                     count_of(doc, LW_T_HEAP), rows_of(doc, LW_T_RECORD), cap, pool_bytes(doc), pool_len(doc),
+                     rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD), rows_of(doc, LW_T_TYPE),
+                     count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL),
+                     rows_of(doc, LW_T_HEAP_TYPES), count_of(doc, LW_T_HEAP_TYPES), objects, refs, work, scopes, keys,
+                     order, cap, &objects_made, &refs_made, &state);
+  free(work);
+  free(scopes);
+  free(keys);
+  free(order);
+  if (state != 0 || !g) {
+    free(objects);
+    free(refs);
+    free(g);
+    return NULL;
+  }
+  g->blocks[0] = fitted_block(objects, objects_made, sizeof *objects);
+  g->blocks[1] = fitted_block(refs, refs_made, sizeof *refs);
+  if (!g->blocks[0] || !g->blocks[1]) {
+    group_release(g);
+    return NULL;
+  }
+  return g;
+}
+
+static const group *group_of(const lw_doc *doc, int which);
+
+static group *compute_texts(const lw_doc *doc) {
+  call_once(&scratch_once, scratch_measure);
+  const group *objects_group = group_of(doc, GROUP_OBJECTS);
+  if (!objects_group) return NULL;
+  const block *objects = objects_group->blocks[0];
+  const uint64_t n = objects->count, records = count_of(doc, LW_T_RECORD);
+  uint64_t found_cap = 0;
+  lw_spark_text_bound(rows_of(doc, LW_T_RECORD), records, &found_cap);
+  const size_t on = n ? (size_t)n : 1, fn = found_cap ? (size_t)found_cap : 1, rn = records ? (size_t)records : 1;
+  void *work = malloc(on * scratch_size[SCRATCH_TEXT_WORK]);
+  void *found = malloc(fn * scratch_size[SCRATCH_FOUND]);
+  uint64_t *keys = malloc(fn * sizeof *keys);
+  uint32_t *order = malloc(fn * sizeof *order);
+  void *runs = malloc(rn * scratch_size[SCRATCH_RUN]);
+  void *scopes = malloc(rn * scratch_size[SCRATCH_TEXT_SCOPE]);
+  lw_object_text *texts = malloc(fn * sizeof *texts);
+  lw_label *labels = malloc(on * sizeof *labels);
+  lw_text_run *text_runs = malloc(rn * sizeof *text_runs);
+  group *g = calloc(1, sizeof *g);
+  uint64_t text_count = 0, label_count = 0, run_count = 0;
+  uint32_t state = 1;
+  if (work && found && keys && order && runs && scopes && texts && labels && text_runs && g)
+    lw_spark_texts(rows_of(doc, LW_T_SECTION), count_of(doc, LW_T_SECTION), rows_of(doc, LW_T_HEAP),
+                   count_of(doc, LW_T_HEAP), rows_of(doc, LW_T_RECORD), records, pool_bytes(doc), pool_len(doc),
+                   objects->rows ? objects->rows : rows_of(doc, LW_T_COUNT_), n, rows_of(doc, LW_T_FONT_TABLE),
+                   count_of(doc, LW_T_FONT_TABLE), rows_of(doc, LW_T_FONT), count_of(doc, LW_T_FONT), work, found,
+                   keys, order, found_cap, runs, scopes, records, texts, labels, text_runs, &text_count, &label_count,
+                   &run_count, &state);
+  free(work);
+  free(found);
+  free(keys);
+  free(order);
+  free(runs);
+  free(scopes);
+  if (state != 0 || !g) {
+    free(texts);
+    free(labels);
+    free(text_runs);
+    free(g);
+    return NULL;
+  }
+  g->blocks[0] = fitted_block(texts, text_count, sizeof *texts);
+  g->blocks[1] = fitted_block(labels, label_count, sizeof *labels);
+  g->blocks[2] = fitted_block(text_runs, run_count, sizeof *text_runs);
+  if (!g->blocks[0] || !g->blocks[1] || !g->blocks[2]) {
+    group_release(g);
+    return NULL;
+  }
+  return g;
+}
+
+static group *group_of_rows(void *const rows[GROUP_TABLES], const uint64_t counts[GROUP_TABLES], const size_t sizes[GROUP_TABLES],
+                           int tables) {
+  group *g = calloc(1, sizeof *g);
+  int ok = g != NULL;
+  for (int k = 0; k < tables; k++) {
+    block *b = ok ? fitted_block(rows[k], counts[k], sizes[k]) : NULL;
+    if (!ok) free(rows[k]);
+    if (ok && !b) ok = 0;
+    if (b) g->blocks[k] = b;
+  }
+  if (!ok) {
+    group_release(g);
+    return NULL;
+  }
+  return g;
+}
+
+static group *compute_views(const lw_doc *doc) {
+  const uint64_t n = count_of(doc, LW_T_TYPE);
+  uint64_t cap = 0, made = 0;
+  uint32_t state = 1;
+  lw_spark_view_bound(rows_of(doc, LW_T_TYPE), n, rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD), &cap);
+  lw_type_view *views = malloc(n ? (size_t)n * sizeof *views : 1);
+  lw_type_member *members = malloc(cap ? (size_t)cap * sizeof *members : 1);
+  if (views && members)
+    lw_spark_type_views(rows_of(doc, LW_T_TYPE), n, rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD),
+                        rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL), views, members, cap, &made, &state);
+  if (state != 0) {
+    free(views);
+    free(members);
+    return NULL;
+  }
+  void *rows[GROUP_TABLES] = {views, members};
+  const uint64_t counts[GROUP_TABLES] = {n, made};
+  const size_t sizes[GROUP_TABLES] = {sizeof *views, sizeof *members};
+  return group_of_rows(rows, counts, sizes, 2);
+}
+
+static group *compute_links(const lw_doc *doc) {
+  const uint64_t n = count_of(doc, LW_T_LINK);
+  uint64_t path_cap = 0, text_cap = 0, paths_made = 0, texts_made = 0;
+  uint32_t state = 1;
+  lw_spark_link_bound(rows_of(doc, LW_T_LINK), n, rows_of(doc, LW_T_LINK_PART), count_of(doc, LW_T_LINK_PART), &path_cap,
+                      &text_cap);
+  lw_link_name *names = malloc(n ? (size_t)n * sizeof *names : 1);
+  lw_link_path *paths = malloc(path_cap ? (size_t)path_cap * sizeof *paths : 1);
+  lw_text *texts = malloc(text_cap ? (size_t)text_cap * sizeof *texts : 1);
+  if (names && paths && texts)
+    lw_spark_links(rows_of(doc, LW_T_LINK), n, rows_of(doc, LW_T_LINK_PART), count_of(doc, LW_T_LINK_PART),
+                   pool_bytes(doc), pool_len(doc), names, paths, path_cap, texts, text_cap, &paths_made, &texts_made,
+                   &state);
+  if (state != 0) {
+    free(names);
+    free(paths);
+    free(texts);
+    return NULL;
+  }
+  void *rows[GROUP_TABLES] = {names, paths, texts};
+  const uint64_t counts[GROUP_TABLES] = {n, paths_made, texts_made};
+  const size_t sizes[GROUP_TABLES] = {sizeof *names, sizeof *paths, sizeof *texts};
+  return group_of_rows(rows, counts, sizes, 3);
+}
+
+#define BLOCK_ROWS(b) ((b)->rows ? (b)->rows : rows_of(doc, LW_T_COUNT_))
+
+static group *compute_summary(const lw_doc *doc) {
+  const group *objects_group = group_of(doc, GROUP_OBJECTS), *links_group = group_of(doc, GROUP_LINKS);
+  if (!objects_group || !links_group) return NULL;
+  const block *objects = objects_group->blocks[0], *link_texts = links_group->blocks[2];
+  uint64_t bound = 0, made = 0;
+  uint32_t state = 1;
+  lw_spark_library_bound(rows_of(doc, LW_T_SECTION), count_of(doc, LW_T_SECTION), rows_of(doc, LW_T_TEXT_BLOCK),
+                         count_of(doc, LW_T_TEXT_BLOCK), &bound);
+  const uint64_t cap = link_texts->count + bound;
+  lw_summary *summary = malloc(sizeof *summary);
+  lw_text *texts = malloc(cap ? (size_t)cap * sizeof *texts : 1);
+  if (summary && texts)
+    lw_spark_summary(rows_of(doc, LW_T_SECTION), count_of(doc, LW_T_SECTION), rows_of(doc, LW_T_HEAP),
+                     count_of(doc, LW_T_HEAP), rows_of(doc, LW_T_RECORD), count_of(doc, LW_T_RECORD), pool_bytes(doc),
+                     pool_len(doc), rows_of(doc, LW_T_TEXT), count_of(doc, LW_T_TEXT), rows_of(doc, LW_T_TYPE),
+                     count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_VERSION), count_of(doc, LW_T_VERSION),
+                     rows_of(doc, LW_T_FONT_TABLE), count_of(doc, LW_T_FONT_TABLE), rows_of(doc, LW_T_FONT),
+                     count_of(doc, LW_T_FONT), rows_of(doc, LW_T_TEXT_BLOCK), count_of(doc, LW_T_TEXT_BLOCK),
+                     rows_of(doc, LW_T_LINK_LIST), count_of(doc, LW_T_LINK_LIST), BLOCK_ROWS(objects), objects->count,
+                     BLOCK_ROWS(link_texts), link_texts->count, summary, texts, cap, &made, &state);
+  if (state != 0) {
+    free(summary);
+    free(texts);
+    return NULL;
+  }
+  void *rows[GROUP_TABLES] = {summary, texts};
+  const uint64_t counts[GROUP_TABLES] = {1, made};
+  const size_t sizes[GROUP_TABLES] = {sizeof *summary, sizeof *texts};
+  return group_of_rows(rows, counts, sizes, 2);
+}
+
+static group *(*const group_compute[GROUP_COUNT])(const lw_doc *) = {compute_objects, compute_texts, compute_views,
+                                                                    compute_links, compute_summary};
+
+static const struct {
+  uint16_t table;
+  uint8_t group, slot;
+} derived_place[] = {{LW_T_OBJECT, GROUP_OBJECTS, 0}, {LW_T_REFERENCE, GROUP_OBJECTS, 1},
+                     {LW_T_OBJECT_TEXT, GROUP_TEXTS, 0}, {LW_T_LABEL, GROUP_TEXTS, 1}, {LW_T_TEXT_RUN, GROUP_TEXTS, 2},
+                     {LW_T_TYPE_VIEW, GROUP_VIEWS, 0}, {LW_T_TYPE_MEMBER, GROUP_VIEWS, 1},
+                     {LW_T_LINK_NAME, GROUP_LINKS, 0}, {LW_T_LINK_PATH, GROUP_LINKS, 1},
+                     {LW_T_SUMMARY, GROUP_SUMMARY, 0}, {LW_T_DERIVED_TEXT, GROUP_SUMMARY, 1}};
+
+static const group *group_of(const lw_doc *doc, int which) {
+  lw_doc *d = (lw_doc *)doc;
+  group *g = atomic_load_explicit(&d->groups[which], memory_order_acquire);
+  if (g) return g;
+  group *made = group_compute[which](doc);
+  if (!made) return NULL;
+  group *expected = NULL;
+  if (atomic_compare_exchange_strong_explicit(&d->groups[which], &expected, made, memory_order_acq_rel,
+                                              memory_order_acquire))
+    return made;
+  group_release(made);
+  return expected;
+}
+
+static const void *derived_rows(const lw_doc *doc, uint16_t table, uint32_t *count) {
+  for (size_t k = 0; k < sizeof derived_place / sizeof derived_place[0]; k++) {
+    if (derived_place[k].table != table) continue;
+    const group *g = group_of(doc, derived_place[k].group);
+    const block *b = g ? g->blocks[derived_place[k].slot] : NULL;
+    if (!b) return NULL;
+    *count = b->count;
+    return b->rows;
+  }
+  return NULL;
+}
+
 static const lw_extent *extents_of(const lw_doc *doc, uint32_t *count);
 
 LW_EXPORT const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count) {
@@ -680,6 +977,8 @@ LW_EXPORT const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count
       rows = catalogue_of(table, &n);
     } else if (doc && table == LW_T_EXTENT) {
       rows = extents_of(doc, &n);
+    } else if (doc && lw_describe(table)->layer == LW_DERIVED && !doc->tables[table]) {
+      rows = derived_rows(doc, table, &n);
     } else if (doc && doc->tables[table]) {
       n = doc->tables[table]->count;
       rows = doc->tables[table]->rows;
@@ -767,6 +1066,7 @@ LW_EXPORT void lw_release(const lw_doc *doc) {
   if (!d || atomic_fetch_sub_explicit(&d->refs, 1, memory_order_acq_rel) != 1) return;
   for (int t = 0; t < LW_T_COUNT_; t++) block_release(d->tables[t]);
   block_release(atomic_load_explicit(&d->extents, memory_order_acquire));
+  for (int g = 0; g < GROUP_COUNT; g++) group_release(atomic_load_explicit(&d->groups[g], memory_order_acquire));
   pool_release(d->pool);
   inners_release(d->inners);
   free(d);

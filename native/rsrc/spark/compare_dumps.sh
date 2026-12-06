@@ -10,8 +10,8 @@ work=${TMPDIR:-/tmp}/lw_compare_dumps.$$
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
-whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record tag class attribute type_code link_kind refnum_kind measure_flavour primitive primitive_terminal rule enum"}
-prefix=${PREFIX:-"word text type_pool type"}
+whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record tag class attribute type_code link_kind refnum_kind measure_flavour primitive primitive_terminal rule enum object reference object_text label text_run type_view type_member link_name link_path summary"}
+prefix=${PREFIX:-"word text type_pool type derived_text"}
 by_table="section deviation extent fault"
 rules=${RULES:-"0 1 2 3 4 5 6 7 8 9 10 11"}
 reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21"}
@@ -91,7 +91,7 @@ EOF
 cat >"$work/counts.awk" <<'EOF'
 BEGIN { n = split(rules, w, " "); for (i = 1; i <= n; i++) kept[w[i]] = 1 }
 /^document / { doc = $2; t = -1; next }
-/^table / { t++; if (t == 3 || t == 4 || t == 5 || t == 9 || t == 10) print doc, t, $4; if (t == 3) devs[doc] = 0; next }
+/^table / { t++; print doc, t, $4; if (t == 3) devs[doc] = 0; next }
 t == 3 { match($0, / rule=[0-9]+/); if ((substr($0, RSTART + 6, RLENGTH - 6) + 0) in kept) devs[doc]++ }
 END { for (d in devs) print d, "dev", devs[d] }
 EOF

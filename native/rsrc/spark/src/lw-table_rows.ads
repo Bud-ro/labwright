@@ -10,6 +10,590 @@ is
    type F32 is new Interfaces.IEEE_Float_32;
    type F64 is new Interfaces.IEEE_Float_64;
 
+   type Text_Block_Row is record
+      Section     : U32;
+      Form        : U32;
+      Value       : U32;
+      Text        : Span;
+      Texts_First : U32;
+      Texts_Count : U32;
+      Words_First : U32;
+      Words_Count : U32;
+      Slack       : U32;
+      Rest        : Span;
+   end record with
+     Convention => C;
+
+   for Text_Block_Row use record
+      Section     at 0 range 0 .. 31;
+      Form        at 4 range 0 .. 31;
+      Value       at 8 range 0 .. 31;
+      Text        at 12 range 0 .. 63;
+      Texts_First at 20 range 0 .. 31;
+      Texts_Count at 24 range 0 .. 31;
+      Words_First at 28 range 0 .. 31;
+      Words_Count at 32 range 0 .. 31;
+      Slack       at 36 range 0 .. 31;
+      Rest        at 40 range 0 .. 63;
+   end record;
+
+   type Text_Block_Row_Array is array (Index range <>) of Text_Block_Row;
+
+   type Number_Block_Row is record
+      Section     : U32;
+      Form        : U32;
+      Value       : U32;
+      Words_First : U32;
+      Words_Count : U32;
+      Rest        : Span;
+   end record with
+     Convention => C;
+
+   for Number_Block_Row use record
+      Section     at 0 range 0 .. 31;
+      Form        at 4 range 0 .. 31;
+      Value       at 8 range 0 .. 31;
+      Words_First at 12 range 0 .. 31;
+      Words_Count at 16 range 0 .. 31;
+      Rest        at 20 range 0 .. 63;
+   end record;
+
+   type Number_Block_Row_Array is array (Index range <>) of Number_Block_Row;
+
+   type Digest_Row is record
+      Section : U32;
+      Form    : U32;
+      Version : U32;
+      Digests : Span;
+   end record with
+     Convention => C;
+
+   for Digest_Row use record
+      Section at 0 range 0 .. 31;
+      Form    at 4 range 0 .. 31;
+      Version at 8 range 0 .. 31;
+      Digests at 12 range 0 .. 63;
+   end record;
+
+   type Digest_Row_Array is array (Index range <>) of Digest_Row;
+
+   type Version_Row is record
+      Section      : U32;
+      Version      : U32;
+      Region       : U16;
+      Reserved     : U16;
+      Version_Text : Span;
+      Info_Text    : Span;
+      Rest         : Span;
+   end record with
+     Convention => C;
+
+   for Version_Row use record
+      Section      at 0 range 0 .. 31;
+      Version      at 4 range 0 .. 31;
+      Region       at 8 range 0 .. 15;
+      Reserved     at 10 range 0 .. 15;
+      Version_Text at 12 range 0 .. 63;
+      Info_Text    at 20 range 0 .. 63;
+      Rest         at 28 range 0 .. 63;
+   end record;
+
+   type Version_Row_Array is array (Index range <>) of Version_Row;
+
+   type Save_Record_Row is record
+      Section            : U32;
+      Version            : U32;
+      Status_Flags       : U32;
+      Option_Flags       : U32;
+      Flags12            : U32;
+      State_Flags        : U32;
+      Unknown28          : U32;
+      Execution_System   : I32;
+      Front_Panel_Grid   : U32;
+      Block_Diagram_Grid : U32;
+      Unknown16          : U16;
+      Window_Flags       : U16;
+      Hidden_Buttons     : U16;
+      Front_Panel_Flags  : U16;
+      Priority           : U16;
+      Vi_Type            : U16;
+      Region             : U16;
+      Control_Style      : U16;
+      Unknown40          : Span;
+      Unknown52          : Span;
+      Unknown80          : Span;
+      Tail               : Span;
+   end record with
+     Convention => C;
+
+   for Save_Record_Row use record
+      Section            at 0 range 0 .. 31;
+      Version            at 4 range 0 .. 31;
+      Status_Flags       at 8 range 0 .. 31;
+      Option_Flags       at 12 range 0 .. 31;
+      Flags12            at 16 range 0 .. 31;
+      State_Flags        at 20 range 0 .. 31;
+      Unknown28          at 24 range 0 .. 31;
+      Execution_System   at 28 range 0 .. 31;
+      Front_Panel_Grid   at 32 range 0 .. 31;
+      Block_Diagram_Grid at 36 range 0 .. 31;
+      Unknown16          at 40 range 0 .. 15;
+      Window_Flags       at 42 range 0 .. 15;
+      Hidden_Buttons     at 44 range 0 .. 15;
+      Front_Panel_Flags  at 46 range 0 .. 15;
+      Priority           at 48 range 0 .. 15;
+      Vi_Type            at 50 range 0 .. 15;
+      Region             at 52 range 0 .. 15;
+      Control_Style      at 54 range 0 .. 15;
+      Unknown40          at 56 range 0 .. 63;
+      Unknown52          at 64 range 0 .. 63;
+      Unknown80          at 72 range 0 .. 63;
+      Tail               at 80 range 0 .. 63;
+   end record;
+
+   type Save_Record_Row_Array is array (Index range <>) of Save_Record_Row;
+
+   type History_Row is record
+      Section        : U32;
+      Format_Version : U32;
+      Flags          : U32;
+      Revision       : U32;
+      Reserved12     : U32;
+      Reserved28     : U32;
+      Reserved32     : U32;
+      Top            : I16;
+      Left           : I16;
+      Bottom         : I16;
+      Right          : I16;
+      Unknown16      : Span;
+      Unknown36      : Span;
+   end record with
+     Convention => C;
+
+   for History_Row use record
+      Section        at 0 range 0 .. 31;
+      Format_Version at 4 range 0 .. 31;
+      Flags          at 8 range 0 .. 31;
+      Revision       at 12 range 0 .. 31;
+      Reserved12     at 16 range 0 .. 31;
+      Reserved28     at 20 range 0 .. 31;
+      Reserved32     at 24 range 0 .. 31;
+      Top            at 28 range 0 .. 15;
+      Left           at 30 range 0 .. 15;
+      Bottom         at 32 range 0 .. 15;
+      Right          at 34 range 0 .. 15;
+      Unknown16      at 36 range 0 .. 63;
+      Unknown36      at 44 range 0 .. 63;
+   end record;
+
+   type History_Row_Array is array (Index range <>) of History_Row;
+
+   type Font_Table_Row is record
+      Section          : U32;
+      Version          : U16;
+      Platform         : U16;
+      Predefined_Slots : U16;
+      Reserved         : U16;
+      Fonts_First      : U32;
+      Fonts_Count      : U32;
+      Rest             : Span;
+   end record with
+     Convention => C;
+
+   for Font_Table_Row use record
+      Section          at 0 range 0 .. 31;
+      Version          at 4 range 0 .. 15;
+      Platform         at 6 range 0 .. 15;
+      Predefined_Slots at 8 range 0 .. 15;
+      Reserved         at 10 range 0 .. 15;
+      Fonts_First      at 12 range 0 .. 31;
+      Fonts_Count      at 16 range 0 .. 31;
+      Rest             at 20 range 0 .. 63;
+   end record;
+
+   type Font_Table_Row_Array is array (Index range <>) of Font_Table_Row;
+
+   type Font_Row is record
+      Name_Offset   : U32;
+      Size          : U16;
+      Flags         : U8;
+      Style         : U8;
+      Weight        : U16;
+      Resolved_Size : U16;
+      Metric_A      : U16;
+      Metric_B      : U16;
+      Name          : Span;
+   end record with
+     Convention => C;
+
+   for Font_Row use record
+      Name_Offset   at 0 range 0 .. 31;
+      Size          at 4 range 0 .. 15;
+      Flags         at 6 range 0 .. 7;
+      Style         at 7 range 0 .. 7;
+      Weight        at 8 range 0 .. 15;
+      Resolved_Size at 10 range 0 .. 15;
+      Metric_A      at 12 range 0 .. 15;
+      Metric_B      at 14 range 0 .. 15;
+      Name          at 16 range 0 .. 63;
+   end record;
+
+   type Font_Row_Array is array (Index range <>) of Font_Row;
+
+   type Type_Ref_Row is record
+      Section : U32;
+      Form    : U32;
+      Index   : U32;
+      Pool    : U32;
+      Rest    : Span;
+   end record with
+     Convention => C;
+
+   for Type_Ref_Row use record
+      Section at 0 range 0 .. 31;
+      Form    at 4 range 0 .. 31;
+      Index   at 8 range 0 .. 31;
+      Pool    at 12 range 0 .. 31;
+      Rest    at 16 range 0 .. 63;
+   end record;
+
+   type Type_Ref_Row_Array is array (Index range <>) of Type_Ref_Row;
+
+   type Icon_Row is record
+      Section : U32;
+      Bits    : U32;
+      Pixels  : Span;
+   end record with
+     Convention => C;
+
+   for Icon_Row use record
+      Section at 0 range 0 .. 31;
+      Bits    at 4 range 0 .. 31;
+      Pixels  at 8 range 0 .. 63;
+   end record;
+
+   type Icon_Row_Array is array (Index range <>) of Icon_Row;
+
+   type Image_Row is record
+      Section     : U32;
+      Form        : U32;
+      Width       : U16;
+      Height      : U16;
+      Depth       : U16;
+      Reserved    : U16;
+      Pixel_Bytes : I32;
+      Picture     : U32;
+      Head        : Span;
+      Gap         : Span;
+      Pixels      : Span;
+      Trailer     : Span;
+   end record with
+     Convention => C;
+
+   for Image_Row use record
+      Section     at 0 range 0 .. 31;
+      Form        at 4 range 0 .. 31;
+      Width       at 8 range 0 .. 15;
+      Height      at 10 range 0 .. 15;
+      Depth       at 12 range 0 .. 15;
+      Reserved    at 14 range 0 .. 15;
+      Pixel_Bytes at 16 range 0 .. 31;
+      Picture     at 20 range 0 .. 31;
+      Head        at 24 range 0 .. 63;
+      Gap         at 32 range 0 .. 63;
+      Pixels      at 40 range 0 .. 63;
+      Trailer     at 48 range 0 .. 63;
+   end record;
+
+   type Image_Row_Array is array (Index range <>) of Image_Row;
+
+   type Picture_Row is record
+      Section            : U32;
+      Form               : U32;
+      Width              : U32;
+      Height             : U32;
+      Ticks_Per_Second   : U32;
+      Layer_Count        : U32;
+      Frame_Count        : U32;
+      Play_Time          : U32;
+      Simplicity_Profile : U32;
+      Bit_Depth          : U16;
+      Colour_Type        : U16;
+      Compression        : U16;
+      Filter             : U16;
+      Interlace          : U16;
+      Reserved           : U16;
+      Chunks_First       : U32;
+      Chunks_Count       : U32;
+      Rest               : Span;
+   end record with
+     Convention => C;
+
+   for Picture_Row use record
+      Section            at 0 range 0 .. 31;
+      Form               at 4 range 0 .. 31;
+      Width              at 8 range 0 .. 31;
+      Height             at 12 range 0 .. 31;
+      Ticks_Per_Second   at 16 range 0 .. 31;
+      Layer_Count        at 20 range 0 .. 31;
+      Frame_Count        at 24 range 0 .. 31;
+      Play_Time          at 28 range 0 .. 31;
+      Simplicity_Profile at 32 range 0 .. 31;
+      Bit_Depth          at 36 range 0 .. 15;
+      Colour_Type        at 38 range 0 .. 15;
+      Compression        at 40 range 0 .. 15;
+      Filter             at 42 range 0 .. 15;
+      Interlace          at 44 range 0 .. 15;
+      Reserved           at 46 range 0 .. 15;
+      Chunks_First       at 48 range 0 .. 31;
+      Chunks_Count       at 52 range 0 .. 31;
+      Rest               at 56 range 0 .. 63;
+   end record;
+
+   type Picture_Row_Array is array (Index range <>) of Picture_Row;
+
+   type Picture_Chunk_Row is record
+      Type_Of : U32;
+      Data    : Span;
+   end record with
+     Convention => C;
+
+   for Picture_Chunk_Row use record
+      Type_Of at 0 range 0 .. 31;
+      Data    at 4 range 0 .. 63;
+   end record;
+
+   type Picture_Chunk_Row_Array is array (Index range <>) of Picture_Chunk_Row;
+
+   type Code_Row is record
+      Section      : U32;
+      Code_Start   : U32;
+      Architecture : U32;
+      Code_Size    : U32;
+      Layout_Word  : U32;
+      Flags        : U32;
+      Image        : Span;
+   end record with
+     Convention => C;
+
+   for Code_Row use record
+      Section      at 0 range 0 .. 31;
+      Code_Start   at 4 range 0 .. 31;
+      Architecture at 8 range 0 .. 31;
+      Code_Size    at 12 range 0 .. 31;
+      Layout_Word  at 16 range 0 .. 31;
+      Flags        at 20 range 0 .. 31;
+      Image        at 24 range 0 .. 63;
+   end record;
+
+   type Code_Row_Array is array (Index range <>) of Code_Row;
+
+   type Tag_Store_Row is record
+      Section       : U32;
+      Form          : U32;
+      Framing       : U32;
+      Objects_First : U32;
+      Objects_Count : U32;
+      Entries_First : U32;
+      Entries_Count : U32;
+      Rest          : Span;
+   end record with
+     Convention => C;
+
+   for Tag_Store_Row use record
+      Section       at 0 range 0 .. 31;
+      Form          at 4 range 0 .. 31;
+      Framing       at 8 range 0 .. 31;
+      Objects_First at 12 range 0 .. 31;
+      Objects_Count at 16 range 0 .. 31;
+      Entries_First at 20 range 0 .. 31;
+      Entries_Count at 24 range 0 .. 31;
+      Rest          at 28 range 0 .. 63;
+   end record;
+
+   type Tag_Store_Row_Array is array (Index range <>) of Tag_Store_Row;
+
+   type Tag_Entry_Row is record
+      Name  : Span;
+      Value : Span;
+   end record with
+     Convention => C;
+
+   for Tag_Entry_Row use record
+      Name  at 0 range 0 .. 63;
+      Value at 8 range 0 .. 63;
+   end record;
+
+   type Tag_Entry_Row_Array is array (Index range <>) of Tag_Entry_Row;
+
+   type Print_Row is record
+      Section                       : U32;
+      Zero0                         : U32;
+      One4                          : U32;
+      Zero16                        : U32;
+      Zero24                        : U32;
+      Pixels_Per_Point              : F32;
+      Margin_Top                    : F32;
+      Margin_Left                   : F32;
+      Margin_Bottom                 : F32;
+      Margin_Right                  : F32;
+      Half116                       : F32;
+      Printable_Height_Pixels       : U16;
+      Printable_Width_Pixels        : U16;
+      Printable_Height_Points       : U16;
+      Printable_Width_Points        : U16;
+      Printable_Height_Points_Again : U16;
+      Printable_Width_Points_Again  : U16;
+      Unknown8                      : Span;
+      Unknown36                     : Span;
+      Unknown40                     : Span;
+      Unknown48                     : Span;
+      Unknown76                     : Span;
+      Unknown108                    : Span;
+      Unknown120                    : Span;
+      Extra_First                   : U32;
+      Extra_Count                   : U32;
+   end record with
+     Convention => C;
+
+   for Print_Row use record
+      Section                       at 0 range 0 .. 31;
+      Zero0                         at 4 range 0 .. 31;
+      One4                          at 8 range 0 .. 31;
+      Zero16                        at 12 range 0 .. 31;
+      Zero24                        at 16 range 0 .. 31;
+      Pixels_Per_Point              at 20 range 0 .. 31;
+      Margin_Top                    at 24 range 0 .. 31;
+      Margin_Left                   at 28 range 0 .. 31;
+      Margin_Bottom                 at 32 range 0 .. 31;
+      Margin_Right                  at 36 range 0 .. 31;
+      Half116                       at 40 range 0 .. 31;
+      Printable_Height_Pixels       at 44 range 0 .. 15;
+      Printable_Width_Pixels        at 46 range 0 .. 15;
+      Printable_Height_Points       at 48 range 0 .. 15;
+      Printable_Width_Points        at 50 range 0 .. 15;
+      Printable_Height_Points_Again at 52 range 0 .. 15;
+      Printable_Width_Points_Again  at 54 range 0 .. 15;
+      Unknown8                      at 56 range 0 .. 63;
+      Unknown36                     at 64 range 0 .. 63;
+      Unknown40                     at 72 range 0 .. 63;
+      Unknown48                     at 80 range 0 .. 63;
+      Unknown76                     at 88 range 0 .. 63;
+      Unknown108                    at 96 range 0 .. 63;
+      Unknown120                    at 104 range 0 .. 63;
+      Extra_First                   at 112 range 0 .. 31;
+      Extra_Count                   at 116 range 0 .. 31;
+   end record;
+
+   type Print_Row_Array is array (Index range <>) of Print_Row;
+
+   type Metafile_Row is record
+      Section            : U32;
+      Bounds_Left        : I32;
+      Bounds_Top         : I32;
+      Bounds_Right       : I32;
+      Bounds_Bottom      : I32;
+      Frame_Left         : I32;
+      Frame_Top          : I32;
+      Frame_Right        : I32;
+      Frame_Bottom       : I32;
+      Version            : U32;
+      File_Bytes         : U32;
+      Record_Count       : U32;
+      Handle_Count       : U16;
+      Reserved           : U16;
+      Description_Length : U32;
+      Description_Offset : U32;
+      Palette_Entries    : U32;
+      Device_Width       : U32;
+      Device_Height      : U32;
+      Device_Width_Mm    : U32;
+      Device_Height_Mm   : U32;
+      Header_Rest        : Span;
+      Records_First      : U32;
+      Records_Count      : U32;
+      Rest               : Span;
+   end record with
+     Convention => C;
+
+   for Metafile_Row use record
+      Section            at 0 range 0 .. 31;
+      Bounds_Left        at 4 range 0 .. 31;
+      Bounds_Top         at 8 range 0 .. 31;
+      Bounds_Right       at 12 range 0 .. 31;
+      Bounds_Bottom      at 16 range 0 .. 31;
+      Frame_Left         at 20 range 0 .. 31;
+      Frame_Top          at 24 range 0 .. 31;
+      Frame_Right        at 28 range 0 .. 31;
+      Frame_Bottom       at 32 range 0 .. 31;
+      Version            at 36 range 0 .. 31;
+      File_Bytes         at 40 range 0 .. 31;
+      Record_Count       at 44 range 0 .. 31;
+      Handle_Count       at 48 range 0 .. 15;
+      Reserved           at 50 range 0 .. 15;
+      Description_Length at 52 range 0 .. 31;
+      Description_Offset at 56 range 0 .. 31;
+      Palette_Entries    at 60 range 0 .. 31;
+      Device_Width       at 64 range 0 .. 31;
+      Device_Height      at 68 range 0 .. 31;
+      Device_Width_Mm    at 72 range 0 .. 31;
+      Device_Height_Mm   at 76 range 0 .. 31;
+      Header_Rest        at 80 range 0 .. 63;
+      Records_First      at 88 range 0 .. 31;
+      Records_Count      at 92 range 0 .. 31;
+      Rest               at 96 range 0 .. 63;
+   end record;
+
+   type Metafile_Row_Array is array (Index range <>) of Metafile_Row;
+
+   type Metafile_Record_Row is record
+      Type_Of    : U32;
+      Parameters : Span;
+   end record with
+     Convention => C;
+
+   for Metafile_Record_Row use record
+      Type_Of    at 0 range 0 .. 31;
+      Parameters at 4 range 0 .. 63;
+   end record;
+
+   type Metafile_Record_Row_Array is array (Index range <>) of Metafile_Record_Row;
+
+   type Text_Record_Row is record
+      Section    : U32;
+      Zero8      : U32;
+      Background : U32;
+      Zero36     : U32;
+      Top        : I16;
+      Left       : I16;
+      Bottom     : I16;
+      Right      : I16;
+      Unknown0   : Span;
+      Unknown20  : Span;
+      Unknown44  : Span;
+      Runs_First : U32;
+      Runs_Count : U32;
+   end record with
+     Convention => C;
+
+   for Text_Record_Row use record
+      Section    at 0 range 0 .. 31;
+      Zero8      at 4 range 0 .. 31;
+      Background at 8 range 0 .. 31;
+      Zero36     at 12 range 0 .. 31;
+      Top        at 16 range 0 .. 15;
+      Left       at 18 range 0 .. 15;
+      Bottom     at 20 range 0 .. 15;
+      Right      at 22 range 0 .. 15;
+      Unknown0   at 24 range 0 .. 63;
+      Unknown20  at 32 range 0 .. 63;
+      Unknown44  at 40 range 0 .. 63;
+      Runs_First at 48 range 0 .. 31;
+      Runs_Count at 52 range 0 .. 31;
+   end record;
+
+   type Text_Record_Row_Array is array (Index range <>) of Text_Record_Row;
+
    type Object_Row is record
       Oid             : U32;
       Record_Of       : U32;
