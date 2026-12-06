@@ -59,8 +59,8 @@ is
    end record;
 
    function Fits_Tables
-     (Counts : Tables; Types : Type_Table; Words : Word_Table; Texts : Text_Table; Deviations : Deviation_Table;
-      Pend_Row : Lw.Words; Pend_At : Lw.Words; Pend_End : Lw.Words) return Boolean
+     (Counts : Tables; Types : Type_Array; Words : Word_Array; Texts : Text_Array; Deviations : Deviation_Array;
+      Pend_Row : U32_Array; Pend_At : U32_Array; Pend_End : U32_Array) return Boolean
    is
      (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
@@ -68,8 +68,8 @@ is
       and then Pend_End'Length = Pend_Row'Length);
 
    function Sound
-     (C : Context; W : Walk; Data : Bytes; Types : Type_Table; Words : Word_Table; Texts : Text_Table;
-      Deviations : Deviation_Table; Pend_Row : Lw.Words; Pend_At : Lw.Words; Pend_End : Lw.Words) return Boolean
+     (C : Context; W : Walk; Data : Byte_Array; Types : Type_Array; Words : Word_Array; Texts : Text_Array;
+      Deviations : Deviation_Array; Pend_Row : U32_Array; Pend_At : U32_Array; Pend_End : U32_Array) return Boolean
    is
      (Data'Length <= U32_Last - C.Base and then W.F.At_Pos <= Data'Length
       and then Fits_Tables (W.Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End));

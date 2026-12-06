@@ -3,7 +3,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 self=$(basename "$0")
 pinned=$(cat <<'PINNED'
-  gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error --proof-warnings=on "$@"
+  gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error "$@"
 ulimit -t 600
 bounded = ('Valid', 'Invalid', 'Unknown', 'Step limit\nexceeded', 'Out of\nmemory')
                 if not attempt['result'].startswith(bounded):
@@ -12,22 +12,26 @@ bounded = ('Valid', 'Invalid', 'Unknown', 'Step limit\nexceeded', 'Out of\nmemor
             fail('flow analysis leaves %s' % key(check))
             left.add('%s %s\n' % (name, key(check)))
 if total != first:
-  [ "$n" -eq 1 ] || set -- --limit-lines="$PWD/obj/release/proof/lines" "$@"
+  if [ "$n" -eq 1 ]; then
+    set -- --proof-warnings=on --proof-warnings-timeout=600 "$@"
+  else
+    set -- --proof-warnings=off --limit-lines="$PWD/obj/release/proof/lines" "$@"
+  fi
   prove "$@" >obj/release/prove_"$n".log 2>&1 || { cat obj/release/prove_"$n".log; exit 1; }
   tally "$n"
   [ -s obj/release/proof/left ] || exit 0
 pass 1 --prover=z3 --steps=1000 "$@"
 pass 2 --prover=cvc5 --steps=10000 "$@"
-pass 3 --prover=z3 --steps=20000 "$@"
-pass 4 --prover=altergo --steps=40000 "$@"
+pass 3 --prover=altergo --steps=40000 "$@"
+pass 4 --prover=z3 --steps=20000 "$@"
 pass 5 --prover=cvc5 --steps=20000 "$@"
-pass 6 --prover=z3 --steps=40000 "$@"
-pass 7 --prover=altergo --steps=80000 "$@"
+pass 6 --prover=altergo --steps=80000 "$@"
+pass 7 --prover=z3 --steps=40000 "$@"
 cat obj/release/proof/left
 exit 1
 PINNED
 )
-limited='  [ "$n" -eq 1 ] || set -- --limit-lines="$PWD/obj/release/proof/lines" "$@"'
+limited='    set -- --proof-warnings=off --limit-lines="$PWD/obj/release/proof/lines" "$@"'
 flat() {
   case "$1" in
     */prove.sh) grep -v -x -F -e "$limited" "$1" | tr '\n\t\r' '   ' ;;

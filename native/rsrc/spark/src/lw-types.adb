@@ -316,78 +316,39 @@ package body Lw.Types is
       Fault := True;
    end Label_Start;
 
-   procedure Descriptor
-     (Data       : Bytes;
-      Base       : Big;
-      Props      : Properties;
-      At_Offset  : Big;
-      Finish     : Big;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
-      Counts     : in out Tables;
-      Row_Index  : out Big;
-      Fault      : out Boolean;
-      State      : in out Status)
+   procedure Shape_Body
+     (Data      : Bytes;
+      Base      : Big;
+      Props     : Properties;
+      S         : Shape;
+      At_Offset : Big;
+      Finish    : Big;
+      Words     : in out Word_Table;
+      Texts     : in out Text_Table;
+      Counts    : in out Tables;
+      Row       : in out Type_Row;
+      Body_End  : out Big;
+      Base_At   : out Big;
+      Done      : out Boolean;
+      State     : in out Status)
    with
      Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base and then At_Offset >= 0
-       and then Finish in At_Offset .. Data'Length
-       and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
-       and then Pend_End'Length = Pend_Row'Length,
-     Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length
-       and then Counts.Pending_Count >= Counts'Old.Pending_Count
-       and then (if not Fault and then State = Ok then Row_Index in 0 .. Counts.Type_Count - 1)
-       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
+       and then At_Offset + Head_Len <= Finish and then Finish <= Data'Length
+       and then Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length,
+     Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count
+       and then Body_End >= At_Offset + Head_Len
+       and then (Base_At = -1 or else Base_At in At_Offset + Head_Len .. Finish - Head_Len)
    is
-      Flags     : U8;
-      Code      : U8;
-      S         : Shape;
-      Labelled  : Boolean;
-      Row       : Type_Row;
-      First     : Big;
-      Body_End  : Big;
-      Rest_At   : Big;
-      Base_At   : Big := -1;
-      N         : Big;
-      After     : Big;
-      Start     : Big;
-      Found     : Boolean;
-      Rest_End  : Big;
-      Consumed  : Big;
+      First : constant Big := At_Offset + Head_Len;
+      N     : Big;
+      After : Big;
+      Fault : Boolean;
    begin
-      Row_Index := 0;
-      Fault := True;
-      if At_Offset + Head_Len > Finish or else State /= Ok then
-         return;
-      end if;
-      Flags := Data (At_Offset + Flags_At);
-      Code := Data (At_Offset + Code_At);
-      S := Shape_Of (Code);
-      Labelled := (Flags and Label_Flag) /= 0;
-      Row :=
-        (Code        => Code,
-         Flags       => Flags and not Label_Flag,
-         Shape       => Lw.Types.Code (S),
-         Has_Label   => (if Labelled then 1 else 0),
-         Label       => Empty,
-         A           => 0,
-         B           => 0,
-         Words_First => U32 (Counts.Word_Count),
-         Words_Count => 0,
-         Texts_First => U32 (Counts.Text_Count),
-         Texts_Count => 0,
-         Rest        => Empty);
-      First := At_Offset + Head_Len;
       Body_End := First;
-      Rest_At := First;
+      Base_At := -1;
+      Done := False;
       case S is
          when Empty_Shape | Other =>
             null;
@@ -406,10 +367,8 @@ package body Lw.Types is
             N := Big (Be16 (Data, First));
             Pascals (Data, Base, First + Count_Len, N, Finish, Texts, Counts, After, Fault, State);
             if Fault or else State /= Ok then
-               Fault := True;
                return;
             end if;
-            Fault := True;
             Body_End := After + (After - First) mod 2;
             if Body_End > Finish then
                return;
@@ -461,7 +420,6 @@ package body Lw.Types is
             if Fault then
                return;
             end if;
-            Fault := True;
             Body_End := After;
          when Measure | Pointer =>
             Body_End := First + Index_Len;
@@ -502,16 +460,91 @@ package body Lw.Types is
             end if;
             Pascals (Data, Base, First + Typedef_Parts_At, N, Finish, Texts, Counts, After, Fault, State);
             if Fault or else State /= Ok then
-               Fault := True;
                return;
             end if;
-            Fault := True;
             if After + Head_Len > Finish then
                return;
             end if;
             Base_At := After;
             Body_End := Finish;
       end case;
+      Done := True;
+   end Shape_Body;
+
+   procedure Descriptor
+     (Data       : Bytes;
+      Base       : Big;
+      Props      : Properties;
+      At_Offset  : Big;
+      Finish     : Big;
+      Types      : in out Type_Table;
+      Words      : in out Word_Table;
+      Texts      : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row   : in out Lw.Words;
+      Pend_At    : in out Lw.Words;
+      Pend_End   : in out Lw.Words;
+      Counts     : in out Tables;
+      Row_Index  : out Big;
+      Fault      : out Boolean;
+      State      : in out Status)
+   with
+     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base and then At_Offset >= 0
+       and then Finish in At_Offset .. Data'Length
+       and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+       and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
+       and then Pend_End'Length = Pend_Row'Length,
+     Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+       and then Counts.Pending_Count <= Pend_Row'Length
+       and then Counts.Pending_Count >= Counts'Old.Pending_Count
+       and then (if not Fault and then State = Ok then Row_Index in 0 .. Counts.Type_Count - 1)
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
+   is
+      Flags     : U8;
+      Code      : U8;
+      S         : Shape;
+      Labelled  : Boolean;
+      Row       : Type_Row;
+      First     : Big;
+      Body_End  : Big;
+      Rest_At   : Big;
+      Base_At   : Big;
+      Done      : Boolean;
+      Start     : Big;
+      Found     : Boolean;
+      Rest_End  : Big;
+      Consumed  : Big;
+   begin
+      Row_Index := 0;
+      Fault := True;
+      if At_Offset + Head_Len > Finish or else State /= Ok then
+         return;
+      end if;
+      Flags := Data (At_Offset + Flags_At);
+      Code := Data (At_Offset + Code_At);
+      S := Shape_Of (Code);
+      Labelled := (Flags and Label_Flag) /= 0;
+      Row :=
+        (Code        => Code,
+         Flags       => Flags and not Label_Flag,
+         Shape       => Lw.Types.Code (S),
+         Has_Label   => (if Labelled then 1 else 0),
+         Label       => Empty,
+         A           => 0,
+         B           => 0,
+         Words_First => U32 (Counts.Word_Count),
+         Words_Count => 0,
+         Texts_First => U32 (Counts.Text_Count),
+         Texts_Count => 0,
+         Rest        => Empty);
+      First := At_Offset + Head_Len;
+      Rest_At := First;
+      Shape_Body (Data, Base, Props, S, At_Offset, Finish, Words, Texts, Counts, Row, Body_End, Base_At, Done, State);
+      if not Done then
+         return;
+      end if;
       if State /= Ok or else Body_End > Finish then
          return;
       end if;

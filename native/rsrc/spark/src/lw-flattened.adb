@@ -914,6 +914,68 @@ package body Lw.Flattened is
       Own.Count := Big (Count);
    end Own_Types;
 
+   procedure Own_Variant
+     (C          : Context;
+      W          : in out Walk;
+      Data       : Bytes;
+      Pool       : Bytes;
+      Types      : in out Type_Table;
+      Words      : in out Word_Table;
+      Texts      : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row   : in out Lw.Words;
+      Pend_At    : in out Lw.Words;
+      Pend_End   : in out Lw.Words;
+      L          : Level;
+      At_Pos     : in out Big)
+   with
+     Pre                => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Ready (W) and then At_Pos in 0 .. Data'Length and then L <= Max_Depth,
+     Post               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then At_Pos in 0 .. Data'Length,
+     Subprogram_Variant => (Decreases => Variant_Measure (L, 2))
+   is
+      Value : U32;
+      Found : Boolean;
+      Row   : Big;
+      Mark  : Tables;
+      Own   : Scope;
+   begin
+      Word (Data, At_Pos, W.F, Value);
+      if W.F.Failed then
+         return;
+      end if;
+      Mark := W.Counts;
+      Own_Types (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, At_Pos + Length_Word,
+                 Value, Own, At_Pos);
+      if not Ready (W) then
+         return;
+      end if;
+      Packed_Word (Data, At_Pos, Value, At_Pos, Found);
+      if not Found then
+         W.Counts := Mark;
+         Fail (W.F, Data'Length, At_Pos);
+         return;
+      end if;
+      if Value /= 0 then
+         Packed_Word (Data, At_Pos, Value, At_Pos, Found);
+         if not Found then
+            W.Counts := Mark;
+            Fail (W.F, Data'Length, At_Pos);
+            return;
+         end if;
+         Member (Own, Value, Data'Length, At_Pos, W.F, Row);
+         if not W.F.Failed then
+            Value_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Own, Row,
+                       At_Pos, L + 1, At_Pos);
+         end if;
+      end if;
+      if W.State /= Ok then
+         return;
+      end if;
+      W.Counts := Mark;
+   end Own_Variant;
+
    procedure Variant_End
      (C          : Context;
       W          : in out Walk;
@@ -936,8 +998,6 @@ package body Lw.Flattened is
       Found      : Boolean;
       Slot       : Big;
       Row        : Big;
-      Mark       : Tables;
-      Own        : Scope;
       Attributes : U32;
    begin
       Finish := Start;
@@ -981,40 +1041,8 @@ package body Lw.Flattened is
             end if;
          end if;
       else
-         Word (Data, At_Pos, W.F, Value);
-         if W.F.Failed then
-            return;
-         end if;
-         Mark := W.Counts;
-         Own_Types (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, At_Pos + Length_Word,
-                    Value, Own, At_Pos);
+         Own_Variant (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, L, At_Pos);
          if not Ready (W) then
-            return;
-         end if;
-         Packed_Word (Data, At_Pos, Value, At_Pos, Found);
-         if not Found then
-            W.Counts := Mark;
-            Fail (W.F, Data'Length, At_Pos);
-            return;
-         end if;
-         if Value /= 0 then
-            Packed_Word (Data, At_Pos, Value, At_Pos, Found);
-            if not Found then
-               W.Counts := Mark;
-               Fail (W.F, Data'Length, At_Pos);
-               return;
-            end if;
-            Member (Own, Value, Data'Length, At_Pos, W.F, Row);
-            if not W.F.Failed then
-               Value_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Own, Row,
-                          At_Pos, L + 1, At_Pos);
-            end if;
-         end if;
-         if W.State /= Ok then
-            return;
-         end if;
-         W.Counts := Mark;
-         if W.F.Failed then
             return;
          end if;
       end if;
