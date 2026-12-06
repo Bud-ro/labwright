@@ -1,5 +1,5 @@
 # Agent Instructions
-Agents are not allowed to modify this file UNDER ANY CIRCUMSTANCE.
+No updates to CLAUDE.md or any README.md's. Feel free to suggest updates to these files so the maintainer can edit them.
 
 Heavy emphasis is placed upon clean-room implementation. At no point should you install any NI software. You should always follow NI's legal guidelines: https://www.ni.com/en/about-ni/legal.html the most pressing being those around trademark: https://www.ni.com/en/about-ni/legal/trademarks-and-logo-guidelines.html
 
@@ -11,7 +11,7 @@ Total understanding of every single byte, and support for every version of every
 
 ## Conventions
 
-- **Merging:** No merges without explicit consent
+- **Merging:** No merges into develop
 - **Privacy:** NEVER put the maintainer's real name in source, comments, commit messages, or docs.
 - **Performance:** Optimize for high performance, small memory footprint, and fast feedback loops. The faster our feedback loop the more we can build. This includes total test time, CI time, analysis time, proof time, etc.
 - **No Hacks:** It is easy and fast to write a corpus test. Do so in order to claim anything as true for the format. Also if a feature is implemented multiple times you MUST keep the two versions synced.
