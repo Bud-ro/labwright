@@ -15,7 +15,9 @@ package body Lw.Declared_Encode is
    Emf_Fixed_Head   : constant := 88;
    Emf_Record_Head  : constant := 8;
 
-   function Field_Of (Image : Row_Image; T : Table_Id; Slot : Natural) return U32 is
+   function Field_Of (Image : Row_Image; T : Table_Id; Slot : Natural) return U32 with
+     Global => null
+   is
       Ps : constant Place_Desc := Places (T);
    begin
       if Slot < Ps.Count and then Readable (Ps.Items (Slot)) then
@@ -24,7 +26,9 @@ package body Lw.Declared_Encode is
       return 0;
    end Field_Of;
 
-   function Span_Of (Image : Row_Image; T : Table_Id; Slot : Natural) return Span is
+   function Span_Of (Image : Row_Image; T : Table_Id; Slot : Natural) return Span with
+     Global => null
+   is
       Ps : constant Place_Desc := Places (T);
    begin
       if Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Slot).Offset, Span_Size) then
@@ -322,6 +326,92 @@ package body Lw.Declared_Encode is
       Rest_Field (Image, T_Metafile, Metafile_Rest_Slot, Pool, Target, S);
    end Metafile;
 
+   procedure Font_Table
+     (Image  : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Fonts       : constant Big := Rows_First (Image, T_Font_Table, Fonts_Slot);
+      N           : constant Big := Rows_Count (Image, T_Font_Table, Fonts_Slot);
+      Font        : Row_Image;
+      Name        : Span;
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+   begin
+      Write (Font_Head, T_Font_Table, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      if not In_Range (Fonts, N, Count (Where, T_Font)) then
+         S.Ok := False;
+         return;
+      end if;
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
+         exit when not S.Ok;
+         Font := Load (Store, Where, T_Font, Fonts + K);
+         if Field_Of (Font, T_Font, Font_Offset_Slot) /= 0 then
+            Name := Span_Of (Font, T_Font, Font_Name_Slot);
+            if Name.Len > U32 (U8'Last) then
+               S.Ok := False;
+            else
+               Put (Target, S, U8 (Name.Len));
+               Put_Span (Target, S, Pool, Name);
+            end if;
+         end if;
+      end loop;
+      Rest_Field (Image, T_Font_Table, Font_Rest_Slot, Pool, Target, S);
+   end Font_Table;
+
+   procedure Image_Body
+     (Image  : Row_Image;
+      Form   : U32;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Ref   : Big;
+      Start : Big;
+   begin
+      if Form = Form_Code (Image_Form'Pos (Header_Form)) then
+         Write (Image_Short, T_Image, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         return;
+      end if;
+      Write (Image_Long, T_Image, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      Rest_Field (Image, T_Image, Image_Gap_Slot, Pool, Target, S);
+      if Form = Form_Code (Image_Form'Pos (Raster_Form)) then
+         Rest_Field (Image, T_Image, Image_Pixels_Slot, Pool, Target, S);
+      else
+         Ref := Big (Field_Of (Image, T_Image, Image_Picture_Slot));
+         if Ref not in 0 .. Count (Where, T_Picture) - 1 then
+            S.Ok := False;
+            return;
+         end if;
+         Start := S.Pos;
+         Picture (Load (Store, Where, T_Picture, Ref), Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         if S.Pos >= Start then
+            Mark (Marks, S, Base, T_Picture, Ref, Start, S.Pos - Start);
+         end if;
+      end if;
+      Rest_Field (Image, T_Image, Image_Trailer_Slot, Pool, Target, S);
+   end Image_Body;
+
    function Is_Text_Form (Form : U32) return Boolean is
      (Form <= Text_Form'Pos (Text_Form'Last) and then Form /= Text_Form'Pos (Text_Bookmarks));
 
@@ -369,11 +459,6 @@ package body Lw.Declared_Encode is
       Form  : U32;
       Ref   : Big;
       Rest  : Span;
-      Start : Big;
-      N     : Big;
-      Fonts : Big;
-      Font  : Row_Image;
-      Name  : Span;
    begin
       if T not in Stored or else Row not in 0 .. Count (Where, T) - 1 then
          S.Ok := False;
@@ -407,29 +492,7 @@ package body Lw.Declared_Encode is
             Write ((if Form = Form_Code (Digest_Form'Pos (Versioned)) then Digest_Versioned else Digest_Plain), T, Image,
                    Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Font_Table =>
-            Write (Font_Head, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-            Fonts := Rows_First (Image, T, Fonts_Slot);
-            N := Rows_Count (Image, T, Fonts_Slot);
-            if not In_Range (Fonts, N, Count (Where, T_Font)) then
-               S.Ok := False;
-               return;
-            end if;
-            for K in 0 .. N - 1 loop
-               pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
-                                      and then S.Recording = S'Loop_Entry.Recording);
-               exit when not S.Ok;
-               Font := Load (Store, Where, T_Font, Fonts + K);
-               if Field_Of (Font, T_Font, Font_Offset_Slot) /= 0 then
-                  Name := Span_Of (Font, T_Font, Font_Name_Slot);
-                  if Name.Len > U32 (U8'Last) then
-                     S.Ok := False;
-                  else
-                     Put (Target, S, U8 (Name.Len));
-                     Put_Span (Target, S, Pool, Name);
-                  end if;
-               end if;
-            end loop;
-            Rest_Field (Image, T, Font_Rest_Slot, Pool, Target, S);
+            Font_Table (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Type_Ref =>
             if Form = Form_Code (Type_Ref_Form'Pos (Index_Form)) then
                Put_Int (Target, S, Be16, Field_Of (Image, T, Ref_Index_Slot));
@@ -450,25 +513,7 @@ package body Lw.Declared_Encode is
                S.Ok := False;
             end if;
          when T_Image =>
-            if Form = Form_Code (Image_Form'Pos (Header_Form)) then
-               Write (Image_Short, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-               return;
-            end if;
-            Write (Image_Long, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-            Rest_Field (Image, T, Image_Gap_Slot, Pool, Target, S);
-            if Form = Form_Code (Image_Form'Pos (Raster_Form)) then
-               Rest_Field (Image, T, Image_Pixels_Slot, Pool, Target, S);
-            else
-               Ref := Big (Field_Of (Image, T, Image_Picture_Slot));
-               if Ref not in 0 .. Count (Where, T_Picture) - 1 then
-                  S.Ok := False;
-                  return;
-               end if;
-               Start := S.Pos;
-               Picture (Load (Store, Where, T_Picture, Ref), Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-               Mark (Marks, S, Base, T_Picture, Ref, Start, S.Pos - Start);
-            end if;
-            Rest_Field (Image, T, Image_Trailer_Slot, Pool, Target, S);
+            Image_Body (Image, Form, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Picture =>
             Picture (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
             Rest_Field (Image, T, Picture_Rest_Slot, Pool, Target, S);

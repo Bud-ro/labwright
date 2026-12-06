@@ -98,7 +98,9 @@ package body Lw.Declared is
       end loop;
    end Room;
 
-   function Own_Version (Sections : Section_Table; Opaques : Opaque_Table; Pool : Bytes) return Version_Context is
+   function Own_Version (Sections : Section_Table; Opaques : Opaque_Table; Pool : Bytes) return Version_Context with
+     Global => null
+   is
       Head : Big;
       C    : Span;
    begin
@@ -131,7 +133,7 @@ package body Lw.Declared is
       for K in Sections'Range loop
          if Sections (K).Tag = Ucrf and then Sections (K).Id = Sections (R).Id then
             Head := Big (Sections (K).Head);
-            if Sections (K).Body_Table /= Code (T_File) or else Head < 0 or else 2 * Head + 1 >= Inner'Length then
+            if Sections (K).Body_Table /= Code (T_File) or else Head < 0 or else Head >= Inner'Length / 2 then
                return (Known => False, Value => 0);
             end if;
             return (Known => Inner (2 * Head) /= 0, Value => Inner (2 * Head + 1));
@@ -190,7 +192,9 @@ package body Lw.Declared is
 
    type Marks_Of is array (Stored) of Big;
 
-   procedure Restore (Where : in out Region_Map; Saved : Marks_Of) is
+   procedure Restore (Where : in out Region_Map; Saved : Marks_Of) with
+     Global => null
+   is
    begin
       for T in Stored loop
          if Saved (T) in 0 .. Count (Where, T) then
@@ -284,6 +288,10 @@ package body Lw.Declared is
          when Lw.Links.Decoded =>
             null;
       end case;
+      if Row not in 0 .. U32_Last then
+         State := No_Room;
+         return;
+      end if;
       Probe := Sections (R);
       Probe.Body_Table := Code (T_Link_List);
       Probe.Head := U32 (Row);
@@ -451,6 +459,10 @@ package body Lw.Declared is
          when Decoded =>
             null;
       end case;
+      if Row not in 0 .. U32_Last then
+         State := No_Room;
+         return;
+      end if;
       Probe := Sections (R);
       Probe.Body_Table := Code (Head_T);
       Probe.Head := U32 (Row);
@@ -509,8 +521,10 @@ package body Lw.Declared is
 
 
    begin
-      Version (Version'First) := (if Own.Known then 1 else 0);
-      Version (Version'First + 1) := Own.Value;
+      if Version'Length >= Version_Words then
+         Version (Version'First) := (if Own.Known then 1 else 0);
+         Version (Version'First + 1) := Own.Value;
+      end if;
       if Typed.Opaques > Dropped'Length or else Typed.Opaques > Renumber'Length then
          State := No_Room;
          return;

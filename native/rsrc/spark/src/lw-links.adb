@@ -154,7 +154,9 @@ package body Lw.Links is
    function From (V : Version_Parts; Major, Minor, Patch : Natural) return Boolean is
      (if V.Major /= Major then V.Major > Major elsif V.Minor /= Minor then V.Minor > Minor else V.Patch >= Patch);
 
-   function Span_Get (Image : Row_Image; T : Table_Id; Slot_Index : Natural) return Span is
+   function Span_Get (Image : Row_Image; T : Table_Id; Slot_Index : Natural) return Span with
+     Global => null
+   is
       Ps : constant Place_Desc := Places (T);
    begin
       if Slot_Index < Ps.Count and then Fits (Max_Row, Ps.Items (Slot_Index).Offset, Span_Size) then
@@ -163,7 +165,9 @@ package body Lw.Links is
       return Empty;
    end Span_Get;
 
-   procedure Span_Put (Image : in out Row_Image; T : Table_Id; Slot_Index : Natural; Value : Span) is
+   procedure Span_Put (Image : in out Row_Image; T : Table_Id; Slot_Index : Natural; Value : Span) with
+     Global => null
+   is
       Ps : constant Place_Desc := Places (T);
    begin
       if Slot_Index < Ps.Count and then Fits (Max_Row, Ps.Items (Slot_Index).Offset, Span_Size) then
@@ -171,7 +175,9 @@ package body Lw.Links is
       end if;
    end Span_Put;
 
-   function Int_Get (Image : Row_Image; T : Table_Id; Slot_Index : Natural) return U32 is
+   function Int_Get (Image : Row_Image; T : Table_Id; Slot_Index : Natural) return U32 with
+     Global => null
+   is
       Ps : constant Place_Desc := Places (T);
    begin
       if Slot_Index < Ps.Count and then Readable (Ps.Items (Slot_Index)) then
@@ -1139,6 +1145,131 @@ package body Lw.Links is
    end Deviate;
 
 
+   procedure Library_Words
+     (Pool     : Bytes;
+      C        : Cursor;
+      Words_At : Big;
+      Words    : in out Word_Table;
+      Texts    : in out Text_Table;
+      Store    : in out Bytes;
+      Where    : in out Region_Map;
+      F        : in out Fill;
+      Ok       : out Boolean)
+   with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Words_At in 0 .. C.Len,
+     Post => Inv (Pool, C, Words, Texts, F) and then F.Words >= F'Old.Words
+   is
+      Wn   : Big;
+      Elem : Row_Image;
+      R    : Reader := (Lo => C.Lo, Len => C.Len, At_Pos => 0, Ok => True, Room => True);
+   begin
+      Ok := False;
+      if Words_At > C.Len - Half then
+         return;
+      end if;
+      Wn := Be16_At (Pool, C, Words_At);
+      if Wn > (C.Len - Words_At - Half) / Half then
+         return;
+      end if;
+      for K in 0 .. Wn - 1 loop
+         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then F.Words >= F'Loop_Entry.Words);
+         Elem := Blank;
+         Set (Elem, Word_At (0), U32 (Be16_At (Pool, C, Words_At + Half + Half * K)));
+         Add (T_Word, Elem, Words, Texts, Store, Where, F, R);
+         if not R.Ok then
+            return;
+         end if;
+      end loop;
+      Ok := True;
+   end Library_Words;
+
+   procedure Try_Place
+     (Pool       : Bytes;
+      C          : in out Cursor;
+      Section    : U32;
+      Place      : Big;
+      Library    : Boolean;
+      Words      : in out Word_Table;
+      Texts      : in out Text_Table;
+      Store      : in out Bytes;
+      Where      : in out Region_Map;
+      F          : in out Fill;
+      Deviations : in out Deviation_Table;
+      Dev_Count  : in out Big;
+      Row        : out Big;
+      Stop_At    : out Big;
+      Result     : out Outcome)
+   with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
+       and then Place in Count_Len .. C.Len and then C.Len >= Min_Len,
+     Post => Inv (Pool, C, Words, Texts, F) and then Same (C'Old, C) and then Dev_Count in 0 .. Deviations'Length
+   is
+      M       : constant Marks_Of := Mark_Now (Where, F);
+      Entries : constant Big := Be32_At (Pool, C, Place - Count_Len);
+      Links_0 : constant Length := Count (Where, T_Link);
+      Done    : Big;
+      Stop    : Big;
+      Found   : Boolean;
+      Image   : Row_Image := Blank;
+      Words_0 : Length;
+      Name_Len : constant Big := Byte_At (Pool, C, Name_At);
+      Index   : Length;
+      Last    : constant Big := C.Len - Terminator_Len;
+      Ok      : Boolean;
+   begin
+      Row := 0;
+      Stop_At := -1;
+      Result := Undecoded;
+      C.Padded := False;
+      C.First_Part := 0;
+      Walk (Pool, C, Words, Texts, Store, Where, F, Entries, Place, Done, Stop, Found);
+      if not C.Room then
+         Result := No_Room;
+         return;
+      end if;
+      if not Found then
+         Restore (Pool, C, Words, Texts, Where, F, M);
+         C.Stopped := False;
+         return;
+      end if;
+      Set_Field (Image, T_Link_List, Section_Slot, Section);
+      Set_Field (Image, T_Link_List, List_Version_F, U32 (Be16_At (Pool, C, 0)));
+      Set_Field (Image, T_Link_List, Library_Flag_F, (if Library then 1 else 0));
+      Set_Field (Image, T_Link_List, Root_F, U32 (Be32_At (Pool, C, Root_At)));
+      Words_0 := F.Words;
+      if Library then
+         if Name_Len > C.Len - Name_At - 1 then
+            Result := No_Room;
+            return;
+         end if;
+         Span_Put (Image, T_Link_List, Library_F, Here (C, Name_At + 1, Name_Len));
+         Library_Words (Pool, C, Name_At + 1 + Name_Len + ((1 + Name_Len) mod 2), Words, Texts, Store, Where, F, Ok);
+         if not Ok then
+            Result := No_Room;
+            return;
+         end if;
+      end if;
+      Span_Put (Image, T_Link_List, Words_F, (First => U32 (Words_0), Len => U32 (F.Words - Words_0)));
+      Span_Put (Image, T_Link_List, Links_F, (First => U32 (Links_0), Len => U32 (Done)));
+      Index := Count (Where, T_Link_List);
+      if Stop in 0 .. C.Len then
+         Span_Put (Image, T_Link_List, Rest_F, Here (C, Stop, C.Len - Stop));
+      elsif Be16_At (Pool, C, Last) /= Terminator then
+         Deviate (C, Deviations, Dev_Count, Link_Terminator, Index, Here (C, Last, Terminator_Len));
+      end if;
+      if Entries /= Done then
+         Deviate (C, Deviations, Dev_Count, Link_Count, Index, Here (C, Place - Count_Len, Count_Len));
+      end if;
+      Append (Store, Where, T_Link_List, Image, Ok);
+      if not Ok or else not C.Room then
+         Result := No_Room;
+         return;
+      end if;
+      Row := Index;
+      Stop_At := (if Stop in 0 .. C.Len then Stop else -1);
+      Result := Decoded;
+   end Try_Place;
+
    procedure Decode
      (Pool       : Bytes;
       Lo         : Big;
@@ -1161,29 +1292,13 @@ package body Lw.Links is
         (Lo => Lo, Len => Len, At_Pos => 0, First_Part => 0, Stopped => False, Room => True, Padded => False,
          V => Version_Of (Version));
       Name_Len   : Big;
-      Places_At  : array (1 .. 2) of Big := [0, 0];
-      Library_At : array (1 .. 2) of Boolean := [False, False];
-      N_Places   : Natural := 0;
       Words_At   : Big;
-      Entries    : Big;
-      Done       : Big;
-      Stop       : Big;
-      Found      : Boolean;
-      M          : Marks_Of;
-      Image      : Row_Image;
-      Links_0    : Big;
-      Words_0    : Big;
-      Wn         : Big;
-      Elem       : Row_Image;
-      R          : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
-      Ok         : Boolean;
-      Index      : Big;
-      Last       : Big;
+      Place      : Big;
    begin
       Row := 0;
       Stop_At := -1;
       Result := Undecoded;
-      if Len < Min_Len or else not Known then
+      if Len < Min_Len or else not Known or else Len > U32_Last - Lo then
          return;
       end if;
       Name_Len := Byte_At (Pool, C, Name_At);
@@ -1192,78 +1307,18 @@ package body Lw.Links is
          if (Name_Len mod 2 = 1 or else (Name_At + 1 + Name_Len < Len and then Byte_At (Pool, C, Name_At + 1 + Name_Len) = 0))
            and then Words_At + Half + Count_Len <= Len
          then
-            N_Places := 1;
-            Places_At (1) := Words_At + Half + Half * Be16_At (Pool, C, Words_At) + Count_Len;
-            Library_At (1) := True;
-         end if;
-      end if;
-      N_Places := N_Places + 1;
-      Places_At (N_Places) := Plain_Entries_At;
-      for P in 1 .. N_Places loop
-         pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length);
-         if Places_At (P) <= Len and then Places_At (P) >= Count_Len then
-            M := Mark_Now (Where, F);
-            Entries := Be32_At (Pool, C, Places_At (P) - Count_Len);
-            Links_0 := Count (Where, T_Link);
-            C.Padded := False;
-            C.First_Part := 0;
-            Walk (Pool, C, Words, Texts, Store, Where, F, Entries, Places_At (P), Done, Stop, Found);
-            if not C.Room then
-               Result := No_Room;
-               return;
-            end if;
-            if not Found then
-               Restore (Pool, C, Words, Texts, Where, F, M);
-               C.Stopped := False;
-            else
-               Image := Blank;
-               Set_Field (Image, T_Link_List, Section_Slot, Section);
-               Set_Field (Image, T_Link_List, List_Version_F, U32 (Be16_At (Pool, C, 0)));
-               Set_Field (Image, T_Link_List, Library_Flag_F, (if Library_At (P) then 1 else 0));
-               Set_Field (Image, T_Link_List, Root_F, U32 (Be32_At (Pool, C, Root_At)));
-               Words_0 := F.Words;
-               if Library_At (P) then
-                  Span_Put (Image, T_Link_List, Library_F, Here (C, Name_At + 1, Name_Len));
-                  Words_At := Name_At + 1 + Name_Len + ((1 + Name_Len) mod 2);
-                  Wn := Be16_At (Pool, C, Words_At);
-                  for K in 0 .. Wn - 1 loop
-                     pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length);
-                     exit when not R.Ok;
-                     Elem := Blank;
-                     Set (Elem, Word_At (0), U32 (Be16_At (Pool, C, Words_At + Half + Half * K)));
-                     Add (T_Word, Elem, Words, Texts, Store, Where, F, R);
-                  end loop;
-                  if not R.Ok then
-                     Result := No_Room;
-                     return;
-                  end if;
-               end if;
-               Span_Put (Image, T_Link_List, Words_F, (First => U32 (Words_0), Len => U32 (F.Words - Words_0)));
-               Span_Put (Image, T_Link_List, Links_F, (First => U32 (Links_0), Len => U32 (Done)));
-               Index := Count (Where, T_Link_List);
-               if Stop >= 0 then
-                  Span_Put (Image, T_Link_List, Rest_F, Here (C, Stop, Len - Stop));
-               else
-                  Last := Len - Terminator_Len;
-                  if Be16_At (Pool, C, Last) /= Terminator then
-                     Deviate (C, Deviations, Dev_Count, Link_Terminator, Index, Here (C, Last, Terminator_Len));
-                  end if;
-               end if;
-               if Entries /= Done then
-                  Deviate (C, Deviations, Dev_Count, Link_Count, Index, Here (C, Places_At (P) - Count_Len, Count_Len));
-               end if;
-               Append (Store, Where, T_Link_List, Image, Ok);
-               if not Ok or else not C.Room then
-                  Result := No_Room;
+            Place := Words_At + Half + Half * Be16_At (Pool, C, Words_At) + Count_Len;
+            if Place <= Len then
+               Try_Place (Pool, C, Section, Place, True, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row,
+                          Stop_At, Result);
+               if Result /= Undecoded then
                   return;
                end if;
-               Row := Index;
-               Stop_At := Stop;
-               Result := Decoded;
-               return;
             end if;
          end if;
-      end loop;
+      end if;
+      Try_Place (Pool, C, Section, Plain_Entries_At, False, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row,
+                 Stop_At, Result);
    end Decode;
 
    function Deviation_For (Deviations : Deviation_Table; Rule_Of : Rule; Row : Big) return Big is
