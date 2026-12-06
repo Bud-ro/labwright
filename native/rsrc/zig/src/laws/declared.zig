@@ -1,0 +1,162 @@
+const std = @import("std");
+const law = @import("law.zig");
+const Ctx = law.Ctx;
+const c = law.c;
+
+const stage_shift = 8;
+const byte_mask = 0xff;
+const first_printable = 0x20;
+const delete = 0x7f;
+const tag_libn = law.fourcc("LIBN");
+const tag_vins = law.fourcc("VINS");
+const kind_lvin = law.fourcc("LVIN");
+
+const Stage = enum(u8) { development = 0x20, alpha = 0x40, beta = 0x60, release = 0x80, _ };
+
+fn stageNamed(version: u32) bool {
+    return switch (@as(Stage, @fromBackingInt(@as(u8, @truncate(version >> stage_shift))))) {
+        .development, .alpha, .beta, .release => true,
+        _ => false,
+    };
+}
+
+fn saveStageNamed(ctx: *Ctx) void {
+    for (ctx.rows(.save_record), 0..) |s, i| {
+        if (!stageNamed(s.version)) ctx.fail(.save_record, @intCast(i), "version 0x{x:0>8} has stage byte 0x{x:0>2}", .{ s.version, (s.version >> stage_shift) & byte_mask });
+    }
+}
+
+fn versionStages(ctx: *Ctx) void {
+    for (ctx.rows(.version)) |v| ctx.count((v.version >> stage_shift) & byte_mask, 1);
+}
+
+fn libnClean(ctx: *Ctx) void {
+    const blocks = ctx.rows(.text_block);
+    const texts = ctx.rows(.text);
+    for (ctx.rows(.section)) |s| {
+        if (s.tag != tag_libn or s.body_table != law.Table.text_block.id()) continue;
+        const b = blocks[s.body];
+        for (b.texts_first..b.texts_first + b.texts_count) |k| {
+            for (ctx.bytes(texts[k].text), 0..) |ch, j| {
+                if (ch < first_printable or ch == delete) {
+                    ctx.fail(.text, @intCast(k), "byte 0x{x:0>2} at {d} of a library name", .{ ch, j });
+                    break;
+                }
+            }
+        }
+    }
+}
+
+fn vinsDirectory(ctx: *Ctx) void {
+    const sections = ctx.rows(.section);
+    const blocks = ctx.rows(.text_block);
+    const texts = ctx.rows(.text);
+    var directory: ?usize = null;
+    var instances: u32 = 0;
+    for (sections, 0..) |s, i| {
+        if (s.tag != tag_vins) continue;
+        if (s.body_table == law.Table.file.id()) instances += 1 else if (directory == null) directory = i;
+    }
+    const d = directory orelse {
+        if (instances != 0) ctx.fail(.section, law.none, "{d} instances and no directory", .{instances});
+        return;
+    };
+    if (sections[d].body_table != law.Table.text_block.id() or blocks[sections[d].body].form != c.LW_TEXT_SLOTS) {
+        ctx.fail(.section, @intCast(d), "the directory is held in table {d}", .{sections[d].body_table});
+        return;
+    }
+    const dir = blocks[sections[d].body];
+    if (dir.texts_count != instances) ctx.fail(.text_block, sections[d].body, "{d} names for {d} instances", .{ dir.texts_count, instances });
+    var k: u32 = 0;
+    for (sections, 0..) |s, i| {
+        if (k >= dir.texts_count) break;
+        if (s.tag != tag_vins or s.body_table != law.Table.file.id()) continue;
+        const inner = law.open(ctx.doc.?, @intCast(i)) orelse continue;
+        const files = law.rowsUntracked(inner, .file);
+        const summary = law.rowsUntracked(inner, .summary);
+        const name = ctx.bytes(texts[dir.texts_first + k].text);
+        if (files.len != 0 and files[0].kind != kind_lvin) ctx.fail(.section, @intCast(i), "an instance of kind {s}", .{&law.fourccText(files[0].kind)});
+        if (summary.len != 0) {
+            const have = law.bytesIn(inner, summary[0].name);
+            var a: [64]u8 = undefined;
+            var b: [64]u8 = undefined;
+            if (!std.mem.eql(u8, name, have)) ctx.fail(.text, dir.texts_first + k, "the directory names \"{s}\", the instance \"{s}\"", .{ law.quote(&a, name), law.quote(&b, have) });
+        }
+        k += 1;
+    }
+}
+
+fn linkListsWalked(ctx: *Ctx) void {
+    for (ctx.rows(.link_list), 0..) |l, i| {
+        if (l.rest.len != 0) ctx.fail(.link_list, @intCast(i), "the walk stops {d} bytes short after {d} links", .{ l.rest.len, l.links_count });
+    }
+}
+
+fn linkKindsCatalogued(ctx: *Ctx) void {
+    const kinds = ctx.rows(.link_kind);
+    for (ctx.rows(.link)) |l| {
+        const known = for (kinds) |k| {
+            if (k.kind == l.kind) break true;
+        } else false;
+        if (!known) ctx.count(l.kind, 1);
+    }
+}
+
+fn opaqueByTag(ctx: *Ctx) void {
+    _ = ctx.rows(.tag);
+    for (ctx.rows(.section)) |s| {
+        if (s.body_table == law.Table.@"opaque".id()) ctx.count(s.tag, 1);
+    }
+}
+
+pub const laws = [_]law.Law{
+    .{ .name = "save_stage_named", .statement = "the version of every save record has a named release stage", .needs = &.{.save_record}, .check = saveStageNamed },
+    .{ .name = "version_stages", .statement = "the number of version records of each stage byte equals the pinned table", .needs = &.{.version}, .check = versionStages, .key = .hex, .pins = &.{
+        .{ .key = "0x20", .count = 22 },
+        .{ .key = "0x21", .count = 9 },
+        .{ .key = "0x23", .count = 3 },
+        .{ .key = "0x60", .count = 6 },
+        .{ .key = "0x80", .count = 31941 },
+        .{ .key = "0x82", .count = 48 },
+    } },
+    .{ .name = "libn_clean", .statement = "no library name in a LIBN section holds a control character", .needs = &.{ .section, .text_block, .text }, .check = libnClean },
+    .{ .name = "vins_directory", .statement = "the first VINS section lists, in order, the names of the LVIN files the others hold", .needs = &.{ .section, .text_block, .text }, .check = vinsDirectory },
+    .{ .name = "link_lists_walked", .statement = "every link list is walked to its end", .needs = &.{.link_list}, .check = linkListsWalked },
+    .{ .name = "link_kinds_catalogued", .statement = "every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table", .needs = &.{ .link, .link_kind }, .check = linkKindsCatalogued, .key = .fourcc, .pins = &.{} },
+    .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
+        .{ .key = "ADir", .count = 34 },
+        .{ .key = "BDHP", .count = 1 },
+        .{ .key = "BDHc", .count = 79 },
+        .{ .key = "CPTM", .count = 1 },
+        .{ .key = "DFDS", .count = 1 },
+        .{ .key = "DSTM", .count = 1 },
+        .{ .key = "FLAG", .count = 46 },
+        .{ .key = "FPHP", .count = 1 },
+        .{ .key = "FPHc", .count = 79 },
+        .{ .key = "FPRT", .count = 19 },
+        .{ .key = "FPTS", .count = 34 },
+        .{ .key = "GCPR", .count = 4971 },
+        .{ .key = "GTMI", .count = 48 },
+        .{ .key = "HBIN", .count = 22 },
+        .{ .key = "HBUF", .count = 22 },
+        .{ .key = "HLPU", .count = 100 },
+        .{ .key = "HLPW", .count = 98 },
+        .{ .key = "HLPX", .count = 159 },
+        .{ .key = "LIbd", .count = 1 },
+        .{ .key = "LIds", .count = 1 },
+        .{ .key = "LIvi", .count = 1 },
+        .{ .key = "LPTH", .count = 46 },
+        .{ .key = "LST#", .count = 1 },
+        .{ .key = "OMId", .count = 6 },
+        .{ .key = "PALM", .count = 54 },
+        .{ .key = "PATH", .count = 17 },
+        .{ .key = "PLM2", .count = 114 },
+        .{ .key = "RSID", .count = 1 },
+        .{ .key = "RTMP", .count = 3 },
+        .{ .key = "STR ", .count = 538 },
+        .{ .key = "STR#", .count = 71 },
+        .{ .key = "UCRF", .count = 35 },
+        .{ .key = "VIMS", .count = 42 },
+        .{ .key = "VIMV", .count = 9 },
+    } },
+};

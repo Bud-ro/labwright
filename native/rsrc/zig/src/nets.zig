@@ -1,0 +1,127 @@
+const std = @import("std");
+const rows = @import("rows.zig");
+const doc_file = @import("doc.zig");
+const graph = @import("graph.zig");
+const attach = @import("attach.zig");
+const wires = @import("wires.zig");
+const carrier = @import("carrier.zig");
+const Ctx = graph.Ctx;
+const gpa = doc_file.gpa;
+const none = rows.none;
+
+pub const Flags = struct {
+    pub const err = 1;
+};
+
+const Meeting = enum(u8) { point, box };
+
+const Key = struct { space: u32, hidden: bool, meeting: Meeting, v: [4]i32 };
+
+const Sets = struct {
+    parent: []u32,
+
+    fn find(s: *Sets, i: u32) u32 {
+        var root = i;
+        while (s.parent[root] != root) root = s.parent[root];
+        var cur = i;
+        while (s.parent[cur] != root) {
+            const next = s.parent[cur];
+            s.parent[cur] = root;
+            cur = next;
+        }
+        return root;
+    }
+
+    fn join(s: *Sets, a: u32, b: u32) void {
+        const ra = s.find(a);
+        const rb = s.find(b);
+        if (ra != rb) s.parent[ra] = rb;
+    }
+};
+
+const Joiner = struct {
+    sets: *Sets,
+    owner: *std.AutoHashMapUnmanaged(Key, u32),
+    space: u32,
+    hidden: bool,
+    wire: u32,
+
+    fn meet(j: *const Joiner, meeting: Meeting, v: [4]i32) error{OutOfMemory}!void {
+        const entry = try j.owner.getOrPut(gpa, .{ .space = j.space, .hidden = j.hidden, .meeting = meeting, .v = v });
+        if (entry.found_existing) j.sets.join(j.wire, entry.value_ptr.*) else entry.value_ptr.* = j.wire;
+    }
+
+    fn point(j: *const Joiner, p: anytype) error{OutOfMemory}!void {
+        try j.meet(.point, .{ p.x, p.y, 0, 0 });
+    }
+};
+
+fn routeMeetings(j: *const Joiner, path: wires.Path, nodes: []const wires.PathNode) error{OutOfMemory}!void {
+    if (path.kind == .none) return;
+    if (path.kind == .tree and path.head_walk and path.patched) return;
+    const run = nodes[path.first..][0..path.count];
+    for (run, 0..) |n, i| {
+        const last = i + 1 == run.len or run[i + 1].starts_run;
+        if (n.starts_run or i == 0 or last or n.shape != 0) try j.point(n.p);
+    }
+}
+
+pub fn join(c: *const Ctx, x: *const attach.Index, w: *wires.Out, visible: []const bool) error{OutOfMemory}!void {
+    const n = w.wires.items.len;
+    if (n == 0) return;
+    const scratch = try gpa.alloc(u32, 2 * n);
+    defer gpa.free(scratch);
+    var sets: Sets = .{ .parent = scratch[0..n] };
+    for (sets.parent, 0..) |*p, i| p.* = @intCast(i);
+    var owner: std.AutoHashMapUnmanaged(Key, u32) = .empty;
+    defer owner.deinit(gpa);
+    for (w.wires.items, w.paths.items, visible, 0..) |wire, path, shown, i| {
+        const j: Joiner = .{ .sets = &sets, .owner = &owner, .space = if (shown) c.range_of[wire.object] else wire.frame, .hidden = !shown, .wire = @intCast(i) };
+        try routeMeetings(&j, path, w.nodes.items);
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |e| {
+            if (e.object == none) continue;
+            const box = x.attachRect(e.object) orelse continue;
+            if (box.positive()) try j.meet(.box, .{ box.left, box.top, box.right, box.bottom });
+        }
+    }
+    const tv = carrier.Types.of(c);
+    const first = scratch[n .. 2 * n];
+    @memset(first, none);
+    for (w.wires.items, 0..) |*wire, i| {
+        const root = sets.find(@intCast(i));
+        if (first[root] == none) first[root] = @intCast(i);
+        wire.net = first[root];
+    }
+    for (w.wires.items) |wire| {
+        const head = &w.wires.items[wire.net];
+        if (head.net_type == none and wire.type != none and tv.says(wire.type)) head.net_type = wire.type;
+        for (w.ends.items[wire.ends_first..][0..wire.ends_count]) |e| {
+            if (e.object != none and tv.errorCluster(c.objects[e.object].type)) head.net_flags |= Flags.err;
+        }
+    }
+    for (w.wires.items) |wire| {
+        const head = &w.wires.items[wire.net];
+        if (head.net_type != none) continue;
+        const ends = w.ends.items[wire.ends_first..][0..wire.ends_count];
+        const drivers = if (wire.source != none) w.ends.items[wire.source..][0..1] else ends;
+        for (drivers) |e| {
+            if (e.object == none) continue;
+            const o = c.objects[e.object];
+            if (o.type != none and tv.says(o.type)) {
+                head.net_type = o.type;
+                head.net_carries = 0;
+                break;
+            }
+            if (head.net_carries == 0) {
+                const terminal = x.endpointTerminal(e.object);
+                head.net_carries = if (o.carries != 0 or terminal == none) o.carries else c.objects[terminal].carries;
+            }
+        }
+    }
+    for (w.wires.items) |*wire| {
+        const head = w.wires.items[wire.net];
+        wire.net_type = head.net_type;
+        wire.net_carries = if (head.net_type == none) head.net_carries else 0;
+        wire.net_flags = head.net_flags;
+    }
+}

@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/scene_details.dart';
 
 import 'prim_icon_extraction.dart';
 
@@ -76,11 +76,11 @@ void main() {
       final primId = key.startsWith('prim')
           ? int.parse(baseOf(key).substring(4))
           : null;
-      final op = primId == null ? null : PrimOp.fromId(primId);
+      final op = primId == null ? null : primitiveName(primId);
       final classCode = key.startsWith('class')
           ? int.parse(key.substring(5).split('_').first)
           : null;
-      final file = op != null ? '${key}_${op.slug}.png' : '$key.png';
+      final file = op != null ? '${key}_${primitiveSlug(op)}.png' : '$key.png';
       for (final stale in outDir.listSync().whereType<File>()) {
         final name = stale.uri.pathSegments.last;
         if (name != file &&
@@ -92,7 +92,7 @@ void main() {
       }
       File('${outDir.path}/$file').writeAsBytesSync(img.encodePng(e.icon));
       final label =
-          op?.opName ??
+          op ??
           (classCode != null
               ? 'class 0x${classCode.toRadixString(16)}'
               : '(uncatalogued)');
@@ -130,7 +130,7 @@ void main() {
     for (final key in extraction.watermarkedOnlyKeys) {
       if (handKeys.contains(key)) {
         manifest.writeln(
-          '| ${_assetFileOf(outDir, key) ?? key} | ${PrimOp.fromId(int.tryParse(key.replaceFirst('prim', '')) ?? -1)?.opName ?? '(uncatalogued)'} | | hand-drawn: seen only in watermarked snippets |',
+          '| ${_assetFileOf(outDir, key) ?? key} | ${primitiveName(int.tryParse(key.replaceFirst('prim', '')) ?? -1) ?? '(uncatalogued)'} | | hand-drawn: seen only in watermarked snippets |',
         );
         written++;
       } else {

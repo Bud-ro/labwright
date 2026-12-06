@@ -14,6 +14,7 @@ doc/api/
 # Zig
 zig-out/
 .zig-cache/
+zig-pkg/
 
 # Native build artifacts
 *.o

@@ -13,18 +13,17 @@ Map<String, List<int>> sweepChunk(List<String> paths) {
   final seen = <int>{}, unaccounted = <int>{}, rootUnmapped = <int>{};
   var total = 0, mapped = 0, internal = 0, structuralFailure = 0;
   for (final path in paths) {
-    List<ViType> pool;
+    final RsrcDocument doc;
     try {
-      final vctp = decodeSections(File(path).readAsBytesSync()).where((d) => d.tag == 'VCTP').firstOrNull;
-      pool = vctp == null ? const [] : ViTypePool(vctp.bytes).types;
-    } catch (_) {
+      doc = RsrcDocument.parse(File(path).readAsBytesSync());
+    } on RsrcException {
       continue;
     }
-    for (final type in pool) {
+    for (final type in lvPoolTypes(doc)) {
       total++;
       seen.add(type.code);
       if (!lvTypeCodeIsAccountedFor(type.code)) unaccounted.add(type.code);
-      final mapping = mapLvType(type, pool);
+      final mapping = mapLvType(type);
       switch (mapping.status) {
         case LvMapStatus.mapped:
           mapped++;

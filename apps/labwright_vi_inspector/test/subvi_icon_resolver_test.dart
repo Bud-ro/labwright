@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_vi_inspector/src/mac_palette.dart';
 import 'package:labwright_vi_inspector/src/subvi_icon_resolver.dart';
 
 import '../../../tool/corpus.dart';
@@ -15,7 +15,7 @@ void main() {
   test('decodeViFileIcon reads an icon without inflating heaps', () {
     final icon = decodeViFileIcon(_iconViFile.path);
     expect(icon, isNotNull);
-    expect(icon!.depth, LegacyIconDepth.eightBit);
+    expect(icon!.depth, IconDepth.eightBit);
   }, tags: 'corpus');
 
   test('linker paths resolve targets directly — no directory search', () {

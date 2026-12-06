@@ -1,0 +1,325 @@
+#include <ctype.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "labwright_rsrc.h"
+
+enum { POOL_CHUNK = 80, PRINTABLE_FIRST = 0x20, PRINTABLE_LAST = 0x7e };
+
+static const char *const reserved[] = {"abort", "abs", "abstract", "accept", "access", "aliased", "all", "and", "array", "at",
+                                       "begin", "body", "case", "constant", "declare", "delay", "delta", "digits", "do",
+                                       "else", "elsif", "end", "entry", "exception", "exit", "for", "function", "generic",
+                                       "goto", "if", "in", "interface", "is", "limited", "loop", "mod", "new", "not",
+                                       "null", "of", "or", "others", "out", "overriding", "package", "parallel", "pragma",
+                                       "private", "procedure", "protected", "raise", "range", "record", "rem", "renames",
+                                       "requeue", "return", "reverse", "select", "separate", "some", "subtype",
+                                       "synchronized", "tagged", "task", "terminate", "then", "type", "until", "use",
+                                       "when", "while", "with", "xor"};
+
+static int is_reserved(const char *name) {
+  for (size_t i = 0; i < sizeof reserved / sizeof reserved[0]; i++)
+    if (!strcmp(reserved[i], name)) return 1;
+  return 0;
+}
+
+static void title(FILE *out, const char *name) {
+  int up = 1;
+  for (const char *c = name; *c; c++) {
+    fputc(up ? toupper((unsigned char)*c) : *c, out);
+    up = *c == '_';
+  }
+}
+
+static void field_name(FILE *out, const char *name, const char *suffix) {
+  title(out, name);
+  if (suffix) fputs(suffix, out);
+  else if (is_reserved(name)) fputs("_Of", out);
+}
+
+static const char *const renamed[][2] = {{"lw_link_name", "dependency_name"}};
+
+static void row_type(FILE *out, const lw_table_info *info) {
+  const char *name = info->name + strlen("lw_");
+  for (size_t i = 0; i < sizeof renamed / sizeof renamed[0]; i++)
+    if (!strcmp(info->name, renamed[i][0])) name = renamed[i][1];
+  title(out, name);
+  fputs("_Row", out);
+}
+
+static const char *ada_type(const lw_field *f) {
+  switch (f->type) {
+    case LW_U8: return "U8";
+    case LW_U16: case LW_TABLE: case LW_TABLE_ID: return "U16";
+    case LW_U64: return "U64";
+    case LW_I16: return "I16";
+    case LW_I32: return "I32";
+    case LW_I64: return "I64";
+    case LW_F32: return "F32_Bits";
+    case LW_F64: return "F64_Bits";
+    case LW_SPAN: case LW_UNDECODED: case LW_TEXT: return "Span";
+    case LW_CODE: return f->size == 1 ? "U8" : f->size == 2 ? "U16" : "U32";
+    default: return "U32";
+  }
+}
+
+static int typed_here(uint16_t t) {
+  if (t >= LW_T_TEXT_BLOCK && t <= LW_T_TEXT_RECORD) return 1;
+  return lw_describe(t)->layer != LW_STORED && t != LW_T_FAULT && t != LW_T_EXTENT && t != LW_T_DERIVED_WORD &&
+         t != LW_T_DERIVED_TEXT;
+}
+
+static uint16_t owner_of(uint16_t t) {
+  for (uint16_t u = 0; u < t; u++)
+    if (typed_here(u) && !strcmp(lw_describe(u)->name, lw_describe(t)->name)) return u;
+  return t;
+}
+
+static int generated(uint16_t t) { return typed_here(t) && owner_of(t) == t; }
+
+static int name_width(const char *name, const char *suffix) {
+  return (int)(strlen(name) + (suffix ? strlen(suffix) : is_reserved(name) ? strlen("_Of") : 0));
+}
+
+static void component(FILE *out, const char *name, const char *suffix, const char *type, unsigned at, unsigned size,
+                      int decl, int width) {
+  fputs("      ", out);
+  field_name(out, name, suffix);
+  fprintf(out, "%*s", width - name_width(name, suffix), "");
+  if (decl)
+    fprintf(out, " : %s;\n", type);
+  else
+    fprintf(out, " at %u range 0 .. %u;\n", at, size * 8 - 1);
+}
+
+static void components(FILE *out, const lw_table_info *info, int decl) {
+  int width = 0;
+  for (uint16_t i = 0; i < info->field_count; i++) {
+    const lw_field *f = &info->fields[i];
+    const int w = name_width(f->name, f->type == LW_ROWS ? "_First" : NULL);
+    if (w > width) width = w;
+  }
+  for (uint16_t i = 0; i < info->field_count; i++) {
+    const lw_field *f = &info->fields[i];
+    if (f->type == LW_ROWS) {
+      component(out, f->name, "_First", "U32", f->offset, f->size / 2, decl, width);
+      component(out, f->name, "_Count", "U32", f->offset + f->size / 2, f->size / 2, decl, width);
+    } else {
+      component(out, f->name, NULL, ada_type(f), f->offset, f->size, decl, width);
+    }
+  }
+}
+
+static void rows_spec(FILE *out) {
+  fputs("with Interfaces;\nwith Lw.Rows; use Lw.Rows;\n\npackage Lw.Table_Rows with\n  Pure\nis\n\n"
+        "   type I16 is new Interfaces.Integer_16;\n   type I64 is new Interfaces.Integer_64;\n"
+        "   type F32_Bits is mod 2 ** 32;\n   type F64_Bits is mod 2 ** 64;\n",
+        out);
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    if (!generated(t)) continue;
+    const lw_table_info *info = lw_describe(t);
+    fputs("\n   type ", out);
+    row_type(out, info);
+    fputs(" is record\n", out);
+    components(out, info, 1);
+    fputs("   end record with\n     Convention => C;\n\n   for ", out);
+    row_type(out, info);
+    fputs(" use record\n", out);
+    components(out, info, 0);
+    fputs("   end record;\n\n   type ", out);
+    row_type(out, info);
+    fputs("_Array is array (Index range <>) of ", out);
+    row_type(out, info);
+    fputs(";\n", out);
+  }
+  fputs("\nend Lw.Table_Rows;\n", out);
+}
+
+static void value(FILE *out, const lw_field *f, const uint8_t *v) {
+  uint8_t u8;
+  uint16_t u16;
+  int16_t i16;
+  uint32_t u32;
+  int32_t i32;
+  lw_span s;
+  switch (f->type) {
+    case LW_SPAN: case LW_UNDECODED: case LW_TEXT:
+      memcpy(&s, v, sizeof s);
+      fprintf(out, "(%u, %u)", s.at, s.len);
+      return;
+    case LW_I16:
+      memcpy(&i16, v, sizeof i16);
+      fprintf(out, "%d", i16);
+      return;
+    case LW_I32:
+      memcpy(&i32, v, sizeof i32);
+      fprintf(out, "%d", i32);
+      return;
+    case LW_FOURCC:
+      memcpy(&u32, v, sizeof u32);
+      fprintf(out, "16#%08" PRIX32 "#", u32);
+      return;
+    default:
+      break;
+  }
+  if (f->size == 1) {
+    memcpy(&u8, v, 1);
+    fprintf(out, "%u", u8);
+  } else if (f->size == 2) {
+    memcpy(&u16, v, 2);
+    fprintf(out, "%u", u16);
+  } else {
+    memcpy(&u32, v, 4);
+    fprintf(out, "%" PRIu32, u32);
+  }
+}
+
+static void data_name(FILE *out, const lw_table_info *info) {
+  title(out, info->table);
+  fputs("_Rows", out);
+}
+
+static void pool_literal(FILE *out, const uint8_t *pool, size_t len) {
+  fprintf(out, "   Pool_Len : constant := %zu;\n\n   subtype Pool_Block is Bytes (0 .. Pool_Len - 1);\n\n", len);
+  fputs("   Pool_Text : constant String (1 .. Pool_Len) :=\n     \"\"", out);
+  size_t col = POOL_CHUNK;
+  int open = 0;
+  for (size_t i = 0; i < len; i++) {
+    const uint8_t c = pool[i];
+    const int plain = c >= PRINTABLE_FIRST && c <= PRINTABLE_LAST;
+    if (col >= POOL_CHUNK) {
+      if (open) fputc('"', out);
+      fputs("\n     & ", out);
+      col = 0;
+      open = 0;
+    }
+    if (plain) {
+      if (!open) {
+        if (col) fputs(" & ", out);
+        fputc('"', out);
+        open = 1;
+      }
+      if (c == '"') fputc('"', out);
+      fputc(c, out);
+      col++;
+    } else {
+      if (open) fputs("\" & ", out);
+      else if (col) fputs(" & ", out);
+      fprintf(out, "Character'Val (%u)", c);
+      open = 0;
+      col += 16;
+    }
+  }
+  if (open) fputc('"', out);
+  fputs(";\n", out);
+}
+
+static void data_spec(FILE *out) {
+  size_t pool_len = 0;
+  const uint8_t *pool = lw_pool(NULL, &pool_len);
+  fputs("with Lw.Table_Rows; use Lw.Table_Rows;\n\npackage Lw.Catalogue_Data with\n  Pure\nis\n\n", out);
+  pool_literal(out, pool, pool_len);
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    const lw_table_info *info = lw_describe(t);
+    if (info->layer != LW_CATALOGUE) continue;
+    uint32_t n = 0;
+    const uint8_t *rows = lw_rows(NULL, t, &n);
+    fputs("\n   ", out);
+    title(out, info->table);
+    fprintf(out, "_Count : constant := %u;\n\n   subtype ", n);
+    title(out, info->table);
+    fputs("_Block is ", out);
+    row_type(out, info);
+    fputs("_Array (0 .. ", out);
+    title(out, info->table);
+    fputs("_Count - 1);\n\n   ", out);
+    data_name(out, info);
+    fputs(" : constant ", out);
+    title(out, info->table);
+    fputs("_Block :=\n     [", out);
+    for (uint32_t r = 0; r < n; r++) {
+      if (r) fputs(",\n      ", out);
+      fputc('(', out);
+      for (uint16_t i = 0; i < info->field_count; i++) {
+        if (i) fputs(", ", out);
+        value(out, &info->fields[i], rows + (size_t)r * info->row_size + info->fields[i].offset);
+      }
+      fputc(')', out);
+    }
+    fputs("];\n", out);
+  }
+  fputs("\nend Lw.Catalogue_Data;\n", out);
+}
+
+static void layout_check(FILE *out) {
+  fputs("with Interfaces.C;         use Interfaces.C;\nwith Interfaces.C.Strings; use Interfaces.C.Strings;\n"
+        "with Lw.Table_Rows;        use Lw.Table_Rows;\n\nfunction Table_Layout return Natural is\n\n"
+        "   type Field_Info is record\n      Name   : chars_ptr;\n      Doc    : chars_ptr;\n"
+        "      Offset : unsigned_short;\n      Size   : unsigned_short;\n      Kind   : unsigned_char;\n"
+        "      Is_Key : unsigned_char;\n      Refers : unsigned_short;\n      Values : chars_ptr;\n"
+        "   end record with\n     Convention => C;\n\n"
+        "   type Field_Array is array (Natural range 0 .. 63) of Field_Info with\n     Convention => C;\n\n"
+        "   type Field_Access is access constant Field_Array with\n     Convention => C;\n\n"
+        "   type Table_Info is record\n      Table       : chars_ptr;\n      Name        : chars_ptr;\n"
+        "      Doc         : chars_ptr;\n      Fields      : Field_Access;\n      Field_Count : unsigned_short;\n"
+        "      Row_Size    : unsigned_short;\n      Layer       : unsigned_char;\n   end record with\n"
+        "     Convention => C;\n\n   type Info_Access is access constant Table_Info with\n     Convention => C;\n\n"
+        "   function Describe (Table : unsigned_short) return Info_Access with\n"
+        "     Import, Convention => C, External_Name => \"lw_describe\";\n\n   Failures : Natural := 0;\n\n"
+        "   procedure Field (Table : unsigned_short; I : unsigned_short; Name : String; Position, Bits : Natural) is\n"
+        "      Info : constant Info_Access := Describe (Table);\n   begin\n"
+        "      if Info = null or else I >= Info.Field_Count or else Value (Info.Fields (Natural (I)).Name) /= Name\n"
+        "        or else Natural (Info.Fields (Natural (I)).Offset) /= Position\n"
+        "        or else Natural (Info.Fields (Natural (I)).Size) * 8 /= Bits\n      then\n"
+        "         Failures := Failures + 1;\n      end if;\n   end Field;\n\n"
+        "   procedure Size (Table : unsigned_short; Bits : Natural) is\n"
+        "      Info : constant Info_Access := Describe (Table);\n   begin\n"
+        "      if Info = null or else Natural (Info.Row_Size) * 8 /= Bits then\n"
+        "         Failures := Failures + 1;\n      end if;\n   end Size;\n\n",
+        out);
+  for (uint16_t t = 0; t < lw_table_count(); t++)
+    if (generated(t)) {
+      fprintf(out, "   X_%u : ", t);
+      row_type(out, lw_describe(t));
+      fputs(";\n", out);
+    }
+  fputs("begin\n", out);
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    if (!typed_here(t)) continue;
+    const lw_table_info *info = lw_describe(t);
+    const uint16_t owner = owner_of(t);
+    fprintf(out, "   Size (%u, X_%u'Size);\n", t, owner);
+    for (uint16_t i = 0; i < info->field_count; i++) {
+      const lw_field *f = &info->fields[i];
+      fprintf(out, "   Field (%u, %u, \"%s\", X_%u.", t, i, f->name, owner);
+      field_name(out, f->name, f->type == LW_ROWS ? "_First" : NULL);
+      fprintf(out, "'Position, ");
+      if (f->type == LW_ROWS) {
+        fprintf(out, "X_%u.", owner);
+        field_name(out, f->name, "_First");
+        fprintf(out, "'Size + X_%u.", owner);
+        field_name(out, f->name, "_Count");
+        fputs("'Size);\n", out);
+      } else {
+        fprintf(out, "X_%u.", owner);
+        field_name(out, f->name, NULL);
+        fputs("'Size);\n", out);
+      }
+    }
+  }
+  fputs("   return Failures;\nend Table_Layout;\n", out);
+}
+
+int main(int argc, char **argv) {
+  if (argc != 4) {
+    fprintf(stderr, "usage: %s TABLE_ROWS_ADS CATALOGUE_DATA_ADS TABLE_LAYOUT_ADB\n", argv[0]);
+    return 2;
+  }
+  FILE *rows = fopen(argv[1], "w"), *data = fopen(argv[2], "w"), *layout = fopen(argv[3], "w");
+  if (!rows || !data || !layout) return 1;
+  rows_spec(rows);
+  data_spec(data);
+  layout_check(layout);
+  return fclose(rows) | fclose(data) | fclose(layout) ? 1 : 0;
+}

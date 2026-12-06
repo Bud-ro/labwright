@@ -23,15 +23,14 @@ jobs:
         with:
           sdk: 3.13.4
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - run: dart pub get
       - name: check formatting
         shell: bash
         run: ./format.sh --check
-      - name: check generated block docs
-        shell: bash
-        run: |
-          dart run packages/labwright_rsrc_parse/tool/gen_block_docs.dart
-          git diff --exit-code
       - run: dart analyze --fatal-infos
       - name: test all packages
         shell: bash
@@ -43,6 +42,60 @@ jobs:
             fi
           done
 
+  native:
+    name: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: unit tests
+        working-directory: native/rsrc/zig
+        run: zig build test
+
+      - name: build
+        working-directory: native/rsrc/zig
+        run: zig build
+
+      - name: compile the schema and link the conformance suite against the static library
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Inative/rsrc/include -c native/rsrc/schema/labwright_rsrc_schema.c -o /dev/null
+          cc -std=c11 -Wall -Wextra -Werror -Inative/rsrc/zig/zig-out/include native/rsrc/conformance/conformance.c native/rsrc/zig/zig-out/lib/liblabwright_rsrc.a -o "$RUNNER_TEMP/conformance"
+
+      - name: cross-build the shared library
+        working-directory: native/rsrc/zig
+        run: |
+          for target in x86_64-windows aarch64-macos x86_64-macos; do
+            zig build -Dtarget="$target" --prefix "$RUNNER_TEMP/$target" || exit 1
+          done
+
+  spark:
+    name: spark
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: alire-project/setup-alire@v6
+        with:
+          version: 2.1.1
+          toolchain: gnat_native=16.1.0 gprbuild=26.0.1
+
+      - name: install libdeflate
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
+
+      - name: layout and API tests
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- tests/run.sh
+
+      - name: banned forms
+        working-directory: native/rsrc/spark
+        run: |
+          ./check_bans.sh
+          ./check_bans.sh --self-test
+
   flutter:
     name: flutter apps
     runs-on: ubuntu-latest
@@ -52,6 +105,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
 
       - name: analyze + test apps
         shell: bash
@@ -73,6 +130,13 @@ jobs:
         with:
           channel: stable
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: install libdeflate
+        run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
+
       - run: dart pub get
 
       - uses: actions/cache@v4
@@ -85,10 +149,38 @@ jobs:
       - name: fetch the corpora
         run: dart run tool/fetch_corpus.dart
 
+      - name: native conformance
+        run: native/rsrc/conformance/run.sh corpus/vi
+
+      - name: native corpus laws
+        working-directory: native/rsrc/zig
+        run: zig build laws -- "$GITHUB_WORKSPACE/corpus/vi"
+
+      - uses: alire-project/setup-alire@v6
+        with:
+          version: 2.1.1
+          toolchain: gnat_native=16.1.0 gprbuild=26.0.1
+
+      - name: SPARK conformance
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ../conformance/run_spark.sh "$GITHUB_WORKSPACE/corpus/vi"
+
+      - name: SPARK dumps equal to Zig's
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ./compare_dumps.sh "$GITHUB_WORKSPACE/corpus/vi"
+
+      - name: SPARK corpus laws
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ./laws.sh "$GITHUB_WORKSPACE/corpus/vi"
+
+      - name: SPARK laws equal to Zig's
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ./compare_laws.sh "$GITHUB_WORKSPACE/corpus/vi"
+
       - name: corpus tests
         shell: bash
         run: |
-          for p in packages/labwright_rsrc_parse packages/labwright_seq packages/labwright_vi_transpile; do
+          for p in packages/labwright_rsrc packages/labwright_project packages/labwright_seq packages/labwright_vi_transpile; do
             echo "== $p =="
             ( cd "$p" && dart test -t corpus ) || exit 1
           done

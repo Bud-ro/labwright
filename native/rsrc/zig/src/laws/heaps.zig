@@ -1,0 +1,213 @@
+const std = @import("std");
+const law = @import("law.zig");
+const Ctx = law.Ctx;
+const c = law.c;
+
+const u16_limit = 0xffff;
+const signal_reserved_bits = 0x3000;
+const rgb_max = 0xffffff;
+const space_shift = 16;
+const byte_bits = 8;
+const high_byte_shift = 24;
+
+fn heapsFramedToEnd(ctx: *Ctx) void {
+    for (ctx.rows(.heap), 0..) |h, i| {
+        if (h.tail.len != 0) ctx.fail(.heap, @intCast(i), "{d} bytes after the last framed record", .{h.tail.len});
+    }
+}
+
+fn recordsByShape(ctx: *Ctx) void {
+    for (ctx.rows(.record)) |r| ctx.count(r.shape, 1);
+}
+
+fn recordForms(ctx: *Ctx) void {
+    for (ctx.rows(.record)) |r| {
+        var bits: u8 = r.form;
+        while (bits != 0) : (bits &= bits - 1) ctx.count(@as(u64, 1) << @intCast(@ctz(bits)), 1);
+    }
+}
+
+fn itemsByKind(ctx: *Ctx) void {
+    for (ctx.rows(.item)) |item| ctx.count(item.kind, 1);
+}
+
+fn uncatalogued(r: law.rows.Record) ?u16 {
+    if (r.shape == c.LW_RECORD_OBJECT) return null;
+    const space = law.idSpace(r);
+    if (law.attribute_row[space][r.id] != law.no_row) return null;
+    if (space == c.LW_IDS_LIST and law.attribute_row[c.LW_IDS_TOKEN][r.id] != law.no_row) return null;
+    return space;
+}
+
+fn uncataloguedRecords(ctx: *Ctx) void {
+    _ = ctx.rows(.attribute);
+    for (ctx.rows(.record)) |r| {
+        if (uncatalogued(r)) |space| ctx.count(space, 1);
+    }
+}
+
+fn uncataloguedRecordIds(ctx: *Ctx) void {
+    _ = ctx.rows(.attribute);
+    for (ctx.rows(.record)) |r| {
+        if (uncatalogued(r)) |space| ctx.count(@as(u64, space) << space_shift | r.id, 1);
+    }
+}
+
+fn uncataloguedRecordIdsFinish(ctx: *Ctx) void {
+    var spaces: [law.id_spaces]u64 = @splat(0);
+    var keys = ctx.state.tallies.keyIterator();
+    while (keys.next()) |k| spaces[@intCast(k.* >> space_shift)] += 1;
+    ctx.state.tallies.clearRetainingCapacity();
+    for (spaces, 0..) |n, space| {
+        if (n != 0) ctx.count(space, n);
+    }
+}
+
+fn signalKinds(ctx: *Ctx, comptime bad: fn (u32) bool, comptime what: []const u8) void {
+    _ = ctx.rows(.attribute);
+    const records = ctx.rows(.record);
+    for (ctx.rows(.object), 0..) |o, i| {
+        if (o.role != c.LW_ROLE_WIRE) continue;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (law.isAttribute(records[k], law.named.last_signal_kind) and bad(records[k].value)) ctx.fail(.record, k, "lastSignalKind 0x{x} of object {d} " ++ what, .{ records[k].value, i });
+        }
+    }
+}
+
+fn wide(v: u32) bool {
+    return v > u16_limit;
+}
+
+fn reserved(v: u32) bool {
+    return v & signal_reserved_bits != 0;
+}
+
+fn signalKindsU16(ctx: *Ctx) void {
+    signalKinds(ctx, wide, "is wider than 16 bits");
+}
+
+fn signalKindBitsClear(ctx: *Ctx) void {
+    signalKinds(ctx, reserved, "sets bit 12 or 13");
+}
+
+fn constValuesOnConstants(ctx: *Ctx) void {
+    _ = ctx.rows(.attribute);
+    _ = ctx.rows(.class);
+    const records = ctx.rows(.record);
+    for (ctx.rows(.object), 0..) |o, i| {
+        if (o.heap != c.LW_HEAP_DIAGRAM) continue;
+        var held: u32 = 0;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (law.isAttribute(records[k], law.named.const_value)) held += 1;
+        }
+        if (held != 0 and o.class_code != law.named.constant_class) ctx.fail(.object, @intCast(i), "a constValue record on class 0x{x}", .{o.class_code});
+        if (held > 1) ctx.fail(.object, @intCast(i), "{d} constValue records", .{held});
+    }
+}
+
+fn colourRecordsRgb(ctx: *Ctx) void {
+    const attributes = ctx.rows(.attribute);
+    for (ctx.rows(.record)) |r| {
+        if (r.shape != c.LW_RECORD_NUMBER) continue;
+        const row = law.attribute_row[c.LW_IDS_ATTRIBUTE][r.id];
+        if (row != law.no_row and attributes[row].value == c.LW_VALUE_COLOR and r.value > rgb_max) ctx.count(@as(u64, r.id) << byte_bits | r.value >> high_byte_shift, 1);
+    }
+}
+
+fn heapTypeIndicesInRun(ctx: *Ctx) void {
+    _ = ctx.rows(.attribute);
+    var run: ?u32 = null;
+    for (ctx.rows(.heap_types)) |h| {
+        if (h.form == c.LW_HEAP_TYPES_COMPACT) run = h.a;
+    }
+    const count = run orelse return;
+    const records = ctx.rows(.record);
+    var lowest: u32 = law.none;
+    for (ctx.rows(.object), 0..) |o, i| {
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (!law.isAttribute(records[k], law.named.type_desc_index)) continue;
+            const v = records[k].value;
+            ctx.count(o.heap, 1);
+            lowest = @min(lowest, v);
+            if (v == 0 or v > count) ctx.fail(.record, k, "object {d} names heap type {d} of {d}", .{ i, v, count });
+        }
+    }
+    if (lowest != law.none and lowest != 1) ctx.fail(.object, law.none, "the lowest heap type index is {d}, not 1", .{lowest});
+}
+
+pub const laws = [_]law.Law{
+    .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .expect = .{ .documents = 38, .violations = 41, .reason = "the framer stops at a lead byte it does not know or a close that does not match its scope; each stop is a fault row" }, .needs = &.{.heap}, .check = heapsFramedToEnd },
+    .{ .name = "records_by_shape", .statement = "the number of heap records of each shape equals the pinned table", .needs = &.{.record}, .check = recordsByShape, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{
+        .{ .key = "record_object", .count = 6136822 },
+        .{ .key = "record_list", .count = 6298829 },
+        .{ .key = "record_number", .count = 24623315 },
+        .{ .key = "record_bytes", .count = 4590290 },
+        .{ .key = "record_reference", .count = 3120464 },
+        .{ .key = "record_token", .count = 49 },
+    } },
+    .{ .name = "record_forms", .statement = "the number of heap records carrying each form bit equals the pinned table", .needs = &.{.record}, .check = recordForms, .key = .enumeration, .key_enum = "lw_record_form", .pins = &.{
+        .{ .key = "form_long_length", .count = 6 },
+        .{ .key = "form_wide_oid", .count = 4 },
+        .{ .key = "form_unclosed", .count = 306 },
+        .{ .key = "form_opcode", .count = 3169160 },
+        .{ .key = "form_flag_set", .count = 25756 },
+        .{ .key = "form_short_list", .count = 2542265 },
+    } },
+    .{ .name = "items_by_kind", .statement = "the number of list items of each kind equals the pinned table", .needs = &.{.item}, .check = itemsByKind, .key = .enumeration, .key_enum = "lw_item_kind", .pins = &.{
+        .{ .key = "item_number", .count = 6298829 },
+        .{ .key = "item_number_fa", .count = 19368 },
+    } },
+    .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
+        .{ .key = "ids_attribute", .count = 108616 },
+        .{ .key = "ids_opcode", .count = 2055 },
+        .{ .key = "ids_reference", .count = 59910 },
+        .{ .key = "ids_list", .count = 4681524 },
+        .{ .key = "ids_token", .count = 49 },
+    } },
+    .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
+        .{ .key = "ids_attribute", .count = 180 },
+        .{ .key = "ids_opcode", .count = 15 },
+        .{ .key = "ids_reference", .count = 37 },
+        .{ .key = "ids_list", .count = 97 },
+        .{ .key = "ids_token", .count = 6 },
+    } },
+    .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
+    .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },
+    .{ .name = "const_values_on_constants", .statement = "a diagram object holds a constValue record only if it is a constant, and at most one", .needs = &.{ .object, .record, .attribute, .class }, .check = constValuesOnConstants },
+    .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives; how many objects of each heap hold one equals the pinned table", .needs = &.{ .object, .record, .attribute, .heap_types }, .check = heapTypeIndicesInRun, .key = .enumeration, .key_enum = "lw_heap_kind", .pins = &.{
+        .{ .key = "heap_diagram", .count = 1306966 },
+        .{ .key = "heap_panel", .count = 240780 },
+    } },
+    .{ .name = "colour_records_rgb", .statement = "the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .attribute }, .check = colourRecordsRgb, .key = .hex, .pins = &.{
+        .{ .key = "0x2001", .count = 4944 },
+        .{ .key = "0x202a", .count = 5 },
+        .{ .key = "0x2045", .count = 2 },
+        .{ .key = "0x2046", .count = 2 },
+        .{ .key = "0x204e", .count = 2 },
+        .{ .key = "0x2053", .count = 2 },
+        .{ .key = "0x2054", .count = 4 },
+        .{ .key = "0x207f", .count = 761 },
+        .{ .key = "0x2080", .count = 583 },
+        .{ .key = "0x2101", .count = 13367 },
+        .{ .key = "0x2102", .count = 2 },
+        .{ .key = "0x2103", .count = 85 },
+        .{ .key = "0x2105", .count = 8 },
+        .{ .key = "0x2106", .count = 2 },
+        .{ .key = "0x2107", .count = 2030 },
+        .{ .key = "0x2145", .count = 2 },
+        .{ .key = "0x2146", .count = 2 },
+        .{ .key = "0x214e", .count = 2 },
+        .{ .key = "0x2153", .count = 2 },
+        .{ .key = "0x2154", .count = 4 },
+        .{ .key = "0x2180", .count = 446 },
+        .{ .key = "0x2401", .count = 392918 },
+        .{ .key = "0x2801", .count = 517510 },
+        .{ .key = "0x2a01", .count = 1 },
+        .{ .key = "0x2b01", .count = 121 },
+        .{ .key = "0x6f01", .count = 476226 },
+        .{ .key = "0x11901", .count = 1 },
+    } },
+};

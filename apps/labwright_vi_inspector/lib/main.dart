@@ -20,7 +20,7 @@ class ViInspectorApp extends StatelessWidget {
       title: 'Labwright VI Inspector',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true),
-      home: const ViInspectorScreen(),
+      home: ViInspectorScreen(),
     );
   }
 }

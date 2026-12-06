@@ -1,16 +1,13 @@
-import 'dart:typed_data';
-
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
+import 'rsrc_facts.dart';
 import 'vctp_view.dart';
 
 class ViTypesView extends StatefulWidget {
-  const ViTypesView({super.key, required this.model, this.vctpBytes});
+  ViTypesView({super.key, required this.document});
 
-  final ViModel? model;
-
-  final Uint8List? vctpBytes;
+  final RsrcDocument? document;
 
   @override
   State<ViTypesView> createState() => _ViTypesViewState();
@@ -27,37 +24,55 @@ class _ViTypesViewState extends State<ViTypesView> {
   void _bumpFont(double delta) =>
       setState(() => _fontSize = (_fontSize + delta).clamp(_minFont, _maxFont));
 
-  String _render(ViModel m) {
-    final named = namedTypes(m.types);
+  static List<int> _namedTypes(RsrcDocument doc) {
+    if (doc.typePools.length == 0) return const [];
+    final first = doc.typePools.typesFirst(0);
+    return [
+      for (var t = first; t < first + doc.typePools.typesCount(0); t++)
+        if (doc.typeLabel(t).isNotEmpty) t,
+    ];
+  }
+
+  static int _typeCount(RsrcDocument doc) =>
+      doc.typePools.length == 0 ? 0 : doc.typePools.typesCount(0);
+
+  String _render(RsrcDocument doc) {
+    final named = _namedTypes(doc);
     final out = StringBuffer()
       ..writeln(
-        '// Recovered data types — VCTP type pool (${m.types.length} types, ${named.length} named).',
+        '// Recovered data types — VCTP type pool (${_typeCount(doc)} types, ${named.length} named).',
       )
       ..writeln(
-        '// Honest, heuristic inventory: kinds + structure recovered (names may be',
+        '// Kinds and structure as the library reads them; not executable Dart.',
       )
-      ..writeln('// approximate for short strings); not executable Dart.')
       ..writeln();
     for (final type in named.take(_typeCap)) {
-      if (type is ViEnumType) {
-        final items = type.items.take(_itemCap).join(', ');
-        final more = type.itemCount > _itemCap ? ', …' : '';
-        out.writeln('enum ${type.label} { $items$more }');
-      } else if (type is ViClusterType && type.memberCount > 0) {
-        final fields = clusterFields(type, m.types)
+      final label = doc.typeLabel(type);
+      final shape = LwTypeShape.of(doc.types.shape(type));
+      if (shape == LwTypeShape.typeEnum) {
+        final items = doc.typeTexts(type);
+        final more = items.length > _itemCap ? ', …' : '';
+        out.writeln('enum $label { ${items.take(_itemCap).join(', ')}$more }');
+      } else if (shape == LwTypeShape.typeCluster &&
+          doc.types.wordsCount(type) > 0) {
+        final members = doc.typeWords(type);
+        final fields = members
             .take(_itemCap)
-            .map(
-              (f) => f.label != null
-                  ? '  ${typeLabel(f, m.types)} ${f.label};'
-                  : '  ${typeLabel(f, m.types)};',
-            )
+            .map((index) {
+              final member = doc.typeAtIndex(type, index);
+              final memberLabel = member == lwNone ? '' : doc.typeLabel(member);
+              final kind = shapeName(doc, member);
+              return memberLabel.isNotEmpty
+                  ? '  $kind $memberLabel;'
+                  : '  $kind;';
+            })
             .join('\n');
-        final more = type.memberCount > _itemCap
-            ? '\n  // (+${type.memberCount - _itemCap} more)'
+        final more = members.length > _itemCap
+            ? '\n  // (+${members.length - _itemCap} more)'
             : '';
-        out.writeln('${type.label} {\n$fields$more\n}');
+        out.writeln('$label {\n$fields$more\n}');
       } else {
-        out.writeln('${typeLabel(type, m.types)} ${type.label}');
+        out.writeln('${shapeName(doc, type)} $label');
       }
     }
     if (named.length > _typeCap)
@@ -67,19 +82,21 @@ class _ViTypesViewState extends State<ViTypesView> {
     return out.toString();
   }
 
+  static String shapeName(RsrcDocument doc, int type) => type == lwNone
+      ? '?'
+      : LwTypeShape.of(doc.types.shape(type)) == LwTypeShape.typeArray
+      ? doc.typeName(type)
+      : typeCodeName(doc.types.code(type));
+
   @override
   Widget build(BuildContext context) {
-    final viModel = widget.model;
-    if (viModel == null || viModel.types.isEmpty) {
+    final doc = widget.document;
+    if (doc == null || _typeCount(doc) == 0) {
       return const Center(
         child: Text('No data types recovered (VCTP) for this file.'),
       );
     }
-    final vctpBytes = widget.vctpBytes;
-    final canCorrelate =
-        vctpBytes != null &&
-        typePoolFrames(vctpBytes) &&
-        ViTypePool(vctpBytes).types.isNotEmpty;
+    final canCorrelate = doc.extentOf(LwTable.typePools, 0) != lwNone;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -123,14 +140,14 @@ class _ViTypesViewState extends State<ViTypesView> {
           ),
         ),
         Expanded(
-          child: _showBytes && vctpBytes != null
-              ? VctpCorrelationView(body: vctpBytes)
+          child: _showBytes && canCorrelate
+              ? VctpCorrelationView(document: doc)
               : Scrollbar(
                   child: SingleChildScrollView(
                     primary: true,
                     padding: const EdgeInsets.all(8),
                     child: SelectableText(
-                      _render(viModel),
+                      _render(doc),
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: _fontSize,

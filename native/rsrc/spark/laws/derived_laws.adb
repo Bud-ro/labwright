@@ -1,0 +1,1162 @@
+with Lw;              use Lw;
+with Lw.Rows;         use Lw.Rows;
+with Lw.Types;        use Lw.Types;
+with Lw.Table_Rows;   use Lw.Table_Rows;
+with Lw.Heap_Format;
+with Ada.Containers.Ordered_Sets;
+
+package body Derived_Laws is
+
+   package Sections is new Rows_Of (Section_Row, T_Section);
+   package Records is new Rows_Of (Record_Row, T_Record);
+   package Type_Rows is new Rows_Of (Type_Row, T_Type);
+   package Links is new Rows_Of (Link_Row, T_Link);
+   package Heap_Type_Rows is new Rows_Of (Heap_Types_Row, T_Heap_Types);
+   package Objects is new Rows_Of (Object_Row, T_Object);
+   package References is new Rows_Of (Reference_Row, T_Reference);
+   package Classes is new Rows_Of (Class_Row, T_Class);
+   package Attributes is new Rows_Of (Attribute_Row, T_Attribute);
+   package Type_Codes is new Rows_Of (Type_Code_Row, T_Type_Code);
+   package Link_Kinds is new Rows_Of (Link_Kind_Row, T_Link_Kind);
+   package Refnum_Kinds is new Rows_Of (Named_Code_Row, T_Refnum_Kind);
+   package Flavours is new Rows_Of (Named_Code_Row, T_Measure_Flavour);
+   package Object_Texts is new Rows_Of (Object_Text_Row, T_Object_Text);
+   package Labels is new Rows_Of (Label_Row, T_Label);
+   package Views is new Rows_Of (Type_View_Row, T_Type_View);
+   package Members is new Rows_Of (Type_Member_Row, T_Type_Member);
+   package Words is new Rows_Of (Word_Row, T_Word);
+   package Pools is new Rows_Of (Type_Pool_Row, T_Type_Pool);
+   package Parts is new Rows_Of (Link_Part_Row, T_Link_Part);
+   package Link_Names is new Rows_Of (Dependency_Name_Row, T_Link_Name);
+   package Link_Paths is new Rows_Of (Link_Path_Row, T_Link_Path);
+   package Stored_Texts is new Rows_Of (Text_Row, T_Text);
+   package Derived_Texts is new Rows_Of (Text_Row, T_Derived_Text);
+   package Summaries is new Rows_Of (Summary_Row, T_Summary);
+   package Text_Runs is new Rows_Of (Text_Run_Row, T_Text_Run);
+
+   use Lw.Heap_Format;
+
+   function Last (N : U32) return Row_Index'Base is (Row_Index'Base (N) - 1);
+
+   Heap_Kinds : constant := 2;
+   Id_Spaces  : constant := 5;
+   No_Row     : constant := 16#ffff#;
+
+   type Space is (Ids_Attribute, Ids_Opcode, Ids_Reference, Ids_List, Ids_Token);
+
+   type Row_Map is array (U16) of U32;
+
+   Class_Row_Of     : array (0 .. Heap_Kinds - 1) of Row_Map := [others => [others => No_Row]];
+   Attribute_Row_Of : array (Space) of Row_Map := [others => [others => No_Row]];
+   Indexed          : Boolean := False;
+
+   Last_Signal_Kind : U32 := None;
+   Const_Value      : U32 := None;
+   Type_Desc_Index  : U32 := None;
+   Caption_Op       : U32 := None;
+   Constant_Class   : U32 := None;
+
+   Class_Shift      : constant := 2 ** 16;
+   Max_Coordinate   : constant := 200_000;
+   Rgb_Max          : constant := 16#ff_ffff#;
+   Heap_Shift       : constant := 2 ** 8;
+   Slot_Shift       : constant := 2;
+   Space_Shift      : constant := 2 ** 16;
+   Byte_Shift       : constant := 2 ** 8;
+   High_Byte_Shift  : constant := 2 ** 24;
+   U16_Limit        : constant := 16#ffff#;
+   Signal_Reserved  : constant := 16#3000#;
+   Flavour_Key      : constant := 2 ** 32;
+   First_Printable  : constant U8 := 16#20#;
+   Page_Mask_Id     : constant := 16#ff#;
+   Value_Color      : constant := 3;
+   Role_Unknown     : constant := 0;
+   Role_Wire        : constant := 7;
+   Family_Other     : constant := 0;
+   Shape_Other      : constant := 13;
+   Unnamed          : constant := 0;
+   Heap_Diagram     : constant := 0;
+   Heap_Types_Compact : constant := 0;
+
+   type Code_List is array (Positive range <>) of U8;
+
+   Families_Not_Known : constant Code_List := [16#54#, 16#80#, 16#83#, 16#f2#];
+
+   Pins_Opaque_By_Tag : constant String :=
+     "ADir=34;BDHP=1;BDHc=79;CPTM=1;DFDS=1;DSTM=1;FLAG=46;FPHP=1;FPHc=79;FPRT=19;FPTS=34;GCPR=4971;GTMI=48" &
+     ";HBIN=22;HBUF=22;HLPU=100;HLPW=98;HLPX=159;LIbd=1;LIds=1;LIvi=1;LPTH=46;LST#=1;OMId=6;PALM=54;PATH=17" &
+     ";PLM2=114;RSID=1;RTMP=3;STR =538;STR#=71;UCRF=35;VIMS=42;VIMV=9";
+
+   Pins_Colour_Records_Rgb : constant String :=
+     "0x2001=4944;0x202a=5;0x2045=2;0x2046=2;0x204e=2;0x2053=2;0x2054=4;0x207f=761;0x2080=583;0x2101=13367" &
+     ";0x2102=2;0x2103=85;0x2105=8;0x2106=2;0x2107=2030;0x2145=2;0x2146=2;0x214e=2;0x2153=2;0x2154=4" &
+     ";0x2180=446;0x2401=392918;0x2801=517510;0x2a01=1;0x2b01=121;0x6f01=476226;0x11901=1";
+
+   procedure Index_Catalogue is
+      Nc, Na : U32;
+      K      : constant Classes.Row_Access := Classes.Get ((others => <>), Nc);
+      A      : constant Attributes.Row_Access := Attributes.Get ((others => <>), Na);
+   begin
+      if Indexed then
+         return;
+      end if;
+      Indexed := True;
+      for I in 0 .. Last (Nc) loop
+         if K (I).Heap < Heap_Kinds then
+            Class_Row_Of (Natural (K (I).Heap)) (K (I).Code) := U32 (I);
+            if K (I).Heap = Heap_Diagram and then Catalogue_Text (K (I).Key) = "constant" then
+               Constant_Class := U32 (K (I).Code);
+            end if;
+         end if;
+      end loop;
+      for I in 0 .. Last (Na) loop
+         if A (I).Space < Id_Spaces then
+            Attribute_Row_Of (Space'Val (A (I).Space)) (A (I).Id) := U32 (I);
+            if A (I).Space = Space'Pos (Ids_Attribute) then
+               declare
+                  Name : constant String := Catalogue_Text (A (I).Name);
+               begin
+                  if Name = "lastSignalKind" and then Last_Signal_Kind = None then
+                     Last_Signal_Kind := U32 (A (I).Id);
+                  elsif Name = "constValue" and then Const_Value = None then
+                     Const_Value := U32 (A (I).Id);
+                  elsif Name = "typeDescIndex" and then Type_Desc_Index = None then
+                     Type_Desc_Index := U32 (A (I).Id);
+                  end if;
+               end;
+            elsif A (I).Space = Space'Pos (Ids_Opcode) and then Catalogue_Text (A (I).Name) = "caption"
+              and then Caption_Op = None
+            then
+               Caption_Op := U32 (A (I).Id);
+            end if;
+         end if;
+      end loop;
+   end Index_Catalogue;
+
+   function Space_Of (R : Record_Row) return Space is
+     (if R.Shape = Code (Number) then Ids_Attribute
+      elsif R.Shape = Code (Counted) then (if Has (R.Form, Opcode) then Ids_Opcode else Ids_Attribute)
+      elsif R.Shape = Code (Reference) then Ids_Reference
+      elsif R.Shape = Code (List) then Ids_List
+      else Ids_Token);
+
+   function Uncatalogued (R : Record_Row; Found : out Space) return Boolean is
+   begin
+      Found := Space_Of (R);
+      if R.Shape = Code (Object) or else Attribute_Row_Of (Found) (R.Id) /= No_Row then
+         return False;
+      end if;
+      return not (Found = Ids_List and then Attribute_Row_Of (Ids_Token) (R.Id) /= No_Row);
+   end Uncatalogued;
+
+   function Is_Attribute (R : Record_Row; Id : U32) return Boolean is
+     (U32 (R.Id) = Id
+      and then (R.Shape = Code (Number) or else (R.Shape = Code (Counted) and then not Has (R.Form, Opcode))));
+
+   function Is_Opcode (R : Record_Row; Id : U32) return Boolean is
+     (R.Shape = Code (Counted) and then Has (R.Form, Opcode) and then U32 (R.Id) mod (Page_Mask_Id + 1) = Id);
+
+   function Class_Of (O : Object_Row) return U32 is
+     (if O.Heap >= Heap_Kinds then No_Row else Class_Row_Of (Natural (O.Heap)) (O.Class_Code));
+
+   type Own_Records is record
+      At_Row : U32;
+      Stop   : U32;
+   end record;
+
+   function Own (R : Records.Row_Access; N : U32; O : Object_Row) return Own_Records is
+     (if O.Record_Of >= N then (0, 0) else (O.Record_Of + 1, R (Row_Index (O.Record_Of)).Scope_End));
+
+   function Next (R : Records.Row_Access; It : in out Own_Records; K : out U32) return Boolean is
+   begin
+      if It.At_Row >= It.Stop then
+         K := None;
+         return False;
+      end if;
+      K := It.At_Row;
+      It.At_Row := (if R (Row_Index (K)).Shape = Code (Object) then R (Row_Index (K)).Scope_End else K + 1);
+      return True;
+   end Next;
+
+   procedure Type_Codes_Catalogued (C : in out Context) is
+      Nt, Nc : U32;
+      T      : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      K      : constant Type_Codes.Row_Access := Type_Codes.Get (C, Nc);
+      Found  : Boolean;
+   begin
+      for I in 0 .. Last (Nt) loop
+         Found := False;
+         for J in 0 .. Last (Nc) loop
+            if K (J).Code = T (I).Code then
+               Found := True;
+               if K (J).Shape /= T (I).Shape then
+                  Fail (C, T_Type, U32 (I), "code " & Hex (U64 (T (I).Code)) & " has shape" & T (I).Shape'Image
+                        & ", its catalogue row" & K (J).Shape'Image);
+               end if;
+               exit;
+            end if;
+         end loop;
+         if not Found then
+            Tally (C, U64 (T (I).Code));
+         end if;
+      end loop;
+   end Type_Codes_Catalogued;
+
+   function Listed (Rows : Refnum_Kinds.Row_Access; N : U32; Code : U32) return Boolean is
+     (for some I in 0 .. Last (N) => Rows (I).Code = Code);
+
+   function Listed (Rows : Flavours.Row_Access; N : U32; Code : U32) return Boolean is
+     (for some I in 0 .. Last (N) => Rows (I).Code = Code);
+
+   procedure Refnum_Kinds_Catalogued (C : in out Context) is
+      Nt, Nk, Nf : U32;
+      T          : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      K          : constant Refnum_Kinds.Row_Access := Refnum_Kinds.Get (C, Nk);
+      F          : constant Flavours.Row_Access := Flavours.Get (C, Nf);
+   begin
+      for I in 0 .. Last (Nt) loop
+         if T (I).Shape = Code (Refnum) and then not Listed (K, Nk, T (I).A) then
+            Tally (C, U64 (T (I).A));
+         end if;
+         if T (I).Shape = Code (Measure) and then not Listed (F, Nf, T (I).A) then
+            Tally (C, Flavour_Key + U64 (T (I).A));
+         end if;
+      end loop;
+   end Refnum_Kinds_Catalogued;
+
+   procedure Type_Code_Families (C : in out Context) is
+      N : U32;
+      K : constant Type_Codes.Row_Access := Type_Codes.Get (C, N);
+   begin
+      for I in 0 .. Last (N) loop
+         declare
+            Is_Listed : constant Boolean := (for some E of Families_Not_Known => E = K (I).Code);
+         begin
+            if K (I).Family = Family_Other and then K (I).Shape /= Shape_Other and then not Is_Listed then
+               Fail (C, T_Type_Code, U32 (I), "code " & Hex (U64 (K (I).Code)) & " of shape" & K (I).Shape'Image
+                     & " is of no family and is not listed");
+            end if;
+            if Is_Listed and then K (I).Family /= Family_Other then
+               Fail (C, T_Type_Code, U32 (I), "code " & Hex (U64 (K (I).Code)) & " is listed as of no known family and has family"
+                     & K (I).Family'Image);
+            end if;
+            if K (I).Family = Family_Other then
+               Tally (C, U64 (K (I).Code));
+            end if;
+         end;
+      end loop;
+   end Type_Code_Families;
+
+   procedure Link_Kinds_Catalogued (C : in out Context) is
+      Nl, Nk : U32;
+      L      : constant Links.Row_Access := Links.Get (C, Nl);
+      K      : constant Link_Kinds.Row_Access := Link_Kinds.Get (C, Nk);
+   begin
+      for I in 0 .. Last (Nl) loop
+         if not (for some J in 0 .. Last (Nk) => K (J).Kind = L (I).Kind) then
+            Tally (C, U64 (L (I).Kind));
+         end if;
+      end loop;
+   end Link_Kinds_Catalogued;
+
+   procedure Opaque_By_Tag (C : in out Context) is
+      N : U32;
+      S : constant Sections.Row_Access := Sections.Get (C, N);
+   begin
+      for I in 0 .. Last (N) loop
+         if S (I).Body_Table = Code (T_Opaque) then
+            Tally (C, U64 (S (I).Tag));
+         end if;
+      end loop;
+   end Opaque_By_Tag;
+
+   procedure Uncatalogued_Records (C : in out Context) is
+      N     : U32;
+      R     : constant Records.Row_Access := Records.Get (C, N);
+      Found : Space;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         if Uncatalogued (R (I), Found) then
+            Tally (C, U64 (Space'Pos (Found)));
+         end if;
+      end loop;
+   end Uncatalogued_Records;
+
+   package Key_Sets is new Ada.Containers.Ordered_Sets (U64);
+
+   Uncatalogued_Ids : Key_Sets.Set;
+
+   procedure Uncatalogued_Record_Ids (C : in out Context) is
+      N     : U32;
+      R     : constant Records.Row_Access := Records.Get (C, N);
+      Found : Space;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         if Uncatalogued (R (I), Found) then
+            Uncatalogued_Ids.Include (U64 (Space'Pos (Found)) * Space_Shift + U64 (R (I).Id));
+         end if;
+      end loop;
+   end Uncatalogued_Record_Ids;
+
+   procedure Uncatalogued_Record_Ids_Finish (C : in out Context) is
+      Counts : array (Space) of U64 := [others => 0];
+   begin
+      for K of Uncatalogued_Ids loop
+         Counts (Space'Val (K / Space_Shift)) := Counts (Space'Val (K / Space_Shift)) + 1;
+      end loop;
+      Uncatalogued_Ids.Clear;
+      for S in Space loop
+         if Counts (S) /= 0 then
+            Tally (C, U64 (Space'Pos (S)), Counts (S));
+         end if;
+      end loop;
+   end Uncatalogued_Record_Ids_Finish;
+
+   procedure Colour_Records_Rgb (C : in out Context) is
+      N    : U32;
+      R    : constant Records.Row_Access := Records.Get (C, N);
+      Na   : U32;
+      A    : constant Attributes.Row_Access := Attributes.Get (C, Na);
+      Row  : U32;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         if R (I).Shape = Code (Number) then
+            Row := Attribute_Row_Of (Ids_Attribute) (R (I).Id);
+            if Row /= No_Row and then A (Row_Index (Row)).Value = Value_Color and then R (I).Value > Rgb_Max then
+               Tally (C, U64 (R (I).Id) * Byte_Shift + U64 (R (I).Value / High_Byte_Shift));
+            end if;
+         end if;
+      end loop;
+   end Colour_Records_Rgb;
+
+   procedure Classes_Catalogued (C : in out Context) is
+      N : U32;
+      O : constant Objects.Row_Access := Objects.Get (C, N);
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         if Class_Of (O (I)) = No_Row then
+            Tally (C, U64 (O (I).Heap) * Class_Shift + U64 (O (I).Class_Code));
+         end if;
+      end loop;
+   end Classes_Catalogued;
+
+   procedure Classes_Occur (C : in out Context) is
+      N : U32;
+      O : constant Objects.Row_Access := Objects.Get (C, N);
+   begin
+      for I in 0 .. Last (N) loop
+         Tally (C, U64 (O (I).Heap) * Class_Shift + U64 (O (I).Class_Code));
+      end loop;
+   end Classes_Occur;
+
+   procedure Classes_Occur_Finish (C : in out Context) is
+      N : U32;
+      K : constant Classes.Row_Access := Classes.Get (C, N);
+   begin
+      if not Pinned_Run then
+         return;
+      end if;
+      for I in 0 .. Last (N) loop
+         if K (I).Standing /= Unnamed
+           and then not States (C.Law).Tallies.Contains (U64 (K (I).Heap) * Class_Shift + U64 (K (I).Code))
+         then
+            Fail (C, T_Class, U32 (I), (if K (I).Heap = Heap_Diagram then "diagram" else "panel") & " class "
+                  & Hex (U64 (K (I).Code)) & " """ & Catalogue_Text (K (I).Name) & """ occurs in no document");
+         end if;
+      end loop;
+      States (C.Law).Tallies.Clear;
+   end Classes_Occur_Finish;
+
+   procedure Roles_Follow_Catalogue (C : in out Context) is
+      N   : U32;
+      O   : constant Objects.Row_Access := Objects.Get (C, N);
+      Nk  : U32;
+      K   : constant Classes.Row_Access := Classes.Get (C, Nk);
+      Row : U32;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         Row := Class_Of (O (I));
+         if Row /= No_Row and then Row < Nk and then K (Row_Index (Row)).Role /= Role_Unknown
+           and then U16 (O (I).Role) /= K (Row_Index (Row)).Role
+         then
+            Fail (C, T_Object, U32 (I), "a " & Catalogue_Text (K (Row_Index (Row)).Key) & " with role" & O (I).Role'Image
+                  & ", its class's" & K (Row_Index (Row)).Role'Image);
+         end if;
+      end loop;
+   end Roles_Follow_Catalogue;
+
+   function Caption_Text (C : Context; At_Offset : U32; Len : U32) return Boolean is
+      T : constant String := Text (C, (First => At_Offset, Len => Len));
+   begin
+      return T'Length > 0
+        and then (for all Ch of T =>
+                    Character'Pos (Ch) >= First_Printable or else Ch in ASCII.HT | ASCII.LF | ASCII.CR);
+   end Caption_Text;
+
+   procedure Captions_Label (C : in out Context) is
+      N  : U32;
+      O  : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr : U32;
+      R  : constant Records.Row_Access := Records.Get (C, Nr);
+      It : Own_Records;
+      K  : U32;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         It := Own (R, Nr, O (I));
+         while Next (R, It, K) loop
+            if Is_Opcode (R (Row_Index (K)), Caption_Op) then
+               if Caption_Text (C, R (Row_Index (K)).Value, R (Row_Index (K)).Extent) and then O (I).Label.Len = 0 then
+                  Fail (C, T_Object, U32 (I), "a caption of" & R (Row_Index (K)).Extent'Image & " bytes and no label");
+               end if;
+               exit;
+            end if;
+         end loop;
+      end loop;
+   end Captions_Label;
+
+   procedure Object_Tree_Nests (C : in out Context) is
+      N : U32;
+      O : constant Objects.Row_Access := Objects.Get (C, N);
+      K : U32;
+   begin
+      for I in 0 .. Last (N) loop
+         if O (I).End_Of <= U32 (I) or else O (I).End_Of > N then
+            Fail (C, T_Object, U32 (I), "end" & O (I).End_Of'Image);
+         end if;
+         if O (I).Parent = None then
+            if O (I).Depth /= 0 then
+               Fail (C, T_Object, U32 (I), "a root at depth" & O (I).Depth'Image);
+            end if;
+         else
+            declare
+               P : constant Object_Row := O (Row_Index (O (I).Parent));
+            begin
+               if O (I).Parent >= U32 (I) or else O (I).End_Of > P.End_Of then
+                  Fail (C, T_Object, U32 (I), "outside its parent" & O (I).Parent'Image);
+               end if;
+               if O (I).Depth /= P.Depth + 1 then
+                  Fail (C, T_Object, U32 (I), "depth" & O (I).Depth'Image & " under a parent at depth" & P.Depth'Image);
+               end if;
+               if O (I).Heap /= P.Heap then
+                  Fail (C, T_Object, U32 (I), "in heap" & O (I).Heap'Image & " under a parent in heap" & P.Heap'Image);
+               end if;
+            end;
+         end if;
+      end loop;
+      for I in 0 .. Last (N) loop
+         K := U32 (I) + 1;
+         while K < O (I).End_Of loop
+            if O (Row_Index (K)).Parent /= U32 (I) then
+               Fail (C, T_Object, K, "a child of" & I'Image & " whose parent is" & O (Row_Index (K)).Parent'Image);
+            end if;
+            K := O (Row_Index (K)).End_Of;
+         end loop;
+      end loop;
+   end Object_Tree_Nests;
+
+   package Oid_Sets is new Ada.Containers.Ordered_Sets (U32);
+
+   procedure Object_Ids_Unique (C : in out Context) is
+      N     : U32;
+      O     : constant Objects.Row_Access := Objects.Get (C, N);
+      Seen  : Oid_Sets.Set;
+      Twice : Oid_Sets.Set;
+   begin
+      for I in 0 .. Last (N) loop
+         if Seen.Contains (O (I).Oid) then
+            if not Twice.Contains (O (I).Oid) then
+               Twice.Insert (O (I).Oid);
+               Fail (C, T_Object, None, "oid" & O (I).Oid'Image & " is held by more than one object");
+            end if;
+         else
+            Seen.Insert (O (I).Oid);
+         end if;
+      end loop;
+   end Object_Ids_Unique;
+
+   procedure Object_Bounds_Sane (C : in out Context) is
+      N : U32;
+      O : constant Objects.Row_Access := Objects.Get (C, N);
+      function Far (V : Lw.I32) return Boolean is (V < -Max_Coordinate or else V > Max_Coordinate);
+   begin
+      for I in 0 .. Last (N) loop
+         if O (I).Has_Bounds /= 0
+           and then (Far (O (I).Left) or else Far (O (I).Top) or else Far (O (I).Right) or else Far (O (I).Bottom))
+         then
+            Fail (C, T_Object, U32 (I), "bounds" & O (I).Left'Image & O (I).Top'Image & O (I).Right'Image
+                  & O (I).Bottom'Image);
+         end if;
+      end loop;
+   end Object_Bounds_Sane;
+
+   type Four is array (0 .. 3) of U32;
+
+   function Colours (O : Object_Row) return Four is [O.Background, O.Foreground, O.Content, O.Chrome];
+
+   procedure Object_Colors_Rgb (C : in out Context) is
+      N : U32;
+      O : constant Objects.Row_Access := Objects.Get (C, N);
+   begin
+      for I in 0 .. Last (N) loop
+         for K in Four'Range loop
+            if Colours (O (I)) (K) /= None and then Colours (O (I)) (K) > Rgb_Max then
+               Fail (C, T_Object, U32 (I), "colour" & K'Image & " is " & Hex (U64 (Colours (O (I)) (K))));
+            end if;
+         end loop;
+      end loop;
+   end Object_Colors_Rgb;
+
+   procedure Object_Colours (C : in out Context) is
+      N : U32;
+      O : constant Objects.Row_Access := Objects.Get (C, N);
+   begin
+      for I in 0 .. Last (N) loop
+         for K in Four'Range loop
+            if Colours (O (I)) (K) /= None then
+               Tally (C, U64 (O (I).Heap) * Heap_Shift + U64 (K) * Slot_Shift + (if O (I).Has_Bounds /= 0 then 1 else 0));
+            end if;
+         end loop;
+      end loop;
+   end Object_Colours;
+
+   procedure Objects_By_Heap (C : in out Context) is
+      N : U32;
+      O : constant Objects.Row_Access := Objects.Get (C, N);
+   begin
+      for I in 0 .. Last (N) loop
+         Tally (C, U64 (O (I).Heap));
+      end loop;
+   end Objects_By_Heap;
+
+   procedure References_Resolve (C : in out Context) is
+      N  : U32;
+      O  : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr : U32;
+      R  : constant References.Row_Access := References.Get (C, Nr);
+   begin
+      for I in 0 .. Last (Nr) loop
+         if R (I).Target = None then
+            Tally (C, U64 (R (I).Kind));
+         elsif R (I).Target >= N or else O (Row_Index (R (I).Target)).Oid /= R (I).Target_Oid then
+            Fail (C, T_Reference, U32 (I), "target" & R (I).Target'Image & " does not hold oid" & R (I).Target_Oid'Image);
+         end if;
+      end loop;
+   end References_Resolve;
+
+   procedure Signal_Kinds (C : in out Context; Reserved : Boolean) is
+      N  : U32;
+      O  : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr : U32;
+      R  : constant Records.Row_Access := Records.Get (C, Nr);
+      It : Own_Records;
+      K  : U32;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         if O (I).Role = Role_Wire then
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if Is_Attribute (R (Row_Index (K)), Last_Signal_Kind)
+                 and then (if Reserved then (R (Row_Index (K)).Value and Signal_Reserved) /= 0
+                           else R (Row_Index (K)).Value > U16_Limit)
+               then
+                  Fail (C, T_Record, K, "lastSignalKind " & Hex (U64 (R (Row_Index (K)).Value)) & " of object" & I'Image
+                        & (if Reserved then " sets bit 12 or 13" else " is wider than 16 bits"));
+               end if;
+            end loop;
+         end if;
+      end loop;
+   end Signal_Kinds;
+
+   procedure Signal_Kinds_U16 (C : in out Context) is
+   begin
+      Signal_Kinds (C, False);
+   end Signal_Kinds_U16;
+
+   procedure Signal_Kind_Bits_Clear (C : in out Context) is
+   begin
+      Signal_Kinds (C, True);
+   end Signal_Kind_Bits_Clear;
+
+   procedure Const_Values_On_Constants (C : in out Context) is
+      N    : U32;
+      O    : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr   : U32;
+      R    : constant Records.Row_Access := Records.Get (C, Nr);
+      It   : Own_Records;
+      K    : U32;
+      Held : U32;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (N) loop
+         if O (I).Heap = Heap_Diagram then
+            Held := 0;
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if Is_Attribute (R (Row_Index (K)), Const_Value) then
+                  Held := Held + 1;
+               end if;
+            end loop;
+            if Held /= 0 and then U32 (O (I).Class_Code) /= Constant_Class then
+               Fail (C, T_Object, U32 (I), "a constValue record on class " & Hex (U64 (O (I).Class_Code)));
+            end if;
+            if Held > 1 then
+               Fail (C, T_Object, U32 (I), Held'Image & " constValue records");
+            end if;
+         end if;
+      end loop;
+   end Const_Values_On_Constants;
+
+   procedure Heap_Type_Indices_In_Run (C : in out Context) is
+      Nh     : U32;
+      H      : constant Heap_Type_Rows.Row_Access := Heap_Type_Rows.Get (C, Nh);
+      Run    : U32 := None;
+      N      : U32;
+      O      : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr     : U32;
+      R      : constant Records.Row_Access := Records.Get (C, Nr);
+      It     : Own_Records;
+      K      : U32;
+      Lowest : U32 := None;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (Nh) loop
+         if H (I).Form = Heap_Types_Compact then
+            Run := H (I).A;
+         end if;
+      end loop;
+      if Run = None then
+         return;
+      end if;
+      for I in 0 .. Last (N) loop
+         It := Own (R, Nr, O (I));
+         while Next (R, It, K) loop
+            if Is_Attribute (R (Row_Index (K)), Type_Desc_Index) then
+               Tally (C, U64 (O (I).Heap));
+               Lowest := U32'Min (Lowest, R (Row_Index (K)).Value);
+               if R (Row_Index (K)).Value = 0 or else R (Row_Index (K)).Value > Run then
+                  Fail (C, T_Record, K, "object" & I'Image & " names heap type" & R (Row_Index (K)).Value'Image & " of"
+                        & Run'Image);
+               end if;
+            end if;
+         end loop;
+      end loop;
+      if Lowest /= None and then Lowest /= 1 then
+         Fail (C, T_Object, None, "the lowest heap type index is" & Lowest'Image & ", not 1");
+      end if;
+   end Heap_Type_Indices_In_Run;
+
+   procedure Labels_Owned (C : in out Context) is
+      N  : U32;
+      O  : constant Objects.Row_Access := Objects.Get (C, N);
+      Nl : U32;
+      L  : constant Labels.Row_Access := Labels.Get (C, Nl);
+      Nr : U32;
+      R  : constant Text_Runs.Row_Access := Text_Runs.Get (C, Nr);
+      At_Run : U32;
+   begin
+      for I in 0 .. Last (Nl) loop
+         if L (I).Owner /= None and then O (Row_Index (L (I).Object)).Heap /= O (Row_Index (L (I).Owner)).Heap then
+            Fail (C, T_Label, U32 (I), "labels object" & L (I).Owner'Image & " of another heap");
+         end if;
+         for K in 1 .. Integer (L (I).Runs_Count) - 1 loop
+            At_Run := L (I).Runs_First + U32 (K);
+            if R (Row_Index (At_Run)).Start <= R (Row_Index (At_Run - 1)).Start then
+               Fail (C, T_Text_Run, At_Run, "starts at" & R (Row_Index (At_Run)).Start'Image & " after a run at"
+                     & R (Row_Index (At_Run - 1)).Start'Image);
+            end if;
+         end loop;
+      end loop;
+   end Labels_Owned;
+
+   procedure Object_Texts_Contiguous (C : in out Context) is
+      N    : U32;
+      O    : constant Objects.Row_Access := Objects.Get (C, N);
+      Nt   : U32;
+      T    : constant Object_Texts.Row_Access := Object_Texts.Get (C, Nt);
+      Seen : array (0 .. Row_Index'Base (N)) of Boolean := [others => False];
+      pragma Unreferenced (O);
+   begin
+      for I in 0 .. Last (Nt) loop
+         if I = 0 or else T (I - 1).Object /= T (I).Object then
+            if Seen (Row_Index (T (I).Object)) then
+               Fail (C, T_Object_Text, U32 (I), "the texts of object" & T (I).Object'Image & " resume");
+            end if;
+            Seen (Row_Index (T (I).Object)) := True;
+         end if;
+      end loop;
+   end Object_Texts_Contiguous;
+
+   Plot_Name_Kind : constant := 3;
+   Delete_Byte    : constant := 16#7f#;
+
+   procedure Plot_Names_Text (C : in out Context) is
+      Nt : U32;
+      T  : constant Object_Texts.Row_Access := Object_Texts.Get (C, Nt);
+   begin
+      for I in 0 .. Last (Nt) loop
+         if T (I).Kind = Plot_Name_Kind then
+            declare
+               B : constant String := Text (C, T (I).Text);
+            begin
+               if B'Length = 0 then
+                  Fail (C, T_Object_Text, U32 (I), "an empty plot name");
+               end if;
+               if (for some Ch of B => Character'Pos (Ch) < First_Printable or else Character'Pos (Ch) = Delete_Byte) then
+                  Fail (C, T_Object_Text, U32 (I), "a plot name of" & B'Length'Image & " bytes holds a control byte");
+               end if;
+            end;
+         end if;
+      end loop;
+   end Plot_Names_Text;
+
+   Typedef_Shape  : constant := 10;
+   Array_Shape    : constant := 4;
+   Cluster_Shape  : constant := 5;
+   Function_Shape : constant := 6;
+   Error_Flag     : constant := 1;
+   Name_Part      : constant := 0;
+   Path_Part      : constant := 1;
+   Relative_Base  : constant := 1;
+   Heap_Panel     : constant := 1;
+
+   procedure Type_Views_Resolve (C : in out Context) is
+      Nt, Nv, Nm : U32;
+      T          : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      V          : constant Views.Row_Access := Views.Get (C, Nv);
+      M          : constant Members.Row_Access := Members.Get (C, Nm);
+      Next       : U32 := 0;
+      Row        : U32;
+      Hops       : U32;
+      pragma Unreferenced (M);
+   begin
+      if Nv /= Nt then
+         Fail (C, T_Type_View, None, Nv'Image & " views of" & Nt'Image & " types");
+      end if;
+      for I in 0 .. Last (U32'Min (Nv, Nt)) loop
+         if V (I).Members_First /= Next then
+            Fail (C, T_Type_View, U32 (I), "members start at" & V (I).Members_First'Image & ", not" & Next'Image);
+         end if;
+         Next := V (I).Members_First + V (I).Members_Count;
+         if V (I).Resolved >= Nt then
+            Fail (C, T_Type_View, U32 (I), "resolved" & V (I).Resolved'Image & " of" & Nt'Image & " types");
+         else
+            Row := U32 (I);
+            Hops := 0;
+            while T (Row_Index (Row)).Shape = Typedef_Shape and then T (Row_Index (Row)).B < Nt and then Hops < Nt loop
+               Row := T (Row_Index (Row)).B;
+               Hops := Hops + 1;
+            end loop;
+            if Row /= V (I).Resolved then
+               Fail (C, T_Type_View, U32 (I), "resolved" & V (I).Resolved'Image & ", the chain of bases ends at" & Row'Image);
+            end if;
+            declare
+               R      : constant Type_Row := T (Row_Index (V (I).Resolved));
+               Broken : constant Boolean := R.Shape = Typedef_Shape;
+            begin
+               if Broken and then R.B < Nt then
+                  Fail (C, T_Type_View, U32 (I), "resolved" & V (I).Resolved'Image & " is a typedef whose base" & R.B'Image
+                        & " is a type");
+               end if;
+               Tally (C, (if Broken then 2 elsif V (I).Resolved = U32 (I) then 0 else 1));
+            end;
+         end if;
+      end loop;
+      if Next /= Nm then
+         Fail (C, T_Type_Member, Next, "members after the last view's run");
+      end if;
+   end Type_Views_Resolve;
+
+   function Expect (P : Type_Pool_Row; Found : Boolean; Index : U32) return U32 is
+     (if Found and then Index < P.Types_Count then P.Types_First + Index else None);
+
+   procedure Type_View_Rows_In_Pool (C : in out Context) is
+      Nt, Nv, Nm, Nw, Np : U32;
+      T     : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      V     : constant Views.Row_Access := Views.Get (C, Nv);
+      M     : constant Members.Row_Access := Members.Get (C, Nm);
+      W     : constant Words.Row_Access := Words.Get (C, Nw);
+      P     : constant Pools.Row_Access := Pools.Get (C, Np);
+      Pool  : Type_Pool_Row;
+      Found : Boolean;
+      Want  : U32;
+   begin
+      if Nv /= Nt then
+         return;
+      end if;
+      for I in 0 .. Last (Nv) loop
+         declare
+            R : constant Type_Row := T (Row_Index (V (I).Resolved));
+         begin
+            Found := False;
+            for K in 0 .. Last (Np) loop
+               if V (I).Resolved >= P (K).Types_First
+                 and then U64 (V (I).Resolved - P (K).Types_First) < U64 (P (K).Types_Count) + U64 (P (K).Nested_Count)
+               then
+                  Pool := P (K);
+                  Found := True;
+                  exit;
+               end if;
+            end loop;
+            if R.Shape = Array_Shape then
+               if V (I).Element /= Expect (Pool, Found, R.A) then
+                  Fail (C, T_Type_View, U32 (I), "element" & V (I).Element'Image & " where its pool names"
+                        & Expect (Pool, Found, R.A)'Image);
+               end if;
+               Tally (C, (if V (I).Element = None then 1 else 0));
+            elsif V (I).Element /= None then
+               Fail (C, T_Type_View, U32 (I), "element" & V (I).Element'Image & " of a type of shape" & R.Shape'Image);
+            end if;
+            Want := (if R.Shape = Cluster_Shape or else R.Shape = Function_Shape then R.Words_Count else 0);
+            if V (I).Members_Count /= Want then
+               Fail (C, T_Type_View, U32 (I), V (I).Members_Count'Image & " members where its type holds" & Want'Image);
+            else
+               for K in 0 .. Integer (Want) - 1 loop
+                  declare
+                     Mt : constant U32 := M (Row_Index (V (I).Members_First + U32 (K))).Type_Of;
+                     E  : constant U32 := Expect (Pool, Found, W (Row_Index (R.Words_First + U32 (K))).Value);
+                  begin
+                     if Mt /= E then
+                        Fail (C, T_Type_Member, V (I).Members_First + U32 (K), "type" & Mt'Image & " where its pool names"
+                              & E'Image);
+                     end if;
+                     Tally (C, (if Mt = None then 3 else 2));
+                  end;
+               end loop;
+            end if;
+         end;
+      end loop;
+   end Type_View_Rows_In_Pool;
+
+   function Resolved_Code (T : Type_Rows.Row_Access; V : Views.Row_Access; Row : U32; Code : out U8) return Boolean is
+   begin
+      Code := 0;
+      if Row = None then
+         return False;
+      end if;
+      Code := T (Row_Index (V (Row_Index (Row)).Resolved)).Code;
+      return True;
+   end Resolved_Code;
+
+   procedure Error_Clusters_Flagged (C : in out Context) is
+      Nt, Nv, Nm : U32;
+      T          : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      V          : constant Views.Row_Access := Views.Get (C, Nv);
+      M          : constant Members.Row_Access := Members.Get (C, Nm);
+      function Is_Code (Row : U32; Want : Code_Byte; Also : Code_Byte) return Boolean is
+         Code : U8;
+      begin
+         return Resolved_Code (T, V, Row, Code) and then Code in Code_Value (Want) | Code_Value (Also);
+      end Is_Code;
+   begin
+      if Nv /= Nt then
+         return;
+      end if;
+      for I in 0 .. Last (Nv) loop
+         declare
+            F       : constant Row_Index := Row_Index (V (I).Members_First);
+            Shaped  : constant Boolean :=
+              T (Row_Index (V (I).Resolved)).Code = Code_Value (Cluster_Code) and then V (I).Members_Count = 3
+              and then Is_Code (M (F).Type_Of, Boolean_Code, Boolean_U16)
+              and then Is_Code (M (F + 1).Type_Of, Lw.Types.I32, Lw.Types.I32)
+              and then Is_Code (M (F + 2).Type_Of, String_Code, String_Code);
+            Flagged : constant Boolean := (V (I).Flags and Error_Flag) /= 0;
+         begin
+            if Shaped /= Flagged then
+               Fail (C, T_Type_View, U32 (I), "flagged " & Flagged'Image & " where the shape says " & Shaped'Image);
+            end if;
+            if Flagged then
+               Tally (C, 0);
+            end if;
+         end;
+      end loop;
+   end Error_Clusters_Flagged;
+
+   procedure Link_Paths_Name_Links (C : in out Context) is
+      Nl, Np, Nq : U32;
+      L          : constant Links.Row_Access := Links.Get (C, Nl);
+      P          : constant Parts.Row_Access := Parts.Get (C, Np);
+      Q          : constant Link_Paths.Row_Access := Link_Paths.Get (C, Nq);
+      At_Row     : U32 := 0;
+   begin
+      for K in 0 .. Last (Nl) loop
+         for J in 0 .. Integer (L (K).Parts_Count) - 1 loop
+            declare
+               Pr : constant U32 := L (K).Parts_First + U32 (J);
+            begin
+               if P (Row_Index (Pr)).Kind = Path_Part then
+                  if At_Row >= Nq or else Q (Row_Index (At_Row)).Link /= U32 (K) or else Q (Row_Index (At_Row)).Part /= Pr then
+                     Fail (C, T_Link, U32 (K), "path part" & Pr'Image & " has no link path row in its place");
+                     return;
+                  end if;
+                  At_Row := At_Row + 1;
+               end if;
+            end;
+         end loop;
+      end loop;
+      if At_Row /= Nq then
+         Fail (C, T_Link_Path, At_Row, Nq'Image & " rows for" & At_Row'Image & " path parts");
+      end if;
+   end Link_Paths_Name_Links;
+
+   procedure Link_Names_Name_Links (C : in out Context) is
+      Nl, Np, Nn   : U32;
+      L            : constant Links.Row_Access := Links.Get (C, Nl);
+      P            : constant Parts.Row_Access := Parts.Get (C, Np);
+      N            : constant Link_Names.Row_Access := Link_Names.Get (C, Nn);
+      First, Count : U32;
+   begin
+      if Nn /= Nl then
+         Fail (C, T_Link_Name, None, Nn'Image & " rows for" & Nl'Image & " links");
+      end if;
+      for K in 0 .. Last (U32'Min (Nn, Nl)) loop
+         if N (K).Link /= U32 (K) then
+            Fail (C, T_Link_Name, U32 (K), "names link" & N (K).Link'Image);
+         end if;
+         First := 0;
+         Count := 0;
+         for J in 0 .. Integer (L (K).Parts_Count) - 1 loop
+            if P (Row_Index (L (K).Parts_First + U32 (J))).Kind = Name_Part then
+               First := P (Row_Index (L (K).Parts_First + U32 (J))).Value;
+               Count := P (Row_Index (L (K).Parts_First + U32 (J))).Extent;
+               exit;
+            end if;
+         end loop;
+         if N (K).Texts_Count /= Count or else (Count /= 0 and then N (K).Texts_First /= First) then
+            Fail (C, T_Link_Name, U32 (K), "texts differ from its first name part");
+         end if;
+      end loop;
+   end Link_Names_Name_Links;
+
+   function Clean (B : String) return Boolean is
+     (for all Ch of B => Character'Pos (Ch) >= Natural (First_Printable) and then Character'Pos (Ch) /= Delete_Byte);
+
+   procedure Link_Names_Clean (C : in out Context) is
+      Nn, Nt : U32;
+      N      : constant Link_Names.Row_Access := Link_Names.Get (C, Nn);
+      T      : constant Stored_Texts.Row_Access := Stored_Texts.Get (C, Nt);
+   begin
+      for I in 0 .. Last (Nn) loop
+         for K in 0 .. Integer (N (I).Texts_Count) - 1 loop
+            declare
+               B : constant String := Text (C, T (Row_Index (N (I).Texts_First + U32 (K))).Content);
+            begin
+               if B'Length = 0 then
+                  Fail (C, T_Link_Name, U32 (I), "part" & K'Image & " of the name is empty");
+               end if;
+               if not Clean (B) then
+                  Fail (C, T_Link_Name, U32 (I), "part" & K'Image & " of the name holds a control byte");
+               end if;
+            end;
+         end loop;
+      end loop;
+   end Link_Names_Clean;
+
+   procedure Link_Paths_Clean (C : in out Context) is
+      Np, Nt  : U32;
+      P       : constant Link_Paths.Row_Access := Link_Paths.Get (C, Np);
+      T       : constant Derived_Texts.Row_Access := Derived_Texts.Get (C, Nt);
+      Leading : Boolean;
+   begin
+      for I in 0 .. Last (Np) loop
+         Leading := P (I).Base = Relative_Base;
+         for K in 0 .. Integer (P (I).Parts_Count) - 1 loop
+            declare
+               B : constant String := Text (C, T (Row_Index (P (I).Parts_First + U32 (K))).Content);
+            begin
+               Leading := Leading and then B'Length = 0;
+               if B'Length = 0 and then not Leading then
+                  Fail (C, T_Link_Path, U32 (I), "component" & K'Image & " of a path of base" & P (I).Base'Image
+                        & " is empty");
+               end if;
+               if not Clean (B) then
+                  Fail (C, T_Link_Path, U32 (I), "component" & K'Image & " of a path of base" & P (I).Base'Image
+                        & " holds a control byte");
+               end if;
+            end;
+         end loop;
+      end loop;
+   end Link_Paths_Clean;
+
+   procedure Summary_Names_Roots (C : in out Context) is
+      Ns, N : U32;
+      S     : constant Summaries.Row_Access := Summaries.Get (C, Ns);
+      O     : constant Objects.Row_Access := Objects.Get (C, N);
+   begin
+      if Ns /= 1 then
+         Fail (C, T_Summary, None, Ns'Image & " rows");
+         return;
+      end if;
+      if S (0).Diagram /= None
+        and then (O (Row_Index (S (0).Diagram)).Parent /= None or else O (Row_Index (S (0).Diagram)).Heap /= Heap_Diagram)
+      then
+         Fail (C, T_Summary, 0, "diagram" & S (0).Diagram'Image & " is not a diagram root");
+      end if;
+      if S (0).Panel /= None
+        and then (O (Row_Index (S (0).Panel)).Parent /= None or else O (Row_Index (S (0).Panel)).Heap /= Heap_Panel)
+      then
+         Fail (C, T_Summary, 0, "panel" & S (0).Panel'Image & " is not a panel root");
+      end if;
+   end Summary_Names_Roots;
+
+   Encoding_Count : constant := 6;
+
+   procedure Encoding_By_Basis (C : in out Context) is
+      Ns : U32;
+      S  : constant Summaries.Row_Access := Summaries.Get (C, Ns);
+   begin
+      for I in 0 .. Last (Ns) loop
+         Tally (C, U64 (S (I).Text_Encoding_Basis) * Encoding_Count + U64 (S (I).Text_Encoding));
+      end loop;
+   end Encoding_By_Basis;
+
+   Encoding_Names : constant String :=
+     "ascii windows_1252,ascii shift_jis,ascii gbk,ascii big5,ascii euc_kr,ascii utf_8,region windows" &
+     "_1252,region shift_jis,region gbk,region big5,region euc_kr,region utf_8,platform windows_1252," &
+     "platform shift_jis,platform gbk,platform big5,platform euc_kr,platform utf_8,font windows_1252,font shift_jis,font gbk,font big5,font euc_kr,font utf_8,detected windows_1252,detected shift_jis,detected gbk,detected big5,detected euc_kr,detected utf_8";
+
+   function Tables (List : Table_List) return Table_List_Ref is (new Table_List'(List));
+
+   function Catalogue_Laws return Law_List is
+     [(Name => S ("type_codes_catalogued"),
+       Statement => S ("every type code that occurs has a catalogue row of the same shape; the uncatalogued codes equal the pinned table"),
+       Needs => Tables ([T_Type, T_Type_Code]), Check => Type_Codes_Catalogued'Access, Key => Hex_Key,
+       Pins => S ("0x73=25;0x74=141"), others => <>),
+      (Name => S ("refnum_kinds_catalogued"),
+       Statement => S ("every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table"),
+       Needs => Tables ([T_Type, T_Refnum_Kind, T_Measure_Flavour]), Check => Refnum_Kinds_Catalogued'Access,
+       Key => Hex_Key, Pins => S ("0x23=24;0x25=3;0x26=1;0x27=14"), others => <>),
+      (Name => S ("type_code_families"),
+       Statement => S ("no catalogued type code of a known shape is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table"),
+       Needs => Tables ([T_Type_Code]), Finish => Type_Code_Families'Access, Key => Hex_Key,
+       Pins => S ("0x51=1;0x54=1;0x5e=1;0x60=1;0x61=1;0x62=1;0x63=1;0x64=1;0x65=1;0x80=1;0x83=1;0xf2=1;0xff=1"),
+       others => <>),
+      (Name => S ("link_kinds_catalogued"),
+       Statement => S ("every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table"),
+       Needs => Tables ([T_Link, T_Link_Kind]), Check => Link_Kinds_Catalogued'Access, Key => Fourcc_Key, Pins => S (""),
+       others => <>),
+      (Name => S ("opaque_by_tag"),
+       Statement => S ("the number of sections of each tag left opaque equals the pinned table"),
+       Needs => Tables ([T_Section, T_Tag]), Check => Opaque_By_Tag'Access, Key => Fourcc_Key,
+       Pins => S (Pins_Opaque_By_Tag), others => <>),
+      (Name => S ("uncatalogued_records"),
+       Statement => S ("the number of records whose id the catalogue lacks for its id space equals the pinned table"),
+       Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
+       Key_Enum => S ("lw_id_space"),
+       Pins => S ("ids_attribute=108616;ids_opcode=2055;ids_reference=59910;ids_list=4681524;ids_token=49"),
+       others => <>),
+      (Name => S ("uncatalogued_record_ids"),
+       Statement => S ("the number of distinct ids the catalogue lacks, by id space, equals the pinned table"),
+       Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
+       Finish => Uncatalogued_Record_Ids_Finish'Access, Key => Enum_Key, Key_Enum => S ("lw_id_space"),
+       Pins => S ("ids_attribute=180;ids_opcode=15;ids_reference=37;ids_list=97;ids_token=6"), others => <>),
+      (Name => S ("colour_records_rgb"),
+       Statement => S ("the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table"),
+       Needs => Tables ([T_Record, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
+       Pins => S (Pins_Colour_Records_Rgb), others => <>)];
+
+   function Object_Laws return Law_List is
+     [(Name => S ("classes_catalogued"),
+       Statement => S ("every object class that occurs is catalogued for its heap; the uncatalogued ones equal the pinned table"),
+       Needs => Tables ([T_Object, T_Class]), Check => Classes_Catalogued'Access, Key => Hex_Key,
+       Pins => S ("0x189=9;0x18a=18"), others => <>),
+      (Name => S ("catalogued_classes_occur"), Statement => S ("every named class of the catalogue occurs in some document"),
+       Needs => Tables ([T_Object, T_Class]), Check => Classes_Occur'Access, Finish => Classes_Occur_Finish'Access,
+       others => <>),
+      (Name => S ("object_roles_follow_catalogue"),
+       Statement => S ("an object of a class with a catalogued role has that role"),
+       Needs => Tables ([T_Object, T_Class]), Check => Roles_Follow_Catalogue'Access, others => <>),
+      (Name => S ("captions_label"),
+       Statement => S ("an object whose first caption record holds text, bytes below 0x20 aside from tab, line feed and carriage return, has a label"),
+       Needs => Tables ([T_Object, T_Record, T_Attribute]), Check => Captions_Label'Access, others => <>),
+      (Name => S ("object_tree_nests"),
+       Statement => S ("every object lies inside its parent, one level deeper, in the same heap, and is reached by stepping over its siblings"),
+       Needs => Tables ([T_Object]), Check => Object_Tree_Nests'Access, others => <>),
+      (Name => S ("object_ids_unique"), Statement => S ("no two objects of a document share an oid"),
+       Needs => Tables ([T_Object]), Check => Object_Ids_Unique'Access, others => <>),
+      (Name => S ("object_bounds_sane"), Statement => S ("every bounded object lies within 200000 of the origin"),
+       Needs => Tables ([T_Object]), Check => Object_Bounds_Sane'Access, others => <>),
+      (Name => S ("object_colors_rgb"), Statement => S ("every object colour is absent or a 24-bit RGB value"),
+       Needs => Tables ([T_Object]), Check => Object_Colors_Rgb'Access, others => <>),
+      (Name => S ("object_colours"),
+       Statement => S ("the number of colours by heap, slot and whether the object is bounded equals the pinned table"),
+       Needs => Tables ([T_Object]), Check => Object_Colours'Access, Key => Hex_Key,
+       Pins => S ("0x0=69313;0x1=449968;0x3=243859;0x4=160;0x5=167995;0x7=6006;0x101=635638;0x103=602259" &
+                  ";0x105=96846;0x107=1396"), others => <>),
+      (Name => S ("objects_by_heap"), Statement => S ("the number of objects of each heap kind equals the pinned table"),
+       Needs => Tables ([T_Object]), Check => Objects_By_Heap'Access, Key => Enum_Key, Key_Enum => S ("lw_heap_kind"),
+       Pins => S ("heap_diagram=4529625;heap_panel=1607197"), others => <>),
+      (Name => S ("references_resolve"),
+       Statement => S ("every resolved reference names an object of its oid; the unresolved ones, by kind, equal the pinned table"),
+       Needs => Tables ([T_Reference, T_Object]), Check => References_Resolve'Access, Key => Hex_Key,
+       Pins => S ("0x19=4015;0x4f=94;0x53=17;0x289=1"), others => <>),
+      (Name => S ("signal_kinds_u16"), Statement => S ("the lastSignalKind of every wire fits 16 bits"),
+       Needs => Tables ([T_Object, T_Record, T_Attribute]), Check => Signal_Kinds_U16'Access, others => <>),
+      (Name => S ("signal_kind_bits_clear"), Statement => S ("the lastSignalKind of every wire has bits 12 and 13 clear"),
+       Needs => Tables ([T_Object, T_Record, T_Attribute]), Check => Signal_Kind_Bits_Clear'Access, others => <>),
+      (Name => S ("const_values_on_constants"),
+       Statement => S ("a diagram object holds a constValue record only if it is a constant, and at most one"),
+       Needs => Tables ([T_Object, T_Record, T_Attribute, T_Class]), Check => Const_Values_On_Constants'Access,
+       others => <>),
+      (Name => S ("heap_type_indices_in_run"),
+       Statement => S ("the heap type indices objects hold run from 1 to at most the count the compact DTHP gives; how many objects of each heap hold one equals the pinned table"),
+       Needs => Tables ([T_Object, T_Record, T_Attribute, T_Heap_Types]), Check => Heap_Type_Indices_In_Run'Access,
+       Key => Enum_Key, Key_Enum => S ("lw_heap_kind"), Pins => S ("heap_diagram=1306966;heap_panel=240780"),
+       others => <>)];
+
+   function Text_Laws return Law_List is
+     [(Name => S ("labels_owned"),
+       Statement => S ("a label and what it labels are in one heap, and its runs start in ascending order"),
+       Needs => Tables ([T_Label, T_Text_Run, T_Object]), Check => Labels_Owned'Access, others => <>),
+      (Name => S ("plot_names_text"), Statement => S ("every plot name row is non-empty and holds no control byte"),
+       Needs => Tables ([T_Object_Text]), Check => Plot_Names_Text'Access, others => <>),
+      (Name => S ("object_texts_contiguous"), Statement => S ("the texts of one object are contiguous rows"),
+       Needs => Tables ([T_Object_Text, T_Object]), Check => Object_Texts_Contiguous'Access, others => <>)];
+
+   function View_Link_Laws return Law_List is
+     [(Name => S ("type_views_resolve"),
+       Statement => S ("there is one type view per type, their members are back to back, and each resolves to the end of its chain of typedef bases, a typedef only where the chain is broken; the views by how they resolve equal the pinned table"),
+       Needs => Tables ([T_Type, T_Type_View]), Check => Type_Views_Resolve'Access, Key => Named_Key,
+       Key_Enum => S ("own,through_typedef,broken_chain"), Pins => S ("own=713252;through_typedef=38844"),
+       others => <>),
+      (Name => S ("type_view_rows_in_pool"),
+       Statement => S ("an array's element and the members of a cluster or connector pane are the rows of the resolved type's own pool its type indices name, LW_NONE where they name none, and no other view has either; the elements and members by whether they name a row equal the pinned table"),
+       Needs => Tables ([T_Type, T_Type_View]), Check => Type_View_Rows_In_Pool'Access, Key => Named_Key,
+       Key_Enum => S ("element,element_none,member,member_none"), Pins => S ("element=42778;member=1552436"),
+       others => <>),
+      (Name => S ("error_clusters_flagged"),
+       Statement => S ("a view is flagged an error cluster exactly when it resolves to a cluster of three members that resolve to a boolean, a 32-bit signed integer and a string, in that order; the flagged views equal the pinned count"),
+       Needs => Tables ([T_Type, T_Type_View]), Check => Error_Clusters_Flagged'Access, Key => Hex_Key,
+       Pins => S ("0x0=28623"), others => <>),
+      (Name => S ("link_paths_name_links"),
+       Statement => S ("there is one link path per path part of a link, in link and part order"),
+       Needs => Tables ([T_Link, T_Link_Part, T_Link_Path]), Check => Link_Paths_Name_Links'Access, others => <>),
+      (Name => S ("link_names_name_links"),
+       Statement => S ("there is one link name per link, in link order, holding the texts of its first name part, none when it has none"),
+       Needs => Tables ([T_Link, T_Link_Part, T_Link_Name]), Check => Link_Names_Name_Links'Access, others => <>),
+      (Name => S ("link_names_clean"),
+       Statement => S ("every part of every link name is non-empty and holds no control byte"),
+       Needs => Tables ([T_Link_Name, T_Text]), Check => Link_Names_Clean'Access, others => <>),
+      (Name => S ("link_paths_clean"),
+       Statement => S ("no component of a link path holds a control byte, and every component is non-empty except the leading components of a relative path"),
+       Needs => Tables ([T_Link_Path, T_Derived_Text]), Check => Link_Paths_Clean'Access, Expect_Documents => 7,
+       Expect_Violations => 16,
+       Reason => S ("absolute paths whose first component, the volume, is empty: \Program Files\Pico Technology\SDK\lib\ps4000a.dll, the library of the NEXF links of PicoScope4000aLib in one repository, rooted at no named drive"),
+       others => <>),
+      (Name => S ("summary_names_roots"),
+       Statement => S ("a document has one summary, whose diagram and panel are roots of their heaps"),
+       Needs => Tables ([T_Summary, T_Object]), Check => Summary_Names_Roots'Access, others => <>),
+      (Name => S ("text_encoding_by_basis"),
+       Statement => S ("the number of documents whose summary says their texts are read in each code page, by what decides it (the region code of the saving version, the platform of the font table, a font name, else the bytes of the section names, stored texts, type labels, text blocks, library names, font names, version texts and object labels), equals the pinned table"),
+       Needs => Tables ([T_Summary]), Check => Encoding_By_Basis'Access, Key => Named_Key, Key_Enum => S (Encoding_Names),
+       Pins => S ("ascii windows_1252=8122;region windows_1252=20;region shift_jis=32;region gbk=1;region euc_kr=2" &
+                  ";platform utf_8=84;font shift_jis=9;font gbk=1670;font big5=29;font euc_kr=3" &
+                  ";detected windows_1252=231;detected shift_jis=2;detected gbk=12"), others => <>)];
+
+end Derived_Laws;
