@@ -2,5 +2,19 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p obj/release
-gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --prover=cvc5,z3 --proof=per_check:all --timeout=0 --steps=30000 --report=fail --warnings=error --proof-warnings=on "$@" >obj/release/prove_smt.log 2>&1 || { cat obj/release/prove_smt.log; exit 1; }
-exec gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --prover=altergo --timeout=0 --steps=100000 --report=fail --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"
+prove() {
+  gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error --proof-warnings=on "$@"
+}
+pass() {
+  log=obj/release/prove_$1.log
+  shift
+  prove "$@" >"$log" 2>&1 || { cat "$log"; exit 1; }
+}
+pass 1 --prover=z3 --steps=300 "$@"
+pass 2 --prover=cvc5 --steps=10000 "$@"
+pass 3 --prover=z3 --steps=20000 "$@"
+prove --prover=altergo --steps=40000 --checks-as-errors=on --assumptions "$@" >obj/release/prove_4.log 2>&1 && { cat obj/release/prove_4.log; exit 0; }
+echo "prove.sh: checks are left after the regular passes; every limit is doubled"
+pass 5 --prover=cvc5 --steps=20000 "$@"
+pass 6 --prover=z3 --steps=40000 "$@"
+exec prove --prover=altergo --steps=80000 --checks-as-errors=on --assumptions "$@"

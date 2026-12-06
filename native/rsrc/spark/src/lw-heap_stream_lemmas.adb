@@ -65,8 +65,8 @@ package body Lw.Heap_Stream_Lemmas is
       N : Big;
    begin
       Encodes_Fits (Rec, Items, Pool, B1, At_Offset);
-      N := Size (Rec, Items);
-      pragma Assert (Size_Of (Rec, Items) = N);
+      N := Size_Of (Rec, Items);
+      pragma Assert (Size (Rec, Items) = N);
       pragma Assert (Same (B1, At_Offset, B2, At_Offset, N));
       pragma Assert (for all X in 0 .. N - 1 => B1 (At_Offset + X) = B2 (At_Offset + X));
       pragma Assert (B1 (At_Offset + 0) = B2 (At_Offset + 0) and then B1 (At_Offset + 1) = B2 (At_Offset + 1));

@@ -17,9 +17,9 @@ with open(prove) as f:
     for line in f:
         provers = re.search(r'--prover=(\S+)', line)
         steps = re.search(r'--steps=(\d+)', line)
-        if 'gnatprove' in line and provers and steps:
+        if provers and steps:
             for name in provers.group(1).split(','):
-                limits[name.lower()] = int(steps.group(1))
+                limits[name.lower()] = max(limits.get(name.lower(), 0), int(steps.group(1)))
 if not limits:
     print('proof_margin: prove.sh names no prover with a step limit')
     sys.exit(1)

@@ -2,9 +2,18 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 self=$(basename "$0")
-smt_pass='gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --prover=cvc5,z3 --proof=per_check:all --timeout=0 --steps=30000 --report=fail --warnings=error --proof-warnings=on "$@" >obj/release/prove_smt.log 2>&1 || { cat obj/release/prove_smt.log; exit 1; }'
-proof_command='exec gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --prover=altergo --timeout=0 --steps=100000 --report=fail --checks-as-errors=on --warnings=error --proof-warnings=on --assumptions "$@"'
-
+pinned=$(cat <<'PINNED'
+  gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error --proof-warnings=on "$@"
+  prove "$@" >"$log" 2>&1 || { cat "$log"; exit 1; }
+pass 1 --prover=z3 --steps=300 "$@"
+pass 2 --prover=cvc5 --steps=10000 "$@"
+pass 3 --prover=z3 --steps=20000 "$@"
+prove --prover=altergo --steps=40000 --checks-as-errors=on --assumptions "$@" >obj/release/prove_4.log 2>&1 && { cat obj/release/prove_4.log; exit 0; }
+pass 5 --prover=cvc5 --steps=20000 "$@"
+pass 6 --prover=z3 --steps=40000 "$@"
+exec prove --prover=altergo --steps=80000 --checks-as-errors=on --assumptions "$@"
+PINNED
+)
 flat() {
   tr '\n\t\r' '   ' <"$1"
 }
@@ -51,8 +60,15 @@ check() {
         ;;
     esac
   done
-  if [ "$(grep -c -F -x -e "$smt_pass" "$root/prove.sh")" -ne 1 ] || [ "$(grep -c -F -x -e "$proof_command" "$root/prove.sh")" -ne 1 ] ||
-    [ "$(grep -c gnatprove "$root/prove.sh")" -ne 2 ]; then
+  pinned_ok=1
+  while IFS= read -r line; do
+    [ "$(grep -c -F -x -e "$line" "$root/prove.sh")" -eq 1 ] || pinned_ok=0
+  done <<EOF_PINNED
+$pinned
+EOF_PINNED
+  if [ "$pinned_ok" -ne 1 ] || [ "$(grep -c gnatprove "$root/prove.sh")" -ne 1 ] ||
+    [ "$(grep -c -e '--prover=' "$root/prove.sh")" -ne "$(printf '%s\n' "$pinned" | grep -c -e '--prover=')" ] ||
+    [ "$(grep -c -e '--steps=' "$root/prove.sh")" -ne "$(printf '%s\n' "$pinned" | grep -c -e '--steps=')" ]; then
     echo "check_bans: prove.sh is not the pinned proof command"
     failures=$((failures + 1))
   fi
