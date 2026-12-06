@@ -124,7 +124,7 @@ is
      (if Gap (R) /= None then Dev_Len (Devs, Gap (R)) else Pad_Len (End_Of (Sec_Rels, Lens, R)))
    with Pre => R in Sec_Rels'Range and then R in Lens'Range and then R in Gap'Range;
 
-   function Data_Ready (Sections : Section_Table; Order : Words; Gap : Words; Sec_Rels : Words; Lens : Words)
+   function Data_Ready (Sections : Section_Table; Order : Words; Gap : U32_Array; Sec_Rels : U32_Array; Lens : U32_Array)
      return Boolean
    is
      (Data_Inverse (Sections, Order) and then Sections'Length <= Gap'Length

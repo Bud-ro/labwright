@@ -16,7 +16,7 @@ is
       Room   : Boolean;
    end record;
 
-   function Valid (Pool : Bytes; R : Reader) return Boolean is
+   function Valid (Pool : Byte_Array; R : Reader) return Boolean is
      (Pool'Length <= U32_Last and then Fits (Pool'Length, R.Lo, R.Len) and then R.At_Pos in 0 .. R.Len);
 
    function Left (R : Reader) return Big is (R.Len - R.At_Pos) with
