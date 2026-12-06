@@ -1398,3 +1398,9 @@ test "an enum or ring lists its items among its object's texts, one row per item
         try testing.expectEqualStrings(e, d.bytesOf(t.text));
     }
 }
+
+test "a path record of exactly the fixed length names no path" {
+    const fixed = "PTH0" ++ [_]u8{ 0, 0, 0, 0, 0, 0, 0, 1 };
+    try testing.expect(!graph.recordPath(fixed));
+    try testing.expect(graph.recordPath(fixed ++ [_]u8{0}));
+}
