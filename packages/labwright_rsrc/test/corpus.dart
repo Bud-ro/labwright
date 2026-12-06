@@ -17,7 +17,7 @@ List<String> corpusViFiles() {
   final files = <String>[];
   void walk(Directory dir) {
     for (final entity in dir.listSync(followLinks: false)) {
-      if (entity is Directory && !entity.path.endsWith('/.git')) walk(entity);
+      if (entity is Directory && !entity.path.endsWith('${Platform.pathSeparator}.git')) walk(entity);
       if (entity is File) files.add(entity.path);
     }
   }

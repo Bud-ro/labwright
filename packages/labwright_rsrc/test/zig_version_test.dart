@@ -28,8 +28,34 @@ void main() {
   test('a bare executable name is found on PATH', () {
     final dir = Directory.systemTemp.createTempSync('zig_version_test');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final exe = File('${dir.path}/zig')..writeAsStringSync('');
-    expect(locateExecutable('zig', environment: {'PATH': '/nonexistent:${dir.path}'}, windows: false), exe.path);
-    expect(locateExecutable('zig', environment: {'PATH': '/nonexistent'}, windows: false), 'zig');
+    final name = Platform.isWindows ? 'zig.exe' : 'zig';
+    final exe = File('${dir.path}${Platform.pathSeparator}$name')..writeAsStringSync('');
+    final list = Platform.isWindows ? ';' : ':';
+    final missing = '${dir.path}${Platform.pathSeparator}nonexistent';
+    expect(locateExecutable('zig', environment: {'PATH': '$missing$list${dir.path}'}), exe.path);
+    expect(locateExecutable('zig', environment: {'PATH': missing}), 'zig');
+  });
+
+  test('on POSIX, PATH is split at colons and names are taken as they are', () {
+    final files = {'/opt/zig/zig', '/usr/bin/zig.exe'};
+    String locate(String name, String path) =>
+        locateExecutable(name, environment: {'PATH': path}, windows: false, exists: files.contains);
+    expect(locate('zig', '/nonexistent::/opt/zig'), '/opt/zig/zig');
+    expect(locate('zig', '/opt/zig/'), '/opt/zig/zig');
+    expect(locate('zig', '/usr/bin'), 'zig');
+    expect(locateExecutable('zig', environment: {'Path': '/opt/zig'}, windows: false, exists: files.contains), 'zig');
+  });
+
+  test('on Windows, PATH is split at semicolons, its key matches in any case and a bare name gains .exe', () {
+    final files = {r'C:\Program Files\zig\zig.exe', r'D:\tools\zig.cmd', r'C:\zig\zig'};
+    String locate(String name, Map<String, String> environment) =>
+        locateExecutable(name, environment: environment, windows: true, exists: files.contains);
+    expect(locate('zig', {'Path': r'C:\nonexistent;;"C:\Program Files\zig"'}), r'C:\Program Files\zig\zig.exe');
+    expect(locate('zig', {'path': r'C:\Program Files\zig\'}), r'C:\Program Files\zig\zig.exe');
+    expect(locate('zig', {'PATH': r'C:\Program Files\zig'}), r'C:\Program Files\zig\zig.exe');
+    expect(locate('zig.exe', {'PATH': r'C:\Program Files\zig'}), r'C:\Program Files\zig\zig.exe');
+    expect(locate('zig.cmd', {'PATH': r'D:\tools'}), r'D:\tools\zig.cmd');
+    expect(locate('zig', {'PATH': r'D:\tools;C:\zig'}), 'zig');
+    expect(locate('zig', {}), 'zig');
   });
 }

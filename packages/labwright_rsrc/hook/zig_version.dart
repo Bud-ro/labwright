@@ -18,18 +18,30 @@ String? zigVersionMismatch({
       'to a Zig $pinned.';
 }
 
-String locateExecutable(String name, {Map<String, String>? environment, bool? windows}) {
+String locateExecutable(
+  String name, {
+  Map<String, String>? environment,
+  bool? windows,
+  bool Function(String path)? exists,
+}) {
   final isWindows = windows ?? Platform.isWindows;
   final separator = isWindows ? r'\' : '/';
   if (name.contains('/') || name.contains(separator)) return File(name).absolute.path;
   final variables = environment ?? Platform.environment;
-  final directories = (variables['PATH'] ?? variables['Path'] ?? '').split(isWindows ? ';' : ':');
-  final suffixes = isWindows && !name.toLowerCase().endsWith('.exe') ? ['.exe', ''] : [''];
-  for (final directory in directories.where((d) => d.isNotEmpty)) {
-    for (final suffix in suffixes) {
-      final candidate = '$directory$separator$name$suffix';
-      if (File(candidate).existsSync()) return candidate;
-    }
+  final path =
+      variables['PATH'] ??
+      (isWindows ? variables.entries.where((e) => e.key.toUpperCase() == 'PATH').firstOrNull?.value : null) ??
+      '';
+  final file = isWindows && !name.contains('.') ? '$name.exe' : name;
+  final found = exists ?? (String candidate) => File(candidate).existsSync();
+  for (final entry in path.split(isWindows ? ';' : ':')) {
+    final directory = isWindows && entry.length > 1 && entry.startsWith('"') && entry.endsWith('"')
+        ? entry.substring(1, entry.length - 1)
+        : entry;
+    if (directory.isEmpty) continue;
+    final trailing = directory.endsWith(separator) || (isWindows && directory.endsWith('/'));
+    final candidate = trailing ? '$directory$file' : '$directory$separator$file';
+    if (found(candidate)) return candidate;
   }
   return name;
 }
