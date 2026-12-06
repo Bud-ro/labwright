@@ -16,6 +16,16 @@ is
 
    function Code (G : Grammar) return U32 is (U32 (Grammar'Pos (G)));
 
+   type Properties is record
+      Numeric    : Boolean;
+      Enumerated : Boolean;
+   end record;
+
+   function Properties_Of (Form : Grammar) return Properties is
+     ((Numeric => Form = Pool_Grammar, Enumerated => Form = Pool_Grammar));
+
+   Flattened_Properties : constant Properties := (Numeric => True, Enumerated => False);
+
    type Code_Byte is
      (Void_Type, I8, I16, I32, I64, U8_Code, U16_Code, U32_Code, U64_Code, Sgl, Dbl, Ext, Complex_Sgl, Complex_Dbl,
       Complex_Ext, Enum_U8, Enum_U16, Enum_U32, Unit_Sgl, Unit_Dbl, Unit_Ext, Unit_Complex_Sgl, Unit_Complex_Dbl,
@@ -110,7 +120,7 @@ is
    procedure Decode_Run
      (Data       : Bytes;
       Base       : Big;
-      Form       : Grammar;
+      Props      : Properties;
       Start      : Big;
       Count      : Big;
       Types      : in out Type_Table;
@@ -138,7 +148,7 @@ is
    procedure Decode_Bases
      (Data       : Bytes;
       Base       : Big;
-      Form       : Grammar;
+      Props      : Properties;
       Types      : in out Type_Table;
       Words      : in out Word_Table;
       Texts      : in out Text_Table;

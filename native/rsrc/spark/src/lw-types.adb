@@ -319,7 +319,7 @@ package body Lw.Types is
    procedure Descriptor
      (Data       : Bytes;
       Base       : Big;
-      Form       : Grammar;
+      Props      : Properties;
       At_Offset  : Big;
       Finish     : Big;
       Types      : in out Type_Table;
@@ -392,7 +392,7 @@ package body Lw.Types is
          when Empty_Shape | Other =>
             null;
          when Numeric =>
-            if Form = Pool_Grammar then
+            if Props.Numeric then
                Body_End := First + 1;
                if Body_End > Finish then
                   return;
@@ -417,7 +417,7 @@ package body Lw.Types is
             if Body_End /= After and then Data (After) /= 0 then
                return;
             end if;
-            if Form = Pool_Grammar then
+            if Props.Enumerated then
                if Body_End + 1 > Finish then
                   return;
                end if;
@@ -581,7 +581,7 @@ package body Lw.Types is
    procedure Decode_Run
      (Data       : Bytes;
       Base       : Big;
-      Form       : Grammar;
+      Props      : Properties;
       Start      : Big;
       Count      : Big;
       Types      : in out Type_Table;
@@ -622,7 +622,7 @@ package body Lw.Types is
             return;
          end if;
          Descriptor
-           (Data, Base, Form, Finish, Finish + Len, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+           (Data, Base, Props, Finish, Finish + Len, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
             Counts, Index, Fault, State);
          if Fault or else State /= Ok or else Index < 0 then
             Fault := True;
@@ -636,7 +636,7 @@ package body Lw.Types is
    procedure Decode_Bases
      (Data       : Bytes;
       Base       : Big;
-      Form       : Grammar;
+      Props      : Properties;
       Types      : in out Type_Table;
       Words      : in out Word_Table;
       Texts      : in out Text_Table;
@@ -673,7 +673,7 @@ package body Lw.Types is
             return;
          end if;
          Descriptor
-           (Data, Base, Form, Start, Stop, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Index,
+           (Data, Base, Props, Start, Stop, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Index,
             Fault, State);
          if Fault or else State /= Ok then
             Fault := True;
@@ -757,7 +757,7 @@ package body Lw.Types is
       end if;
       Count := Big (Be32 (Data, 0));
       Decode_Run
-        (Data, Base, Form, Pool_Count_Len, Count, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+        (Data, Base, Properties_Of (Form), Pool_Count_Len, Count, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
          Counts, Finish, Fault, State);
       if Fault or else State /= Ok then
          Fault := True;
@@ -769,7 +769,7 @@ package body Lw.Types is
          return;
       end if;
       Decode_Bases
-        (Data, Base, Form, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault, State);
+        (Data, Base, Properties_Of (Form), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault, State);
       if Fault or else State /= Ok or else Counts.Type_Count < Types_First + Count then
          Fault := True;
          return;

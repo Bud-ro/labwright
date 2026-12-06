@@ -117,14 +117,14 @@ package body Lw.Maps is
       else
          N := Big (Be16 (Data, Inline_Count_At));
          Decode_Run
-           (Data, Base, Inline_Grammar, Inline_Descriptors_At, N, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
+           (Data, Base, Properties_Of (Inline_Grammar), Inline_Descriptors_At, N, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
             Pend_End, Counts, Finish, Fault, State);
          if Fault or else State /= Ok then
             Fault := True;
             return;
          end if;
          Decode_Bases
-           (Data, Base, Inline_Grammar, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault,
+           (Data, Base, Properties_Of (Inline_Grammar), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault,
             State);
          if Fault or else State /= Ok or else Counts.Type_Count < Types_First + N then
             Fault := True;
@@ -211,7 +211,7 @@ package body Lw.Maps is
       elsif Is_Inline (Data) and then Frames_Pool (Data) then
          N := Big (Be32 (Data, 0));
          Decode_Run
-           (Data, Base, Inline_Grammar, Pool_Count_Len, N, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
+           (Data, Base, Properties_Of (Inline_Grammar), Pool_Count_Len, N, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
             Pend_End, Counts, Finish, Fault, State);
          if Fault or else State /= Ok then
             Fault := True;
@@ -223,7 +223,7 @@ package body Lw.Maps is
             return;
          end if;
          Decode_Bases
-           (Data, Base, Inline_Grammar, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault,
+           (Data, Base, Properties_Of (Inline_Grammar), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault,
             State);
          if Fault or else State /= Ok or else Counts.Type_Count < Types_First + N then
             Fault := True;

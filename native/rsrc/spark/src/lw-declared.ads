@@ -3,6 +3,7 @@ with Lw.Build;  use Lw.Build;
 with Lw.Store;  use Lw.Store;
 with Lw.Types;  use Lw.Types;
 with Lw.Typed;  use Lw.Typed;
+with Lw.Maps;   use Lw.Maps;
 with Lw.Type_Write; use Lw.Type_Write;
 
 package Lw.Declared with
@@ -31,6 +32,8 @@ is
       Pend_End   : in out Lw.Words;
       Type_Dev   : in out Lw.Words;
       Pools      : in out Pool_Table;
+      Maps       : Map_Table;
+      Entries    : Entry_Table;
       Faults     : in out Fault_Table;
       Dropped    : in out Bytes;
       Renumber   : in out Lw.Words;
@@ -49,6 +52,7 @@ is
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
        and then Pend_End'Length = Pend_Row'Length
        and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
+       and then Typed.Maps <= Maps'Length and then Typed.Entries <= Entries'Length
        and then Typed.Opaques <= Opaques'Length and then Version'Length = Version_Words,
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
