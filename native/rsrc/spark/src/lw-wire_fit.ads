@@ -40,6 +40,33 @@ is
      (if R < Objects'Length then R else No_Row)
    with Post => Safe'Result < Objects'Length;
 
+   End_Candidates : constant := 3;
+   Max_Tried : constant := Max_Branch_Runs * End_Candidates;
+
+   subtype Set_Room is Big range 0 .. Max_Tried;
+   subtype Set_Slot is Big range 0 .. Max_Tried - 1;
+
+   type Set_Points is array (Set_Slot) of Point;
+   type Set_Counts is array (Set_Slot) of Natural;
+
+   type Multiset is record
+      Points : Set_Points;
+      Counts : Set_Counts;
+      Room   : Set_Room;
+      N      : Set_Room;
+   end record with
+     Predicate => N <= Room;
+
+   function Empty_Set (Room : Set_Room) return Multiset is
+     ((Points => [others => (0, 0)], Counts => [others => 0], Room => Room, N => 0));
+
+   procedure Add_Point (M : in out Multiset; P : Point; Times : Natural; Added : out Boolean) with
+     Post => M.Room = M.Room'Old;
+
+   function Has (M : Multiset; P : Point) return Boolean;
+
+   procedure Reverse_Solved (R : Branch; E : Ends; T : in out Tree; Result : out Fidelity);
+
    procedure Fill
      (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       E    : in out Ends)

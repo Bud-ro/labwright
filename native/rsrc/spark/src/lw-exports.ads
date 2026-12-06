@@ -688,6 +688,7 @@ is
       Path_Nodes : in out Diagram_Calls.All_Path_Nodes;
       Wire_Of    : in out All_Words;
       Hidden     : in out Diagram_Calls.All_Flags;
+      Sums       : in out Diagram_Calls.All_Sums;
       Visible    : in out Diagram_Calls.All_Flags;
       Drawn      : in out Diagram_Calls.All_Flags;
       Parent     : in out All_Words;

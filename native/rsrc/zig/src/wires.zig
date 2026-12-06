@@ -85,7 +85,7 @@ pub const Path = struct { kind: PathKind = .none, first: u32 = 0, count: u32 = 0
 
 pub const PathNode = struct { p: Point, shape: u16 = 0, starts_run: bool = false };
 
-const Ends = struct {
+pub const Ends = struct {
     n: usize = 0,
     rows: [max_ends]u32 = undefined,
     rect: [max_ends]?Rect = undefined,
@@ -194,55 +194,65 @@ fn dcoChildTier(x: *const attach.Index, r: *const route.Two, ends: *const Ends, 
     return .none;
 }
 
-const Multiset = struct {
-    points: [route.max_points]Point = undefined,
-    counts: [route.max_points]u32 = undefined,
-    n: usize = 0,
+pub const end_candidates = 3;
+pub const max_tried = route.max_branch_runs * end_candidates;
 
-    fn add(m: *Multiset, p: Point) void {
-        for (m.points[0..m.n], 0..) |q, i| {
-            if (q.eql(p)) {
-                m.counts[i] += 1;
-                return;
+pub fn Multiset(comptime capacity: usize) type {
+    return struct {
+        points: [capacity]Point = undefined,
+        counts: [capacity]u32 = undefined,
+        n: usize = 0,
+
+        const Set = @This();
+
+        pub fn add(m: *Set, p: Point, times: u32) bool {
+            for (m.points[0..m.n], 0..) |q, i| {
+                if (q.eql(p)) {
+                    m.counts[i] +|= times;
+                    return true;
+                }
+            }
+            if (m.n == capacity) return false;
+            m.points[m.n] = p;
+            m.counts[m.n] = times;
+            m.n += 1;
+            return true;
+        }
+
+        pub fn has(m: *const Set, p: Point) bool {
+            for (m.points[0..m.n], m.counts[0..m.n]) |q, k| if (k > 0 and q.eql(p)) return true;
+            return false;
+        }
+
+        fn take(m: *Set, p: Point) void {
+            for (m.points[0..m.n], 0..) |q, i| {
+                if (q.eql(p) and m.counts[i] > 0) {
+                    m.counts[i] -= 1;
+                    return;
+                }
             }
         }
-        m.points[m.n] = p;
-        m.counts[m.n] = 1;
-        m.n += 1;
-    }
+    };
+}
 
-    fn has(m: *const Multiset, p: Point) bool {
-        for (m.points[0..m.n], m.counts[0..m.n]) |q, k| if (k > 0 and q.eql(p)) return true;
-        return false;
-    }
+const Leaves = Multiset(route.max_branch_runs);
+pub const Tried = Multiset(max_tried);
 
-    fn take(m: *Multiset, p: Point) void {
-        for (m.points[0..m.n], 0..) |q, i| {
-            if (q.eql(p) and m.counts[i] > 0) {
-                m.counts[i] -= 1;
-                return;
-            }
-        }
-    }
-};
-
-fn leaves(t: *const route.Tree, origin: Point, m: *Multiset) void {
+fn leaves(t: *const route.Tree, m: *Leaves) bool {
     m.n = 0;
-    for (0..t.runs) |k| {
-        const l = t.leaf(@intCast(k));
-        m.add(.{ .x = l.x +% origin.x, .y = l.y +% origin.y });
-    }
+    for (0..t.runs) |k| if (!m.add(t.leaf(@intCast(k)), 1)) return false;
+    return true;
 }
 
 fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
     if (ends.n < min_branch_ends) return .none;
     if (ends.point[0] == null) return reverseSolved(r, ends, tree);
-    var m: Multiset = .{};
+    var m: Leaves = .{};
     for ([_]?Point{ ends.point[0], ends.alt[0] }) |o| {
         const origin = o orelse continue;
         route.walkBranch(r, origin, tree);
         if (tree.runs != ends.n - 1) continue;
-        leaves(tree, .{ .x = 0, .y = 0 }, &m);
+        if (!leaves(tree, &m)) continue;
         var fully = true;
         var contradiction = false;
         for (1..ends.n) |i| {
@@ -269,10 +279,10 @@ fn shippable(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidel
     return .none;
 }
 
-fn closesAll(ends: *const Ends, local: *const Multiset, origin: Point) bool {
-    var m: Multiset = .{};
+fn closesAll(ends: *const Ends, local: *const Leaves, origin: Point) bool {
+    var m: Leaves = .{};
     for (local.points[0..local.n], local.counts[0..local.n]) |p, k| {
-        for (0..k) |_| m.add(.{ .x = p.x +% origin.x, .y = p.y +% origin.y });
+        if (!m.add(.{ .x = p.x +% origin.x, .y = p.y +% origin.y }, k)) return false;
     }
     for (1..ends.n) |i| {
         if (ends.point[i] == null) continue;
@@ -289,12 +299,12 @@ fn closesAll(ends: *const Ends, local: *const Multiset, origin: Point) bool {
     return true;
 }
 
-fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
+pub fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) Fidelity {
     const head = ends.anchor[0] orelse return .none;
     route.walkBranch(r, .{ .x = 0, .y = 0 }, tree);
     if (tree.runs != ends.n - 1) return .none;
-    var local: Multiset = .{};
-    leaves(tree, .{ .x = 0, .y = 0 }, &local);
+    var local: Leaves = .{};
+    if (!leaves(tree, &local)) return .none;
     var seed: usize = 0;
     for (1..ends.n) |i| {
         if (ends.point[i] != null) {
@@ -303,7 +313,7 @@ fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) F
         }
     }
     if (seed == 0) return .none;
-    var tried: Multiset = .{};
+    var tried: Tried = .{};
     var solved: ?Point = null;
     for (0..tree.runs) |k| {
         const leaf = tree.leaf(@intCast(k));
@@ -311,7 +321,7 @@ fn reverseSolved(r: *const route.Branch, ends: *const Ends, tree: *route.Tree) F
             const p = cand orelse continue;
             const origin: Point = .{ .x = p.x -% leaf.x, .y = p.y -% leaf.y };
             if (tried.has(origin)) continue;
-            tried.add(origin);
+            if (!tried.add(origin, 1)) return .none;
             if (origin.x < head.left or origin.x >= head.right or origin.y < head.top or origin.y >= head.bottom) continue;
             if (!closesAll(ends, &local, origin)) continue;
             if (solved != null) return .none;
@@ -328,8 +338,8 @@ fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const End
     const origin = (x.dcoChild(ends.rows[0]) orelse return .none).centre;
     route.walkBranch(r, origin, tree);
     if (tree.runs != ends.n - 1) return .none;
-    var m: Multiset = .{};
-    leaves(tree, .{ .x = 0, .y = 0 }, &m);
+    var m: Leaves = .{};
+    if (!leaves(tree, &m)) return .none;
     for (1..ends.n) |i| {
         var match: ?Point = null;
         const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.centre else null;
@@ -347,8 +357,8 @@ fn dcoChildTree(x: *const attach.Index, r: *const route.Branch, ends: *const End
 
 fn headWalkCloses(x: *const attach.Index, ends: *const Ends, tree: *const route.Tree) bool {
     if (tree.runs != ends.n - 1) return false;
-    var m: Multiset = .{};
-    leaves(tree, .{ .x = 0, .y = 0 }, &m);
+    var m: Leaves = .{};
+    if (!leaves(tree, &m)) return false;
     for (1..ends.n) |i| {
         const child: ?Point = if (x.dcoChild(ends.rows[i])) |d| d.centre else null;
         var match: ?Point = null;

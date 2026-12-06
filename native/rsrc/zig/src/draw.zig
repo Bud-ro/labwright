@@ -33,7 +33,8 @@ pub const Flags = struct {
 
 const max_extent = 8000;
 const frame_margin = 8;
-const overlap_share = 0.2;
+const overlap_parts = 5;
+const far_away = 1 << 30;
 const ancestor_limit = 64;
 const cluster_limit = 8;
 const structure_limit = 16;
@@ -75,26 +76,34 @@ fn displayed(c: *const Ctx, r: u32, n: usize) ?usize {
     return if (idx < n) idx else null;
 }
 
-const Box = struct { count: u32, l: i32, t: i32, r: i32, b: i32 };
+pub const Box = struct { count: u32 = 0, l: i64 = far_away, t: i64 = far_away, r: i64 = -far_away, b: i64 = -far_away };
 
 fn visit(c: *const Ctx, root: u32, box: Rect, acc: *Box) void {
+    const fl = 2 * (@as(i64, box.left) - frame_margin);
+    const fr = 2 * (@as(i64, box.right) + frame_margin);
+    const ft = 2 * (@as(i64, box.top) - frame_margin);
+    const fb = 2 * (@as(i64, box.bottom) + frame_margin);
     for (root..c.objects[root].end) |ri| {
         const b = c.bounds(@intCast(ri)) orelse continue;
         if (!b.positive()) continue;
-        const cx = (@as(f64, @floatFromInt(b.left)) + @as(f64, @floatFromInt(b.right))) / 2;
-        const cy = (@as(f64, @floatFromInt(b.top)) + @as(f64, @floatFromInt(b.bottom))) / 2;
-        const fl: f64 = @floatFromInt(box.left - frame_margin);
-        const fr: f64 = @floatFromInt(box.right + frame_margin);
-        const ft: f64 = @floatFromInt(box.top - frame_margin);
-        const fb: f64 = @floatFromInt(box.bottom + frame_margin);
-        if (cx >= fl and cx <= fr and cy >= ft and cy <= fb) {
+        const cx2 = @as(i64, b.left) + b.right;
+        const cy2 = @as(i64, b.top) + b.bottom;
+        if (cx2 >= fl and cx2 <= fr and cy2 >= ft and cy2 <= fb) {
             acc.count += 1;
-            acc.l = @min(acc.l, b.left);
-            acc.t = @min(acc.t, b.top);
-            acc.r = @max(acc.r, b.right);
-            acc.b = @max(acc.b, b.bottom);
+            acc.l = @max(-far_away, @min(acc.l, b.left));
+            acc.t = @max(-far_away, @min(acc.t, b.top));
+            acc.r = @min(far_away, @max(acc.r, b.right));
+            acc.b = @min(far_away, @max(acc.b, b.bottom));
         }
     }
+}
+
+pub fn overlaps(one: Box, two: Box) bool {
+    const ow = @min(one.r, two.r) - @max(one.l, two.l);
+    const oh = @min(one.b, two.b) - @max(one.t, two.t);
+    if (ow <= 0 or oh <= 0) return false;
+    const least = @min((one.r - one.l) * (one.b - one.t), (two.r - two.l) * (two.b - two.t));
+    return least > 0 and ow * oh > @divFloor(least, overlap_parts);
 }
 
 fn hiddenFrames(s: *State) error{OutOfMemory}!void {
@@ -116,7 +125,7 @@ fn hiddenFrames(s: *State) error{OutOfMemory}!void {
         }
         boxes.clearRetainingCapacity();
         for (frames.items) |f| {
-            var acc: Box = .{ .count = 0, .l = 1 << 30, .t = 1 << 30, .r = -(1 << 30), .b = -(1 << 30) };
+            var acc: Box = .{};
             visit(c, f, box, &acc);
             try boxes.append(gpa, acc);
         }
@@ -139,13 +148,7 @@ fn hiddenFrames(s: *State) error{OutOfMemory}!void {
             if (one.count == 0) continue;
             for (boxes.items[i + 1 ..]) |two| {
                 if (two.count == 0) continue;
-                const ow = @as(i64, @min(one.r, two.r)) - @max(one.l, two.l);
-                const oh = @as(i64, @min(one.b, two.b)) - @max(one.t, two.t);
-                if (ow <= 0 or oh <= 0) continue;
-                const a1 = (@as(i64, one.r) - one.l) * (@as(i64, one.b) - one.t);
-                const a2 = (@as(i64, two.r) - two.l) * (@as(i64, two.b) - two.t);
-                const min_area = @min(a1, a2);
-                if (min_area > 0 and @as(f64, @floatFromInt(ow * oh)) / @as(f64, @floatFromInt(min_area)) > overlap_share) {
+                if (overlaps(one, two)) {
                     overlapping = true;
                     break :outer;
                 }

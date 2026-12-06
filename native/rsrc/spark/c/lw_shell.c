@@ -189,7 +189,8 @@ extern void lw_spark_graph(const uint64_t *counts, const graph_caps *caps, const
                            uint32_t *order, uint32_t *attach_of, uint32_t *dco_of, void *slots, uint32_t *list_a,
                            uint32_t *list_b, void *pending, void *pairs, lw_node *nodes, lw_terminal *terminals,
                            lw_wire *wires, lw_wire_end *ends, void *paths, void *path_nodes, uint32_t *wire_of,
-                           void *hidden, void *visible, void *drawn, uint32_t *parent, void *meetings, void *cover,
+                           void *hidden, void *sums, void *visible, void *drawn, uint32_t *parent, void *meetings,
+                           void *cover,
                            void *icons, void *furniture, void *shells, lw_wire_segment *segments,
                            lw_control *controls, lw_text *items, uint32_t *typed, uint32_t *data_items,
                            uint32_t *bound, lw_pane_slot *pane_slots, void *draw_slots, uint64_t *sort_key,
@@ -1125,6 +1126,7 @@ enum {
   DIAGRAM_MEETING,
   DIAGRAM_HEAP_ITEM,
   DIAGRAM_DRAW_SLOT,
+  DIAGRAM_SUM,
   DIAGRAM_SCRATCH_KINDS
 };
 
@@ -1165,7 +1167,7 @@ static group *compute_nodes(const lw_doc *doc) {
     lw_wire_end *ends = temp(&t, refs, sizeof *ends);
     void *paths = temp(&t, n, diagram_scratch_size[DIAGRAM_PATH]);
     void *path_nodes = temp(&t, caps.path_nodes, diagram_scratch_size[DIAGRAM_PATH_NODE]);
-    void *hidden = temp(&t, n, diagram_scratch_size[DIAGRAM_FLAG]);
+    void *hidden = temp(&t, n, diagram_scratch_size[DIAGRAM_FLAG]), *sums = temp(&t, n, diagram_scratch_size[DIAGRAM_SUM]);
     void *visible = temp(&t, n, diagram_scratch_size[DIAGRAM_FLAG]);
     void *drawn = temp(&t, n, diagram_scratch_size[DIAGRAM_FLAG]);
     void *meetings = temp(&t, caps.meetings, diagram_scratch_size[DIAGRAM_MEETING]);
@@ -1191,7 +1193,7 @@ static group *compute_nodes(const lw_doc *doc) {
                      in.rows[LW_T_LINK], in.rows[LW_T_LINK_PART], in.rows[LW_T_TEXT], in.rows[LW_T_TYPE_REF],
                      in.rows[LW_T_NUMBER_BLOCK], in.rows[LW_T_STRUCTURE],
                      in.rows[LW_T_FRAME], paths_of, facts, ref_rows, scopes, keys, order, attach_of, dco_of, slots,
-                     list_a, list_b, pending, pairs, nodes, terminals, wires, ends, paths, path_nodes, wire_of, hidden,
+                     list_a, list_b, pending, pairs, nodes, terminals, wires, ends, paths, path_nodes, wire_of, hidden, sums,
                      visible, drawn, parent, meetings, cover, icons, furniture, shells, segments, controls, items,
                      typed, data_items, bound, pane_slots, draw_slots, sort_key, draws, made, &state);
     if (state == FULL_STATE) {

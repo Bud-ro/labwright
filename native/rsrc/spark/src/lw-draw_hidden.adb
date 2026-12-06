@@ -7,19 +7,9 @@ package body Lw.Draw_Hidden is
    Frame_Margin : constant := 8;
    Overlap_Parts : constant := 5;
    Ancestor_Limit : constant := 64;
-   Far_Away : constant := 2 ** 30;
    Shown_Mask : constant U32 := 16#7fff_ffff#;
 
-   subtype Coord is Big range -Far_Away .. Far_Away;
    subtype Side is Big range 0 .. 2 * Far_Away;
-
-   type Box_Sum is record
-      Count  : Length;
-      Left   : Coord;
-      Top    : Coord;
-      Right  : Coord;
-      Bottom : Coord;
-   end record;
 
    function Empty_Sum return Box_Sum is ((0, Far_Away, Far_Away, -Far_Away, -Far_Away));
 
@@ -144,33 +134,23 @@ package body Lw.Draw_Hidden is
       return Least > 0 and then Product (Ow, Oh) > Least / Overlap_Parts;
    end Overlaps;
 
-   Max_Frames : constant := 1024;
-
-   subtype Frame_Slot is Big range 0 .. Max_Frames - 1;
-   subtype Frame_Total is Big range 0 .. Max_Frames;
-
-   type Sum_Array is array (Frame_Slot) of Box_Sum;
-
    procedure Guess_Shown
-     (Objects : Object_Row_Array; Hidden : in out Flag_Array; R : Big; Box : Rect; N : Big)
+     (Objects : Object_Row_Array; Sums : in out Sum_Array; Hidden : in out Flag_Array; R : Big; Box : Rect; N : Big)
    with
      Pre => Has_Row (Objects, R) and then Hidden'First = 0 and then Hidden'Length = Objects'Length
-       and then N in 2 .. Max_Frames
+       and then Sums'First = 0 and then N in 2 .. Sums'Length
    is
-      Sums        : Sum_Array := [others => Empty_Sum];
       F           : Maybe_Row;
-      Candidates  : Frame_Total := 0;
-      Single      : Frame_Slot := 0;
+      Candidates  : Length := 0;
+      Single      : Big := 0;
       Overlapping : Boolean := False;
-      Fullest     : Frame_Slot := 0;
+      Fullest     : Big := 0;
       First       : Boolean := True;
    begin
       for I in 0 .. N - 1 loop
-         pragma Loop_Invariant (Candidates <= I);
+         pragma Loop_Invariant (Candidates <= I and then Single in 0 .. N - 1);
          F := Nth_Frame (Objects, R, I);
-         if F /= No_Row then
-            Sums (I) := Sum_Of (Objects, F, Box);
-         end if;
+         Sums (I) := (if F /= No_Row then Sum_Of (Objects, F, Box) else Empty_Sum);
          if Sums (I).Count /= 0 then
             Candidates := Candidates + 1;
             Single := I;
@@ -195,6 +175,7 @@ package body Lw.Draw_Hidden is
          return;
       end if;
       for I in 0 .. N - 1 loop
+         pragma Loop_Invariant (Fullest in 0 .. N - 1);
          if Sums (I).Count /= 0 then
             if First or else Sums (I).Count > Sums (Fullest).Count then
                Fullest := I;
@@ -205,7 +186,9 @@ package body Lw.Draw_Hidden is
       Hide_All_But (Objects, Hidden, R, Fullest);
    end Guess_Shown;
 
-   procedure Hidden_Frames (Objects : Object_Row_Array; Facts : Facts_Array; Hidden : out Flag_Array) is
+   procedure Hidden_Frames
+     (Objects : Object_Row_Array; Facts : Facts_Array; Sums : in out Sum_Array; Hidden : out Flag_Array)
+   is
       B   : Maybe_Rect;
       N   : Big;
       Idx : U32;
@@ -220,8 +203,8 @@ package body Lw.Draw_Hidden is
                   Idx := (if Facts (R).D_Idx.Known then Facts (R).D_Idx.Value else 0) and Shown_Mask;
                   if Framed (Class_Of (Objects, R)) and then Big (Idx) < N then
                      Hide_All_But (Objects, Hidden, R, Big (Idx));
-                  elsif N <= Max_Frames then
-                     Guess_Shown (Objects, Hidden, R, B.Box, N);
+                  elsif N <= Sums'Length then
+                     Guess_Shown (Objects, Sums, Hidden, R, B.Box, N);
                   end if;
                end if;
             end if;

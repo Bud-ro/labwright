@@ -12,6 +12,8 @@ pub const Point = struct {
 };
 
 pub const max_points = 256;
+pub const max_point_count = std.math.maxInt(u8);
+pub const max_branch_runs = max_point_count - 1;
 const escape = 0xff;
 const negative_sign = 1;
 const positive_sign = 0;

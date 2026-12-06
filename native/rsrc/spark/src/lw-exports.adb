@@ -1482,6 +1482,7 @@ package body Lw.Exports is
       Path_Nodes : in out Diagram_Calls.All_Path_Nodes;
       Wire_Of    : in out All_Words;
       Hidden     : in out Diagram_Calls.All_Flags;
+      Sums       : in out Diagram_Calls.All_Sums;
       Visible    : in out Diagram_Calls.All_Flags;
       Drawn      : in out Diagram_Calls.All_Flags;
       Parent     : in out All_Words;
@@ -1508,8 +1509,8 @@ package body Lw.Exports is
         (Counts, Cap, Sections, Heaps, Records, Pool, Objects, References, Type_Rows, Word_Rows, Pools, Versions, Images,
          Link_Lists, Links, Link_Parts, Texts, Type_Refs, Blocks, Structs, Frames, Paths_Of, Facts, Ref_Rows, Scopes,
          Key, Order, Attach_Of, Dco_Of, Slots, List_A, List_B, Pend, Pairs, Node_Rows, Terms, Wires, Ends, Paths,
-         Path_Nodes, Wire_Of, Hidden, Visible, Drawn, Parent, Table, Cover_L, Icon_L, Furn_L, Shell_L, Segs, Controls,
-         Items, Typed, Data_Items, Bound, Pane_Slots, Draw_Slots, Sort_Key, Draws, Made, State);
+         Path_Nodes, Wire_Of, Hidden, Sums, Visible, Drawn, Parent, Table, Cover_L, Icon_L, Furn_L, Shell_L, Segs,
+         Controls, Items, Typed, Data_Items, Bound, Pane_Slots, Draw_Slots, Sort_Key, Draws, Made, State);
    end Graph;
 
 end Lw.Exports;

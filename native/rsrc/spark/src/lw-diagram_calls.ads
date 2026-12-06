@@ -24,6 +24,7 @@ is
    subtype All_Paths is Path_Array (0 .. Last);
    subtype All_Path_Nodes is Path_Node_Array (0 .. Last);
    subtype All_Flags is Flag_Array (0 .. Last);
+   subtype All_Sums is Sum_Array (0 .. Last);
    subtype All_Meetings is Meeting_Array (0 .. Last);
    subtype All_Heap_Items is Heap_Item_Array (0 .. Last);
    subtype All_Type_Refs is Type_Ref_Row_Array (0 .. Last);
@@ -34,7 +35,7 @@ is
 
    type Diagram_Scratch is
      (Slot_Scratch, Pending_Scratch, Pair_Scratch, Path_Scratch, Path_Node_Scratch, Flag_Scratch, Meeting_Scratch,
-      Heap_Item_Scratch, Draw_Slot_Scratch);
+      Heap_Item_Scratch, Draw_Slot_Scratch, Sum_Scratch);
 
    type Caps is record
       Pairs      : U64;
@@ -92,6 +93,7 @@ is
       Path_Nodes : in out All_Path_Nodes;
       Wire_Of    : in out All_Words;
       Hidden     : in out All_Flags;
+      Sums       : in out All_Sums;
       Visible    : in out All_Flags;
       Drawn      : in out All_Flags;
       Parent     : in out All_Words;

@@ -87,6 +87,7 @@ package body Lw.Diagram_Calls is
       Sizes (Diagram_Scratch'Pos (Meeting_Scratch)) := Meeting_Array'Component_Size / 8;
       Sizes (Diagram_Scratch'Pos (Heap_Item_Scratch)) := Heap_Item_Array'Component_Size / 8;
       Sizes (Diagram_Scratch'Pos (Draw_Slot_Scratch)) := Draw_Slot_Array'Component_Size / 8;
+      Sizes (Diagram_Scratch'Pos (Sum_Scratch)) := Sum_Array'Component_Size / 8;
    end Scratch_Sizes;
 
    function Ready
@@ -282,6 +283,7 @@ package body Lw.Diagram_Calls is
       Path_Nodes : in out All_Path_Nodes;
       Wire_Of    : in out All_Words;
       Hidden     : in out All_Flags;
+      Sums       : in out All_Sums;
       Visible    : in out All_Flags;
       Drawn      : in out All_Flags;
       Parent     : in out All_Words;
@@ -313,7 +315,7 @@ package body Lw.Diagram_Calls is
          Type_Rows (0 .. Top (Z, T_Type)), Pools (0 .. Top (Z, T_Type_Pool)), Word_Rows (0 .. Top (Z, T_Word)),
          Texts (0 .. Top (Z, T_Text)), Attach_Of (0 .. N - 1), Predates, Slots (0 .. N - 1), Wires (0 .. N - 1),
          Ends (0 .. N_Refs - 1), Paths (0 .. N - 1), Path_Nodes (0 .. C.Path_Nodes - 1), Wire_Of (0 .. N - 1),
-         Hidden (0 .. N - 1), Visible (0 .. N - 1), Drawn (0 .. N - 1), Parent (0 .. N - 1),
+         Hidden (0 .. N - 1), Sums (0 .. N - 1), Visible (0 .. N - 1), Drawn (0 .. N - 1), Parent (0 .. N - 1),
          Table (0 .. C.Meetings - 1), Cover_L (0 .. N - 1), Icon_L (0 .. N - 1), Furn_L (0 .. N - 1),
          Shell_L (0 .. N - 1), Segs (0 .. C.Segments - 1), W);
       if W.Full then
@@ -493,6 +495,7 @@ package body Lw.Diagram_Calls is
       Path_Nodes : in out All_Path_Nodes;
       Wire_Of    : in out All_Words;
       Hidden     : in out All_Flags;
+      Sums       : in out All_Sums;
       Visible    : in out All_Flags;
       Drawn      : in out All_Flags;
       Parent     : in out All_Words;
@@ -556,9 +559,9 @@ package body Lw.Diagram_Calls is
       end if;
       Wire_Stage
         (Z, N, N_Refs, C, Records, Pool, Objects, References, Type_Rows, Word_Rows, Pools, Texts, Facts, Ref_Rows, Key, Order,
-         Attach_Of, Dco_Of, Predates, Slots, Wires, Ends, Paths, Path_Nodes, Wire_Of, Hidden, Visible, Drawn, Parent,
-         Table, Cover_L, Icon_L, Furn_L, Shell_L, Segs, List_A, List_B, Draw_Slots, Sort_Key, Draws, W, Draw_Count,
-         Result);
+         Attach_Of, Dco_Of, Predates, Slots, Wires, Ends, Paths, Path_Nodes, Wire_Of, Hidden, Sums, Visible, Drawn,
+         Parent, Table, Cover_L, Icon_L, Furn_L, Shell_L, Segs, List_A, List_B, Draw_Slots, Sort_Key, Draws, W,
+         Draw_Count, Result);
       if Result /= Stage_Done then
          State := Code (Result);
          return;

@@ -7,6 +7,8 @@ package Lw.Route with
 is
 
    Max_Points : constant := 256;
+   Max_Point_Count : constant := 2 ** 8 - 1;
+   Max_Branch_Runs : constant := Max_Point_Count - 1;
 
    subtype Point_Slot is Big range 0 .. Max_Points - 1;
    subtype Point_Count is Big range 0 .. Max_Points;

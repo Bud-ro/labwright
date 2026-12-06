@@ -3,37 +3,23 @@ with Lw.Attach; use Lw.Attach;
 package body Lw.Wire_Fit is
 
    Min_Branch_Ends : constant := 3;
-   Multiset_Room : constant := 1024;
 
-   subtype Set_Slot is Big range 0 .. Multiset_Room - 1;
-   subtype Set_Count is Big range 0 .. Multiset_Room;
-
-   type Set_Points is array (Set_Slot) of Point;
-   type Set_Counts is array (Set_Slot) of Natural;
-
-   type Multiset is record
-      Points : Set_Points;
-      Counts : Set_Counts;
-      N      : Set_Count;
-   end record;
-
-   function Empty_Set return Multiset is ((Points => [others => (0, 0)], Counts => [others => 0], N => 0));
-
-   procedure Add_Point (M : in out Multiset; P : Point; Times : Natural) is
+   procedure Add_Point (M : in out Multiset; P : Point; Times : Natural; Added : out Boolean) is
    begin
+      Added := True;
       for K in 0 .. M.N - 1 loop
          if M.Points (K) = P then
-            if M.Counts (K) <= Natural'Last - Times then
-               M.Counts (K) := M.Counts (K) + Times;
-            end if;
+            M.Counts (K) := (if M.Counts (K) <= Natural'Last - Times then M.Counts (K) + Times else Natural'Last);
             return;
          end if;
       end loop;
-      if M.N < Multiset_Room then
-         M.Points (M.N) := P;
-         M.Counts (M.N) := Times;
-         M.N := M.N + 1;
+      if M.N = M.Room then
+         Added := False;
+         return;
       end if;
+      M.Points (M.N) := P;
+      M.Counts (M.N) := Times;
+      M.N := M.N + 1;
    end Add_Point;
 
    function Has (M : Multiset; P : Point) return Boolean is
@@ -51,11 +37,16 @@ package body Lw.Wire_Fit is
 
    function Shifted (P : Point; Origin : Point) return Point is ((X => Add (P.X, Origin.X), Y => Add (P.Y, Origin.Y)));
 
-   procedure Leaves (T : Tree; M : out Multiset) is
+   procedure Leaves (T : Tree; M : out Multiset; Ok : out Boolean) with
+     Post => M.Room = Max_Branch_Runs
+   is
    begin
-      M := Empty_Set;
+      M := Empty_Set (Max_Branch_Runs);
+      Ok := True;
       for K in 0 .. T.Runs - 1 loop
-         Add_Point (M, Leaf (T, K), 1);
+         pragma Loop_Invariant (M.Room = Max_Branch_Runs);
+         Add_Point (M, Leaf (T, K), 1, Ok);
+         exit when not Ok;
       end loop;
    end Leaves;
 
@@ -277,13 +268,17 @@ package body Lw.Wire_Fit is
       M      : Multiset;
       Fully  : Boolean := True;
       Found  : Boolean;
+      Ok     : Boolean;
    begin
       Result := No_Fidelity;
       Walk_Branch (R, Origin, T);
       if not Ends_Runs (T, E) then
          return;
       end if;
-      Leaves (T, M);
+      Leaves (T, M, Ok);
+      if not Ok then
+         return;
+      end if;
       for I in 1 .. E.N - 1 loop
          if not E.Point (I).Known then
             Fully := False;
@@ -298,11 +293,16 @@ package body Lw.Wire_Fit is
    end Shippable_From;
 
    function Closes_All (E : Ends; Local : Multiset; Origin : Point) return Boolean is
-      M     : Multiset := Empty_Set;
+      M     : Multiset := Empty_Set (Max_Branch_Runs);
       Found : Boolean;
+      Added : Boolean;
    begin
       for K in 0 .. Local.N - 1 loop
-         Add_Point (M, Shifted (Local.Points (K), Origin), Local.Counts (K));
+         pragma Loop_Invariant (M.Room = Max_Branch_Runs);
+         Add_Point (M, Shifted (Local.Points (K), Origin), Local.Counts (K), Added);
+         if not Added then
+            return False;
+         end if;
       end loop;
       for I in 1 .. E.N - 1 loop
          if E.Point (I).Known then
@@ -321,7 +321,8 @@ package body Lw.Wire_Fit is
    procedure Reverse_Solved (R : Branch; E : Ends; T : in out Tree; Result : out Fidelity) is
       Head   : constant Maybe_Rect := E.Anchor (0);
       Local  : Multiset;
-      Tried  : Multiset := Empty_Set;
+      Tried  : Multiset := Empty_Set (Max_Tried);
+      Ok     : Boolean;
       Seed   : End_Count := 0;
       Solved : Maybe_Point := No_Point;
       Lf     : Point;
@@ -336,7 +337,10 @@ package body Lw.Wire_Fit is
       if not Ends_Runs (T, E) then
          return;
       end if;
-      Leaves (T, Local);
+      Leaves (T, Local, Ok);
+      if not Ok then
+         return;
+      end if;
       for I in 1 .. E.N - 1 loop
          if E.Point (I).Known then
             Seed := I;
@@ -354,7 +358,10 @@ package body Lw.Wire_Fit is
                if C.Known then
                   Origin := (X => Sub (C.P.X, Lf.X), Y => Sub (C.P.Y, Lf.Y));
                   if not Has (Tried, Origin) then
-                     Add_Point (Tried, Origin, 1);
+                     Add_Point (Tried, Origin, 1, Ok);
+                     if not Ok then
+                        return;
+                     end if;
                      if Holds (Head.Box, Origin) and then Closes_All (E, Local, Origin) then
                         if Solved.Known then
                            return;
@@ -398,6 +405,7 @@ package body Lw.Wire_Fit is
       Origin : constant Maybe_Point := Child_Centre (Objects, Facts, Predates, Safe (Objects, E.Rows (0)));
       M      : Multiset;
       Found  : Boolean;
+      Ok     : Boolean;
    begin
       Result := No_Fidelity;
       if E.N < Min_Branch_Ends or else E.Point (0).Known or else not Origin.Known then
@@ -407,7 +415,10 @@ package body Lw.Wire_Fit is
       if not Ends_Runs (T, E) then
          return;
       end if;
-      Leaves (T, M);
+      Leaves (T, M, Ok);
+      if not Ok then
+         return;
+      end if;
       for I in 1 .. E.N - 1 loop
          Match (M, [E.Strip (I), E.Point (I), E.Alt (I),
                     Child_Centre (Objects, Facts, Predates, Safe (Objects, E.Rows (I)))], Found);
@@ -426,11 +437,15 @@ package body Lw.Wire_Fit is
       M     : Multiset;
       Found : Boolean;
       Row   : Maybe_Row;
+      Ok    : Boolean;
    begin
       if not Ends_Runs (T, E) then
          return False;
       end if;
-      Leaves (T, M);
+      Leaves (T, M, Ok);
+      if not Ok then
+         return False;
+      end if;
       for I in 1 .. E.N - 1 loop
          Row := Safe (Objects, E.Rows (I));
          Match (M, [Primitive_Attach (Objects, Facts, Row), Child_Centre (Objects, Facts, Predates, Row), No_Point,

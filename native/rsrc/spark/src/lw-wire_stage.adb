@@ -38,6 +38,7 @@ package body Lw.Wire_Stage is
       Nodes      : in out Path_Node_Array;
       Wire_Of    : in out Lw.Words;
       Hidden     : in out Flag_Array;
+      Sums       : in out Sum_Array;
       Visible    : in out Flag_Array;
       Drawn      : in out Flag_Array;
       Parent     : in out Lw.Words;
@@ -65,7 +66,7 @@ package body Lw.Wire_Stage is
       Lw.Wire_Links.Link
         (Pool, Objects, Facts, Ref_Rows, References, Key, Order, Types, Pools, Words, Texts, Slots,
          Wires (0 .. S.Wires - 1), Ends (0 .. S.Ends - 1));
-      Hidden_Frames (Objects, Facts, Hidden);
+      Hidden_Frames (Objects, Facts, Sums, Hidden);
       Visible_Wires
         (Pool, Objects, Facts, Attach_Of, Predates, Hidden, Wires (0 .. S.Wires - 1), Ends (0 .. S.Ends - 1),
          Visible (0 .. S.Wires - 1));

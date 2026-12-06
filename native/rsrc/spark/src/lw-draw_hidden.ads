@@ -10,9 +10,27 @@ is
 
    type Flag_Array is array (Index range <>) of Boolean;
 
-   procedure Hidden_Frames (Objects : Object_Row_Array; Facts : Facts_Array; Hidden : out Flag_Array) with
+   Far_Away : constant := 2 ** 30;
+
+   subtype Coord is Big range -Far_Away .. Far_Away;
+
+   type Box_Sum is record
+      Count  : Length;
+      Left   : Coord;
+      Top    : Coord;
+      Right  : Coord;
+      Bottom : Coord;
+   end record;
+
+   function Overlaps (One : Box_Sum; Two : Box_Sum) return Boolean;
+
+   type Sum_Array is array (Index range <>) of Box_Sum;
+
+   procedure Hidden_Frames
+     (Objects : Object_Row_Array; Facts : Facts_Array; Sums : in out Sum_Array; Hidden : out Flag_Array)
+   with
      Pre => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length and then Hidden'First = 0
-       and then Hidden'Length = Objects'Length;
+       and then Hidden'Length = Objects'Length and then Sums'First = 0 and then Sums'Length = Objects'Length;
 
    function Reanchor (Objects : Object_Row_Array; Hidden : Flag_Array; E : Big) return Maybe_Rect with
      Pre => Has_Row (Objects, E) and then Hidden'First = 0 and then Hidden'Length = Objects'Length;
