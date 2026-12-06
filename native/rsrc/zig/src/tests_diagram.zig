@@ -239,6 +239,51 @@ test "a branching route forks at its junctions" {
     try testing.expect(!route.decodeBranch(&.{ 3, 0, 0x08, 0x04, 1, 1 }, &t));
 }
 
+test "a route solved backwards from its tail tries every candidate origin of every run, up to the bound a byte point count sets" {
+    const pairs = (route.max_point_count - 2) / 2;
+    var modes: [1 + 2 * pairs]u8 = undefined;
+    modes[0] = route_right;
+    for (0..pairs) |k| {
+        modes[1 + 2 * k] = @backingInt(route.Junction.down_right);
+        modes[2 + 2 * k] = route.pop_code;
+    }
+    var r: route.Branch = .{ .point_count = modes.len + 1, .modes = &modes, .n_lengths = modes.len };
+    for (0..modes.len) |k| r.lengths[k] = @intCast(k + 1);
+    var tree: route.Tree = .{};
+    route.walkBranch(&r, .{ .x = 0, .y = 0 }, &tree);
+    try testing.expectEqual(1 + pairs, tree.runs);
+    try testing.expect(tree.runs * wires.end_candidates > 256);
+    var ends: wires.Ends = .{ .n = tree.runs + 1 };
+    for (0..ends.n) |i| {
+        ends.point[i] = null;
+        ends.alt[i] = null;
+        ends.strip[i] = null;
+        ends.anchor[i] = null;
+    }
+    ends.strip[1] = .{ .x = 0, .y = 0 };
+    ends.point[1] = .{ .x = 1 << 16, .y = 0 };
+    ends.alt[1] = .{ .x = 2 << 16, .y = 0 };
+    const last = tree.leaf(tree.runs - 1);
+    const origin: route.Point = .{ .x = ends.alt[1].?.x - last.x, .y = ends.alt[1].?.y - last.y };
+    ends.anchor[0] = .{ .left = origin.x, .top = origin.y, .right = origin.x + 1, .bottom = origin.y + 1 };
+    try testing.expectEqual(wires.Fidelity.walked, wires.reverseSolved(&r, &ends, &tree));
+    try testing.expectEqual(origin, tree.points[0]);
+    var tried: wires.Tried = .{};
+    for (0..wires.max_tried) |k| try testing.expect(tried.add(.{ .x = @intCast(k), .y = 0 }, 1));
+    try testing.expect(!tried.add(.{ .x = -1, .y = 0 }, 1));
+    try testing.expect(tried.add(.{ .x = 0, .y = 0 }, 1));
+}
+
+test "frames overlap when their common area exceeds a fifth of the smaller, by exact integers at any coordinates" {
+    const ten: draw.Box = .{ .count = 1, .l = 0, .t = 0, .r = 10, .b = 10 };
+    try testing.expect(!draw.overlaps(ten, .{ .count = 1, .l = 8, .t = 0, .r = 18, .b = 10 }));
+    try testing.expect(draw.overlaps(ten, .{ .count = 1, .l = 7, .t = 3, .r = 17, .b = 10 }));
+    const huge: draw.Box = .{ .count = 1, .l = -(1 << 30), .t = -(1 << 30), .r = 1 << 30, .b = 1 << 30 };
+    try testing.expect(draw.overlaps(huge, huge));
+    const west: draw.Box = .{ .count = 1, .l = -(1 << 30), .t = -(1 << 30), .r = 0, .b = 1 << 30 };
+    try testing.expect(!draw.overlaps(west, .{ .count = 1, .l = -1, .t = -(1 << 30), .r = 1 << 30, .b = 1 << 30 }));
+}
+
 test "a two-endpoint route walks its bends and closes on the far end" {
     var t: route.Two = .{ .point_count = 0, .direction = null };
     try testing.expect(route.decodeTwo(&.{ 4, route_right, 0, 1, 20, 0xff, 0x00, 0x05 }, &t));
@@ -1397,4 +1442,10 @@ test "an enum or ring lists its items among its object's texts, one row per item
         try testing.expectEqual(@backingInt(texts_file.Kind.item), t.kind);
         try testing.expectEqualStrings(e, d.bytesOf(t.text));
     }
+}
+
+test "a path record of exactly the fixed length names no path" {
+    const fixed = "PTH0" ++ [_]u8{ 0, 0, 0, 0, 0, 0, 0, 1 };
+    try testing.expect(!graph.recordPath(fixed));
+    try testing.expect(graph.recordPath(fixed ++ [_]u8{0}));
 }

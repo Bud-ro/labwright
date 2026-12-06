@@ -1,5 +1,54 @@
 package body Lw.Spans is
 
+   Upper_First : constant U8 := Character'Pos ('A');
+   Upper_Last : constant U8 := Character'Pos ('Z');
+   Case_Gap : constant U8 := Character'Pos ('a') - Character'Pos ('A');
+
+   function Lower (B : U8) return U8 is (if B in Upper_First .. Upper_Last then B + Case_Gap else B);
+
+   function Same_Run (Pool : Bytes; A : Length; B : Length; Len : Length; Fold : Boolean) return Boolean is
+      K : Length := 0;
+   begin
+      while K < Len loop
+         pragma Loop_Invariant (K in 0 .. Len - 1);
+         pragma Loop_Variant (Increases => K);
+         if (if Fold then Lower (Pool (A + K)) /= Lower (Pool (B + K)) else Pool (A + K) /= Pool (B + K)) then
+            return False;
+         end if;
+         K := K + 1;
+      end loop;
+      return True;
+   end Same_Run;
+
+   function Span_Is (Pool : Bytes; First : Length; Len : Length; Text : String; Fold : Boolean) return Boolean is
+      Wanted : U8;
+   begin
+      if Len /= Text'Length then
+         return False;
+      end if;
+      for K in Text'Range loop
+         Wanted := U8 (Character'Pos (Text (K)));
+         if (if Fold then Lower (Pool (First + Big (K) - 1)) /= Lower (Wanted) else Pool (First + Big (K) - 1) /= Wanted)
+         then
+            return False;
+         end if;
+      end loop;
+      return True;
+   end Span_Is;
+
+   function Within (Pool : Bytes; S : Span) return Span is
+      First : constant Length := Big (S.First);
+      Len   : constant Length := Big (S.Len);
+   begin
+      if Fits (Pool'Length, First, Len) then
+         return S;
+      end if;
+      return Empty;
+   end Within;
+
+   function Same_Bytes (Pool : Bytes; A : Span; B : Span; Fold : Boolean) return Boolean is
+     (A.Len = B.Len and then Same_Run (Pool, Big (A.First), Big (B.First), Big (A.Len), Fold));
+
    function Trimmed (Pool : Bytes; S : Span) return Span is
       Low   : constant Length := Big (S.First);
       High  : constant Length := Big (S.First) + Big (S.Len);

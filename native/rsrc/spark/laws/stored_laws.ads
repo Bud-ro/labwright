@@ -5,16 +5,9 @@ package Stored_Laws is
    function All_Laws return Law_List_Ref;
 
    Zig_Only : constant String :=
-     "vins_directory bounded_objects_drawn node_terminals_owned wire_ends_owned wire_segments_placed " &
-     "wire_fidelities wire_end_placements wire_type_codes wire_depth_in_range " &
-     "node_kinds_link node_kinds " &
-     "terminal_roles " &
-     "draw_rows_grouped " &
-     "draw_rows_say_what selector_strips_on_structures basic_snippet_routes controls_on_panels " &
-     "pane_slots_bound pane_slot_types_agree pane_slot_labels_agree " &
      "derived_enum_fields_named coverage_per_section undecoded_by_tag bytes_by_tag derived_runs_ascend " &
      "text_encoding_uncontested utf8_text_one_per_span utf8_text_valid " &
-     "utf8_text_by_encoding xnodes_drawn_from_images constant_bodies_beside_labels";
+     "utf8_text_by_encoding";
 
    Pins_Sections_By_Tag : constant String :=
      "ADir=34;BDEx=6606;BDHP=1;BDHb=10067;BDHc=79;BDPW=9211;BDSE=10146;BDTS=34;BFAL=3223" &
@@ -60,10 +53,10 @@ package Stored_Laws is
      ";version=32029;save_record=10147;history=10147;font_table=10147;font=52011;type_ref=25215" &
      ";icon=26561;image=19003;picture=19903;picture_chunk=55201;code=10341;tag_store=9274" &
      ";tag_entry=22070;print=4122;metafile=11;metafile_record=228;text_record=6338;fault=45" &
-     ";object=6136822;reference=3120464;node=0;terminal=0;wire=0;wire_end=0;wire_segment=0" &
-     ";structure=28979;frame=69176;case_range=41543;constant=177271;control=0;draw=0;derived_word=8303" &
+     ";object=6136822;reference=3120464;node=294632;terminal=1654586;wire=479855;wire_end=1011003;wire_segment=940373" &
+     ";structure=28979;frame=69176;case_range=41543;constant=177271;control=51413;draw=1305759;derived_word=8303" &
      ";derived_text=586272;link_name=107371;link_path=146479;type_view=752096" &
-     ";type_member=1552436;pane_slot=0;summary=10217;utf8_text=0;coverage=0;object_text=456984" &
+     ";type_member=1552436;pane_slot=121925;summary=10217;utf8_text=0;coverage=0;object_text=456984" &
      ";label=525337;text_run=167553";
    Pins_Catalogue_Rows : constant String :=
      "tag=113;class=246;attribute=169;type_code=56;link_kind=52;refnum_kind=29;measure_flavour=19" &

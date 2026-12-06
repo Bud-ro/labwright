@@ -33,6 +33,9 @@ package body Derived_Laws is
    package Derived_Texts is new Rows_Of (Text_Row, T_Derived_Text);
    package Summaries is new Rows_Of (Summary_Row, T_Summary);
    package Text_Runs is new Rows_Of (Text_Run_Row, T_Text_Run);
+   package Images is new Rows_Of (Image_Row, T_Image);
+   package Nodes is new Rows_Of (Node_Row, T_Node);
+   package Draws is new Rows_Of (Draw_Row, T_Draw);
 
    use Lw.Heap_Format;
 
@@ -55,6 +58,9 @@ package body Derived_Laws is
    Type_Desc_Index  : U32 := None;
    Caption_Op       : U32 := None;
    Constant_Class   : U32 := None;
+   Text_Label_Class : U32 := None;
+   Xnode_Class      : U32 := None;
+   Image_Res_Id     : U32 := None;
 
    Class_Shift      : constant := 2 ** 16;
    Max_Coordinate   : constant := 200_000;
@@ -77,6 +83,10 @@ package body Derived_Laws is
    Unnamed          : constant := 0;
    Heap_Diagram     : constant := 0;
    Heap_Types_Compact : constant := 0;
+   Node_Kind_Xnode  : constant := 8;
+   Label_Hidden     : constant := 1;
+   Part_Whole       : constant := 0;
+   Unwhole_Flags  : constant := 16#70#;
 
    type Code_List is array (Positive range <>) of U8;
 
@@ -106,6 +116,10 @@ package body Derived_Laws is
             Class_Row_Of (Natural (K (I).Heap)) (K (I).Code) := U32 (I);
             if K (I).Heap = Heap_Diagram and then Catalogue_Text (K (I).Key) = "constant" then
                Constant_Class := U32 (K (I).Code);
+            elsif K (I).Heap = Heap_Diagram and then Catalogue_Text (K (I).Key) = "text_label" then
+               Text_Label_Class := U32 (K (I).Code);
+            elsif K (I).Heap = Heap_Diagram and then Catalogue_Text (K (I).Key) = "xnode" then
+               Xnode_Class := U32 (K (I).Code);
             end if;
          end if;
       end loop;
@@ -122,6 +136,8 @@ package body Derived_Laws is
                      Const_Value := U32 (A (I).Id);
                   elsif Name = "typeDescIndex" and then Type_Desc_Index = None then
                      Type_Desc_Index := U32 (A (I).Id);
+                  elsif Name = "imageResID" and then Image_Res_Id = None then
+                     Image_Res_Id := U32 (A (I).Id);
                   end if;
                end;
             elsif A (I).Space = Space'Pos (Ids_Opcode) and then Catalogue_Text (A (I).Name) = "caption"
@@ -652,6 +668,146 @@ package body Derived_Laws is
       end if;
    end Heap_Type_Indices_In_Run;
 
+   type Xnode_Image is (Image, No_Attribute, No_Image);
+
+   Xnode_Image_Names : constant String := "image,no_attribute,no_image,";
+
+   Dsim : constant String := "DSIM";
+
+   Sign_Bit : constant := 2 ** 31;
+   Word_Span : constant := 2 ** 32;
+
+   function Signed (V : U32) return Lw.I32 is
+     (if V >= Sign_Bit then Lw.I32 (Long_Long_Integer (V) - Word_Span) else Lw.I32 (V));
+
+   procedure Xnodes_Drawn_From_Images (C : in out Context) is
+      No, Nr, Ns, Ni, Nn : U32;
+      O       : constant Objects.Row_Access := Objects.Get (C, No);
+      R       : constant Records.Row_Access := Records.Get (C, Nr);
+      S       : constant Sections.Row_Access := Sections.Get (C, Ns);
+      Im      : constant Images.Row_Access := Images.Get (C, Ni);
+      N       : constant Nodes.Row_Access := Nodes.Get (C, Nn);
+      Node_Of : array (0 .. Row_Index'Base (No)) of U32 := [others => None];
+      It      : Own_Records;
+      K       : U32;
+      Want    : U32;
+      Found   : Xnode_Image;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (Nn) loop
+         Node_Of (Row_Index'Base (N (I).Object)) := U32 (I);
+      end loop;
+      for I in 0 .. Last (No) loop
+         if O (I).Heap = Heap_Diagram and then U32 (O (I).Class_Code) = Xnode_Class then
+            Want := None;
+            Found := No_Attribute;
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if R (Row_Index (K)).Shape = Code (Number) and then Is_Attribute (R (Row_Index (K)), Image_Res_Id) then
+                  Found := No_Image;
+                  for M in 0 .. Last (Ni) loop
+                     if S (Row_Index (Im (M).Section)).Tag = Fourcc (Dsim)
+                       and then S (Row_Index (Im (M).Section)).Id = Signed (R (Row_Index (K)).Value)
+                     then
+                        Want := U32 (M);
+                        Found := Image;
+                        exit;
+                     end if;
+                  end loop;
+                  exit;
+               end if;
+            end loop;
+            Tally (C, Xnode_Image'Pos (Found));
+            if Node_Of (I) = None then
+               Fail (C, T_Object, U32 (I), "an XNode that is no node");
+            elsif N (Row_Index (Node_Of (I))).Kind /= Node_Kind_Xnode or else N (Row_Index (Node_Of (I))).What /= Want
+            then
+               Fail (C, T_Node, Node_Of (I), "kind " & Img (U64 (N (Row_Index (Node_Of (I))).Kind)) & " what "
+                     & Img (U64 (N (Row_Index (Node_Of (I))).What)) & "; its image is row " & Img (U64 (Want)));
+            end if;
+         end if;
+      end loop;
+      for I in 0 .. Last (Nn) loop
+         if N (I).Kind = Node_Kind_Xnode
+           and then (O (Row_Index (N (I).Object)).Heap /= Heap_Diagram
+                     or else U32 (O (Row_Index (N (I).Object)).Class_Code) /= Xnode_Class)
+         then
+            Fail (C, T_Node, U32 (I), "an XNode node on an object of class "
+                  & Hex (U64 (O (Row_Index (N (I).Object)).Class_Code)));
+         end if;
+      end loop;
+   end Xnodes_Drawn_From_Images;
+
+   function Under_Constant (O : Objects.Row_Access; R : U32) return Boolean is
+      P : U32 := O (Row_Index (R)).Parent;
+   begin
+      while P /= None loop
+         if O (Row_Index (P)).Heap = Heap_Diagram and then U32 (O (Row_Index (P)).Class_Code) = Constant_Class then
+            return True;
+         end if;
+         P := O (Row_Index (P)).Parent;
+      end loop;
+      return False;
+   end Under_Constant;
+
+   function Blank (Text : String) return Boolean is
+     (for all Ch of Text => Ch in ' ' | ASCII.HT | ASCII.LF | ASCII.VT | ASCII.FF | ASCII.CR);
+
+   procedure Constant_Bodies_Beside_Labels (C : in out Context) is
+      No, Nl, Nd : U32;
+      O      : constant Objects.Row_Access := Objects.Get (C, No);
+      L      : constant Labels.Row_Access := Labels.Get (C, Nl);
+      D      : constant Draws.Row_Access := Draws.Get (C, Nd);
+      Hidden : array (0 .. Row_Index'Base (No)) of Boolean := [others => False];
+      Shown  : U32;
+      K      : U32;
+      B, T   : Object_Row;
+      Left, Top, Right, Bottom : Lw.I32;
+   begin
+      Index_Catalogue;
+      for I in 0 .. Last (Nl) loop
+         if (L (I).Flags and Label_Hidden) /= 0 then
+            Hidden (Row_Index'Base (L (I).Object)) := True;
+         end if;
+      end loop;
+      for I in 0 .. Last (Nd) loop
+         if D (I).Part = Part_Whole and then (D (I).Flags and Unwhole_Flags) = 0
+           and then O (Row_Index (D (I).Object)).Has_Bounds /= 0 and then Under_Constant (O, D (I).Object)
+         then
+            Shown := None;
+            K := D (I).Object + 1;
+            while K < O (Row_Index (D (I).Object)).End_Of loop
+               if O (Row_Index (K)).Heap = Heap_Diagram and then U32 (O (Row_Index (K)).Class_Code) = Text_Label_Class
+                 and then (not Blank (Text (C, O (Row_Index (K)).Label)) or else O (Row_Index (K)).Short_Text /= 0)
+               then
+                  Shown := (if Hidden (Row_Index'Base (K)) then None else K);
+                  exit;
+               end if;
+               K := O (Row_Index (K)).End_Of;
+            end loop;
+            if Shown /= None then
+               B := O (Row_Index (D (I).Object));
+               T := O (Row_Index (Shown));
+               if T.Left >= B.Left and then T.Top >= B.Top and then T.Right <= B.Right and then T.Bottom <= B.Bottom then
+                  Tally (C, 0);
+                  Left := Lw.I32'Min (D (I).Left, T.Left);
+                  Top := Lw.I32'Min (D (I).Top, T.Top);
+                  Right := Lw.I32'Max (D (I).Right, T.Right);
+                  Bottom := Lw.I32'Max (D (I).Bottom, T.Bottom);
+                  if Left /= B.Left or else Top /= B.Top or else Right /= B.Right or else Bottom /= B.Bottom then
+                     Fail (C, T_Draw, U32 (I), "drawn at " & Img (D (I).Left) & "," & Img (D (I).Top) & ","
+                           & Img (D (I).Right) & "," & Img (D (I).Bottom) & " with its label at " & Img (T.Left) & ","
+                           & Img (T.Top) & "," & Img (T.Right) & "," & Img (T.Bottom) & ", which together span "
+                           & Img (Left) & "," & Img (Top) & "," & Img (Right) & "," & Img (Bottom)
+                           & ", not its bounds " & Img (B.Left) & "," & Img (B.Top) & "," & Img (B.Right) & ","
+                           & Img (B.Bottom));
+                  end if;
+               end if;
+            end if;
+         end if;
+      end loop;
+   end Constant_Bodies_Beside_Labels;
+
    procedure Labels_Owned (C : in out Context) is
       N  : U32;
       O  : constant Objects.Row_Access := Objects.Get (C, N);
@@ -1137,6 +1293,14 @@ package body Derived_Laws is
       (Name => S ("link_paths_name_links"),
        Statement => S ("there is one link path per path part of a link, in link and part order"),
        Needs => Tables ([T_Link, T_Link_Part, T_Link_Path]), Check => Link_Paths_Name_Links'Access, others => <>),
+      (Name => S ("xnodes_drawn_from_images"),
+       Statement => S ("every XNode of a diagram is a node of kind XNode whose `what` is the image of the DSIM section its imageResID attribute names, and no other object is; the XNodes by whether that image exists equal the pinned table"),
+       Needs => Tables ([T_Object, T_Node]), Check => Xnodes_Drawn_From_Images'Access, Key => Named_Key,
+       Key_Enum => S (Xnode_Image_Names), Pins => S ("image=133"), others => <>),
+      (Name => S ("constant_bodies_beside_labels"),
+       Statement => S ("an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count"),
+       Needs => Tables ([T_Object, T_Label, T_Draw]), Check => Constant_Bodies_Beside_Labels'Access, Key => Hex_Key,
+       Pins => S ("0x0=4356"), others => <>),
       (Name => S ("link_names_name_links"),
        Statement => S ("there is one link name per link, in link order, holding the texts of its first name part, none when it has none"),
        Needs => Tables ([T_Link, T_Link_Part, T_Link_Name]), Check => Link_Names_Name_Links'Access, others => <>),

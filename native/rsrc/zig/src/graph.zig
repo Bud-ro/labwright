@@ -605,7 +605,7 @@ pub fn recordText(bytes: []const u8) bool {
 }
 
 pub fn recordPath(bytes: []const u8) bool {
-    if (bytes.len < path_fixed or !std.mem.eql(u8, bytes[0..4], "PTH0")) return false;
+    if (bytes.len <= path_fixed or !std.mem.eql(u8, bytes[0..4], "PTH0")) return false;
     if (std.mem.readInt(u16, bytes[path_count_at..][0..2], .big) == 0) return false;
     const len = bytes[path_fixed];
     if (path_fixed + 1 + @as(usize, len) > bytes.len) return false;

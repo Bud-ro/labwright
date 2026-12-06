@@ -10,7 +10,8 @@ with Lw.Validate;
 with Lw.Edit_Order;
 with Lw.Type_Write;
 with Lw.Declared;
-with Lw.Sorting;
+with Lw.Mark_Sort;
+with Lw.Constant_Caps;
 with Lw.Store;
 
 package body Lw.Exports is
@@ -1082,6 +1083,7 @@ package body Lw.Exports is
       Where            : All_Words;
       Sec_At           : in out All_Words;
       Marks            : in out All_Extents;
+      Spare            : in out All_Extents;
       Mark_Cap         : U64;
       Mark_Count       : in out U64;
       State            : out U32)
@@ -1132,7 +1134,7 @@ package body Lw.Exports is
       if not Ok then
          return;
       end if;
-      Lw.Sorting.Sort_Extents (Marks (0 .. Last_Of (Mark_Cap)), Count);
+      Lw.Mark_Sort.Sort (Marks (0 .. Last_Of (Mark_Cap)), Spare (0 .. Last_Of (Mark_Cap)), Count);
       Mark_Count := U64 (Count);
       State := Emit_Code (Lw.Emit.Ok);
    end Declared_Extents;
@@ -1433,5 +1435,108 @@ package body Lw.Exports is
          Scopes, Key, Order, Controls, Items, Typed, Elements, Dims, Parts, Rows, Dims_Out, Parts_Out, Prefix, Texts_Out,
          Paths_Of, Made, State);
    end Constants;
+
+   procedure First_Constant_Caps (Derived_Texts : U64; Caps : out Graph_Calls.Count_Slots) is
+   begin
+      Lw.Constant_Caps.First_Caps (Derived_Texts, Caps);
+   end First_Constant_Caps;
+
+   procedure Grow_Constant_Caps (Derived_Texts : U64; Caps : in out Graph_Calls.Count_Slots; Ok : out U32) is
+      Grown : Boolean;
+   begin
+      Lw.Constant_Caps.Grow_Caps (Derived_Texts, Caps, Grown);
+      Ok := (if Grown then 1 else 0);
+   end Grow_Constant_Caps;
+
+   procedure First_Graph_Caps (Objects : U64; Cap : out Diagram_Calls.Caps) is
+   begin
+      Diagram_Calls.First_Caps (Objects, Cap);
+   end First_Graph_Caps;
+
+   procedure Grow_Graph_Caps (Cap : in out Diagram_Calls.Caps; Ok : out U32) is
+      Grown : Boolean;
+   begin
+      Diagram_Calls.Grow_Caps (Cap, Grown);
+      Ok := (if Grown then 1 else 0);
+   end Grow_Graph_Caps;
+
+   procedure Diagram_Scratch_Sizes (Sizes : in out All_Words) is
+   begin
+      Diagram_Calls.Scratch_Sizes (Sizes);
+   end Diagram_Scratch_Sizes;
+
+   procedure Graph
+     (Counts     : Graph_Calls.Count_Slots;
+      Cap        : Diagram_Calls.Caps;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Type_Rows  : All_Types;
+      Word_Rows  : All_Word_Rows;
+      Pools      : All_Pools;
+      Versions   : Derived_Calls.All_Versions;
+      Images     : Diagram_Calls.All_Images;
+      Link_Lists : Derived_Calls.All_Link_Lists;
+      Links      : Derived_Calls.All_Links;
+      Link_Parts : Derived_Calls.All_Link_Parts;
+      Texts      : All_Text_Rows;
+      Type_Refs  : Diagram_Calls.All_Type_Refs;
+      Blocks     : Diagram_Calls.All_Number_Blocks;
+      Structs    : Graph_Calls.All_Structures;
+      Frames     : Graph_Calls.All_Frames;
+      Paths_Of   : Graph_Calls.All_Node_Paths;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Attach_Of  : in out All_Words;
+      Dco_Of     : in out All_Words;
+      Slots      : in out Diagram_Calls.All_Slots;
+      List_A     : in out All_Words;
+      List_B     : in out All_Words;
+      Pend       : in out Diagram_Calls.All_Pending;
+      Pairs      : in out Diagram_Calls.All_Pairs;
+      Node_Rows  : in out Diagram_Calls.All_Nodes;
+      Terms      : in out Diagram_Calls.All_Terminals;
+      Wires      : in out Diagram_Calls.All_Wires;
+      Ends       : in out Diagram_Calls.All_Wire_Ends;
+      Paths      : in out Diagram_Calls.All_Paths;
+      Path_Nodes : in out Diagram_Calls.All_Path_Nodes;
+      Wire_Of    : in out All_Words;
+      Hidden     : in out Diagram_Calls.All_Flags;
+      Sums       : in out Diagram_Calls.All_Sums;
+      Visible    : in out Diagram_Calls.All_Flags;
+      Drawn      : in out Diagram_Calls.All_Flags;
+      Parent     : in out All_Words;
+      Table      : in out Diagram_Calls.All_Meetings;
+      Cover_L    : in out Diagram_Calls.All_Heap_Items;
+      Icon_L     : in out Diagram_Calls.All_Heap_Items;
+      Furn_L     : in out Diagram_Calls.All_Heap_Items;
+      Shell_L    : in out Diagram_Calls.All_Heap_Items;
+      Segs       : in out Diagram_Calls.All_Segments;
+      Controls   : in out Graph_Calls.All_Controls;
+      Items      : in out All_Text_Rows;
+      Typed      : in out All_Words;
+      Data_Items : in out All_Words;
+      Bound      : in out All_Words;
+      Pane_Slots : in out Diagram_Calls.All_Pane_Slots;
+      Draw_Slots : in out Diagram_Calls.All_Draw_Slots;
+      Sort_Key   : in out All_Keys;
+      Draws      : in out Diagram_Calls.All_Draws;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   is
+   begin
+      Diagram_Calls.Graph
+        (Counts, Cap, Sections, Heaps, Records, Pool, Objects, References, Type_Rows, Word_Rows, Pools, Versions, Images,
+         Link_Lists, Links, Link_Parts, Texts, Type_Refs, Blocks, Structs, Frames, Paths_Of, Facts, Ref_Rows, Scopes,
+         Key, Order, Attach_Of, Dco_Of, Slots, List_A, List_B, Pend, Pairs, Node_Rows, Terms, Wires, Ends, Paths,
+         Path_Nodes, Wire_Of, Hidden, Sums, Visible, Drawn, Parent, Table, Cover_L, Icon_L, Furn_L, Shell_L, Segs,
+         Controls, Items, Typed, Data_Items, Bound, Pane_Slots, Draw_Slots, Sort_Key, Draws, Made, State);
+   end Graph;
 
 end Lw.Exports;
