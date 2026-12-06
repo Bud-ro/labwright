@@ -1132,7 +1132,7 @@ package body Lw.Links is
       Content : Span)
    with
      Pre  => Dev_Count in 0 .. Deviations'Length,
-     Post => Dev_Count in 0 .. Deviations'Length
+     Post => Dev_Count in 0 .. Deviations'Length and then Same (C'Old, C)
    is
    begin
       if Dev_Count >= Deviations'Length or else Index not in 0 .. U32_Last then
@@ -1156,7 +1156,7 @@ package body Lw.Links is
       F        : in out Fill;
       Ok       : out Boolean)
    with
-     Pre  => Inv (Pool, C, Words, Texts, F) and then Words_At in 0 .. C.Len,
+     Pre  => Inv (Pool, C, Words, Texts, F) and then Words_At >= 0,
      Post => Inv (Pool, C, Words, Texts, F) and then F.Words >= F'Old.Words
    is
       Wn   : Big;
@@ -1270,6 +1270,59 @@ package body Lw.Links is
       Result := Decoded;
    end Try_Place;
 
+   function Library_Place (Pool : Bytes; C : Cursor) return Big with
+     Pre  => Fits (Pool'Length, C.Lo, C.Len) and then C.Len >= Min_Len,
+     Post => Library_Place'Result = -1 or else Library_Place'Result in Count_Len .. C.Len
+   is
+      Name_Len : constant Byte_Value := Byte_At (Pool, C, Name_At);
+      Words_At : constant Big := Name_At + 1 + Name_Len + ((1 + Name_Len) mod 2);
+      Place    : Big;
+   begin
+      if (Name_Len mod 2 = 1 or else (Name_At + 1 + Name_Len < C.Len and then Byte_At (Pool, C, Name_At + 1 + Name_Len) = 0))
+        and then Words_At + Half + Count_Len <= C.Len
+      then
+         Place := Words_At + Half + Half * Be16_At (Pool, C, Words_At) + Count_Len;
+         if Place <= C.Len then
+            return Place;
+         end if;
+      end if;
+      return -1;
+   end Library_Place;
+
+   procedure Decode_At
+     (Pool       : Bytes;
+      C          : Cursor;
+      Section    : U32;
+      Words      : in out Word_Table;
+      Texts      : in out Text_Table;
+      Store      : in out Bytes;
+      Where      : in out Region_Map;
+      F          : in out Fill;
+      Deviations : in out Deviation_Table;
+      Dev_Count  : in out Big;
+      Row        : out Big;
+      Stop_At    : out Big;
+      Result     : out Outcome)
+   with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then C.Len >= Min_Len and then Dev_Count in 0 .. Deviations'Length,
+     Post => Fits_Out (Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
+   is
+      Place : Big;
+   begin
+      if C.V.Major < Unlibraried then
+         Place := Library_Place (Pool, C);
+         if Place >= 0 then
+            Try_Place (Pool, C, Section, Place, True, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row,
+                       Stop_At, Result);
+            if Result /= Undecoded then
+               return;
+            end if;
+         end if;
+      end if;
+      Try_Place (Pool, C, Section, Plain_Entries_At, False, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row,
+                 Stop_At, Result);
+   end Decode_At;
+
    procedure Decode
      (Pool       : Bytes;
       Lo         : Big;
@@ -1291,9 +1344,6 @@ package body Lw.Links is
       C          : constant Cursor :=
         (Lo => Lo, Len => Len, At_Pos => 0, First_Part => 0, Stopped => False, Room => True, Padded => False,
          V => Version_Of (Version));
-      Name_Len   : Big;
-      Words_At   : Big;
-      Place      : Big;
    begin
       Row := 0;
       Stop_At := -1;
@@ -1301,27 +1351,12 @@ package body Lw.Links is
       if Len < Min_Len or else not Known or else Len > U32_Last - Lo then
          return;
       end if;
-      Name_Len := Byte_At (Pool, C, Name_At);
-      if C.V.Major < Unlibraried then
-         Words_At := Name_At + 1 + Name_Len + ((1 + Name_Len) mod 2);
-         if (Name_Len mod 2 = 1 or else (Name_At + 1 + Name_Len < Len and then Byte_At (Pool, C, Name_At + 1 + Name_Len) = 0))
-           and then Words_At + Half + Count_Len <= Len
-         then
-            Place := Words_At + Half + Half * Be16_At (Pool, C, Words_At) + Count_Len;
-            if Place <= Len then
-               Try_Place (Pool, C, Section, Place, True, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row,
-                          Stop_At, Result);
-               if Result /= Undecoded then
-                  return;
-               end if;
-            end if;
-         end if;
-      end if;
-      Try_Place (Pool, C, Section, Plain_Entries_At, False, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row,
-                 Stop_At, Result);
+      Decode_At (Pool, C, Section, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row, Stop_At, Result);
    end Decode;
 
-   function Deviation_For (Deviations : Deviation_Table; Rule_Of : Rule; Row : Big) return Big is
+   function Deviation_For (Deviations : Deviation_Table; Rule_Of : Rule; Row : Big) return Big with
+     Post => Deviation_For'Result = -1 or else Deviation_For'Result in Deviations'Range
+   is
    begin
       for D in Deviations'Range loop
          if Deviations (D).Rule = Code (Rule_Of) and then Big (Deviations (D).Row) = Row then
@@ -1330,6 +1365,306 @@ package body Lw.Links is
       end loop;
       return -1;
    end Deviation_For;
+
+   procedure Put_Deviation
+     (Pool       : Bytes;
+      Deviations : Deviation_Table;
+      Dev        : Big;
+      Base       : Big;
+      Target     : in out Bytes;
+      Marks      : in out Extent_Table;
+      S          : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then Dev in Deviations'Range,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Part_At : constant Big := S.Pos;
+   begin
+      Put_Span (Target, S, Pool, Deviations (Dev).Content);
+      Mark (Marks, S, Base, T_Deviation, Dev, Part_At, S.Pos - Part_At);
+   end Put_Deviation;
+
+   procedure Put_Texts
+     (Pool   : Bytes;
+      Texts  : Text_Table;
+      First  : Big;
+      Count  : Big;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
+       and then First + Count <= Texts'Length,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Text_At : Big;
+   begin
+      for X in First .. First + Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         Text_At := S.Pos;
+         Put (Target, S, U8 (Texts (X).Content.Len mod U8_Modulus));
+         Put_Span (Target, S, Pool, Texts (X).Content);
+         Mark (Marks, S, Base, T_Text, X, Text_At, S.Pos - Text_At);
+      end loop;
+   end Put_Texts;
+
+   procedure Put_Words
+     (Words  : Word_Table;
+      First  : Big;
+      Count  : Big;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
+       and then First + Count <= Words'Length,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Word_At : Big;
+   begin
+      for X in First .. First + Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         Word_At := S.Pos;
+         Put_Int (Target, S, Be32, Words (X).Value);
+         Mark (Marks, S, Base, T_Word, X, Word_At, S.Pos - Word_At);
+      end loop;
+   end Put_Words;
+
+   procedure Put_Number (Value : U32; Extent : Big; Target : in out Bytes; S : in out Sink) with
+     Pre  => S.Pos in 0 .. Pos_Cap and then Extent in 0 .. Word,
+     Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Writing = S'Old.Writing
+       and then S.Recording = S'Old.Recording
+   is
+   begin
+      for B in reverse 0 .. Extent - 1 loop
+         pragma Loop_Invariant (S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Loop_Entry.Mark_Count
+                                and then S.Writing = S'Loop_Entry.Writing and then S.Recording = S'Loop_Entry.Recording);
+         Put (Target, S, U8 ((Value / 2 ** Natural (8 * B)) mod U8_Modulus));
+      end loop;
+   end Put_Number;
+
+   procedure Put_Body
+     (Sl     : Slot;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Value  : U32;
+      Extent : U32;
+      Content : Span;
+      Gone   : Span;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink;
+      Stop   : out Boolean)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+   begin
+      Stop := False;
+      case Framing_Of (Sl) is
+         when Name | Owners =>
+            if Big (Value) + Big (Extent) > Texts'Length then
+               S.Ok := False;
+               Stop := True;
+               return;
+            end if;
+            Put_Int (Target, S, Be32, Extent + (if Framing_Of (Sl) = Owners then Member_Elements else 0));
+            Put_Texts (Pool, Texts, Big (Value), Big (Extent), Base, Target, Marks, S);
+         when Path =>
+            Put_Int (Target, S, Be32, Value);
+            Put_Int (Target, S, Be32, Content.Len);
+            Put_Span (Target, S, Pool, Content);
+         when Pascal_Padded | Pascal =>
+            Put (Target, S, U8 (Content.Len mod U8_Modulus));
+            Put_Span (Target, S, Pool, Content);
+            if Framing_Of (Sl) = Pascal_Padded and then Content.Len mod 2 = 0 then
+               Put (Target, S, 0);
+            end if;
+         when Counted =>
+            Put_Int (Target, S, Be32, Content.Len);
+            Put_Span (Target, S, Pool, Content);
+         when Number =>
+            if Extent > Word then
+               S.Ok := False;
+               Stop := True;
+               return;
+            end if;
+            Put_Number (Value, Big (Extent), Target, S);
+         when Many =>
+            if Big (Value) + Big (Extent) > Words'Length then
+               S.Ok := False;
+               Stop := True;
+               return;
+            end if;
+            Put_Int (Target, S, Be32, Extent);
+            Put_Words (Words, Big (Value), Big (Extent), Base, Target, Marks, S);
+         when Skip =>
+            Put_Span (Target, S, Pool, Gone);
+      end case;
+   end Put_Body;
+
+   procedure Encode_Part
+     (K      : Big;
+      Start  : Big;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink;
+      Stop   : out Boolean)
+   with
+     Pre  => Sound (S, Marks) and then K in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      P       : constant Row_Image := Load (Store, Where, T_Link_Part, K);
+      Raw     : constant U32 := Int_Get (P, T_Link_Part, Slot_F);
+      Sl      : Slot;
+      Over    : Big;
+      Content : Span;
+      Gone    : Span;
+      Part_At : Big;
+   begin
+      Stop := True;
+      if Raw > Slot'Pos (Slot'Last) then
+         S.Ok := False;
+         return;
+      end if;
+      Sl := Slot'Val (Raw);
+      if Int_Get (P, T_Link_Part, Kind_F) /= U32 (Part_Kind'Pos (Kind_Of (Sl))) then
+         S.Ok := False;
+         return;
+      end if;
+      if Pad_Of (Sl) /= 0 then
+         Over := (S.Pos - Start) mod Pad_Of (Sl);
+         if Over /= 0 then
+            Put_Zeros (Target, S, Pad_Of (Sl) - Over);
+         end if;
+      end if;
+      Content := Span_Get (P, T_Link_Part, Bytes_F);
+      Gone := Span_Get (P, T_Link_Part, Skipped_F);
+      if (Framing_Of (Sl) = Skip and then Content.Len /= 0)
+        or else (Framing_Of (Sl) /= Skip and then Gone.Len /= 0)
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Part_At := S.Pos;
+      Put_Body (Sl, Pool, Words, Texts, Int_Get (P, T_Link_Part, Value_F), Int_Get (P, T_Link_Part, Extent_F), Content,
+                Gone, Base, Target, Marks, S, Stop);
+      if Stop then
+         return;
+      end if;
+      Mark (Marks, S, Base, T_Link_Part, K, Part_At, S.Pos - Part_At);
+   end Encode_Part;
+
+   procedure Encode_Link
+     (L      : Big;
+      Start  : Big;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Texts  : Text_Table;
+      Store  : Bytes;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink;
+      Stop   : out Boolean)
+   with
+     Pre  => Sound (S, Marks) and then L in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Link    : constant Row_Image := Load (Store, Where, T_Link, L);
+      Link_At : constant Big := S.Pos;
+      Parts_S : Span;
+   begin
+      Stop := False;
+      Put_Int (Target, S, Be16, Entry_Format);
+      Put_Int (Target, S, Be32, Int_Get (Link, T_Link, Link_Kind_F));
+      Parts_S := Span_Get (Link, T_Link, Link_Parts_F);
+      if Big (Parts_S.First) + Big (Parts_S.Len) > Count (Where, T_Link_Part) then
+         S.Ok := False;
+         Stop := True;
+         return;
+      end if;
+      for K in Big (Parts_S.First) .. Big (Parts_S.First) + Big (Parts_S.Len) - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording and then not Stop);
+         exit when not S.Ok;
+         Encode_Part (K, Start, Pool, Words, Texts, Store, Where, Base, Target, Marks, S, Stop);
+         if Stop then
+            return;
+         end if;
+      end loop;
+      Mark (Marks, S, Base, T_Link, L, Link_At, S.Pos - Link_At);
+   end Encode_Link;
+
+   procedure Put_Library
+     (List   : Row_Image;
+      Pool   : Bytes;
+      Words  : Word_Table;
+      Base   : Big;
+      Target : in out Bytes;
+      Marks  : in out Extent_Table;
+      S      : in out Sink)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Library     : constant Span := Span_Get (List, T_Link_List, Library_F);
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+   begin
+      Put (Target, S, U8 (Library.Len mod U8_Modulus));
+      Put_Span (Target, S, Pool, Library);
+      if (1 + Library.Len) mod 2 /= 0 then
+         Put (Target, S, 0);
+      end if;
+      Encode_Words16
+        (Words, Big (Span_Get (List, T_Link_List, Words_F).First), Big (Span_Get (List, T_Link_List, Words_F).Len),
+         Base, Target, Marks, S);
+      S.Writing := Writing_0;
+      S.Recording := Recording_0;
+   end Put_Library;
+
+   procedure Put_Count
+     (Row        : Big;
+      Links      : U32;
+      Pool       : Bytes;
+      Deviations : Deviation_Table;
+      Base       : Big;
+      Target     : in out Bytes;
+      Marks      : in out Extent_Table;
+      S          : in out Sink;
+      Stop       : out Boolean)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Dev : constant Big := Deviation_For (Deviations, Link_Count, Row);
+   begin
+      Stop := False;
+      if Dev >= 0 then
+         if Deviations (Dev).Content.Len /= Count_Len then
+            S.Ok := False;
+            Stop := True;
+            return;
+         end if;
+         Put_Deviation (Pool, Deviations, Dev, Base, Target, Marks, S);
+      else
+         Put_Int (Target, S, Be32, Links);
+      end if;
+   end Put_Count;
 
    procedure Encode
      (Row        : Big;
@@ -1346,23 +1681,10 @@ package body Lw.Links is
    is
       Start   : constant Big := S.Pos;
       List    : Row_Image;
-      Library : Span;
       Dev     : Big;
       Links_S : Span;
-      Link    : Row_Image;
-      Parts_S : Span;
-      P       : Row_Image;
-      Part_At : Big;
-      Link_At : Big;
-      Raw     : U32;
-      Sl      : Slot;
-      Value   : U32;
-      Extent  : U32;
-      Content : Span;
-      Gone    : Span;
-      Text_At : Big;
-      Over    : Big;
       Rest    : Span;
+      Stop    : Boolean;
       Writing_0   : constant Boolean := S.Writing;
       Recording_0 : constant Boolean := S.Recording;
    begin
@@ -1374,137 +1696,25 @@ package body Lw.Links is
       Put_Int (Target, S, Be16, Int_Get (List, T_Link_List, List_Version_F));
       Put_Int (Target, S, Be32, Int_Get (List, T_Link_List, Root_F));
       if Int_Get (List, T_Link_List, Library_Flag_F) /= 0 then
-         Library := Span_Get (List, T_Link_List, Library_F);
-         Put (Target, S, U8 (Library.Len mod U8_Modulus));
-         Put_Span (Target, S, Pool, Library);
-         if (1 + Library.Len) mod 2 /= 0 then
-            Put (Target, S, 0);
-         end if;
-         Encode_Words16
-           (Words, Big (Span_Get (List, T_Link_List, Words_F).First), Big (Span_Get (List, T_Link_List, Words_F).Len),
-            Base, Target, Marks, S);
-         S.Writing := Writing_0;
-         S.Recording := Recording_0;
+         Put_Library (List, Pool, Words, Base, Target, Marks, S);
       end if;
       Links_S := Span_Get (List, T_Link_List, Links_F);
-      Dev := Deviation_For (Deviations, Link_Count, Row);
-      if Dev >= 0 then
-         if Deviations (Dev).Content.Len /= Count_Len then
-            S.Ok := False;
-            return;
-         end if;
-         Part_At := S.Pos;
-         Put_Span (Target, S, Pool, Deviations (Dev).Content);
-         Mark (Marks, S, Base, T_Deviation, Dev, Part_At, S.Pos - Part_At);
-      else
-         Put_Int (Target, S, Be32, Links_S.Len);
+      Put_Count (Row, Links_S.Len, Pool, Deviations, Base, Target, Marks, S, Stop);
+      if Stop then
+         return;
       end if;
       if Big (Links_S.First) + Big (Links_S.Len) > Count (Where, T_Link) then
          S.Ok := False;
          return;
       end if;
       for L in Big (Links_S.First) .. Big (Links_S.First) + Big (Links_S.Len) - 1 loop
-         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
-                                and then S.Recording = S'Loop_Entry.Recording);
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0
+                                and then not Stop);
          exit when not S.Ok;
-         Link := Load (Store, Where, T_Link, L);
-         Link_At := S.Pos;
-         Put_Int (Target, S, Be16, Entry_Format);
-         Put_Int (Target, S, Be32, Int_Get (Link, T_Link, Link_Kind_F));
-         Parts_S := Span_Get (Link, T_Link, Link_Parts_F);
-         if Big (Parts_S.First) + Big (Parts_S.Len) > Count (Where, T_Link_Part) then
-            S.Ok := False;
+         Encode_Link (L, Start, Pool, Words, Texts, Store, Where, Base, Target, Marks, S, Stop);
+         if Stop then
             return;
          end if;
-         for K in Big (Parts_S.First) .. Big (Parts_S.First) + Big (Parts_S.Len) - 1 loop
-            pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
-                                   and then S.Recording = S'Loop_Entry.Recording);
-            exit when not S.Ok;
-            P := Load (Store, Where, T_Link_Part, K);
-            Raw := Int_Get (P, T_Link_Part, Slot_F);
-            if Raw > Slot'Pos (Slot'Last) then
-               S.Ok := False;
-               return;
-            end if;
-            Sl := Slot'Val (Raw);
-            if Int_Get (P, T_Link_Part, Kind_F) /= U32 (Part_Kind'Pos (Kind_Of (Sl))) then
-               S.Ok := False;
-               return;
-            end if;
-            if Pad_Of (Sl) /= 0 then
-               Over := (S.Pos - Start) mod Pad_Of (Sl);
-               if Over /= 0 then
-                  Put_Zeros (Target, S, Pad_Of (Sl) - Over);
-               end if;
-            end if;
-            Value := Int_Get (P, T_Link_Part, Value_F);
-            Extent := Int_Get (P, T_Link_Part, Extent_F);
-            Content := Span_Get (P, T_Link_Part, Bytes_F);
-            Gone := Span_Get (P, T_Link_Part, Skipped_F);
-            if (Framing_Of (Sl) = Skip and then Content.Len /= 0)
-              or else (Framing_Of (Sl) /= Skip and then Gone.Len /= 0)
-            then
-               S.Ok := False;
-               return;
-            end if;
-            Part_At := S.Pos;
-            case Framing_Of (Sl) is
-               when Name | Owners =>
-                  if Big (Value) + Big (Extent) > Texts'Length then
-                     S.Ok := False;
-                     return;
-                  end if;
-                  Put_Int (Target, S, Be32, Extent + (if Framing_Of (Sl) = Owners then Member_Elements else 0));
-                  for X in Big (Value) .. Big (Value) + Big (Extent) - 1 loop
-                     pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
-                                            and then S.Recording = S'Loop_Entry.Recording);
-                     Text_At := S.Pos;
-                     Put (Target, S, U8 (Texts (X).Content.Len mod U8_Modulus));
-                     Put_Span (Target, S, Pool, Texts (X).Content);
-                     Mark (Marks, S, Base, T_Text, X, Text_At, S.Pos - Text_At);
-                  end loop;
-               when Path =>
-                  Put_Int (Target, S, Be32, Value);
-                  Put_Int (Target, S, Be32, Content.Len);
-                  Put_Span (Target, S, Pool, Content);
-               when Pascal_Padded | Pascal =>
-                  Put (Target, S, U8 (Content.Len mod U8_Modulus));
-                  Put_Span (Target, S, Pool, Content);
-                  if Framing_Of (Sl) = Pascal_Padded and then Content.Len mod 2 = 0 then
-                     Put (Target, S, 0);
-                  end if;
-               when Counted =>
-                  Put_Int (Target, S, Be32, Content.Len);
-                  Put_Span (Target, S, Pool, Content);
-               when Number =>
-                  if Extent > Word then
-                     S.Ok := False;
-                     return;
-                  end if;
-                  for B in reverse 0 .. Big (Extent) - 1 loop
-                     pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
-                                            and then S.Recording = S'Loop_Entry.Recording);
-                     Put (Target, S, U8 ((Value / 2 ** Natural (8 * B)) mod U8_Modulus));
-                  end loop;
-               when Many =>
-                  if Big (Value) + Big (Extent) > Words'Length then
-                     S.Ok := False;
-                     return;
-                  end if;
-                  Put_Int (Target, S, Be32, Extent);
-                  for X in Big (Value) .. Big (Value) + Big (Extent) - 1 loop
-                     pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
-                                            and then S.Recording = S'Loop_Entry.Recording);
-                     Text_At := S.Pos;
-                     Put_Int (Target, S, Be32, Words (X).Value);
-                     Mark (Marks, S, Base, T_Word, X, Text_At, S.Pos - Text_At);
-                  end loop;
-               when Skip =>
-                  Put_Span (Target, S, Pool, Gone);
-            end case;
-            Mark (Marks, S, Base, T_Link_Part, K, Part_At, S.Pos - Part_At);
-         end loop;
-         Mark (Marks, S, Base, T_Link, L, Link_At, S.Pos - Link_At);
       end loop;
       Rest := Span_Get (List, T_Link_List, Rest_F);
       if Rest.Len /= 0 then
@@ -1512,9 +1722,7 @@ package body Lw.Links is
       else
          Dev := Deviation_For (Deviations, Link_Terminator, Row);
          if Dev >= 0 then
-            Part_At := S.Pos;
-            Put_Span (Target, S, Pool, Deviations (Dev).Content);
-            Mark (Marks, S, Base, T_Deviation, Dev, Part_At, S.Pos - Part_At);
+            Put_Deviation (Pool, Deviations, Dev, Base, Target, Marks, S);
          else
             Put_Int (Target, S, Be16, Terminator);
          end if;
