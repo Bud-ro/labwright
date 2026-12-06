@@ -5,9 +5,8 @@ package Stored_Laws is
    function All_Laws return Law_List_Ref;
 
    Zig_Only : constant String :=
-     "uncatalogued_records uncatalogued_record_ids heap_type_indices_in_run signal_kinds_u16 signal_kind_bits_clear const_values_on_constants " &
-     "colour_records_rgb type_codes_catalogued refnum_kinds_catalogued " &
-     "vins_directory link_kinds_catalogued opaque_by_tag classes_catalogued catalogued_classes_occur " &
+     "heap_type_indices_in_run signal_kinds_u16 signal_kind_bits_clear const_values_on_constants " &
+     "vins_directory classes_catalogued catalogued_classes_occur " &
      "object_roles_follow_catalogue object_tree_nests object_ids_unique object_bounds_sane object_colors_rgb " &
      "object_colours objects_by_heap references_resolve bounded_objects_drawn summary_names_roots labels_owned " &
      "object_texts_contiguous node_terminals_owned wire_ends_owned wire_segments_placed wire_fidelities " &
@@ -17,7 +16,7 @@ package Stored_Laws is
      "link_paths_name_links link_names_name_links captions_label selector_strips_on_structures basic_snippet_routes controls_on_panels pane_slots_bound pane_slot_types_agree " &
      "pane_slot_labels_agree selector_labels_match derived_enum_fields_named coverage_per_section undecoded_by_tag " &
      "bytes_by_tag derived_runs_ascend text_encoding_by_basis text_encoding_uncontested utf8_text_one_per_span utf8_text_valid " &
-     "utf8_text_by_encoding link_names_clean link_paths_clean plot_names_text xnodes_drawn_from_images type_code_families constant_bodies_beside_labels " &
+     "utf8_text_by_encoding link_names_clean link_paths_clean plot_names_text xnodes_drawn_from_images constant_bodies_beside_labels " &
      "type_views_resolve type_view_rows_in_pool error_clusters_flagged typed_path_constants";
 
    Pins_Sections_By_Tag : constant String :=
@@ -69,7 +68,7 @@ package Stored_Laws is
      ";derived_word=0;derived_text=0;link_name=0;link_path=0;type_view=0;type_member=0" &
      ";pane_slot=0;summary=0;utf8_text=0;coverage=0;object_text=0;label=0;text_run=0";
    Pins_Catalogue_Rows : constant String :=
-     "tag=0;class=0;attribute=0;type_code=0;link_kind=0;refnum_kind=0;measure_flavour=0" &
-     ";primitive=0;primitive_terminal=0;rule=26;enum=403";
+     "tag=113;class=246;attribute=169;type_code=56;link_kind=52;refnum_kind=29;measure_flavour=19" &
+     ";primitive=228;primitive_terminal=1717;rule=26;enum=403";
 
 end Stored_Laws;

@@ -198,6 +198,23 @@ package body Law_Kit is
                return Value (Describe (unsigned_short (Key)).Table);
             end if;
             return Img (Key);
+         when Named_Key =>
+            declare
+               Names : constant String := L.Key_Enum.all;
+               From  : Natural := Names'First;
+               Index : U64 := 0;
+            begin
+               for K in Names'Range loop
+                  if Names (K) = ',' then
+                     if Index = Key then
+                        return Names (From .. K - 1);
+                     end if;
+                     Index := Index + 1;
+                     From := K + 1;
+                  end if;
+               end loop;
+               return (if Index = Key then Names (From .. Names'Last) else Img (Key));
+            end;
          when Number_Key =>
             return Img (Key);
       end case;

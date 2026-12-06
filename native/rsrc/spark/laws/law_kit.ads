@@ -28,7 +28,7 @@ package Law_Kit is
 
    type Table_List_Ref is access constant Table_List;
 
-   type Key_Form is (Number_Key, Hex_Key, Fourcc_Key, Enum_Key, Table_Key);
+   type Key_Form is (Number_Key, Hex_Key, Fourcc_Key, Enum_Key, Table_Key, Named_Key);
 
    type Layer is (Stored, Derived, Catalogue);
 

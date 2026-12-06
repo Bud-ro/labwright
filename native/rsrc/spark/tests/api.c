@@ -618,6 +618,20 @@ static void catalogue(void) {
          (uint64_t)rules[RULE_HEAP_LENGTH].name.at + rules[RULE_HEAP_LENGTH].name.len <= pool_len &&
          memcmp(pool + rules[RULE_HEAP_LENGTH].name.at, "heap_length", strlen("heap_length")) == 0);
   EXPECT(lw_find(NULL, LW_T_RULE, RULE_SECTION_GAP) == RULE_SECTION_GAP);
+  for (uint16_t t = LW_T_TAG; t < LW_T_COUNT_; t++) {
+    uint32_t rows = 0;
+    EXPECT(lw_rows(NULL, t, &rows) != NULL && rows > 0);
+  }
+  const lw_tag *tags = lw_rows(NULL, LW_T_TAG, &n);
+  const uint32_t vctp = (uint32_t)'V' << 24 | (uint32_t)'C' << 16 | (uint32_t)'T' << 8 | 'P';
+  const uint32_t at = lw_find(NULL, LW_T_TAG, vctp);
+  EXPECT(at < n && tags[at].body_table == LW_T_TYPE_POOL);
+  const lw_class *classes = lw_rows(NULL, LW_T_CLASS, &n);
+  EXPECT(n > 1 && lw_find(NULL, LW_T_CLASS, (uint64_t)classes[1].heap << 16 | classes[1].code) == 1);
+  const lw_attribute *attributes = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
+  EXPECT(n > 1 && lw_find(NULL, LW_T_ATTRIBUTE, (uint64_t)attributes[1].space << 16 | attributes[1].id) == 1);
+  const lw_enum_value *values = lw_rows(NULL, LW_T_ENUM, &n);
+  EXPECT(n > 0 && (uint64_t)values[n - 1].doc.at + values[n - 1].doc.len <= pool_len);
 }
 
 static void refused(void) {

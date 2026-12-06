@@ -1,4 +1,5 @@
 with Lw.Build;
+with Lw.Catalogue;
 with Lw.Container;
 with Lw.Container_Read;
 with Lw.Envelope;
@@ -1135,5 +1136,31 @@ package body Lw.Exports is
       Mark_Count := U64 (Count);
       State := Emit_Code (Lw.Emit.Ok);
    end Declared_Extents;
+
+   procedure Catalogue_Counts (Counts : in out All_Words) is
+   begin
+      Lw.Catalogue.Counts (Counts);
+   end Catalogue_Counts;
+
+   procedure Catalogue
+     (Tag                : out Catalogue_Data.Tag_Block;
+      Class              : out Catalogue_Data.Class_Block;
+      Attribute          : out Catalogue_Data.Attribute_Block;
+      Type_Code          : out Catalogue_Data.Type_Code_Block;
+      Link_Kind          : out Catalogue_Data.Link_Kind_Block;
+      Refnum_Kind        : out Catalogue_Data.Refnum_Kind_Block;
+      Measure_Flavour    : out Catalogue_Data.Measure_Flavour_Block;
+      Primitive          : out Catalogue_Data.Primitive_Block;
+      Primitive_Terminal : out Catalogue_Data.Primitive_Terminal_Block;
+      Rule               : out Catalogue_Data.Rule_Block;
+      Enum               : out Catalogue_Data.Enum_Block;
+      Pool               : in out Catalogue_Data.Pool_Block)
+   is
+   begin
+      Lw.Catalogue.Fill
+        (Tag, Class, Attribute, Type_Code, Link_Kind, Refnum_Kind, Measure_Flavour, Primitive, Primitive_Terminal, Rule,
+         Enum);
+      Lw.Catalogue.Fill_Pool (Pool);
+   end Catalogue;
 
 end Lw.Exports;

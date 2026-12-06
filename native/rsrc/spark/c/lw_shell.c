@@ -1,4 +1,5 @@
 #include <stdatomic.h>
+#include <threads.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,8 +121,11 @@ extern void lw_spark_typed_body(const lw_section *section, const lw_type *type_r
                                 const uint8_t *pool, uint64_t pool_len, const uint8_t *store, uint64_t store_len,
                                 const uint32_t *where, uint8_t *target, uint64_t target_cap, uint64_t *total,
                                 uint32_t *state);
-extern const void *lw_catalogue_rows(uint16_t table, uint32_t *count);
-extern const uint8_t *lw_catalogue_pool(size_t *len);
+enum { CATALOGUE_FIRST = LW_T_TAG, CATALOGUE_TABLES = LW_T_COUNT_ - LW_T_TAG };
+extern void lw_spark_catalogue_counts(uint32_t *counts);
+extern void lw_spark_catalogue(void *tag, void *class_rows, void *attribute, void *type_code, void *link_kind,
+                               void *refnum_kind, void *measure_flavour, void *primitive, void *primitive_terminal,
+                               void *rule, void *enum_rows, uint8_t *pool);
 extern void lw_spark_heap_body(uint64_t heap_index, const lw_heap *heaps, uint64_t heap_count,
                                const lw_record *records, uint64_t record_count, const lw_item *items,
                                uint64_t item_count, const lw_deviation *deviations, uint64_t deviation_count,
@@ -628,6 +632,44 @@ LW_EXPORT lw_status lw_parse(const uint8_t *bytes, size_t len, lw_doc **doc) {
   return parse_image(bytes, len, LW_WRAPPER_NONE, 0, doc);
 }
 
+
+static once_flag catalogue_once = ONCE_FLAG_INIT;
+static void *catalogue_rows[CATALOGUE_TABLES];
+static uint32_t catalogue_counts[CATALOGUE_TABLES + 1];
+static uint8_t *catalogue_bytes;
+
+static void catalogue_build(void) {
+  lw_spark_catalogue_counts(catalogue_counts);
+  void *rows[CATALOGUE_TABLES];
+  int ok = 1;
+  for (int k = 0; k < CATALOGUE_TABLES; k++) {
+    rows[k] = malloc((size_t)catalogue_counts[k] * lw_describe(CATALOGUE_FIRST + k)->row_size);
+    ok &= rows[k] != NULL;
+  }
+  uint8_t *pool = malloc(catalogue_counts[CATALOGUE_TABLES]);
+  if (ok && pool) {
+    lw_spark_catalogue(rows[0], rows[1], rows[2], rows[3], rows[4], rows[5], rows[6], rows[7], rows[8], rows[9], rows[10],
+                       pool);
+    memcpy(catalogue_rows, rows, sizeof rows);
+    catalogue_bytes = pool;
+    return;
+  }
+  for (int k = 0; k < CATALOGUE_TABLES; k++) free(rows[k]);
+  free(pool);
+}
+
+static const void *catalogue_of(uint16_t table, uint32_t *count) {
+  call_once(&catalogue_once, catalogue_build);
+  *count = catalogue_bytes ? catalogue_counts[table - CATALOGUE_FIRST] : 0;
+  return catalogue_bytes ? catalogue_rows[table - CATALOGUE_FIRST] : NULL;
+}
+
+static const uint8_t *catalogue_pool(size_t *len) {
+  call_once(&catalogue_once, catalogue_build);
+  *len = catalogue_bytes ? catalogue_counts[CATALOGUE_TABLES] : 0;
+  return catalogue_bytes;
+}
+
 static const lw_extent *extents_of(const lw_doc *doc, uint32_t *count);
 
 LW_EXPORT const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count) {
@@ -635,7 +677,7 @@ LW_EXPORT const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count
   const void *rows = NULL;
   if (table < LW_T_COUNT_) {
     if (lw_describe(table)->layer == LW_CATALOGUE) {
-      rows = lw_catalogue_rows(table, &n);
+      rows = catalogue_of(table, &n);
     } else if (doc && table == LW_T_EXTENT) {
       rows = extents_of(doc, &n);
     } else if (doc && doc->tables[table]) {
@@ -650,7 +692,7 @@ LW_EXPORT const void *lw_rows(const lw_doc *doc, uint16_t table, uint32_t *count
 LW_EXPORT const uint8_t *lw_pool(const lw_doc *doc, size_t *len) {
   if (!doc) {
     size_t n = 0;
-    const uint8_t *p = lw_catalogue_pool(&n);
+    const uint8_t *p = catalogue_pool(&n);
     if (len) *len = n;
     return n ? p : NULL;
   }
@@ -670,6 +712,17 @@ LW_EXPORT uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key) {
     return LW_NONE;
   }
   const lw_table_info *info = lw_describe(table);
+  if (table == LW_T_CLASS || table == LW_T_ATTRIBUTE) {
+    uint32_t n = 0;
+    const uint8_t *rows = lw_rows(doc, table, &n);
+    for (uint32_t r = 0; rows && r < n; r++) {
+      uint16_t low, high;
+      memcpy(&low, rows + (size_t)r * info->row_size, sizeof low);
+      memcpy(&high, rows + (size_t)r * info->row_size + sizeof low, sizeof high);
+      if (((uint64_t)high << 16 | low) == key) return r;
+    }
+    return LW_NONE;
+  }
   const lw_field *key_field = NULL;
   for (uint16_t i = 0; i < info->field_count && !key_field; i++)
     if (info->fields[i].is_key) key_field = &info->fields[i];
