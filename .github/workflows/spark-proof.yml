@@ -24,6 +24,10 @@ jobs:
           version: 2.1.1
           toolchain: gnat_native=16.1.0 gprbuild=26.0.1
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - name: banned forms
         working-directory: native/rsrc/spark
         run: ./check_bans.sh

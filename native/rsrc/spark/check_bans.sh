@@ -5,13 +5,8 @@ self=$(basename "$0")
 pinned=$(cat <<'PINNED'
   gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error "$@"
 ulimit -t 600
-bounded = ('Valid', 'Invalid', 'Unknown', 'Step limit\nexceeded', 'Out of\nmemory')
-                if not attempt['result'].startswith(bounded):
-        for check in load(path)['proof']:
-            if len(fresh.get(where, [])) != len(old[where]):
-            fail('flow analysis leaves %s' % key(check))
-            left.add('%s %s\n' % (name, key(check)))
-if total != first:
+"${ZIG:-zig}" build-exe -O ReleaseSafe --cache-dir "${ZIG_LOCAL_CACHE_DIR:-obj/zig-cache}" -femit-bin=obj/proof_tool tool/proof_tool.zig
+  obj/proof_tool tally "$1" obj/release/gnatprove obj/release/proof
   if [ "$n" -eq 1 ]; then
     set -- --proof-warnings=on --proof-warnings-timeout=600 "$@"
   else
@@ -30,6 +25,16 @@ pass 7 --prover=z3 --steps=40000 "$@"
 cat obj/release/proof/left
 exit 1
 PINNED
+)
+tallied=$(cat <<'TALLIED'
+const bounded = [_][]const u8{ "Valid", "Invalid", "Unknown", "Step limit\nexceeded", "Out of\nmemory" };
+                        if (std.mem.startsWith(u8, a.result, b)) break true;
+                        self.fail("{s} ended with \"{s}\" on {s}", .{ a.prover, shown, try key(gpa, check) });
+                    if (now != before) self.fail("{s} is reported {d} times, not {d}", .{ where, now, before });
+                if (!std.mem.eql(u8, text(field(check, "severity")), informational)) self.fail("flow analysis leaves {s}", .{try key(gpa, check)});
+                    try left.put(gpa, try std.fmt.allocPrint(gpa, "{s} {s}\n", .{ name, try key(gpa, check) }), {});
+        if (total != first) self.fail("the record holds {d} checks, not the {d} of the first pass", .{ total, first });
+TALLIED
 )
 limited='    set -- --proof-warnings=off --limit-lines="$PWD/obj/release/proof/lines" "$@"'
 flat() {
@@ -94,6 +99,16 @@ EOF_PINNED
     echo "check_bans: prove.sh is not the pinned proof command"
     failures=$((failures + 1))
   fi
+  tallied_ok=1
+  while IFS= read -r line; do
+    [ "$(grep -c -F -x -e "$line" "$root/tool/proof_tool.zig")" -eq 1 ] || tallied_ok=0
+  done <<EOF_TALLIED
+$tallied
+EOF_TALLIED
+  if [ "$tallied_ok" -ne 1 ]; then
+    echo "check_bans: tool/proof_tool.zig is not the pinned tally"
+    failures=$((failures + 1))
+  fi
   [ "$(cat "$root/spark.adc")" = "pragma SPARK_Mode (On);" ] || {
     echo "check_bans: spark.adc is not the single SPARK_Mode (On) pragma"
     failures=$((failures + 1))
@@ -111,7 +126,7 @@ if [ "${1:-}" = --self-test ]; then
     'X : access Integer;' 'procedure P with Import;'; do
     rm -rf "$copy/tree"
     mkdir -p "$copy/tree"
-    cp -r "$here/src" "$here/spark.adc" "$here/prove.sh" "$here/labwright_rsrc.gpr" "$copy/tree/"
+    cp -r "$here/src" "$here/tool" "$here/spark.adc" "$here/prove.sh" "$here/labwright_rsrc.gpr" "$copy/tree/"
     printf '%s\n' "$form" >>"$copy/tree/src/lw-octets.adb"
     planted=$((planted + 1))
     if (check "$copy/tree" >/dev/null); then
@@ -125,32 +140,41 @@ if [ "${1:-}" = --self-test ]; then
   mkdir -p "$copy/bin"
   cat >"$copy/bin/gnatprove" <<'STUB'
 #!/bin/sh
-exec python3 -I - "$@" <<'PY'
-import json, os, sys
-prover = steps = listed = None
-for arg in sys.argv[1:]:
-    if arg.startswith('--prover='):
-        prover = arg.split('=', 1)[1]
-    elif arg.startswith('--steps='):
-        steps = int(arg.split('=', 1)[1])
-    elif arg.startswith('--limit-lines='):
-        with open(arg.split('=', 1)[1]) as f:
-            listed = set(f.read().split())
-wins, failure = os.environ['STUB_WINS'].split(':'), os.environ.get('STUB_FAILURE', 'Step limit\nexceeded')
-proved = wins[0] == prover and steps >= int(wins[1])
-result = 'Valid' if proved else failure
-checks = [('lw-octets.adb', 1, 'Valid'), ('lw-octets.adb', 2, result)]
-proof = []
-for file, line, outcome in checks:
-    where = '%s:%d:1:VC_ASSERT' % (file, line)
-    if listed is None or where in listed:
-        proof.append({'check_file': file, 'check_line': line, 'check_col': 1, 'file': file, 'line': line, 'col': 1,
-                      'rule': 'VC_ASSERT', 'severity': 'info' if outcome == 'Valid' else 'medium',
-                      'check_tree': [{'proof_attempts': {prover: {'result': outcome, 'steps': 1, 'time': 0}}}]})
-os.makedirs('obj/release/gnatprove', exist_ok=True)
-with open('obj/release/gnatprove/lw-octets.spark', 'w') as f:
-    json.dump({'flow': [{'severity': 'info'}], 'proof': proof}, f)
-PY
+set -eu
+prover=
+steps=0
+listed=
+for arg in "$@"; do
+  case "$arg" in
+    --prover=*) prover=${arg#--prover=} ;;
+    --steps=*) steps=${arg#--steps=} ;;
+    --limit-lines=*) listed=${arg#--limit-lines=} ;;
+  esac
+done
+wins_prover=${STUB_WINS%%:*}
+wins_steps=${STUB_WINS#*:}
+failure=${STUB_FAILURE:-'Step limit
+exceeded'}
+result=$failure
+[ "$wins_prover" = "$prover" ] && [ "$steps" -ge "$wins_steps" ] && result=Valid
+json_text() {
+  printf '%s' "$1" | awk 'BEGIN { ORS = "" } NR > 1 { print "\\n" } { gsub(/\\/, "\\\\"); gsub(/"/, "\\\""); print }'
+}
+proof=
+for check in 1:Valid "2:$result"; do
+  line=${check%%:*}
+  outcome=${check#*:}
+  where="lw-octets.adb:$line:1:VC_ASSERT"
+  if [ -n "$listed" ] && ! grep -q -x -F -e "$where" "$listed"; then
+    continue
+  fi
+  severity=medium
+  [ "$outcome" = Valid ] && severity=info
+  entry="{\"check_file\": \"lw-octets.adb\", \"check_line\": $line, \"check_col\": 1, \"file\": \"lw-octets.adb\", \"line\": $line, \"col\": 1, \"rule\": \"VC_ASSERT\", \"severity\": \"$severity\", \"check_tree\": [{\"proof_attempts\": {\"$prover\": {\"result\": \"$(json_text "$outcome")\", \"steps\": 1, \"time\": 0}}}]}"
+  proof=${proof:+$proof, }$entry
+done
+mkdir -p obj/release/gnatprove
+printf '{"flow": [{"severity": "info"}], "proof": [%s]}\n' "$proof" >obj/release/gnatprove/lw-octets.spark
 STUB
   chmod +x "$copy/bin/gnatprove"
   passed=0
@@ -168,10 +192,10 @@ exceeded'
     [ "$expected" = 'High failure (signaled)' ] && failure=$expected
     rm -rf "$copy/tree"
     mkdir -p "$copy/tree/src"
-    cp "$here/prove.sh" "$copy/tree/"
+    cp -r "$here/prove.sh" "$here/tool" "$copy/tree/"
     : >"$copy/tree/src/lw-octets.ads"
     scenarios=$((scenarios + 1))
-    out=$(PATH="$copy/bin:$PATH" STUB_WINS=$wins STUB_FAILURE=$failure sh "$copy/tree/prove.sh" 2>&1) && got=0 || got=$?
+    out=$(PATH="$copy/bin:$PATH" ZIG_LOCAL_CACHE_DIR="$copy/zig-cache" STUB_WINS=$wins STUB_FAILURE=$failure sh "$copy/tree/prove.sh" 2>&1) && got=0 || got=$?
     if [ "$got" -eq "$status" ] && printf '%s\n' "$out" | tr '\n' ' ' | grep -q -F -e "$expected"; then
       passed=$((passed + 1))
     else
