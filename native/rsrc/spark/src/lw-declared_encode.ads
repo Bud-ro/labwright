@@ -10,21 +10,21 @@ is
    procedure Encode
      (T          : Table_Id;
       Row        : Big;
-      Pool       : Bytes;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Store      : Bytes;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
       Where      : Region_Map;
-      Types      : Type_Table;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0 and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Target'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
 end Lw.Declared_Encode;

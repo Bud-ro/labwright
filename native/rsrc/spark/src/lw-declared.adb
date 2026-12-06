@@ -33,7 +33,8 @@ package body Lw.Declared is
 
    function Pictured (Tag : U32) return Boolean is (Tag = Dsim or else Tag = Mngi);
 
-   function Entry_Bound (Sections : Section_Table; Opaques : Opaque_Table) return Big with
+   function Entry_Bound (Sections : Section_Array; Opaques : Opaque_Array) return Big with
+     Pre => Sections'First = 0 and then Opaques'First = 0,
      Post => Entry_Bound'Result in 0 .. U32_Last
    is
       Bound : Big := 0;
@@ -50,7 +51,7 @@ package body Lw.Declared is
       return Bound;
    end Entry_Bound;
 
-   procedure Room (Sections : Section_Table; Opaques : Opaque_Table; Need : out Need_Table; Widest : out Big) is
+   procedure Room (Sections : Section_Array; Opaques : Opaque_Array; Need : out Need_Table; Widest : out Big) is
       Tag  : U32;
       Len  : Big;
       Head : Big;
@@ -130,7 +131,8 @@ package body Lw.Declared is
       end loop;
    end Room;
 
-   function Own_Version (Sections : Section_Table; Opaques : Opaque_Table; Pool : Bytes) return Version_Context with
+   function Own_Version (Sections : Section_Array; Opaques : Opaque_Array; Pool : Byte_Array) return Version_Context with
+     Pre => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0,
      Global => null
    is
       Head : Big;
@@ -153,9 +155,9 @@ package body Lw.Declared is
    end Own_Version;
 
    function Governing
-     (Sections : Section_Table; R : Big; Own : Version_Context; File_Kind : U32; Inner : Lw.Words)
+     (Sections : Section_Array; R : Big; Own : Version_Context; File_Kind : U32; Inner : U32_Array)
       return Version_Context
-   with Pre => R in Sections'Range
+   with Pre => Sections'First = 0 and then Inner'First = 0 and then R in Sections'Range
    is
       Head : Big;
    begin
@@ -176,18 +178,18 @@ package body Lw.Declared is
 
    procedure Encode_Body
      (S_Row      : Section_Row;
-      Pool       : Bytes;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Store      : Bytes;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
       Where      : Region_Map;
-      Types      : Type_Table;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    is
       Start : constant Big := S.Pos;
@@ -208,10 +210,10 @@ package body Lw.Declared is
    end Encode_Body;
 
    procedure Add_Fault
-     (Faults : in out Fault_Table; Typed : in out Typed_Counts; Section : Big; At_Offset : Big; Reason : Fault_Reason;
+     (Faults : in out Fault_Array; Typed : in out Typed_Counts; Section : Big; At_Offset : Big; Reason : Fault_Reason;
       State  : in out Status)
    with
-     Pre  => Typed.Faults <= Faults'Length,
+     Pre  => Faults'First = 0 and then Typed.Faults <= Faults'Length,
      Post => Typed.Faults <= Faults'Length and then Typed.Pools = Typed'Old.Pools
        and then Typed.Opaques = Typed'Old.Opaques
    is
@@ -238,35 +240,35 @@ package body Lw.Declared is
    end Restore;
 
    function Within
-     (Types : Type_Table; Words : Word_Table; Texts : Text_Table; Deviations : Deviation_Table; Pend_Row : Lw.Words;
-      Pools : Pool_Table; Faults : Fault_Table; Counts : Tables; Typed : Typed_Counts) return Boolean
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Deviations : Deviation_Array; Pend_Row : U32_Array;
+      Pools : Pool_Array; Faults : Fault_Array; Counts : Tables; Typed : Typed_Counts) return Boolean
    is
-     (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+     (Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pools'First = 0 and then Faults'First = 0 and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
       and then Counts.Pending_Count <= Pend_Row'Length
       and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length);
 
    procedure Echo_Check
      (Probe      : Section_Row;
-      Pool       : Bytes;
+      Pool       : Byte_Array;
       Lo         : Big;
       Len        : Big;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Store      : Bytes;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
       Where      : Region_Map;
-      Types      : Type_Table;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
-      Echo       : in out Bytes;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
+      Echo       : in out Byte_Array;
       Diff       : out Big;
       Same       : out Boolean)
    with
-     Pre => Fits (Pool'Length, Lo, Len) and then Len <= Echo'Length
+     Pre => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0 and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Echo'First = 0 and then Fits (Pool'Length, Lo, Len) and then Len <= Echo'Length
    is
       S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+      No_Marks : Extent_Array (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
    begin
       Encode_Body
         (Probe, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, 0, Echo (0 .. Len - 1), No_Marks, S);
@@ -280,30 +282,30 @@ package body Lw.Declared is
    end Echo_Check;
 
    procedure Try_Link
-     (Sections : in out Section_Table;
-      Opaques : Opaque_Table;
-      Pool : Bytes;
-      Echo : in out Bytes;
-      Types : Type_Table;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row : Lw.Words;
-      Type_Dev : Lw.Words;
-      Pools : Pool_Table;
-      Faults : in out Fault_Table;
-      Dropped : in out Bytes;
-      Store : in out Bytes;
+     (Sections : in out Section_Array;
+      Opaques : Opaque_Array;
+      Pool : Byte_Array;
+      Echo : in out Byte_Array;
+      Types : Type_Array;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row : U32_Array;
+      Type_Dev : U32_Array;
+      Pools : Pool_Array;
+      Faults : in out Fault_Array;
+      Dropped : in out Byte_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       File_Kind : U32;
-      Inner : Lw.Words;
+      Inner : U32_Array;
       Counts : in out Tables;
       Typed : in out Typed_Counts;
       State : in out Status;
       Own : Version_Context;
       R : Big)
    with
-     Pre  => R in Sections'Range
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Echo'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Faults'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then R in Sections'Range
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length
@@ -391,21 +393,21 @@ package body Lw.Declared is
 
 
    procedure Pool_Branch
-     (Data       : Bytes;
+     (Data       : Byte_Array;
       Lo         : Big;
       R          : Big;
       Inline     : Boolean;
       Mark       : Tables;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
-      Type_Dev   : in out Lw.Words;
-      Pools      : in out Pool_Table;
-      Store      : in out Bytes;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       Counts     : in out Tables;
       Typed      : in out Typed_Counts;
@@ -413,7 +415,7 @@ package body Lw.Declared is
       Row        : out Big;
       Fault      : out Boolean)
    with
-     Pre  => Lo in 0 .. U32_Last and then Data'Length <= U32_Last - Lo and then R in 0 .. U32_Last
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Lo in 0 .. U32_Last and then Data'Length <= U32_Last - Lo and then R in 0 .. U32_Last
        and then Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Typed.Pools <= Pools'Length,
      Post => Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
@@ -471,20 +473,20 @@ package body Lw.Declared is
      (Tag        : U32;
       R          : Big;
       V          : Version_Context;
-      Pool       : Bytes;
+      Pool       : Byte_Array;
       Lo         : Big;
       Len        : Big;
-      Scratch    : in out Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
-      Type_Dev   : in out Lw.Words;
-      Pools      : in out Pool_Table;
-      Store      : in out Bytes;
+      Scratch    : in out Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       Counts     : in out Tables;
       Typed      : in out Typed_Counts;
@@ -494,7 +496,7 @@ package body Lw.Declared is
       Row        : out Big;
       Verdict    : out Decoded_As)
    with
-     Pre  => R in 0 .. U32_Last and then Fits (Pool'Length, Lo, Len) and then Len <= Scratch'Length
+     Pre  => Pool'First = 0 and then Scratch'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Store'First = 0 and then R in 0 .. U32_Last and then Fits (Pool'Length, Lo, Len) and then Len <= Scratch'Length
        and then Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Typed.Pools <= Pools'Length,
      Post => Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
@@ -560,26 +562,26 @@ package body Lw.Declared is
    end Decode_Section;
 
    procedure Try_Declared
-     (Sections : in out Section_Table;
-      Opaques : Opaque_Table;
-      Pool : Bytes;
-      Scratch : in out Bytes;
-      Echo : in out Bytes;
-      Types : in out Type_Table;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row : in out Lw.Words;
-      Pend_At : in out Lw.Words;
-      Pend_End : in out Lw.Words;
-      Type_Dev : in out Lw.Words;
-      Pools : in out Pool_Table;
-      Faults : in out Fault_Table;
-      Dropped : in out Bytes;
-      Store : in out Bytes;
+     (Sections : in out Section_Array;
+      Opaques : Opaque_Array;
+      Pool : Byte_Array;
+      Scratch : in out Byte_Array;
+      Echo : in out Byte_Array;
+      Types : in out Type_Array;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row : in out U32_Array;
+      Pend_At : in out U32_Array;
+      Pend_End : in out U32_Array;
+      Type_Dev : in out U32_Array;
+      Pools : in out Pool_Array;
+      Faults : in out Fault_Array;
+      Dropped : in out Byte_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       File_Kind : U32;
-      Inner : Lw.Words;
+      Inner : U32_Array;
       Counts : in out Tables;
       Typed : in out Typed_Counts;
       State : in out Status;
@@ -587,7 +589,7 @@ package body Lw.Declared is
       Steps : in out Step_Count;
       R : Big)
    with
-     Pre  => R in Sections'Range
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then R in Sections'Range
        and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
@@ -671,29 +673,29 @@ package body Lw.Declared is
    end Put_Version;
 
    procedure Link_Pass
-     (Sections : in out Section_Table;
-      Opaques : Opaque_Table;
-      Pool : Bytes;
-      Echo : in out Bytes;
-      Types : Type_Table;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row : Lw.Words;
-      Type_Dev : Lw.Words;
-      Pools : Pool_Table;
-      Faults : in out Fault_Table;
-      Dropped : in out Bytes;
-      Store : in out Bytes;
+     (Sections : in out Section_Array;
+      Opaques : Opaque_Array;
+      Pool : Byte_Array;
+      Echo : in out Byte_Array;
+      Types : Type_Array;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row : U32_Array;
+      Type_Dev : U32_Array;
+      Pools : Pool_Array;
+      Faults : in out Fault_Array;
+      Dropped : in out Byte_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       File_Kind : U32;
-      Inner : Lw.Words;
+      Inner : U32_Array;
       Counts : in out Tables;
       Typed : in out Typed_Counts;
       State : in out Status;
       Own : Version_Context)
    with
-     Pre  => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Echo'First = 0 and then Type_Dev'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Typed.Opaques <= Opaques'Length,
      Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Typed.Opaques = Typed'Old.Opaques
@@ -708,8 +710,8 @@ package body Lw.Declared is
       end loop;
    end Link_Pass;
 
-   function Ordinal (Sections : Section_Table; R : Big) return Big with
-     Pre  => R in Sections'Range,
+   function Ordinal (Sections : Section_Array; R : Big) return Big with
+     Pre  => Sections'First = 0 and then R in Sections'Range,
      Post => Ordinal'Result in 0 .. R
    is
       K : Big := 0;
@@ -722,8 +724,8 @@ package body Lw.Declared is
       return K;
    end Ordinal;
 
-   function Map_Of (Sections : Section_Table; Maps : Map_Table; R : Big) return Big with
-     Pre  => R in Sections'Range,
+   function Map_Of (Sections : Section_Array; Maps : Map_Array; R : Big) return Big with
+     Pre  => Sections'First = 0 and then Maps'First = 0 and then R in Sections'Range,
      Post => Map_Of'Result = -1 or else Map_Of'Result in Maps'Range
    is
       Found : Big := -1;
@@ -741,25 +743,25 @@ package body Lw.Declared is
    end Map_Of;
 
    procedure Try_Data_Space
-     (Sections : in out Section_Table;
-      Opaques : Opaque_Table;
-      Pool : Bytes;
-      Scratch : in out Bytes;
-      Echo : in out Bytes;
-      Types : in out Type_Table;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row : in out Lw.Words;
-      Pend_At : in out Lw.Words;
-      Pend_End : in out Lw.Words;
-      Type_Dev : Lw.Words;
-      Pools : Pool_Table;
-      Maps : Map_Table;
-      Entries : Entry_Table;
-      Faults : in out Fault_Table;
-      Dropped : in out Bytes;
-      Store : in out Bytes;
+     (Sections : in out Section_Array;
+      Opaques : Opaque_Array;
+      Pool : Byte_Array;
+      Scratch : in out Byte_Array;
+      Echo : in out Byte_Array;
+      Types : in out Type_Array;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row : in out U32_Array;
+      Pend_At : in out U32_Array;
+      Pend_End : in out U32_Array;
+      Type_Dev : U32_Array;
+      Pools : Pool_Array;
+      Maps : Map_Array;
+      Entries : Entry_Array;
+      Faults : in out Fault_Array;
+      Dropped : in out Byte_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       Counts : in out Tables;
       Typed : in out Typed_Counts;
@@ -768,7 +770,7 @@ package body Lw.Declared is
       Steps : in out Step_Count;
       R : Big)
    with
-     Pre  => R in Sections'Range
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Maps'First = 0 and then Entries'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then R in Sections'Range
        and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
@@ -853,25 +855,25 @@ package body Lw.Declared is
    end Try_Data_Space;
 
    procedure Data_Space_Pass
-     (Sections : in out Section_Table;
-      Opaques : Opaque_Table;
-      Pool : Bytes;
-      Scratch : in out Bytes;
-      Echo : in out Bytes;
-      Types : in out Type_Table;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row : in out Lw.Words;
-      Pend_At : in out Lw.Words;
-      Pend_End : in out Lw.Words;
-      Type_Dev : Lw.Words;
-      Pools : Pool_Table;
-      Maps : Map_Table;
-      Entries : Entry_Table;
-      Faults : in out Fault_Table;
-      Dropped : in out Bytes;
-      Store : in out Bytes;
+     (Sections : in out Section_Array;
+      Opaques : Opaque_Array;
+      Pool : Byte_Array;
+      Scratch : in out Byte_Array;
+      Echo : in out Byte_Array;
+      Types : in out Type_Array;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row : in out U32_Array;
+      Pend_At : in out U32_Array;
+      Pend_End : in out U32_Array;
+      Type_Dev : U32_Array;
+      Pools : Pool_Array;
+      Maps : Map_Array;
+      Entries : Entry_Array;
+      Faults : in out Fault_Array;
+      Dropped : in out Byte_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       Counts : in out Tables;
       Typed : in out Typed_Counts;
@@ -879,7 +881,7 @@ package body Lw.Declared is
       Own : Version_Context;
       Steps : in out Step_Count)
    with
-     Pre  => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Maps'First = 0 and then Entries'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
      Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
@@ -898,33 +900,33 @@ package body Lw.Declared is
    end Data_Space_Pass;
 
    procedure Declared_Pass
-     (Sections : in out Section_Table;
-      Opaques : Opaque_Table;
-      Pool : Bytes;
-      Scratch : in out Bytes;
-      Echo : in out Bytes;
-      Types : in out Type_Table;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row : in out Lw.Words;
-      Pend_At : in out Lw.Words;
-      Pend_End : in out Lw.Words;
-      Type_Dev : in out Lw.Words;
-      Pools : in out Pool_Table;
-      Faults : in out Fault_Table;
-      Dropped : in out Bytes;
-      Store : in out Bytes;
+     (Sections : in out Section_Array;
+      Opaques : Opaque_Array;
+      Pool : Byte_Array;
+      Scratch : in out Byte_Array;
+      Echo : in out Byte_Array;
+      Types : in out Type_Array;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row : in out U32_Array;
+      Pend_At : in out U32_Array;
+      Pend_End : in out U32_Array;
+      Type_Dev : in out U32_Array;
+      Pools : in out Pool_Array;
+      Faults : in out Fault_Array;
+      Dropped : in out Byte_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       File_Kind : U32;
-      Inner : Lw.Words;
+      Inner : U32_Array;
       Counts : in out Tables;
       Typed : in out Typed_Counts;
       State : in out Status;
       Own : Version_Context;
       Steps : Step_Count)
    with
-     Pre  => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
      Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
@@ -942,13 +944,13 @@ package body Lw.Declared is
    end Declared_Pass;
 
    procedure Compact
-     (Sections : in out Section_Table;
-      Opaques  : in out Opaque_Table;
-      Dropped  : Bytes;
-      Renumber : in out Lw.Words;
+     (Sections : in out Section_Array;
+      Opaques  : in out Opaque_Array;
+      Dropped  : Byte_Array;
+      Renumber : in out U32_Array;
       Live     : in out Length)
    with
-     Pre  => Live <= Opaques'Length and then Live <= Dropped'Length and then Live <= Renumber'Length,
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Dropped'First = 0 and then Renumber'First = 0 and then Live <= Opaques'Length and then Live <= Dropped'Length and then Live <= Renumber'Length,
      Post => Live <= Live'Old
    is
       Kept : Big := 0;
@@ -970,29 +972,29 @@ package body Lw.Declared is
    end Compact;
 
    procedure Convert
-     (Sections   : in out Section_Table;
-      Opaques    : in out Opaque_Table;
-      Pool       : Bytes;
-      Scratch    : in out Bytes;
-      Echo       : in out Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
-      Type_Dev   : in out Lw.Words;
-      Pools      : in out Pool_Table;
-      Maps       : Map_Table;
-      Entries    : Entry_Table;
-      Faults     : in out Fault_Table;
-      Dropped    : in out Bytes;
-      Renumber   : in out Lw.Words;
-      Store      : in out Bytes;
+     (Sections   : in out Section_Array;
+      Opaques    : in out Opaque_Array;
+      Pool       : Byte_Array;
+      Scratch    : in out Byte_Array;
+      Echo       : in out Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Maps       : Map_Array;
+      Entries    : Entry_Array;
+      Faults     : in out Fault_Array;
+      Dropped    : in out Byte_Array;
+      Renumber   : in out U32_Array;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       File_Kind  : U32;
-      Inner      : Lw.Words;
+      Inner      : U32_Array;
       Version    : out U32_Array;
       Counts     : in out Tables;
       Typed      : in out Typed_Counts;
@@ -1026,22 +1028,22 @@ package body Lw.Declared is
    end Convert;
 
    procedure Extents
-     (Sections   : Section_Table;
-      Pool       : Bytes;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Store      : Bytes;
+     (Sections   : Section_Array;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
       Where      : Region_Map;
-      Types      : Type_Table;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
-      Sec_At     : in out Lw.Words;
-      Marks      : in out Extent_Table;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
+      Sec_At     : in out U32_Array;
+      Marks      : in out Extent_Array;
       Count      : in out Big;
       Ok         : out Boolean)
    is
-      No_Bytes : Bytes (0 .. 0) := [0];
+      No_Bytes : Byte_Array (0 .. 0) := [0];
       Recorder : Sink;
       Row      : Big;
       Found    : constant Big := Count;

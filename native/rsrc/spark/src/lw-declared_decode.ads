@@ -38,7 +38,7 @@ is
      Global => null;
 
    procedure Push
-     (Store  : in out Bytes;
+     (Store  : in out Byte_Array;
       Where  : in out Region_Map;
       T      : Stored;
       Image  : Row_Image;
@@ -49,14 +49,14 @@ is
 
    procedure Decode
      (Tag     : U32;
-      Pool    : Bytes;
+      Pool    : Byte_Array;
       Lo      : Big;
       Len     : Big;
       Section : U32;
       Version : Version_Context;
-      Words   : in out Word_Table;
-      Texts   : in out Text_Table;
-      Store   : in out Bytes;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
       Where   : in out Region_Map;
       F       : in out Fill;
       Head    : out Table_Id;
@@ -64,7 +64,7 @@ is
       Result  : out Outcome;
       Inline  : out Boolean)
    with
-     Pre  => Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
      Post => Fits_Out (Words, Texts, F);
 

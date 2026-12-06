@@ -46,8 +46,8 @@ package body Lw.Declared_Encode is
    function In_Range (First : Big; N : Big; Len : Big) return Boolean is
      (First >= 0 and then N >= 0 and then First <= Len and then N <= Len - First);
 
-   procedure Crc_Of (Target : Bytes; S : Sink; From : Big; Value : out U32) with
-     Pre => S.Pos in 0 .. Pos_Cap
+   procedure Crc_Of (Target : Byte_Array; S : Sink; From : Big; Value : out U32) with
+     Pre => Target'First = 0 and then S.Pos in 0 .. Pos_Cap
    is
    begin
       Value := 0;
@@ -58,17 +58,17 @@ package body Lw.Declared_Encode is
 
    procedure Picture
      (Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0 and then Target'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Form    : constant U32 := Field_Of (Image, T_Picture, Form_Slot);
@@ -120,11 +120,11 @@ package body Lw.Declared_Encode is
      (Image  : Row_Image;
       T      : Table_Id;
       Slot   : Natural;
-      Pool   : Bytes;
-      Target : in out Bytes;
+      Pool   : Byte_Array;
+      Target : in out Byte_Array;
       S      : in out Sink)
    with
-     Pre  => S.Pos in 0 .. Pos_Cap,
+     Pre  => Pool'First = 0 and then S.Pos in 0 .. Pos_Cap,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
        and then S.Writing = S'Old.Writing
    is
@@ -134,17 +134,17 @@ package body Lw.Declared_Encode is
 
    procedure Bookmarks
      (Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Value   : constant Big := Big (Field_Of (Image, T_Text_Block, Block_Value_Slot));
@@ -184,15 +184,15 @@ package body Lw.Declared_Encode is
    procedure Tag_Entry
      (Row    : Big;
       Frame  : U32;
-      Pool   : Bytes;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Row in 0 .. Count (Where, T_Tag_Entry) - 1,
+     Pre  => Pool'First = 0 and then Sound (S, Marks) and then Row in 0 .. Count (Where, T_Tag_Entry) - 1,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Image : constant Row_Image := Load (Store, Where, T_Tag_Entry, Row);
@@ -216,17 +216,17 @@ package body Lw.Declared_Encode is
 
    procedure Tag_Store
      (Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       E_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Entries_Slot);
@@ -283,17 +283,17 @@ package body Lw.Declared_Encode is
 
    procedure Metafile
      (Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Head_Rest : constant Span := Span_Of (Image, T_Metafile, Header_Rest_Slot);
@@ -328,17 +328,17 @@ package body Lw.Declared_Encode is
 
    procedure Font_Table
      (Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Fonts       : constant Big := Rows_First (Image, T_Font_Table, Fonts_Slot);
@@ -373,17 +373,17 @@ package body Lw.Declared_Encode is
    procedure Image_Body
      (Image  : Row_Image;
       Form   : U32;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0 and then Target'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Ref   : Big;
@@ -439,18 +439,18 @@ package body Lw.Declared_Encode is
    procedure Encode
      (T          : Table_Id;
       Row        : Big;
-      Pool       : Bytes;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Store      : Bytes;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
       Where      : Region_Map;
-      Types      : Type_Table;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    is
       Writing_0   : constant Boolean := S.Writing;
