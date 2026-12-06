@@ -344,6 +344,31 @@ package body Lw.Declared_Read is
       Set (Image, Word_At (Ps.Items (Fd.Slot).Offset + Word_Size), U32 (Last - First));
    end Read_Group;
 
+   procedure Read_Any
+     (Fd     : Field;
+      Ps     : Place_Desc;
+      Pool   : Bytes;
+      R      : in out Reader;
+      Image  : in out Row_Image;
+      Words  : in out Word_Table;
+      Texts  : in out Text_Table;
+      Store  : in out Bytes;
+      Where  : in out Region_Map;
+      F      : in out Fill;
+      Tail   : in out Big)
+   with
+     Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Tail in -1 .. R.Len,
+     Post => Valid (Pool, R) and then Fits_Out (Words, Texts, F)
+       and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Tail in -1 .. R.Len
+   is
+   begin
+      if Fd.K = Group then
+         Read_Group (Fd, Ps, Pool, R, Image, Words, Texts, Store, Where, F);
+      else
+         Read_Field (Fd, Ps, Pool, R, Image, Tail);
+      end if;
+   end Read_Any;
+
    procedure Read
      (L      : Layout;
       T      : Table_Id;
@@ -359,21 +384,14 @@ package body Lw.Declared_Read is
       List : constant Description := Fields (L);
       Ps   : constant Place_Desc := Places (T);
       Tail : Big := -1;
-      Lo_0 : constant Big := R.Lo;
-      Len_0 : constant Big := R.Len;
    begin
       for I in 1 .. List.Count loop
          pragma Loop_Invariant (Valid (Pool, R) and then Fits_Out (Words, Texts, F)
-                                and then R.Lo = Lo_0 and then R.Len = Len_0
+                                and then R.Lo = R'Loop_Entry.Lo and then R.Len = R'Loop_Entry.Len
                                 and then Tail in -1 .. R.Len);
          exit when not R.Ok;
-         if List.Items (I).K = Group then
-            Read_Group (List.Items (I), Ps, Pool, R, Image, Words, Texts, Store, Where, F);
-         else
-            Read_Field (List.Items (I), Ps, Pool, R, Image, Tail);
-         end if;
+         Read_Any (List.Items (I), Ps, Pool, R, Image, Words, Texts, Store, Where, F, Tail);
       end loop;
-      pragma Assert (Valid (Pool, R) and then R.Lo = Lo_0 and then R.Len = Len_0);
    end Read;
 
 end Lw.Declared_Read;
