@@ -1,7 +1,7 @@
 with Lw.Row_Places; use Lw.Row_Places;
 package body Lw.Declared_Write is
 
-   procedure Put_Int (Target : in out Bytes; S : in out Sink; C : Coding; Value : U32) is
+   procedure Put_Int (Target : in out Byte_Array; S : in out Sink; C : Coding; Value : U32) is
       N : constant Big := Width (C);
    begin
       for K in 0 .. N - 1 loop
@@ -12,7 +12,7 @@ package body Lw.Declared_Write is
       end loop;
    end Put_Int;
 
-   procedure Put_Zeros (Target : in out Bytes; S : in out Sink; N : Big) is
+   procedure Put_Zeros (Target : in out Byte_Array; S : in out Sink; N : Big) is
    begin
       if N < 0 or else N > Pos_Cap then
          S.Ok := False;
@@ -28,7 +28,7 @@ package body Lw.Declared_Write is
    end Put_Zeros;
 
    function Row_Image_Of
-     (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Region_Map)
+     (Child : Table_Id; Row : Big; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map)
       return Row_Image
    is
       Image : Row_Image := Blank;
@@ -56,12 +56,12 @@ package body Lw.Declared_Write is
      (Fd     : Field;
       Ps     : Place_Desc;
       Image  : Row_Image;
-      Pool   : Bytes;
-      Target : in out Bytes;
+      Pool   : Byte_Array;
+      Target : in out Byte_Array;
       S      : in out Sink;
       Tail   : in out Big)
    with
-     Pre  => S.Pos in 0 .. Pos_Cap and then Tail >= -1,
+     Pre  => Pool'First = 0 and then S.Pos in 0 .. Pos_Cap and then Tail >= -1,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
        and then S.Writing = S'Old.Writing and then Tail >= -1
    is
@@ -112,7 +112,7 @@ package body Lw.Declared_Write is
       end case;
    end Write_Field;
 
-   procedure Patch_Tail (Target : in out Bytes; S : Sink; Tail : Big; C : Coding) with
+   procedure Patch_Tail (Target : in out Byte_Array; S : Sink; Tail : Big; C : Coding) with
      Pre => S.Pos in 0 .. Pos_Cap and then Tail >= -1
    is
       N     : constant Big := Width (C);
@@ -123,7 +123,7 @@ package body Lw.Declared_Write is
       end if;
       Value := U32 ((S.Pos - Tail - N) mod (U32_Last + 1));
       for K in 0 .. N - 1 loop
-         Target (Tail + K) := U8 ((Value / 2 ** Natural (8 * (if Little (C) then K else N - 1 - K))) mod U8_Modulus);
+         Target (Target'First + Tail + K) := U8 ((Value / 2 ** Natural (8 * (if Little (C) then K else N - 1 - K))) mod U8_Modulus);
       end loop;
    end Patch_Tail;
 
@@ -131,11 +131,11 @@ package body Lw.Declared_Write is
      (L      : Layout;
       T      : Table_Id;
       Image  : Row_Image;
-      Pool   : Bytes;
-      Target : in out Bytes;
+      Pool   : Byte_Array;
+      Target : in out Byte_Array;
       S      : in out Sink)
    with
-     Pre  => S.Pos in 0 .. Pos_Cap,
+     Pre  => Pool'First = 0 and then S.Pos in 0 .. Pos_Cap,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
        and then S.Writing = S'Old.Writing
    is
@@ -156,14 +156,14 @@ package body Lw.Declared_Write is
      (L      : Layout;
       Child  : Table_Id;
       Row    : Big;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    is
       Start : constant Big := S.Pos;
@@ -180,17 +180,17 @@ package body Lw.Declared_Write is
      (Fd     : Field;
       Ps     : Place_Desc;
       Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       First : Length;
@@ -235,19 +235,19 @@ package body Lw.Declared_Write is
      (L      : Layout;
       T      : Table_Id;
       Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink;
       Tail   : out Big;
       Coded  : out Coding)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
        and then Tail >= -1
    is
@@ -277,14 +277,14 @@ package body Lw.Declared_Write is
      (L      : Layout;
       T      : Table_Id;
       Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    is
       Tail  : Big;

@@ -1,7 +1,7 @@
 with Lw.Row_Places; use Lw.Row_Places;
 package body Lw.Declared_Read is
 
-   procedure Get_Int (Pool : Bytes; R : in out Reader; C : Coding; Value : out U32) is
+   procedure Get_Int (Pool : Byte_Array; R : in out Reader; C : Coding; Value : out U32) is
       N : constant Big := Width (C);
    begin
       Value := 0;
@@ -32,7 +32,7 @@ package body Lw.Declared_Read is
       R.At_Pos := R.At_Pos + N;
    end Take;
 
-   procedure Expect (Pool : Bytes; R : in out Reader; Value : U32; C : Coding) is
+   procedure Expect (Pool : Byte_Array; R : in out Reader; Value : U32; C : Coding) is
       Got : U32;
    begin
       Get_Int (Pool, R, C, Got);
@@ -41,7 +41,7 @@ package body Lw.Declared_Read is
       end if;
    end Expect;
 
-   procedure Skip_Zeros (Pool : Bytes; R : in out Reader; N : Big) is
+   procedure Skip_Zeros (Pool : Byte_Array; R : in out Reader; N : Big) is
    begin
       if not R.Ok or else N < 0 or else N > Left (R) then
          R.Ok := False;
@@ -56,7 +56,7 @@ package body Lw.Declared_Read is
       R.At_Pos := R.At_Pos + N;
    end Skip_Zeros;
 
-   function Signature_At (Pool : Bytes; Lo : Big; Len : Big; At_Offset : Big; Lead : U32; Tail : U32) return Boolean
+   function Signature_At (Pool : Byte_Array; Lo : Big; Len : Big; At_Offset : Big; Lead : U32; Tail : U32) return Boolean
    is
       Value : U32 := 0;
       Rest  : U32 := 0;
@@ -71,8 +71,8 @@ package body Lw.Declared_Read is
       return Value = Lead and then Rest = Tail;
    end Signature_At;
 
-   procedure Add_Word (Elem : Row_Image; Words : in out Word_Table; F : in out Fill; R : in out Reader) with
-     Pre  => F.Words <= Words'Length,
+   procedure Add_Word (Elem : Row_Image; Words : in out Word_Array; F : in out Fill; R : in out Reader) with
+     Pre  => Words'First = 0 and then F.Words <= Words'Length,
      Post => F.Words <= Words'Length and then F.Words >= F'Old.Words and then F.Texts = F'Old.Texts
        and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos
    is
@@ -86,8 +86,8 @@ package body Lw.Declared_Read is
       F.Words := F.Words + 1;
    end Add_Word;
 
-   procedure Add_Text (Elem : Row_Image; Texts : in out Text_Table; F : in out Fill; R : in out Reader) with
-     Pre  => F.Texts <= Texts'Length,
+   procedure Add_Text (Elem : Row_Image; Texts : in out Text_Array; F : in out Fill; R : in out Reader) with
+     Pre  => Texts'First = 0 and then F.Texts <= Texts'Length,
      Post => F.Texts <= Texts'Length and then F.Texts >= F'Old.Texts and then F.Words = F'Old.Words
        and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos
    is
@@ -101,7 +101,7 @@ package body Lw.Declared_Read is
       F.Texts := F.Texts + 1;
    end Add_Text;
 
-   procedure Add_Row (Child : Stored; Elem : Row_Image; Store : in out Bytes; Where : in out Region_Map; R : in out Reader)
+   procedure Add_Row (Child : Stored; Elem : Row_Image; Store : in out Byte_Array; Where : in out Region_Map; R : in out Reader)
    with
      Post => R.Lo = R'Old.Lo
        and then R.Len = R'Old.Len and then R.At_Pos = R'Old.At_Pos
@@ -118,9 +118,9 @@ package body Lw.Declared_Read is
    procedure Add
      (Child : Table_Id;
       Elem  : Row_Image;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Store : in out Bytes;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       F     : in out Fill;
       R     : in out Reader)
@@ -156,7 +156,7 @@ package body Lw.Declared_Read is
    procedure Read_Field
      (Fd     : Field;
       Ps     : Place_Desc;
-      Pool   : Bytes;
+      Pool   : Byte_Array;
       R      : in out Reader;
       Image  : in out Row_Image;
       Tail   : in out Big)
@@ -240,7 +240,7 @@ package body Lw.Declared_Read is
    procedure Read_Flat
      (L     : Layout;
       T     : Table_Id;
-      Pool  : Bytes;
+      Pool  : Byte_Array;
       R     : in out Reader;
       Image : in out Row_Image)
    with
@@ -262,12 +262,12 @@ package body Lw.Declared_Read is
    procedure Read_Group
      (Fd    : Field;
       Ps    : Place_Desc;
-      Pool  : Bytes;
+      Pool  : Byte_Array;
       R     : in out Reader;
       Image : in out Row_Image;
-      Words : in out Word_Table;
-      Texts : in out Text_Table;
-      Store : in out Bytes;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Store : in out Byte_Array;
       Where : in out Region_Map;
       F     : in out Fill)
    with
@@ -347,12 +347,12 @@ package body Lw.Declared_Read is
    procedure Read_Any
      (Fd     : Field;
       Ps     : Place_Desc;
-      Pool   : Bytes;
+      Pool   : Byte_Array;
       R      : in out Reader;
       Image  : in out Row_Image;
-      Words  : in out Word_Table;
-      Texts  : in out Text_Table;
-      Store  : in out Bytes;
+      Words  : in out Word_Array;
+      Texts  : in out Text_Array;
+      Store  : in out Byte_Array;
       Where  : in out Region_Map;
       F      : in out Fill;
       Tail   : in out Big)
@@ -372,12 +372,12 @@ package body Lw.Declared_Read is
    procedure Read
      (L      : Layout;
       T      : Table_Id;
-      Pool   : Bytes;
+      Pool   : Byte_Array;
       R      : in out Reader;
       Image  : in out Row_Image;
-      Words  : in out Word_Table;
-      Texts  : in out Text_Table;
-      Store  : in out Bytes;
+      Words  : in out Word_Array;
+      Texts  : in out Text_Array;
+      Store  : in out Byte_Array;
       Where  : in out Region_Map;
       F      : in out Fill)
    is

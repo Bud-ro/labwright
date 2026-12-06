@@ -200,8 +200,8 @@ package body Lw.Links is
    function Same (Before : Cursor; After : Cursor) return Boolean is
      (After.Lo = Before.Lo and then After.Len = Before.Len and then After.V = Before.V);
 
-   function Inv (Pool : Bytes; C : Cursor; Words : Word_Array; Texts : Text_Array; F : Fill) return Boolean is
-     (Pool'Length <= U32_Last and then Fits (Pool'Length, C.Lo, C.Len) and then C.Lo in 0 .. U32_Last
+   function Inv (Pool : Byte_Array; C : Cursor; Words : Word_Array; Texts : Text_Array; F : Fill) return Boolean is
+     (Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, C.Lo, C.Len) and then C.Lo in 0 .. U32_Last
       and then C.Len in 0 .. U32_Last - C.Lo and then C.At_Pos in 0 .. C.Len
       and then Fits_Out (Words, Texts, F) and then C.First_Part >= 0);
 
@@ -209,14 +209,14 @@ package body Lw.Links is
    subtype Half_Value is Big range 0 .. 65535;
    subtype Word_Value is Big range 0 .. U32_Last;
 
-   function Byte_At (Pool : Bytes; C : Cursor; K : Big) return Byte_Value is (Big (Pool (C.Lo + K))) with
-     Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 1;
+   function Byte_At (Pool : Byte_Array; C : Cursor; K : Big) return Byte_Value is (Big (Pool (C.Lo + K))) with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 1;
 
-   function Be16_At (Pool : Bytes; C : Cursor; K : Big) return Half_Value is (Byte_At (Pool, C, K) * 2 ** 8 + Byte_At (Pool, C, K + 1)) with
-     Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 2;
+   function Be16_At (Pool : Byte_Array; C : Cursor; K : Big) return Half_Value is (Byte_At (Pool, C, K) * 2 ** 8 + Byte_At (Pool, C, K + 1)) with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 2;
 
-   function Be32_At (Pool : Bytes; C : Cursor; K : Big) return Word_Value is (Be16_At (Pool, C, K) * 2 ** 16 + Be16_At (Pool, C, K + 2)) with
-     Pre => Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 4;
+   function Be32_At (Pool : Byte_Array; C : Cursor; K : Big) return Word_Value is (Be16_At (Pool, C, K) * 2 ** 16 + Be16_At (Pool, C, K + 2)) with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, C.Lo, C.Len) and then K in 0 .. C.Len - 4;
 
    function Need (C : Cursor; N : Big) return Boolean is (not C.Stopped and then N >= 0 and then N <= C.Len - C.At_Pos) with
      Pre => C.At_Pos in 0 .. C.Len;
@@ -225,7 +225,7 @@ package body Lw.Links is
      Pre => C.Lo in 0 .. U32_Last and then C.Len in 0 .. U32_Last - C.Lo and then K >= 0 and then N >= 0 and then K <= C.Len
        and then N <= C.Len - K;
 
-   procedure Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; Value : U32; Extent : U32; Content : Span; Skipped : Span) with
+   procedure Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot; Value : U32; Extent : U32; Content : Span; Skipped : Span) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then C.At_Pos = C'Old.At_Pos
    is
@@ -246,7 +246,7 @@ package body Lw.Links is
       end if;
    end Part;
 
-   procedure Skip (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; N : Big) with
+   procedure Skip (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot; N : Big) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -279,7 +279,7 @@ package body Lw.Links is
       C.At_Pos := C.At_Pos + N;
    end Skip;
 
-   procedure Number (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; Width : Big; Value : out Big) with
+   procedure Number (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot; Width : Big; Value : out Big) with
      Pre  => Inv (Pool, C, Words, Texts, F) and then Width in 1 .. Word,
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then Value in 0 .. U32_Last
    is
@@ -297,7 +297,7 @@ package body Lw.Links is
       C.At_Pos := C.At_Pos + Width;
    end Number;
 
-   procedure Number (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot; Width : Big) with
+   procedure Number (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot; Width : Big) with
      Pre  => Inv (Pool, C, Words, Texts, F) and then Width in 1 .. Word,
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -306,7 +306,7 @@ package body Lw.Links is
       Number (Pool, C, Words, Texts, Store, Where, F, S, Width, Ignored);
    end Number;
 
-   procedure Word_Here (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; F : Fill; Value : out Big) with
+   procedure Word_Here (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; F : Fill; Value : out Big) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then Value in 0 .. U32_Last and then C.At_Pos = C'Old.At_Pos
        and then (if not C.Stopped then C.At_Pos <= C.Len - Word)
@@ -320,7 +320,7 @@ package body Lw.Links is
       Value := Be32_At (Pool, C, C.At_Pos);
    end Word_Here;
 
-   procedure Pad (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; F : Fill; Alignment : Big) with
+   procedure Pad (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; F : Fill; Alignment : Big) with
      Pre  => Inv (Pool, C, Words, Texts, F) and then Alignment in 1 .. Word,
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -342,7 +342,7 @@ package body Lw.Links is
       C.Padded := True;
    end Pad;
 
-   procedure Add_Texts (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; N : Big) with
+   procedure Add_Texts (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; N : Big) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -374,7 +374,7 @@ package body Lw.Links is
       end loop;
    end Add_Texts;
 
-   procedure Qualified_Name (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; S : Slot) with
+   procedure Qualified_Name (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; S : Slot) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -393,7 +393,7 @@ package body Lw.Links is
       end if;
    end Qualified_Name;
 
-   procedure Pascal_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+   procedure Pascal_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -412,7 +412,7 @@ package body Lw.Links is
       C.At_Pos := C.At_Pos + 1 + L;
    end Pascal_Part;
 
-   procedure Member_Name (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Member_Name (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -447,7 +447,7 @@ package body Lw.Links is
       Pascal_Part (Pool, C, Words, Texts, Store, Where, F, Member_Name);
    end Member_Name;
 
-   procedure Path_Record (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+   procedure Path_Record (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -475,7 +475,7 @@ package body Lw.Links is
       end if;
    end Path_Record;
 
-   procedure Pascal_Padded_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+   procedure Pascal_Padded_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -500,7 +500,7 @@ package body Lw.Links is
       C.At_Pos := C.At_Pos + Total;
    end Pascal_Padded_Part;
 
-   procedure String_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+   procedure String_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -515,7 +515,7 @@ package body Lw.Links is
       C.At_Pos := C.At_Pos + Word + N;
    end String_Part;
 
-   procedure Two_Word_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; S : Slot) with
+   procedure Two_Word_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -527,7 +527,7 @@ package body Lw.Links is
       Number (Pool, C, Words, Texts, Store, Where, F, S, (if Be16_At (Pool, C, C.At_Pos) >= Two_Word_Wide then Word else Half));
    end Two_Word_Part;
 
-   procedure Boolean_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+   procedure Boolean_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -535,7 +535,7 @@ package body Lw.Links is
       Number (Pool, C, Words, Texts, Store, Where, F, Boolean_Slot, (if From (C.V, 4, 5, 0) then 1 else Half));
    end Boolean_Part;
 
-   procedure Count_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill; N : out Big) with
+   procedure Count_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; N : out Big) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then N in 0 .. Max_Names
    is
@@ -547,7 +547,7 @@ package body Lw.Links is
       end if;
    end Count_Part;
 
-   procedure Offsets_Part (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; S : Slot) with
+   procedure Offsets_Part (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; S : Slot) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -576,7 +576,7 @@ package body Lw.Links is
       C.At_Pos := C.At_Pos + Word + Word * N;
    end Offsets_Part;
 
-   procedure Basic_Path_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+   procedure Basic_Path_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -590,7 +590,7 @@ package body Lw.Links is
       end if;
    end Basic_Path_Part;
 
-   procedure Basic (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Basic (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -600,7 +600,7 @@ package body Lw.Links is
       Basic_Path_Part (Pool, C, Words, Texts, Store, Where, F);
    end Basic;
 
-   procedure Member_Basic (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Member_Basic (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -610,7 +610,7 @@ package body Lw.Links is
       Basic_Path_Part (Pool, C, Words, Texts, Store, Where, F);
    end Member_Basic;
 
-   procedure Vi_Reference_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+   procedure Vi_Reference_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -630,7 +630,7 @@ package body Lw.Links is
       end if;
    end Vi_Reference_Part;
 
-   procedure Typed (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Typed (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -647,7 +647,7 @@ package body Lw.Links is
       end if;
    end Typed;
 
-   procedure Offset_Save (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Offset_Save (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -658,7 +658,7 @@ package body Lw.Links is
       end if;
    end Offset_Save;
 
-   procedure Heap_To_Vi (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Heap_To_Vi (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -672,7 +672,7 @@ package body Lw.Links is
       end if;
    end Heap_To_Vi;
 
-   procedure Class_Chain (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Class_Chain (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -694,7 +694,7 @@ package body Lw.Links is
       end loop;
    end Class_Chain;
 
-   procedure Api_Cache_Part (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Api_Cache_Part (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -729,7 +729,7 @@ package body Lw.Links is
       end if;
    end Api_Cache_Part;
 
-   procedure Type_Descriptors (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+   procedure Type_Descriptors (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -763,7 +763,7 @@ package body Lw.Links is
       end if;
    end Type_Descriptors;
 
-   procedure Heap_To_File (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Heap_To_File (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -775,7 +775,7 @@ package body Lw.Links is
       Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
    end Heap_To_File;
 
-   procedure Heap_To_Resource_File (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Heap_To_Resource_File (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -791,7 +791,7 @@ package body Lw.Links is
       end loop;
    end Heap_To_Resource_File;
 
-   procedure Assembly_Path_Part (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+   procedure Assembly_Path_Part (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -803,7 +803,7 @@ package body Lw.Links is
       Path_Record (Pool, C, Words, Texts, Store, Where, F, Assembly_Path);
    end Assembly_Path_Part;
 
-   procedure Heap_To_Assembly (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Heap_To_Assembly (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -821,7 +821,7 @@ package body Lw.Links is
       Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
    end Heap_To_Assembly;
 
-   procedure External_Io (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Heap : Boolean) with
+   procedure External_Io (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Heap : Boolean) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -837,7 +837,7 @@ package body Lw.Links is
       Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
    end External_Io;
 
-   procedure Variable (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Heap : Boolean) with
+   procedure Variable (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Heap : Boolean) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -858,7 +858,7 @@ package body Lw.Links is
       Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
    end Variable;
 
-   procedure Heap_Api (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure Heap_Api (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -871,7 +871,7 @@ package body Lw.Links is
       Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Heap_Api_Offsets);
    end Heap_Api;
 
-   procedure Compile_Symbol (Pool : Bytes; C : in out Cursor; Words : Word_Table; Texts : Text_Table; Store : in out Bytes; Where : in out Region_Map; F : Fill) with
+   procedure Compile_Symbol (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -881,7 +881,7 @@ package body Lw.Links is
       Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
    end Compile_Symbol;
 
-   procedure External_Function (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill) with
+   procedure External_Function (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -899,7 +899,7 @@ package body Lw.Links is
       end if;
    end External_Function;
 
-   procedure Entry_Body (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Kind : U32) with
+   procedure Entry_Body (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Kind : U32) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -1015,7 +1015,7 @@ package body Lw.Links is
    function Mark_Now (Where : Region_Map; F : Fill) return Marks_Of is
      ((Links => Count (Where, T_Link), Parts => Count (Where, T_Link_Part), Texts => F.Texts, Words => F.Words));
 
-   procedure Restore (Pool : Bytes; C : Cursor; Words : Word_Table; Texts : Text_Table; Where : in out Region_Map; F : in out Fill; M : Marks_Of) with
+   procedure Restore (Pool : Byte_Array; C : Cursor; Words : Word_Array; Texts : Text_Array; Where : in out Region_Map; F : in out Fill; M : Marks_Of) with
      Pre  => Inv (Pool, C, Words, Texts, F),
      Post => Inv (Pool, C, Words, Texts, F)
    is
@@ -1034,7 +1034,7 @@ package body Lw.Links is
       end if;
    end Restore;
 
-   procedure One (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Last : Big) with
+   procedure One (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Last : Big) with
      Pre  => Inv (Pool, C, Words, Texts, F) and then Last in 0 .. C.Len,
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
    is
@@ -1074,7 +1074,7 @@ package body Lw.Links is
       end if;
    end One;
 
-   procedure Walk (Pool : Bytes; C : in out Cursor; Words : in out Word_Table; Texts : in out Text_Table; Store : in out Bytes; Where : in out Region_Map; F : in out Fill; Entries : Big; Start : Big; Done : out Big; Stop : out Big; Found : out Boolean) with
+   procedure Walk (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Entries : Big; Start : Big; Done : out Big; Stop : out Big; Found : out Boolean) with
      Pre  => Inv (Pool, C, Words, Texts, F) and then Start in 0 .. C.Len and then C.Len >= Terminator_Len,
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F) and then Done in 0 .. Max_Entries
    is
@@ -1128,10 +1128,10 @@ package body Lw.Links is
    end Walk;
 
    procedure Deviate
-     (C : in out Cursor; Deviations : in out Deviation_Table; Dev_Count : in out Big; Rule_Of : Rule; Index : Big;
+     (C : in out Cursor; Deviations : in out Deviation_Array; Dev_Count : in out Big; Rule_Of : Rule; Index : Big;
       Content : Span)
    with
-     Pre  => Dev_Count in 0 .. Deviations'Length,
+     Pre  => Deviations'First = 0 and then Dev_Count in 0 .. Deviations'Length,
      Post => Dev_Count in 0 .. Deviations'Length and then Same (C'Old, C)
    is
    begin
@@ -1146,12 +1146,12 @@ package body Lw.Links is
 
 
    procedure Library_Words
-     (Pool     : Bytes;
+     (Pool     : Byte_Array;
       C        : Cursor;
       Words_At : Big;
-      Words    : in out Word_Table;
-      Texts    : in out Text_Table;
-      Store    : in out Bytes;
+      Words    : in out Word_Array;
+      Texts    : in out Text_Array;
+      Store    : in out Byte_Array;
       Where    : in out Region_Map;
       F        : in out Fill;
       Ok       : out Boolean)
@@ -1184,23 +1184,23 @@ package body Lw.Links is
    end Library_Words;
 
    procedure Try_Place
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Start      : Cursor;
       Section    : U32;
       Place      : Big;
       Library    : Boolean;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Store      : in out Bytes;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       F          : in out Fill;
-      Deviations : in out Deviation_Table;
+      Deviations : in out Deviation_Array;
       Dev_Count  : in out Big;
       Row        : out Big;
       Stop_At    : out Big;
       Result     : out Outcome)
    with
-     Pre  => Inv (Pool, Start, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
+     Pre  => Deviations'First = 0 and then Inv (Pool, Start, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
        and then Place in Count_Len .. Start.Len and then Start.Len >= Min_Len,
      Post => Fits_Out (Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
    is
@@ -1270,8 +1270,8 @@ package body Lw.Links is
       Result := Decoded;
    end Try_Place;
 
-   function Library_Place (Pool : Bytes; C : Cursor) return Big with
-     Pre  => Fits (Pool'Length, C.Lo, C.Len) and then C.Len >= Min_Len,
+   function Library_Place (Pool : Byte_Array; C : Cursor) return Big with
+     Pre  => Pool'First = 0 and then Fits (Pool'Length, C.Lo, C.Len) and then C.Len >= Min_Len,
      Post => Library_Place'Result = -1 or else Library_Place'Result in Count_Len .. C.Len
    is
       Name_Len : constant Byte_Value := Byte_At (Pool, C, Name_At);
@@ -1290,21 +1290,21 @@ package body Lw.Links is
    end Library_Place;
 
    procedure Decode_At
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       C          : Cursor;
       Section    : U32;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Store      : in out Bytes;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       F          : in out Fill;
-      Deviations : in out Deviation_Table;
+      Deviations : in out Deviation_Array;
       Dev_Count  : in out Big;
       Row        : out Big;
       Stop_At    : out Big;
       Result     : out Outcome)
    with
-     Pre  => Inv (Pool, C, Words, Texts, F) and then C.Len >= Min_Len and then Dev_Count in 0 .. Deviations'Length,
+     Pre  => Deviations'First = 0 and then Inv (Pool, C, Words, Texts, F) and then C.Len >= Min_Len and then Dev_Count in 0 .. Deviations'Length,
      Post => Fits_Out (Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
    is
       Place : Big;
@@ -1324,18 +1324,18 @@ package body Lw.Links is
    end Decode_At;
 
    procedure Decode
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Lo         : Big;
       Len        : Big;
       Section    : U32;
       Known      : Boolean;
       Version    : U32;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Store      : in out Bytes;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       F          : in out Fill;
-      Deviations : in out Deviation_Table;
+      Deviations : in out Deviation_Array;
       Dev_Count  : in out Big;
       Row        : out Big;
       Stop_At    : out Big;
@@ -1354,7 +1354,8 @@ package body Lw.Links is
       Decode_At (Pool, C, Section, Words, Texts, Store, Where, F, Deviations, Dev_Count, Row, Stop_At, Result);
    end Decode;
 
-   function Deviation_For (Deviations : Deviation_Table; Rule_Of : Rule; Row : Big) return Big with
+   function Deviation_For (Deviations : Deviation_Array; Rule_Of : Rule; Row : Big) return Big with
+     Pre => Deviations'First = 0,
      Post => Deviation_For'Result = -1 or else Deviation_For'Result in Deviations'Range
    is
    begin
@@ -1367,15 +1368,15 @@ package body Lw.Links is
    end Deviation_For;
 
    procedure Put_Deviation
-     (Pool       : Bytes;
-      Deviations : Deviation_Table;
+     (Pool       : Byte_Array;
+      Deviations : Deviation_Array;
       Dev        : Big;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then Dev in Deviations'Range,
+     Pre  => Pool'First = 0 and then Deviations'First = 0 and then Sound (S, Marks) and then Dev in Deviations'Range,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Part_At : constant Big := S.Pos;
@@ -1385,16 +1386,16 @@ package body Lw.Links is
    end Put_Deviation;
 
    procedure Put_Texts
-     (Pool   : Bytes;
-      Texts  : Text_Table;
+     (Pool   : Byte_Array;
+      Texts  : Text_Array;
       First  : Big;
       Count  : Big;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
+     Pre  => Pool'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
        and then First + Count <= Texts'Length,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
@@ -1411,15 +1412,15 @@ package body Lw.Links is
    end Put_Texts;
 
    procedure Put_Words
-     (Words  : Word_Table;
+     (Words  : Word_Array;
       First  : Big;
       Count  : Big;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
+     Pre  => Words'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
        and then First + Count <= Words'Length,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
@@ -1434,7 +1435,7 @@ package body Lw.Links is
       end loop;
    end Put_Words;
 
-   procedure Put_Number (Value : U32; Extent : Big; Target : in out Bytes; S : in out Sink) with
+   procedure Put_Number (Value : U32; Extent : Big; Target : in out Byte_Array; S : in out Sink) with
      Pre  => S.Pos in 0 .. Pos_Cap and then Extent in 0 .. Word,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Writing = S'Old.Writing
        and then S.Recording = S'Old.Recording
@@ -1449,20 +1450,20 @@ package body Lw.Links is
 
    procedure Put_Body
      (Sl     : Slot;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
       Value  : U32;
       Extent : U32;
       Content : Span;
       Gone   : Span;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink;
       Stop   : out Boolean)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
    begin
@@ -1512,18 +1513,18 @@ package body Lw.Links is
    procedure Encode_Part
      (K      : Big;
       Start  : Big;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink;
       Stop   : out Boolean)
    with
-     Pre  => Sound (S, Marks) and then K in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then K in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       P       : constant Row_Image := Load (Store, Where, T_Link_Part, K);
@@ -1570,18 +1571,18 @@ package body Lw.Links is
    procedure Encode_Link
      (L      : Big;
       Start  : Big;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink;
       Stop   : out Boolean)
    with
-     Pre  => Sound (S, Marks) and then L in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then L in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Link    : constant Row_Image := Load (Store, Where, T_Link, L);
@@ -1611,14 +1612,14 @@ package body Lw.Links is
 
    procedure Put_Library
      (List   : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Library     : constant Span := Span_Get (List, T_Link_List, Library_F);
@@ -1640,15 +1641,15 @@ package body Lw.Links is
    procedure Put_Count
      (Row        : Big;
       Links      : U32;
-      Pool       : Bytes;
-      Deviations : Deviation_Table;
+      Pool       : Byte_Array;
+      Deviations : Deviation_Array;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink;
       Stop       : out Boolean)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Deviations'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Dev : constant Big := Deviation_For (Deviations, Link_Count, Row);
@@ -1668,15 +1669,15 @@ package body Lw.Links is
 
    procedure Encode
      (Row        : Big;
-      Pool       : Bytes;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Store      : Bytes;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
       Where      : Region_Map;
-      Deviations : Deviation_Table;
+      Deviations : Deviation_Array;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    is
       Start   : constant Big := S.Pos;

@@ -20,7 +20,7 @@ is
 
    Span_Size : constant := 2 * Word_Size;
 
-   subtype Row_Image is Bytes (0 .. Max_Row - 1);
+   subtype Row_Image is Byte_Array (0 .. Max_Row - 1);
 
    Blank : constant Row_Image := [others => 0];
 
@@ -64,13 +64,13 @@ is
 
    function Row_At (Where : Region_Map; T : Stored; R : Length) return Big is (Where (T).First + R * Row_Size (T));
 
-   function Load (Store : Bytes; Where : Region_Map; T : Stored; R : Big) return Row_Image with
+   function Load (Store : Byte_Array; Where : Region_Map; T : Stored; R : Big) return Row_Image with
      Pre => R in 0 .. U32_Last;
 
-   procedure Save (Store : in out Bytes; Where : Region_Map; T : Stored; R : Big; Image : Row_Image) with
+   procedure Save (Store : in out Byte_Array; Where : Region_Map; T : Stored; R : Big; Image : Row_Image) with
      Pre => R in 0 .. U32_Last;
 
-   procedure Append (Store : in out Bytes; Where : in out Region_Map; T : Stored; Image : Row_Image; Ok : out Boolean) with
+   procedure Append (Store : in out Byte_Array; Where : in out Region_Map; T : Stored; Image : Row_Image; Ok : out Boolean) with
      Post => (for all U in Stored => (if U /= T then Where (U) = Where'Old (U)))
        and then Count (Where, T) = Count (Where'Old, T) + (if Ok then 1 else 0);
 
@@ -78,11 +78,11 @@ is
      Pre  => To in 0 .. Count (Where, T),
      Post => Count (Where, T) = To and then (for all U in Stored => (if U /= T then Where (U) = Where'Old (U)));
 
-   procedure From_Words (W : Words; Room : Big; Where : out Region_Map; Ok : out Boolean) with
-     Pre  => W'Length >= Where_Len,
+   procedure From_Words (W : U32_Array; Room : Big; Where : out Region_Map; Ok : out Boolean) with
+     Pre  => W'First = 0 and then W'Length >= Where_Len,
      Post => (if Ok then (for all T in Stored => Placed (Room, Where (T))));
 
-   procedure Counts_To_Words (Where : Region_Map; W : in out Words) with
-     Pre => W'Length >= Where_Len;
+   procedure Counts_To_Words (Where : Region_Map; W : in out U32_Array) with
+     Pre => W'First = 0 and then W'Length >= Where_Len;
 
 end Lw.Store;

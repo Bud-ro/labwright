@@ -9,23 +9,24 @@ package Lw.Declared_Write with
   Always_Terminates
 is
 
-      procedure Put_Int (Target : in out Bytes; S : in out Sink; C : Coding; Value : U32) with
+      procedure Put_Int (Target : in out Byte_Array; S : in out Sink; C : Coding; Value : U32) with
      Pre  => S.Pos in 0 .. Pos_Cap,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
        and then S.Writing = S'Old.Writing;
 
-   procedure Put_Zeros (Target : in out Bytes; S : in out Sink; N : Big) with
+   procedure Put_Zeros (Target : in out Byte_Array; S : in out Sink; N : Big) with
      Pre  => S.Pos in 0 .. Pos_Cap,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
        and then S.Writing = S'Old.Writing;
 
    function Row_Image_Of
-     (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Store : Bytes; Where : Region_Map)
-      return Row_Image;
+     (Child : Table_Id; Row : Big; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map)
+      return Row_Image with
+     Pre => Words'First = 0 and then Texts'First = 0;
 
-   function Has_Row (Child : Table_Id; Row : Big; Words : Word_Table; Texts : Text_Table; Where : Region_Map) return Boolean
+   function Has_Row (Child : Table_Id; Row : Big; Words : Word_Array; Texts : Text_Array; Where : Region_Map) return Boolean
    is
-     (Row >= 0
+     (Words'First = 0 and then Texts'First = 0 and then Row >= 0
       and then (case Child is
                   when T_Word => Row < Words'Length,
                   when T_Text => Row < Texts'Length,
@@ -36,34 +37,34 @@ is
      (L      : Layout;
       T      : Table_Id;
       Image  : Row_Image;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
    procedure Element
      (L      : Layout;
       Child  : Table_Id;
       Row    : Big;
-      Pool   : Bytes;
-      Words  : Word_Table;
-      Texts  : Text_Table;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
 end Lw.Declared_Write;
