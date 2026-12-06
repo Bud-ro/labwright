@@ -703,6 +703,9 @@ is
       Data_Items : in out All_Words;
       Bound      : in out All_Words;
       Pane_Slots : in out Diagram_Calls.All_Pane_Slots;
+      Draw_Slots : in out Diagram_Calls.All_Draw_Slots;
+      Sort_Key   : in out All_Keys;
+      Draws      : in out Diagram_Calls.All_Draws;
       Made       : in out Graph_Calls.Count_Slots;
       State      : out U32)
    with Export, Convention => C, External_Name => "lw_spark_graph";

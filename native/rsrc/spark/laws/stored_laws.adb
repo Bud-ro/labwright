@@ -1,5 +1,6 @@
 with Node_Laws;
 with Pane_Laws;
+with Draw_Laws;
 with Graph_Laws;
 with Interfaces.C; use Interfaces.C;
 with Interfaces.C.Strings;
@@ -623,6 +624,7 @@ package body Stored_Laws is
                                                          & Graph_Laws.Constant_Laws
                                                          & Node_Laws.Node_Laws
                                                          & Node_Laws.Wire_Laws
-                                                         & Pane_Laws.Pane_Laws));
+                                                         & Pane_Laws.Pane_Laws
+                                                         & Draw_Laws.Draw_Laws));
 
 end Stored_Laws;

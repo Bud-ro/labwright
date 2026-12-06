@@ -1497,6 +1497,9 @@ package body Lw.Exports is
       Data_Items : in out All_Words;
       Bound      : in out All_Words;
       Pane_Slots : in out Diagram_Calls.All_Pane_Slots;
+      Draw_Slots : in out Diagram_Calls.All_Draw_Slots;
+      Sort_Key   : in out All_Keys;
+      Draws      : in out Diagram_Calls.All_Draws;
       Made       : in out Graph_Calls.Count_Slots;
       State      : out U32)
    is
@@ -1506,7 +1509,7 @@ package body Lw.Exports is
          Link_Lists, Links, Link_Parts, Texts, Type_Refs, Blocks, Structs, Frames, Paths_Of, Facts, Ref_Rows, Scopes,
          Key, Order, Attach_Of, Dco_Of, Slots, List_A, List_B, Pend, Pairs, Node_Rows, Terms, Wires, Ends, Paths,
          Path_Nodes, Wire_Of, Hidden, Visible, Drawn, Parent, Table, Cover_L, Icon_L, Furn_L, Shell_L, Segs, Controls,
-         Items, Typed, Data_Items, Bound, Pane_Slots, Made, State);
+         Items, Typed, Data_Items, Bound, Pane_Slots, Draw_Slots, Sort_Key, Draws, Made, State);
    end Graph;
 
 end Lw.Exports;

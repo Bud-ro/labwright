@@ -870,6 +870,9 @@ static void diagram_tables(void) {
            nodes[0].frame == LW_NONE && nodes[1].object == 4 && nodes[1].kind == LW_NODE_CONSTANT &&
            nodes[1].what == 0 && nodes[1].frame == LW_NONE && nodes[1].terminals_count == 0);
     EXPECT(nt == 0 && nwr == 0 && ne == 0 && ng == 0 && nc == 0 && np == 0);
+    uint32_t ndr = 1;
+    lw_rows(d, LW_T_DRAW, &ndr);
+    EXPECT(ndr == 0);
   }
   lw_release(d);
   free(img.p);

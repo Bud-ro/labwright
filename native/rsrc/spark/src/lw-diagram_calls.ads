@@ -6,6 +6,7 @@ with Lw.Wire_Work;     use Lw.Wire_Work;
 with Lw.Draw_Hidden;   use Lw.Draw_Hidden;
 with Lw.Nets;          use Lw.Nets;
 with Lw.Place_Heap;    use Lw.Place_Heap;
+with Lw.Draw_Work;     use Lw.Draw_Work;
 
 package Lw.Diagram_Calls with
   Always_Terminates
@@ -28,10 +29,12 @@ is
    subtype All_Type_Refs is Type_Ref_Row_Array (0 .. Last);
    subtype All_Number_Blocks is Number_Block_Row_Array (0 .. Last);
    subtype All_Pane_Slots is Pane_Slot_Row_Array (0 .. Last);
+   subtype All_Draw_Slots is Draw_Slot_Array (0 .. Last);
+   subtype All_Draws is Draw_Row_Array (0 .. Last);
 
    type Diagram_Scratch is
      (Slot_Scratch, Pending_Scratch, Pair_Scratch, Path_Scratch, Path_Node_Scratch, Flag_Scratch, Meeting_Scratch,
-      Heap_Item_Scratch);
+      Heap_Item_Scratch, Draw_Slot_Scratch);
 
    type Caps is record
       Pairs      : U64;
@@ -40,6 +43,7 @@ is
       Segments   : U64;
       Items      : U64;
       Slots      : U64;
+      Draws      : U64;
    end record with
      Convention => C;
 
@@ -103,6 +107,9 @@ is
       Data_Items : in out All_Words;
       Bound      : in out All_Words;
       Pane_Slots : in out All_Pane_Slots;
+      Draw_Slots : in out All_Draw_Slots;
+      Sort_Key   : in out All_Keys;
+      Draws      : in out All_Draws;
       Made       : in out Count_Slots;
       State      : out U32);
 

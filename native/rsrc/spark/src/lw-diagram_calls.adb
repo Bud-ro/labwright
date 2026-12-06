@@ -7,6 +7,8 @@ with Lw.Node_Links;
 with Lw.Wire_Stage;
 with Lw.Controls;
 with Lw.Pane_Links;
+with Lw.Draw_Marks;
+with Lw.Draw_Paint;
 
 package body Lw.Diagram_Calls is
 
@@ -48,6 +50,7 @@ package body Lw.Diagram_Calls is
       Sizes (Diagram_Scratch'Pos (Flag_Scratch)) := Flag_Array'Component_Size / 8;
       Sizes (Diagram_Scratch'Pos (Meeting_Scratch)) := Meeting_Array'Component_Size / 8;
       Sizes (Diagram_Scratch'Pos (Heap_Item_Scratch)) := Heap_Item_Array'Component_Size / 8;
+      Sizes (Diagram_Scratch'Pos (Draw_Slot_Scratch)) := Draw_Slot_Array'Component_Size / 8;
    end Scratch_Sizes;
 
    procedure Graph
@@ -108,6 +111,9 @@ package body Lw.Diagram_Calls is
       Data_Items : in out All_Words;
       Bound      : in out All_Words;
       Pane_Slots : in out All_Pane_Slots;
+      Draw_Slots : in out All_Draw_Slots;
+      Sort_Key   : in out All_Keys;
+      Draws      : in out All_Draws;
       Made       : in out Count_Slots;
       State      : out U32)
    is
@@ -121,11 +127,12 @@ package body Lw.Diagram_Calls is
       C        : Lw.Controls.Control_Counts;
       Slot_Count : Length;
       Slots_Full : Boolean;
+      Draw_Count : Length;
    begin
       State := Invalid_State;
       if not All_Counted (Counts) or else not Counted (Cap.Pairs) or else not Counted (Cap.Path_Nodes)
         or else not Counted (Cap.Meetings) or else not Counted (Cap.Segments) or else not Counted (Cap.Items)
-        or else not Counted (Cap.Slots)
+        or else not Counted (Cap.Slots) or else not Counted (Cap.Draws)
       then
          return;
       end if;
@@ -136,6 +143,7 @@ package body Lw.Diagram_Calls is
          Made (Slot (T_Wire_End)) := 0;
          Made (Slot (T_Wire_Segment)) := 0;
          Made (Slot (T_Control)) := 0;
+         Made (Slot (T_Draw)) := 0;
          Lw.Pane_Links.Pane_Slots
            (Sections (0 .. Top (Counts, T_Section)), Type_Rows (0 .. Top (Counts, T_Type)),
             Pools (0 .. Top (Counts, T_Type_Pool)), Word_Rows (0 .. Top (Counts, T_Word)),
@@ -212,6 +220,25 @@ package body Lw.Diagram_Calls is
       if W.Failed then
          return;
       end if;
+      Lw.Draw_Marks.Prepare
+        (Pool (0 .. Last_Of (Counts (Pool_Slot))), Objects (0 .. N - 1), Facts (0 .. N - 1), Attach_Of (0 .. N - 1),
+         Dco_Of (0 .. N - 1), Predates, Hidden (0 .. N - 1), Wires (0 .. W.Wires - 1), Ends (0 .. W.Ends - 1),
+         Visible (0 .. W.Wires - 1), Draw_Slots (0 .. N - 1), Table (0 .. Last_Of (Cap.Meetings)), Ok);
+      if not Ok then
+         State := Full_State;
+         return;
+      end if;
+      Lw.Draw_Paint.Paint
+        (Pool (0 .. Last_Of (Counts (Pool_Slot))), Objects (0 .. N - 1), Facts (0 .. N - 1), Ref_Rows (0 .. N_Refs - 1),
+         References (0 .. N_Refs - 1), Key (0 .. N - 1), Order (0 .. N - 1), Attach_Of (0 .. N - 1), Predates,
+         Wires (0 .. W.Wires - 1), Ends (0 .. W.Ends - 1), Visible (0 .. W.Wires - 1), Wire_Of (0 .. N - 1),
+         Draw_Slots (0 .. N - 1), Table (0 .. Last_Of (Cap.Meetings)), List_A (0 .. N - 1), Parent (0 .. N - 1),
+         List_B (0 .. N - 1), Sort_Key (0 .. N - 1), Draws (0 .. Last_Of (Cap.Draws)), Draw_Count, Ok);
+      if not Ok then
+         State := Full_State;
+         return;
+      end if;
+      Made (Slot (T_Draw)) := U64 (Draw_Count);
       Lw.Controls.Build
         (Records (0 .. Top (Counts, T_Record)), Pool (0 .. Last_Of (Counts (Pool_Slot))), Objects (0 .. N - 1),
          Facts (0 .. N - 1), Ref_Rows (0 .. N_Refs - 1), References (0 .. N_Refs - 1), Key (0 .. N - 1),
