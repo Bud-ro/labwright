@@ -22,11 +22,11 @@ if total != first:
   [ -s obj/release/proof/left ] || exit 0
 pass 1 --prover=z3 --steps=1000 "$@"
 pass 2 --prover=cvc5 --steps=10000 "$@"
-pass 3 --prover=z3 --steps=20000 "$@"
-pass 4 --prover=altergo --steps=40000 "$@"
+pass 3 --prover=altergo --steps=40000 "$@"
+pass 4 --prover=z3 --steps=20000 "$@"
 pass 5 --prover=cvc5 --steps=20000 "$@"
-pass 6 --prover=z3 --steps=40000 "$@"
-pass 7 --prover=altergo --steps=80000 "$@"
+pass 6 --prover=altergo --steps=80000 "$@"
+pass 7 --prover=z3 --steps=40000 "$@"
 cat obj/release/proof/left
 exit 1
 PINNED
