@@ -645,6 +645,18 @@ is
    procedure Diagram_Scratch_Sizes (Sizes : in out All_Words) with
      Export, Convention => C, External_Name => "lw_spark_diagram_scratch_sizes";
 
+   procedure First_Constant_Caps (Derived_Texts : U64; Caps : out Graph_Calls.Count_Slots) with
+     Export, Convention => C, External_Name => "lw_spark_constant_first_caps";
+
+   procedure Grow_Constant_Caps (Derived_Texts : U64; Caps : in out Graph_Calls.Count_Slots; Ok : out U32) with
+     Export, Convention => C, External_Name => "lw_spark_constant_grow_caps";
+
+   procedure First_Graph_Caps (Objects : U64; Cap : out Diagram_Calls.Caps) with
+     Export, Convention => C, External_Name => "lw_spark_graph_first_caps";
+
+   procedure Grow_Graph_Caps (Cap : in out Diagram_Calls.Caps; Ok : out U32) with
+     Export, Convention => C, External_Name => "lw_spark_graph_grow_caps";
+
    procedure Graph
      (Counts     : Graph_Calls.Count_Slots;
       Cap        : Diagram_Calls.Caps;

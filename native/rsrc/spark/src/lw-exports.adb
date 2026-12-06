@@ -11,6 +11,7 @@ with Lw.Edit_Order;
 with Lw.Type_Write;
 with Lw.Declared;
 with Lw.Sorting;
+with Lw.Constant_Caps;
 with Lw.Store;
 
 package body Lw.Exports is
@@ -1433,6 +1434,30 @@ package body Lw.Exports is
          Scopes, Key, Order, Controls, Items, Typed, Elements, Dims, Parts, Rows, Dims_Out, Parts_Out, Prefix, Texts_Out,
          Paths_Of, Made, State);
    end Constants;
+
+   procedure First_Constant_Caps (Derived_Texts : U64; Caps : out Graph_Calls.Count_Slots) is
+   begin
+      Lw.Constant_Caps.First_Caps (Derived_Texts, Caps);
+   end First_Constant_Caps;
+
+   procedure Grow_Constant_Caps (Derived_Texts : U64; Caps : in out Graph_Calls.Count_Slots; Ok : out U32) is
+      Grown : Boolean;
+   begin
+      Lw.Constant_Caps.Grow_Caps (Derived_Texts, Caps, Grown);
+      Ok := (if Grown then 1 else 0);
+   end Grow_Constant_Caps;
+
+   procedure First_Graph_Caps (Objects : U64; Cap : out Diagram_Calls.Caps) is
+   begin
+      Diagram_Calls.First_Caps (Objects, Cap);
+   end First_Graph_Caps;
+
+   procedure Grow_Graph_Caps (Cap : in out Diagram_Calls.Caps; Ok : out U32) is
+      Grown : Boolean;
+   begin
+      Diagram_Calls.Grow_Caps (Cap, Grown);
+      Ok := (if Grown then 1 else 0);
+   end Grow_Graph_Caps;
 
    procedure Diagram_Scratch_Sizes (Sizes : in out All_Words) is
    begin

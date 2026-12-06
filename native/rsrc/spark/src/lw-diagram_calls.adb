@@ -76,6 +76,28 @@ package body Lw.Diagram_Calls is
       end loop;
    end Shift_Items;
 
+   First_Cap : constant := 1024;
+   Growth : constant := 2;
+
+   function Grown (C : U64) return U64 is (if C <= U32_Last / Growth then C * Growth else C);
+
+   procedure First_Caps (Objects : U64; Cap : out Caps) is
+   begin
+      Cap := (Pairs => U64'Max (Objects, 1), Path_Nodes => First_Cap, Meetings => First_Cap, Segments => First_Cap,
+              Items => First_Cap, Slots => First_Cap, Draws => First_Cap);
+   end First_Caps;
+
+   procedure Grow_Caps (Cap : in out Caps; Ok : out Boolean) is
+   begin
+      Ok := Cap.Pairs <= U32_Last / Growth and then Cap.Path_Nodes <= U32_Last / Growth
+        and then Cap.Meetings <= U32_Last / Growth and then Cap.Segments <= U32_Last / Growth
+        and then Cap.Items <= U32_Last / Growth and then Cap.Slots <= U32_Last / Growth
+        and then Cap.Draws <= U32_Last / Growth;
+      Cap := (Pairs => Grown (Cap.Pairs), Path_Nodes => Grown (Cap.Path_Nodes), Meetings => Grown (Cap.Meetings),
+              Segments => Grown (Cap.Segments), Items => Grown (Cap.Items), Slots => Grown (Cap.Slots),
+              Draws => Grown (Cap.Draws));
+   end Grow_Caps;
+
    procedure Scratch_Sizes (Sizes : in out All_Words) is
    begin
       Sizes (Diagram_Scratch'Pos (Slot_Scratch)) := Slot_Array'Component_Size / 8;

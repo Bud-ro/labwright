@@ -50,6 +50,10 @@ is
 
    procedure Scratch_Sizes (Sizes : in out All_Words);
 
+   procedure First_Caps (Objects : U64; Cap : out Caps);
+
+   procedure Grow_Caps (Cap : in out Caps; Ok : out Boolean);
+
    procedure Graph
      (Counts     : Count_Slots;
       Cap        : Caps;
