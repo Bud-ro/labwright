@@ -312,6 +312,7 @@ is
       Where            : All_Words;
       Sec_At           : in out All_Words;
       Marks            : in out All_Extents;
+      Spare            : in out All_Extents;
       Mark_Cap         : U64;
       Mark_Count       : in out U64;
       State            : out U32)

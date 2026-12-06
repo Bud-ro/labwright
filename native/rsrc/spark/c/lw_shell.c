@@ -94,8 +94,8 @@ extern void lw_spark_declared_extents(const lw_section *sections, uint64_t secti
                                       uint64_t text_count, const lw_type_pool *pools, uint64_t pool_count,
                                       uint32_t *type_dev, const lw_deviation *deviations, uint64_t deviation_count,
                                       const uint8_t *pool, uint64_t pool_len, const uint8_t *store, uint64_t store_len,
-                                      const uint32_t *where, uint32_t *sec_at, lw_extent *marks, uint64_t mark_cap,
-                                      uint64_t *mark_count, uint32_t *state);
+                                      const uint32_t *where, uint32_t *sec_at, lw_extent *marks, lw_extent *spare,
+                                      uint64_t mark_cap, uint64_t *mark_count, uint32_t *state);
 extern void lw_spark_validate_typed(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
                                     uint64_t deviation_count, const lw_type *types, uint64_t type_count,
                                     const lw_word *words, uint64_t word_count, const lw_text *texts,
@@ -1557,7 +1557,7 @@ static block *compute_extents(const lw_doc *doc) {
   for (uint16_t t = STORED_FIRST; t < STORED_FIRST + STORED_COUNT; t++) cap += count_of(doc, t);
   store sto;
   uint32_t *w = store_of(doc, &sto) ? malloc(words * sizeof *w) : NULL;
-  lw_extent *marks = malloc((size_t)cap * sizeof *marks);
+  lw_extent *marks = malloc(2 * (size_t)cap * sizeof *marks);
   emit_ext e;
   memset(&e, 0, sizeof e);
   block *out = NULL;
@@ -1581,7 +1581,8 @@ static block *compute_extents(const lw_doc *doc) {
                                   rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD), rows_of(doc, LW_T_TEXT),
                                   count_of(doc, LW_T_TEXT), rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL),
                                   type_dev, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), pool_bytes(doc),
-                                  pool_len(doc), sto.bytes, sto.len, sto.where, e.at, marks, cap, &count, &state);
+                                  pool_len(doc), sto.bytes, sto.len, sto.where, e.at, marks, marks + cap, cap, &count,
+                                  &state);
       if (state == EMIT_OK) {
         void *fitted_marks = count ? realloc(marks, (size_t)count * sizeof *marks) : NULL;
         if (count && fitted_marks) marks = fitted_marks;

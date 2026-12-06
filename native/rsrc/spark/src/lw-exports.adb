@@ -10,7 +10,7 @@ with Lw.Validate;
 with Lw.Edit_Order;
 with Lw.Type_Write;
 with Lw.Declared;
-with Lw.Sorting;
+with Lw.Mark_Sort;
 with Lw.Constant_Caps;
 with Lw.Store;
 
@@ -1083,6 +1083,7 @@ package body Lw.Exports is
       Where            : All_Words;
       Sec_At           : in out All_Words;
       Marks            : in out All_Extents;
+      Spare            : in out All_Extents;
       Mark_Cap         : U64;
       Mark_Count       : in out U64;
       State            : out U32)
@@ -1133,7 +1134,7 @@ package body Lw.Exports is
       if not Ok then
          return;
       end if;
-      Lw.Sorting.Sort_Extents (Marks (0 .. Last_Of (Mark_Cap)), Count);
+      Lw.Mark_Sort.Sort (Marks (0 .. Last_Of (Mark_Cap)), Spare (0 .. Last_Of (Mark_Cap)), Count);
       Mark_Count := U64 (Count);
       State := Emit_Code (Lw.Emit.Ok);
    end Declared_Extents;
