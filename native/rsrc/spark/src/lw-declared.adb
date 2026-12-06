@@ -237,6 +237,48 @@ package body Lw.Declared is
       end loop;
    end Restore;
 
+   function Within
+     (Types : Type_Table; Words : Word_Table; Texts : Text_Table; Deviations : Deviation_Table; Pend_Row : Lw.Words;
+      Pools : Pool_Table; Faults : Fault_Table; Counts : Tables; Typed : Typed_Counts) return Boolean
+   is
+     (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+      and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+      and then Counts.Pending_Count <= Pend_Row'Length
+      and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length);
+
+   procedure Echo_Check
+     (Probe      : Section_Row;
+      Pool       : Bytes;
+      Lo         : Big;
+      Len        : Big;
+      Words      : Word_Table;
+      Texts      : Text_Table;
+      Store      : Bytes;
+      Where      : Region_Map;
+      Types      : Type_Table;
+      Deviations : Deviation_Table;
+      Type_Dev   : Lw.Words;
+      Pools      : Pool_Table;
+      Echo       : in out Bytes;
+      Diff       : out Big;
+      Same       : out Boolean)
+   with
+     Pre => Fits (Pool'Length, Lo, Len) and then Len <= Echo'Length
+   is
+      S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+   begin
+      Encode_Body
+        (Probe, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, 0, Echo (0 .. Len - 1), No_Marks, S);
+      Diff := 0;
+      while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Pool (Lo + Diff) loop
+         pragma Loop_Invariant (Diff in 0 .. Len - 1);
+         pragma Loop_Variant (Increases => Diff);
+         Diff := Diff + 1;
+      end loop;
+      Same := S.Ok and then S.Pos = Len and then Diff = Len and then No_Marks (0).Len = 0;
+   end Echo_Check;
+
    procedure Try_Link
      (Sections : in out Section_Table;
       Opaques : Opaque_Table;
@@ -285,9 +327,8 @@ package body Lw.Declared is
       Stop     : Big;
       Result   : Lw.Links.Outcome;
       V        : constant Version_Context := Governing (Sections, R, Own, File_Kind, Inner);
-      S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
       Diff     : Big;
+      Same     : Boolean;
       Probe    : Section_Row;
    begin
       if State /= Ok or else Head >= Typed.Opaques or else Head >= Dropped'Length then
@@ -329,17 +370,11 @@ package body Lw.Declared is
       Probe := Sections (R);
       Probe.Body_Table := Code (T_Link_List);
       Probe.Head := U32 (Row);
-      Encode_Body
-        (Probe, Pool, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
+      Echo_Check
+        (Probe, Pool, Lo, Len, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
          Types (0 .. Counts.Type_Count - 1), Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
-         Pools (0 .. Typed.Pools - 1), 0, Echo (0 .. Len - 1), No_Marks, S);
-      Diff := 0;
-      while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Pool (Lo + Diff) loop
-         pragma Loop_Invariant (Diff in 0 .. Len - 1);
-         pragma Loop_Variant (Increases => Diff);
-         Diff := Diff + 1;
-      end loop;
-      if not S.Ok or else S.Pos /= Len or else Diff /= Len or else No_Marks (0).Len /= 0 then
+         Pools (0 .. Typed.Pools - 1), Echo, Diff, Same);
+      if not Same then
          Restore (Where, Saved);
          Counts := Mark;
          Add_Fault (Faults, Typed, R, Diff, Reencode_Differs, State);
@@ -354,6 +389,175 @@ package body Lw.Declared is
    end Try_Link;
 
 
+
+   procedure Pool_Branch
+     (Data       : Bytes;
+      Lo         : Big;
+      R          : Big;
+      Inline     : Boolean;
+      Mark       : Tables;
+      Types      : in out Type_Table;
+      Words      : in out Word_Table;
+      Texts      : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row   : in out Lw.Words;
+      Pend_At    : in out Lw.Words;
+      Pend_End   : in out Lw.Words;
+      Type_Dev   : in out Lw.Words;
+      Pools      : in out Pool_Table;
+      Store      : in out Bytes;
+      Where      : in out Region_Map;
+      Counts     : in out Tables;
+      Typed      : in out Typed_Counts;
+      State      : in out Status;
+      Row        : out Big;
+      Fault      : out Boolean)
+   with
+     Pre  => Lo in 0 .. U32_Last and then Data'Length <= U32_Last - Lo and then R in 0 .. U32_Last
+       and then Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Typed.Pools <= Pools'Length,
+     Post => Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Typed.Pools <= Pools'Length and then Typed.Faults = Typed'Old.Faults
+       and then Typed.Opaques = Typed'Old.Opaques
+   is
+      New_Pool : Type_Pool_Row;
+      Image    : Row_Image;
+      Added    : Boolean;
+   begin
+      Row := 0;
+      Counts.Pending_Count := 0;
+      Decode_Pool
+        (Data, Lo, U32 (R), (if Inline then Inline_Grammar else Pool_Grammar), Types, Words,
+         Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, New_Pool, Fault, State);
+      if State /= Ok then
+         return;
+      end if;
+      if Fault then
+         return;
+      end if;
+      if Typed.Pools >= Pools'Length or else Counts.Type_Count > Type_Dev'Length
+        or else Counts.Type_Count < Mark.Type_Count or else Counts.Deviation_Count < Mark.Deviation_Count
+      then
+         State := No_Room;
+         return;
+      end if;
+      Pools (Typed.Pools) := New_Pool;
+      Typed.Pools := Typed.Pools + 1;
+      for T in Mark.Type_Count .. Counts.Type_Count - 1 loop
+         Type_Dev (T) := None;
+      end loop;
+      for D in Mark.Deviation_Count .. Counts.Deviation_Count - 1 loop
+         if Deviations (D).Rule = Code (Type_Length) and then Big (Deviations (D).Row) < Counts.Type_Count
+           and then Big (Deviations (D).Row) >= Mark.Type_Count
+         then
+            Type_Dev (Big (Deviations (D).Row)) := U32 (D);
+         end if;
+      end loop;
+      Image := Blank;
+      Set_Field (Image, T_Type_Ref, Section_Slot, U32 (R));
+      Set_Field (Image, T_Type_Ref, Form_Slot, Form_Code (Type_Ref_Form'Pos (Pool_Form)));
+      Set_Field (Image, T_Type_Ref, Ref_Pool_Slot, U32 (Typed.Pools - 1));
+      Row := Count (Where, T_Type_Ref);
+      Append (Store, Where, T_Type_Ref, Image, Added);
+      if not Added then
+         State := No_Room;
+         return;
+      end if;
+   end Pool_Branch;
+
+   type Decoded_As is (Kept, Left, Undone, Unpooled);
+
+   procedure Decode_Section
+     (Tag        : U32;
+      R          : Big;
+      V          : Version_Context;
+      Pool       : Bytes;
+      Lo         : Big;
+      Len        : Big;
+      Scratch    : in out Bytes;
+      Types      : in out Type_Table;
+      Words      : in out Word_Table;
+      Texts      : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row   : in out Lw.Words;
+      Pend_At    : in out Lw.Words;
+      Pend_End   : in out Lw.Words;
+      Type_Dev   : in out Lw.Words;
+      Pools      : in out Pool_Table;
+      Store      : in out Bytes;
+      Where      : in out Region_Map;
+      Counts     : in out Tables;
+      Typed      : in out Typed_Counts;
+      State      : in out Status;
+      Steps      : in out Step_Count;
+      Head_T     : out Table_Id;
+      Row        : out Big;
+      Verdict    : out Decoded_As)
+   with
+     Pre  => R in 0 .. U32_Last and then Fits (Pool'Length, Lo, Len) and then Len <= Scratch'Length
+       and then Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Typed.Pools <= Pools'Length,
+     Post => Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Typed.Pools <= Pools'Length and then Typed.Faults = Typed'Old.Faults
+       and then Typed.Opaques = Typed'Old.Opaques
+   is
+      Mark   : constant Tables := Counts;
+      F      : Fill := (Words => Counts.Word_Count, Texts => Counts.Text_Count);
+      Result : Outcome;
+      Inline : Boolean;
+      Fault  : Boolean;
+   begin
+      Verdict := Left;
+      Decode (Tag, Pool, Lo, Len, U32 (R), V, Words, Texts, Store, Where, F, Head_T, Row, Result, Inline);
+      Counts.Word_Count := F.Words;
+      Counts.Text_Count := F.Texts;
+      case Result is
+         when Unknown_Tag =>
+            return;
+         when No_Room =>
+            State := No_Room;
+            return;
+         when Faulted =>
+            Verdict := Undone;
+            return;
+         when Needs_Pool =>
+            for I in 0 .. Len - 1 loop
+               Scratch (I) := Pool (Lo + I);
+            end loop;
+            Pool_Branch
+              (Scratch (0 .. Len - 1), Lo, R, Inline, Mark, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+               Type_Dev, Pools, Store, Where, Counts, Typed, State, Row, Fault);
+            if State /= Ok then
+               return;
+            end if;
+            if Fault then
+               Verdict := Unpooled;
+               return;
+            end if;
+            Head_T := T_Type_Ref;
+         when Needs_Walk =>
+            for I in 0 .. Len - 1 loop
+               Scratch (I) := Pool (Lo + I);
+            end loop;
+            Lw.Bare_Tags.Decode
+              (Scratch (0 .. Len - 1), Pool,
+               (Base => Lo, Section => U32 (R), Diagram => Tag = Bdts, Version => V.Value), Types, Words,
+               Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Steps, Store, Where, Row, Result);
+            case Result is
+               when No_Room =>
+                  State := No_Room;
+                  return;
+               when Decoded =>
+                  Head_T := T_Tag_Store;
+               when others =>
+                  Verdict := Undone;
+                  return;
+            end case;
+         when Decoded =>
+            null;
+      end case;
+      Verdict := Kept;
+   end Decode_Section;
 
    procedure Try_Declared
      (Sections : in out Section_Table;
@@ -384,16 +588,10 @@ package body Lw.Declared is
       R : Big)
    with
      Pre  => R in Sections'Range
-       and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
-       and then Pend_End'Length = Pend_Row'Length
-       and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
+       and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
-     Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-       and then Counts.Pending_Count <= Pend_Row'Length
-       and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
+     Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Typed.Opaques = Typed'Old.Opaques
    is
       Head     : constant Big := Big (Sections (R).Head);
@@ -403,18 +601,11 @@ package body Lw.Declared is
       Mark     : constant Tables := Counts;
       Pools_0  : constant Length := Typed.Pools;
       Saved    : Marks_Of;
-      F        : Fill;
       Head_T   : Table_Id;
       Row      : Big;
-      Result   : Outcome;
-      Inline   : Boolean;
-      Fault    : Boolean;
-      New_Pool : Type_Pool_Row;
-      Image    : Row_Image;
-      Added    : Boolean;
-      S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+      Verdict  : Decoded_As;
       Diff     : Big;
+      Same     : Boolean;
       Probe    : Section_Row;
       V        : constant Version_Context := Governing (Sections, R, Own, File_Kind, Inner);
    begin
@@ -431,87 +622,22 @@ package body Lw.Declared is
       for T in Stored loop
          Saved (T) := Count (Where, T);
       end loop;
-      F := (Words => Counts.Word_Count, Texts => Counts.Text_Count);
-      Decode (Sections (R).Tag, Pool, Lo, Len, U32 (R), V, Words, Texts, Store, Where, F, Head_T, Row, Result, Inline);
-      Counts.Word_Count := F.Words;
-      Counts.Text_Count := F.Texts;
-      case Result is
-         when Unknown_Tag =>
+      Decode_Section
+        (Sections (R).Tag, R, V, Pool, Lo, Len, Scratch, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+         Type_Dev, Pools, Store, Where, Counts, Typed, State, Steps, Head_T, Row, Verdict);
+      case Verdict is
+         when Left =>
             return;
-         when No_Room =>
-            State := No_Room;
-            return;
-         when Faulted =>
+         when Undone =>
             Restore (Where, Saved);
             Counts := Mark;
             Add_Fault (Faults, Typed, R, 0, Declared_Undecoded, State);
             return;
-         when Needs_Pool =>
-            for I in 0 .. Len - 1 loop
-               Scratch (I) := Pool (Lo + I);
-            end loop;
-            Counts.Pending_Count := 0;
-            Decode_Pool
-              (Scratch (0 .. Len - 1), Lo, U32 (R), (if Inline then Inline_Grammar else Pool_Grammar), Types, Words,
-               Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, New_Pool, Fault, State);
-            if State /= Ok then
-               return;
-            end if;
-            if Fault then
-               Counts := Mark;
-               Add_Fault (Faults, Typed, R, 0, Declared_Undecoded, State);
-               return;
-            end if;
-            if Typed.Pools >= Pools'Length or else Counts.Type_Count > Type_Dev'Length
-              or else Counts.Type_Count < Mark.Type_Count or else Counts.Deviation_Count < Mark.Deviation_Count
-            then
-               State := No_Room;
-               return;
-            end if;
-            Pools (Typed.Pools) := New_Pool;
-            Typed.Pools := Typed.Pools + 1;
-            for T in Mark.Type_Count .. Counts.Type_Count - 1 loop
-               Type_Dev (T) := None;
-            end loop;
-            for D in Mark.Deviation_Count .. Counts.Deviation_Count - 1 loop
-               if Deviations (D).Rule = Code (Type_Length) and then Big (Deviations (D).Row) < Counts.Type_Count
-                 and then Big (Deviations (D).Row) >= Mark.Type_Count
-               then
-                  Type_Dev (Big (Deviations (D).Row)) := U32 (D);
-               end if;
-            end loop;
-            Image := Blank;
-            Set_Field (Image, T_Type_Ref, Section_Slot, U32 (R));
-            Set_Field (Image, T_Type_Ref, Form_Slot, Form_Code (Type_Ref_Form'Pos (Pool_Form)));
-            Set_Field (Image, T_Type_Ref, Ref_Pool_Slot, U32 (Typed.Pools - 1));
-            Row := Count (Where, T_Type_Ref);
-            Append (Store, Where, T_Type_Ref, Image, Added);
-            if not Added then
-               State := No_Room;
-               return;
-            end if;
-            Head_T := T_Type_Ref;
-         when Needs_Walk =>
-            for I in 0 .. Len - 1 loop
-               Scratch (I) := Pool (Lo + I);
-            end loop;
-            Lw.Bare_Tags.Decode
-              (Scratch (0 .. Len - 1), Pool,
-               (Base => Lo, Section => U32 (R), Diagram => Sections (R).Tag = Bdts, Version => V.Value), Types, Words,
-               Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Steps, Store, Where, Row, Result);
-            case Result is
-               when No_Room =>
-                  State := No_Room;
-                  return;
-               when Decoded =>
-                  Head_T := T_Tag_Store;
-               when others =>
-                  Restore (Where, Saved);
-                  Counts := Mark;
-                  Add_Fault (Faults, Typed, R, 0, Declared_Undecoded, State);
-                  return;
-            end case;
-         when Decoded =>
+         when Unpooled =>
+            Counts := Mark;
+            Add_Fault (Faults, Typed, R, 0, Declared_Undecoded, State);
+            return;
+         when Kept =>
             null;
       end case;
       if Row not in 0 .. U32_Last then
@@ -521,17 +647,11 @@ package body Lw.Declared is
       Probe := Sections (R);
       Probe.Body_Table := Code (Head_T);
       Probe.Head := U32 (Row);
-      Encode_Body
-        (Probe, Pool, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
+      Echo_Check
+        (Probe, Pool, Lo, Len, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
          Types (0 .. Counts.Type_Count - 1), Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
-         Pools (0 .. Typed.Pools - 1), 0, Echo (0 .. Len - 1), No_Marks, S);
-      Diff := 0;
-      while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Pool (Lo + Diff) loop
-         pragma Loop_Invariant (Diff in 0 .. Len - 1);
-         pragma Loop_Variant (Increases => Diff);
-         Diff := Diff + 1;
-      end loop;
-      if not S.Ok or else S.Pos /= Len or else Diff /= Len or else No_Marks (0).Len /= 0 then
+         Pools (0 .. Typed.Pools - 1), Echo, Diff, Same);
+      if not Same then
          Restore (Where, Saved);
          Counts := Mark;
          Typed.Pools := Pools_0;
@@ -549,15 +669,6 @@ package body Lw.Declared is
    begin
       Version := [(if Own.Known then 1 else 0), Own.Value];
    end Put_Version;
-
-   function Within
-     (Types : Type_Table; Words : Word_Table; Texts : Text_Table; Deviations : Deviation_Table; Pend_Row : Lw.Words;
-      Pools : Pool_Table; Faults : Fault_Table; Counts : Tables; Typed : Typed_Counts) return Boolean
-   is
-     (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-      and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-      and then Counts.Pending_Count <= Pend_Row'Length
-      and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length);
 
    procedure Link_Pass
      (Sections : in out Section_Table;
@@ -675,9 +786,8 @@ package body Lw.Declared is
       Row      : Big;
       Stop     : Big;
       Result   : Lw.Data_Space.Outcome;
-      S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
       Diff     : Big;
+      Same     : Boolean;
       Probe    : Section_Row;
    begin
       if State /= Ok or else Head >= Typed.Opaques or else Head >= Dropped'Length then
@@ -724,17 +834,11 @@ package body Lw.Declared is
       Probe := Sections (R);
       Probe.Body_Table := Code (T_Data_Space);
       Probe.Head := U32 (Row);
-      Encode_Body
-        (Probe, Pool, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
+      Echo_Check
+        (Probe, Pool, Lo, Len, Words (0 .. Counts.Word_Count - 1), Texts (0 .. Counts.Text_Count - 1), Store, Where,
          Types (0 .. Counts.Type_Count - 1), Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
-         Pools (0 .. Typed.Pools - 1), 0, Echo (0 .. Len - 1), No_Marks, S);
-      Diff := 0;
-      while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Pool (Lo + Diff) loop
-         pragma Loop_Invariant (Diff in 0 .. Len - 1);
-         pragma Loop_Variant (Increases => Diff);
-         Diff := Diff + 1;
-      end loop;
-      if not S.Ok or else S.Pos /= Len or else Diff /= Len or else No_Marks (0).Len /= 0 then
+         Pools (0 .. Typed.Pools - 1), Echo, Diff, Same);
+      if not Same then
          Restore (Where, Saved);
          Counts := Mark;
          Add_Fault (Faults, Typed, R, Diff, Reencode_Differs, State);
