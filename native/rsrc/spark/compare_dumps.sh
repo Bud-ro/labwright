@@ -10,11 +10,11 @@ work=${TMPDIR:-/tmp}/lw_compare_dumps.$$
 mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
-whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record"}
+whole=${WHOLE:-"file heap record item type_map type_map_entry heap_types data_space data_slot link_list link link_part text_block number_block digest version save_record history font_table font type_ref icon image picture picture_chunk code tag_store tag_entry print metafile metafile_record text_record"}
 prefix=${PREFIX:-"word text type_pool type"}
 by_table="section deviation extent fault"
 rules=${RULES:-"0 1 2 3 4 5 6 7 8 9 10 11"}
-reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 14 15 16 17 21"}
+reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21"}
 
 (cd "$zig_root/zig" && "$zig" build -Doptimize=ReleaseFast)
 cc -std=c11 -O2 -I"$zig_root/include" "$zig_root/conformance/conformance.c" "$zig_root/zig/zig-out/lib/liblabwright_rsrc.a" -ldeflate -o "$work/zig_suite"

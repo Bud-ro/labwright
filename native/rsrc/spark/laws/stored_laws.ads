@@ -37,7 +37,7 @@ package Stored_Laws is
    Pins_Deviations_By_Rule : constant String :=
      "reserved_words=28;descriptor_word16=1876;type_length=38844";
    Pins_Faults_By_Reason : constant String :=
-     "heap_unknown_lead=39;heap_close_mismatch=2;link_undecoded=3;declared_undecoded=1491";
+     "heap_unknown_lead=39;heap_close_mismatch=2;link_undecoded=3;data_space_no_context=1";
    Pins_Records_By_Shape : constant String :=
      "record_object=6136822;record_list=6298829;record_number=24623315;record_bytes=4590290" &
      ";record_reference=3120464;record_token=49";
@@ -57,14 +57,14 @@ package Stored_Laws is
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=13677;deviation=40748;word=4617211;text=435948" &
+     "file=10217;section=392511;opaque=6656;deviation=40748;word=4617211;text=435948" &
      ";heap=20134;record=44769769;item=6318197;type_pool=11108;type=752096;type_map=10818" &
-     ";type_map_entry=567037;heap_types=10147;data_space=0;data_slot=0;link_list=35969" &
+     ";type_map_entry=567037;heap_types=10147;data_space=5530;data_slot=64432;link_list=35969" &
      ";link=107371;link_part=883399;text_block=18761;number_block=83091;digest=23460" &
      ";version=32029;save_record=10147;history=10147;font_table=10147;font=52011" &
      ";type_ref=25215;icon=26561;image=19003;picture=19903;picture_chunk=55201;code=10341" &
-     ";tag_store=7783;tag_entry=18310;print=4122;metafile=11;metafile_record=228" &
-     ";text_record=6338;fault=1535;object=0;reference=0;node=0;terminal=0;wire=0;wire_end=0" &
+     ";tag_store=9274;tag_entry=22070;print=4122;metafile=11;metafile_record=228" &
+     ";text_record=6338;fault=45;object=0;reference=0;node=0;terminal=0;wire=0;wire_end=0" &
      ";wire_segment=0;structure=0;frame=0;case_range=0;constant=0;control=0;draw=0" &
      ";derived_word=0;derived_text=0;link_name=0;link_path=0;type_view=0;type_member=0" &
      ";pane_slot=0;summary=0;utf8_text=0;coverage=0;object_text=0;label=0;text_run=0";
