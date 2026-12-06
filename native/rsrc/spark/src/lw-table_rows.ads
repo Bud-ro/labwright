@@ -7,8 +7,8 @@ is
 
    type I16 is new Interfaces.Integer_16;
    type I64 is new Interfaces.Integer_64;
-   type F32 is new Interfaces.IEEE_Float_32;
-   type F64 is new Interfaces.IEEE_Float_64;
+   type F32_Bits is mod 2 ** 32;
+   type F64_Bits is mod 2 ** 64;
 
    type Text_Block_Row is record
       Section     : U32;
@@ -432,12 +432,12 @@ is
       One4                          : U32;
       Zero16                        : U32;
       Zero24                        : U32;
-      Pixels_Per_Point              : F32;
-      Margin_Top                    : F32;
-      Margin_Left                   : F32;
-      Margin_Bottom                 : F32;
-      Margin_Right                  : F32;
-      Half116                       : F32;
+      Pixels_Per_Point              : F32_Bits;
+      Margin_Top                    : F32_Bits;
+      Margin_Left                   : F32_Bits;
+      Margin_Bottom                 : F32_Bits;
+      Margin_Right                  : F32_Bits;
+      Half116                       : F32_Bits;
       Printable_Height_Pixels       : U16;
       Printable_Width_Pixels        : U16;
       Printable_Height_Points       : U16;
@@ -964,7 +964,7 @@ is
       Reserved       : U16;
       First_Shown    : U32;
       Integer        : I64;
-      Number         : F64;
+      Number         : F64_Bits;
       Text           : Span;
       Raw            : Span;
       Label          : Span;
@@ -1020,8 +1020,8 @@ is
       Items_First      : U32;
       Items_Count      : U32;
       Diagram_Terminal : U32;
-      Minimum          : F64;
-      Maximum          : F64;
+      Minimum          : F64_Bits;
+      Maximum          : F64_Bits;
    end record with
      Convention => C;
 

@@ -1361,4 +1361,77 @@ package body Lw.Exports is
          Link_Texts, Link_Text_Count, Summary_Out, Texts_Out, Text_Cap, Text_Made, State);
    end Summary;
 
+   procedure Graph_Scratch_Sizes (Sizes : in out All_Words) is
+   begin
+      Graph_Calls.Scratch_Sizes (Sizes);
+   end Graph_Scratch_Sizes;
+
+   procedure Structures
+     (Counts     : Graph_Calls.Count_Slots;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Frame_List : in out All_Words;
+      Sel        : in out Graph_Calls.All_Selectors;
+      Strings    : in out Graph_Calls.All_Pool_Strings;
+      Frame_Of   : in out All_Words;
+      Structs    : in out Graph_Calls.All_Structures;
+      Frames     : in out Graph_Calls.All_Frames;
+      Ranges     : in out Graph_Calls.All_Ranges;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   is
+   begin
+      Graph_Calls.Structures
+        (Counts, Sections, Heaps, Records, Pool, Objects, References, Facts, Ref_Rows, Scopes, Key, Order,
+         Frame_List, Sel, Strings, Frame_Of, Structs, Frames, Ranges, Made, State);
+   end Structures;
+
+   procedure Constants
+     (Counts     : Graph_Calls.Count_Slots;
+      Caps       : Graph_Calls.Count_Slots;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Type_Rows  : All_Types;
+      Word_Rows  : All_Word_Rows;
+      Pools      : All_Pools;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Controls   : in out Graph_Calls.All_Controls;
+      Items      : in out All_Text_Rows;
+      Typed      : in out All_Words;
+      Elements   : in out Graph_Calls.All_Constants;
+      Dims       : in out All_Word_Rows;
+      Parts      : in out All_Text_Rows;
+      Rows       : in out Graph_Calls.All_Constants;
+      Dims_Out   : in out All_Word_Rows;
+      Parts_Out  : in out All_Text_Rows;
+      Prefix     : All_Text_Rows;
+      Texts_Out  : in out All_Text_Rows;
+      Paths_Of   : in out Graph_Calls.All_Node_Paths;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   is
+   begin
+      Graph_Calls.Constants
+        (Counts, Caps, Sections, Heaps, Records, Pool, Objects, References, Type_Rows, Word_Rows, Pools, Facts, Ref_Rows,
+         Scopes, Key, Order, Controls, Items, Typed, Elements, Dims, Parts, Rows, Dims_Out, Parts_Out, Prefix, Texts_Out,
+         Paths_Of, Made, State);
+   end Constants;
+
 end Lw.Exports;

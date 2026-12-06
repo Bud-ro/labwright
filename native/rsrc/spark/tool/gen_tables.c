@@ -56,8 +56,8 @@ static const char *ada_type(const lw_field *f) {
     case LW_I16: return "I16";
     case LW_I32: return "I32";
     case LW_I64: return "I64";
-    case LW_F32: return "F32";
-    case LW_F64: return "F64";
+    case LW_F32: return "F32_Bits";
+    case LW_F64: return "F64_Bits";
     case LW_SPAN: case LW_UNDECODED: case LW_TEXT: return "Span";
     case LW_CODE: return f->size == 1 ? "U8" : f->size == 2 ? "U16" : "U32";
     default: return "U32";
@@ -114,7 +114,7 @@ static void components(FILE *out, const lw_table_info *info, int decl) {
 static void rows_spec(FILE *out) {
   fputs("with Interfaces;\nwith Lw.Rows; use Lw.Rows;\n\npackage Lw.Table_Rows with\n  Pure\nis\n\n"
         "   type I16 is new Interfaces.Integer_16;\n   type I64 is new Interfaces.Integer_64;\n"
-        "   type F32 is new Interfaces.IEEE_Float_32;\n   type F64 is new Interfaces.IEEE_Float_64;\n",
+        "   type F32_Bits is mod 2 ** 32;\n   type F64_Bits is mod 2 ** 64;\n",
         out);
   for (uint16_t t = 0; t < lw_table_count(); t++) {
     if (!generated(t)) continue;

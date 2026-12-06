@@ -6,6 +6,7 @@ with Lw.Typed; use Lw.Typed;
 with Lw.Container_Spec;
 with Lw.Catalogue_Data;
 with Lw.Derived_Calls;
+with Lw.Graph_Calls;
 
 package Lw.Exports with
   Always_Terminates
@@ -579,5 +580,65 @@ is
       Text_Made        : out U64;
       State            : out U32)
    with Export, Convention => C, External_Name => "lw_spark_summary";
+
+   procedure Graph_Scratch_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_graph_scratch_sizes";
+
+   procedure Structures
+     (Counts     : Graph_Calls.Count_Slots;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Frame_List : in out All_Words;
+      Sel        : in out Graph_Calls.All_Selectors;
+      Strings    : in out Graph_Calls.All_Pool_Strings;
+      Frame_Of   : in out All_Words;
+      Structs    : in out Graph_Calls.All_Structures;
+      Frames     : in out Graph_Calls.All_Frames;
+      Ranges     : in out Graph_Calls.All_Ranges;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_structures";
+
+   procedure Constants
+     (Counts     : Graph_Calls.Count_Slots;
+      Caps       : Graph_Calls.Count_Slots;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Type_Rows  : All_Types;
+      Word_Rows  : All_Word_Rows;
+      Pools      : All_Pools;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Controls   : in out Graph_Calls.All_Controls;
+      Items      : in out All_Text_Rows;
+      Typed      : in out All_Words;
+      Elements   : in out Graph_Calls.All_Constants;
+      Dims       : in out All_Word_Rows;
+      Parts      : in out All_Text_Rows;
+      Rows       : in out Graph_Calls.All_Constants;
+      Dims_Out   : in out All_Word_Rows;
+      Parts_Out  : in out All_Text_Rows;
+      Prefix     : All_Text_Rows;
+      Texts_Out  : in out All_Text_Rows;
+      Paths_Of   : in out Graph_Calls.All_Node_Paths;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_constants";
 
 end Lw.Exports;

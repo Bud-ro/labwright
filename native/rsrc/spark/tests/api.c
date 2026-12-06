@@ -832,6 +832,38 @@ static void bare_tag_store(void) {
   free(img.p);
 }
 
+static void diagram_tables(void) {
+  static const uint8_t heap[] = {
+      0x10, 0x00, 0x02, 0xfe, 0x00, 0x7e, 0xfd, 0x00, 0x01, 0x10, 0x00, 0x02, 0xfe, 0x00, 0x2c, 0xfd, 0x00, 0x02,
+      0x24, 0x4d, 0x01, 0x10, 0x56, 0x00, 0xfb, 0x10, 0x19, 0x00, 0xfb, 0x24, 0x1f, 0x05, 0x24, 0x23, 0x01,
+      0x08, 0x19, 0x08, 0x56, 0x10, 0x00, 0x02, 0xfe, 0x00, 0x1b, 0xfd, 0x00, 0x03, 0x08, 0x00, 0x10, 0x00,
+      0x02, 0xfe, 0x00, 0x1b, 0xfd, 0x00, 0x04, 0x08, 0x00, 0x08, 0x00, 0x10, 0x00, 0x02, 0xfe, 0x00, 0x13,
+      0xfd, 0x00, 0x05, 0x10, 0x00, 0x02, 0xfe, 0x00, 0x4f, 0xfd, 0x00, 0x06, 0x08, 0x00, 0x26, 0x6c, 0x01,
+      0x08, 0x00, 0x08, 0x00};
+  buf body = heap_body(heap, sizeof heap);
+  section s[] = {{"BDHb", 0, NULL, body.p, body.len}};
+  buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = round_trip(img);
+  if (d) {
+    uint32_t ns = 0, nf = 0, nr = 0, nk = 0, nw = 0;
+    const lw_structure *st = lw_rows(d, LW_T_STRUCTURE, &ns);
+    const lw_frame *fr = lw_rows(d, LW_T_FRAME, &nf);
+    const lw_case_range *cr = lw_rows(d, LW_T_CASE_RANGE, &nr);
+    const lw_constant *k = lw_rows(d, LW_T_CONSTANT, &nk);
+    lw_rows(d, LW_T_DERIVED_WORD, &nw);
+    EXPECT(ns == 1 && st[0].object == 1 && st[0].kind == LW_STRUCTURE_CASE && st[0].frames_first == 0 &&
+           st[0].frames_count == 2 && st[0].shown == 1 && st[0].default_frame == 0);
+    EXPECT(nf == 2 && fr[0].object == 2 && fr[0].structure == 0 && fr[0].ranges_count == 0 && fr[1].object == 3 &&
+           fr[1].index == 1 && fr[1].ranges_first == 0 && fr[1].ranges_count == 1);
+    EXPECT(nr == 1 && cr[0].low == 5 && cr[0].low_bound == LW_BOUND_SINGLE && cr[0].text_form == LW_CASE_NUMBER);
+    EXPECT(nk == 1 && k[0].object == 4 && k[0].kind == LW_CONSTANT_BOOLEAN && k[0].integer == 1 && k[0].by_type == 0 &&
+           nw == 0);
+  }
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+}
+
 int main(void) {
   EXPECT(lw_abi() == LW_ABI);
   every_record_form();
@@ -847,6 +879,7 @@ int main(void) {
   declared_sections();
   data_spaces();
   bare_tag_store();
+  diagram_tables();
   printf("api checks %d  failures %d\n", checks, failures);
   return failures != 0;
 }
