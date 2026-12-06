@@ -2,6 +2,8 @@ with Lw;      use Lw;
 with Lw.Rows; use Lw.Rows;
 with Lw.Store;
 with Lw.Row_Places;
+with Lw.Table_Rows; use Lw.Table_Rows;
+with Interfaces.C;  use Interfaces.C;
 
 package body Declared_Laws is
 
@@ -49,6 +51,82 @@ package body Declared_Laws is
          Tally (C, Stage_Of (Field_Value (Rows, (K - 1) * U64 (Lw.Store.Row_Size (T_Version)) + Version_At, Word)));
       end loop;
    end Version_Stages;
+
+   package Sections is new Rows_Of (Section_Row, T_Section);
+   package Blocks is new Rows_Of (Text_Block_Row, T_Text_Block);
+   package Texts is new Rows_Of (Text_Row, T_Text);
+   package Files is new Rows_Of (File_Row, T_File);
+   package Summaries is new Rows_Of (Summary_Row, T_Summary);
+
+   Tag_Vins : constant String := "VINS";
+   Kind_Lvin : constant String := "LVIN";
+   Text_Slots_Form : constant := 6;
+
+   function Open (D : Doc; Section : unsigned; Inner : access Doc) return Status with
+     Import, Convention => C, External_Name => "lw_open";
+
+   function Instance (S : Section_Row) return Boolean is (S.Tag = Fourcc (Tag_Vins) and then S.Body_Table = Code (T_File));
+
+   procedure Vins_Directory (C : in out Context) is
+      Ns, Nb, Nt : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B          : constant Blocks.Row_Access := Blocks.Get (C, Nb);
+      T          : constant Texts.Row_Access := Texts.Get (C, Nt);
+      Directory  : U32 := None;
+      Instances  : U32 := 0;
+      K          : U32 := 0;
+      Dir        : Text_Block_Row;
+      Inner      : aliased Doc;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if Instance (S (I)) then
+            Instances := Instances + 1;
+         elsif S (I).Tag = Fourcc (Tag_Vins) and then Directory = None then
+            Directory := U32 (I);
+         end if;
+      end loop;
+      if Directory = None then
+         if Instances /= 0 then
+            Fail (C, T_Section, None, Img (U64 (Instances)) & " instances and no directory");
+         end if;
+         return;
+      end if;
+      if S (Row_Index (Directory)).Body_Table /= Code (T_Text_Block)
+        or else B (Row_Index (S (Row_Index (Directory)).Head)).Form /= Text_Slots_Form
+      then
+         Fail (C, T_Section, Directory, "the directory is held in table "
+               & Img (U64 (S (Row_Index (Directory)).Body_Table)));
+         return;
+      end if;
+      Dir := B (Row_Index (S (Row_Index (Directory)).Head));
+      if Dir.Texts_Count /= Instances then
+         Fail (C, T_Text_Block, S (Row_Index (Directory)).Head, Img (U64 (Dir.Texts_Count)) & " names for "
+               & Img (U64 (Instances)) & " instances");
+      end if;
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         exit when K >= Dir.Texts_Count;
+         if Instance (S (I)) then
+            if Open (C.Document, unsigned (I), Inner'Access) = Ok then
+               declare
+                  Within : constant Context := (C with delta Document => Inner);
+                  Nf, Nm : U32;
+                  F      : constant Files.Row_Access := Files.Get (Within, Nf);
+                  M      : constant Summaries.Row_Access := Summaries.Get (Within, Nm);
+                  Name   : constant String := Text (C, T (Row_Index (Dir.Texts_First + K)).Content);
+               begin
+                  if Nf /= 0 and then F (0).Kind /= Fourcc (Kind_Lvin) then
+                     Fail (C, T_Section, U32 (I), "an instance of kind " & Fourcc_Text (F (0).Kind));
+                  end if;
+                  if Nm /= 0 and then Name /= Text (Within, M (0).Name) then
+                     Fail (C, T_Text, Dir.Texts_First + K, "the directory names " & Name & ", the instance "
+                           & Text (Within, M (0).Name));
+                  end if;
+               end;
+            end if;
+            K := K + 1;
+         end if;
+      end loop;
+   end Vins_Directory;
 
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;

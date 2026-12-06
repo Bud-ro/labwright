@@ -616,6 +616,9 @@ package body Stored_Laws is
        Pins => S (Declared_Laws.Pins_Version_Stages), others => <>),
       (Name => S ("libn_clean"), Statement => S ("no library name in a LIBN section holds a control character"),
        Needs => Tables ([T_Section, T_Text_Block, T_Text]), Check => Declared_Laws.Libn_Clean'Access, others => <>),
+      (Name => S ("vins_directory"),
+       Statement => S ("the first VINS section lists, in order, the names of the LVIN files the others hold"),
+       Needs => Tables ([T_Section, T_Text_Block, T_Text]), Check => Declared_Laws.Vins_Directory'Access, others => <>),
       (Name => S ("link_lists_walked"), Statement => S ("every link list is walked to its end"),
        Needs => Tables ([T_Link_List]), Check => Declared_Laws.Link_Lists_Walked'Access, others => <>));
 

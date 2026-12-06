@@ -5,10 +5,9 @@ package Stored_Laws is
    function All_Laws return Law_List_Ref;
 
    Zig_Only : constant String :=
-     "vins_directory " &
      "derived_enum_fields_named coverage_per_section undecoded_by_tag bytes_by_tag derived_runs_ascend " &
      "text_encoding_uncontested utf8_text_one_per_span utf8_text_valid " &
-     "utf8_text_by_encoding xnodes_drawn_from_images constant_bodies_beside_labels";
+     "utf8_text_by_encoding";
 
    Pins_Sections_By_Tag : constant String :=
      "ADir=34;BDEx=6606;BDHP=1;BDHb=10067;BDHc=79;BDPW=9211;BDSE=10146;BDTS=34;BFAL=3223" &
