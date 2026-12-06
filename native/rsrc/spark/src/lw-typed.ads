@@ -61,6 +61,7 @@ is
        and then Typed.Faults <= Faults'Length and then Typed.Opaques <= Opaques'Length,
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+       and then Counts.Pending_Count <= Pend_Row'Length
        and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
        and then Typed.Entries <= Entries'Length and then Typed.Heap_Types <= Heap_Types'Length
        and then Typed.Faults <= Faults'Length and then Typed.Opaques <= Opaques'Length

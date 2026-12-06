@@ -13,7 +13,8 @@ is
 
    type Need_Table is array (Table_Id range T_File .. T_Fault) of Big;
 
-   procedure Room (Sections : Section_Table; Opaques : Opaque_Table; Need : out Need_Table; Widest : out Big);
+   procedure Room (Sections : Section_Table; Opaques : Opaque_Table; Need : out Need_Table; Widest : out Big) with
+     Post => (for all T in Need_Table'Range => Need (T) in 0 .. U32_Last) and then Widest in 0 .. U32_Last;
 
    procedure Convert
      (Sections   : in out Section_Table;
@@ -37,7 +38,7 @@ is
       Where      : in out Region_Map;
       File_Kind  : U32;
       Inner      : Lw.Words;
-      Version    : out Lw.Words;
+      Version    : out U32_Array;
       Counts     : in out Tables;
       Typed      : in out Typed_Counts;
       State      : in out Status)

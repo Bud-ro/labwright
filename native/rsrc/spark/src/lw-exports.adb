@@ -497,6 +497,197 @@ package body Lw.Exports is
       State := Emit_Code (Result);
    end Heap_Body;
 
+   function Bounded (Count : U64; Cap : U64) return Length with
+     Pre  => Counted (Cap) and then Count <= Cap,
+     Post => Bounded'Result = Big (Count) and then Bounded'Result <= Big (Cap)
+   is
+   begin
+      return Length (Count);
+   end Bounded;
+
+   procedure Typed_Step
+     (Sections         : in out All_Sections;
+      Section_Count    : U64;
+      Opaques          : in out All_Opaques;
+      Opaque_Count     : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Scratch          : in out All_Bytes;
+      Echo             : in out All_Bytes;
+      Scratch_Cap      : U64;
+      Type_Rows        : in out All_Types;
+      Type_Cap         : U64;
+      Type_Count       : U64;
+      Word_Rows        : in out All_Word_Rows;
+      Word_Cap         : U64;
+      Word_Count       : U64;
+      Text_Rows        : in out All_Text_Rows;
+      Text_Cap         : U64;
+      Text_Count       : U64;
+      Deviations       : in out All_Deviations;
+      Deviation_Cap    : U64;
+      Deviation_Count  : U64;
+      Pend_Row         : in out All_Words;
+      Pend_At          : in out All_Words;
+      Pend_End         : in out All_Words;
+      Type_Dev         : in out All_Words;
+      Pools            : in out All_Pools;
+      Pool_Cap         : U64;
+      Pool_Count       : U64;
+      Maps             : in out All_Maps;
+      Map_Cap          : U64;
+      Map_Count        : U64;
+      Entries          : in out All_Entries;
+      Entry_Cap        : U64;
+      Entry_Count      : U64;
+      Heap_Types       : in out All_Heap_Types;
+      Heap_Types_Cap   : U64;
+      Heap_Types_Count : U64;
+      Faults           : in out All_Faults;
+      Fault_Cap        : U64;
+      Fault_Count      : U64;
+      Dropped          : in out All_Bytes;
+      Renumber         : in out All_Words;
+      Counts           : out Tables;
+      Typed            : out Typed_Counts;
+      Result           : out Build.Status)
+   with
+     Pre  => Counted (Section_Count) and then Counted (Opaque_Count) and then Counted (Pool_Len)
+       and then Counted (Scratch_Cap) and then Counted (Type_Cap) and then Counted (Word_Cap)
+       and then Counted (Text_Cap) and then Counted (Deviation_Cap) and then Counted (Pool_Cap)
+       and then Counted (Map_Cap) and then Counted (Entry_Cap) and then Counted (Heap_Types_Cap)
+       and then Counted (Fault_Cap)
+       and then Type_Count <= Type_Cap and then Word_Count <= Word_Cap and then Text_Count <= Text_Cap
+       and then Deviation_Count <= Deviation_Cap and then Pool_Count <= Pool_Cap
+       and then Map_Count <= Map_Cap and then Entry_Count <= Entry_Cap
+       and then Heap_Types_Count <= Heap_Types_Cap and then Fault_Count <= Fault_Cap
+       and then Pool_Len <= U32_Last,
+     Post => Counts.Type_Count <= Big (Type_Cap) and then Counts.Word_Count <= Big (Word_Cap)
+       and then Counts.Text_Count <= Big (Text_Cap) and then Counts.Deviation_Count <= Big (Deviation_Cap)
+       and then Counts.Pending_Count <= Big (Type_Cap)
+       and then Typed.Pools <= Big (Pool_Cap) and then Typed.Faults <= Big (Fault_Cap)
+       and then Typed.Opaques <= Big (Opaque_Count)
+   is
+   begin
+      Result := Build.Ok;
+      Counts := (Type_Count => Bounded (Type_Count, Type_Cap), Word_Count => Bounded (Word_Count, Word_Cap),
+                 Text_Count => Bounded (Text_Count, Text_Cap),
+                 Deviation_Count => Bounded (Deviation_Count, Deviation_Cap), Pending_Count => 0);
+      Typed := (Pools => Bounded (Pool_Count, Pool_Cap), Maps => Bounded (Map_Count, Map_Cap),
+                Entries => Bounded (Entry_Count, Entry_Cap), Heap_Types => Bounded (Heap_Types_Count, Heap_Types_Cap),
+                Faults => Bounded (Fault_Count, Fault_Cap), Opaques => Bounded (Opaque_Count, Opaque_Count));
+      Lw.Typed.Convert
+        (Sections (0 .. Last_Of (Section_Count)),
+         Opaques (0 .. Last_Of (Opaque_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Scratch (0 .. Last_Of (Scratch_Cap)),
+         Echo (0 .. Last_Of (Scratch_Cap)),
+         Type_Rows (0 .. Last_Of (Type_Cap)),
+         Word_Rows (0 .. Last_Of (Word_Cap)),
+         Text_Rows (0 .. Last_Of (Text_Cap)),
+         Deviations (0 .. Last_Of (Deviation_Cap)),
+         Pend_Row (0 .. Last_Of (Type_Cap)),
+         Pend_At (0 .. Last_Of (Type_Cap)),
+         Pend_End (0 .. Last_Of (Type_Cap)),
+         Type_Dev (0 .. Last_Of (Type_Cap)),
+         Pools (0 .. Last_Of (Pool_Cap)),
+         Maps (0 .. Last_Of (Map_Cap)),
+         Entries (0 .. Last_Of (Entry_Cap)),
+         Heap_Types (0 .. Last_Of (Heap_Types_Cap)),
+         Faults (0 .. Last_Of (Fault_Cap)),
+         Dropped (0 .. Last_Of (Opaque_Count)),
+         Renumber (0 .. Last_Of (Opaque_Count)),
+         Counts,
+         Typed,
+         Result);
+   end Typed_Step;
+
+   procedure Declared_Step
+     (Sections         : in out All_Sections;
+      Section_Count    : U64;
+      Opaques          : in out All_Opaques;
+      Opaque_Count     : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Scratch          : in out All_Bytes;
+      Echo             : in out All_Bytes;
+      Scratch_Cap      : U64;
+      Type_Rows        : in out All_Types;
+      Type_Cap         : U64;
+      Word_Rows        : in out All_Word_Rows;
+      Word_Cap         : U64;
+      Text_Rows        : in out All_Text_Rows;
+      Text_Cap         : U64;
+      Deviations       : in out All_Deviations;
+      Deviation_Cap    : U64;
+      Pend_Row         : in out All_Words;
+      Pend_At          : in out All_Words;
+      Pend_End         : in out All_Words;
+      Type_Dev         : in out All_Words;
+      Pools            : in out All_Pools;
+      Pool_Cap         : U64;
+      Faults           : in out All_Faults;
+      Fault_Cap        : U64;
+      Dropped          : in out All_Bytes;
+      Renumber         : in out All_Words;
+      Store            : in out All_Bytes;
+      Store_Len        : U64;
+      Where            : in out All_Words;
+      File_Kind        : U32;
+      Inner            : All_Words;
+      Inner_Len        : U64;
+      Version          : in out All_Words;
+      Counts           : in out Tables;
+      Typed            : in out Typed_Counts;
+      Result           : in out Build.Status;
+      Fine             : out Boolean)
+   with
+     Pre => Counted (Section_Count) and then Counted (Opaque_Count) and then Counted (Pool_Len)
+       and then Counted (Scratch_Cap) and then Counted (Type_Cap) and then Counted (Word_Cap)
+       and then Counted (Text_Cap) and then Counted (Deviation_Cap) and then Counted (Pool_Cap)
+       and then Counted (Fault_Cap)
+       and then Counts.Type_Count <= Big (Type_Cap) and then Counts.Word_Count <= Big (Word_Cap)
+       and then Counts.Text_Count <= Big (Text_Cap) and then Counts.Deviation_Count <= Big (Deviation_Cap)
+       and then Counts.Pending_Count <= Big (Type_Cap)
+       and then Typed.Pools <= Big (Pool_Cap) and then Typed.Faults <= Big (Fault_Cap)
+       and then Typed.Opaques <= Big (Opaque_Count)
+   is
+      Lay : Lw.Store.Region_Map;
+   begin
+      Layout_Of (Where, Store_Len, Lay, Fine);
+      if not Fine or else not Counted (Inner_Len) then
+         Fine := False;
+         return;
+      end if;
+      Lw.Declared.Convert
+        (Sections (0 .. Last_Of (Section_Count)),
+         Opaques (0 .. Last_Of (Opaque_Count)),
+         Pool (0 .. Last_Of (Pool_Len)),
+         Scratch (0 .. Last_Of (Scratch_Cap)),
+         Echo (0 .. Last_Of (Scratch_Cap)),
+         Type_Rows (0 .. Last_Of (Type_Cap)),
+         Word_Rows (0 .. Last_Of (Word_Cap)),
+         Text_Rows (0 .. Last_Of (Text_Cap)),
+         Deviations (0 .. Last_Of (Deviation_Cap)),
+         Pend_Row (0 .. Last_Of (Type_Cap)),
+         Pend_At (0 .. Last_Of (Type_Cap)),
+         Pend_End (0 .. Last_Of (Type_Cap)),
+         Type_Dev (0 .. Last_Of (Type_Cap)),
+         Pools (0 .. Last_Of (Pool_Cap)),
+         Faults (0 .. Last_Of (Fault_Cap)),
+         Dropped (0 .. Last_Of (Opaque_Count)),
+         Renumber (0 .. Last_Of (Opaque_Count)),
+         Store (0 .. Last_Of (Store_Len)),
+         Lay,
+         File_Kind,
+         Inner (0 .. Last_Of (Inner_Len)),
+         Version (0 .. Lw.Declared.Version_Words - 1),
+         Counts,
+         Typed,
+         Result);
+      Lw.Store.Counts_To_Words (Lay, Where (0 .. Lw.Store.Where_Len - 1));
+   end Declared_Step;
+
    procedure Convert
      (Sections         : in out All_Sections;
       Section_Count    : U64;
@@ -551,9 +742,8 @@ package body Lw.Exports is
    is
       Counts : Tables;
       Typed  : Typed_Counts;
-      Lay    : Lw.Store.Region_Map;
       Fine   : Boolean;
-      Result : Build.Status := Build.Ok;
+      Result : Build.Status;
    begin
       State := Build_Code (Build.No_Room);
       if not (Counted (Section_Count) and then Counted (Opaque_Count) and then Counted (Pool_Len)
@@ -569,68 +759,22 @@ package body Lw.Exports is
       then
          return;
       end if;
-      Counts := (Type_Count => Length (Type_Count), Word_Count => Length (Word_Count),
-                 Text_Count => Length (Text_Count), Deviation_Count => Length (Deviation_Count), Pending_Count => 0);
-      Typed := (Pools => Length (Pool_Count), Maps => Length (Map_Count), Entries => Length (Entry_Count),
-                Heap_Types => Length (Heap_Types_Count), Faults => Length (Fault_Count),
-                Opaques => Length (Opaque_Count));
-      Lw.Typed.Convert
-        (Sections (0 .. Last_Of (Section_Count)),
-         Opaques (0 .. Last_Of (Opaque_Count)),
-         Pool (0 .. Last_Of (Pool_Len)),
-         Scratch (0 .. Last_Of (Scratch_Cap)),
-         Echo (0 .. Last_Of (Scratch_Cap)),
-         Type_Rows (0 .. Last_Of (Type_Cap)),
-         Word_Rows (0 .. Last_Of (Word_Cap)),
-         Text_Rows (0 .. Last_Of (Text_Cap)),
-         Deviations (0 .. Last_Of (Deviation_Cap)),
-         Pend_Row (0 .. Last_Of (Type_Cap)),
-         Pend_At (0 .. Last_Of (Type_Cap)),
-         Pend_End (0 .. Last_Of (Type_Cap)),
-         Type_Dev (0 .. Last_Of (Type_Cap)),
-         Pools (0 .. Last_Of (Pool_Cap)),
-         Maps (0 .. Last_Of (Map_Cap)),
-         Entries (0 .. Last_Of (Entry_Cap)),
-         Heap_Types (0 .. Last_Of (Heap_Types_Cap)),
-         Faults (0 .. Last_Of (Fault_Cap)),
-         Dropped (0 .. Last_Of (Opaque_Count)),
-         Renumber (0 .. Last_Of (Opaque_Count)),
-         Counts,
-         Typed,
-         Result);
+      Typed_Step
+        (Sections, Section_Count, Opaques, Opaque_Count, Pool, Pool_Len, Scratch, Echo, Scratch_Cap, Type_Rows, Type_Cap,
+         Type_Count, Word_Rows, Word_Cap, Word_Count, Text_Rows, Text_Cap, Text_Count, Deviations, Deviation_Cap,
+         Deviation_Count, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Pool_Cap, Pool_Count, Maps, Map_Cap, Map_Count,
+         Entries, Entry_Cap, Entry_Count, Heap_Types, Heap_Types_Cap, Heap_Types_Count, Faults, Fault_Cap, Fault_Count,
+         Dropped, Renumber, Counts, Typed, Result);
       if Result = Build.Ok then
-         Layout_Of (Where, Store_Len, Lay, Fine);
-         if not Fine or else not Counted (Inner_Len) then
+         Declared_Step
+           (Sections, Section_Count, Opaques, Opaque_Count, Pool, Pool_Len, Scratch, Echo, Scratch_Cap, Type_Rows,
+            Type_Cap, Word_Rows, Word_Cap, Text_Rows, Text_Cap, Deviations, Deviation_Cap, Pend_Row, Pend_At, Pend_End,
+            Type_Dev, Pools, Pool_Cap, Faults, Fault_Cap, Dropped, Renumber, Store, Store_Len, Where, File_Kind, Inner,
+            Inner_Len, Version, Counts, Typed, Result, Fine);
+         if not Fine then
             State := Build_Code (Build.No_Room);
             return;
          end if;
-         Lw.Declared.Convert
-           (Sections (0 .. Last_Of (Section_Count)),
-            Opaques (0 .. Last_Of (Opaque_Count)),
-            Pool (0 .. Last_Of (Pool_Len)),
-            Scratch (0 .. Last_Of (Scratch_Cap)),
-            Echo (0 .. Last_Of (Scratch_Cap)),
-            Type_Rows (0 .. Last_Of (Type_Cap)),
-            Word_Rows (0 .. Last_Of (Word_Cap)),
-            Text_Rows (0 .. Last_Of (Text_Cap)),
-            Deviations (0 .. Last_Of (Deviation_Cap)),
-            Pend_Row (0 .. Last_Of (Type_Cap)),
-            Pend_At (0 .. Last_Of (Type_Cap)),
-            Pend_End (0 .. Last_Of (Type_Cap)),
-            Type_Dev (0 .. Last_Of (Type_Cap)),
-            Pools (0 .. Last_Of (Pool_Cap)),
-            Faults (0 .. Last_Of (Fault_Cap)),
-            Dropped (0 .. Last_Of (Opaque_Count)),
-            Renumber (0 .. Last_Of (Opaque_Count)),
-            Store (0 .. Last_Of (Store_Len)),
-            Lay,
-            File_Kind,
-            Inner (0 .. Last_Of (Inner_Len)),
-            Version (0 .. Lw.Declared.Version_Words - 1),
-            Counts,
-            Typed,
-            Result);
-         Lw.Store.Counts_To_Words (Lay, Where (0 .. Lw.Store.Where_Len - 1));
       end if;
       Type_Count := U64 (Counts.Type_Count);
       Word_Count := U64 (Counts.Word_Count);

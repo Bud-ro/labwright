@@ -488,6 +488,130 @@ package body Lw.Declared is
       Dropped (Head) := 1;
    end Try_Declared;
 
+   procedure Put_Version (Version : out U32_Array; Own : Version_Context) with
+     Pre => Version'Length = Version_Words
+   is
+   begin
+      Version := [(if Own.Known then 1 else 0), Own.Value];
+   end Put_Version;
+
+   function Within
+     (Types : Type_Table; Words : Word_Table; Texts : Text_Table; Deviations : Deviation_Table; Pend_Row : Lw.Words;
+      Pools : Pool_Table; Faults : Fault_Table; Counts : Tables; Typed : Typed_Counts) return Boolean
+   is
+     (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+      and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+      and then Counts.Pending_Count <= Pend_Row'Length
+      and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length);
+
+   procedure Link_Pass
+     (Sections : in out Section_Table;
+      Opaques : Opaque_Table;
+      Pool : Bytes;
+      Echo : in out Bytes;
+      Types : Type_Table;
+      Words : in out Word_Table;
+      Texts : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row : Lw.Words;
+      Type_Dev : Lw.Words;
+      Pools : Pool_Table;
+      Faults : in out Fault_Table;
+      Dropped : in out Bytes;
+      Store : in out Bytes;
+      Where : in out Region_Map;
+      File_Kind : U32;
+      Inner : Lw.Words;
+      Counts : in out Tables;
+      Typed : in out Typed_Counts;
+      State : in out Status;
+      Own : Version_Context)
+   with
+     Pre  => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Typed.Opaques <= Opaques'Length,
+     Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Typed.Opaques = Typed'Old.Opaques
+   is
+   begin
+      for R in Sections'Range loop
+         pragma Loop_Invariant (Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+                                and then Typed.Opaques = Typed'Loop_Entry.Opaques);
+         if Sections (R).Body_Table = Code (T_Opaque) and then Lw.Links.Is_Link (Sections (R).Tag) then
+            Try_Link (Sections, Opaques, Pool, Echo, Types, Words, Texts, Deviations, Pend_Row, Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own, R);
+         end if;
+      end loop;
+   end Link_Pass;
+
+   procedure Declared_Pass
+     (Sections : in out Section_Table;
+      Opaques : Opaque_Table;
+      Pool : Bytes;
+      Scratch : in out Bytes;
+      Echo : in out Bytes;
+      Types : in out Type_Table;
+      Words : in out Word_Table;
+      Texts : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row : in out Lw.Words;
+      Pend_At : in out Lw.Words;
+      Pend_End : in out Lw.Words;
+      Type_Dev : in out Lw.Words;
+      Pools : in out Pool_Table;
+      Faults : in out Fault_Table;
+      Dropped : in out Bytes;
+      Store : in out Bytes;
+      Where : in out Region_Map;
+      File_Kind : U32;
+      Inner : Lw.Words;
+      Counts : in out Tables;
+      Typed : in out Typed_Counts;
+      State : in out Status;
+      Own : Version_Context)
+   with
+     Pre  => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
+       and then Typed.Opaques <= Opaques'Length,
+     Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+       and then Typed.Opaques = Typed'Old.Opaques
+   is
+   begin
+      for R in Sections'Range loop
+         pragma Loop_Invariant (Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+                                and then Typed.Opaques = Typed'Loop_Entry.Opaques);
+         if Sections (R).Body_Table = Code (T_Opaque) then
+            Try_Declared (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own, R);
+         end if;
+      end loop;
+   end Declared_Pass;
+
+   procedure Compact
+     (Sections : in out Section_Table;
+      Opaques  : in out Opaque_Table;
+      Dropped  : Bytes;
+      Renumber : in out Lw.Words;
+      Live     : in out Length)
+   with
+     Pre  => Live <= Opaques'Length and then Live <= Dropped'Length and then Live <= Renumber'Length,
+     Post => Live <= Live'Old
+   is
+      Kept : Big := 0;
+   begin
+      for O in 0 .. Live - 1 loop
+         pragma Loop_Invariant (Kept in 0 .. O);
+         Renumber (O) := U32 (Kept);
+         if Dropped (O) = 0 then
+            Opaques (Kept) := Opaques (O);
+            Kept := Kept + 1;
+         end if;
+      end loop;
+      for R in Sections'Range loop
+         if Sections (R).Body_Table = Code (T_Opaque) and then Big (Sections (R).Head) < Live then
+            Sections (R).Head := Renumber (Big (Sections (R).Head));
+         end if;
+      end loop;
+      Live := Kept;
+   end Compact;
+
    procedure Convert
      (Sections   : in out Section_Table;
       Opaques    : in out Opaque_Table;
@@ -510,21 +634,14 @@ package body Lw.Declared is
       Where      : in out Region_Map;
       File_Kind  : U32;
       Inner      : Lw.Words;
-      Version    : out Lw.Words;
+      Version    : out U32_Array;
       Counts     : in out Tables;
       Typed      : in out Typed_Counts;
       State      : in out Status)
    is
-      Own  : constant Version_Context := Own_Version (Sections, Opaques (0 .. Typed.Opaques - 1), Pool);
-      Kept : Big := 0;
-
-
-
+      Own : constant Version_Context := Own_Version (Sections, Opaques (0 .. Typed.Opaques - 1), Pool);
    begin
-      if Version'Length >= Version_Words then
-         Version (Version'First) := (if Own.Known then 1 else 0);
-         Version (Version'First + 1) := Own.Value;
-      end if;
+      Put_Version (Version, Own);
       if Typed.Opaques > Dropped'Length or else Typed.Opaques > Renumber'Length then
          State := No_Room;
          return;
@@ -532,45 +649,14 @@ package body Lw.Declared is
       for O in 0 .. Typed.Opaques - 1 loop
          Dropped (O) := 0;
       end loop;
-      for R in Sections'Range loop
-         pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-                                and then Counts.Text_Count <= Texts'Length
-                                and then Counts.Deviation_Count <= Deviations'Length
-                                and then Counts.Pending_Count <= Pend_Row'Length
-                                and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
-                                and then Typed.Opaques = Typed'Loop_Entry.Opaques);
-         if Sections (R).Body_Table = Code (T_Opaque) and then Lw.Links.Is_Link (Sections (R).Tag) then
-            Try_Link (Sections, Opaques, Pool, Echo, Types, Words, Texts, Deviations, Pend_Row, Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own, R);
-         end if;
-      end loop;
-      for R in Sections'Range loop
-         pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-                                and then Counts.Text_Count <= Texts'Length
-                                and then Counts.Deviation_Count <= Deviations'Length
-                                and then Counts.Pending_Count <= Pend_Row'Length
-                                and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length
-                                and then Typed.Opaques = Typed'Loop_Entry.Opaques);
-         if Sections (R).Body_Table = Code (T_Opaque) then
-            Try_Declared (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own, R);
-         end if;
-      end loop;
+      Link_Pass (Sections, Opaques, Pool, Echo, Types, Words, Texts, Deviations, Pend_Row, Type_Dev, Pools, Faults,
+                 Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own);
+      Declared_Pass (Sections, Opaques, Pool, Scratch, Echo, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+                     Type_Dev, Pools, Faults, Dropped, Store, Where, File_Kind, Inner, Counts, Typed, State, Own);
       if State /= Ok then
          return;
       end if;
-      for O in 0 .. Typed.Opaques - 1 loop
-         pragma Loop_Invariant (Kept in 0 .. O);
-         Renumber (O) := U32 (Kept);
-         if Dropped (O) = 0 then
-            Opaques (Kept) := Opaques (O);
-            Kept := Kept + 1;
-         end if;
-      end loop;
-      for R in Sections'Range loop
-         if Sections (R).Body_Table = Code (T_Opaque) and then Big (Sections (R).Head) < Typed.Opaques then
-            Sections (R).Head := Renumber (Big (Sections (R).Head));
-         end if;
-      end loop;
-      Typed.Opaques := Kept;
+      Compact (Sections, Opaques, Dropped, Renumber, Typed.Opaques);
    end Convert;
 
    procedure Extents
