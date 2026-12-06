@@ -500,6 +500,7 @@ package body Lw.Heap_Frame is
                    Scope_Count = Scope_Count'Old - 1 and then Scope_Count < Scopes'Length
                    and then Big (Scopes (Scope_Count)) < Record_Count
                    and then Records (Big (Scopes (Scope_Count))).Scope_End = U32 (Record_Count)
+                   and then Big (Records (Big (Scopes (Scope_Count))).Scope_End) = Record_Count
                    and then Same_Fields (Records (Big (Scopes (Scope_Count))), Records'Old (Big (Scopes (Scope_Count))))
                    and then Records (Big (Scopes (Scope_Count))).Form = Records'Old (Big (Scopes (Scope_Count))).Form
                    and then (for all X in Records'Range =>
@@ -696,6 +697,101 @@ package body Lw.Heap_Frame is
       After_Unclose (Former, Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
    end Unclose;
 
+   procedure Close_Step
+     (Content      : Bytes;
+      First        : Big;
+      Records      : in out Record_Table;
+      Record_Count : Length;
+      Items        : Item_Table;
+      Item_Count   : Length;
+      Pool         : Bytes;
+      Pool_Len     : Length;
+      Scopes       : Words;
+      Scope_Count  : in out Length;
+      P            : in out Big;
+      Result       : out Outcome)
+   with
+     Pre  => P <= Content'Length - Pair_Len
+       and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P),
+     Post => Scope_Count <= Scopes'Length
+       and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P)
+       and then (if not Result.Stopped then P > P'Old)
+   is
+      R0 : constant Record_Table := Records with Ghost;
+      D0 : constant Big := Scope_Count with Ghost;
+   begin
+      Framed_Bounds (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
+      Close (Content, P, Records, Record_Count, Scopes, Scope_Count, Result);
+      if Result.Stopped then
+         After_Stop
+           (R0, Records, First, Record_Count, Items, Items, Item_Count, Item_Count, Pool, Pool, Pool_Len, Pool_Len, Scopes,
+            Scopes, D0, Content, P);
+         return;
+      end if;
+      After_Close
+        (R0, Records, First, Record_Count, Items, Items, Item_Count, Pool, Pool, Pool_Len, Scopes, Scopes, D0 - 1, Content,
+         P);
+      P := P + Pair_Len;
+   end Close_Step;
+
+   procedure Append_Step
+     (Content      : Bytes;
+      First        : Big;
+      Records      : in out Record_Table;
+      Record_Count : in out Length;
+      Items        : Item_Table;
+      Item_Count   : Length;
+      Pool         : Bytes;
+      Pool_Len     : Length;
+      Scopes       : in out Words;
+      Scope_Count  : in out Length;
+      P            : in out Big;
+      Rec          : Record_Row;
+      Len          : Big;
+      State        : in out Status)
+   with
+     Pre  => State = Ok and then Record_Count < Max_Rows
+       and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P)
+       and then Is_Shape (Rec.Shape) and then (if Shape_Of (Rec.Shape) = List then Spec.List_Fits (Rec, Items))
+       and then Spec.Encodes (Rec, Items, Pool, Content, P)
+       and then Len = Spec.Size (Rec, Items) and then Fits (Content'Length, P, Len)
+       and then (if Rec.Shape = Code (List) then Big (Rec.Value) + Big (Rec.Extent) <= Item_Count)
+       and then (if Rec.Shape = Code (Counted) then Big (Rec.Value) + Big (Rec.Extent) <= Pool_Len),
+     Post => Record_Count <= Records'Length and then Scope_Count <= Scopes'Length
+       and then (if State = Ok then
+                   Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content,
+                           P)
+                   and then P > P'Old)
+   is
+      R0  : constant Record_Table := Records with Ghost;
+      S0  : constant Words := Scopes with Ghost;
+      C0  : constant Big := Record_Count with Ghost;
+      D0  : constant Big := Scope_Count with Ghost;
+      Row : Record_Row := Rec;
+   begin
+      Framed_Bounds (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
+      Row.Scope_End := (if Opens (Rec.Shape) then Open_End else U32 (Record_Count + 1));
+      Row.Form := Rec.Form and not Bit (Unclosed);
+      Without_Unclosed (Rec.Form);
+      Record_Similar (Rec, Row, Items, Pool, Content, P);
+      Append (Records, Record_Count, Row, State);
+      if State /= Ok then
+         return;
+      end if;
+      if Opens (Row.Shape) then
+         if Scope_Count >= Scopes'Length then
+            State := No_Room;
+            return;
+         end if;
+         Scopes (Scope_Count) := U32 (Record_Count - 1);
+         Scope_Count := Scope_Count + 1;
+      end if;
+      After_Append
+        (R0, Records, First, C0, Items, Items, Item_Count, Item_Count, Pool, Pool, Pool_Len, Pool_Len, S0, Scopes, D0,
+         Scope_Count, Content, P, Len);
+      P := P + Len;
+   end Append_Step;
+
    procedure Advance_Frame
      (Content      : Bytes;
       First        : Big;
@@ -722,18 +818,13 @@ package body Lw.Heap_Frame is
                            P)
                    and then (if not Result.Stopped then P > P'Old))
    is
-      R0         : constant Record_Table := Records with Ghost;
-      I0         : constant Item_Table := Items with Ghost;
-      P0         : constant Bytes := Pool with Ghost;
-      S0         : constant Words := Scopes with Ghost;
-      C0         : constant Big := Record_Count with Ghost;
-      D0         : constant Big := Scope_Count with Ghost;
-      IC0        : constant Big := Item_Count with Ghost;
-      PL0        : constant Big := Pool_Len with Ghost;
-      Rec        : Record_Row;
-      Len        : Big;
-      Is_Close   : Boolean;
-      Framed_Rec : Record_Row with Ghost;
+      I0       : constant Item_Table := Items with Ghost;
+      P0       : constant Bytes := Pool with Ghost;
+      IC0      : constant Big := Item_Count with Ghost;
+      PL0      : constant Big := Pool_Len with Ghost;
+      Rec      : Record_Row;
+      Len      : Big;
+      Is_Close : Boolean;
    begin
       Framed_Bounds (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
       Result := Going;
@@ -750,43 +841,18 @@ package body Lw.Heap_Frame is
       if State /= Ok then
          return;
       end if;
+      After_Stop
+        (Records, Records, First, Record_Count, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, Scopes, Scopes,
+         Scope_Count, Content, P);
       if Is_Close then
-         Close (Content, P, Records, Record_Count, Scopes, Scope_Count, Result);
-         if Result.Stopped then
-            After_Stop
-              (R0, Records, First, C0, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, S0, Scopes, D0, Content, P);
-            return;
-         end if;
-         After_Close (R0, Records, First, C0, I0, Items, IC0, P0, Pool, PL0, S0, Scopes, D0 - 1, Content, P);
-         P := P + Pair_Len;
+         Close_Step (Content, First, Records, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, P, Result);
          return;
       end if;
       if Result.Stopped then
-         After_Stop
-           (R0, Records, First, C0, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, S0, Scopes, D0, Content, P);
          return;
       end if;
-      Framed_Rec := Rec;
-      Rec.Scope_End := (if Opens (Rec.Shape) then Open_End else U32 (Record_Count) + 1);
-      Rec.Form := Rec.Form and not Bit (Unclosed);
-      Without_Unclosed (Framed_Rec.Form);
-      Record_Similar (Framed_Rec, Rec, Items, Pool, Content, P);
-      Append (Records, Record_Count, Rec, State);
-      if State /= Ok then
-         return;
-      end if;
-      if Opens (Rec.Shape) then
-         if Scope_Count >= Scopes'Length then
-            State := No_Room;
-            return;
-         end if;
-         Scopes (Scope_Count) := U32 (Record_Count - 1);
-         Scope_Count := Scope_Count + 1;
-      end if;
-      After_Append
-        (R0, Records, First, C0, I0, Items, IC0, Item_Count, P0, Pool, PL0, Pool_Len, S0, Scopes, D0, Scope_Count,
-         Content, P, Len);
-      P := P + Len;
+      Append_Step
+        (Content, First, Records, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, P, Rec, Len, State);
    end Advance_Frame;
 
    procedure Frame
