@@ -82,6 +82,149 @@ package body Lw.Typed is
       end loop;
    end Index_New_Types;
 
+   function Fits_Typed
+     (Typed      : Typed_Counts;
+      Pools      : Pool_Array;
+      Maps       : Map_Array;
+      Entries    : Entry_Array;
+      Heap_Types : Heap_Types_Array;
+      Faults     : Fault_Array;
+      Opaques    : Opaque_Array)
+      return Boolean
+   is
+     (Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length and then Typed.Entries <= Entries'Length
+      and then Typed.Heap_Types <= Heap_Types'Length and then Typed.Faults <= Faults'Length
+      and then Typed.Opaques <= Opaques'Length);
+
+   function Fits_Counts
+     (Counts     : Tables;
+      Types      : Type_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Deviations : Deviation_Array;
+      Pend_Row   : U32_Array;
+      Pend_At    : U32_Array;
+      Pend_End   : U32_Array)
+      return Boolean
+   is
+     (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+      and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
+      and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
+      and then Pend_End'Length = Pend_Row'Length);
+
+   function Reason_Of (Which : Kind) return Fault_Reason is
+     (case Which is
+         when Pool_Kind       => Types_Undecoded,
+         when Map_Kind        => Type_Map_Undecoded,
+         when Heap_Types_Kind => Heap_Types_Undecoded);
+
+   function Tag_Of (Which : Kind) return U32 is
+     (case Which is
+         when Pool_Kind       => Tag_Vctp,
+         when Map_Kind        => Tag_Tm80,
+         when Heap_Types_Kind => Tag_Dthp);
+
+   procedure Copy_Content (Pool : Bytes; Base : Big; Len : Big; Scratch : in out Bytes) with
+     Pre => Fits (Pool'Length, Base, Len) and then Len <= Scratch'Length
+   is
+   begin
+      for I in 0 .. Len - 1 loop
+         Scratch (I) := Pool (Base + I);
+      end loop;
+   end Copy_Content;
+
+   procedure Decode_Opaque
+     (Which      : Kind;
+      Data       : Bytes;
+      Base       : Big;
+      Section    : U32;
+      File_Pool  : U32;
+      Pool_Count : U32;
+      Types      : in out Type_Table;
+      Words      : in out Word_Table;
+      Texts      : in out Text_Table;
+      Deviations : in out Deviation_Table;
+      Pend_Row   : in out Lw.Words;
+      Pend_At    : in out Lw.Words;
+      Pend_End   : in out Lw.Words;
+      Counts     : in out Tables;
+      Entries    : in out Entry_Table;
+      Entry_Ct   : in out Length;
+      New_Pool   : out Type_Pool_Row;
+      New_Map    : in out Type_Map_Row;
+      New_Heap   : in out Heap_Types_Row;
+      Has_Pool   : out Boolean;
+      Fault      : out Boolean;
+      State      : in out Status)
+   with
+     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
+       and then Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Entry_Ct <= Entries'Length,
+     Post => Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Entry_Ct <= Entries'Length
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
+   is
+   begin
+      case Which is
+         when Pool_Kind =>
+            Decode_Pool
+              (Data, Base, Section, Pool_Grammar, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts,
+               New_Pool, Fault, State);
+            Has_Pool := True;
+         when Map_Kind =>
+            Decode_Map
+              (Data, Base, Section, File_Pool, Pool_Count, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+               Counts, Entries, Entry_Ct, New_Map, Has_Pool, New_Pool, Fault, State);
+         when Heap_Types_Kind =>
+            Decode_Heap_Types
+              (Data, Base, Section, Pool_Count, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts,
+               New_Heap, Has_Pool, New_Pool, Fault, State);
+      end case;
+   end Decode_Opaque;
+
+   procedure Reencode
+     (Which      : Kind;
+      Types      : Type_Table;
+      Words      : Word_Table;
+      Texts      : Text_Table;
+      Pool       : Bytes;
+      Deviations : Deviation_Table;
+      Type_Dev   : Lw.Words;
+      Pools      : Pool_Table;
+      Entries    : Entry_Table;
+      New_Pool   : Type_Pool_Row;
+      New_Map    : Type_Map_Row;
+      New_Heap   : Heap_Types_Row;
+      Echo       : in out Bytes;
+      S          : out Sink)
+   is
+      Dummy : Extent_Table (0 .. 0) := [others => (Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+   begin
+      S := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+      case Which is
+         when Pool_Kind =>
+            Encode_Pool (Types, Words, Texts, Pool, Deviations, Type_Dev, New_Pool, 0, Echo, Dummy, S);
+         when Map_Kind =>
+            Encode_Map (Types, Words, Texts, Pool, Deviations, Type_Dev, Pools, Entries, New_Map, 0, Echo, Dummy, S);
+         when Heap_Types_Kind =>
+            Encode_Heap_Types (Types, Words, Texts, Pool, Deviations, Type_Dev, Pools, New_Heap, 0, Echo, Dummy, S);
+      end case;
+   end Reencode;
+
+   function Same_Prefix (Echo : Bytes; Scratch : Bytes; Len : Big; Pos : Big) return Big with
+     Pre  => Len in 0 .. Echo'Length and then Len <= Scratch'Length,
+     Post => Same_Prefix'Result in 0 .. Len
+   is
+      Diff : Big := 0;
+   begin
+      while Diff < Len and then Diff < Pos and then Echo (Diff) = Scratch (Diff) loop
+         pragma Loop_Invariant (Diff in 0 .. Len - 1);
+         pragma Loop_Variant (Increases => Diff);
+         Diff := Diff + 1;
+      end loop;
+      return Diff;
+   end Same_Prefix;
+
    procedure Convert
      (Sections   : in out Section_Table;
       Opaques    : in out Opaque_Table;
@@ -111,23 +254,14 @@ package body Lw.Typed is
       D_In      : constant Deviation_Table := Deviations with Ghost;
       S_In      : constant Section_Table := Sections with Ghost;
       C_In      : constant Big := Counts.Deviation_Count with Ghost;
-      Dummy     : Extent_Table (0 .. 0) := [others => (Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
 
       procedure Try (R : Big; Which : Kind) with
         Pre  => R in Sections'Range and then Pool'Length <= U32_Last
-          and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-          and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-          and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
-          and then Pend_End'Length = Pend_Row'Length
-          and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
-          and then Typed.Entries <= Entries'Length and then Typed.Heap_Types <= Heap_Types'Length
-          and then Typed.Faults <= Faults'Length and then Typed.Opaques <= Opaques'Length,
-        Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-          and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
-          and then Counts.Pending_Count <= Pend_Row'Length
-          and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
-          and then Typed.Entries <= Entries'Length and then Typed.Heap_Types <= Heap_Types'Length
-          and then Typed.Faults <= Faults'Length and then Typed.Opaques = Typed'Old.Opaques
+          and then Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+          and then Fits_Typed (Typed, Pools, Maps, Entries, Heap_Types, Faults, Opaques),
+        Post => Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+          and then Fits_Typed (Typed, Pools, Maps, Entries, Heap_Types, Faults, Opaques)
+          and then Typed.Opaques = Typed'Old.Opaques
           and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
           and then Lw.Container_Relabel.Layout_Kept (Sections'Old, Sections)
       is
@@ -145,10 +279,9 @@ package body Lw.Typed is
          New_Heap  : Heap_Types_Row := (Section => 0, Form => 0, A => 0, B => 0, Pool => None, Words_First => 0,
                                         Words_Count => 0, Rest => Empty);
          Entry_Ct  : Length := Typed.Entries;
-         S         : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+         S         : Sink;
          Fine      : Boolean;
          Diff      : Big;
-         Reason    : Fault_Reason;
       begin
          if State /= Ok or else Head >= Typed.Opaques or else Head >= Dropped'Length then
             return;
@@ -160,35 +293,18 @@ package body Lw.Typed is
             State := No_Room;
             return;
          end if;
-         for I in 0 .. Len - 1 loop
-            Scratch (I) := Pool (Base + I);
-         end loop;
+         Copy_Content (Pool, Base, Len, Scratch);
          Counts.Pending_Count := 0;
-         case Which is
-            when Pool_Kind =>
-               Reason := Types_Undecoded;
-               Decode_Pool
-                 (Scratch (0 .. Len - 1), Base, U32 (R), Pool_Grammar, Types, Words, Texts, Deviations, Pend_Row,
-                  Pend_At, Pend_End, Counts, New_Pool, Fault, State);
-               Has_Pool := True;
-            when Map_Kind =>
-               Reason := Type_Map_Undecoded;
-               Decode_Map
-                 (Scratch (0 .. Len - 1), Base, U32 (R), File_Pool, U32 (Typed.Pools), Types, Words, Texts,
-                  Deviations, Pend_Row, Pend_At, Pend_End, Counts, Entries, Entry_Ct, New_Map, Has_Pool, New_Pool,
-                  Fault, State);
-            when Heap_Types_Kind =>
-               Reason := Heap_Types_Undecoded;
-               Decode_Heap_Types
-                 (Scratch (0 .. Len - 1), Base, U32 (R), U32 (Typed.Pools), Types, Words, Texts, Deviations,
-                  Pend_Row, Pend_At, Pend_End, Counts, New_Heap, Has_Pool, New_Pool, Fault, State);
-         end case;
+         Decode_Opaque
+           (Which, Scratch (0 .. Len - 1), Base, U32 (R), File_Pool, U32 (Typed.Pools), Types, Words, Texts, Deviations,
+            Pend_Row, Pend_At, Pend_End, Counts, Entries, Entry_Ct, New_Pool, New_Map, New_Heap, Has_Pool, Fault,
+            State);
          if State /= Ok then
             return;
          end if;
          if Fault then
             Counts := Mark;
-            Add_Fault (Faults, Typed, R, 0, Reason, State);
+            Add_Fault (Faults, Typed, R, 0, Reason_Of (Which), State);
             return;
          end if;
          if (Has_Pool and then Typed.Pools >= Pools'Length)
@@ -215,29 +331,12 @@ package body Lw.Typed is
             State := No_Room;
             return;
          end if;
-         case Which is
-            when Pool_Kind =>
-               Encode_Pool
-                 (Types (0 .. Counts.Type_Count - 1), Words (0 .. Counts.Word_Count - 1),
-                  Texts (0 .. Counts.Text_Count - 1), Pool, Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
-                  New_Pool, 0, Echo (0 .. Len - 1), Dummy, S);
-            when Map_Kind =>
-               Encode_Map
-                 (Types (0 .. Counts.Type_Count - 1), Words (0 .. Counts.Word_Count - 1),
-                  Texts (0 .. Counts.Text_Count - 1), Pool, Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
-                  Pools (0 .. Typed.Pools - (if Has_Pool then 0 else 1)), Entries (0 .. Entry_Ct - 1), New_Map, 0, Echo (0 .. Len - 1), Dummy, S);
-            when Heap_Types_Kind =>
-               Encode_Heap_Types
-                 (Types (0 .. Counts.Type_Count - 1), Words (0 .. Counts.Word_Count - 1),
-                  Texts (0 .. Counts.Text_Count - 1), Pool, Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
-                  Pools (0 .. Typed.Pools - (if Has_Pool then 0 else 1)), New_Heap, 0, Echo (0 .. Len - 1), Dummy, S);
-         end case;
-         Diff := 0;
-         while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Scratch (Diff) loop
-            pragma Loop_Invariant (Diff in 0 .. Len - 1);
-            pragma Loop_Variant (Increases => Diff);
-            Diff := Diff + 1;
-         end loop;
+         Reencode
+           (Which, Types (0 .. Counts.Type_Count - 1), Words (0 .. Counts.Word_Count - 1),
+            Texts (0 .. Counts.Text_Count - 1), Pool, Deviations (0 .. Counts.Deviation_Count - 1), Type_Dev,
+            Pools (0 .. Typed.Pools - (if Has_Pool then 0 else 1)), Entries (0 .. Entry_Ct - 1), New_Pool, New_Map,
+            New_Heap, Echo (0 .. Len - 1), S);
+         Diff := Same_Prefix (Echo, Scratch, Len, S.Pos);
          if not S.Ok or else S.Pos /= Len or else Diff /= Len then
             Counts := Mark;
             Typed.Entries := Entry_Mk;
@@ -277,35 +376,21 @@ package body Lw.Typed is
          Dropped (O) := 0;
       end loop;
       for Which in Kind loop
-         pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-                                and then Counts.Text_Count <= Texts'Length
-                                and then Counts.Deviation_Count <= Deviations'Length
-                                and then Counts.Pending_Count <= Pend_Row'Length
-                                and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
-                                and then Typed.Entries <= Entries'Length
-                                and then Typed.Heap_Types <= Heap_Types'Length
-                                and then Typed.Faults <= Faults'Length
+         pragma Loop_Invariant (Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+                                and then Fits_Typed (Typed, Pools, Maps, Entries, Heap_Types, Faults, Opaques)
                                 and then Typed.Opaques = Typed'Loop_Entry.Opaques);
          pragma Loop_Invariant
            (Type_Rows_Added (D_In, Deviations, C_In, Counts.Deviation_Count)
             and then Lw.Container_Relabel.Layout_Kept (S_In, Sections));
          for R in Sections'Range loop
-            pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
-                                   and then Counts.Text_Count <= Texts'Length
-                                   and then Counts.Deviation_Count <= Deviations'Length
-                                   and then Counts.Pending_Count <= Pend_Row'Length
-                                   and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
-                                   and then Typed.Entries <= Entries'Length
-                                   and then Typed.Heap_Types <= Heap_Types'Length
-                                   and then Typed.Faults <= Faults'Length
+            pragma Loop_Invariant (Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+                                   and then Fits_Typed (Typed, Pools, Maps, Entries, Heap_Types, Faults, Opaques)
                                    and then Typed.Opaques = Typed'Loop_Entry.Opaques);
             pragma Loop_Invariant
               (Type_Rows_Added (D_In, Deviations, C_In, Counts.Deviation_Count)
                and then Lw.Container_Relabel.Layout_Kept (S_In, Sections));
             if Sections (R).Body_Table = Code (T_Opaque)
-              and then Sections (R).Tag
-                       = (case Which is when Pool_Kind => Tag_Vctp, when Map_Kind => Tag_Tm80,
-                          when Heap_Types_Kind => Tag_Dthp)
+              and then Sections (R).Tag = Tag_Of (Which)
             then
                Try (R, Which);
             end if;
