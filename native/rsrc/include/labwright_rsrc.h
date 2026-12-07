@@ -234,7 +234,7 @@ enum {
 
   /* STORED: declared sections */
   LW_T_TEXT_BLOCK,    /* lw_text_block    one per section that holds texts: TITL, STRG, HLPT, HLPW, HLPP, DLLP,
-                                          CCST, BKMK, LIBN, CPST, CPSP, and the VINS directory */
+                                          CCST, BKMK, LIBN, CPST, CPSP, LPTH, and the VINS directory */
   LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers: MUID, NUID, SUID, BNID, CNST,
                                           LPIN, IPSR, FPEx, BDEx, FPSE, BDSE, DLDR, VPDP, COUT, PICC, CPMp,
                                           GCDI, BFAL, GCPR, FLAG, HLPX, HLPU, PALM */
@@ -562,8 +562,11 @@ typedef enum lw_text_form {
                              table's entries led by two words and the second's by one. value: the
                              first table's entry count. words: the leading words in file order.
                              texts: the entries' texts in file order */
-  LW_TEXT_SLOTS           /* a u32 count and one 256-byte slot per text, holding a Pascal string
+  LW_TEXT_SLOTS,          /* a u32 count and one 256-byte slot per text, holding a Pascal string
                              and zero fill */
+  LW_TEXT_PATHS           /* a u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it,
+                             a u16 path type and a u16-counted list of Pascal strings. words: per path, its type
+                             and its component count. texts: the components in file order */
 } lw_text_form;
 
 /* A section made of texts. */

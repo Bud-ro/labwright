@@ -319,7 +319,10 @@ enum LwTextForm {
   bookmarks(5),
 
   /// A u32 count and one 256-byte slot per text, holding a Pascal string and zero fill.
-  slots(6);
+  slots(6),
+
+  /// A u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it, a u16 path type and a u16-counted list of Pascal strings. words: per path, its type and its component count. texts: the components in file order.
+  paths(7);
 
   const LwTextForm(this.value);
   final int value;

@@ -279,6 +279,89 @@ package body Lw.Declared_Decode is
       Push (Store, Where, T_Number_Block, Image, Row, Result);
    end Scopes;
 
+   procedure Paths
+     (Pool    : Byte_Array;
+      Lo      : Big;
+      Len     : Big;
+      Section : U32;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
+      Where   : in out Region_Map;
+      F       : in out Fill;
+      Row     : out Big;
+      Result  : out Outcome)
+   with
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
+       and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F)
+   is
+      R       : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
+      Image   : Row_Image := Blank_Of (T_Text_Block, Section, Form_Code (Text_Form'Pos (Text_Paths)));
+      Texts_0 : constant Big := F.Texts;
+      Words_0 : constant Big := F.Words;
+      N       : U32;
+      Stated  : U32;
+      Kind    : U32;
+      Count   : U32;
+      Size    : U32;
+      Start   : Big;
+      Elem    : Row_Image;
+      Text    : Span;
+   begin
+      Row := 0;
+      Get_Int (Pool, R, Be32, N);
+      if R.Ok and then Big (N) > Len then
+         R.Ok := False;
+      end if;
+      for K in 1 .. Big (N) loop
+         pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len
+                                and then Fits_Out (Words, Texts, F) and then F.Texts >= Texts_0
+                                and then F.Words >= Words_0);
+         exit when not R.Ok;
+         Expect (Pool, R, Path_Magic, Be32);
+         Get_Int (Pool, R, Be32, Stated);
+         Start := R.At_Pos;
+         Get_Int (Pool, R, Be16, Kind);
+         Get_Int (Pool, R, Be16, Count);
+         if R.Ok then
+            Elem := Blank;
+            Set (Elem, Word_At (0), Kind);
+            Add (T_Word, Elem, Words, Texts, Store, Where, F, R);
+         end if;
+         if R.Ok then
+            Elem := Blank;
+            Set (Elem, Word_At (0), Count);
+            Add (T_Word, Elem, Words, Texts, Store, Where, F, R);
+         end if;
+         for J in 1 .. Big (Count) loop
+            pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len
+                                   and then Fits_Out (Words, Texts, F) and then F.Texts >= Texts_0
+                                   and then F.Words >= Words_0);
+            exit when not R.Ok;
+            Get_Int (Pool, R, Byte, Size);
+            Take (R, Big (Size), Text);
+            if R.Ok then
+               Elem := Blank;
+               Set_Span (Elem, 0, Text);
+               Add (T_Text, Elem, Words, Texts, Store, Where, F, R);
+            end if;
+         end loop;
+         if R.Ok and then R.At_Pos - Start /= Big (Stated) then
+            R.Ok := False;
+         end if;
+      end loop;
+      Result := Settle (R);
+      if Result /= Decoded then
+         return;
+      end if;
+      Set_Rows (Image, T_Text_Block, Block_Texts_Slot, Texts_0, F.Texts - Texts_0);
+      Set_Rows (Image, T_Text_Block, Block_Words_Slot, Words_0, F.Words - Words_0);
+      Text := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
+      Set_Span_Field (Image, T_Text_Block, Block_Rest_Slot, Text);
+      Push (Store, Where, T_Text_Block, Image, Row, Result);
+   end Paths;
+
    procedure Font_Table
      (Pool    : Byte_Array;
       Lo      : Big;
@@ -745,8 +828,8 @@ package body Lw.Declared_Decode is
    end Type_Ref;
 
    type Route is
-     (Unknown, Described, Bookmarks_Route, Scopes_Route, Font_Route, Type_Ref_Route, Icon_Route, Image_Route,
-      Picture_Route, Tag_Store_Route, Metafile_Route);
+     (Unknown, Described, Bookmarks_Route, Scopes_Route, Paths_Route, Font_Route, Type_Ref_Route, Icon_Route,
+      Image_Route, Picture_Route, Tag_Store_Route, Metafile_Route);
 
    type Plan is record
       Way      : Route;
@@ -776,6 +859,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Vins then
         (Described, T_Text_Block, Text_Slots, Text_Form'Pos (Lw.Declared_Decode.Text_Slots), Block_Words_Slot, 0)
       elsif Tag = Bkmk then (Bookmarks_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
+      elsif Tag = Lpth then (Paths_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse
         or else Tag = Dldr or else Tag = Vpdp
       then (Described, T_Number_Block, Number_Words, Number_Form'Pos (Words_Form), Number_Words_Slot, 0)
@@ -890,6 +974,8 @@ package body Lw.Declared_Decode is
             end if;
          when Bookmarks_Route =>
             Bookmarks (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
+         when Paths_Route =>
+            Paths (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Scopes_Route =>
             Scopes (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Font_Route =>

@@ -10,7 +10,7 @@ const Span = rows.Span;
 const gpa = doc_file.gpa;
 const Out = types.Out;
 
-pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, _ };
+pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, paths, _ };
 pub const NumberForm = enum(u32) { words, counted, halves, little_counted, records, scopes, zeros, bytes, little_words, _ };
 pub const Scope = enum(u8) { none, item, open, close, _ };
 pub const DigestForm = enum(u32) { plain, versioned, _ };
@@ -415,6 +415,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("CCST") => try textBlock(b, &r, section, .symbols),
         tagOf("VINS") => try textBlock(b, &r, section, .slots),
         tagOf("BKMK") => try bookmarks(b, &r, section),
+        tagOf("LPTH") => try paths(b, &r, section),
         tagOf("MUID"), tagOf("CNST"), tagOf("LPIN"), tagOf("IPSR"), tagOf("FPSE"), tagOf("BDSE"), tagOf("DLDR"), tagOf("VPDP") => try numberBlock(b, &r, section, .words, comptime numberLayout(.words)),
         tagOf("COUT") => try numberBlock(b, &r, section, .words, cout_layout),
         tagOf("NUID"), tagOf("SUID"), tagOf("BNID"), tagOf("FPEx"), tagOf("BDEx") => try numberBlock(b, &r, section, .counted, comptime numberLayout(.counted)),
@@ -474,6 +475,28 @@ fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
     }
     row.rest = r.rest();
     return .{ .table = .number_block, .row = try push(&b.number_block, row) };
+}
+
+fn paths(b: *Builder, r: *R, section: u32) Error!Head {
+    var t = blank(.text_block, section, @backingInt(TextForm.paths));
+    t.texts_first = @intCast(b.text.items.len);
+    t.words_first = @intCast(b.word.items.len);
+    const n = try r.int(.be32);
+    if (n > r.d.len) return error.Fault;
+    for (0..n) |_| {
+        try r.constant(path_magic);
+        const len = try r.int(.be32);
+        const start = r.at;
+        try b.word.append(gpa, .{ .value = try r.int(.be16) });
+        const count = try r.int(.be16);
+        try b.word.append(gpa, .{ .value = count });
+        for (0..count) |_| try b.text.append(gpa, .{ .text = try r.pascal() });
+        if (r.at - start != len) return error.Fault;
+    }
+    t.texts_count = @as(u32, @intCast(b.text.items.len)) - t.texts_first;
+    t.words_count = @as(u32, @intCast(b.word.items.len)) - t.words_first;
+    t.rest = r.rest();
+    return .{ .table = .text_block, .row = try push(&b.text_block, t) };
 }
 
 fn bookmarks(b: *Builder, r: *R, section: u32) Error!Head {
@@ -754,6 +777,7 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             _ = try w.slice(.text, row.texts_first, row.texts_count);
             switch (@as(TextForm, @fromBackingInt(row.form))) {
                 .bookmarks => try bookmarksEncode(w, row, at),
+                .paths => try pathsEncode(w, row, at),
                 _ => return error.Invalid,
                 inline else => |f| try w.write(t, comptime textLayout(f), row, at),
             }
@@ -838,6 +862,31 @@ fn scopesEncode(w: W, n: rows.NumberBlock, at: u32) error{ OutOfMemory, Invalid 
         }
     }
     try w.write(.number_block, &.{rest("rest")}, n, at);
+}
+
+const half_word: Layout = &.{int(.be16, "value")};
+
+fn pathsEncode(w: W, t: rows.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    const ts = try w.slice(.text, t.texts_first, t.texts_count);
+    const ws = try w.slice(.word, t.words_first, t.words_count);
+    if (ws.len % 2 != 0) return error.Invalid;
+    try w.int(.be32, ws.len / 2);
+    var k: usize = 0;
+    var i: usize = 0;
+    while (i < ws.len) : (i += 2) {
+        const count = ws[i + 1].value;
+        if (ws[i].value > std.math.maxInt(u16) or count > std.math.maxInt(u16) or k + count > ts.len) return error.Invalid;
+        var len: usize = 2 * half;
+        for (ts[k..][0..count]) |x| len += 1 + x.text.len;
+        try w.bytes(path_magic);
+        try w.int(.be32, len);
+        try w.element(.word, half_word, ws[i], t.words_first + i);
+        try w.element(.word, half_word, ws[i + 1], t.words_first + i + 1);
+        for (ts[k..][0..count], 0..) |x, j| try w.element(.text, pascal_text, x, t.texts_first + k + j);
+        k += count;
+    }
+    if (k != ts.len) return error.Invalid;
+    try w.write(.text_block, &.{rest("rest")}, t, at);
 }
 
 fn bookmarksEncode(w: W, t: rows.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {

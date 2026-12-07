@@ -348,6 +348,36 @@ package body Declared_Laws is
       end loop;
    end Small_Sections_Hold;
 
+   procedure Lpth_Paths (C : in out Context) is
+      Ns, Nt, Nw : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      T          : constant Blocks.Row_Access := Blocks.Get (C, Nt);
+      W          : constant Word_Rows.Row_Access := Word_Rows.Get (C, Nw);
+      Block      : Text_Block_Row;
+      K          : Row_Index'Base;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("LPTH") then
+            if S (I).Body_Table /= Code (T_Text_Block)
+              or else T (Row_Index (S (I).Head)).Form /= U32 (Text_Form'Pos (Text_Paths))
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := T (Row_Index (S (I).Head));
+               if Block.Rest.Len /= 0 then
+                  Fail (C, T_Text_Block, S (I).Head, Img (U64 (Block.Rest.Len)) & " bytes after"
+                        & Img (U64 (Block.Words_Count / 2)) & " paths");
+               end if;
+               K := Row_Index'Base (Block.Words_First);
+               while K < Row_Index'Base (Block.Words_First) + Row_Index'Base (Block.Words_Count) loop
+                  Tally (C, U64 (W (K).Value));
+                  K := K + 2;
+               end loop;
+            end if;
+         end if;
+      end loop;
+   end Lpth_Paths;
+
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;
       Sections   : constant Byte_View_Access := Raw_Rows (C.Document, T_Section, Ns);

@@ -14,7 +14,8 @@ is
       Value : U32;
    end record;
 
-   type Text_Form is (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Bookmarks, Text_Slots);
+   type Text_Form is
+     (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Bookmarks, Text_Slots, Text_Paths);
    type Number_Form is
      (Words_Form, Counted_Form, Halves_Form, Little_Counted_Form, Records_Form, Scopes_Form, Zeros_Form, Bytes_Form,
       Little_Words_Form);

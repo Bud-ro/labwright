@@ -689,6 +689,11 @@ package body Stored_Laws is
        Statement => S ("every HLPX and HLPU section is one little-endian word 1 and every PALM one such word 0, every GCPR section 13 zero bytes, every FLAG section one byte, 0 or 2, and every HLPW section a counted text and zero fill; the sections of each of those tags equal the pinned table"),
        Needs => Tables ([T_Section, T_Number_Block, T_Text_Block, T_Word]), Check => Declared_Laws.Small_Sections_Hold'Access,
        Key => Fourcc_Key, Pins => S (Declared_Laws.Pins_Small_Sections_Hold),
+       others => <>),
+      (Name => S ("lpth_paths"),
+       Statement => S ("every LPTH section is a count and that many PTH0 paths, to its end; the paths of each path type equal the pinned table"),
+       Needs => Tables ([T_Section, T_Text_Block, T_Word]), Check => Declared_Laws.Lpth_Paths'Access,
+       Pins => S (Declared_Laws.Pins_Lpth_Paths),
        others => <>));
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws

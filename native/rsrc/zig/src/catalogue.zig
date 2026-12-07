@@ -86,7 +86,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("LIfp", .link_list, "Link info for the front panel"),
     tag("LIvi", .link_list, "Link info for the VI"),
     tag("LPIN", .number_block, "Ids of the loop-invariant objects"),
-    tag("LPTH", .@"opaque", "Listed by the LabVIEW wiki"),
+    tag("LPTH", .text_block, "Listed by the LabVIEW wiki"),
     tag("LST#", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("LVIN", .@"opaque", "LabVIEW 4.0 and older"),
     tag("LVSR", .save_record, "LabVIEW save record"),

@@ -343,6 +343,77 @@ package body Lw.Declared_Encode is
       Rest_Field (Image, T_Metafile, Metafile_Rest_Slot, Row, Pool, Base, Target, Marks, S);
    end Metafile;
 
+   procedure Paths
+     (Image  : Row_Image;
+      Row    : Big;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
+      S      : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      T_First     : constant Big := Rows_First (Image, T_Text_Block, Block_Texts_Slot);
+      T_Count     : constant Big := Rows_Count (Image, T_Text_Block, Block_Texts_Slot);
+      W_First     : constant Big := Rows_First (Image, T_Text_Block, Block_Words_Slot);
+      W_Count     : constant Big := Rows_Count (Image, T_Text_Block, Block_Words_Slot);
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+      Done        : Big := 0;
+      Kind        : U32;
+      Count       : Big;
+      Size        : Big;
+   begin
+      if not In_Range (T_First, T_Count, Texts'Length) or else not In_Range (W_First, W_Count, Words'Length)
+        or else W_Count mod 2 /= 0
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Be32, U32 (W_Count / 2));
+      for P in 0 .. W_Count / 2 - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0
+                                and then Done in 0 .. T_Count);
+         exit when not S.Ok;
+         Kind := Words (W_First + 2 * P).Value;
+         Count := Big (Words (W_First + 2 * P + 1).Value);
+         if Kind > U32 (U16'Last) or else Count > Big (U16'Last) or else Count > T_Count - Done then
+            S.Ok := False;
+         else
+            Size := 2 * Half;
+            for J in 0 .. Count - 1 loop
+               pragma Loop_Invariant (Size in 0 .. 2 * Half + J * U8_Modulus);
+               if Texts (T_First + Done + J).Content.Len > U32 (U8'Last) then
+                  S.Ok := False;
+               else
+                  Size := Size + 1 + Big (Texts (T_First + Done + J).Content.Len);
+               end if;
+            end loop;
+            Put_Int (Target, S, Be32, Path_Magic);
+            Put_Int (Target, S, Be32, U32 (Size));
+            Element (Element_Half, T_Word, W_First + 2 * P, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Element (Element_Half, T_Word, W_First + 2 * P + 1, Pool, Words, Texts, Store, Where, Base, Target, Marks,
+                     S);
+            for J in 0 .. Count - 1 loop
+               pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
+               Element (Element_Pascal, T_Text, T_First + Done + J, Pool, Words, Texts, Store, Where, Base, Target,
+                        Marks, S);
+            end loop;
+            Done := Done + Count;
+         end if;
+      end loop;
+      if Done /= T_Count then
+         S.Ok := False;
+      end if;
+      Rest_Field (Image, T_Text_Block, Block_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+   end Paths;
+
    procedure Scopes
      (Image  : Row_Image;
       Row    : Big;
@@ -482,7 +553,8 @@ package body Lw.Declared_Encode is
    end Image_Body;
 
    function Is_Text_Form (Form : U32) return Boolean is
-     (Form <= Text_Form'Pos (Text_Form'Last) and then Form /= Text_Form'Pos (Text_Bookmarks));
+     (Form <= Text_Form'Pos (Text_Form'Last) and then Form /= Text_Form'Pos (Text_Bookmarks)
+      and then Form /= Text_Form'Pos (Text_Paths));
 
    function Text_Layout (Form : U32) return Layout is
      (case Text_Form'Val (Form) is
@@ -491,7 +563,7 @@ package body Lw.Declared_Encode is
         when Text_Path => Lw.Declared_Layouts.Text_Path,
         when Text_List => Lw.Declared_Layouts.Text_List,
         when Text_Symbols => Lw.Declared_Layouts.Text_Symbols,
-        when Text_Bookmarks | Text_Slots => Lw.Declared_Layouts.Text_Slots)
+        when Text_Bookmarks | Text_Slots | Text_Paths => Lw.Declared_Layouts.Text_Slots)
    with Pre => Is_Text_Form (Form);
 
    function Is_Number_Form (Form : U32) return Boolean is
@@ -545,6 +617,8 @@ package body Lw.Declared_Encode is
             if not In_Range (Rows_First (Image, T, Block_Texts_Slot), Rows_Count (Image, T, Block_Texts_Slot), Texts'Length)
             then
                S.Ok := False;
+            elsif Form = Form_Code (Text_Form'Pos (Text_Paths)) then
+               Paths (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
             elsif Form = Form_Code (Text_Form'Pos (Text_Bookmarks)) then
                Bookmarks (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
             elsif Is_Text_Form (Form) then

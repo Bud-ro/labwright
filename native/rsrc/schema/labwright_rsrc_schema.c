@@ -910,6 +910,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_text_form, LW_TEXT_SYMBOLS, "a u32 count, then that many names and that many values, each a u32 length and text. texts: the names, then the values")
     VALUE(lw_text_form, LW_TEXT_BOOKMARKS, "two counted tables of entries, each a u32 length and text, the first table's entries led by two words and the second's by one. value: the first table's entry count. words: the leading words in file order. texts: the entries' texts in file order")
     VALUE(lw_text_form, LW_TEXT_SLOTS, "a u32 count and one 256-byte slot per text, holding a Pascal string and zero fill")
+    VALUE(lw_text_form, LW_TEXT_PATHS, "a u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it, a u16 path type and a u16-counted list of Pascal strings. words: per path, its type and its component count. texts: the components in file order")
     VALUE(lw_number_form, LW_NUMBERS_WORDS, "words: big-endian u32 words from the start of the body; rest follows them")
     VALUE(lw_number_form, LW_NUMBERS_COUNTED, "a big-endian u32 count, then words: that many big-endian u32 words")
     VALUE(lw_number_form, LW_NUMBERS_HALVES, "words: big-endian u16 words that fill the body")

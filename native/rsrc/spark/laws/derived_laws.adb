@@ -94,7 +94,7 @@ package body Derived_Laws is
 
    Pins_Opaque_By_Tag : constant String :=
      "ADir=34;BDHP=1;BDHc=79;CPTM=1;DFDS=1;DSTM=1;FPHP=1;FPHc=79;FPRT=19;FPTS=34;GTMI=48" &
-     ";HBIN=22;HBUF=22;LIbd=1;LIds=1;LIvi=1;LPTH=46;LST#=1;OMId=6;PATH=17" &
+     ";HBIN=22;HBUF=22;LIbd=1;LIds=1;LIvi=1;LST#=1;OMId=6;PATH=17" &
      ";PLM2=114;RSID=1;RTMP=3;STR =538;STR#=71;UCRF=35;VIMS=42;VIMV=9";
 
    Pins_Colour_Records_Rgb : constant String :=

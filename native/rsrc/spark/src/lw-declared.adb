@@ -22,7 +22,8 @@ package body Lw.Declared is
    function Texty (Tag : U32) return Boolean is
      (Tag = Titl or else Tag = Strg or else Tag = Hlpt or else Tag = Hlpp or else Tag = Dllp or else Tag = Libn
       or else Tag = Cpst or else Tag = Cpsp or else Tag = Ccst or else Tag = Vins or else Tag = Bkmk
-      or else Tag = Trec or else Tag = Conp or else Tag = Cpc2 or else Tag = Cpd2 or else Tag = Fptd or else Tag = Hlpw);
+      or else Tag = Trec or else Tag = Conp or else Tag = Cpc2 or else Tag = Cpd2 or else Tag = Fptd or else Tag = Hlpw
+      or else Tag = Lpth);
 
    function Numbered (Tag : U32) return Boolean is
      (Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse

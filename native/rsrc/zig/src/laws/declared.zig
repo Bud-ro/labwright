@@ -223,6 +223,24 @@ fn smallSections(ctx: *Ctx) void {
     }
 }
 
+const tag_lpth = law.fourcc("LPTH");
+
+fn lpthPaths(ctx: *Ctx) void {
+    const blocks = ctx.rows(.text_block);
+    const words = ctx.rows(.word);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_lpth) continue;
+        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_PATHS) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const b = blocks[s.body];
+        if (b.rest.len != 0) ctx.fail(.text_block, s.body, "{d} bytes after {d} paths", .{ b.rest.len, b.words_count / 2 });
+        var k = b.words_first;
+        while (k < b.words_first + b.words_count) : (k += 2) ctx.count(words[k].value, 1);
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -346,6 +364,10 @@ pub const laws = [_]law.Law{
         .{ .key = "HLPX", .count = 159 },
         .{ .key = "PALM", .count = 54 },
     } },
+    .{ .name = "lpth_paths", .statement = "every LPTH section is a count and that many PTH0 paths, to its end; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block, .word }, .check = lpthPaths, .pins = &.{
+        .{ .key = "0", .count = 9 },
+        .{ .key = "1", .count = 87 },
+    } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
         .{ .key = "BDHP", .count = 1 },
@@ -363,7 +385,6 @@ pub const laws = [_]law.Law{
         .{ .key = "LIbd", .count = 1 },
         .{ .key = "LIds", .count = 1 },
         .{ .key = "LIvi", .count = 1 },
-        .{ .key = "LPTH", .count = 46 },
         .{ .key = "LST#", .count = 1 },
         .{ .key = "OMId", .count = 6 },
         .{ .key = "PATH", .count = 17 },

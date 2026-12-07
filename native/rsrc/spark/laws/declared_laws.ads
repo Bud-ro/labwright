@@ -61,6 +61,10 @@ package Declared_Laws is
 
    Pins_Small_Sections_Hold : constant String := "FLAG=46;GCPR=4971;HLPU=100;HLPW=98;HLPX=159;PALM=54";
 
+   procedure Lpth_Paths (C : in out Context);
+
+   Pins_Lpth_Paths : constant String := "0=9;1=87";
+
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 
 end Declared_Laws;
