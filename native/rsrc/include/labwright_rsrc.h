@@ -233,11 +233,11 @@ enum {
   LW_T_LINK_PART,     /* lw_link_part     the pieces of a dependency's body, in file order */
 
   /* STORED: declared sections */
-  LW_T_TEXT_BLOCK,    /* lw_text_block    one per section that holds texts: TITL, STRG, HLPT, HLPP, DLLP,
+  LW_T_TEXT_BLOCK,    /* lw_text_block    one per section that holds texts: TITL, STRG, HLPT, HLPW, HLPP, DLLP,
                                           CCST, BKMK, LIBN, CPST, CPSP, and the VINS directory */
   LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers: MUID, NUID, SUID, BNID, CNST,
                                           LPIN, IPSR, FPEx, BDEx, FPSE, BDSE, DLDR, VPDP, COUT, PICC, CPMp,
-                                          GCDI, BFAL */
+                                          GCDI, BFAL, GCPR, FLAG, HLPX, HLPU, PALM */
   LW_T_NUMBER_RECORD, /* lw_number_record the records of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES */
   LW_T_DIGEST,        /* lw_digest        one per RTSG, OBSG, CCSG, SCSR or BDPW section */
   LW_T_VERSION,       /* lw_version       one per vers section */
@@ -587,8 +587,11 @@ typedef enum lw_number_form {
   LW_NUMBERS_LITTLE_COUNTED, /* a little-endian u16 count, then words: that many little-endian u16 words */
   LW_NUMBERS_RECORDS,     /* a big-endian u32 count, then records: that many lw_number_record of two big-endian u32
                              words and a byte */
-  LW_NUMBERS_SCOPES       /* a big-endian u32 count, then records: that many lw_number_record of a lead byte
+  LW_NUMBERS_SCOPES,      /* a big-endian u32 count, then records: that many lw_number_record of a lead byte
                              (lw_number_scope) and, unless the lead closes a scope, a big-endian u32 word */
+  LW_NUMBERS_ZEROS,       /* value: how many zero bytes lead the body; rest follows them */
+  LW_NUMBERS_BYTES,       /* words: the bytes that fill the body */
+  LW_NUMBERS_LITTLE_WORDS /* words: little-endian u32 words from the start of the body; rest follows them */
 } lw_number_form;
 
 /* A section made of numbers: tables of object ids, small fixed records, counted lists. */

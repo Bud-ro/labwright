@@ -93,8 +93,8 @@ package body Derived_Laws is
    Families_Not_Known : constant Code_List := [16#54#, 16#80#, 16#83#, 16#f2#];
 
    Pins_Opaque_By_Tag : constant String :=
-     "ADir=34;BDHP=1;BDHc=79;CPTM=1;DFDS=1;DSTM=1;FLAG=46;FPHP=1;FPHc=79;FPRT=19;FPTS=34;GCPR=4971;GTMI=48" &
-     ";HBIN=22;HBUF=22;HLPU=100;HLPW=98;HLPX=159;LIbd=1;LIds=1;LIvi=1;LPTH=46;LST#=1;OMId=6;PALM=54;PATH=17" &
+     "ADir=34;BDHP=1;BDHc=79;CPTM=1;DFDS=1;DSTM=1;FPHP=1;FPHc=79;FPRT=19;FPTS=34;GTMI=48" &
+     ";HBIN=22;HBUF=22;LIbd=1;LIds=1;LIvi=1;LPTH=46;LST#=1;OMId=6;PATH=17" &
      ";PLM2=114;RSID=1;RTMP=3;STR =538;STR#=71;UCRF=35;VIMS=42;VIMV=9";
 
    Pins_Colour_Records_Rgb : constant String :=

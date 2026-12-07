@@ -193,6 +193,36 @@ fn imageWords(ctx: *Ctx) void {
     law.tallyFields(ctx, .image, &.{ "unknown16", "unknown40", "unknown44", "unknown46" });
 }
 
+const tag_gcpr = law.fourcc("GCPR");
+const tag_flag = law.fourcc("FLAG");
+const tag_hlpx = law.fourcc("HLPX");
+const tag_hlpu = law.fourcc("HLPU");
+const tag_palm = law.fourcc("PALM");
+const tag_hlpw = law.fourcc("HLPW");
+const gcpr_zeros = 13;
+const flag_values = [_]u32{ 0, 2 };
+
+fn smallSections(ctx: *Ctx) void {
+    const numbers = ctx.rows(.number_block);
+    const texts = ctx.rows(.text_block);
+    const words = ctx.rows(.word);
+    for (ctx.rows(.section), 0..) |s, i| {
+        const want: ?u32 = switch (s.tag) {
+            tag_hlpx, tag_hlpu => 1,
+            tag_palm => 0,
+            tag_gcpr, tag_flag, tag_hlpw => null,
+            else => continue,
+        };
+        ctx.count(s.tag, 1);
+        const held = if (s.tag == tag_hlpw) s.body_table == law.Table.text_block.id() and texts[s.body].form == c.LW_TEXT_COUNTED and texts[s.body].rest.len == 0 else s.body_table == law.Table.number_block.id() and numbers[s.body].rest.len == 0 and switch (s.tag) {
+            tag_gcpr => numbers[s.body].form == c.LW_NUMBERS_ZEROS and numbers[s.body].value == gcpr_zeros,
+            tag_flag => numbers[s.body].form == c.LW_NUMBERS_BYTES and numbers[s.body].words_count == 1 and std.mem.indexOfScalar(u32, &flag_values, words[numbers[s.body].words_first].value) != null,
+            else => numbers[s.body].form == c.LW_NUMBERS_LITTLE_WORDS and numbers[s.body].words_count == 1 and words[numbers[s.body].words_first].value == want.?,
+        };
+        if (!held) ctx.fail(.section, @intCast(i), "a {s} section in table {d} that does not hold what the law states", .{ &law.fourccText(s.tag), s.body_table });
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -308,6 +338,14 @@ pub const laws = [_]law.Law{
         .{ .key = "unknown46=0x0", .count = 18999 },
         .{ .key = "unknown46=0x8000", .count = 4 },
     } },
+    .{ .name = "small_sections_hold", .statement = "every HLPX and HLPU section is one little-endian word 1 and every PALM one such word 0, every GCPR section 13 zero bytes, every FLAG section one byte, 0 or 2, and every HLPW section a counted text and zero fill; the sections of each of those tags equal the pinned table", .needs = &.{ .section, .number_block, .text_block, .word }, .check = smallSections, .key = .fourcc, .pins = &.{
+        .{ .key = "FLAG", .count = 46 },
+        .{ .key = "GCPR", .count = 4971 },
+        .{ .key = "HLPU", .count = 100 },
+        .{ .key = "HLPW", .count = 98 },
+        .{ .key = "HLPX", .count = 159 },
+        .{ .key = "PALM", .count = 54 },
+    } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
         .{ .key = "BDHP", .count = 1 },
@@ -315,25 +353,19 @@ pub const laws = [_]law.Law{
         .{ .key = "CPTM", .count = 1 },
         .{ .key = "DFDS", .count = 1 },
         .{ .key = "DSTM", .count = 1 },
-        .{ .key = "FLAG", .count = 46 },
         .{ .key = "FPHP", .count = 1 },
         .{ .key = "FPHc", .count = 79 },
         .{ .key = "FPRT", .count = 19 },
         .{ .key = "FPTS", .count = 34 },
-        .{ .key = "GCPR", .count = 4971 },
         .{ .key = "GTMI", .count = 48 },
         .{ .key = "HBIN", .count = 22 },
         .{ .key = "HBUF", .count = 22 },
-        .{ .key = "HLPU", .count = 100 },
-        .{ .key = "HLPW", .count = 98 },
-        .{ .key = "HLPX", .count = 159 },
         .{ .key = "LIbd", .count = 1 },
         .{ .key = "LIds", .count = 1 },
         .{ .key = "LIvi", .count = 1 },
         .{ .key = "LPTH", .count = 46 },
         .{ .key = "LST#", .count = 1 },
         .{ .key = "OMId", .count = 6 },
-        .{ .key = "PALM", .count = 54 },
         .{ .key = "PATH", .count = 17 },
         .{ .key = "PLM2", .count = 114 },
         .{ .key = "RSID", .count = 1 },

@@ -16,7 +16,8 @@ is
 
    type Counter is (Prefix, Fixed, Fit, Until_End);
 
-   type Element_Kind is (No_Element, Pascal_Text, Counted_Text, Word32, Half_Word, Little_Half, Font, Number_Triple);
+   type Element_Kind is
+     (No_Element, Pascal_Text, Counted_Text, Word32, Half_Word, Little_Half, Font, Number_Triple, Byte_Word, Little_Word);
 
    Path_Magic : constant U32 := 16#5054_4830#;
    Code_Magic : constant U32 := 16#636f_6465#;
@@ -82,10 +83,12 @@ is
 
    type Layout is
      (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Slots, Number_Words, Number_Cout,
-      Number_Counted, Number_Halves, Number_Little, Number_Records, Digest_Plain, Digest_Versioned, Version_Record,
+      Number_Counted, Number_Halves, Number_Little, Number_Records, Number_Zeros, Number_Bytes, Number_Little_Words,
+      Digest_Plain, Digest_Versioned, Version_Record,
       Save_Record, History, Font_Head, Icon_Image, Image_Short, Image_Long, Image_Gap, Image_Padded_Gap, Png_Head,
       Mng_Head, Code_Head, Print, Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word,
-      Element_Half, Element_Little, Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Tail_Rest);
+      Element_Half, Element_Little, Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Element_Byte,
+      Element_Little_Word, Tail_Rest);
 
    function Of_Element (E : Element_Kind) return Layout is
      (case E is
@@ -95,7 +98,9 @@ is
         when Half_Word => Element_Half,
         when Little_Half => Element_Little,
         when Font => Element_Font,
-        when Number_Triple => Element_Record);
+        when Number_Triple => Element_Record,
+        when Byte_Word => Element_Byte,
+        when Little_Word => Element_Little_Word);
 
    Value_Slot : constant := 0;
 

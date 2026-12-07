@@ -765,7 +765,7 @@ package body Lw.Declared_Decode is
    begin
       return
      (if Tag = Titl then (Described, T_Text_Block, Text_Pascal, Text_Form'Pos (Lw.Declared_Decode.Text_Pascal), Block_Words_Slot, 0)
-      elsif Tag = Strg or else Tag = Hlpt then
+      elsif Tag = Strg or else Tag = Hlpt or else Tag = Hlpw then
         (Described, T_Text_Block, Text_Counted, Text_Form'Pos (Lw.Declared_Decode.Text_Counted), Block_Words_Slot, 0)
       elsif Tag = Hlpp or else Tag = Dllp then
         (Described, T_Text_Block, Text_Path, Text_Form'Pos (Lw.Declared_Decode.Text_Path), Block_Words_Slot, 0)
@@ -789,6 +789,12 @@ package body Lw.Declared_Decode is
       elsif Tag = Gcdi then (Scopes_Route, T_Number_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Bfal then
         (Described, T_Number_Block, Number_Records, Number_Form'Pos (Records_Form), Number_Words_Slot, 0)
+      elsif Tag = Gcpr then
+        (Described, T_Number_Block, Number_Zeros, Number_Form'Pos (Zeros_Form), Number_Words_Slot, 0)
+      elsif Tag = Flag then
+        (Described, T_Number_Block, Number_Bytes, Number_Form'Pos (Bytes_Form), Number_Words_Slot, 0)
+      elsif Tag = Hlpx or else Tag = Hlpu or else Tag = Palm then
+        (Described, T_Number_Block, Number_Little_Words, Number_Form'Pos (Little_Words_Form), Number_Words_Slot, 0)
       elsif Tag = Rtsg or else Tag = Obsg or else Tag = Ccsg or else Tag = Bdpw then
         (Described, T_Digest, Digest_Plain, Digest_Form'Pos (Plain), No_Preset, 0)
       elsif Tag = Scsr then (Described, T_Digest, Digest_Versioned, Digest_Form'Pos (Versioned), No_Preset, 0)

@@ -503,7 +503,10 @@ package body Lw.Declared_Encode is
         when Counted_Form => Number_Counted,
         when Halves_Form => Number_Halves,
         when Little_Counted_Form => Number_Little,
-        when Records_Form | Scopes_Form => Number_Records)
+        when Records_Form | Scopes_Form => Number_Records,
+        when Zeros_Form => Number_Zeros,
+        when Bytes_Form => Number_Bytes,
+        when Little_Words_Form => Number_Little_Words)
    with Pre => Is_Number_Form (Form);
 
    procedure Encode

@@ -11,7 +11,7 @@ const gpa = doc_file.gpa;
 const Out = types.Out;
 
 pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, _ };
-pub const NumberForm = enum(u32) { words, counted, halves, little_counted, records, scopes, _ };
+pub const NumberForm = enum(u32) { words, counted, halves, little_counted, records, scopes, zeros, bytes, little_words, _ };
 pub const Scope = enum(u8) { none, item, open, close, _ };
 pub const DigestForm = enum(u32) { plain, versioned, _ };
 pub const TypeRefForm = enum(u32) { index, pool, prefixed, _ };
@@ -176,6 +176,9 @@ fn numberLayout(comptime f: NumberForm) Layout {
         .halves => &.{ many(.word, "words", .{ .counter = .until_end }, &.{int(.be16, "value")}), rest("rest") },
         .little_counted => &.{ many(.word, "words", .{ .counter = .{ .prefix = .le16 } }, &.{int(.le16, "value")}), rest("rest") },
         .records => &.{ many(.number_record, "records", .{ .counter = .{ .prefix = .be32 } }, number_record), rest("rest") },
+        .zeros => &.{ .{ .kind = .slack, .name = "value" }, rest("rest") },
+        .bytes => &.{ many(.word, "words", .{ .counter = .until_end }, &.{int(.u8, "value")}), rest("rest") },
+        .little_words => &.{ many(.word, "words", .{ .counter = .fit }, &.{int(.le32, "value")}), rest("rest") },
         .scopes, _ => unreachable,
     };
 }
@@ -406,7 +409,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
     var r: R = .{ .d = data, .base = base };
     return switch (tag) {
         tagOf("TITL") => try textBlock(b, &r, section, .pascal),
-        tagOf("STRG"), tagOf("HLPT") => try textBlock(b, &r, section, .counted),
+        tagOf("STRG"), tagOf("HLPT"), tagOf("HLPW") => try textBlock(b, &r, section, .counted),
         tagOf("HLPP"), tagOf("DLLP") => try textBlock(b, &r, section, .path),
         tagOf("LIBN"), tagOf("CPST"), tagOf("CPSP") => try textBlock(b, &r, section, .list),
         tagOf("CCST") => try textBlock(b, &r, section, .symbols),
@@ -419,6 +422,9 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("CPMp") => try numberBlock(b, &r, section, .little_counted, comptime numberLayout(.little_counted)),
         tagOf("GCDI") => try scopes(b, &r, section),
         tagOf("BFAL") => try numberBlock(b, &r, section, .records, comptime numberLayout(.records)),
+        tagOf("GCPR") => try numberBlock(b, &r, section, .zeros, comptime numberLayout(.zeros)),
+        tagOf("FLAG") => try numberBlock(b, &r, section, .bytes, comptime numberLayout(.bytes)),
+        tagOf("HLPX"), tagOf("HLPU"), tagOf("PALM") => try numberBlock(b, &r, section, .little_words, comptime numberLayout(.little_words)),
         tagOf("RTSG"), tagOf("OBSG"), tagOf("CCSG"), tagOf("BDPW") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.plain)), comptime digestLayout(.plain)),
         tagOf("SCSR") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.versioned)), comptime digestLayout(.versioned)),
         tagOf("vers") => try head(b, &r, .version, blank(.version, section, 0), layouts.version),

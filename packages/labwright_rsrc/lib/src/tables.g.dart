@@ -344,7 +344,16 @@ enum LwNumberForm {
   records(4),
 
   /// A big-endian u32 count, then records: that many of a lead byte and, unless the lead closes a scope, a big-endian u32 word.
-  scopes(5);
+  scopes(5),
+
+  /// Value: how many zero bytes lead the body; rest follows them.
+  zeros(6),
+
+  /// Words: the bytes that fill the body.
+  bytes(7),
+
+  /// Words: little-endian u32 words from the start of the body; rest follows them.
+  littleWords(8);
 
   const LwNumberForm(this.value);
   final int value;

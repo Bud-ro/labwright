@@ -31,6 +31,12 @@ is
    Cpmp : constant U32 := 16#4350_4d70#;
    Gcdi : constant U32 := 16#4743_4449#;
    Bfal : constant U32 := 16#4246_414c#;
+   Gcpr : constant U32 := 16#4743_5052#;
+   Flag : constant U32 := 16#464c_4147#;
+   Hlpx : constant U32 := 16#484c_5058#;
+   Hlpu : constant U32 := 16#484c_5055#;
+   Hlpw : constant U32 := 16#484c_5057#;
+   Palm : constant U32 := 16#5041_4c4d#;
    Rtsg : constant U32 := 16#5254_5347#;
    Obsg : constant U32 := 16#4f42_5347#;
    Ccsg : constant U32 := 16#4343_5347#;

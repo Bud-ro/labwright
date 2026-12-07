@@ -57,6 +57,10 @@ package Declared_Laws is
      "unknown16=0x1d=18980;unknown16=0x28=23;unknown40=0xffffff=19003;unknown44=0x0=18593;unknown44=0xff=410" &
      ";unknown46=0x0=18999;unknown46=0x8000=4";
 
+   procedure Small_Sections_Hold (C : in out Context);
+
+   Pins_Small_Sections_Hold : constant String := "FLAG=46;GCPR=4971;HLPU=100;HLPW=98;HLPX=159;PALM=54";
+
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 
 end Declared_Laws;

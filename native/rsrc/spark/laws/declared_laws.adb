@@ -298,6 +298,56 @@ package body Declared_Laws is
       Tally_Fields (C, T_Image, "unknown16,unknown40,unknown44,unknown46");
    end Image_Words;
 
+   package Word_Rows is new Rows_Of (Word_Row, T_Word);
+
+   Gcpr_Zeros : constant := 13;
+   Flag_Other : constant := 2;
+
+   procedure Small_Sections_Hold (C : in out Context) is
+      Ns, Nb, Nt, Nw : U32;
+      S              : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B              : constant Numbers.Row_Access := Numbers.Get (C, Nb);
+      T              : constant Blocks.Row_Access := Blocks.Get (C, Nt);
+      W              : constant Word_Rows.Row_Access := Word_Rows.Get (C, Nw);
+      Tag            : U32;
+      Held           : Boolean;
+      Block          : Number_Block_Row;
+
+      function One_Word (Want : U32) return Boolean is
+        (Block.Form = U32 (Number_Form'Pos (Little_Words_Form)) and then Block.Words_Count = 1
+         and then W (Row_Index (Block.Words_First)).Value = Want);
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         Tag := S (I).Tag;
+         if Tag = Fourcc ("HLPX") or else Tag = Fourcc ("HLPU") or else Tag = Fourcc ("PALM")
+           or else Tag = Fourcc ("GCPR") or else Tag = Fourcc ("FLAG") or else Tag = Fourcc ("HLPW")
+         then
+            Tally (C, U64 (Tag));
+            if Tag = Fourcc ("HLPW") then
+               Held := S (I).Body_Table = Code (T_Text_Block)
+                 and then T (Row_Index (S (I).Head)).Form = U32 (Text_Form'Pos (Text_Counted))
+                 and then T (Row_Index (S (I).Head)).Rest.Len = 0;
+            elsif S (I).Body_Table /= Code (T_Number_Block) then
+               Held := False;
+            else
+               Block := B (Row_Index (S (I).Head));
+               Held := Block.Rest.Len = 0
+                 and then (if Tag = Fourcc ("GCPR") then
+                             Block.Form = U32 (Number_Form'Pos (Zeros_Form)) and then Block.Value = Gcpr_Zeros
+                           elsif Tag = Fourcc ("FLAG") then
+                             Block.Form = U32 (Number_Form'Pos (Bytes_Form)) and then Block.Words_Count = 1
+                             and then W (Row_Index (Block.Words_First)).Value in 0 | Flag_Other
+                           elsif Tag = Fourcc ("PALM") then One_Word (0)
+                           else One_Word (1));
+            end if;
+            if not Held then
+               Fail (C, T_Section, U32 (I), "a " & Fourcc_Text (Tag) & " section in table"
+                     & Img (U64 (S (I).Body_Table)) & " that does not hold what the law states");
+            end if;
+         end if;
+      end loop;
+   end Small_Sections_Hold;
+
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;
       Sections   : constant Byte_View_Access := Raw_Rows (C.Document, T_Section, Ns);
