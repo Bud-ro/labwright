@@ -28,7 +28,9 @@ package Law_Kit is
 
    type Table_List_Ref is access constant Table_List;
 
-   type Key_Form is (Number_Key, Hex_Key, Fourcc_Key, Enum_Key, Table_Key, Named_Key);
+   type Key_Form is (Number_Key, Hex_Key, Fourcc_Key, Enum_Key, Table_Key, Named_Key, Field_Key);
+
+   Field_Shift : constant := 2 ** 32;
 
    type Layer is (Stored, Derived, Catalogue);
 
@@ -121,6 +123,8 @@ package Law_Kit is
    procedure Fail_Census (C : in out Context; Message : String);
 
    procedure Tally (C : in out Context; Key : U64; N : U64 := 1);
+
+   procedure Tally_Fields (C : in out Context; T : Table_Id; Names : String);
 
    function Img (V : U64) return String;
 

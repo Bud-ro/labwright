@@ -28,8 +28,7 @@ is
         when T_Number_Block => 1,
         when T_Digest => 1,
         when T_Version => 1,
-        when T_Save_Record => 4,
-        when T_History => 2,
+        when T_Save_Record => 3,
         when T_Font_Table => 1,
         when T_Type_Ref => 1,
         when T_Image => 3,
@@ -37,7 +36,6 @@ is
         when T_Code => 1,
         when T_Tag_Store => 2,
         when T_Tag_Entry => 1,
-        when T_Print => 7,
         when T_Metafile => 3,
         when T_Metafile_Record => 1,
         when T_Text_Record => 3,
@@ -105,16 +103,10 @@ is
              when others => (Undecoded_Field, 0, T_Version)),
         when T_Save_Record =>
           (case K is
-             when 1 => (Undecoded_Field, 56, T_Save_Record),
-             when 2 => (Undecoded_Field, 64, T_Save_Record),
-             when 3 => (Undecoded_Field, 72, T_Save_Record),
-             when 4 => (Undecoded_Field, 88, T_Save_Record),
+             when 1 => (Undecoded_Field, 68, T_Save_Record),
+             when 2 => (Undecoded_Field, 76, T_Save_Record),
+             when 3 => (Undecoded_Field, 92, T_Save_Record),
              when others => (Undecoded_Field, 0, T_Save_Record)),
-        when T_History =>
-          (case K is
-             when 1 => (Undecoded_Field, 36, T_History),
-             when 2 => (Undecoded_Field, 44, T_History),
-             when others => (Undecoded_Field, 0, T_History)),
         when T_Font_Table =>
           (case K is
              when 1 => (Undecoded_Field, 20, T_Font_Table),
@@ -146,16 +138,6 @@ is
           (case K is
              when 1 => (Undecoded_Field, 8, T_Tag_Entry),
              when others => (Undecoded_Field, 0, T_Tag_Entry)),
-        when T_Print =>
-          (case K is
-             when 1 => (Undecoded_Field, 56, T_Print),
-             when 2 => (Undecoded_Field, 64, T_Print),
-             when 3 => (Undecoded_Field, 72, T_Print),
-             when 4 => (Undecoded_Field, 80, T_Print),
-             when 5 => (Undecoded_Field, 88, T_Print),
-             when 6 => (Undecoded_Field, 96, T_Print),
-             when 7 => (Undecoded_Field, 104, T_Print),
-             when others => (Undecoded_Field, 0, T_Print)),
         when T_Metafile =>
           (case K is
              when 1 => (Undecoded_Field, 80, T_Metafile),

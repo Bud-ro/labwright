@@ -1345,10 +1345,10 @@ enum LwTable {
   versions(LwLayer.stored, 36),
 
   /// One per LVSR section.
-  saveRecords(LwLayer.stored, 96),
+  saveRecords(LwLayer.stored, 100),
 
   /// One per HIST section.
-  histories(LwLayer.stored, 52),
+  histories(LwLayer.stored, 44),
 
   /// One per FTAB section.
   fontTables(LwLayer.stored, 28),
@@ -1381,7 +1381,7 @@ enum LwTable {
   tagEntries(LwLayer.stored, 16),
 
   /// One per PRT section.
-  prints(LwLayer.stored, 120),
+  prints(LwLayer.stored, 104),
 
   /// One per WEMF section.
   metafiles(LwLayer.stored, 104),
@@ -5521,7 +5521,7 @@ final class LwSaveRecordRows extends LwRows {
       _i32 = _i32Of(rows.bytes),
       _u16 = _u16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 96;
+  static const int rowSize = 100;
   final Uint32List _u32;
   final Int32List _i32;
   final Uint16List _u16;
@@ -5548,6 +5548,8 @@ final class LwSaveRecordRows extends LwRows {
     'region',
     'control_style',
     'unknown40',
+    'unknown44',
+    'unknown48',
     'unknown52',
     'unknown80',
     'digest96',
@@ -5556,73 +5558,79 @@ final class LwSaveRecordRows extends LwRows {
   LwSaveRecord operator [](int i) => LwSaveRecord._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 24];
+  int section(int i) => _u32[i * 25];
 
   /// The saving version.
-  int version(int i) => _u32[i * 24 + 1];
+  int version(int i) => _u32[i * 25 + 1];
 
   /// Values: [LwSaveStatus].
-  int statusFlags(int i) => _u32[i * 24 + 2];
+  int statusFlags(int i) => _u32[i * 25 + 2];
 
   /// Option bits.
-  int optionFlags(int i) => _u32[i * 24 + 3];
+  int optionFlags(int i) => _u32[i * 25 + 3];
 
   /// Further option bits.
-  int flags12(int i) => _u32[i * 24 + 4];
+  int flags12(int i) => _u32[i * 25 + 4];
 
   /// State bits.
-  int stateFlags(int i) => _u32[i * 24 + 5];
+  int stateFlags(int i) => _u32[i * 25 + 5];
 
   /// Role not known.
-  int unknown28(int i) => _u32[i * 24 + 6];
+  int unknown28(int i) => _u32[i * 25 + 6];
 
   /// The execution system.
-  int executionSystem(int i) => _i32[i * 24 + 7];
+  int executionSystem(int i) => _i32[i * 25 + 7];
 
   /// Grid size.
-  int frontPanelGrid(int i) => _u32[i * 24 + 8];
+  int frontPanelGrid(int i) => _u32[i * 25 + 8];
 
   /// Grid size.
-  int blockDiagramGrid(int i) => _u32[i * 24 + 9];
+  int blockDiagramGrid(int i) => _u32[i * 25 + 9];
 
   /// Role not known.
-  int unknown16(int i) => _u16[i * 48 + 20];
+  int unknown16(int i) => _u16[i * 50 + 20];
 
   /// Window bits.
-  int windowFlags(int i) => _u16[i * 48 + 21];
+  int windowFlags(int i) => _u16[i * 50 + 21];
 
   /// Hidden button bits.
-  int hiddenButtons(int i) => _u16[i * 48 + 22];
+  int hiddenButtons(int i) => _u16[i * 50 + 22];
 
   /// Front panel bits.
-  int frontPanelFlags(int i) => _u16[i * 48 + 23];
+  int frontPanelFlags(int i) => _u16[i * 50 + 23];
 
   /// Execution priority.
-  int priority(int i) => _u16[i * 48 + 24];
+  int priority(int i) => _u16[i * 50 + 24];
 
   /// Kind of VI.
-  int viType(int i) => _u16[i * 48 + 25];
+  int viType(int i) => _u16[i * 50 + 25];
 
   /// The region code of the saving LabVIEW, as the version section of id 4 gives it.
-  int region(int i) => _u16[i * 48 + 26];
+  int region(int i) => _u16[i * 50 + 26];
 
   /// Style of new controls.
-  int controlStyle(int i) => _u16[i * 48 + 27];
+  int controlStyle(int i) => _u16[i * 50 + 27];
 
-  /// 12 bytes.
-  LwSpan unknown40(int i) => LwSpan(_u32[i * 24 + 14] << _wordBits | _u32[i * 24 + 15]);
+  /// Role not known: zero or four characters.
+  int unknown40(int i) => _u32[i * 25 + 14];
+
+  /// The same word again.
+  int unknown44(int i) => _u32[i * 25 + 15];
+
+  /// Role not known.
+  int unknown48(int i) => _u32[i * 25 + 16];
 
   /// 16 bytes.
-  LwSpan unknown52(int i) => LwSpan(_u32[i * 24 + 16] << _wordBits | _u32[i * 24 + 17]);
+  LwSpan unknown52(int i) => LwSpan(_u32[i * 25 + 17] << _wordBits | _u32[i * 25 + 18]);
 
   /// 16 bytes.
-  LwSpan unknown80(int i) => LwSpan(_u32[i * 24 + 18] << _wordBits | _u32[i * 24 + 19]);
+  LwSpan unknown80(int i) => LwSpan(_u32[i * 25 + 19] << _wordBits | _u32[i * 25 + 20]);
 
   /// The 16-byte digest at offset 96; empty when the record ends there.
-  LwSpan digest96(int i) => LwSpan(_u32[i * 24 + 20] << _wordBits | _u32[i * 24 + 21]);
+  LwSpan digest96(int i) => LwSpan(_u32[i * 25 + 21] << _wordBits | _u32[i * 25 + 22]);
 
   /// What follows that digest.
-  LwSpan tail(int i) => LwSpan(_u32[i * 24 + 22] << _wordBits | _u32[i * 24 + 23]);
+  LwSpan tail(int i) => LwSpan(_u32[i * 25 + 23] << _wordBits | _u32[i * 25 + 24]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -5644,11 +5652,13 @@ final class LwSaveRecordRows extends LwRows {
     16 => region(i),
     17 => controlStyle(i),
     18 => unknown40(i),
-    19 => unknown52(i),
-    20 => unknown80(i),
-    21 => digest96(i),
-    22 => tail(i),
-    _ => throw RangeError.range(f, 0, 22, 'f'),
+    19 => unknown44(i),
+    20 => unknown48(i),
+    21 => unknown52(i),
+    22 => unknown80(i),
+    23 => digest96(i),
+    24 => tail(i),
+    _ => throw RangeError.range(f, 0, 24, 'f'),
   };
 }
 
@@ -5715,8 +5725,14 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   /// Style of new controls.
   int get controlStyle => _r.$1.controlStyle(_r.$2);
 
-  /// 12 bytes.
-  LwSpan get unknown40 => _r.$1.unknown40(_r.$2);
+  /// Role not known: zero or four characters.
+  int get unknown40 => _r.$1.unknown40(_r.$2);
+
+  /// The same word again.
+  int get unknown44 => _r.$1.unknown44(_r.$2);
+
+  /// Role not known.
+  int get unknown48 => _r.$1.unknown48(_r.$2);
 
   /// 16 bytes.
   LwSpan get unknown52 => _r.$1.unknown52(_r.$2);
@@ -5740,47 +5756,45 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 24] = value;
-  void setVersion(int i, int value) => _u32[i * 24 + 1] = value;
-  void setStatusFlags(int i, int value) => _u32[i * 24 + 2] = value;
-  void setOptionFlags(int i, int value) => _u32[i * 24 + 3] = value;
-  void setFlags12(int i, int value) => _u32[i * 24 + 4] = value;
-  void setStateFlags(int i, int value) => _u32[i * 24 + 5] = value;
-  void setUnknown28(int i, int value) => _u32[i * 24 + 6] = value;
-  void setExecutionSystem(int i, int value) => _i32[i * 24 + 7] = value;
-  void setFrontPanelGrid(int i, int value) => _u32[i * 24 + 8] = value;
-  void setBlockDiagramGrid(int i, int value) => _u32[i * 24 + 9] = value;
-  void setUnknown16(int i, int value) => _u16[i * 48 + 20] = value;
-  void setWindowFlags(int i, int value) => _u16[i * 48 + 21] = value;
-  void setHiddenButtons(int i, int value) => _u16[i * 48 + 22] = value;
-  void setFrontPanelFlags(int i, int value) => _u16[i * 48 + 23] = value;
-  void setPriority(int i, int value) => _u16[i * 48 + 24] = value;
-  void setViType(int i, int value) => _u16[i * 48 + 25] = value;
-  void setRegion(int i, int value) => _u16[i * 48 + 26] = value;
-  void setControlStyle(int i, int value) => _u16[i * 48 + 27] = value;
-  void setUnknown40(int i, LwSpan value) {
-    _u32[i * 24 + 14] = value.at;
-    _u32[i * 24 + 15] = value.len;
-  }
-
+  void setSection(int i, int value) => _u32[i * 25] = value;
+  void setVersion(int i, int value) => _u32[i * 25 + 1] = value;
+  void setStatusFlags(int i, int value) => _u32[i * 25 + 2] = value;
+  void setOptionFlags(int i, int value) => _u32[i * 25 + 3] = value;
+  void setFlags12(int i, int value) => _u32[i * 25 + 4] = value;
+  void setStateFlags(int i, int value) => _u32[i * 25 + 5] = value;
+  void setUnknown28(int i, int value) => _u32[i * 25 + 6] = value;
+  void setExecutionSystem(int i, int value) => _i32[i * 25 + 7] = value;
+  void setFrontPanelGrid(int i, int value) => _u32[i * 25 + 8] = value;
+  void setBlockDiagramGrid(int i, int value) => _u32[i * 25 + 9] = value;
+  void setUnknown16(int i, int value) => _u16[i * 50 + 20] = value;
+  void setWindowFlags(int i, int value) => _u16[i * 50 + 21] = value;
+  void setHiddenButtons(int i, int value) => _u16[i * 50 + 22] = value;
+  void setFrontPanelFlags(int i, int value) => _u16[i * 50 + 23] = value;
+  void setPriority(int i, int value) => _u16[i * 50 + 24] = value;
+  void setViType(int i, int value) => _u16[i * 50 + 25] = value;
+  void setRegion(int i, int value) => _u16[i * 50 + 26] = value;
+  void setControlStyle(int i, int value) => _u16[i * 50 + 27] = value;
+  void setUnknown40(int i, int value) => _u32[i * 25 + 14] = value;
+  void setUnknown44(int i, int value) => _u32[i * 25 + 15] = value;
+  void setUnknown48(int i, int value) => _u32[i * 25 + 16] = value;
   void setUnknown52(int i, LwSpan value) {
-    _u32[i * 24 + 16] = value.at;
-    _u32[i * 24 + 17] = value.len;
+    _u32[i * 25 + 17] = value.at;
+    _u32[i * 25 + 18] = value.len;
   }
 
   void setUnknown80(int i, LwSpan value) {
-    _u32[i * 24 + 18] = value.at;
-    _u32[i * 24 + 19] = value.len;
+    _u32[i * 25 + 19] = value.at;
+    _u32[i * 25 + 20] = value.len;
   }
 
   void setDigest96(int i, LwSpan value) {
-    _u32[i * 24 + 20] = value.at;
-    _u32[i * 24 + 21] = value.len;
+    _u32[i * 25 + 21] = value.at;
+    _u32[i * 25 + 22] = value.len;
   }
 
   void setTail(int i, LwSpan value) {
-    _u32[i * 24 + 22] = value.at;
-    _u32[i * 24 + 23] = value.len;
+    _u32[i * 25 + 23] = value.at;
+    _u32[i * 25 + 24] = value.len;
   }
 }
 
@@ -5790,7 +5804,7 @@ final class LwHistoryRows extends LwRows {
     : _u32 = _u32Of(rows.bytes),
       _i16 = _i16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 52;
+  static const int rowSize = 44;
   final Uint32List _u32;
   final Int16List _i16;
   @override
@@ -5814,43 +5828,43 @@ final class LwHistoryRows extends LwRows {
   LwHistory operator [](int i) => LwHistory._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 13];
+  int section(int i) => _u32[i * 11];
 
   /// The format.
-  int formatVersion(int i) => _u32[i * 13 + 1];
+  int formatVersion(int i) => _u32[i * 11 + 1];
 
   /// History bits.
-  int flags(int i) => _u32[i * 13 + 2];
+  int flags(int i) => _u32[i * 11 + 2];
 
   /// Revision number.
-  int revision(int i) => _u32[i * 13 + 3];
+  int revision(int i) => _u32[i * 11 + 3];
 
   /// Zero in the usual record.
-  int reserved12(int i) => _u32[i * 13 + 4];
+  int reserved12(int i) => _u32[i * 11 + 4];
 
   /// Zero in the usual record.
-  int reserved28(int i) => _u32[i * 13 + 5];
+  int reserved28(int i) => _u32[i * 11 + 5];
 
   /// Zero in the usual record.
-  int reserved32(int i) => _u32[i * 13 + 6];
+  int reserved32(int i) => _u32[i * 11 + 6];
 
   /// Rectangle.
-  int top(int i) => _i16[i * 26 + 14];
+  int top(int i) => _i16[i * 22 + 14];
 
   /// Rectangle.
-  int left(int i) => _i16[i * 26 + 15];
+  int left(int i) => _i16[i * 22 + 15];
 
   /// Rectangle.
-  int bottom(int i) => _i16[i * 26 + 16];
+  int bottom(int i) => _i16[i * 22 + 16];
 
   /// Rectangle.
-  int right(int i) => _i16[i * 26 + 17];
+  int right(int i) => _i16[i * 22 + 17];
 
-  /// 4 bytes.
-  LwSpan unknown16(int i) => LwSpan(_u32[i * 13 + 9] << _wordBits | _u32[i * 13 + 10]);
+  /// Role not known.
+  int unknown16(int i) => _u32[i * 11 + 9];
 
-  /// 4 bytes.
-  LwSpan unknown36(int i) => LwSpan(_u32[i * 13 + 11] << _wordBits | _u32[i * 13 + 12]);
+  /// Role not known.
+  int unknown36(int i) => _u32[i * 11 + 10];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -5912,11 +5926,11 @@ extension type const LwHistory._((LwHistoryRows, int) _r) {
   /// Rectangle.
   int get right => _r.$1.right(_r.$2);
 
-  /// 4 bytes.
-  LwSpan get unknown16 => _r.$1.unknown16(_r.$2);
+  /// Role not known.
+  int get unknown16 => _r.$1.unknown16(_r.$2);
 
-  /// 4 bytes.
-  LwSpan get unknown36 => _r.$1.unknown36(_r.$2);
+  /// Role not known.
+  int get unknown36 => _r.$1.unknown36(_r.$2);
 }
 
 /// Rows of [LwHistoryRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5928,26 +5942,19 @@ final class LwHistoryBuilder extends LwHistoryRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 13] = value;
-  void setFormatVersion(int i, int value) => _u32[i * 13 + 1] = value;
-  void setFlags(int i, int value) => _u32[i * 13 + 2] = value;
-  void setRevision(int i, int value) => _u32[i * 13 + 3] = value;
-  void setReserved12(int i, int value) => _u32[i * 13 + 4] = value;
-  void setReserved28(int i, int value) => _u32[i * 13 + 5] = value;
-  void setReserved32(int i, int value) => _u32[i * 13 + 6] = value;
-  void setTop(int i, int value) => _i16[i * 26 + 14] = value;
-  void setLeft(int i, int value) => _i16[i * 26 + 15] = value;
-  void setBottom(int i, int value) => _i16[i * 26 + 16] = value;
-  void setRight(int i, int value) => _i16[i * 26 + 17] = value;
-  void setUnknown16(int i, LwSpan value) {
-    _u32[i * 13 + 9] = value.at;
-    _u32[i * 13 + 10] = value.len;
-  }
-
-  void setUnknown36(int i, LwSpan value) {
-    _u32[i * 13 + 11] = value.at;
-    _u32[i * 13 + 12] = value.len;
-  }
+  void setSection(int i, int value) => _u32[i * 11] = value;
+  void setFormatVersion(int i, int value) => _u32[i * 11 + 1] = value;
+  void setFlags(int i, int value) => _u32[i * 11 + 2] = value;
+  void setRevision(int i, int value) => _u32[i * 11 + 3] = value;
+  void setReserved12(int i, int value) => _u32[i * 11 + 4] = value;
+  void setReserved28(int i, int value) => _u32[i * 11 + 5] = value;
+  void setReserved32(int i, int value) => _u32[i * 11 + 6] = value;
+  void setTop(int i, int value) => _i16[i * 22 + 14] = value;
+  void setLeft(int i, int value) => _i16[i * 22 + 15] = value;
+  void setBottom(int i, int value) => _i16[i * 22 + 16] = value;
+  void setRight(int i, int value) => _i16[i * 22 + 17] = value;
+  void setUnknown16(int i, int value) => _u32[i * 11 + 9] = value;
+  void setUnknown36(int i, int value) => _u32[i * 11 + 10] = value;
 }
 
 /// One per FTAB section.
@@ -7036,7 +7043,7 @@ final class LwPrintRows extends LwRows {
       _f32 = _f32Of(rows.bytes),
       _u16 = _u16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 120;
+  static const int rowSize = 104;
   final Uint32List _u32;
   final Float32List _f32;
   final Uint16List _u16;
@@ -7046,7 +7053,7 @@ final class LwPrintRows extends LwRows {
   List<String> get fieldNames => const [
     'section',
     'zero0',
-    'one4',
+    'unknown4',
     'zero16',
     'zero24',
     'pixels_per_point',
@@ -7062,96 +7069,108 @@ final class LwPrintRows extends LwRows {
     'printable_height_points_again',
     'printable_width_points_again',
     'unknown8',
+    'unknown12',
     'unknown36',
     'unknown40',
-    'unknown48',
+    'unknown44',
     'unknown76',
+    'unknown80',
+    'unknown84',
+    'unknown88',
     'unknown108',
-    'unknown120',
     'extra',
   ];
   LwPrint operator [](int i) => LwPrint._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 30];
+  int section(int i) => _u32[i * 26];
 
   /// Zero in the usual record.
-  int zero0(int i) => _u32[i * 30 + 1];
+  int zero0(int i) => _u32[i * 26 + 1];
 
-  /// One in the usual record.
-  int one4(int i) => _u32[i * 30 + 2];
-
-  /// Zero in the usual record.
-  int zero16(int i) => _u32[i * 30 + 3];
+  /// Role not known: 1, or 0x01000000 in some records.
+  int unknown4(int i) => _u32[i * 26 + 2];
 
   /// Zero in the usual record.
-  int zero24(int i) => _u32[i * 30 + 4];
+  int zero16(int i) => _u32[i * 26 + 3];
+
+  /// Zero in the usual record.
+  int zero24(int i) => _u32[i * 26 + 4];
 
   /// A float, as the field holds its bits.
-  double pixelsPerPoint(int i) => _f32[i * 30 + 5];
+  double pixelsPerPoint(int i) => _f32[i * 26 + 5];
 
   /// A float, as the field holds its bits.
-  double marginTop(int i) => _f32[i * 30 + 6];
+  double marginTop(int i) => _f32[i * 26 + 6];
 
   /// A float, as the field holds its bits.
-  double marginLeft(int i) => _f32[i * 30 + 7];
+  double marginLeft(int i) => _f32[i * 26 + 7];
 
   /// A float, as the field holds its bits.
-  double marginBottom(int i) => _f32[i * 30 + 8];
+  double marginBottom(int i) => _f32[i * 26 + 8];
 
   /// A float, as the field holds its bits.
-  double marginRight(int i) => _f32[i * 30 + 9];
+  double marginRight(int i) => _f32[i * 26 + 9];
 
   /// A float, as the field holds its bits.
-  double half116(int i) => _f32[i * 30 + 10];
+  double half116(int i) => _f32[i * 26 + 10];
 
   /// Printable area.
-  int printableHeightPixels(int i) => _u16[i * 60 + 22];
+  int printableHeightPixels(int i) => _u16[i * 52 + 22];
 
   /// Printable area.
-  int printableWidthPixels(int i) => _u16[i * 60 + 23];
+  int printableWidthPixels(int i) => _u16[i * 52 + 23];
 
   /// Printable area.
-  int printableHeightPoints(int i) => _u16[i * 60 + 24];
+  int printableHeightPoints(int i) => _u16[i * 52 + 24];
 
   /// Printable area.
-  int printableWidthPoints(int i) => _u16[i * 60 + 25];
+  int printableWidthPoints(int i) => _u16[i * 52 + 25];
 
   /// Printable area.
-  int printableHeightPointsAgain(int i) => _u16[i * 60 + 26];
+  int printableHeightPointsAgain(int i) => _u16[i * 52 + 26];
 
   /// Printable area.
-  int printableWidthPointsAgain(int i) => _u16[i * 60 + 27];
+  int printableWidthPointsAgain(int i) => _u16[i * 52 + 27];
 
-  /// 8 bytes.
-  LwSpan unknown8(int i) => LwSpan(_u32[i * 30 + 14] << _wordBits | _u32[i * 30 + 15]);
+  /// Role not known.
+  int unknown8(int i) => _u32[i * 26 + 14];
 
-  /// 4 bytes.
-  LwSpan unknown36(int i) => LwSpan(_u32[i * 30 + 16] << _wordBits | _u32[i * 30 + 17]);
+  /// Role not known.
+  int unknown12(int i) => _u32[i * 26 + 15];
 
-  /// 8 bytes.
-  LwSpan unknown40(int i) => LwSpan(_u32[i * 30 + 18] << _wordBits | _u32[i * 30 + 19]);
+  /// Role not known.
+  int unknown36(int i) => _u32[i * 26 + 16];
 
-  /// 28 bytes.
-  LwSpan unknown48(int i) => LwSpan(_u32[i * 30 + 20] << _wordBits | _u32[i * 30 + 21]);
+  /// Role not known; big-endian in the file.
+  int unknown40(int i) => _u32[i * 26 + 17];
 
-  /// 16 bytes.
-  LwSpan unknown76(int i) => LwSpan(_u32[i * 30 + 22] << _wordBits | _u32[i * 30 + 23]);
+  /// Role not known; big-endian in the file.
+  int unknown44(int i) => _u32[i * 26 + 18];
 
-  /// 4 bytes.
-  LwSpan unknown108(int i) => LwSpan(_u32[i * 30 + 24] << _wordBits | _u32[i * 30 + 25]);
+  /// Role not known.
+  int unknown76(int i) => _u32[i * 26 + 19];
 
-  /// 8 bytes.
-  LwSpan unknown120(int i) => LwSpan(_u32[i * 30 + 26] << _wordBits | _u32[i * 30 + 27]);
+  /// Role not known.
+  int unknown80(int i) => _u32[i * 26 + 20];
+
+  /// Role not known.
+  int unknown84(int i) => _u32[i * 26 + 21];
+
+  /// Role not known.
+  int unknown88(int i) => _u32[i * 26 + 22];
+
+  /// Role not known.
+  int unknown108(int i) => _u32[i * 26 + 23];
 
   /// Words after the record. Rows of [LwWordRows].
-  int extraFirst(int i) => _u32[i * 30 + 28];
-  int extraCount(int i) => _u32[i * 30 + 29];
+  int extraFirst(int i) => _u32[i * 26 + 24];
+  int extraCount(int i) => _u32[i * 26 + 25];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
     1 => zero0(i),
-    2 => one4(i),
+    2 => unknown4(i),
     3 => zero16(i),
     4 => zero24(i),
     5 => pixelsPerPoint(i),
@@ -7167,14 +7186,17 @@ final class LwPrintRows extends LwRows {
     15 => printableHeightPointsAgain(i),
     16 => printableWidthPointsAgain(i),
     17 => unknown8(i),
-    18 => unknown36(i),
-    19 => unknown40(i),
-    20 => unknown48(i),
-    21 => unknown76(i),
-    22 => unknown108(i),
-    23 => unknown120(i),
-    24 => (extraFirst(i), extraCount(i)),
-    _ => throw RangeError.range(f, 0, 24, 'f'),
+    18 => unknown12(i),
+    19 => unknown36(i),
+    20 => unknown40(i),
+    21 => unknown44(i),
+    22 => unknown76(i),
+    23 => unknown80(i),
+    24 => unknown84(i),
+    25 => unknown88(i),
+    26 => unknown108(i),
+    27 => (extraFirst(i), extraCount(i)),
+    _ => throw RangeError.range(f, 0, 27, 'f'),
   };
 }
 
@@ -7193,8 +7215,8 @@ extension type const LwPrint._((LwPrintRows, int) _r) {
   /// Zero in the usual record.
   int get zero0 => _r.$1.zero0(_r.$2);
 
-  /// One in the usual record.
-  int get one4 => _r.$1.one4(_r.$2);
+  /// Role not known: 1, or 0x01000000 in some records.
+  int get unknown4 => _r.$1.unknown4(_r.$2);
 
   /// Zero in the usual record.
   int get zero16 => _r.$1.zero16(_r.$2);
@@ -7238,26 +7260,35 @@ extension type const LwPrint._((LwPrintRows, int) _r) {
   /// Printable area.
   int get printableWidthPointsAgain => _r.$1.printableWidthPointsAgain(_r.$2);
 
-  /// 8 bytes.
-  LwSpan get unknown8 => _r.$1.unknown8(_r.$2);
+  /// Role not known.
+  int get unknown8 => _r.$1.unknown8(_r.$2);
 
-  /// 4 bytes.
-  LwSpan get unknown36 => _r.$1.unknown36(_r.$2);
+  /// Role not known.
+  int get unknown12 => _r.$1.unknown12(_r.$2);
 
-  /// 8 bytes.
-  LwSpan get unknown40 => _r.$1.unknown40(_r.$2);
+  /// Role not known.
+  int get unknown36 => _r.$1.unknown36(_r.$2);
 
-  /// 28 bytes.
-  LwSpan get unknown48 => _r.$1.unknown48(_r.$2);
+  /// Role not known; big-endian in the file.
+  int get unknown40 => _r.$1.unknown40(_r.$2);
 
-  /// 16 bytes.
-  LwSpan get unknown76 => _r.$1.unknown76(_r.$2);
+  /// Role not known; big-endian in the file.
+  int get unknown44 => _r.$1.unknown44(_r.$2);
 
-  /// 4 bytes.
-  LwSpan get unknown108 => _r.$1.unknown108(_r.$2);
+  /// Role not known.
+  int get unknown76 => _r.$1.unknown76(_r.$2);
 
-  /// 8 bytes.
-  LwSpan get unknown120 => _r.$1.unknown120(_r.$2);
+  /// Role not known.
+  int get unknown80 => _r.$1.unknown80(_r.$2);
+
+  /// Role not known.
+  int get unknown84 => _r.$1.unknown84(_r.$2);
+
+  /// Role not known.
+  int get unknown88 => _r.$1.unknown88(_r.$2);
+
+  /// Role not known.
+  int get unknown108 => _r.$1.unknown108(_r.$2);
 
   /// Words after the record. Rows of [LwWordRows].
   int get extraFirst => _r.$1.extraFirst(_r.$2);
@@ -7274,60 +7305,35 @@ final class LwPrintBuilder extends LwPrintRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 30] = value;
-  void setZero0(int i, int value) => _u32[i * 30 + 1] = value;
-  void setOne4(int i, int value) => _u32[i * 30 + 2] = value;
-  void setZero16(int i, int value) => _u32[i * 30 + 3] = value;
-  void setZero24(int i, int value) => _u32[i * 30 + 4] = value;
-  void setPixelsPerPoint(int i, double value) => _f32[i * 30 + 5] = value;
-  void setMarginTop(int i, double value) => _f32[i * 30 + 6] = value;
-  void setMarginLeft(int i, double value) => _f32[i * 30 + 7] = value;
-  void setMarginBottom(int i, double value) => _f32[i * 30 + 8] = value;
-  void setMarginRight(int i, double value) => _f32[i * 30 + 9] = value;
-  void setHalf116(int i, double value) => _f32[i * 30 + 10] = value;
-  void setPrintableHeightPixels(int i, int value) => _u16[i * 60 + 22] = value;
-  void setPrintableWidthPixels(int i, int value) => _u16[i * 60 + 23] = value;
-  void setPrintableHeightPoints(int i, int value) => _u16[i * 60 + 24] = value;
-  void setPrintableWidthPoints(int i, int value) => _u16[i * 60 + 25] = value;
-  void setPrintableHeightPointsAgain(int i, int value) => _u16[i * 60 + 26] = value;
-  void setPrintableWidthPointsAgain(int i, int value) => _u16[i * 60 + 27] = value;
-  void setUnknown8(int i, LwSpan value) {
-    _u32[i * 30 + 14] = value.at;
-    _u32[i * 30 + 15] = value.len;
-  }
-
-  void setUnknown36(int i, LwSpan value) {
-    _u32[i * 30 + 16] = value.at;
-    _u32[i * 30 + 17] = value.len;
-  }
-
-  void setUnknown40(int i, LwSpan value) {
-    _u32[i * 30 + 18] = value.at;
-    _u32[i * 30 + 19] = value.len;
-  }
-
-  void setUnknown48(int i, LwSpan value) {
-    _u32[i * 30 + 20] = value.at;
-    _u32[i * 30 + 21] = value.len;
-  }
-
-  void setUnknown76(int i, LwSpan value) {
-    _u32[i * 30 + 22] = value.at;
-    _u32[i * 30 + 23] = value.len;
-  }
-
-  void setUnknown108(int i, LwSpan value) {
-    _u32[i * 30 + 24] = value.at;
-    _u32[i * 30 + 25] = value.len;
-  }
-
-  void setUnknown120(int i, LwSpan value) {
-    _u32[i * 30 + 26] = value.at;
-    _u32[i * 30 + 27] = value.len;
-  }
-
-  void setExtraFirst(int i, int value) => _u32[i * 30 + 28] = value;
-  void setExtraCount(int i, int value) => _u32[i * 30 + 29] = value;
+  void setSection(int i, int value) => _u32[i * 26] = value;
+  void setZero0(int i, int value) => _u32[i * 26 + 1] = value;
+  void setUnknown4(int i, int value) => _u32[i * 26 + 2] = value;
+  void setZero16(int i, int value) => _u32[i * 26 + 3] = value;
+  void setZero24(int i, int value) => _u32[i * 26 + 4] = value;
+  void setPixelsPerPoint(int i, double value) => _f32[i * 26 + 5] = value;
+  void setMarginTop(int i, double value) => _f32[i * 26 + 6] = value;
+  void setMarginLeft(int i, double value) => _f32[i * 26 + 7] = value;
+  void setMarginBottom(int i, double value) => _f32[i * 26 + 8] = value;
+  void setMarginRight(int i, double value) => _f32[i * 26 + 9] = value;
+  void setHalf116(int i, double value) => _f32[i * 26 + 10] = value;
+  void setPrintableHeightPixels(int i, int value) => _u16[i * 52 + 22] = value;
+  void setPrintableWidthPixels(int i, int value) => _u16[i * 52 + 23] = value;
+  void setPrintableHeightPoints(int i, int value) => _u16[i * 52 + 24] = value;
+  void setPrintableWidthPoints(int i, int value) => _u16[i * 52 + 25] = value;
+  void setPrintableHeightPointsAgain(int i, int value) => _u16[i * 52 + 26] = value;
+  void setPrintableWidthPointsAgain(int i, int value) => _u16[i * 52 + 27] = value;
+  void setUnknown8(int i, int value) => _u32[i * 26 + 14] = value;
+  void setUnknown12(int i, int value) => _u32[i * 26 + 15] = value;
+  void setUnknown36(int i, int value) => _u32[i * 26 + 16] = value;
+  void setUnknown40(int i, int value) => _u32[i * 26 + 17] = value;
+  void setUnknown44(int i, int value) => _u32[i * 26 + 18] = value;
+  void setUnknown76(int i, int value) => _u32[i * 26 + 19] = value;
+  void setUnknown80(int i, int value) => _u32[i * 26 + 20] = value;
+  void setUnknown84(int i, int value) => _u32[i * 26 + 21] = value;
+  void setUnknown88(int i, int value) => _u32[i * 26 + 22] = value;
+  void setUnknown108(int i, int value) => _u32[i * 26 + 23] = value;
+  void setExtraFirst(int i, int value) => _u32[i * 26 + 24] = value;
+  void setExtraCount(int i, int value) => _u32[i * 26 + 25] = value;
 }
 
 /// One per WEMF section.
@@ -7669,7 +7675,7 @@ final class LwTextRecordRows extends LwRows {
   @override
   List<String> get fieldNames => const [
     'section',
-    'zero8',
+    'unknown8',
     'background',
     'zero36',
     'top',
@@ -7686,8 +7692,8 @@ final class LwTextRecordRows extends LwRows {
   /// The section. Rows of [LwSectionRows].
   int section(int i) => _u32[i * 14];
 
-  /// Zero in the usual record.
-  int zero8(int i) => _u32[i * 14 + 1];
+  /// Role not known.
+  int unknown8(int i) => _u32[i * 14 + 1];
 
   /// 0x00RRGGBB.
   int background(int i) => _u32[i * 14 + 2];
@@ -7722,7 +7728,7 @@ final class LwTextRecordRows extends LwRows {
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
-    1 => zero8(i),
+    1 => unknown8(i),
     2 => background(i),
     3 => zero36(i),
     4 => top(i),
@@ -7749,8 +7755,8 @@ extension type const LwTextRecord._((LwTextRecordRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.sections[at];
   }
 
-  /// Zero in the usual record.
-  int get zero8 => _r.$1.zero8(_r.$2);
+  /// Role not known.
+  int get unknown8 => _r.$1.unknown8(_r.$2);
 
   /// 0x00RRGGBB.
   int get background => _r.$1.background(_r.$2);
@@ -7795,7 +7801,7 @@ final class LwTextRecordBuilder extends LwTextRecordRows {
     return builder;
   }
   void setSection(int i, int value) => _u32[i * 14] = value;
-  void setZero8(int i, int value) => _u32[i * 14 + 1] = value;
+  void setUnknown8(int i, int value) => _u32[i * 14 + 1] = value;
   void setBackground(int i, int value) => _u32[i * 14 + 2] = value;
   void setZero36(int i, int value) => _u32[i * 14 + 3] = value;
   void setTop(int i, int value) => _i16[i * 28 + 8] = value;

@@ -20,6 +20,35 @@ package Declared_Laws is
 
    Pins_First_Digests_Of_Nothing : constant String := "BDPW=9200;LVSR=10146";
 
+   procedure Print_Words (C : in out Context);
+
+   procedure History_Words (C : in out Context);
+
+   procedure Save_Record_Words (C : in out Context);
+
+   Pins_Print_Words : constant String :=
+     "unknown108=0x0=4121;unknown108=0x100=1;unknown12=0x0=4094;unknown12=0x1=1;unknown12=0x1000000=2" &
+     ";unknown12=0x2=15;unknown12=0x4=7;unknown12=0x6=3;unknown36=0x0=1;unknown36=0x2000=1" &
+     ";unknown36=0x8000000=1;unknown36=0x8004e00=2190;unknown36=0x9004e00=558;unknown36=0x90c4e00=10" &
+     ";unknown36=0xb044e00=1;unknown36=0xc60d6e00=3;unknown36=0xcf096e00=96;unknown36=0xcf0d2000=364" &
+     ";unknown36=0xcf0d6e00=728;unknown36=0xcf0dee00=169;unknown40=0x10=1;unknown40=0x2=4121" &
+     ";unknown44=0x0=4115;unknown44=0x1=7;unknown4=0x1=4048;unknown4=0x1000000=74;unknown76=0x0=4102" &
+     ";unknown76=0x40000000=18;unknown76=0x4800=1;unknown76=0xebebebeb=1;unknown80=0x0=4102" &
+     ";unknown80=0x3f800000=18;unknown80=0xda020000=1;unknown80=0xebebebeb=1;unknown84=0x0=4102" &
+     ";unknown84=0x1002802=1;unknown84=0x3f800000=18;unknown84=0xebebebeb=1;unknown88=0x0=4102" &
+     ";unknown88=0x3f800000=18;unknown88=0x64000000=1;unknown88=0xebebebeb=1;unknown8=0x0=4094" &
+     ";unknown8=0x1=26;unknown8=0x1000000=2";
+
+   Pins_History_Words : constant String :=
+     "unknown16=0x0=9920;unknown16=0x3=12;unknown16=0x4=212;unknown16=0x5=3;unknown36=0x0=9920" &
+     ";unknown36=0x2=3;unknown36=0x4=8;unknown36=0x5=82;unknown36=0x6=132;unknown36=0x7=1;unknown36=0xe=1";
+
+   Pins_Save_Record_Words : constant String :=
+     "unknown40=0x0=10098;unknown40=0x41475046=4;unknown40=0x424f5942=34;unknown40=0x54434950=3" &
+     ";unknown40=0x54505341=2;unknown40=0x78514144=6;unknown48=0x0=10100;unknown48=0x1=2" &
+     ";unknown48=0x11008000=2;unknown48=0x1250c001=2;unknown48=0x140c000=1;unknown48=0x1881c008=1" &
+     ";unknown48=0x1931c000=1;unknown48=0x1950c126=1;unknown48=0x2=3;unknown48=0xf6181=34";
+
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 
 end Declared_Laws;

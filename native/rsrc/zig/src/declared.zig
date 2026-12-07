@@ -27,6 +27,8 @@ const digest_len = 16;
 const icon_side = 32;
 const byte_bits = 8;
 const cout_words = 2;
+const print_zeros48 = 28;
+const print_zeros120 = 8;
 const path_magic = "PTH0";
 const code_tag = "code";
 const png_signature = "\x89PNG\r\n\x1a\n";
@@ -196,15 +198,17 @@ const layouts = struct {
         ints(.be16, &.{ "unknown16", "window_flags", "hidden_buttons", "front_panel_flags" }) ++
         ints(.be32, &.{ "state_flags", "unknown28" }) ++
         ints(.be16, &.{ "priority", "vi_type" }) ++
-        [_]Field{ int(.be32, "execution_system"), bytes("unknown40", 12), bytes("unknown52", 16) } ++
+        [_]Field{int(.be32, "execution_system")} ++
+        ints(.be32, &.{ "unknown40", "unknown44", "unknown48" }) ++
+        [_]Field{bytes("unknown52", 16)} ++
         ints(.be32, &.{ "front_panel_grid", "block_diagram_grid" }) ++
         ints(.be16, &.{ "region", "control_style" }) ++
         [_]Field{ bytes("unknown80", 16), maybe("digest96", digest_len), rest("tail") });
     const history: Layout = &(ints(.be32, &.{ "format_version", "flags", "revision", "reserved12" }) ++
-        [_]Field{bytes("unknown16", word)} ++
+        [_]Field{int(.be32, "unknown16")} ++
         ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
         ints(.be32, &.{ "reserved28", "reserved32" }) ++
-        [_]Field{bytes("unknown36", word)});
+        [_]Field{int(.be32, "unknown36")});
     const font_table: Layout = &(ints(.be16, &.{ "version", "platform", "predefined_slots" }) ++
         [_]Field{many(.font, "fonts", .{ .counter = .{ .prefix = .be16 } }, font)});
     const font: Layout = &([_]Field{ int(.be32, "name_offset"), int(.be16, "size"), int(.u8, "flags"), int(.u8, "style") } ++
@@ -216,20 +220,20 @@ const layouts = struct {
     const png: Layout = &(ints(.be32, &.{ "width", "height" }) ++ ints(.u8, &.{ "bit_depth", "colour_type", "compression", "filter", "interlace" }));
     const mng: Layout = &ints(.be32, &.{ "width", "height", "ticks_per_second", "layer_count", "frame_count", "play_time", "simplicity_profile" });
     const code: Layout = &.{ int(.le32, "code_start"), int(.be32, "architecture"), int(.le32, "code_size"), int(.le32, "layout_word"), int(.le32, "flags"), magic(code_tag), rest("image") };
-    const print: Layout = &(ints(.le32, &.{ "zero0", "one4" }) ++
-        [_]Field{ bytes("unknown8", 8), int(.le32, "zero16") } ++
+    const print: Layout = &(ints(.le32, &.{ "zero0", "unknown4", "unknown8", "unknown12", "zero16" }) ++
         ints(.le16, &.{ "printable_height_pixels", "printable_width_pixels" }) ++
         [_]Field{int(.le32, "zero24")} ++
         ints(.le16, &.{ "printable_height_points", "printable_width_points" }) ++
-        [_]Field{ int(.le32, "pixels_per_point"), bytes("unknown36", 4), bytes("unknown40", 8), bytes("unknown48", 28), bytes("unknown76", 16) } ++
-        ints(.le32, &.{ "margin_top", "margin_left", "margin_bottom", "margin_right" }) ++
-        [_]Field{bytes("unknown108", 4)} ++
+        ints(.le32, &.{ "pixels_per_point", "unknown36" }) ++
+        ints(.be32, &.{ "unknown40", "unknown44" }) ++
+        [_]Field{zeros(print_zeros48)} ++
+        ints(.le32, &.{ "unknown76", "unknown80", "unknown84", "unknown88", "margin_top", "margin_left", "margin_bottom", "margin_right", "unknown108" }) ++
         ints(.le16, &.{ "printable_height_points_again", "printable_width_points_again" }) ++
-        [_]Field{ int(.le32, "half116"), bytes("unknown120", 8), many(.word, "extra", .{ .counter = .until_end }, word32) });
+        [_]Field{ int(.le32, "half116"), zeros(print_zeros120), many(.word, "extra", .{ .counter = .until_end }, word32) });
     const metafile: Layout = &(ints(.le32, &.{ "bounds_left", "bounds_top", "bounds_right", "bounds_bottom", "frame_left", "frame_top", "frame_right", "frame_bottom" }) ++
         [_]Field{ magic(emf_signature), int(.le32, "version"), int(.le32, "file_bytes"), unmarked(int(.le32, "record_count")), unmarked(int(.le16, "handle_count")), zeros(half) } ++
         ints(.le32, &.{ "description_length", "description_offset", "palette_entries", "device_width", "device_height", "device_width_mm", "device_height_mm" }));
-    const text_record: Layout = &([_]Field{ bytes("unknown0", 8), int(.be32, "zero8") } ++
+    const text_record: Layout = &([_]Field{ bytes("unknown0", 8), int(.be32, "unknown8") } ++
         ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
         [_]Field{ bytes("unknown20", 16), int(.be32, "zero36"), int(.be32, "background"), bytes("unknown44", 28), many(.text, "runs", .{ .counter = .until_end }, counted_text) });
 };

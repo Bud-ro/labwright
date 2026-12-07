@@ -663,6 +663,19 @@ package body Stored_Laws is
        Statement => S ("the number of digest sections and save records of each tag whose first digest is the MD5 digest of no bytes equals the pinned table"),
        Needs => Tables ([T_Section, T_Digest, T_Save_Record]), Check => Declared_Laws.First_Digests_Of_Nothing'Access,
        Key => Fourcc_Key, Pins => S (Declared_Laws.Pins_First_Digests_Of_Nothing),
+       others => <>),
+      (Name => S ("print_words"),
+       Statement => S ("the values of the words of the print record whose roles are not known, by field, equal the pinned table"),
+       Needs => Tables ([T_Print]), Check => Declared_Laws.Print_Words'Access, Key => Field_Key,
+       Pins => S (Declared_Laws.Pins_Print_Words), others => <>),
+      (Name => S ("history_words"),
+       Statement => S ("the values of the words of the history record whose roles are not known, by field, equal the pinned table"),
+       Needs => Tables ([T_History]), Check => Declared_Laws.History_Words'Access, Key => Field_Key,
+       Pins => S (Declared_Laws.Pins_History_Words), others => <>),
+      (Name => S ("save_record_words"),
+       Statement => S ("the word at offset 44 of every save record repeats the word at offset 40; the values of those at 40 and 48, by field, equal the pinned table"),
+       Needs => Tables ([T_Save_Record]), Check => Declared_Laws.Save_Record_Words'Access, Key => Field_Key,
+       Pins => S (Declared_Laws.Pins_Save_Record_Words),
        others => <>));
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws

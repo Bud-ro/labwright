@@ -144,7 +144,9 @@ is
       Vi_Type            : U16;
       Region             : U16;
       Control_Style      : U16;
-      Unknown40          : Span;
+      Unknown40          : U32;
+      Unknown44          : U32;
+      Unknown48          : U32;
       Unknown52          : Span;
       Unknown80          : Span;
       Digest96           : Span;
@@ -171,11 +173,13 @@ is
       Vi_Type            at 50 range 0 .. 15;
       Region             at 52 range 0 .. 15;
       Control_Style      at 54 range 0 .. 15;
-      Unknown40          at 56 range 0 .. 63;
-      Unknown52          at 64 range 0 .. 63;
-      Unknown80          at 72 range 0 .. 63;
-      Digest96           at 80 range 0 .. 63;
-      Tail               at 88 range 0 .. 63;
+      Unknown40          at 56 range 0 .. 31;
+      Unknown44          at 60 range 0 .. 31;
+      Unknown48          at 64 range 0 .. 31;
+      Unknown52          at 68 range 0 .. 63;
+      Unknown80          at 76 range 0 .. 63;
+      Digest96           at 84 range 0 .. 63;
+      Tail               at 92 range 0 .. 63;
    end record;
 
    type Save_Record_Row_Array is array (Index range <>) of Save_Record_Row;
@@ -192,8 +196,8 @@ is
       Left           : I16;
       Bottom         : I16;
       Right          : I16;
-      Unknown16      : Span;
-      Unknown36      : Span;
+      Unknown16      : U32;
+      Unknown36      : U32;
    end record with
      Convention => C;
 
@@ -209,8 +213,8 @@ is
       Left           at 30 range 0 .. 15;
       Bottom         at 32 range 0 .. 15;
       Right          at 34 range 0 .. 15;
-      Unknown16      at 36 range 0 .. 63;
-      Unknown36      at 44 range 0 .. 63;
+      Unknown16      at 36 range 0 .. 31;
+      Unknown36      at 40 range 0 .. 31;
    end record;
 
    type History_Row_Array is array (Index range <>) of History_Row;
@@ -456,7 +460,7 @@ is
    type Print_Row is record
       Section                       : U32;
       Zero0                         : U32;
-      One4                          : U32;
+      Unknown4                      : U32;
       Zero16                        : U32;
       Zero24                        : U32;
       Pixels_Per_Point              : F32_Bits;
@@ -471,13 +475,16 @@ is
       Printable_Width_Points        : U16;
       Printable_Height_Points_Again : U16;
       Printable_Width_Points_Again  : U16;
-      Unknown8                      : Span;
-      Unknown36                     : Span;
-      Unknown40                     : Span;
-      Unknown48                     : Span;
-      Unknown76                     : Span;
-      Unknown108                    : Span;
-      Unknown120                    : Span;
+      Unknown8                      : U32;
+      Unknown12                     : U32;
+      Unknown36                     : U32;
+      Unknown40                     : U32;
+      Unknown44                     : U32;
+      Unknown76                     : U32;
+      Unknown80                     : U32;
+      Unknown84                     : U32;
+      Unknown88                     : U32;
+      Unknown108                    : U32;
       Extra_First                   : U32;
       Extra_Count                   : U32;
    end record with
@@ -486,7 +493,7 @@ is
    for Print_Row use record
       Section                       at 0 range 0 .. 31;
       Zero0                         at 4 range 0 .. 31;
-      One4                          at 8 range 0 .. 31;
+      Unknown4                      at 8 range 0 .. 31;
       Zero16                        at 12 range 0 .. 31;
       Zero24                        at 16 range 0 .. 31;
       Pixels_Per_Point              at 20 range 0 .. 31;
@@ -501,15 +508,18 @@ is
       Printable_Width_Points        at 50 range 0 .. 15;
       Printable_Height_Points_Again at 52 range 0 .. 15;
       Printable_Width_Points_Again  at 54 range 0 .. 15;
-      Unknown8                      at 56 range 0 .. 63;
-      Unknown36                     at 64 range 0 .. 63;
-      Unknown40                     at 72 range 0 .. 63;
-      Unknown48                     at 80 range 0 .. 63;
-      Unknown76                     at 88 range 0 .. 63;
-      Unknown108                    at 96 range 0 .. 63;
-      Unknown120                    at 104 range 0 .. 63;
-      Extra_First                   at 112 range 0 .. 31;
-      Extra_Count                   at 116 range 0 .. 31;
+      Unknown8                      at 56 range 0 .. 31;
+      Unknown12                     at 60 range 0 .. 31;
+      Unknown36                     at 64 range 0 .. 31;
+      Unknown40                     at 68 range 0 .. 31;
+      Unknown44                     at 72 range 0 .. 31;
+      Unknown76                     at 76 range 0 .. 31;
+      Unknown80                     at 80 range 0 .. 31;
+      Unknown84                     at 84 range 0 .. 31;
+      Unknown88                     at 88 range 0 .. 31;
+      Unknown108                    at 92 range 0 .. 31;
+      Extra_First                   at 96 range 0 .. 31;
+      Extra_Count                   at 100 range 0 .. 31;
    end record;
 
    type Print_Row_Array is array (Index range <>) of Print_Row;
@@ -588,7 +598,7 @@ is
 
    type Text_Record_Row is record
       Section    : U32;
-      Zero8      : U32;
+      Unknown8   : U32;
       Background : U32;
       Zero36     : U32;
       Top        : I16;
@@ -605,7 +615,7 @@ is
 
    for Text_Record_Row use record
       Section    at 0 range 0 .. 31;
-      Zero8      at 4 range 0 .. 31;
+      Unknown8   at 4 range 0 .. 31;
       Background at 8 range 0 .. 31;
       Zero36     at 12 range 0 .. 31;
       Top        at 16 range 0 .. 15;

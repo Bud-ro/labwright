@@ -1,3 +1,4 @@
+with Ada.Strings.Fixed;
 with Interfaces.C; use Interfaces.C;
 
 package body Law_Kit is
@@ -215,10 +216,37 @@ package body Law_Kit is
                end loop;
                return (if Index = Key then Names (From .. Names'Last) else Img (Key));
             end;
+         when Field_Key =>
+            declare
+               Info  : constant Info_Access := Describe (L.Needs (L.Needs'First));
+               Index : constant U64 := Key / Field_Shift;
+            begin
+               if Index < U64 (Info.Field_Count) then
+                  return Value (Info.Fields (Natural (Index)).Name) & "=" & Hex (Key mod Field_Shift);
+               end if;
+               return Img (Key);
+            end;
          when Number_Key =>
             return Img (Key);
       end case;
    end Key_Text;
+
+   procedure Tally_Fields (C : in out Context; T : Table_Id; Names : String) is
+      N    : U32;
+      Rows : constant Byte_View_Access := Raw_Rows (C.Document, T, N);
+      Info : constant Info_Access := Describe (T);
+      F    : Field_Info;
+   begin
+      for I in 0 .. Natural (Info.Field_Count) - 1 loop
+         F := Info.Fields (I);
+         if Ada.Strings.Fixed.Index ("," & Names & ",", "," & Value (F.Name) & ",") /= 0 then
+            for K in 1 .. U64 (N) loop
+               Tally (C, U64 (I) * Field_Shift
+                      + Field_Value (Rows, (K - 1) * U64 (Info.Row_Size) + U64 (F.Offset), Natural (F.Size)));
+            end loop;
+         end if;
+      end loop;
+   end Tally_Fields;
 
    function Field_Value (Rows : Byte_View_Access; At_Byte : U64; Size : Natural) return U64 is
       V : U64 := 0;

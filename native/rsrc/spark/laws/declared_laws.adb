@@ -244,6 +244,30 @@ package body Declared_Laws is
       end loop;
    end First_Digests_Of_Nothing;
 
+   procedure Print_Words (C : in out Context) is
+   begin
+      Tally_Fields
+        (C, T_Print, "unknown4,unknown8,unknown12,unknown36,unknown40,unknown44,unknown76,unknown80,unknown84,unknown88,unknown108");
+   end Print_Words;
+
+   procedure History_Words (C : in out Context) is
+   begin
+      Tally_Fields (C, T_History, "unknown16,unknown36");
+   end History_Words;
+
+   procedure Save_Record_Words (C : in out Context) is
+      Nv : U32;
+      V  : constant Save_Records.Row_Access := Save_Records.Get (C, Nv);
+   begin
+      Tally_Fields (C, T_Save_Record, "unknown40,unknown48");
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         if V (I).Unknown44 /= V (I).Unknown40 then
+            Fail (C, T_Save_Record, U32 (I), "unknown44 " & Hex (U64 (V (I).Unknown44)) & " after unknown40 "
+                  & Hex (U64 (V (I).Unknown40)));
+         end if;
+      end loop;
+   end Save_Record_Words;
+
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;
       Sections   : constant Byte_View_Access := Raw_Rows (C.Document, T_Section, Ns);

@@ -20,7 +20,7 @@ pub fn Rows(comptime t: Table) type {
     return []align(row_align) const t.Row();
 }
 
-pub const KeyForm = enum { number, hex, fourcc, enumeration, table, named };
+pub const KeyForm = enum { number, hex, fourcc, enumeration, table, named, field };
 
 pub const Pin = struct { key: []const u8, count: u64 };
 
@@ -348,4 +348,26 @@ pub fn open(doc: *const Doc, section: u32) ?*const Doc {
 
 pub fn layerOfComptime(comptime t: Table) rows.Layer {
     return if (@backingInt(t) < Table.stored_count) .stored else if (@backingInt(t) < @backingInt(Table.tag)) .derived else .catalogue;
+}
+
+pub const field_shift = 32;
+
+pub fn tallyFields(ctx: *Ctx, comptime t: Table, names: []const []const u8) void {
+    const info = rows.lw_describe(t.id()) orelse return;
+    const raw = std.mem.sliceAsBytes(ctx.rows(t));
+    for (info.fields[0..info.field_count], 0..) |f, fi| {
+        for (names) |n| {
+            if (!std.mem.eql(u8, std.mem.span(f.name), n)) continue;
+            var at: usize = 0;
+            while (at < raw.len) : (at += info.row_size) {
+                const w = raw[at + f.offset ..];
+                const v: u64 = switch (f.size) {
+                    1 => w[0],
+                    2 => std.mem.readInt(u16, w[0..2], .native),
+                    else => std.mem.readInt(u32, w[0..4], .native),
+                };
+                ctx.count(@as(u64, fi) << field_shift | v, 1);
+            }
+        }
+    }
 }

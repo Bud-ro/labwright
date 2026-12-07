@@ -13,7 +13,7 @@ is
 
    type Place_List is array (Natural range <>) of Place;
 
-   Max_Places : constant := 25;
+   Max_Places : constant := 30;
 
    subtype Place_Count is Natural range 0 .. Max_Places;
 

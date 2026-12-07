@@ -25,6 +25,8 @@ is
    Slot_Len   : constant := 256;
    Digest_Len : constant := 16;
    Cout_Words : constant := 2;
+   Print_Zeros_48  : constant := 28;
+   Print_Zeros_120 : constant := 8;
    Pair       : constant := 2;
 
    subtype Measure is Big range 0 .. U32_Last;
@@ -45,7 +47,7 @@ is
 
    type Field_List is array (Positive range <>) of Field;
 
-   Max_Fields : constant := 25;
+   Max_Fields : constant := 30;
 
    subtype Field_Count is Natural range 0 .. Max_Fields;
 

@@ -541,7 +541,9 @@
   F(lw_save_record, vi_type, LW_U16, 0, LW_NO_TABLE, "kind of VI") \
   F(lw_save_record, region, LW_U16, 0, LW_NO_TABLE, "the region code of the saving LabVIEW, as the version section of id 4 gives it") \
   F(lw_save_record, control_style, LW_U16, 0, LW_NO_TABLE, "style of new controls") \
-  F(lw_save_record, unknown40, LW_UNDECODED, 0, LW_NO_TABLE, "12 bytes") \
+  F(lw_save_record, unknown40, LW_U32, 0, LW_NO_TABLE, "role not known: zero or four characters") \
+  F(lw_save_record, unknown44, LW_U32, 0, LW_NO_TABLE, "the same word again") \
+  F(lw_save_record, unknown48, LW_U32, 0, LW_NO_TABLE, "role not known") \
   F(lw_save_record, unknown52, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
   F(lw_save_record, unknown80, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
   F(lw_save_record, digest96, LW_SPAN, 0, LW_NO_TABLE, "the 16-byte digest at offset 96; empty when the record ends there") \
@@ -559,8 +561,8 @@
   F(lw_history, left, LW_I16, 0, LW_NO_TABLE, "rectangle") \
   F(lw_history, bottom, LW_I16, 0, LW_NO_TABLE, "rectangle") \
   F(lw_history, right, LW_I16, 0, LW_NO_TABLE, "rectangle") \
-  F(lw_history, unknown16, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes") \
-  F(lw_history, unknown36, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes")
+  F(lw_history, unknown16, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_history, unknown36, LW_U32, 0, LW_NO_TABLE, "role not known")
 
 #define font_table_FIELDS(F, N, R, E, P) \
   F(lw_font_table, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -655,7 +657,7 @@
 #define print_FIELDS(F, N, R, E, P) \
   F(lw_print, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_print, zero0, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
-  F(lw_print, one4, LW_U32, 0, LW_NO_TABLE, "one in the usual record") \
+  F(lw_print, unknown4, LW_U32, 0, LW_NO_TABLE, "role not known: 1, or 0x01000000 in some records") \
   F(lw_print, zero16, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_print, zero24, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_print, pixels_per_point, LW_F32, 0, LW_NO_TABLE, "a float, as the field holds its bits") \
@@ -670,13 +672,16 @@
   F(lw_print, printable_width_points, LW_U16, 0, LW_NO_TABLE, "printable area") \
   F(lw_print, printable_height_points_again, LW_U16, 0, LW_NO_TABLE, "printable area") \
   F(lw_print, printable_width_points_again, LW_U16, 0, LW_NO_TABLE, "printable area") \
-  F(lw_print, unknown8, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
-  F(lw_print, unknown36, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes") \
-  F(lw_print, unknown40, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
-  F(lw_print, unknown48, LW_UNDECODED, 0, LW_NO_TABLE, "28 bytes") \
-  F(lw_print, unknown76, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
-  F(lw_print, unknown108, LW_UNDECODED, 0, LW_NO_TABLE, "4 bytes") \
-  F(lw_print, unknown120, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
+  F(lw_print, unknown8, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_print, unknown12, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_print, unknown36, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_print, unknown40, LW_U32, 0, LW_NO_TABLE, "role not known; big-endian in the file") \
+  F(lw_print, unknown44, LW_U32, 0, LW_NO_TABLE, "role not known; big-endian in the file") \
+  F(lw_print, unknown76, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_print, unknown80, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_print, unknown84, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_print, unknown88, LW_U32, 0, LW_NO_TABLE, "role not known") \
+  F(lw_print, unknown108, LW_U32, 0, LW_NO_TABLE, "role not known") \
   R(lw_print, extra, LW_T_WORD, "words after the record")
 
 #define metafile_FIELDS(F, N, R, E, P) \
@@ -711,7 +716,7 @@
 
 #define text_record_FIELDS(F, N, R, E, P) \
   F(lw_text_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  F(lw_text_record, zero8, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
+  F(lw_text_record, unknown8, LW_U32, 0, LW_NO_TABLE, "role not known") \
   F(lw_text_record, background, LW_U32, 0, LW_NO_TABLE, "0x00RRGGBB") \
   F(lw_text_record, zero36, LW_U32, 0, LW_NO_TABLE, "zero in the usual record") \
   F(lw_text_record, top, LW_I16, 0, LW_NO_TABLE, "rectangle") \
@@ -747,8 +752,8 @@ TABLE(number_block, lw_number_block, 36)
 TABLE(number_record, lw_number_record, 12)
 TABLE(digest, lw_digest, 44)
 TABLE(version, lw_version, 36)
-TABLE(save_record, lw_save_record, 96)
-TABLE(history, lw_history, 52)
+TABLE(save_record, lw_save_record, 100)
+TABLE(history, lw_history, 44)
 TABLE(font_table, lw_font_table, 28)
 TABLE(font, lw_font, 24)
 TABLE(type_ref, lw_type_ref, 24)
@@ -759,7 +764,7 @@ TABLE(picture_chunk, lw_picture_chunk, 12)
 TABLE(code, lw_code, 32)
 TABLE(tag_store, lw_tag_store, 36)
 TABLE(tag_entry, lw_tag_entry, 16)
-TABLE(print, lw_print, 120)
+TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 12)
 TABLE(text_record, lw_text_record, 56)

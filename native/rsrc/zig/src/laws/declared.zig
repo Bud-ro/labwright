@@ -162,6 +162,21 @@ fn firstDigestsOfNothing(ctx: *Ctx) void {
     }
 }
 
+fn printWords(ctx: *Ctx) void {
+    law.tallyFields(ctx, .print, &.{ "unknown4", "unknown8", "unknown12", "unknown36", "unknown40", "unknown44", "unknown76", "unknown80", "unknown84", "unknown88", "unknown108" });
+}
+
+fn historyWords(ctx: *Ctx) void {
+    law.tallyFields(ctx, .history, &.{ "unknown16", "unknown36" });
+}
+
+fn saveRecordWords(ctx: *Ctx) void {
+    law.tallyFields(ctx, .save_record, &.{ "unknown40", "unknown48" });
+    for (ctx.rows(.save_record), 0..) |s, i| {
+        if (s.unknown44 != s.unknown40) ctx.fail(.save_record, @intCast(i), "unknown44 0x{x} after unknown40 0x{x}", .{ s.unknown44, s.unknown40 });
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -188,6 +203,84 @@ pub const laws = [_]law.Law{
     .{ .name = "first_digests_of_nothing", .statement = "the number of digest sections and save records of each tag whose first digest is the MD5 digest of no bytes equals the pinned table", .needs = &.{ .section, .digest, .save_record }, .check = firstDigestsOfNothing, .key = .fourcc, .pins = &.{
         .{ .key = "BDPW", .count = 9200 },
         .{ .key = "LVSR", .count = 10146 },
+    } },
+    .{ .name = "print_words", .statement = "the values of the words of the print record whose roles are not known, by field, equal the pinned table", .needs = &.{.print}, .check = printWords, .key = .field, .pins = &.{
+        .{ .key = "unknown108=0x0", .count = 4121 },
+        .{ .key = "unknown108=0x100", .count = 1 },
+        .{ .key = "unknown12=0x0", .count = 4094 },
+        .{ .key = "unknown12=0x1", .count = 1 },
+        .{ .key = "unknown12=0x1000000", .count = 2 },
+        .{ .key = "unknown12=0x2", .count = 15 },
+        .{ .key = "unknown12=0x4", .count = 7 },
+        .{ .key = "unknown12=0x6", .count = 3 },
+        .{ .key = "unknown36=0x0", .count = 1 },
+        .{ .key = "unknown36=0x2000", .count = 1 },
+        .{ .key = "unknown36=0x8000000", .count = 1 },
+        .{ .key = "unknown36=0x8004e00", .count = 2190 },
+        .{ .key = "unknown36=0x9004e00", .count = 558 },
+        .{ .key = "unknown36=0x90c4e00", .count = 10 },
+        .{ .key = "unknown36=0xb044e00", .count = 1 },
+        .{ .key = "unknown36=0xc60d6e00", .count = 3 },
+        .{ .key = "unknown36=0xcf096e00", .count = 96 },
+        .{ .key = "unknown36=0xcf0d2000", .count = 364 },
+        .{ .key = "unknown36=0xcf0d6e00", .count = 728 },
+        .{ .key = "unknown36=0xcf0dee00", .count = 169 },
+        .{ .key = "unknown40=0x10", .count = 1 },
+        .{ .key = "unknown40=0x2", .count = 4121 },
+        .{ .key = "unknown44=0x0", .count = 4115 },
+        .{ .key = "unknown44=0x1", .count = 7 },
+        .{ .key = "unknown4=0x1", .count = 4048 },
+        .{ .key = "unknown4=0x1000000", .count = 74 },
+        .{ .key = "unknown76=0x0", .count = 4102 },
+        .{ .key = "unknown76=0x40000000", .count = 18 },
+        .{ .key = "unknown76=0x4800", .count = 1 },
+        .{ .key = "unknown76=0xebebebeb", .count = 1 },
+        .{ .key = "unknown80=0x0", .count = 4102 },
+        .{ .key = "unknown80=0x3f800000", .count = 18 },
+        .{ .key = "unknown80=0xda020000", .count = 1 },
+        .{ .key = "unknown80=0xebebebeb", .count = 1 },
+        .{ .key = "unknown84=0x0", .count = 4102 },
+        .{ .key = "unknown84=0x1002802", .count = 1 },
+        .{ .key = "unknown84=0x3f800000", .count = 18 },
+        .{ .key = "unknown84=0xebebebeb", .count = 1 },
+        .{ .key = "unknown88=0x0", .count = 4102 },
+        .{ .key = "unknown88=0x3f800000", .count = 18 },
+        .{ .key = "unknown88=0x64000000", .count = 1 },
+        .{ .key = "unknown88=0xebebebeb", .count = 1 },
+        .{ .key = "unknown8=0x0", .count = 4094 },
+        .{ .key = "unknown8=0x1", .count = 26 },
+        .{ .key = "unknown8=0x1000000", .count = 2 },
+    } },
+    .{ .name = "history_words", .statement = "the values of the words of the history record whose roles are not known, by field, equal the pinned table", .needs = &.{.history}, .check = historyWords, .key = .field, .pins = &.{
+        .{ .key = "unknown16=0x0", .count = 9920 },
+        .{ .key = "unknown16=0x3", .count = 12 },
+        .{ .key = "unknown16=0x4", .count = 212 },
+        .{ .key = "unknown16=0x5", .count = 3 },
+        .{ .key = "unknown36=0x0", .count = 9920 },
+        .{ .key = "unknown36=0x2", .count = 3 },
+        .{ .key = "unknown36=0x4", .count = 8 },
+        .{ .key = "unknown36=0x5", .count = 82 },
+        .{ .key = "unknown36=0x6", .count = 132 },
+        .{ .key = "unknown36=0x7", .count = 1 },
+        .{ .key = "unknown36=0xe", .count = 1 },
+    } },
+    .{ .name = "save_record_words", .statement = "the word at offset 44 of every save record repeats the word at offset 40; the values of those at 40 and 48, by field, equal the pinned table", .needs = &.{.save_record}, .check = saveRecordWords, .key = .field, .pins = &.{
+        .{ .key = "unknown40=0x0", .count = 10098 },
+        .{ .key = "unknown40=0x41475046", .count = 4 },
+        .{ .key = "unknown40=0x424f5942", .count = 34 },
+        .{ .key = "unknown40=0x54434950", .count = 3 },
+        .{ .key = "unknown40=0x54505341", .count = 2 },
+        .{ .key = "unknown40=0x78514144", .count = 6 },
+        .{ .key = "unknown48=0x0", .count = 10100 },
+        .{ .key = "unknown48=0x1", .count = 2 },
+        .{ .key = "unknown48=0x11008000", .count = 2 },
+        .{ .key = "unknown48=0x1250c001", .count = 2 },
+        .{ .key = "unknown48=0x140c000", .count = 1 },
+        .{ .key = "unknown48=0x1881c008", .count = 1 },
+        .{ .key = "unknown48=0x1931c000", .count = 1 },
+        .{ .key = "unknown48=0x1950c126", .count = 1 },
+        .{ .key = "unknown48=0x2", .count = 3 },
+        .{ .key = "unknown48=0xf6181", .count = 34 },
     } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },

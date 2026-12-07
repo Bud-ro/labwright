@@ -675,7 +675,9 @@ typedef struct lw_save_record {
   uint16_t vi_type;       /* the kind of VI */
   uint16_t region;        /* the region code of the saving LabVIEW, as the version section of id 4 gives it */
   uint16_t control_style; /* the style of new controls */
-  lw_span unknown40;      /* undecoded: 12 bytes */
+  uint32_t unknown40;     /* a word whose role is not known: zero or four characters */
+  uint32_t unknown44;     /* the same word again */
+  uint32_t unknown48;     /* a word whose role is not known */
   lw_span unknown52;      /* undecoded: 16 bytes */
   lw_span unknown80;      /* undecoded: 16 bytes */
   lw_span digest96;       /* the 16-byte digest at offset 96, whose input is not known; empty when the record ends there */
@@ -695,8 +697,8 @@ typedef struct lw_history {
   int16_t left;
   int16_t bottom;
   int16_t right;
-  lw_span unknown16;      /* undecoded: 4 bytes */
-  lw_span unknown36;      /* undecoded: 4 bytes */
+  uint32_t unknown16;     /* a word whose role is not known */
+  uint32_t unknown36;     /* a word whose role is not known */
 } lw_history;
 
 /* The font table the heaps' text runs name fonts from. Integers are big-endian in the file. */
@@ -846,7 +848,7 @@ typedef struct lw_tag_entry {
 typedef struct lw_print {
   uint32_t section;       /* row of LW_T_SECTION */
   uint32_t zero0;         /* a word that is zero in the usual record */
-  uint32_t one4;          /* a word that is one in the usual record */
+  uint32_t unknown4;      /* a word whose role is not known: 1, or 0x01000000 in some records */
   uint32_t zero16;        /* a word that is zero in the usual record */
   uint32_t zero24;        /* a word that is zero in the usual record */
   uint32_t pixels_per_point; /* float bits */
@@ -861,13 +863,17 @@ typedef struct lw_print {
   uint16_t printable_width_points;
   uint16_t printable_height_points_again;
   uint16_t printable_width_points_again;
-  lw_span unknown8;       /* undecoded: 8 bytes */
-  lw_span unknown36;      /* undecoded: 4 bytes */
-  lw_span unknown40;      /* undecoded: 8 bytes */
-  lw_span unknown48;      /* undecoded: 28 bytes */
-  lw_span unknown76;      /* undecoded: 16 bytes */
-  lw_span unknown108;     /* undecoded: 4 bytes */
-  lw_span unknown120;     /* undecoded: 8 bytes */
+  uint32_t unknown8;      /* words whose roles are not known; 28 zero bytes follow unknown44 and 8 follow
+                             half116 */
+  uint32_t unknown12;
+  uint32_t unknown36;
+  uint32_t unknown40;     /* big-endian in the file */
+  uint32_t unknown44;     /* big-endian in the file */
+  uint32_t unknown76;
+  uint32_t unknown80;
+  uint32_t unknown84;
+  uint32_t unknown88;
+  uint32_t unknown108;
   uint32_t extra_first;   /* rows of LW_T_WORD: big-endian u32 words after the record */
   uint32_t extra_count;
 } lw_print;
@@ -910,7 +916,7 @@ typedef struct lw_metafile_record {
 /* A text record. Integers are big-endian in the file. */
 typedef struct lw_text_record {
   uint32_t section;       /* row of LW_T_SECTION */
-  uint32_t zero8;         /* a word that is zero in the usual record */
+  uint32_t unknown8;      /* a word whose role is not known */
   uint32_t background;    /* the background colour as 0x00RRGGBB */
   uint32_t zero36;        /* a word that is zero in the usual record */
   int16_t top;            /* a rectangle */
