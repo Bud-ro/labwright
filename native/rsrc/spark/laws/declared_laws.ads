@@ -14,6 +14,8 @@ package Declared_Laws is
 
    procedure Bfal_Records_Framed (C : in out Context);
 
+   procedure Hbuf_Texts (C : in out Context);
+   procedure Fpts_Tag_Stores (C : in out Context);
    procedure Code_Forms (C : in out Context);
    procedure Code_Image_Words (C : in out Context);
    procedure Code_Regions_Framed (C : in out Context);

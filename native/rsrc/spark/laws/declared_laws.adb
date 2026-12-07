@@ -178,6 +178,47 @@ package body Declared_Laws is
 
    function Is_Form (K : Code_Row; F : Code_Form) return Boolean is (K.Form = U32 (Code_Form'Pos (F)));
 
+   package Store_Rows is new Rows_Of (Tag_Store_Row, T_Tag_Store);
+
+   Tag_Hbuf : constant String := "HBUF";
+   Tag_Fpts : constant String := "FPTS";
+
+   procedure Hbuf_Texts (C : in out Context) is
+      Ns, Nb : U32;
+      S      : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B      : constant Blocks.Row_Access := Blocks.Get (C, Nb);
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc (Tag_Hbuf) then
+            if S (I).Body_Table /= Code (T_Text_Block)
+              or else B (Row_Index (S (I).Head)).Form /= U32 (Text_Form'Pos (Text_Counted_List))
+            then
+               Fail (C, T_Section, U32 (I), "held in table " & Img (U64 (S (I).Body_Table)));
+            elsif B (Row_Index (S (I).Head)).Rest.Len /= 0 then
+               Fail (C, T_Text_Block, S (I).Head, Img (U64 (B (Row_Index (S (I).Head)).Rest.Len)) & " bytes after the texts");
+            end if;
+         end if;
+      end loop;
+   end Hbuf_Texts;
+
+   procedure Fpts_Tag_Stores (C : in out Context) is
+      Ns, Nt : U32;
+      S      : constant Sections.Row_Access := Sections.Get (C, Ns);
+      T      : constant Store_Rows.Row_Access := Store_Rows.Get (C, Nt);
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc (Tag_Fpts) then
+            if S (I).Body_Table /= Code (T_Tag_Store)
+              or else T (Row_Index (S (I).Head)).Form /= U32 (Tag_Store_Form'Pos (Diagram_Tags))
+            then
+               Fail (C, T_Section, U32 (I), "held in table " & Img (U64 (S (I).Body_Table)));
+            elsif T (Row_Index (S (I).Head)).Rest.Len /= 0 then
+               Fail (C, T_Tag_Store, S (I).Head, Img (U64 (T (Row_Index (S (I).Head)).Rest.Len)) & " bytes after the tags");
+            end if;
+         end if;
+      end loop;
+   end Fpts_Tag_Stores;
+
    procedure Code_Forms (C : in out Context) is
       N : U32;
       K : constant Codes.Row_Access := Codes.Get (C, N);

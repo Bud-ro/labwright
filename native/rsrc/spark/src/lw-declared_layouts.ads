@@ -98,7 +98,7 @@ is
         Of_Each => Each, Magic => 0, Marked => True));
 
    type Layout is
-     (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Slots, Number_Words, Number_Cout,
+     (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Slots, Text_Counted_List, Number_Words, Number_Cout,
       Number_Counted, Number_Halves, Number_Little, Number_Records, Number_Zeros, Number_Bytes, Number_Little_Words,
       Digest_Plain, Digest_Versioned, Version_Record,
       Save_Record, Save_Words, Save_Guid, Save_Guid_Byte, Save_Guid_Words, Save_Digest, Save_Other, History, Font_Head, Icon_Image, Image_Short, Image_Long, Image_Gap, Image_Padded_Gap, Png_Head,

@@ -38,6 +38,8 @@ is
    Hlpw : constant U32 := 16#484c_5057#;
    Palm : constant U32 := 16#5041_4c4d#;
    Lpth : constant U32 := 16#4c50_5448#;
+   Hbuf : constant U32 := 16#4842_5546#;
+   Fpts : constant U32 := 16#4650_5453#;
    Rtsg : constant U32 := 16#5254_5347#;
    Obsg : constant U32 := 16#4f42_5347#;
    Ccsg : constant U32 := 16#4343_5347#;

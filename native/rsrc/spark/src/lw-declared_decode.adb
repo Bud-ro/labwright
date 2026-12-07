@@ -1323,6 +1323,9 @@ package body Lw.Declared_Decode is
         (Described, T_Text_Block, Text_Symbols, Text_Form'Pos (Lw.Declared_Decode.Text_Symbols), Block_Words_Slot, 0)
       elsif Tag = Vins then
         (Described, T_Text_Block, Text_Slots, Text_Form'Pos (Lw.Declared_Decode.Text_Slots), Block_Words_Slot, 0)
+      elsif Tag = Hbuf then
+        (Described, T_Text_Block, Lw.Declared_Layouts.Text_Counted_List,
+         Text_Form'Pos (Lw.Declared_Decode.Text_Counted_List), Block_Words_Slot, 0)
       elsif Tag = Bkmk then (Bookmarks_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Lpth then (Paths_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse
@@ -1359,7 +1362,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Dsim then (Image_Route, T_Image, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Mngi then (Picture_Route, T_Picture, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Vicd then (Code_Route, T_Code, Tail_Rest, 0, No_Preset, 0)
-      elsif Tag = Vits or else Tag = Bdts then (Tag_Store_Route, T_Tag_Store, Tail_Rest, 0, No_Preset, 0)
+      elsif Tag = Vits or else Tag = Bdts or else Tag = Fpts then (Tag_Store_Route, T_Tag_Store, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Str then (Variant_Route, T_Variant, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Prt then (Described, T_Print, Print, 0, No_Preset, 0)
       elsif Tag = Wemf then (Metafile_Route, T_Metafile, Tail_Rest, 0, No_Preset, 0)
@@ -1453,7 +1456,7 @@ package body Lw.Declared_Decode is
          when Picture_Route =>
             Mng_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Tag_Store_Route =>
-            Tag_Store (Pool, Lo, Len, Section, Tag = Bdts, Version, Words, Texts, Store, Where, F, Row, Result);
+            Tag_Store (Pool, Lo, Len, Section, Tag /= Vits, Version, Words, Texts, Store, Where, F, Row, Result);
          when Variant_Route =>
             Result := (if Version.Known then Needs_Variant else Faulted);
          when Metafile_Route =>

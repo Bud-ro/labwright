@@ -343,7 +343,10 @@ enum LwTextForm {
   slots(6),
 
   /// A u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it, a u16 path type and a u16-counted list of Pascal strings. words: per path, its type and its component count. texts: the components in file order.
-  paths(7);
+  paths(7),
+
+  /// Texts: each a u32 length and the text, to the end of the section.
+  countedList(8);
 
   const LwTextForm(this.value);
   final int value;
@@ -1459,7 +1462,7 @@ enum LwTable {
   /// One fixup of a code section.
   codeFixups(LwLayer.stored, 12),
 
-  /// One per VITS or BDTS section.
+  /// One per VITS, BDTS or FPTS section.
   tagStores(LwLayer.stored, 36),
 
   /// One tag.
@@ -1719,7 +1722,7 @@ mixin _LwDocumentTables {
   /// One fixup of a code section.
   LwCodeFixupRows get codeFixups => _view(LwTable.codeFixups, LwCodeFixupRows.rowSize, LwCodeFixupRows._);
 
-  /// One per VITS or BDTS section.
+  /// One per VITS, BDTS or FPTS section.
   LwTagStoreRows get tagStores => _view(LwTable.tagStores, LwTagStoreRows.rowSize, LwTagStoreRows._);
 
   /// One tag.
@@ -7399,7 +7402,7 @@ final class LwCodeFixupBuilder extends LwCodeFixupRows {
   void setAddend(int i, int value) => _u32[i * 3 + 2] = value;
 }
 
-/// One per VITS or BDTS section.
+/// One per VITS, BDTS or FPTS section.
 final class LwTagStoreRows extends LwRows {
   LwTagStoreRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),

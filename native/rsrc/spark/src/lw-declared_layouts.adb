@@ -20,6 +20,7 @@ package body Lw.Declared_Layouts is
         when Text_List => Pack ([Many (T_Text, 4, Prefix, Pascal_Text), Rest_Of (7)]),
         when Text_Symbols => Pack ([Many (T_Text, 4, Prefix, Counted_Text, Per => Pair), Rest_Of (7)]),
         when Text_Slots => Pack ([Many (T_Text, 4, Prefix, Pascal_Text, Stride => Slot_Len), Rest_Of (7)]),
+        when Text_Counted_List => Pack ([Many (T_Text, 4, Until_End, Counted_Text), Rest_Of (7)]),
         when Number_Words => Pack ([Many (T_Word, 3, Fit, Word32), Rest_Of (5)]),
         when Number_Cout => Pack ([Many (T_Word, 3, Fixed, Word32, Len => Cout_Words), Rest_Of (5)]),
         when Number_Counted => Pack ([Many (T_Word, 3, Prefix, Word32), Rest_Of (5)]),

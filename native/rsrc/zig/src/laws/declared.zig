@@ -494,6 +494,33 @@ fn codeFixupKinds(ctx: *Ctx) void {
     for (ctx.rows(.code_fixup)) |f| ctx.count(f.kind, 1);
 }
 
+const tag_hbuf = law.fourcc("HBUF");
+const tag_fpts = law.fourcc("FPTS");
+
+fn hbufTexts(ctx: *Ctx) void {
+    const blocks = ctx.rows(.text_block);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_hbuf) continue;
+        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_COUNTED_LIST) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        } else if (blocks[s.body].rest.len != 0) {
+            ctx.fail(.text_block, s.body, "{d} bytes after the texts", .{blocks[s.body].rest.len});
+        }
+    }
+}
+
+fn fptsTagStores(ctx: *Ctx) void {
+    const stores = ctx.rows(.tag_store);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_fpts) continue;
+        if (s.body_table != law.Table.tag_store.id() or stores[s.body].form != c.LW_TAGS_DIAGRAM) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+        } else if (stores[s.body].rest.len != 0) {
+            ctx.fail(.tag_store, s.body, "{d} bytes after the tags", .{stores[s.body].rest.len});
+        }
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -516,6 +543,8 @@ pub const laws = [_]law.Law{
     .{ .name = "link_lists_walked", .statement = "every link list is walked to its end", .needs = &.{.link_list}, .check = linkListsWalked },
     .{ .name = "link_kinds_catalogued", .statement = "every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table", .needs = &.{ .link, .link_kind }, .check = linkKindsCatalogued, .key = .fourcc, .pins = &.{} },
     .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
+    .{ .name = "hbuf_texts", .statement = "every HBUF section is a list of texts, each a u32 length and the text, to its end", .needs = &.{ .section, .text_block }, .check = hbufTexts },
+    .{ .name = "fpts_tag_stores", .statement = "every FPTS section is a diagram tag store, an oid and a tag count per object and their tags, read to its end", .needs = &.{ .section, .tag_store }, .check = fptsTagStores },
     .{ .name = "code_forms", .statement = "the number of code sections of each form equals the pinned table", .needs = &.{.code}, .check = codeForms, .key = .enumeration, .key_enum = "lw_code_form", .pins = &.{ .{ .key = "code_image", .count = 560 }, .{ .key = "code_regions", .count = 9781 } } },
     .{ .name = "code_image_words", .statement = "the number of code sections left in the image form, by the word at offset 16, equals the pinned table", .needs = &.{.code}, .check = codeImageWords, .key = .hex, .pins = &.{ .{ .key = "0x0", .count = 267 }, .{ .key = "0x800013", .count = 127 }, .{ .key = "0x800014", .count = 165 }, .{ .key = "0x4800012", .count = 1 } } },
     .{ .name = "code_regions_framed", .statement = "in every code section of the regions form, the word at offset 0 lies in the regions, every fixup lies in the region it names, every fixup listed after a region's offset has an addend that, added to that offset, does not pass the fixup table, and every trailer text is printable ASCII", .needs = &.{ .code, .code_region, .code_import, .code_fixup, .text }, .check = codeRegionsFramed },
@@ -680,10 +709,8 @@ pub const laws = [_]law.Law{
         .{ .key = "FPHP", .count = 1 },
         .{ .key = "FPHc", .count = 79 },
         .{ .key = "FPRT", .count = 19 },
-        .{ .key = "FPTS", .count = 34 },
         .{ .key = "GTMI", .count = 48 },
         .{ .key = "HBIN", .count = 22 },
-        .{ .key = "HBUF", .count = 22 },
         .{ .key = "LIbd", .count = 1 },
         .{ .key = "LIds", .count = 1 },
         .{ .key = "LIvi", .count = 1 },

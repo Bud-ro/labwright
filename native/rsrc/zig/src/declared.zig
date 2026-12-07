@@ -11,7 +11,7 @@ const Span = rows.Span;
 const gpa = doc_file.gpa;
 const Out = types.Out;
 
-pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, paths, _ };
+pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, paths, counted_list, _ };
 pub const NumberForm = enum(u32) { words, counted, halves, little_counted, records, scopes, zeros, bytes, little_words, _ };
 pub const Scope = enum(u8) { none, item, open, close, _ };
 pub const DigestForm = enum(u32) { plain, versioned, _ };
@@ -214,6 +214,7 @@ fn textLayout(comptime f: TextForm) Layout {
         .list => &.{ many(.text, "texts", .{ .counter = .{ .prefix = .be32 } }, pascal_text), rest("rest") },
         .symbols => &.{ many(.text, "texts", .{ .counter = .{ .prefix = .be32 }, .per = 2 }, counted_text), rest("rest") },
         .slots => &.{ many(.text, "texts", .{ .counter = .{ .prefix = .be32 }, .stride = slot_len }, pascal_text), rest("rest") },
+        .counted_list => &.{ many(.text, "texts", .{ .counter = .until_end }, counted_text), rest("rest") },
         else => unreachable,
     };
 }
@@ -468,6 +469,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("LIBN"), tagOf("CPST"), tagOf("CPSP") => try textBlock(b, &r, section, .list),
         tagOf("CCST") => try textBlock(b, &r, section, .symbols),
         tagOf("VINS") => try textBlock(b, &r, section, .slots),
+        tagOf("HBUF") => try textBlock(b, &r, section, .counted_list),
         tagOf("BKMK") => try bookmarks(b, &r, section),
         tagOf("LPTH") => try paths(b, &r, section),
         tagOf("MUID"), tagOf("CNST"), tagOf("LPIN"), tagOf("IPSR"), tagOf("FPSE"), tagOf("BDSE"), tagOf("DLDR"), tagOf("VPDP") => try numberBlock(b, &r, section, .words, comptime numberLayout(.words)),
@@ -504,7 +506,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
             return .{ .table = .picture, .row = p };
         },
         tagOf("VICD") => try codeDecode(b, &r, section),
-        tagOf("VITS"), tagOf("BDTS") => try tagStore(b, &r, section, tag == tagOf("BDTS"), ctx),
+        tagOf("VITS"), tagOf("BDTS"), tagOf("FPTS") => try tagStore(b, &r, section, tag != tagOf("VITS"), ctx),
         tagOf("STR ") => try variantSection(b, &r, section, ctx),
         tagOf("PRT ") => try head(b, &r, .print, blank(.print, section, 0), layouts.print),
         tagOf("WEMF") => try metafileDecode(b, &r, section),

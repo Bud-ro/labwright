@@ -27,13 +27,13 @@ package body Lw.Declared is
      (Tag = Titl or else Tag = Strg or else Tag = Hlpt or else Tag = Hlpp or else Tag = Dllp or else Tag = Libn
       or else Tag = Cpst or else Tag = Cpsp or else Tag = Ccst or else Tag = Vins or else Tag = Bkmk
       or else Tag = Trec or else Tag = Conp or else Tag = Cpc2 or else Tag = Cpd2 or else Tag = Fptd or else Tag = Hlpw
-      or else Tag = Lpth);
+      or else Tag = Lpth or else Tag = Hbuf);
 
    function Numbered (Tag : U32) return Boolean is
      (Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse
       or else Tag = Dldr or else Tag = Vpdp or else Tag = Cout or else Tag = Nuid or else Tag = Suid
       or else Tag = Bnid or else Tag = Fpex or else Tag = Bdex or else Tag = Picc or else Tag = Cpmp
-      or else Tag = Gcdi or else Tag = Bfal or else Tag = Vits or else Tag = Bdts or else Tag = Prt
+      or else Tag = Gcdi or else Tag = Bfal or else Tag = Vits or else Tag = Bdts or else Tag = Fpts or else Tag = Prt
       or else Tag = Bkmk or else Tag = Gcpr or else Tag = Flag or else Tag = Hlpx or else Tag = Hlpu or else Tag = Palm);
 
    function Pictured (Tag : U32) return Boolean is (Tag = Dsim or else Tag = Mngi);
@@ -120,7 +120,7 @@ package body Lw.Declared is
                More (T_Text, Len + 1);
                More (T_Deviation, Len / Half + 1);
             end if;
-            if Tag = Vits or else Tag = Bdts then
+            if Tag = Vits or else Tag = Bdts or else Tag = Fpts then
                More (T_Word, Len / Half + 1);
                More (T_Type_Pool, Len / Entry_Size + 1);
                More (T_Variant, Len / Entry_Size + 1);
@@ -143,7 +143,7 @@ package body Lw.Declared is
                More (T_Font, Len / Font_Size + 1);
             elsif Pictured (Tag) then
                More (T_Picture_Chunk, Len / Chunk_Size + 1);
-            elsif Tag = Vits or else Tag = Bdts then
+            elsif Tag = Vits or else Tag = Bdts or else Tag = Fpts then
                More (T_Tag_Entry, Len / Entry_Size + 1);
             elsif Tag = Bfal or else Tag = Gcdi then
                More (T_Number_Record, Len + 1);
@@ -580,7 +580,7 @@ package body Lw.Declared is
             end loop;
             Lw.Bare_Tags.Decode
               (Scratch (0 .. Len - 1), Pool,
-               (Base => Lo, Section => U32 (R), Diagram => Tag = Bdts, Frame => Tag_Framing (V.Value), Version => V.Value),
+               (Base => Lo, Section => U32 (R), Diagram => Tag /= Vits, Frame => Tag_Framing (V.Value), Version => V.Value),
                Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Typed.Pools, Counts, Steps,
                Store, Where, Row, Result);
             case Result is

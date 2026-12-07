@@ -238,7 +238,7 @@ enum {
 
   /* STORED: declared sections */
   LW_T_TEXT_BLOCK,    /* lw_text_block    one per section that holds texts: TITL, STRG, HLPT, HLPW, HLPP, DLLP,
-                                          CCST, BKMK, LIBN, CPST, CPSP, LPTH, and the VINS directory */
+                                          CCST, BKMK, LIBN, CPST, CPSP, LPTH, HBUF and the VINS directory */
   LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers: MUID, NUID, SUID, BNID, CNST,
                                           LPIN, IPSR, FPEx, BDEx, FPSE, BDSE, DLDR, VPDP, COUT, PICC, CPMp,
                                           GCDI, BFAL, GCPR, FLAG, HLPX, HLPU, PALM */
@@ -258,7 +258,7 @@ enum {
   LW_T_CODE_REGION,   /* lw_code_region   the regions of a code section */
   LW_T_CODE_IMPORT,   /* lw_code_import   the imports of a code section's fixup table */
   LW_T_CODE_FIXUP,    /* lw_code_fixup    the fixups of the imports and regions of a code section */
-  LW_T_TAG_STORE,     /* lw_tag_store     one per VITS or BDTS section */
+  LW_T_TAG_STORE,     /* lw_tag_store     one per VITS, BDTS or FPTS section */
   LW_T_TAG_ENTRY,     /* lw_tag_entry     one tag of a tag store */
   LW_T_VARIANT,       /* lw_variant       one per STR  section, per flattened variant a tag holds, and per attribute of
                                           either */
@@ -595,9 +595,10 @@ typedef enum lw_text_form {
                              texts: the entries' texts in file order */
   LW_TEXT_SLOTS,          /* a u32 count and one 256-byte slot per text, holding a Pascal string
                              and zero fill */
-  LW_TEXT_PATHS           /* a u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it,
+  LW_TEXT_PATHS,          /* a u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it,
                              a u16 path type and a u16-counted list of Pascal strings. words: per path, its type
                              and its component count. texts: the components in file order */
+  LW_TEXT_COUNTED_LIST    /* texts: each a u32 length and the text, to the end of the section */
 } lw_text_form;
 
 /* A section made of texts. */
@@ -942,7 +943,7 @@ typedef struct lw_code_fixup {
 
 typedef enum lw_tag_store_form {
   LW_TAGS_VI,             /* entries: the VI's tags */
-  LW_TAGS_DIAGRAM         /* objects: an oid and a tag count per object. entries: their tags in turn */
+  LW_TAGS_DIAGRAM         /* BDTS and FPTS. objects: an oid and a tag count per object. entries: their tags in turn */
 } lw_tag_store_form;
 
 typedef enum lw_tag_value_framing {
