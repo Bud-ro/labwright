@@ -14,6 +14,17 @@ package Declared_Laws is
 
    procedure Bfal_Records_Framed (C : in out Context);
 
+   procedure Code_Forms (C : in out Context);
+   procedure Code_Image_Words (C : in out Context);
+   procedure Code_Regions_Framed (C : in out Context);
+   procedure Code_Fixups_In_Their_Region (C : in out Context);
+   procedure Code_Call_Fixups (C : in out Context);
+   procedure Code_Fixup_Kinds (C : in out Context);
+
+   Pins_Code_Forms : constant String := "code_image=560;code_regions=9781";
+   Pins_Code_Image_Words : constant String := "0x0=267;0x800013=127;0x800014=165;0x4800012=1";
+   Pins_Code_Fixup_Kinds : constant String := "0x1=250004;0x2=278866;0x101=1485;0x108=1190;0x10a=1190;0x10c=1190;0x10d=1190";
+
    procedure Gcdi_Scopes_Nest (C : in out Context);
 
    procedure First_Digests_Of_Nothing (C : in out Context);

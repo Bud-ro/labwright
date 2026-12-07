@@ -22,6 +22,22 @@ is
    Path_Magic : constant U32 := 16#5054_4830#;
    Code_Magic : constant U32 := 16#636f_6465#;
    Emf_Magic  : constant U32 := 16#2045_4d46#;
+   Code_Trailer_Magic : constant U32 := 16#434f_4445#;
+   Code_Table_Mark    : constant U32 := 16#bade_ebad#;
+
+   type Code_Architecture is (I386, Wx64, Mx64, Am64);
+
+   Architecture_Code : constant array (Code_Architecture) of U32 :=
+     [I386 => 16#6933_3836#, Wx64 => 16#7778_3634#, Mx64 => 16#6d78_3634#, Am64 => 16#414d_3634#];
+
+   Address_Width : constant array (Code_Architecture) of Big := [I386 => 4, Wx64 | Mx64 | Am64 => 8];
+
+   function Width_Of (Architecture : U32) return Big is
+     (if Architecture = Architecture_Code (I386) then Address_Width (I386)
+      elsif Architecture = Architecture_Code (Wx64) then Address_Width (Wx64)
+      elsif Architecture = Architecture_Code (Mx64) then Address_Width (Mx64)
+      elsif Architecture = Architecture_Code (Am64) then Address_Width (Am64)
+      else 0);
 
    Slot_Len   : constant := 256;
    Digest_Len : constant := 16;
@@ -86,7 +102,7 @@ is
       Number_Counted, Number_Halves, Number_Little, Number_Records, Number_Zeros, Number_Bytes, Number_Little_Words,
       Digest_Plain, Digest_Versioned, Version_Record,
       Save_Record, History, Font_Head, Icon_Image, Image_Short, Image_Long, Image_Gap, Image_Padded_Gap, Png_Head,
-      Mng_Head, Code_Head, Print, Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word,
+      Mng_Head, Code_Head, Code_Words, Code_Region_Bytes, Code_Import_Head, Code_Fixup, Print, Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word,
       Element_Half, Element_Little, Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Element_Byte,
       Element_Little_Word, Tail_Rest);
 
@@ -153,6 +169,18 @@ is
    Metafile_Rest_Slot : constant := 23;
    Record_Type_Slot  : constant := 0;
    Record_Data_Slot  : constant := 1;
+   Code_Architecture_Slot : constant := 2;
+   Code_Table_Slot   : constant := 4;
+   Code_Fill_Slot    : constant := 9;
+   Code_Trailer_Slot : constant := 10;
+   Code_Regions_Slot : constant := 11;
+   Code_Imports_Slot : constant := 12;
+   Code_Texts_Slot   : constant := 13;
+   Code_Image_Slot   : constant := 14;
+   Region_Offset_Slot : constant := 0;
+   Region_Bytes_Slot : constant := 1;
+   Region_Fixups_Slot : constant := 2;
+   Import_Fixups_Slot : constant := 2;
 
    function Marks_Fields (T : Table_Id) return Boolean is (T not in T_Text | T_Word | T_Picture | T_Picture_Chunk | T_Tag_Entry);
 

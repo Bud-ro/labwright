@@ -34,7 +34,9 @@ extern "C" {
  *              accepts, lw_emit(lw_parse(x)) equals x once compressed sections are inflated.
  *              Bytes the library does not yet understand are still stored: a section it cannot
  *              read at all is one row of LW_T_OPAQUE, and a part of a structure it cannot read
- *              is a field of type LW_UNDECODED in that structure's row.
+ *              is a field of type LW_UNDECODED in that structure's row. Bytes it frames and can name
+ *              the kind of, but does not interpret, such as machine code, are a field of type
+ *              LW_CLASSED.
  *   DERIVED    what the stored tables mean: the object tree, positions on the diagram, wires and
  *              their ends, resolved types. Computed by the library when first asked for; never
  *              read by lw_emit.
@@ -157,7 +159,9 @@ typedef enum lw_field_type {
   LW_ROW,    /* uint32_t row of the table in lw_field.refers, or LW_NONE */
   LW_ROWS,   /* uint32_t first row and uint32_t count in the table in lw_field.refers: the two
                 members x_first and x_count of a row are one field named x */
-  LW_CODE    /* an integer whose values are the keys of the catalogue table in lw_field.refers */
+  LW_CODE,   /* an integer whose values are the keys of the catalogue table in lw_field.refers */
+  LW_CLASSED /* lw_span of bytes the library stores and writes back and whose kind the field's doc states,
+                but which it does not interpret */
 } lw_field_type;
 
 typedef struct lw_field {
@@ -251,6 +255,9 @@ enum {
   LW_T_PICTURE,       /* lw_picture       one per MNGI section, and per PNG inside a DSIM section */
   LW_T_PICTURE_CHUNK, /* lw_picture_chunk the chunks of a picture after its header */
   LW_T_CODE,          /* lw_code          one per VICD section */
+  LW_T_CODE_REGION,   /* lw_code_region   the regions of a code section */
+  LW_T_CODE_IMPORT,   /* lw_code_import   the imports of a code section's fixup table */
+  LW_T_CODE_FIXUP,    /* lw_code_fixup    the fixups of the imports and regions of a code section */
   LW_T_TAG_STORE,     /* lw_tag_store     one per VITS or BDTS section */
   LW_T_TAG_ENTRY,     /* lw_tag_entry     one tag of a tag store */
   LW_T_VARIANT,       /* lw_variant       one per STR  section, per flattened variant a tag holds, and per attribute of
@@ -837,16 +844,78 @@ typedef struct lw_picture_chunk {
   lw_span data;           /* the chunk's data, whose checksum the file holds */
 } lw_picture_chunk;
 
-/* Compiled code. The header's integers are little-endian in the file but the architecture. */
+typedef enum lw_code_form {
+  LW_CODE_IMAGE,          /* image: what follows the header, not read */
+  LW_CODE_REGIONS         /* regions, a fixup table and a trailer, framed as lw_code describes */
+} lw_code_form;
+
+/* Compiled code for one architecture. Integers are little-endian in the file but architecture.
+ *
+ * The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the
+ * characters "code". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the
+ * architectures i386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address words
+ * are 8; what follows the header is:
+ *   unknown24, unknown28, an address word of zero, and the offset of the trailer as an address word;
+ *   fill zero bytes, then the regions back to back up to table_at;
+ *   the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero
+ *   words and each region's offset; each import as its two half-words, a count and that many
+ *   fixups; and each region's offset again, a count and that many fixups;
+ *   the trailer: the characters "CODE", trailer_unknown4, two address words of zero, the trailer's
+ *   offset again, a count of texts, and each text as a word of its length and its bytes, padded
+ *   with zero bytes to a multiple of four.
+ * Offsets are from the start of the section. The library frames every count, offset and word of
+ * that layout; it classes the bytes of the regions as machine code and data for the architecture
+ * and does not interpret them. */
 typedef struct lw_code {
   uint32_t section;       /* row of LW_T_SECTION */
-  uint32_t code_start;    /* where the code starts */
+  uint32_t form;          /* lw_code_form */
   uint32_t architecture;  /* fourcc: the target */
-  uint32_t code_size;     /* the code's size */
-  uint32_t layout_word;   /* selects where the code chunk's pointer lies */
-  uint32_t flags;
-  lw_span image;          /* undecoded: what follows the header: fixups, machine code, the code chunk */
+  uint32_t unknown0;      /* the word at offset 0, whose role is not known; in LW_CODE_REGIONS, an offset that
+                             lies in a region */
+  uint32_t table_at;      /* the word at offset 8; in LW_CODE_REGIONS, the offset of the fixup table, where
+                             the regions end */
+  uint32_t unknown12;     /* the word at offset 12, whose role is not known */
+  uint32_t unknown16;     /* the word at offset 16, whose role is not known */
+  uint32_t unknown24;     /* LW_CODE_REGIONS: the word at offset 24, whose role is not known */
+  uint32_t unknown28;     /* LW_CODE_REGIONS: the word at offset 28, whose role is not known */
+  uint32_t fill;          /* LW_CODE_REGIONS: how many zero bytes lie between the header and the first region */
+  uint32_t trailer_unknown4; /* LW_CODE_REGIONS: the word after "CODE", whose role is not known */
+  uint32_t regions_first; /* rows of LW_T_CODE_REGION, in file order */
+  uint32_t regions_count;
+  uint32_t imports_first; /* rows of LW_T_CODE_IMPORT, in file order */
+  uint32_t imports_count;
+  uint32_t texts_first;   /* rows of LW_T_TEXT: the trailer's texts, printable ASCII, whose role is not known */
+  uint32_t texts_count;
+  lw_span image;          /* undecoded: LW_CODE_IMAGE, what follows the header */
 } lw_code;
+
+/* One region of a code section of form LW_CODE_REGIONS. */
+typedef struct lw_code_region {
+  uint32_t offset;        /* where it begins in the section */
+  lw_span bytes;          /* classed, not interpreted: machine code and data for the section's architecture */
+  uint32_t fixups_first;  /* rows of LW_T_CODE_FIXUP: those the table lists after this region's offset, whose
+                             addends, added to that offset, do not pass the fixup table */
+  uint32_t fixups_count;
+} lw_code_region;
+
+/* One import of a code section's fixup table: two half-words that are framed but whose roles are
+ * not known, and the fixups listed after them. */
+typedef struct lw_code_import {
+  uint16_t id;            /* the first half-word */
+  uint16_t group;         /* the second half-word */
+  uint32_t fixups_first;  /* rows of LW_T_CODE_FIXUP */
+  uint32_t fixups_count;
+} lw_code_import;
+
+/* One fixup: a place in a region and the words the table gives it. */
+typedef struct lw_code_fixup {
+  uint16_t kind;          /* the first half-word, whose role is not known; in i386 sections a fixup of kind 2
+                             follows a byte 0xE8 */
+  uint16_t region;        /* the region the place lies in, counting the section's regions from 0 */
+  uint32_t offset;        /* where the place lies, from the start of that region */
+  uint32_t addend;        /* the third word, whose role is not known but for the bound lw_code_region.fixups states */
+} lw_code_fixup;
+
 
 typedef enum lw_tag_store_form {
   LW_TAGS_VI,             /* entries: the VI's tags */
@@ -1477,6 +1546,7 @@ typedef struct lw_coverage {
   uint32_t section;         /* row of LW_T_SECTION */
   uint32_t bytes;           /* the length of its body, inflated */
   uint32_t undecoded;       /* how many of those the library stores without understanding */
+  uint32_t classed;         /* how many of those it classes without interpreting: fields of type LW_CLASSED */
 } lw_coverage;
 
 typedef enum lw_object_text_kind {

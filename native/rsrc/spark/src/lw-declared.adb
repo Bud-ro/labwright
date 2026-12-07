@@ -18,6 +18,9 @@ package body Lw.Declared is
    Font_Size   : constant := 16;
    Chunk_Size  : constant := 12;
    Entry_Size  : constant := 8;
+   Word_Len    : constant := 4;
+   List_Head   : constant := 8;
+   Fixup_Size  : constant := 12;
    Link_Head   : constant := 6;
 
    function Texty (Tag : U32) return Boolean is
@@ -129,6 +132,12 @@ package body Lw.Declared is
                More (T_Link, Len / Link_Head + 1);
                More (T_Link_Part, Len + 1);
                More (T_Deviation, Half);
+            end if;
+            if Tag = Vicd then
+               More (T_Code_Region, Len / Word_Len + 1);
+               More (T_Code_Import, Len / List_Head + 1);
+               More (T_Code_Fixup, Len / Fixup_Size + 1);
+               More (T_Text, Len / Word_Len + 1);
             end if;
             if Tag = Ftab then
                More (T_Font, Len / Font_Size + 1);

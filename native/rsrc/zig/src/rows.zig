@@ -41,6 +41,9 @@ pub const Table = enum(u16) {
     picture,
     picture_chunk,
     code,
+    code_region,
+    code_import,
+    code_fixup,
     tag_store,
     tag_entry,
     variant,
@@ -139,6 +142,9 @@ pub const Table = enum(u16) {
             .picture => Picture,
             .picture_chunk => PictureChunk,
             .code => Code,
+            .code_region => CodeRegion,
+            .code_import => CodeImport,
+            .code_fixup => CodeFixup,
             .tag_store => TagStore,
             .tag_entry => TagEntry,
             .variant => Variant,
@@ -263,7 +269,10 @@ pub const Icon = extern struct { section: u32, bits: u32, pixels: Span };
 pub const Image = extern struct { section: u32, form: u32, width: u16, height: u16, depth: u16, unknown16: u16, pixel_bytes: i32, picture: u32, length12: u32, length18: u32, unknown40: u32, unknown44: u16, unknown46: u16, head: Span, pixels: Span, trailer: Span };
 pub const Picture = extern struct { section: u32, form: u32, width: u32, height: u32, ticks_per_second: u32, layer_count: u32, frame_count: u32, play_time: u32, simplicity_profile: u32, bit_depth: u16, colour_type: u16, compression: u16, filter: u16, interlace: u16, reserved: u16, chunks_first: u32, chunks_count: u32, rest: Span };
 pub const PictureChunk = extern struct { type: u32, data: Span };
-pub const Code = extern struct { section: u32, code_start: u32, architecture: u32, code_size: u32, layout_word: u32, flags: u32, image: Span };
+pub const Code = extern struct { section: u32, form: u32, architecture: u32, unknown0: u32, table_at: u32, unknown12: u32, unknown16: u32, unknown24: u32, unknown28: u32, fill: u32, trailer_unknown4: u32, regions_first: u32, regions_count: u32, imports_first: u32, imports_count: u32, texts_first: u32, texts_count: u32, image: Span };
+pub const CodeRegion = extern struct { offset: u32, bytes: Span, fixups_first: u32, fixups_count: u32 };
+pub const CodeImport = extern struct { id: u16, group: u16, fixups_first: u32, fixups_count: u32 };
+pub const CodeFixup = extern struct { kind: u16, region: u16, offset: u32, addend: u32 };
 pub const TagStore = extern struct { section: u32, form: u32, framing: u32, objects_first: u32, objects_count: u32, entries_first: u32, entries_count: u32, rest: Span };
 pub const TagEntry = extern struct { name: Span, variant_first: u32, variant_count: u32, value: Span };
 pub const Variant = extern struct { section: u32, version: u32, pool_first: u32, pool_count: u32, name: Span, data: Span, attributes_first: u32, attributes_count: u32 };
@@ -293,7 +302,7 @@ pub const TypeMember = extern struct { type: u32 };
 pub const PaneSlot = extern struct { type: u32, control: u32 };
 pub const Summary = extern struct { name: Span, title: Span, version: u32, major: u16, minor: u8, patch: u8, libraries_first: u32, libraries_count: u32, diagram: u32, panel: u32, text_encoding: u32, text_encoding_basis: u32 };
 pub const Utf8Text = extern struct { source: Span, utf8: Span };
-pub const Coverage = extern struct { section: u32, bytes: u32, undecoded: u32 };
+pub const Coverage = extern struct { section: u32, bytes: u32, undecoded: u32, classed: u32 };
 pub const ObjectText = extern struct { object: u32, kind: u32, text: Span };
 pub const Label = extern struct { object: u32, owner: u32, flags: u32, font: u32, runs_first: u32, runs_count: u32 };
 pub const TextRun = extern struct { start: u32, font: u32 };
@@ -312,7 +321,7 @@ pub const Standing = enum(u16) { unnamed, shape_only, inferred, confirmed };
 
 pub const Refusal = extern struct { table: u16, field: u16, row: u32, rule: u32 };
 
-pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code };
+pub const FieldType = enum(u8) { u8, u16, u32, u64, i16, i32, i64, f32, f64, fourcc, table, table_id, span, undecoded, text, row, rows, code, classed };
 
 pub const Field = extern struct { name: [*:0]const u8, doc: [*:0]const u8, offset: u16, size: u16, type: u8, is_key: u8, refers: u16, values: ?[*:0]const u8 };
 

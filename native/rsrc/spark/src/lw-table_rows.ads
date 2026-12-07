@@ -405,27 +405,100 @@ is
    type Picture_Chunk_Row_Array is array (Index range <>) of Picture_Chunk_Row;
 
    type Code_Row is record
-      Section      : U32;
-      Code_Start   : U32;
-      Architecture : U32;
-      Code_Size    : U32;
-      Layout_Word  : U32;
-      Flags        : U32;
-      Image        : Span;
+      Section          : U32;
+      Form             : U32;
+      Architecture     : U32;
+      Unknown0         : U32;
+      Table_At         : U32;
+      Unknown12        : U32;
+      Unknown16        : U32;
+      Unknown24        : U32;
+      Unknown28        : U32;
+      Fill             : U32;
+      Trailer_Unknown4 : U32;
+      Regions_First    : U32;
+      Regions_Count    : U32;
+      Imports_First    : U32;
+      Imports_Count    : U32;
+      Texts_First      : U32;
+      Texts_Count      : U32;
+      Image            : Span;
    end record with
      Convention => C;
 
    for Code_Row use record
-      Section      at 0 range 0 .. 31;
-      Code_Start   at 4 range 0 .. 31;
-      Architecture at 8 range 0 .. 31;
-      Code_Size    at 12 range 0 .. 31;
-      Layout_Word  at 16 range 0 .. 31;
-      Flags        at 20 range 0 .. 31;
-      Image        at 24 range 0 .. 63;
+      Section          at 0 range 0 .. 31;
+      Form             at 4 range 0 .. 31;
+      Architecture     at 8 range 0 .. 31;
+      Unknown0         at 12 range 0 .. 31;
+      Table_At         at 16 range 0 .. 31;
+      Unknown12        at 20 range 0 .. 31;
+      Unknown16        at 24 range 0 .. 31;
+      Unknown24        at 28 range 0 .. 31;
+      Unknown28        at 32 range 0 .. 31;
+      Fill             at 36 range 0 .. 31;
+      Trailer_Unknown4 at 40 range 0 .. 31;
+      Regions_First    at 44 range 0 .. 31;
+      Regions_Count    at 48 range 0 .. 31;
+      Imports_First    at 52 range 0 .. 31;
+      Imports_Count    at 56 range 0 .. 31;
+      Texts_First      at 60 range 0 .. 31;
+      Texts_Count      at 64 range 0 .. 31;
+      Image            at 68 range 0 .. 63;
    end record;
 
    type Code_Row_Array is array (Index range <>) of Code_Row;
+
+   type Code_Region_Row is record
+      Offset       : U32;
+      Bytes        : Span;
+      Fixups_First : U32;
+      Fixups_Count : U32;
+   end record with
+     Convention => C;
+
+   for Code_Region_Row use record
+      Offset       at 0 range 0 .. 31;
+      Bytes        at 4 range 0 .. 63;
+      Fixups_First at 12 range 0 .. 31;
+      Fixups_Count at 16 range 0 .. 31;
+   end record;
+
+   type Code_Region_Row_Array is array (Index range <>) of Code_Region_Row;
+
+   type Code_Import_Row is record
+      Id           : U16;
+      Group        : U16;
+      Fixups_First : U32;
+      Fixups_Count : U32;
+   end record with
+     Convention => C;
+
+   for Code_Import_Row use record
+      Id           at 0 range 0 .. 15;
+      Group        at 2 range 0 .. 15;
+      Fixups_First at 4 range 0 .. 31;
+      Fixups_Count at 8 range 0 .. 31;
+   end record;
+
+   type Code_Import_Row_Array is array (Index range <>) of Code_Import_Row;
+
+   type Code_Fixup_Row is record
+      Kind   : U16;
+      Region : U16;
+      Offset : U32;
+      Addend : U32;
+   end record with
+     Convention => C;
+
+   for Code_Fixup_Row use record
+      Kind   at 0 range 0 .. 15;
+      Region at 2 range 0 .. 15;
+      Offset at 4 range 0 .. 31;
+      Addend at 8 range 0 .. 31;
+   end record;
+
+   type Code_Fixup_Row_Array is array (Index range <>) of Code_Fixup_Row;
 
    type Tag_Store_Row is record
       Section       : U32;
@@ -1282,6 +1355,7 @@ is
       Section   : U32;
       Bytes     : U32;
       Undecoded : U32;
+      Classed   : U32;
    end record with
      Convention => C;
 
@@ -1289,6 +1363,7 @@ is
       Section   at 0 range 0 .. 31;
       Bytes     at 4 range 0 .. 31;
       Undecoded at 8 range 0 .. 31;
+      Classed   at 12 range 0 .. 31;
    end record;
 
    type Coverage_Row_Array is array (Index range <>) of Coverage_Row;

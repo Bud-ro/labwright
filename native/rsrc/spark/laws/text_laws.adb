@@ -70,8 +70,9 @@ package body Text_Laws is
          if V (I).Section /= U32 (I) then
             Fail (C, T_Coverage, U32 (I), "names section " & Img (U64 (V (I).Section)));
          end if;
-         if V (I).Undecoded > V (I).Bytes then
-            Fail (C, T_Coverage, U32 (I), Img (U64 (V (I).Undecoded)) & " undecoded of " & Img (U64 (V (I).Bytes)) & " bytes");
+         if U64 (V (I).Undecoded) + U64 (V (I).Classed) > U64 (V (I).Bytes) then
+            Fail (C, T_Coverage, U32 (I), Img (U64 (V (I).Undecoded)) & " undecoded and " & Img (U64 (V (I).Classed))
+                  & " classed of " & Img (U64 (V (I).Bytes)) & " bytes");
          end if;
       end loop;
    end Coverage_Per_Section;
@@ -87,6 +88,18 @@ package body Text_Laws is
          end if;
       end loop;
    end Undecoded_By_Tag;
+
+   procedure Classed_By_Tag (C : in out Context) is
+      Nv, Ns : U32;
+      S      : constant Sections.Row_Access := Sections.Get (C, Ns);
+      V      : constant Coverages.Row_Access := Coverages.Get (C, Nv);
+   begin
+      for I in 0 .. Last (Nv) loop
+         if V (I).Classed /= 0 and then V (I).Section < Ns then
+            Tally (C, U64 (S (Row_Index (V (I).Section)).Tag), U64 (V (I).Classed));
+         end if;
+      end loop;
+   end Classed_By_Tag;
 
    procedure Bytes_By_Tag (C : in out Context) is
       Nv, Ns : U32;
@@ -323,11 +336,14 @@ package body Text_Laws is
 
    function Coverage_Laws return Law_List is
      [(Name => S ("coverage_per_section"),
-       Statement => S ("coverage has one row per section, in order, and no section has more undecoded bytes than bytes"),
+       Statement => S ("coverage has one row per section, in order, and no section has more undecoded and classed bytes than bytes"),
        Needs => Tables ([T_Coverage, T_Section]), Check => Coverage_Per_Section'Access, others => <>),
       (Name => S ("undecoded_by_tag"), Statement => S ("the number of undecoded bytes of each tag equals the pinned table"),
        Needs => Tables ([T_Coverage, T_Section]), Check => Undecoded_By_Tag'Access, Key => Fourcc_Key,
        Pins => S (Pins_Undecoded_By_Tag), others => <>),
+      (Name => S ("classed_by_tag"), Statement => S ("the number of classed bytes of each tag equals the pinned table"),
+       Needs => Tables ([T_Coverage, T_Section]), Check => Classed_By_Tag'Access, Key => Fourcc_Key,
+       Pins => S (Pins_Classed_By_Tag), others => <>),
       (Name => S ("bytes_by_tag"), Statement => S ("the number of inflated body bytes of each tag equals the pinned table"),
        Needs => Tables ([T_Coverage, T_Section]), Check => Bytes_By_Tag'Access, Key => Fourcc_Key,
        Pins => S (Pins_Bytes_By_Tag), others => <>)];

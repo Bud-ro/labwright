@@ -4,7 +4,7 @@ package Lw.Coverage_Fields with
   Pure
 is
 
-   type Field_Kind is (Undecoded_Field, Rows_Field);
+   type Field_Kind is (Undecoded_Field, Classed_Field, Rows_Field);
 
    type Coverage_Field is record
       Kind   : Field_Kind;
@@ -33,7 +33,8 @@ is
         when T_Type_Ref => 1,
         when T_Image => 2,
         when T_Picture => 1,
-        when T_Code => 1,
+        when T_Code => 2,
+        when T_Code_Region => 1,
         when T_Tag_Store => 2,
         when T_Tag_Entry => 2,
         when T_Variant => 2,
@@ -127,8 +128,13 @@ is
              when others => (Undecoded_Field, 0, T_Picture)),
         when T_Code =>
           (case K is
-             when 1 => (Undecoded_Field, 24, T_Code),
+             when 1 => (Rows_Field, 44, T_Code_Region),
+             when 2 => (Undecoded_Field, 68, T_Code),
              when others => (Undecoded_Field, 0, T_Code)),
+        when T_Code_Region =>
+          (case K is
+             when 1 => (Classed_Field, 4, T_Code_Region),
+             when others => (Undecoded_Field, 0, T_Code_Region)),
         when T_Tag_Store =>
           (case K is
              when 1 => (Rows_Field, 20, T_Tag_Entry),

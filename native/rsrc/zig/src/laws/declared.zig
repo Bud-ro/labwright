@@ -336,6 +336,88 @@ fn strSectionsFramed(ctx: *Ctx) void {
     }
 }
 
+const arch_i386 = law.fourcc("i386");
+const call_kind = 2;
+const call_opcode = 0xe8;
+
+fn codeForms(ctx: *Ctx) void {
+    for (ctx.rows(.code)) |k| ctx.count(k.form, 1);
+}
+
+fn codeImageWords(ctx: *Ctx) void {
+    for (ctx.rows(.code)) |k| {
+        if (k.form == c.LW_CODE_IMAGE) ctx.count(k.unknown16, 1);
+    }
+}
+
+fn fixupsInRegions(ctx: *Ctx, regions: []const law.rows.CodeRegion, first: u32, count: u32, bound: ?u32) void {
+    const fixups = ctx.rows(.code_fixup);
+    for (first..first + count) |j| {
+        const f = fixups[j];
+        if (f.region >= regions.len) {
+            ctx.fail(.code_fixup, @intCast(j), "region {d} of {d}", .{ f.region, regions.len });
+        } else if (f.offset >= regions[f.region].bytes.len) {
+            ctx.fail(.code_fixup, @intCast(j), "offset {d} past a region of {d} bytes", .{ f.offset, regions[f.region].bytes.len });
+        }
+        if (bound) |b| {
+            if (f.addend > b) ctx.fail(.code_fixup, @intCast(j), "addend {d} past a bound of {d} bytes", .{ f.addend, b });
+        }
+    }
+}
+
+fn codeFixupsInTheirRegion(ctx: *Ctx) void {
+    const all = ctx.rows(.code_region);
+    for (ctx.rows(.code)) |k| {
+        if (k.form != c.LW_CODE_REGIONS) continue;
+        const regions = all[k.regions_first..][0..k.regions_count];
+        for (regions) |x| fixupsInRegions(ctx, regions, x.fixups_first, x.fixups_count, @intCast(x.bytes.len));
+    }
+}
+
+fn codeRegionsFramed(ctx: *Ctx) void {
+    const all = ctx.rows(.code_region);
+    const imports = ctx.rows(.code_import);
+    const texts = ctx.rows(.text);
+    for (ctx.rows(.code), 0..) |k, i| {
+        if (k.form != c.LW_CODE_REGIONS) continue;
+        const regions = all[k.regions_first..][0..k.regions_count];
+        if (k.unknown0 < regions[0].offset or k.unknown0 >= k.table_at) ctx.fail(.code, @intCast(i), "unknown0 {d} outside the regions from {d} to {d}", .{ k.unknown0, regions[0].offset, k.table_at });
+        for (imports[k.imports_first..][0..k.imports_count]) |x| fixupsInRegions(ctx, regions, x.fixups_first, x.fixups_count, null);
+        for (regions) |x| fixupsInRegions(ctx, regions, x.fixups_first, x.fixups_count, k.table_at - x.offset);
+        for (k.texts_first..k.texts_first + k.texts_count) |j| {
+            for (ctx.bytes(texts[j].text)) |ch| {
+                if (ch < first_printable or ch >= delete) {
+                    ctx.fail(.text, @intCast(j), "byte {d}", .{ch});
+                    break;
+                }
+            }
+        }
+    }
+}
+
+fn callsFollowOpcode(ctx: *Ctx, regions: []const law.rows.CodeRegion, first: u32, count: u32) void {
+    for (ctx.rows(.code_fixup)[first..][0..count], first..) |f, j| {
+        if (f.kind != call_kind or f.region >= regions.len) continue;
+        const bytes = ctx.bytes(regions[f.region].bytes);
+        if (f.offset == 0 or f.offset > bytes.len or bytes[f.offset - 1] != call_opcode) ctx.fail(.code_fixup, @intCast(j), "kind {d} at offset {d} not after byte 0xe8", .{ f.kind, f.offset });
+    }
+}
+
+fn codeCallFixups(ctx: *Ctx) void {
+    const all = ctx.rows(.code_region);
+    const imports = ctx.rows(.code_import);
+    for (ctx.rows(.code)) |k| {
+        if (k.form != c.LW_CODE_REGIONS or k.architecture != arch_i386) continue;
+        const regions = all[k.regions_first..][0..k.regions_count];
+        for (imports[k.imports_first..][0..k.imports_count]) |x| callsFollowOpcode(ctx, regions, x.fixups_first, x.fixups_count);
+        for (regions) |x| callsFollowOpcode(ctx, regions, x.fixups_first, x.fixups_count);
+    }
+}
+
+fn codeFixupKinds(ctx: *Ctx) void {
+    for (ctx.rows(.code_fixup)) |f| ctx.count(f.kind, 1);
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -358,6 +440,12 @@ pub const laws = [_]law.Law{
     .{ .name = "link_lists_walked", .statement = "every link list is walked to its end", .needs = &.{.link_list}, .check = linkListsWalked },
     .{ .name = "link_kinds_catalogued", .statement = "every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table", .needs = &.{ .link, .link_kind }, .check = linkKindsCatalogued, .key = .fourcc, .pins = &.{} },
     .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
+    .{ .name = "code_forms", .statement = "the number of code sections of each form equals the pinned table", .needs = &.{.code}, .check = codeForms, .key = .enumeration, .key_enum = "lw_code_form", .pins = &.{ .{ .key = "code_image", .count = 560 }, .{ .key = "code_regions", .count = 9781 } } },
+    .{ .name = "code_image_words", .statement = "the number of code sections left in the image form, by the word at offset 16, equals the pinned table", .needs = &.{.code}, .check = codeImageWords, .key = .hex, .pins = &.{ .{ .key = "0x0", .count = 267 }, .{ .key = "0x800013", .count = 127 }, .{ .key = "0x800014", .count = 165 }, .{ .key = "0x4800012", .count = 1 } } },
+    .{ .name = "code_regions_framed", .statement = "in every code section of the regions form, the word at offset 0 lies in the regions, every fixup lies in the region it names, every fixup listed after a region's offset has an addend that, added to that offset, does not pass the fixup table, and every trailer text is printable ASCII", .needs = &.{ .code, .code_region, .code_import, .code_fixup, .text }, .check = codeRegionsFramed },
+    .{ .name = "code_fixups_in_their_region", .statement = "every fixup listed after a region's offset has an addend no more than that region's length", .needs = &.{ .code, .code_region, .code_fixup }, .check = codeFixupsInTheirRegion, .expect = .{ .documents = 1, .violations = 1, .reason = "one mx64 section of 78188602_kYili.png lists after a region of 1024 bytes a fixup whose addend, 1030, reaches 6 bytes into the next region" } },
+    .{ .name = "code_call_fixups", .statement = "in every i386 code section of the regions form, every fixup of kind 2 follows a byte 0xE8", .needs = &.{ .code, .code_region, .code_import, .code_fixup }, .check = codeCallFixups },
+    .{ .name = "code_fixup_kinds", .statement = "the number of code fixups of each kind equals the pinned table", .needs = &.{.code_fixup}, .check = codeFixupKinds, .key = .hex, .pins = &.{ .{ .key = "0x1", .count = 250004 }, .{ .key = "0x2", .count = 278866 }, .{ .key = "0x101", .count = 1485 }, .{ .key = "0x108", .count = 1190 }, .{ .key = "0x10a", .count = 1190 }, .{ .key = "0x10c", .count = 1190 }, .{ .key = "0x10d", .count = 1190 } } },
     .{ .name = "gcdi_scopes_nest", .statement = "every GCDI section is a count and that many records, each a lead byte of 1, 2 or 3 and, unless the lead is 3, a word, to its end; the records led by 2 and 3 nest as opening and closing brackets", .needs = &.{ .section, .number_block, .number_record }, .check = gcdiScopesNest },
     .{ .name = "first_digests_of_nothing", .statement = "the number of digest sections and save records of each tag whose first digest is the MD5 digest of no bytes equals the pinned table", .needs = &.{ .section, .digest, .save_record }, .check = firstDigestsOfNothing, .key = .fourcc, .pins = &.{
         .{ .key = "BDPW", .count = 9200 },

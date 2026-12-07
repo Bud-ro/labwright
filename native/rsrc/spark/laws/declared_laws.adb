@@ -167,6 +167,177 @@ package body Declared_Laws is
       end loop;
    end Bfal_Records_Framed;
 
+   package Codes is new Rows_Of (Code_Row, T_Code);
+   package Code_Regions is new Rows_Of (Code_Region_Row, T_Code_Region);
+   package Code_Imports is new Rows_Of (Code_Import_Row, T_Code_Import);
+   package Code_Fixups is new Rows_Of (Code_Fixup_Row, T_Code_Fixup);
+
+   Arch_I386   : constant String := "i386";
+   Call_Kind   : constant := 2;
+   Call_Opcode : constant := 16#e8#;
+
+   function Is_Form (K : Code_Row; F : Code_Form) return Boolean is (K.Form = U32 (Code_Form'Pos (F)));
+
+   procedure Code_Forms (C : in out Context) is
+      N : U32;
+      K : constant Codes.Row_Access := Codes.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         Tally (C, U64 (K (I).Form));
+      end loop;
+   end Code_Forms;
+
+   procedure Code_Image_Words (C : in out Context) is
+      N : U32;
+      K : constant Codes.Row_Access := Codes.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if Is_Form (K (I), Image_Code) then
+            Tally (C, U64 (K (I).Unknown16));
+         end if;
+      end loop;
+   end Code_Image_Words;
+
+   procedure Fixups_In_Regions
+     (C : in out Context; K : Code_Row; First : U32; Count : U32; Has_Bound : Boolean; Bound : U64)
+   is
+      Nr, Nf : U32;
+      Rs     : constant Code_Regions.Row_Access := Code_Regions.Get (C, Nr);
+      Fx     : constant Code_Fixups.Row_Access := Code_Fixups.Get (C, Nf);
+      F      : Code_Fixup_Row;
+      Len    : U64;
+   begin
+      for J in Row_Index'Base (First) .. Row_Index'Base (First) + Row_Index'Base (Count) - 1 loop
+         F := Fx (J);
+         if U32 (F.Region) >= K.Regions_Count then
+            Fail (C, T_Code_Fixup, U32 (J), "region " & Img (U64 (F.Region)) & " of " & Img (U64 (K.Regions_Count)));
+         else
+            Len := U64 (Rs (Row_Index'Base (K.Regions_First) + Row_Index'Base (F.Region)).Bytes.Len);
+            if U64 (F.Offset) >= Len then
+               Fail (C, T_Code_Fixup, U32 (J), "offset " & Img (U64 (F.Offset)) & " past a region of " & Img (Len) & " bytes");
+            end if;
+         end if;
+         if Has_Bound and then U64 (F.Addend) > Bound then
+            Fail (C, T_Code_Fixup, U32 (J), "addend " & Img (U64 (F.Addend)) & " past a bound of " & Img (Bound) & " bytes");
+         end if;
+      end loop;
+   end Fixups_In_Regions;
+
+   procedure Code_Regions_Framed (C : in out Context) is
+      Nk, Nr, Ni, Nt : U32;
+      K  : constant Codes.Row_Access := Codes.Get (C, Nk);
+      Rs : constant Code_Regions.Row_Access := Code_Regions.Get (C, Nr);
+      Ims : constant Code_Imports.Row_Access := Code_Imports.Get (C, Ni);
+      Ts : constant Texts.Row_Access := Texts.Get (C, Nt);
+      R  : Code_Region_Row;
+   begin
+      for I in 0 .. Row_Index'Base (Nk) - 1 loop
+         if Is_Form (K (I), Regions_Code) then
+            R := Rs (Row_Index'Base (K (I).Regions_First));
+            if K (I).Unknown0 < R.Offset or else K (I).Unknown0 >= K (I).Table_At then
+               Fail (C, T_Code, U32 (I), "unknown0 " & Img (U64 (K (I).Unknown0)) & " outside the regions from "
+                     & Img (U64 (R.Offset)) & " to " & Img (U64 (K (I).Table_At)));
+            end if;
+            for J in Row_Index'Base (K (I).Imports_First) .. Row_Index'Base (K (I).Imports_First)
+              + Row_Index'Base (K (I).Imports_Count) - 1
+            loop
+               Fixups_In_Regions (C, K (I), Ims (J).Fixups_First, Ims (J).Fixups_Count, False, 0);
+            end loop;
+            for J in Row_Index'Base (K (I).Regions_First) .. Row_Index'Base (K (I).Regions_First)
+              + Row_Index'Base (K (I).Regions_Count) - 1
+            loop
+               Fixups_In_Regions (C, K (I), Rs (J).Fixups_First, Rs (J).Fixups_Count, True,
+                                  U64 (K (I).Table_At) - U64 (Rs (J).Offset));
+            end loop;
+            for J in Row_Index'Base (K (I).Texts_First) .. Row_Index'Base (K (I).Texts_First)
+              + Row_Index'Base (K (I).Texts_Count) - 1
+            loop
+               declare
+                  Bytes : constant String := Text (C, Ts (J).Content);
+               begin
+                  for B of Bytes loop
+                     if Character'Pos (B) < First_Printable or else Character'Pos (B) >= Delete then
+                        Fail (C, T_Text, U32 (J), "byte " & Img (U64 (Character'Pos (B))));
+                        exit;
+                     end if;
+                  end loop;
+               end;
+            end loop;
+         end if;
+      end loop;
+   end Code_Regions_Framed;
+
+   procedure Code_Fixups_In_Their_Region (C : in out Context) is
+      Nk, Nr : U32;
+      K  : constant Codes.Row_Access := Codes.Get (C, Nk);
+      Rs : constant Code_Regions.Row_Access := Code_Regions.Get (C, Nr);
+   begin
+      for I in 0 .. Row_Index'Base (Nk) - 1 loop
+         if Is_Form (K (I), Regions_Code) then
+            for J in Row_Index'Base (K (I).Regions_First) .. Row_Index'Base (K (I).Regions_First)
+              + Row_Index'Base (K (I).Regions_Count) - 1
+            loop
+               Fixups_In_Regions (C, K (I), Rs (J).Fixups_First, Rs (J).Fixups_Count, True, U64 (Rs (J).Bytes.Len));
+            end loop;
+         end if;
+      end loop;
+   end Code_Fixups_In_Their_Region;
+
+   procedure Calls_Follow_Opcode (C : in out Context; K : Code_Row; First : U32; Count : U32) is
+      Nr, Nf : U32;
+      Rs     : constant Code_Regions.Row_Access := Code_Regions.Get (C, Nr);
+      Fx     : constant Code_Fixups.Row_Access := Code_Fixups.Get (C, Nf);
+      F      : Code_Fixup_Row;
+   begin
+      for J in Row_Index'Base (First) .. Row_Index'Base (First) + Row_Index'Base (Count) - 1 loop
+         F := Fx (J);
+         if F.Kind = Call_Kind and then U32 (F.Region) < K.Regions_Count then
+            declare
+               Bytes : constant String :=
+                 Text (C, Rs (Row_Index'Base (K.Regions_First) + Row_Index'Base (F.Region)).Bytes);
+            begin
+               if F.Offset = 0 or else U64 (F.Offset) > U64 (Bytes'Length)
+                 or else Character'Pos (Bytes (Bytes'First + Natural (F.Offset) - 1)) /= Call_Opcode
+               then
+                  Fail (C, T_Code_Fixup, U32 (J), "kind " & Img (U64 (F.Kind)) & " at offset " & Img (U64 (F.Offset))
+                        & " not after byte 0xe8");
+               end if;
+            end;
+         end if;
+      end loop;
+   end Calls_Follow_Opcode;
+
+   procedure Code_Call_Fixups (C : in out Context) is
+      Nk, Nr, Ni : U32;
+      K  : constant Codes.Row_Access := Codes.Get (C, Nk);
+      Rs : constant Code_Regions.Row_Access := Code_Regions.Get (C, Nr);
+      Ims : constant Code_Imports.Row_Access := Code_Imports.Get (C, Ni);
+   begin
+      for I in 0 .. Row_Index'Base (Nk) - 1 loop
+         if Is_Form (K (I), Regions_Code) and then K (I).Architecture = Fourcc (Arch_I386) then
+            for J in Row_Index'Base (K (I).Imports_First) .. Row_Index'Base (K (I).Imports_First)
+              + Row_Index'Base (K (I).Imports_Count) - 1
+            loop
+               Calls_Follow_Opcode (C, K (I), Ims (J).Fixups_First, Ims (J).Fixups_Count);
+            end loop;
+            for J in Row_Index'Base (K (I).Regions_First) .. Row_Index'Base (K (I).Regions_First)
+              + Row_Index'Base (K (I).Regions_Count) - 1
+            loop
+               Calls_Follow_Opcode (C, K (I), Rs (J).Fixups_First, Rs (J).Fixups_Count);
+            end loop;
+         end if;
+      end loop;
+   end Code_Call_Fixups;
+
+   procedure Code_Fixup_Kinds (C : in out Context) is
+      N  : U32;
+      Fx : constant Code_Fixups.Row_Access := Code_Fixups.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         Tally (C, U64 (Fx (I).Kind));
+      end loop;
+   end Code_Fixup_Kinds;
+
    Tag_Gcdi : constant String := "GCDI";
 
    procedure Gcdi_Scopes_Nest (C : in out Context) is

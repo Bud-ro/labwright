@@ -193,20 +193,20 @@ fn computeExtents(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     d.tables[Table.extent.id()] = try doc_file.Block.fromSlice(rows.Extent, list);
 }
 
-fn innerUndecoded(doc: *const Doc, section: u32) u64 {
+fn innerCoverage(doc: *const Doc, section: u32) [2]u64 {
     var inner: *Doc = undefined;
-    if (lw_open(doc, section, &inner) != .ok) return 0;
+    if (lw_open(doc, section, &inner) != .ok) return .{ 0, 0 };
     var n: u32 = 0;
-    const base: [*]const rows.Coverage = @ptrCast(@alignCast(lw_rows(inner, Table.coverage.id(), &n) orelse return 0));
-    var sum: u64 = 0;
-    for (base[0..n]) |c| sum += c.undecoded;
-    return sum;
+    const base: [*]const rows.Coverage = @ptrCast(@alignCast(lw_rows(inner, Table.coverage.id(), &n) orelse return .{ 0, 0 }));
+    var sums: [2]u64 = .{ 0, 0 };
+    for (base[0..n]) |c| sums = .{ sums[0] + c.undecoded, sums[1] + c.classed };
+    return sums;
 }
 
 fn computeCoverage(d: *Doc) error{ OutOfMemory, TooLarge }!void {
     const lengths = try emit.bodyLengths(d);
     defer gpa.free(lengths);
-    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, lengths, innerUndecoded));
+    d.tables[Table.coverage.id()] = try doc_file.Block.fromSlice(rows.Coverage, try summary.coverage(d, lengths, innerCoverage));
 }
 
 pub fn catalogueText(s: Span) []const u8 {

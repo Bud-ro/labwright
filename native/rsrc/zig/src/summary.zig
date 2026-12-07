@@ -107,7 +107,7 @@ fn reachesUndecoded() Reach {
             const info = rows.lw_describe(@intCast(t)) orelse continue;
             for (info.fields[0..info.field_count]) |f| {
                 const kind: rows.FieldType = @fromBackingInt(f.type);
-                if (kind == .undecoded or (kind == .rows and f.refers < Table.count and reach[f.refers])) {
+                if (kind == .undecoded or kind == .classed or (kind == .rows and f.refers < Table.count and reach[f.refers])) {
                     reach[t] = true;
                     changed = true;
                     break;
@@ -118,7 +118,7 @@ fn reachesUndecoded() Reach {
     return reach;
 }
 
-fn undecoded(doc: *const Doc, reach: *const Reach, table: u16, row: u32, depth: u32) u64 {
+fn storedSum(doc: *const Doc, reach: *const Reach, comptime want: rows.FieldType, table: u16, row: u32, depth: u32) u64 {
     if (table >= Table.count or !reach[table]) return 0;
     const info = rows.lw_describe(table) orelse return 0;
     if (table == Table.file.id() or depth > Table.count) return 0;
@@ -130,12 +130,12 @@ fn undecoded(doc: *const Doc, reach: *const Reach, table: u16, row: u32, depth: 
         const word = at[f.offset..];
         const endian = @import("builtin").cpu.arch.endian();
         switch (@as(rows.FieldType, @fromBackingInt(f.type))) {
-            .undecoded => sum += std.mem.readInt(u32, word[4..8], endian),
+            want => sum += std.mem.readInt(u32, word[4..8], endian),
             .rows => {
                 const first = std.mem.readInt(u32, word[0..4], endian);
                 const count = std.mem.readInt(u32, word[4..8], endian);
                 if (f.refers >= Table.count or !reach[f.refers]) continue;
-                for (0..count) |k| sum += undecoded(doc, reach, f.refers, first + @as(u32, @intCast(k)), depth + 1);
+                for (0..count) |k| sum += storedSum(doc, reach, want, f.refers, first + @as(u32, @intCast(k)), depth + 1);
             },
             else => {},
         }
@@ -143,17 +143,14 @@ fn undecoded(doc: *const Doc, reach: *const Reach, table: u16, row: u32, depth: 
     return sum;
 }
 
-pub fn coverage(doc: *const Doc, lengths: []const u32, comptime innerUndecoded: fn (*const Doc, u32) u64) error{OutOfMemory}![]rows.Coverage {
+pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*const Doc, u32) [2]u64) error{OutOfMemory}![]rows.Coverage {
     const sections = doc.get(.section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(rows.Coverage, sections.len);
-    for (out, lengths, 0..) |*o, len, r| o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = 0 };
-    for (sections, out, 0..) |s, *o, r| {
-        if (s.body_table == Table.file.id()) {
-            o.undecoded = @intCast(@min(innerUndecoded(doc, @intCast(r)), o.bytes));
-            continue;
-        }
-        o.undecoded = @intCast(@min(undecoded(doc, &reach, s.body_table, s.body, 0), o.bytes));
+    for (sections, out, lengths, 0..) |s, *o, len, r| {
+        const sums: [2]u64 = if (s.body_table == Table.file.id()) inner(doc, @intCast(r)) else .{ storedSum(doc, &reach, .undecoded, s.body_table, s.body, 0), storedSum(doc, &reach, .classed, s.body_table, s.body, 0) };
+        const undecoded: u32 = @intCast(@min(sums[0], len));
+        o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = undecoded, .classed = @intCast(@min(sums[1], len - undecoded)) };
     }
     return out;
 }

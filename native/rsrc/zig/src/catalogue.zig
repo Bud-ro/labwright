@@ -116,7 +116,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("TRec", .text_record, "Text record"),
     tag("UCRF", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("VCTP", .type_pool, "Type-descriptor pool"),
-    tag("VICD", .code, "Compiled machine code for one target architecture, with its symbol table"),
+    tag("VICD", .code, "Compiled code for one target architecture: regions of machine code and data, a fixup table and a trailer"),
     tag("VINS", .@"opaque", "The instance VIs of Express VIs"),
     tag("VITS", .tag_store, "VI tag store"),
     tag("VPDP", .number_block, "VI property data record"),

@@ -26,6 +26,7 @@ is
    type Picture_Form is (Png, Mng);
    type Tag_Store_Form is (Vi_Tags, Diagram_Tags);
    type Framing is (Bare, Length_Framed, Self_Length);
+   type Code_Form is (Image_Code, Regions_Code);
 
    function Tag_Framing (Version : U32) return Framing;
 

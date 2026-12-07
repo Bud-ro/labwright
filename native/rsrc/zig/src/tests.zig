@@ -725,6 +725,7 @@ test "coverage gives each section's inflated body length and the bytes its rows 
         try testing.expectEqual(k, c.section);
         try testing.expectEqual(len, c.bytes);
         try testing.expectEqual(u, c.undecoded);
+        try testing.expectEqual(0, c.classed);
     }
 }
 

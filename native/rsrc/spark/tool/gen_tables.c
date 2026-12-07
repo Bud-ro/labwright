@@ -60,7 +60,7 @@ static const char *ada_type(const lw_field *f) {
     case LW_I64: return "I64";
     case LW_F32: return "F32_Bits";
     case LW_F64: return "F64_Bits";
-    case LW_SPAN: case LW_UNDECODED: case LW_TEXT: return "Span";
+    case LW_SPAN: case LW_UNDECODED: case LW_CLASSED: case LW_TEXT: return "Span";
     case LW_CODE: return f->size == 1 ? "U8" : f->size == 2 ? "U16" : "U32";
     default: return "U32";
   }
@@ -146,7 +146,7 @@ static void value(FILE *out, const lw_field *f, const uint8_t *v) {
   int32_t i32;
   lw_span s;
   switch (f->type) {
-    case LW_SPAN: case LW_UNDECODED: case LW_TEXT:
+    case LW_SPAN: case LW_UNDECODED: case LW_CLASSED: case LW_TEXT:
       memcpy(&s, v, sizeof s);
       fprintf(out, "(%u, %u)", s.at, s.len);
       return;
@@ -328,7 +328,7 @@ static void find_reach(void) {
       const lw_table_info *info = lw_describe(t);
       for (uint16_t i = 0; !reaches[t] && i < info->field_count; i++) {
         const lw_field *f = &info->fields[i];
-        if (f->type == LW_UNDECODED || (f->type == LW_ROWS && f->refers < lw_table_count() && reaches[f->refers]))
+        if (f->type == LW_UNDECODED || f->type == LW_CLASSED || (f->type == LW_ROWS && f->refers < lw_table_count() && reaches[f->refers]))
           reaches[t] = changed = 1;
       }
     }
@@ -336,13 +336,13 @@ static void find_reach(void) {
 }
 
 static int counted(const lw_field *f) {
-  return f->type == LW_UNDECODED || (f->type == LW_ROWS && f->refers < lw_table_count() && reaches[f->refers]);
+  return f->type == LW_UNDECODED || f->type == LW_CLASSED || (f->type == LW_ROWS && f->refers < lw_table_count() && reaches[f->refers]);
 }
 
 static void coverage_spec(FILE *out) {
   find_reach();
   fputs("with Lw.Rows; use Lw.Rows;\n\npackage Lw.Coverage_Fields with\n  Pure\nis\n\n"
-        "   type Field_Kind is (Undecoded_Field, Rows_Field);\n\n"
+        "   type Field_Kind is (Undecoded_Field, Classed_Field, Rows_Field);\n\n"
         "   type Coverage_Field is record\n      Kind   : Field_Kind;\n      Offset : Natural;\n      Child  : Table_Id;\n"
         "   end record;\n\n   function Field_Count (T : Table_Id) return Natural is\n     (case T is",
         out);
@@ -366,7 +366,7 @@ static void coverage_spec(FILE *out) {
     for (uint16_t i = 0; i < info->field_count; i++) {
       const lw_field *f = &info->fields[i];
       if (!counted(f)) continue;
-      fprintf(out, "\n             when %u => (%s, %u, ", ++k, f->type == LW_UNDECODED ? "Undecoded_Field" : "Rows_Field", f->offset);
+      fprintf(out, "\n             when %u => (%s, %u, ", ++k, f->type == LW_UNDECODED ? "Undecoded_Field" : f->type == LW_CLASSED ? "Classed_Field" : "Rows_Field", f->offset);
       table_name(out, f->type == LW_ROWS ? f->refers : t);
       fputs("),", out);
     }

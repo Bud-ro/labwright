@@ -3,14 +3,22 @@ with Lw.Types;      use Lw.Types;
 with Lw.Maps;       use Lw.Maps;
 with Lw.Store;      use Lw.Store;
 with Lw.Table_Rows; use Lw.Table_Rows;
+with Lw.Coverage_Fields;
 
 package Lw.Coverage with
   Pure,
   Always_Terminates
 is
 
-   function Store_Undecoded
-     (Store : Byte_Array; Where : Region_Map; Pools : Pool_Array; Types : Type_Array; T : Stored; Row : Big; Depth : Natural)
+   function Store_Sum
+     (Store : Byte_Array;
+      Where : Region_Map;
+      Pools : Pool_Array;
+      Types : Type_Array;
+      Want  : Lw.Coverage_Fields.Field_Kind;
+      T     : Stored;
+      Row   : Big;
+      Depth : Natural)
       return Length
    with
      Pre                => Pools'First = 0 and then Types'First = 0,
@@ -43,7 +51,7 @@ is
    procedure Finish_Pass (Sections : Section_Array; Inner : U64_Array; Payloads : U32_Array; Rows : in out Coverage_Row_Array)
    with
      Pre => Sections'First = 0 and then Inner'First = 0 and then Payloads'First = 0 and then Rows'First = 0
-       and then Sections'Length <= Rows'Length and then Sections'Length <= Inner'Length
+       and then Sections'Length <= Rows'Length and then Sections'Length <= Inner'Length / 2
        and then Sections'Length <= Payloads'Length;
 
 end Lw.Coverage;

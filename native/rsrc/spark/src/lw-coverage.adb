@@ -21,8 +21,15 @@ package body Lw.Coverage is
       return Sum;
    end Pool_Undecoded;
 
-   function Store_Undecoded
-     (Store : Byte_Array; Where : Region_Map; Pools : Pool_Array; Types : Type_Array; T : Stored; Row : Big; Depth : Natural)
+   function Store_Sum
+     (Store : Byte_Array;
+      Where : Region_Map;
+      Pools : Pool_Array;
+      Types : Type_Array;
+      Want  : Field_Kind;
+      T     : Stored;
+      Row   : Big;
+      Depth : Natural)
       return Length
    is
       Image : Row_Image;
@@ -39,9 +46,11 @@ package body Lw.Coverage is
          F := Field_At (T, K);
          if Fits (Max_Row, Big (F.Offset), Span_Size) then
             S := Get_Span (Image, Big (F.Offset));
-            if F.Kind = Undecoded_Field then
+            if F.Kind = Want then
                Sum := Plus (Sum, Big (S.Len));
-            elsif F.Child = T_Type_Pool then
+            elsif F.Kind /= Rows_Field then
+               null;
+            elsif F.Child = T_Type_Pool and then Want = Undecoded_Field then
                Stop := Big'Min (Big (S.First) + Big (S.Len), Pools'Length);
                for R in Big (S.First) .. Stop - 1 loop
                   Sum := Plus (Sum, Pool_Undecoded (Pools, Types, R));
@@ -49,13 +58,13 @@ package body Lw.Coverage is
             elsif F.Child in Stored and then Depth < Depth_Limit then
                Stop := Big'Min (Big (S.First) + Big (S.Len), Count (Where, F.Child));
                for R in Big (S.First) .. Stop - 1 loop
-                  Sum := Plus (Sum, Store_Undecoded (Store, Where, Pools, Types, F.Child, R, Depth + 1));
+                  Sum := Plus (Sum, Store_Sum (Store, Where, Pools, Types, Want, F.Child, R, Depth + 1));
                end loop;
             end if;
          end if;
       end loop;
       return Sum;
-   end Store_Undecoded;
+   end Store_Sum;
 
    procedure Typed_Pass
      (Sections   : Section_Array;
@@ -84,6 +93,7 @@ package body Lw.Coverage is
             Sum := Big (Heap_Types (Head).Rest.Len);
          end if;
          Rows (R).Undecoded := U32 (Sum);
+         Rows (R).Classed := 0;
       end loop;
    end Typed_Pass;
 
@@ -100,7 +110,10 @@ package body Lw.Coverage is
       for R in Sections'Range loop
          S := Sections (R);
          if S.Body_Table in Code (Stored'First) .. Code (Stored'Last) then
-            Rows (R).Undecoded := U32 (Store_Undecoded (Store, Where, Pools, Types, Table_Id'Val (S.Body_Table), Big (S.Head), 0));
+            Rows (R).Undecoded :=
+              U32 (Store_Sum (Store, Where, Pools, Types, Undecoded_Field, Table_Id'Val (S.Body_Table), Big (S.Head), 0));
+            Rows (R).Classed :=
+              U32 (Store_Sum (Store, Where, Pools, Types, Classed_Field, Table_Id'Val (S.Body_Table), Big (S.Head), 0));
          end if;
       end loop;
    end Store_Pass;
@@ -108,11 +121,15 @@ package body Lw.Coverage is
    procedure Finish_Pass (Sections : Section_Array; Inner : U64_Array; Payloads : U32_Array; Rows : in out Coverage_Row_Array)
    is
       Undecoded : U64;
+      Classed   : U64;
+      Left      : U32;
    begin
       for R in Sections'Range loop
-         Undecoded := (if Sections (R).Body_Table = Code (T_File) then Inner (R) else U64 (Rows (R).Undecoded));
-         Rows (R) := (Section => U32 (R), Bytes => Payloads (R),
-                      Undecoded => (if Undecoded < U64 (Payloads (R)) then U32 (Undecoded) else Payloads (R)));
+         Undecoded := (if Sections (R).Body_Table = Code (T_File) then Inner (2 * R) else U64 (Rows (R).Undecoded));
+         Classed := (if Sections (R).Body_Table = Code (T_File) then Inner (2 * R + 1) else U64 (Rows (R).Classed));
+         Left := (if Undecoded < U64 (Payloads (R)) then Payloads (R) - U32 (Undecoded) else 0);
+         Rows (R) := (Section => U32 (R), Bytes => Payloads (R), Undecoded => Payloads (R) - Left,
+                      Classed => (if Classed < U64 (Left) then U32 (Classed) else Left));
       end loop;
    end Finish_Pass;
 

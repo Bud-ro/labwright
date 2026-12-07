@@ -336,7 +336,7 @@ const _lists = {
 
 String _scalar(_Field f) => switch (f.type) {
   'u8' || 'u16' || 'u32' || 'u64' || 'i16' || 'i32' || 'i64' || 'f32' || 'f64' => f.type,
-  'fourcc' || 'row' || 'span' || 'undecoded' || 'text' || 'rows' => 'u32',
+  'fourcc' || 'row' || 'span' || 'undecoded' || 'classed' || 'text' || 'rows' => 'u32',
   'table' || 'table_id' => 'u16',
   'code' => 'u${f.size * _bitsPerByte}',
   _ => throw StateError('no scalar for ${f.type}'),
@@ -446,7 +446,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
           ..write(doc)
           ..writeln('  String get ${f.dart} => $at;');
         generic.writeln('      $i => ${f.dart}(i),');
-      case 'span' || 'undecoded' || 'text':
+      case 'span' || 'undecoded' || 'classed' || 'text':
         claim(f.dart);
         methods
           ..write(doc)

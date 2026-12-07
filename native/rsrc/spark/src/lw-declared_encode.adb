@@ -515,6 +515,213 @@ package body Lw.Declared_Encode is
       Rest_Field (Image, T_Metafile, Metafile_Rest_Slot, Row, Pool, Base, Target, Marks, S);
    end Metafile;
 
+   Code_Table_Head : constant := 20;
+   Code_List_Head  : constant := 8;
+   Code_Fixup_Len  : constant := 12;
+   Code_Zero_Words : constant := 8;
+
+   procedure Code_Fixup_List
+     (First  : Big;
+      N      : Big;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
+      S      : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+   begin
+      if not In_Range (First, N, Count (Where, T_Code_Fixup)) or else N > U32_Last then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Le32, U32 (N));
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         exit when not S.Ok;
+         Element (Code_Fixup, T_Code_Fixup, First + K, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      end loop;
+   end Code_Fixup_List;
+
+   function Code_List_Bytes (T : Stored; Slot : Natural; First : Big; N : Big; Store : Byte_Array; Where : Region_Map)
+      return Big
+   with
+     Pre  => First >= 0 and then N >= 0 and then N <= Count (Where, T) and then First <= Count (Where, T) - N,
+     Post => Code_List_Bytes'Result in 0 .. U32_Last + 1
+   is
+      Sum : Big := 0;
+   begin
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sum in 0 .. U32_Last);
+         Sum := Sum + Code_List_Head + Code_Fixup_Len * Rows_Count (Load (Store, Where, T, First + K), T, Slot);
+         if Sum > U32_Last then
+            return U32_Last + 1;
+         end if;
+      end loop;
+      return Sum;
+   end Code_List_Bytes;
+
+   procedure Code_Regions
+     (Image  : Row_Image;
+      Row    : Big;
+      Start  : Big;
+      Width  : Big;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
+      S      : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
+       and then Width in Word .. 2 * Word and then Start in 0 .. Pos_Cap,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      R_First : constant Big := Rows_First (Image, T_Code, Code_Regions_Slot);
+      R_Count : constant Big := Rows_Count (Image, T_Code, Code_Regions_Slot);
+      I_First : constant Big := Rows_First (Image, T_Code, Code_Imports_Slot);
+      I_Count : constant Big := Rows_Count (Image, T_Code, Code_Imports_Slot);
+      T_First : constant Big := Rows_First (Image, T_Code, Code_Texts_Slot);
+      T_Count : constant Big := Rows_Count (Image, T_Code, Code_Texts_Slot);
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
+      Trailer : Big;
+      Elem    : Row_Image;
+      At_Row  : Big;
+      Text    : Span;
+   begin
+      if R_Count = 0 or else not In_Range (R_First, R_Count, Count (Where, T_Code_Region))
+        or else not In_Range (I_First, I_Count, Count (Where, T_Code_Import))
+        or else not In_Range (T_First, T_Count, Texts'Length)
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Trailer := Table_At + Code_Table_Head + Word * R_Count
+        + Code_List_Bytes (T_Code_Import, Import_Fixups_Slot, I_First, I_Count, Store, Where)
+        + Code_List_Bytes (T_Code_Region, Region_Fixups_Slot, R_First, R_Count, Store, Where);
+      if Trailer > U32_Last then
+         S.Ok := False;
+         return;
+      end if;
+      Write (Code_Words, T_Code, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      Put_Zeros (Target, S, Width);
+      Put_Int (Target, S, Le32, U32 (Trailer));
+      Put_Zeros (Target, S, Width - Word);
+      Put_Zeros (Target, S, Big (Field_Of (Image, T_Code, Code_Fill_Slot)));
+      for K in 0 .. R_Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         exit when not S.Ok;
+         if Big (Field_Of (Load (Store, Where, T_Code_Region, R_First + K), T_Code_Region, Region_Offset_Slot))
+           /= S.Pos - Start
+         then
+            S.Ok := False;
+            return;
+         end if;
+         Element (Code_Region_Bytes, T_Code_Region, R_First + K, Pool, Words, Texts, Store, Where, Base, Target, Marks,
+                  S);
+      end loop;
+      if Table_At /= S.Pos - Start then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Le32, Code_Table_Mark);
+      Put_Int (Target, S, Le32, U32 (I_Count));
+      Put_Int (Target, S, Le32, U32 (R_Count));
+      Put_Zeros (Target, S, Code_Zero_Words);
+      for K in 0 .. R_Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         Put_Int (Target, S, Le32,
+                  Field_Of (Load (Store, Where, T_Code_Region, R_First + K), T_Code_Region, Region_Offset_Slot));
+      end loop;
+      for K in 0 .. I_Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         exit when not S.Ok;
+         Elem := Load (Store, Where, T_Code_Import, I_First + K);
+         At_Row := S.Pos;
+         Write (Code_Import_Head, T_Code_Import, I_First + K, Elem, Pool, Words, Texts, Store, Where, Base, Target, Marks,
+                S);
+         Code_Fixup_List (Rows_First (Elem, T_Code_Import, Import_Fixups_Slot),
+                          Rows_Count (Elem, T_Code_Import, Import_Fixups_Slot), Pool, Words, Texts, Store, Where, Base,
+                          Target, Marks, S);
+         Mark (Marks, S, Base, T_Code_Import, I_First + K, At_Row, S.Pos - At_Row);
+      end loop;
+      for K in 0 .. R_Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         exit when not S.Ok;
+         Elem := Load (Store, Where, T_Code_Region, R_First + K);
+         Put_Int (Target, S, Le32, Field_Of (Elem, T_Code_Region, Region_Offset_Slot));
+         Code_Fixup_List (Rows_First (Elem, T_Code_Region, Region_Fixups_Slot),
+                          Rows_Count (Elem, T_Code_Region, Region_Fixups_Slot), Pool, Words, Texts, Store, Where, Base,
+                          Target, Marks, S);
+      end loop;
+      if Trailer /= S.Pos - Start then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Be32, Code_Trailer_Magic);
+      At_Row := S.Pos;
+      Put_Int (Target, S, Le32, Field_Of (Image, T_Code, Code_Trailer_Slot));
+      Mark_Slot (Marks, S, Base, T_Code, Code_Trailer_Slot, Row, At_Row);
+      Put_Zeros (Target, S, 2 * Width);
+      Put_Int (Target, S, Le32, U32 (Trailer));
+      Put_Zeros (Target, S, Width - Word);
+      Put_Int (Target, S, Le32, U32 (T_Count));
+      for K in 0 .. T_Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         Text := Texts (T_First + K).Content;
+         At_Row := S.Pos;
+         Put_Int (Target, S, Le32, Text.Len);
+         Put_Span (Target, S, Pool, Text);
+         Mark (Marks, S, Base, T_Text, T_First + K, At_Row, S.Pos - At_Row);
+         Put_Zeros (Target, S, (Word - Big (Text.Len) mod Word) mod Word);
+      end loop;
+   end Code_Regions;
+
+   procedure Code
+     (Image  : Row_Image;
+      Row    : Big;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
+      S      : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Start : constant Big := S.Pos;
+      Form  : constant U32 := Field_Of (Image, T_Code, Form_Slot);
+      Width : constant Big := Width_Of (Field_Of (Image, T_Code, Code_Architecture_Slot));
+   begin
+      Write (Code_Head, T_Code, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      if Form = Form_Code (Code_Form'Pos (Image_Code)) then
+         Rest_Field (Image, T_Code, Code_Image_Slot, Row, Pool, Base, Target, Marks, S);
+      elsif Form = Form_Code (Code_Form'Pos (Regions_Code)) and then Width > 0 then
+         Code_Regions (Image, Row, Start, Width, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      else
+         S.Ok := False;
+      end if;
+   end Code;
+
    procedure Paths
      (Image  : Row_Image;
       Row    : Big;
@@ -859,7 +1066,7 @@ package body Lw.Declared_Encode is
          when T_Icon =>
             Write (Icon_Image, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Code =>
-            Write (Code_Head, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Code (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Print =>
             Write (Print, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Text_Record =>

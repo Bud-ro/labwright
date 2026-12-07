@@ -397,7 +397,8 @@
 #define coverage_FIELDS(F, N, R, E, P) \
   F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
-  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding")
+  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding") \
+  F(lw_coverage, classed, LW_U32, 0, LW_NO_TABLE, "how many of those it classes without interpreting")
 
 #define object_text_FIELDS(F, N, R, E, P) \
   F(lw_object_text, object, LW_ROW, 0, LW_T_OBJECT, "the object the text belongs to, after the rules that hand a text to the object it describes") \
@@ -641,12 +642,37 @@
 
 #define code_FIELDS(F, N, R, E, P) \
   F(lw_code, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  F(lw_code, code_start, LW_U32, 0, LW_NO_TABLE, "where the code starts") \
+  E(lw_code, form, LW_U32, 0, LW_NO_TABLE, lw_code_form, "lw_code_form") \
   F(lw_code, architecture, LW_FOURCC, 0, LW_NO_TABLE, "the target") \
-  F(lw_code, code_size, LW_U32, 0, LW_NO_TABLE, "the code size") \
-  F(lw_code, layout_word, LW_U32, 0, LW_NO_TABLE, "header layout") \
-  F(lw_code, flags, LW_U32, 0, LW_NO_TABLE, "bits") \
-  F(lw_code, image, LW_UNDECODED, 0, LW_NO_TABLE, "after the header")
+  F(lw_code, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known; in the regions form an offset in a region") \
+  F(lw_code, table_at, LW_U32, 0, LW_NO_TABLE, "the word at offset 8; in the regions form where the fixup table begins") \
+  F(lw_code, unknown12, LW_U32, 0, LW_NO_TABLE, "the word at offset 12, role not known") \
+  F(lw_code, unknown16, LW_U32, 0, LW_NO_TABLE, "the word at offset 16, role not known") \
+  F(lw_code, unknown24, LW_U32, 0, LW_NO_TABLE, "regions form: the word at offset 24, role not known") \
+  F(lw_code, unknown28, LW_U32, 0, LW_NO_TABLE, "regions form: the word at offset 28, role not known") \
+  F(lw_code, fill, LW_U32, 0, LW_NO_TABLE, "regions form: zero bytes before the first region") \
+  F(lw_code, trailer_unknown4, LW_U32, 0, LW_NO_TABLE, "regions form: the word after CODE, role not known") \
+  R(lw_code, regions, LW_T_CODE_REGION, "its regions") \
+  R(lw_code, imports, LW_T_CODE_IMPORT, "the imports of its fixup table") \
+  R(lw_code, texts, LW_T_TEXT, "the trailer's texts, role not known") \
+  F(lw_code, image, LW_UNDECODED, 0, LW_NO_TABLE, "image form: after the header")
+
+#define code_region_FIELDS(F, N, R, E, P) \
+  F(lw_code_region, offset, LW_U32, 0, LW_NO_TABLE, "where it begins in the section") \
+  F(lw_code_region, bytes, LW_CLASSED, 0, LW_NO_TABLE, "machine code and data for the section's architecture") \
+  R(lw_code_region, fixups, LW_T_CODE_FIXUP, "the fixups listed after its offset, whose addends added to it do not pass the fixup table")
+
+#define code_import_FIELDS(F, N, R, E, P) \
+  F(lw_code_import, id, LW_U16, 0, LW_NO_TABLE, "the first half-word, role not known") \
+  F(lw_code_import, group, LW_U16, 0, LW_NO_TABLE, "the second half-word, role not known") \
+  R(lw_code_import, fixups, LW_T_CODE_FIXUP, "its fixups")
+
+#define code_fixup_FIELDS(F, N, R, E, P) \
+  F(lw_code_fixup, kind, LW_U16, 0, LW_NO_TABLE, "the first half-word, role not known") \
+  F(lw_code_fixup, region, LW_U16, 0, LW_NO_TABLE, "the region its place lies in") \
+  F(lw_code_fixup, offset, LW_U32, 0, LW_NO_TABLE, "its place, from the start of that region") \
+  F(lw_code_fixup, addend, LW_U32, 0, LW_NO_TABLE, "the third word, role not known")
+
 
 #define tag_store_FIELDS(F, N, R, E, P) \
   F(lw_tag_store, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -776,7 +802,10 @@ TABLE(icon, lw_icon, 16)
 TABLE(image, lw_image, 64)
 TABLE(picture, lw_picture, 64)
 TABLE(picture_chunk, lw_picture_chunk, 12)
-TABLE(code, lw_code, 32)
+TABLE(code, lw_code, 76)
+TABLE(code_region, lw_code_region, 20)
+TABLE(code_import, lw_code_import, 12)
+TABLE(code_fixup, lw_code_fixup, 12)
 TABLE(tag_store, lw_tag_store, 36)
 TABLE(tag_entry, lw_tag_entry, 24)
 TABLE(variant, lw_variant, 40)
@@ -810,7 +839,7 @@ TABLE(type_member, lw_type_member, 4)
 TABLE(pane_slot, lw_pane_slot, 8)
 TABLE(summary, lw_summary, 48)
 TABLE(utf8_text, lw_utf8_text, 16)
-TABLE(coverage, lw_coverage, 12)
+TABLE(coverage, lw_coverage, 16)
 TABLE(object_text, lw_object_text, 16)
 TABLE(label, lw_label, 24)
 TABLE(text_run, lw_text_run, 8)
@@ -869,6 +898,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_field_type, LW_ROW, "uint32_t row of the table in lw_field.refers, or LW_NONE")
     VALUE(lw_field_type, LW_ROWS, "uint32_t first row and uint32_t count in the table in lw_field.refers: the two members x_first and x_count of a row are one field named x")
     VALUE(lw_field_type, LW_CODE, "an integer whose values are the keys of the catalogue table in lw_field.refers")
+    VALUE(lw_field_type, LW_CLASSED, "lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret")
     VALUE(lw_wrapper, LW_WRAPPER_NONE, "")
     VALUE(lw_wrapper, LW_WRAPPER_PNG, "")
     VALUE(lw_record_shape, LW_RECORD_OBJECT, "opens an object. value: its oid. extent: its class code")
@@ -955,6 +985,8 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_image_form, LW_IMAGE_RASTER, "the head and six more bytes, then pixels")
     VALUE(lw_picture_form, LW_PICTURE_PNG, "")
     VALUE(lw_picture_form, LW_PICTURE_MNG, "")
+    VALUE(lw_code_form, LW_CODE_IMAGE, "image: what follows the header, not read")
+    VALUE(lw_code_form, LW_CODE_REGIONS, "regions, a fixup table and a trailer")
     VALUE(lw_tag_store_form, LW_TAGS_VI, "entries: the VI's tags")
     VALUE(lw_tag_store_form, LW_TAGS_DIAGRAM, "objects: an oid and a tag count per object. entries: their tags in turn")
     VALUE(lw_tag_value_framing, LW_TAG_VALUE_BARE, "the flattened variant alone")
@@ -1208,6 +1240,9 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_PICTURE, "picture", picture, lw_picture, LW_STORED, "one per PNG or MNG stream")
     INFO(LW_T_PICTURE_CHUNK, "picture_chunk", picture_chunk, lw_picture_chunk, LW_STORED, "one chunk of a picture")
     INFO(LW_T_CODE, "code", code, lw_code, LW_STORED, "one per VICD section")
+    INFO(LW_T_CODE_REGION, "code_region", code_region, lw_code_region, LW_STORED, "one region of a code section")
+    INFO(LW_T_CODE_IMPORT, "code_import", code_import, lw_code_import, LW_STORED, "one import of a code section")
+    INFO(LW_T_CODE_FIXUP, "code_fixup", code_fixup, lw_code_fixup, LW_STORED, "one fixup of a code section")
     INFO(LW_T_TAG_STORE, "tag_store", tag_store, lw_tag_store, LW_STORED, "one per VITS or BDTS section")
     INFO(LW_T_TAG_ENTRY, "tag_entry", tag_entry, lw_tag_entry, LW_STORED, "one tag")
     INFO(LW_T_VARIANT, "variant", variant, lw_variant, LW_STORED, "one per STR  section, per flattened variant a tag holds, and per attribute")

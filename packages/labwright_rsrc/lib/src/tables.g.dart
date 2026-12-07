@@ -99,7 +99,10 @@ enum LwFieldType {
   rows(16),
 
   /// An integer whose values are the keys of the catalogue table in lw_field.refers.
-  code(17);
+  code(17),
+
+  /// lw_span of bytes the library stores and writes back and whose kind the field's doc states, but which it does not interpret.
+  classed(18);
 
   const LwFieldType(this.value);
   final int value;
@@ -467,6 +470,19 @@ enum LwPictureForm {
   const LwPictureForm(this.value);
   final int value;
   static LwPictureForm of(int value) => values[value];
+}
+
+/// The values of `lw_code_form`.
+enum LwCodeForm {
+  /// Image: what follows the header, not read.
+  image(0),
+
+  /// Regions, a fixup table and a trailer.
+  regions(1);
+
+  const LwCodeForm(this.value);
+  final int value;
+  static LwCodeForm of(int value) => values[value];
 }
 
 /// The values of `lw_tag_store_form`.
@@ -1404,7 +1420,16 @@ enum LwTable {
   pictureChunks(LwLayer.stored, 12),
 
   /// One per VICD section.
-  codes(LwLayer.stored, 32),
+  codes(LwLayer.stored, 76),
+
+  /// One region of a code section.
+  codeRegions(LwLayer.stored, 20),
+
+  /// One import of a code section.
+  codeImports(LwLayer.stored, 12),
+
+  /// One fixup of a code section.
+  codeFixups(LwLayer.stored, 12),
 
   /// One per VITS or BDTS section.
   tagStores(LwLayer.stored, 36),
@@ -1500,7 +1525,7 @@ enum LwTable {
   utf8Texts(LwLayer.derived, 16),
 
   /// Per section, how much of it the library understands.
-  coverages(LwLayer.derived, 12),
+  coverages(LwLayer.derived, 16),
 
   /// The texts objects carry besides their label.
   objectTexts(LwLayer.derived, 16),
@@ -1657,6 +1682,15 @@ mixin _LwDocumentTables {
   /// One per VICD section.
   LwCodeRows get codes => _view(LwTable.codes, LwCodeRows.rowSize, LwCodeRows._);
 
+  /// One region of a code section.
+  LwCodeRegionRows get codeRegions => _view(LwTable.codeRegions, LwCodeRegionRows.rowSize, LwCodeRegionRows._);
+
+  /// One import of a code section.
+  LwCodeImportRows get codeImports => _view(LwTable.codeImports, LwCodeImportRows.rowSize, LwCodeImportRows._);
+
+  /// One fixup of a code section.
+  LwCodeFixupRows get codeFixups => _view(LwTable.codeFixups, LwCodeFixupRows.rowSize, LwCodeFixupRows._);
+
   /// One per VITS or BDTS section.
   LwTagStoreRows get tagStores => _view(LwTable.tagStores, LwTagStoreRows.rowSize, LwTagStoreRows._);
 
@@ -1799,6 +1833,9 @@ mixin _LwDocumentTables {
     LwTable.pictures => pictures,
     LwTable.pictureChunks => pictureChunks,
     LwTable.codes => codes,
+    LwTable.codeRegions => codeRegions,
+    LwTable.codeImports => codeImports,
+    LwTable.codeFixups => codeFixups,
     LwTable.tagStores => tagStores,
     LwTable.tagEntries => tagEntries,
     LwTable.variants => variants,
@@ -6877,52 +6914,95 @@ final class LwCodeRows extends LwRows {
   LwCodeRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 32;
+  static const int rowSize = 76;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codes;
   @override
   List<String> get fieldNames => const [
     'section',
-    'code_start',
+    'form',
     'architecture',
-    'code_size',
-    'layout_word',
-    'flags',
+    'unknown0',
+    'table_at',
+    'unknown12',
+    'unknown16',
+    'unknown24',
+    'unknown28',
+    'fill',
+    'trailer_unknown4',
+    'regions',
+    'imports',
+    'texts',
     'image',
   ];
   LwCode operator [](int i) => LwCode._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 8];
+  int section(int i) => _u32[i * 19];
 
-  /// Where the code starts.
-  int codeStart(int i) => _u32[i * 8 + 1];
+  /// Values: [LwCodeForm].
+  int form(int i) => _u32[i * 19 + 1];
 
   /// The target.
-  int architecture(int i) => _u32[i * 8 + 2];
+  int architecture(int i) => _u32[i * 19 + 2];
 
-  /// The code size.
-  int codeSize(int i) => _u32[i * 8 + 3];
+  /// The word at offset 0, role not known; in the regions form an offset in a region.
+  int unknown0(int i) => _u32[i * 19 + 3];
 
-  /// Header layout.
-  int layoutWord(int i) => _u32[i * 8 + 4];
+  /// The word at offset 8; in the regions form where the fixup table begins.
+  int tableAt(int i) => _u32[i * 19 + 4];
 
-  /// Bits.
-  int flags(int i) => _u32[i * 8 + 5];
+  /// The word at offset 12, role not known.
+  int unknown12(int i) => _u32[i * 19 + 5];
 
-  /// After the header.
-  LwSpan image(int i) => LwSpan(_u32[i * 8 + 6] << _wordBits | _u32[i * 8 + 7]);
+  /// The word at offset 16, role not known.
+  int unknown16(int i) => _u32[i * 19 + 6];
+
+  /// Regions form: the word at offset 24, role not known.
+  int unknown24(int i) => _u32[i * 19 + 7];
+
+  /// Regions form: the word at offset 28, role not known.
+  int unknown28(int i) => _u32[i * 19 + 8];
+
+  /// Regions form: zero bytes before the first region.
+  int fill(int i) => _u32[i * 19 + 9];
+
+  /// Regions form: the word after CODE, role not known.
+  int trailerUnknown4(int i) => _u32[i * 19 + 10];
+
+  /// Its regions. Rows of [LwCodeRegionRows].
+  int regionsFirst(int i) => _u32[i * 19 + 11];
+  int regionsCount(int i) => _u32[i * 19 + 12];
+
+  /// The imports of its fixup table. Rows of [LwCodeImportRows].
+  int importsFirst(int i) => _u32[i * 19 + 13];
+  int importsCount(int i) => _u32[i * 19 + 14];
+
+  /// The trailer's texts, role not known. Rows of [LwTextRows].
+  int textsFirst(int i) => _u32[i * 19 + 15];
+  int textsCount(int i) => _u32[i * 19 + 16];
+
+  /// Image form: after the header.
+  LwSpan image(int i) => LwSpan(_u32[i * 19 + 17] << _wordBits | _u32[i * 19 + 18]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
-    1 => codeStart(i),
+    1 => form(i),
     2 => architecture(i),
-    3 => codeSize(i),
-    4 => layoutWord(i),
-    5 => flags(i),
-    6 => image(i),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
+    3 => unknown0(i),
+    4 => tableAt(i),
+    5 => unknown12(i),
+    6 => unknown16(i),
+    7 => unknown24(i),
+    8 => unknown28(i),
+    9 => fill(i),
+    10 => trailerUnknown4(i),
+    11 => (regionsFirst(i), regionsCount(i)),
+    12 => (importsFirst(i), importsCount(i)),
+    13 => (textsFirst(i), textsCount(i)),
+    14 => image(i),
+    _ => throw RangeError.range(f, 0, 14, 'f'),
   };
 }
 
@@ -6938,22 +7018,52 @@ extension type const LwCode._((LwCodeRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.sections[at];
   }
 
-  /// Where the code starts.
-  int get codeStart => _r.$1.codeStart(_r.$2);
+  /// Values: [LwCodeForm].
+  LwCodeForm get form => LwCodeForm.of(_r.$1.form(_r.$2));
 
   /// The target.
   int get architecture => _r.$1.architecture(_r.$2);
 
-  /// The code size.
-  int get codeSize => _r.$1.codeSize(_r.$2);
+  /// The word at offset 0, role not known; in the regions form an offset in a region.
+  int get unknown0 => _r.$1.unknown0(_r.$2);
 
-  /// Header layout.
-  int get layoutWord => _r.$1.layoutWord(_r.$2);
+  /// The word at offset 8; in the regions form where the fixup table begins.
+  int get tableAt => _r.$1.tableAt(_r.$2);
 
-  /// Bits.
-  int get flags => _r.$1.flags(_r.$2);
+  /// The word at offset 12, role not known.
+  int get unknown12 => _r.$1.unknown12(_r.$2);
 
-  /// After the header.
+  /// The word at offset 16, role not known.
+  int get unknown16 => _r.$1.unknown16(_r.$2);
+
+  /// Regions form: the word at offset 24, role not known.
+  int get unknown24 => _r.$1.unknown24(_r.$2);
+
+  /// Regions form: the word at offset 28, role not known.
+  int get unknown28 => _r.$1.unknown28(_r.$2);
+
+  /// Regions form: zero bytes before the first region.
+  int get fill => _r.$1.fill(_r.$2);
+
+  /// Regions form: the word after CODE, role not known.
+  int get trailerUnknown4 => _r.$1.trailerUnknown4(_r.$2);
+
+  /// Its regions. Rows of [LwCodeRegionRows].
+  int get regionsFirst => _r.$1.regionsFirst(_r.$2);
+  int get regionsCount => _r.$1.regionsCount(_r.$2);
+  LwCodeRegion regionsAt(int i) => _r.$1.document!.codeRegions[regionsFirst + i];
+
+  /// The imports of its fixup table. Rows of [LwCodeImportRows].
+  int get importsFirst => _r.$1.importsFirst(_r.$2);
+  int get importsCount => _r.$1.importsCount(_r.$2);
+  LwCodeImport importsAt(int i) => _r.$1.document!.codeImports[importsFirst + i];
+
+  /// The trailer's texts, role not known. Rows of [LwTextRows].
+  int get textsFirst => _r.$1.textsFirst(_r.$2);
+  int get textsCount => _r.$1.textsCount(_r.$2);
+  LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
+
+  /// Image form: after the header.
   LwSpan get image => _r.$1.image(_r.$2);
 }
 
@@ -6966,16 +7076,228 @@ final class LwCodeBuilder extends LwCodeRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 8] = value;
-  void setCodeStart(int i, int value) => _u32[i * 8 + 1] = value;
-  void setArchitecture(int i, int value) => _u32[i * 8 + 2] = value;
-  void setCodeSize(int i, int value) => _u32[i * 8 + 3] = value;
-  void setLayoutWord(int i, int value) => _u32[i * 8 + 4] = value;
-  void setFlags(int i, int value) => _u32[i * 8 + 5] = value;
+  void setSection(int i, int value) => _u32[i * 19] = value;
+  void setForm(int i, int value) => _u32[i * 19 + 1] = value;
+  void setArchitecture(int i, int value) => _u32[i * 19 + 2] = value;
+  void setUnknown0(int i, int value) => _u32[i * 19 + 3] = value;
+  void setTableAt(int i, int value) => _u32[i * 19 + 4] = value;
+  void setUnknown12(int i, int value) => _u32[i * 19 + 5] = value;
+  void setUnknown16(int i, int value) => _u32[i * 19 + 6] = value;
+  void setUnknown24(int i, int value) => _u32[i * 19 + 7] = value;
+  void setUnknown28(int i, int value) => _u32[i * 19 + 8] = value;
+  void setFill(int i, int value) => _u32[i * 19 + 9] = value;
+  void setTrailerUnknown4(int i, int value) => _u32[i * 19 + 10] = value;
+  void setRegionsFirst(int i, int value) => _u32[i * 19 + 11] = value;
+  void setRegionsCount(int i, int value) => _u32[i * 19 + 12] = value;
+  void setImportsFirst(int i, int value) => _u32[i * 19 + 13] = value;
+  void setImportsCount(int i, int value) => _u32[i * 19 + 14] = value;
+  void setTextsFirst(int i, int value) => _u32[i * 19 + 15] = value;
+  void setTextsCount(int i, int value) => _u32[i * 19 + 16] = value;
   void setImage(int i, LwSpan value) {
-    _u32[i * 8 + 6] = value.at;
-    _u32[i * 8 + 7] = value.len;
+    _u32[i * 19 + 17] = value.at;
+    _u32[i * 19 + 18] = value.len;
   }
+}
+
+/// One region of a code section.
+final class LwCodeRegionRows extends LwRows {
+  LwCodeRegionRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 20;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.codeRegions;
+  @override
+  List<String> get fieldNames => const ['offset', 'bytes', 'fixups'];
+  LwCodeRegion operator [](int i) => LwCodeRegion._((this, i));
+
+  /// Where it begins in the section.
+  int offset(int i) => _u32[i * 5];
+
+  /// Machine code and data for the section's architecture.
+  LwSpan bytes(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
+
+  /// The fixups listed after its offset, whose addends added to it do not pass the fixup table. Rows of [LwCodeFixupRows].
+  int fixupsFirst(int i) => _u32[i * 5 + 3];
+  int fixupsCount(int i) => _u32[i * 5 + 4];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => offset(i),
+    1 => bytes(i),
+    2 => (fixupsFirst(i), fixupsCount(i)),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
+  };
+}
+
+/// One row of [LwCodeRegionRows].
+extension type const LwCodeRegion._((LwCodeRegionRows, int) _r) {
+  LwCodeRegionRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// Where it begins in the section.
+  int get offset => _r.$1.offset(_r.$2);
+
+  /// Machine code and data for the section's architecture.
+  LwSpan get bytes => _r.$1.bytes(_r.$2);
+
+  /// The fixups listed after its offset, whose addends added to it do not pass the fixup table. Rows of [LwCodeFixupRows].
+  int get fixupsFirst => _r.$1.fixupsFirst(_r.$2);
+  int get fixupsCount => _r.$1.fixupsCount(_r.$2);
+  LwCodeFixup fixupsAt(int i) => _r.$1.document!.codeFixups[fixupsFirst + i];
+}
+
+/// Rows of [LwCodeRegionRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwCodeRegionBuilder extends LwCodeRegionRows {
+  LwCodeRegionBuilder(int length) : super._(null, _builderRows(length * LwCodeRegionRows.rowSize));
+  factory LwCodeRegionBuilder.of(LwCodeRegionRows rows, {int? length}) {
+    final builder = LwCodeRegionBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setOffset(int i, int value) => _u32[i * 5] = value;
+  void setBytes(int i, LwSpan value) {
+    _u32[i * 5 + 1] = value.at;
+    _u32[i * 5 + 2] = value.len;
+  }
+
+  void setFixupsFirst(int i, int value) => _u32[i * 5 + 3] = value;
+  void setFixupsCount(int i, int value) => _u32[i * 5 + 4] = value;
+}
+
+/// One import of a code section.
+final class LwCodeImportRows extends LwRows {
+  LwCodeImportRows._(RsrcDocument? document, _Rows rows)
+    : _u16 = _u16Of(rows.bytes),
+      _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 12;
+  final Uint16List _u16;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.codeImports;
+  @override
+  List<String> get fieldNames => const ['id', 'group', 'fixups'];
+  LwCodeImport operator [](int i) => LwCodeImport._((this, i));
+
+  /// The first half-word, role not known.
+  int id(int i) => _u16[i * 6];
+
+  /// The second half-word, role not known.
+  int group(int i) => _u16[i * 6 + 1];
+
+  /// Its fixups. Rows of [LwCodeFixupRows].
+  int fixupsFirst(int i) => _u32[i * 3 + 1];
+  int fixupsCount(int i) => _u32[i * 3 + 2];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => id(i),
+    1 => group(i),
+    2 => (fixupsFirst(i), fixupsCount(i)),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
+  };
+}
+
+/// One row of [LwCodeImportRows].
+extension type const LwCodeImport._((LwCodeImportRows, int) _r) {
+  LwCodeImportRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The first half-word, role not known.
+  int get id => _r.$1.id(_r.$2);
+
+  /// The second half-word, role not known.
+  int get group => _r.$1.group(_r.$2);
+
+  /// Its fixups. Rows of [LwCodeFixupRows].
+  int get fixupsFirst => _r.$1.fixupsFirst(_r.$2);
+  int get fixupsCount => _r.$1.fixupsCount(_r.$2);
+  LwCodeFixup fixupsAt(int i) => _r.$1.document!.codeFixups[fixupsFirst + i];
+}
+
+/// Rows of [LwCodeImportRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwCodeImportBuilder extends LwCodeImportRows {
+  LwCodeImportBuilder(int length) : super._(null, _builderRows(length * LwCodeImportRows.rowSize));
+  factory LwCodeImportBuilder.of(LwCodeImportRows rows, {int? length}) {
+    final builder = LwCodeImportBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setId(int i, int value) => _u16[i * 6] = value;
+  void setGroup(int i, int value) => _u16[i * 6 + 1] = value;
+  void setFixupsFirst(int i, int value) => _u32[i * 3 + 1] = value;
+  void setFixupsCount(int i, int value) => _u32[i * 3 + 2] = value;
+}
+
+/// One fixup of a code section.
+final class LwCodeFixupRows extends LwRows {
+  LwCodeFixupRows._(RsrcDocument? document, _Rows rows)
+    : _u16 = _u16Of(rows.bytes),
+      _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 12;
+  final Uint16List _u16;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.codeFixups;
+  @override
+  List<String> get fieldNames => const ['kind', 'region', 'offset', 'addend'];
+  LwCodeFixup operator [](int i) => LwCodeFixup._((this, i));
+
+  /// The first half-word, role not known.
+  int kind(int i) => _u16[i * 6];
+
+  /// The region its place lies in.
+  int region(int i) => _u16[i * 6 + 1];
+
+  /// Its place, from the start of that region.
+  int offset(int i) => _u32[i * 3 + 1];
+
+  /// The third word, role not known.
+  int addend(int i) => _u32[i * 3 + 2];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => kind(i),
+    1 => region(i),
+    2 => offset(i),
+    3 => addend(i),
+    _ => throw RangeError.range(f, 0, 3, 'f'),
+  };
+}
+
+/// One row of [LwCodeFixupRows].
+extension type const LwCodeFixup._((LwCodeFixupRows, int) _r) {
+  LwCodeFixupRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The first half-word, role not known.
+  int get kind => _r.$1.kind(_r.$2);
+
+  /// The region its place lies in.
+  int get region => _r.$1.region(_r.$2);
+
+  /// Its place, from the start of that region.
+  int get offset => _r.$1.offset(_r.$2);
+
+  /// The third word, role not known.
+  int get addend => _r.$1.addend(_r.$2);
+}
+
+/// Rows of [LwCodeFixupRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwCodeFixupBuilder extends LwCodeFixupRows {
+  LwCodeFixupBuilder(int length) : super._(null, _builderRows(length * LwCodeFixupRows.rowSize));
+  factory LwCodeFixupBuilder.of(LwCodeFixupRows rows, {int? length}) {
+    final builder = LwCodeFixupBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setKind(int i, int value) => _u16[i * 6] = value;
+  void setRegion(int i, int value) => _u16[i * 6 + 1] = value;
+  void setOffset(int i, int value) => _u32[i * 3 + 1] = value;
+  void setAddend(int i, int value) => _u32[i * 3 + 2] = value;
 }
 
 /// One per VITS or BDTS section.
@@ -10591,28 +10913,32 @@ final class LwCoverageRows extends LwRows {
   LwCoverageRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 12;
+  static const int rowSize = 16;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.coverages;
   @override
-  List<String> get fieldNames => const ['section', 'bytes', 'undecoded'];
+  List<String> get fieldNames => const ['section', 'bytes', 'undecoded', 'classed'];
   LwCoverage operator [](int i) => LwCoverage._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 3];
+  int section(int i) => _u32[i * 4];
 
   /// The length of its body, inflated.
-  int bytes(int i) => _u32[i * 3 + 1];
+  int bytes(int i) => _u32[i * 4 + 1];
 
   /// How many of those the library stores without understanding.
-  int undecoded(int i) => _u32[i * 3 + 2];
+  int undecoded(int i) => _u32[i * 4 + 2];
+
+  /// How many of those it classes without interpreting.
+  int classed(int i) => _u32[i * 4 + 3];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
     1 => bytes(i),
     2 => undecoded(i),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
+    3 => classed(i),
+    _ => throw RangeError.range(f, 0, 3, 'f'),
   };
 }
 
@@ -10633,6 +10959,9 @@ extension type const LwCoverage._((LwCoverageRows, int) _r) {
 
   /// How many of those the library stores without understanding.
   int get undecoded => _r.$1.undecoded(_r.$2);
+
+  /// How many of those it classes without interpreting.
+  int get classed => _r.$1.classed(_r.$2);
 }
 
 /// The texts objects carry besides their label.

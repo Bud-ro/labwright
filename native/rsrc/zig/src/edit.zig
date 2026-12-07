@@ -164,7 +164,7 @@ fn generic(doc: *const Doc) ?Refusal {
                         const count: u64 = read(u32, row, f.offset + 4);
                         break :blk if (first + count > doc.count(@fromBackingInt(f.refers))) .row_range else null;
                     },
-                    .span, .undecoded, .text => blk: {
+                    .span, .undecoded, .classed, .text => blk: {
                         const at: u64 = read(u32, row, f.offset);
                         const len: u64 = read(u32, row, f.offset + 4);
                         break :blk if (at + len > pool_len) .span_range else null;

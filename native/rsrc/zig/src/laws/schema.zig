@@ -74,7 +74,7 @@ fn coveragePerSection(ctx: *Ctx) void {
     if (v.len != s.len) ctx.fail(.coverage, law.none, "{d} rows for {d} sections", .{ v.len, s.len });
     for (v, 0..) |x, i| {
         if (x.section != i) ctx.fail(.coverage, @intCast(i), "names section {d}", .{x.section});
-        if (x.undecoded > x.bytes) ctx.fail(.coverage, @intCast(i), "{d} undecoded of {d} bytes", .{ x.undecoded, x.bytes });
+        if (@as(u64, x.undecoded) + x.classed > x.bytes) ctx.fail(.coverage, @intCast(i), "{d} undecoded and {d} classed of {d} bytes", .{ x.undecoded, x.classed, x.bytes });
     }
 }
 
@@ -82,6 +82,13 @@ fn undecodedByTag(ctx: *Ctx) void {
     const s = ctx.rows(.section);
     for (ctx.rows(.coverage)) |x| {
         if (x.undecoded != 0 and x.section < s.len) ctx.count(s[x.section].tag, x.undecoded);
+    }
+}
+
+fn classedByTag(ctx: *Ctx) void {
+    const s = ctx.rows(.section);
+    for (ctx.rows(.coverage)) |x| {
+        if (x.classed != 0 and x.section < s.len) ctx.count(s[x.section].tag, x.classed);
     }
 }
 
@@ -164,7 +171,7 @@ pub const laws = [_]law.Law{
         .{ .key = "opaque", .count = 723 },
         .{ .key = "deviation", .count = 40750 },
         .{ .key = "word", .count = 5469195 },
-        .{ .key = "text", .count = 436312 },
+        .{ .key = "text", .count = 450430 },
         .{ .key = "heap", .count = 20134 },
         .{ .key = "record", .count = 44892355 },
         .{ .key = "item", .count = 6336382 },
@@ -193,6 +200,9 @@ pub const laws = [_]law.Law{
         .{ .key = "picture", .count = 19903 },
         .{ .key = "picture_chunk", .count = 55201 },
         .{ .key = "code", .count = 10341 },
+        .{ .key = "code_region", .count = 31100 },
+        .{ .key = "code_import", .count = 91517 },
+        .{ .key = "code_fixup", .count = 535115 },
         .{ .key = "tag_store", .count = 9274 },
         .{ .key = "tag_entry", .count = 22070 },
         .{ .key = "variant", .count = 23440 },
@@ -239,14 +249,14 @@ pub const laws = [_]law.Law{
         .{ .key = "primitive", .count = 228 },
         .{ .key = "primitive_terminal", .count = 1717 },
         .{ .key = "rule", .count = 26 },
-        .{ .key = "enum", .count = 420 },
+        .{ .key = "enum", .count = 423 },
     } },
     .{ .name = "catalogue_spans_in_pool", .statement = "every text of a catalogue row lies in the catalogue pool", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueSpansInPool },
     .{ .name = "stored_runs_ascend", .statement = "the runs one field of a stored table owns ascend and do not overlap", .needs = &.{.section}, .reads_layer = .stored, .check = storedRunsAscend },
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },
     .{ .name = "derived_enum_fields_named", .statement = "every derived field that holds an enumeration holds one of its values", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedEnumFieldsNamed },
-    .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
+    .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded and classed bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 22684 },
         .{ .key = "BDHP", .count = 2087604 },
@@ -280,15 +290,16 @@ pub const laws = [_]law.Law{
         .{ .key = "STR ", .count = 22380 },
         .{ .key = "STR#", .count = 1181 },
         .{ .key = "TRec", .count = 329576 },
-        .{ .key = "UCRF", .count = 1010025 },
+        .{ .key = "UCRF", .count = 458521 },
         .{ .key = "VCTP", .count = 82349 },
-        .{ .key = "VICD", .count = 48185644 },
+        .{ .key = "VICD", .count = 4859004 },
         .{ .key = "VIMS", .count = 480 },
         .{ .key = "VIMV", .count = 6906 },
-        .{ .key = "VINS", .count = 2763990 },
+        .{ .key = "VINS", .count = 215214 },
         .{ .key = "VITS", .count = 54 },
         .{ .key = "WEMF", .count = 1010484 },
     } },
+    .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = classedByTag, .key = .fourcc, .pins = &.{ .{ .key = "UCRF", .count = 425392 }, .{ .key = "VICD", .count = 34566624 }, .{ .key = "VINS", .count = 1923376 } } },
     .{ .name = "bytes_by_tag", .statement = "the number of inflated body bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = bytesByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 22684 },
         .{ .key = "BDEx", .count = 115452 },

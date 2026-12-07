@@ -250,7 +250,7 @@ static int ref_inflate(const uint8_t *img, size_t len, buf *out, int depth) {
 
 typedef struct tag_stat {
   uint32_t tag;
-  uint64_t sections, opaque, total, undecoded;
+  uint64_t sections, opaque, total, undecoded, classed;
 } tag_stat;
 
 typedef struct stats {
@@ -288,14 +288,15 @@ static void compute_has_undecoded(void) {
       const lw_table_info *info = lw_describe(t);
       for (uint16_t i = 0; i < info->field_count; i++) {
         const lw_field *f = &info->fields[i];
-        if (f->type == LW_UNDECODED || (f->type == LW_ROWS && f->refers < LW_T_COUNT_ && has_undecoded[f->refers]))
+        if (f->type == LW_UNDECODED || f->type == LW_CLASSED ||
+            (f->type == LW_ROWS && f->refers < LW_T_COUNT_ && has_undecoded[f->refers]))
           has_undecoded[t] = 1;
       }
     }
   }
 }
 
-static uint64_t undecoded(const lw_doc *doc, uint16_t table, uint32_t row) {
+static uint64_t stored_sum(const lw_doc *doc, uint8_t want, uint16_t table, uint32_t row) {
   if (table >= LW_T_COUNT_ || !has_undecoded[table]) return 0;
   const lw_table_info *info = lw_describe(table);
   uint32_t count = 0;
@@ -305,14 +306,14 @@ static uint64_t undecoded(const lw_doc *doc, uint16_t table, uint32_t row) {
   uint64_t sum = 0;
   for (uint16_t i = 0; i < info->field_count; i++) {
     const lw_field *f = &info->fields[i];
-    if (f->type == LW_UNDECODED) {
+    if (f->type == want) {
       lw_span s;
       memcpy(&s, r + f->offset, sizeof s);
       sum += s.len;
     } else if (f->type == LW_ROWS) {
       uint32_t first = field_u32(r, f), n;
       memcpy(&n, r + f->offset + sizeof(uint32_t), sizeof n);
-      for (uint32_t k = 0; k < n; k++) sum += undecoded(doc, f->refers, first + k);
+      for (uint32_t k = 0; k < n; k++) sum += stored_sum(doc, want, f->refers, first + k);
     }
   }
   return sum;
@@ -383,7 +384,8 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
     ts->sections++;
     if (sections[i].body_table == LW_T_OPAQUE) ts->opaque++;
     ts->total += body_len;
-    ts->undecoded += undecoded(doc, sections[i].body_table, sections[i].body);
+    ts->undecoded += stored_sum(doc, LW_UNDECODED, sections[i].body_table, sections[i].body);
+    ts->classed += stored_sum(doc, LW_CLASSED, sections[i].body_table, sections[i].body);
   }
   free(scratch.p);
   free(l.d);
@@ -873,17 +875,18 @@ static void summary(double wall) {
     if (S.faults[r]) printf(" %d:%" PRIu64, r, S.faults[r]);
   printf("\n");
   qsort(S.tags, S.tag_count, sizeof S.tags[0], by_tag);
-  uint64_t total = 0, und = 0;
-  printf("%-6s %10s %8s %14s %14s %8s\n", "tag", "sections", "opaque", "body bytes", "undecoded", "share");
+  uint64_t total = 0, und = 0, cls = 0;
+  printf("%-6s %10s %8s %14s %14s %8s %14s\n", "tag", "sections", "opaque", "body bytes", "undecoded", "share", "classed");
   for (size_t i = 0; i < S.tag_count; i++) {
     char t[5];
     fourcc(S.tags[i].tag, t);
     total += S.tags[i].total;
     und += S.tags[i].undecoded;
-    printf("%-6s %10" PRIu64 " %8" PRIu64 " %14" PRIu64 " %14" PRIu64 " %7.2f%%\n", t, S.tags[i].sections, S.tags[i].opaque, S.tags[i].total, S.tags[i].undecoded,
-           S.tags[i].total ? 100.0 * (double)S.tags[i].undecoded / (double)S.tags[i].total : 0.0);
+    cls += S.tags[i].classed;
+    printf("%-6s %10" PRIu64 " %8" PRIu64 " %14" PRIu64 " %14" PRIu64 " %7.2f%% %14" PRIu64 "\n", t, S.tags[i].sections, S.tags[i].opaque, S.tags[i].total,
+           S.tags[i].undecoded, S.tags[i].total ? 100.0 * (double)S.tags[i].undecoded / (double)S.tags[i].total : 0.0, S.tags[i].classed);
   }
-  printf("%-6s %10s %8s %14" PRIu64 " %14" PRIu64 " %7.2f%%\n", "all", "", "", total, und, total ? 100.0 * (double)und / (double)total : 0.0);
+  printf("%-6s %10s %8s %14" PRIu64 " %14" PRIu64 " %7.2f%% %14" PRIu64 "\n", "all", "", "", total, und, total ? 100.0 * (double)und / (double)total : 0.0, cls);
   double derived = 0;
   for (uint16_t t = 0; t < lw_table_count(); t++) derived += derived_seconds[t];
   printf("parse time %.3f s  derived time %.3f s  wall %.3f s\n", parse_seconds, derived, wall);
