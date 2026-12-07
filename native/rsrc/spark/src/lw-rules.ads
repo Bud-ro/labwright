@@ -49,7 +49,7 @@ is
       Heap_Wide_Escape, Heap_Reference_Form, Heap_Close_List, Heap_Close_Unopened, Heap_Close_Mismatch,
       Nested_File_Refused, Types_Undecoded, Reencode_Differs, Type_Map_Undecoded, Heap_Types_Undecoded,
       Link_Undecoded, Link_Stopped, Data_Space_No_Context, Data_Space_Undecoded, Data_Space_Stopped,
-      Declared_Undecoded);
+      Declared_Undecoded, Heap_Length_Width);
 
    function Code (R : Fault_Reason) return U32 is (U32 (Fault_Reason'Pos (R)));
 

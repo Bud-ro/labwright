@@ -5,6 +5,7 @@ const graph = @import("graph.zig");
 const types = @import("types.zig");
 const type_view = @import("type_view.zig");
 const paths = @import("paths.zig");
+const heap = @import("heap.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const Shape = rows.Shape;
@@ -19,6 +20,7 @@ pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, arra
 const word = 4;
 const max_dims = 8;
 const max_depth = 64;
+pub const element_rows_max = 4096;
 const zero_pad = 1;
 const boolean_len = 1;
 const timestamp_seconds = 8;
@@ -37,7 +39,6 @@ const max_bool_bytes = 2;
 const item_depth = 16;
 const printable_first = 0x20;
 const printable_end = 0x7f;
-const escaped_len = 0xff;
 const long_head_min = 4;
 const short_string_min = 5;
 const rect_len = 8;
@@ -80,6 +81,13 @@ fn sizeOf(code: u8) ?usize {
         .i64, .u64, .dbl => 8,
         else => null,
     };
+}
+
+fn fixedSize(all: []const rows.Type, type_row: u32) ?usize {
+    if (type_row >= all.len) return null;
+    const code = all[type_view.resolve(all, type_row)].code;
+    if (code == @backingInt(Code.boolean)) return boolean_len;
+    return sizeOf(code);
 }
 
 fn signedCode(code: u8) bool {
@@ -237,11 +245,18 @@ const Builder = struct {
                     try b.dims.append(gpa, .{ .value = n });
                 }
                 if (count > end - at.*) return false;
-                const first = try b.reserve(element, @intCast(count));
-                for (0..@intCast(count)) |k| if (!try b.part(f, end, at, element, first + k, depth)) return false;
                 row.kind = @backingInt(Kind.array);
                 row.dims_first = @intCast(dims_first);
                 row.dims_count = dims;
+                row.integer = @intCast(count);
+                if (count > element_rows_max and depth < max_depth) {
+                    if (fixedSize(all, element)) |size| {
+                        _ = take(bytes, at, count * size) orelse return false;
+                        return true;
+                    }
+                }
+                const first = try b.reserve(element, @intCast(count));
+                for (0..@intCast(count)) |k| if (!try b.part(f, end, at, element, first + k, depth)) return false;
                 row.elements_first = @intCast(first);
                 row.elements_count = @intCast(count);
                 return true;
@@ -379,9 +394,8 @@ fn subtreeHasItems(c: *const Ctx, r: u32, depth: u32) bool {
 pub fn walkText(c: *const Ctx, rec_row: u32) ?Span {
     const rec = c.records[rec_row];
     if (rec.shape != @backingInt(Shape.bytes)) return null;
-    const form: Form = @bitCast(rec.form);
     const bytes = c.pool[rec.value..][0..rec.extent];
-    const escaped = form.long_length or rec.extent >= escaped_len;
+    const escaped = heap.lengthEscaped(rec);
     if (escaped) {
         if (bytes.len < long_head_min) return null;
         const len = std.mem.readInt(u32, bytes[0..word], .big);

@@ -100,6 +100,7 @@ pub const FaultReason = enum(u32) {
     data_space_undecoded,
     data_space_stopped,
     declared_undecoded,
+    heap_length_width,
 };
 
 const pool = @import("catalogue_pool.zig");

@@ -9,6 +9,8 @@ is
 
    Max_Depth : constant := 64;
 
+   Element_Rows_Max : constant := 4096;
+
    subtype Depth_Level is Natural range 0 .. Max_Depth + 1;
 
    type Flat is record

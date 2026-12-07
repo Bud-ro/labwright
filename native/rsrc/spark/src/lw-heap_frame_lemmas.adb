@@ -2,14 +2,21 @@ package body Lw.Heap_Frame_Lemmas is
 
    procedure Record_Similar (R1 : Record_Row; R2 : Record_Row; Items : Item_Array; Pool : Byte_Array; B : Byte_Array; At_Offset : Big)
    is
-      pragma Unreferenced (Items, Pool, B, At_Offset);
+      pragma Unreferenced (Pool);
    begin
       pragma Assert (Has (R1.Form, Wide_Oid) = Has (R2.Form, Wide_Oid));
       pragma Assert (Has (R1.Form, Short_List) = Has (R2.Form, Short_List));
       pragma Assert (Has (R1.Form, Long_Length) = Has (R2.Form, Long_Length));
       pragma Assert (Has (R1.Form, Flag_Set) = Has (R2.Form, Flag_Set));
       pragma Assert (Is_Wide (R1.Value, R1.Form) = Is_Wide (R2.Value, R2.Form));
-      pragma Assert (Escaped (R1) = Escaped (R2));
+      pragma Assert (Length_Width_Of (R1) = Length_Width_Of (R2));
+      pragma Assert (Counted_Head_Len (R1) = Counted_Head_Len (R2));
+      if Is_Shape (R1.Shape) and then (if Shape_Of (R1.Shape) = List then List_Fits (R1, Items)) then
+         pragma Assert (Size (R1, Items) = Size (R2, Items));
+      end if;
+      if At_Offset in 0 .. U32_Last then
+         pragma Assert (Count_Encodes (R1, B, At_Offset) = Count_Encodes (R2, B, At_Offset));
+      end if;
       pragma Assert (Number_Lead (R1) = Number_Lead (R2));
    end Record_Similar;
 

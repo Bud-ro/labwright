@@ -244,18 +244,18 @@ package body Node_Laws is
        Needs => Tables ([T_Wire, T_Wire_End, T_Wire_Segment]), Check => Wire_Segments_Placed'Access, others => <>),
       (Name => S ("wire_fidelities"), Statement => S ("the number of wires of each route fidelity equals the pinned table"),
        Needs => Tables ([T_Wire]), Check => Wire_Fidelities'Access, Key => Enum_Key, Key_Enum => S ("lw_route_fidelity"),
-       Pins => S ("route_none=24946;route_walked=173810;route_closed=275817;route_stub=5282"), others => <>),
+       Pins => S ("route_none=24985;route_walked=174210;route_closed=276777;route_stub=5289"), others => <>),
       (Name => S ("wire_end_placements"),
        Statement => S ("the number of wire ends of each placement equals the pinned table"), Needs => Tables ([T_Wire_End]),
        Check => Wire_End_Placements'Access, Key => Enum_Key, Key_Enum => S ("lw_end_placement"),
-       Pins => S ("end_none=55764;end_route=863138;end_face=46571;end_centre=32321;end_closing=2645" &
-                  ";end_stub_straight=8944;end_stub_bent=1620"), others => <>),
+       Pins => S ("end_none=55850;end_route=865431;end_face=46937;end_centre=32445;end_closing=2645" &
+                  ";end_stub_straight=8954;end_stub_bent=1624"), others => <>),
       (Name => S ("wire_type_codes"),
        Statement => S ("the number of wires recording each type code equals the pinned table"), Needs => Tables ([T_Wire]),
        Check => Wire_Type_Codes'Access, Key => Hex_Key,
-       Pins => S ("0x0=23;0x1=219;0x2=10467;0x3=39676;0x4=592;0x5=4646;0x6=10391;0x7=14958;0x8=3641;0x9=493" &
-                  ";0xa=12383;0xb=312;0xc=16;0xd=118;0xe=3;0x21=43617;0x30=93036;0x32=15284;0x33=886;0x37=1844" &
-                  ";0x50=137879;0x51=10320;0x53=4345;0x54=1435;0x5f=29;0x70=66077;0x71=6119;0x73=59;0x74=262" &
+       Pins => S ("0x0=23;0x1=219;0x2=10467;0x3=39714;0x4=592;0x5=4647;0x6=10393;0x7=14978;0x8=3643;0x9=493" &
+                  ";0xa=12419;0xb=312;0xc=16;0xd=118;0xe=3;0x21=43673;0x30=93536;0x32=15390;0x33=931;0x37=1844" &
+                  ";0x50=138400;0x51=10326;0x53=4350;0x54=1438;0x5f=29;0x70=66142;0x71=6119;0x73=59;0x74=262" &
                   ";0xff=703"), others => <>),
       (Name => S ("wire_depth_in_range"),
        Statement => S ("every wire that records its type code records a depth from 1 to 6"), Needs => Tables ([T_Wire]),
@@ -326,16 +326,16 @@ package body Node_Laws is
        others => <>),
       (Name => S ("node_kinds"), Statement => S ("the number of nodes of each kind equals the pinned table"),
        Needs => Tables ([T_Node]), Check => Node_Kinds'Access, Key => Enum_Key, Key_Enum => S ("lw_node_kind"),
-       Pins => S ("node_other=44322;node_primitive=53398;node_sub_vi=52023;node_structure=28979" &
-                  ";node_constant=61872;node_foreign_call=1231;node_panel_terminal=50480;node_border=2194" &
+       Pins => S ("node_other=44510;node_primitive=53515;node_sub_vi=52138;node_structure=29015" &
+                  ";node_constant=62272;node_foreign_call=1233;node_panel_terminal=50505;node_border=2194" &
                   ";node_xnode=133"), others => <>),
       (Name => S ("terminal_roles"), Statement => S ("the number of terminals of each role equals the pinned table"),
        Needs => Tables ([T_Terminal]), Check => Terminal_Roles'Access, Key => Enum_Key,
        Key_Enum => S ("lw_terminal_role"),
-       Pins => S ("terminal_plain=1088160;terminal_tunnel=435813;terminal_shift_left=15469" &
-                  ";terminal_shift_right=15358;terminal_iteration=8006;terminal_count=11943" &
-                  ";terminal_loop_condition=2704;terminal_tunnel_condition=1390;terminal_selector=59296" &
-                  ";terminal_sequence_tunnel=11891;terminal_frame_tunnel=2752;terminal_in_place_array=652" &
+       Pins => S ("terminal_plain=1091193;terminal_tunnel=437255;terminal_shift_left=15474" &
+                  ";terminal_shift_right=15362;terminal_iteration=8024;terminal_count=11972" &
+                  ";terminal_loop_condition=2708;terminal_tunnel_condition=1392;terminal_selector=59529" &
+                  ";terminal_sequence_tunnel=11911;terminal_frame_tunnel=2752;terminal_in_place_array=652" &
                   ";terminal_in_place_index=198;terminal_in_place_element=954"), others => <>)];
 
 end Node_Laws;

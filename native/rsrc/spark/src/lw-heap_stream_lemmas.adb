@@ -60,6 +60,28 @@ package body Lw.Heap_Stream_Lemmas is
       end if;
    end Encodes_Fits;
 
+   procedure Short_Items_Bytes (Rec : Record_Row; Items : Item_Array; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big)
+   with
+     Pre  => Items'First = 0 and then B1'First = 0 and then B2'First = 0 and then List_Fits (Rec, Items)
+       and then At_Offset >= 0
+       and then Fits (B1'Length, At_Offset, List_Items_At + Short_Item_Len * Big (Rec.Extent))
+       and then Fits (B2'Length, At_Offset, List_Items_At + Short_Item_Len * Big (Rec.Extent))
+       and then Same (B1, At_Offset, B2, At_Offset, List_Items_At + Short_Item_Len * Big (Rec.Extent))
+       and then Short_Items_Encode (Rec, Items, B1, At_Offset),
+     Post => Short_Items_Encode (Rec, Items, B2, At_Offset)
+   is
+   begin
+      pragma Assert
+        (for all I in 0 .. Big (Rec.Extent) - 1 =>
+           B2 (At_Offset + List_Items_At + Short_Item_Len * I) = B1 (At_Offset + List_Items_At + Short_Item_Len * I)
+           and then B2 (At_Offset + List_Items_At + Short_Item_Len * I + 1)
+                    = B1 (At_Offset + List_Items_At + Short_Item_Len * I + 1));
+      pragma Assert
+        (for all I in 0 .. Big (Rec.Extent) - 1 =>
+           Be16 (B2, At_Offset + List_Items_At + Short_Item_Len * I)
+           = Be16 (B1, At_Offset + List_Items_At + Short_Item_Len * I));
+   end Short_Items_Bytes;
+
    procedure Encodes_Bytes (Rec : Record_Row; Items : Item_Array; Pool : Byte_Array; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big)
    is
       N : Big;
@@ -76,15 +98,7 @@ package body Lw.Heap_Stream_Lemmas is
             pragma Assert (Object_Encodes (Rec, B2, At_Offset));
          when List =>
             if Has (Rec.Form, Short_List) then
-               pragma Assert
-                 (for all I in 0 .. Big (Rec.Extent) - 1 =>
-                    B2 (At_Offset + List_Items_At + Short_Item_Len * I) = B1 (At_Offset + List_Items_At + Short_Item_Len * I)
-                    and then B2 (At_Offset + List_Items_At + Short_Item_Len * I + 1)
-                             = B1 (At_Offset + List_Items_At + Short_Item_Len * I + 1));
-               pragma Assert
-                 (for all I in 0 .. Big (Rec.Extent) - 1 =>
-                    Be16 (B2, At_Offset + List_Items_At + Short_Item_Len * I)
-                    = Be16 (B1, At_Offset + List_Items_At + Short_Item_Len * I));
+               Short_Items_Bytes (Rec, Items, B1, B2, At_Offset);
                pragma Assert (Short_Items_Encode (Rec, Items, B2, At_Offset));
             else
                Same_Part (B1, B2, At_Offset, N, List_Tag_At, N - List_Tag_At);

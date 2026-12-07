@@ -342,7 +342,8 @@ package body Text_Laws is
        Statement => S ("every row of utf8_text is its source read in the document's code page, else, where the source is not valid in it, in Windows-1252; the number of rows by code page and by whether Windows-1252 was used equals the pinned table"),
        Needs => Tables ([T_Utf8_Text]), Check => Utf8_Text_By_Encoding'Access, Key => Named_Key,
        Key_Enum => S (Fallback_Names),
-       Pins => S ("windows_1252=965;shift_jis=508;gbk=2617;gbk fallback=111;big5=23;euc_kr=23;utf_8=63;utf_8 fallback=36"),
+       Pins => S ("windows_1252=966;shift_jis=508;gbk=2617;gbk fallback=111;big5=23;euc_kr=23;utf_8=63" &
+                  ";utf_8 fallback=36"),
        others => <>),
       (Name => S ("text_encoding_uncontested"),
        Statement => S ("where the bytes decide the code page, at most one double-byte code page that reads the most texts finds telling pairs in them"),

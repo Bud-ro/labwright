@@ -43,11 +43,7 @@ package body Lw.Heap_Write is
          when Number =>
             Len := Pair_Len + Big (Rec.Extent);
          when Counted =>
-            Len :=
-              (if Escapes (Page_Of (Rec.Id)) and then (Rec.Extent >= Escaped_Len or else Has (Form, Long_Length))
-               then Escaped_Head
-               else Counted_Head)
-              + Big (Rec.Extent);
+            Len := Spec.Counted_Head_Len (Rec) + Big (Rec.Extent);
          when Reference =>
             Len := Reference_Oid_At + Oid_Len (Is_Wide (Rec.Value, Form));
          when Token =>
@@ -406,12 +402,16 @@ package body Lw.Heap_Write is
    is
    begin
       Put_Head (Target, Pos, Limit, Counted_Opcode + Page_Of (Rec.Id), Id_Byte (Rec.Id), Ok);
-      if Spec.Escaped (Rec) then
-         Put (Target, Pos, Limit, Escaped_Len, Ok);
-         Put16 (Target, Pos, Limit, U16 (Rec.Extent mod U16_Modulus), Ok);
-      else
-         Put (Target, Pos, Limit, U8 (Rec.Extent mod U8_Modulus), Ok);
-      end if;
+      case Spec.Length_Width_Of (Rec) is
+         when Byte_Width =>
+            Put (Target, Pos, Limit, U8 (Rec.Extent mod U8_Modulus), Ok);
+         when Half_Width =>
+            Put (Target, Pos, Limit, Half_Marker, Ok);
+            Put16 (Target, Pos, Limit, U16 (Rec.Extent mod U16_Modulus), Ok);
+         when Word_Width =>
+            Put (Target, Pos, Limit, Word_Marker, Ok);
+            Put32 (Target, Pos, Limit, Rec.Extent, Ok);
+      end case;
       Put_Bytes (Target, Pos, Limit, Pool, Big (Rec.Value), Big (Rec.Extent), Ok);
    end Write_Counted;
 

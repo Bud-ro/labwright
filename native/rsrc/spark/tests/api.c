@@ -176,10 +176,12 @@ static lw_doc *round_trip(buf image) {
 static const uint8_t all_forms_head[] = {
     0x10, 0x53, 0x02, 0xfe, 0x01, 0x23, 0xfd, 0x00, 0x05, 0x24, 0x01, 0x7f, 0x44, 0x02, 0x12, 0x34, 0x65, 0x03,
     0x01, 0x02, 0x03, 0x86, 0x04, 0x01, 0x02, 0x03, 0x04, 0x04, 0x05, 0xe5, 0x06, 0x05, 0x07, 0xc4, 0x2d, 0x02,
-    0xaa, 0xbb, 0xc4, 0x22, 0xff, 0x00, 0x01, 0xcc, 0xc5, 0x10, 0xff};
+    0xaa, 0xbb, 0xc4, 0x22, 0xff, 0x00, 0x01, 0xcc, 0xc5, 0x10, 0xff, 0x00, 0xff};
+
+static const uint8_t all_forms_word[] = {0xc6, 0x11, 0xfe, 0x00, 0x00, 0x01, 0x00};
 
 static const uint8_t all_forms_tail[] = {
-    0xc6, 0x11, 0x00, 0x14, 0x19, 0x01, 0xfd, 0x00, 0x07, 0x15, 0x4f, 0x01, 0xfd, 0x80, 0x00, 0x00, 0x00, 0x00,
+    0x14, 0x19, 0x01, 0xfd, 0x00, 0x07, 0x15, 0x4f, 0x01, 0xfd, 0x80, 0x00, 0x00, 0x00, 0x00,
     0x09, 0x16, 0x50, 0x01, 0xfd, 0x80, 0x00, 0x00, 0x01, 0x00, 0x00, 0x11, 0x2b, 0x02, 0xfb, 0x00, 0x01, 0x00,
     0x02, 0x12, 0x30, 0x03, 0xfe, 0x00, 0x01, 0xfd, 0x00, 0x02, 0xfd, 0x80, 0x00, 0x00, 0x02, 0x00, 0x00, 0x10,
     0x31, 0x00, 0xfb, 0x08, 0x31, 0x0a, 0x30, 0x09, 0x2b, 0x00, 0x00, 0x10, 0x77, 0x1d, 0x01, 0x10, 0x60, 0x02,
@@ -191,6 +193,10 @@ static buf all_forms(void) {
   uint8_t dd[255];
   memset(dd, 0xdd, sizeof dd);
   put(&b, dd, sizeof dd);
+  put(&b, all_forms_word, sizeof all_forms_word);
+  uint8_t ee[256];
+  memset(ee, 0xee, sizeof ee);
+  put(&b, ee, sizeof ee);
   put(&b, all_forms_tail, sizeof all_forms_tail);
   return b;
 }
@@ -218,6 +224,7 @@ static void every_record_form(void) {
   EXPECT(r[8].form & FORM_OPCODE);
   EXPECT(r[9].form & FORM_LONG_LENGTH);
   EXPECT(!(r[10].form & FORM_LONG_LENGTH) && r[10].extent == 255);
+  EXPECT((r[11].form & FORM_LONG_LENGTH) && r[11].extent == 256);
   EXPECT(r[13].form & FORM_WIDE_OID);
   EXPECT(!(r[14].form & FORM_WIDE_OID) && r[14].value == 0x10000);
   EXPECT(r[15].form & FORM_SHORT_LIST);
@@ -955,6 +962,74 @@ static void diagram_tables(void) {
   free(body.p);
 }
 
+enum { CLASS_ROOT = 0x7e, CLASS_FRAME = 0x1b, CLASS_WIRE = 0x1d, CLASS_HOLDER = 0x15, CLASS_CONSTANT = 0x13 };
+enum { TYPE_DESC_INDEX = 0x13a, CONST_VALUE = 0x26c, MAX_BYTE_LENGTH = 0xfd, HALF_MARKER = 0xff };
+
+static void open_object(buf *b, uint16_t code, uint16_t oid) {
+  const uint8_t r[] = {0x10, 0x01, 0x02, 0xfe, code >> 8, code & 0xff, 0xfd, oid >> 8, oid & 0xff};
+  put(b, r, sizeof r);
+}
+
+static void close_object(buf *b) {
+  const uint8_t r[] = {0x08, 0x01};
+  put(b, r, sizeof r);
+}
+
+static void array_constant(buf *b, uint16_t oid, const uint8_t *value, size_t len) {
+  open_object(b, CLASS_WIRE, oid);
+  open_object(b, CLASS_HOLDER, oid + 1);
+  open_object(b, CLASS_CONSTANT, oid + 2);
+  const uint8_t index[] = {0x24 + (TYPE_DESC_INDEX >> 8), TYPE_DESC_INDEX & 0xff, 2};
+  put(b, index, sizeof index);
+  const uint8_t head[] = {0xc4 + (CONST_VALUE >> 8), CONST_VALUE & 0xff};
+  put(b, head, sizeof head);
+  if (len <= MAX_BYTE_LENGTH) {
+    const uint8_t n = (uint8_t)len;
+    put(b, &n, 1);
+  } else {
+    const uint8_t n[] = {HALF_MARKER, len >> 8, len & 0xff};
+    put(b, n, sizeof n);
+  }
+  put(b, value, len);
+  close_object(b);
+  close_object(b);
+  close_object(b);
+}
+
+static void rowless_arrays(void) {
+  static const uint8_t vctp[] = {0, 0, 0, 2, 0, 5, 0x00, 0x05, 0x00, 0, 12, 0x00, 0x40, 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0,
+                                 0, 2, 0, 0, 0, 1};
+  static const uint8_t dthp[] = {0, 2, 0, 1};
+  enum { MANY = LW_CONSTANT_ELEMENT_ROWS_MAX + 1 };
+  static uint8_t big[4 + MANY];
+  memset(big, 7, sizeof big);
+  set_be32(big, MANY);
+  static const uint8_t small[] = {0, 0, 0, 2, 1, 2};
+  buf h = {0};
+  open_object(&h, CLASS_ROOT, 1);
+  open_object(&h, CLASS_FRAME, 2);
+  array_constant(&h, 40, big, sizeof big);
+  array_constant(&h, 44, small, sizeof small);
+  close_object(&h);
+  close_object(&h);
+  buf body = heap_body(h.p, h.len);
+  section s[] = {{"VCTP", 0, NULL, vctp, sizeof vctp}, {"DTHP", 0, NULL, dthp, sizeof dthp}, {"BDHb", 0, NULL, body.p, body.len}};
+  buf img = build((image){s, 3, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = round_trip(img);
+  if (d) {
+    uint32_t nk = 0;
+    const lw_constant *k = lw_rows(d, LW_T_CONSTANT, &nk);
+    EXPECT(nk == 4);
+    EXPECT(k[0].kind == LW_CONSTANT_ARRAY && k[0].integer == MANY && k[0].elements_count == 0 && k[0].raw.len == sizeof big);
+    EXPECT(k[1].kind == LW_CONSTANT_ARRAY && k[1].integer == 2 && k[1].elements_count == 2 &&
+           k[k[1].elements_first + 1].integer == 2);
+  }
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+  free(h.p);
+}
+
 int main(void) {
   every_record_form();
   compressed_sections();
@@ -972,6 +1047,7 @@ int main(void) {
   utf8_texts();
   bare_tag_store();
   diagram_tables();
+  rowless_arrays();
   printf("api checks %d  failures %d\n", checks, failures);
   return failures != 0;
 }

@@ -18,6 +18,13 @@ const int _wordMask = 0xffffffff;
 const int _fourccBytes = 4;
 const int _byteBits = 8;
 const int _byteMask = 0xff;
+const int _dimensionBytes = 4;
+const Map<int, int> _numberSizes = {
+  LwTypeCodes.i8: 1, LwTypeCodes.u8: 1, LwTypeCodes.enumU8: 1, //
+  LwTypeCodes.i16: 2, LwTypeCodes.u16: 2, LwTypeCodes.enumU16: 2, //
+  LwTypeCodes.i32: 4, LwTypeCodes.u32: 4, LwTypeCodes.enumU32: 4, LwTypeCodes.sgl: 4, //
+  LwTypeCodes.i64: 8, LwTypeCodes.u64: 8, LwTypeCodes.dbl: 8,
+};
 
 extension type const LwSpan(int bits) {
   const LwSpan.of(int at, int len) : bits = at << _wordBits | len;
@@ -228,6 +235,36 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
   }
 
   Uint8List bytes(LwSpan span) => Uint8List.sublistView(_pool, span.at, span.at + span.len);
+
+  /// The numbers of an array constant given no rows for its elements, read from its raw bytes after its
+  /// dimensions; null for any other constant, and for an array of booleans.
+  List<num>? rowlessArrayNumbers(int row) {
+    final c = constants;
+    if (LwConstantKind.of(c.kind(row)) != LwConstantKind.array || c.elementsCount(row) != 0 || c.integer(row) == 0) {
+      return null;
+    }
+    final element = typeViews.element(c.type(row));
+    if (element == lwNone) return null;
+    final code = types.code(typeViews.resolved(element));
+    final size = _numberSizes[code];
+    if (size == null) return null;
+    final raw = c.raw(row);
+    final data = ByteData.sublistView(_pool, raw.at + _dimensionBytes * c.dimsCount(row), raw.at + raw.len);
+    return [
+      for (var i = 0; i < c.integer(row); i++)
+        switch (code) {
+          LwTypeCodes.sgl => data.getFloat32(i * size),
+          LwTypeCodes.dbl => data.getFloat64(i * size),
+          LwTypeCodes.i8 => data.getInt8(i * size),
+          LwTypeCodes.i16 => data.getInt16(i * size),
+          LwTypeCodes.i32 => data.getInt32(i * size),
+          LwTypeCodes.i64 || LwTypeCodes.u64 => data.getInt64(i * size),
+          LwTypeCodes.u16 || LwTypeCodes.enumU16 => data.getUint16(i * size),
+          LwTypeCodes.u32 || LwTypeCodes.enumU32 => data.getUint32(i * size),
+          _ => data.getUint8(i * size),
+        },
+    ];
+  }
 
   LwUtf8TextRows? _utf8;
 

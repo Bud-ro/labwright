@@ -21,15 +21,17 @@ package Stored_Laws is
    Pins_Deviations_By_Rule : constant String :=
      "reserved_words=28;descriptor_word16=1876;type_length=38846";
    Pins_Faults_By_Reason : constant String :=
-     "heap_unknown_lead=39;heap_close_mismatch=2;link_undecoded=3;data_space_no_context=1;declared_undecoded=79";
+     "link_undecoded=3;data_space_no_context=1;declared_undecoded=79";
    Pins_Records_By_Shape : constant String :=
-     "record_object=6136822;record_list=6298829;record_number=24623315;record_bytes=4590290" &
-     ";record_reference=3120464;record_token=49";
+     "record_object=6153726;record_list=6316996;record_number=24691192;record_bytes=4602220" &
+     ";record_reference=3128221";
    Pins_Record_Forms : constant String :=
-     "form_long_length=6;form_wide_oid=4;form_unclosed=306;form_opcode=3169160" &
-     ";form_flag_set=25756;form_short_list=2542265";
+     "form_wide_oid=4;form_opcode=3177299;form_flag_set=25853;form_short_list=2549640";
+   Pins_Counted_Length_Widths : constant String :=
+     "0x10019=15536;0x10020=2;0x10022=915;0x1002e=2093;0x100fa=23;0x10117=4;0x1017c=12;0x1025a=168" &
+     ";0x1025d=51;0x1026c=436;0x2001f=4;0x2025a=15;0x2026c=40";
    Pins_Items_By_Kind : constant String :=
-     "item_number=6298829;item_number_fa=19368";
+     "item_number=6316996;item_number_fa=19386";
    Pins_Type_Shapes : constant String :=
      "type_empty=100962;type_numeric=129362;type_enum=17676;type_string=98232;type_array=44060" &
      ";type_cluster=161913;type_function=48818;type_measure=1930;type_refnum=62845" &
@@ -42,21 +44,20 @@ package Stored_Laws is
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=723;deviation=40750;word=5469195;text=436312;heap=20134" &
-     ";record=44769769;item=6318197;type_pool=34548;type=777070;type_map=10818" &
-     ";type_map_entry=567037;heap_types=10147;data_space=5530;data_slot=64432;link_list=35969" &
-     ";link=107371;link_part=1176639;text_block=18905;number_block=88421;number_record=432175;digest=23460" &
-     ";version=32029;save_record=10147;history=10147;font_table=10147;font=52011;type_ref=25215" &
-     ";icon=26561;image=19003;picture=19903;picture_chunk=55201;code=10341;tag_store=9274" &
-     ";tag_entry=22070;variant=23440;print=4122;metafile=11;metafile_record=228;text_record=6338;fault=124" &
-     ";object=6136822;reference=3120464;node=294632;terminal=1654586;wire=479855;wire_end=1011003;wire_segment=940373" &
-     ";structure=28979;frame=69176;case_range=41543;constant=177271;control=51413;draw=1305759;derived_word=8303" &
-     ";derived_text=586272;link_name=107371;link_path=146479;type_view=777070" &
-     ";type_member=1552458;pane_slot=121925;summary=10217;utf8_text=4346;coverage=392511;object_text=456984" &
-     ";label=525337;text_run=167553";
+     "file=10217;section=392511;opaque=723;deviation=40750;word=5469195;text=436312;heap=20134;record=44892355" &
+     ";item=6336382;type_pool=34548;type=777070;type_map=10818;type_map_entry=567037;heap_types=10147" &
+     ";data_space=5530;data_slot=64432;link_list=35969;link=107371;link_part=1176639;text_block=18905" &
+     ";number_block=88421;number_record=432175;digest=23460;version=32029;save_record=10147;history=10147" &
+     ";font_table=10147;font=52011;type_ref=25215;icon=26561;image=19003;picture=19903;picture_chunk=55201" &
+     ";code=10341;tag_store=9274;tag_entry=22070;variant=23440;print=4122;metafile=11;metafile_record=228" &
+     ";text_record=6338;fault=83;object=6153726;reference=3128221;node=295515;terminal=1659376;wire=481261" &
+     ";wire_end=1013886;wire_segment=943016;structure=29015;frame=69413;case_range=41797;constant=465764" &
+     ";control=51506;draw=1306706;derived_word=8813;derived_text=586312;link_name=107371;link_path=146479" &
+     ";type_view=777070;type_member=1552458;pane_slot=121925;summary=10217;utf8_text=4347;coverage=392511" &
+     ";object_text=457706;label=526525;text_run=168365";
    Pins_Catalogue_Rows : constant String :=
      "tag=113;class=246;attribute=169;type_code=58;link_kind=52;refnum_kind=29;measure_flavour=19" &
-     ";primitive=228;primitive_terminal=1717;rule=26;enum=419";
+     ";primitive=228;primitive_terminal=1717;rule=26;enum=420";
    Pins_Held_Type_Codes : constant String :=
      "0x6270=4413;0x6300=1808;0x6302=541;0x6303=5353;0x6304=27;0x6305=108;0x6306=87;0x6307=1035;0x6308=48" &
      ";0x6309=35;0x630a=2209;0x630b=16;0x630d=12;0x6315=1;0x6316=152;0x6317=20;0x631a=17;0x6321=2882" &

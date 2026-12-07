@@ -113,9 +113,14 @@ package body Lw.Heap_Lemmas is
             Head_Join (B1, A1, B2, A2, Pair_Len + Big (Rec.Extent));
          when Counted =>
             Head := Counted_Head_Len (Rec);
-            if Escaped (Rec) then
-               Be16_Determined (B1, A1 + Counted_Head, B2, A2 + Counted_Head);
-            end if;
+            case Length_Width_Of (Rec) is
+               when Byte_Width =>
+                  null;
+               when Half_Width =>
+                  Be16_Determined (B1, A1 + Counted_Head, B2, A2 + Counted_Head);
+               when Word_Width =>
+                  Be32_Determined (B1, A1 + Counted_Head, B2, A2 + Counted_Head);
+            end case;
             Head_Join (B1, A1, B2, A2, Head);
             pragma Assert (Same (B1, A1 + Head, B2, A2 + Head, Big (Rec.Extent)));
             Join (B1, A1, B2, A2, Head, Big (Rec.Extent));

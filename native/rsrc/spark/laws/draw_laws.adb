@@ -114,8 +114,8 @@ package body Draw_Laws is
        Statement => S ("the bounded objects with no draw row, by role, equal the pinned table"),
        Needs => Tables ([T_Object, T_Draw]), Check => Bounded_Objects_Drawn'Access, Key => Enum_Key,
        Key_Enum => S ("lw_class_role"),
-       Pins => S ("role_unknown=1383;role_root=10067;role_structure=28248;role_node=66229;role_terminal=294607" &
-                  ";role_terminal_cluster=143104;role_wire=39301;role_decoration=196037;role_pane=1" &
-                  ";role_container=295;role_part=595212"), others => <>)];
+       Pins => S ("role_unknown=1384;role_root=10067;role_structure=28426;role_node=66642;role_terminal=296882" &
+                  ";role_terminal_cluster=143359;role_wire=39538;role_decoration=197351;role_pane=1" &
+                  ";role_container=296;role_part=595988"), others => <>)];
 
 end Draw_Laws;

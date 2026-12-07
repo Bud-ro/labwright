@@ -231,9 +231,9 @@ fn selectorLabelsMatch(ctx: *Ctx) void {
 
 pub const laws = [_]law.Law{
     .{ .name = "selector_labels_match", .statement = "the selector values of a case structure's shown frame read as its selector label; the agreements by kind, boolean 0, error 1, number 2, text 3, equal the pinned table", .needs = &.{ .structure, .frame, .case_range }, .check = selectorLabelsMatch, .pins = &.{
-        .{ .key = "0", .count = 7874 },
+        .{ .key = "0", .count = 7887 },
         .{ .key = "1", .count = 3777 },
         .{ .key = "2", .count = 1394 },
-        .{ .key = "3", .count = 1209 },
+        .{ .key = "3", .count = 1214 },
     } },
 };

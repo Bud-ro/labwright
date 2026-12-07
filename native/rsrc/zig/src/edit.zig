@@ -435,9 +435,7 @@ fn recordForm(rec: rows.Record, items: []const rows.Item, pool_len: usize) ?[]co
             if (page > heap.max_number_page) return "id";
             if (form.opcode != (page == 0)) return "form";
             if (@as(u64, rec.value) + rec.extent > pool_len) return "value";
-            if (page == 1 and (rec.extent > heap.escaped_len or form.long_length)) return "extent";
-            if (rec.extent > heap.max_escaped) return "extent";
-            if (form.long_length and rec.extent >= heap.escaped_len) return "form";
+            if (form.long_length and heap.LengthWidth.needed(rec.extent) == .word) return "form";
         },
         .reference => {
             if (rec.extent != 0) return "extent";

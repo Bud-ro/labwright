@@ -270,7 +270,9 @@ fn constantElementsOwned(ctx: *Ctx) void {
             c.LW_CONSTANT_ARRAY => {
                 var product: u64 = if (x.dims_count != 0) 1 else 0;
                 for (words[x.dims_first..][0..x.dims_count]) |w| product *= w.value;
-                if (product != x.elements_count) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements_count, product });
+                if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
+                const rowless = product > c.LW_CONSTANT_ELEMENT_ROWS_MAX and elementSize(ctx, x.type) != null;
+                if (x.elements_count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements_count, product });
                 const element = if (x.type < views.len) views[x.type].element else law.none;
                 for (k[x.elements_first..][0..x.elements_count], 0..) |e, j| {
                     if (e.type != element) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
@@ -322,6 +324,18 @@ fn numberSize(code: u8) ?u64 {
     };
 }
 
+const boolean_code = 0x21;
+
+fn elementSize(ctx: *Ctx, array_type: u32) ?u64 {
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    if (array_type >= views.len) return null;
+    const element = views[array_type].element;
+    if (element >= views.len) return null;
+    const code = types[views[element].resolved].code;
+    return if (code == boolean_code) boolean_len else numberSize(code);
+}
+
 fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
     if (depth > max_depth) return null;
     const types = ctx.rows(.type);
@@ -335,6 +349,7 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
         c.LW_CONSTANT_REFNUM => return word_len,
         c.LW_CONSTANT_ARRAY, c.LW_CONSTANT_CLUSTER => {
             var at: u64 = x.raw.at + @as(u64, word_len) * x.dims_count;
+            if (x.kind == c.LW_CONSTANT_ARRAY and x.elements_count == 0 and x.integer != 0) return @as(u64, word_len) * x.dims_count + @as(u64, @intCast(x.integer)) * (elementSize(ctx, x.type) orelse return null);
             for (k[x.elements_first..][0..x.elements_count]) |e| {
                 if (e.raw.at != at) return null;
                 const n = valueLen(ctx, k, e, depth + 1) orelse return null;
@@ -344,6 +359,21 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
             return at - x.raw.at;
         },
         else => return null,
+    }
+}
+
+fn arrayElementsInRaw(ctx: *Ctx) void {
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    for (ctx.rows(.constant), 0..) |x, i| {
+        if (x.kind != c.LW_CONSTANT_ARRAY or x.elements_count != 0 or x.integer == 0) continue;
+        const size = elementSize(ctx, x.type) orelse {
+            ctx.fail(.constant, @intCast(i), "{d} elements of no fixed size and no rows", .{x.integer});
+            continue;
+        };
+        const n = @as(u64, word_len) * x.dims_count + @as(u64, @intCast(x.integer)) * size;
+        if (x.raw.len != n) ctx.fail(.constant, @intCast(i), "{d} bytes hold {d} elements of {d} bytes", .{ x.raw.len, x.integer, size });
+        ctx.count(types[views[views[x.type].element].resolved].code, 1);
     }
 }
 
@@ -560,50 +590,50 @@ pub const laws = [_]law.Law{
     .{ .name = "wire_ends_owned", .statement = "every wire end names its wire, an object of its oid and a terminal of a node on that object, and a wire's source is one of its ends", .needs = &.{ .wire, .wire_end, .terminal, .object }, .check = wireEndsOwned },
     .{ .name = "wire_segments_placed", .statement = "a wire has segments exactly when it has a route, every segment is horizontal or vertical, and an end's drawn point is a segment of its own wire", .needs = &.{ .wire, .wire_end, .wire_segment }, .check = wireSegmentsPlaced },
     .{ .name = "constant_bodies_beside_labels", .statement = "an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count", .needs = &.{ .object, .label, .draw }, .check = constantBodiesBesideLabels, .key = .hex, .pins = &.{
-        .{ .key = "0x0", .count = 4356 },
+        .{ .key = "0x0", .count = 4352 },
     } },
     .{ .name = "wire_fidelities", .statement = "the number of wires of each route fidelity equals the pinned table", .needs = &.{.wire}, .check = wireFidelities, .key = .enumeration, .key_enum = "lw_route_fidelity", .pins = &.{
-        .{ .key = "route_none", .count = 24946 },
-        .{ .key = "route_walked", .count = 173810 },
-        .{ .key = "route_closed", .count = 275817 },
-        .{ .key = "route_stub", .count = 5282 },
+        .{ .key = "route_none", .count = 24985 },
+        .{ .key = "route_walked", .count = 174210 },
+        .{ .key = "route_closed", .count = 276777 },
+        .{ .key = "route_stub", .count = 5289 },
     } },
     .{ .name = "wire_end_placements", .statement = "the number of wire ends of each placement equals the pinned table", .needs = &.{.wire_end}, .check = wireEndPlacements, .key = .enumeration, .key_enum = "lw_end_placement", .pins = &.{
-        .{ .key = "end_none", .count = 55764 },
-        .{ .key = "end_route", .count = 863138 },
-        .{ .key = "end_face", .count = 46571 },
-        .{ .key = "end_centre", .count = 32321 },
+        .{ .key = "end_none", .count = 55850 },
+        .{ .key = "end_route", .count = 865431 },
+        .{ .key = "end_face", .count = 46937 },
+        .{ .key = "end_centre", .count = 32445 },
         .{ .key = "end_closing", .count = 2645 },
-        .{ .key = "end_stub_straight", .count = 8944 },
-        .{ .key = "end_stub_bent", .count = 1620 },
+        .{ .key = "end_stub_straight", .count = 8954 },
+        .{ .key = "end_stub_bent", .count = 1624 },
     } },
     .{ .name = "wire_type_codes", .statement = "the number of wires recording each type code equals the pinned table", .needs = &.{.wire}, .check = wireTypeCodes, .key = .hex, .pins = &.{
         .{ .key = "0x0", .count = 23 },
         .{ .key = "0x1", .count = 219 },
         .{ .key = "0x2", .count = 10467 },
-        .{ .key = "0x3", .count = 39676 },
+        .{ .key = "0x3", .count = 39714 },
         .{ .key = "0x4", .count = 592 },
-        .{ .key = "0x5", .count = 4646 },
-        .{ .key = "0x6", .count = 10391 },
-        .{ .key = "0x7", .count = 14958 },
-        .{ .key = "0x8", .count = 3641 },
+        .{ .key = "0x5", .count = 4647 },
+        .{ .key = "0x6", .count = 10393 },
+        .{ .key = "0x7", .count = 14978 },
+        .{ .key = "0x8", .count = 3643 },
         .{ .key = "0x9", .count = 493 },
-        .{ .key = "0xa", .count = 12383 },
+        .{ .key = "0xa", .count = 12419 },
         .{ .key = "0xb", .count = 312 },
         .{ .key = "0xc", .count = 16 },
         .{ .key = "0xd", .count = 118 },
         .{ .key = "0xe", .count = 3 },
-        .{ .key = "0x21", .count = 43617 },
-        .{ .key = "0x30", .count = 93036 },
-        .{ .key = "0x32", .count = 15284 },
-        .{ .key = "0x33", .count = 886 },
+        .{ .key = "0x21", .count = 43673 },
+        .{ .key = "0x30", .count = 93536 },
+        .{ .key = "0x32", .count = 15390 },
+        .{ .key = "0x33", .count = 931 },
         .{ .key = "0x37", .count = 1844 },
-        .{ .key = "0x50", .count = 137879 },
-        .{ .key = "0x51", .count = 10320 },
-        .{ .key = "0x53", .count = 4345 },
-        .{ .key = "0x54", .count = 1435 },
+        .{ .key = "0x50", .count = 138400 },
+        .{ .key = "0x51", .count = 10326 },
+        .{ .key = "0x53", .count = 4350 },
+        .{ .key = "0x54", .count = 1438 },
         .{ .key = "0x5f", .count = 29 },
-        .{ .key = "0x70", .count = 66077 },
+        .{ .key = "0x70", .count = 66142 },
         .{ .key = "0x71", .count = 6119 },
         .{ .key = "0x73", .count = 59 },
         .{ .key = "0x74", .count = 262 },
@@ -616,68 +646,72 @@ pub const laws = [_]law.Law{
     .{ .name = "case_range_counts_stated", .statement = "the selectNRightType of a case structure counts the selector ranges of its frames", .needs = &.{ .structure, .frame, .object, .record, .attribute }, .check = caseRangeCountsStated },
     .{ .name = "node_kinds_link", .statement = "a structure, constant or panel terminal names the row it stands for, a border node names a terminal on a border or, when no terminal lies on it, none, and a control's diagram terminal names it back", .needs = &.{ .node, .structure, .constant, .control, .terminal }, .check = nodeKindsLink },
     .{ .name = "node_kinds", .statement = "the number of nodes of each kind equals the pinned table", .needs = &.{.node}, .check = nodeKinds, .key = .enumeration, .key_enum = "lw_node_kind", .pins = &.{
-        .{ .key = "node_other", .count = 44322 },
-        .{ .key = "node_primitive", .count = 53398 },
-        .{ .key = "node_sub_vi", .count = 52023 },
-        .{ .key = "node_structure", .count = 28979 },
-        .{ .key = "node_constant", .count = 61872 },
-        .{ .key = "node_foreign_call", .count = 1231 },
-        .{ .key = "node_panel_terminal", .count = 50480 },
+        .{ .key = "node_other", .count = 44510 },
+        .{ .key = "node_primitive", .count = 53515 },
+        .{ .key = "node_sub_vi", .count = 52138 },
+        .{ .key = "node_structure", .count = 29015 },
+        .{ .key = "node_constant", .count = 62272 },
+        .{ .key = "node_foreign_call", .count = 1233 },
+        .{ .key = "node_panel_terminal", .count = 50505 },
         .{ .key = "node_border", .count = 2194 },
         .{ .key = "node_xnode", .count = 133 },
     } },
     .{ .name = "structure_kinds", .statement = "the number of structures of each kind equals the pinned table", .needs = &.{.structure}, .check = structureKinds, .key = .enumeration, .key_enum = "lw_structure_kind", .pins = &.{
-        .{ .key = "structure_for", .count = 5972 },
+        .{ .key = "structure_for", .count = 5986 },
         .{ .key = "structure_while", .count = 2032 },
-        .{ .key = "structure_case", .count = 16708 },
+        .{ .key = "structure_case", .count = 16725 },
         .{ .key = "structure_stacked_sequence", .count = 498 },
-        .{ .key = "structure_flat_sequence", .count = 805 },
-        .{ .key = "structure_disable", .count = 1465 },
+        .{ .key = "structure_flat_sequence", .count = 808 },
+        .{ .key = "structure_disable", .count = 1467 },
         .{ .key = "structure_event", .count = 532 },
         .{ .key = "structure_timed_loop", .count = 6 },
         .{ .key = "structure_in_place", .count = 960 },
         .{ .key = "structure_math_script", .count = 1 },
     } },
     .{ .name = "terminal_roles", .statement = "the number of terminals of each role equals the pinned table", .needs = &.{.terminal}, .check = terminalRoles, .key = .enumeration, .key_enum = "lw_terminal_role", .pins = &.{
-        .{ .key = "terminal_plain", .count = 1088160 },
-        .{ .key = "terminal_tunnel", .count = 435813 },
-        .{ .key = "terminal_shift_left", .count = 15469 },
-        .{ .key = "terminal_shift_right", .count = 15358 },
-        .{ .key = "terminal_iteration", .count = 8006 },
-        .{ .key = "terminal_count", .count = 11943 },
-        .{ .key = "terminal_loop_condition", .count = 2704 },
-        .{ .key = "terminal_tunnel_condition", .count = 1390 },
-        .{ .key = "terminal_selector", .count = 59296 },
-        .{ .key = "terminal_sequence_tunnel", .count = 11891 },
+        .{ .key = "terminal_plain", .count = 1091193 },
+        .{ .key = "terminal_tunnel", .count = 437255 },
+        .{ .key = "terminal_shift_left", .count = 15474 },
+        .{ .key = "terminal_shift_right", .count = 15362 },
+        .{ .key = "terminal_iteration", .count = 8024 },
+        .{ .key = "terminal_count", .count = 11972 },
+        .{ .key = "terminal_loop_condition", .count = 2708 },
+        .{ .key = "terminal_tunnel_condition", .count = 1392 },
+        .{ .key = "terminal_selector", .count = 59529 },
+        .{ .key = "terminal_sequence_tunnel", .count = 11911 },
         .{ .key = "terminal_frame_tunnel", .count = 2752 },
         .{ .key = "terminal_in_place_array", .count = 652 },
         .{ .key = "terminal_in_place_index", .count = 198 },
         .{ .key = "terminal_in_place_element", .count = 954 },
     } },
     .{ .name = "constant_kinds", .statement = "the number of constants of each kind equals the pinned table", .needs = &.{.constant}, .check = constantKinds, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
-        .{ .key = "constant_undecoded", .count = 2587 },
-        .{ .key = "constant_integer", .count = 92812 },
-        .{ .key = "constant_float", .count = 9829 },
-        .{ .key = "constant_boolean", .count = 21707 },
-        .{ .key = "constant_text", .count = 31660 },
+        .{ .key = "constant_undecoded", .count = 2612 },
+        .{ .key = "constant_integer", .count = 72169 },
+        .{ .key = "constant_float", .count = 317837 },
+        .{ .key = "constant_boolean", .count = 21730 },
+        .{ .key = "constant_text", .count = 31965 },
         .{ .key = "constant_path", .count = 1432 },
-        .{ .key = "constant_array", .count = 6816 },
-        .{ .key = "constant_cluster", .count = 8301 },
-        .{ .key = "constant_refnum", .count = 1989 },
+        .{ .key = "constant_array", .count = 7324 },
+        .{ .key = "constant_cluster", .count = 8567 },
+        .{ .key = "constant_refnum", .count = 1990 },
         .{ .key = "constant_timestamp", .count = 138 },
     } },
     .{ .name = "typed_path_constants", .statement = "a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path; the typed path constants equal the pinned count", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = typedPathConstants, .key = .hex, .pins = &.{
         .{ .key = "0x0", .count = 1432 },
     } },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
-    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type_view, .type_member }, .check = constantElementsOwned },
+    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member }, .check = constantElementsOwned },
+    .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size; how many there are, by element type code, equals the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw, .key = .hex, .pins = &.{
+        .{ .key = "0x5", .count = 38 },
+        .{ .key = "0xa", .count = 18 },
+    } },
     .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
-        .{ .key = "constant_integer", .count = 3319 },
+        .{ .key = "constant_integer", .count = 3323 },
         .{ .key = "constant_float", .count = 366 },
-        .{ .key = "constant_text", .count = 1975 },
+        .{ .key = "constant_text", .count = 1977 },
         .{ .key = "constant_array", .count = 2169 },
         .{ .key = "constant_cluster", .count = 2157 },
-        .{ .key = "constant_refnum", .count = 1248 },
+        .{ .key = "constant_refnum", .count = 1249 },
         .{ .key = "constant_timestamp", .count = 49 },
     } },
     .{ .name = "constant_timestamps_dated", .statement = "a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100; the zero (0) and dated (1) timestamps equal the pinned counts", .needs = &.{.constant}, .check = constantTimestampsDated, .expect = .{ .documents = 1, .violations = 1, .reason = "one timestamp of -32400 s, nine hours before the zero, in a snippet of NI XNET frame timing" }, .pins = &.{
