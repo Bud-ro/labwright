@@ -58,7 +58,7 @@ is
              when others => (Undecoded_Field, 0, T_Type_Pool)),
         when T_Type =>
           (case K is
-             when 1 => (Undecoded_Field, 36, T_Type),
+             when 1 => (Undecoded_Field, 48, T_Type),
              when others => (Undecoded_Field, 0, T_Type)),
         when T_Heap_Types =>
           (case K is

@@ -14,6 +14,7 @@ fn codeIs(code: ?u8, want: Code) bool {
 
 const error_cluster_members = 3;
 const held_shift = 8;
+const pattern_shift = 16;
 
 fn heapTypesDecoded(ctx: *Ctx) void {
     for (ctx.rows(.heap_types), 0..) |h, i| {
@@ -294,6 +295,35 @@ fn typeIndexCounts(ctx: *Ctx) void {
     }
 }
 
+fn functionTrailers(ctx: *Ctx) void {
+    for (ctx.rows(.type), 0..) |t, i| {
+        if (t.shape != c.LW_TYPE_FUNCTION) continue;
+        if (t.c == 0) ctx.fail(.type, @intCast(i), "a trailer of {d} bytes not read", .{t.rest.len});
+        ctx.count(t.c, 1);
+    }
+}
+
+fn functionPatterns(ctx: *Ctx) void {
+    for (ctx.rows(.type)) |t| {
+        if (t.shape == c.LW_TYPE_FUNCTION and t.c != 0) ctx.count(@as(u64, t.b) << pattern_shift | t.words_count, 1);
+    }
+}
+
+const ListLength = enum(u64) { empty, one_more_than_parameters, other };
+
+fn listLengthName(v: u64) []const u8 {
+    return @tagName(@as(ListLength, @fromBackingInt(v)));
+}
+
+fn functionTrailerLists(ctx: *Ctx) void {
+    for (ctx.rows(.type)) |t| {
+        if (t.shape != c.LW_TYPE_FUNCTION or t.c == 0) continue;
+        const bytes = t.extra_count - t.words_count;
+        const length: ListLength = if (bytes == 0) .empty else if (bytes == t.words_count + 1) .one_more_than_parameters else .other;
+        ctx.count(@backingInt(length), 1);
+    }
+}
+
 fn refnumKindsCatalogued(ctx: *Ctx) void {
     const kinds = ctx.rows(.refnum_kind);
     const flavours = ctx.rows(.measure_flavour);
@@ -409,6 +439,71 @@ pub const laws = [_]law.Law{
         .{ .key = "0x1a04", .count = 15 },
         .{ .key = "0x1b02", .count = 1 },
         .{ .key = "0x7402", .count = 141 },
+    } },
+    .{ .name = "function_trailers", .statement = "the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body; the functions by the bytes of their flag words equal the pinned table", .needs = &.{.type}, .check = functionTrailers, .pins = &.{
+        .{ .key = "2", .count = 974 },
+        .{ .key = "4", .count = 47844 },
+    } },
+    .{ .name = "function_patterns", .statement = "the functions by the half-word after their trailer's flag half-word and their number of parameters, that half-word in the upper 16 bits, equal the pinned table", .needs = &.{.type}, .check = functionPatterns, .key = .hex, .pins = &.{
+        .{ .key = "0x1", .count = 914 },
+        .{ .key = "0x80002", .count = 525 },
+        .{ .key = "0x100003", .count = 151 },
+        .{ .key = "0x120003", .count = 70 },
+        .{ .key = "0x180003", .count = 6 },
+        .{ .key = "0x190003", .count = 199 },
+        .{ .key = "0x200004", .count = 117 },
+        .{ .key = "0x220004", .count = 1 },
+        .{ .key = "0x280004", .count = 461 },
+        .{ .key = "0x300004", .count = 3 },
+        .{ .key = "0x310004", .count = 441 },
+        .{ .key = "0x380005", .count = 20 },
+        .{ .key = "0x3a0005", .count = 29 },
+        .{ .key = "0x400005", .count = 12 },
+        .{ .key = "0x420005", .count = 18 },
+        .{ .key = "0x480006", .count = 5 },
+        .{ .key = "0x500006", .count = 422 },
+        .{ .key = "0x510006", .count = 1 },
+        .{ .key = "0x580007", .count = 113 },
+        .{ .key = "0x5a0007", .count = 6 },
+        .{ .key = "0x5b0007", .count = 45 },
+        .{ .key = "0x600008", .count = 940 },
+        .{ .key = "0x610008", .count = 24 },
+        .{ .key = "0x680009", .count = 48 },
+        .{ .key = "0x6e0009", .count = 1 },
+        .{ .key = "0x70000a", .count = 70 },
+        .{ .key = "0x78000c", .count = 29534 },
+        .{ .key = "0x800006", .count = 2 },
+        .{ .key = "0x820006", .count = 3 },
+        .{ .key = "0x880007", .count = 3 },
+        .{ .key = "0x8a0007", .count = 3 },
+        .{ .key = "0x900008", .count = 3 },
+        .{ .key = "0x980009", .count = 9 },
+        .{ .key = "0x9a0009", .count = 2 },
+        .{ .key = "0xa0000a", .count = 463 },
+        .{ .key = "0xa1000a", .count = 168 },
+        .{ .key = "0xa8000b", .count = 66 },
+        .{ .key = "0xb00009", .count = 69 },
+        .{ .key = "0xb30009", .count = 3 },
+        .{ .key = "0xc00007", .count = 32 },
+        .{ .key = "0xc80008", .count = 14 },
+        .{ .key = "0xd0000a", .count = 712 },
+        .{ .key = "0xe00008", .count = 3 },
+        .{ .key = "0xe20008", .count = 1 },
+        .{ .key = "0xe8000b", .count = 308 },
+        .{ .key = "0xea000b", .count = 87 },
+        .{ .key = "0xf00004", .count = 3 },
+        .{ .key = "0xf80005", .count = 18 },
+        .{ .key = "0xf90005", .count = 53 },
+        .{ .key = "0x1000006", .count = 3 },
+        .{ .key = "0x1020006", .count = 8 },
+        .{ .key = "0x1080010", .count = 3496 },
+        .{ .key = "0x1100014", .count = 8693 },
+        .{ .key = "0x118001c", .count = 417 },
+    } },
+    .{ .name = "function_trailer_lists", .statement = "the functions by the length of the byte list that ends their trailer, against their number of parameters, equal the pinned table", .needs = &.{.type}, .check = functionTrailerLists, .key = .named, .key_name = listLengthName, .pins = &.{
+        .{ .key = "empty", .count = 40902 },
+        .{ .key = "one_more_than_parameters", .count = 7870 },
+        .{ .key = "other", .count = 46 },
     } },
     .{ .name = "refnum_kinds_catalogued", .statement = "every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavour }, .check = refnumKindsCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },

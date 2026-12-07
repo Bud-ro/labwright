@@ -80,6 +80,9 @@ is
    Clients_Present : constant := 1;
    Refnum_Count_At : constant := 2;
    Refnum_Clients_At : constant := 4;
+   Trailer_Flags_At : constant := 0;
+   Trailer_Pattern_At : constant := 2;
+   Trailer_Len : constant := 4;
 
    function Pascal_Padded (Len : Big) return Big is (1 + Len + (1 + Len) mod 2) with
      Pre => Len in 0 .. Max_Pascal;

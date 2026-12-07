@@ -431,7 +431,11 @@ typedef enum lw_type_shape {
   LW_TYPE_STRING,         /* a: the maximum length, UINT32_MAX when unbounded */
   LW_TYPE_ARRAY,          /* a: type index of the element. words: one size per dimension */
   LW_TYPE_CLUSTER,        /* words: type index of each member */
-  LW_TYPE_FUNCTION,       /* words: type index of each parameter. rest: its trailer */
+  LW_TYPE_FUNCTION,       /* words: type index of each parameter. a: the trailer's flag half-word. b: the half-word
+                             after it, of which each value goes with one number of parameters. c: the bytes of each
+                             parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra:
+                             each parameter's flag word, then one word per byte of the counted list that ends the
+                             trailer; the roles of those flags and bytes are not known */
   LW_TYPE_MEASURE,        /* a: the flavour, key of LW_T_MEASURE_FLAVOUR */
   LW_TYPE_REFNUM,         /* a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type
                              index of each client. texts: the qualified name of the class, for a class instance. rest */
@@ -459,10 +463,13 @@ typedef struct lw_type {
   lw_span label;          /* text */
   uint32_t a;             /* by shape */
   uint32_t b;             /* by shape */
+  uint32_t c;             /* by shape */
   uint32_t words_first;   /* rows of LW_T_WORD, by shape */
   uint32_t words_count;
   uint32_t texts_first;   /* rows of LW_T_TEXT, by shape */
   uint32_t texts_count;
+  uint32_t extra_first;   /* rows of LW_T_WORD, by shape */
+  uint32_t extra_count;
   lw_span rest;           /* undecoded: the part of the body the library does not read */
 } lw_type;
 

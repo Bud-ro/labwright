@@ -188,10 +188,13 @@ is
       Label       : Span;
       A           : U32;
       B           : U32;
+      C           : U32;
       Words_First : U32;
       Words_Count : U32;
       Texts_First : U32;
       Texts_Count : U32;
+      Extra_First : U32;
+      Extra_Count : U32;
       Rest        : Span;
    end record with
      Convention => C;
@@ -204,11 +207,14 @@ is
       Label       at 4 range 0 .. 63;
       A           at 12 range 0 .. 31;
       B           at 16 range 0 .. 31;
-      Words_First at 20 range 0 .. 31;
-      Words_Count at 24 range 0 .. 31;
-      Texts_First at 28 range 0 .. 31;
-      Texts_Count at 32 range 0 .. 31;
-      Rest        at 36 range 0 .. 63;
+      C           at 20 range 0 .. 31;
+      Words_First at 24 range 0 .. 31;
+      Words_Count at 28 range 0 .. 31;
+      Texts_First at 32 range 0 .. 31;
+      Texts_Count at 36 range 0 .. 31;
+      Extra_First at 40 range 0 .. 31;
+      Extra_Count at 44 range 0 .. 31;
+      Rest        at 48 range 0 .. 63;
    end record;
 
    type Type_Map_Row is record

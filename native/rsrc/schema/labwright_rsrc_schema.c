@@ -83,8 +83,10 @@
   F(lw_type, label, LW_TEXT, 0, LW_NO_TABLE, "platform code page")                           \
   F(lw_type, a, LW_U32, 0, LW_NO_TABLE, "by shape")                                          \
   F(lw_type, b, LW_U32, 0, LW_NO_TABLE, "by shape")                                          \
+  F(lw_type, c, LW_U32, 0, LW_NO_TABLE, "by shape")                                          \
   R(lw_type, words, LW_T_WORD, "by shape")                                                   \
   R(lw_type, texts, LW_T_TEXT, "by shape")                                                   \
+  R(lw_type, extra, LW_T_WORD, "by shape")                                                   \
   F(lw_type, rest, LW_UNDECODED, 0, LW_NO_TABLE, "the part of the body not read")
 
 #define type_map_FIELDS(F, N, R, E, P)                                                              \
@@ -751,7 +753,7 @@ TABLE(heap, lw_heap, 20)
 TABLE(record, lw_record, 16)
 TABLE(item, lw_item, 8)
 TABLE(type_pool, lw_type_pool, 28)
-TABLE(type, lw_type, 44)
+TABLE(type, lw_type, 56)
 TABLE(type_map, lw_type_map, 24)
 TABLE(type_map_entry, lw_type_map_entry, 8)
 TABLE(heap_types, lw_heap_types, 36)
@@ -894,7 +896,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_type_shape, LW_TYPE_STRING, "a: the maximum length, UINT32_MAX when unbounded")
     VALUE(lw_type_shape, LW_TYPE_ARRAY, "a: type index of the element. words: one size per dimension")
     VALUE(lw_type_shape, LW_TYPE_CLUSTER, "words: type index of each member")
-    VALUE(lw_type_shape, LW_TYPE_FUNCTION, "words: type index of each parameter. rest: its trailer")
+    VALUE(lw_type_shape, LW_TYPE_FUNCTION, "words: type index of each parameter. a: the trailer's flag half-word. b: the half-word after it, of which each value goes with one number of parameters. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word, then one word per byte of the counted list that ends the trailer; the roles of those flags and bytes are not known")
     VALUE(lw_type_shape, LW_TYPE_MEASURE, "a: the flavour, key of LW_T_MEASURE_FLAVOUR")
     VALUE(lw_type_shape, LW_TYPE_REFNUM, "a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance. rest")
     VALUE(lw_type_shape, LW_TYPE_POINTER, "a: type index of the target")

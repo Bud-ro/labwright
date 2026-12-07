@@ -112,6 +112,52 @@ package body Lw.Type_Write is
       Mark (Marks, S, Base, T_Word, Row, Start, S.Pos - Start);
    end Word_Row;
 
+   procedure Byte_Row
+     (Words : Word_Array; Row : Big; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
+   with
+     Pre  => Words'First = 0 and then Sound (S, Marks) and then Row in Words'Range,
+     Post => Sound (S, Marks)
+   is
+      Start : constant Big := S.Pos;
+   begin
+      Put (Target, S, U8 (Words (Row).Value mod U8_Modulus));
+      Mark (Marks, S, Base, T_Word, Row, Start, S.Pos - Start);
+   end Byte_Row;
+
+   procedure Encode_Trailer
+     (Words : Word_Array; T : Type_Row; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
+   with
+     Pre  => Words'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks)
+   is
+      First : constant Big := Big (T.Extra_First);
+      Wide  : constant Boolean := T.C = Word32_Len;
+   begin
+      if T.C = 0 then
+         if T.Extra_Count /= 0 then
+            S.Ok := False;
+         end if;
+         return;
+      end if;
+      if (T.C /= Word32_Len and then T.C /= Index_Len) or else T.Extra_Count < T.Words_Count
+        or else First + Big (T.Extra_Count) > Words'Length or else T.Extra_Count - T.Words_Count > U32 (U16'Last)
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Put16 (Target, S, T.A);
+      Put16 (Target, S, T.B);
+      for I in First .. First + Big (T.Words_Count) - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks));
+         Word_Row (Words, I, Wide, Base, Target, Marks, S);
+      end loop;
+      Put16 (Target, S, T.Extra_Count - T.Words_Count);
+      for I in First + Big (T.Words_Count) .. First + Big (T.Extra_Count) - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks));
+         Byte_Row (Words, I, Base, Target, Marks, S);
+      end loop;
+   end Encode_Trailer;
+
    procedure Class_Name
      (Texts : Text_Array; First : Big; Count : Big; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
       Marks : in out Extent_Array; S : in out Sink)
@@ -278,6 +324,12 @@ package body Lw.Type_Write is
             Encode_Descriptor
               (Types, Words, Texts, Pool, Deviations, Type_Dev, Big (T.B), Form, Depth + 1, Base, Target, Marks, S);
       end case;
+      if Shape'Val (Shape_Code) = Func then
+         Encode_Trailer (Words, T, Base, Target, Marks, S);
+      elsif T.C /= 0 or else T.Extra_Count /= 0 then
+         S.Ok := False;
+         return;
+      end if;
       Put_Span (Target, S, Pool, T.Rest);
       if T.Has_Label /= 0 then
          Label := T.Label;

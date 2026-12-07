@@ -238,6 +238,83 @@ package body Lw.Types is
       end loop;
    end Class_Name;
 
+   function Trailer_Fits (Data : Byte_Array; From : Big; Upto : Big; N : Big; Width : Big) return Boolean is
+     (Data'First = 0 and then From + Trailer_Len + Width * N + Count_Len <= Upto
+      and then From + Trailer_Len + Width * N + Count_Len + Big (Be16 (Data, From + Trailer_Len + Width * N)) = Upto)
+   with Pre => From >= 0 and then Upto in From .. Data'Length and then N in 0 .. U32_Last and then Width in Index_Len | Word32_Len;
+
+   function Trailer_Width (Data : Byte_Array; From : Big; Upto : Big; N : Big) return Big with
+     Pre  => Data'First = 0 and then From >= 0 and then Upto in From .. Data'Length and then N in 0 .. U32_Last,
+     Post => Trailer_Width'Result in 0 | Index_Len | Word32_Len
+       and then (if Trailer_Width'Result /= 0 then Trailer_Fits (Data, From, Upto, N, Trailer_Width'Result))
+   is
+   begin
+      if Upto - From < Trailer_Len then
+         return 0;
+      elsif Trailer_Fits (Data, From, Upto, N, Word32_Len) then
+         return Word32_Len;
+      elsif Trailer_Fits (Data, From, Upto, N, Index_Len) then
+         return Index_Len;
+      end if;
+      return 0;
+   end Trailer_Width;
+
+   procedure Function_Trailer
+     (Data    : Byte_Array;
+      From    : Big;
+      Upto    : Big;
+      N       : Big;
+      Words   : in out Word_Array;
+      Counts  : in out Tables;
+      Flags   : out U32;
+      Pattern : out U32;
+      Width   : out Big;
+      State   : in out Status)
+   with
+     Pre  => Data'First = 0 and then Words'First = 0 and then From >= 0 and then Upto in From .. Data'Length
+       and then N in 0 .. U32_Last and then Counts.Word_Count <= Words'Length,
+     Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count = Counts'Old.Text_Count
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Word_Count >= Counts'Old.Word_Count
+       and then Width in 0 | Index_Len | Word32_Len
+   is
+      List  : Big;
+      Bytes : Big;
+   begin
+      Flags := 0;
+      Pattern := 0;
+      Width := Trailer_Width (Data, From, Upto, N);
+      if Width = 0 then
+         return;
+      end if;
+      Flags := U32 (Be16 (Data, From + Trailer_Flags_At));
+      Pattern := U32 (Be16 (Data, From + Trailer_Pattern_At));
+      for I in 0 .. N - 1 loop
+         pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
+         pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
+                                and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
+         if Width = Word32_Len then
+            Add_Word (Words, Counts, Be32 (Data, From + Trailer_Len + Word32_Len * I), State);
+         else
+            Add_Word (Words, Counts, U32 (Be16 (Data, From + Trailer_Len + Index_Len * I)), State);
+         end if;
+      end loop;
+      List := From + Trailer_Len + Width * N;
+      Bytes := Big (Be16 (Data, List));
+      for I in 0 .. Bytes - 1 loop
+         pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
+         pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
+                                and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
+         Add_Word (Words, Counts, U32 (Data (List + Count_Len + I)), State);
+      end loop;
+   end Function_Trailer;
+
    procedure Indices
      (Data   : Byte_Array;
       At_Offset : Big;
@@ -576,6 +653,7 @@ package body Lw.Types is
       Found     : Boolean;
       Rest_End  : Big;
       Consumed  : Big;
+      Width     : Big;
    begin
       Row_Index := 0;
       Fault := True;
@@ -595,10 +673,13 @@ package body Lw.Types is
          Label       => Empty,
          A           => 0,
          B           => 0,
+         C           => 0,
          Words_First => U32 (Counts.Word_Count),
          Words_Count => 0,
          Texts_First => U32 (Counts.Text_Count),
          Texts_Count => 0,
+         Extra_First => 0,
+         Extra_Count => 0,
          Rest        => Empty);
       First := At_Offset + Head_Len;
       Rest_At := First;
@@ -610,6 +691,11 @@ package body Lw.Types is
       if State /= Ok or else Body_End > Finish then
          return;
       end if;
+      if Counts.Word_Count < Big (Row.Words_First) then
+         return;
+      end if;
+      Row.Words_Count := U32 (Counts.Word_Count - Big (Row.Words_First));
+      Row.Extra_First := U32 (Counts.Word_Count);
       if S /= Other and then S /= Typedef then
          Rest_At := Body_End;
       end if;
@@ -634,13 +720,21 @@ package body Lw.Types is
                Class_Name (Data, Base, Rest_At, Rest_End, Texts, Counts, Consumed, State);
                Rest_At := Rest_At + Consumed;
             end if;
+            if S = Func then
+               Function_Trailer
+                 (Data, Rest_At, Rest_End, Big (Row.Words_Count), Words, Counts, Row.A, Row.B, Width, State);
+               if Width /= 0 then
+                  Row.C := U32 (Width);
+                  Rest_At := Rest_End;
+               end if;
+            end if;
             Row.Rest := Span_Of (Base, Rest_At, Rest_End - Rest_At);
          end if;
       end if;
-      if Counts.Word_Count < Big (Row.Words_First) or else Counts.Text_Count < Big (Row.Texts_First) then
+      if Counts.Word_Count < Big (Row.Extra_First) or else Counts.Text_Count < Big (Row.Texts_First) then
          return;
       end if;
-      Row.Words_Count := U32 (Counts.Word_Count - Big (Row.Words_First));
+      Row.Extra_Count := U32 (Counts.Word_Count - Big (Row.Extra_First));
       Row.Texts_Count := U32 (Counts.Text_Count - Big (Row.Texts_First));
       if Counts.Type_Count >= Types'Length then
          State := No_Room;

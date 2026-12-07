@@ -218,7 +218,7 @@ enum LwTypeShape {
   /// Words: type index of each member.
   typeCluster(5),
 
-  /// Words: type index of each parameter. rest: its trailer.
+  /// Words: type index of each parameter. a: the trailer's flag half-word. b: the half-word after it, of which each value goes with one number of parameters. c: the bytes of each parameter's flag word, 4 or 2; 0 when the trailer is not read, and rest holds it. extra: each parameter's flag word, then one word per byte of the counted list that ends the trailer; the roles of those flags and bytes are not known.
   typeFunction(6),
 
   /// A: the flavour, key of LW_T_MEASURE_FLAVOUR.
@@ -1333,7 +1333,7 @@ enum LwTable {
   typePools(LwLayer.stored, 28),
 
   /// One per type descriptor.
-  types(LwLayer.stored, 44),
+  types(LwLayer.stored, 56),
 
   /// One per TM80 section.
   typeMaps(LwLayer.stored, 24),
@@ -4254,7 +4254,7 @@ final class LwTypeRows extends LwRows {
     : _u8 = rows.bytes,
       _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 44;
+  static const int rowSize = 56;
   final Uint8List _u8;
   final Uint32List _u32;
   @override
@@ -4268,43 +4268,52 @@ final class LwTypeRows extends LwRows {
     'label',
     'a',
     'b',
+    'c',
     'words',
     'texts',
+    'extra',
     'rest',
   ];
   LwType operator [](int i) => LwType._((this, i));
 
   /// The type code. A key of [LwTypeCodeRows].
-  int code(int i) => _u8[i * 44];
+  int code(int i) => _u8[i * 56];
 
   /// The flag byte without the has-label bit.
-  int flags(int i) => _u8[i * 44 + 1];
+  int flags(int i) => _u8[i * 56 + 1];
 
   /// Values: [LwTypeShape].
-  int shape(int i) => _u8[i * 44 + 2];
+  int shape(int i) => _u8[i * 56 + 2];
 
   /// 1 when the type carries a label.
-  int hasLabel(int i) => _u8[i * 44 + 3];
+  int hasLabel(int i) => _u8[i * 56 + 3];
 
   /// Platform code page.
-  LwSpan label(int i) => LwSpan(_u32[i * 11 + 1] << _wordBits | _u32[i * 11 + 2]);
+  LwSpan label(int i) => LwSpan(_u32[i * 14 + 1] << _wordBits | _u32[i * 14 + 2]);
 
   /// By shape.
-  int a(int i) => _u32[i * 11 + 3];
+  int a(int i) => _u32[i * 14 + 3];
 
   /// By shape.
-  int b(int i) => _u32[i * 11 + 4];
+  int b(int i) => _u32[i * 14 + 4];
+
+  /// By shape.
+  int c(int i) => _u32[i * 14 + 5];
 
   /// By shape. Rows of [LwWordRows].
-  int wordsFirst(int i) => _u32[i * 11 + 5];
-  int wordsCount(int i) => _u32[i * 11 + 6];
+  int wordsFirst(int i) => _u32[i * 14 + 6];
+  int wordsCount(int i) => _u32[i * 14 + 7];
 
   /// By shape. Rows of [LwTextRows].
-  int textsFirst(int i) => _u32[i * 11 + 7];
-  int textsCount(int i) => _u32[i * 11 + 8];
+  int textsFirst(int i) => _u32[i * 14 + 8];
+  int textsCount(int i) => _u32[i * 14 + 9];
+
+  /// By shape. Rows of [LwWordRows].
+  int extraFirst(int i) => _u32[i * 14 + 10];
+  int extraCount(int i) => _u32[i * 14 + 11];
 
   /// The part of the body not read.
-  LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
+  LwSpan rest(int i) => LwSpan(_u32[i * 14 + 12] << _wordBits | _u32[i * 14 + 13]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => code(i),
@@ -4314,10 +4323,12 @@ final class LwTypeRows extends LwRows {
     4 => label(i),
     5 => a(i),
     6 => b(i),
-    7 => (wordsFirst(i), wordsCount(i)),
-    8 => (textsFirst(i), textsCount(i)),
-    9 => rest(i),
-    _ => throw RangeError.range(f, 0, 9, 'f'),
+    7 => c(i),
+    8 => (wordsFirst(i), wordsCount(i)),
+    9 => (textsFirst(i), textsCount(i)),
+    10 => (extraFirst(i), extraCount(i)),
+    11 => rest(i),
+    _ => throw RangeError.range(f, 0, 11, 'f'),
   };
 }
 
@@ -4348,6 +4359,9 @@ extension type const LwType._((LwTypeRows, int) _r) {
   /// By shape.
   int get b => _r.$1.b(_r.$2);
 
+  /// By shape.
+  int get c => _r.$1.c(_r.$2);
+
   /// By shape. Rows of [LwWordRows].
   int get wordsFirst => _r.$1.wordsFirst(_r.$2);
   int get wordsCount => _r.$1.wordsCount(_r.$2);
@@ -4357,6 +4371,11 @@ extension type const LwType._((LwTypeRows, int) _r) {
   int get textsFirst => _r.$1.textsFirst(_r.$2);
   int get textsCount => _r.$1.textsCount(_r.$2);
   LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
+
+  /// By shape. Rows of [LwWordRows].
+  int get extraFirst => _r.$1.extraFirst(_r.$2);
+  int get extraCount => _r.$1.extraCount(_r.$2);
+  LwWord extraAt(int i) => _r.$1.document!.words[extraFirst + i];
 
   /// The part of the body not read.
   LwSpan get rest => _r.$1.rest(_r.$2);
@@ -4371,24 +4390,27 @@ final class LwTypeBuilder extends LwTypeRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setCode(int i, int value) => _u8[i * 44] = value;
-  void setFlags(int i, int value) => _u8[i * 44 + 1] = value;
-  void setShape(int i, int value) => _u8[i * 44 + 2] = value;
-  void setHasLabel(int i, int value) => _u8[i * 44 + 3] = value;
+  void setCode(int i, int value) => _u8[i * 56] = value;
+  void setFlags(int i, int value) => _u8[i * 56 + 1] = value;
+  void setShape(int i, int value) => _u8[i * 56 + 2] = value;
+  void setHasLabel(int i, int value) => _u8[i * 56 + 3] = value;
   void setLabel(int i, LwSpan value) {
-    _u32[i * 11 + 1] = value.at;
-    _u32[i * 11 + 2] = value.len;
+    _u32[i * 14 + 1] = value.at;
+    _u32[i * 14 + 2] = value.len;
   }
 
-  void setA(int i, int value) => _u32[i * 11 + 3] = value;
-  void setB(int i, int value) => _u32[i * 11 + 4] = value;
-  void setWordsFirst(int i, int value) => _u32[i * 11 + 5] = value;
-  void setWordsCount(int i, int value) => _u32[i * 11 + 6] = value;
-  void setTextsFirst(int i, int value) => _u32[i * 11 + 7] = value;
-  void setTextsCount(int i, int value) => _u32[i * 11 + 8] = value;
+  void setA(int i, int value) => _u32[i * 14 + 3] = value;
+  void setB(int i, int value) => _u32[i * 14 + 4] = value;
+  void setC(int i, int value) => _u32[i * 14 + 5] = value;
+  void setWordsFirst(int i, int value) => _u32[i * 14 + 6] = value;
+  void setWordsCount(int i, int value) => _u32[i * 14 + 7] = value;
+  void setTextsFirst(int i, int value) => _u32[i * 14 + 8] = value;
+  void setTextsCount(int i, int value) => _u32[i * 14 + 9] = value;
+  void setExtraFirst(int i, int value) => _u32[i * 14 + 10] = value;
+  void setExtraCount(int i, int value) => _u32[i * 14 + 11] = value;
   void setRest(int i, LwSpan value) {
-    _u32[i * 11 + 9] = value.at;
-    _u32[i * 11 + 10] = value.len;
+    _u32[i * 14 + 12] = value.at;
+    _u32[i * 14 + 13] = value.len;
   }
 }
 

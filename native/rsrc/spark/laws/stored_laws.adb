@@ -288,6 +288,51 @@ package body Stored_Laws is
       end loop;
    end Type_Index_Counts;
 
+   Pattern_Shift : constant := 2 ** 16;
+
+   procedure Function_Trailers (C : in out Context) is
+      N : U32;
+      T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Func) then
+            if T (K).C = 0 then
+               Fail (C, T_Type, U32 (K), "a trailer of" & T (K).Rest.Len'Image & " bytes not read");
+            end if;
+            Tally (C, U64 (T (K).C));
+         end if;
+      end loop;
+   end Function_Trailers;
+
+   procedure Function_Patterns (C : in out Context) is
+      N : U32;
+      T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Func) and then T (K).C /= 0 then
+            Tally (C, U64 (T (K).B) * Pattern_Shift + U64 (T (K).Words_Count));
+         end if;
+      end loop;
+   end Function_Patterns;
+
+   type List_Length is (Empty_List, One_More_Than_Parameters, Other_Length);
+
+   procedure Function_Trailer_Lists (C : in out Context) is
+      N      : U32;
+      T      : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+      Bytes  : U32;
+      Length : List_Length;
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Func) and then T (K).C /= 0 then
+            Bytes := T (K).Extra_Count - T (K).Words_Count;
+            Length := (if Bytes = 0 then Empty_List elsif Bytes = T (K).Words_Count + 1 then One_More_Than_Parameters
+                       else Other_Length);
+            Tally (C, U64 (List_Length'Pos (Length)));
+         end if;
+      end loop;
+   end Function_Trailer_Lists;
+
    procedure Type_Shapes (C : in out Context) is
       N : U32;
       T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
@@ -650,6 +695,18 @@ package body Stored_Laws is
        Statement => S ("the types of shape LW_TYPE_HOLDER or LW_TYPE_BLOCK_OF whose index names a type of their pool, by their code and the code of that type, equal the pinned table"),
        Needs => Tables ([T_Type_Pool, T_Type]), Check => Held_Type_Codes'Access, Key => Hex_Key,
        Pins => S (Pins_Held_Type_Codes), others => <>),
+      (Name => S ("function_trailers"),
+       Statement => S ("the trailer of every function type is read: a flag half-word, a half-word, a flag word of 4 or 2 bytes per parameter and a counted list of bytes, to the end of its body; the functions by the bytes of their flag words equal the pinned table"),
+       Needs => Tables ([T_Type]), Check => Function_Trailers'Access, Pins => S ("2=974;4=47844"), others => <>),
+      (Name => S ("function_patterns"),
+       Statement => S ("the functions by the half-word after their trailer's flag half-word and their number of parameters, that half-word in the upper 16 bits, equal the pinned table"),
+       Needs => Tables ([T_Type]), Check => Function_Patterns'Access, Key => Hex_Key,
+       Pins => S (Pins_Function_Patterns), others => <>),
+      (Name => S ("function_trailer_lists"),
+       Statement => S ("the functions by the length of the byte list that ends their trailer, against their number of parameters, equal the pinned table"),
+       Needs => Tables ([T_Type]), Check => Function_Trailer_Lists'Access, Key => Named_Key,
+       Key_Enum => S ("empty,one_more_than_parameters,other"),
+       Pins => S ("empty=40902;one_more_than_parameters=7870;other=46"), others => <>),
       (Name => S ("type_index_counts"),
        Statement => S ("every unit type holds two words per unit; the maps by code and number of type indices, and the unit types by code and number of units, equal the pinned table"),
        Needs => Tables ([T_Type]), Check => Type_Index_Counts'Access, Key => Hex_Key,

@@ -293,10 +293,13 @@ pub const Decoder = struct {
             .label = .empty,
             .a = 0,
             .b = 0,
+            .c = 0,
             .words_first = @intCast(d.b.word.items.len),
             .words_count = 0,
             .texts_first = @intCast(d.b.text.items.len),
             .texts_count = 0,
+            .extra_first = 0,
+            .extra_count = 0,
             .rest = .empty,
         };
         const first = at + head.len;
@@ -402,6 +405,8 @@ pub const Decoder = struct {
             },
             _ => return d.fail(at),
         }
+        row.words_count = @intCast(d.b.word.items.len - row.words_first);
+        row.extra_first = @intCast(d.b.word.items.len);
         if (shape != .other and shape != .typedef) rest_at = body_end;
         if (shape == .typedef) {
             if (labelled) return d.fail(at);
@@ -412,13 +417,28 @@ pub const Decoder = struct {
             row.rest = d.span(rest_at, end - rest_at);
         }
         if (shape == .refnum and row.b == clients_present and row.a == @backingInt(RefnumKind.class_instance)) try d.className(&row);
-        row.words_count = @intCast(d.b.word.items.len - row.words_first);
+        if (shape == .function) try d.functionTrailer(&row);
+        row.extra_count = @intCast(d.b.word.items.len - row.extra_first);
         row.texts_count = @intCast(d.b.text.items.len - row.texts_first);
         const index: u32 = @intCast(d.b.type.items.len);
         try d.b.type.append(gpa, row);
         if (be16(data, at + head.length) != end - at) try d.b.deviateSpan(.type_length, .type, index, d.span(at + head.length, index_len));
         if (base_at) |b_at| try d.pending.append(gpa, .{ .row = index, .at = b_at, .end = end });
         return index;
+    }
+
+    fn functionTrailer(d: *Decoder, row: *Type) error{OutOfMemory}!void {
+        const at = row.rest.at - d.base;
+        const block = d.data[at..][0..row.rest.len];
+        const n: usize = row.words_count;
+        const width = trailerWidth(block, n) orelse return;
+        row.a = be16(block, trailer.flags_at);
+        row.b = be16(block, trailer.pattern_at);
+        row.c = @intCast(width);
+        for (0..n) |i| try d.word(if (width == word32_len) be32(block, trailer.len + width * i) else be16(block, trailer.len + width * i));
+        const list = trailer.len + width * n;
+        for (block[list + count_len ..]) |byte| try d.word(byte);
+        row.rest = d.span(at + block.len, 0);
     }
 
     fn className(d: *Decoder, row: *Type) error{OutOfMemory}!void {
@@ -467,6 +487,39 @@ pub const Decoder = struct {
         return .{ .first = first, .count = @intCast(n), .end = end };
     }
 };
+
+pub const trailer = struct {
+    pub const flags_at = 0;
+    pub const pattern_at = 2;
+    pub const len = 4;
+    pub const widths = [_]usize{ word32_len, index_len };
+};
+
+fn trailerWidth(block: []const u8, n: usize) ?usize {
+    if (block.len < trailer.len) return null;
+    for (trailer.widths) |width| {
+        const list = trailer.len + width * n;
+        if (list + count_len <= block.len and list + count_len + be16(block, list) == block.len) return width;
+    }
+    return null;
+}
+
+fn encodeTrailer(out: *Out, t: Type, extra: []const rows.Word) error{ OutOfMemory, Invalid }!void {
+    if (t.c == 0) {
+        if (t.extra_count != 0) return error.Invalid;
+        return;
+    }
+    if ((t.c != word32_len and t.c != index_len) or t.extra_count < t.words_count) return error.Invalid;
+    const bytes = t.extra_count - t.words_count;
+    if (bytes > std.math.maxInt(u16)) return error.Invalid;
+    try put16(out, t.a);
+    try put16(out, t.b);
+    for (extra[0..t.words_count], 0..) |w, i| {
+        if (t.c == word32_len) try word32(out, w, t.extra_first + i) else try word16(out, w, t.extra_first + i);
+    }
+    try put16(out, bytes);
+    for (extra[t.words_count..], t.words_count..) |w, i| try word8(out, w, t.extra_first + i);
+}
 
 const ClassBlock = struct { len: usize, bare: bool };
 
@@ -687,6 +740,7 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
         .other => {},
         _ => return error.Invalid,
     }
+    if (@as(Shape, @fromBackingInt(t.shape)) == .function) try encodeTrailer(out, t, v.words[t.extra_first..][0..t.extra_count]) else if (t.c != 0 or t.extra_count != 0) return error.Invalid;
     try out.appendSlice(gpa, v.bytesOf(t.rest));
     if (t.has_label != 0) {
         const label = v.bytesOf(t.label);
@@ -702,6 +756,12 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
         std.mem.writeInt(u16, out.list.items[start..][0..2], @truncate(out.list.items.len - start), .big);
     }
     try out.mark(.type, row, start);
+}
+
+pub fn word8(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {
+    const s = out.at();
+    try out.append(gpa, @truncate(w.value));
+    try out.mark(.word, @intCast(row), s);
 }
 
 pub fn word16(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {

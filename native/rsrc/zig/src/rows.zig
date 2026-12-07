@@ -240,7 +240,7 @@ pub const ItemKind = enum(u32) { number, oid, wide_oid, number_fa, _ };
 pub const Item = extern struct { value: u32, kind: u32 };
 
 pub const TypePool = extern struct { section: u32, types_first: u32, types_count: u32, nested_count: u32, top_first: u32, top_count: u32, grammar: u32 };
-pub const Type = extern struct { code: u8, flags: u8, shape: u8, has_label: u8, label: Span, a: u32, b: u32, words_first: u32, words_count: u32, texts_first: u32, texts_count: u32, rest: Span };
+pub const Type = extern struct { code: u8, flags: u8, shape: u8, has_label: u8, label: Span, a: u32, b: u32, c: u32, words_first: u32, words_count: u32, texts_first: u32, texts_count: u32, extra_first: u32, extra_count: u32, rest: Span };
 pub const TypeMap = extern struct { section: u32, form: u32, pool: u32, first: u32, entries_first: u32, entries_count: u32 };
 pub const TypeMapEntry = extern struct { type: u32, flags: u32 };
 pub const HeapTypes = extern struct { section: u32, form: u32, a: u32, b: u32, pool: u32, words_first: u32, words_count: u32, rest: Span };
