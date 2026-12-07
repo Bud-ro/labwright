@@ -25,7 +25,6 @@ package body Lw.Declared_Layouts is
         when Number_Counted => Pack ([Many (T_Word, 3, Prefix, Word32), Rest_Of (5)]),
         when Number_Halves => Pack ([Many (T_Word, 3, Until_End, Half_Word), Rest_Of (5)]),
         when Number_Little => Pack ([Many (T_Word, 3, Prefix, Little_Half, Le16), Rest_Of (5)]),
-        when Number_Count => Pack ([Int (Be32, 2), Rest_Of (5)]),
         when Number_Records => Pack ([Many (T_Number_Record, 4, Prefix, Number_Triple), Rest_Of (5)]),
         when Digest_Plain => Pack ([Units (3, Digest_Len)]),
         when Digest_Versioned => Pack ([Int (Le32, 2), Units (3, Digest_Len)]),
@@ -65,6 +64,8 @@ package body Lw.Declared_Layouts is
         when Element_Font => Pack ([Int (Be32, 0), Int (Be16, 1), Int (Byte, 2), Int (Byte, 3), Int (Be16, 4), Int (Be16, 5), Int (Be16, 6),
            Int (Be16, 7)]),
         when Element_Record => Pack ([Int (Be32, 0), Int (Be32, 1), Int (Byte, 2)]),
+        when Element_Scope_Word => Pack ([Int (Byte, 2), Int (Be32, 0)]),
+        when Element_Scope_Close => Pack ([Int (Byte, 2)]),
         when Tail_Rest => Pack ([]));
    end Fields;
 

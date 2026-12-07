@@ -11,6 +11,7 @@ const tag_libn = law.fourcc("LIBN");
 const tag_vins = law.fourcc("VINS");
 const kind_lvin = law.fourcc("LVIN");
 const tag_bfal = law.fourcc("BFAL");
+const tag_gcdi = law.fourcc("GCDI");
 
 const Stage = enum(u8) { development = 0x20, alpha = 0x40, beta = 0x60, release = 0x80, _ };
 
@@ -120,6 +121,35 @@ fn bfalRecordsFramed(ctx: *Ctx) void {
     }
 }
 
+fn gcdiScopesNest(ctx: *Ctx) void {
+    const blocks = ctx.rows(.number_block);
+    const records = ctx.rows(.number_record);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_gcdi) continue;
+        if (s.body_table != law.Table.number_block.id() or blocks[s.body].form != c.LW_NUMBERS_SCOPES) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const b = blocks[s.body];
+        if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records_count });
+        var depth: u32 = 0;
+        for (b.records_first..b.records_first + b.records_count) |k| {
+            switch (records[k].byte) {
+                c.LW_SCOPE_OPEN => depth += 1,
+                c.LW_SCOPE_CLOSE => {
+                    if (depth == 0) {
+                        ctx.fail(.number_record, @intCast(k), "a close with no scope open", .{});
+                        break;
+                    }
+                    depth -= 1;
+                },
+                else => {},
+            }
+        }
+        if (depth != 0) ctx.fail(.number_block, s.body, "{d} scopes left open", .{depth});
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -142,6 +172,7 @@ pub const laws = [_]law.Law{
     .{ .name = "link_lists_walked", .statement = "every link list is walked to its end", .needs = &.{.link_list}, .check = linkListsWalked },
     .{ .name = "link_kinds_catalogued", .statement = "every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table", .needs = &.{ .link, .link_kind }, .check = linkKindsCatalogued, .key = .fourcc, .pins = &.{} },
     .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
+    .{ .name = "gcdi_scopes_nest", .statement = "every GCDI section is a count and that many records, each a lead byte of 1, 2 or 3 and, unless the lead is 3, a word, to its end; the records led by 2 and 3 nest as opening and closing brackets", .needs = &.{ .section, .number_block, .number_record }, .check = gcdiScopesNest },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
         .{ .key = "BDHP", .count = 1 },

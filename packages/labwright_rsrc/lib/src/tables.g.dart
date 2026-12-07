@@ -340,15 +340,34 @@ enum LwNumberForm {
   /// A little-endian u16 count, then words: that many little-endian u16 words.
   littleCounted(3),
 
-  /// Value: a big-endian u32 count of records. rest: the records.
-  count(4),
-
   /// A big-endian u32 count, then records: that many of two big-endian u32 words and a byte.
-  records(5);
+  records(4),
+
+  /// A big-endian u32 count, then records: that many of a lead byte and, unless the lead closes a scope, a big-endian u32 word.
+  scopes(5);
 
   const LwNumberForm(this.value);
   final int value;
   static LwNumberForm of(int value) => values[value];
+}
+
+/// The values of `lw_number_scope`.
+enum LwNumberScope {
+  /// No record leads with it.
+  none(0),
+
+  /// A word follows.
+  item(1),
+
+  /// A word follows; opens a scope.
+  open(2),
+
+  /// No word follows; closes the scope opened last.
+  close(3);
+
+  const LwNumberScope(this.value);
+  final int value;
+  static LwNumberScope of(int value) => values[value];
 }
 
 /// The values of `lw_digest_form`.
@@ -5221,13 +5240,13 @@ final class LwNumberRecordRows extends LwRows {
   List<String> get fieldNames => const ['word', 'second', 'byte'];
   LwNumberRecord operator [](int i) => LwNumberRecord._((this, i));
 
-  /// The first word: never less than the previous record's.
+  /// The first word: by form.
   int word(int i) => _u32[i * 3];
 
-  /// The second word, role not known.
+  /// By form: the second word, role not known, or zero.
   int second(int i) => _u32[i * 3 + 1];
 
-  /// The byte after the two words, role not known.
+  /// By form: the byte after the two words, role not known, or the lead, lw_number_scope.
   int byte(int i) => _u32[i * 3 + 2];
   @override
   Object? field(int i, int f) => switch (f) {
@@ -5243,13 +5262,13 @@ extension type const LwNumberRecord._((LwNumberRecordRows, int) _r) {
   LwNumberRecordRows get rowTable => _r.$1;
   int get rowIndex => _r.$2;
 
-  /// The first word: never less than the previous record's.
+  /// The first word: by form.
   int get word => _r.$1.word(_r.$2);
 
-  /// The second word, role not known.
+  /// By form: the second word, role not known, or zero.
   int get second => _r.$1.second(_r.$2);
 
-  /// The byte after the two words, role not known.
+  /// By form: the byte after the two words, role not known, or the lead, lw_number_scope.
   int get byte => _r.$1.byte(_r.$2);
 }
 

@@ -343,6 +343,54 @@ package body Lw.Declared_Encode is
       Rest_Field (Image, T_Metafile, Metafile_Rest_Slot, Row, Pool, Base, Target, Marks, S);
    end Metafile;
 
+   procedure Scopes
+     (Image  : Row_Image;
+      Row    : Big;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
+      S      : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      First       : constant Big := Rows_First (Image, T_Number_Block, Number_Records_Slot);
+      N           : constant Big := Rows_Count (Image, T_Number_Block, Number_Records_Slot);
+      Rec         : Row_Image;
+      Lead        : U32;
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+   begin
+      if not In_Range (First, N, Count (Where, T_Number_Record)) then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Be32, U32 (N));
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
+         exit when not S.Ok;
+         Rec := Load (Store, Where, T_Number_Record, First + K);
+         Lead := Field_Of (Rec, T_Number_Record, Number_Byte_Slot);
+         if Field_Of (Rec, T_Number_Record, Number_Second_Slot) /= 0 then
+            S.Ok := False;
+         elsif Lead = Scope_Lead'Pos (Close_Lead) and then Field_Of (Rec, T_Number_Record, Number_Word_Slot) = 0 then
+            Element (Element_Scope_Close, T_Number_Record, First + K, Pool, Words, Texts, Store, Where, Base, Target,
+                     Marks, S);
+         elsif Lead = Scope_Lead'Pos (Item_Lead) or else Lead = Scope_Lead'Pos (Open_Lead) then
+            Element (Element_Scope_Word, T_Number_Record, First + K, Pool, Words, Texts, Store, Where, Base, Target,
+                     Marks, S);
+         else
+            S.Ok := False;
+         end if;
+      end loop;
+      Rest_Field (Image, T_Number_Block, Number_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+   end Scopes;
+
    procedure Font_Table
      (Image  : Row_Image;
       Row    : Big;
@@ -445,7 +493,8 @@ package body Lw.Declared_Encode is
         when Text_Bookmarks | Text_Slots => Lw.Declared_Layouts.Text_Slots)
    with Pre => Is_Text_Form (Form);
 
-   function Is_Number_Form (Form : U32) return Boolean is (Form <= Number_Form'Pos (Number_Form'Last));
+   function Is_Number_Form (Form : U32) return Boolean is
+     (Form <= Number_Form'Pos (Number_Form'Last) and then Form /= Number_Form'Pos (Scopes_Form));
 
    function Number_Layout (Form : U32) return Layout is
      (case Number_Form'Val (Form) is
@@ -453,8 +502,7 @@ package body Lw.Declared_Encode is
         when Counted_Form => Number_Counted,
         when Halves_Form => Number_Halves,
         when Little_Counted_Form => Number_Little,
-        when Count_Form => Number_Count,
-        when Records_Form => Number_Records)
+        when Records_Form | Scopes_Form => Number_Records)
    with Pre => Is_Number_Form (Form);
 
    procedure Encode
@@ -505,6 +553,8 @@ package body Lw.Declared_Encode is
                              Words'Length)
             then
                S.Ok := False;
+            elsif Form = Form_Code (Number_Form'Pos (Scopes_Form)) then
+               Scopes (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
             elsif Is_Number_Form (Form) then
                Write (Number_Layout (Form), T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
             else

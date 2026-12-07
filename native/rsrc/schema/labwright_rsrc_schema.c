@@ -500,9 +500,9 @@
   F(lw_number_block, rest, LW_UNDECODED, 0, LW_NO_TABLE, "by form")
 
 #define number_record_FIELDS(F, N, R, E, P) \
-  F(lw_number_record, word, LW_U32, 0, LW_NO_TABLE, "the first word: never less than the previous record's") \
-  F(lw_number_record, second, LW_U32, 0, LW_NO_TABLE, "the second word, role not known") \
-  F(lw_number_record, byte, LW_U32, 0, LW_NO_TABLE, "the byte after the two words, role not known")
+  F(lw_number_record, word, LW_U32, 0, LW_NO_TABLE, "the first word: by form") \
+  F(lw_number_record, second, LW_U32, 0, LW_NO_TABLE, "by form: the second word, role not known, or zero") \
+  F(lw_number_record, byte, LW_U32, 0, LW_NO_TABLE, "by form: the byte after the two words, role not known, or the lead, lw_number_scope")
 
 #define digest_FIELDS(F, N, R, E, P) \
   F(lw_digest, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -901,8 +901,12 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_number_form, LW_NUMBERS_COUNTED, "a big-endian u32 count, then words: that many big-endian u32 words")
     VALUE(lw_number_form, LW_NUMBERS_HALVES, "words: big-endian u16 words that fill the body")
     VALUE(lw_number_form, LW_NUMBERS_LITTLE_COUNTED, "a little-endian u16 count, then words: that many little-endian u16 words")
-    VALUE(lw_number_form, LW_NUMBERS_COUNT, "value: a big-endian u32 count of records. rest: the records")
     VALUE(lw_number_form, LW_NUMBERS_RECORDS, "a big-endian u32 count, then records: that many of two big-endian u32 words and a byte")
+    VALUE(lw_number_form, LW_NUMBERS_SCOPES, "a big-endian u32 count, then records: that many of a lead byte and, unless the lead closes a scope, a big-endian u32 word")
+    VALUE(lw_number_scope, LW_SCOPE_NONE, "no record leads with it")
+    VALUE(lw_number_scope, LW_SCOPE_ITEM, "a word follows")
+    VALUE(lw_number_scope, LW_SCOPE_OPEN, "a word follows; opens a scope")
+    VALUE(lw_number_scope, LW_SCOPE_CLOSE, "no word follows; closes the scope opened last")
     VALUE(lw_digest_form, LW_DIGEST_PLAIN, "the digests alone")
     VALUE(lw_digest_form, LW_DIGEST_VERSIONED, "a little-endian u32 version, then the digests")
     BIT(lw_save_status, LW_SAVE_EVALUATION, "saved by an evaluation copy: its pictures carry a watermark")

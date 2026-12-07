@@ -238,7 +238,7 @@ enum {
   LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers: MUID, NUID, SUID, BNID, CNST,
                                           LPIN, IPSR, FPEx, BDEx, FPSE, BDSE, DLDR, VPDP, COUT, PICC, CPMp,
                                           GCDI, BFAL */
-  LW_T_NUMBER_RECORD, /* lw_number_record the records of a number block of form LW_NUMBERS_RECORDS */
+  LW_T_NUMBER_RECORD, /* lw_number_record the records of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES */
   LW_T_DIGEST,        /* lw_digest        one per RTSG, OBSG, CCSG, SCSR or BDPW section */
   LW_T_VERSION,       /* lw_version       one per vers section */
   LW_T_SAVE_RECORD,   /* lw_save_record   one per LVSR section */
@@ -585,9 +585,10 @@ typedef enum lw_number_form {
   LW_NUMBERS_COUNTED,     /* a big-endian u32 count, then words: that many big-endian u32 words */
   LW_NUMBERS_HALVES,      /* words: big-endian u16 words that fill the body */
   LW_NUMBERS_LITTLE_COUNTED, /* a little-endian u16 count, then words: that many little-endian u16 words */
-  LW_NUMBERS_COUNT,       /* value: a big-endian u32 count of records. rest: the records */
-  LW_NUMBERS_RECORDS      /* a big-endian u32 count, then records: that many lw_number_record of two big-endian u32
+  LW_NUMBERS_RECORDS,     /* a big-endian u32 count, then records: that many lw_number_record of two big-endian u32
                              words and a byte */
+  LW_NUMBERS_SCOPES       /* a big-endian u32 count, then records: that many lw_number_record of a lead byte
+                             (lw_number_scope) and, unless the lead closes a scope, a big-endian u32 word */
 } lw_number_form;
 
 /* A section made of numbers: tables of object ids, small fixed records, counted lists. */
@@ -602,11 +603,22 @@ typedef struct lw_number_block {
   lw_span rest;           /* undecoded */
 } lw_number_block;
 
-/* One record of a number block of form LW_NUMBERS_RECORDS. */
+/* The lead byte of a record of form LW_NUMBERS_SCOPES. The records that open and close scopes nest as
+ * brackets. */
+typedef enum lw_number_scope {
+  LW_SCOPE_NONE,          /* no record leads with it */
+  LW_SCOPE_ITEM,          /* a word follows */
+  LW_SCOPE_OPEN,          /* a word follows; opens a scope */
+  LW_SCOPE_CLOSE          /* no word follows; closes the scope opened last */
+} lw_number_scope;
+
+/* One record of a number block of form LW_NUMBERS_RECORDS or LW_NUMBERS_SCOPES. */
 typedef struct lw_number_record {
-  uint32_t word;          /* the first word: never less than the previous record's */
-  uint32_t second;        /* the second word, whose role is not known */
-  uint32_t byte;          /* the byte after the two words, whose role is not known */
+  uint32_t word;          /* the first word. LW_NUMBERS_RECORDS: never less than the previous record's.
+                             LW_NUMBERS_SCOPES: the word after the lead, zero after LW_SCOPE_CLOSE */
+  uint32_t second;        /* LW_NUMBERS_RECORDS: the second word, whose role is not known. LW_NUMBERS_SCOPES: zero */
+  uint32_t byte;          /* LW_NUMBERS_RECORDS: the byte after the two words, whose role is not known.
+                             LW_NUMBERS_SCOPES: the lead, lw_number_scope */
 } lw_number_record;
 
 typedef enum lw_digest_form {

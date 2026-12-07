@@ -11,7 +11,8 @@ const gpa = doc_file.gpa;
 const Out = types.Out;
 
 pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, _ };
-pub const NumberForm = enum(u32) { words, counted, halves, little_counted, count, records, _ };
+pub const NumberForm = enum(u32) { words, counted, halves, little_counted, records, scopes, _ };
+pub const Scope = enum(u8) { none, item, open, close, _ };
 pub const DigestForm = enum(u32) { plain, versioned, _ };
 pub const TypeRefForm = enum(u32) { index, pool, prefixed, _ };
 pub const ImageForm = enum(u32) { header, png, padded_png, raster, _ };
@@ -172,9 +173,8 @@ fn numberLayout(comptime f: NumberForm) Layout {
         .counted => &.{ many(.word, "words", .{ .counter = .{ .prefix = .be32 } }, word32), rest("rest") },
         .halves => &.{ many(.word, "words", .{ .counter = .until_end }, &.{int(.be16, "value")}), rest("rest") },
         .little_counted => &.{ many(.word, "words", .{ .counter = .{ .prefix = .le16 } }, &.{int(.le16, "value")}), rest("rest") },
-        .count => &.{ int(.be32, "value"), rest("rest") },
         .records => &.{ many(.number_record, "records", .{ .counter = .{ .prefix = .be32 } }, number_record), rest("rest") },
-        _ => unreachable,
+        .scopes, _ => unreachable,
     };
 }
 
@@ -408,7 +408,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("NUID"), tagOf("SUID"), tagOf("BNID"), tagOf("FPEx"), tagOf("BDEx") => try numberBlock(b, &r, section, .counted, comptime numberLayout(.counted)),
         tagOf("PICC") => try numberBlock(b, &r, section, .halves, comptime numberLayout(.halves)),
         tagOf("CPMp") => try numberBlock(b, &r, section, .little_counted, comptime numberLayout(.little_counted)),
-        tagOf("GCDI") => try numberBlock(b, &r, section, .count, comptime numberLayout(.count)),
+        tagOf("GCDI") => try scopes(b, &r, section),
         tagOf("BFAL") => try numberBlock(b, &r, section, .records, comptime numberLayout(.records)),
         tagOf("RTSG"), tagOf("OBSG"), tagOf("CCSG"), tagOf("BDPW") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.plain)), comptime digestLayout(.plain)),
         tagOf("SCSR") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.versioned)), comptime digestLayout(.versioned)),
@@ -440,6 +440,25 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("TRec") => try head(b, &r, .text_record, blank(.text_record, section, 0), layouts.text_record),
         else => null,
     };
+}
+
+fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
+    var row = blank(.number_block, section, @backingInt(NumberForm.scopes));
+    row.words_first = @intCast(b.word.items.len);
+    row.records_first = @intCast(b.number_record.items.len);
+    row.records_count = try r.int(.be32);
+    if (row.records_count > r.d.len) return error.Fault;
+    for (0..row.records_count) |_| {
+        const lead = try r.int(.u8);
+        const value: u32 = switch (@as(Scope, @fromBackingInt(@as(u8, @intCast(lead))))) {
+            .item, .open => try r.int(.be32),
+            .close => 0,
+            .none, _ => return error.Fault,
+        };
+        try b.number_record.append(gpa, .{ .word = value, .second = 0, .byte = lead });
+    }
+    row.rest = r.rest();
+    return .{ .table = .number_block, .row = try push(&b.number_block, row) };
 }
 
 fn bookmarks(b: *Builder, r: *R, section: u32) Error!Head {
@@ -723,6 +742,7 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             _ = try w.slice(.word, row.words_first, row.words_count);
             switch (@as(NumberForm, @fromBackingInt(row.form))) {
                 _ => return error.Invalid,
+                .scopes => try scopesEncode(w, row, at),
                 inline else => |f| try w.write(t, comptime numberLayout(f), row, at),
             }
         },
@@ -781,6 +801,23 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
         },
         else => try w.write(t, @field(layouts, @tagName(t)), row, at),
     }
+}
+
+const scope_close: Layout = &.{int(.u8, "byte")};
+const scope_word: Layout = &.{ int(.u8, "byte"), int(.be32, "word") };
+
+fn scopesEncode(w: W, n: rows.NumberBlock, at: u32) error{ OutOfMemory, Invalid }!void {
+    const all = try w.slice(.number_record, n.records_first, n.records_count);
+    try w.int(.be32, all.len);
+    for (all, n.records_first..) |x, i| {
+        if (x.second != 0) return error.Invalid;
+        switch (@as(Scope, @fromBackingInt(std.math.cast(u8, x.byte) orelse return error.Invalid))) {
+            .item, .open => try w.element(.number_record, scope_word, x, i),
+            .close => if (x.word != 0) return error.Invalid else try w.element(.number_record, scope_close, x, i),
+            .none, _ => return error.Invalid,
+        }
+    }
+    try w.write(.number_block, &.{rest("rest")}, n, at);
 }
 
 fn bookmarksEncode(w: W, t: rows.TextBlock, at: u32) error{ OutOfMemory, Invalid }!void {

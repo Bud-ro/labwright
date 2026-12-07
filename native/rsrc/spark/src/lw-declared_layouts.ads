@@ -78,11 +78,10 @@ is
 
    type Layout is
      (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Slots, Number_Words, Number_Cout,
-      Number_Counted, Number_Halves, Number_Little, Number_Count, Number_Records, Digest_Plain, Digest_Versioned,
-      Version_Record,
+      Number_Counted, Number_Halves, Number_Little, Number_Records, Digest_Plain, Digest_Versioned, Version_Record,
       Save_Record, History, Font_Head, Icon_Image, Image_Short, Image_Long, Png_Head, Mng_Head, Code_Head, Print,
       Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word, Element_Half, Element_Little,
-      Element_Font, Element_Record, Tail_Rest);
+      Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Tail_Rest);
 
    function Of_Element (E : Element_Kind) return Layout is
      (case E is
@@ -104,6 +103,10 @@ is
    Block_Rest_Slot   : constant := 7;
    Number_Words_Slot : constant := 3;
    Number_Records_Slot : constant := 4;
+   Number_Rest_Slot  : constant := 5;
+   Number_Word_Slot  : constant := 0;
+   Number_Second_Slot : constant := 1;
+   Number_Byte_Slot  : constant := 2;
    Font_Name_Slot    : constant := 8;
    Font_Offset_Slot  : constant := 0;
    Fonts_Slot        : constant := 5;

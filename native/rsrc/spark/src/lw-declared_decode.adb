@@ -221,6 +221,66 @@ package body Lw.Declared_Decode is
       Push (Store, Where, T_Text_Block, Image, Row, Result);
    end Bookmarks;
 
+   procedure Scopes
+     (Pool    : Byte_Array;
+      Lo      : Big;
+      Len     : Big;
+      Section : U32;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
+      Where   : in out Region_Map;
+      F       : in out Fill;
+      Row     : out Big;
+      Result  : out Outcome)
+   with
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
+       and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F)
+   is
+      R     : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
+      Image : Row_Image := Blank_Of (T_Number_Block, Section, Form_Code (Number_Form'Pos (Scopes_Form)));
+      First : constant Big := Count (Where, T_Number_Record);
+      N     : U32;
+      Lead  : U32;
+      Value : U32;
+      Elem  : Row_Image;
+      Rest  : Span;
+   begin
+      Row := 0;
+      Get_Int (Pool, R, Be32, N);
+      if R.Ok and then Big (N) > Len then
+         R.Ok := False;
+      end if;
+      for K in 1 .. Big (N) loop
+         pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len
+                                and then Fits_Out (Words, Texts, F));
+         exit when not R.Ok;
+         Get_Int (Pool, R, Byte, Lead);
+         Value := 0;
+         if Lead = Scope_Lead'Pos (Item_Lead) or else Lead = Scope_Lead'Pos (Open_Lead) then
+            Get_Int (Pool, R, Be32, Value);
+         elsif Lead /= Scope_Lead'Pos (Close_Lead) then
+            R.Ok := False;
+         end if;
+         if R.Ok then
+            Elem := Blank;
+            Set_Field (Elem, T_Number_Record, Number_Word_Slot, Value);
+            Set_Field (Elem, T_Number_Record, Number_Byte_Slot, Lead);
+            Add (T_Number_Record, Elem, Words, Texts, Store, Where, F, R);
+         end if;
+      end loop;
+      Result := Settle (R);
+      if Result /= Decoded then
+         return;
+      end if;
+      Set_Rows (Image, T_Number_Block, Number_Words_Slot, F.Words, 0);
+      Set_Rows (Image, T_Number_Block, Number_Records_Slot, First, Count (Where, T_Number_Record) - First);
+      Rest := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
+      Set_Span_Field (Image, T_Number_Block, Number_Rest_Slot, Rest);
+      Push (Store, Where, T_Number_Block, Image, Row, Result);
+   end Scopes;
+
    procedure Font_Table
      (Pool    : Byte_Array;
       Lo      : Big;
@@ -688,8 +748,8 @@ package body Lw.Declared_Decode is
    end Type_Ref;
 
    type Route is
-     (Unknown, Described, Bookmarks_Route, Font_Route, Type_Ref_Route, Icon_Route, Image_Route, Picture_Route,
-      Tag_Store_Route, Metafile_Route);
+     (Unknown, Described, Bookmarks_Route, Scopes_Route, Font_Route, Type_Ref_Route, Icon_Route, Image_Route,
+      Picture_Route, Tag_Store_Route, Metafile_Route);
 
    type Plan is record
       Way      : Route;
@@ -729,8 +789,7 @@ package body Lw.Declared_Decode is
         (Described, T_Number_Block, Number_Halves, Number_Form'Pos (Halves_Form), Number_Words_Slot, 0)
       elsif Tag = Cpmp then
         (Described, T_Number_Block, Number_Little, Number_Form'Pos (Little_Counted_Form), Number_Words_Slot, 0)
-      elsif Tag = Gcdi then
-        (Described, T_Number_Block, Number_Count, Number_Form'Pos (Count_Form), Number_Words_Slot, 0)
+      elsif Tag = Gcdi then (Scopes_Route, T_Number_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Bfal then
         (Described, T_Number_Block, Number_Records, Number_Form'Pos (Records_Form), Number_Words_Slot, 0)
       elsif Tag = Rtsg or else Tag = Obsg or else Tag = Ccsg or else Tag = Bdpw then
@@ -828,6 +887,8 @@ package body Lw.Declared_Decode is
             end if;
          when Bookmarks_Route =>
             Bookmarks (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
+         when Scopes_Route =>
+            Scopes (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Font_Route =>
             Font_Table (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Type_Ref_Route =>

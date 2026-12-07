@@ -166,6 +166,50 @@ package body Declared_Laws is
       end loop;
    end Bfal_Records_Framed;
 
+   Tag_Gcdi : constant String := "GCDI";
+
+   procedure Gcdi_Scopes_Nest (C : in out Context) is
+      Ns, Nb, Nr : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B          : constant Numbers.Row_Access := Numbers.Get (C, Nb);
+      R          : constant Number_Records.Row_Access := Number_Records.Get (C, Nr);
+      Block      : Number_Block_Row;
+      Depth      : U64;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc (Tag_Gcdi) then
+            if S (I).Body_Table /= Code (T_Number_Block)
+              or else B (Row_Index (S (I).Head)).Form /= U32 (Number_Form'Pos (Scopes_Form))
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := B (Row_Index (S (I).Head));
+               if Block.Rest.Len /= 0 then
+                  Fail (C, T_Number_Block, S (I).Head, Img (U64 (Block.Rest.Len)) & " bytes after"
+                        & Img (U64 (Block.Records_Count)) & " records");
+               end if;
+               Depth := 0;
+               for K in Row_Index'Base (Block.Records_First)
+                 .. Row_Index'Base (Block.Records_First) + Row_Index'Base (Block.Records_Count) - 1
+               loop
+                  if R (K).Byte = Scope_Lead'Pos (Open_Lead) then
+                     Depth := Depth + 1;
+                  elsif R (K).Byte = Scope_Lead'Pos (Close_Lead) then
+                     if Depth = 0 then
+                        Fail (C, T_Number_Record, U32 (K), "a close with no scope open");
+                        exit;
+                     end if;
+                     Depth := Depth - 1;
+                  end if;
+               end loop;
+               if Depth /= 0 then
+                  Fail (C, T_Number_Block, S (I).Head, Img (Depth) & " scopes left open");
+               end if;
+            end if;
+         end if;
+      end loop;
+   end Gcdi_Scopes_Nest;
+
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;
       Sections   : constant Byte_View_Access := Raw_Rows (C.Document, T_Section, Ns);

@@ -14,6 +14,8 @@ package Declared_Laws is
 
    procedure Bfal_Records_Framed (C : in out Context);
 
+   procedure Gcdi_Scopes_Nest (C : in out Context);
+
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 
 end Declared_Laws;

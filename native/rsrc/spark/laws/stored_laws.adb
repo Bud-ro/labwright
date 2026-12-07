@@ -654,6 +654,10 @@ package body Stored_Laws is
       (Name => S ("bfal_records_framed"),
        Statement => S ("every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before"),
        Needs => Tables ([T_Section, T_Number_Block, T_Number_Record]), Check => Declared_Laws.Bfal_Records_Framed'Access,
+       others => <>),
+      (Name => S ("gcdi_scopes_nest"),
+       Statement => S ("every GCDI section is a count and that many records, each a lead byte of 1, 2 or 3 and, unless the lead is 3, a word, to its end; the records led by 2 and 3 nest as opening and closing brackets"),
+       Needs => Tables ([T_Section, T_Number_Block, T_Number_Record]), Check => Declared_Laws.Gcdi_Scopes_Nest'Access,
        others => <>));
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws
