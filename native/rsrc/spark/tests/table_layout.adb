@@ -181,7 +181,14 @@ begin
    Field (24, 21, "unknown52", X_24.Unknown52'Position, X_24.Unknown52'Size);
    Field (24, 22, "unknown80", X_24.Unknown80'Position, X_24.Unknown80'Size);
    Field (24, 23, "digest96", X_24.Digest96'Position, X_24.Digest96'Size);
-   Field (24, 24, "tail", X_24.Tail'Position, X_24.Tail'Size);
+   Field (24, 24, "tail_form", X_24.Tail_Form'Position, X_24.Tail_Form'Size);
+   Field (24, 25, "unknown112", X_24.Unknown112'Position, X_24.Unknown112'Size);
+   Field (24, 26, "unknown116", X_24.Unknown116'Position, X_24.Unknown116'Size);
+   Field (24, 27, "unknown136", X_24.Unknown136'Position, X_24.Unknown136'Size);
+   Field (24, 28, "unknown140", X_24.Unknown140'Position, X_24.Unknown140'Size);
+   Field (24, 29, "unknown120", X_24.Unknown120'Position, X_24.Unknown120'Size);
+   Field (24, 30, "digest144", X_24.Digest144'Position, X_24.Digest144'Size);
+   Field (24, 31, "tail", X_24.Tail'Position, X_24.Tail'Size);
    Size (25, X_25'Size);
    Field (25, 0, "section", X_25.Section'Position, X_25.Section'Size);
    Field (25, 1, "format_version", X_25.Format_Version'Position, X_25.Format_Version'Size);

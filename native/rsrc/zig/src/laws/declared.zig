@@ -162,6 +162,60 @@ fn firstDigestsOfNothing(ctx: *Ctx) void {
     }
 }
 
+const guid_len = 16;
+const guid_variant_byte = 8;
+const guid_variant_mask = 0xc0;
+const guid_variant = 0x80;
+const guid_little_version_byte = 7;
+const guid_big_version_byte = 6;
+const guid_version_shift = 4;
+const guid_version_random = 4;
+
+const GuidKind = enum(u64) { zero, little_endian_version_4, big_endian_version_4, other };
+
+fn guidKindName(v: u64) []const u8 {
+    return @tagName(@as(GuidKind, @fromBackingInt(v)));
+}
+
+fn guidKind(b: []const u8) GuidKind {
+    if (std.mem.indexOfNone(u8, b, &.{0}) == null) return .zero;
+    if (b[guid_variant_byte] & guid_variant_mask != guid_variant) return .other;
+    if (b[guid_little_version_byte] >> guid_version_shift == guid_version_random) return .little_endian_version_4;
+    if (b[guid_big_version_byte] >> guid_version_shift == guid_version_random) return .big_endian_version_4;
+    return .other;
+}
+
+fn saveRecordTails(ctx: *Ctx) void {
+    for (ctx.rows(.save_record)) |s| ctx.count(s.tail_form, 1);
+}
+
+fn saveRecordGuids(ctx: *Ctx) void {
+    for (ctx.rows(.save_record)) |s| {
+        for ([_]law.Span{ s.unknown52, s.unknown80, s.unknown120 }) |g| {
+            if (g.len == guid_len) ctx.count(@backingInt(guidKind(ctx.bytes(g))), 1);
+        }
+    }
+}
+
+const DigestKind = enum(u64) { of_nothing, zero, other };
+
+fn digestKindName(v: u64) []const u8 {
+    return @tagName(@as(DigestKind, @fromBackingInt(v)));
+}
+
+fn saveRecordDigests(ctx: *Ctx) void {
+    for (ctx.rows(.save_record)) |s| {
+        if (s.digest144.len == 0) continue;
+        const b = ctx.bytes(s.digest144);
+        const kind: DigestKind = if (std.mem.eql(u8, b, &md5_of_nothing)) .of_nothing else if (std.mem.indexOfNone(u8, b, &.{0}) == null) .zero else .other;
+        ctx.count(@backingInt(kind), 1);
+    }
+}
+
+fn saveRecordTailWords(ctx: *Ctx) void {
+    law.tallyFields(ctx, .save_record, &.{ "unknown112", "unknown116", "unknown136", "unknown140" });
+}
+
 fn printWords(ctx: *Ctx) void {
     law.tallyFields(ctx, .print, &.{ "unknown4", "unknown8", "unknown12", "unknown36", "unknown40", "unknown44", "unknown76", "unknown80", "unknown84", "unknown88", "unknown108" });
 }
@@ -529,6 +583,10 @@ pub const laws = [_]law.Law{
         .{ .key = "unknown48=0x2", .count = 3 },
         .{ .key = "unknown48=0xf6181", .count = 34 },
     } },
+    .{ .name = "save_record_tails", .statement = "the number of save records of each tail form equals the pinned table", .needs = &.{.save_record}, .check = saveRecordTails, .key = .enumeration, .key_enum = "lw_save_tail", .pins = &.{ .{ .key = "save_tail_none", .count = 1 }, .{ .key = "save_tail_words", .count = 130 }, .{ .key = "save_tail_guid", .count = 1052 }, .{ .key = "save_tail_guid_byte", .count = 60 }, .{ .key = "save_tail_guid_words", .count = 318 }, .{ .key = "save_tail_digest", .count = 8586 } } },
+    .{ .name = "save_record_guids", .statement = "the 16 bytes at offsets 52, 80 and 120 of the save records, each a version-4 GUID in Microsoft's byte order or in the big-endian order, 16 zero bytes, or other, number as the pinned table", .needs = &.{.save_record}, .check = saveRecordGuids, .key = .named, .key_name = guidKindName, .pins = &.{ .{ .key = "zero", .count = 553 }, .{ .key = "little_endian_version_4", .count = 29534 }, .{ .key = "big_endian_version_4", .count = 212 }, .{ .key = "other", .count = 11 } } },
+    .{ .name = "save_record_digests", .statement = "the 16 bytes at offset 144 of the save records, the MD5 digest of no bytes, 16 zero bytes or other, number as the pinned table", .needs = &.{.save_record}, .check = saveRecordDigests, .key = .named, .key_name = digestKindName, .pins = &.{ .{ .key = "of_nothing", .count = 7408 }, .{ .key = "zero", .count = 416 }, .{ .key = "other", .count = 762 } } },
+    .{ .name = "save_record_tail_words", .statement = "the values of the words of the save record's tail, by field, with 0 for a word its tail form leaves out, equal the pinned table", .needs = &.{.save_record}, .check = saveRecordTailWords, .key = .field, .pins = &.{ .{ .key = "unknown112=0x0", .count = 4580 }, .{ .key = "unknown112=0x1000", .count = 5385 }, .{ .key = "unknown112=0x4000", .count = 182 }, .{ .key = "unknown116=0x0", .count = 10121 }, .{ .key = "unknown116=0x1", .count = 9 }, .{ .key = "unknown116=0x2", .count = 3 }, .{ .key = "unknown116=0x4", .count = 3 }, .{ .key = "unknown116=0xffffffe3", .count = 2 }, .{ .key = "unknown116=0xfffffffd", .count = 1 }, .{ .key = "unknown116=0xfffffffe", .count = 1 }, .{ .key = "unknown116=0xffffffff", .count = 7 }, .{ .key = "unknown136=0x0", .count = 2153 }, .{ .key = "unknown136=0x1", .count = 56 }, .{ .key = "unknown136=0x1000000", .count = 6948 }, .{ .key = "unknown136=0x2000000", .count = 990 }, .{ .key = "unknown140=0x0", .count = 1634 }, .{ .key = "unknown140=0xfcfcfcfc", .count = 1 }, .{ .key = "unknown140=0xffffffff", .count = 8512 } } },
     .{ .name = "image_lengths_follow", .statement = "in every image but the header form, the word at offset 12 is the number of bytes of the body after offset 16 and the word at offset 18 the number after offset 22", .needs = &.{ .image, .coverage }, .check = imageLengthsFollow },
     .{ .name = "image_words", .statement = "the values of the half-words and words of the image head whose roles are not known, by field, equal the pinned table", .needs = &.{.image}, .check = imageWords, .key = .field, .pins = &.{
         .{ .key = "unknown16=0x1d", .count = 18980 },

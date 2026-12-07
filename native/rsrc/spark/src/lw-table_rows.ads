@@ -150,6 +150,13 @@ is
       Unknown52          : Span;
       Unknown80          : Span;
       Digest96           : Span;
+      Tail_Form          : U32;
+      Unknown112         : U32;
+      Unknown116         : U32;
+      Unknown136         : U32;
+      Unknown140         : U32;
+      Unknown120         : Span;
+      Digest144          : Span;
       Tail               : Span;
    end record with
      Convention => C;
@@ -179,7 +186,14 @@ is
       Unknown52          at 68 range 0 .. 63;
       Unknown80          at 76 range 0 .. 63;
       Digest96           at 84 range 0 .. 63;
-      Tail               at 92 range 0 .. 63;
+      Tail_Form          at 92 range 0 .. 31;
+      Unknown112         at 96 range 0 .. 31;
+      Unknown116         at 100 range 0 .. 31;
+      Unknown136         at 104 range 0 .. 31;
+      Unknown140         at 108 range 0 .. 31;
+      Unknown120         at 112 range 0 .. 63;
+      Digest144          at 120 range 0 .. 63;
+      Tail               at 128 range 0 .. 63;
    end record;
 
    type Save_Record_Row_Array is array (Index range <>) of Save_Record_Row;

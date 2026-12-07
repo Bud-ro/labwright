@@ -387,6 +387,8 @@ package body Declared_Laws is
 
    type Digest_Bytes is array (1 .. 16) of U8;
 
+   type Span_List is array (Positive range <>) of Span;
+
    Md5_Of_Nothing : constant Digest_Bytes :=
      [16#d4#, 16#1d#, 16#8c#, 16#d9#, 16#8f#, 16#00#, 16#b2#, 16#04#, 16#e9#, 16#80#, 16#09#, 16#98#, 16#ec#, 16#f8#,
       16#42#, 16#7e#];
@@ -439,6 +441,70 @@ package body Declared_Laws is
          end if;
       end loop;
    end Save_Record_Words;
+
+   Guid_Len             : constant := 16;
+   Guid_Variant_Byte    : constant := 8;
+   Guid_Little_Byte     : constant := 7;
+   Guid_Big_Byte        : constant := 6;
+   Guid_Variant_Divisor : constant := 64;
+   Guid_Variant         : constant := 2;
+   Guid_Version_Divisor : constant := 16;
+   Guid_Random_Version  : constant := 4;
+
+   type Guid_Kind is (Zero_Guid, Little_Endian_Version_4, Big_Endian_Version_4, Other_Guid);
+
+   function Is_Zero (Bytes : String) return Boolean is (for all B of Bytes => Character'Pos (B) = 0);
+
+   function Kind_Of (Bytes : String) return Guid_Kind is
+     (if Is_Zero (Bytes) then Zero_Guid
+      elsif Character'Pos (Bytes (Bytes'First + Guid_Variant_Byte)) / Guid_Variant_Divisor /= Guid_Variant then Other_Guid
+      elsif Character'Pos (Bytes (Bytes'First + Guid_Little_Byte)) / Guid_Version_Divisor = Guid_Random_Version
+      then Little_Endian_Version_4
+      elsif Character'Pos (Bytes (Bytes'First + Guid_Big_Byte)) / Guid_Version_Divisor = Guid_Random_Version
+      then Big_Endian_Version_4
+      else Other_Guid)
+   with Pre => Bytes'Length = Guid_Len;
+
+   procedure Save_Record_Tails (C : in out Context) is
+      Nv : U32;
+      V  : constant Save_Records.Row_Access := Save_Records.Get (C, Nv);
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         Tally (C, U64 (V (I).Tail_Form));
+      end loop;
+   end Save_Record_Tails;
+
+   procedure Save_Record_Guids (C : in out Context) is
+      Nv : U32;
+      V  : constant Save_Records.Row_Access := Save_Records.Get (C, Nv);
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         for G of Span_List'(V (I).Unknown52, V (I).Unknown80, V (I).Unknown120) loop
+            if G.Len = Guid_Len then
+               Tally (C, Guid_Kind'Pos (Kind_Of (Text (C, G))));
+            end if;
+         end loop;
+      end loop;
+   end Save_Record_Guids;
+
+   type Digest_Kind is (Of_Nothing, Zero_Digest, Other_Digest);
+
+   procedure Save_Record_Digests (C : in out Context) is
+      Nv : U32;
+      V  : constant Save_Records.Row_Access := Save_Records.Get (C, Nv);
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         if V (I).Digest144.Len /= 0 then
+            Tally (C, Digest_Kind'Pos (if Is_Nothing (C, V (I).Digest144) then Of_Nothing
+                                       elsif Is_Zero (Text (C, V (I).Digest144)) then Zero_Digest else Other_Digest));
+         end if;
+      end loop;
+   end Save_Record_Digests;
+
+   procedure Save_Record_Tail_Words (C : in out Context) is
+   begin
+      Tally_Fields (C, T_Save_Record, "unknown112,unknown116,unknown136,unknown140");
+   end Save_Record_Tail_Words;
 
    package Images is new Rows_Of (Image_Row, T_Image);
    package Coverages is new Rows_Of (Coverage_Row, T_Coverage);

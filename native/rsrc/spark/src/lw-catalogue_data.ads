@@ -4,7 +4,7 @@ package Lw.Catalogue_Data with
   Pure
 is
 
-   Pool_Len : constant := 48127;
+   Pool_Len : constant := 48495;
 
    subtype Pool_Block is Byte_Array (0 .. Pool_Len - 1);
 
@@ -498,121 +498,125 @@ is
      & "ened lastlw_digest_formdigest_plainthe digests alonedigest_versioneda little-end"
      & "ian u32 version, then the digestslw_save_statussave_evaluationsaved by an evalua"
      & "tion copy: its pictures carry a watermarksave_studentsaved by a student copy: it"
-     & "s pictures carry a watermarklw_type_ref_formtype_ref_indexindex: a big-endian u1"
-     & "6, the 1-based position in the file's top-level listtype_ref_poolpool: the secti"
-     & "on's own type pool, whose one top-level type is the typetype_ref_prefixeda big-e"
-     & "ndian u16 equal to the body's length, then restlw_image_formimage_headerthe geom"
-     & "etry aloneimage_pngthe head and six more bytes, then a PNGimage_padded_pngthe he"
-     & "ad and eight more bytes, then a PNGimage_rasterthe head and six more bytes, then"
-     & " pixelslw_picture_formpicture_pngpicture_mnglw_code_formcode_imageimage: what fo"
-     & "llows the header, not readcode_regionsregions, a fixup table and a trailerlw_tag"
-     & "_store_formtags_vientries: the VI's tagstags_diagramobjects: an oid and a tag co"
-     & "unt per object. entries: their tags in turnlw_tag_value_framingtag_value_barethe"
-     & " flattened variant alonetag_value_lengtha big-endian u32 length, then the flatte"
-     & "ned varianttag_value_self_lengtha big-endian u32 length that counts its own four"
-     & " bytes, then the valuelw_class_rolerole_unknownrole_rootrole_structurerole_frame"
-     & "role_noderole_terminalrole_terminal_clusterrole_wirerole_decorationrole_panerole"
-     & "_containerrole_controlrole_partlw_heap_kindheap_diagramheap_panellw_carries_basi"
-     & "scarries_unknownnothing says; `carries` is 0carries_typefrom its typecarries_evi"
-     & "denceit has no type; from the records it holds: a format string, a path, items, "
-     & "a symbolcarries_cataloguenothing in the file says; from what the library knows o"
-     & "f the built-in function that produces itlw_node_kindnode_othernode_primitivea bu"
-     & "ilt-in function. what: key of LW_T_PRIMITIVE. variant: the word that selects whi"
-     & "ch of its forms is drawn, 0 when it has one formnode_sub_via call of another fil"
-     & "e. what: row of LW_T_LINK naming it, or LW_NONEnode_structurewhat: row of LW_T_S"
-     & "TRUCTUREnode_constantwhat: row of LW_T_CONSTANTnode_foreign_calla call into a sh"
-     & "ared library: see `text` and `path`node_panel_terminalstands for a control of th"
-     & "e panel. what: row of LW_T_CONTROL, or LW_NONEnode_bordersits on the border of a"
-     & "n in-place element structure and stands for one of its terminals. what: that row"
-     & " of LW_T_TERMINAL, or LW_NONE when it stands for none. variant: lw_border_kindno"
-     & "de_xnodean XNode, drawn as an image the file holds for it. what: row of LW_T_IMA"
-     & "GE of that image, or LW_NONElw_directiondirection_unknownsourcesinklw_terminal_r"
-     & "oleterminal_plainterminal_tunnelterminal_shift_leftthe side of a shift register "
-     & "that gives the previous iteration's valueterminal_shift_rightthe side that takes"
-     & " this iteration'sterminal_iterationterminal_countterminal_loop_conditionstops or"
-     & " continues a loopterminal_tunnel_conditiondecides whether a conditional tunnel t"
-     & "akes this iteration's valueterminal_selectorterminal_sequence_tunnelon the borde"
-     & "r of a stacked sequenceterminal_frame_tunnelon the border between frames of a fl"
-     & "at sequenceterminal_in_place_arrayborder nodes of an in-place element structuret"
-     & "erminal_in_place_indexterminal_in_place_elementlw_terminal_flagsterminal_auto_in"
-     & "dexa tunnel that indexes an array per iterationterminal_has_attachterminal_has_r"
-     & "ectterminal_inverteda condition that acts when falselw_net_flagsnet_errorsome en"
-     & "d of the net is an error clusterlw_wire_knownwire_typewire_dimensionswire_ends_d"
-     & "isagreeits ends have types that name different classes or different shapes, so `"
-     & "type` is one reading among severallw_route_fidelityroute_noneno segments: only t"
-     & "he ends are knownroute_walkedplaced from one end; the far end was not checkedrou"
-     & "te_closedplaced, and it arrives at the far endroute_stubthe file gives no usable"
-     & " route; the segments are short legs drawn at the endslw_wire_end_haswire_end_anc"
-     & "horwire_end_meetswire_end_behindthe face of `anchor` the wire heads for lies beh"
-     & "ind its last turn: a viewer whose picture of the thing is smaller than `anchor` "
-     & "drops the last run if its picture's face is behind toolw_end_placementend_noneth"
-     & "e wire has no segment at this endend_routewhere the route in the file puts itend"
-     & "_faceon the face of `anchor` it runs intoend_centreat the middle of `anchor`: th"
-     & "e head of a wire that leaves an iconend_closingone step past the route's own end"
-     & ", in the direction that closes it onto `anchor`end_stub_straightthe end of a str"
-     & "aight stubend_stub_bentthe end of a stub with a bendlw_structure_kindstructure_o"
-     & "therstructure_forstructure_whilestructure_casestructure_stacked_sequencestructur"
-     & "e_flat_sequencestructure_disablestructure_eventstructure_timed_loopstructure_in_"
-     & "placestructure_math_scriptlw_frame_flagsframe_disabledthe frame of a disable str"
-     & "ucture whose code does not runlw_case_textcase_numberthe selector is a number: l"
-     & "ow and highcase_textthe selector is a string: `text`case_packed_textthe selector"
-     & " is a string of up to four characters packed in `low`, as lw_object.short_textlw"
-     & "_boundbound_singlebound_inclusivebound_openlw_constant_kindconstant_undecodedonl"
-     & "y `raw`constant_integerintegerconstant_floatnumberconstant_booleaninteger: 0 or "
-     & "1constant_texttextconstant_pathtext: a path body. parts_*: its components. path_"
-     & "baseconstant_arrayinteger: its element count. dims_*: its dimensions. elements_*"
-     & ": one row of LW_T_CONSTANT per element, except none for more than LW_CONSTANT_EL"
-     & "EMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean); raw then h"
-     & "olds them after the dimensionsconstant_clusterelements_*: one row of LW_T_CONSTA"
-     & "NT per member, in member orderconstant_refnuminteger: the refnum the file holdsc"
-     & "onstant_timestampinteger: whole seconds since 1904-01-01 00:00 UTC. fraction: th"
-     & "e part of a secondlw_rangerange_minimumrange_maximumlw_junctionjunction_nonejunc"
-     & "tion_crossjunction_down_rightjunction_up_rightjunction_up_downjunction_originsev"
-     & "eral runs leave the wire's first pointlw_draw_flagsdraw_disabledinside a disable"
-     & "d framedraw_error_casea case frame chosen by an errordraw_hollowa tunnel drawn h"
-     & "ollowdraw_centre_dota tunnel drawn with a centre dotdraw_wire_terminala border t"
-     & "erminal drawn as the square a visible wire attaches todraw_glypha terminal drawn"
-     & " as a glyph on a structure's borderdraw_shell_wrapone of the rectangles an array"
-     & " shell wraps its elements in; `rect` is that rectangledraw_labela label of a pan"
-     & "ellw_draw_partpart_wholeeverything of the object not drawn by another row of itp"
-     & "art_backingthe filled box behind a label's textpart_texta label's or caption's t"
-     & "extpart_arrowthe arrow from a label to what it is attached topart_stripthe strip"
-     & " of a case selector, without its textlw_object_flagsobject_indicatora control th"
-     & "at shows a value and does not take oneobject_label_hiddenobject_label_no_backing"
-     & "object_inputa terminal that takes its wire's valueobject_sinka terminal that tak"
-     & "es its wire's valueobject_concatenateon Build Array: inputs are joined; on a loo"
-     & "p condition: stop if trueobject_tunnel_centre_dotobject_convert_legacyobject_gly"
-     & "ph_hiddena terminal drawn without its glyphobject_tunnel_hollowon a case structu"
-     & "re: the selector ignores letter caseobject_read_lineslw_object_text_kindobject_t"
-     & "ext_helpits descriptionobject_text_tipits tip stripobject_text_formata format st"
-     & "ring for its valueobject_text_plot_nameobject_text_symbolthe function a foreign "
-     & "call namesobject_text_methodobject_text_item_labelobject_text_itemone item of an"
-     & " enum or ring, in order; one row per itemlw_label_flagslabel_hiddenlabel_centred"
-     & "label_insetlabel_no_backinglabel_boldlw_path_basepath_absolutepath_relativepath_"
-     & "not_a_pathpath_uncpath_othera form the library does not read: see the link part'"
-     & "s byteslw_border_kindborder_otherborder_array_elementborder_cluster_memberlw_tex"
-     & "t_encodingencoding_windows_1252code page 1252encoding_shift_jiscode page 932enco"
-     & "ding_gbkcode page 936encoding_big5code page 950encoding_euc_krcode page 949encod"
-     & "ing_utf_8lw_text_encoding_basisencoding_basis_asciino text holds a byte of 0x80 "
-     & "or more; the encoding is Windows-1252encoding_basis_regionlw_save_record.region "
-     & "names a localeencoding_basis_platformthe platform of the font table is one whose"
-     & " texts are UTF-8encoding_basis_fonta font of the font table has a name that belo"
-     & "ngs to one localeencoding_basis_detectedthe bytes of its texts: a guesslw_standi"
-     & "ngunnamedshape_onlyinferredconfirmedlw_type_familyfamily_otherfamily_voidfamily_"
-     & "integersigned and unsigned integers of every widthfamily_floatreal floating poin"
-     & "t numbers of every widthfamily_complexfamily_fixed_pointfamily_enuman integer wi"
-     & "th named valuesfamily_booleanfamily_stringfamily_pathfamily_picturefamily_timest"
-     & "ampfamily_arrayfamily_clusterfamily_variantfamily_waveformwaveforms and digital "
-     & "datafamily_refnumfamily_classan object of a LabVIEW classfamily_functiona connec"
-     & "tor panefamily_typedeffamily_tagnames of channels, tasks, resources and the like"
-     & "lw_type_view_flagstype_view_error_clustera cluster of a boolean, a 32-bit intege"
-     & "r and a string: an errorlw_id_spaceids_attributeLW_RECORD_NUMBER, and LW_RECORD_"
-     & "BYTES without LW_FORM_OPCODEids_opcodeLW_RECORD_BYTES with LW_FORM_OPCODEids_ref"
-     & "erenceLW_RECORD_REFERENCEids_listLW_RECORD_LISTids_tokenLW_RECORD_TOKEN, and LW_"
-     & "RECORD_LIST that is a property listlw_value_kindvalue_unknownvalue_numbervalue_f"
-     & "lagvalue_colorvalue_enumvalue_ordinalvalue_coordinatevalue_sizevalue_pointvalue_"
-     & "packed_textvalue_rectvalue_f64value_oidvalue_textvalue_string_tablevalue_pathval"
-     & "ue_flattened";
+     & "s pictures carry a watermarklw_save_tailsave_tail_nonenothing follows digest96sa"
+     & "ve_tail_wordsunknown112 and unknown116save_tail_guidthose words, then unknown120"
+     & "save_tail_guid_bytethose, then unknown136 as one bytesave_tail_guid_wordsthose w"
+     & "ords and unknown120, then unknown136 and unknown140save_tail_digestthose, then d"
+     & "igest144save_tail_othertail: what follows digest96 takes none of these formslw_t"
+     & "ype_ref_formtype_ref_indexindex: a big-endian u16, the 1-based position in the f"
+     & "ile's top-level listtype_ref_poolpool: the section's own type pool, whose one to"
+     & "p-level type is the typetype_ref_prefixeda big-endian u16 equal to the body's le"
+     & "ngth, then restlw_image_formimage_headerthe geometry aloneimage_pngthe head and "
+     & "six more bytes, then a PNGimage_padded_pngthe head and eight more bytes, then a "
+     & "PNGimage_rasterthe head and six more bytes, then pixelslw_picture_formpicture_pn"
+     & "gpicture_mnglw_code_formcode_imageimage: what follows the header, not readcode_r"
+     & "egionsregions, a fixup table and a trailerlw_tag_store_formtags_vientries: the V"
+     & "I's tagstags_diagramobjects: an oid and a tag count per object. entries: their t"
+     & "ags in turnlw_tag_value_framingtag_value_barethe flattened variant alonetag_valu"
+     & "e_lengtha big-endian u32 length, then the flattened varianttag_value_self_length"
+     & "a big-endian u32 length that counts its own four bytes, then the valuelw_class_r"
+     & "olerole_unknownrole_rootrole_structurerole_framerole_noderole_terminalrole_termi"
+     & "nal_clusterrole_wirerole_decorationrole_panerole_containerrole_controlrole_partl"
+     & "w_heap_kindheap_diagramheap_panellw_carries_basiscarries_unknownnothing says; `c"
+     & "arries` is 0carries_typefrom its typecarries_evidenceit has no type; from the re"
+     & "cords it holds: a format string, a path, items, a symbolcarries_cataloguenothing"
+     & " in the file says; from what the library knows of the built-in function that pro"
+     & "duces itlw_node_kindnode_othernode_primitivea built-in function. what: key of LW"
+     & "_T_PRIMITIVE. variant: the word that selects which of its forms is drawn, 0 when"
+     & " it has one formnode_sub_via call of another file. what: row of LW_T_LINK naming"
+     & " it, or LW_NONEnode_structurewhat: row of LW_T_STRUCTUREnode_constantwhat: row o"
+     & "f LW_T_CONSTANTnode_foreign_calla call into a shared library: see `text` and `pa"
+     & "th`node_panel_terminalstands for a control of the panel. what: row of LW_T_CONTR"
+     & "OL, or LW_NONEnode_bordersits on the border of an in-place element structure and"
+     & " stands for one of its terminals. what: that row of LW_T_TERMINAL, or LW_NONE wh"
+     & "en it stands for none. variant: lw_border_kindnode_xnodean XNode, drawn as an im"
+     & "age the file holds for it. what: row of LW_T_IMAGE of that image, or LW_NONElw_d"
+     & "irectiondirection_unknownsourcesinklw_terminal_roleterminal_plainterminal_tunnel"
+     & "terminal_shift_leftthe side of a shift register that gives the previous iteratio"
+     & "n's valueterminal_shift_rightthe side that takes this iteration'sterminal_iterat"
+     & "ionterminal_countterminal_loop_conditionstops or continues a loopterminal_tunnel"
+     & "_conditiondecides whether a conditional tunnel takes this iteration's valuetermi"
+     & "nal_selectorterminal_sequence_tunnelon the border of a stacked sequenceterminal_"
+     & "frame_tunnelon the border between frames of a flat sequenceterminal_in_place_arr"
+     & "ayborder nodes of an in-place element structureterminal_in_place_indexterminal_i"
+     & "n_place_elementlw_terminal_flagsterminal_auto_indexa tunnel that indexes an arra"
+     & "y per iterationterminal_has_attachterminal_has_rectterminal_inverteda condition "
+     & "that acts when falselw_net_flagsnet_errorsome end of the net is an error cluster"
+     & "lw_wire_knownwire_typewire_dimensionswire_ends_disagreeits ends have types that "
+     & "name different classes or different shapes, so `type` is one reading among sever"
+     & "allw_route_fidelityroute_noneno segments: only the ends are knownroute_walkedpla"
+     & "ced from one end; the far end was not checkedroute_closedplaced, and it arrives "
+     & "at the far endroute_stubthe file gives no usable route; the segments are short l"
+     & "egs drawn at the endslw_wire_end_haswire_end_anchorwire_end_meetswire_end_behind"
+     & "the face of `anchor` the wire heads for lies behind its last turn: a viewer whos"
+     & "e picture of the thing is smaller than `anchor` drops the last run if its pictur"
+     & "e's face is behind toolw_end_placementend_nonethe wire has no segment at this en"
+     & "dend_routewhere the route in the file puts itend_faceon the face of `anchor` it "
+     & "runs intoend_centreat the middle of `anchor`: the head of a wire that leaves an "
+     & "iconend_closingone step past the route's own end, in the direction that closes i"
+     & "t onto `anchor`end_stub_straightthe end of a straight stubend_stub_bentthe end o"
+     & "f a stub with a bendlw_structure_kindstructure_otherstructure_forstructure_while"
+     & "structure_casestructure_stacked_sequencestructure_flat_sequencestructure_disable"
+     & "structure_eventstructure_timed_loopstructure_in_placestructure_math_scriptlw_fra"
+     & "me_flagsframe_disabledthe frame of a disable structure whose code does not runlw"
+     & "_case_textcase_numberthe selector is a number: low and highcase_textthe selector"
+     & " is a string: `text`case_packed_textthe selector is a string of up to four chara"
+     & "cters packed in `low`, as lw_object.short_textlw_boundbound_singlebound_inclusiv"
+     & "ebound_openlw_constant_kindconstant_undecodedonly `raw`constant_integerintegerco"
+     & "nstant_floatnumberconstant_booleaninteger: 0 or 1constant_texttextconstant_patht"
+     & "ext: a path body. parts_*: its components. path_baseconstant_arrayinteger: its e"
+     & "lement count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per e"
+     & "lement, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fix"
+     & "ed-size type (a number or a boolean); raw then holds them after the dimensionsco"
+     & "nstant_clusterelements_*: one row of LW_T_CONSTANT per member, in member orderco"
+     & "nstant_refnuminteger: the refnum the file holdsconstant_timestampinteger: whole "
+     & "seconds since 1904-01-01 00:00 UTC. fraction: the part of a secondlw_rangerange_"
+     & "minimumrange_maximumlw_junctionjunction_nonejunction_crossjunction_down_rightjun"
+     & "ction_up_rightjunction_up_downjunction_originseveral runs leave the wire's first"
+     & " pointlw_draw_flagsdraw_disabledinside a disabled framedraw_error_casea case fra"
+     & "me chosen by an errordraw_hollowa tunnel drawn hollowdraw_centre_dota tunnel dra"
+     & "wn with a centre dotdraw_wire_terminala border terminal drawn as the square a vi"
+     & "sible wire attaches todraw_glypha terminal drawn as a glyph on a structure's bor"
+     & "derdraw_shell_wrapone of the rectangles an array shell wraps its elements in; `r"
+     & "ect` is that rectangledraw_labela label of a panellw_draw_partpart_wholeeverythi"
+     & "ng of the object not drawn by another row of itpart_backingthe filled box behind"
+     & " a label's textpart_texta label's or caption's textpart_arrowthe arrow from a la"
+     & "bel to what it is attached topart_stripthe strip of a case selector, without its"
+     & " textlw_object_flagsobject_indicatora control that shows a value and does not ta"
+     & "ke oneobject_label_hiddenobject_label_no_backingobject_inputa terminal that take"
+     & "s its wire's valueobject_sinka terminal that takes its wire's valueobject_concat"
+     & "enateon Build Array: inputs are joined; on a loop condition: stop if trueobject_"
+     & "tunnel_centre_dotobject_convert_legacyobject_glyph_hiddena terminal drawn withou"
+     & "t its glyphobject_tunnel_hollowon a case structure: the selector ignores letter "
+     & "caseobject_read_lineslw_object_text_kindobject_text_helpits descriptionobject_te"
+     & "xt_tipits tip stripobject_text_formata format string for its valueobject_text_pl"
+     & "ot_nameobject_text_symbolthe function a foreign call namesobject_text_methodobje"
+     & "ct_text_item_labelobject_text_itemone item of an enum or ring, in order; one row"
+     & " per itemlw_label_flagslabel_hiddenlabel_centredlabel_insetlabel_no_backinglabel"
+     & "_boldlw_path_basepath_absolutepath_relativepath_not_a_pathpath_uncpath_othera fo"
+     & "rm the library does not read: see the link part's byteslw_border_kindborder_othe"
+     & "rborder_array_elementborder_cluster_memberlw_text_encodingencoding_windows_1252c"
+     & "ode page 1252encoding_shift_jiscode page 932encoding_gbkcode page 936encoding_bi"
+     & "g5code page 950encoding_euc_krcode page 949encoding_utf_8lw_text_encoding_basise"
+     & "ncoding_basis_asciino text holds a byte of 0x80 or more; the encoding is Windows"
+     & "-1252encoding_basis_regionlw_save_record.region names a localeencoding_basis_pla"
+     & "tformthe platform of the font table is one whose texts are UTF-8encoding_basis_f"
+     & "onta font of the font table has a name that belongs to one localeencoding_basis_"
+     & "detectedthe bytes of its texts: a guesslw_standingunnamedshape_onlyinferredconfi"
+     & "rmedlw_type_familyfamily_otherfamily_voidfamily_integersigned and unsigned integ"
+     & "ers of every widthfamily_floatreal floating point numbers of every widthfamily_c"
+     & "omplexfamily_fixed_pointfamily_enuman integer with named valuesfamily_booleanfam"
+     & "ily_stringfamily_pathfamily_picturefamily_timestampfamily_arrayfamily_clusterfam"
+     & "ily_variantfamily_waveformwaveforms and digital datafamily_refnumfamily_classan "
+     & "object of a LabVIEW classfamily_functiona connector panefamily_typedeffamily_tag"
+     & "names of channels, tasks, resources and the likelw_type_view_flagstype_view_erro"
+     & "r_clustera cluster of a boolean, a 32-bit integer and a string: an errorlw_id_sp"
+     & "aceids_attributeLW_RECORD_NUMBER, and LW_RECORD_BYTES without LW_FORM_OPCODEids_"
+     & "opcodeLW_RECORD_BYTES with LW_FORM_OPCODEids_referenceLW_RECORD_REFERENCEids_lis"
+     & "tLW_RECORD_LISTids_tokenLW_RECORD_TOKEN, and LW_RECORD_LIST that is a property l"
+     & "istlw_value_kindvalue_unknownvalue_numbervalue_flagvalue_colorvalue_enumvalue_or"
+     & "dinalvalue_coordinatevalue_sizevalue_pointvalue_packed_textvalue_rectvalue_f64va"
+     & "lue_oidvalue_textvalue_string_tablevalue_pathvalue_flattened";
 
    Tag_Count : constant := 113;
 
@@ -3331,7 +3335,7 @@ is
       (24, 8, 0, (2053, 9), (2062, 51)),
       (25, 1, 0, (2113, 10), (2123, 54))];
 
-   Enum_Count : constant := 423;
+   Enum_Count : constant := 430;
 
    subtype Enum_Block is Enum_Value_Row_Array (0 .. Enum_Count - 1);
 
@@ -3444,229 +3448,236 @@ is
       ((38764, 14), (38807, 16), (38823, 45), 1, 0),
       ((38868, 14), (38882, 15), (38897, 59), 134217728, 1),
       ((38868, 14), (38956, 12), (38968, 55), 268435456, 1),
-      ((39023, 16), (39039, 14), (39053, 74), 0, 0),
-      ((39023, 16), (39127, 13), (39140, 71), 1, 0),
-      ((39023, 16), (39211, 17), (39228, 54), 2, 0),
-      ((39282, 13), (39295, 12), (39307, 18), 0, 0),
-      ((39282, 13), (39325, 9), (39334, 39), 1, 0),
-      ((39282, 13), (39373, 16), (39389, 41), 2, 0),
-      ((39282, 13), (39430, 12), (39442, 40), 3, 0),
-      ((39482, 15), (39497, 11), (39508, 0), 0, 0),
-      ((39482, 15), (39508, 11), (39519, 0), 1, 0),
-      ((39519, 12), (39531, 10), (39541, 40), 0, 0),
-      ((39519, 12), (39581, 12), (39593, 36), 1, 0),
-      ((39629, 17), (39646, 7), (39653, 22), 0, 0),
-      ((39629, 17), (39675, 12), (39687, 71), 1, 0),
-      ((39758, 20), (39778, 14), (39792, 27), 0, 0),
-      ((39758, 20), (39819, 16), (39835, 51), 1, 0),
-      ((39758, 20), (39886, 21), (39907, 70), 2, 0),
-      ((39977, 13), (39990, 12), (40002, 0), 0, 0),
-      ((39977, 13), (40002, 9), (40011, 0), 1, 0),
-      ((39977, 13), (40011, 14), (40025, 0), 2, 0),
-      ((39977, 13), (40025, 10), (40035, 0), 3, 0),
-      ((39977, 13), (40035, 9), (40044, 0), 4, 0),
-      ((39977, 13), (40044, 13), (40057, 0), 5, 0),
-      ((39977, 13), (40057, 21), (40078, 0), 6, 0),
-      ((39977, 13), (40078, 9), (40087, 0), 7, 0),
-      ((39977, 13), (40087, 15), (40102, 0), 8, 0),
-      ((39977, 13), (40102, 9), (40111, 0), 9, 0),
-      ((39977, 13), (40111, 14), (40125, 0), 10, 0),
-      ((39977, 13), (40125, 12), (40137, 0), 11, 0),
-      ((39977, 13), (40137, 9), (40146, 0), 12, 0),
-      ((40146, 12), (40158, 12), (40170, 0), 0, 0),
-      ((40146, 12), (40170, 10), (40180, 0), 1, 0),
-      ((40180, 16), (40196, 15), (40211, 28), 0, 0),
-      ((40180, 16), (40239, 12), (40251, 13), 1, 0),
-      ((40180, 16), (40264, 16), (40280, 83), 2, 0),
-      ((40180, 16), (40363, 17), (40380, 95), 3, 0),
-      ((40475, 12), (40487, 10), (40497, 0), 0, 0),
-      ((40475, 12), (40497, 14), (40511, 132), 1, 0),
-      ((40475, 12), (40643, 11), (40654, 68), 2, 0),
-      ((40475, 12), (40722, 14), (40736, 27), 3, 0),
-      ((40475, 12), (40763, 13), (40776, 26), 4, 0),
-      ((40475, 12), (40802, 17), (40819, 51), 5, 0),
-      ((40475, 12), (40870, 19), (40889, 72), 6, 0),
-      ((40475, 12), (40961, 11), (40972, 181), 7, 0),
-      ((40475, 12), (41153, 10), (41163, 100), 8, 0),
-      ((41263, 12), (41275, 17), (41292, 0), 0, 0),
-      ((41263, 12), (41292, 6), (41298, 0), 1, 0),
-      ((41263, 12), (41298, 4), (41302, 0), 2, 0),
-      ((41302, 16), (41318, 14), (41332, 0), 0, 0),
-      ((41302, 16), (41332, 15), (41347, 0), 1, 0),
-      ((41302, 16), (41347, 19), (41366, 70), 2, 0),
-      ((41302, 16), (41436, 20), (41456, 36), 3, 0),
-      ((41302, 16), (41492, 18), (41510, 0), 4, 0),
-      ((41302, 16), (41510, 14), (41524, 0), 5, 0),
-      ((41302, 16), (41524, 23), (41547, 25), 6, 0),
-      ((41302, 16), (41572, 25), (41597, 65), 7, 0),
-      ((41302, 16), (41662, 17), (41679, 0), 8, 0),
-      ((41302, 16), (41679, 24), (41703, 35), 9, 0),
-      ((41302, 16), (41738, 21), (41759, 47), 10, 0),
-      ((41302, 16), (41806, 23), (41829, 45), 11, 0),
-      ((41302, 16), (41874, 23), (41897, 0), 12, 0),
-      ((41302, 16), (41897, 25), (41922, 0), 13, 0),
-      ((41922, 17), (41939, 19), (41958, 44), 1, 1),
-      ((41922, 17), (42002, 19), (42021, 0), 2, 1),
-      ((41922, 17), (42021, 17), (42038, 0), 4, 1),
-      ((41922, 17), (42038, 17), (42055, 32), 8, 1),
-      ((42087, 12), (42099, 9), (42108, 39), 1, 1),
-      ((42147, 13), (42160, 9), (42169, 0), 1, 1),
-      ((42147, 13), (42169, 15), (42184, 0), 2, 1),
-      ((42147, 13), (42184, 18), (42202, 107), 4, 1),
-      ((42309, 17), (42326, 10), (42336, 36), 0, 0),
-      ((42309, 17), (42372, 12), (42384, 48), 1, 0),
-      ((42309, 17), (42432, 12), (42444, 37), 2, 0),
-      ((42309, 17), (42481, 10), (42491, 77), 3, 0),
-      ((42568, 15), (42583, 15), (42598, 0), 1, 1),
-      ((42568, 15), (42598, 14), (42612, 0), 2, 1),
-      ((42568, 15), (42612, 15), (42627, 182), 4, 1),
-      ((42809, 16), (42825, 8), (42833, 35), 0, 0),
-      ((42809, 16), (42868, 9), (42877, 35), 1, 0),
-      ((42809, 16), (42912, 8), (42920, 36), 2, 0),
-      ((42809, 16), (42956, 10), (42966, 65), 3, 0),
-      ((42809, 16), (43031, 11), (43042, 80), 4, 0),
-      ((42809, 16), (43122, 17), (43139, 26), 5, 0),
-      ((42809, 16), (43165, 13), (43178, 29), 6, 0),
-      ((43207, 17), (43224, 15), (43239, 0), 0, 0),
-      ((43207, 17), (43239, 13), (43252, 0), 1, 0),
-      ((43207, 17), (43252, 15), (43267, 0), 2, 0),
-      ((43207, 17), (43267, 14), (43281, 0), 3, 0),
-      ((43207, 17), (43281, 26), (43307, 0), 4, 0),
-      ((43207, 17), (43307, 23), (43330, 0), 5, 0),
-      ((43207, 17), (43330, 17), (43347, 0), 6, 0),
-      ((43207, 17), (43347, 15), (43362, 0), 7, 0),
-      ((43207, 17), (43362, 20), (43382, 0), 8, 0),
-      ((43207, 17), (43382, 18), (43400, 0), 9, 0),
-      ((43207, 17), (43400, 21), (43421, 0), 10, 0),
-      ((43421, 14), (43435, 14), (43449, 56), 1, 1),
-      ((43505, 12), (43517, 11), (43528, 38), 0, 0),
-      ((43505, 12), (43566, 9), (43575, 32), 1, 0),
-      ((43505, 12), (43607, 16), (43623, 90), 2, 0),
-      ((43713, 8), (43721, 12), (43733, 0), 0, 0),
-      ((43713, 8), (43733, 15), (43748, 0), 1, 0),
-      ((43713, 8), (43748, 10), (43758, 0), 2, 0),
-      ((43758, 16), (43774, 18), (43792, 10), 0, 0),
-      ((43758, 16), (43802, 16), (43818, 7), 1, 0),
-      ((43758, 16), (43825, 14), (43839, 6), 2, 0),
-      ((43758, 16), (43845, 16), (43861, 15), 3, 0),
-      ((43758, 16), (43876, 13), (43889, 4), 4, 0),
-      ((43758, 16), (43893, 13), (43906, 53), 5, 0),
-      ((43758, 16), (43959, 14), (43973, 252), 6, 0),
-      ((43758, 16), (44225, 16), (44241, 64), 7, 0),
-      ((43758, 16), (44305, 15), (44320, 34), 8, 0),
-      ((43758, 16), (44354, 18), (44372, 81), 9, 0),
-      ((44453, 8), (44461, 13), (44474, 0), 1, 1),
-      ((44453, 8), (44474, 13), (44487, 0), 2, 1),
-      ((44487, 11), (44498, 13), (44511, 0), 0, 0),
-      ((44487, 11), (44511, 14), (44525, 0), 1, 0),
-      ((44487, 11), (44525, 19), (44544, 0), 2, 0),
-      ((44487, 11), (44544, 17), (44561, 0), 3, 0),
-      ((44487, 11), (44561, 16), (44577, 0), 4, 0),
-      ((44487, 11), (44577, 15), (44592, 41), 5, 0),
-      ((44633, 13), (44646, 13), (44659, 23), 1, 1),
-      ((44633, 13), (44682, 15), (44697, 31), 2, 1),
-      ((44633, 13), (44728, 11), (44739, 21), 4, 1),
-      ((44633, 13), (44760, 15), (44775, 32), 8, 1),
-      ((44633, 13), (44807, 18), (44825, 64), 16, 1),
-      ((44633, 13), (44889, 10), (44899, 51), 32, 1),
-      ((44633, 13), (44950, 15), (44965, 84), 64, 1),
-      ((44633, 13), (45049, 10), (45059, 18), 128, 1),
-      ((45077, 12), (45089, 10), (45099, 55), 0, 0),
-      ((45077, 12), (45154, 12), (45166, 36), 1, 0),
-      ((45077, 12), (45202, 9), (45211, 27), 2, 0),
-      ((45077, 12), (45238, 10), (45248, 48), 3, 0),
-      ((45077, 12), (45296, 10), (45306, 46), 4, 0),
-      ((45352, 15), (45367, 16), (45383, 50), 1, 1),
-      ((45352, 15), (45433, 19), (45452, 0), 8, 1),
-      ((45352, 15), (45452, 23), (45475, 0), 2048, 1),
-      ((45352, 15), (45475, 12), (45487, 38), 16384, 1),
-      ((45352, 15), (45525, 11), (45536, 38), 32768, 1),
-      ((45352, 15), (45574, 18), (45592, 68), 65536, 1),
-      ((45352, 15), (45660, 24), (45684, 0), 3145728, 1),
-      ((45352, 15), (45684, 21), (45705, 0), 4194304, 1),
-      ((45352, 15), (45705, 19), (45724, 34), 8388608, 1),
-      ((45352, 15), (45758, 20), (45778, 53), 16777216, 1),
-      ((45352, 15), (45831, 17), (45848, 0), 67108864, 1),
-      ((45848, 19), (45867, 16), (45883, 15), 0, 0),
-      ((45848, 19), (45898, 15), (45913, 13), 1, 0),
-      ((45848, 19), (45926, 18), (45944, 29), 2, 0),
-      ((45848, 19), (45973, 21), (45994, 0), 3, 0),
-      ((45848, 19), (45994, 18), (46012, 33), 4, 0),
-      ((45848, 19), (46045, 18), (46063, 0), 5, 0),
-      ((45848, 19), (46063, 22), (46085, 0), 6, 0),
-      ((45848, 19), (46085, 16), (46101, 55), 7, 0),
-      ((46156, 14), (46170, 12), (46182, 0), 1, 1),
-      ((46156, 14), (46182, 13), (46195, 0), 2, 1),
-      ((46156, 14), (46195, 11), (46206, 0), 4, 1),
-      ((46156, 14), (46206, 16), (46222, 0), 8, 1),
-      ((46156, 14), (46222, 10), (46232, 0), 16, 1),
-      ((46232, 12), (46244, 13), (46257, 0), 0, 0),
-      ((46232, 12), (46257, 13), (46270, 0), 1, 0),
-      ((46232, 12), (46270, 15), (46285, 0), 2, 0),
-      ((46232, 12), (46285, 8), (46293, 0), 3, 0),
-      ((46232, 12), (46293, 10), (46303, 59), 4, 0),
-      ((46362, 14), (46376, 12), (46388, 0), 0, 0),
-      ((46362, 14), (46388, 20), (46408, 0), 1, 0),
-      ((46362, 14), (46408, 21), (46429, 0), 2, 0),
-      ((46429, 16), (46445, 21), (46466, 14), 0, 0),
-      ((46429, 16), (46480, 18), (46498, 13), 1, 0),
-      ((46429, 16), (46511, 12), (46523, 13), 2, 0),
-      ((46429, 16), (46536, 13), (46549, 13), 3, 0),
-      ((46429, 16), (46562, 15), (46577, 13), 4, 0),
-      ((46429, 16), (46590, 14), (46604, 0), 5, 0),
-      ((46604, 22), (46626, 20), (46646, 66), 0, 0),
-      ((46604, 22), (46712, 21), (46733, 36), 1, 0),
-      ((46604, 22), (46769, 23), (46792, 59), 2, 0),
-      ((46604, 22), (46851, 19), (46870, 62), 3, 0),
-      ((46604, 22), (46932, 23), (46955, 31), 4, 0),
-      ((46986, 11), (46997, 7), (47004, 0), 0, 0),
-      ((46986, 11), (47004, 10), (47014, 0), 1, 0),
-      ((46986, 11), (47014, 8), (47022, 0), 2, 0),
-      ((46986, 11), (47022, 9), (47031, 0), 3, 0),
-      ((47031, 14), (47045, 12), (47057, 0), 0, 0),
-      ((47031, 14), (47057, 11), (47068, 0), 1, 0),
-      ((47031, 14), (47068, 14), (47082, 43), 2, 0),
-      ((47031, 14), (47125, 12), (47137, 42), 3, 0),
-      ((47031, 14), (47179, 14), (47193, 0), 4, 0),
-      ((47031, 14), (47193, 18), (47211, 0), 5, 0),
-      ((47031, 14), (47211, 11), (47222, 28), 6, 0),
-      ((47031, 14), (47250, 14), (47264, 0), 7, 0),
-      ((47031, 14), (47264, 13), (47277, 0), 8, 0),
-      ((47031, 14), (47277, 11), (47288, 0), 9, 0),
-      ((47031, 14), (47288, 14), (47302, 0), 10, 0),
-      ((47031, 14), (47302, 16), (47318, 0), 11, 0),
-      ((47031, 14), (47318, 12), (47330, 0), 12, 0),
-      ((47031, 14), (47330, 14), (47344, 0), 13, 0),
-      ((47031, 14), (47344, 14), (47358, 0), 14, 0),
-      ((47031, 14), (47358, 15), (47373, 26), 15, 0),
-      ((47031, 14), (47399, 13), (47412, 0), 16, 0),
-      ((47031, 14), (47412, 12), (47424, 28), 17, 0),
-      ((47031, 14), (47452, 15), (47467, 16), 18, 0),
-      ((47031, 14), (47483, 14), (47497, 0), 19, 0),
-      ((47031, 14), (47497, 10), (47507, 48), 20, 0),
-      ((47555, 18), (47573, 23), (47596, 63), 1, 1),
-      ((47659, 11), (47670, 13), (47683, 60), 0, 0),
-      ((47659, 11), (47743, 10), (47753, 35), 1, 0),
-      ((47659, 11), (47788, 13), (47801, 19), 2, 0),
-      ((47659, 11), (47820, 8), (47828, 14), 3, 0),
-      ((47659, 11), (47842, 9), (47851, 59), 4, 0),
-      ((47910, 13), (47923, 13), (47936, 0), 0, 0),
-      ((47910, 13), (47936, 12), (47948, 0), 1, 0),
-      ((47910, 13), (47948, 10), (47958, 0), 2, 0),
-      ((47910, 13), (47958, 11), (47969, 0), 3, 0),
-      ((47910, 13), (47969, 10), (47979, 0), 4, 0),
-      ((47910, 13), (47979, 13), (47992, 0), 5, 0),
-      ((47910, 13), (47992, 16), (48008, 0), 6, 0),
-      ((47910, 13), (48008, 10), (48018, 0), 7, 0),
-      ((47910, 13), (48018, 11), (48029, 0), 8, 0),
-      ((47910, 13), (48029, 17), (48046, 0), 9, 0),
-      ((47910, 13), (48046, 10), (48056, 0), 10, 0),
-      ((47910, 13), (48056, 9), (48065, 0), 11, 0),
-      ((47910, 13), (48065, 9), (48074, 0), 12, 0),
-      ((47910, 13), (48074, 10), (48084, 0), 13, 0),
-      ((47910, 13), (48084, 18), (48102, 0), 14, 0),
-      ((47910, 13), (48102, 10), (48112, 0), 15, 0),
-      ((47910, 13), (48112, 15), (48127, 0), 16, 0),
+      ((39023, 12), (39035, 14), (39049, 24), 0, 0),
+      ((39023, 12), (39073, 15), (39088, 25), 1, 0),
+      ((39023, 12), (39113, 14), (39127, 28), 2, 0),
+      ((39023, 12), (39155, 19), (39174, 34), 3, 0),
+      ((39023, 12), (39208, 20), (39228, 58), 4, 0),
+      ((39023, 12), (39286, 16), (39302, 21), 5, 0),
+      ((39023, 12), (39323, 15), (39338, 53), 6, 0),
+      ((39391, 16), (39407, 14), (39421, 74), 0, 0),
+      ((39391, 16), (39495, 13), (39508, 71), 1, 0),
+      ((39391, 16), (39579, 17), (39596, 54), 2, 0),
+      ((39650, 13), (39663, 12), (39675, 18), 0, 0),
+      ((39650, 13), (39693, 9), (39702, 39), 1, 0),
+      ((39650, 13), (39741, 16), (39757, 41), 2, 0),
+      ((39650, 13), (39798, 12), (39810, 40), 3, 0),
+      ((39850, 15), (39865, 11), (39876, 0), 0, 0),
+      ((39850, 15), (39876, 11), (39887, 0), 1, 0),
+      ((39887, 12), (39899, 10), (39909, 40), 0, 0),
+      ((39887, 12), (39949, 12), (39961, 36), 1, 0),
+      ((39997, 17), (40014, 7), (40021, 22), 0, 0),
+      ((39997, 17), (40043, 12), (40055, 71), 1, 0),
+      ((40126, 20), (40146, 14), (40160, 27), 0, 0),
+      ((40126, 20), (40187, 16), (40203, 51), 1, 0),
+      ((40126, 20), (40254, 21), (40275, 70), 2, 0),
+      ((40345, 13), (40358, 12), (40370, 0), 0, 0),
+      ((40345, 13), (40370, 9), (40379, 0), 1, 0),
+      ((40345, 13), (40379, 14), (40393, 0), 2, 0),
+      ((40345, 13), (40393, 10), (40403, 0), 3, 0),
+      ((40345, 13), (40403, 9), (40412, 0), 4, 0),
+      ((40345, 13), (40412, 13), (40425, 0), 5, 0),
+      ((40345, 13), (40425, 21), (40446, 0), 6, 0),
+      ((40345, 13), (40446, 9), (40455, 0), 7, 0),
+      ((40345, 13), (40455, 15), (40470, 0), 8, 0),
+      ((40345, 13), (40470, 9), (40479, 0), 9, 0),
+      ((40345, 13), (40479, 14), (40493, 0), 10, 0),
+      ((40345, 13), (40493, 12), (40505, 0), 11, 0),
+      ((40345, 13), (40505, 9), (40514, 0), 12, 0),
+      ((40514, 12), (40526, 12), (40538, 0), 0, 0),
+      ((40514, 12), (40538, 10), (40548, 0), 1, 0),
+      ((40548, 16), (40564, 15), (40579, 28), 0, 0),
+      ((40548, 16), (40607, 12), (40619, 13), 1, 0),
+      ((40548, 16), (40632, 16), (40648, 83), 2, 0),
+      ((40548, 16), (40731, 17), (40748, 95), 3, 0),
+      ((40843, 12), (40855, 10), (40865, 0), 0, 0),
+      ((40843, 12), (40865, 14), (40879, 132), 1, 0),
+      ((40843, 12), (41011, 11), (41022, 68), 2, 0),
+      ((40843, 12), (41090, 14), (41104, 27), 3, 0),
+      ((40843, 12), (41131, 13), (41144, 26), 4, 0),
+      ((40843, 12), (41170, 17), (41187, 51), 5, 0),
+      ((40843, 12), (41238, 19), (41257, 72), 6, 0),
+      ((40843, 12), (41329, 11), (41340, 181), 7, 0),
+      ((40843, 12), (41521, 10), (41531, 100), 8, 0),
+      ((41631, 12), (41643, 17), (41660, 0), 0, 0),
+      ((41631, 12), (41660, 6), (41666, 0), 1, 0),
+      ((41631, 12), (41666, 4), (41670, 0), 2, 0),
+      ((41670, 16), (41686, 14), (41700, 0), 0, 0),
+      ((41670, 16), (41700, 15), (41715, 0), 1, 0),
+      ((41670, 16), (41715, 19), (41734, 70), 2, 0),
+      ((41670, 16), (41804, 20), (41824, 36), 3, 0),
+      ((41670, 16), (41860, 18), (41878, 0), 4, 0),
+      ((41670, 16), (41878, 14), (41892, 0), 5, 0),
+      ((41670, 16), (41892, 23), (41915, 25), 6, 0),
+      ((41670, 16), (41940, 25), (41965, 65), 7, 0),
+      ((41670, 16), (42030, 17), (42047, 0), 8, 0),
+      ((41670, 16), (42047, 24), (42071, 35), 9, 0),
+      ((41670, 16), (42106, 21), (42127, 47), 10, 0),
+      ((41670, 16), (42174, 23), (42197, 45), 11, 0),
+      ((41670, 16), (42242, 23), (42265, 0), 12, 0),
+      ((41670, 16), (42265, 25), (42290, 0), 13, 0),
+      ((42290, 17), (42307, 19), (42326, 44), 1, 1),
+      ((42290, 17), (42370, 19), (42389, 0), 2, 1),
+      ((42290, 17), (42389, 17), (42406, 0), 4, 1),
+      ((42290, 17), (42406, 17), (42423, 32), 8, 1),
+      ((42455, 12), (42467, 9), (42476, 39), 1, 1),
+      ((42515, 13), (42528, 9), (42537, 0), 1, 1),
+      ((42515, 13), (42537, 15), (42552, 0), 2, 1),
+      ((42515, 13), (42552, 18), (42570, 107), 4, 1),
+      ((42677, 17), (42694, 10), (42704, 36), 0, 0),
+      ((42677, 17), (42740, 12), (42752, 48), 1, 0),
+      ((42677, 17), (42800, 12), (42812, 37), 2, 0),
+      ((42677, 17), (42849, 10), (42859, 77), 3, 0),
+      ((42936, 15), (42951, 15), (42966, 0), 1, 1),
+      ((42936, 15), (42966, 14), (42980, 0), 2, 1),
+      ((42936, 15), (42980, 15), (42995, 182), 4, 1),
+      ((43177, 16), (43193, 8), (43201, 35), 0, 0),
+      ((43177, 16), (43236, 9), (43245, 35), 1, 0),
+      ((43177, 16), (43280, 8), (43288, 36), 2, 0),
+      ((43177, 16), (43324, 10), (43334, 65), 3, 0),
+      ((43177, 16), (43399, 11), (43410, 80), 4, 0),
+      ((43177, 16), (43490, 17), (43507, 26), 5, 0),
+      ((43177, 16), (43533, 13), (43546, 29), 6, 0),
+      ((43575, 17), (43592, 15), (43607, 0), 0, 0),
+      ((43575, 17), (43607, 13), (43620, 0), 1, 0),
+      ((43575, 17), (43620, 15), (43635, 0), 2, 0),
+      ((43575, 17), (43635, 14), (43649, 0), 3, 0),
+      ((43575, 17), (43649, 26), (43675, 0), 4, 0),
+      ((43575, 17), (43675, 23), (43698, 0), 5, 0),
+      ((43575, 17), (43698, 17), (43715, 0), 6, 0),
+      ((43575, 17), (43715, 15), (43730, 0), 7, 0),
+      ((43575, 17), (43730, 20), (43750, 0), 8, 0),
+      ((43575, 17), (43750, 18), (43768, 0), 9, 0),
+      ((43575, 17), (43768, 21), (43789, 0), 10, 0),
+      ((43789, 14), (43803, 14), (43817, 56), 1, 1),
+      ((43873, 12), (43885, 11), (43896, 38), 0, 0),
+      ((43873, 12), (43934, 9), (43943, 32), 1, 0),
+      ((43873, 12), (43975, 16), (43991, 90), 2, 0),
+      ((44081, 8), (44089, 12), (44101, 0), 0, 0),
+      ((44081, 8), (44101, 15), (44116, 0), 1, 0),
+      ((44081, 8), (44116, 10), (44126, 0), 2, 0),
+      ((44126, 16), (44142, 18), (44160, 10), 0, 0),
+      ((44126, 16), (44170, 16), (44186, 7), 1, 0),
+      ((44126, 16), (44193, 14), (44207, 6), 2, 0),
+      ((44126, 16), (44213, 16), (44229, 15), 3, 0),
+      ((44126, 16), (44244, 13), (44257, 4), 4, 0),
+      ((44126, 16), (44261, 13), (44274, 53), 5, 0),
+      ((44126, 16), (44327, 14), (44341, 252), 6, 0),
+      ((44126, 16), (44593, 16), (44609, 64), 7, 0),
+      ((44126, 16), (44673, 15), (44688, 34), 8, 0),
+      ((44126, 16), (44722, 18), (44740, 81), 9, 0),
+      ((44821, 8), (44829, 13), (44842, 0), 1, 1),
+      ((44821, 8), (44842, 13), (44855, 0), 2, 1),
+      ((44855, 11), (44866, 13), (44879, 0), 0, 0),
+      ((44855, 11), (44879, 14), (44893, 0), 1, 0),
+      ((44855, 11), (44893, 19), (44912, 0), 2, 0),
+      ((44855, 11), (44912, 17), (44929, 0), 3, 0),
+      ((44855, 11), (44929, 16), (44945, 0), 4, 0),
+      ((44855, 11), (44945, 15), (44960, 41), 5, 0),
+      ((45001, 13), (45014, 13), (45027, 23), 1, 1),
+      ((45001, 13), (45050, 15), (45065, 31), 2, 1),
+      ((45001, 13), (45096, 11), (45107, 21), 4, 1),
+      ((45001, 13), (45128, 15), (45143, 32), 8, 1),
+      ((45001, 13), (45175, 18), (45193, 64), 16, 1),
+      ((45001, 13), (45257, 10), (45267, 51), 32, 1),
+      ((45001, 13), (45318, 15), (45333, 84), 64, 1),
+      ((45001, 13), (45417, 10), (45427, 18), 128, 1),
+      ((45445, 12), (45457, 10), (45467, 55), 0, 0),
+      ((45445, 12), (45522, 12), (45534, 36), 1, 0),
+      ((45445, 12), (45570, 9), (45579, 27), 2, 0),
+      ((45445, 12), (45606, 10), (45616, 48), 3, 0),
+      ((45445, 12), (45664, 10), (45674, 46), 4, 0),
+      ((45720, 15), (45735, 16), (45751, 50), 1, 1),
+      ((45720, 15), (45801, 19), (45820, 0), 8, 1),
+      ((45720, 15), (45820, 23), (45843, 0), 2048, 1),
+      ((45720, 15), (45843, 12), (45855, 38), 16384, 1),
+      ((45720, 15), (45893, 11), (45904, 38), 32768, 1),
+      ((45720, 15), (45942, 18), (45960, 68), 65536, 1),
+      ((45720, 15), (46028, 24), (46052, 0), 3145728, 1),
+      ((45720, 15), (46052, 21), (46073, 0), 4194304, 1),
+      ((45720, 15), (46073, 19), (46092, 34), 8388608, 1),
+      ((45720, 15), (46126, 20), (46146, 53), 16777216, 1),
+      ((45720, 15), (46199, 17), (46216, 0), 67108864, 1),
+      ((46216, 19), (46235, 16), (46251, 15), 0, 0),
+      ((46216, 19), (46266, 15), (46281, 13), 1, 0),
+      ((46216, 19), (46294, 18), (46312, 29), 2, 0),
+      ((46216, 19), (46341, 21), (46362, 0), 3, 0),
+      ((46216, 19), (46362, 18), (46380, 33), 4, 0),
+      ((46216, 19), (46413, 18), (46431, 0), 5, 0),
+      ((46216, 19), (46431, 22), (46453, 0), 6, 0),
+      ((46216, 19), (46453, 16), (46469, 55), 7, 0),
+      ((46524, 14), (46538, 12), (46550, 0), 1, 1),
+      ((46524, 14), (46550, 13), (46563, 0), 2, 1),
+      ((46524, 14), (46563, 11), (46574, 0), 4, 1),
+      ((46524, 14), (46574, 16), (46590, 0), 8, 1),
+      ((46524, 14), (46590, 10), (46600, 0), 16, 1),
+      ((46600, 12), (46612, 13), (46625, 0), 0, 0),
+      ((46600, 12), (46625, 13), (46638, 0), 1, 0),
+      ((46600, 12), (46638, 15), (46653, 0), 2, 0),
+      ((46600, 12), (46653, 8), (46661, 0), 3, 0),
+      ((46600, 12), (46661, 10), (46671, 59), 4, 0),
+      ((46730, 14), (46744, 12), (46756, 0), 0, 0),
+      ((46730, 14), (46756, 20), (46776, 0), 1, 0),
+      ((46730, 14), (46776, 21), (46797, 0), 2, 0),
+      ((46797, 16), (46813, 21), (46834, 14), 0, 0),
+      ((46797, 16), (46848, 18), (46866, 13), 1, 0),
+      ((46797, 16), (46879, 12), (46891, 13), 2, 0),
+      ((46797, 16), (46904, 13), (46917, 13), 3, 0),
+      ((46797, 16), (46930, 15), (46945, 13), 4, 0),
+      ((46797, 16), (46958, 14), (46972, 0), 5, 0),
+      ((46972, 22), (46994, 20), (47014, 66), 0, 0),
+      ((46972, 22), (47080, 21), (47101, 36), 1, 0),
+      ((46972, 22), (47137, 23), (47160, 59), 2, 0),
+      ((46972, 22), (47219, 19), (47238, 62), 3, 0),
+      ((46972, 22), (47300, 23), (47323, 31), 4, 0),
+      ((47354, 11), (47365, 7), (47372, 0), 0, 0),
+      ((47354, 11), (47372, 10), (47382, 0), 1, 0),
+      ((47354, 11), (47382, 8), (47390, 0), 2, 0),
+      ((47354, 11), (47390, 9), (47399, 0), 3, 0),
+      ((47399, 14), (47413, 12), (47425, 0), 0, 0),
+      ((47399, 14), (47425, 11), (47436, 0), 1, 0),
+      ((47399, 14), (47436, 14), (47450, 43), 2, 0),
+      ((47399, 14), (47493, 12), (47505, 42), 3, 0),
+      ((47399, 14), (47547, 14), (47561, 0), 4, 0),
+      ((47399, 14), (47561, 18), (47579, 0), 5, 0),
+      ((47399, 14), (47579, 11), (47590, 28), 6, 0),
+      ((47399, 14), (47618, 14), (47632, 0), 7, 0),
+      ((47399, 14), (47632, 13), (47645, 0), 8, 0),
+      ((47399, 14), (47645, 11), (47656, 0), 9, 0),
+      ((47399, 14), (47656, 14), (47670, 0), 10, 0),
+      ((47399, 14), (47670, 16), (47686, 0), 11, 0),
+      ((47399, 14), (47686, 12), (47698, 0), 12, 0),
+      ((47399, 14), (47698, 14), (47712, 0), 13, 0),
+      ((47399, 14), (47712, 14), (47726, 0), 14, 0),
+      ((47399, 14), (47726, 15), (47741, 26), 15, 0),
+      ((47399, 14), (47767, 13), (47780, 0), 16, 0),
+      ((47399, 14), (47780, 12), (47792, 28), 17, 0),
+      ((47399, 14), (47820, 15), (47835, 16), 18, 0),
+      ((47399, 14), (47851, 14), (47865, 0), 19, 0),
+      ((47399, 14), (47865, 10), (47875, 48), 20, 0),
+      ((47923, 18), (47941, 23), (47964, 63), 1, 1),
+      ((48027, 11), (48038, 13), (48051, 60), 0, 0),
+      ((48027, 11), (48111, 10), (48121, 35), 1, 0),
+      ((48027, 11), (48156, 13), (48169, 19), 2, 0),
+      ((48027, 11), (48188, 8), (48196, 14), 3, 0),
+      ((48027, 11), (48210, 9), (48219, 59), 4, 0),
+      ((48278, 13), (48291, 13), (48304, 0), 0, 0),
+      ((48278, 13), (48304, 12), (48316, 0), 1, 0),
+      ((48278, 13), (48316, 10), (48326, 0), 2, 0),
+      ((48278, 13), (48326, 11), (48337, 0), 3, 0),
+      ((48278, 13), (48337, 10), (48347, 0), 4, 0),
+      ((48278, 13), (48347, 13), (48360, 0), 5, 0),
+      ((48278, 13), (48360, 16), (48376, 0), 6, 0),
+      ((48278, 13), (48376, 10), (48386, 0), 7, 0),
+      ((48278, 13), (48386, 11), (48397, 0), 8, 0),
+      ((48278, 13), (48397, 17), (48414, 0), 9, 0),
+      ((48278, 13), (48414, 10), (48424, 0), 10, 0),
+      ((48278, 13), (48424, 9), (48433, 0), 11, 0),
+      ((48278, 13), (48433, 9), (48442, 0), 12, 0),
+      ((48278, 13), (48442, 10), (48452, 0), 13, 0),
+      ((48278, 13), (48452, 18), (48470, 0), 14, 0),
+      ((48278, 13), (48470, 10), (48480, 0), 15, 0),
+      ((48278, 13), (48480, 15), (48495, 0), 16, 0),
       ((27146, 7), (27153, 11), (27164, 91), 0, 0),
       ((27255, 7), (27262, 14), (27276, 89), 1, 0),
       ((27365, 7), (27372, 9), (27381, 94), 2, 0),

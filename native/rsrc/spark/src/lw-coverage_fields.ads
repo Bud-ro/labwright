@@ -28,7 +28,7 @@ is
         when T_Number_Block => 1,
         when T_Digest => 1,
         when T_Version => 1,
-        when T_Save_Record => 3,
+        when T_Save_Record => 1,
         when T_Font_Table => 1,
         when T_Type_Ref => 1,
         when T_Image => 2,
@@ -105,9 +105,7 @@ is
              when others => (Undecoded_Field, 0, T_Version)),
         when T_Save_Record =>
           (case K is
-             when 1 => (Undecoded_Field, 68, T_Save_Record),
-             when 2 => (Undecoded_Field, 76, T_Save_Record),
-             when 3 => (Undecoded_Field, 92, T_Save_Record),
+             when 1 => (Undecoded_Field, 128, T_Save_Record),
              when others => (Undecoded_Field, 0, T_Save_Record)),
         when T_Font_Table =>
           (case K is

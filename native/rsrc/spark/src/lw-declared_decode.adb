@@ -1,6 +1,5 @@
 with Lw.Row_Places; use Lw.Row_Places;
 with Lw.Imports;
-with Lw.Declared_Layouts; use Lw.Declared_Layouts;
 with Lw.Declared_Tags;    use Lw.Declared_Tags;
 
 package body Lw.Declared_Decode is
@@ -1160,9 +1159,65 @@ package body Lw.Declared_Decode is
       end if;
    end Code_Section;
 
+   Save_Words_Len      : constant := 8;
+   Save_Guid_Len       : constant := 24;
+   Save_Guid_Byte_Len  : constant := 25;
+   Save_Guid_Words_Len : constant := 32;
+   Save_Digest_Len     : constant := 48;
+
+   function Tail_Of (Left_Bytes : Big; Has_Digest : Boolean) return Save_Tail is
+     (if Left_Bytes = 0 then No_Tail
+      elsif not Has_Digest then Other_Tail
+      elsif Left_Bytes = Save_Words_Len then Words_Tail
+      elsif Left_Bytes = Save_Guid_Len then Guid_Tail
+      elsif Left_Bytes = Save_Guid_Byte_Len then Guid_Byte_Tail
+      elsif Left_Bytes = Save_Guid_Words_Len then Guid_Words_Tail
+      elsif Left_Bytes = Save_Digest_Len then Digest_Tail
+      else Other_Tail);
+
+   procedure Save_Section
+     (Pool    : Byte_Array;
+      Lo      : Big;
+      Len     : Big;
+      Section : U32;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
+      Where   : in out Region_Map;
+      F       : in out Fill;
+      Row     : out Big;
+      Result  : out Outcome)
+   with
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
+       and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F)
+   is
+      R      : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
+      Image  : Row_Image := Blank_Of (T_Save_Record, Section, 0);
+      Ps     : constant Place_Desc := Places (T_Save_Record);
+      Digest : Boolean := False;
+      Tail   : Save_Tail;
+   begin
+      Row := 0;
+      Read (Lw.Declared_Layouts.Save_Record, T_Save_Record, Pool, R, Image, Words, Texts, Store, Where, F);
+      if Save_Digest96_Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Save_Digest96_Slot).Offset, Span_Size) then
+         Digest := Get_Span (Image, Ps.Items (Save_Digest96_Slot).Offset).Len /= 0;
+      end if;
+      Tail := Tail_Of (Left (R), Digest);
+      Set_Field (Image, T_Save_Record, Save_Tail_Slot, U32 (Save_Tail'Pos (Tail)));
+      Read (Save_Tail_Layout (Tail), T_Save_Record, Pool, R, Image, Words, Texts, Store, Where, F);
+      Result := Settle (R);
+      if Result = Decoded and then R.At_Pos /= Len then
+         Result := Faulted;
+      end if;
+      if Result = Decoded then
+         Push (Store, Where, T_Save_Record, Image, Row, Result);
+      end if;
+   end Save_Section;
+
    type Route is
      (Unknown, Described, Bookmarks_Route, Scopes_Route, Paths_Route, Font_Route, Type_Ref_Route, Icon_Route,
-      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route, Code_Route);
+      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route, Code_Route, Save_Route);
 
    type Plan is record
       Way      : Route;
@@ -1216,7 +1271,7 @@ package body Lw.Declared_Decode is
         (Described, T_Digest, Digest_Plain, Digest_Form'Pos (Plain), No_Preset, 0)
       elsif Tag = Scsr then (Described, T_Digest, Digest_Versioned, Digest_Form'Pos (Versioned), No_Preset, 0)
       elsif Tag = Vers then (Described, T_Version, Version_Record, 0, No_Preset, 0)
-      elsif Tag = Lvsr then (Described, T_Save_Record, Lw.Declared_Layouts.Save_Record, 0, No_Preset, 0)
+      elsif Tag = Lvsr then (Save_Route, T_Save_Record, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Hist then (Described, T_History, Lw.Declared_Layouts.History, 0, No_Preset, 0)
       elsif Tag = Ftab then (Font_Route, T_Font_Table, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Conp or else Tag = Cpc2 or else Tag = Cpd2 or else Tag = Fptd then
@@ -1328,6 +1383,8 @@ package body Lw.Declared_Decode is
             Metafile (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Code_Route =>
             Code_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
+         when Save_Route =>
+            Save_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
       end case;
    end Decode;
 

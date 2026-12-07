@@ -2,6 +2,7 @@ with Lw.Rows;             use Lw.Rows;
 with Lw.Store;            use Lw.Store;
 with Lw.Types;            use Lw.Types;
 with Lw.Declared_Read;    use Lw.Declared_Read;
+with Lw.Declared_Layouts; use Lw.Declared_Layouts;
 
 package Lw.Declared_Decode with
   Always_Terminates
@@ -27,6 +28,17 @@ is
    type Tag_Store_Form is (Vi_Tags, Diagram_Tags);
    type Framing is (Bare, Length_Framed, Self_Length);
    type Code_Form is (Image_Code, Regions_Code);
+   type Save_Tail is (No_Tail, Words_Tail, Guid_Tail, Guid_Byte_Tail, Guid_Words_Tail, Digest_Tail, Other_Tail);
+
+   function Save_Tail_Layout (T : Save_Tail) return Layout is
+     (case T is
+        when No_Tail => Tail_Rest,
+        when Words_Tail => Save_Words,
+        when Guid_Tail => Save_Guid,
+        when Guid_Byte_Tail => Save_Guid_Byte,
+        when Guid_Words_Tail => Save_Guid_Words,
+        when Digest_Tail => Save_Digest,
+        when Other_Tail => Save_Other);
 
    function Tag_Framing (Version : U32) return Framing;
 

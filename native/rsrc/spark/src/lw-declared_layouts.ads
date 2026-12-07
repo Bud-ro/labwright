@@ -101,7 +101,7 @@ is
      (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Slots, Number_Words, Number_Cout,
       Number_Counted, Number_Halves, Number_Little, Number_Records, Number_Zeros, Number_Bytes, Number_Little_Words,
       Digest_Plain, Digest_Versioned, Version_Record,
-      Save_Record, History, Font_Head, Icon_Image, Image_Short, Image_Long, Image_Gap, Image_Padded_Gap, Png_Head,
+      Save_Record, Save_Words, Save_Guid, Save_Guid_Byte, Save_Guid_Words, Save_Digest, Save_Other, History, Font_Head, Icon_Image, Image_Short, Image_Long, Image_Gap, Image_Padded_Gap, Png_Head,
       Mng_Head, Code_Head, Code_Words, Code_Region_Bytes, Code_Import_Head, Code_Fixup, Print, Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word,
       Element_Half, Element_Little, Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Element_Byte,
       Element_Little_Word, Tail_Rest);
@@ -177,6 +177,8 @@ is
    Code_Imports_Slot : constant := 12;
    Code_Texts_Slot   : constant := 13;
    Code_Image_Slot   : constant := 14;
+   Save_Digest96_Slot : constant := 23;
+   Save_Tail_Slot    : constant := 24;
    Region_Offset_Slot : constant := 0;
    Region_Bytes_Slot : constant := 1;
    Region_Fixups_Slot : constant := 2;

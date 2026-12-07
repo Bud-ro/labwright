@@ -547,10 +547,17 @@
   F(lw_save_record, unknown40, LW_U32, 0, LW_NO_TABLE, "role not known: zero or four characters") \
   F(lw_save_record, unknown44, LW_U32, 0, LW_NO_TABLE, "the same word again") \
   F(lw_save_record, unknown48, LW_U32, 0, LW_NO_TABLE, "role not known") \
-  F(lw_save_record, unknown52, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
-  F(lw_save_record, unknown80, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
+  F(lw_save_record, unknown52, LW_SPAN, 0, LW_NO_TABLE, "16 bytes, role not known: a version-4 GUID or zeros in all but the records law save_record_guids counts as other") \
+  F(lw_save_record, unknown80, LW_SPAN, 0, LW_NO_TABLE, "16 bytes like unknown52") \
   F(lw_save_record, digest96, LW_SPAN, 0, LW_NO_TABLE, "the 16-byte digest at offset 96; empty when the record ends there") \
-  F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows that digest")
+  E(lw_save_record, tail_form, LW_U32, 0, LW_NO_TABLE, lw_save_tail, "lw_save_tail") \
+  F(lw_save_record, unknown112, LW_U32, 0, LW_NO_TABLE, "the word at offset 112, role not known") \
+  F(lw_save_record, unknown116, LW_U32, 0, LW_NO_TABLE, "the word at offset 116, role not known") \
+  F(lw_save_record, unknown136, LW_U32, 0, LW_NO_TABLE, "the byte or word at offset 136, role not known") \
+  F(lw_save_record, unknown140, LW_U32, 0, LW_NO_TABLE, "the word at offset 140, role not known") \
+  F(lw_save_record, unknown120, LW_SPAN, 0, LW_NO_TABLE, "16 bytes like unknown52") \
+  F(lw_save_record, digest144, LW_SPAN, 0, LW_NO_TABLE, "the 16 bytes at offset 144: a digest whose input is not known, or zeros") \
+  F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows that digest, when it takes none of the tail forms")
 
 #define history_FIELDS(F, N, R, E, P) \
   F(lw_history, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -793,7 +800,7 @@ TABLE(number_block, lw_number_block, 36)
 TABLE(number_record, lw_number_record, 12)
 TABLE(digest, lw_digest, 44)
 TABLE(version, lw_version, 36)
-TABLE(save_record, lw_save_record, 100)
+TABLE(save_record, lw_save_record, 136)
 TABLE(history, lw_history, 44)
 TABLE(font_table, lw_font_table, 28)
 TABLE(font, lw_font, 24)
@@ -976,6 +983,13 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_digest_form, LW_DIGEST_VERSIONED, "a little-endian u32 version, then the digests")
     BIT(lw_save_status, LW_SAVE_EVALUATION, "saved by an evaluation copy: its pictures carry a watermark")
     BIT(lw_save_status, LW_SAVE_STUDENT, "saved by a student copy: its pictures carry a watermark")
+    VALUE(lw_save_tail, LW_SAVE_TAIL_NONE, "nothing follows digest96")
+    VALUE(lw_save_tail, LW_SAVE_TAIL_WORDS, "unknown112 and unknown116")
+    VALUE(lw_save_tail, LW_SAVE_TAIL_GUID, "those words, then unknown120")
+    VALUE(lw_save_tail, LW_SAVE_TAIL_GUID_BYTE, "those, then unknown136 as one byte")
+    VALUE(lw_save_tail, LW_SAVE_TAIL_GUID_WORDS, "those words and unknown120, then unknown136 and unknown140")
+    VALUE(lw_save_tail, LW_SAVE_TAIL_DIGEST, "those, then digest144")
+    VALUE(lw_save_tail, LW_SAVE_TAIL_OTHER, "tail: what follows digest96 takes none of these forms")
     VALUE(lw_type_ref_form, LW_TYPE_REF_INDEX, "index: a big-endian u16, the 1-based position in the file's top-level list")
     VALUE(lw_type_ref_form, LW_TYPE_REF_POOL, "pool: the section's own type pool, whose one top-level type is the type")
     VALUE(lw_type_ref_form, LW_TYPE_REF_PREFIXED, "a big-endian u16 equal to the body's length, then rest")

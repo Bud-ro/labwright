@@ -57,7 +57,7 @@ package Stored_Laws is
      ";object_text=457706;label=526525;text_run=168365";
    Pins_Catalogue_Rows : constant String :=
      "tag=113;class=246;attribute=169;type_code=58;link_kind=52;refnum_kind=29;measure_flavour=19" &
-     ";primitive=228;primitive_terminal=1717;rule=26;enum=423";
+     ";primitive=228;primitive_terminal=1717;rule=26;enum=430";
    Pins_Held_Type_Codes : constant String :=
      "0x6270=4413;0x6300=1808;0x6302=541;0x6303=5353;0x6304=27;0x6305=108;0x6306=87;0x6307=1035;0x6308=48" &
      ";0x6309=35;0x630a=2209;0x630b=16;0x630d=12;0x6315=1;0x6316=152;0x6317=20;0x631a=17;0x6321=2882" &

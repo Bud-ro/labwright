@@ -1061,6 +1061,13 @@ package body Lw.Declared_Encode is
             Write (Version_Record, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Save_Record =>
             Write (Save_Record, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Form := Field_Of (Image, T, Save_Tail_Slot);
+            if Form <= Save_Tail'Pos (Save_Tail'Last) then
+               Write (Save_Tail_Layout (Save_Tail'Val (Form)), T, Row, Image, Pool, Words, Texts, Store, Where, Base,
+                      Target, Marks, S);
+            else
+               S.Ok := False;
+            end if;
          when T_History =>
             Write (History, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Icon =>

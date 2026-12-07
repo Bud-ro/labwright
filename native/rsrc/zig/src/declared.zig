@@ -21,6 +21,7 @@ pub const PictureForm = enum(u32) { png, mng, _ };
 pub const TagStoreForm = enum(u32) { vi, diagram, _ };
 pub const Framing = enum(u32) { bare, length, self_length, _ };
 pub const CodeForm = enum(u32) { image, regions, _ };
+pub const SaveTail = enum(u32) { none, words, guid, guid_byte, guid_words, digest, other, _ };
 
 const word = 4;
 const half = 2;
@@ -55,6 +56,28 @@ const picture = struct {
     const iend = rows.fourcc("IEND");
     const mend = rows.fourcc("MEND");
 };
+
+const save_tail = struct {
+    const words = 2 * word;
+    const guid = words + digest_len;
+    const guid_byte = guid + 1;
+    const guid_words = guid + 2 * word;
+    const digest = guid_words + digest_len;
+};
+
+fn saveTailLayout(comptime f: SaveTail) Layout {
+    const words: []const Field = &.{ int(.be32, "unknown112"), int(.be32, "unknown116") };
+    const guid = words ++ &[_]Field{bytes("unknown120", digest_len)};
+    return switch (f) {
+        .none => &.{},
+        .words => words,
+        .guid => guid,
+        .guid_byte => guid ++ &[_]Field{int(.u8, "unknown136")},
+        .guid_words => guid ++ &[_]Field{ int(.be32, "unknown136"), int(.be32, "unknown140") },
+        .digest => guid ++ &[_]Field{ int(.be32, "unknown136"), int(.be32, "unknown140"), bytes("digest144", digest_len) },
+        .other, _ => &.{rest("tail")},
+    };
+}
 
 const code = struct {
     const head_tag = "code";
@@ -232,7 +255,7 @@ const layouts = struct {
         [_]Field{bytes("unknown52", 16)} ++
         ints(.be32, &.{ "front_panel_grid", "block_diagram_grid" }) ++
         ints(.be16, &.{ "region", "control_style" }) ++
-        [_]Field{ bytes("unknown80", 16), maybe("digest96", digest_len), rest("tail") });
+        [_]Field{ bytes("unknown80", 16), maybe("digest96", digest_len) });
     const history: Layout = &(ints(.be32, &.{ "format_version", "flags", "revision", "reserved12" }) ++
         [_]Field{int(.be32, "unknown16")} ++
         ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
@@ -459,7 +482,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("RTSG"), tagOf("OBSG"), tagOf("CCSG"), tagOf("BDPW") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.plain)), comptime digestLayout(.plain)),
         tagOf("SCSR") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.versioned)), comptime digestLayout(.versioned)),
         tagOf("vers") => try head(b, &r, .version, blank(.version, section, 0), layouts.version),
-        tagOf("LVSR") => try head(b, &r, .save_record, blank(.save_record, section, 0), layouts.save_record),
+        tagOf("LVSR") => try saveRecordDecode(b, &r, section),
         tagOf("HIST") => try head(b, &r, .history, blank(.history, section, 0), layouts.history),
         tagOf("FTAB") => try fontTable(b, &r, section),
         tagOf("CONP"), tagOf("CPC2"), tagOf("CPD2"), tagOf("FPTD") => try typeRef(b, &r, section, tag, ctx),
@@ -487,6 +510,25 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("TRec") => try head(b, &r, .text_record, blank(.text_record, section, 0), layouts.text_record),
         else => null,
     };
+}
+
+fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
+    var s = blank(.save_record, section, 0);
+    try read(layouts.save_record, r, b, &s);
+    const form: SaveTail = if (r.left() == 0) .none else if (s.digest96.len == 0) .other else switch (r.left()) {
+        save_tail.words => .words,
+        save_tail.guid => .guid,
+        save_tail.guid_byte => .guid_byte,
+        save_tail.guid_words => .guid_words,
+        save_tail.digest => .digest,
+        else => .other,
+    };
+    s.tail_form = @backingInt(form);
+    switch (form) {
+        _ => unreachable,
+        inline else => |f| try read(comptime saveTailLayout(f), r, b, &s),
+    }
+    return .{ .table = .save_record, .row = try push(&b.save_record, s) };
 }
 
 fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
@@ -984,6 +1026,13 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             try w.span(row.rest);
         },
         .code => try codeEncode(w, row, at),
+        .save_record => {
+            try w.write(t, layouts.save_record, row, at);
+            switch (@as(SaveTail, @fromBackingInt(row.tail_form))) {
+                _ => return error.Invalid,
+                inline else => |f| try w.write(t, comptime saveTailLayout(f), row, at),
+            }
+        },
         .tag_store => try tagStoreEncode(w, row, at),
         .variant => try variant.encode(.{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool) }, at, w.out),
         .metafile => {

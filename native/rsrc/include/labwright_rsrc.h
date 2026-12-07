@@ -691,6 +691,17 @@ typedef enum lw_save_status {
   LW_SAVE_STUDENT = 0x10000000      /* saved by a student copy: its pictures carry a watermark */
 } lw_save_status;
 
+/* What follows the digest at offset 96 of a save record. */
+typedef enum lw_save_tail {
+  LW_SAVE_TAIL_NONE,       /* nothing follows digest96 */
+  LW_SAVE_TAIL_WORDS,      /* unknown112 and unknown116 */
+  LW_SAVE_TAIL_GUID,       /* those words, then unknown120 */
+  LW_SAVE_TAIL_GUID_BYTE,  /* those, then unknown136 as one byte */
+  LW_SAVE_TAIL_GUID_WORDS, /* those words and unknown120, then unknown136 and unknown140 */
+  LW_SAVE_TAIL_DIGEST,     /* those, then digest144 */
+  LW_SAVE_TAIL_OTHER       /* tail: what follows digest96 takes none of these forms */
+} lw_save_tail;
+
 /* The save record: the saving version, the VI's kind, its settings and its status bits. Integers
  * are big-endian in the file. */
 typedef struct lw_save_record {
@@ -715,11 +726,23 @@ typedef struct lw_save_record {
   uint32_t unknown40;     /* a word whose role is not known: zero or four characters */
   uint32_t unknown44;     /* the same word again */
   uint32_t unknown48;     /* a word whose role is not known */
-  lw_span unknown52;      /* undecoded: 16 bytes */
-  lw_span unknown80;      /* undecoded: 16 bytes */
+  lw_span unknown52;      /* 16 bytes whose role is not known: a version-4 GUID, in Microsoft's byte order or in
+                             the big-endian order, or 16 zero bytes, in all but the records law save_record_guids
+                             counts as other */
+  lw_span unknown80;      /* 16 bytes like unknown52 */
   lw_span digest96;       /* the 16-byte digest at offset 96, whose input is not known; empty when the record ends there */
-  lw_span tail;           /* undecoded: what follows that digest */
+  uint32_t tail_form;     /* lw_save_tail: which of the fields below follow digest96 */
+  uint32_t unknown112;    /* the big-endian word at offset 112, whose role is not known */
+  uint32_t unknown116;    /* the big-endian word at offset 116, whose role is not known */
+  uint32_t unknown136;    /* LW_SAVE_TAIL_GUID_BYTE: the byte at offset 136; LW_SAVE_TAIL_GUID_WORDS and
+                             LW_SAVE_TAIL_DIGEST: the big-endian word there; its role is not known */
+  uint32_t unknown140;    /* the big-endian word at offset 140, whose role is not known */
+  lw_span unknown120;     /* the 16 bytes at offset 120, like unknown52 */
+  lw_span digest144;      /* LW_SAVE_TAIL_DIGEST: the 16 bytes at offset 144, the MD5 digest of no bytes, 16 zero
+                             bytes or another digest whose input is not known (law save_record_digests) */
+  lw_span tail;           /* undecoded: LW_SAVE_TAIL_OTHER, what follows digest96 */
 } lw_save_record;
+
 
 /* The revision history record. Integers are big-endian in the file. */
 typedef struct lw_history {

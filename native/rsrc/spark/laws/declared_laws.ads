@@ -60,6 +60,25 @@ package Declared_Laws is
      ";unknown48=0x11008000=2;unknown48=0x1250c001=2;unknown48=0x140c000=1;unknown48=0x1881c008=1" &
      ";unknown48=0x1931c000=1;unknown48=0x1950c126=1;unknown48=0x2=3;unknown48=0xf6181=34";
 
+   procedure Save_Record_Tails (C : in out Context);
+   procedure Save_Record_Guids (C : in out Context);
+   procedure Save_Record_Digests (C : in out Context);
+   procedure Save_Record_Tail_Words (C : in out Context);
+
+   Pins_Save_Record_Tails : constant String :=
+     "save_tail_none=1;save_tail_words=130;save_tail_guid=1052;save_tail_guid_byte=60;save_tail_guid_words=318"
+     & ";save_tail_digest=8586";
+   Guid_Kind_Names : constant String := "zero,little_endian_version_4,big_endian_version_4,other,";
+   Pins_Save_Record_Guids : constant String :=
+     "zero=553;little_endian_version_4=29534;big_endian_version_4=212;other=11";
+   Digest_Kind_Names : constant String := "of_nothing,zero,other,";
+   Pins_Save_Record_Digests : constant String := "of_nothing=7408;zero=416;other=762";
+   Pins_Save_Record_Tail_Words : constant String :=
+     "unknown112=0x0=4580;unknown112=0x1000=5385;unknown112=0x4000=182;unknown116=0x0=10121;unknown116=0x1=9"
+     & ";unknown116=0x2=3;unknown116=0x4=3;unknown116=0xffffffe3=2;unknown116=0xfffffffd=1;unknown116=0xfffffffe=1"
+     & ";unknown116=0xffffffff=7;unknown136=0x0=2153;unknown136=0x1=56;unknown136=0x1000000=6948"
+     & ";unknown136=0x2000000=990;unknown140=0x0=1634;unknown140=0xfcfcfcfc=1;unknown140=0xffffffff=8512";
+
    procedure Image_Lengths_Follow (C : in out Context);
 
    procedure Image_Words (C : in out Context);
