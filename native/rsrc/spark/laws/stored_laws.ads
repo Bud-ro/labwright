@@ -4,11 +4,6 @@ package Stored_Laws is
 
    function All_Laws return Law_List_Ref;
 
-   Zig_Only : constant String :=
-     "derived_enum_fields_named coverage_per_section undecoded_by_tag bytes_by_tag derived_runs_ascend " &
-     "text_encoding_uncontested utf8_text_one_per_span utf8_text_valid " &
-     "utf8_text_by_encoding";
-
    Pins_Sections_By_Tag : constant String :=
      "ADir=34;BDEx=6606;BDHP=1;BDHb=10067;BDHc=79;BDPW=9211;BDSE=10146;BDTS=34;BFAL=3223" &
      ";BKMK=954;BNID=3047;CCSG=139;CCST=4836;CNST=1274;CONP=10514;COUT=21;CPC2=10064;CPD2=66" &
@@ -56,7 +51,7 @@ package Stored_Laws is
      ";object=6136822;reference=3120464;node=294632;terminal=1654586;wire=479855;wire_end=1011003;wire_segment=940373" &
      ";structure=28979;frame=69176;case_range=41543;constant=177271;control=51413;draw=1305759;derived_word=8303" &
      ";derived_text=586272;link_name=107371;link_path=146479;type_view=752096" &
-     ";type_member=1552436;pane_slot=121925;summary=10217;utf8_text=0;coverage=0;object_text=456984" &
+     ";type_member=1552436;pane_slot=121925;summary=10217;utf8_text=4346;coverage=392511;object_text=456984" &
      ";label=525337;text_run=167553";
    Pins_Catalogue_Rows : constant String :=
      "tag=113;class=246;attribute=169;type_code=56;link_kind=52;refnum_kind=29;measure_flavour=19" &

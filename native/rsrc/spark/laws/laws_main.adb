@@ -231,8 +231,6 @@ procedure Laws_Main is
    end Inapplicable;
 
    procedure List is
-      Names : constant String := Stored_Laws.Zig_Only;
-      From  : Natural := Names'First;
    begin
       for L of All_Laws.all loop
          Put_Line (L.Name.all & " " & L.Statement.all);
@@ -240,17 +238,6 @@ procedure Laws_Main is
             Put_Line (L.Name.all & " stated: " & Img (L.Expect_Documents) & " documents, " & Img (L.Expect_Violations) &
                         " violations: " & L.Reason.all);
          end if;
-      end loop;
-      while From <= Names'Last loop
-         declare
-            Stop : Natural := Ada.Strings.Fixed.Index (Names (From .. Names'Last), " ");
-         begin
-            if Stop = 0 then
-               Stop := Names'Last + 1;
-            end if;
-            Put_Line (Names (From .. Stop - 1) & " not implemented here: it reads tables this library leaves empty");
-            From := Stop + 1;
-         end;
       end loop;
    end List;
 

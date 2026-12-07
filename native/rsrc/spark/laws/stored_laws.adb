@@ -13,6 +13,7 @@ with System;
 with Edit_Laws;
 with Declared_Laws;
 with Derived_Laws;
+with Text_Laws;
 
 package body Stored_Laws is
 
@@ -388,9 +389,9 @@ package body Stored_Laws is
 
    Max_Fields : constant := 64;
 
-   type Field_Masks is array (Stored_Table, 0 .. Max_Fields - 1) of U64;
+   type Field_Masks is array (Table_Id, 0 .. Max_Fields - 1) of U64;
 
-   type Field_Flags is array (Stored_Table, 0 .. Max_Fields - 1) of Boolean;
+   type Field_Flags is array (Table_Id, 0 .. Max_Fields - 1) of Boolean;
 
    Masks     : Field_Masks := [others => [others => 0]];
    Checked   : Field_Flags := [others => [others => False]];
@@ -399,12 +400,12 @@ package body Stored_Laws is
    procedure Set_Masks is
       use Interfaces.C.Strings;
    begin
-      for T in Stored_Table loop
+      for T in Table_Id loop
          declare
             Info : constant Info_Access := Describe (T);
          begin
             for F in 0 .. Natural (Info.Field_Count) - 1 loop
-               if Info.Fields (F).Values /= Null_Ptr then
+               if Layer_Of (T) /= Catalogue and then Info.Fields (F).Values /= Null_Ptr then
                   Allowed (Value (Info.Fields (F).Values), Masks (T, F), Checked (T, F));
                end if;
             end loop;
@@ -413,38 +414,50 @@ package body Stored_Laws is
       Masks_Set := True;
    end Set_Masks;
 
-   procedure Stored_Enum_Fields_Named (C : in out Context) is
+   procedure Enum_Fields_Named (C : in out Context; Of_Layer : Layer) is
       use Interfaces.C.Strings;
    begin
       if not Masks_Set then
          Set_Masks;
       end if;
-      for T in Stored_Table loop
-         declare
-            Info : constant Info_Access := Describe (T);
-            N    : U32 := 0;
-            Raw  : Byte_View_Access := null;
-         begin
-            for F in 0 .. Natural (Info.Field_Count) - 1 loop
-               if Checked (T, F) then
-                  if Raw = null then
-                     Raw := Raw_Rows (C.Document, T, N);
+      for T in Table_Id loop
+         if Layer_Of (T) = Of_Layer then
+            declare
+               Info : constant Info_Access := Describe (T);
+               N    : U32 := 0;
+               Raw  : Byte_View_Access := null;
+            begin
+               for F in 0 .. Natural (Info.Field_Count) - 1 loop
+                  if Checked (T, F) then
+                     if Raw = null then
+                        Raw := Raw_Rows (C.Document, T, N);
+                     end if;
+                     for K in 1 .. U64 (N) loop
+                        declare
+                           Fi : constant Field_Info := Info.Fields (F);
+                           V  : constant U64 := Field_Value (Raw, (K - 1) * U64 (Info.Row_Size) + U64 (Fi.Offset), Natural (Fi.Size));
+                        begin
+                           if V >= Enum_Limit or else (Masks (T, F) and 2 ** Natural (V)) = 0 then
+                              Fail (C, T, U32 (K - 1), Value (Fi.Name) & " is " & Img (V) & ", no value of " & Value (Fi.Values));
+                           end if;
+                        end;
+                     end loop;
                   end if;
-                  for K in 1 .. U64 (N) loop
-                     declare
-                        Fi : constant Field_Info := Info.Fields (F);
-                        V  : constant U64 := Field_Value (Raw, (K - 1) * U64 (Info.Row_Size) + U64 (Fi.Offset), Natural (Fi.Size));
-                     begin
-                        if V >= Enum_Limit or else (Masks (T, F) and 2 ** Natural (V)) = 0 then
-                           Fail (C, T, U32 (K - 1), Value (Fi.Name) & " is " & Img (V) & ", no value of " & Value (Fi.Values));
-                        end if;
-                     end;
-                  end loop;
-               end if;
-            end loop;
-         end;
+               end loop;
+            end;
+         end if;
       end loop;
+   end Enum_Fields_Named;
+
+   procedure Stored_Enum_Fields_Named (C : in out Context) is
+   begin
+      Enum_Fields_Named (C, Stored);
    end Stored_Enum_Fields_Named;
+
+   procedure Derived_Enum_Fields_Named (C : in out Context) is
+   begin
+      Enum_Fields_Named (C, Derived);
+   end Derived_Enum_Fields_Named;
 
    Word_Bytes : constant := 4;
 
@@ -497,43 +510,55 @@ package body Stored_Laws is
       end loop;
    end Catalogue_Spans_In_Pool;
 
-   procedure Stored_Runs_Ascend (C : in out Context) is
+   procedure Runs_Ascend (C : in out Context; Of_Layer : Layer) is
       use Interfaces.C.Strings;
    begin
-      for T in Stored_Table loop
-         declare
-            Info : constant Info_Access := Describe (T);
-            N    : U32;
-            Raw  : Byte_View_Access;
-         begin
-            for F in 0 .. Natural (Info.Field_Count) - 1 loop
-               declare
-                  Fi  : constant Field_Info := Info.Fields (F);
-                  Til : U64 := 0;
-               begin
-                  if Natural (Fi.Kind) = Rows_Field then
-                     Raw := Raw_Rows (C.Document, T, N);
-                     for K in 1 .. U64 (N) loop
-                        declare
-                           Base  : constant U64 := (K - 1) * U64 (Info.Row_Size) + U64 (Fi.Offset);
-                           First : constant U64 := Field_Value (Raw, Base, Word_Bytes);
-                           Count : constant U64 := Field_Value (Raw, Base + Word_Bytes, Word_Bytes);
-                        begin
-                           if Count /= 0 then
-                              if First < Til then
-                                 Fail (C, T, U32 (K - 1), Value (Fi.Name) & " starts at " & Img (First) &
-                                         ", inside the run before it, which ends at " & Img (Til));
+      for T in Table_Id loop
+         if Layer_Of (T) = Of_Layer then
+            declare
+               Info : constant Info_Access := Describe (T);
+               N    : U32;
+               Raw  : Byte_View_Access;
+            begin
+               for F in 0 .. Natural (Info.Field_Count) - 1 loop
+                  declare
+                     Fi  : constant Field_Info := Info.Fields (F);
+                     Til : U64 := 0;
+                  begin
+                     if Natural (Fi.Kind) = Rows_Field then
+                        Raw := Raw_Rows (C.Document, T, N);
+                        for K in 1 .. U64 (N) loop
+                           declare
+                              Base  : constant U64 := (K - 1) * U64 (Info.Row_Size) + U64 (Fi.Offset);
+                              First : constant U64 := Field_Value (Raw, Base, Word_Bytes);
+                              Count : constant U64 := Field_Value (Raw, Base + Word_Bytes, Word_Bytes);
+                           begin
+                              if Count /= 0 then
+                                 if First < Til then
+                                    Fail (C, T, U32 (K - 1), Value (Fi.Name) & " starts at " & Img (First) &
+                                            ", inside the run before it, which ends at " & Img (Til));
+                                 end if;
+                                 Til := First + Count;
                               end if;
-                              Til := First + Count;
-                           end if;
-                        end;
-                     end loop;
-                  end if;
-               end;
-            end loop;
-         end;
+                           end;
+                        end loop;
+                     end if;
+                  end;
+               end loop;
+            end;
+         end if;
       end loop;
+   end Runs_Ascend;
+
+   procedure Stored_Runs_Ascend (C : in out Context) is
+   begin
+      Runs_Ascend (C, Stored);
    end Stored_Runs_Ascend;
+
+   procedure Derived_Runs_Ascend (C : in out Context) is
+   begin
+      Runs_Ascend (C, Derived);
+   end Derived_Runs_Ascend;
 
    function Tables (List : Table_List) return Table_List_Ref is (new Table_List'(List));
 
@@ -603,6 +628,11 @@ package body Stored_Laws is
        Needs => Tables ([T_Enum_Value]), Finish => Catalogue_Spans_In_Pool'Access, others => <>),
       (Name => S ("stored_runs_ascend"), Statement => S ("the runs one field of a stored table owns ascend and do not overlap"),
        Needs => Tables ([T_Section]), Check => Stored_Runs_Ascend'Access, others => <>),
+      (Name => S ("derived_runs_ascend"), Statement => S ("the runs one field of a derived table owns ascend and do not overlap"),
+       Needs => Tables ([T_Object, T_Node]), Check => Derived_Runs_Ascend'Access, others => <>),
+      (Name => S ("derived_enum_fields_named"),
+       Statement => S ("every derived field that holds an enumeration holds one of its values"),
+       Needs => Tables ([T_Object, T_Node]), Check => Derived_Enum_Fields_Named'Access, others => <>),
       (Name => S ("edit_identity_keeps_bytes"),
        Statement => S ("replacing every stored table that has rows with its own rows, all at once, commits and the result emits the document's bytes; so does replacing each such table alone, in the documents of every 16th file of the run in path order"),
        Needs => Tables ([T_Section]), Check => Edit_Laws.Identity_Edits'Access, others => <>),
@@ -628,6 +658,8 @@ package body Stored_Laws is
                                                          & Node_Laws.Node_Laws
                                                          & Node_Laws.Wire_Laws
                                                          & Pane_Laws.Pane_Laws
-                                                         & Draw_Laws.Draw_Laws));
+                                                         & Draw_Laws.Draw_Laws
+                                                         & Text_Laws.Coverage_Laws
+                                                         & Text_Laws.Encoding_Laws));
 
 end Stored_Laws;

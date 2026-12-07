@@ -29,6 +29,15 @@ is
 
    procedure Verdict (V : Votes; E : out Encoding; B : out Basis);
 
+   function Best (V : Votes) return Tally is
+     (Tally'Max (V.Utf_8, Tally'Max (Tally'Max (V.Texts (Shift_Jis), V.Texts (Gbk)), Tally'Max (V.Texts (Big5), V.Texts (Euc_Kr)))));
+
+   function Told (V : Votes; D : Double_Byte) return Natural is (if V.Texts (D) = Best (V) and then V.Telling (D) /= 0 then 1 else 0);
+
+   function Contested (V : Votes) return Boolean is
+     (V.Any_High and then Best (V) /= 0 and then V.Utf_8 /= Best (V)
+      and then Told (V, Shift_Jis) + Told (V, Gbk) + Told (V, Big5) + Told (V, Euc_Kr) > 1);
+
    function Valid_Utf_8 (Pool : Byte_Array; First : Big; Len : Big) return Boolean with
      Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len);
 
