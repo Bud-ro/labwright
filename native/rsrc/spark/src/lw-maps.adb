@@ -87,6 +87,7 @@ package body Lw.Maps is
       Found         : Boolean;
       N             : Big;
       Finish        : Big;
+      Run           : Fault_State;
    begin
       Map := (Section => Section, Form => Code (Indexed), Pool => File_Pool, First => 0,
               Entries_First => U32 (Entries_First), Entries_Count => 0);
@@ -119,15 +120,15 @@ package body Lw.Maps is
          N := Big (Be16 (Data, Inline_Count_At));
          Decode_Run
            (Data, Base, Properties_Of (Inline_Grammar), Inline_Descriptors_At, N, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
-            Pend_End, Counts, Finish, Fault, State);
-         if Fault or else State /= Ok then
+            Pend_End, Counts, Finish, Run, State);
+         if Run.Failed or else State /= Ok then
             Fault := True;
             return;
          end if;
          Decode_Bases
-           (Data, Base, Properties_Of (Inline_Grammar), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault,
+           (Data, Base, Properties_Of (Inline_Grammar), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Run,
             State);
-         if Fault or else State /= Ok or else Counts.Type_Count < Types_First + N then
+         if Run.Failed or else State /= Ok or else Counts.Type_Count < Types_First + N then
             Fault := True;
             return;
          end if;
@@ -192,6 +193,7 @@ package body Lw.Maps is
       Types_First : constant Big := Counts.Type_Count;
       N           : Big;
       Finish      : Big;
+      Run         : Fault_State;
       Top_First   : Big;
       Top_Count   : Big;
       Top_End     : Big;
@@ -213,8 +215,8 @@ package body Lw.Maps is
          N := Big (Be32 (Data, 0));
          Decode_Run
            (Data, Base, Properties_Of (Inline_Grammar), Pool_Count_Len, N, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
-            Pend_End, Counts, Finish, Fault, State);
-         if Fault or else State /= Ok then
+            Pend_End, Counts, Finish, Run, State);
+         if Run.Failed or else State /= Ok then
             Fault := True;
             return;
          end if;
@@ -224,9 +226,9 @@ package body Lw.Maps is
             return;
          end if;
          Decode_Bases
-           (Data, Base, Properties_Of (Inline_Grammar), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault,
+           (Data, Base, Properties_Of (Inline_Grammar), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Run,
             State);
-         if Fault or else State /= Ok or else Counts.Type_Count < Types_First + N then
+         if Run.Failed or else State /= Ok or else Counts.Type_Count < Types_First + N then
             Fault := True;
             return;
          end if;

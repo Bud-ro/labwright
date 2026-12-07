@@ -88,7 +88,7 @@ package body Lw.Types is
      Post => Counts.Text_Count <= Texts'Length and then Counts.Word_Count = Counts'Old.Word_Count
        and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
        and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Text_Count >= Counts'Old.Text_Count
-       and then (if not Fault then After in First .. Finish)
+       and then After in First .. Finish
    is
       Len : Big;
    begin
@@ -334,6 +334,7 @@ package body Lw.Types is
       Body_End  : out Big;
       Base_At   : out Big;
       Done      : out Boolean;
+      Stop      : out Big;
       State     : in out Status)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
@@ -345,6 +346,7 @@ package body Lw.Types is
        and then Counts.Pending_Count = Counts'Old.Pending_Count
        and then Body_End >= At_Offset + Head_Len
        and then (Base_At = -1 or else Base_At in At_Offset + Head_Len .. Finish - Head_Len)
+       and then Stop >= 0
    is
       First : constant Big := At_Offset + Head_Len;
       N     : Big;
@@ -354,6 +356,7 @@ package body Lw.Types is
       Body_End := First;
       Base_At := -1;
       Done := False;
+      Stop := First;
       case S is
          when Empty_Shape | Other =>
             null;
@@ -371,6 +374,7 @@ package body Lw.Types is
             end if;
             N := Big (Be16 (Data, First));
             Pascals (Data, Base, First + Count_Len, N, Finish, Texts, Counts, After, Fault, State);
+            Stop := After;
             if Fault or else State /= Ok then
                return;
             end if;
@@ -383,6 +387,7 @@ package body Lw.Types is
             end if;
             if Props.Enumerated then
                if Body_End + 1 > Finish then
+                  Stop := Body_End;
                   return;
                end if;
                Row.A := U32 (Data (Body_End));
@@ -464,6 +469,7 @@ package body Lw.Types is
                return;
             end if;
             Pascals (Data, Base, First + Typedef_Parts_At, N, Finish, Texts, Counts, After, Fault, State);
+            Stop := After;
             if Fault or else State /= Ok then
                return;
             end if;
@@ -492,6 +498,7 @@ package body Lw.Types is
       Counts     : in out Tables;
       Row_Index  : out Big;
       Fault      : out Boolean;
+      Stop       : out Big;
       State      : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
@@ -509,6 +516,7 @@ package body Lw.Types is
        and then Counts.Pending_Count >= Counts'Old.Pending_Count
        and then (if not Fault and then State = Ok then Row_Index in 0 .. Counts.Type_Count - 1)
        and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
+       and then Stop >= 0
    is
       Flags     : U8;
       Code      : U8;
@@ -527,6 +535,7 @@ package body Lw.Types is
    begin
       Row_Index := 0;
       Fault := True;
+      Stop := At_Offset;
       if At_Offset + Head_Len > Finish or else State /= Ok then
          return;
       end if;
@@ -549,10 +558,11 @@ package body Lw.Types is
          Rest        => Empty);
       First := At_Offset + Head_Len;
       Rest_At := First;
-      Shape_Body (Data, Base, Props, S, At_Offset, Finish, Words, Texts, Counts, Row, Body_End, Base_At, Done, State);
+      Shape_Body (Data, Base, Props, S, At_Offset, Finish, Words, Texts, Counts, Row, Body_End, Base_At, Done, Stop, State);
       if not Done then
          return;
       end if;
+      Stop := At_Offset;
       if State /= Ok or else Body_End > Finish then
          return;
       end if;
@@ -566,6 +576,7 @@ package body Lw.Types is
       else
          Label_Start (Data, Finish, Body_End, Whole_Body (S), Labelled, Start, Found, Fault);
          if Fault then
+            Stop := Body_End;
             return;
          end if;
          Fault := True;
@@ -634,20 +645,22 @@ package body Lw.Types is
       Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Finish     : out Big;
-      Fault      : out Boolean;
+      Fault      : out Fault_State;
       State      : in out Status)
    is
-      Len   : Big;
-      Index : Big;
+      Len    : Big;
+      Index  : Big;
+      Broken : Boolean;
+      Stop   : Big;
    begin
       Finish := 0;
-      Fault := True;
+      Fault := (Failed => True, At_Pos => Big'Min (Big'Max (Start, 0), Data'Length));
       if Start not in 0 .. Data'Length or else Count < 0 or else Count > (Data'Length - Start) / Head_Len then
          return;
       end if;
       Finish := Start;
       for K in 1 .. Count loop
-         pragma Loop_Invariant (Finish in Start .. Data'Length);
+         pragma Loop_Invariant (Finish in Start .. Data'Length and then Fault.Failed);
          pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
                                 and then Counts.Text_Count <= Texts'Length
                                 and then Counts.Deviation_Count <= Deviations'Length
@@ -655,6 +668,7 @@ package body Lw.Types is
          pragma Loop_Invariant
            (Type_Rows_Added
               (Deviations'Loop_Entry, Deviations, Counts'Loop_Entry.Deviation_Count, Counts.Deviation_Count));
+         Fault.At_Pos := Finish;
          if Finish + Head_Len > Data'Length then
             return;
          end if;
@@ -664,14 +678,14 @@ package body Lw.Types is
          end if;
          Descriptor
            (Data, Base, Props, Finish, Finish + Len, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
-            Counts, Index, Fault, State);
-         if Fault or else State /= Ok or else Index < 0 then
-            Fault := True;
+            Counts, Index, Broken, Stop, State);
+         if Broken or else State /= Ok or else Index < 0 then
+            Fault.At_Pos := Big'Min (Stop, Data'Length);
             return;
          end if;
          Finish := Finish + Len;
       end loop;
-      Fault := False;
+      Fault.Failed := False;
    end Decode_Run;
 
    procedure Decode_Bases
@@ -686,18 +700,20 @@ package body Lw.Types is
       Pend_At    : in out U32_Array;
       Pend_End   : in out U32_Array;
       Counts     : in out Tables;
-      Fault      : out Boolean;
+      Fault      : out Fault_State;
       State      : in out Status)
    is
-      I     : Big := 0;
-      Row   : Big;
-      Index : Big;
-      Start : Big;
-      Stop  : Big;
+      I      : Big := 0;
+      Row    : Big;
+      Index  : Big;
+      Start  : Big;
+      Ends   : Big;
+      Broken : Boolean;
+      Stop   : Big;
    begin
-      Fault := False;
+      Fault := (Failed => False, At_Pos => 0);
       while I < Counts.Pending_Count loop
-         pragma Loop_Invariant (I in 0 .. Counts.Pending_Count - 1);
+         pragma Loop_Invariant (I in 0 .. Counts.Pending_Count - 1 and then not Fault.Failed and then Fault.At_Pos = 0);
          pragma Loop_Invariant (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
                                 and then Counts.Text_Count <= Texts'Length
                                 and then Counts.Deviation_Count <= Deviations'Length
@@ -708,20 +724,16 @@ package body Lw.Types is
          pragma Loop_Variant (Increases => I);
          Row := Big (Pend_Row (I));
          Start := Big (Pend_At (I));
-         Stop := Big (Pend_End (I));
-         if Stop > Data'Length or else Start > Stop then
-            Fault := True;
+         Ends := Big (Pend_End (I));
+         if Ends > Data'Length or else Start > Ends then
+            Fault := (Failed => True, At_Pos => Big'Min (Start, Data'Length));
             return;
          end if;
          Descriptor
-           (Data, Base, Props, Start, Stop, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Index,
-            Fault, State);
-         if Fault or else State /= Ok then
-            Fault := True;
-            return;
-         end if;
-         if Row >= Counts.Type_Count then
-            Fault := True;
+           (Data, Base, Props, Start, Ends, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Index,
+            Broken, Stop, State);
+         if Broken or else State /= Ok or else Row >= Counts.Type_Count then
+            Fault := (Failed => True, At_Pos => Big'Min (Stop, Data'Length));
             return;
          end if;
          Types (Row).B := U32 (Index);
@@ -789,6 +801,7 @@ package body Lw.Types is
       Top_First   : Big;
       Top_Count   : Big;
       Top_End     : Big;
+      Run         : Fault_State;
    begin
       Pool := (Section => Section, Types_First => 0, Types_Count => 0, Nested_Count => 0, Top_First => 0,
                Top_Count => 0, Grammar => Code (Form));
@@ -799,9 +812,8 @@ package body Lw.Types is
       Count := Big (Be32 (Data, 0));
       Decode_Run
         (Data, Base, Properties_Of (Form), Pool_Count_Len, Count, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
-         Counts, Finish, Fault, State);
-      if Fault or else State /= Ok then
-         Fault := True;
+         Counts, Finish, Run, State);
+      if Run.Failed or else State /= Ok then
          return;
       end if;
       Decode_Top (Data, Finish, Words, Counts, Top_First, Top_Count, Top_End, Fault, State);
@@ -810,8 +822,8 @@ package body Lw.Types is
          return;
       end if;
       Decode_Bases
-        (Data, Base, Properties_Of (Form), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Fault, State);
-      if Fault or else State /= Ok or else Counts.Type_Count < Types_First + Count then
+        (Data, Base, Properties_Of (Form), Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Run, State);
+      if Run.Failed or else State /= Ok or else Counts.Type_Count < Types_First + Count then
          Fault := True;
          return;
       end if;

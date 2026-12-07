@@ -118,6 +118,11 @@ is
       and then (for all X in From .. To - 1 => After (X).Rule = Lw.Rules.Code (Lw.Rules.Type_Length)))
    with Ghost;
 
+   type Fault_State is record
+      Failed : Boolean;
+      At_Pos : Length;
+   end record;
+
    procedure Decode_Run
      (Data       : Byte_Array;
       Base       : Big;
@@ -133,7 +138,7 @@ is
       Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Finish     : out Big;
-      Fault      : out Boolean;
+      Fault      : out Fault_State;
       State      : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
@@ -146,7 +151,8 @@ is
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Finish in 0 .. Data'Length
-       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
+       and then Fault.At_Pos <= Data'Length;
 
    procedure Decode_Bases
      (Data       : Byte_Array;
@@ -160,7 +166,7 @@ is
       Pend_At    : in out U32_Array;
       Pend_End   : in out U32_Array;
       Counts     : in out Tables;
-      Fault      : out Boolean;
+      Fault      : out Fault_State;
       State      : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
@@ -173,7 +179,8 @@ is
      Post => Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length
-       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
+       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
+       and then Fault.At_Pos <= Data'Length;
 
    procedure Decode_Top
      (Data   : Byte_Array;

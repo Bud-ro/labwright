@@ -905,28 +905,28 @@ package body Lw.Flattened is
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length
    is
-      Mark  : constant Tables := W.Counts;
-      Fault : Boolean;
+      Mark : constant Tables := W.Counts;
+      Run  : Fault_State;
    begin
       Own := (First => Mark.Type_Count, Count => 0);
       W.Counts.Pending_Count := 0;
       Decode_Run
         (Data, C.Base, Flattened_Properties, Start, Big (Count), Types, Words, Texts, Deviations, Pend_Row, Pend_At,
-         Pend_End, W.Counts, Finish, Fault, W.State);
+         Pend_End, W.Counts, Finish, Run, W.State);
       if W.State /= Ok then
          return;
       end if;
-      if not Fault then
+      if not Run.Failed then
          Decode_Bases
            (Data, C.Base, Flattened_Properties, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, W.Counts,
-            Fault, W.State);
+            Run, W.State);
       end if;
       if W.State /= Ok then
          return;
       end if;
-      if Fault then
+      if Run.Failed then
          W.Counts := Mark;
-         Fail (W.F, Data'Length, Start);
+         Fail (W.F, Data'Length, Run.At_Pos);
          return;
       end if;
       Own.Count := Big (Count);

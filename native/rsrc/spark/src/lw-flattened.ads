@@ -46,11 +46,6 @@ is
       Flattened : Boolean;
    end record;
 
-   type Fault_State is record
-      Failed : Boolean;
-      At_Pos : Length;
-   end record;
-
    type Walk is record
       Steps  : Step_Count;
       F      : Fault_State;

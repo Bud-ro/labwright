@@ -9,7 +9,7 @@
 enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAMED = 0xffffffffu, MAX_SECTIONS = 8 };
 enum { RULE_HEADER_COPY, RULE_RESERVED_WORDS, RULE_SECTION_GAP = 5, RULE_DESCRIPTOR_WORD16 = 7, RULE_HEAP_LENGTH = 8 };
 enum { RULE_DATA_ORDER = 17, RULE_SECTION_BODY = 19, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 26 };
-enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10 };
+enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10, REASON_DATA_SPACE_STOPPED = 20, DATA_SPACE_STOP = 16 };
 enum { FIELD_ID = 1, FIELD_EXTENT = 5 };
 enum { LONG_LIST_ROW = 16, REFERENCE_ROW = 12, TOKEN_ROW = 18, PAGE_TWO_SCOPE_ROW = 16, ID_BYTE_MASK = 0xff };
 enum { TAG_OID = 0xfd, TAG_NUMBER = 0xfe, OBJECT_ITEMS = 2 };
@@ -819,6 +819,26 @@ static void data_spaces(void) {
   free(img.p);
 }
 
+static void data_space_stops(void) {
+  static const uint8_t vers[] = {0x21, 0, 0x80, 0, 0, 0, 4, '2', '1', '.', '0', 0};
+  static const uint8_t vctp[] = {0, 0, 0, 2, 0, 5, 0, 0x03, 0x00, 0, 4, 0, 0x53, 0, 2, 0, 0, 0, 1};
+  static const uint8_t tm80[] = {0, 2, 0, 1, 0x20, 0, 0x20, 0};
+  static const uint8_t dfds[] = {0, 0, 0, 0x2a, 0x08, 0, 0x80, 0, 0, 0, 0, 1, 0, 4, 0, 0x03, 0, 0, 0, 0};
+  section secs[] = {{"vers", 0, NULL, vers, sizeof vers}, {"VCTP", 0, NULL, vctp, sizeof vctp},
+                    {"TM80", 0, NULL, tm80, sizeof tm80}, {"DFDS", 0, NULL, dfds, sizeof dfds}};
+  buf img = build((image){secs, 4, NULL, {0}, NULL, 0, 0, 0});
+  lw_doc *d = round_trip(img);
+  if (d) {
+    uint32_t n = 0, nf = 0;
+    const lw_section *s = lw_rows(d, LW_T_SECTION, &n);
+    const lw_fault *f = lw_rows(d, LW_T_FAULT, &nf);
+    EXPECT(n == 4 && s[3].body_table == LW_T_DATA_SPACE && nf == 1 && f[0].section == 3 &&
+           f[0].reason == REASON_DATA_SPACE_STOPPED && f[0].at == DATA_SPACE_STOP);
+  }
+  lw_release(d);
+  free(img.p);
+}
+
 static void bare_tag_store(void) {
   static const uint8_t vers[] = {0x08, 0x60, 0x80, 0, 0, 0, 3, '8', '.', '6', 0};
   static const uint8_t vits[] = {0, 0, 0, 1, 0, 0, 0, 2, 'a', 'b', 0x08, 0x60, 0x80, 0, 0, 0, 0, 1,
@@ -914,6 +934,7 @@ int main(void) {
   refused();
   declared_sections();
   data_spaces();
+  data_space_stops();
   bare_tag_store();
   diagram_tables();
   printf("api checks %d  failures %d\n", checks, failures);
