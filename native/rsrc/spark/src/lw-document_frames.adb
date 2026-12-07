@@ -4,23 +4,23 @@ with Lw.Heap_Frames; use Lw.Heap_Frames;
 package body Lw.Document_Frames is
 
    procedure Body_Below
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Items    : Item_Table;
-      Opaques  : Opaque_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Ext      : Bytes;
-      Ext_At   : Words;
-      Ext_Len  : Words;
-      Heap_Dev : Words;
-      SR       : Words;
-      Payloads : Words;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Items    : Item_Array;
+      Opaques  : Opaque_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Ext      : Byte_Array;
+      Ext_At   : U32_Array;
+      Ext_Len  : U32_Array;
+      Heap_Dev : U32_Array;
+      SR       : U32_Array;
+      Payloads : U32_Array;
       R        : Big;
       P        : Big;
-      B1       : Bytes;
-      B2       : Bytes)
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
       pragma Unreferenced (P);
       Head : constant Big := Big (Sections (R).Head);
@@ -40,25 +40,25 @@ package body Lw.Document_Frames is
    end Body_Below;
 
    procedure Bodies_Below
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Items    : Item_Table;
-      Opaques  : Opaque_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Ext      : Bytes;
-      Ext_At   : Words;
-      Ext_Len  : Words;
-      Heap_Dev : Words;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Payloads : Words;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Items    : Item_Array;
+      Opaques  : Opaque_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Ext      : Byte_Array;
+      Ext_At   : U32_Array;
+      Ext_Len  : U32_Array;
+      Heap_Dev : U32_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Payloads : U32_Array;
       K        : Big;
       P        : Big;
-      B1       : Bytes;
-      B2       : Bytes)
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
    begin
       for J in 0 .. K - 1 loop
@@ -75,59 +75,59 @@ package body Lw.Document_Frames is
    end Bodies_Below;
 
    procedure Bodies_Snoc
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Items    : Item_Table;
-      Opaques  : Opaque_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Ext      : Bytes;
-      Ext_At   : Words;
-      Ext_Len  : Words;
-      Heap_Dev : Words;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Payloads : Words;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Items    : Item_Array;
+      Opaques  : Opaque_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Ext      : Byte_Array;
+      Ext_At   : U32_Array;
+      Ext_Len  : U32_Array;
+      Heap_Dev : U32_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Payloads : U32_Array;
       K        : Big;
       P        : Big;
       Q        : Big;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
    procedure Data_Snoc
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Lens     : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
       K        : Big;
       P        : Big;
       Q        : Big;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
    procedure Bodies_Whole
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Items    : Item_Table;
-      Opaques  : Opaque_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Ext      : Bytes;
-      Ext_At   : Words;
-      Ext_Len  : Words;
-      Heap_Dev : Words;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Payloads : Words;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Items    : Item_Array;
+      Opaques  : Opaque_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Ext      : Byte_Array;
+      Ext_At   : U32_Array;
+      Ext_Len  : U32_Array;
+      Heap_Dev : U32_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Payloads : U32_Array;
       P        : Big;
-      B        : Bytes)
+      B        : Byte_Array)
    is
       pragma Unreferenced (Gap, P);
    begin
@@ -146,15 +146,15 @@ package body Lw.Document_Frames is
    end Bodies_Whole;
 
    procedure Data_Whole
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Lens     : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
       P        : Big;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
 end Lw.Document_Frames;

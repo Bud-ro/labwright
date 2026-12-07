@@ -89,7 +89,7 @@ package body Lw.Flattened is
       Row := S.First + Big (Index);
    end Member;
 
-   procedure Packed_Word (Data : Bytes; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) is
+   procedure Packed_Word (Data : Byte_Array; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) is
       High : U16;
    begin
       Value := 0;
@@ -134,14 +134,14 @@ package body Lw.Flattened is
      (Coded (Code, Unit_Sgl) or else Coded (Code, Unit_Dbl) or else Coded (Code, Unit_Ext) or else Coded (Code, Unit_Complex_Sgl)
       or else Coded (Code, Unit_Complex_Dbl) or else Coded (Code, Unit_Complex_Ext));
 
-   function Leaf_Ready (Data : Bytes; F : Fault_State; At_Offset : Big) return Boolean is
-     (not F.Failed and then F.At_Pos <= Data'Length and then At_Offset in 0 .. Data'Length);
+   function Leaf_Ready (Data : Byte_Array; F : Fault_State; At_Offset : Big) return Boolean is
+     (Data'First = 0 and then not F.Failed and then F.At_Pos <= Data'Length and then At_Offset in 0 .. Data'Length);
 
-   function Leaf_Done (Data : Bytes; F : Fault_State; Finish : Big) return Boolean is
-     (F.At_Pos <= Data'Length and then Finish in 0 .. Data'Length);
+   function Leaf_Done (Data : Byte_Array; F : Fault_State; Finish : Big) return Boolean is
+     (Data'First = 0 and then F.At_Pos <= Data'Length and then Finish in 0 .. Data'Length);
 
-   procedure Fixed (Data : Bytes; At_Offset : Big; N : Big; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, At_Offset) and then N >= 0,
+   procedure Fixed (Data : Byte_Array; At_Offset : Big; N : Big; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, At_Offset) and then N >= 0,
      Post => Leaf_Done (Data, F, Finish)
    is
    begin
@@ -156,8 +156,8 @@ package body Lw.Flattened is
    function Narrow (N : U64) return Length is (Length (N)) with
      Pre => N <= U64 (U32_Last);
 
-   procedure Fixed_Wide (Data : Bytes; At_Offset : Big; N : U64; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, At_Offset),
+   procedure Fixed_Wide (Data : Byte_Array; At_Offset : Big; N : U64; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, At_Offset),
      Post => Leaf_Done (Data, F, Finish)
    is
       Size : Length;
@@ -175,8 +175,8 @@ package body Lw.Flattened is
       Finish := At_Offset + Size;
    end Fixed_Wide;
 
-   procedure Word (Data : Bytes; At_Offset : Big; F : in out Fault_State; Value : out U32) with
-     Pre  => Leaf_Ready (Data, F, At_Offset),
+   procedure Word (Data : Byte_Array; At_Offset : Big; F : in out Fault_State; Value : out U32) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, At_Offset),
      Post => F.At_Pos <= Data'Length and then (if not F.Failed then At_Offset <= Data'Length - Length_Word)
    is
    begin
@@ -188,8 +188,8 @@ package body Lw.Flattened is
       Value := Be32 (Data, At_Offset);
    end Word;
 
-   procedure Counted (Data : Bytes; At_Offset : Big; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, At_Offset),
+   procedure Counted (Data : Byte_Array; At_Offset : Big; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, At_Offset),
      Post => Leaf_Done (Data, F, Finish)
    is
       Len : U32;
@@ -202,8 +202,8 @@ package body Lw.Flattened is
       Fixed_Wide (Data, At_Offset + Length_Word, U64 (Len), F, Finish);
    end Counted;
 
-   procedure Path_End (Data : Bytes; At_Offset : Big; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, At_Offset),
+   procedure Path_End (Data : Byte_Array; At_Offset : Big; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, At_Offset),
      Post => Leaf_Done (Data, F, Finish)
    is
       Form : U8;
@@ -223,8 +223,8 @@ package body Lw.Flattened is
       Fixed_Wide (Data, At_Offset + Path_Head, U64 (Be32 (Data, At_Offset + Length_Word)), F, Finish);
    end Path_End;
 
-   procedure Error_Cluster_End (Data : Bytes; At_Offset : Big; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, At_Offset),
+   procedure Error_Cluster_End (Data : Byte_Array; At_Offset : Big; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, At_Offset),
      Post => Leaf_Done (Data, F, Finish)
    is
       At_Pos : Big;
@@ -237,8 +237,8 @@ package body Lw.Flattened is
       Counted (Data, At_Pos, F, Finish);
    end Error_Cluster_End;
 
-   procedure Digital_Table_End (Data : Bytes; Start : Big; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, Start),
+   procedure Digital_Table_End (Data : Byte_Array; Start : Big; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, Start),
      Post => Leaf_Done (Data, F, Finish)
    is
       Transitions : U32;
@@ -266,8 +266,8 @@ package body Lw.Flattened is
       Fixed_Wide (Data, At_Pos + Table_Dimensions, U64 (Rows) * U64 (Columns), F, Finish);
    end Digital_Table_End;
 
-   procedure Waveform_Body (Data : Bytes; Start : Big; Sample : U64; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, Start) and then Sample <= Widest,
+   procedure Waveform_Body (Data : Byte_Array; Start : Big; Sample : U64; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, Start) and then Sample <= Widest,
      Post => Leaf_Done (Data, F, Finish)
    is
       Count  : U32;
@@ -289,8 +289,8 @@ package body Lw.Flattened is
       Error_Cluster_End (Data, At_Pos, F, Finish);
    end Waveform_Body;
 
-   procedure Class_End (Data : Bytes; Start : Big; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, Start),
+   procedure Class_End (Data : Byte_Array; Start : Big; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, Start),
      Post => Leaf_Done (Data, F, Finish)
    is
       Levels : U32;
@@ -343,8 +343,8 @@ package body Lw.Flattened is
       Finish := At_Pos;
    end Class_End;
 
-   procedure Refnum_End (Data : Bytes; Kind : U32; Start : Big; F : in out Fault_State; Finish : out Big) with
-     Pre  => Leaf_Ready (Data, F, Start),
+   procedure Refnum_End (Data : Byte_Array; Kind : U32; Start : Big; F : in out Fault_State; Finish : out Big) with
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, Start),
      Post => Leaf_Done (Data, F, Finish)
    is
       K      : constant U32 := Kind and Half_Mask;
@@ -377,9 +377,9 @@ package body Lw.Flattened is
       end if;
    end Refnum_End;
 
-   procedure Empty_End (C : Context; Data : Bytes; Code : U8; Start : Big; F : in out Fault_State; Finish : out Big)
+   procedure Empty_End (C : Context; Data : Byte_Array; Code : U8; Start : Big; F : in out Fault_State; Finish : out Big)
    with
-     Pre  => Leaf_Ready (Data, F, Start),
+     Pre  => Data'First = 0 and then Leaf_Ready (Data, F, Start),
      Post => Leaf_Done (Data, F, Finish)
    is
    begin
@@ -411,15 +411,15 @@ package body Lw.Flattened is
    procedure Repeated
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       Row        : Big;
       Count      : Big;
@@ -427,7 +427,10 @@ package body Lw.Flattened is
       L          : Level;
       Finish     : out Big)
    with
-     Pre               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length,
      Post              => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length,
@@ -436,22 +439,25 @@ package body Lw.Flattened is
    procedure Array_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       T          : Type_Row;
       Start      : Big;
       L          : Level;
       Finish     : out Big)
    with
-     Pre               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length and then L <= Max_Depth,
      Post              => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length,
@@ -460,22 +466,25 @@ package body Lw.Flattened is
    procedure Cluster_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       T          : Type_Row;
       Start      : Big;
       L          : Level;
       Finish     : out Big)
    with
-     Pre               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length and then L <= Max_Depth,
      Post              => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length,
@@ -484,21 +493,24 @@ package body Lw.Flattened is
    procedure Measure_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Kind       : U32;
       Start      : Big;
       L          : Level;
       Finish     : out Big)
    with
-     Pre               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length and then L <= Max_Depth,
      Post              => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length,
@@ -507,22 +519,25 @@ package body Lw.Flattened is
    procedure Other_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       T          : Type_Row;
       Start      : Big;
       L          : Level;
       Finish     : out Big)
    with
-     Pre               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length and then L <= Max_Depth,
      Post              => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length,
@@ -531,15 +546,15 @@ package body Lw.Flattened is
    procedure Repeated
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       Row        : Big;
       Count      : Big;
@@ -564,15 +579,15 @@ package body Lw.Flattened is
    procedure Array_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       T          : Type_Row;
       Start      : Big;
@@ -625,15 +640,15 @@ package body Lw.Flattened is
    procedure Cluster_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       T          : Type_Row;
       Start      : Big;
@@ -664,15 +679,15 @@ package body Lw.Flattened is
    procedure Measure_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Kind       : U32;
       Start      : Big;
       L          : Level;
@@ -738,15 +753,15 @@ package body Lw.Flattened is
    procedure Other_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       T          : Type_Row;
       Start      : Big;
@@ -788,15 +803,15 @@ package body Lw.Flattened is
    procedure Value_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       Row        : Big;
       Start      : Big;
@@ -869,20 +884,23 @@ package body Lw.Flattened is
    procedure Own_Types
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Start      : Big;
       Count      : U32;
       Own        : out Scope;
       Finish     : out Big)
    with
-     Pre  => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length
@@ -917,19 +935,22 @@ package body Lw.Flattened is
    procedure Own_Variant
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       L          : Level;
       At_Pos     : in out Big)
    with
-     Pre                => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre                => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then At_Pos in 0 .. Data'Length and then L <= Max_Depth,
      Post               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then At_Pos in 0 .. Data'Length,
@@ -979,15 +1000,15 @@ package body Lw.Flattened is
    procedure Variant_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Start      : Big;
       L          : Level;
       Finish     : out Big)

@@ -20,10 +20,10 @@ package body Lw.Selectors is
                    else I32 (Big (Value mod 2 ** 24) - 2 ** 24)),
         when others => (if Value < 2 ** 31 then I32 (Value) else I32 (Big (Value) - 2 ** 32)));
 
-   function List_End (Records : Record_Table; List : Index) return Big is
+   function List_End (Records : Record_Array; List : Index) return Big is
      (Big'Min (Big (Records (List).Scope_End), Records'Length))
    with
-     Pre  => List < Records'Length,
+     Pre  => Records'First = 0 and then List < Records'Length,
      Post => List_End'Result <= Records'Length;
 
    function Skip_To (Stop : Length; I : Index) return Big is (if Stop > I then Stop else I + 1) with
@@ -59,7 +59,7 @@ package body Lw.Selectors is
    end Set_Field;
 
    procedure Read_Selectors
-     (Records : Record_Table;
+     (Records : Record_Array;
       List    : Index;
       Sel     : in out Selector_Array;
       Count   : out Length;
@@ -117,7 +117,7 @@ package body Lw.Selectors is
    end Read_Selectors;
 
    procedure Read_Strings
-     (Records : Record_Table;
+     (Records : Record_Array;
       List    : Index;
       Strings : in out Pool_String_Array;
       Count   : out Length;

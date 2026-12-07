@@ -6,7 +6,7 @@ is
 
    Pool_Len : constant := 45313;
 
-   subtype Pool_Block is Bytes (0 .. Pool_Len - 1);
+   subtype Pool_Block is Byte_Array (0 .. Pool_Len - 1);
 
    Pool_Text : constant String (1 .. Pool_Len) :=
      ""

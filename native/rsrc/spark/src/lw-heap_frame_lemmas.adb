@@ -1,6 +1,6 @@
 package body Lw.Heap_Frame_Lemmas is
 
-   procedure Record_Similar (R1 : Record_Row; R2 : Record_Row; Items : Item_Table; Pool : Bytes; B : Bytes; At_Offset : Big)
+   procedure Record_Similar (R1 : Record_Row; R2 : Record_Row; Items : Item_Array; Pool : Byte_Array; B : Byte_Array; At_Offset : Big)
    is
       pragma Unreferenced (Items, Pool, B, At_Offset);
    begin
@@ -13,7 +13,7 @@ package body Lw.Heap_Frame_Lemmas is
       pragma Assert (Number_Lead (R1) = Number_Lead (R2));
    end Record_Similar;
 
-   procedure Inner_Similar (R1 : Record_Table; R2 : Record_Table; First : Big; Hi : Big; Kmax : Big; J : Big; K : Big)
+   procedure Inner_Similar (R1 : Record_Array; R2 : Record_Array; First : Big; Hi : Big; Kmax : Big; J : Big; K : Big)
    is
       X : Big;
    begin
@@ -31,7 +31,7 @@ package body Lw.Heap_Frame_Lemmas is
    end Inner_Similar;
 
    procedure Pops_Similar
-     (R1 : Record_Table; R2 : Record_Table; First : Big; Hi : Big; Kmax : Big; J : Big; K : Big; B : Bytes;
+     (R1 : Record_Array; R2 : Record_Array; First : Big; Hi : Big; Kmax : Big; J : Big; K : Big; B : Byte_Array;
       At_Offset : Big)
    is
       X : Big;
@@ -57,8 +57,8 @@ package body Lw.Heap_Frame_Lemmas is
    end Pops_Similar;
 
    procedure Upto_Similar
-     (R1 : Record_Table; R2 : Record_Table; First : Big; Hi : Big; Kmax : Big; Items : Item_Table; Pool : Bytes;
-      I : Big; B : Bytes; Base : Big)
+     (R1 : Record_Array; R2 : Record_Array; First : Big; Hi : Big; Kmax : Big; Items : Item_Array; Pool : Byte_Array;
+      I : Big; B : Byte_Array; Base : Big)
    is
    begin
       if I <= First then
@@ -74,9 +74,10 @@ package body Lw.Heap_Frame_Lemmas is
    end Upto_Similar;
 
    procedure Items_Tables
-     (Items1 : Item_Table; Items2 : Item_Table; First : Big; Count : Big; B : Bytes; At_Offset : Big)
+     (Items1 : Item_Array; Items2 : Item_Array; First : Big; Count : Big; B : Byte_Array; At_Offset : Big)
    with
-     Pre  => First >= 0 and then Count in 0 .. Max_Items and then First + Count <= Items1'Length
+     Pre  => Items1'First = 0 and then Items2'First = 0 and then B'First = 0 and then First >= 0
+       and then Count in 0 .. Max_Items and then First + Count <= Items1'Length
        and then Items1'Length = Items2'Length and then At_Offset in 0 .. 2 * U32_Last
        and then (for all X in First .. First + Count - 1 => Items1 (X) = Items2 (X)),
      Post => Items_Size (Items1, First, Count) = Items_Size (Items2, First, Count)
@@ -90,8 +91,8 @@ package body Lw.Heap_Frame_Lemmas is
    end Items_Tables;
 
    procedure Record_Tables
-     (Rec : Record_Row; Items1 : Item_Table; Items2 : Item_Table; Pool1 : Bytes; Pool2 : Bytes; Item_Count : Big;
-      Pool_Len : Big; B : Bytes; At_Offset : Big)
+     (Rec : Record_Row; Items1 : Item_Array; Items2 : Item_Array; Pool1 : Byte_Array; Pool2 : Byte_Array; Item_Count : Big;
+      Pool_Len : Big; B : Byte_Array; At_Offset : Big)
    is
       pragma Unreferenced (Item_Count, Pool_Len);
    begin
@@ -114,8 +115,8 @@ package body Lw.Heap_Frame_Lemmas is
    end Record_Tables;
 
    procedure Upto_Tables
-     (Records : Record_Table; First : Big; Items1 : Item_Table; Items2 : Item_Table; Pool1 : Bytes; Pool2 : Bytes;
-      Item_Count : Big; Pool_Len : Big; I : Big; B : Bytes; Base : Big)
+     (Records : Record_Array; First : Big; Items1 : Item_Array; Items2 : Item_Array; Pool1 : Byte_Array; Pool2 : Byte_Array;
+      Item_Count : Big; Pool_Len : Big; I : Big; B : Byte_Array; Base : Big)
    is
    begin
       if I <= First then
@@ -129,7 +130,7 @@ package body Lw.Heap_Frame_Lemmas is
    end Upto_Tables;
 
    procedure Pop_Step
-     (R1 : Record_Table; R2 : Record_Table; First : Big; T : Big; I : Big; J : Big; B : Bytes; At_Offset : Big)
+     (R1 : Record_Array; R2 : Record_Array; First : Big; T : Big; I : Big; J : Big; B : Byte_Array; At_Offset : Big)
    is
       X : Big;
    begin
@@ -179,7 +180,7 @@ package body Lw.Heap_Frame_Lemmas is
    end With_Unclosed;
 
    procedure Stack_Similar
-     (R1 : Record_Table; R2 : Record_Table; First : Big; Hi : Big; Kmax : Big; Scopes : Words; Depth : Big)
+     (R1 : Record_Array; R2 : Record_Array; First : Big; Hi : Big; Kmax : Big; Scopes : U32_Array; Depth : Big)
    is
    begin
       for D in 0 .. Depth - 1 loop

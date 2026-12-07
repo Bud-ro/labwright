@@ -37,15 +37,15 @@ package body Lw.Constants is
 
    function Printable (B : U8) return Boolean is (B >= Printable_First and then B < Printable_End);
 
-   function All_Printable (Src : Bytes; From : Big; Len : Big) return Boolean is
-     (for all K in 0 .. Len - 1 => Printable (Src (From + K)))
+   function All_Printable (Src : Byte_Array; From : Big; Len : Big) return Boolean is
+     (Src'First = 0 and then (for all K in 0 .. Len - 1 => Printable (Src (From + K))))
    with Pre => Fits (Src'Length, From, Len);
 
-   function All_Zero (Src : Bytes; From : Big; Len : Big) return Boolean is
-     (for all K in 0 .. Len - 1 => Src (From + K) = 0)
+   function All_Zero (Src : Byte_Array; From : Big; Len : Big) return Boolean is
+     (Src'First = 0 and then (for all K in 0 .. Len - 1 => Src (From + K) = 0))
    with Pre => Fits (Src'Length, From, Len);
 
-   function Valid_Items (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean is
+   function Valid_Items (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean is
       I    : Big := 0;
       L    : Big;
       Any  : Boolean := False;
@@ -66,14 +66,14 @@ package body Lw.Constants is
       return Any;
    end Valid_Items;
 
-   function Record_In (Records : Record_Table; Pool : Bytes; Rec_Row : U32) return Boolean is
-     (Rec_Row /= None and then Big (Rec_Row) < Records'Length
+   function Record_In (Records : Record_Array; Pool : Byte_Array; Rec_Row : U32) return Boolean is
+     (Records'First = 0 and then Pool'First = 0 and then Rec_Row /= None and then Big (Rec_Row) < Records'Length
       and then Fits (Pool'Length, Big (Records (Big (Rec_Row)).Value), Big (Records (Big (Rec_Row)).Extent)));
 
    procedure Walk_Text
-     (Records : Record_Table; Pool : Bytes; Rec_Row : U32; Found : out Boolean; Text : out Span)
+     (Records : Record_Array; Pool : Byte_Array; Rec_Row : U32; Found : out Boolean; Text : out Span)
    with
-     Pre => Pool'First = 0 and then Rec_Row /= None and then Big (Rec_Row) < Records'Length
+     Pre => Records'First = 0 and then Pool'First = 0 and then Rec_Row /= None and then Big (Rec_Row) < Records'Length
    is
       Rec     : constant Record_Row := Records (Big (Rec_Row));
       At_Byte : constant Big := Big (Rec.Value);
@@ -116,22 +116,23 @@ package body Lw.Constants is
       Text := (First => U32 (At_Byte + Word), Len => U32 (N));
    end Walk_Text;
 
-   function Has_Items (Records : Record_Table; Pool : Bytes; Facts : Facts_Array; R : Big) return Boolean is
-     (Record_In (Records, Pool, Facts (R).String_Table)
+   function Has_Items (Records : Record_Array; Pool : Byte_Array; Facts : Facts_Array; R : Big) return Boolean is
+     (Records'First = 0 and then Pool'First = 0 and then Record_In (Records, Pool, Facts (R).String_Table)
       and then Valid_Items (Pool, Big (Records (Big (Facts (R).String_Table)).Value),
                             Big (Records (Big (Facts (R).String_Table)).Extent)))
    with Pre => Facts'First = 0 and then R in 0 .. Facts'Length - 1 and then Pool'First = 0;
 
    function Subtree_Has_Items
-     (Records : Record_Table; Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; R : Big;
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; R : Big;
       Depth   : Natural) return Boolean
    with
-     Pre                => Has_Row (Objects, R) and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre                => Records'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
+       and then Facts'Length = Objects'Length
        and then Pool'First = 0 and then Depth <= Item_Depth,
      Subprogram_Variant => (Decreases => Item_Depth - Depth);
 
    function Subtree_Has_Items
-     (Records : Record_Table; Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; R : Big;
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; R : Big;
       Depth   : Natural) return Boolean
    is
       Stop : constant Big := Child_End (Objects, R);
@@ -154,7 +155,7 @@ package body Lw.Constants is
       return False;
    end Subtree_Has_Items;
 
-   procedure Relative_Body (Src : Bytes; F : Flat; Found : out Boolean; Content : out Big) with
+   procedure Relative_Body (Src : Byte_Array; F : Flat; Found : out Boolean; Content : out Big) with
      Pre  => Src'First = 0 and then Fits_Flat (Src, F),
      Post => (if Found then Content in 0 .. F.Len - Path_Head)
    is
@@ -189,8 +190,8 @@ package body Lw.Constants is
       Found := At_P = Stop;
    end Relative_Body;
 
-   function Be_Value (Src : Bytes; F : Flat) return U64 with
-     Pre => Fits_Flat (Src, F) and then F.Len <= 8
+   function Be_Value (Src : Byte_Array; F : Flat) return U64 with
+     Pre => Src'First = 0 and then Fits_Flat (Src, F) and then F.Len <= 8
    is
       V : U64 := 0;
    begin
@@ -201,17 +202,18 @@ package body Lw.Constants is
    end Be_Value;
 
    procedure Guess_Number
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : Facts_Array;
       R       : Big;
       Carrier : U16;
-      Src     : Bytes;
+      Src     : Byte_Array;
       F       : Flat;
       Row     : in out Constant_Row)
    with
-     Pre => Has_Row (Objects, R) and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre => Records'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
+       and then Facts'Length = Objects'Length
        and then Pool'First = 0 and then Src'First = 0 and then Fits_Flat (Src, F)
    is
       Is_Numeric : constant Boolean := Of_Class (Carrier, Numeric);
@@ -256,16 +258,17 @@ package body Lw.Constants is
    end Guess_Number;
 
    procedure Guess
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : Facts_Array;
       R       : Big;
-      Src     : Bytes;
+      Src     : Byte_Array;
       F       : Flat;
       Row     : in out Constant_Row)
    with
-     Pre => Has_Row (Objects, R) and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre => Records'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
+       and then Facts'Length = Objects'Length
        and then Pool'First = 0 and then Src'First = 0 and then Fits_Flat (Src, F)
    is
       Carrier : U16;
@@ -311,7 +314,7 @@ package body Lw.Constants is
       end if;
    end Guess;
 
-   procedure Shown_Label (Pool : Bytes; Objects : Object_Row_Array; R : Big; Label : out Span; Short : out U32) with
+   procedure Shown_Label (Pool : Byte_Array; Objects : Object_Row_Array; R : Big; Label : out Span; Short : out U32) with
      Pre => Has_Row (Objects, R) and then Pool'First = 0
    is
       Stop  : constant Big := Child_End (Objects, R);
@@ -402,15 +405,15 @@ package body Lw.Constants is
    end Format_Of;
 
    procedure Decode_Value
-     (Records  : Record_Table;
-      Pool     : Bytes;
+     (Records  : Record_Array;
+      Pool     : Byte_Array;
       Objects  : Object_Row_Array;
       Facts    : Facts_Array;
-      Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
+      Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
       R        : Big;
-      Src      : Bytes;
+      Src      : Byte_Array;
       F        : Flat;
       Rec_Row  : U32;
       Row      : in out Constant_Row;
@@ -419,7 +422,9 @@ package body Lw.Constants is
       Parts    : in out Text_Array;
       M        : in out Made)
    with
-     Pre  => Has_Row (Objects, R) and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre  => Records'First = 0 and then Types'First = 0 and then Words'First = 0 and then Dims'First = 0
+       and then Parts'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
+       and then Facts'Length = Objects'Length
        and then Pool'First = 0 and then Src'First = 0 and then Fits_Flat (Src, F)
        and then Rec_Row /= None and then Big (Rec_Row) < Records'Length and then Fits_Made (M, Elements, Dims, Parts),
      Post => Fits_Made (M, Elements, Dims, Parts)
@@ -452,13 +457,13 @@ package body Lw.Constants is
    end Decode_Value;
 
    procedure One_Constant
-     (Records  : Record_Table;
-      Pool     : Bytes;
+     (Records  : Record_Array;
+      Pool     : Byte_Array;
       Objects  : Object_Row_Array;
       Facts    : Facts_Array;
-      Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
+      Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
       R        : Big;
       Elements : in out Constant_Row_Array;
       Dims     : in out Word_Array;
@@ -466,13 +471,15 @@ package body Lw.Constants is
       M        : in out Made;
       Row      : out Constant_Row)
    with
-     Pre  => Has_Row (Objects, R) and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre  => Records'First = 0 and then Types'First = 0 and then Words'First = 0 and then Dims'First = 0
+       and then Parts'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
+       and then Facts'Length = Objects'Length
        and then Pool'First = 0 and then Fits_Made (M, Elements, Dims, Parts),
      Post => Fits_Made (M, Elements, Dims, Parts)
    is
       Rec_Row : constant U32 := Facts (R).Const_Value;
       Rec     : Record_Row;
-      Buf     : Bytes (0 .. Scalar_Bytes - 1) := [others => 0];
+      Buf     : Byte_Array (0 .. Scalar_Bytes - 1) := [others => 0];
       Label   : Span;
       Short   : U32;
    begin
@@ -600,13 +607,13 @@ package body Lw.Constants is
    end Lay_Out;
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Types      : Type_Table;
-      Words      : Word_Table;
-      Pools      : Pool_Table;
+      Types      : Type_Array;
+      Words      : Word_Array;
+      Pools      : Pool_Array;
       Elements   : in out Constant_Row_Array;
       Dims       : in out Word_Array;
       Parts      : in out Text_Array;

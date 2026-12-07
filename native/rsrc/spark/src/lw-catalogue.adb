@@ -1,6 +1,6 @@
 package body Lw.Catalogue is
 
-   procedure Counts (Into : in out Words) is
+   procedure Counts (Into : in out U32_Array) is
    begin
       for T in Catalogue_Table loop
          Into (Slot (T)) := U32 (Row_Count (T));

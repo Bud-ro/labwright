@@ -4,7 +4,8 @@ package body Lw.Maps is
 
    Value_Mask : constant := 16#7fff_ffff#;
 
-   procedure Canonical (Data : Bytes; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) with
+   procedure Canonical (Data : Byte_Array; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) with
+     Pre => Data'First = 0,
      Post => (if Found then After in At_Offset + Short_Len .. Data'Length and then Value <= Value_Mask)
    is
       High : U16;
@@ -33,13 +34,13 @@ package body Lw.Maps is
       Found := True;
    end Canonical;
 
-   function Is_Inline (Data : Bytes) return Boolean is
-     (Data'Length >= Inline_Descriptors_At and then Be16 (Data, 0) = 0);
+   function Is_Inline (Data : Byte_Array) return Boolean is
+     (Data'First = 0 and then Data'Length >= Inline_Descriptors_At and then Be16 (Data, 0) = 0);
 
    procedure Add_Entry
-     (Entries : in out Entry_Table; Entry_Count : in out Length; Item : Type_Map_Entry_Row; State : in out Status)
+     (Entries : in out Entry_Array; Entry_Count : in out Length; Item : Type_Map_Entry_Row; State : in out Status)
    with
-     Pre  => Entry_Count <= Entries'Length,
+     Pre  => Entries'First = 0 and then Entry_Count <= Entries'Length,
      Post => Entry_Count <= Entries'Length and then Entry_Count >= Entry_Count'Old
    is
    begin
@@ -55,20 +56,20 @@ package body Lw.Maps is
    end Add_Entry;
 
    procedure Decode_Map
-     (Data        : Bytes;
+     (Data        : Byte_Array;
       Base        : Big;
       Section     : U32;
       File_Pool   : U32;
       Pool_Index  : U32;
-      Types       : in out Type_Table;
-      Words       : in out Word_Table;
-      Texts       : in out Text_Table;
-      Deviations  : in out Deviation_Table;
-      Pend_Row    : in out Lw.Words;
-      Pend_At     : in out Lw.Words;
-      Pend_End    : in out Lw.Words;
+      Types       : in out Type_Array;
+      Words       : in out Word_Array;
+      Texts       : in out Text_Array;
+      Deviations  : in out Deviation_Array;
+      Pend_Row    : in out U32_Array;
+      Pend_At     : in out U32_Array;
+      Pend_End    : in out U32_Array;
       Counts      : in out Tables;
-      Entries     : in out Entry_Table;
+      Entries     : in out Entry_Array;
       Entry_Count : in out Length;
       Map         : out Type_Map_Row;
       Has_Pool    : out Boolean;
@@ -170,17 +171,17 @@ package body Lw.Maps is
    end Decode_Map;
 
    procedure Decode_Heap_Types
-     (Data       : Bytes;
+     (Data       : Byte_Array;
       Base       : Big;
       Section    : U32;
       Pool_Index : U32;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Head       : out Heap_Types_Row;
       Has_Pool   : out Boolean;
@@ -247,7 +248,7 @@ package body Lw.Maps is
       end if;
    end Decode_Heap_Types;
 
-   procedure Put_Packed (Target : in out Bytes; S : in out Sink; Value : U32) with
+   procedure Put_Packed (Target : in out Byte_Array; S : in out Sink; Value : U32) with
      Pre  => S.Pos in 0 .. Pos_Cap,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count
    is
@@ -260,18 +261,18 @@ package body Lw.Maps is
    end Put_Packed;
 
    procedure Encode_Map
-     (Types      : Type_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Pool       : Bytes;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
-      Entries    : Entry_Table;
+     (Types      : Type_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Pool       : Byte_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
+      Entries    : Entry_Array;
       Map        : Type_Map_Row;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    is
       First : constant Big := Big (Map.Entries_First);
@@ -318,17 +319,17 @@ package body Lw.Maps is
    end Encode_Map;
 
    procedure Encode_Heap_Types
-     (Types      : Type_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Pool       : Bytes;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
+     (Types      : Type_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Pool       : Byte_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
       Head       : Heap_Types_Row;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    is
       Start : Big;

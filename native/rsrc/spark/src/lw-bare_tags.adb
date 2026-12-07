@@ -11,8 +11,8 @@ package body Lw.Bare_Tags is
       Ok     : Boolean;
    end record;
 
-   procedure Read_Word (Data : Bytes; R : in out Cursor; Value : out U32) with
-     Pre  => R.At_Pos in 0 .. Data'Length,
+   procedure Read_Word (Data : Byte_Array; R : in out Cursor; Value : out U32) with
+     Pre  => Data'First = 0 and then R.At_Pos in 0 .. Data'Length,
      Post => R.At_Pos in 0 .. Data'Length
    is
    begin
@@ -25,8 +25,8 @@ package body Lw.Bare_Tags is
       R.At_Pos := R.At_Pos + Word_Len;
    end Read_Word;
 
-   procedure Add_Word (Words : in out Word_Table; W : in out Walk; Value : U32) with
-     Pre  => W.Counts.Word_Count <= Words'Length,
+   procedure Add_Word (Words : in out Word_Array; W : in out Walk; Value : U32) with
+     Pre  => Words'First = 0 and then W.Counts.Word_Count <= Words'Length,
      Post => W.Counts.Word_Count <= Words'Length and then W.Counts.Type_Count = W'Old.Counts.Type_Count
        and then W.Counts.Text_Count = W'Old.Counts.Text_Count
        and then W.Counts.Deviation_Count = W'Old.Counts.Deviation_Count
@@ -43,21 +43,24 @@ package body Lw.Bare_Tags is
 
    procedure Read_Entry
      (C          : Context;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       W          : in out Walk;
       R          : in out Cursor;
-      Store      : in out Bytes;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map)
    with
-     Pre  => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then R.At_Pos in 0 .. Data'Length
@@ -99,19 +102,22 @@ package body Lw.Bare_Tags is
 
    procedure Read_Head
      (C          : Context;
-      Data       : Bytes;
-      Types      : Type_Table;
-      Words      : in out Word_Table;
-      Texts      : Text_Table;
-      Deviations : Deviation_Table;
-      Pend_Row   : Lw.Words;
-      Pend_At    : Lw.Words;
-      Pend_End   : Lw.Words;
+      Data       : Byte_Array;
+      Types      : Type_Array;
+      Words      : in out Word_Array;
+      Texts      : Text_Array;
+      Deviations : Deviation_Array;
+      Pend_Row   : U32_Array;
+      Pend_At    : U32_Array;
+      Pend_End   : U32_Array;
       W          : in out Walk;
       R          : in out Cursor;
       Tags       : out U32)
    with
-     Pre  => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then R.At_Pos in 0 .. Data'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then R.At_Pos in 0 .. Data'Length
@@ -140,21 +146,24 @@ package body Lw.Bare_Tags is
    procedure Read_Object
      (C          : Context;
       Diagram    : Boolean;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       W          : in out Walk;
       R          : in out Cursor;
-      Store      : in out Bytes;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map)
    with
-     Pre  => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then R.At_Pos in 0 .. Data'Length
@@ -183,7 +192,7 @@ package body Lw.Bare_Tags is
       Words_0    : Length;
       Word_Count : Length;
       First      : Length;
-      Store      : in out Bytes;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       Row        : out Big;
       Result     : out Outcome)
@@ -202,19 +211,19 @@ package body Lw.Bare_Tags is
    end Push_Store;
 
    procedure Decode
-     (Data       : Bytes;
-      Pool       : Bytes;
+     (Data       : Byte_Array;
+      Pool       : Byte_Array;
       T          : Tag_Context;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Steps      : in out Step_Count;
-      Store      : in out Bytes;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       Row        : out Big;
       Result     : out Outcome)

@@ -7,7 +7,7 @@ package body Lw.Heap_Write is
 
    function Item_Len (Kind : U32) return Big is (if Kind = Code (Wide_Oid_Item) then 1 + Wide_Oid_Len else Long_Item_Len);
 
-   procedure Record_Len (Rec : Record_Row; Items : Item_Table; Len : out Big; Ok : out Boolean) is
+   procedure Record_Len (Rec : Record_Row; Items : Item_Array; Len : out Big; Ok : out Boolean) is
       Form : constant U8 := Rec.Form;
       Sum  : Big;
    begin
@@ -56,10 +56,10 @@ package body Lw.Heap_Write is
    end Record_Len;
 
    procedure Body_Len
-     (Records : Record_Table;
+     (Records : Record_Array;
       First   : Big;
       Count   : Big;
-      Items   : Item_Table;
+      Items   : Item_Array;
       Tail    : Big;
       Len     : out Big;
       Ok      : out Boolean)
@@ -94,9 +94,9 @@ package body Lw.Heap_Write is
    end Body_Len;
 
    procedure Put_Oid
-     (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U32; Wide : Boolean; Ok : in out Boolean)
+     (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Value : U32; Wide : Boolean; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Oid_Len (Wide))
        and then (if Ok then Spec.Oid_Encodes (Value, Wide, Target, Pos'Old))
        and then (if Ok'Old and then Pos'Old + Oid_Len (Wide) <= Limit then Ok)
@@ -111,9 +111,9 @@ package body Lw.Heap_Write is
       end if;
    end Put_Oid;
 
-   procedure Put_Head (Target : in out Bytes; Pos : in out Big; Limit : Big; Lead : U8; Low : U8; Ok : in out Boolean)
+   procedure Put_Head (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Lead : U8; Low : U8; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Pair_Len)
        and then (if Ok then Spec.Head_Encodes (Lead, Low, Target, Pos'Old))
        and then (if Ok'Old and then Pos'Old + Pair_Len <= Limit then Ok)
@@ -123,9 +123,9 @@ package body Lw.Heap_Write is
       Put (Target, Pos, Limit, Low, Ok);
    end Put_Head;
 
-   procedure Put_Value (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U32; Width : U32; Ok : in out Boolean)
+   procedure Put_Value (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Value : U32; Width : U32; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0 and then Width <= Max_Number_Width,
+     Pre  => Target'First = 0 and then Limit <= Target'Length and then Pos >= 0 and then Width <= Max_Number_Width,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Big (Width))
        and then (if Ok then Spec.Value_Encodes (Value, Width, Target, Pos'Old))
        and then (if Ok'Old and then Pos'Old + Big (Width) <= Limit then Ok)
@@ -148,9 +148,9 @@ package body Lw.Heap_Write is
       end case;
    end Put_Value;
 
-   procedure Put_Item (Target : in out Bytes; Pos : in out Big; Limit : Big; Item : Item_Row; Ok : in out Boolean)
+   procedure Put_Item (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Item : Item_Row; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Item_Size (Item))
        and then (if Ok then Spec.Item_Encodes (Item, Target, Pos'Old))
        and then (if Ok'Old and then Lw.Heap_Complete.Item_Valid (Item) and then Pos'Old + Spec.Item_Size (Item) <= Limit
@@ -169,11 +169,12 @@ package body Lw.Heap_Write is
    end Put_Item;
 
    procedure Lemma_Items_Bytes
-     (Items : Item_Table; First : Big; Count : Big; Before : Bytes; After : Bytes; Start : Big)
+     (Items : Item_Array; First : Big; Count : Big; Before : Byte_Array; After : Byte_Array; Start : Big)
    with
      Ghost,
      Always_Terminates,
-     Pre  => First >= 0 and then Count in 0 .. Spec.Max_Items and then First + Count <= Items'Length
+     Pre  => Items'First = 0 and then Before'First = 0 and then After'First = 0 and then First >= 0
+       and then Count in 0 .. Spec.Max_Items and then First + Count <= Items'Length
        and then Start in 0 .. 2 * U32_Last and then Before'Length = After'Length
        and then (for all I in After'Range =>
                    (if I >= Start and then I < Start + Spec.Items_Size (Items, First, Count) then After (I) = Before (I))),
@@ -187,16 +188,17 @@ package body Lw.Heap_Write is
    end Lemma_Items_Bytes;
 
    procedure Put_Item_Keeping
-     (Target : in out Bytes;
+     (Target : in out Byte_Array;
       Pos    : in out Big;
       Limit  : Big;
-      Items  : Item_Table;
+      Items  : Item_Array;
       First  : Big;
       Count  : Big;
       Start  : Big;
       Ok     : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then First >= 0 and then Count in 0 .. Spec.Max_Items - 1
+     Pre  => Target'First = 0 and then Items'First = 0 and then Limit <= Target'Length and then First >= 0
+       and then Count in 0 .. Spec.Max_Items - 1
        and then First + Count < Items'Length and then Start in 0 .. U32_Last
        and then Pos = Start + Spec.Items_Size (Items, First, Count),
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Item_Size (Items (First + Count)))
@@ -207,7 +209,7 @@ package body Lw.Heap_Write is
                    and then Pos'Old + Spec.Item_Size (Items (First + Count)) <= Limit
                  then Ok)
    is
-      Before : constant Bytes := Target with Ghost;
+      Before : constant Byte_Array := Target with Ghost;
    begin
       Put_Item (Target, Pos, Limit, Items (First + Count), Ok);
       if Ok then
@@ -215,10 +217,10 @@ package body Lw.Heap_Write is
       end if;
    end Put_Item_Keeping;
 
-   procedure Shorts_Be16 (Rec : Record_Row; Items : Item_Table; B : Bytes; Start : Big) with
+   procedure Shorts_Be16 (Rec : Record_Row; Items : Item_Array; B : Byte_Array; Start : Big) with
      Ghost,
      Always_Terminates,
-     Pre  => Spec.List_Fits (Rec, Items) and then Start in 0 .. U32_Last
+     Pre  => Items'First = 0 and then B'First = 0 and then Spec.List_Fits (Rec, Items) and then Start in 0 .. U32_Last
        and then Fits (B'Length, Start, List_Items_At + Short_Item_Len * Big (Rec.Extent))
        and then (for all J in 0 .. Big (Rec.Extent) - 1 =>
                    B (Start + List_Items_At + Short_Item_Len * J)
@@ -232,9 +234,10 @@ package body Lw.Heap_Write is
    end Shorts_Be16;
 
    procedure Put_Shorts
-     (Rec : Record_Row; Items : Item_Table; Target : in out Bytes; Pos : in out Big; Limit : Big; Ok : in out Boolean)
+     (Rec : Record_Row; Items : Item_Array; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
    with
-     Pre  => Ok and then Spec.List_Fits (Rec, Items) and then Limit <= Target'Length
+     Pre  => Items'First = 0 and then Target'First = 0 and then Ok and then Spec.List_Fits (Rec, Items)
+       and then Limit <= Target'Length
        and then Pos in List_Items_At .. U32_Last and then Pos <= Target'Length,
      Post => Pos >= 0
        and then (if Ok then
@@ -245,8 +248,8 @@ package body Lw.Heap_Write is
    is
       Base    : constant Big := Pos;
       First   : constant Big := Big (Rec.Value);
-      Entered : constant Bytes := Target with Ghost;
-      Prior   : Bytes (Target'Range) with Ghost;
+      Entered : constant Byte_Array := Target with Ghost;
+      Prior   : Byte_Array (Target'Range) with Ghost;
    begin
       for I in 0 .. Big (Rec.Extent) - 1 loop
          Prior := Target;
@@ -271,10 +274,11 @@ package body Lw.Heap_Write is
    end Put_Shorts;
 
    procedure Put_Items
-     (Items : Item_Table; First : Big; Count : Big; Target : in out Bytes; Pos : in out Big; Limit : Big;
+     (Items : Item_Array; First : Big; Count : Big; Target : in out Byte_Array; Pos : in out Big; Limit : Big;
       Ok    : in out Boolean)
    with
-     Pre  => Ok and then First in 0 .. U32_Last and then Count in 0 .. Spec.Max_Items
+     Pre  => Items'First = 0 and then Target'First = 0 and then Ok and then First in 0 .. U32_Last
+       and then Count in 0 .. Spec.Max_Items
        and then First + Count <= Items'Length and then Limit <= Target'Length and then Pos in 0 .. U32_Last
        and then Pos <= Target'Length,
      Post => Pos >= 0
@@ -287,7 +291,7 @@ package body Lw.Heap_Write is
                  then Ok)
    is
       Start   : constant Big := Pos;
-      Entered : constant Bytes := Target with Ghost;
+      Entered : constant Byte_Array := Target with Ghost;
       H       : constant Boolean :=
         Lw.Heap_Complete.Items_Valid (Items, First, Count) and then Start + Spec.Items_Size (Items, First, Count) <= Limit
       with Ghost;
@@ -304,9 +308,9 @@ package body Lw.Heap_Write is
    end Put_Items;
 
    procedure Write_List
-     (Rec : Record_Row; Items : Item_Table; Target : in out Bytes; Pos : in out Big; Limit : Big; Ok : in out Boolean)
+     (Rec : Record_Row; Items : Item_Array; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Items'First = 0 and then Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Pos >= 0
        and then (if Ok then
                    Spec.List_Fits (Rec, Items)
@@ -340,9 +344,9 @@ package body Lw.Heap_Write is
       end if;
    end Write_List;
 
-   procedure Write_Object (Rec : Record_Row; Target : in out Bytes; Pos : in out Big; Limit : Big; Ok : in out Boolean)
+   procedure Write_Object (Rec : Record_Row; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Oid_Record_Size (Rec, Object_Oid_At))
        and then (if Ok then Spec.Object_Encodes (Rec, Target, Pos'Old))
        and then (if Ok'Old and then Pos'Old + Spec.Oid_Record_Size (Rec, Object_Oid_At) <= Limit then Ok)
@@ -356,9 +360,9 @@ package body Lw.Heap_Write is
       Put_Oid (Target, Pos, Limit, Rec.Value, Is_Wide (Rec.Value, Rec.Form), Ok);
    end Write_Object;
 
-   procedure Write_Reference (Rec : Record_Row; Target : in out Bytes; Pos : in out Big; Limit : Big; Ok : in out Boolean)
+   procedure Write_Reference (Rec : Record_Row; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Oid_Record_Size (Rec, Reference_Oid_At))
        and then (if Ok then Spec.Reference_Encodes (Rec, Target, Pos'Old))
        and then (if Ok'Old and then Pos'Old + Spec.Oid_Record_Size (Rec, Reference_Oid_At) <= Limit then Ok)
@@ -370,9 +374,9 @@ package body Lw.Heap_Write is
       Put_Oid (Target, Pos, Limit, Rec.Value, Is_Wide (Rec.Value, Rec.Form), Ok);
    end Write_Reference;
 
-   procedure Write_Number (Rec : Record_Row; Target : in out Bytes; Pos : in out Big; Limit : Big; Ok : in out Boolean)
+   procedure Write_Number (Rec : Record_Row; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Pos >= 0
        and then (if Ok then
                    Rec.Extent <= Max_Number_Width
@@ -391,9 +395,9 @@ package body Lw.Heap_Write is
    end Write_Number;
 
    procedure Write_Counted
-     (Rec : Record_Row; Pool : Bytes; Target : in out Bytes; Pos : in out Big; Limit : Big; Ok : in out Boolean)
+     (Rec : Record_Row; Pool : Byte_Array; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Pool'First = 0 and then Target'First = 0 and then Limit <= Target'Length and then Pos >= 0,
      Post => Wrote (Target'Old, Target, Ok'Old, Ok, Pos'Old, Pos, Spec.Counted_Head_Len (Rec) + Big (Rec.Extent))
        and then (if Ok then Spec.Counted_Encodes (Rec, Pool, Target, Pos'Old))
        and then (if Ok'Old and then Fits (Pool'Length, Big (Rec.Value), Big (Rec.Extent))
@@ -413,14 +417,15 @@ package body Lw.Heap_Write is
 
    procedure Write_Record
      (Rec    : Record_Row;
-      Items  : Item_Table;
-      Pool   : Bytes;
-      Target : in out Bytes;
+      Items  : Item_Array;
+      Pool   : Byte_Array;
+      Target : in out Byte_Array;
       Pos    : in out Big;
       Limit  : Big;
       Ok     : in out Boolean)
    with
-     Pre  => Limit <= Target'Length and then Pos >= 0,
+     Pre  => Items'First = 0 and then Pool'First = 0 and then Target'First = 0 and then Limit <= Target'Length
+       and then Pos >= 0,
      Post => Pos >= 0
        and then (if Ok then
                    Is_Shape (Rec.Shape)
@@ -471,9 +476,10 @@ package body Lw.Heap_Write is
       pragma Assert (if Ok then Spec.Encodes (Rec, Items, Pool, Target, Start));
    end Write_Record;
 
-   procedure Close_One (Open : Record_Row; Target : in out Bytes; Pos : in out Big; Limit : Big; Ok : in out Boolean)
+   procedure Close_One (Open : Record_Row; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
    with
-     Pre  => Ok and then Opens (Open.Shape) and then Limit <= Target'Length and then Pos in 0 .. Limit
+     Pre  => Target'First = 0 and then Ok and then Opens (Open.Shape) and then Limit <= Target'Length
+       and then Pos in 0 .. Limit
        and then Pos <= U32_Last,
      Post => Pos >= 0
        and then (if Ok then
@@ -493,10 +499,11 @@ package body Lw.Heap_Write is
       end if;
    end Close_One;
 
-   procedure Close_Kept (Open : Record_Row; B1 : Bytes; B2 : Bytes; At_Offset : Big; From : Big; To : Big) with
+   procedure Close_Kept (Open : Record_Row; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big; From : Big; To : Big) with
      Ghost,
      Always_Terminates,
-     Pre  => Kept (B1, B2, From, To) and then (if Closes (Open) then Spec.Close_Encodes (Open, B1, At_Offset))
+     Pre  => B1'First = 0 and then B2'First = 0 and then Kept (B1, B2, From, To)
+       and then (if Closes (Open) then Spec.Close_Encodes (Open, B1, At_Offset))
        and then (if Closes (Open) then At_Offset + Pair_Len <= From),
      Post => (if Closes (Open) then Spec.Close_Encodes (Open, B2, At_Offset))
    is
@@ -507,17 +514,18 @@ package body Lw.Heap_Write is
    end Close_Kept;
 
    procedure Pop
-     (Records : Record_Table;
+     (Records : Record_Array;
       First   : Big;
       K       : Big;
-      Scopes  : Words;
+      Scopes  : U32_Array;
       Depth   : in out Big;
-      Target  : in out Bytes;
+      Target  : in out Byte_Array;
       Pos     : in out Big;
       Limit   : Big;
       Ok      : in out Boolean)
    with
-     Pre                => Limit <= Target'Length and then Pos in 0 .. Limit and then Pos <= U32_Last
+     Pre                => Records'First = 0 and then Scopes'First = 0 and then Target'First = 0
+       and then Limit <= Target'Length and then Pos in 0 .. Limit and then Pos <= U32_Last
        and then First <= Records'Length and then Stack_Ok (Records, First, Scopes, Depth),
      Post               => Stack_Ok (Records, First, Scopes, Depth'Old)
        and then Depth in 0 .. Depth'Old and then Stack_Ok (Records, First, Scopes, Depth) and then Pos >= 0
@@ -536,7 +544,7 @@ package body Lw.Heap_Write is
      Subprogram_Variant => (Decreases => Depth)
    is
       T            : Big;
-      Before_Close : Bytes (Target'Range) with Ghost;
+      Before_Close : Byte_Array (Target'Range) with Ghost;
       Start        : Big with Ghost;
    begin
       if Depth > 0 then
@@ -568,7 +576,7 @@ package body Lw.Heap_Write is
       end if;
       declare
          Mid   : constant Big := Pos with Ghost;
-         Inner_Before : constant Bytes := Target with Ghost;
+         Inner_Before : constant Byte_Array := Target with Ghost;
       begin
          Pop (Records, First, K, Scopes, Depth, Target, Pos, Limit, Ok);
          if Ok then
@@ -586,14 +594,15 @@ package body Lw.Heap_Write is
       pragma Assert (if Ok then Pos = Start + Pops_Len (Records, First, T, K));
    end Pop;
 
-   procedure Push (Records : Record_Table; First : Big; I : Big; Scopes : in out Words; Depth : in out Big) with
-     Pre  => Stack_Ok (Records, First, Scopes, Depth) and then Depth < Scopes'Length
+   procedure Push (Records : Record_Array; First : Big; I : Big; Scopes : in out U32_Array; Depth : in out Big) with
+     Pre  => Records'First = 0 and then Scopes'First = 0 and then Stack_Ok (Records, First, Scopes, Depth)
+       and then Depth < Scopes'Length
        and then I in First .. Records'Length - 1 and then Opens (Records (I).Shape)
        and then Up (Records, First, I) = Top_Of (Scopes, Depth, First),
      Post => Depth = Depth'Old + 1 and then Stack_Ok (Records, First, Scopes, Depth)
        and then Top_Of (Scopes, Depth, First) = I
    is
-      Held : constant Words := Scopes with Ghost;
+      Held : constant U32_Array := Scopes with Ghost;
    begin
       Scopes (Depth) := U32 (I);
       Depth := Depth + 1;
@@ -601,17 +610,17 @@ package body Lw.Heap_Write is
    end Push;
 
    procedure Tail_Encodes
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Last       : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
       Tail       : Span;
-      Before_Pop : Bytes;
-      After_Pop  : Bytes;
-      Final      : Bytes;
+      Before_Pop : Byte_Array;
+      After_Pop  : Byte_Array;
+      Final      : Byte_Array;
       At_Offset  : Big;
       Start      : Big;
       Popped     : Big;
@@ -620,7 +629,9 @@ package body Lw.Heap_Write is
    with
      Ghost,
      Always_Terminates,
-     Pre  => First >= 0 and then Last in First .. Records'Length and then At_Offset in 0 .. U32_Last
+     Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Before_Pop'First = 0
+       and then After_Pop'First = 0 and then Final'First = 0 and then First >= 0
+       and then Last in First .. Records'Length and then At_Offset in 0 .. U32_Last
        and then Len in Length_Word .. U32_Last and then Fits (Final'Length, At_Offset, Len)
        and then Stop = At_Offset + Len
        and then Before_Pop'Length = Final'Length and then After_Pop'Length = Final'Length
@@ -652,37 +663,40 @@ package body Lw.Heap_Write is
    end Tail_Encodes;
 
    function Written
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
-      Target     : Bytes;
+      Target     : Byte_Array;
       At_Offset  : Big;
       Len        : Big;
       I          : Big) return Boolean
    is
-     (Length_Encodes (Has_Length, Length_Dev, Pool, Target, At_Offset, Len)
+     (Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Target'First = 0
+       and then Length_Encodes (Has_Length, Length_Dev, Pool, Target, At_Offset, Len)
       and then Upto (Records, First, Items, Pool, I, Target, At_Offset))
    with
      Ghost,
      Pre => First >= 0 and then I in First .. Records'Length and then At_Offset in 0 .. U32_Last
        and then Len >= Length_Word;
 
-   function Stacked (Records : Record_Table; First : Big; Scopes : Words; Depth : Big; I : Big) return Boolean is
-     (Stack_Ok (Records, First, Scopes, Depth) and then Top_Of (Scopes, Depth, First) = Top (Records, First, I - 1)
+   function Stacked (Records : Record_Array; First : Big; Scopes : U32_Array; Depth : Big; I : Big) return Boolean is
+     (Records'First = 0 and then Scopes'First = 0 and then Stack_Ok (Records, First, Scopes, Depth)
+       and then Top_Of (Scopes, Depth, First) = Top (Records, First, I - 1)
       and then Depth <= I - First)
    with
      Ghost,
      Pre => First >= 0 and then I in First .. Records'Length;
 
    procedure Upto_Snoc
-     (Records : Record_Table; First : Big; Items : Item_Table; Pool : Bytes; J : Big; B : Bytes; Base : Big; At_Rec : Big)
+     (Records : Record_Array; First : Big; Items : Item_Array; Pool : Byte_Array; J : Big; B : Byte_Array; Base : Big; At_Rec : Big)
    with
      Ghost,
      Always_Terminates,
-     Pre  => First >= 0 and then J in First + 1 .. Records'Length and then Base in 0 .. U32_Last
+     Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then B'First = 0
+       and then First >= 0 and then J in First + 1 .. Records'Length and then Base in 0 .. U32_Last
        and then Upto (Records, First, Items, Pool, J - 1, B, Base)
        and then Pops_Encode (Records, First, J - 2, J - 1, B, Base + Before (Records, First, Items, J - 1))
        and then At_Rec = Base + Rec_At (Records, First, Items, J - 1)
@@ -694,17 +708,18 @@ package body Lw.Heap_Write is
    end Upto_Snoc;
 
    procedure Close_Scopes
-     (Records : Record_Table;
+     (Records : Record_Array;
       First   : Big;
       I       : Big;
-      Scopes  : Words;
+      Scopes  : U32_Array;
       Depth   : in out Big;
-      Target  : in out Bytes;
+      Target  : in out Byte_Array;
       Pos     : in out Big;
       Limit   : Big;
       Ok      : in out Boolean)
    with
-     Pre  => Ok and then First >= 0 and then I in First .. Records'Length
+     Pre  => Records'First = 0 and then Scopes'First = 0 and then Target'First = 0 and then Ok and then First >= 0
+       and then I in First .. Records'Length
        and then Stacked (Records, First, Scopes, Depth, I) and then Limit <= Target'Length
        and then Pos in 0 .. Limit and then Pos <= U32_Last,
      Post => Stack_Ok (Records, First, Scopes, Depth) and then Depth <= Depth'Old and then Pos >= 0
@@ -728,25 +743,27 @@ package body Lw.Heap_Write is
    end Close_Scopes;
 
    procedure Upto_Step
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
       At_Offset  : Big;
       Len        : Big;
       I          : Big;
-      Before_Pop : Bytes;
-      After_Pop  : Bytes;
-      Final      : Bytes;
+      Before_Pop : Byte_Array;
+      After_Pop  : Byte_Array;
+      Final      : Byte_Array;
       Start      : Big;
       Popped     : Big;
       Pos        : Big)
    with
      Ghost,
      Always_Terminates,
-     Pre  => First >= 0 and then I in First .. Records'Length - 1 and then At_Offset in 0 .. U32_Last
+     Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Before_Pop'First = 0
+       and then After_Pop'First = 0 and then Final'First = 0 and then First >= 0
+       and then I in First .. Records'Length - 1 and then At_Offset in 0 .. U32_Last
        and then Len in Length_Word .. U32_Last and then Fits (Final'Length, At_Offset, Len)
        and then Start = At_Offset + Before (Records, First, Items, I)
        and then Written (Records, First, Items, Pool, Has_Length, Length_Dev, Before_Pop, At_Offset, Len, I)
@@ -773,22 +790,24 @@ package body Lw.Heap_Write is
    end Upto_Step;
 
    procedure Write_Step
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
-      Scopes     : in out Words;
+      Scopes     : in out U32_Array;
       Depth      : in out Big;
-      Target     : in out Bytes;
+      Target     : in out Byte_Array;
       At_Offset  : Big;
       Len        : Big;
       I          : Big;
       Pos        : in out Big;
       Ok         : in out Boolean)
    with
-     Pre  => Ok and then First >= 0 and then I in First .. Records'Length - 1 and then At_Offset in 0 .. U32_Last
+     Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Scopes'First = 0
+       and then Target'First = 0 and then Ok and then First >= 0 and then I in First .. Records'Length - 1
+       and then At_Offset in 0 .. U32_Last
        and then Len in Length_Word .. U32_Last and then Fits (Target'Length, At_Offset, Len)
        and then Pos = At_Offset + Before (Records, First, Items, I) and then Pos <= At_Offset + Len
        and then Pos <= U32_Last
@@ -808,8 +827,8 @@ package body Lw.Heap_Write is
       Limit      : constant Big := At_Offset + Len;
       Rec        : constant Record_Row := Records (I);
       Start      : constant Big := Pos with Ghost;
-      Before_Pop : constant Bytes (Target'Range) := Target with Ghost;
-      After_Pop  : Bytes (Target'Range) with Ghost;
+      Before_Pop : constant Byte_Array (Target'Range) := Target with Ghost;
+      After_Pop  : Byte_Array (Target'Range) with Ghost;
       Popped     : Big with Ghost;
    begin
       Close_Scopes (Records, First, I, Scopes, Depth, Target, Pos, Limit, Ok);
@@ -839,16 +858,17 @@ package body Lw.Heap_Write is
    end Write_Step;
 
    procedure Write_Length
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
-      Target     : in out Bytes;
+      Target     : in out Byte_Array;
       At_Offset  : Big;
       Len        : Big;
       Pos        : out Big;
       Ok         : out Boolean)
    with
-     Pre  => At_Offset in 0 .. U32_Last and then Len in Length_Word .. U32_Last
+     Pre  => Pool'First = 0 and then Target'First = 0 and then At_Offset in 0 .. U32_Last
+       and then Len in Length_Word .. U32_Last
        and then Fits (Target'Length, At_Offset, Len),
      Post => (if Ok then
                 Pos = At_Offset + Length_Word and then Kept (Target'Old, Target, At_Offset, Pos)
@@ -873,23 +893,25 @@ package body Lw.Heap_Write is
    end Write_Length;
 
    procedure Finish_Body
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Last       : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Tail       : Span;
       Length_Dev : Span;
       Has_Length : Boolean;
-      Scopes     : Words;
+      Scopes     : U32_Array;
       Depth      : Big;
-      Target     : in out Bytes;
+      Target     : in out Byte_Array;
       At_Offset  : Big;
       Len        : Big;
       Pos        : Big;
       Ok         : in out Boolean)
    with
-     Pre  => Ok and then First >= 0 and then Last in First .. Records'Length and then At_Offset in 0 .. U32_Last
+     Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Scopes'First = 0
+       and then Target'First = 0 and then Ok and then First >= 0 and then Last in First .. Records'Length
+       and then At_Offset in 0 .. U32_Last
        and then Len in Length_Word .. U32_Last and then Fits (Target'Length, At_Offset, Len)
        and then Pos = At_Offset + Before (Records, First, Items, Last) and then Pos <= At_Offset + Len
        and then Pos <= U32_Last
@@ -907,8 +929,8 @@ package body Lw.Heap_Write is
       Limit      : constant Big := At_Offset + Len;
       D          : Big := Depth;
       P          : Big := Pos;
-      Before_Pop : constant Bytes (Target'Range) := Target with Ghost;
-      After_Pop  : Bytes (Target'Range) with Ghost;
+      Before_Pop : constant Byte_Array (Target'Range) := Target with Ghost;
+      After_Pop  : Byte_Array (Target'Range) with Ghost;
       Popped     : Big with Ghost;
       Admits     : constant Boolean :=
         At_Offset + Len <= U32_Last and then Inner (Records, First, Last - 1, Last) = First - 1
@@ -931,27 +953,29 @@ package body Lw.Heap_Write is
       pragma Assert (Popped = At_Offset + Tail_At (Records, First, Items, Last));
       pragma Assert (if Admits then Big (Tail.Len) <= Limit - P);
       Put_Bytes (Target, P, Limit, Pool, Big (Tail.First), Big (Tail.Len), Ok);
+      pragma Assert (if Ok then Same (Target, Popped, Pool, Big (Tail.First), Big (Tail.Len)));
       pragma Assert (if Admits then Ok and then P = Limit);
       if not Ok or else P /= Limit then
          Ok := False;
          return;
       end if;
+      pragma Assert (Before_Pop'First = 0 and then After_Pop'First = 0 and then Target'First = 0);
       Tail_Encodes
         (Records, First, Last, Items, Pool, Has_Length, Length_Dev, Tail, Before_Pop, After_Pop, Target, At_Offset, Pos,
          Popped, Len, P);
    end Finish_Body;
 
    procedure Write_Body
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Tail       : Span;
       Length_Dev : Span;
       Has_Length : Boolean;
-      Scopes     : in out Words;
-      Target     : in out Bytes;
+      Scopes     : in out U32_Array;
+      Target     : in out Byte_Array;
       At_Offset  : Big;
       Len        : Big;
       Ok         : out Boolean)
@@ -961,8 +985,8 @@ package body Lw.Heap_Write is
       Pos         : Big;
       Depth       : Big := 0;
       Start       : Big with Ghost;
-      Before_Step : Bytes (Target'Range) with Ghost;
-      Original    : constant Bytes := Target with Ghost;
+      Before_Step : Byte_Array (Target'Range) with Ghost;
+      Original    : constant Byte_Array := Target with Ghost;
       W           : constant Boolean :=
         First <= Records'Length - Count
         and then Lw.Heap_Complete.Writable
@@ -972,7 +996,8 @@ package body Lw.Heap_Write is
 
       procedure Step_Facts (I : Big) with
         Ghost,
-        Pre  => First >= 0 and then Count >= 0 and then First <= Records'Length - Count and then Last = First + Count
+        Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0
+          and then First >= 0 and then Count >= 0 and then First <= Records'Length - Count and then Last = First + Count
           and then I in First .. Last - 1,
         Post => (if W then
                    Rec_At (Records, First, Items, I) <= Len and then Before (Records, First, Items, I + 1) <= Len
@@ -1025,6 +1050,7 @@ package body Lw.Heap_Write is
       pragma Assert (I = Last);
       Start := Pos;
       Before_Step := Target;
+      pragma Assert (Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Scopes'First = 0);
       Finish_Body
         (Records, First, Last, Items, Pool, Tail, Length_Dev, Has_Length, Scopes, Depth, Target, At_Offset, Len, Pos, Ok);
       pragma Assert (if W then Ok);

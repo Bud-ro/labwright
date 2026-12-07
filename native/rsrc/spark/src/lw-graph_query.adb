@@ -2,7 +2,7 @@ with Lw.Spans;
 
 package body Lw.Graph_Query is
 
-   function Trimmed (Pool : Bytes; S : Span) return Span is
+   function Trimmed (Pool : Byte_Array; S : Span) return Span is
    begin
       if not Label_In (Pool, S) then
          return Empty;

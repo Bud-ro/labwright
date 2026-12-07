@@ -4,16 +4,16 @@ with Lw.Heap_Stream_Lemmas; use Lw.Heap_Stream_Lemmas;
 package body Lw.Heap_Frames is
 
    procedure Heap_Bytes
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Last       : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
       Tail       : Span;
-      B1         : Bytes;
-      B2         : Bytes;
+      B1         : Byte_Array;
+      B2         : Byte_Array;
       Base       : Big;
       Len        : Big)
    is

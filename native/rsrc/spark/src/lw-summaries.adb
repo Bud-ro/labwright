@@ -35,7 +35,7 @@ package body Lw.Summaries is
 
    Font_Encoding : constant array (1 .. Font_Count) of Encoding := [Gbk, Gbk, Big5, Shift_Jis, Shift_Jis, Euc_Kr];
 
-   function Library_Bound (Sections : Section_Table; Blocks : Text_Block_Row_Array) return Length is
+   function Library_Bound (Sections : Section_Array; Blocks : Text_Block_Row_Array) return Length is
    begin
       for S of Sections loop
          if S.Tag = Lw.Declared_Tags.Libn then
@@ -48,15 +48,15 @@ package body Lw.Summaries is
       return 0;
    end Library_Bound;
 
-   function Font_Matches (Pool : Bytes; S : Span; K : Positive) return Boolean is
-     (Big (S.Len) = Big (Font_Lengths (K))
+   function Font_Matches (Pool : Byte_Array; S : Span; K : Positive) return Boolean is
+     (Pool'First = 0 and then Big (S.Len) = Big (Font_Lengths (K))
       and then (for all J in 1 .. Font_Lengths (K) =>
                   Pool (Big (S.First) + Big (J - 1)) = Character'Pos (Font_Names (K) (J))))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len)) and then K <= Font_Count;
 
    procedure Hinted
-     (Sections    : Section_Table;
-      Pool        : Bytes;
+     (Sections    : Section_Array;
+      Pool        : Byte_Array;
       Versions    : Version_Row_Array;
       Font_Tables : Font_Table_Row_Array;
       Fonts       : Font_Row_Array;
@@ -64,7 +64,7 @@ package body Lw.Summaries is
       B           : out Basis;
       Found       : out Boolean)
    with
-     Pre => Pool'First = 0
+     Pre => Sections'First = 0 and then Pool'First = 0
    is
       S : Section_Row;
    begin
@@ -107,10 +107,10 @@ package body Lw.Summaries is
    end Hinted;
 
    procedure Vote
-     (Sections   : Section_Table;
-      Pool       : Bytes;
-      Texts      : Text_Table;
-      Types      : Type_Table;
+     (Sections   : Section_Array;
+      Pool       : Byte_Array;
+      Texts      : Text_Array;
+      Types      : Type_Array;
       Versions   : Version_Row_Array;
       Fonts      : Font_Row_Array;
       Blocks     : Text_Block_Row_Array;
@@ -151,7 +151,8 @@ package body Lw.Summaries is
       Verdict (V, E, B);
    end Vote;
 
-   function Heap_Objects (Records : Record_Table; H : Heap_Row) return Length with
+   function Heap_Objects (Records : Record_Array; H : Heap_Row) return Length with
+     Pre => Records'First = 0,
      Post => Heap_Objects'Result <= Records'Length
    is
       N : Length := 0;
@@ -183,10 +184,10 @@ package body Lw.Summaries is
    end Bounded_Count;
 
    function Main_Root
-     (Sections : Section_Table; Heaps : Heap_Table; Records : Record_Table; Objects : Object_Row_Array; Panel : Boolean)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Objects : Object_Row_Array; Panel : Boolean)
       return U32
    with
-     Pre => Objects'First = 0 and then Heaps'First = 0
+     Pre => Records'First = 0 and then Objects'First = 0 and then Heaps'First = 0
    is
       Best       : U32 := None;
       Best_Count : Length := 0;
@@ -216,7 +217,7 @@ package body Lw.Summaries is
       return Best;
    end Main_Root;
 
-   function Text_Block_Of (Sections : Section_Table; Blocks : Text_Block_Row_Array; Tag : U32) return Big with
+   function Text_Block_Of (Sections : Section_Array; Blocks : Text_Block_Row_Array; Tag : U32) return Big with
      Post => Text_Block_Of'Result = -1 or else Text_Block_Of'Result in Blocks'Range
    is
    begin
@@ -231,7 +232,7 @@ package body Lw.Summaries is
       return -1;
    end Text_Block_Of;
 
-   procedure Version_Of (Sections : Section_Table; Versions : Version_Row_Array; Summary : in out Summary_Row) is
+   procedure Version_Of (Sections : Section_Array; Versions : Version_Row_Array; Summary : in out Summary_Row) is
       Word : U32;
       Bcd  : U32;
    begin
@@ -255,12 +256,12 @@ package body Lw.Summaries is
    end Version_Of;
 
    procedure Build
-     (Sections    : Section_Table;
-      Heaps       : Heap_Table;
-      Records     : Record_Table;
-      Pool        : Bytes;
-      Texts       : Text_Table;
-      Types       : Type_Table;
+     (Sections    : Section_Array;
+      Heaps       : Heap_Array;
+      Records     : Record_Array;
+      Pool        : Byte_Array;
+      Texts       : Text_Array;
+      Types       : Type_Array;
       Versions    : Version_Row_Array;
       Font_Tables : Font_Table_Row_Array;
       Fonts       : Font_Row_Array;

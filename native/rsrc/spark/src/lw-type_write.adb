@@ -96,7 +96,8 @@ package body Lw.Type_Write is
      (Texts : Text_Array; First : Big; Count : Big; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
       Marks : in out Extent_Array; S : in out Sink)
    with
-     Pre  => Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 1 .. U32_Last
+     Pre  => Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last
+       and then Count in 1 .. U32_Last
        and then First + Count <= Texts'Length,
      Post => Sound (S, Marks)
    is

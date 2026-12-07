@@ -17,14 +17,14 @@ package body Lw.Heap_Frame is
 
    function Stop (Reason : Fault_Reason) return Outcome is ((Stopped => True, Reason => Reason));
 
-   function Heads (Content : Bytes; P : Big; Id : U16) return Boolean is
-     (Fits (Content'Length, P, Pair_Len) and then Id = Id_Of (Content (P), Content (P + 1)))
+   function Heads (Content : Byte_Array; P : Big; Id : U16) return Boolean is
+     (Content'First = 0 and then Fits (Content'Length, P, Pair_Len) and then Id = Id_Of (Content (P), Content (P + 1)))
    with Ghost;
 
    procedure Read_Oid
-     (Content : Bytes; Q : Big; Value : out U32; Wide : out Boolean; Len : out Big; Result : out Outcome)
+     (Content : Byte_Array; Q : Big; Value : out U32; Wide : out Boolean; Len : out Big; Result : out Outcome)
    with
-     Pre  => Q >= 0 and then Q <= Content'Length + Object_Oid_At + 1,
+     Pre  => Content'First = 0 and then Q >= 0 and then Q <= Content'Length + Object_Oid_At + 1,
      Post => (if not Result.Stopped then
                 Len = Oid_Len (Wide) and then Fits (Content'Length, Q, Len)
                 and then Spec.Oid_Encodes (Value, Wide, Content, Q)
@@ -62,7 +62,7 @@ package body Lw.Heap_Frame is
    with Post => (if Wide or else Value < Narrow_Limit then Is_Wide (Value, Wide_Form'Result) = Wide)
        and then Wide_Form'Result in 0 | Bit (Wide_Oid) and then not Has (Wide_Form'Result, Unclosed);
 
-   function Number_Value (Content : Bytes; At_Offset : Big; Width : Big) return U32 is
+   function Number_Value (Content : Byte_Array; At_Offset : Big; Width : Big) return U32 is
      (case Width is
         when 1 => U32 (Content (At_Offset)),
         when 2 => U32 (Be16 (Content, At_Offset)),
@@ -70,13 +70,14 @@ package body Lw.Heap_Frame is
         when 4 => Be32 (Content, At_Offset),
         when others => 0)
    with
-     Pre  => Width in 0 .. Max_Number_Width and then Fits (Content'Length, At_Offset, Width),
+     Pre  => Content'First = 0 and then Width in 0 .. Max_Number_Width and then Fits (Content'Length, At_Offset, Width),
      Post => Spec.Value_Encodes (Number_Value'Result, U32 (Width), Content, At_Offset);
 
    procedure Frame_Number
-     (Content : Bytes; P : Big; Id : U16; End_Row : U32; High : Nibble; Rec : out Record_Row; Len : out Big; Result : out Outcome)
+     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; High : Nibble; Rec : out Record_Row; Len : out Big; Result : out Outcome)
    with
-     Pre  => P >= 0 and then P <= U32_Last and then Known_Width (High) and then Heads (Content, P, Id)
+     Pre  => Content'First = 0 and then P >= 0 and then P <= U32_Last and then Known_Width (High)
+       and then Heads (Content, P, Id)
        and then U8 (High) * Nibble_Modulus + (Content (P) and Page_Mask) + Attribute_Low_First = Content (P),
      Post => Rec.Shape = Code (Number)
        and then (if not Result.Stopped then
@@ -98,18 +99,19 @@ package body Lw.Heap_Frame is
       Len := Pair_Len + Width;
    end Frame_Number;
    procedure Frame_Counted
-     (Content  : Bytes;
+     (Content  : Byte_Array;
       P        : Big;
       Id       : U16;
       End_Row  : U32;
-      Pool     : in out Bytes;
+      Pool     : in out Byte_Array;
       Pool_Len : in out Length;
       Rec      : out Record_Row;
       Len      : out Big;
       Result   : out Outcome;
       State    : in out Status)
    with
-     Pre  => Pool_Len <= Pool'Length and then P >= 0 and then P < Content'Length and then Heads (Content, P, Id)
+     Pre  => Content'First = 0 and then Pool'First = 0 and then Pool_Len <= Pool'Length and then P >= 0
+       and then P < Content'Length and then Heads (Content, P, Id)
        and then (Content (P) and Page_Mask) <= Max_Number_Page
        and then Content (P) = Counted_Opcode + (Content (P) and Page_Mask),
      Post => Pool_Len <= Pool'Length and then Rec.Shape = Code (Counted) and then Pool_Len >= Pool_Len'Old
@@ -163,9 +165,9 @@ package body Lw.Heap_Frame is
    end Frame_Counted;
 
    procedure Frame_Reference
-     (Content : Bytes; P : Big; Id : U16; End_Row : U32; Rec : out Record_Row; Len : out Big; Result : out Outcome)
+     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Rec : out Record_Row; Len : out Big; Result : out Outcome)
    with
-     Pre  => P >= 0 and then P <= U32_Last and then Heads (Content, P, Id)
+     Pre  => Content'First = 0 and then P >= 0 and then P <= U32_Last and then Heads (Content, P, Id)
        and then Fits (Content'Length, P, List_Items_At)
        and then Content (P) = (Reference_First or (Content (P) and Page_Mask))
        and then Content (P + List_Count_At) = Reference_Items and then Content (P + List_Tag_At) = Oid_Tag,
@@ -190,11 +192,12 @@ package body Lw.Heap_Frame is
    end Frame_Reference;
 
    procedure Lemma_Items_Frame
-     (Old_Items : Item_Table; New_Items : Item_Table; First : Big; Count : Big; B : Bytes; At_Offset : Big)
+     (Old_Items : Item_Array; New_Items : Item_Array; First : Big; Count : Big; B : Byte_Array; At_Offset : Big)
    with
      Ghost,
      Always_Terminates,
-     Pre  => First >= 0 and then Count in 0 .. Spec.Max_Items and then First + Count <= Old_Items'Length
+     Pre  => Old_Items'First = 0 and then New_Items'First = 0 and then B'First = 0 and then First >= 0
+       and then Count in 0 .. Spec.Max_Items and then First + Count <= Old_Items'Length
        and then First + Count <= New_Items'Length and then At_Offset in 0 .. 2 * U32_Last
        and then (for all J in First .. First + Count - 1 => New_Items (J) = Old_Items (J)),
      Post => Spec.Items_Size (New_Items, First, Count) = Spec.Items_Size (Old_Items, First, Count)
@@ -209,25 +212,27 @@ package body Lw.Heap_Frame is
    end Lemma_Items_Frame;
 
    procedure Put_Item
-     (Items : in out Item_Table; First : Big; Count : Big; Item : Item_Row; B : Bytes; Start : Big)
+     (Items : in out Item_Array; First : Big; Count : Big; Item : Item_Row; B : Byte_Array; Start : Big)
    with
-     Pre  => First >= 0 and then Count in 0 .. Spec.Max_Items - 1 and then First + Count < Items'Length
+     Pre  => Items'First = 0 and then B'First = 0 and then First >= 0 and then Count in 0 .. Spec.Max_Items - 1
+       and then First + Count < Items'Length
        and then Start in 0 .. 2 * U32_Last,
      Post => Items (First + Count) = Item
        and then (for all J in Items'Range => (if J /= First + Count then Items (J) = Items'Old (J)))
        and then Spec.Items_Size (Items, First, Count) = Spec.Items_Size (Items'Old, First, Count)
        and then Spec.Items_Encode (Items, First, Count, B, Start) = Spec.Items_Encode (Items'Old, First, Count, B, Start)
    is
-      Before : constant Item_Table := Items with Ghost;
+      Before : constant Item_Array := Items with Ghost;
    begin
       Items (First + Count) := Item;
       Lemma_Items_Frame (Before, Items, First, Count, B, Start);
    end Put_Item;
 
    procedure Short_Items
-     (Content : Bytes; P : Big; N : Big; Items : in out Item_Table; Item_Count : in out Length)
+     (Content : Byte_Array; P : Big; N : Big; Items : in out Item_Array; Item_Count : in out Length)
    with
-     Pre  => Item_Count <= Items'Length and then N in 0 .. Items'Length - Item_Count and then P >= 0
+     Pre  => Content'First = 0 and then Items'First = 0 and then Item_Count <= Items'Length
+       and then N in 0 .. Items'Length - Item_Count and then P >= 0
        and then P + List_Items_At + Short_Item_Len * N <= Content'Length,
      Post => Item_Count = Item_Count'Old + N
        and then (for all X in 0 .. Item_Count'Old - 1 => Items (X) = Items'Old (X))
@@ -236,7 +241,7 @@ package body Lw.Heap_Frame is
                    = U16 (Items (Item_Count'Old + J).Value mod U16_Modulus))
    is
       First       : constant Length := Item_Count;
-      Entry_Items : constant Item_Table := Items with Ghost;
+      Entry_Items : constant Item_Array := Items with Ghost;
    begin
       for I in 0 .. N - 1 loop
          Items (Item_Count) :=
@@ -251,15 +256,16 @@ package body Lw.Heap_Frame is
    end Short_Items;
 
    procedure Long_Items
-     (Content    : Bytes;
+     (Content    : Byte_Array;
       P          : Big;
       N          : Big;
-      Items      : in out Item_Table;
+      Items      : in out Item_Array;
       Item_Count : in out Length;
       Len        : out Big;
       Result     : out Outcome)
    with
-     Pre  => Item_Count <= Items'Length and then N in 0 .. Spec.Max_Items and then N <= Items'Length - Item_Count
+     Pre  => Content'First = 0 and then Items'First = 0 and then Item_Count <= Items'Length
+       and then N in 0 .. Spec.Max_Items and then N <= Items'Length - Item_Count
        and then P >= 0 and then P <= U32_Last and then Fits (Content'Length, P, List_Items_At),
      Post => (for all X in 0 .. Item_Count'Old - 1 => Items (X) = Items'Old (X))
        and then (if Result.Stopped then Item_Count = Item_Count'Old
@@ -270,7 +276,7 @@ package body Lw.Heap_Frame is
                    and then Spec.Items_Encode (Items, Item_Count'Old, N, Content, P + List_Tag_At))
    is
       First       : constant Length := Item_Count;
-      Entry_Items : constant Item_Table := Items with Ghost;
+      Entry_Items : constant Item_Array := Items with Ghost;
       Value       : U32;
       Wide        : Boolean;
       Width       : Big;
@@ -330,7 +336,7 @@ package body Lw.Heap_Frame is
    end Long_Items;
 
    procedure Frame_Object
-     (Content : Bytes;
+     (Content : Byte_Array;
       P       : Big;
       Id      : U16;
       End_Row : U32;
@@ -338,7 +344,7 @@ package body Lw.Heap_Frame is
       Len     : out Big;
       Result  : out Outcome)
    with
-     Pre  => P >= 0 and then P <= U32_Last and then Fits (Content'Length, P, Object_Oid_At)
+     Pre  => Content'First = 0 and then P >= 0 and then P <= U32_Last and then Fits (Content'Length, P, Object_Oid_At)
        and then Heads (Content, P, Id) and then Content (P) = (Open_First or (Content (P) and Page_Mask))
        and then Content (P + List_Count_At) = Object_Items and then Content (P + List_Tag_At) = Number_Tag
        and then Content (P + Object_Oid_Tag_At) = Oid_Tag,
@@ -371,18 +377,19 @@ package body Lw.Heap_Frame is
    end Frame_Object;
 
    procedure Frame_Items
-     (Content    : Bytes;
+     (Content    : Byte_Array;
       P          : Big;
       Id         : U16;
       End_Row    : U32;
-      Items      : in out Item_Table;
+      Items      : in out Item_Array;
       Item_Count : in out Length;
       Rec        : out Record_Row;
       Len        : out Big;
       Result     : out Outcome;
       State      : in out Status)
    with
-     Pre  => Item_Count <= Items'Length and then P >= 0 and then P <= U32_Last
+     Pre  => Content'First = 0 and then Items'First = 0 and then Item_Count <= Items'Length and then P >= 0
+       and then P <= U32_Last
        and then Fits (Content'Length, P, List_Items_At) and then Heads (Content, P, Id)
        and then Content (P) = (Open_First or (Content (P) and Page_Mask)),
      Post => Item_Count <= Items'Length and then Item_Count >= Item_Count'Old
@@ -398,7 +405,7 @@ package body Lw.Heap_Frame is
       N           : constant Big := Big (Content (P + List_Count_At));
       First_Tag   : constant U8 := Content (P + List_Tag_At);
       First       : constant Length := Item_Count;
-      Entry_Items : constant Item_Table := Items with Ghost;
+      Entry_Items : constant Item_Array := Items with Ghost;
    begin
       Rec := (Scope_End => End_Row, Id => Id, Shape => Code (List), Form => 0, Value => 0, Extent => 0);
       Len := 0;
@@ -443,18 +450,19 @@ package body Lw.Heap_Frame is
    end Frame_Items;
 
    procedure Frame_List
-     (Content    : Bytes;
+     (Content    : Byte_Array;
       P          : Big;
       Id         : U16;
       End_Row    : U32;
-      Items      : in out Item_Table;
+      Items      : in out Item_Array;
       Item_Count : in out Length;
       Rec        : out Record_Row;
       Len        : out Big;
       Result     : out Outcome;
       State      : in out Status)
    with
-     Pre  => Item_Count <= Items'Length and then P >= 0 and then P <= U32_Last
+     Pre  => Content'First = 0 and then Items'First = 0 and then Item_Count <= Items'Length and then P >= 0
+       and then P <= U32_Last
        and then Fits (Content'Length, P, List_Items_At) and then Heads (Content, P, Id)
        and then Content (P) = (Open_First or (Content (P) and Page_Mask)),
      Post => Item_Count <= Items'Length and then Item_Count >= Item_Count'Old
@@ -484,15 +492,16 @@ package body Lw.Heap_Frame is
    end Frame_List;
 
    procedure Close
-     (Content      : Bytes;
+     (Content      : Byte_Array;
       P            : Big;
-      Records      : in out Record_Table;
+      Records      : in out Record_Array;
       Record_Count : Length;
-      Scopes       : Words;
+      Scopes       : U32_Array;
       Scope_Count  : in out Length;
       Result       : out Outcome)
    with
-     Pre  => Fits (Content'Length, P, Pair_Len) and then Record_Count <= Records'Length
+     Pre  => Content'First = 0 and then Records'First = 0 and then Scopes'First = 0
+       and then Fits (Content'Length, P, Pair_Len) and then Record_Count <= Records'Length
        and then Scope_Count <= Scopes'Length,
      Post => Scope_Count <= Scopes'Length
        and then (if Result.Stopped then Records = Records'Old and then Scope_Count = Scope_Count'Old
@@ -530,12 +539,12 @@ package body Lw.Heap_Frame is
    end Close;
 
    procedure Append
-     (Records      : in out Record_Table;
+     (Records      : in out Record_Array;
       Record_Count : in out Length;
       Rec          : Record_Row;
       State        : in out Status)
    with
-     Pre  => Record_Count <= Records'Length and then State = Ok,
+     Pre  => Records'First = 0 and then Record_Count <= Records'Length and then State = Ok,
      Post => Record_Count <= Records'Length
        and then (for all X in Records'Range => (if X /= Record_Count'Old then Records (X) = Records'Old (X)))
        and then (if State = Ok then
@@ -553,12 +562,12 @@ package body Lw.Heap_Frame is
    end Append;
 
    procedure Read_Record
-     (Content    : Bytes;
+     (Content    : Byte_Array;
       P          : Big;
       End_Row    : U32;
-      Items      : in out Item_Table;
+      Items      : in out Item_Array;
       Item_Count : in out Length;
-      Pool       : in out Bytes;
+      Pool       : in out Byte_Array;
       Pool_Len   : in out Length;
       Rec        : out Record_Row;
       Len        : out Big;
@@ -566,7 +575,8 @@ package body Lw.Heap_Frame is
       Result     : out Outcome;
       State      : in out Status)
    with
-     Pre  => P >= 0 and then P <= Content'Length - Pair_Len and then Content'Length <= U32_Last
+     Pre  => Content'First = 0 and then Items'First = 0 and then Pool'First = 0 and then P >= 0
+       and then P <= Content'Length - Pair_Len and then Content'Length <= U32_Last
        and then Item_Count <= Items'Length and then Pool_Len <= Pool'Length and then State = Ok,
      Post => Item_Count <= Items'Length and then Pool_Len <= Pool'Length
        and then Item_Count >= Item_Count'Old and then Pool_Len >= Pool_Len'Old
@@ -668,25 +678,26 @@ package body Lw.Heap_Frame is
    end Read_Record;
 
    procedure Unclose
-     (Records     : in out Record_Table;
+     (Records     : in out Record_Array;
       First       : Big;
       Last        : Big;
-      Scopes      : Words;
+      Scopes      : U32_Array;
       Scope_Count : in out Length;
-      Content     : Bytes;
-      Items       : Item_Table;
+      Content     : Byte_Array;
+      Items       : Item_Array;
       Item_Count  : Big;
-      Pool        : Bytes;
+      Pool        : Byte_Array;
       Pool_Len    : Big;
       P           : Big)
    with
-     Pre  => Scope_Count >= 1
+     Pre  => Records'First = 0 and then Scopes'First = 0 and then Content'First = 0 and then Items'First = 0
+       and then Pool'First = 0 and then Scope_Count >= 1
        and then Framed (Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P),
      Post => Scope_Count = Scope_Count'Old - 1
        and then Framed (Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P)
    is
       T      : Big;
-      Former : constant Record_Table := Records with Ghost;
+      Former : constant Record_Array := Records with Ghost;
    begin
       Framed_Bounds (Records, First, Last, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
       T := Big (Scopes (Scope_Count - 1));
@@ -698,26 +709,27 @@ package body Lw.Heap_Frame is
    end Unclose;
 
    procedure Close_Step
-     (Content      : Bytes;
+     (Content      : Byte_Array;
       First        : Big;
-      Records      : in out Record_Table;
+      Records      : in out Record_Array;
       Record_Count : Length;
-      Items        : Item_Table;
+      Items        : Item_Array;
       Item_Count   : Length;
-      Pool         : Bytes;
+      Pool         : Byte_Array;
       Pool_Len     : Length;
-      Scopes       : Words;
+      Scopes       : U32_Array;
       Scope_Count  : in out Length;
       P            : in out Big;
       Result       : out Outcome)
    with
-     Pre  => P <= Content'Length - Pair_Len
+     Pre  => Content'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
+       and then Scopes'First = 0 and then P <= Content'Length - Pair_Len
        and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P),
      Post => Scope_Count <= Scopes'Length
        and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P)
        and then (if not Result.Stopped then P > P'Old)
    is
-      R0 : constant Record_Table := Records with Ghost;
+      R0 : constant Record_Array := Records with Ghost;
       D0 : constant Big := Scope_Count with Ghost;
    begin
       Framed_Bounds (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P);
@@ -735,22 +747,23 @@ package body Lw.Heap_Frame is
    end Close_Step;
 
    procedure Append_Step
-     (Content      : Bytes;
+     (Content      : Byte_Array;
       First        : Big;
-      Records      : in out Record_Table;
+      Records      : in out Record_Array;
       Record_Count : in out Length;
-      Items        : Item_Table;
+      Items        : Item_Array;
       Item_Count   : Length;
-      Pool         : Bytes;
+      Pool         : Byte_Array;
       Pool_Len     : Length;
-      Scopes       : in out Words;
+      Scopes       : in out U32_Array;
       Scope_Count  : in out Length;
       P            : in out Big;
       Rec          : Record_Row;
       Len          : Big;
       State        : in out Status)
    with
-     Pre  => State = Ok and then Record_Count < Max_Rows
+     Pre  => Content'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
+       and then Scopes'First = 0 and then State = Ok and then Record_Count < Max_Rows
        and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P)
        and then Is_Shape (Rec.Shape) and then (if Shape_Of (Rec.Shape) = List then Spec.List_Fits (Rec, Items))
        and then Spec.Encodes (Rec, Items, Pool, Content, P)
@@ -763,8 +776,8 @@ package body Lw.Heap_Frame is
                            P)
                    and then P > P'Old)
    is
-      R0  : constant Record_Table := Records with Ghost;
-      S0  : constant Words := Scopes with Ghost;
+      R0  : constant Record_Array := Records with Ghost;
+      S0  : constant U32_Array := Scopes with Ghost;
       C0  : constant Big := Record_Count with Ghost;
       D0  : constant Big := Scope_Count with Ghost;
       Row : Record_Row := Rec;
@@ -793,21 +806,22 @@ package body Lw.Heap_Frame is
    end Append_Step;
 
    procedure Advance_Frame
-     (Content      : Bytes;
+     (Content      : Byte_Array;
       First        : Big;
-      Records      : in out Record_Table;
+      Records      : in out Record_Array;
       Record_Count : in out Length;
-      Items        : in out Item_Table;
+      Items        : in out Item_Array;
       Item_Count   : in out Length;
-      Pool         : in out Bytes;
+      Pool         : in out Byte_Array;
       Pool_Len     : in out Length;
-      Scopes       : in out Words;
+      Scopes       : in out U32_Array;
       Scope_Count  : in out Length;
       P            : in out Big;
       Result       : out Outcome;
       State        : in out Status)
    with
-     Pre  => State = Ok and then P < Content'Length
+     Pre  => Content'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
+       and then Scopes'First = 0 and then State = Ok and then P < Content'Length
        and then Framed (Records, First, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, Content, P),
      Post => Pool_Len >= Pool_Len'Old and then Pool_Len <= Pool'Length
        and then Record_Count <= Records'Length and then Item_Count <= Items'Length
@@ -818,8 +832,8 @@ package body Lw.Heap_Frame is
                            P)
                    and then (if not Result.Stopped then P > P'Old))
    is
-      I0       : constant Item_Table := Items with Ghost;
-      P0       : constant Bytes := Pool with Ghost;
+      I0       : constant Item_Array := Items with Ghost;
+      P0       : constant Byte_Array := Pool with Ghost;
       IC0      : constant Big := Item_Count with Ghost;
       PL0      : constant Big := Pool_Len with Ghost;
       Rec      : Record_Row;
@@ -856,18 +870,18 @@ package body Lw.Heap_Frame is
    end Advance_Frame;
 
    procedure Frame
-     (Content         : Bytes;
+     (Content         : Byte_Array;
       Section         : U32;
       Heap_Index      : U32;
-      Records         : in out Record_Table;
+      Records         : in out Record_Array;
       Record_Count    : in out Length;
-      Items           : in out Item_Table;
+      Items           : in out Item_Array;
       Item_Count      : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
-      Deviations      : in out Deviation_Table;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Scopes          : in out Words;
+      Scopes          : in out U32_Array;
       Heap            : out Heap_Row;
       Fault           : out Fault_Row;
       Faulted         : out Boolean;
@@ -881,10 +895,10 @@ package body Lw.Heap_Frame is
       Tail        : Span := Empty;
       Has_Len     : Boolean := False with Ghost;
       Dev         : Span := Empty with Ghost;
-      I0          : Item_Table (Items'Range) with Ghost;
-      P0          : Bytes (Pool'Range) with Ghost;
+      I0          : Item_Array (Items'Range) with Ghost;
+      P0          : Byte_Array (Pool'Range) with Ghost;
       PL0         : Big with Ghost;
-      Pool_In     : constant Bytes := Pool with Ghost;
+      Pool_In     : constant Byte_Array := Pool with Ghost;
       PL_In       : constant Big := Pool_Len with Ghost;
    begin
       Heap := (Section => Section, Records_First => U32 (First), Records_Count => 0, Tail => Empty);

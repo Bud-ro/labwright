@@ -17,7 +17,8 @@ is
    end record;
 
    function Valid (Pool : Byte_Array; R : Reader) return Boolean is
-     (Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, R.Lo, R.Len) and then R.At_Pos in 0 .. R.Len);
+     (Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, R.Lo, R.Len)
+       and then R.At_Pos in 0 .. R.Len);
 
    function Left (R : Reader) return Big is (R.Len - R.At_Pos) with
      Pre => R.At_Pos in 0 .. R.Len;

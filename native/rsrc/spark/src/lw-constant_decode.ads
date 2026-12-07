@@ -18,7 +18,8 @@ is
       Span_At : U32;
    end record;
 
-   function Fits_Flat (Src : Bytes; F : Flat) return Boolean is (Fits (Src'Length, F.Base, F.Len));
+   function Fits_Flat (Src : Byte_Array; F : Flat) return Boolean is (Src'First = 0
+     and then Fits (Src'Length, F.Base, F.Len));
 
    type Made is record
       Elements : Length;
@@ -38,7 +39,7 @@ is
      (if F.Scalar then Empty else (First => F.Span_At + U32'Mod (At_Pos), Len => U32'Mod (Len)));
 
    procedure Path_Parts
-     (Pool  : Bytes;
+     (Pool  : Byte_Array;
       Row   : in out Constant_Row;
       Parts : in out Text_Array;
       M     : in out Made)
@@ -47,11 +48,11 @@ is
      Post => M.Parts <= Parts'Length and then M.Elements = M.Elements'Old and then M.Dims = M.Dims'Old;
 
    procedure Typed
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Of_Type : U32;
       Row      : in out Constant_Row;
@@ -61,7 +62,8 @@ is
       M        : in out Made;
       Ok       : out Boolean)
    with
-     Pre  => Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
+     Pre  => Types'First = 0 and then Words'First = 0 and then Dims'First = 0 and then Parts'First = 0
+       and then Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
        and then Fits_Made (M, Elements, Dims, Parts),
      Post => Fits_Made (M, Elements, Dims, Parts);
 

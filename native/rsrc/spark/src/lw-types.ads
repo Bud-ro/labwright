@@ -86,8 +86,8 @@ is
    Root_Class : constant String := "LabVIEW Object";
    Class_Terminator : constant U8 := 0;
 
-   function Is_Root_Class (Data : Bytes; At_Offset : Big; Len : Big) return Boolean is
-     (Len = Root_Class'Length
+   function Is_Root_Class (Data : Byte_Array; At_Offset : Big; Len : Big) return Boolean is
+     (Data'First = 0 and then Len = Root_Class'Length
       and then (for all I in 0 .. Len - 1 => Data (At_Offset + I) = Character'Pos (Root_Class (Root_Class'First + Integer (I)))))
    with Pre => Fits (Data'Length, At_Offset, Len);
 
@@ -111,31 +111,34 @@ is
       Pending_Count   : Length;
    end record;
 
-   function Type_Rows_Added (Before : Deviation_Table; After : Deviation_Table; From : Big; To : Big) return Boolean is
-     (Before'Length = After'Length and then From in 0 .. To and then To <= After'Length
+   function Type_Rows_Added (Before : Deviation_Array; After : Deviation_Array; From : Big; To : Big) return Boolean is
+     (Before'First = 0 and then After'First = 0 and then Before'Length = After'Length and then From in 0 .. To
+       and then To <= After'Length
       and then (for all X in 0 .. From - 1 => After (X) = Before (X))
       and then (for all X in From .. To - 1 => After (X).Rule = Lw.Rules.Code (Lw.Rules.Type_Length)))
    with Ghost;
 
    procedure Decode_Run
-     (Data       : Bytes;
+     (Data       : Byte_Array;
       Base       : Big;
       Props      : Properties;
       Start      : Big;
       Count      : Big;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Finish     : out Big;
       Fault      : out Boolean;
       State      : in out Status)
    with
-     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
@@ -146,21 +149,23 @@ is
        and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Decode_Bases
-     (Data       : Bytes;
+     (Data       : Byte_Array;
       Base       : Big;
       Props      : Properties;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Fault      : out Boolean;
       State      : in out Status)
    with
-     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
@@ -171,9 +176,9 @@ is
        and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Decode_Top
-     (Data   : Bytes;
+     (Data   : Byte_Array;
       At_Top : Big;
-      Words  : in out Word_Table;
+      Words  : in out Word_Array;
       Counts : in out Tables;
       First  : out Big;
       Count  : out Big;
@@ -181,7 +186,7 @@ is
       Fault  : out Boolean;
       State  : in out Status)
    with
-     Pre  => Counts.Word_Count <= Words'Length and then At_Top >= 0,
+     Pre  => Data'First = 0 and then Words'First = 0 and then Counts.Word_Count <= Words'Length and then At_Top >= 0,
      Post => Counts.Word_Count <= Words'Length and then Finish >= 0
        and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Text_Count = Counts'Old.Text_Count
        and then Counts.Deviation_Count = Counts'Old.Deviation_Count
@@ -189,23 +194,25 @@ is
        and then (if not Fault and then State = Ok then First in 0 .. U32_Last and then Count in 0 .. U32_Last);
 
    procedure Decode_Pool
-     (Data       : Bytes;
+     (Data       : Byte_Array;
       Base       : Big;
       Section    : U32;
       Form       : Grammar;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Pool       : out Type_Pool_Row;
       Fault      : out Boolean;
       State      : in out Status)
    with
-     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
@@ -215,6 +222,7 @@ is
        and then Counts.Pending_Count <= Pend_Row'Length
        and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
-   function Frames_Pool (Data : Bytes) return Boolean;
+   function Frames_Pool (Data : Byte_Array) return Boolean with
+     Pre => Data'First = 0;
 
 end Lw.Types;

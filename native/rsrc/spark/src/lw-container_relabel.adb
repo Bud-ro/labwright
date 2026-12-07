@@ -1,8 +1,8 @@
 package body Lw.Container_Relabel is
 
    procedure Data_Relabel
-     (S1 : Section_Table; S2 : Section_Table; Devs : Deviation_Table; Pool : Bytes; Order : Words; Gap : Words;
-      SR : Words; Lens : Words; Lead : Big; Info : Big; B : Bytes)
+     (S1 : Section_Array; S2 : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Order : U32_Array; Gap : U32_Array;
+      SR : U32_Array; Lens : U32_Array; Lead : Big; Info : Big; B : Byte_Array)
    is
    begin
       pragma Assert
@@ -15,7 +15,7 @@ package body Lw.Container_Relabel is
    end Data_Relabel;
 
    procedure Names_Relabel
-     (S1 : Section_Table; S2 : Section_Table; Pool : Bytes; By_Name : Words; Off : Words; F : Frame; B : Bytes)
+     (S1 : Section_Array; S2 : Section_Array; Pool : Byte_Array; By_Name : U32_Array; Off : U32_Array; F : Frame; B : Byte_Array)
    is
    begin
       pragma Assert
@@ -32,7 +32,7 @@ package body Lw.Container_Relabel is
       pragma Assert (Names_Image (S2, Pool, By_Name, Off, F, B));
    end Names_Relabel;
 
-   procedure Blocks_Relabel (S1 : Section_Table; S2 : Section_Table; Firsts : Words; F : Frame; B : Bytes) is
+   procedure Blocks_Relabel (S1 : Section_Array; S2 : Section_Array; Firsts : U32_Array; F : Frame; B : Byte_Array) is
    begin
       pragma Assert
         (for all Bk in 0 .. F.Blocks - 1 => Firsts (Bk) < Firsts (Bk + 1) and then Big (Firsts (Bk + 1)) <= S1'Length);
@@ -51,8 +51,8 @@ package body Lw.Container_Relabel is
    end Blocks_Relabel;
 
    procedure Descriptors_Relabel
-     (S1 : Section_Table; S2 : Section_Table; Devs : Deviation_Table; Pool : Bytes; Word8 : Words; Word16 : Words;
-      SR : Words; Off : Words; F : Frame; B : Bytes)
+     (S1 : Section_Array; S2 : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8 : U32_Array; Word16 : U32_Array;
+      SR : U32_Array; Off : U32_Array; F : Frame; B : Byte_Array)
    is
       pragma Unreferenced (S1);
    begin
@@ -61,22 +61,22 @@ package body Lw.Container_Relabel is
 
    procedure Container_Relabel
      (File     : Rows.File_Row;
-      S1       : Section_Table;
-      S2       : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+      S1       : Section_Array;
+      S2       : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files    : File_Devs;
-      Gap      : Words;
-      Word8    : Words;
-      Word16   : Words;
-      Order    : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      SR       : Words;
-      Lens     : Words;
-      Off      : Words;
+      Gap      : U32_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      Order    : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
+      Off      : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is
       pragma Unreferenced (File);
    begin

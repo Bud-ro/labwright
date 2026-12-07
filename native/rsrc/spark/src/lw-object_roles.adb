@@ -69,7 +69,7 @@ package body Lw.Object_Roles is
       end loop;
    end Assign_Roles;
 
-   procedure Bubble_One (Objects : in out Object_Row_Array; Work : Work_Array; Pool : Bytes; R : Big; Stop : Big) with
+   procedure Bubble_One (Objects : in out Object_Row_Array; Work : Work_Array; Pool : Byte_Array; R : Big; Stop : Big) with
      Pre => Objects'First = 0 and then Work'First = 0 and then Work'Length = Objects'Length and then Pool'First = 0
        and then R in 0 .. Stop - 1 and then Stop <= Objects'Length
    is
@@ -100,7 +100,7 @@ package body Lw.Object_Roles is
    end Bubble_One;
 
    procedure Bubble_Labels
-     (Objects : in out Object_Row_Array; Work : Work_Array; Pool : Bytes; First : Big; Stop : Big)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Pool : Byte_Array; First : Big; Stop : Big)
    is
    begin
       for R in First .. Stop - 1 loop

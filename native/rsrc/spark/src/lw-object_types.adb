@@ -16,7 +16,7 @@ package body Lw.Object_Types is
      (O.Carries_Basis = Code (Evidence_Basis)
       or else (O.Carries_Basis = Code (Type_Basis) and then Kind_Of_Data (O.Carries)));
 
-   function Type_Join (Sections : Section_Table; Pools : Pool_Table; Heap_Types : Heap_Types_Table) return Join is
+   function Type_Join (Sections : Section_Array; Pools : Pool_Array; Heap_Types : Heap_Types_Array) return Join is
       None_Join : constant Join := (Resolvable => False, Base => 0, Pool => (others => 0));
       Has_D     : Boolean := False;
       Has_P     : Boolean := False;
@@ -45,7 +45,7 @@ package body Lw.Object_Types is
       return (Resolvable => True, Base => Big (D.B) - First_Heap_Type, Pool => P);
    end Type_Join;
 
-   function Resolve (J : Join; Words : Word_Table; Idx : U32) return U32 is
+   function Resolve (J : Join; Words : Word_Array; Idx : U32) return U32 is
       Ti  : Big;
       Pi  : U32;
       Row : Big;
@@ -82,7 +82,9 @@ package body Lw.Object_Types is
       end if;
    end Evidence_Code;
 
-   procedure Carry (O : in out Object_Row; Seen : Evidence_Set; Types : Type_Table) is
+   procedure Carry (O : in out Object_Row; Seen : Evidence_Set; Types : Type_Array) with
+     Pre => Types'First = 0
+    is
       Typed : constant Boolean := O.Type_Of /= None and then Big (O.Type_Of) < Types'Length;
       Found : U8;
       Known : Boolean;
@@ -105,8 +107,8 @@ package body Lw.Object_Types is
       Work    : Work_Array;
       Count   : Big;
       J       : Join;
-      Words   : Word_Table;
-      Types   : Type_Table)
+      Words   : Word_Array;
+      Types   : Type_Array)
    is
    begin
       for R in 0 .. Count - 1 loop
@@ -121,8 +123,8 @@ package body Lw.Object_Types is
      (Objects : in out Object_Row_Array;
       Work    : Work_Array;
       Stop    : Big;
-      Key     : Keys;
-      Order   : Words;
+      Key     : U64_Array;
+      Order   : U32_Array;
       Count   : Big)
    is
       T : U32;
@@ -159,7 +161,7 @@ package body Lw.Object_Types is
       end loop;
    end Produced;
 
-   procedure Targets (Refs : in out Reference_Row_Array; Ref_Count : Big; Key : Keys; Order : Words; Count : Big) is
+   procedure Targets (Refs : in out Reference_Row_Array; Ref_Count : Big; Key : U64_Array; Order : U32_Array; Count : Big) is
    begin
       for R in 0 .. Ref_Count - 1 loop
          Refs (R).Target := Find (Key, Order, Count, Refs (R).Target_Oid);

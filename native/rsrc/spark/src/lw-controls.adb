@@ -6,12 +6,12 @@ package body Lw.Controls is
 
    Bubble_Depth : constant := 12;
 
-   function Record_In (Records : Record_Table; Pool : Bytes; Rec_Row : U32) return Boolean is
-     (Rec_Row /= None and then Big (Rec_Row) < Records'Length
+   function Record_In (Records : Record_Array; Pool : Byte_Array; Rec_Row : U32) return Boolean is
+     (Records'First = 0 and then Pool'First = 0 and then Rec_Row /= None and then Big (Rec_Row) < Records'Length
       and then Fits (Pool'Length, Big (Records (Big (Rec_Row)).Value), Big (Records (Big (Rec_Row)).Extent)));
 
-   function Has_Items (Records : Record_Table; Pool : Bytes; Facts : Facts_Array; R : Big) return Boolean is
-     (Record_In (Records, Pool, Facts (R).String_Table)
+   function Has_Items (Records : Record_Array; Pool : Byte_Array; Facts : Facts_Array; R : Big) return Boolean is
+     (Records'First = 0 and then Pool'First = 0 and then Record_In (Records, Pool, Facts (R).String_Table)
       and then Lw.Constants.Valid_Items (Pool, Big (Records (Big (Facts (R).String_Table)).Value),
                                          Big (Records (Big (Facts (R).String_Table)).Extent)))
    with Pre => Facts'First = 0 and then R in 0 .. Facts'Length - 1 and then Pool'First = 0;
@@ -37,10 +37,11 @@ package body Lw.Controls is
    end Bubbles_To;
 
    function Item_Source
-     (Records : Record_Table; Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Display : Big)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Display : Big)
       return Maybe_Row
    with
-     Pre  => Has_Row (Objects, Display) and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre  => Records'First = 0 and then Has_Row (Objects, Display) and then Facts'First = 0
+       and then Facts'Length = Objects'Length
        and then Pool'First = 0,
      Post => Item_Source'Result = No_Row or else Has_Row (Objects, Item_Source'Result)
    is
@@ -58,10 +59,11 @@ package body Lw.Controls is
    end Item_Source;
 
    procedure Parse_Items
-     (Records : Record_Table; Pool : Bytes; Facts : Facts_Array; R : Big; Items : in out Text_Array;
+     (Records : Record_Array; Pool : Byte_Array; Facts : Facts_Array; R : Big; Items : in out Text_Array;
       N       : in out Control_Counts)
    with
-     Pre  => Facts'First = 0 and then R in 0 .. Facts'Length - 1 and then Pool'First = 0 and then Items'First = 0
+     Pre  => Records'First = 0 and then Facts'First = 0 and then R in 0 .. Facts'Length - 1 and then Pool'First = 0
+       and then Items'First = 0
        and then N.Items <= Items'Length,
      Post => N.Items <= Items'Length and then N.Items >= N.Items'Old and then N.Rows = N.Rows'Old
        and then N.Typed = N.Typed'Old
@@ -98,13 +100,14 @@ package body Lw.Controls is
    function Display_Of
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       R          : Big) return Maybe_Row
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, R),
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0
+       and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, R),
      Post => Display_Of'Result = No_Row or else Has_Row (Objects, Display_Of'Result)
    is
       Found : Boolean;
@@ -132,20 +135,21 @@ package body Lw.Controls is
    end Display_Of;
 
    procedure One_Control
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       R          : Big;
       Items      : in out Text_Array;
       N          : in out Control_Counts;
       Row        : out Control_Row)
    with
-     Pre  => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre  => Records'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0
+       and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Has_Row (Objects, R) and then Items'First = 0 and then N.Items <= Items'Length,
      Post => N.Items <= Items'Length and then N.Rows = N.Rows'Old and then N.Typed = N.Typed'Old
    is
@@ -174,14 +178,14 @@ package body Lw.Controls is
    end One_Control;
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Rows       : in out Control_Row_Array;
       Items      : in out Text_Array;
       Typed      : in out U32_Array;

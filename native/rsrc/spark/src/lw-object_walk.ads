@@ -34,8 +34,8 @@ is
        and then S.Depth <= Scopes'Length);
 
    procedure Walk_Heap
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       First   : U32;
       Count   : U32;
       Objects : in out Object_Row_Array;
@@ -44,7 +44,7 @@ is
       Scopes  : in out Scope_Array;
       S       : in out Walk_State)
    with
-     Pre  => Fits (S, Objects, Work, Refs, Scopes),
+     Pre  => Records'First = 0 and then Pool'First = 0 and then Fits (S, Objects, Work, Refs, Scopes),
      Post => Fits (S, Objects, Work, Refs, Scopes) and then S.Objects >= S.Objects'Old;
 
 end Lw.Object_Walk;

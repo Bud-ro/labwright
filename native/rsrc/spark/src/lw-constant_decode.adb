@@ -23,11 +23,11 @@ package body Lw.Constant_Decode is
        Elements_First => 0, Elements_Count => 0, Dims_First => 0, Dims_Count => 0, Parts_First => 0, Parts_Count => 0,
        Path_Base => Code (Other_Base), Reserved2 => 0, Fraction => 0));
 
-   function Byte_At (Src : Bytes; F : Flat; P : Big) return U8 is (Src (F.Base + P))
-   with Pre => Fits_Flat (Src, F) and then P in 0 .. F.Len - 1;
+   function Byte_At (Src : Byte_Array; F : Flat; P : Big) return U8 is (Src (F.Base + P))
+   with Pre => Src'First = 0 and then Fits_Flat (Src, F) and then P in 0 .. F.Len - 1;
 
-   function Be_Bytes (Src : Bytes; F : Flat; From : Big; Len : Scalar_Size) return U64 with
-     Pre => Fits_Flat (Src, F) and then From >= 0 and then From <= F.Len - Len
+   function Be_Bytes (Src : Byte_Array; F : Flat; From : Big; Len : Scalar_Size) return U64 with
+     Pre => Src'First = 0 and then Fits_Flat (Src, F) and then From >= 0 and then From <= F.Len - Len
    is
       V : U64 := 0;
    begin
@@ -37,13 +37,13 @@ package body Lw.Constant_Decode is
       return V;
    end Be_Bytes;
 
-   function Word_At (Src : Bytes; F : Flat; From : Big) return Length is
+   function Word_At (Src : Byte_Array; F : Flat; From : Big) return Length is
      (Big (Byte_At (Src, F, From)) * 2 ** 24 + Big (Byte_At (Src, F, From + 1)) * 2 ** 16
       + Big (Byte_At (Src, F, From + 2)) * 2 ** 8 + Big (Byte_At (Src, F, From + 3)))
-   with Pre => Fits_Flat (Src, F) and then From >= 0 and then From <= F.Len - Word;
+   with Pre => Src'First = 0 and then Fits_Flat (Src, F) and then From >= 0 and then From <= F.Len - Word;
 
-   function All_Zero (Src : Bytes; F : Flat; Len : Big) return Boolean is
-     (for all K in 0 .. Len - 1 => Byte_At (Src, F, K) = 0)
+   function All_Zero (Src : Byte_Array; F : Flat; Len : Big) return Boolean is
+     (Src'First = 0 and then (for all K in 0 .. Len - 1 => Byte_At (Src, F, K) = 0))
    with Pre => Fits_Flat (Src, F) and then Len in 0 .. F.Len;
 
    function Half_Span (Size : Scalar_Size) return U64 is
@@ -57,8 +57,8 @@ package body Lw.Constant_Decode is
         when 7      => 2 ** 55,
         when others => 2 ** 63);
 
-   function Number_At (Src : Bytes; F : Flat; From : Big; Raw : U8; Size : Scalar_Size) return Number with
-     Pre => Fits_Flat (Src, F) and then From >= 0 and then From <= F.Len - Size
+   function Number_At (Src : Byte_Array; F : Flat; From : Big; Raw : U8; Size : Scalar_Size) return Number with
+     Pre => Src'First = 0 and then Fits_Flat (Src, F) and then From >= 0 and then From <= F.Len - Size
    is
       V : constant U64 := Be_Bytes (Src, F, From, Size);
    begin
@@ -83,7 +83,7 @@ package body Lw.Constant_Decode is
       end if;
    end Set_Value;
 
-   function Pool_Of (Pools : Pool_Table; Row : Big; Index : U32) return U32 is
+   function Pool_Of (Pools : Pool_Array; Row : Big; Index : U32) return U32 is
    begin
       for P of Pools loop
          if Row >= Big (P.Types_First) and then Row - Big (P.Types_First) < Big (P.Types_Count) + Big (P.Nested_Count) then
@@ -109,8 +109,8 @@ package body Lw.Constant_Decode is
       end if;
    end Take;
 
-   function Components_Fill (Src : Bytes; F : Flat; From : Big; Len : Big) return Boolean with
-     Pre => Fits_Flat (Src, F) and then From >= 0 and then Len >= 0 and then From <= F.Len - Len
+   function Components_Fill (Src : Byte_Array; F : Flat; From : Big; Len : Big) return Boolean with
+     Pre => Src'First = 0 and then Fits_Flat (Src, F) and then From >= 0 and then Len >= 0 and then From <= F.Len - Len
    is
       Count : Big;
       At_Pos : Big := Path_Body_Head;
@@ -132,13 +132,13 @@ package body Lw.Constant_Decode is
       return At_Pos = Len;
    end Components_Fill;
 
-   function Has_Magic (Src : Bytes; F : Flat; From : Big) return Boolean is
-     (for all K in 0 .. Path_Magic'Length - 1 =>
-        Byte_At (Src, F, From + Big (K)) = Character'Pos (Path_Magic (Path_Magic'First + K)))
+   function Has_Magic (Src : Byte_Array; F : Flat; From : Big) return Boolean is
+     (Src'First = 0 and then (for all K in 0 .. Path_Magic'Length - 1 =>
+        Byte_At (Src, F, From + Big (K)) = Character'Pos (Path_Magic (Path_Magic'First + K))))
    with Pre => Fits_Flat (Src, F) and then From >= 0 and then From <= F.Len - Path_Magic'Length;
 
    procedure Path_Parts
-     (Pool  : Bytes;
+     (Pool  : Byte_Array;
       Row   : in out Constant_Row;
       Parts : in out Text_Array;
       M     : in out Made)
@@ -183,11 +183,11 @@ package body Lw.Constant_Decode is
    end Reserve;
 
    procedure Value
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Stop     : Big;
       At_Pos   : in out Big;
@@ -200,17 +200,18 @@ package body Lw.Constant_Decode is
       M        : in out Made;
       Ok       : out Boolean)
    with
-     Pre                => Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
+     Pre                => Types'First = 0 and then Words'First = 0 and then Dims'First = 0 and then Parts'First = 0
+       and then Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
        and then Stop in 0 .. F.Len and then At_Pos in 0 .. Stop and then Fits_Made (M, Elements, Dims, Parts),
      Post               => At_Pos in At_Pos'Old .. Stop and then Fits_Made (M, Elements, Dims, Parts),
      Subprogram_Variant => (Decreases => 3 * (Max_Depth + 1 - Depth));
 
    procedure Fill_Part
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Stop     : Big;
       At_Pos   : in out Big;
@@ -223,7 +224,8 @@ package body Lw.Constant_Decode is
       M        : in out Made;
       Ok       : out Boolean)
    with
-     Pre                => Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
+     Pre                => Types'First = 0 and then Words'First = 0 and then Dims'First = 0 and then Parts'First = 0
+       and then Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
        and then Stop in 0 .. F.Len and then At_Pos in 0 .. Stop and then Fits_Made (M, Elements, Dims, Parts)
        and then Slot in 0 .. Elements'Length - 1 and then Depth <= Max_Depth,
      Post               => At_Pos in At_Pos'Old .. Stop and then Fits_Made (M, Elements, Dims, Parts),
@@ -244,7 +246,7 @@ package body Lw.Constant_Decode is
    end Fill_Part;
 
    procedure Read_Dims
-     (Src    : Bytes;
+     (Src    : Byte_Array;
       F      : Flat;
       Stop   : Big;
       At_Pos : in out Big;
@@ -291,11 +293,11 @@ package body Lw.Constant_Decode is
    end Read_Dims;
 
    procedure Array_Value
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Stop     : Big;
       At_Pos   : in out Big;
@@ -309,7 +311,8 @@ package body Lw.Constant_Decode is
       M        : in out Made;
       Ok       : out Boolean)
    with
-     Pre                => Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
+     Pre                => Types'First = 0 and then Words'First = 0 and then Dims'First = 0 and then Parts'First = 0
+       and then Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
        and then Stop in 0 .. F.Len and then At_Pos in 0 .. Stop and then Fits_Made (M, Elements, Dims, Parts)
        and then Depth <= Max_Depth,
      Post               => At_Pos in At_Pos'Old .. Stop and then Fits_Made (M, Elements, Dims, Parts),
@@ -361,11 +364,11 @@ package body Lw.Constant_Decode is
    end Array_Value;
 
    procedure Cluster_Value
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Stop     : Big;
       At_Pos   : in out Big;
@@ -379,7 +382,8 @@ package body Lw.Constant_Decode is
       M        : in out Made;
       Ok       : out Boolean)
    with
-     Pre                => Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
+     Pre                => Types'First = 0 and then Words'First = 0 and then Dims'First = 0 and then Parts'First = 0
+       and then Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)
        and then Stop in 0 .. F.Len and then At_Pos in 0 .. Stop and then Fits_Made (M, Elements, Dims, Parts)
        and then Depth <= Max_Depth,
      Post               => At_Pos in At_Pos'Old .. Stop and then Fits_Made (M, Elements, Dims, Parts),
@@ -420,8 +424,8 @@ package body Lw.Constant_Decode is
    end Cluster_Value;
 
    procedure Path_Value
-     (Src    : Bytes;
-      Pool   : Bytes;
+     (Src    : Byte_Array;
+      Pool   : Byte_Array;
       F      : Flat;
       Stop   : Big;
       At_Pos : in out Big;
@@ -461,7 +465,7 @@ package body Lw.Constant_Decode is
    end Path_Value;
 
    procedure Plain_Value
-     (Src    : Bytes;
+     (Src    : Byte_Array;
       F      : Flat;
       Stop   : Big;
       At_Pos : in out Big;
@@ -520,11 +524,11 @@ package body Lw.Constant_Decode is
    end Plain_Value;
 
    procedure Value
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Stop     : Big;
       At_Pos   : in out Big;
@@ -559,11 +563,11 @@ package body Lw.Constant_Decode is
    end Value;
 
    procedure Whole
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Of_Type : U32;
       Len      : Big;
@@ -574,7 +578,8 @@ package body Lw.Constant_Decode is
       M        : in out Made;
       Ok       : out Boolean)
    with
-     Pre  => Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F) and then Len in 0 .. F.Len
+     Pre  => Types'First = 0 and then Words'First = 0 and then Dims'First = 0 and then Parts'First = 0
+       and then Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F) and then Len in 0 .. F.Len
        and then Fits_Made (M, Elements, Dims, Parts),
      Post => Fits_Made (M, Elements, Dims, Parts)
    is
@@ -592,11 +597,11 @@ package body Lw.Constant_Decode is
    end Whole;
 
    procedure Typed
-     (Types    : Type_Table;
-      Words    : Word_Table;
-      Pools    : Pool_Table;
-      Src      : Bytes;
-      Pool     : Bytes;
+     (Types    : Type_Array;
+      Words    : Word_Array;
+      Pools    : Pool_Array;
+      Src      : Byte_Array;
+      Pool     : Byte_Array;
       F        : Flat;
       Of_Type : U32;
       Row      : in out Constant_Row;

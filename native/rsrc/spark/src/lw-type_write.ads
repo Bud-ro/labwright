@@ -61,7 +61,9 @@ is
       Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre                => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks) and then Depth in 0 .. Types'Length,
+     Pre                => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks)
+       and then Depth in 0 .. Types'Length,
      Post               => Sound (S, Marks),
      Subprogram_Variant => (Decreases => Types'Length - Depth);
 
@@ -78,7 +80,8 @@ is
       Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks),
+     Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks);
 
    procedure Encode_Run
@@ -96,7 +99,8 @@ is
       Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks),
+     Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks);
 
    procedure Encode_Words16

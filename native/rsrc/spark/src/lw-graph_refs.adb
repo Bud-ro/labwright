@@ -1,6 +1,6 @@
 package body Lw.Graph_Refs is
 
-   function Find (Objects : Object_Row_Array; Key : Keys; Order : Lw.Words; Oid : U32) return Maybe_Row is
+   function Find (Objects : Object_Row_Array; Key : U64_Array; Order : U32_Array; Oid : U32) return Maybe_Row is
       T : constant U32 := Lw.Oid_Index.Find (Key, Order, Objects'Length, Oid);
    begin
       if T = None then
@@ -10,7 +10,7 @@ package body Lw.Graph_Refs is
    end Find;
 
    function Find_Near
-     (Objects : Object_Row_Array; Facts : Facts_Array; Key : Keys; Order : Lw.Words; R : Big; Oid : U32)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Key : U64_Array; Order : U32_Array; R : Big; Oid : U32)
       return Maybe_Row
    is
       T : constant Maybe_Row := Find (Objects, Key, Order, Oid);
@@ -21,14 +21,14 @@ package body Lw.Graph_Refs is
       return T;
    end Find_Near;
 
-   function Ref_Stop (Facts : Facts_Array; Ref_Rows : Lw.Words; R : Big) return Big is
+   function Ref_Stop (Facts : Facts_Array; Ref_Rows : U32_Array; R : Big) return Big is
      (Big'Min (Big (Facts (R).Ref_End), Ref_Rows'Length))
    with
      Pre  => Facts'First = 0 and then R in 0 .. Facts'Length - 1,
      Post => Ref_Stop'Result <= Ref_Rows'Length;
 
    procedure First_Ref
-     (Facts : Facts_Array; Ref_Rows : Lw.Words; References : Reference_Row_Array; R : Big; Kind : U32;
+     (Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array; R : Big; Kind : U32;
       Found : out Boolean; Oid : out U32)
    is
       Stop : constant Big := Ref_Stop (Facts, Ref_Rows, R);
@@ -47,7 +47,7 @@ package body Lw.Graph_Refs is
    end First_Ref;
 
    function Has_Ref
-     (Facts : Facts_Array; Ref_Rows : Lw.Words; References : Reference_Row_Array; R : Big; Kind : U32; Oid : U32)
+     (Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array; R : Big; Kind : U32; Oid : U32)
       return Boolean
    is
       Stop : constant Big := Ref_Stop (Facts, Ref_Rows, R);

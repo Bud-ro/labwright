@@ -20,7 +20,7 @@ package body Lw.Graph_Facts is
 
    function Printable (B : U8) return Boolean is (B >= Text_First and then B < Text_End);
 
-   function Record_Text (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean is
+   function Record_Text (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean is
    begin
       if Len = 0 then
          return False;
@@ -33,7 +33,7 @@ package body Lw.Graph_Facts is
       return True;
    end Record_Text;
 
-   function Record_Path (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean is
+   function Record_Path (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean is
       Name_Len : Big;
    begin
       if Len <= Path_Fixed or else Be32 (Pool, At_Offset) /= Path_Magic
@@ -59,8 +59,8 @@ package body Lw.Graph_Facts is
    function Integer_Conversion (B : U8) return Boolean is
      (for some C of Integer_Conversions => Character'Pos (C) = B);
 
-   function Integer_Format (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean with
-     Pre => Fits (Pool'Length, At_Offset, Len)
+   function Integer_Format (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, Len)
    is
       Seen : Boolean := False;
    begin
@@ -93,25 +93,26 @@ package body Lw.Graph_Facts is
       return True;
    end Format_Word;
 
-   function In_Pool (Pool : Bytes; Rec : Record_Row) return Boolean is
-     (Fits (Pool'Length, Big (Rec.Value), Big (Rec.Extent)));
+   function In_Pool (Pool : Byte_Array; Rec : Record_Row) return Boolean is
+     (Pool'First = 0 and then Fits (Pool'Length, Big (Rec.Value), Big (Rec.Extent)));
 
    function Number_Value (Rec : Record_Row) return U32 is (if Has (Rec.Form, Flag_Set) then 1 else Rec.Value);
 
-   function Int_Value (Pool : Bytes; Rec : Record_Row) return Optional is
+   function Int_Value (Pool : Byte_Array; Rec : Record_Row) return Optional is
      (if Rec.Shape = Code (Number) then (True, Number_Value (Rec))
       elsif Rec.Shape = Code (Counted) then
         (if Rec.Extent = 0 then (True, 0)
          elsif Big (Rec.Value) < Pool'Length then (True, U32 (Pool (Big (Rec.Value))))
          else Unknown)
-      else Unknown);
+      else Unknown) with
+     Pre => Pool'First = 0;
 
    function Is_Framed (C : U16) return Boolean is
      (Of_Class (C, Case_Structure) or else Of_Class (C, Disable_Structure) or else Of_Class (C, Event_Structure)
       or else Of_Class (C, Stacked_Sequence));
 
-   function Rect_At (Pool : Bytes; At_Offset : Big) return Rect with
-     Pre => Fits (Pool'Length, At_Offset, Rect_Bytes)
+   function Rect_At (Pool : Byte_Array; At_Offset : Big) return Rect with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, Rect_Bytes)
    is
       function S16 (V : U16) return I32 is (if V < 2 ** 15 then I32 (V) else I32 (Big (V) - 2 ** 16));
    begin
@@ -119,14 +120,14 @@ package body Lw.Graph_Facts is
               Bottom => S16 (Be16 (Pool, At_Offset + 4)), Right => S16 (Be16 (Pool, At_Offset + 6)));
    end Rect_At;
 
-   function Be64 (Pool : Bytes; At_Offset : Big) return U64 is
+   function Be64 (Pool : Byte_Array; At_Offset : Big) return U64 is
      (U64 (Be32 (Pool, At_Offset)) * 2 ** 32 + U64 (Be32 (Pool, At_Offset + Word_Bytes)))
-   with Pre => Fits (Pool'Length, At_Offset, F64_Bytes);
+   with Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, F64_Bytes);
 
    procedure Opcode_Fact
-     (Rec : Record_Row; At_Row : U32; Pool : Bytes; Kind : Heap_Kind; Class : U16; F : in out Facts_Row)
+     (Rec : Record_Row; At_Row : U32; Pool : Byte_Array; Kind : Heap_Kind; Class : U16; F : in out Facts_Row)
    with
-     Pre => In_Pool (Pool, Rec)
+     Pre => Pool'First = 0 and then In_Pool (Pool, Rec)
    is
       Id  : constant U8 := Id_Byte (Rec.Id);
       Op  : constant Big := Big (Rec.Value);
@@ -158,7 +159,9 @@ package body Lw.Graph_Facts is
       end if;
    end Opcode_Fact;
 
-   procedure Panel_Fact (Rec : Record_Row; Pool : Bytes; Class : U16; F : in out Facts_Row) is
+   procedure Panel_Fact (Rec : Record_Row; Pool : Byte_Array; Class : U16; F : in out Facts_Row) with
+     Pre => Pool'First = 0
+    is
       V : U64;
    begin
       if Of_Attribute (Rec.Id, Con_Num) and then Of_Class (Class, Dco) then
@@ -182,7 +185,9 @@ package body Lw.Graph_Facts is
       end if;
    end Panel_Fact;
 
-   procedure Diagram_Fact (Rec : Record_Row; At_Row : U32; Pool : Bytes; Class : U16; F : in out Facts_Row) is
+   procedure Diagram_Fact (Rec : Record_Row; At_Row : U32; Pool : Byte_Array; Class : U16; F : in out Facts_Row) with
+     Pre => Pool'First = 0
+    is
       V : Optional;
    begin
       if Of_Attribute (Rec.Id, Term_Bounds) then
@@ -241,12 +246,12 @@ package body Lw.Graph_Facts is
      (Rec     : Record_Row;
       At_Row  : U32;
       Owner   : Index;
-      Pool    : Bytes;
+      Pool    : Byte_Array;
       Class   : U16;
       Facts   : in out Facts_Array;
       S       : Scan_State)
    with
-     Pre => Facts'First = 0 and then Owner < Facts'Length
+     Pre => Pool'First = 0 and then Facts'First = 0 and then Owner < Facts'Length
    is
       F : Facts_Row renames Facts (Owner);
       V : Optional;
@@ -361,13 +366,13 @@ package body Lw.Graph_Facts is
    procedure Visit
      (Rec     : Record_Row;
       At_Row  : U32;
-      Pool    : Bytes;
+      Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : in out Facts_Array;
       Scopes  : in out Graph_Scope_Array;
       S       : in out Scan_State)
    with
-     Pre  => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre  => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Scopes'First = 0 and then S.Depth <= Scopes'Length,
      Post => S.Depth <= Scopes'Length and then S.Next >= S.Next'Old and then S.Ranges = S.Ranges'Old
        and then S.Kind = S.Kind'Old
@@ -393,8 +398,8 @@ package body Lw.Graph_Facts is
    end Visit;
 
    procedure Scan_Heap
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       First   : U32;
       Count   : U32;
       Objects : Object_Row_Array;

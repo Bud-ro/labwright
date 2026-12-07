@@ -14,7 +14,7 @@ is
      Pre => Span_Ok (Objects, Work, First, Stop);
 
    procedure Bubble_Labels
-     (Objects : in out Object_Row_Array; Work : Work_Array; Pool : Bytes; First : Big; Stop : Big)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Pool : Byte_Array; First : Big; Stop : Big)
    with
      Pre => Span_Ok (Objects, Work, First, Stop) and then Pool'First = 0;
 

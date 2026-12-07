@@ -3,8 +3,8 @@ with Lw.Heap_Shift;
 package body Lw.Document_Round_Trip is
 
    procedure Extends_Trans
-     (Devs1 : Deviation_Table; Pool1 : Bytes; Devs2 : Deviation_Table; Pool2 : Bytes; Devs3 : Deviation_Table;
-      Pool3 : Bytes)
+     (Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array; Devs3 : Deviation_Array;
+      Pool3 : Byte_Array)
    is
       pragma Unreferenced (Pool2);
    begin
@@ -16,7 +16,7 @@ package body Lw.Document_Round_Trip is
    end Extends_Trans;
 
    procedure Appends_Extend
-     (Devs1 : Deviation_Table; Pool1 : Bytes; Devs2 : Deviation_Table; Pool2 : Bytes; R : Deviation_Rule)
+     (Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array; R : Deviation_Rule)
    is
       pragma Unreferenced (Pool1, Pool2);
    begin
@@ -26,8 +26,8 @@ package body Lw.Document_Round_Trip is
    end Appends_Extend;
 
    procedure Frame_Extends
-     (Devs1 : Deviation_Table; Count1 : Big; Pool1 : Bytes; Len1 : Big; Devs2 : Deviation_Table; Count2 : Big;
-      Pool2 : Bytes; Len2 : Big)
+     (Devs1 : Deviation_Array; Count1 : Big; Pool1 : Byte_Array; Len1 : Big; Devs2 : Deviation_Array; Count2 : Big;
+      Pool2 : Byte_Array; Len2 : Big)
    is
    begin
       Appends_Extend
@@ -35,7 +35,7 @@ package body Lw.Document_Round_Trip is
    end Frame_Extends;
 
    procedure Convert_Extends
-     (Devs1 : Deviation_Table; Count1 : Big; Devs2 : Deviation_Table; Count2 : Big; Pool : Bytes; Len : Big)
+     (Devs1 : Deviation_Array; Count1 : Big; Devs2 : Deviation_Array; Count2 : Big; Pool : Byte_Array; Len : Big)
    is
    begin
       Appends_Extend
@@ -43,22 +43,22 @@ package body Lw.Document_Round_Trip is
    end Convert_Extends;
 
    procedure Heap_Read
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Items    : Item_Table;
-      Opaques  : Opaque_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Ext      : Bytes;
-      Ext_At   : Words;
-      Ext_Len  : Words;
-      Heap_Dev : Words;
-      SR       : Words;
-      Lens     : Words;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Items    : Item_Array;
+      Opaques  : Opaque_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Ext      : Byte_Array;
+      Ext_At   : U32_Array;
+      Ext_Len  : U32_Array;
+      Heap_Dev : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
       R        : Big;
-      Content  : Bytes;
-      X        : Bytes)
+      Content  : Byte_Array;
+      X        : Byte_Array)
    is
       pragma Unreferenced (Opaques, Ext, Ext_At, Ext_Len, Lens);
       H : constant Big := Big (Sections (R).Head);
@@ -73,45 +73,45 @@ package body Lw.Document_Round_Trip is
 
    procedure Round_Trip
      (File          : Rows.File_Row;
-      Read_Sections : Section_Table;
-      Read_Devs     : Deviation_Table;
-      Read_Pool     : Bytes;
+      Read_Sections : Section_Array;
+      Read_Devs     : Deviation_Array;
+      Read_Pool     : Byte_Array;
       Read_Files    : File_Devs;
-      Read_Gap      : Words;
-      Read_W8       : Words;
-      Read_W16      : Words;
-      Read_Order    : Words;
-      Read_Names    : Words;
-      Read_Firsts   : Words;
-      Read_Rels     : Words;
-      Stored_Len    : Words;
-      Read_Off      : Words;
+      Read_Gap      : U32_Array;
+      Read_W8       : U32_Array;
+      Read_W16      : U32_Array;
+      Read_Order    : U32_Array;
+      Read_Names    : U32_Array;
+      Read_Firsts   : U32_Array;
+      Read_Rels     : U32_Array;
+      Stored_Len    : U32_Array;
+      Read_Off      : U32_Array;
       Read_Frame    : Frame;
-      Read_Heap_Dev : Words;
-      X             : Bytes;
-      Sections      : Section_Table;
-      Devs          : Deviation_Table;
-      Pool          : Bytes;
-      Heaps         : Heap_Table;
-      Records       : Record_Table;
-      Items         : Item_Table;
-      Opaques       : Opaque_Table;
-      Ext           : Bytes;
-      Ext_At        : Words;
-      Ext_Len       : Words;
+      Read_Heap_Dev : U32_Array;
+      X             : Byte_Array;
+      Sections      : Section_Array;
+      Devs          : Deviation_Array;
+      Pool          : Byte_Array;
+      Heaps         : Heap_Array;
+      Records       : Record_Array;
+      Items         : Item_Array;
+      Opaques       : Opaque_Array;
+      Ext           : Byte_Array;
+      Ext_At        : U32_Array;
+      Ext_Len       : U32_Array;
       Files         : File_Devs;
-      Gap           : Words;
-      W8            : Words;
-      W16           : Words;
-      Order         : Words;
-      By_Name       : Words;
-      Firsts        : Words;
-      Sec_Rels      : Words;
-      Payloads      : Words;
-      Off           : Words;
+      Gap           : U32_Array;
+      W8            : U32_Array;
+      W16           : U32_Array;
+      Order         : U32_Array;
+      By_Name       : U32_Array;
+      Firsts        : U32_Array;
+      Sec_Rels      : U32_Array;
+      Payloads      : U32_Array;
+      Off           : U32_Array;
       F             : Frame;
-      Heap_Dev      : Words;
-      Y             : Bytes)
+      Heap_Dev      : U32_Array;
+      Y             : Byte_Array)
    is
    begin
       Lw.Container_Extended.Container_Extended

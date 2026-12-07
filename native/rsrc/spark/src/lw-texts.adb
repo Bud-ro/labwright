@@ -18,7 +18,7 @@ package body Lw.Texts is
    Label_Value : constant array (Label_Flag) of U32 :=
      [Hidden => 1, Centred => 2, Inset => 4, No_Backing => 8, Bold => 16];
 
-   function Found_Bound (Records : Record_Table) return Length is
+   function Found_Bound (Records : Record_Array) return Length is
       N : Length := 0;
    begin
       for R of Records loop
@@ -97,7 +97,7 @@ package body Lw.Texts is
       end loop;
    end Bubble;
 
-   function Items_Whole (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean with
+   function Items_Whole (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean with
      Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, Len)
    is
       I : Big := 0;
@@ -114,7 +114,7 @@ package body Lw.Texts is
    end Items_Whole;
 
    procedure Add_Items
-     (Pool     : Bytes;
+     (Pool     : Byte_Array;
       Object   : U32;
       Rec      : Record_Row;
       At_Row   : U32;
@@ -152,12 +152,13 @@ package body Lw.Texts is
    procedure Emit_Texts
      (Found     : Found_Array;
       Count     : Length;
-      Key       : in out Keys;
-      Order     : in out Words;
+      Key       : in out U64_Array;
+      Order     : in out U32_Array;
       Texts_Out : in out Object_Text_Row_Array;
       Made      : out Length)
    with
-     Pre  => Found'First = 0 and then Count <= Found'Length and then Key'Length = Found'Length
+     Pre  => Key'First = 0 and then Order'First = 0 and then Found'First = 0 and then Count <= Found'Length
+       and then Key'Length = Found'Length
        and then Order'Length = Found'Length and then Texts_Out'First = 0 and then Texts_Out'Length = Found'Length,
      Post => Made <= Texts_Out'Length
    is
@@ -178,7 +179,7 @@ package body Lw.Texts is
       end loop;
    end Emit_Texts;
 
-   function Font_Table_Of (Sections : Section_Table; Font_Tables : Font_Table_Row_Array) return Big with
+   function Font_Table_Of (Sections : Section_Array; Font_Tables : Font_Table_Row_Array) return Big with
      Pre  => Font_Tables'First = 0,
      Post => Font_Table_Of'Result in -1 .. Font_Tables'Length - 1
    is
@@ -232,7 +233,7 @@ package body Lw.Texts is
    end Base_Flags;
 
    procedure Emit_Labels
-     (Sections    : Section_Table;
+     (Sections    : Section_Array;
       Objects     : Object_Row_Array;
       Font_Tables : Font_Table_Row_Array;
       Fonts       : Font_Row_Array;
@@ -288,10 +289,10 @@ package body Lw.Texts is
    end Emit_Labels;
 
    procedure Walk_All
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Pool     : Bytes;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Pool     : Byte_Array;
       Objects  : Object_Row_Array;
       Work     : in out Text_Work_Array;
       Found    : in out Found_Array;
@@ -299,7 +300,8 @@ package body Lw.Texts is
       Scopes   : in out Text_Scope_Array;
       S        : in out Text_State)
    with
-     Pre  => Fits (S, Objects, Work, Found, Runs, Scopes) and then Pool'First = 0,
+     Pre  => Heaps'First = 0 and then Records'First = 0 and then Fits (S, Objects, Work, Found, Runs, Scopes)
+       and then Pool'First = 0,
      Post => Fits (S, Objects, Work, Found, Runs, Scopes)
    is
    begin
@@ -317,14 +319,14 @@ package body Lw.Texts is
    end Walk_All;
 
    procedure Collect_Items
-     (Records  : Record_Table;
-      Pool     : Bytes;
+     (Records  : Record_Array;
+      Pool     : Byte_Array;
       Work     : Text_Work_Array;
       Found    : in out Found_Array;
       Count    : in out Length;
       Overflow : in out Boolean)
    with
-     Pre  => Pool'First = 0 and then Found'First = 0 and then Count <= Found'Length,
+     Pre  => Records'First = 0 and then Pool'First = 0 and then Found'First = 0 and then Count <= Found'Length,
      Post => Count <= Found'Length
    is
       Table_At : U32;
@@ -340,17 +342,17 @@ package body Lw.Texts is
    end Collect_Items;
 
    procedure Compute
-     (Sections    : Section_Table;
-      Heaps       : Heap_Table;
-      Records     : Record_Table;
-      Pool        : Bytes;
+     (Sections    : Section_Array;
+      Heaps       : Heap_Array;
+      Records     : Record_Array;
+      Pool        : Byte_Array;
       Objects     : Object_Row_Array;
       Font_Tables : Font_Table_Row_Array;
       Fonts       : Font_Row_Array;
       Work        : out Text_Work_Array;
       Found       : in out Found_Array;
-      Key         : in out Keys;
-      Order       : in out Words;
+      Key         : in out U64_Array;
+      Order       : in out U32_Array;
       Runs        : in out Run_Array;
       Scopes      : in out Text_Scope_Array;
       Texts_Out   : in out Object_Text_Row_Array;

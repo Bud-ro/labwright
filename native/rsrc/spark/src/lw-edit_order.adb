@@ -12,8 +12,10 @@ package body Lw.Edit_Order is
      ((Table => Code (T_Section), Field => Section_Body_Field, Row => U32 (R mod 2 ** 32), Rule => U32 (Code (Broken))));
 
    function Owner_Of
-     (S : Section_Row; Pools : Pool_Table; Maps : Map_Table; Heap_Types : Heap_Types_Table; Store : Bytes;
+     (S : Section_Row; Pools : Pool_Array; Maps : Map_Array; Heap_Types : Heap_Types_Array; Store : Byte_Array;
       Where : Region_Map) return Big
+   with
+     Pre => Pools'First = 0 and then Maps'First = 0 and then Heap_Types'First = 0
    is
       Head : constant Big := Big (S.Head);
       T    : Table_Id;
@@ -34,20 +36,20 @@ package body Lw.Edit_Order is
    end Owner_Of;
 
    procedure Check
-     (Sections    : Section_Table;
-      Deviations  : Deviation_Table;
-      Type_Rows   : Type_Table;
-      Word_Rows   : Word_Table;
-      Text_Rows   : Text_Table;
-      Pools       : Pool_Table;
-      Maps        : Map_Table;
-      Entry_Rows  : Entry_Table;
-      Heap_Types  : Heap_Types_Table;
-      Pool        : Bytes;
-      Store       : Bytes;
+     (Sections    : Section_Array;
+      Deviations  : Deviation_Array;
+      Type_Rows   : Type_Array;
+      Word_Rows   : Word_Array;
+      Text_Rows   : Text_Array;
+      Pools       : Pool_Array;
+      Maps        : Map_Array;
+      Entry_Rows  : Entry_Array;
+      Heap_Types  : Heap_Types_Array;
+      Pool        : Byte_Array;
+      Store       : Byte_Array;
       Where       : Region_Map;
-      Owned       : in out Bytes;
-      Type_Dev    : in out Words;
+      Owned       : in out Byte_Array;
+      Type_Dev    : in out U32_Array;
       Earlier     : Boolean;
       Earlier_Why : Refusal;
       Refused     : out Boolean;
@@ -56,8 +58,8 @@ package body Lw.Edit_Order is
       Stage    : constant Phase := Phase_Of (Earlier_Why);
       Own_Row  : Big := -1;
       Encoder  : Sink;
-      No_Bytes : Bytes (0 .. 0) := [0];
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+      No_Bytes : Byte_Array (0 .. 0) := [0];
+      No_Marks : Extent_Array (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
       Typed_Refused : Boolean;
       Typed_Why     : Refusal;
    begin

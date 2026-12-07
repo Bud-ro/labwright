@@ -1,21 +1,21 @@
 package body Lw.Document_Spec is
 
    function Body_Image
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Items    : Item_Table;
-      Opaques  : Opaque_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Ext      : Bytes;
-      Ext_At   : Words;
-      Ext_Len  : Words;
-      Heap_Dev : Words;
-      SR       : Words;
-      Payloads : Words;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Items    : Item_Array;
+      Opaques  : Opaque_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Ext      : Byte_Array;
+      Ext_At   : U32_Array;
+      Ext_Len  : U32_Array;
+      Heap_Dev : U32_Array;
+      SR       : U32_Array;
+      Payloads : U32_Array;
       R        : Big;
-      B        : Bytes) return Boolean
+      B        : Byte_Array) return Boolean
    is
    begin
       return (if Ext_Len (R) /= None then

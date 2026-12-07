@@ -62,7 +62,9 @@ is
      (Counts : Tables; Types : Type_Array; Words : Word_Array; Texts : Text_Array; Deviations : Deviation_Array;
       Pend_Row : U32_Array; Pend_At : U32_Array; Pend_End : U32_Array) return Boolean
    is
-     (Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+     (Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0
+       and then Pend_Row'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0
+       and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
       and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
       and then Pend_End'Length = Pend_Row'Length);
@@ -71,7 +73,9 @@ is
      (C : Context; W : Walk; Data : Byte_Array; Types : Type_Array; Words : Word_Array; Texts : Text_Array;
       Deviations : Deviation_Array; Pend_Row : U32_Array; Pend_At : U32_Array; Pend_End : U32_Array) return Boolean
    is
-     (Data'Length <= U32_Last - C.Base and then W.F.At_Pos <= Data'Length
+     (Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Data'Length <= U32_Last - C.Base and then W.F.At_Pos <= Data'Length
       and then Fits_Tables (W.Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End));
 
    function Ready (W : Walk) return Boolean is (not W.F.Failed and then W.State = Ok);
@@ -85,8 +89,8 @@ is
      Pre  => At_Offset >= 0 and then F.At_Pos <= Len,
      Post => F.At_Pos <= Len and then Row in 0 .. U32_Last and then (if F'Old.Failed then F.Failed);
 
-   procedure Packed_Word (Data : Bytes; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) with
-     Pre  => At_Offset in 0 .. Data'Length,
+   procedure Packed_Word (Data : Byte_Array; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) with
+     Pre  => Data'First = 0 and then At_Offset in 0 .. Data'Length,
      Post => After in At_Offset .. Data'Length;
 
    subtype Rank is Big range 0 .. 3;
@@ -96,22 +100,25 @@ is
    procedure Value_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       S          : Scope;
       Row        : Big;
       Start      : Big;
       L          : Level;
       Finish     : out Big)
    with
-     Pre               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length,
      Post              => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length,
@@ -120,20 +127,23 @@ is
    procedure Variant_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Start      : Big;
       L          : Level;
       Finish     : out Big)
    with
-     Pre               => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length,
      Post              => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length,

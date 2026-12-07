@@ -26,8 +26,8 @@ is
         when T_Rule               => Rule_Count,
         when T_Enum_Value         => Enum_Count);
 
-   procedure Counts (Into : in out Words) with
-     Pre => Into'Length > Pool_Slot;
+   procedure Counts (Into : in out U32_Array) with
+     Pre => Into'First = 0 and then Into'Length > Pool_Slot;
 
    procedure Fill
      (Tag_Into                : out Tag_Block;

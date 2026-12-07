@@ -32,17 +32,18 @@ package body Lw.Objects is
    end Finish;
 
    procedure Walk_Kind
-     (Sections : Section_Table;
-      Heaps    : Heap_Table;
-      Records  : Record_Table;
-      Pool     : Bytes;
+     (Sections : Section_Array;
+      Heaps    : Heap_Array;
+      Records  : Record_Array;
+      Pool     : Byte_Array;
       Objects  : in out Object_Row_Array;
       Work     : in out Work_Array;
       Refs     : in out Reference_Row_Array;
       Scopes   : in out Scope_Array;
       S        : in out Walk_State)
    with
-     Pre  => Fits (S, Objects, Work, Refs, Scopes),
+     Pre  => Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0
+       and then Fits (S, Objects, Work, Refs, Scopes),
      Post => Fits (S, Objects, Work, Refs, Scopes) and then S.Objects >= S.Objects'Old
    is
       First : Big;
@@ -61,20 +62,20 @@ package body Lw.Objects is
    end Walk_Kind;
 
    procedure Compute
-     (Sections     : Section_Table;
-      Heaps        : Heap_Table;
-      Records      : Record_Table;
-      Pool         : Bytes;
-      Words        : Word_Table;
-      Types        : Type_Table;
-      Pools        : Pool_Table;
-      Heap_Types   : Heap_Types_Table;
+     (Sections     : Section_Array;
+      Heaps        : Heap_Array;
+      Records      : Record_Array;
+      Pool         : Byte_Array;
+      Words        : Word_Array;
+      Types        : Type_Array;
+      Pools        : Pool_Array;
+      Heap_Types   : Heap_Types_Array;
       Objects      : in out Object_Row_Array;
       Work         : in out Work_Array;
       Refs         : in out Reference_Row_Array;
       Scopes       : in out Scope_Array;
-      Key          : in out Keys;
-      Order        : in out Lw.Words;
+      Key          : in out U64_Array;
+      Order        : in out U32_Array;
       Object_Count : out Big;
       Ref_Count    : out Big;
       Ok           : out Boolean)

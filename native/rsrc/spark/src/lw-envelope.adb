@@ -2,7 +2,7 @@ with Lw.Octets; use Lw.Octets;
 
 package body Lw.Envelope is
 
-   procedure Declared (Payload : Bytes; Is_Envelope : out Boolean; Len : out Big) is
+   procedure Declared (Payload : Byte_Array; Is_Envelope : out Boolean; Len : out Big) is
       Flags : U8;
    begin
       Is_Envelope := False;

@@ -28,7 +28,7 @@ package body Lw.Encodings is
         when Euc_Kr    => False);
 
    procedure Reads_As
-     (E : Double_Byte; Pool : Bytes; First : Big; Len : Big; Reads : out Boolean; Telling : out Tally)
+     (E : Double_Byte; Pool : Byte_Array; First : Big; Len : Big; Reads : out Boolean; Telling : out Tally)
    with
      Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len)
    is
@@ -57,22 +57,23 @@ package body Lw.Encodings is
       Reads := True;
    end Reads_As;
 
-   function Is_Binary (Pool : Bytes; First : Big; Len : Big) return Boolean is
-     (for some K in First .. First + Len - 1 =>
-        Pool (K) < First_Printable and then Pool (K) not in Tab | Line_Feed | Carriage_Return)
+   function Is_Binary (Pool : Byte_Array; First : Big; Len : Big) return Boolean is
+     (Pool'First = 0 and then (for some K in First .. First + Len - 1 =>
+        Pool (K) < First_Printable and then Pool (K) not in Tab | Line_Feed | Carriage_Return))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len);
 
-   function Has_High (Pool : Bytes; First : Big; Len : Big) return Boolean is
-     (for some K in First .. First + Len - 1 => Pool (K) >= First_High)
+   function Has_High (Pool : Byte_Array; First : Big; Len : Big) return Boolean is
+     (Pool'First = 0 and then (for some K in First .. First + Len - 1 => Pool (K) >= First_High))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len);
 
-   function Has_High_Pair (Pool : Bytes; First : Big; Len : Big) return Boolean is
-     (for some K in First .. First + Len - 2 => Pool (K) >= First_High and then Pool (K + 1) >= First_High)
+   function Has_High_Pair (Pool : Byte_Array; First : Big; Len : Big) return Boolean is
+     (Pool'First = 0 and then (for some K in First .. First + Len - 2 => Pool (K) >= First_High
+       and then Pool (K + 1) >= First_High))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len);
 
    function Continuation (B : U8) return Boolean is (B in 16#80# .. 16#bf#);
 
-   function Valid_Utf_8 (Pool : Bytes; First : Big; Len : Big) return Boolean with
+   function Valid_Utf_8 (Pool : Byte_Array; First : Big; Len : Big) return Boolean with
      Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len)
    is
       I    : Big := 0;
@@ -131,7 +132,7 @@ package body Lw.Encodings is
 
    function Bump (T : Tally; By : Tally) return Tally is (if T <= Tally'Last - By then T + By else Tally'Last);
 
-   procedure Add (V : in out Votes; Pool : Bytes; S : Span) is
+   procedure Add (V : in out Votes; Pool : Byte_Array; S : Span) is
       First   : constant Big := Big (S.First);
       Len     : constant Big := Big (S.Len);
       Reads   : Boolean;

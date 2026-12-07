@@ -255,12 +255,12 @@ package body Lw.Object_Walk is
       end;
    end Number_Record;
 
-   function Short_At (Pool : Bytes; At_Offset : Big) return Short is
+   function Short_At (Pool : Byte_Array; At_Offset : Big) return Short is
      (Short (Big (Pool (At_Offset)) * Byte_Unit + Big (Pool (At_Offset + 1))
              - (if Pool (At_Offset) >= 16#80# then 2 ** 16 else 0)))
    with Pre => Fits (Pool'Length, At_Offset, 2) and then Pool'First = 0;
 
-   procedure Bounds (Pool : Bytes; At_Offset : Big; W : in out Work_Row) with
+   procedure Bounds (Pool : Byte_Array; At_Offset : Big; W : in out Work_Row) with
      Pre => Fits (Pool'Length, At_Offset, Rect_Len) and then Pool'First = 0
    is
       L : Locals;
@@ -279,8 +279,8 @@ package body Lw.Object_Walk is
          Right  => W.Origin (Left) + Wrap (L (Right)) - Wrap (L (Left))];
    end Bounds;
 
-   function Caption_Text (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean is
-     (Len > 0
+   function Caption_Text (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean is
+     (Pool'First = 0 and then Len > 0
       and then (for all K in At_Offset .. At_Offset + Len - 1 =>
                   Pool (K) >= Printable_First or else Pool (K) in Carriage_Return | Tab | Line_Feed))
    with Pre => Fits (Pool'Length, At_Offset, Len) and then Pool'First = 0;
@@ -288,7 +288,7 @@ package body Lw.Object_Walk is
    function Is_Letter (B : U8) return Boolean is
      (B in Character'Pos ('a') .. Character'Pos ('z') | Character'Pos ('A') .. Character'Pos ('Z'));
 
-   function Integer_Format (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean with
+   function Integer_Format (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean with
      Pre => Fits (Pool'Length, At_Offset, Len) and then Pool'First = 0
    is
       K : Big := At_Offset;
@@ -310,7 +310,7 @@ package body Lw.Object_Walk is
       return False;
    end Integer_Format;
 
-   procedure Note_Evidence (Pool : Bytes; At_Offset : Big; Len : Big; Id_Low : U8; W : in out Work_Row) with
+   procedure Note_Evidence (Pool : Byte_Array; At_Offset : Big; Len : Big; Id_Low : U8; W : in out Work_Row) with
      Pre => Fits (Pool'Length, At_Offset, Len) and then Pool'First = 0
    is
    begin
@@ -328,7 +328,7 @@ package body Lw.Object_Walk is
       end if;
    end Note_Evidence;
 
-   procedure Bytes_Record (Rec : Record_Row; O : U32; Pool : Bytes; Work : in out Work_Array; S : Walk_State) with
+   procedure Bytes_Record (Rec : Record_Row; O : U32; Pool : Byte_Array; Work : in out Work_Array; S : Walk_State) with
      Pre => Work'First = 0 and then S.Objects <= Work'Length and then Pool'First = 0
    is
       Id_Low : constant U8 := Id_Byte (Rec.Id);
@@ -361,7 +361,7 @@ package body Lw.Object_Walk is
    procedure Step
      (Rec     : Record_Row;
       At_Row  : Big;
-      Pool    : Bytes;
+      Pool    : Byte_Array;
       Objects : in out Object_Row_Array;
       Work    : in out Work_Array;
       Refs    : in out Reference_Row_Array;
@@ -387,8 +387,8 @@ package body Lw.Object_Walk is
    end Step;
 
    procedure Walk_Heap
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       First   : U32;
       Count   : U32;
       Objects : in out Object_Row_Array;

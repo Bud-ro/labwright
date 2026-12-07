@@ -6,7 +6,7 @@ package Lw.Container with
   Always_Terminates
 is
 
-   Magic : constant Bytes := [16#52#, 16#53#, 16#52#, 16#43#, 16#0d#, 16#0a#];
+   Magic : constant Byte_Array := [16#52#, 16#53#, 16#52#, 16#43#, 16#0d#, 16#0a#];
 
    Header_Len : constant := 32;
    Data_Offset : constant := Header_Len;
@@ -46,8 +46,8 @@ is
    function Pad_Len (At_Offset : Big) return Big is ((Pad_Unit - At_Offset mod Pad_Unit) mod Pad_Unit) with
      Pre => At_Offset >= 0, Post => Pad_Len'Result in 0 .. Pad_Unit - 1;
 
-   function Has_Magic (B : Bytes) return Boolean is
-     (B'Length >= Magic'Length and then (for all I in Magic'Range => B (I) = Magic (I)));
+   function Has_Magic (B : Byte_Array) return Boolean is
+     (B'First = 0 and then B'Length >= Magic'Length and then (for all I in Magic'Range => B (I) = Magic (I)));
 
    type Layout is record
       Info_Offset   : Length;
@@ -57,7 +57,8 @@ is
       Section_Count : Length;
    end record;
 
-   procedure Measure (Image : Bytes; Shape : out Layout; State : out Status) with
+   procedure Measure (Image : Byte_Array; Shape : out Layout; State : out Status) with
+     Pre => Image'First = 0,
      Post => (if State = Ok then Shape.Block_Count >= 1 and then Shape.Block_Count <= Shape.Section_Count
                 and then Shape.Info_Offset >= Data_Offset
                 and then Fits (Image'Length, Shape.Info_Offset, Shape.Info_Size)
@@ -65,23 +66,26 @@ is
                 and then Entries + Shape.Block_Count * Entry_Size <= Shape.Info_Size);
 
    procedure Read
-     (Image           : Bytes;
+     (Image           : Byte_Array;
       Wrap            : Wrapper;
       File            : out Rows.File_Row;
-      Sections        : in out Section_Table;
-      Stored_At       : in out Words;
-      Stored_Len      : in out Words;
-      Sec_Rel         : in out Words;
-      Name_At         : in out Words;
-      Order           : in out Words;
-      Key             : in out Keys;
-      Deviations      : in out Deviation_Table;
+      Sections        : in out Section_Array;
+      Stored_At       : in out U32_Array;
+      Stored_Len      : in out U32_Array;
+      Sec_Rel         : in out U32_Array;
+      Name_At         : in out U32_Array;
+      Order           : in out U32_Array;
+      Key             : in out U64_Array;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
       State           : out Status)
    with
-     Pre  => Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length,
+     Pre  => Image'First = 0 and then Sections'First = 0 and then Stored_At'First = 0 and then Stored_Len'First = 0
+       and then Sec_Rel'First = 0 and then Name_At'First = 0 and then Order'First = 0 and then Key'First = 0
+       and then Deviations'First = 0 and then Pool'First = 0 and then Deviation_Count <= Deviations'Length
+       and then Pool_Len <= Pool'Length,
      Post => Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length;
 
 end Lw.Container;

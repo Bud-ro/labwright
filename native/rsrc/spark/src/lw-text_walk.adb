@@ -201,7 +201,7 @@ package body Lw.Text_Walk is
      (Rec     : Record_Row;
       At_Row  : Big;
       O       : U32;
-      Pool    : Bytes;
+      Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Work    : in out Text_Work_Array;
       Found   : in out Found_Array;
@@ -255,7 +255,7 @@ package body Lw.Text_Walk is
    procedure Step
      (Rec     : Record_Row;
       At_Row  : Big;
-      Pool    : Bytes;
+      Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Work    : in out Text_Work_Array;
       Found   : in out Found_Array;
@@ -287,8 +287,8 @@ package body Lw.Text_Walk is
    end Step;
 
    procedure Walk_Heap
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       First   : U32;
       Count   : U32;
       Objects : Object_Row_Array;

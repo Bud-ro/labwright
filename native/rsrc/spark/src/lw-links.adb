@@ -201,7 +201,8 @@ package body Lw.Links is
      (After.Lo = Before.Lo and then After.Len = Before.Len and then After.V = Before.V);
 
    function Inv (Pool : Byte_Array; C : Cursor; Words : Word_Array; Texts : Text_Array; F : Fill) return Boolean is
-     (Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, C.Lo, C.Len) and then C.Lo in 0 .. U32_Last
+     (Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, C.Lo, C.Len)
+       and then C.Lo in 0 .. U32_Last
       and then C.Len in 0 .. U32_Last - C.Lo and then C.At_Pos in 0 .. C.Len
       and then Fits_Out (Words, Texts, F) and then C.First_Part >= 0);
 
@@ -1200,7 +1201,8 @@ package body Lw.Links is
       Stop_At    : out Big;
       Result     : out Outcome)
    with
-     Pre  => Deviations'First = 0 and then Inv (Pool, Start, Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
+     Pre  => Deviations'First = 0 and then Inv (Pool, Start, Words, Texts, F)
+       and then Dev_Count in 0 .. Deviations'Length
        and then Place in Count_Len .. Start.Len and then Start.Len >= Min_Len,
      Post => Fits_Out (Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
    is
@@ -1304,7 +1306,8 @@ package body Lw.Links is
       Stop_At    : out Big;
       Result     : out Outcome)
    with
-     Pre  => Deviations'First = 0 and then Inv (Pool, C, Words, Texts, F) and then C.Len >= Min_Len and then Dev_Count in 0 .. Deviations'Length,
+     Pre  => Deviations'First = 0 and then Inv (Pool, C, Words, Texts, F) and then C.Len >= Min_Len
+       and then Dev_Count in 0 .. Deviations'Length,
      Post => Fits_Out (Words, Texts, F) and then Dev_Count in 0 .. Deviations'Length
    is
       Place : Big;
@@ -1395,7 +1398,8 @@ package body Lw.Links is
       Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Pool'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
+     Pre  => Pool'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last
+       and then Count in 0 .. U32_Last
        and then First + Count <= Texts'Length,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
@@ -1524,7 +1528,8 @@ package body Lw.Links is
       S      : in out Sink;
       Stop   : out Boolean)
    with
-     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then K in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
+       and then K in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       P       : constant Row_Image := Load (Store, Where, T_Link_Part, K);
@@ -1582,7 +1587,8 @@ package body Lw.Links is
       S      : in out Sink;
       Stop   : out Boolean)
    with
-     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then L in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
+       and then L in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Link    : constant Row_Image := Load (Store, Where, T_Link, L);

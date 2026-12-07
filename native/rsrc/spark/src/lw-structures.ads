@@ -25,11 +25,11 @@ is
        and then N.Ranges <= Ranges'Length);
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Frame_List : in out Lw.Words;
+      Frame_List : in out U32_Array;
       Sel        : in out Selector_Array;
       Strings    : in out Pool_String_Array;
       Frame_Of   : out U32_Array;
@@ -38,8 +38,10 @@ is
       Ranges     : in out Case_Range_Row_Array;
       N          : out Structure_Counts)
    with
-     Pre  => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
-       and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length and then Sel'First = 0 and then Strings'First = 0
+     Pre  => Records'First = 0 and then Pool'First = 0 and then Frame_List'First = 0 and then Objects'First = 0
+       and then Facts'First = 0 and then Facts'Length = Objects'Length
+       and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length and then Sel'First = 0
+         and then Strings'First = 0
        and then Structures'First = 0 and then Frames'First = 0 and then Ranges'First = 0,
      Post => Fits (N, Structures, Frames, Ranges);
 

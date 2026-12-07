@@ -1,18 +1,18 @@
 package body Lw.Container_Determined is
 
-   procedure Word_Agree (B1 : Bytes; B2 : Bytes; At_Offset : Big; Value : U32) is null;
+   procedure Word_Agree (B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big; Value : U32) is null;
 
-   procedure Dev_Agree (Devs : Deviation_Table; Pool : Bytes; V : U32; B1 : Bytes; B2 : Bytes; At_Offset : Big)
+   procedure Dev_Agree (Devs : Deviation_Array; Pool : Byte_Array; V : U32; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big)
    is null;
 
-   procedure Source_Agree (B1 : Bytes; B2 : Bytes; At_Offset : Big; Src : Bytes; From : Big; Len : Big) is null;
+   procedure Source_Agree (B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big; Src : Byte_Array; From : Big; Len : Big) is null;
 
-   procedure Zero_Agree (B1 : Bytes; B2 : Bytes; At_Offset : Big; Len : Big) is null;
+   procedure Zero_Agree (B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big; Len : Big) is null;
 
-   procedure Copy_Agree (B1 : Bytes; B2 : Bytes; At_Offset : Big; Len : Big) is null;
+   procedure Copy_Agree (B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big; Len : Big) is null;
 
    procedure Optional_Agree
-     (Devs : Deviation_Table; Pool : Bytes; V : U32; B1 : Bytes; B2 : Bytes; At_Offset : Big)
+     (Devs : Deviation_Array; Pool : Byte_Array; V : U32; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big)
    is
    begin
       if V /= None then
@@ -22,9 +22,9 @@ package body Lw.Container_Determined is
       end if;
    end Optional_Agree;
 
-   procedure Match_Same (Devs : Deviation_Table; R : Deviation_Rule; Row : Big; V1 : U32; V2 : U32) is null;
+   procedure Match_Same (Devs : Deviation_Array; R : Deviation_Rule; Row : Big; V1 : U32; V2 : U32) is null;
 
-   procedure Files_Same (Devs : Deviation_Table; Pool : Bytes; Files1 : File_Devs; Files2 : File_Devs) is
+   procedure Files_Same (Devs : Deviation_Array; Pool : Byte_Array; Files1 : File_Devs; Files2 : File_Devs) is
    begin
       pragma Assert (Files_Indexed (Devs, Pool, Files1));
       for R in File_Rule loop
@@ -33,7 +33,7 @@ package body Lw.Container_Determined is
       end loop;
    end Files_Same;
 
-   procedure Rows_Same (Devs : Deviation_Table; Pool : Bytes; R : Deviation_Rule; I1 : Words; I2 : Words; N : Big)
+   procedure Rows_Same (Devs : Deviation_Array; Pool : Byte_Array; R : Deviation_Rule; I1 : U32_Array; I2 : U32_Array; N : Big)
    is
    begin
       pragma Assert (Rows_Indexed (Devs, Pool, R, I1, N));
@@ -43,7 +43,7 @@ package body Lw.Container_Determined is
       end loop;
    end Rows_Same;
 
-   procedure Orders_Same (Sections : Section_Table; O1 : Words; O2 : Words) is
+   procedure Orders_Same (Sections : Section_Array; O1 : U32_Array; O2 : U32_Array) is
    begin
       for K in 0 .. Big (Sections'Length) - 1 loop
          pragma Assert (Big (Sections (Big (O1 (K))).Data_Order) = K);
@@ -52,7 +52,7 @@ package body Lw.Container_Determined is
       end loop;
    end Orders_Same;
 
-   procedure Names_Same (Sections : Section_Table; B1 : Words; N1 : Big; B2 : Words; N2 : Big) is
+   procedure Names_Same (Sections : Section_Array; B1 : U32_Array; N1 : Big; B2 : U32_Array; N2 : Big) is
    begin
       if N1 < N2 then
          pragma Assert (Big (Sections (Big (B2 (N1))).Name_Order) = N1);
@@ -71,16 +71,16 @@ package body Lw.Container_Determined is
    end Names_Same;
 
    procedure Chain_Same
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      O1       : Words;
-      O2       : Words;
-      Gap1     : Words;
-      Gap2     : Words;
-      SR1      : Words;
-      SR2      : Words;
-      Lens1    : Words;
-      Lens2    : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      O1       : U32_Array;
+      O2       : U32_Array;
+      Gap1     : U32_Array;
+      Gap2     : U32_Array;
+      SR1      : U32_Array;
+      SR2      : U32_Array;
+      Lens1    : U32_Array;
+      Lens2    : U32_Array;
       Lead     : Big;
       Info1    : Big;
       Info2    : Big)
@@ -114,12 +114,12 @@ package body Lw.Container_Determined is
    end Chain_Same;
 
    procedure Offsets_Same
-     (Sections : Section_Table;
-      B1       : Words;
-      B2       : Words;
+     (Sections : Section_Array;
+      B1       : U32_Array;
+      B2       : U32_Array;
       Named    : Big;
-      Off1     : Words;
-      Off2     : Words;
+      Off1     : U32_Array;
+      Off2     : U32_Array;
       Len1     : Big;
       Len2     : Big)
    is
@@ -149,7 +149,7 @@ package body Lw.Container_Determined is
       end loop;
    end Offsets_Same;
 
-   procedure Step_Same (Sections : Section_Table; F1 : Words; N1 : Big; F2 : Words; N2 : Big; M : Big) is
+   procedure Step_Same (Sections : Section_Array; F1 : U32_Array; N1 : Big; F2 : U32_Array; N2 : Big; M : Big) is
       Y1 : constant Big := Big (F1 (M + 1));
       Y2 : constant Big := Big (F2 (M + 1));
    begin
@@ -165,7 +165,7 @@ package body Lw.Container_Determined is
       end if;
    end Step_Same;
 
-   procedure Blocks_Same (Sections : Section_Table; F1 : Words; N1 : Big; F2 : Words; N2 : Big) is
+   procedure Blocks_Same (Sections : Section_Array; F1 : U32_Array; N1 : Big; F2 : U32_Array; N2 : Big) is
       M : Big := 0;
    begin
       while M < N1 and then M < N2 loop
@@ -185,30 +185,30 @@ package body Lw.Container_Determined is
    end Blocks_Same;
 
    procedure Layout_Same
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files1   : File_Devs;
-      Gap1     : Words;
-      W8_1     : Words;
-      W16_1    : Words;
-      Order1   : Words;
-      By_Name1 : Words;
-      Firsts1  : Words;
-      SR1      : Words;
-      Lens1    : Words;
-      Off1     : Words;
+      Gap1     : U32_Array;
+      W8_1     : U32_Array;
+      W16_1    : U32_Array;
+      Order1   : U32_Array;
+      By_Name1 : U32_Array;
+      Firsts1  : U32_Array;
+      SR1      : U32_Array;
+      Lens1    : U32_Array;
+      Off1     : U32_Array;
       F1       : Frame;
       Files2   : File_Devs;
-      Gap2     : Words;
-      W8_2     : Words;
-      W16_2    : Words;
-      Order2   : Words;
-      By_Name2 : Words;
-      Firsts2  : Words;
-      SR2      : Words;
-      Lens2    : Words;
-      Off2     : Words;
+      Gap2     : U32_Array;
+      W8_2     : U32_Array;
+      W16_2    : U32_Array;
+      Order2   : U32_Array;
+      By_Name2 : U32_Array;
+      Firsts2  : U32_Array;
+      SR2      : U32_Array;
+      Lens2    : U32_Array;
+      Off2     : U32_Array;
       F2       : Frame)
    is
       N : constant Big := Sections'Length;
@@ -225,8 +225,8 @@ package body Lw.Container_Determined is
    end Layout_Same;
 
    procedure Header_Agree
-     (File : Rows.File_Row; Devs : Deviation_Table; Pool : Bytes; Files : File_Devs; F : Frame; N : Big;
-      B1   : Bytes; B2 : Bytes)
+     (File : Rows.File_Row; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big;
+      B1   : Byte_Array; B2 : Byte_Array)
    is
    begin
       pragma Assert (Header_Image (File, Devs, Pool, Files, F, N, B1));
@@ -250,20 +250,20 @@ package body Lw.Container_Determined is
    end Header_Agree;
 
    procedure Body_Of
-     (Sections : Section_Table; SR : Words; Lens : Words; Src : Bytes; Src_At : Words; B : Bytes; R : Big)
+     (Sections : Section_Array; SR : U32_Array; Lens : U32_Array; Src : Byte_Array; Src_At : U32_Array; B : Byte_Array; R : Big)
    is null;
 
    procedure Section_Agree
-     (Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Gap      : Words;
-      SR       : Words;
-      Lens     : Words;
+     (Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
       R        : Big;
-      Src      : Bytes;
-      Src_At   : Words;
-      B1       : Bytes;
-      B2       : Bytes)
+      Src      : Byte_Array;
+      Src_At   : U32_Array;
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
       S : constant Big := Start_Of (SR, R);
       E : constant Big := End_Of (SR, Lens, R);
@@ -278,19 +278,19 @@ package body Lw.Container_Determined is
    end Section_Agree;
 
    procedure Data_Agree
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Lens     : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
       Lead     : Big;
       Info     : Big;
-      Src      : Bytes;
-      Src_At   : Words;
-      B1       : Bytes;
-      B2       : Bytes)
+      Src      : Byte_Array;
+      Src_At   : U32_Array;
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
       N     : constant Big := Sections'Length;
       Lo    : constant Big := Data_Offset + Lead;
@@ -313,7 +313,7 @@ package body Lw.Container_Determined is
    end Data_Agree;
 
    procedure Info_Head_Agree
-     (Devs : Deviation_Table; Pool : Bytes; Files : File_Devs; F : Frame; N : Big; B1 : Bytes; B2 : Bytes)
+     (Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big; B1 : Byte_Array; B2 : Byte_Array)
    is
    begin
       pragma Assert (Info_Head_Image (Devs, Pool, Files, F, N, B1));
@@ -336,8 +336,9 @@ package body Lw.Container_Determined is
       Word_Agree (B1, B2, F.Info + Block_List, U32 ((F.Blocks - 1) mod 2 ** 32));
    end Info_Head_Agree;
 
-   procedure Entry_Words (Sections : Section_Table; Firsts : Words; F : Frame; Bk : Big; B : Bytes) with
-     Pre  => Framed (F, Sections'Length) and then Blocks_Of (Sections, Firsts, F.Blocks)
+   procedure Entry_Words (Sections : Section_Array; Firsts : U32_Array; F : Frame; Bk : Big; B : Byte_Array) with
+     Pre  => Sections'First = 0 and then Firsts'First = 0 and then B'First = 0 and then Framed (F, Sections'Length)
+       and then Blocks_Of (Sections, Firsts, F.Blocks)
        and then Bk in 0 .. F.Blocks - 1 and then Entries_Image (Sections, Firsts, F, B)
        and then Firsts (Bk) < Firsts (Bk + 1) and then Big (Firsts (Bk + 1)) <= Sections'Length,
      Post => Word_Bytes (B, Entry_At (F, Bk) + Entry_Tag, Sections (Big (Firsts (Bk))).Tag)
@@ -350,7 +351,7 @@ package body Lw.Container_Determined is
       null;
    end Entry_Words;
 
-   procedure Entries_Agree (Sections : Section_Table; Firsts : Words; F : Frame; B1 : Bytes; B2 : Bytes) is
+   procedure Entries_Agree (Sections : Section_Array; Firsts : U32_Array; F : Frame; B1 : Byte_Array; B2 : Byte_Array) is
    begin
       pragma Assert (Entries_Image (Sections, Firsts, F, B1));
       for Bk in 0 .. F.Blocks - 1 loop
@@ -367,16 +368,16 @@ package body Lw.Container_Determined is
    end Entries_Agree;
 
    procedure Descriptors_Agree
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      Off      : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      Off      : U32_Array;
       F        : Frame;
-      B1       : Bytes;
-      B2       : Bytes)
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
    begin
       pragma Assert (Descriptors_Image (Sections, Devs, Pool, Word8, Word16, SR, Off, F, B1));
@@ -391,7 +392,7 @@ package body Lw.Container_Determined is
    end Descriptors_Agree;
 
    procedure Names_Agree
-     (Sections : Section_Table; Pool : Bytes; By_Name : Words; Off : Words; F : Frame; B1 : Bytes; B2 : Bytes)
+     (Sections : Section_Array; Pool : Byte_Array; By_Name : U32_Array; Off : U32_Array; F : Frame; B1 : Byte_Array; B2 : Byte_Array)
    is
       Lo : constant Big := F.Info + Names_Rel (F, Sections'Length);
       R  : Big;
@@ -409,7 +410,7 @@ package body Lw.Container_Determined is
    end Names_Agree;
 
    procedure Trailer_Agree
-     (Devs : Deviation_Table; Pool : Bytes; Files : File_Devs; F : Frame; N : Big; B1 : Bytes; B2 : Bytes)
+     (Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big; B1 : Byte_Array; B2 : Byte_Array)
    is
    begin
       if Files (Trailing_Bytes) /= None then
@@ -419,24 +420,24 @@ package body Lw.Container_Determined is
 
    procedure Image_Same
      (File     : Rows.File_Row;
-      Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+      Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files    : File_Devs;
-      Gap      : Words;
-      Word8    : Words;
-      Word16   : Words;
-      Order    : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      SR       : Words;
-      Lens     : Words;
-      Off      : Words;
+      Gap      : U32_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      Order    : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
+      Off      : U32_Array;
       F        : Frame;
-      Src      : Bytes;
-      Src_At   : Words;
-      B1       : Bytes;
-      B2       : Bytes)
+      Src      : Byte_Array;
+      Src_At   : U32_Array;
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
       N : constant Big := Sections'Length;
    begin
@@ -455,16 +456,16 @@ package body Lw.Container_Determined is
    end Image_Same;
 
    procedure Section_Transfer
-     (Devs  : Deviation_Table;
-      Pool  : Bytes;
-      Gap1  : Words;
-      SR1   : Words;
-      Lens1 : Words;
-      Gap2  : Words;
-      SR2   : Words;
-      Lens2 : Words;
+     (Devs  : Deviation_Array;
+      Pool  : Byte_Array;
+      Gap1  : U32_Array;
+      SR1   : U32_Array;
+      Lens1 : U32_Array;
+      Gap2  : U32_Array;
+      SR2   : U32_Array;
+      Lens2 : U32_Array;
       R     : Big;
-      B     : Bytes)
+      B     : Byte_Array)
    is
    begin
       pragma Assert (Section_Image (Devs, Pool, Gap2, SR2, Lens2, R, B) and then Gap1 (R) = Gap2 (R));
@@ -473,18 +474,18 @@ package body Lw.Container_Determined is
    end Section_Transfer;
 
    procedure Data_Transfer
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      O1       : Words;
-      Gap1     : Words;
-      SR1      : Words;
-      Lens1    : Words;
-      O2       : Words;
-      Gap2     : Words;
-      SR2      : Words;
-      Lens2    : Words;
-      B        : Bytes)
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      O1       : U32_Array;
+      Gap1     : U32_Array;
+      SR1      : U32_Array;
+      Lens1    : U32_Array;
+      O2       : U32_Array;
+      Gap2     : U32_Array;
+      SR2      : U32_Array;
+      Lens2    : U32_Array;
+      B        : Byte_Array)
    is
    begin
       pragma Assert (Data_Image (Sections, Devs, Pool, O2, Gap2, SR2, Lens2, B));
@@ -497,77 +498,77 @@ package body Lw.Container_Determined is
       end loop;
    end Data_Transfer;
 
-   procedure Entries_Transfer (Sections : Section_Table; F1 : Words; F2 : Words; F : Frame; B : Bytes) is null;
+   procedure Entries_Transfer (Sections : Section_Array; F1 : U32_Array; F2 : U32_Array; F : Frame; B : Byte_Array) is null;
 
    procedure Descriptors_Transfer
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      W8_1     : Words;
-      W16_1    : Words;
-      SR1      : Words;
-      Off1     : Words;
-      W8_2     : Words;
-      W16_2    : Words;
-      SR2      : Words;
-      Off2     : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      W8_1     : U32_Array;
+      W16_1    : U32_Array;
+      SR1      : U32_Array;
+      Off1     : U32_Array;
+      W8_2     : U32_Array;
+      W16_2    : U32_Array;
+      SR2      : U32_Array;
+      Off2     : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
    procedure Names_Transfer
-     (Sections : Section_Table;
-      Pool     : Bytes;
-      By_Name1 : Words;
-      Off1     : Words;
-      By_Name2 : Words;
-      Off2     : Words;
+     (Sections : Section_Array;
+      Pool     : Byte_Array;
+      By_Name1 : U32_Array;
+      Off1     : U32_Array;
+      By_Name2 : U32_Array;
+      Off2     : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
    procedure Bodies_Transfer
-     (Sections : Section_Table;
-      SR1      : Words;
-      Lens1    : Words;
-      SR2      : Words;
-      Lens2    : Words;
-      Src      : Bytes;
-      Src_At   : Words;
-      B        : Bytes)
+     (Sections : Section_Array;
+      SR1      : U32_Array;
+      Lens1    : U32_Array;
+      SR2      : U32_Array;
+      Lens2    : U32_Array;
+      Src      : Byte_Array;
+      Src_At   : U32_Array;
+      B        : Byte_Array)
    is null;
 
    procedure Container_Determined
      (File     : Rows.File_Row;
-      Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+      Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files1   : File_Devs;
-      Gap1     : Words;
-      W8_1     : Words;
-      W16_1    : Words;
-      Order1   : Words;
-      By_Name1 : Words;
-      Firsts1  : Words;
-      SR1      : Words;
-      Lens1    : Words;
-      Off1     : Words;
+      Gap1     : U32_Array;
+      W8_1     : U32_Array;
+      W16_1    : U32_Array;
+      Order1   : U32_Array;
+      By_Name1 : U32_Array;
+      Firsts1  : U32_Array;
+      SR1      : U32_Array;
+      Lens1    : U32_Array;
+      Off1     : U32_Array;
       F1       : Frame;
-      B1       : Bytes;
+      B1       : Byte_Array;
       Files2   : File_Devs;
-      Gap2     : Words;
-      W8_2     : Words;
-      W16_2    : Words;
-      Order2   : Words;
-      By_Name2 : Words;
-      Firsts2  : Words;
-      SR2      : Words;
-      Lens2    : Words;
-      Off2     : Words;
+      Gap2     : U32_Array;
+      W8_2     : U32_Array;
+      W16_2    : U32_Array;
+      Order2   : U32_Array;
+      By_Name2 : U32_Array;
+      Firsts2  : U32_Array;
+      SR2      : U32_Array;
+      Lens2    : U32_Array;
+      Off2     : U32_Array;
       F2       : Frame;
-      B2       : Bytes;
-      Src      : Bytes;
-      Src_At   : Words)
+      B2       : Byte_Array;
+      Src      : Byte_Array;
+      Src_At   : U32_Array)
    is
    begin
       Layout_Same

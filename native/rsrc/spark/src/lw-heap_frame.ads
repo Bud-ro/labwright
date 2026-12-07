@@ -9,24 +9,26 @@ package Lw.Heap_Frame with
 is
 
    procedure Frame
-     (Content         : Bytes;
+     (Content         : Byte_Array;
       Section         : U32;
       Heap_Index      : U32;
-      Records         : in out Record_Table;
+      Records         : in out Record_Array;
       Record_Count    : in out Length;
-      Items           : in out Item_Table;
+      Items           : in out Item_Array;
       Item_Count      : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
-      Deviations      : in out Deviation_Table;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Scopes          : in out Words;
+      Scopes          : in out U32_Array;
       Heap            : out Heap_Row;
       Fault           : out Fault_Row;
       Faulted         : out Boolean;
       State           : in out Status)
    with
-     Pre  => Content'Length >= 4 and then Content'Length <= U32_Last and then Record_Count <= Records'Length and then Item_Count <= Items'Length
+     Pre  => Content'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
+       and then Deviations'First = 0 and then Scopes'First = 0 and then Content'Length >= 4
+       and then Content'Length <= U32_Last and then Record_Count <= Records'Length and then Item_Count <= Items'Length
        and then Pool_Len <= Pool'Length and then Deviation_Count <= Deviations'Length,
      Post => Record_Count <= Records'Length and then Item_Count <= Items'Length and then Pool_Len <= Pool'Length
        and then Deviation_Count <= Deviations'Length

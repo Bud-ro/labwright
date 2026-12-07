@@ -13,7 +13,7 @@ is
    end record;
 
    procedure Decode
-     (Pool  : Bytes;
+     (Pool  : Byte_Array;
       S     : Span;
       Parts : in out Text_Array;
       P     : in out Part_State;

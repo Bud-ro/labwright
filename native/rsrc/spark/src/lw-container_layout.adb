@@ -3,13 +3,13 @@ with Lw.Rules; use Lw.Rules;
 package body Lw.Container_Layout is
 
    procedure Index_Devs
-     (Devs   : Deviation_Table;
-      Pool   : Bytes;
+     (Devs   : Deviation_Array;
+      Pool   : Byte_Array;
       N      : Big;
       Files  : out File_Devs;
-      Gap    : in out Words;
-      Word8  : in out Words;
-      Word16 : in out Words;
+      Gap    : in out U32_Array;
+      Word8  : in out U32_Array;
+      Word16 : in out U32_Array;
       Ok     : out Boolean)
    is
       Dev : Deviation_Row;
@@ -70,7 +70,7 @@ package body Lw.Container_Layout is
       end loop;
    end Index_Devs;
 
-   procedure Data_Order_Of (Sections : Section_Table; Order : in out Words; Ok : out Boolean) is
+   procedure Data_Order_Of (Sections : Section_Array; Order : in out U32_Array; Ok : out Boolean) is
       N    : constant Big := Sections'Length;
       Slot : Big;
    begin
@@ -102,7 +102,7 @@ package body Lw.Container_Layout is
       end loop;
    end Data_Order_Of;
 
-   procedure Name_Order_Of (Sections : Section_Table; By_Name : in out Words; Named : out Big; Ok : out Boolean) is
+   procedure Name_Order_Of (Sections : Section_Array; By_Name : in out U32_Array; Named : out Big; Ok : out Boolean) is
       N    : constant Big := Sections'Length;
       Slot : Big;
    begin
@@ -147,10 +147,10 @@ package body Lw.Container_Layout is
    end Name_Order_Of;
 
    procedure Name_Offsets_Of
-     (Sections  : Section_Table;
-      By_Name   : Words;
+     (Sections  : Section_Array;
+      By_Name   : U32_Array;
       Named     : Big;
-      Offsets   : in out Words;
+      Offsets   : in out U32_Array;
       Names_Len : out Big;
       Ok        : out Boolean)
    is
@@ -191,20 +191,20 @@ package body Lw.Container_Layout is
    end Name_Offsets_Of;
 
    procedure Chain_Data
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Order    : Words;
-      Gap      : Words;
-      Lens     : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      Lens     : U32_Array;
       Lead     : Big;
-      Sec_Rels : in out Words;
+      Sec_Rels : in out U32_Array;
       Info     : out Big;
       Ok       : out Boolean)
    is
       N   : constant Big := Sections'Length;
       Pos : Big := Container.Data_Offset + Lead;
       R   : Big;
-      Old_Rels : Words (Sec_Rels'Range) with Ghost;
+      Old_Rels : U32_Array (Sec_Rels'Range) with Ghost;
    begin
       Ok := Pos <= U32_Last;
       Info := Pos;
@@ -252,7 +252,7 @@ package body Lw.Container_Layout is
       Info := Pos;
    end Chain_Data;
 
-   procedure Chain_Blocks (Sections : Section_Table; Firsts : in out Words; Blocks : out Big) is
+   procedure Chain_Blocks (Sections : Section_Array; Firsts : in out U32_Array; Blocks : out Big) is
       N : constant Big := Sections'Length;
    begin
       Blocks := 0;
@@ -279,19 +279,19 @@ package body Lw.Container_Layout is
    end Chain_Blocks;
 
    procedure Lay_Out
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Lens     : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Lens     : U32_Array;
       Files    : out File_Devs;
-      Gap      : in out Words;
-      Word8    : in out Words;
-      Word16   : in out Words;
-      Order    : in out Words;
-      By_Name  : in out Words;
-      Firsts   : in out Words;
-      Sec_Rels : in out Words;
-      Offsets  : in out Words;
+      Gap      : in out U32_Array;
+      Word8    : in out U32_Array;
+      Word16   : in out U32_Array;
+      Order    : in out U32_Array;
+      By_Name  : in out U32_Array;
+      Firsts   : in out U32_Array;
+      Sec_Rels : in out U32_Array;
+      Offsets  : in out U32_Array;
       F        : out Frame;
       Large    : out Boolean;
       Ok       : out Boolean)
@@ -337,23 +337,26 @@ package body Lw.Container_Layout is
 
    function Image_Holds
      (File     : Rows.File_Row;
-      Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+      Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files    : File_Devs;
-      Gap      : Words;
-      Word8    : Words;
-      Word16   : Words;
-      Order    : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      Sec_Rels : Words;
-      Lens     : Words;
-      Offsets  : Words;
+      Gap      : U32_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      Order    : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      Sec_Rels : U32_Array;
+      Lens     : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
-      B        : Bytes) return Boolean
+      B        : Byte_Array) return Boolean
    is
-     (B'Length = Total (F, Sections'Length)
+     (Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Gap'First = 0
+       and then Word8'First = 0 and then Word16'First = 0 and then Order'First = 0 and then By_Name'First = 0
+       and then Firsts'First = 0 and then Sec_Rels'First = 0 and then Lens'First = 0 and then Offsets'First = 0
+       and then B'First = 0 and then B'Length = Total (F, Sections'Length)
       and then Header_Image (File, Devs, Pool, Files, F, Sections'Length, B)
       and then Data_Image (Sections, Devs, Pool, Order, Gap, Sec_Rels, Lens, B)
       and then Info_Head_Image (Devs, Pool, Files, F, Sections'Length, B)

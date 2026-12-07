@@ -45,8 +45,8 @@ is
        and then S.Cap.First <= S.Runs);
 
    procedure Walk_Heap
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       First   : U32;
       Count   : U32;
       Objects : Object_Row_Array;
@@ -56,7 +56,7 @@ is
       Scopes  : in out Text_Scope_Array;
       S       : in out Text_State)
    with
-     Pre  => Fits (S, Objects, Work, Found, Runs, Scopes) and then Pool'First = 0,
+     Pre  => Records'First = 0 and then Fits (S, Objects, Work, Found, Runs, Scopes) and then Pool'First = 0,
      Post => Fits (S, Objects, Work, Found, Runs, Scopes);
 
 end Lw.Text_Walk;

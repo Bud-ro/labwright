@@ -17,20 +17,21 @@ is
    end record;
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Rows       : in out Control_Row_Array;
       Items      : in out Text_Array;
       Typed      : in out U32_Array;
       N          : out Control_Counts)
    with
-     Pre  => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre  => Records'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0
+       and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Rows'First = 0 and then Items'First = 0 and then Typed'First = 0,
      Post => N.Rows <= Rows'Length and then N.Items <= Items'Length and then N.Typed <= Typed'Length;
 

@@ -1,14 +1,14 @@
 package body Lw.Container_Frames is
 
-   procedure Below_Join (B1 : Bytes; B2 : Bytes; B3 : Bytes; P : Big; Q : Big) is null;
+   procedure Below_Join (B1 : Byte_Array; B2 : Byte_Array; B3 : Byte_Array; P : Big; Q : Big) is null;
 
-   procedure Below_Less (B1 : Bytes; B2 : Bytes; P : Big; Q : Big) is null;
+   procedure Below_Less (B1 : Byte_Array; B2 : Byte_Array; P : Big; Q : Big) is null;
 
-   procedure Kept_Below (B1 : Bytes; B2 : Bytes; From : Big; To : Big) is null;
+   procedure Kept_Below (B1 : Byte_Array; B2 : Byte_Array; From : Big; To : Big) is null;
 
-   procedure Word_Below (B1 : Bytes; B2 : Bytes; At_Offset : Big; Value : U32; P : Big) is null;
+   procedure Word_Below (B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big; Value : U32; P : Big) is null;
 
-   procedure Dev_Below (Devs : Deviation_Table; Pool : Bytes; V : U32; At_Offset : Big; P : Big; B1 : Bytes; B2 : Bytes)
+   procedure Dev_Below (Devs : Deviation_Array; Pool : Byte_Array; V : U32; At_Offset : Big; P : Big; B1 : Byte_Array; B2 : Byte_Array)
    is
       pragma Unreferenced (P, B1);
    begin
@@ -17,8 +17,8 @@ package body Lw.Container_Frames is
    end Dev_Below;
 
    procedure Head_Below
-     (File : Rows.File_Row; Devs : Deviation_Table; Pool : Bytes; Files : File_Devs; F : Frame; N : Big;
-      B1   : Bytes; B2 : Bytes)
+     (File : Rows.File_Row; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big;
+      B1   : Byte_Array; B2 : Byte_Array)
    is
       pragma Unreferenced (File, F, N, B1);
    begin
@@ -30,8 +30,8 @@ package body Lw.Container_Frames is
    end Head_Below;
 
    procedure Header_Below
-     (File : Rows.File_Row; Devs : Deviation_Table; Pool : Bytes; Files : File_Devs; F : Frame; N : Big;
-      B1   : Bytes; B2 : Bytes)
+     (File : Rows.File_Row; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big;
+      B1   : Byte_Array; B2 : Byte_Array)
    is
       pragma Unreferenced (File, F, N, B1);
    begin
@@ -46,8 +46,8 @@ package body Lw.Container_Frames is
    end Header_Below;
 
    procedure Section_Below
-     (Devs : Deviation_Table; Pool : Bytes; Gap : Words; SR : Words; Lens : Words; R : Big; P : Big; B1 : Bytes;
-      B2   : Bytes)
+     (Devs : Deviation_Array; Pool : Byte_Array; Gap : U32_Array; SR : U32_Array; Lens : U32_Array; R : Big; P : Big; B1 : Byte_Array;
+      B2   : Byte_Array)
    is
       pragma Unreferenced (P, B1);
    begin
@@ -60,17 +60,17 @@ package body Lw.Container_Frames is
    end Section_Below;
 
    procedure Data_Below
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Lens     : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
       K        : Big;
       P        : Big;
-      B1       : Bytes;
-      B2       : Bytes)
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
       pragma Unreferenced (Sections);
    begin
@@ -82,7 +82,7 @@ package body Lw.Container_Frames is
    end Data_Below;
 
    procedure Info_Head_Below
-     (Devs : Deviation_Table; Pool : Bytes; Files : File_Devs; F : Frame; N : Big; B1 : Bytes; B2 : Bytes)
+     (Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big; B1 : Byte_Array; B2 : Byte_Array)
    is
       pragma Unreferenced (N);
    begin
@@ -100,7 +100,7 @@ package body Lw.Container_Frames is
       end if;
    end Info_Head_Below;
 
-   procedure Entries_Below (Sections : Section_Table; Firsts : Words; F : Frame; M : Big; B1 : Bytes; B2 : Bytes) is
+   procedure Entries_Below (Sections : Section_Array; Firsts : U32_Array; F : Frame; M : Big; B1 : Byte_Array; B2 : Byte_Array) is
    begin
       for Bk in 0 .. M - 1 loop
          pragma Assert (Firsts (Bk) < Firsts (Bk + 1) and then Big (Firsts (Bk + 1)) <= Sections'Length);
@@ -114,10 +114,10 @@ package body Lw.Container_Frames is
       end loop;
    end Entries_Below;
 
-   procedure Entries_Snoc (Sections : Section_Table; Firsts : Words; F : Frame; M : Big; B : Bytes) is null;
+   procedure Entries_Snoc (Sections : Section_Array; Firsts : U32_Array; F : Frame; M : Big; B : Byte_Array) is null;
 
    procedure Descriptor_Below
-     (Devs : Deviation_Table; Pool : Bytes; V : U32; At_Offset : Big; P : Big; B1 : Bytes; B2 : Bytes)
+     (Devs : Deviation_Array; Pool : Byte_Array; V : U32; At_Offset : Big; P : Big; B1 : Byte_Array; B2 : Byte_Array)
    is
    begin
       if V /= None then
@@ -128,17 +128,17 @@ package body Lw.Container_Frames is
    end Descriptor_Below;
 
    procedure Descriptors_Below
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      Offsets  : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
       M        : Big;
-      B1       : Bytes;
-      B2       : Bytes)
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
       P : constant Big := Desc_At (F, M);
    begin
@@ -157,20 +157,20 @@ package body Lw.Container_Frames is
    end Descriptors_Below;
 
    procedure Descriptors_Snoc
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      Offsets  : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
       M        : Big;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
    procedure Name_Below
-     (Sections : Section_Table; Pool : Bytes; Offsets : Words; F : Frame; R : Big; P : Big; B1 : Bytes; B2 : Bytes)
+     (Sections : Section_Array; Pool : Byte_Array; Offsets : U32_Array; F : Frame; R : Big; P : Big; B1 : Byte_Array; B2 : Byte_Array)
    is
       pragma Unreferenced (P, B1);
    begin
@@ -179,15 +179,15 @@ package body Lw.Container_Frames is
    end Name_Below;
 
    procedure Names_Below
-     (Sections : Section_Table;
-      Pool     : Bytes;
-      By_Name  : Words;
-      Offsets  : Words;
+     (Sections : Section_Array;
+      Pool     : Byte_Array;
+      By_Name  : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
       M        : Big;
       P        : Big;
-      B1       : Bytes;
-      B2       : Bytes)
+      B1       : Byte_Array;
+      B2       : Byte_Array)
    is
    begin
       for K in 0 .. M - 1 loop
@@ -197,37 +197,37 @@ package body Lw.Container_Frames is
       end loop;
    end Names_Below;
 
-   procedure Entries_Whole (Sections : Section_Table; Firsts : Words; F : Frame; B : Bytes) is null;
+   procedure Entries_Whole (Sections : Section_Array; Firsts : U32_Array; F : Frame; B : Byte_Array) is null;
 
    procedure Descriptors_Whole
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      Offsets  : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
    procedure Names_Whole
-     (Sections : Section_Table; Pool : Bytes; By_Name : Words; Offsets : Words; F : Frame; P : Big; B : Bytes)
+     (Sections : Section_Array; Pool : Byte_Array; By_Name : U32_Array; Offsets : U32_Array; F : Frame; P : Big; B : Byte_Array)
    is null;
 
    function Info_Parts
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files    : File_Devs;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      Offsets  : Words;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
-      B        : Bytes) return Boolean
+      B        : Byte_Array) return Boolean
    is
    begin
       return Info_Head_Image (Devs, Pool, Files, F, Sections'Length, B)
@@ -238,19 +238,19 @@ package body Lw.Container_Frames is
    end Info_Parts;
 
    procedure Info_Pack
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files    : File_Devs;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      Offsets  : Words;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
       P        : Big;
-      B        : Bytes)
+      B        : Byte_Array)
    is
       pragma Unreferenced (Files);
    begin
@@ -261,21 +261,21 @@ package body Lw.Container_Frames is
 
    procedure Encodes_Pack
      (File     : Rows.File_Row;
-      Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+      Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files    : File_Devs;
-      Gap      : Words;
-      Word8    : Words;
-      Word16   : Words;
-      Order    : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      SR       : Words;
-      Lens     : Words;
-      Offsets  : Words;
+      Gap      : U32_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      Order    : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is null;
 
 end Lw.Container_Frames;

@@ -1,20 +1,22 @@
 package body Lw.Heap_Frame_State is
 
    function Framed
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      Items      : Item_Table;
+      Items      : Item_Array;
       Item_Count : Big;
-      Pool       : Bytes;
+      Pool       : Byte_Array;
       Pool_Len   : Big;
-      Scopes     : Words;
+      Scopes     : U32_Array;
       Depth      : Big;
-      Content    : Bytes;
+      Content    : Byte_Array;
       P          : Big)
       return Boolean
    is
-     (First >= 0 and then Count in First .. Records'Length and then Count <= Max_Rows
+     (Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Scopes'First = 0
+       and then Content'First = 0 and then First >= 0 and then Count in First .. Records'Length
+       and then Count <= Max_Rows
       and then Item_Count in 0 .. Items'Length and then Pool_Len in 0 .. Pool'Length
       and then Depth in 0 .. Scopes'Length and then Content'Length <= U32_Last and then P in 0 .. Content'Length
       and then P = Before (Records, First, Items, Count) + Pops_Len (Records, First, Count - 1, Count)
@@ -27,16 +29,16 @@ package body Lw.Heap_Frame_State is
       and then Refs (Records, First, Count, Item_Count, Pool_Len));
 
    procedure Framed_Bounds
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      Items      : Item_Table;
+      Items      : Item_Array;
       Item_Count : Big;
-      Pool       : Bytes;
+      Pool       : Byte_Array;
       Pool_Len   : Big;
-      Scopes     : Words;
+      Scopes     : U32_Array;
       Depth      : Big;
-      Content    : Bytes;
+      Content    : Byte_Array;
       P          : Big)
    is
    begin
@@ -44,14 +46,14 @@ package body Lw.Heap_Frame_State is
    end Framed_Bounds;
 
    procedure Framed_Start
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
-      Items      : Item_Table;
+      Items      : Item_Array;
       Item_Count : Big;
-      Pool       : Bytes;
+      Pool       : Byte_Array;
       Pool_Len   : Big;
-      Scopes     : Words;
-      Content    : Bytes)
+      Scopes     : U32_Array;
+      Content    : Byte_Array)
    is
       pragma Unreferenced (Item_Count, Pool, Pool_Len, Scopes, Content);
    begin
@@ -61,17 +63,17 @@ package body Lw.Heap_Frame_State is
    end Framed_Start;
 
    procedure Framed_Finish
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      I0         : Item_Table;
-      Items      : Item_Table;
+      I0         : Item_Array;
+      Items      : Item_Array;
       Item_Count : Big;
-      P0         : Bytes;
-      Pool       : Bytes;
+      P0         : Byte_Array;
+      Pool       : Byte_Array;
       PL0        : Big;
-      Scopes     : Words;
-      Content    : Bytes;
+      Scopes     : U32_Array;
+      Content    : Byte_Array;
       P          : Big;
       Has_Length : Boolean;
       Length_Dev : Span;
@@ -87,8 +89,8 @@ package body Lw.Heap_Frame_State is
         (Pops_Encode (Records, First, Count - 1, Count, Content, Before (Records, First, Items, Count)));
    end Framed_Finish;
 
-   procedure Ordered_Same (S1 : Words; S2 : Words; Depth : Big) with
-     Pre  => Ordered (S1, Depth) and then Depth <= S2'Length
+   procedure Ordered_Same (S1 : U32_Array; S2 : U32_Array; Depth : Big) with
+     Pre  => S1'First = 0 and then S2'First = 0 and then Ordered (S1, Depth) and then Depth <= S2'Length
        and then (for all D in 0 .. Depth - 1 => S2 (D) = S1 (D)),
      Post => Ordered (S2, Depth)
    is
@@ -100,20 +102,20 @@ package body Lw.Heap_Frame_State is
    end Ordered_Same;
 
    procedure After_Close
-     (R0         : Record_Table;
-      Records    : Record_Table;
+     (R0         : Record_Array;
+      Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      I0         : Item_Table;
-      Items      : Item_Table;
+      I0         : Item_Array;
+      Items      : Item_Array;
       Item_Count : Big;
-      P0         : Bytes;
-      Pool       : Bytes;
+      P0         : Byte_Array;
+      Pool       : Byte_Array;
       Pool_Len   : Big;
-      S0         : Words;
-      Scopes     : Words;
+      S0         : U32_Array;
+      Scopes     : U32_Array;
       Depth      : Big;
-      Content    : Bytes;
+      Content    : Byte_Array;
       P          : Big)
    is
       T     : constant Big := Big (Scopes (Depth));
@@ -149,8 +151,8 @@ package body Lw.Heap_Frame_State is
       pragma Assert (Top_Of (Scopes, Depth, First) = Inner (Records, First, Count - 1, Count));
    end After_Close;
 
-   procedure Ordered_Push (Scopes : Words; Depth : Big) with
-     Pre  => Ordered (Scopes, Depth) and then Depth < Scopes'Length
+   procedure Ordered_Push (Scopes : U32_Array; Depth : Big) with
+     Pre  => Scopes'First = 0 and then Ordered (Scopes, Depth) and then Depth < Scopes'Length
        and then (for all D in 0 .. Depth - 1 => Scopes (D) < Scopes (Depth)),
      Post => Ordered (Scopes, Depth + 1)
    is
@@ -161,23 +163,23 @@ package body Lw.Heap_Frame_State is
    end Ordered_Push;
 
    procedure After_Append
-     (R0         : Record_Table;
-      Records    : Record_Table;
+     (R0         : Record_Array;
+      Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      I0         : Item_Table;
-      Items      : Item_Table;
+      I0         : Item_Array;
+      Items      : Item_Array;
       IC0        : Big;
       Item_Count : Big;
-      P0         : Bytes;
-      Pool       : Bytes;
+      P0         : Byte_Array;
+      Pool       : Byte_Array;
       PL0        : Big;
       Pool_Len   : Big;
-      S0         : Words;
-      Scopes     : Words;
+      S0         : U32_Array;
+      Scopes     : U32_Array;
       D0         : Big;
       Depth      : Big;
-      Content    : Bytes;
+      Content    : Byte_Array;
       P          : Big;
       Advance    : Big)
    is
@@ -224,22 +226,22 @@ package body Lw.Heap_Frame_State is
    end After_Append;
 
    procedure After_Stop
-     (R0         : Record_Table;
-      Records    : Record_Table;
+     (R0         : Record_Array;
+      Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      I0         : Item_Table;
-      Items      : Item_Table;
+      I0         : Item_Array;
+      Items      : Item_Array;
       IC0        : Big;
       Item_Count : Big;
-      P0         : Bytes;
-      Pool       : Bytes;
+      P0         : Byte_Array;
+      Pool       : Byte_Array;
       PL0        : Big;
       Pool_Len   : Big;
-      S0         : Words;
-      Scopes     : Words;
+      S0         : U32_Array;
+      Scopes     : U32_Array;
       Depth      : Big;
-      Content    : Bytes;
+      Content    : Byte_Array;
       P          : Big)
    is
       pragma Unreferenced (P);
@@ -261,17 +263,17 @@ package body Lw.Heap_Frame_State is
    end After_Stop;
 
    procedure After_Unclose
-     (R0         : Record_Table;
-      Records    : Record_Table;
+     (R0         : Record_Array;
+      Records    : Record_Array;
       First      : Big;
       Count      : Big;
-      Items      : Item_Table;
+      Items      : Item_Array;
       Item_Count : Big;
-      Pool       : Bytes;
+      Pool       : Byte_Array;
       Pool_Len   : Big;
-      Scopes     : Words;
+      Scopes     : U32_Array;
       Depth      : Big;
-      Content    : Bytes;
+      Content    : Byte_Array;
       P          : Big)
    is
       pragma Unreferenced (P);
@@ -300,7 +302,7 @@ package body Lw.Heap_Frame_State is
    end After_Unclose;
 
    procedure Length_Pool
-     (Has_Length : Boolean; Length_Dev : Span; P0 : Bytes; Pool : Bytes; PL0 : Big; Content : Bytes)
+     (Has_Length : Boolean; Length_Dev : Span; P0 : Byte_Array; Pool : Byte_Array; PL0 : Big; Content : Byte_Array)
    is
       pragma Unreferenced (PL0, Content);
    begin

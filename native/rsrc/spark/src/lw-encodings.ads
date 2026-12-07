@@ -24,7 +24,7 @@ is
 
    No_Votes : constant Votes := (Any_High => False, Utf_8 => 0, Texts => [others => 0], Telling => [others => 0]);
 
-   procedure Add (V : in out Votes; Pool : Bytes; S : Span) with
+   procedure Add (V : in out Votes; Pool : Byte_Array; S : Span) with
      Pre => Pool'First = 0;
 
    procedure Verdict (V : Votes; E : out Encoding; B : out Basis);

@@ -20,9 +20,11 @@ is
       Pool       : Type_Pool_Row;
    end record;
 
-   function Type_Join (Sections : Section_Table; Pools : Pool_Table; Heap_Types : Heap_Types_Table) return Join;
+   function Type_Join (Sections : Section_Array; Pools : Pool_Array; Heap_Types : Heap_Types_Array) return Join with
+     Pre => Pools'First = 0 and then Heap_Types'First = 0;
 
-   function Resolve (J : Join; Words : Word_Table; Idx : U32) return U32;
+   function Resolve (J : Join; Words : Word_Array; Idx : U32) return U32 with
+     Pre => Words'First = 0;
 
    function Informative (O : Object_Row) return Boolean;
 
@@ -31,29 +33,32 @@ is
       Work    : Work_Array;
       Count   : Big;
       J       : Join;
-      Words   : Word_Table;
-      Types   : Type_Table)
+      Words   : Word_Array;
+      Types   : Type_Array)
    with
-     Pre => Objects'First = 0 and then Work'First = 0 and then Count in 0 .. Objects'Length
+     Pre => Words'First = 0 and then Types'First = 0 and then Objects'First = 0 and then Work'First = 0
+       and then Count in 0 .. Objects'Length
        and then Work'Length = Objects'Length;
 
    procedure Follow_Dco
      (Objects : in out Object_Row_Array;
       Work    : Work_Array;
       Stop    : Big;
-      Key     : Keys;
-      Order   : Words;
+      Key     : U64_Array;
+      Order   : U32_Array;
       Count   : Big)
    with
-     Pre => Objects'First = 0 and then Work'First = 0 and then Work'Length = Objects'Length
+     Pre => Key'First = 0 and then Order'First = 0 and then Objects'First = 0 and then Work'First = 0
+       and then Work'Length = Objects'Length
        and then Count in 0 .. Objects'Length and then Stop in 0 .. Count and then Ready (Key, Order, Count);
 
    procedure Produced (Objects : in out Object_Row_Array; Work : Work_Array; Count : Big) with
      Pre => Objects'First = 0 and then Work'First = 0 and then Work'Length = Objects'Length
        and then Count in 0 .. Objects'Length;
 
-   procedure Targets (Refs : in out Reference_Row_Array; Ref_Count : Big; Key : Keys; Order : Words; Count : Big)
+   procedure Targets (Refs : in out Reference_Row_Array; Ref_Count : Big; Key : U64_Array; Order : U32_Array; Count : Big)
    with
-     Pre => Refs'First = 0 and then Ref_Count in 0 .. Refs'Length and then Ready (Key, Order, Count);
+     Pre => Key'First = 0 and then Order'First = 0 and then Refs'First = 0 and then Ref_Count in 0 .. Refs'Length
+       and then Ready (Key, Order, Count);
 
 end Lw.Object_Types;

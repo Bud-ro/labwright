@@ -9,14 +9,15 @@ package body Lw.Png is
    Checksum_Len : constant := 4;
    Min_Chunk : constant := Data_At + Checksum_Len;
 
-   Vi_Chunk : constant Bytes := [16#6e#, 16#69#, 16#56#, 16#49#];
-   End_Chunk : constant Bytes := [16#49#, 16#45#, 16#4e#, 16#44#];
+   Vi_Chunk : constant Byte_Array := [16#6e#, 16#69#, 16#56#, 16#49#];
+   End_Chunk : constant Byte_Array := [16#49#, 16#45#, 16#4e#, 16#44#];
 
-   function Kind_Is (File : Bytes; At_Offset : Big; Kind : Bytes) return Boolean is
-     (for all I in Big range 0 .. Type_Len - 1 => File (At_Offset + I) = Kind (I))
+   function Kind_Is (File : Byte_Array; At_Offset : Big; Kind : Byte_Array) return Boolean is
+     (File'First = 0 and then Kind'First = 0
+       and then (for all I in Big range 0 .. Type_Len - 1 => File (At_Offset + I) = Kind (I)))
    with Pre => Kind'Length = Type_Len and then Fits (File'Length, At_Offset, Type_Len);
 
-   procedure Embedded (File : Bytes; Result : out Outcome; Start : out Big; Len : out Big) is
+   procedure Embedded (File : Byte_Array; Result : out Outcome; Start : out Big; Len : out Big) is
       At_Chunk    : Big := Signature'Length;
       Checksum_At : Big;
       Sum         : U32;

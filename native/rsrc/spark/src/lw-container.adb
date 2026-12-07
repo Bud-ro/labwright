@@ -4,8 +4,8 @@ with Lw.Sorting;
 
 package body Lw.Container is
 
-   function Word_At (Image : Bytes; At_Offset : Big) return Big is (Big (Be32 (Image, At_Offset))) with
-     Pre => Fits (Image'Length, At_Offset, Word), Post => Word_At'Result in 0 .. U32_Last;
+   function Word_At (Image : Byte_Array; At_Offset : Big) return Big is (Big (Be32 (Image, At_Offset))) with
+     Pre => Image'First = 0 and then Fits (Image'Length, At_Offset, Word), Post => Word_At'Result in 0 .. U32_Last;
 
    function Signed (Value : U32) return I32 is
      (if Value > U32 (I32'Last) then I32 (Big (Value) - 2 ** 32) else I32 (Value));
@@ -14,7 +14,7 @@ package body Lw.Container is
 
    Expected_Reserved : constant Reserved_Words := [0, 0, Reserved_Last_Value];
 
-   procedure Measure (Image : Bytes; Shape : out Layout; State : out Status) is
+   procedure Measure (Image : Byte_Array; Shape : out Layout; State : out Status) is
       Len      : constant Big := Image'Length;
       Io       : Big;
       Size       : Big;
@@ -68,9 +68,10 @@ package body Lw.Container is
    end Measure;
 
    procedure Check_Tags
-     (Image : Bytes; Io : Big; Size : Big; Bc : Big; Order : in out Words; Key : in out Keys; State : in out Status)
+     (Image : Byte_Array; Io : Big; Size : Big; Bc : Big; Order : in out U32_Array; Key : in out U64_Array; State : in out Status)
    with
-     Pre => Bc >= 1 and then Bc <= Order'Length and then Bc <= Key'Length and then Fits (Image'Length, Io, Size)
+     Pre => Image'First = 0 and then Order'First = 0 and then Key'First = 0 and then Bc >= 1
+       and then Bc <= Order'Length and then Bc <= Key'Length and then Fits (Image'Length, Io, Size)
        and then Entries + Bc * Entry_Size <= Size
    is
    begin
@@ -87,20 +88,22 @@ package body Lw.Container is
    end Check_Tags;
 
    procedure Read_Descriptors
-     (Image           : Bytes;
+     (Image           : Byte_Array;
       Shape           : Layout;
-      Sections        : in out Section_Table;
-      Stored_At       : in out Words;
-      Stored_Len      : in out Words;
-      Sec_Rel         : in out Words;
-      Name_At         : in out Words;
-      Deviations      : in out Deviation_Table;
+      Sections        : in out Section_Array;
+      Stored_At       : in out U32_Array;
+      Stored_Len      : in out U32_Array;
+      Sec_Rel         : in out U32_Array;
+      Name_At         : in out U32_Array;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
       State           : in out Status)
    with
-     Pre  => Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
+     Pre  => Image'First = 0 and then Sections'First = 0 and then Stored_At'First = 0 and then Stored_Len'First = 0
+       and then Sec_Rel'First = 0 and then Name_At'First = 0 and then Deviations'First = 0 and then Pool'First = 0
+       and then Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
        and then Fits (Image'Length, Shape.Info_Offset, Shape.Info_Size)
        and then Entries + Shape.Block_Count * Entry_Size <= Shape.Info_Size
        and then Shape.Info_Offset >= Data_Offset
@@ -183,21 +186,23 @@ package body Lw.Container is
    end Read_Descriptors;
 
    procedure Lay_Data
-     (Image           : Bytes;
+     (Image           : Byte_Array;
       Io              : Big;
-      Sections        : in out Section_Table;
-      Stored_At       : Words;
-      Stored_Len      : Words;
-      Sec_Rel         : Words;
-      Order           : in out Words;
-      Key             : in out Keys;
-      Deviations      : in out Deviation_Table;
+      Sections        : in out Section_Array;
+      Stored_At       : U32_Array;
+      Stored_Len      : U32_Array;
+      Sec_Rel         : U32_Array;
+      Order           : in out U32_Array;
+      Key             : in out U64_Array;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
       State           : in out Status)
    with
-     Pre  => Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
+     Pre  => Image'First = 0 and then Sections'First = 0 and then Stored_At'First = 0 and then Stored_Len'First = 0
+       and then Sec_Rel'First = 0 and then Order'First = 0 and then Key'First = 0 and then Deviations'First = 0
+       and then Pool'First = 0 and then Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
        and then Io in Data_Offset .. Image'Length
        and then Sections'Length = Stored_At'Length and then Sections'Length = Stored_Len'Length
        and then Sections'Length = Sec_Rel'Length and then Sections'Length <= Order'Length
@@ -259,18 +264,20 @@ package body Lw.Container is
    end Lay_Data;
 
    procedure Lay_Names
-     (Image    : Bytes;
+     (Image    : Byte_Array;
       Names_At : Big;
       Names_End : Big;
-      Sections : in out Section_Table;
-      Name_At  : Words;
-      Order    : in out Words;
-      Key      : in out Keys;
-      Pool     : in out Bytes;
+      Sections : in out Section_Array;
+      Name_At  : U32_Array;
+      Order    : in out U32_Array;
+      Key      : in out U64_Array;
+      Pool     : in out Byte_Array;
       Pool_Len : in out Length;
       State    : in out Status)
    with
-     Pre  => Pool_Len <= Pool'Length and then 0 <= Names_At and then Names_At <= Names_End
+     Pre  => Image'First = 0 and then Sections'First = 0 and then Name_At'First = 0 and then Order'First = 0
+       and then Key'First = 0 and then Pool'First = 0 and then Pool_Len <= Pool'Length and then 0 <= Names_At
+       and then Names_At <= Names_End
        and then Names_End <= Image'Length
        and then Sections'Length = Name_At'Length and then Sections'Length <= Order'Length
        and then Sections'Length <= Key'Length,
@@ -320,16 +327,17 @@ package body Lw.Container is
    end Lay_Names;
 
    procedure File_Deviations
-     (Image           : Bytes;
+     (Image           : Byte_Array;
       Io              : Big;
       Size              : Big;
-      Deviations      : in out Deviation_Table;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
       State           : in out Status)
    with
-     Pre  => Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
+     Pre  => Image'First = 0 and then Deviations'First = 0 and then Pool'First = 0
+       and then Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
        and then Io >= Data_Offset and then Size >= Entries and then Fits (Image'Length, Io, Size),
      Post => Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
    is
@@ -356,19 +364,19 @@ package body Lw.Container is
    end File_Deviations;
 
    procedure Read
-     (Image           : Bytes;
+     (Image           : Byte_Array;
       Wrap            : Wrapper;
       File            : out Rows.File_Row;
-      Sections        : in out Section_Table;
-      Stored_At       : in out Words;
-      Stored_Len      : in out Words;
-      Sec_Rel         : in out Words;
-      Name_At         : in out Words;
-      Order           : in out Words;
-      Key             : in out Keys;
-      Deviations      : in out Deviation_Table;
+      Sections        : in out Section_Array;
+      Stored_At       : in out U32_Array;
+      Stored_Len      : in out U32_Array;
+      Sec_Rel         : in out U32_Array;
+      Name_At         : in out U32_Array;
+      Order           : in out U32_Array;
+      Key             : in out U64_Array;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
       State           : out Status)
    is

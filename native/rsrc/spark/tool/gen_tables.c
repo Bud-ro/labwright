@@ -181,7 +181,7 @@ static void data_name(FILE *out, const lw_table_info *info) {
 }
 
 static void pool_literal(FILE *out, const uint8_t *pool, size_t len) {
-  fprintf(out, "   Pool_Len : constant := %zu;\n\n   subtype Pool_Block is Bytes (0 .. Pool_Len - 1);\n\n", len);
+  fprintf(out, "   Pool_Len : constant := %zu;\n\n   subtype Pool_Block is Byte_Array (0 .. Pool_Len - 1);\n\n", len);
   fputs("   Pool_Text : constant String (1 .. Pool_Len) :=\n     \"\"", out);
   size_t col = POOL_CHUNK;
   int open = 0;

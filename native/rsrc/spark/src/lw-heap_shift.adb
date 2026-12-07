@@ -2,14 +2,14 @@ with Lw.Heap_Stream_Lemmas; use Lw.Heap_Stream_Lemmas;
 
 package body Lw.Heap_Shift is
 
-   procedure Part (B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big; Len : Big; Offset : Big; N : Big) is
+   procedure Part (B1 : Byte_Array; A1 : Big; B2 : Byte_Array; A2 : Big; Len : Big; Offset : Big; N : Big) is
       pragma Unreferenced (Len);
    begin
       pragma Assert (for all X in 0 .. N - 1 => B1 (A1 + (Offset + X)) = B2 (A2 + (Offset + X)));
    end Part;
 
    procedure Length_Shift
-     (Has_Length : Boolean; Length_Dev : Span; Pool : Bytes; B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big; Len : Big)
+     (Has_Length : Boolean; Length_Dev : Span; Pool : Byte_Array; B1 : Byte_Array; A1 : Big; B2 : Byte_Array; A2 : Big; Len : Big)
    is
       pragma Unreferenced (Length_Dev, Pool, Len);
    begin
@@ -22,7 +22,7 @@ package body Lw.Heap_Shift is
    end Length_Shift;
 
    procedure Items_Shift
-     (Items : Item_Table; First : Big; Count : Big; B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big)
+     (Items : Item_Array; First : Big; Count : Big; B1 : Byte_Array; A1 : Big; B2 : Byte_Array; A2 : Big)
    is
       Head : Big;
    begin
@@ -38,7 +38,7 @@ package body Lw.Heap_Shift is
    end Items_Shift;
 
    procedure Encodes_Shift
-     (Rec : Record_Row; Items : Item_Table; Pool : Bytes; B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big)
+     (Rec : Record_Row; Items : Item_Array; Pool : Byte_Array; B1 : Byte_Array; A1 : Big; B2 : Byte_Array; A2 : Big)
    is
       N : Big;
    begin
@@ -85,7 +85,7 @@ package body Lw.Heap_Shift is
    end Encodes_Shift;
 
    procedure Pops_Shift
-     (Records : Record_Table; First : Big; J : Big; K : Big; B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big)
+     (Records : Record_Array; First : Big; J : Big; K : Big; B1 : Byte_Array; A1 : Big; B2 : Byte_Array; A2 : Big)
    is
    begin
       if J < First or else Live (Records (J), K) then
@@ -93,6 +93,7 @@ package body Lw.Heap_Shift is
       end if;
       if Closes (Records (J)) then
          pragma Assert (B2 (A2) = B1 (A1) and then B2 (A2 + 1) = B1 (A1 + 1));
+         pragma Assert (Pops_Len (Records, First, J, K) = Pair_Len + Pops_Len (Records, First, Up (Records, First, J), K));
          pragma Assert
            (Same (B1, A1 + Pair_Len, B2, A2 + Pair_Len, Pops_Len (Records, First, Up (Records, First, J), K)));
          Pops_Shift (Records, First, Up (Records, First, J), K, B1, A1 + Pair_Len, B2, A2 + Pair_Len);
@@ -102,8 +103,8 @@ package body Lw.Heap_Shift is
    end Pops_Shift;
 
    procedure Upto_Shift
-     (Records : Record_Table; First : Big; Items : Item_Table; Pool : Bytes; I : Big; B1 : Bytes; Base1 : Big;
-      B2      : Bytes; Base2 : Big)
+     (Records : Record_Array; First : Big; Items : Item_Array; Pool : Byte_Array; I : Big; B1 : Byte_Array; Base1 : Big;
+      B2      : Byte_Array; Base2 : Big)
    is
       Prior  : Big;
       Pops   : Big;
@@ -126,17 +127,17 @@ package body Lw.Heap_Shift is
    end Upto_Shift;
 
    procedure Heap_Shift
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Last       : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
       Tail       : Span;
-      B1         : Bytes;
+      B1         : Byte_Array;
       Base1      : Big;
-      B2         : Bytes;
+      B2         : Byte_Array;
       Base2      : Big;
       Len        : Big)
    is

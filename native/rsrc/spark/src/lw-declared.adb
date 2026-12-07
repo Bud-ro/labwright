@@ -243,7 +243,9 @@ package body Lw.Declared is
      (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Deviations : Deviation_Array; Pend_Row : U32_Array;
       Pools : Pool_Array; Faults : Fault_Array; Counts : Tables; Typed : Typed_Counts) return Boolean
    is
-     (Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pools'First = 0 and then Faults'First = 0 and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
+     (Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0
+       and then Pend_Row'First = 0 and then Pools'First = 0 and then Faults'First = 0
+       and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
       and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
       and then Counts.Pending_Count <= Pend_Row'Length
       and then Typed.Pools <= Pools'Length and then Typed.Faults <= Faults'Length);
@@ -265,7 +267,9 @@ package body Lw.Declared is
       Diff       : out Big;
       Same       : out Boolean)
    with
-     Pre => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0 and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Echo'First = 0 and then Fits (Pool'Length, Lo, Len) and then Len <= Echo'Length
+     Pre => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0
+       and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
+       and then Echo'First = 0 and then Fits (Pool'Length, Lo, Len) and then Len <= Echo'Length
    is
       S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
       No_Marks : Extent_Array (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
@@ -305,7 +309,10 @@ package body Lw.Declared is
       Own : Version_Context;
       R : Big)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Echo'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Faults'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then R in Sections'Range
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Echo'First = 0
+       and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0
+       and then Type_Dev'First = 0 and then Pools'First = 0 and then Faults'First = 0 and then Dropped'First = 0
+       and then Store'First = 0 and then Inner'First = 0 and then R in Sections'Range
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length
@@ -415,7 +422,10 @@ package body Lw.Declared is
       Row        : out Big;
       Fault      : out Boolean)
    with
-     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Lo in 0 .. U32_Last and then Data'Length <= U32_Last - Lo and then R in 0 .. U32_Last
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Lo in 0 .. U32_Last
+       and then Data'Length <= U32_Last - Lo and then R in 0 .. U32_Last
        and then Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Typed.Pools <= Pools'Length,
      Post => Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
@@ -496,7 +506,10 @@ package body Lw.Declared is
       Row        : out Big;
       Verdict    : out Decoded_As)
    with
-     Pre  => Pool'First = 0 and then Scratch'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Store'First = 0 and then R in 0 .. U32_Last and then Fits (Pool'Length, Lo, Len) and then Len <= Scratch'Length
+     Pre  => Pool'First = 0 and then Scratch'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Store'First = 0
+       and then R in 0 .. U32_Last and then Fits (Pool'Length, Lo, Len) and then Len <= Scratch'Length
        and then Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Typed.Pools <= Pools'Length,
      Post => Fits_Tables (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
@@ -589,7 +602,9 @@ package body Lw.Declared is
       Steps : in out Step_Count;
       R : Big)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then R in Sections'Range
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0
+       and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0
+       and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then R in Sections'Range
        and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
@@ -695,7 +710,9 @@ package body Lw.Declared is
       State : in out Status;
       Own : Version_Context)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Echo'First = 0 and then Type_Dev'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Echo'First = 0
+       and then Type_Dev'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0
+       and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Typed.Opaques <= Opaques'Length,
      Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Typed.Opaques = Typed'Old.Opaques
@@ -770,7 +787,10 @@ package body Lw.Declared is
       Steps : in out Step_Count;
       R : Big)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Maps'First = 0 and then Entries'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then R in Sections'Range
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0
+       and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0
+       and then Maps'First = 0 and then Entries'First = 0 and then Dropped'First = 0 and then Store'First = 0
+       and then R in Sections'Range
        and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
@@ -881,7 +901,10 @@ package body Lw.Declared is
       Own : Version_Context;
       Steps : in out Step_Count)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Maps'First = 0 and then Entries'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0
+       and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0
+       and then Maps'First = 0 and then Entries'First = 0 and then Dropped'First = 0 and then Store'First = 0
+       and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
      Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
@@ -926,7 +949,10 @@ package body Lw.Declared is
       Own : Version_Context;
       Steps : Step_Count)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0 and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0
+       and then Echo'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0
+       and then Dropped'First = 0 and then Store'First = 0 and then Inner'First = 0
+       and then Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
        and then Pend_At'Length = Pend_Row'Length and then Pend_End'Length = Pend_Row'Length
        and then Typed.Opaques <= Opaques'Length,
      Post => Within (Types, Words, Texts, Deviations, Pend_Row, Pools, Faults, Counts, Typed)
@@ -950,7 +976,8 @@ package body Lw.Declared is
       Renumber : in out U32_Array;
       Live     : in out Length)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Dropped'First = 0 and then Renumber'First = 0 and then Live <= Opaques'Length and then Live <= Dropped'Length and then Live <= Renumber'Length,
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Dropped'First = 0 and then Renumber'First = 0
+       and then Live <= Opaques'Length and then Live <= Dropped'Length and then Live <= Renumber'Length,
      Post => Live <= Live'Old
    is
       Kept : Big := 0;

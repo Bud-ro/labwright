@@ -15,7 +15,7 @@ package body Lw.Node_Paths is
    Printable_First : constant U8 := 16#20#;
    Printable_End : constant U8 := 16#7f#;
 
-   function Library_Path (Records : Record_Table; Pool : Bytes; Rec_Row : U32) return Span is
+   function Library_Path (Records : Record_Array; Pool : Byte_Array; Rec_Row : U32) return Span is
       At_Byte : Big;
       Len     : Big;
       Stop    : Big;
@@ -53,7 +53,7 @@ package body Lw.Node_Paths is
      (In_Diagram (Objects, R) and then Of_Class (Objects (R).Class_Code, Call_Library)
       and then Objects (R).Role = Code (Node_Role));
 
-   function Component_Count (Pool : Bytes; S : Span) return Length is
+   function Component_Count (Pool : Byte_Array; S : Span) return Length is
       At_Byte : constant Big := Big (S.First);
       Len     : constant Big := Big (S.Len);
       Pos     : Big := Components_At;
@@ -75,7 +75,7 @@ package body Lw.Node_Paths is
       return N;
    end Component_Count;
 
-   function Count_Parts (Records : Record_Table; Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array)
+   function Count_Parts (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array)
       return Length
    is
       N    : Length := 0;
@@ -98,8 +98,8 @@ package body Lw.Node_Paths is
    end Count_Parts;
 
    procedure Append_Parts
-     (Records : Record_Table;
-      Pool    : Bytes;
+     (Records : Record_Array;
+      Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : Facts_Array;
       Texts   : in out Text_Array;

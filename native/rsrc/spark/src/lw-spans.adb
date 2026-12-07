@@ -1,6 +1,6 @@
 package body Lw.Spans is
 
-   function Trimmed (Pool : Bytes; S : Span) return Span is
+   function Trimmed (Pool : Byte_Array; S : Span) return Span is
       Low   : constant Length := Big (S.First);
       High  : constant Length := Big (S.First) + Big (S.Len);
       First : Length := Low;

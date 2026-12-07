@@ -2,9 +2,9 @@
 package body Lw.Build is
 
    procedure Add_Bytes
-     (Pool     : in out Bytes;
+     (Pool     : in out Byte_Array;
       Pool_Len : in out Length;
-      Source   : Bytes;
+      Source   : Byte_Array;
       From     : Big;
       Count    : Big;
       Result   : out Span;
@@ -29,13 +29,13 @@ package body Lw.Build is
    end Add_Bytes;
 
    procedure Deviate
-     (Deviations      : in out Deviation_Table;
+     (Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
       Broken          : Deviation_Rule;
       Row             : U32;
-      Source          : Bytes;
+      Source          : Byte_Array;
       From            : Big;
       Count           : Big;
       State           : in out Status)

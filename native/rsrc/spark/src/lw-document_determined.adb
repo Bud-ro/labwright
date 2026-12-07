@@ -5,24 +5,24 @@ with Lw.Container_Determined; use Lw.Container_Determined;
 package body Lw.Document_Determined is
 
    procedure Body_Same
-     (Sections  : Section_Table;
-      Devs      : Deviation_Table;
-      Pool      : Bytes;
-      Heaps     : Heap_Table;
-      Records   : Record_Table;
-      Items     : Item_Table;
-      Opaques   : Opaque_Table;
-      Ext       : Bytes;
-      Ext_At    : Words;
-      Ext_Len   : Words;
-      SR1       : Words;
-      Lens1     : Words;
-      Heap_Dev1 : Words;
-      B1        : Bytes;
-      SR2       : Words;
-      Lens2     : Words;
-      Heap_Dev2 : Words;
-      B2        : Bytes;
+     (Sections  : Section_Array;
+      Devs      : Deviation_Array;
+      Pool      : Byte_Array;
+      Heaps     : Heap_Array;
+      Records   : Record_Array;
+      Items     : Item_Array;
+      Opaques   : Opaque_Array;
+      Ext       : Byte_Array;
+      Ext_At    : U32_Array;
+      Ext_Len   : U32_Array;
+      SR1       : U32_Array;
+      Lens1     : U32_Array;
+      Heap_Dev1 : U32_Array;
+      B1        : Byte_Array;
+      SR2       : U32_Array;
+      Lens2     : U32_Array;
+      Heap_Dev2 : U32_Array;
+      B2        : Byte_Array;
       R         : Big)
    is
       pragma Unreferenced (Opaques, Ext, Ext_At);
@@ -39,24 +39,24 @@ package body Lw.Document_Determined is
    end Body_Same;
 
    procedure Bodies_Same
-     (Sections  : Section_Table;
-      Devs      : Deviation_Table;
-      Pool      : Bytes;
-      Heaps     : Heap_Table;
-      Records   : Record_Table;
-      Items     : Item_Table;
-      Opaques   : Opaque_Table;
-      Ext       : Bytes;
-      Ext_At    : Words;
-      Ext_Len   : Words;
-      SR1       : Words;
-      Lens1     : Words;
-      Heap_Dev1 : Words;
-      B1        : Bytes;
-      SR2       : Words;
-      Lens2     : Words;
-      Heap_Dev2 : Words;
-      B2        : Bytes)
+     (Sections  : Section_Array;
+      Devs      : Deviation_Array;
+      Pool      : Byte_Array;
+      Heaps     : Heap_Array;
+      Records   : Record_Array;
+      Items     : Item_Array;
+      Opaques   : Opaque_Array;
+      Ext       : Byte_Array;
+      Ext_At    : U32_Array;
+      Ext_Len   : U32_Array;
+      SR1       : U32_Array;
+      Lens1     : U32_Array;
+      Heap_Dev1 : U32_Array;
+      B1        : Byte_Array;
+      SR2       : U32_Array;
+      Lens2     : U32_Array;
+      Heap_Dev2 : U32_Array;
+      B2        : Byte_Array)
    is
    begin
       for H in Heaps'Range loop
@@ -76,8 +76,8 @@ package body Lw.Document_Determined is
    end Bodies_Same;
 
    procedure Sources_At
-     (Sections : Section_Table; SR1 : Words; Lens1 : Words; B1 : Bytes; SR2 : Words; Lens2 : Words; B2 : Bytes;
-      Src_At   : in out Words)
+     (Sections : Section_Array; SR1 : U32_Array; Lens1 : U32_Array; B1 : Byte_Array; SR2 : U32_Array; Lens2 : U32_Array; B2 : Byte_Array;
+      Src_At   : in out U32_Array)
    is
       pragma Unreferenced (Lens1, B1, SR2, Lens2, B2);
    begin
@@ -89,44 +89,44 @@ package body Lw.Document_Determined is
 
    procedure Document_Determined
      (File       : Rows.File_Row;
-      Sections   : Section_Table;
-      Devs       : Deviation_Table;
-      Pool       : Bytes;
-      Heaps      : Heap_Table;
-      Records    : Record_Table;
-      Items      : Item_Table;
-      Opaques    : Opaque_Table;
-      Ext        : Bytes;
-      Ext_At     : Words;
-      Ext_Len    : Words;
+      Sections   : Section_Array;
+      Devs       : Deviation_Array;
+      Pool       : Byte_Array;
+      Heaps      : Heap_Array;
+      Records    : Record_Array;
+      Items      : Item_Array;
+      Opaques    : Opaque_Array;
+      Ext        : Byte_Array;
+      Ext_At     : U32_Array;
+      Ext_Len    : U32_Array;
       Files1     : File_Devs;
-      Gap1       : Words;
-      W8_1       : Words;
-      W16_1      : Words;
-      Order1     : Words;
-      By_Name1   : Words;
-      Firsts1    : Words;
-      SR1        : Words;
-      Lens1      : Words;
-      Off1       : Words;
+      Gap1       : U32_Array;
+      W8_1       : U32_Array;
+      W16_1      : U32_Array;
+      Order1     : U32_Array;
+      By_Name1   : U32_Array;
+      Firsts1    : U32_Array;
+      SR1        : U32_Array;
+      Lens1      : U32_Array;
+      Off1       : U32_Array;
       F1         : Frame;
-      Heap_Dev1  : Words;
-      B1         : Bytes;
+      Heap_Dev1  : U32_Array;
+      B1         : Byte_Array;
       Files2     : File_Devs;
-      Gap2       : Words;
-      W8_2       : Words;
-      W16_2      : Words;
-      Order2     : Words;
-      By_Name2   : Words;
-      Firsts2    : Words;
-      SR2        : Words;
-      Lens2      : Words;
-      Off2       : Words;
+      Gap2       : U32_Array;
+      W8_2       : U32_Array;
+      W16_2      : U32_Array;
+      Order2     : U32_Array;
+      By_Name2   : U32_Array;
+      Firsts2    : U32_Array;
+      SR2        : U32_Array;
+      Lens2      : U32_Array;
+      Off2       : U32_Array;
       F2         : Frame;
-      Heap_Dev2  : Words;
-      B2         : Bytes)
+      Heap_Dev2  : U32_Array;
+      B2         : Byte_Array)
    is
-      Src_At : Words (0 .. Big (Sections'Length) - 1) := [others => 0];
+      Src_At : U32_Array (0 .. Big (Sections'Length) - 1) := [others => 0];
    begin
       Bodies_Same
         (Sections, Devs, Pool, Heaps, Records, Items, Opaques, Ext, Ext_At, Ext_Len, SR1, Lens1, Heap_Dev1, B1, SR2,

@@ -47,7 +47,12 @@ is
       Typed      : in out Typed_Counts;
       State      : in out Status)
    with
-     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0 and then Echo'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0 and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Maps'First = 0 and then Entries'First = 0 and then Faults'First = 0 and then Dropped'First = 0 and then Renumber'First = 0 and then Store'First = 0 and then Inner'First = 0 and then Pool'Length <= U32_Last
+     Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0
+       and then Echo'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Maps'First = 0
+       and then Entries'First = 0 and then Faults'First = 0 and then Dropped'First = 0 and then Renumber'First = 0
+       and then Store'First = 0 and then Inner'First = 0 and then Pool'Length <= U32_Last
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
@@ -76,7 +81,9 @@ is
       Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0 and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Target'First = 0 and then Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0
+       and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
+       and then Target'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
    procedure Extents
@@ -95,7 +102,10 @@ is
       Count      : in out Big;
       Ok         : out Boolean)
    with
-     Pre  => Sections'First = 0 and then Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0 and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sec_At'First = 0 and then Marks'First = 0 and then Count in 0 .. Marks'Length,
+     Pre  => Sections'First = 0 and then Pool'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Store'First = 0 and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0
+       and then Pools'First = 0 and then Sec_At'First = 0 and then Marks'First = 0
+       and then Count in 0 .. Marks'Length,
      Post => Count in 0 .. Marks'Length;
 
 end Lw.Declared;

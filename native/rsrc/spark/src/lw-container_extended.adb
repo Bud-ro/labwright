@@ -3,7 +3,7 @@ with Lw.Container; use Lw.Container;
 package body Lw.Container_Extended is
 
    procedure Match_Extended
-     (Devs1 : Deviation_Table; Pool1 : Bytes; Devs2 : Deviation_Table; Pool2 : Bytes; R : Deviation_Rule;
+     (Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array; R : Deviation_Rule;
       Row   : Big; V : U32)
    is
    begin
@@ -21,14 +21,14 @@ package body Lw.Container_Extended is
       pragma Assert (Dev_Fits (Devs2, Pool2, V));
    end Match_Extended;
 
-   procedure Same_Extended (B : Bytes; At_Offset : Big; Pool1 : Bytes; Pool2 : Bytes; From : Big; Len : Big) is
+   procedure Same_Extended (B : Byte_Array; At_Offset : Big; Pool1 : Byte_Array; Pool2 : Byte_Array; From : Big; Len : Big) is
    begin
       pragma Assert (Same (B, At_Offset, Pool1, From, Len));
       pragma Assert (for all I in 0 .. Len - 1 => Pool2 (From + I) = Pool1 (From + I));
    end Same_Extended;
 
    procedure Bytes_Extended
-     (Devs1 : Deviation_Table; Pool1 : Bytes; Devs2 : Deviation_Table; Pool2 : Bytes; V : U32; B : Bytes;
+     (Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array; V : U32; B : Byte_Array;
       At_Offset : Big)
    is
    begin
@@ -43,8 +43,8 @@ package body Lw.Container_Extended is
    end Bytes_Extended;
 
    procedure Rows_Extended
-     (Devs1 : Deviation_Table; Pool1 : Bytes; Devs2 : Deviation_Table; Pool2 : Bytes; R : Deviation_Rule;
-      Idx   : Words; N : Big)
+     (Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array; R : Deviation_Rule;
+      Idx   : U32_Array; N : Big)
    is
    begin
       for S in 0 .. N - 1 loop
@@ -57,7 +57,7 @@ package body Lw.Container_Extended is
    end Rows_Extended;
 
    procedure Files_Extended
-     (Devs1 : Deviation_Table; Pool1 : Bytes; Devs2 : Deviation_Table; Pool2 : Bytes; Files : File_Devs)
+     (Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array; Files : File_Devs)
    is
    begin
       for R in File_Rule loop
@@ -70,16 +70,16 @@ package body Lw.Container_Extended is
    end Files_Extended;
 
    procedure Data_Extended
-     (Sections : Section_Table;
-      Devs1    : Deviation_Table;
-      Pool1    : Bytes;
-      Devs2    : Deviation_Table;
-      Pool2    : Bytes;
-      Order    : Words;
-      Gap      : Words;
-      SR       : Words;
-      Lens     : Words;
-      B        : Bytes)
+     (Sections : Section_Array;
+      Devs1    : Deviation_Array;
+      Pool1    : Byte_Array;
+      Devs2    : Deviation_Array;
+      Pool2    : Byte_Array;
+      Order    : U32_Array;
+      Gap      : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
+      B        : Byte_Array)
    is
       R : Big;
    begin
@@ -97,17 +97,17 @@ package body Lw.Container_Extended is
    end Data_Extended;
 
    procedure Descriptors_Extended
-     (Sections : Section_Table;
-      Devs1    : Deviation_Table;
-      Pool1    : Bytes;
-      Devs2    : Deviation_Table;
-      Pool2    : Bytes;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      Off      : Words;
+     (Sections : Section_Array;
+      Devs1    : Deviation_Array;
+      Pool1    : Byte_Array;
+      Devs2    : Deviation_Array;
+      Pool2    : Byte_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      Off      : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is
    begin
       pragma Assert (Descriptors_Image (Sections, Devs1, Pool1, Word8, Word16, SR, Off, F, B));
@@ -128,15 +128,15 @@ package body Lw.Container_Extended is
    end Descriptors_Extended;
 
    procedure Names_Extended
-     (Sections : Section_Table;
-      Devs1    : Deviation_Table;
-      Pool1    : Bytes;
-      Devs2    : Deviation_Table;
-      Pool2    : Bytes;
-      By_Name  : Words;
-      Off      : Words;
+     (Sections : Section_Array;
+      Devs1    : Deviation_Array;
+      Pool1    : Byte_Array;
+      Devs2    : Deviation_Array;
+      Pool2    : Byte_Array;
+      By_Name  : U32_Array;
+      Off      : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is
       R : Big;
    begin
@@ -155,14 +155,14 @@ package body Lw.Container_Extended is
 
    procedure Header_Extended
      (File  : Rows.File_Row;
-      Devs1 : Deviation_Table;
-      Pool1 : Bytes;
-      Devs2 : Deviation_Table;
-      Pool2 : Bytes;
+      Devs1 : Deviation_Array;
+      Pool1 : Byte_Array;
+      Devs2 : Deviation_Array;
+      Pool2 : Byte_Array;
       Files : File_Devs;
       F     : Frame;
       N     : Big;
-      B     : Bytes)
+      B     : Byte_Array)
    is
    begin
       pragma Assert (Header_Image (File, Devs1, Pool1, Files, F, N, B));
@@ -184,21 +184,21 @@ package body Lw.Container_Extended is
    end Header_Extended;
 
    procedure Laid_Out_Extended
-     (Sections : Section_Table;
-      Devs1    : Deviation_Table;
-      Pool1    : Bytes;
-      Devs2    : Deviation_Table;
-      Pool2    : Bytes;
+     (Sections : Section_Array;
+      Devs1    : Deviation_Array;
+      Pool1    : Byte_Array;
+      Devs2    : Deviation_Array;
+      Pool2    : Byte_Array;
       Files    : File_Devs;
-      Gap      : Words;
-      Word8    : Words;
-      Word16   : Words;
-      Order    : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      SR       : Words;
-      Lens     : Words;
-      Off      : Words;
+      Gap      : U32_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      Order    : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
+      Off      : U32_Array;
       F        : Frame)
    is
       N : constant Big := Sections'Length;
@@ -216,23 +216,23 @@ package body Lw.Container_Extended is
 
    procedure Container_Extended
      (File     : Rows.File_Row;
-      Sections : Section_Table;
-      Devs1    : Deviation_Table;
-      Pool1    : Bytes;
-      Devs2    : Deviation_Table;
-      Pool2    : Bytes;
+      Sections : Section_Array;
+      Devs1    : Deviation_Array;
+      Pool1    : Byte_Array;
+      Devs2    : Deviation_Array;
+      Pool2    : Byte_Array;
       Files    : File_Devs;
-      Gap      : Words;
-      Word8    : Words;
-      Word16   : Words;
-      Order    : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      SR       : Words;
-      Lens     : Words;
-      Off      : Words;
+      Gap      : U32_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      Order    : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      SR       : U32_Array;
+      Lens     : U32_Array;
+      Off      : U32_Array;
       F        : Frame;
-      B        : Bytes)
+      B        : Byte_Array)
    is
       N : constant Big := Sections'Length;
    begin

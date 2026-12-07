@@ -16,13 +16,13 @@ is
    end record;
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Types      : Type_Table;
-      Words      : Word_Table;
-      Pools      : Pool_Table;
+      Types      : Type_Array;
+      Words      : Word_Array;
+      Pools      : Pool_Array;
       Elements   : in out Constant_Row_Array;
       Dims       : in out Word_Array;
       Parts      : in out Text_Array;
@@ -32,12 +32,13 @@ is
       Parts_Base : Length;
       N          : out Constant_Counts)
    with
-     Pre  => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0
+     Pre  => Records'First = 0 and then Types'First = 0 and then Words'First = 0 and then Pool'First = 0
+       and then Objects'First = 0 and then Facts'First = 0
        and then Facts'Length = Objects'Length and then Elements'First = 0 and then Dims'First = 0
        and then Parts'First = 0 and then Rows'First = 0 and then Dims_Out'First = 0 and then Parts_Out'First = 0,
      Post => N.Rows <= Rows'Length and then N.Dims <= Dims_Out'Length and then N.Parts <= Parts_Out'Length;
 
-   function Valid_Items (Pool : Bytes; At_Offset : Big; Len : Big) return Boolean with
-     Pre => Fits (Pool'Length, At_Offset, Len);
+   function Valid_Items (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, Len);
 
 end Lw.Constants;

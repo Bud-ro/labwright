@@ -9,18 +9,18 @@ package body Lw.Typed_Validate is
    Section_Body_Field : constant := 7;
 
    procedure Check
-     (Sections   : Section_Table;
-      Deviations : Deviation_Table;
-      Type_Rows  : Type_Table;
-      Word_Rows  : Word_Table;
-      Text_Rows  : Text_Table;
-      Pools      : Pool_Table;
-      Maps       : Map_Table;
-      Entry_Rows : Entry_Table;
-      Heap_Types : Heap_Types_Table;
-      Pool       : Bytes;
-      Owned      : in out Bytes;
-      Type_Dev   : in out Words;
+     (Sections   : Section_Array;
+      Deviations : Deviation_Array;
+      Type_Rows  : Type_Array;
+      Word_Rows  : Word_Array;
+      Text_Rows  : Text_Array;
+      Pools      : Pool_Array;
+      Maps       : Map_Array;
+      Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array;
+      Pool       : Byte_Array;
+      Owned      : in out Byte_Array;
+      Type_Dev   : in out U32_Array;
       Refused    : out Boolean;
       Why        : out Refusal)
    is
@@ -32,8 +32,8 @@ package body Lw.Typed_Validate is
       Row    : Big;
       T      : Type_Row;
       M      : Type_Map_Row;
-      No_Marks : Extent_Table (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
-      No_Bytes : Bytes (0 .. 0) := [0];
+      No_Marks : Extent_Array (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+      No_Bytes : Byte_Array (0 .. 0) := [0];
       Encoder  : Sink;
    begin
       Refused := True;

@@ -43,7 +43,7 @@ package body Lw.Structures is
    function Bound_Of (Raw : U32) return Bound is
      (if Raw = Bound_Value (Inclusive) then Inclusive elsif Raw = Bound_Value (Open) then Open else Single);
 
-   procedure Push_Frame (Frame_List : in out Lw.Words; Count : in out Length; R : Index; Failed : in out Boolean) with
+   procedure Push_Frame (Frame_List : in out U32_Array; Count : in out Length; R : Index; Failed : in out Boolean) with
      Pre  => Frame_List'First = 0 and then Count <= Frame_List'Length,
      Post => Count <= Frame_List'Length
    is
@@ -57,7 +57,7 @@ package body Lw.Structures is
    end Push_Frame;
 
    procedure Frames_Within
-     (Objects : Object_Row_Array; R : Big; Frame_List : in out Lw.Words; Count : in out Length;
+     (Objects : Object_Row_Array; R : Big; Frame_List : in out U32_Array; Count : in out Length;
       Failed  : in out Boolean)
    with
      Pre  => Has_Row (Objects, R) and then Frame_List'First = 0 and then Count <= Frame_List'Length,
@@ -77,7 +77,7 @@ package body Lw.Structures is
    end Frames_Within;
 
    procedure Collect_Frames
-     (Objects : Object_Row_Array; R : Big; Frame_List : in out Lw.Words; Count : out Length; Failed : in out Boolean)
+     (Objects : Object_Row_Array; R : Big; Frame_List : in out U32_Array; Count : out Length; Failed : in out Boolean)
    with
      Pre  => Has_Row (Objects, R) and then Frame_List'First = 0,
      Post => Count <= Frame_List'Length
@@ -101,7 +101,7 @@ package body Lw.Structures is
    end Collect_Frames;
 
    procedure Selector_Label
-     (Pool : Bytes; Objects : Object_Row_Array; R : Big; Label : out Span; Short : out U32)
+     (Pool : Byte_Array; Objects : Object_Row_Array; R : Big; Label : out Span; Short : out U32)
    with
      Pre => Has_Row (Objects, R) and then Pool'First = 0
    is
@@ -128,13 +128,13 @@ package body Lw.Structures is
    function Lower (B : U8) return U8 is
      (if B in Character'Pos ('A') .. Character'Pos ('Z') then B + (Character'Pos ('a') - Character'Pos ('A')) else B);
 
-   function Says_Disabled (Pool : Bytes; S : Span) return Boolean is
-     (Big (S.Len) = Disabled_Label'Length
+   function Says_Disabled (Pool : Byte_Array; S : Span) return Boolean is
+     (Pool'First = 0 and then Big (S.Len) = Disabled_Label'Length
       and then (for all K in 0 .. Big (S.Len) - 1 =>
                   Lower (Pool (Big (S.First) + K)) = Character'Pos (Disabled_Label (Positive (K + 1)))))
    with Pre => Pool'First = 0 and then Label_In (Pool, S);
 
-   function Shows_Disabled (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Boolean with
+   function Shows_Disabled (Pool : Byte_Array; Objects : Object_Row_Array; R : Big) return Boolean with
      Pre => Has_Row (Objects, R) and then Pool'First = 0
    is
       Stop : constant Big := Child_End (Objects, R);
@@ -215,7 +215,7 @@ package body Lw.Structures is
    end Frame_Ranges;
 
    procedure Add_Frames
-     (Frame_List : Lw.Words;
+     (Frame_List : U32_Array;
       Count      : Length;
       Srow       : U32;
       Sel        : Selector_Array;
@@ -229,7 +229,8 @@ package body Lw.Structures is
    with
      Pre  => Frame_List'First = 0 and then Count <= Frame_List'Length and then Sel'First = 0
        and then Sel_N <= Sel'Length and then Strings'First = 0 and then Str_N <= Strings'Length
-       and then Frame_Of'First = 0 and then Frames'First = 0 and then N.Frames <= Frames'Length and then Ranges'First = 0
+       and then Frame_Of'First = 0 and then Frames'First = 0 and then N.Frames <= Frames'Length
+         and then Ranges'First = 0
        and then N.Ranges <= Ranges'Length,
      Post => N.Frames <= Frames'Length and then N.Ranges <= Ranges'Length and then N.Structures = N.Structures'Old
    is
@@ -256,13 +257,13 @@ package body Lw.Structures is
    end Add_Frames;
 
    procedure One_Structure
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
       R          : Big;
       Kind       : Structure_Kind;
-      Frame_List : in out Lw.Words;
+      Frame_List : in out U32_Array;
       Sel        : in out Selector_Array;
       Strings    : in out Pool_String_Array;
       Frame_Of   : in out U32_Array;
@@ -271,8 +272,10 @@ package body Lw.Structures is
       Ranges     : in out Case_Range_Row_Array;
       N          : in out Structure_Counts)
    with
-     Pre  => Has_Row (Objects, R) and then Facts'First = 0 and then Facts'Length = Objects'Length
-       and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length and then Frame_List'First = 0 and then Sel'First = 0
+     Pre  => Records'First = 0 and then Pool'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
+       and then Facts'Length = Objects'Length
+       and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length and then Frame_List'First = 0
+         and then Sel'First = 0
        and then Strings'First = 0 and then Fits (N, Structures, Frames, Ranges),
      Post => Fits (N, Structures, Frames, Ranges)
    is
@@ -337,7 +340,8 @@ package body Lw.Structures is
       Frames   : in out Frame_Row_Array;
       N        : in out Structure_Counts)
    with
-     Pre  => Has_Row (Objects, R) and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length and then Frames'First = 0
+     Pre  => Has_Row (Objects, R) and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length
+       and then Frames'First = 0
        and then N.Frames <= Frames'Length,
      Post => N.Frames <= Frames'Length and then N.Ranges = N.Ranges'Old and then N.Structures = N.Structures'Old
    is
@@ -370,7 +374,8 @@ package body Lw.Structures is
       Frames   : in out Frame_Row_Array;
       N        : in out Structure_Counts)
    with
-     Pre  => Objects'First = 0 and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length and then Frames'First = 0
+     Pre  => Objects'First = 0 and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length
+       and then Frames'First = 0
        and then N.Frames <= Frames'Length,
      Post => N.Frames <= Frames'Length and then N.Ranges = N.Ranges'Old and then N.Structures = N.Structures'Old
    is
@@ -385,11 +390,11 @@ package body Lw.Structures is
    end Root_Frames;
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Frame_List : in out Lw.Words;
+      Frame_List : in out U32_Array;
       Sel        : in out Selector_Array;
       Strings    : in out Pool_String_Array;
       Frame_Of   : out U32_Array;

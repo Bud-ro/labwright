@@ -47,13 +47,14 @@ is
    function Role_Of (Objects : Object_Row_Array; R : Big) return U8 is (Objects (R).Role)
    with Pre => Has_Row (Objects, R);
 
-   function Label_In (Pool : Bytes; S : Span) return Boolean is (Fits (Pool'Length, Big (S.First), Big (S.Len)));
+   function Label_In (Pool : Byte_Array; S : Span) return Boolean is (Pool'First = 0
+     and then Fits (Pool'Length, Big (S.First), Big (S.Len)));
 
-   function Trimmed (Pool : Bytes; S : Span) return Span with
+   function Trimmed (Pool : Byte_Array; S : Span) return Span with
      Pre  => Pool'First = 0,
      Post => Label_In (Pool, Trimmed'Result);
 
-   function Trimmed_Label (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Span is
+   function Trimmed_Label (Pool : Byte_Array; Objects : Object_Row_Array; R : Big) return Span is
      (Trimmed (Pool, Objects (R).Label))
    with
      Pre  => Has_Row (Objects, R) and then Pool'First = 0,

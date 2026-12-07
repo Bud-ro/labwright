@@ -51,18 +51,19 @@ package body Lw.Link_Paths is
       end loop;
    end Names;
 
-   function Be16 (Pool : Bytes; At_Offset : Big) return Big is
+   function Be16 (Pool : Byte_Array; At_Offset : Big) return Big is
      (Big (Pool (At_Offset)) * Byte_Unit + Big (Pool (At_Offset + 1)))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, 2);
 
    procedure Decode
-     (Pool    : Bytes;
+     (Pool    : Byte_Array;
       S       : Span;
-      Texts   : in out Text_Table;
+      Texts   : in out Text_Array;
       Made    : in out Length;
       Base    : out Path_Base)
    with
-     Pre  => Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len)) and then Made <= Texts'Length,
+     Pre  => Texts'First = 0 and then Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len))
+       and then Made <= Texts'Length,
      Post => Made <= Texts'Length and then Made >= Made'Old
    is
       At_Offset : constant Big := Big (S.First);
@@ -95,8 +96,8 @@ package body Lw.Link_Paths is
       Base := (if Raw < Path_Base'Pos (Other_Base) then Path_Base'Val (Raw) else Other_Base);
    end Decode;
 
-   function Starts_Vi_Lib (Pool : Bytes; S : Span) return Boolean is
-     (Big (S.Len) >= Vi_Lib_Prefix'Length
+   function Starts_Vi_Lib (Pool : Byte_Array; S : Span) return Boolean is
+     (Pool'First = 0 and then Big (S.Len) >= Vi_Lib_Prefix'Length
       and then (for all K in Vi_Lib_Prefix'Range =>
                   Pool (Big (S.First) + Big (K - Vi_Lib_Prefix'First)) = Character'Pos (Vi_Lib_Prefix (K))))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len));
@@ -104,9 +105,9 @@ package body Lw.Link_Paths is
    procedure Paths
      (Links     : Link_Row_Array;
       Parts     : Link_Part_Row_Array;
-      Pool      : Bytes;
+      Pool      : Byte_Array;
       Out_Paths : in out Link_Path_Row_Array;
-      Texts     : in out Text_Table;
+      Texts     : in out Text_Array;
       Counts    : out Link_Counts)
    is
       First   : Length;

@@ -30,21 +30,24 @@ package body Lw.Data_Space is
    procedure Members_End
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       T          : Type_Row;
       Flags      : U32;
       Start      : Big;
       Finish     : out Big)
    with
-     Pre  => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Finish in 0 .. Data'Length
@@ -81,22 +84,25 @@ package body Lw.Data_Space is
    procedure Entry_Step
      (C          : Context;
       W          : in out Walk;
-      Data       : Bytes;
-      Pool       : Bytes;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       E          : Type_Map_Entry_Row;
       Indexed    : Boolean;
       Start      : Big;
       Next       : out Big;
       Has_Slot   : out Boolean)
    with
-     Pre  => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+     Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Ready (W) and then Start in 0 .. Data'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Next in 0 .. Data'Length
@@ -145,22 +151,22 @@ package body Lw.Data_Space is
    end Entry_Step;
 
    procedure Decode
-     (Data       : Bytes;
-      Pool       : Bytes;
+     (Data       : Byte_Array;
+      Pool       : Byte_Array;
       Base       : Length;
       Section    : U32;
       M          : Map_Context;
-      Entries    : Entry_Table;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Entries    : Entry_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Steps      : in out Step_Count;
-      Store      : in out Bytes;
+      Store      : in out Byte_Array;
       Where      : in out Region_Map;
       Row        : out Big;
       Stop_At    : out Big;
@@ -253,12 +259,12 @@ package body Lw.Data_Space is
 
    procedure Encode
      (Row    : Big;
-      Pool   : Bytes;
-      Store  : Bytes;
+      Pool   : Byte_Array;
+      Store  : Byte_Array;
       Where  : Region_Map;
       Base   : Big;
-      Target : in out Bytes;
-      Marks  : in out Extent_Table;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    is
       Writing_0   : constant Boolean := S.Writing;

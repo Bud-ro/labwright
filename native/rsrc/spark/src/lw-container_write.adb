@@ -2,7 +2,7 @@ with Lw.Octets; use Lw.Octets;
 
 package body Lw.Container_Write is
 
-   procedure Put_Dev (B : in out Bytes; Pos : in out Big; Devs : Deviation_Table; Pool : Bytes; V : U32; Ok : in out Boolean)
+   procedure Put_Dev (B : in out Byte_Array; Pos : in out Big; Devs : Deviation_Array; Pool : Byte_Array; V : U32; Ok : in out Boolean)
    is
    begin
       if Big (V) >= Devs'Length then
@@ -13,7 +13,7 @@ package body Lw.Container_Write is
    end Put_Dev;
 
    procedure Put_Optional
-     (B : in out Bytes; Pos : in out Big; Devs : Deviation_Table; Pool : Bytes; V : U32; Ok : in out Boolean)
+     (B : in out Byte_Array; Pos : in out Big; Devs : Deviation_Array; Pool : Byte_Array; V : U32; Ok : in out Boolean)
    is
    begin
       if V /= None then
@@ -23,8 +23,8 @@ package body Lw.Container_Write is
       end if;
    end Put_Optional;
 
-   procedure Put_Entry (B : in out Bytes; Pos : in out Big; Tag : U32; Count : U32; Rel : U32; Ok : in out Boolean) with
-     Pre  => Pos >= 0,
+   procedure Put_Entry (B : in out Byte_Array; Pos : in out Big; Tag : U32; Count : U32; Rel : U32; Ok : in out Boolean) with
+     Pre  => B'First = 0 and then Pos >= 0,
      Post => Wrote (B'Old, B, Ok'Old, Ok, Pos'Old, Pos, Entry_Size)
        and then (if Ok then
                    Word_Bytes (B, Pos'Old + Entry_Tag, Tag) and then Word_Bytes (B, Pos'Old + Entry_Count_Minus1, Count)
@@ -39,10 +39,10 @@ package body Lw.Container_Write is
    end Put_Entry;
 
    procedure Put_Descriptor
-     (B     : in out Bytes;
+     (B     : in out Byte_Array;
       Pos   : in out Big;
-      Devs  : Deviation_Table;
-      Pool  : Bytes;
+      Devs  : Deviation_Array;
+      Pool  : Byte_Array;
       Id    : U32;
       Name  : U32;
       W8    : U32;
@@ -50,7 +50,8 @@ package body Lw.Container_Write is
       W16   : U32;
       Ok    : in out Boolean)
    with
-     Pre  => Pos >= 0 and then (W8 = None or else Dev_Len (Devs, W8) = Word)
+     Pre  => B'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Pos >= 0
+       and then (W8 = None or else Dev_Len (Devs, W8) = Word)
        and then (W16 = None or else Dev_Len (Devs, W16) = Word),
      Post => Wrote (B'Old, B, Ok'Old, Ok, Pos'Old, Pos, Descriptor_Size)
        and then (if Ok then
@@ -61,7 +62,7 @@ package body Lw.Container_Write is
                    and then Optional_Word (Devs, Pool, W16, B, Pos'Old + Descriptor_Word16_At))
    is
       Start : constant Big := Pos with Ghost;
-      Head  : Bytes (B'Range) with Ghost;
+      Head  : Byte_Array (B'Range) with Ghost;
    begin
       Put32 (B, Pos, B'Length, Id, Ok);
       Put32 (B, Pos, B'Length, Name, Ok);
@@ -82,9 +83,9 @@ package body Lw.Container_Write is
       Descriptor_Below (Devs, Pool, W8, Start + Descriptor_Word8_At, Start + Descriptor_Sec_Rel, Head, B);
    end Put_Descriptor;
 
-   procedure Put_Name (B : in out Bytes; Pos : in out Big; Pool : Bytes; From : Big; Len : Big; Ok : in out Boolean)
+   procedure Put_Name (B : in out Byte_Array; Pos : in out Big; Pool : Byte_Array; From : Big; Len : Big; Ok : in out Boolean)
    with
-     Pre  => Pos >= 0 and then Len in 0 .. Max_Name,
+     Pre  => B'First = 0 and then Pool'First = 0 and then Pos >= 0 and then Len in 0 .. Max_Name,
      Post => Wrote (B'Old, B, Ok'Old, Ok, Pos'Old, Pos, 1 + Len)
        and then (if Ok then
                    Fits (B'Length, Pos'Old, 1 + Len) and then B (Pos'Old) = U8 (Len mod U8_Modulus)
@@ -97,12 +98,12 @@ package body Lw.Container_Write is
 
    procedure Write_Head
      (File  : Rows.File_Row;
-      Devs  : Deviation_Table;
-      Pool  : Bytes;
+      Devs  : Deviation_Array;
+      Pool  : Byte_Array;
       Files : File_Devs;
       F     : Frame;
       N     : Big;
-      B     : in out Bytes;
+      B     : in out Byte_Array;
       Pos   : out Big;
       Ok    : out Boolean)
    is
@@ -149,16 +150,16 @@ package body Lw.Container_Write is
 
    procedure Write_Header
      (File  : Rows.File_Row;
-      Devs  : Deviation_Table;
-      Pool  : Bytes;
+      Devs  : Deviation_Array;
+      Pool  : Byte_Array;
       Files : File_Devs;
       F     : Frame;
       N     : Big;
-      B     : in out Bytes;
+      B     : in out Byte_Array;
       Pos   : out Big;
       Ok    : out Boolean)
    is
-      Headed : Bytes (B'Range) with Ghost;
+      Headed : Byte_Array (B'Range) with Ghost;
    begin
       Write_Head (File, Devs, Pool, Files, F, N, B, Pos, Ok);
       if not Ok or else Files (Data_Lead) = None then
@@ -173,18 +174,18 @@ package body Lw.Container_Write is
    end Write_Header;
 
    procedure Write_Info_Head
-     (Devs  : Deviation_Table;
-      Pool  : Bytes;
+     (Devs  : Deviation_Array;
+      Pool  : Byte_Array;
       Files : File_Devs;
       F     : Frame;
       N     : Big;
-      B     : in out Bytes;
+      B     : in out Byte_Array;
       Pos   : in out Big;
       Ok    : in out Boolean)
    is
-      Before   : constant Bytes := B with Ghost;
-      Copied   : Bytes (B'Range) with Ghost;
-      Reserved : Bytes (B'Range) with Ghost;
+      Before   : constant Byte_Array := B with Ghost;
+      Copied   : Byte_Array (B'Range) with Ghost;
+      Reserved : Byte_Array (B'Range) with Ghost;
    begin
       if Files (Header_Copy) /= None then
          pragma Assert (Dev_Len (Devs, Files (Header_Copy)) = Container.Header_Len);
@@ -217,6 +218,12 @@ package body Lw.Container_Write is
       if Files (Header_Copy) /= None then
          Dev_Below (Devs, Pool, Files (Header_Copy), F.Info, F.Info + Reserved_At, Copied, B);
       end if;
+      pragma Assert (if Ok then Pos = F.Info + Block_List_Rel_At and then Below (Before, B, F.Info));
+      pragma Assert
+        (if Ok then
+           (if Files (Header_Copy) /= None then Dev_Bytes (Devs, Pool, Files (Header_Copy), B, F.Info)
+            else Fits (B'Length, F.Info, Container.Header_Len)
+              and then Same (B, F.Info, B, 0, Container.Header_Len)));
       pragma Assert
         (if Ok then
            Pos = F.Info + Block_List_Rel_At and then Below (Before, B, F.Info)
@@ -250,10 +257,10 @@ package body Lw.Container_Write is
    end Write_Info_Head;
 
    procedure Write_Entries
-     (Sections : Section_Table; Firsts : Words; F : Frame; B : in out Bytes; Pos : in out Big; Ok : in out Boolean)
+     (Sections : Section_Array; Firsts : U32_Array; F : Frame; B : in out Byte_Array; Pos : in out Big; Ok : in out Boolean)
    is
       Start  : Big with Ghost;
-      Before : Bytes (B'Range) with Ghost;
+      Before : Byte_Array (B'Range) with Ghost;
    begin
       for Bk in 0 .. F.Blocks - 1 loop
          pragma Assert (Firsts (Bk) < Firsts (Bk + 1) and then Big (Firsts (Bk + 1)) <= Sections'Length);
@@ -273,20 +280,20 @@ package body Lw.Container_Write is
    end Write_Entries;
 
    procedure Write_Descriptors
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      Offsets  : Words;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
-      B        : in out Bytes;
+      B        : in out Byte_Array;
       Pos      : in out Big;
       Ok       : in out Boolean)
    is
       Start  : Big with Ghost;
-      Before : Bytes (B'Range) with Ghost;
+      Before : Byte_Array (B'Range) with Ghost;
    begin
       for R in Sections'Range loop
          Start := Pos;
@@ -305,19 +312,19 @@ package body Lw.Container_Write is
    end Write_Descriptors;
 
    procedure Write_Names
-     (Sections : Section_Table;
-      Pool     : Bytes;
-      By_Name  : Words;
-      Offsets  : Words;
+     (Sections : Section_Array;
+      Pool     : Byte_Array;
+      By_Name  : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
-      B        : in out Bytes;
+      B        : in out Byte_Array;
       Pos      : in out Big;
       Ok       : in out Boolean)
    is
       N      : constant Big := Sections'Length;
       R      : Big;
       Start  : Big with Ghost;
-      Before : Bytes (B'Range) with Ghost;
+      Before : Byte_Array (B'Range) with Ghost;
    begin
       for K in 0 .. F.Named - 1 loop
          R := Big (By_Name (K));
@@ -339,27 +346,27 @@ package body Lw.Container_Write is
    end Write_Names;
 
    procedure Write_Info
-     (Sections : Section_Table;
-      Devs     : Deviation_Table;
-      Pool     : Bytes;
+     (Sections : Section_Array;
+      Devs     : Deviation_Array;
+      Pool     : Byte_Array;
       Files    : File_Devs;
-      Word8    : Words;
-      Word16   : Words;
-      SR       : Words;
-      By_Name  : Words;
-      Firsts   : Words;
-      Offsets  : Words;
+      Word8    : U32_Array;
+      Word16   : U32_Array;
+      SR       : U32_Array;
+      By_Name  : U32_Array;
+      Firsts   : U32_Array;
+      Offsets  : U32_Array;
       F        : Frame;
-      B        : in out Bytes;
+      B        : in out Byte_Array;
       Pos      : in out Big;
       Ok       : in out Boolean)
    is
       N  : constant Big := Sections'Length;
-      S0 : constant Bytes := B with Ghost;
-      S1 : Bytes (B'Range) with Ghost;
-      S2 : Bytes (B'Range) with Ghost;
-      S3 : Bytes (B'Range) with Ghost;
-      S4 : Bytes (B'Range) with Ghost;
+      S0 : constant Byte_Array := B with Ghost;
+      S1 : Byte_Array (B'Range) with Ghost;
+      S2 : Byte_Array (B'Range) with Ghost;
+      S3 : Byte_Array (B'Range) with Ghost;
+      S4 : Byte_Array (B'Range) with Ghost;
    begin
       Write_Info_Head (Devs, Pool, Files, F, N, B, Pos, Ok);
       if not Ok then
@@ -399,6 +406,7 @@ package body Lw.Container_Write is
       if not Ok then
          return;
       end if;
+      pragma Assert (Trailer_Image (Devs, Pool, Files, F, N, B));
       Kept_Below (S4, B, F.Info + Info_Size (F, N), Pos);
       Below_Less (S4, B, F.Info + Entries, F.Info + Info_Size (F, N));
       Info_Head_Below (Devs, Pool, Files, F, N, S4, B);

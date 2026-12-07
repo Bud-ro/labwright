@@ -5,12 +5,12 @@ package body Lw.Path_Parts is
    Components_At : constant := 4;
    Byte_Unit     : constant := 256;
 
-   function Be16 (Pool : Bytes; At_Offset : Big) return Big is
+   function Be16 (Pool : Byte_Array; At_Offset : Big) return Big is
      (Big (Pool (At_Offset)) * Byte_Unit + Big (Pool (At_Offset + 1)))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, 2);
 
    procedure Decode
-     (Pool  : Bytes;
+     (Pool  : Byte_Array;
       S     : Span;
       Parts : in out Text_Array;
       P     : in out Part_State;

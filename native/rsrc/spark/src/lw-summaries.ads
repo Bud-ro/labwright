@@ -14,15 +14,15 @@ is
       Library_Count : Length;
    end record;
 
-   function Library_Bound (Sections : Section_Table; Blocks : Text_Block_Row_Array) return Length;
+   function Library_Bound (Sections : Section_Array; Blocks : Text_Block_Row_Array) return Length;
 
    procedure Build
-     (Sections    : Section_Table;
-      Heaps       : Heap_Table;
-      Records     : Record_Table;
-      Pool        : Bytes;
-      Texts       : Text_Table;
-      Types       : Type_Table;
+     (Sections    : Section_Array;
+      Heaps       : Heap_Array;
+      Records     : Record_Array;
+      Pool        : Byte_Array;
+      Texts       : Text_Array;
+      Types       : Type_Array;
       Versions    : Version_Row_Array;
       Font_Tables : Font_Table_Row_Array;
       Fonts       : Font_Row_Array;
@@ -34,7 +34,8 @@ is
       Libraries   : in out Text_Array;
       Made        : out Length)
    with
-     Pre  => Pool'First = 0 and then Objects'First = 0 and then Base <= U32_Last,
+     Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Texts'First = 0
+       and then Pool'First = 0 and then Objects'First = 0 and then Base <= U32_Last,
      Post => Made <= Libraries'Length;
 
 end Lw.Summaries;

@@ -4,26 +4,26 @@ with Lw.Container_Layout;
 package body Lw.Container_Read is
 
    procedure Read
-     (Image           : Bytes;
+     (Image           : Byte_Array;
       Wrap            : Wrapper;
       File            : out Rows.File_Row;
-      Sections        : in out Section_Table;
-      Stored_At       : in out Words;
-      Stored_Len      : in out Words;
-      Sec_Rel         : in out Words;
-      Name_At         : in out Words;
-      Order           : in out Words;
-      Key             : in out Keys;
-      Deviations      : in out Deviation_Table;
+      Sections        : in out Section_Array;
+      Stored_At       : in out U32_Array;
+      Stored_Len      : in out U32_Array;
+      Sec_Rel         : in out U32_Array;
+      Name_At         : in out U32_Array;
+      Order           : in out U32_Array;
+      Key             : in out U64_Array;
+      Deviations      : in out Deviation_Array;
       Deviation_Count : in out Length;
-      Pool            : in out Bytes;
+      Pool            : in out Byte_Array;
       Pool_Len        : in out Length;
       Files           : out File_Devs;
-      Gap             : in out Words;
-      Word8           : in out Words;
-      Word16          : in out Words;
-      By_Name         : in out Words;
-      Firsts          : in out Words;
+      Gap             : in out U32_Array;
+      Word8           : in out U32_Array;
+      Word16          : in out U32_Array;
+      By_Name         : in out U32_Array;
+      Firsts          : in out U32_Array;
       F               : out Frame;
       State           : out Build.Status)
    is

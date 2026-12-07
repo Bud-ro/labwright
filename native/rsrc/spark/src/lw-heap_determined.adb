@@ -3,13 +3,13 @@ with Lw.Heap_Lemmas; use Lw.Heap_Lemmas;
 
 package body Lw.Heap_Determined is
 
-   procedure Join (B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big; N : Big; M : Big) is
+   procedure Join (B1 : Byte_Array; A1 : Big; B2 : Byte_Array; A2 : Big; N : Big; M : Big) is
    begin
       pragma Assert (for all K in 0 .. N + M - 1 => (if K >= N then B1 (A1 + N + (K - N)) = B2 (A2 + N + (K - N))));
    end Join;
 
    procedure Pops_Determined
-     (Records : Record_Table; First : Big; J : Big; K : Big; B1 : Bytes; A1 : Big; B2 : Bytes; A2 : Big)
+     (Records : Record_Array; First : Big; J : Big; K : Big; B1 : Byte_Array; A1 : Big; B2 : Byte_Array; A2 : Big)
    is
       X : Big;
    begin
@@ -28,8 +28,8 @@ package body Lw.Heap_Determined is
    end Pops_Determined;
 
    procedure Upto_Determined
-     (Records : Record_Table; First : Big; Items : Item_Table; Pool : Bytes; I : Big; B1 : Bytes; Base1 : Big;
-      B2 : Bytes; Base2 : Big)
+     (Records : Record_Array; First : Big; Items : Item_Array; Pool : Byte_Array; I : Big; B1 : Byte_Array; Base1 : Big;
+      B2 : Byte_Array; Base2 : Big)
    is
       Prior  : Big;
       Pops   : Big;
@@ -54,18 +54,18 @@ package body Lw.Heap_Determined is
    end Upto_Determined;
 
    procedure Heap_Determined
-     (Records    : Record_Table;
+     (Records    : Record_Array;
       First      : Big;
       Last       : Big;
-      Items      : Item_Table;
-      Pool       : Bytes;
+      Items      : Item_Array;
+      Pool       : Byte_Array;
       Has_Length : Boolean;
       Length_Dev : Span;
       Tail       : Span;
-      B1         : Bytes;
+      B1         : Byte_Array;
       Base1      : Big;
       Len1       : Big;
-      B2         : Bytes;
+      B2         : Byte_Array;
       Base2      : Big;
       Len2       : Big)
    is

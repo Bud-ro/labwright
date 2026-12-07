@@ -1,7 +1,8 @@
 package body Lw.Sorting is
 
-   procedure Swap (Order : in out Words; Left : Big; Right : Big; Count : Big) with
-     Pre  => Valid (Order, Count) and then Left in 0 .. Count - 1 and then Right in 0 .. Count - 1,
+   procedure Swap (Order : in out U32_Array; Left : Big; Right : Big; Count : Big) with
+     Pre  => Order'First = 0 and then Valid (Order, Count) and then Left in 0 .. Count - 1
+       and then Right in 0 .. Count - 1,
      Post => Valid (Order, Count)
    is
       Held : constant U32 := Order (Left);
@@ -10,8 +11,9 @@ package body Lw.Sorting is
       Order (Right) := Held;
    end Swap;
 
-   procedure Sift_Down (Order : in out Words; Key : Keys; Start : Big; Limit : Big; Count : Big) with
-     Pre  => Valid (Order, Count) and then Count <= Key'Length and then Start in 0 .. Limit - 1
+   procedure Sift_Down (Order : in out U32_Array; Key : U64_Array; Start : Big; Limit : Big; Count : Big) with
+     Pre  => Order'First = 0 and then Key'First = 0 and then Valid (Order, Count) and then Count <= Key'Length
+       and then Start in 0 .. Limit - 1
        and then Limit <= Count,
      Post => Valid (Order, Count)
    is
@@ -32,7 +34,7 @@ package body Lw.Sorting is
       end loop;
    end Sift_Down;
 
-   procedure Sort (Order : in out Words; Key : Keys; Count : Big) is
+   procedure Sort (Order : in out U32_Array; Key : U64_Array; Count : Big) is
    begin
       for I in 0 .. Count - 1 loop
          Order (I) := U32 (I);
@@ -52,8 +54,8 @@ package body Lw.Sorting is
       end loop;
    end Sort;
 
-   procedure Swap_Marks (Marks : in out Extent_Table; Left : Big; Right : Big) with
-     Pre => Left in Marks'Range and then Right in Marks'Range
+   procedure Swap_Marks (Marks : in out Extent_Array; Left : Big; Right : Big) with
+     Pre => Marks'First = 0 and then Left in Marks'Range and then Right in Marks'Range
    is
       Held : constant Extent_Row := Marks (Left);
    begin
@@ -61,8 +63,8 @@ package body Lw.Sorting is
       Marks (Right) := Held;
    end Swap_Marks;
 
-   procedure Sift_Marks (Marks : in out Extent_Table; Start : Big; Limit : Big) with
-     Pre => Start in 0 .. Limit - 1 and then Limit <= Marks'Length
+   procedure Sift_Marks (Marks : in out Extent_Array; Start : Big; Limit : Big) with
+     Pre => Marks'First = 0 and then Start in 0 .. Limit - 1 and then Limit <= Marks'Length
    is
       Root  : Big := Start;
       Child : Big;
@@ -81,7 +83,7 @@ package body Lw.Sorting is
       end loop;
    end Sift_Marks;
 
-   procedure Sort_Extents (Marks : in out Extent_Table; Count : Big) is
+   procedure Sort_Extents (Marks : in out Extent_Array; Count : Big) is
    begin
       if Count < 2 then
          return;

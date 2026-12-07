@@ -36,20 +36,20 @@ is
    subtype Heap_Types_Table is Heap_Types_Array with Predicate => Heap_Types_Table'First = 0;
 
    procedure Decode_Map
-     (Data        : Bytes;
+     (Data        : Byte_Array;
       Base        : Big;
       Section     : U32;
       File_Pool   : U32;
       Pool_Index  : U32;
-      Types       : in out Type_Table;
-      Words       : in out Word_Table;
-      Texts       : in out Text_Table;
-      Deviations  : in out Deviation_Table;
-      Pend_Row    : in out Lw.Words;
-      Pend_At     : in out Lw.Words;
-      Pend_End    : in out Lw.Words;
+      Types       : in out Type_Array;
+      Words       : in out Word_Array;
+      Texts       : in out Text_Array;
+      Deviations  : in out Deviation_Array;
+      Pend_Row    : in out U32_Array;
+      Pend_At     : in out U32_Array;
+      Pend_End    : in out U32_Array;
       Counts      : in out Tables;
-      Entries     : in out Entry_Table;
+      Entries     : in out Entry_Array;
       Entry_Count : in out Length;
       Map         : out Type_Map_Row;
       Has_Pool    : out Boolean;
@@ -57,7 +57,10 @@ is
       Fault       : out Boolean;
       State       : in out Status)
    with
-     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Entries'First = 0 and then Base in 0 .. U32_Last
+       and then Data'Length <= U32_Last - Base
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
@@ -68,17 +71,17 @@ is
        and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Decode_Heap_Types
-     (Data       : Bytes;
+     (Data       : Byte_Array;
       Base       : Big;
       Section    : U32;
       Pool_Index : U32;
-      Types      : in out Type_Table;
-      Words      : in out Word_Table;
-      Texts      : in out Text_Table;
-      Deviations : in out Deviation_Table;
-      Pend_Row   : in out Lw.Words;
-      Pend_At    : in out Lw.Words;
-      Pend_End   : in out Lw.Words;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
       Counts     : in out Tables;
       Head       : out Heap_Types_Row;
       Has_Pool   : out Boolean;
@@ -86,7 +89,9 @@ is
       Fault      : out Boolean;
       State      : in out Status)
    with
-     Pre  => Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
+     Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Base in 0 .. U32_Last and then Data'Length <= U32_Last - Base
        and then Counts.Type_Count <= Types'Length and then Counts.Word_Count <= Words'Length
        and then Counts.Text_Count <= Texts'Length and then Counts.Deviation_Count <= Deviations'Length
        and then Counts.Pending_Count <= Pend_Row'Length and then Pend_At'Length = Pend_Row'Length
@@ -97,38 +102,42 @@ is
        and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count);
 
    procedure Encode_Map
-     (Types      : Type_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Pool       : Bytes;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
-      Entries    : Entry_Table;
+     (Types      : Type_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Pool       : Byte_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
+      Entries    : Entry_Array;
       Map        : Type_Map_Row;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Entries'First = 0
+       and then Marks'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks);
 
    procedure Encode_Heap_Types
-     (Types      : Type_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
-      Pool       : Bytes;
-      Deviations : Deviation_Table;
-      Type_Dev   : Lw.Words;
-      Pools      : Pool_Table;
+     (Types      : Type_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Pool       : Byte_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
       Head       : Heap_Types_Row;
       Base       : Big;
-      Target     : in out Bytes;
-      Marks      : in out Extent_Table;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
       S          : in out Sink)
    with
-     Pre  => Sound (S, Marks),
+     Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Marks'First = 0
+       and then Sound (S, Marks),
      Post => Sound (S, Marks);
 
 end Lw.Maps;

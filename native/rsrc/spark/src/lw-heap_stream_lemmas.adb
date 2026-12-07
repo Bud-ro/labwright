@@ -1,13 +1,13 @@
 package body Lw.Heap_Stream_Lemmas is
 
-   procedure Same_Part (B1 : Bytes; B2 : Bytes; Base : Big; Len : Big; Offset : Big; N : Big) is
+   procedure Same_Part (B1 : Byte_Array; B2 : Byte_Array; Base : Big; Len : Big; Offset : Big; N : Big) is
       pragma Unreferenced (Len);
    begin
       pragma Assert (for all X in 0 .. N - 1 => B1 (Base + (Offset + X)) = B2 (Base + (Offset + X)));
    end Same_Part;
 
    procedure Length_Bytes
-     (Has_Length : Boolean; Length_Dev : Span; Pool : Bytes; B1 : Bytes; B2 : Bytes; Base : Big; Len : Big)
+     (Has_Length : Boolean; Length_Dev : Span; Pool : Byte_Array; B1 : Byte_Array; B2 : Byte_Array; Base : Big; Len : Big)
    is
       pragma Unreferenced (Length_Dev, Pool, Len);
    begin
@@ -19,19 +19,19 @@ package body Lw.Heap_Stream_Lemmas is
       end if;
    end Length_Bytes;
 
-   procedure Kept_Same (Before : Bytes; After : Bytes; From : Big; To : Big; Lo : Big; N : Big) is
+   procedure Kept_Same (Before : Byte_Array; After : Byte_Array; From : Big; To : Big; Lo : Big; N : Big) is
       pragma Unreferenced (Before, After, To);
    begin
       pragma Assert (for all X in 0 .. N - 1 => Lo + X < From);
    end Kept_Same;
 
-   procedure Kept_Join (B1 : Bytes; B2 : Bytes; B3 : Bytes; From : Big; Mid : Big; To : Big) is
+   procedure Kept_Join (B1 : Byte_Array; B2 : Byte_Array; B3 : Byte_Array; From : Big; Mid : Big; To : Big) is
       pragma Unreferenced (B1, B2, B3, From, Mid, To);
    begin
       null;
    end Kept_Join;
 
-   procedure Items_Bytes (Items : Item_Table; First : Big; Count : Big; B1 : Bytes; B2 : Bytes; At_Offset : Big) is
+   procedure Items_Bytes (Items : Item_Array; First : Big; Count : Big; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big) is
       Head : Big;
    begin
       if Count = 0 then
@@ -46,7 +46,7 @@ package body Lw.Heap_Stream_Lemmas is
       pragma Assert (Item_Encodes (Items (First + Count - 1), B2, At_Offset + Head));
    end Items_Bytes;
 
-   procedure Encodes_Fits (Rec : Record_Row; Items : Item_Table; Pool : Bytes; B : Bytes; At_Offset : Big) is
+   procedure Encodes_Fits (Rec : Record_Row; Items : Item_Array; Pool : Byte_Array; B : Byte_Array; At_Offset : Big) is
       pragma Unreferenced (Pool);
    begin
       pragma Assert (Is_Shape (Rec.Shape));
@@ -60,7 +60,7 @@ package body Lw.Heap_Stream_Lemmas is
       end if;
    end Encodes_Fits;
 
-   procedure Encodes_Bytes (Rec : Record_Row; Items : Item_Table; Pool : Bytes; B1 : Bytes; B2 : Bytes; At_Offset : Big)
+   procedure Encodes_Bytes (Rec : Record_Row; Items : Item_Array; Pool : Byte_Array; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big)
    is
       N : Big;
    begin
@@ -108,7 +108,7 @@ package body Lw.Heap_Stream_Lemmas is
    end Encodes_Bytes;
 
    procedure Pops_Bytes
-     (Records : Record_Table; First : Big; J : Big; K : Big; B1 : Bytes; B2 : Bytes; At_Offset : Big)
+     (Records : Record_Array; First : Big; J : Big; K : Big; B1 : Byte_Array; B2 : Byte_Array; At_Offset : Big)
    is
    begin
       if J < First or else Live (Records (J), K) then
@@ -125,7 +125,7 @@ package body Lw.Heap_Stream_Lemmas is
    end Pops_Bytes;
 
    procedure Upto_Bytes
-     (Records : Record_Table; First : Big; Items : Item_Table; Pool : Bytes; I : Big; B1 : Bytes; B2 : Bytes;
+     (Records : Record_Array; First : Big; Items : Item_Array; Pool : Byte_Array; I : Big; B1 : Byte_Array; B2 : Byte_Array;
       Base : Big)
    is
       Prior : Big;

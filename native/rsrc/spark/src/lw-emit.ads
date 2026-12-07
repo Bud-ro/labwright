@@ -15,55 +15,64 @@ is
 
    procedure Heap_Body
      (Heap_Index : Big;
-      Heaps      : Heap_Table;
-      Records    : Record_Table;
-      Items      : Item_Table;
-      Deviations : Deviation_Table;
-      Pool       : Bytes;
-      Scopes     : in out Words;
-      Target     : in out Bytes;
+      Heaps      : Heap_Array;
+      Records    : Record_Array;
+      Items      : Item_Array;
+      Deviations : Deviation_Array;
+      Pool       : Byte_Array;
+      Scopes     : in out U32_Array;
+      Target     : in out Byte_Array;
       Total      : out Big;
       State      : out Status)
    with
-     Pre => Heap_Index >= 0;
+     Pre => Heaps'First = 0 and then Records'First = 0 and then Items'First = 0 and then Deviations'First = 0
+       and then Pool'First = 0 and then Scopes'First = 0 and then Target'First = 0 and then Heap_Index >= 0;
 
    procedure Write
      (File       : Rows.File_Row;
-      Sections   : Section_Table;
-      Deviations : Deviation_Table;
-      Heaps      : Heap_Table;
-      Records    : Record_Table;
-      Items      : Item_Table;
-      Opaques    : Opaque_Table;
-      Type_Rows  : Type_Table;
-      Word_Rows  : Word_Table;
-      Text_Rows  : Text_Table;
-      Pools      : Pool_Table;
-      Maps       : Map_Table;
-      Entry_Rows : Entry_Table;
-      Heap_Types : Heap_Types_Table;
-      Type_Dev   : in out Words;
-      Pool       : Bytes;
-      Ext        : Bytes;
-      Ext_At     : Words;
-      Ext_Len    : Words;
-      Order      : in out Words;
-      By_Name    : in out Words;
-      Names      : in out Words;
-      Sec_Rels   : in out Words;
-      Gap_Dev    : in out Words;
-      Word8_Dev  : in out Words;
-      Word16_Dev : in out Words;
-      Payloads   : in out Words;
-      Heap_Dev   : in out Words;
-      Firsts     : in out Words;
-      Scopes     : in out Words;
-      Target     : in out Bytes;
+      Sections   : Section_Array;
+      Deviations : Deviation_Array;
+      Heaps      : Heap_Array;
+      Records    : Record_Array;
+      Items      : Item_Array;
+      Opaques    : Opaque_Array;
+      Type_Rows  : Type_Array;
+      Word_Rows  : Word_Array;
+      Text_Rows  : Text_Array;
+      Pools      : Pool_Array;
+      Maps       : Map_Array;
+      Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array;
+      Type_Dev   : in out U32_Array;
+      Pool       : Byte_Array;
+      Ext        : Byte_Array;
+      Ext_At     : U32_Array;
+      Ext_Len    : U32_Array;
+      Order      : in out U32_Array;
+      By_Name    : in out U32_Array;
+      Names      : in out U32_Array;
+      Sec_Rels   : in out U32_Array;
+      Gap_Dev    : in out U32_Array;
+      Word8_Dev  : in out U32_Array;
+      Word16_Dev : in out U32_Array;
+      Payloads   : in out U32_Array;
+      Heap_Dev   : in out U32_Array;
+      Firsts     : in out U32_Array;
+      Scopes     : in out U32_Array;
+      Target     : in out Byte_Array;
       Files      : out File_Devs;
       Shape      : out Frame;
       Total      : out Big;
       State      : out Status)
    with
+     Pre => Sections'First = 0 and then Deviations'First = 0 and then Heaps'First = 0 and then Records'First = 0
+       and then Items'First = 0 and then Opaques'First = 0 and then Type_Rows'First = 0 and then Word_Rows'First = 0
+       and then Text_Rows'First = 0 and then Pools'First = 0 and then Maps'First = 0 and then Entry_Rows'First = 0
+       and then Heap_Types'First = 0 and then Type_Dev'First = 0 and then Pool'First = 0 and then Ext'First = 0
+       and then Ext_At'First = 0 and then Ext_Len'First = 0 and then Order'First = 0 and then By_Name'First = 0
+       and then Names'First = 0 and then Sec_Rels'First = 0 and then Gap_Dev'First = 0 and then Word8_Dev'First = 0
+       and then Word16_Dev'First = 0 and then Payloads'First = 0 and then Heap_Dev'First = 0 and then Firsts'First = 0
+       and then Scopes'First = 0 and then Target'First = 0,
      Post => (if State = Ok then
                 Total in 0 .. Target'Length
                 and then Container_Encodes
@@ -74,37 +83,45 @@ is
                             Sec_Rels, Payloads, Target (0 .. Total - 1)));
 
    procedure Extents
-     (Sections   : Section_Table;
-      Deviations : Deviation_Table;
-      Heaps      : Heap_Table;
-      Records    : Record_Table;
-      Items      : Item_Table;
-      Opaques    : Opaque_Table;
-      Type_Rows  : Type_Table;
-      Word_Rows  : Word_Table;
-      Text_Rows  : Text_Table;
-      Pools      : Pool_Table;
-      Maps       : Map_Table;
-      Entry_Rows : Entry_Table;
-      Heap_Types : Heap_Types_Table;
-      Type_Dev   : in out Words;
-      Pool       : Bytes;
-      Ext_Len    : Words;
-      Order      : in out Words;
-      By_Name    : in out Words;
-      Names      : in out Words;
-      Gap_Dev    : in out Words;
-      Word8_Dev  : in out Words;
-      Word16_Dev : in out Words;
-      Payloads   : in out Words;
-      Heap_Dev   : in out Words;
-      Sec_Rels   : in out Words;
-      Firsts     : in out Words;
-      Scopes     : in out Words;
-      Marks      : in out Extent_Table;
+     (Sections   : Section_Array;
+      Deviations : Deviation_Array;
+      Heaps      : Heap_Array;
+      Records    : Record_Array;
+      Items      : Item_Array;
+      Opaques    : Opaque_Array;
+      Type_Rows  : Type_Array;
+      Word_Rows  : Word_Array;
+      Text_Rows  : Text_Array;
+      Pools      : Pool_Array;
+      Maps       : Map_Array;
+      Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array;
+      Type_Dev   : in out U32_Array;
+      Pool       : Byte_Array;
+      Ext_Len    : U32_Array;
+      Order      : in out U32_Array;
+      By_Name    : in out U32_Array;
+      Names      : in out U32_Array;
+      Gap_Dev    : in out U32_Array;
+      Word8_Dev  : in out U32_Array;
+      Word16_Dev : in out U32_Array;
+      Payloads   : in out U32_Array;
+      Heap_Dev   : in out U32_Array;
+      Sec_Rels   : in out U32_Array;
+      Firsts     : in out U32_Array;
+      Scopes     : in out U32_Array;
+      Marks      : in out Extent_Array;
       Mark_Count : out Big;
       State      : out Status)
    with
+     Pre => Sections'First = 0 and then Deviations'First = 0 and then Heaps'First = 0 and then Records'First = 0
+       and then Items'First = 0 and then Opaques'First = 0 and then Type_Rows'First = 0 and then Word_Rows'First = 0
+       and then Text_Rows'First = 0 and then Pools'First = 0 and then Maps'First = 0 and then Entry_Rows'First = 0
+       and then Heap_Types'First = 0 and then Type_Dev'First = 0 and then Pool'First = 0 and then Ext_Len'First = 0
+       and then Order'First = 0 and then By_Name'First = 0 and then Names'First = 0 and then Gap_Dev'First = 0
+       and then Word8_Dev'First = 0 and then Word16_Dev'First = 0 and then Payloads'First = 0
+       and then Heap_Dev'First = 0 and then Sec_Rels'First = 0 and then Firsts'First = 0 and then Scopes'First = 0
+       and then Marks'First = 0,
      Post => Mark_Count in 0 .. Marks'Length;
 
 end Lw.Emit;

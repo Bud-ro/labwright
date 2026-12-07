@@ -1,7 +1,7 @@
 
 package body Lw.Cursor is
 
-   procedure Put (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U8; Ok : in out Boolean) is
+   procedure Put (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Value : U8; Ok : in out Boolean) is
    begin
       if Ok and then Pos < Limit then
          Target (Pos) := Value;
@@ -11,7 +11,7 @@ package body Lw.Cursor is
       end if;
    end Put;
 
-   procedure Put16 (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U16; Ok : in out Boolean) is
+   procedure Put16 (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Value : U16; Ok : in out Boolean) is
    begin
       if Ok and then Pos <= Limit - Be16_Size then
          Put_Be16 (Target, Pos, Value);
@@ -21,7 +21,7 @@ package body Lw.Cursor is
       end if;
    end Put16;
 
-   procedure Put32 (Target : in out Bytes; Pos : in out Big; Limit : Big; Value : U32; Ok : in out Boolean) is
+   procedure Put32 (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Value : U32; Ok : in out Boolean) is
    begin
       if Ok and then Pos <= Limit - Be32_Size then
          Put_Be32 (Target, Pos, Value);
@@ -32,7 +32,7 @@ package body Lw.Cursor is
    end Put32;
 
    procedure Put_Bytes
-     (Target : in out Bytes; Pos : in out Big; Limit : Big; Source : Bytes; From : Big; Count : Big; Ok : in out Boolean)
+     (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Source : Byte_Array; From : Big; Count : Big; Ok : in out Boolean)
    is
    begin
       if Ok and then Fits (Source'Length, From, Count) and then Count <= Limit - Pos then
@@ -43,7 +43,7 @@ package body Lw.Cursor is
       end if;
    end Put_Bytes;
 
-   procedure Put_Earlier (Target : in out Bytes; Pos : in out Big; Limit : Big; From : Big; Count : Big; Ok : in out Boolean)
+   procedure Put_Earlier (Target : in out Byte_Array; Pos : in out Big; Limit : Big; From : Big; Count : Big; Ok : in out Boolean)
    is
    begin
       if Ok and then From >= 0 and then Count >= 0 and then From <= Pos - Count and then Count <= Limit - Pos then
@@ -60,7 +60,7 @@ package body Lw.Cursor is
       end if;
    end Put_Earlier;
 
-   procedure Put_Zeros (Target : in out Bytes; Pos : in out Big; Limit : Big; Count : Big; Ok : in out Boolean) is
+   procedure Put_Zeros (Target : in out Byte_Array; Pos : in out Big; Limit : Big; Count : Big; Ok : in out Boolean) is
    begin
       if Ok and then Count >= 0 and then Count <= Limit - Pos then
          Zero (Target, Pos, Count);
