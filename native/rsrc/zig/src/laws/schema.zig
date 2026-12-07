@@ -170,7 +170,7 @@ pub const laws = [_]law.Law{
         .{ .key = "section", .count = 392511 },
         .{ .key = "opaque", .count = 723 },
         .{ .key = "deviation", .count = 40750 },
-        .{ .key = "word", .count = 5469195 },
+        .{ .key = "word", .count = 5469699 },
         .{ .key = "text", .count = 450430 },
         .{ .key = "heap", .count = 20134 },
         .{ .key = "record", .count = 44892355 },
@@ -295,7 +295,7 @@ pub const laws = [_]law.Law{
         .{ .key = "VIMV", .count = 6906 },
         .{ .key = "VINS", .count = 150486 },
         .{ .key = "VITS", .count = 54 },
-        .{ .key = "WEMF", .count = 1010484 },
+        .{ .key = "WEMF", .count = 73588 },
     } },
     .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = classedByTag, .key = .fourcc, .pins = &.{ .{ .key = "UCRF", .count = 425392 }, .{ .key = "VICD", .count = 34566624 }, .{ .key = "VINS", .count = 1923376 } } },
     .{ .name = "bytes_by_tag", .statement = "the number of inflated body bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = bytesByTag, .key = .fourcc, .pins = &.{

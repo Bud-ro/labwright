@@ -34,7 +34,7 @@ is
       T_Text_Block => 48, T_Number_Block => 36, T_Number_Record => 12, T_Digest => 44, T_Version => 36, T_Save_Record => 136,
       T_History => 44, T_Font_Table => 28, T_Font => 24, T_Type_Ref => 24, T_Icon => 16, T_Image => 64,
       T_Picture => 64, T_Picture_Chunk => 12, T_Code => 76, T_Code_Region => 20, T_Code_Import => 12, T_Code_Fixup => 12, T_Tag_Store => 36, T_Tag_Entry => 24, T_Variant => 40, T_Print => 104,
-      T_Metafile => 104, T_Metafile_Record => 12, T_Text_Record => 84];
+      T_Metafile => 104, T_Metafile_Record => 36, T_Text_Record => 84];
 
    type Where_Field is (Region, Capacity, Filled);
 

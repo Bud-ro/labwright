@@ -1475,7 +1475,7 @@ enum LwTable {
   metafiles(LwLayer.stored, 104),
 
   /// One record of a metafile.
-  metafileRecords(LwLayer.stored, 12),
+  metafileRecords(LwLayer.stored, 36),
 
   /// One per TRec section.
   textRecords(LwLayer.stored, 84),
@@ -8248,24 +8248,37 @@ final class LwMetafileRecordRows extends LwRows {
   LwMetafileRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 12;
+  static const int rowSize = 36;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.metafileRecords;
   @override
-  List<String> get fieldNames => const ['type', 'parameters'];
+  List<String> get fieldNames => const ['type', 'parameters', 'words', 'bitmap_info', 'bits'];
   LwMetafileRecord operator [](int i) => LwMetafileRecord._((this, i));
 
   /// Record type.
-  int type(int i) => _u32[i * 3];
+  int type(int i) => _u32[i * 9];
 
-  /// Parameters.
-  LwSpan parameters(int i) => LwSpan(_u32[i * 3 + 1] << _wordBits | _u32[i * 3 + 2]);
+  /// The parameters not read.
+  LwSpan parameters(int i) => LwSpan(_u32[i * 9 + 1] << _wordBits | _u32[i * 9 + 2]);
+
+  /// The fixed fields of a bitmap record. Rows of [LwWordRows].
+  int wordsFirst(int i) => _u32[i * 9 + 3];
+  int wordsCount(int i) => _u32[i * 9 + 4];
+
+  /// The DIB header and colour table of a bitmap record.
+  LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 9 + 5] << _wordBits | _u32[i * 9 + 6]);
+
+  /// The DIB pixels of a bitmap record.
+  LwSpan bits(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => type(i),
     1 => parameters(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
+    2 => (wordsFirst(i), wordsCount(i)),
+    3 => bitmapInfo(i),
+    4 => bits(i),
+    _ => throw RangeError.range(f, 0, 4, 'f'),
   };
 }
 
@@ -8277,8 +8290,19 @@ extension type const LwMetafileRecord._((LwMetafileRecordRows, int) _r) {
   /// Record type.
   int get type => _r.$1.type(_r.$2);
 
-  /// Parameters.
+  /// The parameters not read.
   LwSpan get parameters => _r.$1.parameters(_r.$2);
+
+  /// The fixed fields of a bitmap record. Rows of [LwWordRows].
+  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
+  int get wordsCount => _r.$1.wordsCount(_r.$2);
+  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
+
+  /// The DIB header and colour table of a bitmap record.
+  LwSpan get bitmapInfo => _r.$1.bitmapInfo(_r.$2);
+
+  /// The DIB pixels of a bitmap record.
+  LwSpan get bits => _r.$1.bits(_r.$2);
 }
 
 /// Rows of [LwMetafileRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8290,10 +8314,22 @@ final class LwMetafileRecordBuilder extends LwMetafileRecordRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setType(int i, int value) => _u32[i * 3] = value;
+  void setType(int i, int value) => _u32[i * 9] = value;
   void setParameters(int i, LwSpan value) {
-    _u32[i * 3 + 1] = value.at;
-    _u32[i * 3 + 2] = value.len;
+    _u32[i * 9 + 1] = value.at;
+    _u32[i * 9 + 2] = value.len;
+  }
+
+  void setWordsFirst(int i, int value) => _u32[i * 9 + 3] = value;
+  void setWordsCount(int i, int value) => _u32[i * 9 + 4] = value;
+  void setBitmapInfo(int i, LwSpan value) {
+    _u32[i * 9 + 5] = value.at;
+    _u32[i * 9 + 6] = value.len;
+  }
+
+  void setBits(int i, LwSpan value) {
+    _u32[i * 9 + 7] = value.at;
+    _u32[i * 9 + 8] = value.len;
   }
 }
 

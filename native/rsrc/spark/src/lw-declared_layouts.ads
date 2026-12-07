@@ -169,6 +169,9 @@ is
    Metafile_Rest_Slot : constant := 23;
    Record_Type_Slot  : constant := 0;
    Record_Data_Slot  : constant := 1;
+   Record_Words_Slot : constant := 2;
+   Record_Info_Slot  : constant := 3;
+   Record_Bits_Slot  : constant := 4;
    Code_Architecture_Slot : constant := 2;
    Code_Table_Slot   : constant := 4;
    Code_Fill_Slot    : constant := 9;

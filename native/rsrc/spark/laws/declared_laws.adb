@@ -418,6 +418,42 @@ package body Declared_Laws is
       end loop;
    end First_Digests_Of_Nothing;
 
+   package Metafile_Records is new Rows_Of (Metafile_Record_Row, T_Metafile_Record);
+
+   Emr_Bit_Blt        : constant := 76;
+   Emr_Stretch_Dibits : constant := 81;
+   Bitmap_Header_Len  : constant := 40;
+   Byte_Size          : constant := 256;
+
+   function Little_Word (Bytes : String) return U64 is
+     (U64 (Character'Pos (Bytes (Bytes'First))) + U64 (Character'Pos (Bytes (Bytes'First + 1))) * Byte_Size
+      + U64 (Character'Pos (Bytes (Bytes'First + 2))) * Byte_Size ** 2
+      + U64 (Character'Pos (Bytes (Bytes'First + 3))) * Byte_Size ** 3)
+   with Pre => Bytes'Length >= Word;
+
+   procedure Metafile_Bitmaps_Framed (C : in out Context) is
+      N : U32;
+      M : constant Metafile_Records.Row_Access := Metafile_Records.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if M (I).Type_Of = Emr_Bit_Blt or else M (I).Type_Of = Emr_Stretch_Dibits then
+            if M (I).Words_Count = 0 or else M (I).Parameters.Len /= 0 then
+               Fail (C, T_Metafile_Record, U32 (I), "type " & Img (U64 (M (I).Type_Of)) & " not framed");
+            else
+               Tally (C, U64 (M (I).Type_Of));
+               declare
+                  Info : constant String := Text (C, M (I).Bitmap_Info);
+               begin
+                  if Info'Length /= 0 and then (Info'Length < Word or else Little_Word (Info) /= Bitmap_Header_Len) then
+                     Fail (C, T_Metafile_Record, U32 (I), "bitmap info of " & Img (U64 (Info'Length))
+                           & " bytes not led by the word 40");
+                  end if;
+               end;
+            end if;
+         end if;
+      end loop;
+   end Metafile_Bitmaps_Framed;
+
    procedure Text_Record_Words (C : in out Context) is
    begin
       Tally_Fields (C, T_Text_Record, "unknown0,unknown44,unknown52,unknown56,unknown60,unknown64,unknown68");

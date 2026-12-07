@@ -484,6 +484,11 @@ package body Lw.Declared_Encode is
       N         : constant Big := Rows_Count (Image, T_Metafile, Records_Slot);
       Rec       : Row_Image;
       Part      : Span;
+      Info      : Span;
+      Bits      : Span;
+      W_First   : Big;
+      W_Count   : Big;
+      Size      : Big;
       Start     : Big;
       Part_At   : Big;
    begin
@@ -503,10 +508,30 @@ package body Lw.Declared_Encode is
          exit when not S.Ok;
          Rec := Load (Store, Where, T_Metafile_Record, First + K);
          Part := Span_Of (Rec, T_Metafile_Record, Record_Data_Slot);
+         Info := Span_Of (Rec, T_Metafile_Record, Record_Info_Slot);
+         Bits := Span_Of (Rec, T_Metafile_Record, Record_Bits_Slot);
+         W_First := Rows_First (Rec, T_Metafile_Record, Record_Words_Slot);
+         W_Count := Rows_Count (Rec, T_Metafile_Record, Record_Words_Slot);
+         Size := Emf_Record_Head + Word * W_Count + Big (Info.Len) + Big (Bits.Len) + Big (Part.Len);
+         if not In_Range (W_First, W_Count, Words'Length) or else Size > U32_Last then
+            S.Ok := False;
+            return;
+         end if;
          Start := S.Pos;
          Put_Int (Target, S, Le32, Field_Of (Rec, T_Metafile_Record, Record_Type_Slot));
          Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Type_Slot, First + K, Start);
-         Put_Int (Target, S, Le32, Part.Len + Emf_Record_Head);
+         Put_Int (Target, S, Le32, U32 (Size));
+         for J in 0 .. W_Count - 1 loop
+            pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                   and then S.Recording = S'Loop_Entry.Recording);
+            Element (Element_Little_Word, T_Word, W_First + J, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         end loop;
+         Part_At := S.Pos;
+         Put_Span (Target, S, Pool, Info);
+         Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Info_Slot, First + K, Part_At);
+         Part_At := S.Pos;
+         Put_Span (Target, S, Pool, Bits);
+         Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Bits_Slot, First + K, Part_At);
          Part_At := S.Pos;
          Put_Span (Target, S, Pool, Part);
          Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Data_Slot, First + K, Part_At);

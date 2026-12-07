@@ -44,7 +44,7 @@ package Stored_Laws is
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=723;deviation=40750;word=5469195;text=450430;heap=20134;record=44892355" &
+     "file=10217;section=392511;opaque=723;deviation=40750;word=5469699;text=450430;heap=20134;record=44892355" &
      ";item=6336382;type_pool=34548;type=777070;type_map=10818;type_map_entry=567037;heap_types=10147" &
      ";data_space=5530;data_slot=64432;link_list=35969;link=107371;link_part=1176639;text_block=18905" &
      ";number_block=88421;number_record=432175;digest=23460;version=32029;save_record=10147;history=10147" &

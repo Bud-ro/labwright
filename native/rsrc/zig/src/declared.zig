@@ -760,6 +760,46 @@ fn variantSection(b: *Builder, r: *R, section: u32, ctx: Context) Error!Head {
     return .{ .table = .variant, .row = f.row };
 }
 
+const emf_bitmap = struct {
+    const Record = struct { kind: u32, words: u32, info_word: u32 };
+    const bit_blt: Record = .{ .kind = 76, .words = 23, .info_word = 19 };
+    const stretch_dibits: Record = .{ .kind = 81, .words = 18, .info_word = 10 };
+
+    fn of(kind: u32) ?Record {
+        return if (kind == bit_blt.kind) bit_blt else if (kind == stretch_dibits.kind) stretch_dibits else null;
+    }
+};
+
+fn emfWord(d: []const u8, k: usize) u32 {
+    return std.mem.readInt(u32, d[k * word ..][0..word], .little);
+}
+
+fn spanOf(at: u32, len: u32) Span {
+    return if (len == 0) .empty else .{ .at = at, .len = len };
+}
+
+fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.MetafileRecord {
+    var x: rows.MetafileRecord = .{ .type = kind, .parameters = params, .words_first = @intCast(b.word.items.len), .words_count = 0, .bitmap_info = .empty, .bits = .empty };
+    const bitmap = emf_bitmap.of(kind) orelse return x;
+    const d = r.d[params.at - r.base ..][0..params.len];
+    if (d.len < bitmap.words * word) return x;
+    const info_at = emfWord(d, bitmap.info_word);
+    const info_len = emfWord(d, bitmap.info_word + 1);
+    const bits_at = emfWord(d, bitmap.info_word + 2);
+    const bits_len = emfWord(d, bitmap.info_word + 3);
+    const fixed: u64 = emf.record_head + bitmap.words * word;
+    const size: u64 = emf.record_head + d.len;
+    const framed = if (info_len == 0 and bits_len == 0) size == fixed else info_at == fixed and @as(u64, bits_at) == @as(u64, info_at) + info_len and size == @as(u64, bits_at) + bits_len;
+    if (!framed) return x;
+    for (0..bitmap.words) |k| try b.word.append(gpa, .{ .value = emfWord(d, k) });
+    x.words_count = bitmap.words;
+    const info_from = params.at + bitmap.words * word;
+    x.bitmap_info = spanOf(info_from, info_len);
+    x.bits = spanOf(info_from + info_len, bits_len);
+    x.parameters = .empty;
+    return x;
+}
+
 fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var m = blank(.metafile, section, 0);
     if (try r.int(.le32) != emf.header_type) return error.Fault;
@@ -772,7 +812,7 @@ fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
         const kind = try r.int(.le32);
         const size = try r.int(.le32);
         if (size < emf.record_head or size % emf.alignment != 0) return error.Fault;
-        try b.metafile_record.append(gpa, .{ .type = kind, .parameters = try r.span(size - emf.record_head) });
+        try b.metafile_record.append(gpa, try metafileRecord(b, r, kind, try r.span(size - emf.record_head)));
         if (kind == emf.end_type) break;
     }
     m.rest = r.rest();
@@ -1043,9 +1083,11 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             try w.write(t, &.{rest("header_rest")}, row, at);
             for (try w.slice(.metafile_record, row.records_first, row.records_count), row.records_first..) |x, i| {
                 const rec_at = w.out.at();
+                const words = try w.slice(.word, x.words_first, x.words_count);
                 try w.write(.metafile_record, &.{int(.le32, "type")}, x, @intCast(i));
-                try w.int(.le32, emf.record_head + x.parameters.len);
-                try w.write(.metafile_record, &.{rest("parameters")}, x, @intCast(i));
+                try w.int(.le32, emf.record_head + word * words.len + x.bitmap_info.len + x.bits.len + x.parameters.len);
+                for (words, x.words_first..) |v, k| try w.element(.word, &.{int(.le32, "value")}, v, k);
+                try w.write(.metafile_record, &.{ rest("bitmap_info"), rest("bits"), rest("parameters") }, x, @intCast(i));
                 try w.out.mark(.metafile_record, @intCast(i), rec_at);
             }
             try w.write(t, &.{rest("rest")}, row, at);

@@ -760,7 +760,10 @@
 
 #define metafile_record_FIELDS(F, N, R, E, P) \
   F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
-  F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "parameters")
+  F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "the parameters not read") \
+  R(lw_metafile_record, words, LW_T_WORD, "the fixed fields of a bitmap record") \
+  F(lw_metafile_record, bitmap_info, LW_SPAN, 0, LW_NO_TABLE, "the DIB header and colour table of a bitmap record") \
+  F(lw_metafile_record, bits, LW_SPAN, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record")
 
 #define text_record_FIELDS(F, N, R, E, P) \
   F(lw_text_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -828,7 +831,7 @@ TABLE(tag_entry, lw_tag_entry, 24)
 TABLE(variant, lw_variant, 40)
 TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
-TABLE(metafile_record, lw_metafile_record, 12)
+TABLE(metafile_record, lw_metafile_record, 36)
 TABLE(text_record, lw_text_record, 84)
 TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 80)

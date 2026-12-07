@@ -373,6 +373,9 @@ begin
    Size (42, X_42'Size);
    Field (42, 0, "type", X_42.Type_Of'Position, X_42.Type_Of'Size);
    Field (42, 1, "parameters", X_42.Parameters'Position, X_42.Parameters'Size);
+   Field (42, 2, "words", X_42.Words_First'Position, X_42.Words_First'Size + X_42.Words_Count'Size);
+   Field (42, 3, "bitmap_info", X_42.Bitmap_Info'Position, X_42.Bitmap_Info'Size);
+   Field (42, 4, "bits", X_42.Bits'Position, X_42.Bits'Size);
    Size (43, X_43'Size);
    Field (43, 0, "section", X_43.Section'Position, X_43.Section'Size);
    Field (43, 1, "unknown8", X_43.Unknown8'Position, X_43.Unknown8'Size);

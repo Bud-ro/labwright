@@ -79,6 +79,10 @@ package Declared_Laws is
      & ";unknown116=0xffffffff=7;unknown136=0x0=2153;unknown136=0x1=56;unknown136=0x1000000=6948"
      & ";unknown136=0x2000000=990;unknown140=0x0=1634;unknown140=0xfcfcfcfc=1;unknown140=0xffffffff=8512";
 
+   procedure Metafile_Bitmaps_Framed (C : in out Context);
+
+   Pins_Metafile_Bitmaps_Framed : constant String := "76=18;81=5";
+
    procedure Text_Record_Words (C : in out Context);
 
    Pins_Text_Record_Words : constant String :=

@@ -708,14 +708,22 @@ is
    type Metafile_Row_Array is array (Index range <>) of Metafile_Row;
 
    type Metafile_Record_Row is record
-      Type_Of    : U32;
-      Parameters : Span;
+      Type_Of     : U32;
+      Parameters  : Span;
+      Words_First : U32;
+      Words_Count : U32;
+      Bitmap_Info : Span;
+      Bits        : Span;
    end record with
      Convention => C;
 
    for Metafile_Record_Row use record
-      Type_Of    at 0 range 0 .. 31;
-      Parameters at 4 range 0 .. 63;
+      Type_Of     at 0 range 0 .. 31;
+      Parameters  at 4 range 0 .. 63;
+      Words_First at 12 range 0 .. 31;
+      Words_Count at 16 range 0 .. 31;
+      Bitmap_Info at 20 range 0 .. 63;
+      Bits        at 28 range 0 .. 63;
    end record;
 
    type Metafile_Record_Row_Array is array (Index range <>) of Metafile_Record_Row;

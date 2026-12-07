@@ -220,6 +220,24 @@ fn textRecordWords(ctx: *Ctx) void {
     law.tallyFields(ctx, .text_record, &.{ "unknown0", "unknown44", "unknown52", "unknown56", "unknown60", "unknown64", "unknown68" });
 }
 
+const emr_bit_blt = 76;
+const emr_stretch_dibits = 81;
+const bitmap_header_len = 40;
+const word = 4;
+
+fn metafileBitmapsFramed(ctx: *Ctx) void {
+    for (ctx.rows(.metafile_record), 0..) |x, i| {
+        if (x.type != emr_bit_blt and x.type != emr_stretch_dibits) continue;
+        if (x.words_count == 0 or x.parameters.len != 0) {
+            ctx.fail(.metafile_record, @intCast(i), "type {d} not framed", .{x.type});
+            continue;
+        }
+        ctx.count(x.type, 1);
+        const info = ctx.bytes(x.bitmap_info);
+        if (info.len != 0 and (info.len < word or std.mem.readInt(u32, info[0..word], .little) != bitmap_header_len)) ctx.fail(.metafile_record, @intCast(i), "bitmap info of {d} bytes not led by the word 40", .{info.len});
+    }
+}
+
 fn printWords(ctx: *Ctx) void {
     law.tallyFields(ctx, .print, &.{ "unknown4", "unknown8", "unknown12", "unknown36", "unknown40", "unknown44", "unknown76", "unknown80", "unknown84", "unknown88", "unknown108" });
 }
@@ -587,6 +605,7 @@ pub const laws = [_]law.Law{
         .{ .key = "unknown48=0x2", .count = 3 },
         .{ .key = "unknown48=0xf6181", .count = 34 },
     } },
+    .{ .name = "metafile_bitmaps_framed", .statement = "every metafile record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, and every bitmap info begins with the little-endian word 40; such records, by type, number as the pinned table", .needs = &.{.metafile_record}, .check = metafileBitmapsFramed, .pins = &.{ .{ .key = "76", .count = 18 }, .{ .key = "81", .count = 5 } } },
     .{ .name = "text_record_words", .statement = "the values of the words at offsets 0, 44 and 52 to 68 of the text records, by field, equal the pinned table", .needs = &.{.text_record}, .check = textRecordWords, .key = .field, .pins = &.{ .{ .key = "unknown0=0x0", .count = 3831 }, .{ .key = "unknown0=0x200", .count = 916 }, .{ .key = "unknown0=0x400", .count = 248 }, .{ .key = "unknown0=0x600", .count = 756 }, .{ .key = "unknown0=0x8000", .count = 175 }, .{ .key = "unknown0=0x8200", .count = 139 }, .{ .key = "unknown0=0x8400", .count = 28 }, .{ .key = "unknown0=0x8600", .count = 244 }, .{ .key = "unknown0=0x20000", .count = 1 }, .{ .key = "unknown44=0x0", .count = 5844 }, .{ .key = "unknown44=0x1", .count = 179 }, .{ .key = "unknown44=0x2", .count = 205 }, .{ .key = "unknown44=0x3", .count = 18 }, .{ .key = "unknown44=0x4", .count = 6 }, .{ .key = "unknown44=0x5", .count = 24 }, .{ .key = "unknown44=0x6", .count = 11 }, .{ .key = "unknown44=0x7", .count = 8 }, .{ .key = "unknown44=0x8", .count = 23 }, .{ .key = "unknown44=0x9", .count = 4 }, .{ .key = "unknown44=0xa", .count = 2 }, .{ .key = "unknown44=0xb", .count = 4 }, .{ .key = "unknown44=0xc", .count = 1 }, .{ .key = "unknown44=0xd", .count = 3 }, .{ .key = "unknown44=0xf", .count = 1 }, .{ .key = "unknown44=0x13", .count = 1 }, .{ .key = "unknown44=0x17", .count = 1 }, .{ .key = "unknown44=0x1e", .count = 1 }, .{ .key = "unknown44=0x40", .count = 2 }, .{ .key = "unknown52=0x0", .count = 6338 }, .{ .key = "unknown56=0x0", .count = 6338 }, .{ .key = "unknown60=0x0", .count = 6338 }, .{ .key = "unknown64=0x0", .count = 5821 }, .{ .key = "unknown64=0x1", .count = 272 }, .{ .key = "unknown64=0x2", .count = 201 }, .{ .key = "unknown64=0x3", .count = 27 }, .{ .key = "unknown64=0x7", .count = 13 }, .{ .key = "unknown64=0x8", .count = 4 }, .{ .key = "unknown68=0x0", .count = 6128 }, .{ .key = "unknown68=0x5eff12", .count = 1 }, .{ .key = "unknown68=0xff0000", .count = 14 }, .{ .key = "unknown68=0x1000006", .count = 3 }, .{ .key = "unknown68=0x100000c", .count = 192 } } },
     .{ .name = "save_record_tails", .statement = "the number of save records of each tail form equals the pinned table", .needs = &.{.save_record}, .check = saveRecordTails, .key = .enumeration, .key_enum = "lw_save_tail", .pins = &.{ .{ .key = "save_tail_none", .count = 1 }, .{ .key = "save_tail_words", .count = 130 }, .{ .key = "save_tail_guid", .count = 1052 }, .{ .key = "save_tail_guid_byte", .count = 60 }, .{ .key = "save_tail_guid_words", .count = 318 }, .{ .key = "save_tail_digest", .count = 8586 } } },
     .{ .name = "save_record_guids", .statement = "the 16 bytes at offsets 52, 80 and 120 of the save records, each a version-4 GUID in Microsoft's byte order or in the big-endian order, 16 zero bytes, or other, number as the pinned table", .needs = &.{.save_record}, .check = saveRecordGuids, .key = .named, .key_name = guidKindName, .pins = &.{ .{ .key = "zero", .count = 553 }, .{ .key = "little_endian_version_4", .count = 29534 }, .{ .key = "big_endian_version_4", .count = 212 }, .{ .key = "other", .count = 11 } } },

@@ -723,6 +723,83 @@ package body Lw.Declared_Decode is
       Push (Store, Where, T_Tag_Store, Image, Row, Result);
    end Tag_Store;
 
+   type Bitmap_Record is record
+      Kind      : U32;
+      Words     : Big;
+      Info_Word : Big;
+   end record;
+
+   Bit_Blt        : constant Bitmap_Record := (Kind => 76, Words => 23, Info_Word => 19);
+   Stretch_Dibits : constant Bitmap_Record := (Kind => 81, Words => 18, Info_Word => 10);
+   No_Bitmap      : constant Bitmap_Record := (Kind => 0, Words => 0, Info_Word => 0);
+
+   function Bitmap_Of (Kind : U32) return Bitmap_Record is
+     (if Kind = Bit_Blt.Kind then Bit_Blt elsif Kind = Stretch_Dibits.Kind then Stretch_Dibits else No_Bitmap);
+
+   procedure Metafile_Bitmap
+     (Pool  : Byte_Array;
+      Part  : Span;
+      Kind  : U32;
+      Elem  : in out Row_Image;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Store : in out Byte_Array;
+      Where : in out Region_Map;
+      F     : in out Fill;
+      R     : in out Reader)
+   with
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
+       and then R.At_Pos = R'Old.At_Pos
+   is
+      B        : constant Bitmap_Record := Bitmap_Of (Kind);
+      First    : constant Length := F.Words;
+      P        : Reader;
+      Info_At  : U32;
+      Info_Len : U32;
+      Bits_At  : U32;
+      Bits_Len : U32;
+      Fixed    : constant Big := Emf_Record_Head + B.Words * Word;
+      Size     : constant Big := Emf_Record_Head + Big (Part.Len);
+      Value    : U32;
+      Item     : Row_Image;
+   begin
+      Set_Span_Field (Elem, T_Metafile_Record, Record_Data_Slot, Part);
+      Set_Rows (Elem, T_Metafile_Record, Record_Words_Slot, First, 0);
+      if B.Words = 0 or else Big (Part.Len) < B.Words * Word or else not Fits (Pool'Length, Big (Part.First), Big (Part.Len))
+      then
+         return;
+      end if;
+      P := (Lo => Big (Part.First), Len => Big (Part.Len), At_Pos => B.Info_Word * Word, Ok => True, Room => True);
+      Get_Int (Pool, P, Le32, Info_At);
+      Get_Int (Pool, P, Le32, Info_Len);
+      Get_Int (Pool, P, Le32, Bits_At);
+      Get_Int (Pool, P, Le32, Bits_Len);
+      if not P.Ok
+        or else (if Info_Len = 0 and then Bits_Len = 0 then Size /= Fixed
+                 else Big (Info_At) /= Fixed or else Big (Bits_At) /= Big (Info_At) + Big (Info_Len)
+                   or else Size /= Big (Bits_At) + Big (Bits_Len))
+      then
+         return;
+      end if;
+      P.At_Pos := 0;
+      for K in 1 .. B.Words loop
+         pragma Loop_Invariant (Fits_Out (Words, Texts, F) and then Valid (Pool, P) and then R.Lo = R'Loop_Entry.Lo
+                                and then R.Len = R'Loop_Entry.Len and then R.At_Pos = R'Loop_Entry.At_Pos);
+         Get_Int (Pool, P, Le32, Value);
+         Item := Blank;
+         Set (Item, Word_At (0), Value);
+         Add (T_Word, Item, Words, Texts, Store, Where, F, R);
+      end loop;
+      Set_Rows (Elem, T_Metafile_Record, Record_Words_Slot, First, F.Words - First);
+      Set_Span_Field (Elem, T_Metafile_Record, Record_Info_Slot,
+                      (if Info_Len = 0 then Empty else (First => Part.First + U32 (B.Words * Word), Len => Info_Len)));
+      Set_Span_Field (Elem, T_Metafile_Record, Record_Bits_Slot,
+                      (if Bits_Len = 0 then Empty
+                       else (First => Part.First + U32 (B.Words * Word) + Info_Len, Len => Bits_Len)));
+      Set_Span_Field (Elem, T_Metafile_Record, Record_Data_Slot, Empty);
+   end Metafile_Bitmap;
+
    procedure Metafile
      (Pool    : Byte_Array;
       Lo      : Big;
@@ -773,7 +850,7 @@ package body Lw.Declared_Decode is
          if R.Ok then
             Elem := Blank;
             Set_Field (Elem, T_Metafile_Record, Record_Type_Slot, Kind);
-            Set_Span_Field (Elem, T_Metafile_Record, Record_Data_Slot, Part);
+            Metafile_Bitmap (Pool, Part, Kind, Elem, Words, Texts, Store, Where, F, R);
             Add (T_Metafile_Record, Elem, Words, Texts, Store, Where, F, R);
             Ended := Kind = Emf_End_Type;
          end if;
