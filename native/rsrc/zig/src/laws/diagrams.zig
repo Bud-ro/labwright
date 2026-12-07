@@ -270,7 +270,9 @@ fn constantElementsOwned(ctx: *Ctx) void {
             c.LW_CONSTANT_ARRAY => {
                 var product: u64 = if (x.dims_count != 0) 1 else 0;
                 for (words[x.dims_first..][0..x.dims_count]) |w| product *= w.value;
-                if (product != x.elements_count) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements_count, product });
+                if (x.integer < 0 or @as(u64, @intCast(x.integer)) != product) ctx.fail(.constant, at, "an element count of {d} for dimensions whose product is {d}", .{ x.integer, product });
+                const rowless = product > c.LW_CONSTANT_ELEMENT_ROWS_MAX and elementSize(ctx, x.type) != null;
+                if (x.elements_count != (if (rowless) 0 else product)) ctx.fail(.constant, at, "{d} elements for dimensions whose product is {d}", .{ x.elements_count, product });
                 const element = if (x.type < views.len) views[x.type].element else law.none;
                 for (k[x.elements_first..][0..x.elements_count], 0..) |e, j| {
                     if (e.type != element) ctx.fail(.constant, @intCast(x.elements_first + j), "an element of {d} of type {d}, not its element type {d}", .{ i, e.type, element });
@@ -322,6 +324,18 @@ fn numberSize(code: u8) ?u64 {
     };
 }
 
+const boolean_code = 0x21;
+
+fn elementSize(ctx: *Ctx, array_type: u32) ?u64 {
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    if (array_type >= views.len) return null;
+    const element = views[array_type].element;
+    if (element >= views.len) return null;
+    const code = types[views[element].resolved].code;
+    return if (code == boolean_code) boolean_len else numberSize(code);
+}
+
 fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
     if (depth > max_depth) return null;
     const types = ctx.rows(.type);
@@ -335,6 +349,7 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
         c.LW_CONSTANT_REFNUM => return word_len,
         c.LW_CONSTANT_ARRAY, c.LW_CONSTANT_CLUSTER => {
             var at: u64 = x.raw.at + @as(u64, word_len) * x.dims_count;
+            if (x.kind == c.LW_CONSTANT_ARRAY and x.elements_count == 0 and x.integer != 0) return @as(u64, word_len) * x.dims_count + @as(u64, @intCast(x.integer)) * (elementSize(ctx, x.type) orelse return null);
             for (k[x.elements_first..][0..x.elements_count]) |e| {
                 if (e.raw.at != at) return null;
                 const n = valueLen(ctx, k, e, depth + 1) orelse return null;
@@ -344,6 +359,21 @@ fn valueLen(ctx: *Ctx, k: anytype, x: anytype, depth: u32) ?u64 {
             return at - x.raw.at;
         },
         else => return null,
+    }
+}
+
+fn arrayElementsInRaw(ctx: *Ctx) void {
+    const types = ctx.rows(.type);
+    const views = ctx.rows(.type_view);
+    for (ctx.rows(.constant), 0..) |x, i| {
+        if (x.kind != c.LW_CONSTANT_ARRAY or x.elements_count != 0 or x.integer == 0) continue;
+        const size = elementSize(ctx, x.type) orelse {
+            ctx.fail(.constant, @intCast(i), "{d} elements of no fixed size and no rows", .{x.integer});
+            continue;
+        };
+        const n = @as(u64, word_len) * x.dims_count + @as(u64, @intCast(x.integer)) * size;
+        if (x.raw.len != n) ctx.fail(.constant, @intCast(i), "{d} bytes hold {d} elements of {d} bytes", .{ x.raw.len, x.integer, size });
+        ctx.count(types[views[views[x.type].element].resolved].code, 1);
     }
 }
 
@@ -656,8 +686,8 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "constant_kinds", .statement = "the number of constants of each kind equals the pinned table", .needs = &.{.constant}, .check = constantKinds, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_undecoded", .count = 2612 },
-        .{ .key = "constant_integer", .count = 8063287 },
-        .{ .key = "constant_float", .count = 1274767 },
+        .{ .key = "constant_integer", .count = 72169 },
+        .{ .key = "constant_float", .count = 317837 },
         .{ .key = "constant_boolean", .count = 21730 },
         .{ .key = "constant_text", .count = 31965 },
         .{ .key = "constant_path", .count = 1432 },
@@ -670,7 +700,11 @@ pub const laws = [_]law.Law{
         .{ .key = "0x0", .count = 1432 },
     } },
     .{ .name = "constant_booleans_binary", .statement = "every boolean constant is 0 or 1", .needs = &.{.constant}, .check = constantBooleansBinary },
-    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type_view, .type_member }, .check = constantElementsOwned },
+    .{ .name = "constant_elements_owned", .statement = "only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types", .needs = &.{ .constant, .derived_word }, .reads = &.{ .type, .type_view, .type_member }, .check = constantElementsOwned },
+    .{ .name = "array_elements_in_raw", .statement = "an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size; how many there are, by element type code, equals the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = arrayElementsInRaw, .key = .hex, .pins = &.{
+        .{ .key = "0x5", .count = 38 },
+        .{ .key = "0xa", .count = 18 },
+    } },
     .{ .name = "constant_raw_is_value", .statement = "the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table", .needs = &.{.constant}, .reads = &.{ .type, .type_view }, .check = constantRawIsValue, .key = .enumeration, .key_enum = "lw_constant_kind", .pins = &.{
         .{ .key = "constant_integer", .count = 3323 },
         .{ .key = "constant_float", .count = 366 },

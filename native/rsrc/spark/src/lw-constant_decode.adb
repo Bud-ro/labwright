@@ -292,6 +292,33 @@ package body Lw.Constant_Decode is
       end loop;
    end Read_Dims;
 
+   procedure Skip_Elements
+     (F       : Flat;
+      Stop    : Big;
+      At_Pos  : in out Big;
+      Count   : U64;
+      Size    : Scalar_Size;
+      Integer : out Lw.Table_Rows.I64;
+      Ok      : out Boolean)
+   with
+     Pre  => Stop in 0 .. F.Len and then At_Pos in 0 .. Stop and then Count <= U64 (Stop - At_Pos),
+     Post => At_Pos in At_Pos'Old .. Stop
+   is
+      Total : constant Big := Big (Count);
+   begin
+      Integer := Lw.Table_Rows.I64 (Total);
+      Ok := Total * Size <= Stop - At_Pos;
+      if Ok then
+         At_Pos := At_Pos + Total * Size;
+      end if;
+   end Skip_Elements;
+
+   function Element_Size (Types : Type_Array; Of_Type : U32) return Scalar_Size is
+     (if Big (Of_Type) >= Types'Length then 0
+      elsif Is_Code (Types (Lw.Type_Views.Resolve (Types, Big (Of_Type))).Code, Boolean_Code) then Boolean_Len
+      else Size_Of (Types (Lw.Type_Views.Resolve (Types, Big (Of_Type))).Code))
+   with Pre => Types'First = 0;
+
    procedure Array_Value
      (Types    : Type_Array;
       Words    : Word_Array;
@@ -324,6 +351,7 @@ package body Lw.Constant_Decode is
       First      : Length;
       Total      : Big;
       Start      : constant Big := At_Pos;
+      Size       : Scalar_Size;
    begin
       Ok := False;
       if T.Shape /= Shape_Value (Array_Shape) or else T.Words_Count < 1 or else T.Words_Count > Max_Dims then
@@ -339,6 +367,16 @@ package body Lw.Constant_Decode is
       end if;
       Ok := False;
       if Count > U64 (Stop - At_Pos) then
+         return;
+      end if;
+      Size := Element_Size (Types, Element);
+      if Count > Element_Rows_Max and then Depth < Max_Depth and then Size > 0 then
+         Skip_Elements (F, Stop, At_Pos, Count, Size, Row.Integer, Ok);
+         if Ok then
+            Row.Kind := Code (Array_Kind);
+            Row.Dims_First := U32 (Dims_First);
+            Row.Dims_Count := T.Words_Count;
+         end if;
          return;
       end if;
       Reserve (Element, Big (Count), Elements, M, First, Ok);
@@ -358,6 +396,7 @@ package body Lw.Constant_Decode is
       Row.Kind := Code (Array_Kind);
       Row.Dims_First := U32 (Dims_First);
       Row.Dims_Count := T.Words_Count;
+      Row.Integer := Lw.Table_Rows.I64 (Total);
       Row.Elements_First := U32 (First);
       Row.Elements_Count := U32 (Count);
       Ok := True;

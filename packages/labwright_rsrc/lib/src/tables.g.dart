@@ -777,7 +777,7 @@ enum LwConstantKind {
   /// Text: a path body. parts_*: its components. path_base.
   path(5),
 
-  /// elements_*: one row of LW_T_CONSTANT per element; dims in LW_T_WORD.
+  /// Integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT per element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a fixed-size type (a number or a boolean); raw then holds them after the dimensions.
   array(6),
 
   /// elements_*: one row of LW_T_CONSTANT per member, in member order.

@@ -7,6 +7,7 @@ with Lw.Heap_Format;        use Lw.Heap_Format;
 with Lw.Heap_Ids;
 with Lw.Structure_Work;     use Lw.Structure_Work;
 with Lw.Constant_Codes;     use Lw.Constant_Codes;
+with Lw.Constant_Decode;
 
 package body Graph_Laws is
 
@@ -582,6 +583,8 @@ package body Graph_Laws is
       end loop;
    end Constant_Booleans_Binary;
 
+   function Element_Size (C : Context; Array_Type : U32) return U64;
+
    procedure Constant_Elements_Owned (C : in out Context) is
       Nk, Nw, Nv, Nm : U32;
       K              : constant Constants.Row_Access := Constants.Get (C, Nk);
@@ -591,6 +594,7 @@ package body Graph_Laws is
       Product        : U64;
       Element        : U32;
       Checked        : Boolean;
+      Rowless        : Boolean;
    begin
       for I in 0 .. Last (Nk) loop
          declare
@@ -602,7 +606,12 @@ package body Graph_Laws is
                for J in 0 .. Last (X.Dims_Count) loop
                   Product := Product * U64 (W (Row_Index (X.Dims_First) + J).Value);
                end loop;
-               if Product /= U64 (X.Elements_Count) then
+               if X.Integer < 0 or else U64 (X.Integer) /= Product then
+                  Fail (C, T_Constant, U32 (I), "an element count of" & X.Integer'Image
+                        & " for dimensions whose product is" & Product'Image);
+               end if;
+               Rowless := Product > Lw.Constant_Decode.Element_Rows_Max and then Element_Size (C, X.Type_Of) /= 0;
+               if U64 (X.Elements_Count) /= (if Rowless then 0 else Product) then
                   Fail (C, T_Constant, U32 (I), X.Elements_Count'Image & " elements for dimensions whose product is"
                         & Product'Image);
                end if;
@@ -664,6 +673,26 @@ package body Graph_Laws is
         when 16#04# | 16#08# | 16#0a# => 8,
         when others => 0);
 
+   Boolean_Code : constant := 16#21#;
+
+   function Element_Size (C : Context; Array_Type : U32) return U64 is
+      Nt, Nv  : U32;
+      T       : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      V       : constant Views.Row_Access := Views.Get (C, Nv);
+      Element : U32;
+      Code    : U8;
+   begin
+      if Array_Type >= Nv then
+         return 0;
+      end if;
+      Element := V (Row_Index (Array_Type)).Element;
+      if Element >= Nv then
+         return 0;
+      end if;
+      Code := T (Row_Index (V (Row_Index (Element)).Resolved)).Code;
+      return (if Code = Boolean_Code then 1 else Number_Size (Code));
+   end Element_Size;
+
    procedure Value_Len
      (C : Context; X : Constant_Row; Depth : Natural; Known : out Boolean; N : out U64)
    is
@@ -699,6 +728,12 @@ package body Graph_Laws is
          N := Word_Len;
          Known := True;
       elsif Kind_Is (X, Array_Kind) or else Kind_Is (X, Cluster_Kind) then
+         if Kind_Is (X, Array_Kind) and then X.Elements_Count = 0 and then X.Integer /= 0 then
+            Sub := Element_Size (C, X.Type_Of);
+            N := Word_Len * U64 (X.Dims_Count) + U64 (X.Integer) * Sub;
+            Known := Sub /= 0;
+            return;
+         end if;
          At_Byte := U64 (X.Raw.First) + Word_Len * U64 (X.Dims_Count);
          for J in 0 .. Last (X.Elements_Count) loop
             declare
@@ -718,6 +753,33 @@ package body Graph_Laws is
          Known := True;
       end if;
    end Value_Len;
+
+   procedure Array_Elements_In_Raw (C : in out Context) is
+      Nk, Nt, Nv : U32;
+      K          : constant Constants.Row_Access := Constants.Get (C, Nk);
+      T          : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      V          : constant Views.Row_Access := Views.Get (C, Nv);
+      Size       : U64;
+   begin
+      for I in 0 .. Last (Nk) loop
+         declare
+            X : constant Constant_Row := K (I);
+         begin
+            if Kind_Is (X, Array_Kind) and then X.Elements_Count = 0 and then X.Integer /= 0 then
+               Size := Element_Size (C, X.Type_Of);
+               if Size = 0 then
+                  Fail (C, T_Constant, U32 (I), X.Integer'Image & " elements of no fixed size and no rows");
+               else
+                  if U64 (X.Raw.Len) /= Word_Len * U64 (X.Dims_Count) + U64 (X.Integer) * Size then
+                     Fail (C, T_Constant, U32 (I), X.Raw.Len'Image & " bytes hold" & X.Integer'Image & " elements of"
+                           & Size'Image & " bytes");
+                  end if;
+                  Tally (C, U64 (T (Row_Index (V (Row_Index (V (Row_Index (X.Type_Of)).Element)).Resolved)).Code));
+               end if;
+            end if;
+         end;
+      end loop;
+   end Array_Elements_In_Raw;
 
    procedure Constant_Raw_Is_Value (C : in out Context) is
       Nk    : U32;
@@ -857,9 +919,9 @@ package body Graph_Laws is
      [(Name => S ("constant_kinds"), Statement => S ("the number of constants of each kind equals the pinned table"),
        Needs => Tables ([T_Constant]), Check => Constant_Kinds'Access, Key => Enum_Key,
        Key_Enum => S ("lw_constant_kind"),
-       Pins => S ("constant_undecoded=2612;constant_integer=8063287;constant_float=1274767" &
-                  ";constant_boolean=21730;constant_text=31965;constant_path=1432;constant_array=7324" &
-                  ";constant_cluster=8567;constant_refnum=1990;constant_timestamp=138"), others => <>),
+       Pins => S ("constant_undecoded=2612;constant_integer=72169;constant_float=317837;constant_boolean=21730" &
+                  ";constant_text=31965;constant_path=1432;constant_array=7324;constant_cluster=8567" &
+                  ";constant_refnum=1990;constant_timestamp=138"), others => <>),
       (Name => S ("typed_path_constants"),
        Statement => S ("a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path; the typed path constants equal the pinned count"),
        Needs => Tables ([T_Constant]), Check => Typed_Path_Constants'Access, Key => Hex_Key, Pins => S ("0x0=1432"),
@@ -867,8 +929,12 @@ package body Graph_Laws is
       (Name => S ("constant_booleans_binary"), Statement => S ("every boolean constant is 0 or 1"),
        Needs => Tables ([T_Constant]), Check => Constant_Booleans_Binary'Access, others => <>),
       (Name => S ("constant_elements_owned"),
-       Statement => S ("only an array or a cluster constant has elements: an array as many as the product of its dimensions, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types"),
+       Statement => S ("only an array or a cluster constant has elements: an array as many as the product of its dimensions, its element count, but none when that exceeds LW_CONSTANT_ELEMENT_ROWS_MAX and its element type is a number or a boolean, each of its element type; a cluster no dimensions and one per member of its type's view, each of that member's type; they stand for no object and are read by their types"),
        Needs => Tables ([T_Constant, T_Derived_Word]), Check => Constant_Elements_Owned'Access, others => <>),
+      (Name => S ("array_elements_in_raw"),
+       Statement => S ("an array constant given no rows for its elements holds them in its raw bytes after its dimensions, its element count times its element size; how many there are, by element type code, equals the pinned table"),
+       Needs => Tables ([T_Constant]), Check => Array_Elements_In_Raw'Access, Key => Hex_Key, Pins => S ("0x5=38;0xa=18"),
+       others => <>),
       (Name => S ("constant_raw_is_value"),
        Statement => S ("the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table"),
        Needs => Tables ([T_Constant]), Check => Constant_Raw_Is_Value'Access, Key => Enum_Key,

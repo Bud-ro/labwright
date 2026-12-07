@@ -1284,11 +1284,16 @@ typedef enum lw_constant_kind {
   LW_CONSTANT_BOOLEAN,      /* integer: 0 or 1 */
   LW_CONSTANT_TEXT,         /* text */
   LW_CONSTANT_PATH,         /* text: a path body. parts_*: its components. path_base */
-  LW_CONSTANT_ARRAY,        /* elements_*: one row of LW_T_CONSTANT per element; dims in LW_T_WORD */
+  LW_CONSTANT_ARRAY,        /* integer: its element count. dims_*: its dimensions. elements_*: one row of LW_T_CONSTANT
+                               per element, except none for more than LW_CONSTANT_ELEMENT_ROWS_MAX elements of a
+                               fixed-size type (a number or a boolean); raw then holds them after the dimensions */
   LW_CONSTANT_CLUSTER,      /* elements_*: one row of LW_T_CONSTANT per member, in member order */
   LW_CONSTANT_REFNUM,       /* integer: the refnum the file holds */
   LW_CONSTANT_TIMESTAMP     /* integer: whole seconds since 1904-01-01 00:00 UTC. fraction: the part of a second */
 } lw_constant_kind;
+
+/* The most elements of a fixed-size type an array constant is given rows of LW_T_CONSTANT for. */
+#define LW_CONSTANT_ELEMENT_ROWS_MAX 4096
 
 typedef struct lw_constant {
   uint32_t object;          /* row of LW_T_OBJECT, or LW_NONE for an element of an array */

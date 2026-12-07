@@ -20,6 +20,7 @@ pub const Kind = enum(u8) { undecoded, integer, float, boolean, text, path, arra
 const word = 4;
 const max_dims = 8;
 const max_depth = 64;
+pub const element_rows_max = 4096;
 const zero_pad = 1;
 const boolean_len = 1;
 const timestamp_seconds = 8;
@@ -80,6 +81,13 @@ fn sizeOf(code: u8) ?usize {
         .i64, .u64, .dbl => 8,
         else => null,
     };
+}
+
+fn fixedSize(all: []const rows.Type, type_row: u32) ?usize {
+    if (type_row >= all.len) return null;
+    const code = all[type_view.resolve(all, type_row)].code;
+    if (code == @backingInt(Code.boolean)) return boolean_len;
+    return sizeOf(code);
 }
 
 fn signedCode(code: u8) bool {
@@ -237,11 +245,18 @@ const Builder = struct {
                     try b.dims.append(gpa, .{ .value = n });
                 }
                 if (count > end - at.*) return false;
-                const first = try b.reserve(element, @intCast(count));
-                for (0..@intCast(count)) |k| if (!try b.part(f, end, at, element, first + k, depth)) return false;
                 row.kind = @backingInt(Kind.array);
                 row.dims_first = @intCast(dims_first);
                 row.dims_count = dims;
+                row.integer = @intCast(count);
+                if (count > element_rows_max and depth < max_depth) {
+                    if (fixedSize(all, element)) |size| {
+                        _ = take(bytes, at, count * size) orelse return false;
+                        return true;
+                    }
+                }
+                const first = try b.reserve(element, @intCast(count));
+                for (0..@intCast(count)) |k| if (!try b.part(f, end, at, element, first + k, depth)) return false;
                 row.elements_first = @intCast(first);
                 row.elements_count = @intCast(count);
                 return true;

@@ -8,6 +8,7 @@ const nodes = @import("nodes.zig");
 const wires = @import("wires.zig");
 const structures = @import("structures.zig");
 const constants = @import("constants.zig");
+const heap = @import("heap.zig");
 const draw = @import("draw.zig");
 const route = @import("route.zig");
 const type_codes = @import("types.zig").Code;
@@ -70,7 +71,15 @@ const H = struct {
     }
 
     fn counted(h: *H, id: u16, payload: []const u8) !void {
-        try h.put(&.{ counted_lead + @as(u8, @truncate(id >> page_shift)), @truncate(id), @intCast(payload.len) });
+        try h.put(&.{ counted_lead + @as(u8, @truncate(id >> page_shift)), @truncate(id) });
+        if (payload.len <= heap.LengthWidth.max_byte) {
+            try h.put(&.{@intCast(payload.len)});
+        } else {
+            var len: [2]u8 = undefined;
+            std.mem.writeInt(u16, &len, @intCast(payload.len), .big);
+            try h.put(&.{heap.LengthWidth.half_marker});
+            try h.put(&len);
+        }
         try h.put(payload);
     }
 
@@ -1061,6 +1070,59 @@ test "a cluster constant has one element per member, read by its type, and a tim
     try testing.expectEqual(3_600_000_000, members[1].integer);
     try testing.expectEqual(1 << 63, members[1].fraction);
     try testing.expectEqual(16, members[1].raw.len);
+}
+
+fn constantImageOf(vctp: []const u8, dthp: []const u8, type_index: u32, values: []const []const u8) !*Doc {
+    var h: H = .{};
+    defer h.deinit();
+    try h.open(class.root, 1);
+    try h.open(class.frame, 2);
+    for (values, 0..) |v, i| {
+        const oid: u16 = @intCast(40 + 4 * i);
+        try h.open(class.wire, oid);
+        try h.open(class.terminal_holder, oid + 1);
+        try h.open(class.constant, oid + 2);
+        try h.number(type_desc_index, 1, type_index);
+        try h.counted(graph.attr.const_value, v);
+        try h.end();
+        try h.end();
+        try h.end();
+    }
+    try h.end();
+    try h.end();
+    const body = try tests.heapBody(h.b.items);
+    defer gpa.free(body);
+    const bytes = try (tests.Image{ .sections = &.{
+        .{ .tag = "VCTP", .payload = vctp },
+        .{ .tag = "DTHP", .payload = dthp },
+        .{ .tag = "BDHb", .payload = body },
+    } }).build();
+    defer gpa.free(bytes);
+    return tests.parseBytes(bytes);
+}
+
+test "an array of more fixed-size elements than LW_CONSTANT_ELEMENT_ROWS_MAX has no element rows and holds them in raw" {
+    const vctp = [_]u8{ 0, 0, 0, 2 } ++
+        [_]u8{ 0, 5, 0x00, 0x05, 0x00 } ++
+        [_]u8{ 0, 12, 0x00, 0x40, 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0 } ++
+        [_]u8{ 0, 2, 0, 0, 0, 1 };
+    const dthp = [_]u8{ 0, 2, 0, 1 };
+    const many = constants.element_rows_max + 1;
+    var big: [4 + many]u8 = @splat(7);
+    std.mem.writeInt(u32, big[0..4], many, .big);
+    const small = [_]u8{ 0, 0, 0, 2, 1, 2 };
+    const d = try constantImageOf(&vctp, &dthp, 2, &.{ &big, &small });
+    defer d.release();
+    const ks = rowsOf(rows.Constant, d, .constant);
+    try testing.expectEqual(4, ks.len);
+    try testing.expectEqual(@backingInt(constants.Kind.array), ks[0].kind);
+    try testing.expectEqual(many, ks[0].integer);
+    try testing.expectEqual(0, ks[0].elements_count);
+    try testing.expectEqual(big.len, ks[0].raw.len);
+    try testing.expectEqual(@backingInt(constants.Kind.array), ks[1].kind);
+    try testing.expectEqual(2, ks[1].integer);
+    try testing.expectEqual(2, ks[1].elements_count);
+    try testing.expectEqual(2, ks[ks[1].elements_first + 1].integer);
 }
 
 test "a constant whose bytes are all zero holds one byte more than its value" {

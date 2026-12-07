@@ -249,7 +249,11 @@ class LvConstant {
         final dims = [
           for (var d = 0; d < constants.dimsCount(row); d++) doc.derivedWords.value(constants.dimsFirst(row) + d),
         ];
-        if (count == 0) {
+        final rowless = doc.rowlessArrayNumbers(row);
+        if (rowless != null) {
+          arrayDims = dims;
+          array = rowless;
+        } else if (constants.integer(row) == 0) {
           arrayDims = dims;
           array = const [];
           textArray = const [];

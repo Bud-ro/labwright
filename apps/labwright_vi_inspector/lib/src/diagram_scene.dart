@@ -816,6 +816,14 @@ final class _SceneBuilder {
     return element == lwNone ? null : doc.types.code(element);
   }
 
+  SceneConstant _rowlessElement(num n) => SceneConstant(
+    kind: n is double ? LwConstantKind.float : LwConstantKind.integer,
+    integer: n is int ? n : 0,
+    number: n is double ? n : 0,
+    text: '',
+    format: null,
+  );
+
   SceneConstant _constant(LwConstantRows constants, int c) {
     final format = constants.format(c);
     final first = constants.elementsFirst(c);
@@ -844,6 +852,8 @@ final class _SceneBuilder {
       elements: [
         for (var e = first; e < first + constants.elementsCount(c); e++)
           _constant(constants, e),
+        for (final n in doc.rowlessArrayNumbers(c) ?? const <num>[])
+          _rowlessElement(n),
       ],
       dims: [
         for (var d = dimsFirst; d < dimsFirst + constants.dimsCount(c); d++)

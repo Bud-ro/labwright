@@ -52,7 +52,7 @@ package Stored_Laws is
      ";tag_store=9274;tag_entry=22070;variant=23440;print=4122;metafile=11;metafile_record=228" &
      ";text_record=6338;fault=83;object=6153726;reference=3128221;node=295515;terminal=1659376" &
      ";wire=481261;wire_end=1013886;wire_segment=943016;structure=29015;frame=69413" &
-     ";case_range=41797;constant=9413812;control=51506;draw=1306706;derived_word=8813" &
+     ";case_range=41797;constant=465764;control=51506;draw=1306706;derived_word=8813" &
      ";derived_text=586312;link_name=107371;link_path=146479;type_view=777070;type_member=1552458" &
      ";pane_slot=121925;summary=10217;utf8_text=4347;coverage=392511;object_text=457706" &
      ";label=526525;text_run=168365";
