@@ -771,9 +771,19 @@
   F(lw_text_record, left, LW_I16, 0, LW_NO_TABLE, "rectangle") \
   F(lw_text_record, bottom, LW_I16, 0, LW_NO_TABLE, "rectangle") \
   F(lw_text_record, right, LW_I16, 0, LW_NO_TABLE, "rectangle") \
-  F(lw_text_record, unknown0, LW_UNDECODED, 0, LW_NO_TABLE, "8 bytes") \
-  F(lw_text_record, unknown20, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
-  F(lw_text_record, unknown44, LW_UNDECODED, 0, LW_NO_TABLE, "28 bytes") \
+  F(lw_text_record, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known") \
+  F(lw_text_record, unknown4, LW_U32, 0, LW_NO_TABLE, "the word at offset 4, role not known") \
+  F(lw_text_record, unknown20, LW_U32, 0, LW_NO_TABLE, "the word at offset 20, role not known") \
+  F(lw_text_record, unknown24, LW_U32, 0, LW_NO_TABLE, "the word at offset 24, role not known") \
+  F(lw_text_record, unknown28, LW_U32, 0, LW_NO_TABLE, "the word at offset 28, role not known") \
+  F(lw_text_record, unknown32, LW_U32, 0, LW_NO_TABLE, "the word at offset 32, role not known") \
+  F(lw_text_record, unknown44, LW_U32, 0, LW_NO_TABLE, "the word at offset 44, role not known") \
+  F(lw_text_record, unknown48, LW_U32, 0, LW_NO_TABLE, "the word at offset 48, role not known") \
+  F(lw_text_record, unknown52, LW_U32, 0, LW_NO_TABLE, "the word at offset 52, role not known") \
+  F(lw_text_record, unknown56, LW_U32, 0, LW_NO_TABLE, "the word at offset 56, role not known") \
+  F(lw_text_record, unknown60, LW_U32, 0, LW_NO_TABLE, "the word at offset 60, role not known") \
+  F(lw_text_record, unknown64, LW_U32, 0, LW_NO_TABLE, "the word at offset 64, role not known") \
+  F(lw_text_record, unknown68, LW_U32, 0, LW_NO_TABLE, "the word at offset 68, role not known") \
   R(lw_text_record, runs, LW_T_TEXT, "its runs")
 
 TABLE(file, lw_file, 12)
@@ -819,7 +829,7 @@ TABLE(variant, lw_variant, 40)
 TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 12)
-TABLE(text_record, lw_text_record, 56)
+TABLE(text_record, lw_text_record, 84)
 TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 80)
 TABLE(reference, lw_reference, 20)

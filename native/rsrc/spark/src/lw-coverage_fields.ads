@@ -40,7 +40,6 @@ is
         when T_Variant => 2,
         when T_Metafile => 3,
         when T_Metafile_Record => 1,
-        when T_Text_Record => 3,
         when others => 0);
 
    function Field_At (T : Table_Id; K : Positive) return Coverage_Field is
@@ -158,12 +157,6 @@ is
           (case K is
              when 1 => (Undecoded_Field, 4, T_Metafile_Record),
              when others => (Undecoded_Field, 0, T_Metafile_Record)),
-        when T_Text_Record =>
-          (case K is
-             when 1 => (Undecoded_Field, 24, T_Text_Record),
-             when 2 => (Undecoded_Field, 32, T_Text_Record),
-             when 3 => (Undecoded_Field, 40, T_Text_Record),
-             when others => (Undecoded_Field, 0, T_Text_Record)),
         when others => (Undecoded_Field, 0, T));
 
 end Lw.Coverage_Fields;

@@ -291,9 +291,10 @@ const layouts = struct {
     const metafile: Layout = &(ints(.le32, &.{ "bounds_left", "bounds_top", "bounds_right", "bounds_bottom", "frame_left", "frame_top", "frame_right", "frame_bottom" }) ++
         [_]Field{ magic(emf_signature), int(.le32, "version"), int(.le32, "file_bytes"), unmarked(int(.le32, "record_count")), unmarked(int(.le16, "handle_count")), zeros(half) } ++
         ints(.le32, &.{ "description_length", "description_offset", "palette_entries", "device_width", "device_height", "device_width_mm", "device_height_mm" }));
-    const text_record: Layout = &([_]Field{ bytes("unknown0", 8), int(.be32, "unknown8") } ++
+    const text_record: Layout = &(ints(.be32, &.{ "unknown0", "unknown4", "unknown8" }) ++
         ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
-        [_]Field{ bytes("unknown20", 16), int(.be32, "zero36"), int(.be32, "background"), bytes("unknown44", 28), many(.text, "runs", .{ .counter = .until_end }, counted_text) });
+        ints(.be32, &.{ "unknown20", "unknown24", "unknown28", "unknown32", "zero36", "background", "unknown44", "unknown48", "unknown52", "unknown56", "unknown60", "unknown64", "unknown68" }) ++
+        [_]Field{many(.text, "runs", .{ .counter = .until_end }, counted_text)});
 };
 
 fn marksFields(t: Table) bool {

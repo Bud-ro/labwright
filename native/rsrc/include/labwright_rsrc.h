@@ -1064,9 +1064,19 @@ typedef struct lw_text_record {
   int16_t left;
   int16_t bottom;
   int16_t right;
-  lw_span unknown0;       /* undecoded: 8 bytes */
-  lw_span unknown20;      /* undecoded: 16 bytes */
-  lw_span unknown44;      /* undecoded: 28 bytes */
+  uint32_t unknown0;      /* the words at offsets 0 and 4, 20 to 32 and 44 to 68, whose roles are not known */
+  uint32_t unknown4;
+  uint32_t unknown20;
+  uint32_t unknown24;
+  uint32_t unknown28;
+  uint32_t unknown32;
+  uint32_t unknown44;
+  uint32_t unknown48;
+  uint32_t unknown52;
+  uint32_t unknown56;
+  uint32_t unknown60;
+  uint32_t unknown64;
+  uint32_t unknown68;
   uint32_t runs_first;    /* rows of LW_T_TEXT: the runs, each a u32 length and text */
   uint32_t runs_count;
 } lw_text_record;

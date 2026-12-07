@@ -418,6 +418,11 @@ package body Declared_Laws is
       end loop;
    end First_Digests_Of_Nothing;
 
+   procedure Text_Record_Words (C : in out Context) is
+   begin
+      Tally_Fields (C, T_Text_Record, "unknown0,unknown44,unknown52,unknown56,unknown60,unknown64,unknown68");
+   end Text_Record_Words;
+
    procedure Print_Words (C : in out Context) is
    begin
       Tally_Fields

@@ -1478,7 +1478,7 @@ enum LwTable {
   metafileRecords(LwLayer.stored, 12),
 
   /// One per TRec section.
-  textRecords(LwLayer.stored, 56),
+  textRecords(LwLayer.stored, 84),
 
   /// What could not be decoded, and why.
   faults(LwLayer.derived, 12),
@@ -8303,7 +8303,7 @@ final class LwTextRecordRows extends LwRows {
     : _u32 = _u32Of(rows.bytes),
       _i16 = _i16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 56;
+  static const int rowSize = 84;
   final Uint32List _u32;
   final Int16List _i16;
   @override
@@ -8319,48 +8319,88 @@ final class LwTextRecordRows extends LwRows {
     'bottom',
     'right',
     'unknown0',
+    'unknown4',
     'unknown20',
+    'unknown24',
+    'unknown28',
+    'unknown32',
     'unknown44',
+    'unknown48',
+    'unknown52',
+    'unknown56',
+    'unknown60',
+    'unknown64',
+    'unknown68',
     'runs',
   ];
   LwTextRecord operator [](int i) => LwTextRecord._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 14];
+  int section(int i) => _u32[i * 21];
 
   /// Role not known.
-  int unknown8(int i) => _u32[i * 14 + 1];
+  int unknown8(int i) => _u32[i * 21 + 1];
 
   /// 0x00RRGGBB.
-  int background(int i) => _u32[i * 14 + 2];
+  int background(int i) => _u32[i * 21 + 2];
 
   /// Zero in the usual record.
-  int zero36(int i) => _u32[i * 14 + 3];
+  int zero36(int i) => _u32[i * 21 + 3];
 
   /// Rectangle.
-  int top(int i) => _i16[i * 28 + 8];
+  int top(int i) => _i16[i * 42 + 8];
 
   /// Rectangle.
-  int left(int i) => _i16[i * 28 + 9];
+  int left(int i) => _i16[i * 42 + 9];
 
   /// Rectangle.
-  int bottom(int i) => _i16[i * 28 + 10];
+  int bottom(int i) => _i16[i * 42 + 10];
 
   /// Rectangle.
-  int right(int i) => _i16[i * 28 + 11];
+  int right(int i) => _i16[i * 42 + 11];
 
-  /// 8 bytes.
-  LwSpan unknown0(int i) => LwSpan(_u32[i * 14 + 6] << _wordBits | _u32[i * 14 + 7]);
+  /// The word at offset 0, role not known.
+  int unknown0(int i) => _u32[i * 21 + 6];
 
-  /// 16 bytes.
-  LwSpan unknown20(int i) => LwSpan(_u32[i * 14 + 8] << _wordBits | _u32[i * 14 + 9]);
+  /// The word at offset 4, role not known.
+  int unknown4(int i) => _u32[i * 21 + 7];
 
-  /// 28 bytes.
-  LwSpan unknown44(int i) => LwSpan(_u32[i * 14 + 10] << _wordBits | _u32[i * 14 + 11]);
+  /// The word at offset 20, role not known.
+  int unknown20(int i) => _u32[i * 21 + 8];
+
+  /// The word at offset 24, role not known.
+  int unknown24(int i) => _u32[i * 21 + 9];
+
+  /// The word at offset 28, role not known.
+  int unknown28(int i) => _u32[i * 21 + 10];
+
+  /// The word at offset 32, role not known.
+  int unknown32(int i) => _u32[i * 21 + 11];
+
+  /// The word at offset 44, role not known.
+  int unknown44(int i) => _u32[i * 21 + 12];
+
+  /// The word at offset 48, role not known.
+  int unknown48(int i) => _u32[i * 21 + 13];
+
+  /// The word at offset 52, role not known.
+  int unknown52(int i) => _u32[i * 21 + 14];
+
+  /// The word at offset 56, role not known.
+  int unknown56(int i) => _u32[i * 21 + 15];
+
+  /// The word at offset 60, role not known.
+  int unknown60(int i) => _u32[i * 21 + 16];
+
+  /// The word at offset 64, role not known.
+  int unknown64(int i) => _u32[i * 21 + 17];
+
+  /// The word at offset 68, role not known.
+  int unknown68(int i) => _u32[i * 21 + 18];
 
   /// Its runs. Rows of [LwTextRows].
-  int runsFirst(int i) => _u32[i * 14 + 12];
-  int runsCount(int i) => _u32[i * 14 + 13];
+  int runsFirst(int i) => _u32[i * 21 + 19];
+  int runsCount(int i) => _u32[i * 21 + 20];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -8372,10 +8412,20 @@ final class LwTextRecordRows extends LwRows {
     6 => bottom(i),
     7 => right(i),
     8 => unknown0(i),
-    9 => unknown20(i),
-    10 => unknown44(i),
-    11 => (runsFirst(i), runsCount(i)),
-    _ => throw RangeError.range(f, 0, 11, 'f'),
+    9 => unknown4(i),
+    10 => unknown20(i),
+    11 => unknown24(i),
+    12 => unknown28(i),
+    13 => unknown32(i),
+    14 => unknown44(i),
+    15 => unknown48(i),
+    16 => unknown52(i),
+    17 => unknown56(i),
+    18 => unknown60(i),
+    19 => unknown64(i),
+    20 => unknown68(i),
+    21 => (runsFirst(i), runsCount(i)),
+    _ => throw RangeError.range(f, 0, 21, 'f'),
   };
 }
 
@@ -8412,14 +8462,44 @@ extension type const LwTextRecord._((LwTextRecordRows, int) _r) {
   /// Rectangle.
   int get right => _r.$1.right(_r.$2);
 
-  /// 8 bytes.
-  LwSpan get unknown0 => _r.$1.unknown0(_r.$2);
+  /// The word at offset 0, role not known.
+  int get unknown0 => _r.$1.unknown0(_r.$2);
 
-  /// 16 bytes.
-  LwSpan get unknown20 => _r.$1.unknown20(_r.$2);
+  /// The word at offset 4, role not known.
+  int get unknown4 => _r.$1.unknown4(_r.$2);
 
-  /// 28 bytes.
-  LwSpan get unknown44 => _r.$1.unknown44(_r.$2);
+  /// The word at offset 20, role not known.
+  int get unknown20 => _r.$1.unknown20(_r.$2);
+
+  /// The word at offset 24, role not known.
+  int get unknown24 => _r.$1.unknown24(_r.$2);
+
+  /// The word at offset 28, role not known.
+  int get unknown28 => _r.$1.unknown28(_r.$2);
+
+  /// The word at offset 32, role not known.
+  int get unknown32 => _r.$1.unknown32(_r.$2);
+
+  /// The word at offset 44, role not known.
+  int get unknown44 => _r.$1.unknown44(_r.$2);
+
+  /// The word at offset 48, role not known.
+  int get unknown48 => _r.$1.unknown48(_r.$2);
+
+  /// The word at offset 52, role not known.
+  int get unknown52 => _r.$1.unknown52(_r.$2);
+
+  /// The word at offset 56, role not known.
+  int get unknown56 => _r.$1.unknown56(_r.$2);
+
+  /// The word at offset 60, role not known.
+  int get unknown60 => _r.$1.unknown60(_r.$2);
+
+  /// The word at offset 64, role not known.
+  int get unknown64 => _r.$1.unknown64(_r.$2);
+
+  /// The word at offset 68, role not known.
+  int get unknown68 => _r.$1.unknown68(_r.$2);
 
   /// Its runs. Rows of [LwTextRows].
   int get runsFirst => _r.$1.runsFirst(_r.$2);
@@ -8436,31 +8516,29 @@ final class LwTextRecordBuilder extends LwTextRecordRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 14] = value;
-  void setUnknown8(int i, int value) => _u32[i * 14 + 1] = value;
-  void setBackground(int i, int value) => _u32[i * 14 + 2] = value;
-  void setZero36(int i, int value) => _u32[i * 14 + 3] = value;
-  void setTop(int i, int value) => _i16[i * 28 + 8] = value;
-  void setLeft(int i, int value) => _i16[i * 28 + 9] = value;
-  void setBottom(int i, int value) => _i16[i * 28 + 10] = value;
-  void setRight(int i, int value) => _i16[i * 28 + 11] = value;
-  void setUnknown0(int i, LwSpan value) {
-    _u32[i * 14 + 6] = value.at;
-    _u32[i * 14 + 7] = value.len;
-  }
-
-  void setUnknown20(int i, LwSpan value) {
-    _u32[i * 14 + 8] = value.at;
-    _u32[i * 14 + 9] = value.len;
-  }
-
-  void setUnknown44(int i, LwSpan value) {
-    _u32[i * 14 + 10] = value.at;
-    _u32[i * 14 + 11] = value.len;
-  }
-
-  void setRunsFirst(int i, int value) => _u32[i * 14 + 12] = value;
-  void setRunsCount(int i, int value) => _u32[i * 14 + 13] = value;
+  void setSection(int i, int value) => _u32[i * 21] = value;
+  void setUnknown8(int i, int value) => _u32[i * 21 + 1] = value;
+  void setBackground(int i, int value) => _u32[i * 21 + 2] = value;
+  void setZero36(int i, int value) => _u32[i * 21 + 3] = value;
+  void setTop(int i, int value) => _i16[i * 42 + 8] = value;
+  void setLeft(int i, int value) => _i16[i * 42 + 9] = value;
+  void setBottom(int i, int value) => _i16[i * 42 + 10] = value;
+  void setRight(int i, int value) => _i16[i * 42 + 11] = value;
+  void setUnknown0(int i, int value) => _u32[i * 21 + 6] = value;
+  void setUnknown4(int i, int value) => _u32[i * 21 + 7] = value;
+  void setUnknown20(int i, int value) => _u32[i * 21 + 8] = value;
+  void setUnknown24(int i, int value) => _u32[i * 21 + 9] = value;
+  void setUnknown28(int i, int value) => _u32[i * 21 + 10] = value;
+  void setUnknown32(int i, int value) => _u32[i * 21 + 11] = value;
+  void setUnknown44(int i, int value) => _u32[i * 21 + 12] = value;
+  void setUnknown48(int i, int value) => _u32[i * 21 + 13] = value;
+  void setUnknown52(int i, int value) => _u32[i * 21 + 14] = value;
+  void setUnknown56(int i, int value) => _u32[i * 21 + 15] = value;
+  void setUnknown60(int i, int value) => _u32[i * 21 + 16] = value;
+  void setUnknown64(int i, int value) => _u32[i * 21 + 17] = value;
+  void setUnknown68(int i, int value) => _u32[i * 21 + 18] = value;
+  void setRunsFirst(int i, int value) => _u32[i * 21 + 19] = value;
+  void setRunsCount(int i, int value) => _u32[i * 21 + 20] = value;
 }
 
 /// What could not be decoded, and why.

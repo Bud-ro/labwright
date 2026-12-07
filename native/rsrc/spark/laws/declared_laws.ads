@@ -79,6 +79,11 @@ package Declared_Laws is
      & ";unknown116=0xffffffff=7;unknown136=0x0=2153;unknown136=0x1=56;unknown136=0x1000000=6948"
      & ";unknown136=0x2000000=990;unknown140=0x0=1634;unknown140=0xfcfcfcfc=1;unknown140=0xffffffff=8512";
 
+   procedure Text_Record_Words (C : in out Context);
+
+   Pins_Text_Record_Words : constant String :=
+     "unknown0=0x0=3831;unknown0=0x200=916;unknown0=0x400=248;unknown0=0x600=756;unknown0=0x8000=175;unknown0=0x8200=139;unknown0=0x8400=28;unknown0=0x8600=244;unknown0=0x20000=1;unknown44=0x0=5844;unknown44=0x1=179;unknown44=0x2=205;unknown44=0x3=18;unknown44=0x4=6;unknown44=0x5=24;unknown44=0x6=11;unknown44=0x7=8;unknown44=0x8=23;unknown44=0x9=4;unknown44=0xa=2;unknown44=0xb=4;unknown44=0xc=1;unknown44=0xd=3;unknown44=0xf=1;unknown44=0x13=1;unknown44=0x17=1;unknown44=0x1e=1;unknown44=0x40=2;unknown52=0x0=6338;unknown56=0x0=6338;unknown60=0x0=6338;unknown64=0x0=5821;unknown64=0x1=272;unknown64=0x2=201;unknown64=0x3=27;unknown64=0x7=13;unknown64=0x8=4;unknown68=0x0=6128;unknown68=0x5eff12=1;unknown68=0xff0000=14;unknown68=0x1000006=3;unknown68=0x100000c=192";
+
    procedure Image_Lengths_Follow (C : in out Context);
 
    procedure Image_Words (C : in out Context);
