@@ -10,7 +10,6 @@ package body Lw.Constants is
    Word : constant := 4;
    Printable_First : constant U8 := 16#20#;
    Printable_End : constant U8 := 16#7f#;
-   Escaped_Len : constant := 16#ff#;
    Long_Head_Min : constant := 4;
    Short_String_Min : constant := 5;
    Rect_Len : constant := 8;
@@ -86,7 +85,7 @@ package body Lw.Constants is
       if Rec.Shape /= Code (Counted) or else not Fits (Pool'Length, At_Byte, Len) then
          return;
       end if;
-      if Has (Rec.Form, Long_Length) or else Len >= Escaped_Len then
+      if Written_Width (Len, Has (Rec.Form, Long_Length)) /= Byte_Width then
          if Len < Long_Head_Min then
             return;
          end if;

@@ -140,6 +140,24 @@ package body Stored_Laws is
       end loop;
    end Record_Forms;
 
+   procedure Counted_Length_Widths (C : in out Context) is
+      package F renames Lw.Heap_Format;
+      use type F.Length_Width;
+      Width_Shift : constant := 2 ** 16;
+      N     : U32;
+      R     : constant Records.Row_Access := Records.Get (C, N);
+      Width : F.Length_Width;
+   begin
+      for K in 0 .. Last (N) loop
+         if R (K).Shape = F.Code (F.Counted) then
+            Width := F.Written_Width (Big (R (K).Extent), F.Has (R (K).Form, F.Long_Length));
+            if Width /= F.Byte_Width then
+               Tally (C, U64 (F.Length_Width'Pos (Width)) * Width_Shift + U64 (R (K).Id));
+            end if;
+         end if;
+      end loop;
+   end Counted_Length_Widths;
+
    procedure Items_By_Kind (C : in out Context) is
       N : U32;
       I : constant Items.Row_Access := Items.Get (C, N);
@@ -581,15 +599,17 @@ package body Stored_Laws is
        Needs => Tables ([T_Section]), Check => Faults_By_Reason'Access, Key => Enum_Key, Key_Enum => S ("lw_fault_reason"),
        Pins => S (Pins_Faults_By_Reason), others => <>),
       (Name => S ("heaps_framed_to_end"), Statement => S ("every heap is framed into records to its last byte"),
-       Needs => Tables ([T_Heap]), Check => Heaps_Framed_To_End'Access, Expect_Documents => 38, Expect_Violations => 41,
-       Reason => S ("the framer stops at a lead byte it does not know or a close that does not match its scope; each stop is a fault row"),
-       others => <>),
+       Needs => Tables ([T_Heap]), Check => Heaps_Framed_To_End'Access, others => <>),
       (Name => S ("records_by_shape"), Statement => S ("the number of heap records of each shape equals the pinned table"),
        Needs => Tables ([T_Record]), Check => Records_By_Shape'Access, Key => Enum_Key, Key_Enum => S ("lw_record_shape"),
        Pins => S (Pins_Records_By_Shape), others => <>),
       (Name => S ("record_forms"), Statement => S ("the number of heap records carrying each form bit equals the pinned table"),
        Needs => Tables ([T_Record]), Check => Record_Forms'Access, Key => Enum_Key, Key_Enum => S ("lw_record_form"),
        Pins => S (Pins_Record_Forms), others => <>),
+      (Name => S ("counted_length_widths"),
+       Statement => S ("the number of bytes records whose length follows a marker in two or four bytes, by width and id, equals the pinned table"),
+       Needs => Tables ([T_Record]), Check => Counted_Length_Widths'Access, Key => Hex_Key,
+       Pins => S (Pins_Counted_Length_Widths), others => <>),
       (Name => S ("items_by_kind"), Statement => S ("the number of list items of each kind equals the pinned table"),
        Needs => Tables ([T_Item]), Check => Items_By_Kind'Access, Key => Enum_Key, Key_Enum => S ("lw_item_kind"),
        Pins => S (Pins_Items_By_Kind), others => <>),

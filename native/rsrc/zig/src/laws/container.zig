@@ -161,8 +161,6 @@ pub const laws = [_]law.Law{
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },
     .{ .name = "faults_by_reason", .statement = "the number of faults of each reason equals the pinned table", .needs = &.{.section}, .reads = &.{.fault}, .check = faultsByReason, .key = .enumeration, .key_enum = "lw_fault_reason", .pins = &.{
-        .{ .key = "heap_unknown_lead", .count = 39 },
-        .{ .key = "heap_close_mismatch", .count = 2 },
         .{ .key = "link_undecoded", .count = 3 },
         .{ .key = "data_space_no_context", .count = 1 },
     } },

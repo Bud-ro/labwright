@@ -123,9 +123,10 @@ package body Lw.Heap_Frame is
                    and then Spec.Counted_Encodes (Rec, Pool, Content, P))
    is
       Lead    : constant U8 := Content (P);
-      Head    : Big := Counted_Head;
+      Width   : Length_Width;
+      Head    : Big;
       Payload : Big;
-      Long    : Boolean := False;
+      Long    : Boolean;
       Held    : Span;
    begin
       Rec := (Scope_End => End_Row, Id => Id, Shape => Code (Counted), Form => 0, Value => 0, Extent => 0);
@@ -135,15 +136,21 @@ package body Lw.Heap_Frame is
          Result := Stop (Heap_Truncated);
          return;
       end if;
-      Payload := Big (Content (P + Counted_Len_At));
-      if Lead /= Counted_Plain and then Payload = Escaped_Len then
-         if P > Content'Length - Escaped_Head then
-            Result := Stop (Heap_Truncated);
-            return;
-         end if;
-         Head := Escaped_Head;
-         Payload := Big (Be16 (Content, P + Counted_Head));
-         Long := Payload < Escaped_Len;
+      Width := Width_Of_Marker (Content (P + Counted_Len_At));
+      Head := Counted_Head + Width_Bytes (Width);
+      if P > Content'Length - Head then
+         Result := Stop (Heap_Truncated);
+         return;
+      end if;
+      Payload :=
+        (case Width is
+           when Byte_Width => Big (Content (P + Counted_Len_At)),
+           when Half_Width => Big (Be16 (Content, P + Counted_Head)),
+           when Word_Width => Big (Be32 (Content, P + Counted_Head)));
+      Long := Width /= Needed_Width (Payload);
+      if Written_Width (Payload, Long) /= Width then
+         Result := Stop (Heap_Length_Width);
+         return;
       end if;
       if P + Head > Content'Length - Payload then
          Result := Stop (Heap_Truncated);
@@ -155,10 +162,11 @@ package body Lw.Heap_Frame is
       Rec.Extent := Held.Len;
       Len := Head + Payload;
       if State = Ok then
-         pragma Assert (if Head = Escaped_Head then Rec.Extent = U32 (Be16 (Content, P + Counted_Head)));
          pragma Assert (Has (Rec.Form, Long_Length) = Long);
          pragma Assert (Page_Of (Id) = (Lead and Page_Mask));
+         pragma Assert (Spec.Length_Width_Of (Rec) = Width);
          pragma Assert (Spec.Counted_Head_Len (Rec) = Head);
+         pragma Assert (Spec.Count_Encodes (Rec, Content, P));
          pragma Assert (Same (Content, P + Head, Pool, Big (Rec.Value), Big (Rec.Extent)));
          pragma Assert (Spec.Payload_Encodes (Rec, Pool, Content, P));
       end if;

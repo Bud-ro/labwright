@@ -371,7 +371,7 @@ typedef enum lw_record_shape {
 
 /* Bits of lw_record.form. All are clear in a record written the usual way. */
 typedef enum lw_record_form {
-  LW_FORM_LONG_LENGTH = 1,  /* a length that fits one byte is written in three */
+  LW_FORM_LONG_LENGTH = 1,  /* a length is written in the next wider of its three forms than it needs */
   LW_FORM_WIDE_OID = 2,     /* the oid of an object or reference fits two bytes and is written in six */
   LW_FORM_UNCLOSED = 4,     /* the scope this record opens is never closed */
   LW_FORM_OPCODE = 8,       /* LW_RECORD_BYTES whose id is an opcode, not an attribute id */

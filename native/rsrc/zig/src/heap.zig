@@ -26,7 +26,6 @@ pub const lead = struct {
     pub const reference_last = 0x17;
     pub const plain_last = 0x1f;
     pub const counted_opcode = 0xc4;
-    pub const counted_plain = 0xc5;
     pub const counted_high = 0xc;
     pub const page_mask = 0x03;
     pub const attribute_low_first = 0x4;
@@ -79,9 +78,55 @@ pub const max_id = 0x3ff;
 pub const max_number_page = 2;
 pub const pair_len = 2;
 pub const counted_head = 3;
-pub const escaped_head = 5;
-pub const escaped_len = 0xff;
-pub const max_escaped = std.math.maxInt(u16);
+
+pub const LengthWidth = enum(u8) {
+    byte,
+    half,
+    word,
+
+    pub const half_marker = 0xff;
+    pub const word_marker = 0xfe;
+    pub const max_byte = word_marker - 1;
+    pub const max_half = std.math.maxInt(u16);
+
+    pub fn ofMarker(marker: u8) LengthWidth {
+        return switch (marker) {
+            half_marker => .half,
+            word_marker => .word,
+            else => .byte,
+        };
+    }
+
+    pub fn needed(len: u64) LengthWidth {
+        if (len <= max_byte) return .byte;
+        if (len <= max_half) return .half;
+        return .word;
+    }
+
+    pub fn written(len: u64, long: bool) LengthWidth {
+        const n = needed(len);
+        return if (long and n != .word) @fromBackingInt(@backingInt(n) + 1) else n;
+    }
+
+    pub fn wordLen(w: LengthWidth) usize {
+        return switch (w) {
+            .byte => 0,
+            .half => @sizeOf(u16),
+            .word => @sizeOf(u32),
+        };
+    }
+};
+
+pub fn countedHead(rec: Record) usize {
+    const form: Form = @bitCast(rec.form);
+    const w = LengthWidth.written(rec.extent, form.long_length);
+    return counted_head + w.wordLen();
+}
+
+pub fn lengthEscaped(rec: Record) bool {
+    return countedHead(rec) != counted_head;
+}
+
 pub const wide_bit = 0x80;
 pub const wide_escape = [2]u8{ 0x80, 0x00 };
 pub const narrow_limit = 0x8000;
@@ -245,15 +290,17 @@ const Framer = struct {
         const body = f.body;
         const l = body[p];
         if (p + counted_head > body.len) return f.stop(.heap_truncated);
-        var head: usize = counted_head;
-        var len: usize = body[p + counted_len_at];
-        var long = false;
-        if (l != lead.counted_plain and len == escaped_len) {
-            if (p + escaped_head > body.len) return f.stop(.heap_truncated);
-            head = escaped_head;
-            len = be16(body, p + counted_head);
-            long = len < escaped_len;
-        }
+        const marker = body[p + counted_len_at];
+        const width = LengthWidth.ofMarker(marker);
+        const head = counted_head + width.wordLen();
+        if (p + head > body.len) return f.stop(.heap_truncated);
+        const len: usize = switch (width) {
+            .byte => marker,
+            .half => be16(body, p + counted_head),
+            .word => be32(body, p + counted_head),
+        };
+        const long = width != LengthWidth.needed(len);
+        if (LengthWidth.written(len, long) != width) return f.stop(.heap_length_width);
         if (p + head + len > body.len) return f.stop(.heap_truncated);
         const span = try f.b.bytes(body[p + head ..][0..len]);
         const form: Form = .{ .long_length = long, .opcode = l == lead.counted_opcode };
@@ -375,10 +422,6 @@ fn oidLen(wide: bool) usize {
     return if (wide) wide_oid_len else narrow_oid_len;
 }
 
-fn escapes(page: u8) bool {
-    return page != 1;
-}
-
 pub fn recordLen(rec: Record, items: []const Item) usize {
     const form: Form = @bitCast(rec.form);
     return switch (@as(Shape, @fromBackingInt(rec.shape))) {
@@ -390,7 +433,7 @@ pub fn recordLen(rec: Record, items: []const Item) usize {
             break :blk len;
         },
         .number => pair_len + rec.extent,
-        .bytes => @as(usize, if (escapes(pageOf(rec.id)) and (rec.extent >= escaped_len or form.long_length)) escaped_head else counted_head) + rec.extent,
+        .bytes => countedHead(rec) + rec.extent,
         .reference => reference_oid_at + oidLen(isWide(rec.value, form)),
         .token => pair_len,
         _ => 0,
@@ -468,14 +511,19 @@ pub fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8
         .bytes => {
             out[0] = lead.counted_opcode + page;
             const payload = pool[rec.value..][0..rec.extent];
-            var head: usize = counted_head;
-            if (escapes(page) and (rec.extent >= escaped_len or form.long_length)) {
-                out[counted_len_at] = escaped_len;
-                std.mem.writeInt(u16, out[counted_head..][0..2], @intCast(rec.extent), .big);
-                head = escaped_head;
-            } else {
-                out[counted_len_at] = @intCast(rec.extent);
+            const width = LengthWidth.written(rec.extent, form.long_length);
+            switch (width) {
+                .byte => out[counted_len_at] = @intCast(rec.extent),
+                .half => {
+                    out[counted_len_at] = LengthWidth.half_marker;
+                    std.mem.writeInt(u16, out[counted_head..][0..2], @intCast(rec.extent), .big);
+                },
+                .word => {
+                    out[counted_len_at] = LengthWidth.word_marker;
+                    std.mem.writeInt(u32, out[counted_head..][0..4], rec.extent, .big);
+                },
             }
+            const head = counted_head + width.wordLen();
             @memcpy(out[head..][0..payload.len], payload);
             return head + payload.len;
         },

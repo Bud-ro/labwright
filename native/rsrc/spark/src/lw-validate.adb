@@ -341,15 +341,7 @@ package body Lw.Validate is
                Field := F_Value;
                return;
             end if;
-            if Page = Plain_Page and then (Rec.Extent > Escaped_Len or else Has (Form, Long_Length)) then
-               Field := F_Extent;
-               return;
-            end if;
-            if Rec.Extent > Max_Escaped then
-               Field := F_Extent;
-               return;
-            end if;
-            if Has (Form, Long_Length) and then Rec.Extent >= Escaped_Len then
+            if Has (Form, Long_Length) and then Needed_Width (Big (Rec.Extent)) = Word_Width then
                Field := F_Form;
                return;
             end if;

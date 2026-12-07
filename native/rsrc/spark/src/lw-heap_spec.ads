@@ -81,10 +81,22 @@ is
      (U8 (Nibble_Of_Width (Rec.Extent, Has (Rec.Form, Flag_Set))) * Nibble_Modulus + Attribute_Low_First
       + Page_Of (Rec.Id));
 
-   function Escaped (Rec : Record_Row) return Boolean is
-     (Escapes (Page_Of (Rec.Id)) and then (Rec.Extent >= Escaped_Len or else Has (Rec.Form, Long_Length)));
+   function Length_Width_Of (Rec : Record_Row) return Length_Width is
+     (Written_Width (Big (Rec.Extent), Has (Rec.Form, Long_Length)));
 
-   function Counted_Head_Len (Rec : Record_Row) return Big is (if Escaped (Rec) then Escaped_Head else Counted_Head);
+   function Counted_Head_Len (Rec : Record_Row) return Big is (Counted_Head + Width_Bytes (Length_Width_Of (Rec)));
+
+   function Count_Encodes (Rec : Record_Row; B : Byte_Array; At_Offset : Big) return Boolean is
+     (B'First = 0 and then Fits (B'Length, At_Offset, Counted_Head_Len (Rec))
+      and then
+        (case Length_Width_Of (Rec) is
+           when Byte_Width => B (At_Offset + Counted_Len_At) = U8 (Rec.Extent mod U8_Modulus),
+           when Half_Width =>
+             B (At_Offset + Counted_Len_At) = Half_Marker
+             and then Be16 (B, At_Offset + Counted_Head) = U16 (Rec.Extent mod U16_Modulus),
+           when Word_Width =>
+             B (At_Offset + Counted_Len_At) = Word_Marker and then Be32 (B, At_Offset + Counted_Head) = Rec.Extent))
+   with Pre => At_Offset in 0 .. U32_Last;
 
    function List_Fits (Rec : Record_Row; Items : Item_Array) return Boolean is
      (Items'First = 0 and then Rec.Extent <= Max_Items and then Big (Rec.Value) + Big (Rec.Extent) <= Items'Length);
@@ -157,12 +169,7 @@ is
    function Counted_Encodes (Rec : Record_Row; Pool : Byte_Array; B : Byte_Array; At_Offset : Big) return Boolean is
      (Pool'First = 0 and then B'First = 0
        and then Head_Encodes (Counted_Opcode + Page_Of (Rec.Id), Id_Byte (Rec.Id), B, At_Offset)
-      and then Fits (B'Length, At_Offset, Counted_Head_Len (Rec))
-      and then
-        (if Escaped (Rec) then
-           B (At_Offset + Counted_Len_At) = Escaped_Len
-           and then Be16 (B, At_Offset + Counted_Head) = U16 (Rec.Extent mod U16_Modulus)
-         else B (At_Offset + Counted_Len_At) = U8 (Rec.Extent mod U8_Modulus))
+      and then Count_Encodes (Rec, B, At_Offset)
       and then Payload_Encodes (Rec, Pool, B, At_Offset))
    with Pre => At_Offset in 0 .. U32_Last;
 

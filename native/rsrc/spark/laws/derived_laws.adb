@@ -98,9 +98,10 @@ package body Derived_Laws is
      ";PLM2=114;RSID=1;RTMP=3;STR =538;STR#=71;UCRF=35;VIMS=42;VIMV=9";
 
    Pins_Colour_Records_Rgb : constant String :=
-     "0x2001=4944;0x202a=5;0x2045=2;0x2046=2;0x204e=2;0x2053=2;0x2054=4;0x207f=761;0x2080=583;0x2101=13367" &
-     ";0x2102=2;0x2103=85;0x2105=8;0x2106=2;0x2107=2030;0x2145=2;0x2146=2;0x214e=2;0x2153=2;0x2154=4" &
-     ";0x2180=446;0x2401=392918;0x2801=517510;0x2a01=1;0x2b01=121;0x6f01=476226;0x11901=1";
+     "0x2001=4969;0x202a=5;0x2045=2;0x2046=2;0x204e=2;0x2053=2;0x2054=4;0x207f=761;0x2080=583" &
+     ";0x2101=13401;0x2102=2;0x2103=85;0x2105=8;0x2106=2;0x2107=2030;0x2145=2;0x2146=2;0x214e=2" &
+     ";0x2153=2;0x2154=4;0x2180=446;0x2401=393703;0x2801=518424;0x2a01=1;0x2b01=121;0x6f01=477513" &
+     ";0x11901=1";
 
    procedure Index_Catalogue is
       Nc, Na : U32;
@@ -1205,13 +1206,13 @@ package body Derived_Laws is
        Statement => S ("the number of records whose id the catalogue lacks for its id space equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
        Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=108616;ids_opcode=2055;ids_reference=59910;ids_list=4681524;ids_token=49"),
+       Pins => S ("ids_attribute=109035;ids_opcode=2071;ids_reference=59977;ids_list=4693575"),
        others => <>),
       (Name => S ("uncatalogued_record_ids"),
        Statement => S ("the number of distinct ids the catalogue lacks, by id space, equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
        Finish => Uncatalogued_Record_Ids_Finish'Access, Key => Enum_Key, Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=180;ids_opcode=15;ids_reference=37;ids_list=97;ids_token=6"), others => <>),
+       Pins => S ("ids_attribute=179;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
       (Name => S ("colour_records_rgb"),
        Statement => S ("the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
@@ -1243,15 +1244,15 @@ package body Derived_Laws is
       (Name => S ("object_colours"),
        Statement => S ("the number of colours by heap, slot and whether the object is bounded equals the pinned table"),
        Needs => Tables ([T_Object]), Check => Object_Colours'Access, Key => Hex_Key,
-       Pins => S ("0x0=69313;0x1=449968;0x3=243859;0x4=160;0x5=167995;0x7=6006;0x101=635638;0x103=602259" &
-                  ";0x105=96846;0x107=1396"), others => <>),
+       Pins => S ("0x0=69571;0x1=452570;0x3=245576;0x4=160;0x5=168654;0x7=6017;0x101=636531;0x103=603099" &
+                  ";0x105=96978;0x107=1402"), others => <>),
       (Name => S ("objects_by_heap"), Statement => S ("the number of objects of each heap kind equals the pinned table"),
        Needs => Tables ([T_Object]), Check => Objects_By_Heap'Access, Key => Enum_Key, Key_Enum => S ("lw_heap_kind"),
-       Pins => S ("heap_diagram=4529625;heap_panel=1607197"), others => <>),
+       Pins => S ("heap_diagram=4544421;heap_panel=1609305"), others => <>),
       (Name => S ("references_resolve"),
        Statement => S ("every resolved reference names an object of its oid; the unresolved ones, by kind, equal the pinned table"),
        Needs => Tables ([T_Reference, T_Object]), Check => References_Resolve'Access, Key => Hex_Key,
-       Pins => S ("0x19=4015;0x4f=94;0x53=17;0x289=1"), others => <>),
+       Pins => S ("0x19=2507"), others => <>),
       (Name => S ("signal_kinds_u16"), Statement => S ("the lastSignalKind of every wire fits 16 bits"),
        Needs => Tables ([T_Object, T_Record, T_Attribute]), Check => Signal_Kinds_U16'Access, others => <>),
       (Name => S ("signal_kind_bits_clear"), Statement => S ("the lastSignalKind of every wire has bits 12 and 13 clear"),
@@ -1263,7 +1264,7 @@ package body Derived_Laws is
       (Name => S ("heap_type_indices_in_run"),
        Statement => S ("the heap type indices objects hold run from 1 to at most the count the compact DTHP gives; how many objects of each heap hold one equals the pinned table"),
        Needs => Tables ([T_Object, T_Record, T_Attribute, T_Heap_Types]), Check => Heap_Type_Indices_In_Run'Access,
-       Key => Enum_Key, Key_Enum => S ("lw_heap_kind"), Pins => S ("heap_diagram=1306966;heap_panel=240780"),
+       Key => Enum_Key, Key_Enum => S ("lw_heap_kind"), Pins => S ("heap_diagram=1310741;heap_panel=241116"),
        others => <>)];
 
    function Text_Laws return Law_List is
@@ -1300,7 +1301,7 @@ package body Derived_Laws is
       (Name => S ("constant_bodies_beside_labels"),
        Statement => S ("an object under a constant whose shown label lies inside its bounds is drawn at a rectangle that with that label spans exactly those bounds; the number of such objects equals the pinned count"),
        Needs => Tables ([T_Object, T_Label, T_Draw]), Check => Constant_Bodies_Beside_Labels'Access, Key => Hex_Key,
-       Pins => S ("0x0=4356"), others => <>),
+       Pins => S ("0x0=4352"), others => <>),
       (Name => S ("link_names_name_links"),
        Statement => S ("there is one link name per link, in link order, holding the texts of its first name part, none when it has none"),
        Needs => Tables ([T_Link, T_Link_Part, T_Link_Name]), Check => Link_Names_Name_Links'Access, others => <>),

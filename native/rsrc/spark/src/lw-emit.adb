@@ -401,6 +401,8 @@ package body Lw.Emit is
            (Sections, Deviations, Heaps, Records, Items, Opaques, Pool, Ext, Ext_At, Ext_Len, Gap_Dev, Heap_Dev,
             Sec_Rels, Payloads, R, Scopes, B, Pos, Ok);
          exit when not Ok;
+         pragma Assert (Pos = Section_End (Deviations, Gap_Dev, Sec_Rels, Payloads, R));
+         pragma Assert (Start <= End_Of (Sec_Rels, Payloads, R));
          pragma Assert (Start <= Pos);
          Data_Below (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, K, Start, Before, B);
          Data_Snoc (Sections, Deviations, Pool, Order, Gap_Dev, Sec_Rels, Payloads, K, Start, Pos, B);

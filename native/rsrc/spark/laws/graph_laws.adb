@@ -845,21 +845,21 @@ package body Graph_Laws is
        Statement => S ("the number of structures of each kind equals the pinned table"),
        Needs => Tables ([T_Structure]), Check => Structure_Kinds'Access, Key => Enum_Key,
        Key_Enum => S ("lw_structure_kind"),
-       Pins => S ("structure_for=5972;structure_while=2032;structure_case=16708;structure_stacked_sequence=498" &
-                  ";structure_flat_sequence=805;structure_disable=1465;structure_event=532;structure_timed_loop=6" &
-                  ";structure_in_place=960;structure_math_script=1"), others => <>),
+       Pins => S ("structure_for=5986;structure_while=2032;structure_case=16725;structure_stacked_sequence=498" &
+                  ";structure_flat_sequence=808;structure_disable=1467;structure_event=532" &
+                  ";structure_timed_loop=6;structure_in_place=960;structure_math_script=1"), others => <>),
       (Name => S ("selector_labels_match"),
        Statement => S ("the selector values of a case structure's shown frame read as its selector label; the agreements by kind, boolean 0, error 1, number 2, text 3, equal the pinned table"),
        Needs => Tables ([T_Structure, T_Frame, T_Case_Range]), Check => Selector_Labels_Match'Access,
-       Pins => S ("0=7874;1=3777;2=1394;3=1209"), others => <>)];
+       Pins => S ("0=7887;1=3777;2=1394;3=1214"), others => <>)];
 
    function Constant_Laws return Law_List is
      [(Name => S ("constant_kinds"), Statement => S ("the number of constants of each kind equals the pinned table"),
        Needs => Tables ([T_Constant]), Check => Constant_Kinds'Access, Key => Enum_Key,
        Key_Enum => S ("lw_constant_kind"),
-       Pins => S ("constant_undecoded=2587;constant_integer=92812;constant_float=9829;constant_boolean=21707" &
-                  ";constant_text=31660;constant_path=1432;constant_array=6816;constant_cluster=8301" &
-                  ";constant_refnum=1989;constant_timestamp=138"), others => <>),
+       Pins => S ("constant_undecoded=2612;constant_integer=8063287;constant_float=1274767" &
+                  ";constant_boolean=21730;constant_text=31965;constant_path=1432;constant_array=7324" &
+                  ";constant_cluster=8567;constant_refnum=1990;constant_timestamp=138"), others => <>),
       (Name => S ("typed_path_constants"),
        Statement => S ("a constant whose type resolves to a path is read by that type as a path whose text is the body of the flattened path it holds, and no other typed constant is a path; the typed path constants equal the pinned count"),
        Needs => Tables ([T_Constant]), Check => Typed_Path_Constants'Access, Key => Hex_Key, Pins => S ("0x0=1432"),
@@ -873,8 +873,8 @@ package body Graph_Laws is
        Statement => S ("the raw bytes of a constant read by its type are its flattened value, its parts end to end, or, when every byte is zero, that value and one byte more; the constants held with that byte more, by kind, equal the pinned table"),
        Needs => Tables ([T_Constant]), Check => Constant_Raw_Is_Value'Access, Key => Enum_Key,
        Key_Enum => S ("lw_constant_kind"),
-       Pins => S ("constant_integer=3319;constant_float=366;constant_text=1975;constant_array=2169" &
-                  ";constant_cluster=2157;constant_refnum=1248;constant_timestamp=49"), others => <>),
+       Pins => S ("constant_integer=3323;constant_float=366;constant_text=1977;constant_array=2169" &
+                  ";constant_cluster=2157;constant_refnum=1249;constant_timestamp=49"), others => <>),
       (Name => S ("constant_timestamps_dated"),
        Statement => S ("a timestamp constant is the zero of 1904-01-01 00:00 UTC or a moment from 1970 to 2100; the zero (0) and dated (1) timestamps equal the pinned counts"),
        Needs => Tables ([T_Constant]), Check => Constant_Timestamps_Dated'Access, Expect_Documents => 1,

@@ -865,7 +865,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_record_shape, LW_RECORD_BYTES, "an attribute. value: offset in the pool. extent: length")
     VALUE(lw_record_shape, LW_RECORD_REFERENCE, "names another object. value: its oid. extent: 0")
     VALUE(lw_record_shape, LW_RECORD_TOKEN, "two bytes that open nothing. value: the first of them")
-    BIT(lw_record_form, LW_FORM_LONG_LENGTH, "a length that fits one byte is written in three")
+    BIT(lw_record_form, LW_FORM_LONG_LENGTH, "a length is written in the next wider of its three forms than it needs")
     BIT(lw_record_form, LW_FORM_WIDE_OID, "the oid of an object or reference fits two bytes and is written in six")
     BIT(lw_record_form, LW_FORM_UNCLOSED, "the scope this record opens is never closed")
     BIT(lw_record_form, LW_FORM_OPCODE, "LW_RECORD_BYTES whose id is an opcode, not an attribute id")

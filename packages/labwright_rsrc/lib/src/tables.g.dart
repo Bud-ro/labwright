@@ -143,7 +143,7 @@ enum LwRecordShape {
 
 /// The values of `lw_record_form`.
 extension type const LwRecordForm(int bits) {
-  /// A length that fits one byte is written in three.
+  /// A length is written in the next wider of its three forms than it needs.
   static const longLength = LwRecordForm(1);
 
   /// The oid of an object or reference fits two bytes and is written in six.
@@ -1219,7 +1219,8 @@ enum LwFaultReason {
   dataSpaceNoContext(18),
   dataSpaceUndecoded(19),
   dataSpaceStopped(20),
-  declaredUndecoded(21);
+  declaredUndecoded(21),
+  heapLengthWidth(22);
 
   const LwFaultReason(this.value);
   final int value;

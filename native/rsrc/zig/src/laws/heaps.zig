@@ -7,6 +7,7 @@ const u16_limit = 0xffff;
 const signal_reserved_bits = 0x3000;
 const rgb_max = 0xffffff;
 const space_shift = 16;
+const width_shift = 16;
 const byte_bits = 8;
 const high_byte_shift = 24;
 
@@ -24,6 +25,14 @@ fn recordForms(ctx: *Ctx) void {
     for (ctx.rows(.record)) |r| {
         var bits: u8 = r.form;
         while (bits != 0) : (bits &= bits - 1) ctx.count(@as(u64, 1) << @intCast(@ctz(bits)), 1);
+    }
+}
+
+fn countedLengthWidths(ctx: *Ctx) void {
+    for (ctx.rows(.record)) |r| {
+        if (r.shape != c.LW_RECORD_BYTES) continue;
+        const width = law.lw.heap.LengthWidth.written(r.extent, r.form & c.LW_FORM_LONG_LENGTH != 0);
+        if (width != .byte) ctx.count(@as(u64, @backingInt(width)) << width_shift | r.id, 1);
     }
 }
 
@@ -139,50 +148,60 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
-    .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .expect = .{ .documents = 38, .violations = 41, .reason = "the framer stops at a lead byte it does not know or a close that does not match its scope; each stop is a fault row" }, .needs = &.{.heap}, .check = heapsFramedToEnd },
+    .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "records_by_shape", .statement = "the number of heap records of each shape equals the pinned table", .needs = &.{.record}, .check = recordsByShape, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{
-        .{ .key = "record_object", .count = 6136822 },
-        .{ .key = "record_list", .count = 6298829 },
-        .{ .key = "record_number", .count = 24623315 },
-        .{ .key = "record_bytes", .count = 4590290 },
-        .{ .key = "record_reference", .count = 3120464 },
-        .{ .key = "record_token", .count = 49 },
+        .{ .key = "record_object", .count = 6153726 },
+        .{ .key = "record_list", .count = 6316996 },
+        .{ .key = "record_number", .count = 24691192 },
+        .{ .key = "record_bytes", .count = 4602220 },
+        .{ .key = "record_reference", .count = 3128221 },
     } },
     .{ .name = "record_forms", .statement = "the number of heap records carrying each form bit equals the pinned table", .needs = &.{.record}, .check = recordForms, .key = .enumeration, .key_enum = "lw_record_form", .pins = &.{
-        .{ .key = "form_long_length", .count = 6 },
         .{ .key = "form_wide_oid", .count = 4 },
-        .{ .key = "form_unclosed", .count = 306 },
-        .{ .key = "form_opcode", .count = 3169160 },
-        .{ .key = "form_flag_set", .count = 25756 },
-        .{ .key = "form_short_list", .count = 2542265 },
+        .{ .key = "form_opcode", .count = 3177299 },
+        .{ .key = "form_flag_set", .count = 25853 },
+        .{ .key = "form_short_list", .count = 2549640 },
+    } },
+    .{ .name = "counted_length_widths", .statement = "the number of bytes records whose length follows a marker in two or four bytes, by width and id, equals the pinned table", .needs = &.{.record}, .check = countedLengthWidths, .key = .hex, .pins = &.{
+        .{ .key = "0x10019", .count = 15536 },
+        .{ .key = "0x10020", .count = 2 },
+        .{ .key = "0x10022", .count = 915 },
+        .{ .key = "0x1002e", .count = 2093 },
+        .{ .key = "0x100fa", .count = 23 },
+        .{ .key = "0x10117", .count = 4 },
+        .{ .key = "0x1017c", .count = 12 },
+        .{ .key = "0x1025a", .count = 168 },
+        .{ .key = "0x1025d", .count = 51 },
+        .{ .key = "0x1026c", .count = 436 },
+        .{ .key = "0x2001f", .count = 4 },
+        .{ .key = "0x2025a", .count = 15 },
+        .{ .key = "0x2026c", .count = 40 },
     } },
     .{ .name = "items_by_kind", .statement = "the number of list items of each kind equals the pinned table", .needs = &.{.item}, .check = itemsByKind, .key = .enumeration, .key_enum = "lw_item_kind", .pins = &.{
-        .{ .key = "item_number", .count = 6298829 },
-        .{ .key = "item_number_fa", .count = 19368 },
+        .{ .key = "item_number", .count = 6316996 },
+        .{ .key = "item_number_fa", .count = 19386 },
     } },
     .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 108616 },
-        .{ .key = "ids_opcode", .count = 2055 },
-        .{ .key = "ids_reference", .count = 59910 },
-        .{ .key = "ids_list", .count = 4681524 },
-        .{ .key = "ids_token", .count = 49 },
+        .{ .key = "ids_attribute", .count = 109035 },
+        .{ .key = "ids_opcode", .count = 2071 },
+        .{ .key = "ids_reference", .count = 59977 },
+        .{ .key = "ids_list", .count = 4693575 },
     } },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 180 },
+        .{ .key = "ids_attribute", .count = 179 },
         .{ .key = "ids_opcode", .count = 15 },
         .{ .key = "ids_reference", .count = 37 },
         .{ .key = "ids_list", .count = 97 },
-        .{ .key = "ids_token", .count = 6 },
     } },
     .{ .name = "signal_kinds_u16", .statement = "the lastSignalKind of every wire fits 16 bits", .needs = &.{ .object, .record, .attribute }, .check = signalKindsU16 },
     .{ .name = "signal_kind_bits_clear", .statement = "the lastSignalKind of every wire has bits 12 and 13 clear", .needs = &.{ .object, .record, .attribute }, .check = signalKindBitsClear },
     .{ .name = "const_values_on_constants", .statement = "a diagram object holds a constValue record only if it is a constant, and at most one", .needs = &.{ .object, .record, .attribute, .class }, .check = constValuesOnConstants },
     .{ .name = "heap_type_indices_in_run", .statement = "the heap type indices objects hold run from 1 to at most the count the compact DTHP gives; how many objects of each heap hold one equals the pinned table", .needs = &.{ .object, .record, .attribute, .heap_types }, .check = heapTypeIndicesInRun, .key = .enumeration, .key_enum = "lw_heap_kind", .pins = &.{
-        .{ .key = "heap_diagram", .count = 1306966 },
-        .{ .key = "heap_panel", .count = 240780 },
+        .{ .key = "heap_diagram", .count = 1310741 },
+        .{ .key = "heap_panel", .count = 241116 },
     } },
     .{ .name = "colour_records_rgb", .statement = "the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table", .needs = &.{ .record, .attribute }, .check = colourRecordsRgb, .key = .hex, .pins = &.{
-        .{ .key = "0x2001", .count = 4944 },
+        .{ .key = "0x2001", .count = 4969 },
         .{ .key = "0x202a", .count = 5 },
         .{ .key = "0x2045", .count = 2 },
         .{ .key = "0x2046", .count = 2 },
@@ -191,7 +210,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0x2054", .count = 4 },
         .{ .key = "0x207f", .count = 761 },
         .{ .key = "0x2080", .count = 583 },
-        .{ .key = "0x2101", .count = 13367 },
+        .{ .key = "0x2101", .count = 13401 },
         .{ .key = "0x2102", .count = 2 },
         .{ .key = "0x2103", .count = 85 },
         .{ .key = "0x2105", .count = 8 },
@@ -203,11 +222,11 @@ pub const laws = [_]law.Law{
         .{ .key = "0x2153", .count = 2 },
         .{ .key = "0x2154", .count = 4 },
         .{ .key = "0x2180", .count = 446 },
-        .{ .key = "0x2401", .count = 392918 },
-        .{ .key = "0x2801", .count = 517510 },
+        .{ .key = "0x2401", .count = 393703 },
+        .{ .key = "0x2801", .count = 518424 },
         .{ .key = "0x2a01", .count = 1 },
         .{ .key = "0x2b01", .count = 121 },
-        .{ .key = "0x6f01", .count = 476226 },
+        .{ .key = "0x6f01", .count = 477513 },
         .{ .key = "0x11901", .count = 1 },
     } },
 };

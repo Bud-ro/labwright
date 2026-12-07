@@ -1,3 +1,5 @@
+with Lw.Octets; use Lw.Octets;
+
 package Lw.Heap_Format with
   Pure,
   Always_Terminates
@@ -17,7 +19,6 @@ is
    Reference_Last : constant U8 := 16#17#;
    Plain_Last : constant U8 := 16#1f#;
    Counted_Opcode : constant U8 := 16#c4#;
-   Counted_Plain : constant U8 := 16#c5#;
    Counted_High : constant U8 := 16#c#;
    Page_Mask : constant U8 := 16#03#;
    Attribute_Low_First : constant U8 := 16#4#;
@@ -63,12 +64,8 @@ is
    Page_Shift : constant := 256;
    Max_Id : constant U16 := 16#3ff#;
    Max_Number_Page : constant U8 := 2;
-   Plain_Page : constant U8 := 1;
    Pair_Len : constant := 2;
    Counted_Head : constant := 3;
-   Escaped_Head : constant := 5;
-   Escaped_Len : constant := 16#ff#;
-   Max_Escaped : constant := 16#ffff#;
    Wide_Bit : constant U8 := 16#80#;
    Wide_Escape_First : constant U8 := 16#80#;
    Wide_Escape_Second : constant U8 := 16#00#;
@@ -138,7 +135,27 @@ is
    function Is_Wide (Value : U32; Form : U8) return Boolean is (Value >= Narrow_Limit or else Has (Form, Wide_Oid));
 
    function Oid_Len (Wide : Boolean) return Big is (if Wide then Wide_Oid_Len else Narrow_Oid_Len);
+   type Length_Width is (Byte_Width, Half_Width, Word_Width);
 
-   function Escapes (Page : U8) return Boolean is (Page /= Plain_Page);
+   Half_Marker : constant U8 := 16#ff#;
+   Word_Marker : constant U8 := 16#fe#;
+   Max_Byte_Length : constant := 16#fd#;
+   Max_Half_Length : constant := 16#ffff#;
+
+   function Width_Of_Marker (Marker : U8) return Length_Width is
+     (if Marker = Half_Marker then Half_Width elsif Marker = Word_Marker then Word_Width else Byte_Width);
+
+   function Needed_Width (Len : Big) return Length_Width is
+     (if Len <= Max_Byte_Length then Byte_Width elsif Len <= Max_Half_Length then Half_Width else Word_Width);
+
+   function Written_Width (Len : Big; Long : Boolean) return Length_Width is
+     (if Long and then Needed_Width (Len) /= Word_Width then Length_Width'Succ (Needed_Width (Len))
+      else Needed_Width (Len));
+
+   function Width_Bytes (W : Length_Width) return Big is
+     (case W is
+        when Byte_Width => 0,
+        when Half_Width => Be16_Size,
+        when Word_Width => Be32_Size);
 
 end Lw.Heap_Format;

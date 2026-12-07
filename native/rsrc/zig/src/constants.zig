@@ -5,6 +5,7 @@ const graph = @import("graph.zig");
 const types = @import("types.zig");
 const type_view = @import("type_view.zig");
 const paths = @import("paths.zig");
+const heap = @import("heap.zig");
 const Ctx = graph.Ctx;
 const class = graph.class;
 const Shape = rows.Shape;
@@ -37,7 +38,6 @@ const max_bool_bytes = 2;
 const item_depth = 16;
 const printable_first = 0x20;
 const printable_end = 0x7f;
-const escaped_len = 0xff;
 const long_head_min = 4;
 const short_string_min = 5;
 const rect_len = 8;
@@ -379,9 +379,8 @@ fn subtreeHasItems(c: *const Ctx, r: u32, depth: u32) bool {
 pub fn walkText(c: *const Ctx, rec_row: u32) ?Span {
     const rec = c.records[rec_row];
     if (rec.shape != @backingInt(Shape.bytes)) return null;
-    const form: Form = @bitCast(rec.form);
     const bytes = c.pool[rec.value..][0..rec.extent];
-    const escaped = form.long_length or rec.extent >= escaped_len;
+    const escaped = heap.lengthEscaped(rec);
     if (escaped) {
         if (bytes.len < long_head_min) return null;
         const len = std.mem.readInt(u32, bytes[0..word], .big);
