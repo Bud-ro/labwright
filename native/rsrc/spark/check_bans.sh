@@ -5,6 +5,7 @@ self=$(basename "$0")
 pinned=$(cat <<'PINNED'
   gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error "$@"
 ulimit -t 600
+      rm -rf obj/release/gnatprove/"$unit".* obj/release/gnatprove/ada___"$(printf '%s' "$unit" | sed 's/-/__/g')"__*
 "${ZIG:-zig}" build-exe -O ReleaseSafe --cache-dir "${ZIG_LOCAL_CACHE_DIR:-obj/zig-cache}" -femit-bin=obj/proof_tool tool/proof_tool.zig
   obj/proof_tool tally "$1" obj/release/gnatprove obj/release/proof
   if [ "$n" -eq 1 ]; then

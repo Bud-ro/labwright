@@ -4,6 +4,14 @@ cd "$(dirname "$0")"
 mkdir -p obj/release
 "${ZIG:-zig}" build-exe -O ReleaseSafe --cache-dir "${ZIG_LOCAL_CACHE_DIR:-obj/zig-cache}" -femit-bin=obj/proof_tool tool/proof_tool.zig
 ulimit -t 600
+for source in "$@"; do
+  case "$source" in
+    *.ads | *.adb)
+      unit=$(basename "$source" | sed 's/\.ad[sb]$//')
+      rm -rf obj/release/gnatprove/"$unit".* obj/release/gnatprove/ada___"$(printf '%s' "$unit" | sed 's/-/__/g')"__*
+      ;;
+  esac
+done
 prove() {
   gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error "$@"
 }
