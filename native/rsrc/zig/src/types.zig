@@ -9,7 +9,7 @@ const gpa = doc_file.gpa;
 
 pub const Shape = enum(u8) { empty, numeric, enumeration, string, array, cluster, function, measure, refnum, pointer, typedef, poly, tag, other, _ };
 
-pub const Grammar = enum(u32) { pool, @"inline", _ };
+pub const Grammar = enum(u32) { pool, @"inline", variant, _ };
 
 pub const Code = enum(u8) {
     void_type = 0x00,
@@ -215,8 +215,7 @@ pub const Decoder = struct {
     }
 
     pub fn forGrammar(b: *Builder, data: []const u8, base: u32, grammar: Grammar) Decoder {
-        const pooled = grammar == .pool;
-        return .{ .b = b, .data = data, .base = base, .numeric_property = pooled, .enum_property = pooled };
+        return .{ .b = b, .data = data, .base = base, .numeric_property = grammar != .@"inline", .enum_property = grammar == .pool };
     }
 
     fn fail(d: *Decoder, at: usize) Fault {
@@ -605,7 +604,7 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
     const texts = v.texts[t.texts_first..][0..t.texts_count];
     switch (@as(Shape, @fromBackingInt(t.shape))) {
         .empty => {},
-        .numeric => if (grammar == .pool) try out.append(gpa, @truncate(t.a)),
+        .numeric => if (grammar != .@"inline") try out.append(gpa, @truncate(t.a)),
         .enumeration => {
             try put16(out, t.texts_count);
             for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);

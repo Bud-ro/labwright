@@ -65,6 +65,24 @@ package Declared_Laws is
 
    Pins_Lpth_Paths : constant String := "0=9;1=87";
 
+   procedure Tag_Values_Framed (C : in out Context);
+
+   Pins_Tag_Values_Framed : constant String := "tag_value_self_length=2";
+
+   procedure Variant_Versions (C : in out Context);
+
+   Variant_Version_Names : constant String := "other_major,saving_major,";
+
+   Pins_Variant_Versions : constant String := "saving_major=22067";
+
+   procedure Variant_Type_Counts (C : in out Context);
+
+   Pins_Variant_Type_Counts : constant String := "1=20554;2=1510;8=2;9=1";
+
+   procedure Variant_Attribute_Counts (C : in out Context);
+
+   Pins_Variant_Attribute_Counts : constant String := "0=22067";
+
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 
 end Declared_Laws;

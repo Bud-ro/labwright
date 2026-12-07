@@ -19,6 +19,9 @@ is
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
        and then S.Writing = S'Old.Writing;
 
+   procedure Patch_Tail (Target : in out Byte_Array; S : Sink; Tail : Big; C : Coding) with
+     Pre => S.Pos in 0 .. Pos_Cap and then Tail >= -1;
+
    function Row_Image_Of
      (Child : Table_Id; Row : Big; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map)
       return Row_Image with

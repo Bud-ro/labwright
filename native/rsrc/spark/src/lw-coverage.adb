@@ -8,7 +8,22 @@ package body Lw.Coverage is
    function Plus (Sum : Length; More : Big) return Length is
      (if More < 0 then Sum elsif More >= Length'Last - Sum then Length'Last else Sum + More);
 
-   function Store_Undecoded (Store : Byte_Array; Where : Region_Map; T : Stored; Row : Big; Depth : Natural) return Length
+   function Pool_Undecoded (Pools : Pool_Array; Types : Type_Array; Head : Big) return Length with
+     Pre => Pools'First = 0 and then Types'First = 0 and then Head in Pools'Range
+   is
+      P    : constant Type_Pool_Row := Pools (Head);
+      Stop : constant Big := Big'Min (Big (P.Types_First) + Big (P.Types_Count), Types'Length);
+      Sum  : Length := 0;
+   begin
+      for R in Big (P.Types_First) .. Stop - 1 loop
+         Sum := Plus (Sum, Big (Types (R).Rest.Len));
+      end loop;
+      return Sum;
+   end Pool_Undecoded;
+
+   function Store_Undecoded
+     (Store : Byte_Array; Where : Region_Map; Pools : Pool_Array; Types : Type_Array; T : Stored; Row : Big; Depth : Natural)
+      return Length
    is
       Image : Row_Image;
       F     : Coverage_Field;
@@ -26,29 +41,21 @@ package body Lw.Coverage is
             S := Get_Span (Image, Big (F.Offset));
             if F.Kind = Undecoded_Field then
                Sum := Plus (Sum, Big (S.Len));
+            elsif F.Child = T_Type_Pool then
+               Stop := Big'Min (Big (S.First) + Big (S.Len), Pools'Length);
+               for R in Big (S.First) .. Stop - 1 loop
+                  Sum := Plus (Sum, Pool_Undecoded (Pools, Types, R));
+               end loop;
             elsif F.Child in Stored and then Depth < Depth_Limit then
                Stop := Big'Min (Big (S.First) + Big (S.Len), Count (Where, F.Child));
                for R in Big (S.First) .. Stop - 1 loop
-                  Sum := Plus (Sum, Store_Undecoded (Store, Where, F.Child, R, Depth + 1));
+                  Sum := Plus (Sum, Store_Undecoded (Store, Where, Pools, Types, F.Child, R, Depth + 1));
                end loop;
             end if;
          end if;
       end loop;
       return Sum;
    end Store_Undecoded;
-
-   function Pool_Undecoded (Pools : Pool_Array; Types : Type_Array; Head : Big) return Length with
-     Pre => Pools'First = 0 and then Types'First = 0 and then Head in Pools'Range
-   is
-      P    : constant Type_Pool_Row := Pools (Head);
-      Stop : constant Big := Big'Min (Big (P.Types_First) + Big (P.Types_Count), Types'Length);
-      Sum  : Length := 0;
-   begin
-      for R in Big (P.Types_First) .. Stop - 1 loop
-         Sum := Plus (Sum, Big (Types (R).Rest.Len));
-      end loop;
-      return Sum;
-   end Pool_Undecoded;
 
    procedure Typed_Pass
      (Sections   : Section_Array;
@@ -80,14 +87,20 @@ package body Lw.Coverage is
       end loop;
    end Typed_Pass;
 
-   procedure Store_Pass (Sections : Section_Array; Store : Byte_Array; Where : Region_Map; Rows : in out Coverage_Row_Array)
+   procedure Store_Pass
+     (Sections : Section_Array;
+      Store    : Byte_Array;
+      Where    : Region_Map;
+      Pools    : Pool_Array;
+      Types    : Type_Array;
+      Rows     : in out Coverage_Row_Array)
    is
       S : Section_Row;
    begin
       for R in Sections'Range loop
          S := Sections (R);
          if S.Body_Table in Code (Stored'First) .. Code (Stored'Last) then
-            Rows (R).Undecoded := U32 (Store_Undecoded (Store, Where, Table_Id'Val (S.Body_Table), Big (S.Head), 0));
+            Rows (R).Undecoded := U32 (Store_Undecoded (Store, Where, Pools, Types, Table_Id'Val (S.Body_Table), Big (S.Head), 0));
          end if;
       end loop;
    end Store_Pass;

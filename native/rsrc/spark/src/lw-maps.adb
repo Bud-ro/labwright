@@ -2,12 +2,7 @@ with Lw.Octets; use Lw.Octets;
 
 package body Lw.Maps is
 
-   Value_Mask : constant := 16#7fff_ffff#;
-
-   procedure Canonical (Data : Byte_Array; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) with
-     Pre => Data'First = 0,
-     Post => (if Found then After in At_Offset + Short_Len .. Data'Length and then Value <= Value_Mask)
-   is
+   procedure Canonical (Data : Byte_Array; At_Offset : Big; Value : out U32; After : out Big; Found : out Boolean) is
       High : U16;
    begin
       Value := 0;
@@ -250,10 +245,7 @@ package body Lw.Maps is
       end if;
    end Decode_Heap_Types;
 
-   procedure Put_Packed (Target : in out Byte_Array; S : in out Sink; Value : U32) with
-     Pre  => S.Pos in 0 .. Pos_Cap,
-     Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count
-   is
+   procedure Put_Packed (Target : in out Byte_Array; S : in out Sink; Value : U32) is
    begin
       if Value < Long_Flag then
          Put16 (Target, S, Value);

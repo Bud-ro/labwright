@@ -156,7 +156,7 @@ pub const laws = [_]law.Law{
     .{ .name = "deviations_by_rule", .statement = "the number of deviations from each rule equals the pinned table", .needs = &.{.section}, .reads = &.{.deviation}, .check = deviationsByRule, .key = .enumeration, .key_enum = "lw_rule", .pins = &.{
         .{ .key = "reserved_words", .count = 28 },
         .{ .key = "descriptor_word16", .count = 1876 },
-        .{ .key = "type_length", .count = 38844 },
+        .{ .key = "type_length", .count = 38846 },
     } },
     .{ .name = "section_ids_ascend", .statement = "the sections of one tag are listed with their ids ascending", .needs = &.{.section}, .check = sectionIdsAscend },
     .{ .name = "heap_sections_are_heaps", .statement = "every BDHb and FPHb section is read as a heap", .needs = &.{.section}, .check = heapSectionsAreHeaps },

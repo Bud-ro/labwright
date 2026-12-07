@@ -5,6 +5,7 @@ with Lw.Row_Places;
 with Lw.Table_Rows; use Lw.Table_Rows;
 with Interfaces.C;  use Interfaces.C;
 with Lw.Declared_Decode; use Lw.Declared_Decode;
+with Lw.Types;
 
 package body Declared_Laws is
 
@@ -427,5 +428,84 @@ package body Declared_Laws is
          end if;
       end loop;
    end Link_Lists_Walked;
+
+   package Tag_Stores is new Rows_Of (Tag_Store_Row, T_Tag_Store);
+   package Tag_Entries is new Rows_Of (Tag_Entry_Row, T_Tag_Entry);
+   package Variant_Rows is new Rows_Of (Variant_Row, T_Variant);
+   package Pool_Rows is new Rows_Of (Type_Pool_Row, T_Type_Pool);
+
+   Major_Shift : constant := 2 ** 24;
+
+   type Variant_Version is (Other_Major, Saving_Major);
+
+   procedure Tag_Values_Framed (C : in out Context) is
+      Ns, Ne : U32;
+      S      : constant Tag_Stores.Row_Access := Tag_Stores.Get (C, Ns);
+      E      : constant Tag_Entries.Row_Access := Tag_Entries.Get (C, Ne);
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Form = U32 (Tag_Store_Form'Pos (Vi_Tags)) then
+            for K in Row_Index'Base (S (I).Entries_First) .. Row_Index'Base (S (I).Entries_First)
+              + Row_Index'Base (S (I).Entries_Count) - 1
+            loop
+               if E (K).Variant_Count > 1 then
+                  Fail (C, T_Tag_Entry, U32 (K), Img (U64 (E (K).Variant_Count)) & " variants");
+               end if;
+               if E (K).Variant_Count = 0 then
+                  Tally (C, U64 (S (I).Framing));
+               end if;
+            end loop;
+         end if;
+      end loop;
+   end Tag_Values_Framed;
+
+   procedure Variant_Versions (C : in out Context) is
+      Ns, Nv : U32;
+      S      : constant Save_Records.Row_Access := Save_Records.Get (C, Ns);
+      V      : constant Variant_Rows.Row_Access := Variant_Rows.Get (C, Nv);
+      Known  : constant Boolean := Ns /= 0;
+      Major  : constant U32 := (if Known then S (0).Version / Major_Shift else 0);
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         Tally (C, U64 (Variant_Version'Pos (if Known and then V (I).Version / Major_Shift = Major then Saving_Major
+                                             else Other_Major)));
+      end loop;
+   end Variant_Versions;
+
+   procedure Variant_Type_Counts (C : in out Context) is
+      Nv, Np : U32;
+      V      : constant Variant_Rows.Row_Access := Variant_Rows.Get (C, Nv);
+      P      : constant Pool_Rows.Row_Access := Pool_Rows.Get (C, Np);
+      Pool   : Type_Pool_Row;
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         if V (I).Pool_Count /= 1 then
+            Fail (C, T_Variant, U32 (I), Img (U64 (V (I).Pool_Count)) & " pools");
+         else
+            Pool := P (Row_Index (V (I).Pool_First));
+            if Pool.Grammar /= Lw.Types.Code (Lw.Types.Variant_Grammar) or else Pool.Top_Count > 1 then
+               Fail (C, T_Variant, U32 (I), "grammar" & Img (U64 (Pool.Grammar)) & ","
+                     & Img (U64 (Pool.Top_Count)) & " top-level types");
+            end if;
+            Tally (C, U64 (Pool.Types_Count));
+         end if;
+      end loop;
+   end Variant_Type_Counts;
+
+   procedure Variant_Attribute_Counts (C : in out Context) is
+      Nv : U32;
+      V  : constant Variant_Rows.Row_Access := Variant_Rows.Get (C, Nv);
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         for A in Row_Index'Base (V (I).Attributes_First) .. Row_Index'Base (V (I).Attributes_First)
+           + Row_Index'Base (V (I).Attributes_Count) - 1
+         loop
+            if V (A).Attributes_Count /= 0 then
+               Fail (C, T_Variant, U32 (I), "an attribute with" & Img (U64 (V (A).Attributes_Count)) & " attributes");
+            end if;
+         end loop;
+         Tally (C, U64 (V (I).Attributes_Count));
+      end loop;
+   end Variant_Attribute_Counts;
 
 end Declared_Laws;

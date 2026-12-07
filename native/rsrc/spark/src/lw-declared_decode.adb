@@ -58,6 +58,10 @@ package body Lw.Declared_Decode is
       end if;
    end Set_Rows;
 
+   function Tag_Framing (Version : U32) return Framing is
+     (if (Version and Version_Mask) >= Version_15_0 then Length_Framed
+      elsif (Version and Version_Mask) >= Version_8_0 then Bare else Self_Length);
+
    function Blank_Of (T : Table_Id; Section : U32; Form : U32) return Row_Image is
       Image : Row_Image := Blank;
    begin
@@ -676,7 +680,6 @@ package body Lw.Declared_Decode is
       Image   : Row_Image := Blank_Of (T_Tag_Store, Section,
                                        Form_Code (Tag_Store_Form'Pos (if Diagram then Diagram_Tags else Vi_Tags)));
       Frame   : Framing;
-      V       : U32;
       N       : U32;
       Tags    : U32;
       Name    : Span;
@@ -688,9 +691,8 @@ package body Lw.Declared_Decode is
          Result := Faulted;
          return;
       end if;
-      V := Version.Value and Version_Mask;
-      Frame := (if V >= Version_15_0 then Length_Framed elsif V >= Version_8_0 then Bare else Self_Length);
-      if Frame = Bare then
+      Frame := Tag_Framing (Version.Value);
+      if Frame = Bare or else (Frame = Length_Framed and then not Diagram) then
          Result := Needs_Walk;
          return;
       end if;

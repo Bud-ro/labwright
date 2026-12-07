@@ -12,7 +12,7 @@ is
    function Is_Stored_Head (Body_Table : U16) return Boolean is
      (Body_Table = Code (T_Link_List) or else Body_Table = Code (T_Data_Space)
       or else (Body_Table in Code (Declared_Head'First) .. Code (Declared_Head'Last)
-               and then Table_Id'Val (Body_Table) not in T_Number_Record | T_Font | T_Picture_Chunk | T_Tag_Entry | T_Metafile_Record));
+               and then Table_Id'Val (Body_Table) not in T_Number_Record | T_Font | T_Picture_Chunk | T_Tag_Entry | T_Variant | T_Metafile_Record));
 
    Max_Row : constant := 120;
 
@@ -32,7 +32,7 @@ is
      [T_Data_Space => 20, T_Data_Slot => 20, T_Link_List => 44, T_Link => 12, T_Link_Part => 28,
       T_Text_Block => 48, T_Number_Block => 36, T_Number_Record => 12, T_Digest => 44, T_Version => 36, T_Save_Record => 100,
       T_History => 44, T_Font_Table => 28, T_Font => 24, T_Type_Ref => 24, T_Icon => 16, T_Image => 64,
-      T_Picture => 64, T_Picture_Chunk => 12, T_Code => 32, T_Tag_Store => 36, T_Tag_Entry => 16, T_Print => 104,
+      T_Picture => 64, T_Picture_Chunk => 12, T_Code => 32, T_Tag_Store => 36, T_Tag_Entry => 24, T_Variant => 40, T_Print => 104,
       T_Metafile => 104, T_Metafile_Record => 12, T_Text_Record => 56];
 
    type Where_Field is (Region, Capacity, Filled);

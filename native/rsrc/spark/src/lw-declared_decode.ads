@@ -27,6 +27,8 @@ is
    type Tag_Store_Form is (Vi_Tags, Diagram_Tags);
    type Framing is (Bare, Length_Framed, Self_Length);
 
+   function Tag_Framing (Version : U32) return Framing;
+
    function Form_Code (Pos : Natural) return U32 is (U32 (Pos));
 
    procedure Set_Field (Image : in out Row_Image; T : Table_Id; Slot : Natural; Value : U32) with

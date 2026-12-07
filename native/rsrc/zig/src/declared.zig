@@ -4,6 +4,7 @@ const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const dataspace = @import("dataspace.zig");
 const typed = @import("typed.zig");
+const variant = @import("variant.zig");
 const Builder = doc_file.Builder;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -637,23 +638,43 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
             try b.word.append(gpa, .{ .value = tags });
         }
         for (0..tags) |_| {
-            const name = try r.counted();
-            const value: Span = switch (framing) {
-                .length => try r.counted(),
-                .self_length => blk: {
+            var e: rows.TagEntry = .{ .name = try r.counted(), .variant_first = 0, .variant_count = 0, .value = .empty };
+            switch (framing) {
+                .length => {
+                    const len = try r.int(.be32);
+                    try r.need(len);
+                    const end = r.at + len;
+                    if (diagram) {
+                        e.value = try r.span(len);
+                    } else if (try variant.decode(b, r.d[0..end], r.base, section, v, r.at, true, ctx.steps)) |f| {
+                        e.variant_first = f.row;
+                        e.variant_count = 1;
+                        r.at = end;
+                    } else {
+                        e.value = try r.span(len);
+                    }
+                },
+                .self_length => {
                     const len = try r.int(.be32);
                     if (len < word) return error.Fault;
-                    break :blk try r.span(len - word);
+                    e.value = try r.span(len - word);
                 },
-                else => blk: {
+                else => if (diagram) {
                     const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
-                    break :blk try r.span(end - r.at);
+                    e.value = try r.span(end - r.at);
+                } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, ctx.steps)) |f| {
+                    e.variant_first = f.row;
+                    e.variant_count = 1;
+                    r.at = f.end;
+                } else {
+                    const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
+                    e.value = try r.span(end - r.at);
                 },
-            };
-            try b.tag_entry.append(gpa, .{ .name = name, .value = value });
+            }
+            try b.tag_entry.append(gpa, e);
         }
     }
-    s.objects_count = @as(u32, @intCast(b.word.items.len)) - s.objects_first;
+    s.objects_count = if (diagram) @as(u32, @intCast(b.word.items.len)) - s.objects_first else 0;
     s.entries_count = @as(u32, @intCast(b.tag_entry.items.len)) - s.entries_first;
     s.rest = r.rest();
     return .{ .table = .tag_store, .row = try push(&b.tag_store, s) };
@@ -936,6 +957,27 @@ fn tagStoreEncode(w: W, s: rows.TagStore, at: u32) error{ OutOfMemory, Invalid }
 fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMemory, Invalid }!void {
     const at = w.out.at();
     try w.counted(x.name);
+    if (x.variant_count != 0) {
+        if (x.variant_count != 1 or x.value.len != 0) return error.Invalid;
+        const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool) };
+        switch (framing) {
+            .bare => {
+                const v_at = w.out.at();
+                try variant.encode(tables, x.variant_first, w.out);
+                try w.out.mark(.variant, x.variant_first, v_at);
+            },
+            .length => {
+                const length_at = w.out.at();
+                try w.int(.be32, 0);
+                try variant.encode(tables, x.variant_first, w.out);
+                try w.out.mark(.variant, x.variant_first, length_at + word);
+                std.mem.writeInt(u32, w.out.list.items[length_at..][0..word], @intCast(w.out.at() - length_at - word), .big);
+            },
+            else => return error.Invalid,
+        }
+        try w.out.mark(.tag_entry, @intCast(row), at);
+        return;
+    }
     switch (framing) {
         .bare => try w.span(x.value),
         .length => try w.counted(x.value),

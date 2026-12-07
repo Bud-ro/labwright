@@ -19,7 +19,7 @@ package Stored_Laws is
    Pins_Compressed_By_Tag : constant String :=
      "BDHb=10067;BDHc=79;DFDS=5530;FPHb=10067;FPHc=79;GCDI=1511;TM80=10511;VCTP=10083;VICD=10340";
    Pins_Deviations_By_Rule : constant String :=
-     "reserved_words=28;descriptor_word16=1876;type_length=38844";
+     "reserved_words=28;descriptor_word16=1876;type_length=38846";
    Pins_Faults_By_Reason : constant String :=
      "heap_unknown_lead=39;heap_close_mismatch=2;link_undecoded=3;data_space_no_context=1";
    Pins_Records_By_Shape : constant String :=
@@ -31,30 +31,30 @@ package Stored_Laws is
    Pins_Items_By_Kind : constant String :=
      "item_number=6298829;item_number_fa=19368";
    Pins_Type_Shapes : constant String :=
-     "type_empty=93893;type_numeric=128779;type_enum=17676;type_string=82442;type_array=42542" &
-     ";type_cluster=161907;type_function=48818;type_measure=1930;type_refnum=62845" &
-     ";type_pointer=1669;type_typedef=38844;type_poly=1164;type_tag=610;type_other=68977";
+     "type_empty=100497;type_numeric=128845;type_enum=17676;type_string=97847;type_array=44060" &
+     ";type_cluster=161913;type_function=48818;type_measure=1930;type_refnum=62845" &
+     ";type_pointer=1669;type_typedef=38846;type_poly=1164;type_tag=610;type_other=68977";
    Pins_Labelled_Types : constant String :=
-     "type_empty=71769;type_numeric=89873;type_enum=14441;type_string=76042;type_array=29366" &
-     ";type_cluster=73916;type_measure=1761;type_refnum=51140;type_pointer=1;type_tag=323" &
+     "type_empty=72224;type_numeric=89897;type_enum=14441;type_string=81500;type_array=29385" &
+     ";type_cluster=73922;type_measure=1761;type_refnum=51140;type_pointer=1;type_tag=323" &
      ";type_other=692";
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=1182;deviation=40748;word=4617762;text=436258;heap=20134" &
-     ";record=44769769;item=6318197;type_pool=11108;type=752096;type_map=10818" &
+     "file=10217;section=392511;opaque=1182;deviation=40750;word=4641397;text=436260;heap=20134" &
+     ";record=44769769;item=6318197;type_pool=33175;type=775697;type_map=10818" &
      ";type_map_entry=567037;heap_types=10147;data_space=5530;data_slot=64432;link_list=35969" &
      ";link=107371;link_part=883399;text_block=18905;number_block=88421;number_record=432175;digest=23460" &
      ";version=32029;save_record=10147;history=10147;font_table=10147;font=52011;type_ref=25215" &
      ";icon=26561;image=19003;picture=19903;picture_chunk=55201;code=10341;tag_store=9274" &
-     ";tag_entry=22070;print=4122;metafile=11;metafile_record=228;text_record=6338;fault=45" &
+     ";tag_entry=22070;variant=22067;print=4122;metafile=11;metafile_record=228;text_record=6338;fault=45" &
      ";object=6136822;reference=3120464;node=294632;terminal=1654586;wire=479855;wire_end=1011003;wire_segment=940373" &
      ";structure=28979;frame=69176;case_range=41543;constant=177271;control=51413;draw=1305759;derived_word=8303" &
-     ";derived_text=586272;link_name=107371;link_path=146479;type_view=752096" &
-     ";type_member=1552436;pane_slot=121925;summary=10217;utf8_text=4346;coverage=392511;object_text=456984" &
+     ";derived_text=586272;link_name=107371;link_path=146479;type_view=775697" &
+     ";type_member=1552458;pane_slot=121925;summary=10217;utf8_text=4346;coverage=392511;object_text=456984" &
      ";label=525337;text_run=167553";
    Pins_Catalogue_Rows : constant String :=
      "tag=113;class=246;attribute=169;type_code=56;link_kind=52;refnum_kind=29;measure_flavour=19" &
-     ";primitive=228;primitive_terminal=1717;rule=26;enum=412";
+     ";primitive=228;primitive_terminal=1717;rule=26;enum=413";
 
 end Stored_Laws;

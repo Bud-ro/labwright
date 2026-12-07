@@ -241,6 +241,55 @@ fn lpthPaths(ctx: *Ctx) void {
     }
 }
 
+fn tagValuesFramed(ctx: *Ctx) void {
+    const stores = ctx.rows(.tag_store);
+    const entries = ctx.rows(.tag_entry);
+    for (stores) |s| {
+        if (s.form != c.LW_TAGS_VI) continue;
+        for (entries[s.entries_first..][0..s.entries_count], s.entries_first..) |e, i| {
+            if (e.variant_count > 1) ctx.fail(.tag_entry, @intCast(i), "{d} variants", .{e.variant_count});
+            if (e.variant_count == 0) ctx.count(s.framing, 1);
+        }
+    }
+}
+
+const VariantVersion = enum(u64) { other_major, saving_major };
+
+fn variantVersionName(v: u64) []const u8 {
+    return @tagName(@as(VariantVersion, @fromBackingInt(v)));
+}
+
+const major_shift = 24;
+
+fn variantVersions(ctx: *Ctx) void {
+    const saves = ctx.rows(.save_record);
+    const major: ?u32 = if (saves.len != 0) saves[0].version >> major_shift else null;
+    for (ctx.rows(.variant)) |v| ctx.count(@backingInt(if (major == v.version >> major_shift) VariantVersion.saving_major else VariantVersion.other_major), 1);
+}
+
+fn variantTypeCounts(ctx: *Ctx) void {
+    const pools = ctx.rows(.type_pool);
+    for (ctx.rows(.variant), 0..) |v, i| {
+        if (v.pool_count != 1) {
+            ctx.fail(.variant, @intCast(i), "{d} pools", .{v.pool_count});
+            continue;
+        }
+        const p = pools[v.pool_first];
+        if (p.grammar != c.LW_GRAMMAR_VARIANT or p.top_count > 1) ctx.fail(.variant, @intCast(i), "grammar {d}, {d} top-level types", .{ p.grammar, p.top_count });
+        ctx.count(p.types_count, 1);
+    }
+}
+
+fn variantAttributeCounts(ctx: *Ctx) void {
+    const variants = ctx.rows(.variant);
+    for (variants, 0..) |v, i| {
+        for (variants[v.attributes_first..][0..v.attributes_count]) |a| {
+            if (a.attributes_count != 0) ctx.fail(.variant, @intCast(i), "an attribute with {d} attributes", .{a.attributes_count});
+        }
+        ctx.count(v.attributes_count, 1);
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -367,6 +416,21 @@ pub const laws = [_]law.Law{
     .{ .name = "lpth_paths", .statement = "every LPTH section is a count and that many PTH0 paths, to its end; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block, .word }, .check = lpthPaths, .pins = &.{
         .{ .key = "0", .count = 9 },
         .{ .key = "1", .count = 87 },
+    } },
+    .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
+        .{ .key = "tag_value_self_length", .count = 2 },
+    } },
+    .{ .name = "variant_versions", .statement = "the number of flattened variants whose version word has the major version of the file's save record, and of those whose has another, equals the pinned table", .needs = &.{ .variant, .save_record }, .check = variantVersions, .key = .named, .key_name = variantVersionName, .pins = &.{
+        .{ .key = "saving_major", .count = 22067 },
+    } },
+    .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type; the variants of each type count equal the pinned table", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts, .pins = &.{
+        .{ .key = "1", .count = 20554 },
+        .{ .key = "2", .count = 1510 },
+        .{ .key = "8", .count = 2 },
+        .{ .key = "9", .count = 1 },
+    } },
+    .{ .name = "variant_attribute_counts", .statement = "no attribute of a flattened variant has attributes; the variants of each attribute count equal the pinned table", .needs = &.{.variant}, .check = variantAttributeCounts, .pins = &.{
+        .{ .key = "0", .count = 22067 },
     } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },

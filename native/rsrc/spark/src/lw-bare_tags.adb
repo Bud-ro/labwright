@@ -1,6 +1,7 @@
 with Lw.Octets;           use Lw.Octets;
 with Lw.Build;            use Lw.Build;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
+with Lw.Variants;
 
 package body Lw.Bare_Tags is
 
@@ -41,8 +42,9 @@ package body Lw.Bare_Tags is
       W.Counts.Word_Count := W.Counts.Word_Count + 1;
    end Add_Word;
 
-   procedure Read_Entry
+   procedure Length_Value
      (C          : Context;
+      T          : Tag_Context;
       Data       : Byte_Array;
       Pool       : Byte_Array;
       Types      : in out Type_Array;
@@ -52,6 +54,129 @@ package body Lw.Bare_Tags is
       Pend_Row   : in out U32_Array;
       Pend_At    : in out U32_Array;
       Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Pool_Count : in out Length;
+      W          : in out Walk;
+      R          : in out Cursor;
+      Elem       : in out Row_Image;
+      Store      : in out Byte_Array;
+      Where      : in out Region_Map)
+   with
+     Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length,
+     Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length
+   is
+      Len    : U32;
+      Stop   : Big;
+      Row    : Big;
+      Finish : Big;
+      Framed : Boolean;
+      Saved  : constant Fault_State := W.F;
+   begin
+      Read_Word (Data, R, Len);
+      if R.Ok and then Big (Len) > Data'Length - R.At_Pos then
+         R.Ok := False;
+      end if;
+      if not R.Ok then
+         return;
+      end if;
+      Stop := R.At_Pos + Big (Len);
+      W.F := (Failed => False, At_Pos => 0);
+      Lw.Variants.Decode
+        (C, W, Data (0 .. Stop - 1), Pool, T.Section, R.At_Pos, True, Types, Words, Texts, Deviations, Pend_Row,
+         Pend_At, Pend_End, Type_Dev, Pools, Pool_Count, Store, Where, Row, Finish, Framed);
+      if W.State /= Ok then
+         return;
+      end if;
+      W.F := Saved;
+      if Framed then
+         Set_Rows (Elem, T_Tag_Entry, Entry_Variant_Slot, Row, 1);
+      else
+         Set_Span_Field (Elem, T_Tag_Entry, Entry_Value_Slot, (First => U32 (C.Base + R.At_Pos), Len => Len));
+      end if;
+      R.At_Pos := (if Framed then Finish else Stop);
+   end Length_Value;
+
+   procedure Bare_Value
+     (C          : Context;
+      T          : Tag_Context;
+      Diagram    : Boolean;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Pool_Count : in out Length;
+      W          : in out Walk;
+      R          : in out Cursor;
+      Elem       : in out Row_Image;
+      Store      : in out Byte_Array;
+      Where      : in out Region_Map)
+   with
+     Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
+       and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
+       and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
+       and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length,
+     Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
+       and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length
+   is
+      Row    : Big := 0;
+      Finish : Big := R.At_Pos;
+      Framed : Boolean := False;
+   begin
+      if not Diagram then
+         Lw.Variants.Decode
+           (C, W, Data, Pool, T.Section, R.At_Pos, False, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+            Type_Dev, Pools, Pool_Count, Store, Where, Row, Finish, Framed);
+         if W.State /= Ok then
+            return;
+         end if;
+      end if;
+      if Framed then
+         Set_Rows (Elem, T_Tag_Entry, Entry_Variant_Slot, Row, 1);
+      else
+         Variant_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, R.At_Pos, 0, Finish);
+         if not Ready (W) then
+            return;
+         end if;
+         if Finish < R.At_Pos then
+            R.Ok := False;
+            return;
+         end if;
+         Set_Span_Field
+           (Elem, T_Tag_Entry, Entry_Value_Slot, (First => U32 (C.Base + R.At_Pos), Len => U32 (Finish - R.At_Pos)));
+      end if;
+      R.At_Pos := Finish;
+   end Bare_Value;
+
+   procedure Read_Entry
+     (C          : Context;
+      T          : Tag_Context;
+      Diagram    : Boolean;
+      Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Pool_Count : in out Length;
       W          : in out Walk;
       R          : in out Cursor;
       Store      : in out Byte_Array;
@@ -59,17 +184,15 @@ package body Lw.Bare_Tags is
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
-       and then Pend_End'First = 0
+       and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
        and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
-       and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length,
+       and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
-       and then R.At_Pos in 0 .. Data'Length
+       and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length
    is
-      Value  : U32;
-      Name   : Span;
-      Finish : Big;
-      Elem   : Row_Image;
-      Added  : Boolean;
+      Value : U32;
+      Elem  : Row_Image;
+      Added : Boolean;
    begin
       Read_Word (Data, R, Value);
       if R.Ok and then Big (Value) > Data'Length - R.At_Pos then
@@ -78,26 +201,25 @@ package body Lw.Bare_Tags is
       if not R.Ok then
          return;
       end if;
-      Name := (First => U32 (C.Base + R.At_Pos), Len => Value);
-      R.At_Pos := R.At_Pos + Big (Value);
-      Variant_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, R.At_Pos, 0, Finish);
-      if not Ready (W) then
-         return;
-      end if;
-      if Finish < R.At_Pos then
-         R.Ok := False;
-         return;
-      end if;
       Elem := Blank;
-      Set_Span_Field (Elem, T_Tag_Entry, Entry_Name_Slot, Name);
-      Set_Span_Field
-        (Elem, T_Tag_Entry, Entry_Value_Slot, (First => U32 (C.Base + R.At_Pos), Len => U32 (Finish - R.At_Pos)));
+      Set_Span_Field (Elem, T_Tag_Entry, Entry_Name_Slot, (First => U32 (C.Base + R.At_Pos), Len => Value));
+      R.At_Pos := R.At_Pos + Big (Value);
+      if T.Frame = Length_Framed then
+         Length_Value
+           (C, T, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Pool_Count, W,
+            R, Elem, Store, Where);
+      else
+         Bare_Value
+           (C, T, Diagram, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools,
+            Pool_Count, W, R, Elem, Store, Where);
+      end if;
+      if not R.Ok or else not Ready (W) then
+         return;
+      end if;
       Append (Store, Where, T_Tag_Entry, Elem, Added);
       if not Added then
          W.State := No_Room;
-         return;
       end if;
-      R.At_Pos := Finish;
    end Read_Entry;
 
    procedure Read_Head
@@ -145,6 +267,7 @@ package body Lw.Bare_Tags is
 
    procedure Read_Object
      (C          : Context;
+      T          : Tag_Context;
       Diagram    : Boolean;
       Data       : Byte_Array;
       Pool       : Byte_Array;
@@ -155,6 +278,9 @@ package body Lw.Bare_Tags is
       Pend_Row   : in out U32_Array;
       Pend_At    : in out U32_Array;
       Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Pool_Count : in out Length;
       W          : in out Walk;
       R          : in out Cursor;
       Store      : in out Byte_Array;
@@ -162,11 +288,11 @@ package body Lw.Bare_Tags is
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
-       and then Pend_End'First = 0
+       and then Pend_End'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
        and then Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
-       and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length,
+       and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length,
      Post => Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
-       and then R.At_Pos in 0 .. Data'Length
+       and then R.At_Pos in 0 .. Data'Length and then Pool_Count <= Pools'Length
    is
       Tags : U32 := 1;
    begin
@@ -178,9 +304,11 @@ package body Lw.Bare_Tags is
       end if;
       for J in 1 .. Big (Tags) loop
          pragma Loop_Invariant (Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
-                                and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length);
+                                and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length
+                                and then Pool_Count <= Pools'Length);
          Read_Entry
-           (C, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, W, R, Store, Where);
+           (C, T, Diagram, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools,
+            Pool_Count, W, R, Store, Where);
          exit when not R.Ok or else not Ready (W);
       end loop;
    end Read_Object;
@@ -202,8 +330,8 @@ package body Lw.Bare_Tags is
       Image : Row_Image := Blank_Of (T_Tag_Store, T.Section,
                                      Form_Code (Tag_Store_Form'Pos (if T.Diagram then Diagram_Tags else Vi_Tags)));
    begin
-      Set_Field (Image, T_Tag_Store, Tag_Framing_Slot, Form_Code (Framing'Pos (Bare)));
-      Set_Rows (Image, T_Tag_Store, Tag_Objects_Slot, Words_0, Word_Count - Words_0);
+      Set_Field (Image, T_Tag_Store, Tag_Framing_Slot, Form_Code (Framing'Pos (T.Frame)));
+      Set_Rows (Image, T_Tag_Store, Tag_Objects_Slot, Words_0, (if T.Diagram then Word_Count - Words_0 else 0));
       Set_Rows (Image, T_Tag_Store, Tag_Entries_Slot, First, Count (Where, T_Tag_Entry) - First);
       Set_Span_Field
         (Image, T_Tag_Store, Tag_Rest_Slot, (First => U32 (T.Base + At_Pos), Len => U32 (Data_Len - At_Pos)));
@@ -221,6 +349,9 @@ package body Lw.Bare_Tags is
       Pend_Row   : in out U32_Array;
       Pend_At    : in out U32_Array;
       Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Pool_Count : in out Length;
       Counts     : in out Tables;
       Steps      : in out Step_Count;
       Store      : in out Byte_Array;
@@ -250,9 +381,11 @@ package body Lw.Bare_Tags is
       end if;
       for K in 1 .. Big (Objects) loop
          pragma Loop_Invariant (Sound (C, W, Data, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
-                                and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length);
+                                and then Ready (W) and then R.Ok and then R.At_Pos in 0 .. Data'Length
+                                and then Pool_Count <= Pools'Length);
          Read_Object
-           (C, T.Diagram, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, W, R, Store, Where);
+           (C, T, T.Diagram, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools,
+            Pool_Count, W, R, Store, Where);
          exit when not R.Ok or else not Ready (W);
       end loop;
       Counts := W.Counts;

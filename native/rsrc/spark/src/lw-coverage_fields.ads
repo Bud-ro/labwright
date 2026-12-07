@@ -35,7 +35,8 @@ is
         when T_Picture => 1,
         when T_Code => 1,
         when T_Tag_Store => 2,
-        when T_Tag_Entry => 1,
+        when T_Tag_Entry => 2,
+        when T_Variant => 2,
         when T_Metafile => 3,
         when T_Metafile_Record => 1,
         when T_Text_Record => 3,
@@ -135,8 +136,14 @@ is
              when others => (Undecoded_Field, 0, T_Tag_Store)),
         when T_Tag_Entry =>
           (case K is
-             when 1 => (Undecoded_Field, 8, T_Tag_Entry),
+             when 1 => (Rows_Field, 8, T_Variant),
+             when 2 => (Undecoded_Field, 16, T_Tag_Entry),
              when others => (Undecoded_Field, 0, T_Tag_Entry)),
+        when T_Variant =>
+          (case K is
+             when 1 => (Rows_Field, 8, T_Type_Pool),
+             when 2 => (Rows_Field, 32, T_Variant),
+             when others => (Undecoded_Field, 0, T_Variant)),
         when T_Metafile =>
           (case K is
              when 1 => (Undecoded_Field, 80, T_Metafile),

@@ -73,7 +73,7 @@ pub const Version = struct {
         return .{ .major = v.major, .minor = v.minor };
     }
 
-    fn atLeast(v: Version, o: Version) bool {
+    pub fn atLeast(v: Version, o: Version) bool {
         return v.major > o.major or (v.major == o.major and v.minor >= o.minor);
     }
 };
@@ -292,7 +292,7 @@ const Walk = struct {
             at += width.length_word;
             const m = typeMarks(w.b);
             defer restoreTypes(w.b, m);
-            var d: types.Decoder = .{ .b = w.b, .data = w.data, .base = w.base, .numeric_property = true, .enum_property = false };
+            var d = types.Decoder.forGrammar(w.b, w.data, w.base, .variant);
             defer d.deinit();
             const first: u32 = @intCast(w.b.type.items.len);
             at = d.run(at, count) catch |e| switch (e) {
@@ -498,4 +498,14 @@ pub fn encode(v: *const types.View, d: rows.DataSpace, slots: []const rows.DataS
         try out.mark(.data_slot, d.slots_first + @as(u32, @intCast(i)), at);
     }
     try out.appendSlice(gpa, v.bytesOf(d.rest));
+}
+
+const own_value_depth = 1;
+
+pub fn ownValueEnd(b: *Builder, data: []const u8, base: u32, version: u32, first: u32, count: u32, row: u32, at: usize, steps: *u64) error{OutOfMemory}!?usize {
+    var w: Walk = .{ .b = b, .data = data, .base = base, .version = Version.of(version), .scope = .{ .first = first, .count = count }, .steps = steps, .flattened = true };
+    return w.valueEnd(w.scope, row, at, own_value_depth) catch |e| switch (e) {
+        error.OutOfMemory => return error.OutOfMemory,
+        error.Fault => return null,
+    };
 }

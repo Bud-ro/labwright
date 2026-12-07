@@ -188,7 +188,10 @@ enum LwTypeGrammar {
   pool(0),
 
   /// Earlier: each section that needs types carries its own.
-  inline(1);
+  inline(1),
+
+  /// A flattened variant's own: a numeric type carries its property byte and an enumeration none; the top-level list's count and indices are packed words.
+  variant(2);
 
   const LwTypeGrammar(this.value);
   final int value;
@@ -1390,7 +1393,10 @@ enum LwTable {
   tagStores(LwLayer.stored, 36),
 
   /// One tag.
-  tagEntries(LwLayer.stored, 16),
+  tagEntries(LwLayer.stored, 24),
+
+  /// One flattened variant.
+  variants(LwLayer.stored, 40),
 
   /// One per PRT section.
   prints(LwLayer.stored, 104),
@@ -1640,6 +1646,9 @@ mixin _LwDocumentTables {
   /// One tag.
   LwTagEntryRows get tagEntries => _view(LwTable.tagEntries, LwTagEntryRows.rowSize, LwTagEntryRows._);
 
+  /// One flattened variant.
+  LwVariantRows get variants => _view(LwTable.variants, LwVariantRows.rowSize, LwVariantRows._);
+
   /// One per PRT section.
   LwPrintRows get prints => _view(LwTable.prints, LwPrintRows.rowSize, LwPrintRows._);
 
@@ -1775,6 +1784,7 @@ mixin _LwDocumentTables {
     LwTable.codes => codes,
     LwTable.tagStores => tagStores,
     LwTable.tagEntries => tagEntries,
+    LwTable.variants => variants,
     LwTable.prints => prints,
     LwTable.metafiles => metafiles,
     LwTable.metafileRecords => metafileRecords,
@@ -7026,24 +7036,29 @@ final class LwTagEntryRows extends LwRows {
   LwTagEntryRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 16;
+  static const int rowSize = 24;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.tagEntries;
   @override
-  List<String> get fieldNames => const ['name', 'value'];
+  List<String> get fieldNames => const ['name', 'variant', 'value'];
   LwTagEntry operator [](int i) => LwTagEntry._((this, i));
 
   /// Platform code page.
-  LwSpan name(int i) => LwSpan(_u32[i * 4] << _wordBits | _u32[i * 4 + 1]);
+  LwSpan name(int i) => LwSpan(_u32[i * 6] << _wordBits | _u32[i * 6 + 1]);
 
-  /// The framed value.
-  LwSpan value(int i) => LwSpan(_u32[i * 4 + 2] << _wordBits | _u32[i * 4 + 3]);
+  /// The value, one row, when framed. Rows of [LwVariantRows].
+  int variantFirst(int i) => _u32[i * 6 + 2];
+  int variantCount(int i) => _u32[i * 6 + 3];
+
+  /// The framed value, when the library does not frame it.
+  LwSpan value(int i) => LwSpan(_u32[i * 6 + 4] << _wordBits | _u32[i * 6 + 5]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => name(i),
-    1 => value(i),
-    _ => throw RangeError.range(f, 0, 1, 'f'),
+    1 => (variantFirst(i), variantCount(i)),
+    2 => value(i),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
   };
 }
 
@@ -7056,7 +7071,12 @@ extension type const LwTagEntry._((LwTagEntryRows, int) _r) {
   LwSpan get name => _r.$1.name(_r.$2);
   String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
 
-  /// The framed value.
+  /// The value, one row, when framed. Rows of [LwVariantRows].
+  int get variantFirst => _r.$1.variantFirst(_r.$2);
+  int get variantCount => _r.$1.variantCount(_r.$2);
+  LwVariant variantAt(int i) => _r.$1.document!.variants[variantFirst + i];
+
+  /// The framed value, when the library does not frame it.
   LwSpan get value => _r.$1.value(_r.$2);
 }
 
@@ -7070,14 +7090,120 @@ final class LwTagEntryBuilder extends LwTagEntryRows {
     return builder;
   }
   void setName(int i, LwSpan value) {
-    _u32[i * 4] = value.at;
-    _u32[i * 4 + 1] = value.len;
+    _u32[i * 6] = value.at;
+    _u32[i * 6 + 1] = value.len;
   }
 
+  void setVariantFirst(int i, int value) => _u32[i * 6 + 2] = value;
+  void setVariantCount(int i, int value) => _u32[i * 6 + 3] = value;
   void setValue(int i, LwSpan value) {
-    _u32[i * 4 + 2] = value.at;
-    _u32[i * 4 + 3] = value.len;
+    _u32[i * 6 + 4] = value.at;
+    _u32[i * 6 + 5] = value.len;
   }
+}
+
+/// One flattened variant.
+final class LwVariantRows extends LwRows {
+  LwVariantRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 40;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.variants;
+  @override
+  List<String> get fieldNames => const ['section', 'version', 'pool', 'name', 'data', 'attributes'];
+  LwVariant operator [](int i) => LwVariant._((this, i));
+
+  /// The section. Rows of [LwSectionRows].
+  int section(int i) => _u32[i * 10];
+
+  /// The version word, as lw_version.version.
+  int version(int i) => _u32[i * 10 + 1];
+
+  /// Its types and top-level list, one row. Rows of [LwTypePoolRows].
+  int poolFirst(int i) => _u32[i * 10 + 2];
+  int poolCount(int i) => _u32[i * 10 + 3];
+
+  /// Platform code page: an attribute's name.
+  LwSpan name(int i) => LwSpan(_u32[i * 10 + 4] << _wordBits | _u32[i * 10 + 5]);
+
+  /// The value of the top-level type, flattened by it.
+  LwSpan data(int i) => LwSpan(_u32[i * 10 + 6] << _wordBits | _u32[i * 10 + 7]);
+
+  /// Its attributes. Rows of [LwVariantRows].
+  int attributesFirst(int i) => _u32[i * 10 + 8];
+  int attributesCount(int i) => _u32[i * 10 + 9];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => section(i),
+    1 => version(i),
+    2 => (poolFirst(i), poolCount(i)),
+    3 => name(i),
+    4 => data(i),
+    5 => (attributesFirst(i), attributesCount(i)),
+    _ => throw RangeError.range(f, 0, 5, 'f'),
+  };
+}
+
+/// One row of [LwVariantRows].
+extension type const LwVariant._((LwVariantRows, int) _r) {
+  LwVariantRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The section. Rows of [LwSectionRows].
+  int get section => _r.$1.section(_r.$2);
+  LwSection? get sectionRow {
+    final at = _r.$1.section(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.sections[at];
+  }
+
+  /// The version word, as lw_version.version.
+  int get version => _r.$1.version(_r.$2);
+
+  /// Its types and top-level list, one row. Rows of [LwTypePoolRows].
+  int get poolFirst => _r.$1.poolFirst(_r.$2);
+  int get poolCount => _r.$1.poolCount(_r.$2);
+  LwTypePool poolAt(int i) => _r.$1.document!.typePools[poolFirst + i];
+
+  /// Platform code page: an attribute's name.
+  LwSpan get name => _r.$1.name(_r.$2);
+  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+
+  /// The value of the top-level type, flattened by it.
+  LwSpan get data => _r.$1.data(_r.$2);
+
+  /// Its attributes. Rows of [LwVariantRows].
+  int get attributesFirst => _r.$1.attributesFirst(_r.$2);
+  int get attributesCount => _r.$1.attributesCount(_r.$2);
+  LwVariant attributesAt(int i) => _r.$1.document!.variants[attributesFirst + i];
+}
+
+/// Rows of [LwVariantRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwVariantBuilder extends LwVariantRows {
+  LwVariantBuilder(int length) : super._(null, _builderRows(length * LwVariantRows.rowSize));
+  factory LwVariantBuilder.of(LwVariantRows rows, {int? length}) {
+    final builder = LwVariantBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setSection(int i, int value) => _u32[i * 10] = value;
+  void setVersion(int i, int value) => _u32[i * 10 + 1] = value;
+  void setPoolFirst(int i, int value) => _u32[i * 10 + 2] = value;
+  void setPoolCount(int i, int value) => _u32[i * 10 + 3] = value;
+  void setName(int i, LwSpan value) {
+    _u32[i * 10 + 4] = value.at;
+    _u32[i * 10 + 5] = value.len;
+  }
+
+  void setData(int i, LwSpan value) {
+    _u32[i * 10 + 6] = value.at;
+    _u32[i * 10 + 7] = value.len;
+  }
+
+  void setAttributesFirst(int i, int value) => _u32[i * 10 + 8] = value;
+  void setAttributesCount(int i, int value) => _u32[i * 10 + 9] = value;
 }
 
 /// One per PRT section.

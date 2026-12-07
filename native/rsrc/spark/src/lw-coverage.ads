@@ -9,8 +9,11 @@ package Lw.Coverage with
   Always_Terminates
 is
 
-   function Store_Undecoded (Store : Byte_Array; Where : Region_Map; T : Stored; Row : Big; Depth : Natural) return Length
+   function Store_Undecoded
+     (Store : Byte_Array; Where : Region_Map; Pools : Pool_Array; Types : Type_Array; T : Stored; Row : Big; Depth : Natural)
+      return Length
    with
+     Pre                => Pools'First = 0 and then Types'First = 0,
      Subprogram_Variant => (Decreases => Table_Id'Pos (Table_Id'Last) + 1 - Depth);
 
    procedure Typed_Pass
@@ -26,9 +29,16 @@ is
        and then Types'First = 0 and then Heap_Types'First = 0 and then Rows'First = 0
        and then Sections'Length <= Rows'Length;
 
-   procedure Store_Pass (Sections : Section_Array; Store : Byte_Array; Where : Region_Map; Rows : in out Coverage_Row_Array)
+   procedure Store_Pass
+     (Sections : Section_Array;
+      Store    : Byte_Array;
+      Where    : Region_Map;
+      Pools    : Pool_Array;
+      Types    : Type_Array;
+      Rows     : in out Coverage_Row_Array)
    with
-     Pre => Sections'First = 0 and then Rows'First = 0 and then Sections'Length <= Rows'Length;
+     Pre => Sections'First = 0 and then Pools'First = 0 and then Types'First = 0 and then Rows'First = 0
+       and then Sections'Length <= Rows'Length;
 
    procedure Finish_Pass (Sections : Section_Array; Inner : U64_Array; Payloads : U32_Array; Rows : in out Coverage_Row_Array)
    with

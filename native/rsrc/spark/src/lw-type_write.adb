@@ -199,7 +199,7 @@ package body Lw.Type_Write is
          when Empty_Shape | Other =>
             null;
          when Numeric =>
-            if Form = Pool_Grammar then
+            if Form /= Inline_Grammar then
                Put (Target, S, U8 (T.A mod U8_Modulus));
             end if;
          when Enumeration =>
@@ -356,7 +356,7 @@ package body Lw.Type_Write is
       S          : in out Sink)
    is
    begin
-      if Head.Grammar > Grammar'Pos (Grammar'Last) then
+      if Head.Grammar > Grammar'Pos (Inline_Grammar) then
          S.Ok := False;
          return;
       end if;
