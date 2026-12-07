@@ -311,15 +311,81 @@ static void layout_check(FILE *out) {
   fputs("   return Failures;\nend Table_Layout;\n", out);
 }
 
+static void table_name(FILE *out, uint16_t t) {
+  fputs("T_", out);
+  title(out, lw_describe(t)->table);
+  if (t == LW_T_ENUM) fputs("_Value", out);
+}
+
+static int reaches[LW_T_COUNT_];
+
+static void find_reach(void) {
+  for (int changed = 1; changed;) {
+    changed = 0;
+    for (uint16_t t = 0; t < lw_table_count(); t++) {
+      const lw_table_info *info = lw_describe(t);
+      for (uint16_t i = 0; !reaches[t] && i < info->field_count; i++) {
+        const lw_field *f = &info->fields[i];
+        if (f->type == LW_UNDECODED || (f->type == LW_ROWS && f->refers < lw_table_count() && reaches[f->refers]))
+          reaches[t] = changed = 1;
+      }
+    }
+  }
+}
+
+static int counted(const lw_field *f) {
+  return f->type == LW_UNDECODED || (f->type == LW_ROWS && f->refers < lw_table_count() && reaches[f->refers]);
+}
+
+static void coverage_spec(FILE *out) {
+  find_reach();
+  fputs("with Lw.Rows; use Lw.Rows;\n\npackage Lw.Coverage_Fields with\n  Pure\nis\n\n"
+        "   type Field_Kind is (Undecoded_Field, Rows_Field);\n\n"
+        "   type Coverage_Field is record\n      Kind   : Field_Kind;\n      Offset : Natural;\n      Child  : Table_Id;\n"
+        "   end record;\n\n   function Field_Count (T : Table_Id) return Natural is\n     (case T is",
+        out);
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    if (!reaches[t]) continue;
+    const lw_table_info *info = lw_describe(t);
+    unsigned n = 0;
+    for (uint16_t i = 0; i < info->field_count; i++) n += counted(&info->fields[i]);
+    fputs("\n        when ", out);
+    table_name(out, t);
+    fprintf(out, " => %u,", n);
+  }
+  fputs("\n        when others => 0);\n\n   function Field_At (T : Table_Id; K : Positive) return Coverage_Field is\n     (case T is", out);
+  for (uint16_t t = 0; t < lw_table_count(); t++) {
+    if (!reaches[t]) continue;
+    const lw_table_info *info = lw_describe(t);
+    fputs("\n        when ", out);
+    table_name(out, t);
+    fputs(" =>\n          (case K is", out);
+    unsigned k = 0;
+    for (uint16_t i = 0; i < info->field_count; i++) {
+      const lw_field *f = &info->fields[i];
+      if (!counted(f)) continue;
+      fprintf(out, "\n             when %u => (%s, %u, ", ++k, f->type == LW_UNDECODED ? "Undecoded_Field" : "Rows_Field", f->offset);
+      table_name(out, f->type == LW_ROWS ? f->refers : t);
+      fputs("),", out);
+    }
+    fputs("\n             when others => (Undecoded_Field, 0, ", out);
+    table_name(out, t);
+    fputs(")),", out);
+  }
+  fputs("\n        when others => (Undecoded_Field, 0, T));\n\nend Lw.Coverage_Fields;\n", out);
+}
+
 int main(int argc, char **argv) {
-  if (argc != 4) {
-    fprintf(stderr, "usage: %s TABLE_ROWS_ADS CATALOGUE_DATA_ADS TABLE_LAYOUT_ADB\n", argv[0]);
+  if (argc != 5) {
+    fprintf(stderr, "usage: %s TABLE_ROWS_ADS CATALOGUE_DATA_ADS TABLE_LAYOUT_ADB COVERAGE_FIELDS_ADS\n", argv[0]);
     return 2;
   }
   FILE *rows = fopen(argv[1], "w"), *data = fopen(argv[2], "w"), *layout = fopen(argv[3], "w");
-  if (!rows || !data || !layout) return 1;
+  FILE *coverage = fopen(argv[4], "w");
+  if (!rows || !data || !layout || !coverage) return 1;
   rows_spec(rows);
   data_spec(data);
   layout_check(layout);
-  return fclose(rows) | fclose(data) | fclose(layout) ? 1 : 0;
+  coverage_spec(coverage);
+  return fclose(rows) | fclose(data) | fclose(layout) | fclose(coverage) ? 1 : 0;
 }

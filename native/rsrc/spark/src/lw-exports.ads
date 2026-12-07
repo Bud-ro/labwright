@@ -8,6 +8,7 @@ with Lw.Catalogue_Data;
 with Lw.Derived_Calls;
 with Lw.Graph_Calls;
 with Lw.Diagram_Calls;
+with Lw.Text_Calls;
 
 package Lw.Exports with
   Always_Terminates
@@ -723,5 +724,46 @@ is
       Made       : in out Graph_Calls.Count_Slots;
       State      : out U32)
    with Export, Convention => C, External_Name => "lw_spark_graph";
+
+   procedure Coverage
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Heaps            : All_Heaps;
+      Heap_Count       : U64;
+      Records          : All_Records;
+      Record_Count     : U64;
+      Items            : All_Items;
+      Item_Count       : U64;
+      Opaques          : All_Opaques;
+      Opaque_Count     : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Maps             : All_Maps;
+      Map_Count        : U64;
+      Entry_Rows       : All_Entries;
+      Entry_Count      : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
+      Ext_Len          : All_Words;
+      Inner            : All_Keys;
+      Type_Dev         : in out All_Words;
+      Heap_Dev         : in out All_Words;
+      Payloads         : in out All_Words;
+      Rows             : in out Text_Calls.All_Coverage;
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_coverage";
 
 end Lw.Exports;

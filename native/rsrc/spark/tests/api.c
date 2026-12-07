@@ -701,6 +701,13 @@ static void declared_sections(void) {
     EXPECT(ex[at + 1 + k].table == LW_T_VERSION && ex[at + 1 + k].field == field_of(LW_T_VERSION, version_fields[k]) &&
            ex[at + 1 + k].at == pos && ex[at + 1 + k].len == version_lens[k]);
   for (uint32_t k = at + 5; k < ne; k++) EXPECT(ex[k].table != LW_T_VERSION);
+  uint32_t nc = 0;
+  const lw_coverage *cov = lw_rows(d, LW_T_COVERAGE, &nc);
+  static const uint32_t undecoded[] = {1, 0, 1, 0, 0, 0};
+  const size_t lens[] = {sizeof titl, sizeof strg, sizeof muid, sizeof libn, sizeof vers, sizeof icon};
+  EXPECT(nc == 6);
+  for (uint32_t k = 0; k < nc && k < 6; k++)
+    EXPECT(cov[k].section == k && cov[k].bytes == lens[k] && cov[k].undecoded == undecoded[k]);
   uint32_t no = 1, nl = 1, ns = 0, nd = 0;
   lw_rows(d, LW_T_OBJECT, &no);
   lw_rows(d, LW_T_LABEL, &nl);

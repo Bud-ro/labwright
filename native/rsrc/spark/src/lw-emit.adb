@@ -847,6 +847,46 @@ package body Lw.Emit is
       end if;
    end Mark_Section;
 
+   procedure Body_Lengths
+     (Sections   : Section_Array;
+      Deviations : Deviation_Array;
+      Heaps      : Heap_Array;
+      Records    : Record_Array;
+      Items      : Item_Array;
+      Opaques    : Opaque_Array;
+      Type_Rows  : Type_Array;
+      Word_Rows  : Word_Array;
+      Text_Rows  : Text_Array;
+      Pools      : Pool_Array;
+      Maps       : Map_Array;
+      Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array;
+      Type_Dev   : in out U32_Array;
+      Heap_Dev   : in out U32_Array;
+      Pool       : Byte_Array;
+      Ext_Len    : U32_Array;
+      Payloads   : in out U32_Array;
+      State      : out Status)
+   is
+      Fine : Boolean;
+   begin
+      State := Ok;
+      if Sections'Length > Ext_Len'Length or else Sections'Length > Payloads'Length
+        or else Heaps'Length > Heap_Dev'Length or else Type_Rows'Length > Type_Dev'Length
+      then
+         State := Invalid;
+         return;
+      end if;
+      Index_Body_Deviations (Deviations, Heaps'Length, Type_Rows'Length, Type_Dev, Heap_Dev, Fine);
+      if not Fine then
+         State := Invalid;
+         return;
+      end if;
+      Measure_Payloads
+        (Sections, Heaps, Records, Items, Opaques, Type_Rows, Word_Rows, Text_Rows, Pools, Maps, Entry_Rows, Heap_Types, Pool,
+         Deviations, Type_Dev, Ext_Len, Payloads, State);
+   end Body_Lengths;
+
    procedure Extents
      (Sections   : Section_Array;
       Deviations : Deviation_Array;

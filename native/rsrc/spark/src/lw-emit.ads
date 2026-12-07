@@ -82,6 +82,33 @@ is
                            (Sections, Heaps, Records, Items, Opaques, Deviations, Pool, Ext, Ext_At, Ext_Len, Heap_Dev,
                             Sec_Rels, Payloads, Target (0 .. Total - 1)));
 
+   procedure Body_Lengths
+     (Sections   : Section_Array;
+      Deviations : Deviation_Array;
+      Heaps      : Heap_Array;
+      Records    : Record_Array;
+      Items      : Item_Array;
+      Opaques    : Opaque_Array;
+      Type_Rows  : Type_Array;
+      Word_Rows  : Word_Array;
+      Text_Rows  : Text_Array;
+      Pools      : Pool_Array;
+      Maps       : Map_Array;
+      Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array;
+      Type_Dev   : in out U32_Array;
+      Heap_Dev   : in out U32_Array;
+      Pool       : Byte_Array;
+      Ext_Len    : U32_Array;
+      Payloads   : in out U32_Array;
+      State      : out Status)
+   with
+     Pre => Sections'First = 0 and then Deviations'First = 0 and then Heaps'First = 0 and then Records'First = 0
+       and then Items'First = 0 and then Opaques'First = 0 and then Type_Rows'First = 0 and then Word_Rows'First = 0
+       and then Text_Rows'First = 0 and then Pools'First = 0 and then Maps'First = 0 and then Entry_Rows'First = 0
+       and then Heap_Types'First = 0 and then Type_Dev'First = 0 and then Heap_Dev'First = 0 and then Pool'First = 0
+       and then Ext_Len'First = 0 and then Payloads'First = 0;
+
    procedure Extents
      (Sections   : Section_Array;
       Deviations : Deviation_Array;

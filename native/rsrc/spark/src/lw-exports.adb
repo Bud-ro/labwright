@@ -1539,4 +1539,52 @@ package body Lw.Exports is
          Controls, Items, Typed, Data_Items, Bound, Pane_Slots, Draw_Slots, Sort_Key, Draws, Made, State);
    end Graph;
 
+   procedure Coverage
+     (Sections         : All_Sections;
+      Section_Count    : U64;
+      Deviations       : All_Deviations;
+      Deviation_Count  : U64;
+      Heaps            : All_Heaps;
+      Heap_Count       : U64;
+      Records          : All_Records;
+      Record_Count     : U64;
+      Items            : All_Items;
+      Item_Count       : U64;
+      Opaques          : All_Opaques;
+      Opaque_Count     : U64;
+      Type_Rows        : All_Types;
+      Type_Count       : U64;
+      Word_Rows        : All_Word_Rows;
+      Word_Count       : U64;
+      Text_Rows        : All_Text_Rows;
+      Text_Count       : U64;
+      Pools            : All_Pools;
+      Pool_Count       : U64;
+      Maps             : All_Maps;
+      Map_Count        : U64;
+      Entry_Rows       : All_Entries;
+      Entry_Count      : U64;
+      Heap_Types       : All_Heap_Types;
+      Heap_Types_Count : U64;
+      Pool             : All_Bytes;
+      Pool_Len         : U64;
+      Store            : All_Bytes;
+      Store_Len        : U64;
+      Where            : All_Words;
+      Ext_Len          : All_Words;
+      Inner            : All_Keys;
+      Type_Dev         : in out All_Words;
+      Heap_Dev         : in out All_Words;
+      Payloads         : in out All_Words;
+      Rows             : in out Text_Calls.All_Coverage;
+      State            : out U32)
+   is
+   begin
+      Text_Calls.Coverage
+        (Sections, Section_Count, Deviations, Deviation_Count, Heaps, Heap_Count, Records, Record_Count, Items,
+         Item_Count, Opaques, Opaque_Count, Type_Rows, Type_Count, Word_Rows, Word_Count, Text_Rows, Text_Count, Pools,
+         Pool_Count, Maps, Map_Count, Entry_Rows, Entry_Count, Heap_Types, Heap_Types_Count, Pool, Pool_Len, Store,
+         Store_Len, Where, Ext_Len, Inner, Type_Dev, Heap_Dev, Payloads, Rows, State);
+   end Coverage;
+
 end Lw.Exports;

@@ -695,6 +695,36 @@ test "a data space whose flattened variant stops inside its type run is faulted 
     try testing.expectEqual(value.len + variant_head.len + short_numeric.len, faults[0].at);
 }
 
+test "coverage gives each section's inflated body length and the bytes its rows hold undecoded" {
+    const titl = [_]u8{ 3, 'a', 'b', 'c', 9 };
+    const strg = [_]u8{ 0, 0, 0, 2, 'h', 'i', 0, 0 };
+    const muid = [_]u8{ 0, 0, 0, 7, 0, 0, 0, 9, 1 };
+    const libn = [_]u8{ 0, 0, 0, 2, 1, 'x', 2, 'y', 'z' };
+    const vers = [_]u8{ 0x08, 0x60, 0x80, 0x00, 0, 0, 3, '8', '.', '6', 0 };
+    const icon = [_]u8{1} ++ @as([127]u8, @splat(0));
+    const image = try (Image{ .sections = &.{
+        .{ .tag = "TITL", .payload = &titl },
+        .{ .tag = "STRG", .payload = &strg },
+        .{ .tag = "MUID", .payload = &muid },
+        .{ .tag = "LIBN", .payload = &libn },
+        .{ .tag = "vers", .payload = &vers },
+        .{ .tag = "ICON", .payload = &icon },
+    } }).build();
+    defer gpa.free(image);
+    const d = try parseBytes(image);
+    defer d.release();
+    var n: u32 = 0;
+    const coverage: [*]const rows.Coverage = @ptrCast(@alignCast(abi.lw_rows(d, Table.coverage.id(), &n).?));
+    const lens = [_]usize{ titl.len, strg.len, muid.len, libn.len, vers.len, icon.len };
+    const undecoded = [_]u32{ 1, 0, 1, 0, 0, 0 };
+    try testing.expectEqual(lens.len, n);
+    for (coverage[0..n], lens, undecoded, 0..) |c, len, u, k| {
+        try testing.expectEqual(k, c.section);
+        try testing.expectEqual(len, c.bytes);
+        try testing.expectEqual(u, c.undecoded);
+    }
+}
+
 test "the tag, type code and link kind catalogues are read with no document" {
     try testing.expect(abi.lw_find(null, Table.tag.id(), rows.fourcc("VCTP")) != rows.none);
     try testing.expect(abi.lw_find(null, Table.type_code.id(), 0xf1) != rows.none);

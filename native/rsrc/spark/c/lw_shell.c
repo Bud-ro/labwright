@@ -220,6 +220,19 @@ extern void lw_spark_validate(uint64_t file_count, uint64_t inner_count, const l
                               uint8_t *heap_owned, uint8_t *opaque_owned, uint8_t *dev_dup, uint32_t *stack,
                               uint32_t *refused, lw_refusal *why);
 
+extern void lw_spark_coverage(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
+                              uint64_t deviation_count, const lw_heap *heaps, uint64_t heap_count,
+                              const lw_record *records, uint64_t record_count, const lw_item *items,
+                              uint64_t item_count, const lw_opaque *opaques, uint64_t opaque_count,
+                              const lw_type *type_rows, uint64_t type_count, const lw_word *word_rows,
+                              uint64_t word_count, const lw_text *text_rows, uint64_t text_count,
+                              const lw_type_pool *pools, uint64_t pool_count, const lw_type_map *maps,
+                              uint64_t map_count, const lw_type_map_entry *entries, uint64_t entry_count,
+                              const lw_heap_types *heap_types, uint64_t heap_types_count, const uint8_t *pool,
+                              uint64_t pool_len, const uint8_t *store, uint64_t store_len, const uint32_t *where,
+                              const uint32_t *ext_len, const uint64_t *inner, uint32_t *type_dev, uint32_t *heap_dev,
+                              uint32_t *payloads, lw_coverage *rows, uint32_t *state);
+
 void lw_shell_crc32(const uint8_t *source, int64_t from, int64_t count, uint32_t *result) {
   *result = (uint32_t)libdeflate_crc32(0, source + from, (size_t)count);
 }
@@ -244,7 +257,8 @@ typedef struct inners {
   lw_doc **docs;
 } inners;
 
-enum { GROUP_OBJECTS, GROUP_TEXTS, GROUP_VIEWS, GROUP_LINKS, GROUP_SUMMARY, GROUP_STRUCTURES, GROUP_CONSTANTS, GROUP_NODES, GROUP_COUNT };
+enum { GROUP_OBJECTS, GROUP_TEXTS, GROUP_VIEWS, GROUP_LINKS, GROUP_SUMMARY, GROUP_STRUCTURES, GROUP_CONSTANTS, GROUP_NODES,
+       GROUP_COVERAGE, GROUP_COUNT };
 enum { GROUP_TABLES = 9 };
 
 typedef struct group {
@@ -1223,9 +1237,11 @@ static group *compute_nodes(const lw_doc *doc) {
   }
 }
 
+static group *compute_coverage(const lw_doc *doc);
+
 static group *(*const group_compute[GROUP_COUNT])(const lw_doc *) = {
     compute_objects, compute_texts, compute_views, compute_links, compute_summary, compute_structures,
-    compute_constants, compute_nodes};
+    compute_constants, compute_nodes, compute_coverage};
 
 static const struct {
   uint16_t table;
@@ -1241,7 +1257,7 @@ static const struct {
                      {LW_T_TERMINAL, GROUP_NODES, 1}, {LW_T_WIRE, GROUP_NODES, 2},
                      {LW_T_WIRE_END, GROUP_NODES, 3}, {LW_T_WIRE_SEGMENT, GROUP_NODES, 4},
                      {LW_T_CONTROL, GROUP_NODES, 5}, {LW_T_PANE_SLOT, GROUP_NODES, 6},
-                     {LW_T_DRAW, GROUP_NODES, 7}};
+                     {LW_T_DRAW, GROUP_NODES, 7}, {LW_T_COVERAGE, GROUP_COVERAGE, 0}};
 
 static const group *group_of(const lw_doc *doc, int which) {
   lw_doc *d = (lw_doc *)doc;
@@ -1620,6 +1636,54 @@ static const lw_extent *extents_of(const lw_doc *doc, uint32_t *count) {
   }
   *count = b->count;
   return b->rows;
+}
+
+static uint64_t inner_undecoded(const lw_doc *doc, uint32_t section) {
+  lw_doc *inner = NULL;
+  uint32_t n = 0;
+  if (lw_open(doc, section, &inner) != LW_OK) return 0;
+  const lw_coverage *rows = lw_rows(inner, LW_T_COVERAGE, &n);
+  uint64_t sum = 0;
+  for (uint32_t k = 0; rows && k < n; k++) sum += rows[k].undecoded;
+  return sum;
+}
+
+static group *compute_coverage(const lw_doc *doc) {
+  const uint32_t n = count_of(doc, LW_T_SECTION), h = count_of(doc, LW_T_HEAP), records = count_of(doc, LW_T_RECORD);
+  uint32_t *w = malloc(((size_t)3 * n + h + records + count_of(doc, LW_T_TYPE) + 1) * sizeof *w);
+  uint64_t *inner = malloc(((size_t)n + 1) * sizeof *inner);
+  lw_coverage *rows = malloc(((size_t)n + 1) * sizeof *rows);
+  emit_ext e;
+  memset(&e, 0, sizeof e);
+  store sto = {0};
+  uint32_t state = 1;
+  if (w && inner && rows && store_of(doc, &sto)) {
+    e.at = w;
+    e.size = w + n;
+    uint32_t *payloads = e.size + n, *heap_dev = payloads + n, *scopes = heap_dev + h, *type_dev = scopes + records;
+    if (external(doc, LW_EMIT_INFLATED, &e, scopes, type_dev, &sto) == LW_OK) {
+      const lw_section *s = rows_of(doc, LW_T_SECTION);
+      for (uint32_t r = 0; r < n; r++) inner[r] = s[r].body_table == LW_T_FILE ? inner_undecoded(doc, r) : 0;
+      lw_spark_coverage(s, n, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), rows_of(doc, LW_T_HEAP), h,
+                        rows_of(doc, LW_T_RECORD), records, rows_of(doc, LW_T_ITEM), count_of(doc, LW_T_ITEM),
+                        rows_of(doc, LW_T_OPAQUE), count_of(doc, LW_T_OPAQUE), TYPED_ROWS(doc), pool_bytes(doc),
+                        pool_len(doc), sto.bytes, sto.len, sto.where, e.size, inner, type_dev, heap_dev, payloads, rows,
+                        &state);
+    }
+  }
+  libdeflate_free_compressor(e.deflater);
+  free(e.bytes.p);
+  free(sto.bytes);
+  free(inner);
+  free(w);
+  if (state != 0) {
+    free(rows);
+    return NULL;
+  }
+  void *out[GROUP_TABLES] = {rows};
+  const uint64_t counts[GROUP_TABLES] = {n};
+  const size_t sizes[GROUP_TABLES] = {sizeof *rows};
+  return group_of_rows(out, counts, sizes, 1);
 }
 
 LW_EXPORT lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit) {
