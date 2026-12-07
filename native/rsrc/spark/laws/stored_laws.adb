@@ -714,7 +714,28 @@ package body Stored_Laws is
        Statement => S ("every LPTH section is a count and that many PTH0 paths, to its end; the paths of each path type equal the pinned table"),
        Needs => Tables ([T_Section, T_Text_Block, T_Word]), Check => Declared_Laws.Lpth_Paths'Access,
        Pins => S (Declared_Laws.Pins_Lpth_Paths),
-       others => <>));
+       others => <>),
+      (Name => S ("str_sections_framed"),
+       Statement => S ("the STR sections held by each table equal the pinned table: a flattened variant, or opaque"),
+       Needs => Tables ([T_Section]), Check => Declared_Laws.Str_Sections_Framed'Access, Key => Table_Key,
+       Pins => S (Declared_Laws.Pins_Str_Sections_Framed), others => <>),
+      (Name => S ("tag_values_framed"),
+       Statement => S ("every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table"),
+       Needs => Tables ([T_Tag_Store, T_Tag_Entry]), Check => Declared_Laws.Tag_Values_Framed'Access, Key => Enum_Key,
+       Key_Enum => S ("lw_tag_value_framing"), Pins => S (Declared_Laws.Pins_Tag_Values_Framed), others => <>),
+      (Name => S ("variant_versions"),
+       Statement => S ("the number of flattened variants whose version word has the major version of the file's save record, and of those whose has another, equals the pinned table"),
+       Needs => Tables ([T_Variant, T_Save_Record]), Check => Declared_Laws.Variant_Versions'Access, Key => Named_Key,
+       Key_Enum => S (Declared_Laws.Variant_Version_Names), Pins => S (Declared_Laws.Pins_Variant_Versions),
+       others => <>),
+      (Name => S ("variant_type_counts"),
+       Statement => S ("every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type; the variants of each type count equal the pinned table"),
+       Needs => Tables ([T_Variant, T_Type_Pool]), Check => Declared_Laws.Variant_Type_Counts'Access,
+       Pins => S (Declared_Laws.Pins_Variant_Type_Counts), others => <>),
+      (Name => S ("variant_attribute_counts"),
+       Statement => S ("no attribute of a flattened variant has attributes; the variants of each attribute count equal the pinned table"),
+       Needs => Tables ([T_Variant]), Check => Declared_Laws.Variant_Attribute_Counts'Access,
+       Pins => S (Declared_Laws.Pins_Variant_Attribute_Counts), others => <>));
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws
                                                          & Graph_Laws.Structure_Laws

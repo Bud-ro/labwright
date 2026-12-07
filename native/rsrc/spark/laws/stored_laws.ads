@@ -19,9 +19,9 @@ package Stored_Laws is
    Pins_Compressed_By_Tag : constant String :=
      "BDHb=10067;BDHc=79;DFDS=5530;FPHb=10067;FPHc=79;GCDI=1511;TM80=10511;VCTP=10083;VICD=10340";
    Pins_Deviations_By_Rule : constant String :=
-     "reserved_words=28;descriptor_word16=1876;type_length=38844";
+     "reserved_words=28;descriptor_word16=1876;type_length=38846";
    Pins_Faults_By_Reason : constant String :=
-     "link_undecoded=3;data_space_no_context=1";
+     "link_undecoded=3;data_space_no_context=1;declared_undecoded=79";
    Pins_Records_By_Shape : constant String :=
      "record_object=6153726;record_list=6316996;record_number=24691192;record_bytes=4602220" &
      ";record_reference=3128221";
@@ -33,31 +33,31 @@ package Stored_Laws is
    Pins_Items_By_Kind : constant String :=
      "item_number=6316996;item_number_fa=19386";
    Pins_Type_Shapes : constant String :=
-     "type_empty=93893;type_numeric=128779;type_enum=17676;type_string=82442;type_array=42542" &
-     ";type_cluster=161907;type_function=48818;type_measure=1930;type_refnum=62845" &
-     ";type_pointer=1669;type_typedef=38844;type_poly=1164;type_tag=610;type_other=68977";
+     "type_empty=100962;type_numeric=129362;type_enum=17676;type_string=98232;type_array=44060" &
+     ";type_cluster=161913;type_function=48818;type_measure=1930;type_refnum=62845" &
+     ";type_pointer=1669;type_typedef=38846;type_poly=1164;type_tag=616;type_other=68977";
    Pins_Labelled_Types : constant String :=
-     "type_empty=71769;type_numeric=89873;type_enum=14441;type_string=76042;type_array=29366" &
-     ";type_cluster=73916;type_measure=1761;type_refnum=51140;type_pointer=1;type_tag=323" &
+     "type_empty=72224;type_numeric=89902;type_enum=14441;type_string=81516;type_array=29385" &
+     ";type_cluster=73922;type_measure=1761;type_refnum=51140;type_pointer=1;type_tag=329" &
      ";type_other=692";
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=1182;deviation=40748;word=4617762;text=436258;heap=20134" &
-     ";record=44892355;item=6336382;type_pool=11108;type=752096;type_map=10818" &
+     "file=10217;section=392511;opaque=723;deviation=40750;word=4642770;text=436260;heap=20134" &
+     ";record=44892355;item=6336382;type_pool=34548;type=777070;type_map=10818" &
      ";type_map_entry=567037;heap_types=10147;data_space=5530;data_slot=64432;link_list=35969" &
      ";link=107371;link_part=883399;text_block=18905;number_block=88421;number_record=432175" &
      ";digest=23460;version=32029;save_record=10147;history=10147;font_table=10147;font=52011" &
      ";type_ref=25215;icon=26561;image=19003;picture=19903;picture_chunk=55201;code=10341" &
-     ";tag_store=9274;tag_entry=22070;print=4122;metafile=11;metafile_record=228;text_record=6338" &
-     ";fault=4;object=6153726;reference=3128221;node=295515;terminal=1659376;wire=481261" &
-     ";wire_end=1013886;wire_segment=943016;structure=29015;frame=69413;case_range=41797" &
-     ";constant=9413812;control=51506;draw=1306706;derived_word=8813;derived_text=586312" &
-     ";link_name=107371;link_path=146479;type_view=752096;type_member=1552436;pane_slot=121925" &
-     ";summary=10217;utf8_text=4347;coverage=392511;object_text=457706;label=526525" &
-     ";text_run=168365";
+     ";tag_store=9274;tag_entry=22070;variant=23440;print=4122;metafile=11;metafile_record=228" &
+     ";text_record=6338;fault=83;object=6153726;reference=3128221;node=295515;terminal=1659376" &
+     ";wire=481261;wire_end=1013886;wire_segment=943016;structure=29015;frame=69413" &
+     ";case_range=41797;constant=9413812;control=51506;draw=1306706;derived_word=8813" &
+     ";derived_text=586312;link_name=107371;link_path=146479;type_view=777070;type_member=1552458" &
+     ";pane_slot=121925;summary=10217;utf8_text=4347;coverage=392511;object_text=457706" &
+     ";label=526525;text_run=168365";
    Pins_Catalogue_Rows : constant String :=
      "tag=113;class=246;attribute=169;type_code=56;link_kind=52;refnum_kind=29;measure_flavour=19" &
-     ";primitive=228;primitive_terminal=1717;rule=26;enum=413";
+     ";primitive=228;primitive_terminal=1717;rule=26;enum=414";
 
 end Stored_Laws;

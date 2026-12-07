@@ -219,7 +219,7 @@ enum {
   LW_T_ITEM,          /* lw_item          the items of records that are lists */
 
   /* STORED: types and data */
-  LW_T_TYPE_POOL,     /* lw_type_pool     one per VCTP section, and per inline pool before 8.6 */
+  LW_T_TYPE_POOL,     /* lw_type_pool     one per VCTP section, per inline pool before 8.6, and per flattened variant */
   LW_T_TYPE,          /* lw_type          one per type descriptor */
   LW_T_TYPE_MAP,      /* lw_type_map      one per TM80 section */
   LW_T_TYPE_MAP_ENTRY,/* lw_type_map_entry */
@@ -253,6 +253,8 @@ enum {
   LW_T_CODE,          /* lw_code          one per VICD section */
   LW_T_TAG_STORE,     /* lw_tag_store     one per VITS or BDTS section */
   LW_T_TAG_ENTRY,     /* lw_tag_entry     one tag of a tag store */
+  LW_T_VARIANT,       /* lw_variant       one per STR  section, per flattened variant a tag holds, and per attribute of
+                                          either */
   LW_T_PRINT,         /* lw_print         one per PRT section */
   LW_T_METAFILE,      /* lw_metafile      one per WEMF section */
   LW_T_METAFILE_RECORD, /* lw_metafile_record the records of a metafile after its header */
@@ -407,7 +409,9 @@ typedef struct lw_item {
 
 typedef enum lw_type_grammar {
   LW_GRAMMAR_POOL,        /* LabVIEW 8.6 and later: one pool per file, in VCTP */
-  LW_GRAMMAR_INLINE       /* earlier: each section that needs types carries its own */
+  LW_GRAMMAR_INLINE,      /* earlier: each section that needs types carries its own */
+  LW_GRAMMAR_VARIANT      /* a flattened variant's own: a numeric type carries its property byte and an enumeration none;
+                             the top-level list's count and indices are packed words */
 } lw_type_grammar;
 
 typedef struct lw_type_pool {
@@ -850,8 +854,23 @@ typedef struct lw_tag_store {
 /* One tag: a name and a flattened variant. */
 typedef struct lw_tag_entry {
   lw_span name;           /* text, platform code page */
-  lw_span value;          /* undecoded: the value, framed as its store says */
+  uint32_t variant_first; /* rows of LW_T_VARIANT: the value, one row, when the library frames it; none otherwise */
+  uint32_t variant_count;
+  lw_span value;          /* undecoded: the value, framed as its store says, when the library does not frame it */
 } lw_tag_entry;
+
+/* A flattened variant: the version word of the LabVIEW that flattened it, its own types, the value of its
+ * top-level type flattened by that type, and its attributes, each a u32-counted name and a variant. */
+typedef struct lw_variant {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t version;       /* the version word, as lw_version.version */
+  uint32_t pool_first;    /* rows of LW_T_TYPE_POOL: its types and top-level list, one row of grammar LW_GRAMMAR_VARIANT */
+  uint32_t pool_count;
+  lw_span name;           /* text, platform code page: an attribute's name; empty for a variant that is no attribute */
+  lw_span data;           /* the value of the one top-level type, flattened by it; empty when the list is empty */
+  uint32_t attributes_first; /* rows of LW_T_VARIANT: its attributes, none of which has attributes of its own */
+  uint32_t attributes_count;
+} lw_variant;
 
 /* Print settings. Integers and floats are little-endian in the file; a float is held as the bits
  * of an IEEE single. */

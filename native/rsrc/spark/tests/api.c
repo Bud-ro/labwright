@@ -891,7 +891,13 @@ static void bare_tag_store(void) {
     lw_rows(d, LW_T_FAULT, &nf);
     EXPECT(s[0].body_table == LW_T_TAG_STORE && nf == 0);
     EXPECT(n == 1 && ts[0].framing == LW_TAG_VALUE_BARE && ts[0].entries_count == 1 && ts[0].rest.len == 1 && ne == 1);
-    EXPECT(te[0].name.len == 2 && te[0].value.len == sizeof vits - 10 - 1);
+    EXPECT(te[0].name.len == 2 && te[0].variant_count == 1 && te[0].value.len == 0);
+    uint32_t nv = 0, np = 0;
+    const lw_variant *v = lw_rows(d, LW_T_VARIANT, &nv);
+    const lw_type_pool *p = lw_rows(d, LW_T_TYPE_POOL, &np);
+    EXPECT(nv == 1 && te[0].variant_first == 0 && v[0].version == 0x08608000 && v[0].data.len == 4 && v[0].attributes_count == 0 &&
+           v[0].pool_count == 1 && v[0].pool_first < np && p[v[0].pool_first].grammar == LW_GRAMMAR_VARIANT &&
+           p[v[0].pool_first].types_count == 1 && p[v[0].pool_first].top_count == 1);
   }
   lw_release(d);
   free(img.p);

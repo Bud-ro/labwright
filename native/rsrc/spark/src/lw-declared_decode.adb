@@ -58,6 +58,10 @@ package body Lw.Declared_Decode is
       end if;
    end Set_Rows;
 
+   function Tag_Framing (Version : U32) return Framing is
+     (if (Version and Version_Mask) >= Version_15_0 then Length_Framed
+      elsif (Version and Version_Mask) >= Version_8_0 then Bare else Self_Length);
+
    function Blank_Of (T : Table_Id; Section : U32; Form : U32) return Row_Image is
       Image : Row_Image := Blank;
    begin
@@ -676,7 +680,6 @@ package body Lw.Declared_Decode is
       Image   : Row_Image := Blank_Of (T_Tag_Store, Section,
                                        Form_Code (Tag_Store_Form'Pos (if Diagram then Diagram_Tags else Vi_Tags)));
       Frame   : Framing;
-      V       : U32;
       N       : U32;
       Tags    : U32;
       Name    : Span;
@@ -688,9 +691,8 @@ package body Lw.Declared_Decode is
          Result := Faulted;
          return;
       end if;
-      V := Version.Value and Version_Mask;
-      Frame := (if V >= Version_15_0 then Length_Framed elsif V >= Version_8_0 then Bare else Self_Length);
-      if Frame = Bare then
+      Frame := Tag_Framing (Version.Value);
+      if Frame = Bare or else (Frame = Length_Framed and then not Diagram) then
          Result := Needs_Walk;
          return;
       end if;
@@ -829,7 +831,7 @@ package body Lw.Declared_Decode is
 
    type Route is
      (Unknown, Described, Bookmarks_Route, Scopes_Route, Paths_Route, Font_Route, Type_Ref_Route, Icon_Route,
-      Image_Route, Picture_Route, Tag_Store_Route, Metafile_Route);
+      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route);
 
    type Plan is record
       Way      : Route;
@@ -895,6 +897,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Mngi then (Picture_Route, T_Picture, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Vicd then (Described, T_Code, Code_Head, 0, No_Preset, 0)
       elsif Tag = Vits or else Tag = Bdts then (Tag_Store_Route, T_Tag_Store, Tail_Rest, 0, No_Preset, 0)
+      elsif Tag = Str then (Variant_Route, T_Variant, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Prt then (Described, T_Print, Print, 0, No_Preset, 0)
       elsif Tag = Wemf then (Metafile_Route, T_Metafile, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Trec then (Described, T_Text_Record, Text_Record, 0, No_Preset, 0)
@@ -988,6 +991,8 @@ package body Lw.Declared_Decode is
             Mng_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Tag_Store_Route =>
             Tag_Store (Pool, Lo, Len, Section, Tag = Bdts, Version, Words, Texts, Store, Where, F, Row, Result);
+         when Variant_Route =>
+            Result := (if Version.Known then Needs_Variant else Faulted);
          when Metafile_Route =>
             Metafile (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
       end case;

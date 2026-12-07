@@ -99,7 +99,7 @@ package body Pane_Laws is
       (Name => S ("pane_slots_bound"), Statement => S ("every connector pane slot of a non-void type is wired to a control"),
        Needs => Tables ([T_Pane_Slot, T_Type]), Check => Pane_Slots_Bound'Access, Expect_Documents => 111,
        Expect_Violations => 491,
-       Reason => S ("connector pane slots of a non-void type that the library binds to no control; the old suite's 87 VIs and 366 slots are among them"),
+       Reason => S ("connector pane slots of a non-void type that the library binds to no control"),
        others => <>),
       (Name => S ("pane_slot_types_agree"), Statement => S ("a pane slot and its control have the same type"),
        Needs => Tables ([T_Pane_Slot, T_Control]), Check => Pane_Slot_Types_Agree'Access, Expect_Documents => 70,

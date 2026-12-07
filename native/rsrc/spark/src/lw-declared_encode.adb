@@ -4,6 +4,7 @@ with Lw.Declared_Layouts; use Lw.Declared_Layouts;
 with Lw.Declared_Write;   use Lw.Declared_Write;
 with Lw.Declared_Tags;    use Lw.Declared_Tags;
 with Lw.Declared_Decode;  use Lw.Declared_Decode;
+with Lw.Maps;
 
 package body Lw.Declared_Encode is
 
@@ -14,6 +15,7 @@ package body Lw.Declared_Encode is
    Emf_Header_Type  : constant := 1;
    Emf_Fixed_Head   : constant := 88;
    Emf_Record_Head  : constant := 8;
+   Max_Top          : constant := 1;
 
    function Field_Of (Image : Row_Image; T : Table_Id; Slot : Natural) return U32 with
      Global => null
@@ -190,27 +192,188 @@ package body Lw.Declared_Encode is
       Rest_Field (Image, T_Text_Block, Block_Rest_Slot, Row, Pool, Base, Target, Marks, S);
    end Bookmarks;
 
-   procedure Tag_Entry
-     (Row    : Big;
-      Frame  : U32;
-      Pool   : Byte_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+   procedure Variant_Body
+     (Row        : Big;
+      Nested     : Boolean;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
+      Where      : Region_Map;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
+      Base       : Big;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
+      S          : in out Sink;
+      Attributes : out Big)
    with
-     Pre  => Pool'First = 0 and then Sound (S, Marks) and then Row in 0 .. Count (Where, T_Tag_Entry) - 1,
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+       and then (if S.Ok then Attributes in 0 .. Count (Where, T_Variant) - Row - 1 and then Row in 0 .. Count (Where, T_Variant) - 1)
+   is
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+      Image       : Row_Image;
+      P           : Type_Pool_Row;
+      Pool_First  : Big;
+      First       : Big;
+      Start       : Big;
+   begin
+      Attributes := 0;
+      if Row not in 0 .. Count (Where, T_Variant) - 1 then
+         S.Ok := False;
+         return;
+      end if;
+      Image := Load (Store, Where, T_Variant, Row);
+      First := Rows_First (Image, T_Variant, Variant_Attributes_Slot);
+      Attributes := Rows_Count (Image, T_Variant, Variant_Attributes_Slot);
+      Pool_First := Rows_First (Image, T_Variant, Variant_Pool_Slot);
+      if (Nested and then Attributes /= 0) or else Rows_Count (Image, T_Variant, Variant_Pool_Slot) /= 1
+        or else Pool_First not in Pools'Range
+        or else (Attributes /= 0 and then (First /= Row + 1 or else not In_Range (First, Attributes, Count (Where, T_Variant))))
+      then
+         Attributes := 0;
+         S.Ok := False;
+         return;
+      end if;
+      P := Pools (Pool_First);
+      if P.Grammar /= Code (Variant_Grammar) or else P.Top_Count > Max_Top
+        or else not In_Range (Big (P.Top_First), Big (P.Top_Count), Words'Length)
+      then
+         Attributes := 0;
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Be32, Field_Of (Image, T_Variant, Variant_Version_Slot));
+      Put_Int (Target, S, Be32, P.Types_Count);
+      Encode_Run
+        (Types, Words, Texts, Pool, Deviations, Type_Dev, Big (P.Types_First), Big (P.Types_Count), Variant_Grammar, Base,
+         Target, Marks, S);
+      S.Writing := Writing_0;
+      S.Recording := Recording_0;
+      Lw.Maps.Put_Packed (Target, S, P.Top_Count);
+      for I in Big (P.Top_First) .. Big (P.Top_First) + Big (P.Top_Count) - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
+         Start := S.Pos;
+         Lw.Maps.Put_Packed (Target, S, Words (I).Value);
+         Mark (Marks, S, Base, T_Word, I, Start, S.Pos - Start);
+      end loop;
+      Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Data_Slot));
+      Put_Int (Target, S, Be32, U32 (Attributes));
+      if not S.Ok then
+         Attributes := 0;
+      end if;
+   end Variant_Body;
+
+   procedure Variant
+     (Row        : Big;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
+      Where      : Region_Map;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
+      Base       : Big;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
+      S          : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      Image : constant Row_Image := Load (Store, Where, T_Tag_Entry, Row);
-      Name  : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Name_Slot);
-      Value : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Value_Slot);
-      Start : constant Big := S.Pos;
+      Attributes : Big;
+      Inner      : Big;
+      Child_At   : Big;
+      Name       : Span;
+   begin
+      Variant_Body
+        (Row, False, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S,
+         Attributes);
+      if not S.Ok then
+         return;
+      end if;
+      for K in 1 .. Attributes loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
+                                and then S.Recording = S'Loop_Entry.Recording);
+         Name := Span_Of (Load (Store, Where, T_Variant, Row + K), T_Variant, Variant_Name_Slot);
+         Put_Int (Target, S, Be32, Name.Len);
+         Put_Span (Target, S, Pool, Name);
+         Child_At := S.Pos;
+         Variant_Body
+           (Row + K, True, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S,
+            Inner);
+         if Inner /= 0 then
+            S.Ok := False;
+         end if;
+         Mark (Marks, S, Base, T_Variant, Row + K, Child_At, S.Pos - Child_At);
+         exit when not S.Ok;
+      end loop;
+   end Variant;
+
+   procedure Tag_Entry
+     (Row        : Big;
+      Frame      : U32;
+      Pool       : Byte_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
+      Store      : Byte_Array;
+      Where      : Region_Map;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
+      Base       : Big;
+      Target     : in out Byte_Array;
+      Marks      : in out Extent_Array;
+      S          : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks)
+       and then Row in 0 .. Count (Where, T_Tag_Entry) - 1,
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Image   : constant Row_Image := Load (Store, Where, T_Tag_Entry, Row);
+      Name    : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Name_Slot);
+      Value   : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Value_Slot);
+      V_First : constant Big := Rows_First (Image, T_Tag_Entry, Entry_Variant_Slot);
+      V_Count : constant Big := Rows_Count (Image, T_Tag_Entry, Entry_Variant_Slot);
+      Start   : constant Big := S.Pos;
+      Tail    : Big;
+      Variant_At : Big;
    begin
       Put_Int (Target, S, Be32, Name.Len);
       Put_Span (Target, S, Pool, Name);
+      if V_Count /= 0 then
+         if V_Count /= 1 or else Value.Len /= 0 then
+            S.Ok := False;
+            return;
+         end if;
+         if Frame = Form_Code (Framing'Pos (Length_Framed)) then
+            Tail := S.Pos;
+            Put_Int (Target, S, Be32, 0);
+            Variant_At := S.Pos;
+            Variant (V_First, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S);
+            Mark (Marks, S, Base, T_Variant, V_First, Variant_At, S.Pos - Variant_At);
+            Patch_Tail (Target, S, Tail, Be32);
+         elsif Frame = Form_Code (Framing'Pos (Bare)) then
+            Variant_At := S.Pos;
+            Variant (V_First, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S);
+            Mark (Marks, S, Base, T_Variant, V_First, Variant_At, S.Pos - Variant_At);
+         else
+            S.Ok := False;
+            return;
+         end if;
+         Mark (Marks, S, Base, T_Tag_Entry, Row, Start, S.Pos - Start);
+         return;
+      end if;
       if Frame = Form_Code (Framing'Pos (Length_Framed)) then
          Put_Int (Target, S, Be32, Value.Len);
       elsif Frame = Form_Code (Framing'Pos (Self_Length)) then
@@ -231,12 +394,17 @@ package body Lw.Declared_Encode is
       Texts  : Text_Array;
       Store  : Byte_Array;
       Where  : Region_Map;
+      Types      : Type_Array;
+      Deviations : Deviation_Array;
+      Type_Dev   : U32_Array;
+      Pools      : Pool_Array;
       Base   : Big;
       Target : in out Byte_Array;
       Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
+       and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       E_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Entries_Slot);
@@ -271,7 +439,9 @@ package body Lw.Declared_Encode is
                for K in 0 .. Tags - 1 loop
                   pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
                                          and then S.Recording = S'Loop_Entry.Recording);
-                  Tag_Entry (E_First + Done + K, Frame, Pool, Store, Where, Base, Target, Marks, S);
+                  Tag_Entry
+                    (E_First + Done + K, Frame, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base,
+                     Target, Marks, S);
                end loop;
                Done := Done + Tags;
             end if;
@@ -285,7 +455,9 @@ package body Lw.Declared_Encode is
          for K in 0 .. E_Count - 1 loop
             pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
                                    and then S.Recording = S'Loop_Entry.Recording);
-            Tag_Entry (E_First + K, Frame, Pool, Store, Where, Base, Target, Marks, S);
+            Tag_Entry
+              (E_First + K, Frame, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target,
+               Marks, S);
          end loop;
       end if;
       Rest_Field (Image, T_Tag_Store, Tag_Rest_Slot, Row, Pool, Base, Target, Marks, S);
@@ -671,8 +843,11 @@ package body Lw.Declared_Encode is
          when T_Picture =>
             Picture (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
             Rest_Field (Image, T, Picture_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+         when T_Variant =>
+            Variant (Row, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S);
          when T_Tag_Store =>
-            Tag_Store (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            Tag_Store
+              (Image, Row, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S);
          when T_Metafile =>
             Metafile (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Version =>

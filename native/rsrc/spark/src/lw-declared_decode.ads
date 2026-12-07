@@ -7,7 +7,7 @@ package Lw.Declared_Decode with
   Always_Terminates
 is
 
-   type Outcome is (Unknown_Tag, Decoded, Faulted, Needs_Pool, Needs_Walk, No_Room);
+   type Outcome is (Unknown_Tag, Decoded, Faulted, Needs_Pool, Needs_Walk, Needs_Variant, No_Room);
 
    type Version_Context is record
       Known : Boolean;
@@ -26,6 +26,8 @@ is
    type Picture_Form is (Png, Mng);
    type Tag_Store_Form is (Vi_Tags, Diagram_Tags);
    type Framing is (Bare, Length_Framed, Self_Length);
+
+   function Tag_Framing (Version : U32) return Framing;
 
    function Form_Code (Pos : Natural) return U32 is (U32 (Pos));
 

@@ -656,7 +656,16 @@
 
 #define tag_entry_FIELDS(F, N, R, E, P) \
   F(lw_tag_entry, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page") \
-  F(lw_tag_entry, value, LW_UNDECODED, 0, LW_NO_TABLE, "the framed value")
+  R(lw_tag_entry, variant, LW_T_VARIANT, "the value, one row, when framed") \
+  F(lw_tag_entry, value, LW_UNDECODED, 0, LW_NO_TABLE, "the framed value, when the library does not frame it")
+
+#define variant_FIELDS(F, N, R, E, P) \
+  F(lw_variant, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_variant, version, LW_U32, 0, LW_NO_TABLE, "the version word, as lw_version.version") \
+  R(lw_variant, pool, LW_T_TYPE_POOL, "its types and top-level list, one row") \
+  F(lw_variant, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page: an attribute's name") \
+  F(lw_variant, data, LW_SPAN, 0, LW_NO_TABLE, "the value of the top-level type, flattened by it") \
+  R(lw_variant, attributes, LW_T_VARIANT, "its attributes")
 
 #define print_FIELDS(F, N, R, E, P) \
   F(lw_print, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -767,7 +776,8 @@ TABLE(picture, lw_picture, 64)
 TABLE(picture_chunk, lw_picture_chunk, 12)
 TABLE(code, lw_code, 32)
 TABLE(tag_store, lw_tag_store, 36)
-TABLE(tag_entry, lw_tag_entry, 16)
+TABLE(tag_entry, lw_tag_entry, 24)
+TABLE(variant, lw_variant, 40)
 TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 12)
@@ -877,6 +887,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_item_kind, LW_ITEM_NUMBER_FA, "a number under the item tag 0xfa, whose difference from LW_ITEM_NUMBER is not known")
     VALUE(lw_type_grammar, LW_GRAMMAR_POOL, "LabVIEW 8.6 and later: one pool per file, in VCTP")
     VALUE(lw_type_grammar, LW_GRAMMAR_INLINE, "earlier: each section that needs types carries its own")
+    VALUE(lw_type_grammar, LW_GRAMMAR_VARIANT, "a flattened variant's own: a numeric type carries its property byte and an enumeration none; the top-level list's count and indices are packed words")
     VALUE(lw_type_shape, LW_TYPE_EMPTY, "nothing more")
     VALUE(lw_type_shape, LW_TYPE_NUMERIC, "a: the property byte (pool grammar only)")
     VALUE(lw_type_shape, LW_TYPE_ENUM, "a: the property byte. texts: the items")
@@ -1192,6 +1203,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_CODE, "code", code, lw_code, LW_STORED, "one per VICD section")
     INFO(LW_T_TAG_STORE, "tag_store", tag_store, lw_tag_store, LW_STORED, "one per VITS or BDTS section")
     INFO(LW_T_TAG_ENTRY, "tag_entry", tag_entry, lw_tag_entry, LW_STORED, "one tag")
+    INFO(LW_T_VARIANT, "variant", variant, lw_variant, LW_STORED, "one per STR  section, per flattened variant a tag holds, and per attribute")
     INFO(LW_T_PRINT, "print", print, lw_print, LW_STORED, "one per PRT section")
     INFO(LW_T_METAFILE, "metafile", metafile, lw_metafile, LW_STORED, "one per WEMF section")
     INFO(LW_T_METAFILE_RECORD, "metafile_record", metafile_record, lw_metafile_record, LW_STORED, "one record of a metafile")

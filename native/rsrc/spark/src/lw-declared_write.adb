@@ -115,9 +115,7 @@ package body Lw.Declared_Write is
       end case;
    end Write_Field;
 
-   procedure Patch_Tail (Target : in out Byte_Array; S : Sink; Tail : Big; C : Coding) with
-     Pre => S.Pos in 0 .. Pos_Cap and then Tail >= -1
-   is
+   procedure Patch_Tail (Target : in out Byte_Array; S : Sink; Tail : Big; C : Coding) is
       N     : constant Big := Width (C);
       Value : U32;
    begin

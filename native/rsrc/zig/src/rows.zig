@@ -43,6 +43,7 @@ pub const Table = enum(u16) {
     code,
     tag_store,
     tag_entry,
+    variant,
     print,
     metafile,
     metafile_record,
@@ -140,6 +141,7 @@ pub const Table = enum(u16) {
             .code => Code,
             .tag_store => TagStore,
             .tag_entry => TagEntry,
+            .variant => Variant,
             .print => Print,
             .metafile => Metafile,
             .metafile_record => MetafileRecord,
@@ -263,7 +265,8 @@ pub const Picture = extern struct { section: u32, form: u32, width: u32, height:
 pub const PictureChunk = extern struct { type: u32, data: Span };
 pub const Code = extern struct { section: u32, code_start: u32, architecture: u32, code_size: u32, layout_word: u32, flags: u32, image: Span };
 pub const TagStore = extern struct { section: u32, form: u32, framing: u32, objects_first: u32, objects_count: u32, entries_first: u32, entries_count: u32, rest: Span };
-pub const TagEntry = extern struct { name: Span, value: Span };
+pub const TagEntry = extern struct { name: Span, variant_first: u32, variant_count: u32, value: Span };
+pub const Variant = extern struct { section: u32, version: u32, pool_first: u32, pool_count: u32, name: Span, data: Span, attributes_first: u32, attributes_count: u32 };
 pub const Print = extern struct { section: u32, zero0: u32, unknown4: u32, zero16: u32, zero24: u32, pixels_per_point: u32, margin_top: u32, margin_left: u32, margin_bottom: u32, margin_right: u32, half116: u32, printable_height_pixels: u16, printable_width_pixels: u16, printable_height_points: u16, printable_width_points: u16, printable_height_points_again: u16, printable_width_points_again: u16, unknown8: u32, unknown12: u32, unknown36: u32, unknown40: u32, unknown44: u32, unknown76: u32, unknown80: u32, unknown84: u32, unknown88: u32, unknown108: u32, extra_first: u32, extra_count: u32 };
 pub const Metafile = extern struct { section: u32, bounds_left: i32, bounds_top: i32, bounds_right: i32, bounds_bottom: i32, frame_left: i32, frame_top: i32, frame_right: i32, frame_bottom: i32, version: u32, file_bytes: u32, record_count: u32, handle_count: u16, reserved: u16, description_length: u32, description_offset: u32, palette_entries: u32, device_width: u32, device_height: u32, device_width_mm: u32, device_height_mm: u32, header_rest: Span, records_first: u32, records_count: u32, rest: Span };
 pub const MetafileRecord = extern struct { type: u32, parameters: Span };

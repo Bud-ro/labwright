@@ -12,7 +12,7 @@ is
 
    function Code (S : Shape) return U8 is (U8 (Shape'Pos (S)));
 
-   type Grammar is (Pool_Grammar, Inline_Grammar);
+   type Grammar is (Pool_Grammar, Inline_Grammar, Variant_Grammar);
 
    function Code (G : Grammar) return U32 is (U32 (Grammar'Pos (G)));
 
@@ -22,7 +22,7 @@ is
    end record;
 
    function Properties_Of (Form : Grammar) return Properties is
-     ((Numeric => Form = Pool_Grammar, Enumerated => Form = Pool_Grammar));
+     ((Numeric => Form /= Inline_Grammar, Enumerated => Form = Pool_Grammar));
 
    Flattened_Properties : constant Properties := (Numeric => True, Enumerated => False);
 

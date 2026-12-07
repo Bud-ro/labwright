@@ -453,17 +453,46 @@ is
    type Tag_Store_Row_Array is array (Index range <>) of Tag_Store_Row;
 
    type Tag_Entry_Row is record
-      Name  : Span;
-      Value : Span;
+      Name          : Span;
+      Variant_First : U32;
+      Variant_Count : U32;
+      Value         : Span;
    end record with
      Convention => C;
 
    for Tag_Entry_Row use record
-      Name  at 0 range 0 .. 63;
-      Value at 8 range 0 .. 63;
+      Name          at 0 range 0 .. 63;
+      Variant_First at 8 range 0 .. 31;
+      Variant_Count at 12 range 0 .. 31;
+      Value         at 16 range 0 .. 63;
    end record;
 
    type Tag_Entry_Row_Array is array (Index range <>) of Tag_Entry_Row;
+
+   type Variant_Row is record
+      Section          : U32;
+      Version          : U32;
+      Pool_First       : U32;
+      Pool_Count       : U32;
+      Name             : Span;
+      Data             : Span;
+      Attributes_First : U32;
+      Attributes_Count : U32;
+   end record with
+     Convention => C;
+
+   for Variant_Row use record
+      Section          at 0 range 0 .. 31;
+      Version          at 4 range 0 .. 31;
+      Pool_First       at 8 range 0 .. 31;
+      Pool_Count       at 12 range 0 .. 31;
+      Name             at 16 range 0 .. 63;
+      Data             at 24 range 0 .. 63;
+      Attributes_First at 32 range 0 .. 31;
+      Attributes_Count at 36 range 0 .. 31;
+   end record;
+
+   type Variant_Row_Array is array (Index range <>) of Variant_Row;
 
    type Print_Row is record
       Section                       : U32;

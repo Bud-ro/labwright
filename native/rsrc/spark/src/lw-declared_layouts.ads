@@ -141,7 +141,13 @@ is
    Tag_Entries_Slot  : constant := 4;
    Tag_Rest_Slot     : constant := 5;
    Entry_Name_Slot   : constant := 0;
-   Entry_Value_Slot  : constant := 1;
+   Entry_Variant_Slot : constant := 1;
+   Entry_Value_Slot  : constant := 2;
+   Variant_Version_Slot : constant := 1;
+   Variant_Pool_Slot : constant := 2;
+   Variant_Name_Slot : constant := 3;
+   Variant_Data_Slot : constant := 4;
+   Variant_Attributes_Slot : constant := 5;
    Header_Rest_Slot  : constant := 21;
    Records_Slot      : constant := 22;
    Metafile_Rest_Slot : constant := 23;

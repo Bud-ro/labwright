@@ -9,6 +9,7 @@ with Lw.Links;
 with Lw.Flattened;        use Lw.Flattened;
 with Lw.Data_Space;
 with Lw.Bare_Tags;
+with Lw.Variants;
 
 package body Lw.Declared is
 
@@ -108,8 +109,18 @@ package body Lw.Declared is
                More (T_Text, Len + 1);
                More (T_Deviation, Len / Half + 1);
             end if;
+            if Tag = Str then
+               More (T_Type_Pool, Len / Entry_Size + 1);
+               More (T_Variant, Len / Entry_Size + 1);
+               More (T_Type, Len / Half + 1);
+               More (T_Word, Len / Half + 1);
+               More (T_Text, Len + 1);
+               More (T_Deviation, Len / Half + 1);
+            end if;
             if Tag = Vits or else Tag = Bdts then
                More (T_Word, Len / Half + 1);
+               More (T_Type_Pool, Len / Entry_Size + 1);
+               More (T_Variant, Len / Entry_Size + 1);
             end if;
             if Lw.Links.Is_Link (Tag) then
                More (T_Word, Len / Half + 1);
@@ -559,14 +570,32 @@ package body Lw.Declared is
             end loop;
             Lw.Bare_Tags.Decode
               (Scratch (0 .. Len - 1), Pool,
-               (Base => Lo, Section => U32 (R), Diagram => Tag = Bdts, Version => V.Value), Types, Words,
-               Texts, Deviations, Pend_Row, Pend_At, Pend_End, Counts, Steps, Store, Where, Row, Result);
+               (Base => Lo, Section => U32 (R), Diagram => Tag = Bdts, Frame => Tag_Framing (V.Value), Version => V.Value),
+               Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Typed.Pools, Counts, Steps,
+               Store, Where, Row, Result);
             case Result is
                when No_Room =>
                   State := No_Room;
                   return;
                when Decoded =>
                   Head_T := T_Tag_Store;
+               when others =>
+                  Verdict := Undone;
+                  return;
+            end case;
+         when Needs_Variant =>
+            for I in 0 .. Len - 1 loop
+               Scratch (I) := Pool (Lo + I);
+            end loop;
+            Lw.Variants.Decode_Section
+              (Scratch (0 .. Len - 1), Pool, Lo, U32 (R), V.Value, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
+               Pend_End, Type_Dev, Pools, Typed.Pools, Counts, Steps, Store, Where, Row, Result);
+            case Result is
+               when No_Room =>
+                  State := No_Room;
+                  return;
+               when Decoded =>
+                  Head_T := T_Variant;
                when others =>
                   Verdict := Undone;
                   return;
@@ -651,6 +680,7 @@ package body Lw.Declared is
          when Undone =>
             Restore (Where, Saved);
             Counts := Mark;
+            Typed.Pools := Pools_0;
             Add_Fault (Faults, Typed, R, 0, Declared_Undecoded, State);
             return;
          when Unpooled =>

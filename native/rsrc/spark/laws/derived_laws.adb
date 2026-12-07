@@ -95,7 +95,7 @@ package body Derived_Laws is
    Pins_Opaque_By_Tag : constant String :=
      "ADir=34;BDHP=1;BDHc=79;CPTM=1;DFDS=1;DSTM=1;FPHP=1;FPHc=79;FPRT=19;FPTS=34;GTMI=48" &
      ";HBIN=22;HBUF=22;LIbd=1;LIds=1;LIvi=1;LST#=1;OMId=6;PATH=17" &
-     ";PLM2=114;RSID=1;RTMP=3;STR =538;STR#=71;UCRF=35;VIMS=42;VIMV=9";
+     ";PLM2=114;RSID=1;RTMP=3;STR =79;STR#=71;UCRF=35;VIMS=42;VIMV=9";
 
    Pins_Colour_Records_Rgb : constant String :=
      "0x2001=4969;0x202a=5;0x2045=2;0x2046=2;0x204e=2;0x2053=2;0x2054=4;0x207f=761;0x2080=583" &
@@ -1280,12 +1280,12 @@ package body Derived_Laws is
      [(Name => S ("type_views_resolve"),
        Statement => S ("there is one type view per type, their members are back to back, and each resolves to the end of its chain of typedef bases, a typedef only where the chain is broken; the views by how they resolve equal the pinned table"),
        Needs => Tables ([T_Type, T_Type_View]), Check => Type_Views_Resolve'Access, Key => Named_Key,
-       Key_Enum => S ("own,through_typedef,broken_chain"), Pins => S ("own=713252;through_typedef=38844"),
+       Key_Enum => S ("own,through_typedef,broken_chain"), Pins => S ("own=738224;through_typedef=38846"),
        others => <>),
       (Name => S ("type_view_rows_in_pool"),
        Statement => S ("an array's element and the members of a cluster or connector pane are the rows of the resolved type's own pool its type indices name, LW_NONE where they name none, and no other view has either; the elements and members by whether they name a row equal the pinned table"),
        Needs => Tables ([T_Type, T_Type_View]), Check => Type_View_Rows_In_Pool'Access, Key => Named_Key,
-       Key_Enum => S ("element,element_none,member,member_none"), Pins => S ("element=42778;member=1552436"),
+       Key_Enum => S ("element,element_none,member,member_none"), Pins => S ("element=44296;member=1552458"),
        others => <>),
       (Name => S ("error_clusters_flagged"),
        Statement => S ("a view is flagged an error cluster exactly when it resolves to a cluster of three members that resolve to a boolean, a 32-bit signed integer and a string, in that order; the flagged views equal the pinned count"),
