@@ -315,6 +315,122 @@ package body Lw.Types is
       end loop;
    end Function_Trailer;
 
+   function Control_Parts (Data : Byte_Array; From : Big; Upto : Big) return Big with
+     Pre  => Data'First = 0 and then From >= 0 and then Upto in From .. Data'Length,
+     Post => Control_Parts'Result >= -1
+       and then (if Control_Parts'Result >= 0 then Upto - From >= Control_Parts_At)
+   is
+      N   : Big;
+      Pos : Big;
+   begin
+      if Upto - From < Control_Parts_At then
+         return -1;
+      end if;
+      N := Big (Be32 (Data, From + Control_Count_At));
+      if N > Upto - From then
+         return -1;
+      end if;
+      Pos := From + Control_Parts_At;
+      for K in 1 .. N loop
+         pragma Loop_Invariant (Pos in From + Control_Parts_At .. Upto);
+         if Pos >= Upto then
+            return -1;
+         end if;
+         Pos := Pos + 1 + Big (Data (Pos));
+         if Pos > Upto then
+            return -1;
+         end if;
+      end loop;
+      return (if Pos = Upto then N else -1);
+   end Control_Parts;
+
+   procedure Refnum_Tail
+     (Data   : Byte_Array;
+      Base   : Big;
+      Kind   : U32;
+      From   : Big;
+      Upto   : Big;
+      Words  : in out Word_Array;
+      Texts  : in out Text_Array;
+      Counts : in out Tables;
+      Read   : out Boolean;
+      State  : in out Status)
+   with
+     Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
+       and then Data'Length <= U32_Last - Base and then From >= 0 and then Upto in From .. Data'Length
+       and then Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length,
+     Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Word_Count >= Counts'Old.Word_Count
+       and then Counts.Text_Count >= Counts'Old.Text_Count
+   is
+      Len   : constant Big := Upto - From;
+      Item  : U32;
+      N     : Big;
+      At_E  : Big;
+      After : Big;
+      Fault : Boolean;
+   begin
+      Read := False;
+      if Len = 0 then
+         return;
+      end if;
+      if Kind = Refnum_Value (Lv_Object_Control) then
+         if Len < Control_Len then
+            return;
+         end if;
+         Item := U32 (Be16 (Data, From + Control_Item_At));
+         if Item = 0 then
+            if Len /= Control_Len then
+               return;
+            end if;
+            Add_Word (Words, Counts, U32 (Be16 (Data, From + Control_Flags_At)), State);
+            Add_Word (Words, Counts, Item, State);
+         else
+            N := Control_Parts (Data, From, Upto);
+            if N < 0 then
+               return;
+            end if;
+            Add_Word (Words, Counts, U32 (Be16 (Data, From + Control_Flags_At)), State);
+            Add_Word (Words, Counts, Item, State);
+            Add_Word (Words, Counts, Be32 (Data, From + Control_Len), State);
+            Pascals (Data, Base, From + Control_Parts_At, N, Upto, Texts, Counts, After, Fault, State);
+            if Fault or else After /= Upto then
+               return;
+            end if;
+         end if;
+      elsif Kind = Refnum_Value (Class_Instance) or else Kind = Refnum_Value (Data_Value_Reference) then
+         if Len /= 1 then
+            return;
+         end if;
+         Add_Word (Words, Counts, U32 (Data (From)), State);
+      elsif Kind = Event_Registration then
+         if Len < Events_Len then
+            return;
+         end if;
+         N := Big (Be16 (Data, From + Events_Count_At));
+         if Len /= Events_Len + Event_Len * N then
+            return;
+         end if;
+         Add_Word (Words, Counts, U32 (Be16 (Data, From + Events_Lead_At)), State);
+         for I in 0 .. N - 1 loop
+            pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                   and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
+            pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
+                                   and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                   and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                   and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
+            At_E := From + Events_Len + Event_Len * I;
+            Add_Word (Words, Counts, U32 (Be16 (Data, At_E)), State);
+            Add_Word (Words, Counts, Be32 (Data, At_E + Index_Len), State);
+            Add_Word (Words, Counts, U32 (Be16 (Data, At_E + Index_Len + Word32_Len)), State);
+         end loop;
+      else
+         return;
+      end if;
+      Read := True;
+   end Refnum_Tail;
+
    procedure Indices
      (Data   : Byte_Array;
       At_Offset : Big;
@@ -654,6 +770,7 @@ package body Lw.Types is
       Rest_End  : Big;
       Consumed  : Big;
       Width     : Big;
+      Read      : Boolean;
    begin
       Row_Index := 0;
       Fault := True;
@@ -719,6 +836,12 @@ package body Lw.Types is
             if S = Refnum and then Row.B = Clients_Present and then Row.A = Refnum_Value (Class_Instance) then
                Class_Name (Data, Base, Rest_At, Rest_End, Texts, Counts, Consumed, State);
                Rest_At := Rest_At + Consumed;
+            end if;
+            if S = Refnum then
+               Refnum_Tail (Data, Base, Row.A, Rest_At, Rest_End, Words, Texts, Counts, Read, State);
+               if Read then
+                  Rest_At := Rest_End;
+               end if;
             end if;
             if S = Func then
                Function_Trailer

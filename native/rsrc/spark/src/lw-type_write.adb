@@ -196,6 +196,98 @@ package body Lw.Type_Write is
       Put (Target, S, Class_Terminator);
    end Class_Name;
 
+   procedure Encode_Refnum_Tail
+     (Words  : Word_Array;
+      Texts  : Text_Array;
+      T      : Type_Row;
+      Pool   : Byte_Array;
+      Base   : Big;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
+      S      : in out Sink)
+   with
+     Pre  => Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks)
+       and then Big (T.Texts_First) + Big (T.Texts_Count) <= Texts'Length,
+     Post => Sound (S, Marks)
+   is
+      First : constant Big := Big (T.Extra_First);
+      Count : constant Big := Big (T.Extra_Count);
+      I     : Big;
+   begin
+      if First + Count > Words'Length then
+         S.Ok := False;
+         return;
+      end if;
+      if T.A = Refnum_Value (Lv_Object_Control) then
+         if Count = 0 then
+            if T.Texts_Count /= 0 then
+               S.Ok := False;
+            end if;
+            return;
+         end if;
+         if Count < Control_Words or else Count > Control_Words + 1
+           or else (Words (First + 1).Value = 0) /= (Count = Control_Words)
+         then
+            S.Ok := False;
+            return;
+         end if;
+         Word_Row (Words, First, False, Base, Target, Marks, S);
+         Word_Row (Words, First + 1, False, Base, Target, Marks, S);
+         if Count = Control_Words then
+            if T.Texts_Count /= 0 then
+               S.Ok := False;
+            end if;
+            return;
+         end if;
+         Word_Row (Words, First + 2, True, Base, Target, Marks, S);
+         Put32 (Target, S, T.Texts_Count);
+         for K in Big (T.Texts_First) .. Big (T.Texts_First) + Big (T.Texts_Count) - 1 loop
+            pragma Loop_Invariant (Sound (S, Marks));
+            Pascal_Row (Texts, K, Pool, Base, Target, Marks, S);
+         end loop;
+         return;
+      elsif T.A = Event_Registration then
+         if T.Texts_Count /= 0 then
+            S.Ok := False;
+            return;
+         end if;
+         if Count = 0 then
+            return;
+         end if;
+         if (Count - 1) mod Event_Words /= 0 or else (Count - 1) / Event_Words > Big (U16'Last) then
+            S.Ok := False;
+            return;
+         end if;
+         Word_Row (Words, First, False, Base, Target, Marks, S);
+         Put16 (Target, S, U32 ((Count - 1) / Event_Words));
+         I := First + 1;
+         while I < First + Count loop
+            pragma Loop_Invariant (Sound (S, Marks) and then I in First + 1 .. First + Count - 1
+                                   and then (I - First - 1) mod Event_Words = 0);
+            pragma Loop_Variant (Increases => I);
+            Word_Row (Words, I, False, Base, Target, Marks, S);
+            Word_Row (Words, I + 1, True, Base, Target, Marks, S);
+            Word_Row (Words, I + 2, False, Base, Target, Marks, S);
+            I := I + Event_Words;
+         end loop;
+         return;
+      end if;
+      if T.Texts_Count /= 0 then
+         Class_Name (Texts, Big (T.Texts_First), Big (T.Texts_Count), Pool, Base, Target, Marks, S);
+      end if;
+      if T.A = Refnum_Value (Class_Instance) or else T.A = Refnum_Value (Data_Value_Reference) then
+         if Count > 1 then
+            S.Ok := False;
+            return;
+         end if;
+         if Count = 1 then
+            Byte_Row (Words, First, Base, Target, Marks, S);
+         end if;
+      elsif Count /= 0 then
+         S.Ok := False;
+      end if;
+   end Encode_Refnum_Tail;
+
    procedure Encode_Descriptor
      (Types      : Type_Array;
       Words      : Word_Array;
@@ -241,6 +333,12 @@ package body Lw.Type_Write is
          S.Ok := False;
          return;
       end if;
+      if (T.C /= 0 and then Shape_Code /= Code (Func))
+        or else (T.Extra_Count /= 0 and then Shape_Code /= Code (Func) and then Shape_Code /= Code (Refnum))
+      then
+         S.Ok := False;
+         return;
+      end if;
       case Shape'Val (Shape_Code) is
          when Empty_Shape | Other =>
             null;
@@ -272,12 +370,19 @@ package body Lw.Type_Write is
                Word_Row (Words, I, True, Base, Target, Marks, S);
             end loop;
             Put16 (Target, S, T.A);
-         when Cluster | Func | Map_Shape =>
+         when Cluster | Map_Shape =>
             Put16 (Target, S, T.Words_Count);
             for I in Big (T.Words_First) .. Big (T.Words_First) + Big (T.Words_Count) - 1 loop
                pragma Loop_Invariant (Sound (S, Marks));
                Word_Row (Words, I, False, Base, Target, Marks, S);
             end loop;
+         when Func =>
+            Put16 (Target, S, T.Words_Count);
+            for I in Big (T.Words_First) .. Big (T.Words_First) + Big (T.Words_Count) - 1 loop
+               pragma Loop_Invariant (Sound (S, Marks));
+               Word_Row (Words, I, False, Base, Target, Marks, S);
+            end loop;
+            Encode_Trailer (Words, T, Base, Target, Marks, S);
          when Block_Shape =>
             Put32 (Target, S, T.A);
          when Block_Of =>
@@ -307,9 +412,7 @@ package body Lw.Type_Write is
                   Word_Row (Words, I, False, Base, Target, Marks, S);
                end loop;
             end if;
-            if T.Texts_Count /= 0 then
-               Class_Name (Texts, Big (T.Texts_First), Big (T.Texts_Count), Pool, Base, Target, Marks, S);
-            end if;
+            Encode_Refnum_Tail (Words, Texts, T, Pool, Base, Target, Marks, S);
          when Typedef =>
             Put32 (Target, S, T.A);
             Put32 (Target, S, T.Texts_Count);
@@ -324,12 +427,6 @@ package body Lw.Type_Write is
             Encode_Descriptor
               (Types, Words, Texts, Pool, Deviations, Type_Dev, Big (T.B), Form, Depth + 1, Base, Target, Marks, S);
       end case;
-      if Shape'Val (Shape_Code) = Func then
-         Encode_Trailer (Words, T, Base, Target, Marks, S);
-      elsif T.C /= 0 or else T.Extra_Count /= 0 then
-         S.Ok := False;
-         return;
-      end if;
       Put_Span (Target, S, Pool, T.Rest);
       if T.Has_Label /= 0 then
          Label := T.Label;

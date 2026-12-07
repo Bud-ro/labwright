@@ -224,7 +224,7 @@ enum LwTypeShape {
   /// A: the flavour, key of LW_T_MEASURE_FLAVOUR.
   typeMeasure(7),
 
-  /// A: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance. rest.
+  /// A: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word. rest: what follows when it is not read.
   typeRefnum(8),
 
   /// A: type index of the target.

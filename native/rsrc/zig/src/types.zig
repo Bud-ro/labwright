@@ -83,6 +83,7 @@ pub const RefnumKind = enum(u16) {
     notifier = 0x0011,
     queue = 0x0012,
     user_defined_tag = 0x0015,
+    event_registration = 0x0017,
     user_event = 0x0019,
     user_defined_tag_flattened = 0x001d,
     class_instance = 0x001e,
@@ -417,6 +418,7 @@ pub const Decoder = struct {
             row.rest = d.span(rest_at, end - rest_at);
         }
         if (shape == .refnum and row.b == clients_present and row.a == @backingInt(RefnumKind.class_instance)) try d.className(&row);
+        if (shape == .refnum) try d.refnumTail(&row);
         if (shape == .function) try d.functionTrailer(&row);
         row.extra_count = @intCast(d.b.word.items.len - row.extra_first);
         row.texts_count = @intCast(d.b.text.items.len - row.texts_first);
@@ -438,6 +440,47 @@ pub const Decoder = struct {
         for (0..n) |i| try d.word(if (width == word32_len) be32(block, trailer.len + width * i) else be16(block, trailer.len + width * i));
         const list = trailer.len + width * n;
         for (block[list + count_len ..]) |byte| try d.word(byte);
+        row.rest = d.span(at + block.len, 0);
+    }
+
+    fn refnumTail(d: *Decoder, row: *Type) Error!void {
+        const at = row.rest.at - d.base;
+        const block = d.data[at..][0..row.rest.len];
+        if (block.len == 0) return;
+        switch (@as(RefnumKind, @fromBackingInt(@as(u16, @truncate(row.a))))) {
+            .lv_object_control => {
+                if (block.len < control.len) return;
+                const item = be16(block, control.item_at);
+                if (item == 0) {
+                    if (block.len != control.len) return;
+                    try d.word(be16(block, control.flags_at));
+                    try d.word(item);
+                } else {
+                    const parts = controlParts(block) orelse return;
+                    try d.word(be16(block, control.flags_at));
+                    try d.word(item);
+                    try d.word(be32(block, control.len));
+                    if (try d.pascals(at + control.parts_at, parts, at + block.len) != at + block.len) return;
+                }
+            },
+            .class_instance, .data_value_reference => {
+                if (block.len != 1) return;
+                try d.word(block[0]);
+            },
+            .event_registration => {
+                if (block.len < events.len) return;
+                const n: usize = be16(block, events.count_at);
+                if (block.len != events.len + events.event_len * n) return;
+                try d.word(be16(block, events.lead_at));
+                for (0..n) |i| {
+                    const e = events.len + events.event_len * i;
+                    try d.word(be16(block, e));
+                    try d.word(be32(block, e + index_len));
+                    try d.word(be16(block, e + index_len + word32_len));
+                }
+            },
+            else => return,
+        }
         row.rest = d.span(at + block.len, 0);
     }
 
@@ -488,6 +531,34 @@ pub const Decoder = struct {
     }
 };
 
+pub const control = struct {
+    pub const flags_at = 0;
+    pub const item_at = 2;
+    pub const len = 4;
+    pub const count_at = len + word32_len;
+    pub const parts_at = count_at + word32_len;
+};
+
+pub const events = struct {
+    pub const lead_at = 0;
+    pub const count_at = 2;
+    pub const len = 4;
+    pub const event_len = 8;
+    pub const words = 3;
+};
+
+fn controlParts(block: []const u8) ?usize {
+    if (block.len < control.parts_at) return null;
+    const n: usize = be32(block, control.count_at);
+    if (n > block.len) return null;
+    var pos: usize = control.parts_at;
+    for (0..n) |_| {
+        if (pos >= block.len) return null;
+        pos += 1 + @as(usize, block[pos]);
+    }
+    return if (pos == block.len) n else null;
+}
+
 pub const trailer = struct {
     pub const flags_at = 0;
     pub const pattern_at = 2;
@@ -503,6 +574,54 @@ fn trailerWidth(block: []const u8, n: usize) ?usize {
     }
     return null;
 }
+
+fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const rows.Text) error{ OutOfMemory, Invalid }!void {
+    const extra = v.words[t.extra_first..][0..t.extra_count];
+    switch (@as(RefnumKind, @fromBackingInt(@as(u16, @truncate(t.a))))) {
+        .lv_object_control => {
+            if (extra.len == 0) {
+                if (texts.len != 0) return error.Invalid;
+                return;
+            }
+            if (extra.len < control_words or extra.len > control_words + 1 or (extra[1].value == 0) != (extra.len == control_words)) return error.Invalid;
+            try word16(out, extra[0], t.extra_first);
+            try word16(out, extra[1], t.extra_first + 1);
+            if (extra.len == control_words) {
+                if (texts.len != 0) return error.Invalid;
+                return;
+            }
+            try word32(out, extra[2], t.extra_first + 2);
+            try put32(out, t.texts_count);
+            for (texts, 0..) |x, i| try pascalRow(v, out, x, t.texts_first + i);
+            return;
+        },
+        .event_registration => {
+            if (texts.len != 0) return error.Invalid;
+            if (extra.len == 0) return;
+            if ((extra.len - 1) % events.words != 0 or (extra.len - 1) / events.words > std.math.maxInt(u16)) return error.Invalid;
+            try word16(out, extra[0], t.extra_first);
+            try put16(out, @intCast((extra.len - 1) / events.words));
+            var i: usize = 1;
+            while (i < extra.len) : (i += events.words) {
+                try word16(out, extra[i], t.extra_first + i);
+                try word32(out, extra[i + 1], t.extra_first + i + 1);
+                try word16(out, extra[i + 2], t.extra_first + i + 2);
+            }
+            return;
+        },
+        else => {},
+    }
+    if (texts.len != 0) try encodeClassName(v, out, texts, t.texts_first);
+    switch (@as(RefnumKind, @fromBackingInt(@as(u16, @truncate(t.a))))) {
+        .class_instance, .data_value_reference => {
+            if (extra.len > 1) return error.Invalid;
+            if (extra.len == 1) try word8(out, extra[0], t.extra_first);
+        },
+        else => if (extra.len != 0) return error.Invalid,
+    }
+}
+
+const control_words = 2;
 
 fn encodeTrailer(out: *Out, t: Type, extra: []const rows.Word) error{ OutOfMemory, Invalid }!void {
     if (t.c == 0) {
@@ -728,7 +847,7 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
                 try put16(out, t.words_count);
                 for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
             }
-            if (t.texts_count != 0) try encodeClassName(v, out, texts, t.texts_first);
+            try encodeRefnumTail(v, out, t, texts);
         },
         .typedef => {
             try put32(out, t.a);
@@ -740,7 +859,11 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
         .other => {},
         _ => return error.Invalid,
     }
-    if (@as(Shape, @fromBackingInt(t.shape)) == .function) try encodeTrailer(out, t, v.words[t.extra_first..][0..t.extra_count]) else if (t.c != 0 or t.extra_count != 0) return error.Invalid;
+    switch (@as(Shape, @fromBackingInt(t.shape))) {
+        .function => try encodeTrailer(out, t, v.words[t.extra_first..][0..t.extra_count]),
+        .refnum => if (t.c != 0) return error.Invalid,
+        else => if (t.c != 0 or t.extra_count != 0) return error.Invalid,
+    }
     try out.appendSlice(gpa, v.bytesOf(t.rest));
     if (t.has_label != 0) {
         const label = v.bytesOf(t.label);

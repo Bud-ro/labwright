@@ -825,7 +825,8 @@ test "a class-instance refnum holds the qualified name of its class as texts, an
     try testing.expectEqual(0, ts[0].rest.len);
     try testing.expectEqual(1, ts[1].texts_count);
     try testing.expectEqualStrings("LabVIEW Object", d.bytesOf(texts[ts[1].texts_first].text));
-    try testing.expectEqual(1, ts[1].rest.len);
+    try testing.expectEqual(0, ts[1].rest.len);
+    try testing.expectEqual(1, ts[1].extra_count);
 }
 
 test "a link's path is read into components, and the connector pane into its slots" {

@@ -438,7 +438,12 @@ typedef enum lw_type_shape {
                              trailer; the roles of those flags and bytes are not known */
   LW_TYPE_MEASURE,        /* a: the flavour, key of LW_T_MEASURE_FLAVOUR */
   LW_TYPE_REFNUM,         /* a: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type
-                             index of each client. texts: the qualified name of the class, for a class instance. rest */
+                             index of each client. texts: the qualified name of the class, for a class instance; the
+                             parts of the item's name, for a control. extra, by kind, when what follows is read: a
+                             control's flag half-word and item half-word, then, when the item half-word is not 0, the
+                             four characters that name the item; the byte after a class instance's name or a data
+                             value reference's client list; an event registration's half-word before its count, then
+                             per event a half-word, a word and a half-word. rest: what follows when it is not read */
   LW_TYPE_POINTER,        /* a: type index of the target */
   LW_TYPE_TYPEDEF,        /* a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name */
   LW_TYPE_POLY,           /* a: the id */

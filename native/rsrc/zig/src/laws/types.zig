@@ -324,6 +324,31 @@ fn functionTrailerLists(ctx: *Ctx) void {
     }
 }
 
+const TailState = enum(u64) { none, read, left };
+
+const refnum_kind_shift = 8;
+const control_kind = 0x08;
+const value_shift = 32;
+const item_ident_at = 2;
+
+fn refnumTails(ctx: *Ctx) void {
+    for (ctx.rows(.type)) |t| {
+        if (t.shape != c.LW_TYPE_REFNUM) continue;
+        const state: TailState = if (t.extra_count != 0) .read else if (t.rest.len == 0) .none else .left;
+        ctx.count(@as(u64, t.a) << refnum_kind_shift | @backingInt(state), 1);
+    }
+}
+
+fn refnumTailValues(ctx: *Ctx) void {
+    const words = ctx.rows(.word);
+    for (ctx.rows(.type)) |t| {
+        if (t.shape != c.LW_TYPE_REFNUM or t.extra_count == 0) continue;
+        const extra = words[t.extra_first..][0..t.extra_count];
+        const value: u64 = if (t.a != control_kind) extra[0].value else if (extra.len > item_ident_at) extra[item_ident_at].value else 0;
+        ctx.count(@as(u64, t.a) << value_shift | value, 1);
+    }
+}
+
 fn refnumKindsCatalogued(ctx: *Ctx) void {
     const kinds = ctx.rows(.refnum_kind);
     const flavours = ctx.rows(.measure_flavour);
@@ -504,6 +529,49 @@ pub const laws = [_]law.Law{
         .{ .key = "empty", .count = 40902 },
         .{ .key = "one_more_than_parameters", .count = 7870 },
         .{ .key = "other", .count = 46 },
+    } },
+    .{ .name = "refnum_tails", .statement = "the refnums by kind, in the upper bits, and by whether nothing follows their client list or class name (0), what follows is read (1) or it is left undecoded (2), equal the pinned table", .needs = &.{.type}, .check = refnumTails, .key = .hex, .pins = &.{
+        .{ .key = "0x0", .count = 35 },
+        .{ .key = "0x100", .count = 5723 },
+        .{ .key = "0x200", .count = 189 },
+        .{ .key = "0x400", .count = 1173 },
+        .{ .key = "0x500", .count = 108 },
+        .{ .key = "0x702", .count = 140 },
+        .{ .key = "0x801", .count = 22179 },
+        .{ .key = "0x802", .count = 15 },
+        .{ .key = "0x900", .count = 163 },
+        .{ .key = "0xe02", .count = 241 },
+        .{ .key = "0xf02", .count = 200 },
+        .{ .key = "0x1000", .count = 5 },
+        .{ .key = "0x1100", .count = 604 },
+        .{ .key = "0x1200", .count = 1687 },
+        .{ .key = "0x1402", .count = 67 },
+        .{ .key = "0x1502", .count = 443 },
+        .{ .key = "0x1701", .count = 1141 },
+        .{ .key = "0x1802", .count = 175 },
+        .{ .key = "0x1900", .count = 5094 },
+        .{ .key = "0x1902", .count = 2 },
+        .{ .key = "0x1b02", .count = 10 },
+        .{ .key = "0x1d02", .count = 212 },
+        .{ .key = "0x1e00", .count = 10094 },
+        .{ .key = "0x1e01", .count = 10174 },
+        .{ .key = "0x1e02", .count = 3 },
+        .{ .key = "0x2000", .count = 14 },
+        .{ .key = "0x2001", .count = 2698 },
+        .{ .key = "0x2100", .count = 61 },
+        .{ .key = "0x2200", .count = 153 },
+        .{ .key = "0x2300", .count = 24 },
+        .{ .key = "0x2500", .count = 3 },
+        .{ .key = "0x2600", .count = 1 },
+        .{ .key = "0x2702", .count = 14 },
+    } },
+    .{ .name = "refnum_tail_values", .statement = "the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference or event registration, or for a control the four characters that name its item, 0 for none, equal the pinned table", .needs = &.{ .type, .word }, .check = refnumTailValues, .key = .hex, .pins = &.{
+        .{ .key = "0x800000000", .count = 22160 },
+        .{ .key = "0x84c565843", .count = 19 },
+        .{ .key = "0x1700000000", .count = 1141 },
+        .{ .key = "0x1e00000000", .count = 10174 },
+        .{ .key = "0x2000000000", .count = 2697 },
+        .{ .key = "0x2000000001", .count = 1 },
     } },
     .{ .name = "refnum_kinds_catalogued", .statement = "every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavour }, .check = refnumKindsCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },

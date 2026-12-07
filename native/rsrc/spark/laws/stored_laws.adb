@@ -333,6 +333,43 @@ package body Stored_Laws is
       end loop;
    end Function_Trailer_Lists;
 
+   Refnum_Kind_Shift : constant := 2 ** 8;
+   Value_Shift       : constant := 2 ** 32;
+   Item_Ident_At     : constant := 2;
+
+   type Tail_State is (No_Tail, Tail_Read, Tail_Left);
+
+   procedure Refnum_Tails (C : in out Context) is
+      N     : U32;
+      T     : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+      State : Tail_State;
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Refnum) then
+            State := (if T (K).Extra_Count /= 0 then Tail_Read elsif T (K).Rest.Len = 0 then No_Tail else Tail_Left);
+            Tally (C, U64 (T (K).A) * Refnum_Kind_Shift + U64 (Tail_State'Pos (State)));
+         end if;
+      end loop;
+   end Refnum_Tails;
+
+   procedure Refnum_Tail_Values (C : in out Context) is
+      N, Nw : U32;
+      T     : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+      W     : constant Words.Row_Access := Words.Get (C, Nw);
+      First : Row_Index;
+      Value : U64;
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Refnum) and then T (K).Extra_Count /= 0 then
+            First := Row_Index (T (K).Extra_First);
+            Value := (if T (K).A /= Refnum_Value (Lv_Object_Control) then U64 (W (First).Value)
+                      elsif T (K).Extra_Count > Item_Ident_At then U64 (W (First + Item_Ident_At).Value)
+                      else 0);
+            Tally (C, U64 (T (K).A) * Value_Shift + Value);
+         end if;
+      end loop;
+   end Refnum_Tail_Values;
+
    procedure Type_Shapes (C : in out Context) is
       N : U32;
       T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
@@ -707,6 +744,15 @@ package body Stored_Laws is
        Needs => Tables ([T_Type]), Check => Function_Trailer_Lists'Access, Key => Named_Key,
        Key_Enum => S ("empty,one_more_than_parameters,other"),
        Pins => S ("empty=40902;one_more_than_parameters=7870;other=46"), others => <>),
+      (Name => S ("refnum_tails"),
+       Statement => S ("the refnums by kind, in the upper bits, and by whether nothing follows their client list or class name (0), what follows is read (1) or it is left undecoded (2), equal the pinned table"),
+       Needs => Tables ([T_Type]), Check => Refnum_Tails'Access, Key => Hex_Key, Pins => S (Pins_Refnum_Tails),
+       others => <>),
+      (Name => S ("refnum_tail_values"),
+       Statement => S ("the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference or event registration, or for a control the four characters that name its item, 0 for none, equal the pinned table"),
+       Needs => Tables ([T_Type, T_Word]), Check => Refnum_Tail_Values'Access, Key => Hex_Key,
+       Pins => S ("0x800000000=22160;0x84c565843=19;0x1700000000=1141;0x1e00000000=10174;0x2000000000=2697;0x2000000001=1"),
+       others => <>),
       (Name => S ("type_index_counts"),
        Statement => S ("every unit type holds two words per unit; the maps by code and number of type indices, and the unit types by code and number of units, equal the pinned table"),
        Needs => Tables ([T_Type]), Check => Type_Index_Counts'Access, Key => Hex_Key,
