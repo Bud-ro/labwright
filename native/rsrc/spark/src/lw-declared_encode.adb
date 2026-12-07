@@ -843,6 +843,8 @@ package body Lw.Declared_Encode is
          when T_Picture =>
             Picture (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
             Rest_Field (Image, T, Picture_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+         when T_Variant =>
+            Variant (Row, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S);
          when T_Tag_Store =>
             Tag_Store
               (Image, Row, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S);

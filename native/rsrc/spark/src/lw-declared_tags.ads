@@ -58,6 +58,7 @@ is
    Mngi : constant U32 := 16#4d4e_4749#;
    Vicd : constant U32 := 16#5649_4344#;
    Vits : constant U32 := 16#5649_5453#;
+   Str  : constant U32 := 16#5354_5220#;
    Bdts : constant U32 := 16#4244_5453#;
    Prt  : constant U32 := 16#5052_5420#;
    Wemf : constant U32 := 16#5745_4d46#;

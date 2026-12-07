@@ -165,5 +165,6 @@ pub const laws = [_]law.Law{
         .{ .key = "heap_close_mismatch", .count = 2 },
         .{ .key = "link_undecoded", .count = 3 },
         .{ .key = "data_space_no_context", .count = 1 },
+        .{ .key = "declared_undecoded", .count = 79 },
     } },
 };

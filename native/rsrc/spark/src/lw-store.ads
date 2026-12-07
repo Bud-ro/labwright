@@ -12,7 +12,7 @@ is
    function Is_Stored_Head (Body_Table : U16) return Boolean is
      (Body_Table = Code (T_Link_List) or else Body_Table = Code (T_Data_Space)
       or else (Body_Table in Code (Declared_Head'First) .. Code (Declared_Head'Last)
-               and then Table_Id'Val (Body_Table) not in T_Number_Record | T_Font | T_Picture_Chunk | T_Tag_Entry | T_Variant | T_Metafile_Record));
+               and then Table_Id'Val (Body_Table) not in T_Number_Record | T_Font | T_Picture_Chunk | T_Tag_Entry | T_Metafile_Record));
 
    Max_Row : constant := 120;
 

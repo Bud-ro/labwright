@@ -1203,7 +1203,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_CODE, "code", code, lw_code, LW_STORED, "one per VICD section")
     INFO(LW_T_TAG_STORE, "tag_store", tag_store, lw_tag_store, LW_STORED, "one per VITS or BDTS section")
     INFO(LW_T_TAG_ENTRY, "tag_entry", tag_entry, lw_tag_entry, LW_STORED, "one tag")
-    INFO(LW_T_VARIANT, "variant", variant, lw_variant, LW_STORED, "one flattened variant")
+    INFO(LW_T_VARIANT, "variant", variant, lw_variant, LW_STORED, "one per STR  section, per flattened variant a tag holds, and per attribute")
     INFO(LW_T_PRINT, "print", print, lw_print, LW_STORED, "one per PRT section")
     INFO(LW_T_METAFILE, "metafile", metafile, lw_metafile, LW_STORED, "one per WEMF section")
     INFO(LW_T_METAFILE_RECORD, "metafile_record", metafile_record, lw_metafile_record, LW_STORED, "one record of a metafile")

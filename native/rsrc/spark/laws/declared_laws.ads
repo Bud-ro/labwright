@@ -73,15 +73,19 @@ package Declared_Laws is
 
    Variant_Version_Names : constant String := "other_major,saving_major,";
 
-   Pins_Variant_Versions : constant String := "saving_major=22067";
+   Pins_Variant_Versions : constant String := "saving_major=23440";
 
    procedure Variant_Type_Counts (C : in out Context);
 
-   Pins_Variant_Type_Counts : constant String := "1=20554;2=1510;8=2;9=1";
+   Pins_Variant_Type_Counts : constant String := "1=21927;2=1510;8=2;9=1";
 
    procedure Variant_Attribute_Counts (C : in out Context);
 
-   Pins_Variant_Attribute_Counts : constant String := "0=22067";
+   Pins_Variant_Attribute_Counts : constant String := "0=22981;1=201;2=112;3=116;4=27;11=3";
+
+   procedure Str_Sections_Framed (C : in out Context);
+
+   Pins_Str_Sections_Framed : constant String := "opaque=79;variant=459";
 
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 

@@ -7,7 +7,7 @@ package Lw.Declared_Decode with
   Always_Terminates
 is
 
-   type Outcome is (Unknown_Tag, Decoded, Faulted, Needs_Pool, Needs_Walk, No_Room);
+   type Outcome is (Unknown_Tag, Decoded, Faulted, Needs_Pool, Needs_Walk, Needs_Variant, No_Room);
 
    type Version_Context is record
       Known : Boolean;

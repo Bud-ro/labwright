@@ -290,6 +290,14 @@ fn variantAttributeCounts(ctx: *Ctx) void {
     }
 }
 
+const tag_str = law.fourcc("STR ");
+
+fn strSectionsFramed(ctx: *Ctx) void {
+    for (ctx.rows(.section)) |s| {
+        if (s.tag == tag_str) ctx.count(s.body_table, 1);
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -421,16 +429,25 @@ pub const laws = [_]law.Law{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },
     .{ .name = "variant_versions", .statement = "the number of flattened variants whose version word has the major version of the file's save record, and of those whose has another, equals the pinned table", .needs = &.{ .variant, .save_record }, .check = variantVersions, .key = .named, .key_name = variantVersionName, .pins = &.{
-        .{ .key = "saving_major", .count = 22067 },
+        .{ .key = "saving_major", .count = 23440 },
     } },
     .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type; the variants of each type count equal the pinned table", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts, .pins = &.{
-        .{ .key = "1", .count = 20554 },
+        .{ .key = "1", .count = 21927 },
         .{ .key = "2", .count = 1510 },
         .{ .key = "8", .count = 2 },
         .{ .key = "9", .count = 1 },
     } },
     .{ .name = "variant_attribute_counts", .statement = "no attribute of a flattened variant has attributes; the variants of each attribute count equal the pinned table", .needs = &.{.variant}, .check = variantAttributeCounts, .pins = &.{
-        .{ .key = "0", .count = 22067 },
+        .{ .key = "0", .count = 22981 },
+        .{ .key = "1", .count = 201 },
+        .{ .key = "2", .count = 112 },
+        .{ .key = "3", .count = 116 },
+        .{ .key = "4", .count = 27 },
+        .{ .key = "11", .count = 3 },
+    } },
+    .{ .name = "str_sections_framed", .statement = "the STR sections held by each table equal the pinned table: a flattened variant, or opaque", .needs = &.{.section}, .check = strSectionsFramed, .key = .table, .pins = &.{
+        .{ .key = "opaque", .count = 79 },
+        .{ .key = "variant", .count = 459 },
     } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
@@ -455,7 +472,7 @@ pub const laws = [_]law.Law{
         .{ .key = "PLM2", .count = 114 },
         .{ .key = "RSID", .count = 1 },
         .{ .key = "RTMP", .count = 3 },
-        .{ .key = "STR ", .count = 538 },
+        .{ .key = "STR ", .count = 79 },
         .{ .key = "STR#", .count = 71 },
         .{ .key = "UCRF", .count = 35 },
         .{ .key = "VIMS", .count = 42 },

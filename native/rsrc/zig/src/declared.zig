@@ -452,6 +452,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         },
         tagOf("VICD") => try head(b, &r, .code, blank(.code, section, 0), layouts.code),
         tagOf("VITS"), tagOf("BDTS") => try tagStore(b, &r, section, tag == tagOf("BDTS"), ctx),
+        tagOf("STR ") => try variantSection(b, &r, section, ctx),
         tagOf("PRT ") => try head(b, &r, .print, blank(.print, section, 0), layouts.print),
         tagOf("WEMF") => try metafileDecode(b, &r, section),
         tagOf("TRec") => try head(b, &r, .text_record, blank(.text_record, section, 0), layouts.text_record),
@@ -680,6 +681,13 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
     return .{ .table = .tag_store, .row = try push(&b.tag_store, s) };
 }
 
+fn variantSection(b: *Builder, r: *R, section: u32, ctx: Context) Error!Head {
+    const v = ctx.version orelse return error.Fault;
+    const f = (try variant.decode(b, r.d, r.base, section, v, 0, true, ctx.steps)) orelse return error.Fault;
+    r.at = r.d.len;
+    return .{ .table = .variant, .row = f.row };
+}
+
 fn metafileDecode(b: *Builder, r: *R, section: u32) Error!Head {
     var m = blank(.metafile, section, 0);
     if (try r.int(.le32) != emf.header_type) return error.Fault;
@@ -784,7 +792,7 @@ const W = struct {
     }
 };
 
-pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .print, .metafile, .text_record };
+pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record };
 
 pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const w: W = .{ .out = out, .tb = tb };
@@ -850,6 +858,7 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             try w.span(row.rest);
         },
         .tag_store => try tagStoreEncode(w, row, at),
+        .variant => try variant.encode(.{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool) }, at, w.out),
         .metafile => {
             try w.int(.le32, emf.header_type);
             try w.int(.le32, emf.fixed_head + row.header_rest.len);

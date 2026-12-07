@@ -9,6 +9,7 @@ with Lw.Links;
 with Lw.Flattened;        use Lw.Flattened;
 with Lw.Data_Space;
 with Lw.Bare_Tags;
+with Lw.Variants;
 
 package body Lw.Declared is
 
@@ -103,6 +104,14 @@ package body Lw.Declared is
             if Tag = Lw.Data_Space.Tag_Dfds then
                More (T_Data_Space, 1);
                More (T_Data_Slot, Map_Bound);
+               More (T_Type, Len / Half + 1);
+               More (T_Word, Len / Half + 1);
+               More (T_Text, Len + 1);
+               More (T_Deviation, Len / Half + 1);
+            end if;
+            if Tag = Str then
+               More (T_Type_Pool, Len / Entry_Size + 1);
+               More (T_Variant, Len / Entry_Size + 1);
                More (T_Type, Len / Half + 1);
                More (T_Word, Len / Half + 1);
                More (T_Text, Len + 1);
@@ -570,6 +579,23 @@ package body Lw.Declared is
                   return;
                when Decoded =>
                   Head_T := T_Tag_Store;
+               when others =>
+                  Verdict := Undone;
+                  return;
+            end case;
+         when Needs_Variant =>
+            for I in 0 .. Len - 1 loop
+               Scratch (I) := Pool (Lo + I);
+            end loop;
+            Lw.Variants.Decode_Section
+              (Scratch (0 .. Len - 1), Pool, Lo, U32 (R), V.Value, Types, Words, Texts, Deviations, Pend_Row, Pend_At,
+               Pend_End, Type_Dev, Pools, Typed.Pools, Counts, Steps, Store, Where, Row, Result);
+            case Result is
+               when No_Room =>
+                  State := No_Room;
+                  return;
+               when Decoded =>
+                  Head_T := T_Variant;
                when others =>
                   Verdict := Undone;
                   return;

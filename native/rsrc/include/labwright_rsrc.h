@@ -253,7 +253,8 @@ enum {
   LW_T_CODE,          /* lw_code          one per VICD section */
   LW_T_TAG_STORE,     /* lw_tag_store     one per VITS or BDTS section */
   LW_T_TAG_ENTRY,     /* lw_tag_entry     one tag of a tag store */
-  LW_T_VARIANT,       /* lw_variant       one per flattened variant a tag holds, and per attribute of one */
+  LW_T_VARIANT,       /* lw_variant       one per STR  section, per flattened variant a tag holds, and per attribute of
+                                          either */
   LW_T_PRINT,         /* lw_print         one per PRT section */
   LW_T_METAFILE,      /* lw_metafile      one per WEMF section */
   LW_T_METAFILE_RECORD, /* lw_metafile_record the records of a metafile after its header */

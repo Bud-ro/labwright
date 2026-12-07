@@ -438,6 +438,17 @@ package body Declared_Laws is
 
    type Variant_Version is (Other_Major, Saving_Major);
 
+   procedure Str_Sections_Framed (C : in out Context) is
+      Ns : U32;
+      S  : constant Sections.Row_Access := Sections.Get (C, Ns);
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("STR ") then
+            Tally (C, U64 (S (I).Body_Table));
+         end if;
+      end loop;
+   end Str_Sections_Framed;
+
    procedure Tag_Values_Framed (C : in out Context) is
       Ns, Ne : U32;
       S      : constant Tag_Stores.Row_Access := Tag_Stores.Get (C, Ns);

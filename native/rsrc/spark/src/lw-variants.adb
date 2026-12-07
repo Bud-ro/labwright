@@ -1,7 +1,6 @@
 with Lw.Octets;           use Lw.Octets;
 with Lw.Rules;
 with Lw.Maps;
-with Lw.Declared_Decode;  use Lw.Declared_Decode;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
 
 package body Lw.Variants is
@@ -323,5 +322,48 @@ package body Lw.Variants is
          W.F := Saved_F;
       end if;
    end Decode;
+
+   procedure Decode_Section
+     (Data       : Byte_Array;
+      Pool       : Byte_Array;
+      Base       : Length;
+      Section    : U32;
+      Version    : U32;
+      Types      : in out Type_Array;
+      Words      : in out Word_Array;
+      Texts      : in out Text_Array;
+      Deviations : in out Deviation_Array;
+      Pend_Row   : in out U32_Array;
+      Pend_At    : in out U32_Array;
+      Pend_End   : in out U32_Array;
+      Type_Dev   : in out U32_Array;
+      Pools      : in out Pool_Array;
+      Pool_Count : in out Length;
+      Counts     : in out Tables;
+      Steps      : in out Step_Count;
+      Store      : in out Byte_Array;
+      Where      : in out Region_Map;
+      Row        : out Big;
+      Result     : out Outcome)
+   is
+      C      : constant Context :=
+        (Base      => Base,
+         Saved     => Version_Of (Version),
+         Pooled    => No_Scope,
+         Top_Known => False,
+         Top_First => 0,
+         Top_Count => 0,
+         Flattened => True);
+      W      : Walk := (Steps => Steps, F => (Failed => False, At_Pos => 0), Counts => Counts, State => Ok);
+      Finish : Big;
+      Framed : Boolean;
+   begin
+      Decode
+        (C, W, Data, Pool, Section, 0, True, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev,
+         Pools, Pool_Count, Store, Where, Row, Finish, Framed);
+      Counts := W.Counts;
+      Steps := W.Steps;
+      Result := (if W.State /= Ok then No_Room elsif Framed and then Finish = Data'Length then Decoded else Faulted);
+   end Decode_Section;
 
 end Lw.Variants;

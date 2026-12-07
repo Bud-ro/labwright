@@ -107,7 +107,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("RTMP", .@"opaque", "Not decoded"),
     tag("RTSG", .digest, "Run-time signature, a 16-byte digest"),
     tag("SCSR", .digest, "Source signature"),
-    tag("STR ", .@"opaque", "Begins with a version word"),
+    tag("STR ", .variant, "A flattened variant"),
     tag("STR#", .@"opaque", "Mac string-list resource"),
     tag("STRG", .text_block, "VI description text"),
     tag("SUID", .number_block, "(uid, value) pairs over block-diagram terminals"),

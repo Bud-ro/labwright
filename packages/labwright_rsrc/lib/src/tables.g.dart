@@ -1395,7 +1395,7 @@ enum LwTable {
   /// One tag.
   tagEntries(LwLayer.stored, 24),
 
-  /// One flattened variant.
+  /// One per STR  section, per flattened variant a tag holds, and per attribute.
   variants(LwLayer.stored, 40),
 
   /// One per PRT section.
@@ -1646,7 +1646,7 @@ mixin _LwDocumentTables {
   /// One tag.
   LwTagEntryRows get tagEntries => _view(LwTable.tagEntries, LwTagEntryRows.rowSize, LwTagEntryRows._);
 
-  /// One flattened variant.
+  /// One per STR  section, per flattened variant a tag holds, and per attribute.
   LwVariantRows get variants => _view(LwTable.variants, LwVariantRows.rowSize, LwVariantRows._);
 
   /// One per PRT section.
@@ -7102,7 +7102,7 @@ final class LwTagEntryBuilder extends LwTagEntryRows {
   }
 }
 
-/// One flattened variant.
+/// One per STR  section, per flattened variant a tag holds, and per attribute.
 final class LwVariantRows extends LwRows {
   LwVariantRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),

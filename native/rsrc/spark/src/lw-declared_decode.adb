@@ -831,7 +831,7 @@ package body Lw.Declared_Decode is
 
    type Route is
      (Unknown, Described, Bookmarks_Route, Scopes_Route, Paths_Route, Font_Route, Type_Ref_Route, Icon_Route,
-      Image_Route, Picture_Route, Tag_Store_Route, Metafile_Route);
+      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route);
 
    type Plan is record
       Way      : Route;
@@ -897,6 +897,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Mngi then (Picture_Route, T_Picture, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Vicd then (Described, T_Code, Code_Head, 0, No_Preset, 0)
       elsif Tag = Vits or else Tag = Bdts then (Tag_Store_Route, T_Tag_Store, Tail_Rest, 0, No_Preset, 0)
+      elsif Tag = Str then (Variant_Route, T_Variant, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Prt then (Described, T_Print, Print, 0, No_Preset, 0)
       elsif Tag = Wemf then (Metafile_Route, T_Metafile, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Trec then (Described, T_Text_Record, Text_Record, 0, No_Preset, 0)
@@ -990,6 +991,8 @@ package body Lw.Declared_Decode is
             Mng_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Tag_Store_Route =>
             Tag_Store (Pool, Lo, Len, Section, Tag = Bdts, Version, Words, Texts, Store, Where, F, Row, Result);
+         when Variant_Route =>
+            Result := (if Version.Known then Needs_Variant else Faulted);
          when Metafile_Route =>
             Metafile (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
       end case;
