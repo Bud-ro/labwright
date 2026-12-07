@@ -7,6 +7,7 @@ with Lw.Container_Spec;
 with Lw.Catalogue_Data;
 with Lw.Derived_Calls;
 with Lw.Graph_Calls;
+with Lw.Diagram_Calls;
 
 package Lw.Exports with
   Always_Terminates
@@ -311,6 +312,7 @@ is
       Where            : All_Words;
       Sec_At           : in out All_Words;
       Marks            : in out All_Extents;
+      Spare            : in out All_Extents;
       Mark_Cap         : U64;
       Mark_Count       : in out U64;
       State            : out U32)
@@ -640,5 +642,86 @@ is
       Made       : in out Graph_Calls.Count_Slots;
       State      : out U32)
    with Export, Convention => C, External_Name => "lw_spark_constants";
+
+   procedure Diagram_Scratch_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_diagram_scratch_sizes";
+
+   procedure First_Constant_Caps (Derived_Texts : U64; Caps : out Graph_Calls.Count_Slots) with
+     Export, Convention => C, External_Name => "lw_spark_constant_first_caps";
+
+   procedure Grow_Constant_Caps (Derived_Texts : U64; Caps : in out Graph_Calls.Count_Slots; Ok : out U32) with
+     Export, Convention => C, External_Name => "lw_spark_constant_grow_caps";
+
+   procedure First_Graph_Caps (Objects : U64; Cap : out Diagram_Calls.Caps) with
+     Export, Convention => C, External_Name => "lw_spark_graph_first_caps";
+
+   procedure Grow_Graph_Caps (Cap : in out Diagram_Calls.Caps; Ok : out U32) with
+     Export, Convention => C, External_Name => "lw_spark_graph_grow_caps";
+
+   procedure Graph
+     (Counts     : Graph_Calls.Count_Slots;
+      Cap        : Diagram_Calls.Caps;
+      Sections   : All_Sections;
+      Heaps      : All_Heaps;
+      Records    : All_Records;
+      Pool       : All_Bytes;
+      Objects    : Derived_Calls.All_Objects;
+      References : Derived_Calls.All_References;
+      Type_Rows  : All_Types;
+      Word_Rows  : All_Word_Rows;
+      Pools      : All_Pools;
+      Versions   : Derived_Calls.All_Versions;
+      Images     : Diagram_Calls.All_Images;
+      Link_Lists : Derived_Calls.All_Link_Lists;
+      Links      : Derived_Calls.All_Links;
+      Link_Parts : Derived_Calls.All_Link_Parts;
+      Texts      : All_Text_Rows;
+      Type_Refs  : Diagram_Calls.All_Type_Refs;
+      Blocks     : Diagram_Calls.All_Number_Blocks;
+      Structs    : Graph_Calls.All_Structures;
+      Frames     : Graph_Calls.All_Frames;
+      Paths_Of   : Graph_Calls.All_Node_Paths;
+      Facts      : in out Graph_Calls.All_Facts;
+      Ref_Rows   : in out All_Words;
+      Scopes     : in out Graph_Calls.All_Graph_Scopes;
+      Key        : in out All_Keys;
+      Order      : in out All_Words;
+      Attach_Of  : in out All_Words;
+      Dco_Of     : in out All_Words;
+      Slots      : in out Diagram_Calls.All_Slots;
+      List_A     : in out All_Words;
+      List_B     : in out All_Words;
+      Pend       : in out Diagram_Calls.All_Pending;
+      Pairs      : in out Diagram_Calls.All_Pairs;
+      Node_Rows  : in out Diagram_Calls.All_Nodes;
+      Terms      : in out Diagram_Calls.All_Terminals;
+      Wires      : in out Diagram_Calls.All_Wires;
+      Ends       : in out Diagram_Calls.All_Wire_Ends;
+      Paths      : in out Diagram_Calls.All_Paths;
+      Path_Nodes : in out Diagram_Calls.All_Path_Nodes;
+      Wire_Of    : in out All_Words;
+      Hidden     : in out Diagram_Calls.All_Flags;
+      Sums       : in out Diagram_Calls.All_Sums;
+      Visible    : in out Diagram_Calls.All_Flags;
+      Drawn      : in out Diagram_Calls.All_Flags;
+      Parent     : in out All_Words;
+      Table      : in out Diagram_Calls.All_Meetings;
+      Cover_L    : in out Diagram_Calls.All_Heap_Items;
+      Icon_L     : in out Diagram_Calls.All_Heap_Items;
+      Furn_L     : in out Diagram_Calls.All_Heap_Items;
+      Shell_L    : in out Diagram_Calls.All_Heap_Items;
+      Segs       : in out Diagram_Calls.All_Segments;
+      Controls   : in out Graph_Calls.All_Controls;
+      Items      : in out All_Text_Rows;
+      Typed      : in out All_Words;
+      Data_Items : in out All_Words;
+      Bound      : in out All_Words;
+      Pane_Slots : in out Diagram_Calls.All_Pane_Slots;
+      Draw_Slots : in out Diagram_Calls.All_Draw_Slots;
+      Sort_Key   : in out All_Keys;
+      Draws      : in out Diagram_Calls.All_Draws;
+      Made       : in out Graph_Calls.Count_Slots;
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_graph";
 
 end Lw.Exports;

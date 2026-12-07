@@ -10,6 +10,8 @@ package Declared_Laws is
 
    procedure Link_Lists_Walked (C : in out Context);
 
+   procedure Vins_Directory (C : in out Context);
+
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 
 end Declared_Laws;

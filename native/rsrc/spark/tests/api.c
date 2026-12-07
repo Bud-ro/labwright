@@ -858,6 +858,21 @@ static void diagram_tables(void) {
     EXPECT(nr == 1 && cr[0].low == 5 && cr[0].low_bound == LW_BOUND_SINGLE && cr[0].text_form == LW_CASE_NUMBER);
     EXPECT(nk == 1 && k[0].object == 4 && k[0].kind == LW_CONSTANT_BOOLEAN && k[0].integer == 1 && k[0].by_type == 0 &&
            nw == 0);
+    uint32_t nn = 0, nt = 0, nwr = 0, ne = 0, ng = 0, nc = 0, np = 0;
+    const lw_node *nodes = lw_rows(d, LW_T_NODE, &nn);
+    lw_rows(d, LW_T_TERMINAL, &nt);
+    lw_rows(d, LW_T_WIRE, &nwr);
+    lw_rows(d, LW_T_WIRE_END, &ne);
+    lw_rows(d, LW_T_WIRE_SEGMENT, &ng);
+    lw_rows(d, LW_T_CONTROL, &nc);
+    lw_rows(d, LW_T_PANE_SLOT, &np);
+    EXPECT(nn == 2 && nodes[0].object == 1 && nodes[0].kind == LW_NODE_STRUCTURE && nodes[0].what == 0 &&
+           nodes[0].frame == LW_NONE && nodes[1].object == 4 && nodes[1].kind == LW_NODE_CONSTANT &&
+           nodes[1].what == 0 && nodes[1].frame == LW_NONE && nodes[1].terminals_count == 0);
+    EXPECT(nt == 0 && nwr == 0 && ne == 0 && ng == 0 && nc == 0 && np == 0);
+    uint32_t ndr = 1;
+    lw_rows(d, LW_T_DRAW, &ndr);
+    EXPECT(ndr == 0);
   }
   lw_release(d);
   free(img.p);
