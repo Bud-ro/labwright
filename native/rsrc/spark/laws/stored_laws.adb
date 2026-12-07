@@ -658,6 +658,11 @@ package body Stored_Laws is
       (Name => S ("gcdi_scopes_nest"),
        Statement => S ("every GCDI section is a count and that many records, each a lead byte of 1, 2 or 3 and, unless the lead is 3, a word, to its end; the records led by 2 and 3 nest as opening and closing brackets"),
        Needs => Tables ([T_Section, T_Number_Block, T_Number_Record]), Check => Declared_Laws.Gcdi_Scopes_Nest'Access,
+       others => <>),
+      (Name => S ("first_digests_of_nothing"),
+       Statement => S ("the number of digest sections and save records of each tag whose first digest is the MD5 digest of no bytes equals the pinned table"),
+       Needs => Tables ([T_Section, T_Digest, T_Save_Record]), Check => Declared_Laws.First_Digests_Of_Nothing'Access,
+       Key => Fourcc_Key, Pins => S (Declared_Laws.Pins_First_Digests_Of_Nothing),
        others => <>));
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws

@@ -140,7 +140,10 @@ begin
    Field (22, 0, "section", X_22.Section'Position, X_22.Section'Size);
    Field (22, 1, "form", X_22.Form'Position, X_22.Form'Size);
    Field (22, 2, "version", X_22.Version'Position, X_22.Version'Size);
-   Field (22, 3, "digests", X_22.Digests'Position, X_22.Digests'Size);
+   Field (22, 3, "digest", X_22.Digest'Position, X_22.Digest'Size);
+   Field (22, 4, "second", X_22.Second'Position, X_22.Second'Size);
+   Field (22, 5, "third", X_22.Third'Position, X_22.Third'Size);
+   Field (22, 6, "rest", X_22.Rest'Position, X_22.Rest'Size);
    Size (23, X_23'Size);
    Field (23, 0, "section", X_23.Section'Position, X_23.Section'Size);
    Field (23, 1, "version", X_23.Version'Position, X_23.Version'Size);
@@ -171,7 +174,8 @@ begin
    Field (24, 18, "unknown40", X_24.Unknown40'Position, X_24.Unknown40'Size);
    Field (24, 19, "unknown52", X_24.Unknown52'Position, X_24.Unknown52'Size);
    Field (24, 20, "unknown80", X_24.Unknown80'Position, X_24.Unknown80'Size);
-   Field (24, 21, "tail", X_24.Tail'Position, X_24.Tail'Size);
+   Field (24, 21, "digest96", X_24.Digest96'Position, X_24.Digest96'Size);
+   Field (24, 22, "tail", X_24.Tail'Position, X_24.Tail'Size);
    Size (25, X_25'Size);
    Field (25, 0, "section", X_25.Section'Position, X_25.Section'Size);
    Field (25, 1, "format_version", X_25.Format_Version'Position, X_25.Format_Version'Size);

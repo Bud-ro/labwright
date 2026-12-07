@@ -508,7 +508,10 @@
   F(lw_digest, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   E(lw_digest, form, LW_U32, 0, LW_NO_TABLE, lw_digest_form, "lw_digest_form") \
   F(lw_digest, version, LW_U32, 0, LW_NO_TABLE, "the version word") \
-  F(lw_digest, digests, LW_UNDECODED, 0, LW_NO_TABLE, "16-byte digests")
+  F(lw_digest, digest, LW_SPAN, 0, LW_NO_TABLE, "the first 16-byte digest") \
+  F(lw_digest, second, LW_SPAN, 0, LW_NO_TABLE, "the second 16-byte digest; empty when the section holds one") \
+  F(lw_digest, third, LW_SPAN, 0, LW_NO_TABLE, "the third 16-byte digest; empty when the section holds fewer") \
+  F(lw_digest, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the third digest")
 
 #define version_FIELDS(F, N, R, E, P) \
   F(lw_version, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -541,7 +544,8 @@
   F(lw_save_record, unknown40, LW_UNDECODED, 0, LW_NO_TABLE, "12 bytes") \
   F(lw_save_record, unknown52, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
   F(lw_save_record, unknown80, LW_UNDECODED, 0, LW_NO_TABLE, "16 bytes") \
-  F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the first 96 bytes")
+  F(lw_save_record, digest96, LW_SPAN, 0, LW_NO_TABLE, "the 16-byte digest at offset 96; empty when the record ends there") \
+  F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows that digest")
 
 #define history_FIELDS(F, N, R, E, P) \
   F(lw_history, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -741,9 +745,9 @@ TABLE(link_part, lw_link_part, 28)
 TABLE(text_block, lw_text_block, 48)
 TABLE(number_block, lw_number_block, 36)
 TABLE(number_record, lw_number_record, 12)
-TABLE(digest, lw_digest, 20)
+TABLE(digest, lw_digest, 44)
 TABLE(version, lw_version, 36)
-TABLE(save_record, lw_save_record, 88)
+TABLE(save_record, lw_save_record, 96)
 TABLE(history, lw_history, 52)
 TABLE(font_table, lw_font_table, 28)
 TABLE(font, lw_font, 24)

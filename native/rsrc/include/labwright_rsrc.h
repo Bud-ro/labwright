@@ -626,12 +626,15 @@ typedef enum lw_digest_form {
   LW_DIGEST_VERSIONED     /* a little-endian u32 version, then the digests */
 } lw_digest_form;
 
-/* A section of 16-byte digests whose derivation is not known. */
+/* A section of 16-byte digests whose inputs are not known. */
 typedef struct lw_digest {
   uint32_t section;       /* row of LW_T_SECTION */
   uint32_t form;          /* lw_digest_form */
   uint32_t version;       /* LW_DIGEST_VERSIONED: the version word */
-  lw_span digests;        /* undecoded: one or more 16-byte digests */
+  lw_span digest;         /* the first 16-byte digest */
+  lw_span second;         /* the second 16-byte digest; empty when the section holds one */
+  lw_span third;          /* the third 16-byte digest; empty when the section holds fewer */
+  lw_span rest;           /* undecoded: what follows the third digest */
 } lw_digest;
 
 /* A version record. */
@@ -675,7 +678,8 @@ typedef struct lw_save_record {
   lw_span unknown40;      /* undecoded: 12 bytes */
   lw_span unknown52;      /* undecoded: 16 bytes */
   lw_span unknown80;      /* undecoded: 16 bytes */
-  lw_span tail;           /* undecoded: what follows the first 96 bytes */
+  lw_span digest96;       /* the 16-byte digest at offset 96, whose input is not known; empty when the record ends there */
+  lw_span tail;           /* undecoded: what follows that digest */
 } lw_save_record;
 
 /* The revision history record. Integers are big-endian in the file. */

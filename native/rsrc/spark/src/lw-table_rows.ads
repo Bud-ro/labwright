@@ -83,7 +83,10 @@ is
       Section : U32;
       Form    : U32;
       Version : U32;
-      Digests : Span;
+      Digest  : Span;
+      Second  : Span;
+      Third   : Span;
+      Rest    : Span;
    end record with
      Convention => C;
 
@@ -91,7 +94,10 @@ is
       Section at 0 range 0 .. 31;
       Form    at 4 range 0 .. 31;
       Version at 8 range 0 .. 31;
-      Digests at 12 range 0 .. 63;
+      Digest  at 12 range 0 .. 63;
+      Second  at 20 range 0 .. 63;
+      Third   at 28 range 0 .. 63;
+      Rest    at 36 range 0 .. 63;
    end record;
 
    type Digest_Row_Array is array (Index range <>) of Digest_Row;
@@ -141,6 +147,7 @@ is
       Unknown40          : Span;
       Unknown52          : Span;
       Unknown80          : Span;
+      Digest96           : Span;
       Tail               : Span;
    end record with
      Convention => C;
@@ -167,7 +174,8 @@ is
       Unknown40          at 56 range 0 .. 63;
       Unknown52          at 64 range 0 .. 63;
       Unknown80          at 72 range 0 .. 63;
-      Tail               at 80 range 0 .. 63;
+      Digest96           at 80 range 0 .. 63;
+      Tail               at 88 range 0 .. 63;
    end record;
 
    type Save_Record_Row_Array is array (Index range <>) of Save_Record_Row;

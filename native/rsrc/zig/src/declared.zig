@@ -95,7 +95,7 @@ const Repeat = struct { counter: Count, per: u32 = 1, stride: usize = 0 };
 
 const Group = struct { table: Table, first: []const u8, count: []const u8, repeat: Repeat, element: Layout };
 
-const Kind = enum { int, bytes, rest, pascal, counted, magic, zeros, slack, again, tail_length, group };
+const Kind = enum { int, bytes, maybe, rest, pascal, counted, magic, zeros, slack, again, tail_length, group };
 
 const Field = struct {
     kind: Kind,
@@ -120,11 +120,11 @@ fn ints(comptime i: Int, comptime names: []const []const u8) [names.len]Field {
 fn bytes(comptime name: []const u8, comptime len: usize) Field {
     return .{ .kind = .bytes, .name = name, .len = len };
 }
+fn maybe(comptime name: []const u8, comptime len: usize) Field {
+    return .{ .kind = .maybe, .name = name, .len = len };
+}
 fn rest(comptime name: []const u8) Field {
     return .{ .kind = .rest, .name = name };
-}
-fn units(comptime name: []const u8, comptime len: usize) Field {
-    return .{ .kind = .rest, .name = name, .len = len };
 }
 fn pascal(comptime name: []const u8) Field {
     return .{ .kind = .pascal, .name = name };
@@ -180,10 +180,12 @@ fn numberLayout(comptime f: NumberForm) Layout {
 
 const cout_layout: Layout = &.{ many(.word, "words", .{ .counter = .{ .fixed = cout_words } }, word32), rest("rest") };
 
+const digests = [_]Field{ bytes("digest", digest_len), maybe("second", digest_len), maybe("third", digest_len), rest("rest") };
+
 fn digestLayout(comptime f: DigestForm) Layout {
     return switch (f) {
-        .plain => &.{units("digests", digest_len)},
-        .versioned => &.{ int(.le32, "version"), units("digests", digest_len) },
+        .plain => &digests,
+        .versioned => &([_]Field{int(.le32, "version")} ++ digests),
         _ => unreachable,
     };
 }
@@ -197,7 +199,7 @@ const layouts = struct {
         [_]Field{ int(.be32, "execution_system"), bytes("unknown40", 12), bytes("unknown52", 16) } ++
         ints(.be32, &.{ "front_panel_grid", "block_diagram_grid" }) ++
         ints(.be16, &.{ "region", "control_style" }) ++
-        [_]Field{ bytes("unknown80", 16), rest("tail") });
+        [_]Field{ bytes("unknown80", 16), maybe("digest96", digest_len), rest("tail") });
     const history: Layout = &(ints(.be32, &.{ "format_version", "flags", "revision", "reserved12" }) ++
         [_]Field{bytes("unknown16", word)} ++
         ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
@@ -309,6 +311,7 @@ fn read(comptime layout: Layout, r: *R, b: *Builder, row: anytype) Error!void {
     inline for (layout) |f| switch (f.kind) {
         .int => @field(row, f.name) = store(@TypeOf(@field(row, f.name)), try r.int(f.int)),
         .bytes => @field(row, f.name) = try r.span(f.len),
+        .maybe => @field(row, f.name) = try r.span(if (r.left() >= f.len) f.len else 0),
         .rest => {
             if (f.len != 0 and (r.left() == 0 or r.left() % f.len != 0)) return error.Fault;
             @field(row, f.name) = r.rest();
@@ -683,6 +686,11 @@ const W = struct {
             switch (f.kind) {
                 .int => try w.int(f.int, @field(row, f.name)),
                 .bytes, .rest => try w.span(@field(row, f.name)),
+                .maybe => {
+                    const s = @field(row, f.name);
+                    if (s.len != 0 and s.len != f.len) return error.Invalid;
+                    try w.span(s);
+                },
                 .pascal => try w.pascal(@field(row, f.name)),
                 .counted => try w.counted(@field(row, f.name)),
                 .magic => try w.bytes(f.magic),
@@ -712,7 +720,7 @@ const W = struct {
                 },
             }
             switch (f.kind) {
-                .int, .bytes, .rest, .pascal, .counted => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at),
+                .int, .bytes, .maybe, .rest, .pascal, .counted => if (f.extent and comptime marksFields(t)) try w.out.markField(t, index, f.name, at),
                 else => {},
             }
         }

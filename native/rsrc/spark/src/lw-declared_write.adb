@@ -68,7 +68,7 @@ package body Lw.Declared_Write is
       P : Place := (0, 0);
       V : Span;
    begin
-      if Fd.K in Int | Fixed_Bytes | Rest | Pascal | Counted | Slack | Again then
+      if Fd.K in Int | Fixed_Bytes | Optional_Bytes | Rest | Pascal | Counted | Slack | Again then
          if Fd.Slot >= Ps.Count then
             S.Ok := False;
             return;
@@ -84,7 +84,7 @@ package body Lw.Declared_Write is
             else
                Put_Int (Target, S, Fd.C, Get (Image, P));
             end if;
-         when Fixed_Bytes | Rest | Pascal | Counted =>
+         when Fixed_Bytes | Optional_Bytes | Rest | Pascal | Counted =>
             if P.Size /= Span_Size or else not Fits (Max_Row, P.Offset, Span_Size) then
                S.Ok := False;
                return;
@@ -96,6 +96,9 @@ package body Lw.Declared_Write is
                   return;
                end if;
                Put (Target, S, U8 (V.Len));
+            elsif Fd.K = Optional_Bytes and then V.Len /= 0 and then Big (V.Len) /= Fd.Len then
+               S.Ok := False;
+               return;
             elsif Fd.K = Counted then
                Put_Int (Target, S, Be32, V.Len);
             end if;

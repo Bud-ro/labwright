@@ -11,7 +11,8 @@ is
 
    function Little (C : Coding) return Boolean is (C in Le16 | Le32);
 
-   type Kind is (Int, Fixed_Bytes, Rest, Pascal, Counted, Magic, Zeros, Slack, Again, Tail_Length, Group);
+   type Kind is
+     (Int, Fixed_Bytes, Optional_Bytes, Rest, Pascal, Counted, Magic, Zeros, Slack, Again, Tail_Length, Group);
 
    type Counter is (Prefix, Fixed, Fit, Until_End);
 
@@ -61,7 +62,8 @@ is
    function Int (C : Coding; Slot : Natural) return Field is ((K => Int, C => C, Slot => Slot, others => <>));
    function Span_Of (Slot : Natural; Len : Measure) return Field is ((K => Fixed_Bytes, Slot => Slot, Len => Len, others => <>));
    function Rest_Of (Slot : Natural) return Field is ((K => Rest, Slot => Slot, others => <>));
-   function Units (Slot : Natural; Len : Measure) return Field is ((K => Rest, Slot => Slot, Len => Len, others => <>));
+   function Maybe_Of (Slot : Natural; Len : Measure) return Field is
+     ((K => Optional_Bytes, Slot => Slot, Len => Len, others => <>));
    function Pascal_Of (Slot : Natural) return Field is ((K => Pascal, Slot => Slot, others => <>));
    function Counted_Of (Slot : Natural) return Field is ((K => Counted, Slot => Slot, others => <>));
    function Magic_Of (M : U32) return Field is ((K => Magic, Magic => M, others => <>));
@@ -141,7 +143,8 @@ is
 
    function Marks_Fields (T : Table_Id) return Boolean is (T not in T_Text | T_Word | T_Picture | T_Picture_Chunk | T_Tag_Entry);
 
-   function Marks_Field (F : Field) return Boolean is (F.Marked and then F.K in Int | Fixed_Bytes | Rest | Pascal | Counted);
+   function Marks_Field (F : Field) return Boolean is
+     (F.Marked and then F.K in Int | Fixed_Bytes | Optional_Bytes | Rest | Pascal | Counted);
 
    function Fields (L : Layout) return Description;
 

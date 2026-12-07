@@ -170,7 +170,7 @@ package body Lw.Declared_Read is
       Count : Big;
       P     : Place := (0, 0);
    begin
-      if Fd.K in Int | Fixed_Bytes | Rest | Pascal | Counted | Slack | Again then
+      if Fd.K in Int | Fixed_Bytes | Optional_Bytes | Rest | Pascal | Counted | Slack | Again then
          if Fd.Slot >= Ps.Count then
             R.Ok := False;
             return;
@@ -192,9 +192,11 @@ package body Lw.Declared_Read is
             if not Readable (P) or else Value /= Get (Image, P) then
                R.Ok := False;
             end if;
-         when Fixed_Bytes | Rest | Pascal | Counted =>
+         when Fixed_Bytes | Optional_Bytes | Rest | Pascal | Counted =>
             if Fd.K = Fixed_Bytes then
                Count := Fd.Len;
+            elsif Fd.K = Optional_Bytes then
+               Count := (if Left (R) >= Fd.Len then Fd.Len else 0);
             elsif Fd.K = Rest then
                Count := Left (R);
                if Fd.Len /= 0 and then (Count = 0 or else Count mod Fd.Len /= 0) then

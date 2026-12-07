@@ -97,7 +97,7 @@ is
              when others => (Undecoded_Field, 0, T_Number_Block)),
         when T_Digest =>
           (case K is
-             when 1 => (Undecoded_Field, 12, T_Digest),
+             when 1 => (Undecoded_Field, 36, T_Digest),
              when others => (Undecoded_Field, 0, T_Digest)),
         when T_Version =>
           (case K is
@@ -108,7 +108,7 @@ is
              when 1 => (Undecoded_Field, 56, T_Save_Record),
              when 2 => (Undecoded_Field, 64, T_Save_Record),
              when 3 => (Undecoded_Field, 72, T_Save_Record),
-             when 4 => (Undecoded_Field, 80, T_Save_Record),
+             when 4 => (Undecoded_Field, 88, T_Save_Record),
              when others => (Undecoded_Field, 0, T_Save_Record)),
         when T_History =>
           (case K is

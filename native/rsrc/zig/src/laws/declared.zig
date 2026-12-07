@@ -150,6 +150,18 @@ fn gcdiScopesNest(ctx: *Ctx) void {
     }
 }
 
+const md5_of_nothing = [_]u8{ 0xd4, 0x1d, 0x8c, 0xd9, 0x8f, 0x00, 0xb2, 0x04, 0xe9, 0x80, 0x09, 0x98, 0xec, 0xf8, 0x42, 0x7e };
+
+fn firstDigestsOfNothing(ctx: *Ctx) void {
+    const sections = ctx.rows(.section);
+    for (ctx.rows(.digest)) |d| {
+        if (std.mem.eql(u8, ctx.bytes(d.digest), &md5_of_nothing)) ctx.count(sections[d.section].tag, 1);
+    }
+    for (ctx.rows(.save_record)) |s| {
+        if (std.mem.eql(u8, ctx.bytes(s.digest96), &md5_of_nothing)) ctx.count(sections[s.section].tag, 1);
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -173,6 +185,10 @@ pub const laws = [_]law.Law{
     .{ .name = "link_kinds_catalogued", .statement = "every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table", .needs = &.{ .link, .link_kind }, .check = linkKindsCatalogued, .key = .fourcc, .pins = &.{} },
     .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
     .{ .name = "gcdi_scopes_nest", .statement = "every GCDI section is a count and that many records, each a lead byte of 1, 2 or 3 and, unless the lead is 3, a word, to its end; the records led by 2 and 3 nest as opening and closing brackets", .needs = &.{ .section, .number_block, .number_record }, .check = gcdiScopesNest },
+    .{ .name = "first_digests_of_nothing", .statement = "the number of digest sections and save records of each tag whose first digest is the MD5 digest of no bytes equals the pinned table", .needs = &.{ .section, .digest, .save_record }, .check = firstDigestsOfNothing, .key = .fourcc, .pins = &.{
+        .{ .key = "BDPW", .count = 9200 },
+        .{ .key = "LVSR", .count = 10146 },
+    } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
         .{ .key = "BDHP", .count = 1 },

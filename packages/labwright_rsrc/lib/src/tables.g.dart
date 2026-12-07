@@ -1339,13 +1339,13 @@ enum LwTable {
   numberRecords(LwLayer.stored, 12),
 
   /// One per digest section.
-  digests(LwLayer.stored, 20),
+  digests(LwLayer.stored, 44),
 
   /// One per vers section.
   versions(LwLayer.stored, 36),
 
   /// One per LVSR section.
-  saveRecords(LwLayer.stored, 88),
+  saveRecords(LwLayer.stored, 96),
 
   /// One per HIST section.
   histories(LwLayer.stored, 52),
@@ -5291,32 +5291,44 @@ final class LwDigestRows extends LwRows {
   LwDigestRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 20;
+  static const int rowSize = 44;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.digests;
   @override
-  List<String> get fieldNames => const ['section', 'form', 'version', 'digests'];
+  List<String> get fieldNames => const ['section', 'form', 'version', 'digest', 'second', 'third', 'rest'];
   LwDigest operator [](int i) => LwDigest._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 5];
+  int section(int i) => _u32[i * 11];
 
   /// Values: [LwDigestForm].
-  int form(int i) => _u32[i * 5 + 1];
+  int form(int i) => _u32[i * 11 + 1];
 
   /// The version word.
-  int version(int i) => _u32[i * 5 + 2];
+  int version(int i) => _u32[i * 11 + 2];
 
-  /// 16-byte digests.
-  LwSpan digests(int i) => LwSpan(_u32[i * 5 + 3] << _wordBits | _u32[i * 5 + 4]);
+  /// The first 16-byte digest.
+  LwSpan digest(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
+
+  /// The second 16-byte digest; empty when the section holds one.
+  LwSpan second(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
+
+  /// The third 16-byte digest; empty when the section holds fewer.
+  LwSpan third(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
+
+  /// What follows the third digest.
+  LwSpan rest(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
     1 => form(i),
     2 => version(i),
-    3 => digests(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
+    3 => digest(i),
+    4 => second(i),
+    5 => third(i),
+    6 => rest(i),
+    _ => throw RangeError.range(f, 0, 6, 'f'),
   };
 }
 
@@ -5338,8 +5350,17 @@ extension type const LwDigest._((LwDigestRows, int) _r) {
   /// The version word.
   int get version => _r.$1.version(_r.$2);
 
-  /// 16-byte digests.
-  LwSpan get digests => _r.$1.digests(_r.$2);
+  /// The first 16-byte digest.
+  LwSpan get digest => _r.$1.digest(_r.$2);
+
+  /// The second 16-byte digest; empty when the section holds one.
+  LwSpan get second => _r.$1.second(_r.$2);
+
+  /// The third 16-byte digest; empty when the section holds fewer.
+  LwSpan get third => _r.$1.third(_r.$2);
+
+  /// What follows the third digest.
+  LwSpan get rest => _r.$1.rest(_r.$2);
 }
 
 /// Rows of [LwDigestRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -5351,12 +5372,27 @@ final class LwDigestBuilder extends LwDigestRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 5] = value;
-  void setForm(int i, int value) => _u32[i * 5 + 1] = value;
-  void setVersion(int i, int value) => _u32[i * 5 + 2] = value;
-  void setDigests(int i, LwSpan value) {
-    _u32[i * 5 + 3] = value.at;
-    _u32[i * 5 + 4] = value.len;
+  void setSection(int i, int value) => _u32[i * 11] = value;
+  void setForm(int i, int value) => _u32[i * 11 + 1] = value;
+  void setVersion(int i, int value) => _u32[i * 11 + 2] = value;
+  void setDigest(int i, LwSpan value) {
+    _u32[i * 11 + 3] = value.at;
+    _u32[i * 11 + 4] = value.len;
+  }
+
+  void setSecond(int i, LwSpan value) {
+    _u32[i * 11 + 5] = value.at;
+    _u32[i * 11 + 6] = value.len;
+  }
+
+  void setThird(int i, LwSpan value) {
+    _u32[i * 11 + 7] = value.at;
+    _u32[i * 11 + 8] = value.len;
+  }
+
+  void setRest(int i, LwSpan value) {
+    _u32[i * 11 + 9] = value.at;
+    _u32[i * 11 + 10] = value.len;
   }
 }
 
@@ -5485,7 +5521,7 @@ final class LwSaveRecordRows extends LwRows {
       _i32 = _i32Of(rows.bytes),
       _u16 = _u16Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 88;
+  static const int rowSize = 96;
   final Uint32List _u32;
   final Int32List _i32;
   final Uint16List _u16;
@@ -5514,75 +5550,79 @@ final class LwSaveRecordRows extends LwRows {
     'unknown40',
     'unknown52',
     'unknown80',
+    'digest96',
     'tail',
   ];
   LwSaveRecord operator [](int i) => LwSaveRecord._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 22];
+  int section(int i) => _u32[i * 24];
 
   /// The saving version.
-  int version(int i) => _u32[i * 22 + 1];
+  int version(int i) => _u32[i * 24 + 1];
 
   /// Values: [LwSaveStatus].
-  int statusFlags(int i) => _u32[i * 22 + 2];
+  int statusFlags(int i) => _u32[i * 24 + 2];
 
   /// Option bits.
-  int optionFlags(int i) => _u32[i * 22 + 3];
+  int optionFlags(int i) => _u32[i * 24 + 3];
 
   /// Further option bits.
-  int flags12(int i) => _u32[i * 22 + 4];
+  int flags12(int i) => _u32[i * 24 + 4];
 
   /// State bits.
-  int stateFlags(int i) => _u32[i * 22 + 5];
+  int stateFlags(int i) => _u32[i * 24 + 5];
 
   /// Role not known.
-  int unknown28(int i) => _u32[i * 22 + 6];
+  int unknown28(int i) => _u32[i * 24 + 6];
 
   /// The execution system.
-  int executionSystem(int i) => _i32[i * 22 + 7];
+  int executionSystem(int i) => _i32[i * 24 + 7];
 
   /// Grid size.
-  int frontPanelGrid(int i) => _u32[i * 22 + 8];
+  int frontPanelGrid(int i) => _u32[i * 24 + 8];
 
   /// Grid size.
-  int blockDiagramGrid(int i) => _u32[i * 22 + 9];
+  int blockDiagramGrid(int i) => _u32[i * 24 + 9];
 
   /// Role not known.
-  int unknown16(int i) => _u16[i * 44 + 20];
+  int unknown16(int i) => _u16[i * 48 + 20];
 
   /// Window bits.
-  int windowFlags(int i) => _u16[i * 44 + 21];
+  int windowFlags(int i) => _u16[i * 48 + 21];
 
   /// Hidden button bits.
-  int hiddenButtons(int i) => _u16[i * 44 + 22];
+  int hiddenButtons(int i) => _u16[i * 48 + 22];
 
   /// Front panel bits.
-  int frontPanelFlags(int i) => _u16[i * 44 + 23];
+  int frontPanelFlags(int i) => _u16[i * 48 + 23];
 
   /// Execution priority.
-  int priority(int i) => _u16[i * 44 + 24];
+  int priority(int i) => _u16[i * 48 + 24];
 
   /// Kind of VI.
-  int viType(int i) => _u16[i * 44 + 25];
+  int viType(int i) => _u16[i * 48 + 25];
 
   /// The region code of the saving LabVIEW, as the version section of id 4 gives it.
-  int region(int i) => _u16[i * 44 + 26];
+  int region(int i) => _u16[i * 48 + 26];
 
   /// Style of new controls.
-  int controlStyle(int i) => _u16[i * 44 + 27];
+  int controlStyle(int i) => _u16[i * 48 + 27];
 
   /// 12 bytes.
-  LwSpan unknown40(int i) => LwSpan(_u32[i * 22 + 14] << _wordBits | _u32[i * 22 + 15]);
+  LwSpan unknown40(int i) => LwSpan(_u32[i * 24 + 14] << _wordBits | _u32[i * 24 + 15]);
 
   /// 16 bytes.
-  LwSpan unknown52(int i) => LwSpan(_u32[i * 22 + 16] << _wordBits | _u32[i * 22 + 17]);
+  LwSpan unknown52(int i) => LwSpan(_u32[i * 24 + 16] << _wordBits | _u32[i * 24 + 17]);
 
   /// 16 bytes.
-  LwSpan unknown80(int i) => LwSpan(_u32[i * 22 + 18] << _wordBits | _u32[i * 22 + 19]);
+  LwSpan unknown80(int i) => LwSpan(_u32[i * 24 + 18] << _wordBits | _u32[i * 24 + 19]);
 
-  /// What follows the first 96 bytes.
-  LwSpan tail(int i) => LwSpan(_u32[i * 22 + 20] << _wordBits | _u32[i * 22 + 21]);
+  /// The 16-byte digest at offset 96; empty when the record ends there.
+  LwSpan digest96(int i) => LwSpan(_u32[i * 24 + 20] << _wordBits | _u32[i * 24 + 21]);
+
+  /// What follows that digest.
+  LwSpan tail(int i) => LwSpan(_u32[i * 24 + 22] << _wordBits | _u32[i * 24 + 23]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -5606,8 +5646,9 @@ final class LwSaveRecordRows extends LwRows {
     18 => unknown40(i),
     19 => unknown52(i),
     20 => unknown80(i),
-    21 => tail(i),
-    _ => throw RangeError.range(f, 0, 21, 'f'),
+    21 => digest96(i),
+    22 => tail(i),
+    _ => throw RangeError.range(f, 0, 22, 'f'),
   };
 }
 
@@ -5683,7 +5724,10 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   /// 16 bytes.
   LwSpan get unknown80 => _r.$1.unknown80(_r.$2);
 
-  /// What follows the first 96 bytes.
+  /// The 16-byte digest at offset 96; empty when the record ends there.
+  LwSpan get digest96 => _r.$1.digest96(_r.$2);
+
+  /// What follows that digest.
   LwSpan get tail => _r.$1.tail(_r.$2);
 }
 
@@ -5696,42 +5740,47 @@ final class LwSaveRecordBuilder extends LwSaveRecordRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 22] = value;
-  void setVersion(int i, int value) => _u32[i * 22 + 1] = value;
-  void setStatusFlags(int i, int value) => _u32[i * 22 + 2] = value;
-  void setOptionFlags(int i, int value) => _u32[i * 22 + 3] = value;
-  void setFlags12(int i, int value) => _u32[i * 22 + 4] = value;
-  void setStateFlags(int i, int value) => _u32[i * 22 + 5] = value;
-  void setUnknown28(int i, int value) => _u32[i * 22 + 6] = value;
-  void setExecutionSystem(int i, int value) => _i32[i * 22 + 7] = value;
-  void setFrontPanelGrid(int i, int value) => _u32[i * 22 + 8] = value;
-  void setBlockDiagramGrid(int i, int value) => _u32[i * 22 + 9] = value;
-  void setUnknown16(int i, int value) => _u16[i * 44 + 20] = value;
-  void setWindowFlags(int i, int value) => _u16[i * 44 + 21] = value;
-  void setHiddenButtons(int i, int value) => _u16[i * 44 + 22] = value;
-  void setFrontPanelFlags(int i, int value) => _u16[i * 44 + 23] = value;
-  void setPriority(int i, int value) => _u16[i * 44 + 24] = value;
-  void setViType(int i, int value) => _u16[i * 44 + 25] = value;
-  void setRegion(int i, int value) => _u16[i * 44 + 26] = value;
-  void setControlStyle(int i, int value) => _u16[i * 44 + 27] = value;
+  void setSection(int i, int value) => _u32[i * 24] = value;
+  void setVersion(int i, int value) => _u32[i * 24 + 1] = value;
+  void setStatusFlags(int i, int value) => _u32[i * 24 + 2] = value;
+  void setOptionFlags(int i, int value) => _u32[i * 24 + 3] = value;
+  void setFlags12(int i, int value) => _u32[i * 24 + 4] = value;
+  void setStateFlags(int i, int value) => _u32[i * 24 + 5] = value;
+  void setUnknown28(int i, int value) => _u32[i * 24 + 6] = value;
+  void setExecutionSystem(int i, int value) => _i32[i * 24 + 7] = value;
+  void setFrontPanelGrid(int i, int value) => _u32[i * 24 + 8] = value;
+  void setBlockDiagramGrid(int i, int value) => _u32[i * 24 + 9] = value;
+  void setUnknown16(int i, int value) => _u16[i * 48 + 20] = value;
+  void setWindowFlags(int i, int value) => _u16[i * 48 + 21] = value;
+  void setHiddenButtons(int i, int value) => _u16[i * 48 + 22] = value;
+  void setFrontPanelFlags(int i, int value) => _u16[i * 48 + 23] = value;
+  void setPriority(int i, int value) => _u16[i * 48 + 24] = value;
+  void setViType(int i, int value) => _u16[i * 48 + 25] = value;
+  void setRegion(int i, int value) => _u16[i * 48 + 26] = value;
+  void setControlStyle(int i, int value) => _u16[i * 48 + 27] = value;
   void setUnknown40(int i, LwSpan value) {
-    _u32[i * 22 + 14] = value.at;
-    _u32[i * 22 + 15] = value.len;
+    _u32[i * 24 + 14] = value.at;
+    _u32[i * 24 + 15] = value.len;
   }
 
   void setUnknown52(int i, LwSpan value) {
-    _u32[i * 22 + 16] = value.at;
-    _u32[i * 22 + 17] = value.len;
+    _u32[i * 24 + 16] = value.at;
+    _u32[i * 24 + 17] = value.len;
   }
 
   void setUnknown80(int i, LwSpan value) {
-    _u32[i * 22 + 18] = value.at;
-    _u32[i * 22 + 19] = value.len;
+    _u32[i * 24 + 18] = value.at;
+    _u32[i * 24 + 19] = value.len;
+  }
+
+  void setDigest96(int i, LwSpan value) {
+    _u32[i * 24 + 20] = value.at;
+    _u32[i * 24 + 21] = value.len;
   }
 
   void setTail(int i, LwSpan value) {
-    _u32[i * 22 + 20] = value.at;
-    _u32[i * 22 + 21] = value.len;
+    _u32[i * 24 + 22] = value.at;
+    _u32[i * 24 + 23] = value.len;
   }
 }
 

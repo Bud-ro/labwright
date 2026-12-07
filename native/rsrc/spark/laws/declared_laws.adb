@@ -210,6 +210,40 @@ package body Declared_Laws is
       end loop;
    end Gcdi_Scopes_Nest;
 
+   package Digests is new Rows_Of (Digest_Row, T_Digest);
+   package Save_Records is new Rows_Of (Save_Record_Row, T_Save_Record);
+
+   type Digest_Bytes is array (1 .. 16) of U8;
+
+   Md5_Of_Nothing : constant Digest_Bytes :=
+     [16#d4#, 16#1d#, 16#8c#, 16#d9#, 16#8f#, 16#00#, 16#b2#, 16#04#, 16#e9#, 16#80#, 16#09#, 16#98#, 16#ec#, 16#f8#,
+      16#42#, 16#7e#];
+
+   function Is_Nothing (C : Context; Content : Span) return Boolean is
+      Bytes : constant String := Text (C, Content);
+   begin
+      return Bytes'Length = Digest_Bytes'Length
+        and then (for all K in Digest_Bytes'Range => U8 (Character'Pos (Bytes (Bytes'First + K - 1))) = Md5_Of_Nothing (K));
+   end Is_Nothing;
+
+   procedure First_Digests_Of_Nothing (C : in out Context) is
+      Ns, Nd, Nv : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      D          : constant Digests.Row_Access := Digests.Get (C, Nd);
+      V          : constant Save_Records.Row_Access := Save_Records.Get (C, Nv);
+   begin
+      for I in 0 .. Row_Index'Base (Nd) - 1 loop
+         if Is_Nothing (C, D (I).Digest) then
+            Tally (C, U64 (S (Row_Index (D (I).Section)).Tag));
+         end if;
+      end loop;
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         if Is_Nothing (C, V (I).Digest96) then
+            Tally (C, U64 (S (Row_Index (V (I).Section)).Tag));
+         end if;
+      end loop;
+   end First_Digests_Of_Nothing;
+
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;
       Sections   : constant Byte_View_Access := Raw_Rows (C.Document, T_Section, Ns);
