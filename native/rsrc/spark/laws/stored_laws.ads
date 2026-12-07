@@ -33,15 +33,16 @@ package Stored_Laws is
    Pins_Type_Shapes : constant String :=
      "type_empty=100962;type_numeric=129362;type_enum=17676;type_string=98232;type_array=44060" &
      ";type_cluster=161913;type_function=48818;type_measure=1930;type_refnum=62845" &
-     ";type_pointer=1669;type_typedef=38846;type_poly=1164;type_tag=616;type_other=68977";
+     ";type_pointer=1669;type_typedef=38846;type_poly=1164;type_tag=616;type_other=65;type_block=6100" &
+     ";type_block_of=57869;type_holder=4769;type_map=141;type_unit=33";
    Pins_Labelled_Types : constant String :=
      "type_empty=72224;type_numeric=89902;type_enum=14441;type_string=81516;type_array=29385" &
      ";type_cluster=73922;type_measure=1761;type_refnum=51140;type_pointer=1;type_tag=329" &
-     ";type_other=692";
+     ";type_other=22;type_block=114;type_block_of=379;type_holder=23;type_map=128;type_unit=26";
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=723;deviation=40750;word=4642770;text=436260;heap=20134" &
+     "file=10217;section=392511;opaque=723;deviation=40750;word=4643224;text=436260;heap=20134" &
      ";record=44769769;item=6318197;type_pool=34548;type=777070;type_map=10818" &
      ";type_map_entry=567037;heap_types=10147;data_space=5530;data_slot=64432;link_list=35969" &
      ";link=107371;link_part=883399;text_block=18905;number_block=88421;number_record=432175;digest=23460" &
@@ -54,7 +55,16 @@ package Stored_Laws is
      ";type_member=1552458;pane_slot=121925;summary=10217;utf8_text=4346;coverage=392511;object_text=456984" &
      ";label=525337;text_run=167553";
    Pins_Catalogue_Rows : constant String :=
-     "tag=113;class=246;attribute=169;type_code=56;link_kind=52;refnum_kind=29;measure_flavour=19" &
-     ";primitive=228;primitive_terminal=1717;rule=26;enum=413";
+     "tag=113;class=246;attribute=169;type_code=58;link_kind=52;refnum_kind=29;measure_flavour=19" &
+     ";primitive=228;primitive_terminal=1717;rule=26;enum=418";
+   Pins_Held_Type_Codes : constant String :=
+     "0x6270=4413;0x6300=1808;0x6302=541;0x6303=5353;0x6304=27;0x6305=108;0x6306=87;0x6307=1035;0x6308=48" &
+     ";0x6309=35;0x630a=2209;0x630b=16;0x630d=12;0x6315=1;0x6316=152;0x6317=20;0x631a=17;0x6321=2882" &
+     ";0x6330=3571;0x6332=945;0x6333=121;0x6337=492;0x6340=555;0x6350=435;0x6353=466;0x6354=97;0x6360=7" &
+     ";0x6363=3;0x6364=21;0x6370=1769;0x6374=1;0x6380=17;0x63f0=1597;0x63f1=3453;0x63f2=239;0x6403=14765" &
+     ";0x6405=6215;0x6450=7290;0x6463=835;0x6480=596;0x6483=28;0x6580=331;0x7303=3;0x7308=1;0x7330=8" &
+     ";0x7332=11;0x7370=2";
+   Pins_Type_Index_Counts : constant String :=
+     "0x1a01=13;0x1a02=1;0x1a03=3;0x1a04=15;0x1b02=1;0x7402=141";
 
 end Stored_Laws;

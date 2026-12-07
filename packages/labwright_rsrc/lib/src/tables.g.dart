@@ -240,7 +240,22 @@ enum LwTypeShape {
   typeTag(12),
 
   /// Rest: the whole body.
-  typeOther(13);
+  typeOther(13),
+
+  /// A: the size of its value in bytes, as the data-space walk reads it.
+  typeBlock(14),
+
+  /// A: type index of the type it holds. b: the word before that index, which the data-space walk reads as the size in bytes of an aligned block's value and as the number of elements of a repeated block's.
+  typeBlockOf(15),
+
+  /// A: type index of the type it holds.
+  typeHolder(16),
+
+  /// Words: type index of each type it holds.
+  typeMap(17),
+
+  /// A: the property byte (not in the inline grammar). words: two half-words per unit, as stored, whose roles are not established.
+  typeUnit(18);
 
   const LwTypeShape(this.value);
   final int value;
@@ -2051,6 +2066,12 @@ abstract final class LwTypeCodes {
 
   /// typed_refnum
   static const int typedRefnum = 113;
+
+  /// set
+  static const int set = 115;
+
+  /// map
+  static const int map = 116;
 
   /// ptr
   static const int ptr = 128;

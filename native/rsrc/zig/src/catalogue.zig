@@ -185,6 +185,8 @@ pub const type_code_entries = [_]pool.Entry(rows.TypeCode){
     code(.alignment_marker),
     code(.refnum),
     code(.typed_refnum),
+    code(.set),
+    code(.map),
     code(.ptr),
     code(.ptr_to),
     code(.function),

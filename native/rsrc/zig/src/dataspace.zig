@@ -96,8 +96,6 @@ const width = struct {
 const path_magic = "PTH";
 const path_first_form = '0';
 const path_last_form = '2';
-const block_size_at = 0;
-const block_client_at = 4;
 const class_name_pad = 4;
 const dimension_mask = 0x7fffffff;
 const max_depth = 64;
@@ -251,23 +249,20 @@ const Walk = struct {
                 if (t.b >= w.b.type.items.len) return w.fail(at);
                 return w.valueEnd(scope, t.b, at, depth + 1);
             },
-            .other => {
-                const rest = w.b.pool.items[t.rest.at..][0..t.rest.len];
-                switch (code) {
-                    .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => return w.fixed(at, scalarWidth(t.code)),
-                    .void_block, .alignment_marker => return at,
-                    .fixed_point => return w.fixed(at, width.fixed_point),
-                    .block, .aligned_block => {
-                        if (rest.len < block_client_at) return w.fail(at);
-                        return w.fixed(at, be32(rest, block_size_at));
-                    },
-                    .repeated_block => {
-                        if (rest.len < block_client_at + 2) return w.fail(at);
-                        const client = try w.member(scope, be16(rest, block_client_at), at);
-                        return w.repeated(scope, client, be32(rest, block_size_at), at, depth + 1);
-                    },
-                    else => return w.fail(at),
-                }
+            .unit => return w.fixed(at, scalarWidth(t.code)),
+            .block => return w.fixed(at, t.a),
+            .block_of => switch (code) {
+                .aligned_block => return w.fixed(at, t.b),
+                .repeated_block => return w.repeated(scope, try w.member(scope, t.a, at), t.b, at, depth + 1),
+                else => return w.fail(at),
+            },
+            .holder => switch (code) {
+                .void_block, .alignment_marker => return at,
+                else => return w.fail(at),
+            },
+            .other => switch (code) {
+                .fixed_point => return w.fixed(at, width.fixed_point),
+                else => return w.fail(at),
             },
             else => return w.fail(at),
         }

@@ -205,11 +205,15 @@ package body Stored_Laws is
                declare
                   Ty : constant Type_Row := T (I);
                begin
-                  if Shape_Is (Ty, Array_Shape) or else Shape_Is (Ty, Pointer) then
+                  if Shape_Is (Ty, Array_Shape) or else Shape_Is (Ty, Pointer) or else Shape_Is (Ty, Holder)
+                    or else Shape_Is (Ty, Block_Of)
+                  then
                      if Ty.A >= Size then
                         Fail (C, T_Type, U32 (I), "names type " & Img (U64 (Ty.A)) & " of " & Img (U64 (Size)));
                      end if;
-                  elsif Shape_Is (Ty, Cluster) or else Shape_Is (Ty, Func) or else Shape_Is (Ty, Refnum) then
+                  elsif Shape_Is (Ty, Cluster) or else Shape_Is (Ty, Func) or else Shape_Is (Ty, Refnum)
+                    or else Shape_Is (Ty, Map_Shape)
+                  then
                      for K in 0 .. Last (Ty.Words_Count) loop
                         if W (Row_Index (Ty.Words_First) + K).Value >= Size then
                            Fail (C, T_Type, U32 (I), "word " & Img (U64 (K)) & " names type " &
@@ -251,6 +255,38 @@ package body Stored_Laws is
          end if;
       end loop;
    end Typedef_Bases_Nested;
+
+   Held_Shift : constant := 2 ** 8;
+
+   procedure Held_Type_Codes (C : in out Context) is
+      Np, Nt : U32;
+      P      : constant Pools.Row_Access := Pools.Get (C, Np);
+      T      : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+   begin
+      for Pi in 0 .. Last (Np) loop
+         for I in Row_Index (P (Pi).Types_First) .. Row_Index (P (Pi).Types_First) + Last (P (Pi).Types_Count + P (Pi).Nested_Count) loop
+            if (Shape_Is (T (I), Holder) or else Shape_Is (T (I), Block_Of)) and then T (I).A < P (Pi).Types_Count then
+               Tally (C, U64 (T (I).Code) * Held_Shift + U64 (T (Row_Index (P (Pi).Types_First) + Row_Index (T (I).A)).Code));
+            end if;
+         end loop;
+      end loop;
+   end Held_Type_Codes;
+
+   procedure Type_Index_Counts (C : in out Context) is
+      N : U32;
+      T : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Map_Shape) then
+            Tally (C, U64 (T (K).Code) * Held_Shift + U64 (T (K).Words_Count));
+         elsif Shape_Is (T (K), Unit_Shape) then
+            if T (K).Words_Count mod 2 /= 0 then
+               Fail (C, T_Type, U32 (K), "a unit type of" & T (K).Words_Count'Image & " words");
+            end if;
+            Tally (C, U64 (T (K).Code) * Held_Shift + U64 (T (K).Words_Count / 2));
+         end if;
+      end loop;
+   end Type_Index_Counts;
 
    procedure Type_Shapes (C : in out Context) is
       N : U32;
@@ -610,6 +646,14 @@ package body Stored_Laws is
       (Name => S ("labelled_types"), Statement => S ("the number of labelled types of each shape equals the pinned table"),
        Needs => Tables ([T_Type]), Check => Labelled_Types'Access, Key => Enum_Key, Key_Enum => S ("lw_type_shape"),
        Pins => S (Pins_Labelled_Types), others => <>),
+      (Name => S ("held_type_codes"),
+       Statement => S ("the types of shape LW_TYPE_HOLDER or LW_TYPE_BLOCK_OF whose index names a type of their pool, by their code and the code of that type, equal the pinned table"),
+       Needs => Tables ([T_Type_Pool, T_Type]), Check => Held_Type_Codes'Access, Key => Hex_Key,
+       Pins => S (Pins_Held_Type_Codes), others => <>),
+      (Name => S ("type_index_counts"),
+       Statement => S ("every unit type holds two words per unit; the maps by code and number of type indices, and the unit types by code and number of units, equal the pinned table"),
+       Needs => Tables ([T_Type]), Check => Type_Index_Counts'Access, Key => Hex_Key,
+       Pins => S (Pins_Type_Index_Counts), others => <>),
       (Name => S ("enum_types_have_items"), Statement => S ("every enum type has items"),
        Needs => Tables ([T_Type]), Check => Enum_Types_Have_Items'Access, others => <>),
       (Name => S ("empty_compound_types"),

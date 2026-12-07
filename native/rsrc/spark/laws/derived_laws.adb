@@ -90,7 +90,8 @@ package body Derived_Laws is
 
    type Code_List is array (Positive range <>) of U8;
 
-   Families_Not_Known : constant Code_List := [16#54#, 16#80#, 16#83#, 16#f2#];
+   Families_Not_Known : constant Code_List :=
+     [16#54#, 16#60#, 16#62#, 16#63#, 16#64#, 16#65#, 16#73#, 16#74#, 16#80#, 16#83#, 16#f2#];
 
    Pins_Opaque_By_Tag : constant String :=
      "ADir=34;BDHP=1;BDHc=79;CPTM=1;DFDS=1;DSTM=1;FPHP=1;FPHc=79;FPRT=19;FPTS=34;GTMI=48" &
@@ -1183,7 +1184,7 @@ package body Derived_Laws is
      [(Name => S ("type_codes_catalogued"),
        Statement => S ("every type code that occurs has a catalogue row of the same shape; the uncatalogued codes equal the pinned table"),
        Needs => Tables ([T_Type, T_Type_Code]), Check => Type_Codes_Catalogued'Access, Key => Hex_Key,
-       Pins => S ("0x73=25;0x74=141"), others => <>),
+       Pins => S (""), others => <>),
       (Name => S ("refnum_kinds_catalogued"),
        Statement => S ("every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table"),
        Needs => Tables ([T_Type, T_Refnum_Kind, T_Measure_Flavour]), Check => Refnum_Kinds_Catalogued'Access,
@@ -1191,7 +1192,7 @@ package body Derived_Laws is
       (Name => S ("type_code_families"),
        Statement => S ("no catalogued type code of a known shape is of no family unless it is listed with the reason its family is not known, and no listed code has a family; the codes of no family equal the pinned table"),
        Needs => Tables ([T_Type_Code]), Finish => Type_Code_Families'Access, Key => Hex_Key,
-       Pins => S ("0x51=1;0x54=1;0x5e=1;0x60=1;0x61=1;0x62=1;0x63=1;0x64=1;0x65=1;0x80=1;0x83=1;0xf2=1;0xff=1"),
+       Pins => S ("0x51=1;0x54=1;0x5e=1;0x60=1;0x61=1;0x62=1;0x63=1;0x64=1;0x65=1;0x73=1;0x74=1;0x80=1;0x83=1;0xf2=1;0xff=1"),
        others => <>),
       (Name => S ("link_kinds_catalogued"),
        Statement => S ("every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table"),

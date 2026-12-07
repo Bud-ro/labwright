@@ -13,6 +13,7 @@ fn codeIs(code: ?u8, want: Code) bool {
 }
 
 const error_cluster_members = 3;
+const held_shift = 8;
 
 fn heapTypesDecoded(ctx: *Ctx) void {
     for (ctx.rows(.heap_types), 0..) |h, i| {
@@ -46,8 +47,8 @@ fn typeIndicesInPool(ctx: *Ctx) void {
         for (p.types_first..p.types_first + size + p.nested_count) |i| {
             const t = types[i];
             switch (t.shape) {
-                c.LW_TYPE_ARRAY, c.LW_TYPE_POINTER => if (t.a >= size) ctx.fail(.type, @intCast(i), "names type {d} of {d}", .{ t.a, size }),
-                c.LW_TYPE_CLUSTER, c.LW_TYPE_FUNCTION, c.LW_TYPE_REFNUM => for (words[t.words_first..][0..t.words_count], 0..) |w, k| {
+                c.LW_TYPE_ARRAY, c.LW_TYPE_POINTER, c.LW_TYPE_HOLDER, c.LW_TYPE_BLOCK_OF => if (t.a >= size) ctx.fail(.type, @intCast(i), "names type {d} of {d}", .{ t.a, size }),
+                c.LW_TYPE_CLUSTER, c.LW_TYPE_FUNCTION, c.LW_TYPE_REFNUM, c.LW_TYPE_MAP => for (words[t.words_first..][0..t.words_count], 0..) |w, k| {
                     if (w.value >= size) ctx.fail(.type, @intCast(i), "word {d} names type {d} of {d}", .{ k, w.value, size });
                 },
                 else => {},
@@ -149,6 +150,13 @@ const FamilyException = struct { code: u8, reason: []const u8 };
 
 const families_not_known = [_]FamilyException{
     .{ .code = 0x54, .reason = "timestamps, waveforms and digital data share the code; the flavour, a key of LW_T_MEASURE_FLAVOUR, says which" },
+    .{ .code = 0x60, .reason = "a block of bytes; what data it stands for is not yet decoded" },
+    .{ .code = 0x62, .reason = "a void block that holds a refnum type; what data it stands for is not yet decoded" },
+    .{ .code = 0x63, .reason = "an aligned block that holds another type; what data it stands for is not yet decoded" },
+    .{ .code = 0x64, .reason = "a repeated block that holds another type; what data it stands for is not yet decoded" },
+    .{ .code = 0x65, .reason = "an alignment marker that holds a pointer type; what data it stands for is not yet decoded" },
+    .{ .code = 0x73, .reason = "a set of the one type it holds; its values are not yet decoded" },
+    .{ .code = 0x74, .reason = "a map of the two types it holds; its values are not yet decoded" },
     .{ .code = 0x80, .reason = "a pointer of no stated target; what data it stands for is not yet decoded" },
     .{ .code = 0x83, .reason = "a pointer to a type of the pool; what data it stands for is not yet decoded" },
     .{ .code = 0xf2, .reason = "a polymorphic VI's selector; what data it stands for is not yet decoded" },
@@ -262,6 +270,30 @@ fn errorClustersFlagged(ctx: *Ctx) void {
     }
 }
 
+fn heldTypeCodes(ctx: *Ctx) void {
+    const types = ctx.rows(.type);
+    for (ctx.rows(.type_pool)) |p| {
+        for (types[p.types_first..][0 .. p.types_count + p.nested_count]) |t| {
+            if (t.shape != c.LW_TYPE_HOLDER and t.shape != c.LW_TYPE_BLOCK_OF) continue;
+            if (t.a >= p.types_count) continue;
+            ctx.count(@as(u64, t.code) << held_shift | types[p.types_first + t.a].code, 1);
+        }
+    }
+}
+
+fn typeIndexCounts(ctx: *Ctx) void {
+    for (ctx.rows(.type), 0..) |t, i| {
+        switch (t.shape) {
+            c.LW_TYPE_MAP => ctx.count(@as(u64, t.code) << held_shift | t.words_count, 1),
+            c.LW_TYPE_UNIT => {
+                if (t.words_count % 2 != 0) ctx.fail(.type, @intCast(i), "a unit type of {d} words", .{t.words_count});
+                ctx.count(@as(u64, t.code) << held_shift | t.words_count / 2, 1);
+            },
+            else => {},
+        }
+    }
+}
+
 fn refnumKindsCatalogued(ctx: *Ctx) void {
     const kinds = ctx.rows(.refnum_kind);
     const flavours = ctx.rows(.measure_flavour);
@@ -290,7 +322,12 @@ pub const laws = [_]law.Law{
         .{ .key = "type_typedef", .count = 38846 },
         .{ .key = "type_poly", .count = 1164 },
         .{ .key = "type_tag", .count = 616 },
-        .{ .key = "type_other", .count = 68977 },
+        .{ .key = "type_other", .count = 65 },
+        .{ .key = "type_block", .count = 6100 },
+        .{ .key = "type_block_of", .count = 57869 },
+        .{ .key = "type_holder", .count = 4769 },
+        .{ .key = "type_map", .count = 141 },
+        .{ .key = "type_unit", .count = 33 },
     } },
     .{ .name = "labelled_types", .statement = "the number of labelled types of each shape equals the pinned table", .needs = &.{.type}, .check = labelledTypes, .key = .enumeration, .key_enum = "lw_type_shape", .pins = &.{
         .{ .key = "type_empty", .count = 72224 },
@@ -303,16 +340,75 @@ pub const laws = [_]law.Law{
         .{ .key = "type_refnum", .count = 51140 },
         .{ .key = "type_pointer", .count = 1 },
         .{ .key = "type_tag", .count = 329 },
-        .{ .key = "type_other", .count = 692 },
+        .{ .key = "type_other", .count = 22 },
+        .{ .key = "type_block", .count = 114 },
+        .{ .key = "type_block_of", .count = 379 },
+        .{ .key = "type_holder", .count = 23 },
+        .{ .key = "type_map", .count = 128 },
+        .{ .key = "type_unit", .count = 26 },
     } },
     .{ .name = "enum_types_have_items", .statement = "every enum type has items", .needs = &.{.type}, .check = enumTypesHaveItems },
     .{ .name = "empty_compound_types", .statement = "the number of clusters and functions without members, enums without items and arrays without dimensions, by shape, equals the pinned table", .needs = &.{.type}, .check = emptyCompoundTypes, .key = .enumeration, .key_enum = "lw_type_shape", .pins = &.{
         .{ .key = "type_cluster", .count = 281 },
     } },
     .{ .name = "type_map_positions", .statement = "every type map entry names a top-level position of its pool, consecutive from the map's first", .needs = &.{ .type_map, .type_map_entry, .type_pool }, .check = typeMapPositions },
-    .{ .name = "type_codes_catalogued", .statement = "every type code that occurs has a catalogue row of the same shape; the uncatalogued codes equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCatalogued, .key = .hex, .pins = &.{
-        .{ .key = "0x73", .count = 25 },
-        .{ .key = "0x74", .count = 141 },
+    .{ .name = "type_codes_catalogued", .statement = "every type code that occurs has a catalogue row of the same shape; the uncatalogued codes equal the pinned table", .needs = &.{ .type, .type_code }, .check = typeCodesCatalogued, .key = .hex, .pins = &.{} },
+    .{ .name = "held_type_codes", .statement = "the types of shape LW_TYPE_HOLDER or LW_TYPE_BLOCK_OF whose index names a type of their pool, by their code and the code of that type, equal the pinned table", .needs = &.{ .type_pool, .type }, .check = heldTypeCodes, .key = .hex, .pins = &.{
+        .{ .key = "0x6270", .count = 4413 },
+        .{ .key = "0x6300", .count = 1808 },
+        .{ .key = "0x6302", .count = 541 },
+        .{ .key = "0x6303", .count = 5353 },
+        .{ .key = "0x6304", .count = 27 },
+        .{ .key = "0x6305", .count = 108 },
+        .{ .key = "0x6306", .count = 87 },
+        .{ .key = "0x6307", .count = 1035 },
+        .{ .key = "0x6308", .count = 48 },
+        .{ .key = "0x6309", .count = 35 },
+        .{ .key = "0x630a", .count = 2209 },
+        .{ .key = "0x630b", .count = 16 },
+        .{ .key = "0x630d", .count = 12 },
+        .{ .key = "0x6315", .count = 1 },
+        .{ .key = "0x6316", .count = 152 },
+        .{ .key = "0x6317", .count = 20 },
+        .{ .key = "0x631a", .count = 17 },
+        .{ .key = "0x6321", .count = 2882 },
+        .{ .key = "0x6330", .count = 3571 },
+        .{ .key = "0x6332", .count = 945 },
+        .{ .key = "0x6333", .count = 121 },
+        .{ .key = "0x6337", .count = 492 },
+        .{ .key = "0x6340", .count = 555 },
+        .{ .key = "0x6350", .count = 435 },
+        .{ .key = "0x6353", .count = 466 },
+        .{ .key = "0x6354", .count = 97 },
+        .{ .key = "0x6360", .count = 7 },
+        .{ .key = "0x6363", .count = 3 },
+        .{ .key = "0x6364", .count = 21 },
+        .{ .key = "0x6370", .count = 1769 },
+        .{ .key = "0x6374", .count = 1 },
+        .{ .key = "0x6380", .count = 17 },
+        .{ .key = "0x63f0", .count = 1597 },
+        .{ .key = "0x63f1", .count = 3453 },
+        .{ .key = "0x63f2", .count = 239 },
+        .{ .key = "0x6403", .count = 14765 },
+        .{ .key = "0x6405", .count = 6215 },
+        .{ .key = "0x6450", .count = 7290 },
+        .{ .key = "0x6463", .count = 835 },
+        .{ .key = "0x6480", .count = 596 },
+        .{ .key = "0x6483", .count = 28 },
+        .{ .key = "0x6580", .count = 331 },
+        .{ .key = "0x7303", .count = 3 },
+        .{ .key = "0x7308", .count = 1 },
+        .{ .key = "0x7330", .count = 8 },
+        .{ .key = "0x7332", .count = 11 },
+        .{ .key = "0x7370", .count = 2 },
+    } },
+    .{ .name = "type_index_counts", .statement = "every unit type holds two words per unit; the maps by code and number of type indices, and the unit types by code and number of units, equal the pinned table", .needs = &.{.type}, .check = typeIndexCounts, .key = .hex, .pins = &.{
+        .{ .key = "0x1a01", .count = 13 },
+        .{ .key = "0x1a02", .count = 1 },
+        .{ .key = "0x1a03", .count = 3 },
+        .{ .key = "0x1a04", .count = 15 },
+        .{ .key = "0x1b02", .count = 1 },
+        .{ .key = "0x7402", .count = 141 },
     } },
     .{ .name = "refnum_kinds_catalogued", .statement = "every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavour }, .check = refnumKindsCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },
@@ -330,6 +426,8 @@ pub const laws = [_]law.Law{
         .{ .key = "0x63", .count = 1 },
         .{ .key = "0x64", .count = 1 },
         .{ .key = "0x65", .count = 1 },
+        .{ .key = "0x73", .count = 1 },
+        .{ .key = "0x74", .count = 1 },
         .{ .key = "0x80", .count = 1 },
         .{ .key = "0x83", .count = 1 },
         .{ .key = "0xf2", .count = 1 },

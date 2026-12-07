@@ -7,7 +7,7 @@ const Span = rows.Span;
 const Type = rows.Type;
 const gpa = doc_file.gpa;
 
-pub const Shape = enum(u8) { empty, numeric, enumeration, string, array, cluster, function, measure, refnum, pointer, typedef, poly, tag, other, _ };
+pub const Shape = enum(u8) { empty, numeric, enumeration, string, array, cluster, function, measure, refnum, pointer, typedef, poly, tag, other, block, block_of, holder, map, unit, _ };
 
 pub const Grammar = enum(u32) { pool, @"inline", variant, _ };
 
@@ -62,6 +62,8 @@ pub const Code = enum(u8) {
     alignment_marker = 0x65,
     refnum = 0x70,
     typed_refnum = 0x71,
+    set = 0x73,
+    map = 0x74,
     ptr = 0x80,
     ptr_to = 0x83,
     function = 0xf0,
@@ -109,6 +111,7 @@ pub fn shapeOf(code: u8) Shape {
     return switch (@as(Code, @fromBackingInt(code))) {
         .void_type, .boolean_u16, .boolean, .c_string, .variant, .ptr => .empty,
         .i8, .i16, .i32, .i64, .u8, .u16, .u32, .u64, .sgl, .dbl, .ext, .complex_sgl, .complex_dbl, .complex_ext => .numeric,
+        .unit_sgl, .unit_dbl, .unit_ext, .unit_complex_sgl, .unit_complex_dbl, .unit_complex_ext => .unit,
         .enum_u8, .enum_u16, .enum_u32 => .enumeration,
         .string, .path, .picture, .sub_string => .string,
         .tag => .tag,
@@ -117,6 +120,10 @@ pub fn shapeOf(code: u8) Shape {
         .measure_data => .measure,
         .refnum => .refnum,
         .ptr_to => .pointer,
+        .block => .block,
+        .aligned_block, .repeated_block => .block_of,
+        .void_block, .alignment_marker, .set => .holder,
+        .map => .map,
         .function => .function,
         .type_def => .typedef,
         .poly_vi => .poly,
@@ -171,6 +178,7 @@ pub const index_len = 2;
 pub const count_len = 2;
 pub const dimension_len = 4;
 pub const word32_len = 4;
+pub const unit_len = 4;
 pub const tag_lead_len = 4;
 pub const typedef_parts_at = 8;
 pub const clients_present = 1;
@@ -336,8 +344,32 @@ pub const Decoder = struct {
                 for (0..n) |i| try d.word(be32(data, sizes + dimension_len * i));
                 row.a = be16(data, body_end - index_len);
             },
-            .cluster, .function => body_end = try d.indices(first, end),
-            .measure, .pointer => {
+            .cluster, .function, .map => body_end = try d.indices(first, end),
+            .block => {
+                body_end = first + word32_len;
+                if (body_end > end) return d.fail(first);
+                row.a = be32(data, first);
+            },
+            .block_of => {
+                body_end = first + word32_len + index_len;
+                if (body_end > end) return d.fail(first);
+                row.b = be32(data, first);
+                row.a = be16(data, first + word32_len);
+            },
+            .unit => {
+                if (first + count_len > end) return d.fail(first);
+                const n: usize = be16(data, first);
+                const units = first + count_len;
+                body_end = units + unit_len * n;
+                if (body_end > end) return d.fail(first);
+                for (0..2 * n) |i| try d.word(be16(data, units + index_len * i));
+                if (d.numeric_property) {
+                    if (body_end + 1 > end) return d.fail(body_end);
+                    row.a = data[body_end];
+                    body_end += 1;
+                }
+            },
+            .measure, .pointer, .holder => {
                 body_end = first + index_len;
                 if (body_end > end) return d.fail(first);
                 row.a = be16(data, first);
@@ -621,11 +653,22 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
             for (words, 0..) |w, i| try word32(out, w, t.words_first + i);
             try put16(out, t.a);
         },
-        .cluster, .function => {
+        .cluster, .function, .map => {
             try put16(out, t.words_count);
             for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
         },
-        .measure, .pointer => try put16(out, t.a),
+        .block => try put32(out, t.a),
+        .block_of => {
+            try put32(out, t.b);
+            try put16(out, t.a);
+        },
+        .unit => {
+            if (t.words_count % 2 != 0) return error.Invalid;
+            try put16(out, t.words_count / 2);
+            for (words, 0..) |w, i| try word16(out, w, t.words_first + i);
+            if (grammar != .@"inline") try out.append(gpa, @truncate(t.a));
+        },
+        .measure, .pointer, .holder => try put16(out, t.a),
         .refnum => {
             try put16(out, t.a);
             if (t.b == clients_present) {

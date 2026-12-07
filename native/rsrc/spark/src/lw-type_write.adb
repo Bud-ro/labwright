@@ -226,13 +226,31 @@ package body Lw.Type_Write is
                Word_Row (Words, I, True, Base, Target, Marks, S);
             end loop;
             Put16 (Target, S, T.A);
-         when Cluster | Func =>
+         when Cluster | Func | Map_Shape =>
             Put16 (Target, S, T.Words_Count);
             for I in Big (T.Words_First) .. Big (T.Words_First) + Big (T.Words_Count) - 1 loop
                pragma Loop_Invariant (Sound (S, Marks));
                Word_Row (Words, I, False, Base, Target, Marks, S);
             end loop;
-         when Measure | Pointer =>
+         when Block_Shape =>
+            Put32 (Target, S, T.A);
+         when Block_Of =>
+            Put32 (Target, S, T.B);
+            Put16 (Target, S, T.A);
+         when Unit_Shape =>
+            if T.Words_Count mod 2 /= 0 then
+               S.Ok := False;
+               return;
+            end if;
+            Put16 (Target, S, T.Words_Count / 2);
+            for I in Big (T.Words_First) .. Big (T.Words_First) + Big (T.Words_Count) - 1 loop
+               pragma Loop_Invariant (Sound (S, Marks));
+               Word_Row (Words, I, False, Base, Target, Marks, S);
+            end loop;
+            if Form /= Inline_Grammar then
+               Put (Target, S, U8 (T.A mod U8_Modulus));
+            end if;
+         when Measure | Pointer | Holder =>
             Put16 (Target, S, T.A);
          when Refnum =>
             Put16 (Target, S, T.A);

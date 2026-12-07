@@ -8,7 +8,7 @@ package Lw.Types with
 is
 
    type Shape is (Empty_Shape, Numeric, Enumeration, Text_Shape, Array_Shape, Cluster, Func, Measure, Refnum, Pointer,
-                  Typedef, Poly, Tag, Other);
+                  Typedef, Poly, Tag, Other, Block_Shape, Block_Of, Holder, Map_Shape, Unit_Shape);
 
    function Code (S : Shape) return U8 is (U8 (Shape'Pos (S)));
 
@@ -32,7 +32,7 @@ is
       Unit_Complex_Ext, Boolean_U16, Boolean_Code, String_Code, Path, Picture, C_String, Pascal_String, Tag_Code,
       Sub_String, Array_Code, Array_Data_Pointer, Sub_Array, Cluster_Code, Variant, Measure_Data,
       Complex_Fixed_Point, Fixed_Point, Block, Type_Block, Void_Block, Aligned_Block, Repeated_Block,
-      Alignment_Marker, Refnum_Code, Ptr, Ptr_To, Function_Code, Type_Def, Poly_Vi);
+      Alignment_Marker, Refnum_Code, Set_Code, Map_Code, Ptr, Ptr_To, Function_Code, Type_Def, Poly_Vi);
 
    Code_Value : constant array (Code_Byte) of U8 :=
      [Void_Type => 16#00#, I8 => 16#01#, I16 => 16#02#, I32 => 16#03#, I64 => 16#04#, U8_Code => 16#05#,
@@ -45,7 +45,7 @@ is
       Sub_Array => 16#4f#, Cluster_Code => 16#50#, Variant => 16#53#, Measure_Data => 16#54#,
       Complex_Fixed_Point => 16#5e#, Fixed_Point => 16#5f#, Block => 16#60#, Type_Block => 16#61#,
       Void_Block => 16#62#, Aligned_Block => 16#63#, Repeated_Block => 16#64#, Alignment_Marker => 16#65#,
-      Refnum_Code => 16#70#, Ptr => 16#80#, Ptr_To => 16#83#, Function_Code => 16#f0#, Type_Def => 16#f1#,
+      Refnum_Code => 16#70#, Set_Code => 16#73#, Map_Code => 16#74#, Ptr => 16#80#, Ptr_To => 16#83#, Function_Code => 16#f0#, Type_Def => 16#f1#,
       Poly_Vi => 16#f2#];
 
    function Shape_Of (Code : U8) return Shape;
@@ -74,6 +74,7 @@ is
    Count_Len : constant := 2;
    Dimension_Len : constant := 4;
    Word32_Len : constant := 4;
+   Unit_Len : constant := 4;
    Tag_Lead_Len : constant := 4;
    Typedef_Parts_At : constant := 8;
    Clients_Present : constant := 1;

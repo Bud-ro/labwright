@@ -8,6 +8,7 @@ package body Lw.Types is
         when Void_Type | Boolean_U16 | Boolean_Code | C_String | Variant | Ptr => Empty_Shape,
         when I8 | I16 | I32 | I64 | U8_Code | U16_Code | U32_Code | U64_Code | Sgl | Dbl | Ext | Complex_Sgl
            | Complex_Dbl | Complex_Ext => Numeric,
+        when Unit_Sgl | Unit_Dbl | Unit_Ext | Unit_Complex_Sgl | Unit_Complex_Dbl | Unit_Complex_Ext => Unit_Shape,
         when Enum_U8 | Enum_U16 | Enum_U32 => Enumeration,
         when String_Code | Path | Picture | Sub_String => Text_Shape,
         when Tag_Code => Tag,
@@ -16,6 +17,10 @@ package body Lw.Types is
         when Measure_Data => Measure,
         when Refnum_Code => Refnum,
         when Ptr_To => Pointer,
+        when Block => Block_Shape,
+        when Aligned_Block | Repeated_Block => Block_Of,
+        when Void_Block | Alignment_Marker | Set_Code => Holder,
+        when Map_Code => Map_Shape,
         when Function_Code => Func,
         when Type_Def => Typedef,
         when Poly_Vi => Poly,
@@ -425,13 +430,52 @@ package body Lw.Types is
                Add_Word (Words, Counts, Be32 (Data, First + Count_Len + Dimension_Len * I), State);
             end loop;
             Row.A := U32 (Be16 (Data, Body_End - Index_Len));
-         when Cluster | Func =>
+         when Cluster | Func | Map_Shape =>
             Indices (Data, First, Finish, Words, Counts, After, Fault, State);
             if Fault then
                return;
             end if;
             Body_End := After;
-         when Measure | Pointer =>
+         when Block_Shape =>
+            Body_End := First + Word32_Len;
+            if Body_End > Finish then
+               return;
+            end if;
+            Row.A := Be32 (Data, First);
+         when Block_Of =>
+            Body_End := First + Word32_Len + Index_Len;
+            if Body_End > Finish then
+               return;
+            end if;
+            Row.B := Be32 (Data, First);
+            Row.A := U32 (Be16 (Data, First + Word32_Len));
+         when Unit_Shape =>
+            if First + Count_Len > Finish then
+               return;
+            end if;
+            N := Big (Be16 (Data, First));
+            Body_End := First + Count_Len + Unit_Len * N;
+            if Body_End > Finish then
+               return;
+            end if;
+            for I in 0 .. 2 * N - 1 loop
+               pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
+               pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
+                                      and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                      and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                      and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
+               Add_Word (Words, Counts, U32 (Be16 (Data, First + Count_Len + Index_Len * I)), State);
+            end loop;
+            if Props.Numeric then
+               if Body_End + 1 > Finish then
+                  Stop := Body_End;
+                  return;
+               end if;
+               Row.A := U32 (Data (Body_End));
+               Body_End := Body_End + 1;
+            end if;
+         when Measure | Pointer | Holder =>
             Body_End := First + Index_Len;
             if Body_End > Finish then
                return;

@@ -15,9 +15,6 @@ package body Lw.Flattened is
    Table_Dimensions : constant := 8;
    Widest           : constant := 32;
    Class_Name_Pad   : constant := 4;
-   Block_Size_At    : constant := 0;
-   Block_Client_At  : constant := 4;
-   Block_Head       : constant := 6;
    Dimension_Mask   : constant U32 := 16#7fff_ffff#;
    Digit_Bits       : constant := 16;
    Decimal          : constant := 10;
@@ -129,10 +126,6 @@ package body Lw.Flattened is
         or else Coded (Code, Unit_Complex_Dbl)
       then 16
       else Widest);
-
-   function Is_Unit (Code : U8) return Boolean is
-     (Coded (Code, Unit_Sgl) or else Coded (Code, Unit_Dbl) or else Coded (Code, Unit_Ext) or else Coded (Code, Unit_Complex_Sgl)
-      or else Coded (Code, Unit_Complex_Dbl) or else Coded (Code, Unit_Complex_Ext));
 
    function Leaf_Ready (Data : Byte_Array; F : Fault_State; At_Offset : Big) return Boolean is
      (Data'First = 0 and then not F.Failed and then F.At_Pos <= Data'Length and then At_Offset in 0 .. Data'Length);
@@ -516,7 +509,7 @@ package body Lw.Flattened is
        and then Finish in 0 .. Data'Length,
      Subprogram_Variant => (Decreases => Variant_Measure (L, 1));
 
-   procedure Other_End
+   procedure Block_Of_End
      (C          : Context;
       W          : in out Walk;
       Data       : Byte_Array;
@@ -750,7 +743,7 @@ package body Lw.Flattened is
       end case;
    end Measure_End;
 
-   procedure Other_End
+   procedure Block_Of_End
      (C          : Context;
       W          : in out Walk;
       Data       : Byte_Array;
@@ -768,37 +761,22 @@ package body Lw.Flattened is
       L          : Level;
       Finish     : out Big)
    is
-      Rest   : constant Span := T.Rest;
       Client : Big;
    begin
       Finish := Start;
-      if Is_Unit (T.Code) then
-         Fixed (Data, Start, Scalar_Width (T.Code), W.F, Finish);
-      elsif Coded (T.Code, Void_Block) or else Coded (T.Code, Alignment_Marker) then
-         Finish := Start;
-      elsif Coded (T.Code, Fixed_Point) then
-         Fixed (Data, Start, Fixed_Point_Size, W.F, Finish);
-      elsif Coded (T.Code, Block) or else Coded (T.Code, Aligned_Block) then
-         if Rest.Len < Block_Client_At or else not Fits (Pool'Length, Big (Rest.First), Big (Rest.Len)) then
-            Fail (W.F, Data'Length, Start);
-            return;
-         end if;
-         Fixed_Wide (Data, Start, U64 (Be32 (Pool, Big (Rest.First) + Block_Size_At)), W.F, Finish);
+      if Coded (T.Code, Aligned_Block) then
+         Fixed_Wide (Data, Start, U64 (T.B), W.F, Finish);
       elsif Coded (T.Code, Repeated_Block) then
-         if Rest.Len < Block_Head or else not Fits (Pool'Length, Big (Rest.First), Big (Rest.Len)) then
-            Fail (W.F, Data'Length, Start);
-            return;
-         end if;
-         Member (S, U32 (Be16 (Pool, Big (Rest.First) + Block_Client_At)), Data'Length, Start, W.F, Client);
+         Member (S, T.A, Data'Length, Start, W.F, Client);
          if W.F.Failed then
             return;
          end if;
-         Repeated (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, S, Client,
-                   Big (Be32 (Pool, Big (Rest.First) + Block_Size_At)), Start, L + 1, Finish);
+         Repeated (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, S, Client, Big (T.B),
+                   Start, L + 1, Finish);
       else
          Fail (W.F, Data'Length, Start);
       end if;
-   end Other_End;
+   end Block_Of_End;
 
    procedure Value_End
      (C          : Context;
@@ -873,10 +851,26 @@ package body Lw.Flattened is
                Value_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, S, Big (T.B),
                           Start, L + 1, Finish);
             end if;
+         when Unit_Shape =>
+            Fixed (Data, Start, Scalar_Width (T.Code), W.F, Finish);
+         when Block_Shape =>
+            Fixed_Wide (Data, Start, U64 (T.A), W.F, Finish);
+         when Block_Of =>
+            Block_Of_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, S, T, Start, L,
+                          Finish);
+         when Holder =>
+            if Coded (T.Code, Void_Block) or else Coded (T.Code, Alignment_Marker) then
+               Finish := Start;
+            else
+               Fail (W.F, Data'Length, Start);
+            end if;
          when Other =>
-            Other_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, S, T, Start, L,
-                       Finish);
-         when Func | Poly =>
+            if Coded (T.Code, Fixed_Point) then
+               Fixed (Data, Start, Fixed_Point_Size, W.F, Finish);
+            else
+               Fail (W.F, Data'Length, Start);
+            end if;
+         when Func | Poly | Map_Shape =>
             Fail (W.F, Data'Length, Start);
       end case;
    end Value_End;

@@ -439,7 +439,15 @@ typedef enum lw_type_shape {
   LW_TYPE_TYPEDEF,        /* a: the flag word. b: row of LW_T_TYPE holding the base. texts: the parts of its name */
   LW_TYPE_POLY,           /* a: the id */
   LW_TYPE_TAG,            /* a: the kind. b: the four bytes before it, whose meaning is not known. rest */
-  LW_TYPE_OTHER           /* rest: the whole body */
+  LW_TYPE_OTHER,          /* rest: the whole body */
+  LW_TYPE_BLOCK,          /* a: the size of its value in bytes, as the data-space walk reads it */
+  LW_TYPE_BLOCK_OF,       /* a: type index of the type it holds. b: the word before that index, which the data-space
+                             walk reads as the size in bytes of an aligned block's value and as the number of
+                             elements of a repeated block's */
+  LW_TYPE_HOLDER,         /* a: type index of the type it holds */
+  LW_TYPE_MAP,            /* words: type index of each type it holds */
+  LW_TYPE_UNIT            /* a: the property byte (not in the inline grammar). words: two half-words per unit, as
+                             stored, whose roles are not established */
 } lw_type_shape;
 
 /* One type descriptor. */
