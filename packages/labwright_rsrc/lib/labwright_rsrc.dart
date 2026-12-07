@@ -99,10 +99,22 @@ final Uint8List _cataloguePool = () {
 }();
 
 String _catalogueText(int at, int len) => utf8.decode(Uint8List.sublistView(_cataloguePool, at, at + len));
-final bool _abiMatches = lwAbi() == lwAbiVersion;
+final String? _layoutMismatch = () {
+  final count = lwTableCount();
+  if (count != LwTable.values.length) {
+    return 'the native library has $count tables, this binding ${LwTable.values.length}';
+  }
+  for (final table in LwTable.values) {
+    final size = lwDescribe(table.index).ref.rowSize;
+    if (size != table.rowSize) {
+      return 'the native library lays out a ${table.name} row in $size bytes, this binding in ${table.rowSize}';
+    }
+  }
+  return null;
+}();
 
 _Rows _rowsOf(Pointer<LwDocHandle> doc, LwTable table, int rowSize) {
-  if (!_abiMatches) throw StateError('the native library is ABI ${lwAbi()}, this binding $lwAbiVersion');
+  if (_layoutMismatch case final mismatch?) throw StateError(mismatch);
   final count = _scratch.cast<Uint32>();
   final rows = lwRows(doc, table.index, count);
   final n = count.value;

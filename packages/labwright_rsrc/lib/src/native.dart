@@ -104,6 +104,3 @@ external Pointer<LwTableInfoStruct> lwDescribe(int table);
 
 @Native<Uint16 Function()>(symbol: 'lw_table_count', isLeaf: true)
 external int lwTableCount();
-
-@Native<Uint32 Function()>(symbol: 'lw_abi', isLeaf: true)
-external int lwAbi();

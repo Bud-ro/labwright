@@ -950,7 +950,6 @@ static void diagram_tables(void) {
 }
 
 int main(void) {
-  EXPECT(lw_abi() == LW_ABI);
   every_record_form();
   compressed_sections();
   container_deviations();

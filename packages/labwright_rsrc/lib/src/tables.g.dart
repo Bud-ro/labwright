@@ -2,9 +2,6 @@
 
 part of '../labwright_rsrc.dart';
 
-/// The ABI of the native library this binding was generated from.
-const int lwAbiVersion = 23;
-
 Uint16List _u16Of(Uint8List b) => b.buffer.asUint16List(b.offsetInBytes, b.lengthInBytes ~/ Uint16List.bytesPerElement);
 Uint32List _u32Of(Uint8List b) => b.buffer.asUint32List(b.offsetInBytes, b.lengthInBytes ~/ Uint32List.bytesPerElement);
 Uint64List _u64Of(Uint8List b) => b.buffer.asUint64List(b.offsetInBytes, b.lengthInBytes ~/ Uint64List.bytesPerElement);
@@ -1254,241 +1251,242 @@ extension type const LwTypeMapFlags(int bits) {
 /// Every table of the library, in the order of its table numbers.
 enum LwTable {
   /// The file as a whole; one row.
-  files(LwLayer.stored),
+  files(LwLayer.stored, 12),
 
   /// Every section, block by block in the order the file lists them.
-  sections(LwLayer.stored),
+  sections(LwLayer.stored, 32),
 
   /// The body of a section the library does not read.
-  opaques(LwLayer.stored),
+  opaques(LwLayer.stored, 8),
 
   /// Where the file breaks a rule lw_emit would apply.
-  deviations(LwLayer.stored),
+  deviations(LwLayer.stored, 16),
 
   /// Lists of numbers owned by rows of other tables.
-  words(LwLayer.stored),
+  words(LwLayer.stored, 4),
 
   /// Lists of texts owned by rows of other tables.
-  texts(LwLayer.stored),
+  texts(LwLayer.stored, 8),
 
   /// One per BDHb or FPHb section.
-  heaps(LwLayer.stored),
+  heaps(LwLayer.stored, 20),
 
   /// Every record of every heap, in file order.
-  records(LwLayer.stored),
+  records(LwLayer.stored, 16),
 
   /// The items of records that are lists.
-  items(LwLayer.stored),
+  items(LwLayer.stored, 8),
 
   /// One per type pool.
-  typePools(LwLayer.stored),
+  typePools(LwLayer.stored, 28),
 
   /// One per type descriptor.
-  types(LwLayer.stored),
+  types(LwLayer.stored, 44),
 
   /// One per TM80 section.
-  typeMaps(LwLayer.stored),
+  typeMaps(LwLayer.stored, 24),
 
   /// One per entry of a type map.
-  typeMapEntries(LwLayer.stored),
+  typeMapEntries(LwLayer.stored, 8),
 
   /// One per DTHP section.
-  heapTypes(LwLayer.stored),
+  heapTypes(LwLayer.stored, 36),
 
   /// One per DFDS section.
-  dataSpaces(LwLayer.stored),
+  dataSpaces(LwLayer.stored, 20),
 
   /// One default value.
-  dataSlots(LwLayer.stored),
+  dataSlots(LwLayer.stored, 20),
 
   /// One per link info section.
-  linkLists(LwLayer.stored),
+  linkLists(LwLayer.stored, 44),
 
   /// One dependency.
-  links(LwLayer.stored),
+  links(LwLayer.stored, 12),
 
   /// The pieces of a dependency's body, in file order.
-  linkParts(LwLayer.stored),
+  linkParts(LwLayer.stored, 28),
 
   /// One per section that holds texts.
-  textBlocks(LwLayer.stored),
+  textBlocks(LwLayer.stored, 48),
 
   /// One per section that holds numbers.
-  numberBlocks(LwLayer.stored),
+  numberBlocks(LwLayer.stored, 28),
 
   /// One per digest section.
-  digests(LwLayer.stored),
+  digests(LwLayer.stored, 20),
 
   /// One per vers section.
-  versions(LwLayer.stored),
+  versions(LwLayer.stored, 36),
 
   /// One per LVSR section.
-  saveRecords(LwLayer.stored),
+  saveRecords(LwLayer.stored, 88),
 
   /// One per HIST section.
-  histories(LwLayer.stored),
+  histories(LwLayer.stored, 52),
 
   /// One per FTAB section.
-  fontTables(LwLayer.stored),
+  fontTables(LwLayer.stored, 28),
 
   /// One font of a font table.
-  fonts(LwLayer.stored),
+  fonts(LwLayer.stored, 24),
 
   /// One per CONP, CPC2, CPD2 or FPTD section.
-  typeRefs(LwLayer.stored),
+  typeRefs(LwLayer.stored, 24),
 
   /// One per icon section.
-  icons(LwLayer.stored),
+  icons(LwLayer.stored, 16),
 
   /// One per DSIM section.
-  images(LwLayer.stored),
+  images(LwLayer.stored, 56),
 
   /// One per PNG or MNG stream.
-  pictures(LwLayer.stored),
+  pictures(LwLayer.stored, 64),
 
   /// One chunk of a picture.
-  pictureChunks(LwLayer.stored),
+  pictureChunks(LwLayer.stored, 12),
 
   /// One per VICD section.
-  codes(LwLayer.stored),
+  codes(LwLayer.stored, 32),
 
   /// One per VITS or BDTS section.
-  tagStores(LwLayer.stored),
+  tagStores(LwLayer.stored, 36),
 
   /// One tag.
-  tagEntries(LwLayer.stored),
+  tagEntries(LwLayer.stored, 16),
 
   /// One per PRT section.
-  prints(LwLayer.stored),
+  prints(LwLayer.stored, 120),
 
   /// One per WEMF section.
-  metafiles(LwLayer.stored),
+  metafiles(LwLayer.stored, 104),
 
   /// One record of a metafile.
-  metafileRecords(LwLayer.stored),
+  metafileRecords(LwLayer.stored, 12),
 
   /// One per TRec section.
-  textRecords(LwLayer.stored),
+  textRecords(LwLayer.stored, 56),
 
   /// What could not be decoded, and why.
-  faults(LwLayer.derived),
+  faults(LwLayer.derived, 12),
 
   /// The objects the heap records describe, as a tree.
-  objects(LwLayer.derived),
+  objects(LwLayer.derived, 80),
 
   /// Every reference from one object to another.
-  references(LwLayer.derived),
+  references(LwLayer.derived, 20),
 
   /// Where each stored row lies in the emitted file.
-  extents(LwLayer.derived),
+  extents(LwLayer.derived, 16),
 
   /// What data flows through on a diagram.
-  nodes(LwLayer.derived),
+  nodes(LwLayer.derived, 64),
 
   /// Where wires attach.
-  terminals(LwLayer.derived),
+  terminals(LwLayer.derived, 80),
 
   /// One wire net.
-  wires(LwLayer.derived),
+  wires(LwLayer.derived, 60),
 
   /// The ends of the wires.
-  wireEnds(LwLayer.derived),
+  wireEnds(LwLayer.derived, 76),
 
   /// The straight runs of the wires as a viewer draws them.
-  wireSegments(LwLayer.derived),
+  wireSegments(LwLayer.derived, 20),
 
   /// Loops, cases, sequences.
-  structures(LwLayer.derived),
+  structures(LwLayer.derived, 36),
 
   /// The frames of the structures.
-  frames(LwLayer.derived),
+  frames(LwLayer.derived, 24),
 
   /// The selector values of the frames.
-  caseRanges(LwLayer.derived),
+  caseRanges(LwLayer.derived, 32),
 
   /// The constants of a diagram, read by their types.
-  constants(LwLayer.derived),
+  constants(LwLayer.derived, 104),
 
   /// The controls and indicators of a panel.
-  controls(LwLayer.derived),
+  controls(LwLayer.derived, 48),
 
   /// What a viewer shows, in the order to paint it, for each diagram and each panel.
-  draws(LwLayer.derived),
+  draws(LwLayer.derived, 56),
 
   /// Lists of numbers owned by rows of derived tables.
-  derivedWords(LwLayer.derived),
+  derivedWords(LwLayer.derived, 4),
 
   /// Lists of texts owned by rows of derived tables.
-  derivedTexts(LwLayer.derived),
+  derivedTexts(LwLayer.derived, 8),
 
   /// What each dependency is called.
-  linkNames(LwLayer.derived),
+  linkNames(LwLayer.derived, 12),
 
   /// Where each dependency's files are, as path components.
-  linkPaths(LwLayer.derived),
+  linkPaths(LwLayer.derived, 24),
 
   /// What each type comes to: resolved, element, members.
-  typeViews(LwLayer.derived),
+  typeViews(LwLayer.derived, 20),
 
   /// The members of clusters and connector panes.
-  typeMembers(LwLayer.derived),
+  typeMembers(LwLayer.derived, 4),
 
   /// The terminals of the connector pane.
-  paneSlots(LwLayer.derived),
+  paneSlots(LwLayer.derived, 8),
 
   /// One row: what the file is.
-  summaries(LwLayer.derived),
+  summaries(LwLayer.derived, 48),
 
   /// Every text that is not plain ASCII, as UTF-8.
-  utf8Texts(LwLayer.derived),
+  utf8Texts(LwLayer.derived, 16),
 
   /// Per section, how much of it the library understands.
-  coverages(LwLayer.derived),
+  coverages(LwLayer.derived, 12),
 
   /// The texts objects carry besides their label.
-  objectTexts(LwLayer.derived),
+  objectTexts(LwLayer.derived, 16),
 
   /// How each label is set.
-  labels(LwLayer.derived),
+  labels(LwLayer.derived, 24),
 
   /// The font runs of the labels.
-  textRuns(LwLayer.derived),
+  textRuns(LwLayer.derived, 8),
 
   /// What the library knows of each section tag.
-  tags(LwLayer.catalogue),
+  tags(LwLayer.catalogue, 24),
 
   /// What the library knows of each object class.
-  classes(LwLayer.catalogue),
+  classes(LwLayer.catalogue, 24),
 
   /// What the library knows of each record id.
-  attributes(LwLayer.catalogue),
+  attributes(LwLayer.catalogue, 16),
 
   /// What the library knows of each type code.
-  typeCodes(LwLayer.catalogue),
+  typeCodes(LwLayer.catalogue, 16),
 
   /// What the library knows of each link kind.
-  linkKinds(LwLayer.catalogue),
+  linkKinds(LwLayer.catalogue, 16),
 
   /// What the library knows of each kind of refnum type.
-  refnumKinds(LwLayer.catalogue),
+  refnumKinds(LwLayer.catalogue, 16),
 
   /// What the library knows of each flavour of measurement type.
-  measureFlavours(LwLayer.catalogue),
+  measureFlavours(LwLayer.catalogue, 16),
 
   /// What the library knows of each built-in function.
-  primitives(LwLayer.catalogue),
+  primitives(LwLayer.catalogue, 24),
 
   /// Where wires meet each built-in function, measured.
-  primitiveTerminals(LwLayer.catalogue),
+  primitiveTerminals(LwLayer.catalogue, 16),
 
   /// The rules deviations and refusals name.
-  rules(LwLayer.catalogue),
+  rules(LwLayer.catalogue, 24),
 
   /// Every value of every enumeration of the header, and of the enumerations the header names in comments.
-  enums(LwLayer.catalogue);
+  enums(LwLayer.catalogue, 32);
 
-  const LwTable(this.layer);
+  const LwTable(this.layer, this.rowSize);
   final LwLayer layer;
+  final int rowSize;
 }
 
 mixin _LwDocumentTables {

@@ -33,11 +33,6 @@ procedure Laws_Main is
    procedure Release (D : Doc) with
      Import, Convention => C, External_Name => "lw_release";
 
-   function Abi return unsigned with
-     Import, Convention => C, External_Name => "lw_abi";
-
-   Header_Abi : constant := 23;
-
    package Sections is new Rows_Of (Section_Row, T_Section);
 
    All_Laws : constant Law_List_Ref := Stored_Laws.All_Laws;
@@ -263,11 +258,6 @@ procedure Laws_Main is
    Applicable, Not_Applicable : Natural := 0;
    Started : constant Time := Clock;
 begin
-   if Abi /= Header_Abi then
-      Put_Line (Standard_Error, "the library is ABI" & unsigned'Image (Abi) & ", these laws" & Header_Abi'Image);
-      Set_Exit_Status (Exit_Usage);
-      return;
-   end if;
    Laws := All_Laws;
    States := new State_List (All_Laws'Range);
    while K <= Argument_Count loop

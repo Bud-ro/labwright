@@ -48,7 +48,6 @@ extern "C" {
  * Every function is safe to call from any thread. A document may be read from many threads.
  */
 
-#define LW_ABI 23u
 #define LW_NONE UINT32_MAX
 #define LW_NO_TABLE UINT16_MAX
 #define LW_NO_FIELD UINT16_MAX
@@ -189,7 +188,6 @@ typedef struct lw_table_info {
 LW_API const lw_table_info *lw_describe(uint16_t table);
 
 LW_API uint16_t lw_table_count(void);
-LW_API uint32_t lw_abi(void);
 
 /* ======================================================================================== */
 /* Tables                                                                                     */

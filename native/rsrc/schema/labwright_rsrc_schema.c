@@ -1212,5 +1212,3 @@ LW_API const lw_table_info *lw_describe(uint16_t table) {
 }
 
 LW_API uint16_t lw_table_count(void) { return LW_T_COUNT_; }
-
-LW_API uint32_t lw_abi(void) { return LW_ABI; }

@@ -1140,10 +1140,6 @@ static int check_enums(void) {
 }
 
 int main(int argc, char **argv) {
-  if (lw_abi() != LW_ABI) {
-    fprintf(stderr, "the library is ABI %u, this suite %u\n", lw_abi(), LW_ABI);
-    return 2;
-  }
   if (check_enums()) return 2;
   decompressor = libdeflate_alloc_decompressor();
   compute_has_undecoded();

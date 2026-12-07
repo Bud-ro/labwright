@@ -13,4 +13,3 @@ lw_edit_commit
 lw_edit_abort
 lw_describe
 lw_table_count
-lw_abi

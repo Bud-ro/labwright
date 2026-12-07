@@ -26,8 +26,6 @@ const all: []const Law = blk: {
     break :blk &list[0..list.len].*;
 };
 
-extern fn lw_abi() u32;
-
 const max_file_bytes = 1 << 30;
 const max_depth = 8;
 const max_threads = 64;
@@ -245,10 +243,6 @@ pub fn main(init: std.process.Init) !void {
     var stdout: std.Io.File.Writer = .init(.stdout(), io, &buffer);
     const out = &stdout.interface;
 
-    if (lw_abi() != law.c.LW_ABI) {
-        std.debug.print("the library is ABI {d}, these laws {d}\n", .{ lw_abi(), law.c.LW_ABI });
-        std.process.exit(exit_usage);
-    }
     const selected = try arena.alloc(bool, all.len);
     @memset(selected, false);
     var any = false;
