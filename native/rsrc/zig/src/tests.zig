@@ -725,6 +725,26 @@ test "coverage gives each section's inflated body length and the bytes its rows 
     }
 }
 
+test "a text holding a high byte is read into UTF-8 bytes the pool gains past its stored bytes" {
+    const titl = [_]u8{ 4, 'C', 'a', 'f', 0xe9 };
+    const strg = [_]u8{ 0, 0, 0, 2, 'h', 'i' };
+    const image = try (Image{ .sections = &.{ .{ .tag = "TITL", .payload = &titl }, .{ .tag = "STRG", .payload = &strg } } }).build();
+    defer gpa.free(image);
+    const d = try parseBytes(image);
+    defer d.release();
+    var before: usize = 0;
+    _ = abi.lw_pool(d, &before);
+    var n: u32 = 0;
+    const texts: [*]const rows.Utf8Text = @ptrCast(@alignCast(abi.lw_rows(d, Table.utf8_text.id(), &n).?));
+    var after: usize = 0;
+    const pool = abi.lw_pool(d, &after).?;
+    try testing.expectEqual(1, n);
+    try testing.expectEqualSlices(u8, titl[1..], pool[texts[0].source.at..][0..texts[0].source.len]);
+    try testing.expectEqual(before, texts[0].utf8.at);
+    try testing.expectEqual(before + "Café".len, after);
+    try testing.expectEqualStrings("Café", pool[texts[0].utf8.at..][0..texts[0].utf8.len]);
+}
+
 test "the tag, type code and link kind catalogues are read with no document" {
     try testing.expect(abi.lw_find(null, Table.tag.id(), rows.fourcc("VCTP")) != rows.none);
     try testing.expect(abi.lw_find(null, Table.type_code.id(), 0xf1) != rows.none);

@@ -73,9 +73,7 @@ package body Lw.Encodings is
 
    function Continuation (B : U8) return Boolean is (B in 16#80# .. 16#bf#);
 
-   function Valid_Utf_8 (Pool : Byte_Array; First : Big; Len : Big) return Boolean with
-     Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len)
-   is
+   function Valid_Utf_8 (Pool : Byte_Array; First : Big; Len : Big) return Boolean is
       I    : Big := 0;
       B    : U8;
       Need : Big;

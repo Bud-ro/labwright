@@ -220,6 +220,11 @@ extern void lw_spark_validate(uint64_t file_count, uint64_t inner_count, const l
                               uint8_t *heap_owned, uint8_t *opaque_owned, uint8_t *dev_dup, uint32_t *stack,
                               uint32_t *refused, lw_refusal *why);
 
+extern void lw_spark_utf8_spans(lw_span *spans, uint64_t count, const uint8_t *pool, uint64_t pool_len, uint64_t *keys,
+                                uint32_t *order, uint64_t *kept, uint64_t *bound);
+extern void lw_spark_utf8_texts(const lw_span *spans, uint64_t kept, const uint8_t *pool, uint64_t pool_len,
+                                uint32_t encoding, lw_utf8_text *rows, uint8_t *extra, uint64_t extra_cap,
+                                uint64_t *extra_len, uint32_t *state);
 extern void lw_spark_coverage(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
                               uint64_t deviation_count, const lw_heap *heaps, uint64_t heap_count,
                               const lw_record *records, uint64_t record_count, const lw_item *items,
@@ -258,7 +263,7 @@ typedef struct inners {
 } inners;
 
 enum { GROUP_OBJECTS, GROUP_TEXTS, GROUP_VIEWS, GROUP_LINKS, GROUP_SUMMARY, GROUP_STRUCTURES, GROUP_CONSTANTS, GROUP_NODES,
-       GROUP_COVERAGE, GROUP_COUNT };
+       GROUP_COVERAGE, GROUP_UTF8, GROUP_COUNT };
 enum { GROUP_TABLES = 9 };
 
 typedef struct group {
@@ -1238,10 +1243,11 @@ static group *compute_nodes(const lw_doc *doc) {
 }
 
 static group *compute_coverage(const lw_doc *doc);
+static group *compute_utf8(const lw_doc *doc);
 
 static group *(*const group_compute[GROUP_COUNT])(const lw_doc *) = {
     compute_objects, compute_texts, compute_views, compute_links, compute_summary, compute_structures,
-    compute_constants, compute_nodes, compute_coverage};
+    compute_constants, compute_nodes, compute_coverage, compute_utf8};
 
 static const struct {
   uint16_t table;
@@ -1257,7 +1263,8 @@ static const struct {
                      {LW_T_TERMINAL, GROUP_NODES, 1}, {LW_T_WIRE, GROUP_NODES, 2},
                      {LW_T_WIRE_END, GROUP_NODES, 3}, {LW_T_WIRE_SEGMENT, GROUP_NODES, 4},
                      {LW_T_CONTROL, GROUP_NODES, 5}, {LW_T_PANE_SLOT, GROUP_NODES, 6},
-                     {LW_T_DRAW, GROUP_NODES, 7}, {LW_T_COVERAGE, GROUP_COVERAGE, 0}};
+                     {LW_T_DRAW, GROUP_NODES, 7}, {LW_T_COVERAGE, GROUP_COVERAGE, 0},
+                     {LW_T_UTF8_TEXT, GROUP_UTF8, 0}};
 
 static const group *group_of(const lw_doc *doc, int which) {
   lw_doc *d = (lw_doc *)doc;
@@ -1313,9 +1320,11 @@ LW_EXPORT const uint8_t *lw_pool(const lw_doc *doc, size_t *len) {
     if (len) *len = n;
     return n ? p : NULL;
   }
-  size_t n = pool_len(doc);
+  const group *texts = atomic_load_explicit(&((lw_doc *)doc)->groups[GROUP_UTF8], memory_order_acquire);
+  const block *grown = texts ? texts->blocks[1] : NULL;
+  size_t n = grown && grown->count ? grown->count : pool_len(doc);
   if (len) *len = n;
-  return n ? doc->pool->bytes : NULL;
+  return !n ? NULL : grown && grown->count ? grown->rows : doc->pool->bytes;
 }
 
 LW_EXPORT uint32_t lw_find(const lw_doc *doc, uint16_t table, uint64_t key) {
@@ -1684,6 +1693,71 @@ static group *compute_coverage(const lw_doc *doc) {
   const uint64_t counts[GROUP_TABLES] = {n};
   const size_t sizes[GROUP_TABLES] = {sizeof *rows};
   return group_of_rows(out, counts, sizes, 1);
+}
+
+static uint16_t text_fields(uint16_t t) {
+  const lw_table_info *info = lw_describe(t);
+  uint16_t n = 0;
+  if (t == LW_T_UTF8_TEXT || info->layer == LW_CATALOGUE) return 0;
+  for (uint16_t i = 0; i < info->field_count; i++) n += info->fields[i].type == LW_TEXT;
+  return n;
+}
+
+static uint64_t text_spans(const lw_doc *doc, lw_span *out) {
+  uint64_t k = 0;
+  for (uint16_t t = 0; t < LW_T_COUNT_; t++) {
+    if (!text_fields(t)) continue;
+    const lw_table_info *info = lw_describe(t);
+    uint32_t n = 0;
+    const uint8_t *rows = lw_rows(doc, t, &n);
+    for (uint16_t i = 0; rows && i < info->field_count; i++) {
+      if (info->fields[i].type != LW_TEXT) continue;
+      for (uint32_t r = 0; r < n; r++, k++)
+        if (out) memcpy(&out[k], rows + (size_t)r * info->row_size + info->fields[i].offset, sizeof *out);
+    }
+  }
+  return k;
+}
+
+static group *compute_utf8(const lw_doc *doc) {
+  const uint64_t total = text_spans(doc, NULL);
+  lw_span *spans = malloc(((size_t)total + 1) * sizeof *spans);
+  uint64_t *keys = malloc(((size_t)total + 1) * sizeof *keys);
+  uint32_t *order = malloc(((size_t)total + 1) * sizeof *order);
+  uint64_t kept = 0, bound = 0, extra_len = 0;
+  uint32_t state = 1, ns = 0;
+  lw_utf8_text *rows = NULL;
+  uint8_t *extra = NULL, *grown = NULL;
+  if (spans && keys && order && text_spans(doc, spans) == total) {
+    lw_spark_utf8_spans(spans, total, pool_bytes(doc), pool_len(doc), keys, order, &kept, &bound);
+    const lw_summary *summary = lw_rows(doc, LW_T_SUMMARY, &ns);
+    rows = malloc(((size_t)kept + 1) * sizeof *rows);
+    extra = malloc((size_t)bound + 1);
+    if (rows && extra)
+      lw_spark_utf8_texts(spans, kept, pool_bytes(doc), pool_len(doc), ns ? summary[0].text_encoding : LW_ENCODING_WINDOWS_1252,
+                          rows, extra, bound, &extra_len, &state);
+  }
+  if (state == 0 && extra_len) {
+    grown = malloc(pool_len(doc) + (size_t)extra_len);
+    if (grown) {
+      memcpy(grown, pool_bytes(doc), pool_len(doc));
+      memcpy(grown + pool_len(doc), extra, (size_t)extra_len);
+    } else {
+      state = 1;
+    }
+  }
+  free(spans);
+  free(keys);
+  free(order);
+  free(extra);
+  if (state != 0) {
+    free(rows);
+    return NULL;
+  }
+  void *out[GROUP_TABLES] = {rows, grown};
+  const uint64_t counts[GROUP_TABLES] = {kept, grown ? pool_len(doc) + extra_len : 0};
+  const size_t sizes[GROUP_TABLES] = {sizeof *rows, 1};
+  return group_of_rows(out, counts, sizes, 2);
 }
 
 LW_EXPORT lw_status lw_edit_begin(const lw_doc *base, lw_edit **edit) {

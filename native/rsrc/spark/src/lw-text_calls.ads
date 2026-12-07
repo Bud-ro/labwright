@@ -2,6 +2,7 @@ with Lw.Rows;       use Lw.Rows;
 with Lw.Types;      use Lw.Types;
 with Lw.Maps;       use Lw.Maps;
 with Lw.Table_Rows; use Lw.Table_Rows;
+with Lw.Utf8_Texts; use Lw.Utf8_Texts;
 
 package Lw.Text_Calls with
   Always_Terminates
@@ -25,7 +26,31 @@ is
    subtype All_Maps is Map_Table (0 .. Last);
    subtype All_Entries is Entry_Table (0 .. Last);
    subtype All_Heap_Types is Heap_Types_Table (0 .. Last);
+   subtype All_Spans is Span_Array (0 .. Last);
+   subtype All_Utf8_Texts is Utf8_Text_Row_Array (0 .. Last);
    subtype All_Coverage is Coverage_Row_Array (0 .. Last);
+
+   procedure Utf8_Spans
+     (Spans    : in out All_Spans;
+      Count    : U64;
+      Pool     : All_Bytes;
+      Pool_Len : U64;
+      Keys     : in out All_Keys;
+      Order    : in out All_Words;
+      Kept     : out U64;
+      Bound    : out U64);
+
+   procedure Utf8_Texts
+     (Spans     : All_Spans;
+      Kept      : U64;
+      Pool      : All_Bytes;
+      Pool_Len  : U64;
+      Encoding  : U32;
+      Rows      : in out All_Utf8_Texts;
+      Extra     : in out All_Bytes;
+      Extra_Cap : U64;
+      Extra_Len : out U64;
+      State     : out U32);
 
    procedure Coverage
      (Sections         : All_Sections;

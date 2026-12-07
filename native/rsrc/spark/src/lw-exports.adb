@@ -1539,6 +1539,36 @@ package body Lw.Exports is
          Controls, Items, Typed, Data_Items, Bound, Pane_Slots, Draw_Slots, Sort_Key, Draws, Made, State);
    end Graph;
 
+   procedure Utf8_Spans
+     (Spans    : in out Text_Calls.All_Spans;
+      Count    : U64;
+      Pool     : All_Bytes;
+      Pool_Len : U64;
+      Keys     : in out All_Keys;
+      Order    : in out All_Words;
+      Kept     : out U64;
+      Bound    : out U64)
+   is
+   begin
+      Text_Calls.Utf8_Spans (Spans, Count, Pool, Pool_Len, Keys, Order, Kept, Bound);
+   end Utf8_Spans;
+
+   procedure Utf8_Texts
+     (Spans     : Text_Calls.All_Spans;
+      Kept      : U64;
+      Pool      : All_Bytes;
+      Pool_Len  : U64;
+      Encoding  : U32;
+      Rows      : in out Text_Calls.All_Utf8_Texts;
+      Extra     : in out All_Bytes;
+      Extra_Cap : U64;
+      Extra_Len : out U64;
+      State     : out U32)
+   is
+   begin
+      Text_Calls.Utf8_Texts (Spans, Kept, Pool, Pool_Len, Encoding, Rows, Extra, Extra_Cap, Extra_Len, State);
+   end Utf8_Texts;
+
    procedure Coverage
      (Sections         : All_Sections;
       Section_Count    : U64;

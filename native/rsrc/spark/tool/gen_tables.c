@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <libdeflate.h>
+
 #include "labwright_rsrc.h"
 
 enum { POOL_CHUNK = 80, PRINTABLE_FIRST = 0x20, PRINTABLE_LAST = 0x7e };
@@ -375,17 +377,139 @@ static void coverage_spec(FILE *out) {
   fputs("\n        when others => (Undecoded_Field, 0, T));\n\nend Lw.Coverage_Fields;\n", out);
 }
 
+enum { CODE_PAGE_LINE = 4096, PART_WORDS = 12288, WORD_CHARS = 3, RADIX_BITS = 6, BASE64_BITS = 6, BYTE_BITS = 8 };
+
+static const char first_digit = '0';
+
+typedef struct code_page {
+  char name[32];
+  unsigned first, count, at;
+} code_page;
+
+static int base64_value(int c) {
+  static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const char *p = c ? strchr(alphabet, c) : NULL;
+  return p ? (int)(p - alphabet) : -1;
+}
+
+typedef struct wide_point {
+  char page[32];
+  unsigned pointer, code_point;
+} wide_point;
+
+static int code_page_spec(const char *source, FILE *spec, FILE *body) {
+  FILE *in = fopen(source, "r");
+  if (!in) return 1;
+  static char line[CODE_PAGE_LINE];
+  code_page pages[8];
+  wide_point wide[16];
+  size_t npages = 0, nwide = 0, words = 0, deflated_len = 0, got = 0;
+  uint8_t *deflated = NULL;
+  uint32_t acc = 0;
+  int bits = 0;
+  while (fgets(line, sizeof line, in)) {
+    code_page p;
+    wide_point w;
+    if (npages < 8 && sscanf(line, "pub const %31[a-z_0-9]: Page = .{ .first = %u, .count = %u, .at = %u };", p.name, &p.first,
+                             &p.count, &p.at) == 4) {
+      pages[npages++] = p;
+    } else if (nwide < 16 && sscanf(line, " .{ .page = &%31[a-z_0-9], .pointer = %u, .code_point = 0x%x },", w.page, &w.pointer,
+                                    &w.code_point) == 3) {
+      wide[nwide++] = w;
+    } else if (sscanf(line, "pub const words = %zu;", &words) == 1) {
+    } else if (sscanf(line, "pub const deflated_len = %zu;", &deflated_len) == 1) {
+      deflated = malloc(deflated_len ? deflated_len : 1);
+    } else if (deflated && strstr(line, "\\\\")) {
+      for (const char *c = strstr(line, "\\\\") + 2; *c && *c != '\n'; c++) {
+        int v = base64_value(*c);
+        if (v < 0) continue;
+        acc = acc << BASE64_BITS | (uint32_t)v;
+        bits += BASE64_BITS;
+        if (bits >= BYTE_BITS) {
+          bits -= BYTE_BITS;
+          if (got < deflated_len) deflated[got] = (uint8_t)(acc >> bits);
+          got++;
+        }
+      }
+    }
+  }
+  fclose(in);
+  uint16_t *table = malloc(words * sizeof *table + 1);
+  struct libdeflate_decompressor *d = libdeflate_alloc_decompressor();
+  size_t written = 0;
+  int ok = deflated && table && d && got == deflated_len && npages &&
+           libdeflate_deflate_decompress(d, deflated, deflated_len, table, words * sizeof *table, &written) == LIBDEFLATE_SUCCESS &&
+           written == words * sizeof *table;
+  libdeflate_free_decompressor(d);
+  free(deflated);
+  if (!ok) {
+    free(table);
+    return 1;
+  }
+  uint16_t previous = 0;
+  for (size_t i = 0; i < words; i++) {
+    uint8_t *b = (uint8_t *)&table[i];
+    previous = (uint16_t)(previous + (b[0] | b[1] << BYTE_BITS));
+    table[i] = previous;
+  }
+  const size_t parts = (words + PART_WORDS - 1) / PART_WORDS;
+  fprintf(spec, "package Lw.Code_Page_Data with\n  Pure\nis\n\n   Word_Count : constant := %zu;\n", words);
+  for (size_t k = 0; k < npages; k++) {
+    fputs("\n", spec);
+    const char *suffix[] = {"_First", "_Count", "_At"};
+    const unsigned value[] = {pages[k].first, pages[k].count, pages[k].at};
+    for (int j = 0; j < 3; j++) {
+      fputs("   ", spec);
+      title(spec, pages[k].name);
+      fprintf(spec, "%s : constant := %u;\n", suffix[j], value[j]);
+    }
+  }
+  fprintf(spec, "\n   First_Digit : constant Character := '%c';\n   Radix       : constant := 2 ** %d;\n"
+                "   Word_Chars  : constant := %d;\n   Part_Words  : constant := %d;\n   Part_Count  : constant := %zu;\n\n"
+                "   subtype Part_Index is Positive range 1 .. Part_Count;\n\n"
+                "   subtype Part_Char is Positive range 1 .. Part_Words * Word_Chars;\n\n"
+                "   function Char_At (Part : Part_Index; At_Char : Part_Char) return Character;\n\n"
+                "   function Wide_Code_Point (Page_At : Natural; Pointer : Natural) return U32 is\n     (",
+          first_digit, RADIX_BITS, WORD_CHARS, PART_WORDS, parts);
+  for (size_t k = 0; k < nwide; k++) {
+    fprintf(spec, "%sif Page_At = ", k ? "\n      els" : "");
+    title(spec, wide[k].page);
+    fprintf(spec, "_At and then Pointer = %u then 16#%X#", wide[k].pointer, wide[k].code_point);
+  }
+  fprintf(spec, "%selse 0);\n\nend Lw.Code_Page_Data;\n", nwide ? "\n      " : "");
+  fputs("package body Lw.Code_Page_Data is\n\n   subtype Part_Text is String (Part_Char);\n", body);
+  for (size_t part = 0; part < parts; part++) {
+    fprintf(body, "\n   Part_%zu : constant Part_Text :=\n     \"\"", part + 1);
+    for (size_t i = 0; i < PART_WORDS; i++) {
+      const size_t at = part * PART_WORDS + i;
+      const unsigned v = at < words ? table[at] : 0;
+      if (i % (POOL_CHUNK / WORD_CHARS) == 0) fputs(i ? "\"\n     & \"" : "\n     & \"", body);
+      for (int c = WORD_CHARS - 1; c >= 0; c--) fputc(first_digit + (int)(v >> (c * RADIX_BITS) & ((1u << RADIX_BITS) - 1)), body);
+    }
+    fputs("\";\n", body);
+  }
+  fputs("\n   function Char_At (Part : Part_Index; At_Char : Part_Char) return Character is\n     (case Part is", body);
+  for (size_t part = 0; part < parts; part++) fprintf(body, "\n        when %zu => Part_%zu (At_Char)%s", part + 1, part + 1, part + 1 < parts ? "," : ");");
+  fputs("\n\nend Lw.Code_Page_Data;\n", body);
+  free(table);
+  return 0;
+}
+
 int main(int argc, char **argv) {
-  if (argc != 5) {
-    fprintf(stderr, "usage: %s TABLE_ROWS_ADS CATALOGUE_DATA_ADS TABLE_LAYOUT_ADB COVERAGE_FIELDS_ADS\n", argv[0]);
+  if (argc != 8) {
+    fprintf(stderr,
+            "usage: %s TABLE_ROWS_ADS CATALOGUE_DATA_ADS TABLE_LAYOUT_ADB CODE_PAGES_ZIG CODE_PAGE_DATA_ADS CODE_PAGE_DATA_ADB "
+            "COVERAGE_FIELDS_ADS\n",
+            argv[0]);
     return 2;
   }
   FILE *rows = fopen(argv[1], "w"), *data = fopen(argv[2], "w"), *layout = fopen(argv[3], "w");
-  FILE *coverage = fopen(argv[4], "w");
-  if (!rows || !data || !layout || !coverage) return 1;
+  FILE *pages = fopen(argv[5], "w"), *pages_body = fopen(argv[6], "w"), *coverage = fopen(argv[7], "w");
+  if (!rows || !data || !layout || !pages || !pages_body || !coverage) return 1;
   rows_spec(rows);
   data_spec(data);
   layout_check(layout);
   coverage_spec(coverage);
-  return fclose(rows) | fclose(data) | fclose(layout) | fclose(coverage) ? 1 : 0;
+  const int failed = code_page_spec(argv[4], pages, pages_body);
+  return failed | fclose(rows) | fclose(data) | fclose(layout) | fclose(pages) | fclose(pages_body) | fclose(coverage) ? 1 : 0;
 }

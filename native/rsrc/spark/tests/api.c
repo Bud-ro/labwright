@@ -846,6 +846,28 @@ static void data_space_stops(void) {
   free(img.p);
 }
 
+static void utf8_texts(void) {
+  static const uint8_t titl[] = {4, 'C', 'a', 'f', 0xe9};
+  static const uint8_t strg[] = {0, 0, 0, 2, 'h', 'i'};
+  section secs[] = {{"TITL", 0, NULL, titl, sizeof titl}, {"STRG", 0, NULL, strg, sizeof strg}};
+  buf img = build((image){secs, 2, NULL, {0}, NULL, 0, 0, 0});
+  lw_doc *d = NULL;
+  EXPECT(lw_parse(img.p, img.len, &d) == LW_OK);
+  if (d) {
+    size_t before = 0, after = 0;
+    lw_pool(d, &before);
+    uint32_t n = 0, ns = 0;
+    const lw_summary *sum = lw_rows(d, LW_T_SUMMARY, &ns);
+    const lw_utf8_text *t = lw_rows(d, LW_T_UTF8_TEXT, &n);
+    const uint8_t *pool = lw_pool(d, &after);
+    EXPECT(ns == 1 && sum[0].text_encoding == LW_ENCODING_WINDOWS_1252 && sum[0].text_encoding_basis == LW_ENCODING_BASIS_DETECTED);
+    EXPECT(n == 1 && t[0].source.len == 4 && memcmp(pool + t[0].source.at, titl + 1, 4) == 0 && t[0].utf8.at == before &&
+           after == before + 5 && t[0].utf8.len == 5 && memcmp(pool + t[0].utf8.at, "Caf\xc3\xa9", 5) == 0);
+  }
+  lw_release(d);
+  free(img.p);
+}
+
 static void bare_tag_store(void) {
   static const uint8_t vers[] = {0x08, 0x60, 0x80, 0, 0, 0, 3, '8', '.', '6', 0};
   static const uint8_t vits[] = {0, 0, 0, 1, 0, 0, 0, 2, 'a', 'b', 0x08, 0x60, 0x80, 0, 0, 0, 0, 1,
@@ -942,6 +964,7 @@ int main(void) {
   declared_sections();
   data_spaces();
   data_space_stops();
+  utf8_texts();
   bare_tag_store();
   diagram_tables();
   printf("api checks %d  failures %d\n", checks, failures);

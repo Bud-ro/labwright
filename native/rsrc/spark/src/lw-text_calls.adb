@@ -1,16 +1,75 @@
+with Lw.Encodings;
 with Lw.Store;
 with Lw.Emit;
 with Lw.Coverage;
 
 package body Lw.Text_Calls is
 
-   Valid_State   : constant U32 := 0;
-   Invalid_State : constant U32 := 1;
+   Valid_State     : constant U32 := 0;
+   Invalid_State   : constant U32 := 1;
+   No_Room_State   : constant U32 := 2;
+   Too_Large_State : constant U32 := 3;
 
    function Counted (Count : U64) return Boolean is (Count <= U32_Last);
 
    function Last_Of (Count : U64) return Big is (Big (Count) - 1) with
      Pre => Counted (Count);
+
+   procedure Utf8_Spans
+     (Spans    : in out All_Spans;
+      Count    : U64;
+      Pool     : All_Bytes;
+      Pool_Len : U64;
+      Keys     : in out All_Keys;
+      Order    : in out All_Words;
+      Kept     : out U64;
+      Bound    : out U64)
+   is
+      Made  : Length;
+      Grown : Big;
+   begin
+      Kept := 0;
+      Bound := 0;
+      if not (Counted (Count) and then Counted (Pool_Len)) then
+         return;
+      end if;
+      Gather (Spans, Big (Count), Pool (0 .. Last_Of (Pool_Len)), Keys, Order, Made, Grown);
+      Kept := U64 (Made);
+      Bound := U64 (Grown);
+   end Utf8_Spans;
+
+   procedure Utf8_Texts
+     (Spans     : All_Spans;
+      Kept      : U64;
+      Pool      : All_Bytes;
+      Pool_Len  : U64;
+      Encoding  : U32;
+      Rows      : in out All_Utf8_Texts;
+      Extra     : in out All_Bytes;
+      Extra_Cap : U64;
+      Extra_Len : out U64;
+      State     : out U32)
+   is
+      use type Lw.Encodings.Encoding;
+      Used   : Length;
+      Result : Outcome;
+      E      : constant Lw.Encodings.Encoding :=
+        (if Encoding <= Lw.Encodings.Encoding'Pos (Lw.Encodings.Encoding'Last)
+         then Lw.Encodings.Encoding'Val (Encoding) else Lw.Encodings.Windows_1252);
+   begin
+      Extra_Len := 0;
+      State := Invalid_State;
+      if not (Counted (Kept) and then Counted (Pool_Len) and then Counted (Extra_Cap)) then
+         return;
+      end if;
+      Build (Spans, Big (Kept), Pool (0 .. Last_Of (Pool_Len)), E, Rows, Extra (0 .. Last_Of (Extra_Cap)), Used, Result);
+      Extra_Len := U64 (Used);
+      State := (case Result is
+                  when Built     => Valid_State,
+                  when Invalid   => Invalid_State,
+                  when No_Room   => No_Room_State,
+                  when Too_Large => Too_Large_State);
+   end Utf8_Texts;
 
    procedure Coverage
      (Sections         : All_Sections;
