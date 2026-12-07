@@ -4,6 +4,7 @@ with Lw.Store;
 with Lw.Row_Places;
 with Lw.Table_Rows; use Lw.Table_Rows;
 with Interfaces.C;  use Interfaces.C;
+with Lw.Declared_Decode; use Lw.Declared_Decode;
 
 package body Declared_Laws is
 
@@ -127,6 +128,43 @@ package body Declared_Laws is
          end if;
       end loop;
    end Vins_Directory;
+
+   package Numbers is new Rows_Of (Number_Block_Row, T_Number_Block);
+   package Number_Records is new Rows_Of (Number_Record_Row, T_Number_Record);
+
+   Tag_Bfal : constant String := "BFAL";
+
+   procedure Bfal_Records_Framed (C : in out Context) is
+      Ns, Nb, Nr : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B          : constant Numbers.Row_Access := Numbers.Get (C, Nb);
+      R          : constant Number_Records.Row_Access := Number_Records.Get (C, Nr);
+      Block      : Number_Block_Row;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc (Tag_Bfal) then
+            if S (I).Body_Table /= Code (T_Number_Block)
+              or else B (Row_Index (S (I).Head)).Form /= U32 (Number_Form'Pos (Records_Form))
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := B (Row_Index (S (I).Head));
+               if Block.Rest.Len /= 0 then
+                  Fail (C, T_Number_Block, S (I).Head, Img (U64 (Block.Rest.Len)) & " bytes after"
+                        & Img (U64 (Block.Records_Count)) & " records");
+               end if;
+               for K in Row_Index'Base (Block.Records_First) + 1
+                 .. Row_Index'Base (Block.Records_First) + Row_Index'Base (Block.Records_Count) - 1
+               loop
+                  if R (K).Word < R (K - 1).Word then
+                     Fail (C, T_Number_Record, U32 (K), "word" & Img (U64 (R (K).Word)) & " after"
+                           & Img (U64 (R (K - 1).Word)));
+                  end if;
+               end loop;
+            end if;
+         end if;
+      end loop;
+   end Bfal_Records_Framed;
 
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;

@@ -15,7 +15,7 @@ is
    end record;
 
    type Text_Form is (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Bookmarks, Text_Slots);
-   type Number_Form is (Words_Form, Counted_Form, Halves_Form, Little_Counted_Form, Count_Form);
+   type Number_Form is (Words_Form, Counted_Form, Halves_Form, Little_Counted_Form, Count_Form, Records_Form);
    type Digest_Form is (Plain, Versioned);
    type Type_Ref_Form is (Index_Form, Pool_Form, Prefixed_Form);
    type Image_Form is (Header_Form, Png_Form, Padded_Png_Form, Raster_Form);

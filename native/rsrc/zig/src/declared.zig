@@ -11,7 +11,7 @@ const gpa = doc_file.gpa;
 const Out = types.Out;
 
 pub const TextForm = enum(u32) { pascal, counted, path, list, symbols, bookmarks, slots, _ };
-pub const NumberForm = enum(u32) { words, counted, halves, little_counted, count, _ };
+pub const NumberForm = enum(u32) { words, counted, halves, little_counted, count, records, _ };
 pub const DigestForm = enum(u32) { plain, versioned, _ };
 pub const TypeRefForm = enum(u32) { index, pool, prefixed, _ };
 pub const ImageForm = enum(u32) { header, png, padded_png, raster, _ };
@@ -152,6 +152,7 @@ fn many(comptime table: Table, comptime rows_name: []const u8, comptime repeat: 
 const pascal_text: Layout = &.{pascal("text")};
 const counted_text: Layout = &.{counted("text")};
 const word32: Layout = &.{int(.be32, "value")};
+const number_record: Layout = &.{ int(.be32, "word"), int(.be32, "second"), int(.u8, "byte") };
 
 fn textLayout(comptime f: TextForm) Layout {
     return switch (f) {
@@ -172,6 +173,7 @@ fn numberLayout(comptime f: NumberForm) Layout {
         .halves => &.{ many(.word, "words", .{ .counter = .until_end }, &.{int(.be16, "value")}), rest("rest") },
         .little_counted => &.{ many(.word, "words", .{ .counter = .{ .prefix = .le16 } }, &.{int(.le16, "value")}), rest("rest") },
         .count => &.{ int(.be32, "value"), rest("rest") },
+        .records => &.{ many(.number_record, "records", .{ .counter = .{ .prefix = .be32 } }, number_record), rest("rest") },
         _ => unreachable,
     };
 }
@@ -383,6 +385,7 @@ fn textBlock(b: *Builder, r: *R, section: u32, comptime f: TextForm) Error!Head 
 fn numberBlock(b: *Builder, r: *R, section: u32, comptime f: NumberForm, comptime layout: Layout) Error!Head {
     var row = blank(.number_block, section, @backingInt(f));
     row.words_first = @intCast(b.word.items.len);
+    row.records_first = @intCast(b.number_record.items.len);
     return head(b, r, .number_block, row, layout);
 }
 
@@ -405,7 +408,8 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("NUID"), tagOf("SUID"), tagOf("BNID"), tagOf("FPEx"), tagOf("BDEx") => try numberBlock(b, &r, section, .counted, comptime numberLayout(.counted)),
         tagOf("PICC") => try numberBlock(b, &r, section, .halves, comptime numberLayout(.halves)),
         tagOf("CPMp") => try numberBlock(b, &r, section, .little_counted, comptime numberLayout(.little_counted)),
-        tagOf("GCDI"), tagOf("BFAL") => try numberBlock(b, &r, section, .count, comptime numberLayout(.count)),
+        tagOf("GCDI") => try numberBlock(b, &r, section, .count, comptime numberLayout(.count)),
+        tagOf("BFAL") => try numberBlock(b, &r, section, .records, comptime numberLayout(.records)),
         tagOf("RTSG"), tagOf("OBSG"), tagOf("CCSG"), tagOf("BDPW") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.plain)), comptime digestLayout(.plain)),
         tagOf("SCSR") => try head(b, &r, .digest, blank(.digest, section, @backingInt(DigestForm.versioned)), comptime digestLayout(.versioned)),
         tagOf("vers") => try head(b, &r, .version, blank(.version, section, 0), layouts.version),

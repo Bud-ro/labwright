@@ -40,25 +40,44 @@ is
    type Text_Block_Row_Array is array (Index range <>) of Text_Block_Row;
 
    type Number_Block_Row is record
-      Section     : U32;
-      Form        : U32;
-      Value       : U32;
-      Words_First : U32;
-      Words_Count : U32;
-      Rest        : Span;
+      Section       : U32;
+      Form          : U32;
+      Value         : U32;
+      Words_First   : U32;
+      Words_Count   : U32;
+      Records_First : U32;
+      Records_Count : U32;
+      Rest          : Span;
    end record with
      Convention => C;
 
    for Number_Block_Row use record
-      Section     at 0 range 0 .. 31;
-      Form        at 4 range 0 .. 31;
-      Value       at 8 range 0 .. 31;
-      Words_First at 12 range 0 .. 31;
-      Words_Count at 16 range 0 .. 31;
-      Rest        at 20 range 0 .. 63;
+      Section       at 0 range 0 .. 31;
+      Form          at 4 range 0 .. 31;
+      Value         at 8 range 0 .. 31;
+      Words_First   at 12 range 0 .. 31;
+      Words_Count   at 16 range 0 .. 31;
+      Records_First at 20 range 0 .. 31;
+      Records_Count at 24 range 0 .. 31;
+      Rest          at 28 range 0 .. 63;
    end record;
 
    type Number_Block_Row_Array is array (Index range <>) of Number_Block_Row;
+
+   type Number_Record_Row is record
+      Word   : U32;
+      Second : U32;
+      Byte   : U32;
+   end record with
+     Convention => C;
+
+   for Number_Record_Row use record
+      Word   at 0 range 0 .. 31;
+      Second at 4 range 0 .. 31;
+      Byte   at 8 range 0 .. 31;
+   end record;
+
+   type Number_Record_Row_Array is array (Index range <>) of Number_Record_Row;
 
    type Digest_Row is record
       Section : U32;

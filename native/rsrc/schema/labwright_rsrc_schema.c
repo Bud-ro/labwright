@@ -496,7 +496,13 @@
   E(lw_number_block, form, LW_U32, 0, LW_NO_TABLE, lw_number_form, "lw_number_form") \
   F(lw_number_block, value, LW_U32, 0, LW_NO_TABLE, "by form") \
   R(lw_number_block, words, LW_T_WORD, "the numbers") \
+  R(lw_number_block, records, LW_T_NUMBER_RECORD, "by form") \
   F(lw_number_block, rest, LW_UNDECODED, 0, LW_NO_TABLE, "by form")
+
+#define number_record_FIELDS(F, N, R, E, P) \
+  F(lw_number_record, word, LW_U32, 0, LW_NO_TABLE, "the first word: never less than the previous record's") \
+  F(lw_number_record, second, LW_U32, 0, LW_NO_TABLE, "the second word, role not known") \
+  F(lw_number_record, byte, LW_U32, 0, LW_NO_TABLE, "the byte after the two words, role not known")
 
 #define digest_FIELDS(F, N, R, E, P) \
   F(lw_digest, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -733,7 +739,8 @@ TABLE(link_list, lw_link_list, 44)
 TABLE(link, lw_link, 12)
 TABLE(link_part, lw_link_part, 28)
 TABLE(text_block, lw_text_block, 48)
-TABLE(number_block, lw_number_block, 28)
+TABLE(number_block, lw_number_block, 36)
+TABLE(number_record, lw_number_record, 12)
 TABLE(digest, lw_digest, 20)
 TABLE(version, lw_version, 36)
 TABLE(save_record, lw_save_record, 88)
@@ -895,6 +902,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_number_form, LW_NUMBERS_HALVES, "words: big-endian u16 words that fill the body")
     VALUE(lw_number_form, LW_NUMBERS_LITTLE_COUNTED, "a little-endian u16 count, then words: that many little-endian u16 words")
     VALUE(lw_number_form, LW_NUMBERS_COUNT, "value: a big-endian u32 count of records. rest: the records")
+    VALUE(lw_number_form, LW_NUMBERS_RECORDS, "a big-endian u32 count, then records: that many of two big-endian u32 words and a byte")
     VALUE(lw_digest_form, LW_DIGEST_PLAIN, "the digests alone")
     VALUE(lw_digest_form, LW_DIGEST_VERSIONED, "a little-endian u32 version, then the digests")
     BIT(lw_save_status, LW_SAVE_EVALUATION, "saved by an evaluation copy: its pictures carry a watermark")
@@ -1148,6 +1156,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_LINK_PART, "link_part", link_part, lw_link_part, LW_STORED, "the pieces of a dependency's body, in file order")
     INFO(LW_T_TEXT_BLOCK, "text_block", text_block, lw_text_block, LW_STORED, "one per section that holds texts")
     INFO(LW_T_NUMBER_BLOCK, "number_block", number_block, lw_number_block, LW_STORED, "one per section that holds numbers")
+    INFO(LW_T_NUMBER_RECORD, "number_record", number_record, lw_number_record, LW_STORED, "one record of a number block")
     INFO(LW_T_DIGEST, "digest", digest, lw_digest, LW_STORED, "one per digest section")
     INFO(LW_T_VERSION, "version", version, lw_version, LW_STORED, "one per vers section")
     INFO(LW_T_SAVE_RECORD, "save_record", save_record, lw_save_record, LW_STORED, "one per LVSR section")

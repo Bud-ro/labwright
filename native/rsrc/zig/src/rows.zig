@@ -28,6 +28,7 @@ pub const Table = enum(u16) {
     link_part,
     text_block,
     number_block,
+    number_record,
     digest,
     version,
     save_record,
@@ -124,6 +125,7 @@ pub const Table = enum(u16) {
             .link_part => LinkPart,
             .text_block => TextBlock,
             .number_block => NumberBlock,
+            .number_record => NumberRecord,
             .digest => Digest,
             .version => Version,
             .save_record => SaveRecord,
@@ -246,7 +248,8 @@ pub const LinkList = extern struct { section: u32, version: u16, has_library: u1
 pub const Link = extern struct { kind: u32, parts_first: u32, parts_count: u32 };
 pub const LinkPart = extern struct { kind: u16, slot: u16, value: u32, extent: u32, bytes: Span, skipped: Span };
 pub const TextBlock = extern struct { section: u32, form: u32, value: u32, text: Span, texts_first: u32, texts_count: u32, words_first: u32, words_count: u32, slack: u32, rest: Span };
-pub const NumberBlock = extern struct { section: u32, form: u32, value: u32, words_first: u32, words_count: u32, rest: Span };
+pub const NumberBlock = extern struct { section: u32, form: u32, value: u32, words_first: u32, words_count: u32, records_first: u32, records_count: u32, rest: Span };
+pub const NumberRecord = extern struct { word: u32, second: u32, byte: u32 };
 pub const Digest = extern struct { section: u32, form: u32, version: u32, digests: Span };
 pub const Version = extern struct { section: u32, version: u32, region: u16, reserved: u16, version_text: Span, info_text: Span, rest: Span };
 pub const SaveRecord = extern struct { section: u32, version: u32, status_flags: u32, option_flags: u32, flags12: u32, state_flags: u32, unknown28: u32, execution_system: i32, front_panel_grid: u32, block_diagram_grid: u32, unknown16: u16, window_flags: u16, hidden_buttons: u16, front_panel_flags: u16, priority: u16, vi_type: u16, region: u16, control_style: u16, unknown40: Span, unknown52: Span, unknown80: Span, tail: Span };

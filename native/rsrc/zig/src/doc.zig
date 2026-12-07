@@ -230,6 +230,7 @@ pub const Builder = struct {
     link_part: std.ArrayList(rows.LinkPart) = .empty,
     text_block: std.ArrayList(rows.TextBlock) = .empty,
     number_block: std.ArrayList(rows.NumberBlock) = .empty,
+    number_record: std.ArrayList(rows.NumberRecord) = .empty,
     digest: std.ArrayList(rows.Digest) = .empty,
     version: std.ArrayList(rows.Version) = .empty,
     save_record: std.ArrayList(rows.SaveRecord) = .empty,
@@ -252,7 +253,7 @@ pub const Builder = struct {
     inners: std.ArrayList(*Doc) = .empty,
     overrides: Overrides = .empty,
 
-    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .tag_store, .tag_entry, .print, .metafile, .metafile_record, .text_record };
+    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .tag_store, .tag_entry, .print, .metafile, .metafile_record, .text_record };
 
     pub const Marks = [filled.len]usize;
 

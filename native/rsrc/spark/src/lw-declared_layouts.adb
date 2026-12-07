@@ -20,12 +20,13 @@ package body Lw.Declared_Layouts is
         when Text_List => Pack ([Many (T_Text, 4, Prefix, Pascal_Text), Rest_Of (7)]),
         when Text_Symbols => Pack ([Many (T_Text, 4, Prefix, Counted_Text, Per => Pair), Rest_Of (7)]),
         when Text_Slots => Pack ([Many (T_Text, 4, Prefix, Pascal_Text, Stride => Slot_Len), Rest_Of (7)]),
-        when Number_Words => Pack ([Many (T_Word, 3, Fit, Word32), Rest_Of (4)]),
-        when Number_Cout => Pack ([Many (T_Word, 3, Fixed, Word32, Len => Cout_Words), Rest_Of (4)]),
-        when Number_Counted => Pack ([Many (T_Word, 3, Prefix, Word32), Rest_Of (4)]),
-        when Number_Halves => Pack ([Many (T_Word, 3, Until_End, Half_Word), Rest_Of (4)]),
-        when Number_Little => Pack ([Many (T_Word, 3, Prefix, Little_Half, Le16), Rest_Of (4)]),
-        when Number_Count => Pack ([Int (Be32, 2), Rest_Of (4)]),
+        when Number_Words => Pack ([Many (T_Word, 3, Fit, Word32), Rest_Of (5)]),
+        when Number_Cout => Pack ([Many (T_Word, 3, Fixed, Word32, Len => Cout_Words), Rest_Of (5)]),
+        when Number_Counted => Pack ([Many (T_Word, 3, Prefix, Word32), Rest_Of (5)]),
+        when Number_Halves => Pack ([Many (T_Word, 3, Until_End, Half_Word), Rest_Of (5)]),
+        when Number_Little => Pack ([Many (T_Word, 3, Prefix, Little_Half, Le16), Rest_Of (5)]),
+        when Number_Count => Pack ([Int (Be32, 2), Rest_Of (5)]),
+        when Number_Records => Pack ([Many (T_Number_Record, 4, Prefix, Number_Triple), Rest_Of (5)]),
         when Digest_Plain => Pack ([Units (3, Digest_Len)]),
         when Digest_Versioned => Pack ([Int (Le32, 2), Units (3, Digest_Len)]),
         when Version_Record => Pack ([Int (Be32, 1), Int (Be16, 2), Pascal_Of (4), Pascal_Of (5), Rest_Of (6)]),
@@ -63,6 +64,7 @@ package body Lw.Declared_Layouts is
         when Element_Little => Pack ([Int (Le16, Value_Slot)]),
         when Element_Font => Pack ([Int (Be32, 0), Int (Be16, 1), Int (Byte, 2), Int (Byte, 3), Int (Be16, 4), Int (Be16, 5), Int (Be16, 6),
            Int (Be16, 7)]),
+        when Element_Record => Pack ([Int (Be32, 0), Int (Be32, 1), Int (Byte, 2)]),
         when Tail_Rest => Pack ([]));
    end Fields;
 

@@ -124,6 +124,8 @@ package body Lw.Declared is
                More (T_Picture_Chunk, Len / Chunk_Size + 1);
             elsif Tag = Vits or else Tag = Bdts then
                More (T_Tag_Entry, Len / Entry_Size + 1);
+            elsif Tag = Bfal then
+               More (T_Number_Record, Len + 1);
             elsif Tag = Wemf then
                More (T_Metafile_Record, Len / Entry_Size + 1);
             end if;

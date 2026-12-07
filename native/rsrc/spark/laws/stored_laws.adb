@@ -650,7 +650,11 @@ package body Stored_Laws is
        Statement => S ("the first VINS section lists, in order, the names of the LVIN files the others hold"),
        Needs => Tables ([T_Section, T_Text_Block, T_Text]), Check => Declared_Laws.Vins_Directory'Access, others => <>),
       (Name => S ("link_lists_walked"), Statement => S ("every link list is walked to its end"),
-       Needs => Tables ([T_Link_List]), Check => Declared_Laws.Link_Lists_Walked'Access, others => <>));
+       Needs => Tables ([T_Link_List]), Check => Declared_Laws.Link_Lists_Walked'Access, others => <>),
+      (Name => S ("bfal_records_framed"),
+       Statement => S ("every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before"),
+       Needs => Tables ([T_Section, T_Number_Block, T_Number_Record]), Check => Declared_Laws.Bfal_Records_Framed'Access,
+       others => <>));
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws
                                                          & Graph_Laws.Structure_Laws

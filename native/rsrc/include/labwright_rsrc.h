@@ -238,6 +238,7 @@ enum {
   LW_T_NUMBER_BLOCK,  /* lw_number_block  one per section that holds numbers: MUID, NUID, SUID, BNID, CNST,
                                           LPIN, IPSR, FPEx, BDEx, FPSE, BDSE, DLDR, VPDP, COUT, PICC, CPMp,
                                           GCDI, BFAL */
+  LW_T_NUMBER_RECORD, /* lw_number_record the records of a number block of form LW_NUMBERS_RECORDS */
   LW_T_DIGEST,        /* lw_digest        one per RTSG, OBSG, CCSG, SCSR or BDPW section */
   LW_T_VERSION,       /* lw_version       one per vers section */
   LW_T_SAVE_RECORD,   /* lw_save_record   one per LVSR section */
@@ -584,7 +585,9 @@ typedef enum lw_number_form {
   LW_NUMBERS_COUNTED,     /* a big-endian u32 count, then words: that many big-endian u32 words */
   LW_NUMBERS_HALVES,      /* words: big-endian u16 words that fill the body */
   LW_NUMBERS_LITTLE_COUNTED, /* a little-endian u16 count, then words: that many little-endian u16 words */
-  LW_NUMBERS_COUNT        /* value: a big-endian u32 count of records. rest: the records */
+  LW_NUMBERS_COUNT,       /* value: a big-endian u32 count of records. rest: the records */
+  LW_NUMBERS_RECORDS      /* a big-endian u32 count, then records: that many lw_number_record of two big-endian u32
+                             words and a byte */
 } lw_number_form;
 
 /* A section made of numbers: tables of object ids, small fixed records, counted lists. */
@@ -594,8 +597,17 @@ typedef struct lw_number_block {
   uint32_t value;         /* by form */
   uint32_t words_first;   /* rows of LW_T_WORD */
   uint32_t words_count;
+  uint32_t records_first; /* rows of LW_T_NUMBER_RECORD, by form */
+  uint32_t records_count;
   lw_span rest;           /* undecoded */
 } lw_number_block;
+
+/* One record of a number block of form LW_NUMBERS_RECORDS. */
+typedef struct lw_number_record {
+  uint32_t word;          /* the first word: never less than the previous record's */
+  uint32_t second;        /* the second word, whose role is not known */
+  uint32_t byte;          /* the byte after the two words, whose role is not known */
+} lw_number_record;
 
 typedef enum lw_digest_form {
   LW_DIGEST_PLAIN,        /* the digests alone */

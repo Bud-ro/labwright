@@ -10,6 +10,7 @@ const delete = 0x7f;
 const tag_libn = law.fourcc("LIBN");
 const tag_vins = law.fourcc("VINS");
 const kind_lvin = law.fourcc("LVIN");
+const tag_bfal = law.fourcc("BFAL");
 
 const Stage = enum(u8) { development = 0x20, alpha = 0x40, beta = 0x60, release = 0x80, _ };
 
@@ -102,6 +103,23 @@ fn linkKindsCatalogued(ctx: *Ctx) void {
     }
 }
 
+fn bfalRecordsFramed(ctx: *Ctx) void {
+    const blocks = ctx.rows(.number_block);
+    const records = ctx.rows(.number_record);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_bfal) continue;
+        if (s.body_table != law.Table.number_block.id() or blocks[s.body].form != c.LW_NUMBERS_RECORDS) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const b = blocks[s.body];
+        if (b.rest.len != 0) ctx.fail(.number_block, s.body, "{d} bytes after {d} records", .{ b.rest.len, b.records_count });
+        for (b.records_first + 1..b.records_first + b.records_count) |k| {
+            if (records[k].word < records[k - 1].word) ctx.fail(.number_record, @intCast(k), "word {d} after {d}", .{ records[k].word, records[k - 1].word });
+        }
+    }
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -123,6 +141,7 @@ pub const laws = [_]law.Law{
     .{ .name = "vins_directory", .statement = "the first VINS section lists, in order, the names of the LVIN files the others hold", .needs = &.{ .section, .text_block, .text }, .check = vinsDirectory },
     .{ .name = "link_lists_walked", .statement = "every link list is walked to its end", .needs = &.{.link_list}, .check = linkListsWalked },
     .{ .name = "link_kinds_catalogued", .statement = "every link kind that occurs is catalogued; the uncatalogued kinds equal the pinned table", .needs = &.{ .link, .link_kind }, .check = linkKindsCatalogued, .key = .fourcc, .pins = &.{} },
+    .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
         .{ .key = "BDHP", .count = 1 },

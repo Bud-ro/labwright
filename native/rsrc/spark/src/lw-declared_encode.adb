@@ -453,7 +453,8 @@ package body Lw.Declared_Encode is
         when Counted_Form => Number_Counted,
         when Halves_Form => Number_Halves,
         when Little_Counted_Form => Number_Little,
-        when Count_Form => Number_Count)
+        when Count_Form => Number_Count,
+        when Records_Form => Number_Records)
    with Pre => Is_Number_Form (Form);
 
    procedure Encode

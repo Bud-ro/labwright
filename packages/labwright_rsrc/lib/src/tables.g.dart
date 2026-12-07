@@ -341,7 +341,10 @@ enum LwNumberForm {
   littleCounted(3),
 
   /// Value: a big-endian u32 count of records. rest: the records.
-  count(4);
+  count(4),
+
+  /// A big-endian u32 count, then records: that many of two big-endian u32 words and a byte.
+  records(5);
 
   const LwNumberForm(this.value);
   final int value;
@@ -1311,7 +1314,10 @@ enum LwTable {
   textBlocks(LwLayer.stored, 48),
 
   /// One per section that holds numbers.
-  numberBlocks(LwLayer.stored, 28),
+  numberBlocks(LwLayer.stored, 36),
+
+  /// One record of a number block.
+  numberRecords(LwLayer.stored, 12),
 
   /// One per digest section.
   digests(LwLayer.stored, 20),
@@ -1556,6 +1562,10 @@ mixin _LwDocumentTables {
   /// One per section that holds numbers.
   LwNumberBlockRows get numberBlocks => _view(LwTable.numberBlocks, LwNumberBlockRows.rowSize, LwNumberBlockRows._);
 
+  /// One record of a number block.
+  LwNumberRecordRows get numberRecords =>
+      _view(LwTable.numberRecords, LwNumberRecordRows.rowSize, LwNumberRecordRows._);
+
   /// One per digest section.
   LwDigestRows get digests => _view(LwTable.digests, LwDigestRows.rowSize, LwDigestRows._);
 
@@ -1719,6 +1729,7 @@ mixin _LwDocumentTables {
     LwTable.linkParts => linkParts,
     LwTable.textBlocks => textBlocks,
     LwTable.numberBlocks => numberBlocks,
+    LwTable.numberRecords => numberRecords,
     LwTable.digests => digests,
     LwTable.versions => versions,
     LwTable.saveRecords => saveRecords,
@@ -5104,37 +5115,42 @@ final class LwNumberBlockRows extends LwRows {
   LwNumberBlockRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 28;
+  static const int rowSize = 36;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.numberBlocks;
   @override
-  List<String> get fieldNames => const ['section', 'form', 'value', 'words', 'rest'];
+  List<String> get fieldNames => const ['section', 'form', 'value', 'words', 'records', 'rest'];
   LwNumberBlock operator [](int i) => LwNumberBlock._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 7];
+  int section(int i) => _u32[i * 9];
 
   /// Values: [LwNumberForm].
-  int form(int i) => _u32[i * 7 + 1];
+  int form(int i) => _u32[i * 9 + 1];
 
   /// By form.
-  int value(int i) => _u32[i * 7 + 2];
+  int value(int i) => _u32[i * 9 + 2];
 
   /// The numbers. Rows of [LwWordRows].
-  int wordsFirst(int i) => _u32[i * 7 + 3];
-  int wordsCount(int i) => _u32[i * 7 + 4];
+  int wordsFirst(int i) => _u32[i * 9 + 3];
+  int wordsCount(int i) => _u32[i * 9 + 4];
+
+  /// By form. Rows of [LwNumberRecordRows].
+  int recordsFirst(int i) => _u32[i * 9 + 5];
+  int recordsCount(int i) => _u32[i * 9 + 6];
 
   /// By form.
-  LwSpan rest(int i) => LwSpan(_u32[i * 7 + 5] << _wordBits | _u32[i * 7 + 6]);
+  LwSpan rest(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
     1 => form(i),
     2 => value(i),
     3 => (wordsFirst(i), wordsCount(i)),
-    4 => rest(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
+    4 => (recordsFirst(i), recordsCount(i)),
+    5 => rest(i),
+    _ => throw RangeError.range(f, 0, 5, 'f'),
   };
 }
 
@@ -5161,6 +5177,11 @@ extension type const LwNumberBlock._((LwNumberBlockRows, int) _r) {
   int get wordsCount => _r.$1.wordsCount(_r.$2);
   LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
 
+  /// By form. Rows of [LwNumberRecordRows].
+  int get recordsFirst => _r.$1.recordsFirst(_r.$2);
+  int get recordsCount => _r.$1.recordsCount(_r.$2);
+  LwNumberRecord recordsAt(int i) => _r.$1.document!.numberRecords[recordsFirst + i];
+
   /// By form.
   LwSpan get rest => _r.$1.rest(_r.$2);
 }
@@ -5174,15 +5195,76 @@ final class LwNumberBlockBuilder extends LwNumberBlockRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 7] = value;
-  void setForm(int i, int value) => _u32[i * 7 + 1] = value;
-  void setValue(int i, int value) => _u32[i * 7 + 2] = value;
-  void setWordsFirst(int i, int value) => _u32[i * 7 + 3] = value;
-  void setWordsCount(int i, int value) => _u32[i * 7 + 4] = value;
+  void setSection(int i, int value) => _u32[i * 9] = value;
+  void setForm(int i, int value) => _u32[i * 9 + 1] = value;
+  void setValue(int i, int value) => _u32[i * 9 + 2] = value;
+  void setWordsFirst(int i, int value) => _u32[i * 9 + 3] = value;
+  void setWordsCount(int i, int value) => _u32[i * 9 + 4] = value;
+  void setRecordsFirst(int i, int value) => _u32[i * 9 + 5] = value;
+  void setRecordsCount(int i, int value) => _u32[i * 9 + 6] = value;
   void setRest(int i, LwSpan value) {
-    _u32[i * 7 + 5] = value.at;
-    _u32[i * 7 + 6] = value.len;
+    _u32[i * 9 + 7] = value.at;
+    _u32[i * 9 + 8] = value.len;
   }
+}
+
+/// One record of a number block.
+final class LwNumberRecordRows extends LwRows {
+  LwNumberRecordRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 12;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.numberRecords;
+  @override
+  List<String> get fieldNames => const ['word', 'second', 'byte'];
+  LwNumberRecord operator [](int i) => LwNumberRecord._((this, i));
+
+  /// The first word: never less than the previous record's.
+  int word(int i) => _u32[i * 3];
+
+  /// The second word, role not known.
+  int second(int i) => _u32[i * 3 + 1];
+
+  /// The byte after the two words, role not known.
+  int byte(int i) => _u32[i * 3 + 2];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => word(i),
+    1 => second(i),
+    2 => byte(i),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
+  };
+}
+
+/// One row of [LwNumberRecordRows].
+extension type const LwNumberRecord._((LwNumberRecordRows, int) _r) {
+  LwNumberRecordRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The first word: never less than the previous record's.
+  int get word => _r.$1.word(_r.$2);
+
+  /// The second word, role not known.
+  int get second => _r.$1.second(_r.$2);
+
+  /// The byte after the two words, role not known.
+  int get byte => _r.$1.byte(_r.$2);
+}
+
+/// Rows of [LwNumberRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwNumberRecordBuilder extends LwNumberRecordRows {
+  LwNumberRecordBuilder(int length) : super._(null, _builderRows(length * LwNumberRecordRows.rowSize));
+  factory LwNumberRecordBuilder.of(LwNumberRecordRows rows, {int? length}) {
+    final builder = LwNumberRecordBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setWord(int i, int value) => _u32[i * 3] = value;
+  void setSecond(int i, int value) => _u32[i * 3 + 1] = value;
+  void setByte(int i, int value) => _u32[i * 3 + 2] = value;
 }
 
 /// One per digest section.

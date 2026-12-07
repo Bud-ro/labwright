@@ -729,8 +729,10 @@ package body Lw.Declared_Decode is
         (Described, T_Number_Block, Number_Halves, Number_Form'Pos (Halves_Form), Number_Words_Slot, 0)
       elsif Tag = Cpmp then
         (Described, T_Number_Block, Number_Little, Number_Form'Pos (Little_Counted_Form), Number_Words_Slot, 0)
-      elsif Tag = Gcdi or else Tag = Bfal then
+      elsif Tag = Gcdi then
         (Described, T_Number_Block, Number_Count, Number_Form'Pos (Count_Form), Number_Words_Slot, 0)
+      elsif Tag = Bfal then
+        (Described, T_Number_Block, Number_Records, Number_Form'Pos (Records_Form), Number_Words_Slot, 0)
       elsif Tag = Rtsg or else Tag = Obsg or else Tag = Ccsg or else Tag = Bdpw then
         (Described, T_Digest, Digest_Plain, Digest_Form'Pos (Plain), No_Preset, 0)
       elsif Tag = Scsr then (Described, T_Digest, Digest_Versioned, Digest_Form'Pos (Versioned), No_Preset, 0)
@@ -810,6 +812,9 @@ package body Lw.Declared_Decode is
          when Unknown =>
             Head := T_Opaque;
          when Described =>
+            if P.Head = T_Number_Block then
+               Set_Rows (Image, P.Head, Number_Records_Slot, Count (Where, T_Number_Record), 0);
+            end if;
             if P.Preset /= No_Preset then
                Set_Rows (Image, P.Head, P.Preset, F.Words, 0);
             end if;

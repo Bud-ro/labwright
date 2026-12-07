@@ -93,7 +93,7 @@ is
              when others => (Undecoded_Field, 0, T_Text_Block)),
         when T_Number_Block =>
           (case K is
-             when 1 => (Undecoded_Field, 20, T_Number_Block),
+             when 1 => (Undecoded_Field, 28, T_Number_Block),
              when others => (Undecoded_Field, 0, T_Number_Block)),
         when T_Digest =>
           (case K is
