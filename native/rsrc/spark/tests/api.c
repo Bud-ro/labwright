@@ -640,6 +640,13 @@ static void refused(void) {
   for (int i = 0; i < 3; i++) EXPECT(lw_parse((const uint8_t *)inputs[i], strlen(inputs[i]), &d) == LW_NOT_RSRC);
 }
 
+static uint16_t field_of(uint16_t table, const char *name) {
+  const lw_table_info *info = lw_describe(table);
+  for (uint16_t i = 0; i < info->field_count; i++)
+    if (!strcmp(info->fields[i].name, name)) return i;
+  return LW_NO_FIELD;
+}
+
 static void declared_sections(void) {
   static const uint8_t titl[] = {3, 'a', 'b', 'c', 9};
   static const uint8_t strg[] = {0, 0, 0, 2, 'h', 'i', 0, 0};
@@ -680,6 +687,20 @@ static void declared_sections(void) {
   int marked = 0;
   for (uint32_t i = 0; i < ne; i++) marked += ex[i].table == LW_T_TEXT && ex[i].field == LW_NO_FIELD;
   EXPECT(marked == 2);
+  static const char *const header_fields[] = {"format", "kind", "creator"};
+  static const uint32_t header_lens[] = {2, 4, 4};
+  for (uint32_t k = 0; k < 3; k++)
+    EXPECT(k + 1 < ne && ex[k + 1].table == LW_T_FILE && ex[k + 1].field == field_of(LW_T_FILE, header_fields[k]) &&
+           ex[k + 1].len == header_lens[k]);
+  static const char *const version_fields[] = {"version", "region", "version_text", "info_text"};
+  static const uint32_t version_lens[] = {4, 2, 4, 1};
+  uint32_t at = 0;
+  while (at < ne && ex[at].table != LW_T_VERSION) at++;
+  EXPECT(at + 4 < ne && ex[at].field == LW_NO_FIELD && ex[at].len == sizeof vers);
+  for (uint32_t k = 0, pos = at < ne ? ex[at].at : 0; at + 4 < ne && k < 4; pos += version_lens[k], k++)
+    EXPECT(ex[at + 1 + k].table == LW_T_VERSION && ex[at + 1 + k].field == field_of(LW_T_VERSION, version_fields[k]) &&
+           ex[at + 1 + k].at == pos && ex[at + 1 + k].len == version_lens[k]);
+  for (uint32_t k = at + 5; k < ne; k++) EXPECT(ex[k].table != LW_T_VERSION);
   uint32_t no = 1, nl = 1, ns = 0, nd = 0;
   lw_rows(d, LW_T_OBJECT, &no);
   lw_rows(d, LW_T_LABEL, &nl);

@@ -127,28 +127,43 @@ package body Lw.Declared_Write is
       end loop;
    end Patch_Tail;
 
+   procedure Mark_Slot
+     (Marks : in out Extent_Array; S : in out Sink; Base : Big; T : Table_Id; Slot : Natural; Row : Big; Start : Big)
+   is
+   begin
+      if Marks_Fields (T) and then Start in 0 .. S.Pos then
+         Mark_Field (Marks, S, Base, T, Slot, Row, Start, S.Pos - Start);
+      end if;
+   end Mark_Slot;
+
    procedure Write_Flat
      (L      : Layout;
       T      : Table_Id;
+      Row    : Big;
       Image  : Row_Image;
       Pool   : Byte_Array;
+      Base   : Big;
       Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
       S      : in out Sink)
    with
-     Pre  => Pool'First = 0 and then S.Pos in 0 .. Pos_Cap,
-     Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
-       and then S.Writing = S'Old.Writing
+     Pre  => Pool'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Recording = S'Old.Recording and then S.Writing = S'Old.Writing
    is
-      List : constant Description := Fields (L);
-      Ps   : constant Place_Desc := Places (T);
-      Tail : Big := -1;
+      List  : constant Description := Fields (L);
+      Ps    : constant Place_Desc := Places (T);
+      Tail  : Big := -1;
+      Start : Big;
    begin
       for I in 1 .. List.Count loop
-         pragma Loop_Invariant (S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Loop_Entry.Mark_Count
-                                and then S.Recording = S'Loop_Entry.Recording
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Recording = S'Loop_Entry.Recording
                                 and then S.Writing = S'Loop_Entry.Writing and then Tail >= -1);
          exit when not S.Ok;
+         Start := S.Pos;
          Write_Field (List.Items (I), Ps, Image, Pool, Target, S, Tail);
+         if Marks_Field (List.Items (I)) then
+            Mark_Slot (Marks, S, Base, T, List.Items (I).Slot, Row, Start);
+         end if;
       end loop;
    end Write_Flat;
 
@@ -172,7 +187,7 @@ package body Lw.Declared_Write is
          S.Ok := False;
          return;
       end if;
-      Write_Flat (L, Child, Row_Image_Of (Child, Row, Words, Texts, Store, Where), Pool, Target, S);
+      Write_Flat (L, Child, Row, Row_Image_Of (Child, Row, Words, Texts, Store, Where), Pool, Base, Target, Marks, S);
       Mark (Marks, S, Base, Child, Row, Start, S.Pos - Start);
    end Element;
 
@@ -234,6 +249,7 @@ package body Lw.Declared_Write is
    procedure Write_Fields
      (L      : Layout;
       T      : Table_Id;
+      Row    : Big;
       Image  : Row_Image;
       Pool   : Byte_Array;
       Words  : Word_Array;
@@ -255,6 +271,7 @@ package body Lw.Declared_Write is
       Ps          : constant Place_Desc := Places (T);
       Writing_0   : constant Boolean := S.Writing;
       Recording_0 : constant Boolean := S.Recording;
+      Start       : Big;
    begin
       Tail := -1;
       Coded := Be32;
@@ -268,7 +285,11 @@ package body Lw.Declared_Write is
             if List.Items (I).K = Tail_Length then
                Coded := List.Items (I).C;
             end if;
+            Start := S.Pos;
             Write_Field (List.Items (I), Ps, Image, Pool, Target, S, Tail);
+            if Marks_Field (List.Items (I)) then
+               Mark_Slot (Marks, S, Base, T, List.Items (I).Slot, Row, Start);
+            end if;
          end if;
       end loop;
    end Write_Fields;
@@ -276,6 +297,7 @@ package body Lw.Declared_Write is
    procedure Write
      (L      : Layout;
       T      : Table_Id;
+      Row    : Big;
       Image  : Row_Image;
       Pool   : Byte_Array;
       Words  : Word_Array;
@@ -290,7 +312,7 @@ package body Lw.Declared_Write is
       Tail  : Big;
       Coded : Coding;
    begin
-      Write_Fields (L, T, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S, Tail, Coded);
+      Write_Fields (L, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S, Tail, Coded);
       if S.Ok then
          Patch_Tail (Target, S, Tail, Coded);
       end if;

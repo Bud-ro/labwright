@@ -46,6 +46,14 @@ is
      Post => Sound (S, Marks) and then S.Pos = S'Old.Pos and then S.Writing = S'Old.Writing
        and then S.Recording = S'Old.Recording;
 
+   procedure Mark_Field
+     (Marks : in out Extent_Array; S : in out Sink; Base : Big; T : Table_Id; Field : Natural; Row : Big; Start : Big;
+      Len   : Big)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Pos = S'Old.Pos and then S.Writing = S'Old.Writing
+       and then S.Recording = S'Old.Recording;
+
    procedure Encode_Descriptor
      (Types      : Type_Array;
       Words      : Word_Array;

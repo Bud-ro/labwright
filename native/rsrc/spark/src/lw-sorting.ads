@@ -1,4 +1,5 @@
 with Lw.Rows; use Lw.Rows;
+with Lw.Mark_Sort;
 
 package Lw.Sorting with
   Pure,
@@ -18,13 +19,7 @@ is
      Pre  => Order'First = 0 and then Key'First = 0 and then Count in 0 .. Order'Length and then Count <= Key'Length,
      Post => Valid (Order, Count);
 
-   function Before (Left : Extent_Row; Right : Extent_Row) return Boolean is
-     (Left.Start < Right.Start
-      or else (Left.Start = Right.Start
-               and then (Left.Len > Right.Len
-                         or else (Left.Len = Right.Len
-                                  and then (Left.Table < Right.Table
-                                            or else (Left.Table = Right.Table and then Left.Row < Right.Row))))));
+   function Before (Left : Extent_Row; Right : Extent_Row) return Boolean is (Lw.Mark_Sort.Before (Left, Right));
 
    procedure Sort_Extents (Marks : in out Extent_Array; Count : Big) with
      Pre => Marks'First = 0 and then Count in 0 .. Marks'Length;

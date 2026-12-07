@@ -705,6 +705,36 @@ test "objects, references and extents are derived on first request" {
     try testing.expectEqual(d.count(.record), records);
 }
 
+test "the file header's fields and a declared row's written fields are marked as extents after the row" {
+    const vers = [_]u8{ 0x08, 0x60, 0x80, 0x00, 0, 0, 3, '8', '.', '6', 0 };
+    const image = try (Image{ .sections = &.{.{ .tag = "vers", .payload = &vers }} }).build();
+    defer gpa.free(image);
+    const d = try parseBytes(image);
+    defer d.release();
+    var n: u32 = 0;
+    const extents: [*]const rows.Extent = @ptrCast(@alignCast(abi.lw_rows(d, Table.extent.id(), &n).?));
+    const Want = struct { table: Table, field: []const u8, len: u32 };
+    const header = [_]Want{ .{ .table = .file, .field = "format", .len = 2 }, .{ .table = .file, .field = "kind", .len = 4 }, .{ .table = .file, .field = "creator", .len = 4 } };
+    for (header, 1..) |w, k| {
+        try testing.expectEqual(w.table.id(), extents[k].table);
+        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field);
+        try testing.expectEqual(w.len, extents[k].len);
+    }
+    const fields = [_]Want{ .{ .table = .version, .field = "version", .len = 4 }, .{ .table = .version, .field = "region", .len = 2 }, .{ .table = .version, .field = "version_text", .len = 4 }, .{ .table = .version, .field = "info_text", .len = 1 } };
+    var at: usize = 0;
+    while (extents[at].table != Table.version.id()) at += 1;
+    try testing.expectEqual(rows.no_field, extents[at].field);
+    try testing.expectEqual(vers.len, extents[at].len);
+    var pos = extents[at].at;
+    for (fields, at + 1..) |w, k| {
+        try testing.expectEqual(rows.fieldIndex(w.table, w.field), extents[k].field);
+        try testing.expectEqual(pos, extents[k].at);
+        try testing.expectEqual(w.len, extents[k].len);
+        pos += w.len;
+    }
+    for (extents[at + 1 + fields.len .. n]) |e| try testing.expect(e.table != Table.version.id());
+}
+
 test "a class-instance refnum holds the qualified name of its class as texts, and is written back byte for byte" {
     const named = [_]u8{ 0, 20, 0, 0x70, 0, 0x1e, 0, 0, 0x0b, 9, 'A', '.', 'l', 'v', 'c', 'l', 'a', 's', 's', 0 };
     const root = [_]u8{ 0, 24, 0, 0x70, 0, 0x1e, 0, 0, 14 } ++ "LabVIEW Object".* ++ [_]u8{0};

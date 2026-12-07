@@ -51,7 +51,7 @@ package body Lw.Declared_Layouts is
            Span_Of (22, 4), Int (Le16, 15), Int (Le16, 16), Int (Le32, 10), Span_Of (23, 8),
            Many (T_Word, 24, Until_End, Word32)]),
         when Metafile_Head => Pack ([Int (Le32, 1), Int (Le32, 2), Int (Le32, 3), Int (Le32, 4), Int (Le32, 5), Int (Le32, 6), Int (Le32, 7),
-           Int (Le32, 8), Magic_Of (Emf_Magic), Int (Le32, 9), Int (Le32, 10), Int (Le32, 11), Int (Le16, 12),
+           Int (Le32, 8), Magic_Of (Emf_Magic), Int (Le32, 9), Int (Le32, 10), Unmarked (Int (Le32, 11)), Unmarked (Int (Le16, 12)),
            Zeros_Of (2), Int (Le32, 14), Int (Le32, 15), Int (Le32, 16), Int (Le32, 17), Int (Le32, 18),
            Int (Le32, 19), Int (Le32, 20)]),
         when Text_Record => Pack ([Span_Of (8, 8), Int (Be32, 1), Int (Be16, 4), Int (Be16, 5), Int (Be16, 6), Int (Be16, 7),

@@ -60,6 +60,26 @@ package body Lw.Type_Write is
       S.Mark_Count := S.Mark_Count + 1;
    end Mark;
 
+   procedure Mark_Field
+     (Marks : in out Extent_Array; S : in out Sink; Base : Big; T : Table_Id; Field : Natural; Row : Big; Start : Big;
+      Len   : Big)
+   is
+   begin
+      if not S.Recording or else Len = 0 then
+         return;
+      end if;
+      if S.Mark_Count >= Marks'Length or else Field >= Natural (No_Field) or else Row not in 0 .. U32_Last
+        or else Base not in 0 .. U32_Last or else Start not in 0 .. Pos_Cap or else Base + Start > U32_Last
+        or else Len not in 0 .. U32_Last
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Marks (S.Mark_Count) :=
+        (Table => Code (T), Field => U16 (Field), Row => U32 (Row), Start => U32 (Base + Start), Len => U32 (Len));
+      S.Mark_Count := S.Mark_Count + 1;
+   end Mark_Field;
+
    procedure Pascal_Row
      (Texts : Text_Array; Row : Big; Pool : Byte_Array; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
       S : in out Sink)

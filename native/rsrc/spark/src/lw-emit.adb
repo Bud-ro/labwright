@@ -15,6 +15,12 @@ package body Lw.Emit is
 
    No_Mark : constant Extent_Row := (Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0);
 
+   type File_Field is (Kind_Field, Creator_Field, Format_Field);
+
+   function Field_Of (F : File_Field) return U16 is (U16 (File_Field'Pos (F)));
+
+   Format_Len : constant := 2;
+
    procedure Index_Body_Deviations
      (Deviations : Deviation_Array;
       Heaps      : Big;
@@ -654,7 +660,7 @@ package body Lw.Emit is
 
    procedure Mark
      (Marks : in out Extent_Array; Count : in out Big; T : Table_Id; Row : Big; At_Offset : Big; Len : Big;
-      Ok : in out Boolean)
+      Ok : in out Boolean; Field : U16 := No_Field)
    with
      Pre  => Marks'First = 0 and then Count in 0 .. Marks'Length,
      Post => Count in 0 .. Marks'Length
@@ -666,7 +672,7 @@ package body Lw.Emit is
          Ok := False;
          return;
       end if;
-      Marks (Count) := (Table => Code (T), Field => No_Field, Row => U32 (Row), Start => U32 (At_Offset), Len => U32 (Len));
+      Marks (Count) := (Table => Code (T), Field => Field, Row => U32 (Row), Start => U32 (At_Offset), Len => U32 (Len));
       Count := Count + 1;
    end Mark;
 
@@ -915,6 +921,9 @@ package body Lw.Emit is
          return;
       end if;
       Mark (Marks, Mark_Count, T_File, 0, 0, Container_Spec.Total (Shape, N), Fine);
+      Mark (Marks, Mark_Count, T_File, 0, Format_At, Format_Len, Fine, Field_Of (Format_Field));
+      Mark (Marks, Mark_Count, T_File, 0, Kind_At, Word, Fine, Field_Of (Kind_Field));
+      Mark (Marks, Mark_Count, T_File, 0, Creator_At, Word, Fine, Field_Of (Creator_Field));
       if Files (Data_Size) /= None then
          Mark (Marks, Mark_Count, T_Deviation, Big (Files (Data_Size)), Data_Size_At, Word, Fine);
       end if;

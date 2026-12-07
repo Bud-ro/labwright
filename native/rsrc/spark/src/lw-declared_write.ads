@@ -33,9 +33,17 @@ is
                   when Stored => Row < Count (Where, Child),
                   when others => False));
 
+   procedure Mark_Slot
+     (Marks : in out Extent_Array; S : in out Sink; Base : Big; T : Table_Id; Slot : Natural; Row : Big; Start : Big)
+   with
+     Pre  => Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Pos = S'Old.Pos and then S.Writing = S'Old.Writing
+       and then S.Recording = S'Old.Recording;
+
    procedure Write
      (L      : Layout;
       T      : Table_Id;
+      Row    : Big;
       Image  : Row_Image;
       Pool   : Byte_Array;
       Words  : Word_Array;

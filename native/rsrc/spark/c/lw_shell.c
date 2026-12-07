@@ -1544,7 +1544,7 @@ LW_EXPORT lw_status lw_emit(const lw_doc *doc, lw_emit_form form, uint8_t *out, 
   return st;
 }
 
-enum { EXTENT_SECTION_WORDS = 12, EXTENT_FILE_MARKS = 8, EXTENT_SECTION_MARKS = 5, EXTENT_HEAP_MARKS = 2 };
+enum { EXTENT_SECTION_WORDS = 12, EXTENT_FILE_MARKS = 11, EXTENT_SECTION_MARKS = 5, EXTENT_HEAP_MARKS = 2 };
 
 static block *compute_extents(const lw_doc *doc) {
   uint32_t n = count_of(doc, LW_T_SECTION), h = count_of(doc, LW_T_HEAP), records = count_of(doc, LW_T_RECORD),
@@ -1554,7 +1554,7 @@ static block *compute_extents(const lw_doc *doc) {
                  (uint64_t)count_of(doc, LW_T_TYPE) + count_of(doc, LW_T_WORD) + count_of(doc, LW_T_TEXT) +
                  count_of(doc, LW_T_TYPE_MAP_ENTRY) + 2 * (uint64_t)count_of(doc, LW_T_TYPE_POOL) +
                  count_of(doc, LW_T_TYPE_MAP) + count_of(doc, LW_T_HEAP_TYPES) + count_of(doc, LW_T_DEVIATION);
-  for (uint16_t t = STORED_FIRST; t < STORED_FIRST + STORED_COUNT; t++) cap += count_of(doc, t);
+  for (uint16_t t = STORED_FIRST; t < STORED_FIRST + STORED_COUNT; t++) cap += (uint64_t)count_of(doc, t) * (1 + lw_describe(t)->field_count);
   store sto;
   uint32_t *w = store_of(doc, &sto) ? malloc(words * sizeof *w) : NULL;
   lw_extent *marks = malloc(2 * (size_t)cap * sizeof *marks);

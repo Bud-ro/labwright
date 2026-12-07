@@ -39,6 +39,7 @@ is
       Per     : Measure := 1;
       Stride  : Measure := 0;
       Of_Each : Element_Kind := No_Element;
+      Marked  : Boolean := True;
    end record;
 
    type Field_List is array (Positive range <>) of Field;
@@ -68,11 +69,12 @@ is
    function Slack_Of (Slot : Natural) return Field is ((K => Slack, Slot => Slot, others => <>));
    function Again_Of (C : Coding; Slot : Natural) return Field is ((K => Again, C => C, Slot => Slot, others => <>));
    function Tail_Of (C : Coding) return Field is ((K => Tail_Length, C => C, others => <>));
+   function Unmarked (F : Field) return Field is ((F with delta Marked => False));
    function Many
      (Child : Table_Id; Slot : Natural; Count : Counter; Each : Element_Kind; C : Coding := Be32; Per : Measure := 1;
       Stride : Measure := 0; Len : Measure := 0) return Field
    is ((K => Group, C => C, Slot => Slot, Len => Len, Child => Child, Count => Count, Per => Per, Stride => Stride,
-        Of_Each => Each, Magic => 0));
+        Of_Each => Each, Magic => 0, Marked => True));
 
    type Layout is
      (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Slots, Number_Words, Number_Cout,
@@ -130,6 +132,10 @@ is
    Metafile_Rest_Slot : constant := 23;
    Record_Type_Slot  : constant := 0;
    Record_Data_Slot  : constant := 1;
+
+   function Marks_Fields (T : Table_Id) return Boolean is (T not in T_Text | T_Word | T_Picture | T_Picture_Chunk | T_Tag_Entry);
+
+   function Marks_Field (F : Field) return Boolean is (F.Marked and then F.K in Int | Fixed_Bytes | Rest | Pascal | Counted);
 
    function Fields (L : Layout) return Description;
 
