@@ -225,6 +225,44 @@ fn smallSections(ctx: *Ctx) void {
 
 const tag_lpth = law.fourcc("LPTH");
 
+const SteppedSlot = enum(u16) { path_empty_tail = 2, basic_tail = 3, vi_reference = 6, typed_tail = 7, fixed_skip = 13, api_cache_head = 19, api_cache = 20, file_tail = 22, guid = 32, _ };
+
+fn linkWordsBySlot(ctx: *Ctx) void {
+    for (ctx.rows(.link_part)) |p| {
+        switch (@as(SteppedSlot, @fromBackingInt(p.slot))) {
+            .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail => ctx.count(p.slot, 1),
+            else => {},
+        }
+    }
+}
+
+const guid_groups = [_]usize{ 8, 4, 4, 4, 12 };
+const guid_hyphen = '-';
+
+fn isGuid(text: []const u8) bool {
+    var at: usize = 0;
+    for (guid_groups, 0..) |n, g| {
+        if (g != 0) {
+            if (at >= text.len or text[at] != guid_hyphen) return false;
+            at += 1;
+        }
+        if (at + n > text.len) return false;
+        for (text[at..][0..n]) |ch| {
+            if (!std.ascii.isDigit(ch) and !(ch >= 'a' and ch <= 'f')) return false;
+        }
+        at += n;
+    }
+    return at == text.len;
+}
+
+fn linkGuids(ctx: *Ctx) void {
+    for (ctx.rows(.link_part), 0..) |p, i| {
+        if (p.slot != @backingInt(SteppedSlot.guid)) continue;
+        if (!isGuid(ctx.bytes(p.bytes))) ctx.fail(.link_part, @intCast(i), "a guid of {d} bytes that is not lowercase hexadecimal groups of 8, 4, 4, 4 and 12", .{p.bytes.len});
+        ctx.count(p.slot, 1);
+    }
+}
+
 fn lpthPaths(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     const words = ctx.rows(.word);
@@ -420,6 +458,19 @@ pub const laws = [_]law.Law{
         .{ .key = "HLPW", .count = 98 },
         .{ .key = "HLPX", .count = 159 },
         .{ .key = "PALM", .count = 54 },
+    } },
+    .{ .name = "link_words_by_slot", .statement = "the number parts of each link slot read as big-endian words, half-words and bytes, by slot, equal the pinned table", .needs = &.{.link_part}, .check = linkWordsBySlot, .key = .enumeration, .key_enum = "lw_link_slot", .pins = &.{
+        .{ .key = "path_empty_tail", .count = 34239 },
+        .{ .key = "basic_tail", .count = 107371 },
+        .{ .key = "vi_reference", .count = 208194 },
+        .{ .key = "typed_tail", .count = 76329 },
+        .{ .key = "fixed_skip", .count = 2236 },
+        .{ .key = "api_cache_head", .count = 38644 },
+        .{ .key = "api_cache", .count = 75069 },
+        .{ .key = "file_tail", .count = 57 },
+    } },
+    .{ .name = "link_guids", .statement = "every guid part of a link is 36 characters, lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12 joined by hyphens; the guid parts equal the pinned count", .needs = &.{.link_part}, .check = linkGuids, .key = .enumeration, .key_enum = "lw_link_slot", .pins = &.{
+        .{ .key = "guid", .count = 4962 },
     } },
     .{ .name = "lpth_paths", .statement = "every LPTH section is a count and that many PTH0 paths, to its end; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block, .word }, .check = lpthPaths, .pins = &.{
         .{ .key = "0", .count = 9 },

@@ -8,13 +8,13 @@ package body Lw.Links is
 
    type Part_Kind is (Name_Part, Path_Part, Text_Part, Number_Part, Words_Part, Skip_Part);
 
-   type Framing is (Name, Owners, Path, Pascal_Padded, Pascal, Counted, Number, Many, Skip);
+   type Framing is (Name, Owners, Path, Pascal_Padded, Pascal, Counted, Fixed, Number, Many, Skip);
 
    type Slot is
      (Basic_Name, Basic_Path, Path_Empty_Tail, Basic_Tail, Two_Word, Vi_Reference_Flag, Vi_Reference, Typed_Tail,
       Offsets, Legacy_Offsets, Heap_Path, Sub_Vi_Name, Flag, Fixed_Skip, Name_Slot, Path_Slot, Boolean_Slot,
       String_Slot, Count_Slot, Api_Cache_Head, Api_Cache, Heap_Api_Offsets, File_Tail, Assembly_Path, Assembly_Name,
-      Function_Name, Type_Descriptor, Top_Index, Member_Owners, Member_Length, Member_Tag, Member_Name);
+      Function_Name, Type_Descriptor, Top_Index, Member_Owners, Member_Length, Member_Tag, Member_Name, Guid);
 
    function Pad_Of (S : Slot) return Big is
      (case S is
@@ -29,18 +29,19 @@ package body Lw.Links is
         when Basic_Path | Heap_Path | Path_Slot | Assembly_Path => Path,
         when Sub_Vi_Name | Function_Name => Pascal_Padded,
         when Assembly_Name | Member_Name => Pascal,
+        when Guid => Fixed,
         when String_Slot => Counted,
         when Two_Word | Vi_Reference_Flag | Flag | Boolean_Slot | Count_Slot | Top_Index | Member_Length
-           | Member_Tag => Number,
+           | Member_Tag | Path_Empty_Tail | Basic_Tail | Vi_Reference | Typed_Tail | Fixed_Skip | Api_Cache_Head | Api_Cache
+           | File_Tail => Number,
         when Offsets | Legacy_Offsets | Heap_Api_Offsets => Many,
-        when Path_Empty_Tail | Basic_Tail | Vi_Reference | Typed_Tail | Fixed_Skip | Api_Cache_Head | Api_Cache
-           | File_Tail | Type_Descriptor => Skip);
+        when Type_Descriptor => Skip);
 
    function Kind_Of (S : Slot) return Part_Kind is
      (case Framing_Of (S) is
         when Name | Owners => Name_Part,
         when Path => Path_Part,
-        when Pascal_Padded | Pascal | Counted => Text_Part,
+        when Pascal_Padded | Pascal | Counted | Fixed => Text_Part,
         when Number => Number_Part,
         when Many => Words_Part,
         when Skip => Skip_Part);
@@ -122,6 +123,7 @@ package body Lw.Links is
    Unreferenced     : constant := 16#ff#;
    Word             : constant := 4;
    Half             : constant := 2;
+   Guid_Len         : constant := 36;
    Decimal          : constant := 10;
    Nibble           : constant := 16;
 
@@ -298,6 +300,40 @@ package body Lw.Links is
       C.At_Pos := C.At_Pos + Width;
    end Number;
 
+   procedure Numbers (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot; N : Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then N >= 0,
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+      Left  : Big := N;
+      Width   : Big;
+      Ignored : Big;
+   begin
+      if not Need (C, N) then
+         C.Stopped := True;
+         return;
+      end if;
+      while Left > 0 loop
+         pragma Loop_Invariant (Same (C'Loop_Entry, C) and then Inv (Pool, C, Words, Texts, F) and then Left in 1 .. N);
+         pragma Loop_Variant (Decreases => Left);
+         Width := (if Left >= Word then Word elsif Left >= Half then Half else 1);
+         Number (Pool, C, Words, Texts, Store, Where, F, S, Width, Ignored);
+         Left := Left - Width;
+      end loop;
+   end Numbers;
+
+   procedure Fixed_Text (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot; N : Big) with
+     Pre  => Inv (Pool, C, Words, Texts, F) and then N >= 0,
+     Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
+   is
+   begin
+      if not Need (C, N) then
+         C.Stopped := True;
+         return;
+      end if;
+      Part (Pool, C, Words, Texts, Store, Where, F, S, 0, 0, Here (C, C.At_Pos, N), Empty);
+      C.At_Pos := C.At_Pos + N;
+   end Fixed_Text;
+
    procedure Number (Pool : Byte_Array; C : in out Cursor; Words : Word_Array; Texts : Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : Fill; S : Slot; Width : Big) with
      Pre  => Inv (Pool, C, Words, Texts, F) and then Width in 1 .. Word,
      Post => Same (C'Old, C) and then Inv (Pool, C, Words, Texts, F)
@@ -472,7 +508,7 @@ package body Lw.Links is
       Part (Pool, C, Words, Texts, Store, Where, F, S, U32 (Magic), 0, Here (C, C.At_Pos + Magic_Len + Word, Stated), Empty);
       C.At_Pos := C.At_Pos + Magic_Len + Word + Stated;
       if Stated = 0 then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Path_Empty_Tail, Empty_Tail);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Path_Empty_Tail, Empty_Tail);
       end if;
    end Path_Record;
 
@@ -585,9 +621,9 @@ package body Lw.Links is
       Pad (Pool, C, Words, Texts, F, Half);
       Path_Record (Pool, C, Words, Texts, Store, Where, F, Basic_Path);
       if From (C.V, 8, 6, 0) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Basic_Tail, Word);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Basic_Tail, Word);
       elsif From (C.V, 8, 5, 0) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Basic_Tail, 1);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Basic_Tail, 1);
       end if;
    end Basic_Path_Part;
 
@@ -624,10 +660,10 @@ package body Lw.Links is
          return;
       end if;
       if From (C.V, 8, 0, 0) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Vi_Reference, 12);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Vi_Reference, 12);
       end if;
       if From (C.V, 6, 0, 0) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Vi_Reference, 12);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Vi_Reference, 12);
       end if;
    end Vi_Reference_Part;
 
@@ -644,7 +680,7 @@ package body Lw.Links is
       Two_Word_Part (Pool, C, Words, Texts, Store, Where, F, Two_Word);
       Vi_Reference_Part (Pool, C, Words, Texts, Store, Where, F);
       if From (C.V, 12, 0, 0) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Typed_Tail, Word);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Typed_Tail, Word);
       end if;
    end Typed;
 
@@ -702,16 +738,16 @@ package body Lw.Links is
       N : Big;
    begin
       Pad (Pool, C, Words, Texts, F, Word);
-      Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache_Head, (if From (C.V, 8, 0, 0) then 8 else Word));
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Api_Cache_Head, (if From (C.V, 8, 0, 0) then 8 else Word));
       if not From (C.V, 8, 0, 4) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, Word);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Api_Cache, Word);
       end if;
-      Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
       if From (C.V, 8, 1, 0) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
       end if;
       if From (C.V, 9, 0, 0) then
-         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
       end if;
       String_Part (Pool, C, Words, Texts, Store, Where, F);
       if C.V.Major >= 16 then
@@ -721,9 +757,9 @@ package body Lw.Links is
             exit when C.Stopped;
             Qualified_Name (Pool, C, Words, Texts, Store, Where, F, Name_Slot);
             Path_Record (Pool, C, Words, Texts, Store, Where, F, Path_Slot);
-            Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+            Numbers (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
          end loop;
-         Skip (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Api_Cache, 1);
       end if;
       if C.V.Major >= 20 then
          Class_Chain (Pool, C, Words, Texts, Store, Where, F);
@@ -772,7 +808,7 @@ package body Lw.Links is
       Basic (Pool, C, Words, Texts, Store, Where, F);
       String_Part (Pool, C, Words, Texts, Store, Where, F);
       Pad (Pool, C, Words, Texts, F, Word);
-      Skip (Pool, C, Words, Texts, Store, Where, F, File_Tail, Word);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, File_Tail, Word);
       Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
    end Heap_To_File;
 
@@ -788,7 +824,7 @@ package body Lw.Links is
          pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          exit when C.Stopped;
          Type_Descriptors (Pool, C, Words, Texts, Store, Where, F);
-         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
       end loop;
    end Heap_To_Resource_File;
 
@@ -814,12 +850,12 @@ package body Lw.Links is
          Assembly_Path_Part (Pool, C, Words, Texts, Store, Where, F);
          return;
       end if;
-      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
       for K in 1 .. 4 loop
          pragma Loop_Invariant (Inv (Pool, C, Words, Texts, F) and then Same (C'Loop_Entry, C));
          Pascal_Part (Pool, C, Words, Texts, Store, Where, F, Assembly_Name);
       end loop;
-      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
    end Heap_To_Assembly;
 
    procedure External_Io (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Heap : Boolean) with
@@ -829,7 +865,7 @@ package body Lw.Links is
    begin
       Basic (Pool, C, Words, Texts, Store, Where, F);
       String_Part (Pool, C, Words, Texts, Store, Where, F);
-      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
       String_Part (Pool, C, Words, Texts, Store, Where, F);
       if Heap then
          Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
@@ -852,11 +888,11 @@ package body Lw.Links is
          Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
       end if;
       String_Part (Pool, C, Words, Texts, Store, Where, F);
-      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
       String_Part (Pool, C, Words, Texts, Store, Where, F);
-      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 16);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 16);
       String_Part (Pool, C, Words, Texts, Store, Where, F);
-      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
    end Variable;
 
    procedure Heap_Api (Pool : Byte_Array; C : in out Cursor; Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill) with
@@ -894,7 +930,7 @@ package body Lw.Links is
       Basic (Pool, C, Words, Texts, Store, Where, F);
       Offsets_Part (Pool, C, Words, Texts, Store, Where, F, Offsets);
       Pascal_Padded_Part (Pool, C, Words, Texts, Store, Where, F, Function_Name);
-      Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Half);
+      Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Half);
       if From (C.V, 11, 0, 3) then
          Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
       end if;
@@ -922,14 +958,14 @@ package body Lw.Links is
          if From (C.V, 10, 0, 0) then
             Number (Pool, C, Words, Texts, Store, Where, F, Flag, 1, Flag_Value);
             if not C.Stopped and then Flag_Value /= 0 then
-               Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 36);
+               Fixed_Text (Pool, C, Words, Texts, Store, Where, F, Guid, Guid_Len);
             end if;
          end if;
       elsif Kind = Kind_Vicc or else Kind = Kind_Vipv or else Kind = Kind_Vipr or else Kind = Kind_Viav then
          Typed (Pool, C, Words, Texts, Store, Where, F);
       elsif Kind = Kind_Bsvr then
          Typed (Pool, C, Words, Texts, Store, Where, F);
-         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Word);
       elsif Kind = Kind_Tdcc or else Kind = Kind_Pupv or else Kind = Kind_Svvi then
          Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
       elsif Kind = Kind_Xnvi then
@@ -942,7 +978,7 @@ package body Lw.Links is
          Boolean_Part (Pool, C, Words, Texts, Store, Where, F);
       elsif Kind = Kind_Iuiv then
          Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
-         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Half);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, Half);
       elsif Kind = Kind_V2cc then
          Basic (Pool, C, Words, Texts, Store, Where, F);
          Compile_Symbol (Pool, C, Words, Texts, Store, Where, F);
@@ -961,7 +997,7 @@ package body Lw.Links is
       elsif Kind = Kind_Xnxi or else Kind = Kind_Xcxi or else Kind = Kind_Hxci then
          Offset_Save (Pool, C, Words, Texts, Store, Where, F);
          if From (C.V, 8, 6, 0) then
-            Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 12);
+            Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 12);
          end if;
       elsif Kind = Kind_Vixn or else Kind = Kind_Vixc then
          if From (C.V, 8, 0, 0) then
@@ -969,13 +1005,13 @@ package body Lw.Links is
          else
             Offset_Save (Pool, C, Words, Texts, Store, Where, F);
          end if;
-         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 12);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 12);
       elsif Kind = Kind_Vigv then
          Typed (Pool, C, Words, Texts, Store, Where, F);
-         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 36);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 36);
       elsif Kind = Kind_Gugv then
          Heap_To_Vi (Pool, C, Words, Texts, Store, Where, F);
-         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 38);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 38);
       elsif Kind = Kind_Eivr then
          External_Io (Pool, C, Words, Texts, Store, Where, F, False);
       elsif Kind = Kind_Hper then
@@ -991,7 +1027,7 @@ package body Lw.Links is
          Heap_To_Resource_File (Pool, C, Words, Texts, Store, Where, F);
       elsif Kind = Kind_Axvt or else Kind = Kind_Axdt then
          Offset_Save (Pool, C, Words, Texts, Store, Where, F);
-         Skip (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 40);
+         Numbers (Pool, C, Words, Texts, Store, Where, F, Fixed_Skip, 40);
       elsif Kind = Kind_Dnda or else Kind = Kind_Dncl then
          Heap_To_Assembly (Pool, C, Words, Texts, Store, Where, F);
       elsif Kind = Kind_Dnva or else Kind = Kind_Dnvc then
@@ -1493,6 +1529,8 @@ package body Lw.Links is
             end if;
          when Counted =>
             Put_Int (Target, S, Be32, Content.Len);
+            Put_Span (Target, S, Pool, Content);
+         when Fixed =>
             Put_Span (Target, S, Pool, Content);
          when Number =>
             if Extent > Word then

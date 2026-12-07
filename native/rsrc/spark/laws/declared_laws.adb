@@ -349,6 +349,65 @@ package body Declared_Laws is
       end loop;
    end Small_Sections_Hold;
 
+   package Link_Parts is new Rows_Of (Link_Part_Row, T_Link_Part);
+
+   type Stepped_Slot is
+     (Path_Empty_Tail, Basic_Tail, Vi_Reference, Typed_Tail, Fixed_Skip, Api_Cache_Head, Api_Cache, File_Tail);
+
+   Stepped_Value : constant array (Stepped_Slot) of U16 :=
+     [Path_Empty_Tail => 2, Basic_Tail => 3, Vi_Reference => 6, Typed_Tail => 7, Fixed_Skip => 13,
+      Api_Cache_Head => 19, Api_Cache => 20, File_Tail => 22];
+
+   Guid_Slot : constant U16 := 32;
+
+   procedure Link_Words_By_Slot (C : in out Context) is
+      N : U32;
+      P : constant Link_Parts.Row_Access := Link_Parts.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if (for some S of Stepped_Value => S = P (I).Slot) then
+            Tally (C, U64 (P (I).Slot));
+         end if;
+      end loop;
+   end Link_Words_By_Slot;
+
+   Guid_Groups : constant array (1 .. 5) of Natural := [8, 4, 4, 4, 12];
+
+   function Is_Guid (T : String) return Boolean is
+      At_Char : Natural := T'First;
+   begin
+      for G in Guid_Groups'Range loop
+         if G /= Guid_Groups'First then
+            if At_Char > T'Last or else T (At_Char) /= '-' then
+               return False;
+            end if;
+            At_Char := At_Char + 1;
+         end if;
+         for K in 1 .. Guid_Groups (G) loop
+            if At_Char > T'Last or else T (At_Char) not in '0' .. '9' | 'a' .. 'f' then
+               return False;
+            end if;
+            At_Char := At_Char + 1;
+         end loop;
+      end loop;
+      return At_Char = T'Last + 1;
+   end Is_Guid;
+
+   procedure Link_Guids (C : in out Context) is
+      N : U32;
+      P : constant Link_Parts.Row_Access := Link_Parts.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if P (I).Slot = Guid_Slot then
+            if not Is_Guid (Text (C, P (I).Content)) then
+               Fail (C, T_Link_Part, U32 (I), "a guid of" & P (I).Content.Len'Image
+                     & " bytes that is not lowercase hexadecimal groups of 8, 4, 4, 4 and 12");
+            end if;
+            Tally (C, U64 (P (I).Slot));
+         end if;
+      end loop;
+   end Link_Guids;
+
    procedure Lpth_Paths (C : in out Context) is
       Ns, Nt, Nw : U32;
       S          : constant Sections.Row_Access := Sections.Get (C, Ns);

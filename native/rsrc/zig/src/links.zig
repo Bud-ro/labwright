@@ -18,7 +18,7 @@ pub fn firstName(parts: []const rows.LinkPart, link: rows.Link) ?Name {
     return null;
 }
 
-pub const Framing = enum { name, owners, path, pascal_padded, pascal, counted, number, words, skip };
+pub const Framing = enum { name, owners, path, pascal_padded, pascal, counted, fixed, number, words, skip };
 
 pub const Slot = enum(u16) {
     basic_name,
@@ -53,6 +53,7 @@ pub const Slot = enum(u16) {
     member_length,
     member_tag,
     member_name,
+    guid,
     _,
 
     pub fn pad(s: Slot) usize {
@@ -70,10 +71,11 @@ pub const Slot = enum(u16) {
             .basic_path, .heap_path, .path, .assembly_path => .path,
             .sub_vi_name, .function_name => .pascal_padded,
             .assembly_name, .member_name => .pascal,
+            .guid => .fixed,
             .string => .counted,
-            .two_word, .vi_reference_flag, .flag, .boolean, .count, .top_index, .member_length, .member_tag => .number,
+            .two_word, .vi_reference_flag, .flag, .boolean, .count, .top_index, .member_length, .member_tag, .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail => .number,
             .offsets, .legacy_offsets, .heap_api_offsets => .words,
-            .path_empty_tail, .basic_tail, .vi_reference, .typed_tail, .fixed_skip, .api_cache_head, .api_cache, .file_tail, .type_descriptor => .skip,
+            .type_descriptor => .skip,
             _ => null,
         };
     }
@@ -82,7 +84,7 @@ pub const Slot = enum(u16) {
         return switch (s.framing() orelse return null) {
             .name, .owners => .name,
             .path => .path,
-            .pascal_padded, .pascal, .counted => .text,
+            .pascal_padded, .pascal, .counted, .fixed => .text,
             .number => .number,
             .words => .words,
             .skip => .skip,
@@ -123,6 +125,10 @@ pub const member = struct {
     pub const elements = 1;
     pub const head_len = 2;
 };
+
+const word_len = 4;
+const half_len = 2;
+pub const guid_len = 36;
 
 pub const two_word_wide = 0x8000;
 pub const unreferenced = 0xff;
@@ -203,6 +209,22 @@ const Cursor = struct {
         c.at += n;
     }
 
+    fn numbers(c: *Cursor, slot: Slot, n: usize) Error!void {
+        try c.need(n);
+        var left = n;
+        while (left > 0) {
+            const width: usize = if (left >= word_len) word_len else if (left >= half_len) half_len else 1;
+            _ = try c.number(slot, width);
+            left -= width;
+        }
+    }
+
+    fn fixedText(c: *Cursor, slot: Slot, n: usize) Error!void {
+        try c.need(n);
+        try c.part(slot, 0, 0, c.span(c.at, n));
+        c.at += n;
+    }
+
     fn number(c: *Cursor, slot: Slot, width: usize) Error!u32 {
         try c.need(width);
         var v: u32 = 0;
@@ -274,7 +296,7 @@ const Cursor = struct {
         try c.need(path.magic_len + 4 + stated);
         try c.part(slot, be32(c.body, c.at), 0, c.span(c.at + path.magic_len + 4, stated));
         c.at += path.magic_len + 4 + stated;
-        if (stated == 0) try c.skip(.path_empty_tail, path.empty_tail);
+        if (stated == 0) try c.numbers(.path_empty_tail, path.empty_tail);
     }
 
     fn pascalPadded(c: *Cursor, slot: Slot) Error!void {
@@ -343,14 +365,14 @@ const Cursor = struct {
     fn basicPath(c: *Cursor) Error!void {
         try c.pad(2);
         try c.pathRecord(.basic_path);
-        if (c.from(8, 6, 0)) try c.skip(.basic_tail, 4) else if (c.from(8, 5, 0)) try c.skip(.basic_tail, 1);
+        if (c.from(8, 6, 0)) try c.numbers(.basic_tail, 4) else if (c.from(8, 5, 0)) try c.numbers(.basic_tail, 1);
     }
 
     fn viReference(c: *Cursor) Error!void {
         const flag: u32 = if (c.from(14, 0, 0)) try c.number(.vi_reference_flag, 1) else unreferenced;
         if (flag != unreferenced) return;
-        if (c.from(8, 0, 0)) try c.skip(.vi_reference, 12);
-        if (c.from(6, 0, 0)) try c.skip(.vi_reference, 12);
+        if (c.from(8, 0, 0)) try c.numbers(.vi_reference, 12);
+        if (c.from(6, 0, 0)) try c.numbers(.vi_reference, 12);
     }
 
     fn typed(c: *Cursor) Error!void {
@@ -358,7 +380,7 @@ const Cursor = struct {
         try c.basic();
         try c.twoWord(.two_word);
         try c.viReference();
-        if (c.from(12, 0, 0)) try c.skip(.typed_tail, 4);
+        if (c.from(12, 0, 0)) try c.numbers(.typed_tail, 4);
     }
 
     fn offsetSave(c: *Cursor) Error!void {
@@ -385,19 +407,19 @@ const Cursor = struct {
 
     fn apiCache(c: *Cursor) Error!void {
         try c.pad(4);
-        try c.skip(.api_cache_head, if (c.from(8, 0, 0)) 8 else 4);
-        if (!c.from(8, 0, 4)) try c.skip(.api_cache, 4);
-        try c.skip(.api_cache, 1);
-        if (c.from(8, 1, 0)) try c.skip(.api_cache, 1);
-        if (c.from(9, 0, 0)) try c.skip(.api_cache, 1);
+        try c.numbers(.api_cache_head, if (c.from(8, 0, 0)) 8 else 4);
+        if (!c.from(8, 0, 4)) try c.numbers(.api_cache, 4);
+        try c.numbers(.api_cache, 1);
+        if (c.from(8, 1, 0)) try c.numbers(.api_cache, 1);
+        if (c.from(9, 0, 0)) try c.numbers(.api_cache, 1);
         try c.string();
         if (c.version.major >= 16) {
             for (0..try c.count()) |_| {
                 try c.qualifiedName(.name);
                 try c.pathRecord(.path);
-                try c.skip(.api_cache, 1);
+                try c.numbers(.api_cache, 1);
             }
-            try c.skip(.api_cache, 1);
+            try c.numbers(.api_cache, 1);
         }
         if (c.version.major >= 20) try c.classChain();
     }
@@ -419,7 +441,7 @@ const Cursor = struct {
         try c.basic();
         try c.string();
         try c.pad(4);
-        try c.skip(.file_tail, 4);
+        try c.numbers(.file_tail, 4);
         try c.offsets(.offsets);
     }
 
@@ -427,7 +449,7 @@ const Cursor = struct {
         try c.heapToFile();
         for (0..try c.count()) |_| {
             try c.typeDescriptors();
-            try c.skip(.fixed_skip, 4);
+            try c.numbers(.fixed_skip, 4);
         }
     }
 
@@ -440,15 +462,15 @@ const Cursor = struct {
     fn heapToAssembly(c: *Cursor) Error!void {
         try c.offsetSave();
         if (c.from(8, 5, 0)) return c.assemblyPath();
-        try c.skip(.fixed_skip, 4);
+        try c.numbers(.fixed_skip, 4);
         for (0..4) |_| try c.pascal(.assembly_name);
-        try c.skip(.fixed_skip, 4);
+        try c.numbers(.fixed_skip, 4);
     }
 
     fn externalIo(c: *Cursor, heap: bool) Error!void {
         try c.basic();
         try c.string();
-        try c.skip(.fixed_skip, 4);
+        try c.numbers(.fixed_skip, 4);
         try c.string();
         if (heap) try c.offsets(.offsets);
         try c.string();
@@ -460,11 +482,11 @@ const Cursor = struct {
         for (0..3) |_| try c.string();
         if (heap) try c.offsets(.offsets);
         try c.string();
-        try c.skip(.fixed_skip, 4);
+        try c.numbers(.fixed_skip, 4);
         try c.string();
-        try c.skip(.fixed_skip, 16);
+        try c.numbers(.fixed_skip, 16);
         try c.string();
-        try c.skip(.fixed_skip, 4);
+        try c.numbers(.fixed_skip, 4);
     }
 
     fn heapApi(c: *Cursor) Error!void {
@@ -485,7 +507,7 @@ const Cursor = struct {
         try c.basic();
         try c.offsets(.offsets);
         try c.pascalPadded(.function_name);
-        try c.skip(.fixed_skip, 2);
+        try c.numbers(.fixed_skip, 2);
         if (c.from(11, 0, 3)) try c.boolean();
     }
 
@@ -498,12 +520,12 @@ const Cursor = struct {
             },
             rows.fourcc("VIVI") => {
                 try c.typed();
-                if (c.from(10, 0, 0) and try c.number(.flag, 1) != 0) try c.skip(.fixed_skip, 36);
+                if (c.from(10, 0, 0) and try c.number(.flag, 1) != 0) try c.fixedText(.guid, guid_len);
             },
             rows.fourcc("VICC"), rows.fourcc("VIPV"), rows.fourcc("VIPR"), rows.fourcc("VIAV") => try c.typed(),
             rows.fourcc("BSVR") => {
                 try c.typed();
-                try c.skip(.fixed_skip, 4);
+                try c.numbers(.fixed_skip, 4);
             },
             rows.fourcc("TDCC"), rows.fourcc("PUPV"), rows.fourcc("SVVI") => try c.heapToVi(),
             rows.fourcc("XNVI") => {
@@ -518,7 +540,7 @@ const Cursor = struct {
             },
             rows.fourcc("IUIV") => {
                 try c.heapToVi();
-                try c.skip(.fixed_skip, 2);
+                try c.numbers(.fixed_skip, 2);
             },
             rows.fourcc("V2CC") => {
                 try c.basic();
@@ -536,19 +558,19 @@ const Cursor = struct {
             rows.fourcc("DSEF"), rows.fourcc("NEXF") => try c.externalFunction(),
             rows.fourcc("XNXI"), rows.fourcc("XCXI"), rows.fourcc("HXCI") => {
                 try c.offsetSave();
-                if (c.from(8, 6, 0)) try c.skip(.fixed_skip, 12);
+                if (c.from(8, 6, 0)) try c.numbers(.fixed_skip, 12);
             },
             rows.fourcc("VIXN"), rows.fourcc("VIXC") => {
                 if (c.from(8, 0, 0)) try c.basic() else try c.offsetSave();
-                try c.skip(.fixed_skip, 12);
+                try c.numbers(.fixed_skip, 12);
             },
             rows.fourcc("VIGV") => {
                 try c.typed();
-                try c.skip(.fixed_skip, 36);
+                try c.numbers(.fixed_skip, 36);
             },
             rows.fourcc("GUGV") => {
                 try c.heapToVi();
-                try c.skip(.fixed_skip, 38);
+                try c.numbers(.fixed_skip, 38);
             },
             rows.fourcc("EiVr") => try c.externalIo(false),
             rows.fourcc("HpEr") => try c.externalIo(true),
@@ -560,7 +582,7 @@ const Cursor = struct {
             rows.fourcc("RCFL") => try c.heapToResourceFile(),
             rows.fourcc("AXVT"), rows.fourcc("AXDT") => {
                 try c.offsetSave();
-                try c.skip(.fixed_skip, 40);
+                try c.numbers(.fixed_skip, 40);
             },
             rows.fourcc("DNDA"), rows.fourcc("DNCL") => try c.heapToAssembly(),
             rows.fourcc("DNVA"), rows.fourcc("DNVC") => {
@@ -763,6 +785,7 @@ pub fn encode(v: *const View, row: u32, out: *Out) error{ OutOfMemory, Invalid }
                     try types.put32(out, @intCast(bytes.len));
                     try out.appendSlice(gpa, bytes);
                 },
+                .fixed => try out.appendSlice(gpa, bytes),
                 .number => {
                     var i: usize = p.extent;
                     const at = out.list.items.len;

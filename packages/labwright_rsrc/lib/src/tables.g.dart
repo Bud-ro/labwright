@@ -1277,7 +1277,8 @@ enum LwLinkSlot {
   memberOwners(28),
   memberLength(29),
   memberTag(30),
-  memberName(31);
+  memberName(31),
+  guid(32);
 
   const LwLinkSlot(this.value);
   final int value;
