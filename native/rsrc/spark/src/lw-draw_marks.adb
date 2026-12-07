@@ -84,7 +84,7 @@ package body Lw.Draw_Marks is
       return None;
    end Get;
 
-   function Label_Is (Pool : Bytes; Objects : Object_Row_Array; R : Big; Text : String; Fold : Boolean) return Boolean
+   function Label_Is (Pool : Byte_Array; Objects : Object_Row_Array; R : Big; Text : String; Fold : Boolean) return Boolean
    with
      Pre => Pool'First = 0 and then Has_Row (Objects, R) and then Text'First = 1 and then Text'Length < 64
    is
@@ -93,7 +93,7 @@ package body Lw.Draw_Marks is
       return Span_Is (Pool, Big (S.First), Big (S.Len), Text, Fold);
    end Label_Is;
 
-   function Error_Case (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Boolean with
+   function Error_Case (Pool : Byte_Array; Objects : Object_Row_Array; R : Big) return Boolean with
      Pre => Pool'First = 0 and then Has_Row (Objects, R)
    is
       Stop : constant Big := Child_End (Objects, R);
@@ -111,7 +111,7 @@ package body Lw.Draw_Marks is
       return False;
    end Error_Case;
 
-   function Shows_Disabled (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Boolean with
+   function Shows_Disabled (Pool : Byte_Array; Objects : Object_Row_Array; R : Big) return Boolean with
      Pre => Pool'First = 0 and then Has_Row (Objects, R)
    is
       Stop : constant Big := Child_End (Objects, R);
@@ -193,7 +193,7 @@ package body Lw.Draw_Marks is
    end Bit_Count;
 
    procedure Borders
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       Wires : Wire_Row_Array; Ends : Wire_End_Row_Array; Visible : Flag_Array; Slots : in out Draw_Slot_Array)
    with
      Pre => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
@@ -378,7 +378,7 @@ package body Lw.Draw_Marks is
    end Glyphs;
 
    procedure Prepare
-     (Pool      : Bytes;
+     (Pool      : Byte_Array;
       Objects   : Object_Row_Array;
       Facts     : Facts_Array;
       Attach_Of : U32_Array;

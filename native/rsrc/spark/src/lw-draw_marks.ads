@@ -18,7 +18,7 @@ is
      Pre => Table'First = 0;
 
    procedure Prepare
-     (Pool      : Bytes;
+     (Pool      : Byte_Array;
       Objects   : Object_Row_Array;
       Facts     : Facts_Array;
       Attach_Of : U32_Array;

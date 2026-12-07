@@ -13,14 +13,14 @@ package body Lw.Type_Reading is
    Error_Members : constant := 3;
    Class_Instance : constant U32 := 16#1e#;
 
-   function Is_Typedef (Types : Type_Table; Row : U32) return Boolean is
-     (Types (Big (Row)).Code = Type_Def_Code and then Types (Big (Row)).Shape = Code (Typedef))
+   function Is_Typedef (Types : Type_Array; Row : U32) return Boolean is
+     (Types'First = 0 and then Types (Big (Row)).Code = Type_Def_Code and then Types (Big (Row)).Shape = Code (Typedef))
    with Pre => Valid (Types, Row);
 
-   function Is_Array (Types : Type_Table; Row : U32) return Boolean is
-     (Valid (Types, Row) and then Types (Big (Row)).Shape = Code (Array_Shape));
+   function Is_Array (Types : Type_Array; Row : U32) return Boolean is
+     (Types'First = 0 and then Valid (Types, Row) and then Types (Big (Row)).Shape = Code (Array_Shape));
 
-   function Indexed (Pools : Pool_Table; Row : U32; Index_Of : U32) return U32 is
+   function Indexed (Pools : Pool_Array; Row : U32; Index_Of : U32) return U32 is
    begin
       for P of Pools loop
          if Big (Row) >= Big (P.Types_First)
@@ -35,10 +35,10 @@ package body Lw.Type_Reading is
       return None;
    end Indexed;
 
-   function Element (Types : Type_Table; Pools : Pool_Table; Row : U32) return U32 is
+   function Element (Types : Type_Array; Pools : Pool_Array; Row : U32) return U32 is
      (if Is_Array (Types, Row) then Indexed (Pools, Row, Types (Big (Row)).A) else None);
 
-   function Through (Types : Type_Table; Start : U32) return U32 is
+   function Through (Types : Type_Array; Start : U32) return U32 is
       Row : U32 := Start;
    begin
       for Step in 1 .. Typedef_Depth loop
@@ -53,10 +53,10 @@ package body Lw.Type_Reading is
       return None;
    end Through;
 
-   function Says (Types : Type_Table; Start : U32) return Boolean is
-     (Through (Types, Start) /= None and then Code_Of (Types, Through (Types, Start)) /= Void_Code);
+   function Says (Types : Type_Array; Start : U32) return Boolean is
+     (Types'First = 0 and then Through (Types, Start) /= None and then Code_Of (Types, Through (Types, Start)) /= Void_Code);
 
-   function Cluster_Base (Types : Type_Table; Start : U32) return U32 is
+   function Cluster_Base (Types : Type_Array; Start : U32) return U32 is
       Row : U32 := Start;
    begin
       for Step in 1 .. Typedef_Depth loop
@@ -74,9 +74,9 @@ package body Lw.Type_Reading is
       return None;
    end Cluster_Base;
 
-   function In_Pool (Pool : Bytes; S : Span) return Boolean is (Fits (Pool'Length, Big (S.First), Big (S.Len)));
+   function In_Pool (Pool : Byte_Array; S : Span) return Boolean is (Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len)));
 
-   function Label (Pool : Bytes; Types : Type_Table; Start : U32) return Span is
+   function Label (Pool : Byte_Array; Types : Type_Array; Start : U32) return Span is
       Row   : U32 := Start;
       Found : Span := Empty;
    begin
@@ -92,12 +92,12 @@ package body Lw.Type_Reading is
       return Lw.Spans.Within (Pool, Found);
    end Label;
 
-   function Text_At (Pool : Bytes; Texts : Text_Table; At_Row : Big) return Span is
+   function Text_At (Pool : Byte_Array; Texts : Text_Array; At_Row : Big) return Span is
      (if At_Row in 0 .. Texts'Length - 1 and then In_Pool (Pool, Texts (At_Row).Content) then Texts (At_Row).Content
       else Empty)
-   with Post => In_Pool (Pool, Text_At'Result);
+   with Pre => Pool'First = 0 and then Texts'First = 0, Post => In_Pool (Pool, Text_At'Result);
 
-   function Same_Texts (Pool : Bytes; Types : Type_Table; Texts : Text_Table; A : U32; B : U32) return Boolean is
+   function Same_Texts (Pool : Byte_Array; Types : Type_Array; Texts : Text_Array; A : U32; B : U32) return Boolean is
       X, Y : Type_Row;
    begin
       if not Valid (Types, A) or else not Valid (Types, B) then
@@ -118,11 +118,12 @@ package body Lw.Type_Reading is
       return True;
    end Same_Texts;
 
-   function Word_At (Words : Word_Table; At_Row : Big) return U32 is
-     (if At_Row in 0 .. Words'Length - 1 then Words (At_Row).Value else None);
+   function Word_At (Words : Word_Array; At_Row : Big) return U32 is
+     (if At_Row in 0 .. Words'Length - 1 then Words (At_Row).Value else None) with
+     Pre => Words'First = 0;
 
    function Members_Agree
-     (Pool : Bytes; Types : Type_Table; Pools : Pool_Table; Words : Word_Table; A : U32; B : U32; Labels : Boolean)
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array; A : U32; B : U32; Labels : Boolean)
       return Boolean
    is
       X : constant U32 := Cluster_Base (Types, A);
@@ -157,7 +158,7 @@ package body Lw.Type_Reading is
    end Members_Agree;
 
    function Same_Descriptor
-     (Pool : Bytes; Types : Type_Table; Pools : Pool_Table; Words : Word_Table; A : U32; B : U32) return Boolean
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array; A : U32; B : U32) return Boolean
    is
    begin
       if A = B then
@@ -176,7 +177,7 @@ package body Lw.Type_Reading is
 
    function Error_Code (K : Big) return U8 is (case K is when 0 => Boolean_Code, when 1 => I32_Code, when others => String_Code);
 
-   function Error_Cluster (Types : Type_Table; Pools : Pool_Table; Words : Word_Table; Row : U32) return Boolean is
+   function Error_Cluster (Types : Type_Array; Pools : Pool_Array; Words : Word_Array; Row : U32) return Boolean is
       Base : constant U32 := Cluster_Base (Types, Row);
       P    : U32;
    begin
@@ -192,13 +193,13 @@ package body Lw.Type_Reading is
       return True;
    end Error_Cluster;
 
-   function Is_Refnum (Types : Type_Table; Row : U32) return Boolean is
-     (Valid (Types, Row) and then Code_Of (Types, Row) = Refnum_Code);
+   function Is_Refnum (Types : Type_Array; Row : U32) return Boolean is
+     (Types'First = 0 and then Valid (Types, Row) and then Code_Of (Types, Row) = Refnum_Code);
 
-   function Names_Class (Types : Type_Table; Row : U32) return Boolean is
-     (Is_Refnum (Types, Row) and then Types (Big (Row)).A = Class_Instance and then Types (Big (Row)).Texts_Count /= 0);
+   function Names_Class (Types : Type_Array; Row : U32) return Boolean is
+     (Types'First = 0 and then Is_Refnum (Types, Row) and then Types (Big (Row)).A = Class_Instance and then Types (Big (Row)).Texts_Count /= 0);
 
-   function Refnum_Dims (Types : Type_Table; Pools : Pool_Table; Row : U32) return U32 is
+   function Refnum_Dims (Types : Type_Array; Pools : Pool_Array; Row : U32) return U32 is
       Own : constant U32 := Through (Types, Row);
    begin
       if Own = None then

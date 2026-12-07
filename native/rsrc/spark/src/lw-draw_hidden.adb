@@ -240,7 +240,7 @@ package body Lw.Draw_Hidden is
    end Reanchor;
 
    function Visible_Box
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       Hidden : Flag_Array; E : Big) return Maybe_Rect
    with
      Pre => Pool'First = 0 and then Has_Row (Objects, E) and then Facts'First = 0
@@ -265,7 +265,7 @@ package body Lw.Draw_Hidden is
    with Pre => Ends'First = 0;
 
    procedure Visible_Wires
-     (Pool    : Bytes;
+     (Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : Facts_Array;
       Attach_Of : U32_Array;
@@ -313,7 +313,7 @@ package body Lw.Draw_Hidden is
    end Visible_Wires;
 
    procedure Patch_Anchors
-     (Pool    : Bytes;
+     (Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : Facts_Array;
       Attach_Of : U32_Array;

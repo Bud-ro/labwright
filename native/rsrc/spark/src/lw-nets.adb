@@ -43,8 +43,8 @@ package body Lw.Nets is
      Pre  => Low <= Root,
      Post => Lower_Row'Result in Low .. Root;
 
-   function Find (Parent : Lw.Words; I : Big) return Big with
-     Pre  => I in Parent'Range,
+   function Find (Parent : U32_Array; I : Big) return Big with
+     Pre  => Parent'First = 0 and then I in Parent'Range,
      Post => Find'Result in Parent'First .. I
    is
       Root : Big := I;
@@ -60,8 +60,8 @@ package body Lw.Nets is
       return Root;
    end Find;
 
-   procedure Union (Parent : in out Lw.Words; A : Big; B : Big) with
-     Pre => A in Parent'Range and then B in Parent'Range
+   procedure Union (Parent : in out U32_Array; A : Big; B : Big) with
+     Pre => Parent'First = 0 and then A in Parent'Range and then B in Parent'Range
    is
       Ra : constant Big := Find (Parent, A);
       Rb : constant Big := Find (Parent, B);
@@ -73,8 +73,8 @@ package body Lw.Nets is
       end if;
    end Union;
 
-   procedure Join_Row (Parent : in out Lw.Words; Wire : Big; Other : U32) with
-     Pre => Wire in Parent'Range
+   procedure Join_Row (Parent : in out U32_Array; Wire : Big; Other : U32) with
+     Pre => Parent'First = 0 and then Wire in Parent'Range
    is
    begin
       if Big (Other) in Parent'Range then
@@ -83,9 +83,9 @@ package body Lw.Nets is
    end Join_Row;
 
    procedure Meet
-     (Table : in out Meeting_Array; Parent : in out Lw.Words; Key : Meeting_Key; Wire : Big; Ok : in out Boolean)
+     (Table : in out Meeting_Array; Parent : in out U32_Array; Key : Meeting_Key; Wire : Big; Ok : in out Boolean)
    with
-     Pre => Table'First = 0 and then Wire in Parent'Range
+     Pre => Parent'First = 0 and then Table'First = 0 and then Wire in Parent'Range
    is
       Room : constant Big := Table'Length;
       At_Slot : Big;
@@ -114,10 +114,10 @@ package body Lw.Nets is
      ((Space => Space, Shown => Shown, Box => False, V0 => P.X, V1 => P.Y, V2 => 0, V3 => 0));
 
    procedure Route_Meetings
-     (Table : in out Meeting_Array; Parent : in out Lw.Words; P : Lw.Wire_Work.Path; Nodes : Path_Node_Array; Space : U32;
+     (Table : in out Meeting_Array; Parent : in out U32_Array; P : Lw.Wire_Work.Path; Nodes : Path_Node_Array; Space : U32;
       Shown : Boolean; Wire : Big; Ok : in out Boolean)
    with
-     Pre => Table'First = 0 and then Nodes'First = 0 and then Wire in Parent'Range
+     Pre => Parent'First = 0 and then Table'First = 0 and then Nodes'First = 0 and then Wire in Parent'Range
    is
       First : constant Big := Big (P.First);
       Count : constant Big := Big (P.Count);
@@ -141,10 +141,10 @@ package body Lw.Nets is
    with Pre => Ends'First = 0;
 
    procedure Head_Types
-     (Objects : Object_Row_Array; Types : Type_Table; Pools : Pool_Table; Words : Word_Table;
+     (Objects : Object_Row_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array;
       Ends    : Wire_End_Row_Array; Wires : in out Wire_Row_Array)
    with
-     Pre => Objects'First = 0 and then Ends'First = 0 and then Wires'First = 0
+     Pre => Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Objects'First = 0 and then Ends'First = 0 and then Wires'First = 0
    is
       H     : Big;
       Start : Big;
@@ -170,10 +170,10 @@ package body Lw.Nets is
    end Head_Types;
 
    procedure Drive
-     (Objects : Object_Row_Array; Attach_Of : U32_Array; Types : Type_Table; E : Wire_End_Row; Head : in out Wire_Row;
+     (Objects : Object_Row_Array; Attach_Of : U32_Array; Types : Type_Array; E : Wire_End_Row; Head : in out Wire_Row;
       Done    : out Boolean)
    with
-     Pre => Objects'First = 0 and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length
+     Pre => Types'First = 0 and then Objects'First = 0 and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length
    is
       O : Object_Row;
       T : Maybe_Row;
@@ -217,10 +217,10 @@ package body Lw.Nets is
    end Driving_Ends;
 
    procedure Drivers
-     (Objects : Object_Row_Array; Attach_Of : U32_Array; Types : Type_Table; Ends : Wire_End_Row_Array;
+     (Objects : Object_Row_Array; Attach_Of : U32_Array; Types : Type_Array; Ends : Wire_End_Row_Array;
       Wires   : in out Wire_Row_Array)
    with
-     Pre => Objects'First = 0 and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length
+     Pre => Types'First = 0 and then Objects'First = 0 and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length
        and then Ends'First = 0 and then Wires'First = 0
    is
       H     : Big;
@@ -244,20 +244,20 @@ package body Lw.Nets is
    end Drivers;
 
    procedure Join
-     (Pool      : Bytes;
+     (Pool      : Byte_Array;
       Objects   : Object_Row_Array;
       Facts     : Facts_Array;
       Attach_Of : U32_Array;
       Predates  : Boolean;
-      Types     : Type_Table;
-      Pools     : Pool_Table;
-      Words     : Word_Table;
+      Types     : Type_Array;
+      Pools     : Pool_Array;
+      Words     : Word_Array;
       Paths     : Path_Array;
       Nodes     : Path_Node_Array;
       Visible   : Flag_Array;
       Ends      : Wire_End_Row_Array;
       Wires     : in out Wire_Row_Array;
-      Parent    : in out Lw.Words;
+      Parent    : in out U32_Array;
       Table     : in out Meeting_Array;
       Ok        : out Boolean)
    is

@@ -32,13 +32,16 @@ package body Lw.Pane_Links is
      (if Index_Of < V.Types_Count and then Big (V.Types_First) + Big (Index_Of) < Big (None)
       then V.Types_First + Index_Of else None);
 
-   function Word_At (Words : Word_Table; At_Row : Big) return U32 is
-     (if At_Row in 0 .. Words'Length - 1 then Words (At_Row).Value else None);
+   function Word_At (Words : Word_Array; At_Row : Big) return U32 is
+     (if At_Row in 0 .. Words'Length - 1 then Words (At_Row).Value else None) with
+     Pre => Words'First = 0;
 
-   function Top_Type (Words : Word_Table; V : Pool_View; Position : U32) return U32 is
-     (if Position >= V.Top_Count then None else At_Index (V, Word_At (Words, Big (V.Top_First) + Big (Position))));
+   function Top_Type (Words : Word_Array; V : Pool_View; Position : U32) return U32 is
+     (if Position >= V.Top_Count then None else At_Index (V, Word_At (Words, Big (V.Top_First) + Big (Position)))) with
+     Pre => Words'First = 0;
 
-   function First_Section (Sections : Section_Table; Tag : U32) return Big with
+   function First_Section (Sections : Section_Array; Tag : U32) return Big with
+     Pre => Sections'First = 0,
      Post => First_Section'Result in -1 .. Sections'Length - 1
    is
    begin
@@ -50,7 +53,9 @@ package body Lw.Pane_Links is
       return -1;
    end First_Section;
 
-   function Vi_Pool (Sections : Section_Table; Pools : Pool_Table) return Pool_View is
+   function Vi_Pool (Sections : Section_Array; Pools : Pool_Array) return Pool_View with
+     Pre => Sections'First = 0 and then Pools'First = 0
+    is
       S : constant Big := First_Section (Sections, Vctp);
    begin
       if S < 0 or else Sections (S).Body_Table /= Code (T_Type_Pool) or else Big (Sections (S).Head) >= Pools'Length then
@@ -69,10 +74,10 @@ package body Lw.Pane_Links is
    function No_Resolved return Resolved is ((False, None, No_Pool, False));
 
    function Type_Ref
-     (Sections : Section_Table; Pools : Pool_Table; Words : Word_Table; Type_Refs : Type_Ref_Row_Array; Tag : U32)
+     (Sections : Section_Array; Pools : Pool_Array; Words : Word_Array; Type_Refs : Type_Ref_Row_Array; Tag : U32)
       return Resolved
    with
-     Pre => Type_Refs'First = 0
+     Pre => Sections'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Type_Refs'First = 0
    is
       S   : constant Big := First_Section (Sections, Tag);
       T   : Type_Ref_Row;
@@ -102,7 +107,7 @@ package body Lw.Pane_Links is
       return No_Resolved;
    end Type_Ref;
 
-   function Valid (Types : Type_Table; Row : U32) return Boolean is (Row /= None and then Big (Row) < Types'Length);
+   function Valid (Types : Type_Array; Row : U32) return Boolean is (Types'First = 0 and then Row /= None and then Big (Row) < Types'Length);
 
    type Members is record
       Known       : Boolean;
@@ -113,10 +118,10 @@ package body Lw.Pane_Links is
    end record;
 
    function Panel_Items
-     (Sections : Section_Table; Types : Type_Table; Pools : Pool_Table; Words : Word_Table;
+     (Sections : Section_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array;
       Type_Refs : Type_Ref_Row_Array) return Members
    with
-     Pre => Type_Refs'First = 0
+     Pre => Sections'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Type_Refs'First = 0
    is
       None_Members : constant Members := (False, 0, 0, No_Pool, False);
       Ref          : constant Resolved := Type_Ref (Sections, Pools, Words, Type_Refs, Fptd);
@@ -145,9 +150,10 @@ package body Lw.Pane_Links is
               Ref.Inline_Pool);
    end Panel_Items;
 
-   function In_Pool (Pool : Bytes; S : Span) return Boolean is (Fits (Pool'Length, Big (S.First), Big (S.Len)));
+   function In_Pool (Pool : Byte_Array; S : Span) return Boolean is (Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len)));
 
-   function Type_Name (Pool : Bytes; Types : Type_Table; Row : U32) return Span with
+   function Type_Name (Pool : Byte_Array; Types : Type_Array; Row : U32) return Span with
+     Pre => Pool'First = 0 and then Types'First = 0,
      Post => In_Pool (Pool, Type_Name'Result)
    is
       T : Type_Row;
@@ -165,44 +171,44 @@ package body Lw.Pane_Links is
       return Lw.Spans.Within (Pool, S);
    end Type_Name;
 
-   function Object_Of (Controls : Control_Row_Array; Typed : Lw.Words; K : Big) return Big is
+   function Object_Of (Controls : Control_Row_Array; Typed : U32_Array; K : Big) return Big is
      (if Big (Typed (K)) < Controls'Length then Big (Controls (Big (Typed (K))).Object) else Big (None))
-   with Pre => Controls'First = 0 and then K in 0 .. Typed'Length - 1;
+   with Pre => Typed'First = 0 and then Controls'First = 0 and then K in 0 .. Typed'Length - 1;
 
-   function Control_Type (Objects : Object_Row_Array; Controls : Control_Row_Array; Typed : Lw.Words; K : Big)
+   function Control_Type (Objects : Object_Row_Array; Controls : Control_Row_Array; Typed : U32_Array; K : Big)
       return U32
    is (if Object_Of (Controls, Typed, K) < Objects'Length then Objects (Object_Of (Controls, Typed, K)).Type_Of else None)
-   with Pre => Objects'First = 0 and then Controls'First = 0 and then K in 0 .. Typed'Length - 1;
+   with Pre => Typed'First = 0 and then Objects'First = 0 and then Controls'First = 0 and then K in 0 .. Typed'Length - 1;
 
    function Same_Type
-     (Objects : Object_Row_Array; Controls : Control_Row_Array; Typed : Lw.Words; K : Big; Row : U32;
+     (Objects : Object_Row_Array; Controls : Control_Row_Array; Typed : U32_Array; K : Big; Row : U32;
       Inline_Pool : Boolean) return Boolean
-   is (Inline_Pool or else Control_Type (Objects, Controls, Typed, K) = Row)
+   is (Typed'First = 0 and then (Inline_Pool or else Control_Type (Objects, Controls, Typed, K) = Row))
    with Pre => Objects'First = 0 and then Controls'First = 0 and then K in 0 .. Typed'Length - 1;
 
    function Same_Name
-     (Pool : Bytes; Types : Type_Table; Objects : Object_Row_Array; Controls : Control_Row_Array; Typed : Lw.Words;
+     (Pool : Byte_Array; Types : Type_Array; Objects : Object_Row_Array; Controls : Control_Row_Array; Typed : U32_Array;
       K : Big; Has_Label : Boolean; Label : Span) return Boolean
-   is (Has_Label and then In_Pool (Pool, Label)
+   is (Pool'First = 0 and then Types'First = 0 and then Typed'First = 0 and then Has_Label and then In_Pool (Pool, Label)
        and then Type_Name (Pool, Types, Control_Type (Objects, Controls, Typed, K)).Len /= 0
        and then Lw.Spans.Same_Bytes (Pool, Type_Name (Pool, Types, Control_Type (Objects, Controls, Typed, K)), Label, False))
    with Pre => Objects'First = 0 and then Controls'First = 0 and then K in 0 .. Typed'Length - 1;
 
    procedure Data_Items
-     (Sections  : Section_Table;
-      Pool      : Bytes;
+     (Sections  : Section_Array;
+      Pool      : Byte_Array;
       Objects   : Object_Row_Array;
-      Types     : Type_Table;
-      Pools     : Pool_Table;
-      Words     : Word_Table;
+      Types     : Type_Array;
+      Pools     : Pool_Array;
+      Words     : Word_Array;
       Type_Refs : Type_Ref_Row_Array;
       Controls  : Control_Row_Array;
-      Typed     : Lw.Words;
-      Items     : in out Lw.Words;
-      Bound     : in out Lw.Words;
+      Typed     : U32_Array;
+      Items     : in out U32_Array;
+      Bound     : in out U32_Array;
       Count     : out Length)
    with
-     Pre  => Pool'First = 0 and then Objects'First = 0 and then Type_Refs'First = 0 and then Controls'First = 0
+     Pre  => Sections'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Typed'First = 0 and then Items'First = 0 and then Bound'First = 0 and then Pool'First = 0 and then Objects'First = 0 and then Type_Refs'First = 0 and then Controls'First = 0
        and then Items'Length >= Typed'Length and then Bound'Length >= Typed'Length,
      Post => Count <= Items'Length
    is
@@ -274,8 +280,8 @@ package body Lw.Pane_Links is
    end Data_Items;
 
 
-   procedure Assign (Controls : in out Control_Row_Array; Typed_Rows : Lw.Words; K : Big; Slot : U32) with
-     Pre => Controls'First = 0 and then K in 0 .. Typed_Rows'Length - 1
+   procedure Assign (Controls : in out Control_Row_Array; Typed_Rows : U32_Array; K : Big; Slot : U32) with
+     Pre => Typed_Rows'First = 0 and then Controls'First = 0 and then K in 0 .. Typed_Rows'Length - 1
    is
       C : constant Big := Big (Typed_Rows (K));
    begin
@@ -285,19 +291,19 @@ package body Lw.Pane_Links is
    end Assign;
 
    procedure Pane_Terminals
-     (Sections   : Section_Table;
-      Pool       : Bytes;
+     (Sections   : Section_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Types      : Type_Table;
-      Pools      : Pool_Table;
-      Words      : Word_Table;
+      Types      : Type_Array;
+      Pools      : Pool_Array;
+      Words      : Word_Array;
       Type_Refs  : Type_Ref_Row_Array;
       Blocks     : Number_Block_Row_Array;
-      Typed      : Lw.Words;
+      Typed      : U32_Array;
       Controls   : in out Control_Row_Array;
-      Items      : in out Lw.Words;
-      Bound      : in out Lw.Words)
+      Items      : in out U32_Array;
+      Bound      : in out U32_Array)
    is
       Pane       : constant Resolved := Type_Ref (Sections, Pools, Words, Type_Refs, Conp);
       Count      : Big;
@@ -373,10 +379,10 @@ package body Lw.Pane_Links is
    procedure Diagram_Terminals
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : Slot_Array;
       Nodes      : Node_Row_Array;
       Controls   : in out Control_Row_Array)
@@ -414,9 +420,9 @@ package body Lw.Pane_Links is
    end record;
 
    function Pane_Type_Of
-     (Sections : Section_Table; Pools : Pool_Table; Words : Word_Table; Type_Refs : Type_Ref_Row_Array) return Pane_Type
+     (Sections : Section_Array; Pools : Pool_Array; Words : Word_Array; Type_Refs : Type_Ref_Row_Array) return Pane_Type
    with
-     Pre => Type_Refs'First = 0
+     Pre => Pools'First = 0 and then Words'First = 0 and then Type_Refs'First = 0
    is
       None_Type : constant Pane_Type := (False, None, No_Pool);
       Ref       : Type_Ref_Row;
@@ -457,10 +463,10 @@ package body Lw.Pane_Links is
    end Pane_Type_Of;
 
    procedure Pane_Slots
-     (Sections  : Section_Table;
-      Types     : Type_Table;
-      Pools     : Pool_Table;
-      Words     : Word_Table;
+     (Sections  : Section_Array;
+      Types     : Type_Array;
+      Pools     : Pool_Array;
+      Words     : Word_Array;
       Type_Refs : Type_Ref_Row_Array;
       Controls  : Control_Row_Array;
       Slots_Out : in out Pane_Slot_Row_Array;

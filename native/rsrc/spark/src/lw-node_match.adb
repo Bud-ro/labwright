@@ -13,10 +13,10 @@ package body Lw.Node_Match is
    Letter_I : constant U8 := Character'Pos ('i');
    Letter_M : constant U8 := Character'Pos ('m');
 
-   function In_Pool (Pool : Bytes; S : Span) return Boolean is (Fits (Pool'Length, Big (S.First), Big (S.Len)));
+   function In_Pool (Pool : Byte_Array; S : Span) return Boolean is (Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len)));
 
-   function Ends_With_Vi (Pool : Bytes; Name : Span) return Boolean with
-     Pre => In_Pool (Pool, Name)
+   function Ends_With_Vi (Pool : Byte_Array; Name : Span) return Boolean with
+     Pre => Pool'First = 0 and then In_Pool (Pool, Name)
    is
       Stop : constant Big := Big (Name.First) + Big (Name.Len);
    begin
@@ -29,8 +29,8 @@ package body Lw.Node_Match is
         and then Lower (Pool (Stop - 2)) = Letter_I and then Lower (Pool (Stop - 1)) = Letter_M;
    end Ends_With_Vi;
 
-   function Last_Name (Pool : Bytes; L : Link_Row; Parts : Link_Part_Row_Array; Texts : Text_Table) return Span with
-     Pre  => Parts'First = 0,
+   function Last_Name (Pool : Byte_Array; L : Link_Row; Parts : Link_Part_Row_Array; Texts : Text_Array) return Span with
+     Pre  => Pool'First = 0 and then Texts'First = 0 and then Parts'First = 0,
      Post => In_Pool (Pool, Last_Name'Result)
    is
       Stop : constant Big := Big'Min (Big (L.Parts_First) + Big (L.Parts_Count), Parts'Length);
@@ -52,13 +52,13 @@ package body Lw.Node_Match is
    end Last_Name;
 
    function Sub_Vi_Match
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Name       : Span;
-      Sections   : Section_Table;
+      Sections   : Section_Array;
       Link_Lists : Link_List_Row_Array;
       Links      : Link_Row_Array;
       Parts      : Link_Part_Row_Array;
-      Texts      : Text_Table) return Match
+      Texts      : Text_Array) return Match
    is
       Found : U32 := None;
       Count : Length := 0;
@@ -94,7 +94,7 @@ package body Lw.Node_Match is
       return (None, 0);
    end Sub_Vi_Match;
 
-   function Image_Row (Sections : Section_Table; Images : Image_Row_Array; Known : Boolean; Id : U32) return U32 is
+   function Image_Row (Sections : Section_Array; Images : Image_Row_Array; Known : Boolean; Id : U32) return U32 is
    begin
       if not Known then
          return None;
@@ -110,7 +110,7 @@ package body Lw.Node_Match is
       return None;
    end Image_Row;
 
-   function Type_Name (Pool : Bytes; Types : Type_Table; Start : U32) return Span is
+   function Type_Name (Pool : Byte_Array; Types : Type_Array; Start : U32) return Span is
       Row : U32 := Start;
       T   : Lw.Rows.Type_Row;
    begin

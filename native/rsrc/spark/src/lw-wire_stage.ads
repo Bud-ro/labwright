@@ -23,18 +23,18 @@ is
    end record;
 
    procedure Run
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      Types      : Type_Table;
-      Pools      : Pool_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      Types      : Type_Array;
+      Pools      : Pool_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       Slots      : Slot_Array;
@@ -42,12 +42,12 @@ is
       Ends       : in out Wire_End_Row_Array;
       Paths      : in out Path_Array;
       Nodes      : in out Path_Node_Array;
-      Wire_Of    : in out Lw.Words;
+      Wire_Of    : in out U32_Array;
       Hidden     : in out Flag_Array;
       Sums       : in out Sum_Array;
       Visible    : in out Flag_Array;
       Drawn      : in out Flag_Array;
-      Parent     : in out Lw.Words;
+      Parent     : in out U32_Array;
       Table      : in out Meeting_Array;
       Cover_L    : in out Heap_Item_Array;
       Icon_L     : in out Heap_Item_Array;
@@ -56,7 +56,7 @@ is
       Segs       : in out Wire_Segment_Row_Array;
       N          : out Wire_Counts)
    with
-     Pre => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre => Records'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Wire_Of'First = 0 and then Parent'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Slots'First = 0
        and then Slots'Length = Objects'Length and then Wires'First = 0 and then Wires'Length = Objects'Length
        and then Ends'First = 0 and then Paths'First = 0 and then Paths'Length = Objects'Length

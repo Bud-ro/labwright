@@ -28,15 +28,15 @@ package body Lw.Attach is
    procedure Claim_Children
      (Objects     : Object_Row_Array;
       Facts       : Facts_Array;
-      Ref_Rows    : Lw.Words;
+      Ref_Rows    : U32_Array;
       References  : Reference_Row_Array;
-      Key         : Keys;
-      Order       : Lw.Words;
+      Key         : U64_Array;
+      Order       : U32_Array;
       T           : Big;
       Terminal_Of : in out U32_Array;
       Dco_Of      : in out U32_Array)
    with
-     Pre => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, T)
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, T)
        and then Terminal_Of'First = 0 and then Terminal_Of'Length = Objects'Length and then Dco_Of'First = 0
        and then Dco_Of'Length = Objects'Length
    is
@@ -63,10 +63,10 @@ package body Lw.Attach is
    procedure Build
      (Objects     : Object_Row_Array;
       Facts       : Facts_Array;
-      Ref_Rows    : Lw.Words;
+      Ref_Rows    : U32_Array;
       References  : Reference_Row_Array;
-      Key         : Keys;
-      Order       : Lw.Words;
+      Key         : U64_Array;
+      Order       : U32_Array;
       Terminal_Of : out U32_Array;
       Dco_Of      : out U32_Array)
    is
@@ -102,7 +102,7 @@ package body Lw.Attach is
    function Owner_Bounds (Objects : Object_Row_Array; R : Maybe_Row) return Maybe_Rect is
      (if R = No_Row then No_Rect else Bounds (Objects, Bounded_Owner (Objects, R)));
 
-   function Shown_Label (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Maybe_Row with
+   function Shown_Label (Pool : Byte_Array; Objects : Object_Row_Array; R : Big) return Maybe_Row with
      Pre  => Has_Row (Objects, R) and then Pool'First = 0,
      Post => Shown_Label'Result < Objects'Length
    is
@@ -129,7 +129,7 @@ package body Lw.Attach is
      ((Left => I32'Min (A.Left, B.Left), Top => I32'Min (A.Top, B.Top), Right => I32'Max (A.Right, B.Right),
        Bottom => I32'Max (A.Bottom, B.Bottom)));
 
-   function Body_Of (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Maybe_Rect is
+   function Body_Of (Pool : Byte_Array; Objects : Object_Row_Array; R : Big) return Maybe_Rect is
       B     : constant Maybe_Rect := Bounds (Objects, R);
       Label : Maybe_Row;
       L     : Maybe_Rect;
@@ -215,7 +215,7 @@ package body Lw.Attach is
    end Endpoint_Constant;
 
    function Constant_Bounds
-     (Pool : Bytes; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
+     (Pool : Byte_Array; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
    is
       K    : Maybe_Row;
       Stop : Big;
@@ -361,7 +361,7 @@ package body Lw.Attach is
    end Dco_Child_Of;
 
    function Attach_Rect
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Terminal_Of : U32_Array;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Terminal_Of : U32_Array;
       Predates : Boolean; E : Maybe_Row) return Maybe_Rect
    is
       T : constant Maybe_Rect := Terminal_Bounds (Objects, Facts, Terminal_Of, Predates, E);
@@ -422,7 +422,7 @@ package body Lw.Attach is
    end Strip_Target;
 
    function Anchor
-     (Pool : Bytes; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
+     (Pool : Byte_Array; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
    is
       B : constant Maybe_Rect := Constant_Bounds (Pool, Objects, Predates, E);
    begin
@@ -433,7 +433,7 @@ package body Lw.Attach is
    end Anchor;
 
    function Exact_Attach
-     (Pool : Bytes; Objects : Object_Row_Array; Terminal_Of : U32_Array;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Terminal_Of : U32_Array;
       Predates : Boolean; E : Maybe_Row) return Boolean
    is
       T     : constant Maybe_Row := Endpoint_Terminal (Objects, Terminal_Of, E);

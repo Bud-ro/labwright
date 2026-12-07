@@ -9,17 +9,17 @@ package body Lw.Wire_Links is
    with Pre => Ends'First = 0;
 
    procedure Link
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      Types      : Type_Table;
-      Pools      : Pool_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      Types      : Type_Array;
+      Pools      : Pool_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
       Slots      : Slot_Array;
       Wires      : in out Wire_Row_Array;
       Ends       : in out Wire_End_Row_Array)

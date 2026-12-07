@@ -30,10 +30,10 @@ package body Lw.Node_Emit is
    with Pre => Facts'First = 0 and then R in 0 .. Facts'Length - 1;
 
    function Stands_For
-     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : Lw.Words; References : Reference_Row_Array;
-      Key     : Keys; Order : Lw.Words; E : Big) return U32
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key     : U64_Array; Order : U32_Array; E : Big) return U32
    with
-     Pre => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, E)
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, E)
    is
       Found : Boolean;
       Oid   : U32;
@@ -46,7 +46,7 @@ package body Lw.Node_Emit is
    end Stands_For;
 
    procedure Place
-     (Pool      : Bytes;
+     (Pool      : Byte_Array;
       Objects   : Object_Row_Array;
       Facts     : Facts_Array;
       Predates  : Boolean;
@@ -90,14 +90,14 @@ package body Lw.Node_Emit is
    end Place;
 
    function Terminal_Of
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      Types      : Type_Table;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      Types      : Type_Array;
       Frames     : Frame_Row_Array;
       Slots      : Slot_Array;
       N          : Node_Row;
@@ -106,7 +106,7 @@ package body Lw.Node_Emit is
       Index      : Big;
       E          : Big) return Terminal_Row
    with
-     Pre => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Types'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Has_Row (Objects, E) and then Frames'First = 0 and then Slotted (Objects, Slots)
        and then Node in 0 .. Length'Last and then Index in 0 .. Length'Last
    is
@@ -192,14 +192,14 @@ package body Lw.Node_Emit is
    end Border_Anchors;
 
    procedure Emit
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      Types      : Type_Table;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      Types      : Type_Array;
       Frames     : Frame_Row_Array;
       Predates   : Boolean;
       Attach_Of  : U32_Array;

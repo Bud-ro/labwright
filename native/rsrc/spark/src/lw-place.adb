@@ -146,8 +146,8 @@ package body Lw.Place is
      (if R.N_Signs = 0 then Dx (R.Dir) + Dy (R.Dir) else R.Signs (R.N_Signs - 1));
 
    procedure Finish
-     (Records   : Record_Table;
-      Pool      : Bytes;
+     (Records   : Record_Array;
+      Pool      : Byte_Array;
       Objects   : Object_Row_Array;
       Facts     : Facts_Array;
       Attach_Of : U32_Array;
@@ -173,7 +173,7 @@ package body Lw.Place is
          and then Icon_L'First = 0 and then Furn_L'First = 0 and then Shell_L'First = 0
          and then Seg (Cover).Stop <= Cover_L'Length and then Seg (Icons).Stop <= Icon_L'Length
          and then Seg (Furniture).Stop <= Furn_L'Length and then Seg (Shells).Stop <= Shell_L'Length
-         and then Ends'First = 0 and then Nodes'First = 0);
+         and then Ends'First = 0 and then Nodes'First = 0 and then Records'First = 0);
 
       function Obj (Raw : U32) return Maybe_Row is
         (if Raw /= None and then Big (Raw) < Objects'Length then Big (Raw) else No_Row)

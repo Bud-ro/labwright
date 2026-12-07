@@ -38,24 +38,24 @@ is
      Post => Next_Slot'Result in 0 .. Room - 1;
 
    procedure Join
-     (Pool      : Bytes;
+     (Pool      : Byte_Array;
       Objects   : Object_Row_Array;
       Facts     : Facts_Array;
       Attach_Of : U32_Array;
       Predates  : Boolean;
-      Types     : Type_Table;
-      Pools     : Pool_Table;
-      Words     : Word_Table;
+      Types     : Type_Array;
+      Pools     : Pool_Array;
+      Words     : Word_Array;
       Paths     : Path_Array;
       Nodes     : Path_Node_Array;
       Visible   : Flag_Array;
       Ends      : Wire_End_Row_Array;
       Wires     : in out Wire_Row_Array;
-      Parent    : in out Lw.Words;
+      Parent    : in out U32_Array;
       Table     : in out Meeting_Array;
       Ok        : out Boolean)
    with
-     Pre => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
+     Pre => Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Parent'First = 0 and then Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Paths'First = 0
        and then Nodes'First = 0 and then Visible'First = 0 and then Ends'First = 0 and then Wires'First = 0
        and then Paths'Length = Wires'Length and then Visible'Length = Wires'Length

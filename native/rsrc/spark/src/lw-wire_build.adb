@@ -18,7 +18,7 @@ package body Lw.Wire_Build is
    Min_Branch_Ends : constant := 3;
    Word_Bytes : constant := 4;
 
-   procedure Table_Of (Records : Record_Table; Pool : Bytes; Row : U32; Buf : out Word_Buffer; T : out Table_Place) is
+   procedure Table_Of (Records : Record_Array; Pool : Byte_Array; Row : U32; Buf : out Word_Buffer; T : out Table_Place) is
       Rec : Record_Row;
    begin
       Buf := [others => 0];
@@ -70,10 +70,10 @@ package body Lw.Wire_Build is
    end Put_Corners;
 
    function End_Row
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       W    : U32; E : Maybe_Row; Oid : U32) return Wire_End_Row
    with
-     Pre => Attached (Pool, Objects, Facts, Attach_Of) and then E < Objects'Length
+     Pre => Pool'First = 0 and then Attach_Of'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of) and then E < Objects'Length
    is
       Row   : Wire_End_Row :=
         (Wire => W, Terminal => None, Object => Raw_Row (E), Oid => Oid, Type_Of => None, Has => 0, Anchor_Left => 0,
@@ -113,13 +113,13 @@ package body Lw.Wire_Build is
    end Push_Node;
 
    procedure Collect_Ends
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       R          : Big;
@@ -128,7 +128,7 @@ package body Lw.Wire_Build is
       S          : in out Wire_State;
       E          : in out Lw.Wire_Fit.Ends)
    with
-     Pre  => Attached (Pool, Objects, Facts, Attach_Of) and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre  => Pool'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Attach_Of'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of) and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Has_Row (Objects, R) and then Ends'First = 0 and then S.Ends <= Ends'Length,
      Post => S.Ends <= Ends'Length and then S.Wires = S.Wires'Old and then S.Nodes = S.Nodes'Old
    is
@@ -200,11 +200,11 @@ package body Lw.Wire_Build is
    end Tree_Path;
 
    procedure Route_Two
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
-      Src  : Bytes; Base : Big; Len : Big; E : in out Lw.Wire_Fit.Ends; Nodes : in out Path_Node_Array;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+      Src  : Byte_Array; Base : Big; Len : Big; E : in out Lw.Wire_Fit.Ends; Nodes : in out Path_Node_Array;
       S    : in out Wire_State; Row : in out Wire_Row; P : in out Path; Decoded : out Boolean)
    with
-     Pre  => Attached (Pool, Objects, Facts, Attach_Of) and then Fits (Src'Length, Base, Len)
+     Pre  => Pool'First = 0 and then Attach_Of'First = 0 and then Src'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of) and then Fits (Src'Length, Base, Len)
        and then Nodes'First = 0 and then S.Nodes <= Nodes'Length,
      Post => S.Nodes <= Nodes'Length and then S.Wires = S.Wires'Old and then S.Ends = S.Ends'Old
    is
@@ -232,11 +232,11 @@ package body Lw.Wire_Build is
    end Route_Two;
 
    procedure Route_Branch
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
-      Src  : Bytes; Base : Big; Len : Big; E : Lw.Wire_Fit.Ends; Nodes : in out Path_Node_Array;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+      Src  : Byte_Array; Base : Big; Len : Big; E : Lw.Wire_Fit.Ends; Nodes : in out Path_Node_Array;
       S    : in out Wire_State; Row : in out Wire_Row; P : in out Path)
    with
-     Pre  => Attached (Pool, Objects, Facts, Attach_Of) and then Fits (Src'Length, Base, Len)
+     Pre  => Src'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of) and then Fits (Src'Length, Base, Len)
        and then Nodes'First = 0 and then S.Nodes <= Nodes'Length,
      Post => S.Nodes <= Nodes'Length and then S.Wires = S.Wires'Old and then S.Ends = S.Ends'Old
    is
@@ -258,14 +258,14 @@ package body Lw.Wire_Build is
    end Route_Branch;
 
    procedure One_Wire
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       Slots      : Slot_Array;
@@ -276,7 +276,7 @@ package body Lw.Wire_Build is
       Nodes      : in out Path_Node_Array;
       S          : in out Wire_State)
    with
-     Pre  => Attached (Pool, Objects, Facts, Attach_Of) and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre  => Records'First = 0 and then Pool'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Attach_Of'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of) and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Has_Row (Objects, R) and then Slots'First = 0 and then Slots'Length = Objects'Length
        and then Room (S, Wires, Ends, Paths, Nodes) and then S.Wires < Wires'Length,
      Post => Room (S, Wires, Ends, Paths, Nodes)
@@ -341,14 +341,14 @@ package body Lw.Wire_Build is
    end One_Wire;
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       Slots      : Slot_Array;
@@ -356,7 +356,7 @@ package body Lw.Wire_Build is
       Ends       : in out Wire_End_Row_Array;
       Paths      : in out Path_Array;
       Nodes      : in out Path_Node_Array;
-      Wire_Of    : in out Lw.Words;
+      Wire_Of    : in out U32_Array;
       S          : out Wire_State)
    is
    begin

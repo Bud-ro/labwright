@@ -48,11 +48,11 @@ is
       N_Lengths : Point_Count;
    end record;
 
-   procedure Decode_Two (Src : Bytes; At_Byte : Big; Len : Big; R : out Two; Ok : out Boolean) with
-     Pre => Fits (Src'Length, At_Byte, Len);
+   procedure Decode_Two (Src : Byte_Array; At_Byte : Big; Len : Big; R : out Two; Ok : out Boolean) with
+     Pre => Src'First = 0 and then Fits (Src'Length, At_Byte, Len);
 
-   procedure Decode_Branch (Src : Bytes; At_Byte : Big; Len : Big; R : out Branch; Ok : out Boolean) with
-     Pre => Fits (Src'Length, At_Byte, Len);
+   procedure Decode_Branch (Src : Byte_Array; At_Byte : Big; Len : Big; R : out Branch; Ok : out Boolean) with
+     Pre => Src'First = 0 and then Fits (Src'Length, At_Byte, Len);
 
    Max_Bends : constant := Max_Points + 2;
 

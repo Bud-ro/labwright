@@ -36,7 +36,7 @@ is
      Pre => Has_Row (Objects, E) and then Hidden'First = 0 and then Hidden'Length = Objects'Length;
 
    procedure Visible_Wires
-     (Pool    : Bytes;
+     (Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : Facts_Array;
       Attach_Of : U32_Array;
@@ -52,7 +52,7 @@ is
        and then Visible'First = 0 and then Visible'Length = Wires'Length;
 
    procedure Patch_Anchors
-     (Pool    : Bytes;
+     (Pool    : Byte_Array;
       Objects : Object_Row_Array;
       Facts   : Facts_Array;
       Attach_Of : U32_Array;

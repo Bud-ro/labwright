@@ -9,16 +9,16 @@ is
 
    function Lower (B : U8) return U8;
 
-   function Same_Run (Pool : Bytes; A : Length; B : Length; Len : Length; Fold : Boolean) return Boolean with
-     Pre => Fits (Pool'Length, A, Len) and then Fits (Pool'Length, B, Len);
+   function Same_Run (Pool : Byte_Array; A : Length; B : Length; Len : Length; Fold : Boolean) return Boolean with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, A, Len) and then Fits (Pool'Length, B, Len);
 
-   function Same_Bytes (Pool : Bytes; A : Span; B : Span; Fold : Boolean) return Boolean with
+   function Same_Bytes (Pool : Byte_Array; A : Span; B : Span; Fold : Boolean) return Boolean with
      Pre => Fits (Pool'Length, Big (A.First), Big (A.Len)) and then Fits (Pool'Length, Big (B.First), Big (B.Len));
 
-   function Span_Is (Pool : Bytes; First : Length; Len : Length; Text : String; Fold : Boolean) return Boolean with
-     Pre => Fits (Pool'Length, First, Len) and then Text'First = 1 and then Text'Last < Natural'Last;
+   function Span_Is (Pool : Byte_Array; First : Length; Len : Length; Text : String; Fold : Boolean) return Boolean with
+     Pre => Pool'First = 0 and then Fits (Pool'Length, First, Len) and then Text'First = 1 and then Text'Last < Natural'Last;
 
-   function Within (Pool : Bytes; S : Span) return Span with
+   function Within (Pool : Byte_Array; S : Span) return Span with
      Post => Fits (Pool'Length, Big (Within'Result.First), Big (Within'Result.Len));
 
    function Trimmed (Pool : Byte_Array; S : Span) return Span with

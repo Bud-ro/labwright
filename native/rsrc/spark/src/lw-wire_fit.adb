@@ -51,7 +51,7 @@ package body Lw.Wire_Fit is
    end Leaves;
 
    procedure Fill
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       E    : in out Ends)
    is
       Row      : Maybe_Row;
@@ -163,7 +163,7 @@ package body Lw.Wire_Fit is
    end Dco_Child_Tier;
 
    procedure Two_Points
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       R    : Two; E : Ends; Out_B : in out Bends; Result : out Fidelity)
    is
       Hit      : Boolean := False;

@@ -34,16 +34,16 @@ package body Lw.Node_Links is
    procedure Wire_Ends
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : Slot_Array;
       Terms      : in out Terminal_Row_Array;
       R          : Big;
       Wire       : U32)
    with
-     Pre => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, R)
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, R)
        and then Slots'First = 0 and then Slots'Length = Objects'Length and then Terms'First = 0
    is
       Stop : constant Big := Big'Min (Big (Facts (R).Ref_End), Ref_Rows'Length);
@@ -68,10 +68,10 @@ package body Lw.Node_Links is
    procedure Wire_Terminals
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : Slot_Array;
       Terms      : in out Terminal_Row_Array)
    is
@@ -89,10 +89,10 @@ package body Lw.Node_Links is
    procedure Panel_Controls
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : Slot_Array;
       Nodes      : in out Node_Row_Array)
    is

@@ -17,18 +17,18 @@ package body Lw.Wire_Stage is
    end Mark_Drawn;
 
    procedure Run
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      Types      : Type_Table;
-      Pools      : Pool_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      Types      : Type_Array;
+      Pools      : Pool_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       Slots      : Slot_Array;
@@ -36,12 +36,12 @@ package body Lw.Wire_Stage is
       Ends       : in out Wire_End_Row_Array;
       Paths      : in out Path_Array;
       Nodes      : in out Path_Node_Array;
-      Wire_Of    : in out Lw.Words;
+      Wire_Of    : in out U32_Array;
       Hidden     : in out Flag_Array;
       Sums       : in out Sum_Array;
       Visible    : in out Flag_Array;
       Drawn      : in out Flag_Array;
-      Parent     : in out Lw.Words;
+      Parent     : in out U32_Array;
       Table      : in out Meeting_Array;
       Cover_L    : in out Heap_Item_Array;
       Icon_L     : in out Heap_Item_Array;

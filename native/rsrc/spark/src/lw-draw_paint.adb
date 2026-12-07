@@ -26,25 +26,25 @@ package body Lw.Draw_Paint is
                   Wire_Object_Phase, Solid_Phase, Label_Phase);
 
    procedure Paint
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       Wires      : Wire_Row_Array;
       Ends       : Wire_End_Row_Array;
       Visible    : Flag_Array;
-      Wire_Of    : Lw.Words;
+      Wire_Of    : U32_Array;
       Slots      : in out Draw_Slot_Array;
       Square     : in out Meeting_Array;
-      Rows_A     : in out Lw.Words;
-      Order_A    : in out Lw.Words;
-      Rows_B     : in out Lw.Words;
-      Sort_Key   : in out Lw.Keys;
+      Rows_A     : in out U32_Array;
+      Order_A    : in out U32_Array;
+      Rows_B     : in out U32_Array;
+      Sort_Key   : in out U64_Array;
       Draws      : in out Draw_Row_Array;
       Made       : out Length;
       Ok         : out Boolean)
@@ -58,7 +58,8 @@ package body Lw.Draw_Paint is
          and then Wire_Of'Length = Objects'Length and then Slots'First = 0 and then Slots'Length = Objects'Length
          and then Rows_A'First = 0 and then Rows_A'Length = Objects'Length and then Order_A'First = 0
          and then Order_A'Length = Objects'Length and then Rows_B'First = 0 and then Rows_B'Length = Objects'Length
-         and then Sort_Key'Length = Objects'Length and then Draws'First = 0 and then Square'First = 0);
+         and then Sort_Key'First = 0 and then Sort_Key'Length = Objects'Length and then Draws'First = 0
+         and then Square'First = 0);
 
       function Row_Rect (R : Big) return Rect is
         (if Slots (R).Rect.Known then Slots (R).Rect.Box

@@ -10,22 +10,22 @@ package Lw.Wire_Links with
 is
 
    procedure Link
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      Types      : Type_Table;
-      Pools      : Pool_Table;
-      Words      : Word_Table;
-      Texts      : Text_Table;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      Types      : Type_Array;
+      Pools      : Pool_Array;
+      Words      : Word_Array;
+      Texts      : Text_Array;
       Slots      : Slot_Array;
       Wires      : in out Wire_Row_Array;
       Ends       : in out Wire_End_Row_Array)
    with
-     Pre => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
        and then Slots'Length = Objects'Length and then Wires'First = 0 and then Ends'First = 0;
 
 end Lw.Wire_Links;

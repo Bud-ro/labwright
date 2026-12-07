@@ -45,9 +45,9 @@ package body Lw.Wire_Types is
    with Pre => Has_Row (Objects, R);
 
    function Cluster_Of
-     (Types : Type_Table; Pools : Pool_Table; Objects : Object_Row_Array; E : Big; In_Array : Boolean) return U32
+     (Types : Type_Array; Pools : Pool_Array; Objects : Object_Row_Array; E : Big; In_Array : Boolean) return U32
    with
-     Pre => Has_Row (Objects, E)
+     Pre => Types'First = 0 and then Pools'First = 0 and then Has_Row (Objects, E)
    is
       Row   : Maybe_Row := E;
       Own   : U32;
@@ -74,14 +74,15 @@ package body Lw.Wire_Types is
       return None;
    end Cluster_Of;
 
-   function Level_Of (Types : Type_Table; Pools : Pool_Table; Row : U32; In_Array : Boolean) return U32 is
-     (if In_Array then Element (Types, Pools, Row) else Row);
+   function Level_Of (Types : Type_Array; Pools : Pool_Array; Row : U32; In_Array : Boolean) return U32 is
+     (if In_Array then Element (Types, Pools, Row) else Row) with
+     Pre => Types'First = 0 and then Pools'First = 0;
 
    function Read_Cluster
-     (Pool : Bytes; Types : Type_Table; Pools : Pool_Table; Words : Word_Table; Objects : Object_Row_Array;
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array; Objects : Object_Row_Array;
       L    : End_List; In_Array : Boolean) return Reading
    with
-     Pre => Objects'First = 0 and then Fits_Objects (Objects, L)
+     Pre => Pool'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Objects'First = 0 and then Fits_Objects (Objects, L)
    is
       Result : Reading := (None, False);
       R      : U32;
@@ -102,9 +103,9 @@ package body Lw.Wire_Types is
       return Result;
    end Read_Cluster;
 
-   function Parts_Dims (Types : Type_Table; Pools : Pool_Table; Objects : Object_Row_Array; L : End_List) return U32
+   function Parts_Dims (Types : Type_Array; Pools : Pool_Array; Objects : Object_Row_Array; L : End_List) return U32
    with
-     Pre => Objects'First = 0 and then Fits_Objects (Objects, L)
+     Pre => Types'First = 0 and then Pools'First = 0 and then Objects'First = 0 and then Fits_Objects (Objects, L)
    is
       Answer : U32 := No_Dims;
       D      : U32;
@@ -145,9 +146,9 @@ package body Lw.Wire_Types is
    end record;
 
    function Class_At
-     (Types : Type_Table; Pools : Pool_Table; Objects : Object_Row_Array; R : Big; In_Array : Boolean) return Class_Hit
+     (Types : Type_Array; Pools : Pool_Array; Objects : Object_Row_Array; R : Big; In_Array : Boolean) return Class_Hit
    with
-     Pre => Has_Row (Objects, R)
+     Pre => Types'First = 0 and then Pools'First = 0 and then Has_Row (Objects, R)
    is
       Own   : constant U32 := Type_Of (Objects, R);
       Level : constant U32 :=
@@ -158,9 +159,9 @@ package body Lw.Wire_Types is
    end Class_At;
 
    function Class_Of
-     (Types : Type_Table; Pools : Pool_Table; Objects : Object_Row_Array; E : Big; In_Array : Boolean) return Class_Hit
+     (Types : Type_Array; Pools : Pool_Array; Objects : Object_Row_Array; E : Big; In_Array : Boolean) return Class_Hit
    with
-     Pre => Has_Row (Objects, E)
+     Pre => Types'First = 0 and then Pools'First = 0 and then Has_Row (Objects, E)
    is
       Hit  : Class_Hit := Class_At (Types, Pools, Objects, E, In_Array);
       Stop : constant Big := Child_End (Objects, E);
@@ -176,10 +177,10 @@ package body Lw.Wire_Types is
    end Class_Of;
 
    function Dims_Row
-     (Types : Type_Table; Pools : Pool_Table; Objects : Object_Row_Array; L : End_List; Recorded : U32; D : U32)
+     (Types : Type_Array; Pools : Pool_Array; Objects : Object_Row_Array; L : End_List; Recorded : U32; D : U32)
       return U32
    with
-     Pre => Objects'First = 0 and then Fits_Objects (Objects, L)
+     Pre => Types'First = 0 and then Pools'First = 0 and then Objects'First = 0 and then Fits_Objects (Objects, L)
    is
       C    : Big;
       Stop : Big;
@@ -210,10 +211,10 @@ package body Lw.Wire_Types is
    end Dims_Row;
 
    function Read_Refnum
-     (Pool : Bytes; Types : Type_Table; Pools : Pool_Table; Texts : Text_Table; Objects : Object_Row_Array;
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Texts : Text_Array; Objects : Object_Row_Array;
       L    : End_List; Recorded : U32) return Reading
    with
-     Pre => Objects'First = 0 and then Fits_Objects (Objects, L)
+     Pre => Pool'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Texts'First = 0 and then Objects'First = 0 and then Fits_Objects (Objects, L)
    is
       D        : constant U32 := (if Recorded /= No_Dims then Recorded else Parts_Dims (Types, Pools, Objects, L));
       In_Array : constant Boolean := D /= No_Dims and then D > 0;
@@ -240,10 +241,10 @@ package body Lw.Wire_Types is
    end Read_Refnum;
 
    function Read_Scalar
-     (Pool : Bytes; Types : Type_Table; Pools : Pool_Table; Words : Word_Table; Objects : Object_Row_Array;
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array; Objects : Object_Row_Array;
       L    : End_List) return Reading
    with
-     Pre => Objects'First = 0 and then Fits_Objects (Objects, L)
+     Pre => Pool'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Objects'First = 0 and then Fits_Objects (Objects, L)
    is
       Result : Reading := (None, False);
       First  : U32 := None;
@@ -266,10 +267,10 @@ package body Lw.Wire_Types is
    end Read_Scalar;
 
    function Matching
-     (Types : Type_Table; Pools : Pool_Table; Objects : Object_Row_Array; L : End_List; Code : U8; In_Array : Boolean)
+     (Types : Type_Array; Pools : Pool_Array; Objects : Object_Row_Array; L : End_List; Code : U8; In_Array : Boolean)
       return U32
    with
-     Pre => Objects'First = 0 and then Fits_Objects (Objects, L)
+     Pre => Types'First = 0 and then Pools'First = 0 and then Objects'First = 0 and then Fits_Objects (Objects, L)
    is
       Own  : U32;
       Base : U32;
@@ -285,10 +286,10 @@ package body Lw.Wire_Types is
    end Matching;
 
    function Read
-     (Pool : Bytes; Types : Type_Table; Pools : Pool_Table; Words : Word_Table; Texts : Text_Table;
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array; Texts : Text_Array;
       Objects : Object_Row_Array; W : Wire_Row; L : End_List) return Reading
    with
-     Pre => Objects'First = 0 and then Fits_Objects (Objects, L)
+     Pre => Pool'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Objects'First = 0 and then Fits_Objects (Objects, L)
    is
       Recorded : constant U32 :=
         (if (W.Known and Bit (Dimensions_Known)) /= 0 then U32 (W.Dimensions) else No_Dims);
@@ -305,11 +306,11 @@ package body Lw.Wire_Types is
    end Read;
 
    function Wire_Type
-     (Pool    : Bytes;
-      Types   : Type_Table;
-      Pools   : Pool_Table;
-      Words   : Word_Table;
-      Texts   : Text_Table;
+     (Pool    : Byte_Array;
+      Types   : Type_Array;
+      Pools   : Pool_Array;
+      Words   : Word_Array;
+      Texts   : Text_Array;
       Objects : Object_Row_Array;
       W       : Wire_Row;
       Ends    : Wire_End_Row_Array) return Reading
@@ -330,11 +331,11 @@ package body Lw.Wire_Types is
    end Wire_Type;
 
    function End_Type
-     (Pool    : Bytes;
-      Types   : Type_Table;
-      Pools   : Pool_Table;
-      Words   : Word_Table;
-      Texts   : Text_Table;
+     (Pool    : Byte_Array;
+      Types   : Type_Array;
+      Pools   : Pool_Array;
+      Words   : Word_Array;
+      Texts   : Text_Array;
       Objects : Object_Row_Array;
       W       : Wire_Row;
       E       : Wire_End_Row) return U32

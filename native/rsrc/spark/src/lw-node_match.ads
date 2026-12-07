@@ -15,19 +15,20 @@ is
    end record;
 
    function Sub_Vi_Match
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Name       : Span;
-      Sections   : Section_Table;
+      Sections   : Section_Array;
       Link_Lists : Link_List_Row_Array;
       Links      : Link_Row_Array;
       Parts      : Link_Part_Row_Array;
-      Texts      : Text_Table) return Match
+      Texts      : Text_Array) return Match
    with
-     Pre => Link_Lists'First = 0 and then Links'First = 0 and then Parts'First = 0;
+     Pre => Pool'First = 0 and then Texts'First = 0 and then Link_Lists'First = 0 and then Links'First = 0 and then Parts'First = 0;
 
-   function Image_Row (Sections : Section_Table; Images : Image_Row_Array; Known : Boolean; Id : U32) return U32 with
-     Pre => Images'First = 0;
+   function Image_Row (Sections : Section_Array; Images : Image_Row_Array; Known : Boolean; Id : U32) return U32 with
+     Pre => Sections'First = 0 and then Images'First = 0;
 
-   function Type_Name (Pool : Bytes; Types : Type_Table; Start : U32) return Span;
+   function Type_Name (Pool : Byte_Array; Types : Type_Array; Start : U32) return Span with
+     Pre => Pool'First = 0 and then Types'First = 0;
 
 end Lw.Node_Match;

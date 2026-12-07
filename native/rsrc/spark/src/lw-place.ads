@@ -10,8 +10,8 @@ package Lw.Place with
 is
 
    procedure Finish
-     (Records   : Record_Table;
-      Pool      : Bytes;
+     (Records   : Record_Array;
+      Pool      : Byte_Array;
       Objects   : Object_Row_Array;
       Facts     : Facts_Array;
       Attach_Of : U32_Array;
@@ -29,7 +29,7 @@ is
       Made      : out Length;
       Ok        : out Boolean)
    with
-     Pre  => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0
+     Pre  => Records'First = 0 and then Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0
        and then Facts'Length = Objects'Length and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length
        and then Cover_L'First = 0 and then Icon_L'First = 0 and then Furn_L'First = 0 and then Shell_L'First = 0
        and then N (Cover) <= Cover_L'Length and then N (Icons) <= Icon_L'Length

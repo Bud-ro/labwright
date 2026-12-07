@@ -32,9 +32,9 @@ is
      ((N => 0, Rows => [others => No_Row], Rect => [others => No_Rect], Point => [others => No_Point],
        Alt => [others => No_Point], Strip => [others => No_Point], Anchor => [others => No_Rect]));
 
-   function Attached (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array)
+   function Attached (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array)
       return Boolean
-   is (Pool'First = 0 and then Lw.Attach.Indexed (Objects, Facts, Attach_Of));
+   is (Attach_Of'First = 0 and then Pool'First = 0 and then Lw.Attach.Indexed (Objects, Facts, Attach_Of));
 
    function Safe (Objects : Object_Row_Array; R : Maybe_Row) return Maybe_Row is
      (if R < Objects'Length then R else No_Row)
@@ -68,17 +68,17 @@ is
    procedure Reverse_Solved (R : Branch; E : Ends; T : in out Tree; Result : out Fidelity);
 
    procedure Fill
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       E    : in out Ends)
    with
-     Pre  => Attached (Pool, Objects, Facts, Attach_Of),
+     Pre  => Pool'First = 0 and then Attach_Of'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of),
      Post => E.N = E.N'Old;
 
    procedure Two_Points
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
       R    : Two; E : Ends; Out_B : in out Bends; Result : out Fidelity)
    with
-     Pre  => Attached (Pool, Objects, Facts, Attach_Of),
+     Pre  => Pool'First = 0 and then Attach_Of'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of),
      Post => (if Result /= No_Fidelity then Out_B.N >= 1);
 
    procedure Closes_On_Measured_Axis

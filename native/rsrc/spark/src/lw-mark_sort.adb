@@ -3,8 +3,8 @@ package body Lw.Mark_Sort is
    Count_Bits : constant := 32;
    Max_Passes : constant := Count_Bits + 1;
 
-   function Run_End (A : Extent_Table; From : Length; Count : Length) return Length with
-     Pre  => From < Count and then Count <= A'Length,
+   function Run_End (A : Extent_Array; From : Length; Count : Length) return Length with
+     Pre  => A'First = 0 and then From < Count and then Count <= A'Length,
      Post => Run_End'Result in From + 1 .. Count
    is
       Stop : Length := From + 1;
@@ -17,8 +17,8 @@ package body Lw.Mark_Sort is
       return Stop;
    end Run_End;
 
-   procedure Merge (From : Extent_Table; To : in out Extent_Table; Low : Length; Mid : Length; High : Length) with
-     Pre => Low < Mid and then Mid < High and then High <= From'Length and then High <= To'Length
+   procedure Merge (From : Extent_Array; To : in out Extent_Array; Low : Length; Mid : Length; High : Length) with
+     Pre => From'First = 0 and then To'First = 0 and then Low < Mid and then Mid < High and then High <= From'Length and then High <= To'Length
    is
       L : Length := Low;
       R : Length := Mid;
@@ -38,8 +38,8 @@ package body Lw.Mark_Sort is
       end loop;
    end Merge;
 
-   procedure Copy (From : Extent_Table; To : in out Extent_Table; Low : Length; High : Length) with
-     Pre => Low <= High and then High <= From'Length and then High <= To'Length
+   procedure Copy (From : Extent_Array; To : in out Extent_Array; Low : Length; High : Length) with
+     Pre => From'First = 0 and then To'First = 0 and then Low <= High and then High <= From'Length and then High <= To'Length
    is
    begin
       for K in Low .. High - 1 loop
@@ -47,8 +47,8 @@ package body Lw.Mark_Sort is
       end loop;
    end Copy;
 
-   procedure Merge_Pass (From : Extent_Table; To : in out Extent_Table; Count : Length; Runs : out Length) with
-     Pre  => Count > 0 and then Count <= From'Length and then Count <= To'Length,
+   procedure Merge_Pass (From : Extent_Array; To : in out Extent_Array; Count : Length; Runs : out Length) with
+     Pre  => From'First = 0 and then To'First = 0 and then Count > 0 and then Count <= From'Length and then Count <= To'Length,
      Post => Runs in 1 .. Count
    is
       I    : Length := 0;
@@ -72,7 +72,7 @@ package body Lw.Mark_Sort is
       end loop;
    end Merge_Pass;
 
-   procedure Sort (Marks : in out Extent_Table; Spare : in out Extent_Table; Count : Length) is
+   procedure Sort (Marks : in out Extent_Array; Spare : in out Extent_Array; Count : Length) is
       Runs     : Length;
       In_Spare : Boolean := False;
    begin

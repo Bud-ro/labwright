@@ -21,14 +21,14 @@ is
    procedure Build
      (Objects     : Object_Row_Array;
       Facts       : Facts_Array;
-      Ref_Rows    : Lw.Words;
+      Ref_Rows    : U32_Array;
       References  : Reference_Row_Array;
-      Key         : Keys;
-      Order       : Lw.Words;
+      Key         : U64_Array;
+      Order       : U32_Array;
       Terminal_Of : out U32_Array;
       Dco_Of      : out U32_Array)
    with
-     Pre => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Terminal_Of'First = 0
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Terminal_Of'First = 0
        and then Terminal_Of'Length = Objects'Length and then Dco_Of'First = 0 and then Dco_Of'Length = Objects'Length;
 
    function Bounds (Objects : Object_Row_Array; R : Maybe_Row) return Maybe_Rect with
@@ -41,7 +41,7 @@ is
    function Owner_Bounds (Objects : Object_Row_Array; R : Maybe_Row) return Maybe_Rect with
      Pre => Objects'First = 0 and then R < Objects'Length;
 
-   function Body_Of (Pool : Bytes; Objects : Object_Row_Array; R : Big) return Maybe_Rect with
+   function Body_Of (Pool : Byte_Array; Objects : Object_Row_Array; R : Big) return Maybe_Rect with
      Pre => Has_Row (Objects, R) and then Pool'First = 0;
 
    function Endpoint_Terminal (Objects : Object_Row_Array; Terminal_Of : U32_Array; E : Maybe_Row) return Maybe_Row
@@ -55,7 +55,7 @@ is
      Post => Endpoint_Constant'Result < Objects'Length;
 
    function Constant_Bounds
-     (Pool : Bytes; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
+     (Pool : Byte_Array; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
    with
      Pre => Objects'First = 0 and then Pool'First = 0 and then E < Objects'Length;
 
@@ -67,7 +67,7 @@ is
      (Objects : Object_Row_Array; Facts : Facts_Array; Terminal_Of : U32_Array; Predates : Boolean;
       E       : Maybe_Row) return Maybe_Rect
    with
-     Pre => Indexed (Objects, Facts, Terminal_Of) and then E < Objects'Length;
+     Pre => Terminal_Of'First = 0 and then Indexed (Objects, Facts, Terminal_Of) and then E < Objects'Length;
 
    type Dco_Child is record
       Known    : Boolean;
@@ -83,33 +83,33 @@ is
        and then E < Objects'Length;
 
    function Attach_Rect
-     (Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Terminal_Of : U32_Array;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Terminal_Of : U32_Array;
       Predates : Boolean; E : Maybe_Row) return Maybe_Rect
    with
-     Pre => Indexed (Objects, Facts, Terminal_Of) and then Pool'First = 0 and then E < Objects'Length;
+     Pre => Terminal_Of'First = 0 and then Indexed (Objects, Facts, Terminal_Of) and then Pool'First = 0 and then E < Objects'Length;
 
    function Point_From
      (Objects : Object_Row_Array; Terminal_Of : U32_Array; Predates : Boolean;
       Rect_Of : Maybe_Rect; E : Maybe_Row) return Maybe_Point
    with
-     Pre => Mapped (Objects, Terminal_Of) and then E < Objects'Length;
+     Pre => Terminal_Of'First = 0 and then Mapped (Objects, Terminal_Of) and then E < Objects'Length;
 
    function Strip_Target
      (Objects : Object_Row_Array; Terminal_Of : U32_Array; E : Maybe_Row;
       Rect_Of : Maybe_Rect; At_Point : Maybe_Point) return Maybe_Point
    with
-     Pre => Mapped (Objects, Terminal_Of) and then E < Objects'Length;
+     Pre => Terminal_Of'First = 0 and then Mapped (Objects, Terminal_Of) and then E < Objects'Length;
 
    function Anchor
-     (Pool : Bytes; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
+     (Pool : Byte_Array; Objects : Object_Row_Array; Predates : Boolean; E : Maybe_Row) return Maybe_Rect
    with
      Pre => Objects'First = 0 and then Pool'First = 0 and then E < Objects'Length;
 
    function Exact_Attach
-     (Pool : Bytes; Objects : Object_Row_Array; Terminal_Of : U32_Array;
+     (Pool : Byte_Array; Objects : Object_Row_Array; Terminal_Of : U32_Array;
       Predates : Boolean; E : Maybe_Row) return Boolean
    with
-     Pre => Mapped (Objects, Terminal_Of) and then Pool'First = 0 and then E < Objects'Length;
+     Pre => Terminal_Of'First = 0 and then Mapped (Objects, Terminal_Of) and then Pool'First = 0 and then E < Objects'Length;
 
    type Partial is record
       Known  : Boolean;

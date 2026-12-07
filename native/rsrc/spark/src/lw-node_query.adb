@@ -52,8 +52,8 @@ package body Lw.Node_Query is
    end Auto_Indexes;
 
    function Is_Sink
-     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : Lw.Words; References : Reference_Row_Array;
-      Key     : Keys; Order : Lw.Words; E : Big) return Boolean
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key     : U64_Array; Order : U32_Array; E : Big) return Boolean
    is
       Found : Boolean;
       Oid   : U32;
@@ -177,7 +177,7 @@ package body Lw.Node_Query is
    function Right_Partner
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
       Slots      : Slot_Array;
       Rec        : Big) return Maybe_Row
@@ -219,12 +219,12 @@ package body Lw.Node_Query is
    procedure Holders
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Rec        : Big;
-      List       : in out Lw.Words;
+      List       : in out U32_Array;
       N          : out Length)
    is
       Stop : constant Big := Big'Min (Big (Facts (Rec).Ref_End), Ref_Rows'Length);
@@ -255,7 +255,7 @@ package body Lw.Node_Query is
    function Row_In (Objects : Object_Row_Array; V : U32) return Maybe_Row is
      (if Objects'First = 0 and then Big (V) < Objects'Length then Big (V) else No_Row);
 
-   function Entry_Row (Objects : Object_Row_Array; List : Lw.Words; K : Big) return Maybe_Row is
+   function Entry_Row (Objects : Object_Row_Array; List : U32_Array; K : Big) return Maybe_Row is
      (Row_In (Objects, List (K)));
 
 end Lw.Node_Query;

@@ -33,9 +33,9 @@ package body Lw.Route is
    with Pre => Is_Junction (M);
 
    procedure Length_Tail
-     (Src : Bytes; Start : Big; Stop : Big; Lengths : out Length_Array; N : out Point_Count; Ok : out Boolean)
+     (Src : Byte_Array; Start : Big; Stop : Big; Lengths : out Length_Array; N : out Point_Count; Ok : out Boolean)
    with
-     Pre => Start >= 0 and then Start <= Stop and then Stop <= Src'Length
+     Pre => Src'First = 0 and then Start >= 0 and then Start <= Stop and then Stop <= Src'Length
    is
       I : Big := Start;
       V : Big;
@@ -64,7 +64,7 @@ package body Lw.Route is
       Ok := True;
    end Length_Tail;
 
-   procedure Decode_Two (Src : Bytes; At_Byte : Big; Len : Big; R : out Two; Ok : out Boolean) is
+   procedure Decode_Two (Src : Byte_Array; At_Byte : Big; Len : Big; R : out Two; Ok : out Boolean) is
       Stop  : constant Big := At_Byte + Len;
       N     : Big;
       I     : Big;
@@ -112,7 +112,7 @@ package body Lw.Route is
    with
      Post => Bit_Count'Result <= 4 and then (if V in 1 .. Direction_Bits then Bit_Count'Result >= 1);
 
-   procedure Decode_Branch (Src : Bytes; At_Byte : Big; Len : Big; R : out Branch; Ok : out Boolean) is
+   procedure Decode_Branch (Src : Byte_Array; At_Byte : Big; Len : Big; R : out Branch; Ok : out Boolean) is
       N       : Big;
       First   : U8;
       Pending : Big;

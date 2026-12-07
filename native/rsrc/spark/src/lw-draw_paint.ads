@@ -11,30 +11,30 @@ package Lw.Draw_Paint with
 is
 
    procedure Paint
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       Wires      : Wire_Row_Array;
       Ends       : Wire_End_Row_Array;
       Visible    : Flag_Array;
-      Wire_Of    : Lw.Words;
+      Wire_Of    : U32_Array;
       Slots      : in out Draw_Slot_Array;
       Square     : in out Meeting_Array;
-      Rows_A     : in out Lw.Words;
-      Order_A    : in out Lw.Words;
-      Rows_B     : in out Lw.Words;
-      Sort_Key   : in out Lw.Keys;
+      Rows_A     : in out U32_Array;
+      Order_A    : in out U32_Array;
+      Rows_B     : in out U32_Array;
+      Sort_Key   : in out U64_Array;
       Draws      : in out Draw_Row_Array;
       Made       : out Length;
       Ok         : out Boolean)
    with
-     Pre  => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Wire_Of'First = 0 and then Rows_A'First = 0 and then Order_A'First = 0 and then Rows_B'First = 0 and then Sort_Key'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Wires'First = 0
        and then Ends'First = 0 and then Visible'First = 0 and then Visible'Length = Wires'Length
        and then Wire_Of'Length = Objects'Length and then Slots'First = 0 and then Slots'Length = Objects'Length

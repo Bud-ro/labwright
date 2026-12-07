@@ -10,14 +10,14 @@ package Lw.Node_Emit with
 is
 
    procedure Emit
-     (Pool       : Bytes;
+     (Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      Types      : Type_Table;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      Types      : Type_Array;
       Frames     : Frame_Row_Array;
       Predates   : Boolean;
       Attach_Of  : U32_Array;
@@ -29,7 +29,7 @@ is
       Made       : out Length;
       Ok         : out Boolean)
    with
-     Pre  => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Types'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Frames'First = 0 and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length
        and then Slots'First = 0 and then Slots'Length = Objects'Length and then Nodes'First = 0
        and then Pend'First = 0 and then Pairs'First = 0 and then Terms'First = 0,

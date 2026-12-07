@@ -12,27 +12,27 @@ is
    end record;
 
    function Wire_Type
-     (Pool    : Bytes;
-      Types   : Type_Table;
-      Pools   : Pool_Table;
-      Words   : Word_Table;
-      Texts   : Text_Table;
+     (Pool    : Byte_Array;
+      Types   : Type_Array;
+      Pools   : Pool_Array;
+      Words   : Word_Array;
+      Texts   : Text_Array;
       Objects : Object_Row_Array;
       W       : Wire_Row;
       Ends    : Wire_End_Row_Array) return Reading
    with
-     Pre => Objects'First = 0;
+     Pre => Pool'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Objects'First = 0;
 
    function End_Type
-     (Pool    : Bytes;
-      Types   : Type_Table;
-      Pools   : Pool_Table;
-      Words   : Word_Table;
-      Texts   : Text_Table;
+     (Pool    : Byte_Array;
+      Types   : Type_Array;
+      Pools   : Pool_Array;
+      Words   : Word_Array;
+      Texts   : Text_Array;
       Objects : Object_Row_Array;
       W       : Wire_Row;
       E       : Wire_End_Row) return U32
    with
-     Pre => Objects'First = 0;
+     Pre => Pool'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Objects'First = 0;
 
 end Lw.Wire_Types;

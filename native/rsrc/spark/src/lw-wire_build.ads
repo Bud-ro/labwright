@@ -24,7 +24,7 @@ is
        and then Paths'Length = Wires'Length and then S.Wires <= Wires'Length and then S.Ends <= Ends'Length
        and then S.Nodes <= Nodes'Length);
 
-   subtype Word_Buffer is Bytes (0 .. 3);
+   subtype Word_Buffer is Byte_Array (0 .. 3);
 
    type Table_Source is (No_Table, Pool_Table, Buffer_Table);
 
@@ -34,9 +34,9 @@ is
       Len    : Big;
    end record;
 
-   procedure Table_Of (Records : Record_Table; Pool : Bytes; Row : U32; Buf : out Word_Buffer; T : out Table_Place)
+   procedure Table_Of (Records : Record_Array; Pool : Byte_Array; Row : U32; Buf : out Word_Buffer; T : out Table_Place)
    with
-     Pre  => Pool'First = 0,
+     Pre  => Records'First = 0 and then Pool'First = 0,
      Post => (case T.Source is
                 when No_Table => True,
                 when Pool_Table => Fits (Pool'Length, T.Base, T.Len),
@@ -45,14 +45,14 @@ is
    procedure Array_Dims (Kind : U32; Known : out Boolean; Dims : out U32);
 
    procedure Build
-     (Records    : Record_Table;
-      Pool       : Bytes;
+     (Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Attach_Of  : U32_Array;
       Predates   : Boolean;
       Slots      : Slot_Array;
@@ -60,10 +60,10 @@ is
       Ends       : in out Wire_End_Row_Array;
       Paths      : in out Path_Array;
       Nodes      : in out Path_Node_Array;
-      Wire_Of    : in out Lw.Words;
+      Wire_Of    : in out U32_Array;
       S          : out Wire_State)
    with
-     Pre  => Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
+     Pre  => Records'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Wire_Of'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Slots'First = 0
        and then Slots'Length = Objects'Length and then Wires'First = 0 and then Ends'First = 0
        and then Paths'First = 0 and then Paths'Length = Wires'Length and then Nodes'First = 0

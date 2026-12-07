@@ -13,7 +13,7 @@ is
                                   and then (Left.Table < Right.Table
                                             or else (Left.Table = Right.Table and then Left.Row < Right.Row))))));
 
-   procedure Sort (Marks : in out Extent_Table; Spare : in out Extent_Table; Count : Length) with
-     Pre => Count <= Marks'Length and then Count <= Spare'Length;
+   procedure Sort (Marks : in out Extent_Array; Spare : in out Extent_Array; Count : Length) with
+     Pre => Marks'First = 0 and then Spare'First = 0 and then Count <= Marks'Length and then Count <= Spare'Length;
 
 end Lw.Mark_Sort;

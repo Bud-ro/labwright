@@ -19,27 +19,27 @@ is
    procedure Wire_Terminals
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : Slot_Array;
       Terms      : in out Terminal_Row_Array)
    with
-     Pre => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
        and then Slots'Length = Objects'Length and then Terms'First = 0;
 
    procedure Panel_Controls
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : Slot_Array;
       Nodes      : in out Node_Row_Array)
    with
-     Pre => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
+     Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
        and then Slots'Length = Objects'Length and then Nodes'First = 0;
 
 end Lw.Node_Links;

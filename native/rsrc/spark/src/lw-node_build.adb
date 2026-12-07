@@ -14,9 +14,9 @@ package body Lw.Node_Build is
    Type_Cast : constant U32 := 1166;
 
    function Ctx_Ok
-     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : Lw.Words; References : Reference_Row_Array;
-      Key     : Keys; Order : Lw.Words; Slots : Slot_Array; List_A : Lw.Words; List_B : Lw.Words) return Boolean
-   is (Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key     : U64_Array; Order : U32_Array; Slots : Slot_Array; List_A : U32_Array; List_B : U32_Array) return Boolean
+   is (Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List_A'First = 0 and then List_B'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Slots'First = 0
        and then Slots'Length = Objects'Length and then List_A'Length = Objects'Length
        and then List_B'Length = Objects'Length);
 
@@ -138,14 +138,14 @@ package body Lw.Node_Build is
    procedure Record_Terminals
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Frames     : Frame_Row_Array;
       Slots      : in out Slot_Array;
-      List_A     : in out Lw.Words;
-      List_B     : in out Lw.Words;
+      List_A     : in out U32_Array;
+      List_B     : in out U32_Array;
       Pend       : in out Pending_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
@@ -153,7 +153,7 @@ package body Lw.Node_Build is
       Structure  : Big;
       Rec        : Big)
    with
-     Pre                => Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
+     Pre                => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List_A'First = 0 and then List_B'First = 0 and then Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
        and then Has_Row (Objects, Rec) and then Has_Row (Objects, Structure) and then Frames'First = 0
        and then Node in 0 .. Length'Last and then Pend'First = 0 and then Pairs'First = 0
        and then S.Pending <= Pend'Length and then S.Pairs <= Pairs'Length,
@@ -223,14 +223,14 @@ package body Lw.Node_Build is
    procedure Holder_Records
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Frames     : Frame_Row_Array;
       Slots      : in out Slot_Array;
-      List_A     : in out Lw.Words;
-      List_B     : in out Lw.Words;
+      List_A     : in out U32_Array;
+      List_B     : in out U32_Array;
       Pend       : in out Pending_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
@@ -238,7 +238,7 @@ package body Lw.Node_Build is
       Structure  : Big;
       Holder     : Big)
    with
-     Pre  => Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List_A'First = 0 and then List_B'First = 0 and then Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
        and then Has_Row (Objects, Holder) and then Has_Row (Objects, Structure) and then Frames'First = 0
        and then Node in 0 .. Length'Last and then Pend'First = 0 and then Pairs'First = 0
        and then S.Pending <= Pend'Length and then S.Pairs <= Pairs'Length,
@@ -277,16 +277,16 @@ package body Lw.Node_Build is
    procedure Outer_Member
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Structure  : Big;
       Rec        : Big;
-      List       : in out Lw.Words;
+      List       : in out U32_Array;
       Outer      : out Maybe_Row)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Rec)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Rec)
        and then List'Length = Objects'Length,
      Post => Outer = No_Row or else Has_Row (Objects, Outer)
    is
@@ -307,18 +307,18 @@ package body Lw.Node_Build is
    procedure Item_Of
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Structure  : Big;
       Side       : Big;
       Which      : Side_Item;
       Wanted     : Length;
-      List       : in out Lw.Words;
+      List       : in out U32_Array;
       Item       : out Maybe_Row)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Side)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Side)
        and then List'Length = Objects'Length,
      Post => Item = No_Row or else Has_Row (Objects, Item)
    is
@@ -369,19 +369,19 @@ package body Lw.Node_Build is
    procedure Collect_Side
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : in out Slot_Array;
-      List       : in out Lw.Words;
+      List       : in out U32_Array;
       Pend       : in out Pending_Array;
       S          : in out Build_State;
       Node       : Big;
       Structure  : Big;
       Side       : Big)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Side)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Side)
        and then Slots'First = 0 and then Slots'Length = Objects'Length and then List'Length = Objects'Length
        and then Node in 0 .. Length'Last and then Pend'First = 0 and then S.Pending <= Pend'Length,
      Post => S.Pending <= Pend'Length and then S.Nodes = S.Nodes'Old and then S.Pairs = S.Pairs'Old
@@ -452,11 +452,11 @@ package body Lw.Node_Build is
    procedure Pair_Items
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      List       : in out Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      List       : in out U32_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
       Structure  : Big;
@@ -464,7 +464,7 @@ package body Lw.Node_Build is
       Right      : Big;
       Which      : Side_Item)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Left)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Left)
        and then Has_Row (Objects, Right) and then List'Length = Objects'Length and then Pairs'First = 0
        and then S.Pairs <= Pairs'Length,
      Post => S.Pairs <= Pairs'Length and then S.Nodes = S.Nodes'Old and then S.Pending = S.Pending'Old
@@ -487,18 +487,18 @@ package body Lw.Node_Build is
    procedure Pair_Sides
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
-      List       : in out Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
+      List       : in out U32_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
       Structure  : Big;
       Frame      : Big;
       Class      : Graph_Class)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Frame)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Frame)
        and then List'Length = Objects'Length and then Pairs'First = 0 and then S.Pairs <= Pairs'Length,
      Post => S.Pairs <= Pairs'Length and then S.Nodes = S.Nodes'Old and then S.Pending = S.Pending'Old
    is
@@ -529,21 +529,21 @@ package body Lw.Node_Build is
    procedure In_Place
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Structures : Structure_Row_Array;
       Frames     : Frame_Row_Array;
       Slots      : in out Slot_Array;
-      List       : in out Lw.Words;
+      List       : in out U32_Array;
       Pend       : in out Pending_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
       Node       : Big;
       Structure  : Big)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Structure)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Structure)
        and then Structures'First = 0 and then Frames'First = 0 and then Slots'First = 0
        and then Slots'Length = Objects'Length and then List'Length = Objects'Length
        and then Node in 0 .. Length'Last and then Pend'First = 0 and then Pairs'First = 0
@@ -587,19 +587,19 @@ package body Lw.Node_Build is
    procedure Condition_Target
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Frames     : Frame_Row_Array;
       Slots      : Slot_Array;
-      List       : in out Lw.Words;
+      List       : in out U32_Array;
       Structure  : Big;
       At_Box     : Rect;
       Tun        : Big;
       Target     : out Maybe_Row)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Tun)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Tun)
        and then Has_Row (Objects, Structure) and then Frames'First = 0 and then Slots'First = 0
        and then Slots'Length = Objects'Length and then List'Length = Objects'Length,
      Post => Target = No_Row or else Has_Row (Objects, Target)
@@ -636,18 +636,18 @@ package body Lw.Node_Build is
    procedure Pair_Condition
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Slots      : in out Slot_Array;
-      List       : in out Lw.Words;
+      List       : in out U32_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
       Cond       : Big;
       Target     : Big)
    with
-     Pre  => Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Cond)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Cond)
        and then Slots'First = 0 and then Slots'Length = Objects'Length and then List'Length = Objects'Length
        and then Pairs'First = 0 and then S.Pairs <= Pairs'Length and then Has_Row (Objects, Target),
      Post => S.Pairs <= Pairs'Length and then S.Nodes = S.Nodes'Old and then S.Pending = S.Pending'Old
@@ -676,19 +676,19 @@ package body Lw.Node_Build is
    procedure Conditions
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Frames     : Frame_Row_Array;
       Slots      : in out Slot_Array;
-      List_A     : in out Lw.Words;
-      List_B     : in out Lw.Words;
+      List_A     : in out U32_Array;
+      List_B     : in out U32_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
       Structure  : Big)
    with
-     Pre  => Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List_A'First = 0 and then List_B'First = 0 and then Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
        and then Has_Row (Objects, Structure) and then Frames'First = 0 and then Pairs'First = 0
        and then S.Pairs <= Pairs'Length,
      Post => S.Pairs <= Pairs'Length and then S.Nodes = S.Nodes'Old and then S.Pending = S.Pending'Old
@@ -725,22 +725,22 @@ package body Lw.Node_Build is
    procedure Structure_Node
      (Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Structures : Structure_Row_Array;
       Frames     : Frame_Row_Array;
       Slots      : in out Slot_Array;
-      List_A     : in out Lw.Words;
-      List_B     : in out Lw.Words;
+      List_A     : in out U32_Array;
+      List_B     : in out U32_Array;
       Pend       : in out Pending_Array;
       Pairs      : in out Pair_Array;
       S          : in out Build_State;
       Node       : Big;
       R          : Big)
    with
-     Pre  => Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
+     Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List_A'First = 0 and then List_B'First = 0 and then Ctx_Ok (Objects, Facts, Ref_Rows, References, Key, Order, Slots, List_A, List_B)
        and then Has_Row (Objects, R) and then Structures'First = 0 and then Frames'First = 0
        and then Node in 0 .. Length'Last and then Pend'First = 0 and then Pairs'First = 0
        and then S.Pending <= Pend'Length and then S.Pairs <= Pairs'Length,
@@ -811,14 +811,14 @@ package body Lw.Node_Build is
    end In_Place_Frame;
 
    procedure Plain_Node
-     (Sections   : Section_Table;
+     (Sections   : Section_Array;
       Images     : Image_Row_Array;
       Link_Lists : Link_List_Row_Array;
       Links      : Link_Row_Array;
       Link_Parts : Link_Part_Row_Array;
-      Texts      : Text_Table;
-      Records    : Record_Table;
-      Pool       : Bytes;
+      Texts      : Text_Array;
+      Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
       Structures : Structure_Row_Array;
@@ -831,7 +831,7 @@ package body Lw.Node_Build is
       R          : Big;
       Frame      : U32)
    with
-     Pre  => Pool'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
+     Pre  => Sections'First = 0 and then Texts'First = 0 and then Records'First = 0 and then Pool'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
        and then Facts'Length = Objects'Length and then Images'First = 0 and then Link_Lists'First = 0
        and then Links'First = 0 and then Link_Parts'First = 0 and then Structures'First = 0 and then Frames'First = 0
        and then Paths_Of'First = 0 and then Paths_Of'Length = Objects'Length and then Slots'First = 0
@@ -968,26 +968,26 @@ package body Lw.Node_Build is
    end Orphans;
 
    procedure Build
-     (Sections   : Section_Table;
+     (Sections   : Section_Array;
       Images     : Image_Row_Array;
       Link_Lists : Link_List_Row_Array;
       Links      : Link_Row_Array;
       Link_Parts : Link_Part_Row_Array;
-      Texts      : Text_Table;
-      Records    : Record_Table;
-      Pool       : Bytes;
+      Texts      : Text_Array;
+      Records    : Record_Array;
+      Pool       : Byte_Array;
       Objects    : Object_Row_Array;
       Facts      : Facts_Array;
-      Ref_Rows   : Lw.Words;
+      Ref_Rows   : U32_Array;
       References : Reference_Row_Array;
-      Key        : Keys;
-      Order      : Lw.Words;
+      Key        : U64_Array;
+      Order      : U32_Array;
       Structures : Structure_Row_Array;
       Frames     : Frame_Row_Array;
       Paths_Of   : Lw.Path_Parts.Node_Path_Array;
       Slots      : in out Slot_Array;
-      List_A     : in out Lw.Words;
-      List_B     : in out Lw.Words;
+      List_A     : in out U32_Array;
+      List_B     : in out U32_Array;
       Nodes      : in out Node_Row_Array;
       Pend       : in out Pending_Array;
       Pairs      : in out Pair_Array;
