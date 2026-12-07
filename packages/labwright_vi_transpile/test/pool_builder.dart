@@ -17,8 +17,10 @@ List<int> _bodyOf(int code) => switch (code) {
   LwTypeCodes.path ||
   LwTypeCodes.picture ||
   LwTypeCodes.subString => const [0xff, 0xff, 0xff, 0xff],
-  LwTypeCodes.refnum || LwTypeCodes.measureData || LwTypeCodes.function => const [0, 0],
+  LwTypeCodes.refnum || LwTypeCodes.measureData || LwTypeCodes.function || LwTypeCodes.set => const [0, 0],
   LwTypeCodes.arrayDataPointer || LwTypeCodes.subArray => const [0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0],
+  LwTypeCodes.alignmentMarker => const [0, 0],
+  LwTypeCodes.repeatedBlock => const [0, 0, 0, 1, 0, 0],
   _ => const [],
 };
 
