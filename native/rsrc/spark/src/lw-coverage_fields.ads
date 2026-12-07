@@ -31,7 +31,7 @@ is
         when T_Save_Record => 3,
         when T_Font_Table => 1,
         when T_Type_Ref => 1,
-        when T_Image => 3,
+        when T_Image => 2,
         when T_Picture => 1,
         when T_Code => 1,
         when T_Tag_Store => 2,
@@ -117,9 +117,8 @@ is
              when others => (Undecoded_Field, 0, T_Type_Ref)),
         when T_Image =>
           (case K is
-             when 1 => (Undecoded_Field, 24, T_Image),
-             when 2 => (Undecoded_Field, 32, T_Image),
-             when 3 => (Undecoded_Field, 48, T_Image),
+             when 1 => (Undecoded_Field, 40, T_Image),
+             when 2 => (Undecoded_Field, 56, T_Image),
              when others => (Undecoded_Field, 0, T_Image)),
         when T_Picture =>
           (case K is

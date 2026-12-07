@@ -602,11 +602,15 @@
   F(lw_image, width, LW_U16, 0, LW_NO_TABLE, "width") \
   F(lw_image, height, LW_U16, 0, LW_NO_TABLE, "height") \
   F(lw_image, depth, LW_U16, 0, LW_NO_TABLE, "bits per pixel") \
-  F(lw_image, reserved, LW_U16, 0, LW_NO_TABLE, "zero") \
+  F(lw_image, unknown16, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 16, role not known") \
   F(lw_image, pixel_bytes, LW_I32, 0, LW_NO_TABLE, "raster size") \
   F(lw_image, picture, LW_ROW, 0, LW_T_PICTURE, "its PNG") \
-  F(lw_image, head, LW_UNDECODED, 0, LW_NO_TABLE, "after the geometry") \
-  F(lw_image, gap, LW_UNDECODED, 0, LW_NO_TABLE, "before the picture or pixels") \
+  F(lw_image, length12, LW_U32, 0, LW_NO_TABLE, "the number of bytes after offset 16") \
+  F(lw_image, length18, LW_U32, 0, LW_NO_TABLE, "the number of bytes after offset 22") \
+  F(lw_image, unknown40, LW_U32, 0, LW_NO_TABLE, "the word at offset 40, role not known") \
+  F(lw_image, unknown44, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 44, role not known") \
+  F(lw_image, unknown46, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 46 of a padded PNG form, role not known") \
+  F(lw_image, head, LW_UNDECODED, 0, LW_NO_TABLE, "the bytes after the geometry of the header form") \
   F(lw_image, pixels, LW_SPAN, 0, LW_NO_TABLE, "raster pixels") \
   F(lw_image, trailer, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
@@ -758,7 +762,7 @@ TABLE(font_table, lw_font_table, 28)
 TABLE(font, lw_font, 24)
 TABLE(type_ref, lw_type_ref, 24)
 TABLE(icon, lw_icon, 16)
-TABLE(image, lw_image, 56)
+TABLE(image, lw_image, 64)
 TABLE(picture, lw_picture, 64)
 TABLE(picture_chunk, lw_picture_chunk, 12)
 TABLE(code, lw_code, 32)
@@ -924,9 +928,9 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_type_ref_form, LW_TYPE_REF_POOL, "pool: the section's own type pool, whose one top-level type is the type")
     VALUE(lw_type_ref_form, LW_TYPE_REF_PREFIXED, "a big-endian u16 equal to the body's length, then rest")
     VALUE(lw_image_form, LW_IMAGE_HEADER, "the geometry alone")
-    VALUE(lw_image_form, LW_IMAGE_PNG, "the head, then a PNG")
-    VALUE(lw_image_form, LW_IMAGE_PADDED_PNG, "the head and two more bytes, then a PNG")
-    VALUE(lw_image_form, LW_IMAGE_RASTER, "the head, then pixels")
+    VALUE(lw_image_form, LW_IMAGE_PNG, "the head and six more bytes, then a PNG")
+    VALUE(lw_image_form, LW_IMAGE_PADDED_PNG, "the head and eight more bytes, then a PNG")
+    VALUE(lw_image_form, LW_IMAGE_RASTER, "the head and six more bytes, then pixels")
     VALUE(lw_picture_form, LW_PICTURE_PNG, "")
     VALUE(lw_picture_form, LW_PICTURE_MNG, "")
     VALUE(lw_tag_store_form, LW_TAGS_VI, "entries: the VI's tags")

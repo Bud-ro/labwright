@@ -8,8 +8,6 @@ package body Lw.Declared_Decode is
    Picture_Png_Head : constant := 13;
    Picture_Mng_Head : constant := 28;
    Image_Header_Len : constant := 16;
-   Image_Gap        : constant := 6;
-   Image_Padded_Gap : constant := 8;
    Image_Png_At     : constant := 46;
    Image_Padded_At  : constant := 48;
    Byte_Bits        : constant := 8;
@@ -461,8 +459,8 @@ package body Lw.Declared_Decode is
       if Png_Here or else Png_Padded then
          Set_Field (Image, T_Image, Form_Slot,
                     Form_Code (Image_Form'Pos (if Png_Here then Png_Form else Padded_Png_Form)));
-         Take (R, (if Png_Here then Image_Gap else Image_Padded_Gap), Gap);
-         Set_Span_Field (Image, T_Image, Image_Gap_Slot, Gap);
+         Read ((if Png_Here then Lw.Declared_Layouts.Image_Gap else Lw.Declared_Layouts.Image_Padded_Gap), T_Image, Pool,
+               R, Image, Words, Texts, Store, Where, F);
          if R.Ok then
             Picture (Pool, R, Section, Words, Texts, Store, Where, F, Pic, Result);
             if Result /= Decoded then
@@ -474,8 +472,7 @@ package body Lw.Declared_Decode is
          end if;
       else
          Set_Field (Image, T_Image, Form_Slot, Form_Code (Image_Form'Pos (Raster_Form)));
-         Take (R, Image_Gap, Gap);
-         Set_Span_Field (Image, T_Image, Image_Gap_Slot, Gap);
+         Read (Lw.Declared_Layouts.Image_Gap, T_Image, Pool, R, Image, Words, Texts, Store, Where, F);
          Size := U64 (Field_Of (Image, T_Image, Image_Width_Slot)) * U64 (Field_Of (Image, T_Image, Image_Height_Slot))
            * U64 (Field_Of (Image, T_Image, Image_Depth_Slot)) / Byte_Bits;
          Stated := Field_Of (Image, T_Image, Image_Bytes_Slot);

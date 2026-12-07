@@ -311,11 +311,15 @@ is
       Width       : U16;
       Height      : U16;
       Depth       : U16;
-      Reserved    : U16;
+      Unknown16   : U16;
       Pixel_Bytes : I32;
       Picture     : U32;
+      Length12    : U32;
+      Length18    : U32;
+      Unknown40   : U32;
+      Unknown44   : U16;
+      Unknown46   : U16;
       Head        : Span;
-      Gap         : Span;
       Pixels      : Span;
       Trailer     : Span;
    end record with
@@ -327,13 +331,17 @@ is
       Width       at 8 range 0 .. 15;
       Height      at 10 range 0 .. 15;
       Depth       at 12 range 0 .. 15;
-      Reserved    at 14 range 0 .. 15;
+      Unknown16   at 14 range 0 .. 15;
       Pixel_Bytes at 16 range 0 .. 31;
       Picture     at 20 range 0 .. 31;
-      Head        at 24 range 0 .. 63;
-      Gap         at 32 range 0 .. 63;
-      Pixels      at 40 range 0 .. 63;
-      Trailer     at 48 range 0 .. 63;
+      Length12    at 24 range 0 .. 31;
+      Length18    at 28 range 0 .. 31;
+      Unknown40   at 32 range 0 .. 31;
+      Unknown44   at 36 range 0 .. 15;
+      Unknown46   at 38 range 0 .. 15;
+      Head        at 40 range 0 .. 63;
+      Pixels      at 48 range 0 .. 63;
+      Trailer     at 56 range 0 .. 63;
    end record;
 
    type Image_Row_Array is array (Index range <>) of Image_Row;

@@ -83,9 +83,9 @@ is
    type Layout is
      (Text_Pascal, Text_Counted, Text_Path, Text_List, Text_Symbols, Text_Slots, Number_Words, Number_Cout,
       Number_Counted, Number_Halves, Number_Little, Number_Records, Digest_Plain, Digest_Versioned, Version_Record,
-      Save_Record, History, Font_Head, Icon_Image, Image_Short, Image_Long, Png_Head, Mng_Head, Code_Head, Print,
-      Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word, Element_Half, Element_Little,
-      Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Tail_Rest);
+      Save_Record, History, Font_Head, Icon_Image, Image_Short, Image_Long, Image_Gap, Image_Padded_Gap, Png_Head,
+      Mng_Head, Code_Head, Print, Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word,
+      Element_Half, Element_Little, Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Tail_Rest);
 
    function Of_Element (E : Element_Kind) return Layout is
      (case E is
@@ -124,9 +124,9 @@ is
    Image_Depth_Slot  : constant := 4;
    Image_Bytes_Slot  : constant := 6;
    Image_Picture_Slot : constant := 7;
-   Image_Gap_Slot    : constant := 9;
-   Image_Pixels_Slot : constant := 10;
-   Image_Trailer_Slot : constant := 11;
+   Image_Pixels_Slot : constant := 14;
+   Image_Trailer_Slot : constant := 15;
+   Image_Zero10      : constant := 2;
    Chunks_Slot       : constant := 15;
    Picture_Rest_Slot : constant := 16;
    Chunk_Type_Slot   : constant := 0;

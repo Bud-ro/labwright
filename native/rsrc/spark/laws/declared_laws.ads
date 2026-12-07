@@ -49,6 +49,14 @@ package Declared_Laws is
      ";unknown48=0x11008000=2;unknown48=0x1250c001=2;unknown48=0x140c000=1;unknown48=0x1881c008=1" &
      ";unknown48=0x1931c000=1;unknown48=0x1950c126=1;unknown48=0x2=3;unknown48=0xf6181=34";
 
+   procedure Image_Lengths_Follow (C : in out Context);
+
+   procedure Image_Words (C : in out Context);
+
+   Pins_Image_Words : constant String :=
+     "unknown16=0x1d=18980;unknown16=0x28=23;unknown40=0xffffff=19003;unknown44=0x0=18593;unknown44=0xff=410" &
+     ";unknown46=0x0=18999;unknown46=0x8000=4";
+
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 
 end Declared_Laws;

@@ -268,6 +268,36 @@ package body Declared_Laws is
       end loop;
    end Save_Record_Words;
 
+   package Images is new Rows_Of (Image_Row, T_Image);
+   package Coverages is new Rows_Of (Coverage_Row, T_Coverage);
+
+   Image_Length12_From : constant := 16;
+   Image_Length18_From : constant := 22;
+
+   procedure Image_Lengths_Follow (C : in out Context) is
+      Nm, Nc : U32;
+      M      : constant Images.Row_Access := Images.Get (C, Nm);
+      Cov    : constant Coverages.Row_Access := Coverages.Get (C, Nc);
+      Bytes  : U64;
+   begin
+      for I in 0 .. Row_Index'Base (Nm) - 1 loop
+         if M (I).Form /= U32 (Image_Form'Pos (Header_Form)) then
+            Bytes := U64 (Cov (Row_Index (M (I).Section)).Bytes);
+            if U64 (M (I).Length12) + Image_Length12_From /= Bytes
+              or else U64 (M (I).Length18) + Image_Length18_From /= Bytes
+            then
+               Fail (C, T_Image, U32 (I), "lengths" & Img (U64 (M (I).Length12)) & " and" & Img (U64 (M (I).Length18))
+                     & " in a body of" & Img (Bytes) & " bytes");
+            end if;
+         end if;
+      end loop;
+   end Image_Lengths_Follow;
+
+   procedure Image_Words (C : in out Context) is
+   begin
+      Tally_Fields (C, T_Image, "unknown16,unknown40,unknown44,unknown46");
+   end Image_Words;
+
    procedure Libn_Clean (C : in out Context) is
       Ns, Nb, Nt : U32;
       Sections   : constant Byte_View_Access := Raw_Rows (C.Document, T_Section, Ns);

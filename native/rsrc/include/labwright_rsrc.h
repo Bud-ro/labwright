@@ -752,9 +752,9 @@ typedef struct lw_icon {
 
 typedef enum lw_image_form {
   LW_IMAGE_HEADER,        /* the geometry alone */
-  LW_IMAGE_PNG,           /* the head, then a PNG */
-  LW_IMAGE_PADDED_PNG,    /* the head and two more bytes, then a PNG */
-  LW_IMAGE_RASTER         /* the head, then pixels */
+  LW_IMAGE_PNG,           /* the head and six more bytes, then a PNG */
+  LW_IMAGE_PADDED_PNG,    /* the head and eight more bytes, then a PNG */
+  LW_IMAGE_RASTER         /* the head and six more bytes, then pixels */
 } lw_image_form;
 
 /* A data-space image. The head repeats the geometry and holds zero words; lw_emit writes those. */
@@ -764,11 +764,15 @@ typedef struct lw_image {
   uint16_t width;
   uint16_t height;
   uint16_t depth;         /* bits per pixel */
-  uint16_t reserved;      /* zero */
+  uint16_t unknown16;     /* not LW_IMAGE_HEADER: the half-word at offset 16, whose role is not known */
   int32_t pixel_bytes;    /* the raster's size in bytes; another value before a PNG */
   uint32_t picture;       /* the PNG forms: row of LW_T_PICTURE; otherwise LW_NONE */
-  lw_span head;           /* undecoded: the bytes after the geometry (6 in LW_IMAGE_HEADER, else 12) */
-  lw_span gap;            /* undecoded: the bytes before the PNG or the pixels (6, or 8 when padded) */
+  uint32_t length12;      /* not LW_IMAGE_HEADER: the word at offset 12, the number of bytes after it */
+  uint32_t length18;      /* not LW_IMAGE_HEADER: the word at offset 18, the number of bytes after it */
+  uint32_t unknown40;     /* not LW_IMAGE_HEADER: the word at offset 40, whose role is not known */
+  uint16_t unknown44;     /* not LW_IMAGE_HEADER: the half-word at offset 44, whose role is not known */
+  uint16_t unknown46;     /* LW_IMAGE_PADDED_PNG: the half-word at offset 46, whose role is not known */
+  lw_span head;           /* undecoded: LW_IMAGE_HEADER, the 6 bytes after the geometry */
   lw_span pixels;         /* LW_IMAGE_RASTER: width * height * depth / 8 bytes of pixels */
   lw_span trailer;        /* undecoded: what follows the PNG or the pixels */
 } lw_image;

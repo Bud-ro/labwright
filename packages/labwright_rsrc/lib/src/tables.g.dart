@@ -415,13 +415,13 @@ enum LwImageForm {
   /// The geometry alone.
   header(0),
 
-  /// The head, then a PNG.
+  /// The head and six more bytes, then a PNG.
   png(1),
 
-  /// The head and two more bytes, then a PNG.
+  /// The head and eight more bytes, then a PNG.
   paddedPng(2),
 
-  /// The head, then pixels.
+  /// The head and six more bytes, then pixels.
   raster(3);
 
   const LwImageForm(this.value);
@@ -1363,7 +1363,7 @@ enum LwTable {
   icons(LwLayer.stored, 16),
 
   /// One per DSIM section.
-  images(LwLayer.stored, 56),
+  images(LwLayer.stored, 64),
 
   /// One per PNG or MNG stream.
   pictures(LwLayer.stored, 64),
@@ -6353,7 +6353,7 @@ final class LwImageRows extends LwRows {
       _u16 = _u16Of(rows.bytes),
       _i32 = _i32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 56;
+  static const int rowSize = 64;
   final Uint32List _u32;
   final Uint16List _u16;
   final Int32List _i32;
@@ -6366,51 +6366,67 @@ final class LwImageRows extends LwRows {
     'width',
     'height',
     'depth',
-    'reserved',
+    'unknown16',
     'pixel_bytes',
     'picture',
+    'length12',
+    'length18',
+    'unknown40',
+    'unknown44',
+    'unknown46',
     'head',
-    'gap',
     'pixels',
     'trailer',
   ];
   LwImage operator [](int i) => LwImage._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 14];
+  int section(int i) => _u32[i * 16];
 
   /// Values: [LwImageForm].
-  int form(int i) => _u32[i * 14 + 1];
+  int form(int i) => _u32[i * 16 + 1];
 
   /// Width.
-  int width(int i) => _u16[i * 28 + 4];
+  int width(int i) => _u16[i * 32 + 4];
 
   /// Height.
-  int height(int i) => _u16[i * 28 + 5];
+  int height(int i) => _u16[i * 32 + 5];
 
   /// Bits per pixel.
-  int depth(int i) => _u16[i * 28 + 6];
+  int depth(int i) => _u16[i * 32 + 6];
 
-  /// Zero.
-  int reserved(int i) => _u16[i * 28 + 7];
+  /// The half-word at offset 16, role not known.
+  int unknown16(int i) => _u16[i * 32 + 7];
 
   /// Raster size.
-  int pixelBytes(int i) => _i32[i * 14 + 4];
+  int pixelBytes(int i) => _i32[i * 16 + 4];
 
   /// Its PNG. Rows of [LwPictureRows].
-  int picture(int i) => _u32[i * 14 + 5];
+  int picture(int i) => _u32[i * 16 + 5];
 
-  /// After the geometry.
-  LwSpan head(int i) => LwSpan(_u32[i * 14 + 6] << _wordBits | _u32[i * 14 + 7]);
+  /// The number of bytes after offset 16.
+  int length12(int i) => _u32[i * 16 + 6];
 
-  /// Before the picture or pixels.
-  LwSpan gap(int i) => LwSpan(_u32[i * 14 + 8] << _wordBits | _u32[i * 14 + 9]);
+  /// The number of bytes after offset 22.
+  int length18(int i) => _u32[i * 16 + 7];
+
+  /// The word at offset 40, role not known.
+  int unknown40(int i) => _u32[i * 16 + 8];
+
+  /// The half-word at offset 44, role not known.
+  int unknown44(int i) => _u16[i * 32 + 18];
+
+  /// The half-word at offset 46 of a padded PNG form, role not known.
+  int unknown46(int i) => _u16[i * 32 + 19];
+
+  /// The bytes after the geometry of the header form.
+  LwSpan head(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
 
   /// Raster pixels.
-  LwSpan pixels(int i) => LwSpan(_u32[i * 14 + 10] << _wordBits | _u32[i * 14 + 11]);
+  LwSpan pixels(int i) => LwSpan(_u32[i * 16 + 12] << _wordBits | _u32[i * 16 + 13]);
 
   /// What follows.
-  LwSpan trailer(int i) => LwSpan(_u32[i * 14 + 12] << _wordBits | _u32[i * 14 + 13]);
+  LwSpan trailer(int i) => LwSpan(_u32[i * 16 + 14] << _wordBits | _u32[i * 16 + 15]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -6418,14 +6434,18 @@ final class LwImageRows extends LwRows {
     2 => width(i),
     3 => height(i),
     4 => depth(i),
-    5 => reserved(i),
+    5 => unknown16(i),
     6 => pixelBytes(i),
     7 => picture(i),
-    8 => head(i),
-    9 => gap(i),
-    10 => pixels(i),
-    11 => trailer(i),
-    _ => throw RangeError.range(f, 0, 11, 'f'),
+    8 => length12(i),
+    9 => length18(i),
+    10 => unknown40(i),
+    11 => unknown44(i),
+    12 => unknown46(i),
+    13 => head(i),
+    14 => pixels(i),
+    15 => trailer(i),
+    _ => throw RangeError.range(f, 0, 15, 'f'),
   };
 }
 
@@ -6453,8 +6473,8 @@ extension type const LwImage._((LwImageRows, int) _r) {
   /// Bits per pixel.
   int get depth => _r.$1.depth(_r.$2);
 
-  /// Zero.
-  int get reserved => _r.$1.reserved(_r.$2);
+  /// The half-word at offset 16, role not known.
+  int get unknown16 => _r.$1.unknown16(_r.$2);
 
   /// Raster size.
   int get pixelBytes => _r.$1.pixelBytes(_r.$2);
@@ -6466,11 +6486,23 @@ extension type const LwImage._((LwImageRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.pictures[at];
   }
 
-  /// After the geometry.
-  LwSpan get head => _r.$1.head(_r.$2);
+  /// The number of bytes after offset 16.
+  int get length12 => _r.$1.length12(_r.$2);
 
-  /// Before the picture or pixels.
-  LwSpan get gap => _r.$1.gap(_r.$2);
+  /// The number of bytes after offset 22.
+  int get length18 => _r.$1.length18(_r.$2);
+
+  /// The word at offset 40, role not known.
+  int get unknown40 => _r.$1.unknown40(_r.$2);
+
+  /// The half-word at offset 44, role not known.
+  int get unknown44 => _r.$1.unknown44(_r.$2);
+
+  /// The half-word at offset 46 of a padded PNG form, role not known.
+  int get unknown46 => _r.$1.unknown46(_r.$2);
+
+  /// The bytes after the geometry of the header form.
+  LwSpan get head => _r.$1.head(_r.$2);
 
   /// Raster pixels.
   LwSpan get pixels => _r.$1.pixels(_r.$2);
@@ -6488,32 +6520,32 @@ final class LwImageBuilder extends LwImageRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 14] = value;
-  void setForm(int i, int value) => _u32[i * 14 + 1] = value;
-  void setWidth(int i, int value) => _u16[i * 28 + 4] = value;
-  void setHeight(int i, int value) => _u16[i * 28 + 5] = value;
-  void setDepth(int i, int value) => _u16[i * 28 + 6] = value;
-  void setReserved(int i, int value) => _u16[i * 28 + 7] = value;
-  void setPixelBytes(int i, int value) => _i32[i * 14 + 4] = value;
-  void setPicture(int i, int value) => _u32[i * 14 + 5] = value;
+  void setSection(int i, int value) => _u32[i * 16] = value;
+  void setForm(int i, int value) => _u32[i * 16 + 1] = value;
+  void setWidth(int i, int value) => _u16[i * 32 + 4] = value;
+  void setHeight(int i, int value) => _u16[i * 32 + 5] = value;
+  void setDepth(int i, int value) => _u16[i * 32 + 6] = value;
+  void setUnknown16(int i, int value) => _u16[i * 32 + 7] = value;
+  void setPixelBytes(int i, int value) => _i32[i * 16 + 4] = value;
+  void setPicture(int i, int value) => _u32[i * 16 + 5] = value;
+  void setLength12(int i, int value) => _u32[i * 16 + 6] = value;
+  void setLength18(int i, int value) => _u32[i * 16 + 7] = value;
+  void setUnknown40(int i, int value) => _u32[i * 16 + 8] = value;
+  void setUnknown44(int i, int value) => _u16[i * 32 + 18] = value;
+  void setUnknown46(int i, int value) => _u16[i * 32 + 19] = value;
   void setHead(int i, LwSpan value) {
-    _u32[i * 14 + 6] = value.at;
-    _u32[i * 14 + 7] = value.len;
-  }
-
-  void setGap(int i, LwSpan value) {
-    _u32[i * 14 + 8] = value.at;
-    _u32[i * 14 + 9] = value.len;
+    _u32[i * 16 + 10] = value.at;
+    _u32[i * 16 + 11] = value.len;
   }
 
   void setPixels(int i, LwSpan value) {
-    _u32[i * 14 + 10] = value.at;
-    _u32[i * 14 + 11] = value.len;
+    _u32[i * 16 + 12] = value.at;
+    _u32[i * 16 + 13] = value.len;
   }
 
   void setTrailer(int i, LwSpan value) {
-    _u32[i * 14 + 12] = value.at;
-    _u32[i * 14 + 13] = value.len;
+    _u32[i * 16 + 14] = value.at;
+    _u32[i * 16 + 15] = value.len;
   }
 }
 

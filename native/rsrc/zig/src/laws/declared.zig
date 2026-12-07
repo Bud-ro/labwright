@@ -177,6 +177,22 @@ fn saveRecordWords(ctx: *Ctx) void {
     }
 }
 
+const image_length12_from = 16;
+const image_length18_from = 22;
+
+fn imageLengthsFollow(ctx: *Ctx) void {
+    const coverage = ctx.rows(.coverage);
+    for (ctx.rows(.image), 0..) |m, i| {
+        if (m.form == c.LW_IMAGE_HEADER) continue;
+        const bytes = coverage[m.section].bytes;
+        if (m.length12 + image_length12_from != bytes or m.length18 + image_length18_from != bytes) ctx.fail(.image, @intCast(i), "lengths {d} and {d} in a body of {d} bytes", .{ m.length12, m.length18, bytes });
+    }
+}
+
+fn imageWords(ctx: *Ctx) void {
+    law.tallyFields(ctx, .image, &.{ "unknown16", "unknown40", "unknown44", "unknown46" });
+}
+
 fn opaqueByTag(ctx: *Ctx) void {
     _ = ctx.rows(.tag);
     for (ctx.rows(.section)) |s| {
@@ -281,6 +297,16 @@ pub const laws = [_]law.Law{
         .{ .key = "unknown48=0x1950c126", .count = 1 },
         .{ .key = "unknown48=0x2", .count = 3 },
         .{ .key = "unknown48=0xf6181", .count = 34 },
+    } },
+    .{ .name = "image_lengths_follow", .statement = "in every image but the header form, the word at offset 12 is the number of bytes of the body after offset 16 and the word at offset 18 the number after offset 22", .needs = &.{ .image, .coverage }, .check = imageLengthsFollow },
+    .{ .name = "image_words", .statement = "the values of the half-words and words of the image head whose roles are not known, by field, equal the pinned table", .needs = &.{.image}, .check = imageWords, .key = .field, .pins = &.{
+        .{ .key = "unknown16=0x1d", .count = 18980 },
+        .{ .key = "unknown16=0x28", .count = 23 },
+        .{ .key = "unknown40=0xffffff", .count = 19003 },
+        .{ .key = "unknown44=0x0", .count = 18593 },
+        .{ .key = "unknown44=0xff", .count = 410 },
+        .{ .key = "unknown46=0x0", .count = 18999 },
+        .{ .key = "unknown46=0x8000", .count = 4 },
     } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },

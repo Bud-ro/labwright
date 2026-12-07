@@ -38,7 +38,7 @@ const emf_signature = " EMF";
 const image = struct {
     const header_len = 16;
     const short_head = 6;
-    const long_head = 12;
+    const zero10 = 2;
     const gap = 6;
     const padded_gap = 8;
     const gap_at = 40;
@@ -216,7 +216,9 @@ const layouts = struct {
     const icon: Layout = &.{rest("pixels")};
     const image_head: Layout = &.{ zeros(word), int(.be16, "width"), int(.be16, "height"), int(.be16, "depth") };
     const image_short: Layout = image_head ++ &[_]Field{bytes("head", image.short_head)};
-    const image_long: Layout = image_head ++ &[_]Field{ bytes("head", image.long_head), int(.be32, "pixel_bytes"), zeros(word), again(.be16, "width"), again(.be16, "height"), again(.be16, "depth"), zeros(word) };
+    const image_long: Layout = image_head ++ &[_]Field{ zeros(image.zero10), int(.be32, "length12"), int(.be16, "unknown16"), int(.be32, "length18"), int(.be32, "pixel_bytes"), zeros(word), again(.be16, "width"), again(.be16, "height"), again(.be16, "depth"), zeros(word) };
+    const image_gap: Layout = &.{ int(.be32, "unknown40"), int(.be16, "unknown44") };
+    const image_padded_gap: Layout = &.{ int(.be32, "unknown40"), int(.be16, "unknown44"), int(.be16, "unknown46") };
     const png: Layout = &(ints(.be32, &.{ "width", "height" }) ++ ints(.u8, &.{ "bit_depth", "colour_type", "compression", "filter", "interlace" }));
     const mng: Layout = &ints(.be32, &.{ "width", "height", "ticks_per_second", "layer_count", "frame_count", "play_time", "simplicity_profile" });
     const code: Layout = &.{ int(.le32, "code_start"), int(.be32, "architecture"), int(.le32, "code_size"), int(.le32, "layout_word"), int(.le32, "flags"), magic(code_tag), rest("image") };
@@ -536,11 +538,11 @@ fn imageDecode(b: *Builder, r: *R, section: u32) Error!Head {
     const png_padded = d.len >= image.padded_png_at + png_signature.len and std.mem.eql(u8, d[image.padded_png_at..][0..png_signature.len], png_signature);
     if (png_here or png_padded) {
         m.form = @backingInt(if (png_here) ImageForm.png else ImageForm.padded_png);
-        m.gap = try r.span(if (png_here) image.gap else image.padded_gap);
+        if (png_here) try read(layouts.image_gap, r, b, &m) else try read(layouts.image_padded_gap, r, b, &m);
         m.picture = try pictureDecode(b, r, section);
     } else {
         m.form = @backingInt(ImageForm.raster);
-        m.gap = try r.span(image.gap);
+        try read(layouts.image_gap, r, b, &m);
         const size = @as(u64, m.width) * m.height * m.depth / byte_bits;
         if (m.pixel_bytes < 0 or @as(u64, @intCast(m.pixel_bytes)) != size) return error.Fault;
         m.pixels = try r.span(@intCast(size));
@@ -781,7 +783,7 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
         .image => {
             if (row.form == @backingInt(ImageForm.header)) return w.write(t, layouts.image_short, row, at);
             try w.write(t, layouts.image_long, row, at);
-            try w.write(t, &.{rest("gap")}, row, at);
+            if (row.form == @backingInt(ImageForm.padded_png)) try w.write(t, layouts.image_padded_gap, row, at) else try w.write(t, layouts.image_gap, row, at);
             if (row.form == @backingInt(ImageForm.raster)) {
                 try w.write(t, &.{rest("pixels")}, row, at);
             } else {

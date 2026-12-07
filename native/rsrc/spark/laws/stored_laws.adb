@@ -676,6 +676,14 @@ package body Stored_Laws is
        Statement => S ("the word at offset 44 of every save record repeats the word at offset 40; the values of those at 40 and 48, by field, equal the pinned table"),
        Needs => Tables ([T_Save_Record]), Check => Declared_Laws.Save_Record_Words'Access, Key => Field_Key,
        Pins => S (Declared_Laws.Pins_Save_Record_Words),
+       others => <>),
+      (Name => S ("image_lengths_follow"),
+       Statement => S ("in every image but the header form, the word at offset 12 is the number of bytes of the body after offset 16 and the word at offset 18 the number after offset 22"),
+       Needs => Tables ([T_Image, T_Coverage]), Check => Declared_Laws.Image_Lengths_Follow'Access, others => <>),
+      (Name => S ("image_words"),
+       Statement => S ("the values of the half-words and words of the image head whose roles are not known, by field, equal the pinned table"),
+       Needs => Tables ([T_Image]), Check => Declared_Laws.Image_Words'Access, Key => Field_Key,
+       Pins => S (Declared_Laws.Pins_Image_Words),
        others => <>));
 
    function All_Laws return Law_List_Ref is (new Law_List'(Registry.all & Derived_Laws.Catalogue_Laws & Derived_Laws.Object_Laws & Derived_Laws.Text_Laws & Derived_Laws.View_Link_Laws

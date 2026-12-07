@@ -462,7 +462,8 @@ package body Lw.Declared_Encode is
          return;
       end if;
       Write (Image_Long, T_Image, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-      Rest_Field (Image, T_Image, Image_Gap_Slot, Row, Pool, Base, Target, Marks, S);
+      Write ((if Form = Form_Code (Image_Form'Pos (Padded_Png_Form)) then Image_Padded_Gap else Image_Gap), T_Image, Row, Image,
+             Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
       if Form = Form_Code (Image_Form'Pos (Raster_Form)) then
          Rest_Field (Image, T_Image, Image_Pixels_Slot, Row, Pool, Base, Target, Marks, S);
       else
