@@ -48,11 +48,14 @@ is
    end record with
      Convention => C;
 
-   procedure Scratch_Sizes (Sizes : in out All_Words);
+   procedure Scratch_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_diagram_scratch_sizes";
 
-   procedure First_Caps (Objects : U64; Cap : out Caps);
+   procedure First_Caps (Objects : U64; Cap : out Caps) with
+     Export, Convention => C, External_Name => "lw_spark_graph_first_caps";
 
-   procedure Grow_Caps (Cap : in out Caps; Ok : out Boolean);
+   procedure Grow_Caps (Cap : in out Caps; Ok : out U32) with
+     Export, Convention => C, External_Name => "lw_spark_graph_grow_caps";
 
    procedure Graph
      (Counts     : Count_Slots;
@@ -117,6 +120,7 @@ is
       Sort_Key   : in out All_Keys;
       Draws      : in out All_Draws;
       Made       : in out Count_Slots;
-      State      : out U32);
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_graph";
 
 end Lw.Diagram_Calls;

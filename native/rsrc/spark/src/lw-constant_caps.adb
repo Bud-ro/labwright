@@ -26,7 +26,7 @@ package body Lw.Constant_Caps is
       Set_Joined (Derived_Texts, Caps);
    end First_Caps;
 
-   procedure Grow_Caps (Derived_Texts : U64; Caps : in out Count_Slots; Ok : out Boolean) is
+   procedure Grow_Caps (Derived_Texts : U64; Caps : in out Count_Slots; Ok : out U32) is
    begin
       for T in Table_Id loop
          if Grown_Table (T) then
@@ -34,7 +34,7 @@ package body Lw.Constant_Caps is
          end if;
       end loop;
       Set_Joined (Derived_Texts, Caps);
-      Ok := Caps (Slot (T_Constant)) <= U32_Last / Growth;
+      Ok := (if Caps (Slot (T_Constant)) <= U32_Last / Growth then 1 else 0);
    end Grow_Caps;
 
 end Lw.Constant_Caps;

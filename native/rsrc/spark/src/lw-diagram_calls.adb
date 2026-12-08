@@ -87,12 +87,15 @@ package body Lw.Diagram_Calls is
               Items => First_Cap, Slots => First_Cap, Draws => First_Cap);
    end First_Caps;
 
-   procedure Grow_Caps (Cap : in out Caps; Ok : out Boolean) is
+   procedure Grow_Caps (Cap : in out Caps; Ok : out U32) is
    begin
-      Ok := Cap.Pairs <= U32_Last / Growth and then Cap.Path_Nodes <= U32_Last / Growth
-        and then Cap.Meetings <= U32_Last / Growth and then Cap.Segments <= U32_Last / Growth
-        and then Cap.Items <= U32_Last / Growth and then Cap.Slots <= U32_Last / Growth
-        and then Cap.Draws <= U32_Last / Growth;
+      Ok :=
+        (if Cap.Pairs <= U32_Last / Growth and then Cap.Path_Nodes <= U32_Last / Growth
+           and then Cap.Meetings <= U32_Last / Growth and then Cap.Segments <= U32_Last / Growth
+           and then Cap.Items <= U32_Last / Growth and then Cap.Slots <= U32_Last / Growth
+           and then Cap.Draws <= U32_Last / Growth
+         then 1
+         else 0);
       Cap := (Pairs => Grown (Cap.Pairs), Path_Nodes => Grown (Cap.Path_Nodes), Meetings => Grown (Cap.Meetings),
               Segments => Grown (Cap.Segments), Items => Grown (Cap.Items), Slots => Grown (Cap.Slots),
               Draws => Grown (Cap.Draws));

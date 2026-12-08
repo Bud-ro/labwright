@@ -50,7 +50,8 @@ is
 
    type Scratch is (Work_Scratch, Scope_Scratch, Text_Work_Scratch, Found_Scratch, Run_Scratch, Text_Scope_Scratch);
 
-   procedure Scratch_Sizes (Sizes : in out All_Words);
+   procedure Scratch_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_scratch_sizes";
 
    procedure Objects
      (Sections         : All_Sections;
@@ -78,9 +79,11 @@ is
       Cap              : U64;
       Object_Count     : out U64;
       Reference_Count  : out U64;
-      State            : out U32);
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_objects";
 
-   procedure Text_Bound (Records : All_Records; Record_Count : U64; Bound : out U64);
+   procedure Text_Bound (Records : All_Records; Record_Count : U64; Bound : out U64) with
+     Export, Convention => C, External_Name => "lw_spark_text_bound";
 
    procedure Texts
      (Sections          : All_Sections;
@@ -111,10 +114,12 @@ is
       Text_Count        : out U64;
       Label_Count       : out U64;
       Run_Count         : out U64;
-      State             : out U32);
+      State             : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_texts";
 
    procedure View_Bound
-     (Type_Rows : All_Types; Type_Count : U64; Word_Rows : All_Word_Rows; Word_Count : U64; Bound : out U64);
+     (Type_Rows : All_Types; Type_Count : U64; Word_Rows : All_Word_Rows; Word_Count : U64; Bound : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_view_bound";
 
    procedure Type_Views
      (Type_Rows    : All_Types;
@@ -127,11 +132,13 @@ is
       Members      : in out All_Members;
       Member_Cap   : U64;
       Member_Count : out U64;
-      State        : out U32);
+      State        : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_type_views";
 
    procedure Link_Bound
      (Links : All_Links; Link_Count : U64; Parts : All_Link_Parts; Part_Count : U64; Paths : out U64;
-      Components : out U64);
+      Components : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_link_bound";
 
    procedure Link_Rows
      (Links      : All_Links;
@@ -147,10 +154,12 @@ is
       Text_Cap   : U64;
       Path_Count : out U64;
       Text_Count : out U64;
-      State      : out U32);
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_links";
 
    procedure Library_Bound
-     (Sections : All_Sections; Section_Count : U64; Blocks : All_Blocks; Block_Count : U64; Bound : out U64);
+     (Sections : All_Sections; Section_Count : U64; Blocks : All_Blocks; Block_Count : U64; Bound : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_library_bound";
 
    procedure Summary
      (Sections         : All_Sections;
@@ -183,6 +192,7 @@ is
       Texts_Out        : in out All_Text_Rows;
       Text_Cap         : U64;
       Text_Made        : out U64;
-      State            : out U32);
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_summary";
 
 end Lw.Derived_Calls;

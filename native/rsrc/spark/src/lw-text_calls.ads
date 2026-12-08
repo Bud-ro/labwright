@@ -38,7 +38,8 @@ is
       Keys     : in out All_Keys;
       Order    : in out All_Words;
       Kept     : out U64;
-      Bound    : out U64);
+      Bound    : out U64)
+   with Export, Convention => C, External_Name => "lw_spark_utf8_spans";
 
    procedure Utf8_Texts
      (Spans     : All_Spans;
@@ -50,7 +51,8 @@ is
       Extra     : in out All_Bytes;
       Extra_Cap : U64;
       Extra_Len : out U64;
-      State     : out U32);
+      State     : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_utf8_texts";
 
    procedure Coverage
      (Sections         : All_Sections;
@@ -90,6 +92,7 @@ is
       Heap_Dev         : in out All_Words;
       Payloads         : in out All_Words;
       Rows             : in out All_Coverage;
-      State            : out U32);
+      State            : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_coverage";
 
 end Lw.Text_Calls;

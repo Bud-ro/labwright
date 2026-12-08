@@ -30,7 +30,8 @@ is
 
    Full_State : constant U32 := 2;
 
-   procedure Scratch_Sizes (Sizes : in out All_Words);
+   procedure Scratch_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_graph_scratch_sizes";
 
    procedure Structures
      (Counts     : Count_Slots;
@@ -53,7 +54,8 @@ is
       Frames     : in out All_Frames;
       Ranges     : in out All_Ranges;
       Made       : in out Count_Slots;
-      State      : out U32);
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_structures";
 
    procedure Constants
      (Counts     : Count_Slots;
@@ -85,6 +87,7 @@ is
       Texts_Out  : in out All_Text_Rows;
       Paths_Of   : in out All_Node_Paths;
       Made       : in out Count_Slots;
-      State      : out U32);
+      State      : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_constants";
 
 end Lw.Graph_Calls;
