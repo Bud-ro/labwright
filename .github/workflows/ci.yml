@@ -167,7 +167,7 @@ jobs:
 
       - name: SPARK dumps equal to Zig's
         working-directory: native/rsrc/spark
-        run: alr -n exec -- ./compare_dumps.sh "$GITHUB_WORKSPACE/corpus/vi"
+        run: alr -n exec -- ../cross/compare_dumps.sh "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: SPARK corpus laws
         working-directory: native/rsrc/spark
@@ -175,7 +175,7 @@ jobs:
 
       - name: SPARK laws equal to Zig's
         working-directory: native/rsrc/spark
-        run: alr -n exec -- ./compare_laws.sh "$GITHUB_WORKSPACE/corpus/vi"
+        run: alr -n exec -- ../cross/compare_laws.sh "$GITHUB_WORKSPACE/corpus/vi"
 
       - name: corpus tests
         shell: bash
