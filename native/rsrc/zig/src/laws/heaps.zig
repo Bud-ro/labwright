@@ -10,6 +10,11 @@ const space_shift = 16;
 const width_shift = 16;
 const byte_bits = 8;
 const high_byte_shift = 24;
+const ring_value_list = 0x1ea;
+const std_num_min_list = 0x220;
+const std_num_inc_list = 0x222;
+const f64_bytes = 8;
+const enum_ring_class = 0x57;
 
 fn heapsFramedToEnd(ctx: *Ctx) void {
     for (ctx.rows(.heap), 0..) |h, i| {
@@ -125,6 +130,165 @@ fn colourRecordsRgb(ctx: *Ctx) void {
     }
 }
 
+fn eightByteListEntries(ctx: *Ctx) void {
+    const records = ctx.rows(.record);
+    for (records, 0..) |r, k| {
+        if (r.shape != c.LW_RECORD_LIST or !(r.id == ring_value_list or (r.id >= std_num_min_list and r.id <= std_num_inc_list))) continue;
+        var it = law.children(law.rows.Record, records, @intCast(k));
+        while (it.next()) |j| {
+            if (records[j].shape == c.LW_RECORD_BYTES and records[j].extent != f64_bytes) ctx.fail(.record, j, "a bytes record of {d} bytes in list 0x{x}", .{ records[j].extent, r.id });
+        }
+    }
+}
+
+fn ringValueListsInRings(ctx: *Ctx) void {
+    const records = ctx.rows(.record);
+    var lists: u32 = 0;
+    for (records) |r| {
+        if (r.shape == c.LW_RECORD_LIST and r.id == ring_value_list) lists += 1;
+    }
+    var owned: u32 = 0;
+    for (ctx.rows(.object)) |o| {
+        if (o.class_code != enum_ring_class) continue;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (records[k].shape == c.LW_RECORD_LIST and records[k].id == ring_value_list) owned += 1;
+        }
+    }
+    if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
+}
+
+const c_stream = struct {
+    const number_first = 0x04;
+    const number_last = 0x06;
+    const close_first = 0x08;
+    const close_last = 0x0b;
+    const open_first = 0x10;
+    const open_last = 0x13;
+    const listed_last = 0x17;
+    const plain_last = 0x1f;
+    const page_mask = 0x03;
+    const counted_high = 0xc;
+    const half_marker = 0xff;
+    const word_marker = 0xfe;
+    const tag_short = 0xfb;
+    const tag_oid = 0xfd;
+    const tag_number = 0xfe;
+    const tag_number_fa = 0xfa;
+    const tag_empty = 0xf8;
+    const max_depth = 1024;
+    const eight_byte_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
+};
+
+const CStream = struct { framed: bool, oids: u32 = 0, eights: u32 = 0 };
+
+fn widthOf(high: u8) ?usize {
+    return switch (high) {
+        0x0, 0xe => 0,
+        0x2 => 1,
+        0x4 => 2,
+        0x6 => 3,
+        0x8 => 4,
+        else => null,
+    };
+}
+
+fn cStream(s: []const u8) CStream {
+    var out: CStream = .{ .framed = false };
+    var stack: [c_stream.max_depth]u16 = undefined;
+    var depth: usize = 0;
+    var p: usize = 0;
+    while (p < s.len) {
+        if (s.len - p < 2) return out;
+        const l = s[p];
+        const id: u16 = @as(u16, l & c_stream.page_mask) << 8 | s[p + 1];
+        if (l <= c_stream.plain_last) {
+            const listed = s.len - p >= 4 and switch (s[p + 3]) {
+                c_stream.tag_short, c_stream.tag_oid, c_stream.tag_number, c_stream.tag_number_fa, c_stream.tag_empty => true,
+                else => false,
+            };
+            if (l >= c_stream.close_first and l <= c_stream.close_last) {
+                if (depth == 0 or stack[depth - 1] != id) return out;
+                depth -= 1;
+                p += 2;
+            } else if (l >= c_stream.number_first and l <= c_stream.number_last) {
+                if (std.mem.indexOfScalar(u16, &c_stream.eight_byte_ids, id) != null) out.eights += 1;
+                p += 2;
+            } else if (l >= c_stream.open_first and l <= c_stream.listed_last and listed) {
+                const n = s[p + 2];
+                var q = p + 3;
+                for (0..n) |_| {
+                    if (q >= s.len) return out;
+                    switch (s[q]) {
+                        c_stream.tag_short => {
+                            q += 1 + 2 * @as(usize, n);
+                            break;
+                        },
+                        c_stream.tag_number, c_stream.tag_number_fa => q += 3,
+                        c_stream.tag_oid => {
+                            out.oids += 1;
+                            q += 1;
+                        },
+                        c_stream.tag_empty => q += 1,
+                        else => return out,
+                    }
+                }
+                if (q > s.len) return out;
+                if (l <= c_stream.open_last) {
+                    if (depth == c_stream.max_depth) return out;
+                    stack[depth] = id;
+                    depth += 1;
+                }
+                p = q;
+            } else {
+                p += 2;
+            }
+        } else {
+            const low = l & 0x0f;
+            if (low < c_stream.number_first or low > c_stream.number_last) return out;
+            const high = l >> 4;
+            if (high == c_stream.counted_high) {
+                if (s.len - p < 3) return out;
+                const marker = s[p + 2];
+                var head: usize = 3;
+                var len: usize = marker;
+                if (marker == c_stream.half_marker) {
+                    if (s.len - p < 5) return out;
+                    len = std.mem.readInt(u16, s[p + 3 ..][0..2], .big);
+                    head = 5;
+                } else if (marker == c_stream.word_marker) {
+                    if (s.len - p < 7) return out;
+                    len = std.mem.readInt(u32, s[p + 3 ..][0..4], .big);
+                    head = 7;
+                }
+                if (s.len - p < head or s.len - p - head < len) return out;
+                p += head + len;
+            } else {
+                const w = widthOf(high) orelse return out;
+                if (s.len - p < 2 + w) return out;
+                p += 2 + w;
+            }
+        }
+    }
+    out.framed = depth == 0;
+    return out;
+}
+
+fn cHeapStreamsFrame(ctx: *Ctx) void {
+    for (ctx.rows(.c_heap), 0..) |h, i| {
+        if (!cStream(ctx.bytes(h.stream)).framed) ctx.fail(.c_heap, @intCast(i), "a stream of {d} bytes that does not read as records to its end", .{h.stream.len});
+    }
+}
+
+fn cHeapValuesCounted(ctx: *Ctx) void {
+    for (ctx.rows(.c_heap), 0..) |h, i| {
+        const s = cStream(ctx.bytes(h.stream));
+        if (!s.framed) continue;
+        const wanted = @as(u64, s.oids) + 4 * @as(u64, s.eights);
+        if (wanted != h.values_count) ctx.fail(.c_heap, @intCast(i), "{d} values where its items tagged 0xfd and eight-byte ids call for {d}", .{ h.values_count, wanted });
+    }
+}
+
 fn heapTypeIndicesInRun(ctx: *Ctx) void {
     _ = ctx.rows(.attribute);
     var run: ?u32 = null;
@@ -148,6 +312,10 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
+    .{ .name = "eight_byte_list_entries", .statement = "every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes", .needs = &.{.record}, .check = eightByteListEntries },
+    .{ .name = "ring_value_lists_in_rings", .statement = "every list 0x1ea is a record of an enum or ring object of its own", .needs = &.{ .record, .object }, .check = ringValueListsInRings },
+    .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it", .needs = &.{.c_heap}, .check = cHeapStreamsFrame },
+    .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per item tagged 0xfd and four per record of no value bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{.c_heap}, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "records_by_shape", .statement = "the number of heap records of each shape equals the pinned table", .needs = &.{.record}, .check = recordsByShape, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{
         .{ .key = "record_object", .count = 6153726 },

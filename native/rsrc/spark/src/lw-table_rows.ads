@@ -254,6 +254,14 @@ is
 
    type Text_Record_Row_Array is array (Index range <>) of Text_Record_Row;
 
+   type C_Heap_Row is record
+      Section : U32;
+      Stream : Span;
+      Values_First, Values_Count : U32;
+   end record with Convention => C;
+
+   type C_Heap_Row_Array is array (Index range <>) of C_Heap_Row;
+
    type Object_Row is record
       Oid, Record_Of, Parent, End_Of : U32;
       Class_Code : U16;

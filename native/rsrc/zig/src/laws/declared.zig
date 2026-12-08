@@ -910,12 +910,10 @@ pub const laws = [_]law.Law{
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
         .{ .key = "BDHP", .count = 1 },
-        .{ .key = "BDHc", .count = 79 },
         .{ .key = "CPTM", .count = 1 },
         .{ .key = "DFDS", .count = 1 },
         .{ .key = "DSTM", .count = 1 },
         .{ .key = "FPHP", .count = 1 },
-        .{ .key = "FPHc", .count = 79 },
         .{ .key = "FPRT", .count = 19 },
         .{ .key = "GTMI", .count = 48 },
         .{ .key = "HBIN", .count = 22 },

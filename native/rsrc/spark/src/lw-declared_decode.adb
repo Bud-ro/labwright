@@ -222,6 +222,72 @@ package body Lw.Declared_Decode is
       Push (Store, Where, T_Text_Block, Image, Row, Result);
    end Bookmarks;
 
+   procedure C_Heap
+     (Pool    : Byte_Array;
+      Lo      : Big;
+      Len     : Big;
+      Section : U32;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
+      Where   : in out Region_Map;
+      F       : in out Fill;
+      Row     : out Big;
+      Result  : out Outcome)
+   with
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
+       and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F)
+   is
+      R          : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
+      Image      : Row_Image := Blank_Of (T_C_Heap, Section, 0);
+      Words_0    : constant Big := F.Words;
+      Stated     : U32;
+      Table_Len  : U32;
+      Stream_Len : Big;
+      Value      : U32;
+      Elem       : Row_Image;
+   begin
+      Row := 0;
+      Result := Faulted;
+      if Len < 2 * Word then
+         return;
+      end if;
+      R.At_Pos := Len - Word;
+      Get_Int (Pool, R, Be32, Table_Len);
+      if not R.Ok or else Table_Len mod Half /= 0 or else Big (Table_Len) > Len - 2 * Word then
+         return;
+      end if;
+      R.At_Pos := 0;
+      Get_Int (Pool, R, Be32, Stated);
+      if not R.Ok or else Big (Stated) /= Len - Word then
+         return;
+      end if;
+      Stream_Len := Len - 2 * Word - Big (Table_Len);
+      R := (Lo => Lo, Len => Len - Word, At_Pos => Word + Stream_Len, Ok => True, Room => True);
+      for K in 1 .. Big (Table_Len) / Half loop
+         pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len - Word
+                                and then Fits_Out (Words, Texts, F) and then F.Words >= Words_0);
+         exit when not R.Ok;
+         Get_Int (Pool, R, Be16, Value);
+         if R.Ok then
+            Elem := Blank;
+            Set (Elem, Word_At (0), Value);
+            Add (T_Word, Elem, Words, Texts, Store, Where, F, R);
+         end if;
+      end loop;
+      if R.Ok and then Left (R) /= 0 then
+         R.Ok := False;
+      end if;
+      Result := Settle (R);
+      if Result /= Decoded then
+         return;
+      end if;
+      Set_Span_Field (Image, T_C_Heap, C_Heap_Slot (F_Stream), (First => U32 (Lo + Word), Len => U32 (Stream_Len)));
+      Set_Rows (Image, T_C_Heap, C_Heap_Slot (F_Values), Words_0, F.Words - Words_0);
+      Push (Store, Where, T_C_Heap, Image, Row, Result);
+   end C_Heap;
+
    procedure Scopes
      (Pool    : Byte_Array;
       Lo      : Big;
@@ -1476,7 +1542,7 @@ package body Lw.Declared_Decode is
 
    type Route is
      (Unknown, Described, Bookmarks_Route, Scopes_Route, Paths_Route, Font_Route, Type_Ref_Route, Icon_Route,
-      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route, Code_Route, Save_Route);
+      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route, Code_Route, Save_Route, C_Heap_Route);
 
    type Plan is record
       Way      : Route;
@@ -1549,6 +1615,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Prt then (Described, T_Print, Print, 0, No_Preset, 0)
       elsif Tag = Wemf then (Metafile_Route, T_Metafile, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Trec then (Described, T_Text_Record, Text_Record, 0, No_Preset, 0)
+      elsif Tag = Bdhc or else Tag = Fphc then (C_Heap_Route, T_C_Heap, Tail_Rest, 0, No_Preset, 0)
       else (Unknown, T_Text_Block, Tail_Rest, 0, No_Preset, 0));
    end Plan_Of;
 
@@ -1647,6 +1714,8 @@ package body Lw.Declared_Decode is
             Code_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Save_Route =>
             Save_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
+         when C_Heap_Route =>
+            C_Heap (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
       end case;
    end Decode;
 

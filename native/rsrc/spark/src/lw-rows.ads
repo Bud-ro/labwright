@@ -7,7 +7,7 @@ is
       T_Type_Map, T_Type_Map_Entry, T_Heap_Types, T_Data_Space, T_Data_Slot, T_Link_List, T_Link, T_Link_Part,
       T_Text_Block, T_Number_Block, T_Number_Record, T_Digest, T_Version, T_Save_Record, T_History, T_Font_Table,
       T_Font, T_Type_Ref, T_Icon, T_Image, T_Picture, T_Picture_Chunk, T_Code, T_Code_Region, T_Code_Import, T_Code_Fixup, T_Tag_Store, T_Tag_Entry, T_Variant, T_Icon_Edit, T_Icon_Layer,
-      T_Print, T_Metafile, T_Metafile_Record, T_Text_Record, T_Fault, T_Object, T_Reference, T_Extent, T_Node, T_Terminal,
+      T_Print, T_Metafile, T_Metafile_Record, T_Text_Record, T_C_Heap, T_Fault, T_Object, T_Reference, T_Extent, T_Node, T_Terminal,
       T_Wire, T_Wire_End, T_Wire_Segment, T_Structure, T_Frame, T_Case_Range, T_Constant, T_Control, T_Draw,
       T_Derived_Word, T_Derived_Text, T_Link_Name, T_Link_Path, T_Type_View, T_Type_Member, T_Pane_Slot, T_Summary,
       T_Utf8_Text, T_Coverage, T_Object_Text, T_Label, T_Text_Run, T_Tag, T_Class, T_Attribute, T_Type_Code, T_Link_Kind, T_Refnum_Kind, T_Measure_Flavour,
@@ -29,7 +29,7 @@ is
       Boolean_Family, String_Family, Path_Family, Picture_Family, Timestamp_Family, Array_Family, Cluster_Family,
       Variant_Family, Waveform_Family, Refnum_Family, Class_Family, Function_Family, Typedef_Family, Tag_Family);
 
-   subtype Stored_Table is Table_Id range T_File .. T_Text_Record;
+   subtype Stored_Table is Table_Id range T_File .. T_C_Heap;
 
    type Wrapper is (No_Wrapper, Png_Wrapper);
 

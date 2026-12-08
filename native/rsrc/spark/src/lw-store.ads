@@ -6,9 +6,9 @@ package Lw.Store with
   Always_Terminates
 is
 
-   subtype Stored is Table_Id range T_Data_Space .. T_Text_Record;
+   subtype Stored is Table_Id range T_Data_Space .. T_C_Heap;
 
-   subtype Declared_Head is Table_Id range T_Text_Block .. T_Text_Record;
+   subtype Declared_Head is Table_Id range T_Text_Block .. T_C_Heap;
 
    function Is_Stored_Head (Body_Table : U16) return Boolean is
      (Body_Table = Code (T_Link_List) or else Body_Table = Code (T_Data_Space)
@@ -61,7 +61,8 @@ is
         when T_Print           => Print_Row'Size / U8'Size,
         when T_Metafile        => Metafile_Row'Size / U8'Size,
         when T_Metafile_Record => Metafile_Record_Row'Size / U8'Size,
-        when T_Text_Record     => Text_Record_Row'Size / U8'Size);
+        when T_Text_Record     => Text_Record_Row'Size / U8'Size,
+        when T_C_Heap          => C_Heap_Row'Size / U8'Size);
 
    type Where_Field is (Region, Capacity, Filled);
 

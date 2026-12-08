@@ -73,6 +73,7 @@ is
      (F_Section, F_Unknown8, F_Background, F_Zero36, F_Top, F_Left, F_Bottom, F_Right, F_Unknown0, F_Unknown4,
       F_Unknown20, F_Unknown24, F_Unknown28, F_Unknown32, F_Unknown44, F_Unknown48, F_Unknown52, F_Unknown56,
       F_Unknown60, F_Unknown64, F_Unknown68, F_Runs);
+   type C_Heap_Field is (F_Section, F_Stream, F_Values);
 
    function Word_Slot (F : Word_Field) return Natural is (Word_Field'Pos (F));
    function Text_Slot (F : Text_Field) return Natural is (Text_Field'Pos (F));
@@ -108,6 +109,7 @@ is
    function Metafile_Slot (F : Metafile_Field) return Natural is (Metafile_Field'Pos (F));
    function Metafile_Record_Slot (F : Metafile_Record_Field) return Natural is (Metafile_Record_Field'Pos (F));
    function Text_Record_Slot (F : Text_Record_Field) return Natural is (Text_Record_Field'Pos (F));
+   function C_Heap_Slot (F : C_Heap_Field) return Natural is (C_Heap_Field'Pos (F));
 
    type Place is record
       Offset : Big;

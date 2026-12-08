@@ -188,6 +188,18 @@ fn objectTextsContiguous(ctx: *Ctx) void {
     }
 }
 
+fn helpTextsText(ctx: *Ctx) void {
+    for (ctx.rows(.object_text), 0..) |t, i| {
+        if (t.kind != c.LW_OBJECT_TEXT_HELP and t.kind != c.LW_OBJECT_TEXT_TIP) continue;
+        const bytes = ctx.bytes(t.text);
+        for (bytes) |ch| if (ch < first_printable and ch != '\t' and ch != '\n' and ch != '\r') {
+            var q: [256]u8 = undefined;
+            ctx.fail(.object_text, @intCast(i), "a help or tip of {d} bytes holds a control byte: \"{s}\"", .{ bytes.len, law.quote(&q, bytes) });
+            break;
+        };
+    }
+}
+
 fn plotNamesText(ctx: *Ctx) void {
     for (ctx.rows(.object_text), 0..) |t, i| {
         if (t.kind != c.LW_OBJECT_TEXT_PLOT_NAME) continue;
@@ -248,5 +260,6 @@ pub const laws = [_]law.Law{
     .{ .name = "summary_names_roots", .statement = "a document has one summary, whose diagram and panel are roots of their heaps", .needs = &.{ .summary, .object }, .check = summaryNamesRoots },
     .{ .name = "labels_owned", .statement = "a label and what it labels are in one heap, and its runs start in ascending order", .needs = &.{ .label, .text_run, .object }, .check = labelsOwned },
     .{ .name = "plot_names_text", .statement = "every plot name row is non-empty and holds no control byte", .needs = &.{.object_text}, .check = plotNamesText },
+    .{ .name = "help_texts_text", .statement = "no help or tip row holds a byte below 0x20 aside from tab, line feed and carriage return", .needs = &.{.object_text}, .check = helpTextsText },
     .{ .name = "object_texts_contiguous", .statement = "the texts of one object are contiguous rows", .needs = &.{ .object_text, .object }, .check = objectTextsContiguous },
 };

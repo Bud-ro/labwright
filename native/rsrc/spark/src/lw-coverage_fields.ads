@@ -76,6 +76,7 @@ is
         when T_Metafile_Record =>
           Pack ([Undecoded (Metafile_Record_Slot (F_Parameters)), Classed (Metafile_Record_Slot (F_Bitmap_Info)),
                  Classed (Metafile_Record_Slot (F_Bits))]),
+        when T_C_Heap => Pack ([1 => Classed (C_Heap_Slot (F_Stream))]),
         when others => Pack ([]));
 
 end Lw.Coverage_Fields;

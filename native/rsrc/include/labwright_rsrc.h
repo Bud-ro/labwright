@@ -268,6 +268,7 @@ enum {
   LW_T_METAFILE,      /* lw_metafile      one per WEMF section */
   LW_T_METAFILE_RECORD, /* lw_metafile_record the records of a metafile after its header */
   LW_T_TEXT_RECORD,   /* lw_text_record   one per TRec section */
+  LW_T_C_HEAP,        /* lw_c_heap        one per BDHc or FPHc section */
 
   /* DERIVED */
   LW_T_FAULT,         /* lw_fault         what could not be decoded, and why */
@@ -1200,6 +1201,16 @@ typedef struct lw_text_record {
   uint32_t runs_first;    /* rows of LW_T_TEXT: the runs, each a u32 length and text */
   uint32_t runs_count;
 } lw_text_record;
+
+/* A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it,
+ * a stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's
+ * length in bytes. */
+typedef struct lw_c_heap {
+  uint32_t section;       /* row of LW_T_SECTION */
+  lw_span stream;         /* classed, not interpreted: the records */
+  uint32_t values_first;  /* rows of LW_T_WORD: the values of the table, in order */
+  uint32_t values_count;
+} lw_c_heap;
 
 /* ==== end of STORED: declared sections =================================================== */
 
