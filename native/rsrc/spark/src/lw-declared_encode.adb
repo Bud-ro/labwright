@@ -263,6 +263,7 @@ package body Lw.Declared_Encode is
          Mark (Marks, S, Base, T_Word, I, Start, S.Pos - Start);
       end loop;
       Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Data_Slot));
+      Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Classed_Slot));
       Put_Int (Target, S, Be32, U32 (Attributes));
       if not S.Ok then
          Attributes := 0;

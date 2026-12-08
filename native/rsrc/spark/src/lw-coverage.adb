@@ -1,5 +1,6 @@
 with Lw.Row_Places;     use Lw.Row_Places;
 with Lw.Coverage_Fields; use Lw.Coverage_Fields;
+with Lw.Heap_Format;     use Lw.Heap_Format;
 
 package body Lw.Coverage is
 
@@ -20,6 +21,39 @@ package body Lw.Coverage is
       end loop;
       return Sum;
    end Pool_Undecoded;
+
+   Id_Span : constant := 2 ** 16;
+
+   type Payload_Sums is record
+      Unnamed : Length;
+      Classed : Length;
+   end record;
+
+   Attribute_Space : constant U32 := 0;
+   Opcode_Space    : constant U32 := 1;
+
+   function Space_Of (Form : U8) return U32 is (if Has (Form, Opcode) then Opcode_Space else Attribute_Space);
+
+   function Record_Payloads (Heaps : Heap_Array; Records : Record_Array; Head : Big) return Payload_Sums with
+     Pre => Heaps'First = 0 and then Records'First = 0 and then Head in Heaps'Range
+   is
+      H    : constant Heap_Row := Heaps (Head);
+      Stop : constant Big := Big'Min (Big (H.Records_First) + Big (H.Records_Count), Records'Length);
+      R    : Record_Row;
+      Sums : Payload_Sums := (Unnamed => 0, Classed => 0);
+   begin
+      for K in Big (H.Records_First) .. Stop - 1 loop
+         R := Records (K);
+         if R.Shape = Code (Counted) then
+            case Attribute_Value (Space_Of (R.Form) * Id_Span + U32 (R.Id)) is
+               when No_Attribute => Sums.Unnamed := Plus (Sums.Unnamed, Big (R.Extent));
+               when Value_Unknown | Value_Number => Sums.Classed := Plus (Sums.Classed, Big (R.Extent));
+               when others => null;
+            end case;
+         end if;
+      end loop;
+      return Sums;
+   end Record_Payloads;
 
    function Store_Sum
      (Store : Byte_Array;
@@ -70,30 +104,34 @@ package body Lw.Coverage is
      (Sections   : Section_Array;
       Opaques    : Opaque_Array;
       Heaps      : Heap_Array;
+      Records    : Record_Array;
       Pools      : Pool_Array;
       Types      : Type_Array;
       Heap_Types : Heap_Types_Array;
       Rows       : in out Coverage_Row_Array)
    is
-      S    : Section_Row;
-      Head : Big;
-      Sum  : Length;
+      S       : Section_Row;
+      Head    : Big;
+      Sum     : Length;
+      Payload : Payload_Sums;
    begin
       for R in Sections'Range loop
          S := Sections (R);
          Head := Big (S.Head);
          Sum := 0;
+         Payload := (Unnamed => 0, Classed => 0);
          if S.Body_Table = Code (T_Opaque) and then Head < Opaques'Length then
             Sum := Big (Opaques (Head).Content.Len);
          elsif S.Body_Table = Code (T_Heap) and then Head < Heaps'Length then
-            Sum := Big (Heaps (Head).Tail.Len);
+            Payload := Record_Payloads (Heaps, Records, Head);
+            Sum := Plus (Big (Heaps (Head).Tail.Len), Payload.Unnamed);
          elsif S.Body_Table = Code (T_Type_Pool) and then Head < Pools'Length then
             Sum := Pool_Undecoded (Pools, Types, Head);
          elsif S.Body_Table = Code (T_Heap_Types) and then Head < Heap_Types'Length then
             Sum := Big (Heap_Types (Head).Rest.Len);
          end if;
          Rows (R).Undecoded := U32 (Sum);
-         Rows (R).Classed := 0;
+         Rows (R).Classed := U32 (Payload.Classed);
       end loop;
    end Typed_Pass;
 

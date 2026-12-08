@@ -118,6 +118,8 @@ package Law_Kit is
 
    function Text (C : Context; Content : Span) return String;
 
+   function Pool_View (C : Context; Len : out U64) return Byte_View_Access;
+
    procedure Fail (C : in out Context; T : Table_Id; Row : U32; Message : String);
 
    procedure Fail_Census (C : in out Context; Message : String);

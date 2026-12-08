@@ -319,6 +319,32 @@ static uint64_t stored_sum(const lw_doc *doc, uint8_t want, uint16_t table, uint
   return sum;
 }
 
+enum { ID_SPACE = 1 << 16, NO_ATTRIBUTE = 0xff };
+
+static uint8_t payload_kind[2][ID_SPACE];
+
+static void compute_payload_kinds(void) {
+  memset(payload_kind, NO_ATTRIBUTE, sizeof payload_kind);
+  uint32_t n = 0;
+  const lw_attribute *a = lw_rows(NULL, LW_T_ATTRIBUTE, &n);
+  for (uint32_t i = 0; i < n; i++)
+    if (a[i].space == LW_IDS_ATTRIBUTE || a[i].space == LW_IDS_OPCODE) payload_kind[a[i].space == LW_IDS_OPCODE][a[i].id] = (uint8_t)a[i].value;
+}
+
+static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecoded, uint64_t *classed) {
+  uint32_t hn = 0, rn = 0;
+  const lw_heap *heaps = lw_rows(doc, LW_T_HEAP, &hn);
+  const lw_record *records = lw_rows(doc, LW_T_RECORD, &rn);
+  if (heap >= hn) return;
+  for (uint32_t k = 0; k < heaps[heap].records_count && heaps[heap].records_first + k < rn; k++) {
+    const lw_record *r = &records[heaps[heap].records_first + k];
+    if (r->shape != LW_RECORD_BYTES) continue;
+    uint8_t kind = payload_kind[(r->form & LW_FORM_OPCODE) != 0][r->id];
+    if (kind == NO_ATTRIBUTE) *undecoded += r->extent;
+    else if (kind == LW_VALUE_UNKNOWN || kind == LW_VALUE_NUMBER) *classed += r->extent;
+  }
+}
+
 static uint8_t *emit_alloc(const lw_doc *doc, lw_emit_form form, size_t *len) {
   size_t need = 0;
   lw_status st = lw_emit(doc, form, NULL, 0, &need);
@@ -386,6 +412,7 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
     ts->total += body_len;
     ts->undecoded += stored_sum(doc, LW_UNDECODED, sections[i].body_table, sections[i].body);
     ts->classed += stored_sum(doc, LW_CLASSED, sections[i].body_table, sections[i].body);
+    if (sections[i].body_table == LW_T_HEAP) record_payloads(doc, sections[i].body, &ts->undecoded, &ts->classed);
   }
   free(scratch.p);
   free(l.d);
@@ -1146,6 +1173,7 @@ int main(int argc, char **argv) {
   if (check_enums()) return 2;
   decompressor = libdeflate_alloc_decompressor();
   compute_has_undecoded();
+  compute_payload_kinds();
   if (argc == 3 && !strcmp(argv[1], "--dump")) return dump(argv[2]);
   if (argc == 3 && !strcmp(argv[1], "--parse-only")) parse_only = 1;
   if (argc == 3 && !strcmp(argv[1], "--derived-only")) derived_only = 1;

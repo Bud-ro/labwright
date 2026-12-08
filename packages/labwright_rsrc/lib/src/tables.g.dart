@@ -1169,7 +1169,10 @@ enum LwValueKind {
   valueText(13),
   valueStringTable(14),
   valuePath(15),
-  valueFlattened(16);
+  valueFlattened(16),
+
+  /// A number, or bytes: the compressed table of a wire's segments, which the wire derivation reads.
+  valueWireTable(17);
 
   const LwValueKind(this.value);
   final int value;
@@ -1469,7 +1472,7 @@ enum LwTable {
   tagEntries(LwLayer.stored, 24),
 
   /// One per STR  section, per flattened variant a tag holds, and per attribute.
-  variants(LwLayer.stored, 40),
+  variants(LwLayer.stored, 48),
 
   /// One per PRT section.
   prints(LwLayer.stored, 104),
@@ -5443,7 +5446,7 @@ final class LwDigestRows extends LwRows {
   /// The version word.
   int version(int i) => _u32[i * 11 + 2];
 
-  /// The first 16-byte digest.
+  /// The first 16-byte digest, whose input is not known.
   LwSpan digest(int i) => LwSpan(_u32[i * 11 + 3] << _wordBits | _u32[i * 11 + 4]);
 
   /// The second 16-byte digest; empty when the section holds one.
@@ -5485,7 +5488,7 @@ extension type const LwDigest._((LwDigestRows, int) _r) {
   /// The version word.
   int get version => _r.$1.version(_r.$2);
 
-  /// The first 16-byte digest.
+  /// The first 16-byte digest, whose input is not known.
   LwSpan get digest => _r.$1.digest(_r.$2);
 
   /// The second 16-byte digest; empty when the section holds one.
@@ -5768,7 +5771,7 @@ final class LwSaveRecordRows extends LwRows {
   /// 16 bytes like unknown52.
   LwSpan unknown80(int i) => LwSpan(_u32[i * 34 + 19] << _wordBits | _u32[i * 34 + 20]);
 
-  /// The 16-byte digest at offset 96; empty when the record ends there.
+  /// The 16-byte digest at offset 96, whose input is not known; empty when the record ends there.
   LwSpan digest96(int i) => LwSpan(_u32[i * 34 + 21] << _wordBits | _u32[i * 34 + 22]);
 
   /// Values: [LwSaveTail].
@@ -5910,7 +5913,7 @@ extension type const LwSaveRecord._((LwSaveRecordRows, int) _r) {
   /// 16 bytes like unknown52.
   LwSpan get unknown80 => _r.$1.unknown80(_r.$2);
 
-  /// The 16-byte digest at offset 96; empty when the record ends there.
+  /// The 16-byte digest at offset 96, whose input is not known; empty when the record ends there.
   LwSpan get digest96 => _r.$1.digest96(_r.$2);
 
   /// Values: [LwSaveTail].
@@ -6628,7 +6631,7 @@ final class LwImageRows extends LwRows {
   /// The bytes after the geometry of the header form.
   LwSpan head(int i) => LwSpan(_u32[i * 16 + 10] << _wordBits | _u32[i * 16 + 11]);
 
-  /// Raster pixels.
+  /// Raster pixels, whose channel order and row padding are not known.
   LwSpan pixels(int i) => LwSpan(_u32[i * 16 + 12] << _wordBits | _u32[i * 16 + 13]);
 
   /// What follows.
@@ -6710,7 +6713,7 @@ extension type const LwImage._((LwImageRows, int) _r) {
   /// The bytes after the geometry of the header form.
   LwSpan get head => _r.$1.head(_r.$2);
 
-  /// Raster pixels.
+  /// Raster pixels, whose channel order and row padding are not known.
   LwSpan get pixels => _r.$1.pixels(_r.$2);
 
   /// What follows.
@@ -7576,33 +7579,36 @@ final class LwVariantRows extends LwRows {
   LwVariantRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 40;
+  static const int rowSize = 48;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.variants;
   @override
-  List<String> get fieldNames => const ['section', 'version', 'pool', 'name', 'data', 'attributes'];
+  List<String> get fieldNames => const ['section', 'version', 'pool', 'name', 'data', 'classed', 'attributes'];
   LwVariant operator [](int i) => LwVariant._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 10];
+  int section(int i) => _u32[i * 12];
 
   /// The version word, as lw_version.version.
-  int version(int i) => _u32[i * 10 + 1];
+  int version(int i) => _u32[i * 12 + 1];
 
   /// Its types and top-level list, one row. Rows of [LwTypePoolRows].
-  int poolFirst(int i) => _u32[i * 10 + 2];
-  int poolCount(int i) => _u32[i * 10 + 3];
+  int poolFirst(int i) => _u32[i * 12 + 2];
+  int poolCount(int i) => _u32[i * 12 + 3];
 
   /// Platform code page: an attribute's name.
-  LwSpan name(int i) => LwSpan(_u32[i * 10 + 4] << _wordBits | _u32[i * 10 + 5]);
+  LwSpan name(int i) => LwSpan(_u32[i * 12 + 4] << _wordBits | _u32[i * 12 + 5]);
 
   /// The value of the top-level type, flattened by it.
-  LwSpan data(int i) => LwSpan(_u32[i * 10 + 6] << _wordBits | _u32[i * 10 + 7]);
+  LwSpan data(int i) => LwSpan(_u32[i * 12 + 6] << _wordBits | _u32[i * 12 + 7]);
+
+  /// A string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone.
+  LwSpan classed(int i) => LwSpan(_u32[i * 12 + 8] << _wordBits | _u32[i * 12 + 9]);
 
   /// Its attributes. Rows of [LwVariantRows].
-  int attributesFirst(int i) => _u32[i * 10 + 8];
-  int attributesCount(int i) => _u32[i * 10 + 9];
+  int attributesFirst(int i) => _u32[i * 12 + 10];
+  int attributesCount(int i) => _u32[i * 12 + 11];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -7610,8 +7616,9 @@ final class LwVariantRows extends LwRows {
     2 => (poolFirst(i), poolCount(i)),
     3 => name(i),
     4 => data(i),
-    5 => (attributesFirst(i), attributesCount(i)),
-    _ => throw RangeError.range(f, 0, 5, 'f'),
+    5 => classed(i),
+    6 => (attributesFirst(i), attributesCount(i)),
+    _ => throw RangeError.range(f, 0, 6, 'f'),
   };
 }
 
@@ -7642,6 +7649,9 @@ extension type const LwVariant._((LwVariantRows, int) _r) {
   /// The value of the top-level type, flattened by it.
   LwSpan get data => _r.$1.data(_r.$2);
 
+  /// A string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone.
+  LwSpan get classed => _r.$1.classed(_r.$2);
+
   /// Its attributes. Rows of [LwVariantRows].
   int get attributesFirst => _r.$1.attributesFirst(_r.$2);
   int get attributesCount => _r.$1.attributesCount(_r.$2);
@@ -7657,22 +7667,27 @@ final class LwVariantBuilder extends LwVariantRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 10] = value;
-  void setVersion(int i, int value) => _u32[i * 10 + 1] = value;
-  void setPoolFirst(int i, int value) => _u32[i * 10 + 2] = value;
-  void setPoolCount(int i, int value) => _u32[i * 10 + 3] = value;
+  void setSection(int i, int value) => _u32[i * 12] = value;
+  void setVersion(int i, int value) => _u32[i * 12 + 1] = value;
+  void setPoolFirst(int i, int value) => _u32[i * 12 + 2] = value;
+  void setPoolCount(int i, int value) => _u32[i * 12 + 3] = value;
   void setName(int i, LwSpan value) {
-    _u32[i * 10 + 4] = value.at;
-    _u32[i * 10 + 5] = value.len;
+    _u32[i * 12 + 4] = value.at;
+    _u32[i * 12 + 5] = value.len;
   }
 
   void setData(int i, LwSpan value) {
-    _u32[i * 10 + 6] = value.at;
-    _u32[i * 10 + 7] = value.len;
+    _u32[i * 12 + 6] = value.at;
+    _u32[i * 12 + 7] = value.len;
   }
 
-  void setAttributesFirst(int i, int value) => _u32[i * 10 + 8] = value;
-  void setAttributesCount(int i, int value) => _u32[i * 10 + 9] = value;
+  void setClassed(int i, LwSpan value) {
+    _u32[i * 12 + 8] = value.at;
+    _u32[i * 12 + 9] = value.len;
+  }
+
+  void setAttributesFirst(int i, int value) => _u32[i * 12 + 10] = value;
+  void setAttributesCount(int i, int value) => _u32[i * 12 + 11] = value;
 }
 
 /// One per PRT section.
@@ -8269,10 +8284,10 @@ final class LwMetafileRecordRows extends LwRows {
   int wordsFirst(int i) => _u32[i * 9 + 3];
   int wordsCount(int i) => _u32[i * 9 + 4];
 
-  /// The DIB header and colour table of a bitmap record.
+  /// The DIB header and colour table of a bitmap record, not read.
   LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 9 + 5] << _wordBits | _u32[i * 9 + 6]);
 
-  /// The DIB pixels of a bitmap record.
+  /// The DIB pixels of a bitmap record, not read.
   LwSpan bits(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
   @override
   Object? field(int i, int f) => switch (f) {
@@ -8301,10 +8316,10 @@ extension type const LwMetafileRecord._((LwMetafileRecordRows, int) _r) {
   int get wordsCount => _r.$1.wordsCount(_r.$2);
   LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
 
-  /// The DIB header and colour table of a bitmap record.
+  /// The DIB header and colour table of a bitmap record, not read.
   LwSpan get bitmapInfo => _r.$1.bitmapInfo(_r.$2);
 
-  /// The DIB pixels of a bitmap record.
+  /// The DIB pixels of a bitmap record, not read.
   LwSpan get bits => _r.$1.bits(_r.$2);
 }
 
@@ -11143,10 +11158,10 @@ final class LwCoverageRows extends LwRows {
   /// The length of its body, inflated.
   int bytes(int i) => _u32[i * 4 + 1];
 
-  /// How many of those the library stores without understanding.
+  /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE.
   int undecoded(int i) => _u32[i * 4 + 2];
 
-  /// How many of those it classes without interpreting.
+  /// How many of those it classes without interpreting: fields of type LW_CLASSED, and the bytes of LW_RECORD_BYTES records whose attribute is of kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
   int classed(int i) => _u32[i * 4 + 3];
   @override
   Object? field(int i, int f) => switch (f) {
@@ -11173,10 +11188,10 @@ extension type const LwCoverage._((LwCoverageRows, int) _r) {
   /// The length of its body, inflated.
   int get bytes => _r.$1.bytes(_r.$2);
 
-  /// How many of those the library stores without understanding.
+  /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE.
   int get undecoded => _r.$1.undecoded(_r.$2);
 
-  /// How many of those it classes without interpreting.
+  /// How many of those it classes without interpreting: fields of type LW_CLASSED, and the bytes of LW_RECORD_BYTES records whose attribute is of kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
   int get classed => _r.$1.classed(_r.$2);
 }
 

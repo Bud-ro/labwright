@@ -63,6 +63,14 @@ package body Law_Kit is
 
    function Text (C : Context; Content : Span) return String is (Pool_Text (C.Document, Content));
 
+   function Pool_View (C : Context; Len : out U64) return Byte_View_Access is
+      N : aliased size_t := 0;
+      P : constant Byte_View_Access := Pool (C.Document, N'Access);
+   begin
+      Len := U64 (N);
+      return P;
+   end Pool_View;
+
    function Catalogue_Text (Content : Span) return String is (Pool_Text (No_Doc, Content));
 
    procedure Record_Failure (C : in out Context; Where : String; Message : String) is

@@ -381,6 +381,46 @@ fn variantVersions(ctx: *Ctx) void {
     for (ctx.rows(.variant)) |v| ctx.count(@backingInt(if (major == v.version >> major_shift) VariantVersion.saving_major else VariantVersion.other_major), 1);
 }
 
+const VariantString = enum(u64) { text, classed };
+
+fn variantStringName(v: u64) []const u8 {
+    return @tagName(@as(VariantString, @fromBackingInt(v)));
+}
+
+const string_code = 0x30;
+const string_length_bytes = 4;
+const tab = 0x09;
+const line_feed = 0x0a;
+const carriage_return = 0x0d;
+
+fn isText(bytes: []const u8) bool {
+    for (bytes) |b| {
+        if (b < first_printable and b != tab and b != line_feed and b != carriage_return) return false;
+    }
+    return true;
+}
+
+fn variantStringsClassed(ctx: *Ctx) void {
+    const pools = ctx.rows(.type_pool);
+    const words = ctx.rows(.word);
+    const types = ctx.rows(.type);
+    for (ctx.rows(.variant), 0..) |v, i| {
+        const string = v.pool_count == 1 and pools[v.pool_first].top_count == 1 and
+            types[pools[v.pool_first].types_first + words[pools[v.pool_first].top_first].value].code == string_code;
+        const data = ctx.bytes(v.data);
+        if (v.classed.len == 0) {
+            if (string and data.len >= string_length_bytes and !isText(data[string_length_bytes..])) ctx.fail(.variant, @intCast(i), "a string that is not text is not classed", .{});
+            if (string) ctx.count(@backingInt(VariantString.text), 1);
+            continue;
+        }
+        if (!string) {
+            ctx.fail(.variant, @intCast(i), "classed bytes of a value that is not a string", .{});
+        } else if (data.len != string_length_bytes or std.mem.readInt(u32, data[0..string_length_bytes], .big) != v.classed.len or v.classed.at != v.data.at + string_length_bytes or isText(ctx.bytes(v.classed))) {
+            ctx.fail(.variant, @intCast(i), "classed bytes that are not a string's after its length word, or are text", .{});
+        } else ctx.count(@backingInt(VariantString.classed), 1);
+    }
+}
+
 fn variantTypeCounts(ctx: *Ctx) void {
     const pools = ctx.rows(.type_pool);
     for (ctx.rows(.variant), 0..) |v, i| {
@@ -681,6 +721,7 @@ pub const laws = [_]law.Law{
     .{ .name = "variant_versions", .statement = "the number of flattened variants whose version word has the major version of the file's save record, and of those whose has another, equals the pinned table", .needs = &.{ .variant, .save_record }, .check = variantVersions, .key = .named, .key_name = variantVersionName, .pins = &.{
         .{ .key = "saving_major", .count = 23440 },
     } },
+    .{ .name = "variant_strings_classed", .statement = "the value of a flattened variant is classed exactly when its top-level type is a string, code 0x30, holding a byte below 0x20 but tab, line feed and carriage return; then data holds the string's length word alone and the classed bytes follow it; the string variants of each kind equal the pinned table", .needs = &.{ .variant, .type_pool, .type, .word }, .check = variantStringsClassed, .key = .named, .key_name = variantStringName, .pins = &.{ .{ .key = "classed", .count = 8798 }, .{ .key = "text", .count = 4818 } } },
     .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type; the variants of each type count equal the pinned table", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts, .pins = &.{
         .{ .key = "1", .count = 21927 },
         .{ .key = "2", .count = 1510 },

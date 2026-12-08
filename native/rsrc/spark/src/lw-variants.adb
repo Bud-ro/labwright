@@ -11,6 +11,25 @@ package body Lw.Variants is
    Max_Top       : constant := 1;
    Own_Level     : constant := 1;
 
+   Tab             : constant U8 := 16#09#;
+   Line_Feed       : constant U8 := 16#0a#;
+   Carriage_Return : constant U8 := 16#0d#;
+   First_Printable : constant U8 := 16#20#;
+
+   function Is_Text (Data : Byte_Array; From : Big; To : Big) return Boolean with
+     Pre => Data'First = 0 and then From in 0 .. To and then To <= Data'Length
+   is
+   begin
+      for K in From .. To - 1 loop
+         if Data (K) < First_Printable and then Data (K) /= Tab and then Data (K) /= Line_Feed
+           and then Data (K) /= Carriage_Return
+         then
+            return False;
+         end if;
+      end loop;
+      return True;
+   end Is_Text;
+
    procedure Note_Deviations
      (Mark       : Tables;
       Counts     : Tables;
@@ -156,7 +175,7 @@ package body Lw.Variants is
          Grammar      => Code (Variant_Grammar));
       O.Pool_Row := Pool_Count;
       Pool_Count := Pool_Count + 1;
-      Done := True;
+      Done := O.Value_Row in 0 .. U32_Last;
    end Own_Pool;
 
    procedure Frame_Body
@@ -196,6 +215,8 @@ package body Lw.Variants is
       O      : Own;
       At_Pos : Big;
       Data_At : Big;
+      Value_Stop : Big;
+      Data_Stop : Big;
       Pooled : Boolean;
       Image  : Row_Image;
       Added  : Boolean;
@@ -231,9 +252,18 @@ package body Lw.Variants is
       Set_Field (Image, T_Variant, Variant_Version_Slot, O.Saved);
       Set_Rows (Image, T_Variant, Variant_Pool_Slot, O.Pool_Row, 1);
       Set_Span_Field (Image, T_Variant, Variant_Name_Slot, Name);
+      Value_Stop := At_Pos - Word_Len;
+      Data_Stop := Value_Stop;
+      if O.Has_Value and then O.Value_Row < Types'Length and then Types (O.Value_Row).Code = Code_Value (String_Code)
+        and then Value_Stop - Data_At >= Word_Len and then not Is_Text (Data, Data_At + Word_Len, Value_Stop)
+      then
+         Data_Stop := Data_At + Word_Len;
+         Set_Span_Field
+           (Image, T_Variant, Variant_Classed_Slot,
+            (First => U32 (C.Base + Data_Stop), Len => U32 (Value_Stop - Data_Stop)));
+      end if;
       Set_Span_Field
-        (Image, T_Variant, Variant_Data_Slot,
-         (First => U32 (C.Base + Data_At), Len => U32 (At_Pos - Word_Len - Data_At)));
+        (Image, T_Variant, Variant_Data_Slot, (First => U32 (C.Base + Data_At), Len => U32 (Data_Stop - Data_At)));
       Set_Rows (Image, T_Variant, Variant_Attributes_Slot, Row + 1, Big (Attributes));
       Append (Store, Where, T_Variant, Image, Added);
       if not Added then

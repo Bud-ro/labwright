@@ -118,6 +118,12 @@ package Declared_Laws is
 
    Pins_Variant_Versions : constant String := "saving_major=23440";
 
+   procedure Variant_Strings_Classed (C : in out Context);
+
+   Variant_String_Names : constant String := "text,classed,";
+
+   Pins_Variant_Strings_Classed : constant String := "classed=8798;text=4818";
+
    procedure Variant_Type_Counts (C : in out Context);
 
    Pins_Variant_Type_Counts : constant String := "1=21927;2=1510;8=2;9=1";

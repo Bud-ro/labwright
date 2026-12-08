@@ -14,6 +14,28 @@ const head_len = 2 * word;
 const min_attribute = 2 * word;
 const max_top = 1;
 
+const tab = 0x09;
+const line_feed = 0x0a;
+const carriage_return = 0x0d;
+const first_printable = 0x20;
+
+fn isText(bytes: []const u8) bool {
+    for (bytes) |c| {
+        if (c < first_printable and c != tab and c != line_feed and c != carriage_return) return false;
+    }
+    return true;
+}
+
+const Value = struct { data: Span, classed: Span };
+
+fn splitValue(f: *const Frame, value_row: ?u32, at: usize, end: usize) Value {
+    const whole: Value = .{ .data = f.span(at, end - at), .classed = .empty };
+    const r = value_row orelse return whole;
+    if (f.b.type.items[r].code != @backingInt(types.Code.string) or end - at < word) return whole;
+    if (isText(f.data[at + word .. end])) return whole;
+    return .{ .data = f.span(at, word), .classed = f.span(at + word, end - at - word) };
+}
+
 pub const Framed = struct { row: u32, end: usize };
 
 const Body = struct { row: u32, end: usize, attributes: u32 };
@@ -72,7 +94,8 @@ const Frame = struct {
         at += word;
         if (attributes > (f.data.len - at) / min_attribute) return null;
         const row: u32 = @intCast(b.variant.items.len);
-        try b.variant.append(gpa, .{ .section = f.section, .version = saved, .pool_first = pool, .pool_count = 1, .name = name, .data = f.span(data_at, at - word - data_at), .attributes_first = row + 1, .attributes_count = attributes });
+        const value = splitValue(f, value_row, data_at, at - word);
+        try b.variant.append(gpa, .{ .section = f.section, .version = saved, .pool_first = pool, .pool_count = 1, .name = name, .data = value.data, .classed = value.classed, .attributes_first = row + 1, .attributes_count = attributes });
         return .{ .row = row, .end = at, .attributes = attributes };
     }
 };
@@ -124,6 +147,7 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
         try out.mark(.word, @intCast(i), at);
     }
     try out.appendSlice(gpa, tb.t.bytesOf(x.data));
+    try out.appendSlice(gpa, tb.t.bytesOf(x.classed));
     try types.put32(out, x.attributes_count);
     return x.attributes_count;
 }

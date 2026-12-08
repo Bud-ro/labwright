@@ -669,9 +669,9 @@ typedef struct lw_digest {
   uint32_t section;       /* row of LW_T_SECTION */
   uint32_t form;          /* lw_digest_form */
   uint32_t version;       /* LW_DIGEST_VERSIONED: the version word */
-  lw_span digest;         /* the first 16-byte digest */
-  lw_span second;         /* the second 16-byte digest; empty when the section holds one */
-  lw_span third;          /* the third 16-byte digest; empty when the section holds fewer */
+  lw_span digest;         /* classed, not interpreted: the first 16-byte digest */
+  lw_span second;         /* classed, not interpreted: the second 16-byte digest; empty when the section holds one */
+  lw_span third;          /* classed, not interpreted: the third 16-byte digest; empty when the section holds fewer */
   lw_span rest;           /* undecoded: what follows the third digest */
 } lw_digest;
 
@@ -731,7 +731,8 @@ typedef struct lw_save_record {
                              the big-endian order, or 16 zero bytes, in all but the records law save_record_guids
                              counts as other */
   lw_span unknown80;      /* 16 bytes like unknown52 */
-  lw_span digest96;       /* the 16-byte digest at offset 96, whose input is not known; empty when the record ends there */
+  lw_span digest96;       /* classed, not interpreted: the 16-byte digest at offset 96, whose input is not known; empty
+                             when the record ends there */
   uint32_t tail_form;     /* lw_save_tail: which of the fields below follow digest96 */
   uint32_t unknown112;    /* the big-endian word at offset 112, whose role is not known */
   uint32_t unknown116;    /* the big-endian word at offset 116, whose role is not known */
@@ -739,8 +740,9 @@ typedef struct lw_save_record {
                              LW_SAVE_TAIL_DIGEST: the big-endian word there; its role is not known */
   uint32_t unknown140;    /* the big-endian word at offset 140, whose role is not known */
   lw_span unknown120;     /* the 16 bytes at offset 120, like unknown52 */
-  lw_span digest144;      /* LW_SAVE_TAIL_DIGEST: the 16 bytes at offset 144, the MD5 digest of no bytes, 16 zero
-                             bytes or another digest whose input is not known (law save_record_digests) */
+  lw_span digest144;      /* classed, not interpreted: LW_SAVE_TAIL_DIGEST, the 16 bytes at offset 144: the MD5 digest
+                             of no bytes, 16 zero bytes or another digest whose input is not known (law
+                             save_record_digests) */
   lw_span tail;           /* undecoded: LW_SAVE_TAIL_OTHER, what follows digest96 */
 } lw_save_record;
 
@@ -834,7 +836,8 @@ typedef struct lw_image {
   uint16_t unknown44;     /* not LW_IMAGE_HEADER: the half-word at offset 44, whose role is not known */
   uint16_t unknown46;     /* LW_IMAGE_PADDED_PNG: the half-word at offset 46, whose role is not known */
   lw_span head;           /* undecoded: LW_IMAGE_HEADER, the 6 bytes after the geometry */
-  lw_span pixels;         /* LW_IMAGE_RASTER: width * height * depth / 8 bytes of pixels */
+  lw_span pixels;         /* classed, not interpreted: LW_IMAGE_RASTER, width * height * depth / 8 bytes of pixels,
+                             whose channel order and row padding are not known */
   lw_span trailer;        /* undecoded: what follows the PNG or the pixels */
 } lw_image;
 
@@ -981,6 +984,9 @@ typedef struct lw_variant {
   uint32_t pool_count;
   lw_span name;           /* text, platform code page: an attribute's name; empty for a variant that is no attribute */
   lw_span data;           /* the value of the one top-level type, flattened by it; empty when the list is empty */
+  lw_span classed;        /* classed, not interpreted: when the top-level type's code is 0x30, a string, and one of
+                             its bytes is below 0x20 but tab, line feed and carriage return, the string's bytes after
+                             its length word, which data then holds alone; empty otherwise */
   uint32_t attributes_first; /* rows of LW_T_VARIANT: its attributes, none of which has attributes of its own */
   uint32_t attributes_count;
 } lw_variant;
@@ -1058,8 +1064,10 @@ typedef struct lw_metafile_record {
   lw_span parameters;     /* undecoded: what of the record's parameters is not read */
   uint32_t words_first;   /* rows of LW_T_WORD: the fixed fields of a bitmap record */
   uint32_t words_count;
-  lw_span bitmap_info;    /* a bitmap record: the DIB header and colour table its words place; empty when none */
-  lw_span bits;           /* a bitmap record: the DIB pixels its words place; empty when none */
+  lw_span bitmap_info;    /* classed, not interpreted: a bitmap record, the DIB header and colour table its words
+                             place; empty when none */
+  lw_span bits;           /* classed, not interpreted: a bitmap record, the DIB pixels its words place; empty when
+                             none */
 } lw_metafile_record;
 
 /* A text record. Integers are big-endian in the file. */
@@ -1586,8 +1594,12 @@ typedef struct lw_utf8_text {
 typedef struct lw_coverage {
   uint32_t section;         /* row of LW_T_SECTION */
   uint32_t bytes;           /* the length of its body, inflated */
-  uint32_t undecoded;       /* how many of those the library stores without understanding */
-  uint32_t classed;         /* how many of those it classes without interpreting: fields of type LW_CLASSED */
+  uint32_t undecoded;       /* how many of those the library stores without understanding: fields of type
+                               LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of
+                               LW_T_ATTRIBUTE */
+  uint32_t classed;         /* how many of those it classes without interpreting: fields of type LW_CLASSED, and
+                               the bytes of LW_RECORD_BYTES records whose attribute is of kind LW_VALUE_UNKNOWN or
+                               LW_VALUE_NUMBER */
 } lw_coverage;
 
 typedef enum lw_object_text_kind {
@@ -1691,10 +1703,13 @@ typedef enum lw_id_space {
   LW_IDS_TOKEN            /* LW_RECORD_TOKEN, and LW_RECORD_LIST that is a property list */
 } lw_id_space;
 
+/* How a record's value is read. The bytes of an LW_RECORD_BYTES record whose attribute is of kind
+ * LW_VALUE_UNKNOWN or LW_VALUE_NUMBER are read by nothing in the library. */
 typedef enum lw_value_kind {
   LW_VALUE_UNKNOWN, LW_VALUE_NUMBER, LW_VALUE_FLAG, LW_VALUE_COLOR, LW_VALUE_ENUM, LW_VALUE_ORDINAL,
   LW_VALUE_COORDINATE, LW_VALUE_SIZE, LW_VALUE_POINT, LW_VALUE_PACKED_TEXT, LW_VALUE_RECT,
-  LW_VALUE_F64, LW_VALUE_OID, LW_VALUE_TEXT, LW_VALUE_STRING_TABLE, LW_VALUE_PATH, LW_VALUE_FLATTENED
+  LW_VALUE_F64, LW_VALUE_OID, LW_VALUE_TEXT, LW_VALUE_STRING_TABLE, LW_VALUE_PATH, LW_VALUE_FLATTENED,
+  LW_VALUE_WIRE_TABLE     /* a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads */
 } lw_value_kind;
 
 typedef struct lw_attribute {

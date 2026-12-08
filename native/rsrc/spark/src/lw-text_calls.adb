@@ -144,11 +144,12 @@ package body Lw.Text_Calls is
       end if;
       Lw.Coverage.Typed_Pass
         (Sections (0 .. Last_Of (Section_Count)), Opaques (0 .. Last_Of (Opaque_Count)), Heaps (0 .. Last_Of (Heap_Count)),
-         Pools (0 .. Last_Of (Pool_Count)), Type_Rows (0 .. Last_Of (Type_Count)),
+         Records (0 .. Last_Of (Record_Count)), Pools (0 .. Last_Of (Pool_Count)), Type_Rows (0 .. Last_Of (Type_Count)),
          Heap_Types (0 .. Last_Of (Heap_Types_Count)), Rows (0 .. Last_Of (Section_Count)));
       Lw.Coverage.Store_Pass
         (Sections (0 .. Last_Of (Section_Count)), Store (0 .. Last_Of (Store_Len)), Lay, Pools (0 .. Last_Of (Pool_Count)),
          Type_Rows (0 .. Last_Of (Type_Count)), Rows (0 .. Last_Of (Section_Count)));
+      pragma Assert (Big (2 * Section_Count) = 2 * Big (Section_Count));
       Lw.Coverage.Finish_Pass
         (Sections (0 .. Last_Of (Section_Count)), Inner (0 .. Last_Of (2 * Section_Count)),
          Payloads (0 .. Last_Of (Section_Count)), Rows (0 .. Last_Of (Section_Count)));

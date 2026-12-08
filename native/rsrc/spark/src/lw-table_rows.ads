@@ -563,6 +563,7 @@ is
       Pool_Count       : U32;
       Name             : Span;
       Data             : Span;
+      Classed          : Span;
       Attributes_First : U32;
       Attributes_Count : U32;
    end record with
@@ -575,8 +576,9 @@ is
       Pool_Count       at 12 range 0 .. 31;
       Name             at 16 range 0 .. 63;
       Data             at 24 range 0 .. 63;
-      Attributes_First at 32 range 0 .. 31;
-      Attributes_Count at 36 range 0 .. 31;
+      Classed          at 32 range 0 .. 63;
+      Attributes_First at 40 range 0 .. 31;
+      Attributes_Count at 44 range 0 .. 31;
    end record;
 
    type Variant_Row_Array is array (Index range <>) of Variant_Row;

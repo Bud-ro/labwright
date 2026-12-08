@@ -3,6 +3,7 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const graph = @import("graph.zig");
 const encoding = @import("encoding.zig");
+const heap_catalogue = @import("heap_catalogue.zig");
 const Doc = doc_file.Doc;
 const Span = rows.Span;
 const Table = rows.Table;
@@ -143,14 +144,54 @@ fn storedSum(doc: *const Doc, reach: *const Reach, comptime want: rows.FieldType
     return sum;
 }
 
+const Payload = enum { unnamed, classed, read };
+
+const payload_id_limit = 0x400;
+
+const payloads: [2][payload_id_limit]Payload = blk: {
+    var t: [2][payload_id_limit]Payload = .{ @splat(.unnamed), @splat(.unnamed) };
+    for (heap_catalogue.attribute_entries) |e| {
+        const space: heap_catalogue.Space = @fromBackingInt(e.row.space);
+        const at: usize = switch (space) {
+            .attribute => 0,
+            .opcode => 1,
+            else => continue,
+        };
+        if (e.row.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
+        const kind: heap_catalogue.ValueKind = @fromBackingInt(e.row.value);
+        t[at][e.row.id] = if (kind == .unknown or kind == .number) .classed else .read;
+    }
+    break :blk t;
+};
+
+fn recordPayloads(doc: *const Doc, heap: u32) [2]u64 {
+    const heaps = doc.get(.heap);
+    if (heap >= heaps.len) return .{ 0, 0 };
+    const h = heaps[heap];
+    const records = doc.get(.record);
+    const stop: usize = @intCast(@min(@as(u64, h.records_first) + h.records_count, records.len));
+    var sums: [2]u64 = .{ 0, 0 };
+    for (records[@min(h.records_first, stop)..stop]) |r| {
+        if (r.shape != @backingInt(rows.Shape.bytes)) continue;
+        const form: rows.Form = @bitCast(r.form);
+        switch (if (r.id < payload_id_limit) payloads[@intFromBool(form.opcode)][r.id] else .unnamed) {
+            .unnamed => sums[0] += r.extent,
+            .classed => sums[1] += r.extent,
+            .read => {},
+        }
+    }
+    return sums;
+}
+
 pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*const Doc, u32) [2]u64) error{OutOfMemory}![]rows.Coverage {
     const sections = doc.get(.section);
     const reach = reachesUndecoded();
     const out = try gpa.alloc(rows.Coverage, sections.len);
     for (sections, out, lengths, 0..) |s, *o, len, r| {
         const sums: [2]u64 = if (s.body_table == Table.file.id()) inner(doc, @intCast(r)) else .{ storedSum(doc, &reach, .undecoded, s.body_table, s.body, 0), storedSum(doc, &reach, .classed, s.body_table, s.body, 0) };
-        const undecoded: u32 = @intCast(@min(sums[0], len));
-        o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = undecoded, .classed = @intCast(@min(sums[1], len - undecoded)) };
+        const records: [2]u64 = if (s.body_table == Table.heap.id()) recordPayloads(doc, s.body) else .{ 0, 0 };
+        const undecoded: u32 = @intCast(@min(sums[0] + records[0], len));
+        o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = undecoded, .classed = @intCast(@min(sums[1] + records[1], len - undecoded)) };
     }
     return out;
 }

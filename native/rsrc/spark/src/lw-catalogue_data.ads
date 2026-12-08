@@ -4,7 +4,7 @@ package Lw.Catalogue_Data with
   Pure
 is
 
-   Pool_Len : constant := 48683;
+   Pool_Len : constant := 48793;
 
    subtype Pool_Block is Byte_Array (0 .. Pool_Len - 1);
 
@@ -619,7 +619,8 @@ is
      & "_LIST that is a property listlw_value_kindvalue_unknownvalue_numbervalue_flagval"
      & "ue_colorvalue_enumvalue_ordinalvalue_coordinatevalue_sizevalue_pointvalue_packed"
      & "_textvalue_rectvalue_f64value_oidvalue_textvalue_string_tablevalue_pathvalue_fla"
-     & "ttened";
+     & "ttenedvalue_wire_tablea number, or bytes: the compressed table of a wire's segme"
+     & "nts, which the wire derivation reads";
 
    Tag_Count : constant := 113;
 
@@ -1077,7 +1078,7 @@ is
       (449, 0, 1, 2, (16403, 8)),
       (450, 0, 1, 2, (16411, 8)),
       (451, 0, 1, 2, (16419, 8)),
-      (487, 0, 1, 2, (16427, 19)),
+      (487, 0, 17, 2, (16427, 19)),
       (501, 0, 11, 2, (16446, 9)),
       (502, 0, 11, 2, (16455, 9)),
       (503, 0, 11, 2, (16464, 11)),
@@ -3338,7 +3339,7 @@ is
       (24, 8, 0, (2053, 9), (2062, 51)),
       (25, 1, 0, (2113, 10), (2123, 54))];
 
-   Enum_Count : constant := 431;
+   Enum_Count : constant := 432;
 
    subtype Enum_Block is Enum_Value_Row_Array (0 .. Enum_Count - 1);
 
@@ -3682,6 +3683,7 @@ is
       ((48466, 13), (48640, 18), (48658, 0), 14, 0),
       ((48466, 13), (48658, 10), (48668, 0), 15, 0),
       ((48466, 13), (48668, 15), (48683, 0), 16, 0),
+      ((48466, 13), (48683, 16), (48699, 94), 17, 0),
       ((27253, 7), (27260, 11), (27271, 91), 0, 0),
       ((27362, 7), (27369, 14), (27383, 89), 1, 0),
       ((27472, 7), (27479, 9), (27488, 94), 2, 0),

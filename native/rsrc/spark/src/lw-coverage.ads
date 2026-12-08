@@ -28,12 +28,14 @@ is
      (Sections   : Section_Array;
       Opaques    : Opaque_Array;
       Heaps      : Heap_Array;
+      Records    : Record_Array;
       Pools      : Pool_Array;
       Types      : Type_Array;
       Heap_Types : Heap_Types_Array;
       Rows       : in out Coverage_Row_Array)
    with
-     Pre => Sections'First = 0 and then Opaques'First = 0 and then Heaps'First = 0 and then Pools'First = 0
+     Pre => Sections'First = 0 and then Opaques'First = 0 and then Heaps'First = 0 and then Records'First = 0
+       and then Pools'First = 0
        and then Types'First = 0 and then Heap_Types'First = 0 and then Rows'First = 0
        and then Sections'Length <= Rows'Length;
 

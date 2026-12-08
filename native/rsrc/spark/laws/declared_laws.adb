@@ -861,6 +861,70 @@ package body Declared_Laws is
       end loop;
    end Variant_Versions;
 
+   package Type_Rows is new Rows_Of (Type_Row, T_Type);
+
+   type Variant_String is (Text_String, Classed_String);
+
+   String_Code         : constant := 16#30#;
+   String_Length_Bytes : constant := 4;
+   Tab                 : constant := 16#09#;
+   Line_Feed           : constant := 16#0a#;
+   Carriage_Return     : constant := 16#0d#;
+   Printable_First     : constant := 16#20#;
+   Byte_Shift          : constant := 2 ** 8;
+
+   function Is_Text (P : Byte_View_Access; Len : U64; From : U64; To : U64) return Boolean is
+     (To <= Len
+      and then (for all K in From .. To - 1 => P (K) >= Printable_First or else P (K) in Tab | Line_Feed | Carriage_Return));
+
+   function Be32 (P : Byte_View_Access; At_Byte : U64) return U32 is
+     (((U32 (P (At_Byte)) * Byte_Shift + U32 (P (At_Byte + 1))) * Byte_Shift + U32 (P (At_Byte + 2))) * Byte_Shift
+      + U32 (P (At_Byte + 3)));
+
+   procedure Variant_Strings_Classed (C : in out Context) is
+      Nv, Np, Nt, Nw : U32;
+      V      : constant Variant_Rows.Row_Access := Variant_Rows.Get (C, Nv);
+      P      : constant Pool_Rows.Row_Access := Pool_Rows.Get (C, Np);
+      T      : constant Type_Rows.Row_Access := Type_Rows.Get (C, Nt);
+      W      : constant Word_Rows.Row_Access := Word_Rows.Get (C, Nw);
+      Len    : U64;
+      Bytes  : constant Byte_View_Access := Pool_View (C, Len);
+      Pool   : Type_Pool_Row;
+      Str    : Boolean;
+      Data   : Span;
+      Rest   : Span;
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         Str := False;
+         Data := V (I).Data;
+         Rest := V (I).Classed;
+         if V (I).Pool_Count = 1 then
+            Pool := P (Row_Index (V (I).Pool_First));
+            Str := Pool.Top_Count = 1
+              and then T (Row_Index (Pool.Types_First + W (Row_Index (Pool.Top_First)).Value)).Code = String_Code;
+         end if;
+         if Rest.Len = 0 then
+            if Str and then Data.Len >= String_Length_Bytes
+              and then not Is_Text (Bytes, Len, U64 (Data.First) + String_Length_Bytes, U64 (Data.First) + U64 (Data.Len))
+            then
+               Fail (C, T_Variant, U32 (I), "a string that is not text is not classed");
+            end if;
+            if Str then
+               Tally (C, U64 (Variant_String'Pos (Text_String)));
+            end if;
+         elsif not Str then
+            Fail (C, T_Variant, U32 (I), "classed bytes of a value that is not a string");
+         elsif Data.Len /= String_Length_Bytes or else Be32 (Bytes, U64 (Data.First)) /= Rest.Len
+           or else Rest.First /= Data.First + String_Length_Bytes
+           or else Is_Text (Bytes, Len, U64 (Rest.First), U64 (Rest.First) + U64 (Rest.Len))
+         then
+            Fail (C, T_Variant, U32 (I), "classed bytes that are not a string's after its length word, or are text");
+         else
+            Tally (C, U64 (Variant_String'Pos (Classed_String)));
+         end if;
+      end loop;
+   end Variant_Strings_Classed;
+
    procedure Variant_Type_Counts (C : in out Context) is
       Nv, Np : U32;
       V      : constant Variant_Rows.Row_Access := Variant_Rows.Get (C, Nv);

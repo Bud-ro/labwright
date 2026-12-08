@@ -5,7 +5,7 @@ pub const classes = pool.classes;
 pub const attributes = pool.attributes;
 
 pub const Role = enum(u8) { unknown, root, structure, frame, node, terminal, terminal_cluster, wire, decoration, pane, container, control, part };
-pub const ValueKind = enum(u16) { unknown, number, flag, color, @"enum", ordinal, coordinate, size, point, packed_text, rect, f64, oid, text, string_table, path, flattened };
+pub const ValueKind = enum(u16) { unknown, number, flag, color, @"enum", ordinal, coordinate, size, point, packed_text, rect, f64, oid, text, string_table, path, flattened, wire_table };
 pub const Space = enum(u16) { attribute, opcode, reference, list, token };
 
 fn class(comptime code: u16, comptime heap: u16, comptime role: Role, comptime standing: rows.Standing, comptime name: []const u8, comptime key: []const u8) pool.Entry(rows.Class) {
@@ -346,7 +346,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x1c1, .number, .inferred, "override"),
     attribute(.attribute, 0x1c2, .number, .inferred, "overflow"),
     attribute(.attribute, 0x1c3, .number, .inferred, "quantize"),
-    attribute(.attribute, 0x1e7, .number, .inferred, "compressedWireTable"),
+    attribute(.attribute, 0x1e7, .wire_table, .inferred, "compressedWireTable"),
     attribute(.attribute, 0x1f5, .f64, .inferred, "scaleDMin"),
     attribute(.attribute, 0x1f6, .f64, .inferred, "scaleDMax"),
     attribute(.attribute, 0x1f7, .f64, .inferred, "scaleDStart"),

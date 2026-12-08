@@ -397,8 +397,8 @@
 #define coverage_FIELDS(F, N, R, E, P) \
   F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
-  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding") \
-  F(lw_coverage, classed, LW_U32, 0, LW_NO_TABLE, "how many of those it classes without interpreting")
+  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE") \
+  F(lw_coverage, classed, LW_U32, 0, LW_NO_TABLE, "how many of those it classes without interpreting: fields of type LW_CLASSED, and the bytes of LW_RECORD_BYTES records whose attribute is of kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER")
 
 #define object_text_FIELDS(F, N, R, E, P) \
   F(lw_object_text, object, LW_ROW, 0, LW_T_OBJECT, "the object the text belongs to, after the rules that hand a text to the object it describes") \
@@ -511,9 +511,9 @@
   F(lw_digest, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   E(lw_digest, form, LW_U32, 0, LW_NO_TABLE, lw_digest_form, "lw_digest_form") \
   F(lw_digest, version, LW_U32, 0, LW_NO_TABLE, "the version word") \
-  F(lw_digest, digest, LW_SPAN, 0, LW_NO_TABLE, "the first 16-byte digest") \
-  F(lw_digest, second, LW_SPAN, 0, LW_NO_TABLE, "the second 16-byte digest; empty when the section holds one") \
-  F(lw_digest, third, LW_SPAN, 0, LW_NO_TABLE, "the third 16-byte digest; empty when the section holds fewer") \
+  F(lw_digest, digest, LW_CLASSED, 0, LW_NO_TABLE, "the first 16-byte digest, whose input is not known") \
+  F(lw_digest, second, LW_CLASSED, 0, LW_NO_TABLE, "the second 16-byte digest; empty when the section holds one") \
+  F(lw_digest, third, LW_CLASSED, 0, LW_NO_TABLE, "the third 16-byte digest; empty when the section holds fewer") \
   F(lw_digest, rest, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the third digest")
 
 #define version_FIELDS(F, N, R, E, P) \
@@ -549,14 +549,14 @@
   F(lw_save_record, unknown48, LW_U32, 0, LW_NO_TABLE, "role not known") \
   F(lw_save_record, unknown52, LW_SPAN, 0, LW_NO_TABLE, "16 bytes, role not known: a version-4 GUID or zeros in all but the records law save_record_guids counts as other") \
   F(lw_save_record, unknown80, LW_SPAN, 0, LW_NO_TABLE, "16 bytes like unknown52") \
-  F(lw_save_record, digest96, LW_SPAN, 0, LW_NO_TABLE, "the 16-byte digest at offset 96; empty when the record ends there") \
+  F(lw_save_record, digest96, LW_CLASSED, 0, LW_NO_TABLE, "the 16-byte digest at offset 96, whose input is not known; empty when the record ends there") \
   E(lw_save_record, tail_form, LW_U32, 0, LW_NO_TABLE, lw_save_tail, "lw_save_tail") \
   F(lw_save_record, unknown112, LW_U32, 0, LW_NO_TABLE, "the word at offset 112, role not known") \
   F(lw_save_record, unknown116, LW_U32, 0, LW_NO_TABLE, "the word at offset 116, role not known") \
   F(lw_save_record, unknown136, LW_U32, 0, LW_NO_TABLE, "the byte or word at offset 136, role not known") \
   F(lw_save_record, unknown140, LW_U32, 0, LW_NO_TABLE, "the word at offset 140, role not known") \
   F(lw_save_record, unknown120, LW_SPAN, 0, LW_NO_TABLE, "16 bytes like unknown52") \
-  F(lw_save_record, digest144, LW_SPAN, 0, LW_NO_TABLE, "the 16 bytes at offset 144: a digest whose input is not known, or zeros") \
+  F(lw_save_record, digest144, LW_CLASSED, 0, LW_NO_TABLE, "the 16 bytes at offset 144: a digest whose input is not known, or zeros") \
   F(lw_save_record, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows that digest, when it takes none of the tail forms")
 
 #define history_FIELDS(F, N, R, E, P) \
@@ -621,7 +621,7 @@
   F(lw_image, unknown44, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 44, role not known") \
   F(lw_image, unknown46, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 46 of a padded PNG form, role not known") \
   F(lw_image, head, LW_UNDECODED, 0, LW_NO_TABLE, "the bytes after the geometry of the header form") \
-  F(lw_image, pixels, LW_SPAN, 0, LW_NO_TABLE, "raster pixels") \
+  F(lw_image, pixels, LW_CLASSED, 0, LW_NO_TABLE, "raster pixels, whose channel order and row padding are not known") \
   F(lw_image, trailer, LW_UNDECODED, 0, LW_NO_TABLE, "what follows")
 
 #define picture_FIELDS(F, N, R, E, P) \
@@ -700,6 +700,7 @@
   R(lw_variant, pool, LW_T_TYPE_POOL, "its types and top-level list, one row") \
   F(lw_variant, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page: an attribute's name") \
   F(lw_variant, data, LW_SPAN, 0, LW_NO_TABLE, "the value of the top-level type, flattened by it") \
+  F(lw_variant, classed, LW_CLASSED, 0, LW_NO_TABLE, "a string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone") \
   R(lw_variant, attributes, LW_T_VARIANT, "its attributes")
 
 #define print_FIELDS(F, N, R, E, P) \
@@ -762,8 +763,8 @@
   F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
   F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "the parameters not read") \
   R(lw_metafile_record, words, LW_T_WORD, "the fixed fields of a bitmap record") \
-  F(lw_metafile_record, bitmap_info, LW_SPAN, 0, LW_NO_TABLE, "the DIB header and colour table of a bitmap record") \
-  F(lw_metafile_record, bits, LW_SPAN, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record")
+  F(lw_metafile_record, bitmap_info, LW_CLASSED, 0, LW_NO_TABLE, "the DIB header and colour table of a bitmap record, not read") \
+  F(lw_metafile_record, bits, LW_CLASSED, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record, not read")
 
 #define text_record_FIELDS(F, N, R, E, P) \
   F(lw_text_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -828,7 +829,7 @@ TABLE(code_import, lw_code_import, 12)
 TABLE(code_fixup, lw_code_fixup, 12)
 TABLE(tag_store, lw_tag_store, 36)
 TABLE(tag_entry, lw_tag_entry, 24)
-TABLE(variant, lw_variant, 40)
+TABLE(variant, lw_variant, 48)
 TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 36)
@@ -1227,6 +1228,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_value_kind, LW_VALUE_STRING_TABLE, "")
     VALUE(lw_value_kind, LW_VALUE_PATH, "")
     VALUE(lw_value_kind, LW_VALUE_FLATTENED, "")
+    VALUE(lw_value_kind, LW_VALUE_WIRE_TABLE, "a number, or bytes: the compressed table of a wire's segments, which the wire derivation reads")
 };
 
 __attribute__((visibility("hidden"))) const uint32_t lw_schema_enum_value_count = COUNT(lw_schema_enum_values);

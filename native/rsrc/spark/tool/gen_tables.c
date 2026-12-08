@@ -339,6 +339,50 @@ static int counted(const lw_field *f) {
   return f->type == LW_UNDECODED || f->type == LW_CLASSED || (f->type == LW_ROWS && f->refers < lw_table_count() && reaches[f->refers]);
 }
 
+enum { KEYS_PER_LINE = 6, NAMES_PER_LINE = 6, NAME_CHARS = 64 };
+
+static int is_value_kind(const uint8_t *pool, const lw_enum_value *e) {
+  static const char kind_type[] = "lw_value_kind";
+  return e->type.len == strlen(kind_type) && memcmp(pool + e->type.at, kind_type, e->type.len) == 0;
+}
+
+static void value_kind_name(FILE *out, const uint8_t *pool, const lw_enum_value *e) {
+  char name[NAME_CHARS];
+  snprintf(name, sizeof name, "%.*s", (int)e->name.len, (const char *)pool + e->name.at);
+  title(out, name);
+}
+
+static void value_kinds(FILE *out) {
+  size_t pool_len;
+  const uint8_t *pool = lw_pool(NULL, &pool_len);
+  uint32_t n = 0, na = 0;
+  const lw_enum_value *e = lw_rows(NULL, LW_T_ENUM, &n);
+  const lw_attribute *a = lw_rows(NULL, LW_T_ATTRIBUTE, &na);
+  fputs("\n   type Value_Kind is\n     (", out);
+  int names = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    if (!is_value_kind(pool, &e[i])) continue;
+    value_kind_name(out, pool, &e[i]);
+    fputs(++names % NAMES_PER_LINE ? ", " : ",\n      ", out);
+  }
+  fputs("No_Attribute);\n\n   function Attribute_Value (Key : U32) return Value_Kind is\n     (case Key is", out);
+  for (uint32_t i = 0; i < n; i++) {
+    if (!is_value_kind(pool, &e[i])) continue;
+    int keys = 0;
+    for (uint32_t k = 0; k < na; k++) {
+      if (a[k].value != e[i].value) continue;
+      fprintf(out, "%s16#%04X_%04X#", !keys ? "\n        when " : keys % KEYS_PER_LINE ? " | " : "\n          | ", (unsigned)a[k].space,
+              (unsigned)a[k].id);
+      keys++;
+    }
+    if (!keys) continue;
+    fputs(" => ", out);
+    value_kind_name(out, pool, &e[i]);
+    fputs(",", out);
+  }
+  fputs("\n        when others => No_Attribute);\n", out);
+}
+
 static void coverage_spec(FILE *out) {
   find_reach();
   fputs("with Lw.Rows; use Lw.Rows;\n\npackage Lw.Coverage_Fields with\n  Pure\nis\n\n"
@@ -374,7 +418,9 @@ static void coverage_spec(FILE *out) {
     table_name(out, t);
     fputs(")),", out);
   }
-  fputs("\n        when others => (Undecoded_Field, 0, T));\n\nend Lw.Coverage_Fields;\n", out);
+  fputs("\n        when others => (Undecoded_Field, 0, T));\n", out);
+  value_kinds(out);
+  fputs("\nend Lw.Coverage_Fields;\n", out);
 }
 
 enum { CODE_PAGE_LINE = 4096, PART_WORDS = 12288, WORD_CHARS = 3, RADIX_BITS = 6, BASE64_BITS = 6, BYTE_BITS = 8 };

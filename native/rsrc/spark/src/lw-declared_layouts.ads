@@ -163,7 +163,8 @@ is
    Variant_Pool_Slot : constant := 2;
    Variant_Name_Slot : constant := 3;
    Variant_Data_Slot : constant := 4;
-   Variant_Attributes_Slot : constant := 5;
+   Variant_Classed_Slot : constant := 5;
+   Variant_Attributes_Slot : constant := 6;
    Header_Rest_Slot  : constant := 21;
    Records_Slot      : constant := 22;
    Metafile_Rest_Slot : constant := 23;

@@ -315,7 +315,8 @@ begin
    Field (39, 2, "pool", X_39.Pool_First'Position, X_39.Pool_First'Size + X_39.Pool_Count'Size);
    Field (39, 3, "name", X_39.Name'Position, X_39.Name'Size);
    Field (39, 4, "data", X_39.Data'Position, X_39.Data'Size);
-   Field (39, 5, "attributes", X_39.Attributes_First'Position, X_39.Attributes_First'Size + X_39.Attributes_Count'Size);
+   Field (39, 5, "classed", X_39.Classed'Position, X_39.Classed'Size);
+   Field (39, 6, "attributes", X_39.Attributes_First'Position, X_39.Attributes_First'Size + X_39.Attributes_Count'Size);
    Size (40, X_40'Size);
    Field (40, 0, "section", X_40.Section'Position, X_40.Section'Size);
    Field (40, 1, "zero0", X_40.Zero0'Position, X_40.Zero0'Size);
