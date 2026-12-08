@@ -83,6 +83,11 @@ is
    Event_Registration : constant U32 := 16#17#;
    Auto_Ref : constant U32 := 16#07#;
    Dot_Net : constant U32 := 16#18#;
+   Visa : constant U32 := 16#0e#;
+   Ivi : constant U32 := 16#0f#;
+   User_Defined : constant U32 := 16#14#;
+   User_Defined_Tag : constant U32 := 16#15#;
+   User_Defined_Tag_Flattened : constant U32 := 16#1d#;
    Control_Flags_At : constant := 0;
    Control_Item_At : constant := 2;
    Control_Len : constant := 4;

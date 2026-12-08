@@ -83,6 +83,7 @@ pub const RefnumKind = enum(u16) {
     ivi = 0x000f,
     notifier = 0x0011,
     queue = 0x0012,
+    user_defined = 0x0014,
     user_defined_tag = 0x0015,
     event_registration = 0x0017,
     dot_net = 0x0018,
@@ -421,6 +422,7 @@ pub const Decoder = struct {
         }
         if (shape == .refnum and row.b == clients_present and row.a == @backingInt(RefnumKind.class_instance)) try d.className(&row);
         if (shape == .refnum) try d.refnumTail(&row);
+        if (shape == .tag) try d.tagVersion(&row);
         if (shape == .function) try d.functionTrailer(&row);
         row.extra_count = @intCast(d.b.word.items.len - row.extra_first);
         row.texts_count = @intCast(d.b.text.items.len - row.texts_first);
@@ -492,9 +494,43 @@ pub const Decoder = struct {
                 var k: usize = auto_ref.words_at;
                 while (k < block.len) : (k += word32_len) try d.word(be32(block, k));
             },
+            .visa, .ivi, .user_defined, .user_defined_tag, .user_defined_tag_flattened => |kind| {
+                const read = try d.tagRefnum(at, block, kind != .visa) orelse return;
+                row.rest = d.span(at + read, block.len - read);
+                return;
+            },
             else => return,
         }
         row.rest = d.span(at + block.len, 0);
+    }
+
+    fn paddedPascalEnd(block: []const u8, at: usize) ?usize {
+        if (at >= block.len) return null;
+        const end = at + pascalPadded(block[at]);
+        if (end > block.len or (end != at + 1 + block[at] and block[end - 1] != 0)) return null;
+        return end;
+    }
+
+    fn tagRefnum(d: *Decoder, at: usize, block: []const u8, library: bool) Error!?usize {
+        const name_end = paddedPascalEnd(block, 0) orelse return null;
+        if (name_end + count_len > block.len) return null;
+        const n: usize = be16(block, name_end);
+        const values = name_end + count_len;
+        const library_at = values + index_len * n;
+        const version_at = if (library) paddedPascalEnd(block, library_at) orelse return null else library_at;
+        if (version_at + word32_len > block.len) return null;
+        try d.b.text.append(gpa, .{ .text = d.span(at + 1, block[0]) });
+        if (library) try d.b.text.append(gpa, .{ .text = d.span(at + library_at + 1, block[library_at]) });
+        for (0..n) |i| try d.word(be16(block, values + index_len * i));
+        try d.word(be32(block, version_at));
+        return version_at + word32_len;
+    }
+
+    fn tagVersion(d: *Decoder, row: *Type) error{OutOfMemory}!void {
+        if (row.rest.len < word32_len) return;
+        const at = row.rest.at - d.base;
+        try d.word(be32(d.data, at));
+        row.rest = d.span(at + word32_len, row.rest.len - word32_len);
     }
 
     fn className(d: *Decoder, row: *Type) error{OutOfMemory}!void {
@@ -655,6 +691,20 @@ fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const rows.Text
             try word8(out, extra[0], t.extra_first);
             try out.append(gpa, @intCast(n));
             for (extra[1..], t.extra_first + 1..) |w, i| try word32(out, w, i);
+            return;
+        },
+        .visa, .ivi, .user_defined, .user_defined_tag, .user_defined_tag_flattened => |kind| {
+            const library = kind != .visa;
+            if (extra.len == 0 and texts.len == 0) return;
+            if (extra.len == 0 or extra.len - 1 > std.math.maxInt(u16) or texts.len != @as(usize, if (library) 2 else 1)) return error.Invalid;
+            try paddedPascalRow(v, out, texts[0], t.texts_first);
+            try put16(out, @intCast(extra.len - 1));
+            for (extra[0 .. extra.len - 1], t.extra_first..) |w, i| {
+                if (w.value > std.math.maxInt(u16)) return error.Invalid;
+                try word16(out, w, i);
+            }
+            if (library) try paddedPascalRow(v, out, texts[1], t.texts_first + 1);
+            try word32(out, extra[extra.len - 1], t.extra_first + extra.len - 1);
             return;
         },
         else => {},
@@ -910,6 +960,10 @@ pub fn encodeDescriptor(v: *const View, out: *Out, row: u32, grammar: Grammar, d
     switch (@as(Shape, @fromBackingInt(t.shape))) {
         .function => try encodeTrailer(out, t, v.words[t.extra_first..][0..t.extra_count]),
         .refnum => if (t.c != 0) return error.Invalid,
+        .tag => {
+            if (t.c != 0 or t.extra_count > 1 or @as(u64, t.extra_first) + t.extra_count > v.words.len) return error.Invalid;
+            if (t.extra_count == 1) try word32(out, v.words[t.extra_first], t.extra_first);
+        },
         else => if (t.c != 0 or t.extra_count != 0) return error.Invalid,
     }
     try out.appendSlice(gpa, v.bytesOf(t.rest));
@@ -958,6 +1012,11 @@ fn countedRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMe
     try put32(out, x.text.len);
     try out.appendSlice(gpa, v.bytesOf(x.text));
     try out.mark(.text, @intCast(row), s);
+}
+
+fn paddedPascalRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMemory}!void {
+    try pascalRow(v, out, x, row);
+    if ((1 + x.text.len) & 1 != 0) try out.append(gpa, 0);
 }
 
 pub fn encodeRun(v: *const View, out: *Out, first: u32, count: u32, grammar: Grammar) error{ OutOfMemory, Invalid }!void {

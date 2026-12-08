@@ -10,6 +10,7 @@ with Lw.Types;     use Lw.Types;
 with Lw.Maps;      use Lw.Maps;
 with Lw.Heap_Format;
 with Ada.Strings.Fixed;
+with Lw.Table_Rows;
 with System;
 with Edit_Laws;
 with Declared_Laws;
@@ -371,6 +372,10 @@ package body Stored_Laws is
       end loop;
    end Refnum_Tails;
 
+   function Tag_Refnum (Kind : U32) return Boolean is
+     (Kind = Visa or else Kind = Ivi or else Kind = User_Defined or else Kind = User_Defined_Tag
+      or else Kind = User_Defined_Tag_Flattened);
+
    procedure Refnum_Tail_Values (C : in out Context) is
       N, Nw : U32;
       T     : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
@@ -381,7 +386,8 @@ package body Stored_Laws is
       for K in 0 .. Last (N) loop
          if Shape_Is (T (K), Refnum) and then T (K).Extra_Count /= 0 then
             First := Row_Index (T (K).Extra_First);
-            Value := (if T (K).A /= Refnum_Value (Lv_Object_Control) then U64 (W (First).Value)
+            Value := (if Tag_Refnum (T (K).A) then 0
+                      elsif T (K).A /= Refnum_Value (Lv_Object_Control) then U64 (W (First).Value)
                       elsif T (K).Extra_Count > Item_Ident_At then U64 (W (First + Item_Ident_At).Value)
                       else 0);
             Tally (C, U64 (T (K).A) * Value_Shift + Value);
@@ -433,6 +439,44 @@ package body Stored_Laws is
          end if;
       end loop;
    end Dot_Net_Auto_Ref_Tails;
+
+   package Save_Rows is new Rows_Of (Lw.Table_Rows.Save_Record_Row, T_Save_Record);
+
+   Code_Shift  : constant := 2 ** 16;
+   Tag_Code    : constant := 16#37#;
+   Refnum_Code : constant := 16#70#;
+
+   procedure Tag_Versions (C : in out Context) is
+      N, Nw, Ns : U32;
+      T         : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+      W         : constant Words.Row_Access := Words.Get (C, Nw);
+      Saves     : constant Save_Rows.Row_Access := Save_Rows.Get (C, Ns);
+      Is_Refnum : Boolean;
+      Texts     : U32;
+      Version   : U32;
+   begin
+      for K in 0 .. Last (N) loop
+         Is_Refnum := Shape_Is (T (K), Refnum) and then Tag_Refnum (T (K).A);
+         if Is_Refnum or else Shape_Is (T (K), Tag) then
+            Texts := (if not Is_Refnum then 0 elsif T (K).A = Visa then 1 else 2);
+            if T (K).Extra_Count = 0 or else T (K).Texts_Count /= Texts or else Ns = 0 then
+               Fail (C, T_Type, U32 (K), Img (U64 (T (K).Extra_Count)) & " words and" & Img (U64 (T (K).Texts_Count))
+                     & " texts read");
+            else
+               Version := W (Row_Index (T (K).Extra_First + T (K).Extra_Count - 1)).Value;
+               if Version /= Saves (0).Version then
+                  Fail (C, T_Type, U32 (K), "version " & Hex (U64 (Version)) & ", the save record's "
+                        & Hex (U64 (Saves (0).Version)));
+               end if;
+               if Is_Refnum then
+                  Tally (C, Refnum_Code * Code_Shift + U64 (T (K).A) * Refnum_Kind_Shift + U64 (T (K).Extra_Count - 1));
+               else
+                  Tally (C, Tag_Code * Code_Shift);
+               end if;
+            end if;
+         end if;
+      end loop;
+   end Tag_Versions;
 
    procedure Type_Shapes (C : in out Context) is
       N : U32;
@@ -815,10 +859,17 @@ package body Stored_Laws is
        Needs => Tables ([T_Type]), Check => Refnum_Tails'Access, Key => Hex_Key, Pins => S (Pins_Refnum_Tails),
        others => <>),
       (Name => S ("refnum_tail_values"),
-       Statement => S ("the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference, event registration, dot_net or auto_ref refnum, or for a control the four characters that name its item, 0 for none, equal the pinned table"),
+       Statement => S ("the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference, event registration, dot_net or auto_ref refnum, or for a control the four characters that name its item, 0 for none and for a tag refnum, equal the pinned table"),
        Needs => Tables ([T_Type, T_Word]), Check => Refnum_Tail_Values'Access, Key => Hex_Key,
-       Pins => S ("0x700000001=140;0x800000000=22160;0x84c565843=19;0x1700000000=1141;0x1800000001=175"
+       Pins => S ("0x700000001=140;0x800000000=22160;0x84c565843=19;0xe00000000=241;0xf00000000=200"
+                  & ";0x1400000000=67;0x1500000000=443;0x1700000000=1141;0x1800000001=175;0x1d00000000=212"
                   & ";0x1e00000000=10174;0x2000000000=2697;0x2000000001=1"),
+       others => <>),
+      (Name => S ("tag_versions"),
+       Statement => S ("every refnum of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened is read to its name, a count and that many half-words, but for visa a library name, and a word, and every type of the tag shape to a word after its kind; that word equals the version of the save record of its document; the refnums by code, kind and number of half-words, and the tag types by code, equal the pinned table"),
+       Needs => Tables ([T_Type, T_Word, T_Save_Record]), Check => Tag_Versions'Access, Key => Hex_Key,
+       Pins => S ("0x370000=616;0x700e00=107;0x700e01=134;0x700f00=108;0x700f01=92;0x701400=67;0x701500=129"
+                  & ";0x701501=314;0x701d00=55;0x701d01=157"),
        others => <>),
       (Name => S ("dot_net_auto_ref_tails"),
        Statement => S ("every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more; those refnums by kind, in the upper bits, and by their number of texts or entries equal the pinned table"),

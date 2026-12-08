@@ -227,7 +227,7 @@ enum LwTypeShape {
   /// A: the flavour, key of LW_T_MEASURE_FLAVOUR.
   typeMeasure(7),
 
-  /// A: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more. rest: what follows when it is not read.
+  /// A: the kind, key of LW_T_REFNUM_KIND. b: 1 when a client list is present. words: type index of each client. texts: the qualified name of the class, for a class instance; the parts of the item's name, for a control; the type name, for a dot_net refnum; the name and, but for visa, the library name, for a tag refnum, one of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened. extra, by kind, when what follows is read: a control's flag half-word and item half-word, then, when the item half-word is not 0, the four characters that name the item; the byte after a class instance's name or a data value reference's client list; an event registration's half-word before its count, then per event a half-word, a word and a half-word; the word before a dot_net refnum's counted type name; an auto_ref refnum's lead byte, then the big-endian words after its count byte, five per entry and two more; a tag refnum's counted half-words, then the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows when it is not read, and what follows a tag refnum's version.
   typeRefnum(8),
 
   /// A: type index of the target.
@@ -239,7 +239,7 @@ enum LwTypeShape {
   /// A: the id.
   typePoly(11),
 
-  /// A: the kind. b: the four bytes before it, whose meaning is not known. rest.
+  /// A: the kind. b: the four bytes before it, whose meaning is not known. extra: the big-endian word after the kind, when the body holds one: the version of the LabVIEW that saved the document, as lw_save_record.version. rest: what follows it.
   typeTag(12),
 
   /// Rest: the whole body.

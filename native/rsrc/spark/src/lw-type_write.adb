@@ -265,6 +265,71 @@ package body Lw.Type_Write is
       end loop;
    end Encode_Auto_Ref;
 
+   procedure Padded_Pascal_Row
+     (Texts : Text_Array; Row : Big; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
+   with
+     Pre  => Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks) and then Row in Texts'Range,
+     Post => Sound (S, Marks)
+   is
+   begin
+      Pascal_Row (Texts, Row, Pool, Base, Target, Marks, S);
+      if Texts (Row).Content.Len mod 2 = 0 then
+         Put (Target, S, 0);
+      end if;
+   end Padded_Pascal_Row;
+
+   procedure Encode_Tag_Refnum
+     (Words : Word_Array; Texts : Text_Array; T : Type_Row; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
+   with
+     Pre  => Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks)
+       and then Big (T.Texts_First) + Big (T.Texts_Count) <= Texts'Length
+       and then Big (T.Extra_First) + Big (T.Extra_Count) <= Words'Length,
+     Post => Sound (S, Marks)
+   is
+      First   : constant Big := Big (T.Extra_First);
+      Count   : constant Big := Big (T.Extra_Count);
+      Library : constant Boolean := T.A /= Visa;
+   begin
+      if Count = 0 and then T.Texts_Count = 0 then
+         return;
+      end if;
+      if Count = 0 or else Count - 1 > Big (U16'Last) or else T.Texts_Count /= (if Library then 2 else 1) then
+         S.Ok := False;
+         return;
+      end if;
+      Padded_Pascal_Row (Texts, Big (T.Texts_First), Pool, Base, Target, Marks, S);
+      Put16 (Target, S, U32 (Count - 1));
+      for K in First .. First + Count - 2 loop
+         pragma Loop_Invariant (Sound (S, Marks));
+         if Words (K).Value > U32 (U16'Last) then
+            S.Ok := False;
+            return;
+         end if;
+         Word_Row (Words, K, False, Base, Target, Marks, S);
+      end loop;
+      if Library then
+         Padded_Pascal_Row (Texts, Big (T.Texts_First) + 1, Pool, Base, Target, Marks, S);
+      end if;
+      Word_Row (Words, First + Count - 1, True, Base, Target, Marks, S);
+   end Encode_Tag_Refnum;
+
+   procedure Encode_Tag_Version
+     (Words : Word_Array; T : Type_Row; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
+   with
+     Pre  => Words'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks)
+   is
+   begin
+      if T.Extra_Count > 1 or else Big (T.Extra_First) + Big (T.Extra_Count) > Words'Length then
+         S.Ok := False;
+      elsif T.Extra_Count = 1 then
+         Word_Row (Words, Big (T.Extra_First), True, Base, Target, Marks, S);
+      end if;
+   end Encode_Tag_Version;
+
    procedure Encode_Refnum_Tail
      (Words : Word_Array; Texts : Text_Array; T : Type_Row; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
       Marks : in out Extent_Array; S : in out Sink)
@@ -340,6 +405,11 @@ package body Lw.Type_Write is
       elsif T.A = Auto_Ref then
          Encode_Auto_Ref (Words, T, Base, Target, Marks, S);
          return;
+      elsif T.A = Visa or else T.A = Ivi or else T.A = User_Defined or else T.A = User_Defined_Tag
+        or else T.A = User_Defined_Tag_Flattened
+      then
+         Encode_Tag_Refnum (Words, Texts, T, Pool, Base, Target, Marks, S);
+         return;
       end if;
       if T.Texts_Count /= 0 then
          Class_Name (Texts, Big (T.Texts_First), Big (T.Texts_Count), Pool, Base, Target, Marks, S);
@@ -393,7 +463,8 @@ package body Lw.Type_Write is
          return;
       end if;
       if (T.C /= 0 and then Shape_Code /= Code (Func))
-        or else (T.Extra_Count /= 0 and then Shape_Code /= Code (Func) and then Shape_Code /= Code (Refnum))
+        or else (T.Extra_Count /= 0 and then Shape_Code /= Code (Func) and then Shape_Code /= Code (Refnum)
+                 and then Shape_Code /= Code (Tag))
       then
          S.Ok := False;
          return;
@@ -422,6 +493,7 @@ package body Lw.Type_Write is
          when Tag =>
             Put32 (Target, S, T.B);
             Put16 (Target, S, T.A);
+            Encode_Tag_Version (Words, T, Base, Target, Marks, S);
          when Array_Shape =>
             Put16 (Target, S, T.Words_Count);
             for I in Big (T.Words_First) .. Big (T.Words_First) + Big (T.Words_Count) - 1 loop

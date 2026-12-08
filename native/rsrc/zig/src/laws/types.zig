@@ -344,7 +344,7 @@ fn refnumTailValues(ctx: *Ctx) void {
     for (ctx.rows(.type)) |t| {
         if (t.shape != c.LW_TYPE_REFNUM or t.extra_count == 0) continue;
         const extra = words[t.extra_first..][0..t.extra_count];
-        const value: u64 = if (t.a != control_kind) extra[0].value else if (extra.len > item_ident_at) extra[item_ident_at].value else 0;
+        const value: u64 = if (std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null) 0 else if (t.a != control_kind) extra[0].value else if (extra.len > item_ident_at) extra[item_ident_at].value else 0;
         ctx.count(@as(u64, t.a) << value_shift | value, 1);
     }
 }
@@ -384,6 +384,29 @@ fn dotNetAutoRefTails(ctx: *Ctx) void {
         const n = (extra.len - auto_ref_bare) / auto_ref_entry_words;
         if (!autoRefIdsKnown(extra, n)) ctx.fail(.type, @intCast(i), "{d} entries of other first words", .{n});
         ctx.count(@as(u64, t.a) << refnum_kind_shift | n, 1);
+    }
+}
+
+const tag_refnum_kinds = [_]u32{ 0x0e, 0x0f, 0x14, 0x15, 0x1d };
+const visa_kind = 0x0e;
+const code_shift = 16;
+const tag_code = 0x37;
+const refnum_code = 0x70;
+
+fn tagVersions(ctx: *Ctx) void {
+    const words = ctx.rows(.word);
+    const saves = ctx.rows(.save_record);
+    for (ctx.rows(.type), 0..) |t, i| {
+        const refnum = t.shape == c.LW_TYPE_REFNUM and std.mem.indexOfScalar(u32, &tag_refnum_kinds, t.a) != null;
+        if (!refnum and t.shape != c.LW_TYPE_TAG) continue;
+        const texts: u32 = if (!refnum) 0 else if (t.a == visa_kind) 1 else 2;
+        if (t.extra_count == 0 or t.texts_count != texts or saves.len == 0) {
+            ctx.fail(.type, @intCast(i), "{d} words and {d} texts read", .{ t.extra_count, t.texts_count });
+            continue;
+        }
+        const version = words[t.extra_first + t.extra_count - 1].value;
+        if (version != saves[0].version) ctx.fail(.type, @intCast(i), "version 0x{x:0>8}, the save record's 0x{x:0>8}", .{ version, saves[0].version });
+        if (refnum) ctx.count(refnum_code << code_shift | @as(u64, t.a) << refnum_kind_shift | (t.extra_count - 1), 1) else ctx.count(tag_code << code_shift, 1);
     }
 }
 
@@ -578,19 +601,19 @@ pub const laws = [_]law.Law{
         .{ .key = "0x801", .count = 22179 },
         .{ .key = "0x802", .count = 15 },
         .{ .key = "0x900", .count = 163 },
-        .{ .key = "0xe02", .count = 241 },
-        .{ .key = "0xf02", .count = 200 },
+        .{ .key = "0xe01", .count = 241 },
+        .{ .key = "0xf01", .count = 200 },
         .{ .key = "0x1000", .count = 5 },
         .{ .key = "0x1100", .count = 604 },
         .{ .key = "0x1200", .count = 1687 },
-        .{ .key = "0x1402", .count = 67 },
-        .{ .key = "0x1502", .count = 443 },
+        .{ .key = "0x1401", .count = 67 },
+        .{ .key = "0x1501", .count = 443 },
         .{ .key = "0x1701", .count = 1141 },
         .{ .key = "0x1801", .count = 175 },
         .{ .key = "0x1900", .count = 5094 },
         .{ .key = "0x1902", .count = 2 },
         .{ .key = "0x1b02", .count = 10 },
-        .{ .key = "0x1d02", .count = 212 },
+        .{ .key = "0x1d01", .count = 212 },
         .{ .key = "0x1e00", .count = 10094 },
         .{ .key = "0x1e01", .count = 10174 },
         .{ .key = "0x1e02", .count = 3 },
@@ -603,12 +626,17 @@ pub const laws = [_]law.Law{
         .{ .key = "0x2600", .count = 1 },
         .{ .key = "0x2702", .count = 14 },
     } },
-    .{ .name = "refnum_tail_values", .statement = "the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference, event registration, dot_net or auto_ref refnum, or for a control the four characters that name its item, 0 for none, equal the pinned table", .needs = &.{ .type, .word }, .check = refnumTailValues, .key = .hex, .pins = &.{
+    .{ .name = "refnum_tail_values", .statement = "the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference, event registration, dot_net or auto_ref refnum, or for a control the four characters that name its item, 0 for none and for a tag refnum, equal the pinned table", .needs = &.{ .type, .word }, .check = refnumTailValues, .key = .hex, .pins = &.{
         .{ .key = "0x700000001", .count = 140 },
         .{ .key = "0x800000000", .count = 22160 },
         .{ .key = "0x84c565843", .count = 19 },
+        .{ .key = "0xe00000000", .count = 241 },
+        .{ .key = "0xf00000000", .count = 200 },
+        .{ .key = "0x1400000000", .count = 67 },
+        .{ .key = "0x1500000000", .count = 443 },
         .{ .key = "0x1700000000", .count = 1141 },
         .{ .key = "0x1800000001", .count = 175 },
+        .{ .key = "0x1d00000000", .count = 212 },
         .{ .key = "0x1e00000000", .count = 10174 },
         .{ .key = "0x2000000000", .count = 2697 },
         .{ .key = "0x2000000001", .count = 1 },
@@ -617,6 +645,18 @@ pub const laws = [_]law.Law{
         .{ .key = "0x702", .count = 81 },
         .{ .key = "0x703", .count = 59 },
         .{ .key = "0x1801", .count = 175 },
+    } },
+    .{ .name = "tag_versions", .statement = "every refnum of kind visa, ivi, user_defined, user_defined_tag or user_defined_tag_flattened is read to its name, a count and that many half-words, but for visa a library name, and a word, and every type of the tag shape to a word after its kind; that word equals the version of the save record of its document; the refnums by code, kind and number of half-words, and the tag types by code, equal the pinned table", .needs = &.{ .type, .word, .save_record }, .check = tagVersions, .key = .hex, .pins = &.{
+        .{ .key = "0x370000", .count = 616 },
+        .{ .key = "0x700e00", .count = 107 },
+        .{ .key = "0x700e01", .count = 134 },
+        .{ .key = "0x700f00", .count = 108 },
+        .{ .key = "0x700f01", .count = 92 },
+        .{ .key = "0x701400", .count = 67 },
+        .{ .key = "0x701500", .count = 129 },
+        .{ .key = "0x701501", .count = 314 },
+        .{ .key = "0x701d00", .count = 55 },
+        .{ .key = "0x701d01", .count = 157 },
     } },
     .{ .name = "refnum_kinds_catalogued", .statement = "every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavour }, .check = refnumKindsCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },

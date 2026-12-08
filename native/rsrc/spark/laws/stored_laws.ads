@@ -44,7 +44,7 @@ package Stored_Laws is
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=199;deviation=40750;word=5625804;text=487099;heap=20134" &
+     "file=10217;section=392511;opaque=199;deviation=40750;word=5628280;text=489184;heap=20134" &
      ";record=44892355;item=6336382;type_pool=34548;type=777070;type_map=10818;type_map_entry=567037" &
      ";heap_types=10147;data_space=5530;data_slot=64432;link_list=35969;link=107371;link_part=1176639" &
      ";text_block=19072;number_block=88552;number_record=432175;digest=23460;version=32029" &
@@ -75,9 +75,9 @@ package Stored_Laws is
      ";0xd0000a=712;0xe00008=3;0xe20008=1;0xe8000b=308;0xea000b=87;0xf00004=3;0xf80005=18;0xf90005=53" &
      ";0x1000006=3;0x1020006=8;0x1080010=3496;0x1100014=8693;0x118001c=417";
    Pins_Refnum_Tails : constant String :=
-     "0x0=35;0x100=5723;0x200=189;0x400=1173;0x500=108;0x701=140;0x801=22179;0x802=15;0x900=163;0xe02=241" &
-     ";0xf02=200;0x1000=5;0x1100=604;0x1200=1687;0x1402=67;0x1502=443;0x1701=1141;0x1801=175;0x1900=5094" &
-     ";0x1902=2;0x1b02=10;0x1d02=212;0x1e00=10094;0x1e01=10174;0x1e02=3;0x2000=14;0x2001=2698;0x2100=61" &
+     "0x0=35;0x100=5723;0x200=189;0x400=1173;0x500=108;0x701=140;0x801=22179;0x802=15;0x900=163;0xe01=241" &
+     ";0xf01=200;0x1000=5;0x1100=604;0x1200=1687;0x1401=67;0x1501=443;0x1701=1141;0x1801=175;0x1900=5094" &
+     ";0x1902=2;0x1b02=10;0x1d01=212;0x1e00=10094;0x1e01=10174;0x1e02=3;0x2000=14;0x2001=2698;0x2100=61" &
      ";0x2200=153;0x2300=24;0x2500=3;0x2600=1;0x2702=14";
    Pins_Type_Index_Counts : constant String :=
      "0x1a01=13;0x1a02=1;0x1a03=3;0x1a04=15;0x1b02=1;0x7402=141";

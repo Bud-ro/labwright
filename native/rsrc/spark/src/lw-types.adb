@@ -374,9 +374,27 @@ package body Lw.Types is
       Read := True;
    end Auto_Ref_Tail;
 
-   procedure Refnum_Tail
-     (Data : Byte_Array; Base : Big; Kind : U32; From, Upto : Big; Words : in out Word_Array; Texts : in out Text_Array;
-      Counts : in out Tables; Read : out Boolean; State : in out Status)
+   function Padded_Pascal_End (Data : Byte_Array; At_Offset, Upto : Big) return Big with
+     Pre  => Data'First = 0 and then At_Offset >= 0 and then Upto in 0 .. Data'Length,
+     Post => Padded_Pascal_End'Result >= -1
+       and then (if Padded_Pascal_End'Result >= 0 then At_Offset < Upto
+                 and then Padded_Pascal_End'Result in At_Offset + 1 + Big (Data (At_Offset)) .. Upto)
+   is
+      Last : Big;
+   begin
+      if At_Offset >= Upto then
+         return -1;
+      end if;
+      Last := At_Offset + Pascal_Padded (Big (Data (At_Offset)));
+      if Last > Upto or else (Last /= At_Offset + 1 + Big (Data (At_Offset)) and then Data (Last - 1) /= 0) then
+         return -1;
+      end if;
+      return Last;
+   end Padded_Pascal_End;
+
+   procedure Tag_Refnum_Tail
+     (Data : Byte_Array; Base : Big; From, Upto : Big; Library : Boolean; Words : in out Word_Array;
+      Texts : in out Text_Array; Counts : in out Tables; Read : out Boolean; Stop : out Big; State : in out Status)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
        and then Data'Length <= U32_Last - Base and then From >= 0 and then Upto in From .. Data'Length
@@ -384,7 +402,55 @@ package body Lw.Types is
      Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length
        and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
        and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Word_Count >= Counts'Old.Word_Count
-       and then Counts.Text_Count >= Counts'Old.Text_Count
+       and then Counts.Text_Count >= Counts'Old.Text_Count and then Stop in From .. Upto
+   is
+      Name_End   : constant Big := Padded_Pascal_End (Data, From, Upto);
+      N          : Big;
+      Values     : Big;
+      Library_At : Big;
+      Version_At : Big;
+   begin
+      Read := False;
+      Stop := Upto;
+      if Name_End < 0 or else Name_End + Count_Len > Upto then
+         return;
+      end if;
+      N := Big (Be16 (Data, Name_End));
+      Values := Name_End + Count_Len;
+      Library_At := Values + Index_Len * N;
+      Version_At := (if Library then Padded_Pascal_End (Data, Library_At, Upto) else Library_At);
+      if Version_At < 0 or else Version_At + Word32_Len > Upto then
+         return;
+      end if;
+      Add_Text (Base, From + 1, Big (Data (From)), Texts, Counts, State);
+      if Library then
+         Add_Text (Base, Library_At + 1, Big (Data (Library_At)), Texts, Counts, State);
+      end if;
+      for I in 0 .. N - 1 loop
+         pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
+         pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
+                                and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
+         Add_Word (Words, Counts, U32 (Be16 (Data, Values + Index_Len * I)), State);
+      end loop;
+      Add_Word (Words, Counts, Be32 (Data, Version_At), State);
+      Stop := Version_At + Word32_Len;
+      Read := True;
+   end Tag_Refnum_Tail;
+
+   procedure Refnum_Tail
+     (Data : Byte_Array; Base : Big; Kind : U32; From, Upto : Big; Words : in out Word_Array; Texts : in out Text_Array;
+      Counts : in out Tables; Read : out Boolean; Stop : out Big; State : in out Status)
+   with
+     Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
+       and then Data'Length <= U32_Last - Base and then From >= 0 and then Upto in From .. Data'Length
+       and then Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length,
+     Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Word_Count >= Counts'Old.Word_Count
+       and then Counts.Text_Count >= Counts'Old.Text_Count and then Stop in From .. Upto
    is
       Len   : constant Big := Upto - From;
       Item  : U32;
@@ -394,7 +460,14 @@ package body Lw.Types is
       Fault : Boolean;
    begin
       Read := False;
+      Stop := Upto;
       if Len = 0 then
+         return;
+      end if;
+      if Kind = Visa or else Kind = Ivi or else Kind = User_Defined or else Kind = User_Defined_Tag
+        or else Kind = User_Defined_Tag_Flattened
+      then
+         Tag_Refnum_Tail (Data, Base, From, Upto, Kind /= Visa, Words, Texts, Counts, Read, Stop, State);
          return;
       end if;
       if Kind = Refnum_Value (Lv_Object_Control) then
@@ -761,6 +834,7 @@ package body Lw.Types is
       Consumed  : Big;
       Width     : Big;
       Read      : Boolean;
+      Read_To   : Big;
    begin
       Row_Index := 0;
       Fault := True;
@@ -817,10 +891,14 @@ package body Lw.Types is
                Rest_At := Rest_At + Consumed;
             end if;
             if S = Refnum then
-               Refnum_Tail (Data, Base, Row.A, Rest_At, Rest_End, Words, Texts, Counts, Read, State);
+               Refnum_Tail (Data, Base, Row.A, Rest_At, Rest_End, Words, Texts, Counts, Read, Read_To, State);
                if Read then
-                  Rest_At := Rest_End;
+                  Rest_At := Read_To;
                end if;
+            end if;
+            if S = Tag and then Rest_End - Rest_At >= Word32_Len then
+               Add_Word (Words, Counts, Be32 (Data, Rest_At), State);
+               Rest_At := Rest_At + Word32_Len;
             end if;
             if S = Func then
                Function_Trailer
