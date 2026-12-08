@@ -730,6 +730,7 @@ package body Lw.Catalogue is
       Attribute (Attribute_Space, 16#163#, Value_Rect, Inferred, "totalBounds");
       Attribute (Attribute_Space, 16#164#, Value_Rect, Inferred, "srcRect");
       Attribute (Attribute_Space, 16#17B#, Value_Number, Inferred, "annexDDOFlag");
+      Attribute (Attribute_Space, 16#17C#, Value_Unknown, Shape_Only, "xcontrolVariant");
       Attribute (Attribute_Space, 16#1B2#, Value_Ordinal, Inferred, "cellPosRow");
       Attribute (Attribute_Space, 16#1B3#, Value_Ordinal, Inferred, "cellPosCol");
       Attribute (Attribute_Space, 16#1B8#, Value_Number, Inferred, "flags");

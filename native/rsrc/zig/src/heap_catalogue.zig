@@ -340,6 +340,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x163, .rect, .inferred, "totalBounds"),
     attribute(.attribute, 0x164, .rect, .inferred, "srcRect"),
     attribute(.attribute, 0x17b, .number, .inferred, "annexDDOFlag"),
+    attribute(.attribute, 0x17c, .unknown, .shape_only, "xcontrolVariant"),
     attribute(.attribute, 0x1b2, .ordinal, .inferred, "cellPosRow"),
     attribute(.attribute, 0x1b3, .ordinal, .inferred, "cellPosCol"),
     attribute(.attribute, 0x1b8, .number, .inferred, "flags"),

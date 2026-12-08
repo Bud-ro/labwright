@@ -860,6 +860,31 @@ package body Derived_Laws is
       end if;
    end Ring_Value_Lists_In_Rings;
 
+   function Is_Bytes_Attribute (R : Record_Row; Id : U32) return Boolean is
+     (R.Shape = Code (Counted) and then Is_Attribute (R, Id));
+
+   function Owned_Bytes_Attributes (C : Context; Heap : U8; Class : U16; Id : U32) return U32 is
+      N     : U32;
+      O     : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr    : U32;
+      R     : constant Records.Row_Access := Records.Get (C, Nr);
+      It    : Own_Records;
+      K     : U32;
+      Owned : U32 := 0;
+   begin
+      for I in 0 .. Last (N) loop
+         if O (I).Heap = Heap and then O (I).Class_Code = Class then
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if Is_Bytes_Attribute (R (Row_Index (K)), Id) then
+                  Owned := Owned + 1;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      return Owned;
+   end Owned_Bytes_Attributes;
+
    Ole_Compound_File       : constant := 16#117#;
    Ole_Signature           : constant String :=
      Character'Val (16#D0#) & Character'Val (16#CF#) & Character'Val (16#11#) & Character'Val (16#E0#)
@@ -867,21 +892,14 @@ package body Derived_Laws is
    Ole_Sector              : constant := 512;
    Automation_Refnum_Class : constant := 16#af#;
 
-   function Is_Ole_Compound_File (R : Record_Row) return Boolean is
-     (R.Shape = Code (Counted) and then Is_Attribute (R, Ole_Compound_File));
-
    procedure Ole_Compound_Files (C : in out Context) is
-      N     : U32;
-      O     : constant Objects.Row_Access := Objects.Get (C, N);
       Nr    : U32;
       R     : constant Records.Row_Access := Records.Get (C, Nr);
-      It    : Own_Records;
-      K     : U32;
       Files : U32 := 0;
-      Owned : U32 := 0;
+      Owned : U32;
    begin
       for I in 0 .. Last (Nr) loop
-         if Is_Ole_Compound_File (R (I)) then
+         if Is_Bytes_Attribute (R (I), Ole_Compound_File) then
             Files := Files + 1;
             declare
                T : constant String := Text (C, (First => R (I).Value, Len => R (I).Extent));
@@ -895,20 +913,75 @@ package body Derived_Laws is
             Tally (C, U64 (R (I).Extent));
          end if;
       end loop;
-      for I in 0 .. Last (N) loop
-         if O (I).Heap = Heap_Panel and then O (I).Class_Code = Automation_Refnum_Class then
-            It := Own (R, Nr, O (I));
-            while Next (R, It, K) loop
-               if Is_Ole_Compound_File (R (Row_Index (K))) then
-                  Owned := Owned + 1;
-               end if;
-            end loop;
-         end if;
-      end loop;
+      Owned := Owned_Bytes_Attributes (C, Heap_Panel, Automation_Refnum_Class, Ole_Compound_File);
       if Owned /= Files then
          Fail (C, T_Record, None, Owned'Image & " of" & Files'Image & " records 0x117 lie in a panel object of class 0xaf");
       end if;
    end Ole_Compound_Files;
+
+   Xcontrol_Variant : constant := 16#17c#;
+   Xcontrol_Class   : constant := 16#102#;
+   Variant_Head     : constant := 8;
+   Type_Head_Min    : constant := 4;
+
+   function Be (T : String; At_Pos : Natural; Width : Positive) return U64 is
+      V : U64 := 0;
+   begin
+      for I in 0 .. Width - 1 loop
+         V := V * 256 + U64 (Character'Pos (T (T'First + At_Pos + I)));
+      end loop;
+      return V;
+   end Be;
+
+   function Variant_Type_Count (T : String) return U64 is
+      Count : U64;
+      At_Pos : Natural := Variant_Head;
+      Len   : Natural;
+   begin
+      if T'Length < Variant_Head then
+         return 0;
+      end if;
+      Count := Be (T, 4, 4);
+      for I in 1 .. Count loop
+         if T'Length - At_Pos < 2 then
+            return 0;
+         end if;
+         Len := Natural (Be (T, At_Pos, 2));
+         if Len < Type_Head_Min or else Len > T'Length - At_Pos then
+            return 0;
+         end if;
+         At_Pos := At_Pos + Len;
+      end loop;
+      if Count = 0 or else T'Length - At_Pos < 4 or else Be (T, At_Pos, 2) /= 1 or else Be (T, At_Pos + 2, 2) /= Count - 1
+      then
+         return 0;
+      end if;
+      return Count;
+   end Variant_Type_Count;
+
+   procedure Xcontrol_Variants (C : in out Context) is
+      Nr       : U32;
+      R        : constant Records.Row_Access := Records.Get (C, Nr);
+      Variants : U32 := 0;
+      Owned    : U32;
+      Count    : U64;
+   begin
+      for I in 0 .. Last (Nr) loop
+         if Is_Bytes_Attribute (R (I), Xcontrol_Variant) then
+            Variants := Variants + 1;
+            Count := Variant_Type_Count (Text (C, (First => R (I).Value, Len => R (I).Extent)));
+            if Count = 0 then
+               Fail (C, T_Record, U32 (I), R (I).Extent'Image & " bytes that do not frame as a variant's types and top-level list");
+            else
+               Tally (C, Count);
+            end if;
+         end if;
+      end loop;
+      Owned := Owned_Bytes_Attributes (C, Heap_Panel, Xcontrol_Class, Xcontrol_Variant);
+      if Owned /= Variants then
+         Fail (C, T_Record, None, Owned'Image & " of" & Variants'Image & " records 0x17c lie in a panel object of class 0x102");
+      end if;
+   end Xcontrol_Variants;
 
    procedure Heap_Type_Indices_In_Run (C : in out Context) is
       Nh     : U32;
@@ -1507,13 +1580,13 @@ package body Derived_Laws is
        Statement => S ("the number of records whose id the catalogue lacks for its id space equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
        Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=109031;ids_opcode=2071;ids_reference=59977;ids_list=4693575"),
+       Pins => S ("ids_attribute=109012;ids_opcode=2071;ids_reference=59977;ids_list=4693575"),
        others => <>),
       (Name => S ("uncatalogued_record_ids"),
        Statement => S ("the number of distinct ids the catalogue lacks, by id space, equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
        Finish => Uncatalogued_Record_Ids_Finish'Access, Key => Enum_Key, Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=178;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
+       Pins => S ("ids_attribute=177;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
       (Name => S ("colour_records_rgb"),
        Statement => S ("the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
@@ -1568,6 +1641,10 @@ package body Derived_Laws is
        Statement => S ("every bytes record of attribute 0x117 is a compound file, its signature D0 CF 11 E0 A1 B1 1A E1 and a whole number of 512-byte sectors, and a record of a panel object of class 0xaf of its own; those of each length equal the pinned table"),
        Needs => Tables ([T_Record, T_Object]), Check => Ole_Compound_Files'Access, Pins => S ("2560=2;3584=2"),
        others => <>),
+      (Name => S ("xcontrol_variants"),
+       Statement => S ("every bytes record of attribute 0x17c is a record of a panel object of class 0x102 of its own and begins as a flattened variant: a version word, a u32 count of types, that many types each led by a u16 length of at least 4, and a top-level list of one type, the last, as a u16 1 and a u16 count - 1; those of each type count equal the pinned table"),
+       Needs => Tables ([T_Record, T_Object]), Check => Xcontrol_Variants'Access,
+       Pins => S ("4=1;5=2;6=2;7=2;8=1;10=2;11=1;15=2;22=2;35=3;45=1"), others => <>),
       (Name => S ("c_heap_streams_frame"),
        Statement => S ("the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it"),
        Needs => Tables ([T_C_Heap]), Check => C_Heap_Streams_Frame'Access, others => <>),

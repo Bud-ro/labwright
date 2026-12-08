@@ -158,34 +158,74 @@ fn ringValueListsInRings(ctx: *Ctx) void {
     if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
 }
 
+fn isBytesAttribute(r: law.rows.Record, id: u32) bool {
+    return r.shape == c.LW_RECORD_BYTES and law.isAttribute(r, id);
+}
+
+fn ownedBytesAttributes(ctx: *Ctx, heap: u8, class: u16, id: u32) u32 {
+    const records = ctx.rows(.record);
+    var owned: u32 = 0;
+    for (ctx.rows(.object)) |o| {
+        if (o.heap != heap or o.class_code != class) continue;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (isBytesAttribute(records[k], id)) owned += 1;
+        }
+    }
+    return owned;
+}
+
 const ole_compound_file = 0x117;
 const ole_signature = [_]u8{ 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1 };
 const ole_sector = 512;
 const automation_refnum_class = 0xaf;
 
-fn isOleCompoundFile(r: law.rows.Record) bool {
-    return r.shape == c.LW_RECORD_BYTES and law.isAttribute(r, ole_compound_file);
-}
-
 fn oleCompoundFiles(ctx: *Ctx) void {
-    const records = ctx.rows(.record);
     var files: u32 = 0;
-    for (records, 0..) |r, k| {
-        if (!isOleCompoundFile(r)) continue;
+    for (ctx.rows(.record), 0..) |r, k| {
+        if (!isBytesAttribute(r, ole_compound_file)) continue;
         files += 1;
         const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
         if (b.len % ole_sector != 0 or !std.mem.startsWith(u8, b, &ole_signature)) ctx.fail(.record, @intCast(k), "{d} bytes that are no compound file", .{r.extent});
         ctx.count(r.extent, 1);
     }
-    var owned: u32 = 0;
-    for (ctx.rows(.object)) |o| {
-        if (o.heap != c.LW_HEAP_PANEL or o.class_code != automation_refnum_class) continue;
-        var it = law.ownRecords(records, o);
-        while (it.next()) |k| {
-            if (isOleCompoundFile(records[k])) owned += 1;
-        }
-    }
+    const owned = ownedBytesAttributes(ctx, c.LW_HEAP_PANEL, automation_refnum_class, ole_compound_file);
     if (owned != files) ctx.fail(.record, law.none, "{d} of {d} records 0x117 lie in a panel object of class 0xaf", .{ owned, files });
+}
+
+const xcontrol_variant = 0x17c;
+const xcontrol_class = 0x102;
+const variant_head = 8;
+const type_head_min = 4;
+
+fn variantTypeCount(b: []const u8) ?u32 {
+    if (b.len < variant_head) return null;
+    const count = std.mem.readInt(u32, b[4..8], .big);
+    var at: usize = variant_head;
+    for (0..count) |_| {
+        if (b.len - at < 2) return null;
+        const len = std.mem.readInt(u16, b[at..][0..2], .big);
+        if (len < type_head_min or len > b.len - at) return null;
+        at += len;
+    }
+    if (count == 0 or b.len - at < 4) return null;
+    if (std.mem.readInt(u16, b[at..][0..2], .big) != 1 or std.mem.readInt(u16, b[at + 2 ..][0..2], .big) != count - 1) return null;
+    return count;
+}
+
+fn xcontrolVariants(ctx: *Ctx) void {
+    var variants: u32 = 0;
+    for (ctx.rows(.record), 0..) |r, k| {
+        if (!isBytesAttribute(r, xcontrol_variant)) continue;
+        variants += 1;
+        const count = variantTypeCount(ctx.bytes(.{ .at = r.value, .len = r.extent })) orelse {
+            ctx.fail(.record, @intCast(k), "{d} bytes that do not frame as a variant's types and top-level list", .{r.extent});
+            continue;
+        };
+        ctx.count(count, 1);
+    }
+    const owned = ownedBytesAttributes(ctx, c.LW_HEAP_PANEL, xcontrol_class, xcontrol_variant);
+    if (owned != variants) ctx.fail(.record, law.none, "{d} of {d} records 0x17c lie in a panel object of class 0x102", .{ owned, variants });
 }
 
 const c_stream = struct {
@@ -348,6 +388,19 @@ pub const laws = [_]law.Law{
         .{ .key = "2560", .count = 2 },
         .{ .key = "3584", .count = 2 },
     } },
+    .{ .name = "xcontrol_variants", .statement = "every bytes record of attribute 0x17c is a record of a panel object of class 0x102 of its own and begins as a flattened variant: a version word, a u32 count of types, that many types each led by a u16 length of at least 4, and a top-level list of one type, the last, as a u16 1 and a u16 count - 1; those of each type count equal the pinned table", .needs = &.{ .record, .object }, .check = xcontrolVariants, .pins = &.{
+        .{ .key = "4", .count = 1 },
+        .{ .key = "5", .count = 2 },
+        .{ .key = "6", .count = 2 },
+        .{ .key = "7", .count = 2 },
+        .{ .key = "8", .count = 1 },
+        .{ .key = "10", .count = 2 },
+        .{ .key = "11", .count = 1 },
+        .{ .key = "15", .count = 2 },
+        .{ .key = "22", .count = 2 },
+        .{ .key = "35", .count = 3 },
+        .{ .key = "45", .count = 1 },
+    } },
     .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it", .needs = &.{.c_heap}, .check = cHeapStreamsFrame },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per item tagged 0xfd and four per record of no value bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{.c_heap}, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
@@ -384,13 +437,13 @@ pub const laws = [_]law.Law{
         .{ .key = "item_number_fa", .count = 19386 },
     } },
     .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 109031 },
+        .{ .key = "ids_attribute", .count = 109012 },
         .{ .key = "ids_opcode", .count = 2071 },
         .{ .key = "ids_reference", .count = 59977 },
         .{ .key = "ids_list", .count = 4693575 },
     } },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 178 },
+        .{ .key = "ids_attribute", .count = 177 },
         .{ .key = "ids_opcode", .count = 15 },
         .{ .key = "ids_reference", .count = 37 },
         .{ .key = "ids_list", .count = 97 },
