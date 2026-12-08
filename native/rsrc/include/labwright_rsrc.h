@@ -262,6 +262,8 @@ enum {
   LW_T_TAG_ENTRY,     /* lw_tag_entry     one tag of a tag store */
   LW_T_VARIANT,       /* lw_variant       one per STR  section, per flattened variant a tag holds, and per attribute of
                                           either */
+  LW_T_ICON_EDIT,     /* lw_icon_edit     one per value of the tag NI_IconEditor the library frames */
+  LW_T_ICON_LAYER,    /* lw_icon_layer    the layers of an icon edit */
   LW_T_PRINT,         /* lw_print         one per PRT section */
   LW_T_METAFILE,      /* lw_metafile      one per WEMF section */
   LW_T_METAFILE_RECORD, /* lw_metafile_record the records of a metafile after its header */
@@ -986,10 +988,88 @@ typedef struct lw_variant {
   lw_span data;           /* the value of the one top-level type, flattened by it; empty when the list is empty */
   lw_span classed;        /* classed, not interpreted: when the top-level type's code is 0x30, a string, and one of
                              its bytes is below 0x20 but tab, line feed and carriage return, the string's bytes after
-                             its length word, which data then holds alone; empty otherwise */
+                             its length word, which data then holds alone, unless an icon edit frames them; empty
+                             otherwise */
+  uint32_t edits_first;   /* rows of LW_T_ICON_EDIT: the icon edit that frames the string's bytes after its length word,
+                             for a value of the tag NI_IconEditor the library frames; none otherwise */
+  uint32_t edits_count;
   uint32_t attributes_first; /* rows of LW_T_VARIANT: its attributes, none of which has attributes of its own */
   uint32_t attributes_count;
 } lw_variant;
+
+/* The document of the icon editor, as a VI keeps it in its tag NI_IconEditor: the bytes of a string variant after
+ * its length word, in the one form the library frames. Integers are big-endian. The bytes are the version text, a
+ * carriage return and a zero byte, then a flattened object of one class level:
+ *   the u32 1, the count of levels; the qualified name of its class as a byte that counts the bytes after it to the
+ *   end of the name, each part as a Pascal string, and a zero byte; zero bytes up to a multiple of four from the
+ *   count; the class version as four u16; the u32 length of the object's data;
+ *   that data: unknown0 and unknown2 as u16; a path, the characters "PTH0", the u32 length of what follows, the u16
+ *   path type, a u16 count and the components as Pascal strings; the composite picture, u32-counted; a u32 count
+ *   of layers and the layers, each a flattened object of the same shape whose data lw_icon_layer describes; four
+ *   u32-counted texts; four u32 words; the font name, u32-counted; five bytes. */
+typedef struct lw_icon_edit {
+  lw_span version;        /* text, ASCII: the version before the carriage return */
+  uint32_t class_first;   /* rows of LW_T_TEXT: the parts of the qualified name of its class */
+  uint32_t class_count;
+  uint16_t class_major;   /* the class version */
+  uint16_t class_minor;
+  uint16_t class_fix;
+  uint16_t class_build;
+  uint16_t unknown0;      /* the half-words that begin the object's data, whose roles are not known */
+  uint16_t unknown2;
+  uint32_t path_type;     /* the path's type half-word */
+  uint32_t path_first;    /* rows of LW_T_TEXT: the path's components */
+  uint32_t path_count;
+  lw_span composite;      /* classed, not interpreted: the picture after the path, LabVIEW picture drawing instructions */
+  uint32_t layers_first;  /* rows of LW_T_ICON_LAYER, in file order */
+  uint32_t layers_count;
+  uint32_t texts_first;   /* rows of LW_T_TEXT: the four texts after the layers, whose roles are not known */
+  uint32_t texts_count;
+  uint32_t words_first;   /* rows of LW_T_WORD: the four words after the texts, whose roles are not known */
+  uint32_t words_count;
+  lw_span font;           /* text: the font name */
+  uint32_t bytes_first;   /* rows of LW_T_WORD: the five bytes after the font name, one per row, whose roles are not
+                             known */
+  uint32_t bytes_count;
+} lw_icon_edit;
+
+typedef enum lw_icon_picture_form {
+  LW_ICON_PICTURE_OTHER,  /* picture: the whole picture, not read */
+  LW_ICON_PICTURE_PIXMAP, /* one drawing instruction of opcode 0x1d: the pixel head and pixels */
+  LW_ICON_PICTURE_MASKED  /* one drawing instruction of opcode 0x28: the pixel head, pixels and mask */
+} lw_icon_picture_form;
+
+/* One layer of an icon edit. Its data is unknown0 and unknown4 as i32, its picture, u32-counted, its name,
+ * u32-counted, unknown_end0, unknown_end1 and unknown_end2 as u16. A picture of form LW_ICON_PICTURE_PIXMAP or
+ * LW_ICON_PICTURE_MASKED is one drawing instruction: the u16 opcode, the u32 length of what follows, the u32 length
+ * of the pixels, top, left, bottom and right as i16, depth as u16, unknown20 and unknown24 as u32, unknown28 as
+ * u16, the pixels and, for 0x28, the mask. */
+typedef struct lw_icon_layer {
+  uint32_t class_first;   /* rows of LW_T_TEXT: the parts of the qualified name of its class */
+  uint32_t class_count;
+  uint16_t class_major;   /* the class version */
+  uint16_t class_minor;
+  uint16_t class_fix;
+  uint16_t class_build;
+  int32_t unknown0;       /* the signed words that begin its data, whose roles are not known */
+  int32_t unknown4;
+  lw_span name;           /* text: the layer's name */
+  uint8_t unknown_end0;   /* the bytes and half-word after the name, whose roles are not known */
+  uint8_t unknown_end1;
+  uint16_t unknown_end2;
+  uint32_t form;          /* lw_icon_picture_form */
+  int16_t top;            /* the rectangle the pixels fill */
+  int16_t left;
+  int16_t bottom;
+  int16_t right;
+  uint16_t depth;         /* bits per pixel */
+  uint16_t unknown28;     /* the half-word at offset 28 of the instruction, whose role is not known */
+  uint32_t unknown20;     /* the words at offsets 20 and 24 of the instruction, whose roles are not known */
+  uint32_t unknown24;
+  lw_span pixels;         /* classed, not interpreted: the pixels, whose row layout is not established */
+  lw_span mask;           /* classed, not interpreted: LW_ICON_PICTURE_MASKED, what follows the pixels */
+  lw_span picture;        /* classed, not interpreted: LW_ICON_PICTURE_OTHER, the whole picture */
+} lw_icon_layer;
 
 /* Print settings. Integers and floats are little-endian in the file; a float is held as the bits
  * of an IEEE single. */

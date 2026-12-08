@@ -2,6 +2,7 @@ with Lw.Octets;           use Lw.Octets;
 with Lw.Rules;
 with Lw.Maps;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
+with Lw.Icon_Edits;
 
 package body Lw.Variants is
 
@@ -178,6 +179,55 @@ package body Lw.Variants is
       Done := O.Value_Row in 0 .. U32_Last;
    end Own_Pool;
 
+   procedure Place_Value
+     (C       : Context;
+      W       : in out Walk;
+      Data    : Byte_Array;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
+      Where   : in out Region_Map;
+      Icon    : Boolean;
+      Text    : Boolean;
+      Data_At : Big;
+      Stop    : Big;
+      Image   : in out Row_Image)
+   with
+     Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0
+       and then Data'Length <= U32_Last - C.Base and then Data_At in 0 .. Stop and then Stop <= Data'Length and then (if not Text then Stop - Data_At >= Word_Len)
+       and then W.Counts.Word_Count <= Words'Length and then W.Counts.Text_Count <= Texts'Length,
+     Post => W.Counts.Word_Count <= Words'Length and then W.Counts.Text_Count <= Texts'Length
+       and then W.Counts.Type_Count = W'Old.Counts.Type_Count
+       and then W.Counts.Deviation_Count = W'Old.Counts.Deviation_Count
+       and then W.Counts.Pending_Count = W'Old.Counts.Pending_Count and then W.F = W'Old.F
+   is
+      Data_Stop : Big := Stop;
+      Edit_Row  : Big;
+      Edited    : Boolean := False;
+      Room      : Boolean;
+   begin
+      Set_Rows (Image, T_Variant, Variant_Edits_Slot, Count (Where, T_Icon_Edit), 0);
+      if not Text then
+         Data_Stop := Data_At + Word_Len;
+         if Icon then
+            Lw.Icon_Edits.Frame
+              (Data, C.Base, Data_Stop, Stop, Words, W.Counts.Word_Count, Texts, W.Counts.Text_Count, Store, Where,
+               Edit_Row, Edited, Room);
+            if not Room then
+               W.State := No_Room;
+            elsif Edited then
+               Set_Rows (Image, T_Variant, Variant_Edits_Slot, Edit_Row, 1);
+            end if;
+         end if;
+         if not Edited then
+            Set_Span_Field
+              (Image, T_Variant, Variant_Classed_Slot, (First => U32 (C.Base + Data_Stop), Len => U32 (Stop - Data_Stop)));
+         end if;
+      end if;
+      Set_Span_Field
+        (Image, T_Variant, Variant_Data_Slot, (First => U32 (C.Base + Data_At), Len => U32 (Data_Stop - Data_At)));
+   end Place_Value;
+
    procedure Frame_Body
      (C          : Context;
       W          : in out Walk;
@@ -186,6 +236,7 @@ package body Lw.Variants is
       Section    : U32;
       Start      : Big;
       Name       : Span;
+      Icon       : Boolean;
       Types      : in out Type_Array;
       Words      : in out Word_Array;
       Texts      : in out Text_Array;
@@ -216,7 +267,7 @@ package body Lw.Variants is
       At_Pos : Big;
       Data_At : Big;
       Value_Stop : Big;
-      Data_Stop : Big;
+      Binary : Boolean;
       Pooled : Boolean;
       Image  : Row_Image;
       Added  : Boolean;
@@ -253,17 +304,13 @@ package body Lw.Variants is
       Set_Rows (Image, T_Variant, Variant_Pool_Slot, O.Pool_Row, 1);
       Set_Span_Field (Image, T_Variant, Variant_Name_Slot, Name);
       Value_Stop := At_Pos - Word_Len;
-      Data_Stop := Value_Stop;
-      if O.Has_Value and then O.Value_Row < Types'Length and then Types (O.Value_Row).Code = Code_Value (String_Code)
-        and then Value_Stop - Data_At >= Word_Len and then not Is_Text (Data, Data_At + Word_Len, Value_Stop)
-      then
-         Data_Stop := Data_At + Word_Len;
-         Set_Span_Field
-           (Image, T_Variant, Variant_Classed_Slot,
-            (First => U32 (C.Base + Data_Stop), Len => U32 (Value_Stop - Data_Stop)));
+      Binary := O.Has_Value and then O.Value_Row < Types'Length and then Types (O.Value_Row).Code = Code_Value (String_Code)
+        and then Value_Stop - Data_At >= Word_Len and then not Is_Text (Data, Data_At + Word_Len, Value_Stop);
+      Place_Value
+        (C, W, Data, Words, Texts, Store, Where, Icon and then Name.Len = 0, not Binary, Data_At, Value_Stop, Image);
+      if W.State /= Ok then
+         return;
       end if;
-      Set_Span_Field
-        (Image, T_Variant, Variant_Data_Slot, (First => U32 (C.Base + Data_At), Len => U32 (Data_Stop - Data_At)));
       Set_Rows (Image, T_Variant, Variant_Attributes_Slot, Row + 1, Big (Attributes));
       Append (Store, Where, T_Variant, Image, Added);
       if not Added then
@@ -282,6 +329,7 @@ package body Lw.Variants is
       Section    : U32;
       Start      : Big;
       Whole      : Boolean;
+      Icon       : Boolean;
       Types      : in out Type_Array;
       Words      : in out Word_Array;
       Texts      : in out Text_Array;
@@ -301,6 +349,8 @@ package body Lw.Variants is
       Mark       : constant Tables := W.Counts;
       Pools_0    : constant Length := Pool_Count;
       Variants_0 : constant Length := Count (Where, T_Variant);
+      Edits_0    : constant Length := Count (Where, T_Icon_Edit);
+      Layers_0   : constant Length := Count (Where, T_Icon_Layer);
       Saved_F    : constant Fault_State := W.F;
       At_Pos     : Big;
       After      : Big;
@@ -313,7 +363,7 @@ package body Lw.Variants is
       Finish := Start;
       Framed := False;
       Frame_Body
-        (C, W, Data, Pool, Section, Start, Empty, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev,
+        (C, W, Data, Pool, Section, Start, Empty, Icon, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev,
          Pools, Pool_Count, Store, Where, At_Pos, Attributes, Done);
       if Done then
          for K in 1 .. Big (Attributes) loop
@@ -326,7 +376,7 @@ package body Lw.Variants is
                if Big (Len) <= Data'Length - At_Pos - Word_Len then
                   Frame_Body
                     (C, W, Data, Pool, Section, At_Pos + Word_Len + Big (Len),
-                     (First => U32 (C.Base + At_Pos + Word_Len), Len => Len), Types, Words, Texts, Deviations, Pend_Row,
+                     (First => U32 (C.Base + At_Pos + Word_Len), Len => Len), False, Types, Words, Texts, Deviations, Pend_Row,
                      Pend_At, Pend_End, Type_Dev, Pools, Pool_Count, Store, Where, After, Inner, Done);
                   Done := Done and then Inner = 0;
                   if Done then
@@ -347,6 +397,12 @@ package body Lw.Variants is
       Pool_Count := Pools_0;
       if Variants_0 <= Count (Where, T_Variant) then
          Truncate (Where, T_Variant, Variants_0);
+      end if;
+      if Edits_0 <= Count (Where, T_Icon_Edit) then
+         Truncate (Where, T_Icon_Edit, Edits_0);
+      end if;
+      if Layers_0 <= Count (Where, T_Icon_Layer) then
+         Truncate (Where, T_Icon_Layer, Layers_0);
       end if;
       if W.State = Ok then
          W.F := Saved_F;
@@ -389,7 +445,7 @@ package body Lw.Variants is
       Framed : Boolean;
    begin
       Decode
-        (C, W, Data, Pool, Section, 0, True, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev,
+        (C, W, Data, Pool, Section, 0, True, False, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev,
          Pools, Pool_Count, Store, Where, Row, Finish, Framed);
       Counts := W.Counts;
       Steps := W.Steps;

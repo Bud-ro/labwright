@@ -37,7 +37,9 @@ is
         when T_Code_Region => 1,
         when T_Tag_Store => 2,
         when T_Tag_Entry => 2,
-        when T_Variant => 3,
+        when T_Variant => 4,
+        when T_Icon_Edit => 2,
+        when T_Icon_Layer => 3,
         when T_Metafile => 3,
         when T_Metafile_Record => 3,
         when others => 0);
@@ -152,8 +154,20 @@ is
           (case K is
              when 1 => (Rows_Field, 8, T_Type_Pool),
              when 2 => (Classed_Field, 32, T_Variant),
-             when 3 => (Rows_Field, 40, T_Variant),
+             when 3 => (Rows_Field, 40, T_Icon_Edit),
+             when 4 => (Rows_Field, 48, T_Variant),
              when others => (Undecoded_Field, 0, T_Variant)),
+        when T_Icon_Edit =>
+          (case K is
+             when 1 => (Classed_Field, 40, T_Icon_Edit),
+             when 2 => (Rows_Field, 48, T_Icon_Layer),
+             when others => (Undecoded_Field, 0, T_Icon_Edit)),
+        when T_Icon_Layer =>
+          (case K is
+             when 1 => (Classed_Field, 60, T_Icon_Layer),
+             when 2 => (Classed_Field, 68, T_Icon_Layer),
+             when 3 => (Classed_Field, 76, T_Icon_Layer),
+             when others => (Undecoded_Field, 0, T_Icon_Layer)),
         when T_Metafile =>
           (case K is
              when 1 => (Undecoded_Field, 80, T_Metafile),

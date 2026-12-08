@@ -529,6 +529,22 @@ enum LwTagStoreForm {
   static LwTagStoreForm of(int value) => values[value];
 }
 
+/// The values of `lw_icon_picture_form`.
+enum LwIconPictureForm {
+  /// Picture: the whole picture, not read.
+  other(0),
+
+  /// One drawing instruction of opcode 0x1d: the pixel head and pixels.
+  pixmap(1),
+
+  /// One drawing instruction of opcode 0x28: the pixel head, pixels and mask.
+  masked(2);
+
+  const LwIconPictureForm(this.value);
+  final int value;
+  static LwIconPictureForm of(int value) => values[value];
+}
+
 /// The values of `lw_tag_value_framing`.
 enum LwTagValueFraming {
   /// The flattened variant alone.
@@ -1472,7 +1488,13 @@ enum LwTable {
   tagEntries(LwLayer.stored, 24),
 
   /// One per STR  section, per flattened variant a tag holds, and per attribute.
-  variants(LwLayer.stored, 48),
+  variants(LwLayer.stored, 56),
+
+  /// One per value of the tag NI_IconEditor the library frames.
+  iconEdits(LwLayer.stored, 88),
+
+  /// One layer of an icon edit.
+  iconLayers(LwLayer.stored, 84),
 
   /// One per PRT section.
   prints(LwLayer.stored, 104),
@@ -1734,6 +1756,12 @@ mixin _LwDocumentTables {
   /// One per STR  section, per flattened variant a tag holds, and per attribute.
   LwVariantRows get variants => _view(LwTable.variants, LwVariantRows.rowSize, LwVariantRows._);
 
+  /// One per value of the tag NI_IconEditor the library frames.
+  LwIconEditRows get iconEdits => _view(LwTable.iconEdits, LwIconEditRows.rowSize, LwIconEditRows._);
+
+  /// One layer of an icon edit.
+  LwIconLayerRows get iconLayers => _view(LwTable.iconLayers, LwIconLayerRows.rowSize, LwIconLayerRows._);
+
   /// One per PRT section.
   LwPrintRows get prints => _view(LwTable.prints, LwPrintRows.rowSize, LwPrintRows._);
 
@@ -1873,6 +1901,8 @@ mixin _LwDocumentTables {
     LwTable.tagStores => tagStores,
     LwTable.tagEntries => tagEntries,
     LwTable.variants => variants,
+    LwTable.iconEdits => iconEdits,
+    LwTable.iconLayers => iconLayers,
     LwTable.prints => prints,
     LwTable.metafiles => metafiles,
     LwTable.metafileRecords => metafileRecords,
@@ -7579,36 +7609,40 @@ final class LwVariantRows extends LwRows {
   LwVariantRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 48;
+  static const int rowSize = 56;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.variants;
   @override
-  List<String> get fieldNames => const ['section', 'version', 'pool', 'name', 'data', 'classed', 'attributes'];
+  List<String> get fieldNames => const ['section', 'version', 'pool', 'name', 'data', 'classed', 'edits', 'attributes'];
   LwVariant operator [](int i) => LwVariant._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 12];
+  int section(int i) => _u32[i * 14];
 
   /// The version word, as lw_version.version.
-  int version(int i) => _u32[i * 12 + 1];
+  int version(int i) => _u32[i * 14 + 1];
 
   /// Its types and top-level list, one row. Rows of [LwTypePoolRows].
-  int poolFirst(int i) => _u32[i * 12 + 2];
-  int poolCount(int i) => _u32[i * 12 + 3];
+  int poolFirst(int i) => _u32[i * 14 + 2];
+  int poolCount(int i) => _u32[i * 14 + 3];
 
   /// Platform code page: an attribute's name.
-  LwSpan name(int i) => LwSpan(_u32[i * 12 + 4] << _wordBits | _u32[i * 12 + 5]);
+  LwSpan name(int i) => LwSpan(_u32[i * 14 + 4] << _wordBits | _u32[i * 14 + 5]);
 
   /// The value of the top-level type, flattened by it.
-  LwSpan data(int i) => LwSpan(_u32[i * 12 + 6] << _wordBits | _u32[i * 12 + 7]);
+  LwSpan data(int i) => LwSpan(_u32[i * 14 + 6] << _wordBits | _u32[i * 14 + 7]);
 
   /// A string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone.
-  LwSpan classed(int i) => LwSpan(_u32[i * 12 + 8] << _wordBits | _u32[i * 12 + 9]);
+  LwSpan classed(int i) => LwSpan(_u32[i * 14 + 8] << _wordBits | _u32[i * 14 + 9]);
+
+  /// The icon edit that frames the string's bytes, for a value of the tag NI_IconEditor. Rows of [LwIconEditRows].
+  int editsFirst(int i) => _u32[i * 14 + 10];
+  int editsCount(int i) => _u32[i * 14 + 11];
 
   /// Its attributes. Rows of [LwVariantRows].
-  int attributesFirst(int i) => _u32[i * 12 + 10];
-  int attributesCount(int i) => _u32[i * 12 + 11];
+  int attributesFirst(int i) => _u32[i * 14 + 12];
+  int attributesCount(int i) => _u32[i * 14 + 13];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -7617,8 +7651,9 @@ final class LwVariantRows extends LwRows {
     3 => name(i),
     4 => data(i),
     5 => classed(i),
-    6 => (attributesFirst(i), attributesCount(i)),
-    _ => throw RangeError.range(f, 0, 6, 'f'),
+    6 => (editsFirst(i), editsCount(i)),
+    7 => (attributesFirst(i), attributesCount(i)),
+    _ => throw RangeError.range(f, 0, 7, 'f'),
   };
 }
 
@@ -7652,6 +7687,11 @@ extension type const LwVariant._((LwVariantRows, int) _r) {
   /// A string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone.
   LwSpan get classed => _r.$1.classed(_r.$2);
 
+  /// The icon edit that frames the string's bytes, for a value of the tag NI_IconEditor. Rows of [LwIconEditRows].
+  int get editsFirst => _r.$1.editsFirst(_r.$2);
+  int get editsCount => _r.$1.editsCount(_r.$2);
+  LwIconEdit editsAt(int i) => _r.$1.document!.iconEdits[editsFirst + i];
+
   /// Its attributes. Rows of [LwVariantRows].
   int get attributesFirst => _r.$1.attributesFirst(_r.$2);
   int get attributesCount => _r.$1.attributesCount(_r.$2);
@@ -7667,27 +7707,520 @@ final class LwVariantBuilder extends LwVariantRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 12] = value;
-  void setVersion(int i, int value) => _u32[i * 12 + 1] = value;
-  void setPoolFirst(int i, int value) => _u32[i * 12 + 2] = value;
-  void setPoolCount(int i, int value) => _u32[i * 12 + 3] = value;
+  void setSection(int i, int value) => _u32[i * 14] = value;
+  void setVersion(int i, int value) => _u32[i * 14 + 1] = value;
+  void setPoolFirst(int i, int value) => _u32[i * 14 + 2] = value;
+  void setPoolCount(int i, int value) => _u32[i * 14 + 3] = value;
   void setName(int i, LwSpan value) {
-    _u32[i * 12 + 4] = value.at;
-    _u32[i * 12 + 5] = value.len;
+    _u32[i * 14 + 4] = value.at;
+    _u32[i * 14 + 5] = value.len;
   }
 
   void setData(int i, LwSpan value) {
-    _u32[i * 12 + 6] = value.at;
-    _u32[i * 12 + 7] = value.len;
+    _u32[i * 14 + 6] = value.at;
+    _u32[i * 14 + 7] = value.len;
   }
 
   void setClassed(int i, LwSpan value) {
-    _u32[i * 12 + 8] = value.at;
-    _u32[i * 12 + 9] = value.len;
+    _u32[i * 14 + 8] = value.at;
+    _u32[i * 14 + 9] = value.len;
   }
 
-  void setAttributesFirst(int i, int value) => _u32[i * 12 + 10] = value;
-  void setAttributesCount(int i, int value) => _u32[i * 12 + 11] = value;
+  void setEditsFirst(int i, int value) => _u32[i * 14 + 10] = value;
+  void setEditsCount(int i, int value) => _u32[i * 14 + 11] = value;
+  void setAttributesFirst(int i, int value) => _u32[i * 14 + 12] = value;
+  void setAttributesCount(int i, int value) => _u32[i * 14 + 13] = value;
+}
+
+/// One per value of the tag NI_IconEditor the library frames.
+final class LwIconEditRows extends LwRows {
+  LwIconEditRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      _u16 = _u16Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 88;
+  final Uint32List _u32;
+  final Uint16List _u16;
+  @override
+  LwTable get tableId => LwTable.iconEdits;
+  @override
+  List<String> get fieldNames => const [
+    'version',
+    'class',
+    'class_major',
+    'class_minor',
+    'class_fix',
+    'class_build',
+    'unknown0',
+    'unknown2',
+    'path_type',
+    'path',
+    'composite',
+    'layers',
+    'texts',
+    'words',
+    'font',
+    'bytes',
+  ];
+  LwIconEdit operator [](int i) => LwIconEdit._((this, i));
+
+  /// ASCII: the version before the carriage return.
+  LwSpan version(int i) => LwSpan(_u32[i * 22] << _wordBits | _u32[i * 22 + 1]);
+
+  /// The parts of the qualified name of its class. Rows of [LwTextRows].
+  int classFirst(int i) => _u32[i * 22 + 2];
+  int classCount(int i) => _u32[i * 22 + 3];
+
+  /// The class version.
+  int classMajor(int i) => _u16[i * 44 + 8];
+
+  /// The class version.
+  int classMinor(int i) => _u16[i * 44 + 9];
+
+  /// The class version.
+  int classFix(int i) => _u16[i * 44 + 10];
+
+  /// The class version.
+  int classBuild(int i) => _u16[i * 44 + 11];
+
+  /// The first half-word of the object's data, role not known.
+  int unknown0(int i) => _u16[i * 44 + 12];
+
+  /// The second half-word of the object's data, role not known.
+  int unknown2(int i) => _u16[i * 44 + 13];
+
+  /// The path's type half-word.
+  int pathType(int i) => _u32[i * 22 + 7];
+
+  /// The path's components. Rows of [LwTextRows].
+  int pathFirst(int i) => _u32[i * 22 + 8];
+  int pathCount(int i) => _u32[i * 22 + 9];
+
+  /// The picture after the path: LabVIEW picture drawing instructions, not read.
+  LwSpan composite(int i) => LwSpan(_u32[i * 22 + 10] << _wordBits | _u32[i * 22 + 11]);
+
+  /// Its layers, in file order. Rows of [LwIconLayerRows].
+  int layersFirst(int i) => _u32[i * 22 + 12];
+  int layersCount(int i) => _u32[i * 22 + 13];
+
+  /// The four texts after the layers, roles not known. Rows of [LwTextRows].
+  int textsFirst(int i) => _u32[i * 22 + 14];
+  int textsCount(int i) => _u32[i * 22 + 15];
+
+  /// The four words after the texts, roles not known. Rows of [LwWordRows].
+  int wordsFirst(int i) => _u32[i * 22 + 16];
+  int wordsCount(int i) => _u32[i * 22 + 17];
+
+  /// The font name.
+  LwSpan font(int i) => LwSpan(_u32[i * 22 + 18] << _wordBits | _u32[i * 22 + 19]);
+
+  /// The five bytes after the font name, one per row, roles not known. Rows of [LwWordRows].
+  int bytesFirst(int i) => _u32[i * 22 + 20];
+  int bytesCount(int i) => _u32[i * 22 + 21];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => version(i),
+    1 => (classFirst(i), classCount(i)),
+    2 => classMajor(i),
+    3 => classMinor(i),
+    4 => classFix(i),
+    5 => classBuild(i),
+    6 => unknown0(i),
+    7 => unknown2(i),
+    8 => pathType(i),
+    9 => (pathFirst(i), pathCount(i)),
+    10 => composite(i),
+    11 => (layersFirst(i), layersCount(i)),
+    12 => (textsFirst(i), textsCount(i)),
+    13 => (wordsFirst(i), wordsCount(i)),
+    14 => font(i),
+    15 => (bytesFirst(i), bytesCount(i)),
+    _ => throw RangeError.range(f, 0, 15, 'f'),
+  };
+}
+
+/// One row of [LwIconEditRows].
+extension type const LwIconEdit._((LwIconEditRows, int) _r) {
+  LwIconEditRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// ASCII: the version before the carriage return.
+  LwSpan get version => _r.$1.version(_r.$2);
+  String get versionText => _r.$1.document!.text(_r.$1.version(_r.$2));
+
+  /// The parts of the qualified name of its class. Rows of [LwTextRows].
+  int get classFirst => _r.$1.classFirst(_r.$2);
+  int get classCount => _r.$1.classCount(_r.$2);
+  LwText classAt(int i) => _r.$1.document!.texts[classFirst + i];
+
+  /// The class version.
+  int get classMajor => _r.$1.classMajor(_r.$2);
+
+  /// The class version.
+  int get classMinor => _r.$1.classMinor(_r.$2);
+
+  /// The class version.
+  int get classFix => _r.$1.classFix(_r.$2);
+
+  /// The class version.
+  int get classBuild => _r.$1.classBuild(_r.$2);
+
+  /// The first half-word of the object's data, role not known.
+  int get unknown0 => _r.$1.unknown0(_r.$2);
+
+  /// The second half-word of the object's data, role not known.
+  int get unknown2 => _r.$1.unknown2(_r.$2);
+
+  /// The path's type half-word.
+  int get pathType => _r.$1.pathType(_r.$2);
+
+  /// The path's components. Rows of [LwTextRows].
+  int get pathFirst => _r.$1.pathFirst(_r.$2);
+  int get pathCount => _r.$1.pathCount(_r.$2);
+  LwText pathAt(int i) => _r.$1.document!.texts[pathFirst + i];
+
+  /// The picture after the path: LabVIEW picture drawing instructions, not read.
+  LwSpan get composite => _r.$1.composite(_r.$2);
+
+  /// Its layers, in file order. Rows of [LwIconLayerRows].
+  int get layersFirst => _r.$1.layersFirst(_r.$2);
+  int get layersCount => _r.$1.layersCount(_r.$2);
+  LwIconLayer layersAt(int i) => _r.$1.document!.iconLayers[layersFirst + i];
+
+  /// The four texts after the layers, roles not known. Rows of [LwTextRows].
+  int get textsFirst => _r.$1.textsFirst(_r.$2);
+  int get textsCount => _r.$1.textsCount(_r.$2);
+  LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
+
+  /// The four words after the texts, roles not known. Rows of [LwWordRows].
+  int get wordsFirst => _r.$1.wordsFirst(_r.$2);
+  int get wordsCount => _r.$1.wordsCount(_r.$2);
+  LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
+
+  /// The font name.
+  LwSpan get font => _r.$1.font(_r.$2);
+  String get fontText => _r.$1.document!.text(_r.$1.font(_r.$2));
+
+  /// The five bytes after the font name, one per row, roles not known. Rows of [LwWordRows].
+  int get bytesFirst => _r.$1.bytesFirst(_r.$2);
+  int get bytesCount => _r.$1.bytesCount(_r.$2);
+  LwWord bytesAt(int i) => _r.$1.document!.words[bytesFirst + i];
+}
+
+/// Rows of [LwIconEditRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwIconEditBuilder extends LwIconEditRows {
+  LwIconEditBuilder(int length) : super._(null, _builderRows(length * LwIconEditRows.rowSize));
+  factory LwIconEditBuilder.of(LwIconEditRows rows, {int? length}) {
+    final builder = LwIconEditBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setVersion(int i, LwSpan value) {
+    _u32[i * 22] = value.at;
+    _u32[i * 22 + 1] = value.len;
+  }
+
+  void setClassFirst(int i, int value) => _u32[i * 22 + 2] = value;
+  void setClassCount(int i, int value) => _u32[i * 22 + 3] = value;
+  void setClassMajor(int i, int value) => _u16[i * 44 + 8] = value;
+  void setClassMinor(int i, int value) => _u16[i * 44 + 9] = value;
+  void setClassFix(int i, int value) => _u16[i * 44 + 10] = value;
+  void setClassBuild(int i, int value) => _u16[i * 44 + 11] = value;
+  void setUnknown0(int i, int value) => _u16[i * 44 + 12] = value;
+  void setUnknown2(int i, int value) => _u16[i * 44 + 13] = value;
+  void setPathType(int i, int value) => _u32[i * 22 + 7] = value;
+  void setPathFirst(int i, int value) => _u32[i * 22 + 8] = value;
+  void setPathCount(int i, int value) => _u32[i * 22 + 9] = value;
+  void setComposite(int i, LwSpan value) {
+    _u32[i * 22 + 10] = value.at;
+    _u32[i * 22 + 11] = value.len;
+  }
+
+  void setLayersFirst(int i, int value) => _u32[i * 22 + 12] = value;
+  void setLayersCount(int i, int value) => _u32[i * 22 + 13] = value;
+  void setTextsFirst(int i, int value) => _u32[i * 22 + 14] = value;
+  void setTextsCount(int i, int value) => _u32[i * 22 + 15] = value;
+  void setWordsFirst(int i, int value) => _u32[i * 22 + 16] = value;
+  void setWordsCount(int i, int value) => _u32[i * 22 + 17] = value;
+  void setFont(int i, LwSpan value) {
+    _u32[i * 22 + 18] = value.at;
+    _u32[i * 22 + 19] = value.len;
+  }
+
+  void setBytesFirst(int i, int value) => _u32[i * 22 + 20] = value;
+  void setBytesCount(int i, int value) => _u32[i * 22 + 21] = value;
+}
+
+/// One layer of an icon edit.
+final class LwIconLayerRows extends LwRows {
+  LwIconLayerRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      _u16 = _u16Of(rows.bytes),
+      _i32 = _i32Of(rows.bytes),
+      _u8 = rows.bytes,
+      _i16 = _i16Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 84;
+  final Uint32List _u32;
+  final Uint16List _u16;
+  final Int32List _i32;
+  final Uint8List _u8;
+  final Int16List _i16;
+  @override
+  LwTable get tableId => LwTable.iconLayers;
+  @override
+  List<String> get fieldNames => const [
+    'class',
+    'class_major',
+    'class_minor',
+    'class_fix',
+    'class_build',
+    'unknown0',
+    'unknown4',
+    'name',
+    'unknown_end0',
+    'unknown_end1',
+    'unknown_end2',
+    'form',
+    'top',
+    'left',
+    'bottom',
+    'right',
+    'depth',
+    'unknown28',
+    'unknown20',
+    'unknown24',
+    'pixels',
+    'mask',
+    'picture',
+  ];
+  LwIconLayer operator [](int i) => LwIconLayer._((this, i));
+
+  /// The parts of the qualified name of its class. Rows of [LwTextRows].
+  int classFirst(int i) => _u32[i * 21];
+  int classCount(int i) => _u32[i * 21 + 1];
+
+  /// The class version.
+  int classMajor(int i) => _u16[i * 42 + 4];
+
+  /// The class version.
+  int classMinor(int i) => _u16[i * 42 + 5];
+
+  /// The class version.
+  int classFix(int i) => _u16[i * 42 + 6];
+
+  /// The class version.
+  int classBuild(int i) => _u16[i * 42 + 7];
+
+  /// The first signed word of its data, role not known.
+  int unknown0(int i) => _i32[i * 21 + 4];
+
+  /// The second signed word of its data, role not known.
+  int unknown4(int i) => _i32[i * 21 + 5];
+
+  /// The layer's name.
+  LwSpan name(int i) => LwSpan(_u32[i * 21 + 6] << _wordBits | _u32[i * 21 + 7]);
+
+  /// The first byte after the name, role not known.
+  int unknownEnd0(int i) => _u8[i * 84 + 32];
+
+  /// The second byte after the name, role not known.
+  int unknownEnd1(int i) => _u8[i * 84 + 33];
+
+  /// The half-word after those, role not known.
+  int unknownEnd2(int i) => _u16[i * 42 + 17];
+
+  /// Values: [LwIconPictureForm].
+  int form(int i) => _u32[i * 21 + 9];
+
+  /// The rectangle the pixels fill.
+  int top(int i) => _i16[i * 42 + 20];
+
+  /// The rectangle the pixels fill.
+  int left(int i) => _i16[i * 42 + 21];
+
+  /// The rectangle the pixels fill.
+  int bottom(int i) => _i16[i * 42 + 22];
+
+  /// The rectangle the pixels fill.
+  int right(int i) => _i16[i * 42 + 23];
+
+  /// Bits per pixel.
+  int depth(int i) => _u16[i * 42 + 24];
+
+  /// The half-word at offset 28 of the instruction, role not known.
+  int unknown28(int i) => _u16[i * 42 + 25];
+
+  /// The word at offset 20 of the instruction, role not known.
+  int unknown20(int i) => _u32[i * 21 + 13];
+
+  /// The word at offset 24 of the instruction, role not known.
+  int unknown24(int i) => _u32[i * 21 + 14];
+
+  /// The pixels, whose row layout is not established.
+  LwSpan pixels(int i) => LwSpan(_u32[i * 21 + 15] << _wordBits | _u32[i * 21 + 16]);
+
+  /// LW_ICON_PICTURE_MASKED: what follows the pixels, not read.
+  LwSpan mask(int i) => LwSpan(_u32[i * 21 + 17] << _wordBits | _u32[i * 21 + 18]);
+
+  /// LW_ICON_PICTURE_OTHER: the whole picture, not read.
+  LwSpan picture(int i) => LwSpan(_u32[i * 21 + 19] << _wordBits | _u32[i * 21 + 20]);
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => (classFirst(i), classCount(i)),
+    1 => classMajor(i),
+    2 => classMinor(i),
+    3 => classFix(i),
+    4 => classBuild(i),
+    5 => unknown0(i),
+    6 => unknown4(i),
+    7 => name(i),
+    8 => unknownEnd0(i),
+    9 => unknownEnd1(i),
+    10 => unknownEnd2(i),
+    11 => form(i),
+    12 => top(i),
+    13 => left(i),
+    14 => bottom(i),
+    15 => right(i),
+    16 => depth(i),
+    17 => unknown28(i),
+    18 => unknown20(i),
+    19 => unknown24(i),
+    20 => pixels(i),
+    21 => mask(i),
+    22 => picture(i),
+    _ => throw RangeError.range(f, 0, 22, 'f'),
+  };
+}
+
+/// One row of [LwIconLayerRows].
+extension type const LwIconLayer._((LwIconLayerRows, int) _r) {
+  LwIconLayerRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The parts of the qualified name of its class. Rows of [LwTextRows].
+  int get classFirst => _r.$1.classFirst(_r.$2);
+  int get classCount => _r.$1.classCount(_r.$2);
+  LwText classAt(int i) => _r.$1.document!.texts[classFirst + i];
+
+  /// The class version.
+  int get classMajor => _r.$1.classMajor(_r.$2);
+
+  /// The class version.
+  int get classMinor => _r.$1.classMinor(_r.$2);
+
+  /// The class version.
+  int get classFix => _r.$1.classFix(_r.$2);
+
+  /// The class version.
+  int get classBuild => _r.$1.classBuild(_r.$2);
+
+  /// The first signed word of its data, role not known.
+  int get unknown0 => _r.$1.unknown0(_r.$2);
+
+  /// The second signed word of its data, role not known.
+  int get unknown4 => _r.$1.unknown4(_r.$2);
+
+  /// The layer's name.
+  LwSpan get name => _r.$1.name(_r.$2);
+  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+
+  /// The first byte after the name, role not known.
+  int get unknownEnd0 => _r.$1.unknownEnd0(_r.$2);
+
+  /// The second byte after the name, role not known.
+  int get unknownEnd1 => _r.$1.unknownEnd1(_r.$2);
+
+  /// The half-word after those, role not known.
+  int get unknownEnd2 => _r.$1.unknownEnd2(_r.$2);
+
+  /// Values: [LwIconPictureForm].
+  LwIconPictureForm get form => LwIconPictureForm.of(_r.$1.form(_r.$2));
+
+  /// The rectangle the pixels fill.
+  int get top => _r.$1.top(_r.$2);
+
+  /// The rectangle the pixels fill.
+  int get left => _r.$1.left(_r.$2);
+
+  /// The rectangle the pixels fill.
+  int get bottom => _r.$1.bottom(_r.$2);
+
+  /// The rectangle the pixels fill.
+  int get right => _r.$1.right(_r.$2);
+
+  /// Bits per pixel.
+  int get depth => _r.$1.depth(_r.$2);
+
+  /// The half-word at offset 28 of the instruction, role not known.
+  int get unknown28 => _r.$1.unknown28(_r.$2);
+
+  /// The word at offset 20 of the instruction, role not known.
+  int get unknown20 => _r.$1.unknown20(_r.$2);
+
+  /// The word at offset 24 of the instruction, role not known.
+  int get unknown24 => _r.$1.unknown24(_r.$2);
+
+  /// The pixels, whose row layout is not established.
+  LwSpan get pixels => _r.$1.pixels(_r.$2);
+
+  /// LW_ICON_PICTURE_MASKED: what follows the pixels, not read.
+  LwSpan get mask => _r.$1.mask(_r.$2);
+
+  /// LW_ICON_PICTURE_OTHER: the whole picture, not read.
+  LwSpan get picture => _r.$1.picture(_r.$2);
+}
+
+/// Rows of [LwIconLayerRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwIconLayerBuilder extends LwIconLayerRows {
+  LwIconLayerBuilder(int length) : super._(null, _builderRows(length * LwIconLayerRows.rowSize));
+  factory LwIconLayerBuilder.of(LwIconLayerRows rows, {int? length}) {
+    final builder = LwIconLayerBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setClassFirst(int i, int value) => _u32[i * 21] = value;
+  void setClassCount(int i, int value) => _u32[i * 21 + 1] = value;
+  void setClassMajor(int i, int value) => _u16[i * 42 + 4] = value;
+  void setClassMinor(int i, int value) => _u16[i * 42 + 5] = value;
+  void setClassFix(int i, int value) => _u16[i * 42 + 6] = value;
+  void setClassBuild(int i, int value) => _u16[i * 42 + 7] = value;
+  void setUnknown0(int i, int value) => _i32[i * 21 + 4] = value;
+  void setUnknown4(int i, int value) => _i32[i * 21 + 5] = value;
+  void setName(int i, LwSpan value) {
+    _u32[i * 21 + 6] = value.at;
+    _u32[i * 21 + 7] = value.len;
+  }
+
+  void setUnknownEnd0(int i, int value) => _u8[i * 84 + 32] = value;
+  void setUnknownEnd1(int i, int value) => _u8[i * 84 + 33] = value;
+  void setUnknownEnd2(int i, int value) => _u16[i * 42 + 17] = value;
+  void setForm(int i, int value) => _u32[i * 21 + 9] = value;
+  void setTop(int i, int value) => _i16[i * 42 + 20] = value;
+  void setLeft(int i, int value) => _i16[i * 42 + 21] = value;
+  void setBottom(int i, int value) => _i16[i * 42 + 22] = value;
+  void setRight(int i, int value) => _i16[i * 42 + 23] = value;
+  void setDepth(int i, int value) => _u16[i * 42 + 24] = value;
+  void setUnknown28(int i, int value) => _u16[i * 42 + 25] = value;
+  void setUnknown20(int i, int value) => _u32[i * 21 + 13] = value;
+  void setUnknown24(int i, int value) => _u32[i * 21 + 14] = value;
+  void setPixels(int i, LwSpan value) {
+    _u32[i * 21 + 15] = value.at;
+    _u32[i * 21 + 16] = value.len;
+  }
+
+  void setMask(int i, LwSpan value) {
+    _u32[i * 21 + 17] = value.at;
+    _u32[i * 21 + 18] = value.len;
+  }
+
+  void setPicture(int i, LwSpan value) {
+    _u32[i * 21 + 19] = value.at;
+    _u32[i * 21 + 20] = value.len;
+  }
 }
 
 /// One per PRT section.

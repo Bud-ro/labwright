@@ -4,6 +4,7 @@ const doc_file = @import("doc.zig");
 const types = @import("types.zig");
 const maps = @import("maps.zig");
 const dataspace = @import("dataspace.zig");
+const icon_edit = @import("icon_edit.zig");
 const Builder = doc_file.Builder;
 const Span = rows.Span;
 const gpa = doc_file.gpa;
@@ -47,6 +48,7 @@ const Frame = struct {
     section: u32,
     version: u32,
     steps: *u64,
+    icon: bool,
 
     fn span(f: *const Frame, at: usize, len: usize) Span {
         return .{ .at = f.base + @as(u32, @intCast(at)), .len = @intCast(len) };
@@ -94,15 +96,23 @@ const Frame = struct {
         at += word;
         if (attributes > (f.data.len - at) / min_attribute) return null;
         const row: u32 = @intCast(b.variant.items.len);
-        const value = splitValue(f, value_row, data_at, at - word);
-        try b.variant.append(gpa, .{ .section = f.section, .version = saved, .pool_first = pool, .pool_count = 1, .name = name, .data = value.data, .classed = value.classed, .attributes_first = row + 1, .attributes_count = attributes });
+        var value = splitValue(f, value_row, data_at, at - word);
+        const edits_first: u32 = @intCast(b.icon_edit.items.len);
+        var edits: u32 = 0;
+        if (f.icon and name.len == 0 and value.classed.len != 0) {
+            if (try icon_edit.frame(b, f.data[value.classed.at - f.base ..][0..value.classed.len], value.classed.at) != null) {
+                edits = 1;
+                value.classed = .empty;
+            }
+        }
+        try b.variant.append(gpa, .{ .section = f.section, .version = saved, .pool_first = pool, .pool_count = 1, .name = name, .data = value.data, .classed = value.classed, .edits_first = edits_first, .edits_count = edits, .attributes_first = row + 1, .attributes_count = attributes });
         return .{ .row = row, .end = at, .attributes = attributes };
     }
 };
 
-pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, version: u32, at: usize, whole: bool, steps: *u64) error{OutOfMemory}!?Framed {
+pub fn decode(b: *Builder, data: []const u8, base: u32, section: u32, version: u32, at: usize, whole: bool, icon: bool, steps: *u64) error{OutOfMemory}!?Framed {
     const m = b.mark();
-    const f: Frame = .{ .b = b, .data = data, .base = base, .section = section, .version = version, .steps = steps };
+    const f: Frame = .{ .b = b, .data = data, .base = base, .section = section, .version = version, .steps = steps, .icon = icon };
     if (try framed(&f, at)) |x| if (!whole or x.end == data.len) return x;
     b.restore(m);
     return null;
@@ -126,6 +136,8 @@ pub const Tables = struct {
     t: *const types.View,
     variants: []const rows.Variant,
     pools: []const rows.TypePool,
+    edits: []const rows.IconEdit,
+    layers: []const rows.IconLayer,
 };
 
 fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory, Invalid }!u32 {
@@ -147,6 +159,8 @@ fn encodeBody(tb: Tables, row: u32, nested: bool, out: *Out) error{ OutOfMemory,
         try out.mark(.word, @intCast(i), at);
     }
     try out.appendSlice(gpa, tb.t.bytesOf(x.data));
+    if (x.edits_count > 1 or (x.edits_count == 1 and x.edits_first >= tb.edits.len)) return error.Invalid;
+    if (x.edits_count == 1) try icon_edit.encode(.{ .v = tb.t, .edits = tb.edits, .layers = tb.layers }, x.edits_first, out);
     try out.appendSlice(gpa, tb.t.bytesOf(x.classed));
     try types.put32(out, x.attributes_count);
     return x.attributes_count;

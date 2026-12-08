@@ -701,7 +701,51 @@
   F(lw_variant, name, LW_TEXT, 0, LW_NO_TABLE, "platform code page: an attribute's name") \
   F(lw_variant, data, LW_SPAN, 0, LW_NO_TABLE, "the value of the top-level type, flattened by it") \
   F(lw_variant, classed, LW_CLASSED, 0, LW_NO_TABLE, "a string with a byte below 0x20 but tab, line feed and carriage return: its bytes after the length word, which data then holds alone") \
+  R(lw_variant, edits, LW_T_ICON_EDIT, "the icon edit that frames the string's bytes, for a value of the tag NI_IconEditor") \
   R(lw_variant, attributes, LW_T_VARIANT, "its attributes")
+
+#define icon_edit_FIELDS(F, N, R, E, P) \
+  F(lw_icon_edit, version, LW_TEXT, 0, LW_NO_TABLE, "ASCII: the version before the carriage return") \
+  R(lw_icon_edit, class, LW_T_TEXT, "the parts of the qualified name of its class") \
+  F(lw_icon_edit, class_major, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_edit, class_minor, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_edit, class_fix, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_edit, class_build, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_edit, unknown0, LW_U16, 0, LW_NO_TABLE, "the first half-word of the object's data, role not known") \
+  F(lw_icon_edit, unknown2, LW_U16, 0, LW_NO_TABLE, "the second half-word of the object's data, role not known") \
+  F(lw_icon_edit, path_type, LW_U32, 0, LW_NO_TABLE, "the path's type half-word") \
+  R(lw_icon_edit, path, LW_T_TEXT, "the path's components") \
+  F(lw_icon_edit, composite, LW_CLASSED, 0, LW_NO_TABLE, "the picture after the path: LabVIEW picture drawing instructions, not read") \
+  R(lw_icon_edit, layers, LW_T_ICON_LAYER, "its layers, in file order") \
+  R(lw_icon_edit, texts, LW_T_TEXT, "the four texts after the layers, roles not known") \
+  R(lw_icon_edit, words, LW_T_WORD, "the four words after the texts, roles not known") \
+  F(lw_icon_edit, font, LW_TEXT, 0, LW_NO_TABLE, "the font name") \
+  R(lw_icon_edit, bytes, LW_T_WORD, "the five bytes after the font name, one per row, roles not known")
+
+#define icon_layer_FIELDS(F, N, R, E, P) \
+  R(lw_icon_layer, class, LW_T_TEXT, "the parts of the qualified name of its class") \
+  F(lw_icon_layer, class_major, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_layer, class_minor, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_layer, class_fix, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_layer, class_build, LW_U16, 0, LW_NO_TABLE, "the class version") \
+  F(lw_icon_layer, unknown0, LW_I32, 0, LW_NO_TABLE, "the first signed word of its data, role not known") \
+  F(lw_icon_layer, unknown4, LW_I32, 0, LW_NO_TABLE, "the second signed word of its data, role not known") \
+  F(lw_icon_layer, name, LW_TEXT, 0, LW_NO_TABLE, "the layer's name") \
+  F(lw_icon_layer, unknown_end0, LW_U8, 0, LW_NO_TABLE, "the first byte after the name, role not known") \
+  F(lw_icon_layer, unknown_end1, LW_U8, 0, LW_NO_TABLE, "the second byte after the name, role not known") \
+  F(lw_icon_layer, unknown_end2, LW_U16, 0, LW_NO_TABLE, "the half-word after those, role not known") \
+  E(lw_icon_layer, form, LW_U32, 0, LW_NO_TABLE, lw_icon_picture_form, "lw_icon_picture_form") \
+  F(lw_icon_layer, top, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
+  F(lw_icon_layer, left, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
+  F(lw_icon_layer, bottom, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
+  F(lw_icon_layer, right, LW_I16, 0, LW_NO_TABLE, "the rectangle the pixels fill") \
+  F(lw_icon_layer, depth, LW_U16, 0, LW_NO_TABLE, "bits per pixel") \
+  F(lw_icon_layer, unknown28, LW_U16, 0, LW_NO_TABLE, "the half-word at offset 28 of the instruction, role not known") \
+  F(lw_icon_layer, unknown20, LW_U32, 0, LW_NO_TABLE, "the word at offset 20 of the instruction, role not known") \
+  F(lw_icon_layer, unknown24, LW_U32, 0, LW_NO_TABLE, "the word at offset 24 of the instruction, role not known") \
+  F(lw_icon_layer, pixels, LW_CLASSED, 0, LW_NO_TABLE, "the pixels, whose row layout is not established") \
+  F(lw_icon_layer, mask, LW_CLASSED, 0, LW_NO_TABLE, "LW_ICON_PICTURE_MASKED: what follows the pixels, not read") \
+  F(lw_icon_layer, picture, LW_CLASSED, 0, LW_NO_TABLE, "LW_ICON_PICTURE_OTHER: the whole picture, not read")
 
 #define print_FIELDS(F, N, R, E, P) \
   F(lw_print, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -829,7 +873,9 @@ TABLE(code_import, lw_code_import, 12)
 TABLE(code_fixup, lw_code_fixup, 12)
 TABLE(tag_store, lw_tag_store, 36)
 TABLE(tag_entry, lw_tag_entry, 24)
-TABLE(variant, lw_variant, 48)
+TABLE(variant, lw_variant, 56)
+TABLE(icon_edit, lw_icon_edit, 88)
+TABLE(icon_layer, lw_icon_layer, 84)
 TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 36)
@@ -1018,6 +1064,9 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_code_form, LW_CODE_REGIONS, "regions, a fixup table and a trailer")
     VALUE(lw_tag_store_form, LW_TAGS_VI, "entries: the VI's tags")
     VALUE(lw_tag_store_form, LW_TAGS_DIAGRAM, "objects: an oid and a tag count per object. entries: their tags in turn")
+    VALUE(lw_icon_picture_form, LW_ICON_PICTURE_OTHER, "picture: the whole picture, not read")
+    VALUE(lw_icon_picture_form, LW_ICON_PICTURE_PIXMAP, "one drawing instruction of opcode 0x1d: the pixel head and pixels")
+    VALUE(lw_icon_picture_form, LW_ICON_PICTURE_MASKED, "one drawing instruction of opcode 0x28: the pixel head, pixels and mask")
     VALUE(lw_tag_value_framing, LW_TAG_VALUE_BARE, "the flattened variant alone")
     VALUE(lw_tag_value_framing, LW_TAG_VALUE_LENGTH, "a big-endian u32 length, then the flattened variant")
     VALUE(lw_tag_value_framing, LW_TAG_VALUE_SELF_LENGTH, "a big-endian u32 length that counts its own four bytes, then the value")
@@ -1276,6 +1325,8 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_TAG_STORE, "tag_store", tag_store, lw_tag_store, LW_STORED, "one per VITS, BDTS or FPTS section")
     INFO(LW_T_TAG_ENTRY, "tag_entry", tag_entry, lw_tag_entry, LW_STORED, "one tag")
     INFO(LW_T_VARIANT, "variant", variant, lw_variant, LW_STORED, "one per STR  section, per flattened variant a tag holds, and per attribute")
+    INFO(LW_T_ICON_EDIT, "icon_edit", icon_edit, lw_icon_edit, LW_STORED, "one per value of the tag NI_IconEditor the library frames")
+    INFO(LW_T_ICON_LAYER, "icon_layer", icon_layer, lw_icon_layer, LW_STORED, "one layer of an icon edit")
     INFO(LW_T_PRINT, "print", print, lw_print, LW_STORED, "one per PRT section")
     INFO(LW_T_METAFILE, "metafile", metafile, lw_metafile, LW_STORED, "one per WEMF section")
     INFO(LW_T_METAFILE_RECORD, "metafile_record", metafile_record, lw_metafile_record, LW_STORED, "one record of a metafile")

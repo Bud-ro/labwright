@@ -5,6 +5,7 @@ const types = @import("types.zig");
 const dataspace = @import("dataspace.zig");
 const typed = @import("typed.zig");
 const variant = @import("variant.zig");
+const icon_edit = @import("icon_edit.zig");
 const Builder = doc_file.Builder;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -714,6 +715,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
         }
         for (0..tags) |_| {
             var e: rows.TagEntry = .{ .name = try r.counted(), .variant_first = 0, .variant_count = 0, .value = .empty };
+            const icon = !diagram and std.mem.eql(u8, r.d[e.name.at - r.base ..][0..e.name.len], icon_edit.tag_name);
             switch (framing) {
                 .length => {
                     const len = try r.int(.be32);
@@ -721,7 +723,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
                     const end = r.at + len;
                     if (diagram) {
                         e.value = try r.span(len);
-                    } else if (try variant.decode(b, r.d[0..end], r.base, section, v, r.at, true, ctx.steps)) |f| {
+                    } else if (try variant.decode(b, r.d[0..end], r.base, section, v, r.at, true, icon, ctx.steps)) |f| {
                         e.variant_first = f.row;
                         e.variant_count = 1;
                         r.at = end;
@@ -737,7 +739,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
                 else => if (diagram) {
                     const end = (try dataspace.flattenedEnd(b, r.d, r.base, v, r.at, ctx.steps)) orelse return error.Fault;
                     e.value = try r.span(end - r.at);
-                } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, ctx.steps)) |f| {
+                } else if (try variant.decode(b, r.d, r.base, section, v, r.at, false, icon, ctx.steps)) |f| {
                     e.variant_first = f.row;
                     e.variant_count = 1;
                     r.at = f.end;
@@ -757,7 +759,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
 
 fn variantSection(b: *Builder, r: *R, section: u32, ctx: Context) Error!Head {
     const v = ctx.version orelse return error.Fault;
-    const f = (try variant.decode(b, r.d, r.base, section, v, 0, true, ctx.steps)) orelse return error.Fault;
+    const f = (try variant.decode(b, r.d, r.base, section, v, 0, true, false, ctx.steps)) orelse return error.Fault;
     r.at = r.d.len;
     return .{ .table = .variant, .row = f.row };
 }
@@ -1077,7 +1079,7 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
             }
         },
         .tag_store => try tagStoreEncode(w, row, at),
-        .variant => try variant.encode(.{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool) }, at, w.out),
+        .variant => try variant.encode(.{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) }, at, w.out),
         .metafile => {
             try w.int(.le32, emf.header_type);
             try w.int(.le32, emf.fixed_head + row.header_rest.len);
@@ -1252,7 +1254,7 @@ fn tagEntry(w: W, x: rows.TagEntry, framing: Framing, row: usize) error{ OutOfMe
     try w.counted(x.name);
     if (x.variant_count != 0) {
         if (x.variant_count != 1 or x.value.len != 0) return error.Invalid;
-        const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool) };
+        const tables: variant.Tables = .{ .t = &w.tb.t, .variants = w.tb.get(.variant), .pools = w.tb.get(.type_pool), .edits = w.tb.get(.icon_edit), .layers = w.tb.get(.icon_layer) };
         switch (framing) {
             .bare => {
                 const v_at = w.out.at();

@@ -564,6 +564,8 @@ is
       Name             : Span;
       Data             : Span;
       Classed          : Span;
+      Edits_First      : U32;
+      Edits_Count      : U32;
       Attributes_First : U32;
       Attributes_Count : U32;
    end record with
@@ -577,11 +579,123 @@ is
       Name             at 16 range 0 .. 63;
       Data             at 24 range 0 .. 63;
       Classed          at 32 range 0 .. 63;
-      Attributes_First at 40 range 0 .. 31;
-      Attributes_Count at 44 range 0 .. 31;
+      Edits_First      at 40 range 0 .. 31;
+      Edits_Count      at 44 range 0 .. 31;
+      Attributes_First at 48 range 0 .. 31;
+      Attributes_Count at 52 range 0 .. 31;
    end record;
 
    type Variant_Row_Array is array (Index range <>) of Variant_Row;
+
+   type Icon_Edit_Row is record
+      Version      : Span;
+      Class_First  : U32;
+      Class_Count  : U32;
+      Class_Major  : U16;
+      Class_Minor  : U16;
+      Class_Fix    : U16;
+      Class_Build  : U16;
+      Unknown0     : U16;
+      Unknown2     : U16;
+      Path_Type    : U32;
+      Path_First   : U32;
+      Path_Count   : U32;
+      Composite    : Span;
+      Layers_First : U32;
+      Layers_Count : U32;
+      Texts_First  : U32;
+      Texts_Count  : U32;
+      Words_First  : U32;
+      Words_Count  : U32;
+      Font         : Span;
+      Bytes_First  : U32;
+      Bytes_Count  : U32;
+   end record with
+     Convention => C;
+
+   for Icon_Edit_Row use record
+      Version      at 0 range 0 .. 63;
+      Class_First  at 8 range 0 .. 31;
+      Class_Count  at 12 range 0 .. 31;
+      Class_Major  at 16 range 0 .. 15;
+      Class_Minor  at 18 range 0 .. 15;
+      Class_Fix    at 20 range 0 .. 15;
+      Class_Build  at 22 range 0 .. 15;
+      Unknown0     at 24 range 0 .. 15;
+      Unknown2     at 26 range 0 .. 15;
+      Path_Type    at 28 range 0 .. 31;
+      Path_First   at 32 range 0 .. 31;
+      Path_Count   at 36 range 0 .. 31;
+      Composite    at 40 range 0 .. 63;
+      Layers_First at 48 range 0 .. 31;
+      Layers_Count at 52 range 0 .. 31;
+      Texts_First  at 56 range 0 .. 31;
+      Texts_Count  at 60 range 0 .. 31;
+      Words_First  at 64 range 0 .. 31;
+      Words_Count  at 68 range 0 .. 31;
+      Font         at 72 range 0 .. 63;
+      Bytes_First  at 80 range 0 .. 31;
+      Bytes_Count  at 84 range 0 .. 31;
+   end record;
+
+   type Icon_Edit_Row_Array is array (Index range <>) of Icon_Edit_Row;
+
+   type Icon_Layer_Row is record
+      Class_First  : U32;
+      Class_Count  : U32;
+      Class_Major  : U16;
+      Class_Minor  : U16;
+      Class_Fix    : U16;
+      Class_Build  : U16;
+      Unknown0     : I32;
+      Unknown4     : I32;
+      Name         : Span;
+      Unknown_End0 : U8;
+      Unknown_End1 : U8;
+      Unknown_End2 : U16;
+      Form         : U32;
+      Top          : I16;
+      Left         : I16;
+      Bottom       : I16;
+      Right        : I16;
+      Depth        : U16;
+      Unknown28    : U16;
+      Unknown20    : U32;
+      Unknown24    : U32;
+      Pixels       : Span;
+      Mask         : Span;
+      Picture      : Span;
+   end record with
+     Convention => C;
+
+   for Icon_Layer_Row use record
+      Class_First  at 0 range 0 .. 31;
+      Class_Count  at 4 range 0 .. 31;
+      Class_Major  at 8 range 0 .. 15;
+      Class_Minor  at 10 range 0 .. 15;
+      Class_Fix    at 12 range 0 .. 15;
+      Class_Build  at 14 range 0 .. 15;
+      Unknown0     at 16 range 0 .. 31;
+      Unknown4     at 20 range 0 .. 31;
+      Name         at 24 range 0 .. 63;
+      Unknown_End0 at 32 range 0 .. 7;
+      Unknown_End1 at 33 range 0 .. 7;
+      Unknown_End2 at 34 range 0 .. 15;
+      Form         at 36 range 0 .. 31;
+      Top          at 40 range 0 .. 15;
+      Left         at 42 range 0 .. 15;
+      Bottom       at 44 range 0 .. 15;
+      Right        at 46 range 0 .. 15;
+      Depth        at 48 range 0 .. 15;
+      Unknown28    at 50 range 0 .. 15;
+      Unknown20    at 52 range 0 .. 31;
+      Unknown24    at 56 range 0 .. 31;
+      Pixels       at 60 range 0 .. 63;
+      Mask         at 68 range 0 .. 63;
+      Picture      at 76 range 0 .. 63;
+   end record;
+
+   type Icon_Layer_Row_Array is array (Index range <>) of Icon_Layer_Row;
 
    type Print_Row is record
       Section                       : U32;

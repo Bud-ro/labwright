@@ -19,6 +19,7 @@ package body Lw.Declared is
    Chunk_Size  : constant := 12;
    Entry_Size  : constant := 8;
    Word_Len    : constant := 4;
+   Icon_Bytes  : constant := 40;
    List_Head   : constant := 8;
    Fixup_Size  : constant := 12;
    Link_Head   : constant := 6;
@@ -124,6 +125,8 @@ package body Lw.Declared is
                More (T_Word, Len / Half + 1);
                More (T_Type_Pool, Len / Entry_Size + 1);
                More (T_Variant, Len / Entry_Size + 1);
+               More (T_Icon_Edit, Len / Icon_Bytes + 1);
+               More (T_Icon_Layer, Len / Icon_Bytes + 1);
             end if;
             if Lw.Links.Is_Link (Tag) then
                More (T_Word, Len / Half + 1);

@@ -381,7 +381,7 @@ fn variantVersions(ctx: *Ctx) void {
     for (ctx.rows(.variant)) |v| ctx.count(@backingInt(if (major == v.version >> major_shift) VariantVersion.saving_major else VariantVersion.other_major), 1);
 }
 
-const VariantString = enum(u64) { text, classed };
+const VariantString = enum(u64) { text, classed, framed };
 
 fn variantStringName(v: u64) []const u8 {
     return @tagName(@as(VariantString, @fromBackingInt(v)));
@@ -408,6 +408,10 @@ fn variantStringsClassed(ctx: *Ctx) void {
         const string = v.pool_count == 1 and pools[v.pool_first].top_count == 1 and
             types[pools[v.pool_first].types_first + words[pools[v.pool_first].top_first].value].code == string_code;
         const data = ctx.bytes(v.data);
+        if (v.edits_count != 0) {
+            if (!string or data.len != string_length_bytes) ctx.fail(.variant, @intCast(i), "an icon edit of a value that is not a string's length word", .{}) else ctx.count(@backingInt(VariantString.framed), 1);
+            continue;
+        }
         if (v.classed.len == 0) {
             if (string and data.len >= string_length_bytes and !isText(data[string_length_bytes..])) ctx.fail(.variant, @intCast(i), "a string that is not text is not classed", .{});
             if (string) ctx.count(@backingInt(VariantString.text), 1);
@@ -419,6 +423,65 @@ fn variantStringsClassed(ctx: *Ctx) void {
             ctx.fail(.variant, @intCast(i), "classed bytes that are not a string's after its length word, or are text", .{});
         } else ctx.count(@backingInt(VariantString.classed), 1);
     }
+}
+
+const IconValue = enum(u64) { framed, classed };
+
+fn iconValueName(v: u64) []const u8 {
+    return @tagName(@as(IconValue, @fromBackingInt(v)));
+}
+
+const icon_tag = "NI_IconEditor";
+
+fn iconEditsFramed(ctx: *Ctx) void {
+    const stores = ctx.rows(.tag_store);
+    const entries = ctx.rows(.tag_entry);
+    const variants = ctx.rows(.variant);
+    for (variants, 0..) |v, i| {
+        if (v.edits_count > 1) ctx.fail(.variant, @intCast(i), "{d} icon edits", .{v.edits_count});
+        if (v.edits_count != 0 and v.classed.len != 0) ctx.fail(.variant, @intCast(i), "an icon edit and classed bytes", .{});
+    }
+    var framed: u64 = 0;
+    for (stores) |s| {
+        if (s.form != c.LW_TAGS_VI) continue;
+        for (entries[s.entries_first..][0..s.entries_count], s.entries_first..) |e, i| {
+            const icon = std.mem.eql(u8, ctx.bytes(e.name), icon_tag);
+            if (e.variant_count == 0) {
+                if (icon) ctx.fail(.tag_entry, @intCast(i), "an icon editor value that is not a variant", .{});
+                continue;
+            }
+            const v = variants[e.variant_first];
+            if (!icon) {
+                if (v.edits_count != 0) ctx.fail(.tag_entry, @intCast(i), "an icon edit under another tag", .{});
+                continue;
+            }
+            if (v.edits_count == 1) {
+                framed += 1;
+                ctx.count(@backingInt(IconValue.framed), 1);
+            } else if (v.classed.len != 0) {
+                ctx.count(@backingInt(IconValue.classed), 1);
+            } else ctx.fail(.tag_entry, @intCast(i), "an icon editor value neither framed nor classed", .{});
+        }
+    }
+    if (framed != ctx.rows(.icon_edit).len) ctx.fail(.icon_edit, law.none, "{d} rows for {d} framed values", .{ ctx.rows(.icon_edit).len, framed });
+}
+
+const bits_per_byte = 8;
+
+fn iconLayerForms(ctx: *Ctx) void {
+    for (ctx.rows(.icon_layer), 0..) |l, i| {
+        ctx.count(l.form, 1);
+        if (l.form == c.LW_ICON_PICTURE_OTHER) continue;
+        const rows_in: i64 = @as(i64, l.bottom) - l.top;
+        const columns: i64 = @as(i64, l.right) - l.left;
+        if (rows_in < 0 or columns < 0 or @as(i64, l.pixels.len) * bits_per_byte < rows_in * columns * l.depth)
+            ctx.fail(.icon_layer, @intCast(i), "{d} pixel bytes for {d} by {d} at depth {d}", .{ l.pixels.len, rows_in, columns, l.depth });
+        if (l.form == c.LW_ICON_PICTURE_PIXMAP and l.mask.len != 0) ctx.fail(.icon_layer, @intCast(i), "a mask without opcode 0x28", .{});
+    }
+}
+
+fn iconEditLayerCounts(ctx: *Ctx) void {
+    for (ctx.rows(.icon_edit)) |e| ctx.count(e.layers_count, 1);
 }
 
 fn variantTypeCounts(ctx: *Ctx) void {
@@ -721,7 +784,23 @@ pub const laws = [_]law.Law{
     .{ .name = "variant_versions", .statement = "the number of flattened variants whose version word has the major version of the file's save record, and of those whose has another, equals the pinned table", .needs = &.{ .variant, .save_record }, .check = variantVersions, .key = .named, .key_name = variantVersionName, .pins = &.{
         .{ .key = "saving_major", .count = 23440 },
     } },
-    .{ .name = "variant_strings_classed", .statement = "the value of a flattened variant is classed exactly when its top-level type is a string, code 0x30, holding a byte below 0x20 but tab, line feed and carriage return; then data holds the string's length word alone and the classed bytes follow it; the string variants of each kind equal the pinned table", .needs = &.{ .variant, .type_pool, .type, .word }, .check = variantStringsClassed, .key = .named, .key_name = variantStringName, .pins = &.{ .{ .key = "classed", .count = 8798 }, .{ .key = "text", .count = 4818 } } },
+    .{ .name = "icon_edits_framed", .statement = "every value of the tag NI_IconEditor in a VI tag store is a flattened variant whose string bytes are either framed into one icon edit or classed; no other value and no attribute has an icon edit, and a variant with one has no classed bytes; the values of each kind equal the pinned table", .needs = &.{ .tag_store, .tag_entry, .variant, .icon_edit }, .check = iconEditsFramed, .key = .named, .key_name = iconValueName, .pins = &.{ .{ .key = "classed", .count = 145 }, .{ .key = "framed", .count = 4540 } } },
+    .{ .name = "icon_layer_forms", .statement = "the layers of icon edits whose picture takes each form equal the pinned table; a picture read as one drawing instruction holds at least (bottom - top) * (right - left) * depth / 8 bytes of pixels, and has a mask only for opcode 0x28", .needs = &.{.icon_layer}, .check = iconLayerForms, .key = .enumeration, .key_enum = "lw_icon_picture_form", .pins = &.{ .{ .key = "icon_picture_masked", .count = 11687 }, .{ .key = "icon_picture_pixmap", .count = 868 }, .{ .key = "icon_picture_other", .count = 90 } } },
+    .{ .name = "icon_edit_layer_counts", .statement = "the icon edits of each layer count equal the pinned table", .needs = &.{.icon_edit}, .check = iconEditLayerCounts, .pins = &.{
+        .{ .key = "0", .count = 19 },
+        .{ .key = "1", .count = 449 },
+        .{ .key = "2", .count = 1872 },
+        .{ .key = "3", .count = 1069 },
+        .{ .key = "4", .count = 680 },
+        .{ .key = "5", .count = 297 },
+        .{ .key = "6", .count = 91 },
+        .{ .key = "7", .count = 36 },
+        .{ .key = "8", .count = 15 },
+        .{ .key = "9", .count = 2 },
+        .{ .key = "10", .count = 6 },
+        .{ .key = "11", .count = 4 },
+    } },
+    .{ .name = "variant_strings_classed", .statement = "the value of a flattened variant is classed exactly when its top-level type is a string, code 0x30, holding a byte below 0x20 but tab, line feed and carriage return; then data holds the string's length word alone and the classed bytes follow it, or an icon edit frames them; the string variants of each kind equal the pinned table", .needs = &.{ .variant, .type_pool, .type, .word }, .check = variantStringsClassed, .key = .named, .key_name = variantStringName, .pins = &.{ .{ .key = "classed", .count = 4258 }, .{ .key = "text", .count = 4818 }, .{ .key = "framed", .count = 4540 } } },
     .{ .name = "variant_type_counts", .statement = "every flattened variant owns one type pool, of grammar LW_GRAMMAR_VARIANT, whose top-level list holds at most one type; the variants of each type count equal the pinned table", .needs = &.{ .variant, .type_pool }, .check = variantTypeCounts, .pins = &.{
         .{ .key = "1", .count = 21927 },
         .{ .key = "2", .count = 1510 },

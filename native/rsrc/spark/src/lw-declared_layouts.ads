@@ -164,7 +164,8 @@ is
    Variant_Name_Slot : constant := 3;
    Variant_Data_Slot : constant := 4;
    Variant_Classed_Slot : constant := 5;
-   Variant_Attributes_Slot : constant := 6;
+   Variant_Edits_Slot : constant := 6;
+   Variant_Attributes_Slot : constant := 7;
    Header_Rest_Slot  : constant := 21;
    Records_Slot      : constant := 22;
    Metafile_Rest_Slot : constant := 23;

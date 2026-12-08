@@ -1,3 +1,4 @@
+with Lw.Icon_Edits;
 with Lw.Row_Places; use Lw.Row_Places;
 with Lw.Imports;
 with Lw.Declared_Layouts; use Lw.Declared_Layouts;
@@ -263,6 +264,12 @@ package body Lw.Declared_Encode is
          Mark (Marks, S, Base, T_Word, I, Start, S.Pos - Start);
       end loop;
       Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Data_Slot));
+      if Rows_Count (Image, T_Variant, Variant_Edits_Slot) = 1 then
+         Lw.Icon_Edits.Encode
+           (Rows_First (Image, T_Variant, Variant_Edits_Slot), Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      elsif Rows_Count (Image, T_Variant, Variant_Edits_Slot) /= 0 then
+         S.Ok := False;
+      end if;
       Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Classed_Slot));
       Put_Int (Target, S, Be32, U32 (Attributes));
       if not S.Ok then

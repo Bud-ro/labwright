@@ -863,7 +863,7 @@ package body Declared_Laws is
 
    package Type_Rows is new Rows_Of (Type_Row, T_Type);
 
-   type Variant_String is (Text_String, Classed_String);
+   type Variant_String is (Text_String, Classed_String, Framed_String);
 
    String_Code         : constant := 16#30#;
    String_Length_Bytes : constant := 4;
@@ -880,6 +880,101 @@ package body Declared_Laws is
    function Be32 (P : Byte_View_Access; At_Byte : U64) return U32 is
      (((U32 (P (At_Byte)) * Byte_Shift + U32 (P (At_Byte + 1))) * Byte_Shift + U32 (P (At_Byte + 2))) * Byte_Shift
       + U32 (P (At_Byte + 3)));
+
+   package Icon_Edit_Rows is new Rows_Of (Icon_Edit_Row, T_Icon_Edit);
+   package Icon_Layer_Rows is new Rows_Of (Icon_Layer_Row, T_Icon_Layer);
+
+   type Icon_Value is (Framed_Value, Classed_Value);
+
+   Icon_Tag      : constant String := "NI_IconEditor";
+   Other_Picture : constant := 0;
+   Pixmap_Picture : constant := 1;
+   Bits_Per_Byte : constant := 8;
+
+   procedure Icon_Edits_Framed (C : in out Context) is
+      Ns, Ne, Nv : U32;
+      Ni     : constant U32 := Count_Of (C.Document, T_Icon_Edit);
+      S      : constant Tag_Stores.Row_Access := Tag_Stores.Get (C, Ns);
+      E      : constant Tag_Entries.Row_Access := Tag_Entries.Get (C, Ne);
+      V      : constant Variant_Rows.Row_Access := Variant_Rows.Get (C, Nv);
+      Framed : U64 := 0;
+      Row    : Variant_Row;
+      Icon   : Boolean;
+   begin
+      for I in 0 .. Row_Index'Base (Nv) - 1 loop
+         if V (I).Edits_Count > 1 then
+            Fail (C, T_Variant, U32 (I), Img (U64 (V (I).Edits_Count)) & " icon edits");
+         end if;
+         if V (I).Edits_Count /= 0 and then V (I).Classed.Len /= 0 then
+            Fail (C, T_Variant, U32 (I), "an icon edit and classed bytes");
+         end if;
+      end loop;
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Form = U32 (Tag_Store_Form'Pos (Vi_Tags)) then
+            for K in Row_Index'Base (S (I).Entries_First) .. Row_Index'Base (S (I).Entries_First)
+              + Row_Index'Base (S (I).Entries_Count) - 1
+            loop
+               Icon := Text (C, E (K).Name) = Icon_Tag;
+               if E (K).Variant_Count = 0 then
+                  if Icon then
+                     Fail (C, T_Tag_Entry, U32 (K), "an icon editor value that is not a variant");
+                  end if;
+               else
+                  Row := V (Row_Index (E (K).Variant_First));
+                  if not Icon then
+                     if Row.Edits_Count /= 0 then
+                        Fail (C, T_Tag_Entry, U32 (K), "an icon edit under another tag");
+                     end if;
+                  elsif Row.Edits_Count = 1 then
+                     Framed := Framed + 1;
+                     Tally (C, U64 (Icon_Value'Pos (Framed_Value)));
+                  elsif Row.Classed.Len /= 0 then
+                     Tally (C, U64 (Icon_Value'Pos (Classed_Value)));
+                  else
+                     Fail (C, T_Tag_Entry, U32 (K), "an icon editor value neither framed nor classed");
+                  end if;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      if Framed /= U64 (Ni) then
+         Fail (C, T_Icon_Edit, None, Img (U64 (Ni)) & " rows for" & Img (Framed) & " framed values");
+      end if;
+   end Icon_Edits_Framed;
+
+   procedure Icon_Layer_Forms (C : in out Context) is
+      Nl      : U32;
+      L       : constant Icon_Layer_Rows.Row_Access := Icon_Layer_Rows.Get (C, Nl);
+      Rows_In : Long_Long_Integer;
+      Columns : Long_Long_Integer;
+   begin
+      for I in 0 .. Row_Index'Base (Nl) - 1 loop
+         Tally (C, U64 (L (I).Form));
+         if L (I).Form /= Other_Picture then
+            Rows_In := Long_Long_Integer (L (I).Bottom) - Long_Long_Integer (L (I).Top);
+            Columns := Long_Long_Integer (L (I).Right) - Long_Long_Integer (L (I).Left);
+            if Rows_In < 0 or else Columns < 0
+              or else Long_Long_Integer (L (I).Pixels.Len) * Bits_Per_Byte
+                < Rows_In * Columns * Long_Long_Integer (L (I).Depth)
+            then
+               Fail (C, T_Icon_Layer, U32 (I), Img (U64 (L (I).Pixels.Len)) & " pixel bytes for" & Img (U64 (Rows_In))
+                     & " by" & Img (U64 (Columns)) & " at depth" & Img (U64 (L (I).Depth)));
+            end if;
+            if L (I).Form = Pixmap_Picture and then L (I).Mask.Len /= 0 then
+               Fail (C, T_Icon_Layer, U32 (I), "a mask without opcode 0x28");
+            end if;
+         end if;
+      end loop;
+   end Icon_Layer_Forms;
+
+   procedure Icon_Edit_Layer_Counts (C : in out Context) is
+      Ni    : U32;
+      Edits : constant Icon_Edit_Rows.Row_Access := Icon_Edit_Rows.Get (C, Ni);
+   begin
+      for I in 0 .. Row_Index'Base (Ni) - 1 loop
+         Tally (C, U64 (Edits (I).Layers_Count));
+      end loop;
+   end Icon_Edit_Layer_Counts;
 
    procedure Variant_Strings_Classed (C : in out Context) is
       Nv, Np, Nt, Nw : U32;
@@ -903,7 +998,13 @@ package body Declared_Laws is
             Str := Pool.Top_Count = 1
               and then T (Row_Index (Pool.Types_First + W (Row_Index (Pool.Top_First)).Value)).Code = String_Code;
          end if;
-         if Rest.Len = 0 then
+         if V (I).Edits_Count /= 0 then
+            if not Str or else Data.Len /= String_Length_Bytes then
+               Fail (C, T_Variant, U32 (I), "an icon edit of a value that is not a string's length word");
+            else
+               Tally (C, U64 (Variant_String'Pos (Framed_String)));
+            end if;
+         elsif Rest.Len = 0 then
             if Str and then Data.Len >= String_Length_Bytes
               and then not Is_Text (Bytes, Len, U64 (Data.First) + String_Length_Bytes, U64 (Data.First) + U64 (Data.Len))
             then

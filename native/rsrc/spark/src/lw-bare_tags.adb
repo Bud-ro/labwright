@@ -12,6 +12,13 @@ package body Lw.Bare_Tags is
       Ok     : Boolean;
    end record;
 
+   Icon_Tag : constant String := "NI_IconEditor";
+
+   function Is_Icon_Tag (Data : Byte_Array; From : Big; Len : Big) return Boolean is
+     (Len = Icon_Tag'Length
+      and then (for all K in 0 .. Len - 1 => Data (From + K) = Character'Pos (Icon_Tag (Icon_Tag'First + Natural (K)))))
+   with Pre => Data'First = 0 and then From >= 0 and then Len >= 0 and then From <= Data'Length - Len;
+
    procedure Read_Word (Data : Byte_Array; R : in out Cursor; Value : out U32) with
      Pre  => Data'First = 0 and then R.At_Pos in 0 .. Data'Length,
      Post => R.At_Pos in 0 .. Data'Length
@@ -45,6 +52,7 @@ package body Lw.Bare_Tags is
    procedure Length_Value
      (C          : Context;
       T          : Tag_Context;
+      Icon       : Boolean;
       Data       : Byte_Array;
       Pool       : Byte_Array;
       Types      : in out Type_Array;
@@ -88,7 +96,7 @@ package body Lw.Bare_Tags is
       Stop := R.At_Pos + Big (Len);
       W.F := (Failed => False, At_Pos => 0);
       Lw.Variants.Decode
-        (C, W, Data (0 .. Stop - 1), Pool, T.Section, R.At_Pos, True, Types, Words, Texts, Deviations, Pend_Row,
+        (C, W, Data (0 .. Stop - 1), Pool, T.Section, R.At_Pos, True, Icon, Types, Words, Texts, Deviations, Pend_Row,
          Pend_At, Pend_End, Type_Dev, Pools, Pool_Count, Store, Where, Row, Finish, Framed);
       if W.State /= Ok then
          return;
@@ -106,6 +114,7 @@ package body Lw.Bare_Tags is
      (C          : Context;
       T          : Tag_Context;
       Diagram    : Boolean;
+      Icon       : Boolean;
       Data       : Byte_Array;
       Pool       : Byte_Array;
       Types      : in out Type_Array;
@@ -138,7 +147,7 @@ package body Lw.Bare_Tags is
    begin
       if not Diagram then
          Lw.Variants.Decode
-           (C, W, Data, Pool, T.Section, R.At_Pos, False, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
+           (C, W, Data, Pool, T.Section, R.At_Pos, False, Icon, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End,
             Type_Dev, Pools, Pool_Count, Store, Where, Row, Finish, Framed);
          if W.State /= Ok then
             return;
@@ -193,6 +202,7 @@ package body Lw.Bare_Tags is
       Value : U32;
       Elem  : Row_Image;
       Added : Boolean;
+      Icon  : Boolean;
    begin
       Read_Word (Data, R, Value);
       if R.Ok and then Big (Value) > Data'Length - R.At_Pos then
@@ -203,14 +213,16 @@ package body Lw.Bare_Tags is
       end if;
       Elem := Blank;
       Set_Span_Field (Elem, T_Tag_Entry, Entry_Name_Slot, (First => U32 (C.Base + R.At_Pos), Len => Value));
+      Icon := not Diagram and then Is_Icon_Tag (Data, R.At_Pos, Big (Value));
       R.At_Pos := R.At_Pos + Big (Value);
       if T.Frame = Length_Framed then
          Length_Value
-           (C, T, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools, Pool_Count, W,
+           (C, T, Icon, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools,
+            Pool_Count, W,
             R, Elem, Store, Where);
       else
          Bare_Value
-           (C, T, Diagram, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools,
+           (C, T, Diagram, Icon, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, Type_Dev, Pools,
             Pool_Count, W, R, Elem, Store, Where);
       end if;
       if not R.Ok or else not Ready (W) then

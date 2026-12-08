@@ -118,11 +118,25 @@ package Declared_Laws is
 
    Pins_Variant_Versions : constant String := "saving_major=23440";
 
+   procedure Icon_Edits_Framed (C : in out Context);
+
+   Icon_Value_Names : constant String := "framed,classed,";
+
+   Pins_Icon_Edits_Framed : constant String := "classed=145;framed=4540";
+
+   procedure Icon_Layer_Forms (C : in out Context);
+
+   Pins_Icon_Layer_Forms : constant String := "icon_picture_masked=11687;icon_picture_pixmap=868;icon_picture_other=90";
+
+   procedure Icon_Edit_Layer_Counts (C : in out Context);
+
+   Pins_Icon_Edit_Layer_Counts : constant String := "0=19;1=449;2=1872;3=1069;4=680;5=297;6=91;7=36;8=15;9=2;10=6;11=4";
+
    procedure Variant_Strings_Classed (C : in out Context);
 
-   Variant_String_Names : constant String := "text,classed,";
+   Variant_String_Names : constant String := "text,classed,framed,";
 
-   Pins_Variant_Strings_Classed : constant String := "classed=8798;text=4818";
+   Pins_Variant_Strings_Classed : constant String := "classed=4258;text=4818;framed=4540";
 
    procedure Variant_Type_Counts (C : in out Context);
 

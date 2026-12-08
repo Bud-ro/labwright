@@ -160,7 +160,8 @@ package body Lw.Validate is
                     and then S.Body_Table /= Code (T_Number_Record) and then S.Body_Table /= Code (T_Font)
                     and then S.Body_Table /= Code (T_Picture_Chunk) and then S.Body_Table /= Code (T_Code_Region)
                     and then S.Body_Table /= Code (T_Code_Import) and then S.Body_Table /= Code (T_Code_Fixup)
-                    and then S.Body_Table /= Code (T_Tag_Entry) and then S.Body_Table /= Code (T_Metafile_Record))
+                    and then S.Body_Table /= Code (T_Tag_Entry) and then S.Body_Table /= Code (T_Icon_Edit)
+                    and then S.Body_Table /= Code (T_Icon_Layer) and then S.Body_Table /= Code (T_Metafile_Record))
          then
             null;
          else

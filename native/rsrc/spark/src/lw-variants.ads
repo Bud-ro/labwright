@@ -17,6 +17,7 @@ is
       Section    : U32;
       Start      : Big;
       Whole      : Boolean;
+      Icon       : Boolean;
       Types      : in out Type_Array;
       Words      : in out Word_Array;
       Texts      : in out Text_Array;
