@@ -346,7 +346,10 @@ enum LwTextForm {
   paths(7),
 
   /// Texts: each a u32 length and the text, to the end of the section.
-  countedList(8);
+  countedList(8),
+
+  /// A u16 count and one Pascal string per text.
+  shortList(9);
 
   const LwTextForm(this.value);
   final int value;

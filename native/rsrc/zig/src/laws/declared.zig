@@ -375,6 +375,22 @@ fn pathSections(ctx: *Ctx) void {
     }
 }
 
+const tag_string_list = law.fourcc("STR#");
+
+fn stringListSections(ctx: *Ctx) void {
+    const blocks = ctx.rows(.text_block);
+    const texts = ctx.rows(.text);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_string_list) continue;
+        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_SHORT_LIST or blocks[s.body].rest.len != 0) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const b = blocks[s.body];
+        for (texts[b.texts_first..][0..b.texts_count]) |t| ctx.count(@intFromBool(t.text.len != 0), 1);
+    }
+}
+
 fn lpthPaths(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     const words = ctx.rows(.word);
@@ -916,6 +932,10 @@ pub const laws = [_]law.Law{
         .{ .key = "0", .count = 3 },
         .{ .key = "1", .count = 14 },
     } },
+    .{ .name = "string_list_sections", .statement = "every STR# section is a u16 count and that many Pascal strings, to its end; its texts, empty (0) and not (1), equal the pinned table", .needs = &.{ .section, .text_block, .text }, .check = stringListSections, .pins = &.{
+        .{ .key = "0", .count = 355 },
+        .{ .key = "1", .count = 27 },
+    } },
     .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },
@@ -981,7 +1001,6 @@ pub const laws = [_]law.Law{
         .{ .key = "RSID", .count = 1 },
         .{ .key = "RTMP", .count = 3 },
         .{ .key = "STR ", .count = 25 },
-        .{ .key = "STR#", .count = 71 },
         .{ .key = "UCRF", .count = 35 },
         .{ .key = "VIMS", .count = 42 },
         .{ .key = "VIMV", .count = 9 },

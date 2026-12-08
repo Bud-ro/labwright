@@ -1119,7 +1119,8 @@ package body Lw.Declared_Encode is
         when Text_List => Lw.Declared_Layouts.Text_List,
         when Text_Symbols => Lw.Declared_Layouts.Text_Symbols,
         when Text_Bookmarks | Text_Slots | Text_Paths => Lw.Declared_Layouts.Text_Slots,
-        when Text_Counted_List => Lw.Declared_Layouts.Text_Counted_List)
+        when Text_Counted_List => Lw.Declared_Layouts.Text_Counted_List,
+        when Text_Short_List => Lw.Declared_Layouts.Text_Short_List)
    with Pre => Is_Text_Form (Form);
 
    function Is_Number_Form (Form : U32) return Boolean is

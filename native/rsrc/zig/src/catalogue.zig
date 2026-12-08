@@ -109,7 +109,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("RTSG", .digest, "Run-time signature, a 16-byte digest"),
     tag("SCSR", .digest, "Source signature"),
     tag("STR ", .variant, "A flattened variant; in a VI library, one Pascal string read as a text block"),
-    tag("STR#", .@"opaque", "Mac string-list resource"),
+    tag("STR#", .text_block, "Mac string-list resource: a u16 count and that many Pascal strings"),
     tag("STRG", .text_block, "VI description text"),
     tag("SUID", .number_block, "(uid, value) pairs over block-diagram terminals"),
     tag("TITL", .text_block, "The custom front-panel window title, a Pascal string"),

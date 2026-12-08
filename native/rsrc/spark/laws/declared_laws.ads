@@ -119,6 +119,8 @@ package Declared_Laws is
 
    procedure Path_Sections (C : in out Context);
 
+   procedure String_List_Sections (C : in out Context);
+
    procedure Tag_Values_Framed (C : in out Context);
 
    Pins_Tag_Values_Framed : constant String := "tag_value_self_length=2";

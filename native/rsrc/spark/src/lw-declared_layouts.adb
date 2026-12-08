@@ -31,6 +31,8 @@ package body Lw.Declared_Layouts is
                  Rest_Of (Text_Block_Slot (F_Rest))]),
         when Text_Counted_List =>
           Pack ([Many (T_Text, Text_Block_Slot (F_Texts), Until_End, Counted_Text), Rest_Of (Text_Block_Slot (F_Rest))]),
+        when Text_Short_List =>
+          Pack ([Many (T_Text, Text_Block_Slot (F_Texts), Prefix, Pascal_Text, Be16), Rest_Of (Text_Block_Slot (F_Rest))]),
         when Number_Words =>
           Pack ([Many (T_Word, Number_Block_Slot (F_Words), Fit, Word32), Rest_Of (Number_Block_Slot (F_Rest))]),
         when Number_Cout =>

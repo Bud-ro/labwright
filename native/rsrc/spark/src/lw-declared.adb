@@ -30,7 +30,7 @@ package body Lw.Declared is
       or else Tag = Libn
       or else Tag = Cpst or else Tag = Cpsp or else Tag = Ccst or else Tag = Vins or else Tag = Bkmk
       or else Tag = Trec or else Tag = Conp or else Tag = Cpc2 or else Tag = Cpd2 or else Tag = Fptd or else Tag = Hlpw
-      or else Tag = Lpth or else Tag = Hbuf);
+      or else Tag = Lpth or else Tag = Hbuf or else Tag = String_List);
 
    function Numbered (Tag : U32) return Boolean is
      (Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse

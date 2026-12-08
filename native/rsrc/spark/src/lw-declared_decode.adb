@@ -1647,6 +1647,9 @@ package body Lw.Declared_Decode is
       elsif Tag = Hbuf then
         (Described, T_Text_Block, Lw.Declared_Layouts.Text_Counted_List,
          Text_Form'Pos (Lw.Declared_Decode.Text_Counted_List), Text_Block_Slot (F_Words), 0)
+      elsif Tag = String_List then
+        (Described, T_Text_Block, Lw.Declared_Layouts.Text_Short_List,
+         Text_Form'Pos (Lw.Declared_Decode.Text_Short_List), Text_Block_Slot (F_Words), 0)
       elsif Tag = Bkmk then (Bookmarks_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Lpth then (Paths_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse

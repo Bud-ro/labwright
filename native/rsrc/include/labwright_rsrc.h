@@ -601,7 +601,8 @@ typedef enum lw_text_form {
   LW_TEXT_PATHS,          /* a u32 count and that many PTH0 paths, each the magic, a u32 length of what follows it,
                              a u16 path type and a u16-counted list of Pascal strings. words: per path, its type
                              and its component count. texts: the components in file order */
-  LW_TEXT_COUNTED_LIST    /* texts: each a u32 length and the text, to the end of the section */
+  LW_TEXT_COUNTED_LIST,   /* texts: each a u32 length and the text, to the end of the section */
+  LW_TEXT_SHORT_LIST      /* a u16 count and one Pascal string per text */
 } lw_text_form;
 
 /* A section made of texts. */

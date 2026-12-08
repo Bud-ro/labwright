@@ -910,6 +910,32 @@ package body Declared_Laws is
       end loop;
    end Path_Sections;
 
+   procedure String_List_Sections (C : in out Context) is
+      Ns, Nt, Nx : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      T          : constant Blocks.Row_Access := Blocks.Get (C, Nt);
+      X          : constant Texts.Row_Access := Texts.Get (C, Nx);
+      Block      : Text_Block_Row;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("STR#") then
+            if S (I).Body_Table /= Code (T_Text_Block)
+              or else T (Row_Index (S (I).Head)).Form /= U32 (Text_Form'Pos (Text_Short_List))
+              or else T (Row_Index (S (I).Head)).Rest.Len /= 0
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := T (Row_Index (S (I).Head));
+               for K in Row_Index'Base (Block.Texts_First) .. Row_Index'Base (Block.Texts_First)
+                 + Row_Index'Base (Block.Texts_Count) - 1
+               loop
+                  Tally (C, (if X (K).Content.Len /= 0 then 1 else 0));
+               end loop;
+            end if;
+         end if;
+      end loop;
+   end String_List_Sections;
+
    procedure Lpth_Paths (C : in out Context) is
       Ns, Nt, Nw : U32;
       S          : constant Sections.Row_Access := Sections.Get (C, Ns);
