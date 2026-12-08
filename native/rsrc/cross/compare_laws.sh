@@ -2,6 +2,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 rsrc=$(cd "$here/.." && pwd)
+spark="$rsrc/spark"
 corpus=$(cd "${1:?usage: compare_laws.sh CORPUS_DIR}" && pwd)
 zig=${ZIG:-zig}
 work=${TMPDIR:-/tmp}/lw_compare_laws.$$
@@ -9,10 +10,10 @@ mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
 (cd "$rsrc/zig" && "$zig" build laws-exe)
-"$here/build.sh"
-gprbuild -q -p -P "$here/laws/laws.gpr" -XLW_MODE=release
+"$spark/build.sh"
+gprbuild -q -p -P "$spark/laws/laws.gpr" -XLW_MODE=release
 zig_laws="$rsrc/zig/zig-out/bin/laws"
-spark_laws="$here/obj/laws/laws"
+spark_laws="$spark/obj/laws/laws"
 
 "$zig_laws" --list | grep -v ' stated: ' >"$work/zig_list"
 "$spark_laws" --list | grep -v ' stated: ' >"$work/spark_list"

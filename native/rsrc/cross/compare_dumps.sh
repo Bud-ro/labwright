@@ -2,6 +2,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 rsrc=$(cd "$here/.." && pwd)
+spark="$rsrc/spark"
 corpus=${1:?usage: compare_dumps.sh CORPUS_DIR}
 zig_root=${ZIG_ROOT:-$rsrc}
 zig=${ZIG:-zig}
@@ -18,8 +19,8 @@ reasons=${REASONS:-"0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21"}
 
 (cd "$zig_root/zig" && "$zig" build -Doptimize=ReleaseFast)
 cc -std=c11 -O2 -I"$zig_root/include" "$zig_root/conformance/conformance.c" "$zig_root/zig/zig-out/lib/liblabwright_rsrc.a" -ldeflate -o "$work/zig_suite"
-"$here/build.sh"
-cc -std=c11 -O2 -I"$rsrc/include" "${LW_CONFORMANCE:-$rsrc/conformance/conformance.c}" "$here/lib/liblabwright_rsrc.a" -ldeflate -o "$work/spark_suite"
+"$spark/build.sh"
+cc -std=c11 -O2 -I"$rsrc/include" "${LW_CONFORMANCE:-$rsrc/conformance/conformance.c}" "$spark/lib/liblabwright_rsrc.a" -ldeflate -o "$work/spark_suite"
 
 cat >"$work/filter.awk" <<'EOF'
 BEGIN {
