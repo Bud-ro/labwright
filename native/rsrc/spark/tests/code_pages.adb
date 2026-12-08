@@ -1,12 +1,18 @@
-with Ada.Text_IO;  use Ada.Text_IO;
-with Lw;           use Lw;
-with Lw.Encodings; use Lw.Encodings;
-with Lw.Utf8;      use Lw.Utf8;
+with Ada.Text_IO;   use Ada.Text_IO;
+with Lw;            use Lw;
+with Lw.Encodings;  use Lw.Encodings;
+with Lw.Utf8;       use Lw.Utf8;
+with Lw.Code_Pages; use Lw.Code_Pages;
+with Lw.Text_Calls;
 
 procedure Code_Pages is
 
    Failures : Natural := 0;
    Checks   : Natural := 0;
+   Stream   : Lw.Text_Calls.Code_Page_Stream;
+   Planes   : Lw.Text_Calls.Code_Page_Planes;
+   Table    : Page_Table;
+   State    : U32;
 
    type Octets is array (Positive range <>) of U8;
 
@@ -22,7 +28,7 @@ procedure Code_Pages is
       for K in Source'Range loop
          Pool (Big (K - Source'First)) := Source (K);
       end loop;
-      Convert (E, Pool, (First => 0, Len => U32 (Source'Length)), Into, Used, Result);
+      Convert (Table, E, Pool, (First => 0, Len => U32 (Source'Length)), Into, Used, Result);
       Checks := Checks + 1;
       if Result /= (if Fallback then Fell_Back else Read) or else Used /= Want'Length
         or else (for some K in Want'Range => Into (Big (K - Want'First)) /= Want (K))
@@ -33,6 +39,10 @@ procedure Code_Pages is
    end Expect;
 
 begin
+   Lw.Text_Calls.Code_Pages (Stream, Planes, Table, State);
+   if State /= 0 then
+      raise Program_Error;
+   end if;
    Expect (Shift_Jis, [16#95#, 16#b6#, 16#8e#, 16#9a#, 16#97#, 16#f1#],
            [16#e6#, 16#96#, 16#87#, 16#e5#, 16#ad#, 16#97#, 16#e5#, 16#88#, 16#97#], False, "Shift-JIS kanji");
    Expect (Shift_Jis, [16#b1#, 16#b2#], [16#ef#, 16#bd#, 16#b1#, 16#ef#, 16#bd#, 16#b2#], False, "Shift-JIS halfwidth kana");

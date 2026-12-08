@@ -220,11 +220,13 @@ extern void lw_spark_validate(uint64_t file_count, uint64_t inner_count, const l
                               uint8_t *heap_owned, uint8_t *opaque_owned, uint8_t *dev_dup, uint32_t *stack,
                               uint32_t *refused, lw_refusal *why);
 
+extern void lw_spark_code_page_sizes(uint32_t *sizes);
+extern void lw_spark_code_pages(uint8_t *stream, uint8_t *planes, uint16_t *table, uint32_t *state);
 extern void lw_spark_utf8_spans(lw_span *spans, uint64_t count, const uint8_t *pool, uint64_t pool_len, uint64_t *keys,
                                 uint32_t *order, uint64_t *kept, uint64_t *bound);
-extern void lw_spark_utf8_texts(const lw_span *spans, uint64_t kept, const uint8_t *pool, uint64_t pool_len,
-                                uint32_t encoding, lw_utf8_text *rows, uint8_t *extra, uint64_t extra_cap,
-                                uint64_t *extra_len, uint32_t *state);
+extern void lw_spark_utf8_texts(const uint16_t *code_pages, const lw_span *spans, uint64_t kept, const uint8_t *pool,
+                                uint64_t pool_len, uint32_t encoding, lw_utf8_text *rows, uint8_t *extra,
+                                uint64_t extra_cap, uint64_t *extra_len, uint32_t *state);
 extern void lw_spark_coverage(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
                               uint64_t deviation_count, const lw_heap *heaps, uint64_t heap_count,
                               const lw_record *records, uint64_t record_count, const lw_item *items,
@@ -240,6 +242,15 @@ extern void lw_spark_coverage(const lw_section *sections, uint64_t section_count
 
 void lw_shell_crc32(const uint8_t *source, int64_t from, int64_t count, uint32_t *result) {
   *result = (uint32_t)libdeflate_crc32(0, source + from, (size_t)count);
+}
+
+void lw_shell_inflate(const uint8_t *source, int64_t source_len, uint8_t *into, int64_t into_len, uint32_t *ok) {
+  struct libdeflate_decompressor *inflater = libdeflate_alloc_decompressor();
+  size_t got = 0;
+  *ok = inflater && libdeflate_deflate_decompress(inflater, source, (size_t)source_len, into, (size_t)into_len, &got) ==
+                        LIBDEFLATE_SUCCESS &&
+        got == (size_t)into_len;
+  libdeflate_free_decompressor(inflater);
 }
 
 
@@ -1724,7 +1735,30 @@ static uint64_t text_spans(const lw_doc *doc, lw_span *out) {
   return k;
 }
 
+enum { CODE_PAGE_STREAM, CODE_PAGE_PLANES, CODE_PAGE_WORDS, CODE_PAGE_SIZES };
+
+static once_flag code_page_once = ONCE_FLAG_INIT;
+static uint16_t *code_page_table;
+
+static void code_page_build(void) {
+  uint32_t size[CODE_PAGE_SIZES];
+  lw_spark_code_page_sizes(size);
+  uint8_t *stream = malloc(size[CODE_PAGE_STREAM]);
+  uint8_t *planes = malloc(size[CODE_PAGE_PLANES]);
+  uint16_t *table = malloc((size_t)size[CODE_PAGE_WORDS] * sizeof *table);
+  uint32_t state = 1;
+  if (stream && planes && table) lw_spark_code_pages(stream, planes, table, &state);
+  free(stream);
+  free(planes);
+  if (state == 0)
+    code_page_table = table;
+  else
+    free(table);
+}
+
 static group *compute_utf8(const lw_doc *doc) {
+  call_once(&code_page_once, code_page_build);
+  if (!code_page_table) return NULL;
   const uint64_t total = text_spans(doc, NULL);
   lw_span *spans = malloc(((size_t)total + 1) * sizeof *spans);
   uint64_t *keys = malloc(((size_t)total + 1) * sizeof *keys);
@@ -1739,8 +1773,9 @@ static group *compute_utf8(const lw_doc *doc) {
     rows = malloc(((size_t)kept + 1) * sizeof *rows);
     extra = malloc((size_t)bound + 1);
     if (rows && extra)
-      lw_spark_utf8_texts(spans, kept, pool_bytes(doc), pool_len(doc), ns ? summary[0].text_encoding : LW_ENCODING_WINDOWS_1252,
-                          rows, extra, bound, &extra_len, &state);
+      lw_spark_utf8_texts(code_page_table, spans, kept, pool_bytes(doc), pool_len(doc),
+                          ns ? summary[0].text_encoding : LW_ENCODING_WINDOWS_1252, rows, extra, bound, &extra_len,
+                          &state);
   }
   if (state == 0 && extra_len) {
     grown = malloc(pool_len(doc) + (size_t)extra_len);

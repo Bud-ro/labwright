@@ -1,5 +1,3 @@
-with Lw.Code_Page_Data; use Lw.Code_Page_Data;
-
 package body Lw.Utf8 is
 
    First_High : constant U8 := 16#80#;
@@ -55,60 +53,18 @@ package body Lw.Utf8 is
    Payload_Bits    : constant := 6;
    Payload         : constant U32 := 2 ** Payload_Bits;
 
-   type Page is (Shift_Jis_Page, Gbk_Page, Big5_Page, Euc_Kr_Page, Windows_1252_Page);
-
-   function First_Of (P : Page) return Natural is
-     (case P is
-        when Shift_Jis_Page    => Shift_Jis_First,
-        when Gbk_Page          => Gbk_First,
-        when Big5_Page         => Big5_First,
-        when Euc_Kr_Page       => Euc_Kr_First,
-        when Windows_1252_Page => Windows_1252_First);
-
-   function Count_Of (P : Page) return Natural is
-     (case P is
-        when Shift_Jis_Page    => Shift_Jis_Count,
-        when Gbk_Page          => Gbk_Count,
-        when Big5_Page         => Big5_Count,
-        when Euc_Kr_Page       => Euc_Kr_Count,
-        when Windows_1252_Page => Windows_1252_Count);
-
-   function At_Of (P : Page) return Natural is
-     (case P is
-        when Shift_Jis_Page    => Shift_Jis_At,
-        when Gbk_Page          => Gbk_At,
-        when Big5_Page         => Big5_At,
-        when Euc_Kr_Page       => Euc_Kr_At,
-        when Windows_1252_Page => Windows_1252_At);
-
-   function Digit (C : Character) return U32 is
-     (if Character'Pos (C) in Character'Pos (First_Digit) .. Character'Pos (First_Digit) + Radix - 1
-      then U32 (Character'Pos (C) - Character'Pos (First_Digit))
-      else 0);
-
-   function Word (K : Natural) return U32 with
-     Pre => K < Word_Count
+   procedure Lookup (Table : Page_Words; P : Page; Pointer : Natural; Code : out U32; Found : out Boolean) with
+     Pre => Whole (Table)
    is
-      Part    : constant Part_Index := K / Part_Words + 1;
-      At_Char : constant Natural := (K mod Part_Words) * Word_Chars;
-      Value   : U32 := 0;
-   begin
-      for C in 1 .. Word_Chars loop
-         Value := Value * Radix + Digit (Char_At (Part, At_Char + C));
-      end loop;
-      return Value;
-   end Word;
-
-   procedure Lookup (P : Page; Pointer : Natural; Code : out U32; Found : out Boolean) is
    begin
       Code := 0;
       Found := False;
       if Pointer < First_Of (P) or else Pointer - First_Of (P) >= Count_Of (P) then
          return;
       end if;
-      Code := Word (At_Of (P) + Pointer - First_Of (P));
+      Code := U32 (Table (Big (At_Of (P) + Pointer - First_Of (P))));
       if Code = 0 then
-         Code := Wide_Code_Point (At_Of (P), Pointer);
+         Code := Wide_Code_Point (P, Pointer);
       end if;
       Found := Code /= 0;
    end Lookup;
@@ -125,15 +81,19 @@ package body Lw.Utf8 is
 
    function Single (B : U8) return Step is ((Code => U32 (B), Len => 1, Found => True));
 
-   function Looked (P : Page; Pointer : Natural; Len : Step_Len) return Step is
+   function Looked (Table : Page_Words; P : Page; Pointer : Natural; Len : Step_Len) return Step with
+     Pre => Whole (Table)
+   is
       Code  : U32;
       Found : Boolean;
    begin
-      Lookup (P, Pointer, Code, Found);
+      Lookup (Table, P, Pointer, Code, Found);
       return (Code => Code, Len => Len, Found => Found);
    end Looked;
 
-   function Step_Shift_Jis (B : U8; Has_Trail : Boolean; T : U8) return Step is
+   function Step_Shift_Jis (Table : Page_Words; B : U8; Has_Trail : Boolean; T : U8) return Step with
+     Pre => Whole (Table)
+   is
       Lead_Base : U8;
       Trail     : Natural;
       Pointer   : Natural;
@@ -162,10 +122,12 @@ package body Lw.Utf8 is
       if Pointer in Sjis_Private_Low .. Sjis_Private_High then
          return (Code => Private_Use_Base + U32 (Pointer - Sjis_Private_Low), Len => 2, Found => True);
       end if;
-      return Looked (Shift_Jis_Page, Pointer, 2);
+      return Looked (Table, Shift_Jis_Page, Pointer, 2);
    end Step_Shift_Jis;
 
-   function Step_Gbk (B : U8; Has_Trail : Boolean; T : U8) return Step is
+   function Step_Gbk (Table : Page_Words; B : U8; Has_Trail : Boolean; T : U8) return Step with
+     Pre => Whole (Table)
+   is
       Trail : Natural;
    begin
       if B < First_High then
@@ -181,10 +143,12 @@ package body Lw.Utf8 is
       else
          return Missing;
       end if;
-      return Looked (Gbk_Page, Natural (B - Wide_Lead_Low) * Gbk_Trails + Trail, 2);
+      return Looked (Table, Gbk_Page, Natural (B - Wide_Lead_Low) * Gbk_Trails + Trail, 2);
    end Step_Gbk;
 
-   function Step_Big5 (B : U8; Has_Trail : Boolean; T : U8) return Step is
+   function Step_Big5 (Table : Page_Words; B : U8; Has_Trail : Boolean; T : U8) return Step with
+     Pre => Whole (Table)
+   is
       Trail : Natural;
    begin
       if B < First_High then
@@ -198,10 +162,12 @@ package body Lw.Utf8 is
       else
          return Missing;
       end if;
-      return Looked (Big5_Page, Natural (B - Wide_Lead_Low) * Big5_Trails + Trail, 2);
+      return Looked (Table, Big5_Page, Natural (B - Wide_Lead_Low) * Big5_Trails + Trail, 2);
    end Step_Big5;
 
-   function Step_Euc_Kr (B : U8; Has_Trail : Boolean; T : U8) return Step is
+   function Step_Euc_Kr (Table : Page_Words; B : U8; Has_Trail : Boolean; T : U8) return Step with
+     Pre => Whole (Table)
+   is
    begin
       if B < First_High then
          return Single (B);
@@ -210,19 +176,21 @@ package body Lw.Utf8 is
       then
          return Missing;
       end if;
-      return Looked (Euc_Kr_Page, Natural (B - Wide_Lead_Low) * Euc_Kr_Trails + Natural (T - Euc_Kr_Trail_Low), 2);
+      return Looked (Table, Euc_Kr_Page, Natural (B - Wide_Lead_Low) * Euc_Kr_Trails + Natural (T - Euc_Kr_Trail_Low), 2);
    end Step_Euc_Kr;
 
-   function Step_Windows_1252 (B : U8) return Step is
-     (if B < First_High then Single (B) else Looked (Windows_1252_Page, Natural (B - First_High), 1));
+   function Step_Windows_1252 (Table : Page_Words; B : U8) return Step is
+     (if B < First_High then Single (B) else Looked (Table, Windows_1252_Page, Natural (B - First_High), 1))
+   with Pre => Whole (Table);
 
-   function Step_Of (E : Encoding; B : U8; Has_Trail : Boolean; T : U8) return Step is
+   function Step_Of (Table : Page_Words; E : Encoding; B : U8; Has_Trail : Boolean; T : U8) return Step is
      (case E is
-        when Shift_Jis              => Step_Shift_Jis (B, Has_Trail, T),
-        when Gbk                    => Step_Gbk (B, Has_Trail, T),
-        when Big5                   => Step_Big5 (B, Has_Trail, T),
-        when Euc_Kr                 => Step_Euc_Kr (B, Has_Trail, T),
-        when Windows_1252 | Utf_8   => Step_Windows_1252 (B));
+        when Shift_Jis              => Step_Shift_Jis (Table, B, Has_Trail, T),
+        when Gbk                    => Step_Gbk (Table, B, Has_Trail, T),
+        when Big5                   => Step_Big5 (Table, B, Has_Trail, T),
+        when Euc_Kr                 => Step_Euc_Kr (Table, B, Has_Trail, T),
+        when Windows_1252 | Utf_8   => Step_Windows_1252 (Table, B))
+   with Pre => Whole (Table);
 
    function Code_Len (Code : U32) return Big is
      (if Code <= One_Byte_Last then 1
@@ -283,10 +251,11 @@ package body Lw.Utf8 is
    end Copy;
 
    procedure Decode
-     (E : Encoding; Pool : Byte_Array; First : Big; Len : Big; Into : in out Byte_Array; Used : in out Length;
+     (Table : Page_Words; E : Encoding; Pool : Byte_Array; First : Big; Len : Big; Into : in out Byte_Array; Used : in out Length;
       Result : out Put_Result)
    with
-     Pre  => Pool'First = 0 and then Into'First = 0 and then Used <= Into'Length and then Fits (Pool'Length, First, Len),
+     Pre  => Whole (Table) and then Pool'First = 0 and then Into'First = 0 and then Used <= Into'Length
+       and then Fits (Pool'Length, First, Len),
      Post => Used <= Into'Length and then Used >= Used'Old
    is
       Start : constant Length := Used;
@@ -305,7 +274,7 @@ package body Lw.Utf8 is
       while I < Len loop
          pragma Loop_Invariant (I in 0 .. Len - 1 and then Used in Start .. Into'Length);
          pragma Loop_Variant (Increases => I);
-         S := Step_Of (E, Pool (First + I), I + 1 < Len, (if I + 1 < Len then Pool (First + I + 1) else 0));
+         S := Step_Of (Table, E, Pool (First + I), I + 1 < Len, (if I + 1 < Len then Pool (First + I + 1) else 0));
          if not S.Found or else S.Len > Len - I then
             Result := Invalid;
          else
@@ -330,7 +299,8 @@ package body Lw.Utf8 is
    end Has_High;
 
    procedure Convert
-     (E        : Encoding;
+     (Table    : Page_Words;
+      E        : Encoding;
       Pool     : Byte_Array;
       Source   : Span;
       Into     : in out Byte_Array;
@@ -341,13 +311,13 @@ package body Lw.Utf8 is
       Len   : constant Big := Big (Source.Len);
       Done  : Put_Result;
    begin
-      Decode (E, Pool, First, Len, Into, Used, Done);
+      Decode (Table, E, Pool, First, Len, Into, Used, Done);
       if Done = Put then
          Result := Read;
          return;
       end if;
       if Done = Invalid then
-         Decode (Windows_1252, Pool, First, Len, Into, Used, Done);
+         Decode (Table, Windows_1252, Pool, First, Len, Into, Used, Done);
       end if;
       Result := (if Done = Full then No_Room else Fell_Back);
    end Convert;

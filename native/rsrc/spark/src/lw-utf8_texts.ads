@@ -1,6 +1,7 @@
 with Lw.Rows;       use Lw.Rows;
 with Lw.Encodings;  use Lw.Encodings;
 with Lw.Table_Rows; use Lw.Table_Rows;
+with Lw.Code_Pages; use Lw.Code_Pages;
 
 package Lw.Utf8_Texts with
   Pure,
@@ -27,7 +28,8 @@ is
      Post => Kept <= Count and then Bound in 0 .. Bound_Cap;
 
    procedure Build
-     (Spans  : Span_Array;
+     (Table  : Page_Words;
+      Spans  : Span_Array;
       Kept   : Length;
       Pool   : Byte_Array;
       E      : Encoding;
@@ -36,8 +38,8 @@ is
       Used   : out Length;
       Result : out Outcome)
    with
-     Pre  => Spans'First = 0 and then Pool'First = 0 and then Rows'First = 0 and then Extra'First = 0
-       and then Kept <= Spans'Length and then Kept <= Rows'Length,
+     Pre  => Whole (Table) and then Spans'First = 0 and then Pool'First = 0 and then Rows'First = 0
+       and then Extra'First = 0 and then Kept <= Spans'Length and then Kept <= Rows'Length,
      Post => Used <= Extra'Length;
 
 end Lw.Utf8_Texts;

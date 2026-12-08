@@ -45,7 +45,8 @@ package body Lw.Utf8_Texts is
    end Gather;
 
    procedure Build
-     (Spans  : Span_Array;
+     (Table  : Page_Words;
+      Spans  : Span_Array;
       Kept   : Length;
       Pool   : Byte_Array;
       E      : Encoding;
@@ -71,7 +72,7 @@ package body Lw.Utf8_Texts is
             Rows (I) := (Source => S, Utf8 => S);
          else
             Start := Used;
-            Convert (E, Pool, S, Extra, Used, Read);
+            Convert (Table, E, Pool, S, Extra, Used, Read);
             if Read = Lw.Utf8.No_Room then
                Result := No_Room;
                return;

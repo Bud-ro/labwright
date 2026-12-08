@@ -3,6 +3,7 @@ with Lw.Types;      use Lw.Types;
 with Lw.Maps;       use Lw.Maps;
 with Lw.Table_Rows; use Lw.Table_Rows;
 with Lw.Utf8_Texts; use Lw.Utf8_Texts;
+with Lw.Code_Pages; use Lw.Code_Pages;
 
 package Lw.Text_Calls with
   Always_Terminates
@@ -29,6 +30,17 @@ is
    subtype All_Spans is Span_Array (0 .. Last);
    subtype All_Utf8_Texts is Utf8_Text_Row_Array (0 .. Last);
    subtype All_Coverage is Coverage_Row_Array (0 .. Last);
+   subtype Code_Page_Stream is Bytes (0 .. Stream_Len - 1);
+   subtype Code_Page_Planes is Bytes (0 .. Planes_Len - 1);
+
+   type Code_Page_Size is (Stream_Size, Planes_Size, Table_Words);
+
+   procedure Code_Page_Sizes (Sizes : in out All_Words) with
+     Export, Convention => C, External_Name => "lw_spark_code_page_sizes";
+
+   procedure Code_Pages
+     (Stream : out Code_Page_Stream; Planes : out Code_Page_Planes; Table : out Page_Table; State : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_code_pages";
 
    procedure Utf8_Spans
      (Spans    : in out All_Spans;
@@ -42,7 +54,8 @@ is
    with Export, Convention => C, External_Name => "lw_spark_utf8_spans";
 
    procedure Utf8_Texts
-     (Spans     : All_Spans;
+     (Table     : Page_Table;
+      Spans     : All_Spans;
       Kept      : U64;
       Pool      : All_Bytes;
       Pool_Len  : U64;
