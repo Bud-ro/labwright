@@ -922,6 +922,48 @@ package body Lw.Declared_Encode is
       Rest_Field (Image, T_Text_Block, Text_Block_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
    end Paths;
 
+   procedure C_Heap
+     (Image  : Row_Image;
+      Row    : Big;
+      Pool   : Byte_Array;
+      Words  : Word_Array;
+      Texts  : Text_Array;
+      Store  : Byte_Array;
+      Where  : Region_Map;
+      Base   : Big;
+      Target : in out Byte_Array;
+      Marks  : in out Extent_Array;
+      S      : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      Stream      : constant Span := Span_Of (Image, T_C_Heap, C_Heap_Slot (F_Stream));
+      First       : constant Big := Rows_First (Image, T_C_Heap, C_Heap_Slot (F_Values));
+      N           : constant Big := Rows_Count (Image, T_C_Heap, C_Heap_Slot (F_Values));
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+   begin
+      if not In_Range (First, N, Words'Length) or else N > U32_Last
+        or else Big (Stream.Len) + Half * N + Word > U32_Last
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Put_Int (Target, S, Be32, U32 (Big (Stream.Len) + Half * N + Word));
+      Rest_Field (Image, T_C_Heap, C_Heap_Slot (F_Stream), Row, Pool, Base, Target, Marks, S);
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
+         exit when not S.Ok;
+         if Words (First + K).Value > U32 (U16'Last) then
+            S.Ok := False;
+         else
+            Element (Element_Half, T_Word, First + K, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         end if;
+      end loop;
+      Put_Int (Target, S, Be32, U32 (Half * N));
+   end C_Heap;
+
    procedure Scopes
      (Image  : Row_Image;
       Row    : Big;
@@ -1208,6 +1250,8 @@ package body Lw.Declared_Encode is
             Write (Print, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Text_Record =>
             Write (Text_Record, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_C_Heap =>
+            C_Heap (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when others =>
             S.Ok := False;
       end case;

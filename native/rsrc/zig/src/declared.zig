@@ -515,6 +515,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("PRT ") => try head(b, &r, .print, blank(.print, section, 0), layouts.print),
         tagOf("WEMF") => try metafileDecode(b, &r, section),
         tagOf("TRec") => try head(b, &r, .text_record, blank(.text_record, section, 0), layouts.text_record),
+        tagOf("BDHc"), tagOf("FPHc") => try cHeapDecode(b, &r, section),
         else => null,
     };
 }
@@ -536,6 +537,22 @@ fn saveRecordDecode(b: *Builder, r: *R, section: u32) Error!Head {
         inline else => |f| try read(comptime saveTailLayout(f), r, b, &s),
     }
     return .{ .table = .save_record, .row = try push(&b.save_record, s) };
+}
+
+fn cHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
+    if (r.d.len < 2 * word) return error.Fault;
+    const table_len = std.mem.readInt(u32, r.d[r.d.len - word ..][0..word], .big);
+    if (table_len % half != 0 or table_len > r.d.len - 2 * word) return error.Fault;
+    var row = blank(.c_heap, section, 0);
+    if (try r.int(.be32) != r.left()) return error.Fault;
+    row.stream = try r.span(r.left() - table_len - word);
+    row.values_first = @intCast(b.word.items.len);
+    var table: R = .{ .d = r.d[0 .. r.d.len - word], .base = r.base, .at = r.at };
+    while (table.left() != 0) try b.word.append(gpa, .{ .value = try table.int(.be16) });
+    row.values_count = @intCast(b.word.items.len - row.values_first);
+    r.at = table.at;
+    _ = try r.int(.be32);
+    return .{ .table = .c_heap, .row = try push(&b.c_heap, row) };
 }
 
 fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
@@ -1052,7 +1069,7 @@ const W = struct {
     }
 };
 
-pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record };
+pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record, .c_heap };
 
 pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const w: W = .{ .out = out, .tb = tb };
@@ -1062,6 +1079,16 @@ pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ 
 
 fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory, Invalid }!void {
     switch (t) {
+        .c_heap => {
+            const vs = try w.slice(.word, row.values_first, row.values_count);
+            try w.int(.be32, row.stream.len + half * vs.len + word);
+            try w.write(t, &.{rest("stream")}, row, at);
+            for (vs, row.values_first..) |x, i| {
+                if (x.value > std.math.maxInt(u16)) return error.Invalid;
+                try w.element(.word, half_word, x, i);
+            }
+            try w.int(.be32, half * vs.len);
+        },
         .text_block => {
             _ = try w.slice(.text, row.texts_first, row.texts_count);
             switch (@as(TextForm, @fromBackingInt(row.form))) {

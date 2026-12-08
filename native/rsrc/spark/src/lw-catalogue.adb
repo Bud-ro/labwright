@@ -288,7 +288,7 @@ package body Lw.Catalogue is
       Tag ("BDHT", T_Opaque, "Listed by the LabVIEW wiki");
       Tag ("BDHX", T_Opaque, "Listed by the LabVIEW wiki");
       Tag ("BDHb", T_Heap, "Block-diagram object heap, a C4 record heap");
-      Tag ("BDHc", T_Opaque, "Block-diagram heap in the c encoding, which is not a C4 record heap");
+      Tag ("BDHc", T_C_Heap, "Block-diagram heap in the c encoding");
       Tag ("BDPW", T_Digest, "Block-diagram password");
       Tag ("BDSE", T_Number_Block, "Block-diagram section entry");
       Tag ("BDTS", T_Tag_Store, "Block-diagram TS as a grid of u32 words");
@@ -329,7 +329,7 @@ package body Lw.Catalogue is
       Tag ("FPHT", T_Opaque, "Listed by the LabVIEW wiki");
       Tag ("FPHX", T_Opaque, "Listed by the LabVIEW wiki");
       Tag ("FPHb", T_Heap, "Front-panel object heap, a C4 record heap");
-      Tag ("FPHc", T_Opaque, "Front-panel heap in the c encoding, which is not a C4 record heap");
+      Tag ("FPHc", T_C_Heap, "Front-panel heap in the c encoding");
       Tag ("FPSE", T_Number_Block, "Front-panel section entry");
       Tag ("FPTD", T_Type_Ref, "The front panel's datalog record type");
       Tag ("FPTS", T_Tag_Store, "Front-panel tag store: per object, an oid and its tags");

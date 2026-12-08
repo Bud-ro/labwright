@@ -255,11 +255,12 @@ pub const Builder = struct {
     metafile: std.ArrayList(rows.Metafile) = .empty,
     metafile_record: std.ArrayList(rows.MetafileRecord) = .empty,
     text_record: std.ArrayList(rows.TextRecord) = .empty,
+    c_heap: std.ArrayList(rows.CHeap) = .empty,
     pool: std.ArrayList(u8) = .empty,
     inners: std.ArrayList(*Doc) = .empty,
     overrides: Overrides = .empty,
 
-    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record };
+    pub const filled = [_]Table{ .file, .section, .@"opaque", .deviation, .heap, .record, .item, .fault, .word, .text, .type_pool, .type, .type_map, .type_map_entry, .heap_types, .data_space, .data_slot, .link_list, .link, .link_part, .text_block, .number_block, .number_record, .digest, .version, .save_record, .history, .font_table, .font, .type_ref, .icon, .image, .picture, .picture_chunk, .code, .code_region, .code_import, .code_fixup, .tag_store, .tag_entry, .variant, .icon_edit, .icon_layer, .print, .metafile, .metafile_record, .text_record, .c_heap };
 
     pub const Marks = [filled.len]usize;
 

@@ -94,7 +94,7 @@ package body Derived_Laws is
      [16#54#, 16#60#, 16#62#, 16#63#, 16#64#, 16#65#, 16#73#, 16#74#, 16#80#, 16#83#, 16#f2#];
 
    Pins_Opaque_By_Tag : constant String :=
-     "ADir=34;BDHP=1;BDHc=79;CPTM=1;DFDS=1;DSTM=1;FPHP=1;FPHc=79;FPRT=19;GTMI=48" &
+     "ADir=34;BDHP=1;CPTM=1;DFDS=1;DSTM=1;FPHP=1;FPRT=19;GTMI=48" &
      ";HBIN=22;LIbd=1;LIds=1;LIvi=1;LST#=1;OMId=6;PATH=17" &
      ";PLM2=114;RSID=1;RTMP=3;STR =79;STR#=71;UCRF=35;VIMS=42;VIMV=9";
 
@@ -630,6 +630,177 @@ package body Derived_Laws is
          end if;
       end loop;
    end Const_Values_On_Constants;
+
+   package C_Heaps is new Rows_Of (C_Heap_Row, T_C_Heap);
+
+   C_Number_First   : constant := 16#04#;
+   C_Number_Last    : constant := 16#06#;
+   C_Close_First    : constant := 16#08#;
+   C_Close_Last     : constant := 16#0b#;
+   C_Open_First     : constant := 16#10#;
+   C_Open_Last      : constant := 16#13#;
+   C_Listed_Last    : constant := 16#17#;
+   C_Plain_Last     : constant := 16#1f#;
+   C_Page_Mask      : constant := 16#03#;
+   C_Counted_High   : constant := 16#c#;
+   C_Half_Marker    : constant := 16#ff#;
+   C_Word_Marker    : constant := 16#fe#;
+   C_Tag_Short      : constant := 16#fb#;
+   C_Tag_Oid        : constant := 16#fd#;
+   C_Tag_Number     : constant := 16#fe#;
+   C_Tag_Number_Fa  : constant := 16#fa#;
+   C_Tag_Empty      : constant := 16#f8#;
+   C_Max_Depth      : constant := 1024;
+
+   type Id_List is array (Positive range <>) of Natural;
+
+   C_Eight_Byte_Ids : constant Id_List :=
+     [16#1f#, 16#22#, 16#23#, 16#2d#, 16#4a#, 16#4c#, 16#5f#, 16#7a#, 16#87#, 16#8b#, 16#d6#, 16#10d#, 16#129#, 16#163#,
+      16#164#];
+
+   type C_Stream is record
+      Framed : Boolean := False;
+      Oids   : Natural := 0;
+      Eights : Natural := 0;
+   end record;
+
+   function Read_C_Stream (S : String) return C_Stream is
+      Out_S : C_Stream;
+      Stack : array (1 .. C_Max_Depth) of Natural := [others => 0];
+      Depth : Natural := 0;
+      P     : Natural := S'First;
+      L, Id, N, Q, Head, Len, Width, High, Low : Natural;
+
+      function B (K : Natural) return Natural is (Character'Pos (S (K)));
+   begin
+      while P <= S'Last loop
+         if S'Last - P < 1 then
+            return Out_S;
+         end if;
+         L := B (P);
+         Id := (L mod (C_Page_Mask + 1)) * 256 + B (P + 1);
+         if L <= C_Plain_Last then
+            if L in C_Close_First .. C_Close_Last then
+               if Depth = 0 or else Stack (Depth) /= Id then
+                  return Out_S;
+               end if;
+               Depth := Depth - 1;
+               P := P + 2;
+            elsif L in C_Number_First .. C_Number_Last then
+               if (for some E of C_Eight_Byte_Ids => E = Id) then
+                  Out_S.Eights := Out_S.Eights + 1;
+               end if;
+               P := P + 2;
+            elsif L in C_Open_First .. C_Listed_Last and then S'Last - P >= 3
+              and then B (P + 3) in C_Tag_Short | C_Tag_Oid | C_Tag_Number | C_Tag_Number_Fa | C_Tag_Empty
+            then
+               N := B (P + 2);
+               Q := P + 3;
+               for K in 1 .. N loop
+                  if Q > S'Last then
+                     return Out_S;
+                  end if;
+                  if B (Q) = C_Tag_Short then
+                     Q := Q + 1 + 2 * N;
+                     exit;
+                  elsif B (Q) = C_Tag_Number or else B (Q) = C_Tag_Number_Fa then
+                     Q := Q + 3;
+                  elsif B (Q) = C_Tag_Oid then
+                     Out_S.Oids := Out_S.Oids + 1;
+                     Q := Q + 1;
+                  elsif B (Q) = C_Tag_Empty then
+                     Q := Q + 1;
+                  else
+                     return Out_S;
+                  end if;
+               end loop;
+               if Q > S'Last + 1 then
+                  return Out_S;
+               end if;
+               if L <= C_Open_Last then
+                  if Depth = C_Max_Depth then
+                     return Out_S;
+                  end if;
+                  Depth := Depth + 1;
+                  Stack (Depth) := Id;
+               end if;
+               P := Q;
+            else
+               P := P + 2;
+            end if;
+         else
+            Low := L mod 16;
+            High := L / 16;
+            if Low not in C_Number_First .. C_Number_Last then
+               return Out_S;
+            end if;
+            if High = C_Counted_High then
+               if S'Last - P < 2 then
+                  return Out_S;
+               end if;
+               Head := 3;
+               Len := B (P + 2);
+               if Len = C_Half_Marker then
+                  if S'Last - P < 4 then
+                     return Out_S;
+                  end if;
+                  Len := B (P + 3) * 256 + B (P + 4);
+                  Head := 5;
+               elsif Len = C_Word_Marker then
+                  if S'Last - P < 6 or else B (P + 3) /= 0 then
+                     return Out_S;
+                  end if;
+                  Len := ((B (P + 4) * 256) + B (P + 5)) * 256 + B (P + 6);
+                  Head := 7;
+               end if;
+               if S'Last - P + 1 < Head or else S'Last - P + 1 - Head < Len then
+                  return Out_S;
+               end if;
+               P := P + Head + Len;
+            else
+               case High is
+                  when 16#0# | 16#e# => Width := 0;
+                  when 16#2# => Width := 1;
+                  when 16#4# => Width := 2;
+                  when 16#6# => Width := 3;
+                  when 16#8# => Width := 4;
+                  when others => return Out_S;
+               end case;
+               if S'Last - P + 1 < 2 + Width then
+                  return Out_S;
+               end if;
+               P := P + 2 + Width;
+            end if;
+         end if;
+      end loop;
+      Out_S.Framed := Depth = 0;
+      return Out_S;
+   end Read_C_Stream;
+
+   procedure C_Heap_Streams_Frame (C : in out Context) is
+      N : U32;
+      H : constant C_Heaps.Row_Access := C_Heaps.Get (C, N);
+   begin
+      for I in 0 .. Last (N) loop
+         if not Read_C_Stream (Text (C, H (I).Stream)).Framed then
+            Fail (C, T_C_Heap, U32 (I), "a stream of" & H (I).Stream.Len'Image & " bytes that does not read as records to its end");
+         end if;
+      end loop;
+   end C_Heap_Streams_Frame;
+
+   procedure C_Heap_Values_Counted (C : in out Context) is
+      N : U32;
+      H : constant C_Heaps.Row_Access := C_Heaps.Get (C, N);
+      S : C_Stream;
+   begin
+      for I in 0 .. Last (N) loop
+         S := Read_C_Stream (Text (C, H (I).Stream));
+         if S.Framed and then U64 (S.Oids) + 4 * U64 (S.Eights) /= U64 (H (I).Values_Count) then
+            Fail (C, T_C_Heap, U32 (I), H (I).Values_Count'Image & " values where its items tagged 0xfd and eight-byte ids call for"
+                  & U64'Image (U64 (S.Oids) + 4 * U64 (S.Eights)));
+         end if;
+      end loop;
+   end C_Heap_Values_Counted;
 
    Ring_Value_List  : constant := 16#1ea#;
    Std_Num_Min_List : constant := 16#220#;
@@ -1343,6 +1514,12 @@ package body Derived_Laws is
       (Name => S ("ring_value_lists_in_rings"),
        Statement => S ("every list 0x1ea is a record of an enum or ring object of its own"),
        Needs => Tables ([T_Record, T_Object]), Check => Ring_Value_Lists_In_Rings'Access, others => <>),
+      (Name => S ("c_heap_streams_frame"),
+       Statement => S ("the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it"),
+       Needs => Tables ([T_C_Heap]), Check => C_Heap_Streams_Frame'Access, others => <>),
+      (Name => S ("c_heap_values_counted"),
+       Statement => S ("a c heap holds one value per item tagged 0xfd and four per record of no value bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164"),
+       Needs => Tables ([T_C_Heap]), Check => C_Heap_Values_Counted'Access, others => <>),
       (Name => S ("const_values_on_constants"),
        Statement => S ("a diagram object holds a constValue record only if it is a constant, and at most one"),
        Needs => Tables ([T_Object, T_Record, T_Attribute, T_Class]), Check => Const_Values_On_Constants'Access,

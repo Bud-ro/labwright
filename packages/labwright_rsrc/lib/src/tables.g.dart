@@ -1419,6 +1419,7 @@ enum LwTable {
   metafiles(LwLayer.stored, 104),
   metafileRecords(LwLayer.stored, 36),
   textRecords(LwLayer.stored, 84),
+  cHeaps(LwLayer.stored, 20),
   faults(LwLayer.derived, 12),
   objects(LwLayer.derived, 80),
   references(LwLayer.derived, 20),
@@ -1609,6 +1610,9 @@ mixin _LwDocumentTables {
   /// One per TRec section.
   LwTextRecordRows get textRecords => _view(LwTable.textRecords, LwTextRecordRows.rowSize, LwTextRecordRows._);
 
+  /// One per BDHc or FPHc section.
+  LwCHeapRows get cHeaps => _view(LwTable.cHeaps, LwCHeapRows.rowSize, LwCHeapRows._);
+
   /// What could not be decoded, and why.
   LwFaultRows get faults => _view(LwTable.faults, LwFaultRows.rowSize, LwFaultRows._);
 
@@ -1741,6 +1745,7 @@ mixin _LwDocumentTables {
     LwTable.metafiles => metafiles,
     LwTable.metafileRecords => metafileRecords,
     LwTable.textRecords => textRecords,
+    LwTable.cHeaps => cHeaps,
     LwTable.faults => faults,
     LwTable.objects => objects,
     LwTable.references => references,
@@ -8242,6 +8247,71 @@ final class LwTextRecordBuilder extends LwTextRecordRows {
   void setUnknown68(int i, int value) => _u32[i * 21 + 18] = value;
   void setRunsFirst(int i, int value) => _u32[i * 21 + 19] = value;
   void setRunsCount(int i, int value) => _u32[i * 21 + 20] = value;
+}
+
+/// One per BDHc or FPHc section.
+final class LwCHeapRows extends LwRows {
+  LwCHeapRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 20;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.cHeaps;
+  @override
+  List<String> get fieldNames => const ['section', 'stream', 'values'];
+  LwCHeap operator [](int i) => LwCHeap._((this, i));
+  int section(int i) => _u32[i * 5];
+  LwSpan stream(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
+  int valuesFirst(int i) => _u32[i * 5 + 3];
+  int valuesCount(int i) => _u32[i * 5 + 4];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => section(i),
+    1 => stream(i),
+    2 => (valuesFirst(i), valuesCount(i)),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
+  };
+}
+
+/// One row of [LwCHeapRows].
+extension type const LwCHeap._((LwCHeapRows, int) _r) {
+  LwCHeapRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The section. Rows of [LwSectionRows].
+  int get section => _r.$1.section(_r.$2);
+  LwSection? get sectionRow {
+    final at = _r.$1.section(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.sections[at];
+  }
+
+  /// The records.
+  LwSpan get stream => _r.$1.stream(_r.$2);
+
+  /// The values of the table, in order. Rows of [LwWordRows].
+  int get valuesFirst => _r.$1.valuesFirst(_r.$2);
+  int get valuesCount => _r.$1.valuesCount(_r.$2);
+  LwWord valuesAt(int i) => _r.$1.document!.words[valuesFirst + i];
+}
+
+/// Rows of [LwCHeapRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwCHeapBuilder extends LwCHeapRows {
+  LwCHeapBuilder(int length) : super._(null, _builderRows(length * LwCHeapRows.rowSize));
+  factory LwCHeapBuilder.of(LwCHeapRows rows, {int? length}) {
+    final builder = LwCHeapBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setSection(int i, int value) => _u32[i * 5] = value;
+  void setStream(int i, LwSpan value) {
+    _u32[i * 5 + 1] = value.at;
+    _u32[i * 5 + 2] = value.len;
+  }
+
+  void setValuesFirst(int i, int value) => _u32[i * 5 + 3] = value;
+  void setValuesCount(int i, int value) => _u32[i * 5 + 4] = value;
 }
 
 /// What could not be decoded, and why.

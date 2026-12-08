@@ -67,6 +67,8 @@ is
    Trec : constant U32 := 16#5452_6563#;
    Ucrf : constant U32 := 16#5543_5246#;
    Lvar : constant U32 := 16#4c56_4152#;
+   Bdhc : constant U32 := 16#4244_4863#;
+   Fphc : constant U32 := 16#4650_4863#;
 
    Ihdr : constant U32 := 16#4948_4452#;
    Mhdr : constant U32 := 16#4d48_4452#;

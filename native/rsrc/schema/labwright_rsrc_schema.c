@@ -838,6 +838,11 @@
   F(lw_text_record, unknown68, LW_U32, 0, LW_NO_TABLE, "the word at offset 68, role not known") \
   R(lw_text_record, runs, LW_T_TEXT, "its runs")
 
+#define c_heap_FIELDS(F, N, R, E, P) \
+  F(lw_c_heap, section, LW_ROW, 0, LW_T_SECTION, "the section") \
+  F(lw_c_heap, stream, LW_CLASSED, 0, LW_NO_TABLE, "the records") \
+  R(lw_c_heap, values, LW_T_WORD, "the values of the table, in order")
+
 TABLE(file, lw_file, 12)
 TABLE(section, lw_section, 32)
 TABLE(opaque, lw_opaque, 8)
@@ -884,6 +889,7 @@ TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 36)
 TABLE(text_record, lw_text_record, 84)
+TABLE(c_heap, lw_c_heap, 20)
 TABLE(fault, lw_fault, 12)
 TABLE(object, lw_object, 80)
 TABLE(reference, lw_reference, 20)
@@ -1336,6 +1342,7 @@ static const lw_table_info tables[LW_T_COUNT_] = {
     INFO(LW_T_METAFILE, "metafile", metafile, lw_metafile, LW_STORED, "one per WEMF section")
     INFO(LW_T_METAFILE_RECORD, "metafile_record", metafile_record, lw_metafile_record, LW_STORED, "one record of a metafile")
     INFO(LW_T_TEXT_RECORD, "text_record", text_record, lw_text_record, LW_STORED, "one per TRec section")
+    INFO(LW_T_C_HEAP, "c_heap", c_heap, lw_c_heap, LW_STORED, "one per BDHc or FPHc section")
     INFO(LW_T_FAULT, "fault", fault, lw_fault, LW_DERIVED, "what could not be decoded, and why")
     INFO(LW_T_OBJECT, "object", object, lw_object, LW_DERIVED, "the objects the heap records describe, as a tree")
     INFO(LW_T_REFERENCE, "reference", reference, lw_reference, LW_DERIVED, "every reference from one object to another")

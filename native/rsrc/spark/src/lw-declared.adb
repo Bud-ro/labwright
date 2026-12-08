@@ -154,6 +154,8 @@ package body Lw.Declared is
             elsif Tag = Wemf then
                More (T_Metafile_Record, Len / Entry_Size + 1);
                More (T_Word, Len / Word_Len + 1);
+            elsif Tag = Bdhc or else Tag = Fphc then
+               More (T_Word, Len / Half + 1);
             end if;
          end if;
       end loop;

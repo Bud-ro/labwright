@@ -44,14 +44,14 @@ package Stored_Laws is
    Pins_Empty_Compound_Types : constant String :=
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
-     "file=10217;section=392511;opaque=667;deviation=40750;word=5510631;text=486514;heap=20134" &
+     "file=10217;section=392511;opaque=509;deviation=40750;word=5618242;text=486514;heap=20134" &
      ";record=44892355;item=6336382;type_pool=34548;type=777070;type_map=10818;type_map_entry=567037" &
      ";heap_types=10147;data_space=5530;data_slot=64432;link_list=35969;link=107371;link_part=1176639" &
      ";text_block=18927;number_block=88421;number_record=432175;digest=23460;version=32029" &
      ";save_record=10147;history=10147;font_table=10147;font=52011;type_ref=25215;icon=26561;image=19003" &
      ";picture=19903;picture_chunk=55201;code=10341;code_region=31659;code_import=91517;code_fixup=535115" &
      ";tag_store=9308;tag_entry=22141;variant=23440;icon_edit=4540;icon_layer=12645;print=4122;metafile=11" &
-     ";metafile_record=228;text_record=6338;fault=83;object=6153726;reference=3128221;node=295515;terminal=1659376;wire=481261" &
+     ";metafile_record=228;text_record=6338;c_heap=158;fault=83;object=6153726;reference=3128221;node=295515;terminal=1659376;wire=481261" &
      ";wire_end=1013886;wire_segment=943016;structure=29015;frame=69413;case_range=41797;constant=465764" &
      ";control=51506;draw=1306706;derived_word=8813;derived_text=586312;link_name=107371;link_path=146479" &
      ";type_view=777070;type_member=1552458;pane_slot=121925;summary=10217;utf8_text=4347;coverage=392511" &
