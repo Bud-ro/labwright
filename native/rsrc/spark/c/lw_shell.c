@@ -1142,7 +1142,7 @@ static group *compute_structures(const lw_doc *doc) {
   return group_of_rows(rows, counts, sizes, 3);
 }
 
-enum { FULL_STATE = 2 };
+enum { FULL_STATE = 2, GRAPH_CAP_FLOOR = 4096 };
 
 static int graph_texts_in(const lw_doc *doc, graph_in *in) {
   const group *summary_group = group_of(doc, GROUP_SUMMARY);
@@ -1234,6 +1234,10 @@ static group *compute_nodes(const lw_doc *doc) {
   const uint64_t n = in.counts[LW_T_OBJECT], refs = in.counts[LW_T_REFERENCE];
   graph_caps caps;
   lw_spark_graph_first_caps(n, &caps);
+  const uint64_t least = n < GRAPH_CAP_FLOOR ? n : GRAPH_CAP_FLOOR;
+  uint64_t *const raised[] = {&caps.path_nodes, &caps.meetings, &caps.segments, &caps.slots, &caps.draws};
+  for (size_t k = 0; k < sizeof raised / sizeof *raised; k++)
+    if (*raised[k] < least) *raised[k] = least;
   for (;;) {
     temps t = {0};
     const graph_ctx c = context_temps(&t, &in);
