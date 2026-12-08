@@ -61,8 +61,6 @@ is
 
    function Count (Where : Region_Map; T : Stored) return Length is (Where (T).Count);
 
-   function Has_Room (Where : Region_Map; T : Stored) return Boolean is (Count (Where, T) < Cap (Where, T));
-
    function Row_At (Where : Region_Map; T : Stored; R : Length) return Big is (Where (T).First + R * Row_Size (T));
 
    function Load (Store : Byte_Array; Where : Region_Map; T : Stored; R : Big) return Row_Image with

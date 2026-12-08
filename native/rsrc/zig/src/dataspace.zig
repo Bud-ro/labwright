@@ -138,10 +138,6 @@ fn sampleWidth(flavor: Flavor) ?u8 {
     };
 }
 
-fn be16(b: []const u8, at: usize) u16 {
-    return std.mem.readInt(u16, b[at..][0..2], .big);
-}
-
 fn be32(b: []const u8, at: usize) u32 {
     return std.mem.readInt(u32, b[at..][0..4], .big);
 }

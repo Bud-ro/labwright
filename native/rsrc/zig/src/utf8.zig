@@ -4,18 +4,14 @@ const rows = @import("rows.zig");
 const doc_file = @import("doc.zig");
 const encoding = @import("encoding.zig");
 const pages = @import("code_pages.zig");
+const envelope = @import("envelope.zig");
 const Doc = doc_file.Doc;
 const Table = rows.Table;
 const Span = rows.Span;
 const Encoding = encoding.Encoding;
 const gpa = doc_file.gpa;
 
-const Decompressor = opaque {};
-const Result = enum(c_int) { success, bad_data, short_output, insufficient_space, _ };
-
-extern fn libdeflate_alloc_decompressor() ?*Decompressor;
-extern fn libdeflate_free_decompressor(d: ?*Decompressor) void;
-extern fn libdeflate_deflate_decompress(d: *Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) Result;
+extern fn libdeflate_deflate_decompress(d: *envelope.Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, actual: ?*usize) envelope.Result;
 
 const first_high = 0x80;
 const eval_per_char = 64;
@@ -99,8 +95,8 @@ const deflated: [pages.deflated_len]u8 = blk: {
 };
 
 fn inflate() error{OutOfMemory}!void {
-    const d = libdeflate_alloc_decompressor() orelse return error.OutOfMemory;
-    defer libdeflate_free_decompressor(d);
+    const d = envelope.libdeflate_alloc_decompressor() orelse return error.OutOfMemory;
+    defer envelope.libdeflate_free_decompressor(d);
     const out = std.mem.sliceAsBytes(&words);
     var written: usize = 0;
     if (libdeflate_deflate_decompress(d, &deflated, deflated.len, out.ptr, out.len, &written) != .success or written != out.len) unreachable;

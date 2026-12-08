@@ -15,8 +15,6 @@ is
    function Has_Row (Objects : Object_Row_Array; R : Big) return Boolean is
      (Objects'First = 0 and then R in 0 .. Objects'Length - 1);
 
-   function Row_Value (Raw : U32) return Maybe_Row is (if Raw = None then No_Row else Big (Raw));
-
    function Raw_Row (R : Maybe_Row) return U32 is (if R = No_Row then None else U32 (R));
 
    function Bounded_End (Stop : Length; R : Index; Count : Length) return Big is

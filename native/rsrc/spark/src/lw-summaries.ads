@@ -9,11 +9,6 @@ is
 
    type Link_List_Row_Array is array (Index range <>) of Link_List_Row;
 
-   type Sources is record
-      Base          : Length;
-      Library_Count : Length;
-   end record;
-
    function Library_Bound (Sections : Section_Array; Blocks : Text_Block_Row_Array) return Length;
 
    procedure Build

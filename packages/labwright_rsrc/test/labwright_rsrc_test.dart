@@ -3,9 +3,14 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
+import 'package:labwright_rsrc/testing.dart';
 import 'package:test/test.dart';
 
-import 'fixture.dart';
+Uint8List fixture() => rsrcImage([
+  FixtureSection('STRG', counted('A description')),
+  FixtureSection('TITL', pascal('Caf\xe9 \x80 window')),
+  FixtureSection('XTXT', latin1.encode('opaque bytes'), id: 3, name: 'a name'),
+]);
 
 String sectionLine(RsrcDocument doc) => [
   for (var i = 0; i < doc.sections.length; i++)

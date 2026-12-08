@@ -9,7 +9,6 @@ const max_coordinate = 200000;
 const rgb_max = 0xffffff;
 const heap_shift = 8;
 const slot_shift = 1;
-const colour_slots = 4;
 const first_printable = 0x20;
 const delete = 0x7f;
 

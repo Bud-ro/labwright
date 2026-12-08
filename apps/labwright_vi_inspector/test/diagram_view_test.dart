@@ -16,22 +16,6 @@ import 'package:labwright_vi_inspector/src/type_kind.dart';
 import 'rsrc_fixture.dart';
 import 'util.dart';
 
-DiagramScene modelWithControls() => sceneFromRecords(<int>[
-  ...open(0x7e, 1),
-  ...bounds(0, 0, 400, 400),
-  ...open(0x57, 2, tag: 0x1a),
-  ...bounds(20, 20, 50, 160),
-  ...open(0x0d, 3, tag: 0x1b),
-  ...bounds(22, 22, 48, 158),
-  ...enum2e(['Low', 'High']),
-  ...close(0x1b),
-  ...close(0x1a),
-  ...open(0x4f, 4, tag: 0x1c),
-  ...bounds(80, 20, 110, 160),
-  ...close(0x1c),
-  ...close(),
-]);
-
 DiagramScene modelWithDiagram() => sceneFromRecords(<int>[
   ...open(0x7e, 1),
   ...bounds(0, 0, 400, 400),

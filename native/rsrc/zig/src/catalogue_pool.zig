@@ -97,7 +97,3 @@ pub const classes = place(6);
 pub const attributes = place(7);
 pub const primitive_rows = place(8);
 pub const private_enum_values = place(9);
-
-pub fn text(span: Span) []const u8 {
-    return bytes[span.at..][0..span.len];
-}

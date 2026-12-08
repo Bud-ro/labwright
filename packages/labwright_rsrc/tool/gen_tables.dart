@@ -256,9 +256,7 @@ void _writeTableEnum(StringBuffer out, List<_Table> tables, Map<String, _Enum> b
   out.writeln('enum LwTable {');
   for (final t in tables) {
     final layerName = layer.dartNames[layer.values.indexWhere((v) => v.name == t.layer)];
-    out
-      ..write(_docLine(t.doc, '  '))
-      ..writeln('  ${t.plural}(LwLayer.$layerName, ${t.rowSize})${t == tables.last ? ';' : ','}');
+    out.writeln('  ${t.plural}(LwLayer.$layerName, ${t.rowSize})${t == tables.last ? ';' : ','}');
   }
   out
     ..writeln('  const LwTable(this.layer, this.rowSize);')
@@ -418,7 +416,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         claim(count);
         claim('${f.dart}At');
         methods
-          ..write(doc)
           ..writeln('  int $first(int i) => ${layout.read(f)};')
           ..writeln('  int $count(int i) => ${layout.read(f, _scalarSize('u32'))};');
         handle
@@ -436,24 +433,20 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
         generic.writeln('      $i => ($first(i), $count(i)),');
       case 'text' when t.catalogue:
         claim(f.dart);
-        methods
-          ..write(doc)
-          ..writeln(
-            '  String ${f.dart}(int i) => _catalogueText(${layout.read(f)}, '
-            '${layout.read(f, _scalarSize('u32'))});',
-          );
+        methods.writeln(
+          '  String ${f.dart}(int i) => _catalogueText(${layout.read(f)}, '
+          '${layout.read(f, _scalarSize('u32'))});',
+        );
         handle
           ..write(doc)
           ..writeln('  String get ${f.dart} => $at;');
         generic.writeln('      $i => ${f.dart}(i),');
       case 'span' || 'undecoded' || 'classed' || 'text':
         claim(f.dart);
-        methods
-          ..write(doc)
-          ..writeln(
-            '  LwSpan ${f.dart}(int i) => LwSpan(${layout.read(f)} << _wordBits | '
-            '${layout.read(f, _scalarSize('u32'))});',
-          );
+        methods.writeln(
+          '  LwSpan ${f.dart}(int i) => LwSpan(${layout.read(f)} << _wordBits | '
+          '${layout.read(f, _scalarSize('u32'))});',
+        );
         handle
           ..write(doc)
           ..writeln('  LwSpan get ${f.dart} => $at;');
@@ -469,7 +462,6 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
       case 'table' || 'table_id':
         claim(f.dart);
         methods
-          ..write(doc)
           ..writeln('  LwTable? ${f.dart}(int i) {')
           ..writeln('    final t = ${layout.read(f)};')
           ..writeln('    return t < LwTable.values.length ? LwTable.values[t] : null;')
@@ -484,9 +476,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
       default:
         claim(f.dart);
         final dartType = f.type == 'f32' || f.type == 'f64' ? 'double' : 'int';
-        methods
-          ..write(doc)
-          ..writeln('  $dartType ${f.dart}(int i) => ${layout.read(f)};');
+        methods.writeln('  $dartType ${f.dart}(int i) => ${layout.read(f)};');
         handle.write(doc);
         if (e != null) {
           handle.writeln(

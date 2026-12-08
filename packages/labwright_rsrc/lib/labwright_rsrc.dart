@@ -342,8 +342,6 @@ final class RsrcDocument with _LwDocumentTables implements Finalizable {
     _utf8 = null;
     _pool = _emptyRows;
   }
-
-  bool get isDisposed => _doc == nullptr;
 }
 
 final class LwEdit {
