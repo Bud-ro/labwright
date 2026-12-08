@@ -403,7 +403,7 @@ Set<String> _writeTable(StringBuffer out, _Table t, List<_Table> tables, Map<Str
   final generic = StringBuffer();
   for (var i = 0; i < t.fields.length; i++) {
     final f = t.fields[i];
-    final own = f.values != null && f.doc.startsWith(f.values!) ? f.doc.substring(f.values!.length).trim() : f.doc;
+    final own = f.values == null ? f.doc : f.doc.replaceFirst(RegExp('^${f.values}:?'), '').trim();
     final doc = _docLine([own, _refDoc(f, tables, byType)].where((s) => s.isNotEmpty).join('. '), '  ');
     final referred = f.refers < tables.length ? tables[f.refers] : null;
     final e = f.values == null ? null : byType[f.values]!;

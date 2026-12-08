@@ -3532,7 +3532,7 @@ extension type const LwFile._((LwFileRows, int) _r) {
   /// The format version word of the header.
   int get format => _r.$1.format(_r.$2);
 
-  /// : what the RSRC image was found inside. Values: [LwWrapper].
+  /// What the RSRC image was found inside. Values: [LwWrapper].
   LwWrapper get wrapper => LwWrapper.of(_r.$1.wrapper(_r.$2));
 }
 
@@ -8442,7 +8442,7 @@ extension type const LwObject._((LwObjectRows, int) _r) {
   /// The kind of data it holds or shows. A key of [LwTypeCodeRows].
   int get carries => _r.$1.carries(_r.$2);
 
-  /// : how `carries` is known. Values: [LwCarriesBasis].
+  /// How `carries` is known. Values: [LwCarriesBasis].
   LwCarriesBasis get carriesBasis => LwCarriesBasis.of(_r.$1.carriesBasis(_r.$2));
 
   /// 1 when it carries a list of terminals of its own, whatever its role.
@@ -9241,7 +9241,7 @@ extension type const LwWireEnd._((LwWireEndRows, int) _r) {
   /// 0 when that point is the segment's `from`, 1 when it is its `to`.
   int get segmentPoint => _r.$1.segmentPoint(_r.$2);
 
-  /// : how the wire's drawn end at this end was placed. Values: [LwEndPlacement].
+  /// How the wire's drawn end at this end was placed. Values: [LwEndPlacement].
   LwEndPlacement get placed => LwEndPlacement.of(_r.$1.placed(_r.$2));
 
   /// X step of -1, 0 or 1 of the direction the wire travels as it arrives here.
@@ -9782,7 +9782,7 @@ extension type const LwControl._((LwControlRows, int) _r) {
   /// 1 for an indicator.
   int get indicator => _r.$1.indicator(_r.$2);
 
-  /// : which of minimum and maximum it has. Values: [LwRange].
+  /// Which of minimum and maximum it has. Values: [LwRange].
   LwRange get range => LwRange(_r.$1.range(_r.$2));
 
   /// Zero.
@@ -10325,10 +10325,10 @@ extension type const LwSummary._((LwSummaryRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.objects[at];
   }
 
-  /// : the code page its texts are taken to be in. Values: [LwTextEncoding].
+  /// The code page its texts are taken to be in. Values: [LwTextEncoding].
   LwTextEncoding get textEncoding => LwTextEncoding.of(_r.$1.textEncoding(_r.$2));
 
-  /// : why. Values: [LwTextEncodingBasis].
+  /// Why. Values: [LwTextEncodingBasis].
   LwTextEncodingBasis get textEncodingBasis => LwTextEncodingBasis.of(_r.$1.textEncodingBasis(_r.$2));
 }
 
