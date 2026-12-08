@@ -833,14 +833,66 @@ fn metafileComment(b: *Builder, r: *const R, x: *rows.MetafileRecord, params: Sp
     x.parameters = spanOf(metafile_from + metafile_size, params.len - emf_comment.words * word - metafile_size);
 }
 
+const EmfWordRecord = enum(u32) {
+    set_window_extent = 9,
+    set_window_origin = 10,
+    set_viewport_extent = 11,
+    end = 14,
+    set_map_mode = 17,
+    set_background_mode = 18,
+    set_fill_mode = 19,
+    set_raster_operation = 20,
+    set_text_colour = 24,
+    set_background_colour = 25,
+    select_object = 37,
+    create_pen = 38,
+    select_palette = 48,
+    create_palette = 49,
+    select_clip_region = 75,
+    _,
+};
+
+const emf_palette = struct {
+    const version = 0x300;
+    const half = 16;
+    const end_entries_at = emf.record_head + 2 * word;
+};
+
+const emf_region = struct {
+    const header = 32;
+    const rectangle = 16;
+    const header_size_word = 2;
+    const count_word = 4;
+};
+
+fn emfWordsFramed(kind: EmfWordRecord, d: []const u8) bool {
+    const n: u64 = d.len;
+    if (n % word != 0) return false;
+    return switch (kind) {
+        .set_window_extent, .set_window_origin, .set_viewport_extent => n == 2 * word,
+        .set_map_mode, .set_background_mode, .set_fill_mode, .set_raster_operation, .set_text_colour, .set_background_colour, .select_object, .select_palette => n == word,
+        .create_pen => n == 5 * word,
+        .create_palette => n >= 2 * word and @as(u16, @truncate(emfWord(d, 1))) == emf_palette.version and n == 2 * word + @as(u64, emfWord(d, 1) >> emf_palette.half) * word,
+        .end => n >= 3 * word and emfWord(d, 1) == emf_palette.end_entries_at and n == 3 * word + @as(u64, emfWord(d, 0)) * word and emfWord(d, d.len / word - 1) == emf.record_head + n,
+        .select_clip_region => n >= 2 * word and n == 2 * word + @as(u64, emfWord(d, 0)) and (emfWord(d, 0) == 0 or (n >= 2 * word + emf_region.header and emfWord(d, emf_region.header_size_word) == emf_region.header and emfWord(d, 0) == emf_region.header + @as(u64, emfWord(d, emf_region.count_word)) * emf_region.rectangle)),
+        _ => false,
+    };
+}
+
 fn metafileRecord(b: *Builder, r: *const R, kind: u32, params: Span) Error!rows.MetafileRecord {
     var x: rows.MetafileRecord = .{ .type = kind, .parameters = params, .words_first = @intCast(b.word.items.len), .words_count = 0, .bitmap_info = .empty, .bits = .empty, .windows_metafile = .empty };
     if (kind == emf_comment.kind) {
         try metafileComment(b, r, &x, params);
         return x;
     }
-    const bitmap = emf_bitmap.of(kind) orelse return x;
     const d = r.d[params.at - r.base ..][0..params.len];
+    if (d.len != 0 and emfWordsFramed(@fromBackingInt(@intCast(kind)), d)) {
+        for (0..d.len / word) |k| try b.word.append(gpa, .{ .value = emfWord(d, k) });
+        x.words_count = @intCast(d.len / word);
+        x.parameters = .empty;
+        return x;
+    }
+    const bitmap = emf_bitmap.of(kind) orelse return x;
     if (d.len < bitmap.words * word) return x;
     const info_at = emfWord(d, bitmap.info_word);
     const info_len = emfWord(d, bitmap.info_word + 1);

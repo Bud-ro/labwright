@@ -94,6 +94,11 @@ package Declared_Laws is
 
    procedure Metafile_Comments_Framed (C : in out Context);
 
+   procedure Metafile_Records_In_Words (C : in out Context);
+
+   Pins_Metafile_Records_In_Words : constant String :=
+     "9=10;10=5;11=5;14=11;17=5;18=6;19=6;20=6;24=12;25=12;37=52;38=6;48=11;49=6;75=41";
+
    procedure Text_Record_Words (C : in out Context);
 
    Pins_Text_Record_Words : constant String :=

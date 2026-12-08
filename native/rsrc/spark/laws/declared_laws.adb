@@ -784,6 +784,70 @@ package body Declared_Laws is
 
    package Word_Rows is new Rows_Of (Word_Row, T_Word);
 
+   package Metafiles is new Rows_Of (Metafile_Row, T_Metafile);
+
+   Emr_End                : constant := 14;
+   Emr_Create_Pen         : constant := 38;
+   Emr_Create_Palette     : constant := 49;
+   Emr_Select_Clip_Region : constant := 75;
+   Emr_Record_Head        : constant := 8;
+   Palette_Version        : constant := 16#300#;
+   Half_Range             : constant := 2 ** 16;
+   End_Entries_At         : constant := 16;
+   Region_Header          : constant := 32;
+   Region_Rectangle       : constant := 16;
+
+   type Agreement is (Other_Type, Agrees, Disagrees);
+
+   function Metafile_Words_Agree (Kind : U32; W : Word_Rows.Row_Access; First, N : Row_Index'Base) return Agreement is
+      function V (K : Row_Index'Base) return U64 is (U64 (W (First + K).Value));
+      function Of_Bool (B : Boolean) return Agreement is (if B then Agrees else Disagrees);
+   begin
+      case Kind is
+         when 9 | 10 | 11 => return Of_Bool (N = 2);
+         when 17 | 18 | 19 | 20 | 24 | 25 | 37 | 48 => return Of_Bool (N = 1);
+         when Emr_Create_Pen => return Of_Bool (N = 5);
+         when Emr_Create_Palette =>
+            return Of_Bool (N >= 2 and then V (1) mod Half_Range = Palette_Version
+                            and then U64 (N) = 2 + V (1) / Half_Range);
+         when Emr_End =>
+            return Of_Bool (N >= 3 and then V (1) = End_Entries_At and then U64 (N) = 3 + V (0)
+                            and then V (N - 1) = Emr_Record_Head + U64 (N) * Word);
+         when Emr_Select_Clip_Region =>
+            return Of_Bool (N >= 2 and then V (0) = U64 (N - 2) * Word
+                            and then (V (0) = 0 or else (N >= 2 + Region_Header / Word and then V (2) = Region_Header
+                                                         and then V (0) = Region_Header + V (4) * Region_Rectangle)));
+         when others => return Other_Type;
+      end case;
+   end Metafile_Words_Agree;
+
+   procedure Metafile_Records_In_Words (C : in out Context) is
+      Nm, Nr, Nw : U32;
+      M          : constant Metafiles.Row_Access := Metafiles.Get (C, Nm);
+      X          : constant Metafile_Records.Row_Access := Metafile_Records.Get (C, Nr);
+      W          : constant Word_Rows.Row_Access := Word_Rows.Get (C, Nw);
+      Agree      : Agreement;
+   begin
+      for J in 0 .. Row_Index'Base (Nm) - 1 loop
+         for I in Row_Index'Base (M (J).Records_First) .. Row_Index'Base (M (J).Records_First + M (J).Records_Count) - 1
+         loop
+            Agree := Metafile_Words_Agree (X (I).Type_Of, W, Row_Index'Base (X (I).Words_First),
+                                           Row_Index'Base (X (I).Words_Count));
+            if Agree = Disagrees or else (Agree = Agrees and then X (I).Parameters.Len /= 0) then
+               Fail (C, T_Metafile_Record, U32 (I), "type " & Img (U64 (X (I).Type_Of)) & " not read as words");
+            elsif Agree = Agrees then
+               if X (I).Type_Of = Emr_End and then W (Row_Index'Base (X (I).Words_First)).Value /= M (J).Palette_Entries
+               then
+                  Fail (C, T_Metafile_Record, U32 (I), "an end record of "
+                        & Img (U64 (W (Row_Index'Base (X (I).Words_First)).Value)) & " palette entries in a metafile of "
+                        & Img (U64 (M (J).Palette_Entries)));
+               end if;
+               Tally (C, U64 (X (I).Type_Of));
+            end if;
+         end loop;
+      end loop;
+   end Metafile_Records_In_Words;
+
    Gcpr_Zeros : constant := 13;
    Flag_Other : constant := 2;
 

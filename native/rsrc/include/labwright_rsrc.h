@@ -1168,11 +1168,20 @@ typedef struct lw_metafile {
  * data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read,
  * when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type,
  * three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes
- * that pad the record (parameters). Other records keep their parameters. */
+ * that pad the record (parameters). A record of type 9, 10 or 11 (EMR_SETWINDOWEXTEX, EMR_SETWINDOWORGEX,
+ * EMR_SETVIEWPORTEXTEX) of two words, 17 to 20, 24, 25, 37 or 48 (EMR_SETMAPMODE, EMR_SETBKMODE,
+ * EMR_SETPOLYFILLMODE, EMR_SETROP2, EMR_SETTEXTCOLOR, EMR_SETBKCOLOR, EMR_SELECTOBJECT, EMR_SELECTPALETTE)
+ * of one, or 38 (EMR_CREATEPEN) of five, is read as those little-endian words. So, when its sizes agree,
+ * is a record of type 49 (EMR_CREATEPALETTE): a handle, the palette's version 0x300 and entry count as the
+ * low and high halves of one word, and each entry; of type 14 (EMR_EOF): the entry count, the offset 16,
+ * each palette entry and the record's size; and of type 75 (EMR_EXTSELECTCLIPRGN): the region's size, the
+ * mode and the region, a 32-byte header and its rectangles, as words. Other records keep their
+ * parameters. */
 typedef struct lw_metafile_record {
   uint32_t type;          /* the record type */
   lw_span parameters;     /* undecoded: what of the record's parameters is not read */
-  uint32_t words_first;   /* rows of LW_T_WORD: the fixed fields of a bitmap record or a public comment record */
+  uint32_t words_first;   /* rows of LW_T_WORD: the fixed fields of a bitmap record or a public comment record,
+                             or all of a record read as words */
   uint32_t words_count;
   lw_span bitmap_info;    /* classed, not interpreted: a bitmap record, the DIB header and colour table its words
                              place; empty when none */

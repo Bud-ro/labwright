@@ -260,6 +260,49 @@ fn metafileCommentsFramed(ctx: *Ctx) void {
     }
 }
 
+const emr_end = 14;
+const emr_create_pen = 38;
+const emr_create_palette = 49;
+const emr_select_clip_region = 75;
+const emr_two_words = [_]u32{ 9, 10, 11 };
+const emr_one_word = [_]u32{ 17, 18, 19, 20, 24, 25, 37, 48 };
+const emr_record_head = 8;
+const palette_version = 0x300;
+const palette_count_shift = 16;
+const end_entries_at = 16;
+const region_header = 32;
+const region_rectangle = 16;
+
+fn metafileWordsAgree(kind: u32, w: anytype) ?bool {
+    const n: u64 = w.len;
+    if (std.mem.indexOfScalar(u32, &emr_two_words, kind) != null) return n == 2;
+    if (std.mem.indexOfScalar(u32, &emr_one_word, kind) != null) return n == 1;
+    return switch (kind) {
+        emr_create_pen => n == 5,
+        emr_create_palette => n >= 2 and @as(u16, @truncate(w[1].value)) == palette_version and n == 2 + (w[1].value >> palette_count_shift),
+        emr_end => n >= 3 and w[1].value == end_entries_at and n == 3 + @as(u64, w[0].value) and w[n - 1].value == emr_record_head + n * word,
+        emr_select_clip_region => n >= 2 and w[0].value == (n - 2) * word and (w[0].value == 0 or (n >= 2 + region_header / word and w[2].value == region_header and w[0].value == region_header + @as(u64, w[4].value) * region_rectangle)),
+        else => null,
+    };
+}
+
+fn metafileRecordsInWords(ctx: *Ctx) void {
+    const records = ctx.rows(.metafile_record);
+    const words = ctx.rows(.word);
+    for (ctx.rows(.metafile)) |m| {
+        for (records[m.records_first..][0..m.records_count], m.records_first..) |x, i| {
+            const w = words[x.words_first..][0..x.words_count];
+            const agree = metafileWordsAgree(x.type, w) orelse continue;
+            if (!agree or x.parameters.len != 0) {
+                ctx.fail(.metafile_record, @intCast(i), "type {d} not read as words", .{x.type});
+                continue;
+            }
+            if (x.type == emr_end and w[0].value != m.palette_entries) ctx.fail(.metafile_record, @intCast(i), "an end record of {d} palette entries in a metafile of {d}", .{ w[0].value, m.palette_entries });
+            ctx.count(x.type, 1);
+        }
+    }
+}
+
 fn printWords(ctx: *Ctx) void {
     law.tallyFields(ctx, .print, &.{ "unknown4", "unknown8", "unknown12", "unknown36", "unknown40", "unknown44", "unknown76", "unknown80", "unknown84", "unknown88", "unknown108" });
 }
@@ -911,6 +954,23 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "metafile_bitmaps_framed", .statement = "every metafile record of type 76 or 81 is read as its fixed words, its bitmap info and its bits, with nothing left, and every bitmap info begins with the little-endian word 40; such records, by type, number as the pinned table", .needs = &.{.metafile_record}, .check = metafileBitmapsFramed, .pins = &.{ .{ .key = "76", .count = 18 }, .{ .key = "81", .count = 5 } } },
     .{ .name = "metafile_comments_framed", .statement = "every metafile record of type 70 is read as seven words, a Windows metafile and fewer than four zero bytes, and every such metafile begins with the little-endian u16 values 1 and 9 and ends with the bytes 03 00 00 00 00 00; such records number as the pinned table", .needs = &.{.metafile_record}, .check = metafileCommentsFramed, .pins = &.{.{ .key = "70", .count = 5 }} },
+    .{ .name = "metafile_records_in_words", .statement = "every metafile record of type 9, 10, 11, 17 to 20, 24, 25, 37, 38, 48, 49, 14 or 75 is read as little-endian words with nothing left: two for types 9 to 11, five for 38, one for the others of fixed size; for 49 a handle, a word of the version 0x300 in its low half and an entry count in its high half, then that many entries; for 14 an entry count, the offset 16, that many entries and the record's size, the count that of its metafile's header; for 75 a region size, a mode and a region of that size, empty or a 32-byte header and that many 16-byte rectangles as the header counts; such records, by type, number as the pinned table", .needs = &.{ .metafile, .metafile_record, .word }, .check = metafileRecordsInWords, .pins = &.{
+        .{ .key = "9", .count = 10 },
+        .{ .key = "10", .count = 5 },
+        .{ .key = "11", .count = 5 },
+        .{ .key = "14", .count = 11 },
+        .{ .key = "17", .count = 5 },
+        .{ .key = "18", .count = 6 },
+        .{ .key = "19", .count = 6 },
+        .{ .key = "20", .count = 6 },
+        .{ .key = "24", .count = 12 },
+        .{ .key = "25", .count = 12 },
+        .{ .key = "37", .count = 52 },
+        .{ .key = "38", .count = 6 },
+        .{ .key = "48", .count = 11 },
+        .{ .key = "49", .count = 6 },
+        .{ .key = "75", .count = 41 },
+    } },
     .{ .name = "text_record_words", .statement = "the values of the words at offsets 0, 44 and 52 to 68 of the text records, by field, equal the pinned table", .needs = &.{.text_record}, .check = textRecordWords, .key = .field, .pins = &.{ .{ .key = "unknown0=0x0", .count = 3831 }, .{ .key = "unknown0=0x200", .count = 916 }, .{ .key = "unknown0=0x400", .count = 248 }, .{ .key = "unknown0=0x600", .count = 756 }, .{ .key = "unknown0=0x8000", .count = 175 }, .{ .key = "unknown0=0x8200", .count = 139 }, .{ .key = "unknown0=0x8400", .count = 28 }, .{ .key = "unknown0=0x8600", .count = 244 }, .{ .key = "unknown0=0x20000", .count = 1 }, .{ .key = "unknown44=0x0", .count = 5844 }, .{ .key = "unknown44=0x1", .count = 179 }, .{ .key = "unknown44=0x2", .count = 205 }, .{ .key = "unknown44=0x3", .count = 18 }, .{ .key = "unknown44=0x4", .count = 6 }, .{ .key = "unknown44=0x5", .count = 24 }, .{ .key = "unknown44=0x6", .count = 11 }, .{ .key = "unknown44=0x7", .count = 8 }, .{ .key = "unknown44=0x8", .count = 23 }, .{ .key = "unknown44=0x9", .count = 4 }, .{ .key = "unknown44=0xa", .count = 2 }, .{ .key = "unknown44=0xb", .count = 4 }, .{ .key = "unknown44=0xc", .count = 1 }, .{ .key = "unknown44=0xd", .count = 3 }, .{ .key = "unknown44=0xf", .count = 1 }, .{ .key = "unknown44=0x13", .count = 1 }, .{ .key = "unknown44=0x17", .count = 1 }, .{ .key = "unknown44=0x1e", .count = 1 }, .{ .key = "unknown44=0x40", .count = 2 }, .{ .key = "unknown52=0x0", .count = 6338 }, .{ .key = "unknown56=0x0", .count = 6338 }, .{ .key = "unknown60=0x0", .count = 6338 }, .{ .key = "unknown64=0x0", .count = 5821 }, .{ .key = "unknown64=0x1", .count = 272 }, .{ .key = "unknown64=0x2", .count = 201 }, .{ .key = "unknown64=0x3", .count = 27 }, .{ .key = "unknown64=0x7", .count = 13 }, .{ .key = "unknown64=0x8", .count = 4 }, .{ .key = "unknown68=0x0", .count = 6128 }, .{ .key = "unknown68=0x5eff12", .count = 1 }, .{ .key = "unknown68=0xff0000", .count = 14 }, .{ .key = "unknown68=0x1000006", .count = 3 }, .{ .key = "unknown68=0x100000c", .count = 192 } } },
     .{ .name = "save_record_tails", .statement = "the number of save records of each tail form equals the pinned table", .needs = &.{.save_record}, .check = saveRecordTails, .key = .enumeration, .key_enum = "lw_save_tail", .pins = &.{ .{ .key = "save_tail_none", .count = 1 }, .{ .key = "save_tail_words", .count = 130 }, .{ .key = "save_tail_guid", .count = 1052 }, .{ .key = "save_tail_guid_byte", .count = 60 }, .{ .key = "save_tail_guid_words", .count = 318 }, .{ .key = "save_tail_digest", .count = 8586 } } },
     .{ .name = "save_record_guids", .statement = "the 16 bytes at offsets 52, 80 and 120 of the save records, each a version-4 GUID in Microsoft's byte order or in the big-endian order, 16 zero bytes, or other, number as the pinned table", .needs = &.{.save_record}, .check = saveRecordGuids, .key = .named, .key_name = guidKindName, .pins = &.{ .{ .key = "zero", .count = 553 }, .{ .key = "little_endian_version_4", .count = 29534 }, .{ .key = "big_endian_version_4", .count = 212 }, .{ .key = "other", .count = 11 } } },

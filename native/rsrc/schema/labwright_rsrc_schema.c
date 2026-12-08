@@ -810,7 +810,7 @@
 #define metafile_record_FIELDS(F, N, R, E, P) \
   F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
   F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "the parameters not read") \
-  R(lw_metafile_record, words, LW_T_WORD, "the fixed fields of a bitmap record or a public comment record") \
+  R(lw_metafile_record, words, LW_T_WORD, "the fixed fields of a bitmap record or a public comment record, or all of a record read as words") \
   F(lw_metafile_record, bitmap_info, LW_CLASSED, 0, LW_NO_TABLE, "the DIB header and colour table of a bitmap record, not read") \
   F(lw_metafile_record, bits, LW_CLASSED, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record, not read") \
   F(lw_metafile_record, windows_metafile, LW_CLASSED, 0, LW_NO_TABLE, "the Windows metafile of a public comment record, not read")

@@ -815,6 +815,93 @@ package body Lw.Declared_Decode is
                              Len => U32 (Big (Part.Len) - Comment_Words * Word - Big (Metafile_Size)))));
    end Metafile_Comment;
 
+   Emr_Set_Window_Extent     : constant := 9;
+   Emr_Set_Window_Origin     : constant := 10;
+   Emr_Set_Viewport_Extent   : constant := 11;
+   Emr_Set_Map_Mode          : constant := 17;
+   Emr_Set_Background_Mode   : constant := 18;
+   Emr_Set_Fill_Mode         : constant := 19;
+   Emr_Set_Raster_Operation  : constant := 20;
+   Emr_Set_Text_Colour       : constant := 24;
+   Emr_Set_Background_Colour : constant := 25;
+   Emr_Select_Object         : constant := 37;
+   Emr_Create_Pen            : constant := 38;
+   Emr_Select_Palette        : constant := 48;
+   Emr_Create_Palette        : constant := 49;
+   Emr_Select_Clip_Region    : constant := 75;
+   Palette_Version           : constant := 16#300#;
+   Half_Range                : constant := 2 ** 16;
+   End_Entries_At            : constant := Emf_Record_Head + 2 * Word;
+   Region_Header             : constant := 32;
+   Region_Rectangle          : constant := 16;
+   Region_Count_At           : constant := 4 * Word;
+
+   procedure Metafile_Words
+     (Pool : Byte_Array; Part : Span; Kind : U32; Elem : in out Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill;
+      R : in out Reader; Plain : out Boolean)
+   with
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
+       and then R.At_Pos = R'Old.At_Pos
+   is
+      First  : constant Length := F.Words;
+      N      : constant Big := Big (Part.Len);
+      P      : Reader;
+      W0     : U32;
+      W1     : U32;
+      W2     : U32;
+      W4     : U32;
+      Last   : U32;
+      Value  : U32;
+      Item   : Row_Image;
+   begin
+      Plain := False;
+      if N = 0 or else N mod Word /= 0 or else not Fits (Pool'Length, Big (Part.First), N) then
+         return;
+      end if;
+      P := (Lo => Big (Part.First), Len => N, At_Pos => 0, Ok => True, Room => True);
+      Get_Int (Pool, P, Le32, W0);
+      Get_Int (Pool, P, Le32, W1);
+      Get_Int (Pool, P, Le32, W2);
+      P.At_Pos := (if N >= Region_Count_At then Region_Count_At else 0);
+      Get_Int (Pool, P, Le32, W4);
+      P.At_Pos := N - Word;
+      Get_Int (Pool, P, Le32, Last);
+      Plain :=
+        (case Kind is
+           when Emr_Set_Window_Extent | Emr_Set_Window_Origin | Emr_Set_Viewport_Extent => N = 2 * Word,
+           when Emr_Set_Map_Mode | Emr_Set_Background_Mode | Emr_Set_Fill_Mode | Emr_Set_Raster_Operation
+              | Emr_Set_Text_Colour | Emr_Set_Background_Colour | Emr_Select_Object | Emr_Select_Palette => N = Word,
+           when Emr_Create_Pen => N = 5 * Word,
+           when Emr_Create_Palette =>
+             N >= 2 * Word and then W1 mod Half_Range = Palette_Version
+               and then N = 2 * Word + Big (W1 / Half_Range) * Word,
+           when Emf_End_Type =>
+             N >= 3 * Word and then W1 = End_Entries_At and then N = 3 * Word + Big (W0) * Word
+               and then Big (Last) = Emf_Record_Head + N,
+           when Emr_Select_Clip_Region =>
+             N >= 2 * Word and then N = 2 * Word + Big (W0)
+               and then (W0 = 0 or else (N >= 2 * Word + Region_Header and then W2 = Region_Header
+                                         and then Big (W0) = Region_Header + Big (W4) * Region_Rectangle)),
+           when others => False);
+      if not Plain then
+         return;
+      end if;
+      P.At_Pos := 0;
+      P.Ok := True;
+      for K in 1 .. N / Word loop
+         pragma Loop_Invariant (Fits_Out (Words, Texts, F) and then Valid (Pool, P) and then R.Lo = R'Loop_Entry.Lo
+                                and then R.Len = R'Loop_Entry.Len and then R.At_Pos = R'Loop_Entry.At_Pos);
+         Get_Int (Pool, P, Le32, Value);
+         Item := Blank;
+         Set (Item, Word_At (0), Value);
+         Add (T_Word, Item, Words, Texts, Store, Where, F, R);
+      end loop;
+      Set_Rows (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Words), First, F.Words - First);
+      Set_Span_Field (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Parameters), Empty);
+   end Metafile_Words;
+
    procedure Metafile
      (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
       Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
@@ -831,6 +918,7 @@ package body Lw.Declared_Decode is
       Elem   : Row_Image;
       First  : constant Big := Count (Where, T_Metafile_Record);
       Ended  : Boolean := False;
+      Plain  : Boolean;
    begin
       Row := 0;
       Expect (Pool, R, Emf_Header_Type, Le32);
@@ -859,7 +947,10 @@ package body Lw.Declared_Decode is
             if Kind = Emf_Comment_Kind then
                Metafile_Comment (Pool, Part, Elem, Words, Texts, Store, Where, F, R);
             else
-               Metafile_Bitmap (Pool, Part, Kind, Elem, Words, Texts, Store, Where, F, R);
+               Metafile_Words (Pool, Part, Kind, Elem, Words, Texts, Store, Where, F, R, Plain);
+               if not Plain then
+                  Metafile_Bitmap (Pool, Part, Kind, Elem, Words, Texts, Store, Where, F, R);
+               end if;
             end if;
             Add (T_Metafile_Record, Elem, Words, Texts, Store, Where, F, R);
             Ended := Kind = Emf_End_Type;

@@ -170,7 +170,7 @@ pub const laws = [_]law.Law{
         .{ .key = "section", .count = 392511 },
         .{ .key = "opaque", .count = 348 },
         .{ .key = "deviation", .count = 40750 },
-        .{ .key = "word", .count = 5618391 },
+        .{ .key = "word", .count = 5621782 },
         .{ .key = "text", .count = 486918 },
         .{ .key = "heap", .count = 20134 },
         .{ .key = "record", .count = 44892355 },
@@ -294,7 +294,7 @@ pub const laws = [_]law.Law{
         .{ .key = "VIMV", .count = 6906 },
         .{ .key = "VINS", .count = 35727 },
         .{ .key = "VITS", .count = 54 },
-        .{ .key = "WEMF", .count = 14010 },
+        .{ .key = "WEMF", .count = 446 },
     } },
     .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = classedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHb", .count = 272570 },

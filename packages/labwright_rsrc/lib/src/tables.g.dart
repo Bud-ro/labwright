@@ -8014,7 +8014,7 @@ extension type const LwMetafileRecord._((LwMetafileRecordRows, int) _r) {
   /// The parameters not read.
   LwSpan get parameters => _r.$1.parameters(_r.$2);
 
-  /// The fixed fields of a bitmap record or a public comment record. Rows of [LwWordRows].
+  /// The fixed fields of a bitmap record or a public comment record, or all of a record read as words. Rows of [LwWordRows].
   int get wordsFirst => _r.$1.wordsFirst(_r.$2);
   int get wordsCount => _r.$1.wordsCount(_r.$2);
   LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
