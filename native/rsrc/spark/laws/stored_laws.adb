@@ -9,6 +9,7 @@ with Lw.Rows;      use Lw.Rows;
 with Lw.Types;     use Lw.Types;
 with Lw.Maps;      use Lw.Maps;
 with Lw.Heap_Format;
+with Ada.Strings.Fixed;
 with System;
 with Edit_Laws;
 with Declared_Laws;
@@ -387,6 +388,51 @@ package body Stored_Laws is
          end if;
       end loop;
    end Refnum_Tail_Values;
+
+   package Text_Rows is new Rows_Of (Text_Row, T_Text);
+
+   Assembly_Version : constant String := ", Version=";
+
+   type Id_List is array (Positive range <>) of U32;
+
+   function Ids_Are (W : Words.Row_Access; First : Row_Index; N : Row_Index'Base; Ids : Id_List) return Boolean is
+     (N = Ids'Length
+      and then (for all K in Ids'Range =>
+                  W (First + 1 + Auto_Ref_Entry_Words * Row_Index'Base (K - 1)).Value = Ids (K)));
+
+   procedure Dot_Net_Auto_Ref_Tails (C : in out Context) is
+      N, Nw, Nx : U32;
+      T         : constant Type_Rows.Row_Access := Type_Rows.Get (C, N);
+      W         : constant Words.Row_Access := Words.Get (C, Nw);
+      X         : constant Text_Rows.Row_Access := Text_Rows.Get (C, Nx);
+      First     : Row_Index;
+      Entries   : Row_Index'Base;
+   begin
+      for K in 0 .. Last (N) loop
+         if Shape_Is (T (K), Refnum) and then (T (K).A = Dot_Net or else T (K).A = Auto_Ref) then
+            First := Row_Index (T (K).Extra_First);
+            if T (K).Rest.Len /= 0 or else T (K).Extra_Count = 0 or else W (First).Value /= 1 then
+               Fail (C, T_Type, U32 (K), Img (U64 (T (K).Rest.Len)) & " bytes left," & Img (U64 (T (K).Extra_Count))
+                     & " words read");
+            elsif T (K).A = Dot_Net then
+               if T (K).Extra_Count /= 1 or else T (K).Texts_Count /= 1
+                 or else Ada.Strings.Fixed.Index (Text (C, X (Row_Index (T (K).Texts_First)).Content),
+                                                  Assembly_Version) = 0
+               then
+                  Fail (C, T_Type, U32 (K), Img (U64 (T (K).Extra_Count)) & " words and" & Img (U64 (T (K).Texts_Count))
+                        & " texts");
+               end if;
+               Tally (C, U64 (T (K).A) * Refnum_Kind_Shift + U64 (T (K).Texts_Count));
+            else
+               Entries := (Row_Index'Base (T (K).Extra_Count) - Auto_Ref_Bare_Words) / Auto_Ref_Entry_Words;
+               if not Ids_Are (W, First, Entries, [1, 4]) and then not Ids_Are (W, First, Entries, [1, 2, 4]) then
+                  Fail (C, T_Type, U32 (K), Img (U64 (Entries)) & " entries of other first words");
+               end if;
+               Tally (C, U64 (T (K).A) * Refnum_Kind_Shift + U64 (Entries));
+            end if;
+         end if;
+      end loop;
+   end Dot_Net_Auto_Ref_Tails;
 
    procedure Type_Shapes (C : in out Context) is
       N : U32;
@@ -769,10 +815,15 @@ package body Stored_Laws is
        Needs => Tables ([T_Type]), Check => Refnum_Tails'Access, Key => Hex_Key, Pins => S (Pins_Refnum_Tails),
        others => <>),
       (Name => S ("refnum_tail_values"),
-       Statement => S ("the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference or event registration, or for a control the four characters that name its item, 0 for none, equal the pinned table"),
+       Statement => S ("the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference, event registration, dot_net or auto_ref refnum, or for a control the four characters that name its item, 0 for none, equal the pinned table"),
        Needs => Tables ([T_Type, T_Word]), Check => Refnum_Tail_Values'Access, Key => Hex_Key,
-       Pins => S ("0x800000000=22160;0x84c565843=19;0x1700000000=1141;0x1e00000000=10174;0x2000000000=2697;0x2000000001=1"),
+       Pins => S ("0x700000001=140;0x800000000=22160;0x84c565843=19;0x1700000000=1141;0x1800000001=175"
+                  & ";0x1e00000000=10174;0x2000000000=2697;0x2000000001=1"),
        others => <>),
+      (Name => S ("dot_net_auto_ref_tails"),
+       Statement => S ("every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more; those refnums by kind, in the upper bits, and by their number of texts or entries equal the pinned table"),
+       Needs => Tables ([T_Type, T_Word, T_Text]), Check => Dot_Net_Auto_Ref_Tails'Access, Key => Hex_Key,
+       Pins => S ("0x702=81;0x703=59;0x1801=175"), others => <>),
       (Name => S ("type_index_counts"),
        Statement => S ("every unit type holds two words per unit; the maps by code and number of type indices, and the unit types by code and number of units, equal the pinned table"),
        Needs => Tables ([T_Type]), Check => Type_Index_Counts'Access, Key => Hex_Key,

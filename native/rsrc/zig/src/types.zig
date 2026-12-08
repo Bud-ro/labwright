@@ -76,6 +76,7 @@ pub const Code = enum(u8) {
 pub const RefnumKind = enum(u16) {
     generic = 0x0000,
     data_log = 0x0001,
+    auto_ref = 0x0007,
     lv_object_control = 0x0008,
     imaq = 0x000b,
     visa = 0x000e,
@@ -84,6 +85,7 @@ pub const RefnumKind = enum(u16) {
     queue = 0x0012,
     user_defined_tag = 0x0015,
     event_registration = 0x0017,
+    dot_net = 0x0018,
     user_event = 0x0019,
     user_defined_tag_flattened = 0x001d,
     class_instance = 0x001e,
@@ -479,6 +481,17 @@ pub const Decoder = struct {
                     try d.word(be16(block, e + index_len + word32_len));
                 }
             },
+            .dot_net => {
+                if (block.len < dot_net.len or be32(block, dot_net.length_at) != block.len - dot_net.len) return;
+                try d.word(be32(block, dot_net.lead_at));
+                try d.b.text.append(gpa, .{ .text = d.span(at + dot_net.len, block.len - dot_net.len) });
+            },
+            .auto_ref => {
+                if (block.len < auto_ref.len or block.len != auto_ref.len + auto_ref.entry_len * @as(usize, block[auto_ref.count_at])) return;
+                try d.word(block[auto_ref.lead_at]);
+                var k: usize = auto_ref.words_at;
+                while (k < block.len) : (k += word32_len) try d.word(be32(block, k));
+            },
             else => return,
         }
         row.rest = d.span(at + block.len, 0);
@@ -547,6 +560,23 @@ pub const events = struct {
     pub const words = 3;
 };
 
+pub const dot_net = struct {
+    pub const lead_at = 0;
+    pub const length_at = 4;
+    pub const len = 8;
+};
+
+pub const auto_ref = struct {
+    pub const lead_at = 0;
+    pub const count_at = 1;
+    pub const words_at = 2;
+    pub const trailing_words = 2;
+    pub const len = words_at + word32_len * trailing_words;
+    pub const entry_words = 5;
+    pub const entry_len = word32_len * entry_words;
+    pub const bare_words = 1 + trailing_words;
+};
+
 fn controlParts(block: []const u8) ?usize {
     if (block.len < control.parts_at) return null;
     const n: usize = be32(block, control.count_at);
@@ -607,6 +637,24 @@ fn encodeRefnumTail(v: *const View, out: *Out, t: Type, texts: []const rows.Text
                 try word32(out, extra[i + 1], t.extra_first + i + 1);
                 try word16(out, extra[i + 2], t.extra_first + i + 2);
             }
+            return;
+        },
+        .dot_net => {
+            if (extra.len == 0 and texts.len == 0) return;
+            if (extra.len != 1 or texts.len != 1) return error.Invalid;
+            try word32(out, extra[0], t.extra_first);
+            try countedRow(v, out, texts[0], t.texts_first);
+            return;
+        },
+        .auto_ref => {
+            if (texts.len != 0) return error.Invalid;
+            if (extra.len == 0) return;
+            if (extra.len < auto_ref.bare_words or (extra.len - auto_ref.bare_words) % auto_ref.entry_words != 0) return error.Invalid;
+            const n = (extra.len - auto_ref.bare_words) / auto_ref.entry_words;
+            if (n > std.math.maxInt(u8) or extra[0].value > std.math.maxInt(u8)) return error.Invalid;
+            try word8(out, extra[0], t.extra_first);
+            try out.append(gpa, @intCast(n));
+            for (extra[1..], t.extra_first + 1..) |w, i| try word32(out, w, i);
             return;
         },
         else => {},
@@ -902,6 +950,13 @@ pub fn word32(out: *Out, w: rows.Word, row: usize) error{OutOfMemory}!void {
 fn pascalRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMemory}!void {
     const s = out.at();
     try putPascal(out, v.bytesOf(x.text));
+    try out.mark(.text, @intCast(row), s);
+}
+
+fn countedRow(v: *const View, out: *Out, x: rows.Text, row: usize) error{OutOfMemory}!void {
+    const s = out.at();
+    try put32(out, x.text.len);
+    try out.appendSlice(gpa, v.bytesOf(x.text));
     try out.mark(.text, @intCast(row), s);
 }
 

@@ -349,6 +349,44 @@ fn refnumTailValues(ctx: *Ctx) void {
     }
 }
 
+const auto_ref_kind = 0x07;
+const dot_net_kind = 0x18;
+const auto_ref_bare = 3;
+const auto_ref_entry_words = 5;
+const auto_ref_ids = [_][]const u32{ &.{ 1, 4 }, &.{ 1, 2, 4 } };
+const assembly_version = ", Version=";
+
+fn autoRefIdsKnown(extra: []const rows.Word, n: usize) bool {
+    for (auto_ref_ids) |ids| {
+        if (ids.len != n) continue;
+        for (ids, 0..) |id, k| {
+            if (extra[1 + auto_ref_entry_words * k].value != id) break;
+        } else return true;
+    }
+    return false;
+}
+
+fn dotNetAutoRefTails(ctx: *Ctx) void {
+    const words = ctx.rows(.word);
+    const texts = ctx.rows(.text);
+    for (ctx.rows(.type), 0..) |t, i| {
+        if (t.shape != c.LW_TYPE_REFNUM or (t.a != dot_net_kind and t.a != auto_ref_kind)) continue;
+        const extra = words[t.extra_first..][0..t.extra_count];
+        if (t.rest.len != 0 or extra.len == 0 or extra[0].value != 1) {
+            ctx.fail(.type, @intCast(i), "{d} bytes left, {d} words read", .{ t.rest.len, extra.len });
+            continue;
+        }
+        if (t.a == dot_net_kind) {
+            if (extra.len != 1 or t.texts_count != 1 or std.mem.indexOf(u8, ctx.bytes(texts[t.texts_first].text), assembly_version) == null) ctx.fail(.type, @intCast(i), "{d} words and {d} texts", .{ extra.len, t.texts_count });
+            ctx.count(@as(u64, t.a) << refnum_kind_shift | t.texts_count, 1);
+            continue;
+        }
+        const n = (extra.len - auto_ref_bare) / auto_ref_entry_words;
+        if (!autoRefIdsKnown(extra, n)) ctx.fail(.type, @intCast(i), "{d} entries of other first words", .{n});
+        ctx.count(@as(u64, t.a) << refnum_kind_shift | n, 1);
+    }
+}
+
 fn refnumKindsCatalogued(ctx: *Ctx) void {
     const kinds = ctx.rows(.refnum_kind);
     const flavours = ctx.rows(.measure_flavour);
@@ -536,7 +574,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0x200", .count = 189 },
         .{ .key = "0x400", .count = 1173 },
         .{ .key = "0x500", .count = 108 },
-        .{ .key = "0x702", .count = 140 },
+        .{ .key = "0x701", .count = 140 },
         .{ .key = "0x801", .count = 22179 },
         .{ .key = "0x802", .count = 15 },
         .{ .key = "0x900", .count = 163 },
@@ -548,7 +586,7 @@ pub const laws = [_]law.Law{
         .{ .key = "0x1402", .count = 67 },
         .{ .key = "0x1502", .count = 443 },
         .{ .key = "0x1701", .count = 1141 },
-        .{ .key = "0x1802", .count = 175 },
+        .{ .key = "0x1801", .count = 175 },
         .{ .key = "0x1900", .count = 5094 },
         .{ .key = "0x1902", .count = 2 },
         .{ .key = "0x1b02", .count = 10 },
@@ -565,13 +603,20 @@ pub const laws = [_]law.Law{
         .{ .key = "0x2600", .count = 1 },
         .{ .key = "0x2702", .count = 14 },
     } },
-    .{ .name = "refnum_tail_values", .statement = "the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference or event registration, or for a control the four characters that name its item, 0 for none, equal the pinned table", .needs = &.{ .type, .word }, .check = refnumTailValues, .key = .hex, .pins = &.{
+    .{ .name = "refnum_tail_values", .statement = "the refnums whose tail is read, by kind, in the upper 32 bits, and by the first word read for a class instance, data value reference, event registration, dot_net or auto_ref refnum, or for a control the four characters that name its item, 0 for none, equal the pinned table", .needs = &.{ .type, .word }, .check = refnumTailValues, .key = .hex, .pins = &.{
+        .{ .key = "0x700000001", .count = 140 },
         .{ .key = "0x800000000", .count = 22160 },
         .{ .key = "0x84c565843", .count = 19 },
         .{ .key = "0x1700000000", .count = 1141 },
+        .{ .key = "0x1800000001", .count = 175 },
         .{ .key = "0x1e00000000", .count = 10174 },
         .{ .key = "0x2000000000", .count = 2697 },
         .{ .key = "0x2000000001", .count = 1 },
+    } },
+    .{ .name = "dot_net_auto_ref_tails", .statement = "every refnum of kind dot_net is read to its end as the word 1 and one counted text that holds ', Version='; every refnum of kind auto_ref is read to its end as the lead byte 1, a count and that many entries of five words, the first words of the entries 1 and 4, or 1, 2 and 4, and two words more; those refnums by kind, in the upper bits, and by their number of texts or entries equal the pinned table", .needs = &.{ .type, .word, .text }, .check = dotNetAutoRefTails, .key = .hex, .pins = &.{
+        .{ .key = "0x702", .count = 81 },
+        .{ .key = "0x703", .count = 59 },
+        .{ .key = "0x1801", .count = 175 },
     } },
     .{ .name = "refnum_kinds_catalogued", .statement = "every refnum kind and measure flavour that occurs is catalogued; the uncatalogued ones equal the pinned table", .needs = &.{ .type, .refnum_kind, .measure_flavour }, .check = refnumKindsCatalogued, .key = .hex, .pins = &.{
         .{ .key = "0x23", .count = 24 },

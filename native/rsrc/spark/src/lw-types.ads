@@ -81,6 +81,8 @@ is
    Refnum_Count_At : constant := 2;
    Refnum_Clients_At : constant := 4;
    Event_Registration : constant U32 := 16#17#;
+   Auto_Ref : constant U32 := 16#07#;
+   Dot_Net : constant U32 := 16#18#;
    Control_Flags_At : constant := 0;
    Control_Item_At : constant := 2;
    Control_Len : constant := 4;
@@ -92,6 +94,14 @@ is
    Events_Len : constant := 4;
    Event_Len : constant := 8;
    Event_Words : constant := 3;
+   Dot_Net_Length_At : constant := 4;
+   Dot_Net_Len : constant := 8;
+   Auto_Ref_Count_At : constant := 1;
+   Auto_Ref_Words_At : constant := 2;
+   Auto_Ref_Len : constant := 10;
+   Auto_Ref_Entry_Len : constant := 20;
+   Auto_Ref_Entry_Words : constant := 5;
+   Auto_Ref_Bare_Words : constant := 3;
    Trailer_Flags_At : constant := 0;
    Trailer_Pattern_At : constant := 2;
    Trailer_Len : constant := 4;

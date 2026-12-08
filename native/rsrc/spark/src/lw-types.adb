@@ -322,6 +322,58 @@ package body Lw.Types is
       return (if Pos = Upto then N else -1);
    end Control_Parts;
 
+   procedure Dot_Net_Tail
+     (Data : Byte_Array; Base : Big; From, Upto : Big; Words : in out Word_Array; Texts : in out Text_Array;
+      Counts : in out Tables; Read : out Boolean; State : in out Status)
+   with
+     Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
+       and then Data'Length <= U32_Last - Base and then From >= 0 and then Upto in From .. Data'Length
+       and then Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length,
+     Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count <= Texts'Length
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Word_Count >= Counts'Old.Word_Count
+       and then Counts.Text_Count >= Counts'Old.Text_Count
+   is
+   begin
+      Read := False;
+      if Upto - From < Dot_Net_Len or else Big (Be32 (Data, From + Dot_Net_Length_At)) /= Upto - From - Dot_Net_Len then
+         return;
+      end if;
+      Add_Word (Words, Counts, Be32 (Data, From), State);
+      Add_Text (Base, From + Dot_Net_Len, Upto - From - Dot_Net_Len, Texts, Counts, State);
+      Read := True;
+   end Dot_Net_Tail;
+
+   procedure Auto_Ref_Tail
+     (Data : Byte_Array; From, Upto : Big; Words : in out Word_Array; Counts : in out Tables; Read : out Boolean;
+      State : in out Status)
+   with
+     Pre  => Data'First = 0 and then Words'First = 0 and then From >= 0 and then Upto in From .. Data'Length
+       and then Counts.Word_Count <= Words'Length,
+     Post => Counts.Word_Count <= Words'Length and then Counts.Text_Count = Counts'Old.Text_Count
+       and then Counts.Type_Count = Counts'Old.Type_Count and then Counts.Deviation_Count = Counts'Old.Deviation_Count
+       and then Counts.Pending_Count = Counts'Old.Pending_Count and then Counts.Word_Count >= Counts'Old.Word_Count
+   is
+   begin
+      Read := False;
+      if Upto - From < Auto_Ref_Len
+        or else Upto - From /= Auto_Ref_Len + Auto_Ref_Entry_Len * Big (Data (From + Auto_Ref_Count_At))
+      then
+         return;
+      end if;
+      Add_Word (Words, Counts, U32 (Data (From)), State);
+      for I in 0 .. (Upto - From - Auto_Ref_Words_At) / Word32_Len - 1 loop
+         pragma Loop_Invariant (Counts.Word_Count <= Words'Length
+                                and then Counts.Word_Count >= Counts'Loop_Entry.Word_Count);
+         pragma Loop_Invariant (Counts.Text_Count = Counts'Loop_Entry.Text_Count
+                                and then Counts.Type_Count = Counts'Loop_Entry.Type_Count
+                                and then Counts.Deviation_Count = Counts'Loop_Entry.Deviation_Count
+                                and then Counts.Pending_Count = Counts'Loop_Entry.Pending_Count);
+         Add_Word (Words, Counts, Be32 (Data, From + Auto_Ref_Words_At + Word32_Len * I), State);
+      end loop;
+      Read := True;
+   end Auto_Ref_Tail;
+
    procedure Refnum_Tail
      (Data : Byte_Array; Base : Big; Kind : U32; From, Upto : Big; Words : in out Word_Array; Texts : in out Text_Array;
       Counts : in out Tables; Read : out Boolean; State : in out Status)
@@ -395,6 +447,12 @@ package body Lw.Types is
             Add_Word (Words, Counts, Be32 (Data, At_E + Index_Len), State);
             Add_Word (Words, Counts, U32 (Be16 (Data, At_E + Index_Len + Word32_Len)), State);
          end loop;
+      elsif Kind = Dot_Net then
+         Dot_Net_Tail (Data, Base, From, Upto, Words, Texts, Counts, Read, State);
+         return;
+      elsif Kind = Auto_Ref then
+         Auto_Ref_Tail (Data, From, Upto, Words, Counts, Read, State);
+         return;
       else
          return;
       end if;

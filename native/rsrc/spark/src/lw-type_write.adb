@@ -95,6 +95,21 @@ package body Lw.Type_Write is
       Mark (Marks, S, Base, T_Text, Row, Start, S.Pos - Start);
    end Pascal_Row;
 
+   procedure Counted_Row
+     (Texts : Text_Array; Row : Big; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
+   with
+     Pre  => Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks) and then Row in Texts'Range,
+     Post => Sound (S, Marks)
+   is
+      Start : constant Big := S.Pos;
+      Text  : constant Span := Texts (Row).Content;
+   begin
+      Put32 (Target, S, Text.Len);
+      Put_Span (Target, S, Pool, Text);
+      Mark (Marks, S, Base, T_Text, Row, Start, S.Pos - Start);
+   end Counted_Row;
+
    procedure Word_Row
      (Words : Word_Array; Row : Big; Wide : Boolean; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
       S : in out Sink)
@@ -196,6 +211,60 @@ package body Lw.Type_Write is
       Put (Target, S, Class_Terminator);
    end Class_Name;
 
+   procedure Encode_Dot_Net
+     (Words : Word_Array; Texts : Text_Array; T : Type_Row; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
+   with
+     Pre  => Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks)
+       and then Big (T.Texts_First) + Big (T.Texts_Count) <= Texts'Length
+       and then Big (T.Extra_First) + Big (T.Extra_Count) <= Words'Length,
+     Post => Sound (S, Marks)
+   is
+   begin
+      if T.Extra_Count = 0 and then T.Texts_Count = 0 then
+         return;
+      end if;
+      if T.Extra_Count /= 1 or else T.Texts_Count /= 1 then
+         S.Ok := False;
+         return;
+      end if;
+      Word_Row (Words, Big (T.Extra_First), True, Base, Target, Marks, S);
+      Counted_Row (Texts, Big (T.Texts_First), Pool, Base, Target, Marks, S);
+   end Encode_Dot_Net;
+
+   procedure Encode_Auto_Ref
+     (Words : Word_Array; T : Type_Row; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
+   with
+     Pre  => Words'First = 0 and then Sound (S, Marks)
+       and then Big (T.Extra_First) + Big (T.Extra_Count) <= Words'Length,
+     Post => Sound (S, Marks)
+   is
+      First : constant Big := Big (T.Extra_First);
+      Count : constant Big := Big (T.Extra_Count);
+   begin
+      if T.Texts_Count /= 0 then
+         S.Ok := False;
+         return;
+      end if;
+      if Count = 0 then
+         return;
+      end if;
+      if Count < Auto_Ref_Bare_Words or else (Count - Auto_Ref_Bare_Words) mod Auto_Ref_Entry_Words /= 0
+        or else (Count - Auto_Ref_Bare_Words) / Auto_Ref_Entry_Words > Big (U8'Last)
+        or else Words (First).Value > U32 (U8'Last)
+      then
+         S.Ok := False;
+         return;
+      end if;
+      Byte_Row (Words, First, Base, Target, Marks, S);
+      Put (Target, S, U8 ((Count - Auto_Ref_Bare_Words) / Auto_Ref_Entry_Words));
+      for K in First + 1 .. First + Count - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks));
+         Word_Row (Words, K, True, Base, Target, Marks, S);
+      end loop;
+   end Encode_Auto_Ref;
+
    procedure Encode_Refnum_Tail
      (Words : Word_Array; Texts : Text_Array; T : Type_Row; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
       Marks : in out Extent_Array; S : in out Sink)
@@ -264,6 +333,12 @@ package body Lw.Type_Write is
             Word_Row (Words, I + 2, False, Base, Target, Marks, S);
             I := I + Event_Words;
          end loop;
+         return;
+      elsif T.A = Dot_Net then
+         Encode_Dot_Net (Words, Texts, T, Pool, Base, Target, Marks, S);
+         return;
+      elsif T.A = Auto_Ref then
+         Encode_Auto_Ref (Words, T, Base, Target, Marks, S);
          return;
       end if;
       if T.Texts_Count /= 0 then
