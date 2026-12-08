@@ -330,6 +330,7 @@ package body Lw.Catalogue is
       Tag ("FPHX", T_Opaque, "Listed by the LabVIEW wiki");
       Tag ("FPHb", T_Heap, "Front-panel object heap, a C4 record heap");
       Tag ("FPHc", T_C_Heap, "Front-panel heap in the c encoding");
+      Tag ("FPRT", T_Number_Block, "Six u16 values: 0x0800, 0 and a rectangle, top, left, bottom and right; in the facade VIs of XControls");
       Tag ("FPSE", T_Number_Block, "Front-panel section entry");
       Tag ("FPTD", T_Type_Ref, "The front panel's datalog record type");
       Tag ("FPTS", T_Tag_Store, "Front-panel tag store: per object, an oid and its tags");

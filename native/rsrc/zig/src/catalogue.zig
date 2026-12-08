@@ -61,6 +61,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("FPHX", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("FPHb", .heap, "Front-panel object heap, a C4 record heap"),
     tag("FPHc", .c_heap, "Front-panel heap in the c encoding"),
+    tag("FPRT", .number_block, "Six u16 values: 0x0800, 0 and a rectangle, top, left, bottom and right; in the facade VIs of XControls"),
     tag("FPSE", .number_block, "Front-panel section entry"),
     tag("FPTD", .type_ref, "The front panel's datalog record type"),
     tag("FPTS", .tag_store, "Front-panel tag store: per object, an oid and its tags"),

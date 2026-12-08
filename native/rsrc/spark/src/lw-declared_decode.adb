@@ -1658,7 +1658,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Cout then (Described, T_Number_Block, Number_Cout, Number_Form'Pos (Words_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Nuid or else Tag = Suid or else Tag = Bnid or else Tag = Fpex or else Tag = Bdex then
         (Described, T_Number_Block, Number_Counted, Number_Form'Pos (Counted_Form), Number_Block_Slot (F_Words), 0)
-      elsif Tag = Picc then
+      elsif Tag = Picc or else Tag = Fprt then
         (Described, T_Number_Block, Number_Halves, Number_Form'Pos (Halves_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Cpmp then
         (Described, T_Number_Block, Number_Little, Number_Form'Pos (Little_Counted_Form), Number_Block_Slot (F_Words), 0)

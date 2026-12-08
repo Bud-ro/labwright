@@ -936,6 +936,39 @@ package body Declared_Laws is
       end loop;
    end String_List_Sections;
 
+   procedure Fprt_Rectangles (C : in out Context) is
+      Ns, Nb, Nw : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B          : constant Numbers.Row_Access := Numbers.Get (C, Nb);
+      W          : constant Word_Rows.Row_Access := Word_Rows.Get (C, Nw);
+      Block      : Number_Block_Row;
+      First      : Row_Index'Base;
+
+      function Signed (V : U32) return Integer is
+        (if V mod 2 ** 16 >= 2 ** 15 then Integer (V mod 2 ** 16) - 2 ** 16 else Integer (V mod 2 ** 16));
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("FPRT") then
+            if S (I).Body_Table /= Code (T_Number_Block) or else B (Row_Index (S (I).Head)).Rest.Len /= 0
+              or else B (Row_Index (S (I).Head)).Words_Count /= 6
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := B (Row_Index (S (I).Head));
+               First := Row_Index'Base (Block.Words_First);
+               if W (First + 1).Value /= 0 or else Signed (W (First + 2).Value) > Signed (W (First + 4).Value)
+                 or else Signed (W (First + 3).Value) > Signed (W (First + 5).Value)
+               then
+                  Fail (C, T_Section, U32 (I), "values" & Img (U64 (W (First).Value)) & Img (U64 (W (First + 1).Value))
+                        & Img (U64 (W (First + 2).Value)) & Img (U64 (W (First + 3).Value))
+                        & Img (U64 (W (First + 4).Value)) & Img (U64 (W (First + 5).Value)));
+               end if;
+               Tally (C, U64 (W (First).Value));
+            end if;
+         end if;
+      end loop;
+   end Fprt_Rectangles;
+
    procedure Lpth_Paths (C : in out Context) is
       Ns, Nt, Nw : U32;
       S          : constant Sections.Row_Access := Sections.Get (C, Ns);
