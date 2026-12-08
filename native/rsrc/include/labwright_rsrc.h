@@ -875,15 +875,16 @@ typedef struct lw_picture_chunk {
 
 typedef enum lw_code_form {
   LW_CODE_IMAGE,          /* image: what follows the header, not read */
-  LW_CODE_REGIONS         /* regions, a fixup table and a trailer, framed as lw_code describes */
+  LW_CODE_REGIONS,        /* regions, a fixup table and a trailer, framed as lw_code describes */
+  LW_CODE_LISTS           /* one region, a list of entries, a list of pages and a trailer, framed as lw_code describes */
 } lw_code_form;
 
 /* Compiled code for one architecture. Integers are little-endian in the file but architecture.
  *
  * The header is five words, unknown0, architecture, table_at, unknown12 and unknown16, and the
  * characters "code". In LW_CODE_IMAGE, image holds what follows. LW_CODE_REGIONS is read for the
- * architectures i386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose address words
- * are 8; what follows the header is:
+ * architectures i386 and m386, whose address words are 4 bytes, and wx64, mx64 and AM64, whose
+ * address words are 8; what follows the header is:
  *   unknown24, unknown28, an address word of zero, and the offset of the trailer as an address word;
  *   fill zero bytes, then the regions back to back up to table_at;
  *   the fixup table: the word 0xBADEEBAD, the number of imports, the number of regions, two zero
@@ -892,8 +893,22 @@ typedef enum lw_code_form {
  *   the trailer: the characters "CODE", trailer_unknown4, two address words of zero, the trailer's
  *   offset again, a count of texts, and each text as a word of its length and its bytes, padded
  *   with zero bytes to a multiple of four.
+ * LW_CODE_LISTS is read for the same architectures; what follows the header is:
+ *   unknown24 and unknown28 when unknown12 has bit 0x100, an address word of zero, and the offset of
+ *   the trailer as an address word;
+ *   one region, up to table_at;
+ *   entries: eight bytes an entry, an offset word that lies in the region and two half-words, up to
+ *   and including the first entry whose offset word is 1;
+ *   an address word of zero;
+ *   pages: a half-word count of 64 KiB pages and, for each page in turn, a half-word count and that
+ *   many half-word offsets within the page, each the place in the region of an address word whose
+ *   value is an offset into the region;
+ *   fill zero bytes up to the trailer;
+ *   the trailer: the characters "CODE", trailer_unknown4, trailer_fill zero bytes, the trailer's
+ *   offset again as an address word, and, when counted is 1, a count of texts and the texts as in
+ *   LW_CODE_REGIONS.
  * Offsets are from the start of the section. The library frames every count, offset and word of
- * that layout; it classes the bytes of the regions as machine code and data for the architecture
+ * those layouts; it classes the bytes of the regions as machine code and data for the architecture
  * and does not interpret them. */
 typedef struct lw_code {
   uint32_t section;       /* row of LW_T_SECTION */
@@ -905,16 +920,25 @@ typedef struct lw_code {
                              the regions end */
   uint32_t unknown12;     /* the word at offset 12, whose role is not known */
   uint32_t unknown16;     /* the word at offset 16, whose role is not known */
-  uint32_t unknown24;     /* LW_CODE_REGIONS: the word at offset 24, whose role is not known */
-  uint32_t unknown28;     /* LW_CODE_REGIONS: the word at offset 28, whose role is not known */
-  uint32_t fill;          /* LW_CODE_REGIONS: how many zero bytes lie between the header and the first region */
-  uint32_t trailer_unknown4; /* LW_CODE_REGIONS: the word after "CODE", whose role is not known */
+  uint32_t unknown24;     /* LW_CODE_REGIONS, and LW_CODE_LISTS when unknown12 has bit 0x100: the word at
+                             offset 24, whose role is not known */
+  uint32_t unknown28;     /* the same: the word at offset 28, whose role is not known */
+  uint32_t fill;          /* LW_CODE_REGIONS: how many zero bytes lie between the header and the first region;
+                             LW_CODE_LISTS: how many lie between the pages and the trailer */
+  uint32_t trailer_unknown4; /* LW_CODE_REGIONS and LW_CODE_LISTS: the word after "CODE", whose role is not known */
+  uint32_t trailer_fill;  /* LW_CODE_LISTS: how many zero bytes lie between trailer_unknown4 and the trailer's
+                             offset, a multiple of four */
+  uint32_t counted;       /* LW_CODE_LISTS: 1 when the trailer ends with a count of texts, 0 when it ends with
+                             the trailer's offset */
   uint32_t regions_first; /* rows of LW_T_CODE_REGION, in file order */
   uint32_t regions_count;
   uint32_t imports_first; /* rows of LW_T_CODE_IMPORT, in file order */
   uint32_t imports_count;
   uint32_t texts_first;   /* rows of LW_T_TEXT: the trailer's texts, printable ASCII, whose role is not known */
   uint32_t texts_count;
+  lw_span entries;        /* LW_CODE_LISTS: the entries, the closing one included; the roles of their
+                             half-words are not known */
+  lw_span pages;          /* LW_CODE_LISTS: the count of pages and each page's count and offsets */
   lw_span image;          /* undecoded: LW_CODE_IMAGE, what follows the header */
 } lw_code;
 

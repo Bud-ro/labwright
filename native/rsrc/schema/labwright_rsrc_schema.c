@@ -652,16 +652,20 @@
   E(lw_code, form, LW_U32, 0, LW_NO_TABLE, lw_code_form, "lw_code_form") \
   F(lw_code, architecture, LW_FOURCC, 0, LW_NO_TABLE, "the target") \
   F(lw_code, unknown0, LW_U32, 0, LW_NO_TABLE, "the word at offset 0, role not known; in the regions form an offset in a region") \
-  F(lw_code, table_at, LW_U32, 0, LW_NO_TABLE, "the word at offset 8; in the regions form where the fixup table begins") \
+  F(lw_code, table_at, LW_U32, 0, LW_NO_TABLE, "the word at offset 8; in the regions and lists forms where the fixup table begins") \
   F(lw_code, unknown12, LW_U32, 0, LW_NO_TABLE, "the word at offset 12, role not known") \
   F(lw_code, unknown16, LW_U32, 0, LW_NO_TABLE, "the word at offset 16, role not known") \
-  F(lw_code, unknown24, LW_U32, 0, LW_NO_TABLE, "regions form: the word at offset 24, role not known") \
-  F(lw_code, unknown28, LW_U32, 0, LW_NO_TABLE, "regions form: the word at offset 28, role not known") \
-  F(lw_code, fill, LW_U32, 0, LW_NO_TABLE, "regions form: zero bytes before the first region") \
-  F(lw_code, trailer_unknown4, LW_U32, 0, LW_NO_TABLE, "regions form: the word after CODE, role not known") \
+  F(lw_code, unknown24, LW_U32, 0, LW_NO_TABLE, "regions form, and lists form when unknown12 has bit 0x100: the word at offset 24, role not known") \
+  F(lw_code, unknown28, LW_U32, 0, LW_NO_TABLE, "regions form, and lists form when unknown12 has bit 0x100: the word at offset 28, role not known") \
+  F(lw_code, fill, LW_U32, 0, LW_NO_TABLE, "regions form: zero bytes before the first region; lists form: zero bytes between the pages and the trailer") \
+  F(lw_code, trailer_unknown4, LW_U32, 0, LW_NO_TABLE, "regions and lists forms: the word after CODE, role not known") \
+  F(lw_code, trailer_fill, LW_U32, 0, LW_NO_TABLE, "lists form: zero bytes between trailer_unknown4 and the trailer's offset, a multiple of four") \
+  F(lw_code, counted, LW_U32, 0, LW_NO_TABLE, "lists form: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's offset") \
   R(lw_code, regions, LW_T_CODE_REGION, "its regions") \
   R(lw_code, imports, LW_T_CODE_IMPORT, "the imports of its fixup table") \
   R(lw_code, texts, LW_T_TEXT, "the trailer's texts, role not known") \
+  F(lw_code, entries, LW_SPAN, 0, LW_NO_TABLE, "lists form: the list at table_at, eight bytes an entry: an offset word into the region and two half-words, role not known; the entry whose offset word is 1 closes it and is the last") \
+  F(lw_code, pages, LW_SPAN, 0, LW_NO_TABLE, "lists form: a half-word count of 64 KiB pages, then for each page a half-word count and that many half-word offsets in it, each the place of an address word in the region whose value is an offset into the region") \
   F(lw_code, image, LW_UNDECODED, 0, LW_NO_TABLE, "image form: after the header")
 
 #define code_region_FIELDS(F, N, R, E, P) \
@@ -867,7 +871,7 @@ TABLE(icon, lw_icon, 16)
 TABLE(image, lw_image, 64)
 TABLE(picture, lw_picture, 64)
 TABLE(picture_chunk, lw_picture_chunk, 12)
-TABLE(code, lw_code, 76)
+TABLE(code, lw_code, 100)
 TABLE(code_region, lw_code_region, 20)
 TABLE(code_import, lw_code_import, 12)
 TABLE(code_fixup, lw_code_fixup, 12)
@@ -1062,6 +1066,7 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     VALUE(lw_picture_form, LW_PICTURE_MNG, "")
     VALUE(lw_code_form, LW_CODE_IMAGE, "image: what follows the header, not read")
     VALUE(lw_code_form, LW_CODE_REGIONS, "regions, a fixup table and a trailer")
+    VALUE(lw_code_form, LW_CODE_LISTS, "one region, a list of entries, a list of pages and a trailer")
     VALUE(lw_tag_store_form, LW_TAGS_VI, "entries: the VI's tags")
     VALUE(lw_tag_store_form, LW_TAGS_DIAGRAM, "objects: an oid and a tag count per object. entries: their tags in turn")
     VALUE(lw_icon_picture_form, LW_ICON_PICTURE_OTHER, "picture: the whole picture, not read")

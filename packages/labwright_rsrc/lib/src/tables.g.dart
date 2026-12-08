@@ -509,7 +509,10 @@ enum LwCodeForm {
   image(0),
 
   /// Regions, a fixup table and a trailer.
-  regions(1);
+  regions(1),
+
+  /// One region, a list of entries, a list of pages and a trailer.
+  lists(2);
 
   const LwCodeForm(this.value);
   final int value;
@@ -1470,7 +1473,7 @@ enum LwTable {
   pictureChunks(LwLayer.stored, 12),
 
   /// One per VICD section.
-  codes(LwLayer.stored, 76),
+  codes(LwLayer.stored, 100),
 
   /// One region of a code section.
   codeRegions(LwLayer.stored, 20),
@@ -7049,7 +7052,7 @@ final class LwCodeRows extends LwRows {
   LwCodeRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 76;
+  static const int rowSize = 100;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.codes;
@@ -7066,60 +7069,76 @@ final class LwCodeRows extends LwRows {
     'unknown28',
     'fill',
     'trailer_unknown4',
+    'trailer_fill',
+    'counted',
     'regions',
     'imports',
     'texts',
+    'entries',
+    'pages',
     'image',
   ];
   LwCode operator [](int i) => LwCode._((this, i));
 
   /// The section. Rows of [LwSectionRows].
-  int section(int i) => _u32[i * 19];
+  int section(int i) => _u32[i * 25];
 
   /// Values: [LwCodeForm].
-  int form(int i) => _u32[i * 19 + 1];
+  int form(int i) => _u32[i * 25 + 1];
 
   /// The target.
-  int architecture(int i) => _u32[i * 19 + 2];
+  int architecture(int i) => _u32[i * 25 + 2];
 
   /// The word at offset 0, role not known; in the regions form an offset in a region.
-  int unknown0(int i) => _u32[i * 19 + 3];
+  int unknown0(int i) => _u32[i * 25 + 3];
 
-  /// The word at offset 8; in the regions form where the fixup table begins.
-  int tableAt(int i) => _u32[i * 19 + 4];
+  /// The word at offset 8; in the regions and lists forms where the fixup table begins.
+  int tableAt(int i) => _u32[i * 25 + 4];
 
   /// The word at offset 12, role not known.
-  int unknown12(int i) => _u32[i * 19 + 5];
+  int unknown12(int i) => _u32[i * 25 + 5];
 
   /// The word at offset 16, role not known.
-  int unknown16(int i) => _u32[i * 19 + 6];
+  int unknown16(int i) => _u32[i * 25 + 6];
 
-  /// Regions form: the word at offset 24, role not known.
-  int unknown24(int i) => _u32[i * 19 + 7];
+  /// Regions form, and lists form when unknown12 has bit 0x100: the word at offset 24, role not known.
+  int unknown24(int i) => _u32[i * 25 + 7];
 
-  /// Regions form: the word at offset 28, role not known.
-  int unknown28(int i) => _u32[i * 19 + 8];
+  /// Regions form, and lists form when unknown12 has bit 0x100: the word at offset 28, role not known.
+  int unknown28(int i) => _u32[i * 25 + 8];
 
-  /// Regions form: zero bytes before the first region.
-  int fill(int i) => _u32[i * 19 + 9];
+  /// Regions form: zero bytes before the first region; lists form: zero bytes between the pages and the trailer.
+  int fill(int i) => _u32[i * 25 + 9];
 
-  /// Regions form: the word after CODE, role not known.
-  int trailerUnknown4(int i) => _u32[i * 19 + 10];
+  /// Regions and lists forms: the word after CODE, role not known.
+  int trailerUnknown4(int i) => _u32[i * 25 + 10];
+
+  /// Lists form: zero bytes between trailer_unknown4 and the trailer's offset, a multiple of four.
+  int trailerFill(int i) => _u32[i * 25 + 11];
+
+  /// Lists form: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's offset.
+  int counted(int i) => _u32[i * 25 + 12];
 
   /// Its regions. Rows of [LwCodeRegionRows].
-  int regionsFirst(int i) => _u32[i * 19 + 11];
-  int regionsCount(int i) => _u32[i * 19 + 12];
+  int regionsFirst(int i) => _u32[i * 25 + 13];
+  int regionsCount(int i) => _u32[i * 25 + 14];
 
   /// The imports of its fixup table. Rows of [LwCodeImportRows].
-  int importsFirst(int i) => _u32[i * 19 + 13];
-  int importsCount(int i) => _u32[i * 19 + 14];
+  int importsFirst(int i) => _u32[i * 25 + 15];
+  int importsCount(int i) => _u32[i * 25 + 16];
 
   /// The trailer's texts, role not known. Rows of [LwTextRows].
-  int textsFirst(int i) => _u32[i * 19 + 15];
-  int textsCount(int i) => _u32[i * 19 + 16];
+  int textsFirst(int i) => _u32[i * 25 + 17];
+  int textsCount(int i) => _u32[i * 25 + 18];
+
+  /// Lists form: the list at table_at, eight bytes an entry: an offset word into the region and two half-words, role not known; the entry whose offset word is 1 closes it and is the last.
+  LwSpan entries(int i) => LwSpan(_u32[i * 25 + 19] << _wordBits | _u32[i * 25 + 20]);
+
+  /// Lists form: a half-word count of 64 KiB pages, then for each page a half-word count and that many half-word offsets in it, each the place of an address word in the region whose value is an offset into the region.
+  LwSpan pages(int i) => LwSpan(_u32[i * 25 + 21] << _wordBits | _u32[i * 25 + 22]);
 
   /// Image form: after the header.
-  LwSpan image(int i) => LwSpan(_u32[i * 19 + 17] << _wordBits | _u32[i * 19 + 18]);
+  LwSpan image(int i) => LwSpan(_u32[i * 25 + 23] << _wordBits | _u32[i * 25 + 24]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
@@ -7133,11 +7152,15 @@ final class LwCodeRows extends LwRows {
     8 => unknown28(i),
     9 => fill(i),
     10 => trailerUnknown4(i),
-    11 => (regionsFirst(i), regionsCount(i)),
-    12 => (importsFirst(i), importsCount(i)),
-    13 => (textsFirst(i), textsCount(i)),
-    14 => image(i),
-    _ => throw RangeError.range(f, 0, 14, 'f'),
+    11 => trailerFill(i),
+    12 => counted(i),
+    13 => (regionsFirst(i), regionsCount(i)),
+    14 => (importsFirst(i), importsCount(i)),
+    15 => (textsFirst(i), textsCount(i)),
+    16 => entries(i),
+    17 => pages(i),
+    18 => image(i),
+    _ => throw RangeError.range(f, 0, 18, 'f'),
   };
 }
 
@@ -7162,7 +7185,7 @@ extension type const LwCode._((LwCodeRows, int) _r) {
   /// The word at offset 0, role not known; in the regions form an offset in a region.
   int get unknown0 => _r.$1.unknown0(_r.$2);
 
-  /// The word at offset 8; in the regions form where the fixup table begins.
+  /// The word at offset 8; in the regions and lists forms where the fixup table begins.
   int get tableAt => _r.$1.tableAt(_r.$2);
 
   /// The word at offset 12, role not known.
@@ -7171,17 +7194,23 @@ extension type const LwCode._((LwCodeRows, int) _r) {
   /// The word at offset 16, role not known.
   int get unknown16 => _r.$1.unknown16(_r.$2);
 
-  /// Regions form: the word at offset 24, role not known.
+  /// Regions form, and lists form when unknown12 has bit 0x100: the word at offset 24, role not known.
   int get unknown24 => _r.$1.unknown24(_r.$2);
 
-  /// Regions form: the word at offset 28, role not known.
+  /// Regions form, and lists form when unknown12 has bit 0x100: the word at offset 28, role not known.
   int get unknown28 => _r.$1.unknown28(_r.$2);
 
-  /// Regions form: zero bytes before the first region.
+  /// Regions form: zero bytes before the first region; lists form: zero bytes between the pages and the trailer.
   int get fill => _r.$1.fill(_r.$2);
 
-  /// Regions form: the word after CODE, role not known.
+  /// Regions and lists forms: the word after CODE, role not known.
   int get trailerUnknown4 => _r.$1.trailerUnknown4(_r.$2);
+
+  /// Lists form: zero bytes between trailer_unknown4 and the trailer's offset, a multiple of four.
+  int get trailerFill => _r.$1.trailerFill(_r.$2);
+
+  /// Lists form: 1 when the trailer ends with a count of texts, 0 when it ends with the trailer's offset.
+  int get counted => _r.$1.counted(_r.$2);
 
   /// Its regions. Rows of [LwCodeRegionRows].
   int get regionsFirst => _r.$1.regionsFirst(_r.$2);
@@ -7198,6 +7227,12 @@ extension type const LwCode._((LwCodeRows, int) _r) {
   int get textsCount => _r.$1.textsCount(_r.$2);
   LwText textsAt(int i) => _r.$1.document!.texts[textsFirst + i];
 
+  /// Lists form: the list at table_at, eight bytes an entry: an offset word into the region and two half-words, role not known; the entry whose offset word is 1 closes it and is the last.
+  LwSpan get entries => _r.$1.entries(_r.$2);
+
+  /// Lists form: a half-word count of 64 KiB pages, then for each page a half-word count and that many half-word offsets in it, each the place of an address word in the region whose value is an offset into the region.
+  LwSpan get pages => _r.$1.pages(_r.$2);
+
   /// Image form: after the header.
   LwSpan get image => _r.$1.image(_r.$2);
 }
@@ -7211,26 +7246,38 @@ final class LwCodeBuilder extends LwCodeRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 19] = value;
-  void setForm(int i, int value) => _u32[i * 19 + 1] = value;
-  void setArchitecture(int i, int value) => _u32[i * 19 + 2] = value;
-  void setUnknown0(int i, int value) => _u32[i * 19 + 3] = value;
-  void setTableAt(int i, int value) => _u32[i * 19 + 4] = value;
-  void setUnknown12(int i, int value) => _u32[i * 19 + 5] = value;
-  void setUnknown16(int i, int value) => _u32[i * 19 + 6] = value;
-  void setUnknown24(int i, int value) => _u32[i * 19 + 7] = value;
-  void setUnknown28(int i, int value) => _u32[i * 19 + 8] = value;
-  void setFill(int i, int value) => _u32[i * 19 + 9] = value;
-  void setTrailerUnknown4(int i, int value) => _u32[i * 19 + 10] = value;
-  void setRegionsFirst(int i, int value) => _u32[i * 19 + 11] = value;
-  void setRegionsCount(int i, int value) => _u32[i * 19 + 12] = value;
-  void setImportsFirst(int i, int value) => _u32[i * 19 + 13] = value;
-  void setImportsCount(int i, int value) => _u32[i * 19 + 14] = value;
-  void setTextsFirst(int i, int value) => _u32[i * 19 + 15] = value;
-  void setTextsCount(int i, int value) => _u32[i * 19 + 16] = value;
+  void setSection(int i, int value) => _u32[i * 25] = value;
+  void setForm(int i, int value) => _u32[i * 25 + 1] = value;
+  void setArchitecture(int i, int value) => _u32[i * 25 + 2] = value;
+  void setUnknown0(int i, int value) => _u32[i * 25 + 3] = value;
+  void setTableAt(int i, int value) => _u32[i * 25 + 4] = value;
+  void setUnknown12(int i, int value) => _u32[i * 25 + 5] = value;
+  void setUnknown16(int i, int value) => _u32[i * 25 + 6] = value;
+  void setUnknown24(int i, int value) => _u32[i * 25 + 7] = value;
+  void setUnknown28(int i, int value) => _u32[i * 25 + 8] = value;
+  void setFill(int i, int value) => _u32[i * 25 + 9] = value;
+  void setTrailerUnknown4(int i, int value) => _u32[i * 25 + 10] = value;
+  void setTrailerFill(int i, int value) => _u32[i * 25 + 11] = value;
+  void setCounted(int i, int value) => _u32[i * 25 + 12] = value;
+  void setRegionsFirst(int i, int value) => _u32[i * 25 + 13] = value;
+  void setRegionsCount(int i, int value) => _u32[i * 25 + 14] = value;
+  void setImportsFirst(int i, int value) => _u32[i * 25 + 15] = value;
+  void setImportsCount(int i, int value) => _u32[i * 25 + 16] = value;
+  void setTextsFirst(int i, int value) => _u32[i * 25 + 17] = value;
+  void setTextsCount(int i, int value) => _u32[i * 25 + 18] = value;
+  void setEntries(int i, LwSpan value) {
+    _u32[i * 25 + 19] = value.at;
+    _u32[i * 25 + 20] = value.len;
+  }
+
+  void setPages(int i, LwSpan value) {
+    _u32[i * 25 + 21] = value.at;
+    _u32[i * 25 + 22] = value.len;
+  }
+
   void setImage(int i, LwSpan value) {
-    _u32[i * 19 + 17] = value.at;
-    _u32[i * 19 + 18] = value.len;
+    _u32[i * 25 + 23] = value.at;
+    _u32[i * 25 + 24] = value.len;
   }
 }
 

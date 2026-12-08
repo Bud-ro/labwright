@@ -283,10 +283,14 @@ begin
    Field (33, 8, "unknown28", X_33.Unknown28'Position, X_33.Unknown28'Size);
    Field (33, 9, "fill", X_33.Fill'Position, X_33.Fill'Size);
    Field (33, 10, "trailer_unknown4", X_33.Trailer_Unknown4'Position, X_33.Trailer_Unknown4'Size);
-   Field (33, 11, "regions", X_33.Regions_First'Position, X_33.Regions_First'Size + X_33.Regions_Count'Size);
-   Field (33, 12, "imports", X_33.Imports_First'Position, X_33.Imports_First'Size + X_33.Imports_Count'Size);
-   Field (33, 13, "texts", X_33.Texts_First'Position, X_33.Texts_First'Size + X_33.Texts_Count'Size);
-   Field (33, 14, "image", X_33.Image'Position, X_33.Image'Size);
+   Field (33, 11, "trailer_fill", X_33.Trailer_Fill'Position, X_33.Trailer_Fill'Size);
+   Field (33, 12, "counted", X_33.Counted'Position, X_33.Counted'Size);
+   Field (33, 13, "regions", X_33.Regions_First'Position, X_33.Regions_First'Size + X_33.Regions_Count'Size);
+   Field (33, 14, "imports", X_33.Imports_First'Position, X_33.Imports_First'Size + X_33.Imports_Count'Size);
+   Field (33, 15, "texts", X_33.Texts_First'Position, X_33.Texts_First'Size + X_33.Texts_Count'Size);
+   Field (33, 16, "entries", X_33.Entries'Position, X_33.Entries'Size);
+   Field (33, 17, "pages", X_33.Pages'Position, X_33.Pages'Size);
+   Field (33, 18, "image", X_33.Image'Position, X_33.Image'Size);
    Size (34, X_34'Size);
    Field (34, 0, "offset", X_34.Offset'Position, X_34.Offset'Size);
    Field (34, 1, "bytes", X_34.Bytes'Position, X_34.Bytes'Size);

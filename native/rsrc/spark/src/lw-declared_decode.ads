@@ -28,7 +28,7 @@ is
    type Picture_Form is (Png, Mng);
    type Tag_Store_Form is (Vi_Tags, Diagram_Tags);
    type Framing is (Bare, Length_Framed, Self_Length);
-   type Code_Form is (Image_Code, Regions_Code);
+   type Code_Form is (Image_Code, Regions_Code, Lists_Code);
    type Save_Tail is (No_Tail, Words_Tail, Guid_Tail, Guid_Byte_Tail, Guid_Words_Tail, Digest_Tail, Other_Tail);
 
    function Save_Tail_Layout (T : Save_Tail) return Layout is

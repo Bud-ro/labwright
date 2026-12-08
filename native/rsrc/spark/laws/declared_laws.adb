@@ -239,6 +239,131 @@ package body Declared_Laws is
       end loop;
    end Code_Image_Words;
 
+   Arch_M386    : constant String := "m386";
+   Narrow_Width : constant := 4;
+   Wide_Width   : constant := 8;
+   Entry_Len    : constant := 8;
+   Half         : constant := 2;
+   List_Close   : constant := 1;
+   Page_Bytes   : constant := 16#1_0000#;
+   Byte_Bits    : constant := 8;
+
+   function Le (Bytes : String; First : Natural; Len : Natural) return U64 is
+      V : U64 := 0;
+   begin
+      for I in reverse First .. First + Len - 1 loop
+         V := V * 2 ** Byte_Bits + U64 (Character'Pos (Bytes (I)));
+      end loop;
+      return V;
+   end Le;
+
+   function Width_Of (K : Code_Row) return Natural is
+     (if K.Architecture = Fourcc (Arch_I386) or else K.Architecture = Fourcc (Arch_M386) then Narrow_Width else Wide_Width);
+
+   procedure Code_List_Entries (C : in out Context; K : Code_Row; I : Row_Index'Base; Start : U64) is
+      Entries : constant String := Text (C, K.Entries);
+      At_Byte : Natural := 0;
+      Offset  : U64;
+      Last    : Boolean;
+   begin
+      while At_Byte + Entry_Len <= Entries'Length loop
+         Offset := Le (Entries, Entries'First + At_Byte, Word);
+         Last := At_Byte + Entry_Len = Entries'Length;
+         if Last /= (Offset = List_Close) then
+            Fail (C, T_Code, U32 (I), "entry " & Img (U64 (At_Byte / Entry_Len)) & " has offset word " & Img (Offset));
+         elsif not Last and then (Offset < Start or else Offset + Word > U64 (K.Table_At)) then
+            Fail (C, T_Code, U32 (I), "entry " & Img (U64 (At_Byte / Entry_Len)) & " at " & Img (Offset)
+                  & " outside the region from " & Img (Start) & " to " & Img (U64 (K.Table_At)));
+         end if;
+         At_Byte := At_Byte + Entry_Len;
+      end loop;
+   end Code_List_Entries;
+
+   procedure Code_List_Pages (C : in out Context; K : Code_Row; I : Row_Index'Base; Start : U64; Region : String) is
+      Pages   : constant String := Text (C, K.Pages);
+      Width   : constant Natural := Width_Of (K);
+      N       : constant U64 := Le (Pages, Pages'First, Half);
+      At_Byte : Natural := Pages'First + Half;
+      Count   : U64;
+      Place   : U64;
+      Value   : U64;
+   begin
+      for Page in 0 .. N - 1 loop
+         Count := Le (Pages, At_Byte, Half);
+         At_Byte := At_Byte + Half;
+         for J in 1 .. Count loop
+            Place := Page * Page_Bytes + Le (Pages, At_Byte, Half);
+            At_Byte := At_Byte + Half;
+            if Place < Start or else Place + U64 (Width) > U64 (K.Table_At) then
+               Fail (C, T_Code, U32 (I), "page place " & Img (Place) & " outside the region from " & Img (Start) & " to "
+                     & Img (U64 (K.Table_At)));
+            else
+               Value := Le (Region, Region'First + Natural (Place - Start), Width);
+               if Value < Start or else Value >= U64 (K.Table_At) then
+                  Fail (C, T_Code, U32 (I), "address " & Img (Value) & " at " & Img (Place) & " outside the region from "
+                        & Img (Start) & " to " & Img (U64 (K.Table_At)));
+               end if;
+            end if;
+         end loop;
+      end loop;
+   end Code_List_Pages;
+
+   procedure Code_Lists_Framed (C : in out Context) is
+      Nk, Nr : U32;
+      K  : constant Codes.Row_Access := Codes.Get (C, Nk);
+      Rs : constant Code_Regions.Row_Access := Code_Regions.Get (C, Nr);
+      R  : Code_Region_Row;
+   begin
+      for I in 0 .. Row_Index'Base (Nk) - 1 loop
+         if Is_Form (K (I), Lists_Code) then
+            R := Rs (Row_Index'Base (K (I).Regions_First));
+            if K (I).Unknown0 < R.Offset or else K (I).Unknown0 >= K (I).Table_At then
+               Fail (C, T_Code, U32 (I), "unknown0 " & Img (U64 (K (I).Unknown0)) & " outside the region from "
+                     & Img (U64 (R.Offset)) & " to " & Img (U64 (K (I).Table_At)));
+            end if;
+            Code_List_Entries (C, K (I), I, U64 (R.Offset));
+            Code_List_Pages (C, K (I), I, U64 (R.Offset), Text (C, R.Bytes));
+         end if;
+      end loop;
+   end Code_Lists_Framed;
+
+   procedure Code_List_Heads (C : in out Context) is
+      N : U32;
+      K : constant Codes.Row_Access := Codes.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if Is_Form (K (I), Lists_Code) then
+            Tally (C, U64 (K (I).Unknown12));
+         end if;
+      end loop;
+   end Code_List_Heads;
+
+   procedure Code_List_Closings (C : in out Context) is
+      N : U32;
+      K : constant Codes.Row_Access := Codes.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if Is_Form (K (I), Lists_Code) then
+            declare
+               Entries : constant String := Text (C, K (I).Entries);
+            begin
+               Tally (C, Le (Entries, Entries'Last - Word + 1, Word));
+            end;
+         end if;
+      end loop;
+   end Code_List_Closings;
+
+   procedure Code_List_Trailers (C : in out Context) is
+      N : U32;
+      K : constant Codes.Row_Access := Codes.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if Is_Form (K (I), Lists_Code) then
+            Tally (C, U64 (K (I).Trailer_Fill) * 2 + U64 (K (I).Counted));
+         end if;
+      end loop;
+   end Code_List_Trailers;
+
    procedure Fixups_In_Regions
      (C : in out Context; K : Code_Row; First : U32; Count : U32; Has_Bound : Boolean; Bound : U64)
    is

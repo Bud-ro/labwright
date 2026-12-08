@@ -24,16 +24,20 @@ is
    Emf_Magic  : constant U32 := 16#2045_4d46#;
    Code_Trailer_Magic : constant U32 := 16#434f_4445#;
    Code_Table_Mark    : constant U32 := 16#bade_ebad#;
+   Code_Words_Flag    : constant U32 := 16#100#;
+   Code_List_Close    : constant U32 := 1;
+   Code_Counted       : constant U32 := 1;
 
-   type Code_Architecture is (I386, Wx64, Mx64, Am64);
+   type Code_Architecture is (I386, M386, Wx64, Mx64, Am64);
 
    Architecture_Code : constant array (Code_Architecture) of U32 :=
-     [I386 => 16#6933_3836#, Wx64 => 16#7778_3634#, Mx64 => 16#6d78_3634#, Am64 => 16#414d_3634#];
+     [I386 => 16#6933_3836#, M386 => 16#6d33_3836#, Wx64 => 16#7778_3634#, Mx64 => 16#6d78_3634#, Am64 => 16#414d_3634#];
 
-   Address_Width : constant array (Code_Architecture) of Big := [I386 => 4, Wx64 | Mx64 | Am64 => 8];
+   Address_Width : constant array (Code_Architecture) of Big := [I386 | M386 => 4, Wx64 | Mx64 | Am64 => 8];
 
    function Width_Of (Architecture : U32) return Big is
      (if Architecture = Architecture_Code (I386) then Address_Width (I386)
+      elsif Architecture = Architecture_Code (M386) then Address_Width (M386)
       elsif Architecture = Architecture_Code (Wx64) then Address_Width (Wx64)
       elsif Architecture = Architecture_Code (Mx64) then Address_Width (Mx64)
       elsif Architecture = Architecture_Code (Am64) then Address_Width (Am64)
@@ -176,12 +180,17 @@ is
    Record_Bits_Slot  : constant := 4;
    Code_Architecture_Slot : constant := 2;
    Code_Table_Slot   : constant := 4;
+   Code_Unknown12_Slot : constant := 5;
    Code_Fill_Slot    : constant := 9;
    Code_Trailer_Slot : constant := 10;
-   Code_Regions_Slot : constant := 11;
-   Code_Imports_Slot : constant := 12;
-   Code_Texts_Slot   : constant := 13;
-   Code_Image_Slot   : constant := 14;
+   Code_Trailer_Fill_Slot : constant := 11;
+   Code_Counted_Slot : constant := 12;
+   Code_Regions_Slot : constant := 13;
+   Code_Imports_Slot : constant := 14;
+   Code_Texts_Slot   : constant := 15;
+   Code_Entries_Slot : constant := 16;
+   Code_Pages_Slot   : constant := 17;
+   Code_Image_Slot   : constant := 18;
    Save_Digest96_Slot : constant := 23;
    Save_Tail_Slot    : constant := 24;
    Region_Offset_Slot : constant := 0;

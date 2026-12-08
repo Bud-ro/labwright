@@ -39,6 +39,10 @@ is
      Pre  => R.At_Pos in 0 .. R.Len and then R.Lo in 0 .. U32_Last and then R.Lo + R.Len <= U32_Last,
      Post => R.At_Pos in 0 .. R.Len and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room;
 
+   procedure Skip (R : in out Reader; N : Big) with
+     Pre  => R.At_Pos in 0 .. R.Len,
+     Post => R.At_Pos in 0 .. R.Len and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room;
+
    procedure Expect (Pool : Byte_Array; R : in out Reader; Value : U32; C : Coding) with
      Pre  => Valid (Pool, R),
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room;

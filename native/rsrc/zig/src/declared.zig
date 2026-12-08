@@ -21,7 +21,7 @@ pub const ImageForm = enum(u32) { header, png, padded_png, raster, _ };
 pub const PictureForm = enum(u32) { png, mng, _ };
 pub const TagStoreForm = enum(u32) { vi, diagram, _ };
 pub const Framing = enum(u32) { bare, length, self_length, _ };
-pub const CodeForm = enum(u32) { image, regions, _ };
+pub const CodeForm = enum(u32) { image, regions, lists, _ };
 pub const SaveTail = enum(u32) { none, words, guid, guid_byte, guid_words, digest, other, _ };
 
 const word = 4;
@@ -84,12 +84,15 @@ const code = struct {
     const head_tag = "code";
     const table_mark: u32 = 0xBADEEBAD;
     const trailer_tag = "CODE";
+    const words_flag: u32 = 0x100;
+    const list_close: u32 = 1;
+    const counted: u32 = 1;
     const table_zeros = 2 * word;
     const table_head = 3 * word + table_zeros;
     const fixup_len = 3 * word;
     const list_head = 2 * word;
     const text_align = word;
-    const narrow = [_]u32{rows.fourcc("i386")};
+    const narrow = [_]u32{ rows.fourcc("i386"), rows.fourcc("m386") };
     const wide = [_]u32{ rows.fourcc("wx64"), rows.fourcc("mx64"), rows.fourcc("AM64") };
     const narrow_width = 4;
     const wide_width = 8;
@@ -831,18 +834,20 @@ fn codeDecode(b: *Builder, r: *R, section: u32) Error!Head {
         const at = r.at;
         const headed = k;
         const lengths = .{ b.code_region.items.len, b.code_import.items.len, b.code_fixup.items.len, b.text.items.len };
-        if (regionsDecode(b, r, &k, width)) |_| {
-            return .{ .table = .code, .row = try push(&b.code, k) };
-        } else |e| switch (e) {
-            error.OutOfMemory => return e,
-            error.Fault => {
-                b.code_region.shrinkRetainingCapacity(lengths[0]);
-                b.code_import.shrinkRetainingCapacity(lengths[1]);
-                b.code_fixup.shrinkRetainingCapacity(lengths[2]);
-                b.text.shrinkRetainingCapacity(lengths[3]);
-                k = headed;
-                r.at = at;
-            },
+        inline for (.{ regionsDecode, listsDecode }) |decodeBody| {
+            if (decodeBody(b, r, &k, width)) |_| {
+                return .{ .table = .code, .row = try push(&b.code, k) };
+            } else |e| switch (e) {
+                error.OutOfMemory => return e,
+                error.Fault => {
+                    b.code_region.shrinkRetainingCapacity(lengths[0]);
+                    b.code_import.shrinkRetainingCapacity(lengths[1]);
+                    b.code_fixup.shrinkRetainingCapacity(lengths[2]);
+                    b.text.shrinkRetainingCapacity(lengths[3]);
+                    k = headed;
+                    r.at = at;
+                },
+            }
         }
     }
     k.image = r.rest();
@@ -908,6 +913,11 @@ fn regionsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
     try t.zeros(2 * width);
     if (try t.int(.le32) != trailer_at) return error.Fault;
     try t.zeros(width - word);
+    try textsDecode(b, &t, k);
+    r.at = d.len;
+}
+
+fn textsDecode(b: *Builder, t: *R, k: *rows.Code) Error!void {
     const texts = try t.int(.le32);
     if (texts > t.left() / word) return error.Fault;
     k.texts_first = @intCast(b.text.items.len);
@@ -917,7 +927,44 @@ fn regionsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
         try t.zeros(code.padding(text.len));
         try b.text.append(gpa, .{ .text = text });
     }
-    if (t.at != d.len) return error.Fault;
+    if (t.at != t.d.len) return error.Fault;
+}
+
+fn listsDecode(b: *Builder, r: *R, k: *rows.Code, width: usize) Error!void {
+    const d = r.d;
+    if (k.unknown12 & code.words_flag != 0) try read(layouts.code_words, r, b, k);
+    try r.zeros(width);
+    const trailer_at = try r.int(.le32);
+    try r.zeros(width - word);
+    if (k.table_at <= r.at or k.table_at > trailer_at or trailer_at > d.len) return error.Fault;
+    k.form = @backingInt(CodeForm.lists);
+    k.texts_first = @intCast(b.text.items.len);
+    k.regions_first = @intCast(b.code_region.items.len);
+    k.regions_count = 1;
+    try b.code_region.append(gpa, .{ .offset = @intCast(r.at), .bytes = try r.span(k.table_at - r.at), .fixups_first = 0, .fixups_count = 0 });
+    const entries_at = r.at;
+    while (r.at < trailer_at and try r.int(.le32) != code.list_close) _ = try r.int(.le32);
+    _ = try r.int(.le32);
+    if (r.at > trailer_at) return error.Fault;
+    k.entries = spanOf(r.base + @as(u32, @intCast(entries_at)), @intCast(r.at - entries_at));
+    try r.zeros(width);
+    const pages_at = r.at;
+    for (0..try r.int(.le16)) |_| _ = try r.span(@as(usize, try r.int(.le16)) * half);
+    if (r.at > trailer_at) return error.Fault;
+    k.pages = spanOf(r.base + @as(u32, @intCast(pages_at)), @intCast(r.at - pages_at));
+    k.fill = @intCast(trailer_at - r.at);
+    try r.zeros(k.fill);
+    try r.constant(code.trailer_tag);
+    k.trailer_unknown4 = try r.int(.le32);
+    const fill_at = r.at;
+    while (try r.int(.le32) == 0) {}
+    if (std.mem.readInt(u32, d[r.at - word ..][0..word], .little) != trailer_at) return error.Fault;
+    k.trailer_fill = @intCast(r.at - word - fill_at);
+    try r.zeros(width - word);
+    if (r.at != d.len) {
+        k.counted = code.counted;
+        try textsDecode(b, r, k);
+    }
     r.at = d.len;
 }
 
@@ -1111,6 +1158,7 @@ fn codeEncode(w: W, k: rows.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     switch (@as(CodeForm, @fromBackingInt(k.form))) {
         .image => return w.write(.code, &.{rest("image")}, k, at),
         .regions => {},
+        .lists => return listsEncode(w, k, at, start),
         _ => return error.Invalid,
     }
     const width = code.addressWidth(k.architecture) orelse return error.Invalid;
@@ -1152,6 +1200,38 @@ fn codeEncode(w: W, k: rows.Code, at: u32) error{ OutOfMemory, Invalid }!void {
     try w.out.appendNTimes(gpa, 0, 2 * width);
     try w.int(.le32, trailer);
     try w.out.appendNTimes(gpa, 0, width - word);
+    try textsEncode(w, k);
+}
+
+fn listsEncode(w: W, k: rows.Code, at: u32, start: usize) error{ OutOfMemory, Invalid }!void {
+    const width = code.addressWidth(k.architecture) orelse return error.Invalid;
+    const regions = try w.slice(.code_region, k.regions_first, k.regions_count);
+    if (regions.len != 1 or k.trailer_fill % word != 0 or k.counted > code.counted) return error.Invalid;
+    if (k.counted == 0 and k.texts_count != 0) return error.Invalid;
+    _ = try w.slice(.text, k.texts_first, k.texts_count);
+    const trailer: u64 = @as(u64, k.table_at) + k.entries.len + width + k.pages.len + k.fill;
+    if (trailer > std.math.maxInt(u32)) return error.Invalid;
+    if (k.unknown12 & code.words_flag != 0) try w.write(.code, layouts.code_words, k, at);
+    try w.out.appendNTimes(gpa, 0, width);
+    try w.int(.le32, trailer);
+    try w.out.appendNTimes(gpa, 0, width - word);
+    if (regions[0].offset != w.out.at() - start) return error.Invalid;
+    try w.element(.code_region, layouts.code_region, regions[0], k.regions_first);
+    if (k.table_at != w.out.at() - start) return error.Invalid;
+    try w.span(k.entries);
+    try w.out.appendNTimes(gpa, 0, width);
+    try w.span(k.pages);
+    try w.out.appendNTimes(gpa, 0, k.fill);
+    if (trailer != w.out.at() - start) return error.Invalid;
+    try w.bytes(code.trailer_tag);
+    try w.write(.code, &.{int(.le32, "trailer_unknown4")}, k, at);
+    try w.out.appendNTimes(gpa, 0, k.trailer_fill);
+    try w.int(.le32, trailer);
+    try w.out.appendNTimes(gpa, 0, width - word);
+    if (k.counted == code.counted) try textsEncode(w, k);
+}
+
+fn textsEncode(w: W, k: rows.Code) error{ OutOfMemory, Invalid }!void {
     const texts = try w.slice(.text, k.texts_first, k.texts_count);
     try w.int(.le32, texts.len);
     for (texts, k.texts_first..) |x, i| {

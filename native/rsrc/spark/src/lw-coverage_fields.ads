@@ -133,8 +133,8 @@ is
              when others => (Undecoded_Field, 0, T_Picture)),
         when T_Code =>
           (case K is
-             when 1 => (Rows_Field, 44, T_Code_Region),
-             when 2 => (Undecoded_Field, 68, T_Code),
+             when 1 => (Rows_Field, 52, T_Code_Region),
+             when 2 => (Undecoded_Field, 92, T_Code),
              when others => (Undecoded_Field, 0, T_Code)),
         when T_Code_Region =>
           (case K is

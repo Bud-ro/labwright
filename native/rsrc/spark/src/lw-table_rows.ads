@@ -430,12 +430,16 @@ is
       Unknown28        : U32;
       Fill             : U32;
       Trailer_Unknown4 : U32;
+      Trailer_Fill     : U32;
+      Counted          : U32;
       Regions_First    : U32;
       Regions_Count    : U32;
       Imports_First    : U32;
       Imports_Count    : U32;
       Texts_First      : U32;
       Texts_Count      : U32;
+      Entries          : Span;
+      Pages            : Span;
       Image            : Span;
    end record with
      Convention => C;
@@ -452,13 +456,17 @@ is
       Unknown28        at 32 range 0 .. 31;
       Fill             at 36 range 0 .. 31;
       Trailer_Unknown4 at 40 range 0 .. 31;
-      Regions_First    at 44 range 0 .. 31;
-      Regions_Count    at 48 range 0 .. 31;
-      Imports_First    at 52 range 0 .. 31;
-      Imports_Count    at 56 range 0 .. 31;
-      Texts_First      at 60 range 0 .. 31;
-      Texts_Count      at 64 range 0 .. 31;
-      Image            at 68 range 0 .. 63;
+      Trailer_Fill     at 44 range 0 .. 31;
+      Counted          at 48 range 0 .. 31;
+      Regions_First    at 52 range 0 .. 31;
+      Regions_Count    at 56 range 0 .. 31;
+      Imports_First    at 60 range 0 .. 31;
+      Imports_Count    at 64 range 0 .. 31;
+      Texts_First      at 68 range 0 .. 31;
+      Texts_Count      at 72 range 0 .. 31;
+      Entries          at 76 range 0 .. 63;
+      Pages            at 84 range 0 .. 63;
+      Image            at 92 range 0 .. 63;
    end record;
 
    type Code_Row_Array is array (Index range <>) of Code_Row;

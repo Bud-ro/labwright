@@ -1071,19 +1071,17 @@ package body Lw.Declared_Decode is
       end loop;
    end Code_Lists;
 
-   procedure Code_Trailer
-     (Pool    : Byte_Array;
-      T       : in out Reader;
-      Width   : Big;
-      Trailer : U32;
-      Image   : in out Row_Image;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill)
+   procedure Code_Texts
+     (Pool  : Byte_Array;
+      T     : in out Reader;
+      Image : in out Row_Image;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Store : in out Byte_Array;
+      Where : in out Region_Map;
+      F     : in out Fill)
    with
-     Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
+     Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, T) and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
    is
       First : constant Length := F.Texts;
@@ -1092,15 +1090,6 @@ package body Lw.Declared_Decode is
       Part  : Span;
       Elem  : Row_Image;
    begin
-      if T.Ok and then T.At_Pos /= Big (Trailer) then
-         T.Ok := False;
-      end if;
-      Expect (Pool, T, Code_Trailer_Magic, Be32);
-      Get_Int (Pool, T, Le32, Value);
-      Set_Field (Image, T_Code, Code_Trailer_Slot, Value);
-      Skip_Zeros (Pool, T, 2 * Width);
-      Expect (Pool, T, Trailer, Le32);
-      Skip_Zeros (Pool, T, Width - Word);
       Get_Int (Pool, T, Le32, N);
       if T.Ok and then Big (N) > Left (T) / Word then
          T.Ok := False;
@@ -1122,6 +1111,35 @@ package body Lw.Declared_Decode is
       if T.Ok and then T.At_Pos /= T.Len then
          T.Ok := False;
       end if;
+   end Code_Texts;
+
+   procedure Code_Trailer
+     (Pool    : Byte_Array;
+      T       : in out Reader;
+      Width   : Big;
+      Trailer : U32;
+      Image   : in out Row_Image;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
+      Where   : in out Region_Map;
+      F       : in out Fill)
+   with
+     Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
+     Post => Valid (Pool, T) and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
+   is
+      Value : U32;
+   begin
+      if T.Ok and then T.At_Pos /= Big (Trailer) then
+         T.Ok := False;
+      end if;
+      Expect (Pool, T, Code_Trailer_Magic, Be32);
+      Get_Int (Pool, T, Le32, Value);
+      Set_Field (Image, T_Code, Code_Trailer_Slot, Value);
+      Skip_Zeros (Pool, T, 2 * Width);
+      Expect (Pool, T, Trailer, Le32);
+      Skip_Zeros (Pool, T, Width - Word);
+      Code_Texts (Pool, T, Image, Words, Texts, Store, Where, F);
    end Code_Trailer;
 
    procedure Code_Body
@@ -1178,6 +1196,163 @@ package body Lw.Declared_Decode is
       end if;
    end Code_Body;
 
+   Code_Entry_Len : constant := 8;
+   Code_Half      : constant := 2;
+
+   procedure Code_Entries (Pool : Byte_Array; R : in out Reader; Trailer : Big; Image : in out Row_Image) with
+     Pre  => Valid (Pool, R),
+     Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room
+   is
+      Start  : constant Big := R.At_Pos;
+      Offset : U32;
+      Closed : Boolean := False;
+   begin
+      for K in 0 .. Left (R) / Code_Entry_Len loop
+         pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = R'Loop_Entry.Lo and then R.Len = R'Loop_Entry.Len
+                                and then R.Room = R'Loop_Entry.Room);
+         exit when not R.Ok or else Closed;
+         if R.At_Pos >= Trailer then
+            R.Ok := False;
+         end if;
+         Get_Int (Pool, R, Le32, Offset);
+         Skip (R, Word);
+         Closed := Offset = Code_List_Close;
+      end loop;
+      if not Closed or else R.At_Pos > Trailer or else R.At_Pos < Start then
+         R.Ok := False;
+      end if;
+      if R.Ok then
+         Set_Span_Field (Image, T_Code, Code_Entries_Slot, (First => U32 (R.Lo + Start), Len => U32 (R.At_Pos - Start)));
+      end if;
+   end Code_Entries;
+
+   procedure Code_Pages (Pool : Byte_Array; R : in out Reader; Trailer : Big; Image : in out Row_Image) with
+     Pre  => Valid (Pool, R),
+     Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room
+       and then (if R.Ok then R.At_Pos <= Trailer)
+   is
+      Start : constant Big := R.At_Pos;
+      Pages : U32;
+      N     : U32;
+   begin
+      Get_Int (Pool, R, Le16, Pages);
+      for K in 1 .. (if R.Ok then Big (Pages) else 0) loop
+         pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = R'Loop_Entry.Lo and then R.Len = R'Loop_Entry.Len
+                                and then R.Room = R'Loop_Entry.Room);
+         exit when not R.Ok;
+         Get_Int (Pool, R, Le16, N);
+         Skip (R, Code_Half * Big (N));
+      end loop;
+      if R.At_Pos > Trailer or else R.At_Pos < Start then
+         R.Ok := False;
+      end if;
+      if R.Ok then
+         Set_Span_Field (Image, T_Code, Code_Pages_Slot, (First => U32 (R.Lo + Start), Len => U32 (R.At_Pos - Start)));
+      end if;
+   end Code_Pages;
+
+   procedure Code_Trailer_Fill (Pool : Byte_Array; R : in out Reader; Trailer : Big; Image : in out Row_Image) with
+     Pre  => Valid (Pool, R),
+     Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room
+   is
+      Start : constant Big := R.At_Pos;
+      Value : U32 := 0;
+   begin
+      for K in 0 .. Left (R) / Word loop
+         pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = R'Loop_Entry.Lo and then R.Len = R'Loop_Entry.Len
+                                and then R.Room = R'Loop_Entry.Room);
+         exit when not R.Ok or else Value /= 0;
+         Get_Int (Pool, R, Le32, Value);
+      end loop;
+      if Big (Value) /= Trailer then
+         R.Ok := False;
+      end if;
+      if R.Ok and then R.At_Pos >= Start + Word then
+         Set_Field (Image, T_Code, Code_Trailer_Fill_Slot, U32 (R.At_Pos - Word - Start));
+      else
+         R.Ok := False;
+      end if;
+   end Code_Trailer_Fill;
+
+   procedure Code_List_Region
+     (Pool    : Byte_Array;
+      R       : in out Reader;
+      Image   : in out Row_Image;
+      Words   : in out Word_Array;
+      Texts   : in out Text_Array;
+      Store   : in out Byte_Array;
+      Where   : in out Region_Map;
+      F       : in out Fill)
+   with
+     Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
+     Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
+   is
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
+      First    : constant Big := Count (Where, T_Code_Region);
+      Start    : constant Big := R.At_Pos;
+      Part     : Span;
+      Elem     : Row_Image := Blank;
+   begin
+      Take (R, Table_At - Start, Part);
+      Set_Field (Elem, T_Code_Region, Region_Offset_Slot, U32 (Start));
+      Set_Span_Field (Elem, T_Code_Region, Region_Bytes_Slot, Part);
+      if R.Ok then
+         Add (T_Code_Region, Elem, Words, Texts, Store, Where, F, R);
+      end if;
+      Set_Rows (Image, T_Code, Code_Regions_Slot, First, Count (Where, T_Code_Region) - First);
+   end Code_List_Region;
+
+   procedure Code_List_Body
+     (Pool  : Byte_Array;
+      R     : in out Reader;
+      Width : Big;
+      Image : in out Row_Image;
+      Words : in out Word_Array;
+      Texts : in out Text_Array;
+      Store : in out Byte_Array;
+      Where : in out Region_Map;
+      F     : in out Fill)
+   with
+     Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
+     Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
+   is
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
+      Trailer  : U32;
+      Value    : U32;
+   begin
+      if (Field_Of (Image, T_Code, Code_Unknown12_Slot) and Code_Words_Flag) /= 0 then
+         Read (Code_Words, T_Code, Pool, R, Image, Words, Texts, Store, Where, F);
+      end if;
+      Skip_Zeros (Pool, R, Width);
+      Get_Int (Pool, R, Le32, Trailer);
+      Skip_Zeros (Pool, R, Width - Word);
+      if not R.Ok or else Table_At <= R.At_Pos or else Table_At > Big (Trailer) or else Big (Trailer) > R.Len then
+         R.Ok := False;
+         return;
+      end if;
+      Set_Field (Image, T_Code, Form_Slot, Form_Code (Code_Form'Pos (Lists_Code)));
+      Code_List_Region (Pool, R, Image, Words, Texts, Store, Where, F);
+      Code_Entries (Pool, R, Big (Trailer), Image);
+      Skip_Zeros (Pool, R, Width);
+      Code_Pages (Pool, R, Big (Trailer), Image);
+      if not R.Ok then
+         return;
+      end if;
+      Set_Field (Image, T_Code, Code_Fill_Slot, U32 (Big (Trailer) - R.At_Pos));
+      Skip_Zeros (Pool, R, Big (Trailer) - R.At_Pos);
+      Expect (Pool, R, Code_Trailer_Magic, Be32);
+      Get_Int (Pool, R, Le32, Value);
+      Set_Field (Image, T_Code, Code_Trailer_Slot, Value);
+      Code_Trailer_Fill (Pool, R, Big (Trailer), Image);
+      Skip_Zeros (Pool, R, Width - Word);
+      if R.Ok and then R.At_Pos /= R.Len then
+         Set_Field (Image, T_Code, Code_Counted_Slot, Code_Counted);
+         Code_Texts (Pool, R, Image, Words, Texts, Store, Where, F);
+      else
+         Set_Rows (Image, T_Code, Code_Texts_Slot, F.Texts, 0);
+      end if;
+   end Code_List_Body;
+
    procedure Code_Section
      (Pool    : Byte_Array;
       Lo      : Big;
@@ -1211,22 +1386,29 @@ package body Lw.Declared_Decode is
       if R.Ok and then Width > 0 then
          Headed := Image;
          At_Head := R.At_Pos;
-         Code_Body (Pool, R, Width, Image, Words, Texts, Store, Where, F);
-         if not R.Room then
-            Result := No_Room;
-            return;
-         elsif R.Ok then
-            Push (Store, Where, T_Code, Image, Row, Result);
-            return;
-         end if;
-         for T in Kept'Range loop
-            if Kept (T) in 0 .. Count (Where, T) then
-               Truncate (Where, T, Kept (T));
+         for Form in Regions_Code .. Lists_Code loop
+            pragma Loop_Invariant (Fits_Out (Words, Texts, F) and then Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len);
+            if Form = Regions_Code then
+               Code_Body (Pool, R, Width, Image, Words, Texts, Store, Where, F);
+            else
+               Code_List_Body (Pool, R, Width, Image, Words, Texts, Store, Where, F);
             end if;
+            if not R.Room then
+               Result := No_Room;
+               return;
+            elsif R.Ok then
+               Push (Store, Where, T_Code, Image, Row, Result);
+               return;
+            end if;
+            for T in Kept'Range loop
+               if Kept (T) in 0 .. Count (Where, T) then
+                  Truncate (Where, T, Kept (T));
+               end if;
+            end loop;
+            F.Texts := Kept_Texts;
+            Image := Headed;
+            R := (Lo => Lo, Len => Len, At_Pos => At_Head, Ok => True, Room => True);
          end loop;
-         F.Texts := Kept_Texts;
-         Image := Headed;
-         R := (Lo => Lo, Len => Len, At_Pos => At_Head, Ok => True, Room => True);
       end if;
       Take (R, Left (R), Part);
       Set_Span_Field (Image, T_Code, Code_Image_Slot, Part);

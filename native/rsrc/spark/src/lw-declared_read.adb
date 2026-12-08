@@ -32,6 +32,15 @@ package body Lw.Declared_Read is
       R.At_Pos := R.At_Pos + N;
    end Take;
 
+   procedure Skip (R : in out Reader; N : Big) is
+   begin
+      if not R.Ok or else N < 0 or else N > Left (R) then
+         R.Ok := False;
+         return;
+      end if;
+      R.At_Pos := R.At_Pos + N;
+   end Skip;
+
    procedure Expect (Pool : Byte_Array; R : in out Reader; Value : U32; C : Coding) is
       Got : U32;
    begin

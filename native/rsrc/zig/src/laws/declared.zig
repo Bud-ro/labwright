@@ -529,6 +529,90 @@ fn codeImageWords(ctx: *Ctx) void {
     }
 }
 
+const arch_m386 = law.fourcc("m386");
+const narrow_width = 4;
+const wide_width = 8;
+const entry_len = 8;
+const half = 2;
+const list_close = 1;
+const page_bytes = 0x10000;
+
+fn addressWidth(architecture: u32) usize {
+    return if (architecture == arch_i386 or architecture == arch_m386) narrow_width else wide_width;
+}
+
+fn le(bytes: []const u8) u64 {
+    var v: u64 = 0;
+    for (bytes, 0..) |b, i| v |= @as(u64, b) << @intCast(8 * i);
+    return v;
+}
+
+fn codeListEntries(ctx: *Ctx, k: law.rows.Code, i: usize, start: u32) void {
+    const entries = ctx.bytes(k.entries);
+    var at: usize = 0;
+    while (at + entry_len <= entries.len) : (at += entry_len) {
+        const offset: u32 = @intCast(le(entries[at..][0..word]));
+        const last = at + entry_len == entries.len;
+        if (last != (offset == list_close)) {
+            ctx.fail(.code, @intCast(i), "entry {d} has offset word {d}", .{ at / entry_len, offset });
+        } else if (!last and (offset < start or offset + word > k.table_at)) {
+            ctx.fail(.code, @intCast(i), "entry {d} at {d} outside the region from {d} to {d}", .{ at / entry_len, offset, start, k.table_at });
+        }
+    }
+}
+
+fn codeListPages(ctx: *Ctx, k: law.rows.Code, i: usize, start: u32, region: []const u8) void {
+    const pages = ctx.bytes(k.pages);
+    const width = addressWidth(k.architecture);
+    const n: usize = @intCast(le(pages[0..half]));
+    var at: usize = half;
+    for (0..n) |page| {
+        const count: usize = @intCast(le(pages[at..][0..half]));
+        at += half;
+        for (0..count) |_| {
+            const place = page * page_bytes + @as(usize, @intCast(le(pages[at..][0..half])));
+            at += half;
+            if (place < start or place + width > k.table_at) {
+                ctx.fail(.code, @intCast(i), "page place {d} outside the region from {d} to {d}", .{ place, start, k.table_at });
+                continue;
+            }
+            const value = le(region[place - start ..][0..width]);
+            if (value < start or value >= k.table_at) ctx.fail(.code, @intCast(i), "address {d} at {d} outside the region from {d} to {d}", .{ value, place, start, k.table_at });
+        }
+    }
+}
+
+fn codeListsFramed(ctx: *Ctx) void {
+    const all = ctx.rows(.code_region);
+    for (ctx.rows(.code), 0..) |k, i| {
+        if (k.form != c.LW_CODE_LISTS) continue;
+        const region = all[k.regions_first];
+        if (k.unknown0 < region.offset or k.unknown0 >= k.table_at) ctx.fail(.code, @intCast(i), "unknown0 {d} outside the region from {d} to {d}", .{ k.unknown0, region.offset, k.table_at });
+        codeListEntries(ctx, k, i, region.offset);
+        codeListPages(ctx, k, i, region.offset, ctx.bytes(region.bytes));
+    }
+}
+
+fn codeListHeads(ctx: *Ctx) void {
+    for (ctx.rows(.code)) |k| {
+        if (k.form == c.LW_CODE_LISTS) ctx.count(k.unknown12, 1);
+    }
+}
+
+fn codeListClosings(ctx: *Ctx) void {
+    for (ctx.rows(.code)) |k| {
+        if (k.form != c.LW_CODE_LISTS) continue;
+        const entries = ctx.bytes(k.entries);
+        ctx.count(le(entries[entries.len - word ..]), 1);
+    }
+}
+
+fn codeListTrailers(ctx: *Ctx) void {
+    for (ctx.rows(.code)) |k| {
+        if (k.form == c.LW_CODE_LISTS) ctx.count(@as(u64, k.trailer_fill) * 2 + k.counted, 1);
+    }
+}
+
 fn fixupsInRegions(ctx: *Ctx, regions: []const law.rows.CodeRegion, first: u32, count: u32, bound: ?u32) void {
     const fixups = ctx.rows(.code_fixup);
     for (first..first + count) |j| {
@@ -648,12 +732,16 @@ pub const laws = [_]law.Law{
     .{ .name = "bfal_records_framed", .statement = "every BFAL section is a count and that many records of two words and a byte, to its end, and the first word of each record is no less than the one before", .needs = &.{ .section, .number_block, .number_record }, .check = bfalRecordsFramed },
     .{ .name = "hbuf_texts", .statement = "every HBUF section is a list of texts, each a u32 length and the text, to its end", .needs = &.{ .section, .text_block }, .check = hbufTexts },
     .{ .name = "fpts_tag_stores", .statement = "every FPTS section is a diagram tag store, an oid and a tag count per object and their tags, read to its end", .needs = &.{ .section, .tag_store }, .check = fptsTagStores },
-    .{ .name = "code_forms", .statement = "the number of code sections of each form equals the pinned table", .needs = &.{.code}, .check = codeForms, .key = .enumeration, .key_enum = "lw_code_form", .pins = &.{ .{ .key = "code_image", .count = 560 }, .{ .key = "code_regions", .count = 9781 } } },
-    .{ .name = "code_image_words", .statement = "the number of code sections left in the image form, by the word at offset 16, equals the pinned table", .needs = &.{.code}, .check = codeImageWords, .key = .hex, .pins = &.{ .{ .key = "0x0", .count = 267 }, .{ .key = "0x800013", .count = 127 }, .{ .key = "0x800014", .count = 165 }, .{ .key = "0x4800012", .count = 1 } } },
+    .{ .name = "code_forms", .statement = "the number of code sections of each form equals the pinned table", .needs = &.{.code}, .check = codeForms, .key = .enumeration, .key_enum = "lw_code_form", .pins = &.{ .{ .key = "code_image", .count = 1 }, .{ .key = "code_regions", .count = 9781 }, .{ .key = "code_lists", .count = 559 } } },
+    .{ .name = "code_image_words", .statement = "the number of code sections left in the image form, by the word at offset 16, equals the pinned table", .needs = &.{.code}, .check = codeImageWords, .key = .hex, .pins = &.{.{ .key = "0x0", .count = 1 }} },
     .{ .name = "code_regions_framed", .statement = "in every code section of the regions form, the word at offset 0 lies in the regions, every fixup lies in the region it names, every fixup listed after a region's offset has an addend that, added to that offset, does not pass the fixup table, and every trailer text is printable ASCII", .needs = &.{ .code, .code_region, .code_import, .code_fixup, .text }, .check = codeRegionsFramed },
     .{ .name = "code_fixups_in_their_region", .statement = "every fixup listed after a region's offset has an addend no more than that region's length", .needs = &.{ .code, .code_region, .code_fixup }, .check = codeFixupsInTheirRegion, .expect = .{ .documents = 1, .violations = 1, .reason = "one mx64 section of 78188602_kYili.png lists after a region of 1024 bytes a fixup whose addend, 1030, reaches 6 bytes into the next region" } },
     .{ .name = "code_call_fixups", .statement = "in every i386 code section of the regions form, every fixup of kind 2 follows a byte 0xE8", .needs = &.{ .code, .code_region, .code_import, .code_fixup }, .check = codeCallFixups },
     .{ .name = "code_fixup_kinds", .statement = "the number of code fixups of each kind equals the pinned table", .needs = &.{.code_fixup}, .check = codeFixupKinds, .key = .hex, .pins = &.{ .{ .key = "0x1", .count = 250004 }, .{ .key = "0x2", .count = 278866 }, .{ .key = "0x101", .count = 1485 }, .{ .key = "0x108", .count = 1190 }, .{ .key = "0x10a", .count = 1190 }, .{ .key = "0x10c", .count = 1190 }, .{ .key = "0x10d", .count = 1190 } } },
+    .{ .name = "code_lists_framed", .statement = "in every code section of the lists form, the word at offset 0 lies in the region; every entry but the last has an offset word that, with the word after it, lies in the region, and the last has offset word 1; and every page offset is the place in the region of an address word whose value lies in the region", .needs = &.{ .code, .code_region }, .check = codeListsFramed },
+    .{ .name = "code_list_heads", .statement = "the number of code sections of the lists form, by the word at offset 12, equals the pinned table", .needs = &.{.code}, .check = codeListHeads, .key = .hex, .pins = &.{ .{ .key = "0x0", .count = 133 }, .{ .key = "0x3", .count = 82 }, .{ .key = "0x103", .count = 344 } } },
+    .{ .name = "code_list_closings", .statement = "the number of code sections of the lists form, by the word after the offset word 1 that closes the entries, equals the pinned table", .needs = &.{.code}, .check = codeListClosings, .key = .hex, .pins = &.{ .{ .key = "0x20000", .count = 2 }, .{ .key = "0x20007", .count = 427 }, .{ .key = "0xffffffff", .count = 130 } } },
+    .{ .name = "code_list_trailers", .statement = "the number of code sections of the lists form, by trailer_fill times two plus counted, equals the pinned table", .needs = &.{.code}, .check = codeListTrailers, .key = .hex, .pins = &.{ .{ .key = "0x10", .count = 242 }, .{ .key = "0x11", .count = 289 }, .{ .key = "0x21", .count = 3 }, .{ .key = "0x30", .count = 25 } } },
     .{ .name = "gcdi_scopes_nest", .statement = "every GCDI section is a count and that many records, each a lead byte of 1, 2 or 3 and, unless the lead is 3, a word, to its end; the records led by 2 and 3 nest as opening and closing brackets", .needs = &.{ .section, .number_block, .number_record }, .check = gcdiScopesNest },
     .{ .name = "first_digests_of_nothing", .statement = "the number of digest sections and save records of each tag whose first digest is the MD5 digest of no bytes equals the pinned table", .needs = &.{ .section, .digest, .save_record }, .check = firstDigestsOfNothing, .key = .fourcc, .pins = &.{
         .{ .key = "BDPW", .count = 9200 },
