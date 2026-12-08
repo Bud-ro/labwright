@@ -41,6 +41,9 @@ is
    Entry_Group : constant U8 := 16#19#;
    Font_Run_List : constant U8 := 16#25#;
    Graph_Value_List : constant U16 := 16#28d#;
+   Ring_Value_List : constant U16 := 16#1ea#;
+   Std_Num_Min_List : constant U16 := 16#220#;
+   Std_Num_Inc_List : constant U16 := 16#222#;
 
    Prim_Res_Bytes : constant := 2;
 

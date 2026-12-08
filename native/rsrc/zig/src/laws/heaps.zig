@@ -10,6 +10,11 @@ const space_shift = 16;
 const width_shift = 16;
 const byte_bits = 8;
 const high_byte_shift = 24;
+const ring_value_list = 0x1ea;
+const std_num_min_list = 0x220;
+const std_num_inc_list = 0x222;
+const f64_bytes = 8;
+const enum_ring_class = 0x57;
 
 fn heapsFramedToEnd(ctx: *Ctx) void {
     for (ctx.rows(.heap), 0..) |h, i| {
@@ -125,6 +130,34 @@ fn colourRecordsRgb(ctx: *Ctx) void {
     }
 }
 
+fn eightByteListEntries(ctx: *Ctx) void {
+    const records = ctx.rows(.record);
+    for (records, 0..) |r, k| {
+        if (r.shape != c.LW_RECORD_LIST or !(r.id == ring_value_list or (r.id >= std_num_min_list and r.id <= std_num_inc_list))) continue;
+        var it = law.children(law.rows.Record, records, @intCast(k));
+        while (it.next()) |j| {
+            if (records[j].shape == c.LW_RECORD_BYTES and records[j].extent != f64_bytes) ctx.fail(.record, j, "a bytes record of {d} bytes in list 0x{x}", .{ records[j].extent, r.id });
+        }
+    }
+}
+
+fn ringValueListsInRings(ctx: *Ctx) void {
+    const records = ctx.rows(.record);
+    var lists: u32 = 0;
+    for (records) |r| {
+        if (r.shape == c.LW_RECORD_LIST and r.id == ring_value_list) lists += 1;
+    }
+    var owned: u32 = 0;
+    for (ctx.rows(.object)) |o| {
+        if (o.class_code != enum_ring_class) continue;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (records[k].shape == c.LW_RECORD_LIST and records[k].id == ring_value_list) owned += 1;
+        }
+    }
+    if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
+}
+
 fn heapTypeIndicesInRun(ctx: *Ctx) void {
     _ = ctx.rows(.attribute);
     var run: ?u32 = null;
@@ -148,6 +181,8 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
 }
 
 pub const laws = [_]law.Law{
+    .{ .name = "eight_byte_list_entries", .statement = "every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes", .needs = &.{.record}, .check = eightByteListEntries },
+    .{ .name = "ring_value_lists_in_rings", .statement = "every list 0x1ea is a record of an enum or ring object of its own", .needs = &.{ .record, .object }, .check = ringValueListsInRings },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
     .{ .name = "records_by_shape", .statement = "the number of heap records of each shape equals the pinned table", .needs = &.{.record}, .check = recordsByShape, .key = .enumeration, .key_enum = "lw_record_shape", .pins = &.{
         .{ .key = "record_object", .count = 6153726 },

@@ -197,6 +197,10 @@ package body Lw.Text_Walk is
      (S.Depth >= 2 and then Scopes (S.Depth - 1).Id = U16 (Entry_Group) and then Scopes (S.Depth - 2).Id = List_Id)
    with Pre => S.Depth <= Scopes'Length and then Scopes'First = 0;
 
+   function In_List_Of (Scopes : Text_Scope_Array; S : Text_State; First_Id, Last_Id : U16) return Boolean is
+     (S.Depth >= 1 and then Scopes (S.Depth - 1).Id in First_Id .. Last_Id)
+   with Pre => S.Depth <= Scopes'Length and then Scopes'First = 0;
+
    procedure Bytes_Record
      (Rec     : Record_Row;
       At_Row  : Big;
@@ -229,7 +233,10 @@ package body Lw.Text_Walk is
          return;
       end if;
       Kind_For (Id_Low, Kind, Known);
-      if not Known or else (Kind = Plot_Name and then In_Entry_Of (Scopes, S, Graph_Value_List)) then
+      if not Known or else (Kind = Plot_Name and then In_Entry_Of (Scopes, S, Graph_Value_List))
+        or else (Kind = Help and then In_List_Of (Scopes, S, Ring_Value_List, Ring_Value_List))
+        or else (Kind = Item_Label and then In_List_Of (Scopes, S, Std_Num_Min_List, Std_Num_Inc_List))
+      then
          return;
       end if;
       if Kind = Help then

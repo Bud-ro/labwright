@@ -631,6 +631,63 @@ package body Derived_Laws is
       end loop;
    end Const_Values_On_Constants;
 
+   Ring_Value_List  : constant := 16#1ea#;
+   Std_Num_Min_List : constant := 16#220#;
+   Std_Num_Inc_List : constant := 16#222#;
+   F64_Bytes        : constant := 8;
+   Enum_Ring_Class  : constant := 16#57#;
+
+   procedure Eight_Byte_List_Entries (C : in out Context) is
+      Nr : U32;
+      R  : constant Records.Row_Access := Records.Get (C, Nr);
+      J  : U32;
+   begin
+      for K in 0 .. Last (Nr) loop
+         if R (K).Shape = Code (List)
+           and then (R (K).Id = Ring_Value_List or else R (K).Id in Std_Num_Min_List .. Std_Num_Inc_List)
+         then
+            J := U32 (K) + 1;
+            while J < R (K).Scope_End loop
+               if R (Row_Index (J)).Shape = Code (Counted) and then R (Row_Index (J)).Extent /= F64_Bytes then
+                  Fail (C, T_Record, J, "a bytes record of" & R (Row_Index (J)).Extent'Image & " bytes in list "
+                        & Hex (U64 (R (K).Id)));
+               end if;
+               J := R (Row_Index (J)).Scope_End;
+            end loop;
+         end if;
+      end loop;
+   end Eight_Byte_List_Entries;
+
+   procedure Ring_Value_Lists_In_Rings (C : in out Context) is
+      N     : U32;
+      O     : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr    : U32;
+      R     : constant Records.Row_Access := Records.Get (C, Nr);
+      It    : Own_Records;
+      K     : U32;
+      Lists : U32 := 0;
+      Owned : U32 := 0;
+   begin
+      for I in 0 .. Last (Nr) loop
+         if R (I).Shape = Code (List) and then R (I).Id = Ring_Value_List then
+            Lists := Lists + 1;
+         end if;
+      end loop;
+      for I in 0 .. Last (N) loop
+         if O (I).Class_Code = Enum_Ring_Class then
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if R (Row_Index (K)).Shape = Code (List) and then R (Row_Index (K)).Id = Ring_Value_List then
+                  Owned := Owned + 1;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      if Owned /= Lists then
+         Fail (C, T_Record, None, Owned'Image & " of" & Lists'Image & " lists 0x1ea lie in an enum or ring");
+      end if;
+   end Ring_Value_Lists_In_Rings;
+
    procedure Heap_Type_Indices_In_Run (C : in out Context) is
       Nh     : U32;
       H      : constant Heap_Type_Rows.Row_Access := Heap_Type_Rows.Get (C, Nh);
@@ -853,6 +910,28 @@ package body Derived_Laws is
 
    Plot_Name_Kind : constant := 3;
    Delete_Byte    : constant := 16#7f#;
+
+   Help_Kind : constant := 0;
+   Tip_Kind  : constant := 1;
+
+   procedure Help_Texts_Text (C : in out Context) is
+      Nt : U32;
+      T  : constant Object_Texts.Row_Access := Object_Texts.Get (C, Nt);
+   begin
+      for I in 0 .. Last (Nt) loop
+         if T (I).Kind = Help_Kind or else T (I).Kind = Tip_Kind then
+            declare
+               B : constant String := Text (C, T (I).Text);
+            begin
+               if (for some Ch of B =>
+                     Character'Pos (Ch) < First_Printable and then Ch not in ASCII.HT | ASCII.LF | ASCII.CR)
+               then
+                  Fail (C, T_Object_Text, U32 (I), "a help or tip of" & B'Length'Image & " bytes holds a control byte");
+               end if;
+            end;
+         end if;
+      end loop;
+   end Help_Texts_Text;
 
    procedure Plot_Names_Text (C : in out Context) is
       Nt : U32;
@@ -1258,6 +1337,12 @@ package body Derived_Laws is
        Needs => Tables ([T_Object, T_Record, T_Attribute]), Check => Signal_Kinds_U16'Access, others => <>),
       (Name => S ("signal_kind_bits_clear"), Statement => S ("the lastSignalKind of every wire has bits 12 and 13 clear"),
        Needs => Tables ([T_Object, T_Record, T_Attribute]), Check => Signal_Kind_Bits_Clear'Access, others => <>),
+      (Name => S ("eight_byte_list_entries"),
+       Statement => S ("every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes"),
+       Needs => Tables ([T_Record]), Check => Eight_Byte_List_Entries'Access, others => <>),
+      (Name => S ("ring_value_lists_in_rings"),
+       Statement => S ("every list 0x1ea is a record of an enum or ring object of its own"),
+       Needs => Tables ([T_Record, T_Object]), Check => Ring_Value_Lists_In_Rings'Access, others => <>),
       (Name => S ("const_values_on_constants"),
        Statement => S ("a diagram object holds a constValue record only if it is a constant, and at most one"),
        Needs => Tables ([T_Object, T_Record, T_Attribute, T_Class]), Check => Const_Values_On_Constants'Access,
@@ -1274,6 +1359,9 @@ package body Derived_Laws is
        Needs => Tables ([T_Label, T_Text_Run, T_Object]), Check => Labels_Owned'Access, others => <>),
       (Name => S ("plot_names_text"), Statement => S ("every plot name row is non-empty and holds no control byte"),
        Needs => Tables ([T_Object_Text]), Check => Plot_Names_Text'Access, others => <>),
+      (Name => S ("help_texts_text"),
+       Statement => S ("no help or tip row holds a byte below 0x20 aside from tab, line feed and carriage return"),
+       Needs => Tables ([T_Object_Text]), Check => Help_Texts_Text'Access, others => <>),
       (Name => S ("object_texts_contiguous"), Statement => S ("the texts of one object are contiguous rows"),
        Needs => Tables ([T_Object_Text, T_Object]), Check => Object_Texts_Contiguous'Access, others => <>)];
 

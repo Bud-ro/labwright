@@ -236,7 +236,7 @@ pub const laws = [_]law.Law{
         .{ .key = "summary", .count = 10217 },
         .{ .key = "utf8_text", .count = 4347 },
         .{ .key = "coverage", .count = 392511 },
-        .{ .key = "object_text", .count = 457706 },
+        .{ .key = "object_text", .count = 457515 },
         .{ .key = "label", .count = 526525 },
         .{ .key = "text_run", .count = 168365 },
     } },
