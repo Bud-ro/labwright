@@ -380,6 +380,8 @@ package body Lw.Catalogue is
       Tag ("VCTP", T_Type_Pool, "Type-descriptor pool");
       Tag ("VICD", T_Code,
            "Compiled code for one target architecture: regions of machine code and data, a fixup table and a trailer");
+      Tag ("VIMS", T_Number_Block,
+           "Big-endian u16 values: 0xffff, 0, a count and that many pairs, one value of each pair 0xffff");
       Tag ("VINS", T_Opaque, "The instance VIs of Express VIs");
       Tag ("VITS", T_Tag_Store, "VI tag store");
       Tag ("VPDP", T_Number_Block, "VI property data record");

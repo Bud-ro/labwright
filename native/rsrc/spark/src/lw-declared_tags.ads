@@ -13,6 +13,7 @@ is
    Fprt : constant U32 := 16#4650_5254#;
    Gtmi : constant U32 := 16#4754_4d49#;
    Hbin : constant U32 := 16#4842_494e#;
+   Vims : constant U32 := 16#5649_4d53#;
    Libn : constant U32 := 16#4c49_424e#;
    Cpst : constant U32 := 16#4350_5354#;
    Cpsp : constant U32 := 16#4350_5350#;

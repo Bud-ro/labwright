@@ -119,6 +119,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("UCRF", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("VCTP", .type_pool, "Type-descriptor pool"),
     tag("VICD", .code, "Compiled code for one target architecture: regions of machine code and data, a fixup table and a trailer"),
+    tag("VIMS", .number_block, "Big-endian u16 values: 0xffff, 0, a count and that many pairs, one value of each pair 0xffff"),
     tag("VINS", .@"opaque", "The instance VIs of Express VIs"),
     tag("VITS", .tag_store, "VI tag store"),
     tag("VPDP", .number_block, "VI property data record"),

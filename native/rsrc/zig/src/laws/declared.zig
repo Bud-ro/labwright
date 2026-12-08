@@ -500,6 +500,30 @@ fn hbinEntries(ctx: *Ctx) void {
     }
 }
 
+const tag_vims = law.fourcc("VIMS");
+const vims_none = 0xffff;
+const vims_head = 3;
+
+fn vimsPairs(ctx: *Ctx) void {
+    const blocks = ctx.rows(.number_block);
+    const words = ctx.rows(.word);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_vims) continue;
+        if (s.body_table != law.Table.number_block.id() or blocks[s.body].rest.len != 0 or blocks[s.body].words_count < vims_head) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const w = words[blocks[s.body].words_first..][0..blocks[s.body].words_count];
+        if (w[0].value != vims_none or w[1].value != 0 or w.len != vims_head + 2 * @as(u64, w[2].value)) {
+            ctx.fail(.section, @intCast(i), "values {d} {d} {d} in {d} halves", .{ w[0].value, w[1].value, w[2].value, w.len });
+            continue;
+        }
+        var k: usize = vims_head;
+        while (k < w.len) : (k += 2) if ((w[k].value == vims_none) == (w[k + 1].value == vims_none)) ctx.fail(.section, @intCast(i), "pair {d} of {d} and {d}", .{ (k - vims_head) / 2, w[k].value, w[k + 1].value });
+        ctx.count(w[2].value, 1);
+    }
+}
+
 const tag_fprt = law.fourcc("FPRT");
 const fprt_values = 6;
 const fprt_lead = 0x800;
@@ -1107,6 +1131,13 @@ pub const laws = [_]law.Law{
         .{ .key = "44", .count = 1 },
         .{ .key = "50", .count = 2 },
     } },
+    .{ .name = "vims_pairs", .statement = "every VIMS section is big-endian u16 values to its end: 0xffff, 0, a count and that many pairs, exactly one value of each pair 0xffff; the sections by their count equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = vimsPairs, .pins = &.{
+        .{ .key = "0", .count = 9 },
+        .{ .key = "1", .count = 17 },
+        .{ .key = "2", .count = 9 },
+        .{ .key = "3", .count = 6 },
+        .{ .key = "4", .count = 1 },
+    } },
     .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },
@@ -1169,7 +1200,6 @@ pub const laws = [_]law.Law{
         .{ .key = "RSID", .count = 1 },
         .{ .key = "STR ", .count = 25 },
         .{ .key = "UCRF", .count = 35 },
-        .{ .key = "VIMS", .count = 42 },
         .{ .key = "VIMV", .count = 9 },
     } },
 };

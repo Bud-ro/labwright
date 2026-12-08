@@ -38,7 +38,7 @@ package body Lw.Declared is
       or else Tag = Bnid or else Tag = Fpex or else Tag = Bdex or else Tag = Picc or else Tag = Cpmp
       or else Tag = Gcdi or else Tag = Bfal or else Tag = Vits or else Tag = Bdts or else Tag = Fpts or else Tag = Prt
       or else Tag = Bkmk or else Tag = Gcpr or else Tag = Flag or else Tag = Hlpx or else Tag = Hlpu or else Tag = Palm
-      or else Tag = Fprt or else Tag = Gtmi or else Tag = Hbin);
+      or else Tag = Fprt or else Tag = Gtmi or else Tag = Hbin or else Tag = Vims);
 
    function Pictured (Tag : U32) return Boolean is (Tag = Dsim or else Tag = Mngi);
 

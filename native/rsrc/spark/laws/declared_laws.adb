@@ -1110,6 +1110,48 @@ package body Declared_Laws is
       end loop;
    end Hbin_Entries;
 
+   Vims_None : constant := 16#ffff#;
+   Vims_Head : constant := 3;
+
+   procedure Vims_Pairs (C : in out Context) is
+      Ns, Nb, Nw : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B          : constant Numbers.Row_Access := Numbers.Get (C, Nb);
+      W          : constant Word_Rows.Row_Access := Word_Rows.Get (C, Nw);
+      Block      : Number_Block_Row;
+      First      : Row_Index'Base;
+      K          : Row_Index'Base;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("VIMS") then
+            if S (I).Body_Table /= Code (T_Number_Block) or else B (Row_Index (S (I).Head)).Rest.Len /= 0
+              or else B (Row_Index (S (I).Head)).Words_Count < Vims_Head
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := B (Row_Index (S (I).Head));
+               First := Row_Index'Base (Block.Words_First);
+               if W (First).Value /= Vims_None or else W (First + 1).Value /= 0
+                 or else U64 (Block.Words_Count) /= Vims_Head + 2 * U64 (W (First + 2).Value)
+               then
+                  Fail (C, T_Section, U32 (I), "values" & Img (U64 (W (First).Value)) & Img (U64 (W (First + 1).Value))
+                        & Img (U64 (W (First + 2).Value)) & " in" & Img (U64 (Block.Words_Count)) & " halves");
+               else
+                  K := Vims_Head;
+                  while K < Row_Index'Base (Block.Words_Count) loop
+                     if (W (First + K).Value = Vims_None) = (W (First + K + 1).Value = Vims_None) then
+                        Fail (C, T_Section, U32 (I), "pair" & Img (U64 ((K - Vims_Head) / 2)) & " of"
+                              & Img (U64 (W (First + K).Value)) & " and" & Img (U64 (W (First + K + 1).Value)));
+                     end if;
+                     K := K + 2;
+                  end loop;
+                  Tally (C, U64 (W (First + 2).Value));
+               end if;
+            end if;
+         end if;
+      end loop;
+   end Vims_Pairs;
+
    procedure Fprt_Rectangles (C : in out Context) is
       Ns, Nb, Nw : U32;
       S          : constant Sections.Row_Access := Sections.Get (C, Ns);
