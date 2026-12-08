@@ -778,6 +778,7 @@ fn tagStore(b: *Builder, r: *R, section: u32, diagram: bool, ctx: Context) Error
 }
 
 fn variantSection(b: *Builder, r: *R, section: u32, ctx: Context) Error!Head {
+    if (r.d.len != 0 and r.d[0] == r.d.len - 1) return textBlock(b, r, section, .pascal);
     const v = ctx.version orelse return error.Fault;
     const f = (try variant.decode(b, r.d, r.base, section, v, 0, true, false, ctx.steps)) orelse return error.Fault;
     r.at = r.d.len;

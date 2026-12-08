@@ -515,6 +515,15 @@ fn strSectionsFramed(ctx: *Ctx) void {
     }
 }
 
+fn strPascalStrings(ctx: *Ctx) void {
+    const blocks = ctx.rows(.text_block);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_str or s.body_table != law.Table.text_block.id()) continue;
+        if (blocks[s.body].form != c.LW_TEXT_PASCAL) ctx.fail(.section, @intCast(i), "text block of form {d}", .{blocks[s.body].form});
+        ctx.count(@as(u32, @bitCast(s.id)), 1);
+    }
+}
+
 const arch_i386 = law.fourcc("i386");
 const call_kind = 2;
 const call_opcode = 0xe8;
@@ -903,9 +912,14 @@ pub const laws = [_]law.Law{
         .{ .key = "4", .count = 27 },
         .{ .key = "11", .count = 3 },
     } },
-    .{ .name = "str_sections_framed", .statement = "the STR sections held by each table equal the pinned table: a flattened variant, or opaque", .needs = &.{.section}, .check = strSectionsFramed, .key = .table, .pins = &.{
-        .{ .key = "opaque", .count = 79 },
+    .{ .name = "str_sections_framed", .statement = "the STR sections held by each table equal the pinned table: a flattened variant, a text block, or opaque", .needs = &.{.section}, .check = strSectionsFramed, .key = .table, .pins = &.{
+        .{ .key = "opaque", .count = 25 },
+        .{ .key = "text_block", .count = 54 },
         .{ .key = "variant", .count = 459 },
+    } },
+    .{ .name = "str_pascal_strings", .statement = "every STR section held as a text block is one Pascal string filling the section; those of each section id equal the pinned table", .needs = &.{ .section, .text_block }, .check = strPascalStrings, .pins = &.{
+        .{ .key = "1", .count = 27 },
+        .{ .key = "2", .count = 27 },
     } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 34 },
@@ -926,7 +940,7 @@ pub const laws = [_]law.Law{
         .{ .key = "PLM2", .count = 114 },
         .{ .key = "RSID", .count = 1 },
         .{ .key = "RTMP", .count = 3 },
-        .{ .key = "STR ", .count = 79 },
+        .{ .key = "STR ", .count = 25 },
         .{ .key = "STR#", .count = 71 },
         .{ .key = "UCRF", .count = 35 },
         .{ .key = "VIMS", .count = 42 },

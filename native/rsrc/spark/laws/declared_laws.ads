@@ -155,7 +155,11 @@ package Declared_Laws is
 
    procedure Str_Sections_Framed (C : in out Context);
 
-   Pins_Str_Sections_Framed : constant String := "opaque=79;variant=459";
+   Pins_Str_Sections_Framed : constant String := "opaque=25;text_block=54;variant=459";
+
+   procedure Str_Pascal_Strings (C : in out Context);
+
+   Pins_Str_Pascal_Strings : constant String := "1=27;2=27";
 
    Pins_Version_Stages : constant String := "0x20=22;0x21=9;0x23=3;0x60=6;0x80=31941;0x82=48";
 

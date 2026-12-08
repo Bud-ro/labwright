@@ -163,6 +163,6 @@ pub const laws = [_]law.Law{
     .{ .name = "faults_by_reason", .statement = "the number of faults of each reason equals the pinned table", .needs = &.{.section}, .reads = &.{.fault}, .check = faultsByReason, .key = .enumeration, .key_enum = "lw_fault_reason", .pins = &.{
         .{ .key = "link_undecoded", .count = 3 },
         .{ .key = "data_space_no_context", .count = 1 },
-        .{ .key = "declared_undecoded", .count = 79 },
+        .{ .key = "declared_undecoded", .count = 25 },
     } },
 };

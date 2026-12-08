@@ -952,6 +952,21 @@ package body Declared_Laws is
       end loop;
    end Str_Sections_Framed;
 
+   procedure Str_Pascal_Strings (C : in out Context) is
+      Ns, Nt : U32;
+      S      : constant Sections.Row_Access := Sections.Get (C, Ns);
+      T      : constant Blocks.Row_Access := Blocks.Get (C, Nt);
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("STR ") and then S (I).Body_Table = Code (T_Text_Block) then
+            if T (Row_Index (S (I).Head)).Form /= U32 (Text_Form'Pos (Text_Pascal)) then
+               Fail (C, T_Section, U32 (I), "text block of form" & Img (U64 (T (Row_Index (S (I).Head)).Form)));
+            end if;
+            Tally (C, U64 (U32'Mod (S (I).Id)));
+         end if;
+      end loop;
+   end Str_Pascal_Strings;
+
    procedure Tag_Values_Framed (C : in out Context) is
       Ns, Ne : U32;
       S      : constant Tag_Stores.Row_Access := Tag_Stores.Get (C, Ns);

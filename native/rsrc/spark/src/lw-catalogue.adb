@@ -376,7 +376,7 @@ package body Lw.Catalogue is
       Tag ("RTMP", T_Opaque, "Not decoded");
       Tag ("RTSG", T_Digest, "Run-time signature, a 16-byte digest");
       Tag ("SCSR", T_Digest, "Source signature");
-      Tag ("STR ", T_Variant, "A flattened variant");
+      Tag ("STR ", T_Variant, "A flattened variant; in a VI library, one Pascal string read as a text block");
       Tag ("STR#", T_Opaque, "Mac string-list resource");
       Tag ("STRG", T_Text_Block, "VI description text");
       Tag ("SUID", T_Number_Block, "(uid, value) pairs over block-diagram terminals");

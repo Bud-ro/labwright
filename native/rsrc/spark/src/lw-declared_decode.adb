@@ -1707,7 +1707,14 @@ package body Lw.Declared_Decode is
          when Tag_Store_Route =>
             Tag_Store (Pool, Lo, Len, Section, Tag /= Vits, Version, Words, Texts, Store, Where, F, Row, Result);
          when Variant_Route =>
-            Result := (if Version.Known then Needs_Variant else Faulted);
+            if Len /= 0 and then Big (Pool (Lo)) = Len - 1 then
+               Head := T_Text_Block;
+               Image := Blank_Of (T_Text_Block, Section, Text_Form'Pos (Lw.Declared_Decode.Text_Pascal));
+               Set_Rows (Image, T_Text_Block, Text_Block_Slot (F_Words), F.Words, 0);
+               Head_Of (Text_Pascal, T_Text_Block, Pool, Lo, Len, Image, Words, Texts, Store, Where, F, Row, Result);
+            else
+               Result := (if Version.Known then Needs_Variant else Faulted);
+            end if;
          when Metafile_Route =>
             Metafile (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when Code_Route =>
