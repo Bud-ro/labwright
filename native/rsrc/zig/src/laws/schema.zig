@@ -244,7 +244,7 @@ pub const laws = [_]law.Law{
     .{ .name = "catalogue_rows", .statement = "the number of rows of each catalogue table equals the pinned table", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueRows, .key = .table, .pins = &.{
         .{ .key = "tag", .count = 113 },
         .{ .key = "class", .count = 246 },
-        .{ .key = "attribute", .count = 171 },
+        .{ .key = "attribute", .count = 172 },
         .{ .key = "type_code", .count = 58 },
         .{ .key = "link_kind", .count = 52 },
         .{ .key = "refnum_kind", .count = 29 },
@@ -263,7 +263,7 @@ pub const laws = [_]law.Law{
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 22684 },
         .{ .key = "BDHP", .count = 2087604 },
-        .{ .key = "BDHb", .count = 42216 },
+        .{ .key = "BDHb", .count = 23032 },
         .{ .key = "BDTS", .count = 269 },
         .{ .key = "COUT", .count = 84 },
         .{ .key = "CPST", .count = 27 },
@@ -300,7 +300,7 @@ pub const laws = [_]law.Law{
         .{ .key = "WEMF", .count = 73588 },
     } },
     .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = classedByTag, .key = .fourcc, .pins = &.{
-        .{ .key = "BDHb", .count = 253386 },
+        .{ .key = "BDHb", .count = 272570 },
         .{ .key = "BDHc", .count = 716249 },
         .{ .key = "BDPW", .count = 442080 },
         .{ .key = "CCSG", .count = 2224 },

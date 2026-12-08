@@ -228,6 +228,28 @@ fn xcontrolVariants(ctx: *Ctx) void {
     if (owned != variants) ctx.fail(.record, law.none, "{d} of {d} records 0x17c lie in a panel object of class 0x102", .{ owned, variants });
 }
 
+const dotnet_type_name = 0x23a;
+const invoke_parameter_class = 0x112;
+const printable_first = 0x20;
+const printable_last = 0x7e;
+const assembly_version = ", Version=";
+
+fn dotnetTypeNames(ctx: *Ctx) void {
+    var names: u32 = 0;
+    for (ctx.rows(.record), 0..) |r, k| {
+        if (!isBytesAttribute(r, dotnet_type_name)) continue;
+        names += 1;
+        const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
+        const text = b.len >= 2 and b[b.len - 1] == 0 and for (b[0 .. b.len - 1]) |ch| {
+            if (ch < printable_first or ch > printable_last) break false;
+        } else true;
+        if (!text or std.mem.indexOf(u8, b, assembly_version) == null) ctx.fail(.record, @intCast(k), "{d} bytes that are no assembly-qualified type name ended by one zero byte", .{r.extent});
+        ctx.count(dotnet_type_name, 1);
+    }
+    const owned = ownedBytesAttributes(ctx, c.LW_HEAP_DIAGRAM, invoke_parameter_class, dotnet_type_name);
+    if (owned != names) ctx.fail(.record, law.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
+}
+
 const c_stream = struct {
     const number_first = 0x04;
     const number_last = 0x06;
@@ -401,6 +423,9 @@ pub const laws = [_]law.Law{
         .{ .key = "35", .count = 3 },
         .{ .key = "45", .count = 1 },
     } },
+    .{ .name = "dotnet_type_names", .statement = "every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table", .needs = &.{ .record, .object }, .check = dotnetTypeNames, .key = .hex, .pins = &.{
+        .{ .key = "0x23a", .count = 195 },
+    } },
     .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it", .needs = &.{.c_heap}, .check = cHeapStreamsFrame },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per item tagged 0xfd and four per record of no value bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{.c_heap}, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
@@ -437,13 +462,13 @@ pub const laws = [_]law.Law{
         .{ .key = "item_number_fa", .count = 19386 },
     } },
     .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 109012 },
+        .{ .key = "ids_attribute", .count = 108817 },
         .{ .key = "ids_opcode", .count = 2071 },
         .{ .key = "ids_reference", .count = 59977 },
         .{ .key = "ids_list", .count = 4693575 },
     } },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 177 },
+        .{ .key = "ids_attribute", .count = 176 },
         .{ .key = "ids_opcode", .count = 15 },
         .{ .key = "ids_reference", .count = 37 },
         .{ .key = "ids_list", .count = 97 },

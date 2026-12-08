@@ -750,6 +750,7 @@ package body Lw.Catalogue is
       Attribute (Attribute_Space, 16#222#, Value_F64, Inferred, "stdNumInc");
       Attribute (Attribute_Space, 16#231#, Value_Flattened, Confirmed, "propItemName");
       Attribute (Attribute_Space, 16#232#, Value_Number, Inferred, "propItemCode");
+      Attribute (Attribute_Space, 16#23A#, Value_Unknown, Inferred, "dotNetTypeName");
       Attribute (Attribute_Space, 16#254#, Value_Enum, Inferred, "selectDefaultCase");
       Attribute (Attribute_Space, 16#255#, Value_Enum, Inferred, "selectNRightType");
       Attribute (Attribute_Space, 16#25A#, Value_Number, Inferred, "defaultData");

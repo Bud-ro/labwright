@@ -360,6 +360,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x222, .f64, .inferred, "stdNumInc"),
     attribute(.attribute, 0x231, .flattened, .confirmed, "propItemName"),
     attribute(.attribute, 0x232, .number, .inferred, "propItemCode"),
+    attribute(.attribute, 0x23a, .unknown, .inferred, "dotNetTypeName"),
     attribute(.attribute, 0x254, .@"enum", .inferred, "selectDefaultCase"),
     attribute(.attribute, 0x255, .@"enum", .inferred, "selectNRightType"),
     attribute(.attribute, 0x25a, .number, .inferred, "defaultData"),

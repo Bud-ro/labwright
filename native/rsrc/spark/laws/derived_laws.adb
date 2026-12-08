@@ -983,6 +983,38 @@ package body Derived_Laws is
       end if;
    end Xcontrol_Variants;
 
+   Dotnet_Type_Name       : constant := 16#23a#;
+   Invoke_Parameter_Class : constant := 16#112#;
+   Assembly_Version       : constant String := ", Version=";
+
+   function Is_Type_Name (T : String) return Boolean is
+     (T'Length >= 2 and then Character'Pos (T (T'Last)) = 0
+      and then (for all I in T'First .. T'Last - 1 => Character'Pos (T (I)) in 16#20# .. 16#7e#)
+      and then (for some I in T'First .. T'Last - Assembly_Version'Length + 1 =>
+                  T (I .. I + Assembly_Version'Length - 1) = Assembly_Version));
+
+   procedure Dotnet_Type_Names (C : in out Context) is
+      Nr    : U32;
+      R     : constant Records.Row_Access := Records.Get (C, Nr);
+      Names : U32 := 0;
+      Owned : U32;
+   begin
+      for I in 0 .. Last (Nr) loop
+         if Is_Bytes_Attribute (R (I), Dotnet_Type_Name) then
+            Names := Names + 1;
+            if not Is_Type_Name (Text (C, (First => R (I).Value, Len => R (I).Extent))) then
+               Fail (C, T_Record, U32 (I), R (I).Extent'Image
+                     & " bytes that are no assembly-qualified type name ended by one zero byte");
+            end if;
+            Tally (C, Dotnet_Type_Name);
+         end if;
+      end loop;
+      Owned := Owned_Bytes_Attributes (C, Heap_Diagram, Invoke_Parameter_Class, Dotnet_Type_Name);
+      if Owned /= Names then
+         Fail (C, T_Record, None, Owned'Image & " of" & Names'Image & " records 0x23a lie in a diagram object of class 0x112");
+      end if;
+   end Dotnet_Type_Names;
+
    procedure Heap_Type_Indices_In_Run (C : in out Context) is
       Nh     : U32;
       H      : constant Heap_Type_Rows.Row_Access := Heap_Type_Rows.Get (C, Nh);
@@ -1580,13 +1612,13 @@ package body Derived_Laws is
        Statement => S ("the number of records whose id the catalogue lacks for its id space equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
        Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=109012;ids_opcode=2071;ids_reference=59977;ids_list=4693575"),
+       Pins => S ("ids_attribute=108817;ids_opcode=2071;ids_reference=59977;ids_list=4693575"),
        others => <>),
       (Name => S ("uncatalogued_record_ids"),
        Statement => S ("the number of distinct ids the catalogue lacks, by id space, equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
        Finish => Uncatalogued_Record_Ids_Finish'Access, Key => Enum_Key, Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=177;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
+       Pins => S ("ids_attribute=176;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
       (Name => S ("colour_records_rgb"),
        Statement => S ("the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
@@ -1645,6 +1677,10 @@ package body Derived_Laws is
        Statement => S ("every bytes record of attribute 0x17c is a record of a panel object of class 0x102 of its own and begins as a flattened variant: a version word, a u32 count of types, that many types each led by a u16 length of at least 4, and a top-level list of one type, the last, as a u16 1 and a u16 count - 1; those of each type count equal the pinned table"),
        Needs => Tables ([T_Record, T_Object]), Check => Xcontrol_Variants'Access,
        Pins => S ("4=1;5=2;6=2;7=2;8=1;10=2;11=1;15=2;22=2;35=3;45=1"), others => <>),
+      (Name => S ("dotnet_type_names"),
+       Statement => S ("every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table"),
+       Needs => Tables ([T_Record, T_Object]), Check => Dotnet_Type_Names'Access, Key => Hex_Key, Pins => S ("0x23a=195"),
+       others => <>),
       (Name => S ("c_heap_streams_frame"),
        Statement => S ("the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it"),
        Needs => Tables ([T_C_Heap]), Check => C_Heap_Streams_Frame'Access, others => <>),
