@@ -713,6 +713,7 @@ package body Lw.Catalogue is
       Attribute (Attribute_Space, 16#106#, Value_Number, Inferred, "shortCount");
       Attribute (Attribute_Space, 16#114#, Value_Number, Confirmed, "stamp");
       Attribute (Attribute_Space, 16#115#, Value_Number, Inferred, "signalState");
+      Attribute (Attribute_Space, 16#117#, Value_Unknown, Shape_Only, "oleCompoundFile");
       Attribute (Attribute_Space, 16#119#, Value_Color, Inferred, "structColor");
       Attribute (Attribute_Space, 16#120#, Value_Number, Inferred, "tableFlags");
       Attribute (Attribute_Space, 16#127#, Value_Number, Shape_Only, "tdOffset");

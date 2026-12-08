@@ -158,6 +158,36 @@ fn ringValueListsInRings(ctx: *Ctx) void {
     if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x1ea lie in an enum or ring", .{ owned, lists });
 }
 
+const ole_compound_file = 0x117;
+const ole_signature = [_]u8{ 0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1 };
+const ole_sector = 512;
+const automation_refnum_class = 0xaf;
+
+fn isOleCompoundFile(r: law.rows.Record) bool {
+    return r.shape == c.LW_RECORD_BYTES and law.isAttribute(r, ole_compound_file);
+}
+
+fn oleCompoundFiles(ctx: *Ctx) void {
+    const records = ctx.rows(.record);
+    var files: u32 = 0;
+    for (records, 0..) |r, k| {
+        if (!isOleCompoundFile(r)) continue;
+        files += 1;
+        const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
+        if (b.len % ole_sector != 0 or !std.mem.startsWith(u8, b, &ole_signature)) ctx.fail(.record, @intCast(k), "{d} bytes that are no compound file", .{r.extent});
+        ctx.count(r.extent, 1);
+    }
+    var owned: u32 = 0;
+    for (ctx.rows(.object)) |o| {
+        if (o.heap != c.LW_HEAP_PANEL or o.class_code != automation_refnum_class) continue;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (isOleCompoundFile(records[k])) owned += 1;
+        }
+    }
+    if (owned != files) ctx.fail(.record, law.none, "{d} of {d} records 0x117 lie in a panel object of class 0xaf", .{ owned, files });
+}
+
 const c_stream = struct {
     const number_first = 0x04;
     const number_last = 0x06;
@@ -314,6 +344,10 @@ fn heapTypeIndicesInRun(ctx: *Ctx) void {
 pub const laws = [_]law.Law{
     .{ .name = "eight_byte_list_entries", .statement = "every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes", .needs = &.{.record}, .check = eightByteListEntries },
     .{ .name = "ring_value_lists_in_rings", .statement = "every list 0x1ea is a record of an enum or ring object of its own", .needs = &.{ .record, .object }, .check = ringValueListsInRings },
+    .{ .name = "ole_compound_files", .statement = "every bytes record of attribute 0x117 is a compound file, its signature D0 CF 11 E0 A1 B1 1A E1 and a whole number of 512-byte sectors, and a record of a panel object of class 0xaf of its own; those of each length equal the pinned table", .needs = &.{ .record, .object }, .check = oleCompoundFiles, .pins = &.{
+        .{ .key = "2560", .count = 2 },
+        .{ .key = "3584", .count = 2 },
+    } },
     .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it", .needs = &.{.c_heap}, .check = cHeapStreamsFrame },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per item tagged 0xfd and four per record of no value bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{.c_heap}, .check = cHeapValuesCounted },
     .{ .name = "heaps_framed_to_end", .statement = "every heap is framed into records to its last byte", .needs = &.{.heap}, .check = heapsFramedToEnd },
@@ -350,13 +384,13 @@ pub const laws = [_]law.Law{
         .{ .key = "item_number_fa", .count = 19386 },
     } },
     .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 109035 },
+        .{ .key = "ids_attribute", .count = 109031 },
         .{ .key = "ids_opcode", .count = 2071 },
         .{ .key = "ids_reference", .count = 59977 },
         .{ .key = "ids_list", .count = 4693575 },
     } },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
-        .{ .key = "ids_attribute", .count = 179 },
+        .{ .key = "ids_attribute", .count = 178 },
         .{ .key = "ids_opcode", .count = 15 },
         .{ .key = "ids_reference", .count = 37 },
         .{ .key = "ids_list", .count = 97 },

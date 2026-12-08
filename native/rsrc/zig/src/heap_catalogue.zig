@@ -323,6 +323,7 @@ pub const attribute_entries = [_]pool.Entry(rows.Attribute){
     attribute(.attribute, 0x106, .number, .inferred, "shortCount"),
     attribute(.attribute, 0x114, .number, .confirmed, "stamp"),
     attribute(.attribute, 0x115, .number, .inferred, "signalState"),
+    attribute(.attribute, 0x117, .unknown, .shape_only, "oleCompoundFile"),
     attribute(.attribute, 0x119, .color, .inferred, "structColor"),
     attribute(.attribute, 0x120, .number, .inferred, "tableFlags"),
     attribute(.attribute, 0x127, .number, .shape_only, "tdOffset"),

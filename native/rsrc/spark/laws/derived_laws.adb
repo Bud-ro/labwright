@@ -82,6 +82,7 @@ package body Derived_Laws is
    Shape_Other      : constant := 13;
    Unnamed          : constant := 0;
    Heap_Diagram     : constant := 0;
+   Heap_Panel       : constant := 1;
    Heap_Types_Compact : constant := 0;
    Node_Kind_Xnode  : constant := 8;
    Label_Hidden     : constant := 1;
@@ -859,6 +860,56 @@ package body Derived_Laws is
       end if;
    end Ring_Value_Lists_In_Rings;
 
+   Ole_Compound_File       : constant := 16#117#;
+   Ole_Signature           : constant String :=
+     Character'Val (16#D0#) & Character'Val (16#CF#) & Character'Val (16#11#) & Character'Val (16#E0#)
+     & Character'Val (16#A1#) & Character'Val (16#B1#) & Character'Val (16#1A#) & Character'Val (16#E1#);
+   Ole_Sector              : constant := 512;
+   Automation_Refnum_Class : constant := 16#af#;
+
+   function Is_Ole_Compound_File (R : Record_Row) return Boolean is
+     (R.Shape = Code (Counted) and then Is_Attribute (R, Ole_Compound_File));
+
+   procedure Ole_Compound_Files (C : in out Context) is
+      N     : U32;
+      O     : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr    : U32;
+      R     : constant Records.Row_Access := Records.Get (C, Nr);
+      It    : Own_Records;
+      K     : U32;
+      Files : U32 := 0;
+      Owned : U32 := 0;
+   begin
+      for I in 0 .. Last (Nr) loop
+         if Is_Ole_Compound_File (R (I)) then
+            Files := Files + 1;
+            declare
+               T : constant String := Text (C, (First => R (I).Value, Len => R (I).Extent));
+            begin
+               if T'Length mod Ole_Sector /= 0 or else T'Length < Ole_Signature'Length
+                 or else T (T'First .. T'First + Ole_Signature'Length - 1) /= Ole_Signature
+               then
+                  Fail (C, T_Record, U32 (I), R (I).Extent'Image & " bytes that are no compound file");
+               end if;
+            end;
+            Tally (C, U64 (R (I).Extent));
+         end if;
+      end loop;
+      for I in 0 .. Last (N) loop
+         if O (I).Heap = Heap_Panel and then O (I).Class_Code = Automation_Refnum_Class then
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if Is_Ole_Compound_File (R (Row_Index (K))) then
+                  Owned := Owned + 1;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      if Owned /= Files then
+         Fail (C, T_Record, None, Owned'Image & " of" & Files'Image & " records 0x117 lie in a panel object of class 0xaf");
+      end if;
+   end Ole_Compound_Files;
+
    procedure Heap_Type_Indices_In_Run (C : in out Context) is
       Nh     : U32;
       H      : constant Heap_Type_Rows.Row_Access := Heap_Type_Rows.Get (C, Nh);
@@ -1132,7 +1183,6 @@ package body Derived_Laws is
    Name_Part      : constant := 0;
    Path_Part      : constant := 1;
    Relative_Base  : constant := 1;
-   Heap_Panel     : constant := 1;
 
    procedure Type_Views_Resolve (C : in out Context) is
       Nt, Nv, Nm : U32;
@@ -1457,13 +1507,13 @@ package body Derived_Laws is
        Statement => S ("the number of records whose id the catalogue lacks for its id space equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
        Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=109035;ids_opcode=2071;ids_reference=59977;ids_list=4693575"),
+       Pins => S ("ids_attribute=109031;ids_opcode=2071;ids_reference=59977;ids_list=4693575"),
        others => <>),
       (Name => S ("uncatalogued_record_ids"),
        Statement => S ("the number of distinct ids the catalogue lacks, by id space, equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
        Finish => Uncatalogued_Record_Ids_Finish'Access, Key => Enum_Key, Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=179;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
+       Pins => S ("ids_attribute=178;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
       (Name => S ("colour_records_rgb"),
        Statement => S ("the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
@@ -1514,6 +1564,10 @@ package body Derived_Laws is
       (Name => S ("ring_value_lists_in_rings"),
        Statement => S ("every list 0x1ea is a record of an enum or ring object of its own"),
        Needs => Tables ([T_Record, T_Object]), Check => Ring_Value_Lists_In_Rings'Access, others => <>),
+      (Name => S ("ole_compound_files"),
+       Statement => S ("every bytes record of attribute 0x117 is a compound file, its signature D0 CF 11 E0 A1 B1 1A E1 and a whole number of 512-byte sectors, and a record of a panel object of class 0xaf of its own; those of each length equal the pinned table"),
+       Needs => Tables ([T_Record, T_Object]), Check => Ole_Compound_Files'Access, Pins => S ("2560=2;3584=2"),
+       others => <>),
       (Name => S ("c_heap_streams_frame"),
        Statement => S ("the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it"),
        Needs => Tables ([T_C_Heap]), Check => C_Heap_Streams_Frame'Access, others => <>),
