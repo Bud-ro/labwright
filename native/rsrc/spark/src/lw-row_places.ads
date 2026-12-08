@@ -74,6 +74,9 @@ is
       F_Unknown20, F_Unknown24, F_Unknown28, F_Unknown32, F_Unknown44, F_Unknown48, F_Unknown52, F_Unknown56,
       F_Unknown60, F_Unknown64, F_Unknown68, F_Runs);
    type C_Heap_Field is (F_Section, F_Stream, F_Values);
+   type Directory_Field is (F_Section, F_Unknown0, F_Version, F_Unknown12, F_Unknown16, F_Entries);
+   type Directory_Entry_Field is
+     (F_Id, F_Kind, F_Version, F_Unknown12, F_Unknown16, F_Unknown20, F_Unknown24, F_Unknown28, F_Name);
 
    function Word_Slot (F : Word_Field) return Natural is (Word_Field'Pos (F));
    function Text_Slot (F : Text_Field) return Natural is (Text_Field'Pos (F));
@@ -110,6 +113,8 @@ is
    function Metafile_Record_Slot (F : Metafile_Record_Field) return Natural is (Metafile_Record_Field'Pos (F));
    function Text_Record_Slot (F : Text_Record_Field) return Natural is (Text_Record_Field'Pos (F));
    function C_Heap_Slot (F : C_Heap_Field) return Natural is (C_Heap_Field'Pos (F));
+   function Directory_Slot (F : Directory_Field) return Natural is (Directory_Field'Pos (F));
+   function Directory_Entry_Slot (F : Directory_Entry_Field) return Natural is (Directory_Entry_Field'Pos (F));
 
    type Place is record
       Offset : Big;

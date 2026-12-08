@@ -28,6 +28,7 @@ is
    Code_Words_Flag    : constant U32 := 16#100#;
    Code_List_Close    : constant U32 := 1;
    Code_Counted       : constant U32 := 1;
+   Directory_Magic    : constant U32 := 16#6164_6972#;
 
    type Code_Architecture is (I386, M386, Wx64, Mx64, Am64);
 
@@ -110,7 +111,7 @@ is
       Save_Record, Save_Words, Save_Guid, Save_Guid_Byte, Save_Guid_Words, Save_Digest, Save_Other, History, Font_Head, Icon_Image, Image_Short, Image_Long, Image_Gap, Image_Padded_Gap, Png_Head,
       Mng_Head, Code_Head, Code_Words, Code_Region_Bytes, Code_Import_Head, Code_Fixup, Print, Metafile_Head, Text_Record, Element_Pascal, Element_Counted, Element_Word,
       Element_Half, Element_Little, Element_Font, Element_Record, Element_Scope_Word, Element_Scope_Close, Element_Byte,
-      Element_Little_Word, Tail_Rest);
+      Element_Little_Word, Directory_Head, Element_Directory_Entry, Tail_Rest);
 
    function Of_Element (E : Element_Kind) return Layout is
      (case E is

@@ -423,7 +423,7 @@ static void *fitted(vec *v, size_t size) {
   return out;
 }
 
-enum { STORED_FIRST = LW_T_DATA_SPACE, STORED_COUNT = LW_T_C_HEAP - LW_T_DATA_SPACE + 1, WHERE_FIELDS = 3 };
+enum { STORED_FIRST = LW_T_DATA_SPACE, STORED_COUNT = LW_T_DIRECTORY_ENTRY - LW_T_DATA_SPACE + 1, WHERE_FIELDS = 3 };
 
 typedef struct store {
   uint8_t *bytes;

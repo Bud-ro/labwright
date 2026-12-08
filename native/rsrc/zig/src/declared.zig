@@ -37,6 +37,7 @@ const path_magic = "PTH0";
 const png_signature = "\x89PNG\r\n\x1a\n";
 const mng_signature = "\x8aMNG\r\n\x1a\n";
 const emf_signature = " EMF";
+const directory_magic = "adir";
 
 const image = struct {
     const header_len = 16;
@@ -301,6 +302,9 @@ const layouts = struct {
         ints(.be16, &.{ "top", "left", "bottom", "right" }) ++
         ints(.be32, &.{ "unknown20", "unknown24", "unknown28", "unknown32", "zero36", "background", "unknown44", "unknown48", "unknown52", "unknown56", "unknown60", "unknown64", "unknown68" }) ++
         [_]Field{many(.text, "runs", .{ .counter = .until_end }, counted_text)});
+    const directory: Layout = &.{ int(.be32, "unknown0"), magic(directory_magic), int(.be32, "version"), int(.be32, "unknown12"), int(.be32, "unknown16") };
+    const directory_entry: Layout = &(ints(.be32, &.{ "id", "kind", "version", "unknown12", "unknown16", "unknown20", "unknown24", "unknown28" }) ++
+        [_]Field{pascal("name")});
 };
 
 fn marksFields(t: Table) bool {
@@ -518,6 +522,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
         tagOf("WEMF") => try metafileDecode(b, &r, section),
         tagOf("TRec") => try head(b, &r, .text_record, blank(.text_record, section, 0), layouts.text_record),
         tagOf("BDHc"), tagOf("FPHc") => try cHeapDecode(b, &r, section),
+        tagOf("ADir") => try directoryDecode(b, &r, section),
         else => null,
     };
 }
@@ -555,6 +560,22 @@ fn cHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
     r.at = table.at;
     _ = try r.int(.be32);
     return .{ .table = .c_heap, .row = try push(&b.c_heap, row) };
+}
+
+fn directoryDecode(b: *Builder, r: *R, section: u32) Error!Head {
+    var row = blank(.directory, section, 0);
+    try read(layouts.directory, r, b, &row);
+    row.entries_count = try r.int(.be32);
+    if (row.entries_count > r.d.len) return error.Fault;
+    row.entries_first = @intCast(b.directory_entry.items.len);
+    for (0..row.entries_count) |_| {
+        var e = std.mem.zeroes(rows.DirectoryEntry);
+        try read(layouts.directory_entry, r, b, &e);
+        try r.zeros(code.padding(r.at));
+        try b.directory_entry.append(gpa, e);
+    }
+    if (r.at != r.d.len) return error.Fault;
+    return .{ .table = .directory, .row = try push(&b.directory, row) };
 }
 
 fn scopes(b: *Builder, r: *R, section: u32) Error!Head {
@@ -1156,7 +1177,7 @@ const W = struct {
     }
 };
 
-pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record, .c_heap };
+pub const heads = [_]Table{ .text_block, .number_block, .digest, .version, .save_record, .history, .font_table, .type_ref, .icon, .image, .picture, .code, .tag_store, .variant, .print, .metafile, .text_record, .c_heap, .directory };
 
 pub fn encode(tb: *const typed.Tables, table: Table, at: u32, out: *Out) error{ OutOfMemory, Invalid }!void {
     const w: W = .{ .out = out, .tb = tb };
@@ -1175,6 +1196,14 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
                 try w.element(.word, half_word, x, i);
             }
             try w.int(.be32, half * vs.len);
+        },
+        .directory => {
+            try w.write(t, layouts.directory, row, at);
+            try w.int(.be32, row.entries_count);
+            for (try w.slice(.directory_entry, row.entries_first, row.entries_count), row.entries_first..) |x, i| {
+                try w.element(.directory_entry, layouts.directory_entry, x, i);
+                try w.out.appendNTimes(gpa, 0, code.padding(w.out.at()));
+            }
         },
         .text_block => {
             _ = try w.slice(.text, row.texts_first, row.texts_count);

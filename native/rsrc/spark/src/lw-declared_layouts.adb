@@ -198,6 +198,16 @@ package body Lw.Declared_Layouts is
         when Element_Scope_Close => Pack ([Int (Byte, Number_Record_Slot (F_Byte))]),
         when Element_Byte => Pack ([Int (Byte, Word_Slot (F_Value))]),
         when Element_Little_Word => Pack ([Int (Le32, Word_Slot (F_Value))]),
+        when Directory_Head =>
+          Pack ([Int (Be32, Directory_Slot (F_Unknown0)), Magic_Of (Directory_Magic),
+                 Int (Be32, Directory_Slot (F_Version)), Int (Be32, Directory_Slot (F_Unknown12)),
+                 Int (Be32, Directory_Slot (F_Unknown16))]),
+        when Element_Directory_Entry =>
+          Pack ([Int (Be32, Directory_Entry_Slot (F_Id)), Int (Be32, Directory_Entry_Slot (F_Kind)),
+                 Int (Be32, Directory_Entry_Slot (F_Version)), Int (Be32, Directory_Entry_Slot (F_Unknown12)),
+                 Int (Be32, Directory_Entry_Slot (F_Unknown16)), Int (Be32, Directory_Entry_Slot (F_Unknown20)),
+                 Int (Be32, Directory_Entry_Slot (F_Unknown24)), Int (Be32, Directory_Entry_Slot (F_Unknown28)),
+                 Pascal_Of (Directory_Entry_Slot (F_Name))]),
         when Tail_Rest => Pack ([]));
    end Fields;
 

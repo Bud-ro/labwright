@@ -249,6 +249,49 @@ package body Lw.Declared_Decode is
       Push (Store, Where, T_C_Heap, Image, Row, Result);
    end C_Heap;
 
+   procedure Directory
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
+   with
+     Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
+       and then Fits_Out (Words, Texts, F),
+     Post => Fits_Out (Words, Texts, F)
+   is
+      R     : Reader := (Lo => Lo, Len => Len, At_Pos => 0, Ok => True, Room => True);
+      Image : Row_Image := Blank_Of (T_Directory, Section, 0);
+      First : constant Big := Count (Where, T_Directory_Entry);
+      N     : U32;
+      Elem  : Row_Image;
+   begin
+      Row := 0;
+      Read (Directory_Head, T_Directory, Pool, R, Image, Words, Texts, Store, Where, F);
+      Get_Int (Pool, R, Be32, N);
+      if R.Ok and then Big (N) > Len then
+         R.Ok := False;
+      end if;
+      for K in 1 .. Big (N) loop
+         pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len
+                                and then Fits_Out (Words, Texts, F));
+         exit when not R.Ok;
+         Elem := Blank;
+         Read (Element_Directory_Entry, T_Directory_Entry, Pool, R, Elem, Words, Texts, Store, Where, F);
+         if R.Ok then
+            Skip_Zeros (Pool, R, (Word - R.At_Pos mod Word) mod Word);
+         end if;
+         if R.Ok then
+            Add (T_Directory_Entry, Elem, Words, Texts, Store, Where, F, R);
+         end if;
+      end loop;
+      Result := Settle (R);
+      if Result = Decoded and then R.At_Pos /= Len then
+         Result := Faulted;
+      end if;
+      if Result = Decoded then
+         Set_Rows (Image, T_Directory, Directory_Slot (F_Entries), First, Big (N));
+         Push (Store, Where, T_Directory, Image, Row, Result);
+      end if;
+   end Directory;
+
    procedure Scopes
      (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
       Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
@@ -1490,7 +1533,8 @@ package body Lw.Declared_Decode is
 
    type Route is
      (Unknown, Described, Bookmarks_Route, Scopes_Route, Paths_Route, Font_Route, Type_Ref_Route, Icon_Route,
-      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route, Code_Route, Save_Route, C_Heap_Route);
+      Image_Route, Picture_Route, Tag_Store_Route, Variant_Route, Metafile_Route, Code_Route, Save_Route, C_Heap_Route,
+      Directory_Route);
 
    type Plan is record
       Way      : Route;
@@ -1567,6 +1611,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Wemf then (Metafile_Route, T_Metafile, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Trec then (Described, T_Text_Record, Text_Record, 0, No_Preset, 0)
       elsif Tag = Bdhc or else Tag = Fphc then (C_Heap_Route, T_C_Heap, Tail_Rest, 0, No_Preset, 0)
+      elsif Tag = Adir then (Directory_Route, T_Directory, Tail_Rest, 0, No_Preset, 0)
       else (Unknown, T_Text_Block, Tail_Rest, 0, No_Preset, 0));
    end Plan_Of;
 
@@ -1653,6 +1698,8 @@ package body Lw.Declared_Decode is
             Save_Section (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
          when C_Heap_Route =>
             C_Heap (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
+         when Directory_Route =>
+            Directory (Pool, Lo, Len, Section, Words, Texts, Store, Where, F, Row, Result);
       end case;
    end Decode;
 

@@ -274,6 +274,7 @@ package body Lw.Catalogue is
 
    begin
       Used := Big (Counts (Pool_Slot));
+      Tag ("ADir", T_Directory, "Library directory: per member, its section id, kind, version and name");
       Tag ("BDEx", T_Number_Block, "One zero word per block-diagram link entry");
       Tag ("BDHP", T_Opaque, "Block-diagram heap in the P encoding");
       Tag ("BDHT", T_Opaque, "Listed by the LabVIEW wiki");

@@ -24,6 +24,7 @@ package body Lw.Declared is
    List_Head   : constant := 8;
    Fixup_Size  : constant := 12;
    Link_Head   : constant := 6;
+   Directory_Entry_Size : constant := 36;
 
    function Texty (Tag : U32) return Boolean is
      (Tag = Titl or else Tag = Strg or else Tag = Hlpt or else Tag = Hlpp or else Tag = Dllp or else Tag = Menu_Path
@@ -158,6 +159,8 @@ package body Lw.Declared is
                More (T_Word, Len / Word_Len + 1);
             elsif Tag = Bdhc or else Tag = Fphc then
                More (T_Word, Len / Half + 1);
+            elsif Tag = Adir then
+               More (T_Directory_Entry, Len / Directory_Entry_Size + 1);
             end if;
          end if;
       end loop;

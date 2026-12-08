@@ -54,6 +54,8 @@ pub const Table = enum(u16) {
     metafile_record,
     text_record,
     c_heap,
+    directory,
+    directory_entry,
     fault,
     object,
     reference,
@@ -158,6 +160,8 @@ pub const Table = enum(u16) {
             .metafile_record => MetafileRecord,
             .text_record => TextRecord,
             .c_heap => CHeap,
+            .directory => Directory,
+            .directory_entry => DirectoryEntry,
 
             .fault => Fault,
             .object => Object,
@@ -289,6 +293,8 @@ pub const Metafile = extern struct { section: u32, bounds_left: i32, bounds_top:
 pub const MetafileRecord = extern struct { type: u32, parameters: Span, words_first: u32, words_count: u32, bitmap_info: Span, bits: Span, windows_metafile: Span };
 pub const TextRecord = extern struct { section: u32, unknown8: u32, background: u32, zero36: u32, top: i16, left: i16, bottom: i16, right: i16, unknown0: u32, unknown4: u32, unknown20: u32, unknown24: u32, unknown28: u32, unknown32: u32, unknown44: u32, unknown48: u32, unknown52: u32, unknown56: u32, unknown60: u32, unknown64: u32, unknown68: u32, runs_first: u32, runs_count: u32 };
 pub const CHeap = extern struct { section: u32, stream: Span, values_first: u32, values_count: u32 };
+pub const Directory = extern struct { section: u32, unknown0: u32, version: u32, unknown12: u32, unknown16: u32, entries_first: u32, entries_count: u32 };
+pub const DirectoryEntry = extern struct { id: u32, kind: u32, version: u32, unknown12: u32, unknown16: u32, unknown20: u32, unknown24: u32, unknown28: u32, name: Span };
 pub const Fault = extern struct { section: u32, at: u32, reason: u32 };
 pub const Object = extern struct { oid: u32, record: u32, parent: u32, end: u32, class_code: u16, heap: u8, role: u8, flags: u32, bounds: [4]i32, has_bounds: u16, depth: u16, carries: u8, carries_basis: u8, holds_terminals: u16, label: Span, short_text: u32, type: u32, colors: [4]u32 };
 pub const Reference = extern struct { owner: u32, record: u32, target_oid: u32, target: u32, kind: u32 };

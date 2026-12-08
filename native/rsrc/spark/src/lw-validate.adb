@@ -146,7 +146,7 @@ package body Lw.Validate is
          elsif S.Body_Table = Code (T_Type_Pool) or else S.Body_Table = Code (T_Type_Map)
            or else S.Body_Table = Code (T_Heap_Types) or else S.Body_Table = Code (T_Link_List)
            or else S.Body_Table = Code (T_Data_Space)
-           or else (S.Body_Table in Code (T_Text_Block) .. Code (T_C_Heap)
+           or else (S.Body_Table in Code (T_Text_Block) .. Code (T_Directory)
                     and then S.Body_Table /= Code (T_Number_Record) and then S.Body_Table /= Code (T_Font)
                     and then S.Body_Table /= Code (T_Picture_Chunk) and then S.Body_Table /= Code (T_Code_Region)
                     and then S.Body_Table /= Code (T_Code_Import) and then S.Body_Table /= Code (T_Code_Fixup)

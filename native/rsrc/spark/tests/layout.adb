@@ -222,6 +222,8 @@ procedure Layout is
    procedure Metafile_Record_Names is new Names_Match (Metafile_Record_Field, Table_Id'Pos (T_Metafile_Record));
    procedure Text_Record_Names is new Names_Match (Text_Record_Field, Table_Id'Pos (T_Text_Record));
    procedure C_Heap_Names is new Names_Match (C_Heap_Field, Table_Id'Pos (T_C_Heap));
+   procedure Directory_Names is new Names_Match (Directory_Field, Table_Id'Pos (T_Directory));
+   procedure Directory_Entry_Names is new Names_Match (Directory_Entry_Field, Table_Id'Pos (T_Directory_Entry));
 
    Of_Undecoded : constant := 13;
    Of_Rows      : constant := 16;
@@ -368,6 +370,8 @@ begin
    Metafile_Record_Names ("metafile_record");
    Text_Record_Names ("text_record");
    C_Heap_Names ("c_heap");
+   Directory_Names ("directory");
+   Directory_Entry_Names ("directory_entry");
    Size (T_Text_Block, Text_Block_Row'Size);
    Size (T_Number_Block, Number_Block_Row'Size);
    Size (T_Number_Record, Number_Record_Row'Size);
@@ -396,6 +400,8 @@ begin
    Size (T_Metafile_Record, Metafile_Record_Row'Size);
    Size (T_Text_Record, Text_Record_Row'Size);
    Size (T_C_Heap, C_Heap_Row'Size);
+   Size (T_Directory, Directory_Row'Size);
+   Size (T_Directory_Entry, Directory_Entry_Row'Size);
    Size (T_Object, Object_Row'Size);
    Size (T_Reference, Reference_Row'Size);
    Size (T_Node, Node_Row'Size);
@@ -435,7 +441,7 @@ begin
    for T in Lw.Store.Stored loop
       Coverage_Matches (T);
    end loop;
-   for T in Table_Id range T_Word .. T_C_Heap loop
+   for T in Table_Id range T_Word .. T_Directory_Entry loop
       declare
          Info : constant Info_Access := Describe (unsigned_short (Header_Code (T)));
          Ps   : constant Lw.Row_Places.Place_Desc := Lw.Row_Places.Places (T);

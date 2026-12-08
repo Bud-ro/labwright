@@ -269,6 +269,8 @@ enum {
   LW_T_METAFILE_RECORD, /* lw_metafile_record the records of a metafile after its header */
   LW_T_TEXT_RECORD,   /* lw_text_record   one per TRec section */
   LW_T_C_HEAP,        /* lw_c_heap        one per BDHc or FPHc section */
+  LW_T_DIRECTORY,     /* lw_directory     one per ADir section */
+  LW_T_DIRECTORY_ENTRY, /* lw_directory_entry the entries of a directory */
 
   /* DERIVED */
   LW_T_FAULT,         /* lw_fault         what could not be decoded, and why */
@@ -1227,6 +1229,32 @@ typedef struct lw_c_heap {
   uint32_t values_first;  /* rows of LW_T_WORD: the values of the table, in order */
   uint32_t values_count;
 } lw_c_heap;
+
+/* A library's directory, an ADir section: big-endian u32 words, the second the characters adir,
+ * then a big-endian u32 count and that many entries. */
+typedef struct lw_directory {
+  uint32_t section;       /* row of LW_T_SECTION */
+  uint32_t unknown0;      /* the word at offset 0, whose role is not known */
+  uint32_t version;       /* the word after adir: the directory's format */
+  uint32_t unknown12;     /* the words at offsets 12 and 16, whose roles are not known */
+  uint32_t unknown16;
+  uint32_t entries_first; /* rows of LW_T_DIRECTORY_ENTRY */
+  uint32_t entries_count;
+} lw_directory;
+
+/* One entry of a directory: eight big-endian u32 words and a Pascal string, then zero bytes to a
+ * multiple of four bytes from the start of the section. */
+typedef struct lw_directory_entry {
+  uint32_t id;            /* the id of the UCRF section that holds the member it names */
+  uint32_t kind;          /* fourcc: the member's kind, as lw_file.kind gives it for a member that is a file */
+  uint32_t version;       /* a version in the form of lw_version.version */
+  uint32_t unknown12;     /* the words at offsets 12 to 28, whose roles are not known */
+  uint32_t unknown16;
+  uint32_t unknown20;
+  uint32_t unknown24;
+  uint32_t unknown28;
+  lw_span name;           /* text, platform code page: the member's name, as its UCRF section is named */
+} lw_directory_entry;
 
 /* ==== end of STORED: declared sections =================================================== */
 

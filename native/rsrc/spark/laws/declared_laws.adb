@@ -1152,6 +1152,105 @@ package body Declared_Laws is
       end loop;
    end Vims_Pairs;
 
+   package Directories is new Rows_Of (Directory_Row, T_Directory);
+   package Directory_Entries is new Rows_Of (Directory_Entry_Row, T_Directory_Entry);
+   package Version_Rows is new Rows_Of (Version_Row, T_Version);
+
+   Directory_Version : constant := 2;
+   Major_Shift       : constant := 2 ** 24;
+
+   function Member_Of (S : Sections.Row_Access; Ns : U32; Id : U32) return Row_Index'Base is
+   begin
+      for J in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (J).Tag = Fourcc ("UCRF") and then U32'Mod (S (J).Id) = Id then
+            return J;
+         end if;
+      end loop;
+      return -1;
+   end Member_Of;
+
+   procedure Member_Matches (C : in out Context; Section : Row_Index'Base; Row : U32; Ent : Directory_Entry_Row) is
+      Inner : aliased Doc;
+   begin
+      if Open (C.Document, unsigned (Section), Inner'Access) /= Ok then
+         return;
+      end if;
+      declare
+         Within     : constant Context := (C with delta Document => Inner);
+         Nf, Nm, Nv : U32;
+         F          : constant Files.Row_Access := Files.Get (Within, Nf);
+         Sm         : constant Summaries.Row_Access := Summaries.Get (Within, Nm);
+         V          : constant Version_Rows.Row_Access := Version_Rows.Get (Within, Nv);
+      begin
+         if Nf /= 0 and then F (0).Kind /= Ent.Kind then
+            Fail (C, T_Directory_Entry, Row, "kind " & Fourcc_Text (Ent.Kind) & ", the member's "
+                  & Fourcc_Text (F (0).Kind));
+         end if;
+         if Nm = 0 or else Sm (0).Version >= Nv then
+            Fail (C, T_Directory_Entry, Row, "a member without a version");
+         elsif V (Row_Index (Sm (0).Version)).Version / Major_Shift /= Ent.Version / Major_Shift then
+            Fail (C, T_Directory_Entry, Row, "version " & Hex (U64 (Ent.Version)) & ", the member's "
+                  & Hex (U64 (V (Row_Index (Sm (0).Version)).Version)));
+         end if;
+      end;
+   end Member_Matches;
+
+   procedure Directory_Members (C : in out Context) is
+      Ns, Nd, Ne : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      D          : constant Directories.Row_Access := Directories.Get (C, Nd);
+      E          : constant Directory_Entries.Row_Access := Directory_Entries.Get (C, Ne);
+      Members    : U32 := 0;
+      Dir        : Directory_Row;
+      Ent        : Directory_Entry_Row;
+      M          : Row_Index'Base;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("UCRF") then
+            Members := Members + 1;
+         end if;
+      end loop;
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("ADir") and then S (I).Body_Table /= Code (T_Directory) then
+            Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+         elsif S (I).Tag = Fourcc ("ADir") then
+            Dir := D (Row_Index (S (I).Head));
+            if Dir.Version /= Directory_Version or else Dir.Unknown0 /= 0 or else Dir.Unknown12 /= 0
+              or else Dir.Unknown16 /= 0
+            then
+               Fail (C, T_Directory, S (I).Head, "version" & Img (U64 (Dir.Version)) & ", words"
+                     & Img (U64 (Dir.Unknown0)) & Img (U64 (Dir.Unknown12)) & Img (U64 (Dir.Unknown16)));
+            end if;
+            if Dir.Entries_Count /= Members then
+               Fail (C, T_Directory, S (I).Head, Img (U64 (Dir.Entries_Count)) & " entries for" & Img (U64 (Members))
+                     & " UCRF sections");
+            end if;
+            for K in Row_Index'Base (Dir.Entries_First) .. Row_Index'Base (Dir.Entries_First + Dir.Entries_Count) - 1
+            loop
+               Ent := E (K);
+               if Ent.Unknown16 /= 0 or else Ent.Unknown20 /= 0
+                 or else Stage_Of (U64 (Ent.Version)) /= Stage_Byte (Release)
+               then
+                  Fail (C, T_Directory_Entry, U32 (K), "words" & Img (U64 (Ent.Unknown16)) & Img (U64 (Ent.Unknown20))
+                        & ", version " & Hex (U64 (Ent.Version)));
+               end if;
+               M := Member_Of (S, Ns, Ent.Id);
+               if M < 0 then
+                  Fail (C, T_Directory_Entry, U32 (K), "no UCRF section of id" & Img (U64 (Ent.Id)));
+               else
+                  if Text (C, Ent.Name) /= Text (C, S (M).Name) then
+                     Fail (C, T_Directory_Entry, U32 (K), "a name unlike that of UCRF section" & Img (U64 (Ent.Id)));
+                  end if;
+                  Tally (C, U64 (Ent.Kind));
+                  if S (M).Body_Table = Code (T_File) then
+                     Member_Matches (C, M, U32 (K), Ent);
+                  end if;
+               end if;
+            end loop;
+         end if;
+      end loop;
+   end Directory_Members;
+
    procedure Fprt_Rectangles (C : in out Context) is
       Ns, Nb, Nw : U32;
       S          : constant Sections.Row_Access := Sections.Get (C, Ns);
@@ -1269,8 +1368,6 @@ package body Declared_Laws is
    package Tag_Entries is new Rows_Of (Tag_Entry_Row, T_Tag_Entry);
    package Variant_Rows is new Rows_Of (Variant_Row, T_Variant);
    package Pool_Rows is new Rows_Of (Type_Pool_Row, T_Type_Pool);
-
-   Major_Shift : constant := 2 ** 24;
 
    type Variant_Version is (Other_Major, Saving_Major);
 

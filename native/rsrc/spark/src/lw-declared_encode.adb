@@ -826,6 +826,33 @@ package body Lw.Declared_Encode is
       Put_Int (Target, S, Be32, U32 (Half * N));
    end C_Heap;
 
+   procedure Directory
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
+   with
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
+   is
+      First       : constant Big := Rows_First (Image, T_Directory, Directory_Slot (F_Entries));
+      N           : constant Big := Rows_Count (Image, T_Directory, Directory_Slot (F_Entries));
+      Writing_0   : constant Boolean := S.Writing;
+      Recording_0 : constant Boolean := S.Recording;
+   begin
+      if not In_Range (First, N, Count (Where, T_Directory_Entry)) or else N > U32_Last then
+         S.Ok := False;
+         return;
+      end if;
+      Write (Directory_Head, T_Directory, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      Put_Int (Target, S, Be32, U32 (N));
+      for K in 0 .. N - 1 loop
+         pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
+         exit when not S.Ok;
+         Element (Element_Directory_Entry, T_Directory_Entry, First + K, Pool, Words, Texts, Store, Where, Base, Target,
+                  Marks, S);
+         Put_Zeros (Target, S, (Word - S.Pos mod Word) mod Word);
+      end loop;
+   end Directory;
+
    procedure Scopes
      (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
       Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
@@ -1076,6 +1103,8 @@ package body Lw.Declared_Encode is
             Write (Text_Record, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_C_Heap =>
             C_Heap (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+         when T_Directory =>
+            Directory (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when others =>
             S.Ok := False;
       end case;

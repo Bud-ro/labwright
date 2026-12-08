@@ -1423,6 +1423,8 @@ enum LwTable {
   metafileRecords(LwLayer.stored, 44),
   textRecords(LwLayer.stored, 84),
   cHeaps(LwLayer.stored, 20),
+  directories(LwLayer.stored, 28),
+  directoryEntries(LwLayer.stored, 40),
   faults(LwLayer.derived, 12),
   objects(LwLayer.derived, 80),
   references(LwLayer.derived, 20),
@@ -1616,6 +1618,13 @@ mixin _LwDocumentTables {
   /// One per BDHc or FPHc section.
   LwCHeapRows get cHeaps => _view(LwTable.cHeaps, LwCHeapRows.rowSize, LwCHeapRows._);
 
+  /// One per ADir section.
+  LwDirectoryRows get directories => _view(LwTable.directories, LwDirectoryRows.rowSize, LwDirectoryRows._);
+
+  /// One entry of a directory.
+  LwDirectoryEntryRows get directoryEntries =>
+      _view(LwTable.directoryEntries, LwDirectoryEntryRows.rowSize, LwDirectoryEntryRows._);
+
   /// What could not be decoded, and why.
   LwFaultRows get faults => _view(LwTable.faults, LwFaultRows.rowSize, LwFaultRows._);
 
@@ -1749,6 +1758,8 @@ mixin _LwDocumentTables {
     LwTable.metafileRecords => metafileRecords,
     LwTable.textRecords => textRecords,
     LwTable.cHeaps => cHeaps,
+    LwTable.directories => directories,
+    LwTable.directoryEntries => directoryEntries,
     LwTable.faults => faults,
     LwTable.objects => objects,
     LwTable.references => references,
@@ -8325,6 +8336,188 @@ final class LwCHeapBuilder extends LwCHeapRows {
 
   void setValuesFirst(int i, int value) => _u32[i * 5 + 3] = value;
   void setValuesCount(int i, int value) => _u32[i * 5 + 4] = value;
+}
+
+/// One per ADir section.
+final class LwDirectoryRows extends LwRows {
+  LwDirectoryRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 28;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.directories;
+  @override
+  List<String> get fieldNames => const ['section', 'unknown0', 'version', 'unknown12', 'unknown16', 'entries'];
+  LwDirectory operator [](int i) => LwDirectory._((this, i));
+  int section(int i) => _u32[i * 7];
+  int unknown0(int i) => _u32[i * 7 + 1];
+  int version(int i) => _u32[i * 7 + 2];
+  int unknown12(int i) => _u32[i * 7 + 3];
+  int unknown16(int i) => _u32[i * 7 + 4];
+  int entriesFirst(int i) => _u32[i * 7 + 5];
+  int entriesCount(int i) => _u32[i * 7 + 6];
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => section(i),
+    1 => unknown0(i),
+    2 => version(i),
+    3 => unknown12(i),
+    4 => unknown16(i),
+    5 => (entriesFirst(i), entriesCount(i)),
+    _ => throw RangeError.range(f, 0, 5, 'f'),
+  };
+}
+
+/// One row of [LwDirectoryRows].
+extension type const LwDirectory._((LwDirectoryRows, int) _r) {
+  LwDirectoryRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The section. Rows of [LwSectionRows].
+  int get section => _r.$1.section(_r.$2);
+  LwSection? get sectionRow {
+    final at = _r.$1.section(_r.$2);
+    return at == lwNone ? null : _r.$1.document!.sections[at];
+  }
+
+  /// The word at offset 0, role not known.
+  int get unknown0 => _r.$1.unknown0(_r.$2);
+
+  /// The format.
+  int get version => _r.$1.version(_r.$2);
+
+  /// The word at offset 12, role not known.
+  int get unknown12 => _r.$1.unknown12(_r.$2);
+
+  /// The word at offset 16, role not known.
+  int get unknown16 => _r.$1.unknown16(_r.$2);
+
+  /// Its entries. Rows of [LwDirectoryEntryRows].
+  int get entriesFirst => _r.$1.entriesFirst(_r.$2);
+  int get entriesCount => _r.$1.entriesCount(_r.$2);
+  LwDirectoryEntry entriesAt(int i) => _r.$1.document!.directoryEntries[entriesFirst + i];
+}
+
+/// Rows of [LwDirectoryRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwDirectoryBuilder extends LwDirectoryRows {
+  LwDirectoryBuilder(int length) : super._(null, _builderRows(length * LwDirectoryRows.rowSize));
+  factory LwDirectoryBuilder.of(LwDirectoryRows rows, {int? length}) {
+    final builder = LwDirectoryBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setSection(int i, int value) => _u32[i * 7] = value;
+  void setUnknown0(int i, int value) => _u32[i * 7 + 1] = value;
+  void setVersion(int i, int value) => _u32[i * 7 + 2] = value;
+  void setUnknown12(int i, int value) => _u32[i * 7 + 3] = value;
+  void setUnknown16(int i, int value) => _u32[i * 7 + 4] = value;
+  void setEntriesFirst(int i, int value) => _u32[i * 7 + 5] = value;
+  void setEntriesCount(int i, int value) => _u32[i * 7 + 6] = value;
+}
+
+/// One entry of a directory.
+final class LwDirectoryEntryRows extends LwRows {
+  LwDirectoryEntryRows._(RsrcDocument? document, _Rows rows)
+    : _u32 = _u32Of(rows.bytes),
+      super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
+  static const int rowSize = 40;
+  final Uint32List _u32;
+  @override
+  LwTable get tableId => LwTable.directoryEntries;
+  @override
+  List<String> get fieldNames => const [
+    'id',
+    'kind',
+    'version',
+    'unknown12',
+    'unknown16',
+    'unknown20',
+    'unknown24',
+    'unknown28',
+    'name',
+  ];
+  LwDirectoryEntry operator [](int i) => LwDirectoryEntry._((this, i));
+  int id(int i) => _u32[i * 10];
+  int kind(int i) => _u32[i * 10 + 1];
+  int version(int i) => _u32[i * 10 + 2];
+  int unknown12(int i) => _u32[i * 10 + 3];
+  int unknown16(int i) => _u32[i * 10 + 4];
+  int unknown20(int i) => _u32[i * 10 + 5];
+  int unknown24(int i) => _u32[i * 10 + 6];
+  int unknown28(int i) => _u32[i * 10 + 7];
+  LwSpan name(int i) => LwSpan(_u32[i * 10 + 8] << _wordBits | _u32[i * 10 + 9]);
+  @override
+  Object? field(int i, int f) => switch (f) {
+    0 => id(i),
+    1 => kind(i),
+    2 => version(i),
+    3 => unknown12(i),
+    4 => unknown16(i),
+    5 => unknown20(i),
+    6 => unknown24(i),
+    7 => unknown28(i),
+    8 => name(i),
+    _ => throw RangeError.range(f, 0, 8, 'f'),
+  };
+}
+
+/// One row of [LwDirectoryEntryRows].
+extension type const LwDirectoryEntry._((LwDirectoryEntryRows, int) _r) {
+  LwDirectoryEntryRows get rowTable => _r.$1;
+  int get rowIndex => _r.$2;
+
+  /// The id of the UCRF section of the member.
+  int get id => _r.$1.id(_r.$2);
+
+  /// The member's kind.
+  int get kind => _r.$1.kind(_r.$2);
+
+  /// A version as lw_version.version.
+  int get version => _r.$1.version(_r.$2);
+
+  /// The word at offset 12, role not known.
+  int get unknown12 => _r.$1.unknown12(_r.$2);
+
+  /// The word at offset 16, role not known.
+  int get unknown16 => _r.$1.unknown16(_r.$2);
+
+  /// The word at offset 20, role not known.
+  int get unknown20 => _r.$1.unknown20(_r.$2);
+
+  /// The word at offset 24, role not known.
+  int get unknown24 => _r.$1.unknown24(_r.$2);
+
+  /// The word at offset 28, role not known.
+  int get unknown28 => _r.$1.unknown28(_r.$2);
+
+  /// Platform code page: the member's name.
+  LwSpan get name => _r.$1.name(_r.$2);
+  String get nameText => _r.$1.document!.text(_r.$1.name(_r.$2));
+}
+
+/// Rows of [LwDirectoryEntryRows] in native memory the builder owns, to replace that table in an [LwEdit].
+final class LwDirectoryEntryBuilder extends LwDirectoryEntryRows {
+  LwDirectoryEntryBuilder(int length) : super._(null, _builderRows(length * LwDirectoryEntryRows.rowSize));
+  factory LwDirectoryEntryBuilder.of(LwDirectoryEntryRows rows, {int? length}) {
+    final builder = LwDirectoryEntryBuilder(length ?? rows.length);
+    final n = builder.rowBytes.length < rows.rowBytes.length ? builder.rowBytes.length : rows.rowBytes.length;
+    builder.rowBytes.setRange(0, n, rows.rowBytes);
+    return builder;
+  }
+  void setId(int i, int value) => _u32[i * 10] = value;
+  void setKind(int i, int value) => _u32[i * 10 + 1] = value;
+  void setVersion(int i, int value) => _u32[i * 10 + 2] = value;
+  void setUnknown12(int i, int value) => _u32[i * 10 + 3] = value;
+  void setUnknown16(int i, int value) => _u32[i * 10 + 4] = value;
+  void setUnknown20(int i, int value) => _u32[i * 10 + 5] = value;
+  void setUnknown24(int i, int value) => _u32[i * 10 + 6] = value;
+  void setUnknown28(int i, int value) => _u32[i * 10 + 7] = value;
+  void setName(int i, LwSpan value) {
+    _u32[i * 10 + 8] = value.at;
+    _u32[i * 10 + 9] = value.len;
+  }
 }
 
 /// What could not be decoded, and why.

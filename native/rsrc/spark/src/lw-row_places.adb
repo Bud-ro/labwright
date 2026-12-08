@@ -72,6 +72,8 @@ package body Lw.Row_Places is
         when T_Text_Record => Laid ([Word, Word, Word, Word, Half, Half, Half, Half, Word, Word, Word, Word, Word,
            Word, Word, Word, Word, Word, Word, Word, Word, Pair]),
         when T_C_Heap => Laid ([Word, Pair, Pair]),
+        when T_Directory => Laid ([Word, Word, Word, Word, Word, Pair]),
+        when T_Directory_Entry => Laid ([Word, Word, Word, Word, Word, Word, Word, Word, Pair]),
         when others => Laid ([]));
 
    function Get (Image : Row_Image; P : Place) return U32 is

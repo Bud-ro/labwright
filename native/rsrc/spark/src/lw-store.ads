@@ -6,15 +6,15 @@ package Lw.Store with
   Always_Terminates
 is
 
-   subtype Stored is Table_Id range T_Data_Space .. T_C_Heap;
+   subtype Stored is Table_Id range T_Data_Space .. T_Directory_Entry;
 
-   subtype Declared_Head is Table_Id range T_Text_Block .. T_C_Heap;
+   subtype Declared_Head is Table_Id range T_Text_Block .. T_Directory_Entry;
 
    function Is_Stored_Head (Body_Table : U16) return Boolean is
      (Body_Table = Code (T_Link_List) or else Body_Table = Code (T_Data_Space)
       or else (Body_Table in Code (Declared_Head'First) .. Code (Declared_Head'Last)
                and then Table_Id'Val (Body_Table) not in T_Number_Record | T_Font | T_Picture_Chunk | T_Code_Region | T_Code_Import
-                 | T_Code_Fixup | T_Tag_Entry | T_Icon_Edit | T_Icon_Layer | T_Metafile_Record));
+                 | T_Code_Fixup | T_Tag_Entry | T_Icon_Edit | T_Icon_Layer | T_Metafile_Record | T_Directory_Entry));
 
    Max_Row : constant := 136;
 
@@ -62,7 +62,9 @@ is
         when T_Metafile        => Metafile_Row'Size / U8'Size,
         when T_Metafile_Record => Metafile_Record_Row'Size / U8'Size,
         when T_Text_Record     => Text_Record_Row'Size / U8'Size,
-        when T_C_Heap          => C_Heap_Row'Size / U8'Size);
+        when T_C_Heap          => C_Heap_Row'Size / U8'Size,
+        when T_Directory       => Directory_Row'Size / U8'Size,
+        when T_Directory_Entry => Directory_Entry_Row'Size / U8'Size);
 
    type Where_Field is (Region, Capacity, Filled);
 

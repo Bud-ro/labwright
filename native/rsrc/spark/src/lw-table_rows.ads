@@ -262,6 +262,19 @@ is
 
    type C_Heap_Row_Array is array (Index range <>) of C_Heap_Row;
 
+   type Directory_Row is record
+      Section, Unknown0, Version, Unknown12, Unknown16, Entries_First, Entries_Count : U32;
+   end record with Convention => C;
+
+   type Directory_Row_Array is array (Index range <>) of Directory_Row;
+
+   type Directory_Entry_Row is record
+      Id, Kind, Version, Unknown12, Unknown16, Unknown20, Unknown24, Unknown28 : U32;
+      Name : Span;
+   end record with Convention => C;
+
+   type Directory_Entry_Row_Array is array (Index range <>) of Directory_Entry_Row;
+
    type Object_Row is record
       Oid, Record_Of, Parent, End_Of : U32;
       Class_Code : U16;

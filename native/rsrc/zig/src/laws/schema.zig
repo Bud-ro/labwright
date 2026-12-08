@@ -168,7 +168,7 @@ pub const laws = [_]law.Law{
     .{ .name = "rows_by_table", .statement = "the number of rows of each stored and derived table but the extents equals the pinned table", .needs = &.{.section}, .reads_layer = null, .reads = &all_tables, .check = rowsByTable, .key = .table, .pins = &.{
         .{ .key = "file", .count = 10217 },
         .{ .key = "section", .count = 392511 },
-        .{ .key = "opaque", .count = 233 },
+        .{ .key = "opaque", .count = 199 },
         .{ .key = "deviation", .count = 40750 },
         .{ .key = "word", .count = 5623514 },
         .{ .key = "text", .count = 486924 },
@@ -213,6 +213,8 @@ pub const laws = [_]law.Law{
         .{ .key = "metafile_record", .count = 228 },
         .{ .key = "text_record", .count = 6338 },
         .{ .key = "c_heap", .count = 158 },
+        .{ .key = "directory", .count = 34 },
+        .{ .key = "directory_entry", .count = 403 },
         .{ .key = "fault", .count = 29 },
         .{ .key = "object", .count = 6153726 },
         .{ .key = "reference", .count = 3128221 },
@@ -242,7 +244,7 @@ pub const laws = [_]law.Law{
         .{ .key = "text_run", .count = 168365 },
     } },
     .{ .name = "catalogue_rows", .statement = "the number of rows of each catalogue table equals the pinned table", .needs = &.{.@"enum"}, .reads = &all_tables, .finish = catalogueRows, .key = .table, .pins = &.{
-        .{ .key = "tag", .count = 116 },
+        .{ .key = "tag", .count = 117 },
         .{ .key = "class", .count = 246 },
         .{ .key = "attribute", .count = 172 },
         .{ .key = "type_code", .count = 58 },
@@ -261,7 +263,6 @@ pub const laws = [_]law.Law{
     .{ .name = "derived_enum_fields_named", .statement = "every derived field that holds an enumeration holds one of its values", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedEnumFieldsNamed },
     .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded and classed bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
-        .{ .key = "ADir", .count = 22684 },
         .{ .key = "BDHP", .count = 2087604 },
         .{ .key = "BDHb", .count = 23032 },
         .{ .key = "BDTS", .count = 269 },

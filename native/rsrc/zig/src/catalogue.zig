@@ -15,6 +15,7 @@ fn tag(comptime fourcc: *const [4:0]u8, comptime body: Table, comptime doc: []co
 }
 
 pub const tag_entries = [_]pool.Entry(rows.Tag){
+    tag("ADir", .directory, "Library directory: per member, its section id, kind, version and name"),
     tag("BDEx", .number_block, "One zero word per block-diagram link entry"),
     tag("BDHP", .@"opaque", "Block-diagram heap in the P encoding"),
     tag("BDHT", .@"opaque", "Listed by the LabVIEW wiki"),

@@ -524,6 +524,52 @@ fn vimsPairs(ctx: *Ctx) void {
     }
 }
 
+const tag_adir = law.fourcc("ADir");
+const tag_ucrf = law.fourcc("UCRF");
+const directory_version = 2;
+
+fn directoryMembers(ctx: *Ctx) void {
+    const sections = ctx.rows(.section);
+    const directories = ctx.rows(.directory);
+    const entries = ctx.rows(.directory_entry);
+    var members: u32 = 0;
+    for (sections) |s| {
+        if (s.tag == tag_ucrf) members += 1;
+    }
+    for (sections, 0..) |s, i| {
+        if (s.tag != tag_adir) continue;
+        if (s.body_table != law.Table.directory.id()) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const d = directories[s.body];
+        if (d.version != directory_version or d.unknown0 != 0 or d.unknown12 != 0 or d.unknown16 != 0) ctx.fail(.directory, s.body, "version {d}, words {d} {d} {d}", .{ d.version, d.unknown0, d.unknown12, d.unknown16 });
+        if (d.entries_count != members) ctx.fail(.directory, s.body, "{d} entries for {d} UCRF sections", .{ d.entries_count, members });
+        for (entries[d.entries_first..][0..d.entries_count], d.entries_first..) |e, k| {
+            if (e.unknown16 != 0 or e.unknown20 != 0 or (e.version >> stage_shift) & byte_mask != @backingInt(Stage.release)) ctx.fail(.directory_entry, @intCast(k), "words {d} {d}, version 0x{x:0>8}", .{ e.unknown16, e.unknown20, e.version });
+            const m = for (sections, 0..) |u, j| {
+                if (u.tag == tag_ucrf and u.id == @as(i32, @bitCast(e.id))) break j;
+            } else {
+                ctx.fail(.directory_entry, @intCast(k), "no UCRF section of id {d}", .{e.id});
+                continue;
+            };
+            if (!std.mem.eql(u8, ctx.bytes(e.name), ctx.bytes(sections[m].name))) ctx.fail(.directory_entry, @intCast(k), "a name unlike that of UCRF section {d}", .{e.id});
+            ctx.count(e.kind, 1);
+            if (sections[m].body_table != law.Table.file.id()) continue;
+            const inner = law.open(ctx.doc.?, @intCast(m)) orelse continue;
+            const files = law.rowsUntracked(inner, .file);
+            const summary = law.rowsUntracked(inner, .summary);
+            const versions = law.rowsUntracked(inner, .version);
+            if (files.len != 0 and files[0].kind != e.kind) ctx.fail(.directory_entry, @intCast(k), "kind {s}, the member's {s}", .{ &law.fourccText(e.kind), &law.fourccText(files[0].kind) });
+            if (summary.len == 0 or summary[0].version >= versions.len) {
+                ctx.fail(.directory_entry, @intCast(k), "a member without a version", .{});
+            } else if (versions[summary[0].version].version >> major_shift != e.version >> major_shift) {
+                ctx.fail(.directory_entry, @intCast(k), "version 0x{x:0>8}, the member's 0x{x:0>8}", .{ e.version, versions[summary[0].version].version });
+            }
+        }
+    }
+}
+
 const tag_fprt = law.fourcc("FPRT");
 const fprt_values = 6;
 const fprt_lead = 0x800;
@@ -1138,6 +1184,13 @@ pub const laws = [_]law.Law{
         .{ .key = "3", .count = 6 },
         .{ .key = "4", .count = 1 },
     } },
+    .{ .name = "directory_members", .statement = "every ADir section is a directory of version 2 whose words at offsets 0, 12 and 16 are zero, with one entry per UCRF section of its document; each entry names a UCRF section by its id and by its name, its words at offsets 16 and 20 are zero and the stage byte of its version is 0x80; where that section holds a file, the entry's kind is the file's kind and the major byte of its version that of the file's; the entries by kind equal the pinned table", .needs = &.{ .section, .directory, .directory_entry }, .check = directoryMembers, .key = .fourcc, .pins = &.{
+        .{ .key = "CLIB", .count = 2 },
+        .{ .key = "LIBR", .count = 19 },
+        .{ .key = "LVCC", .count = 64 },
+        .{ .key = "LVIN", .count = 304 },
+        .{ .key = "LVXC", .count = 14 },
+    } },
     .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },
@@ -1185,7 +1238,6 @@ pub const laws = [_]law.Law{
         .{ .key = "2", .count = 27 },
     } },
     .{ .name = "opaque_by_tag", .statement = "the number of sections of each tag left opaque equals the pinned table", .needs = &.{ .section, .tag }, .check = opaqueByTag, .key = .fourcc, .pins = &.{
-        .{ .key = "ADir", .count = 34 },
         .{ .key = "BDHP", .count = 1 },
         .{ .key = "CPTM", .count = 1 },
         .{ .key = "DFDS", .count = 1 },
