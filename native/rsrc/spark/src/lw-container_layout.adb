@@ -2,6 +2,26 @@ with Lw.Rules; use Lw.Rules;
 
 package body Lw.Container_Layout is
 
+   procedure Check_Fits
+     (Devs : Deviation_Array; Pool : Byte_Array; R : Deviation_Rule; Idx : U32_Array; N : Big; Ok : in out Boolean)
+   with
+     Pre  => Devs'First = 0 and then Pool'First = 0 and then Idx'First = 0 and then N in 0 .. Idx'Length
+       and then (for all S in 0 .. N - 1 => Last_Match (Devs, R, S, Idx (S))),
+     Post => (if Ok then Ok'Old and then Rows_Indexed (Devs, Pool, R, Idx, N))
+   is
+   begin
+      if not Ok then
+         return;
+      end if;
+      for S in 0 .. N - 1 loop
+         if not (Dev_Fits (Devs, Pool, Idx (S)) and then Dev_Sized (Devs, R, Idx (S))) then
+            Ok := False;
+            return;
+         end if;
+         pragma Loop_Invariant (for all Q in 0 .. S => Dev_Fits (Devs, Pool, Idx (Q)) and then Dev_Sized (Devs, R, Idx (Q)));
+      end loop;
+   end Check_Fits;
+
    procedure Index_Devs
      (Devs   : Deviation_Array;
       Pool   : Byte_Array;
@@ -54,20 +74,9 @@ package body Lw.Container_Layout is
          pragma Loop_Invariant
            (for all Q in File_Rule'First .. R => Dev_Fits (Devs, Pool, Files (Q)) and then Dev_Sized (Devs, Q, Files (Q)));
       end loop;
-      for S in 0 .. N - 1 loop
-         if not (Dev_Fits (Devs, Pool, Gap (S)) and then Dev_Sized (Devs, Section_Gap, Gap (S))
-                 and then Dev_Fits (Devs, Pool, Word8 (S)) and then Dev_Sized (Devs, Descriptor_Word8, Word8 (S))
-                 and then Dev_Fits (Devs, Pool, Word16 (S)) and then Dev_Sized (Devs, Descriptor_Word16, Word16 (S)))
-         then
-            Ok := False;
-            return;
-         end if;
-         pragma Loop_Invariant
-           (for all Q in 0 .. S =>
-              Dev_Fits (Devs, Pool, Gap (Q)) and then Dev_Sized (Devs, Section_Gap, Gap (Q))
-              and then Dev_Fits (Devs, Pool, Word8 (Q)) and then Dev_Sized (Devs, Descriptor_Word8, Word8 (Q))
-              and then Dev_Fits (Devs, Pool, Word16 (Q)) and then Dev_Sized (Devs, Descriptor_Word16, Word16 (Q)));
-      end loop;
+      Check_Fits (Devs, Pool, Section_Gap, Gap, N, Ok);
+      Check_Fits (Devs, Pool, Descriptor_Word8, Word8, N, Ok);
+      Check_Fits (Devs, Pool, Descriptor_Word16, Word16, N, Ok);
    end Index_Devs;
 
    procedure Data_Order_Of (Sections : Section_Array; Order : in out U32_Array; Ok : out Boolean) is
