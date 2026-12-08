@@ -240,7 +240,7 @@ is
       Type_Of : U32;
       Parameters : Span;
       Words_First, Words_Count : U32;
-      Bitmap_Info, Bits : Span;
+      Bitmap_Info, Bits, Windows_Metafile : Span;
    end record with Convention => C;
 
    type Metafile_Record_Row_Array is array (Index range <>) of Metafile_Record_Row;

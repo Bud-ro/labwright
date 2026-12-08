@@ -1417,7 +1417,7 @@ enum LwTable {
   iconLayers(LwLayer.stored, 84),
   prints(LwLayer.stored, 104),
   metafiles(LwLayer.stored, 104),
-  metafileRecords(LwLayer.stored, 36),
+  metafileRecords(LwLayer.stored, 44),
   textRecords(LwLayer.stored, 84),
   cHeaps(LwLayer.stored, 20),
   faults(LwLayer.derived, 12),
@@ -7974,19 +7974,20 @@ final class LwMetafileRecordRows extends LwRows {
   LwMetafileRecordRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 36;
+  static const int rowSize = 44;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.metafileRecords;
   @override
-  List<String> get fieldNames => const ['type', 'parameters', 'words', 'bitmap_info', 'bits'];
+  List<String> get fieldNames => const ['type', 'parameters', 'words', 'bitmap_info', 'bits', 'windows_metafile'];
   LwMetafileRecord operator [](int i) => LwMetafileRecord._((this, i));
-  int type(int i) => _u32[i * 9];
-  LwSpan parameters(int i) => LwSpan(_u32[i * 9 + 1] << _wordBits | _u32[i * 9 + 2]);
-  int wordsFirst(int i) => _u32[i * 9 + 3];
-  int wordsCount(int i) => _u32[i * 9 + 4];
-  LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 9 + 5] << _wordBits | _u32[i * 9 + 6]);
-  LwSpan bits(int i) => LwSpan(_u32[i * 9 + 7] << _wordBits | _u32[i * 9 + 8]);
+  int type(int i) => _u32[i * 11];
+  LwSpan parameters(int i) => LwSpan(_u32[i * 11 + 1] << _wordBits | _u32[i * 11 + 2]);
+  int wordsFirst(int i) => _u32[i * 11 + 3];
+  int wordsCount(int i) => _u32[i * 11 + 4];
+  LwSpan bitmapInfo(int i) => LwSpan(_u32[i * 11 + 5] << _wordBits | _u32[i * 11 + 6]);
+  LwSpan bits(int i) => LwSpan(_u32[i * 11 + 7] << _wordBits | _u32[i * 11 + 8]);
+  LwSpan windowsMetafile(int i) => LwSpan(_u32[i * 11 + 9] << _wordBits | _u32[i * 11 + 10]);
   @override
   Object? field(int i, int f) => switch (f) {
     0 => type(i),
@@ -7994,7 +7995,8 @@ final class LwMetafileRecordRows extends LwRows {
     2 => (wordsFirst(i), wordsCount(i)),
     3 => bitmapInfo(i),
     4 => bits(i),
-    _ => throw RangeError.range(f, 0, 4, 'f'),
+    5 => windowsMetafile(i),
+    _ => throw RangeError.range(f, 0, 5, 'f'),
   };
 }
 
@@ -8009,7 +8011,7 @@ extension type const LwMetafileRecord._((LwMetafileRecordRows, int) _r) {
   /// The parameters not read.
   LwSpan get parameters => _r.$1.parameters(_r.$2);
 
-  /// The fixed fields of a bitmap record. Rows of [LwWordRows].
+  /// The fixed fields of a bitmap record or a public comment record. Rows of [LwWordRows].
   int get wordsFirst => _r.$1.wordsFirst(_r.$2);
   int get wordsCount => _r.$1.wordsCount(_r.$2);
   LwWord wordsAt(int i) => _r.$1.document!.words[wordsFirst + i];
@@ -8019,6 +8021,9 @@ extension type const LwMetafileRecord._((LwMetafileRecordRows, int) _r) {
 
   /// The DIB pixels of a bitmap record, not read.
   LwSpan get bits => _r.$1.bits(_r.$2);
+
+  /// The Windows metafile of a public comment record, not read.
+  LwSpan get windowsMetafile => _r.$1.windowsMetafile(_r.$2);
 }
 
 /// Rows of [LwMetafileRecordRows] in native memory the builder owns, to replace that table in an [LwEdit].
@@ -8030,22 +8035,27 @@ final class LwMetafileRecordBuilder extends LwMetafileRecordRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setType(int i, int value) => _u32[i * 9] = value;
+  void setType(int i, int value) => _u32[i * 11] = value;
   void setParameters(int i, LwSpan value) {
-    _u32[i * 9 + 1] = value.at;
-    _u32[i * 9 + 2] = value.len;
+    _u32[i * 11 + 1] = value.at;
+    _u32[i * 11 + 2] = value.len;
   }
 
-  void setWordsFirst(int i, int value) => _u32[i * 9 + 3] = value;
-  void setWordsCount(int i, int value) => _u32[i * 9 + 4] = value;
+  void setWordsFirst(int i, int value) => _u32[i * 11 + 3] = value;
+  void setWordsCount(int i, int value) => _u32[i * 11 + 4] = value;
   void setBitmapInfo(int i, LwSpan value) {
-    _u32[i * 9 + 5] = value.at;
-    _u32[i * 9 + 6] = value.len;
+    _u32[i * 11 + 5] = value.at;
+    _u32[i * 11 + 6] = value.len;
   }
 
   void setBits(int i, LwSpan value) {
-    _u32[i * 9 + 7] = value.at;
-    _u32[i * 9 + 8] = value.len;
+    _u32[i * 11 + 7] = value.at;
+    _u32[i * 11 + 8] = value.len;
+  }
+
+  void setWindowsMetafile(int i, LwSpan value) {
+    _u32[i * 11 + 9] = value.at;
+    _u32[i * 11 + 10] = value.len;
   }
 }
 

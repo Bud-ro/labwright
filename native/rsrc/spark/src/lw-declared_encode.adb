@@ -494,6 +494,7 @@ package body Lw.Declared_Encode is
       Part      : Span;
       Info      : Span;
       Bits      : Span;
+      Meta      : Span;
       W_First   : Big;
       W_Count   : Big;
       Size      : Big;
@@ -518,9 +519,10 @@ package body Lw.Declared_Encode is
          Part := Span_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Parameters));
          Info := Span_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Bitmap_Info));
          Bits := Span_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Bits));
+         Meta := Span_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Windows_Metafile));
          W_First := Rows_First (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Words));
          W_Count := Rows_Count (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Words));
-         Size := Emf_Record_Head + Word * W_Count + Big (Info.Len) + Big (Bits.Len) + Big (Part.Len);
+         Size := Emf_Record_Head + Word * W_Count + Big (Info.Len) + Big (Bits.Len) + Big (Meta.Len) + Big (Part.Len);
          if not In_Range (W_First, W_Count, Words'Length) or else Size > U32_Last then
             S.Ok := False;
             return;
@@ -540,6 +542,9 @@ package body Lw.Declared_Encode is
          Part_At := S.Pos;
          Put_Span (Target, S, Pool, Bits);
          Mark_Slot (Marks, S, Base, T_Metafile_Record, Metafile_Record_Slot (F_Bits), First + K, Part_At);
+         Part_At := S.Pos;
+         Put_Span (Target, S, Pool, Meta);
+         Mark_Slot (Marks, S, Base, T_Metafile_Record, Metafile_Record_Slot (F_Windows_Metafile), First + K, Part_At);
          Part_At := S.Pos;
          Put_Span (Target, S, Pool, Part);
          Mark_Slot (Marks, S, Base, T_Metafile_Record, Metafile_Record_Slot (F_Parameters), First + K, Part_At);

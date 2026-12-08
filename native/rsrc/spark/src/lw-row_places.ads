@@ -68,7 +68,7 @@ is
       F_Frame_Right, F_Frame_Bottom, F_Version, F_File_Bytes, F_Record_Count, F_Handle_Count, F_Reserved,
       F_Description_Length, F_Description_Offset, F_Palette_Entries, F_Device_Width, F_Device_Height,
       F_Device_Width_Mm, F_Device_Height_Mm, F_Header_Rest, F_Records, F_Rest);
-   type Metafile_Record_Field is (F_Type, F_Parameters, F_Words, F_Bitmap_Info, F_Bits);
+   type Metafile_Record_Field is (F_Type, F_Parameters, F_Words, F_Bitmap_Info, F_Bits, F_Windows_Metafile);
    type Text_Record_Field is
      (F_Section, F_Unknown8, F_Background, F_Zero36, F_Top, F_Left, F_Bottom, F_Right, F_Unknown0, F_Unknown4,
       F_Unknown20, F_Unknown24, F_Unknown28, F_Unknown32, F_Unknown44, F_Unknown48, F_Unknown52, F_Unknown56,

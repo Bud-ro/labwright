@@ -170,7 +170,7 @@ pub const laws = [_]law.Law{
         .{ .key = "section", .count = 392511 },
         .{ .key = "opaque", .count = 455 },
         .{ .key = "deviation", .count = 40750 },
-        .{ .key = "word", .count = 5618242 },
+        .{ .key = "word", .count = 5618277 },
         .{ .key = "text", .count = 486514 },
         .{ .key = "heap", .count = 20134 },
         .{ .key = "record", .count = 44892355 },
@@ -297,7 +297,7 @@ pub const laws = [_]law.Law{
         .{ .key = "VIMV", .count = 6906 },
         .{ .key = "VINS", .count = 35727 },
         .{ .key = "VITS", .count = 54 },
-        .{ .key = "WEMF", .count = 73588 },
+        .{ .key = "WEMF", .count = 14010 },
     } },
     .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = classedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHb", .count = 272570 },
@@ -315,7 +315,7 @@ pub const laws = [_]law.Law{
         .{ .key = "VICD", .count = 38592031 },
         .{ .key = "VINS", .count = 6835709 },
         .{ .key = "VITS", .count = 42246037 },
-        .{ .key = "WEMF", .count = 934880 },
+        .{ .key = "WEMF", .count = 994318 },
     } },
     .{ .name = "bytes_by_tag", .statement = "the number of inflated body bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = bytesByTag, .key = .fourcc, .pins = &.{
         .{ .key = "ADir", .count = 22684 },

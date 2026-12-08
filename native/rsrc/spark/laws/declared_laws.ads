@@ -92,6 +92,8 @@ package Declared_Laws is
 
    Pins_Metafile_Bitmaps_Framed : constant String := "76=18;81=5";
 
+   procedure Metafile_Comments_Framed (C : in out Context);
+
    procedure Text_Record_Words (C : in out Context);
 
    Pins_Text_Record_Words : constant String :=

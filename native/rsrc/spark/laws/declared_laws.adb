@@ -620,6 +620,45 @@ package body Declared_Laws is
       end loop;
    end Metafile_Bitmaps_Framed;
 
+   Emr_Comment   : constant := 70;
+   Comment_Words : constant := 7;
+   Wmf_Head      : constant String := Character'Val (1) & Character'Val (0) & Character'Val (9) & Character'Val (0);
+   Wmf_End       : constant String :=
+     Character'Val (3) & Character'Val (0) & Character'Val (0) & Character'Val (0) & Character'Val (0)
+     & Character'Val (0);
+
+   procedure Metafile_Comments_Framed (C : in out Context) is
+      N : U32;
+      M : constant Metafile_Records.Row_Access := Metafile_Records.Get (C, N);
+   begin
+      for I in 0 .. Row_Index'Base (N) - 1 loop
+         if M (I).Type_Of = Emr_Comment then
+            declare
+               Pad : constant String := Text (C, M (I).Parameters);
+            begin
+               if M (I).Words_Count /= Comment_Words or else Pad'Length >= Word
+                 or else (for some Ch of Pad => Character'Pos (Ch) /= 0)
+               then
+                  Fail (C, T_Metafile_Record, U32 (I), "type " & Img (U64 (M (I).Type_Of)) & " not framed");
+               else
+                  Tally (C, U64 (M (I).Type_Of));
+                  declare
+                     W : constant String := Text (C, M (I).Windows_Metafile);
+                  begin
+                     if W'Length < Wmf_Head'Length + Wmf_End'Length
+                       or else W (W'First .. W'First + Wmf_Head'Length - 1) /= Wmf_Head
+                       or else W (W'Last - Wmf_End'Length + 1 .. W'Last) /= Wmf_End
+                     then
+                        Fail (C, T_Metafile_Record, U32 (I), "a Windows metafile of " & Img (U64 (W'Length))
+                              & " bytes without its header or end record");
+                     end if;
+                  end;
+               end if;
+            end;
+         end if;
+      end loop;
+   end Metafile_Comments_Framed;
+
    procedure Text_Record_Words (C : in out Context) is
    begin
       Tally_Fields (C, T_Text_Record, "unknown0,unknown44,unknown52,unknown56,unknown60,unknown64,unknown68");

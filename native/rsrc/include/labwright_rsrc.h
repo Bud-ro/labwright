@@ -1163,16 +1163,22 @@ typedef struct lw_metafile {
 /* One record of a metafile after its header. A record of type 76 (EMR_BITBLT) or 81 (EMR_STRETCHDIBITS)
  * of the open specification [MS-EMF] is read, when its offsets place its bitmap right after its fixed
  * fields, as those fields (23 or 18 little-endian words, in the specification's order), the bitmap's
- * header and colour table (bitmap_info), and its pixels (bits). Other records keep their parameters. */
+ * header and colour table (bitmap_info), and its pixels (bits). A record of type 70 (EMR_COMMENT) whose
+ * data is a public comment holding a Windows metafile (identifier GDIC, comment type 0x80000001) is read,
+ * when its sizes agree, as seven little-endian words (the data size, the identifier, the comment type,
+ * three words not interpreted and the metafile's size), the metafile (windows_metafile), and the bytes
+ * that pad the record (parameters). Other records keep their parameters. */
 typedef struct lw_metafile_record {
   uint32_t type;          /* the record type */
   lw_span parameters;     /* undecoded: what of the record's parameters is not read */
-  uint32_t words_first;   /* rows of LW_T_WORD: the fixed fields of a bitmap record */
+  uint32_t words_first;   /* rows of LW_T_WORD: the fixed fields of a bitmap record or a public comment record */
   uint32_t words_count;
   lw_span bitmap_info;    /* classed, not interpreted: a bitmap record, the DIB header and colour table its words
                              place; empty when none */
   lw_span bits;           /* classed, not interpreted: a bitmap record, the DIB pixels its words place; empty when
                              none */
+  lw_span windows_metafile; /* classed, not interpreted: a public comment record, the Windows metafile its words
+                               place; empty when none */
 } lw_metafile_record;
 
 /* A text record. Integers are big-endian in the file. */

@@ -810,9 +810,10 @@
 #define metafile_record_FIELDS(F, N, R, E, P) \
   F(lw_metafile_record, type, LW_U32, 0, LW_NO_TABLE, "record type") \
   F(lw_metafile_record, parameters, LW_UNDECODED, 0, LW_NO_TABLE, "the parameters not read") \
-  R(lw_metafile_record, words, LW_T_WORD, "the fixed fields of a bitmap record") \
+  R(lw_metafile_record, words, LW_T_WORD, "the fixed fields of a bitmap record or a public comment record") \
   F(lw_metafile_record, bitmap_info, LW_CLASSED, 0, LW_NO_TABLE, "the DIB header and colour table of a bitmap record, not read") \
-  F(lw_metafile_record, bits, LW_CLASSED, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record, not read")
+  F(lw_metafile_record, bits, LW_CLASSED, 0, LW_NO_TABLE, "the DIB pixels of a bitmap record, not read") \
+  F(lw_metafile_record, windows_metafile, LW_CLASSED, 0, LW_NO_TABLE, "the Windows metafile of a public comment record, not read")
 
 #define text_record_FIELDS(F, N, R, E, P) \
   F(lw_text_record, section, LW_ROW, 0, LW_T_SECTION, "the section") \
@@ -887,7 +888,7 @@ TABLE(icon_edit, lw_icon_edit, 88)
 TABLE(icon_layer, lw_icon_layer, 84)
 TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
-TABLE(metafile_record, lw_metafile_record, 36)
+TABLE(metafile_record, lw_metafile_record, 44)
 TABLE(text_record, lw_text_record, 84)
 TABLE(c_heap, lw_c_heap, 20)
 TABLE(fault, lw_fault, 12)

@@ -75,7 +75,7 @@ is
                  Undecoded (Metafile_Slot (F_Rest))]),
         when T_Metafile_Record =>
           Pack ([Undecoded (Metafile_Record_Slot (F_Parameters)), Classed (Metafile_Record_Slot (F_Bitmap_Info)),
-                 Classed (Metafile_Record_Slot (F_Bits))]),
+                 Classed (Metafile_Record_Slot (F_Bits)), Classed (Metafile_Record_Slot (F_Windows_Metafile))]),
         when T_C_Heap => Pack ([1 => Classed (C_Heap_Slot (F_Stream))]),
         when others => Pack ([]));
 
