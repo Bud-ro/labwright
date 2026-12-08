@@ -1,6 +1,5 @@
+import 'package:labwright_rsrc/testing.dart';
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
-
-import 'rsrc_image.dart';
 
 List<int> pascal(String text) => [text.length, ...text.codeUnits];
 
