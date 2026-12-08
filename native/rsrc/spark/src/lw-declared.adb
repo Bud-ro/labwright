@@ -1,3 +1,4 @@
+with Lw.Row_Places; use Lw.Row_Places;
 with Lw.Rules; use Lw.Rules;
 with Lw.Octets;           use Lw.Octets;
 with Lw.Declared_Read;    use Lw.Declared_Read;
@@ -495,7 +496,7 @@ package body Lw.Declared is
       Image := Blank;
       Set_Field (Image, T_Type_Ref, Section_Slot, U32 (R));
       Set_Field (Image, T_Type_Ref, Form_Slot, Form_Code (Type_Ref_Form'Pos (Pool_Form)));
-      Set_Field (Image, T_Type_Ref, Ref_Pool_Slot, U32 (Typed.Pools - 1));
+      Set_Field (Image, T_Type_Ref, Type_Ref_Slot (F_Pool), U32 (Typed.Pools - 1));
       Row := Count (Where, T_Type_Ref);
       Append (Store, Where, T_Type_Ref, Image, Added);
       if not Added then

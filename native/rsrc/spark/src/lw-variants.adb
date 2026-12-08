@@ -1,7 +1,7 @@
 with Lw.Octets;           use Lw.Octets;
 with Lw.Rules;
 with Lw.Maps;
-with Lw.Declared_Layouts; use Lw.Declared_Layouts;
+with Lw.Row_Places;       use Lw.Row_Places;
 with Lw.Icon_Edits;
 
 package body Lw.Variants is
@@ -206,7 +206,7 @@ package body Lw.Variants is
       Edited    : Boolean := False;
       Room      : Boolean;
    begin
-      Set_Rows (Image, T_Variant, Variant_Edits_Slot, Count (Where, T_Icon_Edit), 0);
+      Set_Rows (Image, T_Variant, Variant_Slot (F_Edits), Count (Where, T_Icon_Edit), 0);
       if not Text then
          Data_Stop := Data_At + Word_Len;
          if Icon then
@@ -216,16 +216,16 @@ package body Lw.Variants is
             if not Room then
                W.State := No_Room;
             elsif Edited then
-               Set_Rows (Image, T_Variant, Variant_Edits_Slot, Edit_Row, 1);
+               Set_Rows (Image, T_Variant, Variant_Slot (F_Edits), Edit_Row, 1);
             end if;
          end if;
          if not Edited then
             Set_Span_Field
-              (Image, T_Variant, Variant_Classed_Slot, (First => U32 (C.Base + Data_Stop), Len => U32 (Stop - Data_Stop)));
+              (Image, T_Variant, Variant_Slot (F_Classed), (First => U32 (C.Base + Data_Stop), Len => U32 (Stop - Data_Stop)));
          end if;
       end if;
       Set_Span_Field
-        (Image, T_Variant, Variant_Data_Slot, (First => U32 (C.Base + Data_At), Len => U32 (Data_Stop - Data_At)));
+        (Image, T_Variant, Variant_Slot (F_Data), (First => U32 (C.Base + Data_At), Len => U32 (Data_Stop - Data_At)));
    end Place_Value;
 
    procedure Frame_Body
@@ -300,9 +300,9 @@ package body Lw.Variants is
       end if;
       Row := Count (Where, T_Variant);
       Image := Blank_Of (T_Variant, Section, 0);
-      Set_Field (Image, T_Variant, Variant_Version_Slot, O.Saved);
-      Set_Rows (Image, T_Variant, Variant_Pool_Slot, O.Pool_Row, 1);
-      Set_Span_Field (Image, T_Variant, Variant_Name_Slot, Name);
+      Set_Field (Image, T_Variant, Variant_Slot (F_Version), O.Saved);
+      Set_Rows (Image, T_Variant, Variant_Slot (F_Pool), O.Pool_Row, 1);
+      Set_Span_Field (Image, T_Variant, Variant_Slot (F_Name), Name);
       Value_Stop := At_Pos - Word_Len;
       Binary := O.Has_Value and then O.Value_Row < Types'Length and then Types (O.Value_Row).Code = Code_Value (String_Code)
         and then Value_Stop - Data_At >= Word_Len and then not Is_Text (Data, Data_At + Word_Len, Value_Stop);
@@ -311,7 +311,7 @@ package body Lw.Variants is
       if W.State /= Ok then
          return;
       end if;
-      Set_Rows (Image, T_Variant, Variant_Attributes_Slot, Row + 1, Big (Attributes));
+      Set_Rows (Image, T_Variant, Variant_Slot (F_Attributes), Row + 1, Big (Attributes));
       Append (Store, Where, T_Variant, Image, Added);
       if not Added then
          W.State := No_Room;

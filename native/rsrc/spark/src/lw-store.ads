@@ -1,4 +1,5 @@
-with Lw.Rows; use Lw.Rows;
+with Lw.Rows;       use Lw.Rows;
+with Lw.Table_Rows; use Lw.Table_Rows;
 
 package Lw.Store with
   Pure,
@@ -27,14 +28,40 @@ is
 
    subtype Row_Bytes is Big range 1 .. Max_Row;
 
-   type Size_Table is array (Stored) of Row_Bytes;
-
-   Row_Size : constant Size_Table :=
-     [T_Data_Space => 20, T_Data_Slot => 20, T_Link_List => 44, T_Link => 12, T_Link_Part => 28,
-      T_Text_Block => 48, T_Number_Block => 36, T_Number_Record => 12, T_Digest => 44, T_Version => 36, T_Save_Record => 136,
-      T_History => 44, T_Font_Table => 28, T_Font => 24, T_Type_Ref => 24, T_Icon => 16, T_Image => 64,
-      T_Picture => 64, T_Picture_Chunk => 12, T_Code => 100, T_Code_Region => 20, T_Code_Import => 12, T_Code_Fixup => 12, T_Tag_Store => 36, T_Tag_Entry => 24, T_Variant => 56, T_Icon_Edit => 88, T_Icon_Layer => 84, T_Print => 104,
-      T_Metafile => 104, T_Metafile_Record => 36, T_Text_Record => 84];
+   function Row_Size (T : Stored) return Row_Bytes is
+     (case T is
+        when T_Data_Space      => Data_Space_Row'Size / U8'Size,
+        when T_Data_Slot       => Data_Slot_Row'Size / U8'Size,
+        when T_Link_List       => Link_List_Row'Size / U8'Size,
+        when T_Link            => Link_Row'Size / U8'Size,
+        when T_Link_Part       => Link_Part_Row'Size / U8'Size,
+        when T_Text_Block      => Text_Block_Row'Size / U8'Size,
+        when T_Number_Block    => Number_Block_Row'Size / U8'Size,
+        when T_Number_Record   => Number_Record_Row'Size / U8'Size,
+        when T_Digest          => Digest_Row'Size / U8'Size,
+        when T_Version         => Version_Row'Size / U8'Size,
+        when T_Save_Record     => Save_Record_Row'Size / U8'Size,
+        when T_History         => History_Row'Size / U8'Size,
+        when T_Font_Table      => Font_Table_Row'Size / U8'Size,
+        when T_Font            => Font_Row'Size / U8'Size,
+        when T_Type_Ref        => Type_Ref_Row'Size / U8'Size,
+        when T_Icon            => Icon_Row'Size / U8'Size,
+        when T_Image           => Image_Row'Size / U8'Size,
+        when T_Picture         => Picture_Row'Size / U8'Size,
+        when T_Picture_Chunk   => Picture_Chunk_Row'Size / U8'Size,
+        when T_Code            => Code_Row'Size / U8'Size,
+        when T_Code_Region     => Code_Region_Row'Size / U8'Size,
+        when T_Code_Import     => Code_Import_Row'Size / U8'Size,
+        when T_Code_Fixup      => Code_Fixup_Row'Size / U8'Size,
+        when T_Tag_Store       => Tag_Store_Row'Size / U8'Size,
+        when T_Tag_Entry       => Tag_Entry_Row'Size / U8'Size,
+        when T_Variant         => Variant_Row'Size / U8'Size,
+        when T_Icon_Edit       => Icon_Edit_Row'Size / U8'Size,
+        when T_Icon_Layer      => Icon_Layer_Row'Size / U8'Size,
+        when T_Print           => Print_Row'Size / U8'Size,
+        when T_Metafile        => Metafile_Row'Size / U8'Size,
+        when T_Metafile_Record => Metafile_Record_Row'Size / U8'Size,
+        when T_Text_Record     => Text_Record_Row'Size / U8'Size);
 
    type Where_Field is (Region, Capacity, Filled);
 

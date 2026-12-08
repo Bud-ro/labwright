@@ -1,4 +1,5 @@
-with Lw.Rows; use Lw.Rows;
+with Lw.Rows;       use Lw.Rows;
+with Lw.Row_Places; use Lw.Row_Places;
 
 package Lw.Coverage_Fields with
   Pure
@@ -7,179 +8,74 @@ is
    type Field_Kind is (Undecoded_Field, Classed_Field, Rows_Field);
 
    type Coverage_Field is record
-      Kind   : Field_Kind;
-      Offset : Natural;
-      Child  : Table_Id;
+      Kind  : Field_Kind;
+      Slot  : Natural;
+      Child : Table_Id;
    end record;
 
-   function Field_Count (T : Table_Id) return Natural is
-     (case T is
-        when T_Opaque => 1,
-        when T_Heap => 1,
-        when T_Type_Pool => 1,
-        when T_Type => 1,
-        when T_Heap_Types => 1,
-        when T_Data_Space => 2,
-        when T_Data_Slot => 1,
-        when T_Link_List => 2,
-        when T_Link => 1,
-        when T_Link_Part => 1,
-        when T_Text_Block => 1,
-        when T_Number_Block => 1,
-        when T_Digest => 4,
-        when T_Version => 1,
-        when T_Save_Record => 3,
-        when T_Font_Table => 1,
-        when T_Type_Ref => 1,
-        when T_Image => 3,
-        when T_Picture => 1,
-        when T_Code => 2,
-        when T_Code_Region => 1,
-        when T_Tag_Store => 2,
-        when T_Tag_Entry => 2,
-        when T_Variant => 4,
-        when T_Icon_Edit => 2,
-        when T_Icon_Layer => 3,
-        when T_Metafile => 3,
-        when T_Metafile_Record => 3,
-        when others => 0);
+   type Coverage_List is array (Positive range <>) of Coverage_Field;
 
-   function Field_At (T : Table_Id; K : Positive) return Coverage_Field is
+   Max_Fields : constant := 4;
+
+   subtype Field_Count is Natural range 0 .. Max_Fields;
+
+   type Coverage_Desc is record
+      Count : Field_Count;
+      Items : Coverage_List (1 .. Max_Fields);
+   end record;
+
+   function Undecoded (Slot : Natural) return Coverage_Field is ((Undecoded_Field, Slot, T_Word));
+
+   function Classed (Slot : Natural) return Coverage_Field is ((Classed_Field, Slot, T_Word));
+
+   function Rows (Slot : Natural; Child : Table_Id) return Coverage_Field is ((Rows_Field, Slot, Child));
+
+   function Pack (L : Coverage_List) return Coverage_Desc is
+     ((Count => L'Length,
+       Items => [for K in 1 .. Max_Fields => (if K <= L'Length then L (L'First + K - 1) else Undecoded (0))]))
+   with Pre => L'Length <= Max_Fields and then L'First = 1;
+
+   function Fields (T : Table_Id) return Coverage_Desc is
      (case T is
-        when T_Opaque =>
-          (case K is
-             when 1 => (Undecoded_Field, 0, T_Opaque),
-             when others => (Undecoded_Field, 0, T_Opaque)),
-        when T_Heap =>
-          (case K is
-             when 1 => (Undecoded_Field, 12, T_Heap),
-             when others => (Undecoded_Field, 0, T_Heap)),
-        when T_Type_Pool =>
-          (case K is
-             when 1 => (Rows_Field, 4, T_Type),
-             when others => (Undecoded_Field, 0, T_Type_Pool)),
-        when T_Type =>
-          (case K is
-             when 1 => (Undecoded_Field, 48, T_Type),
-             when others => (Undecoded_Field, 0, T_Type)),
-        when T_Heap_Types =>
-          (case K is
-             when 1 => (Undecoded_Field, 28, T_Heap_Types),
-             when others => (Undecoded_Field, 0, T_Heap_Types)),
         when T_Data_Space =>
-          (case K is
-             when 1 => (Rows_Field, 4, T_Data_Slot),
-             when 2 => (Undecoded_Field, 12, T_Data_Space),
-             when others => (Undecoded_Field, 0, T_Data_Space)),
-        when T_Data_Slot =>
-          (case K is
-             when 1 => (Undecoded_Field, 4, T_Data_Slot),
-             when others => (Undecoded_Field, 0, T_Data_Slot)),
-        when T_Link_List =>
-          (case K is
-             when 1 => (Rows_Field, 28, T_Link),
-             when 2 => (Undecoded_Field, 36, T_Link_List),
-             when others => (Undecoded_Field, 0, T_Link_List)),
-        when T_Link =>
-          (case K is
-             when 1 => (Rows_Field, 4, T_Link_Part),
-             when others => (Undecoded_Field, 0, T_Link)),
-        when T_Link_Part =>
-          (case K is
-             when 1 => (Undecoded_Field, 20, T_Link_Part),
-             when others => (Undecoded_Field, 0, T_Link_Part)),
-        when T_Text_Block =>
-          (case K is
-             when 1 => (Undecoded_Field, 40, T_Text_Block),
-             when others => (Undecoded_Field, 0, T_Text_Block)),
-        when T_Number_Block =>
-          (case K is
-             when 1 => (Undecoded_Field, 28, T_Number_Block),
-             when others => (Undecoded_Field, 0, T_Number_Block)),
+          Pack ([Rows (Data_Space_Slot (F_Slots), T_Data_Slot), Undecoded (Data_Space_Slot (F_Rest))]),
+        when T_Data_Slot => Pack ([1 => Undecoded (Data_Slot_Slot (F_Before))]),
+        when T_Link_List => Pack ([Rows (Link_List_Slot (F_Links), T_Link), Undecoded (Link_List_Slot (F_Rest))]),
+        when T_Link => Pack ([1 => Rows (Link_Slot (F_Parts), T_Link_Part)]),
+        when T_Link_Part => Pack ([1 => Undecoded (Link_Part_Slot (F_Skipped))]),
+        when T_Text_Block => Pack ([1 => Undecoded (Text_Block_Slot (F_Rest))]),
+        when T_Number_Block => Pack ([1 => Undecoded (Number_Block_Slot (F_Rest))]),
         when T_Digest =>
-          (case K is
-             when 1 => (Classed_Field, 12, T_Digest),
-             when 2 => (Classed_Field, 20, T_Digest),
-             when 3 => (Classed_Field, 28, T_Digest),
-             when 4 => (Undecoded_Field, 36, T_Digest),
-             when others => (Undecoded_Field, 0, T_Digest)),
-        when T_Version =>
-          (case K is
-             when 1 => (Undecoded_Field, 28, T_Version),
-             when others => (Undecoded_Field, 0, T_Version)),
+          Pack ([Classed (Digest_Slot (F_Digest)), Classed (Digest_Slot (F_Second)), Classed (Digest_Slot (F_Third)),
+                 Undecoded (Digest_Slot (F_Rest))]),
+        when T_Version => Pack ([1 => Undecoded (Version_Slot (F_Rest))]),
         when T_Save_Record =>
-          (case K is
-             when 1 => (Classed_Field, 84, T_Save_Record),
-             when 2 => (Classed_Field, 120, T_Save_Record),
-             when 3 => (Undecoded_Field, 128, T_Save_Record),
-             when others => (Undecoded_Field, 0, T_Save_Record)),
-        when T_Font_Table =>
-          (case K is
-             when 1 => (Undecoded_Field, 20, T_Font_Table),
-             when others => (Undecoded_Field, 0, T_Font_Table)),
-        when T_Type_Ref =>
-          (case K is
-             when 1 => (Undecoded_Field, 16, T_Type_Ref),
-             when others => (Undecoded_Field, 0, T_Type_Ref)),
+          Pack ([Classed (Save_Record_Slot (F_Digest96)), Classed (Save_Record_Slot (F_Digest144)),
+                 Undecoded (Save_Record_Slot (F_Tail))]),
+        when T_Font_Table => Pack ([1 => Undecoded (Font_Table_Slot (F_Rest))]),
+        when T_Type_Ref => Pack ([1 => Undecoded (Type_Ref_Slot (F_Rest))]),
         when T_Image =>
-          (case K is
-             when 1 => (Undecoded_Field, 40, T_Image),
-             when 2 => (Classed_Field, 48, T_Image),
-             when 3 => (Undecoded_Field, 56, T_Image),
-             when others => (Undecoded_Field, 0, T_Image)),
-        when T_Picture =>
-          (case K is
-             when 1 => (Undecoded_Field, 56, T_Picture),
-             when others => (Undecoded_Field, 0, T_Picture)),
-        when T_Code =>
-          (case K is
-             when 1 => (Rows_Field, 52, T_Code_Region),
-             when 2 => (Undecoded_Field, 92, T_Code),
-             when others => (Undecoded_Field, 0, T_Code)),
-        when T_Code_Region =>
-          (case K is
-             when 1 => (Classed_Field, 4, T_Code_Region),
-             when others => (Undecoded_Field, 0, T_Code_Region)),
+          Pack ([Undecoded (Image_Slot (F_Head)), Classed (Image_Slot (F_Pixels)), Undecoded (Image_Slot (F_Trailer))]),
+        when T_Picture => Pack ([1 => Undecoded (Picture_Slot (F_Rest))]),
+        when T_Code => Pack ([Rows (Code_Slot (F_Regions), T_Code_Region), Undecoded (Code_Slot (F_Image))]),
+        when T_Code_Region => Pack ([1 => Classed (Code_Region_Slot (F_Bytes))]),
         when T_Tag_Store =>
-          (case K is
-             when 1 => (Rows_Field, 20, T_Tag_Entry),
-             when 2 => (Undecoded_Field, 28, T_Tag_Store),
-             when others => (Undecoded_Field, 0, T_Tag_Store)),
-        when T_Tag_Entry =>
-          (case K is
-             when 1 => (Rows_Field, 8, T_Variant),
-             when 2 => (Undecoded_Field, 16, T_Tag_Entry),
-             when others => (Undecoded_Field, 0, T_Tag_Entry)),
+          Pack ([Rows (Tag_Store_Slot (F_Entries), T_Tag_Entry), Undecoded (Tag_Store_Slot (F_Rest))]),
+        when T_Tag_Entry => Pack ([Rows (Tag_Entry_Slot (F_Variant), T_Variant), Undecoded (Tag_Entry_Slot (F_Value))]),
         when T_Variant =>
-          (case K is
-             when 1 => (Rows_Field, 8, T_Type_Pool),
-             when 2 => (Classed_Field, 32, T_Variant),
-             when 3 => (Rows_Field, 40, T_Icon_Edit),
-             when 4 => (Rows_Field, 48, T_Variant),
-             when others => (Undecoded_Field, 0, T_Variant)),
+          Pack ([Rows (Variant_Slot (F_Pool), T_Type_Pool), Classed (Variant_Slot (F_Classed)),
+                 Rows (Variant_Slot (F_Edits), T_Icon_Edit), Rows (Variant_Slot (F_Attributes), T_Variant)]),
         when T_Icon_Edit =>
-          (case K is
-             when 1 => (Classed_Field, 40, T_Icon_Edit),
-             when 2 => (Rows_Field, 48, T_Icon_Layer),
-             when others => (Undecoded_Field, 0, T_Icon_Edit)),
+          Pack ([Classed (Icon_Edit_Slot (F_Composite)), Rows (Icon_Edit_Slot (F_Layers), T_Icon_Layer)]),
         when T_Icon_Layer =>
-          (case K is
-             when 1 => (Classed_Field, 60, T_Icon_Layer),
-             when 2 => (Classed_Field, 68, T_Icon_Layer),
-             when 3 => (Classed_Field, 76, T_Icon_Layer),
-             when others => (Undecoded_Field, 0, T_Icon_Layer)),
+          Pack ([Classed (Icon_Layer_Slot (F_Pixels)), Classed (Icon_Layer_Slot (F_Mask)),
+                 Classed (Icon_Layer_Slot (F_Picture))]),
         when T_Metafile =>
-          (case K is
-             when 1 => (Undecoded_Field, 80, T_Metafile),
-             when 2 => (Rows_Field, 88, T_Metafile_Record),
-             when 3 => (Undecoded_Field, 96, T_Metafile),
-             when others => (Undecoded_Field, 0, T_Metafile)),
+          Pack ([Undecoded (Metafile_Slot (F_Header_Rest)), Rows (Metafile_Slot (F_Records), T_Metafile_Record),
+                 Undecoded (Metafile_Slot (F_Rest))]),
         when T_Metafile_Record =>
-          (case K is
-             when 1 => (Undecoded_Field, 4, T_Metafile_Record),
-             when 2 => (Classed_Field, 20, T_Metafile_Record),
-             when 3 => (Classed_Field, 28, T_Metafile_Record),
-             when others => (Undecoded_Field, 0, T_Metafile_Record)),
-        when others => (Undecoded_Field, 0, T));
+          Pack ([Undecoded (Metafile_Record_Slot (F_Parameters)), Classed (Metafile_Record_Slot (F_Bitmap_Info)),
+                 Classed (Metafile_Record_Slot (F_Bits))]),
+        when others => Pack ([]));
 
 end Lw.Coverage_Fields;

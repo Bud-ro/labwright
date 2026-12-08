@@ -1,4 +1,5 @@
-with Lw.Rows; use Lw.Rows;
+with Lw.Rows;       use Lw.Rows;
+with Lw.Row_Places; use Lw.Row_Places;
 
 package Lw.Declared_Layouts with
   Pure,
@@ -122,81 +123,9 @@ is
         when Byte_Word => Element_Byte,
         when Little_Word => Element_Little_Word);
 
-   Value_Slot : constant := 0;
-
-   Section_Slot      : constant := 0;
-   Form_Slot         : constant := 1;
-   Block_Value_Slot  : constant := 2;
-   Block_Texts_Slot  : constant := 4;
-   Block_Words_Slot  : constant := 5;
-   Block_Rest_Slot   : constant := 7;
-   Number_Words_Slot : constant := 3;
-   Number_Records_Slot : constant := 4;
-   Number_Rest_Slot  : constant := 5;
-   Number_Word_Slot  : constant := 0;
-   Number_Second_Slot : constant := 1;
-   Number_Byte_Slot  : constant := 2;
-   Font_Name_Slot    : constant := 8;
-   Font_Offset_Slot  : constant := 0;
-   Fonts_Slot        : constant := 5;
-   Font_Rest_Slot    : constant := 6;
-   Ref_Index_Slot    : constant := 2;
-   Ref_Pool_Slot     : constant := 3;
-   Ref_Rest_Slot     : constant := 4;
-   Icon_Bits_Slot    : constant := 1;
-   Image_Width_Slot  : constant := 2;
-   Image_Height_Slot : constant := 3;
-   Image_Depth_Slot  : constant := 4;
-   Image_Bytes_Slot  : constant := 6;
-   Image_Picture_Slot : constant := 7;
-   Image_Pixels_Slot : constant := 14;
-   Image_Trailer_Slot : constant := 15;
+   Section_Slot : constant := Text_Block_Field'Pos (F_Section);
+   Form_Slot    : constant := Text_Block_Field'Pos (F_Form);
    Image_Zero10      : constant := 2;
-   Chunks_Slot       : constant := 15;
-   Picture_Rest_Slot : constant := 16;
-   Chunk_Type_Slot   : constant := 0;
-   Chunk_Data_Slot   : constant := 1;
-   Tag_Framing_Slot  : constant := 2;
-   Tag_Objects_Slot  : constant := 3;
-   Tag_Entries_Slot  : constant := 4;
-   Tag_Rest_Slot     : constant := 5;
-   Entry_Name_Slot   : constant := 0;
-   Entry_Variant_Slot : constant := 1;
-   Entry_Value_Slot  : constant := 2;
-   Variant_Version_Slot : constant := 1;
-   Variant_Pool_Slot : constant := 2;
-   Variant_Name_Slot : constant := 3;
-   Variant_Data_Slot : constant := 4;
-   Variant_Classed_Slot : constant := 5;
-   Variant_Edits_Slot : constant := 6;
-   Variant_Attributes_Slot : constant := 7;
-   Header_Rest_Slot  : constant := 21;
-   Records_Slot      : constant := 22;
-   Metafile_Rest_Slot : constant := 23;
-   Record_Type_Slot  : constant := 0;
-   Record_Data_Slot  : constant := 1;
-   Record_Words_Slot : constant := 2;
-   Record_Info_Slot  : constant := 3;
-   Record_Bits_Slot  : constant := 4;
-   Code_Architecture_Slot : constant := 2;
-   Code_Table_Slot   : constant := 4;
-   Code_Unknown12_Slot : constant := 5;
-   Code_Fill_Slot    : constant := 9;
-   Code_Trailer_Slot : constant := 10;
-   Code_Trailer_Fill_Slot : constant := 11;
-   Code_Counted_Slot : constant := 12;
-   Code_Regions_Slot : constant := 13;
-   Code_Imports_Slot : constant := 14;
-   Code_Texts_Slot   : constant := 15;
-   Code_Entries_Slot : constant := 16;
-   Code_Pages_Slot   : constant := 17;
-   Code_Image_Slot   : constant := 18;
-   Save_Digest96_Slot : constant := 23;
-   Save_Tail_Slot    : constant := 24;
-   Region_Offset_Slot : constant := 0;
-   Region_Bytes_Slot : constant := 1;
-   Region_Fixups_Slot : constant := 2;
-   Import_Fixups_Slot : constant := 2;
 
    function Marks_Fields (T : Table_Id) return Boolean is (T not in T_Text | T_Word | T_Picture | T_Picture_Chunk | T_Tag_Entry);
 

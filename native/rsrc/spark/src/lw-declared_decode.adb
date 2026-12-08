@@ -214,11 +214,11 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Set_Field (Image, T_Text_Block, Block_Value_Slot, First);
-      Set_Rows (Image, T_Text_Block, Block_Texts_Slot, Texts_0, F.Texts - Texts_0);
-      Set_Rows (Image, T_Text_Block, Block_Words_Slot, Words_0, F.Words - Words_0);
+      Set_Field (Image, T_Text_Block, Text_Block_Slot (F_Value), First);
+      Set_Rows (Image, T_Text_Block, Text_Block_Slot (F_Texts), Texts_0, F.Texts - Texts_0);
+      Set_Rows (Image, T_Text_Block, Text_Block_Slot (F_Words), Words_0, F.Words - Words_0);
       Text := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
-      Set_Span_Field (Image, T_Text_Block, Block_Rest_Slot, Text);
+      Set_Span_Field (Image, T_Text_Block, Text_Block_Slot (F_Rest), Text);
       Push (Store, Where, T_Text_Block, Image, Row, Result);
    end Bookmarks;
 
@@ -266,8 +266,8 @@ package body Lw.Declared_Decode is
          end if;
          if R.Ok then
             Elem := Blank;
-            Set_Field (Elem, T_Number_Record, Number_Word_Slot, Value);
-            Set_Field (Elem, T_Number_Record, Number_Byte_Slot, Lead);
+            Set_Field (Elem, T_Number_Record, Number_Record_Slot (F_Word), Value);
+            Set_Field (Elem, T_Number_Record, Number_Record_Slot (F_Byte), Lead);
             Add (T_Number_Record, Elem, Words, Texts, Store, Where, F, R);
          end if;
       end loop;
@@ -275,10 +275,10 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Set_Rows (Image, T_Number_Block, Number_Words_Slot, F.Words, 0);
-      Set_Rows (Image, T_Number_Block, Number_Records_Slot, First, Count (Where, T_Number_Record) - First);
+      Set_Rows (Image, T_Number_Block, Number_Block_Slot (F_Words), F.Words, 0);
+      Set_Rows (Image, T_Number_Block, Number_Block_Slot (F_Records), First, Count (Where, T_Number_Record) - First);
       Rest := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
-      Set_Span_Field (Image, T_Number_Block, Number_Rest_Slot, Rest);
+      Set_Span_Field (Image, T_Number_Block, Number_Block_Slot (F_Rest), Rest);
       Push (Store, Where, T_Number_Block, Image, Row, Result);
    end Scopes;
 
@@ -358,10 +358,10 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Set_Rows (Image, T_Text_Block, Block_Texts_Slot, Texts_0, F.Texts - Texts_0);
-      Set_Rows (Image, T_Text_Block, Block_Words_Slot, Words_0, F.Words - Words_0);
+      Set_Rows (Image, T_Text_Block, Text_Block_Slot (F_Texts), Texts_0, F.Texts - Texts_0);
+      Set_Rows (Image, T_Text_Block, Text_Block_Slot (F_Words), Words_0, F.Words - Words_0);
       Text := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
-      Set_Span_Field (Image, T_Text_Block, Block_Rest_Slot, Text);
+      Set_Span_Field (Image, T_Text_Block, Text_Block_Slot (F_Rest), Text);
       Push (Store, Where, T_Text_Block, Image, Row, Result);
    end Paths;
 
@@ -399,13 +399,13 @@ package body Lw.Declared_Decode is
          pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len and then K < Count (Where, T_Font));
          exit when not R.Ok;
          Font := Load (Store, Where, T_Font, K);
-         if Field_Of (Font, T_Font, Font_Offset_Slot) /= 0 then
-            if Big (Field_Of (Font, T_Font, Font_Offset_Slot)) /= R.At_Pos then
+         if Field_Of (Font, T_Font, Font_Slot (F_Name_Offset)) /= 0 then
+            if Big (Field_Of (Font, T_Font, Font_Slot (F_Name_Offset))) /= R.At_Pos then
                R.Ok := False;
             else
                Get_Int (Pool, R, Byte, Size);
                Take (R, Big (Size), Name);
-               Set_Span_Field (Font, T_Font, Font_Name_Slot, Name);
+               Set_Span_Field (Font, T_Font, Font_Slot (F_Name), Name);
                Save (Store, Where, T_Font, K, Font);
             end if;
          end if;
@@ -415,7 +415,7 @@ package body Lw.Declared_Decode is
          return;
       end if;
       Name := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
-      Set_Span_Field (Image, T_Font_Table, Font_Rest_Slot, Name);
+      Set_Span_Field (Image, T_Font_Table, Font_Table_Slot (F_Rest), Name);
       Push (Store, Where, T_Font_Table, Image, Row, Result);
    end Font_Table;
 
@@ -483,8 +483,8 @@ package body Lw.Declared_Decode is
          Crc_Check (Pool, R, Type_At);
          if R.Ok then
             Elem := Blank;
-            Set_Field (Elem, T_Picture_Chunk, Chunk_Type_Slot, Kind);
-            Set_Span_Field (Elem, T_Picture_Chunk, Chunk_Data_Slot, Data);
+            Set_Field (Elem, T_Picture_Chunk, Picture_Chunk_Slot (F_Type), Kind);
+            Set_Span_Field (Elem, T_Picture_Chunk, Picture_Chunk_Slot (F_Data), Data);
             Add (T_Picture_Chunk, Elem, Words, Texts, Store, Where, F, R);
             Ended := Kind = (if Is_Png then Iend else Mend);
          end if;
@@ -496,7 +496,7 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Set_Rows (Image, T_Picture, Chunks_Slot, First, Count (Where, T_Picture_Chunk) - First);
+      Set_Rows (Image, T_Picture, Picture_Slot (F_Chunks), First, Count (Where, T_Picture_Chunk) - First);
       Push (Store, Where, T_Picture, Image, Row, Result);
    end Picture;
 
@@ -530,7 +530,7 @@ package body Lw.Declared_Decode is
       with Pre => Pool'First = 0 and then At_Offset in 0 .. Image_Padded_At and then Fits (Pool'Length, Lo, Len);
    begin
       Row := 0;
-      Set_Field (Image, T_Image, Image_Picture_Slot, None);
+      Set_Field (Image, T_Image, Image_Slot (F_Picture), None);
       if Len = Image_Header_Len then
          Head_Of (Image_Short, T_Image, Pool, Lo, Len, Image, Words, Texts, Store, Where, F, Row, Result);
          return;
@@ -553,20 +553,20 @@ package body Lw.Declared_Decode is
                return;
             end if;
             if Pic in 0 .. U32_Last then
-               Set_Field (Image, T_Image, Image_Picture_Slot, U32 (Pic));
+               Set_Field (Image, T_Image, Image_Slot (F_Picture), U32 (Pic));
             end if;
          end if;
       else
          Set_Field (Image, T_Image, Form_Slot, Form_Code (Image_Form'Pos (Raster_Form)));
          Read (Lw.Declared_Layouts.Image_Gap, T_Image, Pool, R, Image, Words, Texts, Store, Where, F);
-         Size := U64 (Field_Of (Image, T_Image, Image_Width_Slot)) * U64 (Field_Of (Image, T_Image, Image_Height_Slot))
-           * U64 (Field_Of (Image, T_Image, Image_Depth_Slot)) / Byte_Bits;
-         Stated := Field_Of (Image, T_Image, Image_Bytes_Slot);
+         Size := U64 (Field_Of (Image, T_Image, Image_Slot (F_Width))) * U64 (Field_Of (Image, T_Image, Image_Slot (F_Height)))
+           * U64 (Field_Of (Image, T_Image, Image_Slot (F_Depth))) / Byte_Bits;
+         Stated := Field_Of (Image, T_Image, Image_Slot (F_Pixel_Bytes));
          if Stated >= 2 ** 31 or else U64 (Stated) /= Size then
             R.Ok := False;
          else
             Take (R, Big (Stated), Pixels);
-            Set_Span_Field (Image, T_Image, Image_Pixels_Slot, Pixels);
+            Set_Span_Field (Image, T_Image, Image_Slot (F_Pixels), Pixels);
          end if;
       end if;
       Result := Settle (R);
@@ -574,7 +574,7 @@ package body Lw.Declared_Decode is
          return;
       end if;
       Gap := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
-      Set_Span_Field (Image, T_Image, Image_Trailer_Slot, Gap);
+      Set_Span_Field (Image, T_Image, Image_Slot (F_Trailer), Gap);
       Push (Store, Where, T_Image, Image, Row, Result);
    end Image_Section;
 
@@ -649,8 +649,8 @@ package body Lw.Declared_Decode is
          end if;
          if R.Ok then
             Elem := Blank;
-            Set_Span_Field (Elem, T_Tag_Entry, Entry_Name_Slot, Name);
-            Set_Span_Field (Elem, T_Tag_Entry, Entry_Value_Slot, Body_S);
+            Set_Span_Field (Elem, T_Tag_Entry, Tag_Entry_Slot (F_Name), Name);
+            Set_Span_Field (Elem, T_Tag_Entry, Tag_Entry_Slot (F_Value), Body_S);
             Add (T_Tag_Entry, Elem, Words, Texts, Store, Where, F, R);
          end if;
       end loop;
@@ -695,7 +695,7 @@ package body Lw.Declared_Decode is
          Result := Needs_Walk;
          return;
       end if;
-      Set_Field (Image, T_Tag_Store, Tag_Framing_Slot, Form_Code (Framing'Pos (Frame)));
+      Set_Field (Image, T_Tag_Store, Tag_Store_Slot (F_Framing), Form_Code (Framing'Pos (Frame)));
       Get_Int (Pool, R, Be32, N);
       if R.Ok and then Big (N) > Len then
          R.Ok := False;
@@ -716,10 +716,10 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Set_Rows (Image, T_Tag_Store, Tag_Objects_Slot, Words_0, F.Words - Words_0);
-      Set_Rows (Image, T_Tag_Store, Tag_Entries_Slot, First, Count (Where, T_Tag_Entry) - First);
+      Set_Rows (Image, T_Tag_Store, Tag_Store_Slot (F_Objects), Words_0, F.Words - Words_0);
+      Set_Rows (Image, T_Tag_Store, Tag_Store_Slot (F_Entries), First, Count (Where, T_Tag_Entry) - First);
       Name := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
-      Set_Span_Field (Image, T_Tag_Store, Tag_Rest_Slot, Name);
+      Set_Span_Field (Image, T_Tag_Store, Tag_Store_Slot (F_Rest), Name);
       Push (Store, Where, T_Tag_Store, Image, Row, Result);
    end Tag_Store;
 
@@ -764,8 +764,8 @@ package body Lw.Declared_Decode is
       Value    : U32;
       Item     : Row_Image;
    begin
-      Set_Span_Field (Elem, T_Metafile_Record, Record_Data_Slot, Part);
-      Set_Rows (Elem, T_Metafile_Record, Record_Words_Slot, First, 0);
+      Set_Span_Field (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Parameters), Part);
+      Set_Rows (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Words), First, 0);
       if B.Words = 0 or else Big (Part.Len) < B.Words * Word or else not Fits (Pool'Length, Big (Part.First), Big (Part.Len))
       then
          return;
@@ -791,13 +791,13 @@ package body Lw.Declared_Decode is
          Set (Item, Word_At (0), Value);
          Add (T_Word, Item, Words, Texts, Store, Where, F, R);
       end loop;
-      Set_Rows (Elem, T_Metafile_Record, Record_Words_Slot, First, F.Words - First);
-      Set_Span_Field (Elem, T_Metafile_Record, Record_Info_Slot,
+      Set_Rows (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Words), First, F.Words - First);
+      Set_Span_Field (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Bitmap_Info),
                       (if Info_Len = 0 then Empty else (First => Part.First + U32 (B.Words * Word), Len => Info_Len)));
-      Set_Span_Field (Elem, T_Metafile_Record, Record_Bits_Slot,
+      Set_Span_Field (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Bits),
                       (if Bits_Len = 0 then Empty
                        else (First => Part.First + U32 (B.Words * Word) + Info_Len, Len => Bits_Len)));
-      Set_Span_Field (Elem, T_Metafile_Record, Record_Data_Slot, Empty);
+      Set_Span_Field (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Parameters), Empty);
    end Metafile_Bitmap;
 
    procedure Metafile
@@ -835,7 +835,7 @@ package body Lw.Declared_Decode is
       Read (Metafile_Head, T_Metafile, Pool, R, Image, Words, Texts, Store, Where, F);
       if R.Ok then
          Take (R, Big (Size) - Emf_Fixed_Head, Part);
-         Set_Span_Field (Image, T_Metafile, Header_Rest_Slot, Part);
+         Set_Span_Field (Image, T_Metafile, Metafile_Slot (F_Header_Rest), Part);
       end if;
       for K in 0 .. Len loop
          pragma Loop_Invariant (Valid (Pool, R) and then R.Lo = Lo and then R.Len = Len
@@ -849,7 +849,7 @@ package body Lw.Declared_Decode is
          Take (R, Big (Size) - Emf_Record_Head, Part);
          if R.Ok then
             Elem := Blank;
-            Set_Field (Elem, T_Metafile_Record, Record_Type_Slot, Kind);
+            Set_Field (Elem, T_Metafile_Record, Metafile_Record_Slot (F_Type), Kind);
             Metafile_Bitmap (Pool, Part, Kind, Elem, Words, Texts, Store, Where, F, R);
             Add (T_Metafile_Record, Elem, Words, Texts, Store, Where, F, R);
             Ended := Kind = Emf_End_Type;
@@ -863,8 +863,8 @@ package body Lw.Declared_Decode is
          return;
       end if;
       Part := (First => U32 (R.Lo + R.At_Pos), Len => U32 (Left (R)));
-      Set_Span_Field (Image, T_Metafile, Metafile_Rest_Slot, Part);
-      Set_Rows (Image, T_Metafile, Records_Slot, First, Count (Where, T_Metafile_Record) - First);
+      Set_Span_Field (Image, T_Metafile, Metafile_Slot (F_Rest), Part);
+      Set_Rows (Image, T_Metafile, Metafile_Slot (F_Records), First, Count (Where, T_Metafile_Record) - First);
       Push (Store, Where, T_Metafile, Image, Row, Result);
    end Metafile;
 
@@ -888,14 +888,14 @@ package body Lw.Declared_Decode is
    begin
       Row := 0;
       Inline := False;
-      Set_Field (Image, T_Type_Ref, Ref_Pool_Slot, None);
+      Set_Field (Image, T_Type_Ref, Type_Ref_Slot (F_Pool), None);
       if Len = Half then
-         Set_Field (Image, T_Type_Ref, Ref_Index_Slot, U32 (Pool (Lo)) * U8_Modulus + U32 (Pool (Lo + 1)));
+         Set_Field (Image, T_Type_Ref, Type_Ref_Slot (F_Index), U32 (Pool (Lo)) * U8_Modulus + U32 (Pool (Lo + 1)));
          Push (Store, Where, T_Type_Ref, Image, Row, Result);
       elsif Len >= Half and then Big (Pool (Lo)) * U8_Modulus + Big (Pool (Lo + 1)) = Len then
          Set_Field (Image, T_Type_Ref, Form_Slot, Form_Code (Type_Ref_Form'Pos (Prefixed_Form)));
          Rest := (First => U32 (Lo + Half), Len => U32 (Len - Half));
-         Set_Span_Field (Image, T_Type_Ref, Ref_Rest_Slot, Rest);
+         Set_Span_Field (Image, T_Type_Ref, Type_Ref_Slot (F_Rest), Rest);
          Push (Store, Where, T_Type_Ref, Image, Row, Result);
       elsif Tag = Cpd2 or else not Version.Known then
          Result := Faulted;
@@ -963,7 +963,7 @@ package body Lw.Declared_Decode is
      Post => Valid (Pool, R) and then Valid (Pool, T) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
        and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
    is
-      Table_At : constant U32 := Field_Of (Image, T_Code, Code_Table_Slot);
+      Table_At : constant U32 := Field_Of (Image, T_Code, Code_Slot (F_Table_At));
       Start    : U32;
       Stop     : U32;
       Peek     : Reader;
@@ -986,7 +986,7 @@ package body Lw.Declared_Decode is
             if Big (Start) < R.At_Pos or else Big (Start) > R.Len then
                T.Ok := False;
             else
-               Set_Field (Image, T_Code, Code_Fill_Slot, U32 (Big (Start) - R.At_Pos));
+               Set_Field (Image, T_Code, Code_Slot (F_Fill), U32 (Big (Start) - R.At_Pos));
                Skip_Zeros (Pool, R, Big (Start) - R.At_Pos);
             end if;
          end if;
@@ -996,8 +996,8 @@ package body Lw.Declared_Decode is
          if T.Ok then
             Take (R, Big (Stop - Start), Part);
             Elem := Blank;
-            Set_Field (Elem, T_Code_Region, Region_Offset_Slot, Start);
-            Set_Span_Field (Elem, T_Code_Region, Region_Bytes_Slot, Part);
+            Set_Field (Elem, T_Code_Region, Code_Region_Slot (F_Offset), Start);
+            Set_Span_Field (Elem, T_Code_Region, Code_Region_Slot (F_Bytes), Part);
             if R.Ok then
                Add (T_Code_Region, Elem, Words, Texts, Store, Where, F, T);
             end if;
@@ -1031,7 +1031,7 @@ package body Lw.Declared_Decode is
          Elem := Blank;
          Read (Code_Import_Head, T_Code_Import, Pool, T, Elem, Words, Texts, Store, Where, F);
          Code_Fixups (Pool, T, Words, Texts, Store, Where, F, First);
-         Set_Rows (Elem, T_Code_Import, Import_Fixups_Slot, First, Count (Where, T_Code_Fixup) - First);
+         Set_Rows (Elem, T_Code_Import, Code_Import_Slot (F_Fixups), First, Count (Where, T_Code_Fixup) - First);
          if T.Ok then
             Add (T_Code_Import, Elem, Words, Texts, Store, Where, F, T);
          end if;
@@ -1064,9 +1064,9 @@ package body Lw.Declared_Decode is
             exit;
          end if;
          Elem := Load (Store, Where, T_Code_Region, First + K);
-         Expect (Pool, T, Field_Of (Elem, T_Code_Region, Region_Offset_Slot), Le32);
+         Expect (Pool, T, Field_Of (Elem, T_Code_Region, Code_Region_Slot (F_Offset)), Le32);
          Code_Fixups (Pool, T, Words, Texts, Store, Where, F, Fixups);
-         Set_Rows (Elem, T_Code_Region, Region_Fixups_Slot, Fixups, Count (Where, T_Code_Fixup) - Fixups);
+         Set_Rows (Elem, T_Code_Region, Code_Region_Slot (F_Fixups), Fixups, Count (Where, T_Code_Fixup) - Fixups);
          Save (Store, Where, T_Code_Region, First + K, Elem);
       end loop;
    end Code_Lists;
@@ -1107,7 +1107,7 @@ package body Lw.Declared_Decode is
             Add (T_Text, Elem, Words, Texts, Store, Where, F, T);
          end if;
       end loop;
-      Set_Rows (Image, T_Code, Code_Texts_Slot, First, F.Texts - First);
+      Set_Rows (Image, T_Code, Code_Slot (F_Texts), First, F.Texts - First);
       if T.Ok and then T.At_Pos /= T.Len then
          T.Ok := False;
       end if;
@@ -1135,7 +1135,7 @@ package body Lw.Declared_Decode is
       end if;
       Expect (Pool, T, Code_Trailer_Magic, Be32);
       Get_Int (Pool, T, Le32, Value);
-      Set_Field (Image, T_Code, Code_Trailer_Slot, Value);
+      Set_Field (Image, T_Code, Code_Slot (F_Trailer_Unknown4), Value);
       Skip_Zeros (Pool, T, 2 * Width);
       Expect (Pool, T, Trailer, Le32);
       Skip_Zeros (Pool, T, Width - Word);
@@ -1156,7 +1156,7 @@ package body Lw.Declared_Decode is
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
    is
-      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Slot (F_Table_At)));
       Trailer  : U32;
       Imports  : U32;
       Regions  : U32;
@@ -1183,9 +1183,9 @@ package body Lw.Declared_Decode is
          T.Ok := False;
       end if;
       Code_Region_Rows (Pool, R, T, Regions, Image, Words, Texts, Store, Where, F);
-      Set_Rows (Image, T_Code, Code_Regions_Slot, Regions_First, Count (Where, T_Code_Region) - Regions_First);
+      Set_Rows (Image, T_Code, Code_Slot (F_Regions), Regions_First, Count (Where, T_Code_Region) - Regions_First);
       Code_Imports (Pool, T, Imports, Words, Texts, Store, Where, F);
-      Set_Rows (Image, T_Code, Code_Imports_Slot, Imports_First, Count (Where, T_Code_Import) - Imports_First);
+      Set_Rows (Image, T_Code, Code_Slot (F_Imports), Imports_First, Count (Where, T_Code_Import) - Imports_First);
       Code_Lists (Pool, T, Regions_First, Regions, Words, Texts, Store, Where, F);
       Code_Trailer (Pool, T, Width, Trailer, Image, Words, Texts, Store, Where, F);
       R.Ok := R.Ok and then T.Ok;
@@ -1222,7 +1222,7 @@ package body Lw.Declared_Decode is
          R.Ok := False;
       end if;
       if R.Ok then
-         Set_Span_Field (Image, T_Code, Code_Entries_Slot, (First => U32 (R.Lo + Start), Len => U32 (R.At_Pos - Start)));
+         Set_Span_Field (Image, T_Code, Code_Slot (F_Entries), (First => U32 (R.Lo + Start), Len => U32 (R.At_Pos - Start)));
       end if;
    end Code_Entries;
 
@@ -1247,7 +1247,7 @@ package body Lw.Declared_Decode is
          R.Ok := False;
       end if;
       if R.Ok then
-         Set_Span_Field (Image, T_Code, Code_Pages_Slot, (First => U32 (R.Lo + Start), Len => U32 (R.At_Pos - Start)));
+         Set_Span_Field (Image, T_Code, Code_Slot (F_Pages), (First => U32 (R.Lo + Start), Len => U32 (R.At_Pos - Start)));
       end if;
    end Code_Pages;
 
@@ -1268,7 +1268,7 @@ package body Lw.Declared_Decode is
          R.Ok := False;
       end if;
       if R.Ok and then R.At_Pos >= Start + Word then
-         Set_Field (Image, T_Code, Code_Trailer_Fill_Slot, U32 (R.At_Pos - Word - Start));
+         Set_Field (Image, T_Code, Code_Slot (F_Trailer_Fill), U32 (R.At_Pos - Word - Start));
       else
          R.Ok := False;
       end if;
@@ -1287,19 +1287,19 @@ package body Lw.Declared_Decode is
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
    is
-      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Slot (F_Table_At)));
       First    : constant Big := Count (Where, T_Code_Region);
       Start    : constant Big := R.At_Pos;
       Part     : Span;
       Elem     : Row_Image := Blank;
    begin
       Take (R, Table_At - Start, Part);
-      Set_Field (Elem, T_Code_Region, Region_Offset_Slot, U32 (Start));
-      Set_Span_Field (Elem, T_Code_Region, Region_Bytes_Slot, Part);
+      Set_Field (Elem, T_Code_Region, Code_Region_Slot (F_Offset), U32 (Start));
+      Set_Span_Field (Elem, T_Code_Region, Code_Region_Slot (F_Bytes), Part);
       if R.Ok then
          Add (T_Code_Region, Elem, Words, Texts, Store, Where, F, R);
       end if;
-      Set_Rows (Image, T_Code, Code_Regions_Slot, First, Count (Where, T_Code_Region) - First);
+      Set_Rows (Image, T_Code, Code_Slot (F_Regions), First, Count (Where, T_Code_Region) - First);
    end Code_List_Region;
 
    procedure Code_List_Body
@@ -1316,11 +1316,11 @@ package body Lw.Declared_Decode is
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
    is
-      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Slot (F_Table_At)));
       Trailer  : U32;
       Value    : U32;
    begin
-      if (Field_Of (Image, T_Code, Code_Unknown12_Slot) and Code_Words_Flag) /= 0 then
+      if (Field_Of (Image, T_Code, Code_Slot (F_Unknown12)) and Code_Words_Flag) /= 0 then
          Read (Code_Words, T_Code, Pool, R, Image, Words, Texts, Store, Where, F);
       end if;
       Skip_Zeros (Pool, R, Width);
@@ -1338,18 +1338,18 @@ package body Lw.Declared_Decode is
       if not R.Ok then
          return;
       end if;
-      Set_Field (Image, T_Code, Code_Fill_Slot, U32 (Big (Trailer) - R.At_Pos));
+      Set_Field (Image, T_Code, Code_Slot (F_Fill), U32 (Big (Trailer) - R.At_Pos));
       Skip_Zeros (Pool, R, Big (Trailer) - R.At_Pos);
       Expect (Pool, R, Code_Trailer_Magic, Be32);
       Get_Int (Pool, R, Le32, Value);
-      Set_Field (Image, T_Code, Code_Trailer_Slot, Value);
+      Set_Field (Image, T_Code, Code_Slot (F_Trailer_Unknown4), Value);
       Code_Trailer_Fill (Pool, R, Big (Trailer), Image);
       Skip_Zeros (Pool, R, Width - Word);
       if R.Ok and then R.At_Pos /= R.Len then
-         Set_Field (Image, T_Code, Code_Counted_Slot, Code_Counted);
+         Set_Field (Image, T_Code, Code_Slot (F_Counted), Code_Counted);
          Code_Texts (Pool, R, Image, Words, Texts, Store, Where, F);
       else
-         Set_Rows (Image, T_Code, Code_Texts_Slot, F.Texts, 0);
+         Set_Rows (Image, T_Code, Code_Slot (F_Texts), F.Texts, 0);
       end if;
    end Code_List_Body;
 
@@ -1382,7 +1382,7 @@ package body Lw.Declared_Decode is
    begin
       Row := 0;
       Read (Code_Head, T_Code, Pool, R, Image, Words, Texts, Store, Where, F);
-      Width := Width_Of (Field_Of (Image, T_Code, Code_Architecture_Slot));
+      Width := Width_Of (Field_Of (Image, T_Code, Code_Slot (F_Architecture)));
       if R.Ok and then Width > 0 then
          Headed := Image;
          At_Head := R.At_Pos;
@@ -1411,7 +1411,7 @@ package body Lw.Declared_Decode is
          end loop;
       end if;
       Take (R, Left (R), Part);
-      Set_Span_Field (Image, T_Code, Code_Image_Slot, Part);
+      Set_Span_Field (Image, T_Code, Code_Slot (F_Image), Part);
       Result := Settle (R);
       if Result = Decoded then
          Push (Store, Where, T_Code, Image, Row, Result);
@@ -1459,11 +1459,11 @@ package body Lw.Declared_Decode is
    begin
       Row := 0;
       Read (Lw.Declared_Layouts.Save_Record, T_Save_Record, Pool, R, Image, Words, Texts, Store, Where, F);
-      if Save_Digest96_Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Save_Digest96_Slot).Offset, Span_Size) then
-         Digest := Get_Span (Image, Ps.Items (Save_Digest96_Slot).Offset).Len /= 0;
+      if Save_Record_Slot (F_Digest96) < Ps.Count and then Fits (Max_Row, Ps.Items (Save_Record_Slot (F_Digest96)).Offset, Span_Size) then
+         Digest := Get_Span (Image, Ps.Items (Save_Record_Slot (F_Digest96)).Offset).Len /= 0;
       end if;
       Tail := Tail_Of (Left (R), Digest);
-      Set_Field (Image, T_Save_Record, Save_Tail_Slot, U32 (Save_Tail'Pos (Tail)));
+      Set_Field (Image, T_Save_Record, Save_Record_Slot (F_Tail_Form), U32 (Save_Tail'Pos (Tail)));
       Read (Save_Tail_Layout (Tail), T_Save_Record, Pool, R, Image, Words, Texts, Store, Where, F);
       Result := Settle (R);
       if Result = Decoded and then R.At_Pos /= Len then
@@ -1494,41 +1494,41 @@ package body Lw.Declared_Decode is
    is
    begin
       return
-     (if Tag = Titl then (Described, T_Text_Block, Text_Pascal, Text_Form'Pos (Lw.Declared_Decode.Text_Pascal), Block_Words_Slot, 0)
+     (if Tag = Titl then (Described, T_Text_Block, Text_Pascal, Text_Form'Pos (Lw.Declared_Decode.Text_Pascal), Text_Block_Slot (F_Words), 0)
       elsif Tag = Strg or else Tag = Hlpt or else Tag = Hlpw then
-        (Described, T_Text_Block, Text_Counted, Text_Form'Pos (Lw.Declared_Decode.Text_Counted), Block_Words_Slot, 0)
+        (Described, T_Text_Block, Text_Counted, Text_Form'Pos (Lw.Declared_Decode.Text_Counted), Text_Block_Slot (F_Words), 0)
       elsif Tag = Hlpp or else Tag = Dllp then
-        (Described, T_Text_Block, Text_Path, Text_Form'Pos (Lw.Declared_Decode.Text_Path), Block_Words_Slot, 0)
+        (Described, T_Text_Block, Text_Path, Text_Form'Pos (Lw.Declared_Decode.Text_Path), Text_Block_Slot (F_Words), 0)
       elsif Tag = Libn or else Tag = Cpst or else Tag = Cpsp then
-        (Described, T_Text_Block, Text_List, Text_Form'Pos (Lw.Declared_Decode.Text_List), Block_Words_Slot, 0)
+        (Described, T_Text_Block, Text_List, Text_Form'Pos (Lw.Declared_Decode.Text_List), Text_Block_Slot (F_Words), 0)
       elsif Tag = Ccst then
-        (Described, T_Text_Block, Text_Symbols, Text_Form'Pos (Lw.Declared_Decode.Text_Symbols), Block_Words_Slot, 0)
+        (Described, T_Text_Block, Text_Symbols, Text_Form'Pos (Lw.Declared_Decode.Text_Symbols), Text_Block_Slot (F_Words), 0)
       elsif Tag = Vins then
-        (Described, T_Text_Block, Text_Slots, Text_Form'Pos (Lw.Declared_Decode.Text_Slots), Block_Words_Slot, 0)
+        (Described, T_Text_Block, Text_Slots, Text_Form'Pos (Lw.Declared_Decode.Text_Slots), Text_Block_Slot (F_Words), 0)
       elsif Tag = Hbuf then
         (Described, T_Text_Block, Lw.Declared_Layouts.Text_Counted_List,
-         Text_Form'Pos (Lw.Declared_Decode.Text_Counted_List), Block_Words_Slot, 0)
+         Text_Form'Pos (Lw.Declared_Decode.Text_Counted_List), Text_Block_Slot (F_Words), 0)
       elsif Tag = Bkmk then (Bookmarks_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Lpth then (Paths_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse
         or else Tag = Dldr or else Tag = Vpdp
-      then (Described, T_Number_Block, Number_Words, Number_Form'Pos (Words_Form), Number_Words_Slot, 0)
-      elsif Tag = Cout then (Described, T_Number_Block, Number_Cout, Number_Form'Pos (Words_Form), Number_Words_Slot, 0)
+      then (Described, T_Number_Block, Number_Words, Number_Form'Pos (Words_Form), Number_Block_Slot (F_Words), 0)
+      elsif Tag = Cout then (Described, T_Number_Block, Number_Cout, Number_Form'Pos (Words_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Nuid or else Tag = Suid or else Tag = Bnid or else Tag = Fpex or else Tag = Bdex then
-        (Described, T_Number_Block, Number_Counted, Number_Form'Pos (Counted_Form), Number_Words_Slot, 0)
+        (Described, T_Number_Block, Number_Counted, Number_Form'Pos (Counted_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Picc then
-        (Described, T_Number_Block, Number_Halves, Number_Form'Pos (Halves_Form), Number_Words_Slot, 0)
+        (Described, T_Number_Block, Number_Halves, Number_Form'Pos (Halves_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Cpmp then
-        (Described, T_Number_Block, Number_Little, Number_Form'Pos (Little_Counted_Form), Number_Words_Slot, 0)
+        (Described, T_Number_Block, Number_Little, Number_Form'Pos (Little_Counted_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Gcdi then (Scopes_Route, T_Number_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Bfal then
-        (Described, T_Number_Block, Number_Records, Number_Form'Pos (Records_Form), Number_Words_Slot, 0)
+        (Described, T_Number_Block, Number_Records, Number_Form'Pos (Records_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Gcpr then
-        (Described, T_Number_Block, Number_Zeros, Number_Form'Pos (Zeros_Form), Number_Words_Slot, 0)
+        (Described, T_Number_Block, Number_Zeros, Number_Form'Pos (Zeros_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Flag then
-        (Described, T_Number_Block, Number_Bytes, Number_Form'Pos (Bytes_Form), Number_Words_Slot, 0)
+        (Described, T_Number_Block, Number_Bytes, Number_Form'Pos (Bytes_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Hlpx or else Tag = Hlpu or else Tag = Palm then
-        (Described, T_Number_Block, Number_Little_Words, Number_Form'Pos (Little_Words_Form), Number_Words_Slot, 0)
+        (Described, T_Number_Block, Number_Little_Words, Number_Form'Pos (Little_Words_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Rtsg or else Tag = Obsg or else Tag = Ccsg or else Tag = Bdpw then
         (Described, T_Digest, Digest_Plain, Digest_Form'Pos (Plain), No_Preset, 0)
       elsif Tag = Scsr then (Described, T_Digest, Digest_Versioned, Digest_Form'Pos (Versioned), No_Preset, 0)
@@ -1575,7 +1575,7 @@ package body Lw.Declared_Decode is
       Picture (Pool, R, Section, Words, Texts, Store, Where, F, Row, Result);
       if Result = Decoded and then Row in 0 .. Cap (Where, T_Picture) - 1 then
          Image := Load (Store, Where, T_Picture, Row);
-         Set_Span_Field (Image, T_Picture, Picture_Rest_Slot,
+         Set_Span_Field (Image, T_Picture, Picture_Slot (F_Rest),
                          (First => U32 (Lo + R.At_Pos), Len => U32 (Len - R.At_Pos)));
          Save (Store, Where, T_Picture, Row, Image);
       end if;
@@ -1610,7 +1610,7 @@ package body Lw.Declared_Decode is
             Head := T_Opaque;
          when Described =>
             if P.Head = T_Number_Block then
-               Set_Rows (Image, P.Head, Number_Records_Slot, Count (Where, T_Number_Record), 0);
+               Set_Rows (Image, P.Head, Number_Block_Slot (F_Records), Count (Where, T_Number_Record), 0);
             end if;
             if P.Preset /= No_Preset then
                Set_Rows (Image, P.Head, P.Preset, F.Words, 0);
@@ -1620,7 +1620,7 @@ package body Lw.Declared_Decode is
             if Len /= Icon_Pixels * Big (P.Bits) / Byte_Bits then
                Result := Faulted;
             else
-               Set_Field (Image, T_Icon, Icon_Bits_Slot, P.Bits);
+               Set_Field (Image, T_Icon, Icon_Slot (F_Bits), P.Bits);
                Head_Of (Icon_Image, T_Icon, Pool, Lo, Len, Image, Words, Texts, Store, Where, F, Row, Result);
             end if;
          when Bookmarks_Route =>

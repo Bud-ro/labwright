@@ -121,22 +121,6 @@ package body Lw.Links is
    Decimal          : constant := 10;
    Nibble           : constant := 16;
 
-   Kind_F    : constant := 0;
-   Slot_F    : constant := 1;
-   Value_F   : constant := 2;
-   Extent_F  : constant := 3;
-   Bytes_F   : constant := 4;
-   Skipped_F : constant := 5;
-   List_Version_F : constant := 1;
-   Library_Flag_F : constant := 2;
-   Root_F    : constant := 3;
-   Library_F : constant := 4;
-   Words_F   : constant := 5;
-   Links_F   : constant := 6;
-   Rest_F    : constant := 7;
-   Link_Kind_F  : constant := 0;
-   Link_Parts_F : constant := 1;
-
    type Version_Parts is record
       Major : Natural;
       Minor : Natural;
@@ -149,38 +133,6 @@ package body Lw.Links is
 
    function From (V : Version_Parts; Major, Minor, Patch : Natural) return Boolean is
      (if V.Major /= Major then V.Major > Major elsif V.Minor /= Minor then V.Minor > Minor else V.Patch >= Patch);
-
-   function Span_Get (Image : Row_Image; T : Table_Id; Slot_Index : Natural) return Span with
-     Global => null
-   is
-      Ps : constant Place_Desc := Places (T);
-   begin
-      if Slot_Index < Ps.Count and then Fits (Max_Row, Ps.Items (Slot_Index).Offset, Span_Size) then
-         return Get_Span (Image, Ps.Items (Slot_Index).Offset);
-      end if;
-      return Empty;
-   end Span_Get;
-
-   procedure Span_Put (Image : in out Row_Image; T : Table_Id; Slot_Index : Natural; Value : Span) with
-     Global => null
-   is
-      Ps : constant Place_Desc := Places (T);
-   begin
-      if Slot_Index < Ps.Count and then Fits (Max_Row, Ps.Items (Slot_Index).Offset, Span_Size) then
-         Set_Span (Image, Ps.Items (Slot_Index).Offset, Value);
-      end if;
-   end Span_Put;
-
-   function Int_Get (Image : Row_Image; T : Table_Id; Slot_Index : Natural) return U32 with
-     Global => null
-   is
-      Ps : constant Place_Desc := Places (T);
-   begin
-      if Slot_Index < Ps.Count and then Readable (Ps.Items (Slot_Index)) then
-         return Get (Image, Ps.Items (Slot_Index));
-      end if;
-      return 0;
-   end Int_Get;
 
    type Cursor is record
       Lo         : Big;
@@ -230,12 +182,12 @@ package body Lw.Links is
       Ok    : Boolean;
    begin
       C.Padded := False;
-      Set_Field (Image, T_Link_Part, Kind_F, U32 (Part_Kind'Pos (Kind_Of (S))));
-      Set_Field (Image, T_Link_Part, Slot_F, U32 (Slot'Pos (S)));
-      Set_Field (Image, T_Link_Part, Value_F, Value);
-      Set_Field (Image, T_Link_Part, Extent_F, Extent);
-      Span_Put (Image, T_Link_Part, Bytes_F, Content);
-      Span_Put (Image, T_Link_Part, Skipped_F, Skipped);
+      Set_Field (Image, T_Link_Part, Link_Part_Slot (F_Kind), U32 (Part_Kind'Pos (Kind_Of (S))));
+      Set_Field (Image, T_Link_Part, Link_Part_Slot (F_Slot), U32 (Slot'Pos (S)));
+      Set_Field (Image, T_Link_Part, Link_Part_Slot (F_Value), Value);
+      Set_Field (Image, T_Link_Part, Link_Part_Slot (F_Extent), Extent);
+      Set_Field_Span (Image, Places (T_Link_Part), Link_Part_Slot (F_Bytes), Content);
+      Set_Field_Span (Image, Places (T_Link_Part), Link_Part_Slot (F_Skipped), Skipped);
       Append (Store, Where, T_Link_Part, Image, Ok);
       if not Ok then
          C.Stopped := True;
@@ -261,12 +213,12 @@ package body Lw.Links is
       Last := Count (Where, T_Link_Part) - 1;
       if not C.Padded and then Pad_Of (S) = 0 and then Last >= C.First_Part and then Last >= 0 then
          Image := Load (Store, Where, T_Link_Part, Last);
-         Gone := Span_Get (Image, T_Link_Part, Skipped_F);
-         if Int_Get (Image, T_Link_Part, Kind_F) = U32 (Part_Kind'Pos (Skip_Part))
+         Gone := Field_Span (Image, Places (T_Link_Part), Link_Part_Slot (F_Skipped));
+         if Field_Value (Image, Places (T_Link_Part), Link_Part_Slot (F_Kind)) = U32 (Part_Kind'Pos (Skip_Part))
            and then Big (Gone.First) + Big (Gone.Len) = C.Lo + C.At_Pos and then Big (Gone.Len) + N <= U32_Last
          then
             Gone.Len := Gone.Len + U32 (N);
-            Span_Put (Image, T_Link_Part, Skipped_F, Gone);
+            Set_Field_Span (Image, Places (T_Link_Part), Link_Part_Slot (F_Skipped), Gone);
             Save (Store, Where, T_Link_Part, Last, Image);
             C.At_Pos := C.At_Pos + N;
             return;
@@ -1092,12 +1044,12 @@ package body Lw.Links is
          C.Stopped := True;
          return;
       end if;
-      Set_Field (Image, T_Link, Link_Kind_F, Kind);
+      Set_Field (Image, T_Link, Link_Slot (F_Kind), Kind);
       if Parts not in 0 .. Count (Where, T_Link_Part) then
          C.Stopped := True;
          return;
       end if;
-      Span_Put (Image, T_Link, Link_Parts_F, (First => U32 (Parts), Len => U32 (Count (Where, T_Link_Part) - Parts)));
+      Set_Field_Span (Image, Places (T_Link), Link_Slot (F_Parts), (First => U32 (Parts), Len => U32 (Count (Where, T_Link_Part) - Parts)));
       Append (Store, Where, T_Link, Image, Ok);
       if not Ok then
          C.Stopped := True;
@@ -1265,27 +1217,27 @@ package body Lw.Links is
          return;
       end if;
       Set_Field (Image, T_Link_List, Section_Slot, Section);
-      Set_Field (Image, T_Link_List, List_Version_F, U32 (Be16_At (Pool, C, 0)));
-      Set_Field (Image, T_Link_List, Library_Flag_F, (if Library then 1 else 0));
-      Set_Field (Image, T_Link_List, Root_F, U32 (Be32_At (Pool, C, Root_At)));
+      Set_Field (Image, T_Link_List, Link_List_Slot (F_Version), U32 (Be16_At (Pool, C, 0)));
+      Set_Field (Image, T_Link_List, Link_List_Slot (F_Has_Library), (if Library then 1 else 0));
+      Set_Field (Image, T_Link_List, Link_List_Slot (F_Root), U32 (Be32_At (Pool, C, Root_At)));
       Words_0 := F.Words;
       if Library then
          if Name_Len > C.Len - Name_At - 1 then
             Result := No_Room;
             return;
          end if;
-         Span_Put (Image, T_Link_List, Library_F, Here (C, Name_At + 1, Name_Len));
+         Set_Field_Span (Image, Places (T_Link_List), Link_List_Slot (F_Library), Here (C, Name_At + 1, Name_Len));
          Library_Words (Pool, C, Name_At + 1 + Name_Len + ((1 + Name_Len) mod 2), Words, Texts, Store, Where, F, Ok);
          if not Ok then
             Result := No_Room;
             return;
          end if;
       end if;
-      Span_Put (Image, T_Link_List, Words_F, (First => U32 (Words_0), Len => U32 (F.Words - Words_0)));
-      Span_Put (Image, T_Link_List, Links_F, (First => U32 (Links_0), Len => U32 (Done)));
+      Set_Field_Span (Image, Places (T_Link_List), Link_List_Slot (F_Words), (First => U32 (Words_0), Len => U32 (F.Words - Words_0)));
+      Set_Field_Span (Image, Places (T_Link_List), Link_List_Slot (F_Links), (First => U32 (Links_0), Len => U32 (Done)));
       Index := Count (Where, T_Link_List);
       if Stop in 0 .. C.Len then
-         Span_Put (Image, T_Link_List, Rest_F, Here (C, Stop, C.Len - Stop));
+         Set_Field_Span (Image, Places (T_Link_List), Link_List_Slot (F_Rest), Here (C, Stop, C.Len - Stop));
       elsif Be16_At (Pool, C, Last) /= Terminator then
          Deviate (C, Deviations, Dev_Count, Link_Terminator, Index, Here (C, Last, Terminator_Len));
       end if;
@@ -1565,7 +1517,7 @@ package body Lw.Links is
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       P       : constant Row_Image := Load (Store, Where, T_Link_Part, K);
-      Raw     : constant U32 := Int_Get (P, T_Link_Part, Slot_F);
+      Raw     : constant U32 := Field_Value (P, Places (T_Link_Part), Link_Part_Slot (F_Slot));
       Sl      : Slot;
       Over    : Big;
       Content : Span;
@@ -1578,7 +1530,7 @@ package body Lw.Links is
          return;
       end if;
       Sl := Slot'Val (Raw);
-      if Int_Get (P, T_Link_Part, Kind_F) /= U32 (Part_Kind'Pos (Kind_Of (Sl))) then
+      if Field_Value (P, Places (T_Link_Part), Link_Part_Slot (F_Kind)) /= U32 (Part_Kind'Pos (Kind_Of (Sl))) then
          S.Ok := False;
          return;
       end if;
@@ -1588,8 +1540,8 @@ package body Lw.Links is
             Put_Zeros (Target, S, Pad_Of (Sl) - Over);
          end if;
       end if;
-      Content := Span_Get (P, T_Link_Part, Bytes_F);
-      Gone := Span_Get (P, T_Link_Part, Skipped_F);
+      Content := Field_Span (P, Places (T_Link_Part), Link_Part_Slot (F_Bytes));
+      Gone := Field_Span (P, Places (T_Link_Part), Link_Part_Slot (F_Skipped));
       if (Framing_Of (Sl) = Skip and then Content.Len /= 0)
         or else (Framing_Of (Sl) /= Skip and then Gone.Len /= 0)
       then
@@ -1597,7 +1549,7 @@ package body Lw.Links is
          return;
       end if;
       Part_At := S.Pos;
-      Put_Body (Sl, Pool, Words, Texts, Int_Get (P, T_Link_Part, Value_F), Int_Get (P, T_Link_Part, Extent_F), Content,
+      Put_Body (Sl, Pool, Words, Texts, Field_Value (P, Places (T_Link_Part), Link_Part_Slot (F_Value)), Field_Value (P, Places (T_Link_Part), Link_Part_Slot (F_Extent)), Content,
                 Gone, Base, Target, Marks, S, Stop);
       if Stop then
          return;
@@ -1629,8 +1581,8 @@ package body Lw.Links is
    begin
       Stop := False;
       Put_Int (Target, S, Be16, Entry_Format);
-      Put_Int (Target, S, Be32, Int_Get (Link, T_Link, Link_Kind_F));
-      Parts_S := Span_Get (Link, T_Link, Link_Parts_F);
+      Put_Int (Target, S, Be32, Field_Value (Link, Places (T_Link), Link_Slot (F_Kind)));
+      Parts_S := Field_Span (Link, Places (T_Link), Link_Slot (F_Parts));
       if Big (Parts_S.First) + Big (Parts_S.Len) > Count (Where, T_Link_Part) then
          S.Ok := False;
          Stop := True;
@@ -1660,7 +1612,7 @@ package body Lw.Links is
      Pre  => Pool'First = 0 and then Words'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      Library     : constant Span := Span_Get (List, T_Link_List, Library_F);
+      Library     : constant Span := Field_Span (List, Places (T_Link_List), Link_List_Slot (F_Library));
       Writing_0   : constant Boolean := S.Writing;
       Recording_0 : constant Boolean := S.Recording;
    begin
@@ -1670,7 +1622,7 @@ package body Lw.Links is
          Put (Target, S, 0);
       end if;
       Encode_Words16
-        (Words, Big (Span_Get (List, T_Link_List, Words_F).First), Big (Span_Get (List, T_Link_List, Words_F).Len),
+        (Words, Big (Field_Span (List, Places (T_Link_List), Link_List_Slot (F_Words)).First), Big (Field_Span (List, Places (T_Link_List), Link_List_Slot (F_Words)).Len),
          Base, Target, Marks, S);
       S.Writing := Writing_0;
       S.Recording := Recording_0;
@@ -1732,12 +1684,12 @@ package body Lw.Links is
          return;
       end if;
       List := Load (Store, Where, T_Link_List, Row);
-      Put_Int (Target, S, Be16, Int_Get (List, T_Link_List, List_Version_F));
-      Put_Int (Target, S, Be32, Int_Get (List, T_Link_List, Root_F));
-      if Int_Get (List, T_Link_List, Library_Flag_F) /= 0 then
+      Put_Int (Target, S, Be16, Field_Value (List, Places (T_Link_List), Link_List_Slot (F_Version)));
+      Put_Int (Target, S, Be32, Field_Value (List, Places (T_Link_List), Link_List_Slot (F_Root)));
+      if Field_Value (List, Places (T_Link_List), Link_List_Slot (F_Has_Library)) /= 0 then
          Put_Library (List, Pool, Words, Base, Target, Marks, S);
       end if;
-      Links_S := Span_Get (List, T_Link_List, Links_F);
+      Links_S := Field_Span (List, Places (T_Link_List), Link_List_Slot (F_Links));
       Put_Count (Row, Links_S.Len, Pool, Deviations, Base, Target, Marks, S, Stop);
       if Stop then
          return;
@@ -1755,7 +1707,7 @@ package body Lw.Links is
             return;
          end if;
       end loop;
-      Rest := Span_Get (List, T_Link_List, Rest_F);
+      Rest := Field_Span (List, Places (T_Link_List), Link_List_Slot (F_Rest));
       if Rest.Len /= 0 then
          Put_Span (Target, S, Pool, Rest);
       else

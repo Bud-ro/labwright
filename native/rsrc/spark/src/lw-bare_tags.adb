@@ -1,6 +1,6 @@
 with Lw.Octets;           use Lw.Octets;
 with Lw.Build;            use Lw.Build;
-with Lw.Declared_Layouts; use Lw.Declared_Layouts;
+with Lw.Row_Places;       use Lw.Row_Places;
 with Lw.Variants;
 
 package body Lw.Bare_Tags is
@@ -103,9 +103,9 @@ package body Lw.Bare_Tags is
       end if;
       W.F := Saved;
       if Framed then
-         Set_Rows (Elem, T_Tag_Entry, Entry_Variant_Slot, Row, 1);
+         Set_Rows (Elem, T_Tag_Entry, Tag_Entry_Slot (F_Variant), Row, 1);
       else
-         Set_Span_Field (Elem, T_Tag_Entry, Entry_Value_Slot, (First => U32 (C.Base + R.At_Pos), Len => Len));
+         Set_Span_Field (Elem, T_Tag_Entry, Tag_Entry_Slot (F_Value), (First => U32 (C.Base + R.At_Pos), Len => Len));
       end if;
       R.At_Pos := (if Framed then Finish else Stop);
    end Length_Value;
@@ -154,7 +154,7 @@ package body Lw.Bare_Tags is
          end if;
       end if;
       if Framed then
-         Set_Rows (Elem, T_Tag_Entry, Entry_Variant_Slot, Row, 1);
+         Set_Rows (Elem, T_Tag_Entry, Tag_Entry_Slot (F_Variant), Row, 1);
       else
          Variant_End (C, W, Data, Pool, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End, R.At_Pos, 0, Finish);
          if not Ready (W) then
@@ -165,7 +165,7 @@ package body Lw.Bare_Tags is
             return;
          end if;
          Set_Span_Field
-           (Elem, T_Tag_Entry, Entry_Value_Slot, (First => U32 (C.Base + R.At_Pos), Len => U32 (Finish - R.At_Pos)));
+           (Elem, T_Tag_Entry, Tag_Entry_Slot (F_Value), (First => U32 (C.Base + R.At_Pos), Len => U32 (Finish - R.At_Pos)));
       end if;
       R.At_Pos := Finish;
    end Bare_Value;
@@ -212,7 +212,7 @@ package body Lw.Bare_Tags is
          return;
       end if;
       Elem := Blank;
-      Set_Span_Field (Elem, T_Tag_Entry, Entry_Name_Slot, (First => U32 (C.Base + R.At_Pos), Len => Value));
+      Set_Span_Field (Elem, T_Tag_Entry, Tag_Entry_Slot (F_Name), (First => U32 (C.Base + R.At_Pos), Len => Value));
       Icon := not Diagram and then Is_Icon_Tag (Data, R.At_Pos, Big (Value));
       R.At_Pos := R.At_Pos + Big (Value);
       if T.Frame = Length_Framed then
@@ -342,11 +342,11 @@ package body Lw.Bare_Tags is
       Image : Row_Image := Blank_Of (T_Tag_Store, T.Section,
                                      Form_Code (Tag_Store_Form'Pos (if T.Diagram then Diagram_Tags else Vi_Tags)));
    begin
-      Set_Field (Image, T_Tag_Store, Tag_Framing_Slot, Form_Code (Framing'Pos (T.Frame)));
-      Set_Rows (Image, T_Tag_Store, Tag_Objects_Slot, Words_0, (if T.Diagram then Word_Count - Words_0 else 0));
-      Set_Rows (Image, T_Tag_Store, Tag_Entries_Slot, First, Count (Where, T_Tag_Entry) - First);
+      Set_Field (Image, T_Tag_Store, Tag_Store_Slot (F_Framing), Form_Code (Framing'Pos (T.Frame)));
+      Set_Rows (Image, T_Tag_Store, Tag_Store_Slot (F_Objects), Words_0, (if T.Diagram then Word_Count - Words_0 else 0));
+      Set_Rows (Image, T_Tag_Store, Tag_Store_Slot (F_Entries), First, Count (Where, T_Tag_Entry) - First);
       Set_Span_Field
-        (Image, T_Tag_Store, Tag_Rest_Slot, (First => U32 (T.Base + At_Pos), Len => U32 (Data_Len - At_Pos)));
+        (Image, T_Tag_Store, Tag_Store_Slot (F_Rest), (First => U32 (T.Base + At_Pos), Len => U32 (Data_Len - At_Pos)));
       Push (Store, Where, T_Tag_Store, Image, Row, Result);
    end Push_Store;
 

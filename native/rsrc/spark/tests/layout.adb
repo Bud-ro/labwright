@@ -8,8 +8,9 @@ with Lw.Rules;             use Lw.Rules;
 with Lw.Heap_Format;
 with System; use System;
 with Lw.Store;
-with Lw.Row_Places;
-with Table_Layout;
+with Lw.Row_Places;        use Lw.Row_Places;
+with Lw.Table_Rows;        use Lw.Table_Rows;
+with Lw.Coverage_Fields;   use Lw.Coverage_Fields;
 
 procedure Layout is
 
@@ -145,6 +146,7 @@ procedure Layout is
       Info : constant Info_Access := Describe (unsigned_short (Table));
       Rows_Field : Natural := 0;
    begin
+      Expect (Field'Pos (Field'Last) + 1 = Natural (Info.Field_Count), Prefix & " field count");
       for F in Field loop
          declare
             Image : constant String := Lower (Field'Image (F));
@@ -185,6 +187,107 @@ procedure Layout is
    procedure Heaps is new Names_Match (Heap_Field, 6);
    procedure Records is new Names_Match (Record_Field, 7);
    procedure Items is new Names_Match (Item_Field, 8);
+   procedure Word_Names is new Names_Match (Word_Field, Table_Id'Pos (T_Word));
+   procedure Text_Names is new Names_Match (Text_Field, Table_Id'Pos (T_Text));
+   procedure Data_Space_Names is new Names_Match (Data_Space_Field, Table_Id'Pos (T_Data_Space));
+   procedure Data_Slot_Names is new Names_Match (Data_Slot_Field, Table_Id'Pos (T_Data_Slot));
+   procedure Link_List_Names is new Names_Match (Link_List_Field, Table_Id'Pos (T_Link_List));
+   procedure Link_Names is new Names_Match (Link_Field, Table_Id'Pos (T_Link));
+   procedure Link_Part_Names is new Names_Match (Link_Part_Field, Table_Id'Pos (T_Link_Part));
+   procedure Text_Block_Names is new Names_Match (Text_Block_Field, Table_Id'Pos (T_Text_Block));
+   procedure Number_Block_Names is new Names_Match (Number_Block_Field, Table_Id'Pos (T_Number_Block));
+   procedure Number_Record_Names is new Names_Match (Number_Record_Field, Table_Id'Pos (T_Number_Record));
+   procedure Digest_Names is new Names_Match (Digest_Field, Table_Id'Pos (T_Digest));
+   procedure Version_Names is new Names_Match (Version_Field, Table_Id'Pos (T_Version));
+   procedure Save_Record_Names is new Names_Match (Save_Record_Field, Table_Id'Pos (T_Save_Record));
+   procedure History_Names is new Names_Match (History_Field, Table_Id'Pos (T_History));
+   procedure Font_Table_Names is new Names_Match (Font_Table_Field, Table_Id'Pos (T_Font_Table));
+   procedure Font_Names is new Names_Match (Font_Field, Table_Id'Pos (T_Font));
+   procedure Type_Ref_Names is new Names_Match (Type_Ref_Field, Table_Id'Pos (T_Type_Ref));
+   procedure Icon_Names is new Names_Match (Icon_Field, Table_Id'Pos (T_Icon));
+   procedure Image_Names is new Names_Match (Image_Field, Table_Id'Pos (T_Image));
+   procedure Picture_Names is new Names_Match (Picture_Field, Table_Id'Pos (T_Picture));
+   procedure Picture_Chunk_Names is new Names_Match (Picture_Chunk_Field, Table_Id'Pos (T_Picture_Chunk));
+   procedure Code_Names is new Names_Match (Code_Field, Table_Id'Pos (T_Code));
+   procedure Code_Region_Names is new Names_Match (Code_Region_Field, Table_Id'Pos (T_Code_Region));
+   procedure Code_Import_Names is new Names_Match (Code_Import_Field, Table_Id'Pos (T_Code_Import));
+   procedure Code_Fixup_Names is new Names_Match (Code_Fixup_Field, Table_Id'Pos (T_Code_Fixup));
+   procedure Tag_Store_Names is new Names_Match (Tag_Store_Field, Table_Id'Pos (T_Tag_Store));
+   procedure Tag_Entry_Names is new Names_Match (Tag_Entry_Field, Table_Id'Pos (T_Tag_Entry));
+   procedure Variant_Names is new Names_Match (Variant_Field, Table_Id'Pos (T_Variant));
+   procedure Icon_Edit_Names is new Names_Match (Icon_Edit_Field, Table_Id'Pos (T_Icon_Edit));
+   procedure Icon_Layer_Names is new Names_Match (Icon_Layer_Field, Table_Id'Pos (T_Icon_Layer));
+   procedure Print_Names is new Names_Match (Print_Field, Table_Id'Pos (T_Print));
+   procedure Metafile_Names is new Names_Match (Metafile_Field, Table_Id'Pos (T_Metafile));
+   procedure Metafile_Record_Names is new Names_Match (Metafile_Record_Field, Table_Id'Pos (T_Metafile_Record));
+   procedure Text_Record_Names is new Names_Match (Text_Record_Field, Table_Id'Pos (T_Text_Record));
+
+   Of_Undecoded : constant := 13;
+   Of_Rows      : constant := 16;
+   Of_Classed   : constant := 18;
+
+   function Type_Of (F : Field_Info) return Natural is (Natural (F.Kind));
+
+   Reaches : array (Table_Id) of Boolean := [others => False];
+
+   function Counted (F : Field_Info) return Boolean is
+     (Type_Of (F) in Of_Undecoded | Of_Classed
+      or else (Type_Of (F) = Of_Rows and then Natural (F.Refers) <= Table_Id'Pos (Table_Id'Last)
+               and then Reaches (Table_Id'Val (F.Refers))));
+
+   procedure Find_Reach is
+      Changed : Boolean := True;
+   begin
+      while Changed loop
+         Changed := False;
+         for T in Table_Id loop
+            declare
+               Info : constant Info_Access := Describe (unsigned_short (Header_Code (T)));
+            begin
+               for I in 0 .. Natural (Info.Field_Count) - 1 loop
+                  if not Reaches (T) and then Counted (Info.Fields (I)) then
+                     Reaches (T) := True;
+                     Changed := True;
+                  end if;
+               end loop;
+            end;
+         end loop;
+      end loop;
+   end Find_Reach;
+
+   procedure Coverage_Matches (T : Table_Id) is
+      Info  : constant Info_Access := Describe (unsigned_short (Header_Code (T)));
+      Got   : constant Coverage_Desc := Lw.Coverage_Fields.Fields (T);
+      Ps    : constant Place_Desc := Places (T);
+      K     : Natural := 0;
+   begin
+      for I in 0 .. Natural (Info.Field_Count) - 1 loop
+         if Reaches (T) and then Counted (Info.Fields (I)) then
+            K := K + 1;
+            if K <= Got.Count then
+               declare
+                  F : constant Coverage_Field := Got.Items (K);
+               begin
+                  Expect (F.Kind = (case Type_Of (Info.Fields (I)) is
+                                      when Of_Rows    => Rows_Field,
+                                      when Of_Classed => Classed_Field,
+                                      when others     => Undecoded_Field)
+                          and then F.Slot < Ps.Count
+                          and then Natural (Ps.Items (F.Slot).Offset) = Natural (Info.Fields (I).Offset)
+                          and then (Type_Of (Info.Fields (I)) /= Of_Rows
+                                    or else Table_Id'Pos (F.Child) = Natural (Info.Fields (I).Refers)),
+                          "coverage field " & T'Image & K'Image);
+               end;
+            end if;
+         end if;
+      end loop;
+      Expect (K = Got.Count, "coverage fields of " & T'Image);
+   end Coverage_Matches;
+
+   procedure Size (T : Table_Id; Bits : Natural) is
+   begin
+      Expect (Natural (Describe (unsigned_short (Header_Code (T))).Row_Size) * 8 = Bits, "row size of " & T'Image);
+   end Size;
 
    Count : aliased unsigned := 0;
    Rules_Table : Rule_Access;
@@ -229,6 +332,106 @@ begin
    Heaps ("heap");
    Records ("record");
    Items ("item");
+   Word_Names ("word");
+   Text_Names ("text");
+   Data_Space_Names ("data_space");
+   Data_Slot_Names ("data_slot");
+   Link_List_Names ("link_list");
+   Link_Names ("link");
+   Link_Part_Names ("link_part");
+   Text_Block_Names ("text_block");
+   Number_Block_Names ("number_block");
+   Number_Record_Names ("number_record");
+   Digest_Names ("digest");
+   Version_Names ("version");
+   Save_Record_Names ("save_record");
+   History_Names ("history");
+   Font_Table_Names ("font_table");
+   Font_Names ("font");
+   Type_Ref_Names ("type_ref");
+   Icon_Names ("icon");
+   Image_Names ("image");
+   Picture_Names ("picture");
+   Picture_Chunk_Names ("picture_chunk");
+   Code_Names ("code");
+   Code_Region_Names ("code_region");
+   Code_Import_Names ("code_import");
+   Code_Fixup_Names ("code_fixup");
+   Tag_Store_Names ("tag_store");
+   Tag_Entry_Names ("tag_entry");
+   Variant_Names ("variant");
+   Icon_Edit_Names ("icon_edit");
+   Icon_Layer_Names ("icon_layer");
+   Print_Names ("print");
+   Metafile_Names ("metafile");
+   Metafile_Record_Names ("metafile_record");
+   Text_Record_Names ("text_record");
+   Size (T_Text_Block, Text_Block_Row'Size);
+   Size (T_Number_Block, Number_Block_Row'Size);
+   Size (T_Number_Record, Number_Record_Row'Size);
+   Size (T_Digest, Digest_Row'Size);
+   Size (T_Version, Version_Row'Size);
+   Size (T_Save_Record, Save_Record_Row'Size);
+   Size (T_History, History_Row'Size);
+   Size (T_Font_Table, Font_Table_Row'Size);
+   Size (T_Font, Font_Row'Size);
+   Size (T_Type_Ref, Type_Ref_Row'Size);
+   Size (T_Icon, Icon_Row'Size);
+   Size (T_Image, Image_Row'Size);
+   Size (T_Picture, Picture_Row'Size);
+   Size (T_Picture_Chunk, Picture_Chunk_Row'Size);
+   Size (T_Code, Code_Row'Size);
+   Size (T_Code_Region, Code_Region_Row'Size);
+   Size (T_Code_Import, Code_Import_Row'Size);
+   Size (T_Code_Fixup, Code_Fixup_Row'Size);
+   Size (T_Tag_Store, Tag_Store_Row'Size);
+   Size (T_Tag_Entry, Tag_Entry_Row'Size);
+   Size (T_Variant, Variant_Row'Size);
+   Size (T_Icon_Edit, Icon_Edit_Row'Size);
+   Size (T_Icon_Layer, Icon_Layer_Row'Size);
+   Size (T_Print, Print_Row'Size);
+   Size (T_Metafile, Metafile_Row'Size);
+   Size (T_Metafile_Record, Metafile_Record_Row'Size);
+   Size (T_Text_Record, Text_Record_Row'Size);
+   Size (T_Object, Object_Row'Size);
+   Size (T_Reference, Reference_Row'Size);
+   Size (T_Node, Node_Row'Size);
+   Size (T_Terminal, Terminal_Row'Size);
+   Size (T_Wire, Wire_Row'Size);
+   Size (T_Wire_End, Wire_End_Row'Size);
+   Size (T_Wire_Segment, Wire_Segment_Row'Size);
+   Size (T_Structure, Structure_Row'Size);
+   Size (T_Frame, Frame_Row'Size);
+   Size (T_Case_Range, Case_Range_Row'Size);
+   Size (T_Constant, Constant_Row'Size);
+   Size (T_Control, Control_Row'Size);
+   Size (T_Draw, Draw_Row'Size);
+   Size (T_Link_Name, Dependency_Name_Row'Size);
+   Size (T_Link_Path, Link_Path_Row'Size);
+   Size (T_Type_View, Type_View_Row'Size);
+   Size (T_Type_Member, Type_Member_Row'Size);
+   Size (T_Pane_Slot, Pane_Slot_Row'Size);
+   Size (T_Summary, Summary_Row'Size);
+   Size (T_Utf8_Text, Utf8_Text_Row'Size);
+   Size (T_Coverage, Coverage_Row'Size);
+   Size (T_Object_Text, Object_Text_Row'Size);
+   Size (T_Label, Label_Row'Size);
+   Size (T_Text_Run, Text_Run_Row'Size);
+   Size (T_Tag, Tag_Row'Size);
+   Size (T_Class, Class_Row'Size);
+   Size (T_Attribute, Attribute_Row'Size);
+   Size (T_Type_Code, Type_Code_Row'Size);
+   Size (T_Link_Kind, Link_Kind_Row'Size);
+   Size (T_Refnum_Kind, Named_Code_Row'Size);
+   Size (T_Measure_Flavour, Named_Code_Row'Size);
+   Size (T_Primitive, Primitive_Row'Size);
+   Size (T_Primitive_Terminal, Primitive_Terminal_Row'Size);
+   Size (T_Rule, Rule_Info_Row'Size);
+   Size (T_Enum_Value, Enum_Value_Row'Size);
+   Find_Reach;
+   for T in Lw.Store.Stored loop
+      Coverage_Matches (T);
+   end loop;
    for T in Table_Id range T_Word .. T_Text_Record loop
       declare
          Info : constant Info_Access := Describe (unsigned_short (Header_Code (T)));
@@ -257,7 +460,6 @@ begin
       end if;
    end loop;
    Expect (Lw.Heap_Format.Item_Kind'Pos (Lw.Heap_Format.Number_Fa_Item) = 3, "LW_ITEM_NUMBER_FA");
-   Expect (Table_Layout = 0, "the derived and catalogue rows are laid out as lw_describe states");
    Put_Line ("layout checks" & Checks'Image & "  failures" & Failures'Image);
    if Failures /= 0 then
       raise Program_Error;

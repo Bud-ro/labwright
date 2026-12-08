@@ -92,6 +92,8 @@ package body Lw.Coverage is
       Depth : Natural)
       return Length
    is
+      Fs    : constant Coverage_Desc := Fields (T);
+      Ps    : constant Place_Desc := Places (T);
       Image : Row_Image;
       F     : Coverage_Field;
       S     : Span;
@@ -102,25 +104,23 @@ package body Lw.Coverage is
          return 0;
       end if;
       Image := Load (Store, Where, T, Row);
-      for K in 1 .. Field_Count (T) loop
-         F := Field_At (T, K);
-         if Fits (Max_Row, Big (F.Offset), Span_Size) then
-            S := Get_Span (Image, Big (F.Offset));
-            if F.Kind = Want then
-               Sum := Plus (Sum, Big (S.Len));
-            elsif F.Kind /= Rows_Field then
-               null;
-            elsif F.Child = T_Type_Pool and then Want = Undecoded_Field then
-               Stop := Big'Min (Big (S.First) + Big (S.Len), Pools'Length);
-               for R in Big (S.First) .. Stop - 1 loop
-                  Sum := Plus (Sum, Pool_Undecoded (Pools, Types, R));
-               end loop;
-            elsif F.Child in Stored and then Depth < Depth_Limit then
-               Stop := Big'Min (Big (S.First) + Big (S.Len), Count (Where, F.Child));
-               for R in Big (S.First) .. Stop - 1 loop
-                  Sum := Plus (Sum, Store_Sum (Store, Where, Pools, Types, Want, F.Child, R, Depth + 1));
-               end loop;
-            end if;
+      for K in 1 .. Fs.Count loop
+         F := Fs.Items (K);
+         S := Field_Span (Image, Ps, F.Slot);
+         if F.Kind = Want then
+            Sum := Plus (Sum, Big (S.Len));
+         elsif F.Kind /= Rows_Field then
+            null;
+         elsif F.Child = T_Type_Pool and then Want = Undecoded_Field then
+            Stop := Big'Min (Big (S.First) + Big (S.Len), Pools'Length);
+            for R in Big (S.First) .. Stop - 1 loop
+               Sum := Plus (Sum, Pool_Undecoded (Pools, Types, R));
+            end loop;
+         elsif F.Child in Stored and then Depth < Depth_Limit then
+            Stop := Big'Min (Big (S.First) + Big (S.Len), Count (Where, F.Child));
+            for R in Big (S.First) .. Stop - 1 loop
+               Sum := Plus (Sum, Store_Sum (Store, Where, Pools, Types, Want, F.Child, R, Depth + 1));
+            end loop;
          end if;
       end loop;
       return Sum;

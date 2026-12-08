@@ -1,13 +1,77 @@
 package body Lw.Row_Places is
 
-   function Pack (L : Place_List) return Place_Desc is
-      D : Place_Desc := (Count => L'Length, Items => [others => (0, 0)]);
+   type Width is (Byte, Half, Word, Pair);
+
+   type Width_List is array (Natural range <>) of Width;
+
+   function Size_Of (W : Width) return Big is
+     (case W is
+        when Byte => 1,
+        when Half => 2,
+        when Word => Word_Size,
+        when Pair => Span_Size);
+
+   function Laid (List : Width_List) return Place_Desc is
+      D       : Place_Desc := (Count => 0, Items => [others => (0, 0)]);
+      At_Byte : Big := 0;
    begin
-      for I in L'Range loop
-         D.Items (I) := L (I);
+      for W of List loop
+         pragma Loop_Invariant (D.Count < Max_Places and then At_Byte in 0 .. Big (D.Count) * Span_Size);
+         D.Items (D.Count) := (At_Byte, Size_Of (W));
+         At_Byte := At_Byte + Size_Of (W);
+         D.Count := D.Count + 1;
+         exit when D.Count = Max_Places;
       end loop;
       return D;
-   end Pack;
+   end Laid;
+
+   function Places (T : Table_Id) return Place_Desc is
+     (case T is
+        when T_Word => Laid ([Word]),
+        when T_Text => Laid ([Pair]),
+        when T_Data_Space => Laid ([Word, Pair, Pair]),
+        when T_Data_Slot => Laid ([Word, Pair, Pair]),
+        when T_Link_List => Laid ([Word, Half, Half, Word, Pair, Pair, Pair, Pair]),
+        when T_Link => Laid ([Word, Pair]),
+        when T_Link_Part => Laid ([Half, Half, Word, Word, Pair, Pair]),
+        when T_Text_Block => Laid ([Word, Word, Word, Pair, Pair, Pair, Word, Pair]),
+        when T_Number_Block => Laid ([Word, Word, Word, Pair, Pair, Pair]),
+        when T_Number_Record => Laid ([Word, Word, Word]),
+        when T_Digest => Laid ([Word, Word, Word, Pair, Pair, Pair, Pair]),
+        when T_Version => Laid ([Word, Word, Half, Half, Pair, Pair, Pair]),
+        when T_Save_Record => Laid ([Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Half, Half, Half,
+           Half, Half, Half, Half, Half, Word, Word, Word, Pair, Pair, Pair, Word, Word, Word, Word, Word, Pair, Pair,
+           Pair]),
+        when T_History => Laid ([Word, Word, Word, Word, Word, Word, Word, Half, Half, Half, Half, Word, Word]),
+        when T_Font_Table => Laid ([Word, Half, Half, Half, Half, Pair, Pair]),
+        when T_Font => Laid ([Word, Half, Byte, Byte, Half, Half, Half, Half, Pair]),
+        when T_Type_Ref => Laid ([Word, Word, Word, Word, Pair]),
+        when T_Icon => Laid ([Word, Word, Pair]),
+        when T_Image => Laid ([Word, Word, Half, Half, Half, Half, Word, Word, Word, Word, Word, Half, Half, Pair,
+           Pair, Pair]),
+        when T_Picture => Laid ([Word, Word, Word, Word, Word, Word, Word, Word, Word, Half, Half, Half, Half, Half,
+           Half, Pair, Pair]),
+        when T_Picture_Chunk => Laid ([Word, Pair]),
+        when T_Code => Laid ([Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Pair,
+           Pair, Pair, Pair, Pair, Pair]),
+        when T_Code_Region => Laid ([Word, Pair, Pair]),
+        when T_Code_Import => Laid ([Half, Half, Pair]),
+        when T_Code_Fixup => Laid ([Half, Half, Word, Word]),
+        when T_Tag_Store => Laid ([Word, Word, Word, Pair, Pair, Pair]),
+        when T_Tag_Entry => Laid ([Pair, Pair, Pair]),
+        when T_Variant => Laid ([Word, Word, Pair, Pair, Pair, Pair, Pair, Pair]),
+        when T_Icon_Edit => Laid ([Pair, Pair, Half, Half, Half, Half, Half, Half, Word, Pair, Pair, Pair, Pair, Pair,
+           Pair, Pair]),
+        when T_Icon_Layer => Laid ([Pair, Half, Half, Half, Half, Word, Word, Pair, Byte, Byte, Half, Word, Half,
+           Half, Half, Half, Half, Half, Word, Word, Pair, Pair, Pair]),
+        when T_Print => Laid ([Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Half, Half, Half,
+           Half, Half, Half, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Pair]),
+        when T_Metafile => Laid ([Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Word, Half, Half,
+           Word, Word, Word, Word, Word, Word, Word, Pair, Pair, Pair]),
+        when T_Metafile_Record => Laid ([Word, Pair, Pair, Pair, Pair]),
+        when T_Text_Record => Laid ([Word, Word, Word, Word, Half, Half, Half, Half, Word, Word, Word, Word, Word,
+           Word, Word, Word, Word, Word, Word, Word, Word, Pair]),
+        when others => Laid ([]));
 
    function Get (Image : Row_Image; P : Place) return U32 is
       Value : U32 := 0;
@@ -33,57 +97,34 @@ package body Lw.Row_Places is
       Set (Image, Word_At (Offset + Word_Size), Value.Len);
    end Set_Span;
 
-   function Places (T : Table_Id) return Place_Desc is
+   function Field_Value (Image : Row_Image; Ps : Place_Desc; Slot : Natural) return U32 is
    begin
-      return
-     (case T is
-        when T_Word => Pack ([(0, 4)]),
-        when T_Text => Pack ([(0, 8)]),
-        when T_Data_Space => Pack ([(0, 4), (4, 8), (12, 8)]),
-        when T_Data_Slot => Pack ([(0, 4), (4, 8), (12, 8)]),
-        when T_Link_List => Pack ([(0, 4), (4, 2), (6, 2), (8, 4), (12, 8), (20, 8), (28, 8), (36, 8)]),
-        when T_Link => Pack ([(0, 4), (4, 8)]),
-        when T_Link_Part => Pack ([(0, 2), (2, 2), (4, 4), (8, 4), (12, 8), (20, 8)]),
-        when T_Text_Block => Pack ([(0, 4), (4, 4), (8, 4), (12, 8), (20, 8), (28, 8), (36, 4), (40, 8)]),
-        when T_Number_Block => Pack ([(0, 4), (4, 4), (8, 4), (12, 8), (20, 8), (28, 8)]),
-        when T_Number_Record => Pack ([(0, 4), (4, 4), (8, 4)]),
-        when T_Digest => Pack ([(0, 4), (4, 4), (8, 4), (12, 8), (20, 8), (28, 8), (36, 8)]),
-        when T_Version => Pack ([(0, 4), (4, 4), (8, 2), (10, 2), (12, 8), (20, 8), (28, 8)]),
-        when T_Save_Record => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 4), (20, 4), (24, 4), (28, 4), (32, 4), (36, 4), (40, 2), (42, 2),
-           (44, 2), (46, 2), (48, 2), (50, 2), (52, 2), (54, 2), (56, 4), (60, 4), (64, 4), (68, 8), (76, 8), (84, 8), (92, 4), (96, 4), (100, 4), (104, 4),
-           (108, 4), (112, 8), (120, 8), (128, 8)]),
-        when T_History => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 4), (20, 4), (24, 4), (28, 2), (30, 2), (32, 2), (34, 2), (36, 4),
-           (40, 4)]),
-        when T_Font_Table => Pack ([(0, 4), (4, 2), (6, 2), (8, 2), (10, 2), (12, 8), (20, 8)]),
-        when T_Font => Pack ([(0, 4), (4, 2), (6, 1), (7, 1), (8, 2), (10, 2), (12, 2), (14, 2), (16, 8)]),
-        when T_Type_Ref => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 8)]),
-        when T_Icon => Pack ([(0, 4), (4, 4), (8, 8)]),
-        when T_Image => Pack ([(0, 4), (4, 4), (8, 2), (10, 2), (12, 2), (14, 2), (16, 4), (20, 4), (24, 4), (28, 4), (32, 4), (36, 2),
-           (38, 2), (40, 8), (48, 8), (56, 8)]),
-        when T_Picture => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 4), (20, 4), (24, 4), (28, 4), (32, 4), (36, 2), (38, 2), (40, 2),
-           (42, 2), (44, 2), (46, 2), (48, 8), (56, 8)]),
-        when T_Picture_Chunk => Pack ([(0, 4), (4, 8)]),
-        when T_Code => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 4), (20, 4), (24, 4), (28, 4), (32, 4), (36, 4), (40, 4), (44, 4),
-           (48, 4), (52, 8), (60, 8), (68, 8), (76, 8), (84, 8), (92, 8)]),
-        when T_Code_Region => Pack ([(0, 4), (4, 8), (12, 8)]),
-        when T_Code_Import => Pack ([(0, 2), (2, 2), (4, 8)]),
-        when T_Code_Fixup => Pack ([(0, 2), (2, 2), (4, 4), (8, 4)]),
-        when T_Tag_Store => Pack ([(0, 4), (4, 4), (8, 4), (12, 8), (20, 8), (28, 8)]),
-        when T_Tag_Entry => Pack ([(0, 8), (8, 8), (16, 8)]),
-        when T_Variant => Pack ([(0, 4), (4, 4), (8, 8), (16, 8), (24, 8), (32, 8), (40, 8), (48, 8)]),
-        when T_Icon_Edit => Pack ([(0, 8), (8, 8), (16, 2), (18, 2), (20, 2), (22, 2), (24, 2), (26, 2), (28, 4), (32, 8), (40, 8),
-           (48, 8), (56, 8), (64, 8), (72, 8), (80, 8)]),
-        when T_Icon_Layer => Pack ([(0, 8), (8, 2), (10, 2), (12, 2), (14, 2), (16, 4), (20, 4), (24, 8), (32, 1), (33, 1), (34, 2),
-           (36, 4), (40, 2), (42, 2), (44, 2), (46, 2), (48, 2), (50, 2), (52, 4), (56, 4), (60, 8), (68, 8), (76, 8)]),
-        when T_Print => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 4), (20, 4), (24, 4), (28, 4), (32, 4), (36, 4), (40, 4), (44, 2),
-           (46, 2), (48, 2), (50, 2), (52, 2), (54, 2), (56, 4), (60, 4), (64, 4), (68, 4), (72, 4), (76, 4), (80, 4), (84, 4),
-           (88, 4), (92, 4), (96, 8)]),
-        when T_Metafile => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 4), (20, 4), (24, 4), (28, 4), (32, 4), (36, 4), (40, 4), (44, 4),
-           (48, 2), (50, 2), (52, 4), (56, 4), (60, 4), (64, 4), (68, 4), (72, 4), (76, 4), (80, 8), (88, 8), (96, 8)]),
-        when T_Metafile_Record => Pack ([(0, 4), (4, 8), (12, 8), (20, 8), (28, 8)]),
-        when T_Text_Record => Pack ([(0, 4), (4, 4), (8, 4), (12, 4), (16, 2), (18, 2), (20, 2), (22, 2), (24, 4), (28, 4), (32, 4),
-           (36, 4), (40, 4), (44, 4), (48, 4), (52, 4), (56, 4), (60, 4), (64, 4), (68, 4), (72, 4), (76, 8)]),
-        when others => Pack ([]));
-   end Places;
+      if Slot < Ps.Count and then Readable (Ps.Items (Slot)) then
+         return Get (Image, Ps.Items (Slot));
+      end if;
+      return 0;
+   end Field_Value;
+
+   procedure Set_Field_Value (Image : in out Row_Image; Ps : Place_Desc; Slot : Natural; Value : U32) is
+   begin
+      if Slot < Ps.Count and then Readable (Ps.Items (Slot)) then
+         Set (Image, Ps.Items (Slot), Value);
+      end if;
+   end Set_Field_Value;
+
+   function Field_Span (Image : Row_Image; Ps : Place_Desc; Slot : Natural) return Span is
+   begin
+      if Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Slot).Offset, Span_Size) then
+         return Get_Span (Image, Ps.Items (Slot).Offset);
+      end if;
+      return Empty;
+   end Field_Span;
+
+   procedure Set_Field_Span (Image : in out Row_Image; Ps : Place_Desc; Slot : Natural; Value : Span) is
+   begin
+      if Slot < Ps.Count and then Fits (Max_Row, Ps.Items (Slot).Offset, Span_Size) then
+         Set_Span (Image, Ps.Items (Slot).Offset, Value);
+      end if;
+   end Set_Field_Span;
 
 end Lw.Row_Places;

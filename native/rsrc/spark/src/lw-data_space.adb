@@ -3,13 +3,6 @@ with Lw.Build;      use Lw.Build;
 
 package body Lw.Data_Space is
 
-   Space_Section_At : constant := 0;
-   Space_Slots_At   : constant := 4;
-   Space_Rest_At    : constant := 12;
-   Slot_Entry_At    : constant := 0;
-   Slot_Before_At   : constant := 4;
-   Slot_Value_At    : constant := 12;
-
    subtype Member_Count is Natural range 0 .. 3;
 
    type Member_Array is array (1 .. 3) of U32;
@@ -224,9 +217,11 @@ package body Lw.Data_Space is
          end if;
          if Has_Slot then
             Image := Blank;
-            Set (Image, Word_At (Slot_Entry_At), U32 (E_Row));
-            Set_Span (Image, Slot_Before_At, (First => U32 (Base + Last_End), Len => U32 (At_Pos - Last_End)));
-            Set_Span (Image, Slot_Value_At, (First => U32 (Base + At_Pos), Len => U32 (Next - At_Pos)));
+            Set_Field_Value (Image, Places (T_Data_Slot), Data_Slot_Slot (F_Entry), U32 (E_Row));
+            Set_Field_Span (Image, Places (T_Data_Slot), Data_Slot_Slot (F_Before),
+                            (First => U32 (Base + Last_End), Len => U32 (At_Pos - Last_End)));
+            Set_Field_Span (Image, Places (T_Data_Slot), Data_Slot_Slot (F_Value),
+                            (First => U32 (Base + At_Pos), Len => U32 (Next - At_Pos)));
             Append (Store, Where, T_Data_Slot, Image, Added);
             if not Added then
                Counts := W.Counts;
@@ -248,9 +243,11 @@ package body Lw.Data_Space is
          return;
       end if;
       Image := Blank;
-      Set (Image, Word_At (Space_Section_At), Section);
-      Set_Span (Image, Space_Slots_At, (First => U32 (Slots_First), Len => U32 (Slots)));
-      Set_Span (Image, Space_Rest_At, (First => U32 (Base + Last_End), Len => U32 (Data'Length - Last_End)));
+      Set_Field_Value (Image, Places (T_Data_Space), Data_Space_Slot (F_Section), Section);
+      Set_Field_Span (Image, Places (T_Data_Space), Data_Space_Slot (F_Slots),
+                      (First => U32 (Slots_First), Len => U32 (Slots)));
+      Set_Field_Span (Image, Places (T_Data_Space), Data_Space_Slot (F_Rest),
+                      (First => U32 (Base + Last_End), Len => U32 (Data'Length - Last_End)));
       Row := Count (Where, T_Data_Space);
       Append (Store, Where, T_Data_Space, Image, Added);
       Result := (if Added then Decoded else No_Room);
@@ -279,7 +276,7 @@ package body Lw.Data_Space is
          return;
       end if;
       Image := Load (Store, Where, T_Data_Space, Row);
-      Slots := Get_Span (Image, Space_Slots_At);
+      Slots := Field_Span (Image, Places (T_Data_Space), Data_Space_Slot (F_Slots));
       if Big (Slots.First) + Big (Slots.Len) > Count (Where, T_Data_Slot) then
          S.Ok := False;
          return;
@@ -289,11 +286,11 @@ package body Lw.Data_Space is
          exit when not S.Ok;
          Slot_Image := Load (Store, Where, T_Data_Slot, K);
          Start := S.Pos;
-         Put_Span (Target, S, Pool, Get_Span (Slot_Image, Slot_Before_At));
-         Put_Span (Target, S, Pool, Get_Span (Slot_Image, Slot_Value_At));
+         Put_Span (Target, S, Pool, Field_Span (Slot_Image, Places (T_Data_Slot), Data_Slot_Slot (F_Before)));
+         Put_Span (Target, S, Pool, Field_Span (Slot_Image, Places (T_Data_Slot), Data_Slot_Slot (F_Value)));
          Mark (Marks, S, Base, T_Data_Slot, K, Start, S.Pos - Start);
       end loop;
-      Put_Span (Target, S, Pool, Get_Span (Image, Space_Rest_At));
+      Put_Span (Target, S, Pool, Field_Span (Image, Places (T_Data_Space), Data_Space_Slot (F_Rest)));
    end Encode;
 
 end Lw.Data_Space;

@@ -77,8 +77,8 @@ package body Lw.Declared_Encode is
    is
       Form    : constant U32 := Field_Of (Image, T_Picture, Form_Slot);
       Is_Png  : constant Boolean := Form = Form_Code (Picture_Form'Pos (Png));
-      First   : constant Big := Rows_First (Image, T_Picture, Chunks_Slot);
-      N       : constant Big := Rows_Count (Image, T_Picture, Chunks_Slot);
+      First   : constant Big := Rows_First (Image, T_Picture, Picture_Slot (F_Chunks));
+      N       : constant Big := Rows_Count (Image, T_Picture, Picture_Slot (F_Chunks));
       Head_At : Big;
       Crc     : U32;
       Chunk   : Row_Image;
@@ -108,11 +108,11 @@ package body Lw.Declared_Encode is
                                 and then S.Recording = S'Loop_Entry.Recording);
          exit when not S.Ok;
          Chunk := Load (Store, Where, T_Picture_Chunk, First + K);
-         Data := Span_Of (Chunk, T_Picture_Chunk, Chunk_Data_Slot);
+         Data := Span_Of (Chunk, T_Picture_Chunk, Picture_Chunk_Slot (F_Data));
          Start := S.Pos;
          Put_Int (Target, S, Be32, Data.Len);
          Type_At := S.Pos;
-         Put_Int (Target, S, Be32, Field_Of (Chunk, T_Picture_Chunk, Chunk_Type_Slot));
+         Put_Int (Target, S, Be32, Field_Of (Chunk, T_Picture_Chunk, Picture_Chunk_Slot (F_Type)));
          Put_Span (Target, S, Pool, Data);
          Crc_Of (Target, S, Type_At, Crc);
          Put_Int (Target, S, Be32, Crc);
@@ -156,11 +156,11 @@ package body Lw.Declared_Encode is
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      Value   : constant Big := Big (Field_Of (Image, T_Text_Block, Block_Value_Slot));
-      T_First : constant Big := Rows_First (Image, T_Text_Block, Block_Texts_Slot);
-      T_Count : constant Big := Rows_Count (Image, T_Text_Block, Block_Texts_Slot);
-      W_First : constant Big := Rows_First (Image, T_Text_Block, Block_Words_Slot);
-      W_Count : constant Big := Rows_Count (Image, T_Text_Block, Block_Words_Slot);
+      Value   : constant Big := Big (Field_Of (Image, T_Text_Block, Text_Block_Slot (F_Value)));
+      T_First : constant Big := Rows_First (Image, T_Text_Block, Text_Block_Slot (F_Texts));
+      T_Count : constant Big := Rows_Count (Image, T_Text_Block, Text_Block_Slot (F_Texts));
+      W_First : constant Big := Rows_First (Image, T_Text_Block, Text_Block_Slot (F_Words));
+      W_Count : constant Big := Rows_Count (Image, T_Text_Block, Text_Block_Slot (F_Words));
       Second  : Big;
       Start   : Big;
    begin
@@ -173,7 +173,7 @@ package body Lw.Declared_Encode is
       Second := T_Count - Value;
       Start := S.Pos;
       Put_Int (Target, S, Be32, U32 (Value));
-      Mark_Slot (Marks, S, Base, T_Text_Block, Block_Value_Slot, Row, Start);
+      Mark_Slot (Marks, S, Base, T_Text_Block, Text_Block_Slot (F_Value), Row, Start);
       for I in 0 .. Value - 1 loop
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
                                 and then S.Recording = S'Loop_Entry.Recording);
@@ -190,7 +190,7 @@ package body Lw.Declared_Encode is
          Element (Element_Counted, T_Text, T_First + Value + I, Pool, Words, Texts, Store, Where, Base, Target, Marks,
                   S);
       end loop;
-      Rest_Field (Image, T_Text_Block, Block_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+      Rest_Field (Image, T_Text_Block, Text_Block_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
    end Bookmarks;
 
    procedure Variant_Body
@@ -230,10 +230,10 @@ package body Lw.Declared_Encode is
          return;
       end if;
       Image := Load (Store, Where, T_Variant, Row);
-      First := Rows_First (Image, T_Variant, Variant_Attributes_Slot);
-      Attributes := Rows_Count (Image, T_Variant, Variant_Attributes_Slot);
-      Pool_First := Rows_First (Image, T_Variant, Variant_Pool_Slot);
-      if (Nested and then Attributes /= 0) or else Rows_Count (Image, T_Variant, Variant_Pool_Slot) /= 1
+      First := Rows_First (Image, T_Variant, Variant_Slot (F_Attributes));
+      Attributes := Rows_Count (Image, T_Variant, Variant_Slot (F_Attributes));
+      Pool_First := Rows_First (Image, T_Variant, Variant_Slot (F_Pool));
+      if (Nested and then Attributes /= 0) or else Rows_Count (Image, T_Variant, Variant_Slot (F_Pool)) /= 1
         or else Pool_First not in Pools'Range
         or else (Attributes /= 0 and then (First /= Row + 1 or else not In_Range (First, Attributes, Count (Where, T_Variant))))
       then
@@ -249,7 +249,7 @@ package body Lw.Declared_Encode is
          S.Ok := False;
          return;
       end if;
-      Put_Int (Target, S, Be32, Field_Of (Image, T_Variant, Variant_Version_Slot));
+      Put_Int (Target, S, Be32, Field_Of (Image, T_Variant, Variant_Slot (F_Version)));
       Put_Int (Target, S, Be32, P.Types_Count);
       Encode_Run
         (Types, Words, Texts, Pool, Deviations, Type_Dev, Big (P.Types_First), Big (P.Types_Count), Variant_Grammar, Base,
@@ -263,14 +263,14 @@ package body Lw.Declared_Encode is
          Lw.Maps.Put_Packed (Target, S, Words (I).Value);
          Mark (Marks, S, Base, T_Word, I, Start, S.Pos - Start);
       end loop;
-      Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Data_Slot));
-      if Rows_Count (Image, T_Variant, Variant_Edits_Slot) = 1 then
+      Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Slot (F_Data)));
+      if Rows_Count (Image, T_Variant, Variant_Slot (F_Edits)) = 1 then
          Lw.Icon_Edits.Encode
-           (Rows_First (Image, T_Variant, Variant_Edits_Slot), Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-      elsif Rows_Count (Image, T_Variant, Variant_Edits_Slot) /= 0 then
+           (Rows_First (Image, T_Variant, Variant_Slot (F_Edits)), Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+      elsif Rows_Count (Image, T_Variant, Variant_Slot (F_Edits)) /= 0 then
          S.Ok := False;
       end if;
-      Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Classed_Slot));
+      Put_Span (Target, S, Pool, Span_Of (Image, T_Variant, Variant_Slot (F_Classed)));
       Put_Int (Target, S, Be32, U32 (Attributes));
       if not S.Ok then
          Attributes := 0;
@@ -311,7 +311,7 @@ package body Lw.Declared_Encode is
       for K in 1 .. Attributes loop
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
                                 and then S.Recording = S'Loop_Entry.Recording);
-         Name := Span_Of (Load (Store, Where, T_Variant, Row + K), T_Variant, Variant_Name_Slot);
+         Name := Span_Of (Load (Store, Where, T_Variant, Row + K), T_Variant, Variant_Slot (F_Name));
          Put_Int (Target, S, Be32, Name.Len);
          Put_Span (Target, S, Pool, Name);
          Child_At := S.Pos;
@@ -349,10 +349,10 @@ package body Lw.Declared_Encode is
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
       Image   : constant Row_Image := Load (Store, Where, T_Tag_Entry, Row);
-      Name    : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Name_Slot);
-      Value   : constant Span := Span_Of (Image, T_Tag_Entry, Entry_Value_Slot);
-      V_First : constant Big := Rows_First (Image, T_Tag_Entry, Entry_Variant_Slot);
-      V_Count : constant Big := Rows_Count (Image, T_Tag_Entry, Entry_Variant_Slot);
+      Name    : constant Span := Span_Of (Image, T_Tag_Entry, Tag_Entry_Slot (F_Name));
+      Value   : constant Span := Span_Of (Image, T_Tag_Entry, Tag_Entry_Slot (F_Value));
+      V_First : constant Big := Rows_First (Image, T_Tag_Entry, Tag_Entry_Slot (F_Variant));
+      V_Count : constant Big := Rows_Count (Image, T_Tag_Entry, Tag_Entry_Slot (F_Variant));
       Start   : constant Big := S.Pos;
       Tail    : Big;
       Variant_At : Big;
@@ -415,11 +415,11 @@ package body Lw.Declared_Encode is
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      E_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Entries_Slot);
-      E_Count : constant Big := Rows_Count (Image, T_Tag_Store, Tag_Entries_Slot);
-      O_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Objects_Slot);
-      O_Count : constant Big := Rows_Count (Image, T_Tag_Store, Tag_Objects_Slot);
-      Frame   : constant U32 := Field_Of (Image, T_Tag_Store, Tag_Framing_Slot);
+      E_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Store_Slot (F_Entries));
+      E_Count : constant Big := Rows_Count (Image, T_Tag_Store, Tag_Store_Slot (F_Entries));
+      O_First : constant Big := Rows_First (Image, T_Tag_Store, Tag_Store_Slot (F_Objects));
+      O_Count : constant Big := Rows_Count (Image, T_Tag_Store, Tag_Store_Slot (F_Objects));
+      Frame   : constant U32 := Field_Of (Image, T_Tag_Store, Tag_Store_Slot (F_Framing));
       Done    : Big := 0;
       Tags    : Big;
    begin
@@ -468,7 +468,7 @@ package body Lw.Declared_Encode is
                Marks, S);
          end loop;
       end if;
-      Rest_Field (Image, T_Tag_Store, Tag_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+      Rest_Field (Image, T_Tag_Store, Tag_Store_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
    end Tag_Store;
 
    procedure Metafile
@@ -487,9 +487,9 @@ package body Lw.Declared_Encode is
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      Head_Rest : constant Span := Span_Of (Image, T_Metafile, Header_Rest_Slot);
-      First     : constant Big := Rows_First (Image, T_Metafile, Records_Slot);
-      N         : constant Big := Rows_Count (Image, T_Metafile, Records_Slot);
+      Head_Rest : constant Span := Span_Of (Image, T_Metafile, Metafile_Slot (F_Header_Rest));
+      First     : constant Big := Rows_First (Image, T_Metafile, Metafile_Slot (F_Records));
+      N         : constant Big := Rows_Count (Image, T_Metafile, Metafile_Slot (F_Records));
       Rec       : Row_Image;
       Part      : Span;
       Info      : Span;
@@ -509,25 +509,25 @@ package body Lw.Declared_Encode is
       Write (Metafile_Head, T_Metafile, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
       Start := S.Pos;
       Put_Span (Target, S, Pool, Head_Rest);
-      Mark_Slot (Marks, S, Base, T_Metafile, Header_Rest_Slot, Row, Start);
+      Mark_Slot (Marks, S, Base, T_Metafile, Metafile_Slot (F_Header_Rest), Row, Start);
       for K in 0 .. N - 1 loop
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
                                 and then S.Recording = S'Loop_Entry.Recording);
          exit when not S.Ok;
          Rec := Load (Store, Where, T_Metafile_Record, First + K);
-         Part := Span_Of (Rec, T_Metafile_Record, Record_Data_Slot);
-         Info := Span_Of (Rec, T_Metafile_Record, Record_Info_Slot);
-         Bits := Span_Of (Rec, T_Metafile_Record, Record_Bits_Slot);
-         W_First := Rows_First (Rec, T_Metafile_Record, Record_Words_Slot);
-         W_Count := Rows_Count (Rec, T_Metafile_Record, Record_Words_Slot);
+         Part := Span_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Parameters));
+         Info := Span_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Bitmap_Info));
+         Bits := Span_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Bits));
+         W_First := Rows_First (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Words));
+         W_Count := Rows_Count (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Words));
          Size := Emf_Record_Head + Word * W_Count + Big (Info.Len) + Big (Bits.Len) + Big (Part.Len);
          if not In_Range (W_First, W_Count, Words'Length) or else Size > U32_Last then
             S.Ok := False;
             return;
          end if;
          Start := S.Pos;
-         Put_Int (Target, S, Le32, Field_Of (Rec, T_Metafile_Record, Record_Type_Slot));
-         Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Type_Slot, First + K, Start);
+         Put_Int (Target, S, Le32, Field_Of (Rec, T_Metafile_Record, Metafile_Record_Slot (F_Type)));
+         Mark_Slot (Marks, S, Base, T_Metafile_Record, Metafile_Record_Slot (F_Type), First + K, Start);
          Put_Int (Target, S, Le32, U32 (Size));
          for J in 0 .. W_Count - 1 loop
             pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
@@ -536,16 +536,16 @@ package body Lw.Declared_Encode is
          end loop;
          Part_At := S.Pos;
          Put_Span (Target, S, Pool, Info);
-         Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Info_Slot, First + K, Part_At);
+         Mark_Slot (Marks, S, Base, T_Metafile_Record, Metafile_Record_Slot (F_Bitmap_Info), First + K, Part_At);
          Part_At := S.Pos;
          Put_Span (Target, S, Pool, Bits);
-         Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Bits_Slot, First + K, Part_At);
+         Mark_Slot (Marks, S, Base, T_Metafile_Record, Metafile_Record_Slot (F_Bits), First + K, Part_At);
          Part_At := S.Pos;
          Put_Span (Target, S, Pool, Part);
-         Mark_Slot (Marks, S, Base, T_Metafile_Record, Record_Data_Slot, First + K, Part_At);
+         Mark_Slot (Marks, S, Base, T_Metafile_Record, Metafile_Record_Slot (F_Parameters), First + K, Part_At);
          Mark (Marks, S, Base, T_Metafile_Record, First + K, Start, S.Pos - Start);
       end loop;
-      Rest_Field (Image, T_Metafile, Metafile_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+      Rest_Field (Image, T_Metafile, Metafile_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
    end Metafile;
 
    Code_Table_Head : constant := 20;
@@ -650,13 +650,13 @@ package body Lw.Declared_Encode is
        and then Width in Word .. 2 * Word and then Start in 0 .. Pos_Cap,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      R_First : constant Big := Rows_First (Image, T_Code, Code_Regions_Slot);
-      R_Count : constant Big := Rows_Count (Image, T_Code, Code_Regions_Slot);
-      I_First : constant Big := Rows_First (Image, T_Code, Code_Imports_Slot);
-      I_Count : constant Big := Rows_Count (Image, T_Code, Code_Imports_Slot);
-      T_First : constant Big := Rows_First (Image, T_Code, Code_Texts_Slot);
-      T_Count : constant Big := Rows_Count (Image, T_Code, Code_Texts_Slot);
-      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
+      R_First : constant Big := Rows_First (Image, T_Code, Code_Slot (F_Regions));
+      R_Count : constant Big := Rows_Count (Image, T_Code, Code_Slot (F_Regions));
+      I_First : constant Big := Rows_First (Image, T_Code, Code_Slot (F_Imports));
+      I_Count : constant Big := Rows_Count (Image, T_Code, Code_Slot (F_Imports));
+      T_First : constant Big := Rows_First (Image, T_Code, Code_Slot (F_Texts));
+      T_Count : constant Big := Rows_Count (Image, T_Code, Code_Slot (F_Texts));
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Slot (F_Table_At)));
       Trailer : Big;
       Elem    : Row_Image;
       At_Row  : Big;
@@ -669,8 +669,8 @@ package body Lw.Declared_Encode is
          return;
       end if;
       Trailer := Table_At + Code_Table_Head + Word * R_Count
-        + Code_List_Bytes (T_Code_Import, Import_Fixups_Slot, I_First, I_Count, Store, Where)
-        + Code_List_Bytes (T_Code_Region, Region_Fixups_Slot, R_First, R_Count, Store, Where);
+        + Code_List_Bytes (T_Code_Import, Code_Import_Slot (F_Fixups), I_First, I_Count, Store, Where)
+        + Code_List_Bytes (T_Code_Region, Code_Region_Slot (F_Fixups), R_First, R_Count, Store, Where);
       if Trailer > U32_Last then
          S.Ok := False;
          return;
@@ -679,12 +679,12 @@ package body Lw.Declared_Encode is
       Put_Zeros (Target, S, Width);
       Put_Int (Target, S, Le32, U32 (Trailer));
       Put_Zeros (Target, S, Width - Word);
-      Put_Zeros (Target, S, Big (Field_Of (Image, T_Code, Code_Fill_Slot)));
+      Put_Zeros (Target, S, Big (Field_Of (Image, T_Code, Code_Slot (F_Fill))));
       for K in 0 .. R_Count - 1 loop
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
                                 and then S.Recording = S'Loop_Entry.Recording);
          exit when not S.Ok;
-         if Big (Field_Of (Load (Store, Where, T_Code_Region, R_First + K), T_Code_Region, Region_Offset_Slot))
+         if Big (Field_Of (Load (Store, Where, T_Code_Region, R_First + K), T_Code_Region, Code_Region_Slot (F_Offset)))
            /= S.Pos - Start
          then
             S.Ok := False;
@@ -705,7 +705,7 @@ package body Lw.Declared_Encode is
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
                                 and then S.Recording = S'Loop_Entry.Recording);
          Put_Int (Target, S, Le32,
-                  Field_Of (Load (Store, Where, T_Code_Region, R_First + K), T_Code_Region, Region_Offset_Slot));
+                  Field_Of (Load (Store, Where, T_Code_Region, R_First + K), T_Code_Region, Code_Region_Slot (F_Offset)));
       end loop;
       for K in 0 .. I_Count - 1 loop
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = S'Loop_Entry.Writing
@@ -715,8 +715,8 @@ package body Lw.Declared_Encode is
          At_Row := S.Pos;
          Write (Code_Import_Head, T_Code_Import, I_First + K, Elem, Pool, Words, Texts, Store, Where, Base, Target, Marks,
                 S);
-         Code_Fixup_List (Rows_First (Elem, T_Code_Import, Import_Fixups_Slot),
-                          Rows_Count (Elem, T_Code_Import, Import_Fixups_Slot), Pool, Words, Texts, Store, Where, Base,
+         Code_Fixup_List (Rows_First (Elem, T_Code_Import, Code_Import_Slot (F_Fixups)),
+                          Rows_Count (Elem, T_Code_Import, Code_Import_Slot (F_Fixups)), Pool, Words, Texts, Store, Where, Base,
                           Target, Marks, S);
          Mark (Marks, S, Base, T_Code_Import, I_First + K, At_Row, S.Pos - At_Row);
       end loop;
@@ -725,9 +725,9 @@ package body Lw.Declared_Encode is
                                 and then S.Recording = S'Loop_Entry.Recording);
          exit when not S.Ok;
          Elem := Load (Store, Where, T_Code_Region, R_First + K);
-         Put_Int (Target, S, Le32, Field_Of (Elem, T_Code_Region, Region_Offset_Slot));
-         Code_Fixup_List (Rows_First (Elem, T_Code_Region, Region_Fixups_Slot),
-                          Rows_Count (Elem, T_Code_Region, Region_Fixups_Slot), Pool, Words, Texts, Store, Where, Base,
+         Put_Int (Target, S, Le32, Field_Of (Elem, T_Code_Region, Code_Region_Slot (F_Offset)));
+         Code_Fixup_List (Rows_First (Elem, T_Code_Region, Code_Region_Slot (F_Fixups)),
+                          Rows_Count (Elem, T_Code_Region, Code_Region_Slot (F_Fixups)), Pool, Words, Texts, Store, Where, Base,
                           Target, Marks, S);
       end loop;
       if Trailer /= S.Pos - Start then
@@ -736,8 +736,8 @@ package body Lw.Declared_Encode is
       end if;
       Put_Int (Target, S, Be32, Code_Trailer_Magic);
       At_Row := S.Pos;
-      Put_Int (Target, S, Le32, Field_Of (Image, T_Code, Code_Trailer_Slot));
-      Mark_Slot (Marks, S, Base, T_Code, Code_Trailer_Slot, Row, At_Row);
+      Put_Int (Target, S, Le32, Field_Of (Image, T_Code, Code_Slot (F_Trailer_Unknown4)));
+      Mark_Slot (Marks, S, Base, T_Code, Code_Slot (F_Trailer_Unknown4), Row, At_Row);
       Put_Zeros (Target, S, 2 * Width);
       Put_Int (Target, S, Le32, U32 (Trailer));
       Put_Zeros (Target, S, Width - Word);
@@ -763,16 +763,16 @@ package body Lw.Declared_Encode is
        and then Width in Word .. 2 * Word and then Start in 0 .. Pos_Cap,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      R_First  : constant Big := Rows_First (Image, T_Code, Code_Regions_Slot);
-      R_Count  : constant Big := Rows_Count (Image, T_Code, Code_Regions_Slot);
-      T_First  : constant Big := Rows_First (Image, T_Code, Code_Texts_Slot);
-      T_Count  : constant Big := Rows_Count (Image, T_Code, Code_Texts_Slot);
-      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Table_Slot));
-      Entries  : constant Span := Span_Of (Image, T_Code, Code_Entries_Slot);
-      Pages    : constant Span := Span_Of (Image, T_Code, Code_Pages_Slot);
-      Fill     : constant Big := Big (Field_Of (Image, T_Code, Code_Fill_Slot));
-      Tail     : constant Big := Big (Field_Of (Image, T_Code, Code_Trailer_Fill_Slot));
-      Counted  : constant U32 := Field_Of (Image, T_Code, Code_Counted_Slot);
+      R_First  : constant Big := Rows_First (Image, T_Code, Code_Slot (F_Regions));
+      R_Count  : constant Big := Rows_Count (Image, T_Code, Code_Slot (F_Regions));
+      T_First  : constant Big := Rows_First (Image, T_Code, Code_Slot (F_Texts));
+      T_Count  : constant Big := Rows_Count (Image, T_Code, Code_Slot (F_Texts));
+      Table_At : constant Big := Big (Field_Of (Image, T_Code, Code_Slot (F_Table_At)));
+      Entries  : constant Span := Span_Of (Image, T_Code, Code_Slot (F_Entries));
+      Pages    : constant Span := Span_Of (Image, T_Code, Code_Slot (F_Pages));
+      Fill     : constant Big := Big (Field_Of (Image, T_Code, Code_Slot (F_Fill)));
+      Tail     : constant Big := Big (Field_Of (Image, T_Code, Code_Slot (F_Trailer_Fill)));
+      Counted  : constant U32 := Field_Of (Image, T_Code, Code_Slot (F_Counted));
       Trailer  : constant Big := Table_At + Big (Entries.Len) + Width + Big (Pages.Len) + Fill;
       At_Row   : Big;
    begin
@@ -783,13 +783,13 @@ package body Lw.Declared_Encode is
          S.Ok := False;
          return;
       end if;
-      if (Field_Of (Image, T_Code, Code_Unknown12_Slot) and Code_Words_Flag) /= 0 then
+      if (Field_Of (Image, T_Code, Code_Slot (F_Unknown12)) and Code_Words_Flag) /= 0 then
          Write (Code_Words, T_Code, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
       end if;
       Put_Zeros (Target, S, Width);
       Put_Int (Target, S, Le32, U32 (Trailer));
       Put_Zeros (Target, S, Width - Word);
-      if Big (Field_Of (Load (Store, Where, T_Code_Region, R_First), T_Code_Region, Region_Offset_Slot)) /= S.Pos - Start
+      if Big (Field_Of (Load (Store, Where, T_Code_Region, R_First), T_Code_Region, Code_Region_Slot (F_Offset))) /= S.Pos - Start
       then
          S.Ok := False;
          return;
@@ -809,8 +809,8 @@ package body Lw.Declared_Encode is
       end if;
       Put_Int (Target, S, Be32, Code_Trailer_Magic);
       At_Row := S.Pos;
-      Put_Int (Target, S, Le32, Field_Of (Image, T_Code, Code_Trailer_Slot));
-      Mark_Slot (Marks, S, Base, T_Code, Code_Trailer_Slot, Row, At_Row);
+      Put_Int (Target, S, Le32, Field_Of (Image, T_Code, Code_Slot (F_Trailer_Unknown4)));
+      Mark_Slot (Marks, S, Base, T_Code, Code_Slot (F_Trailer_Unknown4), Row, At_Row);
       Put_Zeros (Target, S, Tail);
       Put_Int (Target, S, Le32, U32 (Trailer));
       Put_Zeros (Target, S, Width - Word);
@@ -837,11 +837,11 @@ package body Lw.Declared_Encode is
    is
       Start : constant Big := S.Pos;
       Form  : constant U32 := Field_Of (Image, T_Code, Form_Slot);
-      Width : constant Big := Width_Of (Field_Of (Image, T_Code, Code_Architecture_Slot));
+      Width : constant Big := Width_Of (Field_Of (Image, T_Code, Code_Slot (F_Architecture)));
    begin
       Write (Code_Head, T_Code, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
       if Form = Form_Code (Code_Form'Pos (Image_Code)) then
-         Rest_Field (Image, T_Code, Code_Image_Slot, Row, Pool, Base, Target, Marks, S);
+         Rest_Field (Image, T_Code, Code_Slot (F_Image), Row, Pool, Base, Target, Marks, S);
       elsif Form = Form_Code (Code_Form'Pos (Regions_Code)) and then Width > 0 then
          Code_Regions (Image, Row, Start, Width, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
       elsif Form = Form_Code (Code_Form'Pos (Lists_Code)) and then Width > 0 then
@@ -867,10 +867,10 @@ package body Lw.Declared_Encode is
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      T_First     : constant Big := Rows_First (Image, T_Text_Block, Block_Texts_Slot);
-      T_Count     : constant Big := Rows_Count (Image, T_Text_Block, Block_Texts_Slot);
-      W_First     : constant Big := Rows_First (Image, T_Text_Block, Block_Words_Slot);
-      W_Count     : constant Big := Rows_Count (Image, T_Text_Block, Block_Words_Slot);
+      T_First     : constant Big := Rows_First (Image, T_Text_Block, Text_Block_Slot (F_Texts));
+      T_Count     : constant Big := Rows_Count (Image, T_Text_Block, Text_Block_Slot (F_Texts));
+      W_First     : constant Big := Rows_First (Image, T_Text_Block, Text_Block_Slot (F_Words));
+      W_Count     : constant Big := Rows_Count (Image, T_Text_Block, Text_Block_Slot (F_Words));
       Writing_0   : constant Boolean := S.Writing;
       Recording_0 : constant Boolean := S.Recording;
       Done        : Big := 0;
@@ -919,7 +919,7 @@ package body Lw.Declared_Encode is
       if Done /= T_Count then
          S.Ok := False;
       end if;
-      Rest_Field (Image, T_Text_Block, Block_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+      Rest_Field (Image, T_Text_Block, Text_Block_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
    end Paths;
 
    procedure Scopes
@@ -938,8 +938,8 @@ package body Lw.Declared_Encode is
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      First       : constant Big := Rows_First (Image, T_Number_Block, Number_Records_Slot);
-      N           : constant Big := Rows_Count (Image, T_Number_Block, Number_Records_Slot);
+      First       : constant Big := Rows_First (Image, T_Number_Block, Number_Block_Slot (F_Records));
+      N           : constant Big := Rows_Count (Image, T_Number_Block, Number_Block_Slot (F_Records));
       Rec         : Row_Image;
       Lead        : U32;
       Writing_0   : constant Boolean := S.Writing;
@@ -954,10 +954,10 @@ package body Lw.Declared_Encode is
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
          exit when not S.Ok;
          Rec := Load (Store, Where, T_Number_Record, First + K);
-         Lead := Field_Of (Rec, T_Number_Record, Number_Byte_Slot);
-         if Field_Of (Rec, T_Number_Record, Number_Second_Slot) /= 0 then
+         Lead := Field_Of (Rec, T_Number_Record, Number_Record_Slot (F_Byte));
+         if Field_Of (Rec, T_Number_Record, Number_Record_Slot (F_Second)) /= 0 then
             S.Ok := False;
-         elsif Lead = Scope_Lead'Pos (Close_Lead) and then Field_Of (Rec, T_Number_Record, Number_Word_Slot) = 0 then
+         elsif Lead = Scope_Lead'Pos (Close_Lead) and then Field_Of (Rec, T_Number_Record, Number_Record_Slot (F_Word)) = 0 then
             Element (Element_Scope_Close, T_Number_Record, First + K, Pool, Words, Texts, Store, Where, Base, Target,
                      Marks, S);
          elsif Lead = Scope_Lead'Pos (Item_Lead) or else Lead = Scope_Lead'Pos (Open_Lead) then
@@ -967,7 +967,7 @@ package body Lw.Declared_Encode is
             S.Ok := False;
          end if;
       end loop;
-      Rest_Field (Image, T_Number_Block, Number_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+      Rest_Field (Image, T_Number_Block, Number_Block_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
    end Scopes;
 
    procedure Font_Table
@@ -986,8 +986,8 @@ package body Lw.Declared_Encode is
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      Fonts       : constant Big := Rows_First (Image, T_Font_Table, Fonts_Slot);
-      N           : constant Big := Rows_Count (Image, T_Font_Table, Fonts_Slot);
+      Fonts       : constant Big := Rows_First (Image, T_Font_Table, Font_Table_Slot (F_Fonts));
+      N           : constant Big := Rows_Count (Image, T_Font_Table, Font_Table_Slot (F_Fonts));
       Font        : Row_Image;
       Name        : Span;
       Writing_0   : constant Boolean := S.Writing;
@@ -1002,8 +1002,8 @@ package body Lw.Declared_Encode is
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
          exit when not S.Ok;
          Font := Load (Store, Where, T_Font, Fonts + K);
-         if Field_Of (Font, T_Font, Font_Offset_Slot) /= 0 then
-            Name := Span_Of (Font, T_Font, Font_Name_Slot);
+         if Field_Of (Font, T_Font, Font_Slot (F_Name_Offset)) /= 0 then
+            Name := Span_Of (Font, T_Font, Font_Slot (F_Name));
             if Name.Len > U32 (U8'Last) then
                S.Ok := False;
             else
@@ -1012,7 +1012,7 @@ package body Lw.Declared_Encode is
             end if;
          end if;
       end loop;
-      Rest_Field (Image, T_Font_Table, Font_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+      Rest_Field (Image, T_Font_Table, Font_Table_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
    end Font_Table;
 
    procedure Image_Body
@@ -1044,9 +1044,9 @@ package body Lw.Declared_Encode is
       Write ((if Form = Form_Code (Image_Form'Pos (Padded_Png_Form)) then Image_Padded_Gap else Image_Gap), T_Image, Row, Image,
              Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
       if Form = Form_Code (Image_Form'Pos (Raster_Form)) then
-         Rest_Field (Image, T_Image, Image_Pixels_Slot, Row, Pool, Base, Target, Marks, S);
+         Rest_Field (Image, T_Image, Image_Slot (F_Pixels), Row, Pool, Base, Target, Marks, S);
       else
-         Ref := Big (Field_Of (Image, T_Image, Image_Picture_Slot));
+         Ref := Big (Field_Of (Image, T_Image, Image_Slot (F_Picture)));
          if Ref not in 0 .. Count (Where, T_Picture) - 1 then
             S.Ok := False;
             return;
@@ -1057,7 +1057,7 @@ package body Lw.Declared_Encode is
             Mark (Marks, S, Base, T_Picture, Ref, Start, S.Pos - Start);
          end if;
       end if;
-      Rest_Field (Image, T_Image, Image_Trailer_Slot, Row, Pool, Base, Target, Marks, S);
+      Rest_Field (Image, T_Image, Image_Slot (F_Trailer), Row, Pool, Base, Target, Marks, S);
    end Image_Body;
 
    function Is_Text_Form (Form : U32) return Boolean is
@@ -1123,7 +1123,7 @@ package body Lw.Declared_Encode is
       Form := Field_Of (Image, T, Form_Slot);
       case T is
          when T_Text_Block =>
-            if not In_Range (Rows_First (Image, T, Block_Texts_Slot), Rows_Count (Image, T, Block_Texts_Slot), Texts'Length)
+            if not In_Range (Rows_First (Image, T, Text_Block_Slot (F_Texts)), Rows_Count (Image, T, Text_Block_Slot (F_Texts)), Texts'Length)
             then
                S.Ok := False;
             elsif Form = Form_Code (Text_Form'Pos (Text_Paths)) then
@@ -1136,7 +1136,7 @@ package body Lw.Declared_Encode is
                S.Ok := False;
             end if;
          when T_Number_Block =>
-            if not In_Range (Rows_First (Image, T, Number_Words_Slot), Rows_Count (Image, T, Number_Words_Slot),
+            if not In_Range (Rows_First (Image, T, Number_Block_Slot (F_Words)), Rows_Count (Image, T, Number_Block_Slot (F_Words)),
                              Words'Length)
             then
                S.Ok := False;
@@ -1155,16 +1155,16 @@ package body Lw.Declared_Encode is
          when T_Type_Ref =>
             if Form = Form_Code (Type_Ref_Form'Pos (Index_Form)) then
                Start := S.Pos;
-               Put_Int (Target, S, Be16, Field_Of (Image, T, Ref_Index_Slot));
-               Mark_Slot (Marks, S, Base, T, Ref_Index_Slot, Row, Start);
+               Put_Int (Target, S, Be16, Field_Of (Image, T, Type_Ref_Slot (F_Index)));
+               Mark_Slot (Marks, S, Base, T, Type_Ref_Slot (F_Index), Row, Start);
             elsif Form = Form_Code (Type_Ref_Form'Pos (Prefixed_Form)) then
-               Rest := Span_Of (Image, T, Ref_Rest_Slot);
+               Rest := Span_Of (Image, T, Type_Ref_Slot (F_Rest));
                Put_Int (Target, S, Be16, Rest.Len + Half);
                Start := S.Pos;
                Put_Span (Target, S, Pool, Rest);
-               Mark_Slot (Marks, S, Base, T, Ref_Rest_Slot, Row, Start);
+               Mark_Slot (Marks, S, Base, T, Type_Ref_Slot (F_Rest), Row, Start);
             elsif Form = Form_Code (Type_Ref_Form'Pos (Pool_Form)) then
-               Ref := Big (Field_Of (Image, T, Ref_Pool_Slot));
+               Ref := Big (Field_Of (Image, T, Type_Ref_Slot (F_Pool)));
                if Ref in Pools'Range then
                   Encode_Pool (Types, Words, Texts, Pool, Deviations, Type_Dev, Pools (Ref), Base, Target, Marks, S);
                   S.Writing := Writing_0;
@@ -1179,7 +1179,7 @@ package body Lw.Declared_Encode is
             Image_Body (Image, Row, Form, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Picture =>
             Picture (Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-            Rest_Field (Image, T, Picture_Rest_Slot, Row, Pool, Base, Target, Marks, S);
+            Rest_Field (Image, T, Picture_Slot (F_Rest), Row, Pool, Base, Target, Marks, S);
          when T_Variant =>
             Variant (Row, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Base, Target, Marks, S);
          when T_Tag_Store =>
@@ -1191,7 +1191,7 @@ package body Lw.Declared_Encode is
             Write (Version_Record, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_Save_Record =>
             Write (Save_Record, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
-            Form := Field_Of (Image, T, Save_Tail_Slot);
+            Form := Field_Of (Image, T, Save_Record_Slot (F_Tail_Form));
             if Form <= Save_Tail'Pos (Save_Tail'Last) then
                Write (Save_Tail_Layout (Save_Tail'Val (Form)), T, Row, Image, Pool, Words, Texts, Store, Where, Base,
                       Target, Marks, S);

@@ -23,36 +23,6 @@ package body Lw.Icon_Edits is
 
    type Picture_Form is (Other_Picture, Pixmap_Picture, Masked_Picture);
 
-   Edit_Version_Slot   : constant := 0;
-   Edit_Class_Slot     : constant := 1;
-   Edit_Unknown0_Slot  : constant := 6;
-   Edit_Unknown2_Slot  : constant := 7;
-   Edit_Path_Type_Slot : constant := 8;
-   Edit_Path_Slot      : constant := 9;
-   Edit_Composite_Slot : constant := 10;
-   Edit_Layers_Slot    : constant := 11;
-   Edit_Texts_Slot     : constant := 12;
-   Edit_Words_Slot     : constant := 13;
-   Edit_Font_Slot      : constant := 14;
-   Edit_Bytes_Slot     : constant := 15;
-
-   Layer_Class_Slot     : constant := 0;
-   Layer_Unknown0_Slot  : constant := 5;
-   Layer_Unknown4_Slot  : constant := 6;
-   Layer_Name_Slot      : constant := 7;
-   Layer_End0_Slot      : constant := 8;
-   Layer_End1_Slot      : constant := 9;
-   Layer_End2_Slot      : constant := 10;
-   Layer_Form_Slot      : constant := 11;
-   Layer_Top_Slot       : constant := 12;
-   Layer_Depth_Slot     : constant := 16;
-   Layer_Unknown28_Slot : constant := 17;
-   Layer_Unknown20_Slot : constant := 18;
-   Layer_Unknown24_Slot : constant := 19;
-   Layer_Pixels_Slot    : constant := 20;
-   Layer_Mask_Slot      : constant := 21;
-   Layer_Picture_Slot   : constant := 22;
-
    Rect_Halves : constant := 4;
 
    type Cursor is record
@@ -284,28 +254,28 @@ package body Lw.Icon_Edits is
            and then Big (Pixels) <= Len - Instruction_Head - Pixmap_Head
            and then (Form = Masked_Picture or else Big (Pixels) = Len - Instruction_Head - Pixmap_Head)
          then
-            Set_Field (Image, T_Icon_Layer, Layer_Form_Slot, U32 (Picture_Form'Pos (Form)));
+            Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Form), U32 (Picture_Form'Pos (Form)));
             for K in 0 .. Rect_Halves - 1 loop
                Set_Field
-                 (Image, T_Icon_Layer, Layer_Top_Slot + K,
+                 (Image, T_Icon_Layer, Icon_Layer_Slot (F_Top) + K,
                   U32 (Be16 (Data, From + Instruction_Head + Word_Len + Half_Len * Big (K))));
             end loop;
-            Set_Field (Image, T_Icon_Layer, Layer_Depth_Slot, U32 (Be16 (Data, From + 18)));
-            Set_Field (Image, T_Icon_Layer, Layer_Unknown20_Slot, Be32 (Data, From + 20));
-            Set_Field (Image, T_Icon_Layer, Layer_Unknown24_Slot, Be32 (Data, From + 24));
-            Set_Field (Image, T_Icon_Layer, Layer_Unknown28_Slot, U32 (Be16 (Data, From + 28)));
+            Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Depth), U32 (Be16 (Data, From + 18)));
+            Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown20), Be32 (Data, From + 20));
+            Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown24), Be32 (Data, From + 24));
+            Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown28), U32 (Be16 (Data, From + 28)));
             Set_Span_Field
-              (Image, T_Icon_Layer, Layer_Pixels_Slot,
+              (Image, T_Icon_Layer, Icon_Layer_Slot (F_Pixels),
                (First => U32 (Base + From + Instruction_Head + Pixmap_Head), Len => Pixels));
             Set_Span_Field
-              (Image, T_Icon_Layer, Layer_Mask_Slot,
+              (Image, T_Icon_Layer, Icon_Layer_Slot (F_Mask),
                (First => U32 (Base + From + Instruction_Head + Pixmap_Head + Big (Pixels)),
                 Len   => U32 (Len - Instruction_Head - Pixmap_Head - Big (Pixels))));
             return;
          end if;
       end if;
-      Set_Field (Image, T_Icon_Layer, Layer_Form_Slot, U32 (Picture_Form'Pos (Other_Picture)));
-      Set_Span_Field (Image, T_Icon_Layer, Layer_Picture_Slot, (First => U32 (Base + From), Len => U32 (Len)));
+      Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Form), U32 (Picture_Form'Pos (Other_Picture)));
+      Set_Span_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Picture), (First => U32 (Base + From), Len => U32 (Len)));
    end Picture;
 
    procedure Layer
@@ -332,15 +302,15 @@ package body Lw.Icon_Edits is
       Name     : Span;
       Added    : Boolean;
    begin
-      Class (Data, Base, R, Texts, Text_Count, Image, T_Icon_Layer, Layer_Class_Slot, Data_End);
+      Class (Data, Base, R, Texts, Text_Count, Image, T_Icon_Layer, Icon_Layer_Slot (F_Class), Data_End);
       if not R.Ok then
          return;
       end if;
       Q := (At_Pos => R.At_Pos, Stop => Data_End, Ok => True);
       Get_Word (Data, Q, Value);
-      Set_Field (Image, T_Icon_Layer, Layer_Unknown0_Slot, Value);
+      Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown0), Value);
       Get_Word (Data, Q, Value);
-      Set_Field (Image, T_Icon_Layer, Layer_Unknown4_Slot, Value);
+      Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown4), Value);
       Get_Word (Data, Q, Len);
       if not Q.Ok or else Big (Len) > Q.Stop - Q.At_Pos then
          R.Ok := False;
@@ -349,13 +319,13 @@ package body Lw.Icon_Edits is
       Picture (Data, Base, Q.At_Pos, Q.At_Pos + Big (Len), Image);
       Q.At_Pos := Q.At_Pos + Big (Len);
       Get_Counted (Data, Base, Q, Name);
-      Set_Span_Field (Image, T_Icon_Layer, Layer_Name_Slot, Name);
+      Set_Span_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Name), Name);
       Get_Byte (Data, Q, Value);
-      Set_Field (Image, T_Icon_Layer, Layer_End0_Slot, Value);
+      Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown_End0), Value);
       Get_Byte (Data, Q, Value);
-      Set_Field (Image, T_Icon_Layer, Layer_End1_Slot, Value);
+      Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown_End1), Value);
       Get_Half (Data, Q, Value);
-      Set_Field (Image, T_Icon_Layer, Layer_End2_Slot, Value);
+      Set_Field (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown_End2), Value);
       if not Q.Ok or else Q.At_Pos /= Data_End then
          R.Ok := False;
          return;
@@ -424,16 +394,16 @@ package body Lw.Icon_Edits is
       if Line_End = From or else Line_End > To - 2 or else Data (Line_End + 1) /= 0 then
          return;
       end if;
-      Set_Span_Field (Image, T_Icon_Edit, Edit_Version_Slot, (First => U32 (Base + From), Len => U32 (Line_End - From)));
+      Set_Span_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Version), (First => U32 (Base + From), Len => U32 (Line_End - From)));
       R := (At_Pos => Line_End + 2, Stop => To, Ok => True);
-      Class (Data, Base, R, Texts, Text_Count, Image, T_Icon_Edit, Edit_Class_Slot, Data_End);
+      Class (Data, Base, R, Texts, Text_Count, Image, T_Icon_Edit, Icon_Edit_Slot (F_Class), Data_End);
       if not R.Ok or else Data_End /= To then
          return;
       end if;
       Get_Half (Data, R, Value);
-      Set_Field (Image, T_Icon_Edit, Edit_Unknown0_Slot, Value);
+      Set_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Unknown0), Value);
       Get_Half (Data, R, Value);
-      Set_Field (Image, T_Icon_Edit, Edit_Unknown2_Slot, Value);
+      Set_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Unknown2), Value);
       Get_Word (Data, R, Value);
       R.Ok := R.Ok and then Value = Path_Magic;
       Get_Word (Data, R, Value);
@@ -442,7 +412,7 @@ package body Lw.Icon_Edits is
       end if;
       Path_End := R.At_Pos + Big (Value);
       Get_Half (Data, R, Value);
-      Set_Field (Image, T_Icon_Edit, Edit_Path_Type_Slot, Value);
+      Set_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Path_Type), Value);
       Get_Half (Data, R, Count);
       First := Text_Count;
       for K in 1 .. Big (Count) loop
@@ -456,9 +426,9 @@ package body Lw.Icon_Edits is
       if not R.Ok or else R.At_Pos /= Path_End then
          return;
       end if;
-      Set_Span_Field (Image, T_Icon_Edit, Edit_Path_Slot, (First => U32 (First), Len => U32 (Text_Count - First)));
+      Set_Span_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Path), (First => U32 (First), Len => U32 (Text_Count - First)));
       Get_Counted (Data, Base, R, Part);
-      Set_Span_Field (Image, T_Icon_Edit, Edit_Composite_Slot, Part);
+      Set_Span_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Composite), Part);
       Get_Word (Data, R, Count);
       if not R.Ok or else Big (Count) > To - From then
          return;
@@ -475,7 +445,7 @@ package body Lw.Icon_Edits is
          return;
       end if;
       Set_Span_Field
-        (Image, T_Icon_Edit, Edit_Layers_Slot, (First => U32 (Layers), Len => U32 (Lw.Store.Count (Where, T_Icon_Layer) - Layers)));
+        (Image, T_Icon_Edit, Icon_Edit_Slot (F_Layers), (First => U32 (Layers), Len => U32 (Lw.Store.Count (Where, T_Icon_Layer) - Layers)));
       First := Text_Count;
       for K in 1 .. Trailer_Texts loop
          pragma Loop_Invariant (Valid (Data, R) and then R.Stop = To and then Text_Count <= Texts'Length
@@ -483,7 +453,7 @@ package body Lw.Icon_Edits is
          Get_Counted (Data, Base, R, Part);
          Add_Text (Texts, Text_Count, Part, R.Ok);
       end loop;
-      Set_Span_Field (Image, T_Icon_Edit, Edit_Texts_Slot, (First => U32 (First), Len => U32 (Text_Count - First)));
+      Set_Span_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Texts), (First => U32 (First), Len => U32 (Text_Count - First)));
       First := Word_Count;
       for K in 1 .. Trailer_Words loop
          pragma Loop_Invariant (Valid (Data, R) and then R.Stop = To and then Word_Count <= Words'Length
@@ -491,9 +461,9 @@ package body Lw.Icon_Edits is
          Get_Word (Data, R, Value);
          Add_Word (Words, Word_Count, Value, R.Ok);
       end loop;
-      Set_Span_Field (Image, T_Icon_Edit, Edit_Words_Slot, (First => U32 (First), Len => U32 (Word_Count - First)));
+      Set_Span_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Words), (First => U32 (First), Len => U32 (Word_Count - First)));
       Get_Counted (Data, Base, R, Part);
-      Set_Span_Field (Image, T_Icon_Edit, Edit_Font_Slot, Part);
+      Set_Span_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Font), Part);
       First := Word_Count;
       for K in 1 .. Trailer_Bytes loop
          pragma Loop_Invariant (Valid (Data, R) and then R.Stop = To and then Word_Count <= Words'Length
@@ -501,7 +471,7 @@ package body Lw.Icon_Edits is
          Get_Byte (Data, R, Value);
          Add_Word (Words, Word_Count, Value, R.Ok);
       end loop;
-      Set_Span_Field (Image, T_Icon_Edit, Edit_Bytes_Slot, (First => U32 (First), Len => U32 (Word_Count - First)));
+      Set_Span_Field (Image, T_Icon_Edit, Icon_Edit_Slot (F_Bytes), (First => U32 (First), Len => U32 (Word_Count - First)));
       Framed := R.Ok and then R.At_Pos = To;
    end Frame_Rows;
 
@@ -667,13 +637,13 @@ package body Lw.Icon_Edits is
          return;
       end if;
       Image := Load (Store, Where, T_Icon_Layer, Row);
-      Put_Class (Target, S, Pool, Texts, Image, T_Icon_Layer, Layer_Class_Slot, Length_At);
-      Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_Unknown0_Slot));
-      Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_Unknown4_Slot));
-      Form := Field_Of (Image, T_Icon_Layer, Layer_Form_Slot);
-      Pixels := Span_Of (Image, T_Icon_Layer, Layer_Pixels_Slot);
-      Mask := Span_Of (Image, T_Icon_Layer, Layer_Mask_Slot);
-      Whole := Span_Of (Image, T_Icon_Layer, Layer_Picture_Slot);
+      Put_Class (Target, S, Pool, Texts, Image, T_Icon_Layer, Icon_Layer_Slot (F_Class), Length_At);
+      Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown0)));
+      Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown4)));
+      Form := Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Form));
+      Pixels := Span_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Pixels));
+      Mask := Span_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Mask));
+      Whole := Span_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Picture));
       if Form = U32 (Picture_Form'Pos (Other_Picture)) then
          Put32 (Target, S, Whole.Len);
          Put_Span (Target, S, Pool, Whole);
@@ -690,24 +660,24 @@ package body Lw.Icon_Edits is
          for K in 0 .. Rect_Halves - 1 loop
             pragma Loop_Invariant (Sound (S, Marks) and then S.Mark_Count = S'Loop_Entry.Mark_Count
                                    and then S.Recording = S'Loop_Entry.Recording and then S.Writing = S'Loop_Entry.Writing);
-            Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_Top_Slot + K));
+            Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Top) + K));
          end loop;
-         Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_Depth_Slot));
-         Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_Unknown20_Slot));
-         Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_Unknown24_Slot));
-         Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_Unknown28_Slot));
+         Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Depth)));
+         Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown20)));
+         Put32 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown24)));
+         Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown28)));
          Put_Span (Target, S, Pool, Pixels);
          Put_Span (Target, S, Pool, Mask);
       else
          S.Ok := False;
          return;
       end if;
-      Name := Span_Of (Image, T_Icon_Layer, Layer_Name_Slot);
+      Name := Span_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Name));
       Put32 (Target, S, Name.Len);
       Put_Span (Target, S, Pool, Name);
-      Put (Target, S, U8 (Field_Of (Image, T_Icon_Layer, Layer_End0_Slot) mod U8_Modulus));
-      Put (Target, S, U8 (Field_Of (Image, T_Icon_Layer, Layer_End1_Slot) mod U8_Modulus));
-      Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Layer_End2_Slot));
+      Put (Target, S, U8 (Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown_End0)) mod U8_Modulus));
+      Put (Target, S, U8 (Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown_End1)) mod U8_Modulus));
+      Put16 (Target, S, Field_Of (Image, T_Icon_Layer, Icon_Layer_Slot (F_Unknown_End2)));
       Patch_Length (Target, S, Length_At);
       Mark (Marks, S, Base, T_Icon_Layer, Row, Start, S.Pos - Start);
    end Put_Layer;
@@ -737,14 +707,14 @@ package body Lw.Icon_Edits is
          return;
       end if;
       Image := Load (Store, Where, T_Icon_Edit, Row);
-      Put_Span (Target, S, Pool, Span_Of (Image, T_Icon_Edit, Edit_Version_Slot));
+      Put_Span (Target, S, Pool, Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Version)));
       Put (Target, S, Carriage_Return);
       Put (Target, S, 0);
-      Put_Class (Target, S, Pool, Texts, Image, T_Icon_Edit, Edit_Class_Slot, Length_At);
-      Put16 (Target, S, Field_Of (Image, T_Icon_Edit, Edit_Unknown0_Slot));
-      Put16 (Target, S, Field_Of (Image, T_Icon_Edit, Edit_Unknown2_Slot));
+      Put_Class (Target, S, Pool, Texts, Image, T_Icon_Edit, Icon_Edit_Slot (F_Class), Length_At);
+      Put16 (Target, S, Field_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Unknown0)));
+      Put16 (Target, S, Field_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Unknown2)));
       Put32 (Target, S, Path_Magic);
-      Path := Span_Of (Image, T_Icon_Edit, Edit_Path_Slot);
+      Path := Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Path));
       if not In_Range (Big (Path.First), Big (Path.Len), Texts'Length) then
          S.Ok := False;
          return;
@@ -758,26 +728,26 @@ package body Lw.Icon_Edits is
          Path_Len := Path_Len + 1 + Big (Texts (K).Content.Len);
       end loop;
       Put32 (Target, S, U32 (Path_Len));
-      Put16 (Target, S, Field_Of (Image, T_Icon_Edit, Edit_Path_Type_Slot));
+      Put16 (Target, S, Field_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Path_Type)));
       Put16 (Target, S, Path.Len);
       Put_Texts (Target, S, Pool, Texts, Big (Path.First), Big (Path.Len), False);
-      Part := Span_Of (Image, T_Icon_Edit, Edit_Composite_Slot);
+      Part := Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Composite));
       Put32 (Target, S, Part.Len);
       Put_Span (Target, S, Pool, Part);
-      Run := Span_Of (Image, T_Icon_Edit, Edit_Layers_Slot);
+      Run := Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Layers));
       Put32 (Target, S, Run.Len);
       for K in Big (Run.First) .. Big (Run.First) + Big (Run.Len) - 1 loop
          pragma Loop_Invariant (Sound (S, Marks) and then S.Recording = S'Loop_Entry.Recording
                                 and then S.Writing = S'Loop_Entry.Writing);
          Put_Layer (K, Pool, Texts, Store, Where, Base, Target, Marks, S);
       end loop;
-      Run := Span_Of (Image, T_Icon_Edit, Edit_Texts_Slot);
+      Run := Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Texts));
       if Run.Len /= Trailer_Texts then
          S.Ok := False;
          return;
       end if;
       Put_Texts (Target, S, Pool, Texts, Big (Run.First), Big (Run.Len), True);
-      Run := Span_Of (Image, T_Icon_Edit, Edit_Words_Slot);
+      Run := Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Words));
       if Run.Len /= Trailer_Words or else not In_Range (Big (Run.First), Big (Run.Len), Words'Length) then
          S.Ok := False;
          return;
@@ -787,10 +757,10 @@ package body Lw.Icon_Edits is
                                 and then S.Recording = S'Loop_Entry.Recording and then S.Writing = S'Loop_Entry.Writing);
          Put32 (Target, S, Words (K).Value);
       end loop;
-      Part := Span_Of (Image, T_Icon_Edit, Edit_Font_Slot);
+      Part := Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Font));
       Put32 (Target, S, Part.Len);
       Put_Span (Target, S, Pool, Part);
-      Run := Span_Of (Image, T_Icon_Edit, Edit_Bytes_Slot);
+      Run := Span_Of (Image, T_Icon_Edit, Icon_Edit_Slot (F_Bytes));
       if Run.Len /= Trailer_Bytes or else not In_Range (Big (Run.First), Big (Run.Len), Words'Length) then
          S.Ok := False;
          return;
