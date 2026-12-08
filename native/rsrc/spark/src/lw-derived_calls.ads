@@ -24,6 +24,7 @@ is
    subtype All_Pools is Pool_Table (0 .. Last);
    subtype All_Heap_Types is Heap_Types_Table (0 .. Last);
    subtype All_Objects is Object_Row_Array (0 .. Last);
+   subtype All_Classes is Class_Row_Array (0 .. Last);
    subtype All_References is Reference_Row_Array (0 .. Last);
    subtype All_Work is Work_Array (0 .. Last);
    subtype All_Scopes is Scope_Array (0 .. Last);
@@ -70,6 +71,8 @@ is
       Pool_Count       : U64;
       Heap_Types       : All_Heap_Types;
       Heap_Types_Count : U64;
+      Classes          : All_Classes;
+      Class_Count      : U64;
       Object_Rows      : in out All_Objects;
       Reference_Rows   : in out All_References;
       Work             : in out All_Work;

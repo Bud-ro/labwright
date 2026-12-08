@@ -9,9 +9,10 @@ package Lw.Object_Roles with
 is
 
    procedure Assign_Roles
-     (Objects : in out Object_Row_Array; Work : Work_Array; First : Big; Stop : Big; Kind : Heap_Kind)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Classes : Class_Row_Array; First : Big; Stop : Big;
+      Kind    : Heap_Kind)
    with
-     Pre => Span_Ok (Objects, Work, First, Stop);
+     Pre => Span_Ok (Objects, Work, First, Stop) and then Classes'First = 0;
 
    procedure Bubble_Labels
      (Objects : in out Object_Row_Array; Work : Work_Array; Pool : Byte_Array; First : Big; Stop : Big)

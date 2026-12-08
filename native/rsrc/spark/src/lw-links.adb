@@ -10,12 +10,6 @@ package body Lw.Links is
 
    type Framing is (Name, Owners, Path, Pascal_Padded, Pascal, Counted, Fixed, Number, Many, Skip);
 
-   type Slot is
-     (Basic_Name, Basic_Path, Path_Empty_Tail, Basic_Tail, Two_Word, Vi_Reference_Flag, Vi_Reference, Typed_Tail,
-      Offsets, Legacy_Offsets, Heap_Path, Sub_Vi_Name, Flag, Fixed_Skip, Name_Slot, Path_Slot, Boolean_Slot,
-      String_Slot, Count_Slot, Api_Cache_Head, Api_Cache, Heap_Api_Offsets, File_Tail, Assembly_Path, Assembly_Name,
-      Function_Name, Type_Descriptor, Top_Index, Member_Owners, Member_Length, Member_Tag, Member_Name, Guid);
-
    function Pad_Of (S : Slot) return Big is
      (case S is
         when Basic_Name | Member_Owners | Api_Cache_Head | Heap_Api_Offsets | File_Tail => 4,

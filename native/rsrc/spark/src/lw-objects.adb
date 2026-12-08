@@ -36,13 +36,14 @@ package body Lw.Objects is
       Heaps    : Heap_Array;
       Records  : Record_Array;
       Pool     : Byte_Array;
+      Classes  : Class_Row_Array;
       Objects  : in out Object_Row_Array;
       Work     : in out Work_Array;
       Refs     : in out Reference_Row_Array;
       Scopes   : in out Scope_Array;
       S        : in out Walk_State)
    with
-     Pre  => Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0
+     Pre  => Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0 and then Classes'First = 0
        and then Fits (S, Objects, Work, Refs, Scopes),
      Post => Fits (S, Objects, Work, Refs, Scopes) and then S.Objects >= S.Objects'Old
    is
@@ -56,7 +57,7 @@ package body Lw.Objects is
             Walk_Heap (Records, Pool, Heaps (Big (Sec.Head)).Records_First, Heaps (Big (Sec.Head)).Records_Count,
                        Objects, Work, Refs, Scopes, S);
             Correct (Objects, Work, First, S.Objects, S.Kind);
-            Assign_Roles (Objects, Work, First, S.Objects, S.Kind);
+            Assign_Roles (Objects, Work, Classes, First, S.Objects, S.Kind);
          end if;
       end loop;
    end Walk_Kind;
@@ -70,6 +71,7 @@ package body Lw.Objects is
       Types        : Type_Array;
       Pools        : Pool_Array;
       Heap_Types   : Heap_Types_Array;
+      Classes      : Class_Row_Array;
       Objects      : in out Object_Row_Array;
       Work         : in out Work_Array;
       Refs         : in out Reference_Row_Array;
@@ -84,10 +86,10 @@ package body Lw.Objects is
       Diagram_Stop : Big;
       J            : Join;
    begin
-      Walk_Kind (Sections, Heaps, Records, Pool, Objects, Work, Refs, Scopes, S);
+      Walk_Kind (Sections, Heaps, Records, Pool, Classes, Objects, Work, Refs, Scopes, S);
       Diagram_Stop := S.Objects;
       S.Kind := Panel;
-      Walk_Kind (Sections, Heaps, Records, Pool, Objects, Work, Refs, Scopes, S);
+      Walk_Kind (Sections, Heaps, Records, Pool, Classes, Objects, Work, Refs, Scopes, S);
       Object_Count := S.Objects;
       Ref_Count := S.Refs;
       Ok := not S.Failed;

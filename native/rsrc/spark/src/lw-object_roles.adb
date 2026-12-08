@@ -47,12 +47,13 @@ package body Lw.Object_Roles is
    end Promoted;
 
    procedure Assign_Roles
-     (Objects : in out Object_Row_Array; Work : Work_Array; First : Big; Stop : Big; Kind : Heap_Kind)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Classes : Class_Row_Array; First : Big; Stop : Big;
+      Kind    : Heap_Kind)
    is
       Found : Role;
    begin
       for R in First .. Stop - 1 loop
-         Found := Lw.Class_Roles.Role_Of (Kind, Objects (R).Class_Code);
+         Found := Lw.Class_Roles.Role_Of (Classes, Kind, Objects (R).Class_Code);
          if Found = Unknown_Role and then Work (R).Holds then
             Found := Terminal_Cluster_Role;
          end if;

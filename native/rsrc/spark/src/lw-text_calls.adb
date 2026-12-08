@@ -119,6 +119,8 @@ package body Lw.Text_Calls is
       Entry_Count      : U64;
       Heap_Types       : All_Heap_Types;
       Heap_Types_Count : U64;
+      Attributes       : All_Attributes;
+      Attribute_Count  : U64;
       Pool             : All_Bytes;
       Pool_Len         : U64;
       Store            : All_Bytes;
@@ -142,8 +144,8 @@ package body Lw.Text_Calls is
               and then Counted (Record_Count) and then Counted (Item_Count) and then Counted (Opaque_Count)
               and then Counted (Type_Count) and then Counted (Word_Count) and then Counted (Text_Count)
               and then Counted (Pool_Count) and then Counted (Map_Count) and then Counted (Entry_Count)
-              and then Counted (Heap_Types_Count) and then Counted (Pool_Len) and then Counted (Store_Len)
-              and then Counted (2 * Section_Count))
+              and then Counted (Heap_Types_Count) and then Counted (Attribute_Count) and then Counted (Pool_Len)
+              and then Counted (Store_Len) and then Counted (2 * Section_Count))
       then
          return;
       end if;
@@ -166,7 +168,8 @@ package body Lw.Text_Calls is
       Lw.Coverage.Typed_Pass
         (Sections (0 .. Last_Of (Section_Count)), Opaques (0 .. Last_Of (Opaque_Count)), Heaps (0 .. Last_Of (Heap_Count)),
          Records (0 .. Last_Of (Record_Count)), Pools (0 .. Last_Of (Pool_Count)), Type_Rows (0 .. Last_Of (Type_Count)),
-         Heap_Types (0 .. Last_Of (Heap_Types_Count)), Rows (0 .. Last_Of (Section_Count)));
+         Heap_Types (0 .. Last_Of (Heap_Types_Count)), Attributes (0 .. Last_Of (Attribute_Count)),
+         Rows (0 .. Last_Of (Section_Count)));
       Lw.Coverage.Store_Pass
         (Sections (0 .. Last_Of (Section_Count)), Store (0 .. Last_Of (Store_Len)), Lay, Pools (0 .. Last_Of (Pool_Count)),
          Type_Rows (0 .. Last_Of (Type_Count)), Rows (0 .. Last_Of (Section_Count)));

@@ -30,6 +30,7 @@ is
    subtype All_Spans is Span_Array (0 .. Last);
    subtype All_Utf8_Texts is Utf8_Text_Row_Array (0 .. Last);
    subtype All_Coverage is Coverage_Row_Array (0 .. Last);
+   subtype All_Attributes is Attribute_Row_Array (0 .. Last);
    subtype Code_Page_Stream is Bytes (0 .. Stream_Len - 1);
    subtype Code_Page_Planes is Bytes (0 .. Planes_Len - 1);
 
@@ -94,6 +95,8 @@ is
       Entry_Count      : U64;
       Heap_Types       : All_Heap_Types;
       Heap_Types_Count : U64;
+      Attributes       : All_Attributes;
+      Attribute_Count  : U64;
       Pool             : All_Bytes;
       Pool_Len         : U64;
       Store            : All_Bytes;

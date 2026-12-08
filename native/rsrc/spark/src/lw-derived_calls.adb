@@ -39,6 +39,8 @@ package body Lw.Derived_Calls is
       Pool_Count       : U64;
       Heap_Types       : All_Heap_Types;
       Heap_Types_Count : U64;
+      Classes          : All_Classes;
+      Class_Count      : U64;
       Object_Rows      : in out All_Objects;
       Reference_Rows   : in out All_References;
       Work             : in out All_Work;
@@ -59,7 +61,8 @@ package body Lw.Derived_Calls is
       State := Invalid_State;
       if not (Counted (Section_Count) and then Counted (Heap_Count) and then Counted (Record_Count)
               and then Counted (Pool_Len) and then Counted (Word_Count) and then Counted (Type_Count)
-              and then Counted (Pool_Count) and then Counted (Heap_Types_Count) and then Counted (Cap))
+              and then Counted (Pool_Count) and then Counted (Heap_Types_Count) and then Counted (Class_Count)
+              and then Counted (Cap))
       then
          return;
       end if;
@@ -67,7 +70,7 @@ package body Lw.Derived_Calls is
         (Sections (0 .. Last_Of (Section_Count)), Heaps (0 .. Last_Of (Heap_Count)),
          Records (0 .. Last_Of (Record_Count)), Pool (0 .. Last_Of (Pool_Len)), Word_Rows (0 .. Last_Of (Word_Count)),
          Type_Rows (0 .. Last_Of (Type_Count)), Pools (0 .. Last_Of (Pool_Count)),
-         Heap_Types (0 .. Last_Of (Heap_Types_Count)), Object_Rows (0 .. Last_Of (Cap)),
+         Heap_Types (0 .. Last_Of (Heap_Types_Count)), Classes (0 .. Last_Of (Class_Count)), Object_Rows (0 .. Last_Of (Cap)),
          Work (0 .. Last_Of (Cap)), Reference_Rows (0 .. Last_Of (Cap)), Scopes (0 .. Last_Of (Cap)),
          Key (0 .. Last_Of (Cap)), Order (0 .. Last_Of (Cap)), Objects_Made, Refs_Made, Ok);
       if Ok then

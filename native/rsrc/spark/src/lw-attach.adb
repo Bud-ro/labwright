@@ -3,6 +3,8 @@ with Lw.Primitive_Offsets; use Lw.Primitive_Offsets;
 
 package body Lw.Attach is
 
+   Unknown_Offset : constant := Lw.Primitive_Offsets.Unknown;
+
    Shift_Register_Offset : constant := 4;
    Strip_Width : constant := 8;
    Strip_Target_Offset : constant := 8;

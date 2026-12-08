@@ -1,47 +1,51 @@
-with Lw.Rows;           use Lw.Rows;
-with Lw.Catalogue_Data; use Lw.Catalogue_Data;
+with Lw.Rows;       use Lw.Rows;
+with Lw.Table_Rows; use Lw.Table_Rows;
 
 package Lw.Catalogue with
-  Pure,
   Always_Terminates
 is
 
-   subtype Catalogue_Table is Table_Id range T_Tag .. T_Enum_Value;
+   type Standing is (Unnamed, Shape_Only, Inferred, Confirmed);
 
-   Pool_Slot : constant := Catalogue_Table'Pos (Catalogue_Table'Last) - Catalogue_Table'Pos (Catalogue_Table'First) + 1;
+   subtype Catalogue_Table is Table_Id range T_Tag .. T_Enum_Value;
 
    function Slot (T : Catalogue_Table) return Big is (Catalogue_Table'Pos (T) - Catalogue_Table'Pos (Catalogue_Table'First));
 
-   function Row_Count (T : Catalogue_Table) return Length is
-     (case T is
-        when T_Tag                => Tag_Count,
-        when T_Class              => Class_Count,
-        when T_Attribute          => Attribute_Count,
-        when T_Type_Code          => Type_Code_Count,
-        when T_Link_Kind          => Link_Kind_Count,
-        when T_Refnum_Kind        => Refnum_Kind_Count,
-        when T_Measure_Flavour    => Measure_Flavour_Count,
-        when T_Primitive          => Primitive_Count,
-        when T_Primitive_Terminal => Primitive_Terminal_Count,
-        when T_Rule               => Rule_Count,
-        when T_Enum_Value         => Enum_Count);
+   Pool_Slot : constant := Catalogue_Table'Pos (Catalogue_Table'Last) - Catalogue_Table'Pos (Catalogue_Table'First) + 1;
 
-   procedure Counts (Into : in out U32_Array) with
-     Pre => Into'First = 0 and then Into'Length > Pool_Slot;
+   Last : constant := Index'Last;
 
+   subtype All_Bytes is Bytes (0 .. Last);
+   subtype All_Words is Words (0 .. Last);
+   subtype All_Tags is Tag_Row_Array (0 .. Last);
+   subtype All_Classes is Class_Row_Array (0 .. Last);
+   subtype All_Attributes is Attribute_Row_Array (0 .. Last);
+   subtype All_Type_Codes is Type_Code_Row_Array (0 .. Last);
+   subtype All_Link_Kinds is Link_Kind_Row_Array (0 .. Last);
+   subtype All_Named_Codes is Named_Code_Row_Array (0 .. Last);
+   subtype All_Primitives is Primitive_Row_Array (0 .. Last);
+   subtype All_Terminals is Primitive_Terminal_Row_Array (0 .. Last);
+   subtype All_Rules is Rule_Info_Row_Array (0 .. Last);
+   subtype All_Enums is Enum_Value_Row_Array (0 .. Last);
+
+   --  Writes the rows of every catalogue table and their texts. Each table's rows and the pool fill up to the
+   --  capacity Caps gives at its slot; Counts gives, at the slots of the enumeration table and the pool, the rows
+   --  and bytes already written there, and returns at every slot the rows or bytes the whole catalogue takes.
    procedure Fill
-     (Tag_Into                : out Tag_Block;
-      Class_Into              : out Class_Block;
-      Attribute_Into          : out Attribute_Block;
-      Type_Code_Into          : out Type_Code_Block;
-      Link_Kind_Into          : out Link_Kind_Block;
-      Refnum_Kind_Into        : out Refnum_Kind_Block;
-      Measure_Flavour_Into    : out Measure_Flavour_Block;
-      Primitive_Into          : out Primitive_Block;
-      Primitive_Terminal_Into : out Primitive_Terminal_Block;
-      Rule_Into               : out Rule_Block;
-      Enum_Into               : out Enum_Block);
-
-   procedure Fill_Pool (Pool : in out Pool_Block);
+     (Tags             : in out All_Tags;
+      Classes          : in out All_Classes;
+      Attributes       : in out All_Attributes;
+      Type_Codes       : in out All_Type_Codes;
+      Link_Kinds       : in out All_Link_Kinds;
+      Refnum_Kinds     : in out All_Named_Codes;
+      Measure_Flavours : in out All_Named_Codes;
+      Primitives       : in out All_Primitives;
+      Terminals        : in out All_Terminals;
+      Rules            : in out All_Rules;
+      Enums            : in out All_Enums;
+      Pool             : in out All_Bytes;
+      Caps             : All_Words;
+      Counts           : in out All_Words)
+   with Export, Convention => C, External_Name => "lw_spark_catalogue";
 
 end Lw.Catalogue;

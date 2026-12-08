@@ -81,7 +81,7 @@ check() {
         [ "$name" != src/lw-imports.ads ] && banned "$file" '(\bImport\b|pragma +Import|pragma +Interface)' &&
           fail "an imported subprogram outside src/lw-imports.ads"
         case "$name" in
-          src/lw-exports.ads | src/lw-imports.ads | src/lw-*_calls.ads | src/lw-constant_caps.ads) ;;
+          src/lw-exports.ads | src/lw-imports.ads | src/lw-*_calls.ads | src/lw-constant_caps.ads | src/lw-catalogue.ads) ;;
           *) banned "$file" '(External_Name|\bLink_Name|\bExport\b)' && fail "a foreign name outside src/lw-exports.ads, src/lw-imports.ads and the specs of the exported calls" ;;
         esac
         ;;

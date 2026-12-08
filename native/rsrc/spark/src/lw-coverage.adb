@@ -22,20 +22,46 @@ package body Lw.Coverage is
       return Sum;
    end Pool_Undecoded;
 
-   Id_Span : constant := 2 ** 16;
-
    type Payload_Sums is record
       Unnamed : Length;
       Classed : Length;
    end record;
 
-   Attribute_Space : constant U32 := 0;
-   Opcode_Space    : constant U32 := 1;
+   type Payload is (Unnamed, Classed, Read);
 
-   function Space_Of (Form : U8) return U32 is (if Has (Form, Opcode) then Opcode_Space else Attribute_Space);
+   function Space_Of (Form : U8) return Id_Space is (if Has (Form, Opcode) then Opcode_Space else Attribute_Space);
 
-   function Record_Payloads (Heaps : Heap_Array; Records : Record_Array; Head : Big) return Payload_Sums with
-     Pre => Heaps'First = 0 and then Records'First = 0 and then Head in Heaps'Range
+   function Key_Of (Space : U16; Id : U16) return U32 is (U32 (Space) * U16_Modulus + U32 (Id));
+
+   function Payload_Of (Attributes : Attribute_Row_Array; Space : Id_Space; Id : U16) return Payload with
+     Pre => Attributes'First = 0
+   is
+      Key : constant U32 := Key_Of (Id_Space'Pos (Space), Id);
+      Lo  : Big := 0;
+      Hi  : Big := Attributes'Length;
+      Mid : Big;
+      A   : Attribute_Row;
+   begin
+      while Lo < Hi loop
+         pragma Loop_Invariant (0 <= Lo and then Lo < Hi and then Hi <= Attributes'Length);
+         pragma Loop_Variant (Decreases => Hi - Lo);
+         Mid := Lo + (Hi - Lo) / 2;
+         A := Attributes (Mid);
+         if Key_Of (A.Space, A.Id) = Key then
+            return (if A.Value in Value_Kind'Pos (Value_Unknown) | Value_Kind'Pos (Value_Number) then Classed else Read);
+         elsif Key_Of (A.Space, A.Id) < Key then
+            Lo := Mid + 1;
+         else
+            Hi := Mid;
+         end if;
+      end loop;
+      return Unnamed;
+   end Payload_Of;
+
+   function Record_Payloads
+     (Heaps : Heap_Array; Records : Record_Array; Attributes : Attribute_Row_Array; Head : Big) return Payload_Sums
+   with
+     Pre => Heaps'First = 0 and then Records'First = 0 and then Attributes'First = 0 and then Head in Heaps'Range
    is
       H    : constant Heap_Row := Heaps (Head);
       Stop : constant Big := Big'Min (Big (H.Records_First) + Big (H.Records_Count), Records'Length);
@@ -45,10 +71,10 @@ package body Lw.Coverage is
       for K in Big (H.Records_First) .. Stop - 1 loop
          R := Records (K);
          if R.Shape = Code (Counted) then
-            case Attribute_Value (Space_Of (R.Form) * Id_Span + U32 (R.Id)) is
-               when No_Attribute => Sums.Unnamed := Plus (Sums.Unnamed, Big (R.Extent));
-               when Value_Unknown | Value_Number => Sums.Classed := Plus (Sums.Classed, Big (R.Extent));
-               when others => null;
+            case Payload_Of (Attributes, Space_Of (R.Form), R.Id) is
+               when Unnamed => Sums.Unnamed := Plus (Sums.Unnamed, Big (R.Extent));
+               when Classed => Sums.Classed := Plus (Sums.Classed, Big (R.Extent));
+               when Read    => null;
             end case;
          end if;
       end loop;
@@ -108,6 +134,7 @@ package body Lw.Coverage is
       Pools      : Pool_Array;
       Types      : Type_Array;
       Heap_Types : Heap_Types_Array;
+      Attributes : Attribute_Row_Array;
       Rows       : in out Coverage_Row_Array)
    is
       S       : Section_Row;
@@ -123,7 +150,7 @@ package body Lw.Coverage is
          if S.Body_Table = Code (T_Opaque) and then Head < Opaques'Length then
             Sum := Big (Opaques (Head).Content.Len);
          elsif S.Body_Table = Code (T_Heap) and then Head < Heaps'Length then
-            Payload := Record_Payloads (Heaps, Records, Head);
+            Payload := Record_Payloads (Heaps, Records, Attributes, Head);
             Sum := Plus (Big (Heaps (Head).Tail.Len), Payload.Unnamed);
          elsif S.Body_Table = Code (T_Type_Pool) and then Head < Pools'Length then
             Sum := Pool_Undecoded (Pools, Types, Head);

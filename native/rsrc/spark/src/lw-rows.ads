@@ -17,6 +17,18 @@ is
 
    No_Field : constant U16 := U16'Last;
 
+   type Id_Space is (Attribute_Space, Opcode_Space, Reference_Space, List_Space, Token_Space);
+
+   type Value_Kind is
+     (Value_Unknown, Value_Number, Value_Flag, Value_Color, Value_Enum, Value_Ordinal, Value_Coordinate, Value_Size,
+      Value_Point, Value_Packed_Text, Value_Rect, Value_F64, Value_Oid, Value_Text, Value_String_Table, Value_Path,
+      Value_Flattened, Value_Wire_Table);
+
+   type Family is
+     (Other_Family, Void_Family, Integer_Family, Float_Family, Complex_Family, Fixed_Point_Family, Enum_Family,
+      Boolean_Family, String_Family, Path_Family, Picture_Family, Timestamp_Family, Array_Family, Cluster_Family,
+      Variant_Family, Waveform_Family, Refnum_Family, Class_Family, Function_Family, Typedef_Family, Tag_Family);
+
    subtype Stored_Table is Table_Id range T_File .. T_Text_Record;
 
    type Wrapper is (No_Wrapper, Png_Wrapper);

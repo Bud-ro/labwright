@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include <stdatomic.h>
 #include <threads.h>
 #include <stdint.h>
@@ -126,9 +127,9 @@ extern void lw_spark_objects(const lw_section *sections, uint64_t section_count,
                              uint64_t heap_count, const lw_record *records, uint64_t record_count, const uint8_t *pool,
                              uint64_t pool_len, const lw_word *words, uint64_t word_count, const lw_type *types,
                              uint64_t type_count, const lw_type_pool *pools, uint64_t pool_count,
-                             const lw_heap_types *heap_types, uint64_t heap_types_count, lw_object *objects,
-                             lw_reference *references, void *work, void *scopes, uint64_t *keys, uint32_t *order,
-                             uint64_t cap, uint64_t *object_count, uint64_t *reference_count, uint32_t *state);
+                             const lw_heap_types *heap_types, uint64_t heap_types_count, const lw_class *classes,
+                             uint64_t class_count, lw_object *objects, lw_reference *references, void *work, void *scopes,
+                             uint64_t *keys, uint32_t *order, uint64_t cap, uint64_t *object_count, uint64_t *reference_count, uint32_t *state);
 extern void lw_spark_text_bound(const lw_record *records, uint64_t record_count, uint64_t *bound);
 extern void lw_spark_texts(const lw_section *sections, uint64_t section_count, const lw_heap *heaps, uint64_t heap_count,
                            const lw_record *records, uint64_t record_count, const uint8_t *pool, uint64_t pool_len,
@@ -199,11 +200,10 @@ extern void lw_spark_graph(const uint64_t *counts, const graph_caps *caps, const
                            lw_control *controls, lw_text *items, uint32_t *typed, uint32_t *data_items,
                            uint32_t *bound, lw_pane_slot *pane_slots, void *draw_slots, uint64_t *sort_key,
                            lw_draw *draws, uint64_t *made, uint32_t *state);
-enum { CATALOGUE_FIRST = LW_T_TAG, CATALOGUE_TABLES = LW_T_COUNT_ - LW_T_TAG };
-extern void lw_spark_catalogue_counts(uint32_t *counts);
+enum { CATALOGUE_FIRST = LW_T_TAG, CATALOGUE_TABLES = LW_T_COUNT_ - LW_T_TAG, CATALOGUE_POOL = CATALOGUE_TABLES };
 extern void lw_spark_catalogue(void *tag, void *class_rows, void *attribute, void *type_code, void *link_kind,
                                void *refnum_kind, void *measure_flavour, void *primitive, void *primitive_terminal,
-                               void *rule, void *enum_rows, uint8_t *pool);
+                               void *rule, void *enum_rows, uint8_t *pool, const uint32_t *caps, uint32_t *counts);
 extern void lw_spark_heap_body(uint64_t heap_index, const lw_heap *heaps, uint64_t heap_count,
                                const lw_record *records, uint64_t record_count, const lw_item *items,
                                uint64_t item_count, const lw_deviation *deviations, uint64_t deviation_count,
@@ -235,7 +235,8 @@ extern void lw_spark_coverage(const lw_section *sections, uint64_t section_count
                               uint64_t word_count, const lw_text *text_rows, uint64_t text_count,
                               const lw_type_pool *pools, uint64_t pool_count, const lw_type_map *maps,
                               uint64_t map_count, const lw_type_map_entry *entries, uint64_t entry_count,
-                              const lw_heap_types *heap_types, uint64_t heap_types_count, const uint8_t *pool,
+                              const lw_heap_types *heap_types, uint64_t heap_types_count, 
+                              const lw_attribute *attributes, uint64_t attribute_count, const uint8_t *pool,
                               uint64_t pool_len, const uint8_t *store, uint64_t store_len, const uint32_t *where,
                               const uint32_t *ext_len, const uint64_t *inner, uint32_t *type_dev, uint32_t *heap_dev,
                               uint32_t *payloads, lw_coverage *rows, uint32_t *state);
@@ -772,21 +773,69 @@ static void *catalogue_rows[CATALOGUE_TABLES];
 static uint32_t catalogue_counts[CATALOGUE_TABLES + 1];
 static uint8_t *catalogue_bytes;
 
+typedef struct schema_value {
+  const char *type;
+  const char *name;
+  const char *doc;
+  uint32_t value;
+  uint32_t is_flag;
+} schema_value;
+
+extern const schema_value lw_schema_enum_values[];
+extern const uint32_t lw_schema_enum_value_count;
+
+static lw_span catalogue_text(uint8_t *pool, uint32_t *at, const char *text, size_t skip, int lower) {
+  const size_t len = strlen(text) - skip;
+  for (size_t k = 0; pool && k < len; k++)
+    pool[*at + k] = (uint8_t)(lower ? tolower((unsigned char)text[skip + k]) : (unsigned char)text[skip + k]);
+  const lw_span s = {*at, (uint32_t)len};
+  *at += (uint32_t)len;
+  return s;
+}
+
+static uint32_t header_enums(lw_enum_value *rows, uint8_t *pool) {
+  static const char prefix[] = "LW_";
+  uint32_t at = 0;
+  const char *last = NULL;
+  lw_span type = {0, 0};
+  for (uint32_t i = 0; i < lw_schema_enum_value_count; i++) {
+    const schema_value *v = &lw_schema_enum_values[i];
+    if (!last || strcmp(v->type, last)) type = catalogue_text(pool, &at, v->type, 0, 0);
+    last = v->type;
+    const lw_span name = catalogue_text(pool, &at, v->name, sizeof prefix - 1, 1);
+    const lw_span doc = catalogue_text(pool, &at, v->doc, 0, 0);
+    if (rows) rows[i] = (lw_enum_value){type, name, doc, v->value, v->is_flag};
+  }
+  return at;
+}
+
 static void catalogue_build(void) {
-  lw_spark_catalogue_counts(catalogue_counts);
+  static uint64_t none[1];
+  enum { ENUM_SLOT = LW_T_ENUM - CATALOGUE_FIRST };
+  uint32_t caps[CATALOGUE_TABLES + 1] = {0}, counts[CATALOGUE_TABLES + 1] = {0};
+  counts[ENUM_SLOT] = lw_schema_enum_value_count;
+  counts[CATALOGUE_POOL] = header_enums(NULL, NULL);
+  lw_spark_catalogue(none, none, none, none, none, none, none, none, none, none, none, (uint8_t *)none, caps, counts);
   void *rows[CATALOGUE_TABLES];
   int ok = 1;
   for (int k = 0; k < CATALOGUE_TABLES; k++) {
-    rows[k] = malloc((size_t)catalogue_counts[k] * lw_describe(CATALOGUE_FIRST + k)->row_size);
+    rows[k] = malloc((size_t)counts[k] * lw_describe(CATALOGUE_FIRST + k)->row_size);
     ok &= rows[k] != NULL;
   }
-  uint8_t *pool = malloc(catalogue_counts[CATALOGUE_TABLES]);
+  uint8_t *pool = malloc(counts[CATALOGUE_POOL]);
   if (ok && pool) {
+    memcpy(caps, counts, sizeof caps);
+    memset(counts, 0, sizeof counts);
+    counts[ENUM_SLOT] = lw_schema_enum_value_count;
+    counts[CATALOGUE_POOL] = header_enums(rows[ENUM_SLOT], pool);
     lw_spark_catalogue(rows[0], rows[1], rows[2], rows[3], rows[4], rows[5], rows[6], rows[7], rows[8], rows[9], rows[10],
-                       pool);
-    memcpy(catalogue_rows, rows, sizeof rows);
-    catalogue_bytes = pool;
-    return;
+                       pool, caps, counts);
+    if (!memcmp(caps, counts, sizeof caps)) {
+      memcpy(catalogue_rows, rows, sizeof rows);
+      memcpy(catalogue_counts, counts, sizeof counts);
+      catalogue_bytes = pool;
+      return;
+    }
   }
   for (int k = 0; k < CATALOGUE_TABLES; k++) free(rows[k]);
   free(pool);
@@ -823,14 +872,15 @@ static group *compute_objects(const lw_doc *doc) {
   uint32_t *order = malloc(n * sizeof *order);
   group *g = calloc(1, sizeof *g);
   uint64_t objects_made = 0, refs_made = 0;
-  uint32_t state = 1;
+  uint32_t state = 1, class_count = 0;
+  const lw_class *classes = catalogue_of(LW_T_CLASS, &class_count);
   if (objects && refs && work && scopes && keys && order && g)
     lw_spark_objects(rows_of(doc, LW_T_SECTION), count_of(doc, LW_T_SECTION), rows_of(doc, LW_T_HEAP),
                      count_of(doc, LW_T_HEAP), rows_of(doc, LW_T_RECORD), cap, pool_bytes(doc), pool_len(doc),
                      rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD), rows_of(doc, LW_T_TYPE),
                      count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL),
-                     rows_of(doc, LW_T_HEAP_TYPES), count_of(doc, LW_T_HEAP_TYPES), objects, refs, work, scopes, keys,
-                     order, cap, &objects_made, &refs_made, &state);
+                     rows_of(doc, LW_T_HEAP_TYPES), count_of(doc, LW_T_HEAP_TYPES), classes, class_count, objects, refs,
+                     work, scopes, keys, order, cap, &objects_made, &refs_made, &state);
   free(work);
   free(scopes);
   free(keys);
@@ -1689,11 +1739,13 @@ static group *compute_coverage(const lw_doc *doc) {
         inner[2 * r] = inner[2 * r + 1] = 0;
         if (s[r].body_table == LW_T_FILE) inner_coverage(doc, r, &inner[2 * r]);
       }
+      uint32_t attribute_count = 0;
+      const lw_attribute *attributes = catalogue_of(LW_T_ATTRIBUTE, &attribute_count);
       lw_spark_coverage(s, n, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), rows_of(doc, LW_T_HEAP), h,
                         rows_of(doc, LW_T_RECORD), records, rows_of(doc, LW_T_ITEM), count_of(doc, LW_T_ITEM),
-                        rows_of(doc, LW_T_OPAQUE), count_of(doc, LW_T_OPAQUE), TYPED_ROWS(doc), pool_bytes(doc),
-                        pool_len(doc), sto.bytes, sto.len, sto.where, e.size, inner, type_dev, heap_dev, payloads, rows,
-                        &state);
+                        rows_of(doc, LW_T_OPAQUE), count_of(doc, LW_T_OPAQUE), TYPED_ROWS(doc), attributes,
+                        attribute_count, pool_bytes(doc), pool_len(doc), sto.bytes, sto.len, sto.where, e.size, inner,
+                        type_dev, heap_dev, payloads, rows, &state);
     }
   }
   libdeflate_free_compressor(e.deflater);
