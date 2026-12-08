@@ -453,6 +453,28 @@ fn stringListSections(ctx: *Ctx) void {
     }
 }
 
+const tag_gtmi = law.fourcc("GTMI");
+
+fn gtmiPairs(ctx: *Ctx) void {
+    const blocks = ctx.rows(.number_block);
+    const words = ctx.rows(.word);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_gtmi) continue;
+        if (s.body_table != law.Table.number_block.id() or blocks[s.body].rest.len != 0 or blocks[s.body].words_count == 0) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const w = words[blocks[s.body].words_first..][0..blocks[s.body].words_count];
+        if (w.len != 1 + 2 * @as(u64, w[0].value)) {
+            ctx.fail(.section, @intCast(i), "a count of {d} in {d} words", .{ w[0].value, w.len });
+            continue;
+        }
+        var k: usize = 3;
+        while (k < w.len) : (k += 2) if (w[k].value <= w[k - 2].value) ctx.fail(.section, @intCast(i), "pair {d} does not rise", .{k / 2});
+        ctx.count(w[0].value, 1);
+    }
+}
+
 const tag_fprt = law.fourcc("FPRT");
 const fprt_values = 6;
 const fprt_lead = 0x800;
@@ -1044,6 +1066,14 @@ pub const laws = [_]law.Law{
     .{ .name = "fprt_rectangles", .statement = "every FPRT section is six big-endian u16 values, the second 0 and the last four a rectangle, top, left, bottom and right as signed values, with top <= bottom and left <= right; the sections by their first value equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = fprtRectangles, .key = .hex, .pins = &.{
         .{ .key = "0x800", .count = 19 },
     } },
+    .{ .name = "gtmi_pairs", .statement = "every GTMI section is big-endian u32 values to its end: a count and that many pairs, the first value of each pair greater than that of the pair before; the sections by their count equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = gtmiPairs, .pins = &.{
+        .{ .key = "1", .count = 38 },
+        .{ .key = "2", .count = 6 },
+        .{ .key = "3", .count = 1 },
+        .{ .key = "5", .count = 1 },
+        .{ .key = "9", .count = 1 },
+        .{ .key = "13", .count = 1 },
+    } },
     .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },
@@ -1097,7 +1127,6 @@ pub const laws = [_]law.Law{
         .{ .key = "DFDS", .count = 1 },
         .{ .key = "DSTM", .count = 1 },
         .{ .key = "FPHP", .count = 1 },
-        .{ .key = "GTMI", .count = 48 },
         .{ .key = "HBIN", .count = 22 },
         .{ .key = "LIbd", .count = 1 },
         .{ .key = "LIds", .count = 1 },

@@ -328,7 +328,7 @@ package body Lw.Catalogue is
       Tag ("FTAB", T_Font_Table, "Font table");
       Tag ("GCDI", T_Number_Block, "Generated-code debug info");
       Tag ("GCPR", T_Number_Block, "Generated-code property record");
-      Tag ("GTMI", T_Opaque, "Not decoded");
+      Tag ("GTMI", T_Number_Block, "Big-endian u32 values: a count and that many pairs, the first of each pair rising");
       Tag ("HBIN", T_Opaque, "Not decoded");
       Tag ("HBUF", T_Text_Block, "A list of texts, each a u32 length and its bytes, to the end of the section");
       Tag ("HDb#", T_Opaque, "Listed by the LabVIEW wiki");

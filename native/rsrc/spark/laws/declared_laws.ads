@@ -130,6 +130,8 @@ package Declared_Laws is
 
    procedure Fprt_Rectangles (C : in out Context);
 
+   procedure Gtmi_Pairs (C : in out Context);
+
    procedure Tag_Values_Framed (C : in out Context);
 
    Pins_Tag_Values_Framed : constant String := "tag_value_self_length=2";
