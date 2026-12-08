@@ -1015,6 +1015,77 @@ package body Derived_Laws is
       end if;
    end Dotnet_Type_Names;
 
+   Xnode_Terminal_Text  : constant := 16#8c#;
+   Xnode_Terminal_Class : constant := 16#106#;
+   Menu                 : constant := 16#fa#;
+   Menu_Owner_Class     : constant := 16#68#;
+   Menu_Root_At         : constant := 24;
+   Menu_Root            : constant String :=
+     Character'Val (0) & Character'Val (0) & Character'Val (0) & Character'Val (8)
+     & "Menu Bar";
+
+   function Owned_Opcodes (C : Context; Heap : U8; Class : U16; Id : U32) return U32 is
+      N     : U32;
+      O     : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr    : U32;
+      R     : constant Records.Row_Access := Records.Get (C, Nr);
+      It    : Own_Records;
+      K     : U32;
+      Owned : U32 := 0;
+   begin
+      for I in 0 .. Last (N) loop
+         if O (I).Heap = Heap and then O (I).Class_Code = Class then
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if Is_Opcode (R (Row_Index (K)), Id) then
+                  Owned := Owned + 1;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      return Owned;
+   end Owned_Opcodes;
+
+   function Printable (T : String) return Boolean is (for all Ch of T => Character'Pos (Ch) in 16#20# .. 16#7e#);
+
+   function Holds_Menu_Root (T : String) return Boolean is
+     (T'Length >= Menu_Root_At + Menu_Root'Length
+      and then T (T'First + Menu_Root_At .. T'First + Menu_Root_At + Menu_Root'Length - 1) = Menu_Root);
+
+   procedure Xnode_Texts_And_Menus (C : in out Context) is
+      Nr    : U32;
+      R     : constant Records.Row_Access := Records.Get (C, Nr);
+      Texts : U32 := 0;
+      Menus : U32 := 0;
+      Owned : U32;
+   begin
+      for I in 0 .. Last (Nr) loop
+         if Is_Opcode (R (I), Xnode_Terminal_Text) then
+            Texts := Texts + 1;
+            if not Printable (Text (C, (First => R (I).Value, Len => R (I).Extent))) then
+               Fail (C, T_Record, U32 (I), R (I).Extent'Image & " bytes that are not printable ASCII");
+            end if;
+            Tally (C, Xnode_Terminal_Text);
+         elsif Is_Opcode (R (I), Menu) then
+            Menus := Menus + 1;
+            if not Holds_Menu_Root (Text (C, (First => R (I).Value, Len => R (I).Extent))) then
+               Fail (C, T_Record, U32 (I), R (I).Extent'Image & " bytes without the root item at offset 24");
+            end if;
+            Tally (C, Menu);
+         end if;
+      end loop;
+      Owned := Owned_Opcodes (C, Heap_Diagram, Xnode_Terminal_Class, Xnode_Terminal_Text);
+      if Owned /= Texts then
+         Fail (C, T_Record, None, Owned'Image & " of" & Texts'Image
+               & " records 0x8c lie in a diagram object of class 0x106");
+      end if;
+      Owned := Owned_Opcodes (C, Heap_Panel, Menu_Owner_Class, Menu);
+      if Owned /= Menus then
+         Fail (C, T_Record, None, Owned'Image & " of" & Menus'Image
+               & " records 0xfa lie in a panel object of class 0x68");
+      end if;
+   end Xnode_Texts_And_Menus;
+
    Plot_Image_List : constant := 16#242#;
    Entry_Group     : constant := 16#19#;
    Graph_Class     : constant := 16#5e#;
@@ -1685,12 +1756,12 @@ package body Derived_Laws is
        Statement => S ("the number of records whose id the catalogue lacks for its id space equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
        Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=108817;ids_opcode=2071;ids_reference=59977;ids_list=4693575"), others => <>),
+       Pins => S ("ids_attribute=108817;ids_opcode=1055;ids_reference=59977;ids_list=4693575"), others => <>),
       (Name => S ("uncatalogued_record_ids"),
        Statement => S ("the number of distinct ids the catalogue lacks, by id space, equals the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
        Finish => Uncatalogued_Record_Ids_Finish'Access, Key => Enum_Key, Key_Enum => S ("lw_id_space"),
-       Pins => S ("ids_attribute=176;ids_opcode=15;ids_reference=37;ids_list=97"), others => <>),
+       Pins => S ("ids_attribute=176;ids_opcode=13;ids_reference=37;ids_list=97"), others => <>),
       (Name => S ("colour_records_rgb"),
        Statement => S ("the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table"),
        Needs => Tables ([T_Record, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
@@ -1753,6 +1824,10 @@ package body Derived_Laws is
        Statement => S ("every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table"),
        Needs => Tables ([T_Record, T_Object]), Check => Dotnet_Type_Names'Access, Key => Hex_Key, Pins => S ("0x23a=195"),
        others => <>),
+      (Name => S ("xnode_texts_and_menus"),
+       Statement => S ("every bytes record of opcode 0x8c is a record of a diagram object of class 0x106 of its own and is printable ASCII; every bytes record of opcode 0xfa is a record of a panel object of class 0x68 of its own and holds at offset 24 the big-endian length 8 and the text 'Menu Bar'; their number by opcode equals the pinned table"),
+       Needs => Tables ([T_Record, T_Object]), Check => Xnode_Texts_And_Menus'Access, Key => Hex_Key,
+       Pins => S ("0x8c=985;0xfa=31"), others => <>),
       (Name => S ("plot_image_lists"),
        Statement => S ("every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text; the bytes records of each id equal the pinned table"),
        Needs => Tables ([T_Record, T_Object, T_Object_Text]), Check => Plot_Image_Lists'Access, Key => Hex_Key,

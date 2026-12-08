@@ -250,6 +250,50 @@ fn dotnetTypeNames(ctx: *Ctx) void {
     if (owned != names) ctx.fail(.record, law.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
 }
 
+const xnode_terminal_text = 0x8c;
+const xnode_terminal_class = 0x106;
+const menu = 0xfa;
+const menu_owner_class = 0x68;
+const menu_root_at = 24;
+const menu_root = "\x00\x00\x00\x08Menu Bar";
+
+fn ownedOpcodes(ctx: *Ctx, heap: u8, class: u16, id: u32) u32 {
+    const records = ctx.rows(.record);
+    var owned: u32 = 0;
+    for (ctx.rows(.object)) |o| {
+        if (o.heap != heap or o.class_code != class) continue;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (law.isOpcode(records[k], id)) owned += 1;
+        }
+    }
+    return owned;
+}
+
+fn xnodeTextsAndMenus(ctx: *Ctx) void {
+    var texts: u32 = 0;
+    var menus: u32 = 0;
+    for (ctx.rows(.record), 0..) |r, k| {
+        if (law.isOpcode(r, xnode_terminal_text)) {
+            texts += 1;
+            const printable = for (ctx.bytes(.{ .at = r.value, .len = r.extent })) |ch| {
+                if (ch < printable_first or ch > printable_last) break false;
+            } else true;
+            if (!printable) ctx.fail(.record, @intCast(k), "{d} bytes that are not printable ASCII", .{r.extent});
+            ctx.count(xnode_terminal_text, 1);
+        } else if (law.isOpcode(r, menu)) {
+            menus += 1;
+            const b = ctx.bytes(.{ .at = r.value, .len = r.extent });
+            if (b.len < menu_root_at + menu_root.len or !std.mem.eql(u8, b[menu_root_at..][0..menu_root.len], menu_root)) ctx.fail(.record, @intCast(k), "{d} bytes without the root item at offset 24", .{r.extent});
+            ctx.count(menu, 1);
+        }
+    }
+    const owned_texts = ownedOpcodes(ctx, c.LW_HEAP_DIAGRAM, xnode_terminal_class, xnode_terminal_text);
+    if (owned_texts != texts) ctx.fail(.record, law.none, "{d} of {d} records 0x8c lie in a diagram object of class 0x106", .{ owned_texts, texts });
+    const owned_menus = ownedOpcodes(ctx, c.LW_HEAP_PANEL, menu_owner_class, menu);
+    if (owned_menus != menus) ctx.fail(.record, law.none, "{d} of {d} records 0xfa lie in a panel object of class 0x68", .{ owned_menus, menus });
+}
+
 const plot_image_list = 0x242;
 const entry_group = 0x19;
 const graph_class = 0x5e;
@@ -470,6 +514,10 @@ pub const laws = [_]law.Law{
     .{ .name = "dotnet_type_names", .statement = "every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table", .needs = &.{ .record, .object }, .check = dotnetTypeNames, .key = .hex, .pins = &.{
         .{ .key = "0x23a", .count = 195 },
     } },
+    .{ .name = "xnode_texts_and_menus", .statement = "every bytes record of opcode 0x8c is a record of a diagram object of class 0x106 of its own and is printable ASCII; every bytes record of opcode 0xfa is a record of a panel object of class 0x68 of its own and holds at offset 24 the big-endian length 8 and the text 'Menu Bar'; their number by opcode equals the pinned table", .needs = &.{ .record, .object }, .check = xnodeTextsAndMenus, .key = .hex, .pins = &.{
+        .{ .key = "0x8c", .count = 985 },
+        .{ .key = "0xfa", .count = 31 },
+    } },
     .{ .name = "plot_image_lists", .statement = "every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text; the bytes records of each id equal the pinned table", .needs = &.{ .record, .object, .object_text }, .check = plotImageLists, .key = .hex, .pins = &.{
         .{ .key = "0x1f", .count = 4 },
         .{ .key = "0x20", .count = 2 },
@@ -512,13 +560,13 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "uncatalogued_records", .statement = "the number of records whose id the catalogue lacks for its id space equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecords, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
         .{ .key = "ids_attribute", .count = 108817 },
-        .{ .key = "ids_opcode", .count = 2071 },
+        .{ .key = "ids_opcode", .count = 1055 },
         .{ .key = "ids_reference", .count = 59977 },
         .{ .key = "ids_list", .count = 4693575 },
     } },
     .{ .name = "uncatalogued_record_ids", .statement = "the number of distinct ids the catalogue lacks, by id space, equals the pinned table", .needs = &.{ .record, .attribute }, .check = uncataloguedRecordIds, .finish = uncataloguedRecordIdsFinish, .key = .enumeration, .key_enum = "lw_id_space", .pins = &.{
         .{ .key = "ids_attribute", .count = 176 },
-        .{ .key = "ids_opcode", .count = 15 },
+        .{ .key = "ids_opcode", .count = 13 },
         .{ .key = "ids_reference", .count = 37 },
         .{ .key = "ids_list", .count = 97 },
     } },

@@ -782,10 +782,12 @@ package body Lw.Catalogue is
       Attribute (Opcode_Space, 16#62#, Value_Rect, Inferred, "dyn_bounds");
       Attribute (Opcode_Space, 16#64#, Value_Unknown, Inferred, "container64");
       Attribute (Opcode_Space, 16#74#, Value_Text, Inferred, "format_string");
+      Attribute (Opcode_Space, 16#8C#, Value_Text, Inferred, "xnode_terminal_text");
       Attribute (Opcode_Space, 16#A4#, Value_Path, Inferred, "path");
       Attribute (Opcode_Space, 16#B6#, Value_Text, Inferred, "method_name");
       Attribute (Opcode_Space, 16#C4#, Value_Text, Inferred, "symbol_name");
       Attribute (Opcode_Space, 16#D6#, Value_Rect, Inferred, "p_bounds");
+      Attribute (Opcode_Space, 16#FA#, Value_Unknown, Inferred, "menu");
       Attribute (Reference_Space, 16#019#, Value_Oid, Confirmed, "childRef");
       Attribute (Reference_Space, 16#01F#, Value_Oid, Confirmed, "ownerRef");
       Attribute (Reference_Space, 16#04F#, Value_Oid, Inferred, "dcoRef");
