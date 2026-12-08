@@ -1070,6 +1070,46 @@ package body Declared_Laws is
       end loop;
    end Gtmi_Pairs;
 
+   Hbin_Lead  : constant := 1;
+   Hbin_Head  : constant := 2;
+   Hbin_Entry : constant := 5;
+
+   procedure Hbin_Entries (C : in out Context) is
+      Ns, Nb, Nw : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      B          : constant Numbers.Row_Access := Numbers.Get (C, Nb);
+      W          : constant Word_Rows.Row_Access := Word_Rows.Get (C, Nw);
+      Block      : Number_Block_Row;
+      First      : Row_Index'Base;
+      Buffered   : Boolean := False;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         Buffered := Buffered or else S (I).Tag = Fourcc ("HBUF");
+      end loop;
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("HBIN") then
+            if S (I).Body_Table /= Code (T_Number_Block) or else B (Row_Index (S (I).Head)).Rest.Len /= 0
+              or else B (Row_Index (S (I).Head)).Words_Count < Hbin_Head
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := B (Row_Index (S (I).Head));
+               First := Row_Index'Base (Block.Words_First);
+               if W (First).Value /= Hbin_Lead
+                 or else U64 (Block.Words_Count) /= Hbin_Head + Hbin_Entry * U64 (W (First + 1).Value)
+               then
+                  Fail (C, T_Section, U32 (I), "values" & Img (U64 (W (First).Value)) & " and"
+                        & Img (U64 (W (First + 1).Value)) & " in" & Img (U64 (Block.Words_Count)) & " words");
+               end if;
+               if not Buffered then
+                  Fail (C, T_Section, U32 (I), "no HBUF section beside it");
+               end if;
+               Tally (C, U64 (W (First + 1).Value));
+            end if;
+         end if;
+      end loop;
+   end Hbin_Entries;
+
    procedure Fprt_Rectangles (C : in out Context) is
       Ns, Nb, Nw : U32;
       S          : constant Sections.Row_Access := Sections.Get (C, Ns);

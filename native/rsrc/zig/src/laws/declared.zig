@@ -475,6 +475,31 @@ fn gtmiPairs(ctx: *Ctx) void {
     }
 }
 
+const tag_hbin = law.fourcc("HBIN");
+const hbin_lead = 1;
+const hbin_head = 2;
+const hbin_entry = 5;
+
+fn hbinEntries(ctx: *Ctx) void {
+    const blocks = ctx.rows(.number_block);
+    const words = ctx.rows(.word);
+    const sections = ctx.rows(.section);
+    const buffered = for (sections) |s| {
+        if (s.tag == tag_hbuf) break true;
+    } else false;
+    for (sections, 0..) |s, i| {
+        if (s.tag != tag_hbin) continue;
+        if (s.body_table != law.Table.number_block.id() or blocks[s.body].rest.len != 0 or blocks[s.body].words_count < hbin_head) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const w = words[blocks[s.body].words_first..][0..blocks[s.body].words_count];
+        if (w[0].value != hbin_lead or w.len != hbin_head + hbin_entry * @as(u64, w[1].value)) ctx.fail(.section, @intCast(i), "values {d} and {d} in {d} words", .{ w[0].value, w[1].value, w.len });
+        if (!buffered) ctx.fail(.section, @intCast(i), "no HBUF section beside it", .{});
+        ctx.count(w[1].value, 1);
+    }
+}
+
 const tag_fprt = law.fourcc("FPRT");
 const fprt_values = 6;
 const fprt_lead = 0x800;
@@ -1074,6 +1099,14 @@ pub const laws = [_]law.Law{
         .{ .key = "9", .count = 1 },
         .{ .key = "13", .count = 1 },
     } },
+    .{ .name = "hbin_entries", .statement = "every HBIN section is big-endian u32 values to its end: 1, a count and that many entries of five values, in a document that also holds an HBUF section; the sections by their count equal the pinned table", .needs = &.{ .section, .number_block, .word }, .check = hbinEntries, .pins = &.{
+        .{ .key = "1", .count = 13 },
+        .{ .key = "2", .count = 4 },
+        .{ .key = "41", .count = 1 },
+        .{ .key = "42", .count = 1 },
+        .{ .key = "44", .count = 1 },
+        .{ .key = "50", .count = 2 },
+    } },
     .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },
@@ -1127,7 +1160,6 @@ pub const laws = [_]law.Law{
         .{ .key = "DFDS", .count = 1 },
         .{ .key = "DSTM", .count = 1 },
         .{ .key = "FPHP", .count = 1 },
-        .{ .key = "HBIN", .count = 22 },
         .{ .key = "LIbd", .count = 1 },
         .{ .key = "LIds", .count = 1 },
         .{ .key = "LIvi", .count = 1 },

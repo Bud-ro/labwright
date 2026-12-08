@@ -12,6 +12,7 @@ is
    String_List : constant U32 := 16#5354_5223#;
    Fprt : constant U32 := 16#4650_5254#;
    Gtmi : constant U32 := 16#4754_4d49#;
+   Hbin : constant U32 := 16#4842_494e#;
    Libn : constant U32 := 16#4c49_424e#;
    Cpst : constant U32 := 16#4350_5354#;
    Cpsp : constant U32 := 16#4350_5350#;

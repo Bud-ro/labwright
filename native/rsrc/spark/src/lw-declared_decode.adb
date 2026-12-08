@@ -1528,7 +1528,7 @@ package body Lw.Declared_Decode is
       elsif Tag = Bkmk then (Bookmarks_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Lpth then (Paths_Route, T_Text_Block, Tail_Rest, 0, No_Preset, 0)
       elsif Tag = Muid or else Tag = Cnst or else Tag = Lpin or else Tag = Ipsr or else Tag = Fpse or else Tag = Bdse
-        or else Tag = Dldr or else Tag = Vpdp or else Tag = Gtmi
+        or else Tag = Dldr or else Tag = Vpdp or else Tag = Gtmi or else Tag = Hbin
       then (Described, T_Number_Block, Number_Words, Number_Form'Pos (Words_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Cout then (Described, T_Number_Block, Number_Cout, Number_Form'Pos (Words_Form), Number_Block_Slot (F_Words), 0)
       elsif Tag = Nuid or else Tag = Suid or else Tag = Bnid or else Tag = Fpex or else Tag = Bdex then

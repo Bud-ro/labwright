@@ -69,7 +69,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("GCDI", .number_block, "Generated-code debug info"),
     tag("GCPR", .number_block, "Generated-code property record"),
     tag("GTMI", .number_block, "Big-endian u32 values: a count and that many pairs, the first of each pair rising"),
-    tag("HBIN", .@"opaque", "Not decoded"),
+    tag("HBIN", .number_block, "Big-endian u32 values: 1, a count and that many entries of five values; beside HBUF"),
     tag("HBUF", .text_block, "A list of texts, each a u32 length and its bytes, to the end of the section"),
     tag("HDb#", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("HIST", .history, "Revision history record"),
