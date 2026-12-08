@@ -97,7 +97,7 @@ package body Lw.Declared is
                More (T_Type_Map, 1);
                More (T_Heap_Types, 1);
             end if;
-            for T in Declared_Head loop
+            for T in Declared_Head range T_Text_Block .. T_C_Heap loop
                pragma Loop_Invariant ((for all U in Need_Table'Range => Need (U) in 0 .. U32_Last));
                More (T, 1);
             end loop;
@@ -160,6 +160,7 @@ package body Lw.Declared is
             elsif Tag = Bdhc or else Tag = Fphc then
                More (T_Word, Len / Half + 1);
             elsif Tag = Adir then
+               More (T_Directory, 1);
                More (T_Directory_Entry, Len / Directory_Entry_Size + 1);
             end if;
          end if;
