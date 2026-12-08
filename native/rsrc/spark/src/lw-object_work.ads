@@ -1,5 +1,4 @@
 with Lw.Rows;       use Lw.Rows;
-with Lw.Heap_Ids;   use Lw.Heap_Ids;
 with Lw.Table_Rows; use Lw.Table_Rows;
 
 package Lw.Object_Work with
@@ -74,9 +73,6 @@ is
    function Signed (W : U32) return I32 is
      (if W < 2 ** 31 then I32 (W) else I32 (Big (W) - 2 ** 32));
 
-   function Valid_Object (Objects : Object_Row_Array; Count : Big; R : U32) return Boolean is
-     (R /= None and then Big (R) < Count and then Count <= Objects'Length and then Objects'First = 0);
-
    function Blank_Object return Object_Row is
      ((Oid => 0, Record_Of => 0, Parent => None, End_Of => 0, Class_Code => 0, Heap => 0, Role => 0, Flags => 0,
       Left => 0, Top => 0, Right => 0, Bottom => 0, Has_Bounds => 0, Depth => 0, Carries => 0, Carries_Basis => 0,
@@ -86,7 +82,5 @@ is
    type Carries_Basis is (Unknown_Basis, Type_Basis, Evidence_Basis, Catalogue_Basis);
 
    function Code (B : Carries_Basis) return U8 is (U8 (Carries_Basis'Pos (B)));
-
-   function Kind_Of (O : Object_Row) return Heap_Kind is (if O.Heap = Code (Panel) then Panel else Diagram);
 
 end Lw.Object_Work;

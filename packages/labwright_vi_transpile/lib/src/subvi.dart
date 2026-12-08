@@ -114,18 +114,6 @@ class LvViUnit {
   /// The block diagram's sub-VI link entries: each callee's qualified name and path record.
   late final List<LvLink> links = _links ?? [for (final row in lvSubViLinkRows(doc)) LvLink(doc, row)];
 
-  /// The link entry naming [calleeFileName], or null when none or several do.
-  LvLink? linkTo(String calleeFileName) {
-    final lower = calleeFileName.toLowerCase();
-    LvLink? found;
-    for (final link in links) {
-      if (link.qualifiedName.isEmpty || link.qualifiedName.last.toLowerCase() != lower) continue;
-      if (found != null) return null;
-      found = link;
-    }
-    return found;
-  }
-
   late final int paneWidth = _paneWidth ?? doc.paneSlots.length;
 
   /// The oid of the block-diagram terminal of the control behind pane terminal [paneIndex].

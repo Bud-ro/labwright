@@ -21,7 +21,6 @@ is
    subtype All_Graph_Scopes is Graph_Scope_Array (0 .. Last);
    subtype All_Selectors is Selector_Array (0 .. Last);
    subtype All_Pool_Strings is Pool_String_Array (0 .. Last);
-   subtype All_Versions is Version_Row_Array (0 .. Last);
    subtype All_Structures is Structure_Row_Array (0 .. Last);
    subtype All_Frames is Frame_Row_Array (0 .. Last);
    subtype All_Ranges is Case_Range_Row_Array (0 .. Last);

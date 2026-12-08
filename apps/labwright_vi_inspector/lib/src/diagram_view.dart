@@ -862,8 +862,6 @@ Future<ui.Image> remapPrimIcon(ui.Image icon, Map<int, int> rgbMapping) async {
 
 const _kCornerAaRung2 = Color(0xFFAAAAAA);
 
-ui.Rect? primIconInkBounds(int key) => primIcons[key]?.inkBounds;
-
 Rect primIconStampRect(Rect nodeRect, int artW, int artH, {int? key}) {
   final placed = key == null
       ? null
@@ -1035,8 +1033,6 @@ class BdScene {
   bool labelCentred(int oid) => labelOf(oid)?.centred ?? false;
 
   int labelInset(int oid) => labelOf(oid)?.inset ?? scenePlainLabelInset;
-
-  int? labelCellHeight(int oid) => labelOf(oid)?.cellHeight;
 
   late final List<SceneMark> paint = [
     for (final item in table.paint)

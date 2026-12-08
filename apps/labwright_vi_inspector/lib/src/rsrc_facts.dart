@@ -2,11 +2,6 @@ import 'dart:typed_data';
 
 import 'package:labwright_rsrc/labwright_rsrc.dart';
 
-final Map<int, String> _tagNames = {
-  for (var i = 0; i < LwCatalogue.tags.length; i++)
-    LwCatalogue.tags.tag(i): LwCatalogue.tags.name(i),
-};
-
 final Map<int, String> _tagDocs = {
   for (var i = 0; i < LwCatalogue.tags.length; i++)
     LwCatalogue.tags.tag(i): LwCatalogue.tags.doc(i),
@@ -16,8 +11,6 @@ final Map<int, String> _typeCodeNames = {
   for (var i = 0; i < LwCatalogue.typeCodes.length; i++)
     LwCatalogue.typeCodes.code(i): LwCatalogue.typeCodes.name(i),
 };
-
-String? tagName(int tag) => _tagNames[tag];
 
 String? tagDoc(int tag) => _tagDocs[tag];
 
@@ -49,8 +42,6 @@ extension RsrcFacts on RsrcDocument {
     final extent = extentOf(table, sections.body(section));
     return extent == lwNone ? 0 : extents.len(extent);
   }
-
-  int sectionExtent(int section) => extentOf(LwTable.sections, section);
 
   bool rendersWatermark() {
     final watermark = LwSaveStatus.evaluation | LwSaveStatus.student;

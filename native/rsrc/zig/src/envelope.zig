@@ -13,12 +13,12 @@ pub const max_declared = 64 << 20;
 pub const max_expansion = 1032;
 pub const level = 6;
 
-const Decompressor = opaque {};
+pub const Decompressor = opaque {};
 const Compressor = opaque {};
-const Result = enum(c_int) { success, bad_data, short_output, insufficient_space, _ };
+pub const Result = enum(c_int) { success, bad_data, short_output, insufficient_space, _ };
 
-extern fn libdeflate_alloc_decompressor() ?*Decompressor;
-extern fn libdeflate_free_decompressor(d: ?*Decompressor) void;
+pub extern fn libdeflate_alloc_decompressor() ?*Decompressor;
+pub extern fn libdeflate_free_decompressor(d: ?*Decompressor) void;
 extern fn libdeflate_zlib_decompress_ex(d: *Decompressor, in: [*]const u8, in_len: usize, out: [*]u8, out_len: usize, in_read: *usize, out_written: *usize) Result;
 extern fn libdeflate_alloc_compressor(level: c_int) ?*Compressor;
 extern fn libdeflate_free_compressor(c: ?*Compressor) void;
