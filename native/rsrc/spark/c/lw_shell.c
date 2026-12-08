@@ -1464,6 +1464,7 @@ typedef struct emit_ext {
   vec bytes;
   uint32_t *at, *size;
   struct libdeflate_compressor *deflater;
+  int sizes_only;
 } emit_ext;
 
 static lw_status envelope(emit_ext *e, const uint8_t *body, size_t len, uint32_t row) {
@@ -1492,6 +1493,12 @@ static lw_status raw_ext(emit_ext *e, const uint8_t *body, size_t len, uint32_t 
   e->size[row] = (uint32_t)len;
   e->bytes.len += len;
   return e->bytes.len > UINT32_MAX ? LW_TOO_LARGE : LW_OK;
+}
+
+static lw_status sized_ext(emit_ext *e, uint64_t len, uint32_t row) {
+  if (len > UINT32_MAX) return LW_TOO_LARGE;
+  e->size[row] = (uint32_t)len;
+  return LW_OK;
 }
 
 static lw_status emit_status(uint32_t state) {
@@ -1564,12 +1571,23 @@ static lw_status external(const lw_doc *doc, lw_emit_form form, emit_ext *e, uin
     if (s->body_table == LW_T_FILE) {
       if (!doc->inners || s->body >= doc->inners->count) return LW_NOT_RSRC;
       size_t len = 0;
-      uint8_t *body = emit_owned(doc->inners->docs[s->body], form, &len, &st);
-      if (!body) return st;
-      st = compress ? envelope(e, body, len, r) : raw_ext(e, body, len, r);
-      free(body);
+      if (e->sizes_only && !compress) {
+        st = lw_emit(doc->inners->docs[s->body], form, NULL, 0, &len);
+        if (st == LW_OK || st == LW_BUFFER_TOO_SMALL) st = sized_ext(e, len, r);
+      } else {
+        uint8_t *body = emit_owned(doc->inners->docs[s->body], form, &len, &st);
+        if (!body) return st;
+        st = compress ? envelope(e, body, len, r) : raw_ext(e, body, len, r);
+        free(body);
+      }
     } else if (!compress && (s->body_table < STORED_FIRST || s->body_table >= STORED_FIRST + STORED_COUNT)) {
       continue;
+    } else if (s->body_table != LW_T_OPAQUE && e->sizes_only && !compress) {
+      uint64_t total = 0;
+      uint32_t state = 0;
+      uint8_t none = 0;
+      body_call(doc, r, scopes, type_dev, store, &none, 0, &total, &state);
+      st = state == EMIT_TOO_SMALL || state == EMIT_OK ? sized_ext(e, total, r) : emit_status(state);
     } else if (s->body_table != LW_T_OPAQUE) {
       uint8_t *body = NULL;
       size_t len = 0;
@@ -1654,6 +1672,7 @@ static block *compute_extents(const lw_doc *doc) {
              *word8_dev = gap_dev + n, *word16_dev = word8_dev + n, *payloads = word16_dev + n, *sec_rels = payloads + n,
              *firsts = sec_rels + n, *heap_dev = firsts + n + BLOCK_FIRSTS_END, *scopes = heap_dev + h,
              *type_dev = scopes + records;
+    e.sizes_only = 1;
     if (external(doc, LW_EMIT_INFLATED, &e, scopes, type_dev, &sto) == LW_OK) {
       uint64_t count = 0;
       uint32_t state = 0;
@@ -1733,6 +1752,7 @@ static group *compute_coverage(const lw_doc *doc) {
     e.at = w;
     e.size = w + n;
     uint32_t *payloads = e.size + n, *heap_dev = payloads + n, *scopes = heap_dev + h, *type_dev = scopes + records;
+    e.sizes_only = 1;
     if (external(doc, LW_EMIT_INFLATED, &e, scopes, type_dev, &sto) == LW_OK) {
       const lw_section *s = rows_of(doc, LW_T_SECTION);
       for (uint32_t r = 0; r < n; r++) {
