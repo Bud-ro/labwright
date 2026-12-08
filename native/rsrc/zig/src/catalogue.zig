@@ -106,7 +106,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("PNGI", .@"opaque", "Listed by the LabVIEW wiki"),
     tag("PRT ", .print, "Print settings record"),
     tag("RSID", .@"opaque", "Not decoded"),
-    tag("RTMP", .@"opaque", "Not decoded"),
+    tag("RTMP", .text_block, "A PTH0 path; in the corpus, to a run-time menu file (.rtm)"),
     tag("RTSG", .digest, "Run-time signature, a 16-byte digest"),
     tag("SCSR", .digest, "Source signature"),
     tag("STR ", .variant, "A flattened variant; in a VI library, one Pascal string read as a text block"),

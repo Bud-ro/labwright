@@ -366,7 +366,7 @@ package body Lw.Catalogue is
       Tag ("PNGI", T_Opaque, "Listed by the LabVIEW wiki");
       Tag ("PRT ", T_Print, "Print settings record");
       Tag ("RSID", T_Opaque, "Not decoded");
-      Tag ("RTMP", T_Opaque, "Not decoded");
+      Tag ("RTMP", T_Text_Block, "A PTH0 path; in the corpus, to a run-time menu file (.rtm)");
       Tag ("RTSG", T_Digest, "Run-time signature, a 16-byte digest");
       Tag ("SCSR", T_Digest, "Source signature");
       Tag ("STR ", T_Variant, "A flattened variant; in a VI library, one Pascal string read as a text block");

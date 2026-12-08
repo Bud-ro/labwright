@@ -418,6 +418,25 @@ fn pathSections(ctx: *Ctx) void {
     }
 }
 
+const tag_rtmp = law.fourcc("RTMP");
+const run_time_menu = ".rtm";
+
+fn rtmpPaths(ctx: *Ctx) void {
+    const blocks = ctx.rows(.text_block);
+    const texts = ctx.rows(.text);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_rtmp) continue;
+        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_PATH or blocks[s.body].rest.len != 0 or blocks[s.body].texts_count == 0) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        const b = blocks[s.body];
+        const last = ctx.bytes(texts[b.texts_first + b.texts_count - 1].text);
+        if (!std.mem.endsWith(u8, last, run_time_menu)) ctx.fail(.section, @intCast(i), "a path to {s}", .{last});
+        ctx.count(b.value, 1);
+    }
+}
+
 const tag_string_list = law.fourcc("STR#");
 
 fn stringListSections(ctx: *Ctx) void {
@@ -1015,6 +1034,9 @@ pub const laws = [_]law.Law{
         .{ .key = "0", .count = 3 },
         .{ .key = "1", .count = 14 },
     } },
+    .{ .name = "rtmp_paths", .statement = "every RTMP section is one PTH0 path, read to its end, whose last component ends in .rtm; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block, .text }, .check = rtmpPaths, .pins = &.{
+        .{ .key = "1", .count = 3 },
+    } },
     .{ .name = "string_list_sections", .statement = "every STR# section is a u16 count and that many Pascal strings, to its end; its texts, empty (0) and not (1), equal the pinned table", .needs = &.{ .section, .text_block, .text }, .check = stringListSections, .pins = &.{
         .{ .key = "0", .count = 355 },
         .{ .key = "1", .count = 27 },
@@ -1084,7 +1106,6 @@ pub const laws = [_]law.Law{
         .{ .key = "OMId", .count = 6 },
         .{ .key = "PLM2", .count = 114 },
         .{ .key = "RSID", .count = 1 },
-        .{ .key = "RTMP", .count = 3 },
         .{ .key = "STR ", .count = 25 },
         .{ .key = "UCRF", .count = 35 },
         .{ .key = "VIMS", .count = 42 },

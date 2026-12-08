@@ -974,6 +974,40 @@ package body Declared_Laws is
       end loop;
    end Path_Sections;
 
+   Run_Time_Menu : constant String := ".rtm";
+
+   procedure Rtmp_Paths (C : in out Context) is
+      Ns, Nt, Nx : U32;
+      S          : constant Sections.Row_Access := Sections.Get (C, Ns);
+      T          : constant Blocks.Row_Access := Blocks.Get (C, Nt);
+      X          : constant Texts.Row_Access := Texts.Get (C, Nx);
+      Block      : Text_Block_Row;
+   begin
+      for I in 0 .. Row_Index'Base (Ns) - 1 loop
+         if S (I).Tag = Fourcc ("RTMP") then
+            if S (I).Body_Table /= Code (T_Text_Block)
+              or else T (Row_Index (S (I).Head)).Form /= U32 (Text_Form'Pos (Text_Path))
+              or else T (Row_Index (S (I).Head)).Rest.Len /= 0 or else T (Row_Index (S (I).Head)).Texts_Count = 0
+            then
+               Fail (C, T_Section, U32 (I), "held in table" & Img (U64 (S (I).Body_Table)));
+            else
+               Block := T (Row_Index (S (I).Head));
+               declare
+                  Last : constant String :=
+                    Text (C, X (Row_Index'Base (Block.Texts_First) + Row_Index'Base (Block.Texts_Count) - 1).Content);
+               begin
+                  if Last'Length < Run_Time_Menu'Length
+                    or else Last (Last'Last - Run_Time_Menu'Length + 1 .. Last'Last) /= Run_Time_Menu
+                  then
+                     Fail (C, T_Section, U32 (I), "a path to " & Last);
+                  end if;
+               end;
+               Tally (C, U64 (Block.Value));
+            end if;
+         end if;
+      end loop;
+   end Rtmp_Paths;
+
    procedure String_List_Sections (C : in out Context) is
       Ns, Nt, Nx : U32;
       S          : constant Sections.Row_Access := Sections.Get (C, Ns);

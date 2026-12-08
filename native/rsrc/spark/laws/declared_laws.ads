@@ -124,6 +124,8 @@ package Declared_Laws is
 
    procedure Path_Sections (C : in out Context);
 
+   procedure Rtmp_Paths (C : in out Context);
+
    procedure String_List_Sections (C : in out Context);
 
    procedure Fprt_Rectangles (C : in out Context);
