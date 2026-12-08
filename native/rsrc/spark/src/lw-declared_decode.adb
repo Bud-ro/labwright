@@ -1636,7 +1636,7 @@ package body Lw.Declared_Decode is
      (if Tag = Titl then (Described, T_Text_Block, Text_Pascal, Text_Form'Pos (Lw.Declared_Decode.Text_Pascal), Text_Block_Slot (F_Words), 0)
       elsif Tag = Strg or else Tag = Hlpt or else Tag = Hlpw then
         (Described, T_Text_Block, Text_Counted, Text_Form'Pos (Lw.Declared_Decode.Text_Counted), Text_Block_Slot (F_Words), 0)
-      elsif Tag = Hlpp or else Tag = Dllp then
+      elsif Tag = Hlpp or else Tag = Dllp or else Tag = Menu_Path then
         (Described, T_Text_Block, Text_Path, Text_Form'Pos (Lw.Declared_Decode.Text_Path), Text_Block_Slot (F_Words), 0)
       elsif Tag = Libn or else Tag = Cpst or else Tag = Cpsp then
         (Described, T_Text_Block, Text_List, Text_Form'Pos (Lw.Declared_Decode.Text_List), Text_Block_Slot (F_Words), 0)

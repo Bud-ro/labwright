@@ -7,6 +7,7 @@ is
    Hlpt : constant U32 := 16#484c_5054#;
    Hlpp : constant U32 := 16#484c_5050#;
    Dllp : constant U32 := 16#444c_4c50#;
+   Menu_Path : constant U32 := 16#5041_5448#;
    Libn : constant U32 := 16#4c49_424e#;
    Cpst : constant U32 := 16#4350_5354#;
    Cpsp : constant U32 := 16#4350_5350#;

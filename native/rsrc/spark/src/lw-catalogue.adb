@@ -368,6 +368,7 @@ package body Lw.Catalogue is
       Tag ("NUID", T_Number_Block, "Block-diagram object ids, a zero and a wire first");
       Tag ("OBSG", T_Digest, "Object signature, a 16-byte digest");
       Tag ("OMId", T_Opaque, "Not decoded");
+      Tag ("PATH", T_Text_Block, "A PTH0 path, in the menu files of a palette");
       Tag ("PICC", T_Number_Block, "Twelve-byte records of a kind, flags and a rectangle inside the panels");
       Tag ("PICT", T_Opaque, "QuickDraw PICT v2 picture");
       Tag ("PNGI", T_Opaque, "Listed by the LabVIEW wiki");

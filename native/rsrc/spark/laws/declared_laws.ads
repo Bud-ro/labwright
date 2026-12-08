@@ -117,6 +117,8 @@ package Declared_Laws is
 
    Pins_Lpth_Paths : constant String := "0=9;1=87";
 
+   procedure Path_Sections (C : in out Context);
+
    procedure Tag_Values_Framed (C : in out Context);
 
    Pins_Tag_Values_Framed : constant String := "tag_value_self_length=2";

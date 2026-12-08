@@ -361,6 +361,20 @@ fn linkGuids(ctx: *Ctx) void {
     }
 }
 
+const tag_path = law.fourcc("PATH");
+
+fn pathSections(ctx: *Ctx) void {
+    const blocks = ctx.rows(.text_block);
+    for (ctx.rows(.section), 0..) |s, i| {
+        if (s.tag != tag_path) continue;
+        if (s.body_table != law.Table.text_block.id() or blocks[s.body].form != c.LW_TEXT_PATH or blocks[s.body].rest.len != 0) {
+            ctx.fail(.section, @intCast(i), "held in table {d}", .{s.body_table});
+            continue;
+        }
+        ctx.count(blocks[s.body].value, 1);
+    }
+}
+
 fn lpthPaths(ctx: *Ctx) void {
     const blocks = ctx.rows(.text_block);
     const words = ctx.rows(.word);
@@ -898,6 +912,10 @@ pub const laws = [_]law.Law{
         .{ .key = "0", .count = 9 },
         .{ .key = "1", .count = 87 },
     } },
+    .{ .name = "path_sections", .statement = "every PATH section is one PTH0 path, read to its end; the paths of each path type equal the pinned table", .needs = &.{ .section, .text_block }, .check = pathSections, .pins = &.{
+        .{ .key = "0", .count = 3 },
+        .{ .key = "1", .count = 14 },
+    } },
     .{ .name = "tag_values_framed", .statement = "every value of a VI tag store is one flattened variant or none; the values that are none, by the store's framing, equal the pinned table", .needs = &.{ .tag_store, .tag_entry }, .check = tagValuesFramed, .key = .enumeration, .key_enum = "lw_tag_value_framing", .pins = &.{
         .{ .key = "tag_value_self_length", .count = 2 },
     } },
@@ -959,7 +977,6 @@ pub const laws = [_]law.Law{
         .{ .key = "LIvi", .count = 1 },
         .{ .key = "LST#", .count = 1 },
         .{ .key = "OMId", .count = 6 },
-        .{ .key = "PATH", .count = 17 },
         .{ .key = "PLM2", .count = 114 },
         .{ .key = "RSID", .count = 1 },
         .{ .key = "RTMP", .count = 3 },

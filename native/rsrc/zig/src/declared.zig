@@ -469,7 +469,7 @@ pub fn decode(b: *Builder, tag: u32, data: []const u8, base: u32, section: u32, 
     return switch (tag) {
         tagOf("TITL") => try textBlock(b, &r, section, .pascal),
         tagOf("STRG"), tagOf("HLPT"), tagOf("HLPW") => try textBlock(b, &r, section, .counted),
-        tagOf("HLPP"), tagOf("DLLP") => try textBlock(b, &r, section, .path),
+        tagOf("HLPP"), tagOf("DLLP"), tagOf("PATH") => try textBlock(b, &r, section, .path),
         tagOf("LIBN"), tagOf("CPST"), tagOf("CPSP") => try textBlock(b, &r, section, .list),
         tagOf("CCST") => try textBlock(b, &r, section, .symbols),
         tagOf("VINS") => try textBlock(b, &r, section, .slots),

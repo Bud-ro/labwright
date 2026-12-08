@@ -99,6 +99,7 @@ pub const tag_entries = [_]pool.Entry(rows.Tag){
     tag("NUID", .number_block, "Block-diagram object ids, a zero and a wire first"),
     tag("OBSG", .digest, "Object signature, a 16-byte digest"),
     tag("OMId", .@"opaque", "Not decoded"),
+    tag("PATH", .text_block, "A PTH0 path, in the menu files of a palette"),
     tag("PICC", .number_block, "Twelve-byte records of a kind, flags and a rectangle inside the panels"),
     tag("PICT", .@"opaque", "QuickDraw PICT v2 picture"),
     tag("PNGI", .@"opaque", "Listed by the LabVIEW wiki"),
