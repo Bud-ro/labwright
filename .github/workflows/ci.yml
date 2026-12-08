@@ -83,10 +83,6 @@ jobs:
           version: 2.1.1
           toolchain: gnat_native=16.1.0 gprbuild=26.0.1
 
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: 0.17.1
-
       - name: install libdeflate
         run: sudo apt-get update && sudo apt-get install -y libdeflate-dev
 
@@ -98,7 +94,7 @@ jobs:
         working-directory: native/rsrc/spark
         run: |
           ./check_bans.sh
-          ./check_bans.sh --self-test
+          alr -n exec -- ./check_bans.sh --self-test
 
   flutter:
     name: flutter apps

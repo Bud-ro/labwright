@@ -6,7 +6,7 @@ pinned=$(cat <<'PINNED'
   gnatprove -P labwright_rsrc.gpr -XLW_MODE=release -j0 --level=2 --proof=per_check:all --counterexamples=off --timeout=0 --report=fail --warnings=error "$@"
 ulimit -t 600
       rm -rf obj/release/gnatprove/"$unit".* obj/release/gnatprove/ada___"$(printf '%s' "$unit" | sed 's/-/__/g')"__*
-"${ZIG:-zig}" build-exe -O ReleaseSafe --cache-dir "${ZIG_LOCAL_CACHE_DIR:-obj/zig-cache}" -femit-bin=obj/proof_tool tool/proof_tool.zig
+gprbuild -q -p -P tool/proof_tool.gpr
   obj/proof_tool tally "$1" obj/release/gnatprove obj/release/proof
   if [ "$n" -eq 1 ]; then
     set -- --proof-warnings=on --proof-warnings-timeout=600 "$@"
@@ -28,13 +28,17 @@ exit 1
 PINNED
 )
 tallied=$(cat <<'TALLIED'
-const bounded = [_][]const u8{ "Valid", "Invalid", "Unknown", "Step limit\nexceeded", "Out of\nmemory" };
-                        if (std.mem.startsWith(u8, a.result, b)) break true;
-                        self.fail("{s} ended with \"{s}\" on {s}", .{ a.prover, shown, try key(gpa, check) });
-                    if (now != before) self.fail("{s} is reported {d} times, not {d}", .{ where, now, before });
-                if (!std.mem.eql(u8, text(field(check, "severity")), informational)) self.fail("flow analysis leaves {s}", .{try key(gpa, check)});
-                    try left.put(gpa, try std.fmt.allocPrint(gpa, "{s} {s}\n", .{ name, try key(gpa, check) }), {});
-        if (total != first) self.fail("the record holds {d} checks, not the {d} of the first pass", .{ total, first });
+        when Valid         => "Valid",
+        when Invalid       => "Invalid",
+        when Unknown       => "Unknown",
+        when Step_Limit    => "Step limit" & LF & "exceeded",
+        when Out_Of_Memory => "Out of" & LF & "memory");
+                        Ok := Ok or else Index (Result, Image (B)) = Result'First;
+                        Fail (Names (I) & " ended with """ & Shown & """ on " & Key (Check));
+                           Fail (Where & " is reported" & Now'Image & " times, not" & Before'Image);
+                  Fail ("flow analysis leaves " & Key (Check));
+                  Left.Include (Name & " " & Key (Check) & LF);
+            Fail ("the record holds" & Total'Image & " checks, not the" & First'Image & " of the first pass");
 TALLIED
 )
 limited='    set -- --proof-warnings=off --limit-lines="$PWD/obj/release/proof/lines" "$@"'
@@ -102,12 +106,12 @@ EOF_PINNED
   fi
   tallied_ok=1
   while IFS= read -r line; do
-    [ "$(grep -c -F -x -e "$line" "$root/tool/proof_tool.zig")" -eq 1 ] || tallied_ok=0
+    [ "$(grep -c -F -x -e "$line" "$root/tool/proof_tool.adb")" -eq 1 ] || tallied_ok=0
   done <<EOF_TALLIED
 $tallied
 EOF_TALLIED
   if [ "$tallied_ok" -ne 1 ]; then
-    echo "check_bans: tool/proof_tool.zig is not the pinned tally"
+    echo "check_bans: tool/proof_tool.adb is not the pinned tally"
     failures=$((failures + 1))
   fi
   [ "$(cat "$root/spark.adc")" = "pragma SPARK_Mode (On);" ] || {
@@ -196,7 +200,7 @@ exceeded'
     cp -r "$here/prove.sh" "$here/tool" "$copy/tree/"
     : >"$copy/tree/src/lw-octets.ads"
     scenarios=$((scenarios + 1))
-    out=$(PATH="$copy/bin:$PATH" ZIG_LOCAL_CACHE_DIR="$copy/zig-cache" STUB_WINS=$wins STUB_FAILURE=$failure sh "$copy/tree/prove.sh" 2>&1) && got=0 || got=$?
+    out=$(PATH="$copy/bin:$PATH" STUB_WINS=$wins STUB_FAILURE=$failure sh "$copy/tree/prove.sh" 2>&1) && got=0 || got=$?
     if [ "$got" -eq "$status" ] && printf '%s\n' "$out" | tr '\n' ' ' | grep -q -F -e "$expected"; then
       passed=$((passed + 1))
     else

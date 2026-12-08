@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p obj/release
-"${ZIG:-zig}" build-exe -O ReleaseSafe --cache-dir "${ZIG_LOCAL_CACHE_DIR:-obj/zig-cache}" -femit-bin=obj/proof_tool tool/proof_tool.zig
+gprbuild -q -p -P tool/proof_tool.gpr
 ulimit -t 600
 for source in "$@"; do
   case "$source" in
