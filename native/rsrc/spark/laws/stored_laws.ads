@@ -54,8 +54,8 @@ package Stored_Laws is
      ";metafile_record=228;text_record=6338;c_heap=158;fault=29;object=6153726;reference=3128221;node=295515;terminal=1659376;wire=481261" &
      ";wire_end=1013886;wire_segment=943016;structure=29015;frame=69413;case_range=41797;constant=465764" &
      ";control=51506;draw=1306706;derived_word=8813;derived_text=586312;link_name=107371;link_path=146479" &
-     ";type_view=777070;type_member=1552458;pane_slot=121925;summary=10217;utf8_text=4347;coverage=392511" &
-     ";object_text=457515;label=526525;text_run=168365";
+     ";type_view=777070;type_member=1552458;pane_slot=121925;summary=10217;utf8_text=4345;coverage=392511" &
+     ";object_text=457513;label=526525;text_run=168365";
    Pins_Catalogue_Rows : constant String :=
      "tag=113;class=246;attribute=172;type_code=58;link_kind=52;refnum_kind=29;measure_flavour=19" &
      ";primitive=228;primitive_terminal=1717;rule=26;enum=436";

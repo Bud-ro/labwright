@@ -1015,6 +1015,79 @@ package body Derived_Laws is
       end if;
    end Dotnet_Type_Names;
 
+   Plot_Image_List : constant := 16#242#;
+   Entry_Group     : constant := 16#19#;
+   Graph_Class     : constant := 16#5e#;
+
+   type Slot_Ids is array (Positive range <>) of U16;
+
+   Plot_Image_Slots : constant Slot_Ids := [16#1f#, 16#20#, 16#21#];
+
+   function Plot_Image_Slots_Hold (C : in out Context; R : Records.Row_Access; Entry_Row : U32) return Boolean is
+      Nt : U32;
+      T  : constant Object_Texts.Row_Access := Object_Texts.Get (C, Nt);
+      J  : U32 := Entry_Row + 1;
+      N  : Natural := 0;
+   begin
+      while J < R (Row_Index (Entry_Row)).Scope_End loop
+         N := N + 1;
+         if N > Plot_Image_Slots'Length or else R (Row_Index (J)).Id /= Plot_Image_Slots (N) then
+            return False;
+         end if;
+         if R (Row_Index (J)).Shape = Code (Counted) and then Has (R (Row_Index (J)).Form, Opcode) then
+            Tally (C, U64 (R (Row_Index (J)).Id));
+            for I in 0 .. Last (Nt) loop
+               if T (I).Text.Len /= 0 and then T (I).Text.First = R (Row_Index (J)).Value then
+                  return False;
+               end if;
+            end loop;
+         elsif R (Row_Index (J)).Shape /= Code (Number) or else Has (R (Row_Index (J)).Form, Opcode) then
+            return False;
+         end if;
+         J := R (Row_Index (J)).Scope_End;
+      end loop;
+      return N = Plot_Image_Slots'Length;
+   end Plot_Image_Slots_Hold;
+
+   procedure Plot_Image_Lists (C : in out Context) is
+      N     : U32;
+      O     : constant Objects.Row_Access := Objects.Get (C, N);
+      Nr    : U32;
+      R     : constant Records.Row_Access := Records.Get (C, Nr);
+      It    : Own_Records;
+      K, J  : U32;
+      Lists : U32 := 0;
+      Owned : U32 := 0;
+   begin
+      for I in 0 .. Last (Nr) loop
+         if R (I).Shape = Code (List) and then R (I).Id = Plot_Image_List then
+            Lists := Lists + 1;
+            J := U32 (I) + 1;
+            while J < R (I).Scope_End loop
+               if R (Row_Index (J)).Shape /= Code (List) or else R (Row_Index (J)).Id /= Entry_Group
+                 or else not Plot_Image_Slots_Hold (C, R, J)
+               then
+                  Fail (C, T_Record, J, "an entry of list 0x242 that does not hold the slots 0x1f, 0x20 and 0x21");
+               end if;
+               J := R (Row_Index (J)).Scope_End;
+            end loop;
+         end if;
+      end loop;
+      for I in 0 .. Last (N) loop
+         if O (I).Heap = Heap_Panel and then O (I).Class_Code = Graph_Class then
+            It := Own (R, Nr, O (I));
+            while Next (R, It, K) loop
+               if R (Row_Index (K)).Shape = Code (List) and then R (Row_Index (K)).Id = Plot_Image_List then
+                  Owned := Owned + 1;
+               end if;
+            end loop;
+         end if;
+      end loop;
+      if Owned /= Lists then
+         Fail (C, T_Record, None, Owned'Image & " of" & Lists'Image & " lists 0x242 lie in a panel object of class 0x5e");
+      end if;
+   end Plot_Image_Lists;
+
    procedure Heap_Type_Indices_In_Run (C : in out Context) is
       Nh     : U32;
       H      : constant Heap_Type_Rows.Row_Access := Heap_Type_Rows.Get (C, Nh);
@@ -1681,6 +1754,10 @@ package body Derived_Laws is
        Statement => S ("every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table"),
        Needs => Tables ([T_Record, T_Object]), Check => Dotnet_Type_Names'Access, Key => Hex_Key, Pins => S ("0x23a=195"),
        others => <>),
+      (Name => S ("plot_image_lists"),
+       Statement => S ("every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text; the bytes records of each id equal the pinned table"),
+       Needs => Tables ([T_Record, T_Object, T_Object_Text]), Check => Plot_Image_Lists'Access, Key => Hex_Key,
+       Pins => S ("0x1f=4;0x20=2;0x21=2"), others => <>),
       (Name => S ("c_heap_streams_frame"),
        Statement => S ("the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it"),
        Needs => Tables ([T_C_Heap]), Check => C_Heap_Streams_Frame'Access, others => <>),

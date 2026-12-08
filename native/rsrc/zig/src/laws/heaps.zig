@@ -250,6 +250,50 @@ fn dotnetTypeNames(ctx: *Ctx) void {
     if (owned != names) ctx.fail(.record, law.none, "{d} of {d} records 0x23a lie in a diagram object of class 0x112", .{ owned, names });
 }
 
+const plot_image_list = 0x242;
+const entry_group = 0x19;
+const graph_class = 0x5e;
+const plot_image_slots = [_]u16{ 0x1f, 0x20, 0x21 };
+
+fn plotImageSlotsHold(ctx: *Ctx, records: law.Rows(.record), entry: u32) bool {
+    var it = law.children(law.rows.Record, records, entry);
+    var n: usize = 0;
+    while (it.next()) |k| : (n += 1) {
+        const r = records[k];
+        if (n >= plot_image_slots.len or r.id != plot_image_slots[n]) return false;
+        const form: law.rows.Form = @bitCast(r.form);
+        if (r.shape == c.LW_RECORD_BYTES and form.opcode) {
+            ctx.count(r.id, 1);
+            for (ctx.rows(.object_text)) |t| {
+                if (t.text.len != 0 and t.text.at == r.value) return false;
+            }
+        } else if (r.shape != c.LW_RECORD_NUMBER or form.opcode) return false;
+    }
+    return n == plot_image_slots.len;
+}
+
+fn plotImageLists(ctx: *Ctx) void {
+    const records = ctx.rows(.record);
+    var lists: u32 = 0;
+    for (records, 0..) |r, k| {
+        if (r.shape != c.LW_RECORD_LIST or r.id != plot_image_list) continue;
+        lists += 1;
+        var it = law.children(law.rows.Record, records, @intCast(k));
+        while (it.next()) |e| {
+            if (records[e].shape != c.LW_RECORD_LIST or records[e].id != entry_group or !plotImageSlotsHold(ctx, records, e)) ctx.fail(.record, e, "an entry of list 0x242 that does not hold the slots 0x1f, 0x20 and 0x21", .{});
+        }
+    }
+    var owned: u32 = 0;
+    for (ctx.rows(.object)) |o| {
+        if (o.heap != c.LW_HEAP_PANEL or o.class_code != graph_class) continue;
+        var it = law.ownRecords(records, o);
+        while (it.next()) |k| {
+            if (records[k].shape == c.LW_RECORD_LIST and records[k].id == plot_image_list) owned += 1;
+        }
+    }
+    if (owned != lists) ctx.fail(.record, law.none, "{d} of {d} lists 0x242 lie in a panel object of class 0x5e", .{ owned, lists });
+}
+
 const c_stream = struct {
     const number_first = 0x04;
     const number_last = 0x06;
@@ -425,6 +469,11 @@ pub const laws = [_]law.Law{
     } },
     .{ .name = "dotnet_type_names", .statement = "every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table", .needs = &.{ .record, .object }, .check = dotnetTypeNames, .key = .hex, .pins = &.{
         .{ .key = "0x23a", .count = 195 },
+    } },
+    .{ .name = "plot_image_lists", .statement = "every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text; the bytes records of each id equal the pinned table", .needs = &.{ .record, .object, .object_text }, .check = plotImageLists, .key = .hex, .pins = &.{
+        .{ .key = "0x1f", .count = 4 },
+        .{ .key = "0x20", .count = 2 },
+        .{ .key = "0x21", .count = 2 },
     } },
     .{ .name = "c_heap_streams_frame", .statement = "the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it", .needs = &.{.c_heap}, .check = cHeapStreamsFrame },
     .{ .name = "c_heap_values_counted", .statement = "a c heap holds one value per item tagged 0xfd and four per record of no value bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164", .needs = &.{.c_heap}, .check = cHeapValuesCounted },

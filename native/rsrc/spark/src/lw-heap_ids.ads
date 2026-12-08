@@ -44,6 +44,7 @@ is
    Ring_Value_List : constant U16 := 16#1ea#;
    Std_Num_Min_List : constant U16 := 16#220#;
    Std_Num_Inc_List : constant U16 := 16#222#;
+   Plot_Image_List  : constant U16 := 16#242#;
 
    Prim_Res_Bytes : constant := 2;
 

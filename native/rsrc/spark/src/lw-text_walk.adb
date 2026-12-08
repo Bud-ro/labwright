@@ -236,6 +236,7 @@ package body Lw.Text_Walk is
       if not Known or else (Kind = Plot_Name and then In_Entry_Of (Scopes, S, Graph_Value_List))
         or else (Kind = Help and then In_List_Of (Scopes, S, Ring_Value_List, Ring_Value_List))
         or else (Kind = Item_Label and then In_List_Of (Scopes, S, Std_Num_Min_List, Std_Num_Inc_List))
+        or else (Kind = Item_Label and then In_Entry_Of (Scopes, S, Plot_Image_List))
       then
          return;
       end if;

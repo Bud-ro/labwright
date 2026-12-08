@@ -43,6 +43,7 @@ const graph_value_list = 0x28d;
 const ring_value_list = 0x1ea;
 const std_num_min_list = 0x220;
 const std_num_inc_list = 0x222;
+const plot_image_list = 0x242;
 
 const tip_strip = 0xc1;
 const font_id_bias = 3;
@@ -187,6 +188,7 @@ const Walk = struct {
                     if (kind == .plot_name and w.inEntryOf(graph_value_list)) continue;
                     if (kind == .help and w.inList(ring_value_list, ring_value_list)) continue;
                     if (kind == .item_label and w.inList(std_num_min_list, std_num_inc_list)) continue;
+                    if (kind == .item_label and w.inEntryOf(plot_image_list)) continue;
                     var text: Span = .{ .at = rec.value, .len = rec.extent };
                     if (kind == .help) {
                         text = graph.trimmedSpan(c, text);
