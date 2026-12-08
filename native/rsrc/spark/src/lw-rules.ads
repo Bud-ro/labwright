@@ -45,11 +45,10 @@ is
    with Pre => Fixed_Len (R);
 
    type Fault_Reason is
-     (Heap_Too_Short, Heap_Truncated, Heap_Unknown_Lead, Heap_Marker, Heap_List_Lead, Heap_Item_Tag,
-      Heap_Wide_Escape, Heap_Reference_Form, Heap_Close_List, Heap_Close_Unopened, Heap_Close_Mismatch,
-      Nested_File_Refused, Types_Undecoded, Reencode_Differs, Type_Map_Undecoded, Heap_Types_Undecoded,
-      Link_Undecoded, Link_Stopped, Data_Space_No_Context, Data_Space_Undecoded, Data_Space_Stopped,
-      Declared_Undecoded, Heap_Length_Width);
+     (Heap_Too_Short, Heap_Truncated, Heap_Unknown_Lead, Heap_Marker, Heap_List_Lead, Heap_Item_Tag, Heap_Wide_Escape,
+      Heap_Reference_Form, Heap_Close_List, Heap_Close_Unopened, Heap_Close_Mismatch, Nested_File_Refused,
+      Types_Undecoded, Reencode_Differs, Type_Map_Undecoded, Heap_Types_Undecoded, Link_Undecoded, Link_Stopped,
+      Data_Space_No_Context, Data_Space_Undecoded, Data_Space_Stopped, Declared_Undecoded, Heap_Length_Width);
 
    function Code (R : Fault_Reason) return U32 is (U32 (Fault_Reason'Pos (R)));
 

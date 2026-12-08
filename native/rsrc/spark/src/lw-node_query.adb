@@ -175,12 +175,8 @@ package body Lw.Node_Query is
    end Right_Child;
 
    function Right_Partner
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Slots      : Slot_Array;
-      Rec        : Big) return Maybe_Row
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Slots : Slot_Array; Rec : Big) return Maybe_Row
    is
       Child : constant Maybe_Row := Right_Child (Objects, Rec);
       Stop  : constant Big := Big'Min (Big (Facts (Rec).Ref_End), Ref_Rows'Length);
@@ -217,15 +213,8 @@ package body Lw.Node_Query is
      (if Objects (Rec).Has_Bounds /= 0 then Bounds_Of (Objects, Rec) else Facts (Rec).Term_Bounds);
 
    procedure Holders
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Rec        : Big;
-      List       : in out U32_Array;
-      N          : out Length)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; Rec : Big; List : in out U32_Array; N : out Length)
    is
       Stop : constant Big := Big'Min (Big (Facts (Rec).Ref_End), Ref_Rows'Length);
       K    : Big;

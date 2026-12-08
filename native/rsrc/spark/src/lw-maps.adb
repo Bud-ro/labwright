@@ -51,26 +51,11 @@ package body Lw.Maps is
    end Add_Entry;
 
    procedure Decode_Map
-     (Data        : Byte_Array;
-      Base        : Big;
-      Section     : U32;
-      File_Pool   : U32;
-      Pool_Index  : U32;
-      Types       : in out Type_Array;
-      Words       : in out Word_Array;
-      Texts       : in out Text_Array;
-      Deviations  : in out Deviation_Array;
-      Pend_Row    : in out U32_Array;
-      Pend_At     : in out U32_Array;
-      Pend_End    : in out U32_Array;
-      Counts      : in out Tables;
-      Entries     : in out Entry_Array;
-      Entry_Count : in out Length;
-      Map         : out Type_Map_Row;
-      Has_Pool    : out Boolean;
-      Pool        : out Type_Pool_Row;
-      Fault       : out Boolean;
-      State       : in out Status)
+     (Data : Byte_Array; Base : Big; Section, File_Pool, Pool_Index : U32; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables; Entries : in out Entry_Array;
+      Entry_Count : in out Length; Map : out Type_Map_Row; Has_Pool : out Boolean; Pool : out Type_Pool_Row;
+      Fault : out Boolean; State : in out Status)
    is
       Entries_First : constant Big := Entry_Count;
       Types_First   : constant Big := Counts.Type_Count;
@@ -129,13 +114,9 @@ package body Lw.Maps is
          end if;
          Fault := True;
          Pool :=
-           (Section      => Section,
-            Types_First  => U32 (Types_First),
-            Types_Count  => U32 (N),
-            Nested_Count => U32 (Counts.Type_Count - Types_First - N),
-            Top_First    => U32 (Counts.Word_Count),
-            Top_Count    => 0,
-            Grammar      => Code (Inline_Grammar));
+           (Section => Section, Types_First => U32 (Types_First), Types_Count => U32 (N),
+            Nested_Count => U32 (Counts.Type_Count - Types_First - N), Top_First => U32 (Counts.Word_Count),
+            Top_Count => 0, Grammar => Code (Inline_Grammar));
          Has_Pool := True;
          Map.Form := Code (Inline_Map);
          Map.Pool := Pool_Index;
@@ -167,23 +148,10 @@ package body Lw.Maps is
    end Decode_Map;
 
    procedure Decode_Heap_Types
-     (Data       : Byte_Array;
-      Base       : Big;
-      Section    : U32;
-      Pool_Index : U32;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Head       : out Heap_Types_Row;
-      Has_Pool   : out Boolean;
-      Pool       : out Type_Pool_Row;
-      Fault      : out Boolean;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Section, Pool_Index : U32; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End : in out U32_Array;
+      Counts : in out Tables; Head : out Heap_Types_Row; Has_Pool : out Boolean; Pool : out Type_Pool_Row;
+      Fault : out Boolean; State : in out Status)
    is
       Types_First : constant Big := Counts.Type_Count;
       N           : Big;
@@ -228,13 +196,9 @@ package body Lw.Maps is
             return;
          end if;
          Pool :=
-           (Section      => Section,
-            Types_First  => U32 (Types_First),
-            Types_Count  => U32 (N),
-            Nested_Count => U32 (Counts.Type_Count - Types_First - N),
-            Top_First    => U32 (Top_First),
-            Top_Count    => 0,
-            Grammar      => Code (Inline_Grammar));
+           (Section => Section, Types_First => U32 (Types_First), Types_Count => U32 (N),
+            Nested_Count => U32 (Counts.Type_Count - Types_First - N), Top_First => U32 (Top_First), Top_Count => 0,
+            Grammar => Code (Inline_Grammar));
          Has_Pool := True;
          Head.Form := Code (Inline_Types);
          Head.Pool := Pool_Index;
@@ -255,19 +219,9 @@ package body Lw.Maps is
    end Put_Packed;
 
    procedure Encode_Map
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Entries    : Entry_Array;
-      Map        : Type_Map_Row;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; Pools : Pool_Array; Entries : Entry_Array; Map : Type_Map_Row; Base : Big;
+      Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    is
       First : constant Big := Big (Map.Entries_First);
       Start : Big;
@@ -313,18 +267,9 @@ package body Lw.Maps is
    end Encode_Map;
 
    procedure Encode_Heap_Types
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Head       : Heap_Types_Row;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; Pools : Pool_Array; Head : Heap_Types_Row; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    is
       Start : Big;
       Owned : Type_Pool_Row;

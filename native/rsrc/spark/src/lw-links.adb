@@ -1129,15 +1129,8 @@ package body Lw.Links is
 
 
    procedure Library_Words
-     (Pool     : Byte_Array;
-      C        : Cursor;
-      Words_At : Big;
-      Words    : in out Word_Array;
-      Texts    : in out Text_Array;
-      Store    : in out Byte_Array;
-      Where    : in out Region_Map;
-      F        : in out Fill;
-      Ok       : out Boolean)
+     (Pool : Byte_Array; C : Cursor; Words_At : Big; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Ok : out Boolean)
    with
      Pre  => Inv (Pool, C, Words, Texts, F) and then Words_At >= 0,
      Post => Inv (Pool, C, Words, Texts, F) and then F.Words >= F'Old.Words
@@ -1167,21 +1160,9 @@ package body Lw.Links is
    end Library_Words;
 
    procedure Try_Place
-     (Pool       : Byte_Array;
-      Start      : Cursor;
-      Section    : U32;
-      Place      : Big;
-      Library    : Boolean;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      F          : in out Fill;
-      Deviations : in out Deviation_Array;
-      Dev_Count  : in out Big;
-      Row        : out Big;
-      Stop_At    : out Big;
-      Result     : out Outcome)
+     (Pool : Byte_Array; Start : Cursor; Section : U32; Place : Big; Library : Boolean; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill;
+      Deviations : in out Deviation_Array; Dev_Count : in out Big; Row, Stop_At : out Big; Result : out Outcome)
    with
      Pre  => Deviations'First = 0 and then Inv (Pool, Start, Words, Texts, F)
        and then Dev_Count in 0 .. Deviations'Length
@@ -1274,19 +1255,9 @@ package body Lw.Links is
    end Library_Place;
 
    procedure Decode_At
-     (Pool       : Byte_Array;
-      C          : Cursor;
-      Section    : U32;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      F          : in out Fill;
-      Deviations : in out Deviation_Array;
-      Dev_Count  : in out Big;
-      Row        : out Big;
-      Stop_At    : out Big;
-      Result     : out Outcome)
+     (Pool : Byte_Array; C : Cursor; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Deviations : in out Deviation_Array;
+      Dev_Count : in out Big; Row, Stop_At : out Big; Result : out Outcome)
    with
      Pre  => Deviations'First = 0 and then Inv (Pool, C, Words, Texts, F) and then C.Len >= Min_Len
        and then Dev_Count in 0 .. Deviations'Length,
@@ -1309,22 +1280,9 @@ package body Lw.Links is
    end Decode_At;
 
    procedure Decode
-     (Pool       : Byte_Array;
-      Lo         : Big;
-      Len        : Big;
-      Section    : U32;
-      Known      : Boolean;
-      Version    : U32;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      F          : in out Fill;
-      Deviations : in out Deviation_Array;
-      Dev_Count  : in out Big;
-      Row        : out Big;
-      Stop_At    : out Big;
-      Result     : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Known : Boolean; Version : U32; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill;
+      Deviations : in out Deviation_Array; Dev_Count : in out Big; Row, Stop_At : out Big; Result : out Outcome)
    is
       C          : constant Cursor :=
         (Lo => Lo, Len => Len, At_Pos => 0, First_Part => 0, Stopped => False, Room => True, Padded => False,
@@ -1353,13 +1311,8 @@ package body Lw.Links is
    end Deviation_For;
 
    procedure Put_Deviation
-     (Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Dev        : Big;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Pool : Byte_Array; Deviations : Deviation_Array; Dev, Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Deviations'First = 0 and then Sound (S, Marks) and then Dev in Deviations'Range,
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -1371,14 +1324,8 @@ package body Lw.Links is
    end Put_Deviation;
 
    procedure Put_Texts
-     (Pool   : Byte_Array;
-      Texts  : Text_Array;
-      First  : Big;
-      Count  : Big;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Pool : Byte_Array; Texts : Text_Array; First, Count, Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Texts'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last
        and then Count in 0 .. U32_Last
@@ -1398,13 +1345,8 @@ package body Lw.Links is
    end Put_Texts;
 
    procedure Put_Words
-     (Words  : Word_Array;
-      First  : Big;
-      Count  : Big;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Words : Word_Array; First, Count, Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Words'First = 0 and then Sound (S, Marks) and then First in 0 .. U32_Last and then Count in 0 .. U32_Last
        and then First + Count <= Words'Length,
@@ -1435,19 +1377,8 @@ package body Lw.Links is
    end Put_Number;
 
    procedure Put_Body
-     (Sl     : Slot;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Value  : U32;
-      Extent : U32;
-      Content : Span;
-      Gone   : Span;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink;
-      Stop   : out Boolean)
+     (Sl : Slot; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Value, Extent : U32; Content, Gone : Span;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink; Stop : out Boolean)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -1499,18 +1430,8 @@ package body Lw.Links is
    end Put_Body;
 
    procedure Encode_Part
-     (K      : Big;
-      Start  : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink;
-      Stop   : out Boolean)
+     (K, Start : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink; Stop : out Boolean)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
        and then K in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
@@ -1558,18 +1479,8 @@ package body Lw.Links is
    end Encode_Part;
 
    procedure Encode_Link
-     (L      : Big;
-      Start  : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink;
-      Stop   : out Boolean)
+     (L, Start : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink; Stop : out Boolean)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
        and then L in 0 .. U32_Last and then Start in 0 .. Pos_Cap,
@@ -1601,13 +1512,8 @@ package body Lw.Links is
    end Encode_Link;
 
    procedure Put_Library
-     (List   : Row_Image;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (List : Row_Image; Pool : Byte_Array; Words : Word_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -1629,15 +1535,8 @@ package body Lw.Links is
    end Put_Library;
 
    procedure Put_Count
-     (Row        : Big;
-      Links      : U32;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink;
-      Stop       : out Boolean)
+     (Row : Big; Links : U32; Pool : Byte_Array; Deviations : Deviation_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink; Stop : out Boolean)
    with
      Pre  => Pool'First = 0 and then Deviations'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -1658,17 +1557,9 @@ package body Lw.Links is
    end Put_Count;
 
    procedure Encode
-     (Row        : Big;
-      Pool       : Byte_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Store      : Byte_Array;
-      Where      : Region_Map;
-      Deviations : Deviation_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map;
+      Deviations : Deviation_Array; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    is
       Start   : constant Big := S.Pos;
       List    : Row_Image;

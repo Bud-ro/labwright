@@ -23,34 +23,12 @@ package body Lw.Derived_Calls is
    end Scratch_Sizes;
 
    procedure Objects
-     (Sections         : All_Sections;
-      Section_Count    : U64;
-      Heaps            : All_Heaps;
-      Heap_Count       : U64;
-      Records          : All_Records;
-      Record_Count     : U64;
-      Pool             : All_Bytes;
-      Pool_Len         : U64;
-      Word_Rows        : All_Word_Rows;
-      Word_Count       : U64;
-      Type_Rows        : All_Types;
-      Type_Count       : U64;
-      Pools            : All_Pools;
-      Pool_Count       : U64;
-      Heap_Types       : All_Heap_Types;
-      Heap_Types_Count : U64;
-      Classes          : All_Classes;
-      Class_Count      : U64;
-      Object_Rows      : in out All_Objects;
-      Reference_Rows   : in out All_References;
-      Work             : in out All_Work;
-      Scopes           : in out All_Scopes;
-      Key              : in out All_Keys;
-      Order            : in out All_Words;
-      Cap              : U64;
-      Object_Count     : out U64;
-      Reference_Count  : out U64;
-      State            : out U32)
+     (Sections : All_Sections; Section_Count : U64; Heaps : All_Heaps; Heap_Count : U64; Records : All_Records;
+      Record_Count : U64; Pool : All_Bytes; Pool_Len : U64; Word_Rows : All_Word_Rows; Word_Count : U64;
+      Type_Rows : All_Types; Type_Count : U64; Pools : All_Pools; Pool_Count : U64; Heap_Types : All_Heap_Types;
+      Heap_Types_Count : U64; Classes : All_Classes; Class_Count : U64; Object_Rows : in out All_Objects;
+      Reference_Rows : in out All_References; Work : in out All_Work; Scopes : in out All_Scopes; Key : in out All_Keys;
+      Order : in out All_Words; Cap : U64; Object_Count, Reference_Count : out U64; State : out U32)
    is
       Objects_Made : Big;
       Refs_Made    : Big;
@@ -89,35 +67,13 @@ package body Lw.Derived_Calls is
    end Text_Bound;
 
    procedure Texts
-     (Sections          : All_Sections;
-      Section_Count     : U64;
-      Heaps             : All_Heaps;
-      Heap_Count        : U64;
-      Records           : All_Records;
-      Record_Count      : U64;
-      Pool              : All_Bytes;
-      Pool_Len          : U64;
-      Object_Rows       : All_Objects;
-      Object_Count      : U64;
-      Font_Tables       : All_Font_Tables;
-      Font_Table_Count  : U64;
-      Fonts             : All_Fonts;
-      Font_Count        : U64;
-      Work              : in out All_Text_Work;
-      Found             : in out All_Found;
-      Key               : in out All_Keys;
-      Order             : in out All_Words;
-      Found_Cap         : U64;
-      Runs              : in out All_Runs;
-      Scopes            : in out All_Text_Scopes;
-      Run_Cap           : U64;
-      Texts_Out         : in out All_Object_Texts;
-      Labels_Out        : in out All_Labels;
-      Runs_Out          : in out All_Text_Runs;
-      Text_Count        : out U64;
-      Label_Count       : out U64;
-      Run_Count         : out U64;
-      State             : out U32)
+     (Sections : All_Sections; Section_Count : U64; Heaps : All_Heaps; Heap_Count : U64; Records : All_Records;
+      Record_Count : U64; Pool : All_Bytes; Pool_Len : U64; Object_Rows : All_Objects; Object_Count : U64;
+      Font_Tables : All_Font_Tables; Font_Table_Count : U64; Fonts : All_Fonts; Font_Count : U64;
+      Work : in out All_Text_Work; Found : in out All_Found; Key : in out All_Keys; Order : in out All_Words;
+      Found_Cap : U64; Runs : in out All_Runs; Scopes : in out All_Text_Scopes; Run_Cap : U64;
+      Texts_Out : in out All_Object_Texts; Labels_Out : in out All_Labels; Runs_Out : in out All_Text_Runs;
+      Text_Count, Label_Count, Run_Count : out U64; State : out U32)
    is
       Made : Lw.Texts.Text_Counts;
       Ok   : Boolean;
@@ -159,17 +115,9 @@ package body Lw.Derived_Calls is
    end View_Bound;
 
    procedure Type_Views
-     (Type_Rows    : All_Types;
-      Type_Count   : U64;
-      Word_Rows    : All_Word_Rows;
-      Word_Count   : U64;
-      Pools        : All_Pools;
-      Pool_Count   : U64;
-      Views        : in out All_Views;
-      Members      : in out All_Members;
-      Member_Cap   : U64;
-      Member_Count : out U64;
-      State        : out U32)
+     (Type_Rows : All_Types; Type_Count : U64; Word_Rows : All_Word_Rows; Word_Count : U64; Pools : All_Pools;
+      Pool_Count : U64; Views : in out All_Views; Members : in out All_Members; Member_Cap : U64;
+      Member_Count : out U64; State : out U32)
    is
       Made : Length;
       Ok   : Boolean;
@@ -206,20 +154,9 @@ package body Lw.Derived_Calls is
    end Link_Bound;
 
    procedure Link_Rows
-     (Links      : All_Links;
-      Link_Count : U64;
-      Parts      : All_Link_Parts;
-      Part_Count : U64;
-      Pool       : All_Bytes;
-      Pool_Len   : U64;
-      Names      : in out All_Link_Names;
-      Paths      : in out All_Link_Paths;
-      Path_Cap   : U64;
-      Texts      : in out All_Text_Rows;
-      Text_Cap   : U64;
-      Path_Count : out U64;
-      Text_Count : out U64;
-      State      : out U32)
+     (Links : All_Links; Link_Count : U64; Parts : All_Link_Parts; Part_Count : U64; Pool : All_Bytes; Pool_Len : U64;
+      Names : in out All_Link_Names; Paths : in out All_Link_Paths; Path_Cap : U64; Texts : in out All_Text_Rows;
+      Text_Cap : U64; Path_Count, Text_Count : out U64; State : out U32)
    is
       Made : Link_Counts;
    begin
@@ -252,37 +189,13 @@ package body Lw.Derived_Calls is
    end Library_Bound;
 
    procedure Summary
-     (Sections         : All_Sections;
-      Section_Count    : U64;
-      Heaps            : All_Heaps;
-      Heap_Count       : U64;
-      Records          : All_Records;
-      Record_Count     : U64;
-      Pool             : All_Bytes;
-      Pool_Len         : U64;
-      Text_Rows        : All_Text_Rows;
-      Text_Count       : U64;
-      Type_Rows        : All_Types;
-      Type_Count       : U64;
-      Versions         : All_Versions;
-      Version_Count    : U64;
-      Font_Tables      : All_Font_Tables;
-      Font_Table_Count : U64;
-      Fonts            : All_Fonts;
-      Font_Count       : U64;
-      Blocks           : All_Blocks;
-      Block_Count      : U64;
-      Link_Lists       : All_Link_Lists;
-      Link_List_Count  : U64;
-      Object_Rows      : All_Objects;
-      Object_Count     : U64;
-      Link_Texts       : All_Text_Rows;
-      Link_Text_Count  : U64;
-      Summary_Out      : out One_Summary;
-      Texts_Out        : in out All_Text_Rows;
-      Text_Cap         : U64;
-      Text_Made        : out U64;
-      State            : out U32)
+     (Sections : All_Sections; Section_Count : U64; Heaps : All_Heaps; Heap_Count : U64; Records : All_Records;
+      Record_Count : U64; Pool : All_Bytes; Pool_Len : U64; Text_Rows : All_Text_Rows; Text_Count : U64;
+      Type_Rows : All_Types; Type_Count : U64; Versions : All_Versions; Version_Count : U64;
+      Font_Tables : All_Font_Tables; Font_Table_Count : U64; Fonts : All_Fonts; Font_Count : U64; Blocks : All_Blocks;
+      Block_Count : U64; Link_Lists : All_Link_Lists; Link_List_Count : U64; Object_Rows : All_Objects;
+      Object_Count : U64; Link_Texts : All_Text_Rows; Link_Text_Count : U64; Summary_Out : out One_Summary;
+      Texts_Out : in out All_Text_Rows; Text_Cap : U64; Text_Made : out U64; State : out U32)
    is
       Made : Length;
    begin

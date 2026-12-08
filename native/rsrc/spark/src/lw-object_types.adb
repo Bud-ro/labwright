@@ -103,12 +103,8 @@ package body Lw.Object_Types is
    end Carry;
 
    procedure Set_Types
-     (Objects : in out Object_Row_Array;
-      Work    : Work_Array;
-      Count   : Big;
-      J       : Join;
-      Words   : Word_Array;
-      Types   : Type_Array)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Count : Big; J : Join; Words : Word_Array;
+      Types : Type_Array)
    is
    begin
       for R in 0 .. Count - 1 loop
@@ -120,12 +116,7 @@ package body Lw.Object_Types is
    end Set_Types;
 
    procedure Follow_Dco
-     (Objects : in out Object_Row_Array;
-      Work    : Work_Array;
-      Stop    : Big;
-      Key     : U64_Array;
-      Order   : U32_Array;
-      Count   : Big)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Stop : Big; Key : U64_Array; Order : U32_Array; Count : Big)
    is
       T : U32;
    begin

@@ -140,22 +140,10 @@ is
    end record;
 
    procedure Decode_Run
-     (Data       : Byte_Array;
-      Base       : Big;
-      Props      : Properties;
-      Start      : Big;
-      Count      : Big;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Finish     : out Big;
-      Fault      : out Fault_State;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Props : Properties; Start, Count : Big; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables; Finish : out Big; Fault : out Fault_State;
+      State : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -171,19 +159,9 @@ is
        and then Fault.At_Pos <= Data'Length;
 
    procedure Decode_Bases
-     (Data       : Byte_Array;
-      Base       : Big;
-      Props      : Properties;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Fault      : out Fault_State;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Props : Properties; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End : in out U32_Array;
+      Counts : in out Tables; Fault : out Fault_State; State : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -199,15 +177,8 @@ is
        and then Fault.At_Pos <= Data'Length;
 
    procedure Decode_Top
-     (Data   : Byte_Array;
-      At_Top : Big;
-      Words  : in out Word_Array;
-      Counts : in out Tables;
-      First  : out Big;
-      Count  : out Big;
-      Finish : out Big;
-      Fault  : out Boolean;
-      State  : in out Status)
+     (Data : Byte_Array; At_Top : Big; Words : in out Word_Array; Counts : in out Tables;
+      First, Count, Finish : out Big; Fault : out Boolean; State : in out Status)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then Counts.Word_Count <= Words'Length and then At_Top >= 0,
      Post => Counts.Word_Count <= Words'Length and then Finish >= 0
@@ -217,21 +188,10 @@ is
        and then (if not Fault and then State = Ok then First in 0 .. U32_Last and then Count in 0 .. U32_Last);
 
    procedure Decode_Pool
-     (Data       : Byte_Array;
-      Base       : Big;
-      Section    : U32;
-      Form       : Grammar;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Pool       : out Type_Pool_Row;
-      Fault      : out Boolean;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Section : U32; Form : Grammar; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables; Pool : out Type_Pool_Row;
+      Fault : out Boolean; State : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0

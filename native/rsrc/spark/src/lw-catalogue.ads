@@ -32,20 +32,11 @@ is
    --  capacity Caps gives at its slot; Counts gives, at the slots of the enumeration table and the pool, the rows
    --  and bytes already written there, and returns at every slot the rows or bytes the whole catalogue takes.
    procedure Fill
-     (Tags             : in out All_Tags;
-      Classes          : in out All_Classes;
-      Attributes       : in out All_Attributes;
-      Type_Codes       : in out All_Type_Codes;
-      Link_Kinds       : in out All_Link_Kinds;
-      Refnum_Kinds     : in out All_Named_Codes;
-      Measure_Flavours : in out All_Named_Codes;
-      Primitives       : in out All_Primitives;
-      Terminals        : in out All_Terminals;
-      Rules            : in out All_Rules;
-      Enums            : in out All_Enums;
-      Pool             : in out All_Bytes;
-      Caps             : All_Words;
-      Counts           : in out All_Words)
+     (Tags : in out All_Tags; Classes : in out All_Classes; Attributes : in out All_Attributes;
+      Type_Codes : in out All_Type_Codes; Link_Kinds : in out All_Link_Kinds;
+      Refnum_Kinds, Measure_Flavours : in out All_Named_Codes; Primitives : in out All_Primitives;
+      Terminals : in out All_Terminals; Rules : in out All_Rules; Enums : in out All_Enums; Pool : in out All_Bytes;
+      Caps : All_Words; Counts : in out All_Words)
    with Export, Convention => C, External_Name => "lw_spark_catalogue";
 
 end Lw.Catalogue;

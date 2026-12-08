@@ -29,24 +29,15 @@ is
    function Informative (O : Object_Row) return Boolean;
 
    procedure Set_Types
-     (Objects : in out Object_Row_Array;
-      Work    : Work_Array;
-      Count   : Big;
-      J       : Join;
-      Words   : Word_Array;
-      Types   : Type_Array)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Count : Big; J : Join; Words : Word_Array;
+      Types : Type_Array)
    with
      Pre => Words'First = 0 and then Types'First = 0 and then Objects'First = 0 and then Work'First = 0
        and then Count in 0 .. Objects'Length
        and then Work'Length = Objects'Length;
 
    procedure Follow_Dco
-     (Objects : in out Object_Row_Array;
-      Work    : Work_Array;
-      Stop    : Big;
-      Key     : U64_Array;
-      Order   : U32_Array;
-      Count   : Big)
+     (Objects : in out Object_Row_Array; Work : Work_Array; Stop : Big; Key : U64_Array; Order : U32_Array; Count : Big)
    with
      Pre => Key'First = 0 and then Order'First = 0 and then Objects'First = 0 and then Work'First = 0
        and then Work'Length = Objects'Length

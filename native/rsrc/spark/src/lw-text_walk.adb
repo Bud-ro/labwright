@@ -62,10 +62,7 @@ package body Lw.Text_Walk is
    end Close_Runs;
 
    procedure Pop_Ended
-     (Work   : in out Text_Work_Array;
-      Runs   : in out Run_Array;
-      Scopes : Text_Scope_Array;
-      S      : in out Text_State;
+     (Work : in out Text_Work_Array; Runs : in out Run_Array; Scopes : Text_Scope_Array; S : in out Text_State;
       At_Row : Big)
    with
      Pre  => Work'First = 0 and then Runs'First = 0 and then Scopes'First = 0 and then S.Depth <= Scopes'Length
@@ -104,10 +101,7 @@ package body Lw.Text_Walk is
    end Open_Object;
 
    procedure Open_List
-     (Rec     : Record_Row;
-      Objects : Object_Row_Array;
-      Scopes  : in out Text_Scope_Array;
-      S       : in out Text_State)
+     (Rec : Record_Row; Objects : Object_Row_Array; Scopes : in out Text_Scope_Array; S : in out Text_State)
    with
      Pre  => S.Depth <= Scopes'Length and then Scopes'First = 0 and then Objects'First = 0
        and then S.Objects <= Objects'Length and then S.Cap.First <= S.Runs,
@@ -202,15 +196,8 @@ package body Lw.Text_Walk is
    with Pre => S.Depth <= Scopes'Length and then Scopes'First = 0;
 
    procedure Bytes_Record
-     (Rec     : Record_Row;
-      At_Row  : Big;
-      O       : U32;
-      Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Work    : in out Text_Work_Array;
-      Found   : in out Found_Array;
-      Scopes  : Text_Scope_Array;
-      S       : in out Text_State)
+     (Rec : Record_Row; At_Row : Big; O : U32; Pool : Byte_Array; Objects : Object_Row_Array;
+      Work : in out Text_Work_Array; Found : in out Found_Array; Scopes : Text_Scope_Array; S : in out Text_State)
    with
      Pre  => Work'First = 0 and then Objects'First = 0 and then Found'First = 0 and then Pool'First = 0
        and then Scopes'First = 0 and then S.Objects <= Work'Length and then S.Objects <= Objects'Length
@@ -261,14 +248,8 @@ package body Lw.Text_Walk is
    end Bytes_Record;
 
    procedure Step
-     (Rec     : Record_Row;
-      At_Row  : Big;
-      Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Work    : in out Text_Work_Array;
-      Found   : in out Found_Array;
-      Scopes  : in out Text_Scope_Array;
-      S       : in out Text_State)
+     (Rec : Record_Row; At_Row : Big; Pool : Byte_Array; Objects : Object_Row_Array; Work : in out Text_Work_Array;
+      Found : in out Found_Array; Scopes : in out Text_Scope_Array; S : in out Text_State)
    with
      Pre  => Work'First = 0 and then Objects'First = 0 and then Found'First = 0 and then Pool'First = 0
        and then Scopes'First = 0 and then Work'Length = Objects'Length and then S.Objects <= Objects'Length
@@ -295,16 +276,9 @@ package body Lw.Text_Walk is
    end Step;
 
    procedure Walk_Heap
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      First   : U32;
-      Count   : U32;
-      Objects : Object_Row_Array;
-      Work    : in out Text_Work_Array;
-      Found   : in out Found_Array;
-      Runs    : in out Run_Array;
-      Scopes  : in out Text_Scope_Array;
-      S       : in out Text_State)
+     (Records : Record_Array; Pool : Byte_Array; First, Count : U32; Objects : Object_Row_Array;
+      Work : in out Text_Work_Array; Found : in out Found_Array; Runs : in out Run_Array;
+      Scopes : in out Text_Scope_Array; S : in out Text_State)
    is
       Last : constant Big := Big (First) + Big (Count);
    begin

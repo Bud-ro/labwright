@@ -36,24 +36,10 @@ package body Lw.Edit_Order is
    end Owner_Of;
 
    procedure Check
-     (Sections    : Section_Array;
-      Deviations  : Deviation_Array;
-      Type_Rows   : Type_Array;
-      Word_Rows   : Word_Array;
-      Text_Rows   : Text_Array;
-      Pools       : Pool_Array;
-      Maps        : Map_Array;
-      Entry_Rows  : Entry_Array;
-      Heap_Types  : Heap_Types_Array;
-      Pool        : Byte_Array;
-      Store       : Byte_Array;
-      Where       : Region_Map;
-      Owned       : in out Byte_Array;
-      Type_Dev    : in out U32_Array;
-      Earlier     : Boolean;
-      Earlier_Why : Refusal;
-      Refused     : out Boolean;
-      Why         : out Refusal)
+     (Sections : Section_Array; Deviations : Deviation_Array; Type_Rows : Type_Array; Word_Rows : Word_Array;
+      Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array; Pool, Store : Byte_Array; Where : Region_Map; Owned : in out Byte_Array;
+      Type_Dev : in out U32_Array; Earlier : Boolean; Earlier_Why : Refusal; Refused : out Boolean; Why : out Refusal)
    is
       Stage    : constant Phase := Phase_Of (Earlier_Why);
       Own_Row  : Big := -1;

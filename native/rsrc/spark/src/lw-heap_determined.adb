@@ -54,20 +54,8 @@ package body Lw.Heap_Determined is
    end Upto_Determined;
 
    procedure Heap_Determined
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B1         : Byte_Array;
-      Base1      : Big;
-      Len1       : Big;
-      B2         : Byte_Array;
-      Base2      : Big;
-      Len2       : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B1 : Byte_Array; Base1, Len1 : Big; B2 : Byte_Array; Base2, Len2 : Big)
    is
       pragma Unreferenced (Length_Dev, Len1, Len2);
       Body_End : constant Big := Before (Records, First, Items, Last);

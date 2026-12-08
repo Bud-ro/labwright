@@ -44,36 +44,17 @@ is
        and then S.Recording = S'Old.Recording;
 
    procedure Write
-     (L      : Layout;
-      T      : Table_Id;
-      Row    : Big;
-      Image  : Row_Image;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (L : Layout; T : Table_Id; Row : Big; Image : Row_Image; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
    procedure Element
-     (L      : Layout;
-      Child  : Table_Id;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (L : Layout; Child : Table_Id; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;

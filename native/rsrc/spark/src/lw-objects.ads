@@ -10,24 +10,11 @@ package Lw.Objects with
 is
 
    procedure Compute
-     (Sections     : Section_Array;
-      Heaps        : Heap_Array;
-      Records      : Record_Array;
-      Pool         : Byte_Array;
-      Words        : Word_Array;
-      Types        : Type_Array;
-      Pools        : Pool_Array;
-      Heap_Types   : Heap_Types_Array;
-      Classes      : Class_Row_Array;
-      Objects      : in out Object_Row_Array;
-      Work         : in out Work_Array;
-      Refs         : in out Reference_Row_Array;
-      Scopes       : in out Scope_Array;
-      Key          : in out U64_Array;
-      Order        : in out U32_Array;
-      Object_Count : out Big;
-      Ref_Count    : out Big;
-      Ok           : out Boolean)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array; Words : Word_Array;
+      Types : Type_Array; Pools : Pool_Array; Heap_Types : Heap_Types_Array; Classes : Class_Row_Array;
+      Objects : in out Object_Row_Array; Work : in out Work_Array; Refs : in out Reference_Row_Array;
+      Scopes : in out Scope_Array; Key : in out U64_Array; Order : in out U32_Array; Object_Count, Ref_Count : out Big;
+      Ok : out Boolean)
    with
      Pre  => Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0 and then Words'First = 0
        and then Types'First = 0 and then Pools'First = 0 and then Heap_Types'First = 0 and then Classes'First = 0

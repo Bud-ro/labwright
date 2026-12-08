@@ -34,60 +34,23 @@ is
      Export, Convention => C, External_Name => "lw_spark_graph_scratch_sizes";
 
    procedure Structures
-     (Counts     : Count_Slots;
-      Sections   : All_Sections;
-      Heaps      : All_Heaps;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Facts      : in out All_Facts;
-      Ref_Rows   : in out All_Words;
-      Scopes     : in out All_Graph_Scopes;
-      Key        : in out All_Keys;
-      Order      : in out All_Words;
-      Frame_List : in out All_Words;
-      Sel        : in out All_Selectors;
-      Strings    : in out All_Pool_Strings;
-      Frame_Of   : in out All_Words;
-      Structs    : in out All_Structures;
-      Frames     : in out All_Frames;
-      Ranges     : in out All_Ranges;
-      Made       : in out Count_Slots;
-      State      : out U32)
+     (Counts : Count_Slots; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Facts : in out All_Facts; Ref_Rows : in out All_Words;
+      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Frame_List : in out All_Words;
+      Sel : in out All_Selectors; Strings : in out All_Pool_Strings; Frame_Of : in out All_Words;
+      Structs : in out All_Structures; Frames : in out All_Frames; Ranges : in out All_Ranges;
+      Made : in out Count_Slots; State : out U32)
    with Export, Convention => C, External_Name => "lw_spark_structures";
 
    procedure Constants
-     (Counts     : Count_Slots;
-      Caps       : Count_Slots;
-      Sections   : All_Sections;
-      Heaps      : All_Heaps;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Type_Rows  : All_Types;
-      Word_Rows  : All_Word_Rows;
-      Pools      : All_Pools;
-      Facts      : in out All_Facts;
-      Ref_Rows   : in out All_Words;
-      Scopes     : in out All_Graph_Scopes;
-      Key        : in out All_Keys;
-      Order      : in out All_Words;
-      Controls   : in out All_Controls;
-      Items      : in out All_Text_Rows;
-      Typed      : in out All_Words;
-      Elements   : in out All_Constants;
-      Dims       : in out All_Word_Rows;
-      Parts      : in out All_Text_Rows;
-      Rows       : in out All_Constants;
-      Dims_Out   : in out All_Word_Rows;
-      Parts_Out  : in out All_Text_Rows;
-      Prefix     : All_Text_Rows;
-      Texts_Out  : in out All_Text_Rows;
-      Paths_Of   : in out All_Node_Paths;
-      Made       : in out Count_Slots;
-      State      : out U32)
+     (Counts, Caps : Count_Slots; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
+      Pools : All_Pools; Facts : in out All_Facts; Ref_Rows : in out All_Words; Scopes : in out All_Graph_Scopes;
+      Key : in out All_Keys; Order : in out All_Words; Controls : in out All_Controls; Items : in out All_Text_Rows;
+      Typed : in out All_Words; Elements : in out All_Constants; Dims : in out All_Word_Rows;
+      Parts : in out All_Text_Rows; Rows : in out All_Constants; Dims_Out : in out All_Word_Rows;
+      Parts_Out : in out All_Text_Rows; Prefix : All_Text_Rows; Texts_Out : in out All_Text_Rows;
+      Paths_Of : in out All_Node_Paths; Made : in out Count_Slots; State : out U32)
    with Export, Convention => C, External_Name => "lw_spark_constants";
 
 end Lw.Graph_Calls;

@@ -52,30 +52,17 @@ is
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room;
 
    procedure Read
-     (L      : Layout;
-      T      : Table_Id;
-      Pool   : Byte_Array;
-      R      : in out Reader;
-      Image  : in out Row_Image;
-      Words  : in out Word_Array;
-      Texts  : in out Text_Array;
-      Store  : in out Byte_Array;
-      Where  : in out Region_Map;
-      F      : in out Fill)
+     (L : Layout; T : Table_Id; Pool : Byte_Array; R : in out Reader; Image : in out Row_Image;
+      Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map;
+      F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then Fits_Out (Words, Texts, F)
        and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len;
 
    procedure Add
-     (Child : Table_Id;
-      Elem  : Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill;
-      R     : in out Reader)
+     (Child : Table_Id; Elem : Row_Image; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; R : in out Reader)
    with
      Pre  => Fits_Out (Words, Texts, F),
      Post => Fits_Out (Words, Texts, F)

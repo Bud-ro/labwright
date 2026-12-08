@@ -76,17 +76,8 @@ is
      Subprogram_Variant => (Decreases => I);
 
    procedure Encoded_Len
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B          : Byte_Array;
-      Base       : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B : Byte_Array; Base, Len : Big)
    with
      Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then B'First = 0
        and then Heap_Encodes (Records, First, Last, Items, Pool, Has_Length, Length_Dev, Tail, B, Base, Len),
@@ -111,15 +102,8 @@ is
            when others => True));
 
    function Writable
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      Len        : Big) return Boolean
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; Len : Big) return Boolean
    is
      (Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then First >= 0
        and then Last in First .. Records'Length and then Len in Length_Word .. U32_Last
@@ -153,17 +137,8 @@ is
      Subprogram_Variant => (Decreases => I);
 
    procedure Encodes_Writable
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B          : Byte_Array;
-      Base       : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B : Byte_Array; Base, Len : Big)
    with
      Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then B'First = 0
        and then Heap_Encodes (Records, First, Last, Items, Pool, Has_Length, Length_Dev, Tail, B, Base, Len),

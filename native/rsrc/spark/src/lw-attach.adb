@@ -28,15 +28,8 @@ package body Lw.Attach is
      (Of_Class (Code, Terminal_Holder) or else Of_Class (Code, Panel_Terminal));
 
    procedure Claim_Children
-     (Objects     : Object_Row_Array;
-      Facts       : Facts_Array;
-      Ref_Rows    : U32_Array;
-      References  : Reference_Row_Array;
-      Key         : U64_Array;
-      Order       : U32_Array;
-      T           : Big;
-      Terminal_Of : in out U32_Array;
-      Dco_Of      : in out U32_Array)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; T : Big; Terminal_Of, Dco_Of : in out U32_Array)
    with
      Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, T)
        and then Terminal_Of'First = 0 and then Terminal_Of'Length = Objects'Length and then Dco_Of'First = 0
@@ -63,14 +56,8 @@ package body Lw.Attach is
    end Claim_Children;
 
    procedure Build
-     (Objects     : Object_Row_Array;
-      Facts       : Facts_Array;
-      Ref_Rows    : U32_Array;
-      References  : Reference_Row_Array;
-      Key         : U64_Array;
-      Order       : U32_Array;
-      Terminal_Of : out U32_Array;
-      Dco_Of      : out U32_Array)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; Terminal_Of, Dco_Of : out U32_Array)
    is
    begin
       Terminal_Of := [others => None];

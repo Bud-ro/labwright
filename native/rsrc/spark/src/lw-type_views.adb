@@ -62,13 +62,8 @@ package body Lw.Type_Views is
       and then Code_Of (All_Types, Members (Members'First + 2).Type_Of) = Code_Value (String_Code));
 
    procedure Build
-     (All_Types   : Type_Array;
-      Words       : Word_Array;
-      Pools       : Pool_Array;
-      Views       : in out Type_View_Row_Array;
-      Members     : in out Type_Member_Row_Array;
-      Member_Made : out Length;
-      Ok          : out Boolean)
+     (All_Types : Type_Array; Words : Word_Array; Pools : Pool_Array; Views : in out Type_View_Row_Array;
+      Members : in out Type_Member_Row_Array; Member_Made : out Length; Ok : out Boolean)
    is
       R     : Big;
       T     : Type_Row;

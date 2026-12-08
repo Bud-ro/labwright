@@ -26,28 +26,11 @@ package body Lw.Draw_Paint is
                   Wire_Object_Phase, Solid_Phase, Label_Phase);
 
    procedure Paint
-     (Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Attach_Of  : U32_Array;
-      Predates   : Boolean;
-      Wires      : Wire_Row_Array;
-      Ends       : Wire_End_Row_Array;
-      Visible    : Flag_Array;
-      Wire_Of    : U32_Array;
-      Slots      : in out Draw_Slot_Array;
-      Square     : in out Meeting_Array;
-      Rows_A     : in out U32_Array;
-      Order_A    : in out U32_Array;
-      Rows_B     : in out U32_Array;
-      Sort_Key   : in out U64_Array;
-      Draws      : in out Draw_Row_Array;
-      Made       : out Length;
-      Ok         : out Boolean)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order, Attach_Of : U32_Array; Predates : Boolean;
+      Wires : Wire_Row_Array; Ends : Wire_End_Row_Array; Visible : Flag_Array; Wire_Of : U32_Array;
+      Slots : in out Draw_Slot_Array; Square : in out Meeting_Array; Rows_A, Order_A, Rows_B : in out U32_Array;
+      Sort_Key : in out U64_Array; Draws : in out Draw_Row_Array; Made : out Length; Ok : out Boolean)
    is
       N_Depth : Length;
 

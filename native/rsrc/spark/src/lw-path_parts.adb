@@ -10,11 +10,7 @@ package body Lw.Path_Parts is
    with Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, 2);
 
    procedure Decode
-     (Pool  : Byte_Array;
-      S     : Span;
-      Parts : in out Text_Array;
-      P     : in out Part_State;
-      Base  : out Path_Base)
+     (Pool : Byte_Array; S : Span; Parts : in out Text_Array; P : in out Part_State; Base : out Path_Base)
    is
       At_Offset : constant Big := Big (S.First);
       Len       : constant Big := Big (S.Len);

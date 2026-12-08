@@ -32,26 +32,11 @@ is
    end record;
 
    procedure Decode
-     (Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Base       : Length;
-      Section    : U32;
-      M          : Map_Context;
-      Entries    : Entry_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Steps      : in out Step_Count;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Row        : out Big;
-      Stop_At    : out Big;
-      Result     : out Outcome)
+     (Data, Pool : Byte_Array; Base : Length; Section : U32; M : Map_Context; Entries : Entry_Array;
+      Types : in out Type_Array; Words : in out Word_Array; Texts : in out Text_Array;
+      Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables;
+      Steps : in out Step_Count; Store : in out Byte_Array; Where : in out Region_Map; Row, Stop_At : out Big;
+      Result : out Outcome)
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Entries'First = 0 and then Types'First = 0
        and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0
@@ -61,14 +46,8 @@ is
        and then Stop_At <= Data'Length;
 
    procedure Encode
-     (Row    : Big;
-      Pool   : Byte_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Row : Big; Pool, Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Marks'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;

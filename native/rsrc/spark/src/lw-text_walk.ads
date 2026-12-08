@@ -33,11 +33,7 @@ is
    end record;
 
    function Fits
-     (S      : Text_State;
-      Objects : Object_Row_Array;
-      Work   : Text_Work_Array;
-      Found  : Found_Array;
-      Runs   : Run_Array;
+     (S : Text_State; Objects : Object_Row_Array; Work : Text_Work_Array; Found : Found_Array; Runs : Run_Array;
       Scopes : Text_Scope_Array) return Boolean
    is (Objects'First = 0 and then Work'First = 0 and then Found'First = 0 and then Runs'First = 0
        and then Scopes'First = 0 and then Work'Length = Objects'Length and then S.Objects <= Objects'Length
@@ -45,16 +41,9 @@ is
        and then S.Cap.First <= S.Runs);
 
    procedure Walk_Heap
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      First   : U32;
-      Count   : U32;
-      Objects : Object_Row_Array;
-      Work    : in out Text_Work_Array;
-      Found   : in out Found_Array;
-      Runs    : in out Run_Array;
-      Scopes  : in out Text_Scope_Array;
-      S       : in out Text_State)
+     (Records : Record_Array; Pool : Byte_Array; First, Count : U32; Objects : Object_Row_Array;
+      Work : in out Text_Work_Array; Found : in out Found_Array; Runs : in out Run_Array;
+      Scopes : in out Text_Scope_Array; S : in out Text_State)
    with
      Pre  => Records'First = 0 and then Fits (S, Objects, Work, Found, Runs, Scopes) and then Pool'First = 0,
      Post => Fits (S, Objects, Work, Found, Runs, Scopes);

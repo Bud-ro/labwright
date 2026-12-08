@@ -170,15 +170,8 @@ package body Lw.Icon_Edits is
    end Add_Word;
 
    procedure Class
-     (Data       : Byte_Array;
-      Base       : Length;
-      R          : in out Cursor;
-      Texts      : in out Text_Array;
-      Text_Count : in out Length;
-      Image      : in out Row_Image;
-      T          : Table_Id;
-      Slot       : Natural;
-      Data_End   : out Big)
+     (Data : Byte_Array; Base : Length; R : in out Cursor; Texts : in out Text_Array; Text_Count : in out Length;
+      Image : in out Row_Image; T : Table_Id; Slot : Natural; Data_End : out Big)
    with
      Pre  => Valid (Data, R) and then Data'Length <= U32_Last - Base and then Texts'First = 0
        and then Text_Count <= Texts'Length and then Slot <= Natural'Last - Version_Halves,
@@ -279,14 +272,8 @@ package body Lw.Icon_Edits is
    end Picture;
 
    procedure Layer
-     (Data       : Byte_Array;
-      Base       : Length;
-      R          : in out Cursor;
-      Texts      : in out Text_Array;
-      Text_Count : in out Length;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Room       : in out Boolean)
+     (Data : Byte_Array; Base : Length; R : in out Cursor; Texts : in out Text_Array; Text_Count : in out Length;
+      Store : in out Byte_Array; Where : in out Region_Map; Room : in out Boolean)
    with
      Pre  => Valid (Data, R) and then Data'Length <= U32_Last - Base and then Texts'First = 0
        and then Text_Count <= Texts'Length,
@@ -357,19 +344,9 @@ package body Lw.Icon_Edits is
    end Version_End;
 
    procedure Frame_Rows
-     (Data       : Byte_Array;
-      Base       : Length;
-      From       : Big;
-      To         : Big;
-      Words      : in out Word_Array;
-      Word_Count : in out Length;
-      Texts      : in out Text_Array;
-      Text_Count : in out Length;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Image      : out Row_Image;
-      Framed     : out Boolean;
-      Room       : out Boolean)
+     (Data : Byte_Array; Base : Length; From, To : Big; Words : in out Word_Array; Word_Count : in out Length;
+      Texts : in out Text_Array; Text_Count : in out Length; Store : in out Byte_Array; Where : in out Region_Map;
+      Image : out Row_Image; Framed, Room : out Boolean)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then From in 0 .. To
        and then To <= Data'Length and then Data'Length <= U32_Last - Base and then Word_Count <= Words'Length
@@ -476,19 +453,9 @@ package body Lw.Icon_Edits is
    end Frame_Rows;
 
    procedure Frame
-     (Data       : Byte_Array;
-      Base       : Length;
-      From       : Big;
-      To         : Big;
-      Words      : in out Word_Array;
-      Word_Count : in out Length;
-      Texts      : in out Text_Array;
-      Text_Count : in out Length;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Row        : out Big;
-      Framed     : out Boolean;
-      Room       : out Boolean)
+     (Data : Byte_Array; Base : Length; From, To : Big; Words : in out Word_Array; Word_Count : in out Length;
+      Texts : in out Text_Array; Text_Count : in out Length; Store : in out Byte_Array; Where : in out Region_Map;
+      Row : out Big; Framed, Room : out Boolean)
    is
       Words_0  : constant Length := Word_Count;
       Texts_0  : constant Length := Text_Count;
@@ -558,14 +525,8 @@ package body Lw.Icon_Edits is
    end Put_Texts;
 
    procedure Put_Class
-     (Target    : in out Byte_Array;
-      S         : in out Sink;
-      Pool      : Byte_Array;
-      Texts     : Text_Array;
-      Image     : Row_Image;
-      T         : Table_Id;
-      Slot      : Natural;
-      Length_At : out Big)
+     (Target : in out Byte_Array; S : in out Sink; Pool : Byte_Array; Texts : Text_Array; Image : Row_Image;
+      T : Table_Id; Slot : Natural; Length_At : out Big)
    with
      Pre  => Pool'First = 0 and then Texts'First = 0 and then S.Pos in 0 .. Pos_Cap
        and then Slot <= Natural'Last - Version_Halves,
@@ -609,15 +570,8 @@ package body Lw.Icon_Edits is
    end Put_Class;
 
    procedure Put_Layer
-     (Row    : Big;
-      Pool   : Byte_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Row : Big; Pool : Byte_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map; Base : Big;
+      Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -683,16 +637,8 @@ package body Lw.Icon_Edits is
    end Put_Layer;
 
    procedure Encode
-     (Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    is
       Start     : constant Big := S.Pos;
       Image     : Row_Image;

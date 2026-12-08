@@ -77,14 +77,8 @@ package body Lw.Graph_Context is
    end Fill_Refs;
 
    procedure Scan_Kind
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Pool     : Byte_Array;
-      Objects  : Object_Row_Array;
-      Facts    : in out Facts_Array;
-      Scopes   : in out Graph_Scope_Array;
-      S        : in out Scan_State)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
+      Objects : Object_Row_Array; Facts : in out Facts_Array; Scopes : in out Graph_Scope_Array; S : in out Scan_State)
    with
      Pre  => Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0 and then Objects'First = 0
        and then Facts'First = 0 and then Facts'Length = Objects'Length
@@ -113,18 +107,10 @@ package body Lw.Graph_Context is
    end Scan_Kind;
 
    procedure Build
-     (Sections   : Section_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      References : Reference_Row_Array;
-      Facts      : out Facts_Array;
-      Ref_Rows   : in out U32_Array;
-      Scopes     : in out Graph_Scope_Array;
-      Key        : in out U64_Array;
-      Order      : in out U32_Array;
-      Ok         : out Boolean)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
+      Objects : Object_Row_Array; References : Reference_Row_Array; Facts : out Facts_Array;
+      Ref_Rows : in out U32_Array; Scopes : in out Graph_Scope_Array; Key : in out U64_Array; Order : in out U32_Array;
+      Ok : out Boolean)
    is
       S : Scan_State := (Next => 0, Depth => 0, Capture => None, Indexed => None, Kind => Diagram, Ranges => 0,
                             Failed => False);

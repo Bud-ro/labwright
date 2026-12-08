@@ -23,31 +23,13 @@ is
                   and then not Has (Records (Big (Scopes (D))).Form, Unclosed)));
 
    function Framed
-     (Records    : Record_Array;
-      First      : Big;
-      Count      : Big;
-      Items      : Item_Array;
-      Item_Count : Big;
-      Pool       : Byte_Array;
-      Pool_Len   : Big;
-      Scopes     : U32_Array;
-      Depth      : Big;
-      Content    : Byte_Array;
-      P          : Big)
+     (Records : Record_Array; First, Count : Big; Items : Item_Array; Item_Count : Big; Pool : Byte_Array;
+      Pool_Len : Big; Scopes : U32_Array; Depth : Big; Content : Byte_Array; P : Big)
       return Boolean;
 
    procedure Framed_Bounds
-     (Records    : Record_Array;
-      First      : Big;
-      Count      : Big;
-      Items      : Item_Array;
-      Item_Count : Big;
-      Pool       : Byte_Array;
-      Pool_Len   : Big;
-      Scopes     : U32_Array;
-      Depth      : Big;
-      Content    : Byte_Array;
-      P          : Big)
+     (Records : Record_Array; First, Count : Big; Items : Item_Array; Item_Count : Big; Pool : Byte_Array;
+      Pool_Len : Big; Scopes : U32_Array; Depth : Big; Content : Byte_Array; P : Big)
    with
      Pre  => Records'First = 0 and then Scopes'First = 0
        and then Framed (Records, First, Count, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P),
@@ -60,14 +42,8 @@ is
                    and then not Has (Records (Big (Scopes (Depth - 1))).Form, Unclosed));
 
    procedure Framed_Start
-     (Records    : Record_Array;
-      First      : Big;
-      Items      : Item_Array;
-      Item_Count : Big;
-      Pool       : Byte_Array;
-      Pool_Len   : Big;
-      Scopes     : U32_Array;
-      Content    : Byte_Array)
+     (Records : Record_Array; First : Big; Items : Item_Array; Item_Count : Big; Pool : Byte_Array; Pool_Len : Big;
+      Scopes : U32_Array; Content : Byte_Array)
    with
      Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Scopes'First = 0
        and then Content'First = 0 and then First in 0 .. Records'Length and then First <= Max_Rows
@@ -76,21 +52,8 @@ is
      Post => Framed (Records, First, First, Items, Item_Count, Pool, Pool_Len, Scopes, 0, Content, Length_Word);
 
    procedure Framed_Finish
-     (Records    : Record_Array;
-      First      : Big;
-      Count      : Big;
-      I0         : Item_Array;
-      Items      : Item_Array;
-      Item_Count : Big;
-      P0         : Byte_Array;
-      Pool       : Byte_Array;
-      PL0        : Big;
-      Scopes     : U32_Array;
-      Content    : Byte_Array;
-      P          : Big;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span)
+     (Records : Record_Array; First, Count : Big; I0, Items : Item_Array; Item_Count : Big; P0, Pool : Byte_Array;
+      PL0 : Big; Scopes : U32_Array; Content : Byte_Array; P : Big; Has_Length : Boolean; Length_Dev, Tail : Span)
    with
      Pre  => Records'First = 0 and then I0'First = 0 and then Items'First = 0 and then P0'First = 0
        and then Pool'First = 0 and then Content'First = 0
@@ -104,21 +67,8 @@ is
      Post => Heap_Encodes (Records, First, Count, Items, Pool, Has_Length, Length_Dev, Tail, Content, 0, Content'Length);
 
    procedure After_Close
-     (R0         : Record_Array;
-      Records    : Record_Array;
-      First      : Big;
-      Count      : Big;
-      I0         : Item_Array;
-      Items      : Item_Array;
-      Item_Count : Big;
-      P0         : Byte_Array;
-      Pool       : Byte_Array;
-      Pool_Len   : Big;
-      S0         : U32_Array;
-      Scopes     : U32_Array;
-      Depth      : Big;
-      Content    : Byte_Array;
-      P          : Big)
+     (R0, Records : Record_Array; First, Count : Big; I0, Items : Item_Array; Item_Count : Big; P0, Pool : Byte_Array;
+      Pool_Len : Big; S0, Scopes : U32_Array; Depth : Big; Content : Byte_Array; P : Big)
    with
      Pre  => R0'First = 0 and then Records'First = 0 and then I0'First = 0 and then Items'First = 0
        and then P0'First = 0 and then Pool'First = 0 and then S0'First = 0 and then Scopes'First = 0
@@ -134,25 +84,9 @@ is
      Post => Framed (Records, First, Count, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P + Pair_Len);
 
    procedure After_Append
-     (R0         : Record_Array;
-      Records    : Record_Array;
-      First      : Big;
-      Count      : Big;
-      I0         : Item_Array;
-      Items      : Item_Array;
-      IC0        : Big;
-      Item_Count : Big;
-      P0         : Byte_Array;
-      Pool       : Byte_Array;
-      PL0        : Big;
-      Pool_Len   : Big;
-      S0         : U32_Array;
-      Scopes     : U32_Array;
-      D0         : Big;
-      Depth      : Big;
-      Content    : Byte_Array;
-      P          : Big;
-      Advance    : Big)
+     (R0, Records : Record_Array; First, Count : Big; I0, Items : Item_Array; IC0, Item_Count : Big;
+      P0, Pool : Byte_Array; PL0, Pool_Len : Big; S0, Scopes : U32_Array; D0, Depth : Big; Content : Byte_Array;
+      P, Advance : Big)
    with
      Pre  => R0'First = 0 and then Records'First = 0 and then I0'First = 0 and then Items'First = 0
        and then P0'First = 0 and then Pool'First = 0 and then S0'First = 0 and then Scopes'First = 0
@@ -178,23 +112,8 @@ is
      Post => Framed (Records, First, Count + 1, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P + Advance);
 
    procedure After_Stop
-     (R0         : Record_Array;
-      Records    : Record_Array;
-      First      : Big;
-      Count      : Big;
-      I0         : Item_Array;
-      Items      : Item_Array;
-      IC0        : Big;
-      Item_Count : Big;
-      P0         : Byte_Array;
-      Pool       : Byte_Array;
-      PL0        : Big;
-      Pool_Len   : Big;
-      S0         : U32_Array;
-      Scopes     : U32_Array;
-      Depth      : Big;
-      Content    : Byte_Array;
-      P          : Big)
+     (R0, Records : Record_Array; First, Count : Big; I0, Items : Item_Array; IC0, Item_Count : Big;
+      P0, Pool : Byte_Array; PL0, Pool_Len : Big; S0, Scopes : U32_Array; Depth : Big; Content : Byte_Array; P : Big)
    with
      Pre  => R0'First = 0 and then Records'First = 0 and then I0'First = 0 and then Items'First = 0
        and then P0'First = 0 and then Pool'First = 0 and then S0'First = 0 and then Scopes'First = 0
@@ -205,18 +124,8 @@ is
      Post => Framed (Records, First, Count, Items, Item_Count, Pool, Pool_Len, Scopes, Depth, Content, P);
 
    procedure After_Unclose
-     (R0         : Record_Array;
-      Records    : Record_Array;
-      First      : Big;
-      Count      : Big;
-      Items      : Item_Array;
-      Item_Count : Big;
-      Pool       : Byte_Array;
-      Pool_Len   : Big;
-      Scopes     : U32_Array;
-      Depth      : Big;
-      Content    : Byte_Array;
-      P          : Big)
+     (R0, Records : Record_Array; First, Count : Big; Items : Item_Array; Item_Count : Big; Pool : Byte_Array;
+      Pool_Len : Big; Scopes : U32_Array; Depth : Big; Content : Byte_Array; P : Big)
    with
      Pre  => R0'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
        and then Scopes'First = 0 and then Content'First = 0 and then Depth in 0 .. Scopes'Length - 1

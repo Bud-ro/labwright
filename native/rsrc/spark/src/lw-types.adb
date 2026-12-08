@@ -75,16 +75,8 @@ package body Lw.Types is
    end Add_Word;
 
    procedure Pascals
-     (Data   : Byte_Array;
-      Base   : Big;
-      First  : Big;
-      Count  : Big;
-      Finish : Big;
-      Texts  : in out Text_Array;
-      Counts : in out Tables;
-      After  : out Big;
-      Fault  : out Boolean;
-      State  : in out Status)
+     (Data : Byte_Array; Base, First, Count, Finish : Big; Texts : in out Text_Array; Counts : in out Tables;
+      After : out Big; Fault : out Boolean; State : in out Status)
    with
      Pre  => Data'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
        and then Data'Length <= U32_Last - Base and then First >= 0
@@ -193,14 +185,8 @@ package body Lw.Types is
    end Class_Block_Len;
 
    procedure Class_Name
-     (Data     : Byte_Array;
-      Base     : Big;
-      From     : Big;
-      Upto     : Big;
-      Texts    : in out Text_Array;
-      Counts   : in out Tables;
-      Consumed : out Big;
-      State    : in out Status)
+     (Data : Byte_Array; Base, From, Upto : Big; Texts : in out Text_Array; Counts : in out Tables; Consumed : out Big;
+      State : in out Status)
    with
      Pre  => Data'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
        and then Data'Length <= U32_Last - Base and then From >= 0
@@ -260,16 +246,8 @@ package body Lw.Types is
    end Trailer_Width;
 
    procedure Function_Trailer
-     (Data    : Byte_Array;
-      From    : Big;
-      Upto    : Big;
-      N       : Big;
-      Words   : in out Word_Array;
-      Counts  : in out Tables;
-      Flags   : out U32;
-      Pattern : out U32;
-      Width   : out Big;
-      State   : in out Status)
+     (Data : Byte_Array; From, Upto, N : Big; Words : in out Word_Array; Counts : in out Tables;
+      Flags, Pattern : out U32; Width : out Big; State : in out Status)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then From >= 0 and then Upto in From .. Data'Length
        and then N in 0 .. U32_Last and then Counts.Word_Count <= Words'Length,
@@ -345,16 +323,8 @@ package body Lw.Types is
    end Control_Parts;
 
    procedure Refnum_Tail
-     (Data   : Byte_Array;
-      Base   : Big;
-      Kind   : U32;
-      From   : Big;
-      Upto   : Big;
-      Words  : in out Word_Array;
-      Texts  : in out Text_Array;
-      Counts : in out Tables;
-      Read   : out Boolean;
-      State  : in out Status)
+     (Data : Byte_Array; Base : Big; Kind : U32; From, Upto : Big; Words : in out Word_Array; Texts : in out Text_Array;
+      Counts : in out Tables; Read : out Boolean; State : in out Status)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
        and then Data'Length <= U32_Last - Base and then From >= 0 and then Upto in From .. Data'Length
@@ -432,14 +402,8 @@ package body Lw.Types is
    end Refnum_Tail;
 
    procedure Indices
-     (Data   : Byte_Array;
-      At_Offset : Big;
-      Finish : Big;
-      Words  : in out Word_Array;
-      Counts : in out Tables;
-      After  : out Big;
-      Fault  : out Boolean;
-      State  : in out Status)
+     (Data : Byte_Array; At_Offset, Finish : Big; Words : in out Word_Array; Counts : in out Tables; After : out Big;
+      Fault : out Boolean; State : in out Status)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then At_Offset >= 0 and then Finish in 0 .. Data'Length
        and then Counts.Word_Count <= Words'Length,
@@ -473,14 +437,7 @@ package body Lw.Types is
    end Indices;
 
    procedure Label_Start
-     (Data      : Byte_Array;
-      Finish    : Big;
-      Body_End  : Big;
-      Whole     : Boolean;
-      Labelled  : Boolean;
-      Start     : out Big;
-      Found     : out Boolean;
-      Fault     : out Boolean)
+     (Data : Byte_Array; Finish, Body_End : Big; Whole, Labelled : Boolean; Start : out Big; Found, Fault : out Boolean)
    with
      Pre  => Data'First = 0 and then Body_End >= 0 and then Finish in 0 .. Data'Length,
      Post => (if Found and then not Fault then
@@ -519,21 +476,9 @@ package body Lw.Types is
    end Label_Start;
 
    procedure Shape_Body
-     (Data      : Byte_Array;
-      Base      : Big;
-      Props     : Properties;
-      S         : Shape;
-      At_Offset : Big;
-      Finish    : Big;
-      Words     : in out Word_Array;
-      Texts     : in out Text_Array;
-      Counts    : in out Tables;
-      Row       : in out Type_Row;
-      Body_End  : out Big;
-      Base_At   : out Big;
-      Done      : out Boolean;
-      Stop      : out Big;
-      State     : in out Status)
+     (Data : Byte_Array; Base : Big; Props : Properties; S : Shape; At_Offset, Finish : Big; Words : in out Word_Array;
+      Texts : in out Text_Array; Counts : in out Tables; Row : in out Type_Row; Body_End, Base_At : out Big;
+      Done : out Boolean; Stop : out Big; State : in out Status)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Base in 0 .. U32_Last
        and then Data'Length <= U32_Last - Base and then At_Offset >= 0
@@ -720,23 +665,10 @@ package body Lw.Types is
    end Shape_Body;
 
    procedure Descriptor
-     (Data       : Byte_Array;
-      Base       : Big;
-      Props      : Properties;
-      At_Offset  : Big;
-      Finish     : Big;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Row_Index  : out Big;
-      Fault      : out Boolean;
-      Stop       : out Big;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Props : Properties; At_Offset, Finish : Big; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables; Row_Index : out Big; Fault : out Boolean;
+      Stop : out Big; State : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -783,21 +715,10 @@ package body Lw.Types is
       S := Shape_Of (Code);
       Labelled := (Flags and Label_Flag) /= 0;
       Row :=
-        (Code        => Code,
-         Flags       => Flags and not Label_Flag,
-         Shape       => Lw.Types.Code (S),
-         Has_Label   => (if Labelled then 1 else 0),
-         Label       => Empty,
-         A           => 0,
-         B           => 0,
-         C           => 0,
-         Words_First => U32 (Counts.Word_Count),
-         Words_Count => 0,
-         Texts_First => U32 (Counts.Text_Count),
-         Texts_Count => 0,
-         Extra_First => 0,
-         Extra_Count => 0,
-         Rest        => Empty);
+        (Code => Code, Flags => Flags and not Label_Flag, Shape => Lw.Types.Code (S),
+         Has_Label => (if Labelled then 1 else 0), Label => Empty, A => 0, B => 0, C => 0,
+         Words_First => U32 (Counts.Word_Count), Words_Count => 0, Texts_First => U32 (Counts.Text_Count),
+         Texts_Count => 0, Extra_First => 0, Extra_Count => 0, Rest => Empty);
       First := At_Offset + Head_Len;
       Rest_At := First;
       Shape_Body (Data, Base, Props, S, At_Offset, Finish, Words, Texts, Counts, Row, Body_End, Base_At, Done, Stop, State);
@@ -872,9 +793,7 @@ package body Lw.Types is
             return;
          end if;
          Deviations (Counts.Deviation_Count) :=
-           (Rule    => Lw.Rules.Code (Type_Length),
-            Table   => Rows.Code (T_Type),
-            Row     => U32 (Row_Index),
+           (Rule => Lw.Rules.Code (Type_Length), Table => Rows.Code (T_Type), Row => U32 (Row_Index),
             Content => Span_Of (Base, At_Offset + Length_At, Index_Len));
          Counts.Deviation_Count := Counts.Deviation_Count + 1;
       end if;
@@ -892,22 +811,10 @@ package body Lw.Types is
    end Descriptor;
 
    procedure Decode_Run
-     (Data       : Byte_Array;
-      Base       : Big;
-      Props      : Properties;
-      Start      : Big;
-      Count      : Big;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Finish     : out Big;
-      Fault      : out Fault_State;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Props : Properties; Start, Count : Big; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables; Finish : out Big; Fault : out Fault_State;
+      State : in out Status)
    is
       Len    : Big;
       Index  : Big;
@@ -950,19 +857,9 @@ package body Lw.Types is
    end Decode_Run;
 
    procedure Decode_Bases
-     (Data       : Byte_Array;
-      Base       : Big;
-      Props      : Properties;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Fault      : out Fault_State;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Props : Properties; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End : in out U32_Array;
+      Counts : in out Tables; Fault : out Fault_State; State : in out Status)
    is
       I      : Big := 0;
       Row    : Big;
@@ -1004,15 +901,8 @@ package body Lw.Types is
    end Decode_Bases;
 
    procedure Decode_Top
-     (Data   : Byte_Array;
-      At_Top : Big;
-      Words  : in out Word_Array;
-      Counts : in out Tables;
-      First  : out Big;
-      Count  : out Big;
-      Finish : out Big;
-      Fault  : out Boolean;
-      State  : in out Status)
+     (Data : Byte_Array; At_Top : Big; Words : in out Word_Array; Counts : in out Tables;
+      First, Count, Finish : out Big; Fault : out Boolean; State : in out Status)
    is
    begin
       First := Counts.Word_Count;
@@ -1040,21 +930,10 @@ package body Lw.Types is
    end Decode_Top;
 
    procedure Decode_Pool
-     (Data       : Byte_Array;
-      Base       : Big;
-      Section    : U32;
-      Form       : Grammar;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Pool       : out Type_Pool_Row;
-      Fault      : out Boolean;
-      State      : in out Status)
+     (Data : Byte_Array; Base : Big; Section : U32; Form : Grammar; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables; Pool : out Type_Pool_Row;
+      Fault : out Boolean; State : in out Status)
    is
       Types_First : constant Big := Counts.Type_Count;
       Count       : Big;
@@ -1089,13 +968,9 @@ package body Lw.Types is
          return;
       end if;
       Pool :=
-        (Section      => Section,
-         Types_First  => U32 (Types_First),
-         Types_Count  => U32 (Count),
-         Nested_Count => U32 (Counts.Type_Count - Types_First - Count),
-         Top_First    => U32 (Top_First),
-         Top_Count    => U32 (Top_Count),
-         Grammar      => Code (Form));
+        (Section => Section, Types_First => U32 (Types_First), Types_Count => U32 (Count),
+         Nested_Count => U32 (Counts.Type_Count - Types_First - Count), Top_First => U32 (Top_First),
+         Top_Count => U32 (Top_Count), Grammar => Code (Form));
    end Decode_Pool;
 
    function Frames_Pool (Data : Byte_Array) return Boolean is

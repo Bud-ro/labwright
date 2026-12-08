@@ -17,18 +17,9 @@ is
    end record;
 
    procedure Build
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Rows       : in out Control_Row_Array;
-      Items      : in out Text_Array;
-      Typed      : in out U32_Array;
-      N          : out Control_Counts)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order : U32_Array; Rows : in out Control_Row_Array;
+      Items : in out Text_Array; Typed : in out U32_Array; N : out Control_Counts)
    with
      Pre  => Records'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0
        and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)

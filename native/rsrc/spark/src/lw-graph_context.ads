@@ -18,18 +18,10 @@ is
      Pre => Versions'First = 0;
 
    procedure Build
-     (Sections   : Section_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      References : Reference_Row_Array;
-      Facts      : out Facts_Array;
-      Ref_Rows   : in out U32_Array;
-      Scopes     : in out Graph_Scope_Array;
-      Key        : in out U64_Array;
-      Order      : in out U32_Array;
-      Ok         : out Boolean)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
+      Objects : Object_Row_Array; References : Reference_Row_Array; Facts : out Facts_Array;
+      Ref_Rows : in out U32_Array; Scopes : in out Graph_Scope_Array; Key : in out U64_Array; Order : in out U32_Array;
+      Ok : out Boolean)
    with
      Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0
        and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Objects'First = 0

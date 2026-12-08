@@ -29,20 +29,11 @@ package body Lw.Catalogue is
         when No_Basis           => Unnamed);
 
    procedure Fill
-     (Tags             : in out All_Tags;
-      Classes          : in out All_Classes;
-      Attributes       : in out All_Attributes;
-      Type_Codes       : in out All_Type_Codes;
-      Link_Kinds       : in out All_Link_Kinds;
-      Refnum_Kinds     : in out All_Named_Codes;
-      Measure_Flavours : in out All_Named_Codes;
-      Primitives       : in out All_Primitives;
-      Terminals        : in out All_Terminals;
-      Rules            : in out All_Rules;
-      Enums            : in out All_Enums;
-      Pool             : in out All_Bytes;
-      Caps             : All_Words;
-      Counts           : in out All_Words)
+     (Tags : in out All_Tags; Classes : in out All_Classes; Attributes : in out All_Attributes;
+      Type_Codes : in out All_Type_Codes; Link_Kinds : in out All_Link_Kinds;
+      Refnum_Kinds, Measure_Flavours : in out All_Named_Codes; Primitives : in out All_Primitives;
+      Terminals : in out All_Terminals; Rules : in out All_Rules; Enums : in out All_Enums; Pool : in out All_Bytes;
+      Caps : All_Words; Counts : in out All_Words)
    is
       Count : array (Catalogue_Table) of Length := [others => 0];
       Used  : Length;

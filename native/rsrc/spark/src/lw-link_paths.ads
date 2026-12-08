@@ -30,12 +30,8 @@ is
        and then Parts'First = 0;
 
    procedure Paths
-     (Links     : Link_Row_Array;
-      Parts     : Link_Part_Row_Array;
-      Pool      : Byte_Array;
-      Out_Paths : in out Link_Path_Row_Array;
-      Texts     : in out Text_Array;
-      Counts    : out Link_Counts)
+     (Links : Link_Row_Array; Parts : Link_Part_Row_Array; Pool : Byte_Array; Out_Paths : in out Link_Path_Row_Array;
+      Texts : in out Text_Array; Counts : out Link_Counts)
    with
      Pre  => Texts'First = 0 and then Links'First = 0 and then Parts'First = 0 and then Out_Paths'First = 0
        and then Pool'First = 0,

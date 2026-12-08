@@ -125,14 +125,8 @@ package body Lw.Declared_Read is
    end Add_Row;
 
    procedure Add
-     (Child : Table_Id;
-      Elem  : Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill;
-      R     : in out Reader)
+     (Child : Table_Id; Elem : Row_Image; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; R : in out Reader)
    is
    begin
       pragma Assert (F.Words <= Words'Length and then F.Texts <= Texts'Length);
@@ -163,12 +157,7 @@ package body Lw.Declared_Read is
    end Element_Size;
 
    procedure Read_Field
-     (Fd     : Field;
-      Ps     : Place_Desc;
-      Pool   : Byte_Array;
-      R      : in out Reader;
-      Image  : in out Row_Image;
-      Tail   : in out Big)
+     (Fd : Field; Ps : Place_Desc; Pool : Byte_Array; R : in out Reader; Image : in out Row_Image; Tail : in out Big)
    with
      Pre  => Valid (Pool, R) and then Tail in -1 .. R.Len,
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room
@@ -248,12 +237,7 @@ package body Lw.Declared_Read is
       end case;
    end Read_Field;
 
-   procedure Read_Flat
-     (L     : Layout;
-      T     : Table_Id;
-      Pool  : Byte_Array;
-      R     : in out Reader;
-      Image : in out Row_Image)
+   procedure Read_Flat (L : Layout; T : Table_Id; Pool : Byte_Array; R : in out Reader; Image : in out Row_Image)
    with
      Pre  => Valid (Pool, R),
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then R.Room = R'Old.Room
@@ -271,16 +255,9 @@ package body Lw.Declared_Read is
    end Read_Flat;
 
    procedure Read_Group
-     (Fd    : Field;
-      Ps    : Place_Desc;
-      Pool  : Byte_Array;
-      R     : in out Reader;
-      Image : in out Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill)
+     (Fd : Field; Ps : Place_Desc; Pool : Byte_Array; R : in out Reader; Image : in out Row_Image;
+      Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map;
+      F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then Fits_Out (Words, Texts, F)
@@ -356,17 +333,9 @@ package body Lw.Declared_Read is
    end Read_Group;
 
    procedure Read_Any
-     (Fd     : Field;
-      Ps     : Place_Desc;
-      Pool   : Byte_Array;
-      R      : in out Reader;
-      Image  : in out Row_Image;
-      Words  : in out Word_Array;
-      Texts  : in out Text_Array;
-      Store  : in out Byte_Array;
-      Where  : in out Region_Map;
-      F      : in out Fill;
-      Tail   : in out Big)
+     (Fd : Field; Ps : Place_Desc; Pool : Byte_Array; R : in out Reader; Image : in out Row_Image;
+      Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map;
+      F : in out Fill; Tail : in out Big)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Tail in -1 .. R.Len,
      Post => Valid (Pool, R) and then Fits_Out (Words, Texts, F)
@@ -381,16 +350,9 @@ package body Lw.Declared_Read is
    end Read_Any;
 
    procedure Read
-     (L      : Layout;
-      T      : Table_Id;
-      Pool   : Byte_Array;
-      R      : in out Reader;
-      Image  : in out Row_Image;
-      Words  : in out Word_Array;
-      Texts  : in out Text_Array;
-      Store  : in out Byte_Array;
-      Where  : in out Region_Map;
-      F      : in out Fill)
+     (L : Layout; T : Table_Id; Pool : Byte_Array; R : in out Reader; Image : in out Row_Image;
+      Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map;
+      F : in out Fill)
    is
       List : constant Description := Fields (L);
       Ps   : constant Place_Desc := Places (T);

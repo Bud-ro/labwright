@@ -243,13 +243,8 @@ package body Lw.Graph_Facts is
    end Diagram_Fact;
 
    procedure Value_Fact
-     (Rec     : Record_Row;
-      At_Row  : U32;
-      Owner   : Index;
-      Pool    : Byte_Array;
-      Class   : U16;
-      Facts   : in out Facts_Array;
-      S       : Scan_State)
+     (Rec : Record_Row; At_Row : U32; Owner : Index; Pool : Byte_Array; Class : U16; Facts : in out Facts_Array;
+      S : Scan_State)
    with
      Pre => Pool'First = 0 and then Facts'First = 0 and then Owner < Facts'Length
    is
@@ -318,13 +313,8 @@ package body Lw.Graph_Facts is
    end Pop_Ended;
 
    procedure Open_List
-     (Rec     : Record_Row;
-      At_Row  : U32;
-      Owner   : U32;
-      Objects : Object_Row_Array;
-      Facts   : in out Facts_Array;
-      Scopes  : in out Graph_Scope_Array;
-      S       : in out Scan_State)
+     (Rec : Record_Row; At_Row, Owner : U32; Objects : Object_Row_Array; Facts : in out Facts_Array;
+      Scopes : in out Graph_Scope_Array; S : in out Scan_State)
    with
      Pre  => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Scopes'First = 0 and then S.Depth <= Scopes'Length,
@@ -364,13 +354,8 @@ package body Lw.Graph_Facts is
    end Open_List;
 
    procedure Visit
-     (Rec     : Record_Row;
-      At_Row  : U32;
-      Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : in out Facts_Array;
-      Scopes  : in out Graph_Scope_Array;
-      S       : in out Scan_State)
+     (Rec : Record_Row; At_Row : U32; Pool : Byte_Array; Objects : Object_Row_Array; Facts : in out Facts_Array;
+      Scopes : in out Graph_Scope_Array; S : in out Scan_State)
    with
      Pre  => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Scopes'First = 0 and then S.Depth <= Scopes'Length,
@@ -398,14 +383,8 @@ package body Lw.Graph_Facts is
    end Visit;
 
    procedure Scan_Heap
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      First   : U32;
-      Count   : U32;
-      Objects : Object_Row_Array;
-      Facts   : in out Facts_Array;
-      Scopes  : in out Graph_Scope_Array;
-      S       : in out Scan_State)
+     (Records : Record_Array; Pool : Byte_Array; First, Count : U32; Objects : Object_Row_Array;
+      Facts : in out Facts_Array; Scopes : in out Graph_Scope_Array; S : in out Scan_State)
    is
       Last : constant Big := Big (First) + Big (Count);
       I    : Big := Big (First);

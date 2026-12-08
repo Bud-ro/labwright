@@ -24,14 +24,8 @@ package body Lw.Place_Heap is
    end Put;
 
    procedure Build_Lists
-     (Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Drawn     : Flag_Array;
-      Cover_L   : in out Heap_Item_Array;
-      Icon_L    : in out Heap_Item_Array;
-      Furn_L    : in out Heap_Item_Array;
-      Shell_L   : in out Heap_Item_Array;
-      N         : out Counts)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Drawn : Flag_Array;
+      Cover_L, Icon_L, Furn_L, Shell_L : in out Heap_Item_Array; N : out Counts)
    is
       B     : Maybe_Rect;
       Item  : Heap_Item;

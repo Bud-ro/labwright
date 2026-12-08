@@ -50,26 +50,10 @@ package body Lw.Bare_Tags is
    end Add_Word;
 
    procedure Length_Value
-     (C          : Context;
-      T          : Tag_Context;
-      Icon       : Boolean;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      W          : in out Walk;
-      R          : in out Cursor;
-      Elem       : in out Row_Image;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map)
+     (C : Context; T : Tag_Context; Icon : Boolean; Data, Pool : Byte_Array; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Pool_Count : in out Length;
+      W : in out Walk; R : in out Cursor; Elem : in out Row_Image; Store : in out Byte_Array; Where : in out Region_Map)
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -111,27 +95,10 @@ package body Lw.Bare_Tags is
    end Length_Value;
 
    procedure Bare_Value
-     (C          : Context;
-      T          : Tag_Context;
-      Diagram    : Boolean;
-      Icon       : Boolean;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      W          : in out Walk;
-      R          : in out Cursor;
-      Elem       : in out Row_Image;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map)
+     (C : Context; T : Tag_Context; Diagram, Icon : Boolean; Data, Pool : Byte_Array; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Pool_Count : in out Length;
+      W : in out Walk; R : in out Cursor; Elem : in out Row_Image; Store : in out Byte_Array; Where : in out Region_Map)
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -171,25 +138,10 @@ package body Lw.Bare_Tags is
    end Bare_Value;
 
    procedure Read_Entry
-     (C          : Context;
-      T          : Tag_Context;
-      Diagram    : Boolean;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      W          : in out Walk;
-      R          : in out Cursor;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map)
+     (C : Context; T : Tag_Context; Diagram : Boolean; Data, Pool : Byte_Array; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Pool_Count : in out Length;
+      W : in out Walk; R : in out Cursor; Store : in out Byte_Array; Where : in out Region_Map)
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -235,18 +187,9 @@ package body Lw.Bare_Tags is
    end Read_Entry;
 
    procedure Read_Head
-     (C          : Context;
-      Data       : Byte_Array;
-      Types      : Type_Array;
-      Words      : in out Word_Array;
-      Texts      : Text_Array;
-      Deviations : Deviation_Array;
-      Pend_Row   : U32_Array;
-      Pend_At    : U32_Array;
-      Pend_End   : U32_Array;
-      W          : in out Walk;
-      R          : in out Cursor;
-      Tags       : out U32)
+     (C : Context; Data : Byte_Array; Types : Type_Array; Words : in out Word_Array; Texts : Text_Array;
+      Deviations : Deviation_Array; Pend_Row, Pend_At, Pend_End : U32_Array; W : in out Walk; R : in out Cursor;
+      Tags : out U32)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -278,25 +221,10 @@ package body Lw.Bare_Tags is
    end Read_Head;
 
    procedure Read_Object
-     (C          : Context;
-      T          : Tag_Context;
-      Diagram    : Boolean;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      W          : in out Walk;
-      R          : in out Cursor;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map)
+     (C : Context; T : Tag_Context; Diagram : Boolean; Data, Pool : Byte_Array; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Pool_Count : in out Length;
+      W : in out Walk; R : in out Cursor; Store : in out Byte_Array; Where : in out Region_Map)
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -326,16 +254,8 @@ package body Lw.Bare_Tags is
    end Read_Object;
 
    procedure Push_Store
-     (T          : Tag_Context;
-      Data_Len   : Length;
-      At_Pos     : Big;
-      Words_0    : Length;
-      Word_Count : Length;
-      First      : Length;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Row        : out Big;
-      Result     : out Outcome)
+     (T : Tag_Context; Data_Len : Length; At_Pos : Big; Words_0, Word_Count, First : Length; Store : in out Byte_Array;
+      Where : in out Region_Map; Row : out Big; Result : out Outcome)
    with
      Pre  => At_Pos in 0 .. Data_Len and then Data_Len <= U32_Last - T.Base
    is
@@ -351,34 +271,15 @@ package body Lw.Bare_Tags is
    end Push_Store;
 
    procedure Decode
-     (Data       : Byte_Array;
-      Pool       : Byte_Array;
-      T          : Tag_Context;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      Counts     : in out Tables;
-      Steps      : in out Step_Count;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Row        : out Big;
-      Result     : out Outcome)
+     (Data, Pool : Byte_Array; T : Tag_Context; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Pool_Count : in out Length;
+      Counts : in out Tables; Steps : in out Step_Count; Store : in out Byte_Array; Where : in out Region_Map;
+      Row : out Big; Result : out Outcome)
    is
       C       : constant Context :=
-        (Base      => T.Base,
-         Saved     => Version_Of (T.Version),
-         Pooled    => No_Scope,
-         Top_Known => False,
-         Top_First => 0,
-         Top_Count => 0,
-         Flattened => True);
+        (Base => T.Base, Saved => Version_Of (T.Version), Pooled => No_Scope, Top_Known => False, Top_First => 0,
+         Top_Count => 0, Flattened => True);
       W       : Walk := (Steps => Steps, F => (Failed => False, At_Pos => 0), Counts => Counts, State => Ok);
       R       : Cursor := (At_Pos => 0, Ok => True);
       Objects : U32;

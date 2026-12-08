@@ -59,11 +59,7 @@ package body Lw.Selectors is
    end Set_Field;
 
    procedure Read_Selectors
-     (Records : Record_Array;
-      List    : Index;
-      Sel     : in out Selector_Array;
-      Count   : out Length;
-      Failed  : in out Boolean)
+     (Records : Record_Array; List : Index; Sel : in out Selector_Array; Count : out Length; Failed : in out Boolean)
    is
       Stop   : constant Big := List_End (Records, List);
       Depth  : Nesting := 1;
@@ -117,11 +113,8 @@ package body Lw.Selectors is
    end Read_Selectors;
 
    procedure Read_Strings
-     (Records : Record_Array;
-      List    : Index;
-      Strings : in out Pool_String_Array;
-      Count   : out Length;
-      Failed  : in out Boolean)
+     (Records : Record_Array; List : Index; Strings : in out Pool_String_Array; Count : out Length;
+      Failed : in out Boolean)
    is
       Stop : constant Big := List_End (Records, List);
       I    : Big := List + 1;

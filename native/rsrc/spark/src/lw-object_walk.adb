@@ -79,12 +79,8 @@ package body Lw.Object_Walk is
    end Pop_Ended;
 
    procedure Open_Object
-     (Rec     : Record_Row;
-      At_Row  : Big;
-      Objects : in out Object_Row_Array;
-      Work    : in out Work_Array;
-      Scopes  : in out Scope_Array;
-      S       : in out Walk_State)
+     (Rec : Record_Row; At_Row : Big; Objects : in out Object_Row_Array; Work : in out Work_Array;
+      Scopes : in out Scope_Array; S : in out Walk_State)
    with
      Pre  => Objects'First = 0 and then Work'First = 0 and then Work'Length = Objects'Length
        and then S.Objects <= Objects'Length and then Scopes'First = 0 and then S.Depth <= Scopes'Length
@@ -142,12 +138,8 @@ package body Lw.Object_Walk is
    end Open_List;
 
    procedure Add_Reference
-     (Rec    : Record_Row;
-      At_Row : Big;
-      O      : U32;
-      Work   : in out Work_Array;
-      Refs   : in out Reference_Row_Array;
-      S      : in out Walk_State)
+     (Rec : Record_Row; At_Row : Big; O : U32; Work : in out Work_Array; Refs : in out Reference_Row_Array;
+      S : in out Walk_State)
    with
      Pre  => Refs'First = 0 and then S.Refs <= Refs'Length and then Work'First = 0 and then S.Objects <= Work'Length
        and then At_Row in 0 .. U32_Last,
@@ -273,10 +265,8 @@ package body Lw.Object_Walk is
       W.Origin (Top) := W.Origin (Top) + Wrap (L (Top));
       W.Origin (Left) := W.Origin (Left) + Wrap (L (Left));
       W.Placed :=
-        [Top    => W.Origin (Top),
-         Left   => W.Origin (Left),
-         Bottom => W.Origin (Top) + Wrap (L (Bottom)) - Wrap (L (Top)),
-         Right  => W.Origin (Left) + Wrap (L (Right)) - Wrap (L (Left))];
+        [Top => W.Origin (Top), Left => W.Origin (Left), Bottom => W.Origin (Top) + Wrap (L (Bottom)) - Wrap (L (Top)),
+         Right => W.Origin (Left) + Wrap (L (Right)) - Wrap (L (Left))];
    end Bounds;
 
    function Caption_Text (Pool : Byte_Array; At_Offset : Big; Len : Big) return Boolean is
@@ -359,14 +349,8 @@ package body Lw.Object_Walk is
    end Bytes_Record;
 
    procedure Step
-     (Rec     : Record_Row;
-      At_Row  : Big;
-      Pool    : Byte_Array;
-      Objects : in out Object_Row_Array;
-      Work    : in out Work_Array;
-      Refs    : in out Reference_Row_Array;
-      Scopes  : in out Scope_Array;
-      S       : in out Walk_State)
+     (Rec : Record_Row; At_Row : Big; Pool : Byte_Array; Objects : in out Object_Row_Array; Work : in out Work_Array;
+      Refs : in out Reference_Row_Array; Scopes : in out Scope_Array; S : in out Walk_State)
    with
      Pre  => Fits (S, Objects, Work, Refs, Scopes) and then Pool'First = 0 and then At_Row in 0 .. U32_Last,
      Post => Fits (S, Objects, Work, Refs, Scopes) and then S.Objects >= S.Objects'Old
@@ -387,15 +371,8 @@ package body Lw.Object_Walk is
    end Step;
 
    procedure Walk_Heap
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      First   : U32;
-      Count   : U32;
-      Objects : in out Object_Row_Array;
-      Work    : in out Work_Array;
-      Refs    : in out Reference_Row_Array;
-      Scopes  : in out Scope_Array;
-      S       : in out Walk_State)
+     (Records : Record_Array; Pool : Byte_Array; First, Count : U32; Objects : in out Object_Row_Array;
+      Work : in out Work_Array; Refs : in out Reference_Row_Array; Scopes : in out Scope_Array; S : in out Walk_State)
    is
       Last : constant Big := Big (First) + Big (Count);
    begin

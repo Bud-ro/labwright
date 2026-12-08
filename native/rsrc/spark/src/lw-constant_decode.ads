@@ -40,29 +40,15 @@ is
    function Sub (F : Flat; At_Pos : Big; Len : Big) return Span is
      (if F.Scalar then Empty else (First => F.Span_At + U32'Mod (At_Pos), Len => U32'Mod (Len)));
 
-   procedure Path_Parts
-     (Pool  : Byte_Array;
-      Row   : in out Constant_Row;
-      Parts : in out Text_Array;
-      M     : in out Made)
+   procedure Path_Parts (Pool : Byte_Array; Row : in out Constant_Row; Parts : in out Text_Array; M : in out Made)
    with
      Pre  => Pool'First = 0 and then Parts'First = 0 and then M.Parts <= Parts'Length,
      Post => M.Parts <= Parts'Length and then M.Elements = M.Elements'Old and then M.Dims = M.Dims'Old;
 
    procedure Typed
-     (Types    : Type_Array;
-      Words    : Word_Array;
-      Pools    : Pool_Array;
-      Src      : Byte_Array;
-      Pool     : Byte_Array;
-      F        : Flat;
-      Of_Type : U32;
-      Row      : in out Constant_Row;
-      Elements : in out Constant_Row_Array;
-      Dims     : in out Word_Array;
-      Parts    : in out Text_Array;
-      M        : in out Made;
-      Ok       : out Boolean)
+     (Types : Type_Array; Words : Word_Array; Pools : Pool_Array; Src, Pool : Byte_Array; F : Flat; Of_Type : U32;
+      Row : in out Constant_Row; Elements : in out Constant_Row_Array; Dims : in out Word_Array;
+      Parts : in out Text_Array; M : in out Made; Ok : out Boolean)
    with
      Pre  => Types'First = 0 and then Words'First = 0 and then Dims'First = 0 and then Parts'First = 0
        and then Src'First = 0 and then Pool'First = 0 and then Fits_Flat (Src, F)

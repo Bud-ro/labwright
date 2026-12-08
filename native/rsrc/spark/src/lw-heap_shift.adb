@@ -127,19 +127,8 @@ package body Lw.Heap_Shift is
    end Upto_Shift;
 
    procedure Heap_Shift
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B1         : Byte_Array;
-      Base1      : Big;
-      B2         : Byte_Array;
-      Base2      : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B1 : Byte_Array; Base1 : Big; B2 : Byte_Array; Base2, Len : Big)
    is
       Body_End : constant Big := Before (Records, First, Items, Last);
       Tail_At1 : constant Big := Tail_At (Records, First, Items, Last);

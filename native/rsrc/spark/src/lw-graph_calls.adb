@@ -29,27 +29,12 @@ package body Lw.Graph_Calls is
    end Scratch_Sizes;
 
    procedure Structures
-     (Counts     : Count_Slots;
-      Sections   : All_Sections;
-      Heaps      : All_Heaps;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Facts      : in out All_Facts;
-      Ref_Rows   : in out All_Words;
-      Scopes     : in out All_Graph_Scopes;
-      Key        : in out All_Keys;
-      Order      : in out All_Words;
-      Frame_List : in out All_Words;
-      Sel        : in out All_Selectors;
-      Strings    : in out All_Pool_Strings;
-      Frame_Of   : in out All_Words;
-      Structs    : in out All_Structures;
-      Frames     : in out All_Frames;
-      Ranges     : in out All_Ranges;
-      Made       : in out Count_Slots;
-      State      : out U32)
+     (Counts : Count_Slots; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Facts : in out All_Facts; Ref_Rows : in out All_Words;
+      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Frame_List : in out All_Words;
+      Sel : in out All_Selectors; Strings : in out All_Pool_Strings; Frame_Of : in out All_Words;
+      Structs : in out All_Structures; Frames : in out All_Frames; Ranges : in out All_Ranges;
+      Made : in out Count_Slots; State : out U32)
    is
       N_Objects  : U64;
       N_Records  : U64;
@@ -65,10 +50,9 @@ package body Lw.Graph_Calls is
       Lw.Graph_Context.Build
         (Sections (0 .. Last_Of (Counts (Slot (T_Section)))), Heaps (0 .. Last_Of (Counts (Slot (T_Heap)))),
          Records (0 .. Last_Of (N_Records)), Pool (0 .. Last_Of (Counts (Pool_Slot))),
-         Objects (0 .. Last_Of (N_Objects)),
-         References (0 .. Last_Of (Counts (Slot (T_Reference)))), Facts (0 .. Last_Of (N_Objects)),
-         Ref_Rows (0 .. Last_Of (Counts (Slot (T_Reference)))), Scopes (0 .. Last_Of (N_Records)),
-         Key (0 .. Last_Of (N_Objects)), Order (0 .. Last_Of (N_Objects)), Ok);
+         Objects (0 .. Last_Of (N_Objects)), References (0 .. Last_Of (Counts (Slot (T_Reference)))),
+         Facts (0 .. Last_Of (N_Objects)), Ref_Rows (0 .. Last_Of (Counts (Slot (T_Reference)))),
+         Scopes (0 .. Last_Of (N_Records)), Key (0 .. Last_Of (N_Objects)), Order (0 .. Last_Of (N_Objects)), Ok);
       if not Ok then
          return;
       end if;
@@ -104,18 +88,9 @@ package body Lw.Graph_Calls is
    end Copy_Texts;
 
    procedure Join_Texts
-     (Records   : Record_Table;
-      Pool      : Bytes;
-      Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Prefix    : Text_Array;
-      Items     : Text_Array;
-      Item_N    : Length;
-      Parts     : Text_Array;
-      Part_N    : Length;
-      Texts     : in out Text_Array;
-      Paths     : out Lw.Path_Parts.Node_Path_Array;
-      P         : out Lw.Path_Parts.Part_State)
+     (Records : Record_Table; Pool : Bytes; Objects : Object_Row_Array; Facts : Facts_Array; Prefix, Items : Text_Array;
+      Item_N : Length; Parts : Text_Array; Part_N : Length; Texts : in out Text_Array;
+      Paths : out Lw.Path_Parts.Node_Path_Array; P : out Lw.Path_Parts.Part_State)
    with
      Pre => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Prefix'First = 0 and then Items'First = 0 and then Parts'First = 0 and then Texts'First = 0
@@ -130,36 +105,14 @@ package body Lw.Graph_Calls is
    end Join_Texts;
 
    procedure Constants
-     (Counts     : Count_Slots;
-      Caps       : Count_Slots;
-      Sections   : All_Sections;
-      Heaps      : All_Heaps;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Type_Rows  : All_Types;
-      Word_Rows  : All_Word_Rows;
-      Pools      : All_Pools;
-      Facts      : in out All_Facts;
-      Ref_Rows   : in out All_Words;
-      Scopes     : in out All_Graph_Scopes;
-      Key        : in out All_Keys;
-      Order      : in out All_Words;
-      Controls   : in out All_Controls;
-      Items      : in out All_Text_Rows;
-      Typed      : in out All_Words;
-      Elements   : in out All_Constants;
-      Dims       : in out All_Word_Rows;
-      Parts      : in out All_Text_Rows;
-      Rows       : in out All_Constants;
-      Dims_Out   : in out All_Word_Rows;
-      Parts_Out  : in out All_Text_Rows;
-      Prefix     : All_Text_Rows;
-      Texts_Out  : in out All_Text_Rows;
-      Paths_Of   : in out All_Node_Paths;
-      Made       : in out Count_Slots;
-      State      : out U32)
+     (Counts, Caps : Count_Slots; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
+      Pools : All_Pools; Facts : in out All_Facts; Ref_Rows : in out All_Words; Scopes : in out All_Graph_Scopes;
+      Key : in out All_Keys; Order : in out All_Words; Controls : in out All_Controls; Items : in out All_Text_Rows;
+      Typed : in out All_Words; Elements : in out All_Constants; Dims : in out All_Word_Rows;
+      Parts : in out All_Text_Rows; Rows : in out All_Constants; Dims_Out : in out All_Word_Rows;
+      Parts_Out : in out All_Text_Rows; Prefix : All_Text_Rows; Texts_Out : in out All_Text_Rows;
+      Paths_Of : in out All_Node_Paths; Made : in out Count_Slots; State : out U32)
    is
       N_Objects  : U64;
       N_Records  : U64;

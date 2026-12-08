@@ -83,16 +83,8 @@ is
      and then R in SR'Range and then R in Lens'Range and then R in Gap'Range;
 
    function Data_Upto
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      K        : Big;
-      P        : Big;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Order, Gap, SR, Lens : U32_Array; K, P : Big;
+      B : Byte_Array) return Boolean
    is
      (Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Order'First = 0
        and then Gap'First = 0 and then SR'First = 0 and then Lens'First = 0 and then B'First = 0
@@ -114,17 +106,8 @@ is
      Post => Section_Image (Devs, Pool, Gap, SR, Lens, R, B2);
 
    procedure Data_Below
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      K        : Big;
-      P        : Big;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Order, Gap, SR, Lens : U32_Array; K, P : Big;
+      B1, B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Order'First = 0
        and then Gap'First = 0 and then SR'First = 0 and then Lens'First = 0 and then B2'First = 0
@@ -169,16 +152,8 @@ is
      Post => Entries_Upto (Sections, Firsts, F, M + 1, B);
 
    function Descriptors_Upto
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      M        : Big;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8, Word16, SR, Offsets : U32_Array;
+      F : Frame; M : Big; B : Byte_Array) return Boolean
    is
      (Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then SR'First = 0 and then Offsets'First = 0 and then B'First = 0
@@ -203,17 +178,8 @@ is
      Post => Optional_Word (Devs, Pool, V, B2, At_Offset);
 
    procedure Descriptors_Below
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      M        : Big;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8, Word16, SR, Offsets : U32_Array;
+      F : Frame; M : Big; B1, B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then SR'First = 0 and then Offsets'First = 0 and then B2'First = 0
@@ -227,16 +193,8 @@ is
      Post => Descriptors_Upto (Sections, Devs, Pool, Word8, Word16, SR, Offsets, F, M, B2);
 
    procedure Descriptors_Snoc
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      M        : Big;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8, Word16, SR, Offsets : U32_Array;
+      F : Frame; M : Big; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then SR'First = 0 and then Offsets'First = 0 and then B'First = 0
@@ -289,15 +247,8 @@ is
      Post => Name_Image (Sections, Pool, Offsets, F, R, B2);
 
    procedure Names_Below
-     (Sections : Section_Array;
-      Pool     : Byte_Array;
-      By_Name  : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      M        : Big;
-      P        : Big;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Sections : Section_Array; Pool : Byte_Array; By_Name, Offsets : U32_Array; F : Frame; M, P : Big;
+      B1, B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Pool'First = 0 and then By_Name'First = 0 and then Offsets'First = 0
        and then B2'First = 0 and then Framed (F, Sections'Length) and then Name_Inverse (Sections, By_Name, F.Named)
@@ -312,15 +263,8 @@ is
      Post => Entries_Image (Sections, Firsts, F, B);
 
    procedure Descriptors_Whole
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8, Word16, SR, Offsets : U32_Array;
+      F : Frame; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then SR'First = 0 and then Offsets'First = 0 and then B'First = 0
@@ -340,18 +284,8 @@ is
      Post => Names_Image (Sections, Pool, By_Name, Offsets, F, B);
 
    function Info_Parts
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Word8, Word16, SR, By_Name, Firsts, Offsets : U32_Array; F : Frame; B : Byte_Array) return Boolean
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then SR'First = 0 and then By_Name'First = 0 and then Firsts'First = 0
@@ -368,19 +302,8 @@ is
                 and then Trailer_Image (Devs, Pool, Files, F, Sections'Length, B));
 
    procedure Info_Pack
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      P        : Big;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Word8, Word16, SR, By_Name, Firsts, Offsets : U32_Array; F : Frame; P : Big; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then SR'First = 0 and then By_Name'First = 0 and then Firsts'First = 0
@@ -397,22 +320,8 @@ is
      Post => Info_Parts (Sections, Devs, Pool, Files, Word8, Word16, SR, By_Name, Firsts, Offsets, F, B);
 
    procedure Encodes_Pack
-     (File     : Rows.File_Row;
-      Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (File : Rows.File_Row; Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Offsets : U32_Array; F : Frame; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Gap'First = 0
        and then Word8'First = 0 and then Word16'First = 0 and then Order'First = 0 and then By_Name'First = 0

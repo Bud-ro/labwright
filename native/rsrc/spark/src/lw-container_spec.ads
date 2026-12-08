@@ -141,14 +141,8 @@ is
        and then K in 0 .. Big (Sections'Length) - 1;
 
    function Data_Chain
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      Sec_Rels : U32_Array;
-      Lens     : U32_Array;
-      Lead     : Big;
-      Info     : Big) return Boolean
+     (Sections : Section_Array; Devs : Deviation_Array; Order, Gap, Sec_Rels, Lens : U32_Array;
+      Lead, Info : Big) return Boolean
    is
      (Sections'First = 0 and then Devs'First = 0 and then Order'First = 0 and then Gap'First = 0
        and then Sec_Rels'First = 0 and then Lens'First = 0
@@ -197,20 +191,8 @@ is
    with Pre => Name_Inverse (Sections, By_Name, Named) and then Sections'Length <= Offsets'Length;
 
    function Laid_Out
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      Sec_Rels : U32_Array;
-      Lens     : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame) return Boolean
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, Sec_Rels, Lens, Offsets : U32_Array; F : Frame) return Boolean
    is
      (Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Gap'First = 0
        and then Word8'First = 0 and then Word16'First = 0 and then Order'First = 0 and then By_Name'First = 0
@@ -267,14 +249,8 @@ is
    with Pre => R in Sec_Rels'Range and then R in Lens'Range and then R in Gap'Range;
 
    function Data_Image
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      Sec_Rels : U32_Array;
-      Lens     : U32_Array;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Order, Gap, Sec_Rels, Lens : U32_Array;
+      B : Byte_Array) return Boolean
    is
      (Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Order'First = 0
        and then Gap'First = 0 and then Sec_Rels'First = 0 and then Lens'First = 0 and then B'First = 0
@@ -320,15 +296,8 @@ is
        and then (if V /= None then Dev_Bytes (Devs, Pool, V, B, At_Offset) else Word_Bytes (B, At_Offset, 0)));
 
    function Descriptors_Image
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Sec_Rels : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8, Word16, Sec_Rels, Offsets : U32_Array;
+      F : Frame; B : Byte_Array) return Boolean
    is
      (Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then Sec_Rels'First = 0 and then Offsets'First = 0 and then B'First = 0
@@ -372,22 +341,9 @@ is
    with Pre => Framed (F, N);
 
    function Container_Encodes
-     (File     : Rows.File_Row;
-      Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      Sec_Rels : U32_Array;
-      Lens     : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : Byte_Array) return Boolean
+     (File : Rows.File_Row; Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, Sec_Rels, Lens, Offsets : U32_Array; F : Frame;
+      B : Byte_Array) return Boolean
    is
      (Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Gap'First = 0
        and then Word8'First = 0 and then Word16'First = 0 and then Order'First = 0 and then By_Name'First = 0

@@ -32,11 +32,7 @@ package body Lw.Variants is
    end Is_Text;
 
    procedure Note_Deviations
-     (Mark       : Tables;
-      Counts     : Tables;
-      Deviations : Deviation_Array;
-      Type_Dev   : in out U32_Array;
-      Noted      : out Boolean)
+     (Mark, Counts : Tables; Deviations : Deviation_Array; Type_Dev : in out U32_Array; Noted : out Boolean)
    with
      Pre => Deviations'First = 0 and then Type_Dev'First = 0 and then Counts.Deviation_Count <= Deviations'Length
    is
@@ -67,24 +63,10 @@ package body Lw.Variants is
    end record;
 
    procedure Own_Pool
-     (C          : Context;
-      W          : in out Walk;
-      Data       : Byte_Array;
-      Section    : U32;
-      Start      : Big;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      O          : out Own;
-      At_Pos     : out Big;
-      Done       : out Boolean)
+     (C : Context; W : in out Walk; Data : Byte_Array; Section : U32; Start : Big; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Pool_Count : in out Length;
+      O : out Own; At_Pos : out Big; Done : out Boolean)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -167,31 +149,18 @@ package body Lw.Variants is
          return;
       end if;
       Pools (Pool_Count) :=
-        (Section      => Section,
-         Types_First  => U32 (Mark.Type_Count),
-         Types_Count  => Count,
-         Nested_Count => U32 (W.Counts.Type_Count - Mark.Type_Count - Big (Count)),
-         Top_First    => U32 (Top_First),
-         Top_Count    => Top,
-         Grammar      => Code (Variant_Grammar));
+        (Section => Section, Types_First => U32 (Mark.Type_Count), Types_Count => Count,
+         Nested_Count => U32 (W.Counts.Type_Count - Mark.Type_Count - Big (Count)), Top_First => U32 (Top_First),
+         Top_Count => Top, Grammar => Code (Variant_Grammar));
       O.Pool_Row := Pool_Count;
       Pool_Count := Pool_Count + 1;
       Done := O.Value_Row in 0 .. U32_Last;
    end Own_Pool;
 
    procedure Place_Value
-     (C       : Context;
-      W       : in out Walk;
-      Data    : Byte_Array;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      Icon    : Boolean;
-      Text    : Boolean;
-      Data_At : Big;
-      Stop    : Big;
-      Image   : in out Row_Image)
+     (C : Context; W : in out Walk; Data : Byte_Array; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; Icon, Text : Boolean; Data_At, Stop : Big;
+      Image : in out Row_Image)
    with
      Pre  => Data'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Data'Length <= U32_Last - C.Base and then Data_At in 0 .. Stop and then Stop <= Data'Length and then (if not Text then Stop - Data_At >= Word_Len)
@@ -229,29 +198,11 @@ package body Lw.Variants is
    end Place_Value;
 
    procedure Frame_Body
-     (C          : Context;
-      W          : in out Walk;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Section    : U32;
-      Start      : Big;
-      Name       : Span;
-      Icon       : Boolean;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Finish     : out Big;
-      Attributes : out U32;
-      Done       : out Boolean)
+     (C : Context; W : in out Walk; Data, Pool : Byte_Array; Section : U32; Start : Big; Name : Span; Icon : Boolean;
+      Types : in out Type_Array; Words : in out Word_Array; Texts : in out Text_Array;
+      Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array;
+      Pools : in out Pool_Array; Pool_Count : in out Length; Store : in out Byte_Array; Where : in out Region_Map;
+      Finish : out Big; Attributes : out U32; Done : out Boolean)
    with
      Pre  => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -322,29 +273,11 @@ package body Lw.Variants is
    end Frame_Body;
 
    procedure Decode
-     (C          : Context;
-      W          : in out Walk;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Section    : U32;
-      Start      : Big;
-      Whole      : Boolean;
-      Icon       : Boolean;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Row        : out Big;
-      Finish     : out Big;
-      Framed     : out Boolean)
+     (C : Context; W : in out Walk; Data, Pool : Byte_Array; Section : U32; Start : Big; Whole, Icon : Boolean;
+      Types : in out Type_Array; Words : in out Word_Array; Texts : in out Text_Array;
+      Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array;
+      Pools : in out Pool_Array; Pool_Count : in out Length; Store : in out Byte_Array; Where : in out Region_Map;
+      Row, Finish : out Big; Framed : out Boolean)
    is
       Mark       : constant Tables := W.Counts;
       Pools_0    : constant Length := Pool_Count;
@@ -410,36 +343,15 @@ package body Lw.Variants is
    end Decode;
 
    procedure Decode_Section
-     (Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Base       : Length;
-      Section    : U32;
-      Version    : U32;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Pool_Count : in out Length;
-      Counts     : in out Tables;
-      Steps      : in out Step_Count;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      Row        : out Big;
-      Result     : out Outcome)
+     (Data, Pool : Byte_Array; Base : Length; Section, Version : U32; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Pool_Count : in out Length;
+      Counts : in out Tables; Steps : in out Step_Count; Store : in out Byte_Array; Where : in out Region_Map;
+      Row : out Big; Result : out Outcome)
    is
       C      : constant Context :=
-        (Base      => Base,
-         Saved     => Version_Of (Version),
-         Pooled    => No_Scope,
-         Top_Known => False,
-         Top_First => 0,
-         Top_Count => 0,
-         Flattened => True);
+        (Base => Base, Saved => Version_Of (Version), Pooled => No_Scope, Top_Known => False, Top_First => 0,
+         Top_Count => 0, Flattened => True);
       W      : Walk := (Steps => Steps, F => (Failed => False, At_Pos => 0), Counts => Counts, State => Ok);
       Finish : Big;
       Framed : Boolean;

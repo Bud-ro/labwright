@@ -26,25 +26,9 @@ is
                      and then Same (B1, Slot (SR1, R), B2, Slot (SR2, R), Big (Lens1 (R))))));
 
    procedure Body_Same
-     (Sections  : Section_Array;
-      Devs      : Deviation_Array;
-      Pool      : Byte_Array;
-      Heaps     : Heap_Array;
-      Records   : Record_Array;
-      Items     : Item_Array;
-      Opaques   : Opaque_Array;
-      Ext       : Byte_Array;
-      Ext_At    : U32_Array;
-      Ext_Len   : U32_Array;
-      SR1       : U32_Array;
-      Lens1     : U32_Array;
-      Heap_Dev1 : U32_Array;
-      B1        : Byte_Array;
-      SR2       : U32_Array;
-      Lens2     : U32_Array;
-      Heap_Dev2 : U32_Array;
-      B2        : Byte_Array;
-      R         : Big)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Heaps : Heap_Array; Records : Record_Array;
+      Items : Item_Array; Opaques : Opaque_Array; Ext : Byte_Array; Ext_At, Ext_Len, SR1, Lens1, Heap_Dev1 : U32_Array;
+      B1 : Byte_Array; SR2, Lens2, Heap_Dev2 : U32_Array; B2 : Byte_Array; R : Big)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Heaps'First = 0
        and then Records'First = 0 and then Items'First = 0 and then Opaques'First = 0 and then Ext'First = 0
@@ -79,24 +63,9 @@ is
                   and then Same (B1, Slot (SR1, R), B2, Slot (SR2, R), Big (Lens1 (R)))));
 
    procedure Bodies_Same
-     (Sections  : Section_Array;
-      Devs      : Deviation_Array;
-      Pool      : Byte_Array;
-      Heaps     : Heap_Array;
-      Records   : Record_Array;
-      Items     : Item_Array;
-      Opaques   : Opaque_Array;
-      Ext       : Byte_Array;
-      Ext_At    : U32_Array;
-      Ext_Len   : U32_Array;
-      SR1       : U32_Array;
-      Lens1     : U32_Array;
-      Heap_Dev1 : U32_Array;
-      B1        : Byte_Array;
-      SR2       : U32_Array;
-      Lens2     : U32_Array;
-      Heap_Dev2 : U32_Array;
-      B2        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Heaps : Heap_Array; Records : Record_Array;
+      Items : Item_Array; Opaques : Opaque_Array; Ext : Byte_Array; Ext_At, Ext_Len, SR1, Lens1, Heap_Dev1 : U32_Array;
+      B1 : Byte_Array; SR2, Lens2, Heap_Dev2 : U32_Array; B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Heaps'First = 0
        and then Records'First = 0 and then Items'First = 0 and then Opaques'First = 0 and then Ext'First = 0
@@ -120,43 +89,12 @@ is
      Post => Bodies_At (Sections, SR1, Lens1, B1, Src_At, B1) and then Bodies_At (Sections, SR2, Lens2, B1, Src_At, B2);
 
    procedure Document_Determined
-     (File       : Rows.File_Row;
-      Sections   : Section_Array;
-      Devs       : Deviation_Array;
-      Pool       : Byte_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Ext        : Byte_Array;
-      Ext_At     : U32_Array;
-      Ext_Len    : U32_Array;
-      Files1     : File_Devs;
-      Gap1       : U32_Array;
-      W8_1       : U32_Array;
-      W16_1      : U32_Array;
-      Order1     : U32_Array;
-      By_Name1   : U32_Array;
-      Firsts1    : U32_Array;
-      SR1        : U32_Array;
-      Lens1      : U32_Array;
-      Off1       : U32_Array;
-      F1         : Frame;
-      Heap_Dev1  : U32_Array;
-      B1         : Byte_Array;
-      Files2     : File_Devs;
-      Gap2       : U32_Array;
-      W8_2       : U32_Array;
-      W16_2      : U32_Array;
-      Order2     : U32_Array;
-      By_Name2   : U32_Array;
-      Firsts2    : U32_Array;
-      SR2        : U32_Array;
-      Lens2      : U32_Array;
-      Off2       : U32_Array;
-      F2         : Frame;
-      Heap_Dev2  : U32_Array;
-      B2         : Byte_Array)
+     (File : Rows.File_Row; Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Heaps : Heap_Array;
+      Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array; Ext : Byte_Array; Ext_At, Ext_Len : U32_Array;
+      Files1 : File_Devs; Gap1, W8_1, W16_1, Order1, By_Name1, Firsts1, SR1, Lens1, Off1 : U32_Array; F1 : Frame;
+      Heap_Dev1 : U32_Array; B1 : Byte_Array; Files2 : File_Devs;
+      Gap2, W8_2, W16_2, Order2, By_Name2, Firsts2, SR2, Lens2, Off2 : U32_Array; F2 : Frame; Heap_Dev2 : U32_Array;
+      B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Heaps'First = 0
        and then Records'First = 0 and then Items'First = 0 and then Opaques'First = 0 and then Ext'First = 0

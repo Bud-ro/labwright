@@ -46,13 +46,8 @@ package body Lw.Node_Emit is
    end Stands_For;
 
    procedure Place
-     (Pool      : Byte_Array;
-      Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Predates  : Boolean;
-      Attach_Of : U32_Array;
-      E         : Big;
-      T         : in out Terminal_Row)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Predates : Boolean; Attach_Of : U32_Array;
+      E : Big; T : in out Terminal_Row)
    with
      Pre => Pool'First = 0 and then Has_Row (Objects, E) and then Facts'First = 0
        and then Facts'Length = Objects'Length and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length
@@ -90,21 +85,9 @@ package body Lw.Node_Emit is
    end Place;
 
    function Terminal_Of
-     (Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Types      : Type_Array;
-      Frames     : Frame_Row_Array;
-      Slots      : Slot_Array;
-      N          : Node_Row;
-      P          : Pending;
-      Node       : Big;
-      Index      : Big;
-      E          : Big) return Terminal_Row
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order : U32_Array; Types : Type_Array;
+      Frames : Frame_Row_Array; Slots : Slot_Array; N : Node_Row; P : Pending; Node, Index, E : Big) return Terminal_Row
    with
      Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Types'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Has_Row (Objects, E) and then Frames'First = 0 and then Slotted (Objects, Slots)
@@ -192,24 +175,11 @@ package body Lw.Node_Emit is
    end Border_Anchors;
 
    procedure Emit
-     (Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Types      : Type_Array;
-      Frames     : Frame_Row_Array;
-      Predates   : Boolean;
-      Attach_Of  : U32_Array;
-      Slots      : in out Slot_Array;
-      Nodes      : in out Node_Row_Array;
-      Pend       : Pending_Array;
-      Pairs      : Pair_Array;
-      Terms      : in out Terminal_Row_Array;
-      Made       : out Length;
-      Ok         : out Boolean)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order : U32_Array; Types : Type_Array;
+      Frames : Frame_Row_Array; Predates : Boolean; Attach_Of : U32_Array; Slots : in out Slot_Array;
+      Nodes : in out Node_Row_Array; Pend : Pending_Array; Pairs : Pair_Array; Terms : in out Terminal_Row_Array;
+      Made : out Length; Ok : out Boolean)
    is
       N   : Big;
       E   : Big;

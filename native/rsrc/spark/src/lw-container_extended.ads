@@ -66,16 +66,8 @@ is
        and then (for all R in File_Rule => Dev_Len (Devs2, Files (R)) = Dev_Len (Devs1, Files (R)));
 
    procedure Data_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; Order, Gap, SR, Lens : U32_Array; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs1'First = 0 and then Pool1'First = 0 and then Devs2'First = 0
        and then Pool2'First = 0 and then Order'First = 0 and then Gap'First = 0 and then SR'First = 0
@@ -85,17 +77,8 @@ is
      Post => Data_Image (Sections, Devs2, Pool2, Order, Gap, SR, Lens, B);
 
    procedure Descriptors_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; Word8, Word16, SR, Off : U32_Array; F : Frame; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs1'First = 0 and then Pool1'First = 0 and then Devs2'First = 0
        and then Pool2'First = 0 and then Word8'First = 0 and then Word16'First = 0 and then SR'First = 0
@@ -107,15 +90,8 @@ is
      Post => Descriptors_Image (Sections, Devs2, Pool2, Word8, Word16, SR, Off, F, B);
 
    procedure Names_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      By_Name  : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; By_Name, Off : U32_Array; F : Frame; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs1'First = 0 and then Pool1'First = 0 and then Devs2'First = 0
        and then Pool2'First = 0 and then By_Name'First = 0 and then Off'First = 0 and then B'First = 0
@@ -125,15 +101,8 @@ is
      Post => Names_Image (Sections, Pool2, By_Name, Off, F, B);
 
    procedure Header_Extended
-     (File  : Rows.File_Row;
-      Devs1 : Deviation_Array;
-      Pool1 : Byte_Array;
-      Devs2 : Deviation_Array;
-      Pool2 : Byte_Array;
-      Files : File_Devs;
-      F     : Frame;
-      N     : Big;
-      B     : Byte_Array)
+     (File : Rows.File_Row; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array;
+      Files : File_Devs; F : Frame; N : Big; B : Byte_Array)
    with
      Pre  => Devs1'First = 0 and then Pool1'First = 0 and then Devs2'First = 0 and then Pool2'First = 0
        and then B'First = 0 and then Extends (Devs1, Pool1, Devs2, Pool2) and then Framed (F, N)
@@ -145,22 +114,9 @@ is
        and then Trailer_Image (Devs2, Pool2, Files, F, N, B);
 
    procedure Laid_Out_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Off      : U32_Array;
-      F        : Frame)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; Files : File_Devs; Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Off : U32_Array;
+      F : Frame)
    with
      Pre  => Sections'First = 0 and then Devs1'First = 0 and then Pool1'First = 0 and then Devs2'First = 0
        and then Pool2'First = 0 and then Gap'First = 0 and then Word8'First = 0 and then Word16'First = 0
@@ -170,24 +126,9 @@ is
      Post => Laid_Out (Sections, Devs2, Pool2, Files, Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Off, F);
 
    procedure Container_Extended
-     (File     : Rows.File_Row;
-      Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (File : Rows.File_Row; Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array;
+      Devs2 : Deviation_Array; Pool2 : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Off : U32_Array; F : Frame; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs1'First = 0 and then Pool1'First = 0 and then Devs2'First = 0
        and then Pool2'First = 0 and then Gap'First = 0 and then Word8'First = 0 and then Word16'First = 0

@@ -55,14 +55,8 @@ package body Lw.Summaries is
    with Pre => Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len)) and then K <= Font_Count;
 
    procedure Hinted
-     (Sections    : Section_Array;
-      Pool        : Byte_Array;
-      Versions    : Version_Row_Array;
-      Font_Tables : Font_Table_Row_Array;
-      Fonts       : Font_Row_Array;
-      E           : out Encoding;
-      B           : out Basis;
-      Found       : out Boolean)
+     (Sections : Section_Array; Pool : Byte_Array; Versions : Version_Row_Array; Font_Tables : Font_Table_Row_Array;
+      Fonts : Font_Row_Array; E : out Encoding; B : out Basis; Found : out Boolean)
    with
      Pre => Sections'First = 0 and then Pool'First = 0
    is
@@ -107,17 +101,9 @@ package body Lw.Summaries is
    end Hinted;
 
    procedure Vote
-     (Sections   : Section_Array;
-      Pool       : Byte_Array;
-      Texts      : Text_Array;
-      Types      : Type_Array;
-      Versions   : Version_Row_Array;
-      Fonts      : Font_Row_Array;
-      Blocks     : Text_Block_Row_Array;
-      Link_Lists : Link_List_Row_Array;
-      Objects    : Object_Row_Array;
-      E          : out Encoding;
-      B          : out Basis)
+     (Sections : Section_Array; Pool : Byte_Array; Texts : Text_Array; Types : Type_Array; Versions : Version_Row_Array;
+      Fonts : Font_Row_Array; Blocks : Text_Block_Row_Array; Link_Lists : Link_List_Row_Array;
+      Objects : Object_Row_Array; E : out Encoding; B : out Basis)
    with
      Pre => Pool'First = 0
    is
@@ -256,22 +242,10 @@ package body Lw.Summaries is
    end Version_Of;
 
    procedure Build
-     (Sections    : Section_Array;
-      Heaps       : Heap_Array;
-      Records     : Record_Array;
-      Pool        : Byte_Array;
-      Texts       : Text_Array;
-      Types       : Type_Array;
-      Versions    : Version_Row_Array;
-      Font_Tables : Font_Table_Row_Array;
-      Fonts       : Font_Row_Array;
-      Blocks      : Text_Block_Row_Array;
-      Link_Lists  : Link_List_Row_Array;
-      Objects     : Object_Row_Array;
-      Base        : Length;
-      Summary     : out Summary_Row;
-      Libraries   : in out Text_Array;
-      Made        : out Length)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array; Texts : Text_Array;
+      Types : Type_Array; Versions : Version_Row_Array; Font_Tables : Font_Table_Row_Array; Fonts : Font_Row_Array;
+      Blocks : Text_Block_Row_Array; Link_Lists : Link_List_Row_Array; Objects : Object_Row_Array; Base : Length;
+      Summary : out Summary_Row; Libraries : in out Text_Array; Made : out Length)
    is
       E     : Encoding;
       B     : Basis;

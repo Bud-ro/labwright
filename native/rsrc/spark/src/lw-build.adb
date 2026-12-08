@@ -2,13 +2,8 @@
 package body Lw.Build is
 
    procedure Add_Bytes
-     (Pool     : in out Byte_Array;
-      Pool_Len : in out Length;
-      Source   : Byte_Array;
-      From     : Big;
-      Count    : Big;
-      Result   : out Span;
-      State    : in out Status)
+     (Pool : in out Byte_Array; Pool_Len : in out Length; Source : Byte_Array; From, Count : Big; Result : out Span;
+      State : in out Status)
    is
    begin
       Result := Empty;
@@ -29,16 +24,9 @@ package body Lw.Build is
    end Add_Bytes;
 
    procedure Deviate
-     (Deviations      : in out Deviation_Array;
-      Deviation_Count : in out Length;
-      Pool            : in out Byte_Array;
-      Pool_Len        : in out Length;
-      Broken          : Deviation_Rule;
-      Row             : U32;
-      Source          : Byte_Array;
-      From            : Big;
-      Count           : Big;
-      State           : in out Status)
+     (Deviations : in out Deviation_Array; Deviation_Count : in out Length; Pool : in out Byte_Array;
+      Pool_Len : in out Length; Broken : Deviation_Rule; Row : U32; Source : Byte_Array; From, Count : Big;
+      State : in out Status)
    is
       Held : Span;
    begin

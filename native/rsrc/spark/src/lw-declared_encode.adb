@@ -60,16 +60,8 @@ package body Lw.Declared_Encode is
    end Crc_Of;
 
    procedure Picture
-     (Image  : Row_Image;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0
        and then Target'First = 0 and then Sound (S, Marks),
@@ -121,15 +113,8 @@ package body Lw.Declared_Encode is
    end Picture;
 
    procedure Rest_Field
-     (Image  : Row_Image;
-      T      : Table_Id;
-      Slot   : Natural;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; T : Table_Id; Slot : Natural; Row : Big; Pool : Byte_Array; Base : Big;
+      Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Recording = S'Old.Recording and then S.Writing = S'Old.Writing
@@ -141,17 +126,8 @@ package body Lw.Declared_Encode is
    end Rest_Field;
 
    procedure Bookmarks
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -194,22 +170,9 @@ package body Lw.Declared_Encode is
    end Bookmarks;
 
    procedure Variant_Body
-     (Row        : Big;
-      Nested     : Boolean;
-      Pool       : Byte_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Store      : Byte_Array;
-      Where      : Region_Map;
-      Types      : Type_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink;
-      Attributes : out Big)
+     (Row : Big; Nested : Boolean; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink; Attributes : out Big)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks),
@@ -278,20 +241,9 @@ package body Lw.Declared_Encode is
    end Variant_Body;
 
    procedure Variant
-     (Row        : Big;
-      Pool       : Byte_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Store      : Byte_Array;
-      Where      : Region_Map;
-      Types      : Type_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map;
+      Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array; Base : Big;
+      Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks),
@@ -327,21 +279,9 @@ package body Lw.Declared_Encode is
    end Variant;
 
    procedure Tag_Entry
-     (Row        : Big;
-      Frame      : U32;
-      Pool       : Byte_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Store      : Byte_Array;
-      Where      : Region_Map;
-      Types      : Type_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Row : Big; Frame : U32; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks)
@@ -395,21 +335,9 @@ package body Lw.Declared_Encode is
    end Tag_Entry;
 
    procedure Tag_Store
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Types      : Type_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Types'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Sound (S, Marks),
@@ -472,17 +400,8 @@ package body Lw.Declared_Encode is
    end Tag_Store;
 
    procedure Metafile
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -559,17 +478,8 @@ package body Lw.Declared_Encode is
    Code_Zero_Words : constant := 8;
 
    procedure Code_Fixup_List
-     (First  : Big;
-      N      : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (First, N : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -607,14 +517,8 @@ package body Lw.Declared_Encode is
    end Code_List_Bytes;
 
    procedure Code_Texts
-     (T_First : Big;
-      T_Count : Big;
-      Pool    : Byte_Array;
-      Texts   : Text_Array;
-      Base    : Big;
-      Target  : in out Byte_Array;
-      Marks   : in out Extent_Array;
-      S       : in out Sink)
+     (T_First, T_Count : Big; Pool : Byte_Array; Texts : Text_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
        and then In_Range (T_First, T_Count, Texts'Length),
@@ -637,19 +541,9 @@ package body Lw.Declared_Encode is
    end Code_Texts;
 
    procedure Code_Regions
-     (Image  : Row_Image;
-      Row    : Big;
-      Start  : Big;
-      Width  : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row, Start, Width : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
        and then Width in Word .. 2 * Word and then Start in 0 .. Pos_Cap,
@@ -750,19 +644,9 @@ package body Lw.Declared_Encode is
    end Code_Regions;
 
    procedure Code_Lists
-     (Image  : Row_Image;
-      Row    : Big;
-      Start  : Big;
-      Width  : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row, Start, Width : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks)
        and then Width in Word .. 2 * Word and then Start in 0 .. Pos_Cap,
@@ -825,17 +709,8 @@ package body Lw.Declared_Encode is
    end Code_Lists;
 
    procedure Code
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -857,17 +732,8 @@ package body Lw.Declared_Encode is
    end Code;
 
    procedure Paths
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -928,17 +794,8 @@ package body Lw.Declared_Encode is
    end Paths;
 
    procedure C_Heap
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -970,17 +827,8 @@ package body Lw.Declared_Encode is
    end C_Heap;
 
    procedure Scopes
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -1018,17 +866,8 @@ package body Lw.Declared_Encode is
    end Scopes;
 
    procedure Font_Table
-     (Image  : Row_Image;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -1063,18 +902,9 @@ package body Lw.Declared_Encode is
    end Font_Table;
 
    procedure Image_Body
-     (Image  : Row_Image;
-      Row    : Big;
-      Form   : U32;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Image : Row_Image; Row : Big; Form : U32; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0
        and then Target'First = 0 and then Sound (S, Marks),
@@ -1139,21 +969,9 @@ package body Lw.Declared_Encode is
    with Pre => Is_Number_Form (Form);
 
    procedure Encode
-     (T          : Table_Id;
-      Row        : Big;
-      Pool       : Byte_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Store      : Byte_Array;
-      Where      : Region_Map;
-      Types      : Type_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (T : Table_Id; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
+      Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
+      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    is
       Writing_0   : constant Boolean := S.Writing;
       Recording_0 : constant Boolean := S.Recording;

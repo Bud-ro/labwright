@@ -51,13 +51,9 @@ package body Lw.Diagram_Calls is
    end Sizes_Of;
 
    function Caps_Of (Cap : Caps) return Cap_Sizes is
-     ((Pairs      => Count_Of (Cap.Pairs),
-       Path_Nodes => Count_Of (Cap.Path_Nodes),
-       Meetings   => Count_Of (Cap.Meetings),
-       Segments   => Count_Of (Cap.Segments),
-       Items      => Count_Of (Cap.Items),
-       Slots      => Count_Of (Cap.Slots),
-       Draws      => Count_Of (Cap.Draws)));
+     ((Pairs => Count_Of (Cap.Pairs), Path_Nodes => Count_Of (Cap.Path_Nodes), Meetings => Count_Of (Cap.Meetings),
+       Segments => Count_Of (Cap.Segments), Items => Count_Of (Cap.Items), Slots => Count_Of (Cap.Slots),
+       Draws => Count_Of (Cap.Draws)));
 
    function Size (Z : Size_Array; T : Table_Id) return Row_Count is (Z (Table_Id'Pos (T)));
 
@@ -124,17 +120,9 @@ package body Lw.Diagram_Calls is
           Key (0 .. N - 1), Order (0 .. N - 1)));
 
    procedure Empty_Graph
-     (Z          : Size_Array;
-      C          : Cap_Sizes;
-      Sections   : All_Sections;
-      Type_Rows  : All_Types;
-      Word_Rows  : All_Word_Rows;
-      Pools      : All_Pools;
-      Type_Refs  : All_Type_Refs;
-      Controls   : All_Controls;
-      Pane_Slots : in out All_Pane_Slots;
-      Made       : in out Count_Slots;
-      Result     : out Stage_Result)
+     (Z : Size_Array; C : Cap_Sizes; Sections : All_Sections; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
+      Pools : All_Pools; Type_Refs : All_Type_Refs; Controls : All_Controls; Pane_Slots : in out All_Pane_Slots;
+      Made : in out Count_Slots; Result : out Stage_Result)
    with
      Pre => Size (Z, T_Object) = 0
    is
@@ -161,28 +149,11 @@ package body Lw.Diagram_Calls is
    end Empty_Graph;
 
    procedure Context_Stage
-     (Z          : Size_Array;
-      N          : Row_Count;
-      N_Refs     : Row_Count;
-      Sections   : All_Sections;
-      Heaps      : All_Heaps;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Versions   : Lw.Derived_Calls.All_Versions;
-      Structs    : All_Structures;
-      Frames     : All_Frames;
-      Facts      : in out All_Facts;
-      Ref_Rows   : in out All_Words;
-      Scopes     : in out All_Graph_Scopes;
-      Key        : in out All_Keys;
-      Order      : in out All_Words;
-      Attach_Of  : in out All_Words;
-      Dco_Of     : in out All_Words;
-      Slots      : in out All_Slots;
-      Predates   : out Boolean;
-      Ok         : out Boolean)
+     (Z : Size_Array; N, N_Refs : Row_Count; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records;
+      Pool : All_Bytes; Objects : All_Objects; References : All_References; Versions : Lw.Derived_Calls.All_Versions;
+      Structs : All_Structures; Frames : All_Frames; Facts : in out All_Facts; Ref_Rows : in out All_Words;
+      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Attach_Of, Dco_Of : in out All_Words;
+      Slots : in out All_Slots; Predates, Ok : out Boolean)
    with
      Pre  => N > 0,
      Post => (if Ok then Ready (N, N_Refs, Objects, Facts, Ref_Rows, References, Key, Order))
@@ -205,40 +176,14 @@ package body Lw.Diagram_Calls is
    end Context_Stage;
 
    procedure Node_Stage
-     (Z          : Size_Array;
-      N          : Row_Count;
-      N_Refs     : Row_Count;
-      C          : Cap_Sizes;
-      Sections   : All_Sections;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Type_Rows  : All_Types;
-      Images     : All_Images;
-      Link_Lists : All_Link_Lists;
-      Links      : All_Links;
-      Link_Parts : All_Link_Parts;
-      Texts      : All_Text_Rows;
-      Structs    : All_Structures;
-      Frames     : All_Frames;
-      Paths_Of   : All_Node_Paths;
-      Facts      : All_Facts;
-      Ref_Rows   : All_Words;
-      Key        : All_Keys;
-      Order      : All_Words;
-      Attach_Of  : All_Words;
-      Predates   : Boolean;
-      Slots      : in out All_Slots;
-      List_A     : in out All_Words;
-      List_B     : in out All_Words;
-      Pend       : in out All_Pending;
-      Pairs      : in out All_Pairs;
-      Node_Rows  : in out All_Nodes;
-      Terms      : in out All_Terminals;
-      Nodes      : out Length;
-      Terminals  : out Length;
-      Result     : out Stage_Result)
+     (Z : Size_Array; N, N_Refs : Row_Count; C : Cap_Sizes; Sections : All_Sections; Records : All_Records;
+      Pool : All_Bytes; Objects : All_Objects; References : All_References; Type_Rows : All_Types; Images : All_Images;
+      Link_Lists : All_Link_Lists; Links : All_Links; Link_Parts : All_Link_Parts; Texts : All_Text_Rows;
+      Structs : All_Structures; Frames : All_Frames; Paths_Of : All_Node_Paths; Facts : All_Facts; Ref_Rows : All_Words;
+      Key : All_Keys; Order, Attach_Of : All_Words; Predates : Boolean; Slots : in out All_Slots;
+      List_A, List_B : in out All_Words; Pend : in out All_Pending; Pairs : in out All_Pairs;
+      Node_Rows : in out All_Nodes; Terms : in out All_Terminals; Nodes, Terminals : out Length;
+      Result : out Stage_Result)
    with
      Pre  => Ready (N, N_Refs, Objects, Facts, Ref_Rows, References, Key, Order),
      Post => Nodes <= N and then Terminals <= N
@@ -282,50 +227,16 @@ package body Lw.Diagram_Calls is
    end Node_Stage;
 
    procedure Wire_Stage
-     (Z          : Size_Array;
-      N          : Row_Count;
-      N_Refs     : Row_Count;
-      C          : Cap_Sizes;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Type_Rows  : All_Types;
-      Word_Rows  : All_Word_Rows;
-      Pools      : All_Pools;
-      Texts      : All_Text_Rows;
-      Facts      : All_Facts;
-      Ref_Rows   : All_Words;
-      Key        : All_Keys;
-      Order      : All_Words;
-      Attach_Of  : All_Words;
-      Dco_Of     : All_Words;
-      Predates   : Boolean;
-      Slots      : All_Slots;
-      Wires      : in out All_Wires;
-      Ends       : in out All_Wire_Ends;
-      Paths      : in out All_Paths;
-      Path_Nodes : in out All_Path_Nodes;
-      Wire_Of    : in out All_Words;
-      Hidden     : in out All_Flags;
-      Sums       : in out All_Sums;
-      Visible    : in out All_Flags;
-      Drawn      : in out All_Flags;
-      Parent     : in out All_Words;
-      Table      : in out All_Meetings;
-      Cover_L    : in out All_Heap_Items;
-      Icon_L     : in out All_Heap_Items;
-      Furn_L     : in out All_Heap_Items;
-      Shell_L    : in out All_Heap_Items;
-      Segs       : in out All_Segments;
-      List_A     : in out All_Words;
-      List_B     : in out All_Words;
-      Draw_Slots : in out All_Draw_Slots;
-      Sort_Key   : in out All_Keys;
-      Draws      : in out All_Draws;
-      W          : out Lw.Wire_Stage.Wire_Counts;
-      Draw_Count : out Length;
-      Result     : out Stage_Result)
+     (Z : Size_Array; N, N_Refs : Row_Count; C : Cap_Sizes; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
+      Pools : All_Pools; Texts : All_Text_Rows; Facts : All_Facts; Ref_Rows : All_Words; Key : All_Keys;
+      Order, Attach_Of, Dco_Of : All_Words; Predates : Boolean; Slots : All_Slots; Wires : in out All_Wires;
+      Ends : in out All_Wire_Ends; Paths : in out All_Paths; Path_Nodes : in out All_Path_Nodes;
+      Wire_Of : in out All_Words; Hidden : in out All_Flags; Sums : in out All_Sums; Visible, Drawn : in out All_Flags;
+      Parent : in out All_Words; Table : in out All_Meetings; Cover_L, Icon_L, Furn_L, Shell_L : in out All_Heap_Items;
+      Segs : in out All_Segments; List_A, List_B : in out All_Words; Draw_Slots : in out All_Draw_Slots;
+      Sort_Key : in out All_Keys; Draws : in out All_Draws; W : out Lw.Wire_Stage.Wire_Counts; Draw_Count : out Length;
+      Result : out Stage_Result)
    with
      Pre  => Ready (N, N_Refs, Objects, Facts, Ref_Rows, References, Key, Order),
      Post => W.Wires <= N and then W.Ends <= N_Refs
@@ -369,35 +280,12 @@ package body Lw.Diagram_Calls is
    end Wire_Stage;
 
    procedure Pane_Stage
-     (Z          : Size_Array;
-      N          : Row_Count;
-      N_Refs     : Row_Count;
-      C          : Cap_Sizes;
-      Sections   : All_Sections;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Type_Rows  : All_Types;
-      Word_Rows  : All_Word_Rows;
-      Pools      : All_Pools;
-      Type_Refs  : All_Type_Refs;
-      Blocks     : All_Number_Blocks;
-      Facts      : All_Facts;
-      Ref_Rows   : All_Words;
-      Key        : All_Keys;
-      Order      : All_Words;
-      Slots      : All_Slots;
-      Node_Rows  : All_Nodes;
-      Nodes      : Length;
-      Rows       : Length;
-      Typed_Rows : Length;
-      Typed      : All_Words;
-      Controls   : in out All_Controls;
-      Data_Items : in out All_Words;
-      Bound      : in out All_Words;
-      Pane_Slots : in out All_Pane_Slots;
-      Slot_Count : out Length;
-      Full       : out Boolean)
+     (Z : Size_Array; N, N_Refs : Row_Count; C : Cap_Sizes; Sections : All_Sections; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
+      Pools : All_Pools; Type_Refs : All_Type_Refs; Blocks : All_Number_Blocks; Facts : All_Facts; Ref_Rows : All_Words;
+      Key : All_Keys; Order : All_Words; Slots : All_Slots; Node_Rows : All_Nodes; Nodes, Rows, Typed_Rows : Length;
+      Typed : All_Words; Controls : in out All_Controls; Data_Items, Bound : in out All_Words;
+      Pane_Slots : in out All_Pane_Slots; Slot_Count : out Length; Full : out Boolean)
    with
      Pre => Ready (N, N_Refs, Objects, Facts, Ref_Rows, References, Key, Order) and then Nodes <= N
        and then Typed_Rows <= N
@@ -418,36 +306,13 @@ package body Lw.Diagram_Calls is
    end Pane_Stage;
 
    procedure Control_Stage
-     (Z          : Size_Array;
-      N          : Row_Count;
-      N_Refs     : Row_Count;
-      C          : Cap_Sizes;
-      Sections   : All_Sections;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Type_Rows  : All_Types;
-      Word_Rows  : All_Word_Rows;
-      Pools      : All_Pools;
-      Type_Refs  : All_Type_Refs;
-      Blocks     : All_Number_Blocks;
-      Facts      : All_Facts;
-      Ref_Rows   : All_Words;
-      Key        : All_Keys;
-      Order      : All_Words;
-      Slots      : All_Slots;
-      Node_Rows  : All_Nodes;
-      Nodes      : Length;
-      Controls   : in out All_Controls;
-      Items      : in out All_Text_Rows;
-      Typed      : in out All_Words;
-      Data_Items : in out All_Words;
-      Bound      : in out All_Words;
-      Pane_Slots : in out All_Pane_Slots;
-      Rows       : out Length;
-      Slot_Count : out Length;
-      Result     : out Stage_Result)
+     (Z : Size_Array; N, N_Refs : Row_Count; C : Cap_Sizes; Sections : All_Sections; Records : All_Records;
+      Pool : All_Bytes; Objects : All_Objects; References : All_References; Type_Rows : All_Types;
+      Word_Rows : All_Word_Rows; Pools : All_Pools; Type_Refs : All_Type_Refs; Blocks : All_Number_Blocks;
+      Facts : All_Facts; Ref_Rows : All_Words; Key : All_Keys; Order : All_Words; Slots : All_Slots;
+      Node_Rows : All_Nodes; Nodes : Length; Controls : in out All_Controls; Items : in out All_Text_Rows;
+      Typed, Data_Items, Bound : in out All_Words; Pane_Slots : in out All_Pane_Slots; Rows, Slot_Count : out Length;
+      Result : out Stage_Result)
    with
      Pre => Ready (N, N_Refs, Objects, Facts, Ref_Rows, References, Key, Order) and then Nodes <= N
    is
@@ -478,69 +343,21 @@ package body Lw.Diagram_Calls is
    end Control_Stage;
 
    procedure Graph
-     (Counts     : Count_Slots;
-      Cap        : Caps;
-      Sections   : All_Sections;
-      Heaps      : All_Heaps;
-      Records    : All_Records;
-      Pool       : All_Bytes;
-      Objects    : All_Objects;
-      References : All_References;
-      Type_Rows  : All_Types;
-      Word_Rows  : All_Word_Rows;
-      Pools      : All_Pools;
-      Versions   : Lw.Derived_Calls.All_Versions;
-      Images     : All_Images;
-      Link_Lists : All_Link_Lists;
-      Links      : All_Links;
-      Link_Parts : All_Link_Parts;
-      Texts      : All_Text_Rows;
-      Type_Refs  : All_Type_Refs;
-      Blocks     : All_Number_Blocks;
-      Structs    : All_Structures;
-      Frames     : All_Frames;
-      Paths_Of   : All_Node_Paths;
-      Facts      : in out All_Facts;
-      Ref_Rows   : in out All_Words;
-      Scopes     : in out All_Graph_Scopes;
-      Key        : in out All_Keys;
-      Order      : in out All_Words;
-      Attach_Of  : in out All_Words;
-      Dco_Of     : in out All_Words;
-      Slots      : in out All_Slots;
-      List_A     : in out All_Words;
-      List_B     : in out All_Words;
-      Pend       : in out All_Pending;
-      Pairs      : in out All_Pairs;
-      Node_Rows  : in out All_Nodes;
-      Terms      : in out All_Terminals;
-      Wires      : in out All_Wires;
-      Ends       : in out All_Wire_Ends;
-      Paths      : in out All_Paths;
-      Path_Nodes : in out All_Path_Nodes;
-      Wire_Of    : in out All_Words;
-      Hidden     : in out All_Flags;
-      Sums       : in out All_Sums;
-      Visible    : in out All_Flags;
-      Drawn      : in out All_Flags;
-      Parent     : in out All_Words;
-      Table      : in out All_Meetings;
-      Cover_L    : in out All_Heap_Items;
-      Icon_L     : in out All_Heap_Items;
-      Furn_L     : in out All_Heap_Items;
-      Shell_L    : in out All_Heap_Items;
-      Segs       : in out All_Segments;
-      Controls   : in out All_Controls;
-      Items      : in out All_Text_Rows;
-      Typed      : in out All_Words;
-      Data_Items : in out All_Words;
-      Bound      : in out All_Words;
-      Pane_Slots : in out All_Pane_Slots;
-      Draw_Slots : in out All_Draw_Slots;
-      Sort_Key   : in out All_Keys;
-      Draws      : in out All_Draws;
-      Made       : in out Count_Slots;
-      State      : out U32)
+     (Counts : Count_Slots; Cap : Caps; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records;
+      Pool : All_Bytes; Objects : All_Objects; References : All_References; Type_Rows : All_Types;
+      Word_Rows : All_Word_Rows; Pools : All_Pools; Versions : Lw.Derived_Calls.All_Versions; Images : All_Images;
+      Link_Lists : All_Link_Lists; Links : All_Links; Link_Parts : All_Link_Parts; Texts : All_Text_Rows;
+      Type_Refs : All_Type_Refs; Blocks : All_Number_Blocks; Structs : All_Structures; Frames : All_Frames;
+      Paths_Of : All_Node_Paths; Facts : in out All_Facts; Ref_Rows : in out All_Words;
+      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Attach_Of, Dco_Of : in out All_Words;
+      Slots : in out All_Slots; List_A, List_B : in out All_Words; Pend : in out All_Pending; Pairs : in out All_Pairs;
+      Node_Rows : in out All_Nodes; Terms : in out All_Terminals; Wires : in out All_Wires; Ends : in out All_Wire_Ends;
+      Paths : in out All_Paths; Path_Nodes : in out All_Path_Nodes; Wire_Of : in out All_Words;
+      Hidden : in out All_Flags; Sums : in out All_Sums; Visible, Drawn : in out All_Flags; Parent : in out All_Words;
+      Table : in out All_Meetings; Cover_L, Icon_L, Furn_L, Shell_L : in out All_Heap_Items; Segs : in out All_Segments;
+      Controls : in out All_Controls; Items : in out All_Text_Rows; Typed, Data_Items, Bound : in out All_Words;
+      Pane_Slots : in out All_Pane_Slots; Draw_Slots : in out All_Draw_Slots; Sort_Key : in out All_Keys;
+      Draws : in out All_Draws; Made : in out Count_Slots; State : out U32)
    is
       Z          : constant Size_Array := Sizes_Of (Counts);
       C          : constant Cap_Sizes := Caps_Of (Cap);

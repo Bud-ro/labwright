@@ -77,19 +77,8 @@ is
      Subprogram_Variant => (Decreases => I);
 
    procedure Heap_Shift
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B1         : Byte_Array;
-      Base1      : Big;
-      B2         : Byte_Array;
-      Base2      : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B1 : Byte_Array; Base1 : Big; B2 : Byte_Array; Base2, Len : Big)
    with
      Pre  => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then B1'First = 0
        and then B2'First = 0

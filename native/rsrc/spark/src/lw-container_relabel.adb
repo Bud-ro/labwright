@@ -60,23 +60,8 @@ package body Lw.Container_Relabel is
    end Descriptors_Relabel;
 
    procedure Container_Relabel
-     (File     : Rows.File_Row;
-      S1       : Section_Array;
-      S2       : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (File : Rows.File_Row; S1, S2 : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Off : U32_Array; F : Frame; B : Byte_Array)
    is
       pragma Unreferenced (File);
    begin

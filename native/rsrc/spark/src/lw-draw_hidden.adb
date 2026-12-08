@@ -265,15 +265,8 @@ package body Lw.Draw_Hidden is
    with Pre => Ends'First = 0;
 
    procedure Visible_Wires
-     (Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      Attach_Of : U32_Array;
-      Predates : Boolean;
-      Hidden  : Flag_Array;
-      Wires   : Wire_Row_Array;
-      Ends    : Wire_End_Row_Array;
-      Visible : out Flag_Array)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+      Hidden : Flag_Array; Wires : Wire_Row_Array; Ends : Wire_End_Row_Array; Visible : out Flag_Array)
    is
       First    : Maybe_Rect;
       Box      : Maybe_Rect;
@@ -313,15 +306,8 @@ package body Lw.Draw_Hidden is
    end Visible_Wires;
 
    procedure Patch_Anchors
-     (Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      Attach_Of : U32_Array;
-      Predates : Boolean;
-      Hidden  : Flag_Array;
-      Wires   : Wire_Row_Array;
-      Paths   : in out Path_Array;
-      Ends    : in out Wire_End_Row_Array)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+      Hidden : Flag_Array; Wires : Wire_Row_Array; Paths : in out Path_Array; Ends : in out Wire_End_Row_Array)
    is
       A     : Maybe_Rect;
       M     : Maybe_Rect;

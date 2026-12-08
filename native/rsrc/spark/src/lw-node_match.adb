@@ -52,13 +52,8 @@ package body Lw.Node_Match is
    end Last_Name;
 
    function Sub_Vi_Match
-     (Pool       : Byte_Array;
-      Name       : Span;
-      Sections   : Section_Array;
-      Link_Lists : Link_List_Row_Array;
-      Links      : Link_Row_Array;
-      Parts      : Link_Part_Row_Array;
-      Texts      : Text_Array) return Match
+     (Pool : Byte_Array; Name : Span; Sections : Section_Array; Link_Lists : Link_List_Row_Array;
+      Links : Link_Row_Array; Parts : Link_Part_Row_Array; Texts : Text_Array) return Match
    is
       Found : U32 := None;
       Count : Length := 0;

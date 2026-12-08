@@ -10,23 +10,9 @@ package Lw.Document_Frames with
 is
 
    procedure Body_Below
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      SR       : U32_Array;
-      Payloads : U32_Array;
-      R        : Big;
-      P        : Big;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, SR, Payloads : U32_Array; R, P : Big;
+      B1, B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Opaques'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -42,24 +28,9 @@ is
                (Sections, Heaps, Records, Items, Opaques, Devs, Pool, Ext, Ext_At, Ext_Len, Heap_Dev, SR, Payloads, R, B2);
 
    function Bodies_Upto
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Payloads : U32_Array;
-      K        : Big;
-      P        : Big;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, Order, Gap, SR, Payloads : U32_Array;
+      K, P : Big; B : Byte_Array) return Boolean
    is
      (Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Opaques'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -76,25 +47,9 @@ is
        and then Sections'Length <= Ext_Len'Length;
 
    procedure Bodies_Below
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Payloads : U32_Array;
-      K        : Big;
-      P        : Big;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, Order, Gap, SR, Payloads : U32_Array;
+      K, P : Big; B1, B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Opaques'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -112,25 +67,9 @@ is
                 Payloads, K, P, B2);
 
    procedure Bodies_Snoc
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Payloads : U32_Array;
-      K        : Big;
-      P        : Big;
-      Q        : Big;
-      B        : Byte_Array)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, Order, Gap, SR, Payloads : U32_Array;
+      K, P, Q : Big; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Opaques'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -150,17 +89,8 @@ is
                 Payloads, K + 1, Q, B);
 
    procedure Data_Snoc
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      K        : Big;
-      P        : Big;
-      Q        : Big;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Order, Gap, SR, Lens : U32_Array;
+      K, P, Q : Big; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Order'First = 0
        and then Gap'First = 0 and then SR'First = 0 and then Lens'First = 0 and then B'First = 0
@@ -172,23 +102,9 @@ is
      Post => Data_Upto (Sections, Devs, Pool, Order, Gap, SR, Lens, K + 1, Q, B);
 
    procedure Bodies_Whole
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Payloads : U32_Array;
-      P        : Big;
-      B        : Byte_Array)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, Order, Gap, SR, Payloads : U32_Array;
+      P : Big; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Opaques'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -205,15 +121,8 @@ is
                    R, B));
 
    procedure Data_Whole
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      P        : Big;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Order, Gap, SR, Lens : U32_Array; P : Big;
+      B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Order'First = 0
        and then Gap'First = 0 and then SR'First = 0 and then Lens'First = 0 and then B'First = 0

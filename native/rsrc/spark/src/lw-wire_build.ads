@@ -45,23 +45,10 @@ is
    procedure Array_Dims (Kind : U32; Known : out Boolean; Dims : out U32);
 
    procedure Build
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Attach_Of  : U32_Array;
-      Predates   : Boolean;
-      Slots      : Slot_Array;
-      Wires      : in out Wire_Row_Array;
-      Ends       : in out Wire_End_Row_Array;
-      Paths      : in out Path_Array;
-      Nodes      : in out Path_Node_Array;
-      Wire_Of    : in out U32_Array;
-      S          : out Wire_State)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order, Attach_Of : U32_Array; Predates : Boolean;
+      Slots : Slot_Array; Wires : in out Wire_Row_Array; Ends : in out Wire_End_Row_Array; Paths : in out Path_Array;
+      Nodes : in out Path_Node_Array; Wire_Of : in out U32_Array; S : out Wire_State)
    with
      Pre  => Records'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Wire_Of'First = 0 and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Slots'First = 0

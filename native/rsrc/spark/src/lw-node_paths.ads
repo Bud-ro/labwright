@@ -26,13 +26,8 @@ is
        and then Facts'Length = Objects'Length;
 
    procedure Append_Parts
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      Texts   : in out Text_Array;
-      P       : in out Lw.Path_Parts.Part_State;
-      Paths   : out Lw.Path_Parts.Node_Path_Array)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array;
+      Texts : in out Text_Array; P : in out Lw.Path_Parts.Part_State; Paths : out Lw.Path_Parts.Node_Path_Array)
    with
      Pre  => Records'First = 0 and then Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0
        and then Facts'Length = Objects'Length

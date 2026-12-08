@@ -36,14 +36,8 @@ package body Lw.Text_Calls is
    end Code_Pages;
 
    procedure Utf8_Spans
-     (Spans    : in out All_Spans;
-      Count    : U64;
-      Pool     : All_Bytes;
-      Pool_Len : U64;
-      Keys     : in out All_Keys;
-      Order    : in out All_Words;
-      Kept     : out U64;
-      Bound    : out U64)
+     (Spans : in out All_Spans; Count : U64; Pool : All_Bytes; Pool_Len : U64; Keys : in out All_Keys;
+      Order : in out All_Words; Kept, Bound : out U64)
    is
       Made  : Length;
       Grown : Big;
@@ -59,17 +53,8 @@ package body Lw.Text_Calls is
    end Utf8_Spans;
 
    procedure Utf8_Texts
-     (Table     : Page_Table;
-      Spans     : All_Spans;
-      Kept      : U64;
-      Pool      : All_Bytes;
-      Pool_Len  : U64;
-      Encoding  : U32;
-      Rows      : in out All_Utf8_Texts;
-      Extra     : in out All_Bytes;
-      Extra_Cap : U64;
-      Extra_Len : out U64;
-      State     : out U32)
+     (Table : Page_Table; Spans : All_Spans; Kept : U64; Pool : All_Bytes; Pool_Len : U64; Encoding : U32;
+      Rows : in out All_Utf8_Texts; Extra : in out All_Bytes; Extra_Cap : U64; Extra_Len : out U64; State : out U32)
    is
       use type Lw.Encodings.Encoding;
       Used   : Length;
@@ -93,46 +78,14 @@ package body Lw.Text_Calls is
    end Utf8_Texts;
 
    procedure Coverage
-     (Sections         : All_Sections;
-      Section_Count    : U64;
-      Deviations       : All_Deviations;
-      Deviation_Count  : U64;
-      Heaps            : All_Heaps;
-      Heap_Count       : U64;
-      Records          : All_Records;
-      Record_Count     : U64;
-      Items            : All_Items;
-      Item_Count       : U64;
-      Opaques          : All_Opaques;
-      Opaque_Count     : U64;
-      Type_Rows        : All_Types;
-      Type_Count       : U64;
-      Word_Rows        : All_Word_Rows;
-      Word_Count       : U64;
-      Text_Rows        : All_Text_Rows;
-      Text_Count       : U64;
-      Pools            : All_Pools;
-      Pool_Count       : U64;
-      Maps             : All_Maps;
-      Map_Count        : U64;
-      Entry_Rows       : All_Entries;
-      Entry_Count      : U64;
-      Heap_Types       : All_Heap_Types;
-      Heap_Types_Count : U64;
-      Attributes       : All_Attributes;
-      Attribute_Count  : U64;
-      Pool             : All_Bytes;
-      Pool_Len         : U64;
-      Store            : All_Bytes;
-      Store_Len        : U64;
-      Where            : All_Words;
-      Ext_Len          : All_Words;
-      Inner            : All_Keys;
-      Type_Dev         : in out All_Words;
-      Heap_Dev         : in out All_Words;
-      Payloads         : in out All_Words;
-      Rows             : in out All_Coverage;
-      State            : out U32)
+     (Sections : All_Sections; Section_Count : U64; Deviations : All_Deviations; Deviation_Count : U64;
+      Heaps : All_Heaps; Heap_Count : U64; Records : All_Records; Record_Count : U64; Items : All_Items;
+      Item_Count : U64; Opaques : All_Opaques; Opaque_Count : U64; Type_Rows : All_Types; Type_Count : U64;
+      Word_Rows : All_Word_Rows; Word_Count : U64; Text_Rows : All_Text_Rows; Text_Count : U64; Pools : All_Pools;
+      Pool_Count : U64; Maps : All_Maps; Map_Count : U64; Entry_Rows : All_Entries; Entry_Count : U64;
+      Heap_Types : All_Heap_Types; Heap_Types_Count : U64; Attributes : All_Attributes; Attribute_Count : U64;
+      Pool : All_Bytes; Pool_Len : U64; Store : All_Bytes; Store_Len : U64; Where, Ext_Len : All_Words;
+      Inner : All_Keys; Type_Dev, Heap_Dev, Payloads : in out All_Words; Rows : in out All_Coverage; State : out U32)
    is
       use type Lw.Emit.Status;
       Lay      : Lw.Store.Region_Map;

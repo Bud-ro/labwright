@@ -53,13 +53,8 @@ package body Lw.Declared_Write is
    end Row_Image_Of;
 
    procedure Write_Field
-     (Fd     : Field;
-      Ps     : Place_Desc;
-      Image  : Row_Image;
-      Pool   : Byte_Array;
-      Target : in out Byte_Array;
-      S      : in out Sink;
-      Tail   : in out Big)
+     (Fd : Field; Ps : Place_Desc; Image : Row_Image; Pool : Byte_Array; Target : in out Byte_Array; S : in out Sink;
+      Tail : in out Big)
    with
      Pre  => Pool'First = 0 and then S.Pos in 0 .. Pos_Cap and then Tail >= -1,
      Post => S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Old.Mark_Count and then S.Recording = S'Old.Recording
@@ -138,15 +133,8 @@ package body Lw.Declared_Write is
    end Mark_Slot;
 
    procedure Write_Flat
-     (L      : Layout;
-      T      : Table_Id;
-      Row    : Big;
-      Image  : Row_Image;
-      Pool   : Byte_Array;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (L : Layout; T : Table_Id; Row : Big; Image : Row_Image; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Recording = S'Old.Recording and then S.Writing = S'Old.Writing
@@ -169,18 +157,9 @@ package body Lw.Declared_Write is
    end Write_Flat;
 
    procedure Element
-     (L      : Layout;
-      Child  : Table_Id;
-      Row    : Big;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (L : Layout; Child : Table_Id; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    is
       Start : constant Big := S.Pos;
    begin
@@ -193,18 +172,9 @@ package body Lw.Declared_Write is
    end Element;
 
    procedure Write_Group
-     (Fd     : Field;
-      Ps     : Place_Desc;
-      Image  : Row_Image;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Fd : Field; Ps : Place_Desc; Image : Row_Image; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -248,21 +218,9 @@ package body Lw.Declared_Write is
    end Write_Group;
 
    procedure Write_Fields
-     (L      : Layout;
-      T      : Table_Id;
-      Row    : Big;
-      Image  : Row_Image;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink;
-      Tail   : out Big;
-      Coded  : out Coding)
+     (L : Layout; T : Table_Id; Row : Big; Image : Row_Image; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink; Tail : out Big; Coded : out Coding)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
@@ -296,19 +254,9 @@ package body Lw.Declared_Write is
    end Write_Fields;
 
    procedure Write
-     (L      : Layout;
-      T      : Table_Id;
-      Row    : Big;
-      Image  : Row_Image;
-      Pool   : Byte_Array;
-      Words  : Word_Array;
-      Texts  : Text_Array;
-      Store  : Byte_Array;
-      Where  : Region_Map;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (L : Layout; T : Table_Id; Row : Big; Image : Row_Image; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array;
+      Store : Byte_Array; Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    is
       Tail  : Big;
       Coded : Coding;

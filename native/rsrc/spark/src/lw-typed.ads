@@ -27,29 +27,13 @@ is
    end record;
 
    procedure Convert
-     (Sections   : in out Section_Array;
-      Opaques    : in out Opaque_Array;
-      Pool       : Byte_Array;
-      Scratch    : in out Byte_Array;
-      Echo       : in out Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Maps       : in out Map_Array;
-      Entries    : in out Entry_Array;
-      Heap_Types : in out Heap_Types_Array;
-      Faults     : in out Fault_Array;
-      Dropped    : in out Byte_Array;
-      Renumber   : in out U32_Array;
-      Counts     : in out Tables;
-      Typed      : in out Typed_Counts;
-      State      : in out Status)
+     (Sections : in out Section_Array; Opaques : in out Opaque_Array; Pool : Byte_Array;
+      Scratch, Echo : in out Byte_Array; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Maps : in out Map_Array;
+      Entries : in out Entry_Array; Heap_Types : in out Heap_Types_Array; Faults : in out Fault_Array;
+      Dropped : in out Byte_Array; Renumber : in out U32_Array; Counts : in out Tables; Typed : in out Typed_Counts;
+      State : in out Status)
    with
      Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0
        and then Echo'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
@@ -74,21 +58,10 @@ is
        and then Lw.Container_Relabel.Layout_Kept (Sections'Old, Sections);
 
    procedure Encode_Section
-     (S_Row      : Section_Row;
-      Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entries    : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (S_Row : Section_Row; Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array;
+      Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array; Maps : Map_Array; Entries : Entry_Array;
+      Heap_Types : Heap_Types_Array; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Maps'First = 0

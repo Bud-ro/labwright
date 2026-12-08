@@ -9,14 +9,8 @@ package Lw.Container_Layout with
 is
 
    procedure Index_Devs
-     (Devs   : Deviation_Array;
-      Pool   : Byte_Array;
-      N      : Big;
-      Files  : out File_Devs;
-      Gap    : in out U32_Array;
-      Word8  : in out U32_Array;
-      Word16 : in out U32_Array;
-      Ok     : out Boolean)
+     (Devs : Deviation_Array; Pool : Byte_Array; N : Big; Files : out File_Devs; Gap, Word8, Word16 : in out U32_Array;
+      Ok : out Boolean)
    with
      Pre  => Devs'First = 0 and then Pool'First = 0 and then Gap'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then N in 0 .. Gap'Length and then N <= Word8'Length and then N <= Word16'Length,
@@ -35,12 +29,8 @@ is
      Post => Named in 0 .. Sections'Length and then (if Ok then Name_Inverse (Sections, By_Name, Named));
 
    procedure Name_Offsets_Of
-     (Sections  : Section_Array;
-      By_Name   : U32_Array;
-      Named     : Big;
-      Offsets   : in out U32_Array;
-      Names_Len : out Big;
-      Ok        : out Boolean)
+     (Sections : Section_Array; By_Name : U32_Array; Named : Big; Offsets : in out U32_Array; Names_Len : out Big;
+      Ok : out Boolean)
    with
      Pre  => Sections'First = 0 and then By_Name'First = 0 and then Offsets'First = 0
        and then Name_Inverse (Sections, By_Name, Named) and then Sections'Length <= Offsets'Length,
@@ -48,15 +38,8 @@ is
        and then (if Ok then Names_Chain (Sections, By_Name, Offsets, Named, Names_Len));
 
    procedure Chain_Data
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      Lens     : U32_Array;
-      Lead     : Big;
-      Sec_Rels : in out U32_Array;
-      Info     : out Big;
-      Ok       : out Boolean)
+     (Sections : Section_Array; Devs : Deviation_Array; Order, Gap, Lens : U32_Array; Lead : Big;
+      Sec_Rels : in out U32_Array; Info : out Big; Ok : out Boolean)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Order'First = 0 and then Gap'First = 0
        and then Lens'First = 0 and then Sec_Rels'First = 0 and then Data_Inverse (Sections, Order)
@@ -74,22 +57,9 @@ is
        and then Blocks_Of (Sections, Firsts, Blocks);
 
    procedure Lay_Out
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Lens     : U32_Array;
-      Files    : out File_Devs;
-      Gap      : in out U32_Array;
-      Word8    : in out U32_Array;
-      Word16   : in out U32_Array;
-      Order    : in out U32_Array;
-      By_Name  : in out U32_Array;
-      Firsts   : in out U32_Array;
-      Sec_Rels : in out U32_Array;
-      Offsets  : in out U32_Array;
-      F        : out Frame;
-      Large    : out Boolean;
-      Ok       : out Boolean)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Lens : U32_Array; Files : out File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, Sec_Rels, Offsets : in out U32_Array; F : out Frame;
+      Large, Ok : out Boolean)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Lens'First = 0
        and then Gap'First = 0 and then Word8'First = 0 and then Word16'First = 0 and then Order'First = 0
@@ -105,22 +75,9 @@ is
                    F));
 
    function Image_Holds
-     (File     : Rows.File_Row;
-      Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      Sec_Rels : U32_Array;
-      Lens     : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : Byte_Array) return Boolean
+     (File : Rows.File_Row; Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, Sec_Rels, Lens, Offsets : U32_Array; F : Frame;
+      B : Byte_Array) return Boolean
    with
      Pre  => Laid_Out
                (Sections, Devs, Pool, Files, Gap, Word8, Word16, Order, By_Name, Firsts, Sec_Rels, Lens, Offsets, F),

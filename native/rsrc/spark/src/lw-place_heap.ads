@@ -32,14 +32,8 @@ is
      Pre => Has_Row (Objects, R) and then Facts'First = 0 and then Facts'Length = Objects'Length;
 
    procedure Build_Lists
-     (Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Drawn     : Flag_Array;
-      Cover_L   : in out Heap_Item_Array;
-      Icon_L    : in out Heap_Item_Array;
-      Furn_L    : in out Heap_Item_Array;
-      Shell_L   : in out Heap_Item_Array;
-      N         : out Counts)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Drawn : Flag_Array;
+      Cover_L, Icon_L, Furn_L, Shell_L : in out Heap_Item_Array; N : out Counts)
    with
      Pre  => Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length and then Drawn'First = 0
        and then Drawn'Length = Objects'Length and then Cover_L'First = 0 and then Cover_L'Length = Objects'Length

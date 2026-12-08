@@ -36,15 +36,8 @@ is
      Pre => Has_Row (Objects, E) and then Hidden'First = 0 and then Hidden'Length = Objects'Length;
 
    procedure Visible_Wires
-     (Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      Attach_Of : U32_Array;
-      Predates : Boolean;
-      Hidden  : Flag_Array;
-      Wires   : Wire_Row_Array;
-      Ends    : Wire_End_Row_Array;
-      Visible : out Flag_Array)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+      Hidden : Flag_Array; Wires : Wire_Row_Array; Ends : Wire_End_Row_Array; Visible : out Flag_Array)
    with
      Pre => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Hidden'First = 0
@@ -52,15 +45,8 @@ is
        and then Visible'First = 0 and then Visible'Length = Wires'Length;
 
    procedure Patch_Anchors
-     (Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      Attach_Of : U32_Array;
-      Predates : Boolean;
-      Hidden  : Flag_Array;
-      Wires   : Wire_Row_Array;
-      Paths   : in out Path_Array;
-      Ends    : in out Wire_End_Row_Array)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+      Hidden : Flag_Array; Wires : Wire_Row_Array; Paths : in out Path_Array; Ends : in out Wire_End_Row_Array)
    with
      Pre => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Hidden'First = 0

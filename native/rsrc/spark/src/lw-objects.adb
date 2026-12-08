@@ -32,16 +32,9 @@ package body Lw.Objects is
    end Finish;
 
    procedure Walk_Kind
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Pool     : Byte_Array;
-      Classes  : Class_Row_Array;
-      Objects  : in out Object_Row_Array;
-      Work     : in out Work_Array;
-      Refs     : in out Reference_Row_Array;
-      Scopes   : in out Scope_Array;
-      S        : in out Walk_State)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
+      Classes : Class_Row_Array; Objects : in out Object_Row_Array; Work : in out Work_Array;
+      Refs : in out Reference_Row_Array; Scopes : in out Scope_Array; S : in out Walk_State)
    with
      Pre  => Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0 and then Classes'First = 0
        and then Fits (S, Objects, Work, Refs, Scopes),
@@ -63,24 +56,11 @@ package body Lw.Objects is
    end Walk_Kind;
 
    procedure Compute
-     (Sections     : Section_Array;
-      Heaps        : Heap_Array;
-      Records      : Record_Array;
-      Pool         : Byte_Array;
-      Words        : Word_Array;
-      Types        : Type_Array;
-      Pools        : Pool_Array;
-      Heap_Types   : Heap_Types_Array;
-      Classes      : Class_Row_Array;
-      Objects      : in out Object_Row_Array;
-      Work         : in out Work_Array;
-      Refs         : in out Reference_Row_Array;
-      Scopes       : in out Scope_Array;
-      Key          : in out U64_Array;
-      Order        : in out U32_Array;
-      Object_Count : out Big;
-      Ref_Count    : out Big;
-      Ok           : out Boolean)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array; Words : Word_Array;
+      Types : Type_Array; Pools : Pool_Array; Heap_Types : Heap_Types_Array; Classes : Class_Row_Array;
+      Objects : in out Object_Row_Array; Work : in out Work_Array; Refs : in out Reference_Row_Array;
+      Scopes : in out Scope_Array; Key : in out U64_Array; Order : in out U32_Array; Object_Count, Ref_Count : out Big;
+      Ok : out Boolean)
    is
       S            : Walk_State := (Objects => 0, Refs => 0, Depth => 0, Kind => Diagram, Runs => Idle, Failed => False);
       Diagram_Stop : Big;

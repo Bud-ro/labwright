@@ -195,18 +195,9 @@ package body Lw.Pane_Links is
    with Pre => Objects'First = 0 and then Controls'First = 0 and then K in 0 .. Typed'Length - 1;
 
    procedure Data_Items
-     (Sections  : Section_Array;
-      Pool      : Byte_Array;
-      Objects   : Object_Row_Array;
-      Types     : Type_Array;
-      Pools     : Pool_Array;
-      Words     : Word_Array;
-      Type_Refs : Type_Ref_Row_Array;
-      Controls  : Control_Row_Array;
-      Typed     : U32_Array;
-      Items     : in out U32_Array;
-      Bound     : in out U32_Array;
-      Count     : out Length)
+     (Sections : Section_Array; Pool : Byte_Array; Objects : Object_Row_Array; Types : Type_Array; Pools : Pool_Array;
+      Words : Word_Array; Type_Refs : Type_Ref_Row_Array; Controls : Control_Row_Array; Typed : U32_Array;
+      Items, Bound : in out U32_Array; Count : out Length)
    with
      Pre  => Sections'First = 0 and then Types'First = 0 and then Pools'First = 0 and then Words'First = 0 and then Typed'First = 0 and then Items'First = 0 and then Bound'First = 0 and then Pool'First = 0 and then Objects'First = 0 and then Type_Refs'First = 0 and then Controls'First = 0
        and then Items'Length >= Typed'Length and then Bound'Length >= Typed'Length,
@@ -291,19 +282,9 @@ package body Lw.Pane_Links is
    end Assign;
 
    procedure Pane_Terminals
-     (Sections   : Section_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Types      : Type_Array;
-      Pools      : Pool_Array;
-      Words      : Word_Array;
-      Type_Refs  : Type_Ref_Row_Array;
-      Blocks     : Number_Block_Row_Array;
-      Typed      : U32_Array;
-      Controls   : in out Control_Row_Array;
-      Items      : in out U32_Array;
-      Bound      : in out U32_Array)
+     (Sections : Section_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Types : Type_Array;
+      Pools : Pool_Array; Words : Word_Array; Type_Refs : Type_Ref_Row_Array; Blocks : Number_Block_Row_Array;
+      Typed : U32_Array; Controls : in out Control_Row_Array; Items, Bound : in out U32_Array)
    is
       Pane       : constant Resolved := Type_Ref (Sections, Pools, Words, Type_Refs, Conp);
       Count      : Big;
@@ -377,15 +358,9 @@ package body Lw.Pane_Links is
    end Pane_Terminals;
 
    procedure Diagram_Terminals
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Slots      : Slot_Array;
-      Nodes      : Node_Row_Array;
-      Controls   : in out Control_Row_Array)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; Slots : Slot_Array; Nodes : Node_Row_Array;
+      Controls : in out Control_Row_Array)
    is
       R    : Big;
       Stop : Big;
@@ -463,15 +438,9 @@ package body Lw.Pane_Links is
    end Pane_Type_Of;
 
    procedure Pane_Slots
-     (Sections  : Section_Array;
-      Types     : Type_Array;
-      Pools     : Pool_Array;
-      Words     : Word_Array;
-      Type_Refs : Type_Ref_Row_Array;
-      Controls  : Control_Row_Array;
-      Slots_Out : in out Pane_Slot_Row_Array;
-      Made      : out Length;
-      Full      : out Boolean)
+     (Sections : Section_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array;
+      Type_Refs : Type_Ref_Row_Array; Controls : Control_Row_Array; Slots_Out : in out Pane_Slot_Row_Array;
+      Made : out Length; Full : out Boolean)
    is
       Pane : constant Pane_Type := Pane_Type_Of (Sections, Pools, Words, Type_Refs);
       F    : Type_Row;

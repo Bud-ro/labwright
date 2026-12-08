@@ -74,11 +74,7 @@ package body Lw.Declared_Decode is
    end Blank_Of;
 
    procedure Push
-     (Store  : in out Byte_Array;
-      Where  : in out Region_Map;
-      T      : Stored;
-      Image  : Row_Image;
-      Row    : out Big;
+     (Store : in out Byte_Array; Where : in out Region_Map; T : Stored; Image : Row_Image; Row : out Big;
       Result : out Outcome)
    is
       Ok : Boolean;
@@ -92,18 +88,8 @@ package body Lw.Declared_Decode is
      (if not R.Room then No_Room elsif not R.Ok then Faulted else Decoded);
 
    procedure Head_Of
-     (L      : Layout;
-      T      : Stored;
-      Pool   : Byte_Array;
-      Lo     : Big;
-      Len    : Big;
-      First  : Row_Image;
-      Words  : in out Word_Array;
-      Texts  : in out Text_Array;
-      Store  : in out Byte_Array;
-      Where  : in out Region_Map;
-      F      : in out Fill;
-      Row    : out Big;
+     (L : Layout; T : Stored; Pool : Byte_Array; Lo, Len : Big; First : Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big;
       Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
@@ -125,15 +111,8 @@ package body Lw.Declared_Decode is
    end Head_Of;
 
    procedure Bookmark_Entries
-     (Pool    : Byte_Array;
-      R       : in out Reader;
-      N       : U32;
-      Leading : Positive;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill)
+     (Pool : Byte_Array; R : in out Reader; N : U32; Leading : Positive; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Leading <= 2,
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
@@ -171,17 +150,8 @@ package body Lw.Declared_Decode is
    end Bookmark_Entries;
 
    procedure Bookmarks
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -223,17 +193,8 @@ package body Lw.Declared_Decode is
    end Bookmarks;
 
    procedure C_Heap
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -289,17 +250,8 @@ package body Lw.Declared_Decode is
    end C_Heap;
 
    procedure Scopes
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -349,17 +301,8 @@ package body Lw.Declared_Decode is
    end Scopes;
 
    procedure Paths
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -432,17 +375,8 @@ package body Lw.Declared_Decode is
    end Paths;
 
    procedure Font_Table
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -500,16 +434,8 @@ package body Lw.Declared_Decode is
    end Crc_Check;
 
    procedure Picture
-     (Pool    : Byte_Array;
-      R       : in out Reader;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; R : in out Reader; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
@@ -567,17 +493,8 @@ package body Lw.Declared_Decode is
    end Picture;
 
    procedure Image_Section
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -645,14 +562,8 @@ package body Lw.Declared_Decode is
    end Image_Section;
 
    procedure Tag_Object
-     (Pool  : Byte_Array;
-      R     : in out Reader;
-      Tags  : out U32;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill)
+     (Pool : Byte_Array; R : in out Reader; Tags : out U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
@@ -678,15 +589,8 @@ package body Lw.Declared_Decode is
    end Tag_Object;
 
    procedure Tag_Entries
-     (Pool  : Byte_Array;
-      R     : in out Reader;
-      Tags  : U32;
-      Frame : Framing;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill)
+     (Pool : Byte_Array; R : in out Reader; Tags : U32; Frame : Framing; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
@@ -723,19 +627,9 @@ package body Lw.Declared_Decode is
    end Tag_Entries;
 
    procedure Tag_Store
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Diagram : Boolean;
-      Version : Version_Context;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Diagram : Boolean; Version : Version_Context;
+      Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map;
+      F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -803,16 +697,9 @@ package body Lw.Declared_Decode is
      (if Kind = Bit_Blt.Kind then Bit_Blt elsif Kind = Stretch_Dibits.Kind then Stretch_Dibits else No_Bitmap);
 
    procedure Metafile_Bitmap
-     (Pool  : Byte_Array;
-      Part  : Span;
-      Kind  : U32;
-      Elem  : in out Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill;
-      R     : in out Reader)
+     (Pool : Byte_Array; Part : Span; Kind : U32; Elem : in out Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill;
+      R : in out Reader)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits_Out (Words, Texts, F),
      Post => Fits_Out (Words, Texts, F) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
@@ -873,15 +760,8 @@ package body Lw.Declared_Decode is
    Comment_Windows_Metafile : constant := 16#8000_0001#;
 
    procedure Metafile_Comment
-     (Pool  : Byte_Array;
-      Part  : Span;
-      Elem  : in out Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill;
-      R     : in out Reader)
+     (Pool : Byte_Array; Part : Span; Elem : in out Row_Image; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; R : in out Reader)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits_Out (Words, Texts, F),
      Post => Fits_Out (Words, Texts, F) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
@@ -936,17 +816,8 @@ package body Lw.Declared_Decode is
    end Metafile_Comment;
 
    procedure Metafile
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -1008,17 +879,8 @@ package body Lw.Declared_Decode is
    end Metafile;
 
    procedure Type_Ref
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Tag     : U32;
-      Version : Version_Context;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      Row     : out Big;
-      Result  : out Outcome;
-      Inline  : out Boolean)
+     (Pool : Byte_Array; Lo, Len : Big; Section, Tag : U32; Version : Version_Context; Store : in out Byte_Array;
+      Where : in out Region_Map; Row : out Big; Result : out Outcome; Inline : out Boolean)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
    is
@@ -1053,14 +915,8 @@ package body Lw.Declared_Decode is
      Post => Code_Padding'Result in 0 .. Word - 1;
 
    procedure Code_Fixups
-     (Pool  : Byte_Array;
-      T     : in out Reader;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill;
-      First : out Big)
+     (Pool : Byte_Array; T : in out Reader; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; First : out Big)
    with
      Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, T) and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1087,16 +943,8 @@ package body Lw.Declared_Decode is
    end Code_Fixups;
 
    procedure Code_Region_Rows
-     (Pool    : Byte_Array;
-      R       : in out Reader;
-      T       : in out Reader;
-      Regions : U32;
-      Image   : in out Row_Image;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill)
+     (Pool : Byte_Array; R, T : in out Reader; Regions : U32; Image : in out Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Valid (Pool, T) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then Valid (Pool, T) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len
@@ -1148,14 +996,8 @@ package body Lw.Declared_Decode is
    end Code_Region_Rows;
 
    procedure Code_Imports
-     (Pool    : Byte_Array;
-      T       : in out Reader;
-      Imports : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill)
+     (Pool : Byte_Array; T : in out Reader; Imports : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, T) and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1178,15 +1020,8 @@ package body Lw.Declared_Decode is
    end Code_Imports;
 
    procedure Code_Lists
-     (Pool    : Byte_Array;
-      T       : in out Reader;
-      First   : Big;
-      Regions : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill)
+     (Pool : Byte_Array; T : in out Reader; First : Big; Regions : U32; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F) and then First in 0 .. U32_Last,
      Post => Valid (Pool, T) and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1211,14 +1046,8 @@ package body Lw.Declared_Decode is
    end Code_Lists;
 
    procedure Code_Texts
-     (Pool  : Byte_Array;
-      T     : in out Reader;
-      Image : in out Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill)
+     (Pool : Byte_Array; T : in out Reader; Image : in out Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, T) and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1253,16 +1082,9 @@ package body Lw.Declared_Decode is
    end Code_Texts;
 
    procedure Code_Trailer
-     (Pool    : Byte_Array;
-      T       : in out Reader;
-      Width   : Big;
-      Trailer : U32;
-      Image   : in out Row_Image;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill)
+     (Pool : Byte_Array; T : in out Reader; Width : Big; Trailer : U32; Image : in out Row_Image;
+      Words : in out Word_Array; Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map;
+      F : in out Fill)
    with
      Pre  => Valid (Pool, T) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
      Post => Valid (Pool, T) and then T.Lo = T'Old.Lo and then T.Len = T'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1282,15 +1104,8 @@ package body Lw.Declared_Decode is
    end Code_Trailer;
 
    procedure Code_Body
-     (Pool  : Byte_Array;
-      R     : in out Reader;
-      Width : Big;
-      Image : in out Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill)
+     (Pool : Byte_Array; R : in out Reader; Width : Big; Image : in out Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1414,14 +1229,8 @@ package body Lw.Declared_Decode is
    end Code_Trailer_Fill;
 
    procedure Code_List_Region
-     (Pool    : Byte_Array;
-      R       : in out Reader;
-      Image   : in out Row_Image;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill)
+     (Pool : Byte_Array; R : in out Reader; Image : in out Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F),
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1442,15 +1251,8 @@ package body Lw.Declared_Decode is
    end Code_List_Region;
 
    procedure Code_List_Body
-     (Pool  : Byte_Array;
-      R     : in out Reader;
-      Width : Big;
-      Image : in out Row_Image;
-      Words : in out Word_Array;
-      Texts : in out Text_Array;
-      Store : in out Byte_Array;
-      Where : in out Region_Map;
-      F     : in out Fill)
+     (Pool : Byte_Array; R : in out Reader; Width : Big; Image : in out Row_Image; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill)
    with
      Pre  => Valid (Pool, R) and then Fits_Out (Words, Texts, F) and then Width in Word .. 2 * Word,
      Post => Valid (Pool, R) and then R.Lo = R'Old.Lo and then R.Len = R'Old.Len and then Fits_Out (Words, Texts, F)
@@ -1493,17 +1295,8 @@ package body Lw.Declared_Decode is
    end Code_List_Body;
 
    procedure Code_Section
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -1574,17 +1367,8 @@ package body Lw.Declared_Decode is
       else Other_Tail);
 
    procedure Save_Section
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -1696,17 +1480,8 @@ package body Lw.Declared_Decode is
    end Plan_Of;
 
    procedure Mng_Section
-     (Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Row     : out Big;
-      Result  : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Words : in out Word_Array; Texts : in out Text_Array;
+      Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill; Row : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Pool'Length <= U32_Last and then Fits (Pool'Length, Lo, Len)
        and then Fits_Out (Words, Texts, F),
@@ -1725,21 +1500,9 @@ package body Lw.Declared_Decode is
    end Mng_Section;
 
    procedure Decode
-     (Tag     : U32;
-      Pool    : Byte_Array;
-      Lo      : Big;
-      Len     : Big;
-      Section : U32;
-      Version : Version_Context;
-      Words   : in out Word_Array;
-      Texts   : in out Text_Array;
-      Store   : in out Byte_Array;
-      Where   : in out Region_Map;
-      F       : in out Fill;
-      Head    : out Table_Id;
-      Row     : out Big;
-      Result  : out Outcome;
-      Inline  : out Boolean)
+     (Tag : U32; Pool : Byte_Array; Lo, Len : Big; Section : U32; Version : Version_Context; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill;
+      Head : out Table_Id; Row : out Big; Result : out Outcome; Inline : out Boolean)
    is
       P     : constant Plan := Plan_Of (Tag);
       Image : Row_Image := Blank_Of (P.Head, Section, P.Form);

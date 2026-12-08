@@ -51,19 +51,9 @@ package body Lw.Validate is
    end Mark_Repeats;
 
    procedure Check_Sections
-     (Inner_Count  : Big;
-      Sections     : Section_Array;
-      Opaques      : Opaque_Array;
-      Heaps        : Heap_Array;
-      Order        : in out U32_Array;
-      Key          : in out U64_Array;
-      Tag_Dup      : in out Byte_Array;
-      Data_Seen    : in out Byte_Array;
-      Name_Seen    : in out Byte_Array;
-      Heap_Owned   : in out Byte_Array;
-      Opaque_Owned : in out Byte_Array;
-      Refused      : out Boolean;
-      Why          : out Refusal)
+     (Inner_Count : Big; Sections : Section_Array; Opaques : Opaque_Array; Heaps : Heap_Array; Order : in out U32_Array;
+      Key : in out U64_Array; Tag_Dup, Data_Seen, Name_Seen, Heap_Owned, Opaque_Owned : in out Byte_Array;
+      Refused : out Boolean; Why : out Refusal)
    with
      Pre => Sections'First = 0 and then Heaps'First = 0 and then Order'First = 0 and then Key'First = 0
        and then Tag_Dup'First = 0 and then Data_Seen'First = 0 and then Name_Seen'First = 0
@@ -185,17 +175,8 @@ package body Lw.Validate is
    end Check_Sections;
 
    procedure Check_Deviations
-     (File_Count : Big;
-      Sections   : Big;
-      Heaps      : Big;
-      Types      : Big;
-      Link_Lists : Big;
-      Deviations : Deviation_Array;
-      Order      : in out U32_Array;
-      Key        : in out U64_Array;
-      Dev_Dup    : in out Byte_Array;
-      Refused    : out Boolean;
-      Why        : out Refusal)
+     (File_Count, Sections, Heaps, Types, Link_Lists : Big; Deviations : Deviation_Array; Order : in out U32_Array;
+      Key : in out U64_Array; Dev_Dup : in out Byte_Array; Refused : out Boolean; Why : out Refusal)
    with
      Pre => Deviations'First = 0 and then Order'First = 0 and then Key'First = 0 and then Dev_Dup'First = 0
        and then Deviations'Length <= Order'Length and then Deviations'Length <= Key'Length
@@ -410,13 +391,8 @@ package body Lw.Validate is
      (if Leads_Pair (Rec) and then Reads_On (Pair_Lead (Rec)) then Row else No_Pair);
 
    procedure Check_Heaps
-     (Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Pool     : Byte_Array;
-      Stack    : in out U32_Array;
-      Refused  : out Boolean;
-      Why      : out Refusal)
+     (Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Pool : Byte_Array; Stack : in out U32_Array;
+      Refused : out Boolean; Why : out Refusal)
    with
      Pre => Heaps'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
        and then Stack'First = 0
@@ -548,28 +524,11 @@ package body Lw.Validate is
    end Check_Heaps;
 
    procedure Check
-     (File_Count   : Big;
-      Inner_Count  : Big;
-      Sections     : Section_Array;
-      Opaques      : Opaque_Array;
-      Deviations   : Deviation_Array;
-      Heaps        : Heap_Array;
-      Records      : Record_Array;
-      Items        : Item_Array;
-      Type_Count   : Big;
-      Link_Lists   : Big;
-      Pool         : Byte_Array;
-      Order        : in out U32_Array;
-      Key          : in out U64_Array;
-      Tag_Dup      : in out Byte_Array;
-      Data_Seen    : in out Byte_Array;
-      Name_Seen    : in out Byte_Array;
-      Heap_Owned   : in out Byte_Array;
-      Opaque_Owned : in out Byte_Array;
-      Dev_Dup      : in out Byte_Array;
-      Stack        : in out U32_Array;
-      Refused      : out Boolean;
-      Why          : out Refusal)
+     (File_Count, Inner_Count : Big; Sections : Section_Array; Opaques : Opaque_Array; Deviations : Deviation_Array;
+      Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Type_Count, Link_Lists : Big; Pool : Byte_Array;
+      Order : in out U32_Array; Key : in out U64_Array;
+      Tag_Dup, Data_Seen, Name_Seen, Heap_Owned, Opaque_Owned, Dev_Dup : in out Byte_Array; Stack : in out U32_Array;
+      Refused : out Boolean; Why : out Refusal)
    is
    begin
       Refused := True;

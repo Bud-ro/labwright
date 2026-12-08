@@ -197,14 +197,8 @@ package body Lw.Type_Write is
    end Class_Name;
 
    procedure Encode_Refnum_Tail
-     (Words  : Word_Array;
-      Texts  : Text_Array;
-      T      : Type_Row;
-      Pool   : Byte_Array;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Words : Word_Array; Texts : Text_Array; T : Type_Row; Pool : Byte_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Words'First = 0 and then Texts'First = 0 and then Pool'First = 0 and then Sound (S, Marks)
        and then Big (T.Texts_First) + Big (T.Texts_Count) <= Texts'Length,
@@ -289,19 +283,9 @@ package body Lw.Type_Write is
    end Encode_Refnum_Tail;
 
    procedure Encode_Descriptor
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Row        : Big;
-      Form       : Grammar;
-      Depth      : Big;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; Row : Big; Form : Grammar; Depth, Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    is
       T          : Type_Row;
       Start      : constant Big := S.Pos;
@@ -463,19 +447,9 @@ package body Lw.Type_Write is
    end Encode_Descriptor;
 
    procedure Encode_Run
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      First      : Big;
-      Count      : Big;
-      Form       : Grammar;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; First, Count : Big; Form : Grammar; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    is
    begin
       if First not in 0 .. U32_Last or else Count not in 0 .. U32_Last or else First + Count > Types'Length then
@@ -489,13 +463,8 @@ package body Lw.Type_Write is
    end Encode_Run;
 
    procedure Encode_Words16
-     (Words  : Word_Array;
-      First  : Big;
-      Count  : Big;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Words : Word_Array; First, Count, Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    is
    begin
       if First not in 0 .. U32_Last or else Count not in 0 .. U32_Last or else First + Count > Words'Length then
@@ -510,17 +479,9 @@ package body Lw.Type_Write is
    end Encode_Words16;
 
    procedure Encode_Pool
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Head       : Type_Pool_Row;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; Head : Type_Pool_Row; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    is
    begin
       if Head.Grammar > Grammar'Pos (Inline_Grammar) then

@@ -83,19 +83,8 @@ is
      Post => N1 = N2 and then (for all K in 0 .. N1 - 1 => B1 (K) = B2 (K));
 
    procedure Chain_Same
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      O1       : U32_Array;
-      O2       : U32_Array;
-      Gap1     : U32_Array;
-      Gap2     : U32_Array;
-      SR1      : U32_Array;
-      SR2      : U32_Array;
-      Lens1    : U32_Array;
-      Lens2    : U32_Array;
-      Lead     : Big;
-      Info1    : Big;
-      Info2    : Big)
+     (Sections : Section_Array; Devs : Deviation_Array; O1, O2, Gap1, Gap2, SR1, SR2, Lens1, Lens2 : U32_Array;
+      Lead, Info1, Info2 : Big)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then O1'First = 0 and then O2'First = 0
        and then Gap1'First = 0 and then Gap2'First = 0 and then SR1'First = 0 and then SR2'First = 0
@@ -108,14 +97,7 @@ is
      Post => Info1 = Info2 and then (for all R in Sections'Range => SR1 (R) = SR2 (R));
 
    procedure Offsets_Same
-     (Sections : Section_Array;
-      B1       : U32_Array;
-      B2       : U32_Array;
-      Named    : Big;
-      Off1     : U32_Array;
-      Off2     : U32_Array;
-      Len1     : Big;
-      Len2     : Big)
+     (Sections : Section_Array; B1, B2 : U32_Array; Named : Big; Off1, Off2 : U32_Array; Len1, Len2 : Big)
    with
      Pre  => Sections'First = 0 and then B1'First = 0 and then B2'First = 0 and then Off1'First = 0
        and then Off2'First = 0 and then Name_Inverse (Sections, B1, Named) and then Name_Inverse (Sections, B2, Named)
@@ -136,31 +118,9 @@ is
      Post => N1 = N2 and then (for all Bk in 0 .. N1 => F1 (Bk) = F2 (Bk));
 
    procedure Layout_Same
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files1   : File_Devs;
-      Gap1     : U32_Array;
-      W8_1     : U32_Array;
-      W16_1    : U32_Array;
-      Order1   : U32_Array;
-      By_Name1 : U32_Array;
-      Firsts1  : U32_Array;
-      SR1      : U32_Array;
-      Lens1    : U32_Array;
-      Off1     : U32_Array;
-      F1       : Frame;
-      Files2   : File_Devs;
-      Gap2     : U32_Array;
-      W8_2     : U32_Array;
-      W16_2    : U32_Array;
-      Order2   : U32_Array;
-      By_Name2 : U32_Array;
-      Firsts2  : U32_Array;
-      SR2      : U32_Array;
-      Lens2    : U32_Array;
-      Off2     : U32_Array;
-      F2       : Frame)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files1 : File_Devs;
+      Gap1, W8_1, W16_1, Order1, By_Name1, Firsts1, SR1, Lens1, Off1 : U32_Array; F1 : Frame; Files2 : File_Devs;
+      Gap2, W8_2, W16_2, Order2, By_Name2, Firsts2, SR2, Lens2, Off2 : U32_Array; F2 : Frame)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Gap1'First = 0
        and then W8_1'First = 0 and then W16_1'First = 0 and then Order1'First = 0 and then By_Name1'First = 0
@@ -201,16 +161,8 @@ is
        and then Same (B, Start_Of (SR, R) + Word, Src, Big (Src_At (R)), Big (Lens (R)));
 
    procedure Section_Agree
-     (Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      R        : Big;
-      Src      : Byte_Array;
-      Src_At   : U32_Array;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Devs : Deviation_Array; Pool : Byte_Array; Gap, SR, Lens : U32_Array; R : Big; Src : Byte_Array;
+      Src_At : U32_Array; B1, B2 : Byte_Array)
    with
      Pre  => Devs'First = 0 and then Gap'First = 0 and then SR'First = 0 and then Lens'First = 0
        and then Src_At'First = 0 and then B1'First = 0 and then B2'First = 0 and then R in SR'Range
@@ -227,19 +179,8 @@ is
        and then Agree (B1, B2, Start_Of (SR, R), End_Of (SR, Lens, R) + Gap_Of (Devs, Gap, SR, Lens, R));
 
    procedure Data_Agree
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Lead     : Big;
-      Info     : Big;
-      Src      : Byte_Array;
-      Src_At   : U32_Array;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Order, Gap, SR, Lens : U32_Array;
+      Lead, Info : Big; Src : Byte_Array; Src_At : U32_Array; B1, B2 : Byte_Array)
    with
      Pre  => Devs'First = 0 and then Pool'First = 0 and then Order'First = 0 and then Gap'First = 0
        and then SR'First = 0 and then Lens'First = 0 and then Src'First = 0 and then Src_At'First = 0
@@ -272,16 +213,8 @@ is
      Post => Agree (B1, B2, F.Info + Entries, F.Info + Desc_Rel (F));
 
    procedure Descriptors_Agree
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8, Word16, SR, Off : U32_Array;
+      F : Frame; B1, B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Word8'First = 0
        and then Word16'First = 0 and then SR'First = 0 and then Off'First = 0 and then B1'First = 0
@@ -320,25 +253,9 @@ is
      Post => Agree (B1, B2, F.Info + Info_Size (F, N), Total (F, N));
 
    procedure Image_Same
-     (File     : Rows.File_Row;
-      Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      Src      : Byte_Array;
-      Src_At   : U32_Array;
-      B1       : Byte_Array;
-      B2       : Byte_Array)
+     (File : Rows.File_Row; Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Off : U32_Array; F : Frame; Src : Byte_Array;
+      Src_At : U32_Array; B1, B2 : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Gap'First = 0
        and then Word8'First = 0 and then Word16'First = 0 and then Order'First = 0 and then By_Name'First = 0
@@ -352,16 +269,8 @@ is
      Post => B1 = B2;
 
    procedure Section_Transfer
-     (Devs  : Deviation_Array;
-      Pool  : Byte_Array;
-      Gap1  : U32_Array;
-      SR1   : U32_Array;
-      Lens1 : U32_Array;
-      Gap2  : U32_Array;
-      SR2   : U32_Array;
-      Lens2 : U32_Array;
-      R     : Big;
-      B     : Byte_Array)
+     (Devs : Deviation_Array; Pool : Byte_Array; Gap1, SR1, Lens1, Gap2, SR2, Lens2 : U32_Array; R : Big;
+      B : Byte_Array)
    with
      Pre  => Devs'First = 0 and then Pool'First = 0 and then Gap1'First = 0 and then SR1'First = 0
        and then Lens1'First = 0 and then Gap2'First = 0 and then SR2'First = 0 and then Lens2'First = 0
@@ -373,18 +282,8 @@ is
      Post => Section_Image (Devs, Pool, Gap1, SR1, Lens1, R, B);
 
    procedure Data_Transfer
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      O1       : U32_Array;
-      Gap1     : U32_Array;
-      SR1      : U32_Array;
-      Lens1    : U32_Array;
-      O2       : U32_Array;
-      Gap2     : U32_Array;
-      SR2      : U32_Array;
-      Lens2    : U32_Array;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array;
+      O1, Gap1, SR1, Lens1, O2, Gap2, SR2, Lens2 : U32_Array; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then O1'First = 0
        and then Gap1'First = 0 and then SR1'First = 0 and then Lens1'First = 0 and then O2'First = 0
@@ -404,19 +303,8 @@ is
      Post => Entries_Image (Sections, F1, F, B);
 
    procedure Descriptors_Transfer
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      W8_1     : U32_Array;
-      W16_1    : U32_Array;
-      SR1      : U32_Array;
-      Off1     : U32_Array;
-      W8_2     : U32_Array;
-      W16_2    : U32_Array;
-      SR2      : U32_Array;
-      Off2     : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array;
+      W8_1, W16_1, SR1, Off1, W8_2, W16_2, SR2, Off2 : U32_Array; F : Frame; B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then W8_1'First = 0
        and then W16_1'First = 0 and then SR1'First = 0 and then Off1'First = 0 and then W8_2'First = 0
@@ -433,14 +321,8 @@ is
      Post => Descriptors_Image (Sections, Devs, Pool, W8_1, W16_1, SR1, Off1, F, B);
 
    procedure Names_Transfer
-     (Sections : Section_Array;
-      Pool     : Byte_Array;
-      By_Name1 : U32_Array;
-      Off1     : U32_Array;
-      By_Name2 : U32_Array;
-      Off2     : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (Sections : Section_Array; Pool : Byte_Array; By_Name1, Off1, By_Name2, Off2 : U32_Array; F : Frame;
+      B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then Pool'First = 0 and then By_Name1'First = 0 and then Off1'First = 0
        and then By_Name2'First = 0 and then Off2'First = 0 and then B'First = 0 and then Framed (F, Sections'Length)
@@ -453,14 +335,8 @@ is
      Post => Names_Image (Sections, Pool, By_Name1, Off1, F, B);
 
    procedure Bodies_Transfer
-     (Sections : Section_Array;
-      SR1      : U32_Array;
-      Lens1    : U32_Array;
-      SR2      : U32_Array;
-      Lens2    : U32_Array;
-      Src      : Byte_Array;
-      Src_At   : U32_Array;
-      B        : Byte_Array)
+     (Sections : Section_Array; SR1, Lens1, SR2, Lens2 : U32_Array; Src : Byte_Array; Src_At : U32_Array;
+      B : Byte_Array)
    with
      Pre  => Sections'First = 0 and then SR1'First = 0 and then Lens1'First = 0 and then SR2'First = 0
        and then Lens2'First = 0 and then Src'First = 0 and then Src_At'First = 0 and then B'First = 0
@@ -470,36 +346,10 @@ is
      Post => Bodies_At (Sections, SR1, Lens1, Src, Src_At, B);
 
    procedure Container_Determined
-     (File     : Rows.File_Row;
-      Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files1   : File_Devs;
-      Gap1     : U32_Array;
-      W8_1     : U32_Array;
-      W16_1    : U32_Array;
-      Order1   : U32_Array;
-      By_Name1 : U32_Array;
-      Firsts1  : U32_Array;
-      SR1      : U32_Array;
-      Lens1    : U32_Array;
-      Off1     : U32_Array;
-      F1       : Frame;
-      B1       : Byte_Array;
-      Files2   : File_Devs;
-      Gap2     : U32_Array;
-      W8_2     : U32_Array;
-      W16_2    : U32_Array;
-      Order2   : U32_Array;
-      By_Name2 : U32_Array;
-      Firsts2  : U32_Array;
-      SR2      : U32_Array;
-      Lens2    : U32_Array;
-      Off2     : U32_Array;
-      F2       : Frame;
-      B2       : Byte_Array;
-      Src      : Byte_Array;
-      Src_At   : U32_Array)
+     (File : Rows.File_Row; Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files1 : File_Devs;
+      Gap1, W8_1, W16_1, Order1, By_Name1, Firsts1, SR1, Lens1, Off1 : U32_Array; F1 : Frame; B1 : Byte_Array;
+      Files2 : File_Devs; Gap2, W8_2, W16_2, Order2, By_Name2, Firsts2, SR2, Lens2, Off2 : U32_Array; F2 : Frame;
+      B2, Src : Byte_Array; Src_At : U32_Array)
    with
      Pre  => Sections'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Gap1'First = 0
        and then W8_1'First = 0 and then W16_1'First = 0 and then Order1'First = 0 and then By_Name1'First = 0

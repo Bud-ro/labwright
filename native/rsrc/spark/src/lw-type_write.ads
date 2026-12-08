@@ -55,19 +55,9 @@ is
        and then S.Recording = S'Old.Recording;
 
    procedure Encode_Descriptor
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Row        : Big;
-      Form       : Grammar;
-      Depth      : Big;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; Row : Big; Form : Grammar; Depth, Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre                => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks)
@@ -76,49 +66,26 @@ is
      Subprogram_Variant => (Decreases => Types'Length - Depth);
 
    procedure Encode_Pool
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Head       : Type_Pool_Row;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; Head : Type_Pool_Row; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks);
 
    procedure Encode_Run
-     (Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      First      : Big;
-      Count      : Big;
-      Form       : Grammar;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev : U32_Array; First, Count : Big; Form : Grammar; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks);
 
    procedure Encode_Words16
-     (Words  : Word_Array;
-      First  : Big;
-      Count  : Big;
-      Base   : Big;
-      Target : in out Byte_Array;
-      Marks  : in out Extent_Array;
-      S      : in out Sink)
+     (Words : Word_Array; First, Count, Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Words'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks);

@@ -19,14 +19,8 @@ is
    end record;
 
    procedure Scan_Heap
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      First   : U32;
-      Count   : U32;
-      Objects : Object_Row_Array;
-      Facts   : in out Facts_Array;
-      Scopes  : in out Graph_Scope_Array;
-      S       : in out Scan_State)
+     (Records : Record_Array; Pool : Byte_Array; First, Count : U32; Objects : Object_Row_Array;
+      Facts : in out Facts_Array; Scopes : in out Graph_Scope_Array; S : in out Scan_State)
    with
      Pre  => Records'First = 0 and then Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0
        and then Facts'Length = Objects'Length

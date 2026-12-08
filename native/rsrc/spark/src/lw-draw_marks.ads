@@ -18,19 +18,9 @@ is
      Pre => Table'First = 0;
 
    procedure Prepare
-     (Pool      : Byte_Array;
-      Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Attach_Of : U32_Array;
-      Dco_Of    : U32_Array;
-      Predates  : Boolean;
-      Hidden    : Flag_Array;
-      Wires     : Wire_Row_Array;
-      Ends      : Wire_End_Row_Array;
-      Visible   : Flag_Array;
-      Slots     : out Draw_Slot_Array;
-      Taken     : in out Meeting_Array;
-      Ok        : out Boolean)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of, Dco_Of : U32_Array;
+      Predates : Boolean; Hidden : Flag_Array; Wires : Wire_Row_Array; Ends : Wire_End_Row_Array; Visible : Flag_Array;
+      Slots : out Draw_Slot_Array; Taken : in out Meeting_Array; Ok : out Boolean)
    with
      Pre => Pool'First = 0 and then Objects'First = 0 and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then Attach_Of'First = 0 and then Attach_Of'Length = Objects'Length and then Dco_Of'First = 0

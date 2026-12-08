@@ -378,19 +378,9 @@ package body Lw.Draw_Marks is
    end Glyphs;
 
    procedure Prepare
-     (Pool      : Byte_Array;
-      Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Attach_Of : U32_Array;
-      Dco_Of    : U32_Array;
-      Predates  : Boolean;
-      Hidden    : Flag_Array;
-      Wires     : Wire_Row_Array;
-      Ends      : Wire_End_Row_Array;
-      Visible   : Flag_Array;
-      Slots     : out Draw_Slot_Array;
-      Taken     : in out Meeting_Array;
-      Ok        : out Boolean)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of, Dco_Of : U32_Array;
+      Predates : Boolean; Hidden : Flag_Array; Wires : Wire_Row_Array; Ends : Wire_End_Row_Array; Visible : Flag_Array;
+      Slots : out Draw_Slot_Array; Taken : in out Meeting_Array; Ok : out Boolean)
    is
    begin
       Ok := True;

@@ -25,22 +25,9 @@ is
       Function_Name, Type_Descriptor, Top_Index, Member_Owners, Member_Length, Member_Tag, Member_Name, Guid);
 
    procedure Decode
-     (Pool       : Byte_Array;
-      Lo         : Big;
-      Len        : Big;
-      Section    : U32;
-      Known      : Boolean;
-      Version    : U32;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Store      : in out Byte_Array;
-      Where      : in out Region_Map;
-      F          : in out Fill;
-      Deviations : in out Deviation_Array;
-      Dev_Count  : in out Big;
-      Row        : out Big;
-      Stop_At    : out Big;
-      Result     : out Outcome)
+     (Pool : Byte_Array; Lo, Len : Big; Section : U32; Known : Boolean; Version : U32; Words : in out Word_Array;
+      Texts : in out Text_Array; Store : in out Byte_Array; Where : in out Region_Map; F : in out Fill;
+      Deviations : in out Deviation_Array; Dev_Count : in out Big; Row, Stop_At : out Big; Result : out Outcome)
    with
      Pre  => Pool'First = 0 and then Store'First = 0 and then Deviations'First = 0 and then Pool'Length <= U32_Last
        and then Fits (Pool'Length, Lo, Len)
@@ -49,17 +36,9 @@ is
        and then Dev_Count in 0 .. Deviations'Length;
 
    procedure Encode
-     (Row        : Big;
-      Pool       : Byte_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Store      : Byte_Array;
-      Where      : Region_Map;
-      Deviations : Deviation_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array; Where : Region_Map;
+      Deviations : Deviation_Array; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0
        and then Sound (S, Marks),

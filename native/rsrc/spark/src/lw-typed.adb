@@ -5,21 +5,10 @@ package body Lw.Typed is
    type Kind is (Pool_Kind, Map_Kind, Heap_Types_Kind);
 
    procedure Encode_Section
-     (S_Row      : Section_Row;
-      Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entries    : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Base       : Big;
-      Target     : in out Byte_Array;
-      Marks      : in out Extent_Array;
-      S          : in out Sink)
+     (S_Row : Section_Row; Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array;
+      Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array; Maps : Map_Array; Entries : Entry_Array;
+      Heap_Types : Heap_Types_Array; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array;
+      S : in out Sink)
    is
       Head  : constant Big := Big (S_Row.Head);
       Start : constant Big := S.Pos;
@@ -84,13 +73,8 @@ package body Lw.Typed is
    end Index_New_Types;
 
    function Fits_Typed
-     (Typed      : Typed_Counts;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entries    : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Faults     : Fault_Array;
-      Opaques    : Opaque_Array)
+     (Typed : Typed_Counts; Pools : Pool_Array; Maps : Map_Array; Entries : Entry_Array; Heap_Types : Heap_Types_Array;
+      Faults : Fault_Array; Opaques : Opaque_Array)
       return Boolean
    is
      (Pools'First = 0 and then Maps'First = 0 and then Entries'First = 0 and then Heap_Types'First = 0
@@ -100,14 +84,8 @@ package body Lw.Typed is
       and then Typed.Opaques <= Opaques'Length);
 
    function Fits_Counts
-     (Counts     : Tables;
-      Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Deviations : Deviation_Array;
-      Pend_Row   : U32_Array;
-      Pend_At    : U32_Array;
-      Pend_End   : U32_Array)
+     (Counts : Tables; Types : Type_Array; Words : Word_Array; Texts : Text_Array; Deviations : Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : U32_Array)
       return Boolean
    is
      (Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Deviations'First = 0
@@ -140,28 +118,11 @@ package body Lw.Typed is
    end Copy_Content;
 
    procedure Decode_Opaque
-     (Which      : Kind;
-      Data       : Byte_Array;
-      Base       : Big;
-      Section    : U32;
-      File_Pool  : U32;
-      Pool_Count : U32;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Counts     : in out Tables;
-      Entries    : in out Entry_Array;
-      Entry_Ct   : in out Length;
-      New_Pool   : out Type_Pool_Row;
-      New_Map    : in out Type_Map_Row;
-      New_Heap   : in out Heap_Types_Row;
-      Has_Pool   : out Boolean;
-      Fault      : out Boolean;
-      State      : in out Status)
+     (Which : Kind; Data : Byte_Array; Base : Big; Section, File_Pool, Pool_Count : U32; Types : in out Type_Array;
+      Words : in out Word_Array; Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End : in out U32_Array; Counts : in out Tables; Entries : in out Entry_Array;
+      Entry_Ct : in out Length; New_Pool : out Type_Pool_Row; New_Map : in out Type_Map_Row;
+      New_Heap : in out Heap_Types_Row; Has_Pool, Fault : out Boolean; State : in out Status)
    with
      Pre  => Data'First = 0 and then Types'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -192,20 +153,10 @@ package body Lw.Typed is
    end Decode_Opaque;
 
    procedure Reencode
-     (Which      : Kind;
-      Types      : Type_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Pools      : Pool_Array;
-      Entries    : Entry_Array;
-      New_Pool   : Type_Pool_Row;
-      New_Map    : Type_Map_Row;
-      New_Heap   : Heap_Types_Row;
-      Echo       : in out Byte_Array;
-      S          : out Sink)
+     (Which : Kind; Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array;
+      Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array; Entries : Entry_Array;
+      New_Pool : Type_Pool_Row; New_Map : Type_Map_Row; New_Heap : Heap_Types_Row; Echo : in out Byte_Array;
+      S : out Sink)
    with
      Pre => Types'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Pool'First = 0
        and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0 and then Entries'First = 0
@@ -238,29 +189,13 @@ package body Lw.Typed is
    end Same_Prefix;
 
    procedure Convert
-     (Sections   : in out Section_Array;
-      Opaques    : in out Opaque_Array;
-      Pool       : Byte_Array;
-      Scratch    : in out Byte_Array;
-      Echo       : in out Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Type_Dev   : in out U32_Array;
-      Pools      : in out Pool_Array;
-      Maps       : in out Map_Array;
-      Entries    : in out Entry_Array;
-      Heap_Types : in out Heap_Types_Array;
-      Faults     : in out Fault_Array;
-      Dropped    : in out Byte_Array;
-      Renumber   : in out U32_Array;
-      Counts     : in out Tables;
-      Typed      : in out Typed_Counts;
-      State      : in out Status)
+     (Sections : in out Section_Array; Opaques : in out Opaque_Array; Pool : Byte_Array;
+      Scratch, Echo : in out Byte_Array; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array;
+      Pend_Row, Pend_At, Pend_End, Type_Dev : in out U32_Array; Pools : in out Pool_Array; Maps : in out Map_Array;
+      Entries : in out Entry_Array; Heap_Types : in out Heap_Types_Array; Faults : in out Fault_Array;
+      Dropped : in out Byte_Array; Renumber : in out U32_Array; Counts : in out Tables; Typed : in out Typed_Counts;
+      State : in out Status)
    is
       File_Pool : U32 := None;
       D_In      : constant Deviation_Array := Deviations with Ghost;

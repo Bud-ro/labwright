@@ -10,13 +10,8 @@ package body Lw.Utf8_Texts is
    function Span_Of (Key : U64) return Span is ((First => U32 (Key / Word_Shift), Len => U32 (Key mod Word_Shift)));
 
    procedure Gather
-     (Spans : in out Span_Array;
-      Count : Length;
-      Pool  : Byte_Array;
-      Keys  : in out U64_Array;
-      Order : in out U32_Array;
-      Kept  : out Length;
-      Bound : out Big)
+     (Spans : in out Span_Array; Count : Length; Pool : Byte_Array; Keys : in out U64_Array; Order : in out U32_Array;
+      Kept : out Length; Bound : out Big)
    is
       High : Length := 0;
       S    : Span;
@@ -45,15 +40,8 @@ package body Lw.Utf8_Texts is
    end Gather;
 
    procedure Build
-     (Table  : Page_Words;
-      Spans  : Span_Array;
-      Kept   : Length;
-      Pool   : Byte_Array;
-      E      : Encoding;
-      Rows   : in out Utf8_Text_Row_Array;
-      Extra  : in out Byte_Array;
-      Used   : out Length;
-      Result : out Outcome)
+     (Table : Page_Words; Spans : Span_Array; Kept : Length; Pool : Byte_Array; E : Encoding;
+      Rows : in out Utf8_Text_Row_Array; Extra : in out Byte_Array; Used : out Length; Result : out Outcome)
    is
       S     : Span;
       Start : Length;

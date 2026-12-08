@@ -13,11 +13,7 @@ is
    end record;
 
    procedure Decode
-     (Pool  : Byte_Array;
-      S     : Span;
-      Parts : in out Text_Array;
-      P     : in out Part_State;
-      Base  : out Path_Base)
+     (Pool : Byte_Array; S : Span; Parts : in out Text_Array; P : in out Part_State; Base : out Path_Base)
    with
      Pre  => Pool'First = 0 and then Parts'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len))
        and then P.Made <= Parts'Length,

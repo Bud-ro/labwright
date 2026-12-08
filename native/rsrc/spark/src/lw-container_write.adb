@@ -39,16 +39,8 @@ package body Lw.Container_Write is
    end Put_Entry;
 
    procedure Put_Descriptor
-     (B     : in out Byte_Array;
-      Pos   : in out Big;
-      Devs  : Deviation_Array;
-      Pool  : Byte_Array;
-      Id    : U32;
-      Name  : U32;
-      W8    : U32;
-      Rel   : U32;
-      W16   : U32;
-      Ok    : in out Boolean)
+     (B : in out Byte_Array; Pos : in out Big; Devs : Deviation_Array; Pool : Byte_Array; Id, Name, W8, Rel, W16 : U32;
+      Ok : in out Boolean)
    with
      Pre  => B'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Pos >= 0
        and then (W8 = None or else Dev_Len (Devs, W8) = Word)
@@ -97,15 +89,8 @@ package body Lw.Container_Write is
    end Put_Name;
 
    procedure Write_Head
-     (File  : Rows.File_Row;
-      Devs  : Deviation_Array;
-      Pool  : Byte_Array;
-      Files : File_Devs;
-      F     : Frame;
-      N     : Big;
-      B     : in out Byte_Array;
-      Pos   : out Big;
-      Ok    : out Boolean)
+     (File : Rows.File_Row; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big;
+      B : in out Byte_Array; Pos : out Big; Ok : out Boolean)
    is
    begin
       Pos := 0;
@@ -149,15 +134,8 @@ package body Lw.Container_Write is
    end Write_Head;
 
    procedure Write_Header
-     (File  : Rows.File_Row;
-      Devs  : Deviation_Array;
-      Pool  : Byte_Array;
-      Files : File_Devs;
-      F     : Frame;
-      N     : Big;
-      B     : in out Byte_Array;
-      Pos   : out Big;
-      Ok    : out Boolean)
+     (File : Rows.File_Row; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big;
+      B : in out Byte_Array; Pos : out Big; Ok : out Boolean)
    is
       Headed : Byte_Array (B'Range) with Ghost;
    begin
@@ -174,14 +152,8 @@ package body Lw.Container_Write is
    end Write_Header;
 
    procedure Write_Info_Head
-     (Devs  : Deviation_Array;
-      Pool  : Byte_Array;
-      Files : File_Devs;
-      F     : Frame;
-      N     : Big;
-      B     : in out Byte_Array;
-      Pos   : in out Big;
-      Ok    : in out Boolean)
+     (Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs; F : Frame; N : Big; B : in out Byte_Array;
+      Pos : in out Big; Ok : in out Boolean)
    is
       Before   : constant Byte_Array := B with Ghost;
       Copied   : Byte_Array (B'Range) with Ghost;
@@ -280,17 +252,8 @@ package body Lw.Container_Write is
    end Write_Entries;
 
    procedure Write_Descriptors
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : in out Byte_Array;
-      Pos      : in out Big;
-      Ok       : in out Boolean)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Word8, Word16, SR, Offsets : U32_Array;
+      F : Frame; B : in out Byte_Array; Pos : in out Big; Ok : in out Boolean)
    is
       Start  : Big with Ghost;
       Before : Byte_Array (B'Range) with Ghost;
@@ -312,14 +275,8 @@ package body Lw.Container_Write is
    end Write_Descriptors;
 
    procedure Write_Names
-     (Sections : Section_Array;
-      Pool     : Byte_Array;
-      By_Name  : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : in out Byte_Array;
-      Pos      : in out Big;
-      Ok       : in out Boolean)
+     (Sections : Section_Array; Pool : Byte_Array; By_Name, Offsets : U32_Array; F : Frame; B : in out Byte_Array;
+      Pos : in out Big; Ok : in out Boolean)
    is
       N      : constant Big := Sections'Length;
       R      : Big;
@@ -346,20 +303,9 @@ package body Lw.Container_Write is
    end Write_Names;
 
    procedure Write_Info
-     (Sections : Section_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Files    : File_Devs;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      Offsets  : U32_Array;
-      F        : Frame;
-      B        : in out Byte_Array;
-      Pos      : in out Big;
-      Ok       : in out Boolean)
+     (Sections : Section_Array; Devs : Deviation_Array; Pool : Byte_Array; Files : File_Devs;
+      Word8, Word16, SR, By_Name, Firsts, Offsets : U32_Array; F : Frame; B : in out Byte_Array; Pos : in out Big;
+      Ok : in out Boolean)
    is
       N  : constant Big := Sections'Length;
       S0 : constant Byte_Array := B with Ghost;

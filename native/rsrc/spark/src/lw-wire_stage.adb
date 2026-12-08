@@ -17,38 +17,14 @@ package body Lw.Wire_Stage is
    end Mark_Drawn;
 
    procedure Run
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Types      : Type_Array;
-      Pools      : Pool_Array;
-      Words      : Word_Array;
-      Texts      : Text_Array;
-      Attach_Of  : U32_Array;
-      Predates   : Boolean;
-      Slots      : Slot_Array;
-      Wires      : in out Wire_Row_Array;
-      Ends       : in out Wire_End_Row_Array;
-      Paths      : in out Path_Array;
-      Nodes      : in out Path_Node_Array;
-      Wire_Of    : in out U32_Array;
-      Hidden     : in out Flag_Array;
-      Sums       : in out Sum_Array;
-      Visible    : in out Flag_Array;
-      Drawn      : in out Flag_Array;
-      Parent     : in out U32_Array;
-      Table      : in out Meeting_Array;
-      Cover_L    : in out Heap_Item_Array;
-      Icon_L     : in out Heap_Item_Array;
-      Furn_L     : in out Heap_Item_Array;
-      Shell_L    : in out Heap_Item_Array;
-      Segs       : in out Wire_Segment_Row_Array;
-      N          : out Wire_Counts)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order : U32_Array; Types : Type_Array; Pools : Pool_Array;
+      Words : Word_Array; Texts : Text_Array; Attach_Of : U32_Array; Predates : Boolean; Slots : Slot_Array;
+      Wires : in out Wire_Row_Array; Ends : in out Wire_End_Row_Array; Paths : in out Path_Array;
+      Nodes : in out Path_Node_Array; Wire_Of : in out U32_Array; Hidden : in out Flag_Array; Sums : in out Sum_Array;
+      Visible, Drawn : in out Flag_Array; Parent : in out U32_Array; Table : in out Meeting_Array;
+      Cover_L, Icon_L, Furn_L, Shell_L : in out Heap_Item_Array; Segs : in out Wire_Segment_Row_Array;
+      N : out Wire_Counts)
    is
       S      : Lw.Wire_Build.Wire_State;
       Ok     : Boolean;

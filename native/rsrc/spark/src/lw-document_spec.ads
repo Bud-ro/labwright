@@ -27,15 +27,8 @@ is
      Pre => SR'First = 0 and then R in SR'Range;
 
    function Heap_Image
-     (Heap     : Heap_Row;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Length   : U32;
-      B        : Byte_Array;
-      At_Offset : Big;
-      Len      : Big) return Boolean
+     (Heap : Heap_Row; Records : Record_Array; Items : Item_Array; Devs : Deviation_Array; Pool : Byte_Array;
+      Length : U32; B : Byte_Array; At_Offset, Len : Big) return Boolean
    is
      (Records'First = 0 and then Items'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then B'First = 0
        and then Heap_Encodes
@@ -44,21 +37,9 @@ is
    with Ghost;
 
    function Body_Image
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      SR       : U32_Array;
-      Payloads : U32_Array;
-      R        : Big;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, SR, Payloads : U32_Array; R : Big;
+      B : Byte_Array) return Boolean
    with
      Ghost,
      Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
@@ -87,20 +68,9 @@ is
                   and then Same (B, Slot (SR, R), Pool, Big (Opaques (Big (Sections (R).Head)).Content.First), Big (Payloads (R))));
 
    function Bodies_Encode
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      SR       : U32_Array;
-      Payloads : U32_Array;
-      B        : Byte_Array) return Boolean
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, SR, Payloads : U32_Array;
+      B : Byte_Array) return Boolean
    is
      (Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Opaques'First = 0 and then Devs'First = 0 and then Pool'First = 0 and then Ext'First = 0

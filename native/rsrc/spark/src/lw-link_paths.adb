@@ -55,12 +55,7 @@ package body Lw.Link_Paths is
      (Big (Pool (At_Offset)) * Byte_Unit + Big (Pool (At_Offset + 1)))
    with Pre => Pool'First = 0 and then Fits (Pool'Length, At_Offset, 2);
 
-   procedure Decode
-     (Pool    : Byte_Array;
-      S       : Span;
-      Texts   : in out Text_Array;
-      Made    : in out Length;
-      Base    : out Path_Base)
+   procedure Decode (Pool : Byte_Array; S : Span; Texts : in out Text_Array; Made : in out Length; Base : out Path_Base)
    with
      Pre  => Texts'First = 0 and then Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len))
        and then Made <= Texts'Length,
@@ -103,12 +98,8 @@ package body Lw.Link_Paths is
    with Pre => Pool'First = 0 and then Fits (Pool'Length, Big (S.First), Big (S.Len));
 
    procedure Paths
-     (Links     : Link_Row_Array;
-      Parts     : Link_Part_Row_Array;
-      Pool      : Byte_Array;
-      Out_Paths : in out Link_Path_Row_Array;
-      Texts     : in out Text_Array;
-      Counts    : out Link_Counts)
+     (Links : Link_Row_Array; Parts : Link_Part_Row_Array; Pool : Byte_Array; Out_Paths : in out Link_Path_Row_Array;
+      Texts : in out Text_Array; Counts : out Link_Counts)
    is
       First   : Length;
       Base    : Path_Base;

@@ -69,17 +69,8 @@ package body Lw.Heap_Complete is
    end Upto_Shaped;
 
    procedure Encoded_Len
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B          : Byte_Array;
-      Base       : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B : Byte_Array; Base, Len : Big)
    is
       pragma Unreferenced (Has_Length, Length_Dev, Tail, Len);
    begin
@@ -125,17 +116,8 @@ package body Lw.Heap_Complete is
    end Upto_Writable;
 
    procedure Encodes_Writable
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B          : Byte_Array;
-      Base       : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B : Byte_Array; Base, Len : Big)
    is
       pragma Unreferenced (Has_Length, Length_Dev, Tail, Len);
    begin

@@ -114,13 +114,8 @@ package body Lw.Texts is
    end Items_Whole;
 
    procedure Add_Items
-     (Pool     : Byte_Array;
-      Object   : U32;
-      Rec      : Record_Row;
-      At_Row   : U32;
-      Found    : in out Found_Array;
-      Count    : in out Length;
-      Overflow : in out Boolean)
+     (Pool : Byte_Array; Object : U32; Rec : Record_Row; At_Row : U32; Found : in out Found_Array;
+      Count : in out Length; Overflow : in out Boolean)
    with
      Pre  => Pool'First = 0 and then Found'First = 0 and then Count <= Found'Length,
      Post => Count <= Found'Length
@@ -150,12 +145,8 @@ package body Lw.Texts is
    end Add_Items;
 
    procedure Emit_Texts
-     (Found     : Found_Array;
-      Count     : Length;
-      Key       : in out U64_Array;
-      Order     : in out U32_Array;
-      Texts_Out : in out Object_Text_Row_Array;
-      Made      : out Length)
+     (Found : Found_Array; Count : Length; Key : in out U64_Array; Order : in out U32_Array;
+      Texts_Out : in out Object_Text_Row_Array; Made : out Length)
    with
      Pre  => Key'First = 0 and then Order'First = 0 and then Found'First = 0 and then Count <= Found'Length
        and then Key'Length = Found'Length
@@ -233,17 +224,9 @@ package body Lw.Texts is
    end Base_Flags;
 
    procedure Emit_Labels
-     (Sections    : Section_Array;
-      Objects     : Object_Row_Array;
-      Font_Tables : Font_Table_Row_Array;
-      Fonts       : Font_Row_Array;
-      Work        : Text_Work_Array;
-      Runs        : Run_Array;
-      Run_Count   : Length;
-      Labels_Out  : in out Label_Row_Array;
-      Runs_Out    : in out Text_Run_Row_Array;
-      Labels_Made : out Length;
-      Runs_Made   : out Length)
+     (Sections : Section_Array; Objects : Object_Row_Array; Font_Tables : Font_Table_Row_Array; Fonts : Font_Row_Array;
+      Work : Text_Work_Array; Runs : Run_Array; Run_Count : Length; Labels_Out : in out Label_Row_Array;
+      Runs_Out : in out Text_Run_Row_Array; Labels_Made, Runs_Made : out Length)
    with
      Pre  => Objects'First = 0 and then Work'First = 0 and then Runs'First = 0 and then Labels_Out'First = 0
        and then Runs_Out'First = 0 and then Font_Tables'First = 0 and then Fonts'First = 0
@@ -289,16 +272,9 @@ package body Lw.Texts is
    end Emit_Labels;
 
    procedure Walk_All
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Pool     : Byte_Array;
-      Objects  : Object_Row_Array;
-      Work     : in out Text_Work_Array;
-      Found    : in out Found_Array;
-      Runs     : in out Run_Array;
-      Scopes   : in out Text_Scope_Array;
-      S        : in out Text_State)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
+      Objects : Object_Row_Array; Work : in out Text_Work_Array; Found : in out Found_Array; Runs : in out Run_Array;
+      Scopes : in out Text_Scope_Array; S : in out Text_State)
    with
      Pre  => Heaps'First = 0 and then Records'First = 0 and then Fits (S, Objects, Work, Found, Runs, Scopes)
        and then Pool'First = 0,
@@ -319,12 +295,8 @@ package body Lw.Texts is
    end Walk_All;
 
    procedure Collect_Items
-     (Records  : Record_Array;
-      Pool     : Byte_Array;
-      Work     : Text_Work_Array;
-      Found    : in out Found_Array;
-      Count    : in out Length;
-      Overflow : in out Boolean)
+     (Records : Record_Array; Pool : Byte_Array; Work : Text_Work_Array; Found : in out Found_Array;
+      Count : in out Length; Overflow : in out Boolean)
    with
      Pre  => Records'First = 0 and then Pool'First = 0 and then Found'First = 0 and then Count <= Found'Length,
      Post => Count <= Found'Length
@@ -342,24 +314,12 @@ package body Lw.Texts is
    end Collect_Items;
 
    procedure Compute
-     (Sections    : Section_Array;
-      Heaps       : Heap_Array;
-      Records     : Record_Array;
-      Pool        : Byte_Array;
-      Objects     : Object_Row_Array;
-      Font_Tables : Font_Table_Row_Array;
-      Fonts       : Font_Row_Array;
-      Work        : out Text_Work_Array;
-      Found       : in out Found_Array;
-      Key         : in out U64_Array;
-      Order       : in out U32_Array;
-      Runs        : in out Run_Array;
-      Scopes      : in out Text_Scope_Array;
-      Texts_Out   : in out Object_Text_Row_Array;
-      Labels_Out  : in out Label_Row_Array;
-      Runs_Out    : in out Text_Run_Row_Array;
-      Counts      : out Text_Counts;
-      Ok          : out Boolean)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
+      Objects : Object_Row_Array; Font_Tables : Font_Table_Row_Array; Fonts : Font_Row_Array;
+      Work : out Text_Work_Array; Found : in out Found_Array; Key : in out U64_Array; Order : in out U32_Array;
+      Runs : in out Run_Array; Scopes : in out Text_Scope_Array; Texts_Out : in out Object_Text_Row_Array;
+      Labels_Out : in out Label_Row_Array; Runs_Out : in out Text_Run_Row_Array; Counts : out Text_Counts;
+      Ok : out Boolean)
    is
       S        : Text_State :=
         (Objects => 0, Found => 0, Runs => 0, Depth => 0, Kind => Diagram, Selector => None, Cap => Idle,

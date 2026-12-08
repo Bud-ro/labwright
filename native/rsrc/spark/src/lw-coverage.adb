@@ -82,14 +82,8 @@ package body Lw.Coverage is
    end Record_Payloads;
 
    function Store_Sum
-     (Store : Byte_Array;
-      Where : Region_Map;
-      Pools : Pool_Array;
-      Types : Type_Array;
-      Want  : Field_Kind;
-      T     : Stored;
-      Row   : Big;
-      Depth : Natural)
+     (Store : Byte_Array; Where : Region_Map; Pools : Pool_Array; Types : Type_Array; Want : Field_Kind; T : Stored;
+      Row : Big; Depth : Natural)
       return Length
    is
       Fs    : constant Coverage_Desc := Fields (T);
@@ -127,15 +121,9 @@ package body Lw.Coverage is
    end Store_Sum;
 
    procedure Typed_Pass
-     (Sections   : Section_Array;
-      Opaques    : Opaque_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Pools      : Pool_Array;
-      Types      : Type_Array;
-      Heap_Types : Heap_Types_Array;
-      Attributes : Attribute_Row_Array;
-      Rows       : in out Coverage_Row_Array)
+     (Sections : Section_Array; Opaques : Opaque_Array; Heaps : Heap_Array; Records : Record_Array; Pools : Pool_Array;
+      Types : Type_Array; Heap_Types : Heap_Types_Array; Attributes : Attribute_Row_Array;
+      Rows : in out Coverage_Row_Array)
    is
       S       : Section_Row;
       Head    : Big;
@@ -163,12 +151,8 @@ package body Lw.Coverage is
    end Typed_Pass;
 
    procedure Store_Pass
-     (Sections : Section_Array;
-      Store    : Byte_Array;
-      Where    : Region_Map;
-      Pools    : Pool_Array;
-      Types    : Type_Array;
-      Rows     : in out Coverage_Row_Array)
+     (Sections : Section_Array; Store : Byte_Array; Where : Region_Map; Pools : Pool_Array; Types : Type_Array;
+      Rows : in out Coverage_Row_Array)
    is
       S : Section_Row;
    begin

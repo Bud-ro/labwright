@@ -98,13 +98,8 @@ package body Lw.Controls is
    end Parse_Items;
 
    function Display_Of
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      R          : Big) return Maybe_Row
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; R : Big) return Maybe_Row
    with
      Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0
        and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, R),
@@ -135,18 +130,9 @@ package body Lw.Controls is
    end Display_Of;
 
    procedure One_Control
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      R          : Big;
-      Items      : in out Text_Array;
-      N          : in out Control_Counts;
-      Row        : out Control_Row)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order : U32_Array; R : Big; Items : in out Text_Array;
+      N : in out Control_Counts; Row : out Control_Row)
    with
      Pre  => Records'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0
        and then Pool'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
@@ -178,18 +164,9 @@ package body Lw.Controls is
    end One_Control;
 
    procedure Build
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Rows       : in out Control_Row_Array;
-      Items      : in out Text_Array;
-      Typed      : in out U32_Array;
-      N          : out Control_Counts)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
+      References : Reference_Row_Array; Key : U64_Array; Order : U32_Array; Rows : in out Control_Row_Array;
+      Items : in out Text_Array; Typed : in out U32_Array; N : out Control_Counts)
    is
       Row : Control_Row;
    begin

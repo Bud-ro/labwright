@@ -113,17 +113,8 @@ is
      Post => Tail_At'Result in 0 .. Cap;
 
    function Heap_Encodes
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B          : Byte_Array;
-      Base       : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B : Byte_Array; Base, Len : Big)
       return Boolean
    is
      (Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then B'First = 0 and then First >= 0

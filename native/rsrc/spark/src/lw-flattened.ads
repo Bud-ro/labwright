@@ -93,22 +93,9 @@ is
    function Variant_Measure (L : Level; R : Rank) return Big is (4 * (Max_Depth + 1 - L) + R);
 
    procedure Value_End
-     (C          : Context;
-      W          : in out Walk;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      S          : Scope;
-      Row        : Big;
-      Start      : Big;
-      L          : Level;
-      Finish     : out Big)
+     (C : Context; W : in out Walk; Data, Pool : Byte_Array; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End : in out U32_Array;
+      S : Scope; Row, Start : Big; L : Level; Finish : out Big)
    with
      Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0
@@ -120,20 +107,9 @@ is
      Subprogram_Variant => (Decreases => Variant_Measure (L, 2));
 
    procedure Variant_End
-     (C          : Context;
-      W          : in out Walk;
-      Data       : Byte_Array;
-      Pool       : Byte_Array;
-      Types      : in out Type_Array;
-      Words      : in out Word_Array;
-      Texts      : in out Text_Array;
-      Deviations : in out Deviation_Array;
-      Pend_Row   : in out U32_Array;
-      Pend_At    : in out U32_Array;
-      Pend_End   : in out U32_Array;
-      Start      : Big;
-      L          : Level;
-      Finish     : out Big)
+     (C : Context; W : in out Walk; Data, Pool : Byte_Array; Types : in out Type_Array; Words : in out Word_Array;
+      Texts : in out Text_Array; Deviations : in out Deviation_Array; Pend_Row, Pend_At, Pend_End : in out U32_Array;
+      Start : Big; L : Level; Finish : out Big)
    with
      Pre               => Data'First = 0 and then Pool'First = 0 and then Types'First = 0 and then Words'First = 0
        and then Texts'First = 0 and then Deviations'First = 0 and then Pend_Row'First = 0 and then Pend_At'First = 0

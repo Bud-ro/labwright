@@ -44,12 +44,8 @@ is
      Pre => Has_Row (Objects, Rec);
 
    function Right_Partner
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Slots      : Slot_Array;
-      Rec        : Big) return Maybe_Row
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Slots : Slot_Array; Rec : Big) return Maybe_Row
    with
      Pre  => Ref_Rows'First = 0 and then Slotted (Objects, Slots) and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then References'First = 0 and then Has_Row (Objects, Rec),
@@ -63,15 +59,8 @@ is
    with Pre => N <= List'Length;
 
    procedure Holders
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Rec        : Big;
-      List       : in out U32_Array;
-      N          : out Length)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; Rec : Big; List : in out U32_Array; N : out Length)
    with
      Pre  => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then List'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, Rec)
        and then List'Length = Objects'Length,

@@ -4,10 +4,7 @@ with Lw.Graph_Query; use Lw.Graph_Query;
 package body Lw.Node_Links is
 
    procedure Index_Slots
-     (Objects    : Object_Row_Array;
-      Structures : Structure_Row_Array;
-      Frames     : Frame_Row_Array;
-      Slots      : out Slot_Array)
+     (Objects : Object_Row_Array; Structures : Structure_Row_Array; Frames : Frame_Row_Array; Slots : out Slot_Array)
    is
       Controls : Length := 0;
    begin
@@ -32,16 +29,8 @@ package body Lw.Node_Links is
    end Index_Slots;
 
    procedure Wire_Ends
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Slots      : Slot_Array;
-      Terms      : in out Terminal_Row_Array;
-      R          : Big;
-      Wire       : U32)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; Slots : Slot_Array; Terms : in out Terminal_Row_Array; R : Big; Wire : U32)
    with
      Pre => Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Linked (Objects, Facts, Ref_Rows, References, Key, Order) and then Has_Row (Objects, R)
        and then Slots'First = 0 and then Slots'Length = Objects'Length and then Terms'First = 0
@@ -66,14 +55,8 @@ package body Lw.Node_Links is
    end Wire_Ends;
 
    procedure Wire_Terminals
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Slots      : Slot_Array;
-      Terms      : in out Terminal_Row_Array)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; Slots : Slot_Array; Terms : in out Terminal_Row_Array)
    is
       Wires : Length := 0;
    begin
@@ -87,14 +70,8 @@ package body Lw.Node_Links is
    end Wire_Terminals;
 
    procedure Panel_Controls
-     (Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Ref_Rows   : U32_Array;
-      References : Reference_Row_Array;
-      Key        : U64_Array;
-      Order      : U32_Array;
-      Slots      : Slot_Array;
-      Nodes      : in out Node_Row_Array)
+     (Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array; References : Reference_Row_Array;
+      Key : U64_Array; Order : U32_Array; Slots : Slot_Array; Nodes : in out Node_Row_Array)
    is
       Found : Boolean;
       Oid   : U32;

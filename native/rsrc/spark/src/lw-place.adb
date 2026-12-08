@@ -146,24 +146,10 @@ package body Lw.Place is
      (if R.N_Signs = 0 then Dx (R.Dir) + Dy (R.Dir) else R.Signs (R.N_Signs - 1));
 
    procedure Finish
-     (Records   : Record_Array;
-      Pool      : Byte_Array;
-      Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Attach_Of : U32_Array;
-      Predates  : Boolean;
-      Cover_L   : Heap_Item_Array;
-      Icon_L    : Heap_Item_Array;
-      Furn_L    : Heap_Item_Array;
-      Shell_L   : Heap_Item_Array;
-      N         : Counts;
-      Paths     : Path_Array;
-      Nodes     : Path_Node_Array;
-      Wires     : in out Wire_Row_Array;
-      Ends      : in out Wire_End_Row_Array;
-      Segs      : in out Wire_Segment_Row_Array;
-      Made      : out Length;
-      Ok        : out Boolean)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array;
+      Predates : Boolean; Cover_L, Icon_L, Furn_L, Shell_L : Heap_Item_Array; N : Counts; Paths : Path_Array;
+      Nodes : Path_Node_Array; Wires : in out Wire_Row_Array; Ends : in out Wire_End_Row_Array;
+      Segs : in out Wire_Segment_Row_Array; Made : out Length; Ok : out Boolean)
    is
       Seg : Segments := [others => (0, 0)];
 

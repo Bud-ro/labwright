@@ -244,22 +244,10 @@ package body Lw.Nets is
    end Drivers;
 
    procedure Join
-     (Pool      : Byte_Array;
-      Objects   : Object_Row_Array;
-      Facts     : Facts_Array;
-      Attach_Of : U32_Array;
-      Predates  : Boolean;
-      Types     : Type_Array;
-      Pools     : Pool_Array;
-      Words     : Word_Array;
-      Paths     : Path_Array;
-      Nodes     : Path_Node_Array;
-      Visible   : Flag_Array;
-      Ends      : Wire_End_Row_Array;
-      Wires     : in out Wire_Row_Array;
-      Parent    : in out U32_Array;
-      Table     : in out Meeting_Array;
-      Ok        : out Boolean)
+     (Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Attach_Of : U32_Array; Predates : Boolean;
+      Types : Type_Array; Pools : Pool_Array; Words : Word_Array; Paths : Path_Array; Nodes : Path_Node_Array;
+      Visible : Flag_Array; Ends : Wire_End_Row_Array; Wires : in out Wire_Row_Array; Parent : in out U32_Array;
+      Table : in out Meeting_Array; Ok : out Boolean)
    is
       Space : U32;
       Box   : Maybe_Rect;

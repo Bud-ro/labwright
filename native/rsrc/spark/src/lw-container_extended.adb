@@ -70,16 +70,8 @@ package body Lw.Container_Extended is
    end Files_Extended;
 
    procedure Data_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Order    : U32_Array;
-      Gap      : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; Order, Gap, SR, Lens : U32_Array; B : Byte_Array)
    is
       R : Big;
    begin
@@ -97,17 +89,8 @@ package body Lw.Container_Extended is
    end Data_Extended;
 
    procedure Descriptors_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      SR       : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; Word8, Word16, SR, Off : U32_Array; F : Frame; B : Byte_Array)
    is
    begin
       pragma Assert (Descriptors_Image (Sections, Devs1, Pool1, Word8, Word16, SR, Off, F, B));
@@ -128,15 +111,8 @@ package body Lw.Container_Extended is
    end Descriptors_Extended;
 
    procedure Names_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      By_Name  : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; By_Name, Off : U32_Array; F : Frame; B : Byte_Array)
    is
       R : Big;
    begin
@@ -154,15 +130,8 @@ package body Lw.Container_Extended is
    end Names_Extended;
 
    procedure Header_Extended
-     (File  : Rows.File_Row;
-      Devs1 : Deviation_Array;
-      Pool1 : Byte_Array;
-      Devs2 : Deviation_Array;
-      Pool2 : Byte_Array;
-      Files : File_Devs;
-      F     : Frame;
-      N     : Big;
-      B     : Byte_Array)
+     (File : Rows.File_Row; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array; Pool2 : Byte_Array;
+      Files : File_Devs; F : Frame; N : Big; B : Byte_Array)
    is
    begin
       pragma Assert (Header_Image (File, Devs1, Pool1, Files, F, N, B));
@@ -184,22 +153,9 @@ package body Lw.Container_Extended is
    end Header_Extended;
 
    procedure Laid_Out_Extended
-     (Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Off      : U32_Array;
-      F        : Frame)
+     (Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array; Devs2 : Deviation_Array;
+      Pool2 : Byte_Array; Files : File_Devs; Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Off : U32_Array;
+      F : Frame)
    is
       N : constant Big := Sections'Length;
    begin
@@ -215,24 +171,9 @@ package body Lw.Container_Extended is
    end Laid_Out_Extended;
 
    procedure Container_Extended
-     (File     : Rows.File_Row;
-      Sections : Section_Array;
-      Devs1    : Deviation_Array;
-      Pool1    : Byte_Array;
-      Devs2    : Deviation_Array;
-      Pool2    : Byte_Array;
-      Files    : File_Devs;
-      Gap      : U32_Array;
-      Word8    : U32_Array;
-      Word16   : U32_Array;
-      Order    : U32_Array;
-      By_Name  : U32_Array;
-      Firsts   : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      Off      : U32_Array;
-      F        : Frame;
-      B        : Byte_Array)
+     (File : Rows.File_Row; Sections : Section_Array; Devs1 : Deviation_Array; Pool1 : Byte_Array;
+      Devs2 : Deviation_Array; Pool2 : Byte_Array; Files : File_Devs;
+      Gap, Word8, Word16, Order, By_Name, Firsts, SR, Lens, Off : U32_Array; F : Frame; B : Byte_Array)
    is
       N : constant Big := Sections'Length;
    begin

@@ -9,20 +9,10 @@ package body Lw.Typed_Validate is
    Section_Body_Field : constant := 7;
 
    procedure Check
-     (Sections   : Section_Array;
-      Deviations : Deviation_Array;
-      Type_Rows  : Type_Array;
-      Word_Rows  : Word_Array;
-      Text_Rows  : Text_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Pool       : Byte_Array;
-      Owned      : in out Byte_Array;
-      Type_Dev   : in out U32_Array;
-      Refused    : out Boolean;
-      Why        : out Refusal)
+     (Sections : Section_Array; Deviations : Deviation_Array; Type_Rows : Type_Array; Word_Rows : Word_Array;
+      Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array; Pool : Byte_Array; Owned : in out Byte_Array; Type_Dev : in out U32_Array;
+      Refused : out Boolean; Why : out Refusal)
    is
       Owners : constant Big := Pools'Length + Maps'Length + Heap_Types'Length;
       S      : Section_Row;

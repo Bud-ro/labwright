@@ -98,13 +98,8 @@ package body Lw.Node_Paths is
    end Count_Parts;
 
    procedure Append_Parts
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      Texts   : in out Text_Array;
-      P       : in out Lw.Path_Parts.Part_State;
-      Paths   : out Lw.Path_Parts.Node_Path_Array)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array;
+      Texts : in out Text_Array; P : in out Lw.Path_Parts.Part_State; Paths : out Lw.Path_Parts.Node_Path_Array)
    is
       Path  : Span;
       Base  : Lw.Link_Paths.Path_Base;

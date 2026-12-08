@@ -185,13 +185,8 @@ package body Lw.Structures is
    end Range_Row;
 
    procedure Frame_Ranges
-     (K       : Length;
-      Sel     : Selector_Array;
-      Sel_N   : Length;
-      Strings : Pool_String_Array;
-      Str_N   : Length;
-      Ranges  : in out Case_Range_Row_Array;
-      N       : in out Structure_Counts)
+     (K : Length; Sel : Selector_Array; Sel_N : Length; Strings : Pool_String_Array; Str_N : Length;
+      Ranges : in out Case_Range_Row_Array; N : in out Structure_Counts)
    with
      Pre  => Sel'First = 0 and then Sel_N <= Sel'Length and then Strings'First = 0 and then Str_N <= Strings'Length
        and then Ranges'First = 0 and then N.Ranges <= Ranges'Length,
@@ -215,17 +210,9 @@ package body Lw.Structures is
    end Frame_Ranges;
 
    procedure Add_Frames
-     (Frame_List : U32_Array;
-      Count      : Length;
-      Srow       : U32;
-      Sel        : Selector_Array;
-      Sel_N      : Length;
-      Strings    : Pool_String_Array;
-      Str_N      : Length;
-      Frame_Of   : in out U32_Array;
-      Frames     : in out Frame_Row_Array;
-      Ranges     : in out Case_Range_Row_Array;
-      N          : in out Structure_Counts)
+     (Frame_List : U32_Array; Count : Length; Srow : U32; Sel : Selector_Array; Sel_N : Length;
+      Strings : Pool_String_Array; Str_N : Length; Frame_Of : in out U32_Array; Frames : in out Frame_Row_Array;
+      Ranges : in out Case_Range_Row_Array; N : in out Structure_Counts)
    with
      Pre  => Frame_List'First = 0 and then Count <= Frame_List'Length and then Sel'First = 0
        and then Sel_N <= Sel'Length and then Strings'First = 0 and then Str_N <= Strings'Length
@@ -257,20 +244,10 @@ package body Lw.Structures is
    end Add_Frames;
 
    procedure One_Structure
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      R          : Big;
-      Kind       : Structure_Kind;
-      Frame_List : in out U32_Array;
-      Sel        : in out Selector_Array;
-      Strings    : in out Pool_String_Array;
-      Frame_Of   : in out U32_Array;
-      Structures : in out Structure_Row_Array;
-      Frames     : in out Frame_Row_Array;
-      Ranges     : in out Case_Range_Row_Array;
-      N          : in out Structure_Counts)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; R : Big;
+      Kind : Structure_Kind; Frame_List : in out U32_Array; Sel : in out Selector_Array;
+      Strings : in out Pool_String_Array; Frame_Of : in out U32_Array; Structures : in out Structure_Row_Array;
+      Frames : in out Frame_Row_Array; Ranges : in out Case_Range_Row_Array; N : in out Structure_Counts)
    with
      Pre  => Records'First = 0 and then Pool'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
        and then Facts'Length = Objects'Length
@@ -334,11 +311,8 @@ package body Lw.Structures is
    end One_Structure;
 
    procedure Top_Frame
-     (Objects  : Object_Row_Array;
-      R        : Big;
-      Frame_Of : in out U32_Array;
-      Frames   : in out Frame_Row_Array;
-      N        : in out Structure_Counts)
+     (Objects : Object_Row_Array; R : Big; Frame_Of : in out U32_Array; Frames : in out Frame_Row_Array;
+      N : in out Structure_Counts)
    with
      Pre  => Has_Row (Objects, R) and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length
        and then Frames'First = 0
@@ -369,10 +343,8 @@ package body Lw.Structures is
    end Top_Frame;
 
    procedure Root_Frames
-     (Objects  : Object_Row_Array;
-      Frame_Of : in out U32_Array;
-      Frames   : in out Frame_Row_Array;
-      N        : in out Structure_Counts)
+     (Objects : Object_Row_Array; Frame_Of : in out U32_Array; Frames : in out Frame_Row_Array;
+      N : in out Structure_Counts)
    with
      Pre  => Objects'First = 0 and then Frame_Of'First = 0 and then Frame_Of'Length = Objects'Length
        and then Frames'First = 0
@@ -390,18 +362,10 @@ package body Lw.Structures is
    end Root_Frames;
 
    procedure Build
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Frame_List : in out U32_Array;
-      Sel        : in out Selector_Array;
-      Strings    : in out Pool_String_Array;
-      Frame_Of   : out U32_Array;
-      Structures : in out Structure_Row_Array;
-      Frames     : in out Frame_Row_Array;
-      Ranges     : in out Case_Range_Row_Array;
-      N          : out Structure_Counts)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array;
+      Frame_List : in out U32_Array; Sel : in out Selector_Array; Strings : in out Pool_String_Array;
+      Frame_Of : out U32_Array; Structures : in out Structure_Row_Array; Frames : in out Frame_Row_Array;
+      Ranges : in out Case_Range_Row_Array; N : out Structure_Counts)
    is
       Known : Boolean;
       Kind  : Structure_Kind;

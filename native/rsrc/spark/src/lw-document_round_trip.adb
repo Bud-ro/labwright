@@ -43,22 +43,9 @@ package body Lw.Document_Round_Trip is
    end Convert_Extends;
 
    procedure Heap_Read
-     (Sections : Section_Array;
-      Heaps    : Heap_Array;
-      Records  : Record_Array;
-      Items    : Item_Array;
-      Opaques  : Opaque_Array;
-      Devs     : Deviation_Array;
-      Pool     : Byte_Array;
-      Ext      : Byte_Array;
-      Ext_At   : U32_Array;
-      Ext_Len  : U32_Array;
-      Heap_Dev : U32_Array;
-      SR       : U32_Array;
-      Lens     : U32_Array;
-      R        : Big;
-      Content  : Byte_Array;
-      X        : Byte_Array)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Devs : Deviation_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len, Heap_Dev, SR, Lens : U32_Array; R : Big;
+      Content, X : Byte_Array)
    is
       pragma Unreferenced (Opaques, Ext, Ext_At, Ext_Len, Lens);
       H : constant Big := Big (Sections (R).Head);
@@ -72,46 +59,14 @@ package body Lw.Document_Round_Trip is
    end Heap_Read;
 
    procedure Round_Trip
-     (File          : Rows.File_Row;
-      Read_Sections : Section_Array;
-      Read_Devs     : Deviation_Array;
-      Read_Pool     : Byte_Array;
-      Read_Files    : File_Devs;
-      Read_Gap      : U32_Array;
-      Read_W8       : U32_Array;
-      Read_W16      : U32_Array;
-      Read_Order    : U32_Array;
-      Read_Names    : U32_Array;
-      Read_Firsts   : U32_Array;
-      Read_Rels     : U32_Array;
-      Stored_Len    : U32_Array;
-      Read_Off      : U32_Array;
-      Read_Frame    : Frame;
-      Read_Heap_Dev : U32_Array;
-      X             : Byte_Array;
-      Sections      : Section_Array;
-      Devs          : Deviation_Array;
-      Pool          : Byte_Array;
-      Heaps         : Heap_Array;
-      Records       : Record_Array;
-      Items         : Item_Array;
-      Opaques       : Opaque_Array;
-      Ext           : Byte_Array;
-      Ext_At        : U32_Array;
-      Ext_Len       : U32_Array;
-      Files         : File_Devs;
-      Gap           : U32_Array;
-      W8            : U32_Array;
-      W16           : U32_Array;
-      Order         : U32_Array;
-      By_Name       : U32_Array;
-      Firsts        : U32_Array;
-      Sec_Rels      : U32_Array;
-      Payloads      : U32_Array;
-      Off           : U32_Array;
-      F             : Frame;
-      Heap_Dev      : U32_Array;
-      Y             : Byte_Array)
+     (File : Rows.File_Row; Read_Sections : Section_Array; Read_Devs : Deviation_Array; Read_Pool : Byte_Array;
+      Read_Files : File_Devs;
+      Read_Gap, Read_W8, Read_W16, Read_Order, Read_Names, Read_Firsts, Read_Rels, Stored_Len, Read_Off : U32_Array;
+      Read_Frame : Frame; Read_Heap_Dev : U32_Array; X : Byte_Array; Sections : Section_Array; Devs : Deviation_Array;
+      Pool : Byte_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Ext : Byte_Array; Ext_At, Ext_Len : U32_Array; Files : File_Devs;
+      Gap, W8, W16, Order, By_Name, Firsts, Sec_Rels, Payloads, Off : U32_Array; F : Frame; Heap_Dev : U32_Array;
+      Y : Byte_Array)
    is
    begin
       Lw.Container_Extended.Container_Extended

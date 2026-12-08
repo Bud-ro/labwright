@@ -306,14 +306,8 @@ package body Lw.Wire_Types is
    end Read;
 
    function Wire_Type
-     (Pool    : Byte_Array;
-      Types   : Type_Array;
-      Pools   : Pool_Array;
-      Words   : Word_Array;
-      Texts   : Text_Array;
-      Objects : Object_Row_Array;
-      W       : Wire_Row;
-      Ends    : Wire_End_Row_Array) return Reading
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array; Texts : Text_Array;
+      Objects : Object_Row_Array; W : Wire_Row; Ends : Wire_End_Row_Array) return Reading
    is
       L : End_List := (Rows => [others => 0], N => 0);
    begin
@@ -331,14 +325,8 @@ package body Lw.Wire_Types is
    end Wire_Type;
 
    function End_Type
-     (Pool    : Byte_Array;
-      Types   : Type_Array;
-      Pools   : Pool_Array;
-      Words   : Word_Array;
-      Texts   : Text_Array;
-      Objects : Object_Row_Array;
-      W       : Wire_Row;
-      E       : Wire_End_Row) return U32
+     (Pool : Byte_Array; Types : Type_Array; Pools : Pool_Array; Words : Word_Array; Texts : Text_Array;
+      Objects : Object_Row_Array; W : Wire_Row; E : Wire_End_Row) return U32
    is
       L : End_List := (Rows => [others => 0], N => 0);
    begin

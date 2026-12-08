@@ -88,18 +88,9 @@ package body Lw.Container is
    end Check_Tags;
 
    procedure Read_Descriptors
-     (Image           : Byte_Array;
-      Shape           : Layout;
-      Sections        : in out Section_Array;
-      Stored_At       : in out U32_Array;
-      Stored_Len      : in out U32_Array;
-      Sec_Rel         : in out U32_Array;
-      Name_At         : in out U32_Array;
-      Deviations      : in out Deviation_Array;
-      Deviation_Count : in out Length;
-      Pool            : in out Byte_Array;
-      Pool_Len        : in out Length;
-      State           : in out Status)
+     (Image : Byte_Array; Shape : Layout; Sections : in out Section_Array;
+      Stored_At, Stored_Len, Sec_Rel, Name_At : in out U32_Array; Deviations : in out Deviation_Array;
+      Deviation_Count : in out Length; Pool : in out Byte_Array; Pool_Len : in out Length; State : in out Status)
    with
      Pre  => Image'First = 0 and then Sections'First = 0 and then Stored_At'First = 0 and then Stored_Len'First = 0
        and then Sec_Rel'First = 0 and then Name_At'First = 0 and then Deviations'First = 0 and then Pool'First = 0
@@ -156,14 +147,8 @@ package body Lw.Container is
             Stored_At (Row) := U32 (Pos + Word);
             Stored_Len (Row) := U32 (Len);
             Sections (Row) :=
-              (Tag        => Tag,
-               Id         => Signed (Be32 (Image, D + Descriptor_Id)),
-               Name       => Empty,
-               Data_Order => 0,
-               Name_Order => None,
-               Compressed => 0,
-               Body_Table => 0,
-               Head       => 0);
+              (Tag => Tag, Id => Signed (Be32 (Image, D + Descriptor_Id)), Name => Empty, Data_Order => 0,
+               Name_Order => None, Compressed => 0, Body_Table => 0, Head => 0);
             if Be32 (Image, D + Descriptor_Word8_At) /= 0 then
                Deviate
                  (Deviations, Deviation_Count, Pool, Pool_Len, Descriptor_Word8, U32 (Row), Image,
@@ -186,19 +171,9 @@ package body Lw.Container is
    end Read_Descriptors;
 
    procedure Lay_Data
-     (Image           : Byte_Array;
-      Io              : Big;
-      Sections        : in out Section_Array;
-      Stored_At       : U32_Array;
-      Stored_Len      : U32_Array;
-      Sec_Rel         : U32_Array;
-      Order           : in out U32_Array;
-      Key             : in out U64_Array;
-      Deviations      : in out Deviation_Array;
-      Deviation_Count : in out Length;
-      Pool            : in out Byte_Array;
-      Pool_Len        : in out Length;
-      State           : in out Status)
+     (Image : Byte_Array; Io : Big; Sections : in out Section_Array; Stored_At, Stored_Len, Sec_Rel : U32_Array;
+      Order : in out U32_Array; Key : in out U64_Array; Deviations : in out Deviation_Array;
+      Deviation_Count : in out Length; Pool : in out Byte_Array; Pool_Len : in out Length; State : in out Status)
    with
      Pre  => Image'First = 0 and then Sections'First = 0 and then Stored_At'First = 0 and then Stored_Len'First = 0
        and then Sec_Rel'First = 0 and then Order'First = 0 and then Key'First = 0 and then Deviations'First = 0
@@ -264,16 +239,9 @@ package body Lw.Container is
    end Lay_Data;
 
    procedure Lay_Names
-     (Image    : Byte_Array;
-      Names_At : Big;
-      Names_End : Big;
-      Sections : in out Section_Array;
-      Name_At  : U32_Array;
-      Order    : in out U32_Array;
-      Key      : in out U64_Array;
-      Pool     : in out Byte_Array;
-      Pool_Len : in out Length;
-      State    : in out Status)
+     (Image : Byte_Array; Names_At, Names_End : Big; Sections : in out Section_Array; Name_At : U32_Array;
+      Order : in out U32_Array; Key : in out U64_Array; Pool : in out Byte_Array; Pool_Len : in out Length;
+      State : in out Status)
    with
      Pre  => Image'First = 0 and then Sections'First = 0 and then Name_At'First = 0 and then Order'First = 0
        and then Key'First = 0 and then Pool'First = 0 and then Pool_Len <= Pool'Length and then 0 <= Names_At
@@ -327,14 +295,8 @@ package body Lw.Container is
    end Lay_Names;
 
    procedure File_Deviations
-     (Image           : Byte_Array;
-      Io              : Big;
-      Size              : Big;
-      Deviations      : in out Deviation_Array;
-      Deviation_Count : in out Length;
-      Pool            : in out Byte_Array;
-      Pool_Len        : in out Length;
-      State           : in out Status)
+     (Image : Byte_Array; Io, Size : Big; Deviations : in out Deviation_Array; Deviation_Count : in out Length;
+      Pool : in out Byte_Array; Pool_Len : in out Length; State : in out Status)
    with
      Pre  => Image'First = 0 and then Deviations'First = 0 and then Pool'First = 0
        and then Deviation_Count <= Deviations'Length and then Pool_Len <= Pool'Length
@@ -364,21 +326,10 @@ package body Lw.Container is
    end File_Deviations;
 
    procedure Read
-     (Image           : Byte_Array;
-      Wrap            : Wrapper;
-      File            : out Rows.File_Row;
-      Sections        : in out Section_Array;
-      Stored_At       : in out U32_Array;
-      Stored_Len      : in out U32_Array;
-      Sec_Rel         : in out U32_Array;
-      Name_At         : in out U32_Array;
-      Order           : in out U32_Array;
-      Key             : in out U64_Array;
-      Deviations      : in out Deviation_Array;
-      Deviation_Count : in out Length;
-      Pool            : in out Byte_Array;
-      Pool_Len        : in out Length;
-      State           : out Status)
+     (Image : Byte_Array; Wrap : Wrapper; File : out Rows.File_Row; Sections : in out Section_Array;
+      Stored_At, Stored_Len, Sec_Rel, Name_At, Order : in out U32_Array; Key : in out U64_Array;
+      Deviations : in out Deviation_Array; Deviation_Count : in out Length; Pool : in out Byte_Array;
+      Pool_Len : in out Length; State : out Status)
    is
       Shape : Layout;
       N     : Big;
@@ -396,9 +347,7 @@ package body Lw.Container is
          return;
       end if;
       File :=
-        (Kind    => Be32 (Image, Kind_At),
-         Creator => Be32 (Image, Creator_At),
-         Format  => Be16 (Image, Format_At),
+        (Kind => Be32 (Image, Kind_At), Creator => Be32 (Image, Creator_At), Format => Be16 (Image, Format_At),
          Wrapper => U16 (Wrapper'Pos (Wrap)));
       Check_Tags (Image, Shape.Info_Offset, Shape.Info_Size, Shape.Block_Count, Order, Key, State);
       if State /= Ok then

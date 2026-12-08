@@ -22,12 +22,7 @@ package body Lw.Emit is
    Format_Len : constant := 2;
 
    procedure Index_Body_Deviations
-     (Deviations : Deviation_Array;
-      Heaps      : Big;
-      Types      : Big;
-      Type_Dev   : in out U32_Array;
-      Heap_Dev   : in out U32_Array;
-      Ok         : out Boolean)
+     (Deviations : Deviation_Array; Heaps, Types : Big; Type_Dev, Heap_Dev : in out U32_Array; Ok : out Boolean)
    with
      Pre  => Deviations'First = 0 and then Type_Dev'First = 0 and then Heap_Dev'First = 0
        and then Heaps in 0 .. Heap_Dev'Length and then Types in 0 .. Type_Dev'Length,
@@ -73,17 +68,9 @@ package body Lw.Emit is
    end Heap_Length_Of;
 
    procedure Write_Heap
-     (Heap       : Heap_Row;
-      Length_Dev : U32;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Deviations : Deviation_Array;
-      Pool       : Byte_Array;
-      Scopes     : in out U32_Array;
-      Target     : in out Byte_Array;
-      At_Offset  : Big;
-      Len        : Big;
-      Ok         : in out Boolean)
+     (Heap : Heap_Row; Length_Dev : U32; Records : Record_Array; Items : Item_Array; Deviations : Deviation_Array;
+      Pool : Byte_Array; Scopes : in out U32_Array; Target : in out Byte_Array; At_Offset, Len : Big;
+      Ok : in out Boolean)
    with
      Pre  => Records'First = 0 and then Items'First = 0 and then Deviations'First = 0 and then Pool'First = 0
        and then Scopes'First = 0 and then Target'First = 0 and then Fits (Target'Length, At_Offset, Len),
@@ -103,16 +90,8 @@ package body Lw.Emit is
    end Write_Heap;
 
    procedure Heap_Body
-     (Heap_Index : Big;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Deviations : Deviation_Array;
-      Pool       : Byte_Array;
-      Scopes     : in out U32_Array;
-      Target     : in out Byte_Array;
-      Total      : out Big;
-      State      : out Status)
+     (Heap_Index : Big; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Deviations : Deviation_Array;
+      Pool : Byte_Array; Scopes : in out U32_Array; Target : in out Byte_Array; Total : out Big; State : out Status)
    is
       Length_Dev : U32 := None;
       Ok         : Boolean;
@@ -147,24 +126,10 @@ package body Lw.Emit is
    end Heap_Body;
 
    procedure Measure_Payloads
-     (Sections   : Section_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Type_Rows  : Type_Array;
-      Word_Rows  : Word_Array;
-      Text_Rows  : Text_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Type_Dev   : U32_Array;
-      Ext_Len    : U32_Array;
-      Payloads   : in out U32_Array;
-      State      : in out Status)
+     (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array;
+      Type_Rows : Type_Array; Word_Rows : Word_Array; Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array;
+      Entry_Rows : Entry_Array; Heap_Types : Heap_Types_Array; Pool : Byte_Array; Deviations : Deviation_Array;
+      Type_Dev, Ext_Len : U32_Array; Payloads : in out U32_Array; State : in out Status)
    with
      Pre => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Opaques'First = 0 and then Type_Rows'First = 0 and then Word_Rows'First = 0
@@ -224,25 +189,10 @@ package body Lw.Emit is
    end Measure_Payloads;
 
    procedure Write_Section
-     (Sections   : Section_Array;
-      Deviations : Deviation_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Pool       : Byte_Array;
-      Ext        : Byte_Array;
-      Ext_At     : U32_Array;
-      Ext_Len    : U32_Array;
-      Gap_Dev    : U32_Array;
-      Heap_Dev   : U32_Array;
-      Sec_Rels   : U32_Array;
-      Payloads   : U32_Array;
-      R          : Big;
-      Scopes     : in out U32_Array;
-      B          : in out Byte_Array;
-      Pos        : in out Big;
-      Ok         : in out Boolean)
+     (Sections : Section_Array; Deviations : Deviation_Array; Heaps : Heap_Array; Records : Record_Array;
+      Items : Item_Array; Opaques : Opaque_Array; Pool, Ext : Byte_Array;
+      Ext_At, Ext_Len, Gap_Dev, Heap_Dev, Sec_Rels, Payloads : U32_Array; R : Big; Scopes : in out U32_Array;
+      B : in out Byte_Array; Pos : in out Big; Ok : in out Boolean)
    with
      Pre  => Sections'First = 0 and then Deviations'First = 0 and then Heaps'First = 0 and then Records'First = 0
        and then Items'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -342,27 +292,10 @@ package body Lw.Emit is
    end Write_Section;
 
    procedure Write_Data
-     (Sections   : Section_Array;
-      Deviations : Deviation_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Pool       : Byte_Array;
-      Ext        : Byte_Array;
-      Ext_At     : U32_Array;
-      Ext_Len    : U32_Array;
-      Order      : U32_Array;
-      Gap_Dev    : U32_Array;
-      Heap_Dev   : U32_Array;
-      Sec_Rels   : U32_Array;
-      Payloads   : U32_Array;
-      Lead       : Big;
-      Info       : Big;
-      Scopes     : in out U32_Array;
-      B          : in out Byte_Array;
-      Pos        : in out Big;
-      Ok         : in out Boolean)
+     (Sections : Section_Array; Deviations : Deviation_Array; Heaps : Heap_Array; Records : Record_Array;
+      Items : Item_Array; Opaques : Opaque_Array; Pool, Ext : Byte_Array;
+      Ext_At, Ext_Len, Order, Gap_Dev, Heap_Dev, Sec_Rels, Payloads : U32_Array; Lead, Info : Big;
+      Scopes : in out U32_Array; B : in out Byte_Array; Pos : in out Big; Ok : in out Boolean)
    with
      Pre  => Sections'First = 0 and then Deviations'First = 0 and then Heaps'First = 0 and then Records'First = 0
        and then Items'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -430,22 +363,10 @@ package body Lw.Emit is
    end Write_Data;
 
    procedure Write_Typed
-     (Sections   : Section_Array;
-      Type_Rows  : Type_Array;
-      Word_Rows  : Word_Array;
-      Text_Rows  : Text_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Type_Dev   : U32_Array;
-      Pool       : Byte_Array;
-      Deviations : Deviation_Array;
-      Ext_Len    : U32_Array;
-      Sec_Rels   : U32_Array;
-      Payloads   : U32_Array;
-      B          : in out Byte_Array;
-      Ok         : out Boolean)
+     (Sections : Section_Array; Type_Rows : Type_Array; Word_Rows : Word_Array; Text_Rows : Text_Array;
+      Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array; Heap_Types : Heap_Types_Array;
+      Type_Dev : U32_Array; Pool : Byte_Array; Deviations : Deviation_Array; Ext_Len, Sec_Rels, Payloads : U32_Array;
+      B : in out Byte_Array; Ok : out Boolean)
    with
      Pre => Sections'First = 0 and then Type_Rows'First = 0 and then Word_Rows'First = 0 and then Text_Rows'First = 0
        and then Pools'First = 0 and then Maps'First = 0 and then Entry_Rows'First = 0 and then Heap_Types'First = 0
@@ -477,32 +398,11 @@ package body Lw.Emit is
    end Write_Typed;
 
    procedure Write_Image
-     (File       : Rows.File_Row;
-      Sections   : Section_Array;
-      Deviations : Deviation_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Pool       : Byte_Array;
-      Ext        : Byte_Array;
-      Ext_At     : U32_Array;
-      Ext_Len    : U32_Array;
-      Files      : File_Devs;
-      Gap_Dev    : U32_Array;
-      Word8_Dev  : U32_Array;
-      Word16_Dev : U32_Array;
-      Order      : U32_Array;
-      By_Name    : U32_Array;
-      Firsts     : U32_Array;
-      Sec_Rels   : U32_Array;
-      Payloads   : U32_Array;
-      Names      : U32_Array;
-      Heap_Dev   : U32_Array;
-      Shape      : Frame;
-      Scopes     : in out U32_Array;
-      B          : in out Byte_Array;
-      Ok         : in out Boolean)
+     (File : Rows.File_Row; Sections : Section_Array; Deviations : Deviation_Array; Heaps : Heap_Array;
+      Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array; Pool, Ext : Byte_Array;
+      Ext_At, Ext_Len : U32_Array; Files : File_Devs;
+      Gap_Dev, Word8_Dev, Word16_Dev, Order, By_Name, Firsts, Sec_Rels, Payloads, Names, Heap_Dev : U32_Array;
+      Shape : Frame; Scopes : in out U32_Array; B : in out Byte_Array; Ok : in out Boolean)
    with
      Pre  => Sections'First = 0 and then Deviations'First = 0 and then Heaps'First = 0 and then Records'First = 0
        and then Items'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Ext'First = 0
@@ -565,41 +465,13 @@ package body Lw.Emit is
    end Write_Image;
 
    procedure Write
-     (File       : Rows.File_Row;
-      Sections   : Section_Array;
-      Deviations : Deviation_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Type_Rows  : Type_Array;
-      Word_Rows  : Word_Array;
-      Text_Rows  : Text_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Type_Dev   : in out U32_Array;
-      Pool       : Byte_Array;
-      Ext        : Byte_Array;
-      Ext_At     : U32_Array;
-      Ext_Len    : U32_Array;
-      Order      : in out U32_Array;
-      By_Name    : in out U32_Array;
-      Names      : in out U32_Array;
-      Sec_Rels   : in out U32_Array;
-      Gap_Dev    : in out U32_Array;
-      Word8_Dev  : in out U32_Array;
-      Word16_Dev : in out U32_Array;
-      Payloads   : in out U32_Array;
-      Heap_Dev   : in out U32_Array;
-      Firsts     : in out U32_Array;
-      Scopes     : in out U32_Array;
-      Target     : in out Byte_Array;
-      Files      : out File_Devs;
-      Shape      : out Frame;
-      Total      : out Big;
-      State      : out Status)
+     (File : Rows.File_Row; Sections : Section_Array; Deviations : Deviation_Array; Heaps : Heap_Array;
+      Records : Record_Array; Items : Item_Array; Opaques : Opaque_Array; Type_Rows : Type_Array;
+      Word_Rows : Word_Array; Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array; Type_Dev : in out U32_Array; Pool, Ext : Byte_Array; Ext_At, Ext_Len : U32_Array;
+      Order, By_Name, Names, Sec_Rels, Gap_Dev, Word8_Dev, Word16_Dev, Payloads, Heap_Dev, Firsts : in out U32_Array;
+      Scopes : in out U32_Array; Target : in out Byte_Array; Files : out File_Devs; Shape : out Frame; Total : out Big;
+      State : out Status)
    is
       N     : constant Big := Sections'Length;
       Fine  : Boolean;
@@ -705,17 +577,8 @@ package body Lw.Emit is
    end Mark_Items;
 
    procedure Mark_Heap
-     (Heap       : Heap_Row;
-      Row        : Big;
-      Body_At    : Big;
-      Len        : Big;
-      Length_Dev : U32;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Scopes     : in out U32_Array;
-      Marks      : in out Extent_Array;
-      Count      : in out Big;
-      Ok         : in out Boolean)
+     (Heap : Heap_Row; Row, Body_At, Len : Big; Length_Dev : U32; Records : Record_Array; Items : Item_Array;
+      Scopes : in out U32_Array; Marks : in out Extent_Array; Count : in out Big; Ok : in out Boolean)
    with
      Pre  => Records'First = 0 and then Items'First = 0 and then Scopes'First = 0 and then Marks'First = 0
        and then Count in 0 .. Marks'Length and then Body_At in 0 .. U32_Last and then Len >= 0,
@@ -785,29 +648,11 @@ package body Lw.Emit is
    end Mark_Heap;
 
    procedure Mark_Section
-     (S          : Section_Row;
-      Row        : Big;
-      Pos        : Big;
-      Len        : Big;
-      External   : Boolean;
-      Deviations : Deviation_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Type_Rows  : Type_Array;
-      Word_Rows  : Word_Array;
-      Text_Rows  : Text_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Type_Dev   : U32_Array;
-      Pool       : Byte_Array;
-      Heap_Dev   : U32_Array;
-      Scopes     : in out U32_Array;
-      Marks      : in out Extent_Array;
-      Count      : in out Big;
-      Ok         : in out Boolean)
+     (S : Section_Row; Row, Pos, Len : Big; External : Boolean; Deviations : Deviation_Array; Heaps : Heap_Array;
+      Records : Record_Array; Items : Item_Array; Type_Rows : Type_Array; Word_Rows : Word_Array;
+      Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array; Type_Dev : U32_Array; Pool : Byte_Array; Heap_Dev : U32_Array;
+      Scopes : in out U32_Array; Marks : in out Extent_Array; Count : in out Big; Ok : in out Boolean)
    with
      Pre  => Deviations'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
        and then Type_Rows'First = 0 and then Word_Rows'First = 0 and then Text_Rows'First = 0 and then Pools'First = 0
@@ -850,25 +695,11 @@ package body Lw.Emit is
    end Mark_Section;
 
    procedure Body_Lengths
-     (Sections   : Section_Array;
-      Deviations : Deviation_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Type_Rows  : Type_Array;
-      Word_Rows  : Word_Array;
-      Text_Rows  : Text_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Type_Dev   : in out U32_Array;
-      Heap_Dev   : in out U32_Array;
-      Pool       : Byte_Array;
-      Ext_Len    : U32_Array;
-      Payloads   : in out U32_Array;
-      State      : out Status)
+     (Sections : Section_Array; Deviations : Deviation_Array; Heaps : Heap_Array; Records : Record_Array;
+      Items : Item_Array; Opaques : Opaque_Array; Type_Rows : Type_Array; Word_Rows : Word_Array;
+      Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array; Type_Dev, Heap_Dev : in out U32_Array; Pool : Byte_Array; Ext_Len : U32_Array;
+      Payloads : in out U32_Array; State : out Status)
    is
       Fine : Boolean;
    begin
@@ -890,36 +721,12 @@ package body Lw.Emit is
    end Body_Lengths;
 
    procedure Extents
-     (Sections   : Section_Array;
-      Deviations : Deviation_Array;
-      Heaps      : Heap_Array;
-      Records    : Record_Array;
-      Items      : Item_Array;
-      Opaques    : Opaque_Array;
-      Type_Rows  : Type_Array;
-      Word_Rows  : Word_Array;
-      Text_Rows  : Text_Array;
-      Pools      : Pool_Array;
-      Maps       : Map_Array;
-      Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array;
-      Type_Dev   : in out U32_Array;
-      Pool       : Byte_Array;
-      Ext_Len    : U32_Array;
-      Order      : in out U32_Array;
-      By_Name    : in out U32_Array;
-      Names      : in out U32_Array;
-      Gap_Dev    : in out U32_Array;
-      Word8_Dev  : in out U32_Array;
-      Word16_Dev : in out U32_Array;
-      Payloads   : in out U32_Array;
-      Heap_Dev   : in out U32_Array;
-      Sec_Rels   : in out U32_Array;
-      Firsts     : in out U32_Array;
-      Scopes     : in out U32_Array;
-      Marks      : in out Extent_Array;
-      Mark_Count : out Big;
-      State      : out Status)
+     (Sections : Section_Array; Deviations : Deviation_Array; Heaps : Heap_Array; Records : Record_Array;
+      Items : Item_Array; Opaques : Opaque_Array; Type_Rows : Type_Array; Word_Rows : Word_Array;
+      Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array;
+      Heap_Types : Heap_Types_Array; Type_Dev : in out U32_Array; Pool : Byte_Array; Ext_Len : U32_Array;
+      Order, By_Name, Names, Gap_Dev, Word8_Dev, Word16_Dev, Payloads, Heap_Dev, Sec_Rels, Firsts : in out U32_Array;
+      Scopes : in out U32_Array; Marks : in out Extent_Array; Mark_Count : out Big; State : out Status)
    is
       N         : constant Big := Sections'Length;
       Files     : File_Devs;

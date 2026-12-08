@@ -4,18 +4,8 @@ with Lw.Heap_Stream_Lemmas; use Lw.Heap_Stream_Lemmas;
 package body Lw.Heap_Frames is
 
    procedure Heap_Bytes
-     (Records    : Record_Array;
-      First      : Big;
-      Last       : Big;
-      Items      : Item_Array;
-      Pool       : Byte_Array;
-      Has_Length : Boolean;
-      Length_Dev : Span;
-      Tail       : Span;
-      B1         : Byte_Array;
-      B2         : Byte_Array;
-      Base       : Big;
-      Len        : Big)
+     (Records : Record_Array; First, Last : Big; Items : Item_Array; Pool : Byte_Array; Has_Length : Boolean;
+      Length_Dev, Tail : Span; B1, B2 : Byte_Array; Base, Len : Big)
    is
       Head : constant Big := Before (Records, First, Items, Last);
       Pops : constant Big := Pops_Len (Records, First, Last - 1, Last);

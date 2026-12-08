@@ -15,13 +15,8 @@ is
    end record;
 
    function Sub_Vi_Match
-     (Pool       : Byte_Array;
-      Name       : Span;
-      Sections   : Section_Array;
-      Link_Lists : Link_List_Row_Array;
-      Links      : Link_Row_Array;
-      Parts      : Link_Part_Row_Array;
-      Texts      : Text_Array) return Match
+     (Pool : Byte_Array; Name : Span; Sections : Section_Array; Link_Lists : Link_List_Row_Array;
+      Links : Link_Row_Array; Parts : Link_Part_Row_Array; Texts : Text_Array) return Match
    with
      Pre => Pool'First = 0 and then Texts'First = 0 and then Link_Lists'First = 0 and then Links'First = 0 and then Parts'First = 0;
 

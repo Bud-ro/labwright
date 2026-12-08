@@ -16,27 +16,17 @@ is
    end record;
 
    function Fits
-     (N          : Structure_Counts;
-      Structures : Structure_Row_Array;
-      Frames     : Frame_Row_Array;
-      Ranges     : Case_Range_Row_Array) return Boolean
+     (N : Structure_Counts; Structures : Structure_Row_Array; Frames : Frame_Row_Array;
+      Ranges : Case_Range_Row_Array) return Boolean
    is (Structures'First = 0 and then Frames'First = 0 and then Ranges'First = 0
        and then N.Structures <= Structures'Length and then N.Frames <= Frames'Length
        and then N.Ranges <= Ranges'Length);
 
    procedure Build
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Frame_List : in out U32_Array;
-      Sel        : in out Selector_Array;
-      Strings    : in out Pool_String_Array;
-      Frame_Of   : out U32_Array;
-      Structures : in out Structure_Row_Array;
-      Frames     : in out Frame_Row_Array;
-      Ranges     : in out Case_Range_Row_Array;
-      N          : out Structure_Counts)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array;
+      Frame_List : in out U32_Array; Sel : in out Selector_Array; Strings : in out Pool_String_Array;
+      Frame_Of : out U32_Array; Structures : in out Structure_Row_Array; Frames : in out Frame_Row_Array;
+      Ranges : in out Case_Range_Row_Array; N : out Structure_Counts)
    with
      Pre  => Records'First = 0 and then Pool'First = 0 and then Frame_List'First = 0 and then Objects'First = 0
        and then Facts'First = 0 and then Facts'Length = Objects'Length

@@ -58,8 +58,7 @@ package body Lw.Object_Places is
          pragma Loop_Invariant (C in R + 1 .. Last - 1);
          pragma Loop_Variant (Increases => C);
          if Is_Class (Objects (C).Class_Code, Sequence_Frame) and then Work (C).Bounded then
-            Shift (Objects, Work, C, Stop,
-                   Work (R).Placed (Top) + Wrap (Work (C).Local (Top)) - Work (C).Placed (Top),
+            Shift (Objects, Work, C, Stop, Work (R).Placed (Top) + Wrap (Work (C).Local (Top)) - Work (C).Placed (Top),
                    Work (R).Placed (Left) + Wrap (Work (C).Local (Left)) - Work (C).Placed (Left));
          end if;
          C := Next_Sibling (Objects, C);

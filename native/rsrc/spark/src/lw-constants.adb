@@ -201,15 +201,8 @@ package body Lw.Constants is
    end Be_Value;
 
    procedure Guess_Number
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      R       : Big;
-      Carrier : U16;
-      Src     : Byte_Array;
-      F       : Flat;
-      Row     : in out Constant_Row)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; R : Big;
+      Carrier : U16; Src : Byte_Array; F : Flat; Row : in out Constant_Row)
    with
      Pre => Records'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
        and then Facts'Length = Objects'Length
@@ -257,14 +250,8 @@ package body Lw.Constants is
    end Guess_Number;
 
    procedure Guess
-     (Records : Record_Array;
-      Pool    : Byte_Array;
-      Objects : Object_Row_Array;
-      Facts   : Facts_Array;
-      R       : Big;
-      Src     : Byte_Array;
-      F       : Flat;
-      Row     : in out Constant_Row)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; R : Big;
+      Src : Byte_Array; F : Flat; Row : in out Constant_Row)
    with
      Pre => Records'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
        and then Facts'Length = Objects'Length
@@ -404,22 +391,10 @@ package body Lw.Constants is
    end Format_Of;
 
    procedure Decode_Value
-     (Records  : Record_Array;
-      Pool     : Byte_Array;
-      Objects  : Object_Row_Array;
-      Facts    : Facts_Array;
-      Types    : Type_Array;
-      Words    : Word_Array;
-      Pools    : Pool_Array;
-      R        : Big;
-      Src      : Byte_Array;
-      F        : Flat;
-      Rec_Row  : U32;
-      Row      : in out Constant_Row;
-      Elements : in out Constant_Row_Array;
-      Dims     : in out Word_Array;
-      Parts    : in out Text_Array;
-      M        : in out Made)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Types : Type_Array;
+      Words : Word_Array; Pools : Pool_Array; R : Big; Src : Byte_Array; F : Flat; Rec_Row : U32;
+      Row : in out Constant_Row; Elements : in out Constant_Row_Array; Dims : in out Word_Array;
+      Parts : in out Text_Array; M : in out Made)
    with
      Pre  => Records'First = 0 and then Types'First = 0 and then Words'First = 0 and then Dims'First = 0
        and then Parts'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
@@ -456,19 +431,9 @@ package body Lw.Constants is
    end Decode_Value;
 
    procedure One_Constant
-     (Records  : Record_Array;
-      Pool     : Byte_Array;
-      Objects  : Object_Row_Array;
-      Facts    : Facts_Array;
-      Types    : Type_Array;
-      Words    : Word_Array;
-      Pools    : Pool_Array;
-      R        : Big;
-      Elements : in out Constant_Row_Array;
-      Dims     : in out Word_Array;
-      Parts    : in out Text_Array;
-      M        : in out Made;
-      Row      : out Constant_Row)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Types : Type_Array;
+      Words : Word_Array; Pools : Pool_Array; R : Big; Elements : in out Constant_Row_Array; Dims : in out Word_Array;
+      Parts : in out Text_Array; M : in out Made; Row : out Constant_Row)
    with
      Pre  => Records'First = 0 and then Types'First = 0 and then Words'First = 0 and then Dims'First = 0
        and then Parts'First = 0 and then Has_Row (Objects, R) and then Facts'First = 0
@@ -562,14 +527,8 @@ package body Lw.Constants is
    end Copy_Elements;
 
    procedure Lay_Out
-     (Elements   : Constant_Row_Array;
-      Dims       : Word_Array;
-      Parts      : Text_Array;
-      Rows       : in out Constant_Row_Array;
-      Dims_Out   : in out Word_Array;
-      Parts_Out  : in out Text_Array;
-      Parts_Base : Length;
-      N          : in out Constant_Counts)
+     (Elements : Constant_Row_Array; Dims : Word_Array; Parts : Text_Array; Rows : in out Constant_Row_Array;
+      Dims_Out : in out Word_Array; Parts_Out : in out Text_Array; Parts_Base : Length; N : in out Constant_Counts)
    with
      Pre  => Elements'First = 0 and then Dims'First = 0 and then Parts'First = 0 and then Rows'First = 0
        and then Dims_Out'First = 0 and then Parts_Out'First = 0 and then N.Rows <= Rows'Length
@@ -606,21 +565,10 @@ package body Lw.Constants is
    end Lay_Out;
 
    procedure Build
-     (Records    : Record_Array;
-      Pool       : Byte_Array;
-      Objects    : Object_Row_Array;
-      Facts      : Facts_Array;
-      Types      : Type_Array;
-      Words      : Word_Array;
-      Pools      : Pool_Array;
-      Elements   : in out Constant_Row_Array;
-      Dims       : in out Word_Array;
-      Parts      : in out Text_Array;
-      Rows       : in out Constant_Row_Array;
-      Dims_Out   : in out Word_Array;
-      Parts_Out  : in out Text_Array;
-      Parts_Base : Length;
-      N          : out Constant_Counts)
+     (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Types : Type_Array;
+      Words : Word_Array; Pools : Pool_Array; Elements : in out Constant_Row_Array; Dims : in out Word_Array;
+      Parts : in out Text_Array; Rows : in out Constant_Row_Array; Dims_Out : in out Word_Array;
+      Parts_Out : in out Text_Array; Parts_Base : Length; N : out Constant_Counts)
    is
       M   : Made := (Elements => 0, Dims => 0, Parts => 0, Failed => False);
       Row : Constant_Row;

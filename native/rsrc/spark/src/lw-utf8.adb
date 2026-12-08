@@ -299,13 +299,8 @@ package body Lw.Utf8 is
    end Has_High;
 
    procedure Convert
-     (Table    : Page_Words;
-      E        : Encoding;
-      Pool     : Byte_Array;
-      Source   : Span;
-      Into     : in out Byte_Array;
-      Used     : in out Length;
-      Result   : out Outcome)
+     (Table : Page_Words; E : Encoding; Pool : Byte_Array; Source : Span; Into : in out Byte_Array;
+      Used : in out Length; Result : out Outcome)
    is
       First : constant Big := Big (Source.First);
       Len   : constant Big := Big (Source.Len);
