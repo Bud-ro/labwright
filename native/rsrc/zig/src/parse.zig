@@ -183,6 +183,7 @@ fn build(b: *Builder, scratch: *Scratch, image: []const u8, wrapper: rows.Wrappe
     var inflated_total: u64 = 0;
     for (descs) |d| try readBody(b, scratch, image[d.stored_at..][0..d.stored_len], d.row, depth, &inflated_total);
     try typed.convert(b);
+    try heap.frameCHeaps(b, &scratch.scopes);
 }
 
 fn layData(b: *Builder, image: []const u8, descs: []Descriptor, info_offset: u32) Error!void {

@@ -6,6 +6,7 @@ const dataspace = @import("dataspace.zig");
 const typed = @import("typed.zig");
 const variant = @import("variant.zig");
 const icon_edit = @import("icon_edit.zig");
+const heap = @import("heap.zig");
 const Builder = doc_file.Builder;
 const Table = rows.Table;
 const Span = rows.Span;
@@ -552,7 +553,7 @@ fn cHeapDecode(b: *Builder, r: *R, section: u32) Error!Head {
     if (table_len % half != 0 or table_len > r.d.len - 2 * word) return error.Fault;
     var row = blank(.c_heap, section, 0);
     if (try r.int(.be32) != r.left()) return error.Fault;
-    row.stream = try r.span(r.left() - table_len - word);
+    row.tail = try r.span(r.left() - table_len - word);
     row.values_first = @intCast(b.word.items.len);
     var table: R = .{ .d = r.d[0 .. r.d.len - word], .base = r.base, .at = r.at };
     while (table.left() != 0) try b.word.append(gpa, .{ .value = try table.int(.be16) });
@@ -1189,8 +1190,20 @@ fn encodeRow(w: W, comptime t: Table, row: t.Row(), at: u32) error{ OutOfMemory,
     switch (t) {
         .c_heap => {
             const vs = try w.slice(.word, row.values_first, row.values_count);
-            try w.int(.be32, row.stream.len + half * vs.len + word);
-            try w.write(t, &.{rest("stream")}, row, at);
+            const records = try w.slice(.record, row.records_first, row.records_count);
+            const items = w.tb.get(.item);
+            const pool = w.tb.t.pool;
+            if (!heap.writable(records, items, pool.len)) return error.Invalid;
+            const body_len = heap.bodyLen(records, items, 0);
+            const start = w.out.at();
+            try w.out.appendNTimes(gpa, 0, body_len);
+            var open: std.ArrayList(u32) = .empty;
+            defer open.deinit(gpa);
+            try heap.writeBody(w.out.list.items[start..][0..body_len], row.records_first, records, items, pool, &.{}, null, &open);
+            const total = @as(u64, body_len) - word + row.tail.len + half * vs.len + word;
+            if (total > std.math.maxInt(u32)) return error.Invalid;
+            std.mem.writeInt(u32, w.out.list.items[start..][0..word], @intCast(total), .big);
+            try w.write(t, &.{rest("tail")}, row, at);
             for (vs, row.values_first..) |x, i| {
                 if (x.value > std.math.maxInt(u16)) return error.Invalid;
                 try w.element(.word, half_word, x, i);

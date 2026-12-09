@@ -6,6 +6,7 @@ with Lw.Declared_Write;   use Lw.Declared_Write;
 with Lw.Declared_Tags;    use Lw.Declared_Tags;
 with Lw.Declared_Decode;  use Lw.Declared_Decode;
 with Lw.Maps;
+with Lw.Heap_Write;
 
 package body Lw.Declared_Encode is
 
@@ -795,25 +796,46 @@ package body Lw.Declared_Encode is
 
    procedure C_Heap
      (Image : Row_Image; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
-      Where : Region_Map; Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
+      Where : Region_Map; Records : Record_Array; Items : Item_Array; Open_Scopes : in out U32_Array; Base : Big;
+      Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    with
-     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Sound (S, Marks),
+     Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Records'First = 0
+       and then Items'First = 0 and then Open_Scopes'First = 0 and then Target'First = 0 and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording
    is
-      Stream      : constant Span := Span_Of (Image, T_C_Heap, C_Heap_Slot (F_Stream));
+      Tail        : constant Span := Span_Of (Image, T_C_Heap, C_Heap_Slot (F_Tail));
+      Held        : constant Big := Rows_First (Image, T_C_Heap, C_Heap_Slot (F_Records));
+      Held_Count  : constant Big := Rows_Count (Image, T_C_Heap, C_Heap_Slot (F_Records));
       First       : constant Big := Rows_First (Image, T_C_Heap, C_Heap_Slot (F_Values));
       N           : constant Big := Rows_Count (Image, T_C_Heap, C_Heap_Slot (F_Values));
       Writing_0   : constant Boolean := S.Writing;
       Recording_0 : constant Boolean := S.Recording;
+      Start       : constant Big := S.Pos;
+      Len         : Big;
+      Ok          : Boolean;
    begin
-      if not In_Range (First, N, Words'Length) or else N > U32_Last
-        or else Big (Stream.Len) + Half * N + Word > U32_Last
+      Heap_Write.Body_Len (Records, Held, Held_Count, Items, 0, Len, Ok);
+      if not Ok or else not In_Range (First, N, Words'Length) or else N > U32_Last or else Len < Word
+        or else Len + Big (Tail.Len) + Half * N > U32_Last or else Start > Pos_Cap - Len
       then
          S.Ok := False;
          return;
       end if;
-      Put_Int (Target, S, Be32, U32 (Big (Stream.Len) + Half * N + Word));
-      Rest_Field (Image, T_C_Heap, C_Heap_Slot (F_Stream), Row, Pool, Base, Target, Marks, S);
+      if S.Writing then
+         if not Fits (Target'Length, Start, Len) then
+            S.Ok := False;
+            return;
+         end if;
+         Heap_Write.Write_Body
+           (Records, Held, Held_Count, Items, Pool, Empty, Empty, False, Open_Scopes, Target, Start, Len, Ok);
+         if not Ok then
+            S.Ok := False;
+            return;
+         end if;
+      end if;
+      Put_Int (Target, S, Be32, U32 (Len + Big (Tail.Len) + Half * N));
+      S.Pos := Start + Len;
+      Rest_Field (Image, T_C_Heap, C_Heap_Slot (F_Tail), Row, Pool, Base, Target, Marks, S);
       for K in 0 .. N - 1 loop
          pragma Loop_Invariant (Sound (S, Marks) and then S.Writing = Writing_0 and then S.Recording = Recording_0);
          exit when not S.Ok;
@@ -998,7 +1020,8 @@ package body Lw.Declared_Encode is
    procedure Encode
      (T : Table_Id; Row : Big; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
       Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
-      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
+      Records : Record_Array; Items : Item_Array; Open_Scopes : in out U32_Array; Base : Big;
+      Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
    is
       Writing_0   : constant Boolean := S.Writing;
       Recording_0 : constant Boolean := S.Recording;
@@ -1102,7 +1125,7 @@ package body Lw.Declared_Encode is
          when T_Text_Record =>
             Write (Text_Record, T, Row, Image, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when T_C_Heap =>
-            C_Heap (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
+            C_Heap (Image, Row, Pool, Words, Texts, Store, Where, Records, Items, Open_Scopes, Base, Target, Marks, S);
          when T_Directory =>
             Directory (Image, Row, Pool, Words, Texts, Store, Where, Base, Target, Marks, S);
          when others =>

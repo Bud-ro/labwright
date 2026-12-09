@@ -23,15 +23,16 @@ package Stored_Laws is
    Pins_Faults_By_Reason : constant String :=
      "link_undecoded=3;data_space_no_context=1;declared_undecoded=25";
    Pins_Records_By_Shape : constant String :=
-     "record_object=6153726;record_list=6316996;record_number=24691192;record_bytes=4602220" &
-     ";record_reference=3128221";
+     "record_object=6182412;record_list=6343764;record_number=24811475;record_bytes=4604935" &
+     ";record_reference=3144690";
    Pins_Record_Forms : constant String :=
-     "form_wide_oid=4;form_opcode=3177299;form_flag_set=25853;form_short_list=2549640";
+     "form_wide_oid=4;form_opcode=3178964;form_flag_set=25856;form_short_list=2561400;form_bare_oid=36303" &
+     ";form_void_oid=8852";
    Pins_Counted_Length_Widths : constant String :=
-     "0x10019=15536;0x10020=2;0x10022=915;0x1002e=2093;0x100fa=23;0x10117=4;0x1017c=12;0x1025a=168" &
+     "0x10019=15634;0x10020=2;0x10022=923;0x1002e=2098;0x100fa=23;0x10117=4;0x1017c=12;0x1025a=168" &
      ";0x1025d=51;0x1026c=436;0x2001f=4;0x2025a=15;0x2026c=40";
    Pins_Items_By_Kind : constant String :=
-     "item_number=6316996;item_number_fa=19386";
+     "item_number=6343764;item_number_fa=19386";
    Pins_Type_Shapes : constant String :=
      "type_empty=100962;type_numeric=129362;type_enum=17676;type_string=98232;type_array=44060" &
      ";type_cluster=161913;type_function=48818;type_measure=1930;type_refnum=62845" &
@@ -45,7 +46,7 @@ package Stored_Laws is
      "type_cluster=281";
    Pins_Rows_By_Table : constant String :=
      "file=10217;section=392511;opaque=199;deviation=40750;word=5628280;text=489184;heap=20134" &
-     ";record=44892355;item=6336382;type_pool=34548;type=777070;type_map=10818;type_map_entry=567037" &
+     ";record=45087276;item=6363150;type_pool=34548;type=777070;type_map=10818;type_map_entry=567037" &
      ";heap_types=10147;data_space=5530;data_slot=64432;link_list=35969;link=107371;link_part=1176639" &
      ";text_block=19072;number_block=88552;number_record=432175;digest=23460;version=32029" &
      ";save_record=10147;history=10147;font_table=10147;font=52011;type_ref=25215;icon=26561;image=19003" &
@@ -58,7 +59,7 @@ package Stored_Laws is
      ";object_text=457513;label=526525;text_run=168365";
    Pins_Catalogue_Rows : constant String :=
      "tag=117;class=246;attribute=174;type_code=58;link_kind=52;refnum_kind=29;measure_flavour=19" &
-     ";primitive=228;primitive_terminal=1717;rule=26;enum=437";
+     ";primitive=228;primitive_terminal=1717;rule=27;enum=440";
    Pins_Held_Type_Codes : constant String :=
      "0x6270=4413;0x6300=1808;0x6302=541;0x6303=5353;0x6304=27;0x6305=108;0x6306=87;0x6307=1035;0x6308=48" &
      ";0x6309=35;0x630a=2209;0x630b=16;0x630d=12;0x6315=1;0x6316=152;0x6317=20;0x631a=17;0x6321=2882" &

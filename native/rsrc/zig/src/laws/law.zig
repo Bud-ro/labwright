@@ -94,6 +94,14 @@ pub const Ctx = struct {
         return rowsOf(ctx.worker, if (layerOf(t) == .catalogue) null else ctx.doc, t);
     }
 
+    pub fn heapRecords(ctx: *Ctx) Rows(.record) {
+        const all = ctx.rows(.record);
+        const heaps = ctx.rows(.heap);
+        if (heaps.len == 0) return all[0..0];
+        const last = heaps[heaps.len - 1];
+        return all[0..@min(all.len, @as(usize, last.records_first) + last.records_count)];
+    }
+
     pub fn bytes(ctx: *const Ctx, span: Span) []const u8 {
         return bytesIn(ctx.doc, span);
     }

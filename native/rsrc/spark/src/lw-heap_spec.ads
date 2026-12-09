@@ -101,8 +101,15 @@ is
    function List_Fits (Rec : Record_Row; Items : Item_Array) return Boolean is
      (Items'First = 0 and then Rec.Extent <= Max_Items and then Big (Rec.Value) + Big (Rec.Extent) <= Items'Length);
 
-   function Oid_Record_Size (Rec : Record_Row; At_Oid : Big) return Big is
-     (At_Oid + Oid_Len (Is_Wide (Rec.Value, Rec.Form)))
+   function Held_Size (Rec : Record_Row) return Big is
+     (if Oid_Written (Rec.Form) then Oid_Len (Is_Wide (Rec.Value, Rec.Form)) else 0);
+
+   function Held_Encodes (Rec : Record_Row; B : Byte_Array; Tag_At : Big) return Boolean is
+     (B'First = 0 and then Fits (B'Length, Tag_At, 1) and then B (Tag_At) = Oid_Tag_Of (Rec.Form)
+      and then (if Oid_Written (Rec.Form) then Oid_Encodes (Rec.Value, Is_Wide (Rec.Value, Rec.Form), B, Tag_At + 1)))
+   with Pre => Tag_At >= 0;
+
+   function Oid_Record_Size (Rec : Record_Row; At_Oid : Big) return Big is (At_Oid + Held_Size (Rec))
    with Pre => At_Oid in 0 .. Object_Oid_At;
 
    function List_Size (Rec : Record_Row; Items : Item_Array) return Big is
@@ -143,8 +150,7 @@ is
       and then B (At_Offset + List_Count_At) = Object_Items
       and then B (At_Offset + List_Tag_At) = Number_Tag
       and then Be16 (B, At_Offset + Object_Class_At) = U16 (Rec.Extent mod U16_Modulus)
-      and then B (At_Offset + Object_Oid_Tag_At) = Oid_Tag
-      and then Oid_Encodes (Rec.Value, Is_Wide (Rec.Value, Rec.Form), B, At_Offset + Object_Oid_At))
+      and then Held_Encodes (Rec, B, At_Offset + Object_Oid_Tag_At))
    with Pre => At_Offset in 0 .. U32_Last;
 
    function List_Encodes (Rec : Record_Row; Items : Item_Array; B : Byte_Array; At_Offset : Big) return Boolean is
@@ -177,8 +183,7 @@ is
      (B'First = 0 and then Head_Encodes (Reference_First or Page_Of (Rec.Id), Id_Byte (Rec.Id), B, At_Offset)
       and then Fits (B'Length, At_Offset, Reference_Oid_At)
       and then B (At_Offset + List_Count_At) = Reference_Items
-      and then B (At_Offset + List_Tag_At) = Oid_Tag
-      and then Oid_Encodes (Rec.Value, Is_Wide (Rec.Value, Rec.Form), B, At_Offset + Reference_Oid_At))
+      and then Held_Encodes (Rec, B, At_Offset + List_Tag_At))
    with Pre => At_Offset in 0 .. U32_Last;
 
    function Token_Encodes (Rec : Record_Row; B : Byte_Array; At_Offset : Big) return Boolean is

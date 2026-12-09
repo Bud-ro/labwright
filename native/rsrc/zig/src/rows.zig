@@ -246,7 +246,8 @@ pub const Form = packed struct(u8) {
     opcode: bool = false,
     flag_set: bool = false,
     short_list: bool = false,
-    reserved: u2 = 0,
+    bare_oid: bool = false,
+    void_oid: bool = false,
 };
 
 pub const Record = extern struct { end: u32, id: u16, shape: u8, form: u8, value: u32, extent: u32 };
@@ -292,7 +293,7 @@ pub const Print = extern struct { section: u32, zero0: u32, unknown4: u32, zero1
 pub const Metafile = extern struct { section: u32, bounds_left: i32, bounds_top: i32, bounds_right: i32, bounds_bottom: i32, frame_left: i32, frame_top: i32, frame_right: i32, frame_bottom: i32, version: u32, file_bytes: u32, record_count: u32, handle_count: u16, reserved: u16, description_length: u32, description_offset: u32, palette_entries: u32, device_width: u32, device_height: u32, device_width_mm: u32, device_height_mm: u32, header_rest: Span, records_first: u32, records_count: u32, rest: Span };
 pub const MetafileRecord = extern struct { type: u32, parameters: Span, words_first: u32, words_count: u32, bitmap_info: Span, bits: Span, windows_metafile: Span };
 pub const TextRecord = extern struct { section: u32, unknown8: u32, background: u32, zero36: u32, top: i16, left: i16, bottom: i16, right: i16, unknown0: u32, unknown4: u32, unknown20: u32, unknown24: u32, unknown28: u32, unknown32: u32, unknown44: u32, unknown48: u32, unknown52: u32, unknown56: u32, unknown60: u32, unknown64: u32, unknown68: u32, runs_first: u32, runs_count: u32 };
-pub const CHeap = extern struct { section: u32, stream: Span, values_first: u32, values_count: u32 };
+pub const CHeap = extern struct { section: u32, records_first: u32, records_count: u32, tail: Span, values_first: u32, values_count: u32 };
 pub const Directory = extern struct { section: u32, unknown0: u32, version: u32, unknown12: u32, unknown16: u32, entries_first: u32, entries_count: u32 };
 pub const DirectoryEntry = extern struct { id: u32, kind: u32, version: u32, unknown12: u32, unknown16: u32, unknown20: u32, unknown24: u32, unknown28: u32, name: Span };
 pub const Fault = extern struct { section: u32, at: u32, reason: u32 };

@@ -1254,12 +1254,17 @@ package body Lw.Catalogue is
                  "each head row belongs to exactly one section and names it back");
       Rule_Info (Deviation_Target, "deviation_target", T_Deviation,
                  "a deviation names a row of its rule's table, with bytes of the rule's size");
-      Rule_Info (Heap_Records, "heap_records", T_Heap, "the heaps own consecutive runs of records in section order");
+      Rule_Info (Heap_Records, "heap_records", T_Heap,
+                 "the heaps, then the c heaps, own consecutive runs of records in section order");
       Rule_Info (Record_Scope, "record_scope", T_Record,
                  "scopes nest, and only an unclosed scope's record lies open at the end of its heap");
       Rule_Info (Record_Form, "record_form", T_Record, "a record's fields can be written as one record form");
       Rule_Info (Item_Form, "item_form", T_Item, "an item's kind and value fit the list that holds it");
       Rule_Info (Typed_Form, "typed_form", T_Section, "the rows of a typed section can be written as its body");
+      Rule_Info (C_Heap_Values, "c_heap_values", T_C_Heap,
+                 "a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four per "
+                 & "number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, "
+                 & "0x10d, 0x129, 0x163 or 0x164");
       Count (T_Enum_Value) := Big (Counts (Slot (T_Enum_Value)));
       Rule_Values;
       Text ("lw_fault_reason", Fault_Type);

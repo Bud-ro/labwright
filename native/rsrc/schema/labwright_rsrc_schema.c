@@ -840,7 +840,8 @@
 
 #define c_heap_FIELDS(F, N, R, E, P) \
   F(lw_c_heap, section, LW_ROW, 0, LW_T_SECTION, "the section") \
-  F(lw_c_heap, stream, LW_CLASSED, 0, LW_NO_TABLE, "the records") \
+  R(lw_c_heap, records, LW_T_RECORD, "the records of the stream") \
+  F(lw_c_heap, tail, LW_UNDECODED, 0, LW_NO_TABLE, "what follows the last record of the stream that could be framed") \
   R(lw_c_heap, values, LW_T_WORD, "the values of the table, in order")
 
 #define directory_FIELDS(F, N, R, E, P) \
@@ -908,7 +909,7 @@ TABLE(print, lw_print, 104)
 TABLE(metafile, lw_metafile, 104)
 TABLE(metafile_record, lw_metafile_record, 44)
 TABLE(text_record, lw_text_record, 84)
-TABLE(c_heap, lw_c_heap, 20)
+TABLE(c_heap, lw_c_heap, 28)
 TABLE(directory, lw_directory, 28)
 TABLE(directory_entry, lw_directory_entry, 40)
 TABLE(fault, lw_fault, 12)
@@ -1011,6 +1012,8 @@ __attribute__((visibility("hidden"))) const lw_schema_enum_value lw_schema_enum_
     BIT(lw_record_form, LW_FORM_OPCODE, "LW_RECORD_BYTES whose id is an opcode, not an attribute id")
     BIT(lw_record_form, LW_FORM_FLAG_SET, "LW_RECORD_NUMBER of no bytes that stands for 1, not 0")
     BIT(lw_record_form, LW_FORM_SHORT_LIST, "LW_RECORD_LIST whose items share one tag byte")
+    BIT(lw_record_form, LW_FORM_BARE_OID, "an object or reference of a c heap whose tag 0xfd has no oid after it; value: 0")
+    BIT(lw_record_form, LW_FORM_VOID_OID, "an object or reference of a c heap with the tag 0xf8 in place of 0xfd and no oid after it; value: 0")
     VALUE(lw_item_kind, LW_ITEM_NUMBER, "")
     VALUE(lw_item_kind, LW_ITEM_OID, "written in two bytes")
     VALUE(lw_item_kind, LW_ITEM_WIDE_OID, "written in six")

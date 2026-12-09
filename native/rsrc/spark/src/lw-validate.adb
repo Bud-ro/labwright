@@ -1,5 +1,6 @@
 with Lw.Sorting;
 with Lw.Heap_Format; use Lw.Heap_Format;
+with Lw.Row_Places;  use Lw.Row_Places;
 
 package body Lw.Validate is
 
@@ -230,20 +231,22 @@ package body Lw.Validate is
       Refused := False;
    end Check_Deviations;
 
-   function Allowed (S : Shape) return U8 is
+   function Allowed (S : Shape; Encoding : Stream_Encoding) return U8 is
      (case S is
-        when Object => Bit (Wide_Oid) + Bit (Unclosed),
+        when Object =>
+          (if Encoding = C_Encoding then Bit (Bare_Oid) + Bit (Void_Oid) else Bit (Wide_Oid)) + Bit (Unclosed),
         when List => Bit (Short_List) + Bit (Unclosed),
         when Number => Bit (Flag_Set),
         when Counted => Bit (Long_Length) + Bit (Opcode),
-        when Reference => Bit (Wide_Oid),
+        when Reference => (if Encoding = C_Encoding then Bit (Bare_Oid) + Bit (Void_Oid) else Bit (Wide_Oid)),
         when Token => 0);
 
    function Byte_Range (Width : U32) return U32 is (2 ** Natural (8 * Width)) with
      Pre => Width < 4;
 
    procedure Record_Form
-     (Rec : Record_Row; Item_Count : Big; Pool_Len : Big; Bad : out Boolean; Field : out Record_Field)
+     (Rec : Record_Row; Item_Count : Big; Pool_Len : Big; Encoding : Stream_Encoding; Bad : out Boolean;
+      Field : out Record_Field)
    with
      Post => (if not Bad and then Rec.Shape = Code (List) then Big (Rec.Value) + Big (Rec.Extent) <= Item_Count
                 and then (Has (Rec.Form, Short_List) or else Rec.Extent >= 1))
@@ -257,18 +260,23 @@ package body Lw.Validate is
       if Rec.Id > Max_Id then
          return;
       end if;
-      Field := F_Form;
-      if Form > Form_Mask then
-         return;
-      end if;
       Field := F_Shape;
       if not Is_Shape (Rec.Shape) then
          return;
       end if;
       S := Shape_Of (Rec.Shape);
       Field := F_Form;
-      if (Form and not Allowed (S)) /= 0 then
+      if (Form and not Allowed (S, Encoding)) /= 0 then
          return;
+      end if;
+      if Encoding = C_Encoding and then S in Object | Reference then
+         if Has (Form, Bare_Oid) = Has (Form, Void_Oid) then
+            return;
+         end if;
+         if Rec.Value /= 0 then
+            Field := F_Value;
+            return;
+         end if;
       end if;
       case S is
          when Object =>
@@ -352,11 +360,12 @@ package body Lw.Validate is
       Bad := False;
    end Record_Form;
 
-   function Item_Fits (Item : Item_Row; Short : Boolean) return Boolean is
+   function Item_Fits (Item : Item_Row; Short : Boolean; Encoding : Stream_Encoding) return Boolean is
      (if Item.Kind = Code (Number_Item) then Item.Value < U16_Modulus
       elsif Item.Kind = Code (Number_Fa_Item) then not Short and then Item.Value < U16_Modulus
-      elsif Item.Kind = Code (Oid_Item) then not Short and then Item.Value < Narrow_Limit
-      elsif Item.Kind = Code (Wide_Oid_Item) then not Short
+      elsif Item.Kind = Code (Oid_Item) then
+        not Short and then Encoding = C4_Encoding and then Item.Value < Narrow_Limit
+      elsif Item.Kind = Code (Wide_Oid_Item) then not Short and then Encoding = C4_Encoding
       else False);
 
    function Long_List_Reads_Otherwise (Rec : Record_Row; Items : Item_Array) return Boolean is
@@ -381,8 +390,8 @@ package body Lw.Validate is
    function Reads_On (Lead : U8) return Boolean is
      (Lead /= Number_Fixed and then not (Lead >= Close_First and then Lead <= Close_Fixed_Last));
 
-   function Misread (Pair : Big; Next_Id_Byte : U8) return Boolean is
-     (Pair /= No_Pair and then Is_List_Tag (Next_Id_Byte));
+   function Misread (Pair : Big; Next_Id_Byte : U8; Encoding : Stream_Encoding) return Boolean is
+     (Pair /= No_Pair and then Is_Listed (Next_Id_Byte, Encoding));
 
    function After_Close (Open : Record_Row; Row : Big) return Big is
      (if Reads_On (Close_Lead (Open)) then Row else No_Pair);
@@ -390,15 +399,13 @@ package body Lw.Validate is
    function After_Record (Rec : Record_Row; Row : Big) return Big is
      (if Leads_Pair (Rec) and then Reads_On (Pair_Lead (Rec)) then Row else No_Pair);
 
-   procedure Check_Heaps
-     (Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Pool : Byte_Array; Stack : in out U32_Array;
-      Refused : out Boolean; Why : out Refusal)
+   procedure Check_Run
+     (Records : Record_Array; Items : Item_Array; Pool : Byte_Array; Running, Last : Big; Tail : Span;
+      Encoding : Stream_Encoding; Stack : in out U32_Array; Refused : out Boolean; Why : out Refusal)
    with
-     Pre => Heaps'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
-       and then Stack'First = 0
+     Pre => Records'First = 0 and then Items'First = 0 and then Pool'First = 0 and then Stack'First = 0
+       and then Running in 0 .. Last and then Last <= Records'Length
    is
-      Running : Big := 0;
-      Last    : Big;
       Depth   : Big;
       Rec     : Record_Row;
       Limit   : Big;
@@ -406,7 +413,134 @@ package body Lw.Validate is
       Bad     : Boolean;
       Field   : Record_Field;
       Pair    : Big;
-      Tail    : Span;
+   begin
+      Refused := True;
+      Why := No_Refusal;
+      Depth := 0;
+      Pair := No_Pair;
+      for I in Running .. Last - 1 loop
+         pragma Loop_Invariant (Depth in 0 .. Stack'Length);
+         Rec := Records (I);
+         while Depth > 0 loop
+            pragma Loop_Invariant (Depth in 1 .. Stack'Length);
+            pragma Loop_Variant (Decreases => Depth);
+            Top := Big (Stack (Depth - 1));
+            exit when Top < Records'Length and then Big (Records (Top).Scope_End) > I;
+            Depth := Depth - 1;
+            if Top < Records'Length and then not Has (Records (Top).Form, Unclosed) then
+               if Misread (Pair, Id_Byte (Records (Top).Id), Encoding) then
+                  Why := On_Record (F_Id, Pair, Rules.Record_Form);
+                  return;
+               end if;
+               Pair := After_Close (Records (Top), Top);
+            end if;
+         end loop;
+         if Misread (Pair, Id_Byte (Rec.Id), Encoding) then
+            Why := On_Record (F_Id, Pair, Rules.Record_Form);
+            return;
+         end if;
+         Pair := After_Record (Rec, I);
+         Limit := Last;
+         Top := (if Depth > 0 then Big (Stack (Depth - 1)) else Records'Length);
+         if Top < Records'Length then
+            Limit := Big (Records (Top).Scope_End);
+         end if;
+         if Opens (Rec.Shape) then
+            if Big (Rec.Scope_End) <= I or else Big (Rec.Scope_End) > Limit then
+               Why := On_Record (F_End, I, Record_Scope);
+               return;
+            end if;
+            if Has (Rec.Form, Unclosed) then
+               if Big (Rec.Scope_End) /= Last then
+                  Why := On_Record (F_End, I, Record_Scope);
+                  return;
+               end if;
+               if Top < Records'Length and then not Has (Records (Top).Form, Unclosed) then
+                  Why := On_Record (F_Form, I, Record_Scope);
+                  return;
+               end if;
+            end if;
+            if Depth >= Stack'Length then
+               Why := On_Record (F_End, I, Record_Scope);
+               return;
+            end if;
+            Stack (Depth) := U32 (I);
+            Depth := Depth + 1;
+         elsif Big (Rec.Scope_End) /= I + 1 then
+            Why := On_Record (F_End, I, Record_Scope);
+            return;
+         end if;
+         Record_Form (Rec, Items'Length, Pool'Length, Encoding, Bad, Field);
+         if Bad then
+            Why := On_Record (Field, I, Rules.Record_Form);
+            return;
+         end if;
+         if Rec.Shape = Code (List) then
+            for It in Big (Rec.Value) .. Big (Rec.Value) + Big (Rec.Extent) - 1 loop
+               if not Item_Fits (Items (It), Has (Rec.Form, Short_List), Encoding) then
+                  Why := At_Field (T_Item, Item_Field'Pos (F_Kind), It, Item_Form);
+                  return;
+               end if;
+            end loop;
+            if not Has (Rec.Form, Short_List) and then Long_List_Reads_Otherwise (Rec, Items) then
+               Why := On_Record (F_Extent, I, Rules.Record_Form);
+               return;
+            end if;
+         end if;
+      end loop;
+      while Depth > 0 loop
+         pragma Loop_Invariant (Depth in 1 .. Stack'Length);
+         pragma Loop_Variant (Decreases => Depth);
+         Top := Big (Stack (Depth - 1));
+         Depth := Depth - 1;
+         if Top < Records'Length and then not Has (Records (Top).Form, Unclosed) then
+            if Misread (Pair, Id_Byte (Records (Top).Id), Encoding) then
+               Why := On_Record (F_Id, Pair, Rules.Record_Form);
+               return;
+            end if;
+            Pair := After_Close (Records (Top), Top);
+         end if;
+      end loop;
+      if Big (Tail.Len) > List_Tag_At - Pair_Len and then Big (Tail.First) + Big (Tail.Len) <= Pool'Length
+        and then Misread (Pair, Pool (Big (Tail.First) + List_Tag_At - Pair_Len), Encoding)
+      then
+         Why := On_Record (F_Id, Pair, Rules.Record_Form);
+         return;
+      end if;
+      Refused := False;
+   end Check_Run;
+
+
+   function Values_Called_For (Records : Record_Array; First, Last : Big) return Big with
+     Pre  => Records'First = 0 and then First in 0 .. Last and then Last <= Records'Length,
+     Post => Values_Called_For'Result in 0 .. Four_Values * (Last - First)
+   is
+      N   : Big := 0;
+      Rec : Record_Row;
+   begin
+      for I in First .. Last - 1 loop
+         pragma Loop_Invariant (N in 0 .. Four_Values * (I - First));
+         Rec := Records (I);
+         if (Rec.Shape = Code (Object) or else Rec.Shape = Code (Reference)) and then Has (Rec.Form, Bare_Oid) then
+            N := N + 1;
+         elsif Rec.Shape = Code (Number) and then Rec.Extent = 0 and then not Has (Rec.Form, Flag_Set)
+           and then Calls_For_Four (Rec.Id)
+         then
+            N := N + Four_Values;
+         end if;
+      end loop;
+      return N;
+   end Values_Called_For;
+
+   procedure Check_Heaps
+     (Heaps : Heap_Array; C_Heaps : C_Heap_Row_Array; Records : Record_Array; Items : Item_Array; Pool : Byte_Array;
+      Stack : in out U32_Array; Refused : out Boolean; Why : out Refusal)
+   with
+     Pre => Heaps'First = 0 and then C_Heaps'First = 0 and then Records'First = 0 and then Items'First = 0
+       and then Pool'First = 0 and then Stack'First = 0
+   is
+      Running : Big := 0;
+      Last    : Big;
    begin
       Refused := True;
       Why := No_Refusal;
@@ -421,96 +555,31 @@ package body Lw.Validate is
             Why := At_Field (T_Heap, Heap_Field'Pos (F_Records), H, Row_Range);
             return;
          end if;
-         Depth := 0;
-         Pair := No_Pair;
-         for I in Running .. Last - 1 loop
-            pragma Loop_Invariant (Depth in 0 .. Stack'Length);
-            Rec := Records (I);
-            while Depth > 0 loop
-               pragma Loop_Invariant (Depth in 1 .. Stack'Length);
-               pragma Loop_Variant (Decreases => Depth);
-               Top := Big (Stack (Depth - 1));
-               exit when Top < Records'Length and then Big (Records (Top).Scope_End) > I;
-               Depth := Depth - 1;
-               if Top < Records'Length and then not Has (Records (Top).Form, Unclosed) then
-                  if Misread (Pair, Id_Byte (Records (Top).Id)) then
-                     Why := On_Record (F_Id, Pair, Rules.Record_Form);
-                     return;
-                  end if;
-                  Pair := After_Close (Records (Top), Top);
-               end if;
-            end loop;
-            if Misread (Pair, Id_Byte (Rec.Id)) then
-               Why := On_Record (F_Id, Pair, Rules.Record_Form);
-               return;
-            end if;
-            Pair := After_Record (Rec, I);
-            Limit := Last;
-            Top := (if Depth > 0 then Big (Stack (Depth - 1)) else Records'Length);
-            if Top < Records'Length then
-               Limit := Big (Records (Top).Scope_End);
-            end if;
-            if Opens (Rec.Shape) then
-               if Big (Rec.Scope_End) <= I or else Big (Rec.Scope_End) > Limit then
-                  Why := On_Record (F_End, I, Record_Scope);
-                  return;
-               end if;
-               if Has (Rec.Form, Unclosed) then
-                  if Big (Rec.Scope_End) /= Last then
-                     Why := On_Record (F_End, I, Record_Scope);
-                     return;
-                  end if;
-                  if Top < Records'Length and then not Has (Records (Top).Form, Unclosed) then
-                     Why := On_Record (F_Form, I, Record_Scope);
-                     return;
-                  end if;
-               end if;
-               if Depth >= Stack'Length then
-                  Why := On_Record (F_End, I, Record_Scope);
-                  return;
-               end if;
-               Stack (Depth) := U32 (I);
-               Depth := Depth + 1;
-            elsif Big (Rec.Scope_End) /= I + 1 then
-               Why := On_Record (F_End, I, Record_Scope);
-               return;
-            end if;
-            Record_Form (Rec, Items'Length, Pool'Length, Bad, Field);
-            if Bad then
-               Why := On_Record (Field, I, Rules.Record_Form);
-               return;
-            end if;
-            if Rec.Shape = Code (List) then
-               for It in Big (Rec.Value) .. Big (Rec.Value) + Big (Rec.Extent) - 1 loop
-                  if not Item_Fits (Items (It), Has (Rec.Form, Short_List)) then
-                     Why := At_Field (T_Item, Item_Field'Pos (F_Kind), It, Item_Form);
-                     return;
-                  end if;
-               end loop;
-               if not Has (Rec.Form, Short_List) and then Long_List_Reads_Otherwise (Rec, Items) then
-                  Why := On_Record (F_Extent, I, Rules.Record_Form);
-                  return;
-               end if;
-            end if;
-         end loop;
-         while Depth > 0 loop
-            pragma Loop_Invariant (Depth in 1 .. Stack'Length);
-            pragma Loop_Variant (Decreases => Depth);
-            Top := Big (Stack (Depth - 1));
-            Depth := Depth - 1;
-            if Top < Records'Length and then not Has (Records (Top).Form, Unclosed) then
-               if Misread (Pair, Id_Byte (Records (Top).Id)) then
-                  Why := On_Record (F_Id, Pair, Rules.Record_Form);
-                  return;
-               end if;
-               Pair := After_Close (Records (Top), Top);
-            end if;
-         end loop;
-         Tail := Heaps (H).Tail;
-         if Big (Tail.Len) > List_Tag_At - Pair_Len and then Big (Tail.First) + Big (Tail.Len) <= Pool'Length
-           and then Misread (Pair, Pool (Big (Tail.First) + List_Tag_At - Pair_Len))
-         then
-            Why := On_Record (F_Id, Pair, Rules.Record_Form);
+         Check_Run (Records, Items, Pool, Running, Last, Heaps (H).Tail, C4_Encoding, Stack, Refused, Why);
+         if Refused then
+            return;
+         end if;
+         Refused := True;
+         Running := Last;
+      end loop;
+      for H in C_Heaps'Range loop
+         pragma Loop_Invariant (Running in 0 .. Records'Length);
+         if Big (C_Heaps (H).Records_First) /= Running then
+            Why := At_Field (T_C_Heap, C_Heap_Slot (F_Records), H, Heap_Records);
+            return;
+         end if;
+         Last := Running + Big (C_Heaps (H).Records_Count);
+         if Last > Records'Length then
+            Why := At_Field (T_C_Heap, C_Heap_Slot (F_Records), H, Row_Range);
+            return;
+         end if;
+         Check_Run (Records, Items, Pool, Running, Last, C_Heaps (H).Tail, C_Encoding, Stack, Refused, Why);
+         if Refused then
+            return;
+         end if;
+         Refused := True;
+         if Big (C_Heaps (H).Values_Count) /= Values_Called_For (Records, Running, Last) then
+            Why := At_Field (T_C_Heap, C_Heap_Slot (F_Values), H, C_Heap_Values);
             return;
          end if;
          Running := Last;
@@ -525,8 +594,8 @@ package body Lw.Validate is
 
    procedure Check
      (File_Count, Inner_Count : Big; Sections : Section_Array; Opaques : Opaque_Array; Deviations : Deviation_Array;
-      Heaps : Heap_Array; Records : Record_Array; Items : Item_Array; Type_Count, Link_Lists : Big; Pool : Byte_Array;
-      Order : in out U32_Array; Key : in out U64_Array;
+      Heaps : Heap_Array; C_Heaps : C_Heap_Row_Array; Records : Record_Array; Items : Item_Array;
+      Type_Count, Link_Lists : Big; Pool : Byte_Array; Order : in out U32_Array; Key : in out U64_Array;
       Tag_Dup, Data_Seen, Name_Seen, Heap_Owned, Opaque_Owned, Dev_Dup : in out Byte_Array; Stack : in out U32_Array;
       Refused : out Boolean; Why : out Refusal)
    is
@@ -557,7 +626,7 @@ package body Lw.Validate is
       if Refused then
          return;
       end if;
-      Check_Heaps (Heaps, Records, Items, Pool, Stack, Refused, Why);
+      Check_Heaps (Heaps, C_Heaps, Records, Items, Pool, Stack, Refused, Why);
    end Check;
 
 end Lw.Validate;

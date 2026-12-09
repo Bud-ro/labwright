@@ -73,7 +73,7 @@ is
      (F_Section, F_Unknown8, F_Background, F_Zero36, F_Top, F_Left, F_Bottom, F_Right, F_Unknown0, F_Unknown4,
       F_Unknown20, F_Unknown24, F_Unknown28, F_Unknown32, F_Unknown44, F_Unknown48, F_Unknown52, F_Unknown56,
       F_Unknown60, F_Unknown64, F_Unknown68, F_Runs);
-   type C_Heap_Field is (F_Section, F_Stream, F_Values);
+   type C_Heap_Field is (F_Section, F_Records, F_Tail, F_Values);
    type Directory_Field is (F_Section, F_Unknown0, F_Version, F_Unknown12, F_Unknown16, F_Entries);
    type Directory_Entry_Field is
      (F_Id, F_Kind, F_Version, F_Unknown12, F_Unknown16, F_Unknown20, F_Unknown24, F_Unknown28, F_Name);

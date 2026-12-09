@@ -95,7 +95,9 @@ extern void lw_spark_declared_extents(const lw_section *sections, uint64_t secti
                                       uint64_t text_count, const lw_type_pool *pools, uint64_t pool_count,
                                       uint32_t *type_dev, const lw_deviation *deviations, uint64_t deviation_count,
                                       const uint8_t *pool, uint64_t pool_len, const uint8_t *store, uint64_t store_len,
-                                      const uint32_t *where, uint32_t *sec_at, lw_extent *marks, lw_extent *spare,
+                                      const uint32_t *where, const lw_record *records, uint64_t record_count,
+                                      const lw_item *items, uint64_t item_count, uint32_t *scopes, uint64_t scope_cap,
+                                      uint32_t *sec_at, lw_extent *marks, lw_extent *spare,
                                       uint64_t mark_cap, uint64_t *mark_count, uint32_t *state);
 extern void lw_spark_validate_typed(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
                                     uint64_t deviation_count, const lw_type *types, uint64_t type_count,
@@ -105,6 +107,8 @@ extern void lw_spark_validate_typed(const lw_section *sections, uint64_t section
                                     uint64_t entry_count, const lw_heap_types *heap_types,
                                     uint64_t heap_types_count, const uint8_t *pool, uint64_t pool_len,
                                     const uint8_t *store, uint64_t store_len, const uint32_t *where,
+                                    const lw_record *records, uint64_t record_count, const lw_item *items,
+                                    uint64_t item_count, uint32_t *scopes, uint64_t scope_cap,
                                     uint8_t *owned, uint32_t *type_dev, uint32_t earlier, const lw_refusal *earlier_why,
                                     uint32_t *refused, lw_refusal *why);
 #define TYPED_ROWS(doc)                                                                                         \
@@ -120,8 +124,16 @@ extern void lw_spark_typed_body(const lw_section *section, const lw_type *type_r
                                 uint64_t entry_count, const lw_heap_types *heap_types, uint64_t heap_types_count,
                                 uint32_t *type_dev, const lw_deviation *deviations, uint64_t deviation_count,
                                 const uint8_t *pool, uint64_t pool_len, const uint8_t *store, uint64_t store_len,
-                                const uint32_t *where, uint8_t *target, uint64_t target_cap, uint64_t *total,
-                                uint32_t *state);
+                                const uint32_t *where, const lw_record *records, uint64_t record_count,
+                                const lw_item *items, uint64_t item_count, uint32_t *scopes, uint64_t scope_cap,
+                                uint8_t *target, uint64_t target_cap, uint64_t *total, uint32_t *state);
+extern void lw_spark_c_heap_bound(const lw_c_heap *c_heaps, uint64_t count, uint64_t *rows, uint64_t *bytes,
+                                  uint64_t *widest);
+extern void lw_spark_frame_c_heaps(lw_c_heap *c_heaps, uint64_t count, uint8_t *pool, uint64_t pool_cap,
+                                   uint64_t *pool_len, lw_record *records, uint64_t record_cap, uint64_t *record_count,
+                                   lw_item *items, uint64_t item_cap, uint64_t *item_count, uint32_t *scopes,
+                                   uint64_t scope_cap, uint8_t *content, uint64_t content_cap, lw_fault *faults,
+                                   uint64_t fault_cap, uint64_t *fault_count, uint32_t *state);
 extern void lw_spark_scratch_sizes(uint32_t *sizes);
 extern void lw_spark_objects(const lw_section *sections, uint64_t section_count, const lw_heap *heaps,
                              uint64_t heap_count, const lw_record *records, uint64_t record_count, const uint8_t *pool,
@@ -216,7 +228,8 @@ extern void lw_spark_heap_body(uint64_t heap_index, const lw_heap *heaps, uint64
 extern void lw_spark_validate(uint64_t file_count, uint64_t inner_count, const lw_section *sections,
                               uint64_t section_count, const lw_opaque *opaques, uint64_t opaque_count,
                               const lw_deviation *deviations, uint64_t deviation_count, const lw_heap *heaps,
-                              uint64_t heap_count, const lw_record *records, uint64_t record_count,
+                              uint64_t heap_count, const lw_c_heap *c_heaps, uint64_t c_heap_count,
+                              const lw_record *records, uint64_t record_count,
                               const lw_item *items, uint64_t item_count, uint64_t type_count,
                               uint64_t link_list_count, const uint8_t *pool, uint64_t pool_len,
                               uint32_t *order,
@@ -692,6 +705,26 @@ static lw_status convert(builder *b) {
   return st;
 }
 
+static lw_status frame_c_heaps(builder *b, scratch *s) {
+  const uint16_t k = LW_T_C_HEAP - STORED_FIRST;
+  uint64_t n = b->st.where[WHERE_FIELDS * k + 2], rows = 0, bytes = 0, widest = 0;
+  if (n == 0) return LW_OK;
+  lw_c_heap *heaps = (lw_c_heap *)(b->st.bytes + b->st.where[WHERE_FIELDS * k]);
+  lw_spark_c_heap_bound(heaps, n, &rows, &bytes, &widest);
+  s->scopes.len = 0;
+  if (!reserve(&b->t[LW_T_RECORD], rows, sizeof(lw_record)) || !reserve(&b->t[LW_T_ITEM], rows, sizeof(lw_item)) ||
+      !reserve(&b->pool, bytes, 1) || !reserve(&b->t[LW_T_FAULT], n, sizeof(lw_fault)) ||
+      !reserve(&s->scopes, rows, sizeof(uint32_t)))
+    return LW_OUT_OF_MEMORY;
+  uint8_t *content = malloc(widest + 1);
+  if (!content) return LW_OUT_OF_MEMORY;
+  uint32_t state = 0;
+  lw_spark_frame_c_heaps(heaps, n, b->pool.p, b->pool.cap, &b->pool.len, ROWS(LW_T_RECORD), ROWS(LW_T_ITEM),
+                         s->scopes.p, s->scopes.cap, content, widest + 1, ROWS(LW_T_FAULT), &state);
+  free(content);
+  return build_status(state);
+}
+
 static lw_status parse_image(const uint8_t *image, size_t len, uint16_t wrapper, uint32_t depth, lw_doc **out) {
   uint64_t n = 0;
   uint32_t state = 0;
@@ -735,6 +768,7 @@ static lw_status parse_image(const uint8_t *image, size_t len, uint16_t wrapper,
   for (uint32_t r = 0; r < n && st == LW_OK; r++)
     st = read_body(&b, &s, image + stored_at[r], stored_len[r], r, depth, &inflated_total);
   if (st == LW_OK) st = convert(&b);
+  if (st == LW_OK) st = frame_c_heaps(&b, &s);
   if (st == LW_OK) st = finish(&b, out);
 done:
   free(stored_at);
@@ -1539,7 +1573,9 @@ static void body_call(const lw_doc *doc, uint32_t r, uint32_t *scopes, uint32_t 
                        count_of(doc, LW_T_RECORD), target, cap, total, state);
   else
     lw_spark_typed_body(s, TYPED_ROWS(doc), type_dev, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION),
-                        pool_bytes(doc), pool_len(doc), st->bytes, st->len, st->where, target, cap, total, state);
+                        pool_bytes(doc), pool_len(doc), st->bytes, st->len, st->where, rows_of(doc, LW_T_RECORD),
+                        count_of(doc, LW_T_RECORD), rows_of(doc, LW_T_ITEM), count_of(doc, LW_T_ITEM), scopes,
+                        count_of(doc, LW_T_RECORD), target, cap, total, state);
 }
 
 static lw_status body_bytes(const lw_doc *doc, uint32_t r, uint32_t *scopes, uint32_t *type_dev, const store *st,
@@ -1689,7 +1725,9 @@ static block *compute_extents(const lw_doc *doc) {
                                   rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD), rows_of(doc, LW_T_TEXT),
                                   count_of(doc, LW_T_TEXT), rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL),
                                   type_dev, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), pool_bytes(doc),
-                                  pool_len(doc), sto.bytes, sto.len, sto.where, e.at, marks, marks + cap, cap, &count,
+                                  pool_len(doc), sto.bytes, sto.len, sto.where, rows_of(doc, LW_T_RECORD), records,
+                                  rows_of(doc, LW_T_ITEM), items, scopes, records, e.at, marks, marks + cap, cap,
+                                  &count,
                                   &state);
       if (state == EMIT_OK) {
         void *fitted_marks = count ? realloc(marks, (size_t)count * sizeof *marks) : NULL;
@@ -1972,7 +2010,8 @@ static lw_status validate(const lw_doc *d, lw_refusal *why, int *refused) {
     uint32_t is_refused = 0;
     lw_spark_validate(count_of(d, LW_T_FILE), d->inners ? d->inners->count : 0, rows_of(d, LW_T_SECTION), n,
                       rows_of(d, LW_T_OPAQUE), o, rows_of(d, LW_T_DEVIATION), m, rows_of(d, LW_T_HEAP), h,
-                      rows_of(d, LW_T_RECORD), r, rows_of(d, LW_T_ITEM), count_of(d, LW_T_ITEM),
+                      rows_of(d, LW_T_C_HEAP), count_of(d, LW_T_C_HEAP), rows_of(d, LW_T_RECORD), r,
+                      rows_of(d, LW_T_ITEM), count_of(d, LW_T_ITEM),
                       count_of(d, LW_T_TYPE), count_of(d, LW_T_LINK_LIST), pool_bytes(d), pool_len(d), words,
                       key, flags, flags + n, flags + 2 * n, flags + 3 * n, flags + 3 * n + h, flags + 3 * n + h + o,
                       words + widest, &is_refused, why);
@@ -1988,7 +2027,9 @@ static lw_status validate(const lw_doc *d, lw_refusal *why, int *refused) {
       uint32_t is_refused = 0;
       lw_refusal earlier = *refused ? *why : (lw_refusal){0, 0, 0, 0};
       lw_spark_validate_typed(rows_of(d, LW_T_SECTION), n, rows_of(d, LW_T_DEVIATION), m, TYPED_ROWS(d),
-                              pool_bytes(d), pool_len(d), sto.bytes, sto.len, sto.where, owned, type_dev, *refused, &earlier,
+                              pool_bytes(d), pool_len(d), sto.bytes, sto.len, sto.where, rows_of(d, LW_T_RECORD), r,
+                              rows_of(d, LW_T_ITEM), count_of(d, LW_T_ITEM), words + widest, r, owned, type_dev,
+                              *refused, &earlier,
                               &is_refused, why);
       *refused = is_refused != 0;
     } else {

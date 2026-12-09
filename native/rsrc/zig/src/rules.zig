@@ -29,6 +29,7 @@ pub const Rule = enum(u16) {
     record_form,
     item_form,
     typed_form,
+    c_heap_values,
 
     pub fn id(r: Rule) u16 {
         return @backingInt(r);
@@ -50,6 +51,7 @@ pub const Rule = enum(u16) {
             .typed_form => .section,
             .record_scope, .record_form => .record,
             .item_form => .item,
+            .c_heap_values => .c_heap,
             .deviation_target => .deviation,
             .row_range, .span_range, .table_code => null,
         };
@@ -133,11 +135,12 @@ pub const entries = [_]pool.Entry(rows.RuleInfo){
     info(.name_order, "name_order", "name_order numbers the named sections 0 to n-1, and an unnamed section has an empty name"),
     info(.section_body, "section_body", "each head row belongs to exactly one section and names it back"),
     info(.deviation_target, "deviation_target", "a deviation names a row of its rule's table, with bytes of the rule's size"),
-    info(.heap_records, "heap_records", "the heaps own consecutive runs of records in section order"),
+    info(.heap_records, "heap_records", "the heaps, then the c heaps, own consecutive runs of records in section order"),
     info(.record_scope, "record_scope", "scopes nest, and only an unclosed scope's record lies open at the end of its heap"),
     info(.record_form, "record_form", "a record's fields can be written as one record form"),
     info(.item_form, "item_form", "an item's kind and value fit the list that holds it"),
     info(.typed_form, "typed_form", "the rows of a typed section can be written as its body"),
+    info(.c_heap_values, "c_heap_values", "a c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164"),
 };
 
 comptime {

@@ -35,6 +35,7 @@ pub const lead = struct {
 };
 
 pub const tag = struct {
+    pub const void_oid = 0xf8;
     pub const number_fa = 0xfa;
     pub const short = 0xfb;
     pub const oid = 0xfd;
@@ -153,8 +154,18 @@ pub fn pageOf(id: u16) u8 {
     return @intCast(id >> page_shift);
 }
 
-pub fn isListTag(byte: u8) bool {
-    return byte == tag.short or byte == tag.oid or byte == tag.number;
+pub const Encoding = enum { c4, c };
+
+pub fn isListTag(byte: u8, encoding: Encoding) bool {
+    return byte == tag.short or byte == tag.oid or byte == tag.number or (encoding == .c and byte == tag.void_oid);
+}
+
+pub fn oidWritten(form: Form) bool {
+    return !form.bare_oid and !form.void_oid;
+}
+
+fn oidTag(form: Form) u8 {
+    return if (form.void_oid) tag.void_oid else tag.oid;
 }
 
 pub fn pairLead(rec: Record) ?u8 {
@@ -198,9 +209,13 @@ const Oid = struct { value: u32, wide: bool, len: usize };
 
 const Stop = error{Stop};
 
+const Held = struct { value: u32, form: Form, len: usize };
+
 const Framer = struct {
     b: *Builder,
     body: []const u8,
+    encoding: Encoding = .c4,
+    in_pool: ?u32 = null,
     reason: FaultReason = .heap_truncated,
 
     fn stop(f: *Framer, reason: FaultReason) Stop {
@@ -217,14 +232,24 @@ const Framer = struct {
         return .{ .value = be32(body, q + wide_escape.len), .wide = true, .len = wide_oid_len };
     }
 
+    fn holdsOid(f: *const Framer, at: usize) bool {
+        return f.body[at] == tag.oid or (f.encoding == .c and f.body[at] == tag.void_oid);
+    }
+
+    fn held(f: *Framer, tag_at: usize) Stop!Held {
+        const t = f.body[tag_at];
+        if (f.encoding == .c) return .{ .value = 0, .form = .{ .bare_oid = t == tag.oid, .void_oid = t == tag.void_oid }, .len = 0 };
+        const o = try f.oid(tag_at + 1);
+        return .{ .value = o.value, .form = .{ .wide_oid = o.wide and o.value < narrow_limit }, .len = o.len };
+    }
+
     fn list(f: *Framer, p: usize, id: u16, rec: *Record) (Stop || error{OutOfMemory})!usize {
         const body = f.body;
         const n: u32 = body[p + list_count_at];
         const first_tag = body[p + list_tag_at];
-        if (n == object_items and first_tag == tag.number and p + object_oid_at <= body.len and body[p + object_oid_tag_at] == tag.oid) {
-            const o = try f.oid(p + object_oid_at);
-            const form: Form = .{ .wide_oid = o.wide and o.value < narrow_limit };
-            rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.object), .form = @bitCast(form), .value = o.value, .extent = be16(body, p + object_class_at) };
+        if (n == object_items and first_tag == tag.number and p + object_oid_at <= body.len and f.holdsOid(p + object_oid_tag_at)) {
+            const o = try f.held(p + object_oid_tag_at);
+            rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.object), .form = @bitCast(o.form), .value = o.value, .extent = be16(body, p + object_class_at) };
             return object_oid_at + o.len;
         }
         const items = &f.b.item;
@@ -245,7 +270,7 @@ const Framer = struct {
                 return f.stop(.heap_truncated);
             }
             const item_tag = body[pos];
-            if (item_tag == tag.oid) {
+            if (item_tag == tag.oid and f.encoding == .c4) {
                 const o = f.oid(pos + 1) catch |e| {
                     items.shrinkRetainingCapacity(first);
                     return e;
@@ -269,9 +294,8 @@ const Framer = struct {
     }
 
     fn reference(f: *Framer, p: usize, id: u16, rec: *Record) Stop!usize {
-        const o = try f.oid(p + reference_oid_at);
-        const form: Form = .{ .wide_oid = o.wide and o.value < narrow_limit };
-        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.reference), .form = @bitCast(form), .value = o.value, .extent = 0 };
+        const o = try f.held(p + list_tag_at);
+        rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.reference), .form = @bitCast(o.form), .value = o.value, .extent = 0 };
         return reference_oid_at + o.len;
     }
 
@@ -302,23 +326,23 @@ const Framer = struct {
         const long = width != LengthWidth.needed(len);
         if (LengthWidth.written(len, long) != width) return f.stop(.heap_length_width);
         if (p + head + len > body.len) return f.stop(.heap_truncated);
-        const span = try f.b.bytes(body[p + head ..][0..len]);
+        const span: rows.Span = if (f.in_pool) |base| .{ .at = base + @as(u32, @intCast(p + head)), .len = @intCast(len) } else try f.b.bytes(body[p + head ..][0..len]);
         const form: Form = .{ .long_length = long, .opcode = l == lead.counted_opcode };
         rec.* = .{ .end = 0, .id = id, .shape = @backingInt(Shape.bytes), .form = @bitCast(form), .value = span.at, .extent = span.len };
         return head + len;
     }
 };
 
-pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
-    const heap_row: u32 = @intCast(b.heap.items.len);
-    if (be32(body, 0) != body.len - length_word) try b.deviate(.heap_length, .heap, heap_row, body[0..length_word]);
+const Run = struct { first: u32, count: u32, end: usize, stopped: bool };
+
+fn frameRun(f: *Framer, start: usize, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!Run {
+    const b = f.b;
     const first: u32 = @intCast(b.record.items.len);
     scopes.clearRetainingCapacity();
-    var f: Framer = .{ .b = b, .body = body };
-    var p: usize = length_word;
+    var p = start;
     var stopped = false;
-    while (p < body.len) {
-        const advanced = step(&f, p, scopes) catch |e| switch (e) {
+    while (p < f.body.len) {
+        const advanced = step(f, p, scopes) catch |e| switch (e) {
             error.Stop => {
                 stopped = true;
                 break;
@@ -335,9 +359,30 @@ pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList
         form.unclosed = true;
         records[open].form = @bitCast(form);
     }
-    const tail = if (p < body.len) try b.bytes(body[p..]) else rows.Span.empty;
-    if (stopped) try b.fault.append(gpa, .{ .section = section, .at = @intCast(p), .reason = @backingInt(f.reason) });
-    try b.heap.append(gpa, .{ .section = section, .records_first = first, .records_count = end - first, .tail = tail });
+    return .{ .first = first, .count = end - first, .end = p, .stopped = stopped };
+}
+
+pub fn frame(b: *Builder, body: []const u8, section: u32, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+    const heap_row: u32 = @intCast(b.heap.items.len);
+    if (be32(body, 0) != body.len - length_word) try b.deviate(.heap_length, .heap, heap_row, body[0..length_word]);
+    var f: Framer = .{ .b = b, .body = body };
+    const r = try frameRun(&f, length_word, scopes);
+    const tail = if (r.end < body.len) try b.bytes(body[r.end..]) else rows.Span.empty;
+    if (r.stopped) try b.fault.append(gpa, .{ .section = section, .at = @intCast(r.end), .reason = @backingInt(f.reason) });
+    try b.heap.append(gpa, .{ .section = section, .records_first = r.first, .records_count = r.count, .tail = tail });
+}
+
+pub fn frameCHeaps(b: *Builder, scopes: *std.ArrayList(u32)) error{ OutOfMemory, TooLarge }!void {
+    for (b.c_heap.items) |*h| {
+        const stream = h.tail;
+        var f: Framer = .{ .b = b, .body = b.pool.items[stream.at..][0..stream.len], .encoding = .c, .in_pool = stream.at };
+        const r = try frameRun(&f, 0, scopes);
+        h.records_first = r.first;
+        h.records_count = r.count;
+        h.tail = .{ .at = stream.at + @as(u32, @intCast(r.end)), .len = stream.len - @as(u32, @intCast(r.end)) };
+        if (h.tail.len == 0) h.tail = rows.Span.empty;
+        if (r.stopped) try b.fault.append(gpa, .{ .section = h.section, .at = @intCast(length_word + r.end), .reason = @backingInt(f.reason) });
+    }
 }
 
 fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOfMemory, TooLarge })!usize {
@@ -349,7 +394,7 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
     var rec: Record = undefined;
     var len: usize = 0;
     if (l <= lead.plain_last) {
-        const listed = p + list_items_at <= body.len and isListTag(body[p + list_tag_at]);
+        const listed = p + list_items_at <= body.len and isListTag(body[p + list_tag_at], f.encoding);
         if (l == lead.marker) return f.stop(if (id_byte == tag.number) .heap_marker else .heap_unknown_lead);
         if (l == lead.number_fixed) {
             len = try f.number(p, id, 0, false, &rec);
@@ -367,7 +412,7 @@ fn step(f: *Framer, p: usize, scopes: *std.ArrayList(u32)) (Stop || error{ OutOf
                 len = pair_len;
             }
         } else if (l >= lead.reference_first and l <= lead.reference_last) {
-            const reference_form = listed and body[p + list_count_at] == reference_items and body[p + list_tag_at] == tag.oid;
+            const reference_form = listed and body[p + list_count_at] == reference_items and f.holdsOid(p + list_tag_at);
             if (reference_form) {
                 len = try f.reference(p, id, &rec);
             } else if (l == lead.reference_strict) {
@@ -422,10 +467,14 @@ fn oidLen(wide: bool) usize {
     return if (wide) wide_oid_len else narrow_oid_len;
 }
 
+fn heldLen(rec: Record, form: Form) usize {
+    return if (oidWritten(form)) oidLen(isWide(rec.value, form)) else 0;
+}
+
 pub fn recordLen(rec: Record, items: []const Item) usize {
     const form: Form = @bitCast(rec.form);
     return switch (@as(Shape, @fromBackingInt(rec.shape))) {
-        .object => object_oid_at + oidLen(isWide(rec.value, form)),
+        .object => object_oid_at + heldLen(rec, form),
         .list => blk: {
             if (form.short_list) break :blk list_items_at + short_item_len * @as(usize, rec.extent);
             var len: usize = list_tag_at;
@@ -434,7 +483,7 @@ pub fn recordLen(rec: Record, items: []const Item) usize {
         },
         .number => pair_len + rec.extent,
         .bytes => countedHead(rec) + rec.extent,
-        .reference => reference_oid_at + oidLen(isWide(rec.value, form)),
+        .reference => reference_oid_at + heldLen(rec, form),
         .token => pair_len,
         _ => 0,
     };
@@ -468,7 +517,8 @@ pub fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8
             out[list_count_at] = object_items;
             out[list_tag_at] = tag.number;
             std.mem.writeInt(u16, out[object_class_at..][0..2], @intCast(rec.extent), .big);
-            out[object_oid_tag_at] = tag.oid;
+            out[object_oid_tag_at] = oidTag(form);
+            if (!oidWritten(form)) return object_oid_at;
             return object_oid_at + putOid(out, object_oid_at, rec.value, isWide(rec.value, form));
         },
         .list => {
@@ -530,7 +580,8 @@ pub fn writeRecord(out: []u8, rec: Record, items: []const Item, pool: []const u8
         .reference => {
             out[0] = lead.reference_first | page;
             out[list_count_at] = reference_items;
-            out[list_tag_at] = tag.oid;
+            out[list_tag_at] = oidTag(form);
+            if (!oidWritten(form)) return reference_oid_at;
             return reference_oid_at + putOid(out, reference_oid_at, rec.value, isWide(rec.value, form));
         },
         .token => {
@@ -576,4 +627,42 @@ fn closeUntil(out: []u8, start: usize, row: u32, first: u32, records: []const Re
         pos += pair_len;
     }
     return pos;
+}
+
+pub fn writable(records: []const Record, items: []const Item, pool_len: usize) bool {
+    for (records) |rec| {
+        switch (@as(Shape, @fromBackingInt(rec.shape))) {
+            .list => {
+                if (rec.extent > max_list_items or @as(u64, rec.value) + rec.extent > items.len) return false;
+                for (items[rec.value..][0..rec.extent]) |item| if (item.kind > @backingInt(ItemKind.number_fa)) return false;
+            },
+            .number => if (rec.extent > max_number_width) return false,
+            .bytes => if (@as(u64, rec.value) + rec.extent > pool_len) return false,
+            .object => if (rec.extent > max_class) return false,
+            .token => if (rec.value > std.math.maxInt(u8)) return false,
+            .reference => {},
+            _ => return false,
+        }
+    }
+    return true;
+}
+
+pub const four_value_ids = [_]u16{ 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163, 0x164 };
+pub const four_values = 4;
+
+pub fn valuesCalledFor(records: []const Record) u64 {
+    var n: u64 = 0;
+    for (records) |rec| {
+        const form: Form = @bitCast(rec.form);
+        switch (@as(Shape, @fromBackingInt(rec.shape))) {
+            .object, .reference => if (form.bare_oid) {
+                n += 1;
+            },
+            .number => if (rec.extent == 0 and !form.flag_set and std.mem.indexOfScalar(u16, &four_value_ids, rec.id) != null) {
+                n += four_values;
+            },
+            else => {},
+        }
+    }
+    return n;
 }

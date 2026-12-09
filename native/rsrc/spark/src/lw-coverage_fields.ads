@@ -60,6 +60,7 @@ is
           Pack ([Undecoded (Metafile_Slot (F_Header_Rest)), Rows (Metafile_Slot (F_Records), T_Metafile_Record),
                  Undecoded (Metafile_Slot (F_Rest))]),
         when T_Metafile_Record => Pack ([1 => Undecoded (Metafile_Record_Slot (F_Parameters))]),
+        when T_C_Heap => Pack ([1 => Undecoded (C_Heap_Slot (F_Tail))]),
         when others => Pack ([]));
 
 end Lw.Coverage_Fields;

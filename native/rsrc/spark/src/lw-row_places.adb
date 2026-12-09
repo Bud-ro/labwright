@@ -71,7 +71,7 @@ package body Lw.Row_Places is
         when T_Metafile_Record => Laid ([Word, Pair, Pair, Pair, Pair, Pair]),
         when T_Text_Record => Laid ([Word, Word, Word, Word, Half, Half, Half, Half, Word, Word, Word, Word, Word,
            Word, Word, Word, Word, Word, Word, Word, Word, Pair]),
-        when T_C_Heap => Laid ([Word, Pair, Pair]),
+        when T_C_Heap => Laid ([Word, Pair, Pair, Pair]),
         when T_Directory => Laid ([Word, Word, Word, Word, Word, Pair]),
         when T_Directory_Entry => Laid ([Word, Word, Word, Word, Word, Word, Word, Word, Pair]),
         when others => Laid ([]));

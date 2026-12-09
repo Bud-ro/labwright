@@ -19,7 +19,7 @@ package body Lw.Heap_Write is
       end if;
       case Shape_Of (Rec.Shape) is
          when Object =>
-            Len := Object_Oid_At + Oid_Len (Is_Wide (Rec.Value, Form));
+            Len := Spec.Oid_Record_Size (Rec, Object_Oid_At);
          when List =>
             if Rec.Extent > Max_List_Items then
                Ok := False;
@@ -45,7 +45,7 @@ package body Lw.Heap_Write is
          when Counted =>
             Len := Spec.Counted_Head_Len (Rec) + Big (Rec.Extent);
          when Reference =>
-            Len := Reference_Oid_At + Oid_Len (Is_Wide (Rec.Value, Form));
+            Len := Spec.Oid_Record_Size (Rec, Reference_Oid_At);
          when Token =>
             Len := Pair_Len;
       end case;
@@ -340,8 +340,10 @@ package body Lw.Heap_Write is
       Put (Target, Pos, Limit, Object_Items, Ok);
       Put (Target, Pos, Limit, Number_Tag, Ok);
       Put16 (Target, Pos, Limit, U16 (Rec.Extent mod U16_Modulus), Ok);
-      Put (Target, Pos, Limit, Oid_Tag, Ok);
-      Put_Oid (Target, Pos, Limit, Rec.Value, Is_Wide (Rec.Value, Rec.Form), Ok);
+      Put (Target, Pos, Limit, Oid_Tag_Of (Rec.Form), Ok);
+      if Oid_Written (Rec.Form) then
+         Put_Oid (Target, Pos, Limit, Rec.Value, Is_Wide (Rec.Value, Rec.Form), Ok);
+      end if;
    end Write_Object;
 
    procedure Write_Reference (Rec : Record_Row; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)
@@ -354,8 +356,10 @@ package body Lw.Heap_Write is
    begin
       Put_Head (Target, Pos, Limit, Reference_First or Page_Of (Rec.Id), Id_Byte (Rec.Id), Ok);
       Put (Target, Pos, Limit, Reference_Items, Ok);
-      Put (Target, Pos, Limit, Oid_Tag, Ok);
-      Put_Oid (Target, Pos, Limit, Rec.Value, Is_Wide (Rec.Value, Rec.Form), Ok);
+      Put (Target, Pos, Limit, Oid_Tag_Of (Rec.Form), Ok);
+      if Oid_Written (Rec.Form) then
+         Put_Oid (Target, Pos, Limit, Rec.Value, Is_Wide (Rec.Value, Rec.Form), Ok);
+      end if;
    end Write_Reference;
 
    procedure Write_Number (Rec : Record_Row; Target : in out Byte_Array; Pos : in out Big; Limit : Big; Ok : in out Boolean)

@@ -163,6 +163,12 @@ extension type const LwRecordForm(int bits) {
 
   /// LW_RECORD_LIST whose items share one tag byte.
   static const shortList = LwRecordForm(32);
+
+  /// An object or reference of a c heap whose tag 0xfd has no oid after it; value: 0.
+  static const bareOid = LwRecordForm(64);
+
+  /// An object or reference of a c heap with the tag 0xf8 in place of 0xfd and no oid after it; value: 0.
+  static const voidOid = LwRecordForm(128);
   bool has(LwRecordForm flag) => bits & flag.bits != 0;
   LwRecordForm operator |(LwRecordForm other) => LwRecordForm(bits | other.bits);
 }
@@ -1266,7 +1272,7 @@ enum LwRule {
   /// A deviation names a row of its rule's table, with bytes of the rule's size.
   deviationTarget(20),
 
-  /// The heaps own consecutive runs of records in section order.
+  /// The heaps, then the c heaps, own consecutive runs of records in section order.
   heapRecords(21),
 
   /// Scopes nest, and only an unclosed scope's record lies open at the end of its heap.
@@ -1279,7 +1285,10 @@ enum LwRule {
   itemForm(24),
 
   /// The rows of a typed section can be written as its body.
-  typedForm(25);
+  typedForm(25),
+
+  /// A c heap holds one value per object or reference whose oid tag 0xfd stands bare, and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164.
+  cHeapValues(26);
 
   const LwRule(this.value);
   final int value;
@@ -1422,7 +1431,7 @@ enum LwTable {
   metafiles(LwLayer.stored, 104),
   metafileRecords(LwLayer.stored, 44),
   textRecords(LwLayer.stored, 84),
-  cHeaps(LwLayer.stored, 20),
+  cHeaps(LwLayer.stored, 28),
   directories(LwLayer.stored, 28),
   directoryEntries(LwLayer.stored, 40),
   faults(LwLayer.derived, 12),
@@ -8278,23 +8287,26 @@ final class LwCHeapRows extends LwRows {
   LwCHeapRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 20;
+  static const int rowSize = 28;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.cHeaps;
   @override
-  List<String> get fieldNames => const ['section', 'stream', 'values'];
+  List<String> get fieldNames => const ['section', 'records', 'tail', 'values'];
   LwCHeap operator [](int i) => LwCHeap._((this, i));
-  int section(int i) => _u32[i * 5];
-  LwSpan stream(int i) => LwSpan(_u32[i * 5 + 1] << _wordBits | _u32[i * 5 + 2]);
-  int valuesFirst(int i) => _u32[i * 5 + 3];
-  int valuesCount(int i) => _u32[i * 5 + 4];
+  int section(int i) => _u32[i * 7];
+  int recordsFirst(int i) => _u32[i * 7 + 1];
+  int recordsCount(int i) => _u32[i * 7 + 2];
+  LwSpan tail(int i) => LwSpan(_u32[i * 7 + 3] << _wordBits | _u32[i * 7 + 4]);
+  int valuesFirst(int i) => _u32[i * 7 + 5];
+  int valuesCount(int i) => _u32[i * 7 + 6];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
-    1 => stream(i),
-    2 => (valuesFirst(i), valuesCount(i)),
-    _ => throw RangeError.range(f, 0, 2, 'f'),
+    1 => (recordsFirst(i), recordsCount(i)),
+    2 => tail(i),
+    3 => (valuesFirst(i), valuesCount(i)),
+    _ => throw RangeError.range(f, 0, 3, 'f'),
   };
 }
 
@@ -8310,8 +8322,13 @@ extension type const LwCHeap._((LwCHeapRows, int) _r) {
     return at == lwNone ? null : _r.$1.document!.sections[at];
   }
 
-  /// The records.
-  LwSpan get stream => _r.$1.stream(_r.$2);
+  /// The records of the stream. Rows of [LwRecordRows].
+  int get recordsFirst => _r.$1.recordsFirst(_r.$2);
+  int get recordsCount => _r.$1.recordsCount(_r.$2);
+  LwRecord recordsAt(int i) => _r.$1.document!.records[recordsFirst + i];
+
+  /// What follows the last record of the stream that could be framed.
+  LwSpan get tail => _r.$1.tail(_r.$2);
 
   /// The values of the table, in order. Rows of [LwWordRows].
   int get valuesFirst => _r.$1.valuesFirst(_r.$2);
@@ -8328,14 +8345,16 @@ final class LwCHeapBuilder extends LwCHeapRows {
     builder.rowBytes.setRange(0, n, rows.rowBytes);
     return builder;
   }
-  void setSection(int i, int value) => _u32[i * 5] = value;
-  void setStream(int i, LwSpan value) {
-    _u32[i * 5 + 1] = value.at;
-    _u32[i * 5 + 2] = value.len;
+  void setSection(int i, int value) => _u32[i * 7] = value;
+  void setRecordsFirst(int i, int value) => _u32[i * 7 + 1] = value;
+  void setRecordsCount(int i, int value) => _u32[i * 7 + 2] = value;
+  void setTail(int i, LwSpan value) {
+    _u32[i * 7 + 3] = value.at;
+    _u32[i * 7 + 4] = value.len;
   }
 
-  void setValuesFirst(int i, int value) => _u32[i * 5 + 3] = value;
-  void setValuesCount(int i, int value) => _u32[i * 5 + 4] = value;
+  void setValuesFirst(int i, int value) => _u32[i * 7 + 5] = value;
+  void setValuesCount(int i, int value) => _u32[i * 7 + 6] = value;
 }
 
 /// One per ADir section.

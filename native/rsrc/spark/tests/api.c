@@ -8,13 +8,14 @@
 
 enum { HEADER_LEN = 32, DATA_OFFSET = 32, PAD_UNIT = 4, BLOCK_LIST = 0x34, UNNAMED = 0xffffffffu, MAX_SECTIONS = 8 };
 enum { RULE_HEADER_COPY, RULE_RESERVED_WORDS, RULE_SECTION_GAP = 5, RULE_DESCRIPTOR_WORD16 = 7, RULE_HEAP_LENGTH = 8 };
-enum { RULE_DATA_ORDER = 17, RULE_SECTION_BODY = 19, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 26 };
+enum { RULE_DATA_ORDER = 17, RULE_SECTION_BODY = 19, RULE_RECORD_SCOPE = 22, RULE_RECORD_FORM = 23, RULE_COUNT = 27 };
 enum { REASON_HEAP_ITEM_TAG = 5, REASON_HEAP_CLOSE_MISMATCH = 10, REASON_DATA_SPACE_STOPPED = 20, DATA_SPACE_STOP = 16 };
 enum { FIELD_ID = 1, FIELD_EXTENT = 5 };
 enum { LONG_LIST_ROW = 16, REFERENCE_ROW = 12, TOKEN_ROW = 18, PAGE_TWO_SCOPE_ROW = 16, ID_BYTE_MASK = 0xff };
 enum { TAG_OID = 0xfd, TAG_NUMBER = 0xfe, OBJECT_ITEMS = 2 };
 enum { SHAPE_OBJECT, SHAPE_LIST, SHAPE_NUMBER, SHAPE_BYTES, SHAPE_REFERENCE, SHAPE_TOKEN };
 enum { FORM_LONG_LENGTH = 1, FORM_WIDE_OID = 2, FORM_UNCLOSED = 4, FORM_OPCODE = 8, FORM_FLAG_SET = 16, FORM_SHORT_LIST = 32 };
+enum { FORM_BARE_OID = 64, FORM_VOID_OID = 128, RULE_C_HEAP_VALUES = 26, C_VALUES = 6 };
 
 static int failures, checks;
 
@@ -354,6 +355,41 @@ static void framing_stops(void) {
   d = round_trip(img);
   f = lw_rows(d, LW_T_FAULT, &nf);
   EXPECT(nf == 1 && f[0].reason == REASON_HEAP_CLOSE_MISMATCH);
+  lw_release(d);
+  free(img.p);
+  free(body.p);
+}
+
+static void c_heap(void) {
+  static const uint8_t stream[] = {0x10, 0x01, 0x02, 0xfe, 0x00, 0x05, 0xfd, 0x04, 0x22, 0x14, 0x07, 0x01, 0xfd, 0x14,
+                                   0x08, 0x01, 0xf8, 0x10, 0x03, 0x02, 0xfe, 0x00, 0x06, 0xf8, 0x08, 0x03, 0x08, 0x01};
+  static const uint8_t shapes[] = {SHAPE_OBJECT, SHAPE_NUMBER, SHAPE_REFERENCE, SHAPE_REFERENCE, SHAPE_OBJECT};
+  buf body = {0};
+  be32(&body, sizeof stream + 2 * C_VALUES + 4);
+  put(&body, stream, sizeof stream);
+  for (uint8_t i = 1; i <= C_VALUES; i++) put(&body, (uint8_t[]){0, i}, 2);
+  be32(&body, 2 * C_VALUES);
+  section s[] = {{"BDHc", 0, NULL, body.p, body.len}};
+  buf img = build((image){s, 1, NULL, {0, 0, 32}, NULL, 0, 0, 0});
+  lw_doc *d = round_trip(img);
+  uint32_t n = 0, nf = 0, nh = 0;
+  const lw_record *r = records(d, &n);
+  const lw_c_heap *h = lw_rows(d, LW_T_C_HEAP, &nh);
+  lw_rows(d, LW_T_FAULT, &nf);
+  EXPECT(nh == 1 && nf == 0 && h[0].tail.len == 0 && h[0].values_count == C_VALUES);
+  EXPECT(h[0].records_first == 0 && h[0].records_count == sizeof shapes && n == sizeof shapes);
+  for (uint32_t i = 0; i < n && i < sizeof shapes; i++) EXPECT(r[i].shape == shapes[i]);
+  EXPECT(r[0].form == FORM_BARE_OID && r[0].extent == 5 && r[0].end == 5);
+  EXPECT(r[2].form == FORM_BARE_OID && r[3].form == FORM_VOID_OID && r[4].form == FORM_VOID_OID);
+  lw_edit *e;
+  lw_c_heap fewer = h[0];
+  fewer.values_count--;
+  EXPECT(lw_edit_begin(d, &e) == LW_OK);
+  EXPECT(lw_edit_table(e, LW_T_C_HEAP, &fewer, 1) == LW_OK);
+  lw_doc *edited = NULL;
+  lw_refusal why;
+  EXPECT(lw_edit_commit(e, &edited, &why) == LW_INVALID_EDIT);
+  EXPECT(why.rule == RULE_C_HEAP_VALUES && why.table == LW_T_C_HEAP);
   lw_release(d);
   free(img.p);
   free(body.p);
@@ -1035,6 +1071,7 @@ int main(void) {
   compressed_sections();
   container_deviations();
   framing_stops();
+  c_heap();
   nested_document();
   png_wrapper();
   edits();

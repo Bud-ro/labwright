@@ -345,6 +345,15 @@ static void record_payloads(const lw_doc *doc, uint32_t heap, uint64_t *undecode
   }
 }
 
+static void c_heap_payloads(const lw_doc *doc, uint32_t c_heap, uint64_t *classed) {
+  uint32_t hn = 0, rn = 0;
+  const lw_c_heap *heaps = lw_rows(doc, LW_T_C_HEAP, &hn);
+  const lw_record *records = lw_rows(doc, LW_T_RECORD, &rn);
+  if (c_heap >= hn) return;
+  for (uint32_t k = 0; k < heaps[c_heap].records_count && heaps[c_heap].records_first + k < rn; k++)
+    if (records[heaps[c_heap].records_first + k].shape == LW_RECORD_BYTES) *classed += records[heaps[c_heap].records_first + k].extent;
+}
+
 static uint8_t *emit_alloc(const lw_doc *doc, lw_emit_form form, size_t *len) {
   size_t need = 0;
   lw_status st = lw_emit(doc, form, NULL, 0, &need);
@@ -413,6 +422,7 @@ static void account(const lw_doc *doc, const uint8_t *img, size_t len, int depth
     ts->undecoded += stored_sum(doc, LW_UNDECODED, sections[i].body_table, sections[i].body);
     ts->classed += stored_sum(doc, LW_CLASSED, sections[i].body_table, sections[i].body);
     if (sections[i].body_table == LW_T_HEAP) record_payloads(doc, sections[i].body, &ts->undecoded, &ts->classed);
+    if (sections[i].body_table == LW_T_C_HEAP) c_heap_payloads(doc, sections[i].body, &ts->classed);
   }
   free(scratch.p);
   free(l.d);

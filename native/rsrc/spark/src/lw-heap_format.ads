@@ -29,6 +29,9 @@ is
    Oid_Tag : constant U8 := 16#fd#;
    Number_Tag : constant U8 := 16#fe#;
    Number_Fa_Tag : constant U8 := 16#fa#;
+   Void_Oid_Tag : constant U8 := 16#f8#;
+
+   type Stream_Encoding is (C4_Encoding, C_Encoding);
 
    type Nibble is mod 16;
 
@@ -102,7 +105,7 @@ is
 
    function Opens (Raw : U8) return Boolean is (Raw = Code (Object) or else Raw = Code (List));
 
-   type Form_Bit is (Long_Length, Wide_Oid, Unclosed, Opcode, Flag_Set, Short_List);
+   type Form_Bit is (Long_Length, Wide_Oid, Unclosed, Opcode, Flag_Set, Short_List, Bare_Oid, Void_Oid);
 
    function Bit (F : Form_Bit) return U8 is (2 ** Form_Bit'Pos (F));
 
@@ -124,6 +127,26 @@ is
    function Id_Of (Lead : U8; Low : U8) return U16 is (U16 (Lead and Page_Mask) * Page_Shift + U16 (Low));
 
    function Is_List_Tag (B : U8) return Boolean is (B = Short_Tag or else B = Oid_Tag or else B = Number_Tag);
+
+   function Is_Listed (B : U8; Encoding : Stream_Encoding) return Boolean is
+     (Is_List_Tag (B) or else (Encoding = C_Encoding and then B = Void_Oid_Tag));
+
+   function Holds_Oid (B : U8; Encoding : Stream_Encoding) return Boolean is
+     (B = Oid_Tag or else (Encoding = C_Encoding and then B = Void_Oid_Tag));
+
+   function Oid_Written (Form : U8) return Boolean is (not Has (Form, Bare_Oid) and then not Has (Form, Void_Oid));
+
+   function Oid_Tag_Of (Form : U8) return U8 is (if Has (Form, Void_Oid) then Void_Oid_Tag else Oid_Tag);
+
+   type Id_List is array (Positive range <>) of U16;
+
+   Four_Value_Ids : constant Id_List :=
+     [16#1f#, 16#22#, 16#23#, 16#2d#, 16#4a#, 16#4c#, 16#5f#, 16#7a#, 16#87#, 16#8b#, 16#d6#, 16#10d#, 16#129#, 16#163#,
+      16#164#];
+
+   Four_Values : constant := 4;
+
+   function Calls_For_Four (Id : U16) return Boolean is (for some X of Four_Value_Ids => X = Id);
 
    function Is_Token_Lead (B : U8) return Boolean is
      (B <= Plain_Last

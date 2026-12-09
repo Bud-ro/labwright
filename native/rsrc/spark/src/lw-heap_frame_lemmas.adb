@@ -8,7 +8,10 @@ package body Lw.Heap_Frame_Lemmas is
       pragma Assert (Has (R1.Form, Short_List) = Has (R2.Form, Short_List));
       pragma Assert (Has (R1.Form, Long_Length) = Has (R2.Form, Long_Length));
       pragma Assert (Has (R1.Form, Flag_Set) = Has (R2.Form, Flag_Set));
+      pragma Assert (Has (R1.Form, Bare_Oid) = Has (R2.Form, Bare_Oid));
+      pragma Assert (Has (R1.Form, Void_Oid) = Has (R2.Form, Void_Oid));
       pragma Assert (Is_Wide (R1.Value, R1.Form) = Is_Wide (R2.Value, R2.Form));
+      pragma Assert (Held_Size (R1) = Held_Size (R2));
       pragma Assert (Length_Width_Of (R1) = Length_Width_Of (R2));
       pragma Assert (Counted_Head_Len (R1) = Counted_Head_Len (R2));
       if Is_Shape (R1.Shape) and then (if Shape_Of (R1.Shape) = List then List_Fits (R1, Items)) then
@@ -171,6 +174,8 @@ package body Lw.Heap_Frame_Lemmas is
       pragma Assert (Has (G, Opcode) = Has (F, Opcode));
       pragma Assert (Has (G, Flag_Set) = Has (F, Flag_Set));
       pragma Assert (Has (G, Short_List) = Has (F, Short_List));
+      pragma Assert (Has (G, Bare_Oid) = Has (F, Bare_Oid));
+      pragma Assert (Has (G, Void_Oid) = Has (F, Void_Oid));
       pragma Assert (not Has (G, Unclosed));
    end Without_Unclosed;
 
@@ -183,6 +188,8 @@ package body Lw.Heap_Frame_Lemmas is
       pragma Assert (Has (G, Opcode) = Has (F, Opcode));
       pragma Assert (Has (G, Flag_Set) = Has (F, Flag_Set));
       pragma Assert (Has (G, Short_List) = Has (F, Short_List));
+      pragma Assert (Has (G, Bare_Oid) = Has (F, Bare_Oid));
+      pragma Assert (Has (G, Void_Oid) = Has (F, Void_Oid));
       pragma Assert (Has (G, Unclosed));
    end With_Unclosed;
 

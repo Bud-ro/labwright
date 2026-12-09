@@ -293,6 +293,59 @@ test "the container's departures from its rules are deviations and are written b
     try testing.expectEqual(1, seen[rules.Rule.heap_length.id()]);
 }
 
+const c_stream = [_]u8{
+    0x10, 0x01, 0x02, 0xfe, 0x00, 0x05, 0xfd,
+    0x04, 0x22, 0x14, 0x07, 0x01, 0xfd, 0x14,
+    0x08, 0x01, 0xf8, 0x10, 0x03, 0x02, 0xfe,
+    0x00, 0x06, 0xf8, 0x08, 0x03, 0x08, 0x01,
+};
+const c_values = 6;
+
+fn cHeapBody() ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    try be(&out, c_stream.len + 2 * c_values + heap.length_word);
+    try out.appendSlice(gpa, &c_stream);
+    for (0..c_values) |i| try out.appendSlice(gpa, &.{ 0, @intCast(i + 1) });
+    try be(&out, 2 * c_values);
+    return out.toOwnedSlice(gpa);
+}
+
+test "a c heap's stream frames into records whose objects and references hold no oid, and is written back" {
+    const body = try cHeapBody();
+    defer gpa.free(body);
+    const image = try (Image{ .sections = &.{.{ .tag = "BDHc", .payload = body }} }).build();
+    defer gpa.free(image);
+    const d = try expectRoundTrip(image);
+    defer d.release();
+    try testing.expectEqual(0, d.count(.fault));
+    const h = d.get(.c_heap)[0];
+    try testing.expectEqual(0, h.tail.len);
+    try testing.expectEqual(c_values, h.values_count);
+    const recs = d.get(.record)[h.records_first..][0..h.records_count];
+    const shapes = [_]rows.Shape{ .object, .number, .reference, .reference, .object };
+    try testing.expectEqual(shapes.len, recs.len);
+    for (shapes, recs) |s, r| try testing.expectEqual(@backingInt(s), r.shape);
+    const bare: u8 = @bitCast(rows.Form{ .bare_oid = true });
+    const empty: u8 = @bitCast(rows.Form{ .void_oid = true });
+    try testing.expectEqual(bare, recs[0].form);
+    try testing.expectEqual(5, recs[0].extent);
+    try testing.expectEqual(bare, recs[2].form);
+    try testing.expectEqual(empty, recs[3].form);
+    try testing.expectEqual(empty, recs[4].form);
+    try testing.expectEqual(5, recs[0].end);
+    var e: *@import("edit.zig").Edit = undefined;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_begin(d, &e));
+    var fewer = h;
+    fewer.values_count -= 1;
+    try testing.expectEqual(rows.Status.ok, abi.lw_edit_table(e, Table.c_heap.id(), &fewer, 1));
+    var edited: *Doc = undefined;
+    var refusal: rows.Refusal = undefined;
+    try testing.expectEqual(rows.Status.invalid_edit, abi.lw_edit_commit(e, &edited, &refusal));
+    try testing.expectEqual(rules.Rule.c_heap_values.id(), refusal.rule);
+    try testing.expectEqual(Table.c_heap.id(), refusal.table);
+}
+
 test "framing stops where no record form fits, leaving open scopes unclosed and the rest a tail" {
     const records = [_]u8{ 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xfd, 0x00, 0x01, 0x10, 0x19, 0x02, 0xfe, 0x01, 0xf4, 0xf9, 0x00, 0x03, 0x08, 0x19 };
     const body = try heapBody(&records);

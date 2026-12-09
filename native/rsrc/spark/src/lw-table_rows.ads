@@ -256,7 +256,8 @@ is
 
    type C_Heap_Row is record
       Section : U32;
-      Stream : Span;
+      Records_First, Records_Count : U32;
+      Tail : Span;
       Values_First, Values_Count : U32;
    end record with Convention => C;
 

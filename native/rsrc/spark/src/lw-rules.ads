@@ -8,7 +8,7 @@ is
      (Header_Copy, Reserved_Words, Data_Size, Data_Lead, Trailing_Bytes, Section_Gap, Descriptor_Word8,
       Descriptor_Word16, Heap_Length, Type_Length, Link_Count, Link_Terminator, Row_Range, Span_Range, Table_Code,
       File_Row, Block_Order, Data_Order, Name_Order, Section_Body, Deviation_Target, Heap_Records, Record_Scope,
-      Record_Form, Item_Form, Typed_Form);
+      Record_Form, Item_Form, Typed_Form, C_Heap_Values);
 
    subtype Deviation_Rule is Rule range Header_Copy .. Link_Terminator;
 

@@ -215,7 +215,8 @@ package body Lw.Declared is
    procedure Encode_Body
      (S_Row : Section_Row; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
       Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
-      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
+      Records : Record_Array; Items : Item_Array; Scopes : in out U32_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    is
       Start : constant Big := S.Pos;
    begin
@@ -229,7 +230,7 @@ package body Lw.Declared is
          Lw.Data_Space.Encode (Big (S_Row.Head), Pool, Store, Where, Base, Target, Marks, S);
       else
          Encode (Table_Id'Val (S_Row.Body_Table), Big (S_Row.Head), Pool, Words, Texts, Store, Where, Types, Deviations,
-                 Type_Dev, Pools, Base, Target, Marks, S);
+                 Type_Dev, Pools, Records, Items, Scopes, Base, Target, Marks, S);
       end if;
       Mark (Marks, S, Base, Table_Id'Val (S_Row.Body_Table), Big (S_Row.Head), Start, S.Pos - Start);
    end Encode_Body;
@@ -284,18 +285,22 @@ package body Lw.Declared is
        and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
        and then Echo'First = 0 and then Fits (Pool'Length, Lo, Len) and then Len <= Echo'Length
    is
-      S        : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
-      No_Marks : Extent_Array (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+      S         : Sink := (Pos => 0, Ok => True, Writing => True, Recording => False, Mark_Count => 0);
+      No_Marks  : Extent_Array (0 .. 0) := [(Table => 0, Field => No_Field, Row => 0, Start => 0, Len => 0)];
+      No_Rows   : constant Record_Array (0 .. -1) := [];
+      No_Items  : constant Item_Array (0 .. -1) := [];
+      No_Scopes : U32_Array (0 .. 0) := [0];
    begin
       Encode_Body
-        (Probe, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, 0, Echo (0 .. Len - 1), No_Marks, S);
+        (Probe, Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, No_Rows, No_Items, No_Scopes, 0,
+         Echo (0 .. Len - 1), No_Marks, S);
       Diff := 0;
       while Diff < Len and then Diff < S.Pos and then Echo (Diff) = Pool (Lo + Diff) loop
          pragma Loop_Invariant (Diff in 0 .. Len - 1);
          pragma Loop_Variant (Increases => Diff);
          Diff := Diff + 1;
       end loop;
-      Same := S.Ok and then S.Pos = Len and then Diff = Len and then No_Marks (0).Len = 0;
+      Same := S.Ok and then S.Pos = Len and then Diff = Len and then No_Marks (0).Len = 0 and then No_Scopes (0) = 0;
    end Echo_Check;
 
    procedure Try_Link
@@ -920,7 +925,8 @@ package body Lw.Declared is
    procedure Extents
      (Sections : Section_Array; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
       Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
-      Sec_At : in out U32_Array; Marks : in out Extent_Array; Count : in out Big; Ok : out Boolean)
+      Records : Record_Array; Items : Item_Array; Scopes : in out U32_Array; Sec_At : in out U32_Array;
+      Marks : in out Extent_Array; Count : in out Big; Ok : out Boolean)
    is
       No_Bytes : Byte_Array (0 .. 0) := [0];
       Recorder : Sink;
@@ -946,8 +952,8 @@ package body Lw.Declared is
          pragma Loop_Invariant (Count in 0 .. Marks'Length);
          if Is_Stored_Head (Sections (R).Body_Table) and then Sec_At (R) /= None then
             Recorder := (Pos => 0, Ok => True, Writing => False, Recording => True, Mark_Count => Count);
-            Encode_Body (Sections (R), Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools,
-                         Big (Sec_At (R)), No_Bytes, Marks, Recorder);
+            Encode_Body (Sections (R), Pool, Words, Texts, Store, Where, Types, Deviations, Type_Dev, Pools, Records,
+                         Items, Scopes, Big (Sec_At (R)), No_Bytes, Marks, Recorder);
             Count := Recorder.Mark_Count;
             if not Recorder.Ok then
                Ok := False;

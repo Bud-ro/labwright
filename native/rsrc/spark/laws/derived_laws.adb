@@ -289,11 +289,24 @@ package body Derived_Laws is
       end loop;
    end Opaque_By_Tag;
 
+   package Heaps is new Rows_Of (Heap_Row, T_Heap);
+
+   function Heap_End (C : Context; N : U32) return U32 is
+      Nh : U32;
+      H  : constant Heaps.Row_Access := Heaps.Get (C, Nh);
+   begin
+      if Nh = 0 then
+         return 0;
+      end if;
+      return U32'Min (N, H (Last (Nh)).Records_First + H (Last (Nh)).Records_Count);
+   end Heap_End;
+
    procedure Uncatalogued_Records (C : in out Context) is
       N     : U32;
       R     : constant Records.Row_Access := Records.Get (C, N);
       Found : Space;
    begin
+      N := Heap_End (C, N);
       Index_Catalogue;
       for I in 0 .. Last (N) loop
          if Uncatalogued (R (I), Found) then
@@ -311,6 +324,7 @@ package body Derived_Laws is
       R     : constant Records.Row_Access := Records.Get (C, N);
       Found : Space;
    begin
+      N := Heap_End (C, N);
       Index_Catalogue;
       for I in 0 .. Last (N) loop
          if Uncatalogued (R (I), Found) then
@@ -340,6 +354,7 @@ package body Derived_Laws is
       A    : constant Attributes.Row_Access := Attributes.Get (C, Na);
       Row  : U32;
    begin
+      N := Heap_End (C, N);
       Index_Catalogue;
       for I in 0 .. Last (N) loop
          if R (I).Shape = Code (Number) then
@@ -634,171 +649,68 @@ package body Derived_Laws is
 
    package C_Heaps is new Rows_Of (C_Heap_Row, T_C_Heap);
 
-   C_Number_First   : constant := 16#04#;
-   C_Number_Last    : constant := 16#06#;
-   C_Close_First    : constant := 16#08#;
-   C_Close_Last     : constant := 16#0b#;
-   C_Open_First     : constant := 16#10#;
-   C_Open_Last      : constant := 16#13#;
-   C_Listed_Last    : constant := 16#17#;
-   C_Plain_Last     : constant := 16#1f#;
-   C_Page_Mask      : constant := 16#03#;
-   C_Counted_High   : constant := 16#c#;
-   C_Half_Marker    : constant := 16#ff#;
-   C_Word_Marker    : constant := 16#fe#;
-   C_Tag_Short      : constant := 16#fb#;
-   C_Tag_Oid        : constant := 16#fd#;
-   C_Tag_Number     : constant := 16#fe#;
-   C_Tag_Number_Fa  : constant := 16#fa#;
-   C_Tag_Empty      : constant := 16#f8#;
-   C_Max_Depth      : constant := 1024;
+   package Faults is new Rows_Of (Fault_Row, T_Fault);
 
-   type Id_List is array (Positive range <>) of Natural;
+   type Id_List is array (Positive range <>) of U16;
 
-   C_Eight_Byte_Ids : constant Id_List :=
+   Four_Value_Ids : constant Id_List :=
      [16#1f#, 16#22#, 16#23#, 16#2d#, 16#4a#, 16#4c#, 16#5f#, 16#7a#, 16#87#, 16#8b#, 16#d6#, 16#10d#, 16#129#, 16#163#,
       16#164#];
 
-   type C_Stream is record
-      Framed : Boolean := False;
-      Oids   : Natural := 0;
-      Eights : Natural := 0;
-   end record;
-
-   function Read_C_Stream (S : String) return C_Stream is
-      Out_S : C_Stream;
-      Stack : array (1 .. C_Max_Depth) of Natural := [others => 0];
-      Depth : Natural := 0;
-      P     : Natural := S'First;
-      L, Id, N, Q, Head, Len, Width, High, Low : Natural;
-
-      function B (K : Natural) return Natural is (Character'Pos (S (K)));
-   begin
-      while P <= S'Last loop
-         if S'Last - P < 1 then
-            return Out_S;
-         end if;
-         L := B (P);
-         Id := (L mod (C_Page_Mask + 1)) * 256 + B (P + 1);
-         if L <= C_Plain_Last then
-            if L in C_Close_First .. C_Close_Last then
-               if Depth = 0 or else Stack (Depth) /= Id then
-                  return Out_S;
-               end if;
-               Depth := Depth - 1;
-               P := P + 2;
-            elsif L in C_Number_First .. C_Number_Last then
-               if (for some E of C_Eight_Byte_Ids => E = Id) then
-                  Out_S.Eights := Out_S.Eights + 1;
-               end if;
-               P := P + 2;
-            elsif L in C_Open_First .. C_Listed_Last and then S'Last - P >= 3
-              and then B (P + 3) in C_Tag_Short | C_Tag_Oid | C_Tag_Number | C_Tag_Number_Fa | C_Tag_Empty
-            then
-               N := B (P + 2);
-               Q := P + 3;
-               for K in 1 .. N loop
-                  if Q > S'Last then
-                     return Out_S;
-                  end if;
-                  if B (Q) = C_Tag_Short then
-                     Q := Q + 1 + 2 * N;
-                     exit;
-                  elsif B (Q) = C_Tag_Number or else B (Q) = C_Tag_Number_Fa then
-                     Q := Q + 3;
-                  elsif B (Q) = C_Tag_Oid then
-                     Out_S.Oids := Out_S.Oids + 1;
-                     Q := Q + 1;
-                  elsif B (Q) = C_Tag_Empty then
-                     Q := Q + 1;
-                  else
-                     return Out_S;
-                  end if;
-               end loop;
-               if Q > S'Last + 1 then
-                  return Out_S;
-               end if;
-               if L <= C_Open_Last then
-                  if Depth = C_Max_Depth then
-                     return Out_S;
-                  end if;
-                  Depth := Depth + 1;
-                  Stack (Depth) := Id;
-               end if;
-               P := Q;
-            else
-               P := P + 2;
-            end if;
-         else
-            Low := L mod 16;
-            High := L / 16;
-            if Low not in C_Number_First .. C_Number_Last then
-               return Out_S;
-            end if;
-            if High = C_Counted_High then
-               if S'Last - P < 2 then
-                  return Out_S;
-               end if;
-               Head := 3;
-               Len := B (P + 2);
-               if Len = C_Half_Marker then
-                  if S'Last - P < 4 then
-                     return Out_S;
-                  end if;
-                  Len := B (P + 3) * 256 + B (P + 4);
-                  Head := 5;
-               elsif Len = C_Word_Marker then
-                  if S'Last - P < 6 or else B (P + 3) /= 0 then
-                     return Out_S;
-                  end if;
-                  Len := ((B (P + 4) * 256) + B (P + 5)) * 256 + B (P + 6);
-                  Head := 7;
-               end if;
-               if S'Last - P + 1 < Head or else S'Last - P + 1 - Head < Len then
-                  return Out_S;
-               end if;
-               P := P + Head + Len;
-            else
-               case High is
-                  when 16#0# | 16#e# => Width := 0;
-                  when 16#2# => Width := 1;
-                  when 16#4# => Width := 2;
-                  when 16#6# => Width := 3;
-                  when 16#8# => Width := 4;
-                  when others => return Out_S;
-               end case;
-               if S'Last - P + 1 < 2 + Width then
-                  return Out_S;
-               end if;
-               P := P + 2 + Width;
-            end if;
-         end if;
-      end loop;
-      Out_S.Framed := Depth = 0;
-      return Out_S;
-   end Read_C_Stream;
-
    procedure C_Heap_Streams_Frame (C : in out Context) is
-      N : U32;
-      H : constant C_Heaps.Row_Access := C_Heaps.Get (C, N);
+      N, NR, NF : U32;
+      H         : constant C_Heaps.Row_Access := C_Heaps.Get (C, N);
+      R         : constant Records.Row_Access := Records.Get (C, NR);
+      F         : constant Faults.Row_Access := Faults.Get (C, NF);
+      Holds     : Boolean;
+      K         : U32;
    begin
       for I in 0 .. Last (N) loop
-         if not Read_C_Stream (Text (C, H (I).Stream)).Framed then
-            Fail (C, T_C_Heap, U32 (I), "a stream of" & H (I).Stream.Len'Image & " bytes that does not read as records to its end");
+         if H (I).Tail.Len /= 0 then
+            Fail (C, T_C_Heap, U32 (I), H (I).Tail.Len'Image & " bytes after the last framed record");
          end if;
+         for J in 0 .. Last (NF) loop
+            if F (J).Section = H (I).Section then
+               Fail (C, T_C_Heap, U32 (I), "a fault of reason" & F (J).Reason'Image & " at" & F (J).Offset'Image);
+            end if;
+         end loop;
+         for J in 1 .. H (I).Records_Count loop
+            K := H (I).Records_First + J - 1;
+            if Has (R (Row_Index (K)).Form, Unclosed) then
+               Fail (C, T_Record, K, "a scope left open");
+            end if;
+            Holds := R (Row_Index (K)).Shape = Code (Object) or else R (Row_Index (K)).Shape = Code (Reference);
+            if Holds and then Has (R (Row_Index (K)).Form, Bare_Oid) = Has (R (Row_Index (K)).Form, Void_Oid) then
+               Fail (C, T_Record, K, "an object or reference of form" & R (Row_Index (K)).Form'Image);
+            end if;
+         end loop;
       end loop;
    end C_Heap_Streams_Frame;
 
    procedure C_Heap_Values_Counted (C : in out Context) is
-      N : U32;
-      H : constant C_Heaps.Row_Access := C_Heaps.Get (C, N);
-      S : C_Stream;
+      N, NR  : U32;
+      H      : constant C_Heaps.Row_Access := C_Heaps.Get (C, N);
+      R      : constant Records.Row_Access := Records.Get (C, NR);
+      Wanted : U64;
    begin
       for I in 0 .. Last (N) loop
-         S := Read_C_Stream (Text (C, H (I).Stream));
-         if S.Framed and then U64 (S.Oids) + 4 * U64 (S.Eights) /= U64 (H (I).Values_Count) then
-            Fail (C, T_C_Heap, U32 (I), H (I).Values_Count'Image & " values where its items tagged 0xfd and eight-byte ids call for"
-                  & U64'Image (U64 (S.Oids) + 4 * U64 (S.Eights)));
+         Wanted := 0;
+         for J in 1 .. H (I).Records_Count loop
+            declare
+               X : constant Record_Row := R (Row_Index (H (I).Records_First + J - 1));
+            begin
+               if Has (X.Form, Bare_Oid) then
+                  Wanted := Wanted + 1;
+               end if;
+               if X.Shape = Code (Number) and then X.Extent = 0 and then not Has (X.Form, Flag_Set)
+                 and then (for some Id of Four_Value_Ids => Id = X.Id)
+               then
+                  Wanted := Wanted + 4;
+               end if;
+            end;
+         end loop;
+         if Wanted /= U64 (H (I).Values_Count) then
+            Fail (C, T_C_Heap, U32 (I), H (I).Values_Count'Image & " values where its records call for" & Wanted'Image);
          end if;
       end loop;
    end C_Heap_Values_Counted;
@@ -814,6 +726,7 @@ package body Derived_Laws is
       R  : constant Records.Row_Access := Records.Get (C, Nr);
       J  : U32;
    begin
+      Nr := Heap_End (C, Nr);
       for K in 0 .. Last (Nr) loop
          if R (K).Shape = Code (List)
            and then (R (K).Id = Ring_Value_List or else R (K).Id in Std_Num_Min_List .. Std_Num_Inc_List)
@@ -840,6 +753,7 @@ package body Derived_Laws is
       Lists : U32 := 0;
       Owned : U32 := 0;
    begin
+      Nr := Heap_End (C, Nr);
       for I in 0 .. Last (Nr) loop
          if R (I).Shape = Code (List) and then R (I).Id = Ring_Value_List then
             Lists := Lists + 1;
@@ -898,6 +812,7 @@ package body Derived_Laws is
       Files : U32 := 0;
       Owned : U32;
    begin
+      Nr := Heap_End (C, Nr);
       for I in 0 .. Last (Nr) loop
          if Is_Bytes_Attribute (R (I), Ole_Compound_File) then
             Files := Files + 1;
@@ -966,6 +881,7 @@ package body Derived_Laws is
       Owned    : U32;
       Count    : U64;
    begin
+      Nr := Heap_End (C, Nr);
       for I in 0 .. Last (Nr) loop
          if Is_Bytes_Attribute (R (I), Xcontrol_Variant) then
             Variants := Variants + 1;
@@ -999,6 +915,7 @@ package body Derived_Laws is
       Names : U32 := 0;
       Owned : U32;
    begin
+      Nr := Heap_End (C, Nr);
       for I in 0 .. Last (Nr) loop
          if Is_Bytes_Attribute (R (I), Dotnet_Type_Name) then
             Names := Names + 1;
@@ -1059,6 +976,7 @@ package body Derived_Laws is
       Menus : U32 := 0;
       Owned : U32;
    begin
+      Nr := Heap_End (C, Nr);
       for I in 0 .. Last (Nr) loop
          if Is_Opcode (R (I), Xnode_Terminal_Text) then
             Texts := Texts + 1;
@@ -1130,6 +1048,7 @@ package body Derived_Laws is
       Lists : U32 := 0;
       Owned : U32 := 0;
    begin
+      Nr := Heap_End (C, Nr);
       for I in 0 .. Last (Nr) loop
          if R (I).Shape = Code (List) and then R (I).Id = Plot_Image_List then
             Lists := Lists + 1;
@@ -1754,17 +1673,17 @@ package body Derived_Laws is
        Pins => S (Pins_Opaque_By_Tag), others => <>),
       (Name => S ("uncatalogued_records"),
        Statement => S ("the number of records whose id the catalogue lacks for its id space equals the pinned table"),
-       Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
+       Needs => Tables ([T_Record, T_Heap, T_Attribute]), Check => Uncatalogued_Records'Access, Key => Enum_Key,
        Key_Enum => S ("lw_id_space"),
        Pins => S ("ids_attribute=108817;ids_opcode=1055;ids_reference=59977;ids_list=4693575"), others => <>),
       (Name => S ("uncatalogued_record_ids"),
        Statement => S ("the number of distinct ids the catalogue lacks, by id space, equals the pinned table"),
-       Needs => Tables ([T_Record, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
+       Needs => Tables ([T_Record, T_Heap, T_Attribute]), Check => Uncatalogued_Record_Ids'Access,
        Finish => Uncatalogued_Record_Ids_Finish'Access, Key => Enum_Key, Key_Enum => S ("lw_id_space"),
        Pins => S ("ids_attribute=176;ids_opcode=13;ids_reference=37;ids_list=97"), others => <>),
       (Name => S ("colour_records_rgb"),
        Statement => S ("the colour records that are not 24-bit RGB values, by attribute id and high byte, equal the pinned table"),
-       Needs => Tables ([T_Record, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
+       Needs => Tables ([T_Record, T_Heap, T_Attribute]), Check => Colour_Records_Rgb'Access, Key => Hex_Key,
        Pins => S (Pins_Colour_Records_Rgb), others => <>)];
 
    function Object_Laws return Law_List is
@@ -1808,36 +1727,36 @@ package body Derived_Laws is
        Needs => Tables ([T_Object, T_Record, T_Attribute]), Check => Signal_Kind_Bits_Clear'Access, others => <>),
       (Name => S ("eight_byte_list_entries"),
        Statement => S ("every bytes record directly inside a list 0x1ea, 0x220, 0x221 or 0x222 holds eight bytes"),
-       Needs => Tables ([T_Record]), Check => Eight_Byte_List_Entries'Access, others => <>),
+       Needs => Tables ([T_Record, T_Heap]), Check => Eight_Byte_List_Entries'Access, others => <>),
       (Name => S ("ring_value_lists_in_rings"),
        Statement => S ("every list 0x1ea is a record of an enum or ring object of its own"),
-       Needs => Tables ([T_Record, T_Object]), Check => Ring_Value_Lists_In_Rings'Access, others => <>),
+       Needs => Tables ([T_Record, T_Heap, T_Object]), Check => Ring_Value_Lists_In_Rings'Access, others => <>),
       (Name => S ("ole_compound_files"),
        Statement => S ("every bytes record of attribute 0x117 is a compound file, its signature D0 CF 11 E0 A1 B1 1A E1 and a whole number of 512-byte sectors, and a record of a panel object of class 0xaf of its own; those of each length equal the pinned table"),
-       Needs => Tables ([T_Record, T_Object]), Check => Ole_Compound_Files'Access, Pins => S ("2560=2;3584=2"),
+       Needs => Tables ([T_Record, T_Heap, T_Object]), Check => Ole_Compound_Files'Access, Pins => S ("2560=2;3584=2"),
        others => <>),
       (Name => S ("xcontrol_variants"),
        Statement => S ("every bytes record of attribute 0x17c is a record of a panel object of class 0x102 of its own and begins as a flattened variant: a version word, a u32 count of types, that many types each led by a u16 length of at least 4, and a top-level list of one type, the last, as a u16 1 and a u16 count - 1; those of each type count equal the pinned table"),
-       Needs => Tables ([T_Record, T_Object]), Check => Xcontrol_Variants'Access,
+       Needs => Tables ([T_Record, T_Heap, T_Object]), Check => Xcontrol_Variants'Access,
        Pins => S ("4=1;5=2;6=2;7=2;8=1;10=2;11=1;15=2;22=2;35=3;45=1"), others => <>),
       (Name => S ("dotnet_type_names"),
        Statement => S ("every bytes record of attribute 0x23a is a record of a diagram object of class 0x112 of its own and is printable ASCII ended by one zero byte that holds ', Version=': an assembly-qualified .NET type name; their number equals the pinned table"),
-       Needs => Tables ([T_Record, T_Object]), Check => Dotnet_Type_Names'Access, Key => Hex_Key, Pins => S ("0x23a=195"),
+       Needs => Tables ([T_Record, T_Heap, T_Object]), Check => Dotnet_Type_Names'Access, Key => Hex_Key, Pins => S ("0x23a=195"),
        others => <>),
       (Name => S ("xnode_texts_and_menus"),
        Statement => S ("every bytes record of opcode 0x8c is a record of a diagram object of class 0x106 of its own and is printable ASCII; every bytes record of opcode 0xfa is a record of a panel object of class 0x68 of its own and holds at offset 24 the big-endian length 8 and the text 'Menu Bar'; their number by opcode equals the pinned table"),
-       Needs => Tables ([T_Record, T_Object]), Check => Xnode_Texts_And_Menus'Access, Key => Hex_Key,
+       Needs => Tables ([T_Record, T_Heap, T_Object]), Check => Xnode_Texts_And_Menus'Access, Key => Hex_Key,
        Pins => S ("0x8c=985;0xfa=31"), others => <>),
       (Name => S ("plot_image_lists"),
        Statement => S ("every list 0x242 is a record of a panel object of class 0x5e of its own, and each of its entries holds three records, 0x1f, 0x20 and 0x21 in that order, each a number or a bytes record under an opcode, none of them an object text; the bytes records of each id equal the pinned table"),
-       Needs => Tables ([T_Record, T_Object, T_Object_Text]), Check => Plot_Image_Lists'Access, Key => Hex_Key,
+       Needs => Tables ([T_Record, T_Heap, T_Object, T_Object_Text]), Check => Plot_Image_Lists'Access, Key => Hex_Key,
        Pins => S ("0x1f=4;0x20=2;0x21=2"), others => <>),
       (Name => S ("c_heap_streams_frame"),
-       Statement => S ("the stream of every c heap reads to its end as heap records whose items tagged 0xfd hold no oid and whose items tagged 0xf8 hold nothing, each scope it opens closed in it"),
-       Needs => Tables ([T_C_Heap]), Check => C_Heap_Streams_Frame'Access, others => <>),
+       Statement => S ("the stream of every c heap reads to its end as heap records, with no fault and each scope it opens closed in it, and every object and reference in it holds no oid: its tag is 0xfd or 0xf8 alone"),
+       Needs => Tables ([T_C_Heap, T_Record, T_Fault]), Check => C_Heap_Streams_Frame'Access, others => <>),
       (Name => S ("c_heap_values_counted"),
-       Statement => S ("a c heap holds one value per item tagged 0xfd and four per record of no value bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164"),
-       Needs => Tables ([T_C_Heap]), Check => C_Heap_Values_Counted'Access, others => <>),
+       Statement => S ("a c heap holds one value per object or reference whose tag 0xfd stands alone and four per number of no bytes whose id is 0x1f, 0x22, 0x23, 0x2d, 0x4a, 0x4c, 0x5f, 0x7a, 0x87, 0x8b, 0xd6, 0x10d, 0x129, 0x163 or 0x164"),
+       Needs => Tables ([T_C_Heap, T_Record]), Check => C_Heap_Values_Counted'Access, others => <>),
       (Name => S ("const_values_on_constants"),
        Statement => S ("a diagram object holds a constValue record only if it is a constant, and at most one"),
        Needs => Tables ([T_Object, T_Record, T_Attribute, T_Class]), Check => Const_Values_On_Constants'Access,

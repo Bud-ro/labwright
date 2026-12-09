@@ -383,14 +383,17 @@ typedef enum lw_record_shape {
   LW_RECORD_TOKEN         /* two bytes that open nothing. value: the first of them */
 } lw_record_shape;
 
-/* Bits of lw_record.form. All are clear in a record written the usual way. */
+/* Bits of lw_record.form. All are clear in a record of lw_heap written the usual way. */
 typedef enum lw_record_form {
   LW_FORM_LONG_LENGTH = 1,  /* a length is written in the next wider of its three forms than it needs */
   LW_FORM_WIDE_OID = 2,     /* the oid of an object or reference fits two bytes and is written in six */
   LW_FORM_UNCLOSED = 4,     /* the scope this record opens is never closed */
   LW_FORM_OPCODE = 8,       /* LW_RECORD_BYTES whose id is an opcode, not an attribute id */
   LW_FORM_FLAG_SET = 16,    /* LW_RECORD_NUMBER of no bytes that stands for 1, not 0 */
-  LW_FORM_SHORT_LIST = 32   /* LW_RECORD_LIST whose items share one tag byte */
+  LW_FORM_SHORT_LIST = 32,  /* LW_RECORD_LIST whose items share one tag byte */
+  LW_FORM_BARE_OID = 64,    /* an object or reference of lw_c_heap whose tag 0xfd has no oid after it; value: 0 */
+  LW_FORM_VOID_OID = 128    /* an object or reference of lw_c_heap with the tag 0xf8 in place of 0xfd and no oid
+                             * after it; value: 0 */
 } lw_record_form;
 
 /* One record of a heap. A heap is a stream of records; some open a scope that later records sit
@@ -1231,10 +1234,13 @@ typedef struct lw_text_record {
 
 /* A heap in the c encoding, a BDHc or FPHc section: a big-endian u32 counting the bytes after it,
  * a stream of records, a table of big-endian u16 values, and a big-endian u32 giving the table's
- * length in bytes. */
+ * length in bytes. The stream is read by the rules of lw_heap's records, except that an object or
+ * reference holds no oid (LW_FORM_BARE_OID, LW_FORM_VOID_OID). */
 typedef struct lw_c_heap {
   uint32_t section;       /* row of LW_T_SECTION */
-  lw_span stream;         /* classed, not interpreted: the records */
+  uint32_t records_first; /* rows of LW_T_RECORD: the records of the stream */
+  uint32_t records_count;
+  lw_span tail;           /* undecoded: what follows the last record of the stream the library could frame */
   uint32_t values_first;  /* rows of LW_T_WORD: the values of the table, in order */
   uint32_t values_count;
 } lw_c_heap;

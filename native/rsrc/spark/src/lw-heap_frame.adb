@@ -1,5 +1,4 @@
 with Lw.Octets;      use Lw.Octets;
-with Lw.Heap_Format; use Lw.Heap_Format;
 with Lw.Heap_Spec;
 with Lw.Heap_Frame_Lemmas;  use Lw.Heap_Frame_Lemmas;
 with Lw.Heap_Frame_State;   use Lw.Heap_Frame_State;
@@ -60,7 +59,13 @@ package body Lw.Heap_Frame is
    function Wide_Form (Wide : Boolean; Value : U32) return U8 is
      (With_Bit (0, Wide_Oid, Wide and then Value < Narrow_Limit))
    with Post => (if Wide or else Value < Narrow_Limit then Is_Wide (Value, Wide_Form'Result) = Wide)
-       and then Wide_Form'Result in 0 | Bit (Wide_Oid) and then not Has (Wide_Form'Result, Unclosed);
+       and then Wide_Form'Result in 0 | Bit (Wide_Oid) and then not Has (Wide_Form'Result, Unclosed)
+       and then Oid_Written (Wide_Form'Result) and then Oid_Tag_Of (Wide_Form'Result) = Oid_Tag;
+
+   function Unwritten_Form (Tag : U8) return U8 is (if Tag = Oid_Tag then Bit (Bare_Oid) else Bit (Void_Oid))
+   with Post => not Oid_Written (Unwritten_Form'Result)
+       and then (if Tag = Oid_Tag or else Tag = Void_Oid_Tag then Oid_Tag_Of (Unwritten_Form'Result) = Tag)
+       and then not Has (Unwritten_Form'Result, Unclosed);
 
    function Number_Value (Content : Byte_Array; At_Offset : Big; Width : Big) return U32 is
      (case Width is
@@ -165,12 +170,13 @@ package body Lw.Heap_Frame is
    end Frame_Counted;
 
    procedure Frame_Reference
-     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Rec : out Record_Row; Len : out Big; Result : out Outcome)
+     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Encoding : Stream_Encoding; Rec : out Record_Row;
+      Len : out Big; Result : out Outcome)
    with
      Pre  => Content'First = 0 and then P >= 0 and then P <= U32_Last and then Heads (Content, P, Id)
        and then Fits (Content'Length, P, List_Items_At)
        and then Content (P) = (Reference_First or (Content (P) and Page_Mask))
-       and then Content (P + List_Count_At) = Reference_Items and then Content (P + List_Tag_At) = Oid_Tag,
+       and then Content (P + List_Count_At) = Reference_Items and then Holds_Oid (Content (P + List_Tag_At), Encoding),
      Post => Rec.Shape = Code (Reference)
        and then (if not Result.Stopped then
                    Len = Spec.Oid_Record_Size (Rec, Reference_Oid_At) and then Fits (Content'Length, P, Len)
@@ -182,6 +188,12 @@ package body Lw.Heap_Frame is
    begin
       Rec := (Scope_End => End_Row, Id => Id, Shape => Code (Reference), Form => 0, Value => 0, Extent => 0);
       Len := 0;
+      if Encoding = C_Encoding then
+         Rec.Form := Unwritten_Form (Content (P + List_Tag_At));
+         Len := Reference_Oid_At;
+         Result := Going;
+         return;
+      end if;
       Read_Oid (Content, P + Reference_Oid_At, Value, Wide, Width, Result);
       if Result.Stopped then
          return;
@@ -256,8 +268,8 @@ package body Lw.Heap_Frame is
    end Short_Items;
 
    procedure Long_Items
-     (Content : Byte_Array; P, N : Big; Items : in out Item_Array; Item_Count : in out Length; Len : out Big;
-      Result : out Outcome)
+     (Content : Byte_Array; P, N : Big; Encoding : Stream_Encoding; Items : in out Item_Array;
+      Item_Count : in out Length; Len : out Big; Result : out Outcome)
    with
      Pre  => Content'First = 0 and then Items'First = 0 and then Item_Count <= Items'Length
        and then N in 0 .. Spec.Max_Items and then N <= Items'Length - Item_Count
@@ -288,7 +300,7 @@ package body Lw.Heap_Frame is
             return;
          end if;
          Tag := Content (Pos);
-         if Tag = Oid_Tag then
+         if Tag = Oid_Tag and then Encoding = C4_Encoding then
             Read_Oid (Content, Pos + 1, Value, Wide, Width, Result);
             if Result.Stopped then
                Item_Count := First;
@@ -331,12 +343,13 @@ package body Lw.Heap_Frame is
    end Long_Items;
 
    procedure Frame_Object
-     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Rec : out Record_Row; Len : out Big; Result : out Outcome)
+     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Encoding : Stream_Encoding; Rec : out Record_Row;
+      Len : out Big; Result : out Outcome)
    with
      Pre  => Content'First = 0 and then P >= 0 and then P <= U32_Last and then Fits (Content'Length, P, Object_Oid_At)
        and then Heads (Content, P, Id) and then Content (P) = (Open_First or (Content (P) and Page_Mask))
        and then Content (P + List_Count_At) = Object_Items and then Content (P + List_Tag_At) = Number_Tag
-       and then Content (P + Object_Oid_Tag_At) = Oid_Tag,
+       and then Holds_Oid (Content (P + Object_Oid_Tag_At), Encoding),
      Post => Rec.Shape = Code (Object)
        and then (if not Result.Stopped then
                    Fits (Content'Length, P, Len) and then Len = Spec.Oid_Record_Size (Rec, Object_Oid_At)
@@ -348,6 +361,13 @@ package body Lw.Heap_Frame is
    begin
       Rec := (Scope_End => End_Row, Id => Id, Shape => Code (Object), Form => 0, Value => 0, Extent => 0);
       Len := 0;
+      if Encoding = C_Encoding then
+         Rec.Form := Unwritten_Form (Content (P + Object_Oid_Tag_At));
+         Rec.Extent := U32 (Be16 (Content, P + Object_Class_At));
+         Len := Object_Oid_At;
+         Result := Going;
+         return;
+      end if;
       Read_Oid (Content, P + Object_Oid_At, Value, Wide, Width, Result);
       if Result.Stopped then
          return;
@@ -362,8 +382,8 @@ package body Lw.Heap_Frame is
    end Frame_Object;
 
    procedure Frame_Items
-     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Items : in out Item_Array; Item_Count : in out Length;
-      Rec : out Record_Row; Len : out Big; Result : out Outcome; State : in out Status)
+     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Encoding : Stream_Encoding; Items : in out Item_Array;
+      Item_Count : in out Length; Rec : out Record_Row; Len : out Big; Result : out Outcome; State : in out Status)
    with
      Pre  => Content'First = 0 and then Items'First = 0 and then Item_Count <= Items'Length and then P >= 0
        and then P <= U32_Last
@@ -411,7 +431,7 @@ package body Lw.Heap_Frame is
          pragma Assert (Fits (Content'Length, P, Len));
          return;
       end if;
-      Long_Items (Content, P, N, Items, Item_Count, Len, Result);
+      Long_Items (Content, P, N, Encoding, Items, Item_Count, Len, Result);
       if Result.Stopped then
          return;
       end if;
@@ -427,8 +447,8 @@ package body Lw.Heap_Frame is
    end Frame_Items;
 
    procedure Frame_List
-     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Items : in out Item_Array; Item_Count : in out Length;
-      Rec : out Record_Row; Len : out Big; Result : out Outcome; State : in out Status)
+     (Content : Byte_Array; P : Big; Id : U16; End_Row : U32; Encoding : Stream_Encoding; Items : in out Item_Array;
+      Item_Count : in out Length; Rec : out Record_Row; Len : out Big; Result : out Outcome; State : in out Status)
    with
      Pre  => Content'First = 0 and then Items'First = 0 and then Item_Count <= Items'Length and then P >= 0
        and then P <= U32_Last
@@ -452,11 +472,11 @@ package body Lw.Heap_Frame is
    is
    begin
       if Content (P + List_Count_At) = Object_Items and then Content (P + List_Tag_At) = Number_Tag
-        and then P + Object_Oid_At <= Content'Length and then Content (P + Object_Oid_Tag_At) = Oid_Tag
+        and then P + Object_Oid_At <= Content'Length and then Holds_Oid (Content (P + Object_Oid_Tag_At), Encoding)
       then
-         Frame_Object (Content, P, Id, End_Row, Rec, Len, Result);
+         Frame_Object (Content, P, Id, End_Row, Encoding, Rec, Len, Result);
       else
-         Frame_Items (Content, P, Id, End_Row, Items, Item_Count, Rec, Len, Result, State);
+         Frame_Items (Content, P, Id, End_Row, Encoding, Items, Item_Count, Rec, Len, Result, State);
       end if;
    end Frame_List;
 
@@ -523,7 +543,8 @@ package body Lw.Heap_Frame is
    end Append;
 
    procedure Read_Record
-     (Content : Byte_Array; P : Big; End_Row : U32; Items : in out Item_Array; Item_Count : in out Length;
+     (Content : Byte_Array; P : Big; End_Row : U32; Encoding : Stream_Encoding; Items : in out Item_Array;
+      Item_Count : in out Length;
       Pool : in out Byte_Array; Pool_Len : in out Length; Rec : out Record_Row; Len : out Big; Is_Close : out Boolean;
       Result : out Outcome; State : in out Status)
    with
@@ -560,7 +581,7 @@ package body Lw.Heap_Frame is
       Rec := (Scope_End => End_Row, Id => Id, Shape => Code (Token), Form => 0, Value => U32 (Lead), Extent => 0);
       Len := Pair_Len;
       if Lead <= Plain_Last then
-         Listed := P + List_Items_At <= Content'Length and then Is_List_Tag (Content (P + List_Tag_At));
+         Listed := P + List_Items_At <= Content'Length and then Is_Listed (Content (P + List_Tag_At), Encoding);
          if Lead = Marker then
             Result := Stop (if Id_Low = Number_Tag then Heap_Marker else Heap_Unknown_Lead);
             return;
@@ -581,13 +602,13 @@ package body Lw.Heap_Frame is
             Frame_Number (Content, P, Id, End_Row, Clear_Nibble, Rec, Len, Result);
          elsif Lead >= Open_First and then Lead <= Open_Last then
             if Listed then
-               Frame_List (Content, P, Id, End_Row, Items, Item_Count, Rec, Len, Result, State);
+               Frame_List (Content, P, Id, End_Row, Encoding, Items, Item_Count, Rec, Len, Result, State);
             end if;
          elsif Lead >= Reference_First and then Lead <= Reference_Last then
             if Listed and then Content (P + List_Count_At) = Reference_Items
-              and then Content (P + List_Tag_At) = Oid_Tag
+              and then Holds_Oid (Content (P + List_Tag_At), Encoding)
             then
-               Frame_Reference (Content, P, Id, End_Row, Rec, Len, Result);
+               Frame_Reference (Content, P, Id, End_Row, Encoding, Rec, Len, Result);
             elsif Lead = Reference_Strict then
                Result :=
                  Stop
@@ -729,10 +750,10 @@ package body Lw.Heap_Frame is
    end Append_Step;
 
    procedure Advance_Frame
-     (Content : Byte_Array; First : Big; Records : in out Record_Array; Record_Count : in out Length;
-      Items : in out Item_Array; Item_Count : in out Length; Pool : in out Byte_Array; Pool_Len : in out Length;
-      Scopes : in out U32_Array; Scope_Count : in out Length; P : in out Big; Result : out Outcome;
-      State : in out Status)
+     (Content : Byte_Array; Encoding : Stream_Encoding; First : Big; Records : in out Record_Array;
+      Record_Count : in out Length; Items : in out Item_Array; Item_Count : in out Length; Pool : in out Byte_Array;
+      Pool_Len : in out Length; Scopes : in out U32_Array; Scope_Count : in out Length; P : in out Big;
+      Result : out Outcome; State : in out Status)
    with
      Pre  => Content'First = 0 and then Records'First = 0 and then Items'First = 0 and then Pool'First = 0
        and then Scopes'First = 0 and then State = Ok and then P < Content'Length
@@ -765,7 +786,8 @@ package body Lw.Heap_Frame is
          return;
       end if;
       Read_Record
-        (Content, P, U32 (Record_Count) + 1, Items, Item_Count, Pool, Pool_Len, Rec, Len, Is_Close, Result, State);
+        (Content, P, U32 (Record_Count) + 1, Encoding, Items, Item_Count, Pool, Pool_Len, Rec, Len, Is_Close, Result,
+         State);
       if State /= Ok then
          return;
       end if;
@@ -784,10 +806,11 @@ package body Lw.Heap_Frame is
    end Advance_Frame;
 
    procedure Frame
-     (Content : Byte_Array; Section, Heap_Index : U32; Records : in out Record_Array; Record_Count : in out Length;
-      Items : in out Item_Array; Item_Count : in out Length; Pool : in out Byte_Array; Pool_Len : in out Length;
-      Deviations : in out Deviation_Array; Deviation_Count : in out Length; Scopes : in out U32_Array;
-      Heap : out Heap_Row; Fault : out Fault_Row; Faulted : out Boolean; State : in out Status)
+     (Content : Byte_Array; Encoding : Stream_Encoding; Section, Heap_Index : U32; Records : in out Record_Array;
+      Record_Count : in out Length; Items : in out Item_Array; Item_Count : in out Length; Pool : in out Byte_Array;
+      Pool_Len : in out Length; Deviations : in out Deviation_Array; Deviation_Count : in out Length;
+      Scopes : in out U32_Array; Heap : out Heap_Row; Fault : out Fault_Row; Faulted : out Boolean;
+      State : in out Status)
    is
       First       : constant Length := Record_Count;
       Dev_Start   : constant Length := Deviation_Count;
@@ -838,8 +861,8 @@ package body Lw.Heap_Frame is
          P0 := Pool;
          PL0 := Pool_Len;
          Advance_Frame
-           (Content, First, Records, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, P, Result,
-            State);
+           (Content, Encoding, First, Records, Record_Count, Items, Item_Count, Pool, Pool_Len, Scopes, Scope_Count, P,
+            Result, State);
          exit when State /= Ok;
          Length_Pool (Has_Len, Dev, P0, Pool, PL0, Content);
          exit when Result.Stopped;
@@ -893,6 +916,7 @@ package body Lw.Heap_Frame is
            (Records, First, Record_Count, Items, Pool, Deviation_Count > Dev_Start,
             (if Deviation_Count > Dev_Start then Deviations (Dev_Start).Content else Empty), Heap.Tail, Content, 0,
             Content'Length));
+      pragma Assert (Pool_Len >= PL_In and then (for all X in 0 .. PL_In - 1 => Pool (X) = Pool_In (X)));
    end Frame;
 
 end Lw.Heap_Frame;

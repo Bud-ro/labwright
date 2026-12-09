@@ -48,21 +48,25 @@ is
    procedure Encode_Body
      (S_Row : Section_Row; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
       Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
-      Base : Big; Target : in out Byte_Array; Marks : in out Extent_Array; S : in out Sink)
+      Records : Record_Array; Items : Item_Array; Scopes : in out U32_Array; Base : Big; Target : in out Byte_Array;
+      Marks : in out Extent_Array; S : in out Sink)
    with
      Pre  => Pool'First = 0 and then Words'First = 0 and then Texts'First = 0 and then Store'First = 0
        and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0 and then Pools'First = 0
-       and then Target'First = 0 and then Sound (S, Marks),
+       and then Records'First = 0 and then Items'First = 0 and then Scopes'First = 0 and then Target'First = 0
+       and then Sound (S, Marks),
      Post => Sound (S, Marks) and then S.Writing = S'Old.Writing and then S.Recording = S'Old.Recording;
 
    procedure Extents
      (Sections : Section_Array; Pool : Byte_Array; Words : Word_Array; Texts : Text_Array; Store : Byte_Array;
       Where : Region_Map; Types : Type_Array; Deviations : Deviation_Array; Type_Dev : U32_Array; Pools : Pool_Array;
-      Sec_At : in out U32_Array; Marks : in out Extent_Array; Count : in out Big; Ok : out Boolean)
+      Records : Record_Array; Items : Item_Array; Scopes : in out U32_Array; Sec_At : in out U32_Array;
+      Marks : in out Extent_Array; Count : in out Big; Ok : out Boolean)
    with
      Pre  => Sections'First = 0 and then Pool'First = 0 and then Words'First = 0 and then Texts'First = 0
        and then Store'First = 0 and then Types'First = 0 and then Deviations'First = 0 and then Type_Dev'First = 0
-       and then Pools'First = 0 and then Sec_At'First = 0 and then Marks'First = 0
+       and then Pools'First = 0 and then Records'First = 0 and then Items'First = 0 and then Scopes'First = 0
+       and then Sec_At'First = 0 and then Marks'First = 0
        and then Count in 0 .. Marks'Length,
      Post => Count in 0 .. Marks'Length;
 

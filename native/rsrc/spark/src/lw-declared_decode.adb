@@ -244,7 +244,8 @@ package body Lw.Declared_Decode is
       if Result /= Decoded then
          return;
       end if;
-      Set_Span_Field (Image, T_C_Heap, C_Heap_Slot (F_Stream), (First => U32 (Lo + Word), Len => U32 (Stream_Len)));
+      Set_Span_Field (Image, T_C_Heap, C_Heap_Slot (F_Tail), (First => U32 (Lo + Word), Len => U32 (Stream_Len)));
+      Set_Rows (Image, T_C_Heap, C_Heap_Slot (F_Records), 0, 0);
       Set_Rows (Image, T_C_Heap, C_Heap_Slot (F_Values), Words_0, F.Words - Words_0);
       Push (Store, Where, T_C_Heap, Image, Row, Result);
    end C_Heap;

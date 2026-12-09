@@ -38,8 +38,9 @@ package body Lw.Edit_Order is
    procedure Check
      (Sections : Section_Array; Deviations : Deviation_Array; Type_Rows : Type_Array; Word_Rows : Word_Array;
       Text_Rows : Text_Array; Pools : Pool_Array; Maps : Map_Array; Entry_Rows : Entry_Array;
-      Heap_Types : Heap_Types_Array; Pool, Store : Byte_Array; Where : Region_Map; Owned : in out Byte_Array;
-      Type_Dev : in out U32_Array; Earlier : Boolean; Earlier_Why : Refusal; Refused : out Boolean; Why : out Refusal)
+      Heap_Types : Heap_Types_Array; Pool, Store : Byte_Array; Where : Region_Map; Records : Record_Array;
+      Items : Item_Array; Scopes : in out U32_Array; Owned : in out Byte_Array; Type_Dev : in out U32_Array;
+      Earlier : Boolean; Earlier_Why : Refusal; Refused : out Boolean; Why : out Refusal)
    is
       Stage    : constant Phase := Phase_Of (Earlier_Why);
       Own_Row  : Big := -1;
@@ -91,8 +92,8 @@ package body Lw.Edit_Order is
                Heap_Types, 0, No_Bytes, No_Marks, Encoder);
          elsif Is_Stored_Head (Sections (R).Body_Table) then
             Lw.Declared.Encode_Body
-              (Sections (R), Pool, Word_Rows, Text_Rows, Store, Where, Type_Rows, Deviations, Type_Dev, Pools, 0, No_Bytes,
-               No_Marks, Encoder);
+              (Sections (R), Pool, Word_Rows, Text_Rows, Store, Where, Type_Rows, Deviations, Type_Dev, Pools, Records,
+               Items, Scopes, 0, No_Bytes, No_Marks, Encoder);
          end if;
          if not Encoder.Ok or else Encoder.Pos > U32_Last then
             Why := On_Section (R, Typed_Form);
