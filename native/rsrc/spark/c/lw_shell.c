@@ -1167,10 +1167,10 @@ static graph_ctx *ctx_build(const lw_doc *doc, const graph_in *in) {
   temps t = {0};
   graph_ctx *c = calloc(1, sizeof *c);
   void *facts = temp(&t, n, graph_scratch_size[GRAPH_FACTS]);
-  void *scopes = temp(&t, in->counts[LW_T_RECORD], graph_scratch_size[GRAPH_SCOPE]);
-  uint32_t *ref_rows = temp(&t, in->counts[LW_T_REFERENCE], sizeof *ref_rows), *order = temp(&t, n, sizeof *order),
-           *spare = temp(&t, n, sizeof *spare);
+  uint32_t *ref_rows = temp(&t, in->counts[LW_T_REFERENCE], sizeof *ref_rows), *order = temp(&t, n, sizeof *order);
   uint64_t *keys = temp(&t, n, sizeof *keys);
+  void *scopes = temp(&t, in->counts[LW_T_RECORD], graph_scratch_size[GRAPH_SCOPE]);
+  uint32_t *spare = temp(&t, n, sizeof *spare);
   uint32_t state = 1;
   if (c && !t.failed)
     lw_spark_graph_context(in->counts, in->rows[LW_T_SECTION], in->rows[LW_T_HEAP], in->rows[LW_T_RECORD],
