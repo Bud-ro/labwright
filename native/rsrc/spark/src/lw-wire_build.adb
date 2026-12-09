@@ -250,7 +250,7 @@ package body Lw.Wire_Build is
      (Records : Record_Array; Pool : Byte_Array; Objects : Object_Row_Array; Facts : Facts_Array; Ref_Rows : U32_Array;
       References : Reference_Row_Array; Key : U64_Array; Order, Attach_Of : U32_Array; Predates : Boolean;
       Slots : Slot_Array; R : Big; Wires : in out Wire_Row_Array; Ends : in out Wire_End_Row_Array;
-      Paths : in out Path_Array; Nodes : in out Path_Node_Array; S : in out Wire_State)
+      Paths : in out Path_Array; Nodes : in out Path_Node_Array; S : in out Wire_State; E : in out Lw.Wire_Fit.Ends)
    with
      Pre  => Records'First = 0 and then Pool'First = 0 and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Attach_Of'First = 0 and then Attached (Pool, Objects, Facts, Attach_Of) and then Linked (Objects, Facts, Ref_Rows, References, Key, Order)
        and then Has_Row (Objects, R) and then Slots'First = 0 and then Slots'Length = Objects'Length
@@ -265,7 +265,6 @@ package body Lw.Wire_Build is
          Net_Reserved0 => 0, Net_Reserved1 => 0, Net_Reserved2 => 0, Net_Flags => 0, Source => None,
          Ends_First => U32 (S.Ends), Ends_Count => 0, Segments_First => 0, Segments_Count => 0);
       P     : Path := Blank_Path;
-      E     : Lw.Wire_Fit.Ends := Blank_Ends;
       Buf   : Word_Buffer;
       T     : Table_Place;
       Kind  : U32;
@@ -273,6 +272,14 @@ package body Lw.Wire_Build is
       Dims  : U32;
       Two_Decoded : Boolean;
    begin
+      for I in 0 .. E.N - 1 loop
+         E.Rows (I) := No_Row;
+         E.Rect (I) := No_Rect;
+         E.Point (I) := No_Point;
+         E.Alt (I) := No_Point;
+         E.Strip (I) := No_Point;
+         E.Anchor (I) := No_Rect;
+      end loop;
       if Facts (R).Signal_Kind.Known then
          Kind := Facts (R).Signal_Kind.Value;
          Row.Type_Code := U8 (Kind and Type_Mask);
@@ -322,6 +329,7 @@ package body Lw.Wire_Build is
       Slots : Slot_Array; Wires : in out Wire_Row_Array; Ends : in out Wire_End_Row_Array; Paths : in out Path_Array;
       Nodes : in out Path_Node_Array; Wire_Of : in out U32_Array; S : out Wire_State)
    is
+      E : Lw.Wire_Fit.Ends := Blank_Ends;
    begin
       S := (Wires => 0, Ends => 0, Nodes => 0, Failed => False);
       for R in Objects'Range loop
@@ -335,7 +343,7 @@ package body Lw.Wire_Build is
             Wire_Of (R) := U32 (S.Wires);
             One_Wire
               (Records, Pool, Objects, Facts, Ref_Rows, References, Key, Order, Attach_Of, Predates, Slots, R, Wires,
-               Ends, Paths, Nodes, S);
+               Ends, Paths, Nodes, S, E);
             exit when S.Failed;
          end if;
       end loop;
