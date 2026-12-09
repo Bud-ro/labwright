@@ -3,7 +3,6 @@ with Lw.Container;  use Lw.Container;
 with Lw.Cursor;     use Lw.Cursor;
 with Lw.Heap_Write;
 with Lw.Heap_Format; use Lw.Heap_Format;
-with Lw.Sorting;
 with Lw.Type_Write; use Lw.Type_Write;
 with Lw.Typed;
 with Lw.Container_Layout;
@@ -819,9 +818,7 @@ package body Lw.Emit is
       end if;
       if not Fine then
          State := Invalid;
-         return;
       end if;
-      Sorting.Sort_Extents (Marks, Mark_Count);
    end Extents;
 
 end Lw.Emit;
