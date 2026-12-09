@@ -29,17 +29,24 @@ package body Lw.Type_Write is
    end Put32;
 
    procedure Put_Span (Target : in out Byte_Array; S : in out Sink; Pool : Byte_Array; From : Span) is
+      Len  : constant Big := Big (From.Len);
+      Stop : Big;
+      Last : Big;
    begin
-      if not Fits (Pool'Length, Big (From.First), Big (From.Len)) then
+      if not Fits (Pool'Length, Big (From.First), Len) then
          S.Ok := False;
          return;
       end if;
-      for I in 0 .. Big (From.Len) - 1 loop
-         pragma Loop_Invariant (S.Pos in 0 .. Pos_Cap and then S.Mark_Count = S'Loop_Entry.Mark_Count
-                                and then S.Recording = S'Loop_Entry.Recording
-                                and then S.Writing = S'Loop_Entry.Writing);
-         Put (Target, S, Pool (Big (From.First) + I));
-      end loop;
+      Stop := Big'Min (S.Pos + Len, Pos_Cap);
+      Last := Big'Min (Stop, Target'Length);
+      if S.Writing and then Last > S.Pos then
+         Target (Target'First + S.Pos .. Target'First + Last - 1) :=
+           Pool (Big (From.First) .. Big (From.First) + Last - S.Pos - 1);
+      end if;
+      if S.Pos + Len > Pos_Cap then
+         S.Ok := False;
+      end if;
+      S.Pos := Stop;
    end Put_Span;
 
    procedure Mark
