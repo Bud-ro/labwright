@@ -1,3 +1,5 @@
+with Lw.Code_Pages;
+
 package Lw.Imports with
   Always_Terminates
 is
@@ -9,11 +11,9 @@ is
      Global        => null,
      Pre           => Fits (Source'Length, From, Count);
 
-   procedure Inflate (Source : Byte_Array; Source_Len : Big; Into : out Byte_Array; Into_Len : Big; Ok : out U32) with
+   Code_Page_Table : constant Lw.Code_Pages.Page_Table with
      Import,
      Convention    => C,
-     External_Name => "lw_shell_inflate",
-     Global        => null,
-     Pre           => Source'Length = Source_Len and then Into'Length = Into_Len;
+     External_Name => "lw_spark_code_page_table";
 
 end Lw.Imports;

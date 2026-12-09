@@ -1449,7 +1449,7 @@ enum LwTable {
   paneSlots(LwLayer.derived, 8),
   summaries(LwLayer.derived, 48),
   utf8Texts(LwLayer.derived, 16),
-  coverages(LwLayer.derived, 16),
+  coverages(LwLayer.derived, 12),
   objectTexts(LwLayer.derived, 16),
   labels(LwLayer.derived, 24),
   textRuns(LwLayer.derived, 8),
@@ -10648,24 +10648,22 @@ final class LwCoverageRows extends LwRows {
   LwCoverageRows._(RsrcDocument? document, _Rows rows)
     : _u32 = _u32Of(rows.bytes),
       super(document, rows.bytes, rows.bytes.lengthInBytes ~/ rowSize, rows.address);
-  static const int rowSize = 16;
+  static const int rowSize = 12;
   final Uint32List _u32;
   @override
   LwTable get tableId => LwTable.coverages;
   @override
-  List<String> get fieldNames => const ['section', 'bytes', 'undecoded', 'classed'];
+  List<String> get fieldNames => const ['section', 'bytes', 'undecoded'];
   LwCoverage operator [](int i) => LwCoverage._((this, i));
-  int section(int i) => _u32[i * 4];
-  int bytes(int i) => _u32[i * 4 + 1];
-  int undecoded(int i) => _u32[i * 4 + 2];
-  int classed(int i) => _u32[i * 4 + 3];
+  int section(int i) => _u32[i * 3];
+  int bytes(int i) => _u32[i * 3 + 1];
+  int undecoded(int i) => _u32[i * 3 + 2];
   @override
   Object? field(int i, int f) => switch (f) {
     0 => section(i),
     1 => bytes(i),
     2 => undecoded(i),
-    3 => classed(i),
-    _ => throw RangeError.range(f, 0, 3, 'f'),
+    _ => throw RangeError.range(f, 0, 2, 'f'),
   };
 }
 
@@ -10686,9 +10684,6 @@ extension type const LwCoverage._((LwCoverageRows, int) _r) {
 
   /// How many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE.
   int get undecoded => _r.$1.undecoded(_r.$2);
-
-  /// How many of those it classes without interpreting: fields of type LW_CLASSED, and the bytes of LW_RECORD_BYTES records whose attribute is of kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER.
-  int get classed => _r.$1.classed(_r.$2);
 }
 
 /// The texts objects carry besides their label.

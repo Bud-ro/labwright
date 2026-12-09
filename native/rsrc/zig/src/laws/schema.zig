@@ -74,7 +74,7 @@ fn coveragePerSection(ctx: *Ctx) void {
     if (v.len != s.len) ctx.fail(.coverage, law.none, "{d} rows for {d} sections", .{ v.len, s.len });
     for (v, 0..) |x, i| {
         if (x.section != i) ctx.fail(.coverage, @intCast(i), "names section {d}", .{x.section});
-        if (@as(u64, x.undecoded) + x.classed > x.bytes) ctx.fail(.coverage, @intCast(i), "{d} undecoded and {d} classed of {d} bytes", .{ x.undecoded, x.classed, x.bytes });
+        if (x.undecoded > x.bytes) ctx.fail(.coverage, @intCast(i), "{d} undecoded of {d} bytes", .{ x.undecoded, x.bytes });
     }
 }
 
@@ -85,10 +85,89 @@ fn undecodedByTag(ctx: *Ctx) void {
     }
 }
 
+const Reach = [Table.count]bool;
+
+fn reachesClassed() Reach {
+    var reach: Reach = @splat(false);
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (0..Table.count) |t| {
+            if (reach[t]) continue;
+            const info = rows.lw_describe(@intCast(t)) orelse continue;
+            for (info.fields[0..info.field_count]) |f| {
+                if (f.type == law.c.LW_CLASSED or (f.type == law.c.LW_ROWS and f.refers < Table.count and reach[f.refers])) {
+                    reach[t] = true;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+    return reach;
+}
+
+fn storedClassed(doc: *const law.Doc, reach: *const Reach, table: u16, row: u32, depth: u32) u64 {
+    if (table >= Table.count or !reach[table] or table == Table.file.id() or depth > Table.count) return 0;
+    const info = rows.lw_describe(table) orelse return 0;
+    var n: u32 = 0;
+    const base: [*]const u8 = @ptrCast(law.abi.lw_rows(doc, table, &n) orelse return 0);
+    if (row >= n) return 0;
+    const at = base[@as(usize, row) * info.row_size ..][0..info.row_size];
+    var sum: u64 = 0;
+    for (info.fields[0..info.field_count]) |f| {
+        if (f.type != law.c.LW_CLASSED and f.type != law.c.LW_ROWS) continue;
+        const pair = std.mem.bytesToValue(rows.Span, at[f.offset..][0..@sizeOf(rows.Span)]);
+        if (f.type == law.c.LW_CLASSED) {
+            sum += pair.len;
+        } else for (0..pair.len) |k| sum += storedClassed(doc, reach, f.refers, pair.at + @as(u32, @intCast(k)), depth + 1);
+    }
+    return sum;
+}
+
+fn recordClassed(doc: *const law.Doc, heap: u32) u64 {
+    const heaps = law.rowsUntracked(doc, .heap);
+    if (heap >= heaps.len) return 0;
+    const records = law.rowsUntracked(doc, .record);
+    const attributes = law.catalogue(.attribute);
+    const h = heaps[heap];
+    const stop: usize = @intCast(@min(@as(u64, h.records_first) + h.records_count, records.len));
+    var sum: u64 = 0;
+    for (records[@min(h.records_first, stop)..stop]) |r| {
+        if (r.shape != law.c.LW_RECORD_BYTES) continue;
+        const at = law.attribute_row[law.idSpace(r)][r.id];
+        if (at == law.no_row) continue;
+        const kind = attributes[at].value;
+        if (kind == law.c.LW_VALUE_UNKNOWN or kind == law.c.LW_VALUE_NUMBER) sum += r.extent;
+    }
+    return sum;
+}
+
+fn sectionClassed(doc: *const law.Doc, reach: *const Reach, i: u32, s: rows.Section, x: rows.Coverage) u64 {
+    const found = if (s.body_table == Table.file.id())
+        innerClassed(doc, reach, i)
+    else
+        storedClassed(doc, reach, s.body_table, s.body, 0) + if (s.body_table == Table.heap.id()) recordClassed(doc, s.body) else 0;
+    return @min(found, x.bytes - x.undecoded);
+}
+
+fn innerClassed(doc: *const law.Doc, reach: *const Reach, section: u32) u64 {
+    const inner = law.open(doc, section) orelse return 0;
+    const s = law.rowsUntracked(inner, .section);
+    var sum: u64 = 0;
+    for (law.rowsUntracked(inner, .coverage)) |x| {
+        if (x.section < s.len) sum += sectionClassed(inner, reach, x.section, s[x.section], x);
+    }
+    return sum;
+}
+
 fn classedByTag(ctx: *Ctx) void {
+    const reach = reachesClassed();
     const s = ctx.rows(.section);
     for (ctx.rows(.coverage)) |x| {
-        if (x.classed != 0 and x.section < s.len) ctx.count(s[x.section].tag, x.classed);
+        if (x.section >= s.len) continue;
+        const classed = sectionClassed(ctx.doc.?, &reach, x.section, s[x.section], x);
+        if (classed != 0) ctx.count(s[x.section].tag, classed);
     }
 }
 
@@ -261,7 +340,7 @@ pub const laws = [_]law.Law{
     .{ .name = "derived_runs_ascend", .statement = "the runs one field of a derived table owns ascend and do not overlap", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedRunsAscend },
     .{ .name = "stored_enum_fields_named", .statement = "every stored field that holds an enumeration holds one of its values", .needs = &.{.section}, .reads_layer = .stored, .check = storedEnumFieldsNamed },
     .{ .name = "derived_enum_fields_named", .statement = "every derived field that holds an enumeration holds one of its values", .needs = &.{ .object, .node }, .reads_layer = .derived, .check = derivedEnumFieldsNamed },
-    .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded and classed bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
+    .{ .name = "coverage_per_section", .statement = "coverage has one row per section, in order, and no section has more undecoded bytes than bytes", .needs = &.{ .coverage, .section }, .check = coveragePerSection },
     .{ .name = "undecoded_by_tag", .statement = "the number of undecoded bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = undecodedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHP", .count = 2087604 },
         .{ .key = "BDHb", .count = 12095 },
@@ -293,7 +372,7 @@ pub const laws = [_]law.Law{
         .{ .key = "VITS", .count = 54 },
         .{ .key = "WEMF", .count = 446 },
     } },
-    .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .check = classedByTag, .key = .fourcc, .pins = &.{
+    .{ .name = "classed_by_tag", .statement = "the number of classed bytes of each tag equals the pinned table", .needs = &.{ .coverage, .section }, .reads_layer = .stored, .check = classedByTag, .key = .fourcc, .pins = &.{
         .{ .key = "BDHb", .count = 272570 },
         .{ .key = "BDHc", .count = 716249 },
         .{ .key = "BDPW", .count = 442080 },

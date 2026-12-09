@@ -397,8 +397,7 @@
 #define coverage_FIELDS(F, N, R, E, P) \
   F(lw_coverage, section, LW_ROW, 0, LW_T_SECTION, "the section") \
   F(lw_coverage, bytes, LW_U32, 0, LW_NO_TABLE, "the length of its body, inflated") \
-  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE") \
-  F(lw_coverage, classed, LW_U32, 0, LW_NO_TABLE, "how many of those it classes without interpreting: fields of type LW_CLASSED, and the bytes of LW_RECORD_BYTES records whose attribute is of kind LW_VALUE_UNKNOWN or LW_VALUE_NUMBER")
+  F(lw_coverage, undecoded, LW_U32, 0, LW_NO_TABLE, "how many of those the library stores without understanding: fields of type LW_UNDECODED, and the bytes of LW_RECORD_BYTES records whose id has no row of LW_T_ATTRIBUTE")
 
 #define object_text_FIELDS(F, N, R, E, P) \
   F(lw_object_text, object, LW_ROW, 0, LW_T_OBJECT, "the object the text belongs to, after the rules that hand a text to the object it describes") \
@@ -938,7 +937,7 @@ TABLE(type_member, lw_type_member, 4)
 TABLE(pane_slot, lw_pane_slot, 8)
 TABLE(summary, lw_summary, 48)
 TABLE(utf8_text, lw_utf8_text, 16)
-TABLE(coverage, lw_coverage, 16)
+TABLE(coverage, lw_coverage, 12)
 TABLE(object_text, lw_object_text, 16)
 TABLE(label, lw_label, 24)
 TABLE(text_run, lw_text_run, 8)

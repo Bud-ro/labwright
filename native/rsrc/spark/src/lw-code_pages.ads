@@ -1,3 +1,5 @@
+with System;
+
 package Lw.Code_Pages with
   Pure,
   Always_Terminates
@@ -43,20 +45,13 @@ is
               when 11_213 => 16#2_7607#,
               when others => 0));
 
-   type Page_Words is array (Index range <>) of U16;
+   Table_Digest : constant String := "5b78fd94b2ab106fb3cdbd4c3c7f3218448f7c55fd7a40993c8ba771b3a424c2";
+
+   type Page_Words is array (Index range <>) of U16 with
+     Component_Size => 16, Scalar_Storage_Order => System.Low_Order_First;
 
    subtype Page_Table is Page_Words (0 .. Word_Count - 1);
 
    function Whole (Table : Page_Words) return Boolean is (Table'First = 0 and then Table'Length = Word_Count);
-
-   Stream_Len : constant := 52_453;
-
-   Planes_Len : constant := 2 * Word_Count;
-
-   procedure Decode (Into : out Byte_Array; Ok : out Boolean) with
-     Pre => Into'First = 0 and then Into'Length = Stream_Len;
-
-   procedure Unplane (Planes : Byte_Array; Into : out Page_Table) with
-     Pre => Planes'First = 0 and then Planes'Length = Planes_Len;
 
 end Lw.Code_Pages;

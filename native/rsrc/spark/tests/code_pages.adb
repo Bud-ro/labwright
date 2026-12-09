@@ -1,18 +1,17 @@
+with Ada.Streams;   use Ada.Streams;
 with Ada.Text_IO;   use Ada.Text_IO;
+with GNAT.SHA256;
 with Lw;            use Lw;
 with Lw.Encodings;  use Lw.Encodings;
 with Lw.Utf8;       use Lw.Utf8;
 with Lw.Code_Pages; use Lw.Code_Pages;
-with Lw.Text_Calls;
+with Lw.Imports;
 
 procedure Code_Pages is
 
    Failures : Natural := 0;
    Checks   : Natural := 0;
-   Stream   : Lw.Text_Calls.Code_Page_Stream;
-   Planes   : Lw.Text_Calls.Code_Page_Planes;
-   Table    : Page_Table;
-   State    : U32;
+   Table    : Page_Table renames Lw.Imports.Code_Page_Table;
 
    type Octets is array (Positive range <>) of U8;
 
@@ -38,11 +37,22 @@ procedure Code_Pages is
       end if;
    end Expect;
 
+   procedure Expect_Digest is
+      Bytes : Stream_Element_Array (0 .. 2 * Word_Count - 1);
+   begin
+      for K in Table'Range loop
+         Bytes (Stream_Element_Offset (2 * K)) := Stream_Element (Table (K) mod U8_Modulus);
+         Bytes (Stream_Element_Offset (2 * K + 1)) := Stream_Element (Table (K) / U8_Modulus);
+      end loop;
+      Checks := Checks + 1;
+      if GNAT.SHA256.Digest (Bytes) /= Table_Digest then
+         Failures := Failures + 1;
+         Put_Line ("FAIL the code page table is not the one of Lw.Code_Pages.Table_Digest");
+      end if;
+   end Expect_Digest;
+
 begin
-   Lw.Text_Calls.Code_Pages (Stream, Planes, Table, State);
-   if State /= 0 then
-      raise Program_Error;
-   end if;
+   Expect_Digest;
    Expect (Shift_Jis, [16#95#, 16#b6#, 16#8e#, 16#9a#, 16#97#, 16#f1#],
            [16#e6#, 16#96#, 16#87#, 16#e5#, 16#ad#, 16#97#, 16#e5#, 16#88#, 16#97#], False, "Shift-JIS kanji");
    Expect (Shift_Jis, [16#b1#, 16#b2#], [16#ef#, 16#bd#, 16#b1#, 16#ef#, 16#bd#, 16#b2#], False, "Shift-JIS halfwidth kana");

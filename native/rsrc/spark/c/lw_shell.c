@@ -224,13 +224,11 @@ extern void lw_spark_validate(uint64_t file_count, uint64_t inner_count, const l
                               uint8_t *heap_owned, uint8_t *opaque_owned, uint8_t *dev_dup, uint32_t *stack,
                               uint32_t *refused, lw_refusal *why);
 
-extern void lw_spark_code_page_sizes(uint32_t *sizes);
-extern void lw_spark_code_pages(uint8_t *stream, uint8_t *planes, uint16_t *table, uint32_t *state);
 extern void lw_spark_utf8_spans(lw_span *spans, uint64_t count, const uint8_t *pool, uint64_t pool_len, uint64_t *keys,
                                 uint32_t *order, uint64_t *kept, uint64_t *bound);
-extern void lw_spark_utf8_texts(const uint16_t *code_pages, const lw_span *spans, uint64_t kept, const uint8_t *pool,
-                                uint64_t pool_len, uint32_t encoding, lw_utf8_text *rows, uint8_t *extra,
-                                uint64_t extra_cap, uint64_t *extra_len, uint32_t *state);
+extern void lw_spark_utf8_texts(const lw_span *spans, uint64_t kept, const uint8_t *pool, uint64_t pool_len,
+                                uint32_t encoding, lw_utf8_text *rows, uint8_t *extra, uint64_t extra_cap,
+                                uint64_t *extra_len, uint32_t *state);
 extern void lw_spark_coverage(const lw_section *sections, uint64_t section_count, const lw_deviation *deviations,
                               uint64_t deviation_count, const lw_heap *heaps, uint64_t heap_count,
                               const lw_record *records, uint64_t record_count, const lw_item *items,
@@ -247,15 +245,6 @@ extern void lw_spark_coverage(const lw_section *sections, uint64_t section_count
 
 void lw_shell_crc32(const uint8_t *source, int64_t from, int64_t count, uint32_t *result) {
   *result = (uint32_t)libdeflate_crc32(0, source + from, (size_t)count);
-}
-
-void lw_shell_inflate(const uint8_t *source, int64_t source_len, uint8_t *into, int64_t into_len, uint32_t *ok) {
-  struct libdeflate_decompressor *inflater = libdeflate_alloc_decompressor();
-  size_t got = 0;
-  *ok = inflater && libdeflate_deflate_decompress(inflater, source, (size_t)source_len, into, (size_t)into_len, &got) ==
-                        LIBDEFLATE_SUCCESS &&
-        got == (size_t)into_len;
-  libdeflate_free_decompressor(inflater);
 }
 
 
@@ -1741,22 +1730,20 @@ static const lw_extent *extents_of(const lw_doc *doc, uint32_t *count) {
   return b->rows;
 }
 
-static void inner_coverage(const lw_doc *doc, uint32_t section, uint64_t sums[2]) {
+static uint64_t inner_coverage(const lw_doc *doc, uint32_t section) {
   lw_doc *inner = NULL;
   uint32_t n = 0;
-  sums[0] = sums[1] = 0;
-  if (lw_open(doc, section, &inner) != LW_OK) return;
+  uint64_t sum = 0;
+  if (lw_open(doc, section, &inner) != LW_OK) return 0;
   const lw_coverage *rows = lw_rows(inner, LW_T_COVERAGE, &n);
-  for (uint32_t k = 0; rows && k < n; k++) {
-    sums[0] += rows[k].undecoded;
-    sums[1] += rows[k].classed;
-  }
+  for (uint32_t k = 0; rows && k < n; k++) sum += rows[k].undecoded;
+  return sum;
 }
 
 static group *compute_coverage(const lw_doc *doc) {
   const uint32_t n = count_of(doc, LW_T_SECTION), h = count_of(doc, LW_T_HEAP), records = count_of(doc, LW_T_RECORD);
   uint32_t *w = malloc(((size_t)3 * n + h + records + count_of(doc, LW_T_TYPE) + 1) * sizeof *w);
-  uint64_t *inner = malloc((2 * (size_t)n + 1) * sizeof *inner);
+  uint64_t *inner = malloc(((size_t)n + 1) * sizeof *inner);
   lw_coverage *rows = malloc(((size_t)n + 1) * sizeof *rows);
   emit_ext e;
   memset(&e, 0, sizeof e);
@@ -1769,10 +1756,7 @@ static group *compute_coverage(const lw_doc *doc) {
     e.sizes_only = 1;
     if (external(doc, LW_EMIT_INFLATED, &e, scopes, type_dev, &sto) == LW_OK) {
       const lw_section *s = rows_of(doc, LW_T_SECTION);
-      for (uint32_t r = 0; r < n; r++) {
-        inner[2 * r] = inner[2 * r + 1] = 0;
-        if (s[r].body_table == LW_T_FILE) inner_coverage(doc, r, &inner[2 * r]);
-      }
+      for (uint32_t r = 0; r < n; r++) inner[r] = s[r].body_table == LW_T_FILE ? inner_coverage(doc, r) : 0;
       uint32_t attribute_count = 0;
       const lw_attribute *attributes = catalogue_of(LW_T_ATTRIBUTE, &attribute_count);
       lw_spark_coverage(s, n, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), rows_of(doc, LW_T_HEAP), h,
@@ -1821,30 +1805,7 @@ static uint64_t text_spans(const lw_doc *doc, lw_span *out) {
   return k;
 }
 
-enum { CODE_PAGE_STREAM, CODE_PAGE_PLANES, CODE_PAGE_WORDS, CODE_PAGE_SIZES };
-
-static once_flag code_page_once = ONCE_FLAG_INIT;
-static uint16_t *code_page_table;
-
-static void code_page_build(void) {
-  uint32_t size[CODE_PAGE_SIZES];
-  lw_spark_code_page_sizes(size);
-  uint8_t *stream = malloc(size[CODE_PAGE_STREAM]);
-  uint8_t *planes = malloc(size[CODE_PAGE_PLANES]);
-  uint16_t *table = malloc((size_t)size[CODE_PAGE_WORDS] * sizeof *table);
-  uint32_t state = 1;
-  if (stream && planes && table) lw_spark_code_pages(stream, planes, table, &state);
-  free(stream);
-  free(planes);
-  if (state == 0)
-    code_page_table = table;
-  else
-    free(table);
-}
-
 static group *compute_utf8(const lw_doc *doc) {
-  call_once(&code_page_once, code_page_build);
-  if (!code_page_table) return NULL;
   const uint64_t total = text_spans(doc, NULL);
   lw_span *spans = malloc(((size_t)total + 1) * sizeof *spans);
   uint64_t *keys = malloc(((size_t)total + 1) * sizeof *keys);
@@ -1859,7 +1820,7 @@ static group *compute_utf8(const lw_doc *doc) {
     rows = malloc(((size_t)kept + 1) * sizeof *rows);
     extra = malloc((size_t)bound + 1);
     if (rows && extra)
-      lw_spark_utf8_texts(code_page_table, spans, kept, pool_bytes(doc), pool_len(doc),
+      lw_spark_utf8_texts(spans, kept, pool_bytes(doc), pool_len(doc),
                           ns ? summary[0].text_encoding : LW_ENCODING_WINDOWS_1252, rows, extra, bound, &extra_len,
                           &state);
   }
