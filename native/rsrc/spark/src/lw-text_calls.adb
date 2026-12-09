@@ -16,25 +16,6 @@ package body Lw.Text_Calls is
    function Last_Of (Count : U64) return Big is (Big (Count) - 1) with
      Pre => Counted (Count);
 
-   procedure Code_Page_Sizes (Sizes : in out All_Words) is
-   begin
-      Sizes (Code_Page_Size'Pos (Stream_Size)) := Stream_Len;
-      Sizes (Code_Page_Size'Pos (Planes_Size)) := Planes_Len;
-      Sizes (Code_Page_Size'Pos (Table_Words)) := Word_Count;
-   end Code_Page_Sizes;
-
-   procedure Code_Pages
-     (Stream : out Code_Page_Stream; Planes : out Code_Page_Planes; Table : out Page_Table; State : out U32)
-   is
-      Decoded  : Boolean;
-      Inflated : U32;
-   begin
-      Decode (Stream, Decoded);
-      Lw.Imports.Inflate (Stream, Stream_Len, Planes, Planes_Len, Inflated);
-      Unplane (Planes, Table);
-      State := (if Decoded and then Inflated /= 0 then Valid_State else Invalid_State);
-   end Code_Pages;
-
    procedure Utf8_Spans
      (Spans : in out All_Spans; Count : U64; Pool : All_Bytes; Pool_Len : U64; Keys : in out All_Keys;
       Order : in out All_Words; Kept, Bound : out U64)
@@ -53,7 +34,7 @@ package body Lw.Text_Calls is
    end Utf8_Spans;
 
    procedure Utf8_Texts
-     (Table : Page_Table; Spans : All_Spans; Kept : U64; Pool : All_Bytes; Pool_Len : U64; Encoding : U32;
+     (Spans : All_Spans; Kept : U64; Pool : All_Bytes; Pool_Len : U64; Encoding : U32;
       Rows : in out All_Utf8_Texts; Extra : in out All_Bytes; Extra_Cap : U64; Extra_Len : out U64; State : out U32)
    is
       use type Lw.Encodings.Encoding;
@@ -68,7 +49,9 @@ package body Lw.Text_Calls is
       if not (Counted (Kept) and then Counted (Pool_Len) and then Counted (Extra_Cap)) then
          return;
       end if;
-      Build (Table, Spans, Big (Kept), Pool (0 .. Last_Of (Pool_Len)), E, Rows, Extra (0 .. Last_Of (Extra_Cap)), Used, Result);
+      Build
+        (Lw.Imports.Code_Page_Table, Spans, Big (Kept), Pool (0 .. Last_Of (Pool_Len)), E, Rows,
+         Extra (0 .. Last_Of (Extra_Cap)), Used, Result);
       Extra_Len := U64 (Used);
       State := (case Result is
                   when Built     => Valid_State,

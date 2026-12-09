@@ -8,12 +8,9 @@ with Lw.Table_Rows; use Lw.Table_Rows;
 with Lw.Encodings;
 with Lw.Heap_Format;
 with Lw.Utf8;
-with Lw.Code_Pages;
-with Lw.Text_Calls;
+with Lw.Imports;
 
 package body Text_Laws is
-
-   Code_Page_Words : Lw.Code_Pages.Page_Table;
 
    package Sections is new Rows_Of (Section_Row, T_Section);
    package Coverages is new Rows_Of (Coverage_Row, T_Coverage);
@@ -472,7 +469,7 @@ package body Text_Laws is
             Want   : constant Span := Within (Pool, Table (R).Utf8);
             Fell   : Boolean;
          begin
-            Lw.Utf8.Convert (Code_Page_Words, E, Pool, Source, Into, Used, Result);
+            Lw.Utf8.Convert (Lw.Imports.Code_Page_Table, E, Pool, Source, Into, Used, Result);
             Fell := Result = Lw.Utf8.Fell_Back;
             if Big (Want.Len) /= Used
               or else (for some K in 0 .. Used - 1 => Into (K) /= Pool (Big (Want.First) + K))
@@ -527,15 +524,4 @@ package body Text_Laws is
        Statement => S ("where the bytes decide the code page, at most one double-byte code page that reads the most texts finds telling pairs in them"),
        Needs => Tables ([T_Object]), Check => Encoding_Uncontested'Access, others => <>)];
 
-begin
-   declare
-      Stream : Lw.Text_Calls.Code_Page_Stream;
-      Planes : Lw.Text_Calls.Code_Page_Planes;
-      State  : U32;
-   begin
-      Lw.Text_Calls.Code_Pages (Stream, Planes, Code_Page_Words, State);
-      if State /= 0 then
-         raise Program_Error;
-      end if;
-   end;
 end Text_Laws;
