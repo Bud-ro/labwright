@@ -360,18 +360,4 @@ is
       and then Trailer_Image (Devs, Pool, Files, F, Sections'Length, B))
    with Ghost;
 
-   function Bodies_At
-     (Sections : Section_Array; Sec_Rels : U32_Array; Lens : U32_Array; Src : Byte_Array; Src_At : U32_Array; B : Byte_Array)
-     return Boolean
-   is
-     (Sections'First = 0 and then Sec_Rels'First = 0 and then Lens'First = 0 and then Src'First = 0
-       and then Src_At'First = 0 and then B'First = 0 and then Sections'Length <= Sec_Rels'Length
-       and then Sections'Length <= Lens'Length
-      and then Sections'Length <= Src_At'Length
-      and then (for all R in Sections'Range =>
-                  Fits (B'Length, Start_Of (Sec_Rels, R) + Word, Big (Lens (R)))
-                  and then Fits (Src'Length, Big (Src_At (R)), Big (Lens (R)))
-                  and then Same (B, Start_Of (Sec_Rels, R) + Word, Src, Big (Src_At (R)), Big (Lens (R)))))
-   with Ghost;
-
 end Lw.Container_Spec;

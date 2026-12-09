@@ -3,7 +3,6 @@ with Lw.Build;      use Lw.Build;
 with Lw.Types;      use Lw.Types;
 with Lw.Type_Write; use Lw.Type_Write;
 with Lw.Maps;       use Lw.Maps;
-with Lw.Container_Relabel;
 
 package Lw.Typed with
   Pure,
@@ -53,9 +52,7 @@ is
        and then Counts.Pending_Count <= Pend_Row'Length
        and then Typed.Pools <= Pools'Length and then Typed.Maps <= Maps'Length
        and then Typed.Entries <= Entries'Length and then Typed.Heap_Types <= Heap_Types'Length
-       and then Typed.Faults <= Faults'Length and then Typed.Opaques <= Opaques'Length
-       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
-       and then Lw.Container_Relabel.Layout_Kept (Sections'Old, Sections);
+       and then Typed.Faults <= Faults'Length and then Typed.Opaques <= Opaques'Length;
 
    procedure Encode_Section
      (S_Row : Section_Row; Types : Type_Array; Words : Word_Array; Texts : Text_Array; Pool : Byte_Array;

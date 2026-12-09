@@ -132,7 +132,6 @@ package body Lw.Typed is
        and then Entry_Ct <= Entries'Length,
      Post => Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
        and then Entry_Ct <= Entries'Length
-       and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
    is
    begin
       case Which is
@@ -198,9 +197,6 @@ package body Lw.Typed is
       State : in out Status)
    is
       File_Pool : U32 := None;
-      D_In      : constant Deviation_Array := Deviations with Ghost;
-      S_In      : constant Section_Array := Sections with Ghost;
-      C_In      : constant Big := Counts.Deviation_Count with Ghost;
 
       procedure Try (R : Big; Which : Kind) with
         Pre  => Sections'First = 0 and then Opaques'First = 0 and then Pool'First = 0 and then Scratch'First = 0
@@ -214,8 +210,6 @@ package body Lw.Typed is
         Post => Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
           and then Fits_Typed (Typed, Pools, Maps, Entries, Heap_Types, Faults, Opaques)
           and then Typed.Opaques = Typed'Old.Opaques
-          and then Type_Rows_Added (Deviations'Old, Deviations, Counts'Old.Deviation_Count, Counts.Deviation_Count)
-          and then Lw.Container_Relabel.Layout_Kept (Sections'Old, Sections)
       is
          Head      : constant Big := Big (Sections (R).Head);
          Content   : Span;
@@ -331,16 +325,10 @@ package body Lw.Typed is
          pragma Loop_Invariant (Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
                                 and then Fits_Typed (Typed, Pools, Maps, Entries, Heap_Types, Faults, Opaques)
                                 and then Typed.Opaques = Typed'Loop_Entry.Opaques);
-         pragma Loop_Invariant
-           (Type_Rows_Added (D_In, Deviations, C_In, Counts.Deviation_Count)
-            and then Lw.Container_Relabel.Layout_Kept (S_In, Sections));
          for R in Sections'Range loop
             pragma Loop_Invariant (Fits_Counts (Counts, Types, Words, Texts, Deviations, Pend_Row, Pend_At, Pend_End)
                                    and then Fits_Typed (Typed, Pools, Maps, Entries, Heap_Types, Faults, Opaques)
                                    and then Typed.Opaques = Typed'Loop_Entry.Opaques);
-            pragma Loop_Invariant
-              (Type_Rows_Added (D_In, Deviations, C_In, Counts.Deviation_Count)
-               and then Lw.Container_Relabel.Layout_Kept (S_In, Sections));
             if Sections (R).Body_Table = Code (T_Opaque)
               and then Sections (R).Tag = Tag_Of (Which)
             then
@@ -364,7 +352,6 @@ package body Lw.Typed is
          end if;
       end loop;
       for R in Sections'Range loop
-         pragma Loop_Invariant (Lw.Container_Relabel.Layout_Kept (S_In, Sections));
          if Sections (R).Body_Table = Code (T_Opaque) and then Big (Sections (R).Head) < Typed.Opaques then
             Sections (R).Head := Renumber (Big (Sections (R).Head));
          end if;

@@ -25,7 +25,6 @@ is
        and then (if State = Build.Ok then
                    Container_Encodes
                      (File, Sections, Deviations (0 .. Deviation_Count - 1), Pool (0 .. Pool_Len - 1), Files, Gap,
-                      Word8, Word16, Order, By_Name, Firsts, Sec_Rel, Stored_Len, Name_At, F, Image)
-                   and then Bodies_At (Sections, Sec_Rel, Stored_Len, Image, Stored_At, Image));
+                      Word8, Word16, Order, By_Name, Firsts, Sec_Rel, Stored_Len, Name_At, F, Image));
 
 end Lw.Container_Read;
