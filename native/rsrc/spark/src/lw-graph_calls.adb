@@ -3,6 +3,7 @@ with Lw.Structures;
 with Lw.Constants;
 with Lw.Controls;
 with Lw.Node_Paths;
+with Lw.Oid_Index;
 with Lw.Types;     use Lw.Types;
 
 package body Lw.Graph_Calls is
@@ -28,18 +29,14 @@ package body Lw.Graph_Calls is
       Sizes (Graph_Scratch'Pos (Node_Path_Scratch)) := Lw.Path_Parts.Node_Path_Array'Component_Size / 8;
    end Scratch_Sizes;
 
-   procedure Structures
+   procedure Context
      (Counts : Count_Slots; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records; Pool : All_Bytes;
       Objects : All_Objects; References : All_References; Facts : in out All_Facts; Ref_Rows : in out All_Words;
-      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Spare, Frame_List : in out All_Words;
-      Sel : in out All_Selectors; Strings : in out All_Pool_Strings; Frame_Of : in out All_Words;
-      Structs : in out All_Structures; Frames : in out All_Frames; Ranges : in out All_Ranges;
-      Made : in out Count_Slots; State : out U32)
+      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Spare : in out All_Words; State : out U32)
    is
-      N_Objects  : U64;
-      N_Records  : U64;
-      Ok         : Boolean;
-      Counts_Out : Lw.Structures.Structure_Counts;
+      N_Objects : U64;
+      N_Records : U64;
+      Ok        : Boolean;
    begin
       State := Invalid_State;
       if not All_Counted (Counts) then
@@ -54,9 +51,27 @@ package body Lw.Graph_Calls is
          Facts (0 .. Last_Of (N_Objects)), Ref_Rows (0 .. Last_Of (Counts (Slot (T_Reference)))),
          Scopes (0 .. Last_Of (N_Records)), Key (0 .. Last_Of (N_Objects)), Order (0 .. Last_Of (N_Objects)),
          Spare (0 .. Last_Of (N_Objects)), Ok);
-      if not Ok then
+      if Ok then
+         State := Valid_State;
+      end if;
+   end Context;
+
+   procedure Structures
+     (Counts : Count_Slots; Records : All_Records; Pool : All_Bytes; Objects : All_Objects; Facts : All_Facts;
+      Frame_List : in out All_Words; Sel : in out All_Selectors; Strings : in out All_Pool_Strings;
+      Frame_Of : in out All_Words; Structs : in out All_Structures; Frames : in out All_Frames;
+      Ranges : in out All_Ranges; Made : in out Count_Slots; State : out U32)
+   is
+      N_Objects  : U64;
+      N_Records  : U64;
+      Counts_Out : Lw.Structures.Structure_Counts;
+   begin
+      State := Invalid_State;
+      if not All_Counted (Counts) then
          return;
       end if;
+      N_Objects := Counts (Slot (T_Object));
+      N_Records := Counts (Slot (T_Record));
       Lw.Structures.Build
         (Records (0 .. Last_Of (N_Records)), Pool (0 .. Last_Of (Counts (Pool_Slot))), Objects (0 .. Last_Of (N_Objects)),
          Facts (0 .. Last_Of (N_Objects)), Frame_List (0 .. Last_Of (N_Objects)), Sel (0 .. Last_Of (N_Records)),
@@ -106,10 +121,9 @@ package body Lw.Graph_Calls is
    end Join_Texts;
 
    procedure Constants
-     (Counts, Caps : Count_Slots; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records; Pool : All_Bytes;
-      Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
-      Pools : All_Pools; Facts : in out All_Facts; Ref_Rows : in out All_Words; Scopes : in out All_Graph_Scopes;
-      Key : in out All_Keys; Order, Spare : in out All_Words; Controls : in out All_Controls;
+     (Counts, Caps : Count_Slots; Records : All_Records; Pool : All_Bytes; Objects : All_Objects;
+      References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows; Pools : All_Pools;
+      Facts : All_Facts; Ref_Rows : All_Words; Key : All_Keys; Order : All_Words; Controls : in out All_Controls;
       Items : in out All_Text_Rows; Typed : in out All_Words; Elements : in out All_Constants;
       Dims : in out All_Word_Rows; Parts : in out All_Text_Rows; Rows : in out All_Constants;
       Dims_Out : in out All_Word_Rows; Parts_Out : in out All_Text_Rows; Prefix : All_Text_Rows;
@@ -118,7 +132,6 @@ package body Lw.Graph_Calls is
       N_Objects  : U64;
       N_Records  : U64;
       N_Refs     : U64;
-      Ok         : Boolean;
       Control_N  : Lw.Controls.Control_Counts;
       Constant_N : Lw.Constants.Constant_Counts;
       Base       : Big;
@@ -135,13 +148,7 @@ package body Lw.Graph_Calls is
       N_Objects := Counts (Slot (T_Object));
       N_Records := Counts (Slot (T_Record));
       N_Refs := Counts (Slot (T_Reference));
-      Lw.Graph_Context.Build
-        (Sections (0 .. Last_Of (Counts (Slot (T_Section)))), Heaps (0 .. Last_Of (Counts (Slot (T_Heap)))),
-         Records (0 .. Last_Of (N_Records)), Pool (0 .. Last_Of (Counts (Pool_Slot))), Objects (0 .. Last_Of (N_Objects)),
-         References (0 .. Last_Of (N_Refs)), Facts (0 .. Last_Of (N_Objects)), Ref_Rows (0 .. Last_Of (N_Refs)),
-         Scopes (0 .. Last_Of (N_Records)), Key (0 .. Last_Of (N_Objects)), Order (0 .. Last_Of (N_Objects)),
-         Spare (0 .. Last_Of (N_Objects)), Ok);
-      if not Ok then
+      if not Lw.Oid_Index.Ready (Key (0 .. Last_Of (N_Objects)), Order (0 .. Last_Of (N_Objects)), Big (N_Objects)) then
          return;
       end if;
       Lw.Controls.Build

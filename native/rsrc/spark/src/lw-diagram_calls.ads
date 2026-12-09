@@ -58,13 +58,12 @@ is
      Export, Convention => C, External_Name => "lw_spark_graph_grow_caps";
 
    procedure Graph
-     (Counts : Count_Slots; Cap : Caps; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records;
-      Pool : All_Bytes; Objects : All_Objects; References : All_References; Type_Rows : All_Types;
-      Word_Rows : All_Word_Rows; Pools : All_Pools; Versions : Lw.Derived_Calls.All_Versions; Images : All_Images;
-      Link_Lists : All_Link_Lists; Links : All_Links; Link_Parts : All_Link_Parts; Texts : All_Text_Rows;
-      Type_Refs : All_Type_Refs; Blocks : All_Number_Blocks; Structs : All_Structures; Frames : All_Frames;
-      Paths_Of : All_Node_Paths; Facts : in out All_Facts; Ref_Rows : in out All_Words;
-      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Spare, Attach_Of, Dco_Of : in out All_Words;
+     (Counts : Count_Slots; Cap : Caps; Sections : All_Sections; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
+      Pools : All_Pools; Versions : Lw.Derived_Calls.All_Versions; Images : All_Images; Link_Lists : All_Link_Lists;
+      Links : All_Links; Link_Parts : All_Link_Parts; Texts : All_Text_Rows; Type_Refs : All_Type_Refs;
+      Blocks : All_Number_Blocks; Structs : All_Structures; Frames : All_Frames; Paths_Of : All_Node_Paths;
+      Facts : All_Facts; Ref_Rows : All_Words; Key : All_Keys; Order : All_Words; Attach_Of, Dco_Of : in out All_Words;
       Slots : in out All_Slots; List_A, List_B : in out All_Words; Pend : in out All_Pending; Pairs : in out All_Pairs;
       Node_Rows : in out All_Nodes; Terms : in out All_Terminals; Wires : in out All_Wires; Ends : in out All_Wire_Ends;
       Paths : in out All_Paths; Path_Nodes : in out All_Path_Nodes; Wire_Of : in out All_Words;
