@@ -227,14 +227,13 @@ procedure Layout is
 
    Of_Undecoded : constant := 13;
    Of_Rows      : constant := 16;
-   Of_Classed   : constant := 18;
 
    function Type_Of (F : Field_Info) return Natural is (Natural (F.Kind));
 
    Reaches : array (Table_Id) of Boolean := [others => False];
 
    function Counted (F : Field_Info) return Boolean is
-     (Type_Of (F) in Of_Undecoded | Of_Classed
+     (Type_Of (F) = Of_Undecoded
       or else (Type_Of (F) = Of_Rows and then Natural (F.Refers) <= Table_Id'Pos (Table_Id'Last)
                and then Reaches (Table_Id'Val (F.Refers))));
 
@@ -271,10 +270,7 @@ procedure Layout is
                declare
                   F : constant Coverage_Field := Got.Items (K);
                begin
-                  Expect (F.Kind = (case Type_Of (Info.Fields (I)) is
-                                      when Of_Rows    => Rows_Field,
-                                      when Of_Classed => Classed_Field,
-                                      when others     => Undecoded_Field)
+                  Expect (F.Kind = (if Type_Of (Info.Fields (I)) = Of_Rows then Rows_Field else Undecoded_Field)
                           and then F.Slot < Ps.Count
                           and then Natural (Ps.Items (F.Slot).Offset) = Natural (Info.Fields (I).Offset)
                           and then (Type_Of (Info.Fields (I)) /= Of_Rows

@@ -6,6 +6,7 @@ with Lw;            use Lw;
 with Lw.Rows;       use Lw.Rows;
 with Lw.Table_Rows; use Lw.Table_Rows;
 with Lw.Encodings;
+with Lw.Heap_Format;
 with Lw.Utf8;
 with Lw.Code_Pages;
 with Lw.Text_Calls;
@@ -25,6 +26,9 @@ package body Text_Laws is
    package Fonts is new Rows_Of (Font_Row, T_Font);
    package Versions is new Rows_Of (Version_Row, T_Version);
    package Objects is new Rows_Of (Object_Row, T_Object);
+   package Heaps is new Rows_Of (Heap_Row, T_Heap);
+   package Records is new Rows_Of (Record_Row, T_Record);
+   package Attributes is new Rows_Of (Attribute_Row, T_Attribute);
 
    Text_Field : constant := 14;
    Word_Bytes : constant := 4;
@@ -74,9 +78,9 @@ package body Text_Laws is
          if V (I).Section /= U32 (I) then
             Fail (C, T_Coverage, U32 (I), "names section " & Img (U64 (V (I).Section)));
          end if;
-         if U64 (V (I).Undecoded) + U64 (V (I).Classed) > U64 (V (I).Bytes) then
-            Fail (C, T_Coverage, U32 (I), Img (U64 (V (I).Undecoded)) & " undecoded and " & Img (U64 (V (I).Classed))
-                  & " classed of " & Img (U64 (V (I).Bytes)) & " bytes");
+         if V (I).Undecoded > V (I).Bytes then
+            Fail (C, T_Coverage, U32 (I), Img (U64 (V (I).Undecoded)) & " undecoded of " & Img (U64 (V (I).Bytes))
+                  & " bytes");
          end if;
       end loop;
    end Coverage_Per_Section;
@@ -93,14 +97,168 @@ package body Text_Laws is
       end loop;
    end Undecoded_By_Tag;
 
-   procedure Classed_By_Tag (C : in out Context) is
-      Nv, Ns : U32;
-      S      : constant Sections.Row_Access := Sections.Get (C, Ns);
-      V      : constant Coverages.Row_Access := Coverages.Get (C, Nv);
+   Of_Rows    : constant := 16;
+   Of_Classed : constant := 18;
+
+   function Is_Type (F : Field_Info; T : Natural) return Boolean is (Natural (F.Kind) = T);
+
+   function Refers_Table (F : Field_Info) return Boolean is (Natural (F.Refers) <= Table_Id'Pos (Table_Id'Last));
+
+   Depth_Limit : constant := Table_Id'Pos (Table_Id'Last) + 1;
+
+   Classed_Reach : array (Table_Id) of Boolean := [others => False];
+   Classed_Kind  : array (Attribute_Space .. Opcode_Space, U16) of Boolean := [others => [others => False]];
+   Classed_Ready : Boolean := False;
+
+   procedure Ready_Classed (C : Context) is
+      Changed : Boolean := True;
+      Na      : U32;
+      A       : constant Attributes.Row_Access := Attributes.Get (C, Na);
    begin
+      while Changed loop
+         Changed := False;
+         for T in Table_Id loop
+            declare
+               Info : constant Info_Access := Describe (T);
+            begin
+               for I in 0 .. Natural (Info.Field_Count) - 1 loop
+                  if not Classed_Reach (T)
+                    and then (Is_Type (Info.Fields (I), Of_Classed)
+                              or else (Is_Type (Info.Fields (I), Of_Rows) and then Refers_Table (Info.Fields (I))
+                                       and then Classed_Reach (Table_Id'Val (Info.Fields (I).Refers))))
+                  then
+                     Classed_Reach (T) := True;
+                     Changed := True;
+                  end if;
+               end loop;
+            end;
+         end loop;
+      end loop;
+      for I in 0 .. Last (Na) loop
+         if A (I).Space <= Id_Space'Pos (Opcode_Space)
+           and then A (I).Value in Value_Kind'Pos (Value_Unknown) | Value_Kind'Pos (Value_Number)
+         then
+            Classed_Kind (Id_Space'Val (A (I).Space), A (I).Id) := True;
+         end if;
+      end loop;
+      Classed_Ready := True;
+   end Ready_Classed;
+
+   function Stored_Classed (D : Doc; T : Table_Id; Row : U64; Depth : Natural) return U64 is
+      N   : U32;
+      Raw : Byte_View_Access;
+      Sum : U64 := 0;
+   begin
+      if not Classed_Reach (T) or else T = T_File or else Depth > Depth_Limit then
+         return 0;
+      end if;
+      Raw := Raw_Rows (D, T, N);
+      if Row >= U64 (N) then
+         return 0;
+      end if;
+      declare
+         Info   : constant Info_Access := Describe (T);
+         At_Row : constant U64 := Row * U64 (Info.Row_Size);
+      begin
+         for I in 0 .. Natural (Info.Field_Count) - 1 loop
+            declare
+               F  : constant Field_Info := Info.Fields (I);
+               At_Field : constant U64 := At_Row + U64 (F.Offset);
+            begin
+               if Is_Type (F, Of_Classed) then
+                  Sum := Sum + Field_Value (Raw, At_Field + Word_Bytes, Word_Bytes);
+               elsif Is_Type (F, Of_Rows) and then Refers_Table (F) then
+                  for K in 1 .. Field_Value (Raw, At_Field + Word_Bytes, Word_Bytes) loop
+                     Sum := Sum + Stored_Classed
+                       (D, Table_Id'Val (F.Refers), Field_Value (Raw, At_Field, Word_Bytes) + K - 1, Depth + 1);
+                  end loop;
+               end if;
+            end;
+         end loop;
+      end;
+      return Sum;
+   end Stored_Classed;
+
+   function Record_Classed (C : Context; Heap : U32) return U64 is
+      use Lw.Heap_Format;
+      Nh, Nr : U32;
+      H      : constant Heaps.Row_Access := Heaps.Get (C, Nh);
+      R      : constant Records.Row_Access := Records.Get (C, Nr);
+      Sum    : U64 := 0;
+   begin
+      if Heap >= Nh then
+         return 0;
+      end if;
+      for K in U64 (H (Row_Index (Heap)).Records_First) + 1
+        .. U64'Min (U64 (H (Row_Index (Heap)).Records_First) + U64 (H (Row_Index (Heap)).Records_Count), U64 (Nr))
+      loop
+         declare
+            Rec : constant Record_Row := R (Row_Index (K - 1));
+         begin
+            if Rec.Shape = Code (Counted)
+              and then Classed_Kind ((if Has (Rec.Form, Opcode) then Opcode_Space else Attribute_Space), Rec.Id)
+            then
+               Sum := Sum + U64 (Rec.Extent);
+            end if;
+         end;
+      end loop;
+      return Sum;
+   end Record_Classed;
+
+   function Open (D : Doc; Section : unsigned; Inner : access Doc) return Status with
+     Import, Convention => C, External_Name => "lw_open";
+
+   function Inner_Classed (C : Context; Section : U32) return U64;
+
+   function Section_Classed (C : Context; S : Section_Row; Section : U32; V : Coverage_Row) return U64 is
+      Found : U64 := 0;
+   begin
+      if S.Body_Table = Code (T_File) then
+         Found := Inner_Classed (C, Section);
+      elsif Natural (S.Body_Table) <= Table_Id'Pos (Table_Id'Last) then
+         Found := Stored_Classed (C.Document, Table_Id'Val (S.Body_Table), U64 (S.Head), 0)
+           + (if S.Body_Table = Code (T_Heap) then Record_Classed (C, S.Head) else 0);
+      end if;
+      return U64'Min (Found, U64 (V.Bytes) - U64 (V.Undecoded));
+   end Section_Classed;
+
+   function Inner_Classed (C : Context; Section : U32) return U64 is
+      Inner : aliased Doc := No_Doc;
+   begin
+      if Open (C.Document, unsigned (Section), Inner'Access) /= Ok then
+         return 0;
+      end if;
+      declare
+         Ic     : constant Context := (C with delta Document => Inner);
+         Ns, Nv : U32;
+         S      : constant Sections.Row_Access := Sections.Get (Ic, Ns);
+         V      : constant Coverages.Row_Access := Coverages.Get (Ic, Nv);
+         Sum    : U64 := 0;
+      begin
+         for I in 0 .. Last (Nv) loop
+            if V (I).Section < Ns then
+               Sum := Sum + Section_Classed (Ic, S (Row_Index (V (I).Section)), V (I).Section, V (I));
+            end if;
+         end loop;
+         return Sum;
+      end;
+   end Inner_Classed;
+
+   procedure Classed_By_Tag (C : in out Context) is
+      Nv, Ns  : U32;
+      S       : constant Sections.Row_Access := Sections.Get (C, Ns);
+      V       : constant Coverages.Row_Access := Coverages.Get (C, Nv);
+      Classed : U64;
+   begin
+      if not Classed_Ready then
+         Ready_Classed (C);
+      end if;
       for I in 0 .. Last (Nv) loop
-         if V (I).Classed /= 0 and then V (I).Section < Ns then
-            Tally (C, U64 (S (Row_Index (V (I).Section)).Tag), U64 (V (I).Classed));
+         if V (I).Section < Ns then
+            Classed := Section_Classed (C, S (Row_Index (V (I).Section)), V (I).Section, V (I));
+            if Classed /= 0 then
+               Tally (C, U64 (S (Row_Index (V (I).Section)).Tag), Classed);
+            end if;
          end if;
       end loop;
    end Classed_By_Tag;
@@ -340,7 +498,7 @@ package body Text_Laws is
 
    function Coverage_Laws return Law_List is
      [(Name => S ("coverage_per_section"),
-       Statement => S ("coverage has one row per section, in order, and no section has more undecoded and classed bytes than bytes"),
+       Statement => S ("coverage has one row per section, in order, and no section has more undecoded bytes than bytes"),
        Needs => Tables ([T_Coverage, T_Section]), Check => Coverage_Per_Section'Access, others => <>),
       (Name => S ("undecoded_by_tag"), Statement => S ("the number of undecoded bytes of each tag equals the pinned table"),
        Needs => Tables ([T_Coverage, T_Section]), Check => Undecoded_By_Tag'Access, Key => Fourcc_Key,

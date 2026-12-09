@@ -98,7 +98,7 @@ package body Lw.Text_Calls is
               and then Counted (Type_Count) and then Counted (Word_Count) and then Counted (Text_Count)
               and then Counted (Pool_Count) and then Counted (Map_Count) and then Counted (Entry_Count)
               and then Counted (Heap_Types_Count) and then Counted (Attribute_Count) and then Counted (Pool_Len)
-              and then Counted (Store_Len) and then Counted (2 * Section_Count))
+              and then Counted (Store_Len))
       then
          return;
       end if;
@@ -126,9 +126,8 @@ package body Lw.Text_Calls is
       Lw.Coverage.Store_Pass
         (Sections (0 .. Last_Of (Section_Count)), Store (0 .. Last_Of (Store_Len)), Lay, Pools (0 .. Last_Of (Pool_Count)),
          Type_Rows (0 .. Last_Of (Type_Count)), Rows (0 .. Last_Of (Section_Count)));
-      pragma Assert (Big (2 * Section_Count) = 2 * Big (Section_Count));
       Lw.Coverage.Finish_Pass
-        (Sections (0 .. Last_Of (Section_Count)), Inner (0 .. Last_Of (2 * Section_Count)),
+        (Sections (0 .. Last_Of (Section_Count)), Inner (0 .. Last_Of (Section_Count)),
          Payloads (0 .. Last_Of (Section_Count)), Rows (0 .. Last_Of (Section_Count)));
       State := Valid_State;
    end Coverage;

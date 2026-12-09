@@ -1731,22 +1731,20 @@ static const lw_extent *extents_of(const lw_doc *doc, uint32_t *count) {
   return b->rows;
 }
 
-static void inner_coverage(const lw_doc *doc, uint32_t section, uint64_t sums[2]) {
+static uint64_t inner_coverage(const lw_doc *doc, uint32_t section) {
   lw_doc *inner = NULL;
   uint32_t n = 0;
-  sums[0] = sums[1] = 0;
-  if (lw_open(doc, section, &inner) != LW_OK) return;
+  uint64_t sum = 0;
+  if (lw_open(doc, section, &inner) != LW_OK) return 0;
   const lw_coverage *rows = lw_rows(inner, LW_T_COVERAGE, &n);
-  for (uint32_t k = 0; rows && k < n; k++) {
-    sums[0] += rows[k].undecoded;
-    sums[1] += rows[k].classed;
-  }
+  for (uint32_t k = 0; rows && k < n; k++) sum += rows[k].undecoded;
+  return sum;
 }
 
 static group *compute_coverage(const lw_doc *doc) {
   const uint32_t n = count_of(doc, LW_T_SECTION), h = count_of(doc, LW_T_HEAP), records = count_of(doc, LW_T_RECORD);
   uint32_t *w = malloc(((size_t)3 * n + h + records + count_of(doc, LW_T_TYPE) + 1) * sizeof *w);
-  uint64_t *inner = malloc((2 * (size_t)n + 1) * sizeof *inner);
+  uint64_t *inner = malloc(((size_t)n + 1) * sizeof *inner);
   lw_coverage *rows = malloc(((size_t)n + 1) * sizeof *rows);
   emit_ext e;
   memset(&e, 0, sizeof e);
@@ -1759,10 +1757,7 @@ static group *compute_coverage(const lw_doc *doc) {
     e.sizes_only = 1;
     if (external(doc, LW_EMIT_INFLATED, &e, scopes, type_dev, &sto) == LW_OK) {
       const lw_section *s = rows_of(doc, LW_T_SECTION);
-      for (uint32_t r = 0; r < n; r++) {
-        inner[2 * r] = inner[2 * r + 1] = 0;
-        if (s[r].body_table == LW_T_FILE) inner_coverage(doc, r, &inner[2 * r]);
-      }
+      for (uint32_t r = 0; r < n; r++) inner[r] = s[r].body_table == LW_T_FILE ? inner_coverage(doc, r) : 0;
       uint32_t attribute_count = 0;
       const lw_attribute *attributes = catalogue_of(LW_T_ATTRIBUTE, &attribute_count);
       lw_spark_coverage(s, n, rows_of(doc, LW_T_DEVIATION), count_of(doc, LW_T_DEVIATION), rows_of(doc, LW_T_HEAP), h,

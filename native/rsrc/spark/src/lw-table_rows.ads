@@ -445,7 +445,7 @@ is
    type Utf8_Text_Row_Array is array (Index range <>) of Utf8_Text_Row;
 
    type Coverage_Row is record
-      Section, Bytes, Undecoded, Classed : U32;
+      Section, Bytes, Undecoded : U32;
    end record with Convention => C;
 
    type Coverage_Row_Array is array (Index range <>) of Coverage_Row;
