@@ -152,7 +152,7 @@ package body Lw.Diagram_Calls is
      (Z : Size_Array; N, N_Refs : Row_Count; Sections : All_Sections; Heaps : All_Heaps; Records : All_Records;
       Pool : All_Bytes; Objects : All_Objects; References : All_References; Versions : Lw.Derived_Calls.All_Versions;
       Structs : All_Structures; Frames : All_Frames; Facts : in out All_Facts; Ref_Rows : in out All_Words;
-      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Attach_Of, Dco_Of : in out All_Words;
+      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Spare, Attach_Of, Dco_Of : in out All_Words;
       Slots : in out All_Slots; Predates, Ok : out Boolean)
    with
      Pre  => N > 0,
@@ -163,7 +163,8 @@ package body Lw.Diagram_Calls is
       Lw.Graph_Context.Build
         (Sections (0 .. Top (Z, T_Section)), Heaps (0 .. Top (Z, T_Heap)), Records (0 .. Top (Z, T_Record)),
          Pool (0 .. Pool_Top (Z)), Objects (0 .. N - 1), References (0 .. N_Refs - 1), Facts (0 .. N - 1),
-         Ref_Rows (0 .. N_Refs - 1), Scopes (0 .. Top (Z, T_Record)), Key (0 .. N - 1), Order (0 .. N - 1), Ok);
+         Ref_Rows (0 .. N_Refs - 1), Scopes (0 .. Top (Z, T_Record)), Key (0 .. N - 1), Order (0 .. N - 1),
+         Spare (0 .. N - 1), Ok);
       if not Ok then
          return;
       end if;
@@ -349,7 +350,7 @@ package body Lw.Diagram_Calls is
       Link_Lists : All_Link_Lists; Links : All_Links; Link_Parts : All_Link_Parts; Texts : All_Text_Rows;
       Type_Refs : All_Type_Refs; Blocks : All_Number_Blocks; Structs : All_Structures; Frames : All_Frames;
       Paths_Of : All_Node_Paths; Facts : in out All_Facts; Ref_Rows : in out All_Words;
-      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Attach_Of, Dco_Of : in out All_Words;
+      Scopes : in out All_Graph_Scopes; Key : in out All_Keys; Order, Spare, Attach_Of, Dco_Of : in out All_Words;
       Slots : in out All_Slots; List_A, List_B : in out All_Words; Pend : in out All_Pending; Pairs : in out All_Pairs;
       Node_Rows : in out All_Nodes; Terms : in out All_Terminals; Wires : in out All_Wires; Ends : in out All_Wire_Ends;
       Paths : in out All_Paths; Path_Nodes : in out All_Path_Nodes; Wire_Of : in out All_Words;
@@ -387,7 +388,7 @@ package body Lw.Diagram_Calls is
       end if;
       Context_Stage
         (Z, N, N_Refs, Sections, Heaps, Records, Pool, Objects, References, Versions, Structs, Frames, Facts, Ref_Rows, Scopes, Key,
-         Order, Attach_Of, Dco_Of, Slots, Predates, Ok);
+         Order, Spare, Attach_Of, Dco_Of, Slots, Predates, Ok);
       if not Ok then
          return;
       end if;

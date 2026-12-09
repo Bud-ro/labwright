@@ -129,7 +129,8 @@ extern void lw_spark_objects(const lw_section *sections, uint64_t section_count,
                              uint64_t type_count, const lw_type_pool *pools, uint64_t pool_count,
                              const lw_heap_types *heap_types, uint64_t heap_types_count, const lw_class *classes,
                              uint64_t class_count, lw_object *objects, lw_reference *references, void *work, void *scopes,
-                             uint64_t *keys, uint32_t *order, uint64_t cap, uint64_t *object_count, uint64_t *reference_count, uint32_t *state);
+                             uint64_t *keys, uint32_t *order, uint32_t *spare, uint64_t cap, uint64_t *object_count,
+                             uint64_t *reference_count, uint32_t *state);
 extern void lw_spark_text_bound(const lw_record *records, uint64_t record_count, uint64_t *bound);
 extern void lw_spark_texts(const lw_section *sections, uint64_t section_count, const lw_heap *heaps, uint64_t heap_count,
                            const lw_record *records, uint64_t record_count, const uint8_t *pool, uint64_t pool_len,
@@ -164,14 +165,16 @@ extern void lw_spark_graph_scratch_sizes(uint32_t *sizes);
 extern void lw_spark_structures(const uint64_t *counts, const lw_section *sections, const lw_heap *heaps,
                                 const lw_record *records, const uint8_t *pool, const lw_object *objects,
                                 const lw_reference *references, void *facts,
-                                uint32_t *ref_rows, void *scopes, uint64_t *keys, uint32_t *order, uint32_t *frame_list,
+                                uint32_t *ref_rows, void *scopes, uint64_t *keys, uint32_t *order, uint32_t *spare,
+                                uint32_t *frame_list,
                                 void *sel, void *strings, uint32_t *frame_of, lw_structure *structures,
                                 lw_frame *frames, lw_case_range *ranges, uint64_t *made, uint32_t *state);
 extern void lw_spark_constants(const uint64_t *counts, const uint64_t *caps, const lw_section *sections,
                                const lw_heap *heaps, const lw_record *records, const uint8_t *pool,
                                const lw_object *objects, const lw_reference *references, const lw_type *types,
                                const lw_word *words, const lw_type_pool *pools, void *facts, uint32_t *ref_rows,
-                               void *scopes, uint64_t *keys, uint32_t *order, lw_control *controls, lw_text *items,
+                               void *scopes, uint64_t *keys, uint32_t *order, uint32_t *spare, lw_control *controls,
+                               lw_text *items,
                                uint32_t *typed, lw_constant *elements, lw_word *dims, lw_text *parts,
                                lw_constant *rows, lw_word *dims_out, lw_text *parts_out, const lw_text *prefix,
                                lw_text *texts_out, void *paths_of, uint64_t *made, uint32_t *state);
@@ -191,7 +194,8 @@ extern void lw_spark_graph(const uint64_t *counts, const graph_caps *caps, const
                            const lw_text *texts, const lw_type_ref *type_refs, const lw_number_block *blocks,
                            const lw_structure *structures, const lw_frame *frames,
                            const void *paths_of, void *facts, uint32_t *ref_rows, void *scopes, uint64_t *keys,
-                           uint32_t *order, uint32_t *attach_of, uint32_t *dco_of, void *slots, uint32_t *list_a,
+                           uint32_t *order, uint32_t *spare, uint32_t *attach_of, uint32_t *dco_of, void *slots,
+                           uint32_t *list_a,
                            uint32_t *list_b, void *pending, void *pairs, lw_node *nodes, lw_terminal *terminals,
                            lw_wire *wires, lw_wire_end *ends, void *paths, void *path_nodes, uint32_t *wire_of,
                            void *hidden, void *sums, void *visible, void *drawn, uint32_t *parent, void *meetings,
@@ -870,21 +874,23 @@ static group *compute_objects(const lw_doc *doc) {
   void *scopes = malloc(n * scratch_size[SCRATCH_SCOPE]);
   uint64_t *keys = malloc(n * sizeof *keys);
   uint32_t *order = malloc(n * sizeof *order);
+  uint32_t *spare = malloc(n * sizeof *spare);
   group *g = calloc(1, sizeof *g);
   uint64_t objects_made = 0, refs_made = 0;
   uint32_t state = 1, class_count = 0;
   const lw_class *classes = catalogue_of(LW_T_CLASS, &class_count);
-  if (objects && refs && work && scopes && keys && order && g)
+  if (objects && refs && work && scopes && keys && order && spare && g)
     lw_spark_objects(rows_of(doc, LW_T_SECTION), count_of(doc, LW_T_SECTION), rows_of(doc, LW_T_HEAP),
                      count_of(doc, LW_T_HEAP), rows_of(doc, LW_T_RECORD), cap, pool_bytes(doc), pool_len(doc),
                      rows_of(doc, LW_T_WORD), count_of(doc, LW_T_WORD), rows_of(doc, LW_T_TYPE),
                      count_of(doc, LW_T_TYPE), rows_of(doc, LW_T_TYPE_POOL), count_of(doc, LW_T_TYPE_POOL),
                      rows_of(doc, LW_T_HEAP_TYPES), count_of(doc, LW_T_HEAP_TYPES), classes, class_count, objects, refs,
-                     work, scopes, keys, order, cap, &objects_made, &refs_made, &state);
+                     work, scopes, keys, order, spare, cap, &objects_made, &refs_made, &state);
   free(work);
   free(scopes);
   free(keys);
   free(order);
+  free(spare);
   if (state != 0 || !g) {
     free(objects);
     free(refs);
@@ -1104,12 +1110,13 @@ static void *temp_keep(temps *t, void *p) {
   return p;
 }
 
-typedef struct graph_ctx { void *facts, *scopes; uint32_t *ref_rows, *order; uint64_t *keys; } graph_ctx;
+typedef struct graph_ctx { void *facts, *scopes; uint32_t *ref_rows, *order, *spare; uint64_t *keys; } graph_ctx;
 
 static graph_ctx context_temps(temps *t, const graph_in *in) {
   const uint64_t n = in->counts[LW_T_OBJECT];
   return (graph_ctx){temp(t, n, graph_scratch_size[GRAPH_FACTS]), temp(t, in->counts[LW_T_RECORD], graph_scratch_size[GRAPH_SCOPE]),
-                     temp(t, in->counts[LW_T_REFERENCE], sizeof(uint32_t)), temp(t, n, sizeof(uint32_t)), temp(t, n, sizeof(uint64_t))};
+                     temp(t, in->counts[LW_T_REFERENCE], sizeof(uint32_t)), temp(t, n, sizeof(uint32_t)),
+                     temp(t, n, sizeof(uint32_t)), temp(t, n, sizeof(uint64_t))};
 }
 
 static group *compute_structures(const lw_doc *doc) {
@@ -1130,7 +1137,8 @@ static group *compute_structures(const lw_doc *doc) {
   if (!t.failed)
     lw_spark_structures(in.counts, in.rows[LW_T_SECTION], in.rows[LW_T_HEAP], in.rows[LW_T_RECORD], pool_bytes(doc),
                         in.rows[LW_T_OBJECT], in.rows[LW_T_REFERENCE], c.facts, c.ref_rows, c.scopes,
-                        c.keys, c.order, frame_list, sel, strings, frame_of, structures, frames, ranges, made, &state);
+                        c.keys, c.order, c.spare, frame_list, sel, strings, frame_of, structures, frames, ranges, made,
+                        &state);
   if (state != 0) {
     temps_free(&t);
     return NULL;
@@ -1177,7 +1185,8 @@ static group *compute_constants(const lw_doc *doc) {
     if (!t.failed)
       lw_spark_constants(in.counts, caps, in.rows[LW_T_SECTION], in.rows[LW_T_HEAP], in.rows[LW_T_RECORD],
                          pool_bytes(doc), in.rows[LW_T_OBJECT], in.rows[LW_T_REFERENCE], in.rows[LW_T_TYPE],
-                         in.rows[LW_T_WORD], in.rows[LW_T_TYPE_POOL], c.facts, c.ref_rows, c.scopes, c.keys, c.order, controls,
+                         in.rows[LW_T_WORD], in.rows[LW_T_TYPE_POOL], c.facts, c.ref_rows, c.scopes, c.keys, c.order,
+                         c.spare, controls,
                          items, typed, elements, dims, parts, rows, dims_out, parts_out,
                          in.rows[LW_T_DERIVED_TEXT], texts_out, paths_of, made, &state);
     if (state == FULL_STATE) {
@@ -1279,7 +1288,8 @@ static group *compute_nodes(const lw_doc *doc) {
                      in.rows[LW_T_TYPE_POOL], in.rows[LW_T_VERSION], in.rows[LW_T_IMAGE], in.rows[LW_T_LINK_LIST],
                      in.rows[LW_T_LINK], in.rows[LW_T_LINK_PART], in.rows[LW_T_TEXT], in.rows[LW_T_TYPE_REF],
                      in.rows[LW_T_NUMBER_BLOCK], in.rows[LW_T_STRUCTURE],
-                     in.rows[LW_T_FRAME], paths_of, c.facts, c.ref_rows, c.scopes, c.keys, c.order, attach_of, dco_of, slots,
+                     in.rows[LW_T_FRAME], paths_of, c.facts, c.ref_rows, c.scopes, c.keys, c.order, c.spare, attach_of,
+                     dco_of, slots,
                      list_a, list_b, pending, pairs, nodes, terminals, wires, ends, paths, path_nodes, wire_of, hidden, sums,
                      visible, drawn, parent, meetings, cover, icons, furniture, shells, segments, controls, items,
                      typed, data_items, bound, pane_slots, draw_slots, sort_key, draws, made, &state);

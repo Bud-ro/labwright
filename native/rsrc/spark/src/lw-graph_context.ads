@@ -20,14 +20,15 @@ is
    procedure Build
      (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
       Objects : Object_Row_Array; References : Reference_Row_Array; Facts : out Facts_Array;
-      Ref_Rows : in out U32_Array; Scopes : in out Graph_Scope_Array; Key : in out U64_Array; Order : in out U32_Array;
-      Ok : out Boolean)
+      Ref_Rows : in out U32_Array; Scopes : in out Graph_Scope_Array; Key : in out U64_Array;
+      Order, Spare : in out U32_Array; Ok : out Boolean)
    with
      Pre  => Sections'First = 0 and then Heaps'First = 0 and then Records'First = 0 and then Pool'First = 0
        and then Ref_Rows'First = 0 and then Key'First = 0 and then Order'First = 0 and then Objects'First = 0
        and then Facts'First = 0 and then Facts'Length = Objects'Length
        and then References'First = 0 and then Ref_Rows'Length = References'Length and then Scopes'First = 0
-       and then Key'Length >= Objects'Length and then Order'Length >= Objects'Length,
+       and then Key'Length >= Objects'Length and then Order'Length >= Objects'Length and then Spare'First = 0
+       and then Spare'Length >= Objects'Length,
      Post => (if Ok then Shaped (Objects, Facts, Key, Order));
 
 end Lw.Graph_Context;

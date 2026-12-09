@@ -54,4 +54,67 @@ package body Lw.Sorting is
       end loop;
    end Sort;
 
+   procedure Merge_Pass (From : U32_Array; To : in out U32_Array; Key : U64_Array; Count : Big; Width : Big) with
+     Pre  => From'First = 0 and then To'First = 0 and then Key'First = 0 and then Count in 0 .. From'Length
+       and then Count <= To'Length and then Count <= Key'Length and then Width in 1 .. Count
+       and then (for all I in 0 .. Count - 1 => Big (From (I)) < Count),
+     Post => (for all I in 0 .. Count - 1 => Big (To (I)) < Count)
+   is
+      Low  : Big := 0;
+      Mid  : Big;
+      High : Big;
+      L    : Big;
+      R    : Big;
+   begin
+      while Low < Count loop
+         pragma Loop_Invariant (Low in 0 .. Count - 1 and then (for all I in 0 .. Low - 1 => Big (To (I)) < Count));
+         pragma Loop_Variant (Increases => Low);
+         Mid := Big'Min (Low + Width, Count);
+         High := Big'Min (Mid + Width, Count);
+         L := Low;
+         R := Mid;
+         for K in Low .. High - 1 loop
+            pragma Loop_Invariant (L in Low .. Mid and then R in Mid .. High and then (L - Low) + (R - Mid) = K - Low
+                                   and then (for all I in 0 .. K - 1 => Big (To (I)) < Count));
+            if L < Mid and then (R = High or else not Before (Key, From (R), From (L))) then
+               To (K) := From (L);
+               L := L + 1;
+            else
+               To (K) := From (R);
+               R := R + 1;
+            end if;
+         end loop;
+         Low := High;
+      end loop;
+   end Merge_Pass;
+
+   procedure Merge_Sort (Order : in out U32_Array; Spare : in out U32_Array; Key : U64_Array; Count : Big) is
+      Width    : Big := 1;
+      In_Spare : Boolean := False;
+   begin
+      for I in 0 .. Count - 1 loop
+         Order (I) := U32 (I);
+         pragma Loop_Invariant (for all J in 0 .. I => Big (Order (J)) = J);
+      end loop;
+      while Width < Count loop
+         pragma Loop_Invariant (Width >= 1);
+         pragma Loop_Invariant
+           (if In_Spare then (for all I in 0 .. Count - 1 => Big (Spare (I)) < Count) else Valid (Order, Count));
+         pragma Loop_Variant (Increases => Width);
+         if In_Spare then
+            Merge_Pass (Spare, Order, Key, Count, Width);
+         else
+            Merge_Pass (Order, Spare, Key, Count, Width);
+         end if;
+         In_Spare := not In_Spare;
+         Width := 2 * Width;
+      end loop;
+      if In_Spare then
+         for I in 0 .. Count - 1 loop
+            Order (I) := Spare (I);
+            pragma Loop_Invariant (for all J in 0 .. I => Big (Order (J)) < Count);
+         end loop;
+      end if;
+   end Merge_Sort;
+
 end Lw.Sorting;

@@ -59,8 +59,8 @@ package body Lw.Objects is
      (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array; Words : Word_Array;
       Types : Type_Array; Pools : Pool_Array; Heap_Types : Heap_Types_Array; Classes : Class_Row_Array;
       Objects : in out Object_Row_Array; Work : in out Work_Array; Refs : in out Reference_Row_Array;
-      Scopes : in out Scope_Array; Key : in out U64_Array; Order : in out U32_Array; Object_Count, Ref_Count : out Big;
-      Ok : out Boolean)
+      Scopes : in out Scope_Array; Key : in out U64_Array; Order, Spare : in out U32_Array;
+      Object_Count, Ref_Count : out Big; Ok : out Boolean)
    is
       S            : Walk_State := (Objects => 0, Refs => 0, Depth => 0, Kind => Diagram, Runs => Idle, Failed => False);
       Diagram_Stop : Big;
@@ -78,7 +78,7 @@ package body Lw.Objects is
       end loop;
       Bubble_Labels (Objects, Work, Pool, 0, Diagram_Stop);
       Bubble_Labels (Objects, Work, Pool, Diagram_Stop, Object_Count);
-      Lw.Oid_Index.Build (Objects, Object_Count, Key, Order);
+      Lw.Oid_Index.Build (Objects, Object_Count, Key, Order, Spare);
       J := Type_Join (Sections, Pools, Heap_Types);
       Set_Types (Objects, Work, Object_Count, J, Words, Types);
       if J.Resolvable then

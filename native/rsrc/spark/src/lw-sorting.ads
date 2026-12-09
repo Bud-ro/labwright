@@ -16,4 +16,9 @@ is
      Pre  => Order'First = 0 and then Key'First = 0 and then Count in 0 .. Order'Length and then Count <= Key'Length,
      Post => Valid (Order, Count);
 
+   procedure Merge_Sort (Order : in out U32_Array; Spare : in out U32_Array; Key : U64_Array; Count : Big) with
+     Pre  => Order'First = 0 and then Spare'First = 0 and then Key'First = 0 and then Count in 0 .. Order'Length
+       and then Count <= Spare'Length and then Count <= Key'Length,
+     Post => Valid (Order, Count);
+
 end Lw.Sorting;

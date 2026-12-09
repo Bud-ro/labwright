@@ -109,8 +109,8 @@ package body Lw.Graph_Context is
    procedure Build
      (Sections : Section_Array; Heaps : Heap_Array; Records : Record_Array; Pool : Byte_Array;
       Objects : Object_Row_Array; References : Reference_Row_Array; Facts : out Facts_Array;
-      Ref_Rows : in out U32_Array; Scopes : in out Graph_Scope_Array; Key : in out U64_Array; Order : in out U32_Array;
-      Ok : out Boolean)
+      Ref_Rows : in out U32_Array; Scopes : in out Graph_Scope_Array; Key : in out U64_Array;
+      Order, Spare : in out U32_Array; Ok : out Boolean)
    is
       S : Scan_State := (Next => 0, Depth => 0, Capture => None, Indexed => None, Kind => Diagram, Ranges => 0,
                             Failed => False);
@@ -126,7 +126,7 @@ package body Lw.Graph_Context is
       if not Ok then
          return;
       end if;
-      Lw.Oid_Index.Build (Objects, Objects'Length, Key, Order);
+      Lw.Oid_Index.Build (Objects, Objects'Length, Key, Order, Spare);
       Scan_Kind (Sections, Heaps, Records, Pool, Objects, Facts, Scopes, S);
       S.Kind := Panel;
       Scan_Kind (Sections, Heaps, Records, Pool, Objects, Facts, Scopes, S);

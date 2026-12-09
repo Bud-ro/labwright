@@ -28,7 +28,7 @@ package body Lw.Derived_Calls is
       Type_Rows : All_Types; Type_Count : U64; Pools : All_Pools; Pool_Count : U64; Heap_Types : All_Heap_Types;
       Heap_Types_Count : U64; Classes : All_Classes; Class_Count : U64; Object_Rows : in out All_Objects;
       Reference_Rows : in out All_References; Work : in out All_Work; Scopes : in out All_Scopes; Key : in out All_Keys;
-      Order : in out All_Words; Cap : U64; Object_Count, Reference_Count : out U64; State : out U32)
+      Order, Spare : in out All_Words; Cap : U64; Object_Count, Reference_Count : out U64; State : out U32)
    is
       Objects_Made : Big;
       Refs_Made    : Big;
@@ -50,7 +50,7 @@ package body Lw.Derived_Calls is
          Type_Rows (0 .. Last_Of (Type_Count)), Pools (0 .. Last_Of (Pool_Count)),
          Heap_Types (0 .. Last_Of (Heap_Types_Count)), Classes (0 .. Last_Of (Class_Count)), Object_Rows (0 .. Last_Of (Cap)),
          Work (0 .. Last_Of (Cap)), Reference_Rows (0 .. Last_Of (Cap)), Scopes (0 .. Last_Of (Cap)),
-         Key (0 .. Last_Of (Cap)), Order (0 .. Last_Of (Cap)), Objects_Made, Refs_Made, Ok);
+         Key (0 .. Last_Of (Cap)), Order (0 .. Last_Of (Cap)), Spare (0 .. Last_Of (Cap)), Objects_Made, Refs_Made, Ok);
       if Ok then
          Object_Count := U64 (Objects_Made);
          Reference_Count := U64 (Refs_Made);

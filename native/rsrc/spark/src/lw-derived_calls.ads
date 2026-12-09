@@ -60,7 +60,7 @@ is
       Type_Rows : All_Types; Type_Count : U64; Pools : All_Pools; Pool_Count : U64; Heap_Types : All_Heap_Types;
       Heap_Types_Count : U64; Classes : All_Classes; Class_Count : U64; Object_Rows : in out All_Objects;
       Reference_Rows : in out All_References; Work : in out All_Work; Scopes : in out All_Scopes; Key : in out All_Keys;
-      Order : in out All_Words; Cap : U64; Object_Count, Reference_Count : out U64; State : out U32)
+      Order, Spare : in out All_Words; Cap : U64; Object_Count, Reference_Count : out U64; State : out U32)
    with Export, Convention => C, External_Name => "lw_spark_objects";
 
    procedure Text_Bound (Records : All_Records; Record_Count : U64; Bound : out U64) with

@@ -1,11 +1,13 @@
 package body Lw.Oid_Index is
 
-   procedure Build (Objects : Object_Row_Array; Count : Big; Key : in out U64_Array; Order : in out U32_Array) is
+   procedure Build
+     (Objects : Object_Row_Array; Count : Big; Key : in out U64_Array; Order, Spare : in out U32_Array)
+   is
    begin
       for R in 0 .. Count - 1 loop
          Key (R) := U64 (Objects (R).Oid);
       end loop;
-      Sort (Order, Key, Count);
+      Merge_Sort (Order, Spare, Key, Count);
    end Build;
 
    function Find (Key : U64_Array; Order : U32_Array; Count : Big; Oid : U32) return U32 is
