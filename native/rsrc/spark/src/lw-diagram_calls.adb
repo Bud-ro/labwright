@@ -337,6 +337,52 @@ package body Lw.Diagram_Calls is
       Result := Stage_Done;
    end Control_Stage;
 
+   procedure Nodes
+     (Counts : Count_Slots; Cap : Caps; Sections : All_Sections; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Type_Rows : All_Types;
+      Versions : Lw.Derived_Calls.All_Versions; Images : All_Images; Link_Lists : All_Link_Lists; Links : All_Links;
+      Link_Parts : All_Link_Parts; Texts : All_Text_Rows; Structs : All_Structures; Frames : All_Frames;
+      Paths_Of : All_Node_Paths; Facts : All_Facts; Ref_Rows : All_Words; Key : All_Keys; Order : All_Words;
+      Attach_Of, Dco_Of : in out All_Words; Slots : in out All_Slots; List_A, List_B : in out All_Words;
+      Pend : in out All_Pending; Pairs : in out All_Pairs; Node_Rows : in out All_Nodes; Terms : in out All_Terminals;
+      Made : in out Count_Slots; State : out U32)
+   is
+      Z          : constant Size_Array := Sizes_Of (Counts);
+      N          : constant Row_Count := Size (Z, T_Object);
+      N_Refs     : constant Row_Count := Size (Z, T_Reference);
+      Ok         : Boolean;
+      Predates   : Boolean;
+      Result     : Stage_Result;
+      Node_Count : Length;
+      Terminals  : Length;
+   begin
+      State := Invalid_State;
+      if not All_Counted (Counts) or else not Counted (Cap.Pairs) then
+         return;
+      end if;
+      Made (Table_Id'Pos (T_Node)) := 0;
+      Made (Table_Id'Pos (T_Terminal)) := 0;
+      if N = 0 then
+         State := Valid_State;
+         return;
+      end if;
+      Context_Stage
+        (Z, N, N_Refs, Sections, Objects, References, Versions, Structs, Frames, Facts, Ref_Rows, Key, Order,
+         Attach_Of, Dco_Of, Slots, Predates, Ok);
+      if not Ok then
+         return;
+      end if;
+      Node_Stage
+        (Z, N, N_Refs, Caps_Of (Cap), Sections, Records, Pool, Objects, References, Type_Rows, Images, Link_Lists,
+         Links, Link_Parts, Texts, Structs, Frames, Paths_Of, Facts, Ref_Rows, Key, Order, Attach_Of, Predates, Slots,
+         List_A, List_B, Pend, Pairs, Node_Rows, Terms, Node_Count, Terminals, Result);
+      State := Code (Result);
+      if Result = Stage_Done then
+         Made (Table_Id'Pos (T_Node)) := U64 (Node_Count);
+         Made (Table_Id'Pos (T_Terminal)) := U64 (Terminals);
+      end if;
+   end Nodes;
+
    procedure Graph
      (Counts : Count_Slots; Cap : Caps; Sections : All_Sections; Records : All_Records; Pool : All_Bytes;
       Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;

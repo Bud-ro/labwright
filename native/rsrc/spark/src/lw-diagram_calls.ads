@@ -57,6 +57,17 @@ is
    procedure Grow_Caps (Cap : in out Caps; Ok : out U32) with
      Export, Convention => C, External_Name => "lw_spark_graph_grow_caps";
 
+   procedure Nodes
+     (Counts : Count_Slots; Cap : Caps; Sections : All_Sections; Records : All_Records; Pool : All_Bytes;
+      Objects : All_Objects; References : All_References; Type_Rows : All_Types;
+      Versions : Lw.Derived_Calls.All_Versions; Images : All_Images; Link_Lists : All_Link_Lists; Links : All_Links;
+      Link_Parts : All_Link_Parts; Texts : All_Text_Rows; Structs : All_Structures; Frames : All_Frames;
+      Paths_Of : All_Node_Paths; Facts : All_Facts; Ref_Rows : All_Words; Key : All_Keys; Order : All_Words;
+      Attach_Of, Dco_Of : in out All_Words; Slots : in out All_Slots; List_A, List_B : in out All_Words;
+      Pend : in out All_Pending; Pairs : in out All_Pairs; Node_Rows : in out All_Nodes; Terms : in out All_Terminals;
+      Made : in out Count_Slots; State : out U32)
+   with Export, Convention => C, External_Name => "lw_spark_nodes";
+
    procedure Graph
      (Counts : Count_Slots; Cap : Caps; Sections : All_Sections; Records : All_Records; Pool : All_Bytes;
       Objects : All_Objects; References : All_References; Type_Rows : All_Types; Word_Rows : All_Word_Rows;
