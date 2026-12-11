@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 /// Run: `dart run tool/vendor_corpus.dart <corpus-dir> owner/repo@sha[:SPDX] ...`
 Future<void> main(List<String> args) async {
@@ -406,40 +406,81 @@ Iterable<_Ref> _refsOf(File file, String path) {
 }
 
 Iterable<_Ref> _rsrcRefs(Uint8List bytes) sync* {
-  List<Uint8List> regions;
+  final RsrcDocument doc;
   try {
-    regions = [for (final section in decodeSections(bytes)) section.bytes];
-  } catch (_) {
-    regions = [bytes];
+    doc = RsrcDocument.parse(bytes);
+  } on Object {
+    yield* _tokenRefs([latin1.decode(bytes)], {});
+    return;
   }
   final seen = <String>{};
-  for (final region in regions) {
-    for (var i = 0; i + 12 <= region.length; i++) {
-      if (region[i] != 0x50 || region[i + 1] != 0x54 || region[i + 2] != 0x48 || region[i + 3] != 0x30) continue;
-      final extent = ViPath.extentAt(region, i);
-      if (extent == null) continue;
-      final viPath = ViPath(Uint8List.sublistView(region, i, i + extent));
-      if (!seen.add(viPath.text.toLowerCase())) continue;
-      i += extent - 1;
-      switch (viPath.form) {
-        case ViPathForm.relative:
-          yield _Ref(_RefKind.relative, viPath.segments, up: viPath.upLevels, text: viPath.text);
-        case ViPathForm.name:
-          yield _Ref(_RefKind.name, viPath.segments, text: viPath.text);
-        case ViPathForm.absolute:
-        case ViPathForm.unc:
-          yield _Ref(_RefKind.absolute, viPath.segments, text: viPath.text);
-        case ViPathForm.symbolic:
-          yield _Ref(_RefKind.external, viPath.segments, text: viPath.text);
-        case ViPathForm.empty:
-        case ViPathForm.notAPath:
-        case ViPathForm.url:
-          break;
-      }
-    }
-    yield* _tokenRefs([latin1.decode(region)], seen);
+  final paths = <(LwPathBase, List<String>)>[];
+  _pathsOf(doc, paths);
+  for (final (base, components) in paths) {
+    final ref = _pathRef(base, components);
+    if (ref == null || !seen.add(ref.text.toLowerCase())) continue;
+    yield ref;
+  }
+  final image = doc.emit(inflated: true);
+  doc.dispose();
+  yield* _tokenRefs([latin1.decode(image)], seen);
+}
+
+void _pathsOf(RsrcDocument doc, List<(LwPathBase, List<String>)> out) {
+  List<String> parts(int first, int count) => [
+    for (var i = first; i < first + count; i++) doc.text(doc.derivedTexts.text(i)),
+  ];
+  final links = doc.linkPaths;
+  for (var p = 0; p < links.length; p++) {
+    out.add((links[p].base, parts(links.partsFirst(p), links.partsCount(p))));
+  }
+  final nodes = doc.nodes;
+  for (var n = 0; n < nodes.length; n++) {
+    if (nodes.pathPartsCount(n) == 0) continue;
+    out.add((LwPathBase.of(nodes.pathBase(n)), parts(nodes.pathPartsFirst(n), nodes.pathPartsCount(n))));
+  }
+  final sections = doc.sections;
+  for (var s = 0; s < sections.length; s++) {
+    if (sections.bodyTable(s) != LwTable.files) continue;
+    final inner = doc.open(s);
+    _pathsOf(inner, out);
+    inner.dispose();
   }
 }
+
+_Ref? _pathRef(LwPathBase base, List<String> c) {
+  var empties = 0;
+  while (empties < c.length && c[empties].isEmpty) {
+    empties++;
+  }
+  final segments = c.sublist(empties);
+  switch (base) {
+    case LwPathBase.relative:
+      if (c.isEmpty || c.length == 1 && c.first == _notAPath) return null;
+      if (empties == 0) return _Ref(_RefKind.name, segments, text: c.join(r'\'));
+      final up = empties - 1;
+      return _Ref(
+        _RefKind.relative,
+        segments,
+        up: up,
+        text: [for (var i = 0; i < up; i++) '..', ...segments].join(r'\'),
+      );
+    case LwPathBase.absolute:
+      if (c.isEmpty || c.length >= 2 && c[1].startsWith('//')) return null;
+      if (c.first.startsWith('<') && c.first.endsWith('>')) {
+        return _Ref(_RefKind.external, segments, text: c.join(r'\'));
+      }
+      final text = c.first.isEmpty ? c.join(r'\') : '${c.first}:\\${c.sublist(1).join(r'\')}';
+      return _Ref(_RefKind.absolute, segments, text: text);
+    case LwPathBase.unc:
+      return _Ref(_RefKind.absolute, segments, text: '\\\\${c.join(r'\')}');
+    case LwPathBase.notAPath:
+    case LwPathBase.other:
+      return null;
+  }
+}
+
+const _notAPath = '<Not A Path>';
 
 final _xmlUrl = RegExp(r'\bURL="([^"]+)"');
 final _separators = RegExp(r'[\\/]');

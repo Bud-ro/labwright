@@ -1,7 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:labwright_vi_inspector/src/coverage_view.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'rsrc_fixture.dart';
 
 Future<void> _pump(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(1000, 2000);
@@ -10,55 +14,28 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
 }
 
-WriterAttribution _attr({bool byteExact = true, int bugs = 0}) =>
-    WriterAttribution(
-      fileLength: 100,
-      byteExact: byteExact,
-      headerBytes: 32,
-      infoStructBytes: 10,
-      sectionPrefixBytes: 4,
-      typedPayloadBytes: 4,
-      alignPadBytes: 0,
-      infoRawBytes: 6,
-      gapBytes: 4,
-      compressedPayloadBytes: 20,
-      untypedPayloadBytes: 20,
-      inflatedContentBytes: 80,
-      heapModelBytes: 60,
-      heapCopiedBytes: 20,
-      imageCompressedBytes: 0,
-      imageInflatedBytes: 0,
-      imageInflatedModelBytes: 0,
-      imageInflatedCopiedBytes: 0,
-      heapModelBugs: bugs,
-    );
+const int _opaqueBytes = 64;
 
 void main() {
-  testWidgets('null attribution shows an honest empty state', (tester) async {
-    await _pump(tester, const ViCoverageView(attribution: null));
+  testWidgets('no document shows an honest empty state', (tester) async {
+    await _pump(tester, ViCoverageView(document: null));
     expect(find.textContaining('unavailable'), findsOneWidget);
   });
 
-  testWidgets('surfaces headline coverage and byte-exact round-trip', (
-    tester,
-  ) async {
-    await _pump(tester, ViCoverageView(attribution: _attr()));
-    expect(find.text('Content model'), findsOneWidget);
-    expect(find.text('Byte model'), findsOneWidget);
-    expect(find.text('50.0%'), findsOneWidget);
-    expect(find.text('68.8%'), findsOneWidget);
-    expect(find.text('byte-exact'), findsOneWidget);
-    expect(find.text('Heap content (model)'), findsOneWidget);
-  });
-
-  testWidgets('a non-round-tripping VI reads "differs"', (tester) async {
-    await _pump(tester, ViCoverageView(attribution: _attr(byteExact: false)));
-    expect(find.text('differs'), findsOneWidget);
-    expect(find.text('byte-exact'), findsNothing);
-  });
-
-  testWidgets('heap model bugs surface as a loud warning', (tester) async {
-    await _pump(tester, ViCoverageView(attribution: _attr(bugs: 3)));
-    expect(find.textContaining('3 heap record'), findsOneWidget);
-  });
+  testWidgets(
+    'an opaque section counts as undecoded, a decoded one as decoded',
+    (tester) async {
+      final doc = RsrcDocument.parse(
+        rsrcImage([
+          FixtureSection('TITL', pascal('A title')),
+          FixtureSection('XOPQ', Uint8List(_opaqueBytes)),
+        ]),
+      );
+      await _pump(tester, ViCoverageView(document: doc));
+      expect(find.text('Content decoded'), findsOneWidget);
+      expect(find.text('11.1%'), findsOneWidget);
+      expect(find.textContaining('XOPQ (1 opaque)'), findsOneWidget);
+      expect(find.text('TITL'), findsOneWidget);
+    },
+  );
 }

@@ -1,0 +1,23 @@
+with "../labwright_rsrc.gpr";
+
+project Laws is
+
+   for Languages use ("Ada");
+   for Source_Dirs use (".");
+   for Object_Dir use "../obj/laws";
+   for Exec_Dir use "../obj/laws";
+   for Main use ("laws_main.adb");
+
+   package Builder is
+      for Executable ("laws_main.adb") use "laws";
+   end Builder;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2022", "-gnatwa", "-gnatwe", "-O2");
+   end Compiler;
+
+   package Linker is
+      for Default_Switches ("Ada") use ("-ldeflate");
+   end Linker;
+
+end Laws;

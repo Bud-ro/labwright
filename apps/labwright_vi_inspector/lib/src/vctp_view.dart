@@ -1,14 +1,17 @@
 import 'dart:typed_data';
 
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
+import 'rsrc_facts.dart';
 import 'span_annotations.dart';
 
-class VctpCorrelationView extends StatefulWidget {
-  const VctpCorrelationView({super.key, required this.body});
+typedef _TypeSpan = ({int row, int offset, int length});
 
-  final Uint8List body;
+class VctpCorrelationView extends StatefulWidget {
+  VctpCorrelationView({super.key, required this.document});
+
+  final RsrcDocument document;
 
   @override
   State<VctpCorrelationView> createState() => _VctpCorrelationViewState();
@@ -17,7 +20,9 @@ class VctpCorrelationView extends StatefulWidget {
 class _VctpCorrelationViewState extends State<VctpCorrelationView> {
   final _hexScroll = ScrollController();
   final _listScroll = ScrollController();
-  late List<ViType> _types;
+  late List<_TypeSpan> _types;
+
+  late Uint8List _body;
 
   late List<int> _byteToSpan;
 
@@ -34,7 +39,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
   @override
   void didUpdateWidget(VctpCorrelationView old) {
     super.didUpdateWidget(old);
-    if (!identical(old.body, widget.body)) {
+    if (!identical(old.document, widget.document)) {
       _selected = -1;
       _selectedByte = -1;
       _build();
@@ -42,10 +47,32 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
   }
 
   void _build() {
-    _types = typePoolFrames(widget.body)
-        ? ViTypePool(widget.body).types
-        : const [];
-    _byteToSpan = List<int>.filled(widget.body.length, -1);
+    final doc = widget.document;
+    final pool = doc.extentOf(LwTable.typePools, 0);
+    if (pool == lwNone) {
+      _body = Uint8List(0);
+      _types = const [];
+    } else {
+      final start = doc.extents.at(pool);
+      _body = Uint8List.sublistView(
+        doc.inflatedImage(),
+        start,
+        start + doc.extents.len(pool),
+      );
+      final first = doc.typePools.typesFirst(0);
+      final end =
+          first + doc.typePools.typesCount(0) + doc.typePools.nestedCount(0);
+      _types = [
+        for (var row = first; row < end; row++)
+          if (doc.extentOf(LwTable.types, row) case final e when e != lwNone)
+            (
+              row: row,
+              offset: doc.extents.at(e) - start,
+              length: doc.extents.len(e),
+            ),
+      ];
+    }
+    _byteToSpan = List<int>.filled(_body.length, -1);
     for (var i = 0; i < _types.length; i++) {
       final type = _types[i];
       for (
@@ -104,7 +131,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
         ),
       );
     }
-    final rows = (widget.body.length + 15) ~/ 16;
+    final rows = (_body.length + 15) ~/ 16;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -112,8 +139,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
           padding: EdgeInsets.fromLTRB(4, 0, 4, 6),
           child: Text(
             'Raw VCTP bytes (left) ↔ decoded type descriptors (right). Select a '
-            'type to highlight its bytes; tap a byte to highlight its descriptor '
-            'and field.',
+            'type to highlight its bytes; tap a byte to highlight its descriptor.',
             style: TextStyle(color: Colors.grey, fontSize: 12),
           ),
         ),
@@ -179,7 +205,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
   static const _rowWidth = _offW + 16 * _cellW + _gap + 16 * _asciiW;
 
   Widget _hexRow(int row) {
-    final body = widget.body;
+    final body = _body;
     final base = row * 16;
     const hexStart = _offW;
     const asciiStart = _offW + 16 * _cellW + _gap;
@@ -227,7 +253,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
   }
 
   Widget _cell(int offset, {required bool hex}) {
-    final body = widget.body;
+    final body = _body;
     if (offset >= body.length) return SizedBox(width: hex ? _cellW : _asciiW);
     final si = _byteToSpan[offset];
     final inSelected = si >= 0 && si == _selected;
@@ -257,14 +283,25 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
     );
   }
 
+  String _kind(_TypeSpan type) =>
+      typeCodeName(widget.document.types.code(type.row));
+
+  String _label(_TypeSpan type) => widget.document.typeLabel(type.row);
+
+  String _extra(_TypeSpan type) {
+    final types = widget.document.types;
+    return switch (LwTypeShape.of(types.shape(type.row))) {
+      LwTypeShape.typeEnum => '${types.textsCount(type.row)} items',
+      LwTypeShape.typeCluster => '${types.wordsCount(type.row)} members',
+      _ => '',
+    };
+  }
+
   Widget _typeRow(int i) {
     final type = _types[i];
     final selected = i == _selected;
-    final extra = switch (type) {
-      ViEnumType(:final itemCount) => '$itemCount items',
-      ViClusterType(:final memberCount) => '$memberCount members',
-      _ => '',
-    };
+    final extra = _extra(type);
+    final label = _label(type);
     return GestureDetector(
       key: ValueKey('vctp-type-$i'),
       behavior: HitTestBehavior.opaque,
@@ -288,7 +325,7 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
             SizedBox(
               width: 34,
               child: Text(
-                '0x${type.code.toRadixString(16).padLeft(2, '0')}',
+                '0x${widget.document.types.code(type.row).toRadixString(16).padLeft(2, '0')}',
                 style: const TextStyle(
                   color: Colors.grey,
                   fontFamily: 'monospace',
@@ -300,10 +337,10 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: type.kind.name),
-                    if (type.label != null && type.label!.isNotEmpty)
+                    TextSpan(text: _kind(type)),
+                    if (label.isNotEmpty)
                       TextSpan(
-                        text: "  '${type.label}'",
+                        text: "  '$label'",
                         style: const TextStyle(color: Color(0xFF4C8C4C)),
                       ),
                   ],
@@ -324,18 +361,11 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
     );
   }
 
-  static String _fieldAt(ViType type, int byteOffset) {
-    final rel = byteOffset - type.offset;
-    if (rel < 0) return '';
-    if (rel < 2) return 'descriptor length (u16) @+0';
-    if (rel == 2) return 'flags (u8) @+2';
-    if (rel == 3) return 'type code (u8) @+3';
-    return 'interior @+$rel';
-  }
-
-  Widget _detail(ViType type) {
+  Widget _detail(_TypeSpan type) {
     final index = _types.indexOf(type);
-    final field = _selectedByte >= 0 ? _fieldAt(type, _selectedByte) : '';
+    final doc = widget.document;
+    final info = lwDescribeTable(LwTable.types);
+    final label = _label(type);
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -346,39 +376,30 @@ class _VctpCorrelationViewState extends State<VctpCorrelationView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Descriptor #$index · ${type.kind.name}'
-            '${type.label != null && type.label!.isNotEmpty ? " '${type.label}'" : ''}',
+            'Descriptor #$index · ${_kind(type)}'
+            '${label.isNotEmpty ? " '$label'" : ''}',
             style: const TextStyle(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Text(
             'bytes 0x${type.offset.toRadixString(16)}..'
             '0x${(type.offset + type.length - 1).toRadixString(16)} · '
-            '${type.length} B · code 0x${type.code.toRadixString(16).padLeft(2, '0')}',
+            '${type.length} B',
             style: const TextStyle(color: Colors.grey, fontSize: 11),
           ),
-          if (field.isNotEmpty) ...[
+          if (_selectedByte >= 0) ...[
             const SizedBox(height: 6),
             Text(
-              'Byte 0x${_selectedByte.toRadixString(16)}: $field',
+              'Byte 0x${_selectedByte.toRadixString(16)}: +${_selectedByte - type.offset} into the descriptor',
               style: const TextStyle(fontSize: 12),
             ),
           ],
-          if (type is ViEnumType) ...[
-            const SizedBox(height: 6),
+          const SizedBox(height: 6),
+          for (final (f, field) in info.fields.indexed)
             Text(
-              'items: ${type.items.take(12).join(', ')}'
-              '${type.itemCount > 12 ? ', …' : ''}',
-              style: const TextStyle(fontSize: 12),
+              '${field.name}: ${fieldValueText(doc, doc.types, type.row, field, f)}  — ${field.doc}',
+              style: const TextStyle(fontSize: 11),
             ),
-          ],
-          if (type is ViClusterType) ...[
-            const SizedBox(height: 6),
-            Text(
-              'member type indices: ${type.memberIndices.join(', ')}',
-              style: const TextStyle(fontSize: 12),
-            ),
-          ],
         ],
       ),
     );

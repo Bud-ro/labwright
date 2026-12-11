@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwObjectRows;
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
 /// A grey centred message in place of a view with nothing to draw.
 Widget heapPlaceholder(String text) => Center(
@@ -89,28 +89,6 @@ Map<K, int> countBy<T, K>(Iterable<T> items, K Function(T) key) {
     counts.update(key(item), (n) => n + 1, ifAbsent: () => 1);
   }
   return counts;
-}
-
-/// The rectangle that holds every bounded object, with a margin; empty for none.
-Rect heapContentRect(Iterable<HeapObject> objects, {int margin = 40}) {
-  var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
-  var any = false;
-  for (final object in objects) {
-    final bounds = object.absBounds;
-    if (bounds == null) continue;
-    any = true;
-    if (bounds.left < minX) minX = bounds.left;
-    if (bounds.top < minY) minY = bounds.top;
-    if (bounds.right > maxX) maxX = bounds.right;
-    if (bounds.bottom > maxY) maxY = bounds.bottom;
-  }
-  if (!any) return Rect.zero;
-  return Rect.fromLTRB(
-    (minX - margin).toDouble(),
-    (minY - margin).toDouble(),
-    (maxX + margin).toDouble(),
-    (maxY + margin).toDouble(),
-  );
 }
 
 /// One `label: value` line of a details card.
@@ -218,5 +196,29 @@ class HeapDetailsCard extends StatelessWidget {
         ],
       ),
     ),
+  );
+}
+
+Rect rowContentRect(
+  LwObjectRows objects,
+  Iterable<int> rows, {
+  int margin = 40,
+}) {
+  var minX = 1 << 30, minY = 1 << 30, maxX = -(1 << 30), maxY = -(1 << 30);
+  var any = false;
+  for (final o in rows) {
+    if (objects.hasBounds(o) == 0) continue;
+    any = true;
+    minX = math.min(minX, objects.left(o));
+    minY = math.min(minY, objects.top(o));
+    maxX = math.max(maxX, objects.right(o));
+    maxY = math.max(maxY, objects.bottom(o));
+  }
+  if (!any) return Rect.zero;
+  return Rect.fromLTRB(
+    (minX - margin).toDouble(),
+    (minY - margin).toDouble(),
+    (maxX + margin).toDouble(),
+    (maxY + margin).toDouble(),
   );
 }

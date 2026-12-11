@@ -1,188 +1,101 @@
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
 
 class ViCoverageView extends StatelessWidget {
-  const ViCoverageView({super.key, required this.attribution});
+  ViCoverageView({super.key, required this.document});
 
-  final WriterAttribution? attribution;
+  final RsrcDocument? document;
+
+  static const Color _decodedColor = Color(0xFF4C8C4C);
+  static const Color _undecodedColor = Color(0xFF8A8A8A);
+  static const Color _faultColor = Color(0xFFB0703F);
+  static const Color _deviationColor = Color(0xFF3F6FB0);
 
   @override
   Widget build(BuildContext context) {
-    final attr = attribution;
-    if (attr == null) {
+    final doc = document;
+    if (doc == null) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'Byte attribution is unavailable for this file (not an RSRC '
-            'container, or attribution did not complete).',
+            'Byte coverage is unavailable: no RSRC file is open.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.grey),
           ),
         ),
       );
     }
+    final tags = tagCoverage(doc);
+    final total = tags.fold(0, (sum, t) => sum + t.bytes);
+    final undecoded = tags.fold(0, (sum, t) => sum + t.undecoded);
+    final decoded = total - undecoded;
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Text('Writer fidelity', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          'Decoded coverage',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 4),
         const Text(
-          'How much of this VI the writer re-emits from a typed model versus '
-          'copies verbatim, and whether it round-trips byte-for-byte.',
+          'How much of each section body the library reads into typed fields, '
+          'and how much it carries as undecoded bytes.',
           style: TextStyle(color: Colors.grey, fontSize: 12),
         ),
         const SizedBox(height: 12),
-
         Row(
           children: [
             Expanded(
               child: _headline(
                 context,
-                label: 'Content model',
-                value: _pct(attr.contentModelBytes, attr.contentTotalBytes),
-                caption:
-                    '${_fmt(attr.contentModelBytes)} of ${_fmt(attr.contentTotalBytes)} content bytes',
-                color: const Color(0xFF4C8C4C),
+                label: 'Content decoded',
+                value: _pct(decoded, total),
+                caption: '${_fmt(decoded)} of ${_fmt(total)} section bytes',
+                color: _decodedColor,
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: _headline(
                 context,
-                label: 'Byte model',
-                value: _pct(attr.modelBytes, attr.fileLength),
-                caption:
-                    '${_fmt(attr.modelBytes)} of ${_fmt(attr.fileLength)} file bytes',
-                color: const Color(0xFF3F6FB0),
+                label: 'Faults',
+                value: '${doc.faults.length}',
+                caption: 'places decoding stopped',
+                color: _faultColor,
               ),
             ),
             const SizedBox(width: 8),
-            Expanded(child: _roundTripCard(context, attr)),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        _BarSection(
-          title: 'Content level (compressed sections at inflated size)',
-          total: attr.contentTotalBytes,
-          segments: [
-            _Seg('model', attr.contentModelBytes, const Color(0xFF4C8C4C)),
-            _Seg('copied', attr.contentCopiedBytes, const Color(0xFF8A8A8A)),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _BarSection(
-          title: 'Byte level (stored file bytes)',
-          total: attr.fileLength,
-          segments: [
-            _Seg('model', attr.modelBytes, const Color(0xFF3F6FB0)),
-            _Seg('copied', attr.copiedBytes, const Color(0xFF8A8A8A)),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        if (attr.heapModelBugs > 0)
-          Card(
-            color: Colors.red.shade900,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, color: Colors.white),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${attr.heapModelBugs} heap record(s) the model expected to '
-                      'reconstruct losslessly but did not.',
-                      style: const TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
+            Expanded(
+              child: _headline(
+                context,
+                label: 'Deviations',
+                value: '${doc.deviations.length}',
+                caption: 'places the file breaks a writer rule',
+                color: _deviationColor,
               ),
             ),
-          ),
-        if (attr.heapModelBugs > 0) const SizedBox(height: 12),
-
-        const Text(
-          'Model bytes (emitted from a typed field)',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 6),
-        _catRow('RSRC header', attr.headerBytes, attr.contentTotalBytes),
-        _catRow(
-          'Info-area structs',
-          attr.infoStructBytes,
-          attr.contentTotalBytes,
-        ),
-        _catRow(
-          'Section length prefixes',
-          attr.sectionPrefixBytes,
-          attr.contentTotalBytes,
-        ),
-        _catRow(
-          'Typed block payloads',
-          attr.typedPayloadBytes,
-          attr.contentTotalBytes,
-        ),
-        _catRow(
-          'Heap content (model)',
-          attr.heapModelBytes,
-          attr.contentTotalBytes,
-        ),
-        _catRow(
-          'Alignment padding',
-          attr.alignPadBytes,
-          attr.contentTotalBytes,
-        ),
-        const SizedBox(height: 12),
-
-        const Text(
-          'Copied bytes (verbatim spans)',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 6),
-        _catRow(
-          'Info-area raw words',
-          attr.infoRawBytes,
-          attr.contentTotalBytes,
-        ),
-        _catRow('Data-area gaps', attr.gapBytes, attr.contentTotalBytes),
-        _catRow(
-          'Heap content (copied)',
-          attr.heapCopiedBytes,
-          attr.contentTotalBytes,
-        ),
-        _catRow(
-          'Untyped payloads',
-          attr.untypedPayloadBytes,
-          attr.contentTotalBytes,
+          ],
         ),
         const SizedBox(height: 16),
-
-        Card(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Inflated heap content: ${_fmt(attr.inflatedContentBytes)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'A compressed heap section is stored as a zlib stream but read '
-                  'through zlib, so the content model counts each such section at '
-                  'its inflated size. The byte model instead counts the stored '
-                  'zlib bytes, all copied — which is why the two percentages '
-                  'differ.',
-                ),
-              ],
-            ),
-          ),
+        _BarSection(
+          title: 'Content level (compressed sections at inflated size)',
+          total: total,
+          segments: [
+            _Seg('decoded', decoded, _decodedColor),
+            _Seg('undecoded', undecoded, _undecodedColor),
+          ],
         ),
+        const SizedBox(height: 16),
+        const Text('By tag', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        for (final t in tags)
+          _catRow(
+            '${t.tag}${t.sections > 1 ? ' ×${t.sections}' : ''}'
+            '${t.opaque > 0 ? ' (${t.opaque} opaque)' : ''}',
+            t.bytes - t.undecoded,
+            t.bytes,
+          ),
       ],
     );
   }
@@ -218,52 +131,6 @@ class ViCoverageView extends StatelessWidget {
       ],
     ),
   );
-
-  Widget _roundTripCard(BuildContext context, WriterAttribution attr) {
-    final ok = attr.byteExact;
-    final color = ok ? Colors.green : Colors.orange;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Round-trip',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Icon(
-                ok ? Icons.check_circle : Icons.error_outline,
-                color: color,
-                size: 26,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                ok ? 'byte-exact' : 'differs',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'parse → serialize',
-            style: TextStyle(fontSize: 11, color: Colors.grey),
-          ),
-        ],
-      ),
-    );
-  }
 
   static Widget _catRow(String label, int bytes, int total) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
@@ -362,4 +229,35 @@ class _BarSection extends StatelessWidget {
       ],
     );
   }
+}
+
+typedef TagCoverage = ({
+  String tag,
+  int sections,
+  int opaque,
+  int bytes,
+  int undecoded,
+});
+
+List<TagCoverage> tagCoverage(RsrcDocument doc) {
+  final byTag = <int, TagCoverage>{};
+  final sections = doc.sections;
+  final coverage = doc.coverages;
+  for (var c = 0; c < coverage.length; c++) {
+    final s = coverage.section(c);
+    final table = sections.bodyTable(s);
+    if (table == LwTable.files) continue;
+    final tag = sections.tag(s);
+    final before =
+        byTag[tag] ??
+        (tag: fourccText(tag), sections: 0, opaque: 0, bytes: 0, undecoded: 0);
+    byTag[tag] = (
+      tag: before.tag,
+      sections: before.sections + 1,
+      opaque: before.opaque + (table == LwTable.opaques ? 1 : 0),
+      bytes: before.bytes + coverage.bytes(c),
+      undecoded: before.undecoded + coverage.undecoded(c),
+    );
+  }
+  return byTag.values.toList()..sort((a, b) => b.bytes.compareTo(a.bytes));
 }

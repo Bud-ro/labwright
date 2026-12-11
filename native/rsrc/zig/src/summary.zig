@@ -1,0 +1,190 @@
+const std = @import("std");
+const rows = @import("rows.zig");
+const doc_file = @import("doc.zig");
+const graph = @import("graph.zig");
+const encoding = @import("encoding.zig");
+const heap_catalogue = @import("heap_catalogue.zig");
+const Doc = doc_file.Doc;
+const Span = rows.Span;
+const Table = rows.Table;
+const gpa = doc_file.gpa;
+const none = rows.none;
+
+const tags = struct {
+    const title = rows.fourcc("TITL");
+    const libraries = rows.fourcc("LIBN");
+    const vers = rows.fourcc("vers");
+};
+
+const saving_version_id = 4;
+
+pub const version = struct {
+    pub const major_shift = 24;
+    pub const minor_shift = 20;
+    pub const patch_shift = 16;
+    pub const byte_mask = 0xff;
+    pub const nibble_mask = 0xf;
+    pub const bcd_base = 16;
+    pub const decimal_base = 10;
+};
+
+fn textBlockOf(doc: *const Doc, tag: u32) ?rows.TextBlock {
+    for (doc.get(.section)) |s| {
+        if (s.tag != tag) continue;
+        if (s.body_table != Table.text_block.id()) return null;
+        return doc.get(.text_block)[s.body];
+    }
+    return null;
+}
+
+const heap_tags = [_]u32{ rows.fourcc("BDHb"), rows.fourcc("FPHb") };
+
+fn mainRoot(doc: *const Doc, objects: []const rows.Object, kind: graph.HeapKind) u32 {
+    const records = doc.get(.record);
+    const heaps = doc.get(.heap);
+    var best: u32 = none;
+    var best_count: u32 = 0;
+    var first: u32 = 0;
+    for (heap_tags, 0..) |tag, k| {
+        for (doc.get(.section)) |s| {
+            if (s.tag != tag or s.body_table != Table.heap.id()) continue;
+            const h = heaps[s.body];
+            var end = first;
+            for (records[h.records_first..][0..h.records_count]) |r| end += @intFromBool(r.shape == @backingInt(rows.Shape.object));
+            end = @min(end, @as(u32, @intCast(objects.len)));
+            if (k == @backingInt(kind) and first != end) {
+                var count: u32 = 0;
+                for (objects[first..end]) |o| count += o.has_bounds;
+                if (count > best_count) {
+                    best = first;
+                    best_count = count;
+                }
+            }
+            first = end;
+        }
+    }
+    return best;
+}
+
+pub fn build(doc: *const Doc, objects: []const rows.Object, texts: *std.ArrayList(rows.Text)) error{OutOfMemory}!rows.Summary {
+    var out: rows.Summary = .{ .name = .empty, .title = .empty, .version = none, .major = 0, .minor = 0, .patch = 0, .libraries_first = 0, .libraries_count = 0, .diagram = mainRoot(doc, objects, .diagram), .panel = mainRoot(doc, objects, .panel), .text_encoding = 0, .text_encoding_basis = 0 };
+    const verdict = encoding.ofDocument(doc, objects);
+    out.text_encoding = @backingInt(verdict.encoding);
+    out.text_encoding_basis = @backingInt(verdict.basis);
+    const sections = doc.get(.section);
+    for (sections) |s| {
+        if (s.name_order == 0) out.name = s.name;
+        if (s.tag == tags.vers and s.id == saving_version_id and s.body_table == Table.version.id() and out.version == none) out.version = s.body;
+    }
+    if (out.version != none) {
+        const word = doc.get(.version)[out.version].version;
+        const bcd = word >> version.major_shift & version.byte_mask;
+        out.major = @intCast(bcd / version.bcd_base * version.decimal_base + bcd % version.bcd_base);
+        out.minor = @intCast(word >> version.minor_shift & version.nibble_mask);
+        out.patch = @intCast(word >> version.patch_shift & version.nibble_mask);
+    }
+    const stored = doc.get(.text);
+    if (textBlockOf(doc, tags.title)) |t| {
+        out.title = if (t.text.len != 0) t.text else if (t.texts_count != 0) stored[t.texts_first].text else Span.empty;
+    }
+    out.libraries_first = @intCast(texts.items.len);
+    if (textBlockOf(doc, tags.libraries)) |t| {
+        if (t.text.len != 0) try texts.append(gpa, .{ .text = t.text });
+        try texts.appendSlice(gpa, stored[t.texts_first..][0..t.texts_count]);
+    }
+    out.libraries_count = @as(u32, @intCast(texts.items.len)) - out.libraries_first;
+    return out;
+}
+
+const Reach = [Table.count]bool;
+
+fn reachesUndecoded() Reach {
+    var reach: Reach = @splat(false);
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (0..Table.count) |t| {
+            if (reach[t]) continue;
+            const info = rows.lw_describe(@intCast(t)) orelse continue;
+            for (info.fields[0..info.field_count]) |f| {
+                const kind: rows.FieldType = @fromBackingInt(f.type);
+                if (kind == .undecoded or (kind == .rows and f.refers < Table.count and reach[f.refers])) {
+                    reach[t] = true;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+    return reach;
+}
+
+fn storedSum(doc: *const Doc, reach: *const Reach, table: u16, row: u32, depth: u32) u64 {
+    if (table >= Table.count or !reach[table]) return 0;
+    const info = rows.lw_describe(table) orelse return 0;
+    if (table == Table.file.id() or depth > Table.count) return 0;
+    if (row >= doc.count(Table.of(table) orelse return 0)) return 0;
+    const block = doc.tables[table] orelse return 0;
+    const at = block.bytes[@as(usize, row) * info.row_size ..];
+    var sum: u64 = 0;
+    for (info.fields[0..info.field_count]) |f| {
+        const word = at[f.offset..];
+        const endian = @import("builtin").cpu.arch.endian();
+        switch (@as(rows.FieldType, @fromBackingInt(f.type))) {
+            .undecoded => sum += std.mem.readInt(u32, word[4..8], endian),
+            .rows => {
+                const first = std.mem.readInt(u32, word[0..4], endian);
+                const count = std.mem.readInt(u32, word[4..8], endian);
+                if (f.refers >= Table.count or !reach[f.refers]) continue;
+                for (0..count) |k| sum += storedSum(doc, reach, f.refers, first + @as(u32, @intCast(k)), depth + 1);
+            },
+            else => {},
+        }
+    }
+    return sum;
+}
+
+const payload_id_limit = 0x400;
+
+const read: [2][payload_id_limit]bool = blk: {
+    var t: [2][payload_id_limit]bool = .{ @splat(false), @splat(false) };
+    for (heap_catalogue.attribute_entries) |e| {
+        const space: heap_catalogue.Space = @fromBackingInt(e.row.space);
+        const at: usize = switch (space) {
+            .attribute => 0,
+            .opcode => 1,
+            else => continue,
+        };
+        if (e.row.id >= payload_id_limit) @compileError("an attribute id passes the payload table");
+        const value: heap_catalogue.ValueKind = @fromBackingInt(e.row.value);
+        t[at][e.row.id] = value != .unknown and value != .number;
+    }
+    break :blk t;
+};
+
+fn unreadPayloads(doc: *const Doc, heap: u32) u64 {
+    const heaps = doc.get(.heap);
+    if (heap >= heaps.len) return 0;
+    const h = heaps[heap];
+    const records = doc.get(.record);
+    const stop: usize = @intCast(@min(@as(u64, h.records_first) + h.records_count, records.len));
+    var sum: u64 = 0;
+    for (records[@min(h.records_first, stop)..stop]) |r| {
+        if (r.shape != @backingInt(rows.Shape.bytes)) continue;
+        const form: rows.Form = @bitCast(r.form);
+        if (r.id >= payload_id_limit or !read[@intFromBool(form.opcode)][r.id]) sum += r.extent;
+    }
+    return sum;
+}
+
+pub fn coverage(doc: *const Doc, lengths: []const u32, comptime inner: fn (*const Doc, u32) u64) error{OutOfMemory}![]rows.Coverage {
+    const sections = doc.get(.section);
+    const reach = reachesUndecoded();
+    const out = try gpa.alloc(rows.Coverage, sections.len);
+    for (sections, out, lengths, 0..) |s, *o, len, r| {
+        const stored = if (s.body_table == Table.file.id()) inner(doc, @intCast(r)) else storedSum(doc, &reach, s.body_table, s.body, 0);
+        const records = if (s.body_table == Table.heap.id()) unreadPayloads(doc, s.body) else 0;
+        o.* = .{ .section = @intCast(r), .bytes = len, .undecoded = @intCast(@min(stored + records, len)) };
+    }
+    return out;
+}

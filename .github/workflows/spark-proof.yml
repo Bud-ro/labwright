@@ -1,0 +1,51 @@
+name: spark proof
+
+on:
+  push:
+    paths:
+      - native/rsrc/spark/**
+      - native/rsrc/include/**
+  pull_request:
+    paths:
+      - native/rsrc/spark/**
+      - native/rsrc/include/**
+  workflow_dispatch:
+
+jobs:
+  prove:
+    name: spark proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: alire-project/setup-alire@v6
+        with:
+          version: 2.1.1
+          toolchain: gnat_native=16.1.0 gprbuild=26.0.1
+
+      - name: banned forms
+        working-directory: native/rsrc/spark
+        run: ./check_bans.sh
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/labwright-spark-proof
+          key: spark-proof-${{ hashFiles('native/rsrc/spark/src/**', 'native/rsrc/spark/prove.sh', 'native/rsrc/spark/spark.adc', 'native/rsrc/spark/labwright_rsrc.gpr', 'native/rsrc/spark/alire.toml') }}
+          restore-keys: spark-proof-
+
+      - name: prove
+        working-directory: native/rsrc/spark
+        run: |
+          mkdir -p "$HOME/.cache/labwright-spark-proof"
+          alr -n exec -- ./prove.sh --memcached-server=file:$HOME/.cache/labwright-spark-proof
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/.cache/labwright-spark-proof
+          key: spark-proof-${{ hashFiles('native/rsrc/spark/src/**', 'native/rsrc/spark/prove.sh', 'native/rsrc/spark/spark.adc', 'native/rsrc/spark/labwright_rsrc.gpr', 'native/rsrc/spark/alire.toml') }}
+
+      - name: step margin
+        working-directory: native/rsrc/spark
+        run: alr -n exec -- ./proof_margin.sh

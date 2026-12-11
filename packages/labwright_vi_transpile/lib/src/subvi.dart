@@ -1,11 +1,66 @@
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'dart:typed_data';
 
-BdDiagram? lvBlockDiagramOf(ViModel model) {
-  BdDiagram? best;
-  for (final diagram in model.blockDiagrams) {
-    if (best == null || diagram.objects.length > best.objects.length) best = diagram;
+import 'package:labwright_rsrc/labwright_rsrc.dart';
+
+import 'lv_type.dart';
+
+class LvPath {
+  const LvPath(this.base, this.components, {required this.inViLib});
+
+  final LwPathBase base;
+
+  final List<String> components;
+
+  final bool inViLib;
+
+  String get text => components.join(r'\');
+}
+
+class LvLink {
+  LvLink(this.doc, this.row);
+
+  final RsrcDocument doc;
+
+  final int row;
+
+  late final List<String> qualifiedName = [
+    for (var i = 0; i < doc.linkNames.textsCount(row); i++) doc.text(doc.texts.text(doc.linkNames.textsFirst(row) + i)),
+  ];
+
+  late final LvPath? path = () {
+    final paths = doc.linkPaths;
+    for (var p = 0; p < paths.length; p++) {
+      if (paths.link(p) != row) continue;
+      final base = paths[p].base;
+      if (base == LwPathBase.other) return null;
+      final first = paths.partsFirst(p);
+      return LvPath(base, [
+        for (var i = first; i < first + paths.partsCount(p); i++) doc.text(doc.derivedTexts.text(i)),
+      ], inViLib: paths.inViLib(p) != 0);
+    }
+    return null;
+  }();
+}
+
+const String _subViLinkTag = 'LIbd';
+
+const String _subViLinkKind = 'IUVI';
+
+List<int> lvSubViLinkRows(RsrcDocument doc) {
+  final sections = doc.sections;
+  final tag = fourccOf(_subViLinkTag);
+  final kind = fourccOf(_subViLinkKind);
+  for (var s = 0; s < sections.length; s++) {
+    if (sections.tag(s) != tag) continue;
+    if (sections.bodyTable(s) != LwTable.linkLists) return const [];
+    final list = sections.body(s);
+    final first = doc.linkLists.linksFirst(list);
+    return [
+      for (var k = first; k < first + doc.linkLists.linksCount(list); k++)
+        if (doc.links.kind(k) == kind) k,
+    ];
   }
-  return best == null || best.objects.isEmpty ? null : best;
+  return const [];
 }
 
 /// A call node's callee as its caller states it: the file name the node draws and the caller's
@@ -17,99 +72,61 @@ class LvCallee {
 
   final String fileName;
 
-  final ViLinkEntryFramed? link;
+  final LvLink? link;
 }
 
 typedef LvViResolver = LvViUnit? Function(LvCallee callee);
 
-/// The private data control of the class a qualified name denotes (`Lib.lvlib`, `X.lvclass`),
-/// as [LvLibraryFile.privateDataControl] gives it and [buildViModel] reads it; null when the
-/// class is not supplied.
-typedef LvClassResolver = ViModel? Function(List<String> qualifiedName);
+/// The private data control of the class a qualified name denotes (`Lib.lvlib`, `X.lvclass`);
+/// null when the class is not supplied.
+typedef LvClassResolver = RsrcDocument? Function(List<String> qualifiedName);
 
 class LvViUnit {
-  LvViUnit({
-    required this.fileName,
-    required this.diagram,
-    required this.pool,
-    required this.paneTerminals,
-    required this.terminalOfDataItem,
-    this.path,
-    this.links = const [],
-  });
+  LvViUnit({required this.fileName, required this.doc, this.path, List<LvLink>? links, int? paneWidth})
+    : _links = links,
+      _paneWidth = paneWidth;
+
+  final List<LvLink>? _links;
+
+  final int? _paneWidth;
 
   final String fileName;
 
   /// The VI's file on disk, from which its relative links resolve; null for a VI held in memory.
   final String? path;
 
-  /// The block diagram's sub-VI link entries (`LIbd` kind `IUVI`): each callee's qualified
-  /// name and path record.
-  final List<ViLinkEntryFramed> links;
+  final RsrcDocument doc;
 
-  /// The link entry naming [calleeFileName], or null when none or several do.
-  ViLinkEntryFramed? linkTo(String calleeFileName) {
-    final lower = calleeFileName.toLowerCase();
-    ViLinkEntryFramed? found;
-    for (final link in links) {
-      if (link.qualifiedName.isEmpty || link.qualifiedName.last.toLowerCase() != lower) continue;
-      if (found != null) return null;
-      found = link;
+  static LvViUnit? parse(Uint8List bytes, {required String fileName, String? path}) {
+    final RsrcDocument doc;
+    try {
+      doc = RsrcDocument.parse(bytes);
+    } on RsrcException {
+      return null;
     }
-    return found;
+    final objects = doc.objects;
+    for (var i = 0; i < objects.length; i++) {
+      if (objects.heap(i) == LwHeapKind.diagram.value) return LvViUnit(fileName: fileName, doc: doc, path: path);
+    }
+    return null;
   }
 
-  final BdDiagram diagram;
+  /// The block diagram's sub-VI link entries: each callee's qualified name and path record.
+  late final List<LvLink> links = _links ?? [for (final row in lvSubViLinkRows(doc)) LvLink(doc, row)];
 
-  final List<ViType> pool;
+  late final int paneWidth = _paneWidth ?? doc.paneSlots.length;
 
-  /// The panel control behind each connector-pane terminal, [ViModel.paneTerminals].
-  final List<FpObject?> paneTerminals;
-
-  final Map<int, BdObject> terminalOfDataItem;
-
-  /// The block-diagram terminal of the control behind pane terminal [paneIndex].
-  BdObject? paneTerminal(int paneIndex) {
-    if (paneIndex < 0 || paneIndex >= paneTerminals.length) return null;
-    return switch (paneTerminals[paneIndex]) {
-      final control? => terminalOfDataItem[control.oid],
-      null => null,
-    };
+  /// The oid of the block-diagram terminal of the control behind pane terminal [paneIndex].
+  int? paneTerminal(int paneIndex) {
+    if (paneIndex < 0 || paneIndex >= paneWidth || paneIndex >= doc.paneSlots.length) return null;
+    final control = doc.paneSlots.control(paneIndex);
+    if (control == lwNone) return null;
+    final node = doc.controls.diagramTerminal(control);
+    return node == lwNone ? null : doc.objects.oid(doc.nodes.object(node));
   }
 
-  static LvViUnit? fromSections(Iterable<DecodedSection> sections, {required String fileName, String? path}) {
-    final model = buildViModelFromDecoded(sections);
-    final diagram = lvBlockDiagramOf(model);
-    if (diagram == null) return null;
-    return LvViUnit(
-      fileName: fileName,
-      diagram: diagram,
-      pool: model.types,
-      paneTerminals: model.paneTerminals,
-      terminalOfDataItem: lvTerminalsOfDataItems(diagram),
-      path: path,
-      links: lvSubViLinks(sections),
-    );
-  }
+  LvType? paneType(int paneIndex) =>
+      paneIndex < 0 || paneIndex >= doc.paneSlots.length ? null : LvType.at(doc, doc.paneSlots.type(paneIndex));
+
+  int? rowOf(int oid) => doc.find(LwTable.objects, oid);
 }
-
-/// The block diagram's sub-VI link entries, in link order.
-List<ViLinkEntryFramed> lvSubViLinks(Iterable<DecodedSection> sections) {
-  DecodedSection? libd, vers;
-  for (final section in sections) {
-    if (section.tag == 'LIbd') libd ??= section;
-    if (section.tag == 'vers') vers ??= section;
-  }
-  if (libd == null) return const [];
-  final version = vers == null ? null : ViVersBlock(vers.bytes).versionWord;
-  return [
-    for (final entry in ViLinkInfo(libd.bytes, version: version).entries)
-      if (entry is ViLinkEntryFramed && entry.kind == 'IUVI') entry,
-  ];
-}
-
-Map<int, BdObject> lvTerminalsOfDataItems(BdDiagram diagram) => {
-  for (final object in diagram.objects)
-    if (object.kind == BdObjectClass.panelTerminal.code)
-      for (final ref in object.refsOf(HeapRefKind.dcoRef) ?? const <int>[]) ref: object,
-};

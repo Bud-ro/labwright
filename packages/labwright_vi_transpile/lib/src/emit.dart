@@ -1,12 +1,13 @@
 import 'dart:math' show max, min;
 
 import 'package:dart_style/dart_style.dart';
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart';
 
 import 'dataflow_ir.dart';
 import 'declare.dart';
 import 'error_mode.dart';
 import 'format_string.dart';
+import 'lv_type.dart';
 import 'naming.dart';
 import 'numeric.dart';
 import 'prim_map.dart';
@@ -19,19 +20,12 @@ import 'wire_type.dart';
 const int kLvEmitPageWidth = 120;
 
 ({String? source, LvRefusal? refusal}) emitLvFunction(
-  BdDiagram diagram, {
+  RsrcDocument doc, {
   required String functionName,
   String? sourceNote,
-  List<ViType> pool = const [],
   LvErrorMode errorMode = LvErrorMode.exceptions,
 }) => emitLvLibrary(
-  LvViUnit(
-    fileName: sourceNote ?? functionName,
-    diagram: diagram,
-    pool: pool,
-    paneTerminals: const [],
-    terminalOfDataItem: const {},
-  ),
+  LvViUnit(fileName: sourceNote ?? functionName, doc: doc, links: const [], paneWidth: 0),
   functionName: functionName,
   sourceNote: sourceNote,
   errorMode: errorMode,
@@ -139,10 +133,8 @@ class _Library {
     final key = unit.fileName.toLowerCase();
     if (byFile[key] case final existing?) return existing;
     final built = buildLvDataflow(
-      unit.diagram,
-      pool: unit.pool,
+      unit,
       declarations: declarations,
-      caller: unit,
       resolve: resolve,
       resolveClass: resolveClass,
     );
@@ -213,10 +205,11 @@ class _Library {
   /// The type of a connector-pane control nothing reads: a parameter the function takes and
   /// never uses, typed by the control's own descriptor.
   LvWireType _unwiredControlType(_Callable callable, LvInterfaceUnit control) {
-    final descriptor = callable.unit.diagram.byId[control.oid]?.resolvedType?.type;
+    final row = callable.unit.rowOf(control.oid);
+    final descriptor = row == null ? null : LvType.at(callable.unit.doc, callable.unit.doc.objects.type(row));
     final mapped = descriptor == null
         ? const LvTypeMapping.unmapped('the terminal resolves no descriptor')
-        : mapLvType(descriptor, callable.unit.pool, 0, declarations);
+        : mapLvType(descriptor, 0, declarations);
     if (!mapped.isMapped) {
       lvRefuse(
         LvRefusalKind.unwiredTerminal,
@@ -326,9 +319,14 @@ class _FunctionEmitter {
   }
 
   String run() {
-    for (final node in callable.unit.diagram.objects) {
-      if (node.kind == BdObjectClass.callLibrary.code) {
-        lvRefuse(LvRefusalKind.foreignCall, lvForeignCallDetail(node), oid: node.oid);
+    final doc = callable.unit.doc;
+    for (var node = 0; node < doc.nodes.length; node++) {
+      if (doc.nodes[node].kind == LwNodeKind.foreignCall) {
+        lvRefuse(
+          LvRefusalKind.foreignCall,
+          lvForeignCallDetail(doc, node),
+          oid: doc.objects.oid(doc.nodes.object(node)),
+        );
       }
     }
     for (final parameter in callable.parameters) {
@@ -532,10 +530,10 @@ class _FunctionEmitter {
   void _emitConstant(LvConstUnit unit) {
     final edge = flow.outOf(unit.port);
     if (edge == null || !_readsEdge(edge)) return;
-    final record = unit.record;
+    final constant = unit.constant;
     final type = edge.type;
     if (type.dims == 0) {
-      final literal = _scalarLiteral(record, type);
+      final literal = _scalarLiteral(constant, type);
       if (literal == null) {
         lvRefuse(
           LvRefusalKind.constantValue,
@@ -546,9 +544,9 @@ class _FunctionEmitter {
       valueOf[unit.port] = literal;
       return;
     }
-    final dims = record.constant?.arrayDims;
-    final numbers = record.constant?.array;
-    final texts = record.constant?.textArray;
+    final dims = constant?.arrayDims;
+    final numbers = constant?.array;
+    final texts = constant?.textArray;
     final String flat;
     final String elements;
     if (dims != null && dims.length == type.dims && numbers != null && type.numeric != null) {
@@ -614,15 +612,15 @@ class _FunctionEmitter {
     return '0x${integer.toRadixString(16).toUpperCase().padLeft(kind.bits ~/ 4, '0')}';
   }
 
-  String? _scalarLiteral(BdObject record, LvWireType type) {
+  String? _scalarLiteral(LvConstant? constant, LvWireType type) {
     if (type.carrier == LvCarrier.boolean) {
-      return record.constant?.boolValue?.toString();
+      return constant?.boolValue?.toString();
     }
     if (type.carrier == LvCarrier.text) {
-      final text = record.constant?.text;
+      final text = constant?.text;
       return text == null ? null : _stringLiteral(text);
     }
-    final value = record.constant?.numeric;
+    final value = constant?.numeric;
     return value == null ? null : _numberLiteral(value, type);
   }
 
@@ -656,7 +654,7 @@ class _FunctionEmitter {
         roleFlags: unit.portRoleFlags[port] ?? 0,
         expression: isInput ? _bound(edge.source, unit.oid) : names.wire(edge.type, decoded: unit.label),
         memberName: unit.portMemberName[port],
-        constantText: producer is LvConstUnit ? producer.record.constant?.text : null,
+        constantText: producer is LvConstUnit ? producer.constant?.text : null,
       );
     }
 
@@ -696,8 +694,7 @@ class _FunctionEmitter {
     if (name == null) return null;
     final vi = lvVilibVis[name.toLowerCase()];
     if (vi == null) return null;
-    final link = callable.unit.linkTo(name);
-    final symbolic = link?.path?.text.startsWith('<vilib>') ?? callable.unit.links.isEmpty;
+    final symbolic = unit.link?.path?.inViLib ?? callable.unit.links.isEmpty;
     return symbolic ? vi : null;
   }
 
@@ -811,11 +808,11 @@ class _FunctionEmitter {
     }
     final callee = _resolveCallee(unit);
     final target = library.declare(callee);
-    if (callee.paneTerminals.length != unit.panePorts.length) {
+    if (callee.paneWidth != unit.panePorts.length) {
       lvRefuse(
         LvRefusalKind.subViCall,
         'the call node draws ${unit.panePorts.length} connector-pane terminals but '
-        '"${callee.fileName}" has a ${callee.paneTerminals.length}-terminal pane, so the '
+        '"${callee.fileName}" has a ${callee.paneWidth}-terminal pane, so the '
         'two do not describe the same interface',
         oid: unit.oid,
       );
@@ -831,8 +828,8 @@ class _FunctionEmitter {
           oid: unit.oid,
         );
       }
-      if (target.elided.contains(terminal.oid)) return null;
-      final port = target.byTerminal[terminal.oid];
+      if (target.elided.contains(terminal)) return null;
+      final port = target.byTerminal[terminal];
       if (port == null) {
         lvRefuse(
           LvRefusalKind.subViCall,
@@ -909,9 +906,8 @@ class _FunctionEmitter {
         oid: unit.oid,
       );
     }
-    final link = callable.unit.linkTo(name);
-    if (link == null &&
-        callable.unit.links.where((l) => l.qualifiedName.lastOrNull?.toLowerCase() == name.toLowerCase()).length > 1) {
+    final link = unit.link;
+    if (link == null && unit.linkCandidates > 1) {
       lvRefuse(
         LvRefusalKind.subViCall,
         'the diagram links to more than one VI named "$name", so the node does not say which it calls',
@@ -922,7 +918,7 @@ class _FunctionEmitter {
     if (callee == null) {
       lvRefuse(LvRefusalKind.subViCall, 'the called VI "$name" was not supplied to the lowering', oid: unit.oid);
     }
-    if (callee.paneTerminals.isEmpty) {
+    if (callee.paneWidth == 0) {
       lvRefuse(
         LvRefusalKind.subViCall,
         'the called VI "$name" carries no connector pane, so which of its '
@@ -1349,7 +1345,7 @@ class _FunctionEmitter {
     body.writeln('}');
   }
 
-  String? _rangeGuard(ViSelectorRange range, String selectorValue, LvStructUnit unit, LvWireType type) {
+  String? _rangeGuard(LvSelectorRange range, String selectorValue, LvStructUnit unit, LvWireType type) {
     if (type.dims != 0) return null;
     if (unit.selectorStrings.isNotEmpty) {
       if (type.carrier != LvCarrier.text || !range.isSingle) return null;
@@ -1361,10 +1357,10 @@ class _FunctionEmitter {
     if (type.numeric == null || type.numeric!.isFloat) return null;
     if (range.isSingle) return '$selectorValue == ${range.low}';
     if (range.isClosed) return '$selectorValue >= ${range.low} && $selectorValue <= ${range.high}';
-    if (range.lowBound == ViSelectorBound.inclusive && range.highBound == ViSelectorBound.unbounded) {
+    if (range.lowBound == LvSelectorBound.inclusive && range.highBound == LvSelectorBound.unbounded) {
       return '$selectorValue >= ${range.low}';
     }
-    if (range.lowBound == ViSelectorBound.unbounded && range.highBound == ViSelectorBound.inclusive) {
+    if (range.lowBound == LvSelectorBound.unbounded && range.highBound == LvSelectorBound.inclusive) {
       return '$selectorValue <= ${range.high}';
     }
     return null;

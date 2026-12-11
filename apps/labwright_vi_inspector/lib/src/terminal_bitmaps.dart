@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:labwright_rsrc_parse/labwright_rsrc_parse.dart';
+import 'package:labwright_rsrc/labwright_rsrc.dart' show LwTypeCodes;
 
 class BdTerminalArt {
   const BdTerminalArt(this.base, this.mid, this.light, this.rows);
@@ -11,9 +11,9 @@ class BdTerminalArt {
   final List<String> rows;
 }
 
-const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
+const Map<(int, bool), BdTerminalArt> kBdTerminalArt = {
   (
-    ViDataType.string,
+    LwTypeCodes.string,
     false,
   ): BdTerminalArt(Color(0xFFFF00FF), Color(0xFFFF33FF), Color(0xFFFF99FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -34,7 +34,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.cluster,
+    LwTypeCodes.cluster,
     false,
   ): BdTerminalArt(Color(0xFF666600), Color(0xFF999933), Color(0xFFCCCC99), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -55,7 +55,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.boolean,
+    LwTypeCodes.boolean,
     false,
   ): BdTerminalArt(Color(0xFF006600), Color(0xFF339933), Color(0xFF99CC99), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -76,7 +76,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.path,
+    LwTypeCodes.path,
     false,
   ): BdTerminalArt(Color(0xFF006666), Color(0xFF339999), Color(0xFF99CCCC), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -97,7 +97,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.path,
+    LwTypeCodes.path,
     true,
   ): BdTerminalArt(Color(0xFF006666), Color(0xFF339999), Color(0xFF99CCCC), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -118,7 +118,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.cluster,
+    LwTypeCodes.cluster,
     true,
   ): BdTerminalArt(Color(0xFF666600), Color(0xFF999933), Color(0xFFCCCC99), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -139,7 +139,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.i32,
+    LwTypeCodes.i32,
     true,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -160,7 +160,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.string,
+    LwTypeCodes.string,
     true,
   ): BdTerminalArt(Color(0xFFFF00FF), Color(0xFFFF33FF), Color(0xFFFF99FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -181,7 +181,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.refnum,
+    LwTypeCodes.refnum,
     false,
   ): BdTerminalArt(Color(0xFF006666), Color(0xFF339999), Color(0xFF99CCCC), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -202,7 +202,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.refnum,
+    LwTypeCodes.refnum,
     true,
   ): BdTerminalArt(Color(0xFF006666), Color(0xFF339999), Color(0xFF99CCCC), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -223,7 +223,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.boolean,
+    LwTypeCodes.boolean,
     true,
   ): BdTerminalArt(Color(0xFF006600), Color(0xFF339933), Color(0xFF99CC99), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -244,7 +244,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.variant,
+    LwTypeCodes.variant,
     false,
   ): BdTerminalArt(Color(0xFF660066), Color(0xFF993399), Color(0xFFCC99CC), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -265,7 +265,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.u8,
+    LwTypeCodes.u8,
     false,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -286,7 +286,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.u8,
+    LwTypeCodes.u8,
     true,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -307,7 +307,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.enumU8,
+    LwTypeCodes.enumU8,
     false,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -328,7 +328,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.u64,
+    LwTypeCodes.u64,
     false,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -349,7 +349,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.u16,
+    LwTypeCodes.u16,
     false,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -370,7 +370,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.u16,
+    LwTypeCodes.u16,
     true,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -391,7 +391,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.u32,
+    LwTypeCodes.u32,
     false,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -412,7 +412,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.u32,
+    LwTypeCodes.u32,
     true,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -433,7 +433,7 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
   ]),
   (
-    ViDataType.i32,
+    LwTypeCodes.i32,
     false,
   ): BdTerminalArt(Color(0xFF0000FF), Color(0xFF3333FF), Color(0xFF9999FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -455,9 +455,9 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdTerminalArt = {
   ]),
 };
 
-const Map<(ViDataType, bool), BdTerminalArt> kBdArrayTerminalArt = {
+const Map<(int, bool), BdTerminalArt> kBdArrayTerminalArt = {
   (
-    ViDataType.cluster,
+    LwTypeCodes.cluster,
     true,
   ): BdTerminalArt(Color(0xFFFF00FF), Color(0xFFFF33FF), Color(0xFFFF99FF), [
     'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
@@ -479,15 +479,15 @@ const Map<(ViDataType, bool), BdTerminalArt> kBdArrayTerminalArt = {
   ]),
 };
 
-BdTerminalArt? bdTerminalArtFor(ViDataType type, {required bool indicator}) {
+BdTerminalArt? bdTerminalArtFor(int type, {required bool indicator}) {
   final folded = switch (type) {
-    ViDataType.enumU16 || ViDataType.enumU32 => ViDataType.enumU8,
+    LwTypeCodes.enumU16 || LwTypeCodes.enumU32 => LwTypeCodes.enumU8,
     _ => type,
   };
   return kBdTerminalArt[(folded, indicator)];
 }
 
 BdTerminalArt? bdArrayTerminalArtFor(
-  ViDataType elementType, {
+  int elementType, {
   required bool indicator,
 }) => kBdArrayTerminalArt[(elementType, indicator)];
