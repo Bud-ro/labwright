@@ -43,15 +43,15 @@ const kClassesWithoutPrivateData = <String>{
 const kLibraryMembersMissing = <String, int>{
   'vi-corpus/sources/JKISoftware__JKI-State-Machine/examples/3 Button Dialog/3 Button Dialog.lvproj': 1,
   'vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/.github/CSMHelper.lvproj': 2,
-  'vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/.github/zzzz - CSM - Shortcut Menu Plug-In.lvproj': 6,
-  'vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/testcases/CSM-New-Testcases.lvproj': 9,
+  'vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/.github/zzzz - CSM - Shortcut Menu Plug-In.lvproj': 1,
+  'vi-corpus/sources/NEVSTOP-LAB__Communicable-State-Machine/testcases/CSM-New-Testcases.lvproj': 1,
   'vi-corpus/sources/NJKirchner__LabVIEW-Evaluation-Hands-On/Dimensions of Evaluation.lvproj': 2,
   'vi-corpus/sources/ThatsTheEnd__LabviewPipelineSampleProject/Source/LabVIEW/CICD/VIs/00_CICD.lvproj': 1,
   'vi-corpus/sources/chrylarson__LabVIEW-HMI/HMI.lvproj': 2,
   'vi-corpus/sources/dnattinger__GoCommando/_GoCommando/GoCommando.lvproj': 1,
   'vi-corpus/sources/ni__grpc-labview/build-it/LV Build/GRPCVIPMBuild.lvproj': 1,
   'vi-corpus/sources/ni__grpc-labview/tests/Deprecated/Tests.lvproj': 1,
-  'vi-corpus/sources/opengds__OpenGDS/Open_GDS_Tools/OpenGDS_Relative.lvproj': 53,
+  'vi-corpus/sources/opengds__OpenGDS/Open_GDS_Tools/OpenGDS_Relative.lvproj': 3,
   'vi-corpus/sources/opengds__OpenGDS/resource/Framework/Providers/Open_GDS/UML/UMLEditor.lvproj': 20,
 };
 
@@ -59,26 +59,56 @@ void main() {
   final files =
       corpusVi.listSync(recursive: true).whereType<File>().where((f) => LvLibraryKind.ofPath(f.path) != null).toList()
         ..sort((a, b) => a.path.compareTo(b.path));
+  final parsed = {for (final file in files) file.path: LvLibraryFile.parse(file.readAsBytesSync())};
+  Iterable<(LvLibraryFile, LvProperty)> everyProperty() sync* {
+    for (final file in parsed.values) {
+      for (final property in file.properties) {
+        yield (file, property);
+      }
+      for (final (path: _, :item) in file.descendants) {
+        for (final property in item.properties) {
+          yield (file, property);
+        }
+      }
+    }
+  }
 
-  test('every library, class, XControl, XNode and project file parses, and its member files exist', () {
+  test('every library, class, XControl, XNode and project file writes back to its own bytes', () {
+    expect([
+      for (final file in files)
+        if (!_same(parsed[file.path]!.toBytes(), file.readAsBytesSync())) file.path,
+    ], isEmpty);
+  });
+
+  test('every project settings and aliases file writes back to its own bytes', () {
+    final ini = [
+      for (final file in corpusVi.listSync(recursive: true).whereType<File>())
+        if (file.path.endsWith('.lvlps') || file.path.endsWith('.aliases')) file,
+    ];
+    expect(ini, isNotEmpty);
+    expect([
+      for (final file in ini)
+        if (!_same(LvIniFile.parse(file.readAsBytesSync()).toBytes(), file.readAsBytesSync())) file.path,
+    ], isEmpty);
+  });
+
+  test('every item type, property type and URL root is a known one, and every member file exists', () {
     final missing = <String, int>{};
-    final unknown = <String>{};
-    for (final file in files) {
-      final library = LvLibraryFile.parse(file.readAsStringSync(), fileName: file.uri.pathSegments.last);
-      unknown.addAll([
-        for (final property in [
-          ...library.properties.values,
-          for (final item in library.items) ...item.properties.values,
-        ])
-          if (property.type == LvPropertyType.unknown) property.typeName,
-      ]);
-      for (final item in library.items) {
+    final unknown = <String>{
+      for (final (_, property) in everyProperty())
+        if (property.type == null) property.typeName,
+    };
+    for (final MapEntry(key: path, value: library) in parsed.entries) {
+      for (final (path: _, :item) in library.descendants) {
         if (item.type == LvItemType.unknown) unknown.add(item.typeName);
-        final url = item.url;
-        if (url == null || !kLvMemberItemTypes.contains(item.type)) continue;
-        if (resolveLibraryUrl(file.path, url) case final path? when !File(path).existsSync()) {
-          final key = _relative(file.path);
-          missing[key] = (missing[key] ?? 0) + 1;
+        if (!kLvMemberItemTypes.contains(item.type)) continue;
+        final file = switch (lvLocate(path, item)) {
+          LvOnDisk(:final path) => path,
+          LvInContainer(:final container) when item.type != LvItemType.classPrivateData => container,
+          _ => null,
+        };
+        if (file != null && FileSystemEntity.typeSync(file) == FileSystemEntityType.notFound) {
+          missing.update(_relative(path), (n) => n + 1, ifAbsent: () => 1);
         }
       }
     }
@@ -86,51 +116,46 @@ void main() {
     expect(unknown, isEmpty);
   });
 
-  test('every Bin property starts with the version that saved its file and most flatten a byte array', () {
+  test('every property value decodes by its type and by its catalogue entry, and encodes to its own text', () {
+    final differ = <String>{};
     final notByteArrays = <String>{};
-    for (final file in files) {
-      final text = file.readAsStringSync();
-      final library = LvLibraryFile.parse(text, fileName: file.uri.pathSegments.last);
-      final version = int.parse(RegExp('LVVersion="([0-9A-Fa-f]+)"').firstMatch(text)!.group(1)!, radix: 16);
-      for (final MapEntry(key: name, value: property) in <MapEntry<String, LvProperty>>[
-        ...library.properties.entries,
-        for (final item in library.items) ...item.properties.entries,
-      ]) {
-        final bytes = property.bytes;
-        if (bytes == null) continue;
-        expect(ByteData.sublistView(bytes).getUint32(0), version, reason: name);
-        if (lvFlattenedByteArray(bytes) == null) notByteArrays.add(name);
+    for (final (file, property) in everyProperty()) {
+      final value = property.value;
+      if (property.type!.encode(value) != property.text) differ.add(property.name);
+      if (LvKnownProperty.of(property.name) case final known?) {
+        if (known.encode(known.decode(property.text), file.version) != property.text) differ.add(property.name);
+      }
+      if (value is LvVariant) {
+        expect(value.version, file.version, reason: property.name);
+        if (value.byteArray == null) notByteArrays.add(property.name);
       }
     }
+    expect(differ, isEmpty);
     expect(notByteArrays, kBinPropertiesNotByteArrays);
   });
 
   test('every class file carries a private data control that parses to one typedef cluster', () {
     final without = <String>{};
-    for (final file in files) {
-      if (LvLibraryKind.ofPath(file.path) != LvLibraryKind.lvClass) continue;
-      final library = LvLibraryFile.parse(file.readAsStringSync(), fileName: file.uri.pathSegments.last);
-      final control = library.privateDataControl;
+    for (final MapEntry(key: path, value: library) in parsed.entries) {
+      if (library.kind != LvLibraryKind.lvClass) continue;
+      final control = library.value(LvKnownProperty.flattenedPrivateDataCtl);
       if (control == null) {
-        without.add(_relative(file.path));
+        without.add(_relative(path));
         continue;
       }
-      final doc = RsrcDocument.parse(control);
+      final doc = RsrcDocument.parse(control.bytes);
       final item = library.items.where((item) => item.type == LvItemType.classPrivateData).single;
+      final fileName = path.substring(path.lastIndexOf('/') + 1);
       final own = [
         for (var row = 0; row < doc.types.length; row++)
           if (doc.types[row].shape == LwTypeShape.typeTypedef)
-            if (_texts(doc, row) case [
-              ...,
-              final owner,
-              final name,
-            ] when owner == library.fileName && name == item.name)
+            if (_texts(doc, row) case [..., final owner, final name] when owner == fileName && name == item.name)
               doc.types.b(row),
       ];
-      expect(own, isNotEmpty, reason: '${file.path}: the typedef named ${item.name} under the class');
-      expect(own.every((base) => doc.types.code(base) == LwTypeCodes.cluster), isTrue, reason: file.path);
+      expect(own, isNotEmpty, reason: '$path: the typedef named ${item.name} under the class');
+      expect(own.every((base) => doc.types.code(base) == LwTypeCodes.cluster), isTrue, reason: path);
       final shapes = {for (final base in own) _memberCodes(doc, base).join(',')};
-      expect(shapes, hasLength(1), reason: '${file.path}: every copy of the private data agrees');
+      expect(shapes, hasLength(1), reason: '$path: every copy of the private data agrees');
       doc.dispose();
     }
     expect(without, kClassesWithoutPrivateData);
@@ -168,7 +193,7 @@ void main() {
 
   test('the project index names every library member uniquely within its repository', () {
     final index = LvProjectIndex.scan(corpusVi);
-    expect(index.libraries.length, files.where((f) => LvLibraryKind.ofPath(f.path) != LvLibraryKind.project).length);
+    expect(index.libraries.length, parsed.values.where((f) => f.kind != LvLibraryKind.project).length);
     expect(index.unreadable, isEmpty);
     expect(
       index.fileOf(['MB Master.lvlib', 'Read Coils.vi']),
@@ -201,4 +226,12 @@ String _relative(String path) {
   final root = '${corpusVi.path}/';
   final normalized = path.replaceAll(r'\', '/');
   return normalized.startsWith(root) ? normalized.substring(root.length) : normalized;
+}
+
+bool _same(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

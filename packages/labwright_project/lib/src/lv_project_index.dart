@@ -43,7 +43,7 @@ class LvProjectIndex {
     final members = <String, Map<String, String>>{};
     for (final MapEntry(key: path, value: library) in libraries.entries) {
       final byName = members[path] = {};
-      for (final item in library.items) {
+      for (final (path: _, :item) in library.descendants) {
         final file = item.url == null || item.type.isReference ? null : resolveLibraryUrl(path, item.url!);
         if (file == null) continue;
         byName[item.name] = file;
@@ -51,8 +51,8 @@ class LvProjectIndex {
       }
     }
     final topLevel = {
-      for (final MapEntry(key: path, value: library) in libraries.entries)
-        if (!owned.contains(path)) library.fileName: path,
+      for (final path in libraries.keys)
+        if (!owned.contains(path)) _fileName(path): path,
     };
     return LvProjectIndex._(libraries, unreadable, topLevel, members);
   }
@@ -67,7 +67,7 @@ class LvProjectIndex {
       final kind = LvLibraryKind.ofPath(entity.path);
       if (kind == null || kind == LvLibraryKind.project) continue;
       try {
-        libraries[entity.path] = LvLibraryFile.parse(entity.readAsStringSync(), fileName: entity.uri.pathSegments.last);
+        libraries[entity.path] = LvLibraryFile.parse(entity.readAsBytesSync());
       } on FileSystemException {
         unreadable.add(entity.path);
       } on FormatException {
@@ -120,3 +120,62 @@ String resolveViPath(String viPath, List<String> components) =>
         )
         .resolveUri(Uri(pathSegments: [for (final component in components) component.isEmpty ? '..' : component]))
         .toFilePath();
+
+String _fileName(String path) => path.substring(path.lastIndexOf(RegExp(r'[/\\]')) + 1);
+
+/// The LabVIEW directories an absolute URL starts at, as `/<vilib>/…`.
+enum LvSymbolicRoot {
+  vilib('<vilib>'),
+  userlib('<userlib>'),
+  resource('<resource>'),
+  instrlib('<instrlib>'),
+  menus('<menus>'),
+  helpdir('<helpdir>');
+
+  const LvSymbolicRoot(this.text);
+  final String text;
+}
+
+/// Where an item's URL puts its file.
+sealed class LvLocation {
+  const LvLocation();
+}
+
+/// A file of its own on disk.
+final class LvOnDisk extends LvLocation {
+  const LvOnDisk(this.path);
+  final String path;
+}
+
+/// A file inside another: a VI library (`.llb`), or a class whose private data control it embeds.
+final class LvInContainer extends LvLocation {
+  const LvInContainer(this.container, this.inner);
+  final String container;
+  final List<String> inner;
+}
+
+/// A file under a LabVIEW directory, which only an installation holds.
+final class LvUnderSymbolicRoot extends LvLocation {
+  const LvUnderSymbolicRoot(this.root, this.components);
+  final LvSymbolicRoot root;
+  final List<String> components;
+}
+
+/// Where [item], an item of the file at [ownerPath], is; null for an item without a URL.
+LvLocation? lvLocate(String ownerPath, LvItem item) {
+  final url = item.url;
+  if (url == null) return null;
+  final components = url.split('/');
+  if (url.startsWith('/')) {
+    final root = LvSymbolicRoot.values.where((r) => r.text == components[1]).firstOrNull;
+    if (root == null) throw FormatException('a URL at an unknown root: $url');
+    return LvUnderSymbolicRoot(root, components.sublist(2));
+  }
+  if (item.type == LvItemType.classPrivateData) return LvInContainer(ownerPath, components);
+  for (var i = 0; i < components.length - 1; i++) {
+    if (components[i].toLowerCase().endsWith('.llb')) {
+      return LvInContainer(resolveLibraryUrl(ownerPath, components.take(i + 1).join('/'))!, components.sublist(i + 1));
+    }
+  }
+  return LvOnDisk(resolveLibraryUrl(ownerPath, url)!);
+}

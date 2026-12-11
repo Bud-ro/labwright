@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex;
+import 'package:labwright_project/labwright_project.dart' show LvKnownProperty, LvProjectIndex;
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 import 'package:test/test.dart';
 
@@ -314,11 +314,8 @@ const ({int vis, int sources}) kEmittedSources = (vis: 796, sources: 540);
     final path = libraries.fileOf(qualifiedName);
     if (path == null) return null;
     try {
-      final control = LvLibraryFile.parse(
-        File(path).readAsStringSync(),
-        fileName: qualifiedName.last,
-      ).privateDataControl;
-      return control == null ? null : RsrcDocument.parse(control);
+      final control = libraries.libraries[path]?.value(LvKnownProperty.flattenedPrivateDataCtl);
+      return control == null ? null : RsrcDocument.parse(control.bytes);
     } catch (_) {
       return null;
     }

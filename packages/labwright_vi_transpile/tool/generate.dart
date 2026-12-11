@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:labwright_project/labwright_project.dart' show LvLibraryFile, LvProjectIndex;
+import 'package:labwright_project/labwright_project.dart' show LvKnownProperty, LvProjectIndex;
 import 'package:labwright_vi_transpile/labwright_vi_transpile.dart';
 
 void main(List<String> args) {
@@ -44,11 +44,8 @@ void main(List<String> args) {
     resolveClass: (qualifiedName) {
       final path = libraries.fileOf(qualifiedName);
       if (path == null) return null;
-      final control = LvLibraryFile.parse(
-        File(path).readAsStringSync(),
-        fileName: qualifiedName.last,
-      ).privateDataControl;
-      return control == null ? null : RsrcDocument.parse(control);
+      final control = libraries.libraries[path]?.value(LvKnownProperty.flattenedPrivateDataCtl);
+      return control == null ? null : RsrcDocument.parse(control.bytes);
     },
   );
   if (result.refusal case final refusal?) {
